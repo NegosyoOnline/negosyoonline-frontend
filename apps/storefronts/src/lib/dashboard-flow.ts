@@ -103,7 +103,6 @@ export async function homePage(d: Dash): Promise<Response> {
     first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "",
     orders: o.state === "ok" ? { state: "ok", cards } : { state: "failed" },
     registration: registrationOf(p),
-    app_url: d.appUrl ?? mobileAppsFor(d.call.request),
     products: catalog,
     notices: n.state === "ok" ? noticesPanel(n.notices) : html``,
   };

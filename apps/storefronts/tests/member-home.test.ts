@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { homePage, helpPage, membershipPage, purchasesPage, type Dash } from "../src/lib/dashboard-flow.ts";
 import {
-  BENEFIT_LINES, BENEFIT_SHORT_LINE, DISCOVER_CARDS, GUIDANCE_SENTENCE, GROUP_ROWS, HELP_CONTACT_HREF, quantityOf, TRACKER_SHORT, GUIDE_PRODUCT_HREF, GUIDE_START_HREF, MEMBERSHIP_HEADLINE, NO_FEES_LINE, TRACKER_LABELS, pickOrder, stateOf, termsHref, trackerOf, viewOf, welcomeText, discoverHref,
+  BENEFIT_LINES, BENEFIT_SHORT_LINE, DISCOVER_CARDS, GROUP_ROWS, HELP_CONTACT_HREF, quantityOf, TRACKER_SHORT, MEMBERSHIP_HEADLINE, NO_FEES_LINE, TRACKER_LABELS, pickOrder, stateOf, termsHref, trackerOf, viewOf, welcomeText, discoverHref,
 } from "../src/views/sante/member-home.ts";
 import { appButtons } from "../src/views/sante/app-links.ts";
 import { CATEGORIES } from "../src/views/sante/shop-products.ts";
@@ -87,20 +87,19 @@ const memberPart = (page: string) => { const at = page.indexOf('id="mh-member"')
 
 /* ---- the redesign's structure, order and words ---------------------------------------------------------------------- */
 
-test("the Home follows the approved layout: welcome, order card, membership card, products, two guidance tiles, support strip", async () => {
+test("the Home follows the approved layout: welcome, order card, membership card, products, support strip, and no guidance cards", async () => {
   const body = await home({ cards: cardsOf(card()), catalog: ok({ products: [PRODUCT(1)] }) });
   const at = (s: string) => body.indexOf(s);
   assert.ok(at("<h1>Welcome, Juan</h1>") > 0);
   assert.match(body, /Your membership, products and order updates in one place\./);
-  assert.ok(at('id="mh-order"') < at('id="mh-member"') && at('id="mh-member"') < at('id="mh-explore"') && at('id="mh-explore"') < at('data-mh-guide="app"') && at('data-mh-guide="app"') < at('data-mh-guide="products"') && at('data-mh-guide="products"') < at('id="mh-help"'));
+  assert.ok(at('id="mh-order"') < at('id="mh-member"') && at('id="mh-member"') < at('id="mh-explore"') && at('id="mh-explore"') < at('id="mh-help"'));
   assert.match(body, /Your Membership Package/);
   assert.match(body, /Your Sant(é|&eacute;) Membership/);
   assert.match(body, /Discover more from Sant(é|&eacute;)/);
   assert.match(body, /href="\/products\/"[^>]*><span class="mh-d">View all products<\/span>/);
-  assert.match(body, /Make the most of your membership/);
-  assert.match(body, /Order through the Sant(é|&eacute;) Mobile App and enjoy member prices\./);
-  assert.match(body, /Your product guide/);
-  assert.match(body, /Simple preparation and storage guides\./);
+  // the two guidance cards are gone (Coach Ed, 2026-11-30: members order in the members dashboard, not in Santé)
+  assert.doesNotMatch(body, /Make the most of your membership|Your product guide|Simple preparation and storage guides|Start here|View guides|enjoy member prices/);
+  assert.doesNotMatch(body, /data-mh-guide|mh-guides|mh-tile|mh-app-btns|>App Store<|>Google Play</);
   assert.match(body, /Need a hand\? We(?:'|&#x27;)re here to help\./);
   assert.match(body, /Interested in sharing Sant(é|&eacute;)\?/);
   assert.doesNotMatch(body, /Signed in as|<h1>Dashboard<\/h1>|mh-lines|data-mh-line=/); // the three nested panels are gone
@@ -398,7 +397,7 @@ const CATS = [
   { key: "coffee", title: "Coffee &amp; beverages", text: "Discover drinks for your daily routine.", href: "/products/?category=drinks", img: "dash-category-coffee-beverages" },
   { key: "range", title: "Explore the range", text: "Browse the Santé product collection.", href: "/products/", img: "dash-category-explore-range" },
 ];
-const explorePart = (page: string) => { const at = page.indexOf('id="mh-explore"'); return page.slice(at, page.indexOf('class="mh-guides')); };
+const explorePart = (page: string) => { const at = page.indexOf('id="mh-explore"'); return page.slice(at, page.indexOf('id="mh-glist"')); };
 
 test("Discover more from Santé: four category cards with their exact line, link and image, in order", async () => {
   const part = explorePart(await home({ catalog: ok({ products: [1, 2, 3, 4, 5].map((n) => PRODUCT(n)) }), cards: cardsOf(card()) }));
@@ -435,25 +434,6 @@ test("discovery shows no product names, prices, bottle placeholders or product d
   assert.match(await home({ catalog: err(500) }), /href="\/products\/"[^>]*><span class="mh-d">View all products<\/span><span class="mh-m">View all<\/span> &rarr;/);
 });
 
-test("the desktop guidance tile is one sentence with the App Store / Google Play buttons, once; the no-link fallback stays truthful", async () => {
-  const body = await home({ cards: cardsOf(card()) }, { appUrl: { ios: IOS, android: ANDROID, fallback: FALLBACK } });
-  const at = body.indexOf('data-mh-guide="app"');
-  const tileHtml = body.slice(at, body.indexOf('data-mh-guide="products"'));
-  assert.equal(GUIDANCE_SENTENCE, "Order through the Santé Mobile App and enjoy member prices.");
-  assert.match(tileHtml, /<p>Order through the Sant(é|&eacute;) Mobile App and enjoy member prices\.<\/p>/);
-  assert.doesNotMatch(tileHtml, /Learn how to order|Members order in the Sant|where member prices are shown/); // the repeated instructions are gone
-  assert.match(tileHtml, />App Store</);
-  assert.match(tileHtml, />Google Play</);
-  assert.equal(body.split(">App Store<").length - 1, 1);
-  assert.equal(body.split("enjoy member prices").length - 1, 1);
-  assert.equal(explorePart(body).includes("App Store"), false);
-  const none = await home({ cards: cardsOf(card()) });
-  const noneTile = none.slice(none.indexOf('data-mh-guide="app"'), none.indexOf('data-mh-guide="products"'));
-  assert.match(noneTile, /enjoy member prices\./);
-  assert.match(noneTile, /Ask us for the Sant(é|&eacute;) Mobile App link\./);
-  assert.equal(none.includes(">App Store<"), false);
-});
-
 test("the order card's package picture is Coach Ed's brown parcel (transparent WebP, contained), not the outlined drawing", async () => {
   const o = orderPart(await home({ cards: cardsOf(card()), catalog: ok({ products: [PRODUCT(1, { name: "Moringa" })] }) }));
   assert.match(o, /<img class="mh-pkg-art" src="\/assets\/sante\/img\/dash-parcel-brown-box\.webp\?v=[0-9a-f]{8}" alt=""/);
@@ -475,12 +455,8 @@ test("the Home and its bar share one 1240px container, scoped to the Home", asyn
 
 /* ---- links: no dead hrefs -------------------------------------------------------------------------------------------- */
 
-test("the guidance tiles, support strip and every Home link point at a real page", async () => {
-  assert.equal(GUIDE_START_HREF, "/dashboard/membership/#how-to-use");
-  assert.equal(GUIDE_PRODUCT_HREF, "/dashboard/media/");
+test("the support strip and every Home link point at a real page", async () => {
   const body = await home({ cards: cardsOf(card({ steps: SHIPPED, courier: "LBC", tracking: "T1" })), catalog: ok({ products: [PRODUCT(1)] }) }, { appUrl: "https://apps.example.test/get" });
-  assert.match(body, /href="\/dashboard\/membership\/#how-to-use">Start here/);
-  assert.match(body, /href="\/dashboard\/media\/">View guides/);
   assert.match(body, /href="\/dashboard\/help\/#contact">Contact your store/);
   const known = [/^\/dashboard\/(membership|purchases|help|media|training|affiliate|orders|account)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
   const hrefs = [...main(body).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
@@ -540,17 +516,13 @@ test("the app links are read from STOREFRONT_MOBILE_APP_URL_IOS, _ANDROID and th
   }
 });
 
-test("Home, Membership and Help show the store buttons, the fallback, or the ask-us line", async () => {
+test("Membership and Help show the store buttons, the fallback, or the ask-us line", async () => {
   const stores = { ios: IOS, android: ANDROID, fallback: "" };
-  const withStores = await home({}, { appUrl: stores });
-  assert.match(withStores, new RegExp(`href="${IOS}"[^>]*>App Store`));
-  assert.match(withStores, new RegExp(`href="${ANDROID.replace("?", "\\?")}"[^>]*>Google Play`));
-  assert.doesNotMatch(withStores, /Ask us for the Sant/);
-  const single = await home({}, { appUrl: FALLBACK });
-  assert.match(single, new RegExp(`href="${FALLBACK}"[^>]*>Open the Sant`));
-  const none = await home({});
-  assert.doesNotMatch(none, /App Store|Google Play|Open the Sant(é|&eacute;) Mobile App/);
-  assert.match(none, /Ask us for the Sant(é|&eacute;) Mobile App link/);
+  // the Home no longer carries any app button or app link line (Coach Ed, 2026-11-30)
+  for (const appUrl of [stores, FALLBACK, undefined]) {
+    const h = await home({}, { appUrl });
+    assert.doesNotMatch(h, /App Store|Google Play|Open the Sant(é|&eacute;) Mobile App|Ask us for the Sant(é|&eacute;) Mobile App link/);
+  }
   const ms = await (await membershipPage(dashOf(fake({ "member/me": [ME], "member/pack": [FREE], "member/orders": [cardsOf(card())], pack: [PACK_AGREEMENT] }), { appUrl: stores }))).text();
   assert.match(ms, />App Store</);
   assert.match(ms, />Google Play</);
@@ -762,19 +734,18 @@ test("the compact membership card: short label, the same headline, the real stat
   assert.match(done, /Member ID <strong>SF-1234<\/strong>/);
 });
 
-test("the phone's grouped list: three whole-row links to the real destinations, then the quiet earning invitation", async () => {
-  assert.deepEqual(GROUP_ROWS.map((r) => `${r.label} ${r.href}`), ["Use the Santé Mobile App /dashboard/membership/#how-to-use", "Product guides /dashboard/media/", "Contact your store /dashboard/help/#contact"]);
-  assert.equal(GROUP_ROWS[0].href, GUIDE_START_HREF);
-  assert.equal(GROUP_ROWS[1].href, GUIDE_PRODUCT_HREF);
-  assert.equal(GROUP_ROWS[2].href, HELP_CONTACT_HREF);
+test("the phone's grouped list: one Contact row, no app or guide rows, then the quiet earning invitation", async () => {
+  assert.deepEqual(GROUP_ROWS.map((r) => `${r.label} ${r.href}`), ["Contact your store /dashboard/help/#contact"]);
+  assert.equal(GROUP_ROWS[0].href, HELP_CONTACT_HREF);
   const body = await home({});
-  const list = body.slice(body.indexOf('id="mh-glist"'), body.indexOf('data-mh-guide="app"'));
+  const list = body.slice(body.indexOf('id="mh-glist"'), body.indexOf('id="mh-help"'));
   const rows = [...list.matchAll(/<a class="mh-gl-row" href="([^"]+)" data-mh-row="(\w+)">[^]*?<span class="mh-gl-t">([^<]+)<\/span>/g)].map((m) => `${m[3]} ${m[1]}`);
   assert.deepEqual(rows, GROUP_ROWS.map((r) => `${r.label} ${r.href}`).map((x) => x.replace("Santé", "Santé")));
-  assert.equal(list.split("mh-gl-chev").length - 1, 3);
+  assert.equal(list.split("mh-gl-chev").length - 1, 1);
+  assert.doesNotMatch(list, /Use the Sant|Product guides|data-mh-row="(app|guides)"/);
   assert.match(list, /Interested in sharing Sant(é|&eacute;)\? <a class="mh-link" href="\/dashboard\/training\/" data-mh-share>Learn more &rarr;<\/a>/);
   assert.equal(EARN_ENTRY_PATH, "/dashboard/training/");
-  // the destination of "Use the Santé Mobile App" holds the steps and the App Store / Google Play buttons
+  // the Membership page (reached from the menu) still holds the steps and the App Store / Google Play buttons
   const ms = await pageOf(membershipPage, { "member/pack": [FREE], "member/orders": [cardsOf(card())], pack: [PACK_AGREEMENT] });
   assert.ok(ms.includes('id="how-to-use"'));
 });
@@ -942,14 +913,14 @@ test("the shop app notice: Android gets the intent Google Play button, iOS and d
   assert.doesNotMatch(String(appNotice(mobileApps({}, UA_ANDROID))), /href=|Google Play/);
 });
 
-test("the member Home reads the User-Agent: the Google Play button opens the app for Android only", async () => {
+test("the Membership page reads the User-Agent: the Google Play button opens the app for Android only", async () => {
   const before = { ...process.env };
   Object.assign(process.env, SRC);
   try {
     const page = async (ua: string) => {
       const request = new Request("http://www.santetest.com/dashboard/", { headers: { "user-agent": ua } });
       const d = dashOf(fake(replies()), { appUrl: undefined });
-      const r = await homePage({ ...d, call: { ...d.call, request } });
+      const r = await membershipPage({ ...d, call: { ...d.call, request } });
       return r.text();
     };
     const droid = await page(UA_ANDROID);

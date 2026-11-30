@@ -2,7 +2,7 @@
    My Membership and Help pages share.
 
    Layout, top to bottom: the welcome line; the membership-package order card (62%) beside the emerald membership card (38%);
-   "Discover more from Santé" with four category cards (corrections 1, 2026-11-19); two guidance tiles; the support strip with the secondary
+   "Discover more from Santé" with four category cards (corrections 1, 2026-11-19); the support strip with the secondary
    earning invitation. Notices sit below the top row. Everything shown is real data from the existing reads (member/orders,
    member/pack, the catalog); a missing read gets a truthful state. No cart, Buy Now, Add to Cart or Buy Again, no Packed step,
    no registration milestone in the shipment tracker, no link into the membership funnel (the Membership Terms PDF is the
@@ -16,13 +16,9 @@ export { REGISTERED_LINE };
 import { EARN_ENTRY_PATH, HELP_PATH, MEMBERSHIP_PATH, PURCHASES_PATH } from "./member.ts";
 import { safeImage } from "./shop-shell.ts";
 import { CATEGORIES } from "./shop-products.ts";
-import { appButtons, hasAppLink, type AppLinkInput } from "./app-links.ts";
 
 export const AGREEMENT_PDF_PATH = "/funnel/membership-pack/membership-terms.pdf";
 
-/* The two guidance tiles' destinations, one place each (Supervisor decision: "View guides" opens the Media Library, confirmed 2026-11-19). */
-export const GUIDE_START_HREF = `${MEMBERSHIP_PATH}#how-to-use`;
-export const GUIDE_PRODUCT_HREF = "/dashboard/media/";
 export const HELP_CONTACT_HREF = `${HELP_PATH}#contact`;
 
 /* The approved membership statements: Coach Ed's funnel copy (views/sante/pack-landing.ts), the three lines of the sentence quoted unchanged.
@@ -35,8 +31,7 @@ export const APP_PRICES_LINE = "Member prices are shown in the Santé Mobile App
 export const ORDERING_LINE = "Members order in the Santé Mobile App, where member prices are shown.";
 export const NO_APP_LINK_LINE = "Ask us for the Santé Mobile App link.";
 export const ORDER_ERROR = "We couldn't load your order update";
-/* Corrections 2 (Coach Ed, 2026-11-19): the one guidance sentence, and the mobile membership line. */
-export const GUIDANCE_SENTENCE = "Order through the Santé Mobile App and enjoy member prices.";
+/* Corrections 2 (Coach Ed, 2026-11-19): the mobile membership line. */
 export const BENEFIT_SHORT_LINE = "No renewals · No quotas · No maintenance";
 
 /** The terms link: the central agreement PDF of the current version, or nothing when no version is known. */
@@ -49,7 +44,6 @@ export type HomeInput = {
   first_name: string;
   orders: OrdersRead;
   registration: RegistrationInfo | null;
-  app_url: AppLinkInput;
   /** null: the catalog could not be read, or the shop is off. */
   products: CatalogProduct[] | null;
   notices: Markup;
@@ -103,8 +97,6 @@ const I = {
   checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   layers: '<path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
-  phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/>',
-  play: '<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5.5 3.5-5.5 3.5z"/>',
   headset: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="4" height="6" rx="1.5"/><rect x="17.5" y="13" width="4" height="6" rx="1.5"/><path d="M20 19a4 4 0 0 1-4 3h-3"/>',
   users: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5 5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -349,25 +341,8 @@ export function exploreSection(): Markup {
 
 /* ---- guidance, support, earning ----------------------------------------------------------------------------- */
 
-function tile(icon: string, title: string, text: string, href: string, action: string, key: string, extra: Markup = html``): Markup {
-  return html`<div class="mh-tile" data-mh-guide="${key}"><span class="mh-tile-ic" aria-hidden="true">${ICON(icon, 28)}</span><div class="mh-tile-tx"><h3>${title}</h3><p>${text}</p>${extra}</div><a class="mh-link mh-tile-go" href="${href}">${action} &rarr;</a></div>`;
-}
-
-/** The app-guidance tile: one sentence and the App Store / Google Play buttons where links are configured (Coach Ed, corrections 2). With no link
-    configured the honest "Ask us for the Santé Mobile App link." follows the sentence. The steps and the ordering instruction live at the destination. */
-export function guidanceRow(appUrl: AppLinkInput): Markup {
-  const linked = hasAppLink(appUrl);
-  const app = html`${linked ? "" : html`<p class="mh-tile-order">${NO_APP_LINK_LINE}</p>`}${linked ? html`<span class="mh-app-btns">${appButtons(appUrl, "mh-btn mh-btn-sm")}</span>` : ""}`;
-  return html`<section class="mh-guides mh-d" aria-label="Guides">
-  ${tile(I.phone, "Make the most of your membership", GUIDANCE_SENTENCE, GUIDE_START_HREF, "Start here", "app", app)}
-  ${tile(I.play, "Your product guide", "Simple preparation and storage guides.", GUIDE_PRODUCT_HREF, "View guides", "products")}
-</section>`;
-}
-
-/** The phone's grouped list: one rounded panel of three whole-row links, then the quiet earning invitation. Every row reuses a destination of the desktop tiles. */
+/** The phone's grouped list: one rounded panel with the "Contact your store" row, then the quiet earning invitation. */
 export const GROUP_ROWS: readonly { key: string; icon: string; label: string; href: string }[] = [
-  { key: "app", icon: I.phone, label: "Use the Santé Mobile App", href: GUIDE_START_HREF },
-  { key: "guides", icon: I.play, label: "Product guides", href: GUIDE_PRODUCT_HREF },
   { key: "contact", icon: I.headset, label: "Contact your store", href: HELP_CONTACT_HREF },
 ];
 export function groupedList(): Markup {
@@ -414,6 +389,5 @@ export function homeBody(i: HomeInput): Markup {
 ${i.notices}
 ${exploreSection()}
 ${groupedList()}
-${guidanceRow(i.app_url)}
 ${supportStrip()}`;
 }

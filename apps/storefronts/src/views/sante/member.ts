@@ -33,13 +33,17 @@ export const TEXT_ME_ENABLED = false;
    flips it. The order is TWCinc's (dashboard.py SECTIONS). */
 export type Section = { key: string; label: string; path: string; built: boolean; menu: boolean; earn?: boolean };
 export const EARN_LABEL = "Earn with Santé";
+/* The Earn with Santé menu (Training, Media Library, Affiliate Hub) is off: Coach Ed, 2026-12-01, "remove the training, media library and the affiliate hub menu".
+   The pages, routes and code stay; flip this to put the "More" menu back (desktop bar, phone More tab and sheet). */
+export const EARN_MENU_ENABLED = false;
 export const MORE_LABEL = "More";
 export const HELP_PATH = "/dashboard/help/";
 export const SECTIONS: readonly Section[] = [
   { key: "home", label: "Home", path: "/dashboard/", built: true, menu: true },
   { key: "products", label: "Products", path: "/products/", built: true, menu: true },
-  /* In the name dropdown, not in the bar or the phone navigation: only the Membership Pack and promo purchases (Coach Ed, 2026-12-01): */
-  { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: false },
+  { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: true },
+  /* Partnership (Coach Ed, 2026-12-01): in the top bar and the phone bar once another team's Partner HQ page exists; built:false keeps it out of every menu until that page flips it. */
+  { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", built: false, menu: true },
   /* In the name dropdown as "Help Center", not in the bar (Coach Ed, 2026-12-01): */
   { key: "help", label: "Help", path: HELP_PATH, built: true, menu: false },
   /* The "More" menu holds the Earn with Santé items (existing routes, permissions unchanged): */
@@ -159,15 +163,20 @@ const NAV_ICONS = {
   orders: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/>',
   products: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
   help: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/>',
+  partnership: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15.5 14.3c.5-.2 1-.3 1.5-.3 2.2 0 4 1.8 4 4v2"/>',
   more: '<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
 };
 const navIcon = (d: string): Markup => html`<span class="mbn-pill"><svg class="mbn-ic" ${safe(STROKE)} width="24" height="24">${safe(d)}</svg></span>`;
 
-/** The destinations of the bottom bar. My Purchases, Membership and Help are not here: the name dropdown (also on the phone) holds My Purchases and Help Center (Coach Ed, 2026-12-01). */
-export const BOTTOM_NAV: readonly { key: string; label: string; path: string; icon: string }[] = [
+/** The destinations of the bottom bar: Home, Products, My Purchases, Partnership (Coach Ed, 2026-12-01). Each follows its SECTIONS entry's `built`, so Partnership stays out until its page lands.
+ *  Help Center is in the name dropdown, which the phone keeps behind the avatar. */
+const BOTTOM_ALL: readonly { key: string; label: string; path: string; icon: string }[] = [
   { key: "home", label: "Home", path: HOME_PATH, icon: NAV_ICONS.home },
   { key: "products", label: "Products", path: "/products/", icon: NAV_ICONS.products },
+  { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, icon: NAV_ICONS.orders },
+  { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", icon: NAV_ICONS.partnership },
 ];
+export const BOTTOM_NAV = BOTTOM_ALL.filter((n) => SECTIONS.some((s) => s.key === n.key && s.built && s.menu));
 /** The pages behind More: the bottom bar's fifth destination is active on any of them. */
 const MORE_KEYS = ["training", "media", "affiliate", "orders", "account"];
 const here = (current: string, key: string): Markup => (current === key ? safe(' aria-current="page"') : html``);
@@ -177,7 +186,7 @@ function bottomNav(current: string): Markup {
   const more = MORE_KEYS.includes(current);
   return html`<nav class="mbn" id="mbn" aria-label="Main">
   <ul class="mbn-list">${BOTTOM_NAV.map((n) => html`<li><a class="mbn-item${current === n.key ? " is-active" : ""}" href="${n.path}"${here(current, n.key)}>${navIcon(n.icon)}<span class="mbn-label">${n.label}</span></a></li>`)}
-    <li><button type="button" class="mbn-item mbn-more${more ? " is-active" : ""}" aria-haspopup="dialog" aria-expanded="false" aria-controls="mbn-sheet" data-mbn-more>${navIcon(NAV_ICONS.more)}<span class="mbn-label">${MORE_LABEL}</span></button></li>
+    ${EARN_MENU_ENABLED ? html`<li><button type="button" class="mbn-item mbn-more${more ? " is-active" : ""}" aria-haspopup="dialog" aria-expanded="false" aria-controls="mbn-sheet" data-mbn-more>${navIcon(NAV_ICONS.more)}<span class="mbn-label">${MORE_LABEL}</span></button></li>` : ""}
   </ul>
 </nav>`;
 }
@@ -228,7 +237,7 @@ function bell(): Markup {
 }
 
 /* The name and its dropdown, after TWCinc's topbar profile menu: the account links, Display Options (Theme), Logout. */
-function userMenu(name: string): Markup {
+function userMenu(v: Chrome, name: string): Markup {
   const link = (href: string, label: string, icon: string) => html`<a href="${href}">${safe(`<svg ${STROKE}>${icon}</svg>`)}<span>${label}</span>${CHEV}</a>`;
   return html`<div class="pdn-user" data-pdn-user>
       <button type="button" class="pdn-user-btn" aria-haspopup="true" aria-expanded="false" data-pdn-user-btn>
@@ -238,7 +247,6 @@ function userMenu(name: string): Markup {
       <div class="pdn-pop pdn-user-pop" data-pdn-user-pop hidden>
         <div class="pdn-pop-profile"><span class="pdn-avatar pdn-avatar-lg" aria-hidden="true">${initials(name)}</span><strong>${name}</strong></div>
         <div class="pdn-dd-list">
-          ${link(PURCHASES_PATH, "My Purchases", NAV_ICONS.orders)}
           ${link("/dashboard/orders/", "Santé App Order Log", '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>')}
           ${link("/dashboard/account/", "Account Settings", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}
           ${link(HELP_PATH, "Help Center", '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5"/><path d="M12 17.5h.01"/>')}
@@ -249,17 +257,18 @@ function userMenu(name: string): Markup {
             <button type="button" class="pdn-seg" data-pdn-theme aria-label="Toggle dark mode"><span class="pdn-seg-opt pdn-seg-light">Light</span><span class="pdn-seg-opt pdn-seg-dark">Dark</span></button></div>
         </div>
         <form method="post" action="/dashboard/sign-out/" class="pdn-dd-out"><button type="submit" class="pdn-dd-logout">${safe(`<svg ${STROKE}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>`)}Logout</button></form>
+        ${legalLinks(v).length ? html`<ul class="pdn-dd-legal" aria-label="Legal">${legalLinks(v).map((l) => html`<li><a href="${l.path}"${l.cookie ? safe(' class="footer-cookie-settings"') : ""}>${l.label}</a></li>`)}</ul>` : ""}
       </div>
     </div>`;
 }
 
 /* The "Earn with Santé" menu: Training, Media Library and Affiliate Hub. The button is drawn by pack-member-bar.js (data-pdn-earn). */
-function earnMenu(v: Chrome, current: string): Markup {
+function earnMenu(current: string): Markup {
   const items = SECTIONS.filter((s) => s.built && s.earn);
   const here = items.some((s) => s.key === current);
   return html`<li class="pdn-earn" data-pdn-earn>
       <button type="button" class="pdn-earn-btn${here ? " is-here" : ""}" aria-expanded="false" aria-controls="pdn-earn-list" data-pdn-earn-btn>${MORE_LABEL}<svg class="pdn-earn-caret" ${safe(STROKE)}><path d="m6 9 6 6 6-6"/></svg></button>
-      <ul class="pdn-pop pdn-earn-pop" id="pdn-earn-list" data-pdn-earn-pop hidden><li class="pdn-earn-h" role="presentation">${EARN_LABEL}</li>${items.map((s) => html`<li><a href="${s.path}"${s.key === current ? safe(' aria-current="page"') : ""}>${s.label}</a></li>`)}${legalLinks(v).map((l, i) => html`<li class="pdn-legal${i === 0 ? " pdn-legal-first" : ""}"><a href="${l.path}"${l.cookie ? safe(' class="footer-cookie-settings"') : ""}>${l.label}</a></li>`)}</ul>
+      <ul class="pdn-pop pdn-earn-pop" id="pdn-earn-list" data-pdn-earn-pop hidden><li class="pdn-earn-h" role="presentation">${EARN_LABEL}</li>${items.map((s) => html`<li><a href="${s.path}"${s.key === current ? safe(' aria-current="page"') : ""}>${s.label}</a></li>`)}</ul>
     </li>`;
 }
 
@@ -289,11 +298,11 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
     ${signedIn ? html`
     <ul class="pdn-links" id="pdnLinks">${SECTIONS.filter((s) => s.built && s.menu).map((s) => html`
       <li><a href="${s.path}"${s.key === current ? safe(' aria-current="page"') : ""}>${s.label}</a></li>`)}
-      ${earnMenu(v, current)}
+      ${EARN_MENU_ENABLED ? earnMenu(current) : ""}
     </ul>
     <div class="pdn-actions">
       ${bell()}
-      ${userMenu(member ?? "")}
+      ${userMenu(v, member ?? "")}
     </div>
     ` : ""}
   </div>
@@ -337,7 +346,7 @@ ${bar(v, args.member, args.current)}
 <script src="${asset("js/pack-nav-toggle.js")}"></script>
 ${signedIn ? html`<div class="shell"><main class="main">${args.content}</main></div>` : html`<main class="wrap">${args.content}</main>`}
 ${signedIn ? desktopFooter(v) : footer(v)}
-${signedIn ? html`${bottomNav(args.current)}${moreSheet(v, args.current)}` : ""}
+${signedIn ? html`${bottomNav(args.current)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
 ${args.scripts.map((s) => html`<script src="${asset(s)}"></script>`)}
 </div>
 ${signedIn ? chatWidgetScript(v.store_name) : ""}

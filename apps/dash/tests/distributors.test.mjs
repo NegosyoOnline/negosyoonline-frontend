@@ -105,11 +105,11 @@ test("rows: username with name, masked mobile, status and claimed date; a blank 
   const d = boot(); await d.open();
   const rows = d.$("ds-body").all((n) => n.tagName === "TR").slice(1);
   assert.equal(rows.length, 4);
-  assert.deepEqual(d.$("ds-body").all((n) => n.tagName === "TH").map((n) => n.textContent), ["Distributor", "Type", "Rank", "Sponsor", "Diamond", "Mobile", "Status", "Claimed on"]);
+  assert.deepEqual(d.$("ds-body").all((n) => n.tagName === "TH").map((n) => n.textContent), ["Distributor", "Type", "Rank", "Sponsor", "Diamond", "Mobile", "Status"]);
   const cell = (r, c) => r.all((n) => n.classList && n.classList.contains(c))[0];
   assert.equal(cell(rows[0], "ds-c-who").textContent, "ARana01Ana Reyes");
   assert.equal(cell(rows[0], "ds-c-mobile").textContent, "+63917***0009");
-  assert.equal(cell(rows[0], "ds-c-state").textContent, "Claimed");
+  assert.equal(cell(rows[0], "ds-c-state").textContent, "ClaimedNov 30, 2026");
   assert.equal(cell(rows[0], "ds-c-when").textContent, "Nov 30, 2026");
   assert.ok(rows[1].textContent.includes("No name"));
   const type = (r) => r.all((n) => n.classList && n.classList.contains("ds-c-type"))[0].textContent;

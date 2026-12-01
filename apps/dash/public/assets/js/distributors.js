@@ -97,11 +97,12 @@
       panel.style.top = up ? "auto" : (r.bottom + 6) + "px";
       panel.style.bottom = up ? (window.innerHeight - r.top + 6) + "px" : "auto";
     }
-    function onScroll(e) { if (!panel.contains || !panel.contains(e.target)) shut(); }
+    var openedAt = 0;
+    function onScroll(e) { if (Date.now() - openedAt < 400) return; /* focusing the box can scroll a dialog; that must not close the list */ if (!panel.contains || !panel.contains(e.target)) shut(); }
     function onDoc(e) { if (!wrap.contains || !wrap.contains(e.target)) shut(); }
     function show() {
       if (isOpen() || select.disabled) return;
-      wrap.classList.add("is-open"); input.setAttribute("aria-expanded", "true");
+      wrap.classList.add("is-open"); input.setAttribute("aria-expanded", "true"); openedAt = Date.now();
       draw(""); place();
       window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
     }
@@ -443,7 +444,8 @@
     var id = h("span", "ds-id");
     add(id, h("span", "ds-user", user), h("span", "ds-name" + (name ? "" : " is-blank"), name || "No name"));
     add(who, av, id);
-    var st = claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed");
+    var st = h("span", "ds-statuscell");
+    add(st, claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed"), claimed ? h("span", "ds-when-inline", day(r.claimed_at)) : null); /* on a desktop the date sits under the chip; the phone card has its own "Claimed on" line */
     var type = r.membership_type === "member" ? h("span", "chip chip-info", "Member") : h("span", "chip chip-neutral", "Distributor"); /* the claimed Member's type; an unclaimed invite is a Distributor (Coach Ed, 2026-12-01) */
     var when = claimed ? h("span", "", day(r.claimed_at)) : h("span", "ds-none", "–");
     var rankTd = rankCell(r, list, user);
@@ -471,7 +473,7 @@
       add(box, h("p", "ds-empty", any ? "No one matches this search or filter." : "No distributors have been invited yet.")); return;
     }
     var t = h("table", "ds-table"), hd = h("thead"), tr = h("tr"), tbd = h("tbody");
-    ["Distributor", "Type", "Rank", "Sponsor", "Diamond", "Mobile", "Status", "Claimed on"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
+    ["Distributor", "Type", "Rank", "Sponsor", "Diamond", "Mobile", "Status"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
     var list = rankList(d); rows.forEach(function (r) { add(tbd, row(r, list)); });
     add(t, add(hd, tr), tbd); add(box, add(h("div", "ds-scroll"), t));
     var page = num(d.page) || 1, foot = h("div", "ds-foot");

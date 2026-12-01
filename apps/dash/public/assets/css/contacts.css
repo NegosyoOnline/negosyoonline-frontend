@@ -83,6 +83,7 @@ body.dash-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible
 :is(#view-contacts, #ct-dialog-slot) .ct-side-count { color: var(--meta); font-size: 13px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-side-foot { margin-top: 12px; display: grid; gap: 8px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-side-foot .no-btn { min-height: 40px; }
+@media (max-width: 899.98px) { :is(#view-contacts, #ct-dialog-slot) .ct-side-foot .no-btn { min-height: 44px; } } /* DASH-BTN-44 */
 :is(#view-contacts, #ct-dialog-slot) .ct-list-head { display: flex; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--card-line); }
 :is(#view-contacts, #ct-dialog-slot) .ct-list-head .ct-search { flex: 1; margin: 0; }
 :is(#view-contacts, #ct-dialog-slot) .ct-plus { min-width: 44px; padding: 0; font-size: 22px; line-height: 1; }
@@ -117,7 +118,7 @@ body.dash-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible
   :is(#view-contacts, #ct-dialog-slot) .ct-col-groups { background: transparent; flex: 1 1 auto; }
   :is(#view-contacts, #ct-dialog-slot) .ct-app { background: var(--card); }
   :is(#view-contacts, #ct-dialog-slot) .ct-app[data-pane="groups"] .ct-col-groups, :is(#view-contacts, #ct-dialog-slot) .ct-app[data-pane="list"] .ct-col-list, :is(#view-contacts, #ct-dialog-slot) .ct-app[data-pane="detail"] .ct-col-detail { display: flex; }
-  :is(#view-contacts, #ct-dialog-slot) .ct-back { display: inline-flex; align-self: flex-start; min-height: 40px; }
+  :is(#view-contacts, #ct-dialog-slot) .ct-back { display: inline-flex; align-self: flex-start; min-height: 44px; } /* DASH-BTN-44 */
   :is(#view-contacts, #ct-dialog-slot) .ct-col-detail .ct-back { margin-bottom: 8px; }
   :is(#view-contacts, #ct-dialog-slot) .ct-list-head .ct-back { flex: none; }
       :is(#view-contacts, #ct-dialog-slot) .ct-card { padding: 16px; }

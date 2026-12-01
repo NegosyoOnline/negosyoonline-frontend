@@ -28,6 +28,7 @@
 #ib-settings .sg-danger { color: var(--err-h); }
 #ib-settings .sg-copyrow { margin: 0 0 14px; }
 #ib-settings .sg-small { min-height: 34px !important; margin-left: 8px; padding: 0 12px !important; font-size: 14px; }
+@media (max-width: 899.98px) { #ib-settings .sg-small { min-height: 44px !important; } } /* DASH-BTN-44 */
 #ib-settings .sg-list { margin: 0; padding-left: 22px; color: var(--text-2); font-size: 16px; line-height: 1.6; }
 #ib-settings .sg-list li { margin-bottom: 6px; overflow-wrap: anywhere; }
 #ib-settings .sg-list strong.sg-mono { display: block; margin: 4px 0 6px; overflow-wrap: anywhere; }

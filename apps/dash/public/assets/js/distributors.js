@@ -3,7 +3,7 @@
    in username order. The counts (Invited, Claimed, Not yet claimed) are always for the whole site; the filter and the search only change the rows. The mobile arrives already
    masked and is shown as it is. No export. The one write (OWN-1b, z8uq9mn6nz, Coach Ed RANK-DESIGN-YES 2026-12-01) is the Rank: a house dropdown per row that saves at once with
    PATCH /sites/{id}/members/distributors/{invite_id}/rank/ {rank: code|null}; on a refusal the old rank comes back and the server's message shows under the box; a row with no
-   invite_id shows its rank read-only. Rank is a label only (no commission or payout). While the API answers 404 (not a Santé site, or the members switch is off) the page says it is not
+   invite_id shows its rank read-only. OWN-1 fix round (Coach Ed OWN1-ADD-UPLOAD + OWN1-SPONSOR-DIAMOND, 2026-12-01): the header has "Add distributor" (a form dialog; POST .../members/distributors/ with username, mobile, first_name, last_name, type, rank, sponsor_username, diamond_username; the 400's field errors show under their boxes) and "Upload list" (a CSV dialog; the file's text goes in one POST .../members/distributors/import/ {text} and the result shows counts and the refused lines, "Line N: reason"; sample at /assets/samples/distributors-sample.csv). Sponsor and Diamond columns show "username - Name" when the list knows the name, else the username, else "-" (tracking only). Rank is a label only (no commission or payout). While the API answers 404 (not a Santé site, or the members switch is off) the page says it is not
    available yet and its links stay hidden (probe). API strings reach the page through textContent or D.el only. Plain ES5. NODistributors.util holds the pure helpers
    (tests/distributors.test.mjs). */
 (function () {
@@ -40,6 +40,11 @@
   function dsPath(site, s) {
     var q = "?state=" + encodeURIComponent(s.state || "all") + "&page=" + (s.page || 1) + (s.q ? "&q=" + encodeURIComponent(s.q) : "");
     return "/sites/" + site + "/members/distributors/" + q;
+  }
+  /* A sponsor or diamond cell: "username - Name" when the list knows the name, else the username, else "-". */
+  function person(username, name) {
+    var u = typeof username === "string" ? username.trim() : "", n = typeof name === "string" ? name.trim() : "";
+    return u ? (n ? u + " - " + n : u) : "-";
   }
   function icon(name) {
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
@@ -171,6 +176,169 @@
     });
   }
 
+  /* ---------- Add one / Upload a list: dialogs (a bottom sheet on phones) ---------- */
+
+  var DLG = null;
+  function flash(text) {
+    var f = byId("ds-flash"); if (!f) return;
+    if (f.timer) { clearTimeout(f.timer); f.timer = null; }
+    f.textContent = text || ""; f.className = "ds-flash" + (text ? " is-on" : "");
+    if (text) f.timer = setTimeout(function () { f.timer = null; f.textContent = ""; f.className = "ds-flash"; }, 4000);
+  }
+  function lock(on) { var de = document.documentElement; if (de && de.classList) de.classList[on ? "add" : "remove"]("ds-lock"); }
+  function closeDialog(refocus) {
+    var d = DLG; if (!d) return;
+    DLG = null; document.removeEventListener("keydown", d.key, true);
+    if (d.back.parentNode) d.back.parentNode.removeChild(d.back);
+    lock(false);
+    if (refocus !== false && d.opener && d.opener.focus) d.opener.focus();
+  }
+  function openDialog(title, opener) {
+    closeDialog(false);
+    var back = h("div", "ds-dlg-back"), dlg = h("div", "ds-dlg"), head = h("div", "ds-dlg-head"), t = h("h2", "ds-dlg-title", title), x = h("button", "ds-dlg-x", "×"), body = h("div", "ds-dlg-body");
+    t.setAttribute("id", "ds-dlg-title"); dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "ds-dlg-title");
+    x.setAttribute("type", "button"); x.setAttribute("aria-label", "Close");
+    x.addEventListener("click", function () { closeDialog(true); });
+    back.addEventListener("mousedown", function (e) { if (e.target === back) closeDialog(true); });
+    add(head, t, x); add(dlg, head, body); add(back, dlg); add(root(), back);
+    lock(true);
+    function key(e) {
+      if (e.key === "Escape") { if (dlg.querySelector && dlg.querySelector(".ds-combo.is-open")) return; e.preventDefault(); closeDialog(true); return; }
+      if (e.key !== "Tab" || !dlg.querySelectorAll) return;
+      var f = Array.prototype.filter.call(dlg.querySelectorAll("button, input, a[href], textarea"), function (n) { return !n.disabled && n.getAttribute("tabindex") !== "-1" && !n.hidden; });
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    document.addEventListener("keydown", key, true);
+    DLG = { back: back, opener: opener, key: key };
+    return { body: body, dlg: dlg };
+  }
+  function labelled(id, text, input, hint) {
+    var wrap = h("div", "ds-fld"), lab = D.el("label", { "for": id, "class": "ds-lab" }, text), err = h("p", "ds-ferr");
+    err.setAttribute("id", id + "-err"); err.setAttribute("role", "alert");
+    add(wrap, lab, input, hint ? h("p", "ds-fhint", hint) : null, err);
+    return { wrap: wrap, input: input, err: err };
+  }
+  function showErr(f, text) {
+    f.err.textContent = text || "";
+    if (text) { f.input.setAttribute("aria-invalid", "true"); f.input.setAttribute("aria-describedby", f.err.id); } else { f.input.removeAttribute("aria-invalid"); f.input.removeAttribute("aria-describedby"); }
+  }
+  function textBox(id, opts) {
+    var a = { id: id, type: opts.type || "text", "class": "ds-input", autocomplete: "off", maxlength: String(opts.max || 80) };
+    if (opts.mode) a.inputmode = opts.mode;
+    if (opts.ph) a.placeholder = opts.ph;
+    return D.el("input", a);
+  }
+  function selectOf(id, options, value) {
+    var sel = D.el("select", { id: id, "class": "ds-combo-select" });
+    options.forEach(function (o) { sel.appendChild(D.el("option", { value: o[0] }, o[1])); });
+    sel.value = value; return sel;
+  }
+
+  function addDialog(opener) {
+    if (!S || !S.site) return;
+    var site = S.site, list = rankList(S.data), view = openDialog("Add distributor", opener), body = view.body;
+    var form = h("form", "ds-form"); form.setAttribute("novalidate", "novalidate");
+    add(body, h("p", "ds-dlg-lead", "Add one person to your list. Their username and mobile number are what they type to claim their account."));
+    var f = {
+      username: labelled("ds-add-username", "Username", textBox("ds-add-username", { max: 80 })),
+      mobile: labelled("ds-add-mobile", "Mobile number", textBox("ds-add-mobile", { type: "tel", mode: "tel", max: 20, ph: "0917 123 4567" })),
+      first_name: labelled("ds-add-first", "First name", textBox("ds-add-first", { max: 60 })),
+      last_name: labelled("ds-add-last", "Last name", textBox("ds-add-last", { max: 60 }))
+    };
+    var typeSel = selectOf("ds-add-type", [["distributor", "Distributor"], ["member", "Member"]], "distributor");
+    var rankSel = selectOf("ds-add-rank", [["", "No rank"]].concat(list), "");
+    var typeBox = labelled("ds-add-type-in", "Type", h("div", "ds-rank")), rankBox = labelled("ds-add-rank-in", "Rank", h("div", "ds-rank"));
+    typeBox.input.appendChild(typeSel); rankBox.input.appendChild(rankSel);
+    f.sponsor_username = labelled("ds-add-sponsor", "Sponsor username", textBox("ds-add-sponsor", { max: 80 }), "Optional. The username of the person who sponsored them.");
+    f.diamond_username = labelled("ds-add-diamond", "Diamond username", textBox("ds-add-diamond", { max: 80 }), "Optional. The username of their assigned Diamond.");
+    var general = h("p", "ds-ferr"); general.setAttribute("role", "alert");
+    var save = h("button", "no-btn no-btn-primary", "Add distributor"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
+    save.setAttribute("type", "submit"); cancel.setAttribute("type", "button");
+    cancel.addEventListener("click", function () { closeDialog(true); });
+    add(form, f.username.wrap, f.mobile.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), add(h("div", "ds-two"), typeBox.wrap, rankBox.wrap), f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
+    add(body, form);
+    combo(typeSel, "Type", null); combo(rankSel, "Rank", null);
+    var mine = token;
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (save.disabled) return;
+      var payload = { username: f.username.input.value.trim(), mobile: f.mobile.input.value.trim(), first_name: f.first_name.input.value.trim(), last_name: f.last_name.input.value.trim(),
+        type: typeSel.value, rank: rankSel.value, sponsor_username: f.sponsor_username.input.value.trim(), diamond_username: f.diamond_username.input.value.trim() };
+      Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); general.textContent = "";
+      save.disabled = true; save.textContent = "Adding…";
+      D.call("POST", "/sites/" + site + "/members/distributors/", payload, true).then(function (res) {
+        if (mine !== token || res.status === 401 || !DLG) return;
+        save.disabled = false; save.textContent = "Add distributor";
+        if (res.ok) { closeDialog(true); flash("Added"); say("Distributor added"); if (S) { S.page = 1; read(); } return; }
+        var fields = res.data && res.data.fields || {}, shown = false, first = null;
+        Object.keys(fields).forEach(function (k) {
+          var key = k === "type" ? null : k;
+          if (key && f[key] && typeof fields[k] === "string") { showErr(f[key], fields[k]); shown = true; first = first || f[key]; }
+          else if (k === "type" && typeof fields[k] === "string") { showErr(typeBox, fields[k]); shown = true; }
+          else if (k === "rank" && typeof fields[k] === "string") { showErr(rankBox, fields[k]); shown = true; }
+        });
+        if (!shown) general.textContent = msgOf(res, "We could not add this distributor. Please try again.");
+        else if (first) first.input.focus();
+        say(shown ? "Please check the highlighted boxes" : "The distributor was not added");
+      });
+    });
+    f.username.input.focus();
+  }
+
+  function uploadDialog(opener) {
+    if (!S || !S.site) return;
+    var site = S.site, view = openDialog("Upload list", opener), body = view.body, text = "", mine = token;
+    add(body, h("p", "ds-dlg-lead", "Upload a CSV file with one distributor on each line: username, mobile, first name, last name, type (Member or Distributor), rank, sponsor username and diamond username. The first line is a header row. Up to 1 MB. A username or mobile already in your list is updated, not doubled; someone who has already claimed is left as they are."));
+    var file = D.el("input", { id: "ds-file", "class": "ds-sr", type: "file", accept: ".csv,text/csv,text/plain" });
+    var pick = h("div", "ds-filepick"), pickBtn = h("label", "no-btn no-btn-ghost ds-filebtn", "Choose file"), pickName = h("span", "ds-meta ds-filename", "No file chosen");
+    pickBtn.setAttribute("for", "ds-file");
+    var sample = D.el("a", { "class": "ds-sample", href: "/assets/samples/distributors-sample.csv", download: "distributors-sample.csv" }, "Download sample CSV");
+    var ferr = h("p", "ds-ferr"); ferr.setAttribute("role", "alert");
+    add(pick, file, pickBtn, pickName); add(body, pick, add(h("p", "ds-sample-row"), sample), ferr);
+    var out = h("div", "ds-result"); out.setAttribute("aria-live", "polite");
+    var go = h("button", "no-btn no-btn-primary", "Upload"), close = h("button", "no-btn no-btn-ghost", "Cancel");
+    go.setAttribute("type", "button"); close.setAttribute("type", "button"); go.disabled = true;
+    close.addEventListener("click", function () { closeDialog(true); });
+    add(body, out, add(h("div", "ds-dlg-actions"), go, close));
+    file.addEventListener("change", function () {
+      ferr.textContent = ""; clear(out); text = ""; go.disabled = true;
+      var fl = file.files && file.files[0];
+      pickName.textContent = fl && fl.name ? String(fl.name) : "No file chosen";
+      if (!fl) return;
+      if (fl.size > 1048576) { ferr.textContent = "That file is over 1 MB."; return; }
+      var rd = typeof fl.text === "function" ? fl.text() : new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result)); }; r.onerror = no; r.readAsText(fl); });
+      rd.then(function (t) { text = String(t); go.disabled = !text.trim(); if (!text.trim()) ferr.textContent = "That file is empty."; }, function () { ferr.textContent = "We could not read that file."; });
+    });
+    go.addEventListener("click", function () {
+      if (go.disabled || !text) return;
+      go.disabled = true; go.textContent = "Uploading…"; ferr.textContent = "";
+      D.call("POST", "/sites/" + site + "/members/distributors/import/", { text: text }, true).then(function (res) {
+        if (mine !== token || res.status === 401 || !DLG) return;
+        go.textContent = "Upload";
+        if (!res.ok) { go.disabled = false; ferr.textContent = msgOf(res, "We could not upload the file. Please try again."); return; }
+        showResult(out, res.data || {}); go.hidden = true; close.textContent = "Done"; close.focus();
+        say("List uploaded"); if (S) { S.page = 1; read(); }
+      });
+    });
+  }
+  function showResult(out, d) {
+    clear(out);
+    var c = d.counts || {}, facts = h("dl", "ds-facts"), refused = Array.isArray(d.refused) ? d.refused : [];
+    [["New", c.new], ["Updated", c.updated], ["Unchanged", c.unchanged], ["Refused", c.refused]].forEach(function (p) {
+      add(facts, add(h("div", "ds-fact"), h("dt", "", p[0]), h("dd", "", count(p[1]))));
+    });
+    add(out, h("h3", "ds-dlg-h3", "Upload result"), facts);
+    if (refused.length) {
+      add(out, h("p", "ds-meta", "These lines were not added:"));
+      var ul = h("ul", "ds-refused");
+      refused.slice(0, 200).forEach(function (r) { add(ul, h("li", "", "Line " + String(r && r.line) + ": " + String(r && r.reason == null ? "" : r && r.reason))); });
+      add(out, ul);
+      if (num(c.refused) > refused.length) add(out, h("p", "ds-meta", "And " + count(num(c.refused) - refused.length) + " more."));
+    }
+  }
+
   /* ---------- load ---------- */
 
   function show() {
@@ -188,7 +356,7 @@
       add(r2, card()); read();
     });
   }
-  function hide() { token++; if (S && S.timer) clearTimeout(S.timer); S = null; say(""); var r = root(); if (r) { r.removeAttribute("aria-busy"); clear(r); } }
+  function hide() { closeDialog(false); token++; if (S && S.timer) clearTimeout(S.timer); S = null; say(""); var r = root(); if (r) { r.removeAttribute("aria-busy"); clear(r); } }
   /* The links stay hidden until the API shows the list is open for this site (a 404 means not a Santé site, or the members switch is off). */
   function probe() {
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -224,11 +392,16 @@
       if (S.timer) clearTimeout(S.timer);
       S.timer = setTimeout(function () { if (!S) return; S.timer = null; var v = inp.value.trim(); if (v !== S.q) { S.q = v; S.page = 1; read(); } }, 300);
     });
-    add(tools, lab, icon("search"), inp); add(head, txt, tools);
+    add(tools, lab, icon("search"), inp);
+    var acts = h("div", "ds-actions"), addBtn = h("button", "no-btn ds-act ds-act-add", "Add distributor"), upBtn = h("button", "no-btn ds-act ds-act-up", "Upload list");
+    addBtn.setAttribute("type", "button"); upBtn.setAttribute("type", "button");
+    addBtn.addEventListener("click", function () { addDialog(addBtn); }); upBtn.addEventListener("click", function () { uploadDialog(upBtn); });
+    add(acts, addBtn, upBtn); add(head, txt, acts, tools);
     var tiles = h("div", "ds-tiles"); tiles.setAttribute("id", "ds-tiles"); tiles.setAttribute("role", "group"); tiles.setAttribute("aria-label", "Distributor counts for the whole store");
     var chips = h("div", "ds-chips"); chips.setAttribute("id", "ds-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter distributors");
     var body = h("div", "ds-body"); body.setAttribute("id", "ds-body");
-    add(main, tiles, chips, body); add(c, head, main);
+    var flash = h("p", "ds-flash"); flash.setAttribute("id", "ds-flash"); flash.setAttribute("role", "status");
+    add(main, flash, tiles, chips, body); add(c, head, main);
     drawTiles(); drawChips(); drawBody();
     return c;
   }
@@ -274,9 +447,11 @@
     var type = r.membership_type === "member" ? h("span", "chip chip-info", "Member") : h("span", "chip chip-neutral", "Distributor"); /* the claimed Member's type; an unclaimed invite is a Distributor (Coach Ed, 2026-12-01) */
     var when = claimed ? h("span", "", day(r.claimed_at)) : h("span", "ds-none", "–");
     var rankTd = rankCell(r, list, user);
-    [["ds-c-who", who], ["ds-c-type", type], ["ds-c-rank", rankTd], ["ds-c-mobile", h("span", "ds-mobile", typeof r.mobile_masked === "string" ? r.mobile_masked : "")], ["ds-c-state", st], ["ds-c-when", when]].forEach(function (x) {
+    var sp = person(r.sponsor_username, r.sponsor_name), di = person(r.diamond_username, r.diamond_name);
+    var LABELS = { "ds-c-who": "", "ds-c-type": "", "ds-c-sponsor": "Sponsor", "ds-c-diamond": "Diamond", "ds-c-mobile": "Mobile", "ds-c-state": "Status", "ds-c-when": "Claimed on" };
+    [["ds-c-who", who], ["ds-c-type", type], ["ds-c-rank", rankTd], ["ds-c-sponsor", h("span", sp === "-" ? "ds-none" : "", sp)], ["ds-c-diamond", h("span", di === "-" ? "ds-none" : "", di)], ["ds-c-mobile", h("span", "ds-mobile", typeof r.mobile_masked === "string" ? r.mobile_masked : "")], ["ds-c-state", st], ["ds-c-when", when]].forEach(function (x) {
       if (x[0] === "ds-c-rank") { add(tr, x[1]); return; }
-      var td = h("td", x[0]); td.setAttribute("data-label", x[0] === "ds-c-who" || x[0] === "ds-c-type" ? "" : x[0] === "ds-c-mobile" ? "Mobile" : x[0] === "ds-c-state" ? "Status" : "Claimed on");
+      var td = h("td", x[0]); td.setAttribute("data-label", LABELS[x[0]]);
       add(tr, add(td, x[1]));
     });
     return tr;
@@ -296,7 +471,7 @@
       add(box, h("p", "ds-empty", any ? "No one matches this search or filter." : "No distributors have been invited yet.")); return;
     }
     var t = h("table", "ds-table"), hd = h("thead"), tr = h("tr"), tbd = h("tbody");
-    ["Distributor", "Type", "Rank", "Mobile", "Status", "Claimed on"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
+    ["Distributor", "Type", "Rank", "Sponsor", "Diamond", "Mobile", "Status", "Claimed on"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
     var list = rankList(d); rows.forEach(function (r) { add(tbd, row(r, list)); });
     add(t, add(hd, tr), tbd); add(box, add(h("div", "ds-scroll"), t));
     var page = num(d.page) || 1, foot = h("div", "ds-foot");
@@ -312,5 +487,5 @@
     add(box, foot);
   }
 
-  window.NODistributors = { show: show, hide: hide, probe: probe, util: { rankList: rankList, initials: initials, dsPath: dsPath, count: count, day: day } };
+  window.NODistributors = { show: show, hide: hide, probe: probe, util: { person: person, rankList: rankList, initials: initials, dsPath: dsPath, count: count, day: day } };
 })();

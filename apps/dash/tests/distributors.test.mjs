@@ -28,7 +28,7 @@ const body = (over = {}) => ({
   page: 1, has_more: false, ...over,
 });
 
-function boot({ list = () => ({ status: 200, body: body() }), siteId = A, patch = null } = {}) {
+function boot({ list = () => ({ status: 200, body: body() }), siteId = A, patch = null, post = null } = {}) {
   const doc = makeDocument(), calls = [];
   const page = doc.body.appendChild(doc.createElement("div"));
   for (const id of ["ds-root", "ds-live"]) { const n = doc.createElement("div"); n.setAttribute("id", id); page.appendChild(n); }
@@ -39,6 +39,7 @@ function boot({ list = () => ({ status: 200, body: body() }), siteId = A, patch 
     calls.push({ p, method: (opts && opts.method) || "GET", body: opts && opts.body ? JSON.parse(opts.body) : null });
     let a = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
     if (p === "/sites/") a = { status: 200, body: { items: [{ id: siteId, template: "sante", display_name: "Sante Shop" }], next_cursor: null } };
+    else if (opts && opts.method === "POST" && post) a = post(p, JSON.parse(opts.body));
     else if (opts && opts.method === "PATCH" && patch) a = patch(p, JSON.parse(opts.body));
     else if (p.startsWith(`/sites/${A}/members/distributors/`)) a = list(p);
     return Promise.resolve({ ok: a.status >= 200 && a.status < 300, status: a.status, json: () => Promise.resolve(a.body) });
@@ -104,7 +105,7 @@ test("rows: username with name, masked mobile, status and claimed date; a blank 
   const d = boot(); await d.open();
   const rows = d.$("ds-body").all((n) => n.tagName === "TR").slice(1);
   assert.equal(rows.length, 4);
-  assert.deepEqual(d.$("ds-body").all((n) => n.tagName === "TH").map((n) => n.textContent), ["Distributor", "Type", "Rank", "Mobile", "Status", "Claimed on"]);
+  assert.deepEqual(d.$("ds-body").all((n) => n.tagName === "TH").map((n) => n.textContent), ["Distributor", "Type", "Rank", "Sponsor", "Diamond", "Mobile", "Status", "Claimed on"]);
   const cell = (r, c) => r.all((n) => n.classList && n.classList.contains(c))[0];
   assert.equal(cell(rows[0], "ds-c-who").textContent, "ARana01Ana Reyes");
   assert.equal(cell(rows[0], "ds-c-mobile").textContent, "+63917***0009");
@@ -256,4 +257,81 @@ test("stylesheet: the Rank dropdown is the house one, with a light blue focus an
   assert.match(CSS, /\.ds-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
   assert.match(CSS, /\.ds-combo-opt\.is-selected \{[^}]*color: var\(--link\)/);
   assert.match(CSS, /\.ds-c-rank \{ order: 3; flex: 0 0 100%/);
+});
+
+const withNames = () => body({ distributors: [
+  { ...body().distributors[0], sponsor_username: "boss", sponsor_name: "Big Boss", diamond_username: "dia1", diamond_name: null },
+  { ...body().distributors[1], sponsor_username: "", sponsor_name: null, diamond_username: "", diamond_name: null },
+] });
+const act = (d, label) => d.root().all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
+const poster = (d) => d.calls.filter((c) => c.method === "POST");
+
+test("Sponsor and Diamond cells: username - Name when the name is known, else the username, else a dash (card labels Sponsor and Diamond)", async () => {
+  const d = boot({ list: () => ({ status: 200, body: withNames() }) }); await d.open();
+  const rows = d.$("ds-body").all((n) => n.tagName === "TR").slice(1);
+  const cell = (r, c) => r.all((n) => n.classList && n.classList.contains(c))[0];
+  assert.equal(cell(rows[0], "ds-c-sponsor").textContent, "boss - Big Boss");
+  assert.equal(cell(rows[0], "ds-c-diamond").textContent, "dia1");
+  assert.equal(cell(rows[1], "ds-c-sponsor").textContent, "-");
+  assert.equal(cell(rows[0], "ds-c-sponsor").getAttribute("data-label"), "Sponsor");
+  assert.equal(cell(rows[0], "ds-c-diamond").getAttribute("data-label"), "Diamond");
+});
+
+test("the header has Add distributor and Upload list, and nothing is posted until they are used", async () => {
+  const d = boot(); await d.open();
+  assert.ok(act(d, "Add distributor") && act(d, "Upload list"));
+  assert.equal(poster(d).length, 0);
+});
+
+test("Add distributor: the form posts the eight fields to this site, then closes, says Added and re-reads the list", async () => {
+  const d = boot({ post: () => ({ status: 201, body: { invite_id: "dsi_9", username: "new1" } }) }); await d.open();
+  act(d, "Add distributor").fire("click");
+  const v = (id, val) => { d.$(id).value = val; };
+  v("ds-add-username", " new1 "); v("ds-add-mobile", "09170000001"); v("ds-add-first", "Nia"); v("ds-add-last", "Ng"); v("ds-add-sponsor", "boss"); v("ds-add-diamond", "dia1");
+  d.$("ds-add-type").value = "member"; d.$("ds-add-rank").value = "gold_ed";
+  const form = d.root().all((n) => n.tagName === "FORM")[0];
+  form.fire("submit"); await settle();
+  assert.deepEqual(poster(d).map((c) => [c.p, c.body]), [[`/sites/${A}/members/distributors/`, { username: "new1", mobile: "09170000001", first_name: "Nia", last_name: "Ng", type: "member", rank: "gold_ed", sponsor_username: "boss", diamond_username: "dia1" }]]);
+  assert.equal(d.root().all((n) => n.tagName === "FORM").length, 0, "the dialog closed");
+  assert.equal(d.$("ds-flash").textContent, "Added");
+  assert.equal(d.calls.filter((c) => c.method === "GET" && c.p.includes("/members/distributors/")).length, 2, "the list was read again");
+});
+
+test("Add distributor: a 400 shows each field error under its box and keeps the form open", async () => {
+  const d = boot({ post: () => ({ status: 400, body: { error: { code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: ["This username is already in your list."], mobile: ["Enter a valid Philippine mobile number."] } } } }) });
+  await d.open(); act(d, "Add distributor").fire("click");
+  d.$("ds-add-username").value = "ana01"; d.$("ds-add-mobile").value = "1";
+  d.root().all((n) => n.tagName === "FORM")[0].fire("submit"); await settle();
+  assert.equal(d.$("ds-add-username-err").textContent, "This username is already in your list.");
+  assert.equal(d.$("ds-add-mobile-err").textContent, "Enter a valid Philippine mobile number.");
+  assert.equal(d.$("ds-add-username").getAttribute("aria-invalid"), "true");
+  assert.equal(d.root().all((n) => n.tagName === "FORM").length, 1);
+});
+
+test("Upload list: the file's text goes in one POST, then the counts and the refused lines show", async () => {
+  const d = boot({ post: () => ({ status: 200, body: { counts: { new: 2, updated: 1, unchanged: 0, refused: 2 }, refused: [{ line: 4, reason: "Invalid mobile number." }, { line: 6, reason: "Unknown rank." }] } }) });
+  await d.open(); act(d, "Upload list").fire("click");
+  const file = d.$("ds-file");
+  file.files = [{ name: "list.csv", size: 50, text: () => Promise.resolve("username,mobile\nx,09170000001\n") }];
+  file.fire("change"); await settle();
+  const go = act(d, "Upload"); assert.ok(!go.disabled);
+  go.fire("click"); await settle();
+  assert.deepEqual(poster(d).map((c) => [c.p, c.body]), [[`/sites/${A}/members/distributors/import/`, { text: "username,mobile\nx,09170000001\n" }]]);
+  const t = d.$("ds-root").textContent;
+  assert.ok(t.includes("Line 4: Invalid mobile number.") && t.includes("Line 6: Unknown rank."));
+  assert.ok(t.includes("New") && t.includes("Updated") && t.includes("Refused"));
+  assert.ok(d.root().all((n) => n.tagName === "A" && n.getAttribute("href") === "/assets/samples/distributors-sample.csv").length === 1, "the sample link");
+});
+
+test("the sample CSV has the eight headers and three fake rows; assets are versioned ds5 / ds3", () => {
+  const csv = fs.readFileSync(path.join(JS, "..", "samples", "distributors-sample.csv"), "utf8").trim().split("\n");
+  assert.equal(csv[0], "username,mobile,first_name,last_name,type,rank,sponsor_username,diamond_username");
+  assert.equal(csv.length, 4);
+  assert.ok(HTML.includes("distributors.css?v=20261201ds5") && HTML.includes("distributors.js?v=20261201ds3"));
+});
+
+test("stylesheet: the header actions are full-width 44 px buttons on a phone, and the Sponsor and Diamond cells follow the rank in the card", () => {
+  assert.match(CSS, /\.ds-act \{ width: 100%; min-height: 44px; \}/);
+  assert.match(CSS, /\.ds-c-sponsor \{ order: 4; \}/);
+  assert.match(CSS, /\.ds-act:focus-visible \{[^}]*var\(--link\)/);
 });

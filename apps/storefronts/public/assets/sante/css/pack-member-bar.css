@@ -425,6 +425,13 @@ html[data-theme="dark"] body.mem { --mbn-bg: #141c18; --mbn-line: #2C3A33; --mbn
   .pdn-dd-list a { min-height: 44px; box-sizing: border-box; }
   .pdn-seg { min-height: 44px; box-sizing: border-box; align-items: stretch; }
   .pdn-seg-opt { display: inline-flex; align-items: center; }
+  /* The signed-out bar (sign-in and claim pages), the sign-in / claim step links, the footer contact links: 44px hit areas. */
+  .pdn-logo { min-height: 44px; }
+  .pdn-actions .pdn-cart { min-width: 44px; min-height: 44px; justify-content: center; }
+  .pdn-actions .pdn-login { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; }
+  .pdn-toggle { width: 44px; height: 44px; padding: 11px; box-sizing: border-box; }
+  .sc-card .link-btn, .sc-back .link-btn { display: inline-flex; align-items: center; min-height: 44px; }
+  .footer-reg-contact a { min-height: 44px; box-sizing: border-box; align-items: center; }
 
   .mbn-sheet:not([hidden]) { position: fixed; inset: 0; z-index: 130; display: flex; align-items: flex-end; font-family: 'Open Sans', system-ui, sans-serif; }
   .mbn-backdrop { position: absolute; inset: 0; background: rgba(10,20,15,.5); }
@@ -446,6 +453,14 @@ html[data-theme="dark"] body.mem { --mbn-bg: #141c18; --mbn-line: #2C3A33; --mbn
   .mbn-logout { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: #B3261E; font: 700 16px 'Open Sans', system-ui, sans-serif; text-align: left; cursor: pointer; }
   .mbn-logout:hover { background: rgba(179,38,30,.07); }
   html.mbn-lock { overflow: hidden; }
+}
+/* Six one-digit code boxes on one row from 320px: 44px wide at 400px and below (the card is 288px wide at 320, so the row runs near its edges there). */
+@media (max-width: 400px) {
+  .sc-card .otp-boxes { gap: 6px; }
+  .sc-card .otp-box { width: 44px; height: 52px; }
+}
+@media (max-width: 340px) {
+  .sc-card .otp-boxes { gap: 4px; margin-left: -19px; margin-right: -19px; }
 }
 
 /* Corrections 4 (2026-11-19): up to 1024px (phones and tablets) a member page has no footer. Above 1024px it ends with the storefront's dark footer

@@ -266,7 +266,7 @@
 
   function show() {
     var mine = ++run, root = clear(byId("ct-root"));
-    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", cursor: "", rows: [], next: null, total: 0, sel: null, full: null, editing: false, pane: "list", rowNodes: {} };
+    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", cursor: "", rows: [], next: null, total: 0, sel: null, full: null, editing: false, pane: "list", rowNodes: {}, ranks: {}, legacyOn: false, legacyMounted: false };
     root.setAttribute("aria-busy", "true");
     add(root, h("p", "ct-meta", "Loading your contacts…"));
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -280,11 +280,16 @@
         if (st.status === 404 || (st.ok && st.data && st.data.contacts === false)) { unavailable(); return; }
         if (!st.ok) { failedPanel(); return; }
         S.status = st.data || {}; setNav(true);
-        loadGroups(mine, function () { render(); });
+        checkLegacy(mine, function (ok) {
+          if (mine !== run || !S) return;
+          S.legacyOn = ok; S.tab = startTab();
+          loadGroups(mine, function () { render(); });
+        });
       });
     });
   }
   function hide() {
+    unmountLegacy();
     run++; S = null; say("");
     if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
     if (closeDialog) closeDialog(false);
@@ -371,7 +376,36 @@
     D.call("GET", base() + "status/", null, true).then(function (res) { if (mine === run && S && res.ok) { S.status = res.data || S.status; paintHead(); } });
   }
 
-  var TABS = [["list", "Contacts"], ["upload", "Upload CSV"]];
+  var TABS = [["list", "Contacts"], ["legacy", "Legacy Distributor"], ["upload", "Upload CSV"]];
+  /* The Legacy Distributor tab (another team's NODistributors module): shown only while the module exists AND available(ctx) resolves true.
+     Everything is guarded, so the page works with no module loaded. */
+  function legacyCtx() { return { site: S.site, D: window.NODash }; }
+  function legacyMod() { var m = window.NODistributors; return m && typeof m.mount === "function" ? m : null; }
+  function checkLegacy(mine, then) {
+    var m = legacyMod(), p = null;
+    try { p = m && typeof m.available === "function" ? m.available(legacyCtx()) : null; } catch (e) { p = null; }
+    if (!p || typeof p.then !== "function") { then(false); return; }
+    p.then(function (ok) { then(ok === true); }, function () { then(false); });
+    void mine;
+  }
+  function tabsShown() { return TABS.filter(function (t) { return t[0] !== "legacy" || (S && S.legacyOn); }); }
+  function startTab() {
+    var t = ""; try { t = new URLSearchParams(location.search).get("tab") || ""; } catch (e) { t = ""; }
+    return (t === "legacy" && S.legacyOn) || t === "upload" ? t : "list";
+  }
+  function keepTabInUrl(t) {
+    try {
+      var hs = window.history; if (!hs || typeof hs.replaceState !== "function") return;
+      var q = new URLSearchParams(location.search || ""); if (t === "list") q.delete("tab"); else q.set("tab", t);
+      var qs = q.toString();
+      hs.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + (location.hash || ""));
+    } catch (e) { /* the address bar is a convenience only */ }
+  }
+  function unmountLegacy() {
+    if (!S || !S.legacyMounted) return;
+    S.legacyMounted = false;
+    var m = legacyMod(); try { if (m && typeof m.unmount === "function") m.unmount(); } catch (e) { /* a module's own failure never breaks the page */ }
+  }
   var SAMPLE = "/assets/samples/contacts-sample.csv";
   /* The page's tabs: the dash Settings menu (.set-tabs) with buttons for links, in a host at the top of the page beside the top-bar icons, the
      same markup and spacing as the Inbox and SMS Marketing tabs (inbox.js tabBar, #ib-tabs-host). The page has no visible title; its h1 is
@@ -379,7 +413,7 @@
   function tabBar() {
     var bar = h("div", "set-tabs ct-tabs"), tabs = [];
     bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "Contacts");
-    TABS.forEach(function (t) {
+    tabsShown().forEach(function (t) {
       var b = h("button", "ct-tab" + (S.tab === t[0] ? " is-on" : ""), t[1]);
       b.setAttribute("type", "button"); b.setAttribute("role", "tab"); b.setAttribute("data-tab", t[0]); b.setAttribute("id", "ct-tab-" + t[0]);
       b.setAttribute("aria-selected", S.tab === t[0] ? "true" : "false");
@@ -401,7 +435,13 @@
     add(host, tabBar());
     var panel = h("div", "ct-panel"); panel.setAttribute("id", "ct-panel");
     add(root, host, panel);
-    if (S.tab === "list") listPanel(panel); else uploadPanel(panel);
+    if (S.tab === "list") listPanel(panel);
+    else if (S.tab === "legacy") legacyPanel(panel);
+    else uploadPanel(panel);
+  }
+  function legacyPanel(panel) {
+    var m = legacyMod(); if (!m) return;
+    try { m.mount(panel, legacyCtx()); S.legacyMounted = true; } catch (e) { add(panel, h("p", "ct-note", DOWN)); }
   }
   /* "N contacts saved" (or "N of M" when the server sends a max): a small muted line at the foot of the groups column. */
   function savedText() {
@@ -413,7 +453,8 @@
   function paintHead() { var n = byId("ct-saved"); if (n) n.textContent = savedText(); }
   function switchTab(t) {
     if (!S || S.tab === t) return;
-    S.tab = t; S.upload = null; render();
+    unmountLegacy();
+    S.tab = t; S.upload = null; keepTabInUrl(t); render();
   }
 
   /* ----- the contacts app: groups | A-Z list | detail ----- */
@@ -698,10 +739,58 @@
     groupsOf(c).forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); });
     if (c.opted_out) chips.appendChild(h("span", "chip chip-warn ct-chip", "Opted out"));
     add(fields, add(h("div", "ct-d-field"), h("dt", "", "Groups"), add(h("dd", ""), groupsOf(c).length || c.opted_out ? chips : h("span", "ct-meta", "No groups"))));
+    var rankBox = h("div", "ct-d-field ct-d-rank"); rankBox.setAttribute("id", "ct-d-rank"); rankBox.hidden = true; add(fields, rankBox);
+    paintRank(c); loadRank(c);
     var edit = btn("Edit", "primary", function (b) { startEdit(c, b); });
     edit.setAttribute("aria-label", "Edit " + nameOf(c));
     var del = btn("Delete", "danger", function (b) { confirmDelete(c, b); }); del.setAttribute("aria-label", "Delete " + nameOf(c));
     add(box, back, top, fields, add(h("div", "ct-actions"), edit, del));
+  }
+  /* Santé rank (z8uq9mn888): the owner changes a distributor's rank from the contact. The detail read carries sante_rank
+     ({invite_id, rank, rank_label, ranks}) or null; nothing shows for a contact that is no Santé distributor. The detail read is
+     audited on the server, so it is made once per contact per visit to the page. */
+  function rankOf(c) { return S && S.ranks && c ? S.ranks[c.id] || null : null; }
+  function loadRank(c) {
+    if (!S || S.ranks[c.id] !== undefined) return;
+    S.ranks[c.id] = null;
+    var mine = run;
+    D.call("GET", base() + encodeURIComponent(c.id) + "/", null, true).then(function (res) {
+      if (mine !== run || !S || !res.ok || !res.data) return;
+      var r = res.data.sante_rank;
+      S.ranks[c.id] = r && typeof r === "object" && Array.isArray(r.ranks) ? r : null;
+      if (S.sel === c.id && !S.editing) paintRank(c);
+    });
+  }
+  function paintRank(c) {
+    var box = byId("ct-d-rank"), r = rankOf(c);
+    if (!box) return;
+    clear(box);
+    if (!r) { box.hidden = true; return; }
+    box.hidden = false;
+    var label = typeof r.rank_label === "string" && r.rank_label ? r.rank_label : "Not ranked";
+    var line = h("dd", "ct-rank-line"), value = h("span", "ct-rank-value", "Rank: " + label);
+    var change = btn("Change", "ghost", function () { rankForm(box, c, r); }); change.classList.add("ct-rank-change");
+    change.setAttribute("aria-label", "Change rank for " + nameOf(c));
+    add(line, value, change);
+    add(box, h("dt", "", "Santé rank"), line);
+  }
+  function rankForm(box, c, r) {
+    clear(box);
+    var opts = [["", "Not ranked"]].concat(r.ranks.map(function (x) { return [String(x.code), String(x.label)]; }));
+    var dd = dropdown("ct-rank", "Rank", opts, typeof r.rank === "string" ? r.rank : "", null);
+    var err = errBox(), save = btn("Save rank", "primary", null), cancel = btn("Cancel", "ghost", function () { paintRank(c); });
+    save.addEventListener("click", function () {
+      showErr(err, ""); busy(save, true);
+      var mine = run, code = dd.sel.value;
+      D.call("PATCH", base() + encodeURIComponent(c.id) + "/rank/", { rank: code || null }, true).then(function (res) {
+        if (res.status === 401 || mine !== run || !S) return;
+        busy(save, false);
+        if (res.ok && res.data && Array.isArray(res.data.ranks)) { S.ranks[c.id] = res.data; paintRank(c); say("Rank saved."); return; }
+        if (res.status === 404) { S.ranks[c.id] = null; paintRank(c); say("That person is no longer a distributor."); return; }
+        showErr(err, msgOf(res, DOWN));
+      });
+    });
+    add(box, h("dt", "", "Santé rank"), add(h("dd", ""), dd.wrap, err, add(h("div", "ct-actions ct-rank-actions"), save, cancel)));
   }
   /* The full mobile comes only from the detail read, and only when the owner opens this one contact to edit it. */
   function startEdit(c, opener) {
@@ -753,7 +842,7 @@
       D.call("PATCH", base() + encodeURIComponent(c.id) + "/", body, true).then(function (res) {
         if (res.status === 401 || mine !== run || !S) return;
         busy(save, false);
-        if (res.ok) { S.editing = false; S.full = null; refreshAfterChange("Contact saved."); return; }
+        if (res.ok) { S.editing = false; S.full = null; delete S.ranks[c.id]; refreshAfterChange("Contact saved."); return; }
         if (res.status === 404) { say("That contact is no longer available."); S.sel = null; S.editing = false; refreshAfterChange(""); return; }
         var shown = false;
         [["first_name", first, fFirst], ["last_name", last, fLast], ["mobile", mobile, fMobile]].forEach(function (p) { var t = fieldMessage(res, p[0]); if (t) { bad(p[2], t, p[1]); shown = true; } });

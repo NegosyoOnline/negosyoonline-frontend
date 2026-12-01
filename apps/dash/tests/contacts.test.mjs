@@ -28,8 +28,8 @@ const ROWS = [
   row("c3", "<img src=x onerror=alert(1)>", "Cruz", "0920 *** 9999", [{ id: "g2", name: "<b>VIP</b>" }]),
 ];
 
-function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, status = { contacts: true, count: 3, max: 20000 }, sites = true } = {}) {
-  const doc = makeDocument(), calls = [], live = [];
+function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, status = { contacts: true, count: 3, max: 20000 }, sites = true, search = "", legacy = null } = {}) {
+  const doc = makeDocument(), calls = [], live = [], urls = [];
   const make = doc.createElement;
   doc.createElement = (tag) => { const n = make(tag); n.replaceChild = (fresh, old) => { n.insertBefore(fresh, old); n.removeChild(old); return old; }; return n; };
   const page = doc.body.appendChild(doc.createElement("div"));
@@ -63,8 +63,9 @@ function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, statu
     void qs;
     return Promise.resolve({ ok: a.status >= 200 && a.status < 300, status: a.status, json: () => (a.body === undefined ? Promise.reject(new Error("none")) : Promise.resolve(a.body)) });
   };
-  const window = { NO_CONFIG: { apiBase: "http://api.test/v1", siteUrl: "http://www.test" }, addEventListener() {}, removeEventListener() {}, innerHeight: 800 };
-  const location = { search: "", pathname: "/contacts/", replace() {}, assign() {} };
+  const window = { NO_CONFIG: { apiBase: "http://api.test/v1", siteUrl: "http://www.test" }, addEventListener() {}, removeEventListener() {}, innerHeight: 800, history: { replaceState: (st, t, u) => { urls.push(u); } } };
+  if (legacy) window.NODistributors = legacy;
+  const location = { search, pathname: "/contacts/", replace() {}, assign() {} };
   const storage = { getItem: () => null, removeItem() {}, setItem() {} };
   const context = vm.createContext({ window, document: doc, location, console, URLSearchParams, Promise, setTimeout, clearTimeout, Intl, Uint8Array, Date,
     FormData, localStorage: storage, sessionStorage: storage, navigator: {}, requestAnimationFrame() {}, fetch });
@@ -74,7 +75,7 @@ function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, statu
   const buttons = (n) => n.all((x) => x.tagName === "BUTTON");
   const press = (n, label) => buttons(n).find((b) => b.textContent === label);
   void live;
-  return { doc, calls, s, $, nav, window, buttons, press,
+  return { doc, calls, urls, s, $, nav, window, buttons, press,
     list: () => calls.map((c) => c.method + " " + c.path),
     root: () => $("ct-root"), slot: () => $("ct-dialog-slot"),
     async open() { window.NOContacts.show(); await settle(); },
@@ -206,12 +207,12 @@ test("detail: choosing a contact shows it from the list row with no extra read; 
   const d = boot();
   await d.open();
   await d.click(openBtn(d, "Ana Reyes"));
-  assert.ok(!d.list().some((c) => c.startsWith("GET " + BASE + "c1")), "no detail read on select");
+  assert.equal(d.list().filter((c) => c === "GET " + BASE + "c1/").length, 1, "one detail read on select, for the Santé rank block");
   const det = d.$("ct-detail");
   assert.ok(det.textContent.includes("Ana Reyes") && det.textContent.includes("0917 *** 1234") && det.textContent.includes("Regulars"));
   assert.equal(byClass(d, "ct-app")[0].getAttribute("data-pane"), "detail");
   await d.click(d.press(det, "Edit"));
-  assert.ok(d.list().includes("GET " + BASE + "c1/"));
+  assert.equal(d.list().filter((c) => c === "GET " + BASE + "c1/").length, 2);
   assert.equal(d.$("ct-mobile").value, "09171234567");
   assert.equal(d.slot().children.length, 0, "edits in place, not in a dialog");
   const boxes = det.all((n) => n.tagName === "INPUT" && n.getAttribute("type") === "checkbox");
@@ -687,4 +688,117 @@ test("auto-groups: pure helpers and the look rules (light-blue focus, bottom she
   assert.ok(!/#d4af37|var\(--focus\)/i.test(CSS) && !/overflow-x:\s*(scroll|auto)/.test(CSS));
   const rules = CSS.split("\n").filter((l) => /\{/.test(l) && !/^\s*(\/\*|@)/.test(l));
   for (const l of rules) assert.ok(/^\s*(body\.dash-app )?:is\(#view-contacts, #ct-dialog-slot\)|^@media[^{]*\{ :is\(#view-contacts, #ct-dialog-slot\)/.test(l), l.slice(0, 80));
+});
+
+/* ---- Legacy Distributor tab (z8uq9mn889) ---- */
+const legacyMod = (ok = true) => { const m = { mounts: [], unmounts: 0, ctx: null, mount(el, ctx) { m.mounts.push(el); m.ctx = ctx; el.appendChild(el.ownerDocument ? el.ownerDocument.createElement("p") : { }); }, unmount() { m.unmounts++; }, available: (ctx) => { m.availCtx = ctx; return Promise.resolve(ok); } }; return m; };
+const tabNames = (d) => d.root().children[0].children[0].children.map((b) => b.textContent);
+
+test("tabs: Contacts, Legacy Distributor, Upload CSV in that order when the module says it is available", async () => {
+  const mod = legacyMod(true);
+  const d = boot({ legacy: mod });
+  await d.open();
+  assert.deepEqual(tabNames(d), ["Contacts", "Legacy Distributor", "Upload CSV"]);
+  assert.equal(mod.availCtx.site, SITE);
+  assert.ok(mod.availCtx.D);
+});
+
+test("tabs: no Legacy Distributor tab when the module is absent or not available, and ?tab=legacy falls back to the list", async () => {
+  for (const legacy of [null, legacyMod(false), { mount() {}, unmount() {} }, { available() { throw new Error("x"); }, mount() {} }, { available: () => Promise.reject(new Error("x")), mount() {} }]) {
+    const d = boot({ legacy, search: "?tab=legacy" });
+    await d.open();
+    assert.deepEqual(tabNames(d), ["Contacts", "Upload CSV"]);
+    assert.deepEqual(d.root().children[0].children[0].children.map((b) => b.classList.contains("is-on")), [true, false]);
+  }
+});
+
+test("tabs: ?tab=legacy opens that tab and mounts the module with the site; ?tab=upload opens Upload CSV", async () => {
+  const mod = legacyMod(true);
+  const d = boot({ legacy: mod, search: "?tab=legacy" });
+  await d.open();
+  assert.equal(mod.mounts.length, 1);
+  assert.equal(mod.mounts[0], d.$("ct-panel"));
+  assert.equal(mod.ctx.site, SITE);
+  assert.deepEqual(d.root().children[0].children[0].children.map((b) => b.classList.contains("is-on")), [false, true, false]);
+  const up = boot({ search: "?tab=upload" });
+  await up.open();
+  assert.deepEqual(up.root().children[0].children[0].children.map((b) => b.classList.contains("is-on")), [false, true]);
+});
+
+test("tabs: switching keeps ?tab= in the URL (none for the list), and leaving the legacy tab or the page unmounts it", async () => {
+  const mod = legacyMod(true);
+  const d = boot({ legacy: mod });
+  await d.open();
+  const tabs = () => d.root().children[0].children[0].children;
+  await d.click(tabs()[1]);
+  assert.equal(mod.mounts.length, 1);
+  assert.equal(d.urls.at(-1), "/contacts/?tab=legacy");
+  await d.click(tabs()[2]);
+  assert.equal(mod.unmounts, 1);
+  assert.equal(d.urls.at(-1), "/contacts/?tab=upload");
+  await d.click(tabs()[0]);
+  assert.equal(d.urls.at(-1), "/contacts/");
+  await d.click(tabs()[1]);
+  d.window.NOContacts.hide();
+  assert.equal(mod.unmounts, 2);
+});
+
+/* ---- Santé rank on the contact (z8uq9mn888) ---- */
+const RANKS = ["director", "senior_director", "executive_director", "gold_ed", "platinum_ed", "diamond_ed"].map((c) => ({ code: c, label: c.replace(/_/g, " ").replace(/\b\w/g, (x) => x.toUpperCase()) }));
+const sante = (rank = null, label = null) => ({ invite_id: "dsi_00000000000000000001", rank, rank_label: label, ranks: RANKS });
+
+test("rank: a contact with sante_rank shows Rank: label (or Not ranked) and Change; a plain contact shows nothing", async () => {
+  const d = boot();
+  d.s.detail = { ...ROWS[0], mobile: "09171234567", sante_rank: sante("gold_ed", "Gold ED") };
+  await d.open();
+  await d.click(openBtn(d, "Ana Reyes"));
+  assert.ok(d.$("ct-detail").textContent.includes("Rank: Gold ED"));
+  const none = boot();
+  none.s.detail = { ...ROWS[0], mobile: "09171234567", sante_rank: null };
+  await none.open();
+  await none.click(openBtn(none, "Ana Reyes"));
+  assert.ok(!none.$("ct-detail").textContent.includes("Rank"));
+  const un = boot();
+  un.s.detail = { ...ROWS[0], mobile: "09171234567", sante_rank: sante() };
+  await un.open();
+  await un.click(openBtn(un, "Ana Reyes"));
+  assert.ok(un.$("ct-detail").textContent.includes("Rank: Not ranked"));
+});
+
+test("rank: Change offers Not ranked plus the six ranks in the house dropdown; Save PATCHes rank/ and shows the saved state", async () => {
+  const d = boot();
+  d.s.detail = { ...ROWS[0], mobile: "09171234567", sante_rank: sante("director", "Director") };
+  d.s.patch = { status: 200, body: sante("platinum_ed", "Platinum ED") };
+  await d.open();
+  await d.click(openBtn(d, "Ana Reyes"));
+  await d.click(d.press(d.$("ct-detail"), "Change"));
+  const sel = d.$("ct-rank");
+  assert.deepEqual(sel.children.map((o) => o.textContent), ["Not ranked", ...RANKS.map((r) => r.label)]);
+  assert.equal(sel.value, "director");
+  assert.ok(d.$("ct-detail").all((n) => n.classList.contains("ct-combo")).length, "the house combo, not a bare native select");
+  sel.value = "platinum_ed";
+  await d.click(d.press(d.$("ct-detail"), "Save rank"));
+  const p = d.calls.find((c) => c.method === "PATCH");
+  assert.equal(p.path, BASE + "c1/rank/");
+  assert.deepEqual(p.body, { rank: "platinum_ed" });
+  assert.ok(d.$("ct-detail").textContent.includes("Rank: Platinum ED"));
+});
+
+test("rank: Not ranked sends null; an API error shows its message and keeps the form", async () => {
+  const d = boot();
+  d.s.detail = { ...ROWS[0], mobile: "09171234567", sante_rank: sante("director", "Director") };
+  d.s.patch = err(400, "invalid_request", "Choose one of the listed ranks.");
+  await d.open();
+  await d.click(openBtn(d, "Ana Reyes"));
+  await d.click(d.press(d.$("ct-detail"), "Change"));
+  d.$("ct-rank").value = "";
+  await d.click(d.press(d.$("ct-detail"), "Save rank"));
+  assert.deepEqual(d.calls.find((c) => c.method === "PATCH").body, { rank: null });
+  assert.ok(d.$("ct-detail").textContent.includes("Choose one of the listed ranks."));
+  assert.ok(d.press(d.$("ct-detail"), "Save rank"));
+});
+
+test("rank: phone rules, 44px taps and no sideways scroll", () => {
+  assert.ok(/max-width: 899\.98px\) \{[^}]*\.ct-rank-change[^}]*min-height: 44px/.test(CSS));
+  assert.ok(/\.ct-rank-line \{[^}]*flex-wrap: wrap[^}]*overflow-wrap: anywhere/.test(CSS));
 });

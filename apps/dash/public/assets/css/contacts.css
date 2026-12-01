@@ -159,3 +159,8 @@ body.dash-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible
   :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { width: 100%; max-height: 88vh; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; border-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) { :is(#view-contacts, #ct-dialog-slot) .ct-combo-caret { transition: none; } }
+
+/* Santé rank on a contact (z8uq9mn888): the line wraps, nothing scrolls sideways at 320, taps are 44px on a phone. */
+:is(#view-contacts, #ct-dialog-slot) .ct-rank-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; overflow-wrap: anywhere; }
+:is(#view-contacts, #ct-dialog-slot) .ct-d-rank .ct-field { max-width: 100%; }
+@media (max-width: 899.98px) { :is(#view-contacts, #ct-dialog-slot) .ct-rank-change, :is(#view-contacts, #ct-dialog-slot) .ct-rank-actions .no-btn { min-height: 44px; } :is(#view-contacts, #ct-dialog-slot) .ct-rank-actions .no-btn { flex: 1 1 100%; } }

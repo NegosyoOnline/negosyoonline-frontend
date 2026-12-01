@@ -133,12 +133,12 @@ test("the membership card headline is one constant, \"Member benefits, for life\
 
 /* ---- navigation ---------------------------------------------------------------------------------------------------- */
 
-test("the bar shows Home, Products and My Purchases, no More menu; the Earn pages stay reachable by URL and from the Home", async () => {
+test("the bar shows Home, Products, My Purchases and Partnership, no More menu; the Earn pages stay reachable by URL and from the Home", async () => {
   const body = await home({});
   const nav = body.slice(body.indexOf('<ul class="pdn-links"'), body.indexOf("</nav>"));
   const labels = [...nav.matchAll(/<li><a href="([^"]+)"[^>]*>([^<]+)<\/a><\/li>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(labels, ["Home /dashboard/", "Products /products/", "My Purchases /dashboard/purchases/"]);
-  assert.doesNotMatch(nav.slice(0, nav.indexOf('<div class="pdn-actions">')), /Membership|>Help<|Partnership|Training|Media Library|Affiliate Hub|More/);
+  assert.deepEqual(labels, ["Home /dashboard/", "Products /products/", "My Purchases /dashboard/purchases/", "Partnership /dashboard/partnership/"]);
+  assert.doesNotMatch(nav.slice(0, nav.indexOf('<div class="pdn-actions">')), /Membership|>Help<|Training|Media Library|Affiliate Hub|More/);
   assert.doesNotMatch(body.slice(body.indexOf("data-pdn-user-pop"), body.indexOf("</nav>")), /My Purchases/); // a main menu item again, not in the name dropdown
   assert.match(nav, /aria-label="Notifications"/);
   assert.match(body, /Logout/);
@@ -455,7 +455,7 @@ test("the Home and its bar share one 1240px container, scoped to the Home", asyn
 test("the support strip and every Home link point at a real page", async () => {
   const body = await home({ cards: cardsOf(card({ steps: SHIPPED, courier: "LBC", tracking: "T1" })), catalog: ok({ products: [PRODUCT(1)] }) }, { appUrl: "https://apps.example.test/get" });
   assert.match(body, /href="\/dashboard\/help\/#contact">Contact your store/);
-  const known = [/^\/dashboard\/(purchases|help|media|training|affiliate|orders|account)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
+  const known = [/^\/dashboard\/(purchases|help|media|training|affiliate|orders|account|partnership)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
   const hrefs = [...main(body).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(hrefs.length > 8);
   for (const h of hrefs) assert.ok(h && h !== "#" && known.some((r) => r.test(h)), `dead or unexpected href: ${h}`);
@@ -573,13 +573,13 @@ const pageOf = async (fn: (d: Dash) => Promise<Response>, extra: Record<string, 
   return r.text();
 };
 
-test("the bottom navigation: Home, Products and My Purchases, no More button; Membership and Help are not tabs, Partnership waits for its page", async () => {
+test("the bottom navigation: Home, Products, My Purchases and Partnership, no More button; Membership and Help are not tabs, Partnership is the fourth", async () => {
   const nav = bottomNavOf(await home({ cards: cardsOf(card()) }));
   const links = [...nav.matchAll(/<a class="mbn-item[^"]*" href="([^"]+)"[^>]*>[^]*?<span class="mbn-label">([^<]+)<\/span>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(links, ["Home /dashboard/", "Products /products/", "My Purchases /dashboard/purchases/"]);
-  assert.doesNotMatch(nav, /mbn-more|data-mbn-more|>More<|Partnership/);
+  assert.deepEqual(links, ["Home /dashboard/", "Products /products/", "My Purchases /dashboard/purchases/", "Partnership /dashboard/partnership/"]);
+  assert.doesNotMatch(nav, /mbn-more|data-mbn-more|>More<|Training|Media Library|Affiliate Hub/);
   assert.doesNotMatch(nav, /\/dashboard\/orders\//); // Orders is not the member-encoded Santé App Order Log
-  assert.equal(nav.split("<svg").length - 1, 3); // an outline icon above each of the three labels
+  assert.equal(nav.split("<svg").length - 1, 4); // an outline icon above each of the four labels
   assert.match(nav, /aria-label="Main"/);
 });
 
@@ -600,7 +600,7 @@ test("aria-current=\"page\" marks the active bottom destination on every member 
 test("no More sheet: the phone bar has no More button and the page carries no sheet; Training, Media Library and Affiliate Hub are in no menu", async () => {
   const page = await home({});
   assert.doesNotMatch(page, /data-mbn-sheet|data-mbn-more|mbn-more|data-pdn-earn|>Earn with Sant/);
-  assert.doesNotMatch(page.slice(page.indexOf('<nav class="mbn"'), page.indexOf("</nav>", page.indexOf('<nav class="mbn"'))), /Training|Media Library|Affiliate Hub|Partnership/);
+  assert.doesNotMatch(page.slice(page.indexOf('<nav class="mbn"'), page.indexOf("</nav>", page.indexOf('<nav class="mbn"'))), /Training|Media Library|Affiliate Hub/);
   assert.match(page, /<form method="post" action="\/dashboard\/sign-out\/" class="pdn-dd-out"><button type="submit" class="pdn-dd-logout">/);
   assert.doesNotMatch(page.slice(page.indexOf('<nav class="pdn"'), page.indexOf("</nav>")), /pdnToggle/); // no hamburger in the top bar
   assert.match(page, /viewport-fit=cover/);
@@ -819,7 +819,7 @@ test("corrections 5: header border, bottom-nav active pill on every tab, inactiv
     const nav = out.slice(out.indexOf('<nav class="mbn"'), out.indexOf("</nav>", out.indexOf('<nav class="mbn"')));
     assert.equal([...nav.matchAll(/class="mbn-item is-active"/g)].length, 1, current);
     assert.match(nav, new RegExp(`<a class="mbn-item is-active" href="${href.replace(/\//g, "\\/")}" aria-current="page"><span class="mbn-pill"><svg`));
-    assert.equal([...nav.matchAll(/<span class="mbn-pill">/g)].length, 3, current);
+    assert.equal([...nav.matchAll(/<span class="mbn-pill">/g)].length, 4, current);
   }
   assert.match(css, /\.mbn-pill \{[^}]*width: 40px; height: 28px; border-radius: 14px;/);
   assert.match(css, /\.mbn-item\.is-active \.mbn-pill \{ background: var\(--mbn-mint\); \}/); // the mint is on the icon only, never the tab column

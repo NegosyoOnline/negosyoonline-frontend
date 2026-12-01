@@ -243,3 +243,9 @@ test("the header chip says Member, or Distributor only when membership_type is \
   for (const v of [null, {}, { membership_type: "Distributor" }, { membership_type: 1 }, "x"]) assert.equal(membershipLabel(v), "Member");
   assert.equal(membershipLabel({ membership_type: "distributor" }), "Distributor");
 });
+
+test("Partnership is in the top bar and the phone bar, and highlighted on its own page", async () => {
+  const h = await text(await partnershipPage(dashOf(fake(base()))));
+  assert.match(h, /<a href="\/dashboard\/partnership\/" aria-current="page">Partnership<\/a>/);
+  assert.match(h, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/" aria-current="page">/);
+});

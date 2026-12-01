@@ -43,7 +43,7 @@ export const SECTIONS: readonly Section[] = [
   { key: "products", label: "Products", path: "/products/", built: true, menu: true },
   { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: true },
   /* Partnership (Coach Ed, 2026-12-01): in the top bar and the phone bar once another team's Partner HQ page exists; built:false keeps it out of every menu until that page flips it. */
-  { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", built: false, menu: true },
+  { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", built: true, menu: true },
   /* In the name dropdown as "Help Center", not in the bar (Coach Ed, 2026-12-01): */
   { key: "help", label: "Help", path: HELP_PATH, built: true, menu: false },
   /* The "More" menu holds the Earn with Santé items (existing routes, permissions unchanged): */

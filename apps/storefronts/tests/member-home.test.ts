@@ -139,7 +139,7 @@ test("the bar shows Home, Products, My Purchases, Membership, Help and a More me
   const body = await home({});
   const nav = body.slice(body.indexOf('<ul class="pdn-links"'), body.indexOf("</nav>"));
   const labels = [...nav.matchAll(/<li><a href="([^"]+)"[^>]*>([^<]+)<\/a><\/li>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(labels.slice(0, 5), ["Home /dashboard/", "Products /products/", "My Purchases /dashboard/purchases/", "Membership /dashboard/membership/", "Help /dashboard/help/"]);
+  assert.deepEqual(labels.slice(0, 5), ["Home /dashboard/", "Products /dashboard/products/", "My Purchases /dashboard/purchases/", "Membership /dashboard/membership/", "Help /dashboard/help/"]);
   assert.match(nav, /data-pdn-earn-btn[^>]*>More/);
   assert.match(nav, /Earn with Sant(é|&eacute;)<\/li>/);
   for (const p of ["/dashboard/training/", "/dashboard/media/", "/dashboard/affiliate/"]) assert.match(nav, new RegExp(`href="${p}"`));
@@ -458,7 +458,7 @@ test("the Home and its bar share one 1240px container, scoped to the Home", asyn
 test("the support strip and every Home link point at a real page", async () => {
   const body = await home({ cards: cardsOf(card({ steps: SHIPPED, courier: "LBC", tracking: "T1" })), catalog: ok({ products: [PRODUCT(1)] }) }, { appUrl: "https://apps.example.test/get" });
   assert.match(body, /href="\/dashboard\/help\/#contact">Contact your store/);
-  const known = [/^\/dashboard\/(membership|purchases|help|media|training|affiliate|orders|account)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
+  const known = [/^\/dashboard\/(membership|purchases|help|media|training|affiliate|orders|account|products)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
   const hrefs = [...main(body).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(hrefs.length > 8);
   for (const h of hrefs) assert.ok(h && h !== "#" && known.some((r) => r.test(h)), `dead or unexpected href: ${h}`);
@@ -598,7 +598,7 @@ const pageOf = async (fn: (d: Dash) => Promise<Response>, extra: Record<string, 
 test("the bottom navigation: Home, Orders, Products, Help and a More button; Orders is My Purchases, never the Santé App Order Log", async () => {
   const nav = bottomNavOf(await home({ cards: cardsOf(card()) }));
   const links = [...nav.matchAll(/<a class="mbn-item[^"]*" href="([^"]+)"[^>]*>[^]*?<span class="mbn-label">([^<]+)<\/span>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(links, ["Home /dashboard/", "Orders /dashboard/purchases/", "Products /products/", "Help /dashboard/help/"]);
+  assert.deepEqual(links, ["Home /dashboard/", "Orders /dashboard/purchases/", "Products /dashboard/products/", "Help /dashboard/help/"]);
   assert.match(nav, /<button type="button" class="mbn-item mbn-more[^"]*" aria-haspopup="dialog" aria-expanded="false" aria-controls="mbn-sheet" data-mbn-more>[^]*<span class="mbn-label">More<\/span>/);
   assert.doesNotMatch(nav, /\/dashboard\/orders\//); // Orders is not the member-encoded Santé App Order Log
   assert.equal(nav.split("<svg").length - 1, 5); // an outline icon above each of the five labels
@@ -848,7 +848,7 @@ test("corrections 5: header border, bottom-nav active pill on every tab, inactiv
   const css = readFileSync(path.join(CSS_DIR, "pack-member-bar.css"), "utf8");
   const page = (current: string) => memberDocument(chrome(FILLED), { title: "T", member: "Ana", current, content: html`<p>x</p>`, scripts: [] }).value;
   // each destination: exactly one tab is active, with aria-current, and its icon sits in a pill; the others are plain links with a pill wrapper that stays unfilled
-  for (const [current, href] of [["home", "/dashboard/"], ["purchases", "/dashboard/purchases/"], ["products", "/products/"], ["help", "/dashboard/help/"]]) {
+  for (const [current, href] of [["home", "/dashboard/"], ["purchases", "/dashboard/purchases/"], ["products", "/dashboard/products/"], ["help", "/dashboard/help/"]]) {
     const out = page(current);
     const nav = out.slice(out.indexOf('<nav class="mbn"'), out.indexOf("</nav>", out.indexOf('<nav class="mbn"')));
     assert.equal([...nav.matchAll(/class="mbn-item is-active"/g)].length, 1, current);

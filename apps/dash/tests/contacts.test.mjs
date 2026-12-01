@@ -385,7 +385,7 @@ test("a list failure shows a message and a retry; leaving the page clears it", a
 
 test("wiring: dashboard.js knows the view; the links sit right after Inbox, start hidden; the root, slot, live region, css and script exist", () => {
   const dash = read("dashboard.js");
-  assert.ok(dash.includes('"/contacts/"') && dash.includes("NOContacts") && /"settings-notification", "contacts"\]/.test(dash));
+  assert.ok(dash.includes('"/contacts/"') && dash.includes("NOContacts") && /"settings-notification", "contacts"[,\]]/.test(dash));
   const at = (needle) => HTML.indexOf(needle);
   assert.ok(at('data-route="contacts" data-contacts-nav hidden>') > at('data-route="inbox" data-inbox-nav hidden>'));
   const links = [...HTML.matchAll(/<a\b[^>]*data-contacts-nav[^>]*>/g)].map((m) => m[0]);

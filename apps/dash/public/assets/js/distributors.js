@@ -291,7 +291,7 @@
   function uploadDialog(opener) {
     if (!S || !S.site) return;
     var site = S.site, view = openDialog("Upload list", opener), body = view.body, text = "", mine = token;
-    add(body, h("p", "ds-dlg-lead", "Upload a CSV file with one distributor on each line: username, mobile, first name, last name, type (Member or Distributor), rank, sponsor username and diamond username. The first line is a header row. Up to 1 MB. A username or mobile already in your list is updated, not doubled; someone who has already claimed is left as they are."));
+    add(body, h("p", "ds-dlg-lead", "Upload a CSV file with one distributor on each line: username, mobile, first name, last name, type (Member or Distributor), rank, sponsor username and diamond username. The first line is a header row. Up to 1 MB. A username already in your list is updated, not doubled; a mobile already used by someone else is refused. Someone who has already claimed is left as they are."));
     var file = D.el("input", { id: "ds-file", "class": "ds-sr", type: "file", accept: ".csv,text/csv,text/plain" });
     var pick = h("div", "ds-filepick"), pickBtn = h("label", "no-btn no-btn-ghost ds-filebtn", "Choose file"), pickName = h("span", "ds-meta ds-filename", "No file chosen");
     pickBtn.setAttribute("for", "ds-file");

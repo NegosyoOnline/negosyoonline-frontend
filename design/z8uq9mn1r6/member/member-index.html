@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Products | Sample Store (design mockup)</title>
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
+.e4{--accent:#1F7A5C;--ink:#14201B;--muted:#4B5A53;--line:#D5DDD8;--bg:#F6F8F6;--card:#FFFFFF;--err:#B3261E;--warnbg:#FFF4D6;--warnink:#5A3F00;font-family:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:16px;line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
+.e4 h1{font-size:24px;line-height:1.25;margin:0 0 8px;font-weight:700}
+.e4 h2{font-size:18px;line-height:1.3;margin:0 0 8px;font-weight:700}
+.e4 p{margin:0 0 12px}
+.e4 form{margin:0}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;min-width:0;overflow-wrap:anywhere}
+.mark{width:32px;height:32px;flex:none;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.who{display:flex;gap:12px;align-items:center;font-size:15px}
+.who span{display:none}
+.lnk{color:var(--accent);text-decoration:underline;font-weight:500}
+.ft{padding:18px 20px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;background:var(--card)}
+.wrap{flex:1;padding:20px 16px;display:flex;justify-content:center;align-items:flex-start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;width:100%;max-width:420px}
+.card.wide{max-width:none}
+.fld{margin:0 0 16px}
+.fld label{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+.inp{display:block;width:100%;height:48px;border:1px solid #8A9791;border-radius:8px;padding:0 14px;font:inherit;color:var(--ink);background:#fff}
+.inp:focus{outline:3px solid var(--accent);outline-offset:1px}
+.inp.bad{border-color:var(--err);border-width:2px}
+.hint{font-size:14px;color:var(--muted);margin:6px 0 0}
+.err{font-size:14px;color:var(--err);margin:6px 0 0;font-weight:500}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:8px;border:2px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-weight:700;cursor:pointer;text-decoration:none;padding:0 16px}
+.btn.ghost{background:#fff;color:var(--accent)}
+.btn.sm{width:auto;min-height:40px}
+.btn.inline{display:inline-flex}
+.link-btn{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;font-weight:500;cursor:pointer}
+.stack{display:flex;flex-direction:column;gap:12px}
+.note{border-radius:8px;padding:12px 14px;font-size:15px;margin:0 0 16px}
+.note.info{background:#E8F2EE;color:#134A38}
+.note.warn{background:var(--warnbg);color:var(--warnink);border:1px solid #E6C86A}
+.note.bad{background:#FCE9E7;color:#7A1710}
+.badge{display:inline-block;flex:none;font-size:13px;font-weight:700;border-radius:999px;padding:2px 10px}
+.badge.ok{background:#DCEFE6;color:#0F5238}
+.badge.pend{background:var(--warnbg);color:var(--warnink)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row small{display:block;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.shell{flex:1;display:block}
+.main{padding:20px 16px;min-width:0}
+.tabs{display:flex;gap:6px;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+.tabs a{padding:10px 14px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:500;min-height:44px;display:flex;align-items:center}
+.tabs a.on{background:#DCEFE6;color:#0F5238;font-weight:700}
+.step{margin:0 0 4px;font-size:14px;color:var(--muted)}
+.links a{margin-right:6px}
+@media (min-width:820px){
+.hd{padding:14px 20px}
+.who span{display:inline}
+.wrap{padding:64px 20px;align-items:center}
+.shell{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;padding:28px 20px;max-width:1100px;width:100%;margin:0 auto;align-items:start}
+.tabs{flex-direction:column;gap:4px;padding:0;background:none;border:0}
+.main{padding:0}
+}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="css/pack-landing.min.css">
+<link rel="stylesheet" href="css/pack-footer.min.css">
+<link rel="stylesheet" href="css/pack-registration.css">
+<link rel="stylesheet" href="css/pack-dashboard-shell.css">
+<link rel="stylesheet" href="css/pack-dashboard.css">
+<link rel="stylesheet" href="css/pack-shop-orders.css">
+<link rel="stylesheet" href="css/pack-reviews.css">
+<link rel="stylesheet" href="css/pack-focus.css">
+<link rel="stylesheet" href="css/pack-member-bar.css">
+<link rel="stylesheet" href="css/pack-member-home.css">
+<link rel="stylesheet" href="css/pack-media.css">
+<link rel="stylesheet" href="css/education.css">
+<script src="js/mock-theme.js"></script>
+<script src="js/pack-member-bar.js"></script>
+</head>
+<body class="mem">
+<div class="e4 e4-bn">
+<nav class="pdn" id="pdn" aria-label="Dashboard">
+  <div class="pdn-inner">
+    <a href="#" class="pdn-logo"><img src="img/navbar-logo.webp" alt="Santé International"></a>
+    <ul class="pdn-links" id="pdnLinks">
+      <li><a href="#">Home</a></li>
+      <li><a href="member-index.html" aria-current="page">Products</a></li>
+      <li><a href="#">My Purchases</a></li>
+      <li><a href="#">Membership</a></li>
+      <li><a href="#">Help</a></li>
+      <li class="pdn-earn" data-pdn-earn>
+        <button type="button" class="pdn-earn-btn" aria-expanded="false" aria-controls="pdn-earn-list" data-pdn-earn-btn>More<svg class="pdn-earn-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <ul class="pdn-pop pdn-earn-pop" id="pdn-earn-list" data-pdn-earn-pop hidden><li class="pdn-earn-h" role="presentation">Earn with Santé</li><li><a href="#">Training</a></li><li><a href="#">Media Library</a></li><li><a href="#">Affiliate Hub</a></li></ul>
+      </li>
+    </ul>
+    <div class="pdn-actions">
+      <div class="pdn-bell" data-pdn-bell>
+        <button type="button" class="pdn-bell-btn" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" data-pdn-bell-btn>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="22" height="22"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+          <span class="pdn-badge" data-pdn-badge hidden>0</span>
+        </button>
+        <div class="pdn-pop pdn-bell-pop" data-pdn-bell-pop hidden>
+          <div class="pdn-pop-head"><strong>Notifications</strong><button type="button" class="pdn-link" data-pdn-readall>Mark all read</button></div>
+          <ul class="pdn-bell-list" data-pdn-bell-list></ul>
+          <p class="pdn-bell-empty" data-pdn-bell-empty>No notifications yet.</p>
+        </div>
+      </div>
+      <div class="pdn-user" data-pdn-user>
+        <button type="button" class="pdn-user-btn" aria-haspopup="true" aria-expanded="false" data-pdn-user-btn>
+          <span class="pdn-avatar" aria-hidden="true">SM</span><span class="pdn-who">Sample Member</span>
+          <svg class="pdn-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="pdn-pop pdn-user-pop" data-pdn-user-pop hidden>
+          <div class="pdn-pop-profile"><span class="pdn-avatar pdn-avatar-lg" aria-hidden="true">SM</span><strong>Sample Member</strong></div>
+          <div class="pdn-dd-list">
+            <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span>Santé App Order Log</span><svg class="pdn-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+            <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Account Settings</span><svg class="pdn-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+            <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5"/><path d="M12 17.5h.01"/></svg><span>Help Center</span><svg class="pdn-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+          </div>
+          <div class="pdn-dd-display">
+            <div class="pdn-dd-title">Display Options</div>
+            <div class="pdn-dd-row"><span class="pdn-dd-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>Theme</span>
+              <button type="button" class="pdn-seg" data-pdn-theme aria-label="Toggle dark mode"><span class="pdn-seg-opt pdn-seg-light">Light</span><span class="pdn-seg-opt pdn-seg-dark">Dark</span></button></div>
+          </div>
+          <form onsubmit="return false" class="pdn-dd-out"><button type="submit" class="pdn-dd-logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Logout</button></form>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+<script src="js/pack-nav-toggle.js"></script>
+<div class="shell"><main class="main"><div class="pd tr-page pe-page" data-md-page="products-education">
+  <header class="tr-ph"><h1>Products</h1><p class="pe-intro">Learn what each Santé product is, what it is for and how to use it. <span class="pe-sample-inline">(Sample intro text: the store owner writes the real line.)</span></p></header>
+  <section class="pe-cta " data-sf-app-notice aria-label="Order in the Santé Mobile App">
+  <span class="pe-cta-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
+  <div class="pe-cta-tx"><strong>Order in the Santé Mobile App</strong><p>Members order through the Santé Mobile App.</p></div>
+  <div class="pe-cta-btns"><a class="btn md-app-btn" href="#" title="Sample link. The real App Store link is the store's configured app link (shop-app-notice.ts, app-links.ts)." rel="noopener">App Store</a><a class="btn md-app-btn" href="#" title="Sample link. The real Google Play link is the store's configured app link (shop-app-notice.ts, app-links.ts)." rel="noopener">Google Play</a></div>
+</section>
+  <ul class="pe-chips" aria-label="Filter by category" data-pe-chips>
+    <li><button type="button" class="pe-chip" data-cat="" aria-pressed="true">All</button></li>
+    <li><button type="button" class="pe-chip" data-cat="barley" aria-pressed="false">Santé Barley</button></li>
+    <li><button type="button" class="pe-chip" data-cat="drinks" aria-pressed="false">Santé Special Drinks</button></li>
+    <li><button type="button" class="pe-chip" data-cat="essentials" aria-pressed="false">Santé Essentials</button></li>
+    <li><button type="button" class="pe-chip" data-cat="beauty" aria-pressed="false">Santé Beauty</button></li>
+  </ul>
+  <div class="pe-sample"><b>Sample text.</b> Every title, summary and picture on this page is a placeholder. The store owner writes the real articles in the subscriber dashboard.</div>
+  <div class="tr-grid pe-grid" data-pe-grid>
+    <a class="tr-card tr-cc" href="member-article.html" data-cat="barley">
+      <div class="tr-thumb"><img src="img/category_barley.webp" alt="Sample cover image for Sample Product A" loading="lazy"></div>
+      <div class="tr-cc-bd">
+        <p class="pe-product">Sample Product A</p>
+        <h3 class="tr-card-title">Sample article title: getting to know Sample Product A</h3>
+        <p class="tr-card-desc">Sample summary. Two or three plain sentences the store owner writes to tell a member what this article covers, so they know whether to read on.</p>
+        <span class="tr-btn tr-btn-go tr-btn-full">Read</span>
+      </div>
+    </a>
+    <a class="tr-card tr-cc" href="member-article.html" data-cat="drinks">
+      <div class="tr-thumb"><img src="img/category_drinks.webp" alt="Sample cover image for Sample Product B" loading="lazy"></div>
+      <div class="tr-cc-bd">
+        <p class="pe-product">Sample Product B</p>
+        <h3 class="tr-card-title">Sample article title: how to prepare Sample Product B</h3>
+        <p class="tr-card-desc">Sample summary. A short, neutral line about preparation and serving, written by the store owner.</p>
+        <span class="tr-btn tr-btn-go tr-btn-full">Read</span>
+      </div>
+    </a>
+    <a class="tr-card tr-cc" href="member-article.html" data-cat="essentials">
+      <div class="tr-thumb"><img src="img/category_essential.webp" alt="Sample cover image for Sample Product C" loading="lazy"></div>
+      <div class="tr-cc-bd">
+        <p class="pe-product">Sample Product C</p>
+        <h3 class="tr-card-title">Sample article title: where Sample Product C fits in a daily routine</h3>
+        <p class="tr-card-desc">Sample summary text, kept to about 160 characters so every card in the grid lines up and stays easy to scan.</p>
+        <span class="tr-btn tr-btn-go tr-btn-full">Read</span>
+      </div>
+    </a>
+    <a class="tr-card tr-cc" href="member-article.html" data-cat="beauty">
+      <div class="tr-thumb"><img src="img/category_beauty.webp" alt="Sample cover image for Sample Product D" loading="lazy"></div>
+      <div class="tr-cc-bd">
+        <p class="pe-product">Sample Product D</p>
+        <h3 class="tr-card-title">Sample article title: using Sample Product D step by step</h3>
+        <p class="tr-card-desc">Sample summary. The owner writes the real wording; nothing here is product information.</p>
+        <span class="tr-btn tr-btn-go tr-btn-full">Read</span>
+      </div>
+    </a>
+    <a class="tr-card tr-cc" href="member-article.html" data-cat="barley">
+      <div class="tr-thumb"><img src="img/dash-category-barley-essentials.webp" alt="Sample cover image for Sample Product E" loading="lazy"></div>
+      <div class="tr-cc-bd">
+        <p class="pe-product">Sample Product E</p>
+        <h3 class="tr-card-title">Sample article title: storing and keeping Sample Product E</h3>
+        <p class="tr-card-desc">Sample summary. A short, neutral line about storage written by the store owner in their own approved words.</p>
+        <span class="tr-btn tr-btn-go tr-btn-full">Read</span>
+      </div>
+    </a>
+    <a class="tr-card tr-cc" href="member-article.html" data-cat="drinks">
+      <div class="tr-thumb"><img src="img/dash-category-coffee-beverages.webp" alt="Sample cover image for Sample Product F" loading="lazy"></div>
+      <div class="tr-cc-bd">
+        <p class="pe-product">Sample Product F</p>
+        <h3 class="tr-card-title">Sample article title: sharing Sample Product F with friends and family</h3>
+        <p class="tr-card-desc">Sample summary. Placeholder only, to show a card with a longer title that wraps onto a second line in the grid.</p>
+        <span class="tr-btn tr-btn-go tr-btn-full">Read</span>
+      </div>
+    </a>
+  </div>
+  <p class="md-card pe-empty" data-pe-empty>No articles in this category yet. They will appear here.</p>
+</div>
+<script>
+(function () {
+  var chips = document.querySelectorAll("[data-pe-chips] .pe-chip"), cards = document.querySelectorAll("[data-pe-grid] .tr-card"), empty = document.querySelector("[data-pe-empty]");
+  chips.forEach(function (c) { c.addEventListener("click", function () {
+    chips.forEach(function (x) { x.setAttribute("aria-pressed", String(x === c)); });
+    var cat = c.getAttribute("data-cat"), n = 0;
+    cards.forEach(function (k) { var on = !cat || k.getAttribute("data-cat") === cat; k.style.display = on ? "" : "none"; if (on) n++; });
+    empty.style.display = n ? "none" : "block";
+  }); });
+})();
+</script></main></div>
+<div class="pb pd-footer mfoot-desk" data-mfoot-desk><footer class="footer"><div class="footer-inner"><div class="footer-bottom">
+      <div class="footer-meta">
+        <div class="footer-copyright">&#169; 2026 Sample Store. All rights reserved.</div>
+        <div class="footer-disclaimer">Products are for general wellness support only. Not intended to diagnose, treat, cure, or prevent any disease. Results may vary.</div>
+      </div></div></div></footer></div>
+<nav class="mbn" id="mbn" aria-label="Main">
+  <ul class="mbn-list"><li><a class="mbn-item" href="#"><span class="mbn-pill"><svg class="mbn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="24" height="24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></span><span class="mbn-label">Home</span></a></li><li><a class="mbn-item" href="#"><span class="mbn-pill"><svg class="mbn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="24" height="24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg></span><span class="mbn-label">Orders</span></a></li><li><a class="mbn-item is-active" href="member-index.html" aria-current="page"><span class="mbn-pill"><svg class="mbn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="24" height="24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span><span class="mbn-label">Products</span></a></li><li><a class="mbn-item" href="#"><span class="mbn-pill"><svg class="mbn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="24" height="24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg></span><span class="mbn-label">Help</span></a></li>
+    <li><button type="button" class="mbn-item mbn-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="mbn-sheet" data-mbn-more><span class="mbn-pill"><svg class="mbn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="24" height="24"><circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/></svg></span><span class="mbn-label">More</span></button></li>
+  </ul>
+</nav>
+<div class="mbn-sheet" id="mbn-sheet" role="dialog" aria-modal="true" aria-labelledby="mbn-sheet-h" data-mbn-sheet hidden>
+  <div class="mbn-backdrop" data-mbn-close></div>
+  <div class="mbn-panel">
+    <div class="mbn-head"><h2 id="mbn-sheet-h">More</h2><button type="button" class="mbn-close" aria-label="Close menu" data-mbn-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="22" height="22"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <ul class="mbn-links"><li><a href="#">Membership</a></li></ul>
+    <p class="mbn-group" id="mbn-earn-h">Earn with Santé</p><ul class="mbn-links" aria-labelledby="mbn-earn-h"><li><a href="#">Training</a></li><li><a href="#">Media Library</a></li><li><a href="#">Affiliate Hub</a></li></ul>
+    <ul class="mbn-links mbn-links-sep"><li><a href="#">Santé App Order Log</a></li><li><a href="#">Account Settings</a></li></ul>
+    <form onsubmit="return false" class="mbn-out"><button type="submit" class="mbn-logout">Log out</button></form>
+  </div>
+</div>
+</div>
+</body>
+</html>

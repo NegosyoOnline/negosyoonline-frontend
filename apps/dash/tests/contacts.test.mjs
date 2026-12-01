@@ -36,7 +36,7 @@ function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, statu
   for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); page.appendChild(n); }
   const nav = [0, 1].map(() => { const a = doc.createElement("a"); a.setAttribute("data-contacts-nav", ""); a.hidden = true; page.appendChild(a); return a; });
   doc.querySelectorAll = (sel) => (sel === "[data-contacts-nav]" ? nav : []);
-  const s = { off, rows, groups, status: contacts ? status : { contacts: false, count: 0, max: 20000 }, next: null, detail: null, check: null, save: null, post: null, patch: null, del: null, gpost: null };
+  const s = { off, rows, groups, status: contacts ? status : { contacts: false, count: 0, max: 20000 }, next: null, auto: null, detail: null, check: null, save: null, post: null, patch: null, del: null, gpost: null };
   const fetch = (url, opts) => {
     const p = url.replace("http://api.test/v1", "");
     const body = opts.body ? JSON.parse(opts.body) : null;
@@ -49,6 +49,7 @@ function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, statu
     else if (m === "GET" && pathOnly === BASE + "status/") a = { status: 200, body: s.status };
     else if (m === "GET" && pathOnly === BASE + "groups/") a = { status: 200, body: s.groups };
     else if (m === "POST" && pathOnly === BASE + "groups/") a = s.gpost || { status: 201, body: { id: "g3", name: body.name, count: 0 } };
+    else if (m === "PATCH" && pathOnly.endsWith("/auto-fill/")) a = s.auto || { status: 200, body: { id: pathOnly.split("/")[5], auto_fill: body.auto_fill } };
     else if (m === "PATCH" && pathOnly.startsWith(BASE + "groups/")) a = { status: 200, body: { id: "g1", name: body.name, count: 2 } };
     else if (m === "DELETE" && pathOnly.startsWith(BASE + "groups/")) a = { status: 204, body: undefined };
     else if (m === "GET" && pathOnly === BASE && s.listErr) a = s.listErr;
@@ -512,4 +513,178 @@ test("INBOX-FIX-9 F6: on a phone the groups pane is one continuous card (no tint
   await d.click(byClass(d, "ct-side-btn")[0]);
   assert.equal(app.getAttribute("data-pane"), "list");
   assert.equal(tops.length, 2);
+});
+
+/* ---------- AUTO-GROUPS (z8uq9mn889) ---------- */
+
+const AG = [
+  { id: "g1", name: "Regulars", count: 2, auto_fill: "", auto_fill_label: "" },
+  { id: "g2", name: "Distributors", count: 3, auto_fill: "distributor", auto_fill_label: "Distributors" },
+];
+const AROWS = [row("c1", "Ana", "Reyes", "0917 *** 1234", [{ id: "g1", name: "Regulars" }, { id: "g2", name: "Distributors" }])];
+const moreBtn = (d, name) => d.buttons(d.root()).find((b) => b.getAttribute("aria-label") === "Options for " + name);
+const menuItem = (d, label) => d.root().all((n) => n.classList.contains("ct-menu-item") && n.textContent.startsWith(label))[0];
+const pickAuto = async (d, label) => {
+  const box = d.slot().all((n) => n.classList.contains("ct-combo-box"))[0];
+  await d.click(box);
+  const opt = d.slot().all((n) => n.classList.contains("ct-combo-opt") && n.textContent === label)[0];
+  await d.click(opt);
+};
+const AUTO_MENU = "Auto-fill from\u2026";
+
+test("auto-groups: switch off (no auto_fill on the groups) shows nothing new: no menu, chip, note or Auto tag", async () => {
+  const d = boot();
+  await d.open();
+  assert.ok(!d.buttons(d.root()).some((b) => /^Options for/.test(b.getAttribute("aria-label") || "")));
+  assert.ok(!d.root().textContent.includes("Auto-fill"));
+  await d.click(openBtn(d, "Ana Reyes"));
+  await d.click(d.press(d.$("ct-detail"), "Edit"));
+  assert.ok(!d.$("ct-detail").textContent.includes("Auto"));
+});
+
+test("auto-groups: each group row has a ... menu with Auto-fill from...; a linked group shows the chip", async () => {
+  const d = boot({ groups: AG, rows: AROWS });
+  await d.open();
+  const more = moreBtn(d, "Regulars");
+  assert.equal(more.textContent, "\u2026");
+  assert.ok(!moreBtn(d, "All Contacts"));
+  await d.click(more);
+  assert.ok(menuItem(d, AUTO_MENU));
+  assert.deepEqual(byClass(d, "ct-auto-chip").map((c) => c.textContent), ["Auto-fill: Distributors"]);
+  assert.ok(sideBtn(d, "Regulars") && !sideBtn(d, "Regulars").textContent.includes("Auto-fill"));
+});
+
+test("auto-groups: the sheet lists Off and the four statuses in the house dropdown, confirms in words, then PATCHes", async () => {
+  const d = boot({ groups: AG, rows: AROWS });
+  await d.open();
+  await d.click(moreBtn(d, "Regulars"));
+  await d.click(menuItem(d, AUTO_MENU));
+  const sheet = d.slot();
+  assert.equal(sheet.all((n) => n.classList.contains("ct-sheet")).length, 1);
+  const sel = d.$("ct-autofill");
+  assert.equal(sel.tagName, "SELECT");
+  assert.deepEqual(sel.children.map((o) => o.textContent), ["Off", "Members", "Distributors", "Executive Directors", "Diamond ED"]);
+  assert.equal(sheet.all((n) => n.classList.contains("ct-combo-input")).length, 1, "house dropdown, not a native select");
+  assert.ok(d.press(sheet, "Save").disabled, "nothing to save before a change");
+  await pickAuto(d, "Executive Directors");
+  assert.ok(sheet.textContent.includes("This group will fill itself with your Santé Executive Directors. You won't be able to add or remove people in it by hand."));
+  assert.ok(!d.calls.some((c) => c.method === "PATCH"), "nothing is sent before the owner confirms");
+  await d.click(d.press(sheet, "Turn on Auto-fill"));
+  const p = d.calls.find((c) => c.method === "PATCH");
+  assert.equal(p.path, BASE + "groups/g1/auto-fill/"); assert.deepEqual(p.body, { auto_fill: "executive_director" });
+  assert.equal(d.slot().children.length, 0, "sheet closed");
+  assert.equal(d.list().filter((c) => c === "GET " + BASE + "groups/").length, 2, "groups read again");
+});
+
+test("auto-groups: turning Off sends an empty auto_fill and says the people stay", async () => {
+  const d = boot({ groups: AG, rows: AROWS });
+  await d.open();
+  await d.click(moreBtn(d, "Distributors"));
+  await d.click(menuItem(d, AUTO_MENU));
+  assert.equal(d.$("ct-autofill").value, "distributor");
+  await pickAuto(d, "Off");
+  assert.ok(d.slot().textContent.includes("The people in it now stay"));
+  await d.click(d.press(d.slot(), "Turn off Auto-fill"));
+  const p = d.calls.find((c) => c.method === "PATCH");
+  assert.equal(p.path, BASE + "groups/g2/auto-fill/"); assert.deepEqual(p.body, { auto_fill: "" });
+});
+
+test("auto-groups: a 409 (status taken) shows the API's message in the sheet and keeps it open", async () => {
+  const d = boot({ groups: AG, rows: AROWS });
+  d.s.auto = err(409, "auto_fill_taken", "Distributors already fills <b>Regulars</b>. Turn that off first.", { group: ["g2"] });
+  await d.open();
+  await d.click(moreBtn(d, "Regulars"));
+  await d.click(menuItem(d, AUTO_MENU));
+  await pickAuto(d, "Distributors");
+  await d.click(d.press(d.slot(), "Turn on Auto-fill"));
+  assert.ok(d.slot().textContent.includes("Distributors already fills <b>Regulars</b>. Turn that off first."));
+  assert.ok(!d.press(d.slot(), "Turn on Auto-fill").disabled, "can try again");
+});
+
+test("auto-groups: a linked group's page has the note, no add button, and Delete says Turn off Auto-fill first.", async () => {
+  const d = boot({ groups: AG, rows: AROWS });
+  await d.open();
+  const plus = d.$("ct-plus");
+  await d.click(sideBtn(d, "Regulars"));
+  assert.ok(!plus.hidden && d.$("ct-gbar").hidden, "a normal group is as before");
+  await d.click(sideBtn(d, "Distributors"));
+  assert.ok(d.$("ct-gbar").textContent.includes("Fills itself from your Santé Distributors."));
+  assert.ok(!d.$("ct-gbar").hidden && plus.hidden, "Add is hidden");
+  assert.ok(d.$("ct-side-foot").textContent.includes("Turn off Auto-fill first."));
+  await d.click(d.buttons(d.root()).find((b) => b.getAttribute("aria-label") === "Delete Distributors"));
+  assert.equal(d.slot().children.length, 0, "no delete sheet");
+  assert.ok(!d.calls.some((c) => c.method === "DELETE"));
+  await d.click(moreBtn(d, "Distributors"));
+  assert.ok(menuItem(d, "Delete group").textContent.includes("Turn off Auto-fill first."));
+  await d.click(menuItem(d, "Delete group"));
+  assert.equal(d.slot().children.length, 0);
+  await d.click(sideBtn(d, "All Contacts"));
+  assert.ok(!plus.hidden && d.$("ct-gbar").hidden);
+});
+
+test("auto-groups: no hand-add or upload into a linked group", async () => {
+  const d = boot({ groups: AG, rows: AROWS });
+  await d.open();
+  await d.click(d.$("ct-plus"));
+  assert.deepEqual(d.$("ct-agroup").children.map((o) => o.textContent), ["No group", "Regulars"]);
+  await d.click(d.press(d.slot(), "Cancel"));
+  await d.click(d.root().all((n) => n.getAttribute("data-tab") === "upload")[0]);
+  assert.deepEqual(d.$("ct-ugroup").children.map((o) => o.textContent), ["No group", "Regulars"]);
+});
+
+test("auto-groups: the edit sheet shows a linked group as a locked Auto chip with no checkbox, and keeps it in the save", async () => {
+  const d = boot({ groups: AG, rows: AROWS });
+  d.s.detail = { ...AROWS[0], mobile: "09171234567" };
+  await d.open();
+  await d.click(openBtn(d, "Ana Reyes"));
+  await d.click(d.press(d.$("ct-detail"), "Edit"));
+  const det = d.$("ct-detail");
+  const boxes = det.all((n) => n.tagName === "INPUT" && n.getAttribute("type") === "checkbox");
+  assert.equal(boxes.length, 1, "only the hand-made group has a checkbox");
+  const locked = det.all((n) => n.classList.contains("ct-locked"))[0];
+  assert.ok(locked.textContent.includes("Distributors") && locked.textContent.includes("Auto"));
+  boxes[0].checked = false;
+  await d.click(d.press(det, "Save contact"));
+  assert.deepEqual(d.calls.find((c) => c.method === "PATCH" && c.path === BASE + "c1/").body, { groups: ["g2"] }, "the linked group stays in the list sent");
+});
+
+test("auto-groups: an auto_group 400 shows its message on edit, add and delete of a contact", async () => {
+  const msg = "Distributors fills itself from your Santé members. You can't add or remove people here.";
+  const d = boot({ groups: AG, rows: AROWS });
+  d.s.detail = { ...AROWS[0], mobile: "09171234567" };
+  d.s.patch = err(400, "auto_group", msg);
+  d.s.post = d.s.patch; d.s.del = { status: 400, body: { error: "auto_group", message: "Turn off Auto-fill first." } };
+  await d.open();
+  await d.click(openBtn(d, "Ana Reyes"));
+  await d.click(d.press(d.$("ct-detail"), "Edit"));
+  d.$("ct-last").value = "Santos";
+  await d.click(d.press(d.$("ct-detail"), "Save contact"));
+  assert.ok(d.$("ct-detail").textContent.includes(msg));
+  await d.click(d.press(d.$("ct-detail"), "Cancel"));
+  await d.click(d.buttons(d.$("ct-detail")).find((b) => b.getAttribute("aria-label") === "Delete Ana Reyes"));
+  await d.click(d.press(d.slot(), "Delete contact"));
+  assert.ok(d.slot().textContent.includes("Turn off Auto-fill first."));
+  await d.click(d.press(d.slot(), "Cancel"));
+  await d.click(d.$("ct-plus"));
+  d.$("ct-first").value = "Lito"; d.$("ct-mobile").value = "0917 111 2222";
+  await d.click(d.press(d.slot(), "Add contact"));
+  assert.ok(d.slot().textContent.includes(msg));
+});
+
+test("auto-groups: pure helpers and the look rules (light-blue focus, bottom sheet on a phone, scoped, no sideways scroll)", () => {
+  const U = boot().window.NOContacts.util;
+  assert.equal(U.autoOn({ auto_fill: "member" }), true);
+  assert.equal(U.autoOn({ auto_fill: "" }), false);
+  assert.equal(U.autoOn({}), false);
+  assert.equal(U.autoLabel({ auto_fill: "diamond_ed", auto_fill_label: "Diamond ED" }), "Diamond ED");
+  assert.equal(U.autoLabel({ auto_fill: "executive_director" }), "Executive Directors");
+  assert.equal(U.autoKnown([{ id: 1 }]), false);
+  assert.equal(U.autoKnown([{ id: 1, auto_fill: "" }]), true);
+  assert.equal(U.autoCode({ data: { error: "auto_group" } }), "auto_group");
+  assert.equal(U.autoCode({ data: { code: "auto_group" } }), "auto_group");
+  assert.ok(/\.ct-overlay\.ct-sheet \{[^}]*place-items: end stretch/.test(CSS) && /\.ct-overlay\.ct-sheet \.ct-dialog \{[^}]*border-radius: 16px 16px 0 0/.test(CSS));
+  assert.ok(/\.ct-more:focus-visible \{[^}]*var\(--link/.test(CSS) && /\.ct-menu-item:focus-visible \{[^}]*var\(--link/.test(CSS));
+  assert.ok(!/#d4af37|var\(--focus\)/i.test(CSS) && !/overflow-x:\s*(scroll|auto)/.test(CSS));
+  const rules = CSS.split("\n").filter((l) => /\{/.test(l) && !/^\s*(\/\*|@)/.test(l));
+  for (const l of rules) assert.ok(/^\s*(body\.dash-app )?:is\(#view-contacts, #ct-dialog-slot\)|^@media[^{]*\{ :is\(#view-contacts, #ct-dialog-slot\)/.test(l), l.slice(0, 80));
 });

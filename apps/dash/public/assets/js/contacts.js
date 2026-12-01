@@ -4,7 +4,8 @@
    Every route answers 404 while the switch is off; then the Contacts links stay hidden (probe) and the page says nothing about the
    feature. The list shows masked mobiles; the full mobile is fetched only when the owner opens one contact (that read is audited).
    Nothing is stored in the browser; an uploaded file is read into memory, sent as text and dropped. Every API string reaches the
-   page through textContent or D.el only. Plain ES5. NOContacts.util holds the pure helpers (tests/contacts.test.mjs). */
+   page through textContent or D.el only. AUTO-GROUPS (z8uq9mn889): a group row's "…" menu links a group to a Santé status
+   (PATCH groups/{id}/auto-fill/); nothing of it shows while the groups carry no auto_fill key (switch off). Plain ES5. NOContacts.util holds the pure helpers (tests/contacts.test.mjs). */
 (function () {
   var D = window.NODash;
   var run = 0, S = null, closeDialog = null, searchTimer = null, req = 0;
@@ -90,6 +91,25 @@
   }
   function countText(n) { return n + (n === 1 ? " contact" : " contacts"); }
   function whole(n) { try { return Number(n).toLocaleString("en-PH"); } catch (e) { return String(n); } }
+  /* ---- AUTO-GROUPS (z8uq9mn889): a group can fill itself from the store's Santé members. The key auto_fill is absent from the groups while the
+     backend switch is off; then no part of this shows. ---- */
+  var AUTO = [["", "Off"], ["member", "Members"], ["distributor", "Distributors"], ["executive_director", "Executive Directors"], ["diamond_ed", "Diamond ED"]];
+  var AUTO_FIRST = "Turn off Auto-fill first.";
+  function autoOn(g) { return !!(g && typeof g.auto_fill === "string" && g.auto_fill); }
+  function autoLabel(g) {
+    if (!autoOn(g)) return "";
+    if (typeof g.auto_fill_label === "string" && g.auto_fill_label) return g.auto_fill_label;
+    for (var i = 0; i < AUTO.length; i++) if (AUTO[i][0] === g.auto_fill) return AUTO[i][1];
+    return "";
+  }
+  function autoKnown(list) { return (list || []).some(function (g) { return g && typeof g.auto_fill === "string"; }); }
+  function autoSure(label) { return "This group will fill itself with your Santé " + label + ". You won't be able to add or remove people in it by hand."; }
+  /* The error code of a failed call: the API sends {error: "auto_group", message} (a string) and the flat client keeps it; the object form is read too. */
+  function autoCode(res) {
+    var d = res && res.data;
+    if (!d) return "";
+    return typeof d.error === "string" ? d.error : (typeof d.code === "string" ? d.code : "");
+  }
   function statusOn(res) { return !!(res && res.ok && res.data && res.data.contacts === true); }
 
   /* ---------- the house dropdown (products.js combo, scoped to this view) ---------- */
@@ -177,15 +197,15 @@
   }
   function groupOptions(first, list) {
     var o = [["", first]];
-    (list || S.groups || []).forEach(function (g) { o.push([String(g.id), String(g.name)]); });
+    (list || S.groups || []).forEach(function (g) { if (autoOn(g)) return; /* a group that fills itself takes nobody by hand */ o.push([String(g.id), String(g.name)]); });
     return o;
   }
 
   /* ---------- dialogs ---------- */
 
-  function dialog(id, opener, fill) {
+  function dialog(id, opener, fill, cls) {
     if (closeDialog) closeDialog(false);
-    var slot = byId("ct-dialog-slot"), overlay = h("div", "ct-overlay"), dlg = h("div", "ct-dialog");
+    var slot = byId("ct-dialog-slot"), overlay = h("div", "ct-overlay" + (cls ? " " + cls : "")), dlg = h("div", "ct-dialog");
     dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "ct-h-" + id);
     function onKey(e) {
       if (e.key === "Escape") { e.preventDefault(); close(true); return; }
@@ -322,6 +342,7 @@
             var shown = false;
             [["first_name", first, fFirst], ["last_name", last, fLast], ["mobile", mobile, fMobile]].forEach(function (p) { var t = fieldMessage(res, p[0]); if (t) { bad(p[2], t, p[1]); shown = true; } });
             var gm = fieldMessage(res, "groups"); if (gm) { showErr(err, gm); shown = true; }
+            if (autoCode(res) === "auto_group") { showErr(err, msgOf(res, DOWN)); return; }
             if (codeOf(res) === "already_exists") { bad(fMobile, "That number is already a contact.", mobile); mobile.focus(); return; }
             if (!shown) showErr(err, msgOf(res, DOWN));
           });
@@ -440,10 +461,11 @@
     var q = D.el("input", { id: "ct-q", "class": "ct-input", type: "search", autocomplete: "off", placeholder: "Search" });
     q.value = S.q;
     add(search, lab, q);
-    var plus = btn("+", "primary", function (b) { openForm(null, b); }); plus.classList.add("ct-plus"); plus.setAttribute("aria-label", "Add contact");
+    var plus = btn("+", "primary", function (b) { openForm(null, b); }); plus.classList.add("ct-plus"); plus.setAttribute("aria-label", "Add contact"); plus.setAttribute("id", "ct-plus");
     add(head, back, search, plus);
     var results = h("div", "ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "Contacts");
-    add(mid, head, results);
+    var gbar = h("div", "ct-gbar"); gbar.setAttribute("id", "ct-gbar"); gbar.hidden = true;
+    add(mid, head, gbar, results);
     var det = h("section", "ct-col ct-col-detail"); det.setAttribute("id", "ct-detail"); det.setAttribute("aria-label", "Contact");
     add(app, side, mid, det);
     add(panel, app);
@@ -459,18 +481,30 @@
   /* left column: All Contacts, the groups with their counts, a way to add a group; rename and delete for the chosen group. */
   function paintSide() {
     var box = byId("ct-side"), foot = byId("ct-side-foot"); if (!box || !S) return;
+    shutMenu();
     clear(box); clear(foot);
-    var ul = h("ul", "ct-side-ul");
-    function item(id, name, count) {
-      var li = h("li", ""), b = h("button", "ct-side-btn" + (S.group === id ? " is-on" : ""));
+    var ul = h("ul", "ct-side-ul"), known = autoKnown(S.groups);
+    function item(id, name, count, g) {
+      var li = h("li", known && g ? "ct-side-row" : ""), b = h("button", "ct-side-btn" + (S.group === id ? " is-on" : ""));
       b.setAttribute("type", "button"); b.setAttribute("data-group", id);
       if (S.group === id) b.setAttribute("aria-current", "true");
-      add(b, h("span", "ct-side-name", name), h("span", "ct-side-count", whole(count)));
+      var nm = h("span", "ct-side-name", name);
+      if (g && autoOn(g)) {
+        var main = h("span", "ct-side-main");
+        add(main, nm, h("span", "chip chip-info ct-chip ct-auto-chip", "Auto-fill: " + autoLabel(g)));
+        add(b, main, h("span", "ct-side-count", whole(count)));
+      } else add(b, nm, h("span", "ct-side-count", whole(count)));
       b.addEventListener("click", function () { pickGroup(id); });
-      add(li, b); ul.appendChild(li);
+      add(li, b);
+      if (known && g) {
+        var more = btn("…", "ghost", function (m) { openMenu(g, m); }); more.classList.add("ct-more");
+        more.setAttribute("aria-label", "Options for " + g.name); more.setAttribute("aria-haspopup", "menu"); more.setAttribute("aria-expanded", "false"); more.setAttribute("data-more", String(g.id));
+        add(li, more);
+      }
+      ul.appendChild(li);
     }
-    item("", "All Contacts", S.status ? num(S.status.count) : 0);
-    S.groups.forEach(function (g) { item(String(g.id), String(g.name), num(g.count)); });
+    item("", "All Contacts", S.status ? num(S.status.count) : 0, null);
+    S.groups.forEach(function (g) { item(String(g.id), String(g.name), num(g.count), g); });
     add(box, ul);
     var addG = btn("New group", "ghost", function (b) { groupDialog(b); }); addG.classList.add("ct-addgroup");
     add(foot, addG);
@@ -479,8 +513,108 @@
       var ren = btn("Rename", "ghost", function (b) { renameDialog(cur, b); }), del = btn("Delete", "ghost", function (b) { deleteGroup(cur, b); });
       ren.setAttribute("aria-label", "Rename " + cur.name); del.setAttribute("aria-label", "Delete " + cur.name);
       add(foot, add(h("div", "ct-row-actions"), ren, del));
+      if (autoOn(cur)) {
+        /* a linked group is not deleted until Auto-fill is off: the button stays, marked blocked, with the reason under it */
+        del.setAttribute("aria-disabled", "true"); del.setAttribute("aria-describedby", "ct-del-why"); del.classList.add("is-blocked");
+        var why = h("p", "ct-meta ct-why", AUTO_FIRST); why.setAttribute("id", "ct-del-why"); add(foot, why);
+      }
     }
     add(foot, savedNode());
+    paintGroupBar();
+  }
+  /* Under the group's name in the list column: the note for a group that fills itself. The add button goes with it. */
+  function paintGroupBar() {
+    var bar = byId("ct-gbar"), plus = byId("ct-plus"), cur = currentGroup(); if (!bar || !S) return;
+    clear(bar);
+    var on = !!(cur && autoOn(cur));
+    bar.hidden = !on;
+    if (plus) plus.hidden = on;
+    if (!on) return;
+    add(bar, h("h2", "ct-g-title", String(cur.name)), h("p", "ct-g-note", "Fills itself from your Santé " + autoLabel(cur) + "."));
+  }
+
+  /* ----- the group "…" menu and Auto-fill from… ----- */
+
+  var menuNode = null, menuOff = null;
+  function shutMenu() {
+    if (menuOff) { menuOff(); menuOff = null; }
+    if (menuNode && menuNode.parentNode) menuNode.parentNode.removeChild(menuNode);
+    menuNode = null;
+  }
+  function openMenu(g, opener) {
+    var was = menuNode && menuNode.getAttribute("data-for") === String(g.id);
+    shutMenu();
+    if (was) return;
+    var menu = h("div", "ct-menu"), items = [];
+    menu.setAttribute("role", "menu"); menu.setAttribute("data-for", String(g.id)); menu.setAttribute("aria-label", "Options for " + g.name);
+    function entry(label, fn, why) {
+      var b = h("button", "ct-menu-item" + (why ? " is-blocked" : ""), label);
+      b.setAttribute("type", "button"); b.setAttribute("role", "menuitem");
+      if (why) { b.setAttribute("aria-disabled", "true"); add(b, h("span", "ct-menu-why", why)); }
+      b.addEventListener("click", function () { if (why) return; shutMenu(); fn(opener); });
+      items.push(b); menu.appendChild(b);
+    }
+    entry("Auto-fill from…", function (o) { autoDialog(g, o); });
+    entry("Rename", function (o) { renameDialog(g, o); });
+    entry("Delete group", function (o) { deleteGroup(g, o); }, autoOn(g) ? AUTO_FIRST : "");
+    (opener.parentNode || byId("ct-side")).appendChild(menu);
+    menuNode = menu;
+    if (opener.getBoundingClientRect) {
+      var r = opener.getBoundingClientRect(), left = Math.max(8, Math.min(r.right - 224, window.innerWidth - 232));
+      menu.style.left = left + "px"; menu.style.top = (r.bottom + 4) + "px";
+    }
+    function onDoc(e) { if (menu.contains && !menu.contains(e.target) && e.target !== opener) shutMenu(); }
+    function onKey(e) {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shutMenu(); if (opener.focus) opener.focus(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      var i = items.indexOf(document.activeElement), d = e.key === "ArrowDown" ? 1 : -1;
+      items[(i < 0 ? (d > 0 ? 0 : items.length - 1) : (i + d + items.length) % items.length)].focus();
+    }
+    function onScroll(e) { if (!menu.contains || !menu.contains(e.target)) shutMenu(); }
+    document.addEventListener("click", onDoc); document.addEventListener("keydown", onKey, true); document.addEventListener("scroll", onScroll, true);
+    menuOff = function () { document.removeEventListener("click", onDoc); document.removeEventListener("keydown", onKey, true); document.removeEventListener("scroll", onScroll, true); };
+    items[0].focus();
+  }
+  /* The Auto-fill from… sheet: the house dropdown (Off, Members, Distributors, Executive Directors, Diamond ED) and the sentence the owner confirms.
+     A bottom sheet on a phone (ct-sheet). Saves with PATCH groups/{id}/auto-fill/ {auto_fill}; a 409 (another group has that status) and an
+     auto_group 400 show the API's own message inside the sheet. */
+  function autoDialog(g, opener) {
+    dialog("auto", opener, function (dlg, close) {
+      var now = autoOn(g) ? g.auto_fill : "";
+      var dd = dropdown("ct-autofill", "Auto-fill from", AUTO, now, function () { paint(); });
+      var lab = h("span", "ct-label", "Auto-fill from"); lab.setAttribute("aria-hidden", "true");
+      var sure = h("p", "ct-lead ct-sure"), err = errBox(), save = btn("Save", "primary", null), cancel = btn("Cancel", "ghost", function () { close(true); });
+      sure.setAttribute("id", "ct-auto-sure"); sure.setAttribute("aria-live", "polite");
+      function paint() {
+        var v = dd.sel.value, label = "";
+        for (var i = 0; i < AUTO.length; i++) if (AUTO[i][0] === v) label = AUTO[i][1];
+        showErr(err, "");
+        if (v === now) { sure.textContent = now ? "This group fills itself from your Santé " + label + "." : "This group is filled by hand."; save.textContent = "Save"; save.disabled = true; return; }
+        save.disabled = false;
+        if (v) { sure.textContent = autoSure(label); save.textContent = "Turn on Auto-fill"; }
+        else { sure.textContent = "This group will stop filling itself. The people in it now stay, and you can add and remove people by hand again."; save.textContent = "Turn off Auto-fill"; }
+      }
+      save.addEventListener("click", function () {
+        showErr(err, ""); busy(save, true);
+        var mine = run, v = dd.sel.value;
+        D.call("PATCH", base() + "groups/" + encodeURIComponent(g.id) + "/auto-fill/", { auto_fill: v }, true).then(function (res) {
+          if (res.status === 401 || mine !== run || !S) return;
+          if (res.ok) {
+            close(true); say(v ? "Auto-fill is on. Your group fills in a moment." : "Auto-fill is off.");
+            loadGroups(mine, function () { paintSide(); drawDetail(); loadList(); });
+            /* the fill runs after the answer, so the counts are read once more a moment later */
+            if (v) setTimeout(function () { if (mine === run && S) loadGroups(mine, function () { paintSide(); }); }, 2500);
+            return;
+          }
+          busy(save, false);
+          if (res.status === 404) { close(false); loadGroups(mine, function () { paintSide(); }); return; }
+          showErr(err, msgOf(res, DOWN));
+        });
+      });
+      add(dlg, title("Auto-fill from…", "auto"), h("p", "ct-meta", "Group: " + g.name), add(h("div", "ct-field"), lab, dd.wrap), sure, err, add(h("div", "ct-actions"), save, cancel));
+      paint();
+    }, "ct-sheet");
   }
   function currentGroup() { return S.group ? S.groups.filter(function (g) { return String(g.id) === S.group; })[0] || null : null; }
   function pickGroup(id) {
@@ -585,10 +719,18 @@
   function editForm(box, back, c) {
     var first = textInput("ct-first", c.first_name), last = textInput("ct-last", c.last_name), mobile = textInput("ct-mobile", c.mobile, { inputmode: "tel" });
     var fFirst = field("First name", first, null, true), fLast = field("Last name", last), fMobile = field("Contact number", mobile, "A Philippine mobile number. One contact per number.");
-    var fs = h("fieldset", "ct-checks"), lg = h("legend", "ct-label", "Groups"), have = groupIds(c).map(String), boxes = [];
+    var fs = h("fieldset", "ct-checks"), lg = h("legend", "ct-label", "Groups"), have = groupIds(c).map(String), boxes = [], locked = [];
     add(fs, lg);
     if (!S.groups.length) add(fs, h("p", "ct-meta", "No groups yet. Add one with New group."));
     S.groups.forEach(function (g, i) {
+      if (autoOn(g)) {
+        /* a group that fills itself: a locked chip marked Auto, no checkbox; the save body keeps it, so nothing is taken out by hand */
+        if (have.indexOf(String(g.id)) < 0) return;
+        locked.push(g.id);
+        var lr = h("div", "ct-check ct-locked"), lc = h("span", "chip chip-neutral ct-chip", String(g.name)), la = h("span", "chip chip-info ct-chip ct-auto-tag", "Auto");
+        la.setAttribute("title", "Fills itself from your Santé " + autoLabel(g)); lc.setAttribute("data-locked", String(g.id));
+        add(lr, lc, la); fs.appendChild(lr); return;
+      }
       var id = "ct-g-" + i, row = h("div", "ct-check"), cb = D.el("input", { type: "checkbox", id: id, value: String(g.id) });
       cb.checked = have.indexOf(String(g.id)) >= 0; boxes.push(cb);
       var lab = h("label", "ct-label", String(g.name)); lab.setAttribute("for", id);
@@ -603,7 +745,7 @@
       if (fe) bad(fFirst, fe, first);
       if (me) bad(fMobile, me, mobile);
       if (fe || me) { (fe ? first : mobile).focus(); return; }
-      v.groups = v.groups.map(function (id) { var g = S.groups.filter(function (x) { return String(x.id) === id; })[0]; return g ? g.id : id; });
+      v.groups = v.groups.map(function (id) { var g = S.groups.filter(function (x) { return String(x.id) === id; })[0]; return g ? g.id : id; }).concat(locked);
       var body = changedBody(c, v);
       if (!Object.keys(body).length) { S.editing = false; S.full = null; drawDetail(); return; }
       busy(save, true);
@@ -616,6 +758,7 @@
         var shown = false;
         [["first_name", first, fFirst], ["last_name", last, fLast], ["mobile", mobile, fMobile]].forEach(function (p) { var t = fieldMessage(res, p[0]); if (t) { bad(p[2], t, p[1]); shown = true; } });
         var gm = fieldMessage(res, "groups"); if (gm) { showErr(gerr, gm); shown = true; }
+        if (autoCode(res) === "auto_group") { showErr(gerr, msgOf(res, DOWN)); return; }
         if (codeOf(res) === "already_exists") { bad(fMobile, "That number is already a contact.", mobile); mobile.focus(); return; }
         if (!shown) showErr(err, msgOf(res, DOWN));
       });
@@ -693,6 +836,7 @@
     });
   }
   function deleteGroup(g, opener) {
+    if (autoOn(g)) { say(AUTO_FIRST); return; }
     confirmDialog(opener, "delgroup", "Delete this group?", "The group “" + g.name + "” will be removed. Its contacts stay in your contacts.", "Delete group", function (fail, close) {
       var mine = run;
       D.call("DELETE", base() + "groups/" + encodeURIComponent(g.id) + "/", null, true).then(function (res) {
@@ -801,5 +945,5 @@
 
   window.NOContacts = { show: show, hide: hide, probe: probe, addDialog: addDialog,
     util: { nameOf: nameOf, queryMode: queryMode, listPath: listPath, groupsOf: groupsOf, groupIds: groupIds, fieldMessage: fieldMessage, contactBody: contactBody,
-      changedBody: changedBody, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, statusOn: statusOn } };
+      changedBody: changedBody, autoOn: autoOn, autoLabel: autoLabel, autoKnown: autoKnown, autoCode: autoCode, autoSure: autoSure, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, statusOn: statusOn } };
 })();

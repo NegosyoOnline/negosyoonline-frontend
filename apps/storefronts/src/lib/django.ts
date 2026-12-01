@@ -378,7 +378,7 @@ async function memberPost<T>(
     }
     return { state: "ok", ...parsed };
   }
-  if ([400, 401, 429, 503].includes(response.status)) return refusal(response.status, body);
+  if ([400, 401, 422, 429, 503].includes(response.status)) return refusal(response.status, body);
   log(`the API answered ${response.status}`);
   return failed;
 }
@@ -422,12 +422,20 @@ export function memberSignInVerify(args: SignInStep & { code: string }, c: Calls
 
 export type ClaimVerified = { ticket: string; full_name: string; email: string };
 
+/** The claim's own answer: `step` and `message` only. BE-1 sends no `offer_email` (that is sign-in's), so it is optional here. */
+export type ClaimAnswer = { step: string; message: string; offer_email: boolean };
+function claimAnswer(body: unknown): ClaimAnswer | null {
+  return record(body) && has(body, ["step", "message"], []) && (body.offer_email === undefined || typeof body.offer_email === "boolean")
+    ? { step: body.step as string, message: body.message as string, offer_email: body.offer_email === true }
+    : null;
+}
+
 export function memberClaimRequest(args: SignInStep & { username: string; mobile: string }, c: Calls) {
-  return memberPost("claim/request", args, answer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
+  return memberPost("claim/request", args, claimAnswer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
 }
 
 export function memberClaimResend(args: SignInStep, c: Calls) {
-  return memberPost("claim/resend", args, answer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
+  return memberPost("claim/resend", args, claimAnswer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
 }
 
 export function memberClaimVerify(args: SignInStep & { code: string }, c: Calls) {
@@ -450,11 +458,11 @@ export function memberClaimFinish(args: SignInStep & { ticket: string; full_name
   );
 }
 
-/** Whether the claim page is switched on. ASSUMPTION (to confirm against BE-1): a claim/request with nothing in it is
-    answered 404 while the switch is off and 400 (a refusal) when it is on; it never sends a code. Any other answer reads as off. */
+/** Whether the claim page is switched on: POST claim/status answers {enabled: true} while DISTRIBUTOR_CLAIM_ENABLED is on and
+    404 while it is off. It sends no code and counts toward no limit. Any other answer reads as off. */
 export async function memberClaimAvailable(args: { host: string; visitor_ip: string }, c: Calls): Promise<boolean> {
-  const r = await memberPost("claim/request", { ...args, binding: "", username: "", mobile: "" }, answer, c.env, c.fetchImpl ?? fetch, c.log ?? (() => {}));
-  return r.state === "refused" || r.state === "ok";
+  const r = await memberPost("claim/status", { host: args.host }, (body) => (record(body) && body.enabled === true ? { enabled: true } : null), c.env, c.fetchImpl ?? fetch, c.log ?? (() => {}));
+  return r.state === "ok";
 }
 
 /** The member of this session. A refusal with status 401 means not signed in. */

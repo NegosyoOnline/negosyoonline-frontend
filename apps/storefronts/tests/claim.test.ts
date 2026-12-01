@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { type Member, canSmsMarketing, isMember, membershipType, memberClaimAvailable, memberClaimVerify } from "../src/lib/django.ts";
+import { type Member, canSmsMarketing, isMember, membershipType, memberClaimAvailable, memberClaimFinish, memberClaimRequest, memberClaimResend, memberClaimVerify } from "../src/lib/django.ts";
 import { GET as claimGet, POST as claimPost } from "../src/app/dashboard/claim/route.ts";
 import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
 import { chrome, homeDocument, memberDocument } from "../src/views/sante/member.ts";
@@ -42,8 +42,10 @@ const get = (p: string, cookie = "") => new Request(`http://${HOST}${p}`, { head
 const post = (p: string, fields: Record<string, string>, cookie = "") => new Request(`http://${HOST}${p}`, { method: "POST", body: new URLSearchParams(fields).toString(),
   headers: { host: HOST, "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "same-origin", ...(cookie ? { cookie } : {}) } });
 const unauth: Handler = () => Response.json({ error: { code: "member_session_invalid", message: "Not signed in." } }, { status: 401 });
-const refusal: Handler = () => Response.json({ error: { code: "claim_refused", message: NEUTRAL, fields: {} } }, { status: 400 });
-const sent: Handler = () => Response.json({ step: "code", message: "We sent a code by text.", offer_email: false });
+const refusal: Handler = () => Response.json({ error: { code: "claim_refused", message: NEUTRAL, fields: {} } }, { status: 422 });
+// The exact BE-1 bodies (a992a75): no offer_email on request/resend; status answers {enabled: true}.
+const sent: Handler = () => Response.json({ step: "code", message: "If these details match an invited distributor, we sent a code to the mobile number." });
+const on: Handler = () => Response.json({ enabled: true });
 
 test("the member type and the SMS capability default to member and false when the backend sends neither", () => {
   assert.equal(isMember(MEMBER), true);
@@ -73,7 +75,7 @@ test("the type label shows on the Home and in Account Settings", () => {
 });
 
 test("the sign-in page shows the activate link only while the claim switch answers", async () => {
-  await withDjango({ me: unauth, "claim/request": refusal }, async () => {
+  await withDjango({ me: unauth, "claim/status": on }, async () => {
     assert.match(await (await signInGet(get("/dashboard/sign-in/"))).text(), /Existing TWC distributor\? Activate your account/);
   });
   await withDjango({ me: unauth }, async () => {
@@ -83,7 +85,7 @@ test("the sign-in page shows the activate link only while the claim switch answe
 });
 
 test("GET claim: the first step; 404 hides the page; a signed-in member goes home", async () => {
-  await withDjango({ me: unauth, "claim/request": refusal }, async () => {
+  await withDjango({ me: unauth, "claim/status": on }, async () => {
     const r = await claimGet(get("/dashboard/claim/"));
     assert.equal(r.status, 200);
     const page = await r.text();
@@ -170,7 +172,26 @@ test("a foreign-origin post is forbidden and the claim calls hit their own route
   const v = await memberClaimVerify({ host: "h", visitor_ip: "", binding: BINDING, code: "123456" }, { env, fetchImpl: fetchImpl as never });
   assert.deepEqual(v, { state: "ok", ticket: "t", full_name: "", email: "" });
   assert.equal(seenUrls[0], "http://api.test/storefront/v1/member/claim/verify/");
-  assert.equal(await memberClaimAvailable({ host: "h", visitor_ip: "" }, { env, fetchImpl: (() => Promise.resolve(Response.json({ error: {} }, { status: 404 }))) as never }), false);
+  const avail = (res: () => Response) => memberClaimAvailable({ host: "h", visitor_ip: "" }, { env, fetchImpl: (() => Promise.resolve(res())) as never });
+  assert.equal(await avail(() => Response.json({ error: {} }, { status: 404 })), false);
+  assert.equal(await avail(() => Response.json({ enabled: true })), true);
+  assert.equal(await avail(() => Response.json({ enabled: false })), false);
+  assert.equal(await avail(() => Response.json({ error: { code: "x" } }, { status: 503 })), false);
+});
+
+test("the real BE-1 bodies parse: request and resend carry no offer_email; a 422 claim_refused is the neutral refusal", async () => {
+  const env = { apiBase: "http://api.test", secret };
+  const real = { step: "code", message: "If these details match an invited distributor, we sent a code to the mobile number." };
+  const f = (res: () => Response) => ({ env, fetchImpl: (() => Promise.resolve(res())) as never });
+  const a = { host: "h", visitor_ip: "", binding: BINDING };
+  assert.deepEqual(await memberClaimRequest({ ...a, username: "ana", mobile: "+639171234567" }, f(() => Response.json(real))), { state: "ok", ...real, offer_email: false });
+  assert.deepEqual(await memberClaimResend(a, f(() => Response.json(real))), { state: "ok", ...real, offer_email: false });
+  assert.equal((await memberClaimRequest({ ...a, username: "ana", mobile: "x" }, f(() => Response.json({ step: "code" })))).state, "failed");
+  const refused = { error: { code: "claim_refused", message: NEUTRAL, fields: {} } };
+  assert.deepEqual(await memberClaimFinish({ ...a, ticket: "t", full_name: "A", email: "a@x.test" }, f(() => Response.json(refused, { status: 422 }))), { state: "refused", status: 422, code: "claim_refused", message: NEUTRAL, fields: {} });
+  const bad = { error: { code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: ["Enter your username."] } } };
+  assert.deepEqual(await memberClaimRequest({ ...a, username: "", mobile: "" }, f(() => Response.json(bad, { status: 400 }))), { state: "refused", status: 400, code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: "Enter your username." } });
+  assert.deepEqual(await memberClaimVerify({ ...a, code: "1" }, f(() => Response.json({ ticket: "t", full_name: "Ana", email: "" }))), { state: "ok", ticket: "t", full_name: "Ana", email: "" });
 });
 
 test("Home: a distributor without a package order sees the membership card alone; members and distributors with an order are unchanged", () => {

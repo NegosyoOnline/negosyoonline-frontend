@@ -649,3 +649,25 @@ html:not([data-theme="light"]) .sms-app .ib-ftip.is-below::after { border-bottom
 .sms-app.ib-fixed #ib-root { display: flex; flex-direction: column; height: clamp(520px, calc(100dvh - 250px), 900px); }
 .sms-app.ib-fixed #ib-wrap { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .sms-app.ib-fixed #ib-wrap > .ib-split, .sms-app.ib-fixed #ib-wrap > .ib-pane { flex: 1 1 0; min-height: 280px; }
+
+/* DASH-MOBILE-INTUITIVE (Coach Ed, 2026-12-01): on a phone every tap target is 44 px or more, and the reply box and the Send button stay reachable above the bottom bar.
+   These rules are this storefront's own and win over the ported dash sizes above (same specificity, later in the file). */
+@media (max-width: 899px) {
+  .sms-app.ib-fixed #ib-root { height: clamp(420px, calc(100dvh - 250px), 900px); }
+  .sms-app.ib-fixed #ib-wrap > .ib-split, .sms-app.ib-fixed #ib-wrap > .ib-pane { min-height: 260px; }
+  html:has(.sms-app) { scroll-padding-bottom: 96px; }
+  #view-inbox .ib-reply { scroll-margin-bottom: 96px; }
+  #view-inbox .ib-back { min-height: 44px; }
+  #view-inbox .ib-bk-view, #ib-bk-hist .ib-bk-cont, #view-inbox .ib-bk-more, #view-inbox .ib-bk-table .no-btn, #view-inbox .ib-sc-acts .no-btn { min-height: 44px; }
+  #view-inbox .ib-fn { min-height: 44px; padding: 0 14px; }
+  #view-inbox .ib-bk-pchip-x { position: relative; width: 28px; height: 28px; margin: -6px -4px -6px 0; font-size: 18px; }
+  #view-inbox .ib-bk-pchip-x::after { content: ""; position: absolute; inset: -8px; }
+  #view-inbox .ib-sclear { width: 44px; height: 44px; }
+  #view-inbox .ib-sc-backlink { display: inline-flex; align-items: center; min-height: 44px; }
+  .sms-app .ib-combo-opt { min-height: 44px; box-sizing: border-box; }
+  #view-inbox .cm-modes .no-btn, #view-inbox .cm-hide, #view-inbox .cm-confirm-actions .no-btn { min-height: 44px; }
+}
+@media (width < 700px) {
+  /* the date wrapped under the status chip instead of running behind it (it was cut off at 320 px: "Dec 2, 2026, 10:00 AM (M") */
+  #view-inbox .ib-bk-table tr.ib-bk-tr td.ib-bk-when { white-space: normal; overflow-wrap: anywhere; }
+}

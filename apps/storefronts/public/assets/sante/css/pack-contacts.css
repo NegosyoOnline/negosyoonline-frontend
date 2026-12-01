@@ -129,3 +129,10 @@
   :is(#view-contacts, #ct-dialog-slot) .ct-dialog { padding: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { :is(#view-contacts, #ct-dialog-slot) .ct-combo-caret { transition: none; } }
+
+/* DASH-MOBILE-INTUITIVE (Coach Ed, 2026-12-01): 44 px tap targets on a phone (the ported dash used 40). */
+@media (max-width: 899px) {
+  :is(#view-contacts, #ct-dialog-slot) .ct-side-btn, :is(#view-contacts, #ct-dialog-slot) .ct-side-foot .no-btn, :is(#view-contacts, #ct-dialog-slot) .ct-back { min-height: 44px; }
+  :is(#view-contacts, #ct-dialog-slot) .ct-check { min-height: 44px; }
+  :is(#view-contacts, #ct-dialog-slot) .ct-sample { display: inline-flex; align-items: center; min-height: 44px; }
+}

@@ -19,15 +19,16 @@ const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
 const body = (over = {}) => ({
   counts: { invited: 4, claimed: 2, unclaimed: 2 },
   distributors: [
-    { username: "ana01", name: "Ana Reyes", mobile_masked: "+63917***0009", membership_type: "distributor", claimed_at: "2026-11-30T03:00:00Z", member_id: "mem_1" },
-    { username: "ben02", name: "", mobile_masked: "+63917***0010", membership_type: "member", claimed_at: "2026-11-29T03:00:00Z", member_id: "mem_2" },
-    { username: "cora03", name: "Cora Cruz", mobile_masked: "+63917***0011", membership_type: "distributor", claimed_at: null, member_id: null },
-    { username: "dino04", name: "Dino Dee", mobile_masked: "+63917***0012", membership_type: "distributor", claimed_at: null, member_id: null },
+    { username: "ana01", name: "Ana Reyes", mobile_masked: "+63917***0009", membership_type: "distributor", claimed_at: "2026-11-30T03:00:00Z", member_id: "mem_1", invite_id: "dsi_1", rank: "gold_ed", rank_label: "Gold ED" },
+    { username: "ben02", name: "", mobile_masked: "+63917***0010", membership_type: "member", claimed_at: "2026-11-29T03:00:00Z", member_id: "mem_2", invite_id: "dsi_2", rank: null, rank_label: null },
+    { username: "cora03", name: "Cora Cruz", mobile_masked: "+63917***0011", membership_type: "distributor", claimed_at: null, member_id: null, invite_id: "dsi_3", rank: null, rank_label: null },
+    { username: "dino04", name: "Dino Dee", mobile_masked: "+63917***0012", membership_type: "distributor", claimed_at: null, member_id: null, invite_id: null, rank: "director", rank_label: "Director" },
   ],
+  ranks: [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"]].map(([code, label]) => ({ code, label })),
   page: 1, has_more: false, ...over,
 });
 
-function boot({ list = () => ({ status: 200, body: body() }), siteId = A } = {}) {
+function boot({ list = () => ({ status: 200, body: body() }), siteId = A, patch = null } = {}) {
   const doc = makeDocument(), calls = [];
   const page = doc.body.appendChild(doc.createElement("div"));
   for (const id of ["ds-root", "ds-live"]) { const n = doc.createElement("div"); n.setAttribute("id", id); page.appendChild(n); }
@@ -35,9 +36,10 @@ function boot({ list = () => ({ status: 200, body: body() }), siteId = A } = {})
   doc.querySelectorAll = (sel) => (sel === "[data-distributors-nav]" ? nav : []);
   const fetch = (url, opts) => {
     const p = url.replace("http://api.test/v1", "");
-    calls.push({ p, method: (opts && opts.method) || "GET" });
+    calls.push({ p, method: (opts && opts.method) || "GET", body: opts && opts.body ? JSON.parse(opts.body) : null });
     let a = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
     if (p === "/sites/") a = { status: 200, body: { items: [{ id: siteId, template: "sante", display_name: "Sante Shop" }], next_cursor: null } };
+    else if (opts && opts.method === "PATCH" && patch) a = patch(p, JSON.parse(opts.body));
     else if (p.startsWith(`/sites/${A}/members/distributors/`)) a = list(p);
     return Promise.resolve({ ok: a.status >= 200 && a.status < 300, status: a.status, json: () => Promise.resolve(a.body) });
   };
@@ -71,12 +73,12 @@ test("dashboard.js: the route, its title, the enter and leave hooks and the prob
   assert.match(dash, /window\.NODistributors\.probe\(\)/);
 });
 
-test("the page is read-only: it only ever issues GETs, to this site's distributors route", async () => {
+test("opening the page only issues GETs, to this site's distributors route, and has no form, export or delete", async () => {
   const d = boot(); await d.open();
   assert.ok(d.calls.every((c) => c.method === "GET"));
   assert.deepEqual(d.gets(), [`/sites/${A}/members/distributors/?state=all&page=1`]);
-  assert.equal(d.root().all((n) => n.tagName === "SELECT" || n.tagName === "FORM").length, 0);
-  assert.ok(!/export|download|edit|delete/i.test(d.text()));
+  assert.equal(d.root().all((n) => n.tagName === "FORM").length, 0);
+  assert.ok(!/export|download|delete/i.test(d.text()));
 });
 
 test("count tiles show Invited, Claimed and Not yet claimed from the counts", async () => {
@@ -102,12 +104,17 @@ test("rows: username with name, masked mobile, status and claimed date; a blank 
   const d = boot(); await d.open();
   const rows = d.$("ds-body").all((n) => n.tagName === "TR").slice(1);
   assert.equal(rows.length, 4);
-  assert.deepEqual(d.$("ds-body").all((n) => n.tagName === "TH").map((n) => n.textContent), ["Distributor", "Type", "Mobile", "Status", "Claimed on"]);
-  assert.equal(rows[0].textContent, "ARana01Ana ReyesDistributor+63917***0009ClaimedNov 30, 2026");
+  assert.deepEqual(d.$("ds-body").all((n) => n.tagName === "TH").map((n) => n.textContent), ["Distributor", "Type", "Rank", "Mobile", "Status", "Claimed on"]);
+  const cell = (r, c) => r.all((n) => n.classList && n.classList.contains(c))[0];
+  assert.equal(cell(rows[0], "ds-c-who").textContent, "ARana01Ana Reyes");
+  assert.equal(cell(rows[0], "ds-c-mobile").textContent, "+63917***0009");
+  assert.equal(cell(rows[0], "ds-c-state").textContent, "Claimed");
+  assert.equal(cell(rows[0], "ds-c-when").textContent, "Nov 30, 2026");
   assert.ok(rows[1].textContent.includes("No name"));
   const type = (r) => r.all((n) => n.classList && n.classList.contains("ds-c-type"))[0].textContent;
   assert.deepEqual(rows.map(type), ["Distributor", "Member", "Distributor", "Distributor"], "the type label: the claimed Member's, Distributor while unclaimed");
-  assert.equal(rows[2].textContent, "CCcora03Cora CruzDistributor+63917***0011Not yet claimed–");
+  assert.equal(cell(rows[2], "ds-c-state").textContent, "Not yet claimed");
+  assert.equal(cell(rows[2], "ds-c-when").textContent, "–");
   assert.ok(!/\+639\d{9}/.test(d.text()), "no full mobile on the page");
   assert.equal(d.$("ds-body").all((n) => n.tagName === "A").length, 0, "no link or action on a row");
 });
@@ -164,6 +171,8 @@ test("stylesheet: royal blue header, gold-selected chips, light blue focus and n
   for (const r of focus) { assert.ok(/var\(--link\)|border: 0|outline: 0/.test(r), r); assert.ok(!/gold|#f2d99b|#c59a3b|#e8c16a/i.test(r), r); }
   assert.match(CSS, /@media \(max-width: 640px\) \{[\s\S]*\.ds-table tr, [^{]*\{ display: block/);
   assert.ok(!/<select|appearance/.test(CSS));
+  assert.match(CSS, /\.ds-combo-box \{[^}]*min-height: 44px/);
+  assert.match(CSS, /\.ds-combo-opt \{[^}]*min-height: 44px/);
 });
 
 test("util: initials, path and day", () => {
@@ -173,4 +182,78 @@ test("util: initials, path and day", () => {
   assert.equal(u.dsPath("s1", { state: "claimed", page: 3, q: "a b" }), "/sites/s1/members/distributors/?state=claimed&page=3&q=a%20b");
   assert.equal(u.day("not a date"), "");
   assert.equal(u.count(12345), "12,345");
+});
+
+/* ---------- OWN-1b: the Rank column and the owner's rank edit (z8uq9mn6nz) ---------- */
+const rankCells = (d) => d.$("ds-body").all((n) => n.classList && n.classList.contains("ds-c-rank"));
+const input = (c) => c.all((n) => n.tagName === "INPUT")[0];
+const pick = async (cell, text) => {
+  cell.all((n) => n.classList && n.classList.contains("ds-combo-box"))[0].fire("click");
+  const opt = cell.all((n) => n.classList && n.classList.contains("ds-combo-opt") && n.textContent === text)[0];
+  assert.ok(opt, "option " + text);
+  opt.fire("click"); await settle();
+};
+const noteOf = (cell) => cell.all((n) => n.classList && n.classList.contains("ds-rank-note"))[0];
+const patches = (d) => d.calls.filter((c) => c.method === "PATCH");
+
+test("rank column: the label or No rank, a house dropdown (hidden native select, combobox input) on rows with an invite_id, read-only text on a row without", async () => {
+  const d = boot(); await d.open();
+  const cells = rankCells(d);
+  assert.equal(cells.length, 4);
+  assert.equal(input(cells[0]).value, "Gold ED");
+  assert.equal(input(cells[1]).value, "");
+  assert.equal(input(cells[1]).getAttribute("placeholder"), "No rank");
+  assert.equal(input(cells[0]).getAttribute("role"), "combobox");
+  assert.equal(input(cells[0]).getAttribute("aria-label"), "Rank for ana01");
+  assert.equal(cells[3].all((n) => n.tagName === "INPUT" || n.tagName === "SELECT").length, 0, "no invite: read-only");
+  assert.equal(cells[3].textContent, "Director");
+  assert.ok(cells[0].all((n) => n.tagName === "SELECT")[0].classList.contains("ds-combo-native"), "the native select is hidden, never shown");
+});
+
+test("the dropdown lists No rank and the six ranks in ladder order", async () => {
+  const d = boot(); await d.open();
+  const cell = rankCells(d)[1];
+  cell.all((n) => n.classList && n.classList.contains("ds-combo-box"))[0].fire("click");
+  const opts = cell.all((n) => n.classList && n.classList.contains("ds-combo-opt")).map((n) => n.textContent);
+  assert.deepEqual(opts, ["No rank", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]);
+});
+
+test("choosing a rank saves at once: PATCH to this site's invite route with the code, the row updates and says Rank saved", async () => {
+  const d = boot({ patch: (p, b) => ({ status: 200, body: { invite_id: "dsi_2", rank: b.rank, rank_label: "Platinum ED" } }) });
+  await d.open();
+  const cell = rankCells(d)[1];
+  await pick(cell, "Platinum ED");
+  assert.deepEqual(patches(d).map((c) => [c.p, c.body]), [[`/sites/${A}/members/distributors/dsi_2/rank/`, { rank: "platinum_ed" }]]);
+  assert.equal(input(cell).value, "Platinum ED");
+  assert.equal(noteOf(cell).textContent, "Rank saved");
+  assert.equal(d.calls.filter((c) => c.method === "GET" && c.p.includes("/members/distributors/")).length, 1, "no re-read needed");
+});
+
+test("choosing No rank sends null; choosing the same rank again sends nothing", async () => {
+  const d = boot({ patch: (p, b) => ({ status: 200, body: { rank: b.rank, rank_label: null } }) });
+  await d.open();
+  const cell = rankCells(d)[0];
+  await pick(cell, "Gold ED");
+  assert.equal(patches(d).length, 0);
+  await pick(cell, "No rank");
+  assert.deepEqual(patches(d).map((c) => c.body), [{ rank: null }]);
+  assert.equal(input(cell).value, "");
+});
+
+test("a refusal keeps the old value and shows the server's message under the box (400 and 404)", async () => {
+  for (const [status, message] of [[400, "Choose one of the listed ranks."], [404, "Not found."]]) {
+    const d = boot({ patch: () => ({ status, body: { error: { code: "x", message } } }) });
+    await d.open();
+    const cell = rankCells(d)[0];
+    await pick(cell, "Diamond ED");
+    assert.equal(input(cell).value, "Gold ED", "the old rank is back");
+    assert.equal(noteOf(cell).textContent, message);
+    assert.equal(noteOf(cell).getAttribute("role"), "alert");
+  }
+});
+
+test("stylesheet: the Rank dropdown is the house one, with a light blue focus and the selected option light blue", () => {
+  assert.match(CSS, /\.ds-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
+  assert.match(CSS, /\.ds-combo-opt\.is-selected \{[^}]*color: var\(--link\)/);
+  assert.match(CSS, /\.ds-c-rank \{ order: 3; flex: 0 0 100%/);
 });

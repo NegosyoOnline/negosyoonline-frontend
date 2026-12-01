@@ -1,13 +1,16 @@
-/* Distributors (ClickUp z8uq9mn1t8, parent z8uq9mn1qg; the address is /distributors/): the Santé owner's read-only list of the pre-loaded distributors, who has claimed
+/* Distributors (ClickUp z8uq9mn1t8, parent z8uq9mn1qg; the address is /distributors/): the Santé owner's list of the pre-loaded distributors, who has claimed
    their account and who has not. Reads GET /sites/{id}/members/distributors/?state=all|claimed|unclaimed&q=&page= (apps/members/api_distributors.py): this site only, 20 a page,
    in username order. The counts (Invited, Claimed, Not yet claimed) are always for the whole site; the filter and the search only change the rows. The mobile arrives already
-   masked and is shown as it is. No export, no edit, no write of any kind. While the API answers 404 (not a Santé site, or the members switch is off) the page says it is not
+   masked and is shown as it is. No export. The one write (OWN-1b, z8uq9mn6nz, Coach Ed RANK-DESIGN-YES 2026-12-01) is the Rank: a house dropdown per row that saves at once with
+   PATCH /sites/{id}/members/distributors/{invite_id}/rank/ {rank: code|null}; on a refusal the old rank comes back and the server's message shows under the box; a row with no
+   invite_id shows its rank read-only. Rank is a label only (no commission or payout). While the API answers 404 (not a Santé site, or the members switch is off) the page says it is not
    available yet and its links stay hidden (probe). API strings reach the page through textContent or D.el only. Plain ES5. NODistributors.util holds the pure helpers
    (tests/distributors.test.mjs). */
 (function () {
   var D = window.NODash;
   var token = 0, S = null;
   var STATES = [["all", "All"], ["claimed", "Claimed"], ["unclaimed", "Not yet claimed"]];
+  var RANKS = [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"]]; /* fallback; the API's `ranks` wins */
   var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5" };
 
   function byId(id) { return document.getElementById(id); }
@@ -44,6 +47,128 @@
     svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
     svg.setAttribute("class", "ds-ic"); p.setAttribute("d", ICONS[name] || ""); svg.appendChild(p);
     return svg;
+  }
+
+  /* ---------- the Rank dropdown: the house dropdown (products.js combo, scoped to this view) ---------- */
+
+  function combo(select, label, onPick) {
+    var wrap = h("div", "ds-combo"), box = h("div", "ds-combo-box"), panel = h("div", "ds-combo-panel"), rows = [], active = -1;
+    var input = D.el("input", { "class": "ds-combo-input", type: "text", role: "combobox", autocomplete: "off", spellcheck: "false", "aria-label": label, "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": select.id + "-list" });
+    panel.setAttribute("id", select.id + "-list"); panel.setAttribute("role", "listbox");
+    select.parentNode.insertBefore(wrap, select);
+    select.classList.add("ds-combo-native"); select.setAttribute("tabindex", "-1"); select.setAttribute("aria-hidden", "true");
+    add(wrap, select); add(box, input, h("span", "ds-combo-caret")); add(wrap, box, panel);
+    function opts() { return Array.prototype.slice.call(select.children); }
+    function chosen() {
+      /* the empty option ("No rank") is only a placeholder: the box stays empty and shows that text greyed, so there is nothing to delete before choosing */
+      var all = opts(), t = "";
+      for (var i = 0; i < all.length; i++) if (all[i].value === select.value) { t = all[i].value === "" ? "" : all[i].textContent; break; }
+      return t;
+    }
+    function isOpen() { return wrap.classList.contains("is-open"); }
+    function mark(i) {
+      active = i;
+      rows.forEach(function (r, n) { r.classList.toggle("is-active", n === i); });
+      if (i >= 0) input.setAttribute("aria-activedescendant", rows[i].id); else input.removeAttribute("aria-activedescendant");
+    }
+    function draw(q) {
+      clear(panel); rows = [];
+      opts().forEach(function (op) {
+        if (q && op.textContent.toLowerCase().indexOf(q) < 0) return;
+        var on = op.value === select.value;
+        var row = h("div", "ds-combo-opt" + (on ? " is-selected" : ""), op.textContent);
+        row.setAttribute("id", select.id + "-opt-" + rows.length); row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(on));
+        row.addEventListener("click", function () { select.value = op.value; input.value = chosen(); shut(); input.focus(); if (onPick) onPick(op.value); });
+        rows.push(row); panel.appendChild(row);
+      });
+      if (!rows.length) panel.appendChild(h("div", "ds-combo-opt is-disabled", "No matches"));
+      mark(-1);
+    }
+    function place() {
+      if (!box.getBoundingClientRect) return;
+      var r = box.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 160 && r.top > below;
+      panel.style.left = r.left + "px"; panel.style.width = r.width + "px";
+      panel.style.maxHeight = Math.max(120, Math.min(320, (up ? r.top : below) - 16)) + "px";
+      panel.style.top = up ? "auto" : (r.bottom + 6) + "px";
+      panel.style.bottom = up ? (window.innerHeight - r.top + 6) + "px" : "auto";
+    }
+    function onScroll(e) { if (!panel.contains || !panel.contains(e.target)) shut(); }
+    function onDoc(e) { if (!wrap.contains || !wrap.contains(e.target)) shut(); }
+    function show() {
+      if (isOpen() || select.disabled) return;
+      wrap.classList.add("is-open"); input.setAttribute("aria-expanded", "true");
+      draw(""); place();
+      window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
+    }
+    function shut() {
+      wrap.classList.remove("is-open"); input.setAttribute("aria-expanded", "false"); input.value = chosen(); mark(-1);
+      window.removeEventListener("resize", place); document.removeEventListener("scroll", onScroll, true); document.removeEventListener("click", onDoc);
+    }
+    box.addEventListener("click", function () { show(); input.focus(); });
+    input.addEventListener("input", function () { show(); draw(input.value.trim().toLowerCase()); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && input.value !== "" && input.value === chosen()) input.value = "";
+      if (e.key === "Tab") { shut(); return; }
+      if (e.key === "Escape" && isOpen()) { e.preventDefault(); e.stopPropagation(); shut(); return; }
+      if (e.key === "Enter") { e.preventDefault(); if (active >= 0) rows[active].fire ? rows[active].fire("click") : rows[active].click(); else show(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      if (!isOpen()) { show(); return; }
+      var d = e.key === "ArrowDown" ? 1 : -1, n = rows.length;
+      if (n) mark(active < 0 ? (d > 0 ? 0 : n - 1) : (active + d + n) % n);
+    });
+    if (select.firstChild && select.firstChild.value === "") input.setAttribute("placeholder", select.firstChild.textContent);
+    input.value = chosen();
+    return { sync: function () { input.value = chosen(); }, busy: function (on) { select.disabled = !!on; wrap.classList.toggle("is-busy", !!on); input.disabled = !!on; input.setAttribute("aria-busy", String(!!on)); } };
+  }
+  function rankList(d) {
+    var list = d && Array.isArray(d.ranks) ? d.ranks.filter(function (x) { return x && typeof x.code === "string" && typeof x.label === "string"; }).map(function (x) { return [x.code, x.label]; }) : [];
+    return list.length ? list : RANKS;
+  }
+  function rankLabel(r, list) {
+    if (typeof r.rank_label === "string" && r.rank_label) return r.rank_label;
+    for (var i = 0; i < list.length; i++) if (list[i][0] === r.rank) return list[i][1];
+    return "";
+  }
+  function note(cell, text, kind) {
+    var n = cell.querySelector ? cell.querySelector(".ds-rank-note") : null;
+    if (!n) return;
+    if (n.timer) { clearTimeout(n.timer); n.timer = null; }
+    n.textContent = text || ""; n.className = "ds-rank-note" + (kind ? " is-" + kind : "");
+    n.setAttribute("role", kind === "err" ? "alert" : "status");
+    if (kind === "ok") n.timer = setTimeout(function () { n.timer = null; n.textContent = ""; n.className = "ds-rank-note"; }, 2500);
+  }
+  /* One row's Rank cell: the dropdown that saves at once, or (no invite_id) the label alone. */
+  function rankCell(r, list, user) {
+    var td = h("td", "ds-c-rank"), cur = typeof r.rank === "string" ? r.rank : "";
+    td.setAttribute("data-label", "");
+    if (typeof r.invite_id !== "string" || !r.invite_id) {
+      add(td, rankLabel(r, list) ? h("span", "chip chip-neutral", rankLabel(r, list)) : h("span", "ds-none", "No rank"));
+      return td;
+    }
+    var sel = D.el("select", { id: "ds-rank-" + r.invite_id, "class": "ds-combo-select" });
+    sel.appendChild(D.el("option", { value: "" }, "No rank"));
+    list.forEach(function (o) { sel.appendChild(D.el("option", { value: o[0] }, o[1])); });
+    sel.value = cur;
+    var box = h("div", "ds-rank");
+    add(td, add(box, sel), h("span", "ds-rank-note"));
+    var ctl = combo(sel, "Rank for " + user, function (v) { save(r, sel, ctl, td, typeof r.rank === "string" ? r.rank : "", v); });
+    return td;
+  }
+  function save(r, sel, ctl, td, prev, next) {
+    var mine = token, s = S;
+    if (!s || next === prev) return;
+    ctl.busy(true); note(td, "Saving…", "wait");
+    D.call("PATCH", "/sites/" + s.site + "/members/distributors/" + encodeURIComponent(r.invite_id) + "/rank/", { rank: next || null }, true).then(function (res) {
+      if (mine !== token || S !== s || res.status === 401) return;
+      ctl.busy(false);
+      if (res.ok && res.data && typeof res.data === "object") {
+        r.rank = typeof res.data.rank === "string" ? res.data.rank : null; r.rank_label = typeof res.data.rank_label === "string" ? res.data.rank_label : null;
+        sel.value = r.rank || ""; ctl.sync(); note(td, "Rank saved", "ok"); say("Rank saved");
+      } else {
+        sel.value = prev; ctl.sync(); note(td, msgOf(res, "We could not save the rank. Please try again."), "err"); say("The rank was not saved");
+      }
+    });
   }
 
   /* ---------- load ---------- */
@@ -139,7 +264,7 @@
       add(box, b);
     });
   }
-  function row(r) {
+  function row(r, list) {
     var tr = h("tr"), name = typeof r.name === "string" ? r.name.trim() : "", user = typeof r.username === "string" ? r.username : "", claimed = !!r.claimed_at;
     var who = h("div", "ds-who"), av = h("span", "ds-av ds-av-" + tone(user), initials(name || user)); av.setAttribute("aria-hidden", "true");
     var id = h("span", "ds-id");
@@ -148,7 +273,9 @@
     var st = claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed");
     var type = r.membership_type === "member" ? h("span", "chip chip-info", "Member") : h("span", "chip chip-neutral", "Distributor"); /* the claimed Member's type; an unclaimed invite is a Distributor (Coach Ed, 2026-12-01) */
     var when = claimed ? h("span", "", day(r.claimed_at)) : h("span", "ds-none", "–");
-    [["ds-c-who", who], ["ds-c-type", type], ["ds-c-mobile", h("span", "ds-mobile", typeof r.mobile_masked === "string" ? r.mobile_masked : "")], ["ds-c-state", st], ["ds-c-when", when]].forEach(function (x) {
+    var rankTd = rankCell(r, list, user);
+    [["ds-c-who", who], ["ds-c-type", type], ["ds-c-rank", rankTd], ["ds-c-mobile", h("span", "ds-mobile", typeof r.mobile_masked === "string" ? r.mobile_masked : "")], ["ds-c-state", st], ["ds-c-when", when]].forEach(function (x) {
+      if (x[0] === "ds-c-rank") { add(tr, x[1]); return; }
       var td = h("td", x[0]); td.setAttribute("data-label", x[0] === "ds-c-who" || x[0] === "ds-c-type" ? "" : x[0] === "ds-c-mobile" ? "Mobile" : x[0] === "ds-c-state" ? "Status" : "Claimed on");
       add(tr, add(td, x[1]));
     });
@@ -169,8 +296,8 @@
       add(box, h("p", "ds-empty", any ? "No one matches this search or filter." : "No distributors have been invited yet.")); return;
     }
     var t = h("table", "ds-table"), hd = h("thead"), tr = h("tr"), tbd = h("tbody");
-    ["Distributor", "Type", "Mobile", "Status", "Claimed on"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
-    rows.forEach(function (r) { add(tbd, row(r)); });
+    ["Distributor", "Type", "Rank", "Mobile", "Status", "Claimed on"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
+    var list = rankList(d); rows.forEach(function (r) { add(tbd, row(r, list)); });
     add(t, add(hd, tr), tbd); add(box, add(h("div", "ds-scroll"), t));
     var page = num(d.page) || 1, foot = h("div", "ds-foot");
     add(foot, h("span", "ds-count", "Showing " + count(rows.length) + (rows.length === 1 ? " distributor" : " distributors")));
@@ -185,5 +312,5 @@
     add(box, foot);
   }
 
-  window.NODistributors = { show: show, hide: hide, probe: probe, util: { initials: initials, dsPath: dsPath, count: count, day: day } };
+  window.NODistributors = { show: show, hide: hide, probe: probe, util: { rankList: rankList, initials: initials, dsPath: dsPath, count: count, day: day } };
 })();

@@ -4,7 +4,7 @@
 (function () {
   var D = window.NODash, $ = function (id) { return document.getElementById(id); };
   var VIEWS = ["overview", "orders", "shop-orders", "orders-new", "products", "storefront", "media-library", "earnings", "people", "usage", "subscription", "account", "help", "referral",
-    "settings-general", "settings-plans", "settings-billing", "settings-payments", "inbox", "settings-meta-pixel", "settings-notices", "training", "training-course", "training-live", "media", "journey", "distributors", "settings-shipping", "settings-domain", "settings-automation", "settings-notification", "contacts"];
+    "settings-general", "settings-plans", "settings-billing", "settings-payments", "inbox", "settings-meta-pixel", "settings-notices", "training", "training-course", "training-live", "media", "journey", "settings-shipping", "settings-domain", "settings-automation", "settings-notification", "contacts"];
   var TAB_VIEWS = ["overview", "orders", "shop-orders", "orders-new", "products", "inbox"]; /* every other view is reached through the mobile More sheet */
   /* Launch scope (ClickUp z8uq9mek5z, Manager 2026-11-13, Coach Ed ruling log 1100430000509244): Santé Site Type only. The pages
      left out of this table are hidden: their address falls back to Overview and no link reaches them. Their views, view
@@ -33,8 +33,7 @@
     "/training/course/": { view: "training-course", nav: "training", title: "Course | Training | NegosyoOnline" }, /* the course is named by ?id= */
     "/training/live/": { view: "training-live", nav: "training", title: "Live trainings | Training | NegosyoOnline" },
     "/media/": { view: "media", title: "Media Library | NegosyoOnline" }, /* Media Library editor (z8uq9mezdk): its links show only while the API says the Media Library is open (media.js probe) */
-    "/prospect-list/": { view: "journey", title: "Prospect List | NegosyoOnline" } /* Santé Prospect List (z8uq9meyqk, z8uq9mfw14), once the Journey at /journey/ (see MOVED): its links show only while the API says it is open (journey.js probe) */,
-    "/distributors/": { view: "distributors", title: "Distributors | NegosyoOnline" } /* Santé Distributors (z8uq9mn1t8): the read-only list of invited and claimed distributors; its links show only while the API says it is open (distributors.js probe) */
+    "/prospect-list/": { view: "journey", title: "Prospect List | NegosyoOnline" } /* Santé Prospect List (z8uq9meyqk, z8uq9mfw14), once the Journey at /journey/ (see MOVED): its links show only while the API says it is open (journey.js probe) */
   };
   /* Contacts (z8uq9mj9rw): reached from the sidebar and the More sheet; its links show only while the API says contacts are open (contacts.js probe) */
   ROUTES["/contacts/"] = { view: "contacts", title: "Contacts | NegosyoOnline" };
@@ -87,6 +86,10 @@
   var shownView = null, shownIb = "";
   function route(initial) {
     var p = currentPath();
+    if (p === "/distributors/") { /* the old Distributors page is now the Legacy Distributor tab of Contacts; the query string is kept */
+      p = "/contacts/";
+      if (typeof history !== "undefined" && history.replaceState) { try { history.replaceState(null, "", "/contacts/" + (location.search ? location.search + "&" : "?") + "tab=legacy"); } catch (e) { /* ignore */ } }
+    }
     if (has(MOVED, p)) p = MOVED[p]; /* the replaceState below puts the new address, with its query string, in the bar */
     if (billingOnly && p !== BILLING_PATH) { p = BILLING_PATH; if (typeof history !== "undefined" && history.replaceState) { try { history.replaceState(null, "", BILLING_PATH); } catch (e) { /* ignore */ } } } /* any other address lands on Billing */
     var known = has(ROUTES, p);
@@ -135,9 +138,6 @@
     var JY = window.NOJourney; /* journey.js loads after this file; same enter/leave hooks as Media Library */
     if (JY && shownView === "journey" && r.view !== "journey") JY.hide();
     if (JY && r.view === "journey" && shownView !== "journey") JY.show();
-    var DS = window.NODistributors; /* distributors.js loads after this file; same enter/leave hooks as the Prospect List */
-    if (DS && shownView === "distributors" && r.view !== "distributors") DS.hide();
-    if (DS && r.view === "distributors" && shownView !== "distributors") DS.show();
     var PO = window.NOPackOrders; /* pack-orders.js loads after this file; entering and leaving Orders only */
     if (PO && shownView === "orders" && r.view !== "orders") PO.hide();
     if (PO && r.view === "orders" && shownView !== "orders") PO.show();
@@ -1450,7 +1450,6 @@
       if (window.NOTraining) window.NOTraining.probe(); /* shows the Training links only when the API says Training is open for this site */
       if (window.NOMedia) window.NOMedia.probe(); /* shows the Media Library links only when the API says the Media Library is open for this site */
       if (window.NOPaused) window.NOPaused.probe(); /* shows the "Paused by NegosyoOnline" banner only when the site payload says held: true */
-      if (window.NODistributors) window.NODistributors.probe(); /* shows the Distributors links only when the API says the list is open for this site */
       if (window.NOJourney) window.NOJourney.probe(); /* shows the Journey links only when the API says the Journey is open for this site */
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

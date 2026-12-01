@@ -1,4 +1,4 @@
-/* The Santé Distributors page (ClickUp z8uq9mn1t8, distributors.js: /distributors/). Driven like journey.test.mjs: the real scripts run in a vm with the stand-in
+/* The Santé Distributors page (ClickUp z8uq9mn1t8, distributors.js: the Legacy Distributor tab of Contacts, mounted with NODistributors.mount). Driven like journey.test.mjs: the real scripts run in a vm with the stand-in
    document from dom.mjs and a recorded fetch that plays GET /sites/{id}/members/distributors/. Fake data only. */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -31,9 +31,7 @@ const body = (over = {}) => ({
 function boot({ list = () => ({ status: 200, body: body() }), siteId = A, patch = null, post = null } = {}) {
   const doc = makeDocument(), calls = [];
   const page = doc.body.appendChild(doc.createElement("div"));
-  for (const id of ["ds-root", "ds-live"]) { const n = doc.createElement("div"); n.setAttribute("id", id); page.appendChild(n); }
-  const nav = [0, 1, 2].map(() => { const a = doc.createElement("a"); a.setAttribute("data-distributors-nav", ""); a.hidden = true; page.appendChild(a); return a; });
-  doc.querySelectorAll = (sel) => (sel === "[data-distributors-nav]" ? nav : []);
+  const panel = page.appendChild(doc.createElement("div")); panel.setAttribute("id", "panel");
   const fetch = (url, opts) => {
     const p = url.replace("http://api.test/v1", "");
     calls.push({ p, method: (opts && opts.method) || "GET", body: opts && opts.body ? JSON.parse(opts.body) : null });
@@ -52,26 +50,23 @@ function boot({ list = () => ({ status: 200, body: body() }), siteId = A, patch 
   vm.runInContext(read("distributors.js"), context, { filename: "distributors.js" });
   const $ = (id) => doc.getElementById(id);
   const gets = () => calls.map((c) => c.p).filter((p) => p.includes("/members/distributors/"));
-  return { doc, calls, gets, nav, window, $, root: () => $("ds-root"), text: () => $("ds-root").textContent, async open() { window.NODistributors.show(); await settle(); } };
+  return { doc, calls, gets, panel, window, $, root: () => $("ds-root"), text: () => $("ds-root").textContent, async open() { window.NODistributors.mount(panel, { D: window.NODash }); await settle(); } };
 }
 const buttons = (n) => n.all((x) => x.tagName === "BUTTON");
 
-test("index.html: the view, root, script and stylesheet are in the page; the sidebar link and the More tile start hidden and are named Distributors", () => {
-  for (const id of ["view-distributors", "h-distributors", "ds-root", "ds-live"]) assert.ok(HTML.includes(`id="${id}"`), id);
+test("index.html: script and stylesheet are in the page; no Distributors view, sidebar link or More tile", () => {
   assert.ok(HTML.includes("/assets/js/distributors.js?v=") && HTML.includes("/assets/css/distributors.css?v="));
-  const links = [...HTML.matchAll(/<a\b[^>]*href="\/distributors\/"[^>]*>[^<]*(?:<svg[\s\S]*?<\/svg>)?([^<]*)<\/a>/g)];
-  assert.equal(links.length, 2, "sidebar and More sheet");
-  for (const l of links) { assert.ok(/data-distributors-nav/.test(l[0]) && /\bhidden\b/.test(l[0]), l[0]); assert.equal(l[1], "Distributors"); }
-  assert.ok(HTML.indexOf('href="/distributors/"') > HTML.indexOf('href="/prospect-list/"'), "after the Prospect List");
+  for (const id of ["view-distributors", "h-distributors"]) assert.ok(!HTML.includes(`id="${id}"`), id);
+  assert.ok(!HTML.includes('href="/distributors/"') && !/data-distributors-nav/.test(HTML));
 });
 
-test("dashboard.js: the route, its title, the enter and leave hooks and the probe", () => {
+test("dashboard.js: no route, view or hooks of its own; /distributors/ redirects to /contacts/?tab=legacy keeping the query", () => {
   const dash = read("dashboard.js");
-  assert.match(dash, /"\/distributors\/": \{ view: "distributors", title: "Distributors \| NegosyoOnline"/);
-  assert.match(dash, /"journey", "distributors"/);
-  assert.match(dash, /DS\.show\(\)/);
-  assert.match(dash, /DS\.hide\(\)/);
-  assert.match(dash, /window\.NODistributors\.probe\(\)/);
+  assert.ok(!/"\/distributors\/": \{/.test(dash));
+  assert.ok(!/"journey", "distributors"/.test(dash));
+  assert.ok(!/DS\.show\(\)|DS\.hide\(\)|NODistributors\.probe/.test(dash));
+  assert.match(dash, /p === "\/distributors\/"/);
+  assert.ok(dash.includes('"/contacts/" + (location.search ? location.search + "&" : "?") + "tab=legacy"'));
 });
 
 test("opening the page only issues GETs, to this site's distributors route, and has no form, export or delete", async () => {
@@ -147,21 +142,43 @@ test("empty states: none invited yet, and nothing matching a filter", async () =
   assert.ok(d.text().includes("No one matches this search or filter."));
 });
 
-test("a 404 says Distributors are not available and keeps the links hidden; an error offers Try again; probe shows the links only on a 200", async () => {
+test("a 404 says Legacy Distributor is not available; an error offers Try again", async () => {
   let d = boot({ list: () => ({ status: 404, body: {} }) }); await d.open();
-  assert.ok(d.text().includes("Distributors are not available yet"));
-  assert.ok(d.nav.every((n) => n.hidden === true));
+  assert.ok(d.text().includes("Legacy Distributor is not available yet"));
   d = boot({ list: () => ({ status: 500, body: { error: { code: "x", message: "Boom." } } }) }); await d.open();
-  assert.ok(d.text().includes("We could not load the distributors.") && d.text().includes("Boom."));
-  d = boot(); d.window.NODistributors.probe(); await settle();
-  assert.ok(d.nav.every((n) => n.hidden === false));
-  d = boot({ list: () => ({ status: 404, body: {} }) }); d.window.NODistributors.probe(); await settle();
-  assert.ok(d.nav.every((n) => n.hidden === true));
+  assert.ok(d.text().includes("We could not load the legacy distributors.") && d.text().includes("Boom."));
 });
 
-test("hide clears the page", async () => {
-  const d = boot(); await d.open(); d.window.NODistributors.hide();
-  assert.equal(d.text(), "");
+test("available(ctx) is true only on a 200, with or without ctx.site", async () => {
+  let d = boot(); assert.equal(await d.window.NODistributors.available({ D: d.window.NODash }), true);
+  assert.equal(await d.window.NODistributors.available({ site: A, D: d.window.NODash }), true);
+  d = boot({ list: () => ({ status: 404, body: {} }) }); assert.equal(await d.window.NODistributors.available({ D: d.window.NODash }), false);
+  d = boot({ list: () => ({ status: 500, body: {} }) }); assert.equal(await d.window.NODistributors.available({ site: A, D: d.window.NODash }), false);
+});
+
+test("mount draws the tab wording and one list read; mounting again does not double up; unmount removes everything", async () => {
+  const d = boot(), N = d.window.NODistributors;
+  await d.open(); await d.open(); await d.open();
+  assert.equal(d.panel.all((n) => n.classList && n.classList.contains("ds-root")).length, 1);
+  assert.equal(d.panel.all((n) => n.getAttribute && n.getAttribute("id") === "ds-live").length, 1);
+  assert.ok(d.text().includes("legacy TWC list") && d.text().includes("claim a login without buying the pack") && d.text().includes("not the official distributor list"));
+  N.unmount(); N.unmount();
+  assert.equal(d.panel.children.length, 0);
+  await settle();
+  assert.equal(d.panel.children.length, 0, "a late answer draws nothing");
+  await d.open();
+  assert.ok(d.text().includes("ana01"));
+});
+
+test("with ctx.site no GET /sites/ is made", async () => {
+  const d = boot(); d.window.NODistributors.mount(d.panel, { site: A, D: d.window.NODash }); await settle();
+  assert.ok(!d.calls.some((c) => c.p === "/sites/"));
+  assert.ok(d.text().includes("ana01"));
+});
+
+test("unmount clears the page", async () => {
+  const d = boot(); await d.open(); d.window.NODistributors.unmount();
+  assert.equal(d.panel.children.length, 0);
 });
 
 test("stylesheet: royal blue header, gold-selected chips, light blue focus and never gold, a stacked list at phone width", () => {
@@ -185,78 +202,22 @@ test("util: initials, path and day", () => {
   assert.equal(u.count(12345), "12,345");
 });
 
-/* ---------- OWN-1b: the Rank column and the owner's rank edit (z8uq9mn6nz) ---------- */
+/* ---------- the Rank column is read-only (Coach Ed, 2026-12-02): the imported starting rank ---------- */
 const rankCells = (d) => d.$("ds-body").all((n) => n.classList && n.classList.contains("ds-c-rank"));
-const input = (c) => c.all((n) => n.tagName === "INPUT")[0];
-const pick = async (cell, text) => {
-  cell.all((n) => n.classList && n.classList.contains("ds-combo-box"))[0].fire("click");
-  const opt = cell.all((n) => n.classList && n.classList.contains("ds-combo-opt") && n.textContent === text)[0];
-  assert.ok(opt, "option " + text);
-  opt.fire("click"); await settle();
-};
-const noteOf = (cell) => cell.all((n) => n.classList && n.classList.contains("ds-rank-note"))[0];
-const patches = (d) => d.calls.filter((c) => c.method === "PATCH");
 
-test("rank column: the label or No rank, a house dropdown (hidden native select, combobox input) on rows with an invite_id, read-only text on a row without", async () => {
+test("rank column: read-only, the rank label or a dash; no dropdown, no input, no PATCH", async () => {
   const d = boot(); await d.open();
   const cells = rankCells(d);
   assert.equal(cells.length, 4);
-  assert.equal(input(cells[0]).value, "Gold ED");
-  assert.equal(input(cells[1]).value, "");
-  assert.equal(input(cells[1]).getAttribute("placeholder"), "No rank");
-  assert.equal(input(cells[0]).getAttribute("role"), "combobox");
-  assert.equal(input(cells[0]).getAttribute("aria-label"), "Rank for ana01");
-  assert.equal(cells[3].all((n) => n.tagName === "INPUT" || n.tagName === "SELECT").length, 0, "no invite: read-only");
-  assert.equal(cells[3].textContent, "Director");
-  assert.ok(cells[0].all((n) => n.tagName === "SELECT")[0].classList.contains("ds-combo-native"), "the native select is hidden, never shown");
+  assert.deepEqual(cells.map((c) => c.textContent), ["Gold ED", "-", "-", "Director"]);
+  for (const c of cells) assert.equal(c.all((n) => n.tagName === "INPUT" || n.tagName === "SELECT" || n.tagName === "BUTTON").length, 0);
+  assert.equal(d.calls.filter((c) => c.method === "PATCH").length, 0);
+  assert.ok(!read("distributors.js").includes("/rank/"));
 });
 
-test("the dropdown lists No rank and the six ranks in ladder order", async () => {
-  const d = boot(); await d.open();
-  const cell = rankCells(d)[1];
-  cell.all((n) => n.classList && n.classList.contains("ds-combo-box"))[0].fire("click");
-  const opts = cell.all((n) => n.classList && n.classList.contains("ds-combo-opt")).map((n) => n.textContent);
-  assert.deepEqual(opts, ["No rank", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]);
-});
-
-test("choosing a rank saves at once: PATCH to this site's invite route with the code, the row updates and says Rank saved", async () => {
-  const d = boot({ patch: (p, b) => ({ status: 200, body: { invite_id: "dsi_2", rank: b.rank, rank_label: "Platinum ED" } }) });
-  await d.open();
-  const cell = rankCells(d)[1];
-  await pick(cell, "Platinum ED");
-  assert.deepEqual(patches(d).map((c) => [c.p, c.body]), [[`/sites/${A}/members/distributors/dsi_2/rank/`, { rank: "platinum_ed" }]]);
-  assert.equal(input(cell).value, "Platinum ED");
-  assert.equal(noteOf(cell).textContent, "Rank saved");
-  assert.equal(d.calls.filter((c) => c.method === "GET" && c.p.includes("/members/distributors/")).length, 1, "no re-read needed");
-});
-
-test("choosing No rank sends null; choosing the same rank again sends nothing", async () => {
-  const d = boot({ patch: (p, b) => ({ status: 200, body: { rank: b.rank, rank_label: null } }) });
-  await d.open();
-  const cell = rankCells(d)[0];
-  await pick(cell, "Gold ED");
-  assert.equal(patches(d).length, 0);
-  await pick(cell, "No rank");
-  assert.deepEqual(patches(d).map((c) => c.body), [{ rank: null }]);
-  assert.equal(input(cell).value, "");
-});
-
-test("a refusal keeps the old value and shows the server's message under the box (400 and 404)", async () => {
-  for (const [status, message] of [[400, "Choose one of the listed ranks."], [404, "Not found."]]) {
-    const d = boot({ patch: () => ({ status, body: { error: { code: "x", message } } }) });
-    await d.open();
-    const cell = rankCells(d)[0];
-    await pick(cell, "Diamond ED");
-    assert.equal(input(cell).value, "Gold ED", "the old rank is back");
-    assert.equal(noteOf(cell).textContent, message);
-    assert.equal(noteOf(cell).getAttribute("role"), "alert");
-  }
-});
-
-test("stylesheet: the Rank dropdown is the house one, with a light blue focus and the selected option light blue", () => {
+test("stylesheet: the Add dialog dropdown keeps a light blue focus and selected option", () => {
   assert.match(CSS, /\.ds-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
   assert.match(CSS, /\.ds-combo-opt\.is-selected \{[^}]*color: var\(--link\)/);
-  assert.match(CSS, /\.ds-c-rank \{ order: 3; flex: 0 0 100%/);
 });
 
 const withNames = () => body({ distributors: [
@@ -323,11 +284,11 @@ test("Upload list: the file's text goes in one POST, then the counts and the ref
   assert.ok(d.root().all((n) => n.tagName === "A" && n.getAttribute("href") === "/assets/samples/distributors-sample.csv").length === 1, "the sample link");
 });
 
-test("the sample CSV has the eight headers and three fake rows; assets are versioned ds5 / ds3", () => {
+test("the sample CSV has the eight headers and three fake rows; assets are versioned ds6 / ds4", () => {
   const csv = fs.readFileSync(path.join(JS, "..", "samples", "distributors-sample.csv"), "utf8").trim().split("\n");
   assert.equal(csv[0], "username,mobile,first_name,last_name,type,rank,sponsor_username,diamond_username");
   assert.equal(csv.length, 4);
-  assert.ok(HTML.includes("distributors.css?v=20261201ds5") && HTML.includes("distributors.js?v=20261201ds3"));
+  assert.ok(HTML.includes("distributors.css?v=20261202ds6") && HTML.includes("distributors.js?v=20261202ds4"));
 });
 
 test("stylesheet: the header actions are full-width 44 px buttons on a phone, and the Sponsor and Diamond cells follow the rank in the card", () => {

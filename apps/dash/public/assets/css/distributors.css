@@ -1,8 +1,7 @@
 /* Distributors (ClickUp z8uq9mn1t8, distributors.js): one card with a royal blue header band and the search in it, three count tiles, the segmented filter bar, and the
    table, which becomes a stacked list at phone width. Scoped to .ds-root so dash.css is not touched. Colours come from the dash tokens (light and dark); focus is the light
    blue (--link), never gold. Same look as the Prospect List (journey.css). */
-.ds-root { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 12px; color: var(--text); }
-@media (min-width: 900px) { .ds-root { margin-top: 72px; } } /* the dash's fixed top-right buttons sit over the first row from 900px up, as on the Prospect List */
+.ds-root { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0; color: var(--text); } /* mounted in a Contacts tab panel, which sits below the tab bar */
 .ds-root .ds-card { min-width: 0; margin-bottom: 16px; padding: 22px 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow); }
 .ds-root .ds-h2 { margin: 0 0 8px; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); }
 .ds-root .ds-lead { margin: 0 0 14px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
@@ -79,10 +78,6 @@
 .ds-root .ds-combo-opt:hover, .ds-root .ds-combo-opt.is-active { background: color-mix(in srgb, var(--link) 12%, transparent); }
 .ds-root .ds-combo-opt.is-selected { background: color-mix(in srgb, var(--link) 20%, transparent); color: var(--link); font-weight: 600; }
 .ds-root .ds-combo-opt.is-disabled { background: none; color: var(--meta); cursor: default; }
-.ds-root .ds-rank-note { display: block; margin-top: 4px; font-size: 13px; line-height: 1.35; color: var(--meta); overflow-wrap: anywhere; }
-.ds-root .ds-rank-note:empty { display: none; }
-.ds-root .ds-rank-note.is-ok { color: var(--chip-ok); }
-.ds-root .ds-rank-note.is-err { color: var(--err-h); }
 @media (prefers-reduced-motion: reduce) { .ds-root .ds-combo-caret { transition: none; } }
 
 /* header actions (OWN-1 fix round): Add distributor, Upload list; light buttons on the blue band, focus ring light blue */

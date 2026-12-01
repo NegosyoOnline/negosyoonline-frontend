@@ -1,14 +1,19 @@
-/* Distributors (ClickUp z8uq9mn1t8, parent z8uq9mn1qg; the address is /distributors/): the Santé owner's list of the pre-loaded distributors, who has claimed
-   their account and who has not. Reads GET /sites/{id}/members/distributors/?state=all|claimed|unclaimed&q=&page= (apps/members/api_distributors.py): this site only, 20 a page,
-   in username order. The counts (Invited, Claimed, Not yet claimed) are always for the whole site; the filter and the search only change the rows. The mobile arrives already
-   masked and is shown as it is. No export. The one write (OWN-1b, z8uq9mn6nz, Coach Ed RANK-DESIGN-YES 2026-12-01) is the Rank: a house dropdown per row that saves at once with
-   PATCH /sites/{id}/members/distributors/{invite_id}/rank/ {rank: code|null}; on a refusal the old rank comes back and the server's message shows under the box; a row with no
-   invite_id shows its rank read-only. OWN-1 fix round (Coach Ed OWN1-ADD-UPLOAD + OWN1-SPONSOR-DIAMOND, 2026-12-01): the header has "Add distributor" (a form dialog; POST .../members/distributors/ with username, mobile, first_name, last_name, type, rank, sponsor_username, diamond_username; the 400's field errors show under their boxes) and "Upload list" (a CSV dialog; the file's text goes in one POST .../members/distributors/import/ {text} and the result shows counts and the refused lines, "Line N: reason"; sample at /assets/samples/distributors-sample.csv). Sponsor and Diamond columns show "username - Name" when the list knows the name, else the username, else "-" (tracking only). Rank is a label only (no commission or payout). While the API answers 404 (not a Santé site, or the members switch is off) the page says it is not
-   available yet and its links stay hidden (probe). API strings reach the page through textContent or D.el only. Plain ES5. NODistributors.util holds the pure helpers
+/* Legacy Distributor (ClickUp z8uq9mn1t8, parent z8uq9mn1qg; rank subtask z8uq9mn6nz). A legacy TWC list: people on it claim a login without buying the pack. It is NOT the official
+   distributor list. It is a module mounted into a panel of the Contacts page (the "Legacy Distributor" tab, /contacts/?tab=legacy); it has no page, route, view or sidebar link of its own.
+   window.NODistributors = { mount(panelEl, ctx), unmount(), available(ctx) }.
+   ctx: { site, D } (D is window.NODash; both optional). The site comes from ctx.site when given; otherwise it is read the way the other dash pages do (GET /sites/ then D.siteFromQuery, i.e. ?site= or the first site).
+   mount(panelEl, ctx) draws into panelEl and is safe to call again (it unmounts first). unmount() removes everything it drew and every listener and timer; safe to call at any time.
+   available(ctx) -> Promise<boolean>: true only when GET /sites/{id}/members/distributors/ answers 200 (a 404 means not a Santé site, or the members switch is off).
+   Reads GET /sites/{id}/members/distributors/?state=all|claimed|unclaimed&q=&page= (apps/members/api_distributors.py): this site only, 20 a page, in username order. The counts (Invited,
+   Claimed, Not yet claimed) are for the whole site; the filter and the search only change the rows. The mobile arrives already masked. No export. The Rank column is READ-ONLY: it shows the
+   imported starting rank (rank_label, "-" if none); the rank is changed on the contact (Coach Ed, 2026-12-02). "Add distributor" (POST .../members/distributors/ with username, mobile, first_name,
+   last_name, type, rank, sponsor_username, diamond_username; the 400's field errors show under their boxes) and "Upload list" (one POST .../members/distributors/import/ {text}; the result shows counts
+   and the refused lines, "Line N: reason"; sample at /assets/samples/distributors-sample.csv) still take a rank: it is the imported starting rank. Sponsor and Diamond show "username - Name" when the
+   list knows the name, else the username, else "-" (tracking only). API strings reach the page through textContent or D.el only. Plain ES5. NODistributors.util holds the pure helpers
    (tests/distributors.test.mjs). */
 (function () {
   var D = window.NODash;
-  var token = 0, S = null;
+  var token = 0, S = null, rootEl = null;
   var STATES = [["all", "All"], ["claimed", "Claimed"], ["unclaimed", "Not yet claimed"]];
   var RANKS = [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"]]; /* fallback; the API's `ranks` wins */
   var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5" };
@@ -17,10 +22,9 @@
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
   function add(parent) { for (var i = 1; i < arguments.length; i++) { if (arguments[i]) parent.appendChild(arguments[i]); } return parent; }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
-  function root() { return byId("ds-root"); }
+  function root() { return rootEl; }
   function say(text) { var l = byId("ds-live"); if (l) l.textContent = text; }
   function msgOf(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
-  function setNav(on) { Array.prototype.forEach.call(document.querySelectorAll("[data-distributors-nav]"), function (n) { n.hidden = !on; }); }
 
   /* ---------- pure helpers ---------- */
 
@@ -136,45 +140,12 @@
     for (var i = 0; i < list.length; i++) if (list[i][0] === r.rank) return list[i][1];
     return "";
   }
-  function note(cell, text, kind) {
-    var n = cell.querySelector ? cell.querySelector(".ds-rank-note") : null;
-    if (!n) return;
-    if (n.timer) { clearTimeout(n.timer); n.timer = null; }
-    n.textContent = text || ""; n.className = "ds-rank-note" + (kind ? " is-" + kind : "");
-    n.setAttribute("role", kind === "err" ? "alert" : "status");
-    if (kind === "ok") n.timer = setTimeout(function () { n.timer = null; n.textContent = ""; n.className = "ds-rank-note"; }, 2500);
-  }
-  /* One row's Rank cell: the dropdown that saves at once, or (no invite_id) the label alone. */
-  function rankCell(r, list, user) {
-    var td = h("td", "ds-c-rank"), cur = typeof r.rank === "string" ? r.rank : "";
-    td.setAttribute("data-label", "");
-    if (typeof r.invite_id !== "string" || !r.invite_id) {
-      add(td, rankLabel(r, list) ? h("span", "chip chip-neutral", rankLabel(r, list)) : h("span", "ds-none", "No rank"));
-      return td;
-    }
-    var sel = D.el("select", { id: "ds-rank-" + r.invite_id, "class": "ds-combo-select" });
-    sel.appendChild(D.el("option", { value: "" }, "No rank"));
-    list.forEach(function (o) { sel.appendChild(D.el("option", { value: o[0] }, o[1])); });
-    sel.value = cur;
-    var box = h("div", "ds-rank");
-    add(td, add(box, sel), h("span", "ds-rank-note"));
-    var ctl = combo(sel, "Rank for " + user, function (v) { save(r, sel, ctl, td, typeof r.rank === "string" ? r.rank : "", v); });
+  /* One row's Rank cell: read-only, the imported starting rank (rank_label), "-" when there is none. */
+  function rankCell(r, list) {
+    var td = h("td", "ds-c-rank"), lab = rankLabel(r, list);
+    td.setAttribute("data-label", "Rank");
+    add(td, lab ? h("span", "chip chip-neutral", lab) : h("span", "ds-none", "-"));
     return td;
-  }
-  function save(r, sel, ctl, td, prev, next) {
-    var mine = token, s = S;
-    if (!s || next === prev) return;
-    ctl.busy(true); note(td, "Saving…", "wait");
-    D.call("PATCH", "/sites/" + s.site + "/members/distributors/" + encodeURIComponent(r.invite_id) + "/rank/", { rank: next || null }, true).then(function (res) {
-      if (mine !== token || S !== s || res.status === 401) return;
-      ctl.busy(false);
-      if (res.ok && res.data && typeof res.data === "object") {
-        r.rank = typeof res.data.rank === "string" ? res.data.rank : null; r.rank_label = typeof res.data.rank_label === "string" ? res.data.rank_label : null;
-        sel.value = r.rank || ""; ctl.sync(); note(td, "Rank saved", "ok"); say("Rank saved");
-      } else {
-        sel.value = prev; ctl.sync(); note(td, msgOf(res, "We could not save the rank. Please try again."), "err"); say("The rank was not saved");
-      }
-    });
   }
 
   /* ---------- Add one / Upload a list: dialogs (a bottom sheet on phones) ---------- */
@@ -342,50 +313,72 @@
 
   /* ---------- load ---------- */
 
-  function show() {
+  function siteOf(ctx, then) {
+    if (ctx && ctx.D) D = ctx.D;
+    if (ctx && typeof ctx.site === "string" && ctx.site) { then(ctx.site, null); return; }
+    D.call("GET", "/sites/", null, true).then(function (res) {
+      if (res.status === 401) return;
+      if (!res.ok) { then(null, res); return; }
+      var sites = D.sitesOf(res);
+      then(sites.length ? D.siteFromQuery(sites.map(function (s) { return s.id; })) : null, null);
+    });
+  }
+  function start(ctx) {
     var mine = ++token, r = clear(root());
     S = { site: null, state: "all", q: "", page: 1, data: null, status: "loading", req: 0, timer: null };
     r.setAttribute("aria-busy", "true");
     add(r, h("p", "ds-meta", "Loading…"));
-    D.call("GET", "/sites/", null, true).then(function (res) {
-      if (mine !== token || res.status === 401) return;
-      if (!res.ok) { failed(msgOf(res, "")); return; }
-      var sites = D.sitesOf(res);
-      S.site = sites.length ? D.siteFromQuery(sites.map(function (s) { return s.id; })) : null;
+    siteOf(ctx, function (site, bad) {
+      if (mine !== token || !S) return;
+      if (bad) { failed(msgOf(bad, "")); return; }
+      S.site = site;
       if (!S.site) { unavailable(); return; }
       var r2 = clear(root()); r2.removeAttribute("aria-busy");
       add(r2, card()); read();
     });
   }
-  function hide() { closeDialog(false); token++; if (S && S.timer) clearTimeout(S.timer); S = null; say(""); var r = root(); if (r) { r.removeAttribute("aria-busy"); clear(r); } }
-  /* The links stay hidden until the API shows the list is open for this site (a 404 means not a Santé site, or the members switch is off). */
-  function probe() {
-    D.call("GET", "/sites/", null, true).then(function (res) {
-      if (res.status === 401) return;
-      var sites = res.ok ? D.sitesOf(res) : [];
-      if (!sites.length) return;
-      var site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
-      if (!site) return;
-      D.call("GET", dsPath(site, { state: "all", page: 1, q: "" }), null, true).then(function (r) { if (r.ok) setNav(true); });
+  function mount(panelEl, ctx) {
+    unmount();
+    if (!panelEl) return;
+    rootEl = h("div", "ds-root"); rootEl.setAttribute("id", "ds-root");
+    var live = h("div", "bl-sr"); live.setAttribute("id", "ds-live"); live.setAttribute("aria-live", "polite");
+    add(panelEl, rootEl, live);
+    start(ctx);
+  }
+  function unmount() {
+    closeDialog(false); token++;
+    if (S && S.timer) clearTimeout(S.timer);
+    S = null;
+    var live = byId("ds-live");
+    [rootEl, live].forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
+    rootEl = null;
+  }
+  /* true only when the list answers 200 for this site (404: not a Santé site, or the members switch is off). */
+  function available(ctx) {
+    return new Promise(function (resolve) {
+      siteOf(ctx, function (site) {
+        if (!site) { resolve(false); return; }
+        D.call("GET", dsPath(site, { state: "all", page: 1, q: "" }), null, true).then(function (r) { resolve(!!r.ok); }, function () { resolve(false); });
+      });
     });
   }
 
   function plain(title, text, retry) {
-    var r = clear(root()); r.removeAttribute("aria-busy");
+    var r = root(); if (!r) return; clear(r); r.removeAttribute("aria-busy");
     var c = h("section", "ds-card ds-note-card"), t = h("h2", "ds-h2", title);
     add(c, t, text ? h("p", "ds-lead", text) : null);
-    if (retry) { var b = h("button", "no-btn no-btn-ghost", "Try again"); b.setAttribute("type", "button"); b.addEventListener("click", function () { show(); }); add(c, b); }
+    if (retry) { var b = h("button", "no-btn no-btn-ghost", "Try again"); b.setAttribute("type", "button"); b.addEventListener("click", function () { start(); }); add(c, b); }
     add(r, c); say(title);
   }
-  function unavailable() { setNav(false); plain("Distributors are not available yet", "They show for Santé stores once the member accounts are on. There is nothing to set up here for now."); }
-  function failed(m) { plain("We could not load the distributors", m || "Please check your connection and try again.", true); }
+  function unavailable() { plain("Legacy Distributor is not available yet", "It shows for Santé stores once the member accounts are on. There is nothing to set up here for now."); }
+  function failed(m) { plain("We could not load the legacy distributors", m || "Please check your connection and try again.", true); }
 
   /* ---------- the card ---------- */
 
   function card() {
-    var c = h("section", "ds-card ds-main-card"), head = h("div", "ds-head"), txt = h("div", "ds-headtxt"), t = h("h2", "ds-title", "Distributors"), main = h("div", "ds-main");
+    var c = h("section", "ds-card ds-main-card"), head = h("div", "ds-head"), txt = h("div", "ds-headtxt"), t = h("h2", "ds-title", "Legacy Distributor"), main = h("div", "ds-main");
     c.setAttribute("aria-labelledby", "ds-h-title"); t.setAttribute("id", "ds-h-title");
-    add(txt, t, h("p", "ds-sub", "Your invited distributors, and who has claimed their account"));
+    add(txt, t, h("p", "ds-sub", "A legacy TWC list. People on it claim a login without buying the pack. It is not the official distributor list."));
     var tools = h("div", "ds-tools"), lab = D.el("label", { "for": "ds-q", "class": "ds-sr" }, "Search by username or name");
     var inp = D.el("input", { id: "ds-q", type: "search", "class": "ds-q", placeholder: "Search by username or name", autocomplete: "off", maxlength: "120" });
     inp.addEventListener("input", function () {
@@ -413,7 +406,7 @@
       if (mine !== token || !S || req !== s.req || res.status === 401) return;
       if (res.status === 404) { unavailable(); return; }
       if (!res.ok) { s.status = "error"; s.err = msgOf(res, ""); drawBody(); return; }
-      s.data = res.data || {}; s.status = "ok"; setNav(true);
+      s.data = res.data || {}; s.status = "ok";
       if (typeof s.data.page === "number" && s.data.page !== s.page) s.page = s.data.page;
       drawTiles(); drawChips(); drawBody(); say("Distributors updated");
     });
@@ -448,7 +441,7 @@
     add(st, claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed"), claimed ? h("span", "ds-when-inline", day(r.claimed_at)) : null); /* on a desktop the date sits under the chip; the phone card has its own "Claimed on" line */
     var type = r.membership_type === "member" ? h("span", "chip chip-info", "Member") : h("span", "chip chip-neutral", "Distributor"); /* the claimed Member's type; an unclaimed invite is a Distributor (Coach Ed, 2026-12-01) */
     var when = claimed ? h("span", "", day(r.claimed_at)) : h("span", "ds-none", "–");
-    var rankTd = rankCell(r, list, user);
+    var rankTd = rankCell(r, list);
     var sp = person(r.sponsor_username, r.sponsor_name), di = person(r.diamond_username, r.diamond_name);
     var LABELS = { "ds-c-who": "", "ds-c-type": "", "ds-c-sponsor": "Sponsor", "ds-c-diamond": "Diamond", "ds-c-mobile": "Mobile", "ds-c-state": "Status", "ds-c-when": "Claimed on" };
     [["ds-c-who", who], ["ds-c-type", type], ["ds-c-rank", rankTd], ["ds-c-sponsor", h("span", sp === "-" ? "ds-none" : "", sp)], ["ds-c-diamond", h("span", di === "-" ? "ds-none" : "", di)], ["ds-c-mobile", h("span", "ds-mobile", typeof r.mobile_masked === "string" ? r.mobile_masked : "")], ["ds-c-state", st], ["ds-c-when", when]].forEach(function (x) {
@@ -464,7 +457,7 @@
     if (s.status === "loading" && !d) { add(box, h("p", "ds-meta", "Loading…")); return; }
     if (s.status === "error") {
       var b = h("button", "no-btn no-btn-ghost", "Try again"); b.setAttribute("type", "button"); b.addEventListener("click", function () { read(); });
-      add(box, h("p", "ds-state", "We could not load the distributors."), h("p", "ds-hint", s.err || "Please check your connection and try again."), b); return;
+      add(box, h("p", "ds-state", "We could not load the legacy distributors."), h("p", "ds-hint", s.err || "Please check your connection and try again."), b); return;
     }
     var rows = d && Array.isArray(d.distributors) ? d.distributors.filter(function (r) { return r && typeof r === "object"; }) : [];
     box.setAttribute("aria-busy", s.status === "loading" ? "true" : "false");
@@ -489,5 +482,5 @@
     add(box, foot);
   }
 
-  window.NODistributors = { show: show, hide: hide, probe: probe, util: { person: person, rankList: rankList, initials: initials, dsPath: dsPath, count: count, day: day } };
+  window.NODistributors = { mount: mount, unmount: unmount, available: available, util: { person: person, rankList: rankList, initials: initials, dsPath: dsPath, count: count, day: day } };
 })();

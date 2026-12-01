@@ -6,12 +6,14 @@
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, signedOut, type Dash } from "./dashboard-flow.ts";
 import { memberMedia } from "./media-api.ts";
-import { memberCourses } from "./training-api.ts";
+import { memberCourse, memberCourses, type Course } from "./training-api.ts";
 import type { PackResult } from "./pack-api.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
 import { NO_FILTERS } from "../views/sante/media.ts";
 import { EMPTY_HUB } from "../views/sante/partnership-config.ts";
-import { partnershipContent, type AcademyData, type MediaData } from "../views/sante/partnership.ts";
+import { partnershipContent, type AcademyCourse, type AcademyData, type MediaData } from "../views/sante/partnership.ts";
+import { resumeLesson } from "../views/sante/training.ts";
+import { rankSlug } from "../views/sante/partnership-config.ts";
 
 export const PARTNERSHIP_SCRIPT = "js/pack-partnership.js";
 export const PARTNERSHIP_STYLE = "css/pack-partnership.css";
@@ -22,12 +24,22 @@ export function canSmsMarketing(member: unknown): boolean {
   return typeof caps === "object" && caps !== null && (caps as { sms_marketing?: unknown }).sms_marketing === true;
 }
 
-/** "Distributor" only when /me says membership_type is "distributor"; anything else is "Member". Same defensive read as canSmsMarketing. */
-export function membershipLabel(member: unknown): "Member" | "Distributor" {
-  return typeof member === "object" && member !== null && (member as { membership_type?: unknown }).membership_type === "distributor" ? "Distributor" : "Member";
+/** The member's rank: the slug from /me's `rank` when it is one of the six, else null. */
+export function memberRank(member: unknown) {
+  return rankSlug(typeof member === "object" && member !== null ? (member as { rank?: unknown }).rank : null);
 }
 
 const dead = (r: PackResult<unknown>): boolean => r.state === "refused" && r.status === 401;
+
+/** Each open course's lesson to go to, from that course's own detail (site-scoped, same token; the list does not carry it). A read that fails leaves the course without one: its button then uses the course address, which redirects to a lesson. */
+async function withLessons(a: { host: string; token: string }, d: Dash, list: Course[]): Promise<AcademyCourse[]> {
+  return Promise.all(list.map(async (c): Promise<AcademyCourse> => {
+    if (c.coming_soon || c.total_lessons === 0) return { ...c, resume: "", first: "" };
+    const r = await memberCourse({ ...a, id: c.id }, d.calls);
+    if (r.state !== "ok") return { ...c, resume: "", first: "" };
+    return { ...c, resume: resumeLesson(r.course), first: r.course.modules.flatMap((m) => m.lessons)[0]?.id ?? "" };
+  }));
+}
 
 /** GET /dashboard/partnership/ */
 export async function partnershipPage(d: Dash): Promise<Response> {
@@ -40,9 +52,9 @@ export async function partnershipPage(d: Dash): Promise<Response> {
     memberCourses(a, d.calls), memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls),
   ]);
   if (dead(courses) || dead(media)) return signedOut(d);
-  const academy: AcademyData = courses.state === "ok" ? { state: "ok", courses: courses.courses } : { state: "failed" };
+  const academy: AcademyData = courses.state === "ok" ? { state: "ok", courses: await withLessons(a, d, courses.courses) } : { state: "failed" };
   const mediaData: MediaData = media.state === "ok" ? { state: "ok", count: media.count, items: media.items } : { state: "failed" };
-  const content = partnershipContent({ hub: EMPTY_HUB, academy, media: mediaData, sms: canSmsMarketing(s.member), label: membershipLabel(s.member) });
+  const content = partnershipContent({ hub: EMPTY_HUB, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member) });
   return htmlResponse(memberDocument(chrome(d.site, d.now), {
     title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT], styles: [PARTNERSHIP_STYLE],
   }));

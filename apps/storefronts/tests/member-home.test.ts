@@ -142,7 +142,7 @@ test("the bar shows Home, Products, My Purchases and Partnership, no More menu; 
   assert.doesNotMatch(body.slice(body.indexOf("data-pdn-user-pop"), body.indexOf("</nav>")), /My Purchases/); // a main menu item again, not in the name dropdown
   assert.match(nav, /aria-label="Notifications"/);
   assert.match(body, /Logout/);
-  assert.equal(EARN_ENTRY_PATH, "/dashboard/training/");
+  assert.equal(EARN_ENTRY_PATH, "/dashboard/partnership/#academy");
   assert.doesNotMatch(body, /Explore ways to earn|href="\/dashboard\/(training|media|affiliate)\/"/); // no visible link to the hidden Earn pages (2026-12-01)
 });
 
@@ -736,7 +736,7 @@ test("the phone's grouped list: one Contact row, no app or guide rows, then the 
   assert.equal(list.split("mh-gl-chev").length - 1, 1);
   assert.doesNotMatch(list, /Use the Sant|Product guides|data-mh-row="(app|guides)"/);
   assert.doesNotMatch(list, /Interested in sharing|data-mh-share|dashboard\/training/);
-  assert.equal(EARN_ENTRY_PATH, "/dashboard/training/");
+  assert.equal(EARN_ENTRY_PATH, "/dashboard/partnership/#academy");
 });
 
 test("the mobile category tiles: titles stay, descriptions and Explore rows are desktop-only, the whole tile is one link", async () => {

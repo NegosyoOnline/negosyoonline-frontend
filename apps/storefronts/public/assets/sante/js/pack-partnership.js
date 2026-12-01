@@ -15,14 +15,31 @@
       t.setAttribute("aria-selected", on ? "true" : "false");
     });
   }
+  /* the tab row scrolls sideways on a phone: the active tab is brought into view (row only, never the page) and a fade shows on the side that has more */
+  var row = root.querySelector("[data-phq-tabs]");
+  function fades() {
+    if (!row) return;
+    row.classList.toggle("more-l", row.scrollLeft > 4);
+    row.classList.toggle("more-r", row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
+  }
+  function reveal() {
+    if (!row) return;
+    var on = row.querySelector(".sec-tab.active");
+    if (on) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
+    fades();
+  }
+  if (row) { row.addEventListener("scroll", fades, { passive: true }); window.addEventListener("resize", fades); }
   root.querySelectorAll("button[data-phq-tab]").forEach(function (t) {
     t.addEventListener("click", function () {
       var name = t.getAttribute("data-phq-tab");
       show(name);
+      reveal();
       try { history.replaceState(null, "", "#" + name); } catch {}
     });
   });
   show(location.hash.replace("#", ""));
+  reveal();
+  window.addEventListener("hashchange", function () { show(location.hash.replace("#", "")); reveal(); });
 
   /* search + chips: each table filters its own rows */
   ["prospects", "team"].forEach(function (key) {

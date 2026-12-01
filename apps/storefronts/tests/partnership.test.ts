@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { partnershipPage, canSmsMarketing, membershipLabel } from "../src/lib/partnership-flow.ts";
+import { partnershipPage, canSmsMarketing, memberRank } from "../src/lib/partnership-flow.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { academyCount, partnershipContent } from "../src/views/sante/partnership.ts";
-import { EMPTY_HUB, rankState, type Hub } from "../src/views/sante/partnership-config.ts";
+import { EMPTY_HUB, RANKS, rankState, type Hub } from "../src/views/sante/partnership-config.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
@@ -48,44 +48,66 @@ const ASSET = { id: "ast_1", title: "Promo <one>", asset_type: "image", category
 const MEDIA = ok({ items: [ASSET], count: 7, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } });
 const NO_MEDIA = ok({ items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } });
 const HUB: Hub = {
-  referral_link: "https://www.santebarleyph.com/?ref=juan", referral_username: "juan", partner_count: 3,
+  referral_link: "https://www.santebarleyph.com/?ref=juan", referral_username: "juan",
   prospects: [{ id: "p1", name: "Ana <b>Reyes</b>", source: "Messenger", video_percent: 80, stage: "done_watching", last_activity: "2026-11-30T05:00:00Z" }, { id: "p2", name: "Ben Cruz", source: "", video_percent: 0, stage: "new_lead", last_activity: "" }],
   team: [{ id: "t1", name: "Cara Lim", type: "distributor", joined: "2026-11-20T00:00:00Z" }, { id: "t2", name: "Dan Ong", type: "member", joined: "2026-11-21T00:00:00Z" }],
 };
-const LABELLED = (hub: Hub) => partnershipContent({ hub, academy: { state: "ok", courses: [] }, media: { state: "ok", count: 0, items: [] }, sms: false, label: "Member" }).value;
+const LABELLED = (hub: Hub) => partnershipContent({ hub, rank: null, academy: { state: "ok", courses: [] }, media: { state: "ok", count: 0, items: [] }, sms: false }).value;
+const LROW = (id: string, completed: boolean, locked = false) => ({ id, title: `Lesson ${id}`, duration: "5:00", image_url: "", completed, locked });
+const DETAIL = (id: string, over: Record<string, unknown>) => ok({ ...COURSE({ id }), modules: [{ id: `m_${id}`, title: "Module 1", module_number: 1, completed_lessons: 0, total_lessons: 2, lessons: [LROW(`${id}_a`, false), LROW(`${id}_b`, false, true)] }], next_lesson: null, ...over });
 const base = (extra: Record<string, unknown> = {}, courses: Reply = COURSES, media: Reply = MEDIA) =>
-  ({ "member/me": [ME(extra)], "member/pack": [FREE], "member/training/courses": [courses], "member/media": [media] });
+  ({ "member/me": [ME(extra)], "member/pack": [FREE], "member/training/courses": [courses], "member/media": [media],
+    "member/training/courses/crs_1": [DETAIL("crs_1", { modules: [{ id: "m1", title: "M", module_number: 1, completed_lessons: 2, total_lessons: 2, lessons: [LROW("les_1", true), LROW("les_2", true)] }] })],
+    "member/training/courses/crs_2": [DETAIL("crs_2", { modules: [{ id: "m2", title: "M", module_number: 1, completed_lessons: 1, total_lessons: 3, lessons: [LROW("les_5", true), LROW("les_7", false), LROW("les_8", false, true)] }], next_lesson: { id: "les_7", title: "Daily routine" } })] });
 const text = (r: Response) => r.text();
 
-test("the rank ladder is TWCinc's: Warrior 0, Elite 2, Master 10, Grandmaster 25, Epic 50, Legend 100", () => {
-  const r0 = rankState(0);
-  assert.equal(r0.current.name, "Warrior");
-  assert.equal(r0.next?.name, "Elite");
-  assert.equal(r0.remaining, 2);
-  assert.equal(r0.ring_percent, 0);
-  assert.deepEqual(r0.rail.map((t) => `${t.name} ${t.threshold}`), ["Warrior 0", "Elite 2", "Master 10", "Grandmaster 25", "Epic 50", "Legend 100"]);
-  const r3 = rankState(3);
-  assert.equal(r3.current.name, "Elite");
-  assert.equal(r3.remaining, 7);
-  assert.equal(r3.ring_percent, 13); // (3-2)/(10-2) = 12.5, half up as ranks.py
-  assert.deepEqual(r3.rail.map((t) => t.state), ["done", "current", "future", "future", "future", "future"]);
-  const top = rankState(150);
-  assert.equal(top.current.name, "Legend");
-  assert.equal(top.next, null);
-  assert.equal(top.ring_percent, 100);
+test("the six ranks, in order: Director, Senior Director, Executive Director, Gold ED, Platinum ED, Diamond ED", () => {
+  assert.deepEqual(RANKS.map((r) => r.label), ["Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]);
+  assert.deepEqual(RANKS.map((r) => r.slug), ["director", "senior_director", "executive_director", "gold_ed", "platinum_ed", "diamond_ed"]);
 });
 
-test("no hub route is called: the page renders the zero and empty states on its own: Warrior, no link, Copy disabled, no prospects, no team", async () => {
+test("ladder states: none greys all six and says Not ranked yet; first, middle and top rank check the lower ones and fill their own; an unknown value is none", () => {
+  const states = (v: unknown) => rankState(v).steps.map((t) => t.state);
+  assert.deepEqual(states(null), Array(6).fill("future"));
+  assert.equal(rankState(null).label, "Not ranked yet");
+  assert.deepEqual(states("director"), ["current", "future", "future", "future", "future", "future"]);
+  assert.deepEqual(states("executive_director"), ["done", "done", "current", "future", "future", "future"]);
+  assert.deepEqual(states("diamond_ed"), ["done", "done", "done", "done", "done", "current"]);
+  assert.equal(rankState("diamond_ed").label, "Diamond ED");
+  for (const bad of ["Warrior", "legend", "", 3, {}, undefined]) { assert.equal(rankState(bad).slug, null); assert.deepEqual(states(bad), Array(6).fill("future")); }
+  assert.equal(memberRank({ rank: "gold_ed" }), "gold_ed");
+  for (const bad of [null, {}, { rank: "elite" }, { rank: 5 }, "x"]) assert.equal(memberRank(bad), null);
+});
+
+test("the hero: no rank says Not ranked yet with six greyed steps; a rank says its name with one \"Your rank\"; no counts, rings, bars, thresholds or Warrior..Legend", async () => {
+  const none = await text(await partnershipPage(dashOf(fake(base()))));
+  assert.match(none, /data-phq="rank-name">Not ranked yet</);
+  assert.equal((none.match(/class="rr-step future"/g) ?? []).length, 6);
+  assert.doesNotMatch(none, /Your rank/);
+  const ed = await text(await partnershipPage(dashOf(fake(base({ rank: "executive_director" })))));
+  assert.match(ed, /data-phq="rank-name">Executive Director</);
+  assert.equal((ed.match(/Your rank</g) ?? []).length, 1);
+  assert.match(ed, /class="rr-step done"[^>]*data-rank="director"/);
+  assert.match(ed, /class="rr-step current"[^>]*data-rank="executive_director"/);
+  assert.match(ed, /class="rr-step future"[^>]*data-rank="gold_ed"/);
+  const unknown = await text(await partnershipPage(dashOf(fake(base({ rank: "legend" })))));
+  assert.match(unknown, /Not ranked yet/);
+  for (const h of [none, ed]) {
+    assert.doesNotMatch(h, /Warrior|Elite|Master|Grandmaster|Legend|Partners? ·|to Elite|rank-ring|rr-req|rank-bar|\d+ \/ \d+/);
+    assert.doesNotMatch(h, /commission|payout|earning/i);
+  }
+});
+
+test("no hub route is called: the page renders the zero and empty states on its own: no rank, no link, Copy disabled, no prospects, no team", async () => {
   const f = fake(base());
   const r = await partnershipPage(dashOf(f));
   assert.equal(r.status, 200);
   assert.ok(!f.calls.some((c) => c.path.includes("partnership")), "no storefront/v1/member/partnership/ call");
   const h = await text(r);
-  assert.match(h, /Partnership Program/);
-  assert.match(h, /Partner HQ/);
-  assert.match(h, /Warrior/);
-  assert.match(h, /0 Partners/);
-  assert.match(h, /<b>2<\/b> to Elite/);
+  assert.doesNotMatch(h, /Partnership Program|Partner HQ|ph-title|ph-eyebrow|ph-label|Grow your team|Distributor<\/span>/); // the whole header block is gone (PARTNER-HQ-FIX-1)
+  assert.match(h, /<title>Partnership[^<]*<\/title>/);
+  assert.ok(h.indexOf('data-phq="rank"') < h.indexOf("sec-tabs"));
+  assert.match(h, /Not ranked yet/);
   assert.match(h, /Your referral link is coming soon\./);
   assert.match(h, /<button class="ref-copy" type="button" disabled>/);
   assert.match(h, /No prospects yet/);
@@ -105,22 +127,19 @@ test("the empty states render from EMPTY_HUB: Prospects and My Team with count 0
   assert.match(h, /data-phq-search="prospects"/);
   assert.match(h, /data-phq-search="team"/);
   assert.equal((h.match(/data-phq-chips="prospects"[\s\S]*?<\/div>/)?.[0].match(/<button/g) ?? []).length, 9); // All + the eight stages
-  assert.equal(rankState(EMPTY_HUB.partner_count).current.name, "Warrior");
 });
 
 test("the five tabs show their counts, and Media Library the count from the member's own media", async () => {
   const h = await text(await partnershipPage(dashOf(fake(base()))));
-  for (const label of ["Prospects", "My Team", "Partner Academy", "Media Library", "Settings"]) assert.match(h, new RegExp(`data-phq-tab="[a-z]+"[^>]*>[\\s\\S]*?${label}`));
-  assert.match(h, /Partner Academy <span class="sec-count tnum">1\/3<\/span>/);
+  for (const label of ["Prospects", "My Team", "Academy", "Media Library", "Settings"]) assert.match(h, new RegExp(`data-phq-tab="[a-z]+"[^>]*>[\\s\\S]*?${label}`));
+  assert.match(h, /Academy <span class="sec-count tnum">1\/3<\/span>/);
   assert.match(h, /Media Library <span class="sec-count tnum">7<\/span>/);
 });
 
-test("populated hub (what a later backend feeds): link with Copy, partner count and rank, prospects and team rows, every value escaped, every stage chip", async () => {
+test("populated hub (what a later backend feeds): link with Copy, prospects and team rows, every value escaped, every stage chip", async () => {
   const h = LABELLED(HUB);
   assert.match(h, /data-phq-copy="https:\/\/www\.santebarleyph\.com\/\?ref=juan"/);
   assert.match(h, /santebarleyph\.com\/\?ref=juan<\/span>/);
-  assert.match(h, /Elite/);
-  assert.match(h, /3 Partners/);
   assert.match(h, /Ana &lt;b&gt;Reyes&lt;\/b&gt;/);
   assert.doesNotMatch(h, /<b>Reyes/);
   assert.match(h, /Done Watching/);
@@ -165,16 +184,30 @@ test("no earnings, commission or payout display", async () => {
   assert.doesNotMatch(h, /commission|payout|earning|₱/i);
 });
 
-test("Partner Academy lists the member's Training courses with progress and links to /dashboard/training/<id>/", async () => {
+test("Academy (TWCinc _section_academy): tab and card say Academy; the ring, Next course and Continue Course go straight to the next unfinished lesson; cards go to lessons, never the module list or the Training pages", async () => {
   const h = await text(await partnershipPage(dashOf(fake(base()))));
-  assert.match(h, /href="\/dashboard\/training\/crs_1\/"/);
+  assert.doesNotMatch(h, /Partner Academy|Open Training/);
+  assert.match(h, /<div class="card-title">Academy<\/div>/);
+  assert.match(h, /1 of 3 Courses Complete[\s\S]*?Next: Ways to Earn/);
+  assert.match(h, /acad-cta" href="\/dashboard\/training\/lesson\/les_7\/\?c=crs_2"[^>]*>[\s\S]*?Continue Course/);
+  assert.match(h, /data-course="crs_1"[\s\S]*?Completed[\s\S]*?100%[\s\S]*?href="\/dashboard\/training\/lesson\/les_1\/\?c=crs_1"[^>]*>Review/);
+  assert.match(h, /data-course="crs_2"[\s\S]*?In progress[\s\S]*?Lesson 3 of 4[\s\S]*?href="\/dashboard\/training\/lesson\/les_7\/\?c=crs_2"[^>]*>Continue/);
+  assert.match(h, /data-course="crs_3"[\s\S]*?Coming Soon[\s\S]*?Coming soon<\/span>/);
+  assert.doesNotMatch(h.slice(h.indexOf('data-course="crs_3"'), h.indexOf('id="phq-sec-media"')), /<a /);
   assert.match(h, /How to use the &lt;App&gt;/);
-  assert.match(h, /1 of 3 Courses Complete/);
-  assert.match(h, /Coming Soon/);
-  assert.match(h, /href="\/dashboard\/training\/"/);
+  const academy = h.slice(h.indexOf('id="phq-sec-academy"'), h.indexOf('id="phq-sec-media"'));
+  assert.doesNotMatch(academy, /href="\/dashboard\/training\/(crs_\d|")/);
   assert.deepEqual(academyCount([{ coming_soon: false, total_lessons: 2, percent: 100 }, { coming_soon: true, total_lessons: 0, percent: 0 }] as never), { done: 1, total: 2 });
   const none = await text(await partnershipPage(dashOf(fake(base({}, NO_COURSES)))));
   assert.match(none, /No courses yet/);
+});
+
+test("the course detail is read per open course, for the signed-in member's own site only; a failed detail read falls back to the course address (which redirects to a lesson)", async () => {
+  const f = fake({ ...base(), "member/training/courses/crs_2": [err(500)] });
+  const h = await text(await partnershipPage(dashOf(f)));
+  assert.deepEqual(f.calls.filter((c) => c.path.startsWith("member/training/courses/")).map((c) => c.path).sort(), ["member/training/courses/crs_1", "member/training/courses/crs_2"]);
+  for (const c of f.calls.filter((c) => c.path.startsWith("member/training/courses/"))) assert.deepEqual(Object.keys(c.body).sort(), ["host", "token"]);
+  assert.match(h, /href="\/dashboard\/training\/crs_2\/"/);
 });
 
 test("Media Library tab shows the member's media (escaped, public store only) and links to /dashboard/media/", async () => {
@@ -194,7 +227,7 @@ test("a failed Training or Media read only empties its own tab; the page still d
   const h = await text(r);
   assert.match(h, /Your courses could not load/);
   assert.match(h, /The Media Library could not load/);
-  assert.match(h, /Partner HQ/);
+  assert.match(h, /data-phq="rank"/);
 });
 
 test("every read is for the signed-in member's own site: host and token travel on each call, nothing else", async () => {
@@ -231,17 +264,25 @@ test("the route and its assets exist, the script writes no HTML, and the CSS has
   assert.match(css, /html\[data-theme="dark"\]/);
 });
 
-test("the header chip says Member, or Distributor only when membership_type is \"distributor\"; the rest of the page is the same", async () => {
-  const strip = (h: string) => h.replace(/<span class="ph-label[^>]*>[^<]*<\/span>/, "").replace(/<a class="sec-tab sec-tab-link"[\s\S]*?<\/a>/, "");
+test("Member and Distributor see the same page; the Distributor adds only the SMS Marketing tab", async () => {
+  const strip = (h: string) => h.replace(/<a class="sec-tab sec-tab-link"[\s\S]*?<\/a>/, "");
   const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
   const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor", capabilities: { sms_marketing: true } })))));
-  assert.match(m, /data-phq="label">Member</);
-  assert.match(d, /data-phq="label">Distributor</);
-  assert.equal(strip(m).replace(/\s+/g, " "), strip(d).replace(/\s+/g, " ")); // same page, same ranks, link, prospects and team
-  const none = await text(await partnershipPage(dashOf(fake(base()))));
-  assert.match(none, /data-phq="label">Member</);
-  for (const v of [null, {}, { membership_type: "Distributor" }, { membership_type: 1 }, "x"]) assert.equal(membershipLabel(v), "Member");
-  assert.equal(membershipLabel({ membership_type: "distributor" }), "Distributor");
+  assert.equal(strip(m).replace(/\s+/g, " "), strip(d).replace(/\s+/g, " "));
+});
+
+test("phone: one scrollable tab row (no wrapping), 44 px targets, one course per row, no sideways page scroll, no gold", () => {
+  const root = path.resolve(import.meta.dirname, "..");
+  const css = readFileSync(path.join(root, "public/assets/sante/css/pack-partnership.css"), "utf8");
+  const phone = css.slice(css.indexOf("/* phone: ONE"));
+  assert.match(phone, /\.phq \.sec-tabs \{ flex-wrap: nowrap; overflow-x: auto;/);
+  assert.doesNotMatch(phone, /flex-wrap: wrap; overflow-x: visible/);
+  assert.match(phone, /\.phq \.sec-tab \{[^}]*min-height: 48px/);
+  assert.match(css, /@media \(max-width: 560px\) \{ \.phq \.course-grid \{ grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /\.rank-rail \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  const js = readFileSync(path.join(root, "public/assets/sante/js/pack-partnership.js"), "utf8");
+  assert.match(js, /hashchange/); // #academy opens the Academy tab on load and on change
+  assert.match(js, /scrollLeft = /);
 });
 
 test("Partnership is in the top bar and the phone bar, and highlighted on its own page", async () => {

@@ -1,20 +1,21 @@
 /* The member Partnership page, Partner HQ (ClickUp z8uq9mn1wm, parent z8uq9mn1uq), adapted from TWCinc's partnership hub:
      /Users/edgeronilla/Dev/twcinc/app/partnership/templates/partnership/hub.html and partials/ (_rank_hero, _section_prospects,
-     _section_team, _section_academy, _section_media, _section_settings), ranks.py (the rank ladder and ring math), stages.py (the
+     _section_team, _section_academy, _section_media, _section_settings), ranks.py (the rank idea; now the six Director ranks), stages.py (the
      eight prospect stages), and app/static/dashboard/subscriber/js/partnership.js + css/partnership.css.
    Different from TWCinc, on purpose: Santé wording and green theme (no TWC navy or gold); inline SVG, not Font Awesome; the tables are
    drawn here from the hub data and filtered by js/pack-partnership.js (no DataTables POST); no Botcake / Pancake / token fields, no
-   message drawer, no commission or earnings; Partner Academy and Media Library are this member's own Training and Media Library;
+   message drawer, no commission or earnings; Academy (course cards go straight to the lesson, as _section_academy.html and progress.get_academy_overview do) and Media Library are this member's own Training and Media Library;
    the SMS Marketing entry shows only for a Distributor. Every server value goes through the `html` tag (escaped). */
 import { html, type Markup } from "../../lib/html.ts";
 import { STAGE_CLASS, STAGE_LABELS, rankState, type Hub, type Prospect, type Stage, type TeamMember } from "./partnership-config.ts";
 import type { Course } from "../../lib/training-api.ts";
 import type { MediaAsset } from "../../lib/media-api.ts";
 import { MEDIA_PATH, dateText } from "./media.ts";
-import { courseHref } from "./training.ts";
+import { ACADEMY_PATH, courseHref, lessonHref } from "./training.ts";
 import { safeImage } from "./shop-shell.ts";
 
 export const PARTNERSHIP_PATH = "/dashboard/partnership/";
+export { ACADEMY_PATH };
 export const SMS_PATH = "/dashboard/sms/";
 export const NO_PROSPECTS = "No prospects yet";
 export const NO_TEAM = "No team members yet";
@@ -30,17 +31,16 @@ const I = {
 
 function ringStyle(p: number): string { return `--p:${Math.max(0, Math.min(100, p))}`; }
 
-function rankHero(hub: Hub): Markup {
-  const r = rankState(hub.partner_count);
+function rankHero(hub: Hub, rank: unknown): Markup {
+  const r = rankState(rank);
   const link = hub.referral_link;
   return html`<section class="phq-card rank-hero" data-phq="rank">
   <div class="rank-top">
     <div class="rank-id">
-      <div class="rank-ring" style="${ringStyle(r.ring_percent)}"><div class="rank-ring-in">${SVG(I.crown, 22)}<b class="tnum">${r.next ? `${r.count} / ${r.next.threshold}` : r.count}</b></div></div>
+      <div class="rank-badge${r.slug ? "" : " none"}">${SVG(I.crown, 28)}</div>
       <div>
         <div class="rank-eyebrow">Current rank</div>
-        <div class="rank-name">${r.current.name}</div>
-        <div class="rank-sub"><b>${r.count} Partner${r.count === 1 ? "" : "s"}</b>${r.next ? html` &middot; <b>${r.remaining}</b> to ${r.next.name}` : ""}</div>
+        <div class="rank-name" data-phq="rank-name">${r.label}</div>
       </div>
     </div>
     <div class="ref-bar" data-phq="ref">
@@ -51,11 +51,11 @@ function rankHero(hub: Hub): Markup {
     </div>
   </div>
   <div class="rank-div" role="separator" aria-label="Rank milestones"><span>Rank Milestones</span></div>
-  <div class="rank-rail-wrap"><div class="rank-rail" aria-label="Partner rank ladder">${r.rail.map((t) => html`
-    <div class="rr-step ${t.state}">
-      <span class="rr-dot">${t.state === "done" ? SVG(I.check, 12) : t.state === "current" ? r.count : t.threshold}</span>
-      <span class="rr-lbl">${t.name}</span>
-      <span class="rr-req">${t.threshold === 0 ? "Start" : html`${t.threshold}<span class="rr-w"> Partner${t.threshold === 1 ? "" : "s"}</span>`}</span>
+  <div class="rank-rail-wrap"><div class="rank-rail" role="list" aria-label="Partner ranks">${r.steps.map((t, i) => html`
+    <div class="rr-step ${t.state}" role="listitem" data-rank="${t.slug}" data-state="${t.state}"${t.state === "current" ? html` aria-current="step"` : ""}>
+      <span class="rr-dot">${t.state === "done" ? SVG(I.check, 12) : t.state === "current" ? SVG(I.crown, 14) : i + 1}</span>
+      <span class="rr-lbl">${t.label}</span>
+      <span class="rr-you">${t.state === "current" ? "Your rank" : ""}</span>
     </div>`)}</div></div>
 </section>`;
 }
@@ -119,36 +119,50 @@ function teamSection(hub: Hub): Markup {
   </section></div>`;
 }
 
-export type AcademyData = { state: "ok"; courses: Course[] } | { state: "failed" };
+/** A course with the lessons its card goes to (from the member's course detail): `resume` is the first unfinished lesson, `first` the first lesson. */
+export type AcademyCourse = Course & { resume: string; first: string };
+export type AcademyData = { state: "ok"; courses: AcademyCourse[] } | { state: "failed" };
+
+const isDone = (c: Course): boolean => !c.coming_soon && c.total_lessons > 0 && c.percent >= 100;
 
 /** Courses finished (every lesson done) over all courses; a Coming Soon course counts in the total but cannot be done. */
 export function academyCount(courses: Course[]): { done: number; total: number } {
-  return { done: courses.filter((c) => !c.coming_soon && c.total_lessons > 0 && c.percent >= 100).length, total: courses.length };
+  return { done: courses.filter(isDone).length, total: courses.length };
 }
 
-function academyCard(c: Course, i: number): Markup {
+/** TWCinc get_academy_overview: the next course is the first one that is open and not finished. */
+export const nextCourse = (courses: AcademyCourse[]): AcademyCourse | undefined => courses.find((c) => !c.coming_soon && !isDone(c) && c.total_lessons > 0);
+
+/** Where a course's button goes: straight to a lesson, never the module list. The course address only when the detail could not be read (it redirects to a lesson). */
+const lessonLink = (c: AcademyCourse, id: string): string => (id ? lessonHref(id, c.id) : courseHref(c.id));
+
+function academyCard(c: AcademyCourse, i: number): Markup {
   const image = safeImage(c.image_url);
-  const done = !c.coming_soon && c.total_lessons > 0 && c.percent >= 100;
-  const badge = c.coming_soon ? html`<span class="badge b-lead">Coming Soon</span>` : done ? html`<span class="badge b-member">${SVG(I.check, 11)} Completed</span>` : c.percent > 0 ? html`<span class="badge b-watching">${SVG(I.play, 11)} In progress</span>` : html`<span class="badge b-lead">Not started</span>`;
-  const inner = html`<div class="course-head"><span class="course-no">Course ${i + 1}</span>${badge}</div>
+  const done = isDone(c);
+  const badge = c.coming_soon ? html`<span class="badge b-lead">${SVG(I.lock, 11)} Coming Soon</span>` : done ? html`<span class="badge b-member">${SVG(I.check, 11)} Completed</span>` : c.percent > 0 ? html`<span class="badge b-watching">${SVG(I.play, 11)} In progress</span>` : html`<span class="badge b-lead">Not started</span>`;
+  const foot = c.coming_soon ? html`<span class="course-locknote">${SVG(I.lock, 12)} Coming soon</span>`
+    : done ? html`<span class="muted tnum">100%</span><a class="course-cta-ghost" href="${lessonLink(c, c.first)}" data-academy="review">Review</a>`
+    : html`<span class="muted">Lesson ${Math.min(c.completed_lessons + 1, Math.max(c.total_lessons, 1))} of ${c.total_lessons}</span><a class="course-cta" href="${lessonLink(c, c.resume)}" data-academy="${c.percent > 0 ? "continue" : "start"}">${c.percent > 0 ? "Continue" : "Start"}</a>`;
+  return html`<article class="course${c.coming_soon ? " locked" : ""}" data-course="${c.id}">
+    <div class="course-head"><span class="course-no">Course ${i + 1}</span>${badge}</div>
     <div class="course-media">${image ? html`<img src="${image}" alt="" loading="lazy">` : html`<span class="cm-fallback">${SVG(I.play, 22)}</span>`}</div>
     <div class="course-body"><div class="course-t">${c.title}</div><div class="course-meta">${c.total_lessons} lesson${c.total_lessons === 1 ? "" : "s"}</div>
-    ${c.coming_soon ? "" : html`<div class="course-bar" role="progressbar" aria-label="${c.title} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.percent}"><div style="width:${c.percent}%"></div></div>
-    <div class="course-foot"><span class="muted tnum">${c.percent}%</span><span class="course-cta">${done ? "Review" : c.percent > 0 ? "Continue" : "Start"}</span></div>`}</div>`;
-  return c.coming_soon ? html`<article class="course locked" data-course="${c.id}">${inner}</article>` : html`<a class="course" href="${courseHref(c.id)}" data-course="${c.id}">${inner}</a>`;
+    ${c.coming_soon ? "" : html`<div class="course-bar" role="progressbar" aria-label="${c.title} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.percent}"><div style="width:${c.percent}%"></div></div>`}
+    <div class="course-foot">${foot}</div></div></article>`;
 }
 
 function academySection(a: AcademyData): Markup {
   const courses = a.state === "ok" ? a.courses : [];
   const n = academyCount(courses);
+  const next = nextCourse(courses);
   return html`<div id="phq-sec-academy" class="phq-sec" data-phq-sec="academy" hidden>
   <section class="phq-card">
-    ${cardHead(I.cap, "Partner Academy", "Your Training courses and progress")}
+    ${cardHead(I.cap, "Academy", "Your courses and progress")}
     ${a.state === "failed" ? html`<p class="phq-empty" data-phq="academy-failed">Your courses could not load right now. Please try again shortly.</p>`
       : courses.length === 0 ? html`<p class="phq-empty" data-phq="empty-academy">No courses yet. They will appear here.</p>`
       : html`<div class="acad-sum"><div class="acad-ring" style="${ringStyle(n.total ? Math.round((n.done / n.total) * 100) : 0)}"><b class="tnum">${n.done}/${n.total}</b></div>
-      <div class="acad-sum-txt"><div class="acad-sum-t">${n.done} of ${n.total} Course${n.total === 1 ? "" : "s"} Complete</div><div class="acad-sum-s">Finish your Training courses to learn how to share Santé with confidence.</div></div>
-      <a class="acad-cta" href="/dashboard/training/">Open Training</a></div>
+      <div class="acad-sum-txt"><div class="acad-sum-t">${n.done} of ${n.total} Course${n.total === 1 ? "" : "s"} Complete${next ? html` <span class="nx">&middot; Next: ${next.title}</span>` : ""}</div><div class="acad-sum-s">Finish your courses to learn how to share Sant&eacute; with confidence.</div></div>
+      ${next ? html`<a class="acad-cta" href="${lessonLink(next, next.resume)}" data-academy="continue-course">${SVG(I.play, 13)}&nbsp;Continue Course</a>` : ""}</div>
       <div class="course-grid">${courses.map(academyCard)}</div>`}
   </section></div>`;
 }
@@ -185,23 +199,18 @@ function settingsSection(hub: Hub): Markup {
   </section></div>`;
 }
 
-export type PartnershipInput = { hub: Hub; academy: AcademyData; media: MediaData; sms: boolean; label: "Member" | "Distributor" };
+export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean };
 
-/** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing tab. */
+/** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing tab. `rank` is the member's rank slug (anything else is no rank). */
 export function partnershipContent(v: PartnershipInput): Markup {
   const n = v.academy.state === "ok" ? academyCount(v.academy.courses) : { done: 0, total: 0 };
   const mediaCount = v.media.state === "ok" ? v.media.count : 0;
   const tab = (key: string, icon: string, label: string, count: string | number | null, on = false) =>
     html`<button class="sec-tab${on ? " active" : ""}" type="button" role="tab" aria-selected="${on ? "true" : "false"}" data-phq-tab="${key}">${SVG(icon, 15)} ${label}${count === null ? "" : html` <span class="sec-count tnum">${count}</span>`}</button>`;
   return html`<div class="pd md-plain phq" data-md-page="partnership">
-  <div class="ph-head"><div>
-    <div class="ph-eyebrow">Partnership Program</div>
-    <h1 class="ph-title">Partner HQ <span class="ph-label ph-label-${v.label === "Distributor" ? "dist" : "member"}" data-phq="label">${v.label}</span></h1>
-    <div class="ph-sub">Grow your team, guide your members, and climb the partner ranks. Everything you need to build your Santé business in one place.</div>
-  </div></div>
-  ${rankHero(v.hub)}
-  <div class="sec-tabs" role="tablist" aria-label="Partner HQ sections">
-    ${tab("prospects", I.target, "Prospects", v.hub.prospects.length, true)}${tab("team", I.users, "My Team", v.hub.team.length)}${tab("academy", I.cap, "Partner Academy", `${n.done}/${n.total}`)}${tab("media", I.photo, "Media Library", mediaCount)}${tab("settings", I.sliders, "Settings", null)}
+  ${rankHero(v.hub, v.rank)}
+  <div class="sec-tabs" role="tablist" aria-label="Partnership sections" data-phq-tabs>
+    ${tab("prospects", I.target, "Prospects", v.hub.prospects.length, true)}${tab("team", I.users, "My Team", v.hub.team.length)}${tab("academy", I.cap, "Academy", `${n.done}/${n.total}`)}${tab("media", I.photo, "Media Library", mediaCount)}${tab("settings", I.sliders, "Settings", null)}
     ${v.sms ? html`<a class="sec-tab sec-tab-link" href="${SMS_PATH}" data-phq="sms-tab">${SVG(I.chat, 15)} SMS Marketing</a>` : ""}
   </div>
   ${prospectsSection(v.hub)}${teamSection(v.hub)}${academySection(v.academy)}${mediaSection(v.media)}${settingsSection(v.hub)}

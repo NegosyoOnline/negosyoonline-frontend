@@ -281,6 +281,19 @@ a.tr-ls:hover { background: #F2F7F4; }
   .tr-mod-h { padding: 13px 14px; gap: 10px; }
   .tr-ls { padding: 11px 12px; }
 }
+/* Lesson page on a phone (DASH-MOBILE-INTUITIVE, 2026-12-01): 44 px or more targets, Next Lesson first and full width where the thumb is, Previous under it,
+   the lesson list rows tall enough to tap, nothing wider than the screen. */
+.tr-crumb { display: inline-flex; align-items: center; min-height: 44px; }
+.tr-plist-foot a, .tr-plist-foot .tr-dis { display: flex; align-items: center; justify-content: center; min-height: 48px; }
+.tr-ls { min-height: 48px; }
+.tr-page { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .tr-lnav { flex-direction: column; align-items: stretch; }
+  .tr-lnav > * { width: 100%; justify-content: center; text-align: center; }
+  .tr-lnav #tr-next-lesson { order: -1; min-height: 52px; }
+  .tr-lnav .tr-btn { min-height: 48px; }
+  .tr-btn small { display: block; }
+}
 
 /* Dark theme: the member dashboard's surfaces (#17201B cards on #0f1512, #2C3A33 lines); the green heroes go deeper, gold goes light */
 html[data-theme="dark"] .tr-ph p, html[data-theme="dark"] .tr-sect span, html[data-theme="dark"] .tr-meta, html[data-theme="dark"] .tr-card-desc, html[data-theme="dark"] .tr-mod-s, html[data-theme="dark"] .tr-ld, html[data-theme="dark"] .tr-prog b { color: #A9B8B0; }

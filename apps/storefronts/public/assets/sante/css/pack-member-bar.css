@@ -407,7 +407,7 @@ html[data-theme="dark"] body.mem { --mbn-bg: #141c18; --mbn-line: #2C3A33; --mbn
   .e4-bn { padding-bottom: calc(var(--mbn-h) + env(safe-area-inset-bottom, 0px)); }
 
   .mbn { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 110; box-sizing: border-box; min-height: calc(var(--mbn-h) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--mbn-bg); border-top: 1px solid var(--mbn-line); font-family: 'Open Sans', system-ui, sans-serif; }
-  .mbn-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+  .mbn-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
   .mbn-list li { margin: 0; min-width: 0; }
   .mbn-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: calc(var(--mbn-h) - 1px); padding: 6px 2px; border: 0; background: none; color: var(--mbn-ink); font: 600 14px/1.15 'Open Sans', system-ui, sans-serif; text-decoration: none; cursor: pointer; }
   .mbn-item.is-active { color: var(--mbn-active); font-weight: 700; }
@@ -471,10 +471,14 @@ html[data-theme="dark"] .mbn-legal a { color: #98A8A0; }
 html[data-theme="dark"] .mbn-group { color: #98A8A0; }
 html[data-theme="dark"] .mbn-logout { color: #FFB4AB; }
 
-/* The legal group at the bottom of the desktop More dropdown: small and muted, set off by a rule. */
-.pdn-earn-pop .pdn-legal a { font-size: 14px; font-weight: 500; color: #667085; }
-.pdn-earn-pop .pdn-legal-first { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
-html[data-theme="dark"] .pdn-earn-pop .pdn-legal a { color: #98A8A0; }
+/* The legal links at the bottom of the name dropdown (desktop and phone): small and muted, set off by a rule. */
+.pdn-dd-legal { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 8px 18px 12px; list-style: none; border-top: 1px solid var(--border); }
+.pdn-dd-legal a { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; font-weight: 500; color: #667085; text-decoration: none; }
+.pdn-dd-legal a:hover { text-decoration: underline; }
+.pdn-dd-legal a:focus-visible { outline: 3px solid #6C8CFF; outline-offset: 2px; border-radius: 4px; }
+html[data-theme="dark"] .pdn-dd-legal a { color: #98A8A0; }
+/* Dark mode: the avatar / name button (and bell) focus ring is light blue, never gold (Coach Ed, 2026-12-01). */
+html[data-theme="dark"] .pdn-bell-btn:focus-visible, html[data-theme="dark"] .pdn-user-btn:focus-visible, html[data-theme="dark"] .pdn-dd-list a:focus-visible, html[data-theme="dark"] .pdn-seg:focus-visible, html[data-theme="dark"] .pdn-dd-logout:focus-visible { outline-color: #6C8CFF; }
 
 /* The dashboard sheet (pack-dashboard.css, a byte-for-byte TWCinc original) sets some text at 10-13.5px; the owner dashboard (apps/dash dash.css) has none under 14px.
    Raised here, in the member-only sheet, so the original and the sign-in portal stay as they were. */

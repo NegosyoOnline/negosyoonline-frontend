@@ -34,7 +34,8 @@ ${bad ? html`<p class="err" id="code-msg" role="alert">${e.field_errors.code}</p
 </div>`;
 }
 
-export function accountContent(a: AccountInfo, membershipType?: "member" | "distributor"): Markup {
+/** `termsHref` is the Membership Terms PDF of the active version (the link the removed Membership page carried); empty when the store has none. */
+export function accountContent(a: AccountInfo, termsHref = "", membershipType?: "member" | "distributor"): Markup {
   const badge = (state: string) => state === "verified" ? html`<span class="badge ok">Verified</span>` : html`<span class="badge pend">Not verified</span>`;
   return html`${a.hold_banner ? html`<div class="note warn" role="status"><b>${a.hold_banner}</b></div>` : ""}
 <h1>Account and security</h1>
@@ -43,6 +44,7 @@ ${membershipType ? html`<div class="row"><div>Membership type<small>${membership
 <div class="row"><div>Mobile<small>${a.mobile_masked}</small></div>${badge(a.mobile_state)}</div>
 <div class="row"><div>Email<small>${a.email_masked}</small></div>${badge(a.email_state)}</div>
 <div class="row"><div>Sign-in codes go to<small>${a.default_channel === "email" ? "Your email" : "Your mobile"}</small></div></div>
+${termsHref ? html`<div class="row"><div>Membership Terms<small><a class="lnk" href="${termsHref}" target="_blank" rel="noopener">View Membership Terms</a></small></div></div>` : ""}
 <p class="links" style="margin:12px 0 0">${a.email_state !== "verified" ? html`<a class="lnk" href="${VERIFY_EMAIL_PATH}">Verify email</a> &middot; ` : ""}<a class="lnk" href="${changePath("mobile")}">Change mobile</a> &middot; <a class="lnk" href="${changePath("email")}">Change email</a> &middot; <a class="lnk" href="/dashboard/address/">Home address</a></p>
 </div>`;
 }

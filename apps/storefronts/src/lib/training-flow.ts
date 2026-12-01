@@ -25,7 +25,7 @@ async function gate(d: Dash): Promise<{ name: string } | { response: Response }>
 }
 
 function document(d: Dash, name: string, title: string, content: Markup, status = 200, scripts: string[] = []): Response {
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "training", content, scripts }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now), { title, member: name, current: "training", content, scripts }), status);
 }
 
 /** What a failed read becomes: signed out, not found, or try again. */

@@ -57,16 +57,9 @@ test("the member type and the SMS capability default to member and false when th
   assert.equal(isMember({ ...MEMBER, membership_type: 3 }), false);
 });
 
-test("SMS Marketing is in the bar and the phone More sheet for a distributor only", () => {
-  const doc = (member: Member) => memberDocument(chrome(FILLED, new Date(), member), { title: "T", member: member.full_name, current: "home", content: html``, scripts: [] }).value;
-  const d = doc(DIST);
-  assert.equal((d.match(/href="\/dashboard\/sms\/"/g) ?? []).length, 2); // the bar and the More sheet
-  assert.match(d, />SMS Marketing</);
-  const m = doc(MEMBER);
-  assert.doesNotMatch(m, /\/dashboard\/sms\/|SMS Marketing/);
-  assert.doesNotMatch(memberDocument(chrome(FILLED), { title: "T", member: "Ana", current: "home", content: html``, scripts: [] }).value, /SMS Marketing/);
-  const off = { ...DIST, capabilities: { sms_marketing: false } };
-  assert.doesNotMatch(doc(off), /SMS Marketing/);
+test("SMS Marketing is in no menu, for a distributor or a member", () => {
+  const doc = memberDocument(chrome(FILLED), { title: "T", member: "Ana", current: "home", content: html``, scripts: [] }).value;
+  assert.doesNotMatch(doc, /\/dashboard\/sms\/|SMS Marketing/);
 });
 
 test("the type label shows on the Home and in Account Settings", () => {
@@ -75,7 +68,7 @@ test("the type label shows on the Home and in Account Settings", () => {
   assert.match(homeBody({ ...input, membership_type: "member" }).value, />Member</);
   assert.doesNotMatch(homeBody(input).value, /data-membership-type/);
   const a = { mobile_masked: "09*****4567", mobile_state: "verified", email_masked: "a***@x.test", email_state: "verified", default_channel: "email", hold_banner: "" } as never;
-  assert.match(accountContent(a, "distributor").value, /Membership type<small>Distributor</);
+  assert.match(accountContent(a, "", "distributor").value, /Membership type<small>Distributor</);
   assert.doesNotMatch(accountContent(a).value, /Membership type/);
 });
 

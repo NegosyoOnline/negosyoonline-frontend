@@ -42,7 +42,7 @@ html[data-theme="dark"] .phq .ph-label-dist { background: #2E7D4F; color: #fff; 
 .phq .rank-div::before, .phq .rank-div::after { content: ""; flex: 0 1 110px; min-width: 24px; height: 1px; background: rgba(255,255,255,.25); }
 .phq .rank-div span { color: var(--gl); font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
 .phq .rank-rail { display: flex; }
-.phq .rr-step { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.phq .rr-step { flex: 1 1 0; padding: 0 2px; position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .phq .rr-step::before { content: ""; position: absolute; top: 13px; right: 50%; width: 100%; height: 3px; border-radius: 2px; background: rgba(255,255,255,.2); }
 .phq .rr-step:first-child::before { display: none; }
 .phq .rr-step.done + .rr-step.done::before, .phq .rr-step.done + .rr-step.current::before { background: var(--gl); }
@@ -52,7 +52,7 @@ html[data-theme="dark"] .phq .ph-label-dist { background: #2E7D4F; color: #fff; 
 .phq .rr-lbl { font-size: 13px; color: #E4F1E8; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phq .rr-step.current .rr-lbl, .phq .rr-step.done .rr-lbl { color: #fff; }
 .phq .rr-req { font-size: 12px; color: #B9D8C3; }
-@media (max-width: 560px) { .phq .rank-hero { padding: 18px 10px; } .phq .rr-lbl { font-size: 10px; overflow: visible; text-overflow: clip; } .phq .rr-req { font-size: 11px; } .phq .rr-w { display: none; } .phq .rank-name { font-size: 24px; } }
+@media (max-width: 560px) { .phq .rank-hero { padding: 18px 10px; } .phq .rr-lbl { font-size: 9.5px; letter-spacing: -.2px; overflow: hidden; text-overflow: ellipsis; } .phq .rr-req { font-size: 11px; } .phq .rr-w { display: none; } .phq .rank-name { font-size: 24px; } }
 
 /* tabs */
 .phq .sec-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
@@ -181,3 +181,12 @@ html[data-theme="dark"] .phq .b-setup { background: #3A2A14; color: #F2C894; bor
 html[data-theme="dark"] .phq .b-member { background: #12301E; color: #8FE0AE; border-color: #2E7D4F; }
 html[data-theme="dark"] .phq .b-landing { color: #CFE9D8; border-color: #5BBE82; }
 html[data-theme="dark"] .phq-toast { background: #2E7D4F; }
+
+/* phone: the tabs wrap onto two lines so every tab (SMS Marketing included) shows with no sideways scroll */
+@media (max-width: 767px) {
+  .phq .sec-tabs { flex-wrap: wrap; overflow-x: visible; gap: 0 2px; }
+  .phq .sec-tab { padding: 8px 5px; font-size: 12.5px; gap: 4px; min-height: 40px; }
+  .phq .sec-count { padding: 1px 6px; font-size: 11.5px; }
+  .phq .sec-tab svg { display: none; }
+  .phq .sec-tab-link { margin-left: 0; }
+}

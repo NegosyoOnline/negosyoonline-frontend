@@ -101,7 +101,7 @@ test("the Home follows the approved layout: welcome, order card, membership card
   assert.doesNotMatch(body, /Make the most of your membership|Your product guide|Simple preparation and storage guides|Start here|View guides|enjoy member prices/);
   assert.doesNotMatch(body, /data-mh-guide|mh-guides|mh-tile|mh-app-btns|>App Store<|>Google Play</);
   assert.match(body, /Need a hand\? We(?:'|&#x27;)re here to help\./);
-  assert.match(body, /Interested in sharing Sant(é|&eacute;)\?/);
+  assert.doesNotMatch(body, /Interested in sharing|Explore ways to earn/); // the earning invitation is hidden with the Earn menu (2026-12-01)
   assert.doesNotMatch(body, /Signed in as|<h1>Dashboard<\/h1>|mh-lines|data-mh-line=/); // the three nested panels are gone
 });
 
@@ -143,7 +143,7 @@ test("the bar shows Home, Products and My Purchases, no More menu; the Earn page
   assert.match(nav, /aria-label="Notifications"/);
   assert.match(body, /Logout/);
   assert.equal(EARN_ENTRY_PATH, "/dashboard/training/");
-  assert.match(body, /href="\/dashboard\/training\/"[^>]*>Explore ways to earn/);
+  assert.doesNotMatch(body, /Explore ways to earn|href="\/dashboard\/(training|media|affiliate)\/"/); // no visible link to the hidden Earn pages (2026-12-01)
 });
 
 /* ---- which order, which state ------------------------------------------------------------------------------- */
@@ -716,7 +716,7 @@ test("the phone's grouped list: one Contact row, no app or guide rows, then the 
   assert.deepEqual(rows, GROUP_ROWS.map((r) => `${r.label} ${r.href}`).map((x) => x.replace("Santé", "Santé")));
   assert.equal(list.split("mh-gl-chev").length - 1, 1);
   assert.doesNotMatch(list, /Use the Sant|Product guides|data-mh-row="(app|guides)"/);
-  assert.match(list, /Interested in sharing Sant(é|&eacute;)\? <a class="mh-link" href="\/dashboard\/training\/" data-mh-share>Learn more &rarr;<\/a>/);
+  assert.doesNotMatch(list, /Interested in sharing|data-mh-share|dashboard\/training/);
   assert.equal(EARN_ENTRY_PATH, "/dashboard/training/");
 });
 

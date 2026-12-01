@@ -177,7 +177,8 @@ const BOTTOM_ALL: readonly { key: string; label: string; path: string; icon: str
   { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, icon: NAV_ICONS.orders },
   { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", icon: NAV_ICONS.partnership },
 ];
-export const BOTTOM_NAV = BOTTOM_ALL.filter((n) => SECTIONS.some((s) => s.key === n.key && s.built && s.menu));
+export const bottomItems = () => BOTTOM_ALL.filter((n) => SECTIONS.some((s) => s.key === n.key && s.built && s.menu));
+export const BOTTOM_NAV = bottomItems();
 /** The pages behind More: the bottom bar's fifth destination is active on any of them. */
 const MORE_KEYS = ["training", "media", "affiliate", "orders", "account"];
 const here = (current: string, key: string): Markup => (current === key ? safe(' aria-current="page"') : html``);
@@ -186,7 +187,7 @@ const sectionOf = (key: string): Section | undefined => SECTIONS.find((s) => s.k
 function bottomNav(current: string): Markup {
   const more = MORE_KEYS.includes(current);
   return html`<nav class="mbn" id="mbn" aria-label="Main">
-  <ul class="mbn-list">${BOTTOM_NAV.map((n) => html`<li><a class="mbn-item${current === n.key ? " is-active" : ""}" href="${n.path}"${here(current, n.key)}>${navIcon(n.icon)}<span class="mbn-label">${n.label}</span></a></li>`)}
+  <ul class="mbn-list">${bottomItems().map((n) => html`<li><a class="mbn-item${current === n.key ? " is-active" : ""}" href="${n.path}"${here(current, n.key)}>${navIcon(n.icon)}<span class="mbn-label">${n.label}</span></a></li>`)}
     ${EARN_MENU_ENABLED ? html`<li><button type="button" class="mbn-item mbn-more${more ? " is-active" : ""}" aria-haspopup="dialog" aria-expanded="false" aria-controls="mbn-sheet" data-mbn-more>${navIcon(NAV_ICONS.more)}<span class="mbn-label">${MORE_LABEL}</span></button></li>` : ""}
   </ul>
 </nav>`;

@@ -617,14 +617,14 @@ test("the phone bar works for four items: Partnership built adds a fourth tab on
   const { SECTIONS, memberDocument, chrome } = await import("../src/views/sante/member.ts");
   const { html } = await import("../src/lib/html.ts");
   const partnership = SECTIONS.find((s) => s.key === "partnership")!;
-  assert.equal(partnership.built, false); // as committed
+  assert.equal(partnership.built, true); // on this branch Partner HQ is built (z8uq9mn1wm)
   const render = () => memberDocument(chrome(FILLED), { title: "T", member: "Ana", current: "home", content: html`<p>x</p>`, scripts: [] }).value;
   const labels = (p: string) => [...p.slice(p.indexOf('<nav class="mbn"')).matchAll(/<span class="mbn-label">([^<]+)<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(labels(render()), ["Home", "Products", "My Purchases"]);
-  (partnership as { built: boolean }).built = true;
+  assert.deepEqual(labels(render()), ["Home", "Products", "My Purchases", "Partnership"]);
+  (partnership as { built: boolean }).built = false;
   try {
-    assert.deepEqual(labels(render()), ["Home", "Products", "My Purchases", "Partnership"]);
-  } finally { (partnership as { built: boolean }).built = false; }
+    assert.deepEqual(labels(render()), ["Home", "Products", "My Purchases"]);
+  } finally { (partnership as { built: boolean }).built = true; }
   const css = readFileSync(path.join(CSS_DIR, "pack-member-bar.css"), "utf8");
   const list = css.match(/\.mbn-list \{[^}]*\}/)![0];
   assert.doesNotMatch(list, /repeat\(3/);

@@ -119,10 +119,23 @@ test("the proxy sends only the fields the contract lists, and reads the contract
   const list = plan("GET", "inquiries/conversations", { channel: "sms", status: "open", answered: "answered", stored_cursor: "cur1", q: "ana", unread: "1" })!;
   assert.deepEqual(list.payload, { q: "ana", unread: "1", cursor: "cur1" }); // no channel, status or answered: an unknown key is a 422
   assert.deepEqual(plan("GET", "inquiries/conversations", { q: "a", unread: "x" })!.payload, {});
-  const l = list.adapt({ items: [{ ref: "sm_1", display_name: "Ana", snippet: "Hi", updated_at: "2026-12-01T00:00:00Z", unread: true }], next_cursor: "n2", unread_total: 3 }) as Record<string, unknown>;
-  assert.equal((l.items as Record<string, unknown>[])[0].channel, "sms");
+  const l = list.adapt({ items: [{ ref: "sm_0123456789abcdef01234567", display_name: "Ana", contact_mobile: "0917***4567", snippet: "Hi", updated_at: "2026-12-01T00:00:00Z", unread: true }], next_cursor: "n2", unread_total: 3 }) as Record<string, unknown>;
+  assert.deepEqual((l.items as Record<string, unknown>[])[0], { ref: "sm_0123456789abcdef01234567", display_name: "Ana", contact_mobile: "0917***4567", snippet: "Hi", updated_at: "2026-12-01T00:00:00Z", unread: true }); // the contract's row as it is: no channel, status or answered
   assert.equal(l.stored_next_cursor, "n2");
   assert.equal(l.unread_total, 3);
+  assert.equal(plan("GET", "inquiries/conversations/sm_0123456789abcdef01234567")!.path, "conversations/sm_0123456789abcdef01234567");
+  const th = { ref: "sm_1", display_name: "Ana", contact_mobile: "0917***4567", unread: false, messages: [], opted_out: false, max_length: 160, reply: { open: true, reason: "" } };
+  assert.deepEqual(plan("GET", "inquiries/conversations/sm_1")!.adapt(th), th);
+  assert.deepEqual(plan("POST", "inquiries/conversations/sm_1/reply")!.adapt({ state: "sending", error_code: "", created_at: "2026-12-01T00:00:00Z" }), { state: "sending", error_code: "", created_at: "2026-12-01T00:00:00Z" });
+  assert.deepEqual(plan("POST", "inquiries/sms/compose")!.adapt({ ref: "sm_1", new_conversation: true, state: "failed", error_code: "x", created_at: "t", message: "No." }), { ref: "sm_1", new_conversation: true, state: "failed", error_code: "x", created_at: "t", message: "No." });
+  assert.deepEqual(plan("POST", "inquiries/conversations/sm_1/read")!.payload, {});
+  assert.deepEqual(plan("POST", "inquiries/sms/bulk/preview")!.adapt({ text: "Hi", length: 2, max_length: 160, remaining: 158 }), { text: "Hi", length: 2, max_length: 160, remaining: 158 });
+  assert.equal((plan("GET", "inquiries/sms/status")!.adapt({ available: true, incoming_ready: true }) as Record<string, unknown>).incoming_ready, true);
+  assert.equal((plan("GET", "inquiries/sms/status")!.adapt({ available: true, incoming_ready: false }) as Record<string, unknown>).incoming_ready, false);
+  const batches = { items: [{ id: "b1", state: "ended", sent: 3, groups: [{ id: "g1", name: "A" }], contacts: [{ id: "c1", first_name: "Ana", last_name: "", mobile_masked: "0917***4567" }] }], next_cursor: "n3" };
+  assert.deepEqual(plan("GET", "inquiries/sms/bulk/batches", { cursor: "n2", limit: "20" })!.adapt(batches), batches);
+  assert.deepEqual(plan("GET", "inquiries/sms/bulk/batches", { cursor: "n2", limit: "20" })!.payload, { cursor: "n2", limit: 20 });
+  assert.deepEqual(plan("GET", "inquiries/sms/bulk/scheduled")!.adapt(batches), batches);
   assert.deepEqual(plan("GET", "inquiries/channels")!.adapt({ available: true }), { sms_available: true, sms_enabled: true });
   assert.deepEqual(plan("GET", "inquiries/channels")!.adapt({ available: false }), { sms_available: false, sms_enabled: false });
   assert.deepEqual(plan("GET", "inquiries/unread", { channel: "sms" })!.adapt({ unread_total: 4 }), { count: 4 });
@@ -130,8 +143,8 @@ test("the proxy sends only the fields the contract lists, and reads the contract
   assert.equal(b.daily_limit, 200);
   assert.equal(b.left_today, 150);
   assert.deepEqual(plan("GET", "contacts/groups")!.adapt({ groups: [{ id: "g1", name: "A", count: 2 }] }), { results: [{ id: "g1", name: "A", count: 2 }] });
-  assert.deepEqual(plan("GET", "contacts/status")!.payload, { limit: 1 });
-  assert.deepEqual(plan("GET", "contacts/status")!.adapt({ results: [], next: null, count: 7 }), { contacts: true, count: 7 });
+  assert.deepEqual(plan("GET", "contacts/status")!.payload, {}); // count is the total of every match: no limit trick
+  assert.deepEqual(plan("GET", "contacts/status")!.adapt({ results: [{ id: "c1", first_name: "A", last_name: "", mobile_masked: "0917***4567", groups: [{ id: "g1", name: "A" }], opted_out: false }], next: "c1", count: 7 }), { contacts: true, count: 7 });
   assert.deepEqual(plan("GET", "contacts", { q: "an", group: "g1", cursor: "c", limit: "50", zzz: "1" })!.payload, { q: "an", group: "g1", cursor: "c", limit: 50 });
   assert.deepEqual(queryOf(new URLSearchParams("q=ann&channel=sms&Bad=1&long=" + "x".repeat(201))), { q: "ann", channel: "sms" });
   assert.ok(PASS.has(422) && !PASS.has(500));

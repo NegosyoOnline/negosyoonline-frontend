@@ -36,13 +36,13 @@ const today = (v: unknown): number => (typeof v === "number" && Number.isFinite(
 /* The status of the contract, as the dash screens read their own status answers. */
 const channels = (b: unknown): unknown => ({ sms_available: obj(b).available === true, sms_enabled: obj(b).available === true });
 const unread = (b: unknown): unknown => ({ count: today(obj(b).unread_total) });
-const smsStatus = (b: unknown): unknown => ({ ...obj(b), enabled: obj(b).available === true, incoming_ready: true });
+const smsStatus = (b: unknown): unknown => ({ ...obj(b), enabled: obj(b).available === true, incoming_ready: obj(b).incoming_ready === true });
 const bulkStatus = (b: unknown): unknown => ({ ...obj(b), daily_limit: today(obj(obj(b).you).daily_limit) });
 const conversations = (b: unknown): unknown => {
   const o = obj(b);
-  return { items: list(o.items).map((i) => ({ ...obj(i), channel: "sms" })), stored_next_cursor: o.next_cursor ?? null, unread_total: today(o.unread_total) };
+  return { items: list(o.items), stored_next_cursor: o.next_cursor ?? null, unread_total: today(o.unread_total) };
 };
-const thread = (b: unknown): unknown => ({ ...obj(b), channel: "sms", status: "open" });
+const thread = same; // the contract's thread has no channel or status: the screens read the channel from the sm_ ref
 const groupsList = (b: unknown): unknown => ({ results: list(obj(b).groups) });
 
 /** The contract call for a browser call, or null when the allow-list does not have it. `segments` are the path after /dashboard/sms/api/. */
@@ -78,7 +78,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (PATCH && m(id("inquiries/sms/bulk/scheduled/:id"))) return to(`bulk/scheduled/${segments[4]}/update`, b);
   if (POST && m(id("inquiries/sms/bulk/scheduled/:id/cancel"))) return to(`bulk/scheduled/${segments[4]}/cancel`);
   // Contacts and groups, and the two-step CSV upload
-  if (GET && rest === "contacts/status") return to("contacts", { limit: 1 }, (r) => ({ contacts: true, count: today(obj(r).count) }));
+  if (GET && rest === "contacts/status") return to("contacts", {}, (r) => ({ contacts: true, count: today(obj(r).count) }));
   if (GET && rest === "contacts") return to("contacts", keep({ q: query.q, group: query.group, cursor: query.cursor, limit: whole(query.limit) }));
   if (POST && rest === "contacts") return to("contacts/create", b);
   if (GET && rest === "contacts/groups") return to("groups", {}, groupsList);

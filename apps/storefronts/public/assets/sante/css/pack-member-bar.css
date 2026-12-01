@@ -420,7 +420,11 @@ html[data-theme="dark"] body.mem { --mbn-bg: #141c18; --mbn-line: #2C3A33; --mbn
   body.mem:has(.mbn-list > li:nth-child(4)) { --mbn-h: 76px; }
   .mbn-list:has(> li:nth-child(4)) .mbn-item { justify-content: flex-start; padding-top: 7px; }
   .mbn-list:has(> li:nth-child(4)) .mbn-label { white-space: normal; overflow: visible; text-overflow: clip; text-align: center; overflow-wrap: normal; }
-  @media (max-width: 340px) { .mbn-list:has(> li:nth-child(4)) .mbn-item { padding-left: 0; padding-right: 0; } .mbn-list:has(> li:nth-child(4)) .mbn-label { letter-spacing: -0.5px; } }
+  @media (max-width: 340px) { .mbn-list:has(> li:nth-child(4)) .mbn-item { padding-left: 0; padding-right: 0; } .mbn-list:has(> li:nth-child(4)) .mbn-label { letter-spacing: -0.8px; } }
+  /* Phone tap targets (DASH-MOBILE-INTUITIVE, 2026-12-01): every name-dropdown row and the Light/Dark switch is at least 44px tall. */
+  .pdn-dd-list a { min-height: 44px; box-sizing: border-box; }
+  .pdn-seg { min-height: 44px; box-sizing: border-box; align-items: stretch; }
+  .pdn-seg-opt { display: inline-flex; align-items: center; }
 
   .mbn-sheet:not([hidden]) { position: fixed; inset: 0; z-index: 130; display: flex; align-items: flex-end; font-family: 'Open Sans', system-ui, sans-serif; }
   .mbn-backdrop { position: absolute; inset: 0; background: rgba(10,20,15,.5); }

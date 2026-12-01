@@ -79,4 +79,5 @@
   .ds-root .ds-table td[data-label]:not([data-label=""])::before { content: attr(data-label) ": "; color: var(--meta); font-size: 14px; }
   .ds-root .ds-table .ds-c-state::before { display: none; }
   .ds-root .ds-table .ds-c-who { padding-bottom: 6px; }
+  .ds-root .ds-table .ds-c-type, .ds-root .ds-table .ds-c-state { display: inline-block; margin: 0 8px 4px 0; }
 }

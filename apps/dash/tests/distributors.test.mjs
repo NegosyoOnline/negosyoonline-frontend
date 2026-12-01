@@ -19,10 +19,10 @@ const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
 const body = (over = {}) => ({
   counts: { invited: 4, claimed: 2, unclaimed: 2 },
   distributors: [
-    { username: "ana01", name: "Ana Reyes", mobile_masked: "+63917***0009", claimed_at: "2026-11-30T03:00:00Z", member_id: "mem_1" },
-    { username: "ben02", name: "", mobile_masked: "+63917***0010", claimed_at: "2026-11-29T03:00:00Z", member_id: "mem_2" },
-    { username: "cora03", name: "Cora Cruz", mobile_masked: "+63917***0011", claimed_at: null, member_id: null },
-    { username: "dino04", name: "Dino Dee", mobile_masked: "+63917***0012", claimed_at: null, member_id: null },
+    { username: "ana01", name: "Ana Reyes", mobile_masked: "+63917***0009", membership_type: "distributor", claimed_at: "2026-11-30T03:00:00Z", member_id: "mem_1" },
+    { username: "ben02", name: "", mobile_masked: "+63917***0010", membership_type: "member", claimed_at: "2026-11-29T03:00:00Z", member_id: "mem_2" },
+    { username: "cora03", name: "Cora Cruz", mobile_masked: "+63917***0011", membership_type: "distributor", claimed_at: null, member_id: null },
+    { username: "dino04", name: "Dino Dee", mobile_masked: "+63917***0012", membership_type: "distributor", claimed_at: null, member_id: null },
   ],
   page: 1, has_more: false, ...over,
 });
@@ -102,10 +102,12 @@ test("rows: username with name, masked mobile, status and claimed date; a blank 
   const d = boot(); await d.open();
   const rows = d.$("ds-body").all((n) => n.tagName === "TR").slice(1);
   assert.equal(rows.length, 4);
-  assert.deepEqual(d.$("ds-body").all((n) => n.tagName === "TH").map((n) => n.textContent), ["Distributor", "Mobile", "Status", "Claimed on"]);
-  assert.equal(rows[0].textContent, "ARana01Ana Reyes+63917***0009ClaimedNov 30, 2026");
+  assert.deepEqual(d.$("ds-body").all((n) => n.tagName === "TH").map((n) => n.textContent), ["Distributor", "Type", "Mobile", "Status", "Claimed on"]);
+  assert.equal(rows[0].textContent, "ARana01Ana ReyesDistributor+63917***0009ClaimedNov 30, 2026");
   assert.ok(rows[1].textContent.includes("No name"));
-  assert.equal(rows[2].textContent, "CCcora03Cora Cruz+63917***0011Not yet claimed–");
+  const type = (r) => r.all((n) => n.classList && n.classList.contains("ds-c-type"))[0].textContent;
+  assert.deepEqual(rows.map(type), ["Distributor", "Member", "Distributor", "Distributor"], "the type label: the claimed Member's, Distributor while unclaimed");
+  assert.equal(rows[2].textContent, "CCcora03Cora CruzDistributor+63917***0011Not yet claimed–");
   assert.ok(!/\+639\d{9}/.test(d.text()), "no full mobile on the page");
   assert.equal(d.$("ds-body").all((n) => n.tagName === "A").length, 0, "no link or action on a row");
 });

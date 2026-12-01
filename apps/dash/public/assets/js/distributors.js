@@ -146,9 +146,10 @@
     add(id, h("span", "ds-user", user), h("span", "ds-name" + (name ? "" : " is-blank"), name || "No name"));
     add(who, av, id);
     var st = claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed");
+    var type = r.membership_type === "member" ? h("span", "chip chip-info", "Member") : h("span", "chip chip-neutral", "Distributor"); /* the claimed Member's type; an unclaimed invite is a Distributor (Coach Ed, 2026-12-01) */
     var when = claimed ? h("span", "", day(r.claimed_at)) : h("span", "ds-none", "–");
-    [["ds-c-who", who], ["ds-c-mobile", h("span", "ds-mobile", typeof r.mobile_masked === "string" ? r.mobile_masked : "")], ["ds-c-state", st], ["ds-c-when", when]].forEach(function (x) {
-      var td = h("td", x[0]); td.setAttribute("data-label", x[0] === "ds-c-who" ? "" : x[0] === "ds-c-mobile" ? "Mobile" : x[0] === "ds-c-state" ? "Status" : "Claimed on");
+    [["ds-c-who", who], ["ds-c-type", type], ["ds-c-mobile", h("span", "ds-mobile", typeof r.mobile_masked === "string" ? r.mobile_masked : "")], ["ds-c-state", st], ["ds-c-when", when]].forEach(function (x) {
+      var td = h("td", x[0]); td.setAttribute("data-label", x[0] === "ds-c-who" || x[0] === "ds-c-type" ? "" : x[0] === "ds-c-mobile" ? "Mobile" : x[0] === "ds-c-state" ? "Status" : "Claimed on");
       add(tr, add(td, x[1]));
     });
     return tr;
@@ -168,7 +169,7 @@
       add(box, h("p", "ds-empty", any ? "No one matches this search or filter." : "No distributors have been invited yet.")); return;
     }
     var t = h("table", "ds-table"), hd = h("thead"), tr = h("tr"), tbd = h("tbody");
-    ["Distributor", "Mobile", "Status", "Claimed on"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
+    ["Distributor", "Type", "Mobile", "Status", "Claimed on"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
     rows.forEach(function (r) { add(tbd, row(r)); });
     add(t, add(hd, tr), tbd); add(box, add(h("div", "ds-scroll"), t));
     var page = num(d.page) || 1, foot = h("div", "ds-foot");

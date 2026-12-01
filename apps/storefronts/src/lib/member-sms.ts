@@ -1,60 +1,98 @@
-/* The distributor's SMS Marketing calls to Django (ClickUp z8uq9mn1rd, backend task BE-2, branch feat/z8uq9mn1qg-distributor-sms).
-   The browser never calls Django: the page scripts (public/assets/sante/js/sms-*.js) call this storefront's own proxy,
-   /dashboard/sms/api/<rest>, and the proxy calls Django server-to-server with the server credential and the member session
-   (the same rules as src/lib/pack-api.ts: the session travels as data, a missing secret, a timeout or an answer of the wrong
-   shape is "failed", a 404 is "unavailable").
+/* The distributor's SMS Marketing calls to Django (ClickUp z8uq9mn1rd; backend BE-2, ClickUp z8uq9mn1r8, branch feat/z8uq9mn1qg-distributor-sms;
+   the route contract is apps/inquiries/api_member_sms.py there). The browser never calls Django: the page scripts
+   (public/assets/sante/js/sms-*.js, ported from the dash) call this storefront's own proxy, /dashboard/sms/api/<rest>, in the dash's own
+   paths and shapes, and the proxy turns each call into the contract's. Every contract route is a POST to /storefront/v1/member/sms/<path>/
+   with {host, token, visitor_ip?} and the route's own fields (an unknown key is a 422, so only the fields a route lists are sent). The member
+   session travels as data; a missing secret, a timeout or an answer that is not JSON is "failed" (the same rules as src/lib/pack-api.ts).
 
-   The proxy is an allow-list. A browser path that is not in ROUTES is a 404 and nothing reaches Django; an id in a path is
-   one of Django's own ids and nothing else. The answers are passed through as Django gave them (a JSON body, a status from
-   PASS), because the ported dash scripts read them in the dash's own shapes.
-
-   WAITING ON THE BE-2 CONTRACT (docs/runbooks/distributor-sms.md on that branch): `djangoPath` and `djangoPayload` below are
-   the one place that knows how a browser call becomes a Django call. They are provisional until the contract is posted. */
+   The proxy is an allow-list: planOf() answers null for any browser call it does not know, and nothing reaches Django. An id in a path is one of
+   Django's own ids and nothing else. Gates (the contract): 404 when the switch is off or the host is not served, 401 for the session, 403 for a
+   member of the "member" type, 404 for another owner's ids. The browser sees a 403 as a 404 (this page is not available to that member); a 404
+   makes the screens say "not available". There is no close, reopen, continue, comments or live stream for a distributor. */
 import type { StorefrontEnv } from "./env.ts";
 import { SECRET_MIN_LENGTH } from "./django.ts";
 import type { Calls } from "./pack-api.ts";
 
-export type Method = "GET" | "POST" | "PATCH" | "DELETE";
-
 const ID = "[A-Za-z0-9_-]{1,64}";
+const id = (path: string): RegExp => new RegExp(`^${path.replace(":id", ID)}$`);
 
-/** The browser paths the proxy passes on, after /dashboard/sms/api/. `:id` is one Django id. Each line: the methods, the path. */
-export const ROUTES: readonly { methods: readonly Method[]; pattern: RegExp }[] = [
-  // the Inbox: conversations of the distributor's own texts
-  { methods: ["GET"], pattern: /^inquiries\/channels$/ },
-  { methods: ["GET"], pattern: /^inquiries\/unread$/ },
-  { methods: ["GET"], pattern: /^inquiries\/conversations$/ },
-  { methods: ["GET"], pattern: new RegExp(`^inquiries/conversations/${ID}$`) },
-  { methods: ["POST"], pattern: new RegExp(`^inquiries/conversations/${ID}/(reply|close|reopen|read)$`) },
-  { methods: ["GET"], pattern: /^inquiries\/sms\/status$/ },
-  { methods: ["POST"], pattern: /^inquiries\/sms\/compose$/ },
-  // Bulk SMS and Schedule SMS
-  { methods: ["GET"], pattern: /^inquiries\/sms\/bulk\/status$/ },
-  { methods: ["POST"], pattern: /^inquiries\/sms\/bulk\/(audience|preview|test)$/ },
-  { methods: ["GET", "POST"], pattern: /^inquiries\/sms\/bulk\/batches$/ },
-  { methods: ["GET"], pattern: new RegExp(`^inquiries/sms/bulk/batches/${ID}$`) },
-  { methods: ["POST"], pattern: new RegExp(`^inquiries/sms/bulk/batches/${ID}/(stop|continue)$`) },
-  { methods: ["GET", "POST"], pattern: /^inquiries\/sms\/bulk\/scheduled$/ },
-  { methods: ["GET", "PATCH"], pattern: new RegExp(`^inquiries/sms/bulk/scheduled/${ID}$`) },
-  { methods: ["POST"], pattern: new RegExp(`^inquiries/sms/bulk/scheduled/${ID}/cancel$`) },
-  // Contacts and groups, and the two-step CSV upload
-  { methods: ["GET"], pattern: /^contacts\/status$/ },
-  { methods: ["GET", "POST"], pattern: /^contacts$/ },
-  { methods: ["GET", "PATCH", "DELETE"], pattern: new RegExp(`^contacts/${ID}$`) },
-  { methods: ["GET", "POST"], pattern: /^contacts\/groups$/ },
-  { methods: ["PATCH", "DELETE"], pattern: new RegExp(`^contacts/groups/${ID}$`) },
-  { methods: ["POST"], pattern: /^contacts\/upload\/(check|save)$/ },
-];
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Obj) : {});
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-/** The path of a request after /dashboard/sms/api/, cleaned, when the allow-list has it for this method; else null. */
-export function routeOf(method: string, segments: readonly string[]): string | null {
+/** One browser call, turned into a contract call. `adapt` turns the contract's answer into the shape the ported script reads. */
+export type Plan = { path: string; payload: Obj; adapt: (body: unknown) => unknown };
+const same = (b: unknown): unknown => b;
+
+/** A text search for the conversations list: the contract takes 2 to 80 characters; shorter or longer is left out. */
+const searchOf = (q: string | undefined): string | undefined => {
+  const t = (q ?? "").replace(/\s+/g, " ").trim();
+  return t.length >= 2 && t.length <= 80 ? t : undefined;
+};
+const keep = (o: Obj): Obj => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ""));
+const whole = (v: string | undefined): number | undefined => (v !== undefined && /^\d{1,3}$/.test(v) ? Number(v) : undefined);
+const today = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+
+/* The status of the contract, as the dash screens read their own status answers. */
+const channels = (b: unknown): unknown => ({ sms_available: obj(b).available === true, sms_enabled: obj(b).available === true });
+const unread = (b: unknown): unknown => ({ count: today(obj(b).unread_total) });
+const smsStatus = (b: unknown): unknown => ({ ...obj(b), enabled: obj(b).available === true, incoming_ready: true });
+const bulkStatus = (b: unknown): unknown => ({ ...obj(b), daily_limit: today(obj(obj(b).you).daily_limit) });
+const conversations = (b: unknown): unknown => {
+  const o = obj(b);
+  return { items: list(o.items).map((i) => ({ ...obj(i), channel: "sms" })), stored_next_cursor: o.next_cursor ?? null, unread_total: today(o.unread_total) };
+};
+const thread = (b: unknown): unknown => ({ ...obj(b), channel: "sms", status: "open" });
+const groupsList = (b: unknown): unknown => ({ results: list(obj(b).groups) });
+
+/** The contract call for a browser call, or null when the allow-list does not have it. `segments` are the path after /dashboard/sms/api/. */
+export function planOf(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
   if (segments.length === 0 || segments.length > 8) return null;
   const rest = segments.join("/");
-  for (const route of ROUTES) if (route.pattern.test(rest) && (route.methods as readonly string[]).includes(method)) return rest;
+  const b = obj(body);
+  const m = (re: RegExp): RegExpExecArray | null => re.exec(rest);
+  const to = (path: string, payload: Obj = {}, adapt: (b: unknown) => unknown = same): Plan => ({ path, payload, adapt });
+  const GET = method === "GET", POST = method === "POST", PATCH = method === "PATCH", DELETE = method === "DELETE";
+  let x: RegExpExecArray | null;
+
+  // the Inbox
+  if (GET && rest === "inquiries/channels") return to("status", {}, channels);
+  if (GET && rest === "inquiries/unread") return to("status", {}, unread);
+  if (GET && rest === "inquiries/sms/status") return to("status", {}, smsStatus);
+  if (GET && rest === "inquiries/conversations") {
+    return to("conversations", keep({ q: searchOf(query.q), unread: query.unread === "1" || query.unread === "0" ? query.unread : undefined, cursor: query.stored_cursor }), conversations);
+  }
+  if (GET && (x = m(id("inquiries/conversations/:id")))) return to(`conversations/${segments[2]}`, {}, thread);
+  if (POST && (x = m(new RegExp(`^inquiries/conversations/${ID}/(reply|read)$`)))) return to(`conversations/${segments[2]}/${segments[3]}`, segments[3] === "reply" ? b : {});
+  if (POST && rest === "inquiries/sms/compose") return to("compose", b);
+  // Bulk SMS and Schedule SMS
+  if (GET && rest === "inquiries/sms/bulk/status") return to("status", {}, bulkStatus);
+  if (POST && /^inquiries\/sms\/bulk\/(audience|preview|test)$/.test(rest)) return to(`bulk/${segments[3]}`, b);
+  if (GET && rest === "inquiries/sms/bulk/batches") return to("bulk/batches", keep({ cursor: query.cursor, limit: whole(query.limit) }));
+  if (POST && rest === "inquiries/sms/bulk/batches") return to("bulk/batches/create", b);
+  if (GET && m(id("inquiries/sms/bulk/batches/:id"))) return to(`bulk/batches/${segments[4]}`, keep({ cursor: query.cursor, limit: whole(query.limit) }));
+  if (POST && m(id("inquiries/sms/bulk/batches/:id/stop"))) return to(`bulk/batches/${segments[4]}/stop`);
+  if (GET && rest === "inquiries/sms/bulk/scheduled") return to("bulk/scheduled", keep({ cursor: query.cursor, limit: whole(query.limit) }));
+  if (POST && rest === "inquiries/sms/bulk/scheduled") return to("bulk/scheduled/create", b);
+  if (GET && m(id("inquiries/sms/bulk/scheduled/:id"))) return to(`bulk/scheduled/${segments[4]}`);
+  if (PATCH && m(id("inquiries/sms/bulk/scheduled/:id"))) return to(`bulk/scheduled/${segments[4]}/update`, b);
+  if (POST && m(id("inquiries/sms/bulk/scheduled/:id/cancel"))) return to(`bulk/scheduled/${segments[4]}/cancel`);
+  // Contacts and groups, and the two-step CSV upload
+  if (GET && rest === "contacts/status") return to("contacts", { limit: 1 }, (r) => ({ contacts: true, count: today(obj(r).count) }));
+  if (GET && rest === "contacts") return to("contacts", keep({ q: query.q, group: query.group, cursor: query.cursor, limit: whole(query.limit) }));
+  if (POST && rest === "contacts") return to("contacts/create", b);
+  if (GET && rest === "contacts/groups") return to("groups", {}, groupsList);
+  if (POST && rest === "contacts/groups") return to("groups/create", b);
+  if (PATCH && m(id("contacts/groups/:id"))) return to(`groups/${segments[2]}/update`, b);
+  if (DELETE && m(id("contacts/groups/:id"))) return to(`groups/${segments[2]}/delete`);
+  if (POST && /^contacts\/upload\/(check|save)$/.test(rest)) return to(`contacts/upload/${segments[2]}`, b);
+  if (GET && m(id("contacts/:id")) && segments[1] !== "groups" && segments[1] !== "status") return to(`contacts/${segments[1]}`);
+  if (PATCH && m(id("contacts/:id")) && segments[1] !== "groups") return to(`contacts/${segments[1]}/update`, b);
+  if (DELETE && m(id("contacts/:id")) && segments[1] !== "groups") return to(`contacts/${segments[1]}/delete`);
   return null;
 }
 
-/** The query a browser sent: plain keys with short values, at most 12 of them. Anything else is dropped. */
+/** The browser's query: plain keys with short values, at most 12. Anything else is dropped. */
 export function queryOf(search: URLSearchParams): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of search) {
@@ -70,34 +108,28 @@ export const PASS = new Set([200, 201, 400, 401, 403, 404, 409, 413, 422, 423, 4
 const TIMEOUT_MS = 10000;
 const UPLOAD_TIMEOUT_MS = 30000;
 
-export type SmsArgs = { host: string; token: string; method: Method; rest: string; query: Record<string, string>; body: unknown };
+export type SmsArgs = { host: string; token: string; visitor_ip?: string; plan: Plan };
 export type SmsAnswer = { state: "ok"; status: number; body: unknown } | { state: "failed" };
-
-/* PROVISIONAL (waiting on the BE-2 contract): every call is a POST to /storefront/v1/member/sms/<rest>/ with {host, token, ...} as data. */
-export const djangoPath = (rest: string): string => `member/sms/${rest}`;
-export function djangoPayload(a: SmsArgs): Record<string, unknown> {
-  const body = typeof a.body === "object" && a.body !== null && !Array.isArray(a.body) ? (a.body as Record<string, unknown>) : {};
-  return { host: a.host, token: a.token, method: a.method, query: a.query, ...body };
-}
 
 type Env = Pick<StorefrontEnv, "apiBase" | "secret">;
 
-/** One call to Django for the browser. Never logs a token, a number or a text. */
+/** One call to Django for the browser. Never logs a token, a number or a text. A 403 reaches the browser as a 404: the page is not available to that member. */
 export async function memberSms(a: SmsArgs, c: Calls & { env: Env }): Promise<SmsAnswer> {
   const log = c.log ?? ((reason: string) => console.error(`storefront: sms call failed: ${reason}`));
   if (c.env.secret.length < SECRET_MIN_LENGTH) {
     log("STOREFRONT_SERVER_SECRET is not set");
     return { state: "failed" };
   }
+  const payload = { ...a.plan.payload, host: a.host, token: a.token, ...(a.visitor_ip ? { visitor_ip: a.visitor_ip } : {}) };
   let response: Response;
   try {
-    response = await (c.fetchImpl ?? fetch)(`${c.env.apiBase}/storefront/v1/${djangoPath(a.rest)}/`, {
+    response = await (c.fetchImpl ?? fetch)(`${c.env.apiBase}/storefront/v1/member/sms/${a.plan.path}/`, {
       method: "POST",
       headers: { Authorization: `Bearer ${c.env.secret}`, Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify(djangoPayload(a)),
+      body: JSON.stringify(payload),
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(a.rest.startsWith("contacts/upload/") ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS),
+      signal: AbortSignal.timeout(a.plan.path.startsWith("contacts/upload/") ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS),
     });
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
@@ -115,5 +147,6 @@ export async function memberSms(a: SmsArgs, c: Calls & { env: Env }): Promise<Sm
     log(`the API answered ${response.status}`);
     return { state: "failed" };
   }
-  return { state: "ok", status: response.status, body };
+  if (response.status === 403) return { state: "ok", status: 404, body: { error: { code: "not_found", message: "SMS Marketing is not available right now." } } };
+  return { state: "ok", status: response.status, body: response.status === 200 || response.status === 201 ? a.plan.adapt(body) : body };
 }

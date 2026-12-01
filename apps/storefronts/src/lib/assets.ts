@@ -62,11 +62,11 @@ const VERSIONS: Record<string, string> = {
   "css/pack-sms.css": "56fe04ab", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
   "css/pack-contacts.css": "7f70d89a", // this storefront's own file: the ported dash Contacts look (contacts.css)
   "js/sms-dash.js": "e4560013", // this storefront's own file: the NODash the ported scripts call (proxy, toast)
-  "js/sms-compose.js": "ded86498", // ported from apps/dash inbox-sms.js: New SMS to a contact
-  "js/sms-bulk.js": "37474545", // ported from apps/dash inbox-bulk.js
-  "js/sms-schedule.js": "04b30973", // ported from apps/dash inbox-schedule.js
+  "js/sms-compose.js": "b76e68a7", // ported from apps/dash inbox-sms.js: New SMS to a contact
+  "js/sms-bulk.js": "5952c7c3", // ported from apps/dash inbox-bulk.js
+  "js/sms-schedule.js": "368f503c", // ported from apps/dash inbox-schedule.js
   "js/sms-contacts.js": "3a188f14", // ported from apps/dash contacts.js
-  "js/sms-inbox.js": "590b5c89", // ported from apps/dash inbox.js, SMS Marketing mode only
+  "js/sms-inbox.js": "f6ec41e6", // ported from apps/dash inbox.js, SMS Marketing mode only
   "js/sms-boot.js": "bca888c2", // this storefront's own file: opens the screen the page carries
   "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload
   // Member Home v3 corrections 1 (ClickUp z8uq9mgmjg): Coach Ed's four category photos (800px) and the brown parcel (400px, with alpha)

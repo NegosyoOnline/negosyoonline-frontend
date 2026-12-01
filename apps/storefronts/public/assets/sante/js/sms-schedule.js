@@ -16,8 +16,8 @@
   var STATES = { scheduled: "Scheduled", waiting: "Sending", sending: "Sending", finished: "Sent", cancelled: "Cancelled", ended: "Not sent", stopped: "Not sent" };
   var CHIP = { scheduled: "waiting", waiting: "sending", sending: "sending", finished: "finished", cancelled: "stopped", ended: "ended", stopped: "ended" };
   var REASONS = { batch_running: "Another batch was still sending at the start time.", empty_audience: "There was nobody to send to at the start time.",
-    outside_window: "The start time came after texts may go out (06:00 to 22:00 Manila time).", daily_cap: "The store's daily bulk text limit was reached at the start time.",
-    phone_offline: "Your phone was offline at the start time." };
+    outside_window: "The start time came after texts may go out (06:00 to 22:00 Manila time).", daily_cap: "The daily text limit was reached at the start time.",
+    phone_offline: "The Santé SMS line was offline at the start time." };
   /* The plain words for a refusal when the server sends none, by code. */
   var FALLBACK = {
     too_soon: "Choose a time at least 10 minutes from now.",

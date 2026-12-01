@@ -8,7 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { contactsPage, smsApi, smsPage } from "../src/lib/sms-flow.ts";
-import { PASS, queryOf, routeOf } from "../src/lib/member-sms.ts";
+import { PASS, planOf, queryOf } from "../src/lib/member-sms.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex");
@@ -80,45 +80,98 @@ test("signed out goes to the store home; a rejected order goes to My Purchases",
   assert.notEqual(locked.headers.get("location"), "/dashboard/sms/");
 });
 
-test("the proxy allow-list passes the dash's own paths and nothing else", () => {
-  assert.equal(routeOf("GET", ["inquiries", "conversations"]), "inquiries/conversations");
-  assert.equal(routeOf("POST", ["inquiries", "conversations", "sm_ab12", "reply"]), "inquiries/conversations/sm_ab12/reply");
-  assert.equal(routeOf("POST", ["inquiries", "sms", "bulk", "batches", "b1", "continue"]), "inquiries/sms/bulk/batches/b1/continue");
-  assert.equal(routeOf("PATCH", ["inquiries", "sms", "bulk", "scheduled", "s1"]), "inquiries/sms/bulk/scheduled/s1");
-  assert.equal(routeOf("POST", ["contacts", "upload", "check"]), "contacts/upload/check");
-  assert.equal(routeOf("DELETE", ["contacts", "groups", "g1"]), "contacts/groups/g1");
-  assert.equal(routeOf("GET", ["inquiries", "stream"]), null);
-  assert.equal(routeOf("GET", ["inquiries", "comments"]), null);
-  assert.equal(routeOf("DELETE", ["inquiries", "conversations"]), null);
-  assert.equal(routeOf("POST", ["inquiries", "conversations", "..", "reply"]), null);
-  assert.equal(routeOf("GET", ["settings"]), null);
-  assert.equal(routeOf("GET", []), null);
+const plan = (method: string, path: string, query: Record<string, string> = {}, body: unknown = {}) => planOf(method, path.split("/"), query, body);
+
+test("the proxy turns the dash's calls into the contract's routes, and refuses everything else", () => {
+  assert.equal(plan("GET", "inquiries/channels")?.path, "status");
+  assert.equal(plan("GET", "inquiries/sms/status")?.path, "status");
+  assert.equal(plan("GET", "inquiries/sms/bulk/status")?.path, "status");
+  assert.equal(plan("POST", "inquiries/sms/compose", {}, { contact_id: "c1", text: "Hi", idempotency_key: "k1k1k1k1" })?.path, "compose");
+  assert.equal(plan("GET", "inquiries/conversations/sm_ab12")?.path, "conversations/sm_ab12");
+  assert.equal(plan("POST", "inquiries/conversations/sm_ab12/reply")?.path, "conversations/sm_ab12/reply");
+  assert.equal(plan("POST", "inquiries/conversations/sm_ab12/read")?.path, "conversations/sm_ab12/read");
+  assert.equal(plan("POST", "inquiries/sms/bulk/audience")?.path, "bulk/audience");
+  assert.equal(plan("POST", "inquiries/sms/bulk/preview")?.path, "bulk/preview");
+  assert.equal(plan("POST", "inquiries/sms/bulk/test")?.path, "bulk/test");
+  assert.equal(plan("POST", "inquiries/sms/bulk/batches")?.path, "bulk/batches/create");
+  assert.equal(plan("GET", "inquiries/sms/bulk/batches/b1")?.path, "bulk/batches/b1");
+  assert.equal(plan("POST", "inquiries/sms/bulk/batches/b1/stop")?.path, "bulk/batches/b1/stop");
+  assert.equal(plan("POST", "inquiries/sms/bulk/scheduled")?.path, "bulk/scheduled/create");
+  assert.equal(plan("PATCH", "inquiries/sms/bulk/scheduled/s1")?.path, "bulk/scheduled/s1/update");
+  assert.equal(plan("POST", "inquiries/sms/bulk/scheduled/s1/cancel")?.path, "bulk/scheduled/s1/cancel");
+  assert.equal(plan("POST", "contacts")?.path, "contacts/create");
+  assert.equal(plan("GET", "contacts/c1")?.path, "contacts/c1");
+  assert.equal(plan("PATCH", "contacts/c1")?.path, "contacts/c1/update");
+  assert.equal(plan("DELETE", "contacts/c1")?.path, "contacts/c1/delete");
+  assert.equal(plan("GET", "contacts/groups")?.path, "groups");
+  assert.equal(plan("POST", "contacts/groups")?.path, "groups/create");
+  assert.equal(plan("PATCH", "contacts/groups/g1")?.path, "groups/g1/update");
+  assert.equal(plan("DELETE", "contacts/groups/g1")?.path, "groups/g1/delete");
+  assert.equal(plan("POST", "contacts/upload/check")?.path, "contacts/upload/check");
+  // not for a distributor: no close, reopen, continue, comments, stream, settings
+  for (const [m, p] of [["POST", "inquiries/conversations/sm_1/close"], ["POST", "inquiries/conversations/sm_1/reopen"], ["POST", "inquiries/sms/bulk/batches/b1/continue"],
+    ["GET", "inquiries/comments"], ["GET", "inquiries/stream"], ["GET", "settings"], ["DELETE", "inquiries/conversations"], ["POST", "inquiries/conversations/../reply"], ["GET", ""]]) {
+    assert.equal(plan(m, p), null, `${m} ${p}`);
+  }
+});
+
+test("the proxy sends only the fields the contract lists, and reads the contract's answers in the dash's shapes", () => {
+  const list = plan("GET", "inquiries/conversations", { channel: "sms", status: "open", answered: "answered", stored_cursor: "cur1", q: "ana", unread: "1" })!;
+  assert.deepEqual(list.payload, { q: "ana", unread: "1", cursor: "cur1" }); // no channel, status or answered: an unknown key is a 422
+  assert.deepEqual(plan("GET", "inquiries/conversations", { q: "a", unread: "x" })!.payload, {});
+  const l = list.adapt({ items: [{ ref: "sm_1", display_name: "Ana", snippet: "Hi", updated_at: "2026-12-01T00:00:00Z", unread: true }], next_cursor: "n2", unread_total: 3 }) as Record<string, unknown>;
+  assert.equal((l.items as Record<string, unknown>[])[0].channel, "sms");
+  assert.equal(l.stored_next_cursor, "n2");
+  assert.equal(l.unread_total, 3);
+  assert.deepEqual(plan("GET", "inquiries/channels")!.adapt({ available: true }), { sms_available: true, sms_enabled: true });
+  assert.deepEqual(plan("GET", "inquiries/channels")!.adapt({ available: false }), { sms_available: false, sms_enabled: false });
+  assert.deepEqual(plan("GET", "inquiries/unread", { channel: "sms" })!.adapt({ unread_total: 4 }), { count: 4 });
+  const b = plan("GET", "inquiries/sms/bulk/status")!.adapt({ available: true, left_today: 150, you: { daily_limit: 200, used_today: 50, left_today: 150 }, site: { daily_limit: 2000, used_today: 0, left_today: 2000 } }) as Record<string, unknown>;
+  assert.equal(b.daily_limit, 200);
+  assert.equal(b.left_today, 150);
+  assert.deepEqual(plan("GET", "contacts/groups")!.adapt({ groups: [{ id: "g1", name: "A", count: 2 }] }), { results: [{ id: "g1", name: "A", count: 2 }] });
+  assert.deepEqual(plan("GET", "contacts/status")!.payload, { limit: 1 });
+  assert.deepEqual(plan("GET", "contacts/status")!.adapt({ results: [], next: null, count: 7 }), { contacts: true, count: 7 });
+  assert.deepEqual(plan("GET", "contacts", { q: "an", group: "g1", cursor: "c", limit: "50", zzz: "1" })!.payload, { q: "an", group: "g1", cursor: "c", limit: 50 });
   assert.deepEqual(queryOf(new URLSearchParams("q=ann&channel=sms&Bad=1&long=" + "x".repeat(201))), { q: "ann", channel: "sms" });
   assert.ok(PASS.has(422) && !PASS.has(500));
 });
 
-test("the proxy: 401 without a session, 404 off the list, Django's answer and status passed on, 503 when it fails", async () => {
+test("the proxy: 401 without a session, 404 off the list, the contract's call made, Django's answer and status passed on", async () => {
   const f = fake({});
   const url = "http://www.santetest.com/dashboard/sms/api/inquiries/channels";
   assert.equal((await smsApi(dashOf(f, url, {}, ""), ["inquiries", "channels"])).status, 401);
   assert.equal((await smsApi(dashOf(f, url), ["inquiries", "stream"])).status, 404);
+  assert.equal((await smsApi(dashOf(f, url, {}, ""), ["inquiries", "stream"])).status, 404);
   assert.equal(f.calls.length, 0);
 
-  const g = fake({ "member/sms/inquiries/channels": [{ status: 200, body: { sms_available: true } }], "member/sms/inquiries/sms/compose": [{ status: 422, body: { error: { code: "x", message: "Nope" } } }] });
-  const ok = await smsApi(dashOf(g, url + "?channel=sms"), ["inquiries", "channels"]);
+  const g = fake({ "member/sms/status": [{ status: 200, body: { available: true } }], "member/sms/compose": [{ status: 422, body: { error: { code: "invalid", message: "Nope" } } }] });
+  const ok = await smsApi(dashOf(g, url), ["inquiries", "channels"]);
   assert.equal(ok.status, 200);
-  assert.deepEqual(await ok.json(), { sms_available: true });
+  assert.deepEqual(await ok.json(), { sms_available: true, sms_enabled: true });
   assert.equal(ok.headers.get("cache-control"), "no-store");
-  assert.equal(g.calls[0].body.token, TOKEN);
-  assert.equal(g.calls[0].body.host, "demo.negosyotest.com");
-  const post = await smsApi(dashOf(g, "http://www.santetest.com/dashboard/sms/api/x", { method: "POST", body: JSON.stringify({ text: "Hi" }) }), ["inquiries", "sms", "compose"]);
+  assert.deepEqual(g.calls[0].body, { host: "demo.negosyotest.com", token: TOKEN }); // visitor_ip is left out while empty
+  const post = await smsApi(dashOf(g, "http://www.santetest.com/dashboard/sms/api/x", { method: "POST", body: JSON.stringify({ contact_id: "c1", text: "Hi", idempotency_key: "k1k1k1k1" }) }), ["inquiries", "sms", "compose"]);
   assert.equal(post.status, 422);
   assert.equal(((await post.json()) as { error: { message: string } }).error.message, "Nope");
+  assert.deepEqual(g.calls[1].body, { contact_id: "c1", text: "Hi", idempotency_key: "k1k1k1k1", host: "demo.negosyotest.com", token: TOKEN });
 
-  const bad = await smsApi(dashOf(g, url, { method: "POST", body: "not json" }), ["inquiries", "sms", "compose"]);
-  assert.equal(bad.status, 400);
-  const down = fake({ "member/sms/inquiries/channels": [{ status: 500, body: {} }] });
+  assert.equal((await smsApi(dashOf(g, url, { method: "POST", body: "not json" }), ["inquiries", "sms", "compose"])).status, 400);
+  const down = fake({ "member/sms/status": [{ status: 500, body: {} }] });
   assert.equal((await smsApi(dashOf(down, url), ["inquiries", "channels"])).status, 503);
+});
+
+test("the contract's gates reach the screens as they read them: 404 stays 404, a member-type 403 is a 404, 401 stays 401, 409 and 429 pass", async () => {
+  const url = "http://www.santetest.com/dashboard/sms/api/inquiries/channels";
+  const cases: [number, number][] = [[404, 404], [403, 404], [401, 401], [409, 409], [429, 429]];
+  for (const [from, to] of cases) {
+    const f = fake({ "member/sms/status": [{ status: from, body: { error: { code: "x", message: "Msg" } } }] });
+    const res = await smsApi(dashOf(f, url), ["inquiries", "channels"]);
+    assert.equal(res.status, to, `${from}`);
+  }
+  const f = fake({ "member/sms/status": [{ status: 403, body: { error: { code: "forbidden", message: "No." } } }] });
+  const body = (await (await smsApi(dashOf(f, url), ["inquiries", "channels"])).json()) as { error: { message: string } };
+  assert.equal(body.error.message, "SMS Marketing is not available right now.");
 });
 
 /* ---- the ported scripts' pure helpers ---- */
@@ -140,6 +193,8 @@ test("the New SMS helpers: 160 characters, plain text, no links, contacts only",
   assert.equal(u.problem("Hello Ana!", 160), "");
   assert.equal(u.problem("", 160), "");
   assert.match(u.problem("x".repeat(161), 160), /over 160 characters/);
+  assert.match(u.roomText({ you: { left_today: 150, daily_limit: 200 }, site: { left_today: 1800, daily_limit: 2000 } }), /You can send 150 more texts today \(limit 200\)\. The Santé line has 1,800 left today \(limit 2,000\)\./);
+  assert.equal(u.roomText({}), "");
   assert.match(u.problem("see https://example.com", 160), /web link/);
   assert.match(u.problem("see example.ph now", 160), /web link/);
   assert.match(u.problem("Hello 😀", 160), /160 plain characters/);
@@ -167,6 +222,7 @@ test("the page tabs are Inbox, Bulk SMS and Schedule SMS, with no Settings tab, 
   const u = w.NOInbox.util;
   assert.deepEqual(JSON.parse(JSON.stringify(u.pageTabs("sms"))), [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"]]);
   assert.equal(u.normTab("sms", "settings"), "");
+  assert.deepEqual(JSON.parse(JSON.stringify(u.cycles.map((c: { dim: string }) => c.dim))), ["unread", "answered", "status"]); // the screen shows only unread (shownCycles)
   assert.equal(u.normTab("sms", "bulk"), "bulk");
   assert.equal(u.pathOf("sms", "schedule"), "/dashboard/sms/schedule/");
   assert.equal(u.pathOf("sms", ""), "/dashboard/sms/");

@@ -172,6 +172,8 @@
     { dim: "status", id: "ib-b-status", order: ["open", "closed"], by: {
       open: { icon: "unlock", text: "Showing open" }, closed: { icon: "lock", text: "Showing closed" } } }
   ];
+  /* A distributor has no Open/Closed and no Answered filter (the contract has none): only Read / Unread. */
+  function shownCycles() { return CYCLES.filter(function (c) { return c.dim === "unread"; }); }
   function cycleOf(dim) { for (var i = 0; i < CYCLES.length; i++) if (CYCLES[i].dim === dim) return CYCLES[i]; return null; }
   /* The value after `v` in the dimension's turn (an unknown value goes back to all). */
   function cycleNext(dim, v) {
@@ -1226,7 +1228,7 @@
     clear(body);
     syncTools();
     if (S.state === "loading") { body.appendChild(h("p", "pm-meta ib-loading", "Loading your conversations…")); return; }
-    if (S.state === "empty" && S.mode === "sms") { body.appendChild(stateBox(ICON.sms, "No messages yet", "When a customer replies to your text, the conversation will show up here. Press Refresh to check again.")); return; }
+    if (S.state === "empty" && S.mode === "sms") { body.appendChild(stateBox(ICON.sms, "No messages yet", "When a contact replies to your text, the conversation will show up here. Press Refresh to check again.")); return; }
     if (S.state === "empty") { body.appendChild(stateBox(ICON.chat, "No messages yet", "When a customer messages your Facebook Page, writes in your website chat or sends your contact form, the conversation will show up here. Press Refresh to check again.")); return; }
     if (S.state === "failed") {
       body.appendChild(stateBox(ICON.warn, "We couldn't load your conversations",
@@ -1452,7 +1454,7 @@
   /* Shows the cycle buttons for q (a query), or the real S when q is left out; the Search button follows the text typed. */
   function syncFilters(q) {
     if (!S) return; q = q || S;
-    CYCLES.forEach(function (c) { var b = byId(c.id); if (b) paintCycle(b, c, q[c.dim] || ""); });
+    shownCycles().forEach(function (c) { var b = byId(c.id); if (b) paintCycle(b, c, q[c.dim] || ""); });
     var sb = byId("ib-b-search"); if (sb) paintSearchBtn(sb);
   }
   /* "Send New SMS" (SMS Marketing page, Coach Ed 2026-11-24): the call to action of the empty right pane, and on a phone also at the top of the list (the right pane is
@@ -1531,11 +1533,11 @@
     row.setAttribute("role", "group"); row.setAttribute("aria-label", "Filters"); row.setAttribute("id", "ib-frow");
     var sb = h("button", "ib-fbtn"); sb.setAttribute("type", "button"); sb.setAttribute("id", "ib-b-search"); sb.setAttribute("aria-expanded", "false"); sb.appendChild(icon(ICON.search));
     paintSearchBtn(sb); row.appendChild(sb); attachTip(sb, row);
-    CYCLES.forEach(function (c) { var b = cycleButton(c); row.appendChild(b); attachTip(b, row); });
+    shownCycles().forEach(function (c) { var b = cycleButton(c); row.appendChild(b); attachTip(b, row); });
     var rb = refreshButton(); row.appendChild(rb); attachTip(rb, row);
     var field = h("div", "ib-search"), lab = h("label", "pm-label sr-only", "Search"); lab.setAttribute("for", "ib-q");
     var box = h("div", "ib-sbox ib-qs"), mag = icon(ICON.search, "ib-si"); /* the Products search box: the magnifier inside */
-    var inp = D.el("input", { "class": "ib-sin", id: "ib-q", type: "search", maxlength: "80", autocomplete: "off", spellcheck: "false", placeholder: "Name, email or message" });
+    var inp = D.el("input", { "class": "ib-sin", id: "ib-q", type: "search", maxlength: "80", autocomplete: "off", spellcheck: "false", placeholder: "Name or message" });
     inp.value = st.qText;
     var x = h("button", "ib-sclear"); x.setAttribute("type", "button"); x.setAttribute("id", "ib-sclose"); x.setAttribute("aria-label", "Close search"); x.setAttribute("title", "Close search"); x.appendChild(icon(ICON.x));
     var tm = null;
@@ -1786,7 +1788,7 @@
     var name = nameOf(t.display_name || S.selName), now = new Date();
     var channel = channelOf(t.channel ? t : { ref: S.sel });
     var closed = t.status === "closed";
-    p.appendChild(threadHead(name, { channel: channel, status: closed ? "closed" : "open", sub: subOf(channel, t), mobile: contactOf(channel, t).mobile, action: statusButton(closed), avatar: typeof t.avatar_url === "string" ? t.avatar_url : avatarOfRef(S.sel) }));
+    p.appendChild(threadHead(name, { channel: channel, status: "", sub: subOf(channel, t), mobile: contactOf(channel, t).mobile, action: null, avatar: typeof t.avatar_url === "string" ? t.avatar_url : avatarOfRef(S.sel) }));
     var note = noteFor(channel, t);
     if (note) p.appendChild(note);
     /* messages */
@@ -1831,7 +1833,7 @@
   function smsInfoOf(t) {
     var u = SMS.util, max = u.maxOf(t), reason = t.reply && t.reply.open === false && typeof t.reply.reason === "string" ? t.reply.reason : "";
     var off = t.status === "closed" ? "" : reason && reason !== "closed" ? u.offText(reason) || "Texts can't be sent right now." : max === null && t.status !== "closed" ? "Texts can't be sent right now." : "";
-    return { max: max, off: off, offline: u.phoneOffline(S.smsStatus) };
+    return { max: max, off: off, offline: u.phoneOffline(S.smsStatus), room: u.roomText(S.smsStatus) };
   }
   /* The line under the name: an email thread's address; a chat visitor's email and mobile number, as far as they left them (the chat's contact ask). */
   function subOf(channel, t) {
@@ -1884,7 +1886,8 @@
       fail.appendChild(body); wrap.appendChild(fail);
     }
     if (sms) {
-      /* the phone's state and this store's counts above the box, and the words every text starts with */
+      /* the line's state and today's room (the distributor's and the site's) above the box */
+      if (sms.room) { var rm = h("p", "ib-note ib-note-info ib-wnote"); rm.setAttribute("role", "status"); rm.appendChild(icon(ICON.sms)); rm.appendChild(h("span", "", sms.room)); wrap.appendChild(rm); }
       if (sms.offline) { var of = h("p", "ib-note ib-wnote"); of.setAttribute("role", "status"); of.appendChild(icon(ICON.warn)); of.appendChild(h("span", "", SMS.util.OFFLINE)); wrap.appendChild(of); }
     }
     ta.setAttribute("maxlength", String(sms ? MAXL + 40 : MAX)); /* a text may run a little over so the counter and the words can say so */

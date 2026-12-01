@@ -5,7 +5,7 @@
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { canSmsMarketing } from "./django.ts";
-import { memberSms, queryOf, routeOf, type Method } from "./member-sms.ts";
+import { memberSms, planOf, queryOf } from "./member-sms.ts";
 import { redirect } from "./member.ts";
 import { chrome, HOME_PATH, memberDocument } from "../views/sante/member.ts";
 import { CONTACTS_SCRIPTS, SMS_SCRIPTS, SMS_STYLES, SMS_TITLES, contactsContent, smsContent, type SmsTab } from "../views/sante/sms.ts";
@@ -48,8 +48,8 @@ const refusal = (status: number, code: string, message: string): Response => jso
     only Django's own JSON. A signed-out browser is a 401 (the script then goes to the store home). */
 export async function smsApi(d: Dash, segments: readonly string[]): Promise<Response> {
   const method = d.call.request.method.toUpperCase();
-  const rest = routeOf(method, segments);
-  if (rest === null) return refusal(404, "not_found", "Not found.");
+  if (planOf(method, segments, {}, {}) === null) return refusal(404, "not_found", "Not found.");
+  const query = queryOf(new URL(d.call.request.url).searchParams);
   if (!d.call.member_token) return refusal(401, "signed_out", "Please sign in again.");
   let body: unknown = null;
   if (method === "POST" || method === "PATCH") {
@@ -69,10 +69,9 @@ export async function smsApi(d: Dash, segments: readonly string[]): Promise<Resp
       if (typeof body !== "object" || body === null || Array.isArray(body)) return refusal(400, "bad_request", "The request could not be read.");
     }
   }
-  const answer = await memberSms({
-    host: d.call.host, token: d.call.member_token, method: method as Method, rest,
-    query: queryOf(new URL(d.call.request.url).searchParams), body,
-  }, d.calls);
+  const plan = planOf(method, segments, query, body);
+  if (plan === null) return refusal(404, "not_found", "Not found.");
+  const answer = await memberSms({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan }, d.calls);
   if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
   return json(answer.body, answer.status);
 }

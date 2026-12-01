@@ -10,7 +10,7 @@
 (function () {
   /* ---------- pure helpers ---------- */
 
-  var OFFLINE = "Your texting phone is offline. Texts can't be sent right now.";
+  var OFFLINE = "The Santé SMS line is offline. Texts can't be sent right now.";
   var NOT_NOW = "Texts can't be sent right now.";
   var OPTED_OUT = "This contact asked not to get texts.";
   var OFF_TEXT = "SMS Marketing is not available right now.";
@@ -52,6 +52,17 @@
     return "";
   }
   /* The status says the phone is offline (only a clear false counts), or that customers' answers cannot arrive. */
+  /* Today's room, from the status of the API: the distributor's own share and the Santé site's. "" when the status does not carry them. */
+  function whole(n) { try { return Number(n).toLocaleString("en-PH"); } catch (e) { return String(n); } }
+  function roomOf(x) { return x && typeof x === "object" && typeof x.left_today === "number" && typeof x.daily_limit === "number" ? x : null; }
+  function roomText(st) {
+    var you = roomOf(st && st.you), site = roomOf(st && st.site);
+    if (!you && !site) return "";
+    var parts = [];
+    if (you) parts.push("You can send " + whole(Math.max(0, you.left_today)) + " more " + (you.left_today === 1 ? "text" : "texts") + " today (limit " + whole(you.daily_limit) + ").");
+    if (site) parts.push("The Santé line has " + whole(Math.max(0, site.left_today)) + " left today (limit " + whole(site.daily_limit) + ").");
+    return parts.join(" ");
+  }
   function phoneOffline(st) { return !!st && st.phone_online === false; }
   function notReady(st) { return !!st && st.incoming_ready === false; }
   /* The members to offer: a verified mobile and an account that is not closed; the id and a label with the masked number. Never a full number. */
@@ -172,6 +183,7 @@
       }
       if (phoneOffline(s)) body.appendChild(note(OFFLINE, true));
       else if (notReady(s)) body.appendChild(note(NOT_NOW, true));
+      if (roomText(s)) body.appendChild(note(roomText(s), false));
       /* 1. who: ONE house dropdown (type or pick; opening it selects nothing) listing members and contacts */
       var f1 = h("div", "pm-field ib-fld");
       var l1 = h("label", "pm-label", "Contact"); l1.setAttribute("for", "ib-sms-pick");
@@ -267,5 +279,5 @@
 
   window.NOInboxSms = { compose: compose,
     util: { available: available, enabled: enabled, isRef: isRef, maxOf: maxOf, problem: problem, chip: chip, offText: offText,
-      phoneOffline: phoneOffline, notReady: notReady, pickable: pickable, memberItems: memberItems, contactItems: contactItems, composeBody: composeBody, refusal: refusal, OFFLINE: OFFLINE, OPTED_OUT: OPTED_OUT } };
+      phoneOffline: phoneOffline, roomText: roomText, notReady: notReady, pickable: pickable, memberItems: memberItems, contactItems: contactItems, composeBody: composeBody, refusal: refusal, OFFLINE: OFFLINE, OPTED_OUT: OPTED_OUT } };
 })();

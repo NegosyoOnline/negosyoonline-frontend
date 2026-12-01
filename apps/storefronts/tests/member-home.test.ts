@@ -613,6 +613,25 @@ test("the bottom navigation and the compact footer exist only on signed-in membe
   assert.match(out, /<footer class="footer">/);
 });
 
+test("the phone bar works for four items: Partnership built adds a fourth tab on one row, no 3-column limit, labels wrap instead of an ellipsis", async () => {
+  const { SECTIONS, memberDocument, chrome } = await import("../src/views/sante/member.ts");
+  const { html } = await import("../src/lib/html.ts");
+  const partnership = SECTIONS.find((s) => s.key === "partnership")!;
+  assert.equal(partnership.built, false); // as committed
+  const render = () => memberDocument(chrome(FILLED), { title: "T", member: "Ana", current: "home", content: html`<p>x</p>`, scripts: [] }).value;
+  const labels = (p: string) => [...p.slice(p.indexOf('<nav class="mbn"')).matchAll(/<span class="mbn-label">([^<]+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(labels(render()), ["Home", "Products", "My Purchases"]);
+  (partnership as { built: boolean }).built = true;
+  try {
+    assert.deepEqual(labels(render()), ["Home", "Products", "My Purchases", "Partnership"]);
+  } finally { (partnership as { built: boolean }).built = false; }
+  const css = readFileSync(path.join(CSS_DIR, "pack-member-bar.css"), "utf8");
+  const list = css.match(/\.mbn-list \{[^}]*\}/)![0];
+  assert.doesNotMatch(list, /repeat\(3/);
+  assert.match(list, /grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /\.mbn-list:has\(> li:nth-child\(4\)\) \.mbn-label \{[^}]*white-space: normal/);
+});
+
 test("the bar's CSS shows the bottom navigation up to 1024px and the links above it, with the safe area and the room under the content", () => {
   const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-member-bar.css"), "utf8");
   assert.match(css, /\.mbn, \.mbn-sheet \{ display: none; \}/);

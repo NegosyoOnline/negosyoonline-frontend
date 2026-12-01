@@ -12,6 +12,9 @@
 
 .phq .ph-eyebrow { color: var(--g2); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; }
 .phq .ph-title { color: var(--g); font-size: 28px; line-height: 1.15; font-weight: 800; margin: 3px 0 4px; }
+.phq .ph-label { display: inline-block; vertical-align: middle; margin-left: 8px; font-size: 13px; font-weight: 800; letter-spacing: .04em; border-radius: 999px; padding: 3px 12px; line-height: 1.4; background: var(--tint); color: var(--g); border: 1px solid var(--g2); }
+.phq .ph-label-dist { background: var(--g); color: #fff; border-color: var(--g); }
+html[data-theme="dark"] .phq .ph-label-dist { background: #2E7D4F; color: #fff; border-color: #2E7D4F; }
 .phq .ph-sub { color: var(--mut); font-size: 15px; max-width: 60ch; }
 
 /* rank hero: flat Santé green, white text, light-green accents */

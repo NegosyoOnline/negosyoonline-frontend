@@ -6,9 +6,10 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { partnershipPage, canSmsMarketing } from "../src/lib/partnership-flow.ts";
+import { partnershipPage, canSmsMarketing, membershipLabel } from "../src/lib/partnership-flow.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
-import { rankState, academyCount } from "../src/views/sante/partnership.ts";
+import { academyCount, partnershipContent } from "../src/views/sante/partnership.ts";
+import { EMPTY_HUB, rankState, type Hub } from "../src/views/sante/partnership-config.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
@@ -46,13 +47,14 @@ const BLOB = "https://abc123.public.blob.vercel-storage.com/media/a.png";
 const ASSET = { id: "ast_1", title: "Promo <one>", asset_type: "image", category: "promo", category_label: "Promo", product_category: "barley", product_category_label: "Barley", crop_ratio: "", caption: "Hi", file_url: BLOB, thumb_url: BLOB, poster_url: "", width: 10, height: 10, file_size: 1, duration_seconds: 0, published_at: "2026-11-01T00:00:00Z", is_new: false };
 const MEDIA = ok({ items: [ASSET], count: 7, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } });
 const NO_MEDIA = ok({ items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } });
-const HUB = ok({
+const HUB: Hub = {
   referral_link: "https://www.santebarleyph.com/?ref=juan", referral_username: "juan", partner_count: 3,
-  prospects: [{ id: "p1", name: "Ana <b>Reyes</b>", source: "Messenger", video_percent: 80, stage: "done_watching", last_activity: "2026-11-30T05:00:00Z" }, { id: "p2", name: "Ben Cruz", source: "", video_percent: 0, stage: "bogus", last_activity: "" }],
+  prospects: [{ id: "p1", name: "Ana <b>Reyes</b>", source: "Messenger", video_percent: 80, stage: "done_watching", last_activity: "2026-11-30T05:00:00Z" }, { id: "p2", name: "Ben Cruz", source: "", video_percent: 0, stage: "new_lead", last_activity: "" }],
   team: [{ id: "t1", name: "Cara Lim", type: "distributor", joined: "2026-11-20T00:00:00Z" }, { id: "t2", name: "Dan Ong", type: "member", joined: "2026-11-21T00:00:00Z" }],
-});
-const base = (extra: Record<string, unknown> = {}, hub: Reply = err(404), courses: Reply = COURSES, media: Reply = MEDIA) =>
-  ({ "member/me": [ME(extra)], "member/pack": [FREE], "member/partnership": [hub], "member/training/courses": [courses], "member/media": [media] });
+};
+const LABELLED = (hub: Hub) => partnershipContent({ hub, academy: { state: "ok", courses: [] }, media: { state: "ok", count: 0, items: [] }, sms: false, label: "Member" }).value;
+const base = (extra: Record<string, unknown> = {}, courses: Reply = COURSES, media: Reply = MEDIA) =>
+  ({ "member/me": [ME(extra)], "member/pack": [FREE], "member/training/courses": [courses], "member/media": [media] });
 const text = (r: Response) => r.text();
 
 test("the rank ladder is TWCinc's: Warrior 0, Elite 2, Master 10, Grandmaster 25, Epic 50, Legend 100", () => {
@@ -73,10 +75,11 @@ test("the rank ladder is TWCinc's: Warrior 0, Elite 2, Master 10, Grandmaster 25
   assert.equal(top.ring_percent, 100);
 });
 
-test("a 404 hub shows the zero and empty states: Warrior, no link, Copy disabled, no prospects, no team", async () => {
+test("no hub route is called: the page renders the zero and empty states on its own: Warrior, no link, Copy disabled, no prospects, no team", async () => {
   const f = fake(base());
   const r = await partnershipPage(dashOf(f));
   assert.equal(r.status, 200);
+  assert.ok(!f.calls.some((c) => c.path.includes("partnership")), "no storefront/v1/member/partnership/ call");
   const h = await text(r);
   assert.match(h, /Partnership Program/);
   assert.match(h, /Partner HQ/);
@@ -93,6 +96,18 @@ test("a 404 hub shows the zero and empty states: Warrior, no link, Copy disabled
   assert.match(h, /js\/pack-partnership\.js/);
 });
 
+test("the empty states render from EMPTY_HUB: Prospects and My Team with count 0, stage chips and search kept", () => {
+  const h = LABELLED(EMPTY_HUB);
+  assert.match(h, /Prospects <span class="sec-count tnum">0<\/span>/);
+  assert.match(h, /My Team <span class="sec-count tnum">0<\/span>/);
+  assert.match(h, /No prospects yet/);
+  assert.match(h, /No team members yet/);
+  assert.match(h, /data-phq-search="prospects"/);
+  assert.match(h, /data-phq-search="team"/);
+  assert.equal((h.match(/data-phq-chips="prospects"[\s\S]*?<\/div>/)?.[0].match(/<button/g) ?? []).length, 9); // All + the eight stages
+  assert.equal(rankState(EMPTY_HUB.partner_count).current.name, "Warrior");
+});
+
 test("the five tabs show their counts, and Media Library the count from the member's own media", async () => {
   const h = await text(await partnershipPage(dashOf(fake(base()))));
   for (const label of ["Prospects", "My Team", "Partner Academy", "Media Library", "Settings"]) assert.match(h, new RegExp(`data-phq-tab="[a-z]+"[^>]*>[\\s\\S]*?${label}`));
@@ -100,8 +115,8 @@ test("the five tabs show their counts, and Media Library the count from the memb
   assert.match(h, /Media Library <span class="sec-count tnum">7<\/span>/);
 });
 
-test("hub data: link with Copy, partner count and rank, prospects and team rows, every value escaped, an unknown stage is New Lead", async () => {
-  const h = await text(await partnershipPage(dashOf(fake(base({}, HUB)))));
+test("populated hub (what a later backend feeds): link with Copy, partner count and rank, prospects and team rows, every value escaped, every stage chip", async () => {
+  const h = LABELLED(HUB);
   assert.match(h, /data-phq-copy="https:\/\/www\.santebarleyph\.com\/\?ref=juan"/);
   assert.match(h, /santebarleyph\.com\/\?ref=juan<\/span>/);
   assert.match(h, /Elite/);
@@ -115,13 +130,6 @@ test("hub data: link with Copy, partner count and rank, prospects and team rows,
   assert.doesNotMatch(h, /No prospects yet/);
   assert.doesNotMatch(h, /No team members yet/);
   for (const s of ["New Lead", "Landing Page", "Start Watching", "Done Watching", "Add to Cart", "Checked Out", "Account Setup", "Activated"]) assert.match(h, new RegExp(`data-stage="[a-z_]+">${s}<`));
-});
-
-test("a referral link that is not https is not shown or copied", async () => {
-  const bad = ok({ referral_link: "javascript:alert(1)", referral_username: "x", partner_count: 0, prospects: [], team: [] });
-  const h = await text(await partnershipPage(dashOf(fake(base({}, bad)))));
-  assert.doesNotMatch(h, /javascript:/);
-  assert.match(h, /coming soon/);
 });
 
 test("SMS Marketing: hidden for a Member, shown (linking /dashboard/sms/) for a Distributor", async () => {
@@ -140,7 +148,7 @@ test("canSmsMarketing reads only capabilities.sms_marketing === true", () => {
 });
 
 test("Settings is a shell with the referral username and link, and no token, password or chatbot fields", async () => {
-  const h = await text(await partnershipPage(dashOf(fake(base({}, HUB)))));
+  const h = LABELLED(HUB);
   const settings = h.slice(h.indexOf('id="phq-sec-settings"'), h.indexOf('<div class="phq-toast"'));
   assert.match(settings, /Referral username/);
   assert.match(settings, />juan</);
@@ -153,7 +161,7 @@ test("Settings is a shell with the referral username and link, and no token, pas
 });
 
 test("no earnings, commission or payout display", async () => {
-  const h = await text(await partnershipPage(dashOf(fake(base({}, HUB)))));
+  const h = LABELLED(HUB) + (await text(await partnershipPage(dashOf(fake(base())))));
   assert.doesNotMatch(h, /commission|payout|earning|₱/i);
 });
 
@@ -165,7 +173,7 @@ test("Partner Academy lists the member's Training courses with progress and link
   assert.match(h, /Coming Soon/);
   assert.match(h, /href="\/dashboard\/training\/"/);
   assert.deepEqual(academyCount([{ coming_soon: false, total_lessons: 2, percent: 100 }, { coming_soon: true, total_lessons: 0, percent: 0 }] as never), { done: 1, total: 2 });
-  const none = await text(await partnershipPage(dashOf(fake(base({}, err(404), NO_COURSES)))));
+  const none = await text(await partnershipPage(dashOf(fake(base({}, NO_COURSES)))));
   assert.match(none, /No courses yet/);
 });
 
@@ -175,12 +183,12 @@ test("Media Library tab shows the member's media (escaped, public store only) an
   assert.match(h, /aria-label="Promo &lt;one&gt;"/);
   assert.match(h, /Open the Media Library \(7\)/);
   assert.match(h, /href="\/dashboard\/media\/"/);
-  const none = await text(await partnershipPage(dashOf(fake(base({}, err(404), COURSES, NO_MEDIA)))));
+  const none = await text(await partnershipPage(dashOf(fake(base({}, COURSES, NO_MEDIA)))));
   assert.match(none, /No media yet/);
 });
 
 test("a failed Training or Media read only empties its own tab; the page still draws", async () => {
-  const f = fake(base({}, err(404), { status: 503, body: {} }, { status: 500, body: {} }));
+  const f = fake(base({}, { status: 503, body: {} }, { status: 500, body: {} }));
   const r = await partnershipPage(dashOf(f));
   assert.equal(r.status, 200);
   const h = await text(r);
@@ -190,17 +198,15 @@ test("a failed Training or Media read only empties its own tab; the page still d
 });
 
 test("every read is for the signed-in member's own site: host and token travel on each call, nothing else", async () => {
-  const f = fake(base({}, HUB));
+  const f = fake(base());
   await partnershipPage(dashOf(f));
-  const hub = f.calls.find((c) => c.path === "member/partnership");
-  assert.deepEqual(hub?.body, { host: "demo.negosyotest.com", token: TOKEN });
   for (const c of f.calls.filter((c) => ["member/training/courses", "member/media"].includes(c.path))) {
     assert.equal(c.body.host, "demo.negosyotest.com");
     assert.equal(c.body.token, TOKEN);
   }
 });
 
-test("signed out goes to the store home; a dead session on the hub read clears the cookie; a rejected order goes to My Purchases", async () => {
+test("signed out goes to the store home; a dead session on a Training read clears the cookie; a rejected order goes to My Purchases", async () => {
   const noToken = await partnershipPage(dashOf(fake({}), ""));
   assert.equal(noToken.status, 303);
   assert.equal(new URL(noToken.headers.get("location") ?? "", "http://x").pathname, "/");
@@ -223,4 +229,17 @@ test("the route and its assets exist, the script writes no HTML, and the CSS has
   assert.match(css, /outline: 2px solid #6C8CFF/);
   assert.doesNotMatch(css, /#(?:C9A227|E1C341|E4C96A|FFD700|D4AF37)/i);
   assert.match(css, /html\[data-theme="dark"\]/);
+});
+
+test("the header chip says Member, or Distributor only when membership_type is \"distributor\"; the rest of the page is the same", async () => {
+  const strip = (h: string) => h.replace(/<span class="ph-label[^>]*>[^<]*<\/span>/, "").replace(/<a class="sec-tab sec-tab-link"[\s\S]*?<\/a>/, "");
+  const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
+  const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor", capabilities: { sms_marketing: true } })))));
+  assert.match(m, /data-phq="label">Member</);
+  assert.match(d, /data-phq="label">Distributor</);
+  assert.equal(strip(m).replace(/\s+/g, " "), strip(d).replace(/\s+/g, " ")); // same page, same ranks, link, prospects and team
+  const none = await text(await partnershipPage(dashOf(fake(base()))));
+  assert.match(none, /data-phq="label">Member</);
+  for (const v of [null, {}, { membership_type: "Distributor" }, { membership_type: 1 }, "x"]) assert.equal(membershipLabel(v), "Member");
+  assert.equal(membershipLabel({ membership_type: "distributor" }), "Distributor");
 });

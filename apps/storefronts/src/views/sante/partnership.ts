@@ -7,7 +7,7 @@
    message drawer, no commission or earnings; Partner Academy and Media Library are this member's own Training and Media Library;
    the SMS Marketing entry shows only for a Distributor. Every server value goes through the `html` tag (escaped). */
 import { html, type Markup } from "../../lib/html.ts";
-import type { Hub, Prospect, Stage, TeamMember } from "../../lib/partnership-api.ts";
+import { STAGE_CLASS, STAGE_LABELS, rankState, type Hub, type Prospect, type Stage, type TeamMember } from "./partnership-config.ts";
 import type { Course } from "../../lib/training-api.ts";
 import type { MediaAsset } from "../../lib/media-api.ts";
 import { MEDIA_PATH, dateText } from "./media.ts";
@@ -19,42 +19,6 @@ export const SMS_PATH = "/dashboard/sms/";
 export const NO_PROSPECTS = "No prospects yet";
 export const NO_TEAM = "No team members yet";
 export const NO_LINK = "Your referral link is coming soon.";
-
-/* ---- ranks: TWCinc app/partnership/ranks.py, display math only ---------------------------------------------------- */
-export const RANK_LADDER = [
-  { slug: "warrior", name: "Warrior", threshold: 0 },
-  { slug: "elite", name: "Elite", threshold: 2 },
-  { slug: "master", name: "Master", threshold: 10 },
-  { slug: "grandmaster", name: "Grandmaster", threshold: 25 },
-  { slug: "epic", name: "Epic", threshold: 50 },
-  { slug: "legend", name: "Legend", threshold: 100 },
-] as const;
-
-export type RankState = {
-  count: number; current: (typeof RANK_LADDER)[number]; next: (typeof RANK_LADDER)[number] | null; remaining: number; ring_percent: number;
-  rail: { slug: string; name: string; threshold: number; state: "done" | "current" | "future" }[];
-};
-
-export function rankState(count: number): RankState {
-  let idx = 0;
-  RANK_LADDER.forEach((r, i) => { if (count >= r.threshold) idx = i; });
-  const current = RANK_LADDER[idx];
-  const next = idx + 1 < RANK_LADDER.length ? RANK_LADDER[idx + 1] : null;
-  const remaining = next ? Math.max(0, next.threshold - count) : 0;
-  const span = next ? next.threshold - current.threshold : 0;
-  const ring = next ? (span ? Math.floor(((count - current.threshold) / span) * 100 + 0.5) : 0) : 100; // half up, as ranks.py
-  return { count, current, next, remaining, ring_percent: ring, rail: RANK_LADDER.map((r, i) => ({ ...r, state: i < idx ? "done" : i === idx ? "current" : "future" })) };
-}
-
-/* ---- stages: TWCinc stages.py / partnership.js STAGE_BADGES ------------------------------------------------------- */
-export const STAGE_LABELS: Record<Stage, string> = {
-  new_lead: "New Lead", landing_page: "Landing Page", start_watching: "Start Watching", done_watching: "Done Watching",
-  added_to_cart: "Add to Cart", checked_out: "Checked Out", account_setup: "Account Setup", activated: "Activated",
-};
-const STAGE_CLASS: Record<Stage, string> = {
-  new_lead: "b-lead", landing_page: "b-landing", start_watching: "b-watching", done_watching: "b-done",
-  added_to_cart: "b-cart", checked_out: "b-checkout", account_setup: "b-setup", activated: "b-member",
-};
 
 const SVG = (d: string, size = 16): Markup => html`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d.split("|").map((p) => html`<path d="${p}"/>`)}</svg>`;
 const I = {
@@ -221,7 +185,7 @@ function settingsSection(hub: Hub): Markup {
   </section></div>`;
 }
 
-export type PartnershipInput = { hub: Hub; academy: AcademyData; media: MediaData; sms: boolean };
+export type PartnershipInput = { hub: Hub; academy: AcademyData; media: MediaData; sms: boolean; label: "Member" | "Distributor" };
 
 /** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing tab. */
 export function partnershipContent(v: PartnershipInput): Markup {
@@ -232,7 +196,7 @@ export function partnershipContent(v: PartnershipInput): Markup {
   return html`<div class="pd md-plain phq" data-md-page="partnership">
   <div class="ph-head"><div>
     <div class="ph-eyebrow">Partnership Program</div>
-    <h1 class="ph-title">Partner HQ</h1>
+    <h1 class="ph-title">Partner HQ <span class="ph-label ph-label-${v.label === "Distributor" ? "dist" : "member"}" data-phq="label">${v.label}</span></h1>
     <div class="ph-sub">Grow your team, guide your members, and climb the partner ranks. Everything you need to build your Santé business in one place.</div>
   </div></div>
   ${rankHero(v.hub)}

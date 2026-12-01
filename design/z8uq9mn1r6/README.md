@@ -26,6 +26,10 @@ No basket, no price, no ordering button anywhere on the member pages. The only a
 - New, small CSS only: `member/css/education.css` (CTA card, chips, article layout, dark rules) and `dash/css/education.css` (block editor, filters, plus the pr-combo rules re-scoped to `#view-edu`). Everything else is the existing CSS.
 - Photos are the store's existing category images, as sample covers only.
 
+## Menu alignment (fix round, 2026-12-01)
+- Member pages follow today's rulings (MEMBER-MENU-FINAL, MEMBER-MENU-NO-EARN, REMOVE-MEMBERSHIP-MENU, REMOVE-HELP-MENU): top bar and phone bar show Home, Products (current), My Purchases, Partnership. No Membership, Help, More, Training, Media Library or Affiliate Hub in any menu. The name dropdown keeps Santé App Order Log, Account Settings, Help Center, the Light/Dark switch, then Privacy Policy and Terms at the end, then Logout. Focus ring light blue (no gold) in light and dark.
+- Owner pages: sidebar, phone bar and More sheet copied from `apps/dash/public/index.html` on origin/main (Overview, Orders, Products, Inbox, SMS Marketing, Contacts, Training, Media Library, Prospect List, Settings, Billing; More sheet with the same groups), with "Product education" added as the one new item. All gated items are drawn visible, as an owner with every feature on would see them.
+
 ## Content model proposal (backend, for the Supervisor to decide)
 New site-scoped model, e.g. `ProductArticle` (every query filtered by site; owner CRUD in the subscriber dash only, never HQ; members read-only):
 - `site` (FK), `product` (FK to the site's catalog product; many articles per product allowed), `title` (max 120), `summary` (max 200), `cover` (image, JPEG/PNG/WebP up to 2 MB, same upload path as notice pictures), `body` (ordered list of blocks `{type: heading|text|image, text|asset, alt, caption}`, validated; plain text only, no raw HTML), `status` (draft|published), `sort_order` (int, 1 first), `created_at`, `updated_at`.
@@ -40,4 +44,4 @@ New site-scoped model, e.g. `ProductArticle` (every query filtered by site; owne
 - Screenshots of phone pages put the fixed bottom navigation at the end of the page (screenshot-only tweak); live it is fixed to the screen.
 
 ## Screenshots
-`shots/NN-name-{desktop,phone}-{light,dark}.png`, plus `05` (product dropdown open) and `06` (category chip filter on phone).
+`shots/NN-name-{desktop,phone}-{light,dark}.png`, plus `05` (product dropdown open), `06` (category chip filter on phone), `07` (member name dropdown open, light and dark, shows the legal links) and `08` (owner More sheet on phone, viewport only). Phone shots are real iPhone X emulation (playwright-core, Chrome channel, 2x), desktop 1280.

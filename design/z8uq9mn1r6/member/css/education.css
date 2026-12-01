@@ -113,3 +113,13 @@ html[data-theme="dark"] .pe-toc h3 { color: #98A8A0; }
 @media (max-width: 640px) { .pe-cta .md-app-btn { min-width: 0; } }
 .pe-cta-tx { flex: 1 1 220px; }
 @media (max-width: 640px) { .pe-cta-tx { flex: 1 1 0; } }
+
+/* Menu as ruled by Coach Ed (2026-12-01), drawn with the existing classes: the bottom bar has four destinations (Home, Products, My Purchases, Partnership), the name dropdown ends with small legal links
+   (the same look as the legal links of the removed More menu: .pdn-legal / .mbn-legal). */
+@media (max-width: 1024px) { .mbn-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pdn-dd-legal { margin: 6px 0 0; padding: 6px 16px 0; list-style: none; border-top: 1px solid var(--border, #E2E8F0); display: flex; flex-wrap: wrap; gap: 0 16px; }
+.pdn-dd-legal a { display: inline-flex; align-items: center; min-height: 40px; font-size: 14px; font-weight: 500; color: #667085; text-decoration: none; }
+.pdn-dd-legal a:hover { text-decoration: underline; }
+html[data-theme="dark"] .pdn-dd-legal a { color: #98A8A0; }
+/* "My Purchases" must not be cut to "My Purcha..." at 375: let the four labels fit on one line, slightly smaller. */
+@media (max-width: 1024px) { .mbn-label { font-size: 11px; letter-spacing: 0; text-overflow: clip; overflow: visible; white-space: nowrap; } .mbn-item { padding-left: 2px; padding-right: 2px; } }

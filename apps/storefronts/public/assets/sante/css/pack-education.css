@@ -18,7 +18,7 @@
 
 /* Category chips (the store's own four categories); each is a link to ?category= */
 .pe-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
-.pe-chip { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid #C9D3CD; border-radius: 999px; background: #fff; color: #35453D; font: 600 15px 'Open Sans', system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.pe-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid #C9D3CD; border-radius: 999px; background: #fff; color: #35453D; font: 600 15px 'Open Sans', system-ui, sans-serif; text-decoration: none; cursor: pointer; }
 .pe-chip:hover { background: #F2F7F4; }
 .pe-chip[aria-current="true"] { background: #007A3D; border-color: #007A3D; color: #fff; }
 .pe-chip:focus-visible { outline: 3px solid #6C8CFF; outline-offset: 2px; }
@@ -104,3 +104,8 @@ html[data-theme="dark"] .pe-toc h3 { color: #98A8A0; }
 @media (max-width: 640px) { .pe-cta .md-app-btn { min-width: 0; } }
 .pe-cta-tx { flex: 1 1 220px; }
 @media (max-width: 640px) { .pe-cta-tx { flex: 1 1 0; } }
+
+/* Desktop side panel "On this page" (hidden under 960 px by design): its links are tap targets of at least 44 px */
+@media (min-width: 960px) { .pe-toc a { display: inline-flex; align-items: center; min-height: 44px; } .pe-toc li { margin: 0; } }
+/* Phone: the side CTA text may shrink and wrap inside the box (it was a no-shrink block as wide as its longest line, 40 px past a 320 px screen) */
+@media (max-width: 959px) { .pe-aside .pe-cta-tx { flex: 1 1 160px; min-width: 0; max-width: 100%; } }

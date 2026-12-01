@@ -55,3 +55,14 @@ body.dash-app :is(#view-edu, #view-edu-edit) .pr-combo-opt.is-disabled { backgro
 #view-edu-edit .pe-prev figure img { display: block; max-width: 100%; width: 480px; height: auto; border-radius: 10px; border: 1px solid var(--card-line); }
 #view-edu-edit .pe-prev figcaption { margin-top: 6px; color: var(--meta); font-size: 14px; }
 #view-edu-edit .pe-prev .pe-prev-note { color: var(--meta); font-size: 14px; }
+
+/* Phone width: every tap target in these two views is at least 44 x 44 (Coach Ed, 2026-12-01: the dashboard is mobile intuitive). Scoped here, so .no-btn elsewhere is untouched. */
+@media (max-width: 640px) {
+  :is(#view-edu, #view-edu-edit) .pr-combo-input { align-self: stretch; min-height: 44px; }
+  #view-edu .tr-row-actions { flex-wrap: wrap; gap: 8px; }
+  #view-edu .tr-row-actions .no-btn { min-height: 44px; padding-left: 10px; padding-right: 10px; flex: 1 1 0; min-width: 64px; }
+  #view-edu .tr-row-actions button.no-btn[aria-label] { flex: 0 0 44px; width: 44px; min-width: 44px; padding: 0; display: inline-grid; place-items: center; }
+  :is(#view-edu, #view-edu-edit) .pe-ib { width: 44px; height: 44px; }
+  :is(#view-edu, #view-edu-edit) .pe-add .no-btn { min-height: 44px; }
+  #view-edu-edit .tr-actions .no-btn { min-height: 44px; }
+}

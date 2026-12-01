@@ -112,7 +112,7 @@ const VERSIONS: Record<string, string> = {
   "img/blog_3.webp": "cc22ea9b",
   "css/pack-media.css": "a7cf958f", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "95507fb6", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
-  "css/pack-partnership.css": "70a6e4be", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
+  "css/pack-partnership.css": "300cb85a", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
   "js/pack-partnership.js": "a884aba2", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/chat-widget.css": "ff4f5d87", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)

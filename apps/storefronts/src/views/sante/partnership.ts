@@ -55,7 +55,7 @@ function rankHero(hub: Hub): Markup {
     <div class="rr-step ${t.state}">
       <span class="rr-dot">${t.state === "done" ? SVG(I.check, 12) : t.state === "current" ? r.count : t.threshold}</span>
       <span class="rr-lbl">${t.name}</span>
-      <span class="rr-req">${t.threshold === 0 ? "Start" : `${t.threshold} Partner${t.threshold === 1 ? "" : "s"}`}</span>
+      <span class="rr-req">${t.threshold === 0 ? "Start" : html`${t.threshold}<span class="rr-w"> Partner${t.threshold === 1 ? "" : "s"}</span>`}</span>
     </div>`)}</div></div>
 </section>`;
 }

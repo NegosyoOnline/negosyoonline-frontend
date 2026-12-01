@@ -52,7 +52,7 @@ html[data-theme="dark"] .phq .ph-label-dist { background: #2E7D4F; color: #fff; 
 .phq .rr-lbl { font-size: 13px; color: #E4F1E8; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phq .rr-step.current .rr-lbl, .phq .rr-step.done .rr-lbl { color: #fff; }
 .phq .rr-req { font-size: 12px; color: #B9D8C3; }
-@media (max-width: 560px) { .phq .rank-hero { padding: 18px 14px; } .phq .rr-lbl { font-size: 11px; } .phq .rr-req { font-size: 10px; } .phq .rank-name { font-size: 24px; } }
+@media (max-width: 560px) { .phq .rank-hero { padding: 18px 10px; } .phq .rr-lbl { font-size: 10px; overflow: visible; text-overflow: clip; } .phq .rr-req { font-size: 11px; } .phq .rr-w { display: none; } .phq .rank-name { font-size: 24px; } }
 
 /* tabs */
 .phq .sec-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }

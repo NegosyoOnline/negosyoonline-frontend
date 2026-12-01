@@ -38,6 +38,7 @@
 .ml-root .ml-row-body { margin: 0 0 6px; font-size: 15px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; white-space: pre-line; max-height: 4.5em; overflow: hidden; }
 .ml-root .ml-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ml-root .ml-row-actions .no-btn { min-height: 38px; }
+@media (max-width: 899.98px) { .ml-root .ml-row-actions .no-btn { min-height: 44px; } } /* DASH-BTN-44 */
 @media (max-width: 640px) {
   .ml-root .ml-card { padding: 18px 16px; }
   .ml-root .ml-actions .no-btn { width: 100%; }

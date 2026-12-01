@@ -49,7 +49,6 @@ function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, statu
     else if (m === "GET" && pathOnly === BASE + "status/") a = { status: 200, body: s.status };
     else if (m === "GET" && pathOnly === BASE + "groups/") a = { status: 200, body: s.groups };
     else if (m === "POST" && pathOnly === BASE + "groups/") a = s.gpost || { status: 201, body: { id: "g3", name: body.name, count: 0 } };
-    else if (m === "PATCH" && pathOnly.endsWith("/auto-fill/")) a = s.auto || { status: 200, body: { id: pathOnly.split("/")[5], auto_fill: body.auto_fill } };
     else if (m === "PATCH" && pathOnly.startsWith(BASE + "groups/")) a = { status: 200, body: { id: "g1", name: body.name, count: 2 } };
     else if (m === "DELETE" && pathOnly.startsWith(BASE + "groups/")) a = { status: 204, body: undefined };
     else if (m === "GET" && pathOnly === BASE && s.listErr) a = s.listErr;
@@ -518,145 +517,129 @@ test("INBOX-FIX-9 F6: on a phone the groups pane is one continuous card (no tint
   assert.equal(tops.length, 2);
 });
 
-/* ---------- AUTO-GROUPS (z8uq9mn889) ---------- */
+/* ---------- BUILT-IN GROUPS (z8uq9mn889, AUTO-GROUPS-BUILTIN) ---------- */
 
-const AG = [
-  { id: "g1", name: "Regulars", count: 2, auto_fill: "", auto_fill_label: "" },
-  { id: "g2", name: "Distributors", count: 3, auto_fill: "distributor", auto_fill_label: "Distributors" },
+const BG = [
+  { id: "b1", name: "Members", count: 7, builtin: true },
+  { id: "b2", name: "Distributors", count: 3, builtin: true },
+  { id: "b3", name: "Executive Directors", count: 2, builtin: true },
+  { id: "b4", name: "Diamond EDs", count: 1, builtin: true },
+  { id: "g1", name: "Regulars", count: 2, builtin: false },
+  { id: "g2", name: "VIP", count: 0, builtin: false },
 ];
-const AROWS = [row("c1", "Ana", "Reyes", "0917 *** 1234", [{ id: "g1", name: "Regulars" }, { id: "g2", name: "Distributors" }])];
+const BROWS = [row("c1", "Ana", "Reyes", "0917 *** 1234", [{ id: "g1", name: "Regulars" }, { id: "b2", name: "Distributors" }])];
 const moreBtn = (d, name) => d.buttons(d.root()).find((b) => b.getAttribute("aria-label") === "Options for " + name);
 const menuItem = (d, label) => d.root().all((n) => n.classList.contains("ct-menu-item") && n.textContent.startsWith(label))[0];
-const pickAuto = async (d, label) => {
-  const box = d.slot().all((n) => n.classList.contains("ct-combo-box"))[0];
-  await d.click(box);
-  const opt = d.slot().all((n) => n.classList.contains("ct-combo-opt") && n.textContent === label)[0];
-  await d.click(opt);
-};
-const AUTO_MENU = "Auto-fill from\u2026";
+const sideLis = (d) => d.$("ct-side").all((n) => n.tagName === "LI");
+const sideKind = (li) => (li.classList.contains("ct-side-divider") ? "|" : li.all((n) => n.classList.contains("ct-side-name"))[0].textContent);
 
-test("auto-groups: switch off (no auto_fill on the groups) shows nothing new: no menu, chip, note or Auto tag", async () => {
+test("builtin groups: switch off (no builtin key) is as before: no menu, no divider, no note", async () => {
   const d = boot();
   await d.open();
   assert.ok(!d.buttons(d.root()).some((b) => /^Options for/.test(b.getAttribute("aria-label") || "")));
+  assert.equal(d.$("ct-side").all((n) => n.classList.contains("ct-side-divider")).length, 0);
   assert.ok(!d.root().textContent.includes("Auto-fill"));
+  await d.click(sideBtn(d, "Regulars"));
+  assert.ok(d.$("ct-gbar").hidden && !d.$("ct-plus").hidden);
+  assert.ok(d.press(d.$("ct-side-foot"), "Rename") && d.press(d.$("ct-side-foot"), "Delete"));
+});
+
+test("builtin groups: All Contacts, the four in funnel order, a divider, then the owner's own", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  await d.open();
+  assert.deepEqual(sideLis(d).map(sideKind), ["All Contacts", "Members", "Distributors", "Executive Directors", "Diamond EDs", "|", "Regulars", "VIP"]);
+  const divider = sideLis(d).find((li) => li.classList.contains("ct-side-divider"));
+  assert.equal(divider.getAttribute("role"), "separator");
+});
+
+test("builtin groups: the API order is kept but built-ins are always put first", async () => {
+  const mixed = [BG[4], BG[1], BG[0], BG[5], BG[2], BG[3]];
+  const d = boot({ groups: mixed, rows: BROWS });
+  await d.open();
+  assert.deepEqual(sideLis(d).map(sideKind), ["All Contacts", "Distributors", "Members", "Executive Directors", "Diamond EDs", "|", "Regulars", "VIP"]);
+});
+
+test("builtin groups: only built-ins and no owner groups still ends in the divider", async () => {
+  const d = boot({ groups: BG.slice(0, 4), rows: BROWS });
+  await d.open();
+  assert.deepEqual(sideLis(d).map(sideKind), ["All Contacts", "Members", "Distributors", "Executive Directors", "Diamond EDs", "|"]);
+});
+
+test("builtin groups: a built-in shows name and count only: no chip, no ... menu; the owner's groups keep the menu", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  await d.open();
+  for (const name of ["Members", "Distributors", "Executive Directors", "Diamond EDs"]) {
+    assert.ok(!moreBtn(d, name), name + " has no menu");
+    const b = sideBtn(d, name);
+    assert.deepEqual(b.children.map((x) => x.classList.contains("ct-side-name") || x.classList.contains("ct-side-count")), [true, true]);
+  }
+  assert.equal(byClass(d, "chip").length, 0);
+  assert.deepEqual(sideBtn(d, "Members").children.map((x) => x.textContent), ["Members", "7"]);
+  assert.ok(moreBtn(d, "Regulars") && moreBtn(d, "VIP"));
+  await d.click(moreBtn(d, "Regulars"));
+  assert.deepEqual(d.root().all((n) => n.classList.contains("ct-menu-item")).map((n) => n.textContent), ["Rename", "Delete group"]);
+});
+
+test("builtin groups: no Auto-fill text anywhere in the rendered page, even on a built-in's page and the edit sheet", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567" };
+  await d.open();
+  await d.click(sideBtn(d, "Members"));
+  assert.ok(!/auto-?fill|turn off/i.test(d.root().textContent));
   await d.click(openBtn(d, "Ana Reyes"));
   await d.click(d.press(d.$("ct-detail"), "Edit"));
-  assert.ok(!d.$("ct-detail").textContent.includes("Auto"));
+  assert.ok(!/auto/i.test(d.$("ct-detail").textContent));
+  assert.ok(!/auto-?fill/i.test(read("contacts.js").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")), "no Auto-fill string left in the script");
 });
 
-test("auto-groups: each group row has a ... menu with Auto-fill from...; a linked group shows the chip", async () => {
-  const d = boot({ groups: AG, rows: AROWS });
-  await d.open();
-  const more = moreBtn(d, "Regulars");
-  assert.equal(more.textContent, "\u2026");
-  assert.ok(!moreBtn(d, "All Contacts"));
-  await d.click(more);
-  assert.ok(menuItem(d, AUTO_MENU));
-  assert.deepEqual(byClass(d, "ct-auto-chip").map((c) => c.textContent), ["Auto-fill: Distributors"]);
-  assert.ok(sideBtn(d, "Regulars") && !sideBtn(d, "Regulars").textContent.includes("Auto-fill"));
-});
-
-test("auto-groups: the sheet lists Off and the four statuses in the house dropdown, confirms in words, then PATCHes", async () => {
-  const d = boot({ groups: AG, rows: AROWS });
-  await d.open();
-  await d.click(moreBtn(d, "Regulars"));
-  await d.click(menuItem(d, AUTO_MENU));
-  const sheet = d.slot();
-  assert.equal(sheet.all((n) => n.classList.contains("ct-sheet")).length, 1);
-  const sel = d.$("ct-autofill");
-  assert.equal(sel.tagName, "SELECT");
-  assert.deepEqual(sel.children.map((o) => o.textContent), ["Off", "Members", "Distributors", "Executive Directors", "Diamond ED"]);
-  assert.equal(sheet.all((n) => n.classList.contains("ct-combo-input")).length, 1, "house dropdown, not a native select");
-  assert.ok(d.press(sheet, "Save").disabled, "nothing to save before a change");
-  await pickAuto(d, "Executive Directors");
-  assert.ok(sheet.textContent.includes("This group will fill itself with your Santé Executive Directors. You won't be able to add or remove people in it by hand."));
-  assert.ok(!d.calls.some((c) => c.method === "PATCH"), "nothing is sent before the owner confirms");
-  await d.click(d.press(sheet, "Turn on Auto-fill"));
-  const p = d.calls.find((c) => c.method === "PATCH");
-  assert.equal(p.path, BASE + "groups/g1/auto-fill/"); assert.deepEqual(p.body, { auto_fill: "executive_director" });
-  assert.equal(d.slot().children.length, 0, "sheet closed");
-  assert.equal(d.list().filter((c) => c === "GET " + BASE + "groups/").length, 2, "groups read again");
-});
-
-test("auto-groups: turning Off sends an empty auto_fill and says the people stay", async () => {
-  const d = boot({ groups: AG, rows: AROWS });
-  await d.open();
-  await d.click(moreBtn(d, "Distributors"));
-  await d.click(menuItem(d, AUTO_MENU));
-  assert.equal(d.$("ct-autofill").value, "distributor");
-  await pickAuto(d, "Off");
-  assert.ok(d.slot().textContent.includes("The people in it now stay"));
-  await d.click(d.press(d.slot(), "Turn off Auto-fill"));
-  const p = d.calls.find((c) => c.method === "PATCH");
-  assert.equal(p.path, BASE + "groups/g2/auto-fill/"); assert.deepEqual(p.body, { auto_fill: "" });
-});
-
-test("auto-groups: a 409 (status taken) shows the API's message in the sheet and keeps it open", async () => {
-  const d = boot({ groups: AG, rows: AROWS });
-  d.s.auto = err(409, "auto_fill_taken", "Distributors already fills <b>Regulars</b>. Turn that off first.", { group: ["g2"] });
-  await d.open();
-  await d.click(moreBtn(d, "Regulars"));
-  await d.click(menuItem(d, AUTO_MENU));
-  await pickAuto(d, "Distributors");
-  await d.click(d.press(d.slot(), "Turn on Auto-fill"));
-  assert.ok(d.slot().textContent.includes("Distributors already fills <b>Regulars</b>. Turn that off first."));
-  assert.ok(!d.press(d.slot(), "Turn on Auto-fill").disabled, "can try again");
-});
-
-test("auto-groups: a linked group's page has the note, no add button, and Delete says Turn off Auto-fill first.", async () => {
-  const d = boot({ groups: AG, rows: AROWS });
+test("builtin groups: a built-in's page has the note, no add button, no Rename or Delete", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
   await d.open();
   const plus = d.$("ct-plus");
   await d.click(sideBtn(d, "Regulars"));
-  assert.ok(!plus.hidden && d.$("ct-gbar").hidden, "a normal group is as before");
+  assert.ok(!plus.hidden && d.$("ct-gbar").hidden, "an owner group is as before");
+  assert.ok(d.press(d.$("ct-side-foot"), "Rename") && d.press(d.$("ct-side-foot"), "Delete"));
   await d.click(sideBtn(d, "Distributors"));
-  assert.ok(d.$("ct-gbar").textContent.includes("Fills itself from your Santé Distributors."));
+  assert.ok(d.$("ct-gbar").textContent.includes("Fills itself from your Santé members."));
   assert.ok(!d.$("ct-gbar").hidden && plus.hidden, "Add is hidden");
-  assert.ok(d.$("ct-side-foot").textContent.includes("Turn off Auto-fill first."));
-  await d.click(d.buttons(d.root()).find((b) => b.getAttribute("aria-label") === "Delete Distributors"));
-  assert.equal(d.slot().children.length, 0, "no delete sheet");
-  assert.ok(!d.calls.some((c) => c.method === "DELETE"));
-  await d.click(moreBtn(d, "Distributors"));
-  assert.ok(menuItem(d, "Delete group").textContent.includes("Turn off Auto-fill first."));
-  await d.click(menuItem(d, "Delete group"));
-  assert.equal(d.slot().children.length, 0);
+  assert.ok(!d.press(d.$("ct-side-foot"), "Rename") && !d.press(d.$("ct-side-foot"), "Delete"));
+  assert.ok(!d.calls.some((c) => c.method === "DELETE" || c.method === "PATCH"));
   await d.click(sideBtn(d, "All Contacts"));
   assert.ok(!plus.hidden && d.$("ct-gbar").hidden);
 });
 
-test("auto-groups: no hand-add or upload into a linked group", async () => {
-  const d = boot({ groups: AG, rows: AROWS });
+test("builtin groups: no hand-add or upload into a built-in group", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
   await d.open();
   await d.click(d.$("ct-plus"));
-  assert.deepEqual(d.$("ct-agroup").children.map((o) => o.textContent), ["No group", "Regulars"]);
+  assert.deepEqual(d.$("ct-agroup").children.map((o) => o.textContent), ["No group", "Regulars", "VIP"]);
   await d.click(d.press(d.slot(), "Cancel"));
   await d.click(d.root().all((n) => n.getAttribute("data-tab") === "upload")[0]);
-  assert.deepEqual(d.$("ct-ugroup").children.map((o) => o.textContent), ["No group", "Regulars"]);
+  assert.deepEqual(d.$("ct-ugroup").children.map((o) => o.textContent), ["No group", "Regulars", "VIP"]);
 });
 
-test("auto-groups: the edit sheet shows a linked group as a locked Auto chip with no checkbox, and keeps it in the save", async () => {
-  const d = boot({ groups: AG, rows: AROWS });
-  d.s.detail = { ...AROWS[0], mobile: "09171234567" };
+test("builtin groups: the edit sheet shows a built-in membership as a locked chip with no checkbox, and keeps it in the save", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567" };
   await d.open();
   await d.click(openBtn(d, "Ana Reyes"));
   await d.click(d.press(d.$("ct-detail"), "Edit"));
   const det = d.$("ct-detail");
   const boxes = det.all((n) => n.tagName === "INPUT" && n.getAttribute("type") === "checkbox");
-  assert.equal(boxes.length, 1, "only the hand-made group has a checkbox");
+  assert.equal(boxes.length, 2, "only the owner's groups have a checkbox");
   const locked = det.all((n) => n.classList.contains("ct-locked"))[0];
-  assert.ok(locked.textContent.includes("Distributors") && locked.textContent.includes("Auto"));
+  assert.equal(locked.textContent, "Distributors");
   boxes[0].checked = false;
   await d.click(d.press(det, "Save contact"));
-  assert.deepEqual(d.calls.find((c) => c.method === "PATCH" && c.path === BASE + "c1/").body, { groups: ["g2"] }, "the linked group stays in the list sent");
+  assert.deepEqual(d.calls.find((c) => c.method === "PATCH" && c.path === BASE + "c1/").body, { groups: ["b2"] }, "the built-in group stays in the list sent");
 });
 
-test("auto-groups: an auto_group 400 shows its message on edit, add and delete of a contact", async () => {
+test("builtin groups: an auto_group 400 shows the API's message on edit, add and delete of a contact", async () => {
   const msg = "Distributors fills itself from your Santé members. You can't add or remove people here.";
-  const d = boot({ groups: AG, rows: AROWS });
-  d.s.detail = { ...AROWS[0], mobile: "09171234567" };
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567" };
   d.s.patch = err(400, "auto_group", msg);
-  d.s.post = d.s.patch; d.s.del = { status: 400, body: { error: "auto_group", message: "Turn off Auto-fill first." } };
+  d.s.post = d.s.patch; d.s.del = { status: 400, body: { error: "auto_group", message: "This person is one of your Santé members, so the contact can't be deleted here." } };
   await d.open();
   await d.click(openBtn(d, "Ana Reyes"));
   await d.click(d.press(d.$("ct-detail"), "Edit"));
@@ -666,7 +649,7 @@ test("auto-groups: an auto_group 400 shows its message on edit, add and delete o
   await d.click(d.press(d.$("ct-detail"), "Cancel"));
   await d.click(d.buttons(d.$("ct-detail")).find((b) => b.getAttribute("aria-label") === "Delete Ana Reyes"));
   await d.click(d.press(d.slot(), "Delete contact"));
-  assert.ok(d.slot().textContent.includes("Turn off Auto-fill first."));
+  assert.ok(d.slot().textContent.includes("can't be deleted here"));
   await d.click(d.press(d.slot(), "Cancel"));
   await d.click(d.$("ct-plus"));
   d.$("ct-first").value = "Lito"; d.$("ct-mobile").value = "0917 111 2222";
@@ -674,17 +657,20 @@ test("auto-groups: an auto_group 400 shows its message on edit, add and delete o
   assert.ok(d.slot().textContent.includes(msg));
 });
 
-test("auto-groups: pure helpers and the look rules (light-blue focus, bottom sheet on a phone, scoped, no sideways scroll)", () => {
+test("builtin groups: pure helpers, the phone layout (44px taps, no sideways scroll) and the look rules", () => {
   const U = boot().window.NOContacts.util;
-  assert.equal(U.autoOn({ auto_fill: "member" }), true);
-  assert.equal(U.autoOn({ auto_fill: "" }), false);
-  assert.equal(U.autoOn({}), false);
-  assert.equal(U.autoLabel({ auto_fill: "diamond_ed", auto_fill_label: "Diamond ED" }), "Diamond ED");
-  assert.equal(U.autoLabel({ auto_fill: "executive_director" }), "Executive Directors");
-  assert.equal(U.autoKnown([{ id: 1 }]), false);
-  assert.equal(U.autoKnown([{ id: 1, auto_fill: "" }]), true);
+  assert.equal(U.builtin({ builtin: true }), true);
+  assert.equal(U.builtin({ builtin: false }), false);
+  assert.equal(U.builtin({}), false);
+  assert.equal(U.builtinKnown([{ id: 1 }]), false);
+  assert.equal(U.builtinKnown([{ id: 1, builtin: false }]), true);
+  assert.deepEqual(J(U.ordered([{ id: "a" }, { id: "b", builtin: true }, { id: "c", builtin: true }]).map((g) => g.id)), ["b", "c", "a"]);
   assert.equal(U.autoCode({ data: { error: "auto_group" } }), "auto_group");
   assert.equal(U.autoCode({ data: { code: "auto_group" } }), "auto_group");
+  assert.ok(/max-width: 899\.98px\) \{[^}]*\.ct-side-btn \{ min-height: 44px; \}/.test(CSS), "phone: group rows are 44px taps");
+  assert.ok(/\.ct-more \{ width: 44px; min-width: 44px; min-height: 44px; \}/.test(CSS));
+  assert.ok(/\.ct-side-divider \{[^}]*height: 1px/.test(CSS));
+  assert.ok(!/ct-auto|ct-side-main/.test(CSS) && !/ct-auto|Auto-fill/.test(read("contacts.js")));
   assert.ok(/\.ct-overlay\.ct-sheet \{[^}]*place-items: end stretch/.test(CSS) && /\.ct-overlay\.ct-sheet \.ct-dialog \{[^}]*border-radius: 16px 16px 0 0/.test(CSS));
   assert.ok(/\.ct-more:focus-visible \{[^}]*var\(--link/.test(CSS) && /\.ct-menu-item:focus-visible \{[^}]*var\(--link/.test(CSS));
   assert.ok(!/#d4af37|var\(--focus\)/i.test(CSS) && !/overflow-x:\s*(scroll|auto)/.test(CSS));

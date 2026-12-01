@@ -79,5 +79,10 @@
   .ds-root .ds-table td[data-label]:not([data-label=""])::before { content: attr(data-label) ": "; color: var(--meta); font-size: 14px; }
   .ds-root .ds-table .ds-c-state::before { display: none; }
   .ds-root .ds-table .ds-c-who { padding-bottom: 6px; }
-  .ds-root .ds-table .ds-c-type, .ds-root .ds-table .ds-c-state { display: inline-block; margin: 0 8px 4px 0; }
+  /* a block per distributor: the name, then the Type and Status chips side by side, then the mobile and the date */
+  .ds-root .ds-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+  .ds-root .ds-table td { flex: 0 0 100%; }
+  .ds-root .ds-table .ds-c-type, .ds-root .ds-table .ds-c-state { flex: 0 0 auto; padding: 2px 0 6px; }
+  .ds-root .ds-table .ds-c-type { order: 1; } .ds-root .ds-table .ds-c-state { order: 2; }
+  .ds-root .ds-table .ds-c-mobile { order: 3; } .ds-root .ds-table .ds-c-when { order: 4; }
 }

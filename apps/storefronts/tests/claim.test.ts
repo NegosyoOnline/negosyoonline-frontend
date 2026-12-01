@@ -172,3 +172,22 @@ test("a foreign-origin post is forbidden and the claim calls hit their own route
   assert.equal(seenUrls[0], "http://api.test/storefront/v1/member/claim/verify/");
   assert.equal(await memberClaimAvailable({ host: "h", visitor_ip: "" }, { env, fetchImpl: (() => Promise.resolve(Response.json({ error: {} }, { status: 404 }))) as never }), false);
 });
+
+test("Home: a distributor without a package order sees the membership card alone; members and distributors with an order are unchanged", () => {
+  const base = { first_name: "Ana", registration: null, products: null, notices: html`` };
+  const none = { state: "ok" as const, cards: [] };
+  const d = homeBody({ ...base, orders: none, membership_type: "distributor" }).value;
+  assert.doesNotMatch(d, /id="mh-order"|No package order yet|not available right now|Member ID/);
+  assert.match(d, /id="mh-member"/);
+  assert.match(d, /data-membership-type="distributor">Distributor</);
+  assert.match(d, /No renewal fees/);
+  const m = homeBody({ ...base, orders: none, membership_type: "member" }).value;
+  assert.match(m, /id="mh-order"[^]*No package order yet/);
+  assert.match(m, /not available right now/);
+  const card = { order_number: "SP-1", created_at: "2026-11-17T02:00:00Z", total_text: "1,488.00", total_centavos: 148800, payment_status: "verified", payment_label: "Bank transfer", chip_label: "Delivered", chip_class: "", problem: false, problem_line: "", awaiting_payment: false, under_review: false,
+    steps: [1, 2, 3, 4].map((n) => ({ num: n, label: "s", state: "done", date: "2026-11-17" })), courier: "", tracking: "", note: "", shipping_label: "FREE", headline: "Pack", item_count: 1, item_lines: [{ qty: 1, name: "Membership Package" }],
+    address: "x", receiver_name: "Ana", receiver_mobile: "+639171234567", membership: { label: "Registered", line: "", tone: "ok", registered: true, sante_member_id: "SF-1", act: false } };
+  const w = homeBody({ ...base, orders: { state: "ok", cards: [card] } as never, membership_type: "distributor" }).value;
+  assert.match(w, /id="mh-order"/);
+  assert.doesNotMatch(w, /grid-template-columns/);
+});

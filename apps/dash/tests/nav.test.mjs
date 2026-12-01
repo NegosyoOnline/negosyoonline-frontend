@@ -196,7 +196,7 @@ test("the first route waits for DOMContentLoaded while the document is loading, 
    Site Type only). The pages below are out of ROUTES and out of every menu, tab row, sheet and quick-link list. */
 const HIDDEN = ["/orders/new/", "/storefront/", "/media-library/", "/earnings/", "/people/", "/usage/", "/subscription/", "/referral/",
   "/settings/plans/", "/settings/shipping/", "/settings/automation/", "/settings/notification/"];
-const KEPT = ["/", "/orders/", "/products/", "/account/", "/help/", "/settings/business/", "/settings/billing/", "/settings/payments/", "/training/", "/training/course/", "/training/live/", "/media/", "/prospect-list/"];
+const KEPT = ["/", "/orders/", "/products/", "/account/", "/help/", "/settings/business/", "/settings/billing/", "/settings/payments/", "/training/", "/training/course/", "/training/live/", "/media/", "/prospect-list/", "/distributors/"];
 const DASHJS = fs.readFileSync(new URL("../public/assets/js/dashboard.js", import.meta.url), "utf8");
 const ROUTES_SRC = DASHJS.slice(DASHJS.indexOf("var ROUTES = {"), DASHJS.indexOf("};", DASHJS.indexOf("var ROUTES = {")));
 
@@ -228,7 +228,7 @@ test("no link in the page and no quick link reaches a hidden page", () => {
   for (const h of HIDDEN) assert.ok(!hrefs.includes(h), h + " has no link in index.html");
   const quick = APP.slice(APP.indexOf("var QUICK_LINKS"), APP.indexOf("function quickSearch"));
   for (const h of HIDDEN) assert.ok(!quick.includes('"' + h + '"'), h + " is not a quick link");
-  assert.deepEqual(links(SIDEBAR).map((l) => l[1]), ["Overview", "Orders", "Products", "Inbox", "SMS Marketing", "Contacts", "Training", "Media Library", "Prospect List", "Settings", "Billing"]);
+  assert.deepEqual(links(SIDEBAR).map((l) => l[1]), ["Overview", "Orders", "Products", "Inbox", "SMS Marketing", "Contacts", "Training", "Media Library", "Prospect List", "Distributors", "Settings", "Billing"]);
   /* Contacts (z8uq9mj9rw): right after SMS Marketing (right after SMS Marketing); both links start hidden until contacts/status/ answers 200 with contacts true (contacts.js). */
   const hiddenContacts = [...HTML.matchAll(/<a\b[^>]*href="\/contacts\/"[^>]*>/g)].map((m) => m[0]);
   assert.equal(hiddenContacts.length, 2);

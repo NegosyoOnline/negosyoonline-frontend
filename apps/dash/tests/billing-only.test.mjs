@@ -46,7 +46,7 @@ function boot(pathname, { billingOnly }) {
   const nodes = {}, replaced = [], shown = [], reg = {};
   const node = (id) => (nodes[id] = nodes[id] || { id, hidden: false, textContent: "", style: {}, className: "", focus() {}, setAttribute() {}, removeAttribute() {}, appendChild() {}, addEventListener() {} });
   const el = (sel, extra = {}) => { const n = { hidden: false, textContent: "", className: "", style: {}, focus() {}, setAttribute() {}, removeAttribute() {}, addEventListener() {}, ...extra }; (reg[sel] = reg[sel] || []).push(n); return n; };
-  const OPS = ["side-overview", "side-orders", "side-products", "side-inbox", "side-training", "side-media", "side-settings"].map((id) => el("#side .side-nav > a:not([data-billing-only-nav])", { id }));
+  const OPS = ["side-overview", "side-orders", "side-products", "side-inbox", "side-training", "side-media", "side-edu", "side-settings"].map((id) => el("#side .side-nav > a:not([data-billing-only-nav])", { id }));
   const SEP = el("#side .side-nav > .side-sep-nav");
   const SIDE_BILLING = el("[data-billing-only-nav]", { id: "side-billing", hidden: true });
   const TAB_OPS = ["tab-overview", "tab-orders", "tab-products", "tab-more"].map((id) => el("#tabs > *:not([data-billing-only-nav])", { id }));
@@ -91,7 +91,7 @@ test("billing-only: only Billing in the sidebar and the phone tabs, no quick sea
 });
 
 test("billing-only: every operational address, and an unknown one, redirects to /settings/billing/ and ends on Billing", () => {
-  for (const path of ["/", "/orders/", "/orders/products/", "/products/", "/inbox/", "/training/", "/training/course/", "/media/", "/settings/business/", "/settings/payments/", "/settings/inbox/", "/settings/meta-pixel/", "/settings/notices/", "/settings/sms-gateway/", "/account/", "/help/", "/nowhere/"]) {
+  for (const path of ["/", "/orders/", "/orders/products/", "/products/", "/inbox/", "/training/", "/training/course/", "/media/", "/product-education/", "/product-education/edit/", "/settings/business/", "/settings/payments/", "/settings/inbox/", "/settings/meta-pixel/", "/settings/notices/", "/settings/sms-gateway/", "/account/", "/help/", "/nowhere/"]) {
     const p = boot(path, { billingOnly: true });
     assert.equal(p.location.pathname, "/settings/billing/", path + " lands on Billing");
     assert.ok(p.replaced.includes("/settings/billing/"), path + " rewrites the address bar");

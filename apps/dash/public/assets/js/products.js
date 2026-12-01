@@ -1988,6 +1988,7 @@
   }
 
   window.NOProducts = {
+    combo: combo, /* the house dropdown, also used by Product education (education.js) */
     util: { pesosToCentavos: pesosToCentavos, formatPeso: formatPeso, centavosToField: centavosToField, percentToRate: percentToRate,
       rateToPercent: rateToPercent, membersPrice: membersPrice, describeError: describeError, changes: changes, categoryLabel: categoryLabel,
       gaps: gaps, filterProducts: filterProducts, csvCell: csvCell, csvText: csvText, moveId: moveId,

@@ -747,14 +747,14 @@
     add(box, back, top, fields, add(h("div", "ct-actions"), edit, del));
   }
   /* Santé rank (z8uq9mn888): the owner changes a distributor's rank from the contact. The detail read carries sante_rank
-     ({invite_id, rank, rank_label, ranks}) or null; nothing shows for a contact that is no Santé distributor. The detail read is
-     audited on the server, so it is made once per contact per visit to the page. */
+     ({invite_id, rank, rank_label, ranks}) or null; nothing shows for a contact that is no Santé distributor. GET {id}/rank/ writes no audit
+     entry (the full detail read does), so selecting a contact never audits; it is read once per contact per visit. */
   function rankOf(c) { return S && S.ranks && c ? S.ranks[c.id] || null : null; }
   function loadRank(c) {
     if (!S || S.ranks[c.id] !== undefined) return;
     S.ranks[c.id] = null;
     var mine = run;
-    D.call("GET", base() + encodeURIComponent(c.id) + "/", null, true).then(function (res) {
+    D.call("GET", base() + encodeURIComponent(c.id) + "/rank/", null, true).then(function (res) {
       if (mine !== run || !S || !res.ok || !res.data) return;
       var r = res.data.sante_rank;
       S.ranks[c.id] = r && typeof r === "object" && Array.isArray(r.ranks) ? r : null;

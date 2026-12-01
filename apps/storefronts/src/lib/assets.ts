@@ -58,6 +58,17 @@ const VERSIONS: Record<string, string> = {
   "data/provinces.json": "1926a7f7",
   "data/city-mun.json": "06b39d0d",
   "data/barangays.json": "4f4439a8",
+  "css/pack-sms-base.css": "ca0cd226", // this storefront's own file: the dash tokens and shared pieces under .sms-app (distributor SMS Marketing, ClickUp z8uq9mn1rd)
+  "css/pack-sms.css": "56fe04ab", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
+  "css/pack-contacts.css": "7f70d89a", // this storefront's own file: the ported dash Contacts look (contacts.css)
+  "js/sms-dash.js": "e4560013", // this storefront's own file: the NODash the ported scripts call (proxy, toast)
+  "js/sms-compose.js": "ded86498", // ported from apps/dash inbox-sms.js: New SMS to a contact
+  "js/sms-bulk.js": "37474545", // ported from apps/dash inbox-bulk.js
+  "js/sms-schedule.js": "04b30973", // ported from apps/dash inbox-schedule.js
+  "js/sms-contacts.js": "3a188f14", // ported from apps/dash contacts.js
+  "js/sms-inbox.js": "590b5c89", // ported from apps/dash inbox.js, SMS Marketing mode only
+  "js/sms-boot.js": "bca888c2", // this storefront's own file: opens the screen the page carries
+  "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload
   // Member Home v3 corrections 1 (ClickUp z8uq9mgmjg): Coach Ed's four category photos (800px) and the brown parcel (400px, with alpha)
   "img/dash-category-barley-essentials.webp": "66454c47",
   "img/dash-category-daily-wellness.webp": "8dd1531f",

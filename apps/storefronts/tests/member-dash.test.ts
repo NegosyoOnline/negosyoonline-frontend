@@ -48,16 +48,12 @@ const home = async (replies: Record<string, Reply[]>, over: Partial<Dash> = {}) 
 
 /* ---- the menu and the name dropdown ---------------------------------------------------------------------------- */
 
-test("the bar lists Home, Products, My Purchases, Membership and Help, then the More menu (Earn with Santé), the bell and the name", async () => {
+test("the bar lists Home, Products and My Purchases (Partnership hidden until built), no More menu, then the bell and the name", async () => {
   const body = await (await home({ "member/me": [ME], "member/pack": [FREE], "member/notices": [ok({ notices: [] })] })).text();
   const nav = body.slice(body.indexOf('id="pdnLinks"'), body.indexOf("</ul>", body.indexOf('id="pdnLinks"')));
   const labels = [...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(labels, ["Home /dashboard/", "Products /products/", "My Purchases /dashboard/purchases/", "Membership /dashboard/membership/", "Help /dashboard/help/",
-    "Training /dashboard/training/", "Media Library /dashboard/media/", "Affiliate Hub /dashboard/affiliate/"]);
-  assert.match(nav, /data-pdn-earn-btn[^>]*>More/);
-  assert.match(nav, /aria-expanded="false" aria-controls="pdn-earn-list" data-pdn-earn-btn/);
-  assert.doesNotMatch(nav, /pdn-earn-btn[^>]*aria-haspopup|aria-haspopup[^>]*data-pdn-earn-btn/); // a disclosure, not an ARIA menu
-  assert.match(nav, /<ul class="pdn-pop pdn-earn-pop" id="pdn-earn-list"/);
+  assert.deepEqual(labels, ["Home /dashboard/", "Products /products/", "My Purchases /dashboard/purchases/"]);
+  assert.doesNotMatch(nav, /data-pdn-earn|More|Training|Media Library|Affiliate Hub|Partnership|Membership|Help/);
   assert.doesNotMatch(nav, /Orders|Dashboard<|Buy|Cart/);
   assert.match(nav, /<a href="\/dashboard\/"[^>]*aria-current="page"/);
   assert.ok(body.indexOf("data-pdn-bell-btn") > body.indexOf('id="pdnLinks"') && body.indexOf("data-pdn-user-btn") > body.indexOf("data-pdn-bell-btn"));
@@ -66,9 +62,10 @@ test("the bar lists Home, Products, My Purchases, Membership and Help, then the 
   assert.doesNotMatch(body, /pdnToggle|class="pdn-toggle"/); // no hamburger: the bottom navigation replaces it (corrections 2)
 });
 
-test("the name opens a dropdown: the Santé App Order Log, Account Settings, Help Center, Theme and Logout", async () => {
+test("the name opens a dropdown: the Santé App Order Log, Account Settings, Help Center, Theme, Logout and the legal links, but not My Purchases", async () => {
   const body = await (await home({ "member/me": [ME], "member/pack": [FREE], "member/notices": [ok({ notices: [] })] })).text();
   const pop = body.slice(body.indexOf("data-pdn-user-pop"), body.indexOf("</nav>"));
+  assert.doesNotMatch(pop, /My Purchases/);
   assert.match(pop, /<a href="\/dashboard\/orders\/">[^]*?<span>Sant\S+ App Order Log<\/span>/);
   assert.match(pop, /<a href="\/dashboard\/account\/">[^]*?<span>Account Settings<\/span>/);
   assert.match(pop, /<a href="\/dashboard\/help\/">[^]*?<span>Help Center<\/span>/);

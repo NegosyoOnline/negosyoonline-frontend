@@ -38,7 +38,7 @@ export const MEMBERSHIP_PATH = "/dashboard/membership/";
 export const HELP_PATH = "/dashboard/help/";
 export const SECTIONS: readonly Section[] = [
   { key: "home", label: "Home", path: "/dashboard/", built: true, menu: true },
-  { key: "products", label: "Products", path: "/products/", built: true, menu: true },
+  { key: "products", label: "Products", path: "/dashboard/products/", built: true, menu: true },
   { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: true },
   { key: "membership", label: "Membership", path: MEMBERSHIP_PATH, built: true, menu: true },
   { key: "help", label: "Help", path: HELP_PATH, built: true, menu: true },
@@ -167,7 +167,7 @@ const navIcon = (d: string): Markup => html`<span class="mbn-pill"><svg class="m
 export const BOTTOM_NAV: readonly { key: string; label: string; path: string; icon: string }[] = [
   { key: "home", label: "Home", path: HOME_PATH, icon: NAV_ICONS.home },
   { key: "purchases", label: "Orders", path: PURCHASES_PATH, icon: NAV_ICONS.orders },
-  { key: "products", label: "Products", path: "/products/", icon: NAV_ICONS.products },
+  { key: "products", label: "Products", path: "/dashboard/products/", icon: NAV_ICONS.products },
   { key: "help", label: "Help", path: HELP_PATH, icon: NAV_ICONS.help },
 ];
 /** The pages behind More: the bottom bar's fifth destination is active on any of them. */

@@ -34,14 +34,14 @@ export const TEXT_ME_ENABLED = false;
 export type Section = { key: string; label: string; path: string; built: boolean; menu: boolean; earn?: boolean };
 export const EARN_LABEL = "Earn with Santé";
 export const MORE_LABEL = "More";
-export const MEMBERSHIP_PATH = "/dashboard/membership/";
 export const HELP_PATH = "/dashboard/help/";
 export const SECTIONS: readonly Section[] = [
   { key: "home", label: "Home", path: "/dashboard/", built: true, menu: true },
   { key: "products", label: "Products", path: "/products/", built: true, menu: true },
-  { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: true },
-  { key: "membership", label: "Membership", path: MEMBERSHIP_PATH, built: true, menu: true },
-  { key: "help", label: "Help", path: HELP_PATH, built: true, menu: true },
+  /* In the name dropdown, not in the bar or the phone navigation: only the Membership Pack and promo purchases (Coach Ed, 2026-12-01): */
+  { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: false },
+  /* In the name dropdown as "Help Center", not in the bar (Coach Ed, 2026-12-01): */
+  { key: "help", label: "Help", path: HELP_PATH, built: true, menu: false },
   /* The "More" menu holds the Earn with Santé items (existing routes, permissions unchanged): */
   { key: "training", label: "Training", path: "/dashboard/training/", built: true, menu: false, earn: true },
   { key: "media", label: "Media Library", path: "/dashboard/media/", built: true, menu: false, earn: true },
@@ -163,15 +163,13 @@ const NAV_ICONS = {
 };
 const navIcon = (d: string): Markup => html`<span class="mbn-pill"><svg class="mbn-ic" ${safe(STROKE)} width="24" height="24">${safe(d)}</svg></span>`;
 
-/** The four destinations of the bottom bar. Orders is the website membership-package purchases (My Purchases), never the Santé App Order Log. */
+/** The destinations of the bottom bar. My Purchases, Membership and Help are not here: the name dropdown (also on the phone) holds My Purchases and Help Center (Coach Ed, 2026-12-01). */
 export const BOTTOM_NAV: readonly { key: string; label: string; path: string; icon: string }[] = [
   { key: "home", label: "Home", path: HOME_PATH, icon: NAV_ICONS.home },
-  { key: "purchases", label: "Orders", path: PURCHASES_PATH, icon: NAV_ICONS.orders },
   { key: "products", label: "Products", path: "/products/", icon: NAV_ICONS.products },
-  { key: "help", label: "Help", path: HELP_PATH, icon: NAV_ICONS.help },
 ];
 /** The pages behind More: the bottom bar's fifth destination is active on any of them. */
-const MORE_KEYS = ["membership", "training", "media", "affiliate", "orders", "account"];
+const MORE_KEYS = ["training", "media", "affiliate", "orders", "account"];
 const here = (current: string, key: string): Markup => (current === key ? safe(' aria-current="page"') : html``);
 const sectionOf = (key: string): Section | undefined => SECTIONS.find((s) => s.key === key && s.built);
 
@@ -184,7 +182,7 @@ function bottomNav(current: string): Markup {
 </nav>`;
 }
 
-/** The More sheet: Membership, Earn with Santé (the same permission rules as the bar's menu), the Santé App Order Log, Account Settings, Log out. */
+/** The More sheet: Earn with Santé (the same permission rules as the bar's menu), the Santé App Order Log, Account Settings, Log out. */
 /* The legal links of the More menus (corrections 4 follow-up, 2026-11-19): the links the removed footer carried. A policy is linked only when the site lists it, at the
    path the site gives; "Cookie settings" only on a site with a Meta Pixel, and it is the same link (it reopens the consent choice). */
 export const PRIVACY_FOOTER_PATH = "/privacy-policy/";
@@ -206,7 +204,6 @@ function moreSheet(v: Chrome, current: string): Markup {
   <div class="mbn-backdrop" data-mbn-close></div>
   <div class="mbn-panel">
     <div class="mbn-head"><h2 id="mbn-sheet-h">${MORE_LABEL}</h2><button type="button" class="mbn-close" aria-label="Close menu" data-mbn-close>${safe(`<svg ${STROKE} width="22" height="22"><path d="M6 6l12 12M18 6 6 18"/></svg>`)}</button></div>
-    <ul class="mbn-links">${link(sectionOf("membership"))}</ul>
     ${earn.length ? html`<p class="mbn-group" id="mbn-earn-h">${EARN_LABEL}</p><ul class="mbn-links" aria-labelledby="mbn-earn-h">${earn.map((s) => link(s))}</ul>` : ""}
     <ul class="mbn-links mbn-links-sep">${link(sectionOf("orders"))}${link(sectionOf("account"))}</ul>
     <form method="post" action="/dashboard/sign-out/" class="mbn-out"><button type="submit" class="mbn-logout">Log out</button></form>
@@ -241,6 +238,7 @@ function userMenu(name: string): Markup {
       <div class="pdn-pop pdn-user-pop" data-pdn-user-pop hidden>
         <div class="pdn-pop-profile"><span class="pdn-avatar pdn-avatar-lg" aria-hidden="true">${initials(name)}</span><strong>${name}</strong></div>
         <div class="pdn-dd-list">
+          ${link(PURCHASES_PATH, "My Purchases", NAV_ICONS.orders)}
           ${link("/dashboard/orders/", "Santé App Order Log", '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>')}
           ${link("/dashboard/account/", "Account Settings", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}
           ${link(HELP_PATH, "Help Center", '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5"/><path d="M12 17.5h.01"/>')}

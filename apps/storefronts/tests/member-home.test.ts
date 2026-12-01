@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { homePage, helpPage, membershipPage, purchasesPage, type Dash } from "../src/lib/dashboard-flow.ts";
+import { homePage, helpPage, purchasesPage, type Dash } from "../src/lib/dashboard-flow.ts";
 import {
   BENEFIT_LINES, BENEFIT_SHORT_LINE, DISCOVER_CARDS, GROUP_ROWS, HELP_CONTACT_HREF, quantityOf, TRACKER_SHORT, MEMBERSHIP_HEADLINE, NO_FEES_LINE, TRACKER_LABELS, pickOrder, stateOf, termsHref, trackerOf, viewOf, welcomeText, discoverHref,
 } from "../src/views/sante/member-home.ts";
@@ -126,20 +126,21 @@ test("no state of the Home offers a cart, Buy Now, Add to Cart, Buy Again, check
   }
 });
 
-test("the membership card headline is one constant, \"Member benefits, for life\" (D-LIFE); the Membership page keeps its lifetime FAQ", async () => {
+test("the membership card headline is one constant, \"Member benefits, for life\" (D-LIFE)", async () => {
   assert.equal(MEMBERSHIP_HEADLINE, "Member benefits, for life");
   assert.match(await home({}), /<h2 id="mh-member-h">Member benefits, for life<\/h2>/);
-  const ms = await (await membershipPage(dashOf(fake({ "member/me": [ME], "member/pack": [FREE], "member/orders": [cardsOf(card())], pack: [PACK_AGREEMENT] })))).text();
-  assert.match(ms, /How long does membership last\?[^]*Lifetime Membership\./);
 });
 
 /* ---- navigation ---------------------------------------------------------------------------------------------------- */
 
-test("the bar shows Home, Products, My Purchases, Membership, Help and a More menu of the Earn with Santé pages; the Earn link goes to its first page", async () => {
+test("the bar shows Home, Products and a More menu of the Earn with Santé pages; the Earn link goes to its first page", async () => {
   const body = await home({});
   const nav = body.slice(body.indexOf('<ul class="pdn-links"'), body.indexOf("</nav>"));
   const labels = [...nav.matchAll(/<li><a href="([^"]+)"[^>]*>([^<]+)<\/a><\/li>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(labels.slice(0, 5), ["Home /dashboard/", "Products /products/", "My Purchases /dashboard/purchases/", "Membership /dashboard/membership/", "Help /dashboard/help/"]);
+  assert.deepEqual(labels.slice(0, 2), ["Home /dashboard/", "Products /products/"]);
+  assert.doesNotMatch(nav.slice(0, nav.indexOf('<div class="pdn-actions">')), /Membership|>Help</);
+  assert.doesNotMatch(nav.slice(0, nav.indexOf('<div class="pdn-actions">')), /My Purchases/); // moved into the name dropdown (2026-12-01)
+  assert.match(body, /<a href="\/dashboard\/purchases\/"><svg[^>]*>[^]*?<\/svg><span>My Purchases<\/span>[^]*?<span>Santé App Order Log<\/span>/);
   assert.match(nav, /data-pdn-earn-btn[^>]*>More/);
   assert.match(nav, /Earn with Sant(é|&eacute;)<\/li>/);
   for (const p of ["/dashboard/training/", "/dashboard/media/", "/dashboard/affiliate/"]) assert.match(nav, new RegExp(`href="${p}"`));
@@ -363,8 +364,8 @@ test("the membership card: headline, the three benefits, a registration pill onc
   assert.equal(m.split("mh-pill ").length - 1, 1);
   assert.match(m, /Registration pending/);
   assert.match(m, /mh-pill-wait/); // gold only while pending
-  assert.match(m, /href="\/dashboard\/membership\/">View membership/);
-  assert.doesNotMatch(m, /Membership Terms|membership-terms/); // the terms link lives on the Membership page
+  assert.doesNotMatch(m, /dashboard\/membership|View membership/); // the Membership page is gone (2026-12-01)
+  assert.doesNotMatch(m, /Membership Terms|membership-terms/); // the terms link lives in Account Settings
 });
 
 test("registration pending and registered: the official member ID shows only once issued", async () => {
@@ -458,7 +459,7 @@ test("the Home and its bar share one 1240px container, scoped to the Home", asyn
 test("the support strip and every Home link point at a real page", async () => {
   const body = await home({ cards: cardsOf(card({ steps: SHIPPED, courier: "LBC", tracking: "T1" })), catalog: ok({ products: [PRODUCT(1)] }) }, { appUrl: "https://apps.example.test/get" });
   assert.match(body, /href="\/dashboard\/help\/#contact">Contact your store/);
-  const known = [/^\/dashboard\/(membership|purchases|help|media|training|affiliate|orders|account)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
+  const known = [/^\/dashboard\/(purchases|help|media|training|affiliate|orders|account)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
   const hrefs = [...main(body).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(hrefs.length > 8);
   for (const h of hrefs) assert.ok(h && h !== "#" && known.some((r) => r.test(h)), `dead or unexpected href: ${h}`);
@@ -516,36 +517,24 @@ test("the app links are read from STOREFRONT_MOBILE_APP_URL_IOS, _ANDROID and th
   }
 });
 
-test("Membership and Help show the store buttons, the fallback, or the ask-us line", async () => {
+test("Help shows the store buttons, the fallback, or the ask-us line", async () => {
   const stores = { ios: IOS, android: ANDROID, fallback: "" };
   // the Home no longer carries any app button or app link line (Coach Ed, 2026-11-30)
   for (const appUrl of [stores, FALLBACK, undefined]) {
     const h = await home({}, { appUrl });
     assert.doesNotMatch(h, /App Store|Google Play|Open the Sant(é|&eacute;) Mobile App|Ask us for the Sant(é|&eacute;) Mobile App link/);
   }
-  const ms = await (await membershipPage(dashOf(fake({ "member/me": [ME], "member/pack": [FREE], "member/orders": [cardsOf(card())], pack: [PACK_AGREEMENT] }), { appUrl: stores }))).text();
-  assert.match(ms, />App Store</);
-  assert.match(ms, />Google Play</);
   const help = await (await helpPage(dashOf(fake({ "member/me": [ME], "member/pack": [FREE] }), { appUrl: stores }))).text();
   assert.match(help, />Google Play</);
 });
 
 /* ---- the other pages ----------------------------------------------------------------------------------------------- */
 
-test("My Membership: status, the questions, terms and the app steps", async () => {
-  const f = fake({ "member/me": [ME], "member/pack": [FREE], "member/orders": [cardsOf(card({ membership: { label: "Registered", line: "You're registered.", tone: "ok", registered: true, sante_member_id: "SF-00123", act: false } }))], pack: [PACK_AGREEMENT] });
-  const r = await membershipPage(dashOf(f, { appUrl: "https://apps.example.test/get" }));
-  assert.equal(r.status, 200);
-  const body = await r.text();
-  assert.match(body, /<title>My Membership \|/);
-  assert.match(body, /SF-00123/);
-  for (const q of ["How do I access member prices\\?", "Where do I place future orders\\?", "How long does membership last\\?", "Are there renewal fees, quotas or maintenance purchases\\?"]) assert.match(body, new RegExp(q));
-  assert.match(body, /id="how-to-use"/);
-  assert.match(body, /membership-terms\.pdf\?v=7/);
-  assert.match(body, /href="https:\/\/apps\.example\.test\/get"/);
-  assert.match(body, /aria-current="page">Membership/);
-  const dead = await membershipPage(dashOf(fake({ "member/me": [ME], "member/pack": [FREE], "member/orders": [err(401)], pack: [PACK_AGREEMENT] })));
-  assert.equal(dead.headers.get("location"), "/");
+test("the old /dashboard/membership/ URL goes to the member Home", async () => {
+  const { GET } = await import("../src/app/dashboard/membership/route.ts");
+  const r = GET();
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), "/dashboard/");
 });
 
 test("My Purchases lists every package order with its details, anchored by order number; the App Order Log stays a separate page", async () => {
@@ -571,15 +560,9 @@ test("My Purchases says plainly when the full list could not be read", async () 
   assert.match(body, /You have no Membership Pack purchase|data-md-page="no-purchase"/);
 });
 
-test("a registered member sees the registered line on the Membership page, My Purchases and the order list, whatever line the server sends", async () => {
+test("a registered member sees the registered line on My Purchases and the order list, whatever line the server sends", async () => {
   const SERVER = "The store is registering your membership with Santé.";
   const membership = { label: "Registered", line: SERVER, tone: "ok", registered: true, sante_member_id: "SF-00123", act: false };
-  const registration = { status: "registered", label: "Registered", line: SERVER, tone: "ok", details_form: false, details_erased: false, state_version: "2", sante_member_id: "SF-00123" };
-  const DONE = "Your membership is registered with Sant";
-  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: null, registration })], "member/orders": [cardsOf(card({ membership }))], pack: [PACK_AGREEMENT] });
-  const ms = await (await membershipPage(dashOf(f))).text();
-  assert.match(ms, new RegExp(DONE));
-  assert.doesNotMatch(ms, /is registering your membership/);
   const pu = await (await purchasesPage(dashOf(fake({ "member/me": [ME], "member/pack": [FREE], "member/orders": [cardsOf(card({ membership }))] })))).text();
   assert.match(pu, /<p>Your membership is registered with Sant/);
   assert.doesNotMatch(pu, /is registering your membership/);
@@ -595,36 +578,36 @@ const pageOf = async (fn: (d: Dash) => Promise<Response>, extra: Record<string, 
   return r.text();
 };
 
-test("the bottom navigation: Home, Orders, Products, Help and a More button; Orders is My Purchases, never the Santé App Order Log", async () => {
+test("the bottom navigation: Home, Products and a More button; My Purchases, Membership and Help are in the name dropdown, never the Santé App Order Log", async () => {
   const nav = bottomNavOf(await home({ cards: cardsOf(card()) }));
   const links = [...nav.matchAll(/<a class="mbn-item[^"]*" href="([^"]+)"[^>]*>[^]*?<span class="mbn-label">([^<]+)<\/span>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(links, ["Home /dashboard/", "Orders /dashboard/purchases/", "Products /products/", "Help /dashboard/help/"]);
+  assert.deepEqual(links, ["Home /dashboard/", "Products /products/"]);
   assert.match(nav, /<button type="button" class="mbn-item mbn-more[^"]*" aria-haspopup="dialog" aria-expanded="false" aria-controls="mbn-sheet" data-mbn-more>[^]*<span class="mbn-label">More<\/span>/);
   assert.doesNotMatch(nav, /\/dashboard\/orders\//); // Orders is not the member-encoded Santé App Order Log
-  assert.equal(nav.split("<svg").length - 1, 5); // an outline icon above each of the five labels
+  assert.equal(nav.split("<svg").length - 1, 3); // an outline icon above each of the three labels
   assert.match(nav, /aria-label="Main"/);
 });
 
 test("aria-current=\"page\" marks the active bottom destination on every member page that shows it", async () => {
   const active = (nav: string) => [...nav.matchAll(/<a class="mbn-item is-active" href="([^"]+)" aria-current="page"/g)].map((m) => m[1]);
   assert.deepEqual(active(bottomNavOf(await home({}))), ["/dashboard/"]);
-  assert.deepEqual(active(bottomNavOf(await pageOf(helpPage))), ["/dashboard/help/"]);
+  assert.deepEqual(active(bottomNavOf(await pageOf(helpPage))), []); // Help and My Purchases are reached from the name dropdown: no bottom tab is active
   const purchases = await pageOf(purchasesPage, { "member/pack": [FREE], "member/orders": [cardsOf(card())] });
-  assert.deepEqual(active(bottomNavOf(purchases)), ["/dashboard/purchases/"]);
-  assert.equal(bottomNavOf(purchases).split('aria-current="page"').length - 1, 1); // exactly one
+  assert.deepEqual(active(bottomNavOf(purchases)), []);
   // A page behind More: the More button is the active one, and its own link in the sheet carries aria-current.
-  const membership = await pageOf(membershipPage, { "member/pack": [FREE], "member/orders": [cardsOf(card())], pack: [PACK_AGREEMENT] });
-  assert.deepEqual(active(bottomNavOf(membership)), []);
-  assert.match(bottomNavOf(membership), /class="mbn-item mbn-more is-active"/);
-  assert.match(sheetOf(membership), /<a href="\/dashboard\/membership\/" aria-current="page">Membership<\/a>/);
+  const { accountPage } = await import("../src/lib/account-flow.ts");
+  const account = await pageOf(accountPage, { "member/account": [ok({ mobile_masked: "09** *** 1234", mobile_state: "verified", email_masked: "a***@x.test", email_state: "verified", default_channel: "mobile", hold_banner: "" })], pack: [PACK_AGREEMENT] });
+  assert.match(bottomNavOf(account), /class="mbn-item mbn-more is-active"/);
+  assert.match(sheetOf(account), /<a href="\/dashboard\/account\/" aria-current="page">Account Settings<\/a>/);
+  assert.match(account, /<a class="lnk" href="[^"]*membership-terms\.pdf\?v=7"[^>]*>View Membership Terms<\/a>/); // the terms link moved here from the Membership page
 });
 
-test("the More sheet holds Membership, Earn with Santé (Training, Media Library, Affiliate Hub), the Santé App Order Log, Account Settings and Log out", async () => {
+test("the More sheet holds Earn with Santé (Training, Media Library, Affiliate Hub), the Santé App Order Log, Account Settings and Log out", async () => {
   const page = await home({});
   const sheet = sheetOf(page);
   assert.match(sheet, /role="dialog" aria-modal="true" aria-labelledby="mbn-sheet-h" data-mbn-sheet hidden/);
   const links = [...sheet.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(links, ["Membership /dashboard/membership/", "Training /dashboard/training/", "Media Library /dashboard/media/", "Affiliate Hub /dashboard/affiliate/",
+  assert.deepEqual(links, ["Training /dashboard/training/", "Media Library /dashboard/media/", "Affiliate Hub /dashboard/affiliate/",
     "Santé App Order Log /dashboard/orders/", "Account Settings /dashboard/account/"].map((x) => x.replace("Santé", "Santé")));
   assert.match(sheet, /Earn with Sant(é|&eacute;)/);
   assert.match(page, /<form method="post" action="\/dashboard\/sign-out\/" class="mbn-out"><button type="submit" class="mbn-logout">Log out<\/button><\/form>/);
@@ -729,7 +712,7 @@ test("the compact membership card: short label, the same headline, the real stat
   assert.equal(BENEFIT_SHORT_LINE, "No renewals · No quotas · No maintenance");
   assert.match(pending, /<p class="mh-benefit-line mh-m">No renewals &middot; No quotas &middot; No maintenance<\/p>|<p class="mh-benefit-line mh-m">No renewals · No quotas · No maintenance<\/p>/);
   assert.match(pending, /<ul class="mh-benefits mh-d">/); // the three large rows are desktop only
-  assert.match(pending, /<a class="mh-btn mh-btn-light" href="\/dashboard\/membership\/">View membership<\/a>/);
+  assert.doesNotMatch(pending, /View membership|dashboard\/membership/); // no Membership page any more
   const done = memberPart(await home({ cards: cardsOf(card({ membership: { label: "Registered", line: "", tone: "ok", registered: true, sante_member_id: "SF-1234", act: false } })) }));
   assert.match(done, /Member ID <strong>SF-1234<\/strong>/);
 });
@@ -745,9 +728,6 @@ test("the phone's grouped list: one Contact row, no app or guide rows, then the 
   assert.doesNotMatch(list, /Use the Sant|Product guides|data-mh-row="(app|guides)"/);
   assert.match(list, /Interested in sharing Sant(é|&eacute;)\? <a class="mh-link" href="\/dashboard\/training\/" data-mh-share>Learn more &rarr;<\/a>/);
   assert.equal(EARN_ENTRY_PATH, "/dashboard/training/");
-  // the Membership page (reached from the menu) still holds the steps and the App Store / Google Play buttons
-  const ms = await pageOf(membershipPage, { "member/pack": [FREE], "member/orders": [cardsOf(card())], pack: [PACK_AGREEMENT] });
-  assert.ok(ms.includes('id="how-to-use"'));
 });
 
 test("the mobile category tiles: titles stay, descriptions and Explore rows are desktop-only, the whole tile is one link", async () => {
@@ -848,14 +828,14 @@ test("corrections 5: header border, bottom-nav active pill on every tab, inactiv
   const css = readFileSync(path.join(CSS_DIR, "pack-member-bar.css"), "utf8");
   const page = (current: string) => memberDocument(chrome(FILLED), { title: "T", member: "Ana", current, content: html`<p>x</p>`, scripts: [] }).value;
   // each destination: exactly one tab is active, with aria-current, and its icon sits in a pill; the others are plain links with a pill wrapper that stays unfilled
-  for (const [current, href] of [["home", "/dashboard/"], ["purchases", "/dashboard/purchases/"], ["products", "/products/"], ["help", "/dashboard/help/"]]) {
+  for (const [current, href] of [["home", "/dashboard/"], ["products", "/products/"]]) {
     const out = page(current);
     const nav = out.slice(out.indexOf('<nav class="mbn"'), out.indexOf("</nav>", out.indexOf('<nav class="mbn"')));
     assert.equal([...nav.matchAll(/class="mbn-item is-active"/g)].length, 1, current);
     assert.match(nav, new RegExp(`<a class="mbn-item is-active" href="${href.replace(/\//g, "\\/")}" aria-current="page"><span class="mbn-pill"><svg`));
-    assert.equal([...nav.matchAll(/<span class="mbn-pill">/g)].length, 5, current);
+    assert.equal([...nav.matchAll(/<span class="mbn-pill">/g)].length, 3, current);
   }
-  assert.match(page("membership"), /class="mbn-item mbn-more is-active"[^>]*><span class="mbn-pill">/); // More is active for the pages it holds
+  assert.match(page("account"), /class="mbn-item mbn-more is-active"[^>]*><span class="mbn-pill">/); // More is active for the pages it holds
   assert.match(css, /\.mbn-pill \{[^}]*width: 40px; height: 28px; border-radius: 14px;/);
   assert.match(css, /\.mbn-item\.is-active \.mbn-pill \{ background: var\(--mbn-mint\); \}/); // the mint is on the icon only, never the tab column
   assert.doesNotMatch(css, /\.mbn-item\.is-active \{[^}]*background/);
@@ -913,14 +893,14 @@ test("the shop app notice: Android gets the intent Google Play button, iOS and d
   assert.doesNotMatch(String(appNotice(mobileApps({}, UA_ANDROID))), /href=|Google Play/);
 });
 
-test("the Membership page reads the User-Agent: the Google Play button opens the app for Android only", async () => {
+test("the Help page reads the User-Agent: the Google Play button opens the app for Android only", async () => {
   const before = { ...process.env };
   Object.assign(process.env, SRC);
   try {
     const page = async (ua: string) => {
       const request = new Request("http://www.santetest.com/dashboard/", { headers: { "user-agent": ua } });
       const d = dashOf(fake(replies()), { appUrl: undefined });
-      const r = await membershipPage({ ...d, call: { ...d.call, request } });
+      const r = await helpPage({ ...d, call: { ...d.call, request } });
       return r.text();
     };
     const droid = await page(UA_ANDROID);

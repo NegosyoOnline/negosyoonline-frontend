@@ -48,11 +48,11 @@ const home = async (replies: Record<string, Reply[]>, over: Partial<Dash> = {}) 
 
 /* ---- the menu and the name dropdown ---------------------------------------------------------------------------- */
 
-test("the bar lists Home, Products, My Purchases, Membership and Help, then the More menu (Earn with Santé), the bell and the name", async () => {
+test("the bar lists Home and Products, then the More menu (Earn with Santé), the bell and the name", async () => {
   const body = await (await home({ "member/me": [ME], "member/pack": [FREE], "member/notices": [ok({ notices: [] })] })).text();
   const nav = body.slice(body.indexOf('id="pdnLinks"'), body.indexOf("</ul>", body.indexOf('id="pdnLinks"')));
   const labels = [...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(labels, ["Home /dashboard/", "Products /products/", "My Purchases /dashboard/purchases/", "Membership /dashboard/membership/", "Help /dashboard/help/",
+  assert.deepEqual(labels, ["Home /dashboard/", "Products /products/",
     "Training /dashboard/training/", "Media Library /dashboard/media/", "Affiliate Hub /dashboard/affiliate/"]);
   assert.match(nav, /data-pdn-earn-btn[^>]*>More/);
   assert.match(nav, /aria-expanded="false" aria-controls="pdn-earn-list" data-pdn-earn-btn/);

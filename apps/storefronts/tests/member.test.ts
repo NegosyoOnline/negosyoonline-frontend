@@ -421,7 +421,7 @@ test("the sign-in page keeps TWCinc's wording and its hooks", () => {
 });
 
 test("the menu shows only the built sections, and the footer follows TWCinc's pack footer", () => {
-  assert.deepEqual(SECTIONS.filter((s) => s.built && s.menu).map((s) => s.label), ["Home", "Products", "My Purchases", "Membership", "Help"]);
+  assert.deepEqual(SECTIONS.filter((s) => s.built && s.menu).map((s) => s.label), ["Home", "Products"]);
   assert.deepEqual(SECTIONS.filter((s) => s.built && s.earn).map((s) => s.label), ["Training", "Media Library", "Affiliate Hub"]);
   assert.equal(nextTarget("account"), "/dashboard/account/");
   assert.equal(nextKey("orders"), "orders");

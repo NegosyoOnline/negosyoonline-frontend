@@ -13,7 +13,7 @@ import { asset } from "../../lib/assets.ts";
 import type { CatalogProduct } from "../../lib/shop-api.ts";
 import { REGISTERED_LINE, shortDate } from "./pack-orders.ts";
 export { REGISTERED_LINE };
-import { EARN_ENTRY_PATH, HELP_PATH, MEMBERSHIP_PATH, PURCHASES_PATH } from "./member.ts";
+import { EARN_ENTRY_PATH, HELP_PATH, PURCHASES_PATH } from "./member.ts";
 import { safeImage } from "./shop-shell.ts";
 import { CATEGORIES } from "./shop-products.ts";
 
@@ -301,7 +301,6 @@ export function membershipCard(reg: RegistrationInfo | null, hasOrder: boolean):
   ${pill}${id}${unavailable}${act}
   <ul class="mh-benefits mh-d">${BENEFIT_LINES.map((b, i) => html`<li><span aria-hidden="true">${ICON(BENEFIT_ICONS[i], 22)}</span>${b}</li>`)}</ul>
   <p class="mh-benefit-line mh-m">${BENEFIT_SHORT_LINE}</p>
-  <a class="mh-btn mh-btn-light" href="${MEMBERSHIP_PATH}">View membership</a>
 </section>`;
 }
 

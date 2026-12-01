@@ -24,8 +24,8 @@ import { ORDER_ID, readReviewForm, submitReview } from "./review-flow.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
 import { PURCHASES_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
 import { appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
-import { homeBody, termsHref, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
-import { helpContent, membershipContent, purchasesList } from "../views/sante/member-pages.ts";
+import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
+import { helpContent, purchasesList } from "../views/sante/member-pages.ts";
 import { NO_ERRORS, homePanels, type PanelErrors, type TermsVersion } from "../views/sante/pack-member.ts";
 import type { Site } from "../lib/django.ts";
 import type { Markup } from "./html.ts";
@@ -82,7 +82,7 @@ function render(
   const locked = !!pack?.lock;
   const scripts = ["js/pack-dashboard.js", ...(locked ? ["js/pack-select.js", ...HOME_SCRIPTS] : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : [])];
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : noPurchaseCard()}${purchasesList(all)}</div>`;
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts, styles: locked ? ["css/pack-select.css"] : [] }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now), { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts, styles: locked ? ["css/pack-select.css"] : [] }), status);
 }
 
 /** The Home: the hero, the Announcements & promos panel (nothing when there are none) and the slots M3 fills. A member whose order
@@ -111,7 +111,7 @@ export async function homePage(d: Dash): Promise<Response> {
     products: catalog,
     notices: n.state === "ok" ? noticesPanel(n.notices) : html``,
   };
-  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input)));
+  return htmlResponse(homeDocument(chrome(d.site, d.now), s.member.full_name, homeBody(input)));
 }
 
 /** The registration of the member pack read, in the Home's shape; null while benefits are off or the read failed. */
@@ -123,23 +123,6 @@ function registrationOf(p: Awaited<ReturnType<typeof memberPack>>): Registration
 function contactsOf(d: Dash): Contacts {
   const b = chrome(d.site, d.now).biz;
   return { email: b.contact_email, mobile: b.contact_mobile, mobile_raw: b.contact_mobile_raw };
-}
-
-/** My Membership: registration state, benefits Q&A, terms and app steps. */
-export async function membershipPage(d: Dash): Promise<Response> {
-  const s = await session(d);
-  if ("response" in s) return s.response;
-  const p = await memberPack(args(d), d.calls);
-  if (p.state === "refused" && p.status === 401) return signedOut(d);
-  if (p.state === "unavailable") return neutralNotFound();
-  if (p.state === "ok" && p.pack?.lock) return redirect(PURCHASES_PATH);
-  const [o, agreement] = await Promise.all([memberOrders(args(d), d.calls), fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log)]);
-  if (o.state === "refused" && o.status === 401) return signedOut(d);
-  const cards = o.state === "ok" ? o.cards : [];
-  const fromCard = cards.find((c) => c.membership)?.membership;
-  const registration = registrationOf(p) ?? (fromCard ? { label: fromCard.label, line: fromCard.line, registered: fromCard.registered, member_id: fromCard.sante_member_id, act: fromCard.act } : null);
-  const content = membershipContent({ registration, has_order: (p.state === "ok" && !!p.pack) || cards.length > 0, app_url: d.appUrl ?? mobileAppsFor(d.call.request), terms_href: termsHref(agreement?.agreement?.id) });
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title: "My Membership", member: s.member.full_name, current: "membership", content, scripts: [] }));
 }
 
 /** Help: this store's own contact details. It reads nothing but the session and the lock, so it stays reachable when order or catalog reads fail. */
@@ -175,7 +158,7 @@ async function plainPage(d: Dash, key: string, title: string, content: (appUrl: 
   if ("response" in s) return s.response;
   const locked = await lockedHome(d);
   if (locked) return locked;
-  const doc = memberDocument(chrome(d.site, d.now, d.member), { title, member: s.member.full_name, current: key, content: content(d.appUrl ?? mobileAppsFor(d.call.request)), scripts: [] });
+  const doc = memberDocument(chrome(d.site, d.now), { title, member: s.member.full_name, current: key, content: content(d.appUrl ?? mobileAppsFor(d.call.request)), scripts: [] });
   return htmlResponse(doc);
 }
 

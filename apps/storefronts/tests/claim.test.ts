@@ -57,16 +57,9 @@ test("the member type and the SMS capability default to member and false when th
   assert.equal(isMember({ ...MEMBER, membership_type: 3 }), false);
 });
 
-test("SMS Marketing is in the bar and the phone More sheet for a distributor only", () => {
-  const doc = (member: Member) => memberDocument(chrome(FILLED, new Date(), member), { title: "T", member: member.full_name, current: "home", content: html``, scripts: [] }).value;
-  const d = doc(DIST);
-  assert.equal((d.match(/href="\/dashboard\/sms\/"/g) ?? []).length, 2); // the bar and the More sheet
-  assert.match(d, />SMS Marketing</);
-  const m = doc(MEMBER);
-  assert.doesNotMatch(m, /\/dashboard\/sms\/|SMS Marketing/);
-  assert.doesNotMatch(memberDocument(chrome(FILLED), { title: "T", member: "Ana", current: "home", content: html``, scripts: [] }).value, /SMS Marketing/);
-  const off = { ...DIST, capabilities: { sms_marketing: false } };
-  assert.doesNotMatch(doc(off), /SMS Marketing/);
+test("SMS Marketing is in no menu, for a distributor or a member", () => {
+  const doc = memberDocument(chrome(FILLED), { title: "T", member: "Ana", current: "home", content: html``, scripts: [] }).value;
+  assert.doesNotMatch(doc, /\/dashboard\/sms\/|SMS Marketing/);
 });
 
 test("the type label shows on the Home and in Account Settings", () => {
@@ -75,7 +68,7 @@ test("the type label shows on the Home and in Account Settings", () => {
   assert.match(homeBody({ ...input, membership_type: "member" }).value, />Member</);
   assert.doesNotMatch(homeBody(input).value, /data-membership-type/);
   const a = { mobile_masked: "09*****4567", mobile_state: "verified", email_masked: "a***@x.test", email_state: "verified", default_channel: "email", hold_banner: "" } as never;
-  assert.match(accountContent(a, "distributor").value, /Membership type<small>Distributor</);
+  assert.match(accountContent(a, "", "distributor").value, /Membership type<small>Distributor</);
   assert.doesNotMatch(accountContent(a).value, /Membership type/);
 });
 
@@ -178,4 +171,23 @@ test("a foreign-origin post is forbidden and the claim calls hit their own route
   assert.deepEqual(v, { state: "ok", ticket: "t", full_name: "", email: "" });
   assert.equal(seenUrls[0], "http://api.test/storefront/v1/member/claim/verify/");
   assert.equal(await memberClaimAvailable({ host: "h", visitor_ip: "" }, { env, fetchImpl: (() => Promise.resolve(Response.json({ error: {} }, { status: 404 }))) as never }), false);
+});
+
+test("Home: a distributor without a package order sees the membership card alone; members and distributors with an order are unchanged", () => {
+  const base = { first_name: "Ana", registration: null, products: null, notices: html`` };
+  const none = { state: "ok" as const, cards: [] };
+  const d = homeBody({ ...base, orders: none, membership_type: "distributor" }).value;
+  assert.doesNotMatch(d, /id="mh-order"|No package order yet|not available right now|Member ID/);
+  assert.match(d, /id="mh-member"/);
+  assert.match(d, /data-membership-type="distributor">Distributor</);
+  assert.match(d, /No renewal fees/);
+  const m = homeBody({ ...base, orders: none, membership_type: "member" }).value;
+  assert.match(m, /id="mh-order"[^]*No package order yet/);
+  assert.match(m, /not available right now/);
+  const card = { order_number: "SP-1", created_at: "2026-11-17T02:00:00Z", total_text: "1,488.00", total_centavos: 148800, payment_status: "verified", payment_label: "Bank transfer", chip_label: "Delivered", chip_class: "", problem: false, problem_line: "", awaiting_payment: false, under_review: false,
+    steps: [1, 2, 3, 4].map((n) => ({ num: n, label: "s", state: "done", date: "2026-11-17" })), courier: "", tracking: "", note: "", shipping_label: "FREE", headline: "Pack", item_count: 1, item_lines: [{ qty: 1, name: "Membership Package" }],
+    address: "x", receiver_name: "Ana", receiver_mobile: "+639171234567", membership: { label: "Registered", line: "", tone: "ok", registered: true, sante_member_id: "SF-1", act: false } };
+  const w = homeBody({ ...base, orders: { state: "ok", cards: [card] } as never, membership_type: "distributor" }).value;
+  assert.match(w, /id="mh-order"/);
+  assert.doesNotMatch(w, /grid-template-columns/);
 });

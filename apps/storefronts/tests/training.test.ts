@@ -486,11 +486,11 @@ test("a step the server did not take is tried again at the next step; a page wit
 
 /* ---- the Home slots ---------------------------------------------------------------------------------------------- */
 
-test("the customer-first Home draws no training cards; Training stays one tap away in the Earn with Santé menu", async () => {
+test("the customer-first Home draws no training cards; Training is linked from no menu or page the member sees (2026-12-01)", async () => {
   const f = fake({ ...mkBase(), "member/notices": [ok({ notices: [] })], "member/training/live": [ok({ live: LIVE })], "member/training/courses": [ok({ courses: [COURSE()], resume: RESUME })] });
   const page = await text(await homePage(dashOf(f)));
   assert.doesNotMatch(page, /data-slot=|tr-bcb|tr-resume|Start your training/);
-  assert.match(page, /href="\/dashboard\/training\/"/);
+  assert.doesNotMatch(page, /href="\/dashboard\/training\/"/);
 });
 
 /* ---- small helpers and the page policy --------------------------------------------------------------------------- */

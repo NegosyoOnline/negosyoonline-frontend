@@ -40,7 +40,8 @@
     if (file.size > PIC_MAX) return "The picture is over 2 MB. Choose a smaller one.";
     return "";
   }
-  function httpsPic(url) { return typeof url === "string" && /^https:\/\//.test(url) ? url : ""; }
+  /* A picture address the page may show: https, or plain http on this computer's own preview names (the local media stand-in); the CSP still decides. */
+  function httpsPic(url) { return typeof url === "string" && /^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)(:\d{1,5})?\/)/.test(url) ? url : ""; }
   function textErr(value, name, max, required) {
     var v = String(value || "").trim();
     if (required && !v) return "Enter " + name + ".";
@@ -112,6 +113,11 @@
     return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric" }).format(t);
   }
   function queryId(search) { var m = /[?&]id=([^&#]*)/.exec(search == null ? location.search : search); return m && ID_RE.test(m[1]) ? m[1] : ""; }
+  /* The order a new article takes: one after the highest in the list (1 when empty), capped at the field's maximum. */
+  function nextOrder(list) {
+    var top = 0; (list || (S && S.articles) || []).forEach(function (a) { if (a && typeof a.sort_order === "number" && a.sort_order > top) top = a.sort_order; });
+    return Math.min(top + 1, ORDER_MAX);
+  }
   function summaryChip(list) {
     var p = list.filter(function (a) { return a.status === "published"; }).length;
     return plural(list.length, "article", "articles") + " · " + p + " published";
@@ -295,7 +301,15 @@
     var changes = renumber(S.articles, next), mine = token;
     if (!changes.length) return;
     busy(b, true);
-    Promise.all(changes.map(function (c) { return D.call("PATCH", base() + c.id + "/", { sort_order: c.sort_order }, true); })).then(function (all2) {
+    /* One after the other: each answer is the article as saved, and a stale or parallel write cannot undo another. Stops at the first refusal. */
+    var done = [];
+    changes.reduce(function (p, c) {
+      return p.then(function () {
+        if (done.length && !done[done.length - 1].ok) return null;
+        return D.call("PATCH", base() + c.id + "/", { sort_order: c.sort_order }, true).then(function (x) { done.push(x); });
+      });
+    }, Promise.resolve()).then(function () {
+      var all2 = done;
       if (mine !== token || !S) return;
       if (all2.some(function (x) { return x.status === 401; })) return;
       var bad = all2.filter(function (x) { return !x.ok; })[0];
@@ -378,7 +392,7 @@
       rm = btn("Remove picture", "ghost", function () { S.cover.remove = true; note.textContent = "The picture will be removed when you save."; rm.disabled = true; });
       add(cw, add(h("div", "tr-pic"), D.el("img", { "class": "pe-cover-prev", src: pic, alt: "Cover image" }), add(h("div", "tr-pic-side"), note, rm)));
     }
-    s.appendChild(cw);
+    if (pic) s.appendChild(cw); /* with no picture attached the file field below carries the "Cover image" label */
     s.appendChild(field("edu-file", pic ? "Replace cover image" : "Cover image", S.cover.file, "Optional. JPEG, PNG or WebP, up to 2 MB. It shows at 16:9 on the article card and at the top of the article."));
 
     f.summary = textarea("summary", SUMMARY_MAX, 3); f.summary.value = a ? a.summary || "" : "";
@@ -390,7 +404,7 @@
     var stw = h("div", "tr-field"), stl = h("label", "tr-label", "Status"); stl.setAttribute("for", "edu-status");
     add(stw, stl, f.status); house(f.status, "Status");
     f.order = input("number", "sort_order"); f.order.setAttribute("min", "1"); f.order.setAttribute("max", String(ORDER_MAX)); f.order.setAttribute("inputmode", "numeric");
-    f.order.value = a ? String(a.sort_order) : "";
+    f.order.value = a ? String(a.sort_order) : String(nextOrder()); /* a new article starts last, so it never ties with another */
     add(s, add(h("div", "pe-two"), stw, field("edu-order", "Order", f.order, "1 shows first on the Products page.")));
 
     var prev = h("div", "pe-prev-host");
@@ -600,5 +614,5 @@
   }
 
   window.NOEducation = { show: show, hide: hide, probe: probe, util: { pictureError: pictureError, buildArticle: buildArticle, moved: moved, renumber: renumber, filterArticles: filterArticles,
-    upsert: upsert, statusChip: statusChip, whenText: whenText, queryId: queryId, summaryChip: summaryChip, ID_RE: ID_RE } };
+    upsert: upsert, statusChip: statusChip, whenText: whenText, queryId: queryId, summaryChip: summaryChip, nextOrder: nextOrder, ID_RE: ID_RE } };
 })();

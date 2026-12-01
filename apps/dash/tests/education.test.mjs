@@ -131,6 +131,13 @@ test("filterArticles, pictureError, queryId, statusChip", () => {
   assert.deepEqual(u.statusChip({ status: "published" }), ["ok", "Published"]);
 });
 
+test("a new article starts last: its Order field holds one after the highest, so it never ties with another", async () => {
+  const d = boot({ view: "edu-edit", articles: [article("a1", { sort_order: 1 }), article("a2", { sort_order: 7 })] }); await d.open();
+  assert.equal(d.$("edu-order").value, "8");
+  assert.equal(utilOf(d).nextOrder([]), 1);
+  assert.equal(utilOf(d).nextOrder([{ sort_order: 999 }]), 999);
+});
+
 /* ---------- the list ---------- */
 
 test("the list: rows with cover, status and product chips, order and Edit / up / down / Delete; Add article; house dropdown filters", async () => {
@@ -225,7 +232,7 @@ test("a new article: house dropdowns, the three starter buttons; Save creates it
   const post = d.calls.filter((c) => c.method === "POST");
   assert.equal(post.length, 1);
   assert.equal(post[0].path, P);
-  assert.deepEqual(post[0].body, { product_id: "p2", title: "Sample new title", summary: "Sample summary", status: "published", body: [{ type: "heading", text: "Sample heading" }, { type: "text", text: "Sample text\n\nSecond paragraph" }] });
+  assert.deepEqual(post[0].body, { product_id: "p2", title: "Sample new title", summary: "Sample summary", status: "published", body: [{ type: "heading", text: "Sample heading" }, { type: "text", text: "Sample text\n\nSecond paragraph" }], sort_order: 1 });
   assert.deepEqual(d.history.replaced, ["/product-education/edit/?id=art_101"]);
   assert.deepEqual(d.toasts, ["Saved: The article was saved."]);
   assert.ok(d.root().textContent.includes("Edit article"));
@@ -245,7 +252,7 @@ test("a picture block: the article is created as a draft first, the picture uplo
   assert.equal(post.body.status, "draft", "members never see the half-built article");
   assert.deepEqual(post.body.body, [{ type: "text", text: "Sample text" }]);
   assert.ok(up.form instanceof FormData && up.form.get("file"));
-  assert.deepEqual(patch.body, { product_id: "p1", title: "Sample title", summary: "", status: "published", body: [{ type: "text", text: "Sample text" }, { type: "image", image_key: "k1", alt: "Sample picture", caption: "" }] });
+  assert.deepEqual(patch.body, { product_id: "p1", title: "Sample title", summary: "", status: "published", body: [{ type: "text", text: "Sample text" }, { type: "image", image_key: "k1", alt: "Sample picture", caption: "" }], sort_order: 1 });
   assert.deepEqual(d.toasts, ["Saved: The article was saved."]);
 });
 

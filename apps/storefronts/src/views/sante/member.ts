@@ -13,7 +13,7 @@
    - "Text me the code" shows only when TEXT_ME_ENABLED is true, which waits for the member SMS slice (PK2b). */
 import { asset } from "../../lib/assets.ts";
 import { html, safe, type Markup } from "../../lib/html.ts";
-import type { Site } from "../../lib/django.ts";
+import { canSmsMarketing, membershipType, type Member, type MembershipType, type Site } from "../../lib/django.ts";
 import { COOKIE_SETTINGS_LABEL, COOKIE_SETTINGS_PATH, cookieSettingsItem, hasPixel } from "../../lib/meta.ts";
 import { formatMobile } from "./model.ts";
 import { MEMBER_BASE_CSS } from "./member-base-css.ts";
@@ -21,6 +21,7 @@ import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
 import { footerBottom } from "./footer-business.ts";
 
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
+export const CLAIM_PATH = "/dashboard/claim/";
 export const HOME_PATH = "/dashboard/";
 export const PURCHASES_PATH = "/dashboard/purchases/";
 /* The Help Center is the store's own contact section (Subscribers are separate businesses); /contact/ only takes the form post. */
@@ -31,16 +32,19 @@ export const TEXT_ME_ENABLED = false;
 
 /* The dashboard menu. `built: false` hides a section until its page exists (no dead link): the later slice
    flips it. The order is TWCinc's (dashboard.py SECTIONS). */
-export type Section = { key: string; label: string; path: string; built: boolean; menu: boolean; earn?: boolean };
+/* `gate: "sms_marketing"`: shown only to a member whose capabilities say so (the backend enforces it as well). */
+export type Section = { key: string; label: string; path: string; built: boolean; menu: boolean; earn?: boolean; gate?: "sms_marketing" };
 export const EARN_LABEL = "Earn with Santé";
 export const MORE_LABEL = "More";
 export const MEMBERSHIP_PATH = "/dashboard/membership/";
 export const HELP_PATH = "/dashboard/help/";
+export const SMS_PATH = "/dashboard/sms/"; // the pages are FE-2's (ClickUp z8uq9mn1rd)
 export const SECTIONS: readonly Section[] = [
   { key: "home", label: "Home", path: "/dashboard/", built: true, menu: true },
   { key: "products", label: "Products", path: "/products/", built: true, menu: true },
   { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: true },
   { key: "membership", label: "Membership", path: MEMBERSHIP_PATH, built: true, menu: true },
+  { key: "sms", label: "SMS Marketing", path: SMS_PATH, built: true, menu: true, gate: "sms_marketing" },
   { key: "help", label: "Help", path: HELP_PATH, built: true, menu: true },
   /* The "More" menu holds the Earn with Santé items (existing routes, permissions unchanged): */
   { key: "training", label: "Training", path: "/dashboard/training/", built: true, menu: false, earn: true },
@@ -82,10 +86,13 @@ export type Chrome = {
   policy_links: { label: string; path: string }[];
   /* The footer's "Cookie settings" link: only on a site with a Meta Pixel (src/lib/meta.ts). */
   cookie_settings?: boolean;
+  /* The signed-in member's type and capability, for the menu and the type label; absent on signed-out pages. */
+  membership_type?: MembershipType;
+  sms_marketing?: boolean;
   biz: { registered_name: string; dti_business_number: string; contact_email: string; contact_mobile: string; contact_mobile_raw: string; has_seal: boolean };
 };
 
-export function chrome(site: Site, now: Date = new Date()): Chrome {
+export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member, "membership_type" | "capabilities"> | null): Chrome {
   const year = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", year: "numeric" }).format(now));
   const raw = site.business.contact_mobile;
   return {
@@ -95,6 +102,7 @@ export function chrome(site: Site, now: Date = new Date()): Chrome {
     year,
     policy_links: site.policy_links.filter((link) => /^\/[^/\\]/.test(link.path)),
     cookie_settings: hasPixel(site),
+    ...(member ? { membership_type: membershipType(member), sms_marketing: canSmsMarketing(member) } : {}),
     biz: {
       registered_name: site.business.registered_name,
       dti_business_number: site.business.dti_business_number,
@@ -171,9 +179,11 @@ export const BOTTOM_NAV: readonly { key: string; label: string; path: string; ic
   { key: "help", label: "Help", path: HELP_PATH, icon: NAV_ICONS.help },
 ];
 /** The pages behind More: the bottom bar's fifth destination is active on any of them. */
-const MORE_KEYS = ["membership", "training", "media", "affiliate", "orders", "account"];
+const MORE_KEYS = ["membership", "sms", "training", "media", "affiliate", "orders", "account"];
 const here = (current: string, key: string): Markup => (current === key ? safe(' aria-current="page"') : html``);
-const sectionOf = (key: string): Section | undefined => SECTIONS.find((s) => s.key === key && s.built);
+/** The sections this member may see: a gated one only with its capability. */
+export const visible = (v: Pick<Chrome, "sms_marketing">, s: Section): boolean => s.built && (s.gate !== "sms_marketing" || v.sms_marketing === true);
+const sectionOf = (key: string, v: Pick<Chrome, "sms_marketing"> = {}): Section | undefined => SECTIONS.find((s) => s.key === key && visible(v, s));
 
 function bottomNav(current: string): Markup {
   const more = MORE_KEYS.includes(current);
@@ -206,7 +216,7 @@ function moreSheet(v: Chrome, current: string): Markup {
   <div class="mbn-backdrop" data-mbn-close></div>
   <div class="mbn-panel">
     <div class="mbn-head"><h2 id="mbn-sheet-h">${MORE_LABEL}</h2><button type="button" class="mbn-close" aria-label="Close menu" data-mbn-close>${safe(`<svg ${STROKE} width="22" height="22"><path d="M6 6l12 12M18 6 6 18"/></svg>`)}</button></div>
-    <ul class="mbn-links">${link(sectionOf("membership"))}</ul>
+    <ul class="mbn-links">${link(sectionOf("membership"))}${link(sectionOf("sms", v))}</ul>
     ${earn.length ? html`<p class="mbn-group" id="mbn-earn-h">${EARN_LABEL}</p><ul class="mbn-links" aria-labelledby="mbn-earn-h">${earn.map((s) => link(s))}</ul>` : ""}
     <ul class="mbn-links mbn-links-sep">${link(sectionOf("orders"))}${link(sectionOf("account"))}</ul>
     <form method="post" action="/dashboard/sign-out/" class="mbn-out"><button type="submit" class="mbn-logout">Log out</button></form>
@@ -289,7 +299,7 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
     </div>
     ` : ""}
     ${signedIn ? html`
-    <ul class="pdn-links" id="pdnLinks">${SECTIONS.filter((s) => s.built && s.menu).map((s) => html`
+    <ul class="pdn-links" id="pdnLinks">${SECTIONS.filter((s) => visible(v, s) && s.menu).map((s) => html`
       <li><a href="${s.path}"${s.key === current ? safe(' aria-current="page"') : ""}>${s.label}</a></li>`)}
       ${earnMenu(v, current)}
     </ul>
@@ -363,10 +373,12 @@ export type SignInModel = {
   hint: string;
   sms_in: number;
   email_in: number;
+  /* The "Existing TWC distributor? Activate your account" link: only while the claim switch answers. */
+  claim_link: boolean;
 };
 
 export function signInModel(over: Partial<SignInModel> = {}): SignInModel {
-  return { step: "contact", next: "", message: "", sent_to: "", offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, ...over };
+  return { step: "contact", next: "", message: "", sent_to: "", offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, claim_link: false, ...over };
 }
 
 const nextField = (next: string) => (next ? html`<input type="hidden" name="next" value="${next}">` : "");
@@ -448,6 +460,7 @@ ${m.field_errors.contact ? html`<p class="err" id="contact-msg" role="alert">${m
 </div>
 <button class="btn" type="submit" data-pp-busy-label="Sending OTP&hellip;">Send Verification Code</button>
 </form>
+${m.claim_link ? html`<p class="sc-center sc-claim"><a class="link-btn" href="${CLAIM_PATH}">Existing TWC distributor? Activate your account</a></p>` : ""}
 </div>`;
 }
 

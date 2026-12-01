@@ -57,7 +57,7 @@ async function gate(d: Dash): Promise<Gate> {
 
 function page(d: Dash, name: string, title: string, content: Markup, status = 200): Response {
   const select = { scripts: ["js/pack-select.js"], styles: ["css/pack-select.css"] };
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title, member: name, current: "orders", content, ...select }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "orders", content, ...select }), status);
 }
 
 /** What a refused or failed call ends in, when the caller has nothing of its own to show. */

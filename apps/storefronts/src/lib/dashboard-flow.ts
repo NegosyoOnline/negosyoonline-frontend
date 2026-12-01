@@ -7,7 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { PROOF_TOO_LARGE } from "./checkout-flow.ts";
-import { fetchPack, memberMe } from "./django.ts";
+import { fetchPack, memberMe, membershipType } from "./django.ts";
 import { mobileAppsFor } from "./env.ts";
 import type { AppLinkInput } from "../views/sante/app-links.ts";
 import type { Member } from "./django.ts";
@@ -31,7 +31,8 @@ import type { Site } from "../lib/django.ts";
 import type { Markup } from "./html.ts";
 
 /** `appUrl` is the Santé Mobile App link(s) for a test (a string is the single fallback link); a request reads the STOREFRONT_MOBILE_APP_URL* variables (src/lib/env.ts). */
-export type Dash = { site: Site; call: Call; calls: Calls; now?: Date; appUrl?: AppLinkInput };
+/** `member` is set by session() once the member is read, so every page of the request draws the menu and the type label for that member. */
+export type Dash = { site: Site; call: Call; calls: Calls; now?: Date; appUrl?: AppLinkInput; member?: Member };
 
 const TRY_AGAIN = "Please try again shortly.";
 const NO_MOBILE: MobileCheck = { pending: false, mobile: "", locked: false, code_sent_to: "", resend_in: 0, attempts_left: 5 };
@@ -58,7 +59,10 @@ type Session = { member: Member } | { response: Response };
 export async function session(d: Dash): Promise<Session> {
   if (!d.call.member_token) return { response: redirect("/") };
   const me = await memberMe({ host: d.call.host, token: d.call.member_token }, d.calls);
-  if (me.state === "ok") return { member: me.member };
+  if (me.state === "ok") {
+    d.member = me.member;
+    return { member: me.member };
+  }
   if (me.state === "refused" && me.status === 401) return { response: signedOut(d) };
   if (me.state === "failed") return { response: tryAgain() };
   return { response: neutralNotFound() }; // switched off, or not a served site
@@ -78,7 +82,7 @@ function render(
   const locked = !!pack?.lock;
   const scripts = ["js/pack-dashboard.js", ...(locked ? ["js/pack-select.js", ...HOME_SCRIPTS] : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : [])];
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : noPurchaseCard()}${purchasesList(all)}</div>`;
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts, styles: locked ? ["css/pack-select.css"] : [] }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts, styles: locked ? ["css/pack-select.css"] : [] }), status);
 }
 
 /** The Home: the hero, the Announcements & promos panel (nothing when there are none) and the slots M3 fills. A member whose order
@@ -101,12 +105,13 @@ export async function homePage(d: Dash): Promise<Response> {
   const cards = o.state === "ok" ? o.cards : [];
   const input: HomeInput = {
     first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "",
+    membership_type: membershipType(s.member),
     orders: o.state === "ok" ? { state: "ok", cards } : { state: "failed" },
     registration: registrationOf(p),
     products: catalog,
     notices: n.state === "ok" ? noticesPanel(n.notices) : html``,
   };
-  return htmlResponse(homeDocument(chrome(d.site, d.now), s.member.full_name, homeBody(input)));
+  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input)));
 }
 
 /** The registration of the member pack read, in the Home's shape; null while benefits are off or the read failed. */
@@ -170,7 +175,7 @@ async function plainPage(d: Dash, key: string, title: string, content: (appUrl: 
   if ("response" in s) return s.response;
   const locked = await lockedHome(d);
   if (locked) return locked;
-  const doc = memberDocument(chrome(d.site, d.now), { title, member: s.member.full_name, current: key, content: content(d.appUrl ?? mobileAppsFor(d.call.request)), scripts: [] });
+  const doc = memberDocument(chrome(d.site, d.now, d.member), { title, member: s.member.full_name, current: key, content: content(d.appUrl ?? mobileAppsFor(d.call.request)), scripts: [] });
   return htmlResponse(doc);
 }
 

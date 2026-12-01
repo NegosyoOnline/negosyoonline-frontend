@@ -8,7 +8,7 @@ import {
   CHECKOUT, MEMBER, MEMBER_MAX_AGE, MEMBER_PRE, MEMBER_PRE_MAX_AGE, clearCookie, newToken, setCookie,
 } from "../../../lib/cookies.ts";
 import {
-  memberMe, memberSignInAcceptEmail, memberSignInRequest, memberSignInResend, memberSignInText, memberSignInVerify,
+  memberClaimAvailable, memberMe, memberSignInAcceptEmail, memberSignInRequest, memberSignInResend, memberSignInText, memberSignInVerify,
   type MemberRefusal, type SignInAnswer,
 } from "../../../lib/django.ts";
 import { postedForm } from "../../../lib/form.ts";
@@ -26,8 +26,11 @@ const COUNTDOWN = 60; // RESEND_SECONDS of TWCinc's otp.py: a code sent just now
 const TRY_AGAIN = "Please try again shortly."; // TWCinc's own line for a service that is not answering
 const EXPIRED = "This code has expired. Request a new one.";
 
-function page(request: Request, site: NonNullable<Awaited<ReturnType<typeof siteFor>>>, model: SignInModel, status = 200): Response {
-  return htmlResponse(signInDocument(chrome(site), model), status);
+/* The contact step carries the claim link while the claim switch answers (a 404 from Django hides it). */
+async function page(request: Request, site: NonNullable<Awaited<ReturnType<typeof siteFor>>>, model: SignInModel, status = 200): Promise<Response> {
+  const call = callFor(request);
+  const claim_link = model.step === "contact" && await memberClaimAvailable({ host: call.host, visitor_ip: call.visitor_ip }, { env: call.env });
+  return htmlResponse(signInDocument(chrome(site), { ...model, claim_link }), status);
 }
 
 /** The refusal a person sees: TWCinc's _errors(exc) and _status(exc). */
@@ -53,7 +56,7 @@ export async function GET(request: Request): Promise<Response> {
   if (me.state === "ok") return redirect(HOME_PATH);
   if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
   const key = nextKey(new URL(request.url).searchParams.get("next"));
-  const response = page(request, site, signInModel({ next: key }));
+  const response = await page(request, site, signInModel({ next: key }));
   if (call.member_token) clearCookie(response, request, MEMBER); // a session Django no longer knows
   if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the number box
   return response;
@@ -79,7 +82,7 @@ export async function POST(request: Request): Promise<Response> {
   const c = { env: call.env };
 
   if (action === "restart") {
-    const response = page(request, site, signInModel({ next: key }));
+    const response = await page(request, site, signInModel({ next: key }));
     clearCookie(response, request, MEMBER_PRE);
     return response;
   }
@@ -116,15 +119,15 @@ export async function POST(request: Request): Promise<Response> {
   let response: Response;
   if (result.state === "ok") {
     const answer: SignInAnswer = result;
-    response = page(request, site, signInModel({
+    response = await page(request, site, signInModel({
       step: "code", next: key, message: answer.message, sent_to: carried, offer_email: answer.offer_email,
       sms_in: 0, email_in: COUNTDOWN, /* every code goes by email now */
     }));
   } else if (result.state === "refused") {
     const { model, status } = refused(result, { step, next: key, sent_to: carried });
-    response = page(request, site, model, status);
+    response = await page(request, site, model, status);
   } else {
-    response = page(request, site, failedModel({ step, next: key }));
+    response = await page(request, site, failedModel({ step, next: key }));
   }
   setCookie(response, request, MEMBER_PRE, binding, MEMBER_PRE_MAX_AGE);
   return response;

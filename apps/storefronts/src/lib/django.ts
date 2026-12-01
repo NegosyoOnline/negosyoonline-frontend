@@ -274,7 +274,23 @@ export type Member = {
   mobile: string;
   email_verified: boolean;
   mobile_verified: boolean;
+  /** Absent in an older API answer: read it with membershipType(). */
+  membership_type?: MembershipType;
+  /** Absent in an older API answer: read it with canSmsMarketing(). */
+  capabilities?: { sms_marketing?: boolean };
 };
+
+export type MembershipType = "member" | "distributor";
+
+/** The member's type; an answer without one (older backend) or with an unknown one is a plain member. */
+export function membershipType(member: Pick<Member, "membership_type"> | null | undefined): MembershipType {
+  return member?.membership_type === "distributor" ? "distributor" : "member";
+}
+
+/** Whether the member may use SMS Marketing; false unless the backend says so. The backend enforces it too. */
+export function canSmsMarketing(member: Pick<Member, "capabilities"> | null | undefined): boolean {
+  return member?.capabilities?.sms_marketing === true;
+}
 
 export type SignInAnswer = { step: string; message: string; offer_email: boolean };
 
@@ -289,8 +305,12 @@ export type MemberResult<T> =
 
 const logMember: Log = (reason) => console.error(`storefront: member call failed: ${reason}`);
 
-function isMember(value: unknown): value is Member {
-  return record(value) && has(value, ["id", "full_name", "email", "mobile"], ["email_verified", "mobile_verified"]);
+export function isMember(value: unknown): value is Member {
+  if (!record(value) || !has(value, ["id", "full_name", "email", "mobile"], ["email_verified", "mobile_verified"])) return false;
+  /* The two newer keys may be absent (an older backend); a key of the wrong type is a wrong shape. */
+  if ("membership_type" in value && typeof value.membership_type !== "string") return false;
+  if ("capabilities" in value && !(record(value.capabilities) && (!("sms_marketing" in value.capabilities) || typeof value.capabilities.sms_marketing === "boolean"))) return false;
+  return true;
 }
 
 function refusal(status: number, body: unknown): MemberRefusal {
@@ -393,6 +413,48 @@ export function memberSignInVerify(args: SignInStep & { code: string }, c: Calls
     (body) => (record(body) && typeof body.token === "string" && body.token && isMember(body.member) ? { token: body.token, member: body.member } : null),
     c.env, c.fetchImpl ?? fetch, c.log ?? logMember,
   );
+}
+
+/* --- the distributor claim calls (BE-1, ClickUp z8uq9mn1r7): /storefront/v1/member/claim/{request,resend,verify,finish}/.
+   Same binding and neutral refusals as sign-in. verify returns a one-time claim ticket (and, when the backend has them,
+   the name on the invited row and an email to prefill); finish(ticket, full_name, email) returns {token, member} like
+   signin/verify. A 404 means the claim switch (DISTRIBUTOR_CLAIM_ENABLED) is off. */
+
+export type ClaimVerified = { ticket: string; full_name: string; email: string };
+
+export function memberClaimRequest(args: SignInStep & { username: string; mobile: string }, c: Calls) {
+  return memberPost("claim/request", args, answer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
+}
+
+export function memberClaimResend(args: SignInStep, c: Calls) {
+  return memberPost("claim/resend", args, answer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
+}
+
+export function memberClaimVerify(args: SignInStep & { code: string }, c: Calls) {
+  return memberPost(
+    "claim/verify",
+    args,
+    (body): ClaimVerified | null => (record(body) && typeof body.ticket === "string" && body.ticket
+      ? { ticket: body.ticket, full_name: typeof body.full_name === "string" ? body.full_name : "", email: typeof body.email === "string" ? body.email : "" }
+      : null),
+    c.env, c.fetchImpl ?? fetch, c.log ?? logMember,
+  );
+}
+
+export function memberClaimFinish(args: SignInStep & { ticket: string; full_name: string; email: string }, c: Calls) {
+  return memberPost(
+    "claim/finish",
+    args,
+    (body) => (record(body) && typeof body.token === "string" && body.token && isMember(body.member) ? { token: body.token, member: body.member } : null),
+    c.env, c.fetchImpl ?? fetch, c.log ?? logMember,
+  );
+}
+
+/** Whether the claim page is switched on. ASSUMPTION (to confirm against BE-1): a claim/request with nothing in it is
+    answered 404 while the switch is off and 400 (a refusal) when it is on; it never sends a code. Any other answer reads as off. */
+export async function memberClaimAvailable(args: { host: string; visitor_ip: string }, c: Calls): Promise<boolean> {
+  const r = await memberPost("claim/request", { ...args, binding: "", username: "", mobile: "" }, answer, c.env, c.fetchImpl ?? fetch, c.log ?? (() => {}));
+  return r.state === "refused" || r.state === "ok";
 }
 
 /** The member of this session. A refusal with status 401 means not signed in. */

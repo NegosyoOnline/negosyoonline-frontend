@@ -34,11 +34,12 @@ ${bad ? html`<p class="err" id="code-msg" role="alert">${e.field_errors.code}</p
 </div>`;
 }
 
-export function accountContent(a: AccountInfo): Markup {
+export function accountContent(a: AccountInfo, membershipType?: "member" | "distributor"): Markup {
   const badge = (state: string) => state === "verified" ? html`<span class="badge ok">Verified</span>` : html`<span class="badge pend">Not verified</span>`;
   return html`${a.hold_banner ? html`<div class="note warn" role="status"><b>${a.hold_banner}</b></div>` : ""}
 <h1>Account and security</h1>
 <div class="card wide">
+${membershipType ? html`<div class="row"><div>Membership type<small>${membershipType === "distributor" ? "Distributor" : "Member"}</small></div></div>` : ""}
 <div class="row"><div>Mobile<small>${a.mobile_masked}</small></div>${badge(a.mobile_state)}</div>
 <div class="row"><div>Email<small>${a.email_masked}</small></div>${badge(a.email_state)}</div>
 <div class="row"><div>Sign-in codes go to<small>${a.default_channel === "email" ? "Your email" : "Your mobile"}</small></div></div>

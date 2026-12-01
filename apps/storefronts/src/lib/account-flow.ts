@@ -5,6 +5,7 @@
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { htmlResponse } from "./html.ts";
+import { membershipType } from "./django.ts";
 import { redirect } from "./member.ts";
 import {
   memberAccount, memberChange, memberChangeAct, memberVerifyEmail, memberVerifyEmailSend, memberVerifyEmailVerify,
@@ -32,7 +33,7 @@ function signedOut(d: Dash): Response {
 }
 
 function page(d: Dash, name: string, title: string, content: Markup, status = 200): Response {
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title, member: name, current: "account", content, scripts: SCRIPTS }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "account", content, scripts: SCRIPTS }), status);
 }
 
 type Gate = { name: string } | { response: Response };
@@ -59,7 +60,7 @@ export async function accountPage(d: Dash): Promise<Response> {
   if ("response" in g) return g.response;
   const a = await memberAccount(args(d), d.calls);
   if (a.state !== "ok") return ended(d, a) ?? tryAgain();
-  return page(d, g.name, "Account and security", accountContent(a));
+  return page(d, g.name, "Account and security", accountContent(a, d.member ? membershipType(d.member) : undefined));
 }
 
 export async function verifyEmailGet(d: Dash): Promise<Response> {

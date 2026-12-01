@@ -1,0 +1,181 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { type Member, canSmsMarketing, isMember, membershipType, memberClaimAvailable, memberClaimVerify } from "../src/lib/django.ts";
+import { GET as claimGet, POST as claimPost } from "../src/app/dashboard/claim/route.ts";
+import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
+import { chrome, homeDocument, memberDocument } from "../src/views/sante/member.ts";
+import { homeBody } from "../src/views/sante/member-home.ts";
+import { accountContent } from "../src/views/sante/pack-account.ts";
+import { html } from "../src/lib/html.ts";
+import { FILLED } from "./site.ts";
+
+const secret = randomBytes(24).toString("hex");
+const BINDING = "B".repeat(43);
+const TOKEN = "T".repeat(43);
+const MEMBER: Member = { id: "m1", full_name: "Ana Reyes", email: "a@x.test", mobile: "+639171234567", email_verified: true, mobile_verified: true };
+const DIST: Member = { ...MEMBER, membership_type: "distributor", capabilities: { sms_marketing: true } };
+const NEUTRAL = "We could not match those details. Please check them and try again.";
+
+type Handler = (body: Record<string, string>) => Response;
+async function withDjango(routes: Record<string, Handler>, run: (seen: { route: string; body: Record<string, string> }[]) => Promise<void>) {
+  const seen: { route: string; body: Record<string, string> }[] = [];
+  const names = ["STOREFRONT_API_BASE", "STOREFRONT_SERVER_SECRET", "STOREFRONT_HOST_ALIASES", "VERCEL"];
+  const before = { fetch: globalThis.fetch, error: console.error, env: names.map((n) => process.env[n]) };
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    if (url.startsWith("http://api.test/storefront/v1/site/")) return Response.json(FILLED);
+    const route = url.replace("http://api.test/storefront/v1/member/", "").replace(/\/$/, "");
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    seen.push({ route, body });
+    return (routes[route] ?? (() => Response.json({ error: {} }, { status: 404 })))(body);
+  }) as typeof fetch;
+  console.error = () => {};
+  Object.assign(process.env, { STOREFRONT_API_BASE: "http://api.test", STOREFRONT_SERVER_SECRET: secret, STOREFRONT_HOST_ALIASES: "www.santetest.com=demo-store.negosyotest.com", VERCEL: "" });
+  try { await run(seen); } finally {
+    globalThis.fetch = before.fetch; console.error = before.error;
+    names.forEach((n, i) => { if (before.env[i] === undefined) delete process.env[n]; else process.env[n] = before.env[i]; });
+  }
+}
+const HOST = "www.santetest.com:3062";
+const get = (p: string, cookie = "") => new Request(`http://${HOST}${p}`, { headers: { host: HOST, ...(cookie ? { cookie } : {}) } });
+const post = (p: string, fields: Record<string, string>, cookie = "") => new Request(`http://${HOST}${p}`, { method: "POST", body: new URLSearchParams(fields).toString(),
+  headers: { host: HOST, "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "same-origin", ...(cookie ? { cookie } : {}) } });
+const unauth: Handler = () => Response.json({ error: { code: "member_session_invalid", message: "Not signed in." } }, { status: 401 });
+const refusal: Handler = () => Response.json({ error: { code: "claim_refused", message: NEUTRAL, fields: {} } }, { status: 400 });
+const sent: Handler = () => Response.json({ step: "code", message: "We sent a code by text.", offer_email: false });
+
+test("the member type and the SMS capability default to member and false when the backend sends neither", () => {
+  assert.equal(isMember(MEMBER), true);
+  assert.equal(membershipType(MEMBER), "member");
+  assert.equal(canSmsMarketing(MEMBER), false);
+  assert.equal(isMember(DIST), true);
+  assert.equal(membershipType(DIST), "distributor");
+  assert.equal(canSmsMarketing(DIST), true);
+  assert.equal(membershipType({ membership_type: "weird" as never }), "member");
+  assert.equal(isMember({ ...MEMBER, capabilities: "yes" }), false);
+  assert.equal(isMember({ ...MEMBER, membership_type: 3 }), false);
+});
+
+test("SMS Marketing is in the bar and the phone More sheet for a distributor only", () => {
+  const doc = (member: Member) => memberDocument(chrome(FILLED, new Date(), member), { title: "T", member: member.full_name, current: "home", content: html``, scripts: [] }).value;
+  const d = doc(DIST);
+  assert.equal((d.match(/href="\/dashboard\/sms\/"/g) ?? []).length, 2); // the bar and the More sheet
+  assert.match(d, />SMS Marketing</);
+  const m = doc(MEMBER);
+  assert.doesNotMatch(m, /\/dashboard\/sms\/|SMS Marketing/);
+  assert.doesNotMatch(memberDocument(chrome(FILLED), { title: "T", member: "Ana", current: "home", content: html``, scripts: [] }).value, /SMS Marketing/);
+  const off = { ...DIST, capabilities: { sms_marketing: false } };
+  assert.doesNotMatch(doc(off), /SMS Marketing/);
+});
+
+test("the type label shows on the Home and in Account Settings", () => {
+  const input = { first_name: "Ana", orders: { state: "failed" as const }, registration: null, products: null, notices: html`` };
+  assert.match(homeDocument(chrome(FILLED), "Ana", homeBody({ ...input, membership_type: "distributor" })).value, /data-membership-type="distributor">Distributor</);
+  assert.match(homeBody({ ...input, membership_type: "member" }).value, />Member</);
+  assert.doesNotMatch(homeBody(input).value, /data-membership-type/);
+  const a = { mobile_masked: "09*****4567", mobile_state: "verified", email_masked: "a***@x.test", email_state: "verified", default_channel: "email", hold_banner: "" } as never;
+  assert.match(accountContent(a, "distributor").value, /Membership type<small>Distributor</);
+  assert.doesNotMatch(accountContent(a).value, /Membership type/);
+});
+
+test("the sign-in page shows the activate link only while the claim switch answers", async () => {
+  await withDjango({ me: unauth, "claim/request": refusal }, async () => {
+    assert.match(await (await signInGet(get("/dashboard/sign-in/"))).text(), /Existing TWC distributor\? Activate your account/);
+  });
+  await withDjango({ me: unauth }, async () => {
+    const page = await (await signInGet(get("/dashboard/sign-in/"))).text();
+    assert.doesNotMatch(page, /Activate your account/);
+  });
+});
+
+test("GET claim: the first step; 404 hides the page; a signed-in member goes home", async () => {
+  await withDjango({ me: unauth, "claim/request": refusal }, async () => {
+    const r = await claimGet(get("/dashboard/claim/"));
+    assert.equal(r.status, 200);
+    const page = await r.text();
+    assert.match(page, /name="username"/);
+    assert.match(page, /name="mobile"/);
+    assert.doesNotMatch(page, /<script>/); // no inline script
+    assert.doesNotMatch(page, /type="checkbox"/); // no new consent box
+  });
+  await withDjango({ me: unauth }, async () => assert.equal((await claimGet(get("/dashboard/claim/"))).status, 404));
+  await withDjango({ me: () => Response.json({ member: DIST }) }, async () => {
+    const r = await claimGet(get("/dashboard/claim/", `no_member=${TOKEN}`));
+    assert.equal(r.status, 303);
+    assert.equal(r.headers.get("location"), "/dashboard/");
+  });
+});
+
+test("POST request: username and +63 mobile go to Django with a new binding; the code step comes back", async () => {
+  await withDjango({ "claim/request": sent }, async (seen) => {
+    const r = await claimPost(post("/dashboard/claim/", { action: "request", username: " ana_t ", mobile: "0917 123 4567" }));
+    assert.equal(r.status, 200);
+    const body = seen.find((s) => s.route === "claim/request")!.body;
+    assert.equal(body.username, "ana_t");
+    assert.equal(body.mobile, "+639171234567");
+    assert.match(body.binding, /^[A-Za-z0-9_-]{43}$/);
+    const page = await r.text();
+    assert.equal((page.match(/class="otp-box[ "]/g) ?? []).length, 6);
+    assert.match(page, /data-pp-count="60"/);
+    assert.ok(r.headers.getSetCookie().some((c) => c.startsWith(`no_member_pre=${body.binding}`)));
+    assert.ok(!page.includes(body.binding));
+  });
+});
+
+test("a refusal shows only the backend's neutral message and keeps what was typed; a 404 is the neutral page", async () => {
+  await withDjango({ "claim/request": refusal }, async () => {
+    const r = await claimPost(post("/dashboard/claim/", { action: "request", username: "nobody", mobile: "09171234567" }));
+    const page = await r.text();
+    assert.match(page, new RegExp(NEUTRAL));
+    assert.match(page, /value="nobody"/);
+    assert.ok(!r.headers.getSetCookie().some((c) => c.includes("no_member=")));
+  });
+  await withDjango({}, async () => assert.equal((await claimPost(post("/dashboard/claim/", { action: "request", username: "a", mobile: "b" }))).status, 404));
+});
+
+test("verify moves to the one finish screen, prefilled; finish signs in and goes home", async () => {
+  await withDjango({
+    "claim/verify": () => Response.json({ ticket: "tkt_1", full_name: "Ana Reyes", email: "ana@x.test" }),
+    "claim/finish": () => Response.json({ token: TOKEN, member: DIST }),
+  }, async (seen) => {
+    const v = await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, `no_member_pre=${BINDING}`));
+    const page = await v.text();
+    assert.match(page, /name="full_name" value="Ana Reyes"/);
+    assert.match(page, /name="email"[^>]*value="ana@x\.test"|value="ana@x\.test"[^>]*name="email"/);
+    assert.match(page, /name="ticket" value="tkt_1"/);
+    assert.equal((page.match(/<input /g) ?? []).length, 4); // action, ticket, name, email: one screen, no consent box
+    assert.doesNotMatch(page, /checkbox/);
+    const f = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "tkt_1", full_name: " Ana R ", email: "ana@x.test" }, `no_member_pre=${BINDING}`));
+    assert.equal(f.status, 303);
+    assert.equal(f.headers.get("location"), "/dashboard/");
+    const body = seen.find((s) => s.route === "claim/finish")!.body;
+    assert.deepEqual([body.ticket, body.full_name, body.email, body.binding], ["tkt_1", "Ana R", "ana@x.test", BINDING]);
+    const cookies = f.headers.getSetCookie();
+    assert.ok(cookies.some((c) => c.startsWith(`no_member=${TOKEN}`) && c.includes("HttpOnly")));
+    assert.ok(cookies.some((c) => c.startsWith("no_member_pre=") && /Max-Age=0|expires/i.test(c)));
+  });
+});
+
+test("verify without a binding says the code expired; a wrong code stays on the code step; finish refusal stays on finish", async () => {
+  await withDjango({ "claim/verify": refusal, "claim/finish": refusal }, async () => {
+    assert.match(await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }))).text(), /no longer valid/);
+    assert.match(await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "000000" }, `no_member_pre=${BINDING}`))).text(), new RegExp(NEUTRAL));
+    const f = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "t", full_name: "A", email: "bad" }, `no_member_pre=${BINDING}`));
+    const page = await f.text();
+    assert.match(page, new RegExp(NEUTRAL));
+    assert.match(page, /name="ticket" value="t"/);
+  });
+});
+
+test("a foreign-origin post is forbidden and the claim calls hit their own routes", async () => {
+  const r = await claimPost(new Request(`http://${HOST}/dashboard/claim/`, { method: "POST", body: "action=request", headers: { host: HOST, "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "cross-site" } }));
+  assert.equal(r.status === 403 || r.status === 404, true);
+  const seenUrls: string[] = [];
+  const fetchImpl = (url: string) => { seenUrls.push(url); return Promise.resolve(Response.json({ ticket: "t" })); };
+  const env = { apiBase: "http://api.test", secret };
+  const v = await memberClaimVerify({ host: "h", visitor_ip: "", binding: BINDING, code: "123456" }, { env, fetchImpl: fetchImpl as never });
+  assert.deepEqual(v, { state: "ok", ticket: "t", full_name: "", email: "" });
+  assert.equal(seenUrls[0], "http://api.test/storefront/v1/member/claim/verify/");
+  assert.equal(await memberClaimAvailable({ host: "h", visitor_ip: "" }, { env, fetchImpl: (() => Promise.resolve(Response.json({ error: {} }, { status: 404 }))) as never }), false);
+});

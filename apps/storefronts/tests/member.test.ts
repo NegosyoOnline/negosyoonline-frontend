@@ -11,7 +11,7 @@ import { contactOf } from "../src/lib/member.ts";
 import { GET as homeGet } from "../src/app/dashboard/route.ts";
 import { POST as signOutPost, GET as signOutGet } from "../src/app/dashboard/sign-out/route.ts";
 import { assetVersions } from "../src/lib/assets.ts";
-import { chrome, homeDocument, nextKey, nextTarget, signInDocument, signInModel, SECTIONS, TEXT_ME_ENABLED } from "../src/views/sante/member.ts";
+import { chrome, homeDocument, nextKey, nextTarget, signInDocument, signInModel, SECTIONS, TEXT_ME_ENABLED, visible } from "../src/views/sante/member.ts";
 import { FILLED, SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
@@ -421,7 +421,7 @@ test("the sign-in page keeps TWCinc's wording and its hooks", () => {
 });
 
 test("the menu shows only the built sections, and the footer follows TWCinc's pack footer", () => {
-  assert.deepEqual(SECTIONS.filter((s) => s.built && s.menu).map((s) => s.label), ["Home", "Products", "My Purchases", "Membership", "Help"]);
+  assert.deepEqual(SECTIONS.filter((s) => visible({}, s) && s.menu).map((s) => s.label), ["Home", "Products", "My Purchases", "Membership", "Help"]);
   assert.deepEqual(SECTIONS.filter((s) => s.built && s.earn).map((s) => s.label), ["Training", "Media Library", "Affiliate Hub"]);
   assert.equal(nextTarget("account"), "/dashboard/account/");
   assert.equal(nextKey("orders"), "orders");

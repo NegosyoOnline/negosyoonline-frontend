@@ -264,3 +264,16 @@ test("the completed page of a sale order shows its package; without the fields i
   const old = completedDocument(c, parseOnboardingState(OB)!).value;
   assert.ok(old.includes("order-summary-pack-640.webp") && old.includes("₱1,488.00"));
 });
+
+test("the sale page's fine line is followed by the store's Terms and Privacy links, only where the store has the page", () => {
+  const both = { ...SITE, policy_links: [{ label: "Terms & Conditions", path: "/terms-and-conditions/" }, { label: "Privacy & Cookie Policy", path: "/privacy-policy/" }] };
+  const page = upgradeSaleContent(packContext(both, OPEN, NOW), OPEN, NOW).value;
+  assert.ok(page.includes('href="/terms-and-conditions/"') && page.includes("Website Terms &amp; Conditions"));
+  assert.ok(page.includes('href="/privacy-policy/"') && page.includes("Privacy &amp; Cookies Policy"));
+  assert.ok(page.indexOf("us-fine") < page.indexOf("us-legal"));
+  const onlyPrivacy = upgradeSaleContent(packContext({ ...SITE, policy_links: [both.policy_links[1]!] }, OPEN, NOW), OPEN, NOW).value;
+  assert.ok(onlyPrivacy.includes("/privacy-policy/") && !onlyPrivacy.includes("Website Terms"));
+  const none = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value;
+  assert.ok(!none.includes("us-legal") && !none.includes("Website Terms") && !none.includes("Privacy &amp; Cookies"));
+  assert.ok(none.includes('<span class="us-nowrap">DEC 1&ndash;10 ONLY</span>'));
+});

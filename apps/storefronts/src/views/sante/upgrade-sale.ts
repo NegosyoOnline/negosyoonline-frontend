@@ -7,6 +7,7 @@
 import { html, type Markup } from "../../lib/html.ts";
 import { asset } from "../../lib/assets.ts";
 import { salePackages, type Pack, type PackPackage } from "../../lib/django.ts";
+import { PRIVACY_PATH, TERMS_SLUG } from "./pack-checkout.ts";
 import { CHECKOUT_PATH, LANDING_PATH, packDocument, pesos, type PackCtx } from "./pack-page.ts";
 
 export const UPGRADE_SALE_PATH = "/funnel/upgrade-sale/";
@@ -93,6 +94,14 @@ function endedBlock(pack: Pack): Markup {
     </section>`;
 }
 
+/** The store's Terms and Privacy pages under the fine line, the same source and paths as the checkout; a link only where the store has the page. */
+function policyLinks(c: PackCtx): Markup {
+  const terms = c.policy_links.find((l) => l.path === `/${TERMS_SLUG}/`)?.path ?? "";
+  const privacy = c.policy_links.find((l) => l.path === PRIVACY_PATH)?.path ?? "";
+  if (!terms && !privacy) return html``;
+  return html`<p class="us-legal">${terms ? html`<a class="lnk" href="${terms}" target="_blank" rel="noopener">Website Terms &amp; Conditions</a>` : ""}${privacy ? html`<a class="lnk" href="${privacy}" target="_blank" rel="noopener">Privacy &amp; Cookies Policy</a>` : ""}</p>`;
+}
+
 export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date()): Markup {
   const packages = salePackages(pack);
   const open = packages.length > 0 && pack.sale !== undefined;
@@ -111,7 +120,7 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
   return html`
 <div id="us-page" data-us-state="open"><div class="us-wrap">
   <header class="us-hero">
-    <p class="us-pre">FOR NEGOSYOONLINE AFFILIATES &middot; DEC 1&ndash;10 ONLY</p>
+    <p class="us-pre">FOR NEGOSYOONLINE AFFILIATES &middot; <span class="us-nowrap">DEC 1&ndash;10 ONLY</span></p>
     <h1 class="us-h1">Santé Business Upgrade Sale</h1>
     <p class="us-sub">Upgrade from Affiliate to Santé Member and double your retail profit, from 20% to 40%. Free shipping nationwide, until Dec 10.</p>
     <p class="us-opener">You already share Santé Barley as an affiliate. This sale makes it easy to take the next step: become a Santé Member with one package, at a sale price, delivered free.</p>
@@ -158,6 +167,7 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
   <p class="us-ps">P.S. The sale ends Dec 10, 11:59 PM. Package A is ${pesosWhole(packages[0]?.price_centavos ?? 0)} for 3 boxes, and Package B is ${pesosWhole(packages[1]?.price_centavos ?? 0)} for 1 canister with Stevia, both with free shipping nationwide. Upgrade now and get the 40% retail profit of a Santé Member.</p>
   ${buy ? html`<div class="us-cta"><a class="us-btn" href="#packages" data-us-cta>${SALE_CTA}</a></div>` : ""}
   <p class="us-fine">Prices in PHP. Sale runs Dec 1&ndash;10, 2026.</p>
+  ${policyLinks(c)}
 </div></div>`;
 }
 

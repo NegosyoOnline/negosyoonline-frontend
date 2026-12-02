@@ -189,3 +189,16 @@ html[data-theme="dark"] .phq-toast { background: #2E7D4F; }
   .phq .tbl-search { min-height: 44px; }
   .phq .phq-btn, .phq .acad-cta { width: 100%; }
 }
+
+/* phone (ClickUp z8uq9mnv7f, DASH-MOBILE-INTUITIVE): Prospects and My Team stop being a wide table. Each row is a small card: the name on top, then labelled lines. Nothing scrolls sideways. */
+@media (max-width: 640px) {
+  .phq table.tbl { min-width: 0; }
+  .phq .tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .phq .tbl, .phq .tbl tbody { display: block; }
+  .phq .tbl tr[data-phq-row]:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 2px; border-bottom: 1px solid var(--tint); }
+  .phq .tbl tr[data-phq-row] td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 0; border-bottom: 0; min-height: 28px; min-width: 0; }
+  .phq .tbl td[data-label]::before { content: attr(data-label); flex: 0 0 auto; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+  .phq .tbl td.tbl-who { display: block; padding-bottom: 4px; }
+  .phq .who-n { white-space: normal; overflow-wrap: anywhere; }
+  .phq .wbar { min-width: 0; }
+}

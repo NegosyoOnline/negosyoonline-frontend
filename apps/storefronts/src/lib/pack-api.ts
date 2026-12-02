@@ -121,7 +121,14 @@ export function checkoutContact(args: ContactArgs, c: Calls) {
 
 /* ---- the Membership Pack page visitor (ClickUp z8uq9mfw14): a ref, the video marks, the checkout contact ---------- */
 
-export function visitBegin(args: Base & { ref: string }, c: Calls) {
+/** The ?ref= of a referral link (ClickUp z8uq9mnumq): a string, trimmed, 1 to 80 characters with no control characters; anything else is dropped (undefined), never cut short. */
+export function referrerOf(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const t = v.trim();
+  return t.length >= 1 && t.length <= 80 && !/[\u0000-\u001f\u007f]/.test(t) ? t : undefined;
+}
+
+export function visitBegin(args: Base & { ref: string; referrer?: string }, c: Calls) {
   return packPost("visit", args, (b) => (record(b) && typeof b.ref === "string" ? { ref: b.ref } : null), c);
 }
 

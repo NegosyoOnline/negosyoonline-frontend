@@ -115,3 +115,37 @@ test("the visit script sends nothing when the player cannot say whether it is mu
   v.ended();
   assert.deepEqual(v.events, []);
 });
+
+
+/* ---- referral (ClickUp z8uq9mnumq): ?ref= travels as `referrer` on begin ---------------------------------------- */
+import { referrerOf } from "../src/lib/pack-api.ts";
+
+test("referrerOf keeps a trimmed string of 1 to 80 characters and drops anything else", () => {
+  assert.equal(referrerOf("  ana.reyes "), "ana.reyes");
+  assert.equal(referrerOf("a".repeat(80)), "a".repeat(80));
+  for (const bad of ["a".repeat(81), "", "   ", 5, null, undefined, {}, ["x"], "a\nb", "a\u0000b"]) assert.equal(referrerOf(bad), undefined);
+});
+
+test("visitBegin sends the referrer only when there is one", async () => {
+  const a = calls({ ref: "abc" });
+  await visitBegin({ ...base, ref: "", referrer: "ana" }, a.c);
+  assert.equal(a.seen[0].body.referrer, "ana");
+  const b = calls({ ref: "abc" });
+  await visitBegin({ ...base, ref: "" }, b.c);
+  assert.ok(!("referrer" in b.seen[0].body));
+});
+
+test("both scripts read ?ref= from the page address and send it as `referrer` with the begin, and nothing else changes", () => {
+  const visit = readFileSync(path.join(JS, "pack-visit.js"), "utf8");
+  const sale = readFileSync(path.join(JS, "upgrade-sale.js"), "utf8");
+  assert.match(visit, /get\("ref"\)/);
+  assert.ok(visit.includes('send({op:"begin",ref:ref,referrer:referrer()})'));
+  assert.match(sale, /op:"begin",ref:store\(\),referrer:new URLSearchParams\(window\.location\.search\)\.get\("ref"\)/);
+  for (const js of [visit, sale]) assert.ok(!/document\.cookie|fbq|facebook/.test(js));
+});
+
+test("the visit route passes a good referrer to Django and drops a bad one without refusing the visit", async () => {
+  const src = readFileSync(path.join(import.meta.dirname, "..", "src", "app", "funnel", "membership-pack", "visit", "route.ts"), "utf8");
+  assert.ok(src.includes("referrerOf(body.referrer)"));
+  assert.ok(src.includes("...(referrer === undefined ? {} : { referrer })"));
+});

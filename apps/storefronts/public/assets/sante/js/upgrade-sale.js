@@ -6,7 +6,7 @@
 var KEY="np:visit-ref",URL="/funnel/membership-pack/visit/";
 function store(v){try{if(v===undefined){return window.localStorage.getItem(KEY)||"";}window.localStorage.setItem(KEY,v);}catch(e){}return "";}
 try{
-fetch(URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"begin",ref:store()}),credentials:"same-origin",keepalive:true})
+fetch(URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({op:"begin",ref:store(),referrer:new URLSearchParams(window.location.search).get("ref")||undefined}),credentials:"same-origin",keepalive:true})
 .then(function(r){return r.ok?r.json():null;}).then(function(a){if(a&&typeof a.ref==="string"){store(a.ref);}}).catch(function(){});
 }catch(e){}
 /* The profit calculator (Coach Ed's formulas, 2026-12-02). Sliders and number boxes stay in step, clamped to their range. */

@@ -231,3 +231,7 @@ html[data-theme="light"] .ol-th{background:var(--tile)}
  .ol-tiles:not(.off) .ol-tile{flex-basis:168px}.ol-search{flex-basis:100%}.ol-tools .no-btn{flex:1 1 100%}
  .ol-ib[data-tip]::after{right:auto;left:0}
 }
+
+/* Upgrade Sale orders (ClickUp z8uq9mnkt3): the package chip beside the amount. Only a sale order has one. */
+#view-pack-orders .po-pkg{margin-left:8px}
+#view-pack-orders .c-tot .po-pkg{display:flex;width:fit-content;margin:4px 0 0 auto}

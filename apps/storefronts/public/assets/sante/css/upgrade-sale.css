@@ -21,6 +21,7 @@ html[data-theme="dark"] #us-page, html[data-theme="dark"] .us-pick {
 html[data-theme="dark"] body.pp-pack.us-body { background: #0f1512; }
 
 #us-page { background: var(--us-bg); color: var(--us-ink); font-family: "Open Sans", system-ui, sans-serif; }
+.pp-main > #us-page:not([data-us-state="open"]) { flex: 1 0 auto; }  /* the ended hero background runs down to the footer on a short page */
 #us-page .us-wrap { margin: 0 auto; max-width: 64rem; padding: 2rem 1rem 3rem; }
 #us-page h1, #us-page h2, #us-page h3 { color: var(--us-ink); }
 #us-page p { color: var(--us-ink); }

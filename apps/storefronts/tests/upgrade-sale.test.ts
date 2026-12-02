@@ -6,7 +6,8 @@ import { createRequire } from "node:module";
 import { checkoutGet, checkoutPost, type Flow } from "../src/lib/checkout-flow.ts";
 import { fetchPack, saleOpen, type Pack } from "../src/lib/django.ts";
 import { upgradeSaleContent, upgradeSaleDocument, remaining, attributionQuery, calcProfit, FAQ } from "../src/views/sante/upgrade-sale.ts";
-import { packContext } from "../src/views/sante/pack-page.ts";
+import { packContext, footer, packDocument } from "../src/views/sante/pack-page.ts";
+import { html } from "../src/lib/html.ts";
 import { completedDocument, paidSummary, saleOf } from "../src/views/sante/pack-onboarding.ts";
 import { parseOnboardingState } from "../src/lib/pack-api.ts";
 import { checkoutDocument, checkoutModel } from "../src/views/sante/pack-checkout.ts";
@@ -79,12 +80,12 @@ test("the pack read keeps packages and sale; a missing or malformed pair reads a
 test("the sale page, open: Coach Ed's CRO spec, sections in his order, both packages, the server's end instant", () => {
   const raw = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value;
   const page = raw.replace(/&#0?39;|&#x27;/g, "'");
-  const order = ["EXCLUSIVE FOR TWC AFFILIATES", "Santé Business Upgrade Sale", "Same Products. Same Customers.", "DOUBLE YOUR RETAIL PROFIT!",
+  const order = ["FOR TWC AFFILIATES", "Santé Business Upgrade Sale", "Same Products. Same Customers.", "DOUBLE YOUR RETAIL PROFIT!",
     "Why settle for 20% when you can unlock a 40% gross retail margin by becoming a Santé Member?", "BECOME A SANTÉ MEMBER NOW", "Starting at ₱1,388",
     "OFFER ENDS IN", "December 10, 2026, 11:59 PM Philippine Time",
     "Same Effort. Same Sale. Bigger Retail Profit.", "Choose Your Santé Membership Package", "One-Time Purchase. Lifetime Benefits.",
     "How Much More Could You Earn?", "Become a Santé Member in 3 Easy Steps", "Frequently Asked Questions",
-    "Why Continue Earning 20% When You Can Earn More?", "SPECIAL OFFER ENDS DECEMBER 10"];
+    "Why Continue Earning 20% When You Can Earn More?", "SPECIAL OFFER ENDS", "DECEMBER 10"];
   let at = -1;
   for (const piece of order) {
     const i = page.indexOf(piece, at + 1);
@@ -322,4 +323,36 @@ test("the completed page of a sale order shows its package; without the fields i
   assert.ok(sale.includes("Package B · 1 Canister with Stevia") && sale.includes("₱1,688.00") && !sale.includes("₱1,488.00"));
   const old = completedDocument(c, parseOnboardingState(OB)!).value;
   assert.ok(old.includes("order-summary-pack-640.webp") && old.includes("₱1,488.00"));
+});
+
+test("light redesign: the badge, the countdown inside the hero, Ed's hero photograph, the aligned package cards", () => {
+  const page = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value.replace(/&#0?39;|&#x27;/g, "'");
+  assert.ok(page.includes("FOR TWC AFFILIATES &middot; <span class=\"us-nowrap\">DEC 1&ndash;10 ONLY</span>") && !page.includes("EXCLUSIVE"));
+  const heroEnd = page.indexOf("</header>");
+  const count = page.indexOf('data-us-ends=');
+  assert.ok(count > 0 && count < heroEnd, "the countdown sits inside the hero");
+  assert.ok(!page.includes("us-count-band"), "no separate countdown section");
+  const img = /<img class="us-hero-img"[^>]*>/.exec(page)?.[0] ?? "";
+  assert.ok(img.includes("sante-membership-hero-960.webp") && img.includes("sante-membership-hero-1536.webp"));
+  assert.ok(img.includes('width="1536"') && img.includes('height="1024"') && img.includes('loading="eager"') && img.includes('fetchpriority="high"'));
+  assert.ok(img.includes("Santé Barley Powder 10's box and Santé Barley canister with Stevia"));
+  const cards = page.split('<article class="us-pkg').slice(1);
+  assert.equal(cards.length, 2);
+  for (const c of cards) {
+    const rows = ["us-pkg-tag", "us-pkg-pic", "us-pkg-what", "us-retail", "us-promo", "us-save", "us-checks", "us-btn"].map((k) => c.indexOf(k));
+    assert.ok(rows.every((i, n) => i > 0 && (n === 0 || i > rows[n - 1])), "the same eight rows, in order, in each card");
+  }
+  assert.equal(page.split('class="us-box ').length - 1, 3, "package A: three overlapped boxes");
+  assert.ok(page.includes("us-duo") && page.indexOf("us-calc") < page.indexOf("us-how"), "calculator beside How it works");
+});
+
+test("the light footer and page class are the sale page's own: the regular pages' header, footer and body are unchanged", () => {
+  const ctx = packContext(SITE, OPEN, NOW);
+  const plain = packDocument(ctx, { title: "X", content: html`<p>x</p>` }).value;
+  assert.ok(plain.includes('<body class="pp-pack">') && !plain.includes("us-light") && !plain.includes("us-foot-logo"));
+  assert.equal(footer(ctx).value, footer(ctx, false).value);
+  assert.ok(!footer(ctx).value.includes("us-foot-logo"));
+  const sale = upgradeSaleDocument(ctx, OPEN, NOW).value;
+  assert.ok(sale.includes('<body class="pp-pack us-light">') && sale.includes("us-foot-logo"));
+  assert.equal(sale.split('<div class="bg-[#03572d] text-white">').length, 2, "the announcement bar is the shared one");
 });

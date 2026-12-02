@@ -110,8 +110,7 @@ function icon(name: string, cls = "us-ico"): Markup {
 function countdown(endsAt: string, now: Date): Markup {
   const r = remaining(endsAt, now);
   return html`
-  <section class="us-count-band" aria-labelledby="us-h-count">
-    <div class="us-count-box">
+    <div class="us-count-box" role="group" aria-labelledby="us-h-count">
       <h2 class="us-count-title" id="us-h-count">${icon("calendar")}OFFER ENDS IN</h2>
       <div class="us-count" data-us-ends="${endsAt}" role="timer" aria-label="Time left in the sale">
         <div class="us-count-cell"><b data-us-d>${String(r.d)}</b><span>Days</span></div>
@@ -120,14 +119,13 @@ function countdown(endsAt: string, now: Date): Markup {
         <div class="us-count-cell"><b data-us-s>${two(r.s)}</b><span>Sec</span></div>
       </div>
       <p class="us-count-label">December 10, 2026, 11:59 PM Philippine Time</p>
-    </div>
-  </section>`;
+    </div>`;
 }
 
-function heroImage(code: string, sizes: string): Markup {
-  const copy = PACKAGE_COPY[code];
-  if (!copy) return html``;
-  return html`<img src="${asset(`img/${copy.img}-640.webp`)}" srcset="${asset(`img/${copy.img}-640.webp`)} 640w, ${asset(`img/${copy.img}-960.webp`)} 960w" sizes="${sizes}" alt="${copy.alt}" width="640" height="640" loading="eager" fetchpriority="high" decoding="async">`;
+/** Coach Ed's supplied hero photograph (Santé Barley 10's box and canister with Stevia), shown whole and unedited. */
+export const HERO_ALT = "Santé Barley Powder 10's box and Santé Barley canister with Stevia, with fresh barley leaves and a bowl of barley powder";
+function heroImage(): Markup {
+  return html`<img class="us-hero-img" src="${asset("img/sante-membership-hero-960.webp")}" srcset="${asset("img/sante-membership-hero-960.webp")} 960w, ${asset("img/sante-membership-hero-1536.webp")} 1536w" sizes="(min-width: 64rem) 28rem, 92vw" alt="${HERO_ALT}" width="1536" height="1024" loading="eager" fetchpriority="high" decoding="async">`;
 }
 
 function lazyImage(code: string, sizes: string, alt: string): Markup {
@@ -145,7 +143,7 @@ function card(p: PackPackage, buy: boolean, extra: string): Markup {
   const save = p.retail_centavos !== null && p.retail_centavos > p.price_centavos ? p.retail_centavos - p.price_centavos : 0;
   const letter = isA ? "A" : "B";
   const pic = isA
-    ? html`<div class="us-pkg-pic us-pkg-pic-a">${[0, 1, 2].map(() => lazyImage(p.code, "(min-width: 48rem) 11rem, 28vw", ""))}<span class="sr-only">${copy.alt}</span></div>`
+    ? html`<div class="us-pkg-pic us-pkg-pic-a">${["us-b1", "us-b2", "us-b3"].map((k) => html`<span class="us-box ${k}">${lazyImage(p.code, "(min-width: 48rem) 9rem, 30vw", "")}</span>`)}<span class="sr-only">${copy.alt}</span></div>`
     : html`<div class="us-pkg-pic">${lazyImage(p.code, "(min-width: 48rem) 14rem, 55vw", copy.alt)}</div>`;
   return html`
     <article class="us-pkg${isA ? "" : " us-pkg-best"}" data-package="${p.code}">
@@ -153,11 +151,11 @@ function card(p: PackPackage, buy: boolean, extra: string): Markup {
       <h3 class="us-pkg-tag">Membership Package ${letter}</h3>
       ${pic}
       <p class="us-pkg-what">${isA ? "3 Boxes of Santé Barley 10's" : "1 Canister of Santé Barley with Stevia (200g)"}</p>
-      ${p.retail_centavos !== null ? html`<p class="us-retail">Retail Value: <s>${pesosWhole(p.retail_centavos)}</s></p>` : ""}
+      ${p.retail_centavos !== null ? html`<p class="us-retail">Retail Value: <s>${pesosWhole(p.retail_centavos)}</s></p>` : html`<p class="us-retail"></p>`}
       <p class="us-promo"><span>Promotional Price:</span> <strong>${pesosWhole(p.price_centavos)}</strong></p>
-      ${save > 0 ? html`<p class="us-save">YOU SAVE ${pesosWhole(save)}</p>` : ""}
+      ${save > 0 ? html`<p class="us-save">YOU SAVE ${pesosWhole(save)}</p>` : html`<p class="us-save us-save-none"></p>`}
       <ul class="us-checks">${BENEFITS.map((b) => html`<li>${icon("check", "us-ico us-ico-sm")}${b}</li>`)}</ul>
-      ${buy ? html`<a class="us-btn" href="${packageHref(p.code, extra)}" data-us-buy="${p.code}" data-us-watch>GET PACKAGE ${letter}</a>` : ""}
+      ${buy ? html`<a class="us-btn" href="${packageHref(p.code, extra)}" data-us-buy="${p.code}" data-us-watch>GET PACKAGE ${letter}</a>` : html`<span class="us-btn-gap"></span>`}
     </article>`;
 }
 
@@ -170,23 +168,24 @@ function endedBlock(pack: Pack): Markup {
 }
 
 function profitBars(): Markup {
-  const row = (name: string, srp: number): Markup => html`
+  const row = (name: string, srp: number, code: string): Markup => html`
       <article class="us-pc">
-        <h3>${name}</h3>
-        <p class="us-pc-srp">SRP: ${peso(srp)}</p>
+        <div class="us-pc-head"><span class="us-pc-img">${lazyImage(code, "4.5rem", "")}</span><div><h3>${name}</h3><p class="us-pc-srp">SRP: ${peso(srp)}</p></div></div>
         <div class="us-bar-row"><span class="us-bar-name">TWC Affiliate (20%)</span><span class="us-bar-track"><span class="us-bar us-bar-aff"></span></span><strong class="us-bar-val">${peso(srp * 0.2)}</strong></div>
         <div class="us-bar-row"><span class="us-bar-name">Santé Member (40%)</span><span class="us-bar-track"><span class="us-bar us-bar-mem"></span></span><strong class="us-bar-val">${peso(srp * 0.4)}</strong></div>
       </article>`;
   return html`
-  <section class="us-section" aria-labelledby="us-h-compare">
-    <h2 class="us-h2" id="us-h-compare">Same Effort. Same Sale. Bigger Retail Profit.</h2>
-    <p class="us-lead">See how much more you could earn as a Santé Member.</p>
-    <div class="us-pcs">
-      ${row("Santé Barley 10's", SRP_BOX)}
-      ${row("Santé Barley Canister with Stevia", SRP_CANISTER)}
+  <section class="us-section us-profit" aria-labelledby="us-h-compare">
+    <div class="us-profit-intro">
+      <h2 class="us-h2" id="us-h-compare">Same Effort. Same Sale. Bigger Retail Profit.</h2>
+      <p class="us-lead">See how much more you could earn as a Santé Member.</p>
     </div>
-    <p class="us-tagline">Same products. Twice the potential gross retail profit.</p>
-    <p class="us-disc">Illustrative gross profit when sold at full SRP, before selling expenses. Actual earnings depend on sales.</p>
+    ${row("Santé Barley 10's", SRP_BOX, "sale_a")}
+    ${row("Santé Barley Canister with Stevia", SRP_CANISTER, "sale_b")}
+    <div class="us-profit-foot">
+      <p class="us-tagline">Same products. Twice the potential gross retail profit.</p>
+      <p class="us-disc">Illustrative gross profit when sold at full SRP, before selling expenses. Actual earnings depend on sales.</p>
+    </div>
   </section>`;
 }
 
@@ -201,7 +200,7 @@ const BENEFIT_GRID: [string, string, string][] = [
 
 function benefits(): Markup {
   return html`
-  <section class="us-section" aria-labelledby="us-h-benefits">
+  <section class="us-section us-benefits" aria-labelledby="us-h-benefits">
     <h2 class="us-h2" id="us-h-benefits">One-Time Purchase. Lifetime Benefits.</h2>
     <p class="us-lead">Enjoy long-term membership benefits without recurring membership fees or monthly purchase quotas.</p>
     <ul class="us-grid6">${BENEFIT_GRID.map(([i, t, d]) => html`<li class="us-ben">${icon(i, "us-ico us-ico-lg")}<h3>${t}</h3><p>${d}</p></li>`)}</ul>
@@ -219,7 +218,7 @@ function calculator(buy: boolean): Markup {
           </div>
         </div>`;
   return html`
-  <section class="us-section us-calc" aria-labelledby="us-h-calc" data-us-calc>
+  <section class="us-calc" aria-labelledby="us-h-calc" data-us-calc>
     <h2 class="us-h2" id="us-h-calc">How Much More Could You Earn?</h2>
     <p class="us-lead">Calculate your potential monthly retail profit as a Santé Member.</p>
     <div class="us-calc-box">
@@ -250,7 +249,7 @@ const STEPS: [string, string, string][] = [
 
 function howItWorks(): Markup {
   return html`
-  <section class="us-section" aria-labelledby="us-h-how">
+  <section class="us-how" aria-labelledby="us-h-how">
     <h2 class="us-h2" id="us-h-how">Become a Santé Member in 3 Easy Steps</h2>
     <ol class="us-steps">${STEPS.map(([i, t, d], n) => html`<li class="us-step"><span class="us-step-n" aria-hidden="true">${String(n + 1)}</span>${icon(i, "us-ico us-ico-lg")}<div><h3>Step ${String(n + 1)}: ${t}</h3><p>${d}</p></div></li>`)}</ol>
   </section>`;
@@ -297,7 +296,7 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
 <div id="us-page" data-us-state="open"><div class="us-wrap">
   <header class="us-hero">
     <div class="us-hero-copy">
-      <p class="us-pre">EXCLUSIVE FOR TWC AFFILIATES &middot; <span class="us-nowrap">DEC 1&ndash;10 ONLY</span></p>
+      <p class="us-pre">FOR TWC AFFILIATES &middot; <span class="us-nowrap">DEC 1&ndash;10 ONLY</span></p>
       <p class="us-campaign">Santé Business Upgrade Sale</p>
       <h1 class="us-h1"><span class="us-h1-top">Same Products. Same Customers.</span> <span class="us-h1-big">DOUBLE YOUR RETAIL PROFIT!</span></h1>
       <p class="us-sub">Why settle for 20% when you can unlock a 40% gross retail margin by becoming a Santé Member?</p>
@@ -312,16 +311,14 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
         <li>${icon("calendar", "us-ico us-ico-sm")}No Monthly Quotas</li>
         <li>${icon("ban", "us-ico us-ico-sm")}No Renewal Fees</li>
       </ul>
-      ${buy ? html`<a class="us-btn us-btn-hero" ${goPackages} data-us-watch data-us-hero-cta>${SALE_CTA}</a>` : ""}
+      ${buy ? html`<a class="us-btn us-btn-hero" ${goPackages} data-us-watch data-us-hero-cta>${SALE_CTA}${icon("arrow", "us-ico us-btn-arrow")}</a>` : ""}
       <p class="us-from">Starting at ${from} &middot; Free Shipping Nationwide</p>
     </div>
-    <div class="us-hero-pics">
-      <div class="us-hero-pic">${heroImage("sale_a", "(min-width: 64rem) 17rem, 40vw")}</div>
-      <div class="us-hero-pic us-hero-pic-b">${heroImage("sale_b", "(min-width: 64rem) 20rem, 46vw")}</div>
+    <div class="us-hero-side">
+      <div class="us-hero-pic">${heroImage()}</div>
+      ${countdown(endsAt, now)}
     </div>
   </header>
-
-  ${countdown(endsAt, now)}
 
   ${profitBars()}
 
@@ -336,9 +333,10 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
 
   ${benefits()}
 
-  ${calculator(buy)}
-
-  ${howItWorks()}
+  <div class="us-duo">
+    ${calculator(buy)}
+    ${howItWorks()}
+  </div>
 
   ${faq()}
 
@@ -346,14 +344,14 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
     <div class="us-final-copy">
       <h2 id="us-h-final">Why Continue Earning 20% When You Can Earn More?</h2>
       <p>You're already promoting Santé products. Take the next step and unlock a lifetime 40% product discount.</p>
+    </div>
+    <div class="us-final-mid">
       <p class="us-final-start">Start for as low as ${from}!</p>
       <p class="us-final-sub">One-Time Purchase &middot; Lifetime Membership</p>
+      ${buy ? html`<a class="us-btn" ${goPackages} data-us-watch>${SALE_CTA}${icon("arrow", "us-ico us-btn-arrow")}</a>` : ""}
     </div>
-    <div class="us-final-act">
-      <p class="us-final-ends">${icon("calendar")}<span>SPECIAL OFFER ENDS DECEMBER 10</span><b>11:59 PM Philippine Time</b></p>
-      ${buy ? html`<a class="us-btn" ${goPackages} data-us-watch>${SALE_CTA}</a>` : ""}
-      <p class="us-final-re">Free Shipping Nationwide &middot; No Renewal Fees &middot; No Monthly Quotas</p>
-    </div>
+    <p class="us-final-ends">${icon("calendar")}<span>SPECIAL OFFER ENDS</span><strong>DECEMBER 10</strong><b>11:59 PM Philippine Time</b></p>
+    <p class="us-final-re">Free Shipping Nationwide &middot; No Renewal Fees &middot; No Monthly Quotas</p>
   </section>
 </div>
 ${buy ? html`<div class="us-sticky" data-us-sticky><div class="us-sticky-in"><span class="us-sticky-from">Starting at <span class="us-nowrap">${from}</span></span><a class="us-sticky-btn" ${goPackages}>UPGRADE NOW</a></div></div>` : ""}
@@ -366,5 +364,7 @@ export function upgradeSaleDocument(c: PackCtx, pack: Pack, now: Date = new Date
     content: upgradeSaleContent(c, pack, now, search),
     head: html`<link rel="stylesheet" href="${asset("css/upgrade-sale.css")}">`,
     scripts: ["js/upgrade-sale.js"],
+    bodyClass: "us-light",
+    footerLogo: true,
   });
 }

@@ -15,7 +15,7 @@ import { asset } from "../../lib/assets.ts";
 import type { PackPackage } from "../../lib/django.ts";
 import { icon } from "./icons.ts";
 import { CHECKOUT_PATH, LANDING_PATH, packDocument, type PackCtx } from "./pack-page.ts";
-import { PACKAGE_COPY, packageImage, packageHref, pesosWhole } from "./upgrade-sale.ts";
+import { PACKAGE_COPY, packagePicture, packageHref, pesosWhole } from "./upgrade-sale.ts";
 
 export const MEMBER_ID_LABEL = "Your Santé member ID (if you have one)";
 
@@ -175,7 +175,7 @@ function packagePick(m: CheckoutModel): Markup {
               const copy = PACKAGE_COPY[p.code];
               const chosen = p.code === m.package?.code;
               return html`<a class="us-pick-card${chosen ? html` is-chosen` : html``}" href="${packageHref(p.code)}" data-package="${p.code}"${chosen ? html` aria-current="true"` : html``}>
-              ${packageImage(p.code, "64px")}
+              ${packagePicture(p.code, "64px", "sm")}
               <span class="us-pick-body"><strong>${copy ? `${copy.name}: ${copy.what}` : p.item}</strong><span class="us-pick-price">${pesosWhole(p.price_centavos)}${p.retail_centavos !== null ? html`<s>${pesosWhole(p.retail_centavos)}</s>` : ""}</span></span>
             </a>`;
             })}
@@ -456,7 +456,7 @@ ${m.step === "contact" ? contactStep(c, m) : m.step === "code" ? codeStep(m) : p
       <aside class="pp-co-summary hidden desk:sticky desk:top-6 desk:block" aria-label="Order summary">
         <div class="pp-co-card">
           <h2 class="text-lg !leading-snug">Order Summary</h2>
-          ${m.package ? html`<div class="us-sum-pic mx-auto max-w-[14rem]">${packageImage(m.package.code, "14rem")}</div>
+          ${m.package ? html`<div class="us-sum-pic mx-auto max-w-[14rem]">${packagePicture(m.package.code, "14rem", "md")}</div>
           <p class="mt-3 text-base font-bold leading-snug text-ink-900">${m.package.item}</p>
           <ul class="mt-3 space-y-1.5 text-sm text-ink-700">
             <li class="flex items-start gap-2">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-primary-600")}Santé membership upgrade</li>

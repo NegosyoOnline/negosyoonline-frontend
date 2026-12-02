@@ -39,6 +39,13 @@ export function packageImage(code: string, sizes: string): Markup {
   return html`<img src="${asset(`img/${copy.img}-640.webp`)}" srcset="${asset(`img/${copy.img}-640.webp`)} 640w, ${asset(`img/${copy.img}-960.webp`)} 960w" sizes="${sizes}" alt="${copy.alt}" width="640" height="640" loading="lazy">`;
 }
 
+/** The package picture with the "×3" badge where the package has one (Package A shows one box for three), top-left, clear of the box's printed line.
+    `size` is "sm" for the small checkout card and "md" for the order summary. */
+export function packagePicture(code: string, sizes: string, size: "sm" | "md"): Markup {
+  const copy = PACKAGE_COPY[code];
+  return html`<span class="us-pic us-pic-${size}">${packageImage(code, sizes)}${copy?.times ? html`<span class="us-x3" aria-hidden="true">&times;3</span>` : ""}</span>`;
+}
+
 export function packageHref(code: string): string {
   return `${CHECKOUT_PATH}?package=${code}`;
 }

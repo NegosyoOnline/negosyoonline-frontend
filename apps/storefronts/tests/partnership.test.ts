@@ -9,7 +9,7 @@ import path from "node:path";
 import { partnershipPage, canSmsMarketing, memberRank } from "../src/lib/partnership-flow.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { academyCount, partnershipContent } from "../src/views/sante/partnership.ts";
-import { EMPTY_HUB, RANKS, rankState, type Hub } from "../src/views/sante/partnership-config.ts";
+import { EMPTY_HUB, RANKS, rankState, referralLink, stageOf, type Hub } from "../src/views/sante/partnership-config.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
@@ -48,8 +48,8 @@ const ASSET = { id: "ast_1", title: "Promo <one>", asset_type: "image", category
 const MEDIA = ok({ items: [ASSET], count: 7, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } });
 const NO_MEDIA = ok({ items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } });
 const HUB: Hub = {
-  referral_link: "https://www.santebarleyph.com/?ref=juan", referral_username: "juan",
-  prospects: [{ id: "p1", name: "Ana <b>Reyes</b>", source: "Messenger", video_percent: 80, stage: "done_watching", last_activity: "2026-11-30T05:00:00Z" }, { id: "p2", name: "Ben Cruz", source: "", video_percent: 0, stage: "new_lead", last_activity: "" }],
+  referral_link: "https://www.santebarleyph.com/funnel/upgrade-sale/?ref=juan", referral_username: "juan",
+  prospects: [{ id: "p1", name: "Ana <b>Reyes</b>", source: "Messenger", video_percent: 80, stage: "done_watching", last_activity: "2026-11-30T05:00:00Z", mobile: "09171231234" }, { id: "p2", name: "Ben Cruz", source: "", video_percent: 0, stage: "landing_page", last_activity: "", mobile: "" }],
   team: [{ id: "t1", name: "Cara Lim", type: "distributor", joined: "2026-11-20T00:00:00Z" }, { id: "t2", name: "Dan Ong", type: "member", joined: "2026-11-21T00:00:00Z" }],
 };
 const LABELLED = (hub: Hub) => partnershipContent({ hub, rank: null, academy: { state: "ok", courses: [] }, media: { state: "ok", count: 0, items: [] }, sms: false }).value;
@@ -98,11 +98,11 @@ test("the hero: no rank says Not ranked yet with six greyed steps; a rank says i
   }
 });
 
-test("no hub route is called: the page renders the zero and empty states on its own: no rank, no link, Copy disabled, no prospects, no team", async () => {
-  const f = fake(base());
+test("no hub answer (404 from the backend): the page renders the zero and empty states: no rank, no link, Copy disabled, no prospects, no team", async () => {
+  const f = fake({ ...base(), "member/partnership": [err(404)] });
   const r = await partnershipPage(dashOf(f));
   assert.equal(r.status, 200);
-  assert.ok(!f.calls.some((c) => c.path.includes("partnership")), "no storefront/v1/member/partnership/ call");
+  assert.equal(f.calls.filter((c) => c.path === "member/partnership").length, 1);
   const h = await text(r);
   assert.doesNotMatch(h, /Partnership Program|Partner HQ|ph-title|ph-eyebrow|ph-label|Grow your team|Distributor<\/span>/); // the whole header block is gone (PARTNER-HQ-FIX-1)
   assert.match(h, /<title>Partnership[^<]*<\/title>/);
@@ -126,7 +126,7 @@ test("the empty states render from EMPTY_HUB: Prospects and My Team with count 0
   assert.match(h, /No team members yet/);
   assert.match(h, /data-phq-search="prospects"/);
   assert.match(h, /data-phq-search="team"/);
-  assert.equal((h.match(/data-phq-chips="prospects"[\s\S]*?<\/div>/)?.[0].match(/<button/g) ?? []).length, 9); // All + the eight stages
+  assert.equal((h.match(/data-phq-chips="prospects"[\s\S]*?<\/div>/)?.[0].match(/<button/g) ?? []).length, 6); // All + the five stages
 });
 
 test("the five tabs show their counts, and Media Library the count from the member's own media", async () => {
@@ -138,17 +138,18 @@ test("the five tabs show their counts, and Media Library the count from the memb
 
 test("populated hub (what a later backend feeds): link with Copy, prospects and team rows, every value escaped, every stage chip", async () => {
   const h = LABELLED(HUB);
-  assert.match(h, /data-phq-copy="https:\/\/www\.santebarleyph\.com\/\?ref=juan"/);
-  assert.match(h, /santebarleyph\.com\/\?ref=juan<\/span>/);
+  assert.match(h, /data-phq-copy="https:\/\/www\.santebarleyph\.com\/funnel\/upgrade-sale\/\?ref=juan"/);
+  assert.match(h, /santebarleyph\.com\/funnel\/upgrade-sale\/\?ref=juan<\/span>/);
   assert.match(h, /Ana &lt;b&gt;Reyes&lt;\/b&gt;/);
   assert.doesNotMatch(h, /<b>Reyes/);
   assert.match(h, /Done Watching/);
-  assert.match(h, /data-stage="new_lead"[^>]*data-text="ben cruz /);
+  assert.match(h, /data-stage="landing_page"[^>]*data-text="ben cruz /);
   assert.match(h, /Cara Lim/);
   assert.match(h, /Distributor/);
   assert.doesNotMatch(h, /No prospects yet/);
   assert.doesNotMatch(h, /No team members yet/);
-  for (const s of ["New Lead", "Landing Page", "Start Watching", "Done Watching", "Add to Cart", "Checked Out", "Account Setup", "Activated"]) assert.match(h, new RegExp(`data-stage="[a-z_]+">${s}<`));
+  for (const s of ["Landing Page", "Start Watching", "Done Watching", "Add to Cart", "Checked Out"]) assert.match(h, new RegExp(`data-stage="[a-z_]+">${s}<`));
+  for (const s of ["New Lead", "Account Setup", "Activated"]) assert.doesNotMatch(h.slice(h.indexOf('data-phq-chips="prospects"'), h.indexOf('data-phq-chips="team"')), new RegExp(s));
 });
 
 test("SMS Marketing: hidden for a Member, shown (linking /dashboard/sms/) for a Distributor", async () => {
@@ -289,4 +290,113 @@ test("Partnership is in the top bar and the phone bar, and highlighted on its ow
   const h = await text(await partnershipPage(dashOf(fake(base()))));
   assert.match(h, /<a href="\/dashboard\/partnership\/" aria-current="page">Partnership<\/a>/);
   assert.match(h, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/" aria-current="page">/);
+});
+
+
+/* ---- referral tracking (ClickUp z8uq9mnv7f, parent z8uq9mnumq) ------------------------------------------------ */
+const HUB_ANSWER = (over: Record<string, unknown> = {}) => ok({
+  referral_username: "ana.reyes",
+  prospects: [
+    { id: "p1", name: "Ben C.", source: "Facebook", video_percent: 75, stage: "added_to_cart", last_activity: "2026-11-30T05:00:00Z", mobile: "09171234321" },
+    { id: "p2", name: "Visitor", source: "", video_percent: 0, stage: "landing_page", last_activity: "2026-11-29T05:00:00Z", mobile: "" },
+    { id: "p3", name: "Cara L.", source: "", video_percent: 100, stage: "checked_out", last_activity: "", mobile: "09179879876" },
+    { id: "p4", name: "Odd S.", source: "", video_percent: 20, stage: "something_new", last_activity: "", mobile: "" },
+  ],
+  team: [{ id: "t1", name: "Dan O.", type: "member", joined: "2026-11-21T00:00:00Z" }, { id: "t2", name: "Eve T.", type: "distributor", joined: "2026-11-22T00:00:00Z" }],
+  ...over,
+});
+const withHub = (reply: Reply) => fake({ ...base(), "member/partnership": [reply] });
+
+test("referral link: https://<request host>/funnel/upgrade-sale/?ref=<username>, encoded; empty username or host gives no link", () => {
+  assert.equal(referralLink("www.santetest.com", "ana.reyes"), "https://www.santetest.com/funnel/upgrade-sale/?ref=ana.reyes");
+  assert.equal(referralLink("shop.example.test", "a b&c=d/é"), "https://shop.example.test/funnel/upgrade-sale/?ref=a%20b%26c%3Dd%2F%C3%A9");
+  assert.equal(referralLink("www.santetest.com", ""), "");
+  assert.equal(referralLink("www.santetest.com", "   "), "");
+  assert.equal(referralLink("", "ana"), "");
+});
+
+test("the page asks the backend once with the member's host and token, and draws the link from the request host", async () => {
+  const f = withHub(HUB_ANSWER());
+  const h = await text(await partnershipPage(dashOf(f)));
+  const call = f.calls.filter((c) => c.path === "member/partnership");
+  assert.equal(call.length, 1);
+  assert.deepEqual(call[0].body, { host: "demo.negosyotest.com", token: TOKEN });
+  assert.match(h, /data-phq-copy="https:\/\/www\.santetest\.com\/funnel\/upgrade-sale\/\?ref=ana\.reyes"/);
+  assert.doesNotMatch(h, /Your referral link is coming soon/);
+  assert.doesNotMatch(h, /<button class="ref-copy" type="button" disabled>/);
+  const settings = h.slice(h.indexOf('id="phq-sec-settings"'));
+  assert.match(settings, /Referral username[\s\S]*?>ana\.reyes</);
+});
+
+test("an empty username keeps the coming-soon link and a disabled Copy, while the lists still show", async () => {
+  const h = await text(await partnershipPage(dashOf(withHub(HUB_ANSWER({ referral_username: "" })))));
+  assert.match(h, /Your referral link is coming soon\./);
+  assert.match(h, /<button class="ref-copy" type="button" disabled>/);
+  assert.match(h.slice(h.indexOf('id="phq-sec-settings"')), /Coming soon/);
+  assert.match(h, /Ben C\./);
+});
+
+test("a failed, 5xx, malformed or missing hub gives the empty states, never an error page", async () => {
+  for (const reply of [err(404), err(500), err(429), { status: 200, body: "nope" }, { status: 200, body: [] }] as Reply[]) {
+    const r = await partnershipPage(dashOf(withHub(reply)));
+    assert.equal(r.status, 200);
+    const h = await text(r);
+    assert.match(h, /No prospects yet/);
+    assert.match(h, /No team members yet/);
+    assert.match(h, /Your referral link is coming soon\./);
+  }
+});
+
+test("a 401 on the hub signs the member out like the other reads", async () => {
+  const r = await partnershipPage(dashOf(withHub(err(401))));
+  assert.notEqual(r.status, 200);
+});
+
+test("prospects: stages map to the five chips, an unknown stage is Landing Page, the full mobile is shown as stored, no email", async () => {
+  const h = await text(await partnershipPage(dashOf(withHub(HUB_ANSWER()))));
+  const prospects = h.slice(h.indexOf('data-phq-body="prospects"'), h.indexOf('id="phq-sec-team"'));
+  assert.match(prospects, /data-stage="added_to_cart"[\s\S]*?>Add to Cart</);
+  assert.match(prospects, /data-stage="landing_page"[\s\S]*?>Landing Page</);
+  assert.match(prospects, /data-stage="checked_out"[\s\S]*?>Checked Out</);
+  assert.equal((prospects.match(/data-stage="landing_page"/g) ?? []).length, 2); // Visitor, and the unknown stage
+  assert.doesNotMatch(prospects, /something_new|New Lead|Account Setup|Activated/);
+  assert.match(prospects, /<span class="tnum">09171234321<\/span>/);
+  assert.equal((prospects.match(/<td data-label="Mobile"><span class="tnum">—<\/span>/g) ?? []).length, 2); // empty mobile: Visitor and the unknown stage
+  assert.match(prospects, /<span class="tnum">09179879876<\/span>/);
+  assert.doesNotMatch(prospects, /••••/);
+  assert.match(h, /<th>Mobile<\/th>/);
+  assert.match(prospects, /Visitor/);
+  assert.match(prospects, /style="width:75%"/);
+  assert.doesNotMatch(prospects, /@|SP-|SMP\d|₱|PHP/); // no email, order number or amount
+  const chips = h.slice(h.indexOf('data-phq-chips="prospects"'), h.indexOf('data-phq-chips="team"'));
+  assert.deepEqual([...chips.matchAll(/data-stage="([a-z_]*)">([^<]+)</g)].map((m) => m[2]), ["All", "Landing Page", "Start Watching", "Done Watching", "Add to Cart", "Checked Out"]);
+  assert.equal(stageOf("done_watching"), "done_watching");
+  for (const bad of ["", null, 3, "activated", "new_lead"]) assert.equal(stageOf(bad), "landing_page");
+});
+
+test("My Team shows name, Member or Distributor, and the joined date; escaped", async () => {
+  const f = withHub(HUB_ANSWER({ team: [{ id: "t1", name: "<i>Dan</i>", type: "member", joined: "2026-11-21T00:00:00Z" }, { id: "t2", name: "Eve T.", type: "distributor", joined: "2026-11-22T00:00:00Z" }, { id: "", name: "no id", type: "member", joined: "" }] }));
+  const h = await text(await partnershipPage(dashOf(f)));
+  const team = h.slice(h.indexOf('data-phq-body="team"'), h.indexOf('id="phq-sec-academy"'));
+  assert.match(team, /&lt;i&gt;Dan&lt;\/i&gt;/);
+  assert.match(team, />Member</);
+  assert.match(team, />Distributor</);
+  assert.match(team, /Nov 2[12], 2026|2[12] Nov/);
+  assert.doesNotMatch(team, /no id/);
+  assert.match(h, /My Team <span class="sec-count tnum">2<\/span>/);
+});
+
+test("the phone layout has no sideways scroll: the tables become stacked cards under 640px", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-partnership.css"), "utf8");
+  const phone = css.slice(css.indexOf("@media (max-width: 640px)"));
+  assert.match(phone, /table\.tbl \{ min-width: 0; \}/);
+  assert.match(phone, /td\[data-label\]::before \{ content: attr\(data-label\)/);
+});
+
+test("the name cell does not use the member shell's .who class (its header rule hides every span inside it)", () => {
+  const h = LABELLED(HUB);
+  assert.match(h, /<div class="phq-who">/);
+  assert.doesNotMatch(h, /<div class="who">/);
+  const shell = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "member-base-css.ts"), "utf8");
+  assert.match(shell, /\.who span\{display:none\}/); // the reason
 });

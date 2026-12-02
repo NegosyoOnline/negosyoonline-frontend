@@ -1,6 +1,6 @@
 /* The Membership Pack page visitor (ClickUp z8uq9mfw14). The landing script (js/pack-visit.js) and the checkout script
    (js/pack-checkout.js) post here, same origin only, as JSON:
-     {op:"begin", ref?}                          -> {ref}
+     {op:"begin", ref?, referrer?}               -> {ref}     referrer: the ?ref= of a referral link (ClickUp z8uq9mnumq)
      {op:"event", ref, event, percent?}          -> {ok:true}     event: start | percent (25, 50, 75, 90, 100) | checkout
      {op:"contact", ref, full_name, mobile, email} -> {ok:true}   saved when a checkout field loses focus
    This server holds the credential and the visitor's address; the browser holds the ref in localStorage. Nothing here is
@@ -11,7 +11,7 @@ import { localMobile } from "../../../../lib/checkout-flow.ts";
 import { storefrontEnv } from "../../../../lib/env.ts";
 import { forbidden, postIsSameOrigin } from "../../../../lib/member.ts";
 import { setVisitorCookie } from "../../../../lib/meta.ts";
-import { visitBegin, visitContact, visitEvent } from "../../../../lib/pack-api.ts";
+import { referrerOf, visitBegin, visitContact, visitEvent } from "../../../../lib/pack-api.ts";
 import { requestHost, siteFor } from "../../../../lib/site.ts";
 import { visitorIp } from "../../../../lib/visitor.ts";
 import { neutralNotFound } from "../../../../views/neutral.ts";
@@ -39,7 +39,10 @@ export async function POST(request: Request): Promise<Response> {
   const ref = text(body.ref, 40);
   const calls = { env: storefrontEnv() };
   let answer;
-  if (body.op === "begin") answer = await visitBegin({ ...base, ref }, calls);
+  if (body.op === "begin") {
+    const referrer = referrerOf(body.referrer); // the ?ref= of a referral link; a bad one is dropped, the visit still begins
+    answer = await visitBegin({ ...base, ref, ...(referrer === undefined ? {} : { referrer }) }, calls);
+  }
   else if (body.op === "event") {
     const percent = typeof body.percent === "number" && Number.isInteger(body.percent) ? body.percent : undefined;
     answer = await visitEvent({ ...base, ref, event: text(body.event, 16), ...(percent === undefined ? {} : { percent }) }, calls);

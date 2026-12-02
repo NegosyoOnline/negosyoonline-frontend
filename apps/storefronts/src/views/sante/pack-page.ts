@@ -73,11 +73,10 @@ export function topBar(home: string = LANDING_PATH): Markup {
 `;
 }
 
-/** `logo` adds the Santé logo above the footer's details; only the Upgrade Sale page asks for it, so every other page's footer is unchanged. */
-export function footer(c: PackCtx, logo = false): Markup {
+export function footer(c: PackCtx): Markup {
   return html`
 <footer class="footer">
-  <div class="footer-inner">${logo ? html`<a class="us-foot-logo" href="${LANDING_PATH}"><img src="${asset("img/navbar-logo.webp")}" alt="Santé" width="547" height="146"></a>` : ""}
+  <div class="footer-inner">
     ${(c.biz.has_seal || c.biz.registered_name || c.biz.dti_business_number || c.biz.contact_email || c.biz.contact_mobile) ? html`
     <div class="footer-registration">
       <ul class="footer-reg-list">
@@ -121,7 +120,7 @@ ${(c.policy_links.length > 0) ? html`
 /** A pack page: base.html. `head`, `afterShell` and `scripts` are its blocks of those names. */
 export function packDocument(
   c: PackCtx,
-  args: { title: string; brand_href?: string; content: Markup; head?: Markup; afterShell?: Markup; scripts?: string[]; noPolicyPopup?: boolean; chat?: boolean; bodyClass?: string; footerLogo?: boolean },
+  args: { title: string; brand_href?: string; content: Markup; head?: Markup; afterShell?: Markup; scripts?: string[]; noPolicyPopup?: boolean; chat?: boolean; bodyClass?: string },
 ): Markup {
   /* The website chat widget, on every funnel page (landing, checkout, pay, onboarding, completed). It draws nothing until its first
      poll says chat is on for this host, so a host with chat off looks the same as before. The policy pages leave it out. */
@@ -149,7 +148,7 @@ ${chatOn ? chatWidgetCss() : ""}
 <div class="pb pp-shell">
 ${topBar(args.brand_href)}
 <main class="pp-main">${args.content}</main>
-${footer(c, args.footerLogo === true)}
+${footer(c)}
 </div>
 ${args.afterShell ?? ""}
 ${args.noPolicyPopup ? "" : policyDialog(c)}

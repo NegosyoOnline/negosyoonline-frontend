@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import nextConfig from "../next.config.ts";
 import { createRequire } from "node:module";
 import { checkoutGet, checkoutPost, type Flow } from "../src/lib/checkout-flow.ts";
@@ -81,7 +83,7 @@ test("the sale page, open: Coach Ed's CRO spec, sections in his order, both pack
   const raw = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value;
   const page = raw.replace(/&#0?39;|&#x27;/g, "'");
   const order = ["FOR TWC AFFILIATES", "Santé Business Upgrade Sale", "Same Products. Same Customers.", "DOUBLE YOUR RETAIL PROFIT!",
-    "Why settle for 20% when you can unlock a 40% gross retail margin by becoming a Santé Member?", "BECOME A SANTÉ MEMBER NOW", "Starting at ₱1,388",
+    "Why settle for 20% when you can unlock a 40% gross retail margin by becoming a Santé Member?", "BECOME A SANTÉ MEMBER NOW", "Starting at <strong>₱1,388</strong>",
     "OFFER ENDS IN", "December 10, 2026, 11:59 PM Philippine Time",
     "Same Effort. Same Sale. Bigger Retail Profit.", "Choose Your Santé Membership Package", "One-Time Purchase. Lifetime Benefits.",
     "How Much More Could You Earn?", "Become a Santé Member in 3 Easy Steps", "Frequently Asked Questions",
@@ -94,7 +96,7 @@ test("the sale page, open: Coach Ed's CRO spec, sections in his order, both pack
   }
   for (const t of ["3 Boxes of Santé Barley 10's", "1 Canister of Santé Barley with Stevia (200g)", "Membership Package A", "Membership Package B", "BEST VALUE",
     "₱2,220", "₱1,388", "YOU SAVE ₱832", "₱2,800", "₱1,688", "YOU SAVE ₱1,112", "GET PACKAGE A", "GET PACKAGE B", 'id="membership-packages"',
-    "UPGRADE MY MEMBERSHIP", "UPGRADE NOW", "Starting at ₱1,388", "Start for as low as ₱1,388!"]) assert.ok(page.includes(t), t);
+    "UPGRADE MY MEMBERSHIP", "UPGRADE NOW", "Starting at <strong>₱1,388</strong>", "Start for as low as ₱1,388!"]) assert.ok(page.includes(t), t);
   assert.equal(page.split("BEST VALUE").length - 1, 1, "one BEST VALUE badge");
   assert.ok(page.includes('href="/funnel/membership-pack/checkout/?package=sale_a"') && page.includes('href="/funnel/membership-pack/checkout/?package=sale_b"'));
   assert.ok(page.includes('data-us-ends="2026-12-10T15:59:59Z"'), "the countdown counts to sale.ends_at only");
@@ -189,19 +191,22 @@ test("regular checkout (no ?package=) is the regular page: no package card, no m
   assert.equal(placeOf(f)?.has("sante_member_id"), false);
 });
 
-test("?package=sale_a: two switchable cards, the summary, amount and placeholder follow the package, the member ID box is there", async () => {
+test("?package=sale_a: two switchable cards, the summary, amount and placeholder follow the package, no member ID box and no x3 badge", async () => {
   const f = fake({});
   const a = await text(await checkoutGet(flowOf(f, OPEN, "?package=sale_a")));
   assert.ok(a.includes('href="/funnel/membership-pack/checkout/?package=sale_a"') && a.includes('href="/funnel/membership-pack/checkout/?package=sale_b"'));
   assert.match(a, /us-pick-card is-chosen" href="[^"]*sale_a"/);
   assert.ok(a.includes("Package A · 3 Boxes Santé Barley 10") && a.includes("₱1,388.00") && a.includes('placeholder="1,388.00"') && !a.includes("₱1,488.00"));
-  assert.ok(a.includes('name="package" value="sale_a"') && a.includes("Your Santé member ID (if you have one)") && a.includes('maxlength="32"'));
+  assert.ok(a.includes('name="package" value="sale_a"') && !a.includes("member ID") && !a.includes("sante_member_id") && !a.includes('maxlength="32"'));
+  assert.ok(!a.includes("us-x3") && !a.includes("&times;3") && !a.includes("×3"), "no x3 badge in the pick cards or the summary");
+  assert.ok(a.includes("upgrade-package-a-640.webp") && a.includes("for the three boxes of Package A"));
   const b = await text(await checkoutGet(flowOf(f, OPEN, "?package=sale_b")));
   assert.match(b, /us-pick-card is-chosen" href="[^"]*sale_b"/);
   assert.ok(b.includes("Package B · 1 Canister with Stevia") && b.includes("₱1,688.00") && b.includes('placeholder="1,688.00"'));
+  assert.ok(!b.includes("member ID") && !b.includes("sante_member_id") && !b.includes("us-x3") && !b.includes("&times;3"));
 });
 
-test("the package and member ID reach place; first-time buyer posts contact and place in one", async () => {
+test("the package reaches place, and no member ID is posted even if one is sent; first-time buyer posts contact and place in one", async () => {
   const f = fake({
     "checkout/contact": [ok({ token: TOKEN, expires_at: "x" })], "checkout/state": [ok({ needs_code: false, mobile: "0917", verified: false, expires_at: "x" })],
     "checkout/place": [ok({ order_number: "PK-9", replay: false })],
@@ -210,7 +215,7 @@ test("the package and member ID reach place; first-time buyer posts contact and 
   assert.equal(r?.status, 303);
   const form = placeOf(f)!;
   assert.equal(form.get("package"), "sale_b");
-  assert.equal(form.get("sante_member_id"), "SANTE12345");
+  assert.equal(form.has("sante_member_id"), false);
 });
 
 test("the package survives the code step: hidden in the code forms, then sent from the payment step", async () => {
@@ -219,19 +224,19 @@ test("the package survives the code step: hidden in the code forms, then sent fr
     "checkout/state": [ok({ needs_code: true, mobile: "0917", verified: false, expires_at: "x" })],
     "checkout/code/send": [ok({ status: "sent" })],
   });
-  const code = await text((await checkoutPost(flowOf(f, OPEN), { ...POSTED, package: "sale_a", sante_member_id: "M1" }, null))!);
-  assert.ok(code.includes('name="package" value="sale_a"') && code.includes('name="sante_member_id" value="M1"'));
+  const code = await text((await checkoutPost(flowOf(f, OPEN), { ...POSTED, package: "sale_a" }, null))!);
+  assert.ok(code.includes('name="package" value="sale_a"') && !code.includes("sante_member_id"));
   assert.equal(placeOf(f), undefined);
   const g = fake({
     "checkout/code/verify": [ok({ status: "verified" })],
     "checkout/state": [ok({ needs_code: true, mobile: "0917", verified: true, expires_at: "x" })],
     "checkout/place": [ok({ order_number: "PK-8", replay: false })],
   });
-  const pay = await text((await checkoutPost(flowOf(g, OPEN, "", { token: TOKEN }), { action: "verify", code: "123456", package: "sale_a", sante_member_id: "M1" }, null))!);
-  assert.ok(pay.includes('id="place-form"') && pay.includes('name="package" value="sale_a"') && pay.includes('name="sante_member_id" value="M1"') && pay.includes("Send ₱1,388.00"));
-  await checkoutPost(flowOf(g, OPEN, "", { token: TOKEN }), { action: "place", submit_key: "k".repeat(16), pay_method: "direct", package: "sale_a", sante_member_id: "M1", account_id: "acct_1", sender_bank: "B", reference_number: "1", sender_first_name: "J", sender_last_name: "D", sender_account_number: "1", amount_sent: "1388", transferred_at: "x" }, PROOF());
+  const pay = await text((await checkoutPost(flowOf(g, OPEN, "", { token: TOKEN }), { action: "verify", code: "123456", package: "sale_a" }, null))!);
+  assert.ok(pay.includes('id="place-form"') && pay.includes('name="package" value="sale_a"') && !pay.includes("sante_member_id") && !pay.includes("member ID") && pay.includes("Send ₱1,388.00"));
+  await checkoutPost(flowOf(g, OPEN, "", { token: TOKEN }), { action: "place", submit_key: "k".repeat(16), pay_method: "direct", package: "sale_a", account_id: "acct_1", sender_bank: "B", reference_number: "1", sender_first_name: "J", sender_last_name: "D", sender_account_number: "1", amount_sent: "1388", transferred_at: "x" }, PROOF());
   assert.equal(placeOf(g)?.get("package"), "sale_a");
-  assert.equal(placeOf(g)?.get("sante_member_id"), "M1");
+  assert.equal(placeOf(g)?.has("sante_member_id"), false);
 });
 
 test("the sale ended: the 409 sale_ended shows the server's message with a pack link and stores nothing here", async () => {
@@ -304,11 +309,11 @@ test("onboarding state: package, item and price are read when sent; an older API
   assert.deepEqual(saleOf(sale), { code: "sale_a", item: A.item, price: "₱1,388.00" });
 });
 
-test("the paid summary shows the order's package: item line, picture with the x3 badge for A, and its price; regular is unchanged", () => {
+test("the paid summary shows the order's package: item line, picture without any x3 badge, and its price; regular is unchanged", () => {
   const c = packContext(SITE, OPEN, NOW);
   const a = paidSummary(c, "Bank or e-wallet transfer", { code: "sale_a", item: A.item, price: "₱1,388.00" }).value;
   assert.ok(a.includes("Package A · 3 Boxes Santé Barley 10") && a.includes("&times; 1"));
-  assert.ok(a.includes("upgrade-package-a-640.webp") && a.includes("us-x3"));
+  assert.ok(a.includes("upgrade-package-a-640.webp") && !a.includes("us-x3") && !a.includes("&times;3") && !a.includes("×3"));
   assert.equal(a.split("₱1,388.00").length - 1, 2, "subtotal and total");
   assert.ok(!a.includes("₱1,488.00") && !a.includes("order-summary-pack"));
   const b = paidSummary(c, "", { code: "sale_b", item: B.item, price: "₱1,688.00" }).value;
@@ -350,10 +355,11 @@ test("the light footer and page class are the sale page's own: the regular pages
   const ctx = packContext(SITE, OPEN, NOW);
   const plain = packDocument(ctx, { title: "X", content: html`<p>x</p>` }).value;
   assert.ok(plain.includes('<body class="pp-pack">') && !plain.includes("us-light") && !plain.includes("us-foot-logo"));
-  assert.equal(footer(ctx).value, footer(ctx, false).value);
-  assert.ok(!footer(ctx).value.includes("us-foot-logo"));
+  assert.ok(!footer(ctx).value.includes("us-foot-logo") && footer(ctx).value.includes('<div class="footer-inner">\n    '), "no logo markup, no empty wrapper, in any footer");
   const sale = upgradeSaleDocument(ctx, OPEN, NOW).value;
-  assert.ok(sale.includes('<body class="pp-pack us-light">') && sale.includes("us-foot-logo"));
+  assert.ok(sale.includes('<body class="pp-pack us-light">') && !sale.includes("us-foot-logo"), "no footer logo on the sale page");
+  assert.equal(sale.split("<footer").length - 1, 1);
+  assert.ok(sale.slice(sale.indexOf("<footer")).indexOf("navbar-logo") < 0, "the footer holds no logo image");
   assert.equal(sale.split('<div class="bg-[#03572d] text-white">').length, 2, "the announcement bar is the shared one");
 });
 
@@ -361,11 +367,50 @@ test("final refinement: the new How it works button, the first FAQ open, one bru
   const page = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value;
   const how = page.slice(page.indexOf('<section class="us-how"'), page.indexOf("</section>", page.indexOf('<section class="us-how"')));
   assert.ok(/<a class="us-btn us-how-cta" href="#membership-packages"[^>]*data-us-how-cta>CHOOSE MY MEMBERSHIP PACKAGE<\/a>/.test(how), "full-width yellow CTA, scrolls to the packages");
-  assert.ok(page.includes('id="membership-packages"') && how.split('class="us-step-ico"').length === 4, "three step icons");
+  assert.ok(page.includes('id="membership-packages"') && !how.includes("us-step-ico"), "round 9: number and text only, no step icons");
   const faq = page.split('<details class="us-q"').slice(1);
   assert.equal(faq.length, 8);
   assert.ok(faq[0].startsWith(" open>") && faq.slice(1).every((d) => d.startsWith("><summary>")), "only the first FAQ item is open");
   const h1 = page.slice(page.indexOf("<h1"), page.indexOf("</h1>"));
   assert.equal(h1.split("us-brush").length - 1, 1, "one brushstroke under the headline");
   assert.ok(h1.includes("DOUBLE YOUR RETAIL PROFIT!"));
+});
+
+test("round 9: the floating countdown pill, two-digit days, the hero support line", () => {
+  const page = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value;
+  assert.ok(/<span class="us-count-pill" id="us-h-count"><svg[^>]*>.*<\/svg>OFFER ENDS IN<\/span>/.test(page), "the pill carries the calendar icon and the text");
+  assert.ok(page.includes('aria-labelledby="us-h-count"') && !page.includes("us-count-title") && !page.includes("<h2 class=\"us-count"), "no internal heading, the pill names the group");
+  const days = /<b data-us-d>(\d+)<\/b>/.exec(page)?.[1] ?? "";
+  assert.equal(days, "05", "NOW is five days out: two digits");
+  const later = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, new Date("2026-12-10T00:00:00Z")).value;
+  assert.ok(/<b data-us-d>00<\/b>/.test(later));
+  assert.ok(page.includes("December 10, 2026, 11:59 PM Philippine Time"));
+  const js = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "upgrade-sale.js"), "utf8");
+  assert.ok(js.includes("cells.d.textContent=pad("), "the tick pads the days too");
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "upgrade-sale.css"), "utf8");
+  for (const c of ["#e1f1dd", "#e7f3e3", "#38794d", "#d5e5d3", "tabular-nums"]) assert.ok(css.toLowerCase().includes(c), c);
+  const wrap = page.slice(page.indexOf('<div class="us-cta-wrap">'), page.indexOf("</div>", page.indexOf('<div class="us-cta-wrap">')));
+  assert.ok(wrap.includes("data-us-hero-cta") && wrap.indexOf("BECOME A SANTÉ MEMBER NOW") < wrap.indexOf("us-from"), "button and support line share one wrapper");
+  assert.ok(wrap.includes('<p class="us-from">Starting at <strong>₱1,388</strong> &middot; Free Shipping Nationwide</p>'));
+});
+
+test("round 9: comparison title, bottom copy, reassurance order, benefits subtitle, step copy", () => {
+  const page = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value.replace(/&#0?39;|&#x27;/g, "'");
+  const profit = page.slice(page.indexOf('<section class="us-section us-profit"'), page.indexOf("</section>", page.indexOf('<section class="us-section us-profit"')));
+  assert.ok(profit.includes("<h3>Santé Barley Canister</h3>") && !profit.includes("with Stevia"), "the comparison title drops Stevia");
+  assert.ok(page.includes("1 Canister of Santé Barley with Stevia (200g)"), "Stevia stays in the package text");
+  for (const t of ["₱740", "₱148", "₱296", "₱2,800", "₱560", "₱1,120"]) assert.ok(profit.includes(t), t);
+  const foot = [profit.indexOf("Same products. Twice the potential gross retail profit."), profit.indexOf("Make every retail sale count with your 40% lifetime product discount."), profit.indexOf("Gross profit examples are based on resale at SRP, before selling expenses.")];
+  assert.ok(foot[0] > 0 && foot[1] > foot[0] && foot[2] > foot[1], "tagline, sales line, qualification");
+  assert.ok(!profit.includes("Actual earnings depend on sales"));
+  const r1 = page.indexOf("One-Time Purchase &middot; Secure Checkout &middot; Free Shipping Nationwide</p>");
+  const r2 = page.indexOf("Both packages include the same Santé membership benefits. Choose the product you prefer.");
+  assert.ok(page.indexOf('<div class="us-cards">') < r1 && r1 < r2 && r2 < page.indexOf('<section class="us-section us-benefits"'), "cards, trust line, then the secondary line");
+  assert.ok(!page.includes("Simply choose the product you prefer"));
+  assert.ok(page.includes("Enjoy lifetime benefits with no renewal fees or monthly purchase quotas.") && !page.includes("long-term membership benefits"));
+  const how = page.slice(page.indexOf('<section class="us-how"'), page.indexOf("</section>", page.indexOf('<section class="us-how"')));
+  assert.equal(how.split('<li class="us-step">').length, 4);
+  for (const t of ["Choose Your Membership Package", "Select Package A or Package B. Both include the same lifetime membership benefits.", "Complete Your Payment", "Pay through our secure online checkout.",
+    "Get Your Santé Membership", "Once your payment is verified, our team will register your Santé membership so you can start enjoying your lifetime benefits."]) assert.ok(how.includes(t), t);
+  assert.ok(!how.includes("Step 1:") && how.split('<span class="us-step-n"').length === 4 && how.split('<div class="us-step-txt">').length === 4, "the same number-and-text row for every step");
 });

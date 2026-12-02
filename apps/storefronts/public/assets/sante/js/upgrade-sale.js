@@ -66,7 +66,7 @@ window.setTimeout(function(){window.location.reload();},1500);
 function pad(n){return n<10?"0"+n:String(n);}
 function tick(){
 var left=Math.max(0,Math.floor((end-Date.now())/1000));
-if(cells.d){cells.d.textContent=String(Math.floor(left/86400));}
+if(cells.d){cells.d.textContent=pad(Math.floor(left/86400));}
 if(cells.h){cells.h.textContent=pad(Math.floor(left%86400/3600));}
 if(cells.m){cells.m.textContent=pad(Math.floor(left%3600/60));}
 if(cells.s){cells.s.textContent=pad(left%60);}

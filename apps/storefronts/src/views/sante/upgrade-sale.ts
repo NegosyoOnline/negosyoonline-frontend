@@ -113,9 +113,9 @@ function countdown(endsAt: string, now: Date): Markup {
   const r = remaining(endsAt, now);
   return html`
     <div class="us-count-box" role="group" aria-labelledby="us-h-count">
-      <h2 class="us-count-title" id="us-h-count">${icon("calendar")}OFFER ENDS IN</h2>
+      <span class="us-count-pill" id="us-h-count">${icon("calendar", "us-ico us-ico-sm")}OFFER ENDS IN</span>
       <div class="us-count" data-us-ends="${endsAt}" role="timer" aria-label="Time left in the sale">
-        <div class="us-count-cell"><b data-us-d>${String(r.d)}</b><span>Days</span></div>
+        <div class="us-count-cell"><b data-us-d>${two(r.d)}</b><span>Days</span></div>
         <div class="us-count-cell"><b data-us-h>${two(r.h)}</b><span>Hours</span></div>
         <div class="us-count-cell"><b data-us-m>${two(r.m)}</b><span>Min</span></div>
         <div class="us-count-cell"><b data-us-s>${two(r.s)}</b><span>Sec</span></div>
@@ -187,10 +187,11 @@ function profitBars(): Markup {
       <p class="us-lead">See how much more you could earn as a Santé Member.</p>
     </div>
     ${row("Santé Barley 10's", SRP_BOX, "sale_a")}
-    ${row("Santé Barley Canister with Stevia", SRP_CANISTER, "sale_b")}
+    ${row("Santé Barley Canister", SRP_CANISTER, "sale_b")}
     <div class="us-profit-foot">
       <p class="us-tagline">Same products. Twice the potential gross retail profit.</p>
-      <p class="us-disc">Illustrative gross profit when sold at full SRP, before selling expenses. Actual earnings depend on sales.</p>
+      <p class="us-profit-sell">Make every retail sale count with your 40% lifetime product discount.</p>
+      <p class="us-disc">Gross profit examples are based on resale at SRP, before selling expenses.</p>
     </div>
   </section>`;
 }
@@ -208,7 +209,7 @@ function benefits(): Markup {
   return html`
   <section class="us-section us-benefits" aria-labelledby="us-h-benefits">
     <h2 class="us-h2" id="us-h-benefits">One-Time Purchase. Lifetime Benefits.</h2>
-    <p class="us-lead">Enjoy long-term membership benefits without recurring membership fees or monthly purchase quotas.</p>
+    <p class="us-lead us-lead-sm">Enjoy lifetime benefits with no renewal fees or monthly purchase quotas.</p>
     <ul class="us-grid6">${BENEFIT_GRID.map(([i, t, d]) => html`<li class="us-ben">${icon(i, "us-ico us-ico-lg")}<h3>${t}</h3><p>${d}</p></li>`)}</ul>
   </section>`;
 }
@@ -247,17 +248,17 @@ function calculator(buy: boolean): Markup {
   </section>`;
 }
 
-const STEPS: [string, string, string][] = [
-  ["box", "Choose Your Membership Package", "Select Package A or Package B. Both include the same lifetime membership benefits."],
-  ["card", "Complete Your Payment", "Pay through our secure online checkout."],
-  ["user", "Get Your Santé Membership", "Once your payment is verified, our team will complete your Santé membership registration. You can enjoy your membership benefits once registration is completed."],
+const STEPS: [string, string][] = [
+  ["Choose Your Membership Package", "Select Package A or Package B. Both include the same lifetime membership benefits."],
+  ["Complete Your Payment", "Pay through our secure online checkout."],
+  ["Get Your Santé Membership", "Once your payment is verified, our team will register your Santé membership so you can start enjoying your lifetime benefits."],
 ];
 
 function howItWorks(buy: boolean): Markup {
   return html`
   <section class="us-how" aria-labelledby="us-h-how">
     <h2 class="us-h2" id="us-h-how">Become a Santé Member in 3 Easy Steps</h2>
-    <ol class="us-steps">${STEPS.map(([i, t, d], n) => html`<li class="us-step"><span class="us-step-n" aria-hidden="true">${String(n + 1)}</span><span class="us-step-ico" aria-hidden="true">${icon(i, "us-ico us-ico-lg")}</span><div><h3>Step ${String(n + 1)}: ${t}</h3><p>${d}</p></div></li>`)}</ol>
+    <ol class="us-steps">${STEPS.map(([t, d], n) => html`<li class="us-step"><span class="us-step-n" aria-hidden="true">${String(n + 1)}</span><div class="us-step-txt"><h3>${t}</h3><p>${d}</p></div></li>`)}</ol>
     ${buy ? html`<a class="us-btn us-how-cta" href="#${PACKAGES_ID}" data-us-watch data-us-how-cta>${HOW_CTA}</a>` : ""}
   </section>`;
 }
@@ -318,8 +319,10 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
         <li>${icon("calendar", "us-ico us-ico-sm")}No Monthly Quotas</li>
         <li>${icon("ban", "us-ico us-ico-sm")}No Renewal Fees</li>
       </ul>
-      ${buy ? html`<a class="us-btn us-btn-hero" ${goPackages} data-us-watch data-us-hero-cta>${SALE_CTA}${icon("arrow", "us-ico us-btn-arrow")}</a>` : ""}
-      <p class="us-from">Starting at ${from} &middot; Free Shipping Nationwide</p>
+      <div class="us-cta-wrap">
+        ${buy ? html`<a class="us-btn us-btn-hero" ${goPackages} data-us-watch data-us-hero-cta>${SALE_CTA}${icon("arrow", "us-ico us-btn-arrow")}</a>` : ""}
+        <p class="us-from">Starting at <strong>${from}</strong> &middot; Free Shipping Nationwide</p>
+      </div>
     </div>
     <div class="us-hero-side">
       <div class="us-hero-pic">${heroImage()}</div>
@@ -334,8 +337,8 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
     <p class="us-lead">One-time purchase. Actual products. Lifetime membership benefits.</p>
     ${buy ? "" : html`<p class="us-unavailable" role="status">Membership Pack checkout is not available yet. Please check back soon.</p>`}
     <div class="us-cards">${packages.map((p) => card(p, buy, extra))}</div>
-    <p class="us-note">Both packages unlock the same Santé membership benefits. Simply choose the product you prefer.</p>
     <p class="us-reassure">One-Time Purchase &middot; Secure Checkout &middot; Free Shipping Nationwide</p>
+    <p class="us-note">Both packages include the same Santé membership benefits. Choose the product you prefer.</p>
   </section>
 
   ${benefits()}
@@ -372,6 +375,5 @@ export function upgradeSaleDocument(c: PackCtx, pack: Pack, now: Date = new Date
     head: html`<link rel="stylesheet" href="${asset("css/upgrade-sale.css")}">`,
     scripts: ["js/upgrade-sale.js"],
     bodyClass: "us-light",
-    footerLogo: true,
   });
 }

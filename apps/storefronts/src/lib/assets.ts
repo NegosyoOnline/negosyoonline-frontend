@@ -20,9 +20,9 @@ const VERSIONS: Record<string, string> = {
   "css/pack-reviews.css": "351a9a33", // this storefront's own file: the stars, the order review form and the product page reviews
   "css/pack-shop-orders.css": "ad99690f", // this storefront's own file: the shop order card's photo, unit price and savings row
   "css/pack-focus.css": "bbc3d1a0", // this storefront's own file: Coach Ed's light-blue focus rule, over the TWCinc sheets
-  "css/pack-member-bar.css": "cd1775a5", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
+  "css/pack-member-bar.css": "d85339a7", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
   "js/pack-member-bar.js": "b213a855", // this storefront's own file: the member bar's dropdowns (user, bell, Earn with Santé), theme switch and bell (loaded in the head)
-  "css/pack-member-home.css": "8d2514dd", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
+  "css/pack-member-home.css": "9569cc59", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
   "js/pack-member-home.js": "fcaf50cc", // this storefront's own file: the Home's Copy button for the tracking number
   "js/pack-phone.js": "8f9f894d",
   "js/pack-otp.js": "08e878d8",
@@ -58,6 +58,17 @@ const VERSIONS: Record<string, string> = {
   "data/provinces.json": "1926a7f7",
   "data/city-mun.json": "06b39d0d",
   "data/barangays.json": "4f4439a8",
+  "css/pack-sms-base.css": "278a9c21", // this storefront's own file: the dash tokens and shared pieces under .sms-app (distributor SMS Marketing, ClickUp z8uq9mn1rd)
+  "css/pack-sms.css": "b8114418", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
+  "css/pack-contacts.css": "32db1c3f", // this storefront's own file: the ported dash Contacts look (contacts.css)
+  "js/sms-dash.js": "e4560013", // this storefront's own file: the NODash the ported scripts call (proxy, toast)
+  "js/sms-compose.js": "b76e68a7", // ported from apps/dash inbox-sms.js: New SMS to a contact
+  "js/sms-bulk.js": "5952c7c3", // ported from apps/dash inbox-bulk.js
+  "js/sms-schedule.js": "368f503c", // ported from apps/dash inbox-schedule.js
+  "js/sms-contacts.js": "3a188f14", // ported from apps/dash contacts.js
+  "js/sms-inbox.js": "f6ec41e6", // ported from apps/dash inbox.js, SMS Marketing mode only
+  "js/sms-boot.js": "7d604de4", // this storefront's own file: opens the screen the page carries
+  "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload
   // Member Home v3 corrections 1 (ClickUp z8uq9mgmjg): Coach Ed's four category photos (800px) and the brown parcel (400px, with alpha)
   "img/dash-category-barley-essentials.webp": "66454c47",
   "img/dash-category-daily-wellness.webp": "8dd1531f",
@@ -113,7 +124,9 @@ const VERSIONS: Record<string, string> = {
   "css/pack-media.css": "a7cf958f", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "95507fb6", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
   "css/pack-education.css": "28686687", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
-  "css/chat-widget.css":"ff4f5d87", // this storefront's own file: the website chat launcher and panel (G3 PR3)
+  "css/pack-partnership.css": "90f5a182", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
+  "js/pack-partnership.js": "5413325a", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
+  "css/chat-widget.css": "ff4f5d87", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)
 };

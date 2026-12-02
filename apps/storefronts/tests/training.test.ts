@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { homePage, type Dash } from "../src/lib/dashboard-flow.ts";
-import { WATCH_SCRIPT, coursePage, lessonPage, lessonWatchPost, trainingPage } from "../src/lib/training-flow.ts";
+import { TRAINING_PAGES, WATCH_SCRIPT, coursePage, lessonPage, lessonWatchPost, trainingPage } from "../src/lib/training-flow.ts";
 import { durationText, embedUrl, liveWhen, resumeCard } from "../src/views/sante/training.ts";
 import nextConfig from "../next.config.ts";
 import { SITE } from "./site.ts";
@@ -15,6 +15,7 @@ import { SITE } from "./site.ts";
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
 const env = { apiBase: "http://api.test", secret, hostAliases: {} } as unknown as import("../src/lib/env.ts").StorefrontEnv;
 const TOKEN = "M".repeat(43);
+TRAINING_PAGES.enabled = true; // the tests below draw the old Training pages; the redirect tests turn it off for themselves
 
 type Reply = { status: number; body: unknown };
 function fake(replies: Record<string, Reply[]>) {
@@ -168,7 +169,7 @@ test("a bad course id never reaches Django; an unknown course is the neutral pag
 /* ---- the lesson player ------------------------------------------------------------------------------------------- */
 
 test("the lesson player frames only the allowlisted embed, sandboxed and fullscreen, with the lesson list, module links, a disabled Next Lesson and the unlock note, and no Mark complete", async () => {
-  const body = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON())] })), "lsn_2", "crs_1"));
+  const body = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON())] })), "lsn_2"));
   assert.match(body, /<iframe src="https:\/\/www\.youtube\.com\/embed\/dQw4w9WgXcQ"/);
   assert.match(body, /sandbox="allow-scripts allow-same-origin allow-presentation"/);
   assert.match(body, /allowfullscreen/);
@@ -189,7 +190,9 @@ test("the lesson player frames only the allowlisted embed, sandboxed and fullscr
   // Next Lesson is off until this lesson is complete.
   assert.match(body, /<span class="tr-btn tr-btn-off" id="tr-next-lesson" aria-disabled="true" data-next-url="\/dashboard\/training\/lesson\/lsn_3\/\?c=crs_1" data-next-id="lsn_3">Next Lesson &rarr; <small>unlocks at 90% watched<\/small><\/span>/);
   assert.doesNotMatch(body, /class="tr-btn tr-btn-go"/);
-  assert.match(body, /Back to How to use the &lt;App&gt;/);
+  assert.match(body, /<a class="tr-crumb" href="\/dashboard\/partnership\/#academy" data-tr="back">&larr; Back to Academy<\/a>/); // as TWCinc lesson.html returns to partnership:hub#academy
+  assert.doesNotMatch(body, /href="\/dashboard\/training\/(crs_1\/)?"/);
+  assert.match(body, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/"/); // the bar stays on Partnership
 });
 
 test("a completed lesson shows Completed, and Next Lesson is a link", async () => {
@@ -201,7 +204,7 @@ test("a completed lesson shows Completed, and Next Lesson is a link", async () =
 
 test("a locked row in the lesson list carries its address for the live unlock, and the course page does not", async () => {
   const lessons = [ROW("lsn_1", { completed: true }), ROW("lsn_2"), ROW("lsn_3", { locked: true })];
-  const body = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON({ lessons }))] })), "lsn_2", "crs_1"));
+  const body = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON({ lessons }))] })), "lsn_2"));
   assert.match(body, /<div class="tr-ls tr-ls-lock" data-lesson="lsn_3" data-unlock-href="\/dashboard\/training\/lesson\/lsn_3\/\?c=crs_1">/);
 });
 
@@ -218,14 +221,14 @@ test("a video from another host is not framed", async () => {
 
 test("a locked lesson (409) shows a plain message with the way back, and no player", async () => {
   const f = fake({ ...mkBase(), "member/training/lessons/lsn_3": [err(409, "lesson_locked")] });
-  const r = await lessonPage(dashOf(f), "lsn_3", "crs_1");
+  const r = await lessonPage(dashOf(f), "lsn_3");
   assert.equal(r.status, 409);
   const body = await text(r);
   assert.match(body, /Finish the lesson before this one first\./);
-  assert.match(body, /<a class="md-app-btn" href="\/dashboard\/training\/crs_1\/">Back to the course<\/a>/);
+  assert.match(body, /<a class="md-app-btn" href="\/dashboard\/partnership\/#academy">Back to Academy<\/a>/);
   assert.doesNotMatch(body, /<iframe/);
-  const noHint = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_3": [err(409, "lesson_locked")] })), "lsn_3", "<x>"));
-  assert.match(noHint, /href="\/dashboard\/training\/">Back to Training/);
+  const noHint = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_3": [err(409, "lesson_locked")] })), "lsn_3"));
+  assert.match(noHint, /href="\/dashboard\/partnership\/#academy">Back to Academy/);
 });
 
 /* ---- Stream lessons (R2) ------------------------------------------------------------------------------------------ */
@@ -234,7 +237,7 @@ const STREAM_EMBED = "https://iframe.mediadelivery.net/embed/816560/0a1b2c3d-4e5
 const STREAM = (over: Record<string, unknown> = {}) => ({ kind: "stream", status: "ready", embed_url: STREAM_EMBED, needs_video: false, ...over });
 
 test("a ready Stream lesson plays the embed the API returns for the lesson's own library, and loads the watch script", async () => {
-  const body = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON({ video_url: null, video: STREAM() }))] })), "lsn_2", "crs_1"));
+  const body = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON({ video_url: null, video: STREAM() }))] })), "lsn_2"));
   assert.ok(body.includes(`<iframe src="${STREAM_EMBED}"`));
   assert.match(body, /<div class="tr-player" data-lesson-video="lsn_2" data-watch="1">/);
   assert.match(body, /<script src="\/assets\/sante\/js\/lesson-watch\.js\?v=[0-9a-f]{8}"><\/script>/);
@@ -486,11 +489,11 @@ test("a step the server did not take is tried again at the next step; a page wit
 
 /* ---- the Home slots ---------------------------------------------------------------------------------------------- */
 
-test("the customer-first Home draws no training cards; Training stays one tap away in the Earn with Santé menu", async () => {
+test("the customer-first Home draws no training cards; Training is linked from no menu or page the member sees (2026-12-01)", async () => {
   const f = fake({ ...mkBase(), "member/notices": [ok({ notices: [] })], "member/training/live": [ok({ live: LIVE })], "member/training/courses": [ok({ courses: [COURSE()], resume: RESUME })] });
   const page = await text(await homePage(dashOf(f)));
   assert.doesNotMatch(page, /data-slot=|tr-bcb|tr-resume|Start your training/);
-  assert.match(page, /href="\/dashboard\/training\/"/);
+  assert.doesNotMatch(page, /href="\/dashboard\/training\/"/);
 });
 
 /* ---- small helpers and the page policy --------------------------------------------------------------------------- */
@@ -532,7 +535,7 @@ test("module numbers come from the API's module_number, not the array position; 
   assert.match(course, /Module 4: Basics<\/h2>/);
   assert.match(course, /Module 5: Orders<\/h2>/);
   assert.doesNotMatch(course, /Module 1: Basics/);
-  const lesson = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON({ module: { id: "mdl_1", title: "Basics", module_number: 4 }, previous_module: { id: "mdl_0", title: "Intro", first_lesson_id: "lsn_0", module_number: 3 }, next_module: { id: "mdl_2", title: "Orders", first_lesson_id: "lsn_3", module_number: 5 } }))] })), "lsn_2", "crs_1"));
+  const lesson = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON({ module: { id: "mdl_1", title: "Basics", module_number: 4 }, previous_module: { id: "mdl_0", title: "Intro", first_lesson_id: "lsn_0", module_number: 3 }, next_module: { id: "mdl_2", title: "Orders", first_lesson_id: "lsn_3", module_number: 5 } }))] })), "lsn_2"));
   assert.match(lesson, /&middot; Module 4<\/div>/);
   assert.match(lesson, /&larr; Prev Module 3<\/a>/);
   assert.match(lesson, /Next Module 5 &rarr;<\/a>/);
@@ -545,4 +548,44 @@ test("the resume card shows the course title on the gradient when the course has
   const covered = String(resumeCard(RESUME, [COURSE()]));
   assert.match(covered, /<img src=/);
   assert.doesNotMatch(covered, /tr-thumb-title/);
+});
+
+/* ---- PARTNER-HQ-FIX-1: the Training index and the course page are gone; they go to the Academy and to a lesson --------------------- */
+
+async function withPagesOff<T>(run: () => Promise<T>): Promise<T> {
+  TRAINING_PAGES.enabled = false;
+  try { return await run(); } finally { TRAINING_PAGES.enabled = true; }
+}
+
+test("the Training index redirects (303) to the Academy tab, after the session check, and shows no Training page", async () => {
+  const r = await withPagesOff(() => trainingPage(dashOf(fake(mkBase()))));
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), "/dashboard/partnership/#academy");
+  const out = await withPagesOff(() => trainingPage(dashOf(fake(mkBase()), "")));
+  assert.equal(out.status, 303);
+  assert.equal(out.headers.get("location"), "/"); // signed out: the store home, not the Academy
+});
+
+test("the course page redirects to that course's next unfinished lesson (carrying ?c=), else its first lesson, else the Academy tab", async () => {
+  const to = async (reply: Reply) => { const r = await withPagesOff(() => coursePage(dashOf(fake({ ...mkBase(), "member/training/courses/crs_1": [reply] })), "crs_1")); return [r.status, r.headers.get("location")]; };
+  assert.deepEqual(await to(ok(DETAIL)), [303, "/dashboard/training/lesson/lsn_2/?c=crs_1"]);
+  const allDone = COURSE({ modules: [{ id: "m", title: "M", order: 1, module_number: 1, completed_lessons: 2, total_lessons: 2, lessons: [ROW("lsn_1", { completed: true }), ROW("lsn_2", { completed: true })] }], next_lesson: null });
+  assert.deepEqual(await to(ok(allDone)), [303, "/dashboard/training/lesson/lsn_1/?c=crs_1"]);
+  assert.deepEqual(await to(ok(COURSE({ modules: [], next_lesson: null }))), [303, "/dashboard/partnership/#academy"]);
+  assert.deepEqual(await to(err(500)), [303, "/dashboard/partnership/#academy"]);
+  const gone = await withPagesOff(() => coursePage(dashOf(fake(mkBase())), "bad id!"));
+  assert.equal(gone.status, 404); // a bad id never reaches Django
+});
+
+test("the redirects are reversible: with the flag on, both pages draw again", async () => {
+  const r = await trainingPage(dashOf(fake({ ...mkBase(), "member/training/courses": [ok({ courses: [COURSE()], resume: null })], "member/training/live": [ok({ live: null })] })));
+  assert.equal(r.status, 200);
+});
+
+test("no menu, page or script of the member dashboard links to the removed Training pages (lesson player excepted)", () => {
+  const root = path.resolve(import.meta.dirname, "..");
+  const src = (f: string) => readFileSync(path.join(root, f), "utf8");
+  for (const f of ["src/views/sante/partnership.ts", "src/views/sante/member-home.ts", "public/assets/sante/js/pack-partnership.js"]) {
+    assert.doesNotMatch(src(f).replace(/EARN_ENTRY_PATH/g, ""), /href="\/dashboard\/training\/"|\$\{TRAINING_PATH\}/, f);
+  }
 });

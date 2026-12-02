@@ -88,6 +88,10 @@
   var shownView = null, shownIb = "";
   function route(initial) {
     var p = currentPath();
+    if (p === "/distributors/") { /* the old Distributors page is now the Legacy Distributor tab of Contacts; the query string is kept */
+      p = "/contacts/";
+      if (typeof history !== "undefined" && history.replaceState) { try { history.replaceState(null, "", "/contacts/" + (location.search ? location.search + "&" : "?") + "tab=legacy"); } catch (e) { /* ignore */ } }
+    }
     if (has(MOVED, p)) p = MOVED[p]; /* the replaceState below puts the new address, with its query string, in the bar */
     if (billingOnly && p !== BILLING_PATH) { p = BILLING_PATH; if (typeof history !== "undefined" && history.replaceState) { try { history.replaceState(null, "", BILLING_PATH); } catch (e) { /* ignore */ } } } /* any other address lands on Billing */
     var known = has(ROUTES, p);

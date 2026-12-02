@@ -40,7 +40,7 @@ export const MORE_LABEL = "More";
 export const HELP_PATH = "/dashboard/help/";
 export const SECTIONS: readonly Section[] = [
   { key: "home", label: "Home", path: "/dashboard/", built: true, menu: true },
-  { key: "products", label: "Products", path: "/products/", built: true, menu: true },
+  { key: "products", label: "Products", path: "/dashboard/products/", built: true, menu: true },
   { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: true },
   /* Partnership (Coach Ed, 2026-12-01): in the top bar and the phone bar once another team's Partner HQ page exists; built:false keeps it out of every menu until that page flips it. */
   { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", built: true, menu: true },
@@ -172,7 +172,7 @@ const navIcon = (d: string): Markup => html`<span class="mbn-pill"><svg class="m
  *  Help Center is in the name dropdown, which the phone keeps behind the avatar. */
 const BOTTOM_ALL: readonly { key: string; label: string; path: string; icon: string }[] = [
   { key: "home", label: "Home", path: HOME_PATH, icon: NAV_ICONS.home },
-  { key: "products", label: "Products", path: "/products/", icon: NAV_ICONS.products },
+  { key: "products", label: "Products", path: "/dashboard/products/", icon: NAV_ICONS.products },
   { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, icon: NAV_ICONS.orders },
   { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", icon: NAV_ICONS.partnership },
 ];

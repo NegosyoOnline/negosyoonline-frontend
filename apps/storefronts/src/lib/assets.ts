@@ -7,6 +7,14 @@
    Only files a page links by name are listed. Images the stylesheets load (../img/...) are not. */
 
 const VERSIONS: Record<string, string> = {
+  "css/upgrade-sale.css": "03626a58", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "js/upgrade-sale.js": "26d53202", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "img/sante-membership-hero-960.webp": "0c5a6f41", // Coach Ed's supplied hero photograph, converted to WebP, trimmed of white margin only (ClickUp z8uq9mnkt3, light redesign)
+  "img/sante-membership-hero-1536.webp": "2a88fb27", // Coach Ed's supplied hero photograph, converted to WebP, trimmed of white margin only (ClickUp z8uq9mnkt3, light redesign)
+  "img/upgrade-package-a-640.webp": "7eabe949", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "img/upgrade-package-a-960.webp": "8363aebf", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "img/upgrade-package-b-640.webp": "e5519e39", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "img/upgrade-package-b-960.webp": "1addaa8b", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "css/pack-home.css": "7bf002d3",
   "css/pack-storefront.css": "06f9df31",
   "js/pack-home.js": "db367a6b",
@@ -114,6 +122,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-media.js": "95507fb6", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
   "css/pack-partnership.css": "90f5a182", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
   "js/pack-partnership.js": "5413325a", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
+  "css/pack-education.css": "28686687", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
   "css/chat-widget.css": "ff4f5d87", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)

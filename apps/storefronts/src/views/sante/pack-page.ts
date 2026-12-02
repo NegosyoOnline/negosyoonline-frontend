@@ -6,7 +6,7 @@
    - the footer shows the owner's BIR badge through /business-seal/ when one is uploaded (Coach Ed, 2026-11-12). */
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
-import type { Pack, Site } from "../../lib/django.ts";
+import type { Pack, PackPackage, Site } from "../../lib/django.ts";
 import { cookieSettingsItem } from "../../lib/meta.ts";
 import { chrome, type Chrome } from "./member.ts";
 import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
@@ -46,8 +46,9 @@ export function pesos(centavos: number): string {
 
 /** TWCinc's `landing` view context: the order button shows only when the pack can be bought; when it cannot, the
     message says which of the two reasons it is (no payment account to pay to, or no published agreement). */
-export function packContext(site: Site, pack: Pack, now: Date = new Date()): PackCtx {
-  const price = pesos(pack.price_centavos);
+export function packContext(site: Site, pack: Pack, now: Date = new Date(), chosen: PackPackage | null = null): PackCtx {
+  /* `chosen` is an Upgrade Sale package the buyer picked while the sale is open: its price is the page's price and total. */
+  const price = pesos(chosen ? chosen.price_centavos : pack.price_centavos);
   return {
     ...chrome(site, now),
     cta: pack.available,
@@ -59,10 +60,10 @@ export function packContext(site: Site, pack: Pack, now: Date = new Date()): Pac
   };
 }
 
-export function topBar(): Markup {
+export function topBar(home: string = LANDING_PATH): Markup {
   return html`
 <div class="bg-[#03572d] text-white"><div class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-10 gap-y-2 px-5 py-2.5 tab:px-8 desk:flex-nowrap desk:py-3">
-  <a href="/funnel/membership-pack/landing-page/" class="pp-brandlink flex shrink-0 items-center gap-3"><img src="${asset("img/sante-logo-white.webp")}" alt="Santé" width="402" height="96" class="h-6 w-auto shrink-0 tab:h-7 desk:h-8"></a>
+  <a href="${home}" class="pp-brandlink flex shrink-0 items-center gap-3"><img src="${asset("img/sante-logo-white.webp")}" alt="Santé" width="402" height="96" class="h-6 w-auto shrink-0 tab:h-7 desk:h-8"></a>
   <ul class="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-semibold tab:gap-x-8 tab:text-sm desk:w-auto desk:flex-1 desk:justify-end desk:gap-x-10 desk:text-[0.9375rem]">
     <li class="inline-flex items-center gap-1.5 tab:gap-2.5"><svg viewBox="0 0 24 24" fill="${html`none`}" stroke="${html`currentColor`}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4 shrink-0 tab:h-6 tab:w-6"><path d="M3 7h10v9H3zM13 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg>Free Shipping Nationwide</li>
     <li class="inline-flex items-center gap-1.5 tab:gap-2.5"><svg viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4 shrink-0 tab:h-6 tab:w-6"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="#03572d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>One-Time Purchase</li>
@@ -72,10 +73,11 @@ export function topBar(): Markup {
 `;
 }
 
-export function footer(c: PackCtx): Markup {
+/** `logo` adds the Santé logo above the footer's details; only the Upgrade Sale page asks for it, so every other page's footer is unchanged. */
+export function footer(c: PackCtx, logo = false): Markup {
   return html`
 <footer class="footer">
-  <div class="footer-inner">
+  <div class="footer-inner">${logo ? html`<a class="us-foot-logo" href="${LANDING_PATH}"><img src="${asset("img/navbar-logo.webp")}" alt="Santé" width="547" height="146"></a>` : ""}
     ${(c.biz.has_seal || c.biz.registered_name || c.biz.dti_business_number || c.biz.contact_email || c.biz.contact_mobile) ? html`
     <div class="footer-registration">
       <ul class="footer-reg-list">
@@ -119,7 +121,7 @@ ${(c.policy_links.length > 0) ? html`
 /** A pack page: base.html. `head`, `afterShell` and `scripts` are its blocks of those names. */
 export function packDocument(
   c: PackCtx,
-  args: { title: string; content: Markup; head?: Markup; afterShell?: Markup; scripts?: string[]; noPolicyPopup?: boolean; chat?: boolean },
+  args: { title: string; brand_href?: string; content: Markup; head?: Markup; afterShell?: Markup; scripts?: string[]; noPolicyPopup?: boolean; chat?: boolean; bodyClass?: string; footerLogo?: boolean },
 ): Markup {
   /* The website chat widget, on every funnel page (landing, checkout, pay, onboarding, completed). It draws nothing until its first
      poll says chat is on for this host, so a host with chat off looks the same as before. The policy pages leave it out. */
@@ -143,11 +145,11 @@ ${c.seo ?? html`<meta name="robots" content="noindex">`}
 ${args.head ?? ""}
 ${chatOn ? chatWidgetCss() : ""}
 </head>
-<body class="pp-pack">
+<body class="pp-pack${args.bodyClass ? ` ${args.bodyClass}` : ""}">
 <div class="pb pp-shell">
-${topBar()}
+${topBar(args.brand_href)}
 <main class="pp-main">${args.content}</main>
-${footer(c)}
+${footer(c, args.footerLogo === true)}
 </div>
 ${args.afterShell ?? ""}
 ${args.noPolicyPopup ? "" : policyDialog(c)}

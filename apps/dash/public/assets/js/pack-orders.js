@@ -273,7 +273,7 @@
     var sub = proofOf(id), g = h("div", "mc-grid"), left = h("div", "mc-col"), right = h("div", "mc-col"), kind = sub && sub.account_kind === "ewallet" ? "E-wallet" : "Bank";
     if (d.shipping_enabled === true && d.payment_status === "verified") add(left, shipmentCard(o, d));
     add(left, proofCard(id, d), historyCard(id, d));
-    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), MR() ? MR().banner(o) : null);
+    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), MR() ? MR().banner(o) : null);
     if (sub) {
       add(right, add(card("Paid to", "The account the buyer chose, as it was when they paid."), facts([["Account", sub.account_provider_name + " · " + kind], ["Account name", sub.account_name], ["Account number", "ending " + sub.account_number_last4]])));
       add(right, add(card("Payment details from the buyer"), facts([["Order total", peso(d.price_centavos)], ["Amount sent", peso(sub.amount_sent_centavos)], ["Reference number", sub.reference_number],
@@ -295,12 +295,28 @@
     add(b, document.createTextNode("Details "), arrow);
     return b;
   }
+  /* Upgrade Sale orders (ClickUp z8uq9mnkt3): the package and the buyer's Santé member ID, read when the API sends them. An older API sends neither,
+     and a regular order shows nothing extra, so those rows look as before. */
+  function isSale(o) { return o && (o.package === "sale_a" || o.package === "sale_b"); }
+  function saleLabel(o) { return typeof o.package_label === "string" && o.package_label ? o.package_label : o.package === "sale_a" ? "Upgrade Sale, Package A" : "Upgrade Sale, Package B"; }
+  function pkgChip(o, short) {
+    if (!isSale(o)) return null;
+    var c = h("span", "chip chip-info po-pkg", short ? (o.package === "sale_a" ? "Sale A" : "Sale B") : saleLabel(o));
+    if (short) c.setAttribute("title", saleLabel(o));
+    return c;
+  }
+  function packageCard(d, o) {
+    var rows = [], src = isSale(d) ? d : o, member = typeof d.sante_member_id === "string" && d.sante_member_id ? d.sante_member_id : typeof o.sante_member_id === "string" ? o.sante_member_id : "";
+    if (isSale(src)) { rows.push(["Package", saleLabel(src)]); if (typeof src.item === "string" && src.item) rows.push(["Item", src.item]); }
+    if (member) rows.push(["Santé member ID", member]);
+    return rows.length ? add(card("Package"), facts(rows)) : null;
+  }
   function amountLine(o) { var p = priceOf(o); return p === null ? "" : peso(p); }
   function ticket(o) {
     var t = h("div", "mc-ticket"), stub = h("div", "mc-stub"), body = h("div", "mc-body"), meta = h("div", "mc-meta"), acts = h("div", "mc-actions"), amt = amountLine(o), pay = h("span", "", "Bank or e-wallet transfer");
     add(stub, h("div", "mc-order", o.order_number), add(h("div"), pill()));
     if (amt) { add(pay, document.createTextNode(" · "), h("b", "", amt)); }
-    add(meta, pay, h("span", "", "Placed " + placed(o.created_at)));
+    add(meta, pay, h("span", "", "Placed " + placed(o.created_at)), pkgChip(o));
     add(body, h("div", "mc-cust", o.buyer_name), h("div", "mc-items", "[1x] Membership Pack"), meta);
     actions(o).forEach(function (b) { acts.appendChild(b); }); acts.appendChild(toggler(o));
     t.setAttribute("id", "pk-tk-" + o.id);
@@ -332,7 +348,7 @@
     add(first, h("span", "ol-no mc-order", o.order_number), h("span", "ol-dt", placedLong(o.created_at)), pill());
     rowActions(o).forEach(function (b) { act.appendChild(b); });
     add(st, chipsOf(o), sl, MR() ? MR().holdChip(o) : null, MR() ? MR().helpButton(o) : null);
-    add(r, first, h("div", "c-cus", o.buyer_name), h("div", "c-pay ol-pay", "Bank transfer"), h("div", "c-tot r num", amt), st, act);
+    add(r, first, h("div", "c-cus", o.buyer_name), h("div", "c-pay ol-pay", "Bank transfer"), add(h("div", "c-tot r num", amt), pkgChip(o, true)), st, act);
     add(w, r);
     if (S.open[o.id] && k !== "review") add(w, add(h("div", "mc-detail"), detailGrid(o)));
     return w;

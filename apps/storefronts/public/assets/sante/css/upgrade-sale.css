@@ -32,7 +32,7 @@ html:has(#us-page) body { background: #101713; }
 
 /* Hero */
 .us-hero { display: grid; gap: 1.5rem; padding: .75rem 0 .5rem; }
-.us-hero-ended { text-align: center; }
+.us-hero-ended, .us-hero-ended.us-hero { display: block; text-align: center; }
 .us-pre { display: inline-block; font-size: .8125rem; font-weight: 700; letter-spacing: .05em; color: var(--us-hi); background: var(--us-brand); border-radius: 999px; padding: .4rem .9rem; margin: 0 0 .75rem; }
 .us-campaign { font-weight: 700; font-size: 1.125rem; color: var(--us-ink); margin: 0 0 .5rem !important; }
 .us-h1 { line-height: 1.08; font-weight: 800; }
@@ -81,7 +81,7 @@ html:has(#us-page) body { background: #101713; }
 .us-pc { background: var(--us-surface); border: 1px solid var(--us-line); border-radius: 18px; padding: 1.25rem; }
 .us-pc h3 { font-size: 1.125rem; }
 .us-pc-srp { color: var(--us-muted) !important; font-size: .9375rem; margin: .15rem 0 .9rem !important; }
-.us-bar-row { display: grid; grid-template-columns: 7.5rem 1fr auto; align-items: center; gap: .6rem; margin-top: .6rem; }
+.us-bar-row { display: grid; grid-template-columns: 9.5rem 1fr auto; align-items: center; gap: .6rem; margin-top: .6rem; }
 .us-bar-name { font-size: .875rem; color: var(--us-muted); }
 .us-bar-track { display: block; height: .9rem; background: #0b100d; border-radius: 999px; overflow: hidden; }
 .us-bar { display: block; height: 100%; border-radius: 999px; }
@@ -170,7 +170,7 @@ html:has(#us-page) body { background: #101713; }
 
 /* The ended view (kept as it was) */
 .us-ended { max-width: 36rem; margin: 1rem auto 0; background: var(--us-surface); border: 1px solid var(--us-line); border-radius: 20px; padding: 2rem 1.25rem; text-align: center; }
-.us-ended h2 { font-size: 1.5rem; margin: 0 0 1.25rem; }
+#us-page .us-ended h2 { font-size: 1.5rem; margin: 0 0 1.25rem; }
 .us-nowrap { white-space: nowrap; }
 
 /* The mobile sticky bar: below 768px only, never on the ended page or the checkout. */
@@ -209,6 +209,8 @@ html:has(#us-page) body { background: #101713; }
   .us-final-ends { justify-items: start; }
 }
 @media (max-width: 20.5rem) {
+  .us-sticky-from { font-size: .8125rem; }
+  .us-sticky-btn { padding: .5rem .9rem; }
   .us-h1-big { font-size: 2rem; }
   .us-count-cell b { font-size: 1.4rem; }
   .us-bar-row { grid-template-columns: 1fr auto; }

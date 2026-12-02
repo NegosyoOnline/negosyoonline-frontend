@@ -174,8 +174,8 @@ function profitBars(): Markup {
       <article class="us-pc">
         <h3>${name}</h3>
         <p class="us-pc-srp">(SRP: ${peso(srp)})</p>
-        <div class="us-bar-row"><span class="us-bar-name">Affiliate (20%)</span><span class="us-bar-track"><span class="us-bar us-bar-aff"></span></span><strong class="us-bar-val">${peso(srp * 0.2)}</strong></div>
-        <div class="us-bar-row"><span class="us-bar-name">Member (40%)</span><span class="us-bar-track"><span class="us-bar us-bar-mem"></span></span><strong class="us-bar-val">${peso(srp * 0.4)}</strong></div>
+        <div class="us-bar-row"><span class="us-bar-name">TWC Affiliate (20%)</span><span class="us-bar-track"><span class="us-bar us-bar-aff"></span></span><strong class="us-bar-val">${peso(srp * 0.2)}</strong></div>
+        <div class="us-bar-row"><span class="us-bar-name">Santé Member (40%)</span><span class="us-bar-track"><span class="us-bar us-bar-mem"></span></span><strong class="us-bar-val">${peso(srp * 0.4)}</strong></div>
       </article>`;
   return html`
   <section class="us-section" aria-labelledby="us-h-compare">
@@ -356,7 +356,7 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
     </div>
   </section>
 </div>
-${buy ? html`<div class="us-sticky" data-us-sticky><div class="us-sticky-in"><span class="us-sticky-from">Starting at ${from}</span><a class="us-sticky-btn" ${goPackages}>UPGRADE NOW</a></div></div>` : ""}
+${buy ? html`<div class="us-sticky" data-us-sticky><div class="us-sticky-in"><span class="us-sticky-from">Starting at <span class="us-nowrap">${from}</span></span><a class="us-sticky-btn" ${goPackages}>UPGRADE NOW</a></div></div>` : ""}
 </div>`;
 }
 

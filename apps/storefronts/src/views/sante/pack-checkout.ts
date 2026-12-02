@@ -17,7 +17,6 @@ import { icon } from "./icons.ts";
 import { CHECKOUT_PATH, LANDING_PATH, packDocument, type PackCtx } from "./pack-page.ts";
 import { PACKAGE_COPY, UPGRADE_SALE_PATH, packagePicture, packageHref, pesosWhole } from "./upgrade-sale.ts";
 
-export const MEMBER_ID_LABEL = "Your Santé member ID (if you have one)";
 
 export const CHECK_PATH = CHECKOUT_PATH + "check/";
 export const QR_PATH = CHECKOUT_PATH + "qr/";
@@ -69,8 +68,6 @@ export type CheckoutModel = {
   package: PackPackage | null;
   /** The two sale packages, for the switchable cards; [] for the regular checkout. */
   sale_cards: PackPackage[];
-  /** The buyer's optional Santé member ID (sale orders only). */
-  member_id: string;
   /** Set when the buyer asked for a sale package that is no longer on sale: the words to show, with a link to the regular pack. */
   sale_ended: string;
 };
@@ -80,7 +77,7 @@ export function checkoutModel(over: Partial<CheckoutModel> & { accounts: Checkou
     step: "contact", submit_key: "", error_code: "", error_message: "", field_errors: {}, posted: {},
     first_name: "", last_name: "", email: "", mobile: "",
     enrollment_held: false, methods: { direct: true, xendit: false },
-    package: null, sale_cards: [], member_id: "", sale_ended: "",
+    package: null, sale_cards: [], sale_ended: "",
     ...over,
   };
 }
@@ -146,22 +143,10 @@ function payCards(c: PackCtx, m: CheckoutModel, extra: Markup): Markup {
           </div>`;
 }
 
-/** What every form of a sale checkout carries, so the package and the member ID survive the code step: the package, and the member ID unless a visible box has it. */
-function saleHidden(m: CheckoutModel, memberVisible = false): Markup {
+/** What every form of a sale checkout carries, so the package survives the code step. */
+function saleHidden(m: CheckoutModel): Markup {
   if (!m.package) return html``;
-  return html`<input type="hidden" name="package" value="${m.package.code}">${memberVisible || !m.member_id ? "" : html`<input type="hidden" name="sante_member_id" value="${m.member_id}">`}`;
-}
-
-/** The optional member ID box, for sale orders only. */
-function memberIdField(m: CheckoutModel): Markup {
-  if (!m.package) return html``;
-  const err = m.field_errors.sante_member_id;
-  return html`
-    <div class="pp-co-field tab:col-span-2">
-      <label class="pp-co-label" for="sante_member_id">${MEMBER_ID_LABEL}</label>
-      <input id="sante_member_id" class="pp-co-input${invalid(!!err)}" type="text" name="sante_member_id" maxlength="32" autocomplete="off" value="${m.member_id}"${err ? html` aria-invalid="true" aria-describedby="sante_member_id-msg"` : ""}>
-      ${err ? html`<p class="pp-co-error" id="sante_member_id-msg">${err}</p>` : ""}
-    </div>`;
+  return html`<input type="hidden" name="package" value="${m.package.code}">`;
 }
 
 /** The two sale packages as switchable cards (links to ?package=, so every amount on the page is the server's), the chosen one marked. */
@@ -285,7 +270,7 @@ function contactStep(c: PackCtx, m: CheckoutModel): Markup {
         <form method="post" action="${CHECKOUT_PATH}" enctype="multipart/form-data" id="contact-form" class="space-y-5" data-check-path="${CHECK_PATH}" data-email-error="${EMAIL_ERROR}" novalidate>
         <input type="hidden" name="action" value="contact">
         <input type="hidden" name="submit_key" value="${m.submit_key}">
-        ${saleHidden(m, true)}
+        ${saleHidden(m)}
 
         <div class="pp-co-card"><fieldset class="pp-co-block min-w-0">
           <legend class="pp-co-legend">Customer Information</legend>
@@ -315,7 +300,6 @@ function contactStep(c: PackCtx, m: CheckoutModel): Markup {
               <p class="pp-co-hint">For order confirmation and membership link.</p>
               ${fe.email ? html`<p class="pp-co-error">${fe.email}</p>` : ""}
             </div>
-            ${memberIdField(m)}
           </div>
         </fieldset></div>
 
@@ -400,8 +384,7 @@ function paymentStep(c: PackCtx, m: CheckoutModel): Markup {
         <form method="post" action="${CHECKOUT_PATH}" enctype="multipart/form-data" id="place-form" class="space-y-5" novalidate>
         <input type="hidden" name="action" value="place">
         <input type="hidden" name="submit_key" value="${m.submit_key}">
-        ${saleHidden(m, !!m.package && (!m.member_id || !!m.field_errors.sante_member_id))}
-        ${m.package && (!m.member_id || m.field_errors.sante_member_id) ? html`<div class="pp-co-card"><div class="grid gap-4 tab:grid-cols-2">${memberIdField(m)}</div></div>` : ""}
+        ${saleHidden(m)}
 
         <div class="pp-co-card"><fieldset class="pp-co-block min-w-0">
           <legend class="pp-co-legend">Select Payment Method</legend>

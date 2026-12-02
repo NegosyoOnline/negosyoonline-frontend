@@ -56,8 +56,6 @@ export type Flow = {
   /** The Upgrade Sale package this checkout is for, or null for the regular Membership Pack. Set by checkoutGet (from "?package=") and
       checkoutPost (from the posted "package"), and only ever a package the API lists while the sale is open. */
   chosen?: PackPackage | null;
-  /** The buyer's Santé member ID as posted (sale orders only; optional). */
-  member_id?: string;
   /** The words shown when the buyer asked for a sale package that is no longer on sale. */
   sale_ended?: string;
 };
@@ -74,9 +72,9 @@ export function choice(pack: Pack, code: string | null | undefined): { chosen: P
   return { chosen, ended: asked && !chosen ? saleEndedLine(pack) : "" };
 }
 
-function withChoice(flow: Flow, code: string | null | undefined, memberId = ""): Flow {
+function withChoice(flow: Flow, code: string | null | undefined): Flow {
   const { chosen, ended } = choice(flow.pack, code);
-  return { ...flow, chosen, sale_ended: ended, member_id: chosen ? memberId.trim().slice(0, 32) : "" };
+  return { ...flow, chosen, sale_ended: ended };
 }
 
 /** The box shows 9XX XXX XXXX after a fixed +63; the services take 09XXXXXXXXX (TWCinc _local_mobile). */
@@ -108,7 +106,7 @@ function model(flow: Flow, step: CheckoutStep, over: Partial<CheckoutModel> = {}
     step, submit_key: submitKey(), accounts: accountsOf(flow.pack), methods: packMethods(flow.pack),
     enrollment_held: posted.enrollment_authorized === "1",
     package: flow.chosen ?? null, sale_cards: flow.chosen ? salePackages(flow.pack) : [],
-    member_id: flow.member_id ?? "", sale_ended: flow.sale_ended ?? "",
+    sale_ended: flow.sale_ended ?? "",
     ...over,
   });
 }
@@ -193,11 +191,8 @@ function placeForm(flow: Flow, token: string, text: Record<string, string>, proo
   form.append("visitor_ip", flow.visitor_ip);
   form.append("token", token);
   form.append("submit_key", key);
-  /* An Upgrade Sale order carries its package (and the optional Santé member ID); the regular pack sends neither, as before the sale. */
-  if (flow.chosen) {
-    form.append("package", flow.chosen.code);
-    if (flow.member_id) form.append("sante_member_id", flow.member_id);
-  }
+  /* An Upgrade Sale order carries its package; the regular pack sends none, as before the sale. */
+  if (flow.chosen) form.append("package", flow.chosen.code);
   form.append("visitor_ref", (text.visitor_ref ?? "").slice(0, 32)); // the visit this buyer came from (src/app/funnel/membership-pack/visit/route.ts); Django links it to the order
   const method = methodOf(flow, text);
   form.append("pay_method", method);
@@ -249,7 +244,7 @@ async function place(
   }
   if (placed.state === "refused" && placed.code === "sale_ended") {
     /* The sale closed while the buyer filled the page: nothing was stored. Show the regular checkout with the server's words. */
-    const regular: Flow = { ...flow, chosen: null, member_id: "", sale_ended: placed.message || saleEndedLine(flow.pack) };
+    const regular: Flow = { ...flow, chosen: null, sale_ended: placed.message || saleEndedLine(flow.pack) };
     return slide(page(regular, model(regular, from, { posted: text })), flow, token);
   }
   return refusedPlace(flow, placed, token, text, from);
@@ -285,7 +280,7 @@ async function contactPost(flow: Flow, text: Record<string, string>, proof: File
 }
 
 export async function checkoutPost(asked: Flow, text: Record<string, string>, proof: File | null): Promise<Response | null> {
-  const flow = withChoice(asked, text.package, text.sante_member_id ?? "");
+  const flow = withChoice(asked, text.package);
   if (!flow.pack.available) return unavailable(flow);
   const action = text.action ?? "";
   const base = { host: flow.host, visitor_ip: flow.visitor_ip };

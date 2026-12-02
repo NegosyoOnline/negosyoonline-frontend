@@ -191,19 +191,22 @@ test("regular checkout (no ?package=) is the regular page: no package card, no m
   assert.equal(placeOf(f)?.has("sante_member_id"), false);
 });
 
-test("?package=sale_a: two switchable cards, the summary, amount and placeholder follow the package, the member ID box is there", async () => {
+test("?package=sale_a: two switchable cards, the summary, amount and placeholder follow the package, no member ID box and no x3 badge", async () => {
   const f = fake({});
   const a = await text(await checkoutGet(flowOf(f, OPEN, "?package=sale_a")));
   assert.ok(a.includes('href="/funnel/membership-pack/checkout/?package=sale_a"') && a.includes('href="/funnel/membership-pack/checkout/?package=sale_b"'));
   assert.match(a, /us-pick-card is-chosen" href="[^"]*sale_a"/);
   assert.ok(a.includes("Package A · 3 Boxes Santé Barley 10") && a.includes("₱1,388.00") && a.includes('placeholder="1,388.00"') && !a.includes("₱1,488.00"));
-  assert.ok(a.includes('name="package" value="sale_a"') && a.includes("Your Santé member ID (if you have one)") && a.includes('maxlength="32"'));
+  assert.ok(a.includes('name="package" value="sale_a"') && !a.includes("member ID") && !a.includes("sante_member_id") && !a.includes('maxlength="32"'));
+  assert.ok(!a.includes("us-x3") && !a.includes("&times;3") && !a.includes("×3"), "no x3 badge in the pick cards or the summary");
+  assert.ok(a.includes("upgrade-package-a-640.webp") && a.includes("for the three boxes of Package A"));
   const b = await text(await checkoutGet(flowOf(f, OPEN, "?package=sale_b")));
   assert.match(b, /us-pick-card is-chosen" href="[^"]*sale_b"/);
   assert.ok(b.includes("Package B · 1 Canister with Stevia") && b.includes("₱1,688.00") && b.includes('placeholder="1,688.00"'));
+  assert.ok(!b.includes("member ID") && !b.includes("sante_member_id") && !b.includes("us-x3") && !b.includes("&times;3"));
 });
 
-test("the package and member ID reach place; first-time buyer posts contact and place in one", async () => {
+test("the package reaches place, and no member ID is posted even if one is sent; first-time buyer posts contact and place in one", async () => {
   const f = fake({
     "checkout/contact": [ok({ token: TOKEN, expires_at: "x" })], "checkout/state": [ok({ needs_code: false, mobile: "0917", verified: false, expires_at: "x" })],
     "checkout/place": [ok({ order_number: "PK-9", replay: false })],
@@ -212,7 +215,7 @@ test("the package and member ID reach place; first-time buyer posts contact and 
   assert.equal(r?.status, 303);
   const form = placeOf(f)!;
   assert.equal(form.get("package"), "sale_b");
-  assert.equal(form.get("sante_member_id"), "SANTE12345");
+  assert.equal(form.has("sante_member_id"), false);
 });
 
 test("the package survives the code step: hidden in the code forms, then sent from the payment step", async () => {
@@ -221,19 +224,19 @@ test("the package survives the code step: hidden in the code forms, then sent fr
     "checkout/state": [ok({ needs_code: true, mobile: "0917", verified: false, expires_at: "x" })],
     "checkout/code/send": [ok({ status: "sent" })],
   });
-  const code = await text((await checkoutPost(flowOf(f, OPEN), { ...POSTED, package: "sale_a", sante_member_id: "M1" }, null))!);
-  assert.ok(code.includes('name="package" value="sale_a"') && code.includes('name="sante_member_id" value="M1"'));
+  const code = await text((await checkoutPost(flowOf(f, OPEN), { ...POSTED, package: "sale_a" }, null))!);
+  assert.ok(code.includes('name="package" value="sale_a"') && !code.includes("sante_member_id"));
   assert.equal(placeOf(f), undefined);
   const g = fake({
     "checkout/code/verify": [ok({ status: "verified" })],
     "checkout/state": [ok({ needs_code: true, mobile: "0917", verified: true, expires_at: "x" })],
     "checkout/place": [ok({ order_number: "PK-8", replay: false })],
   });
-  const pay = await text((await checkoutPost(flowOf(g, OPEN, "", { token: TOKEN }), { action: "verify", code: "123456", package: "sale_a", sante_member_id: "M1" }, null))!);
-  assert.ok(pay.includes('id="place-form"') && pay.includes('name="package" value="sale_a"') && pay.includes('name="sante_member_id" value="M1"') && pay.includes("Send ₱1,388.00"));
-  await checkoutPost(flowOf(g, OPEN, "", { token: TOKEN }), { action: "place", submit_key: "k".repeat(16), pay_method: "direct", package: "sale_a", sante_member_id: "M1", account_id: "acct_1", sender_bank: "B", reference_number: "1", sender_first_name: "J", sender_last_name: "D", sender_account_number: "1", amount_sent: "1388", transferred_at: "x" }, PROOF());
+  const pay = await text((await checkoutPost(flowOf(g, OPEN, "", { token: TOKEN }), { action: "verify", code: "123456", package: "sale_a" }, null))!);
+  assert.ok(pay.includes('id="place-form"') && pay.includes('name="package" value="sale_a"') && !pay.includes("sante_member_id") && !pay.includes("member ID") && pay.includes("Send ₱1,388.00"));
+  await checkoutPost(flowOf(g, OPEN, "", { token: TOKEN }), { action: "place", submit_key: "k".repeat(16), pay_method: "direct", package: "sale_a", account_id: "acct_1", sender_bank: "B", reference_number: "1", sender_first_name: "J", sender_last_name: "D", sender_account_number: "1", amount_sent: "1388", transferred_at: "x" }, PROOF());
   assert.equal(placeOf(g)?.get("package"), "sale_a");
-  assert.equal(placeOf(g)?.get("sante_member_id"), "M1");
+  assert.equal(placeOf(g)?.has("sante_member_id"), false);
 });
 
 test("the sale ended: the 409 sale_ended shows the server's message with a pack link and stores nothing here", async () => {
@@ -306,11 +309,11 @@ test("onboarding state: package, item and price are read when sent; an older API
   assert.deepEqual(saleOf(sale), { code: "sale_a", item: A.item, price: "₱1,388.00" });
 });
 
-test("the paid summary shows the order's package: item line, picture with the x3 badge for A, and its price; regular is unchanged", () => {
+test("the paid summary shows the order's package: item line, picture without any x3 badge, and its price; regular is unchanged", () => {
   const c = packContext(SITE, OPEN, NOW);
   const a = paidSummary(c, "Bank or e-wallet transfer", { code: "sale_a", item: A.item, price: "₱1,388.00" }).value;
   assert.ok(a.includes("Package A · 3 Boxes Santé Barley 10") && a.includes("&times; 1"));
-  assert.ok(a.includes("upgrade-package-a-640.webp") && a.includes("us-x3"));
+  assert.ok(a.includes("upgrade-package-a-640.webp") && !a.includes("us-x3") && !a.includes("&times;3") && !a.includes("×3"));
   assert.equal(a.split("₱1,388.00").length - 1, 2, "subtotal and total");
   assert.ok(!a.includes("₱1,488.00") && !a.includes("order-summary-pack"));
   const b = paidSummary(c, "", { code: "sale_b", item: B.item, price: "₱1,688.00" }).value;

@@ -40,14 +40,14 @@ export function pesosWhole(centavos: number): string {
   return `₱${Math.floor(centavos / 100).toLocaleString("en-US")}`;
 }
 
-/** The package's name and picture, by code. The picture is Santé's own product shot; A shows one box with an "×3" label. */
-export const PACKAGE_COPY: Record<string, { name: string; what: string; img: string; alt: string; times: boolean }> = {
+/** The package's name and picture, by code. The picture is Santé's own product shot; A shows one box. */
+export const PACKAGE_COPY: Record<string, { name: string; what: string; img: string; alt: string }> = {
   sale_a: {
-    name: "Package A", what: "3 boxes Santé Barley 10's", img: "upgrade-package-a", times: true,
-    alt: "One box of Santé Barley Powder 10's, shown with an ×3 label for the three boxes of Package A",
+    name: "Package A", what: "3 boxes Santé Barley 10's", img: "upgrade-package-a",
+    alt: "One box of Santé Barley Powder 10's, for the three boxes of Package A",
   },
   sale_b: {
-    name: "Package B", what: "1 canister Santé Barley with Stevia", img: "upgrade-package-b", times: false,
+    name: "Package B", what: "1 canister Santé Barley with Stevia", img: "upgrade-package-b",
     alt: "A 200g canister of Santé Barley Powder with Stevia",
   },
 };
@@ -58,11 +58,9 @@ export function packageImage(code: string, sizes: string): Markup {
   return html`<img src="${asset(`img/${copy.img}-640.webp`)}" srcset="${asset(`img/${copy.img}-640.webp`)} 640w, ${asset(`img/${copy.img}-960.webp`)} 960w" sizes="${sizes}" alt="${copy.alt}" width="640" height="640" loading="lazy">`;
 }
 
-/** The package picture with the "×3" badge where the package has one (Package A shows one box for three), top-left, clear of the box's printed line.
-    `size` is "sm" for the small checkout card and "md" for the order summary. */
+/** The package picture, in its box. `size` is "sm" for the small checkout card and "md" for the order summary. */
 export function packagePicture(code: string, sizes: string, size: "sm" | "md"): Markup {
-  const copy = PACKAGE_COPY[code];
-  return html`<span class="us-pic us-pic-${size}">${packageImage(code, sizes)}${copy?.times ? html`<span class="us-x3" aria-hidden="true">&times;3</span>` : ""}</span>`;
+  return html`<span class="us-pic us-pic-${size}">${packageImage(code, sizes)}</span>`;
 }
 
 /** The checkout link for a package. `extra` is the page's own attribution query (see attributionQuery), carried on unchanged. */

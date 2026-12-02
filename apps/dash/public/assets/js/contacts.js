@@ -5,7 +5,7 @@
    feature. The list shows masked mobiles; the full mobile is fetched only when the owner opens one contact (that read is audited).
    Nothing is stored in the browser; an uploaded file is read into memory, sent as text and dropped. Every API string reaches the
    page through textContent or D.el only. AUTO-GROUPS (z8uq9mn889): a Santé store's four built-in groups (Members, Distributors, Executive Directors, Diamond EDs;
-   groups with builtin: true) come first, then a divider, then the owner's own; they fill themselves, so they show name and count only. Plain ES5. NOContacts.util holds the pure helpers (tests/contacts.test.mjs). */
+   groups with builtin: true) come first, then a divider, then the owner's own; they fill themselves, so they show name and count only (a small grey "Membership Type" label above them, "My Groups" above the owner's own). Plain ES5. NOContacts.util holds the pure helpers (tests/contacts.test.mjs). */
 (function () {
   var D = window.NODash;
   var run = 0, S = null, closeDialog = null, searchTimer = null, req = 0;
@@ -122,7 +122,7 @@
     function chosen() {
       /* the empty option is only a placeholder: the box stays empty and shows that text greyed (Coach Ed, 2026-11-24 round 9) */
       var all = opts(), t = "";
-      for (var i = 0; i < all.length; i++) if (all[i].value === select.value) { t = all[i].value === "" ? "" : all[i].textContent; break; }
+      for (var i = 0; i < all.length; i++) if (all[i].value === select.value && !(all[i].getAttribute && all[i].getAttribute("data-heading"))) { t = all[i].value === "" ? "" : all[i].textContent; break; }
       return t;
     }
     function isOpen() { return wrap.classList.contains("is-open"); }
@@ -134,6 +134,11 @@
     function draw(q) {
       clear(panel); rows = [];
       opts().forEach(function (op) {
+        if (op.getAttribute && op.getAttribute("data-heading")) {
+          /* a group heading inside the list (MAIN-GROUP-IN-EDIT): not selectable, not a row, hidden while searching */
+          if (!q) { var hd = h("div", "ct-combo-head", op.textContent); hd.setAttribute("role", "presentation"); panel.appendChild(hd); }
+          return;
+        }
         if (q && op.textContent.toLowerCase().indexOf(q) < 0) return;
         var on = op.value === select.value;
         var row = h("div", "ct-combo-opt" + (on ? " is-selected" : ""), op.textContent);
@@ -177,7 +182,7 @@
       var d = e.key === "ArrowDown" ? 1 : -1, n = rows.length;
       if (n) mark(active < 0 ? (d > 0 ? 0 : n - 1) : (active + d + n) % n);
     });
-    if (select.firstChild && select.firstChild.value === "") input.setAttribute("placeholder", select.firstChild.textContent);
+    if (select.firstChild && select.firstChild.value === "" && !(select.firstChild.getAttribute && select.firstChild.getAttribute("data-heading"))) input.setAttribute("placeholder", select.firstChild.textContent);
     input.value = chosen();
     return { sync: function () { input.value = chosen(); } };
   }
@@ -186,7 +191,11 @@
     var wrap = h("div", "ct-field ct-tool");
     var lab = D.el("label", { "for": id, "class": "ct-sr" }, label);
     var sel = D.el("select", { id: id, "class": "ct-input" });
-    options.forEach(function (o) { var op = D.el("option", { value: o[0] }, o[1]); if (o[0] === value) op.selected = true; sel.appendChild(op); });
+    options.forEach(function (o) {
+      var heading = o[0] === null, op = D.el("option", heading ? { value: "", "data-heading": "1" } : { value: o[0] }, o[1]);
+      if (heading) op.disabled = true; else if (o[0] === value) op.selected = true;
+      sel.appendChild(op);
+    });
     sel.value = value;
     add(wrap, lab, sel);
     var c = combo(sel, label, onChange);
@@ -263,7 +272,7 @@
 
   function show() {
     var mine = ++run, root = clear(byId("ct-root"));
-    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", cursor: "", rows: [], next: null, total: 0, sel: null, full: null, editing: false, pane: "list", rowNodes: {}, ranks: {}, legacyOn: false, legacyMounted: false };
+    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", cursor: "", rows: [], next: null, total: 0, sel: null, full: null, editing: false, pane: "list", rowNodes: {}, mains: {}, legacyOn: false, legacyMounted: false };
     root.setAttribute("aria-busy", "true");
     add(root, h("p", "ct-meta", "Loading your contacts…"));
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -502,8 +511,7 @@
     var plus = btn("+", "primary", function (b) { openForm(null, b); }); plus.classList.add("ct-plus"); plus.setAttribute("aria-label", "Add contact"); plus.setAttribute("id", "ct-plus");
     add(head, back, search, plus);
     var results = h("div", "ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "Contacts");
-    var gbar = h("div", "ct-gbar"); gbar.setAttribute("id", "ct-gbar"); gbar.hidden = true;
-    add(mid, head, gbar, results);
+    add(mid, head, results);
     var det = h("section", "ct-col ct-col-detail"); det.setAttribute("id", "ct-detail"); det.setAttribute("aria-label", "Contact");
     add(app, side, mid, det);
     add(panel, app);
@@ -519,31 +527,27 @@
   /* left column: All Contacts, the groups with their counts, a way to add a group; rename and delete for the chosen group. */
   function paintSide() {
     var box = byId("ct-side"), foot = byId("ct-side-foot"); if (!box || !S) return;
-    shutMenu();
     clear(box); clear(foot);
-    var ul = h("ul", "ct-side-ul"), known = builtinKnown(S.groups);
-    function item(id, name, count, g) {
-      var plain = known && g && !builtin(g);
-      var li = h("li", plain ? "ct-side-row" : ""), b = h("button", "ct-side-btn" + (S.group === id ? " is-on" : ""));
+    var ul = h("ul", "ct-side-ul");
+    function item(id, name, count) {
+      var li = h("li", ""), b = h("button", "ct-side-btn" + (S.group === id ? " is-on" : ""));
       b.setAttribute("type", "button"); b.setAttribute("data-group", id);
       if (S.group === id) b.setAttribute("aria-current", "true");
       add(b, h("span", "ct-side-name", name), h("span", "ct-side-count", whole(count)));
       b.addEventListener("click", function () { pickGroup(id); });
       add(li, b);
-      if (plain) {
-        var more = btn("…", "ghost", function (m) { openMenu(g, m); }); more.classList.add("ct-more");
-        more.setAttribute("aria-label", "Options for " + g.name); more.setAttribute("aria-haspopup", "menu"); more.setAttribute("aria-expanded", "false"); more.setAttribute("data-more", String(g.id));
-        add(li, more);
-      }
       ul.appendChild(li);
     }
-    item("", "All Contacts", S.status ? num(S.status.count) : 0, null);
+    /* a small grey section label: text only, not a button, not a link, not focusable (CONTACTS-SUBHEADINGS) */
+    function label(text) { var li = h("li", "ct-side-label", text); li.setAttribute("role", "presentation"); ul.appendChild(li); }
+    item("", "All Contacts", S.status ? num(S.status.count) : 0);
     var sorted = ordered(S.groups), nb = sorted.filter(builtin).length;
     sorted.forEach(function (g, i) {
-      if (i === nb && nb) { var hr = h("li", "ct-side-divider"); hr.setAttribute("role", "separator"); ul.appendChild(hr); }
-      item(String(g.id), String(g.name), num(g.count), g);
+      if (nb && i === 0) label("Membership Type");
+      if (nb && i === nb) label("My Groups");
+      item(String(g.id), String(g.name), num(g.count));
     });
-    if (nb && nb === sorted.length) { var hr2 = h("li", "ct-side-divider"); hr2.setAttribute("role", "separator"); ul.appendChild(hr2); }
+    if (nb && nb === sorted.length) label("My Groups"); /* shown even with no group of the owner's own, so New group sits under it */
     add(box, ul);
     var addG = btn("New group", "ghost", function (b) { groupDialog(b); }); addG.classList.add("ct-addgroup");
     add(foot, addG);
@@ -556,59 +560,12 @@
     add(foot, savedNode());
     paintGroupBar();
   }
-  /* Under the group's name in the list column: the note for a built-in group. The add button goes with it. */
+  /* A built-in group takes nobody by hand: the add button is hidden on its page. It has no heading or note of its own. */
   function paintGroupBar() {
-    var bar = byId("ct-gbar"), plus = byId("ct-plus"), cur = currentGroup(); if (!bar || !S) return;
-    clear(bar);
-    var on = !!(cur && builtin(cur));
-    bar.hidden = !on;
-    if (plus) plus.hidden = on;
-    if (!on) return;
-    add(bar, h("h2", "ct-g-title", String(cur.name)), h("p", "ct-g-note", "Fills itself from your Santé members."));
+    var plus = byId("ct-plus"), cur = currentGroup(); if (!S) return;
+    if (plus) plus.hidden = !!(cur && builtin(cur));
   }
 
-  /* ----- the "…" menu of an owner group ----- */
-
-  var menuNode = null, menuOff = null;
-  function shutMenu() {
-    if (menuOff) { menuOff(); menuOff = null; }
-    if (menuNode && menuNode.parentNode) menuNode.parentNode.removeChild(menuNode);
-    menuNode = null;
-  }
-  function openMenu(g, opener) {
-    var was = menuNode && menuNode.getAttribute("data-for") === String(g.id);
-    shutMenu();
-    if (was) return;
-    var menu = h("div", "ct-menu"), items = [];
-    menu.setAttribute("role", "menu"); menu.setAttribute("data-for", String(g.id)); menu.setAttribute("aria-label", "Options for " + g.name);
-    function entry(label, fn, why) {
-      var b = h("button", "ct-menu-item" + (why ? " is-blocked" : ""), label);
-      b.setAttribute("type", "button"); b.setAttribute("role", "menuitem");
-      if (why) { b.setAttribute("aria-disabled", "true"); add(b, h("span", "ct-menu-why", why)); }
-      b.addEventListener("click", function () { if (why) return; shutMenu(); fn(opener); });
-      items.push(b); menu.appendChild(b);
-    }
-    entry("Rename", function (o) { renameDialog(g, o); });
-    entry("Delete group", function (o) { deleteGroup(g, o); });
-    (opener.parentNode || byId("ct-side")).appendChild(menu);
-    menuNode = menu;
-    if (opener.getBoundingClientRect) {
-      var r = opener.getBoundingClientRect(), left = Math.max(8, Math.min(r.right - 224, window.innerWidth - 232));
-      menu.style.left = left + "px"; menu.style.top = (r.bottom + 4) + "px";
-    }
-    function onDoc(e) { if (menu.contains && !menu.contains(e.target) && e.target !== opener) shutMenu(); }
-    function onKey(e) {
-      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shutMenu(); if (opener.focus) opener.focus(); return; }
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-      e.preventDefault();
-      var i = items.indexOf(document.activeElement), d = e.key === "ArrowDown" ? 1 : -1;
-      items[(i < 0 ? (d > 0 ? 0 : items.length - 1) : (i + d + items.length) % items.length)].focus();
-    }
-    function onScroll(e) { if (!menu.contains || !menu.contains(e.target)) shutMenu(); }
-    document.addEventListener("click", onDoc); document.addEventListener("keydown", onKey, true); document.addEventListener("scroll", onScroll, true);
-    menuOff = function () { document.removeEventListener("click", onDoc); document.removeEventListener("keydown", onKey, true); document.removeEventListener("scroll", onScroll, true); };
-    items[0].focus();
-  }
   function currentGroup() { return S.group ? S.groups.filter(function (g) { return String(g.id) === S.group; })[0] || null : null; }
   function pickGroup(id) {
     if (!S) return;
@@ -691,58 +648,50 @@
     groupsOf(c).forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); });
     if (c.opted_out) chips.appendChild(h("span", "chip chip-warn ct-chip", "Opted out"));
     add(fields, add(h("div", "ct-d-field"), h("dt", "", "Groups"), add(h("dd", ""), groupsOf(c).length || c.opted_out ? chips : h("span", "ct-meta", "No groups"))));
-    var rankBox = h("div", "ct-d-field ct-d-rank"); rankBox.setAttribute("id", "ct-d-rank"); rankBox.hidden = true; add(fields, rankBox);
-    paintRank(c); loadRank(c);
+    var mgBox = h("div", "ct-d-field ct-d-main"); mgBox.setAttribute("id", "ct-d-main"); mgBox.hidden = true; add(fields, mgBox);
+    paintMain(c); loadMain(c);
     var edit = btn("Edit", "primary", function (b) { startEdit(c, b); });
     edit.setAttribute("aria-label", "Edit " + nameOf(c));
     var del = btn("Delete", "danger", function (b) { confirmDelete(c, b); }); del.setAttribute("aria-label", "Delete " + nameOf(c));
     add(box, back, top, fields, add(h("div", "ct-actions"), edit, del));
   }
-  /* Santé rank (z8uq9mn888): the owner changes a distributor's rank from the contact. The detail read carries sante_rank
-     ({invite_id, rank, rank_label, ranks}) or null; nothing shows for a contact that is no Santé distributor. GET {id}/rank/ writes no audit
-     entry (the full detail read does), so selecting a contact never audits; it is read once per contact per visit. */
-  function rankOf(c) { return S && S.ranks && c ? S.ranks[c.id] || null : null; }
-  function loadRank(c) {
-    if (!S || S.ranks[c.id] !== undefined) return;
-    S.ranks[c.id] = null;
+  /* Main group (MAIN-GROUP-IN-EDIT, z8uq9mn888): which of the four built-in groups a Legacy person is in. The detail read carries main_group
+     ({editable, choice, choice_label, group, choices | note}) or null. GET {id}/main-group/ writes no audit entry (the full detail read does), so
+     selecting a contact never audits; it is read once per contact per visit. Read-only here; it is changed in the edit sheet. */
+  function mainOf(c) { return S && S.mains && c ? S.mains[c.id] || null : null; }
+  function isMain(m) { return !!(m && typeof m === "object" && typeof m.choice === "string"); }
+  function loadMain(c) {
+    if (!S || S.mains[c.id] !== undefined) return;
+    S.mains[c.id] = null;
     var mine = run;
-    D.call("GET", base() + encodeURIComponent(c.id) + "/rank/", null, true).then(function (res) {
+    D.call("GET", base() + encodeURIComponent(c.id) + "/main-group/", null, true).then(function (res) {
       if (mine !== run || !S || !res.ok || !res.data) return;
-      var r = res.data.sante_rank;
-      S.ranks[c.id] = r && typeof r === "object" && Array.isArray(r.ranks) ? r : null;
-      if (S.sel === c.id && !S.editing) paintRank(c);
+      var m = res.data.main_group;
+      S.mains[c.id] = isMain(m) ? m : null;
+      if (S.sel === c.id && !S.editing) paintMain(c);
     });
   }
-  function paintRank(c) {
-    var box = byId("ct-d-rank"), r = rankOf(c);
+  function paintMain(c) {
+    var box = byId("ct-d-main"), m = mainOf(c);
     if (!box) return;
     clear(box);
-    if (!r) { box.hidden = true; return; }
+    if (!m) { box.hidden = true; return; }
     box.hidden = false;
-    var label = typeof r.rank_label === "string" && r.rank_label ? r.rank_label : "Not ranked";
-    var line = h("dd", "ct-rank-line"), value = h("span", "ct-rank-value", "Rank: " + label);
-    var change = btn("Change", "ghost", function () { rankForm(box, c, r); }); change.classList.add("ct-rank-change");
-    change.setAttribute("aria-label", "Change rank for " + nameOf(c));
-    add(line, value, change);
-    add(box, h("dt", "", "Santé rank"), line);
+    add(box, h("dt", "", "Main group"), h("dd", "ct-main-line", mainLine(m)));
   }
-  function rankForm(box, c, r) {
-    clear(box);
-    var opts = [["", "Not ranked"]].concat(r.ranks.map(function (x) { return [String(x.code), String(x.label)]; }));
-    var dd = dropdown("ct-rank", "Rank", opts, typeof r.rank === "string" ? r.rank : "", null);
-    var err = errBox(), save = btn("Save rank", "primary", null), cancel = btn("Cancel", "ghost", function () { paintRank(c); });
-    save.addEventListener("click", function () {
-      showErr(err, ""); busy(save, true);
-      var mine = run, code = dd.sel.value;
-      D.call("PATCH", base() + encodeURIComponent(c.id) + "/rank/", { rank: code || null }, true).then(function (res) {
-        if (res.status === 401 || mine !== run || !S) return;
-        busy(save, false);
-        if (res.ok && res.data && Array.isArray(res.data.ranks)) { S.ranks[c.id] = res.data; paintRank(c); say("Rank saved."); return; }
-        if (res.status === 404) { S.ranks[c.id] = null; paintRank(c); say("That person is no longer a distributor."); return; }
-        showErr(err, msgOf(res, DOWN));
-      });
+  /* "Members", "Distributors · Director", "Executive Directors · Gold ED", "Diamond EDs" */
+  function mainLine(m) {
+    var group = String(m.group || ""), label = String(m.choice_label || "");
+    return label && group && label !== "Member" && label !== "Diamond ED" ? group + " \u00b7 " + label : (group || label);
+  }
+  /* the eight choices as dropdown options, each group's heading before its options */
+  function mainOptions(m) {
+    var out = [];
+    (m.choices || []).forEach(function (g) {
+      out.push([null, String(g.group)]);
+      (g.options || []).forEach(function (o) { out.push([String(o.code), String(o.label)]); });
     });
-    add(box, h("dt", "", "Santé rank"), add(h("dd", ""), dd.wrap, err, add(h("div", "ct-actions ct-rank-actions"), save, cancel)));
+    return out;
   }
   /* The full mobile comes only from the detail read, and only when the owner opens this one contact to edit it. */
   function startEdit(c, opener) {
@@ -760,17 +709,23 @@
   function editForm(box, back, c) {
     var first = textInput("ct-first", c.first_name), last = textInput("ct-last", c.last_name), mobile = textInput("ct-mobile", c.mobile, { inputmode: "tel" });
     var fFirst = field("First name", first, null, true), fLast = field("Last name", last), fMobile = field("Contact number", mobile, "A Philippine mobile number. One contact per number.");
+    var mg = c.main_group && typeof c.main_group === "object" && isMain(c.main_group) ? c.main_group : null, mainBox = null, mainDd = null;
+    if (mg && mg.editable === true && Array.isArray(mg.choices)) {
+      mainDd = dropdown("ct-main", "Main group", mainOptions(mg), mg.choice, null);
+      mainBox = h("div", "ct-main-edit"); add(mainBox, h("span", "ct-label", "Main group"), mainDd.wrap);
+    } else if (mg) {
+      var lc = h("span", "chip chip-neutral ct-chip", String(mg.group || mg.choice_label || "Members")); lc.setAttribute("data-locked", "main");
+      mainBox = h("div", "ct-main-edit ct-locked"); add(mainBox, h("span", "ct-label", "Main group"), lc);
+      if (mg.note) add(mainBox, h("p", "ct-meta ct-main-note", String(mg.note)));
+    }
     var fs = h("fieldset", "ct-checks"), lg = h("legend", "ct-label", "Groups"), have = groupIds(c).map(String), boxes = [], locked = [];
     add(fs, lg);
     if (!S.groups.length) add(fs, h("p", "ct-meta", "No groups yet. Add one with New group."));
     S.groups.forEach(function (g, i) {
       if (builtin(g)) {
-        /* a built-in group: a locked chip, no checkbox; the save body keeps it, so nothing is taken out by hand */
-        if (have.indexOf(String(g.id)) < 0) return;
-        locked.push(g.id);
-        var lr = h("div", "ct-check ct-locked"), lc = h("span", "chip chip-neutral ct-chip", String(g.name));
-        lc.setAttribute("data-locked", String(g.id));
-        add(lr, lc); fs.appendChild(lr); return;
+        /* a built-in group is the main group, shown once below; no checkbox, and the save body keeps it, so nothing is taken out by hand */
+        if (have.indexOf(String(g.id)) >= 0) locked.push(g.id);
+        return;
       }
       var id = "ct-g-" + i, row = h("div", "ct-check"), cb = D.el("input", { type: "checkbox", id: id, value: String(g.id) });
       cb.checked = have.indexOf(String(g.id)) >= 0; boxes.push(cb);
@@ -788,13 +743,14 @@
       if (fe || me) { (fe ? first : mobile).focus(); return; }
       v.groups = v.groups.map(function (id) { var g = S.groups.filter(function (x) { return String(x.id) === id; })[0]; return g ? g.id : id; }).concat(locked);
       var body = changedBody(c, v);
+      if (mainDd && mainDd.sel.value && mainDd.sel.value !== mg.choice) body.main_group = mainDd.sel.value;
       if (!Object.keys(body).length) { S.editing = false; S.full = null; drawDetail(); return; }
       busy(save, true);
       var mine = run;
       D.call("PATCH", base() + encodeURIComponent(c.id) + "/", body, true).then(function (res) {
         if (res.status === 401 || mine !== run || !S) return;
         busy(save, false);
-        if (res.ok) { S.editing = false; S.full = null; delete S.ranks[c.id]; refreshAfterChange("Contact saved."); return; }
+        if (res.ok) { S.editing = false; S.full = null; delete S.mains[c.id]; refreshAfterChange("Contact saved."); return; }
         if (res.status === 404) { say("That contact is no longer available."); S.sel = null; S.editing = false; refreshAfterChange(""); return; }
         var shown = false;
         [["first_name", first, fFirst], ["last_name", last, fLast], ["mobile", mobile, fMobile]].forEach(function (p) { var t = fieldMessage(res, p[0]); if (t) { bad(p[2], t, p[1]); shown = true; } });
@@ -804,7 +760,7 @@
         if (!shown) showErr(err, msgOf(res, DOWN));
       });
     });
-    add(box, back, h("h2", "ct-d-name", "Edit contact"), fFirst, fLast, fMobile, fs, gerr, err, add(h("div", "ct-actions"), save, cancel));
+    add(box, back, h("h2", "ct-d-name", "Edit contact"), fFirst, fLast, fMobile, mainBox, fs, gerr, err, add(h("div", "ct-actions"), save, cancel));
   }
 
   /* ----- add a contact (+) ----- */
@@ -986,5 +942,5 @@
 
   window.NOContacts = { show: show, hide: hide, probe: probe, addDialog: addDialog,
     util: { nameOf: nameOf, queryMode: queryMode, listPath: listPath, groupsOf: groupsOf, groupIds: groupIds, fieldMessage: fieldMessage, contactBody: contactBody,
-      changedBody: changedBody, builtin: builtin, builtinKnown: builtinKnown, ordered: ordered, autoCode: autoCode, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, statusOn: statusOn } };
+      changedBody: changedBody, mainLine: mainLine, builtin: builtin, builtinKnown: builtinKnown, ordered: ordered, autoCode: autoCode, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, statusOn: statusOn } };
 })();

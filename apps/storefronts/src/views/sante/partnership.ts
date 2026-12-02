@@ -76,7 +76,7 @@ function cardHead(icon: string, title: string, sub: string): Markup {
 function prospectRow(p: Prospect): Markup {
   return html`<tr data-phq-row data-stage="${p.stage}" data-text="${`${p.name} ${p.source}`.toLowerCase()}">
     <td class="tbl-who">${who(p.name, "")}</td><td data-label="Source"><span class="src">${p.source || "Referral link"}</span></td>
-    <td data-label="Mobile"><span class="tnum">${p.mobile_masked || "—"}</span></td>
+    <td data-label="Mobile"><span class="tnum">${p.mobile || "—"}</span></td>
     <td data-label="Video progress"><div class="wbar"><span class="wbar-t"><span class="wbar-f" style="width:${p.video_percent}%"></span></span><span class="wbar-n tnum">${p.video_percent}%</span></div></td>
     <td data-label="Stage"><span class="badge ${STAGE_CLASS[p.stage]}">${STAGE_LABELS[p.stage]}</span></td>
     <td class="muted" data-label="Last activity">${dateText(p.last_activity) || "—"}</td></tr>`;

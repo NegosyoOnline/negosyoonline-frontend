@@ -15,8 +15,8 @@ export const STAGE_CLASS: Record<Stage, string> = {
 /** A stage the backend sent, or Landing Page when it is one this page does not know (the visit exists, so it is at least that far). */
 export const stageOf = (v: unknown): Stage => STAGES.find((s) => s === v) ?? "landing_page";
 
-/** `mobile_masked` is shown exactly as the backend sends it (last four digits only); the page never sees a full number. */
-export type Prospect = { id: string; name: string; source: string; video_percent: number; stage: Stage; last_activity: string; mobile_masked: string };
+/** `mobile` is shown exactly as the backend sends it (full number). */
+export type Prospect = { id: string; name: string; source: string; video_percent: number; stage: Stage; last_activity: string; mobile: string };
 export type TeamMember = { id: string; name: string; type: "member" | "distributor"; joined: string };
 export type Hub = { referral_link: string; referral_username: string; prospects: Prospect[]; team: TeamMember[] };
 

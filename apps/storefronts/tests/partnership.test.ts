@@ -49,7 +49,7 @@ const MEDIA = ok({ items: [ASSET], count: 7, offset: 0, next_offset: null, optio
 const NO_MEDIA = ok({ items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } });
 const HUB: Hub = {
   referral_link: "https://www.santebarleyph.com/funnel/upgrade-sale/?ref=juan", referral_username: "juan",
-  prospects: [{ id: "p1", name: "Ana <b>Reyes</b>", source: "Messenger", video_percent: 80, stage: "done_watching", last_activity: "2026-11-30T05:00:00Z", mobile_masked: "•••• 1234" }, { id: "p2", name: "Ben Cruz", source: "", video_percent: 0, stage: "landing_page", last_activity: "", mobile_masked: "" }],
+  prospects: [{ id: "p1", name: "Ana <b>Reyes</b>", source: "Messenger", video_percent: 80, stage: "done_watching", last_activity: "2026-11-30T05:00:00Z", mobile: "09171231234" }, { id: "p2", name: "Ben Cruz", source: "", video_percent: 0, stage: "landing_page", last_activity: "", mobile: "" }],
   team: [{ id: "t1", name: "Cara Lim", type: "distributor", joined: "2026-11-20T00:00:00Z" }, { id: "t2", name: "Dan Ong", type: "member", joined: "2026-11-21T00:00:00Z" }],
 };
 const LABELLED = (hub: Hub) => partnershipContent({ hub, rank: null, academy: { state: "ok", courses: [] }, media: { state: "ok", count: 0, items: [] }, sms: false }).value;
@@ -297,10 +297,10 @@ test("Partnership is in the top bar and the phone bar, and highlighted on its ow
 const HUB_ANSWER = (over: Record<string, unknown> = {}) => ok({
   referral_username: "ana.reyes",
   prospects: [
-    { id: "p1", name: "Ben C.", source: "Facebook", video_percent: 75, stage: "added_to_cart", last_activity: "2026-11-30T05:00:00Z", mobile_masked: "•••• 4321" },
-    { id: "p2", name: "Visitor", source: "", video_percent: 0, stage: "landing_page", last_activity: "2026-11-29T05:00:00Z", mobile_masked: "" },
-    { id: "p3", name: "Cara L.", source: "", video_percent: 100, stage: "checked_out", last_activity: "", mobile_masked: "•••• 9876" },
-    { id: "p4", name: "Odd S.", source: "", video_percent: 20, stage: "something_new", last_activity: "", mobile_masked: "" },
+    { id: "p1", name: "Ben C.", source: "Facebook", video_percent: 75, stage: "added_to_cart", last_activity: "2026-11-30T05:00:00Z", mobile: "09171234321" },
+    { id: "p2", name: "Visitor", source: "", video_percent: 0, stage: "landing_page", last_activity: "2026-11-29T05:00:00Z", mobile: "" },
+    { id: "p3", name: "Cara L.", source: "", video_percent: 100, stage: "checked_out", last_activity: "", mobile: "09179879876" },
+    { id: "p4", name: "Odd S.", source: "", video_percent: 20, stage: "something_new", last_activity: "", mobile: "" },
   ],
   team: [{ id: "t1", name: "Dan O.", type: "member", joined: "2026-11-21T00:00:00Z" }, { id: "t2", name: "Eve T.", type: "distributor", joined: "2026-11-22T00:00:00Z" }],
   ...over,
@@ -352,7 +352,7 @@ test("a 401 on the hub signs the member out like the other reads", async () => {
   assert.notEqual(r.status, 200);
 });
 
-test("prospects: stages map to the five chips, an unknown stage is Landing Page, the mobile is shown exactly as given, no full number or email", async () => {
+test("prospects: stages map to the five chips, an unknown stage is Landing Page, the full mobile is shown as stored, no email", async () => {
   const h = await text(await partnershipPage(dashOf(withHub(HUB_ANSWER()))));
   const prospects = h.slice(h.indexOf('data-phq-body="prospects"'), h.indexOf('id="phq-sec-team"'));
   assert.match(prospects, /data-stage="added_to_cart"[\s\S]*?>Add to Cart</);
@@ -360,12 +360,14 @@ test("prospects: stages map to the five chips, an unknown stage is Landing Page,
   assert.match(prospects, /data-stage="checked_out"[\s\S]*?>Checked Out</);
   assert.equal((prospects.match(/data-stage="landing_page"/g) ?? []).length, 2); // Visitor, and the unknown stage
   assert.doesNotMatch(prospects, /something_new|New Lead|Account Setup|Activated/);
-  assert.match(prospects, /•••• 4321/);
-  assert.match(prospects, /•••• 9876/);
+  assert.match(prospects, /<span class="tnum">09171234321<\/span>/);
+  assert.equal((prospects.match(/<td data-label="Mobile"><span class="tnum">—<\/span>/g) ?? []).length, 2); // empty mobile: Visitor and the unknown stage
+  assert.match(prospects, /<span class="tnum">09179879876<\/span>/);
+  assert.doesNotMatch(prospects, /••••/);
   assert.match(h, /<th>Mobile<\/th>/);
   assert.match(prospects, /Visitor/);
   assert.match(prospects, /style="width:75%"/);
-  assert.doesNotMatch(prospects, /@|\+63|09\d{9}/);
+  assert.doesNotMatch(prospects, /@|SP-|SMP\d|₱|PHP/); // no email, order number or amount
   const chips = h.slice(h.indexOf('data-phq-chips="prospects"'), h.indexOf('data-phq-chips="team"'));
   assert.deepEqual([...chips.matchAll(/data-stage="([a-z_]*)">([^<]+)</g)].map((m) => m[2]), ["All", "Landing Page", "Start Watching", "Done Watching", "Add to Cart", "Checked Out"]);
   assert.equal(stageOf("done_watching"), "done_watching");

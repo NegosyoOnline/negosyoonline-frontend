@@ -16,11 +16,13 @@ function send(payload){
 return fetch(URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),credentials:"same-origin",keepalive:true})
 .then(function(r){if(r.status===404&&payload.op!=="begin"){store("");}return r.ok?r.json():null;}).catch(function(){return null;});
 }
+/* The ?ref= of a referral link, sent with the begin only; the server validates it and keeps the first one. */
+function referrer(){try{return new URLSearchParams(window.location.search).get("ref")||undefined;}catch(e){return undefined;}}
 var iframe=document.querySelector('iframe[src*="mediadelivery.net"]');
 if(!iframe){return;}
 var ref=store(),waiting=[];
 function whenRef(fn){if(ref){fn(ref);}else{waiting.push(fn);}}
-send({op:"begin",ref:ref}).then(function(a){
+send({op:"begin",ref:ref,referrer:referrer()}).then(function(a){
 if(a&&typeof a.ref==="string"){ref=a.ref;store(ref);}
 waiting.splice(0).forEach(function(fn){if(ref){fn(ref);}});
 });

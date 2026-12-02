@@ -67,7 +67,7 @@ function avColor(name: string): string {
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
   return AV_COLORS[h % AV_COLORS.length];
 }
-const who = (name: string, sub: string): Markup => html`<div class="who"><span class="who-av" style="background:${avColor(name)}" aria-hidden="true">${initials(name)}</span><span><span class="who-n">${name}</span>${sub ? html`<span class="who-s">${sub}</span>` : ""}</span></div>`;
+const who = (name: string, sub: string): Markup => html`<div class="phq-who"><span class="who-av" style="background:${avColor(name)}" aria-hidden="true">${initials(name)}</span><span><span class="who-n">${name}</span>${sub ? html`<span class="who-s">${sub}</span>` : ""}</span></div>`;
 
 function cardHead(icon: string, title: string, sub: string): Markup {
   return html`<div class="fn-head"><div class="card-title-wrap"><span class="card-chip">${SVG(icon, 15)}</span><div><div class="card-title">${title}</div><div class="card-sub">${sub}</div></div></div></div>`;
@@ -75,17 +75,18 @@ function cardHead(icon: string, title: string, sub: string): Markup {
 
 function prospectRow(p: Prospect): Markup {
   return html`<tr data-phq-row data-stage="${p.stage}" data-text="${`${p.name} ${p.source}`.toLowerCase()}">
-    <td>${who(p.name, "")}</td><td><span class="src">${p.source || "Referral link"}</span></td>
-    <td><div class="wbar"><span class="wbar-t"><span class="wbar-f" style="width:${p.video_percent}%"></span></span><span class="wbar-n tnum">${p.video_percent}%</span></div></td>
-    <td><span class="badge ${STAGE_CLASS[p.stage]}">${STAGE_LABELS[p.stage]}</span></td>
-    <td class="muted">${dateText(p.last_activity) || "—"}</td></tr>`;
+    <td class="tbl-who">${who(p.name, "")}</td><td data-label="Source"><span class="src">${p.source || "Referral link"}</span></td>
+    <td data-label="Mobile"><span class="tnum">${p.mobile || "—"}</span></td>
+    <td data-label="Video progress"><div class="wbar"><span class="wbar-t"><span class="wbar-f" style="width:${p.video_percent}%"></span></span><span class="wbar-n tnum">${p.video_percent}%</span></div></td>
+    <td data-label="Stage"><span class="badge ${STAGE_CLASS[p.stage]}">${STAGE_LABELS[p.stage]}</span></td>
+    <td class="muted" data-label="Last activity">${dateText(p.last_activity) || "—"}</td></tr>`;
 }
 
 function prospectsSection(hub: Hub): Markup {
   const rows = hub.prospects.slice(0, 200);
   return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects">
   <section class="phq-card">
-    ${cardHead(I.target, "Prospects", "Everyone who opened your referral link, newest activity first")}
+    ${cardHead(I.target, "Prospects", "Everyone who opened your referral link and has not paid yet")}
     <div class="tbl-toolbar"><label class="tbl-search">${SVG(I.search, 14)}<input type="search" placeholder="Search prospects…" aria-label="Search prospects" data-phq-search="prospects"></label></div>
     <div class="chipscroll"><div class="chipseg" role="group" aria-label="Filter prospects by stage" data-phq-chips="prospects">
       <button class="chip on" type="button" data-stage="">All</button>
@@ -93,14 +94,14 @@ function prospectsSection(hub: Hub): Markup {
     </div></div>
     ${rows.length === 0
       ? html`<p class="phq-empty" data-phq="empty-prospects">${NO_PROSPECTS}</p>`
-      : html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Prospect</th><th>Source</th><th>Video progress</th><th>Stage</th><th>Last activity</th></tr></thead><tbody data-phq-body="prospects">${rows.map(prospectRow)}</tbody></table></div>
+      : html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Prospect</th><th>Source</th><th>Mobile</th><th>Video progress</th><th>Stage</th><th>Last activity</th></tr></thead><tbody data-phq-body="prospects">${rows.map(prospectRow)}</tbody></table></div>
     <p class="phq-empty" data-phq-none="prospects" hidden>No prospects match.</p>`}
   </section></div>`;
 }
 
 function teamRow(m: TeamMember): Markup {
-  return html`<tr data-phq-row data-type="${m.type}" data-text="${m.name.toLowerCase()}"><td>${who(m.name, "")}</td>
-    <td><span class="badge ${m.type === "distributor" ? "b-member" : "b-lead"}">${m.type === "distributor" ? "Distributor" : "Member"}</span></td><td class="muted">${dateText(m.joined) || "—"}</td></tr>`;
+  return html`<tr data-phq-row data-type="${m.type}" data-text="${m.name.toLowerCase()}"><td class="tbl-who">${who(m.name, "")}</td>
+    <td data-label="Type"><span class="badge ${m.type === "distributor" ? "b-member" : "b-lead"}">${m.type === "distributor" ? "Distributor" : "Member"}</span></td><td class="muted" data-label="Joined">${dateText(m.joined) || "—"}</td></tr>`;
 }
 
 function teamSection(hub: Hub): Markup {

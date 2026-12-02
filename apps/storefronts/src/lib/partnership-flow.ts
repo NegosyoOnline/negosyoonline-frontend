@@ -1,7 +1,7 @@
 /* The member Partnership page, /dashboard/partnership/ (Partner HQ). Same rules as the Training and Media pages: a dead session clears
    the cookie and goes to the store home; a rejected order goes to My Purchases; a 404 on the page itself is the neutral page.
-   Option A (Manager, 2026-12-01): no hub route exists, so none is called; the rank, referral link, Prospects and My Team draw their
-   zero and empty states from EMPTY_HUB (src/views/sante/partnership-config.ts). A failed Training or Media read only empties its own tab. The SMS Marketing tab shows when the member's /me answer says capabilities.sms_marketing is
+   The referral link, Prospects and My Team come from member/partnership/ (ClickUp z8uq9mnv7f); when that read is none or fails (404, error, bad answer) they draw the
+   empty states from EMPTY_HUB (src/views/sante/partnership-config.ts), never an error page. A failed Training or Media read only empties its own tab. The SMS Marketing tab shows when the member's /me answer says capabilities.sms_marketing is
    true (a Distributor); the field is read here from the member object, so it works before and after the claim branch adds it to the type. */
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, signedOut, type Dash } from "./dashboard-flow.ts";
@@ -10,7 +10,10 @@ import { memberCourse, memberCourses, type Course } from "./training-api.ts";
 import type { PackResult } from "./pack-api.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
 import { NO_FILTERS } from "../views/sante/media.ts";
-import { EMPTY_HUB } from "../views/sante/partnership-config.ts";
+import { EMPTY_HUB, referralLink, type Hub } from "../views/sante/partnership-config.ts";
+import { servedHost } from "./seo.ts";
+import { cleanHost } from "./host.ts";
+import { memberPartnership } from "./partnership-api.ts";
 import { partnershipContent, type AcademyCourse, type AcademyData, type MediaData } from "../views/sante/partnership.ts";
 import { resumeLesson } from "../views/sante/training.ts";
 import { rankSlug } from "../views/sante/partnership-config.ts";
@@ -27,6 +30,13 @@ export function canSmsMarketing(member: unknown): boolean {
 /** The member's rank: the slug from /me's `rank` when it is one of the six, else null. */
 export function memberRank(member: unknown) {
   return rankSlug(typeof member === "object" && member !== null ? (member as { rank?: unknown }).rank : null);
+}
+
+/** The host the member is on, for the referral link: the Host header (as every other page address), else the request address. */
+export function linkHost(request: Request): string {
+  const h = servedHost(request);
+  if (h) return h;
+  try { return cleanHost(new URL(request.url).host); } catch { return ""; }
 }
 
 const dead = (r: PackResult<unknown>): boolean => r.state === "refused" && r.status === 401;
@@ -48,13 +58,16 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   const locked = await lockedHome(d);
   if (locked) return locked;
   const a = { host: d.call.host, token: d.call.member_token };
-  const [courses, media] = await Promise.all([
-    memberCourses(a, d.calls), memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls),
+  const [courses, media, hubRead] = await Promise.all([
+    memberCourses(a, d.calls), memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls), memberPartnership(a, d.calls),
   ]);
-  if (dead(courses) || dead(media)) return signedOut(d);
+  if (dead(courses) || dead(media) || dead(hubRead)) return signedOut(d);
+  const hub: Hub = hubRead.state === "ok"
+    ? { referral_username: hubRead.referral_username, referral_link: referralLink(linkHost(d.call.request), hubRead.referral_username), prospects: hubRead.prospects, team: hubRead.team }
+    : EMPTY_HUB;
   const academy: AcademyData = courses.state === "ok" ? { state: "ok", courses: await withLessons(a, d, courses.courses) } : { state: "failed" };
   const mediaData: MediaData = media.state === "ok" ? { state: "ok", count: media.count, items: media.items } : { state: "failed" };
-  const content = partnershipContent({ hub: EMPTY_HUB, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member) });
+  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member) });
   return htmlResponse(memberDocument(chrome(d.site, d.now), {
     title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT], styles: [PARTNERSHIP_STYLE],
   }));

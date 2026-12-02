@@ -330,6 +330,11 @@ export type OnboardingState = {
   payment_verified: boolean;
   registration_held: { label: string; line: string } | null;
   expires_at: string;
+  /** The order's own package (Upgrade Sale, ClickUp z8uq9mnkt3): "regular", "sale_a" or "sale_b", with its item line and price. "" and null
+      when an older API does not send them: the summary then stays the regular one. */
+  package: string;
+  item: string;
+  price_centavos: number | null;
 };
 
 const STEPS = new Set(["verify", "address", "details", "done"]);
@@ -365,6 +370,9 @@ export function parseOnboardingState(b: unknown): OnboardingState | null {
     payment_verified: b.payment_verified === true,
     registration_held: held,
     expires_at: str(b.expires_at),
+    package: str(b.package),
+    item: str(b.item),
+    price_centavos: typeof b.price_centavos === "number" && Number.isInteger(b.price_centavos) && b.price_centavos >= 0 ? b.price_centavos : null,
   };
 }
 

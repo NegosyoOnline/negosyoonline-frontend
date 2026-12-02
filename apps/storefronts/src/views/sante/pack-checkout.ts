@@ -15,7 +15,7 @@ import { asset } from "../../lib/assets.ts";
 import type { PackPackage } from "../../lib/django.ts";
 import { icon } from "./icons.ts";
 import { CHECKOUT_PATH, LANDING_PATH, packDocument, type PackCtx } from "./pack-page.ts";
-import { PACKAGE_COPY, packagePicture, packageHref, pesosWhole } from "./upgrade-sale.ts";
+import { PACKAGE_COPY, UPGRADE_SALE_PATH, packagePicture, packageHref, pesosWhole } from "./upgrade-sale.ts";
 
 export const MEMBER_ID_LABEL = "Your Santé member ID (if you have one)";
 
@@ -441,7 +441,7 @@ export function checkoutContent(c: PackCtx, m: CheckoutModel): Markup {
 </style>
 <div id="pp-checkout" class="pp-co bg-paper-100 text-ink-700">
   <div class="mx-auto max-w-6xl px-4 pt-5 pb-8 tab:px-8 desk:pt-8 desk:pb-14">
-    <a href="${LANDING_PATH}" class="pp-co-back inline-flex items-center gap-1.5 rounded text-sm font-semibold text-primary-700 transition-colors duration-200 hover:text-primary-600">${icon("chevL", "h-4 w-4 shrink-0")}Back to the Sant&eacute; Membership Package</a>
+    <a href="${m.package ? UPGRADE_SALE_PATH : LANDING_PATH}" class="pp-co-back inline-flex items-center gap-1.5 rounded text-sm font-semibold text-primary-700 transition-colors duration-200 hover:text-primary-600">${icon("chevL", "h-4 w-4 shrink-0")}${m.package ? "Back to the Upgrade Sale" : html`Back to the Sant&eacute; Membership Package`}</a>
 
     ${steps(m.step)}
     <h1 class="sr-only">Checkout</h1>
@@ -495,6 +495,7 @@ export const CHECKOUT_SCRIPTS = ["js/pack-checkout.js"];
 export function checkoutDocument(c: PackCtx, m: CheckoutModel): Markup {
   return packDocument(c, {
     title: "Checkout",
+    brand_href: m.package ? UPGRADE_SALE_PATH : undefined,
     content: checkoutContent(c, m),
     head: html`<script src="${asset("js/pack-select.js")}" defer></script><link rel="stylesheet" href="${asset("css/upgrade-sale.css")}">`,
     scripts: CHECKOUT_SCRIPTS,

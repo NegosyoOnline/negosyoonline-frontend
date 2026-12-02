@@ -60,10 +60,10 @@ export function packContext(site: Site, pack: Pack, now: Date = new Date(), chos
   };
 }
 
-export function topBar(): Markup {
+export function topBar(home: string = LANDING_PATH): Markup {
   return html`
 <div class="bg-[#03572d] text-white"><div class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-10 gap-y-2 px-5 py-2.5 tab:px-8 desk:flex-nowrap desk:py-3">
-  <a href="/funnel/membership-pack/landing-page/" class="pp-brandlink flex shrink-0 items-center gap-3"><img src="${asset("img/sante-logo-white.webp")}" alt="Santé" width="402" height="96" class="h-6 w-auto shrink-0 tab:h-7 desk:h-8"></a>
+  <a href="${home}" class="pp-brandlink flex shrink-0 items-center gap-3"><img src="${asset("img/sante-logo-white.webp")}" alt="Santé" width="402" height="96" class="h-6 w-auto shrink-0 tab:h-7 desk:h-8"></a>
   <ul class="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-semibold tab:gap-x-8 tab:text-sm desk:w-auto desk:flex-1 desk:justify-end desk:gap-x-10 desk:text-[0.9375rem]">
     <li class="inline-flex items-center gap-1.5 tab:gap-2.5"><svg viewBox="0 0 24 24" fill="${html`none`}" stroke="${html`currentColor`}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4 shrink-0 tab:h-6 tab:w-6"><path d="M3 7h10v9H3zM13 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg>Free Shipping Nationwide</li>
     <li class="inline-flex items-center gap-1.5 tab:gap-2.5"><svg viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4 shrink-0 tab:h-6 tab:w-6"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="#03572d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>One-Time Purchase</li>
@@ -120,7 +120,7 @@ ${(c.policy_links.length > 0) ? html`
 /** A pack page: base.html. `head`, `afterShell` and `scripts` are its blocks of those names. */
 export function packDocument(
   c: PackCtx,
-  args: { title: string; content: Markup; head?: Markup; afterShell?: Markup; scripts?: string[]; noPolicyPopup?: boolean; chat?: boolean },
+  args: { title: string; brand_href?: string; content: Markup; head?: Markup; afterShell?: Markup; scripts?: string[]; noPolicyPopup?: boolean; chat?: boolean },
 ): Markup {
   /* The website chat widget, on every funnel page (landing, checkout, pay, onboarding, completed). It draws nothing until its first
      poll says chat is on for this host, so a host with chat off looks the same as before. The policy pages leave it out. */
@@ -146,7 +146,7 @@ ${chatOn ? chatWidgetCss() : ""}
 </head>
 <body class="pp-pack">
 <div class="pb pp-shell">
-${topBar()}
+${topBar(args.brand_href)}
 <main class="pp-main">${args.content}</main>
 ${footer(c)}
 </div>

@@ -7,6 +7,9 @@ import { checkoutGet, checkoutPost, type Flow } from "../src/lib/checkout-flow.t
 import { fetchPack, saleOpen, type Pack } from "../src/lib/django.ts";
 import { upgradeSaleContent, remaining } from "../src/views/sante/upgrade-sale.ts";
 import { packContext } from "../src/views/sante/pack-page.ts";
+import { completedDocument, paidSummary, saleOf } from "../src/views/sante/pack-onboarding.ts";
+import { parseOnboardingState } from "../src/lib/pack-api.ts";
+import { checkoutDocument, checkoutModel } from "../src/views/sante/pack-checkout.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
@@ -211,4 +214,53 @@ test("the sale page gets the Pixel policy on its own path, not the default rule"
   const csp = rules[0].headers.find((h) => h.key === "Content-Security-Policy")!.value;
   assert.match(csp, /script-src 'self' https:\/\/connect\.facebook\.net/);
   assert.doesNotMatch(csp, /frame-src/);
+});
+
+/* ---- fix round 1: back link and the order's own package on onboarding and completed ---- */
+
+test("a sale checkout: the back link and the logo go to the Upgrade Sale; the regular checkout keeps the pack landing page", async () => {
+  const f = fake({});
+  const sale = await text(await checkoutGet(flowOf(f, OPEN, "?package=sale_a")));
+  assert.match(sale, /<a href="\/funnel\/upgrade-sale\/" class="pp-co-back[^>]*>[\s\S]*?Back to the Upgrade Sale<\/a>/);
+  assert.match(sale, /<a href="\/funnel\/upgrade-sale\/" class="pp-brandlink/);
+  assert.ok(!sale.includes("Back to the Santé Membership Package") && !sale.includes("Back to the Sant&eacute; Membership Package"));
+  const regular = await text(await checkoutGet(flowOf(f, OPEN)));
+  assert.match(regular, /<a href="\/funnel\/membership-pack\/landing-page\/" class="pp-co-back/);
+  assert.match(regular, /<a href="\/funnel\/membership-pack\/landing-page\/" class="pp-brandlink/);
+  assert.ok(regular.includes("Back to the Sant&eacute; Membership Package"));
+  const page = checkoutDocument(packContext(SITE, OPEN, NOW, A), checkoutModel({ accounts: [], package: A, sale_cards: [A, B] })).value;
+  assert.ok(page.includes("Back to the Upgrade Sale"));
+});
+
+const OB = { step: "done", order_number: "PK-1", payment_verified: false };
+
+test("onboarding state: package, item and price are read when sent; an older API reads as regular", () => {
+  const sale = parseOnboardingState({ ...OB, package: "sale_a", item: A.item, price_centavos: 138800 })!;
+  assert.deepEqual([sale.package, sale.item, sale.price_centavos], ["sale_a", A.item, 138800]);
+  const old = parseOnboardingState(OB)!;
+  assert.deepEqual([old.package, old.item, old.price_centavos], ["", "", null]);
+  assert.equal(saleOf(old), null);
+  assert.equal(saleOf(parseOnboardingState({ ...OB, package: "regular", item: "x", price_centavos: 148800 })!), null);
+  assert.deepEqual(saleOf(sale), { code: "sale_a", item: A.item, price: "₱1,388.00" });
+});
+
+test("the paid summary shows the order's package: item line, picture with the x3 badge for A, and its price; regular is unchanged", () => {
+  const c = packContext(SITE, OPEN, NOW);
+  const a = paidSummary(c, "Bank or e-wallet transfer", { code: "sale_a", item: A.item, price: "₱1,388.00" }).value;
+  assert.ok(a.includes("Package A · 3 Boxes Santé Barley 10") && a.includes("&times; 1"));
+  assert.ok(a.includes("upgrade-package-a-640.webp") && a.includes("us-x3"));
+  assert.equal(a.split("₱1,388.00").length - 1, 2, "subtotal and total");
+  assert.ok(!a.includes("₱1,488.00") && !a.includes("order-summary-pack"));
+  const b = paidSummary(c, "", { code: "sale_b", item: B.item, price: "₱1,688.00" }).value;
+  assert.ok(b.includes("upgrade-package-b-640.webp") && !b.includes("us-x3") && b.includes("₱1,688.00"));
+  const regular = paidSummary(c, "").value;
+  assert.ok(regular.includes("order-summary-pack-640.webp") && regular.includes("₱1,488.00") && !regular.includes("us-x3"));
+});
+
+test("the completed page of a sale order shows its package; without the fields it keeps today's regular view", () => {
+  const c = packContext(SITE, OPEN, NOW);
+  const sale = completedDocument(c, parseOnboardingState({ ...OB, package: "sale_b", item: B.item, price_centavos: 168800 })!).value;
+  assert.ok(sale.includes("Package B · 1 Canister with Stevia") && sale.includes("₱1,688.00") && !sale.includes("₱1,488.00"));
+  const old = completedDocument(c, parseOnboardingState(OB)!).value;
+  assert.ok(old.includes("order-summary-pack-640.webp") && old.includes("₱1,488.00"));
 });

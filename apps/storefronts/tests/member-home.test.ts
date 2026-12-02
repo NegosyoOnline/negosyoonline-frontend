@@ -455,7 +455,7 @@ test("the Home and its bar share one 1240px container, scoped to the Home", asyn
 test("the support strip and every Home link point at a real page", async () => {
   const body = await home({ cards: cardsOf(card({ steps: SHIPPED, courier: "LBC", tracking: "T1" })), catalog: ok({ products: [PRODUCT(1)] }) }, { appUrl: "https://apps.example.test/get" });
   assert.match(body, /href="\/dashboard\/help\/#contact">Contact your store/);
-  const known = [/^\/dashboard\/(purchases|help|media|training|affiliate|orders|account|partnership|products)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
+  const known = [/^\/dashboard\/(purchases|help|media|training|affiliate|orders|account|products|partnership)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
   const hrefs = [...main(body).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(hrefs.length > 8);
   for (const h of hrefs) assert.ok(h && h !== "#" && known.some((r) => r.test(h)), `dead or unexpected href: ${h}`);

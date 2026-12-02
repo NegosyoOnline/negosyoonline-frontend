@@ -21,6 +21,7 @@ import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
 import { footerBottom } from "./footer-business.ts";
 
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
+export const CLAIM_PATH = "/dashboard/claim/";
 export const HOME_PATH = "/dashboard/";
 export const PURCHASES_PATH = "/dashboard/purchases/";
 /* The Help Center is the store's own contact section (Subscribers are separate businesses); /contact/ only takes the form post. */
@@ -371,10 +372,12 @@ export type SignInModel = {
   hint: string;
   sms_in: number;
   email_in: number;
+  /* The "Existing TWC distributor? Activate your account" link: only while the claim switch answers. */
+  claim_link: boolean;
 };
 
 export function signInModel(over: Partial<SignInModel> = {}): SignInModel {
-  return { step: "contact", next: "", message: "", sent_to: "", offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, ...over };
+  return { step: "contact", next: "", message: "", sent_to: "", offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, claim_link: false, ...over };
 }
 
 const nextField = (next: string) => (next ? html`<input type="hidden" name="next" value="${next}">` : "");
@@ -456,6 +459,7 @@ ${m.field_errors.contact ? html`<p class="err" id="contact-msg" role="alert">${m
 </div>
 <button class="btn" type="submit" data-pp-busy-label="Sending OTP&hellip;">Send Verification Code</button>
 </form>
+${m.claim_link ? html`<p class="sc-center sc-claim"><a class="link-btn" href="${CLAIM_PATH}">Existing TWC distributor? Activate your account</a></p>` : ""}
 </div>`;
 }
 

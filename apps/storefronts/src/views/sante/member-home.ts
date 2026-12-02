@@ -42,6 +42,8 @@ export type RegistrationInfo = { label: string; line: string; registered: boolea
 export type Contacts = { email: string; mobile: string; mobile_raw: string };
 export type HomeInput = {
   first_name: string;
+  /** Shown as a small label above the welcome line; absent: no label. */
+  membership_type?: "member" | "distributor";
   orders: OrdersRead;
   registration: RegistrationInfo | null;
   /** null: the catalog could not be read, or the shop is off. */
@@ -287,11 +289,11 @@ const LEAF_ART = html`<svg class="mh-leaf" viewBox="0 0 120 220" fill="none" str
 
 const BENEFIT_ICONS = [I.checkCircle, I.calendar, I.layers];
 
-export function membershipCard(reg: RegistrationInfo | null, hasOrder: boolean): Markup {
+export function membershipCard(reg: RegistrationInfo | null, hasOrder: boolean, quiet = false): Markup {
   const pill = reg
     ? html`<span class="mh-pill ${reg.registered ? "mh-pill-ok" : reg.act || reg.label ? "mh-pill-wait" : "mh-pill-plain"}"><span aria-hidden="true">${ICON(reg.registered ? I.checkCircle : I.clock, 18)}</span>${reg.label || (reg.registered ? "Registered" : "Registration pending")}</span>`
     : hasOrder ? html`<span class="mh-pill mh-pill-plain"><span aria-hidden="true">${ICON(I.clock, 18)}</span>Registration not started</span>` : "";
-  const unavailable = !reg && !hasOrder ? html`<p class="mh-member-note">Your membership details are not available right now. <a href="${HELP_PATH}#membership">Ask us</a> if you need them.</p>` : "";
+  const unavailable = !reg && !hasOrder && !quiet ? html`<p class="mh-member-note">Your membership details are not available right now. <a href="${HELP_PATH}#membership">Ask us</a> if you need them.</p>` : "";
   const id = reg?.registered && reg.member_id ? html`<p class="mh-member-id">Member ID <strong>${reg.member_id}</strong></p>` : "";
   const act = reg && !reg.registered && reg.act ? html`<p class="mh-member-note"><a href="${PURCHASES_PATH}">Complete my registration &rarr;</a></p>` : "";
   return html`<section class="mh-card mh-member" id="mh-member" aria-labelledby="mh-member-h">
@@ -374,6 +376,9 @@ function registrationOf(i: HomeInput, card: OrderCard | null): RegistrationInfo 
   return m ? { label: m.label, line: m.line, registered: m.registered, member_id: m.sante_member_id, act: m.act } : null;
 }
 
+export const TYPE_LABELS = { member: "Member", distributor: "Distributor" } as const;
+/** The small type label (the house pill, no new style). */
+export const typeLabel = (t: "member" | "distributor"): Markup => html`<p class="mh-type" style="margin:0 0 8px"><span class="mh-pill mh-pill-plain" data-membership-type="${t}">${TYPE_LABELS[t]}</span></p>`;
 export const welcomeText = (first: string): string => (first.trim() ? `Welcome, ${first.trim()}` : "Welcome");
 
 /** The Home body. */
@@ -381,10 +386,12 @@ export function homeBody(i: HomeInput): Markup {
   const picked = i.orders.state === "ok" ? pickOrder(i.orders.cards) : null;
   const others = i.orders.state === "ok" ? Math.max(0, i.orders.cards.length - 1) : 0;
   const card = picked?.card ?? null;
-  const a = i.orders.state === "failed" ? orderError() : !picked ? orderNone() : orderCard(picked.card, picked.state, others, i.products);
-  const b = membershipCard(registrationOf(i, card), !!card);
-  return html`<header class="mh-welcome">${DECO}<h1>${welcomeText(i.first_name)}</h1><p><span class="mh-d">Your membership, products and order updates in one place.</span><span class="mh-m">Your membership at a glance.</span></p></header>
-<div class="mh-top">${a}${b}</div>
+  /* A claimed distributor has no package order (the claim makes none): the membership card stands alone, full width, without the "details are not available" note (DIST-HOME-A). */
+  const alone = i.membership_type === "distributor" && i.orders.state === "ok" && !picked && !registrationOf(i, card);
+  const a = alone ? "" : i.orders.state === "failed" ? orderError() : !picked ? orderNone() : orderCard(picked.card, picked.state, others, i.products);
+  const b = membershipCard(registrationOf(i, card), !!card, alone);
+  return html`<header class="mh-welcome">${DECO}${i.membership_type ? typeLabel(i.membership_type) : ""}<h1>${welcomeText(i.first_name)}</h1><p><span class="mh-d">Your membership, products and order updates in one place.</span><span class="mh-m">Your membership at a glance.</span></p></header>
+<div class="mh-top"${alone ? safe(' style="grid-template-columns:minmax(0,1fr)"') : ""}>${a}${b}</div>
 ${i.notices}
 ${exploreSection()}
 ${groupedList()}

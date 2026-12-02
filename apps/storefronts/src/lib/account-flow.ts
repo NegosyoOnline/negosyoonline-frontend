@@ -6,6 +6,7 @@ import { MEMBER, clearCookie } from "./cookies.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { fetchPack } from "./django.ts";
 import { htmlResponse } from "./html.ts";
+import { membershipType } from "./django.ts";
 import { redirect } from "./member.ts";
 import {
   memberAccount, memberChange, memberChangeAct, memberVerifyEmail, memberVerifyEmailSend, memberVerifyEmailVerify,
@@ -62,7 +63,7 @@ export async function accountPage(d: Dash): Promise<Response> {
   const a = await memberAccount(args(d), d.calls);
   if (a.state !== "ok") return ended(d, a) ?? tryAgain();
   const agreement = await fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log);
-  return page(d, g.name, "Account and security", accountContent(a, termsHref(agreement?.agreement?.id)));
+  return page(d, g.name, "Account and security", accountContent(a, termsHref(agreement?.agreement?.id), d.member ? membershipType(d.member) : undefined));
 }
 
 export async function verifyEmailGet(d: Dash): Promise<Response> {

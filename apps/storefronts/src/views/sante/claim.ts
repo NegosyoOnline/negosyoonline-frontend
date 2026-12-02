@@ -1,0 +1,96 @@
+/* The distributor claim page, /dashboard/claim/ (ClickUp z8uq9mn1rc, ruling SANTE-DISTRIBUTOR-ONBOARD).
+
+   It reuses the sign-in page's look, the OTP boxes and the three sign-in scripts. Steps: the TWC username and mobile,
+   the six-digit code sent by text, then one short screen to confirm the name and give an email. Every refusal is the
+   backend's own neutral message: this page never says which field was wrong. No inline script, no consent box. */
+import { html, type Markup } from "../../lib/html.ts";
+import { CLAIM_PATH, SIGN_IN_PATH, SIGN_IN_SCRIPTS, memberDocument, type Chrome } from "./member.ts";
+
+export type ClaimModel = {
+  step: "details" | "code" | "finish";
+  message: string;
+  error_code: string;
+  error_message: string;
+  field_errors: { username?: string; mobile?: string; code?: string; full_name?: string; email?: string };
+  /* What the visitor typed, so a refused post keeps the boxes filled. The mobile is the raw text, not a number we vouch for. */
+  username: string;
+  mobile: string;
+  /* The finish step: the one-time ticket from the verify answer, the name on the invited row and an email to prefill. */
+  ticket: string;
+  full_name: string;
+  email: string;
+  resend_in: number;
+};
+
+export function claimModel(over: Partial<ClaimModel> = {}): ClaimModel {
+  return { step: "details", message: "", error_code: "", error_message: "", field_errors: {}, username: "", mobile: "", ticket: "", full_name: "", email: "", resend_in: 0, ...over };
+}
+
+const ICON = html`<div class="sc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg></div>`;
+
+const field = (id: string, label: string, error: string | undefined, input: Markup): Markup =>
+  html`<div class="fld"><label for="${id}">${label}</label>${input}${error ? html`<p class="err" id="${id}-msg" role="alert">${error}</p>` : ""}</div>`;
+const invalid = (id: string, error: string | undefined): Markup => (error ? html` aria-invalid="true" aria-describedby="${id}-msg"` : html``);
+const notice = (m: ClaimModel, hasFieldErrors: boolean): Markup => (m.error_message && !hasFieldErrors ? html`<div class="note bad" role="alert">${m.error_message}</div>` : html``);
+
+function detailsStep(m: ClaimModel): Markup {
+  const f = m.field_errors;
+  return html`<h1>Activate your account</h1>
+${notice(m, !!(f.username || f.mobile))}
+<p class="sc-lead"><strong>For existing TWC distributors.</strong> Enter your TWC username and the mobile number on your TWC account. We&rsquo;ll text you a one-time code.</p>
+<form method="post" data-pp-busy-msg="Sending your code&hellip;">
+<input type="hidden" name="action" value="request">
+${field("username", "TWC username", f.username, html`<div class="sc-phone${f.username ? " bad" : ""}"><input id="username" class="sc-phone-input" type="text" name="username" value="${m.username}" autocomplete="username" autocapitalize="none" spellcheck="false" required${invalid("username", f.username)}></div>`)}
+${field("mobile", "Mobile number", f.mobile, html`<div class="sc-phone${f.mobile ? " bad" : ""}"><input id="mobile" class="sc-phone-input" type="tel" name="mobile" value="${m.mobile}" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX" required${invalid("mobile", f.mobile)}></div>`)}
+<button class="btn" type="submit" data-pp-busy-label="Sending OTP&hellip;">Send Verification Code</button>
+</form>
+<p class="sc-center sc-claim"><a class="link-btn" href="${SIGN_IN_PATH}">&larr; Back to member login</a></p>`;
+}
+
+function codeStep(m: ClaimModel): Markup {
+  const f = m.field_errors;
+  const expired = m.error_code === "code_expired" || m.error_code === "code_burned";
+  return html`<h1>Enter your OTP</h1>
+${expired ? html`<div class="note bad" role="alert">This code is no longer valid. Ask for a new code.</div>` : notice(m, !!f.code)}
+${m.message && !m.error_message ? html`<p class="sc-lead" style="text-align:center">${m.message}</p>` : ""}
+${expired ? "" : html`<form method="post" class="sc-otp" data-pp-otp data-pp-busy-msg="Verifying your code&hellip;" novalidate>
+<input type="hidden" name="action" value="verify">
+<input type="hidden" name="code" value="">
+<div class="otp-boxes">${[1, 2, 3, 4, 5, 6].map((i) => html`<input class="otp-box${f.code ? " is-invalid" : ""}" id="cl-code-${i}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="${i === 1 ? "one-time-code" : "off"}" aria-label="Digit ${i} of 6">`)}</div>
+${f.code ? html`<p class="pp-mb-error" role="alert">${f.code}</p>` : ""}
+<button class="btn" type="submit" data-pp-busy-label="Verifying&hellip;">Verify</button>
+</form>`}
+<div class="sc-alts"><p class="sc-alts-h">Didn&rsquo;t receive the OTP?</p><div class="sc-alts-row">
+<form method="post">
+<button class="btn ghost sc-alt" type="submit" name="action" value="resend"${m.resend_in ? html` disabled data-pp-count="${m.resend_in}"` : ""}><span>Send a new code<b data-pp-count-label>${m.resend_in ? ` (${m.resend_in}s)` : ""}</b></span></button>
+</form>
+</div></div>
+<form method="post" class="sc-center sc-back"><button class="link-btn" type="submit" name="action" value="restart">&larr; Use a different username or number</button></form>`;
+}
+
+function finishStep(m: ClaimModel): Markup {
+  const f = m.field_errors;
+  return html`<h1>Almost done</h1>
+${notice(m, !!(f.full_name || f.email))}
+<p class="sc-lead">Confirm your name and give us your email. We&rsquo;ll send your sign-in codes there.</p>
+<form method="post" data-pp-busy-msg="Activating your account&hellip;">
+<input type="hidden" name="action" value="finish">
+<input type="hidden" name="ticket" value="${m.ticket}">
+${field("full_name", "Full name", f.full_name, html`<div class="sc-phone${f.full_name ? " bad" : ""}"><input id="full_name" class="sc-phone-input" type="text" name="full_name" value="${m.full_name}" autocomplete="name" required${invalid("full_name", f.full_name)}></div>`)}
+${field("email", "Email", f.email, html`<div class="sc-phone${f.email ? " bad" : ""}"><input id="email" class="sc-phone-input" type="email" name="email" value="${m.email}" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${invalid("email", f.email)}></div>`)}
+<button class="btn" type="submit" data-pp-busy-label="Activating&hellip;">Activate my account</button>
+</form>`;
+}
+
+export function claimBody(m: ClaimModel): Markup {
+  return html`<div class="sc-card">
+${ICON}
+${m.step === "code" ? codeStep(m) : m.step === "finish" ? finishStep(m) : detailsStep(m)}
+</div>`;
+}
+
+export function claimDocument(v: Chrome, m: ClaimModel): Markup {
+  return memberDocument(v, { title: "Activate your account", member: null, current: "", content: claimBody(m), scripts: SIGN_IN_SCRIPTS });
+}
+
+export { CLAIM_PATH };

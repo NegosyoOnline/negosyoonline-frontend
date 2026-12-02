@@ -262,6 +262,8 @@ export type MetaPageArgs = {
   events: MetaEvent[];
   /** The pack, for the price on ViewContent and InitiateCheckout. */
   pack?: Pack;
+  /** The price (centavos) the event carries instead of the pack's regular one: the Upgrade Sale package the buyer is looking at. */
+  price_centavos?: number;
   checkout?: boolean;
   now?: Date;
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
@@ -316,7 +318,7 @@ export function metaPage(a: MetaPageArgs): MetaPage {
       ? {}
       : {
           content_type: "product", content_ids: [CONTENT_ID],
-          value: Math.round(a.pack.price_centavos) / 100, currency: a.pack.currency,
+          value: Math.round(a.price_centavos ?? a.pack.price_centavos) / 100, currency: a.pack.currency,
         };
     return { name, id, data };
   });

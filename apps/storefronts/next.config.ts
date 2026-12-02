@@ -55,6 +55,7 @@ const mediaCsp = policy(["https://iframe.mediadelivery.net"], false, true);
    page (the Purchase fires there; no other onboarding path, no access link, no completed page). */
 const CHECKOUT = "funnel/membership-pack/checkout";
 const VERIFY = "funnel/membership-pack/onboarding/verify";
+const UPGRADE = "funnel/upgrade-sale"; // the Upgrade Sale page (ClickUp z8uq9mnkt3): the Pixel, like the landing page, but no frames
 const metaCsp = policy([], true);
 
 /* The same security headers on every page; only the policy differs. No includeSubDomains or preload until the domain
@@ -81,7 +82,7 @@ const nextConfig: NextConfig = {
     return [
       {
         /* Every path but the Pixel pages (the empty path, the landing, checkout and onboarding verify pages), the lesson player and the Media Library. */
-        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY})/?)?$)(?!${LESSON})(?!${MEDIA}/?$).*)`,
+        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$).*)`,
         headers: securityHeaders(csp),
       },
       {
@@ -94,6 +95,10 @@ const nextConfig: NextConfig = {
       },
       {
         source: `/${VERIFY}{/}?`,
+        headers: securityHeaders(metaCsp),
+      },
+      {
+        source: `/${UPGRADE}{/}?`,
         headers: securityHeaders(metaCsp),
       },
       {

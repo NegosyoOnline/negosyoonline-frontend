@@ -724,3 +724,42 @@ test("the Journey's order link (?order=<id>) opens that order, scrolls it to the
     assert.ok(b && b.tagName === "BUTTON" && b.getAttribute("aria-expanded") === "true" && el.all((n) => n === b).length === 1, "focus is on the open Details button");
   }
 });
+
+/* Upgrade Sale orders (ClickUp z8uq9mnkt3): the package chip beside the amount, and the package and member ID in the detail. */
+const SALE = { package: "sale_a", package_label: "Upgrade Sale, Package A", item: "Package A · 3 Boxes Santé Barley 10's", sante_member_id: "SANTE-12345", price_centavos: 138800 };
+const saleRow = row({ id: "ord_50", order_number: "SMP00050", buyer_name: "Rosa Reyes", ...SALE });
+const saleDetail = { ...saleRow, currency: "PHP", delivery_address: {}, rejection_lock_active: false, submissions: [sub({ id: "prf_9", amount_sent_centavos: 138800 })], events: [] };
+
+test("sale orders: the list shows the package chip beside the amount; a regular row has no chip", async () => {
+  const d = boot({ rows: [saleRow, { ...ROWS[0], price_centavos: 148800 }] });
+  await d.show();
+  const rows = d.cls(d.body, "mc-rowwrap");
+  assert.equal(rows.length, 2);
+  const sale = rows.find((r) => r.textContent.includes("SMP00050")), regular = rows.find((r) => r.textContent.includes("SMP00042"));
+  assert.deepEqual(d.cls(sale, "po-pkg").map((c) => c.textContent), ["Sale A"], "the table's chip is short, with the full label as its title");
+  assert.equal(d.cls(sale, "po-pkg")[0].getAttribute("title"), "Upgrade Sale, Package A");
+  assert.equal(d.cls(sale, "num")[0].textContent, "₱1,388.00" + "Sale A");
+  assert.deepEqual(d.cls(regular, "po-pkg"), []);
+  assert.equal(d.cls(regular, "num")[0].textContent, "₱1,488.00", "a regular row looks as before");
+  const ticket = d.cls(d.body, "mc-ticket").find((t) => t.textContent.includes("SMP00050"));
+  assert.deepEqual(d.cls(ticket, "po-pkg").map((c) => c.textContent), ["Upgrade Sale, Package A"]);
+});
+
+test("sale orders: the detail shows the package, the item line and the Santé member ID; a regular order shows no Package card", async () => {
+  const d = boot({ rows: [saleRow], detail: { ord_50: saleDetail } });
+  await d.show();
+  d.press(d.cls(d.body, "mc-ticket")[0], "Details ▾").fire("click");
+  await settle();
+  const detail = d.cls(d.body, "mc-detail")[0];
+  const titles = d.cls(detail, "po-card").map((c) => c.all((x) => x.tagName === "H3")[0].textContent);
+  assert.ok(titles.includes("Package"));
+  const text = d.cls(detail, "po-card").find((c) => c.all((x) => x.tagName === "H3")[0].textContent === "Package").textContent;
+  for (const s of ["Upgrade Sale, Package A", "Package A · 3 Boxes Santé Barley 10's", "Santé member ID", "SANTE-12345"]) assert.ok(text.includes(s), s);
+  /* a regular order with a member ID shows only the ID; one with neither field (an older API) shows no card */
+  const reg = boot({ rows: [ROWS[0]], detail: { ord_42: { ...DETAIL.ord_42, package: "regular", package_label: "Regular", item: "Santé Membership Package", sante_member_id: "" } } });
+  await reg.show();
+  reg.press(reg.cls(reg.body, "mc-ticket")[0], "Details ▾").fire("click");
+  await settle();
+  assert.ok(!reg.cls(reg.body, "po-card").some((c) => c.all((x) => x.tagName === "H3")[0].textContent === "Package"));
+  assert.deepEqual(reg.cls(reg.body, "po-pkg"), []);
+});

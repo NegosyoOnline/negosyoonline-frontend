@@ -14,7 +14,8 @@ import { html, safe, type Markup } from "../../lib/html.ts";
 import type { OnboardingState } from "../../lib/pack-api.ts";
 import { addressPicker, pickerData } from "./address-picker.ts";
 import { icon } from "./icons.ts";
-import { packDocument, type PackCtx } from "./pack-page.ts";
+import { packDocument, pesos, type PackCtx } from "./pack-page.ts";
+import { packagePicture } from "./upgrade-sale.ts";
 import { TERMS_ERROR, termsDialog, termsField } from "./pack-terms.ts";
 
 export const ONBOARDING_PATH = "/funnel/membership-pack/onboarding/";
@@ -106,7 +107,29 @@ function track(step: "onboarding" | "completed"): Markup {
 `;
 }
 
-export function paidSummary(c: PackCtx, paymentLabel: string): Markup {
+/** The order's own sale package, from the API's onboarding state, or null for the regular pack (also an older API that sends none). */
+export function saleOf(s: Pick<OnboardingState, "package" | "item" | "price_centavos">): { code: string; item: string; price: string } | null {
+  if ((s.package !== "sale_a" && s.package !== "sale_b") || !s.item) return null;
+  return { code: s.package, item: s.item, price: s.price_centavos === null ? "" : pesos(s.price_centavos) };
+}
+
+export function paidSummary(c: PackCtx, paymentLabel: string, sale: { code: string; item: string; price: string } | null = null): Markup {
+  if (sale) {
+    const price = sale.price || c.price;
+    return html`
+<section class="pp-co-card pp-co-summary" aria-label="Order summary">
+  <h2 class="text-lg !leading-snug">Order Summary</h2>
+  <div class="mx-auto max-w-[14rem]">${packagePicture(sale.code, "14rem", "md")}</div>
+  <p class="pp-sum-title mt-3 text-base font-bold leading-snug text-ink-900">${sale.item} &times; 1</p>
+  <dl class="pp-co-totals mt-4 space-y-1.5 border-t border-paper-300 pt-4 text-sm">
+    <div class="flex justify-between gap-3"><dt>Subtotal</dt><dd>${price}</dd></div>
+    <div class="flex justify-between gap-3"><dt>Shipping</dt><dd class="font-semibold text-primary-700">FREE</dd></div>
+    ${paymentLabel ? html`<div class="flex justify-between gap-3"><dt>Payment</dt><dd>${paymentLabel}</dd></div>` : html``}
+    <div class="pp-co-total flex justify-between gap-3 border-t border-paper-300 pt-2 text-lg font-bold text-ink-900"><dt>Total</dt><dd>${price}</dd></div>
+  </dl>
+</section>
+`;
+  }
   return html`
 <section class="pp-co-card pp-co-summary" aria-label="Order summary">
   <h2 class="text-lg !leading-snug">Order Summary</h2>
@@ -122,7 +145,7 @@ export function paidSummary(c: PackCtx, paymentLabel: string): Markup {
 `;
 }
 
-function frame(c: PackCtx, step: "onboarding" | "completed", card: Markup, paymentLabel: string): Markup {
+function frame(c: PackCtx, step: "onboarding" | "completed", card: Markup, paymentLabel: string, sale: ReturnType<typeof saleOf> = null): Markup {
   return html`
 <div class="pp-co bg-paper-100 text-ink-700">
   <div class="mx-auto max-w-6xl px-4 pt-5 pb-8 tab:px-8 desk:pt-8 desk:pb-14">
@@ -132,7 +155,7 @@ function frame(c: PackCtx, step: "onboarding" | "completed", card: Markup, payme
         ${card}
       </div>
       <aside class="space-y-5 desk:sticky desk:top-6" aria-label="Your order">
-        ${paidSummary(c, paymentLabel)}
+        ${paidSummary(c, paymentLabel, sale)}
       </aside>
     </div>
   </div>
@@ -325,7 +348,7 @@ export function onboardingDocument(c: PackCtx, v: ObView, termsVersion: number |
   scripts.push("js/pack-busy.js");
   return packDocument(c, {
     title: "Onboarding",
-    content: frame(c, "onboarding", card, v.state.payment_method_label),
+    content: frame(c, "onboarding", card, v.state.payment_method_label, saleOf(v.state)),
     head: html`<link rel="stylesheet" href="${asset("css/pack-verify.css")}">
 <link rel="stylesheet" href="${asset("css/pack-picker.css")}">
 <script src="${asset("js/pack-select.js")}" defer></script>`,
@@ -366,7 +389,7 @@ export function completedDocument(c: PackCtx, s: OnboardingState): Markup {
           </ol>`}
           <form method="post" action="${COMPLETED_PATH}" data-pp-busy-msg="Taking you to your dashboard…"><button class="btn inline pp-done-cta" type="submit" data-pp-busy-label="Taking you to your dashboard&hellip;">Go to my dashboard<span class="pp-ob-cta-arrow" aria-hidden="true">&rarr;</span></button></form>
         </section>`;
-  return packDocument(c, { title: "Completed", content: frame(c, "completed", card, s.payment_method_label), scripts: ["js/pack-busy.js"] });
+  return packDocument(c, { title: "Completed", content: frame(c, "completed", card, s.payment_method_label, saleOf(s)), scripts: ["js/pack-busy.js"] });
 }
 
 /* ---- the secure order-access link ------------------------------------------------------------------------------ */

@@ -3,7 +3,7 @@
    from another site, or from nowhere, is refused before anything is read. */
 import { CHECKOUT, readMemberCookie } from "../../../../lib/cookies.ts";
 import { checkoutGet, checkoutPost, readPost, type Flow } from "../../../../lib/checkout-flow.ts";
-import { fetchPack } from "../../../../lib/django.ts";
+import { fetchPack, salePackage } from "../../../../lib/django.ts";
 import { storefrontEnv } from "../../../../lib/env.ts";
 import { forbidden, postIsSameOrigin } from "../../../../lib/member.ts";
 import { afterResponse, metaPage } from "../../../../lib/meta.ts";
@@ -35,6 +35,7 @@ export async function GET(request: Request): Promise<Response> {
   const meta = metaPage({
     request, site: flow.site, host: flow.host, env: flow.calls.env, events: ["PageView", "InitiateCheckout"],
     pack: flow.pack, checkout: true,
+    price_centavos: salePackage(flow.pack, new URL(request.url).searchParams.get("package"))?.price_centavos,
   });
   if (meta.send) await afterResponse(meta.send);
   return meta.finish(await checkoutGet({ ...flow, tracking: meta.markup }));

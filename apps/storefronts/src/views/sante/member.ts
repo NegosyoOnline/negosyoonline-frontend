@@ -44,11 +44,11 @@ export const SECTIONS: readonly Section[] = [
   { key: "products", label: "Products", path: "/dashboard/products/", built: true, menu: true },
   { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: true },
   /* Partnership (Coach Ed, 2026-12-01): in the top bar and the phone bar once another team's Partner HQ page exists; built:false keeps it out of every menu until that page flips it. */
-  { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", built: false, menu: true },
+  { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", built: true, menu: true },
   /* In the name dropdown as "Help Center", not in the bar (Coach Ed, 2026-12-01): */
   { key: "help", label: "Help", path: HELP_PATH, built: true, menu: false },
   /* The "More" menu holds the Earn with Santé items (existing routes, permissions unchanged): */
-  { key: "training", label: "Training", path: "/dashboard/training/", built: true, menu: false, earn: true },
+  { key: "training", label: "Academy", path: "/dashboard/partnership/#academy", built: true, menu: false, earn: true }, // the Training index is gone (2026-12-01): the Academy tab
   { key: "media", label: "Media Library", path: "/dashboard/media/", built: true, menu: false, earn: true },
   { key: "affiliate", label: "Affiliate Hub", path: "/dashboard/affiliate/", built: true, menu: false, earn: true },
   /* In the name dropdown, not in the bar. The Orders log is the member's own notebook of Santé app orders, not the package tracker: */
@@ -58,7 +58,7 @@ export const SECTIONS: readonly Section[] = [
 ];
 
 /** The first page of the More / Earn with Santé menu: where "Explore ways to earn" leads. */
-export const EARN_ENTRY_PATH = SECTIONS.find((s) => s.built && s.earn)?.path ?? "/dashboard/training/";
+export const EARN_ENTRY_PATH = SECTIONS.find((s) => s.built && s.earn)?.path ?? "/dashboard/partnership/#academy";
 
 /* The ?next= keys of TWCinc (site_views.NEXT_TARGETS). A key whose page is not built yet lands on the home. */
 const NEXT_PATHS: Record<string, string> = {

@@ -8,12 +8,20 @@ import { pageHero } from "./member-dash.ts";
 import { safeImage } from "./shop-shell.ts";
 
 export const TRAINING_PATH = "/dashboard/training/";
+/** Where the lesson page returns to (Coach Ed, PARTNER-HQ-FIX-1, 2026-12-01): the Academy tab of Partner HQ, as TWCinc's lesson.html returns to partnership:hub#academy. */
+export const ACADEMY_PATH = "/dashboard/partnership/#academy";
 export const NO_COURSES = "No courses yet. They will appear here.";
 export const LOCKED_LINE = "Finish the lesson before this one first.";
 export const COMING_SOON = "Coming Soon";
 
 /** The ids Django makes: nothing else is put in an address. */
 export const TRAINING_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** The lesson a course opens at: the API's next lesson, else the first lesson not done, else the first. "" when the course has no lessons. */
+export function resumeLesson(c: CourseDetail): string {
+  const all = c.modules.flatMap((m) => m.lessons);
+  return c.next_lesson?.id ?? all.find((l) => !l.completed && !l.locked)?.id ?? all[0]?.id ?? "";
+}
 
 export const courseHref = (id: string): string => `${TRAINING_PATH}${encodeURIComponent(id)}/`;
 export function lessonHref(id: string, courseId = ""): string {
@@ -223,7 +231,7 @@ export function lessonContent(l: Lesson): Markup {
         : html`<a class="tr-btn tr-btn-go" id="tr-next-lesson" href="${nextHref}">Next Lesson &rarr;</a>`)
     : "";
   return html`<div class="pd md-plain tr-page" data-md-page="lesson">
-  <a class="tr-crumb" href="${courseHref(l.course.id)}">&larr; Back to ${l.course.title}</a>
+  <a class="tr-crumb" href="${ACADEMY_PATH}" data-tr="back">&larr; Back to Academy</a>
   <section class="tr-hero tr-lhero">
     <div class="tr-hero-tx">
       <div class="tr-eyebrow">${l.course.title}${l.module.module_number > 0 ? html` &middot; Module ${l.module.module_number}` : ""}</div>
@@ -260,9 +268,8 @@ export function lessonContent(l: Lesson): Markup {
 }
 
 /** A locked lesson (409): a plain message and the way back. */
-export function lockedContent(courseId: string): Markup {
-  const back = TRAINING_ID.test(courseId) ? courseHref(courseId) : TRAINING_PATH;
+export function lockedContent(): Markup {
   return html`<div class="pd md-plain tr-page" data-md-page="lesson-locked">${pageHero("Lesson locked", "")}
-  <section class="md-card"><p>${LOCKED_LINE}</p><p><a class="md-app-btn" href="${back}">${TRAINING_ID.test(courseId) ? "Back to the course" : "Back to Training"}</a></p></section>
+  <section class="md-card"><p>${LOCKED_LINE}</p><p><a class="md-app-btn" href="${ACADEMY_PATH}">Back to Academy</a></p></section>
 </div>`;
 }

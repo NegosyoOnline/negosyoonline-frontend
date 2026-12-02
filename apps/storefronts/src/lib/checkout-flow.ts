@@ -13,7 +13,7 @@
    Every refusal renders the same page with TWCinc's own words, never a status page. A 429 keeps its status. */
 import { randomBytes } from "node:crypto";
 import { CHECKOUT, CHECKOUT_MAX_AGE, clearCookie, setCookie } from "./cookies.ts";
-import { packMethods, type Pack, type Site } from "./django.ts";
+import { packMethods, salePackage, salePackages, SALE_CODES, type Pack, type PackPackage, type Site } from "./django.ts";
 import { htmlResponse, type Markup } from "./html.ts";
 import { redirect } from "./member.ts";
 import { placeFields } from "./meta.ts";
@@ -25,7 +25,7 @@ import {
   AGREE_ERROR, MSG_CHECKOUT_EXPIRED, VERIFY_FIRST, checkoutDocument, checkoutModel,
   type CheckoutAccount, type CheckoutModel, type CheckoutStep,
 } from "../views/sante/pack-checkout.ts";
-import { packContext } from "../views/sante/pack-page.ts";
+import { packContext, pesos } from "../views/sante/pack-page.ts";
 import { PAY_PATH, RETURN_PATH } from "../views/sante/pack-pay.ts";
 import { landingDocument } from "../views/sante/pack-landing.ts";
 
@@ -53,7 +53,31 @@ export type Flow = {
   /** The Meta notice or Pixel markup (src/lib/meta.ts). Set by the route for a GET only, so a refused post that
       shows the page again never fires a second PageView. */
   tracking?: Markup;
+  /** The Upgrade Sale package this checkout is for, or null for the regular Membership Pack. Set by checkoutGet (from "?package=") and
+      checkoutPost (from the posted "package"), and only ever a package the API lists while the sale is open. */
+  chosen?: PackPackage | null;
+  /** The buyer's Santé member ID as posted (sale orders only; optional). */
+  member_id?: string;
+  /** The words shown when the buyer asked for a sale package that is no longer on sale. */
+  sale_ended?: string;
 };
+
+/** The Upgrade Sale is over for the buyer: the server's own words from a 409 sale_ended, else this line. */
+export function saleEndedLine(pack: Pack): string {
+  return `The Upgrade Sale ended on December 10. The Membership Pack is ${pesos(pack.price_centavos)}.`;
+}
+
+/** The package a request asks for: the sale package while the sale is open, else null with `ended` set when a sale package was asked for. */
+export function choice(pack: Pack, code: string | null | undefined): { chosen: PackPackage | null; ended: string } {
+  const chosen = salePackage(pack, code);
+  const asked = (SALE_CODES as readonly string[]).includes(code ?? "");
+  return { chosen, ended: asked && !chosen ? saleEndedLine(pack) : "" };
+}
+
+function withChoice(flow: Flow, code: string | null | undefined, memberId = ""): Flow {
+  const { chosen, ended } = choice(flow.pack, code);
+  return { ...flow, chosen, sale_ended: ended, member_id: chosen ? memberId.trim().slice(0, 32) : "" };
+}
 
 /** The box shows 9XX XXX XXXX after a fixed +63; the services take 09XXXXXXXXX (TWCinc _local_mobile). */
 export function localMobile(raw: string): string {
@@ -83,12 +107,14 @@ function model(flow: Flow, step: CheckoutStep, over: Partial<CheckoutModel> = {}
   return checkoutModel({
     step, submit_key: submitKey(), accounts: accountsOf(flow.pack), methods: packMethods(flow.pack),
     enrollment_held: posted.enrollment_authorized === "1",
+    package: flow.chosen ?? null, sale_cards: flow.chosen ? salePackages(flow.pack) : [],
+    member_id: flow.member_id ?? "", sale_ended: flow.sale_ended ?? "",
     ...over,
   });
 }
 
 function page(flow: Flow, m: CheckoutModel, status = 200): Response {
-  return htmlResponse(checkoutDocument({ ...packContext(flow.site, flow.pack, flow.now), tracking: flow.tracking }, m), status);
+  return htmlResponse(checkoutDocument({ ...packContext(flow.site, flow.pack, flow.now, flow.chosen ?? null), tracking: flow.tracking }, m), status);
 }
 
 function slide(response: Response, flow: Flow, value: string): Response {
@@ -132,7 +158,14 @@ function statusOf(r: PackRefusal): number {
 
 /* ---- GET ---------------------------------------------------------------------------------------------- */
 
-export async function checkoutGet(flow: Flow): Promise<Response> {
+export async function checkoutGet(asked: Flow): Promise<Response> {
+  let code: string | null = null;
+  try {
+    code = new URL(asked.request.url).searchParams.get("package");
+  } catch {
+    code = null;
+  }
+  const flow = withChoice(asked, code);
   if (!flow.pack.available) return unavailable(flow);
   const base = { host: flow.host, visitor_ip: flow.visitor_ip };
   if (!flow.token) return page(flow, model(flow, "contact"));
@@ -160,6 +193,11 @@ function placeForm(flow: Flow, token: string, text: Record<string, string>, proo
   form.append("visitor_ip", flow.visitor_ip);
   form.append("token", token);
   form.append("submit_key", key);
+  /* An Upgrade Sale order carries its package (and the optional Santé member ID); the regular pack sends neither, as before the sale. */
+  if (flow.chosen) {
+    form.append("package", flow.chosen.code);
+    if (flow.member_id) form.append("sante_member_id", flow.member_id);
+  }
   form.append("visitor_ref", (text.visitor_ref ?? "").slice(0, 32)); // the visit this buyer came from (src/app/funnel/membership-pack/visit/route.ts); Django links it to the order
   const method = methodOf(flow, text);
   form.append("pay_method", method);
@@ -209,6 +247,11 @@ async function place(
   if (placed.state === "failed") {
     return slide(page(flow, model(flow, from, { error_code: "unavailable", error_message: TRY_AGAIN, posted: text }), 503), flow, token);
   }
+  if (placed.state === "refused" && placed.code === "sale_ended") {
+    /* The sale closed while the buyer filled the page: nothing was stored. Show the regular checkout with the server's words. */
+    const regular: Flow = { ...flow, chosen: null, member_id: "", sale_ended: placed.message || saleEndedLine(flow.pack) };
+    return slide(page(regular, model(regular, from, { posted: text })), flow, token);
+  }
   return refusedPlace(flow, placed, token, text, from);
 }
 
@@ -241,12 +284,17 @@ async function contactPost(flow: Flow, text: Record<string, string>, proof: File
   return place(flow, token, text, proof, "contact", text.submit_key ?? "");
 }
 
-export async function checkoutPost(flow: Flow, text: Record<string, string>, proof: File | null): Promise<Response | null> {
+export async function checkoutPost(asked: Flow, text: Record<string, string>, proof: File | null): Promise<Response | null> {
+  const flow = withChoice(asked, text.package, text.sante_member_id ?? "");
   if (!flow.pack.available) return unavailable(flow);
   const action = text.action ?? "";
   const base = { host: flow.host, visitor_ip: flow.visitor_ip };
+  /* The buyer saw a sale price and the sale has closed since (this server's own read of the API): never place the order at another price.
+     Show the regular checkout with the notice instead; nothing is sent to Django. */
+  if (flow.sale_ended && action === "contact") return page(flow, model(flow, "contact", { posted: text }));
   if (action === "contact") return contactPost(flow, text, proof);
   if (!flow.token) return expiredPage(flow);
+  if (flow.sale_ended && action === "place") return slide(page(flow, model(flow, "payment", { posted: text })), flow, flow.token);
   if (action === "place") return place(flow, flow.token, text, proof, "payment", text.submit_key ?? "");
   if (action === "resend") {
     const sent = await checkoutCodeSend({ ...base, token: flow.token }, flow.calls);

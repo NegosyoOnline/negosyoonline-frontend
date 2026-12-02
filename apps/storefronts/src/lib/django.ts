@@ -422,7 +422,53 @@ export type Pack = {
   /** The payment methods the site offers at checkout (its owner's switches AND set up). Absent in an older API answer:
       then transfer only, as before Xendit. */
   methods?: { direct: boolean; xendit: boolean };
+  /** The packages on offer (Upgrade Sale, ClickUp z8uq9mnkrt). Inside the sale window: regular, sale_a and sale_b; after it, regular
+      only. Absent in an older API answer: then the regular pack only, as before the sale. */
+  packages?: PackPackage[];
+  /** The Upgrade Sale window. `ends_at` is the server's end instant (ISO 8601). Absent in an older API answer: no sale. */
+  sale?: { open: boolean; ends_at: string };
 };
+
+export type PackPackage = { code: string; item: string; price_centavos: number; retail_centavos: number | null };
+
+/** The package codes the sale knows. `regular` is the Membership Pack at its own price. */
+export const SALE_CODES = ["sale_a", "sale_b"] as const;
+export type SaleCode = (typeof SALE_CODES)[number];
+
+/** Whether the Upgrade Sale is open: the API says so and still lists both sale packages. An older API (no `sale`) is closed. */
+export function saleOpen(pack: Pick<Pack, "packages" | "sale">): boolean {
+  return pack.sale?.open === true && SALE_CODES.every((code) => pack.packages?.some((p) => p.code === code));
+}
+
+/** The two sale packages, in A, B order, or [] when the sale is not open. */
+export function salePackages(pack: Pick<Pack, "packages" | "sale">): PackPackage[] {
+  if (!saleOpen(pack)) return [];
+  return SALE_CODES.map((code) => pack.packages?.find((p) => p.code === code)).filter((p): p is PackPackage => p !== undefined);
+}
+
+/** The sale package a code names while the sale is open; null for "regular", an unknown code, or a closed sale. */
+export function salePackage(pack: Pick<Pack, "packages" | "sale">, code: string | null | undefined): PackPackage | null {
+  return salePackages(pack).find((p) => p.code === code) ?? null;
+}
+
+function isPackage(value: unknown): value is PackPackage {
+  return (
+    record(value) &&
+    typeof value.code === "string" &&
+    typeof value.item === "string" &&
+    typeof value.price_centavos === "number" && Number.isInteger(value.price_centavos) && value.price_centavos >= 0 &&
+    (value.retail_centavos === null || (typeof value.retail_centavos === "number" && Number.isInteger(value.retail_centavos) && value.retail_centavos >= 0))
+  );
+}
+
+/** The sale fields are additive: a malformed `packages` or `sale` reads as no sale (regular only), never as a bad pack. */
+function withSale(body: Pack): Pack {
+  const { packages, sale, ...rest } = body as Pack & { packages?: unknown; sale?: unknown };
+  const good = Array.isArray(packages) && packages.every(isPackage) ? (packages as PackPackage[]) : null;
+  const when = record(sale) && typeof sale.open === "boolean" && typeof sale.ends_at === "string" && !Number.isNaN(Date.parse(sale.ends_at))
+    ? { open: sale.open, ends_at: sale.ends_at } : null;
+  return good && when ? { ...rest, packages: good, sale: when } : rest;
+}
 
 /** The methods a pack offers, with the answer of an API that does not send them read as transfer only. */
 export function packMethods(pack: Pick<Pack, "methods">): { direct: boolean; xendit: boolean } {
@@ -486,7 +532,7 @@ export async function fetchPack(
     log("the API answer was not a pack");
     return null;
   }
-  return body;
+  return withSale(body);
 }
 
 /* ---- the website chat (POST /storefront/v1/chat/send/ and /chat/poll/, backend apps/inquiries/api_storefront.py) ------------

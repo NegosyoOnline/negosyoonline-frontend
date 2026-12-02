@@ -6,7 +6,7 @@
    - the footer shows the owner's BIR badge through /business-seal/ when one is uploaded (Coach Ed, 2026-11-12). */
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
-import type { Pack, Site } from "../../lib/django.ts";
+import type { Pack, PackPackage, Site } from "../../lib/django.ts";
 import { cookieSettingsItem } from "../../lib/meta.ts";
 import { chrome, type Chrome } from "./member.ts";
 import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
@@ -46,8 +46,9 @@ export function pesos(centavos: number): string {
 
 /** TWCinc's `landing` view context: the order button shows only when the pack can be bought; when it cannot, the
     message says which of the two reasons it is (no payment account to pay to, or no published agreement). */
-export function packContext(site: Site, pack: Pack, now: Date = new Date()): PackCtx {
-  const price = pesos(pack.price_centavos);
+export function packContext(site: Site, pack: Pack, now: Date = new Date(), chosen: PackPackage | null = null): PackCtx {
+  /* `chosen` is an Upgrade Sale package the buyer picked while the sale is open: its price is the page's price and total. */
+  const price = pesos(chosen ? chosen.price_centavos : pack.price_centavos);
   return {
     ...chrome(site, now),
     cta: pack.available,

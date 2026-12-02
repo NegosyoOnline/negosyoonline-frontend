@@ -13,7 +13,7 @@ import { asset } from "../../lib/assets.ts";
 import type { CatalogProduct } from "../../lib/shop-api.ts";
 import { REGISTERED_LINE, shortDate } from "./pack-orders.ts";
 export { REGISTERED_LINE };
-import { EARN_ENTRY_PATH, HELP_PATH, MEMBERSHIP_PATH, PURCHASES_PATH } from "./member.ts";
+import { EARN_ENTRY_PATH, EARN_MENU_ENABLED, HELP_PATH, PURCHASES_PATH } from "./member.ts";
 import { safeImage } from "./shop-shell.ts";
 import { CATEGORIES } from "./shop-products.ts";
 
@@ -301,7 +301,6 @@ export function membershipCard(reg: RegistrationInfo | null, hasOrder: boolean):
   ${pill}${id}${unavailable}${act}
   <ul class="mh-benefits mh-d">${BENEFIT_LINES.map((b, i) => html`<li><span aria-hidden="true">${ICON(BENEFIT_ICONS[i], 22)}</span>${b}</li>`)}</ul>
   <p class="mh-benefit-line mh-m">${BENEFIT_SHORT_LINE}</p>
-  <a class="mh-btn mh-btn-light" href="${MEMBERSHIP_PATH}">View membership</a>
 </section>`;
 }
 
@@ -349,13 +348,13 @@ export function groupedList(): Markup {
   return html`<section class="mh-glist mh-m" id="mh-glist" aria-label="Guides and support">
   <ul>${GROUP_ROWS.map((r) => html`<li><a class="mh-gl-row" href="${r.href}" data-mh-row="${r.key}"><span class="mh-gl-ic" aria-hidden="true">${ICON(r.icon, 22)}</span><span class="mh-gl-t">${r.label}</span><span class="mh-gl-chev" aria-hidden="true">${ICON('<path d="m9 6 6 6-6 6"/>', 20)}</span></a></li>`)}</ul>
 </section>
-<p class="mh-share mh-m"><span aria-hidden="true">${ICON(I.users, 20)}</span><span>Interested in sharing Sant&eacute;? <a class="mh-link" href="${EARN_ENTRY_PATH}" data-mh-share>Learn more &rarr;</a></span></p>`;
+${EARN_MENU_ENABLED ? html`<p class="mh-share mh-m"><span aria-hidden="true">${ICON(I.users, 20)}</span><span>Interested in sharing Sant&eacute;? <a class="mh-link" href="${EARN_ENTRY_PATH}" data-mh-share>Learn more &rarr;</a></span></p>` : ""}`;
 }
 
 export function supportStrip(): Markup {
   return html`<section class="mh-support mh-d" id="mh-help" aria-label="Support">
   <div class="mh-support-help"><span class="mh-support-ic" aria-hidden="true">${ICON(I.headset, 28)}</span><p>Need a hand? We're here to help.</p><a class="mh-link" href="${HELP_CONTACT_HREF}">Contact your store &rarr;</a></div>
-  <div class="mh-support-earn" id="mh-earn"><span class="mh-support-ic" aria-hidden="true">${ICON(I.users, 28)}</span><p>Interested in sharing Sant&eacute;?</p><a class="mh-link" href="${EARN_ENTRY_PATH}">Explore ways to earn &rarr;</a></div>
+  ${EARN_MENU_ENABLED ? html`<div class="mh-support-earn" id="mh-earn"><span class="mh-support-ic" aria-hidden="true">${ICON(I.users, 28)}</span><p>Interested in sharing Sant&eacute;?</p><a class="mh-link" href="${EARN_ENTRY_PATH}">Explore ways to earn &rarr;</a></div>` : ""}
 </section>`;
 }
 

@@ -67,7 +67,7 @@ function avColor(name: string): string {
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
   return AV_COLORS[h % AV_COLORS.length];
 }
-const who = (name: string, sub: string): Markup => html`<div class="who"><span class="who-av" style="background:${avColor(name)}" aria-hidden="true">${initials(name)}</span><span><span class="who-n">${name}</span>${sub ? html`<span class="who-s">${sub}</span>` : ""}</span></div>`;
+const who = (name: string, sub: string): Markup => html`<div class="phq-who"><span class="who-av" style="background:${avColor(name)}" aria-hidden="true">${initials(name)}</span><span><span class="who-n">${name}</span>${sub ? html`<span class="who-s">${sub}</span>` : ""}</span></div>`;
 
 function cardHead(icon: string, title: string, sub: string): Markup {
   return html`<div class="fn-head"><div class="card-title-wrap"><span class="card-chip">${SVG(icon, 15)}</span><div><div class="card-title">${title}</div><div class="card-sub">${sub}</div></div></div></div>`;

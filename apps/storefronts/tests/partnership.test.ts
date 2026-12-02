@@ -390,3 +390,11 @@ test("the phone layout has no sideways scroll: the tables become stacked cards u
   assert.match(phone, /table\.tbl \{ min-width: 0; \}/);
   assert.match(phone, /td\[data-label\]::before \{ content: attr\(data-label\)/);
 });
+
+test("the name cell does not use the member shell's .who class (its header rule hides every span inside it)", () => {
+  const h = LABELLED(HUB);
+  assert.match(h, /<div class="phq-who">/);
+  assert.doesNotMatch(h, /<div class="who">/);
+  const shell = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "member-base-css.ts"), "utf8");
+  assert.match(shell, /\.who span\{display:none\}/); // the reason
+});

@@ -334,13 +334,13 @@ test("light redesign: the badge, the countdown inside the hero, Ed's hero photog
   assert.ok(!page.includes("us-count-band"), "no separate countdown section");
   const img = /<img class="us-hero-img"[^>]*>/.exec(page)?.[0] ?? "";
   assert.ok(img.includes("sante-membership-hero-960.webp") && img.includes("sante-membership-hero-1536.webp"));
-  assert.ok(img.includes('width="1536"') && img.includes('height="1024"') && img.includes('loading="eager"') && img.includes('fetchpriority="high"'));
+  assert.ok(img.includes('width="1472"') && img.includes('height="982"') && img.includes('loading="eager"') && img.includes('fetchpriority="high"'));
   assert.ok(img.includes("Santé Barley Powder 10's box and Santé Barley canister with Stevia"));
   const cards = page.split('<article class="us-pkg').slice(1);
   assert.equal(cards.length, 2);
   for (const c of cards) {
-    const rows = ["us-pkg-tag", "us-pkg-pic", "us-pkg-what", "us-retail", "us-promo", "us-save", "us-checks", "us-btn"].map((k) => c.indexOf(k));
-    assert.ok(rows.every((i, n) => i > 0 && (n === 0 || i > rows[n - 1])), "the same eight rows, in order, in each card");
+    const rows = ["us-pkg-tag", "us-pkg-body", "us-pkg-pic", "us-pkg-what", "us-retail", "us-promo", "us-save", "us-checks", "us-btn"].map((k) => c.indexOf(k));
+    assert.ok(rows.every((i, n) => i > 0 && (n === 0 || i > rows[n - 1])), "the same rows, in order, in each card");
   }
   assert.equal(page.split('class="us-box ').length - 1, 3, "package A: three overlapped boxes");
   assert.ok(page.includes("us-duo") && page.indexOf("us-calc") < page.indexOf("us-how"), "calculator beside How it works");
@@ -355,4 +355,17 @@ test("the light footer and page class are the sale page's own: the regular pages
   const sale = upgradeSaleDocument(ctx, OPEN, NOW).value;
   assert.ok(sale.includes('<body class="pp-pack us-light">') && sale.includes("us-foot-logo"));
   assert.equal(sale.split('<div class="bg-[#03572d] text-white">').length, 2, "the announcement bar is the shared one");
+});
+
+test("final refinement: the new How it works button, the first FAQ open, one brushstroke, the three steps with their icons", () => {
+  const page = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value;
+  const how = page.slice(page.indexOf('<section class="us-how"'), page.indexOf("</section>", page.indexOf('<section class="us-how"')));
+  assert.ok(/<a class="us-btn us-how-cta" href="#membership-packages"[^>]*data-us-how-cta>CHOOSE MY MEMBERSHIP PACKAGE<\/a>/.test(how), "full-width yellow CTA, scrolls to the packages");
+  assert.ok(page.includes('id="membership-packages"') && how.split('class="us-step-ico"').length === 4, "three step icons");
+  const faq = page.split('<details class="us-q"').slice(1);
+  assert.equal(faq.length, 8);
+  assert.ok(faq[0].startsWith(" open>") && faq.slice(1).every((d) => d.startsWith("><summary>")), "only the first FAQ item is open");
+  const h1 = page.slice(page.indexOf("<h1"), page.indexOf("</h1>"));
+  assert.equal(h1.split("us-brush").length - 1, 1, "one brushstroke under the headline");
+  assert.ok(h1.includes("DOUBLE YOUR RETAIL PROFIT!"));
 });

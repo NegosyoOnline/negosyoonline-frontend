@@ -26,7 +26,7 @@ var b=clamp(box.n.value===""?0:box.n.value,100),c=clamp(can.n.value===""?0:can.n
 var sales=b*SRP_BOX+c*SRP_CAN,aff=sales*0.2,mem=sales*0.4,extra=mem-aff;
 put("sales",peso(sales));put("aff",peso(aff));put("mem",peso(mem));put("extra","+"+peso(extra));put("year",peso(extra*12)+" a year");
 var note=root.querySelector(".us-extra small");
-if(note){note.textContent="That is "+peso(extra*12)+" more a year at the same sales volume.";}
+if(note){note.textContent="Additional Annual Gross Profit: "+peso(extra*12);}
 }
 function wire(f,max){
 f.r.addEventListener("input",function(){f.n.value=String(clamp(f.r.value,max));calc();});

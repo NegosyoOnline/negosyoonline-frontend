@@ -173,7 +173,7 @@ function profitBars(): Markup {
   const row = (name: string, srp: number): Markup => html`
       <article class="us-pc">
         <h3>${name}</h3>
-        <p class="us-pc-srp">(SRP: ${peso(srp)})</p>
+        <p class="us-pc-srp">SRP: ${peso(srp)}</p>
         <div class="us-bar-row"><span class="us-bar-name">TWC Affiliate (20%)</span><span class="us-bar-track"><span class="us-bar us-bar-aff"></span></span><strong class="us-bar-val">${peso(srp * 0.2)}</strong></div>
         <div class="us-bar-row"><span class="us-bar-name">Santé Member (40%)</span><span class="us-bar-track"><span class="us-bar us-bar-mem"></span></span><strong class="us-bar-val">${peso(srp * 0.4)}</strong></div>
       </article>`;
@@ -234,7 +234,7 @@ function calculator(buy: boolean): Markup {
           <div class="us-res us-res-mem"><span>As a Santé Member (40%)</span><strong data-us-out="mem">${peso(r.member)}</strong><small>Monthly gross profit</small></div>
         </div>
         <div class="us-extra"><span>Additional potential monthly gross profit</span><strong data-us-out="extra">+${peso(r.extra)}</strong>
-          <small>That is ${peso(r.year)} more a year at the same sales volume.</small><span class="sr-only" data-us-out="year">${peso(r.year)} a year</span></div>
+          <small>Additional Annual Gross Profit: ${peso(r.year)}</small><span class="sr-only" data-us-out="year">${peso(r.year)} a year</span></div>
       </div>
     </div>
     ${buy ? html`<div class="us-cta"><a class="us-btn" href="#${PACKAGES_ID}" data-us-watch>UPGRADE MY MEMBERSHIP</a></div>` : ""}

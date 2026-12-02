@@ -133,6 +133,9 @@ test("the FAQ is an accordion of the eight questions; the calculator renders Coa
   assert.ok(page.includes('value="10"') && page.includes('value="5"') && page.includes('max="100"') && page.includes('max="50"'));
   for (const t of ["₱21,400", "₱4,280", "₱8,560", "+₱4,280", "₱51,360"]) assert.ok(page.includes(t), t);
   assert.ok(page.includes('aria-live="polite"'));
+  assert.ok(page.includes("Additional Annual Gross Profit: ₱51,360") && !page.includes("more a year"));
+  assert.ok(page.includes("SRP: ₱740") && page.includes("SRP: ₱2,800") && !page.includes("(SRP"));
+  assert.ok(page.includes("TWC Affiliate (20%)") && page.includes("Santé Member (40%)"));
   assert.deepEqual(calcProfit(10, 5), { sales: 21400, affiliate: 4280, member: 8560, extra: 4280, year: 51360 });
   assert.deepEqual(calcProfit(0, 0), { sales: 0, affiliate: 0, member: 0, extra: 0, year: 0 });
   assert.ok(page.includes("Illustrative calculation based on resale at full SRP, before selling expenses. Actual sales and earnings vary. Earnings are not guaranteed."));

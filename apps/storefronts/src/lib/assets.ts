@@ -7,6 +7,14 @@
    Only files a page links by name are listed. Images the stylesheets load (../img/...) are not. */
 
 const VERSIONS: Record<string, string> = {
+  "css/upgrade-sale.css": "4629bd33", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "js/upgrade-sale.js": "873a6f30", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "img/sante-membership-hero-960.webp": "0c5a6f41", // Coach Ed's supplied hero photograph, converted to WebP, trimmed of white margin only (ClickUp z8uq9mnkt3, light redesign)
+  "img/sante-membership-hero-1536.webp": "2a88fb27", // Coach Ed's supplied hero photograph, converted to WebP, trimmed of white margin only (ClickUp z8uq9mnkt3, light redesign)
+  "img/upgrade-package-a-640.webp": "7eabe949", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "img/upgrade-package-a-960.webp": "8363aebf", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "img/upgrade-package-b-640.webp": "e5519e39", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
+  "img/upgrade-package-b-960.webp": "1addaa8b", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "css/pack-home.css": "7bf002d3",
   "css/pack-storefront.css": "06f9df31",
   "js/pack-home.js": "db367a6b",

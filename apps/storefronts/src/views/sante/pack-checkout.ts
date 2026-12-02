@@ -12,8 +12,11 @@
    - the QR codes and the agreement PDF are this server's own addresses, never a private-media URL. */
 import { html, type Markup } from "../../lib/html.ts";
 import { asset } from "../../lib/assets.ts";
+import type { PackPackage } from "../../lib/django.ts";
 import { icon } from "./icons.ts";
 import { CHECKOUT_PATH, LANDING_PATH, packDocument, type PackCtx } from "./pack-page.ts";
+import { PACKAGE_COPY, UPGRADE_SALE_PATH, packagePicture, packageHref, pesosWhole } from "./upgrade-sale.ts";
+
 
 export const CHECK_PATH = CHECKOUT_PATH + "check/";
 export const QR_PATH = CHECKOUT_PATH + "qr/";
@@ -61,6 +64,12 @@ export type CheckoutModel = {
   accounts: CheckoutAccount[];
   /** The methods this site offers buyers now (the API's pack.methods). */
   methods: { direct: boolean; xendit: boolean };
+  /** The Upgrade Sale package this checkout is for (the order carries it), or null for the regular Membership Pack. */
+  package: PackPackage | null;
+  /** The two sale packages, for the switchable cards; [] for the regular checkout. */
+  sale_cards: PackPackage[];
+  /** Set when the buyer asked for a sale package that is no longer on sale: the words to show, with a link to the regular pack. */
+  sale_ended: string;
 };
 
 export function checkoutModel(over: Partial<CheckoutModel> & { accounts: CheckoutAccount[] }): CheckoutModel {
@@ -68,6 +77,7 @@ export function checkoutModel(over: Partial<CheckoutModel> & { accounts: Checkou
     step: "contact", submit_key: "", error_code: "", error_message: "", field_errors: {}, posted: {},
     first_name: "", last_name: "", email: "", mobile: "",
     enrollment_held: false, methods: { direct: true, xendit: false },
+    package: null, sale_cards: [], sale_ended: "",
     ...over,
   };
 }
@@ -131,6 +141,31 @@ function payCards(c: PackCtx, m: CheckoutModel, extra: Markup): Markup {
           ` : ""}
           ${extra}
           </div>`;
+}
+
+/** What every form of a sale checkout carries, so the package survives the code step. */
+function saleHidden(m: CheckoutModel): Markup {
+  if (!m.package) return html``;
+  return html`<input type="hidden" name="package" value="${m.package.code}">`;
+}
+
+/** The two sale packages as switchable cards (links to ?package=, so every amount on the page is the server's), the chosen one marked. */
+function packagePick(m: CheckoutModel): Markup {
+  if (!m.package) return html``;
+  return html`
+        <section class="us-pick" aria-labelledby="us-pick-head">
+          <h2 class="us-pick-head" id="us-pick-head">Your upgrade package</h2>
+          <div class="us-pick-list">
+            ${m.sale_cards.map((p) => {
+              const copy = PACKAGE_COPY[p.code];
+              const chosen = p.code === m.package?.code;
+              return html`<a class="us-pick-card${chosen ? html` is-chosen` : html``}" href="${packageHref(p.code)}" data-package="${p.code}"${chosen ? html` aria-current="true"` : html``}>
+              ${packagePicture(p.code, "64px", "sm")}
+              <span class="us-pick-body"><strong>${copy ? `${copy.name}: ${copy.what}` : p.item}</strong><span class="us-pick-price">${pesosWhole(p.price_centavos)}${p.retail_centavos !== null ? html`<s>${pesosWhole(p.retail_centavos)}</s>` : ""}</span></span>
+            </a>`;
+            })}
+          </div>
+        </section>`;
 }
 
 function steps(step: CheckoutStep): Markup {
@@ -201,7 +236,7 @@ export function transferProof(c: PackCtx, m: CheckoutModel, hidePanel: boolean):
     ${fieldBlock(m, "sender_first_name", "Sender First Name", html``, "Juan", 59)}
     ${fieldBlock(m, "sender_last_name", "Sender Last Name", html``, "dela Cruz", 59)}
     ${fieldBlock(m, "sender_account_number", "Sender Account Number", html``, "1234 5678 12", 64)}
-    ${fieldBlock(m, "amount_sent", "Amount", html`inputmode="decimal"`, "1,488.00")}
+    ${fieldBlock(m, "amount_sent", "Amount", html`inputmode="decimal"`, c.total.replace("\u20B1", ""))}
     <div class="pp-co-field pp-co-dt tab:col-span-2${invalid(!!fe.transferred_at)}" id="tt-field" data-posted="${m.posted.transferred_at ?? ""}">
       <label class="pp-co-label" for="tt_date">Time of Transfer *</label>
       <input type="hidden" id="transferred_at" name="transferred_at" value="${m.posted.transferred_at ?? ""}">
@@ -235,6 +270,7 @@ function contactStep(c: PackCtx, m: CheckoutModel): Markup {
         <form method="post" action="${CHECKOUT_PATH}" enctype="multipart/form-data" id="contact-form" class="space-y-5" data-check-path="${CHECK_PATH}" data-email-error="${EMAIL_ERROR}" novalidate>
         <input type="hidden" name="action" value="contact">
         <input type="hidden" name="submit_key" value="${m.submit_key}">
+        ${saleHidden(m)}
 
         <div class="pp-co-card"><fieldset class="pp-co-block min-w-0">
           <legend class="pp-co-legend">Customer Information</legend>
@@ -312,12 +348,13 @@ function codeStep(m: CheckoutModel): Markup {
           <legend class="pp-co-legend">Confirm Your Mobile Number</legend>
           <p class="text-sm leading-relaxed text-ink-600">We text the 6-digit code to ${m.mobile}.</p>
           ${expired ? html`
-          <form method="post" action="${CHECKOUT_PATH}"><input type="hidden" name="action" value="resend">
+          <form method="post" action="${CHECKOUT_PATH}"><input type="hidden" name="action" value="resend">${saleHidden(m)}
             <button type="submit" class="${SUBMIT_CLASS}">Send a new code</button>
           </form>
           ` : html`
           <form method="post" action="${CHECKOUT_PATH}" class="mt-4" novalidate>
             <input type="hidden" name="action" value="verify">
+            ${saleHidden(m)}
             <div class="pp-co-field">
               <label class="pp-co-label" for="code">6-digit code</label>
               <input id="code" class="pp-co-input${invalid(!!fe.code)}" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required${fe.code ? html` aria-invalid="true" aria-describedby="code-msg"` : ""}>
@@ -325,9 +362,9 @@ function codeStep(m: CheckoutModel): Markup {
             </div>
             <button type="submit" class="${SUBMIT_CLASS}">Confirm</button>
           </form>
-          <form method="post" action="${CHECKOUT_PATH}" class="mt-3"><input type="hidden" name="action" value="resend"><button class="link-btn" type="submit">Send a new code</button></form>
+          <form method="post" action="${CHECKOUT_PATH}" class="mt-3"><input type="hidden" name="action" value="resend">${saleHidden(m)}<button class="link-btn" type="submit">Send a new code</button></form>
           `}
-          <form method="post" action="${CHECKOUT_PATH}" class="mt-1"><input type="hidden" name="action" value="change_number"><button class="link-btn" type="submit">Change number</button></form>
+          <form method="post" action="${CHECKOUT_PATH}" class="mt-1"><input type="hidden" name="action" value="change_number">${saleHidden(m)}<button class="link-btn" type="submit">Change number</button></form>
         </fieldset></div>
 `;
 }
@@ -337,7 +374,7 @@ function paymentStep(c: PackCtx, m: CheckoutModel): Markup {
   if (fe.mobile || fe.email || fe.full_name || fe.agree) {
     return html`
         <div class="pp-co-banner is-error" role="alert">${fe.mobile || fe.email || fe.full_name || fe.agree}</div>
-        <form method="post" action="${CHECKOUT_PATH}"><input type="hidden" name="action" value="change_number"><button class="btn ghost" type="submit">Change your details</button></form>
+        <form method="post" action="${CHECKOUT_PATH}"><input type="hidden" name="action" value="change_number">${saleHidden(m)}<button class="btn ghost" type="submit">Change your details</button></form>
 `;
   }
   if (!m.methods.xendit && (!m.methods.direct || m.accounts.length === 0)) return html`
@@ -347,6 +384,7 @@ function paymentStep(c: PackCtx, m: CheckoutModel): Markup {
         <form method="post" action="${CHECKOUT_PATH}" enctype="multipart/form-data" id="place-form" class="space-y-5" novalidate>
         <input type="hidden" name="action" value="place">
         <input type="hidden" name="submit_key" value="${m.submit_key}">
+        ${saleHidden(m)}
 
         <div class="pp-co-card"><fieldset class="pp-co-block min-w-0">
           <legend class="pp-co-legend">Select Payment Method</legend>
@@ -359,6 +397,9 @@ function paymentStep(c: PackCtx, m: CheckoutModel): Markup {
 }
 
 function banner(m: CheckoutModel): Markup {
+  if (m.sale_ended) {
+    return html`<div class="pp-co-banner is-warn" role="alert" data-sale-ended>${m.sale_ended} <a class="lnk" href="${CHECKOUT_PATH}">Continue with the Membership Pack</a></div>`;
+  }
   if (!m.error_message) return html``;
   if (m.error_code === "sms_paused" || m.error_code === "sms_unavailable") {
     return html`<div class="pp-co-banner is-warn" role="alert">${m.error_message}</div>`;
@@ -383,7 +424,7 @@ export function checkoutContent(c: PackCtx, m: CheckoutModel): Markup {
 </style>
 <div id="pp-checkout" class="pp-co bg-paper-100 text-ink-700">
   <div class="mx-auto max-w-6xl px-4 pt-5 pb-8 tab:px-8 desk:pt-8 desk:pb-14">
-    <a href="${LANDING_PATH}" class="pp-co-back inline-flex items-center gap-1.5 rounded text-sm font-semibold text-primary-700 transition-colors duration-200 hover:text-primary-600">${icon("chevL", "h-4 w-4 shrink-0")}Back to the Sant&eacute; Membership Package</a>
+    <a href="${m.package ? UPGRADE_SALE_PATH : LANDING_PATH}" class="pp-co-back inline-flex items-center gap-1.5 rounded text-sm font-semibold text-primary-700 transition-colors duration-200 hover:text-primary-600">${icon("chevL", "h-4 w-4 shrink-0")}${m.package ? "Back to the Upgrade Sale" : html`Back to the Sant&eacute; Membership Package`}</a>
 
     ${steps(m.step)}
     <h1 class="sr-only">Checkout</h1>
@@ -391,12 +432,19 @@ export function checkoutContent(c: PackCtx, m: CheckoutModel): Markup {
     <div class="mt-6 grid gap-6 desk:grid-cols-[minmax(0,1fr)_22rem] desk:items-start desk:gap-8">
       <div class="pp-co-form min-w-0 space-y-5">
         ${banner(m)}
+        ${m.step === "code" ? "" : packagePick(m)}
 ${m.step === "contact" ? contactStep(c, m) : m.step === "code" ? codeStep(m) : paymentStep(c, m)}
       </div>
 
       <aside class="pp-co-summary hidden desk:sticky desk:top-6 desk:block" aria-label="Order summary">
         <div class="pp-co-card">
           <h2 class="text-lg !leading-snug">Order Summary</h2>
+          ${m.package ? html`<div class="us-sum-pic mx-auto max-w-[14rem]">${packagePicture(m.package.code, "14rem", "md")}</div>
+          <p class="mt-3 text-base font-bold leading-snug text-ink-900">${m.package.item}</p>
+          <ul class="mt-3 space-y-1.5 text-sm text-ink-700">
+            <li class="flex items-start gap-2">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-primary-600")}Santé membership upgrade</li>
+            <li class="flex items-start gap-2">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-primary-600")}Free Nationwide Shipping</li>
+          </ul>` : html`
           <img src="${asset("img/order-summary-pack-640.webp")}" srcset="${asset("img/order-summary-pack-640.webp")} 640w, ${asset("img/order-summary-pack-960.webp")} 960w" sizes="19rem" alt="Two boxes and three sachets of Santé Barley Powder with a glass of barley drink, in front of New Zealand mountains." width="640" height="424" loading="lazy" decoding="async" class="mt-3 block h-auto w-full rounded-xl">
           <p class="mt-3 text-base font-bold leading-snug text-ink-900">Sant&eacute; Membership Package</p>
           <ul class="mt-3 space-y-1.5 text-sm text-ink-700">
@@ -404,6 +452,7 @@ ${m.step === "contact" ? contactStep(c, m) : m.step === "code" ? codeStep(m) : p
             <li class="flex items-start gap-2">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-primary-600")}10 Individual 3g Sachets per Box</li>
             <li class="flex items-start gap-2">${icon("check", "mt-0.5 h-4 w-4 shrink-0 text-primary-600")}Free Nationwide Shipping</li>
           </ul>
+          `}
           <dl class="pp-co-totals mt-4 space-y-1.5 border-t border-paper-300 pt-4 text-sm">
             <div class="flex justify-between gap-3"><dt>Subtotal</dt><dd>${c.price}</dd></div>
             <div class="flex justify-between gap-3"><dt>Shipping</dt><dd class="font-semibold text-primary-700">FREE</dd></div>
@@ -429,8 +478,9 @@ export const CHECKOUT_SCRIPTS = ["js/pack-checkout.js"];
 export function checkoutDocument(c: PackCtx, m: CheckoutModel): Markup {
   return packDocument(c, {
     title: "Checkout",
+    brand_href: m.package ? UPGRADE_SALE_PATH : undefined,
     content: checkoutContent(c, m),
-    head: html`<script src="${asset("js/pack-select.js")}" defer></script>`,
+    head: html`<script src="${asset("js/pack-select.js")}" defer></script><link rel="stylesheet" href="${asset("css/upgrade-sale.css")}">`,
     scripts: CHECKOUT_SCRIPTS,
   });
 }

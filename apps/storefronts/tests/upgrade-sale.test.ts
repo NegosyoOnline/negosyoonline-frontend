@@ -5,7 +5,7 @@ import nextConfig from "../next.config.ts";
 import { createRequire } from "node:module";
 import { checkoutGet, checkoutPost, type Flow } from "../src/lib/checkout-flow.ts";
 import { fetchPack, saleOpen, type Pack } from "../src/lib/django.ts";
-import { upgradeSaleContent, remaining } from "../src/views/sante/upgrade-sale.ts";
+import { upgradeSaleContent, upgradeSaleDocument, remaining, attributionQuery, calcProfit, FAQ } from "../src/views/sante/upgrade-sale.ts";
 import { packContext } from "../src/views/sante/pack-page.ts";
 import { completedDocument, paidSummary, saleOf } from "../src/views/sante/pack-onboarding.ts";
 import { parseOnboardingState } from "../src/lib/pack-api.ts";
@@ -76,27 +76,83 @@ test("the pack read keeps packages and sale; a missing or malformed pair reads a
 
 /* ---- the sale page ---- */
 
-test("the sale page, open: the CMO's copy and order, both packages, the server's end instant, no forbidden words", () => {
+test("the sale page, open: Coach Ed's CRO spec, sections in his order, both packages, the server's end instant", () => {
   const raw = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value;
   const page = raw.replace(/&#0?39;|&#x27;/g, "'");
-  const order = ["FOR NEGOSYOONLINE AFFILIATES", "Santé Business Upgrade Sale", "double your retail profit", "You already share Santé Barley", "Affiliate / Basic",
-    "Same products. Double the retail profit.", "Package A: 3 boxes Santé Barley 10's", "Package B: 1 canister Santé Barley with Stevia", "Free shipping nationwide</h2>",
-    "The sale ends Dec 10, 11:59 PM (Philippine time).", "P.S. The sale ends Dec 10, 11:59 PM.", "Prices in PHP. Sale runs Dec 1"];
+  const order = ["EXCLUSIVE FOR TWC AFFILIATES", "Santé Business Upgrade Sale", "Same Products. Same Customers.", "DOUBLE YOUR RETAIL PROFIT!",
+    "Why settle for 20% when you can unlock a 40% gross retail margin by becoming a Santé Member?", "BECOME A SANTÉ MEMBER NOW", "Starting at ₱1,388",
+    "OFFER ENDS IN", "December 10, 2026, 11:59 PM Philippine Time",
+    "Same Effort. Same Sale. Bigger Retail Profit.", "Choose Your Santé Membership Package", "One-Time Purchase. Lifetime Benefits.",
+    "How Much More Could You Earn?", "Become a Santé Member in 3 Easy Steps", "Frequently Asked Questions",
+    "Why Continue Earning 20% When You Can Earn More?", "SPECIAL OFFER ENDS DECEMBER 10"];
   let at = -1;
   for (const piece of order) {
     const i = page.indexOf(piece, at + 1);
     assert.ok(i > at, `${piece} (in order)`);
     at = i;
   }
-  assert.equal(page.split("Upgrade to Santé Membership now").length - 1, 2, "the CTA after the packages and at the bottom");
-  assert.ok(page.includes("&#8369;1,388") || page.includes("₱1,388"));
-  for (const t of ["₱2,220", "₱832", "₱1,688", "₱2,800", "₱1,112"]) assert.ok(page.includes(t), t);
+  for (const t of ["3 Boxes of Santé Barley 10's", "1 Canister of Santé Barley with Stevia (200g)", "Membership Package A", "Membership Package B", "BEST VALUE",
+    "₱2,220", "₱1,388", "YOU SAVE ₱832", "₱2,800", "₱1,688", "YOU SAVE ₱1,112", "GET PACKAGE A", "GET PACKAGE B", 'id="membership-packages"',
+    "UPGRADE MY MEMBERSHIP", "UPGRADE NOW", "Starting at ₱1,388", "Start for as low as ₱1,388!"]) assert.ok(page.includes(t), t);
+  assert.equal(page.split("BEST VALUE").length - 1, 1, "one BEST VALUE badge");
   assert.ok(page.includes('href="/funnel/membership-pack/checkout/?package=sale_a"') && page.includes('href="/funnel/membership-pack/checkout/?package=sale_b"'));
   assert.ok(page.includes('data-us-ends="2026-12-10T15:59:59Z"'), "the countdown counts to sale.ends_at only");
-  assert.ok(page.includes("Either package completes your upgrade. After your payment is verified, the store completes your Santé membership registration."));
-  assert.ok(!/eligible|qualif|TO_CONFIRM/i.test(page), "no qualifier words");
-  assert.ok(!/earn ₱|cure|treat|diagnos/i.test(page), "no income line, no health words");
+  assert.ok(page.includes('href="#membership-packages"'), "the scroll CTAs");
+  assert.equal(page.split("BECOME A SANTÉ MEMBER NOW").length - 1, 2, "hero and final CTA");
+  assert.ok(!/P\.S\./.test(page), "no P.S.");
+  assert.ok(!page.includes("Free shipping nationwide</h2>"), "no separate free-shipping card");
   assert.ok(!page.includes("<script"), "no inline script");
+  assert.ok(!page.includes(' style="'), "no inline styles");
+  assert.ok(page.includes('loading="eager"') && page.includes('fetchpriority="high"') && page.includes('loading="lazy"'));
+  assert.ok(!/\b(cure|treat|diagnos)/i.test(page), "no health words");
+});
+
+test("the sale page says TWC Affiliates everywhere, never NegosyoOnline Affiliates", () => {
+  for (const pack of [OPEN, ENDED]) {
+    const page = upgradeSaleContent(packContext(SITE, pack, NOW), pack, NOW).value;
+    assert.ok(/TWC AFFILIATES/.test(page));
+    assert.ok(!/negosyoonline affiliates/i.test(page));
+  }
+});
+
+test("the sale page's package links carry the visit's utm and click ids, and nothing else", () => {
+  const search = "?utm_source=fb&utm_campaign=sale%20a&fbclid=AbC123&secret=1&package=sale_b";
+  const page = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW, search).value;
+  assert.ok(page.includes("?package=sale_a&amp;utm_source=fb&amp;utm_campaign=sale%20a&amp;fbclid=AbC123"));
+  assert.ok(page.includes("?package=sale_b&amp;utm_source=fb"));
+  assert.ok(!page.includes("secret=1"));
+  assert.equal(attributionQuery("?x=1"), "");
+  assert.equal(attributionQuery(""), "");
+});
+
+test("the FAQ is an accordion of the eight questions; the calculator renders Coach Ed's defaults without script", () => {
+  const page = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value.replace(/&#0?39;|&#x27;/g, "'");
+  assert.equal(FAQ.length, 8);
+  assert.equal(page.split('<details class="us-q"').length - 1, 8);
+  assert.ok(page.includes("or earlier if promotional stocks run out.") && page.includes("who are not yet Santé Members."));
+  assert.ok(page.includes('value="10"') && page.includes('value="5"') && page.includes('max="100"') && page.includes('max="50"'));
+  for (const t of ["₱21,400", "₱4,280", "₱8,560", "+₱4,280", "₱51,360"]) assert.ok(page.includes(t), t);
+  assert.ok(page.includes('aria-live="polite"'));
+  assert.deepEqual(calcProfit(10, 5), { sales: 21400, affiliate: 4280, member: 8560, extra: 4280, year: 51360 });
+  assert.deepEqual(calcProfit(0, 0), { sales: 0, affiliate: 0, member: 0, extra: 0, year: 0 });
+  assert.ok(page.includes("Illustrative calculation based on resale at full SRP, before selling expenses. Actual sales and earnings vary. Earnings are not guaranteed."));
+});
+
+test("the sale page's footer is the store's own profile and policy links, no test business", () => {
+  const site = { ...SITE, business: { ...SITE.business, registered_name: "Acme Wellness Inc.", contact_email: "help@acme.test", contact_mobile: "09170000000" },
+    policy_links: [{ label: "Terms & Conditions", path: "/terms-and-conditions/" }, { label: "Return & Refund Policy", path: "/return-and-refund-policy/" }] };
+  const doc = upgradeSaleDocument(packContext(site, OPEN, NOW), OPEN, NOW).value;
+  assert.ok(doc.includes("Acme Wellness Inc.") && doc.includes("help@acme.test") && doc.includes("/return-and-refund-policy/"));
+  assert.ok(!/sale-test-store|Upgrade Sale Test Store/i.test(doc));
+  const bare = upgradeSaleDocument(packContext(SITE, OPEN, NOW), OPEN, NOW).value;
+  assert.ok(!bare.includes("Acme Wellness"));
+});
+
+test("the mobile sticky bar is on the open page only", () => {
+  const open = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value;
+  assert.ok(open.includes("data-us-sticky") && open.includes("UPGRADE NOW"));
+  const ended = upgradeSaleContent(packContext(SITE, ENDED, NOW), ENDED, NOW).value;
+  assert.ok(!ended.includes("data-us-sticky") && !ended.includes("UPGRADE NOW") && !ended.includes("membership-packages"));
 });
 
 test("the sale page, ended (or an older backend): the ended words and the pack link, no package buttons", () => {
@@ -263,17 +319,4 @@ test("the completed page of a sale order shows its package; without the fields i
   assert.ok(sale.includes("Package B · 1 Canister with Stevia") && sale.includes("₱1,688.00") && !sale.includes("₱1,488.00"));
   const old = completedDocument(c, parseOnboardingState(OB)!).value;
   assert.ok(old.includes("order-summary-pack-640.webp") && old.includes("₱1,488.00"));
-});
-
-test("the sale page's fine line is followed by the store's Terms and Privacy links, only where the store has the page", () => {
-  const both = { ...SITE, policy_links: [{ label: "Terms & Conditions", path: "/terms-and-conditions/" }, { label: "Privacy & Cookie Policy", path: "/privacy-policy/" }] };
-  const page = upgradeSaleContent(packContext(both, OPEN, NOW), OPEN, NOW).value;
-  assert.ok(page.includes('href="/terms-and-conditions/"') && page.includes("Website Terms &amp; Conditions"));
-  assert.ok(page.includes('href="/privacy-policy/"') && page.includes("Privacy &amp; Cookies Policy"));
-  assert.ok(page.indexOf("us-fine") < page.indexOf("us-legal"));
-  const onlyPrivacy = upgradeSaleContent(packContext({ ...SITE, policy_links: [both.policy_links[1]!] }, OPEN, NOW), OPEN, NOW).value;
-  assert.ok(onlyPrivacy.includes("/privacy-policy/") && !onlyPrivacy.includes("Website Terms"));
-  const none = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value;
-  assert.ok(!none.includes("us-legal") && !none.includes("Website Terms") && !none.includes("Privacy &amp; Cookies"));
-  assert.ok(none.includes('<span class="us-nowrap">DEC 1&ndash;10 ONLY</span>'));
 });

@@ -21,7 +21,7 @@ export async function GET(request: Request): Promise<Response> {
     request, site, host: requestHost(request), env: storefrontEnv(), events: ["PageView", "ViewContent"], pack,
   });
   if (meta.send) await afterResponse(meta.send);
-  return meta.finish(htmlResponse(upgradeSaleDocument({ ...packContext(site, pack), tracking: meta.markup }, pack)));
+  return meta.finish(htmlResponse(upgradeSaleDocument({ ...packContext(site, pack), tracking: meta.markup }, pack, new Date(), new URL(request.url).search)));
 }
 
 export {

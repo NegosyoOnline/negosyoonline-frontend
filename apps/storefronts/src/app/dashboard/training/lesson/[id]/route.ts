@@ -7,8 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
   const { id } = await context.params;
-  const hint = new URL(request.url).searchParams.get("c") ?? "";
-  return dashGet(request, (d) => lessonPage(d, id, hint));
+  return dashGet(request, (d) => lessonPage(d, id));
 }
 
 export { neutralNotFound as POST, neutralNotFound as PUT, neutralNotFound as PATCH, neutralNotFound as DELETE, neutralNotFound as OPTIONS };

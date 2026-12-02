@@ -7,7 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { PROOF_TOO_LARGE } from "./checkout-flow.ts";
-import { fetchPack, memberMe } from "./django.ts";
+import { fetchPack, memberMe, membershipType } from "./django.ts";
 import { mobileAppsFor } from "./env.ts";
 import type { AppLinkInput } from "../views/sante/app-links.ts";
 import type { Member } from "./django.ts";
@@ -24,14 +24,15 @@ import { ORDER_ID, readReviewForm, submitReview } from "./review-flow.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
 import { PURCHASES_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
 import { appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
-import { homeBody, termsHref, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
-import { helpContent, membershipContent, purchasesList } from "../views/sante/member-pages.ts";
+import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
+import { helpContent, purchasesList } from "../views/sante/member-pages.ts";
 import { NO_ERRORS, homePanels, type PanelErrors, type TermsVersion } from "../views/sante/pack-member.ts";
 import type { Site } from "../lib/django.ts";
 import type { Markup } from "./html.ts";
 
 /** `appUrl` is the Santé Mobile App link(s) for a test (a string is the single fallback link); a request reads the STOREFRONT_MOBILE_APP_URL* variables (src/lib/env.ts). */
-export type Dash = { site: Site; call: Call; calls: Calls; now?: Date; appUrl?: AppLinkInput };
+/** `member` is set by session() once the member is read, so every page of the request draws the menu and the type label for that member. */
+export type Dash = { site: Site; call: Call; calls: Calls; now?: Date; appUrl?: AppLinkInput; member?: Member };
 
 const TRY_AGAIN = "Please try again shortly.";
 const NO_MOBILE: MobileCheck = { pending: false, mobile: "", locked: false, code_sent_to: "", resend_in: 0, attempts_left: 5 };
@@ -58,7 +59,10 @@ type Session = { member: Member } | { response: Response };
 export async function session(d: Dash): Promise<Session> {
   if (!d.call.member_token) return { response: redirect("/") };
   const me = await memberMe({ host: d.call.host, token: d.call.member_token }, d.calls);
-  if (me.state === "ok") return { member: me.member };
+  if (me.state === "ok") {
+    d.member = me.member;
+    return { member: me.member };
+  }
   if (me.state === "refused" && me.status === 401) return { response: signedOut(d) };
   if (me.state === "failed") return { response: tryAgain() };
   return { response: neutralNotFound() }; // switched off, or not a served site
@@ -101,6 +105,7 @@ export async function homePage(d: Dash): Promise<Response> {
   const cards = o.state === "ok" ? o.cards : [];
   const input: HomeInput = {
     first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "",
+    membership_type: membershipType(s.member),
     orders: o.state === "ok" ? { state: "ok", cards } : { state: "failed" },
     registration: registrationOf(p),
     products: catalog,
@@ -118,23 +123,6 @@ function registrationOf(p: Awaited<ReturnType<typeof memberPack>>): Registration
 function contactsOf(d: Dash): Contacts {
   const b = chrome(d.site, d.now).biz;
   return { email: b.contact_email, mobile: b.contact_mobile, mobile_raw: b.contact_mobile_raw };
-}
-
-/** My Membership: registration state, benefits Q&A, terms and app steps. */
-export async function membershipPage(d: Dash): Promise<Response> {
-  const s = await session(d);
-  if ("response" in s) return s.response;
-  const p = await memberPack(args(d), d.calls);
-  if (p.state === "refused" && p.status === 401) return signedOut(d);
-  if (p.state === "unavailable") return neutralNotFound();
-  if (p.state === "ok" && p.pack?.lock) return redirect(PURCHASES_PATH);
-  const [o, agreement] = await Promise.all([memberOrders(args(d), d.calls), fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log)]);
-  if (o.state === "refused" && o.status === 401) return signedOut(d);
-  const cards = o.state === "ok" ? o.cards : [];
-  const fromCard = cards.find((c) => c.membership)?.membership;
-  const registration = registrationOf(p) ?? (fromCard ? { label: fromCard.label, line: fromCard.line, registered: fromCard.registered, member_id: fromCard.sante_member_id, act: fromCard.act } : null);
-  const content = membershipContent({ registration, has_order: (p.state === "ok" && !!p.pack) || cards.length > 0, app_url: d.appUrl ?? mobileAppsFor(d.call.request), terms_href: termsHref(agreement?.agreement?.id) });
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title: "My Membership", member: s.member.full_name, current: "membership", content, scripts: [] }));
 }
 
 /** Help: this store's own contact details. It reads nothing but the session and the lock, so it stays reachable when order or catalog reads fail. */

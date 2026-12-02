@@ -129,4 +129,20 @@ body.dash-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible
   :is(#view-contacts, #ct-dialog-slot) .ct-filebtn { flex: 1 1 100%; }
   :is(#view-contacts, #ct-dialog-slot) .ct-dialog { padding: 18px; }
 }
+/* AUTO-GROUPS (z8uq9mn889): the "…" menu of an owner group, the built-in groups' divider and note */
+:is(#view-contacts, #ct-dialog-slot) .ct-locked { flex-wrap: wrap; }
+:is(#view-contacts, #ct-dialog-slot) .ct-sure { margin-top: 4px; }
+@media (max-width: 899.98px) { :is(#view-contacts, #ct-dialog-slot) .ct-side-btn { min-height: 44px; } }
+@media (max-width: 720px) {
+  :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet { place-items: end stretch; padding: 0; }
+  :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { width: 100%; max-height: 88vh; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; border-bottom: 0; }
+}
 @media (prefers-reduced-motion: reduce) { :is(#view-contacts, #ct-dialog-slot) .ct-combo-caret { transition: none; } }
+
+/* Santé rank on a contact (z8uq9mn888): the line wraps, nothing scrolls sideways at 320, taps are 44px on a phone. */
+
+:is(#view-contacts, #ct-dialog-slot) .ct-side-label { margin: 14px 12px 4px; padding: 0; list-style: none; color: var(--meta); font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .02em; overflow-wrap: anywhere; }
+:is(#view-contacts, #ct-dialog-slot) .ct-combo-head { padding: 8px 12px 4px; color: var(--meta); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+:is(#view-contacts, #ct-dialog-slot) .ct-main-edit { display: grid; gap: 6px; margin: 0 0 14px; min-width: 0; }
+:is(#view-contacts, #ct-dialog-slot) .ct-main-note { margin: 0; font-size: 13px; }
+:is(#view-contacts, #ct-dialog-slot) .ct-main-line { overflow-wrap: anywhere; }

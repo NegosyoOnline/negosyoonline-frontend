@@ -7,12 +7,16 @@ import { memberCourse, memberCourses, memberLesson, memberLessonWatch, memberLiv
 import { lockedHome, session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import type { PackResult } from "./pack-api.ts";
 import { neutralNotFound } from "../views/neutral.ts";
+import { redirect } from "./member.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { TRAINING_ID, courseContent, lessonContent, lockedContent, playerSrc, universityContent } from "../views/sante/training.ts";
+import { ACADEMY_PATH, TRAINING_ID, courseContent, lessonHref, resumeLesson, lessonContent, lockedContent, playerSrc, universityContent } from "../views/sante/training.ts";
 import type { Markup } from "./html.ts";
 
 /** The script that posts how far a member has watched a Stream lesson (it loads Player.js itself, like pack-visit.js). */
 export const WATCH_SCRIPT = "js/lesson-watch.js";
+
+/** The Training index and the course module list no longer show (Coach Ed, PARTNER-HQ-FIX-1, 2026-12-01): they go to Academy and the lessons. Flip to true to bring both pages back. */
+export const TRAINING_PAGES = { enabled: false };
 
 const args = (d: Dash) => ({ host: d.call.host, token: d.call.member_token });
 
@@ -25,7 +29,7 @@ async function gate(d: Dash): Promise<{ name: string } | { response: Response }>
 }
 
 function document(d: Dash, name: string, title: string, content: Markup, status = 200, scripts: string[] = []): Response {
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title, member: name, current: "training", content, scripts }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now), { title, member: name, current: "partnership", content, scripts }), status);
 }
 
 /** What a failed read becomes: signed out, not found, or try again. */
@@ -39,6 +43,7 @@ function ended(d: Dash, r: Exclude<PackResult<unknown>, { state: "ok" }>): Respo
 export async function trainingPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
+  if (!TRAINING_PAGES.enabled) return redirect(ACADEMY_PATH);
   const [courses, live] = await Promise.all([memberCourses(args(d), d.calls), memberLive(args(d), d.calls)]);
   if (courses.state !== "ok") return ended(d, courses);
   if (live.state === "refused" && live.status === 401) return signedOut(d);
@@ -51,17 +56,24 @@ export async function coursePage(d: Dash, id: string): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   const r = await memberCourse({ ...args(d), id }, d.calls);
+  if (!TRAINING_PAGES.enabled) {
+    // Straight to the lesson: the course's next unfinished lesson, else its first; the Academy tab when there is none or the read failed.
+    if (r.state === "refused" && r.status === 401) return signedOut(d);
+    if (r.state !== "ok") return redirect(ACADEMY_PATH);
+    const lesson = resumeLesson(r.course);
+    return redirect(lesson ? lessonHref(lesson, r.course.id) : ACADEMY_PATH);
+  }
   if (r.state !== "ok") return ended(d, r);
   return document(d, g.name, r.course.title, courseContent(r.course));
 }
 
-/** GET /dashboard/training/lesson/<id>/. `courseHint` is the ?c= of the link the member followed, used only for the way back from a locked lesson. */
-export async function lessonPage(d: Dash, id: string, courseHint = ""): Promise<Response> {
+/** GET /dashboard/training/lesson/<id>/. */
+export async function lessonPage(d: Dash, id: string): Promise<Response> {
   if (!TRAINING_ID.test(id)) return neutralNotFound();
   const g = await gate(d);
   if ("response" in g) return g.response;
   const r = await memberLesson({ ...args(d), id }, d.calls);
-  if (r.state === "refused" && r.status === 409) return document(d, g.name, "Lesson locked", lockedContent(courseHint), 409);
+  if (r.state === "refused" && r.status === 409) return document(d, g.name, "Lesson locked", lockedContent(), 409);
   if (r.state !== "ok") return ended(d, r);
   const watched = r.lesson.video.kind === "stream" && playerSrc(r.lesson) !== "";
   return document(d, g.name, r.lesson.title, lessonContent(r.lesson), 200, watched ? [WATCH_SCRIPT] : []);

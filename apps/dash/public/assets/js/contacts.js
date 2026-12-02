@@ -4,7 +4,8 @@
    Every route answers 404 while the switch is off; then the Contacts links stay hidden (probe) and the page says nothing about the
    feature. The list shows masked mobiles; the full mobile is fetched only when the owner opens one contact (that read is audited).
    Nothing is stored in the browser; an uploaded file is read into memory, sent as text and dropped. Every API string reaches the
-   page through textContent or D.el only. Plain ES5. NOContacts.util holds the pure helpers (tests/contacts.test.mjs). */
+   page through textContent or D.el only. AUTO-GROUPS (z8uq9mn889): a Santé store's four built-in groups (Members, Distributors, Executive Directors, Diamond EDs;
+   groups with builtin: true) come first, then a divider, then the owner's own; they fill themselves, so they show name and count only (a small grey "Membership Type" label above them, "My Groups" above the owner's own). Plain ES5. NOContacts.util holds the pure helpers (tests/contacts.test.mjs). */
 (function () {
   var D = window.NODash;
   var run = 0, S = null, closeDialog = null, searchTimer = null, req = 0;
@@ -90,6 +91,22 @@
   }
   function countText(n) { return n + (n === 1 ? " contact" : " contacts"); }
   function whole(n) { try { return Number(n).toLocaleString("en-PH"); } catch (e) { return String(n); } }
+  /* ---- AUTO-GROUPS (z8uq9mn889): the groups carry builtin: true for the four that fill themselves from the store's Santé members. The key is
+     absent while the backend switch is off; then every group is an ordinary one. ---- */
+  function builtin(g) { return !!(g && g.builtin === true); }
+  function builtinKnown(list) { return (list || []).some(function (g) { return g && typeof g.builtin === "boolean"; }); }
+  /* built-ins first (in the order the API sends: the funnel), then the owner's own */
+  function ordered(list) {
+    var a = [], b = [];
+    (list || []).forEach(function (g) { (builtin(g) ? a : b).push(g); });
+    return a.concat(b);
+  }
+  /* The error code of a failed call: the API sends {error: "auto_group", message} (a string) and the flat client keeps it; the object form is read too. */
+  function autoCode(res) {
+    var d = res && res.data;
+    if (!d) return "";
+    return typeof d.error === "string" ? d.error : (typeof d.code === "string" ? d.code : "");
+  }
   function statusOn(res) { return !!(res && res.ok && res.data && res.data.contacts === true); }
 
   /* ---------- the house dropdown (products.js combo, scoped to this view) ---------- */
@@ -105,7 +122,7 @@
     function chosen() {
       /* the empty option is only a placeholder: the box stays empty and shows that text greyed (Coach Ed, 2026-11-24 round 9) */
       var all = opts(), t = "";
-      for (var i = 0; i < all.length; i++) if (all[i].value === select.value) { t = all[i].value === "" ? "" : all[i].textContent; break; }
+      for (var i = 0; i < all.length; i++) if (all[i].value === select.value && !(all[i].getAttribute && all[i].getAttribute("data-heading"))) { t = all[i].value === "" ? "" : all[i].textContent; break; }
       return t;
     }
     function isOpen() { return wrap.classList.contains("is-open"); }
@@ -117,6 +134,11 @@
     function draw(q) {
       clear(panel); rows = [];
       opts().forEach(function (op) {
+        if (op.getAttribute && op.getAttribute("data-heading")) {
+          /* a group heading inside the list (MAIN-GROUP-IN-EDIT): not selectable, not a row, hidden while searching */
+          if (!q) { var hd = h("div", "ct-combo-head", op.textContent); hd.setAttribute("role", "presentation"); panel.appendChild(hd); }
+          return;
+        }
         if (q && op.textContent.toLowerCase().indexOf(q) < 0) return;
         var on = op.value === select.value;
         var row = h("div", "ct-combo-opt" + (on ? " is-selected" : ""), op.textContent);
@@ -160,7 +182,7 @@
       var d = e.key === "ArrowDown" ? 1 : -1, n = rows.length;
       if (n) mark(active < 0 ? (d > 0 ? 0 : n - 1) : (active + d + n) % n);
     });
-    if (select.firstChild && select.firstChild.value === "") input.setAttribute("placeholder", select.firstChild.textContent);
+    if (select.firstChild && select.firstChild.value === "" && !(select.firstChild.getAttribute && select.firstChild.getAttribute("data-heading"))) input.setAttribute("placeholder", select.firstChild.textContent);
     input.value = chosen();
     return { sync: function () { input.value = chosen(); } };
   }
@@ -169,7 +191,11 @@
     var wrap = h("div", "ct-field ct-tool");
     var lab = D.el("label", { "for": id, "class": "ct-sr" }, label);
     var sel = D.el("select", { id: id, "class": "ct-input" });
-    options.forEach(function (o) { var op = D.el("option", { value: o[0] }, o[1]); if (o[0] === value) op.selected = true; sel.appendChild(op); });
+    options.forEach(function (o) {
+      var heading = o[0] === null, op = D.el("option", heading ? { value: "", "data-heading": "1" } : { value: o[0] }, o[1]);
+      if (heading) op.disabled = true; else if (o[0] === value) op.selected = true;
+      sel.appendChild(op);
+    });
     sel.value = value;
     add(wrap, lab, sel);
     var c = combo(sel, label, onChange);
@@ -177,15 +203,15 @@
   }
   function groupOptions(first, list) {
     var o = [["", first]];
-    (list || S.groups || []).forEach(function (g) { o.push([String(g.id), String(g.name)]); });
+    (list || S.groups || []).forEach(function (g) { if (builtin(g)) return; /* a built-in group takes nobody by hand */ o.push([String(g.id), String(g.name)]); });
     return o;
   }
 
   /* ---------- dialogs ---------- */
 
-  function dialog(id, opener, fill) {
+  function dialog(id, opener, fill, cls) {
     if (closeDialog) closeDialog(false);
-    var slot = byId("ct-dialog-slot"), overlay = h("div", "ct-overlay"), dlg = h("div", "ct-dialog");
+    var slot = byId("ct-dialog-slot"), overlay = h("div", "ct-overlay" + (cls ? " " + cls : "")), dlg = h("div", "ct-dialog");
     dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "ct-h-" + id);
     function onKey(e) {
       if (e.key === "Escape") { e.preventDefault(); close(true); return; }
@@ -246,7 +272,7 @@
 
   function show() {
     var mine = ++run, root = clear(byId("ct-root"));
-    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", cursor: "", rows: [], next: null, total: 0, sel: null, full: null, editing: false, pane: "list", rowNodes: {} };
+    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", cursor: "", rows: [], next: null, total: 0, sel: null, full: null, editing: false, pane: "list", rowNodes: {}, mains: {}, legacyOn: false, legacyMounted: false };
     root.setAttribute("aria-busy", "true");
     add(root, h("p", "ct-meta", "Loading your contacts…"));
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -260,11 +286,16 @@
         if (st.status === 404 || (st.ok && st.data && st.data.contacts === false)) { unavailable(); return; }
         if (!st.ok) { failedPanel(); return; }
         S.status = st.data || {}; setNav(true);
-        loadGroups(mine, function () { render(); });
+        checkLegacy(mine, function (ok) {
+          if (mine !== run || !S) return;
+          S.legacyOn = ok; S.tab = startTab();
+          loadGroups(mine, function () { render(); });
+        });
       });
     });
   }
   function hide() {
+    unmountLegacy();
     run++; S = null; say("");
     if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
     if (closeDialog) closeDialog(false);
@@ -322,6 +353,7 @@
             var shown = false;
             [["first_name", first, fFirst], ["last_name", last, fLast], ["mobile", mobile, fMobile]].forEach(function (p) { var t = fieldMessage(res, p[0]); if (t) { bad(p[2], t, p[1]); shown = true; } });
             var gm = fieldMessage(res, "groups"); if (gm) { showErr(err, gm); shown = true; }
+            if (autoCode(res) === "auto_group") { showErr(err, msgOf(res, DOWN)); return; }
             if (codeOf(res) === "already_exists") { bad(fMobile, "That number is already a contact.", mobile); mobile.focus(); return; }
             if (!shown) showErr(err, msgOf(res, DOWN));
           });
@@ -350,7 +382,36 @@
     D.call("GET", base() + "status/", null, true).then(function (res) { if (mine === run && S && res.ok) { S.status = res.data || S.status; paintHead(); } });
   }
 
-  var TABS = [["list", "Contacts"], ["upload", "Upload CSV"]];
+  var TABS = [["list", "Contacts"], ["legacy", "Legacy Distributor"], ["upload", "Upload CSV"]];
+  /* The Legacy Distributor tab (another team's NODistributors module): shown only while the module exists AND available(ctx) resolves true.
+     Everything is guarded, so the page works with no module loaded. */
+  function legacyCtx() { return { site: S.site, D: window.NODash }; }
+  function legacyMod() { var m = window.NODistributors; return m && typeof m.mount === "function" ? m : null; }
+  function checkLegacy(mine, then) {
+    var m = legacyMod(), p = null;
+    try { p = m && typeof m.available === "function" ? m.available(legacyCtx()) : null; } catch (e) { p = null; }
+    if (!p || typeof p.then !== "function") { then(false); return; }
+    p.then(function (ok) { then(ok === true); }, function () { then(false); });
+    void mine;
+  }
+  function tabsShown() { return TABS.filter(function (t) { return t[0] !== "legacy" || (S && S.legacyOn); }); }
+  function startTab() {
+    var t = ""; try { t = new URLSearchParams(location.search).get("tab") || ""; } catch (e) { t = ""; }
+    return (t === "legacy" && S.legacyOn) || t === "upload" ? t : "list";
+  }
+  function keepTabInUrl(t) {
+    try {
+      var hs = window.history; if (!hs || typeof hs.replaceState !== "function") return;
+      var q = new URLSearchParams(location.search || ""); if (t === "list") q.delete("tab"); else q.set("tab", t);
+      var qs = q.toString();
+      hs.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + (location.hash || ""));
+    } catch (e) { /* the address bar is a convenience only */ }
+  }
+  function unmountLegacy() {
+    if (!S || !S.legacyMounted) return;
+    S.legacyMounted = false;
+    var m = legacyMod(); try { if (m && typeof m.unmount === "function") m.unmount(); } catch (e) { /* a module's own failure never breaks the page */ }
+  }
   var SAMPLE = "/assets/samples/contacts-sample.csv";
   /* The page's tabs: the dash Settings menu (.set-tabs) with buttons for links, in a host at the top of the page beside the top-bar icons, the
      same markup and spacing as the Inbox and SMS Marketing tabs (inbox.js tabBar, #ib-tabs-host). The page has no visible title; its h1 is
@@ -358,7 +419,7 @@
   function tabBar() {
     var bar = h("div", "set-tabs ct-tabs"), tabs = [];
     bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "Contacts");
-    TABS.forEach(function (t) {
+    tabsShown().forEach(function (t) {
       var b = h("button", "ct-tab" + (S.tab === t[0] ? " is-on" : ""), t[1]);
       b.setAttribute("type", "button"); b.setAttribute("role", "tab"); b.setAttribute("data-tab", t[0]); b.setAttribute("id", "ct-tab-" + t[0]);
       b.setAttribute("aria-selected", S.tab === t[0] ? "true" : "false");
@@ -380,7 +441,13 @@
     add(host, tabBar());
     var panel = h("div", "ct-panel"); panel.setAttribute("id", "ct-panel");
     add(root, host, panel);
-    if (S.tab === "list") listPanel(panel); else uploadPanel(panel);
+    if (S.tab === "list") listPanel(panel);
+    else if (S.tab === "legacy") legacyPanel(panel);
+    else uploadPanel(panel);
+  }
+  function legacyPanel(panel) {
+    var m = legacyMod(); if (!m) return;
+    try { m.mount(panel, legacyCtx()); S.legacyMounted = true; } catch (e) { add(panel, h("p", "ct-note", DOWN)); }
   }
   /* "N contacts saved" (or "N of M" when the server sends a max): a small muted line at the foot of the groups column. */
   function savedText() {
@@ -392,7 +459,8 @@
   function paintHead() { var n = byId("ct-saved"); if (n) n.textContent = savedText(); }
   function switchTab(t) {
     if (!S || S.tab === t) return;
-    S.tab = t; S.upload = null; render();
+    unmountLegacy();
+    S.tab = t; S.upload = null; keepTabInUrl(t); render();
   }
 
   /* ----- the contacts app: groups | A-Z list | detail ----- */
@@ -440,7 +508,7 @@
     var q = D.el("input", { id: "ct-q", "class": "ct-input", type: "search", autocomplete: "off", placeholder: "Search" });
     q.value = S.q;
     add(search, lab, q);
-    var plus = btn("+", "primary", function (b) { openForm(null, b); }); plus.classList.add("ct-plus"); plus.setAttribute("aria-label", "Add contact");
+    var plus = btn("+", "primary", function (b) { openForm(null, b); }); plus.classList.add("ct-plus"); plus.setAttribute("aria-label", "Add contact"); plus.setAttribute("id", "ct-plus");
     add(head, back, search, plus);
     var results = h("div", "ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "Contacts");
     add(mid, head, results);
@@ -467,21 +535,37 @@
       if (S.group === id) b.setAttribute("aria-current", "true");
       add(b, h("span", "ct-side-name", name), h("span", "ct-side-count", whole(count)));
       b.addEventListener("click", function () { pickGroup(id); });
-      add(li, b); ul.appendChild(li);
+      add(li, b);
+      ul.appendChild(li);
     }
+    /* a small grey section label: text only, not a button, not a link, not focusable (CONTACTS-SUBHEADINGS) */
+    function label(text) { var li = h("li", "ct-side-label", text); li.setAttribute("role", "presentation"); ul.appendChild(li); }
     item("", "All Contacts", S.status ? num(S.status.count) : 0);
-    S.groups.forEach(function (g) { item(String(g.id), String(g.name), num(g.count)); });
+    var sorted = ordered(S.groups), nb = sorted.filter(builtin).length;
+    sorted.forEach(function (g, i) {
+      if (nb && i === 0) label("Membership Type");
+      if (nb && i === nb) label("My Groups");
+      item(String(g.id), String(g.name), num(g.count));
+    });
+    if (nb && nb === sorted.length) label("My Groups"); /* shown even with no group of the owner's own, so New group sits under it */
     add(box, ul);
     var addG = btn("New group", "ghost", function (b) { groupDialog(b); }); addG.classList.add("ct-addgroup");
     add(foot, addG);
     var cur = currentGroup();
-    if (cur) {
+    if (cur && !builtin(cur)) {
       var ren = btn("Rename", "ghost", function (b) { renameDialog(cur, b); }), del = btn("Delete", "ghost", function (b) { deleteGroup(cur, b); });
       ren.setAttribute("aria-label", "Rename " + cur.name); del.setAttribute("aria-label", "Delete " + cur.name);
       add(foot, add(h("div", "ct-row-actions"), ren, del));
     }
     add(foot, savedNode());
+    paintGroupBar();
   }
+  /* A built-in group takes nobody by hand: the add button is hidden on its page. It has no heading or note of its own. */
+  function paintGroupBar() {
+    var plus = byId("ct-plus"), cur = currentGroup(); if (!S) return;
+    if (plus) plus.hidden = !!(cur && builtin(cur));
+  }
+
   function currentGroup() { return S.group ? S.groups.filter(function (g) { return String(g.id) === S.group; })[0] || null : null; }
   function pickGroup(id) {
     if (!S) return;
@@ -564,10 +648,50 @@
     groupsOf(c).forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); });
     if (c.opted_out) chips.appendChild(h("span", "chip chip-warn ct-chip", "Opted out"));
     add(fields, add(h("div", "ct-d-field"), h("dt", "", "Groups"), add(h("dd", ""), groupsOf(c).length || c.opted_out ? chips : h("span", "ct-meta", "No groups"))));
+    var mgBox = h("div", "ct-d-field ct-d-main"); mgBox.setAttribute("id", "ct-d-main"); mgBox.hidden = true; add(fields, mgBox);
+    paintMain(c); loadMain(c);
     var edit = btn("Edit", "primary", function (b) { startEdit(c, b); });
     edit.setAttribute("aria-label", "Edit " + nameOf(c));
     var del = btn("Delete", "danger", function (b) { confirmDelete(c, b); }); del.setAttribute("aria-label", "Delete " + nameOf(c));
     add(box, back, top, fields, add(h("div", "ct-actions"), edit, del));
+  }
+  /* Main group (MAIN-GROUP-IN-EDIT, z8uq9mn888): which of the four built-in groups a Legacy person is in. The detail read carries main_group
+     ({editable, choice, choice_label, group, choices | note}) or null. GET {id}/main-group/ writes no audit entry (the full detail read does), so
+     selecting a contact never audits; it is read once per contact per visit. Read-only here; it is changed in the edit sheet. */
+  function mainOf(c) { return S && S.mains && c ? S.mains[c.id] || null : null; }
+  function isMain(m) { return !!(m && typeof m === "object" && typeof m.choice === "string"); }
+  function loadMain(c) {
+    if (!S || S.mains[c.id] !== undefined) return;
+    S.mains[c.id] = null;
+    var mine = run;
+    D.call("GET", base() + encodeURIComponent(c.id) + "/main-group/", null, true).then(function (res) {
+      if (mine !== run || !S || !res.ok || !res.data) return;
+      var m = res.data.main_group;
+      S.mains[c.id] = isMain(m) ? m : null;
+      if (S.sel === c.id && !S.editing) paintMain(c);
+    });
+  }
+  function paintMain(c) {
+    var box = byId("ct-d-main"), m = mainOf(c);
+    if (!box) return;
+    clear(box);
+    if (!m) { box.hidden = true; return; }
+    box.hidden = false;
+    add(box, h("dt", "", "Main group"), h("dd", "ct-main-line", mainLine(m)));
+  }
+  /* "Members", "Distributors · Director", "Executive Directors · Gold ED", "Diamond EDs" */
+  function mainLine(m) {
+    var group = String(m.group || ""), label = String(m.choice_label || "");
+    return label && group && label !== "Member" && label !== "Diamond ED" ? group + " \u00b7 " + label : (group || label);
+  }
+  /* the eight choices as dropdown options, each group's heading before its options */
+  function mainOptions(m) {
+    var out = [];
+    (m.choices || []).forEach(function (g) {
+      out.push([null, String(g.group)]);
+      (g.options || []).forEach(function (o) { out.push([String(o.code), String(o.label)]); });
+    });
+    return out;
   }
   /* The full mobile comes only from the detail read, and only when the owner opens this one contact to edit it. */
   function startEdit(c, opener) {
@@ -585,10 +709,24 @@
   function editForm(box, back, c) {
     var first = textInput("ct-first", c.first_name), last = textInput("ct-last", c.last_name), mobile = textInput("ct-mobile", c.mobile, { inputmode: "tel" });
     var fFirst = field("First name", first, null, true), fLast = field("Last name", last), fMobile = field("Contact number", mobile, "A Philippine mobile number. One contact per number.");
-    var fs = h("fieldset", "ct-checks"), lg = h("legend", "ct-label", "Groups"), have = groupIds(c).map(String), boxes = [];
+    var mg = c.main_group && typeof c.main_group === "object" && isMain(c.main_group) ? c.main_group : null, mainBox = null, mainDd = null;
+    if (mg && mg.editable === true && Array.isArray(mg.choices)) {
+      mainDd = dropdown("ct-main", "Main group", mainOptions(mg), mg.choice, null);
+      mainBox = h("div", "ct-main-edit"); add(mainBox, h("span", "ct-label", "Main group"), mainDd.wrap);
+    } else if (mg) {
+      var lc = h("span", "chip chip-neutral ct-chip", String(mg.group || mg.choice_label || "Members")); lc.setAttribute("data-locked", "main");
+      mainBox = h("div", "ct-main-edit ct-locked"); add(mainBox, h("span", "ct-label", "Main group"), lc);
+      if (mg.note) add(mainBox, h("p", "ct-meta ct-main-note", String(mg.note)));
+    }
+    var fs = h("fieldset", "ct-checks"), lg = h("legend", "ct-label", "Groups"), have = groupIds(c).map(String), boxes = [], locked = [];
     add(fs, lg);
     if (!S.groups.length) add(fs, h("p", "ct-meta", "No groups yet. Add one with New group."));
     S.groups.forEach(function (g, i) {
+      if (builtin(g)) {
+        /* a built-in group is the main group, shown once below; no checkbox, and the save body keeps it, so nothing is taken out by hand */
+        if (have.indexOf(String(g.id)) >= 0) locked.push(g.id);
+        return;
+      }
       var id = "ct-g-" + i, row = h("div", "ct-check"), cb = D.el("input", { type: "checkbox", id: id, value: String(g.id) });
       cb.checked = have.indexOf(String(g.id)) >= 0; boxes.push(cb);
       var lab = h("label", "ct-label", String(g.name)); lab.setAttribute("for", id);
@@ -603,24 +741,26 @@
       if (fe) bad(fFirst, fe, first);
       if (me) bad(fMobile, me, mobile);
       if (fe || me) { (fe ? first : mobile).focus(); return; }
-      v.groups = v.groups.map(function (id) { var g = S.groups.filter(function (x) { return String(x.id) === id; })[0]; return g ? g.id : id; });
+      v.groups = v.groups.map(function (id) { var g = S.groups.filter(function (x) { return String(x.id) === id; })[0]; return g ? g.id : id; }).concat(locked);
       var body = changedBody(c, v);
+      if (mainDd && mainDd.sel.value && mainDd.sel.value !== mg.choice) body.main_group = mainDd.sel.value;
       if (!Object.keys(body).length) { S.editing = false; S.full = null; drawDetail(); return; }
       busy(save, true);
       var mine = run;
       D.call("PATCH", base() + encodeURIComponent(c.id) + "/", body, true).then(function (res) {
         if (res.status === 401 || mine !== run || !S) return;
         busy(save, false);
-        if (res.ok) { S.editing = false; S.full = null; refreshAfterChange("Contact saved."); return; }
+        if (res.ok) { S.editing = false; S.full = null; delete S.mains[c.id]; refreshAfterChange("Contact saved."); return; }
         if (res.status === 404) { say("That contact is no longer available."); S.sel = null; S.editing = false; refreshAfterChange(""); return; }
         var shown = false;
         [["first_name", first, fFirst], ["last_name", last, fLast], ["mobile", mobile, fMobile]].forEach(function (p) { var t = fieldMessage(res, p[0]); if (t) { bad(p[2], t, p[1]); shown = true; } });
         var gm = fieldMessage(res, "groups"); if (gm) { showErr(gerr, gm); shown = true; }
+        if (autoCode(res) === "auto_group") { showErr(gerr, msgOf(res, DOWN)); return; }
         if (codeOf(res) === "already_exists") { bad(fMobile, "That number is already a contact.", mobile); mobile.focus(); return; }
         if (!shown) showErr(err, msgOf(res, DOWN));
       });
     });
-    add(box, back, h("h2", "ct-d-name", "Edit contact"), fFirst, fLast, fMobile, fs, gerr, err, add(h("div", "ct-actions"), save, cancel));
+    add(box, back, h("h2", "ct-d-name", "Edit contact"), fFirst, fLast, fMobile, mainBox, fs, gerr, err, add(h("div", "ct-actions"), save, cancel));
   }
 
   /* ----- add a contact (+) ----- */
@@ -693,6 +833,7 @@
     });
   }
   function deleteGroup(g, opener) {
+    if (builtin(g)) return;
     confirmDialog(opener, "delgroup", "Delete this group?", "The group “" + g.name + "” will be removed. Its contacts stay in your contacts.", "Delete group", function (fail, close) {
       var mine = run;
       D.call("DELETE", base() + "groups/" + encodeURIComponent(g.id) + "/", null, true).then(function (res) {
@@ -801,5 +942,5 @@
 
   window.NOContacts = { show: show, hide: hide, probe: probe, addDialog: addDialog,
     util: { nameOf: nameOf, queryMode: queryMode, listPath: listPath, groupsOf: groupsOf, groupIds: groupIds, fieldMessage: fieldMessage, contactBody: contactBody,
-      changedBody: changedBody, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, statusOn: statusOn } };
+      changedBody: changedBody, mainLine: mainLine, builtin: builtin, builtinKnown: builtinKnown, ordered: ordered, autoCode: autoCode, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, statusOn: statusOn } };
 })();

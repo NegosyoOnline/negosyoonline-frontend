@@ -28,15 +28,15 @@ const ROWS = [
   row("c3", "<img src=x onerror=alert(1)>", "Cruz", "0920 *** 9999", [{ id: "g2", name: "<b>VIP</b>" }]),
 ];
 
-function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, status = { contacts: true, count: 3, max: 20000 }, sites = true } = {}) {
-  const doc = makeDocument(), calls = [], live = [];
+function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, status = { contacts: true, count: 3, max: 20000 }, sites = true, search = "", legacy = null } = {}) {
+  const doc = makeDocument(), calls = [], live = [], urls = [];
   const make = doc.createElement;
   doc.createElement = (tag) => { const n = make(tag); n.replaceChild = (fresh, old) => { n.insertBefore(fresh, old); n.removeChild(old); return old; }; return n; };
   const page = doc.body.appendChild(doc.createElement("div"));
   for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); page.appendChild(n); }
   const nav = [0, 1].map(() => { const a = doc.createElement("a"); a.setAttribute("data-contacts-nav", ""); a.hidden = true; page.appendChild(a); return a; });
   doc.querySelectorAll = (sel) => (sel === "[data-contacts-nav]" ? nav : []);
-  const s = { off, rows, groups, status: contacts ? status : { contacts: false, count: 0, max: 20000 }, next: null, detail: null, check: null, save: null, post: null, patch: null, del: null, gpost: null };
+  const s = { off, rows, groups, status: contacts ? status : { contacts: false, count: 0, max: 20000 }, next: null, auto: null, detail: null, check: null, save: null, post: null, patch: null, del: null, gpost: null };
   const fetch = (url, opts) => {
     const p = url.replace("http://api.test/v1", "");
     const body = opts.body ? JSON.parse(opts.body) : null;
@@ -56,14 +56,16 @@ function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, statu
     else if (m === "POST" && pathOnly === BASE) a = s.post || { status: 201, body: { id: "c9" } };
     else if (m === "POST" && pathOnly === BASE + "upload/check/") a = s.check || { status: 200, body: { new: 2, already: 1, refused: [{ line: 4, reason: "Not a Philippine mobile <b>x</b>" }] } };
     else if (m === "POST" && pathOnly === BASE + "upload/save/") a = s.save || { status: 200, body: { added: 2 } };
+    else if (m === "GET" && pathOnly.endsWith("/main-group/") && pathOnly.startsWith(BASE)) a = { status: 200, body: { main_group: (s.detail || {}).main_group || null } };
     else if (m === "GET" && pathOnly.startsWith(BASE)) a = { status: 200, body: s.detail || { ...ROWS[0], mobile: "09171234567" } };
     else if (m === "PATCH" && pathOnly.startsWith(BASE)) a = s.patch || { status: 200, body: { id: "c1" } };
     else if (m === "DELETE" && pathOnly.startsWith(BASE)) a = s.del || { status: 204, body: undefined };
     void qs;
     return Promise.resolve({ ok: a.status >= 200 && a.status < 300, status: a.status, json: () => (a.body === undefined ? Promise.reject(new Error("none")) : Promise.resolve(a.body)) });
   };
-  const window = { NO_CONFIG: { apiBase: "http://api.test/v1", siteUrl: "http://www.test" }, addEventListener() {}, removeEventListener() {}, innerHeight: 800 };
-  const location = { search: "", pathname: "/contacts/", replace() {}, assign() {} };
+  const window = { NO_CONFIG: { apiBase: "http://api.test/v1", siteUrl: "http://www.test" }, addEventListener() {}, removeEventListener() {}, innerHeight: 800, history: { replaceState: (st, t, u) => { urls.push(u); } } };
+  if (legacy) window.NODistributors = legacy;
+  const location = { search, pathname: "/contacts/", replace() {}, assign() {} };
   const storage = { getItem: () => null, removeItem() {}, setItem() {} };
   const context = vm.createContext({ window, document: doc, location, console, URLSearchParams, Promise, setTimeout, clearTimeout, Intl, Uint8Array, Date,
     FormData, localStorage: storage, sessionStorage: storage, navigator: {}, requestAnimationFrame() {}, fetch });
@@ -73,7 +75,7 @@ function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, statu
   const buttons = (n) => n.all((x) => x.tagName === "BUTTON");
   const press = (n, label) => buttons(n).find((b) => b.textContent === label);
   void live;
-  return { doc, calls, s, $, nav, window, buttons, press,
+  return { doc, calls, urls, s, $, nav, window, buttons, press,
     list: () => calls.map((c) => c.method + " " + c.path),
     root: () => $("ct-root"), slot: () => $("ct-dialog-slot"),
     async open() { window.NOContacts.show(); await settle(); },
@@ -205,12 +207,13 @@ test("detail: choosing a contact shows it from the list row with no extra read; 
   const d = boot();
   await d.open();
   await d.click(openBtn(d, "Ana Reyes"));
-  assert.ok(!d.list().some((c) => c.startsWith("GET " + BASE + "c1")), "no detail read on select");
+  assert.ok(!d.list().includes("GET " + BASE + "c1/"), "no detail read on select");
+  assert.equal(d.list().filter((c) => c === "GET " + BASE + "c1/main-group/").length, 1, "exactly one main-group read on select");
   const det = d.$("ct-detail");
   assert.ok(det.textContent.includes("Ana Reyes") && det.textContent.includes("0917 *** 1234") && det.textContent.includes("Regulars"));
   assert.equal(byClass(d, "ct-app")[0].getAttribute("data-pane"), "detail");
   await d.click(d.press(det, "Edit"));
-  assert.ok(d.list().includes("GET " + BASE + "c1/"));
+  assert.equal(d.list().filter((c) => c === "GET " + BASE + "c1/").length, 1);
   assert.equal(d.$("ct-mobile").value, "09171234567");
   assert.equal(d.slot().children.length, 0, "edits in place, not in a dialog");
   const boxes = det.all((n) => n.tagName === "INPUT" && n.getAttribute("type") === "checkbox");
@@ -512,4 +515,363 @@ test("INBOX-FIX-9 F6: on a phone the groups pane is one continuous card (no tint
   await d.click(byClass(d, "ct-side-btn")[0]);
   assert.equal(app.getAttribute("data-pane"), "list");
   assert.equal(tops.length, 2);
+});
+
+/* ---------- BUILT-IN GROUPS (z8uq9mn889, AUTO-GROUPS-BUILTIN) ---------- */
+
+const BG = [
+  { id: "b1", name: "Members", count: 7, builtin: true },
+  { id: "b2", name: "Distributors", count: 3, builtin: true },
+  { id: "b3", name: "Executive Directors", count: 2, builtin: true },
+  { id: "b4", name: "Diamond EDs", count: 1, builtin: true },
+  { id: "g1", name: "Regulars", count: 2, builtin: false },
+  { id: "g2", name: "VIP", count: 0, builtin: false },
+];
+const BROWS = [row("c1", "Ana", "Reyes", "0917 *** 1234", [{ id: "g1", name: "Regulars" }, { id: "b2", name: "Distributors" }])];
+const sideLis = (d) => d.$("ct-side").all((n) => n.tagName === "LI");
+const sideKind = (li) => (li.classList.contains("ct-side-label") ? "#" + li.textContent : li.all((n) => n.classList.contains("ct-side-name"))[0].textContent);
+const noDots = (d) => assert.ok(!d.buttons(d.root()).some((b) => b.textContent === "\u2026" || /^Options for/.test(b.getAttribute("aria-label") || "")), "no ... button on any group row");
+
+test("builtin groups: switch off (no builtin key) is as before: no labels, no divider, no menu, no note", async () => {
+  const d = boot();
+  await d.open();
+  noDots(d);
+  assert.equal(d.$("ct-side").all((n) => n.classList.contains("ct-side-divider") || n.classList.contains("ct-side-label")).length, 0);
+  assert.ok(!/Membership Type|My Groups/.test(d.root().textContent));
+  assert.ok(!d.root().textContent.includes("Auto-fill"));
+  await d.click(sideBtn(d, "Regulars"));
+  assert.ok(!d.$("ct-plus").hidden);
+  assert.ok(d.press(d.$("ct-side-foot"), "Rename") && d.press(d.$("ct-side-foot"), "Delete"));
+});
+
+test("builtin groups: All Contacts, Membership Type, the four in funnel order, My Groups, then the owner's own; the divider is gone", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  await d.open();
+  assert.deepEqual(sideLis(d).map(sideKind), ["All Contacts", "#Membership Type", "Members", "Distributors", "Executive Directors", "Diamond EDs", "#My Groups", "Regulars", "VIP"]);
+  assert.equal(d.$("ct-side").all((n) => n.classList.contains("ct-side-divider") || n.getAttribute("role") === "separator").length, 0);
+  const foot = d.$("ct-side-foot").children[0];
+  assert.equal(foot.textContent, "New group");
+});
+
+test("section labels: plain text, not a button or link, not tabbable, not hidden from screen readers", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  await d.open();
+  const labels = d.$("ct-side").all((n) => n.classList.contains("ct-side-label"));
+  assert.deepEqual(labels.map((n) => n.textContent), ["Membership Type", "My Groups"]);
+  for (const n of labels) {
+    assert.ok(!["BUTTON", "A", "INPUT"].includes(n.tagName) && n.getAttribute("tabindex") === null);
+    assert.equal(n.getAttribute("role"), "presentation");
+    assert.notEqual(n.getAttribute("aria-hidden"), "true");
+    assert.equal(n.all((x) => ["BUTTON", "A"].includes(x.tagName)).length, 0);
+  }
+  const rule = CSS.split("\n").find((l) => /\.ct-side-label \{/.test(l));
+  assert.ok(/font-size: 12px/.test(rule) && /font-weight: 600/.test(rule) && /color: var\(--meta\)/.test(rule), "small, semi-bold, muted");
+});
+
+test("builtin groups: the API order is kept but built-ins are always put first", async () => {
+  const mixed = [BG[4], BG[1], BG[0], BG[5], BG[2], BG[3]];
+  const d = boot({ groups: mixed, rows: BROWS });
+  await d.open();
+  assert.deepEqual(sideLis(d).map(sideKind), ["All Contacts", "#Membership Type", "Distributors", "Members", "Executive Directors", "Diamond EDs", "#My Groups", "Regulars", "VIP"]);
+});
+
+test("builtin groups: only built-ins and no owner groups still shows My Groups, with New group under it", async () => {
+  const d = boot({ groups: BG.slice(0, 4), rows: BROWS });
+  await d.open();
+  assert.deepEqual(sideLis(d).map(sideKind), ["All Contacts", "#Membership Type", "Members", "Distributors", "Executive Directors", "Diamond EDs", "#My Groups"]);
+  assert.ok(d.press(d.$("ct-side-foot"), "New group"));
+});
+
+test("builtin groups: a built-in shows name and count only; no group row has a ... menu", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  await d.open();
+  noDots(d);
+  for (const name of ["Members", "Distributors", "Executive Directors", "Diamond EDs"]) {
+    const b = sideBtn(d, name);
+    assert.deepEqual(b.children.map((x) => x.classList.contains("ct-side-name") || x.classList.contains("ct-side-count")), [true, true]);
+  }
+  assert.equal(byClass(d, "chip").length, 0);
+  assert.deepEqual(sideBtn(d, "Members").children.map((x) => x.textContent), ["Members", "7"]);
+  assert.equal(d.$("ct-side").all((n) => n.tagName === "BUTTON").length, 7, "All Contacts, four built-ins, two own groups: nothing else is a button");
+});
+
+test("own groups: Rename and Delete sit under New group, act on the selected own group, and are hidden for All Contacts and built-ins", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  await d.open();
+  const here = () => [!!d.press(d.$("ct-side-foot"), "Rename"), !!d.press(d.$("ct-side-foot"), "Delete")];
+  assert.deepEqual(here(), [false, false], "All Contacts");
+  for (const name of ["Members", "Distributors", "Executive Directors", "Diamond EDs"]) { await d.click(sideBtn(d, name)); assert.deepEqual(here(), [false, false], name); }
+  await d.click(sideBtn(d, "Regulars"));
+  assert.deepEqual(here(), [true, true]);
+  assert.equal(d.press(d.$("ct-side-foot"), "Rename").getAttribute("aria-label"), "Rename Regulars");
+  await d.click(d.press(d.$("ct-side-foot"), "Rename"));
+  assert.ok(d.slot().textContent.includes("Rename"));
+  await d.click(d.press(d.slot(), "Cancel"));
+  await d.click(d.press(d.$("ct-side-foot"), "Delete"));
+  assert.ok(d.slot().textContent.includes("Regulars"));
+  await d.click(d.press(d.slot(), "Cancel"));
+  await d.click(sideBtn(d, "All Contacts"));
+  assert.deepEqual(here(), [false, false]);
+});
+
+test("builtin groups: no Auto-fill text anywhere in the rendered page, even on a built-in's page and the edit sheet", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567" };
+  await d.open();
+  await d.click(sideBtn(d, "Members"));
+  assert.ok(!/auto-?fill|turn off/i.test(d.root().textContent));
+  await d.click(openBtn(d, "Ana Reyes"));
+  await d.click(d.press(d.$("ct-detail"), "Edit"));
+  assert.ok(!/auto/i.test(d.$("ct-detail").textContent));
+  assert.ok(!/auto-?fill/i.test(read("contacts.js").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")), "no Auto-fill string left in the script");
+});
+
+test("builtin groups: a built-in's page has no heading and no note, no add button, no Rename or Delete", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  await d.open();
+  const plus = d.$("ct-plus");
+  await d.click(sideBtn(d, "Regulars"));
+  assert.ok(!plus.hidden, "an owner group is as before");
+  assert.ok(d.press(d.$("ct-side-foot"), "Rename") && d.press(d.$("ct-side-foot"), "Delete"));
+  await d.click(sideBtn(d, "Distributors"));
+  assert.equal(d.$("ct-gbar"), null);
+  assert.ok(!/Fills itself/.test(d.root().textContent) && !d.root().all((n) => /^H[1-6]$/.test(n.tagName) && n.textContent === "Distributors").length, "no group heading or note");
+  assert.ok(plus.hidden, "Add is hidden");
+  assert.ok(!d.press(d.$("ct-side-foot"), "Rename") && !d.press(d.$("ct-side-foot"), "Delete"));
+  assert.ok(!d.calls.some((c) => c.method === "DELETE" || c.method === "PATCH"));
+  await d.click(sideBtn(d, "All Contacts"));
+  assert.ok(!plus.hidden);
+});
+
+test("builtin groups: no hand-add or upload into a built-in group", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  await d.open();
+  await d.click(d.$("ct-plus"));
+  assert.deepEqual(d.$("ct-agroup").children.map((o) => o.textContent), ["No group", "Regulars", "VIP"]);
+  await d.click(d.press(d.slot(), "Cancel"));
+  await d.click(d.root().all((n) => n.getAttribute("data-tab") === "upload")[0]);
+  assert.deepEqual(d.$("ct-ugroup").children.map((o) => o.textContent), ["No group", "Regulars", "VIP"]);
+});
+
+test("builtin groups: the edit sheet has no checkbox for a built-in, and keeps its membership in the save", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567" };
+  await d.open();
+  await d.click(openBtn(d, "Ana Reyes"));
+  await d.click(d.press(d.$("ct-detail"), "Edit"));
+  const det = d.$("ct-detail");
+  const boxes = det.all((n) => n.tagName === "INPUT" && n.getAttribute("type") === "checkbox");
+  assert.equal(boxes.length, 2, "only the owner's groups have a checkbox");
+  assert.equal(det.all((n) => n.classList.contains("ct-locked")).length, 0, "no main-group block for a contact with none");
+  boxes[0].checked = false;
+  await d.click(d.press(det, "Save contact"));
+  assert.deepEqual(d.calls.find((c) => c.method === "PATCH" && c.path === BASE + "c1/").body, { groups: ["b2"] }, "the built-in group stays in the list sent");
+});
+
+test("builtin groups: an auto_group 400 shows the API's message on edit, add and delete of a contact", async () => {
+  const msg = "Distributors fills itself from your Santé members. You can't add or remove people here.";
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567" };
+  d.s.patch = err(400, "auto_group", msg);
+  d.s.post = d.s.patch; d.s.del = { status: 400, body: { error: "auto_group", message: "This person is one of your Santé members, so the contact can't be deleted here." } };
+  await d.open();
+  await d.click(openBtn(d, "Ana Reyes"));
+  await d.click(d.press(d.$("ct-detail"), "Edit"));
+  d.$("ct-last").value = "Santos";
+  await d.click(d.press(d.$("ct-detail"), "Save contact"));
+  assert.ok(d.$("ct-detail").textContent.includes(msg));
+  await d.click(d.press(d.$("ct-detail"), "Cancel"));
+  await d.click(d.buttons(d.$("ct-detail")).find((b) => b.getAttribute("aria-label") === "Delete Ana Reyes"));
+  await d.click(d.press(d.slot(), "Delete contact"));
+  assert.ok(d.slot().textContent.includes("can't be deleted here"));
+  await d.click(d.press(d.slot(), "Cancel"));
+  await d.click(d.$("ct-plus"));
+  d.$("ct-first").value = "Lito"; d.$("ct-mobile").value = "0917 111 2222";
+  await d.click(d.press(d.slot(), "Add contact"));
+  assert.ok(d.slot().textContent.includes(msg));
+});
+
+test("builtin groups: pure helpers, the phone layout (44px taps, no sideways scroll) and the look rules", () => {
+  const U = boot().window.NOContacts.util;
+  assert.equal(U.builtin({ builtin: true }), true);
+  assert.equal(U.builtin({ builtin: false }), false);
+  assert.equal(U.builtin({}), false);
+  assert.equal(U.builtinKnown([{ id: 1 }]), false);
+  assert.equal(U.builtinKnown([{ id: 1, builtin: false }]), true);
+  assert.deepEqual(J(U.ordered([{ id: "a" }, { id: "b", builtin: true }, { id: "c", builtin: true }]).map((g) => g.id)), ["b", "c", "a"]);
+  assert.equal(U.autoCode({ data: { error: "auto_group" } }), "auto_group");
+  assert.equal(U.autoCode({ data: { code: "auto_group" } }), "auto_group");
+  assert.ok(/max-width: 899\.98px\) \{[^}]*\.ct-side-btn \{ min-height: 44px; \}/.test(CSS), "phone: group rows are 44px taps");
+  assert.ok(!/ct-more|ct-menu|ct-side-divider|ct-gbar/.test(CSS) && !/openMenu|ct-more|ct-side-divider/.test(read("contacts.js")));
+  assert.ok(!/ct-auto|ct-side-main/.test(CSS) && !/ct-auto|Auto-fill/.test(read("contacts.js")));
+  assert.ok(/\.ct-overlay\.ct-sheet \{[^}]*place-items: end stretch/.test(CSS) && /\.ct-overlay\.ct-sheet \.ct-dialog \{[^}]*border-radius: 16px 16px 0 0/.test(CSS));
+  assert.ok(!/#d4af37|var\(--focus\)/i.test(CSS) && !/overflow-x:\s*(scroll|auto)/.test(CSS));
+  const rules = CSS.split("\n").filter((l) => /\{/.test(l) && !/^\s*(\/\*|@)/.test(l));
+  for (const l of rules) assert.ok(/^\s*(body\.dash-app )?:is\(#view-contacts, #ct-dialog-slot\)|^@media[^{]*\{ :is\(#view-contacts, #ct-dialog-slot\)/.test(l), l.slice(0, 80));
+});
+
+/* ---- Legacy Distributor tab (z8uq9mn889) ---- */
+const legacyMod = (ok = true) => { const m = { mounts: [], unmounts: 0, ctx: null, mount(el, ctx) { m.mounts.push(el); m.ctx = ctx; el.appendChild(el.ownerDocument ? el.ownerDocument.createElement("p") : { }); }, unmount() { m.unmounts++; }, available: (ctx) => { m.availCtx = ctx; return Promise.resolve(ok); } }; return m; };
+const tabNames = (d) => d.root().children[0].children[0].children.map((b) => b.textContent);
+
+test("tabs: Contacts, Legacy Distributor, Upload CSV in that order when the module says it is available", async () => {
+  const mod = legacyMod(true);
+  const d = boot({ legacy: mod });
+  await d.open();
+  assert.deepEqual(tabNames(d), ["Contacts", "Legacy Distributor", "Upload CSV"]);
+  assert.equal(mod.availCtx.site, SITE);
+  assert.ok(mod.availCtx.D);
+});
+
+test("tabs: no Legacy Distributor tab when the module is absent or not available, and ?tab=legacy falls back to the list", async () => {
+  for (const legacy of [null, legacyMod(false), { mount() {}, unmount() {} }, { available() { throw new Error("x"); }, mount() {} }, { available: () => Promise.reject(new Error("x")), mount() {} }]) {
+    const d = boot({ legacy, search: "?tab=legacy" });
+    await d.open();
+    assert.deepEqual(tabNames(d), ["Contacts", "Upload CSV"]);
+    assert.deepEqual(d.root().children[0].children[0].children.map((b) => b.classList.contains("is-on")), [true, false]);
+  }
+});
+
+test("tabs: ?tab=legacy opens that tab and mounts the module with the site; ?tab=upload opens Upload CSV", async () => {
+  const mod = legacyMod(true);
+  const d = boot({ legacy: mod, search: "?tab=legacy" });
+  await d.open();
+  assert.equal(mod.mounts.length, 1);
+  assert.equal(mod.mounts[0], d.$("ct-panel"));
+  assert.equal(mod.ctx.site, SITE);
+  assert.deepEqual(d.root().children[0].children[0].children.map((b) => b.classList.contains("is-on")), [false, true, false]);
+  const up = boot({ search: "?tab=upload" });
+  await up.open();
+  assert.deepEqual(up.root().children[0].children[0].children.map((b) => b.classList.contains("is-on")), [false, true]);
+});
+
+test("tabs: switching keeps ?tab= in the URL (none for the list), and leaving the legacy tab or the page unmounts it", async () => {
+  const mod = legacyMod(true);
+  const d = boot({ legacy: mod });
+  await d.open();
+  const tabs = () => d.root().children[0].children[0].children;
+  await d.click(tabs()[1]);
+  assert.equal(mod.mounts.length, 1);
+  assert.equal(d.urls.at(-1), "/contacts/?tab=legacy");
+  await d.click(tabs()[2]);
+  assert.equal(mod.unmounts, 1);
+  assert.equal(d.urls.at(-1), "/contacts/?tab=upload");
+  await d.click(tabs()[0]);
+  assert.equal(d.urls.at(-1), "/contacts/");
+  await d.click(tabs()[1]);
+  d.window.NOContacts.hide();
+  assert.equal(mod.unmounts, 2);
+});
+
+/* ---- Main group on the contact (MAIN-GROUP-IN-EDIT, z8uq9mn888) ---- */
+const MG_GROUPS = [
+  ["Members", [["member", "Member"]]],
+  ["Distributors", [["distributor", "Distributor"], ["director", "Director"], ["senior_director", "Senior Director"]]],
+  ["Executive Directors", [["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"]]],
+  ["Diamond EDs", [["diamond_ed", "Diamond ED"]]],
+];
+const mainBlock = (choice, label, group) => ({ editable: true, choice, choice_label: label, group, choices: MG_GROUPS.map(([g, o]) => ({ group: g, options: o.map(([code, l]) => ({ code, label: l })) })) });
+const optTexts = (sel) => sel.children.map((o) => o.textContent);
+const editOf = async (d) => { await d.open(); await d.click(openBtn(d, "Ana Reyes")); await d.click(d.press(d.$("ct-detail"), "Edit")); return d.$("ct-detail"); };
+
+test("main group: the detail shows a plain read-only line, no Santé rank and no Change control; a plain contact shows nothing", async () => {
+  const d = boot();
+  d.s.detail = { ...ROWS[0], mobile: "09171234567", main_group: mainBlock("director", "Director", "Distributors") };
+  await d.open();
+  await d.click(openBtn(d, "Ana Reyes"));
+  const det = d.$("ct-detail");
+  assert.ok(det.textContent.includes("Main group") && det.textContent.includes("Distributors \u00b7 Director"));
+  assert.ok(!det.textContent.includes("Santé rank") && !d.press(det, "Change"));
+  assert.ok(!d.calls.some((c) => c.path.endsWith("/rank/")));
+  const m = boot();
+  m.s.detail = { ...ROWS[0], mobile: "09171234567", main_group: mainBlock("member", "Member", "Members") };
+  await m.open(); await m.click(openBtn(m, "Ana Reyes"));
+  assert.ok(m.$("ct-detail").textContent.includes("Main group") && m.$("ct-detail").textContent.includes("Members") && !m.$("ct-detail").textContent.includes("\u00b7"));
+  const none = boot();
+  none.s.detail = { ...ROWS[0], mobile: "09171234567", main_group: null };
+  await none.open(); await none.click(openBtn(none, "Ana Reyes"));
+  assert.ok(!none.$("ct-detail").textContent.includes("Main group"));
+});
+
+test("main group: the edit sheet has a Main group house dropdown with the eight choices under four headings", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567", main_group: mainBlock("gold_ed", "Gold ED", "Executive Directors") };
+  const det = await editOf(d);
+  const sel = d.$("ct-main");
+  assert.ok(det.all((n) => n.classList.contains("ct-combo")).length, "the house combo, not a bare native select");
+  const real = sel.children.filter((o) => !o.getAttribute("data-heading"));
+  assert.deepEqual(real.map((o) => o.value), ["member", "distributor", "director", "senior_director", "executive_director", "gold_ed", "platinum_ed", "diamond_ed"]);
+  assert.deepEqual(sel.children.filter((o) => o.getAttribute("data-heading")).map((o) => o.textContent), ["Members", "Distributors", "Executive Directors", "Diamond EDs"]);
+  assert.deepEqual(optTexts(sel), ["Members", "Member", "Distributors", "Distributor", "Director", "Senior Director", "Executive Directors", "Executive Director", "Gold ED", "Platinum ED", "Diamond EDs", "Diamond ED"]);
+  assert.equal(sel.value, "gold_ed");
+  assert.equal(det.all((n) => n.classList.contains("ct-locked")).length, 0, "the locked built-in chip is gone");
+  assert.ok(!d.press(det, "Change"));
+});
+
+test("main group: the pick is saved by Save contact in the same PATCH; an unchanged pick sends nothing", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567", main_group: mainBlock("director", "Director", "Distributors") };
+  const det = await editOf(d);
+  d.$("ct-last").value = "Santos";
+  d.$("ct-main").value = "platinum_ed";
+  await d.click(d.press(det, "Save contact"));
+  const patches = d.calls.filter((c) => c.method === "PATCH");
+  assert.equal(patches.length, 1);
+  assert.deepEqual(patches[0].body, { last_name: "Santos", main_group: "platinum_ed" });
+  const same = boot({ groups: BG, rows: BROWS });
+  same.s.detail = { ...BROWS[0], mobile: "09171234567", main_group: mainBlock("director", "Director", "Distributors") };
+  const det2 = await editOf(same);
+  await same.click(same.press(det2, "Save contact"));
+  assert.equal(same.calls.filter((c) => c.method === "PATCH").length, 0);
+});
+
+test("main group: ticking or unticking an own group never touches the main group", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567", main_group: mainBlock("director", "Director", "Distributors") };
+  const det = await editOf(d);
+  const boxes = det.all((n) => n.tagName === "INPUT" && n.getAttribute("type") === "checkbox");
+  boxes[0].checked = false; boxes[1].checked = true;
+  assert.equal(d.$("ct-main").value, "director");
+  await d.click(d.press(det, "Save contact"));
+  const body = d.calls.find((c) => c.method === "PATCH").body;
+  assert.ok(!("main_group" in body), "no main_group in the body");
+  assert.deepEqual(body.groups.slice().sort(), ["b2", "g2"], "the built-in membership is kept, not changed");
+});
+
+test("main group: a pack-only member shows a plain locked chip and a small note, no dropdown; no block shows nothing", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567", main_group: { editable: false, choice: "member", choice_label: "Member", group: "Members", note: "Becomes a distributor by claiming from the Legacy list" } };
+  const det = await editOf(d);
+  assert.equal(d.$("ct-main"), null);
+  const chip = det.all((n) => n.getAttribute("data-locked") === "main")[0];
+  assert.equal(chip.textContent, "Members");
+  const note = det.all((n) => n.classList.contains("ct-main-note"))[0];
+  assert.equal(note.textContent, "Becomes a distributor by claiming from the Legacy list");
+  assert.ok(!/^H[1-6]$/.test(note.tagName));
+  await d.click(d.press(det, "Save contact"));
+  assert.equal(d.calls.filter((c) => c.method === "PATCH").length, 0);
+  const n = boot({ groups: BG, rows: BROWS });
+  n.s.detail = { ...BROWS[0], mobile: "09171234567", main_group: null };
+  const det2 = await editOf(n);
+  assert.ok(!det2.textContent.includes("Main group") && n.$("ct-main") === null);
+});
+
+test("main group: an API error shows its message and keeps the form", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567", main_group: mainBlock("director", "Director", "Distributors") };
+  d.s.patch = err(400, "invalid_request", "Choose one of the listed groups.", { main_group: ["Choose one of the listed groups."] });
+  const det = await editOf(d);
+  d.$("ct-main").value = "gold_ed";
+  await d.click(d.press(det, "Save contact"));
+  assert.ok(d.$("ct-detail").textContent.includes("Choose one of the listed groups."));
+  assert.ok(d.press(d.$("ct-detail"), "Save contact"));
+});
+
+test("main group: the helper line and the phone rules (44px combo, headings muted, no sideways scroll)", () => {
+  const U = boot().window.NOContacts.util;
+  assert.equal(U.mainLine({ group: "Members", choice_label: "Member" }), "Members");
+  assert.equal(U.mainLine({ group: "Distributors", choice_label: "Distributor" }), "Distributors \u00b7 Distributor");
+  assert.equal(U.mainLine({ group: "Diamond EDs", choice_label: "Diamond ED" }), "Diamond EDs");
+  assert.ok(/\.ct-combo-head \{[^}]*var\(--meta\)/.test(CSS) && /\.ct-combo-box \{[^}]*min-height: 44px/.test(CSS));
+  assert.ok(/\.ct-main-line \{[^}]*overflow-wrap: anywhere/.test(CSS));
 });

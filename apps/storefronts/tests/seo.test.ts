@@ -227,3 +227,45 @@ test("the Live4More share image is a 1200x630 JPEG under 300 KB", () => {
   }
   assert.deepEqual([w, h], [1200, 630]);
 });
+
+const UPGRADE = "../src/app/funnel/upgrade-sale/route.ts";
+
+test("the Upgrade Sale page carries its own share tags on every host, stays noindex, and adds no canonical, description or JSON-LD (ClickUp z8uq9mpjx8)", async () => {
+  const own = `/assets/sante/img/upgrade-sale-share-1200x630.jpg?v=${assetVersions()["img/upgrade-sale-share-1200x630.jpg"]}`;
+  for (const host of ["shop.example.test", "live4moreonline.store", "live4more.storefronts.negosyonline.com"]) {
+    const response = await call(UPGRADE, "/funnel/upgrade-sale/?utm_source=x&fbclid=y", host, FILLED);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-robots-tag"), "noindex");
+    const page = await response.text();
+    const meta = (key: string) => tag(page, new RegExp(`<meta ${key} content="([^"]*)"`));
+    assert.equal(meta('property="og:type"'), "website");
+    assert.equal(meta('property="og:title"'), "Santé Business Upgrade Sale");
+    assert.equal(meta('property="og:url"'), `https://${host}/funnel/upgrade-sale/`);
+    for (const key of ['property="og:image"', 'name="twitter:image"']) assert.equal(meta(key), `https://${host}${own}`, `${host} ${key}`);
+    assert.equal(meta('property="og:image:width"'), "1200");
+    assert.equal(meta('property="og:image:height"'), "630");
+    assert.equal(meta('property="og:image:type"'), "image/jpeg");
+    for (const key of ['property="og:image:alt"', 'name="twitter:image:alt"']) assert.equal(meta(key), "Santé Business Upgrade Sale");
+    assert.equal(meta('name="twitter:card"'), "summary_large_image");
+    assert.equal(meta('name="twitter:title"'), "Santé Business Upgrade Sale");
+    assert.match(page, /<meta name="robots" content="[^"]*noindex/);
+    assert.doesNotMatch(page, /rel="canonical"|name="description"|application\/ld\+json|og:description|twitter:description/);
+  }
+});
+
+test("the Upgrade Sale share image is a 1200x630 JPEG under 300 KB, and the home and landing share images are unchanged", () => {
+  const dir = path.join(import.meta.dirname, "..", "public", "assets", "sante", "img");
+  const bytes = readFileSync(path.join(dir, "upgrade-sale-share-1200x630.jpg"));
+  assert.ok(bytes.length < 300 * 1024);
+  assert.equal(bytes[0], 0xff);
+  assert.equal(bytes[1], 0xd8);
+  let i = 2, w = 0, h = 0;
+  while (i < bytes.length) {
+    const marker = bytes[i + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) { h = bytes.readUInt16BE(i + 5); w = bytes.readUInt16BE(i + 7); break; }
+    i += 2 + bytes.readUInt16BE(i + 2);
+  }
+  assert.deepEqual([w, h], [1200, 630]);
+  assert.equal(assetVersions()["img/sante-share-1200x630.jpg"], "d576a824");
+  assert.equal(assetVersions()["img/live4more-share-1200x630.jpg"], "6bbeb550");
+});

@@ -15,6 +15,7 @@
   var D = window.NODash;
   var SMS = window.NOInboxSms; /* inbox-sms.js loads before this file; without it there is no Text (SMS) channel */
   var SCHED = window.NOInboxSchedule; /* inbox-schedule.js loads before this file too; without it there is no "Schedule SMS" tab */
+  var M = window.NOInboxMoved; /* inbox-moved.js loads before this file: the "Moved to your Santé Dashboard" card of a Santé site (ClickUp z8uq9mpu7f) */
   var BULK = window.NOInboxBulk; /* inbox-bulk.js loads before this file; without it there is no "Bulk SMS" button */
   var TZ = "Asia/Manila", MAX = 2000;
   var token = 0, tload = 0;
@@ -497,7 +498,7 @@
 
   /* ---------- the unread badge on the Inbox nav links (INBOX-UI U5) ----------
      Inbox reads carry unread_total; on every other view GET .../inquiries/unread/ is read every 60 s while the tab is visible. */
-  var NB = { site: null, t: null, n: 0, seq: 0, cn: 0, cm: 0, cmOff: false, sms: 0, sOn: false, st: null, sseq: 0 }; /* cn: unread conversations, cm: unread comments; the badge is their sum */
+  var NB = { sante: false, site: null, t: null, n: 0, seq: 0, cn: 0, cm: 0, cmOff: false, sms: 0, sOn: false, st: null, sseq: 0 }; /* cn: unread conversations, cm: unread comments; the badge is their sum */
   function badgeFree() { return !S || S.mode === "sms"; } /* the SMS Marketing page does not carry the Inbox's own list, so the Inbox count keeps being read there */
   function setBadge(n) {
     if (typeof n !== "number" || !isFinite(n) || n < 0) return;
@@ -582,13 +583,18 @@
       mode: MODE, tab: "", setOn: "", bulkTab: null, schedTab: null, q: "", qText: "", qTimer: null, status: "open", unread: "", answered: "", pool: [], cmNext: null, more: { conv: false, cm: false }, ex: { conv: false, cm: false } };
   }
   function reveal(on) {
-    Array.prototype.forEach.call(document.querySelectorAll("[data-inbox-nav]"), function (n) { n.hidden = !on; });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-inbox-nav]"), function (n) { n.hidden = !on || NB.sante; }); /* a Santé site's Inbox is in the Santé Dashboard (z8uq9mpu7f): the menu stays hidden */
     if (!on) revealSms(false);
   }
   /* The SMS Marketing links show only while the Inbox is open AND the API says sms_available (the same gate the New SMS button had). */
   function revealSms(on) {
     Array.prototype.forEach.call(document.querySelectorAll("[data-sms-nav]"), function (n) { n.hidden = !on; });
     NB.sOn = !!on; if (!on) smsStop();
+  }
+  /* The chosen site when it is a Santé site (its Inbox moved to the Santé Dashboard), else null. */
+  function santeOf(sites, id) {
+    var site = sites.filter(function (s) { return s && s.id === id; })[0];
+    return M && M.isSante(site) ? site : null;
   }
   function withSite(then, mine) {
     if (S.site) { then(); return; }
@@ -597,6 +603,7 @@
       var sites = res.ok ? D.sitesOf(res) : [];
       if (!sites.length) { S.state = "failed"; S.fail = { kind: res.ok ? "gone" : "down" }; redraw(); return; }
       S.site = D.siteFromQuery(sites.map(function (s) { return s.id; })); NB.site = NB.site || S.site;
+      S.sante = santeOf(sites, S.site); NB.sante = !!S.sante;
       then();
     });
   }
@@ -608,6 +615,7 @@
       var sites = res.ok ? D.sitesOf(res) : [];
       if (!sites.length) return;
       var site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
+      NB.sante = !!santeOf(sites, site);
       D.call("GET", "/sites/" + site + "/inquiries/channels/", null, true).then(function (r) { if (r.ok) { reveal(true); revealSms(!!SMS && SMS.util.available(r.data)); NB.site = site; badgeRead(); smsRead(); } });
     });
   }
@@ -665,6 +673,9 @@
     closeCompose(); if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; } if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
     if (S.sel) { S.sel = null; S.thread = null; S.tstate = ""; tload++; if (window.NOInboxComments) window.NOInboxComments.deselect(); }
     if (next !== "settings") stopSettings();
+    if (S.sante && S.mode !== "sms") { /* a Santé site: the list tab is the "Moved" card, Settings is the dash's */
+      if (next === "") { S.state = "failed"; S.fail = { kind: "moved" }; } else if (S.fail && S.fail.kind === "moved") { S.fail = null; S.state = "empty"; }
+    }
     fixedSync();
     if (document.body && document.body.classList) document.body.classList.remove("ib-thread");
     if (byId("ib-wrap")) drawBody();
@@ -746,6 +757,7 @@
     var mine = ++token;
     if (!refresh) { S.listTop = 0; S.state = "loading"; S.items = []; S.pool = []; S.stNext = null; S.cmNext = null; redraw(); }
     withSite(function () {
+      if (S.sante && S.mode !== "sms" && S.tab === "") { S.state = "failed"; S.fail = { kind: "moved" }; redraw(); return; } /* a Santé site: the card, no read (z8uq9mpu7f) */
       if (S.tab === "bulk" && !S.bulkTab) mountBulk(); /* a deep link to /sms/bulk/: the site is known now */
       if (S.tab === "schedule" && !S.schedTab) mountSchedule();
       streamOpen();
@@ -900,7 +912,7 @@
   var P = { epoch: 0, thread: { t: null, fails: 0, busy: false }, list: { t: null, fails: 0, busy: false } };
   function sigOf(x) { try { return JSON.stringify(x); } catch (e) { return ""; } }
   function tabHidden() { return !!document.hidden || document.visibilityState === "hidden"; }
-  function pollOn() { return !!S && !tabHidden(); }
+  function pollOn() { return !!S && !(S.fail && S.fail.kind === "moved") && !tabHidden(); }
   function pollClear(kind) { var p = P[kind]; if (p.t !== null) { clearTimeout(p.t); p.t = null; } }
   function pollArm(kind) {
     var p = P[kind]; pollClear(kind);
@@ -1142,7 +1154,7 @@
   }
   function singlePane() {
     var f = S.fail;
-    return S.state === "failed" && !!f && (f.kind === "gone" || f.kind === "limited");
+    return S.state === "failed" && !!f && (f.kind === "gone" || f.kind === "limited" || f.kind === "moved");
   }
   /* After a list read: redraw only the list when the two panes are up, the whole body when the layout changes. */
   function redraw() { if (byId("ib-listbody") && !singlePane()) drawList(); else drawBody(); }
@@ -1163,6 +1175,7 @@
     clear(wrap);
     var f = S.fail;
     if (singlePane()) {
+      if (f.kind === "moved") { if (M && S.sante) wrap.appendChild(M.card(S.sante)); return; } /* the Inbox is in the Santé Dashboard */
       var one = pane(pageName(S.mode), ""), pb = h("div", "ib-pane-head"); pb.appendChild(h("h2", "ib-h", "Conversations"));
       add(one, pb);
       if (f.kind === "gone") one.appendChild(stateBox(S.mode === "sms" ? ICON.sms : ICON.chat, S.mode === "sms" ? "SMS Marketing is not available yet" : "The inbox is not available yet", "It is not open for this site right now. Nothing is wrong with your account."));
@@ -1322,6 +1335,7 @@
   function visibleTabs() {
     return pageTabs(S.mode).filter(function (t) {
       if (t[0] === "schedule" && !SCHED) return false;
+      if (S.sante && S.mode !== "sms" && t[0] !== "settings") return false; /* a Santé site: Settings is the only tab left here */
       return (t[0] !== "bulk" && t[0] !== "schedule") || (!!BULK && (S.bulk ? S.bulk.available === true : S.tab === t[0] && S.bulk === undefined));
     });
   }
@@ -1365,7 +1379,7 @@
   /* A tab was chosen: the filter changes at once when the same sources serve it; FB Comments reads only comments, the other channels only
      conversations, All both, so a change between those asks the APIs again (applyQuery puts the tab back when that read fails). */
   function setChannel(v) {
-    if (!S || v === S.filter) return;
+    if (!S || v === S.filter || (S.fail && S.fail.kind === "moved")) return;
     var a = sourcesFor(S.filter, S.status, MODE), b = sourcesFor(v, S.status, MODE), live = !NB.cmOff && !!window.NOInboxComments; /* no comments to read: nothing to ask again */
     if (a.conv === b.conv && (a.cm === b.cm || !live)) { S.filter = v; S.listTop = 0; fillList(byId("ib-listbody")); syncTabs(); return; }
     applyQuery({ q: S.q, status: S.status, unread: S.unread, answered: S.answered, filter: v }, null, "");

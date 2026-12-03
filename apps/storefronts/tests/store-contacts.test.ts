@@ -1,0 +1,210 @@
+/* The store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus): the proxy allow-list (every route the ported dash script calls, mapped to the
+   contract's POST paths: PATCH and DELETE become .../update/ and .../delete/, create becomes .../add/), bodies, the page's gate, the Partnership tab, and the
+   script file's rules (no native select, the shim only). Django is faked. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import type { Dash } from "../src/lib/dashboard-flow.ts";
+import { ownerApi, storeContactsPage } from "../src/lib/owner-flow.ts";
+import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
+import { CONTACTS_SCRIPTS, CONTACTS_STYLES, STORE_CONTACTS_PATH } from "../src/views/sante/owner.ts";
+import { NO_FILTERS } from "../src/views/sante/media.ts";
+import { EMPTY_HUB } from "../src/views/sante/partnership-config.ts";
+import { partnershipContent } from "../src/views/sante/partnership.ts";
+import { SITE } from "./site.ts";
+
+const secret = randomBytes(24).toString("hex");
+const env = { apiBase: "http://api.test", secret, hostAliases: "" } as unknown as import("../src/lib/env.ts").StorefrontEnv;
+const TOKEN = "M".repeat(43);
+const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
+
+type Reply = { status: number; body?: unknown; empty?: boolean };
+function fake(replies: Record<string, Reply[]>) {
+  const calls: { path: string; body: Record<string, unknown> }[] = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    const route = url.replace("http://api.test/storefront/v1/", "").replace(/\/(\?.*)?$/, "");
+    calls.push({ path: route, body: init.body === undefined ? {} : JSON.parse(String(init.body)) });
+    const next = (replies[route] ?? []).shift();
+    if (!next) throw new Error(`unexpected call: ${route}`);
+    if (next.empty) return Promise.resolve(new Response(null, { status: next.status }));
+    return Promise.resolve(Response.json(next.body, { status: next.status }));
+  };
+  return { calls, fetchImpl };
+}
+function dashOf(f: ReturnType<typeof fake>, url: string, init: RequestInit = {}, token = TOKEN): Dash {
+  return {
+    site: SITE, now: new Date("2026-12-03T00:00:00Z"), appUrl: "",
+    call: { request: new Request(url, init), host: "demo.negosyotest.com", visitor_ip: "", member_token: token, binding: "", env },
+    calls: { env, fetchImpl: f.fetchImpl, log: () => {} },
+  };
+}
+const api = (p: string, init: RequestInit = {}, token = TOKEN) => (f: ReturnType<typeof fake>) => ownerApi(dashOf(f, `http://www.santetest.com/dashboard/store/api/${p}`, init, token), p.split("?")[0].split("/"));
+const plan = (method: string, p: string, query: Record<string, string> = {}, body: unknown = {}): Plan | null => planOf(method, p.split("/"), query, body);
+const NOT_FOUND: Reply = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
+
+test("every route the ported dash script calls is on the allow-list and goes to the contract's path", () => {
+  const cases: [string, string, string][] = [
+    ["GET", "contacts/status", "contacts/status"],
+    ["GET", "contacts/groups", "contacts/groups"],
+    ["POST", "contacts/groups", "contacts/groups/add"],
+    ["PATCH", "contacts/groups/grp_1", "contacts/groups/grp_1/update"],
+    ["DELETE", "contacts/groups/grp_1", "contacts/groups/grp_1/delete"],
+    ["POST", "contacts/upload/check", "contacts/upload/check"],
+    ["POST", "contacts/upload/save", "contacts/upload/save"],
+    ["GET", "contacts", "contacts"],
+    ["POST", "contacts", "contacts/add"],
+    ["GET", "contacts/cont_1", "contacts/cont_1"],
+    ["PATCH", "contacts/cont_1", "contacts/cont_1/update"],
+    ["DELETE", "contacts/cont_1", "contacts/cont_1/delete"],
+    ["GET", "contacts/cont_1/main-group", "contacts/cont_1/main-group"],
+    ["GET", "members/distributors", "members/distributors"],
+    ["POST", "members/distributors", "members/distributors/add"],
+    ["POST", "members/distributors/import", "members/distributors/import"],
+  ];
+  for (const [method, p, to] of cases) assert.equal(plan(method, p)?.path, to, `${method} ${p}`);
+  assert.deepEqual(plan("POST", "contacts", {}, { first_name: "Ana", mobile: "0917", groups: ["grp_1"] })?.payload, { first_name: "Ana", mobile: "0917", groups: ["grp_1"] });
+  assert.deepEqual(plan("PATCH", "contacts/cont_1", {}, { first_name: "B", main_group: "dist" })?.payload, { first_name: "B", main_group: "dist" });
+  assert.deepEqual(plan("DELETE", "contacts/cont_1")?.payload, {});
+});
+
+test("the list query: group, q, cursor and a plain limit become fields; anything else is dropped", () => {
+  assert.deepEqual(plan("GET", "contacts", { group: "grp_1", q: "an", cursor: "abc_DEF-1", x: "1", limit: "50" })?.payload, { group: "grp_1", q: "an", cursor: "abc_DEF-1", limit: 50 });
+  assert.deepEqual(plan("GET", "contacts", { limit: "-3" })?.payload, {});
+  assert.deepEqual(plan("GET", "contacts", { limit: "9e9" })?.payload, {});
+  const q = ownerQuery(new URLSearchParams("cursor=" + "c".repeat(250) + "&q=" + "q".repeat(130)));
+  assert.equal(q.cursor?.length, 250); // a cursor may be longer than a plain value
+  assert.equal(q.q, undefined); // a search is at most 120 (the Prospect List's search box)
+});
+
+test("the Legacy Distributor list query: a known state, a search and a plain page become fields; anything else is dropped", () => {
+  assert.deepEqual(plan("GET", "members/distributors", { state: "claimed", q: "ana", page: "2", x: "1" })?.payload, { state: "claimed", q: "ana", page: 2 });
+  assert.deepEqual(plan("GET", "members/distributors", { state: "drop;", page: "0" })?.payload, {});
+  assert.deepEqual(plan("POST", "members/distributors", {}, { username: "u", mobile: "0917", rank: "director" })?.payload, { username: "u", mobile: "0917", rank: "director" });
+});
+
+test("anything else is refused: the reserved words are never an id, wrong methods, odd ids, other areas", () => {
+  const refused: [string, string][] = [
+    ["GET", "contacts/add"], ["GET", "contacts/upload"], ["PATCH", "contacts/status"], ["DELETE", "contacts/groups"], ["PATCH", "contacts/groups"], ["DELETE", "contacts/upload"],
+    ["POST", "contacts/status"], ["POST", "contacts/cont_1"], ["POST", "contacts/cont_1/update"], ["POST", "contacts/cont_1/delete"], ["POST", "contacts/groups/add"],
+    ["GET", "contacts/groups/grp_1"], ["POST", "contacts/groups/grp_1"], ["GET", "contacts/upload/check"], ["PATCH", "contacts/upload/save"], ["DELETE", "contacts"],
+    ["PATCH", "contacts"], ["GET", "contacts/cont_1/main-group/x"], ["POST", "contacts/cont_1/main-group"], ["GET", "contacts/cont 1"], ["GET", "contacts/cont.1"],
+    ["GET", "contacts/../x"], ["GET", "contacts/groups/grp_1/members"], ["GET", "sites/me/contacts"], ["GET", "contacts/status/x"], ["PUT", "contacts/cont_1"],
+    ["GET", "inquiries/contacts"], ["GET", "members"], ["PATCH", "members/distributors"], ["DELETE", "members/distributors"], ["GET", "members/distributors/import"],
+    ["POST", "members/distributors/add"], ["GET", "members/distributors/d_1"], ["POST", "members/distributors/import/x"],
+  ];
+  for (const [m, p] of refused) assert.equal(plan(m, p), null, `${m} ${p}`);
+});
+
+test("a list call: host, token and the dash's query as fields; Django's JSON comes back; the groups answer is an array", async () => {
+  const f = fake({ "member/owner/contacts": [{ status: 200, body: { results: [{ id: "cont_1" }], next: null, count: 1 } }], "member/owner/contacts/groups": [{ status: 200, body: [{ id: "grp_1", name: "A", count: 1, builtin: true }] }] });
+  const res = await api("contacts?group=grp_1&q=an")(f);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await res.json(), { results: [{ id: "cont_1" }], next: null, count: 1 });
+  assert.deepEqual(f.calls[0].body, { group: "grp_1", q: "an", host: "demo.negosyotest.com", token: TOKEN });
+  assert.deepEqual(await (await api("contacts/groups")(f)).json(), [{ id: "grp_1", name: "A", count: 1, builtin: true }]);
+});
+
+test("writes: create 201, edit and delete go to .../update/ and .../delete/, a 204 stays empty, the site and token cannot be set from the browser", async () => {
+  const f = fake({
+    "member/owner/contacts/add": [{ status: 201, body: { id: "cont_9" } }],
+    "member/owner/contacts/cont_9/update": [{ status: 200, body: { id: "cont_9" } }],
+    "member/owner/contacts/cont_9/delete": [{ status: 204, empty: true }],
+    "member/owner/contacts/groups/grp_1/delete": [{ status: 204, empty: true }],
+  });
+  const create = await api("contacts", { method: "POST", body: JSON.stringify({ first_name: "Ana", mobile: "0917", host: "evil.test", token: "x", site_id: "s" }) })(f);
+  assert.equal(create.status, 201);
+  assert.equal(f.calls[0].body.host, "demo.negosyotest.com");
+  assert.equal(f.calls[0].body.token, TOKEN);
+  assert.equal(f.calls[0].body.first_name, "Ana");
+  assert.equal((await api("contacts/cont_9", { method: "PATCH", body: JSON.stringify({ first_name: "B" }) })(f)).status, 200);
+  for (const p of ["contacts/cont_9", "contacts/groups/grp_1"]) {
+    const del = await api(p, { method: "DELETE" })(f);
+    assert.equal(del.status, 204);
+    assert.equal(await del.text(), "");
+  }
+});
+
+test("the dash's refusals reach the script as they are; an unknown or foreign id is Django's 404; a 500 is a 503", async () => {
+  for (const [status, body] of [[400, { error: { code: "invalid_request", message: "m", fields: { mobile: ["bad"] } } }], [404, NOT_FOUND.body], [409, { error: { code: "already_exists", message: "m" } }], [403, { error: { code: "billing_only", message: "m" } }]] as [number, unknown][]) {
+    const f = fake({ "member/owner/contacts/add": [{ status, body }] });
+    const res = await api("contacts", { method: "POST", body: "{}" })(f);
+    assert.equal(res.status, status);
+  }
+  assert.equal((await api("contacts/status")(fake({ "member/owner/contacts/status": [{ status: 500, body: {} }] }))).status, 503);
+});
+
+test("a CSV of 1 MB goes through; the other bodies stay under 100 KB; a signed-out browser is a 401, an unknown path never reaches Django", async () => {
+  const f = fake({ "member/owner/contacts/upload/check": [{ status: 200, body: { new: 1, already: 0, refused: [] } }], "member/owner/contacts/add": [NOT_FOUND] });
+  const csv = await api("contacts/upload/check", { method: "POST", body: JSON.stringify({ text: "a,b,0917\n".repeat(110_000) }) })(f);
+  assert.equal(csv.status, 200);
+  assert.equal((await api("contacts/upload/check", { method: "POST", body: JSON.stringify({ text: "x".repeat(1_400_000) }) })(f)).status, 413);
+  assert.equal((await api("members/distributors/import", { method: "POST", body: JSON.stringify({ text: "x".repeat(1_400_000) }) })(f)).status, 413);
+  assert.equal((await api("contacts", { method: "POST", body: JSON.stringify({ first_name: "x".repeat(120_000) }) })(f)).status, 413);
+  assert.equal((await api("contacts", {}, "")(f)).status, 401);
+  assert.equal((await api("contacts/add")(f)).status, 404);
+  assert.equal(f.calls.length, 1);
+});
+
+const ME = (store_owner: boolean) => ({ status: 200, body: { member: { id: "m1", full_name: "Ana Santos", email: "a@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true, capabilities: { sms_marketing: false, store_owner } } } });
+
+test("the page is the owner's only: a member who is not the owner, or an owner whose ping fails, gets the neutral 404", async () => {
+  const notOwner = await storeContactsPage(dashOf(fake({ "member/me": [ME(false)] }), "http://www.santetest.com/dashboard/partnership/store-contacts/"));
+  assert.equal(notOwner.status, 404);
+  const noPing = await storeContactsPage(dashOf(fake({ "member/me": [ME(true)], "member/owner/ping": [NOT_FOUND] }), "http://www.santetest.com/dashboard/partnership/store-contacts/"));
+  assert.equal(noPing.status, 404);
+});
+
+test("the Store Contacts page: the dash's element ids, the Partnership tab bar with Store Contacts current, styles and scripts in order, no inline script", async () => {
+  const f = fake({ "member/me": [ME(true)], "member/owner/ping": [{ status: 200, body: { ok: true } }], "member/pack": [{ status: 200, body: { pack: null, registration: null } }] });
+  const res = await storeContactsPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/store-contacts/"));
+  assert.equal(res.status, 200);
+  const page = await res.text();
+  for (const id of ["view-contacts", "ct-root", "ct-live", "ct-dialog-slot"]) assert.match(page, new RegExp(`id="${id}"`), id);
+  assert.match(page, /data-sample="\/assets\/sante\/data\/contacts-sample\.csv\?v=[0-9a-f]{8}"/);
+  assert.match(page, /<a class="sec-tab active" href="\/dashboard\/partnership\/store-contacts\/" aria-current="page">Store Contacts<\/a>/);
+  assert.match(page, /<a class="sec-tab" href="\/dashboard\/partnership\/#media">Media Library<\/a>/);
+  const scripts = [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
+  assert.deepEqual(scripts.filter((s) => CONTACTS_SCRIPTS.includes(s)), CONTACTS_SCRIPTS);
+  for (const css of CONTACTS_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));
+  assert.match(page, /data-dist-sample="\/assets\/sante\/data\/distributors-sample\.csv\?v=[0-9a-f]{8}"/);
+  assert.ok(scripts.indexOf("js/store-distributors.js") < scripts.indexOf("js/store-contacts.js"));
+  assert.doesNotMatch(page, /<script>[^<]/);
+  assert.equal(STORE_CONTACTS_PATH, "/dashboard/partnership/store-contacts/");
+});
+
+test("the Partnership page shows the Store Contacts tab to the owner only; Media Library and its tab stay", () => {
+  const media = { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] };
+  const of = (owner?: boolean) => partnershipContent({ hub: EMPTY_HUB, rank: null, academy: { state: "ok", courses: [] }, media, sms: false, ...(owner === undefined ? {} : { owner }) }).value;
+  assert.doesNotMatch(of(), /Store Contacts/);
+  assert.doesNotMatch(of(false), /Store Contacts/);
+  const on = of(true);
+  assert.match(on, /<a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/" data-phq="store-contacts-tab">[\s\S]*?Store Contacts<\/a>/);
+  assert.match(on, /data-phq-tab="media"/);
+});
+
+test("the ported scripts: window.NOOwner only, no native select shown, no Django address, no innerHTML, the house dropdown, the Legacy Distributor tab mounted from store-distributors.js", () => {
+  const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
+  assert.match(src, /var D = window\.NOOwner;/);
+  assert.doesNotMatch(src, /NODash|NODistributors\b|apiBase\s*\+|api\.negosyo|\/v1\/sites/);
+  assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|document\.write|eval\(/);
+  assert.match(src, /ct-combo-native/); // the select stays as the hidden source of truth behind the house dropdown
+  assert.match(src, /role: "combobox"/);
+  assert.match(src, /\["legacy", "Legacy Distributor"\]/);
+  assert.match(src, /window\.NOStoreDistributors/);
+  const dist = readFileSync(path.join(PUBLIC, "js", "store-distributors.js"), "utf8");
+  assert.match(dist, /var D = window\.NOOwner;/);
+  assert.match(dist, /window\.NOStoreDistributors = /);
+  assert.match(dist, /role: "combobox"/);
+  assert.doesNotMatch(dist, /innerHTML|insertAdjacentHTML|document\.write|eval\(|\/assets\/samples\//);
+  assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css", "pack-store-distributors.css"), "utf8"), /#c59a3b/i);
+  assert.match(src, /window\.NOStoreContacts = /);
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
+  assert.doesNotMatch(css, /body\.dash-app/);
+  assert.doesNotMatch(css, /#c59a3b|#d4af37|#ffd700/i);
+  assert.match(css, /:focus[^{]*\{[^}]*var\(--link\)/);
+  const boot = readFileSync(path.join(PUBLIC, "js", "store-contacts-boot.js"), "utf8");
+  assert.match(boot, /NOStoreContacts\.show\(\)/);
+});

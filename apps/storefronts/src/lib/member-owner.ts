@@ -19,12 +19,12 @@ const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.
 export type Plan = { path: string; payload: Obj; adapt: (body: unknown) => unknown; file?: boolean };
 const same = (b: unknown): unknown => b;
 
-/** The browser's query for the owner routes: plain keys with short values, at most 6; `ids` (a page of order ids, up to 200) may be long. Anything else is dropped. */
+/** The browser's query for the owner routes: plain keys with short values, at most 6; `ids` (a page of order ids, up to 200) may be long, a page `cursor` (the Inbox's, the Contacts') a little. Anything else is dropped. */
 export function ownerQuery(search: URLSearchParams): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of search) {
     if (Object.keys(out).length >= 6) break;
-    if (/^[a-z_]{1,32}$/.test(key) && value.length <= (key === "ids" ? 14000 : 80)) out[key] = value;
+    if (/^[a-z_]{1,32}$/.test(key) && value.length <= (key === "ids" ? 14000 : key === "q" ? 120 : key === "cursor" || key === "stored_cursor" ? 300 : 80)) out[key] = value;
   }
   return out;
 }
@@ -65,11 +65,80 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (GET && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery`);
   if (POST && m(`members/${ID}/recovery/check`)) return to(rest, b);
   if (POST && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery/save`, b);
+  // Store Contacts (S2, ClickUp z8uq9mpu7e): the dash's PATCH and DELETE are POST .../update/ and .../delete/, and the dash's create is .../add/ (CONTRACT-s2-store-contacts-routes)
+  const CT = `(?!(?:status|groups|upload|add)$)${ID}`;
+  const PATCH = method === "PATCH", DELETE = method === "DELETE";
+  if (GET && rest === "contacts/status") return to("contacts/status");
+  if (GET && rest === "contacts/groups") return to("contacts/groups");
+  if (POST && rest === "contacts/groups") return to("contacts/groups/add", b);
+  if (PATCH && m(`contacts/groups/${ID}`)) return to(`contacts/groups/${segments[2]}/update`, b);
+  if (DELETE && m(`contacts/groups/${ID}`)) return to(`contacts/groups/${segments[2]}/delete`);
+  if (POST && m("contacts/upload/(check|save)")) return to(rest, b);
+  if (GET && rest === "contacts") {
+    const p: Obj = {};
+    for (const k of ["group", "q", "cursor"]) if (query[k] !== undefined) p[k] = query[k];
+    if (/^[0-9]{1,3}$/.test(query.limit ?? "") && Number(query.limit) > 0) p.limit = Number(query.limit);
+    return to("contacts", p);
+  }
+  if (POST && rest === "contacts") return to("contacts/add", b);
+  if (GET && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}`);
+  if (PATCH && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/update`, b);
+  if (DELETE && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/delete`);
+  if (GET && m(`contacts/${CT}/main-group`)) return to(rest);
+  // The Legacy Distributor tab of Store Contacts (the dash's members/distributors list, add and import); the dash's list and add share one path, so add is .../add/
+  if (GET && rest === "members/distributors") {
+    const p: Obj = {};
+    if (query.state !== undefined && /^(all|claimed|unclaimed)$/.test(query.state)) p.state = query.state;
+    if (query.q !== undefined) p.q = query.q;
+    if (/^[0-9]{1,5}$/.test(query.page ?? "") && Number(query.page) > 0) p.page = Number(query.page);
+    return to("members/distributors", p);
+  }
+  if (POST && rest === "members/distributors") return to("members/distributors/add", b);
+  if (POST && rest === "members/distributors/import") return to(rest, b);
+  // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
+  if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
+  if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});
+  return inboxPlan(method, segments, query, body); // Store Inbox (S3), its own block below
+}
+
+/* Store Inbox (S3, ClickUp z8uq9mpu7f; CONTRACT-s3-store-inbox-routes): the dash's own paths without the site, as POSTs with the query as body fields. Only the
+   routes the ported Inbox scripts call are here; the contract's unread/, comments/status/, sms/*, members/ and contacts routes are not called by the Inbox page
+   and are left off. A ref is the dash's (wc_..., em_..., fm_..., cm_... and a hex tail); the static segments are never read as one. */
+const REF = `(?!(?:status|unread|channels|sms)$)[A-Za-z0-9_-]{3,128}`;
+const INBOX_KEYS = ["stored_cursor", "q", "status", "unread", "answered", "channel"];
+const COMMENT_KEYS = ["scope", "answered", "unread", "q", "cursor"];
+export function inboxPlan(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
+  const rest = segments.join("/");
+  const b = obj(body);
+  const GET = method === "GET", POST = method === "POST";
+  const to = (path: string, payload: Obj = {}): Plan => ({ path, payload, adapt: same });
+  const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
+  const pick = (keys: readonly string[]): Obj => {
+    const out: Obj = {};
+    for (const k of keys) if (query[k] !== undefined) out[k] = query[k];
+    return out;
+  };
+  if (GET && rest === "inquiries/channels") return to("inquiries/channels");
+  if (GET && rest === "inquiries/conversations") return to("inquiries/conversations", pick(INBOX_KEYS));
+  if (GET && m(`inquiries/conversations/${REF}`)) return to(rest);
+  if (POST && m(`inquiries/conversations/${REF}/(reply|close|reopen|read)`)) return to(rest, b);
+  if (GET && rest === "inquiries/comments") return to("inquiries/comments", pick(COMMENT_KEYS));
+  if (GET && m(`inquiries/comments/${REF}`)) return to(rest);
+  if (POST && m(`inquiries/comments/${REF}/(read|reply|private-reply|hide)`)) return to(rest, b);
   return null;
 }
 
+/** The Prospect List's filters: a stage (a code), a search text and a page number; anything that does not fit is left out, never sent. */
+function prospectFilters(query: Record<string, string>): Obj {
+  const out: Obj = {};
+  if (query.stage !== undefined && FILTER.test(query.stage)) out.stage = query.stage;
+  if (query.q !== undefined && query.q.trim() !== "") out.q = query.q.trim();
+  if (query.page !== undefined && /^[0-9]{1,6}$/.test(query.page)) out.page = Number(query.page);
+  return out;
+}
+
 /** The statuses Django may answer that the page scripts understand; the body is passed on. Anything else is "failed". */
-export const PASS = new Set([200, 201, 400, 403, 404, 409, 413, 422, 429, 503]);
+export const PASS = new Set([200, 201, 204, 400, 403, 404, 409, 413, 422, 429, 503]);
 
 /** A payment proof: the image types the backend stores, and a PDF. Any other type is sent as an opaque download. */
 const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"]);
@@ -119,6 +188,7 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
       return { state: "failed" };
     }
   }
+  if (response.status === 204) return { state: "ok", status: 204, body: null };
   let body: unknown;
   try {
     body = await response.json();

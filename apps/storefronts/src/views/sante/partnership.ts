@@ -9,8 +9,8 @@
 import { html, type Markup } from "../../lib/html.ts";
 import { STAGE_CLASS, STAGE_LABELS, rankState, type Hub, type Prospect, type Stage, type TeamMember } from "./partnership-config.ts";
 import type { Course } from "../../lib/training-api.ts";
-import type { MediaAsset } from "../../lib/media-api.ts";
-import { MEDIA_PATH, dateText } from "./media.ts";
+import type { MediaAsset, MediaList } from "../../lib/media-api.ts";
+import { dateText, mediaLibrary, type Filters } from "./media.ts";
 import { ACADEMY_PATH, courseHref, lessonHref } from "./training.ts";
 import { safeImage } from "./shop-shell.ts";
 
@@ -168,21 +168,15 @@ function academySection(a: AcademyData): Markup {
   </section></div>`;
 }
 
-export type MediaData = { state: "ok"; count: number; items: MediaAsset[] } | { state: "failed" };
+export type MediaData = { state: "ok"; total: number; f: Filters; list: MediaList; items: MediaAsset[] } | { state: "failed" };
 
+/* The full Media Library (ClickUp z8uq9mpu2w): the former /dashboard/media/ page, drawn here (src/views/sante/media.ts). */
 function mediaSection(m: MediaData): Markup {
-  const items = m.state === "ok" ? m.items.slice(0, 6) : [];
   return html`<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" hidden>
-  <section class="phq-card">
-    ${cardHead(I.photo, "Media Library", "Ready-to-post photos and videos for promoting Santé")}
-    ${m.state === "failed" ? html`<p class="phq-empty" data-phq="media-failed">The Media Library could not load right now. Please try again shortly.</p>`
-      : m.count === 0 ? html`<p class="phq-empty" data-phq="empty-media">No media yet. New media will appear here.</p>`
-      : html`<div class="media-strip" data-phq="media-strip">${items.map((a) => {
-          const thumb = safeImage(a.thumb_url) || safeImage(a.poster_url) || (a.asset_type === "image" ? safeImage(a.file_url) : "");
-          return html`<a class="media-tile" href="${MEDIA_PATH}" aria-label="${a.title}">${thumb ? html`<img src="${thumb}" alt="" loading="lazy">` : html`<span class="cm-fallback">${SVG(I.photo, 22)}</span>`}</a>`;
-        })}</div>
-      <p class="media-foot"><a class="phq-btn" href="${MEDIA_PATH}">Open the Media Library (${m.count})</a></p>`}
-  </section></div>`;
+  ${m.state === "failed"
+    ? html`<section class="phq-card">${cardHead(I.photo, "Media Library", "Ready-to-post photos and videos for promoting Santé")}<p class="phq-empty" data-phq="media-failed">The Media Library could not load right now. Please try again shortly.</p></section>`
+    : mediaLibrary(m.f, m.list, m.items, m.items.length)}
+  </div>`;
 }
 
 /* Settings is a shell: the member's referral username and link. No Botcake, Pancake or token fields (parent z8uq9mn1uq). */
@@ -205,7 +199,7 @@ export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; 
 /** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing tab. `rank` is the member's rank slug (anything else is no rank). */
 export function partnershipContent(v: PartnershipInput): Markup {
   const n = v.academy.state === "ok" ? academyCount(v.academy.courses) : { done: 0, total: 0 };
-  const mediaCount = v.media.state === "ok" ? v.media.count : 0;
+  const mediaCount = v.media.state === "ok" ? v.media.total : 0;
   const tab = (key: string, icon: string, label: string, count: string | number | null, on = false) =>
     html`<button class="sec-tab${on ? " active" : ""}" type="button" role="tab" aria-selected="${on ? "true" : "false"}" data-phq-tab="${key}">${SVG(icon, 15)} ${label}${count === null ? "" : html` <span class="sec-count tnum">${count}</span>`}</button>`;
   return html`<div class="pd md-plain phq" data-md-page="partnership">

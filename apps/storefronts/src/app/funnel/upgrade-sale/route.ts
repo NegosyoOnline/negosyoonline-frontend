@@ -5,6 +5,7 @@ import { fetchPack } from "../../../lib/django.ts";
 import { storefrontEnv } from "../../../lib/env.ts";
 import { htmlResponse } from "../../../lib/html.ts";
 import { afterResponse, metaPage } from "../../../lib/meta.ts";
+import { servedHost } from "../../../lib/seo.ts";
 import { requestHost, siteFor } from "../../../lib/site.ts";
 import { neutralNotFound } from "../../../views/neutral.ts";
 import { packContext } from "../../../views/sante/pack-page.ts";
@@ -21,7 +22,7 @@ export async function GET(request: Request): Promise<Response> {
     request, site, host: requestHost(request), env: storefrontEnv(), events: ["PageView", "ViewContent"], pack,
   });
   if (meta.send) await afterResponse(meta.send);
-  return meta.finish(htmlResponse(upgradeSaleDocument({ ...packContext(site, pack), tracking: meta.markup }, pack, new Date(), new URL(request.url).search)));
+  return meta.finish(htmlResponse(upgradeSaleDocument({ ...packContext(site, pack), tracking: meta.markup }, pack, new Date(), new URL(request.url).search, servedHost(request))));
 }
 
 export {

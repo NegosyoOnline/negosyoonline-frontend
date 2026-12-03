@@ -4,8 +4,8 @@
    and they reach Django only through the owner shim (owner-dash.js) and the proxy /dashboard/store/api/. No inline script. */
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
-import { PARTNERSHIP_PATH, STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_SMS_PATH } from "./partnership.ts";
-export { STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_SMS_PATH };
+import { PARTNERSHIP_PATH, STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, STORE_SMS_PATH } from "./partnership.ts";
+export { STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, STORE_SMS_PATH };
 
 export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 /** The dash tokens and shared pieces under .sms-app first, then the Orders sheet. */
@@ -41,9 +41,9 @@ export function storeOrdersContent(): Markup {
 export const CONTACTS_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-store-contacts.css", "css/pack-store-distributors.css"];
 export const CONTACTS_SCRIPTS = ["js/owner-dash.js", "js/store-distributors.js", "js/store-contacts.js", "js/store-contacts-boot.js"];
 const PARTNERSHIP_TABS: [string, string][] = [["prospects", "Prospects"], ["team", "My Team"], ["academy", "Academy"], ["media", "Media Library"], ["settings", "Settings"]];
-const STORE_TABS: [string, string, string][] = [["contacts", STORE_CONTACTS_PATH, "Store Contacts"], ["inbox", STORE_INBOX_PATH, "Store Inbox"], ["sms", STORE_SMS_PATH, "Store SMS"]];
-/** The Partnership tab strip of the owner's Store pages: the Partnership tabs as links, then Store Contacts, Store Inbox and Store SMS, the current one active. */
-const storeTabs = (current: "contacts" | "inbox" | "sms"): Markup => html`${PARTNERSHIP_TABS.map(([key, label]) => html`<a class="sec-tab" href="${PARTNERSHIP_PATH}#${key}">${label}</a>`)}${STORE_TABS.map(([key, path, label]) => key === current ? html`<a class="sec-tab active" href="${path}" aria-current="page">${label}</a>` : html`<a class="sec-tab" href="${path}">${label}</a>`)}`;
+const STORE_TABS: [string, string, string][] = [["contacts", STORE_CONTACTS_PATH, "Store Contacts"], ["inbox", STORE_INBOX_PATH, "Store Inbox"], ["sms", STORE_SMS_PATH, "Store SMS"], ["prospects", STORE_PROSPECTS_PATH, STORE_PROSPECTS_LABEL]];
+/** The Partnership tab strip of the owner's Store pages: the Partnership tabs as links, then Store Contacts, Store Inbox, Store SMS and Store Prospect List, the current one active. */
+const storeTabs = (current: "contacts" | "inbox" | "sms" | "prospects"): Markup => html`${PARTNERSHIP_TABS.map(([key, label]) => html`<a class="sec-tab" href="${PARTNERSHIP_PATH}#${key}">${label}</a>`)}${STORE_TABS.map(([key, path, label]) => key === current ? html`<a class="sec-tab active" href="${path}" aria-current="page">${label}</a>` : html`<a class="sec-tab" href="${path}">${label}</a>`)}`;
 
 export function storeContactsContent(): Markup {
   return html`<div class="pd md-plain phq" data-md-page="store-contacts">
@@ -105,5 +105,27 @@ export function storeSmsContent(): Markup {
   <div class="bl-sr" id="ib-live" aria-live="polite"></div>
 </section>
 <noscript><p class="sms-boot">Store SMS needs JavaScript. Please turn it on to use this page.</p></noscript>
+</div>`;
+}
+
+/* ---- S5: the store owner's Prospect List (ClickUp z8uq9mpu7g), /dashboard/partnership/store-prospects/ ---- */
+export const PROSPECTS_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-store-prospects.css"];
+/** The shim first, then the list (ported from the dash journey.js), the start last. */
+export const PROSPECTS_SCRIPTS = ["js/owner-dash.js", "js/store-prospects.js", "js/store-prospects-boot.js"];
+
+/** The frame has the dash's own ids (view-journey, jr-root, jr-live); the list is drawn by js/store-prospects.js. `storeName` is the mail subject of the Email popup. */
+export function storeProspectsContent(storeName: string): Markup {
+  return html`<div class="pd md-plain phq" data-md-page="store-prospects-tabs">
+  <div class="sec-tabs" aria-label="Partnership sections">
+    ${storeTabs("prospects")}
+  </div>
+</div>
+<div class="sms-app jr-page" id="pp-dash-store-prospects" data-owner-page="prospects">
+<section class="view" id="view-journey" aria-labelledby="h-journey" data-md-page="store-prospects">
+  <h1 class="bl-sr" id="h-journey" tabindex="-1">${STORE_PROSPECTS_LABEL}</h1>
+  <div class="jr-root" id="jr-root" data-store-name="${storeName}" aria-busy="true"><p class="sms-boot">Loading…</p></div>
+  <div class="bl-sr" id="jr-live" aria-live="polite"></div>
+</section>
+<noscript><p class="sms-boot">The Prospect List needs JavaScript. Please turn it on to use this page.</p></noscript>
 </div>`;
 }

@@ -170,6 +170,8 @@
       if (mine !== token || res.status === 401) return;
       if (!res.ok) { failed(msgOf(res, "")); return; }
       var sites = D.sitesOf(res);
+      /* A Santé site: the list is in the Santé Dashboard now (z8uq9mpu7g); the card replaces this screen */
+      if (window.NOProspectsMoved && window.NOProspectsMoved.take(sites, root())) { say("Moved to your Santé Dashboard"); return; }
       S.site = sites.length ? D.siteFromQuery(sites.map(function (s) { return s.id; })) : null;
       if (!S.site) { unavailable(); return; }
       sites.forEach(function (x) { if (x.id === S.site && typeof x.display_name === "string") S.siteName = x.display_name.trim(); });
@@ -184,6 +186,7 @@
       if (res.status === 401) return;
       var sites = res.ok ? D.sitesOf(res) : [];
       if (!sites.length) return;
+      if (window.NOProspectsMoved && window.NOProspectsMoved.santeOf(sites).length) return; /* the list is in the Santé Dashboard (z8uq9mpu7g): no menu link here */
       var site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
       if (!site) return;
       D.call("GET", prPath(site, { page: 1, stage: "", q: "" }), null, true).then(function (r) { if (r.ok) setNav(true); });

@@ -173,6 +173,19 @@ test("the other Store pages show the Store SMS tab after Store Inbox, in the one
   }
 });
 
+test("the one strip on all four owner pages: Store Contacts, Store Inbox, Store SMS, Store Prospect List, the current one active", async () => {
+  const { storeProspectsPage } = await import("../src/lib/owner-flow.ts");
+  const order = ["store-contacts", "store-inbox", "store-sms", "store-prospects"];
+  const pages: [string, (d: Dash) => Promise<Response>][] = [["store-contacts", storeContactsPage], ["store-inbox", storeInboxPage], ["store-sms", storeSmsPage], ["store-prospects", storeProspectsPage]];
+  for (const [key, fn] of pages) {
+    const f = fake({ ...OK(), "member/me": [OWNER, OWNER], "member/owner/ping": [{ status: 200, body: { ok: true } }, { status: 200, body: { ok: true } }] });
+    const page = await (await fn(dashOf(f, `http://www.santetest.com/dashboard/partnership/${key}/`))).text();
+    const links = [...page.matchAll(/<a class="sec-tab( active)?" href="\/dashboard\/partnership\/(store-[a-z]+)\/"/g)].map((m) => [m[2], !!m[1]] as const);
+    assert.deepEqual(links.map((l) => l[0]), order, key);
+    assert.deepEqual(links.filter((l) => l[1]).map((l) => l[0]), [key], key);
+  }
+});
+
 test("the page has no link to the dash and no gateway env: no data-gateway, no STOREFRONT_DASH_URL anywhere in the source", async () => {
   const page = await (await storeSmsPage(dashOf(fake(OK()), "http://www.santetest.com/dashboard/partnership/store-sms/"))).text();
   assert.doesNotMatch(page, /data-gateway|SMS Gateway settings/);

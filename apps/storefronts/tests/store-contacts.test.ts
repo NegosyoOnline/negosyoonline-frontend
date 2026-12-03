@@ -73,9 +73,9 @@ test("the list query: group, q, cursor and a plain limit become fields; anything
   assert.deepEqual(plan("GET", "contacts", { group: "grp_1", q: "an", cursor: "abc_DEF-1", x: "1", limit: "50" })?.payload, { group: "grp_1", q: "an", cursor: "abc_DEF-1", limit: 50 });
   assert.deepEqual(plan("GET", "contacts", { limit: "-3" })?.payload, {});
   assert.deepEqual(plan("GET", "contacts", { limit: "9e9" })?.payload, {});
-  const q = ownerQuery(new URLSearchParams("cursor=" + "c".repeat(250) + "&q=" + "q".repeat(100)));
+  const q = ownerQuery(new URLSearchParams("cursor=" + "c".repeat(250) + "&q=" + "q".repeat(130)));
   assert.equal(q.cursor?.length, 250); // a cursor may be longer than a plain value
-  assert.equal(q.q, undefined);
+  assert.equal(q.q, undefined); // a search is at most 120 (the Prospect List's search box)
 });
 
 test("the Legacy Distributor list query: a known state, a search and a plain page become fields; anything else is dropped", () => {

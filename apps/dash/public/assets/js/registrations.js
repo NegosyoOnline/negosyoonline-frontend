@@ -85,12 +85,32 @@
     lab.setAttribute("for", "rg-sid"); inp.value = f.value || "";
     if (f.err) { inp.setAttribute("aria-invalid", "true"); inp.setAttribute("aria-describedby", "rg-sid-err"); }
     inp.addEventListener("input", function () { f.value = inp.value; });
+    var d = row.details || {}, hasAlt = typeof d.alternate_username === "string" && d.alternate_username !== "" && typeof d.desired_username === "string" && d.desired_username !== "";
+    if (f.choice !== "alternate" || !hasAlt) f.choice = "desired";
     function submit() {
-      f.value = inp.value; f.err = "";
-      write(row, "registered", { sante_member_id: f.value }, function (r) { f.err = (r.data.fields && r.data.fields.sante_member_id) || msg(r, "Enter the Santé member ID."); });
+      f.value = inp.value; f.err = ""; f.choiceErr = "";
+      var body = { sante_member_id: f.value, assigned_username: hasAlt ? f.choice : "desired" };
+      write(row, "registered", body, function (r) {
+        var fl = r.data.fields || {};
+        f.choiceErr = fl.assigned_username || "";
+        f.err = fl.sante_member_id || (f.choiceErr ? "" : msg(r, "Enter the Santé member ID."));
+      });
     }
     inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submit(); } });
     sub.addEventListener("click", submit); if (R.busy) sub.disabled = true;
+    if (hasAlt) {
+      var grp = h("div", "rg-radios"), gl = h("p", "rg-radio-title", "Username Santé assigned");
+      gl.setAttribute("id", "rg-un-t"); grp.setAttribute("role", "radiogroup"); grp.setAttribute("aria-labelledby", "rg-un-t");
+      if (f.choiceErr) grp.setAttribute("aria-describedby", "rg-un-err");
+      [["desired", d.desired_username + " (first choice)"], ["alternate", d.alternate_username + " (second choice)"]].forEach(function (o) {
+        var line = h("div", "rg-radio"), rid = "rg-un-" + o[0], ri = D.el("input", { type: "radio", name: "rg-un", id: rid, value: o[0] }), rl = h("label", "", o[1]);
+        rl.setAttribute("for", rid); ri.checked = f.choice === o[0];
+        ri.addEventListener("change", function () { if (ri.checked) f.choice = o[0]; });
+        add(line, ri, rl); grp.appendChild(line);
+      });
+      add(box, gl, grp);
+      if (f.choiceErr) { var ce = h("p", "rg-err", f.choiceErr); ce.setAttribute("id", "rg-un-err"); ce.setAttribute("role", "alert"); box.appendChild(ce); }
+    }
     add(box, lab, inp);
     if (f.err) { var er = h("p", "rg-err", f.err); er.setAttribute("id", "rg-sid-err"); er.setAttribute("role", "alert"); box.appendChild(er); }
     add(box, h("p", "rg-hint", "Type the ID Santé gave this member. The member gets one email from your store when you save."));
@@ -118,7 +138,7 @@
     }
     var acts = h("div", "rg-actions");
     if (row.status === "ready_to_register") acts.appendChild(btn("Start registration", "no-btn-primary", function () { write(row, "start"); }));
-    else if (row.status === "in_registration" && !(R.form && R.form.id === row.id)) acts.appendChild(btn("Mark registered", "no-btn-primary", function () { R.form = { id: row.id, value: "", err: "" }; render(); var i = byId("rg-sid"); if (i && i.focus) i.focus(); }));
+    else if (row.status === "in_registration" && !(R.form && R.form.id === row.id)) acts.appendChild(btn("Mark registered", "no-btn-primary", function () { R.form = { id: row.id, value: "", err: "", choice: "desired", choiceErr: "" }; render(); var i = byId("rg-sid"); if (i && i.focus) i.focus(); }));
     if (acts.firstChild) c.appendChild(acts);
     if (row.status === "in_registration" && R.form && R.form.id === row.id) c.appendChild(markForm(row));
     return c;

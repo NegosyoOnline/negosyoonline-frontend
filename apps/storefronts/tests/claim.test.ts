@@ -7,6 +7,7 @@ import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
 import { chrome, homeDocument, memberDocument } from "../src/views/sante/member.ts";
 import { homeBody } from "../src/views/sante/member-home.ts";
 import { accountContent } from "../src/views/sante/pack-account.ts";
+import { parseAccount } from "../src/lib/pack-api.ts";
 import { html } from "../src/lib/html.ts";
 import { FILLED } from "./site.ts";
 
@@ -69,9 +70,9 @@ test("the type label shows on the Home and in Account Settings", () => {
   assert.match(homeDocument(chrome(FILLED), "Ana", homeBody({ ...input, membership_type: "distributor" })).value, /data-membership-type="distributor">Distributor</);
   assert.match(homeBody({ ...input, membership_type: "member" }).value, />Member</);
   assert.doesNotMatch(homeBody(input).value, /data-membership-type/);
-  const a = { mobile_masked: "09*****4567", mobile_state: "verified", email_masked: "a***@x.test", email_state: "verified", default_channel: "email", hold_banner: "" } as never;
-  assert.match(accountContent(a, "", "distributor").value, /Membership type<small>Distributor</);
-  assert.doesNotMatch(accountContent(a).value, /Membership type/);
+  const a = parseAccount({ mobile_masked: "09*****4567", mobile_state: "verified", email_masked: "a***@x.test", email_state: "verified", default_channel: "email", hold_banner: "" })!;
+  assert.match(accountContent(a, { membershipType: "distributor" }).value, /<span class="ac-type distributor">Distributor<\/span>/);
+  assert.match(accountContent({ ...a, membership_type: "member" }, { membershipType: "distributor" }).value, /<span class="ac-type member">Member<\/span>/); // the backend's own answer wins
 });
 
 test("the sign-in page shows the activate link only while the claim switch answers", async () => {

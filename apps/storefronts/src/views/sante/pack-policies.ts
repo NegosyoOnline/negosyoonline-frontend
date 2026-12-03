@@ -120,7 +120,7 @@ const privacy = (v: V): Markup => html`
 <p>Depending on the services you use, we may collect:</p>
 <ul class="pp-policy-list">
 <li>Identity and contact details, including name, mobile number, email address, billing address, and shipping address.</li>
-<li>Account information, authentication records, and account preferences.</li>
+<li>Account information, including an optional profile photo, gender and alternative email address, authentication records, and account preferences.</li>
 <li>Order details, transaction references, purchases, and customer service history.</li>
 <li>Payment status and payment-provider references. Payment credentials are processed by the relevant payment provider where applicable.</li>
 <li>Uploaded payment proof images, bank transfer receipts, payment screenshots, transaction references, and related verification information. These files are kept in private storage and are available only to authorized persons.</li>

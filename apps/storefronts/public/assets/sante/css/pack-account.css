@@ -71,6 +71,7 @@
 .ac-lg small{color:var(--muted);font-size:13px}
 .ac-lg .lnk{font-size:14px;min-height:24px}
 .ac-lg-rev{background:#fff;border:1px solid var(--line)}
+@media (max-width:359px){.ac-lg{flex-wrap:wrap}.ac-lg>div{flex:1 1 calc(100% - 28px)}.ac-lg>.badge{margin-left:28px}}
 .ac-lg>.badge{flex:none;white-space:nowrap}
 .ac-lg>div{overflow-wrap:normal;word-break:normal}
 .ac-dlg{max-width:520px}

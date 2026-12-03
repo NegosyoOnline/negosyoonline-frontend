@@ -764,7 +764,7 @@ test("sale orders: the detail shows the package, the item line and the Santé me
   assert.deepEqual(reg.cls(reg.body, "po-pkg"), []);
 });
 
-/* Delivery card, real payment method, Xendit statuses and the Xendit Payment card (ClickUp PACK-ORDER-DELIVERY-CARD). */
+/* Delivery card, real payment method and the Xendit Payment card (ClickUp PACK-ORDER-DELIVERY-CARD). */
 const xrow = (o) => row({ id: "ord_60", order_number: "SMP00060", buyer_name: "Ana Reyes", method: "xendit", payment_method_label: "Credit / Debit Card / GCash / Maya", payment_status: "awaiting_xendit", price_centavos: 148800, ...o });
 const ADDR = { receiver_name: "Maria Santos", receiver_mobile: "+639171234567", line: "12 Rizal St", barangay: "Poblacion", city: "Naga", province: "Camarines Sur", zip: "4400", landmark: "Near the plaza" };
 const cardOf = (d, title) => d.cls(d.body, "po-card").find((c) => c.all((x) => x.tagName === "H3")[0].textContent === title);
@@ -801,14 +801,12 @@ test("Payment column: direct says Bank transfer, Xendit says Card / GCash / Maya
   assert.equal(pay("SMP00042").textContent, "Bank transfer");
 });
 
-test("unpaid Xendit orders: a chip for each status, no tile counts, no Approve or Reject", async () => {
-  const rows = [xrow({}), xrow({ id: "ord_61", order_number: "SMP00061", payment_status: "xendit_expired" }), xrow({ id: "ord_62", order_number: "SMP00062", payment_status: "xendit_mismatch" })];
-  const d = boot({ rows });
+test("a verified Xendit order: Card / GCash / Maya cell, Verified chip, no Approve or Reject", async () => {
+  const d = boot({ rows: [xrow({ payment_status: "verified" })] });
   await d.show();
-  const chip = (n) => d.cls(d.cls(d.body, "mc-rowwrap").find((x) => x.textContent.includes(n)), "chip").map((c) => c.textContent);
-  assert.deepEqual([chip("SMP00060"), chip("SMP00061"), chip("SMP00062")], [["Waiting for payment"], ["Payment not completed"], ["Under review"]]);
-  assert.deepEqual(d.cls(d.body, "ol-tile").map((b) => b.textContent[0]), ["0", "0", "0"]);
-  assert.equal(d.cls(d.body, "mc-ticket").length, 0, "none enters the review queue");
+  const r = d.cls(d.body, "mc-rowwrap")[0];
+  assert.equal(d.cls(r, "c-pay")[0].textContent, "Card / GCash / Maya");
+  assert.deepEqual(d.cls(r, "chip").map((c) => c.textContent), ["Verified"]);
   assert.ok(!d.buttons(d.body).some((b) => /^(Approve|Reject…)$/.test(b.textContent)));
 });
 
@@ -818,9 +816,6 @@ test("a Xendit order's detail shows a Payment card, not the proof text; direct o
   assert.ok(!x.body.textContent.includes("No proof has been sent."));
   assert.equal(cardOf(x, "Payment proof"), undefined);
   assert.equal(cardOf(x, "Payment").textContent, "PaymentMethodCredit / Debit Card / GCash / MayaStatusPaidPaid at12 Nov 2026, 10:00 AM");
-  const w = boot({ rows: [xrow({})], detail: { ord_60: { ...xrow({}), events: [], delivery_address: {} } } });
-  await openRow(w, "SMP00060");
-  assert.ok(cardOf(w, "Payment").textContent.includes("Waiting for payment") && !cardOf(w, "Payment").textContent.includes("Paid at"));
   const dir = boot({ rows: [ROWS[2]], detail: { ord_37: { ...ROWS[2], price_centavos: 148800, submissions: [], events: [], delivery_address: {} } } });
   await openRow(dir, "SMP00037");
   assert.ok(dir.body.textContent.includes("No proof has been sent."));

@@ -14,8 +14,6 @@
   var COURIERS = [["lbc", "LBC"], ["jnt", "J&T Express"], ["flash", "Flash Express"], ["ninjavan", "Ninja Van"], ["2go", "2GO"], ["grab", "Grab"], ["lalamove", "Lalamove"], ["other", "Other"]];
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var STATUS_KEY = { pending_review: "review", rejected: "rejected", verified: "verified" };
-  /* Card / GCash / Maya orders (method "xendit") have no proof; until paid they carry one of these three payment statuses, which have no pipeline tile. */
-  var XEN = { awaiting_xendit: ["Waiting for payment", "chip-info"], xendit_expired: ["Payment not completed", "chip-warn"], xendit_mismatch: ["Under review", "chip-warn"] };
   var REASONS = [["amount_mismatch", null], ["payment_not_found", "Payment not found in the receiving account."], ["proof_unreadable", "Proof is unreadable or incomplete."],
     ["reference_mismatch", "Reference number is missing or does not match."], ["wrong_account", "Payment was sent to the wrong account."], ["other", "Other, with a mandatory written explanation."]];
   var STALE = "This order changed. Reload it and try again.";
@@ -88,7 +86,6 @@
   function chipsOf(o) {
     var k = keyOf(o);
     return k === "review" ? h("span", "chip chip-warn", "Under review") : k === "rejected" ? h("span", "chip chip-danger", "Needs attention") : k === "verified" ? h("span", "chip chip-ok", "Verified")
-      : XEN[o.payment_status] ? h("span", "chip " + XEN[o.payment_status][1], XEN[o.payment_status][0])
       : k === "ready" ? h("span", "chip chip-info", "Ready to ship") : k === "shipped" ? h("span", "chip chip-teal", "Shipped") : k === "delivered" ? h("span", "chip chip-ok", "Delivered") : null;
   }
 
@@ -236,7 +233,7 @@
   function payTitle(o) { return typeof o.payment_method_label === "string" && o.payment_method_label ? o.payment_method_label : ""; }
   /* Xendit orders: the Payment card stands where the proof card is (there is no proof to review). */
   function paymentCard(d, o) {
-    var st = d.payment_status || o.payment_status, label = st === "verified" ? "Paid" : XEN[st] ? XEN[st][0] : "", rows = [["Method", payTitle(d) || payTitle(o) || "Credit / Debit Card / GCash / Maya"], ["Status", label]];
+    var st = d.payment_status || o.payment_status, label = st === "verified" ? "Paid" : "", rows = [["Method", payTitle(d) || payTitle(o) || "Credit / Debit Card / GCash / Maya"], ["Status", label]];
     if (d.paid_at) rows.push(["Paid at", when(d.paid_at)]);
     return add(card("Payment"), facts(rows));
   }

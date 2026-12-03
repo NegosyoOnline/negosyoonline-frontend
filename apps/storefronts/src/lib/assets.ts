@@ -134,7 +134,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-partnership.css": "750cc20a", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
   "js/pack-partnership.js": "5413325a", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pack-education.css": "28686687", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
-  "css/chat-widget.css": "ff4f5d87", // this storefront's own file: the website chat launcher and panel (G3 PR3)
+  "css/chat-widget.css": "223e3acc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
   "css/pack-account.css": "4bf590b3", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
   "js/pack-account.js": "561a9fa0", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)

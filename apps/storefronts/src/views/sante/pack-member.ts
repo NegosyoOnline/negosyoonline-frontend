@@ -36,7 +36,7 @@ export function pesos(centavos: number): string {
 }
 
 /* The terms tick and popup (the onboarding details step's, pack-forms.css), for the details form while terms_required. */
-const TERMS_CSS = `
+export const TERMS_CSS = `
 .pp-ob-terms{display:flex;align-items:flex-start;gap:12px;margin:8px 0 12px;font-size:15px;line-height:1.5}
 .pp-ob-terms input{flex:0 0 auto;width:22px;height:22px;margin:1px 0 0;appearance:none;-webkit-appearance:none;border:1.5px solid #767676;border-radius:4px;background:#fff;cursor:pointer}
 .pp-ob-terms input:checked{border-color:#2e7d32;background:#2e7d32 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 5 5 9-10'/%3E%3C/svg%3E") center/80% no-repeat}
@@ -59,7 +59,7 @@ body:has(.pp-policy-dlg[open]){overflow:hidden}
 .pp-agr-status[hidden]{display:none}
 `;
 
-const PANEL_CSS = `
+export const PANEL_CSS = `
 .pk-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin:0 0 16px}
 .pk-card h2{margin:0}
 .pk-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 8px}

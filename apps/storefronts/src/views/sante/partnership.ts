@@ -24,6 +24,7 @@ export const NO_LINK = "Your referral link is coming soon.";
 export const STORE_PROSPECTS_PATH = "/dashboard/partnership/store-prospects/"; // Store Prospect List (ClickUp z8uq9mpu7g, S5 of the sales menus)
 export const STORE_PROSPECTS_LABEL = "Store Prospect List";
 export const STORE_INBOX_PATH = "/dashboard/partnership/store-inbox/"; // Store Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus)
+export const STORE_SMS_PATH = "/dashboard/partnership/store-sms/"; // Store SMS (ClickUp z8uq9mpued, S4 of the sales menus)
 
 const SVG = (d: string, size = 16): Markup => html`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d.split("|").map((p) => html`<path d="${p}"/>`)}</svg>`;
 const I = {
@@ -212,6 +213,7 @@ export function partnershipContent(v: PartnershipInput): Markup {
     ${tab("prospects", I.target, "Prospects", v.hub.prospects.length, true)}${tab("team", I.users, "My Team", v.hub.team.length)}${tab("academy", I.cap, "Academy", `${n.done}/${n.total}`)}${tab("media", I.photo, "Media Library", mediaCount)}${tab("settings", I.sliders, "Settings", null)}
     ${v.owner ? html`<a class="sec-tab" href="${STORE_CONTACTS_PATH}" data-phq="store-contacts-tab">${SVG(I.users, 15)} Store Contacts</a>` : ""}
     ${v.owner ? html`<a class="sec-tab" href="${STORE_INBOX_PATH}" data-phq="store-inbox-tab">${SVG(I.chat, 15)} Store Inbox</a>` : ""}
+    ${v.owner ? html`<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">${SVG(I.chat, 15)} Store SMS</a>` : ""}
     ${v.sms ? html`<a class="sec-tab sec-tab-link" href="${SMS_PATH}" data-phq="sms-tab">${SVG(I.chat, 15)} SMS Marketing</a>` : ""}
     ${v.owner ? html`<a class="sec-tab sec-tab-link" href="${STORE_PROSPECTS_PATH}" data-phq="store-prospects-tab">${SVG(I.target, 15)} ${STORE_PROSPECTS_LABEL}</a>` : ""}
   </div>

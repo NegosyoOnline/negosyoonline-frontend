@@ -1,0 +1,328 @@
+/* The store owner's Store SMS (ClickUp z8uq9mpued, S4 of the sales menus): the proxy allow-list (the exact routes the ported Bulk SMS and Schedule SMS screens call,
+   nothing else), what each browser call becomes for Django, the page and its place in the shared Partnership strip, the owner gate, the policy of the page, the
+   ported scripts' rules, and the page run with the real scripts in a vm (tabs, probe, the screens' own calls through the proxy only). Django is faked; no text is sent. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { createRequire } from "node:module";
+import nextConfig from "../next.config.ts";
+import type { Dash } from "../src/lib/dashboard-flow.ts";
+import { ownerApi, storeContactsPage, storeInboxPage, storeSmsPage } from "../src/lib/owner-flow.ts";
+import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
+import { SMS_SCRIPTS, SMS_STYLES } from "../src/views/sante/owner.ts";
+import { STORE_SMS_PATH, partnershipContent } from "../src/views/sante/partnership.ts";
+import { NO_FILTERS } from "../src/views/sante/media.ts";
+import { EMPTY_HUB } from "../src/views/sante/partnership-config.ts";
+import { makeDocument } from "./dom.mjs";
+import { SITE } from "./site.ts";
+
+const secret = randomBytes(24).toString("hex");
+const env = { apiBase: "http://api.test", secret, hostAliases: "" } as unknown as import("../src/lib/env.ts").StorefrontEnv;
+const TOKEN = "M".repeat(43);
+const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
+const ID = "bt_aaaaaaaaaaaaaaaaaaaaaaaa", SC = "sc_bbbbbbbbbbbbbbbbbbbbbbbb";
+const B = "inquiries/sms/bulk";
+
+type Reply = { status: number; body?: unknown };
+function fake(replies: Record<string, Reply[]>) {
+  const calls: { path: string; body: Record<string, unknown> }[] = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    const route = url.replace("http://api.test/storefront/v1/", "").replace(/\/(\?.*)?$/, "");
+    calls.push({ path: route, body: init.body === undefined ? {} : JSON.parse(String(init.body)) });
+    const next = (replies[route] ?? []).shift();
+    if (!next) throw new Error(`unexpected call: ${route}`);
+    return Promise.resolve(Response.json(next.body, { status: next.status }));
+  };
+  return { calls, fetchImpl };
+}
+function dashOf(f: ReturnType<typeof fake>, url: string, init: RequestInit = {}, token = TOKEN): Dash {
+  return {
+    site: SITE, now: new Date("2026-12-04T00:00:00Z"), appUrl: "",
+    call: { request: new Request(url, init), host: "demo.negosyotest.com", visitor_ip: "", member_token: token, binding: "", env },
+    calls: { env, fetchImpl: f.fetchImpl, log: () => {} },
+  };
+}
+const api = (p: string, init: RequestInit = {}, token = TOKEN) => (f: ReturnType<typeof fake>) => ownerApi(dashOf(f, `http://www.santetest.com/dashboard/store/api/${p}`, init, token), p.split("?")[0].split("/"));
+const member = (caps: Record<string, unknown>): Reply => ({ status: 200, body: { member: { id: "m1", full_name: "Ana Santos", email: "a@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true, capabilities: caps } } });
+const OWNER = member({ sms_marketing: false, store_owner: true });
+const PLAIN = member({ sms_marketing: false, store_owner: false });
+const NOT_FOUND: Reply = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
+const plan = (method: string, p: string, query: Record<string, string> = {}, body: unknown = {}): Plan | null => planOf(method, p.split("/"), query, body);
+
+test("every route the ported Bulk SMS and Schedule SMS screens call is on the allow-list, and goes to the contract's path (list and create, PATCH and update are told apart)", () => {
+  const cases: [string, string, string][] = [
+    ["GET", `${B}/status`, `${B}/status`],
+    ["POST", `${B}/audience`, `${B}/audience`],
+    ["POST", `${B}/preview`, `${B}/preview`],
+    ["POST", `${B}/test`, `${B}/test`],
+    ["GET", `${B}/batches`, `${B}/batches`],
+    ["POST", `${B}/batches`, `${B}/batches/create`],
+    ["GET", `${B}/batches/${ID}`, `${B}/batches/${ID}`],
+    ["POST", `${B}/batches/${ID}/stop`, `${B}/batches/${ID}/stop`],
+    ["POST", `${B}/batches/${ID}/continue`, `${B}/batches/${ID}/continue`],
+    ["GET", `${B}/scheduled`, `${B}/scheduled`],
+    ["POST", `${B}/scheduled`, `${B}/scheduled/create`],
+    ["GET", `${B}/scheduled/${SC}`, `${B}/scheduled/${SC}`],
+    ["PATCH", `${B}/scheduled/${SC}`, `${B}/scheduled/${SC}/update`],
+    ["POST", `${B}/scheduled/${SC}/cancel`, `${B}/scheduled/${SC}/cancel`],
+    // the group and contact pickers are the S2 routes
+    ["GET", "contacts/status", "contacts/status"],
+    ["GET", "contacts/groups", "contacts/groups"],
+    ["GET", "contacts", "contacts"],
+  ];
+  for (const [m, p, want] of cases) assert.equal(plan(m, p)?.path, want, `${m} ${p}`);
+  const send = { text: "Hello {first_name}", audience: "all", idempotency_key: "k1k1k1k1k1", confirm: true, expected_count: 3 };
+  assert.deepEqual(plan("POST", `${B}/batches`, {}, send)?.payload, send);
+  assert.deepEqual(plan("PATCH", `${B}/scheduled/${SC}`, {}, { text: "x", scheduled_at: "2026-12-05T09:00:00+08:00" })?.payload, { text: "x", scheduled_at: "2026-12-05T09:00:00+08:00" });
+  assert.deepEqual(plan("GET", `${B}/status`)?.payload, {});
+});
+
+test("the list calls carry only the dash's cursor and limit as body fields; a bad limit or any other key is dropped", () => {
+  assert.deepEqual(plan("GET", `${B}/batches`, { limit: "20", cursor: "abc", evil: "1" })?.payload, { limit: 20, cursor: "abc" });
+  assert.deepEqual(plan("GET", `${B}/scheduled`, { limit: "20" })?.payload, { limit: 20 });
+  assert.deepEqual(plan("GET", `${B}/batches/${ID}`, { limit: "5", cursor: "n1" })?.payload, { limit: 5, cursor: "n1" });
+  assert.deepEqual(plan("GET", `${B}/batches`, { limit: "0" })?.payload, {});
+  assert.deepEqual(plan("GET", `${B}/batches`, { limit: "-4" })?.payload, {});
+  assert.deepEqual(plan("GET", `${B}/batches`, { limit: "99999" })?.payload, {});
+  const parsed = ownerQuery(new URLSearchParams("limit=20&cursor=" + "9".repeat(200)));
+  assert.equal(parsed.cursor?.length, 200);
+});
+
+test("anything else is not on the allow-list: exact routes only (other methods, contract-side names, static words, odd ids, extra segments, the SMS conversations)", () => {
+  const refused: [string, string][] = [
+    // the contract-side names are never a browser path
+    ["POST", `${B}/batches/create`], ["GET", `${B}/batches/create`], ["POST", `${B}/scheduled/create`], ["GET", `${B}/scheduled/create`],
+    ["POST", `${B}/scheduled/${SC}/update`], ["PATCH", `${B}/scheduled/${SC}/update`], ["GET", `${B}/scheduled/update`],
+    // other methods
+    ["PUT", `${B}/scheduled/${SC}`], ["DELETE", `${B}/scheduled/${SC}`], ["DELETE", `${B}/batches/${ID}`], ["PATCH", `${B}/batches/${ID}`], ["POST", `${B}/batches/${ID}`],
+    ["POST", `${B}/status`], ["GET", `${B}/audience`], ["GET", `${B}/preview`], ["GET", `${B}/test`], ["PATCH", `${B}/batches`], ["PATCH", `${B}/scheduled`],
+    ["GET", `${B}/batches/${ID}/stop`], ["GET", `${B}/batches/${ID}/continue`], ["GET", `${B}/scheduled/${SC}/cancel`], ["PATCH", `${B}/scheduled/${SC}/cancel`],
+    // other routes of the same area
+    ["POST", `${B}/batches/${ID}/delete`], ["POST", `${B}/batches/${ID}/stop/x`], ["POST", `${B}/scheduled/${SC}/stop`], ["GET", `${B}/batches/${ID}/recipients`], ["GET", `${B}`], ["GET", `${B}/x`],
+    ["GET", "inquiries/sms/status"], ["POST", "inquiries/sms/compose"], ["GET", "inquiries/sms"], ["GET", "inquiries/sms/bulk"], ["GET", "members"], ["GET", "inquiries/sms/conversations"],
+    // odd ids
+    ["GET", `${B}/batches/a.b`], ["GET", `${B}/batches/a:b`], ["GET", `${B}/batches/a b`], ["GET", `${B}/batches/..`], ["GET", `${B}/batches/` + "w".repeat(65)], ["POST", `${B}/batches/${"w".repeat(65)}/stop`],
+    ["GET", `${B}/scheduled/a%2Fb`], ["PATCH", `${B}/scheduled/..`],
+    // the site in the path, a different root
+    ["GET", `sites/me/${B}/status`], ["GET", `/${B}/status`], ["GET", `v1/${B}/status`], ["GET", `inquiries/sms/bulk/status/extra`],
+  ];
+  for (const [m, p] of refused) assert.equal(plan(m, p), null, `${m} ${p}`);
+});
+
+test("a send to Django: the secret, host and token, the body as the screen sent it; the site and token cannot be set from the browser; 409 and 422 reach the script", async () => {
+  const f = fake({ [`member/owner/${B}/batches/create`]: [{ status: 201, body: { id: ID } }, { status: 409, body: { error: { code: "active_batch", message: "m" } } }, { status: 422, body: { error: { code: "invalid", message: "m" } } }] });
+  const send = JSON.stringify({ text: "Hello", audience: "all", idempotency_key: "k1k1k1k1k1", confirm: true, expected_count: 3, host: "evil.test", token: "x" });
+  const ok = await api(`${B}/batches`, { method: "POST", body: send })(f);
+  assert.equal(ok.status, 201);
+  assert.equal(f.calls[0].body.host, "demo.negosyotest.com");
+  assert.equal(f.calls[0].body.token, TOKEN);
+  assert.equal(f.calls[0].body.text, "Hello");
+  assert.equal((await api(`${B}/batches`, { method: "POST", body: send })(f)).status, 409);
+  assert.equal((await api(`${B}/batches`, { method: "POST", body: send })(f)).status, 422);
+});
+
+test("a PATCH of a schedule is the contract's update call; a list call is a POST with the dash's query as fields; the answer comes back as Django sent it", async () => {
+  const f = fake({ [`member/owner/${B}/scheduled/${SC}/update`]: [{ status: 200, body: { id: SC } }], [`member/owner/${B}/batches`]: [{ status: 200, body: { items: [], next_cursor: null } }] });
+  const up = await api(`${B}/scheduled/${SC}`, { method: "PATCH", body: JSON.stringify({ text: "x" }) })(f);
+  assert.equal(up.status, 200);
+  assert.deepEqual(f.calls[0].body, { text: "x", host: "demo.negosyotest.com", token: TOKEN });
+  const list = await api(`${B}/batches?limit=20`)(f);
+  assert.equal(list.status, 200);
+  assert.deepEqual(await list.json(), { items: [], next_cursor: null });
+  assert.equal(list.headers.get("cache-control"), "no-store");
+  assert.deepEqual(f.calls[1].body, { limit: 20, host: "demo.negosyotest.com", token: TOKEN });
+});
+
+test("the non-owner answer is the one neutral 404; a call off the list never reaches Django; signed out is a 401; Django down is a 503", async () => {
+  const f = fake({ [`member/owner/${B}/status`]: [NOT_FOUND, { status: 500, body: {} }] });
+  const res = await api(`${B}/status`)(f);
+  assert.equal(res.status, 404);
+  assert.deepEqual(await res.json(), { error: { code: "not_found", message: "Not found." } });
+  for (const p of [`${B}/batches/create`, `${B}/scheduled/${SC}/update`, "inquiries/sms/compose"]) assert.equal((await api(p, { method: "POST", body: "{}" })(f)).status, 404);
+  assert.equal(f.calls.length, 1);
+  assert.equal((await api(`${B}/status`, {}, "")(f)).status, 401);
+  assert.equal((await api(`${B}/status`)(f)).status, 503);
+});
+
+const SCRIPTS = (page: string) => [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
+const OK = () => ({ "member/me": [OWNER], "member/owner/ping": [{ status: 200, body: { ok: true } }], "member/pack": [{ status: 200, body: { pack: null, registration: null } }] });
+
+test("the Store SMS page: the Partnership strip with Store SMS on and after Store Inbox, the dash's ids, styles and scripts in order, no inline script, no native select", async () => {
+  const f = fake(OK());
+  const res = await storeSmsPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/store-sms/"));
+  assert.equal(res.status, 200);
+  const page = await res.text();
+  for (const id of ["view-inbox", "ib-root", "ib-live", "pp-dash-store-sms"]) assert.match(page, new RegExp(`id="${id}"`), id);
+  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/a>[^]*My Team<\/a>[^]*Academy<\/a>[^]*Media Library<\/a>[^]*Settings<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/">Store Contacts<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/">Store Inbox<\/a><a class="sec-tab active" href="\/dashboard\/partnership\/store-sms\/" aria-current="page">Store SMS<\/a>/);
+  assert.match(page, /<title>[^<]*Store SMS/);
+  assert.deepEqual(SCRIPTS(page).filter((s) => SMS_SCRIPTS.includes(s)), SMS_SCRIPTS);
+  assert.deepEqual(SMS_SCRIPTS, ["js/owner-dash.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"]);
+  for (const css of SMS_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));
+  assert.ok(page.indexOf("pack-sms-base.css") < page.indexOf("pack-sms.css") && page.indexOf("pack-sms.css") < page.indexOf("pack-store-sms.css"));
+  assert.doesNotMatch(page, /<script>[^<]/);
+  assert.doesNotMatch(page, /<select/);
+});
+
+test("the other Store pages show the Store SMS tab after Store Inbox, in the one shared strip", async () => {
+  for (const [fn, url] of [[storeContactsPage, "store-contacts"], [storeInboxPage, "store-inbox"]] as const) {
+    const page = await (await fn(dashOf(fake(OK()), `http://www.santetest.com/dashboard/partnership/${url}/`))).text();
+    assert.match(page, /Store Contacts<\/a>[^]*Store Inbox<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-sms\/">Store SMS<\/a>/, url);
+  }
+});
+
+test("the one strip on all four owner pages: Store Contacts, Store Inbox, Store SMS, Store Prospect List, the current one active", async () => {
+  const { storeProspectsPage } = await import("../src/lib/owner-flow.ts");
+  const order = ["store-contacts", "store-inbox", "store-sms", "store-prospects"];
+  const pages: [string, (d: Dash) => Promise<Response>][] = [["store-contacts", storeContactsPage], ["store-inbox", storeInboxPage], ["store-sms", storeSmsPage], ["store-prospects", storeProspectsPage]];
+  for (const [key, fn] of pages) {
+    const f = fake({ ...OK(), "member/me": [OWNER, OWNER], "member/owner/ping": [{ status: 200, body: { ok: true } }, { status: 200, body: { ok: true } }] });
+    const page = await (await fn(dashOf(f, `http://www.santetest.com/dashboard/partnership/${key}/`))).text();
+    const links = [...page.matchAll(/<a class="sec-tab( active)?" href="\/dashboard\/partnership\/(store-[a-z]+)\/"/g)].map((m) => [m[2], !!m[1]] as const);
+    assert.deepEqual(links.map((l) => l[0]), order, key);
+    assert.deepEqual(links.filter((l) => l[1]).map((l) => l[0]), [key], key);
+  }
+});
+
+test("the page has no link to the dash and no gateway env: no data-gateway, no STOREFRONT_DASH_URL anywhere in the source", async () => {
+  const page = await (await storeSmsPage(dashOf(fake(OK()), "http://www.santetest.com/dashboard/partnership/store-sms/"))).text();
+  assert.doesNotMatch(page, /data-gateway|SMS Gateway settings/);
+  for (const f of ["src/lib/env.ts", "src/lib/owner-flow.ts", "src/views/sante/owner.ts"]) assert.doesNotMatch(readFileSync(path.join(import.meta.dirname, "..", f), "utf8"), /STOREFRONT_DASH_URL|dashSettingsUrl/, f);
+});
+
+test("the Store SMS page is a 404 for a non-owner or a dead ping, and nothing owner-side is called for a non-owner", async () => {
+  const plain = fake({ "member/me": [PLAIN] });
+  assert.equal((await storeSmsPage(dashOf(plain, "http://www.santetest.com/dashboard/partnership/store-sms/"))).status, 404);
+  assert.deepEqual(plain.calls.map((c) => c.path), ["member/me"]);
+  for (const reply of [NOT_FOUND, { status: 200, body: { ok: false } }, { status: 500, body: {} }]) {
+    const f = fake({ "member/me": [OWNER], "member/owner/ping": [reply] });
+    const res = await storeSmsPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/store-sms/"));
+    assert.equal(res.status, 404);
+    assert.doesNotMatch(await res.text(), /view-inbox/);
+  }
+  const out = await storeSmsPage(dashOf(fake({}), "http://www.santetest.com/dashboard/partnership/store-sms/", {}, ""));
+  assert.equal(out.headers.get("location"), "/");
+});
+
+const input = (owner: boolean | undefined) => ({ hub: EMPTY_HUB, rank: null, academy: { state: "ok" as const, courses: [] }, media: { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] }, sms: false, ...(owner === undefined ? {} : { owner }) });
+
+test("the Partnership tab bar has Store SMS for the owner only (after Store Inbox), and the existing tabs stay", () => {
+  const owner = partnershipContent(input(true)).value;
+  assert.match(owner, new RegExp(`data-phq="store-inbox-tab"[^]*<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">[^]*Store SMS</a>`));
+  for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(owner, new RegExp(`data-phq-tab="${key}"`), key);
+  for (const other of [partnershipContent(input(false)).value, partnershipContent(input(undefined)).value]) assert.doesNotMatch(other, /Store SMS|store-sms/);
+});
+
+test("the Store SMS page has no policy of its own: the default one, no blob:, no facebook, no widening", async () => {
+  const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as { pathToRegexp: (s: string) => RegExp };
+  const rules = (await nextConfig.headers!()) as { source: string; headers: { key: string; value: string }[] }[];
+  const hits = rules.filter((r) => r.headers.some((h) => h.key === "Content-Security-Policy")).filter((r) => pathToRegexp(r.source).test("/dashboard/partnership/store-sms/"));
+  assert.equal(hits.length, 1);
+  const csp = hits[0].headers.find((h) => h.key === "Content-Security-Policy")!.value;
+  assert.match(csp, /script-src 'self'(;|$)/);
+  assert.match(csp, /connect-src 'self'(;|$)/);
+  assert.doesNotMatch(csp, /blob:|unsafe-eval|media-src|facebook/);
+});
+
+test("the ported scripts: window.NOOwner only, no Django address, no native select, no HTML from words, the screens' words are the dash's", () => {
+  const files = ["store-sms", "store-sms-bulk", "store-sms-schedule", "store-sms-boot"].map((n) => [n, readFileSync(path.join(PUBLIC, "js", `${n}.js`), "utf8")]);
+  for (const [name, src] of files) {
+    assert.doesNotMatch(src, /NODash|NOInbox\b|NOInboxSms|NOInboxBulk|NOInboxSchedule|api\.negosyo|\/v1\/sites/, name);
+    assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|document\.write|eval\(/, name);
+    assert.doesNotMatch(src, /createElement\(["']select["']\)|h\(["']select["']/, name);
+    assert.doesNotMatch(src, /\/sms\/settings\/|location\.(href|assign|replace)\s*=/, name);
+  }
+  const [shell, bulk, sched] = [files[0][1], files[1][1], files[2][1]];
+  assert.match(shell, /var D = window\.NOOwner;/);
+  assert.match(shell, /ib-combo/); // the house dropdown (the dash's combo)
+  assert.match(bulk, /window\.NOStoreSmsBulk|root\.NOStoreSmsBulk = /);
+  assert.match(sched, /root\.NOStoreSmsSchedule = /);
+  // the rules of the dash screens are kept: sending hours, no consent wording, the dash's phone words (the owner texts from their own phone)
+  assert.match(bulk, /6:00 am to 10:00 pm, Manila time/);
+  assert.match(bulk, /Pair your phone in Settings/);
+  // the dash's own scripts and these differ only where the port says so
+  const dash = (n: string) => readFileSync(path.join(import.meta.dirname, "..", "..", "dash", "public", "assets", "js", n), "utf8");
+  const norm = (s: string) => s.split("\n").filter((l) => !/^\s*(\/\*|\*|Original header)/.test(l)).join("\n");
+  assert.ok(norm(bulk).length > 0.9 * norm(dash("inbox-bulk.js")).length);
+  assert.ok(norm(sched).length > 0.95 * norm(dash("inbox-schedule.js")).length);
+});
+
+/* ---- the page, with the real scripts in a vm: the tabs, the probe, the calls (through the proxy only), no text sent ---- */
+
+type Node = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: Node): void; textContent: string; all(f: (n: Node) => boolean): Node[]; fire(t: string, e?: object): { prevented: boolean }; classList: { contains(c: string): boolean }; tagName: string; hidden: boolean };
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const settle = async () => { for (let i = 0; i < 10; i++) await tick(); };
+
+async function openPage({ status = 200, available = true, tab = "", sends = [] as string[] } = {}) {
+  const doc = makeDocument() as unknown as { body: Node; createElement(t: string): Node; getElementById(id: string): Node | null; hidden: boolean; querySelectorAll: () => unknown[]; querySelector: () => null };
+  const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-sms"); doc.body.appendChild(app);
+  const section = doc.createElement("section"); section.setAttribute("id", "view-inbox"); app.appendChild(section);
+  for (const id of ["ib-root", "ib-live"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  const calls: string[] = [];
+  const fetch = (url: string, opts: { method: string; body?: string }) => {
+    calls.push(`${opts.method} ${url}`);
+    if (opts.method === "POST" && /bulk\/(batches|test)\/?$|scheduled\/?$/.test(url)) sends.push(url);
+    const u = url.replace(/\?.*/, "");
+    let answer: { status: number; body: unknown } = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
+    if (u === `/dashboard/store/api/${B}/status/`) answer = status === 200 ? { status: 200, body: { available, blocked: null, active_batch: null, daily_limit: 100, left_today: 100, you: { daily_limit: 100, left_today: 100 } } } : { status: status, body: { error: { code: "not_found", message: "Not found." } } };
+    else if (u === `/dashboard/store/api/${B}/batches/`) answer = { status: 200, body: { items: [], next_cursor: null } };
+    else if (u === `/dashboard/store/api/${B}/scheduled/`) answer = { status: 200, body: { items: [], next_cursor: null } };
+    else if (u === "/dashboard/store/api/contacts/status/") answer = { status: 200, body: { contacts: true, count: 2 } };
+    else if (u === "/dashboard/store/api/contacts/groups/") answer = { status: 200, body: { results: [] } };
+    return Promise.resolve({ ok: answer.status === 200, status: answer.status, json: () => Promise.resolve(answer.body) });
+  };
+  const history: string[] = [];
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, crypto: { getRandomValues: (a: Uint8Array) => a } };
+  const context = vm.createContext({
+    window, document: doc, location: { search: tab ? `?tab=${tab}` : "", pathname: "/dashboard/partnership/store-sms/", replace() {}, assign() {} }, history: { replaceState: (_s: unknown, _t: string, u: string) => history.push(u) },
+    console, URLSearchParams, Promise, Intl, Uint8Array, Date, Event: class { type: string; constructor(type: string) { this.type = type; } },
+    setTimeout, clearTimeout, requestAnimationFrame() {}, fetch,
+  });
+  for (const f of ["owner-dash.js", "store-sms-bulk.js", "store-sms-schedule.js", "store-sms.js", "store-sms-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  await settle();
+  const $ = (id: string) => doc.getElementById(id);
+  const tabs = () => $("ib-root")!.all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-tab"));
+  return { doc, calls, history, $, tabs, window, sends };
+}
+
+test("the page opens on Bulk SMS: the probe is the status through the proxy, then two tabs (Bulk SMS, Schedule SMS), no link, no list or thread", async () => {
+  const t = await openPage();
+  assert.equal(t.calls[0], `GET /dashboard/store/api/${B}/status/`);
+  assert.deepEqual(t.tabs().map((n) => n.textContent), ["Bulk SMS", "Schedule SMS"]);
+  assert.deepEqual(t.tabs().map((n) => n.getAttribute("aria-selected")), ["true", "false"]);
+  assert.equal(t.$("ib-bulkpane")!.hidden, false);
+  assert.equal(t.$("ib-schedpane")!.hidden, true);
+  assert.equal(t.$("ib-root")!.all((n) => n.tagName === "A").length, 0, "the page links nowhere");
+  assert.match(t.$("ib-root")!.textContent, /Bulk SMS history/);
+  for (const c of t.calls) assert.match(c, /^(GET|POST) \/dashboard\/store\/api\//, c);
+  assert.ok(t.calls.every((c) => !/\/sites\/|api\.test/.test(c)));
+  assert.deepEqual(t.sends, [], "nothing was sent");
+});
+
+test("?tab=schedule opens Schedule SMS; the tabs switch, the address follows (?tab=), and only the chosen screen reads", async () => {
+  const t = await openPage({ tab: "schedule" });
+  assert.deepEqual(t.tabs().map((n) => n.getAttribute("aria-selected")), ["false", "true"]);
+  assert.ok(t.calls.some((c) => c.startsWith(`GET /dashboard/store/api/${B}/scheduled/`)));
+  assert.ok(!t.calls.some((c) => c.startsWith(`GET /dashboard/store/api/${B}/batches/`)));
+  t.tabs()[0].fire("click"); await settle();
+  assert.deepEqual(t.history, ["/dashboard/partnership/store-sms/"]);
+  assert.equal(t.$("ib-bulkpane")!.hidden, false);
+  assert.ok(t.calls.some((c) => c.startsWith(`GET /dashboard/store/api/${B}/batches/`)));
+  t.tabs()[1].fire("click"); await settle();
+  assert.deepEqual(t.history.slice(-1), ["/dashboard/partnership/store-sms/?tab=schedule"]);
+  assert.equal(t.$("ib-schedpane")!.hidden, false);
+  assert.deepEqual(t.sends, []);
+});
+
+test("a switch that is off (404) or a status that is not available: the page says so, no tabs, no screens", async () => {
+  for (const o of [{ status: 404 }, { available: false }]) {
+    const t = await openPage(o);
+    assert.match(t.$("ib-root")!.textContent, /Store SMS is not available yet/);
+    assert.match(t.$("ib-root")!.textContent, /Nothing is wrong with your account/);
+    assert.equal(t.tabs().length, 0);
+    assert.equal(t.calls.length, 1, "only the probe");
+  }
+});

@@ -98,7 +98,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
   if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
   if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});
-  return inboxPlan(method, segments, query, body); // Store Inbox (S3), its own block below
+  return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body); // Store Inbox (S3) and Store SMS (S4), each its own block below
 }
 
 /* Store Inbox (S3, ClickUp z8uq9mpu7f; CONTRACT-s3-store-inbox-routes): the dash's own paths without the site, as POSTs with the query as body fields. Only the
@@ -125,6 +125,38 @@ export function inboxPlan(method: string, segments: readonly string[], query: Re
   if (GET && rest === "inquiries/comments") return to("inquiries/comments", pick(COMMENT_KEYS));
   if (GET && m(`inquiries/comments/${REF}`)) return to(rest);
   if (POST && m(`inquiries/comments/${REF}/(read|reply|private-reply|hide)`)) return to(rest, b);
+  return null;
+}
+
+/* Store SMS (S4, ClickUp z8uq9mpued; CONTRACT-s4-store-sms-routes): Bulk SMS and Schedule SMS, the dash's own paths without the site, as POSTs with the query as body fields.
+   Exactly the routes the ported screens call (store-sms-bulk.js, store-sms-schedule.js) and nothing else. The dash's list and create share one path (batches, scheduled), and
+   its PATCH is a POST .../update/: create is .../create/ and update is .../{id}/update/ on the contract side. The group and contact pickers are the S2 routes above
+   (contacts/status, contacts/groups, contacts). A batch id is the dash's; the static words (create, update) are never read as one. */
+const BATCH = "(?!(?:create|update)$)[A-Za-z0-9_-]{1,64}";
+export function smsPlan(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
+  const rest = segments.join("/");
+  const b = obj(body);
+  const GET = method === "GET", POST = method === "POST", PATCH = method === "PATCH";
+  const to = (path: string, payload: Obj = {}): Plan => ({ path, payload, adapt: same });
+  const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
+  const paged = (): Obj => {
+    const out: Obj = {};
+    if (query.cursor !== undefined) out.cursor = query.cursor;
+    if (/^[0-9]{1,3}$/.test(query.limit ?? "") && Number(query.limit) > 0) out.limit = Number(query.limit);
+    return out;
+  };
+  const B = "inquiries/sms/bulk";
+  if (GET && rest === `${B}/status`) return to(rest);
+  if (POST && m(`${B}/(audience|preview|test)`)) return to(rest, b);
+  if (GET && rest === `${B}/batches`) return to(rest, paged());
+  if (POST && rest === `${B}/batches`) return to(`${B}/batches/create`, b);
+  if (GET && m(`${B}/batches/${BATCH}`)) return to(rest, paged());
+  if (POST && m(`${B}/batches/${BATCH}/(stop|continue)`)) return to(rest, b);
+  if (GET && rest === `${B}/scheduled`) return to(rest, paged());
+  if (POST && rest === `${B}/scheduled`) return to(`${B}/scheduled/create`, b);
+  if (GET && m(`${B}/scheduled/${BATCH}`)) return to(rest);
+  if (PATCH && m(`${B}/scheduled/${BATCH}`)) return to(`${rest}/update`, b);
+  if (POST && m(`${B}/scheduled/${BATCH}/cancel`)) return to(rest, b);
   return null;
 }
 

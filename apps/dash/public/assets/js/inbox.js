@@ -588,7 +588,7 @@
   }
   /* The SMS Marketing links show only while the Inbox is open AND the API says sms_available (the same gate the New SMS button had). */
   function revealSms(on) {
-    Array.prototype.forEach.call(document.querySelectorAll("[data-sms-nav]"), function (n) { n.hidden = !on; });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-sms-nav]"), function (n) { n.hidden = !on || NB.sante; }); /* a Santé site's SMS Marketing is in the Santé Dashboard (z8uq9mpued): the menu stays hidden */
     NB.sOn = !!on; if (!on) smsStop();
   }
   /* The chosen site when it is a Santé site (its Inbox moved to the Santé Dashboard), else null. */
@@ -673,8 +673,8 @@
     closeCompose(); if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; } if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
     if (S.sel) { S.sel = null; S.thread = null; S.tstate = ""; tload++; if (window.NOInboxComments) window.NOInboxComments.deselect(); }
     if (next !== "settings") stopSettings();
-    if (S.sante && S.mode !== "sms") { /* a Santé site: the list tab is the "Moved" card, Settings is the dash's */
-      if (next === "") { S.state = "failed"; S.fail = { kind: "moved" }; } else if (S.fail && S.fail.kind === "moved") { S.fail = null; S.state = "empty"; }
+    if (S.sante) { /* a Santé site: every tab but Settings is the "Moved" card, Settings is the dash's (Inbox: the list; SMS Marketing: Inbox, Bulk SMS, Schedule SMS) */
+      if (next !== "settings") { S.state = "failed"; S.fail = { kind: "moved" }; } else if (S.fail && S.fail.kind === "moved") { S.fail = null; S.state = "empty"; }
     }
     fixedSync();
     if (document.body && document.body.classList) document.body.classList.remove("ib-thread");
@@ -757,7 +757,7 @@
     var mine = ++token;
     if (!refresh) { S.listTop = 0; S.state = "loading"; S.items = []; S.pool = []; S.stNext = null; S.cmNext = null; redraw(); }
     withSite(function () {
-      if (S.sante && S.mode !== "sms" && S.tab === "") { S.state = "failed"; S.fail = { kind: "moved" }; redraw(); return; } /* a Santé site: the card, no read (z8uq9mpu7f) */
+      if (S.sante && S.tab !== "settings") { S.state = "failed"; S.fail = { kind: "moved" }; redraw(); return; } /* a Santé site: the card, no read (z8uq9mpu7f, z8uq9mpued) */
       if (S.tab === "bulk" && !S.bulkTab) mountBulk(); /* a deep link to /sms/bulk/: the site is known now */
       if (S.tab === "schedule" && !S.schedTab) mountSchedule();
       streamOpen();
@@ -1175,7 +1175,7 @@
     clear(wrap);
     var f = S.fail;
     if (singlePane()) {
-      if (f.kind === "moved") { if (M && S.sante) wrap.appendChild(M.card(S.sante)); return; } /* the Inbox is in the Santé Dashboard */
+      if (f.kind === "moved") { if (M && S.sante) wrap.appendChild(M.card(S.sante, S.mode === "sms" ? "sms" : "inbox")); return; } /* the Inbox is in the Santé Dashboard */
       var one = pane(pageName(S.mode), ""), pb = h("div", "ib-pane-head"); pb.appendChild(h("h2", "ib-h", "Conversations"));
       add(one, pb);
       if (f.kind === "gone") one.appendChild(stateBox(S.mode === "sms" ? ICON.sms : ICON.chat, S.mode === "sms" ? "SMS Marketing is not available yet" : "The inbox is not available yet", "It is not open for this site right now. Nothing is wrong with your account."));
@@ -1335,7 +1335,7 @@
   function visibleTabs() {
     return pageTabs(S.mode).filter(function (t) {
       if (t[0] === "schedule" && !SCHED) return false;
-      if (S.sante && S.mode !== "sms" && t[0] !== "settings") return false; /* a Santé site: Settings is the only tab left here */
+      if (S.sante && t[0] !== "settings") return false; /* a Santé site: Settings is the only tab left here */
       return (t[0] !== "bulk" && t[0] !== "schedule") || (!!BULK && (S.bulk ? S.bulk.available === true : S.tab === t[0] && S.bulk === undefined));
     });
   }

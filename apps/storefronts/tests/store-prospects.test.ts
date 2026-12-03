@@ -114,7 +114,7 @@ test("the Store Prospect List page: the frame has the dash's ids, the store name
   assert.match(strip, new RegExp(`<a class="sec-tab active" href="${STORE_PROSPECTS_PATH}" aria-current="page">${STORE_PROSPECTS_LABEL}</a>`));
   assert.equal((strip.match(/aria-current="page"/g) ?? []).length, 1);
   // the one shared strip: Store Contacts and Store Inbox are plain links here, in the same order as on their own pages
-  assert.match(strip, /<a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/">Store Contacts<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/">Store Inbox<\/a><a class="sec-tab active"/);
+  assert.match(strip, /<a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/">Store Contacts<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/">Store Inbox<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-sms\/">Store SMS<\/a><a class="sec-tab active"/);
   assert.match(page, /pack-partnership\.css\?v=[0-9a-f]{8}/);
   assert.ok(page.indexOf("pack-partnership.css") < page.indexOf("pack-store-prospects.css"));
 });
@@ -148,9 +148,9 @@ test("Partnership: the Store Prospect List tab is a link for the owner only; the
     assert.match(html, /data-phq-tab="prospects"[^>]*>[^]*?Prospects/);
     assert.match(html, /data-phq-tab="media"[^>]*>[^]*?Media Library/);
   }
-  // the owner's three links (Store Contacts, Store Inbox, Store Prospect List) are the only difference
+  // the owner's four links (Store Contacts, Store Inbox, Store SMS, Store Prospect List) are the only difference
   const squash = (h: string) => h.replace(/\s+/g, " ");
-  const without = owner.replace(/<a class="sec-tab(?: sec-tab-link)?" href="\/dashboard\/partnership\/store-(?:prospects|contacts|inbox)\/"[^]*?<\/a>/g, "");
+  const without = owner.replace(/<a class="sec-tab(?: sec-tab-link)?" href="\/dashboard\/partnership\/store-(?:prospects|contacts|inbox|sms)\/"[^]*?<\/a>/g, "");
   assert.equal(squash(without), squash(tabs(false)));
 });
 

@@ -155,7 +155,9 @@
     /* Visual revision 1: two columns above 760px, one below. The DOM is already in reading order (Profile, Connected accounts, Sign-in and
        security, Your data and subscription, Notifications), so the stacked page and the Tab order match the wide grid with no CSS reordering. */
     var wrap = D.el("div", { "class": "stack acct-page" }), grid = D.el("div", { "class": "acct-grid" });
-    [profileCard(a), connectedCard(a), securityCard(a), dataCard(), notificationsCard()].forEach(function (n) { grid.appendChild(n); });
+    [profileCard(a), connectedCard(a), securityCard(a), dataCard()].forEach(function (n) { grid.appendChild(n); });
+    if (window.NOOwnerLink) grid.appendChild(window.NOOwnerLink.card()); /* "Link your Santé Dashboard" (ClickUp z8uq9mpr5g): owner-link.js draws it, and hides it unless the Account has a Santé site */
+    grid.appendChild(notificationsCard());
     wrap.appendChild(scopeNotice());
     wrap.appendChild(grid);
     body.appendChild(wrap);
@@ -903,6 +905,7 @@
   }
 
   window.addEventListener("popstate", function () { closeDialog(); }); /* leaving the view by history never leaves a dialog open */
-  window.NOAccount = { show: function () { S.devices = false; S.ret = takeReturn(); load(); },
+  window.NOAccount = { show: function () { S.devices = false; S.ret = takeReturn(); if (window.NOOwnerLink) window.NOOwnerLink.reset(); load(); },
+    ui: { field: field, setErrors: setErrors, btn: btn, openDialog: openDialog, closeDialog: closeDialog, footer: footer, dialogX: function () { return S.dlg && S.dlg.x; } }, /* shared with owner-link.js */
     util: { view: view, stepChannels: stepChannels, emailShown: emailShown, mobileStartBody: mobileStartBody, nameBody: nameBody, codeComplete: codeComplete, emailConfirmBody: emailConfirmBody, providerUrl: providerUrl, returnLine: returnLine } }; /* every entry starts collapsed; a provider return is read once (spec 5.15) */
 })();

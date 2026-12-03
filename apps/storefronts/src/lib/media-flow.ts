@@ -51,7 +51,7 @@ export async function mediaPage(d: Dash): Promise<Response> {
   const last = ok[ok.length - 1];
   const items = ok.flatMap((r) => r.items);
   const list: MediaList = { items, count: first.count, offset: 0, next_offset: last.next_offset, options: first.options };
-  const doc = memberDocument(chrome(d.site, d.now), {
+  const doc = memberDocument(chrome(d.site, d.now, d.member), {
     title: "Media Library", member: s.member.full_name, current: "media", content: mediaContent(f, list, items, items.length),
     scripts: ["js/pack-select.js", "js/pack-media.js"], styles: ["css/pack-select.css", "css/pack-media.css"],
   });

@@ -1,0 +1,61 @@
+/* The store owner's pages in the Santé Dashboard and their proxy (ClickUp z8uq9mpr5g, S0 of the sales menus). Same rules as the other member pages
+   (src/lib/sms-flow.ts): a dead session clears the cookie and goes to the store home; a rejected order goes to My Purchases.
+   Anything that is not the verified owner gets the neutral 404, as if the route did not exist: a member whose /me does not say
+   capabilities.store_owner, and an owner whose server-side ping (POST /storefront/v1/member/owner/ping/) is not ok. */
+import { htmlResponse } from "./html.ts";
+import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
+import { isStoreOwner, memberOwnerPing } from "./django.ts";
+import { memberOwner, planOf } from "./member-owner.ts";
+import { queryOf } from "./member-sms.ts";
+import { neutralNotFound } from "../views/neutral.ts";
+import { chrome, memberDocument } from "../views/sante/member.ts";
+import { OWNER_SCRIPTS, storeOrdersContent } from "../views/sante/owner.ts";
+
+/** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
+async function gate(d: Dash): Promise<{ response: Response } | { name: string }> {
+  const s = await session(d);
+  if ("response" in s) return s;
+  if (!isStoreOwner(s.member)) return { response: neutralNotFound() };
+  const ping = await memberOwnerPing({ host: d.call.host, token: d.call.member_token }, d.calls);
+  if (ping.state !== "ok") return { response: neutralNotFound() };
+  const locked = await lockedHome(d);
+  if (locked) return { response: locked };
+  return { name: s.member.full_name };
+}
+
+/** GET /dashboard/store-orders/: S0 shows an empty owner page. */
+export async function storeOrdersPage(d: Dash): Promise<Response> {
+  const g = await gate(d);
+  if ("response" in g) return g.response;
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+    title: "Orders", member: g.name, current: "store-orders", content: storeOrdersContent(), scripts: OWNER_SCRIPTS,
+  }));
+}
+
+const json = (body: unknown, status: number): Response =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+const refusal = (status: number, code: string, message: string): Response => json({ error: { code, message } }, status);
+
+/** /dashboard/store/api/<rest>: the owner scripts' calls, passed to Django when the allow-list has them. The cookie is the session; the browser sees
+    only Django's own JSON. A signed-out browser is a 401 (the script then goes to the store home). */
+export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Response> {
+  const method = d.call.request.method.toUpperCase();
+  const query = queryOf(new URL(d.call.request.url).searchParams);
+  if (planOf(method, segments, query, {}) === null) return refusal(404, "not_found", "Not found.");
+  if (!d.call.member_token) return refusal(401, "signed_out", "Please sign in again.");
+  let body: unknown = null;
+  if (method === "POST" || method === "PATCH") {
+    try {
+      const text = await d.call.request.text();
+      if (text.trim()) body = JSON.parse(text);
+    } catch {
+      return refusal(400, "bad_request", "The request could not be read.");
+    }
+    if (body !== null && (typeof body !== "object" || Array.isArray(body))) return refusal(400, "bad_request", "The request could not be read.");
+  }
+  const plan = planOf(method, segments, query, body);
+  if (plan === null) return refusal(404, "not_found", "Not found.");
+  const answer = await memberOwner({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan }, d.calls);
+  if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
+  return json(answer.body, answer.status);
+}

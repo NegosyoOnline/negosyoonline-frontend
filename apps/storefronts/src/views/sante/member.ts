@@ -13,7 +13,7 @@
    - "Text me the code" shows only when TEXT_ME_ENABLED is true, which waits for the member SMS slice (PK2b). */
 import { asset } from "../../lib/assets.ts";
 import { html, safe, type Markup } from "../../lib/html.ts";
-import type { Site } from "../../lib/django.ts";
+import { isStoreOwner, type Member, type Site } from "../../lib/django.ts";
 import { COOKIE_SETTINGS_LABEL, COOKIE_SETTINGS_PATH, cookieSettingsItem, hasPixel } from "../../lib/meta.ts";
 import { formatMobile } from "./model.ts";
 import { MEMBER_BASE_CSS } from "./member-base-css.ts";
@@ -57,6 +57,18 @@ export const SECTIONS: readonly Section[] = [
   { key: "commission", label: "Commission", path: "/dashboard/commission/", built: false, menu: false },
 ];
 
+/* The store owner's Orders (ClickUp z8uq9mpr5g, S0 of the sales menus): between Products and My Purchases, only when the member's /me says capabilities.store_owner.
+   It is not in SECTIONS, so the menu everyone else sees (and its HTML) is unchanged. The path is not /dashboard/orders/, which is the member's own Santé App Order Log. */
+export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
+const STORE_ORDERS: Section = { key: "store-orders", label: "Orders", path: STORE_ORDERS_PATH, built: true, menu: true };
+/** The bar's sections: the built menu ones, with Orders before My Purchases for the owner. */
+export function menuSections(owner: boolean): Section[] {
+  const base = SECTIONS.filter((s) => s.built && s.menu);
+  if (!owner) return base;
+  const at = base.findIndex((s) => s.key === "purchases");
+  return at < 0 ? base : [...base.slice(0, at), STORE_ORDERS, ...base.slice(at)];
+}
+
 /** The first page of the More / Earn with Santé menu: where "Explore ways to earn" leads. */
 export const EARN_ENTRY_PATH = SECTIONS.find((s) => s.built && s.earn)?.path ?? "/dashboard/partnership/#academy";
 
@@ -80,6 +92,8 @@ export function nextTarget(key: string): string {
 export const EMAIL_HINT = "If you have verified your email, you can sign in with it instead.";
 
 export type Chrome = {
+  /** True only for the verified owner of this store (the member's /me says capabilities.store_owner): the bar and the phone bar then carry Orders. Absent for everyone else. */
+  owner?: boolean;
   store_name: string;
   accent_color: string;
   free_shipping_banner: boolean;
@@ -90,10 +104,11 @@ export type Chrome = {
   biz: { registered_name: string; dti_business_number: string; contact_email: string; contact_mobile: string; contact_mobile_raw: string; has_seal: boolean };
 };
 
-export function chrome(site: Site, now: Date = new Date()): Chrome {
+export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member, "capabilities"> | null): Chrome {
   const year = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", year: "numeric" }).format(now));
   const raw = site.business.contact_mobile;
   return {
+    ...(isStoreOwner(member) ? { owner: true } : {}),
     store_name: site.display_name,
     accent_color: /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "",
     free_shipping_banner: site.free_shipping_banner,
@@ -165,6 +180,7 @@ const NAV_ICONS = {
   products: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
   help: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/>',
   partnership: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15.5 14.3c.5-.2 1-.3 1.5-.3 2.2 0 4 1.8 4 4v2"/>',
+  storeOrders: '<path d="M4 7h16l-1.4 12.2a1 1 0 0 1-1 .8H6.4a1 1 0 0 1-1-.8z"/><path d="M8.5 7a3.5 3.5 0 0 1 7 0"/><path d="M9 12h6"/>',
   more: '<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
 };
 const navIcon = (d: string): Markup => html`<span class="mbn-pill"><svg class="mbn-ic" ${safe(STROKE)} width="24" height="24">${safe(d)}</svg></span>`;
@@ -177,17 +193,25 @@ const BOTTOM_ALL: readonly { key: string; label: string; path: string; icon: str
   { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, icon: NAV_ICONS.orders },
   { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", icon: NAV_ICONS.partnership },
 ];
-export const bottomItems = () => BOTTOM_ALL.filter((n) => SECTIONS.some((s) => s.key === n.key && s.built && s.menu));
+const BOTTOM_STORE_ORDERS = { key: "store-orders", label: "Orders", path: STORE_ORDERS_PATH, icon: NAV_ICONS.storeOrders };
+/** The bottom bar's items: 4, or 5 for the store owner (Orders between Products and My Purchases). */
+export const bottomItems = (owner = false) => {
+  const base = BOTTOM_ALL.filter((n) => SECTIONS.some((s) => s.key === n.key && s.built && s.menu));
+  if (!owner) return base;
+  const at = base.findIndex((n) => n.key === "purchases");
+  return at < 0 ? base : [...base.slice(0, at), BOTTOM_STORE_ORDERS, ...base.slice(at)];
+};
 export const BOTTOM_NAV = bottomItems();
 /** The pages behind More: the bottom bar's fifth destination is active on any of them. */
 const MORE_KEYS = ["training", "media", "affiliate", "orders", "account"];
 const here = (current: string, key: string): Markup => (current === key ? safe(' aria-current="page"') : html``);
 const sectionOf = (key: string): Section | undefined => SECTIONS.find((s) => s.key === key && s.built);
 
-function bottomNav(current: string): Markup {
+function bottomNav(current: string, owner: boolean): Markup {
   const more = MORE_KEYS.includes(current);
-  return html`<nav class="mbn" id="mbn" aria-label="Main">
-  <ul class="mbn-list">${bottomItems().map((n) => html`<li><a class="mbn-item${current === n.key ? " is-active" : ""}" href="${n.path}"${here(current, n.key)}>${navIcon(n.icon)}<span class="mbn-label">${n.label}</span></a></li>`)}
+  const five = bottomItems(owner).length >= 5; // the owner's bar: smaller labels so none clips (mbn-five)
+  return html`<nav class="mbn${five ? " mbn-five" : ""}" id="mbn" aria-label="Main">
+  <ul class="mbn-list">${bottomItems(owner).map((n) => html`<li><a class="mbn-item${current === n.key ? " is-active" : ""}" href="${n.path}"${here(current, n.key)}>${navIcon(n.icon)}<span class="mbn-label">${n.label}</span></a></li>`)}
     ${EARN_MENU_ENABLED ? html`<li><button type="button" class="mbn-item mbn-more${more ? " is-active" : ""}" aria-haspopup="dialog" aria-expanded="false" aria-controls="mbn-sheet" data-mbn-more>${navIcon(NAV_ICONS.more)}<span class="mbn-label">${MORE_LABEL}</span></button></li>` : ""}
   </ul>
 </nav>`;
@@ -298,7 +322,7 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
     </div>
     ` : ""}
     ${signedIn ? html`
-    <ul class="pdn-links" id="pdnLinks">${SECTIONS.filter((s) => s.built && s.menu).map((s) => html`
+    <ul class="pdn-links" id="pdnLinks">${menuSections(v.owner === true).map((s) => html`
       <li><a href="${s.path}"${s.key === current ? safe(' aria-current="page"') : ""}>${s.label}</a></li>`)}
       ${EARN_MENU_ENABLED ? earnMenu(current) : ""}
     </ul>
@@ -348,7 +372,7 @@ ${bar(v, args.member, args.current)}
 <script src="${asset("js/pack-nav-toggle.js")}"></script>
 ${signedIn ? html`<div class="shell"><main class="main">${args.content}</main></div>` : html`<main class="wrap">${args.content}</main>`}
 ${signedIn ? desktopFooter(v) : footer(v)}
-${signedIn ? html`${bottomNav(args.current)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
+${signedIn ? html`${bottomNav(args.current, v.owner === true)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
 ${args.scripts.map((s) => html`<script src="${asset(s)}"></script>`)}
 </div>
 ${signedIn ? chatWidgetScript(v.store_name) : ""}

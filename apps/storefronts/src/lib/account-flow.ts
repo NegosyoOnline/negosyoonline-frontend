@@ -61,7 +61,7 @@ export async function accountPage(d: Dash, over: AccountOver = {}, status = 200)
   const full: AccountOver = { ...over, saved: Object.hasOwn(SAVED_NOTICES, saved) && !over.open && !over.error ? saved : "" };
   const id = agreement?.agreement?.id;
   const content = accountContent(a, { termsHref: termsHref(id), termsVersion: typeof id === "number" ? id : null, membershipType: d.member ? membershipType(d.member) : undefined, over: full });
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title: "Account Settings", member: g.name, current: "account", content, scripts: ACCOUNT_SCRIPTS, styles: ACCOUNT_STYLES }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: "Account Settings", member: g.name, current: "account", content, scripts: ACCOUNT_SCRIPTS, styles: ACCOUNT_STYLES }), status);
 }
 
 const saved = (key: string): Response => redirect(`${ACCOUNT_PATH}?saved=${key}`);

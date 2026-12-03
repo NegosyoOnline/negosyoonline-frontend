@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { accountPage, changeGet, changePost, verifyEmailGet, verifyEmailPost } from "../src/lib/account-flow.ts";
+import {
+  accountAddressPost, accountPage, altEmailPost, avatarGet, avatarPost, birthDateOf, changeGet, changePost, legalPost, profilePost, verifyEmailGet, verifyEmailPost,
+} from "../src/lib/account-flow.ts";
+import { parseAccount } from "../src/lib/pack-api.ts";
+import { accountContent, birthLabel, initialsOf, monthYear, nextSetup } from "../src/views/sante/pack-account.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { SITE } from "./site.ts";
 
@@ -31,27 +35,243 @@ const ME = ok({ member: { id: "m1", full_name: "Juan Dela Cruz", email: "j@examp
 const NOT_LOCKED = ok({ pack: null, registration: null });
 const ACCOUNT = { member_name: "Juan", mobile_masked: "+63 917 *** 4567", mobile_state: "verified", email_masked: "j***@example.test", email_state: "unverified", default_channel: "sms", hold_banner: "" };
 
-test("the Account page: states, the links, the hold banner, and the nav with Account current", async () => {
-  const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account": [ok({ ...ACCOUNT, hold_banner: "Your registration is on hold." })] });
+const many = <T,>(r: T, n = 40): T[] => Array.from({ length: n }, () => r);
+const FULL = {
+  full_name: "Juan Dela Cruz", gender: "male", birth_date: "1986-06-22", mobile_masked: "+63 917 *** 4567", mobile_state: "verified",
+  email_masked: "j***@example.test", email_state: "verified", default_channel: "sms", hold_banner: "", alt_email: "", alt_email_verified: false,
+  has_avatar: false, membership_type: "distributor", member_since: "2026-07-03T02:00:00Z", sante_member_id: "SB-12345",
+  setup: { mobile: true, email: true, agreements: true, percent: 100 },
+  legal: {
+    terms: { accepted: true, version: "2", accepted_at: "2026-11-01T00:00:00Z", current_version: "2" },
+    privacy: { accepted: true, version: "2", accepted_at: "2026-11-01T00:00:00Z", current_version: "2" },
+    membership_agreement: { accepted: true, version: "7" },
+  },
+  address: { line: "B22 L12 Residencia del Rio", barangay: "Catalunan Pequeno", city: "Davao City", province: "Davao del Sur", zip: "8000", landmark: "Near the gym" },
+};
+
+test("the Account Settings page: header card, the four cards, the Membership Agreement viewer, and no inline script", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account": [ok({ ...FULL, hold_banner: "Your registration is on hold." })] });
   const r = await accountPage(dashOf(f));
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("cache-control"), "no-store");
   const b = await r.text();
   assert.match(b, /<div class="note warn" role="status"><b>Your registration is on hold\.<\/b><\/div>/);
-  assert.match(b, /<h1>Account and security<\/h1>/);
-  assert.match(b, /Mobile<small>\+63 917 \*\*\* 4567<\/small><\/div><span class="badge ok">Verified<\/span>/);
-  assert.match(b, /Email<small>j\*\*\*@example\.test<\/small><\/div><span class="badge pend">Not verified<\/span>/);
-  assert.match(b, /Sign-in codes go to<small>Your mobile<\/small>/);
-  assert.match(b, /href="\/dashboard\/account\/verify-email\/">Verify email<\/a> &middot; <a class="lnk" href="\/dashboard\/account\/change-mobile\/">Change mobile/);
-  assert.match(b, /Change email<\/a> &middot; <a class="lnk" href="\/dashboard\/address\/">Home address<\/a><\/p>/);
+  assert.match(b, /<h1>Account Settings<\/h1>/);
+  assert.match(b, /<h2 class="ac-name">Juan Dela Cruz<\/h2>/);
+  assert.match(b, /Sant&eacute; ID: <b>SB-12345<\/b>/);
+  assert.match(b, /<span class="ac-type distributor">Distributor<\/span>/);
+  assert.match(b, /Member since July 2026/);
+  assert.match(b, /<b>100%<\/b> complete/);
+  assert.match(b, /<h3>You&rsquo;re all set<\/h3>/);
+  assert.match(b, /<span aria-hidden="true">JC<\/span>/); // no photo: initials
+  for (const t of ["Profile Details", "Address", "Contact &amp; Security", "Legal &amp; Agreements", "Review agreements"]) assert.ok(b.includes(t), t);
+  assert.match(b, /<dd>Male<\/dd>/);
+  assert.match(b, /<dd>June 22, 1986<\/dd>/);
+  assert.match(b, /<dd>B22 L12 Residencia del Rio<\/dd>/);
+  assert.match(b, /One-time code to your mobile or email/);
+  assert.match(b, /href="\/dashboard\/account\/change-mobile\/">Change<\/a>/);
+  assert.match(b, /href="\/dashboard\/account\/change-email\/">Change<\/a>/);
+  assert.doesNotMatch(b, /Verify<\/a>/); // the email is verified
+  assert.match(b, /<b>Membership Agreement<\/b><a class="lnk" href="\/funnel\/membership-pack\/membership-terms\.pdf\?v=7"[^>]*data-terms-popup>View<\/a><\/div>\s*<span class="badge ok">Accepted<\/span>/);
+  assert.match(b, /id="pp-terms-pages" data-file="\/funnel\/membership-pack\/membership-terms\.pdf\?v=7"/);
+  assert.match(b, /<select id="ac-gender" name="gender" data-pk-select/); // the house dropdown, never a bare native select
+  assert.match(b, /data-pk-select data-placeholder="Month"/);
+  assert.doesNotMatch(b, /<select(?![^>]*data-pk-select)/);
+  assert.match(b, /src="\/assets\/sante\/js\/pack-account\.js\?v=[0-9a-f]{8}"/);
+  assert.match(b, /href="\/assets\/sante\/css\/pack-account\.css\?v=[0-9a-f]{8}"/);
   assert.doesNotMatch(b, /<script>/);
+  for (const nope of ["Tax Details", "Payout Channels", "KYC", "FB ACCOUNT", "Password"]) assert.ok(!b.includes(nope), nope);
 });
 
-test("a verified email hides the Verify email link and sends codes to the email", async () => {
-  const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account": [ok({ ...ACCOUNT, email_state: "verified", default_channel: "email" })] });
+test("pending states: setup percent, Continue setup leads to the first open item, Verify email, Pending agreements, no photo remove", async () => {
+  const pending = { ...FULL, email_state: "unverified", membership_type: "member", sante_member_id: "", member_since: "",
+    setup: { mobile: true, email: false, agreements: false, percent: 33 },
+    legal: { ...FULL.legal, terms: { accepted: false, version: "", accepted_at: "", current_version: "3" }, privacy: { accepted: false, version: "", accepted_at: "", current_version: "3" } } };
+  const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account": [ok(pending)] });
   const b = await (await accountPage(dashOf(f))).text();
-  assert.doesNotMatch(b, /Verify email<\/a>/);
-  assert.match(b, /Sign-in codes go to<small>Your email<\/small>/);
+  assert.match(b, /<b>33%<\/b> complete/);
+  assert.match(b, /<h3>Continue setup<\/h3><p>Verify your email\.<\/p><a class="btn sm inline" href="\/dashboard\/account\/verify-email\/">Continue<\/a>/);
+  assert.match(b, /href="\/dashboard\/account\/verify-email\/">Verify<\/a>/);
+  assert.match(b, /<span class="ac-type member">Member<\/span>/);
+  assert.doesNotMatch(b, /Sant&eacute; ID/);
+  assert.doesNotMatch(b, /Member since/);
+  assert.equal((b.match(/<span class="badge pend">Pending<\/span>/g) ?? []).length, 2);
+  assert.match(b, /name="document" value="terms"><input type="hidden" name="version" value="3"><button class="btn sm"/);
+  assert.doesNotMatch(b, /Remove photo/);
+});
+
+test("an older backend answer (no extended fields) still renders, with setup from the states and a Member type from the session", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account": [ok(ACCOUNT)] });
+  const b = await (await accountPage(dashOf(f))).text();
+  assert.match(b, /<h2 class="ac-name">Juan<\/h2>/);
+  assert.match(b, /<b>33%<\/b> complete/); // mobile verified only
+  assert.match(b, /No address saved yet\./);
+  assert.match(b, /Not added/);
+});
+
+test("the parser: defaults, both address shapes, setup percent, and bad values dropped", () => {
+  const a = parseAccount({ ...FULL, gender: "robot", birth_date: "June 22", address: { home_address: FULL.address, home_address_locked: true } })!;
+  assert.equal(a.gender, "");
+  assert.equal(a.birth_date, "");
+  assert.equal(a.address?.zip, "8000");
+  assert.equal(a.address_locked, true);
+  assert.equal(a.terms.current_version, "2");
+  assert.equal(a.membership_agreement.version, "7");
+  assert.equal(parseAccount({ ...FULL, setup: { mobile: true, email: false, agreements: false, percent: 250 } })!.setup.percent, 100);
+  const flat = parseAccount({ ...FULL, address_locked: true })!;
+  assert.equal(flat.address?.line, "B22 L12 Residencia del Rio");
+  assert.equal(flat.address_locked, true);
+  assert.equal(parseAccount({ ...FULL, address: null })!.address, null);
+  assert.equal(parseAccount(null), null);
+  assert.equal(parseAccount({})!.setup.percent, 0);
+});
+
+test("the helpers: dates in words, initials, the next open setup item", () => {
+  assert.equal(birthLabel("1986-06-22"), "June 22, 1986");
+  assert.equal(birthLabel("1986-13-01"), "");
+  assert.equal(monthYear("2026-12-31T20:00:00Z"), "January 2027"); // Manila is UTC+8
+  assert.equal(monthYear("nope"), "");
+  assert.equal(initialsOf("ed vincent geronilla"), "EG");
+  assert.equal(initialsOf("  "), "?");
+  const a = parseAccount(FULL)!;
+  assert.equal(nextSetup(a), null);
+  assert.equal(nextSetup({ ...a, setup: { ...a.setup, mobile: false } })!.href, "/dashboard/account/change-mobile/");
+  assert.equal(nextSetup({ ...a, setup: { ...a.setup, agreements: false } })!.open, "agreements");
+  assert.equal(birthDateOf("", "", ""), "");
+  assert.equal(birthDateOf("6", "22", "1986"), "1986-06-22");
+  assert.equal(birthDateOf("2", "30", "1990"), null);
+  assert.equal(birthDateOf("6", "", "1986"), null);
+  assert.equal(birthDateOf("6", "22", "2999"), null);
+});
+
+test("a saved redirect shows its notice once; a locked address has no Edit; an avatar shows the photo and Remove", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account": [ok({ ...FULL, has_avatar: true, address: { home_address: FULL.address, home_address_locked: true } })] });
+  const d = dashOf(f);
+  d.call = { ...d.call, request: new Request("http://www.santetest.com/dashboard/account/?saved=profile") };
+  const b = await (await accountPage(d)).text();
+  assert.match(b, /<div class="note info" role="status">Your profile was saved\.<\/div>/);
+  assert.match(b, /<img src="\/dashboard\/account\/avatar\/\?v=[^"]+"/);
+  assert.match(b, /Remove photo/);
+  assert.match(b, /Your address cannot be changed right now\./);
+  assert.doesNotMatch(b, /data-ac-open="address"/);
+  const g = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account": [ok(FULL)] });
+  const e = dashOf(g);
+  e.call = { ...e.call, request: new Request("http://www.santetest.com/dashboard/account/?saved=<script>") };
+  assert.doesNotMatch(await (await accountPage(e)).text(), /note info/);
+});
+
+test("profile post: checked here first, then the API; success redirects, a refusal reopens the modal with what was typed", async () => {
+  const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account": many(ok(FULL)),
+    "member/account/profile": [ok({ ok: true }), err(422, "invalid", "Check your name.", { full_name: ["Check your name."] })] });
+  const d = dashOf(f);
+  const bad = await profilePost(d, { full_name: " ", gender: "x", dob_month: "2", dob_day: "30", dob_year: "1990" });
+  assert.equal(bad.status, 400);
+  const html1 = await bad.text();
+  assert.match(html1, /id="ac-dlg-profile"[^>]* open data-ac-auto/);
+  assert.match(html1, /Enter your full name\./);
+  assert.match(html1, /Choose a full, real date of birth\./);
+  assert.ok(!f.calls.some((c) => c.path === "member/account/profile")); // nothing sent while invalid
+  const good = await profilePost(d, { full_name: "  Juan   Dela Cruz ", gender: "male", dob_month: "6", dob_day: "22", dob_year: "1986" });
+  assert.equal(good.status, 303);
+  assert.equal(good.headers.get("location"), "/dashboard/account/?saved=profile");
+  assert.deepEqual(f.calls.find((c) => c.path === "member/account/profile")!.body, {
+    host: "demo.negosyotest.com", visitor_ip: "", token: "M".repeat(43), full_name: "Juan Dela Cruz", gender: "male", birth_date: "1986-06-22",
+  });
+  const refused = await profilePost(d, { full_name: "J", gender: "", dob_month: "", dob_day: "", dob_year: "" });
+  assert.equal(refused.status, 400);
+  assert.match(await refused.text(), /id="ac-name-msg" role="alert">Check your name\./);
+  assert.equal(f.calls.filter((c) => c.path === "member/account/profile").at(-1)!.body.birth_date, null); // no date is null, not ""
+});
+
+test("address post: the checkout editor's save, then back with a notice; a refusal reopens the Address modal", async () => {
+  const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account": [ok(FULL)],
+    "member/address": [ok({ home_address: FULL.address }), err(400, "invalid_address", "x", { barangay: ["Choose a barangay."] })] });
+  const d = dashOf(f);
+  const typed = { line: "1 Rizal St", landmark: "Plaza", province: "Metro Manila", city: "Quezon City", barangay: "Batasan", zip: "1126" };
+  const r = await accountAddressPost(d, typed);
+  assert.equal(r.headers.get("location"), "/dashboard/account/?saved=address");
+  assert.equal(f.calls.find((c) => c.path === "member/address")!.body.line, "1 Rizal St");
+  const bad = await accountAddressPost(d, typed);
+  assert.equal(bad.status, 400);
+  const b = await bad.text();
+  assert.match(b, /id="ac-dlg-address"[^>]* open data-ac-auto/);
+  assert.match(b, /Choose a barangay\./);
+  assert.match(b, /value="1 Rizal St"/);
+});
+
+test("alternative email: send shows the code step, verify redirects, a wrong code stays on the step, remove redirects", async () => {
+  const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account": many(ok(FULL)),
+    "member/account/alt-email/send": [ok({ resend_in: 30 })], "member/account/alt-email/verify": [err(400, "wrong_code", "That code is not right.", { code: ["That code is not right."] }), ok({})],
+    "member/account/alt-email/remove": [ok({})] });
+  const d = dashOf(f);
+  const bad = await altEmailPost(d, { action: "send", email: "nope" });
+  assert.equal(bad.status, 400);
+  assert.match(await bad.text(), /Enter a valid email address\./);
+  const sent = await altEmailPost(d, { action: "send", email: " me@alt.test " });
+  assert.equal(sent.status, 200);
+  const b = await sent.text();
+  assert.match(b, /We sent a code to <strong>me@alt\.test<\/strong>|sent to <strong>me@alt\.test<\/strong>/);
+  assert.match(b, /data-pp-otp/);
+  assert.match(b, /data-pp-count="30" disabled/);
+  assert.deepEqual(f.calls.find((c) => c.path.endsWith("alt-email/send"))!.body.email, "me@alt.test");
+  assert.equal((await altEmailPost(d, { action: "verify", email: "me@alt.test", code: "12" })).status, 400); // checked here
+  const wrong = await altEmailPost(d, { action: "verify", email: "me@alt.test", code: "000000" });
+  assert.equal(wrong.status, 400);
+  assert.match(await wrong.text(), /That code is not right\.[\s\S]*data-pp-otp|data-pp-otp[\s\S]*That code is not right\./);
+  assert.equal((await altEmailPost(d, { action: "verify", email: "me@alt.test", code: "123456" })).headers.get("location"), "/dashboard/account/?saved=alt");
+  assert.equal((await altEmailPost(d, { action: "remove" })).headers.get("location"), "/dashboard/account/?saved=alt_removed");
+  assert.equal((await altEmailPost(d, { action: "drop" })).status, 404);
+});
+
+test("legal accept: only terms or privacy with a version; success redirects", async () => {
+  const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account/legal/accept": [ok({})] });
+  const d = dashOf(f);
+  assert.equal((await legalPost(d, { document: "other", version: "1" })).status, 404);
+  assert.equal((await legalPost(d, { document: "terms", version: "" })).status, 404);
+  const r = await legalPost(d, { document: "privacy", version: "3" });
+  assert.equal(r.headers.get("location"), "/dashboard/account/?saved=legal");
+  assert.deepEqual(f.calls.find((c) => c.path === "member/account/legal/accept")!.body, { host: "demo.negosyotest.com", visitor_ip: "", token: "M".repeat(43), document: "privacy", version: "3" });
+});
+
+test("photo post: only a small JPEG, PNG or WebP data URL goes to the API; delete is its own call; a dead session signs out", async () => {
+  const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account": many(ok(FULL)),
+    "member/account/avatar": [ok({})], "member/account/avatar/delete": [ok({})] });
+  const d = dashOf(f);
+  const small = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+  const bad = await avatarPost(d, { action: "save", data_url: "data:image/svg+xml;base64,AAAA" });
+  assert.equal(bad.status, 400);
+  assert.match(await bad.text(), /<div class="note bad" role="alert">We could not save that photo\./);
+  assert.equal((await avatarPost(d, { action: "save", data_url: "data:image/png;base64," + "A".repeat(8 * 1024 * 1024) })).status, 400);
+  assert.ok(!f.calls.some((c) => c.path === "member/account/avatar"));
+  assert.equal((await avatarPost(d, { action: "save", data_url: small })).headers.get("location"), "/dashboard/account/?saved=photo");
+  assert.equal(f.calls.find((c) => c.path === "member/account/avatar")!.body.data_url, small);
+  assert.equal((await avatarPost(d, { action: "delete" })).headers.get("location"), "/dashboard/account/?saved=photo_removed");
+  const dead = await avatarPost(dashOf(fake({ "member/me": [err(401, "unauthorized", "x")] })), { action: "save", data_url: small });
+  assert.equal(dead.headers.get("location"), "/");
+});
+
+test("the photo is sent on to its owner only, as an image, never cached; anything else is the neutral 404", async () => {
+  const png = new Uint8Array([137, 80, 78, 71]);
+  const mk = (status: number, type: string) => () => Promise.resolve(new Response(status === 200 ? png : "x", { status, headers: { "content-type": type } }));
+  const dash = (fetchImpl: (u: string, i: RequestInit) => Promise<Response>, token = "M".repeat(43)): Dash => ({
+    ...dashOf(fake({})), call: { ...dashOf(fake({})).call, member_token: token }, calls: { env, fetchImpl, log: () => {} },
+  });
+  const r = await avatarGet(dash(mk(200, "image/png")));
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-type"), "image/png");
+  assert.equal(r.headers.get("cache-control"), "private, no-store");
+  assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+  assert.equal((await avatarGet(dash(mk(200, "text/html")))).status, 404); // not an image: never passed on
+  assert.equal((await avatarGet(dash(mk(404, "application/json")))).status, 404);
+  assert.equal((await avatarGet(dash(mk(200, "image/png"), ""))).status, 404); // no session
+});
+
+test("accountContent alone: Edit buttons open dialogs and every dialog is a form posting to its own route", () => {
+  const html = accountContent(parseAccount({ ...FULL, legal: { ...FULL.legal, terms: { accepted: false, current_version: "3" } } })!, { termsVersion: 7 }).value;
+  for (const route of ["/dashboard/account/profile/", "/dashboard/account/address/", "/dashboard/account/alt-email/", "/dashboard/account/legal/", "/dashboard/account/avatar/"]) assert.ok(html.includes(`action="${route}"`), route);
+  assert.equal((html.match(/data-ac-open="profile"/g) ?? []).length, 1);
+  assert.match(html, /<input type="file" id="ac-file" accept="image\/jpeg,image\/png,image\/webp" hidden>/);
+  assert.doesNotMatch(html, / open data-ac-auto/); // nothing opens by itself
 });
 
 test("no session goes to the store home; a dead one clears the cookie; a locked order goes to My Purchases", async () => {
@@ -68,7 +288,7 @@ test("no session goes to the store home; a dead one clears the cookie; a locked 
 
 test("verify email: send step, code step with its error under the field, done with the backend's message", async () => {
   const f = fake({
-    "member/me": [ME, ME, ME], "member/pack": [NOT_LOCKED, NOT_LOCKED, NOT_LOCKED],
+    "member/me": many(ME), "member/pack": many(NOT_LOCKED),
     "member/account/verify-email": [ok({ step: "send", email_masked: "j***@example.test", message: "" }), ok({ step: "code", email_masked: "j***@example.test", message: "" })],
     "member/account/verify-email/send": [ok({ step: "code", email_masked: "j***@example.test", message: "" })],
     "member/account/verify-email/verify": [err(422, "invalid_code", "That code is not right.", { code: ["That code is not right."] })],
@@ -103,7 +323,7 @@ test("an unknown action is the neutral 404 and asks the backend nothing", async 
 test("change mobile: step 1 to 3 pages follow the backend step", async () => {
   const S = (step: string, over = {}) => ok({ field: "mobile", current_masked: "+63 917 *** 4567", proof_channel: "sms", proof_masked: "+63 917 *** 4567", step, ...over });
   const f = fake({
-    "member/me": [ME, ME, ME], "member/pack": [NOT_LOCKED, NOT_LOCKED, NOT_LOCKED],
+    "member/me": many(ME), "member/pack": many(NOT_LOCKED),
     "member/account/change/mobile": [S("current"), S("current_code"), S("replacement")],
   });
   const d = dashOf(f);
@@ -121,7 +341,7 @@ test("change mobile: step 1 to 3 pages follow the backend step", async () => {
 test("change email by SMS proof says it is to confirm it is you; an SMS pause is a warning with Try again", async () => {
   const S = ok({ field: "email", current_masked: "j***@example.test", proof_channel: "sms", proof_masked: "+63 917 *** 4567", step: "current" });
   const f = fake({
-    "member/me": [ME, ME], "member/pack": [NOT_LOCKED, NOT_LOCKED],
+    "member/me": many(ME), "member/pack": many(NOT_LOCKED),
     "member/account/change/email": [S, S],
     "member/account/change/email/act": [err(503, "sms_paused", "Texts are paused right now.")],
   });

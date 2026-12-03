@@ -673,20 +673,118 @@ export function memberOrders(args: Member, c: Calls) {
 
 /* ---- the member Account page, verify-email and the contact change (routes doc, PK13) --------------------------------- */
 
+export type LegalDoc = { accepted: boolean; version: string; accepted_at: string; current_version: string };
+export type AccountAddress = { line: string; barangay: string; city: string; province: string; zip: string; landmark: string };
 export type AccountInfo = {
   member_name: string; mobile_masked: string; mobile_state: string; email_masked: string; email_state: string;
   default_channel: string; hold_banner: string;
+  /* z8uq9mpgyw (Account Settings): the extended answer. Every field has a safe default, so an older backend answer still renders. */
+  gender: "male" | "female" | "unspecified" | ""; birth_date: string;
+  alt_email: string; alt_email_verified: boolean;
+  has_avatar: boolean; membership_type: "member" | "distributor" | ""; member_since: string; sante_member_id: string;
+  setup: { mobile: boolean; email: boolean; agreements: boolean; percent: number };
+  terms: LegalDoc; privacy: LegalDoc; membership_agreement: { accepted: boolean; version: string };
+  address: AccountAddress | null; address_locked: boolean;
 };
 export type VerifyEmailState = { step: "send" | "code" | "done"; email_masked: string; message: string };
 export type ChangeStep = "current" | "current_code" | "replacement" | "replacement_code";
 export type ChangeState = { field: "mobile" | "email"; current_masked: string; proof_channel: string; proof_masked: string; step: ChangeStep };
 export type ChangeField = "mobile" | "email";
 
-export const memberAccount = (args: Member, c: Calls) =>
-  packPost("member/account", args, (b): AccountInfo | null => !record(b) ? null : {
-    member_name: str(b.member_name), mobile_masked: str(b.mobile_masked), mobile_state: str(b.mobile_state), email_masked: str(b.email_masked),
-    email_state: str(b.email_state), default_channel: str(b.default_channel), hold_banner: str(b.hold_banner),
-  }, c);
+const GENDERS = ["male", "female", "unspecified"];
+
+function parseLegalDoc(v: unknown): LegalDoc {
+  const d = record(v) ? v : {};
+  return { accepted: d.accepted === true, version: str(d.version), accepted_at: str(d.accepted_at), current_version: str(d.current_version) || str(d.version) };
+}
+
+/** The account's address: either the /member/address/read/ shape ({home_address, home_address_locked}) or the address itself with
+    an address_locked flag. null when none is saved (no street line). */
+function parseAccountAddress(b: Record<string, unknown>): { address: AccountAddress | null; locked: boolean } {
+  const raw = b.address;
+  const nested = record(raw) && ("home_address" in raw || "home_address_locked" in raw);
+  const a = nested ? (raw as Record<string, unknown>).home_address : raw;
+  const locked = (nested && (raw as Record<string, unknown>).home_address_locked === true) || b.address_locked === true || b.home_address_locked === true;
+  if (!record(a) || str(a.line).trim() === "") return { address: null, locked };
+  return { address: { line: str(a.line), barangay: str(a.barangay), city: str(a.city), province: str(a.province), zip: str(a.zip), landmark: str(a.landmark) }, locked };
+}
+
+/** member/account/: the one place the Account answer is read. Setup falls back to what the states say when an older backend sends none. */
+export function parseAccount(b: unknown): AccountInfo | null {
+  if (!record(b)) return null;
+  const mobile_state = str(b.mobile_state);
+  const email_state = str(b.email_state);
+  const terms = parseLegalDoc(b.legal && record(b.legal) ? b.legal.terms : null);
+  const privacy = parseLegalDoc(b.legal && record(b.legal) ? b.legal.privacy : null);
+  const ma = b.legal && record(b.legal) && record(b.legal.membership_agreement) ? b.legal.membership_agreement : {};
+  const s = record(b.setup) ? b.setup : null;
+  const setup = {
+    mobile: s ? s.mobile === true : mobile_state === "verified",
+    email: s ? s.email === true : email_state === "verified",
+    agreements: s ? s.agreements === true : terms.accepted && privacy.accepted,
+    percent: 0,
+  };
+  const done = [setup.mobile, setup.email, setup.agreements].filter(Boolean).length;
+  setup.percent = s && typeof s.percent === "number" && Number.isFinite(s.percent) ? Math.max(0, Math.min(100, Math.round(s.percent))) : Math.round((done * 100) / 3);
+  const addr = parseAccountAddress(b);
+  const gender = str(b.gender);
+  return {
+    member_name: str(b.full_name) || str(b.member_name), mobile_masked: str(b.mobile_masked), mobile_state, email_masked: str(b.email_masked),
+    email_state, default_channel: str(b.default_channel), hold_banner: str(b.hold_banner),
+    gender: GENDERS.includes(gender) ? (gender as AccountInfo["gender"]) : "",
+    birth_date: /^\d{4}-\d{2}-\d{2}$/.test(str(b.birth_date)) ? str(b.birth_date) : "",
+    alt_email: str(b.alt_email), alt_email_verified: b.alt_email_verified === true,
+    has_avatar: b.has_avatar === true,
+    membership_type: b.membership_type === "distributor" ? "distributor" : b.membership_type === "member" ? "member" : "",
+    member_since: str(b.member_since), sante_member_id: str(b.sante_member_id),
+    setup, terms, privacy, membership_agreement: { accepted: ma.accepted === true, version: str(ma.version) },
+    address: addr.address, address_locked: addr.locked,
+  };
+}
+
+export const memberAccount = (args: Member, c: Calls) => packPost("member/account", args, parseAccount, c);
+
+/** The Account Settings writes (z8uq9mpgyw). Paths are under member/account/; every answer is read only for its success. */
+export const ACCOUNT_API = {
+  profile: "member/account/profile", avatar: "member/account/avatar", avatarDelete: "member/account/avatar/delete",
+  avatarRead: "member/account/avatar/read", altSend: "member/account/alt-email/send", altVerify: "member/account/alt-email/verify",
+  altRemove: "member/account/alt-email/remove", legal: "member/account/legal/accept",
+} as const;
+const accepted = (b: unknown) => (record(b) ? { ...b, ok: true } : null);
+const resendOf = (b: unknown) => (record(b) ? { resend_in: Math.max(0, Math.floor(num(b.resend_in, 0))), ok: true } : null);
+
+export const memberAccountProfile = (args: Member & { full_name: string; gender: string; birth_date: string | null }, c: Calls) =>
+  packPost(ACCOUNT_API.profile, args, accepted, c);
+export const memberAvatarSave = (args: Member & { data_url: string }, c: Calls) => packPost(ACCOUNT_API.avatar, args, accepted, c, PLACE_TIMEOUT_MS);
+export const memberAvatarDelete = (args: Member, c: Calls) => packPost(ACCOUNT_API.avatarDelete, args, accepted, c);
+export const memberAltEmailSend = (args: Member & { email: string }, c: Calls) => packPost(ACCOUNT_API.altSend, args, resendOf, c);
+export const memberAltEmailVerify = (args: Member & { code: string }, c: Calls) => packPost(ACCOUNT_API.altVerify, args, accepted, c);
+export const memberAltEmailRemove = (args: Member, c: Calls) => packPost(ACCOUNT_API.altRemove, args, accepted, c);
+export const memberLegalAccept = (args: Member & { document: "terms" | "privacy"; version: string }, c: Calls) => packPost(ACCOUNT_API.legal, args, accepted, c);
+
+/** The member's own photo, fetched here and sent on (never a URL in the browser). A POST with the member session as data, as the proof is. */
+export async function fetchMemberAvatar(args: Member, c: Calls): Promise<PackFile | null> {
+  const log = c.log ?? logPack;
+  if (!args.host || !args.token || c.env.secret.length < SECRET_MIN_LENGTH) return null;
+  try {
+    const response = await (c.fetchImpl ?? fetch)(`${c.env.apiBase}/storefront/v1/${ACCOUNT_API.avatarRead}/`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${c.env.secret}`, "Content-Type": "application/json" },
+      body: JSON.stringify(args),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (response.status !== 200) {
+      if (response.status !== 404 && response.status !== 401) log(`the API answered ${response.status} for a photo`);
+      return null;
+    }
+    return { bytes: await response.arrayBuffer(), contentType: response.headers.get("content-type") ?? "" };
+  } catch {
+    log("a photo could not be read");
+    return null;
+  }
+}
 
 function parseVerifyEmail(b: unknown): VerifyEmailState | null {
   if (!record(b) || (b.step !== "send" && b.step !== "code" && b.step !== "done")) return null;

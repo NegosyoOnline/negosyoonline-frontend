@@ -594,7 +594,7 @@ test("aria-current=\"page\" marks the active bottom destination on every member 
   const account = await pageOf(accountPage, { "member/account": [ok({ mobile_masked: "09** *** 1234", mobile_state: "verified", email_masked: "a***@x.test", email_state: "verified", default_channel: "mobile", hold_banner: "" })], pack: [PACK_AGREEMENT] });
   assert.deepEqual(active(bottomNavOf(account)), []);
   assert.doesNotMatch(account, /mbn-more|data-mbn-sheet/);
-  assert.match(account, /<a class="lnk" href="[^"]*membership-terms\.pdf\?v=7"[^>]*>View Membership Terms<\/a>/); // the terms link moved here from the Membership page
+  assert.match(account, /<a class="lnk" href="[^"]*membership-terms\.pdf\?v=7"[^>]*>View<\/a>/); // the terms link moved here from the Membership page; it is the Membership Agreement row of Legal & Agreements
 });
 
 test("no More sheet: the phone bar has no More button and the page carries no sheet; Training, Media Library and Affiliate Hub are in no menu", async () => {

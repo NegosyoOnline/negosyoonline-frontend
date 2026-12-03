@@ -4,6 +4,8 @@
    The store's host is the site's `host` from GET /sites/. Nobody is redirected: the owner has to sign in on the store as their member, and the card says so.
    pack-orders.js and shop-orders.js hand this file the sites they just read (take); dashboard.js asks it to point the Overview's "Payments to review"
    and "Ready to book" at the store (link) and to show the Orders menu only for an Account with no Santé site (probe). The old owner API routes stay.
+   S2 (ClickUp z8uq9mpu7e) does the same for Contacts: /contacts/ shows the card (kind "contacts", button to https://<store host>/dashboard/partnership/store-contacts/),
+   and contacts.js hands this file the sites it reads; dashboard.js shows the Contacts menu only when notSante() answers true.
    The dash decides nothing about orders here; no order data is read. Every string reaches the page through D.el. Plain ES5. */
 (function () {
   var D = window.NODash;
@@ -33,24 +35,26 @@
     var parts = [], m = /[?&]order=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(location.search || "");
     if (kind === "product") parts.push("tab=product");
     if (m) parts.push("order=" + m[1]);
+    if (kind === "contacts") return "https://" + host + "/dashboard/partnership/store-contacts/";
     return "https://" + host + "/dashboard/store-orders/" + (parts.length ? "?" + parts.join("&") : "");
   }
-  function icon() {
+  function icon(kind) {
     var ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
     [["viewBox", "0 0 24 24"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", "2"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"], ["aria-hidden", "true"], ["focusable", "false"]].forEach(function (a) { s.setAttribute(a[0], a[1]); });
-    p.setAttribute("d", "M6 4h12v16H6zM9 8h6M9 12h6M9 16h3"); s.appendChild(p); return s;
+    p.setAttribute("d", kind === "contacts" ? "M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M9 5a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 9 5zM16 5.5a3 3 0 0 1 0 5.7M18 14.2c1.8.8 3 2.6 3 4.8" : "M6 4h12v16H6zM9 8h6M9 12h6M9 16h3"); s.appendChild(p); return s;
   }
   function card(site, kind) {
     var url = storeUrl(site, kind), name = str(site.display_name) || str(site.business_name) || "your store";
     var c = D.el("section", { "class": "dash-card ph-card om-card", "aria-labelledby": "om-h" }), tile = D.el("span", { "class": "icon-tile", "aria-hidden": "true" });
-    tile.appendChild(icon());
+    tile.appendChild(icon(kind));
     c.appendChild(tile);
     c.appendChild(D.el("span", { "class": "chip chip-info" }, "Moved"));
     c.appendChild(D.el("h2", { id: "om-h" }, "Moved to your Santé Dashboard"));
-    c.appendChild(D.el("p", {}, "Orders are now in your Santé Dashboard on " + name + ". Sign in on your store as your member, then open Orders."));
-    if (url) c.appendChild(D.el("a", { "class": "no-btn no-btn-primary", href: url, rel: "noopener" }, "Open Orders in your Santé Dashboard"));
+    var what = kind === "contacts" ? "Store Contacts" : "Orders";
+    c.appendChild(D.el("p", {}, (kind === "contacts" ? "Your contacts are" : "Orders are") + " now in your Santé Dashboard on " + name + ". Sign in on your store as your member, then open " + what + "."));
+    if (url) c.appendChild(D.el("a", { "class": "no-btn no-btn-primary", href: url, rel: "noopener" }, "Open " + what + " in your Santé Dashboard"));
     var note = D.el("p", { "class": "om-note" });
-    note.appendChild(document.createTextNode("Orders show there once your member account is linked. Link it in "));
+    note.appendChild(document.createTextNode(what + " show there once your member account is linked. Link it in "));
     note.appendChild(D.el("a", { href: "/account/" }, "Account Settings"));
     note.appendChild(document.createTextNode("."));
     c.appendChild(note);
@@ -61,7 +65,7 @@
   function take(list, kind) {
     var site = pick(list);
     if (!site) return false;
-    var body = document.getElementById(kind === "product" ? "so-body" : "po-body"), tabs = document.getElementById(kind === "product" ? "shop-tabs" : "orders-tabs");
+    var body = document.getElementById(kind === "contacts" ? "ct-root" : kind === "product" ? "so-body" : "po-body"), tabs = kind === "contacts" ? null : document.getElementById(kind === "product" ? "shop-tabs" : "orders-tabs");
     if (!body) return false;
     if (tabs) tabs.hidden = true;
     body.removeAttribute("aria-busy");
@@ -86,8 +90,10 @@
       Array.prototype.forEach.call(document.querySelectorAll("[data-orders-nav]"), function (n) { n.hidden = false; });
     });
   }
+  /* Contacts menu: true when the sites could be read and none of them is a Santé site (or there are none; contacts.js probe then decides). */
+  function notSante() { return sites().then(function (r) { return !(r.ok && santeOf(r.sites).length); }); }
   function reset() { memo = null; gone = false; }
   function ordersGone() { return gone; }
 
-  window.NOOrdersMoved = { take: take, link: link, probe: probe, reset: reset, ordersGone: ordersGone, util: { storeUrl: storeUrl, pick: pick, santeOf: santeOf } };
+  window.NOOrdersMoved = { take: take, link: link, probe: probe, reset: reset, ordersGone: ordersGone, notSante: notSante, util: { storeUrl: storeUrl, pick: pick, santeOf: santeOf } };
 })();

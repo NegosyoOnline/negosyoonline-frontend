@@ -82,7 +82,7 @@ test("every route the ported dash scripts call is on the allow-list, and goes to
 
 test("anything else is not on the allow-list: other areas, wrong methods, odd ids, extra segments", () => {
   const refused: [string, string][] = [
-    ["GET", "inquiries/conversations"], ["GET", "contacts"], ["GET", "sms/status"], ["GET", "pack/prospects"], ["GET", "journey"], ["GET", "shop/reviews"],
+    ["GET", "inquiries/conversations"], ["GET", "contacts/x/y/z"], ["GET", "sms/status"], ["GET", "pack/prospects"], ["GET", "journey"], ["GET", "shop/reviews"],
     ["POST", "pack/orders"], ["DELETE", "pack/orders/o_1"], ["PATCH", "pack/orders/o_1/approve"], ["GET", "pack/orders/o_1/approve"],
     ["POST", "pack/orders/o_1/refund"], ["POST", "pack/orders/o_1/shipment/delete"], ["POST", "shop/orders/o_1/approve"], ["POST", "shop/orders"],
     ["GET", "pack/orders/../x"], ["GET", "pack/orders/o 1"], ["GET", "pack/orders/o.1"], ["GET", "pack/orders/o_1/proofs"], ["GET", "pack/orders/o_1/proofs/p/x"],
@@ -136,7 +136,7 @@ test("the non-owner answer is the one neutral 404; an unknown path never reaches
   const res = await api("pack/orders")(f);
   assert.equal(res.status, 404);
   assert.deepEqual(await res.json(), { error: { code: "not_found", message: "Not found." } });
-  for (const p of ["inquiries/conversations", "contacts", "pack/orders/o_1/refund"]) assert.equal((await api(p)(f)).status, 404);
+  for (const p of ["inquiries/conversations", "sms/status", "pack/orders/o_1/refund"]) assert.equal((await api(p)(f)).status, 404);
   assert.equal(f.calls.length, 1);
   const out = await api("pack/orders", {}, "")(f);
   assert.equal(out.status, 401);

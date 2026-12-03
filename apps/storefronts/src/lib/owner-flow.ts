@@ -8,7 +8,7 @@ import { isStoreOwner, memberOwnerPing } from "./django.ts";
 import { memberOwner, ownerQuery, planOf } from "./member-owner.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { OWNER_SCRIPTS, OWNER_STYLES, storeOrdersContent } from "../views/sante/owner.ts";
+import { CONTACTS_SCRIPTS, CONTACTS_STYLES, OWNER_SCRIPTS, OWNER_STYLES, storeContactsContent, storeOrdersContent } from "../views/sante/owner.ts";
 
 /** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
 async function gate(d: Dash): Promise<{ response: Response } | { name: string }> {
@@ -31,7 +31,17 @@ export async function storeOrdersPage(d: Dash): Promise<Response> {
   }));
 }
 
+/** GET /dashboard/partnership/store-contacts/: the owner's Store Contacts, a tab of the Partnership page; the screens are drawn by the ported script. */
+export async function storeContactsPage(d: Dash): Promise<Response> {
+  const g = await gate(d);
+  if ("response" in g) return g.response;
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+    title: "Store Contacts", member: g.name, current: "partnership", content: storeContactsContent(), scripts: CONTACTS_SCRIPTS, styles: CONTACTS_STYLES,
+  }));
+}
+
 const json = (body: unknown, status: number): Response =>
+  status === 204 ? new Response(null, { status, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } }) :
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 const refusal = (status: number, code: string, message: string): Response => json({ error: { code, message } }, status);
 
@@ -46,7 +56,8 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (method === "POST" || method === "PATCH") {
     try {
       const text = await d.call.request.text();
-      if (text.length > 100_000) return refusal(413, "too_large", "That is too large to send.");
+      /* a Contacts CSV (up to 1 MB of text, sent as one field) is the one large body */
+      if (text.length > (segments.join("/").startsWith("contacts/upload/") ? 1_300_000 : 100_000)) return refusal(413, "too_large", "That is too large to send.");
       if (text.trim()) body = JSON.parse(text);
     } catch {
       return refusal(400, "bad_request", "The request could not be read.");

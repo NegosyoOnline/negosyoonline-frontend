@@ -1452,7 +1452,10 @@
       if (window.NOOrdersMoved) window.NOOrdersMoved.probe(); /* shows the Orders menu only for an Account with no Santé site: Orders are in the Santé Dashboard (z8uq9mptz0) */
       if (window.NOInbox) window.NOInbox.probe(); /* shows the Inbox links only when the API says the inbox is open for this site */
       if (window.NOMetaPixel) window.NOMetaPixel.probe(); /* shows the Meta Pixel tab only when the API says the Meta Pixel is open for this site */
-      if (window.NOContacts) window.NOContacts.probe(); /* shows the Contacts links only while GET /sites/{id}/contacts/status/ answers 200 with contacts true */
+      if (window.NOContacts) { /* shows the Contacts links only while GET /sites/{id}/contacts/status/ answers 200 with contacts true, and never for an Account with a Santé site: Contacts are in the Santé Dashboard (z8uq9mpu7e) */
+        if (window.NOOrdersMoved) window.NOOrdersMoved.notSante().then(function (ok) { if (ok) window.NOContacts.probe(); });
+        else window.NOContacts.probe();
+      }
       if (window.NONotices) window.NONotices.probe(); /* shows the Notices tab only when the API says notices are open for this site */
       probeDomainNav(); /* shows the Domain tab only when the API answers 200 for this site */
       if (window.NOTraining) window.NOTraining.probe(); /* shows the Training links only when the API says Training is open for this site */

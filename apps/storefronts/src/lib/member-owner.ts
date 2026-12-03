@@ -19,12 +19,12 @@ const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.
 export type Plan = { path: string; payload: Obj; adapt: (body: unknown) => unknown; file?: boolean };
 const same = (b: unknown): unknown => b;
 
-/** The browser's query for the owner routes: plain keys with short values, at most 6; `ids` (a page of order ids, up to 200) may be long. Anything else is dropped. */
+/** The browser's query for the owner routes: plain keys with short values, at most 6; `ids` (a page of order ids, up to 200) may be long, `cursor` (a page of Contacts) a little. Anything else is dropped. */
 export function ownerQuery(search: URLSearchParams): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of search) {
     if (Object.keys(out).length >= 6) break;
-    if (/^[a-z_]{1,32}$/.test(key) && value.length <= (key === "ids" ? 14000 : 80)) out[key] = value;
+    if (/^[a-z_]{1,32}$/.test(key) && value.length <= (key === "ids" ? 14000 : key === "cursor" ? 300 : 80)) out[key] = value;
   }
   return out;
 }
@@ -65,11 +65,31 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (GET && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery`);
   if (POST && m(`members/${ID}/recovery/check`)) return to(rest, b);
   if (POST && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery/save`, b);
+  // Store Contacts (S2, ClickUp z8uq9mpu7e): the dash's PATCH and DELETE are POST .../update/ and .../delete/, and the dash's create is .../add/ (CONTRACT-s2-store-contacts-routes)
+  const CT = `(?!(?:status|groups|upload|add)$)${ID}`;
+  const PATCH = method === "PATCH", DELETE = method === "DELETE";
+  if (GET && rest === "contacts/status") return to("contacts/status");
+  if (GET && rest === "contacts/groups") return to("contacts/groups");
+  if (POST && rest === "contacts/groups") return to("contacts/groups/add", b);
+  if (PATCH && m(`contacts/groups/${ID}`)) return to(`contacts/groups/${segments[2]}/update`, b);
+  if (DELETE && m(`contacts/groups/${ID}`)) return to(`contacts/groups/${segments[2]}/delete`);
+  if (POST && m("contacts/upload/(check|save)")) return to(rest, b);
+  if (GET && rest === "contacts") {
+    const p: Obj = {};
+    for (const k of ["group", "q", "cursor"]) if (query[k] !== undefined) p[k] = query[k];
+    if (/^[0-9]{1,3}$/.test(query.limit ?? "") && Number(query.limit) > 0) p.limit = Number(query.limit);
+    return to("contacts", p);
+  }
+  if (POST && rest === "contacts") return to("contacts/add", b);
+  if (GET && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}`);
+  if (PATCH && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/update`, b);
+  if (DELETE && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/delete`);
+  if (GET && m(`contacts/${CT}/main-group`)) return to(rest);
   return null;
 }
 
 /** The statuses Django may answer that the page scripts understand; the body is passed on. Anything else is "failed". */
-export const PASS = new Set([200, 201, 400, 403, 404, 409, 413, 422, 429, 503]);
+export const PASS = new Set([200, 201, 204, 400, 403, 404, 409, 413, 422, 429, 503]);
 
 /** A payment proof: the image types the backend stores, and a PDF. Any other type is sent as an opaque download. */
 const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"]);
@@ -119,6 +139,7 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
       return { state: "failed" };
     }
   }
+  if (response.status === 204) return { state: "ok", status: 204, body: null };
   let body: unknown;
   try {
     body = await response.json();

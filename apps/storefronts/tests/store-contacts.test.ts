@@ -59,6 +59,9 @@ test("every route the ported dash script calls is on the allow-list and goes to 
     ["PATCH", "contacts/cont_1", "contacts/cont_1/update"],
     ["DELETE", "contacts/cont_1", "contacts/cont_1/delete"],
     ["GET", "contacts/cont_1/main-group", "contacts/cont_1/main-group"],
+    ["GET", "members/distributors", "members/distributors"],
+    ["POST", "members/distributors", "members/distributors/add"],
+    ["POST", "members/distributors/import", "members/distributors/import"],
   ];
   for (const [method, p, to] of cases) assert.equal(plan(method, p)?.path, to, `${method} ${p}`);
   assert.deepEqual(plan("POST", "contacts", {}, { first_name: "Ana", mobile: "0917", groups: ["grp_1"] })?.payload, { first_name: "Ana", mobile: "0917", groups: ["grp_1"] });
@@ -75,6 +78,12 @@ test("the list query: group, q, cursor and a plain limit become fields; anything
   assert.equal(q.q, undefined);
 });
 
+test("the Legacy Distributor list query: a known state, a search and a plain page become fields; anything else is dropped", () => {
+  assert.deepEqual(plan("GET", "members/distributors", { state: "claimed", q: "ana", page: "2", x: "1" })?.payload, { state: "claimed", q: "ana", page: 2 });
+  assert.deepEqual(plan("GET", "members/distributors", { state: "drop;", page: "0" })?.payload, {});
+  assert.deepEqual(plan("POST", "members/distributors", {}, { username: "u", mobile: "0917", rank: "director" })?.payload, { username: "u", mobile: "0917", rank: "director" });
+});
+
 test("anything else is refused: the reserved words are never an id, wrong methods, odd ids, other areas", () => {
   const refused: [string, string][] = [
     ["GET", "contacts/add"], ["GET", "contacts/upload"], ["PATCH", "contacts/status"], ["DELETE", "contacts/groups"], ["PATCH", "contacts/groups"], ["DELETE", "contacts/upload"],
@@ -82,7 +91,8 @@ test("anything else is refused: the reserved words are never an id, wrong method
     ["GET", "contacts/groups/grp_1"], ["POST", "contacts/groups/grp_1"], ["GET", "contacts/upload/check"], ["PATCH", "contacts/upload/save"], ["DELETE", "contacts"],
     ["PATCH", "contacts"], ["GET", "contacts/cont_1/main-group/x"], ["POST", "contacts/cont_1/main-group"], ["GET", "contacts/cont 1"], ["GET", "contacts/cont.1"],
     ["GET", "contacts/../x"], ["GET", "contacts/groups/grp_1/members"], ["GET", "sites/me/contacts"], ["GET", "contacts/status/x"], ["PUT", "contacts/cont_1"],
-    ["GET", "inquiries/contacts"], ["GET", "members"],
+    ["GET", "inquiries/contacts"], ["GET", "members"], ["PATCH", "members/distributors"], ["DELETE", "members/distributors"], ["GET", "members/distributors/import"],
+    ["POST", "members/distributors/add"], ["GET", "members/distributors/d_1"], ["POST", "members/distributors/import/x"],
   ];
   for (const [m, p] of refused) assert.equal(plan(m, p), null, `${m} ${p}`);
 });
@@ -131,6 +141,7 @@ test("a CSV of 1 MB goes through; the other bodies stay under 100 KB; a signed-o
   const csv = await api("contacts/upload/check", { method: "POST", body: JSON.stringify({ text: "a,b,0917\n".repeat(110_000) }) })(f);
   assert.equal(csv.status, 200);
   assert.equal((await api("contacts/upload/check", { method: "POST", body: JSON.stringify({ text: "x".repeat(1_400_000) }) })(f)).status, 413);
+  assert.equal((await api("members/distributors/import", { method: "POST", body: JSON.stringify({ text: "x".repeat(1_400_000) }) })(f)).status, 413);
   assert.equal((await api("contacts", { method: "POST", body: JSON.stringify({ first_name: "x".repeat(120_000) }) })(f)).status, 413);
   assert.equal((await api("contacts", {}, "")(f)).status, 401);
   assert.equal((await api("contacts/add")(f)).status, 404);
@@ -158,6 +169,8 @@ test("the Store Contacts page: the dash's element ids, the Partnership tab bar w
   const scripts = [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
   assert.deepEqual(scripts.filter((s) => CONTACTS_SCRIPTS.includes(s)), CONTACTS_SCRIPTS);
   for (const css of CONTACTS_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));
+  assert.match(page, /data-dist-sample="\/assets\/sante\/data\/distributors-sample\.csv\?v=[0-9a-f]{8}"/);
+  assert.ok(scripts.indexOf("js/store-distributors.js") < scripts.indexOf("js/store-contacts.js"));
   assert.doesNotMatch(page, /<script>[^<]/);
   assert.equal(STORE_CONTACTS_PATH, "/dashboard/partnership/store-contacts/");
 });
@@ -172,14 +185,21 @@ test("the Partnership page shows the Store Contacts tab to the owner only; Media
   assert.match(on, /data-phq-tab="media"/);
 });
 
-test("the ported script: window.NOOwner only, no native select shown, no Django address, no innerHTML, the house dropdown, the Legacy tab not carried over", () => {
+test("the ported scripts: window.NOOwner only, no native select shown, no Django address, no innerHTML, the house dropdown, the Legacy Distributor tab mounted from store-distributors.js", () => {
   const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
   assert.match(src, /var D = window\.NOOwner;/);
-  assert.doesNotMatch(src, /NODash|NODistributors|apiBase\s*\+|api\.negosyo|\/v1\/sites/);
+  assert.doesNotMatch(src, /NODash|NODistributors\b|apiBase\s*\+|api\.negosyo|\/v1\/sites/);
   assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|document\.write|eval\(/);
   assert.match(src, /ct-combo-native/); // the select stays as the hidden source of truth behind the house dropdown
   assert.match(src, /role: "combobox"/);
-  assert.doesNotMatch(src, /Legacy Distributor"\]/);
+  assert.match(src, /\["legacy", "Legacy Distributor"\]/);
+  assert.match(src, /window\.NOStoreDistributors/);
+  const dist = readFileSync(path.join(PUBLIC, "js", "store-distributors.js"), "utf8");
+  assert.match(dist, /var D = window\.NOOwner;/);
+  assert.match(dist, /window\.NOStoreDistributors = /);
+  assert.match(dist, /role: "combobox"/);
+  assert.doesNotMatch(dist, /innerHTML|insertAdjacentHTML|document\.write|eval\(|\/assets\/samples\//);
+  assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css", "pack-store-distributors.css"), "utf8"), /#c59a3b/i);
   assert.match(src, /window\.NOStoreContacts = /);
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
   assert.doesNotMatch(css, /body\.dash-app/);

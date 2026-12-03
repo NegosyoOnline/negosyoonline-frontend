@@ -35,7 +35,10 @@
     var parts = [], m = /[?&]order=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(location.search || "");
     if (kind === "product") parts.push("tab=product");
     if (m) parts.push("order=" + m[1]);
-    if (kind === "contacts") return "https://" + host + "/dashboard/partnership/store-contacts/";
+    if (kind === "contacts") { /* /contacts/?tab=legacy (and the old /distributors/) and ?tab=upload open the same tab in the store */
+      var t = /[?&]tab=(legacy|upload)(?:&|$)/.exec(location.search || "");
+      return "https://" + host + "/dashboard/partnership/store-contacts/" + (t ? "?tab=" + t[1] : "");
+    }
     return "https://" + host + "/dashboard/store-orders/" + (parts.length ? "?" + parts.join("&") : "");
   }
   function icon(kind) {

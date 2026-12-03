@@ -57,7 +57,7 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
     try {
       const text = await d.call.request.text();
       /* a Contacts CSV (up to 1 MB of text, sent as one field) is the one large body */
-      if (text.length > (segments.join("/").startsWith("contacts/upload/") ? 1_300_000 : 100_000)) return refusal(413, "too_large", "That is too large to send.");
+      if (text.length > (/^(contacts\/upload|members\/distributors\/import)\//.test(segments.join("/") + "/") ? 1_300_000 : 100_000)) return refusal(413, "too_large", "That is too large to send.");
       if (text.trim()) body = JSON.parse(text);
     } catch {
       return refusal(400, "bad_request", "The request could not be read.");

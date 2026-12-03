@@ -27,7 +27,7 @@ function boot({ sites = [site(A, "Nena's Barley Shop")], status = 200 } = {}) {
   };
   const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/contacts/" }, console, Promise, Date, setTimeout });
   vm.runInContext(read("orders-moved.js"), context, { filename: "orders-moved.js" });
-  return { M: window.NOOrdersMoved, root };
+  return { M: window.NOOrdersMoved, root, ctx: context };
 }
 const links = (n) => n.all((x) => x.tagName === "A");
 
@@ -54,6 +54,13 @@ test("the custom domain (store_host) wins, a bad host gives no button, a non-San
   assert.equal(plain.M.take([], "contacts"), false);
 });
 
+test("/contacts/?tab=legacy (and the old /distributors/, which becomes it) opens the store's Legacy Distributor tab; ?tab=upload its Upload tab; other values are not carried", () => {
+  const url = (search) => { const t = boot(); t.ctx.location.search = search; return t.M.util.storeUrl(site(A, "S"), "contacts"); };
+  assert.equal(url("?tab=legacy"), `https://${H(A)}.negosyotest.com/dashboard/partnership/store-contacts/?tab=legacy`);
+  assert.equal(url("?site=x&tab=upload"), `https://${H(A)}.negosyotest.com/dashboard/partnership/store-contacts/?tab=upload`);
+  assert.equal(url("?tab=evil"), `https://${H(A)}.negosyotest.com/dashboard/partnership/store-contacts/`);
+});
+
 test("the Orders card is unchanged by the Contacts kind", () => {
   const t = boot();
   assert.equal(t.M.util.storeUrl(site(A, "S"), "pack"), `https://${H(A)}.negosyotest.com/dashboard/store-orders/`);
@@ -73,7 +80,7 @@ test("wiring: contacts.js hands over the sites it reads before it asks for the s
   const dash = read("dashboard.js");
   assert.match(dash, /NOOrdersMoved\.notSante\(\)\.then\(function \(ok\) \{ if \(ok\) window\.NOContacts\.probe\(\); \}\)/);
   assert.match(HTML, /contacts\.js\?v=20261204ct1/);
-  assert.match(HTML, /orders-moved\.js\?v=20261204ct1/);
+  assert.match(HTML, /orders-moved\.js\?v=20261204ct2/);
   assert.match(HTML, /dashboard\.js\?v=20261204ct1/);
   assert.ok(HTML.indexOf("orders-moved.js") < HTML.indexOf("contacts.js"));
   assert.equal((HTML.match(/data-contacts-nav/g) || []).length >= 3, true); // the menu items still start hidden

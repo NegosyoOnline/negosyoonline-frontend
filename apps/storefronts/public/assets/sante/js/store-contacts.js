@@ -3,8 +3,8 @@
    (the four built-in groups first), the main group, and the two-step CSV upload, in the Santé Dashboard look. It reaches Django only through the owner shim
    (owner-dash.js, window.NOOwner) and the proxy /dashboard/store/api/contacts/...; the dash's paths are kept and the shim drops the site. The list shows
    masked mobiles; the full mobile is fetched only when the owner opens one contact (that read is audited). Nothing is stored in the browser; an uploaded
-   file is read into memory, sent as text and dropped. Every API string reaches the page through textContent or D.el only. Not ported: the Legacy
-   Distributor tab (a dash-only module), the nav probe and the hook the dash New SMS screen used. Plain ES5. */
+   file is read into memory, sent as text and dropped. Every API string reaches the page through textContent or D.el only. The Legacy Distributor tab mounts store-distributors.js (the dash's
+   distributors.js through the shim). Not ported: the nav probe and the hook the dash New SMS screen used. Plain ES5. */
 (function () {
   var D = window.NOOwner;
   var run = 0, S = null, closeDialog = null, searchTimer = null, req = 0;
@@ -271,7 +271,7 @@
 
   function show() {
     var mine = ++run, root = clear(byId("ct-root"));
-    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", cursor: "", rows: [], next: null, total: 0, sel: null, full: null, editing: false, pane: "list", rowNodes: {}, mains: {} };
+    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", cursor: "", rows: [], next: null, total: 0, sel: null, full: null, editing: false, pane: "list", rowNodes: {}, mains: {}, legacyOn: false, legacyMounted: false };
     root.setAttribute("aria-busy", "true");
     add(root, h("p", "ct-meta", "Loading your contacts…"));
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -285,12 +285,16 @@
         if (st.status === 404 || (st.ok && st.data && st.data.contacts === false)) { unavailable(); return; }
         if (!st.ok) { failedPanel(); return; }
         S.status = st.data || {};
-        S.tab = startTab();
-        loadGroups(mine, function () { render(); });
+        checkLegacy(mine, function (ok) {
+          if (mine !== run || !S) return;
+          S.legacyOn = ok; S.tab = startTab();
+          loadGroups(mine, function () { render(); });
+        });
       });
     });
   }
   function hide() {
+    unmountLegacy();
     run++; S = null; say("");
     if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
     if (closeDialog) closeDialog(false);
@@ -364,10 +368,39 @@
     D.call("GET", base() + "status/", null, true).then(function (res) { if (mine === run && S && res.ok) { S.status = res.data || S.status; paintHead(); } });
   }
 
-  var TABS = [["list", "Contacts"], ["upload", "Upload CSV"]];
+  var TABS = [["list", "Contacts"], ["legacy", "Legacy Distributor"], ["upload", "Upload CSV"]];
+  /* The Legacy Distributor tab (store-distributors.js, ported from the dash distributors.js, ClickUp z8uq9mn1t8): shown only while the module exists AND available(ctx) resolves true
+     (GET members/distributors/ answers 200). Everything is guarded, so the page works with no module loaded. */
+  function legacyCtx() { return { site: S.site, D: window.NOOwner }; }
+  function legacyMod() { var m = window.NOStoreDistributors; return m && typeof m.mount === "function" ? m : null; }
+  function checkLegacy(mine, then) {
+    var m = legacyMod(), p = null;
+    try { p = m && typeof m.available === "function" ? m.available(legacyCtx()) : null; } catch (e) { p = null; }
+    if (!p || typeof p.then !== "function") { then(false); return; }
+    p.then(function (ok) { then(ok === true); }, function () { then(false); });
+    void mine;
+  }
+  function tabsShown() { return TABS.filter(function (t) { return t[0] !== "legacy" || (S && S.legacyOn); }); }
+  function keepTabInUrl(t) {
+    try {
+      var hs = window.history; if (!hs || typeof hs.replaceState !== "function") return;
+      var q = new URLSearchParams(location.search || ""); if (t === "list") q.delete("tab"); else q.set("tab", t);
+      var qs = q.toString();
+      hs.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + (location.hash || ""));
+    } catch (e) { /* the address bar is a convenience only */ }
+  }
+  function unmountLegacy() {
+    if (!S || !S.legacyMounted) return;
+    S.legacyMounted = false;
+    var m = legacyMod(); try { if (m && typeof m.unmount === "function") m.unmount(); } catch (e) { /* a module's own failure never breaks the page */ }
+  }
+  function legacyPanel(panel) {
+    var m = legacyMod(); if (!m) return;
+    try { m.mount(panel, legacyCtx()); S.legacyMounted = true; } catch (e) { add(panel, h("p", "ct-note", DOWN)); }
+  }
   function startTab() {
     var t = ""; try { t = new URLSearchParams(location.search).get("tab") || ""; } catch (e) { t = ""; }
-    return t === "upload" ? t : "list";
+    return (t === "legacy" && S.legacyOn) || t === "upload" ? t : "list";
   }
   function keepTabInUrl(t) {
     try {
@@ -384,7 +417,7 @@
   function tabBar() {
     var bar = h("div", "set-tabs ct-tabs"), tabs = [];
     bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "Contacts");
-    TABS.forEach(function (t) {
+    tabsShown().forEach(function (t) {
       var b = h("button", "ct-tab" + (S.tab === t[0] ? " is-on" : ""), t[1]);
       b.setAttribute("type", "button"); b.setAttribute("role", "tab"); b.setAttribute("data-tab", t[0]); b.setAttribute("id", "ct-tab-" + t[0]);
       b.setAttribute("aria-selected", S.tab === t[0] ? "true" : "false");
@@ -407,6 +440,7 @@
     var panel = h("div", "ct-panel"); panel.setAttribute("id", "ct-panel");
     add(root, host, panel);
     if (S.tab === "list") listPanel(panel);
+    else if (S.tab === "legacy") legacyPanel(panel);
     else uploadPanel(panel);
   }
   /* "N contacts saved" (or "N of M" when the server sends a max): a small muted line at the foot of the groups column. */
@@ -419,6 +453,7 @@
   function paintHead() { var n = byId("ct-saved"); if (n) n.textContent = savedText(); }
   function switchTab(t) {
     if (!S || S.tab === t) return;
+    unmountLegacy();
     S.tab = t; S.upload = null; keepTabInUrl(t); render();
   }
 

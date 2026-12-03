@@ -1,57 +1,35 @@
-/* The member Account Settings page, the email verification and the contact change, in the member dashboard shell.
-   The verify and change steps are transcribed from TWCinc's negosyoonline_members templates account.html, verify_email.html,
-   change_contact.html, change_done.html and _alert.html: text, class names and order are the templates'. Different from them, on purpose:
-   - no CSRF field: every POST is checked by its Origin / Sec-Fetch-Site (src/lib/cookies.ts);
-   - the Verify email / Change links always show: the backend's account answer has no data_entry_open flag (TWCinc's
-     switches.bind_enforced()).
+/* The member Account Settings page, in the member dashboard shell.
+   Contact & Security (ClickUp z8uq9mpqx9) is TWCinc's three-modal flow, adapted from accounts/account_settings/settings.html and
+   account-settings.js: a Security check, the new contact with an inline Send code, then six boxes and Resend OTP, in the Santé brand.
+   The modals are plain markup here; public/assets/sante/js/pack-account.js and pack-contact.js run them against POST /dashboard/account/contact/.
+   The Verify / Change links always show: the backend's account answer has no data_entry_open flag (TWCinc's switches.bind_enforced()).
    The Account Settings page itself (ClickUp z8uq9mpgyw) is adapted from TWCinc's accounts/account_settings/settings.html,
    account-settings.js and account-settings.css: same layout and flow (header card, setup progress, Personal Account cards with
    Edit modals, Legal & Agreements), in the Santé accent and the pk-card / pk-dlg classes. Left out on purpose: Tax Details,
-   Payout Channels, KYC, the FB row and the password row. Every modal is a server-posted form (no inline script). */
+   Payout Channels, KYC, the FB row and the password row. Profile, Address and photo are server-posted forms (no inline script). */
 import { html, safe, type Markup } from "../../lib/html.ts";
-import type { AccountInfo, ChangeField, ChangeState, VerifyEmailState } from "../../lib/pack-api.ts";
+import type { AccountInfo, ContactKind } from "../../lib/pack-api.ts";
 import { addressPicker, pickerData } from "./address-picker.ts";
 import { PANEL_CSS, TERMS_CSS } from "./pack-member.ts";
 import { AGREEMENT_PDF_PATH, termsDialog } from "./pack-terms.ts";
-import { SIGN_IN_PATH, initials } from "./member.ts";
+import { initials } from "./member.ts";
 import { ZIP_PATH } from "./shop-checkout.ts";
 
 export const ACCOUNT_PATH = "/dashboard/account/";
-export const VERIFY_EMAIL_PATH = "/dashboard/account/verify-email/";
-export const changePath = (f: ChangeField) => `/dashboard/account/change-${f}/`;
+/** The retired step pages: they redirect here. */
+export const RETIRED_STEP_PATHS = ["/dashboard/account/change-mobile/", "/dashboard/account/change-email/", "/dashboard/account/verify-email/", "/dashboard/account/alt-email/"] as const;
+export const CONTACT_PATH = "/dashboard/account/contact/";
 export const PROFILE_PATH = "/dashboard/account/profile/";
 export const AVATAR_PATH = "/dashboard/account/avatar/";
 export const ACCOUNT_ADDRESS_PATH = "/dashboard/account/address/";
-export const ALT_EMAIL_PATH = "/dashboard/account/alt-email/";
 export const LEGAL_PATH = "/dashboard/account/legal/";
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const ACCOUNT_STYLES = ["css/pack-select.css", "css/pack-picker.css", "css/pack-account.css"];
-export const ACCOUNT_SCRIPTS = ["js/pack-dashboard.js", "js/pack-select.js", "js/pack-address.js", "js/pack-otp.js", "js/pack-code-timer.js", "js/pack-terms-popup.js", "js/pack-account.js"];
-
-export type StepErrors = { error_message: string; error_code: string; field_errors: Record<string, string> };
-export const NO_STEP_ERRORS: StepErrors = { error_message: "", error_code: "", field_errors: {} };
-
-/** _alert.html: a failed step is a warning when SMS is paused or down, an alert otherwise (field messages go under their field). */
-function alert(e: StepErrors): Markup {
-  if (!e.error_message) return html``;
-  if (e.error_code === "sms_paused" || e.error_code === "sms_unavailable") return html`<div class="note warn" role="alert"><b>${e.error_message}</b></div>`;
-  return Object.keys(e.field_errors).length ? html`` : html`<div class="note bad" role="alert">${e.error_message}</div>`;
-}
-
-function codeField(e: StepErrors): Markup {
-  const bad = !!e.field_errors.code;
-  // A refused code puts focus back on the field (the page is a fresh load, so autofocus), and its message is announced.
-  const focus = bad || !!e.error_message;
-  return html`<div class="fld">
-<label for="code">6-digit code</label>
-<input id="code" class="inp${bad ? " bad" : ""}" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required${focus ? html` autofocus` : ""}${bad ? html` aria-invalid="true" aria-describedby="code-msg"` : ""}>
-${bad ? html`<p class="err" id="code-msg" role="alert">${e.field_errors.code}</p>` : html`<p class="hint">The code expires in 10 minutes.</p>`}
-</div>`;
-}
+export const ACCOUNT_SCRIPTS = ["js/pack-dashboard.js", "js/pack-select.js", "js/pack-address.js", "js/pack-terms-popup.js", "js/pack-contact.js", "js/pack-account.js"];
 
 /* ---- Account Settings ------------------------------------------------------------------------------------------- */
 
-export type ModalName = "profile" | "address" | "alt" | "agreements";
+export type ModalName = "profile" | "address";
 
 /** What a post leaves on the page: the modal to show open, its field errors and message, and what was typed. */
 export type AccountOver = {
@@ -59,11 +37,6 @@ export type AccountOver = {
   message?: string;
   fields?: Record<string, string>;
   posted?: Record<string, string>;
-  /** The alternative email modal: "code" once a code was sent. */
-  alt_step?: "email" | "code";
-  /** The address a code went to, masked as the backend sends it. */
-  pending_masked?: string;
-  resend_in?: number;
   /** A page-level failure (a photo that was refused). */
   error?: string;
   /** ?saved=<key> of a redirect after a save. */
@@ -81,8 +54,8 @@ export type AccountView = {
 };
 
 export const SAVED_NOTICES: Record<string, string> = {
-  profile: "Your profile was saved.", address: "Your address was saved.", alt: "Your alternative email was added.",
-  alt_removed: "Your alternative email was removed.", photo: "Your photo was saved.", photo_removed: "Your photo was removed.",
+  profile: "Your profile was saved.", address: "Your address was saved.",
+  photo: "Your photo was saved.", photo_removed: "Your photo was removed.",
   legal: "Thank you. It is recorded.",
 };
 
@@ -107,11 +80,11 @@ export function monthYear(iso: string): string {
 /** The avatar initials: the member bar's own rule (members.ts initials), so the two always agree. */
 export const initialsOf = initials;
 
-/** The first open setup item and where it leads: the link of "Continue setup". */
-export function nextSetup(a: AccountInfo): { label: string; href: string; open: ModalName | "" } | null {
-  if (!a.setup.mobile) return { label: "Verify your mobile number", href: changePath("mobile"), open: "" };
-  if (!a.setup.email) return { label: "Verify your email", href: VERIFY_EMAIL_PATH, open: "" };
-  if (!a.setup.agreements) return { label: "Review and accept the agreements", href: "#legal", open: "agreements" };
+/** The first open setup item and where it leads: the link of "Continue setup". `contact` opens that Contact & Security modal in place. */
+export function nextSetup(a: AccountInfo): { label: string; href: string; contact: ContactKind | ""; mode: "" | "verify" } | null {
+  if (!a.setup.mobile) return { label: "Verify your mobile number", href: ACCOUNT_PATH, contact: "mobile", mode: "verify" };
+  if (!a.setup.email) return { label: "Verify your email", href: ACCOUNT_PATH, contact: "email", mode: "verify" };
+  if (!a.setup.agreements) return { label: "Review and accept the agreements", href: "#legal", contact: "", mode: "" };
   return null;
 }
 
@@ -203,64 +176,70 @@ ${foot("Save address")}
 </form>`);
 }
 
-/** The alternative email modal: add or change (email, then the 6-digit code) and remove. */
-function altModal(v: AccountView): Markup {
-  const { a, over = {} } = v;
-  const step = over.open === "alt" && over.alt_step === "code" ? "code" : "email";
-  const typed = over.posted?.alt_email ?? "";
-  const pending = over.pending_masked ?? "";
-  const bad = over.open === "alt" ? over.fields ?? {} : {};
-  const resend = over.resend_in ?? 0;
-  const body = step === "code"
-    ? html`<form method="post" action="${ALT_EMAIL_PATH}" novalidate data-pp-otp class="ac-form">
-<input type="hidden" name="action" value="verify"><input type="hidden" name="alt_email" value="${typed}"><input type="hidden" name="pending_masked" value="${pending}"><input type="hidden" name="code" value="">
+const CONTACT_COPY: Record<ContactKind, { gate: string; legend: string; label: string; verifyTitle: string }> = {
+  mobile: { gate: "Confirm it's you before changing your mobile number.", legend: "Verify your new mobile number", label: "Mobile number", verifyTitle: "Verify your mobile number" },
+  email: { gate: "Confirm it's you before changing your email address.", legend: "Verify your new email address", label: "Email address", verifyTitle: "Verify your email address" },
+  alt_email: { gate: "Confirm it's you before changing your alternative email.", legend: "Verify your alternative email address", label: "Alternative email", verifyTitle: "Verify your alternative email" },
+};
+
+const SIX = ["1", "2", "3", "4", "5", "6"];
+const boxes = (pane: string): Markup => html`<div class="otp-boxes ac-otp" data-ac-boxes="${pane}">${SIX.map((i) => html`<input class="otp-box" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="${i === "1" ? "one-time-code" : "off"}" aria-label="Digit ${i} of 6" data-ac-box>`)}</div>`;
+const paneHead = (title: string, id: string, sub: string, subAttr: string): Markup => html`<div class="pk-dlg-head ac-dlg-head"><div><h1 id="${id}">${title}</h1><p class="hint ac-pane-sub" ${subAttr}>${sub}</p></div><button type="button" class="ac-x" data-ac-close aria-label="Close">&times;</button></div>`;
+const resendRow = (pane: string, label: string): Markup => html`<p class="ac-resend"><span>Didn't receive the code?</span> <button type="button" class="link-btn ac-resend-btn" data-ac-resend="${pane}" disabled>${label} <span data-ac-resend-timer="${pane}"></span></button></p>`;
+
+/** One Contact & Security modal: Security check, the new contact with an inline Send code, Verify Code, then the Saving beat. Panes are shown by pack-account.js. */
+function contactModal(kind: ContactKind, a: AccountInfo): Markup {
+  const c = CONTACT_COPY[kind];
+  const has = kind === "mobile" ? !!a.mobile_masked : kind === "email" ? !!a.email_masked : !!a.alt_email_masked;
+  const title = kind === "mobile" ? "Change mobile number" : kind === "email" ? (has ? "Change email address" : "Add email address") : "Alternative email";
+  const input = kind === "mobile"
+    ? html`<input id="ac-c-${kind}-value" class="inp" type="tel" inputmode="tel" name="value" maxlength="20" autocomplete="tel" placeholder="09XXXXXXXXX" data-ac-value>`
+    : html`<input id="ac-c-${kind}-value" class="inp" type="email" inputmode="email" name="value" maxlength="254" autocomplete="email" placeholder="you@example.com" data-ac-value>`;
+  return html`<dialog class="pk-dlg ac-dlg ac-contact" id="ac-dlg-contact-${kind}" aria-label="${title}" data-ac-dlg data-ac-contact-dlg="${kind}" data-had-value="${has ? "1" : "0"}" data-title="${title}" data-title-verify="${kind === "mobile" ? "Verify mobile number" : kind === "email" ? "Verify email address" : title}">
+<section class="ac-pane" data-ac-pane="gate">
+${paneHead("Security check", `ac-c-${kind}-gate-t`, c.gate, "data-ac-gate-msg")}
 <div class="pk-dlg-body">
-${modalNote(over, "alt")}
-<p>Enter the 6-digit code we sent to <strong>${pending || typed}</strong>.</p>
-<div class="otp-boxes ac-otp">${["1", "2", "3", "4", "5", "6"].map((i) => html`<input class="otp-box${bad.code ? " is-invalid" : ""}" id="ac-alt-${i}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="${i === "1" ? "one-time-code" : "off"}" aria-label="Digit ${i} of 6">`)}</div>
-${bad.code ? html`<p class="err" role="alert">${bad.code}</p>` : html`<p class="hint">The code expires in 10 minutes.</p>`}
+<div class="ac-loading" data-ac-loading role="status"><span class="ac-spin" aria-hidden="true"></span><p>Sending verification code&hellip;<br>This may take a few seconds.</p></div>
+<div data-ac-gate-code hidden>
+<p class="ac-sent" data-ac-gate-sent aria-live="polite"></p>
+${boxes("gate")}
+${resendRow("gate", "Resend code")}
 </div>
-<div class="pk-dlg-foot ac-foot"><button class="btn" type="submit" data-ac-busy>Verify email</button><button type="button" class="pk-linkbtn" data-ac-close>Cancel</button></div>
-</form>
-<form method="post" action="${ALT_EMAIL_PATH}" class="ac-resend" novalidate>
-<input type="hidden" name="action" value="send"><input type="hidden" name="alt_email" value="${typed}">
-<span>Did not get it?</span> <button class="link-btn ac-resend-btn" type="submit" data-pp-count="${resend}"${resend ? html` disabled` : ""}>Send a new code<span data-pp-count-label>${resend ? ` (${resend}s)` : ""}</span></button>
-</form>`
-    : html`<form method="post" action="${ALT_EMAIL_PATH}" class="ac-form" novalidate>
-<input type="hidden" name="action" value="send">
+<p class="err" role="alert" data-ac-error="gate" hidden></p>
+</div>
+<div class="pk-dlg-foot ac-foot"><button class="btn" type="button" data-ac-gate-continue data-ac-busy hidden>Continue</button><button type="button" class="pk-linkbtn" data-ac-close>Cancel</button></div>
+</section>
+<section class="ac-pane" data-ac-pane="new" hidden>
+${paneHead(title, `ac-c-${kind}-new-t`, `We'll confirm this ${kind === "mobile" ? "number" : "address"} before saving it.`, "data-ac-new-msg")}
 <div class="pk-dlg-body">
-${modalNote(over, "alt")}
-<p class="hint ac-lede">We will send a 6-digit code to the new address. It is used as a second email on your account.</p>
-<div class="fld"><label for="ac-alt-email">${a.alt_email_masked ? "New alternative email" : "Alternative email"}</label>
-<input id="ac-alt-email" class="inp${bad.alt_email ? " bad" : ""}" type="email" inputmode="email" name="alt_email" maxlength="254" autocomplete="email" placeholder="you@example.com" value="${typed}" required${bad.alt_email ? html` aria-invalid="true" aria-describedby="ac-alt-email-msg"` : ""}>
-${bad.alt_email ? html`<p class="err" id="ac-alt-email-msg" role="alert">${bad.alt_email}</p>` : ""}</div>
+<fieldset class="ac-set"><legend>${c.legend}</legend>
+<div class="ac-combo"><label for="ac-c-${kind}-value">${c.label}</label>${input}<span class="ac-combo-div" aria-hidden="true"></span><button type="button" class="ac-combo-btn" data-ac-send data-ac-busy>Send code</button></div>
+<p class="err" id="ac-c-${kind}-value-msg" role="alert" data-ac-error="new" hidden></p>
+</fieldset>
 </div>
-${foot("Send code")}
-</form>
-${a.alt_email_masked ? html`<form method="post" action="${ALT_EMAIL_PATH}" class="ac-remove"><input type="hidden" name="action" value="remove"><button class="link-btn ac-danger" type="submit">Remove ${a.alt_email_masked}</button></form>` : ""}`;
-  return dlg("alt", a.alt_email_masked ? "Change alternative email" : "Add alternative email", over, body);
+<div class="pk-dlg-foot ac-foot"><button type="button" class="pk-linkbtn" data-ac-close>Cancel</button></div>
+</section>
+<section class="ac-pane" data-ac-pane="verify" hidden>
+${paneHead(c.verifyTitle, `ac-c-${kind}-verify-t`, "Enter the 6-digit code sent to your new contact.", "data-ac-verify-msg")}
+<div class="pk-dlg-body">
+${boxes("verify")}
+<p class="err" role="alert" data-ac-error="verify" hidden></p>
+${resendRow("verify", "Resend OTP")}
+</div>
+<div class="pk-dlg-foot ac-foot"><button class="btn" type="button" data-ac-verify data-ac-busy>Verify Code</button><button type="button" class="pk-linkbtn" data-ac-close>Cancel</button></div>
+</section>
+<section class="ac-pane" data-ac-pane="saving" hidden>
+<div class="pk-dlg-body"><div class="ac-loading" role="status"><span class="ac-spin" aria-hidden="true"></span><p>Saving your changes&hellip;</p></div></div>
+</section>
+</dialog>`;
 }
 
-function legalRow(label: string, path: string, doc: AccountInfo["terms"]): Markup {
-  return html`<li class="ac-lg"><span class="ac-lg-ico">${ICON.doc}</span><div><b>${label}</b><a class="lnk" href="${path}" target="_blank" rel="noopener">Read</a></div>
+/** A Terms of Use / Privacy Policy row: an unaccepted row has its own Accept (the existing /dashboard/account/legal/ form); an accepted one keeps Accepted and View. */
+function legalRow(label: string, path: string, key: "terms" | "privacy", doc: AccountInfo["terms"]): Markup {
+  return html`<li class="ac-lg" data-ac-lg><span class="ac-lg-ico">${ICON.doc}</span><div><b>${label}</b><a class="lnk" href="${path}" target="_blank" rel="noopener" data-ac-lg-link>${doc.accepted ? "View" : "Read"}</a></div>
 ${doc.accepted
   ? html`<span class="badge ok">Accepted</span>`
-  : html`<span class="badge pend">Pending</span>`}</li>`;
-}
-
-function agreementsModal(v: AccountView): Markup {
-  const { a, over = {} } = v;
-  const row = (label: string, path: string, key: "terms" | "privacy") => {
-    const doc = a[key];
-    return html`<li class="ac-lg ac-lg-rev"><div><b>${label}</b>${doc.accepted && doc.accepted_at ? html`<small>Accepted ${monthYear(doc.accepted_at)}</small>` : ""}<a class="lnk" href="${path}" target="_blank" rel="noopener">Read the ${label}</a></div>
-${doc.accepted ? html`<span class="badge ok">Accepted</span>` : html`<form method="post" action="${LEGAL_PATH}"><input type="hidden" name="document" value="${key}"><input type="hidden" name="version" value="${doc.current_version}"><button class="btn sm" type="submit" data-ac-busy>Accept</button></form>`}</li>`;
-  };
-  return dlg("agreements", "Review agreements", over, html`<div class="pk-dlg-body">
-${modalNote(over, "agreements")}
-<p class="hint ac-lede">Read each agreement, then accept it. Your acceptance is recorded with its version.</p>
-<ul class="ac-lgs">${row("Terms of Use", "/terms-and-conditions/", "terms")}${row("Privacy Policy", "/privacy-policy/", "privacy")}</ul>
-</div>
-<div class="pk-dlg-foot ac-foot"><button type="button" class="btn ghost" data-ac-close>Close</button></div>`);
+  : html`<form method="post" action="${LEGAL_PATH}" class="ac-accept" data-ac-accept><input type="hidden" name="document" value="${key}"><input type="hidden" name="version" value="${doc.current_version}"><button class="btn sm" type="submit" data-ac-busy>Accept</button></form>`}</li>`;
 }
 
 function photoModal(over: AccountOver): Markup {
@@ -324,7 +303,7 @@ ${a.has_avatar ? html`<form method="post" action="${AVATAR_PATH}" class="ac-rm">
 </ul>
 </div>
 <div class="ac-col ac-status ${next ? "todo" : "done"}">
-${next ? html`<p class="ac-eyebrow">Account setup</p><h3>Continue setup</h3><p>${next.label}.</p><a class="btn sm inline" href="${next.href}"${next.open ? html` data-ac-open="${next.open}"` : ""}>Continue</a>`
+${next ? html`<p class="ac-eyebrow">Account setup</p><h3>Continue setup</h3><p>${next.label}.</p><a class="btn sm inline" href="${next.href}"${next.contact ? html` data-ac-contact="${next.contact}"${next.mode ? html` data-ac-mode="${next.mode}"` : ""}` : ""}>Continue</a>`
   : html`<p class="ac-eyebrow">Account complete</p><h3>You&rsquo;re all set</h3><p>Your mobile, email and agreements are done.</p>`}
 </div>
 </section>
@@ -349,134 +328,27 @@ ${a.address_locked ? html`<p class="ac-lock note warn" role="status"><b>Your add
 <section class="pk-card ac-card" aria-labelledby="ac-t-contact">
 ${cardHead("Contact & Security", "Your sign-in details.", ICON.lock)}
 <div class="ac-rows">
-<div class="ac-row"><div class="ac-lbl">Mobile number</div><div class="ac-val">${a.mobile_masked || html`<span class="ac-none">Not set</span>`}</div><div class="ac-act">${state(a.mobile_state === "verified", "Verified", "Not verified")}<a class="ac-link" href="${changePath("mobile")}">Change</a></div></div>
-<div class="ac-row"><div class="ac-lbl">Email address</div><div class="ac-val">${a.email_masked || html`<span class="ac-none">Not set</span>`}</div><div class="ac-act">${state(a.email_state === "verified", "Verified", "Not verified")}${a.email_state !== "verified" ? html`<a class="ac-link" href="${VERIFY_EMAIL_PATH}">Verify</a>` : ""}<a class="ac-link" href="${changePath("email")}">Change</a></div></div>
-<div class="ac-row"><div class="ac-lbl">Alternative email</div><div class="ac-val">${a.alt_email_masked || html`<span class="ac-none">Not added</span>`}</div><div class="ac-act">${a.alt_email_masked ? state(a.alt_email_verified, "Verified", "Not verified") : ""}<button type="button" class="ac-link" data-ac-open="alt" aria-haspopup="dialog">${a.alt_email_masked ? "Change" : "Add"}</button></div></div>
+<div class="ac-row"><div class="ac-lbl">Mobile number</div><div class="ac-val">${a.mobile_masked || html`<span class="ac-none">Not set</span>`}</div><div class="ac-act">${state(a.mobile_state === "verified", "Verified", "Not verified")}<button type="button" class="ac-link" data-ac-contact="mobile" aria-haspopup="dialog">Change</button></div></div>
+<div class="ac-row"><div class="ac-lbl">Email address</div><div class="ac-val">${a.email_masked || html`<span class="ac-none">Not set</span>`}</div><div class="ac-act">${state(a.email_state === "verified", "Verified", "Not verified")}${a.email_state !== "verified" ? html`<button type="button" class="ac-link" data-ac-contact="email" data-ac-mode="verify" aria-haspopup="dialog">Verify</button>` : ""}<button type="button" class="ac-link" data-ac-contact="email" aria-haspopup="dialog">Change</button></div></div>
+<div class="ac-row"><div class="ac-lbl">Alternative email</div><div class="ac-val">${a.alt_email_masked || html`<span class="ac-none">Not added</span>`}</div><div class="ac-act">${a.alt_email_masked ? state(a.alt_email_verified, "Verified", "Not verified") : ""}<button type="button" class="ac-link" data-ac-contact="alt_email" aria-haspopup="dialog">${a.alt_email_masked ? "Change" : "Add"}</button></div></div>
 <div class="ac-row"><div class="ac-lbl">Sign-in</div><div class="ac-val">One-time code to your mobile or email</div></div>
 </div>
 </section>
 
 <section class="pk-card ac-card" id="legal" aria-labelledby="ac-t-legal">
-${cardHead("Legal & Agreements", "Review and manage your agreements.", ICON.doc, edit("agreements", "Review agreements"))}
+${cardHead("Legal & Agreements", "Review and manage your agreements.", ICON.doc)}
+<p class="err ac-lg-err" role="alert" data-ac-lg-err hidden></p>
 <ul class="ac-lgs">
-${legalRow("Terms of Use", "/terms-and-conditions/", a.terms)}
-${legalRow("Privacy Policy", "/privacy-policy/", a.privacy)}
+${legalRow("Terms of Use", "/terms-and-conditions/", "terms", a.terms)}
+${legalRow("Privacy Policy", "/privacy-policy/", "privacy", a.privacy)}
 <li class="ac-lg"><span class="ac-lg-ico">${ICON.doc}</span><div><b>Membership Agreement</b>${a.membership_agreement.version ? html`<small>Version ${a.membership_agreement.version}</small>` : ""}${agreementHref ? html`<a class="lnk" href="${agreementHref}" target="_blank" rel="noopener" data-terms-popup>View</a>` : ""}</div>
 ${a.membership_agreement.accepted ? html`<span class="badge ok">Accepted</span>` : html`<span class="badge pend">Not accepted</span>`}</li>
 </ul>
 </section>
 </div>
 
-${profileModal(v)}${addressModal(v)}${altModal(v)}${agreementsModal(v)}${photoModal(over)}
+${profileModal(v)}${addressModal(v)}${contactModal("mobile", a)}${contactModal("email", a)}${contactModal("alt_email", a)}${photoModal(over)}
+<div class="ac-toasts" id="ac-toasts" role="status" aria-live="polite"></div>
 ${termsDialog(agreedVer)}
 </div>`;
-}
-
-export function verifyEmailContent(v: VerifyEmailState, e: StepErrors): Markup {
-  if (v.step === "done") {
-    return html`<div class="note info" role="status"><b>${v.message || "Your email is verified."}</b> Sign-in codes now go to your email.</div>
-<div class="card wide">
-<div class="row"><div>Email<small>${v.email_masked}</small></div><span class="badge ok">Verified</span></div>
-<div class="row"><div>Sign-in codes go to<small>Your email</small></div></div>
-</div>`;
-  }
-  if (v.step === "code") {
-    return html`<div class="card">
-<h1>Enter your code</h1>
-<p>We sent a 6-digit code to ${v.email_masked}.</p>
-${alert(e)}
-<form method="post" action="${VERIFY_EMAIL_PATH}">
-<input type="hidden" name="action" value="verify">
-${codeField(e)}
-<button class="btn" type="submit">Verify email</button>
-</form>
-<form method="post" action="${VERIFY_EMAIL_PATH}" style="margin-top:14px">
-<button class="link-btn" type="submit" name="action" value="send">Send a new code</button>
-</form>
-</div>`;
-  }
-  return html`<div class="card">
-<h1>Verify your email</h1>
-<p>We will send a code to ${v.email_masked}.</p>
-${alert(e)}
-<form method="post" action="${VERIFY_EMAIL_PATH}">
-<button class="btn" type="submit" name="action" value="send">Send code</button>
-</form>
-<p style="margin:14px 0 0"><a class="lnk" href="${ACCOUNT_PATH}">Back to account</a></p>
-</div>`;
-}
-
-export function changeTitle(field: ChangeField): string {
-  return field === "mobile" ? "Change your mobile number" : "Change your email";
-}
-
-export function changeContent(s: ChangeState, e: StepErrors, errorCode = ""): Markup {
-  const f = s.field;
-  const action = changePath(f);
-  const back = html`<p style="margin:14px 0 0"><a class="lnk" href="${ACCOUNT_PATH}">Back to account</a></p>`;
-  if (s.step === "replacement") {
-    const bad = !!e.field_errors.new_value;
-    return html`<div class="card">
-<p class="step">Step 2 of 3</p>
-<h1>Enter your new ${f === "mobile" ? "mobile" : "email"}</h1>
-${alert(e)}
-<form method="post" action="${action}">
-<input type="hidden" name="action" value="send_replacement">
-<div class="fld">
-<label for="new_value">${f === "mobile" ? "New mobile number" : "New email"}</label>
-<input id="new_value" class="inp${bad ? " bad" : ""}" name="new_value" ${f === "mobile" ? html`type="tel" inputmode="numeric" placeholder="09XX XXX XXXX"` : html`type="email" inputmode="email" placeholder="you@example.com"`} required${bad ? html` autofocus aria-invalid="true" aria-describedby="new-msg"` : ""}>
-${bad ? html`<p class="err" id="new-msg" role="alert">${e.field_errors.new_value}</p>` : ""}
-</div>
-<button class="btn" type="submit">Send code</button>
-</form>
-${back}
-</div>`;
-  }
-  if (s.step === "replacement_code") {
-    return html`<div class="card">
-<p class="step">Step 3 of 3</p>
-<h1>Confirm your new ${f === "mobile" ? "mobile" : "email"}</h1>
-<p>We sent a code to your new ${f === "mobile" ? "mobile number" : "email"}.</p>
-${alert(e)}
-<form method="post" action="${action}" novalidate>
-<input type="hidden" name="action" value="verify_replacement">
-${codeField(e)}
-<button class="btn" type="submit">Change ${f === "mobile" ? "mobile" : "email"}</button>
-</form>
-${back}
-</div>`;
-  }
-  const heading = s.proof_channel === "email" ? "Confirm your current email" : f === "mobile" ? "Confirm your current mobile" : "Confirm your mobile";
-  const lede = s.step === "current_code"
-    ? html`<p>We sent a code to ${s.proof_masked}.</p>`
-    : html`<p>We will ${s.proof_channel === "email" ? "email" : "text"} a code to ${s.proof_masked}${f === "email" && s.proof_channel === "sms" ? " to confirm it is you" : ""}.</p>`;
-  return html`<div class="card">
-<p class="step">Step 1 of 3</p>
-<h1>${heading}</h1>
-${lede}
-${alert(e)}
-${s.step === "current_code" ? html`<form method="post" action="${action}" novalidate>
-<input type="hidden" name="action" value="verify_current">
-${codeField(e)}
-<button class="btn" type="submit">Continue</button>
-</form>
-<form method="post" action="${action}" style="margin-top:14px">
-<button class="link-btn" type="submit" name="action" value="send_current">Send a new code</button>
-</form>` : html`<form method="post" action="${action}">
-<button class="btn" type="submit" name="action" value="send_current">${errorCode === "sms_paused" || errorCode === "sms_unavailable" ? "Try again" : "Send code"}</button>
-</form>`}
-${back}
-</div>`;
-}
-
-export function changeDoneContent(field: ChangeField): Markup {
-  return html`<div class="card">
-<h1>${field === "mobile" ? "Your mobile number was changed" : "Your email was changed"}</h1>
-<p>For your security, you have been signed out on all devices. Sign in again with your new ${field === "mobile" ? "number" : "email"}.</p>
-<a class="btn" href="${SIGN_IN_PATH}">Sign in again</a>
-</div>`;
-}
-
-export function changeDoneTitle(field: ChangeField): string {
-  return field === "mobile" ? "Mobile number changed" : "Email changed";
 }

@@ -16,7 +16,7 @@ const PLACE_TIMEOUT_MS = 30000;
 
 export const PROOF_MAX_BYTES = 4 * 1024 * 1024; // backend apps/pack/constants.py: a Vercel Function body is capped at 4.5 MB
 
-export type PackRefusal = { state: "refused"; status: number; code: string; message: string; fields: Record<string, string> };
+export type PackRefusal = { state: "refused"; status: number; code: string; message: string; fields: Record<string, string>; retry_after?: number };
 export type PackResult<T> = ({ state: "ok" } & T) | PackRefusal | { state: "unavailable" } | { state: "failed" };
 export type Calls = { env: Env; fetchImpl?: Fetch; log?: Log };
 
@@ -33,13 +33,16 @@ function refusal(status: number, body: unknown): PackRefusal {
       else if (typeof list === "string") fields[key] = list;
     }
   }
-  return {
+  const out: PackRefusal = {
     state: "refused",
     status,
     code: typeof error.code === "string" ? error.code : "",
     message: typeof error.message === "string" ? error.message : "",
     fields,
   };
+  // A cooldown 429 says how long to wait (backend contract z8uq9mpqx9: error.retry_after, seconds).
+  if (typeof error.retry_after === "number" && Number.isFinite(error.retry_after) && error.retry_after > 0) out.retry_after = Math.ceil(error.retry_after);
+  return out;
 }
 
 const REFUSED = new Set([400, 401, 403, 409, 413, 422, 423, 429, 503]);
@@ -687,10 +690,6 @@ export type AccountInfo = {
   terms: LegalDoc; privacy: LegalDoc; membership_agreement: { accepted: boolean; version: string };
   address: AccountAddress | null; address_locked: boolean;
 };
-export type VerifyEmailState = { step: "send" | "code" | "done"; email_masked: string; message: string };
-export type ChangeStep = "current" | "current_code" | "replacement" | "replacement_code";
-export type ChangeState = { field: "mobile" | "email"; current_masked: string; proof_channel: string; proof_masked: string; step: ChangeStep };
-export type ChangeField = "mobile" | "email";
 
 const GENDERS = ["male", "female", "unspecified"];
 
@@ -739,14 +738,9 @@ export const memberAccount = (args: Member, c: Calls) => packPost("member/accoun
 /** The Account Settings writes (z8uq9mpgyw). Paths are under member/account/; every answer is read only for its success. */
 export const ACCOUNT_API = {
   profile: "member/account/profile", avatar: "member/account/avatar", avatarDelete: "member/account/avatar/delete",
-  avatarRead: "member/account/avatar/read", altSend: "member/account/alt-email/send", altVerify: "member/account/alt-email/verify",
-  altRemove: "member/account/alt-email/remove", legal: "member/account/legal/accept",
+  avatarRead: "member/account/avatar/read", legal: "member/account/legal/accept",
 } as const;
 const accepted = (b: unknown) => (record(b) ? { ...b, ok: true } : null);
-/** The send answer is {alt_email_masked, alt_email_verified, pending_masked}; the backend sends no resend timer, its wait is 60 seconds (members/otp.py RESEND_SECONDS). */
-export const ALT_RESEND_SECONDS = 60;
-const altSent = (b: unknown) => (record(b) && typeof b.pending_masked === "string" ? { pending_masked: b.pending_masked, resend_in: ALT_RESEND_SECONDS, ok: true } : null);
-
 export const memberAccountProfile = (args: Member & { full_name: string; gender: string; birth_date: string | null }, c: Calls) =>
   packPost(ACCOUNT_API.profile, args, accepted, c);
 /** The photo goes as multipart: host, token, visitor_ip and the file field `image` (JPEG, PNG or WebP, at most 5 MB). */
@@ -759,9 +753,6 @@ export function memberAvatarSave(args: Member & { image: File }, c: Calls) {
   return packPost(ACCOUNT_API.avatar, form, accepted, c, PLACE_TIMEOUT_MS);
 }
 export const memberAvatarDelete = (args: Member, c: Calls) => packPost(ACCOUNT_API.avatarDelete, args, accepted, c);
-export const memberAltEmailSend = (args: Member & { alt_email: string }, c: Calls) => packPost(ACCOUNT_API.altSend, args, altSent, c);
-export const memberAltEmailVerify = (args: Member & { code: string }, c: Calls) => packPost(ACCOUNT_API.altVerify, args, accepted, c);
-export const memberAltEmailRemove = (args: Member, c: Calls) => packPost(ACCOUNT_API.altRemove, args, accepted, c);
 export const memberLegalAccept = (args: Member & { document: "terms" | "privacy"; version: string }, c: Calls) => packPost(ACCOUNT_API.legal, args, accepted, c);
 
 export type PackStream = { body: ReadableStream<Uint8Array>; contentType: string };
@@ -790,22 +781,22 @@ export async function fetchMemberAvatar(args: Member, c: Calls): Promise<PackStr
   }
 }
 
-function parseVerifyEmail(b: unknown): VerifyEmailState | null {
-  if (!record(b) || (b.step !== "send" && b.step !== "code" && b.step !== "done")) return null;
-  return { step: b.step, email_masked: str(b.email_masked), message: str(b.message) };
+/** The contact change (z8uq9mpqx9): POST member/account/contact/{kind}/{gate/send|gate/resend|gate/verify|new/send|new/verify}. One answer shape for all five. */
+export type ContactKind = "mobile" | "email" | "alt_email";
+export const CONTACT_KINDS: readonly ContactKind[] = ["mobile", "email", "alt_email"];
+export const CONTACT_STEPS = ["gate/send", "gate/resend", "gate/verify", "new/send", "new/verify"] as const;
+export type ContactStep = (typeof CONTACT_STEPS)[number];
+export type ContactAnswer = {
+  kind: string; step: string; channel: string; masked_destination: string; resend_after_seconds: number; no_code_needed: boolean; sent: boolean;
+  changed: boolean; masked_value: string; verified: boolean;
+};
+function parseContact(b: unknown): ContactAnswer | null {
+  if (!record(b)) return null;
+  const wait = typeof b.resend_after_seconds === "number" && Number.isFinite(b.resend_after_seconds) ? Math.max(0, Math.ceil(b.resend_after_seconds)) : 0;
+  return {
+    kind: str(b.kind), step: str(b.step), channel: str(b.channel), masked_destination: str(b.masked_destination), resend_after_seconds: wait,
+    no_code_needed: b.no_code_needed === true, sent: b.sent === true, changed: b.changed === true, masked_value: str(b.masked_value), verified: b.verified === true,
+  };
 }
-export const memberVerifyEmail = (args: Member, c: Calls) => packPost("member/account/verify-email", args, parseVerifyEmail, c);
-export const memberVerifyEmailSend = (args: Member, c: Calls) => packPost("member/account/verify-email/send", args, parseVerifyEmail, c);
-export const memberVerifyEmailVerify = (args: Member & { code: string }, c: Calls) => packPost("member/account/verify-email/verify", args, parseVerifyEmail, c);
-
-const CHANGE_STEPS = new Set(["current", "current_code", "replacement", "replacement_code"]);
-function parseChange(b: unknown): ChangeState | null {
-  if (!record(b) || (b.field !== "mobile" && b.field !== "email") || typeof b.step !== "string" || !CHANGE_STEPS.has(b.step)) return null;
-  return { field: b.field, current_masked: str(b.current_masked), proof_channel: str(b.proof_channel), proof_masked: str(b.proof_masked), step: b.step as ChangeStep };
-}
-export const memberChange = (field: ChangeField, args: Member, c: Calls) => packPost(`member/account/change/${field}`, args, parseChange, c);
-export const memberChangeAct = (
-  field: ChangeField,
-  args: Member & { action: "send_current" | "verify_current" | "send_replacement" | "verify_replacement"; code?: string; new_value?: string },
-  c: Calls,
-) => packPost(`member/account/change/${field}/act`, args, (b) => (record(b) ? { changed: b.changed === true } : null), c);
+export const memberContact = (kind: ContactKind, step: ContactStep, args: Member & { value?: string; code?: string }, c: Calls) =>
+  packPost(`member/account/contact/${kind}/${step}`, args, parseContact, c);

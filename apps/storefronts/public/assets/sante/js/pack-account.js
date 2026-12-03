@@ -1,7 +1,8 @@
 /* This storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw), after TWCinc's account-settings.js.
    Opens and closes the modals (every one is a <dialog> holding a server-posted form, so this file only shows them), opens the one a
    post left open, marks a submit busy, and runs the photo: pick a file, crop a square in a canvas (drag, zoom), and post it as a
-   JPEG file in the photo form's `image` field. No library, no inline script. */
+   JPEG file in the photo form's `image` field. Contact & Security (z8uq9mpqx9) runs its three modals here on top of pack-contact.js, and
+   a Legal row's Accept posts the existing form and flips the row in place. No library, no inline script. */
 (function () {
   "use strict";
   var root = document.querySelector("[data-ac]");
@@ -31,7 +32,7 @@
     show(dialogOf(name));
   });
   document.querySelectorAll("dialog[data-ac-dlg]").forEach(function (dlg) {
-    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); }); // the backdrop
+    dlg.addEventListener("click", function (e) { if (e.target === dlg && !dlg.hasAttribute("data-ac-saving")) dlg.close(); }); // the backdrop
   });
   document.querySelectorAll("dialog[data-ac-auto]").forEach(show);
 
@@ -40,6 +41,188 @@
       var b = form.querySelector("[data-ac-busy]");
       if (!b || b.getAttribute("aria-busy") === "true") return;
       setTimeout(function () { b.setAttribute("aria-busy", "true"); }, 0);
+    });
+  });
+
+
+  /* ---- toast ---- */
+  function toast(text, bad) {
+    var region = document.getElementById("ac-toasts");
+    if (!region) return;
+    var el = document.createElement("div");
+    el.className = "ac-toast" + (bad ? " bad" : "");
+    el.textContent = text;
+    region.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 6000);
+  }
+
+  function fetchJson(url, body) {
+    var headers = { "Content-Type": "application/x-www-form-urlencoded", "X-Ac-Fetch": "1", Accept: "application/json" };
+    return fetch(url, { method: "POST", credentials: "same-origin", headers: headers, body: new URLSearchParams(body).toString(), redirect: "manual", cache: "no-store" })
+      .then(function (res) { return res.json().then(function (b) { return { status: res.status, body: b }; }, function () { return { status: res.status, body: {} }; }); });
+  }
+
+  /* ---- Contact & Security: Security check, new contact, Verify Code, Saving ---- */
+  var Core = window.AcContact;
+  var CONTACT_URL = "/dashboard/account/contact/";
+  var contactState = null; // { dlg, flow }
+
+  function q(el, sel) { return el.querySelector(sel); }
+  function qa(el, sel) { return Array.prototype.slice.call(el.querySelectorAll(sel)); }
+  function setText(el, text) { if (el) el.textContent = text; }
+
+  function boxesOf(dlg, pane) { return qa(dlg, '[data-ac-boxes="' + pane + '"] [data-ac-box]'); }
+  function valueOf(dlg, pane) { return boxesOf(dlg, pane).map(function (b) { return b.value; }).join(""); }
+
+  function wireBoxes(dlg, pane, onEnter) {
+    var boxes = boxesOf(dlg, pane);
+    function values() { return boxes.map(function (b) { return b.value; }); }
+    function put(from, text) {
+      var r = Core.spread(values(), from, text);
+      r.values.forEach(function (v, i) { boxes[i].value = v; });
+      boxes[r.next].focus();
+    }
+    boxes.forEach(function (box, i) {
+      box.addEventListener("input", function () {
+        var d = Core.digits(box.value);
+        box.value = "";
+        if (d) put(i, d);
+        boxes.forEach(function (b) { b.classList.remove("is-invalid"); });
+      });
+      box.addEventListener("keydown", function (e) {
+        if (e.key === "Backspace" && !box.value && i > 0) { boxes[i - 1].value = ""; boxes[i - 1].focus(); }
+        else if (e.key === "Enter") { e.preventDefault(); onEnter(); }
+      });
+      box.addEventListener("paste", function (e) {
+        var text = Core.digits((e.clipboardData || window.clipboardData).getData("text"));
+        if (!text) return;
+        e.preventDefault();
+        put(i, text);
+      });
+    });
+  }
+
+  function makeUi(dlg, kind, mode) {
+    function pane(name) { return q(dlg, '[data-ac-pane="' + name + '"]'); }
+    function err(name) { return q(dlg, '[data-ac-error="' + name + '"]'); }
+    function say(name, text) { var e = err(name); if (!e) return; e.textContent = text || ""; e.hidden = !text; }
+    function markBoxes(name, bad) { boxesOf(dlg, name).forEach(function (b) { b.classList.toggle("is-invalid", !!bad); if (bad) b.setAttribute("aria-invalid", "true"); else b.removeAttribute("aria-invalid"); }); }
+    function primary(name) { return q(pane(name), "[data-ac-busy]"); }
+    function gateParts(state) {
+      q(dlg, "[data-ac-loading]").hidden = state !== "loading";
+      q(dlg, "[data-ac-gate-code]").hidden = state !== "code";
+      q(dlg, "[data-ac-gate-continue]").hidden = state !== "code";
+    }
+    return {
+      show: function (name, info) {
+        info = info || {};
+        qa(dlg, "[data-ac-pane]").forEach(function (p) { p.hidden = p.getAttribute("data-ac-pane") !== name; });
+        dlg.toggleAttribute("data-ac-saving", name === "saving");
+        say(name, "");
+        if (name === "gate") {
+          if (info.loading) { gateParts("loading"); say("gate", ""); return; }
+          if (info.reauth) { gateParts("none"); say("gate", info.message); return; }
+          gateParts("code");
+          setText(q(dlg, "[data-ac-gate-sent]"), info.masked ? (info.sent === false ? "A code was just sent to " + info.masked + "." : "We sent a code to " + info.masked + ".") : "");
+          var first = boxesOf(dlg, "gate")[0]; if (first) first.focus();
+        } else if (name === "new") {
+          var title = q(pane("new"), "h1");
+          setText(title, mode === "verify" ? dlg.getAttribute("data-title-verify") : dlg.getAttribute("data-title"));
+          dlg.setAttribute("aria-label", title.textContent);
+          var input = q(dlg, "[data-ac-value]"); if (input) input.focus();
+        } else if (name === "verify") {
+          setText(q(dlg, "[data-ac-verify-msg]"), info.masked ? "Enter the 6-digit code sent to " + info.masked + "." : "Enter the 6-digit code we sent you.");
+          boxesOf(dlg, "verify").forEach(function (b) { b.value = ""; });
+          var v = boxesOf(dlg, "verify")[0]; if (v) v.focus();
+        }
+      },
+      error: function (name, message, field) {
+        if (name === "gate" && !q(dlg, "[data-ac-loading]").hidden) gateParts("code"); // the first send failed: Resend code is the way on
+        say(name, message);
+        if (field === "code" || name === "verify" || name === "gate") markBoxes(name, field === "code");
+        if (field === "value") { var i = q(dlg, "[data-ac-value]"); if (i) { i.classList.add("bad"); i.setAttribute("aria-invalid", "true"); i.setAttribute("aria-describedby", "ac-c-" + kind + "-value-msg"); i.focus(); } }
+      },
+      clearBoxes: function (name) { boxesOf(dlg, name).forEach(function (b) { b.value = ""; }); var f = boxesOf(dlg, name)[0]; if (f) f.focus(); },
+      timer: function (name, left) {
+        var btn = q(dlg, '[data-ac-resend="' + name + '"]'), t = q(dlg, '[data-ac-resend-timer="' + name + '"]');
+        if (btn) btn.disabled = left > 0;
+        setText(t, left > 0 ? "(" + Core.clock(left) + ")" : "");
+      },
+      busy: function (name, on) {
+        var b = primary(name);
+        if (on) { say(name, ""); markBoxes(name, false); var i = q(dlg, "[data-ac-value]"); if (i && name === "new") { i.classList.remove("bad"); i.removeAttribute("aria-invalid"); } }
+        if (b) { if (on) b.setAttribute("aria-busy", "true"); else b.removeAttribute("aria-busy"); }
+      },
+      toast: function (text) { dlg.close(); toast(text); },
+      reload: function () { window.location.reload(); },
+      signedOut: function (to) { window.location.assign(to || "/"); }
+    };
+  }
+
+  function openContact(kind, mode) {
+    var dlg = dialogOf("contact-" + kind);
+    if (!dlg || !Core) return;
+    if (contactState) contactState.flow.stop();
+    var flow = Core.createFlow({
+      kind: kind, hadValue: dlg.getAttribute("data-had-value") === "1",
+      post: function (step, data) { var body = { kind: kind, step: step }; for (var k in data) body[k] = data[k]; return fetchJson(CONTACT_URL, body); },
+      ui: makeUi(dlg, kind, mode)
+    });
+    contactState = { dlg: dlg, flow: flow };
+    qa(dlg, "input").forEach(function (i) { if (i.type !== "hidden") i.value = ""; });
+    qa(dlg, "[data-ac-error]").forEach(function (e) { e.hidden = true; e.textContent = ""; });
+    if (dlg.open) dlg.close();
+    dlg.showModal();
+    flow.start();
+  }
+
+  qa(document, "dialog[data-ac-contact-dlg]").forEach(function (dlg) {
+    var kind = dlg.getAttribute("data-ac-contact-dlg");
+    function flow() { return contactState && contactState.dlg === dlg ? contactState.flow : null; }
+    wireBoxes(dlg, "gate", function () { if (flow()) flow().gateContinue(valueOf(dlg, "gate")); });
+    wireBoxes(dlg, "verify", function () { if (flow()) flow().verifyNew(valueOf(dlg, "verify")); });
+    q(dlg, "[data-ac-gate-continue]").addEventListener("click", function () { if (flow()) flow().gateContinue(valueOf(dlg, "gate")); });
+    q(dlg, "[data-ac-send]").addEventListener("click", function () { if (flow()) flow().sendNew(q(dlg, "[data-ac-value]").value); });
+    q(dlg, "[data-ac-value]").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); if (flow()) flow().sendNew(e.target.value); } });
+    q(dlg, "[data-ac-verify]").addEventListener("click", function () { if (flow()) flow().verifyNew(valueOf(dlg, "verify")); });
+    q(dlg, '[data-ac-resend="gate"]').addEventListener("click", function () { if (flow()) flow().gateResend(); });
+    q(dlg, '[data-ac-resend="verify"]').addEventListener("click", function () { if (flow()) flow().resendNew(); });
+    dlg.addEventListener("cancel", function (e) { if (dlg.hasAttribute("data-ac-saving")) e.preventDefault(); }); // Esc waits for the save
+    dlg.addEventListener("close", function () { if (flow()) { flow().stop(); contactState = null; } dlg.removeAttribute("data-ac-saving"); });
+    void kind;
+  });
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest ? e.target.closest("[data-ac-contact]") : null;
+    if (!t) return;
+    e.preventDefault();
+    openContact(t.getAttribute("data-ac-contact"), t.getAttribute("data-ac-mode") || "");
+  });
+
+  /* ---- Legal & Agreements: a row's own Accept flips it in place ---- */
+  document.querySelectorAll("form[data-ac-accept]").forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var li = form.closest("[data-ac-lg]"), msg = document.querySelector("[data-ac-lg-err]"), btn = form.querySelector("[data-ac-busy]");
+      if (msg) { msg.hidden = true; msg.textContent = ""; }
+      if (btn) btn.setAttribute("aria-busy", "true");
+      fetchJson(form.getAttribute("action"), { document: form.elements.document.value, version: form.elements.version.value }).then(function (r) {
+        if (r.body && r.body.ok) {
+          var chip = document.createElement("span");
+          chip.className = "badge ok"; chip.textContent = "Accepted";
+          form.parentNode.replaceChild(chip, form);
+          var link = li && li.querySelector("[data-ac-lg-link]"); if (link) link.textContent = "View";
+          if (!document.querySelector("form[data-ac-accept]")) setTimeout(function () { window.location.reload(); }, 700); // the last one: the setup progress catches up
+          return;
+        }
+        if (r.status === 409 || (r.body && r.body.stale)) { window.location.reload(); return; } // a newer version: the card is read again
+        if (r.body && r.body.signed_out) { window.location.assign(r.body.redirect || "/"); return; }
+        if (btn) btn.removeAttribute("aria-busy");
+        if (msg) { msg.textContent = (r.body && r.body.message) || "We could not record that. Please try again."; msg.hidden = false; }
+      }, function () {
+        if (btn) btn.removeAttribute("aria-busy");
+        if (msg) { msg.textContent = "We could not record that. Please try again."; msg.hidden = false; }
+      });
     });
   });
 

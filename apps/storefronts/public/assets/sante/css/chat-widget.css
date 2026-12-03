@@ -43,6 +43,14 @@ html[data-theme="dark"] .sw-launcher { background: #00703A; border: 2px solid #F
   body.sw-on:has(.pp-co-totalbar) .sw-launcher { bottom: 84px; }
 }
 
+/* The Upgrade Sale page's phone sticky bar (.us-sticky, upgrade-sale.css) shows below 768px (47.99rem), over the whole width where the launcher is
+   the pill (641 to 767 px) as well as the round icon (640 px and under). The bar is 64px tall (0.6rem padding twice, the 44px button, a 1px top
+   border) plus the home-indicator inset, so the launcher rides 16px above it. When the bar hides (.is-hidden) the rule stops matching and the
+   launcher returns to its own bottom. */
+@media (max-width: 47.99rem) {
+  body.sw-on:has(.us-sticky:not(.is-hidden)) .sw-launcher { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+}
+
 /* panel: a floating card on a computer, a full-screen sheet on a phone */
 .sw-panel { position: fixed; right: 20px; bottom: 20px; z-index: 900; display: flex; flex-direction: column; width: 380px; max-height: min(660px, calc(100vh - 40px)); background: var(--sw-surface); color: var(--sw-text); border: 1px solid var(--sw-border); border-radius: 16px; box-shadow: 0 16px 48px rgba(0,0,0,.3); overflow: hidden; font-family: var(--font, system-ui, sans-serif); line-height: 1.4; }
 .sw-panel *, .sw-panel *::before, .sw-panel *::after { box-sizing: border-box; }

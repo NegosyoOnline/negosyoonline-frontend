@@ -229,11 +229,12 @@
     return add(c, add(h("div", "po-actions"), btn("Open", "no-btn-ghost", function () { openProof(id); }), btn("Download", "no-btn-ghost", function () { downloadProof(id); })));
   }
   function isXen(o) { return !!o && o.method === "xendit"; }
-  function payLabel(o) { return isXen(o) ? "Card / GCash / Maya" : "Bank transfer"; }
-  function payTitle(o) { return typeof o.payment_method_label === "string" && o.payment_method_label ? o.payment_method_label : ""; }
+  function chan(o) { return o && typeof o.payment_channel_label === "string" ? o.payment_channel_label : ""; } /* card or e-wallet, from the API (may be empty) */
+  function payLabel(o) { return isXen(o) ? chan(o) || "Card / GCash / Maya" : "Bank transfer"; }
+  function payTitle(o) { return chan(o) || (typeof o.payment_method_label === "string" && o.payment_method_label ? o.payment_method_label : ""); }
   /* Xendit orders: the Payment card stands where the proof card is (there is no proof to review). */
   function paymentCard(d, o) {
-    var st = d.payment_status || o.payment_status, label = st === "verified" ? "Paid" : "", rows = [["Method", payTitle(d) || payTitle(o) || "Credit / Debit Card / GCash / Maya"], ["Status", label]];
+    var st = d.payment_status || o.payment_status, label = st === "verified" ? "Paid" : "", rows = [["Paid with", chan(d) || chan(o) || payTitle(d) || payTitle(o) || "Credit / Debit Card / GCash / Maya"], ["Status", label]];
     if (d.paid_at) rows.push(["Paid at", when(d.paid_at)]);
     return add(card("Payment"), facts(rows));
   }

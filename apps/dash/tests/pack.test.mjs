@@ -815,8 +815,21 @@ test("a Xendit order's detail shows a Payment card, not the proof text; direct o
   await openRow(x, "SMP00060");
   assert.ok(!x.body.textContent.includes("No proof has been sent."));
   assert.equal(cardOf(x, "Payment proof"), undefined);
-  assert.equal(cardOf(x, "Payment").textContent, "PaymentMethodCredit / Debit Card / GCash / MayaStatusPaidPaid at12 Nov 2026, 10:00 AM");
+  assert.equal(cardOf(x, "Payment").textContent, "PaymentPaid withCredit / Debit Card / GCash / MayaStatusPaidPaid at12 Nov 2026, 10:00 AM");
   const dir = boot({ rows: [ROWS[2]], detail: { ord_37: { ...ROWS[2], price_centavos: 148800, submissions: [], events: [], delivery_address: {} } } });
   await openRow(dir, "SMP00037");
   assert.ok(dir.body.textContent.includes("No proof has been sent."));
+});
+
+test("a paid Xendit order says card or e-wallet: in the column, its title and the Payment card's Paid with", async () => {
+  const cases = [["Credit / Debit Card", "Credit / Debit Card"], ["E-Wallet · GCash", "E-Wallet · GCash"], ["Card / E-wallet (not recorded)", "Card / E-wallet (not recorded)"], ["", "Card / GCash / Maya"]];
+  for (const [label, shown] of cases) {
+    const r = xrow({ payment_status: "verified", payment_channel_label: label });
+    const d = boot({ rows: [r], detail: { ord_60: { ...r, events: [], delivery_address: {}, paid_at: "2026-11-12T02:00:00+00:00" } } });
+    await openRow(d, "SMP00060");
+    const cell = d.cls(d.cls(d.body, "mc-rowwrap")[0], "c-pay")[0];
+    assert.equal(cell.textContent, shown);
+    assert.equal(cell.getAttribute("title"), label || "Credit / Debit Card / GCash / Maya");
+    assert.ok(cardOf(d, "Payment").textContent.startsWith("PaymentPaid with" + (label || "Credit / Debit Card / GCash / Maya") + "StatusPaid"));
+  }
 });

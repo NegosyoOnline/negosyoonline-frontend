@@ -277,7 +277,7 @@ export type Member = {
   /** Absent in an older API answer: read it with membershipType(). */
   membership_type?: MembershipType;
   /** Absent in an older API answer: read it with canSmsMarketing(). */
-  capabilities?: { sms_marketing?: boolean };
+  capabilities?: { sms_marketing?: boolean; store_owner?: boolean };
 };
 
 export type MembershipType = "member" | "distributor";
@@ -290,6 +290,11 @@ export function membershipType(member: Pick<Member, "membership_type"> | null | 
 /** Whether the member may use SMS Marketing; false unless the backend says so. The backend enforces it too. */
 export function canSmsMarketing(member: Pick<Member, "capabilities"> | null | undefined): boolean {
   return member?.capabilities?.sms_marketing === true;
+}
+
+/** Whether this member is the owner of the store they are on (a verified owner link, S0 of the sales menus); false unless the backend says so. The backend enforces it too. */
+export function isStoreOwner(member: Pick<Member, "capabilities"> | null | undefined): boolean {
+  return member?.capabilities?.store_owner === true;
 }
 
 export type SignInAnswer = { step: string; message: string; offer_email: boolean };
@@ -309,7 +314,9 @@ export function isMember(value: unknown): value is Member {
   if (!record(value) || !has(value, ["id", "full_name", "email", "mobile"], ["email_verified", "mobile_verified"])) return false;
   /* The two newer keys may be absent (an older backend); a key of the wrong type is a wrong shape. */
   if ("membership_type" in value && typeof value.membership_type !== "string") return false;
-  if ("capabilities" in value && !(record(value.capabilities) && (!("sms_marketing" in value.capabilities) || typeof value.capabilities.sms_marketing === "boolean"))) return false;
+  if ("capabilities" in value && !(record(value.capabilities)
+    && (!("sms_marketing" in value.capabilities) || typeof value.capabilities.sms_marketing === "boolean")
+    && (!("store_owner" in value.capabilities) || typeof value.capabilities.store_owner === "boolean"))) return false;
   return true;
 }
 
@@ -468,6 +475,11 @@ export async function memberClaimAvailable(args: { host: string; visitor_ip: str
 /** The member of this session. A refusal with status 401 means not signed in. */
 export function memberMe(args: { host: string; token: string }, c: Calls) {
   return memberPost("me", args, (body) => (record(body) && isMember(body.member) ? { member: body.member } : null), c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
+}
+
+/** The owner check (S0 of the sales menus): 200 {ok: true} only for the owner of this host's site; every other answer is the same 404 ("unavailable"). */
+export function memberOwnerPing(args: { host: string; token: string }, c: Calls) {
+  return memberPost("owner/ping", args, (body) => (record(body) && body.ok === true ? {} : null), c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
 }
 
 export function memberSignOut(args: { host: string; token: string }, c: Calls) {

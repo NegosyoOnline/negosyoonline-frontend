@@ -26,7 +26,7 @@ async function gate(d: Dash): Promise<{ response: Response } | { name: string }>
 export async function smsPage(d: Dash, tab: SmsTab): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
-  return htmlResponse(memberDocument(chrome(d.site, d.now), {
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: SMS_TITLES[tab], member: g.name, current: "sms", content: smsContent(tab), scripts: SMS_SCRIPTS, styles: SMS_STYLES,
   }));
 }
@@ -35,7 +35,7 @@ export async function smsPage(d: Dash, tab: SmsTab): Promise<Response> {
 export async function contactsPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
-  return htmlResponse(memberDocument(chrome(d.site, d.now), {
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Contacts", member: g.name, current: "sms", content: contactsContent(), scripts: CONTACTS_SCRIPTS, styles: SMS_STYLES,
   }));
 }

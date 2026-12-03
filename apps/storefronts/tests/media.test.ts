@@ -441,8 +441,9 @@ test("text sizes match the owner dashboard (apps/dash dash.css): body 16, labels
   assert.match(media, /@media \(min-width: 900px\) \{ \.ml-head h1, \.ml-head h2 \{ font-size: 34px;/);
   // The shared member sheets have no text under 14px (the bell count, avatar and progress ring inside fixed circles excepted).
   const bar = read("pack-member-bar.css");
-  const small = [...bar.matchAll(/^(.*?)(?:font-size: *|font: *\d+ )(\d+(?:\.\d+)?)px/gm)].filter((m) => Number(m[2]) < 14 && !/pdn-badge|pdn-avatar|tr-ring|tr-cal/.test(m[1]));
+  const small = [...bar.matchAll(/^(.*?)(?:font-size: *|font: *\d+ )(\d+(?:\.\d+)?)px/gm)].filter((m) => Number(m[2]) < 14 && !/pdn-badge|pdn-avatar|tr-ring|tr-cal|mbn-five/.test(m[1]));
   assert.deepEqual(small.map((m) => m[0].slice(0, 60)), []);
+  assert.match(bar, /@media \(max-width: 340px\) \{ \.mbn\.mbn-five \.mbn-list \.mbn-label \{ font-size: 13px;/); // the owner's five-item bar at 320px: the one allowed exception
   // pack-dashboard.css is a byte-for-byte TWCinc original: its text under 14px is raised by selector in the member-only sheet.
   const dash = read("pack-dashboard.css");
   const override = /\n([^{}]*)\{ font-size: 14px; \}\n$/.exec(bar)?.[1] ?? "";

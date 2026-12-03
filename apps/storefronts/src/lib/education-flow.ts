@@ -22,7 +22,7 @@ async function gate(d: Dash): Promise<{ name: string } | { response: Response }>
 }
 
 function document(d: Dash, name: string, title: string, content: Markup): Response {
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title, member: name, current: "products", content, scripts: [], styles: STYLES }));
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "products", content, scripts: [], styles: STYLES }));
 }
 
 function ended(d: Dash, r: Exclude<PackResult<unknown>, { state: "ok" }>): Response {

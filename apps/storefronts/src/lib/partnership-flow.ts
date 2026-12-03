@@ -81,7 +81,7 @@ export async function partnershipPage(d: Dash): Promise<Response> {
     ? { state: "ok", total: total.count, f: library.f, list: library.list, items: library.list.items }
     : { state: "failed" };
   const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member) });
-  return htmlResponse(memberDocument(chrome(d.site, d.now), {
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: SCRIPTS, styles: STYLES,
   }));
 }

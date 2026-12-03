@@ -2,8 +2,7 @@
    screens ported from apps/dash: Bulk SMS (store-sms-bulk.js, from inbox-bulk.js) and Schedule SMS (store-sms-schedule.js, from inbox-schedule.js). The shell does what the
    dash Inbox's SMS Marketing page did around them (inbox.js: the tabs, the panes, the probe of GET inquiries/sms/bulk/status/, the helpers the screens ask of it: h, add,
    clear, btn, busy, icon, combo, newKey, say, gone), asking window.NOOwner (owner-dash.js) instead of the dash's helper object, so every call goes to this storefront's own
-   proxy /dashboard/store/api/ and never to Django. Texts and the SMS Gateway: the sender is set up on the dash (SMS Settings), so the page links there (ui.gateway, from the
-   page's data-gateway). Only the two screens are here: the text conversations, "Send New SMS" and the SMS on/off card stay where they are. The house dropdown is the dash's
+   proxy /dashboard/store/api/ and never to Django. Texts and the SMS Gateway: the sender is set up on the dash (SMS Settings); this page links nowhere. Only the two screens are here: the text conversations, "Send New SMS" and the SMS on/off card stay where they are. The house dropdown is the dash's
    combo(); focus is the light blue (--link), never gold. Plain ES5. Every word that came from the API reaches the page through textContent only. */
 (function () {
   var D = window.NOOwner;
@@ -154,21 +153,11 @@
 
   function normTab(tab) { return tab === "schedule" ? "schedule" : "bulk"; }
   function tabPath(tab) { return PATH + (tab === "schedule" ? "?tab=schedule" : ""); }
-  /* The dash's SMS Settings address from the page (https only); "" when the page has none. */
-  function gatewayOf() {
-    var v = byId("view-inbox"), u = v ? v.getAttribute("data-gateway") : "";
-    return typeof u === "string" && /^https:\/\/[A-Za-z0-9.-]{3,253}(:[0-9]{1,5})?\/[A-Za-z0-9\/_-]*$/.test(u) ? u : "";
-  }
   function stateBox(title, text, err) {
     var box = h("div", "ib-state" + (err ? " ib-err" : "")); if (err) box.setAttribute("role", "alert");
     var tile = h("span", err ? "ib-tile ib-tile-err" : "icon-tile ib-tile"); tile.setAttribute("aria-hidden", "true"); tile.appendChild(icon(err ? ICON.warn : ICON.sms));
     add(box, tile, h("h2", "", title), h("p", "", text));
     return box;
-  }
-  function gatewayLink() {
-    var g = gatewayOf(); if (!g) return null;
-    var a = h("a", "no-btn no-btn-ghost", "SMS Gateway settings"); a.setAttribute("href", g); a.setAttribute("id", "ss-gateway"); a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener");
-    return a;
   }
   function stopScreens() {
     if (!S) return;
@@ -176,7 +165,7 @@
     if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
   }
   function ui(host) {
-    return { D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, icon: icon, combo: combo, newKey: newKey, site: SITE, say: say, gateway: gatewayOf(), schedulePath: tabPath("schedule"),
+    return { D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, icon: icon, combo: combo, newKey: newKey, site: SITE, say: say, schedulePath: tabPath("schedule"),
       gone: function () { if (S) { stopScreens(); S.off = true; draw(); } } };
   }
   function mount() {
@@ -228,7 +217,6 @@
     if (S.state === "loading") { wrap.appendChild(h("p", "sms-boot", "Loading…")); return; }
     if (S.off) {
       var one = h("section", "ib-pane"); one.appendChild(stateBox("Store SMS is not available yet", "It is not open for this store right now. Nothing is wrong with your account.", false));
-      var gl = gatewayLink(); if (gl) { var ac = h("div", "ib-actions"); ac.appendChild(gl); one.appendChild(ac); }
       wrap.appendChild(one); return;
     }
     if (S.state === "down") {
@@ -237,8 +225,6 @@
     }
     var th = h("div", "ib-tabs-host"); th.setAttribute("id", "ib-tabs-host");
     var row = h("div", "ib-toprow"); row.appendChild(tabBar()); th.appendChild(row);
-    var g = gatewayLink();
-    if (g) { var gw = h("p", "ss-gw", "Texts go out from your own phone. Set it up in "); gw.appendChild(g); th.appendChild(gw); g.className = "ss-gw-link"; g.textContent = "SMS Gateway settings"; gw.appendChild(document.createTextNode(".")); }
     add(wrap, th, pane("Bulk SMS", "ib-bulkpane", "ib-bulkpane"), pane("Schedule SMS", "ib-bulkpane ib-schedpane", "ib-schedpane"));
     paintTabs(); mount();
   }

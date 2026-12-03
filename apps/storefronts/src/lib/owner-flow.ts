@@ -5,7 +5,6 @@
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { isStoreOwner, memberOwnerPing } from "./django.ts";
-import { dashSettingsUrl } from "./env.ts";
 import { memberOwner, ownerQuery, planOf } from "./member-owner.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
@@ -41,12 +40,12 @@ export async function storeInboxPage(d: Dash): Promise<Response> {
   }));
 }
 
-/** GET /dashboard/partnership/store-sms/: the owner's Store SMS (Bulk SMS, Schedule SMS), a tab of the Partnership page; the screens are drawn by the ported scripts. The page links to the dash's SMS Settings. */
+/** GET /dashboard/partnership/store-sms/: the owner's Store SMS (Bulk SMS, Schedule SMS), a tab of the Partnership page; the screens are drawn by the ported scripts. */
 export async function storeSmsPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Store SMS", member: g.name, current: "partnership", content: storeSmsContent(dashSettingsUrl("sms/settings/")), scripts: SMS_SCRIPTS, styles: SMS_STYLES,
+    title: "Store SMS", member: g.name, current: "partnership", content: storeSmsContent(), scripts: SMS_SCRIPTS, styles: SMS_STYLES,
   }));
 }
 

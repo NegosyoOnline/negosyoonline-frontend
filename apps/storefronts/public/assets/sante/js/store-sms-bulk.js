@@ -1,7 +1,7 @@
 /* store-sms-bulk.js: the Bulk SMS tab of the store owner's Store SMS page in the Santé Dashboard (ClickUp z8uq9mpued, S4 of the sales menus). Ported from apps/dash
    inbox-bulk.js ("Text many members", ClickUp z8uq9mbreu), unchanged except for what the member dashboard needs: it asks window.NOOwner (owner-dash.js), so every call
    goes to this storefront's own proxy /dashboard/store/api/ and never to Django; the plain-SMS check is kept in this file (the dash has it in inbox-sms.js); the "Open SMS
-   Settings" link goes to the dash's SMS Settings (the sender is set up there), when the page knows its address (ui.gateway). Words and rules are the dash's.
+   Settings" link is dropped (the sender is set up on the dash; this page links nowhere). Words and rules are the dash's.
    Original header: "Text many members" (store bulk SMS, ClickUp z8uq9mbreu).
    Exposes window.NOStoreSmsBulk { probe(D, site), screen(host, ui), util }. Routes (apps/inquiries store_bulk.py, contract
    store-bulk-sms-be-api-2026-11-23), all under /sites/{id}/inquiries/sms/bulk/: GET status/, POST audience/ {audience}, POST preview/ {text},
@@ -465,7 +465,6 @@
       var blocked = blockedText(s);
       if (blocked) {
         body.appendChild(note(blocked, true));
-        if (s.blocked === "no_line" && ui.gateway) { var l = h("a", "no-btn no-btn-ghost", "Open SMS Settings"); l.setAttribute("href", ui.gateway); l.setAttribute("target", "_blank"); l.setAttribute("rel", "noopener"); l.setAttribute("id", "ib-bk-gw"); body.appendChild(l); }
       }
       if (running) { body.appendChild(progressCard(s.active_batch)); body.appendChild(costLine(s)); }
       /* the History card; its Send Bulk SMS button is hidden while a batch is sending (and while the line is blocked) */
@@ -535,7 +534,6 @@
       var blocked = blockedText(s);
       if (blocked) {
         main.appendChild(note(blocked, true));
-        if (s.blocked === "no_line" && ui.gateway) { var l = h("a", "no-btn no-btn-ghost", "Open SMS Settings"); l.setAttribute("href", ui.gateway); l.setAttribute("target", "_blank"); l.setAttribute("rel", "noopener"); l.setAttribute("id", "ib-bk-gw"); main.appendChild(l); }
         main.appendChild(ui.btn("Back to history", "ghost", function () { closeForm(); }));
         cols.appendChild(main); body.appendChild(cols); return;
       }

@@ -10,7 +10,6 @@ import vm from "node:vm";
 import { createRequire } from "node:module";
 import nextConfig from "../next.config.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
-import { dashSettingsUrl } from "../src/lib/env.ts";
 import { ownerApi, storeContactsPage, storeInboxPage, storeSmsPage } from "../src/lib/owner-flow.ts";
 import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
 import { SMS_SCRIPTS, SMS_STYLES } from "../src/views/sante/owner.ts";
@@ -174,20 +173,10 @@ test("the other Store pages show the Store SMS tab after Store Inbox, in the one
   }
 });
 
-test("the SMS Settings link of the page: the dash address from STOREFRONT_DASH_URL (https only), none when it is not set", async () => {
-  assert.equal(dashSettingsUrl("sms/settings/", { STOREFRONT_DASH_URL: "https://dash.example.com/" }), "https://dash.example.com/sms/settings/");
-  assert.equal(dashSettingsUrl("sms/settings/", { STOREFRONT_DASH_URL: "https://dash.example.com/anything?x=1" }), "https://dash.example.com/sms/settings/");
-  for (const bad of [undefined, "", "http://dash.example.com", "javascript:alert(1)", "dash.example.com", "https://a b.example"]) assert.equal(dashSettingsUrl("sms/settings/", { STOREFRONT_DASH_URL: bad }), "", String(bad));
-  assert.equal(dashSettingsUrl("sms/../x?", { STOREFRONT_DASH_URL: "https://dash.example.com" }), "");
-  const was = process.env.STOREFRONT_DASH_URL;
-  try {
-    process.env.STOREFRONT_DASH_URL = "https://dash.example.com";
-    assert.match(await (await storeSmsPage(dashOf(fake(OK()), "http://www.santetest.com/dashboard/partnership/store-sms/"))).text(), /id="view-inbox"[^>]*data-gateway="https:\/\/dash\.example\.com\/sms\/settings\/"/);
-    delete process.env.STOREFRONT_DASH_URL;
-    assert.match(await (await storeSmsPage(dashOf(fake(OK()), "http://www.santetest.com/dashboard/partnership/store-sms/"))).text(), /id="view-inbox"[^>]*data-gateway=""/);
-  } finally {
-    if (was === undefined) delete process.env.STOREFRONT_DASH_URL; else process.env.STOREFRONT_DASH_URL = was;
-  }
+test("the page has no link to the dash and no gateway env: no data-gateway, no STOREFRONT_DASH_URL anywhere in the source", async () => {
+  const page = await (await storeSmsPage(dashOf(fake(OK()), "http://www.santetest.com/dashboard/partnership/store-sms/"))).text();
+  assert.doesNotMatch(page, /data-gateway|SMS Gateway settings/);
+  for (const f of ["src/lib/env.ts", "src/lib/owner-flow.ts", "src/views/sante/owner.ts"]) assert.doesNotMatch(readFileSync(path.join(import.meta.dirname, "..", f), "utf8"), /STOREFRONT_DASH_URL|dashSettingsUrl/, f);
 });
 
 test("the Store SMS page is a 404 for a non-owner or a dead ping, and nothing owner-side is called for a non-owner", async () => {
@@ -253,10 +242,10 @@ type Node = { setAttribute(k: string, v: string): void; getAttribute(k: string):
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const settle = async () => { for (let i = 0; i < 10; i++) await tick(); };
 
-async function openPage({ status = 200, available = true, tab = "", gateway = "https://dash.example.com/sms/settings/", sends = [] as string[] } = {}) {
+async function openPage({ status = 200, available = true, tab = "", sends = [] as string[] } = {}) {
   const doc = makeDocument() as unknown as { body: Node; createElement(t: string): Node; getElementById(id: string): Node | null; hidden: boolean; querySelectorAll: () => unknown[]; querySelector: () => null };
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-sms"); doc.body.appendChild(app);
-  const section = doc.createElement("section"); section.setAttribute("id", "view-inbox"); section.setAttribute("data-gateway", gateway); app.appendChild(section);
+  const section = doc.createElement("section"); section.setAttribute("id", "view-inbox"); app.appendChild(section);
   for (const id of ["ib-root", "ib-live"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
   doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
   const calls: string[] = [];
@@ -286,17 +275,14 @@ async function openPage({ status = 200, available = true, tab = "", gateway = "h
   return { doc, calls, history, $, tabs, window, sends };
 }
 
-test("the page opens on Bulk SMS: the probe is the status through the proxy, then two tabs (Bulk SMS, Schedule SMS), the link to SMS Settings, no list or thread", async () => {
+test("the page opens on Bulk SMS: the probe is the status through the proxy, then two tabs (Bulk SMS, Schedule SMS), no link, no list or thread", async () => {
   const t = await openPage();
   assert.equal(t.calls[0], `GET /dashboard/store/api/${B}/status/`);
   assert.deepEqual(t.tabs().map((n) => n.textContent), ["Bulk SMS", "Schedule SMS"]);
   assert.deepEqual(t.tabs().map((n) => n.getAttribute("aria-selected")), ["true", "false"]);
   assert.equal(t.$("ib-bulkpane")!.hidden, false);
   assert.equal(t.$("ib-schedpane")!.hidden, true);
-  const gw = t.$("ib-root")!.all((n) => n.tagName === "A" && n.getAttribute("href") === "https://dash.example.com/sms/settings/");
-  assert.equal(gw.length >= 1, true);
-  assert.equal(gw[0].getAttribute("rel"), "noopener");
-  assert.match(t.$("ib-root")!.textContent, /Texts go out from your own phone\. Set it up in SMS Gateway settings\./);
+  assert.equal(t.$("ib-root")!.all((n) => n.tagName === "A").length, 0, "the page links nowhere");
   assert.match(t.$("ib-root")!.textContent, /Bulk SMS history/);
   for (const c of t.calls) assert.match(c, /^(GET|POST) \/dashboard\/store\/api\//, c);
   assert.ok(t.calls.every((c) => !/\/sites\/|api\.test/.test(c)));
@@ -325,13 +311,5 @@ test("a switch that is off (404) or a status that is not available: the page say
     assert.match(t.$("ib-root")!.textContent, /Nothing is wrong with your account/);
     assert.equal(t.tabs().length, 0);
     assert.equal(t.calls.length, 1, "only the probe");
-  }
-});
-
-test("no data-gateway (STOREFRONT_DASH_URL not set) or a value that is not https: no SMS Settings link, nothing else changes", async () => {
-  for (const gateway of ["", "http://dash.example.com/sms/settings/", "javascript:alert(1)", "https://dash.example.com/a b"]) {
-    const t = await openPage({ gateway });
-    assert.equal(t.$("ib-root")!.all((n) => n.tagName === "A").length, 0, gateway);
-    assert.deepEqual(t.tabs().map((n) => n.textContent), ["Bulk SMS", "Schedule SMS"]);
   }
 });

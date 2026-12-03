@@ -87,19 +87,19 @@ export function storeInboxContent(): Markup {
 
 /* Store SMS (ClickUp z8uq9mpued, S4 of the sales menus): a tab of the Partnership page at /dashboard/partnership/store-sms/, owner only. The Bulk SMS and Schedule SMS screens are
    drawn by public/assets/sante/js/store-sms.js with store-sms-bulk.js and store-sms-schedule.js (ported from apps/dash inbox-bulk.js and inbox-schedule.js), through the same
-   shim and proxy; the page has the dash's ids (view-inbox, ib-root, ib-live). `gateway` is the dash's SMS Settings address (https only, "" when not set): the sender is set up there. */
+   shim and proxy; the page has the dash's ids (view-inbox, ib-root, ib-live). The sender of the texts is set up on the dash (SMS Settings): this page has no link to it. */
 export const SMS_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-sms.css"];
 /** The load order matters: the shim first, the Bulk SMS helpers before the Schedule SMS screen that asks for them, both before the page shell, the boot script last. */
 export const SMS_SCRIPTS = ["js/owner-dash.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"];
 
-export function storeSmsContent(gateway: string): Markup {
+export function storeSmsContent(): Markup {
   return html`<div class="pd md-plain phq" data-md-page="store-sms">
   <div class="sec-tabs" aria-label="Partnership sections">
     ${storeTabs("sms")}
   </div>
 </div>
 <div class="sms-app so-sms" id="pp-dash-store-sms" data-owner-page="sms">
-<section class="view" id="view-inbox" aria-labelledby="h-inbox" data-gateway="${gateway}">
+<section class="view" id="view-inbox" aria-labelledby="h-inbox">
   <h1 class="bl-sr" id="h-inbox" tabindex="-1">Store SMS</h1>
   <div id="ib-root"><p class="sms-boot">Loading…</p></div>
   <div class="bl-sr" id="ib-live" aria-live="polite"></div>

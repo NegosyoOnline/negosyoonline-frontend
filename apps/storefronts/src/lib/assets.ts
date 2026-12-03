@@ -83,7 +83,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-recovery.js": "a0137e83", // ported from apps/dash member-recovery.js: help a member sign in, from an order (ClickUp z8uq9mptz0)
   "js/store-registrations.js": "13f8d58a", // ported from apps/dash registrations.js: Registrations (ClickUp z8uq9mptz0)
   "css/pack-store-prospects.css": "70c4bcbd", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
-  "js/store-prospects.js": "8ffc24e5", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
+  "js/store-prospects.js": "941f9ad0", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
   "js/store-prospects-boot.js": "30426bdc", // this storefront's own file: starts the Prospect List (ClickUp z8uq9mpu7g)
   "js/owner-dash.js": "ba19cf7b", // this storefront's own file: the NOOwner shim the owner screens call (ClickUp z8uq9mpr5g, S0 of the sales menus)
   "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload

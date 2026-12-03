@@ -108,6 +108,13 @@ test("the Store Prospect List page: the frame has the dash's ids, the store name
   assert.doesNotMatch(page, /<script>[^<]/);
   assert.doesNotMatch(page, /store-pack-orders\.js/); // this page loads nothing of the Orders screens
   assert.match(page, /<a [^>]*href="\/dashboard\/partnership\/"[^>]*aria-current="page"/);
+  // the Partnership tab strip: the member's own tabs link to the hub, "Store Prospect List" is the current tab
+  const strip = page.match(/<div class="sec-tabs" aria-label="Partnership sections">([^]*?)<\/div>/)?.[1] ?? "";
+  for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(strip, new RegExp(`<a class="sec-tab" href="/dashboard/partnership/#${key}">`), key);
+  assert.match(strip, new RegExp(`<a class="sec-tab active" href="${STORE_PROSPECTS_PATH}" aria-current="page">${STORE_PROSPECTS_LABEL}</a>`));
+  assert.equal((strip.match(/aria-current="page"/g) ?? []).length, 1);
+  assert.match(page, /pack-partnership\.css\?v=[0-9a-f]{8}/);
+  assert.ok(page.indexOf("pack-partnership.css") < page.indexOf("pack-store-prospects.css"));
 });
 
 test("the page is the neutral 404 for a member who is not the owner, and for an owner whose ping is not ok; signed out goes home", async () => {
@@ -149,6 +156,8 @@ test("the ported script and sheet: the shim only, the store's own Orders link, n
   assert.match(js, /var D = window\.NOOwner;/);
   assert.doesNotMatch(js, /NODash|apiBase|api\.negosyo|innerHTML|insertAdjacentHTML|document\.write|eval\(|<select|createElement\("select"\)|function probe|setNav\(/);
   assert.match(js, /\/pack\/journey\/prospects\//);
+  assert.match(js, /h\("h2", "jr-pr-title", "Store Prospect List"\)/); // the visible heading
+  assert.doesNotMatch(js, /"jr-pr-title", "Prospects"/);
   assert.match(js, /"\/dashboard\/store-orders\/\?order=" \+ encodeURIComponent\(id\)/);
   assert.doesNotMatch(js, /"\/orders\/\?order="/);
   assert.match(readFileSync(path.join(PUBLIC, "js", "store-prospects-boot.js"), "utf8"), /NOStoreProspects[^]*show\(\)/);

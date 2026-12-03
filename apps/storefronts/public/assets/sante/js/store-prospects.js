@@ -196,7 +196,7 @@
   /* ---------- the prospects card ---------- */
 
   function prospectsCard() {
-    var c = h("section", "jr-card jr-pr-card"), head = h("div", "jr-pr-head"), t = h("h2", "jr-pr-title", "Prospects"), tb = h("div", "jr-pr-tools"), main = h("div", "jr-pr-main"), txt = h("div", "jr-pr-headtxt");
+    var c = h("section", "jr-card jr-pr-card"), head = h("div", "jr-pr-head"), t = h("h2", "jr-pr-title", "Store Prospect List"), tb = h("div", "jr-pr-tools"), main = h("div", "jr-pr-main"), txt = h("div", "jr-pr-headtxt");
     c.setAttribute("aria-labelledby", "jr-h-prospects"); t.setAttribute("id", "jr-h-prospects");
     add(txt, t, h("p", "jr-pr-lead", "People who visited your Membership Pack page"));
     var lab = D.el("label", { "for": "jr-pr-q", "class": "jr-sr" }, "Search by name, order number, mobile or email");

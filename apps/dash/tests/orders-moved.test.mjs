@@ -134,3 +134,16 @@ test("wiring: both Orders menu links start hidden, the script loads before the O
   assert.match(dash, /NOOrdersMoved\.probe\(\)/);
   assert.match(HTML, /orders-moved\.js\?v=\w+/);
 });
+
+test("store_host (the custom domain) is used when the site has one; host is the fallback; the quick search drops Orders for a Santé site only", async () => {
+  const t = boot();
+  assert.equal(t.M.util.storeUrl({ ...site(A, "S"), store_host: "www.nenas.test" }, "pack"), "https://www.nenas.test/dashboard/store-orders/");
+  assert.equal(t.M.util.storeUrl({ ...site(A, "S"), store_host: "" }, "pack"), `https://${H(A)}.negosyotest.com/dashboard/store-orders/`);
+  assert.equal(t.M.ordersGone(), false);
+  await t.M.probe();
+  assert.equal(t.M.ordersGone(), true);
+  const plain = boot({ sites: [site(C, "Plain", "basic")] });
+  await plain.M.probe();
+  assert.equal(plain.M.ordersGone(), false);
+  assert.match(read("app.js"), /l\[2\] === "\/orders\/" && window\.NOOrdersMoved && window\.NOOrdersMoved\.ordersGone\(\)/);
+});

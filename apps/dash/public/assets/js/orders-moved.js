@@ -8,7 +8,7 @@
 (function () {
   var D = window.NODash;
   var LIFE = 30000; /* the sites are read again after this long */
-  var memo = null;
+  var memo = null, gone = false; /* gone: Orders are not a dash page for this Account (a Santé site), so the menu and the quick search leave it out */
 
   function str(v) { return typeof v === "string" ? v : ""; }
   function santeOf(list) { return (list || []).filter(function (s) { return s && s.template === "sante" && typeof s.id === "string"; }); }
@@ -28,7 +28,7 @@
   }
   /* https://<host>/dashboard/store-orders/ with the tab and the order the old address carried; "" when the store has no address yet. */
   function storeUrl(site, kind) {
-    var host = str(site && site.host);
+    var host = str(site && site.store_host) || str(site && site.host); /* store_host: the custom domain when the site has one, else the managed host */
     if (!/^[a-z0-9.-]{3,253}$/.test(host)) return "";
     var parts = [], m = /[?&]order=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(location.search || "");
     if (kind === "product") parts.push("tab=product");
@@ -81,11 +81,13 @@
   /* The Orders menu is for an Account with sites and none of them a Santé site (the launch scope has no such site); everyone else has it in the Santé Dashboard. */
   function probe() {
     return sites().then(function (r) {
+      gone = !!(r.ok && santeOf(r.sites).length);
       if (!r.ok || !r.sites.length || santeOf(r.sites).length) return;
       Array.prototype.forEach.call(document.querySelectorAll("[data-orders-nav]"), function (n) { n.hidden = false; });
     });
   }
-  function reset() { memo = null; }
+  function reset() { memo = null; gone = false; }
+  function ordersGone() { return gone; }
 
-  window.NOOrdersMoved = { take: take, link: link, probe: probe, reset: reset, util: { storeUrl: storeUrl, pick: pick, santeOf: santeOf } };
+  window.NOOrdersMoved = { take: take, link: link, probe: probe, reset: reset, ordersGone: ordersGone, util: { storeUrl: storeUrl, pick: pick, santeOf: santeOf } };
 })();

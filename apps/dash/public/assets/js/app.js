@@ -295,6 +295,7 @@
         list.textContent = "";
         rows = [];
         QUICK_LINKS.forEach(function (l) {
+          if (l[2] === "/orders/" && window.NOOrdersMoved && window.NOOrdersMoved.ordersGone()) return; /* Orders moved to the store dashboard (z8uq9mptz0) */
           var hay = (l[0] + " " + l[1]).toLowerCase();
           if (!q.every(function (t) { return hay.indexOf(t) >= 0; })) return;
           var a = el("a", { "class": "qs-row", href: l[2], role: "option", id: list.id + "-" + rows.length });

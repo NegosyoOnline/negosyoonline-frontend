@@ -13,6 +13,7 @@ import type { MediaAsset, MediaList } from "../../lib/media-api.ts";
 import { dateText, mediaLibrary, type Filters } from "./media.ts";
 import { ACADEMY_PATH, courseHref, lessonHref } from "./training.ts";
 import { safeImage } from "./shop-shell.ts";
+import { STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH } from "./owner.ts";
 
 export const PARTNERSHIP_PATH = "/dashboard/partnership/";
 export { ACADEMY_PATH };
@@ -194,7 +195,7 @@ function settingsSection(hub: Hub): Markup {
   </section></div>`;
 }
 
-export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean };
+export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; /** the verified store owner: adds the Store Prospect List tab (ClickUp z8uq9mpu7g, S5) */ storeProspects?: boolean };
 
 /** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing tab. `rank` is the member's rank slug (anything else is no rank). */
 export function partnershipContent(v: PartnershipInput): Markup {
@@ -207,6 +208,7 @@ export function partnershipContent(v: PartnershipInput): Markup {
   <div class="sec-tabs" role="tablist" aria-label="Partnership sections" data-phq-tabs>
     ${tab("prospects", I.target, "Prospects", v.hub.prospects.length, true)}${tab("team", I.users, "My Team", v.hub.team.length)}${tab("academy", I.cap, "Academy", `${n.done}/${n.total}`)}${tab("media", I.photo, "Media Library", mediaCount)}${tab("settings", I.sliders, "Settings", null)}
     ${v.sms ? html`<a class="sec-tab sec-tab-link" href="${SMS_PATH}" data-phq="sms-tab">${SVG(I.chat, 15)} SMS Marketing</a>` : ""}
+    ${v.storeProspects ? html`<a class="sec-tab sec-tab-link" href="${STORE_PROSPECTS_PATH}" data-phq="store-prospects-tab">${SVG(I.target, 15)} ${STORE_PROSPECTS_LABEL}</a>` : ""}
   </div>
   ${prospectsSection(v.hub)}${teamSection(v.hub)}${academySection(v.academy)}${mediaSection(v.media)}${settingsSection(v.hub)}
   <div class="phq-toast" id="phq-toast" role="status" aria-live="polite"><span id="phq-toast-msg"></span></div>

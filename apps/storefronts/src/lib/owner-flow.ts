@@ -8,7 +8,7 @@ import { isStoreOwner, memberOwnerPing } from "./django.ts";
 import { memberOwner, ownerQuery, planOf } from "./member-owner.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { OWNER_SCRIPTS, OWNER_STYLES, storeOrdersContent } from "../views/sante/owner.ts";
+import { OWNER_SCRIPTS, OWNER_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, STORE_PROSPECTS_LABEL, storeOrdersContent, storeProspectsContent } from "../views/sante/owner.ts";
 
 /** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
 async function gate(d: Dash): Promise<{ response: Response } | { name: string }> {
@@ -28,6 +28,15 @@ export async function storeOrdersPage(d: Dash): Promise<Response> {
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Orders", member: g.name, current: "store-orders", content: storeOrdersContent(), scripts: OWNER_SCRIPTS, styles: OWNER_STYLES,
+  }));
+}
+
+/** GET /dashboard/partnership/store-prospects/: the owner's Prospect List (ClickUp z8uq9mpu7g, S5); the list is drawn by the ported script. Same gate as Orders. */
+export async function storeProspectsPage(d: Dash): Promise<Response> {
+  const g = await gate(d);
+  if ("response" in g) return g.response;
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+    title: STORE_PROSPECTS_LABEL, member: g.name, current: "partnership", content: storeProspectsContent(d.site.display_name), scripts: PROSPECTS_SCRIPTS, styles: PROSPECTS_STYLES,
   }));
 }
 

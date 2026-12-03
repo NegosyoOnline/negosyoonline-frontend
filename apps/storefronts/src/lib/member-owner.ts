@@ -24,7 +24,7 @@ export function ownerQuery(search: URLSearchParams): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of search) {
     if (Object.keys(out).length >= 6) break;
-    if (/^[a-z_]{1,32}$/.test(key) && value.length <= (key === "ids" ? 14000 : 80)) out[key] = value;
+    if (/^[a-z_]{1,32}$/.test(key) && value.length <= (key === "ids" ? 14000 : key === "q" ? 120 : 80)) out[key] = value;
   }
   return out;
 }
@@ -65,7 +65,19 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (GET && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery`);
   if (POST && m(`members/${ID}/recovery/check`)) return to(rest, b);
   if (POST && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery/save`, b);
+  // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
+  if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
+  if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});
   return null;
+}
+
+/** The Prospect List's filters: a stage (a code), a search text and a page number; anything that does not fit is left out, never sent. */
+function prospectFilters(query: Record<string, string>): Obj {
+  const out: Obj = {};
+  if (query.stage !== undefined && FILTER.test(query.stage)) out.stage = query.stage;
+  if (query.q !== undefined && query.q.trim() !== "") out.q = query.q.trim();
+  if (query.page !== undefined && /^[0-9]{1,6}$/.test(query.page)) out.page = Number(query.page);
+  return out;
 }
 
 /** The statuses Django may answer that the page scripts understand; the body is passed on. Anything else is "failed". */

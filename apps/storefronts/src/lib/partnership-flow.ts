@@ -14,6 +14,7 @@ import { NO_FILTERS, hasFilter } from "../views/sante/media.ts";
 import { EMPTY_HUB, referralLink, type Hub } from "../views/sante/partnership-config.ts";
 import { servedHost } from "./seo.ts";
 import { cleanHost } from "./host.ts";
+import { isStoreOwner } from "./django.ts";
 import { memberPartnership } from "./partnership-api.ts";
 import { partnershipContent, type AcademyCourse, type AcademyData, type MediaData } from "../views/sante/partnership.ts";
 import { resumeLesson } from "../views/sante/training.ts";
@@ -80,7 +81,7 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   const mediaData: MediaData = library.list && total.state === "ok"
     ? { state: "ok", total: total.count, f: library.f, list: library.list, items: library.list.items }
     : { state: "failed" };
-  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member) });
+  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), storeProspects: isStoreOwner(s.member) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: SCRIPTS, styles: STYLES,
   }));

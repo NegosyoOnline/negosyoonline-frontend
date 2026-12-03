@@ -32,3 +32,22 @@ export function storeOrdersContent(): Markup {
 <noscript><p class="sms-boot">Orders need JavaScript. Please turn it on to use this page.</p></noscript>
 </div>`;
 }
+
+/* ---- S5: the store owner's Prospect List (ClickUp z8uq9mpu7g), /dashboard/partnership/store-prospects/ ---- */
+export const STORE_PROSPECTS_PATH = "/dashboard/partnership/store-prospects/";
+export const STORE_PROSPECTS_LABEL = "Store Prospect List";
+export const PROSPECTS_STYLES = ["css/pack-sms-base.css", "css/pack-store-prospects.css"];
+/** The shim first, then the list (ported from the dash journey.js), the start last. */
+export const PROSPECTS_SCRIPTS = ["js/owner-dash.js", "js/store-prospects.js", "js/store-prospects-boot.js"];
+
+/** The frame has the dash's own ids (view-journey, jr-root, jr-live); the list is drawn by js/store-prospects.js. `storeName` is the mail subject of the Email popup. */
+export function storeProspectsContent(storeName: string): Markup {
+  return html`<div class="sms-app jr-page" id="pp-dash-store-prospects" data-owner-page="prospects">
+<section class="view" id="view-journey" aria-labelledby="h-journey" data-md-page="store-prospects">
+  <h1 class="bl-sr" id="h-journey" tabindex="-1">${STORE_PROSPECTS_LABEL}</h1>
+  <div class="jr-root" id="jr-root" data-store-name="${storeName}" aria-busy="true"><p class="sms-boot">Loading…</p></div>
+  <div class="bl-sr" id="jr-live" aria-live="polite"></div>
+</section>
+<noscript><p class="sms-boot">The Prospect List needs JavaScript. Please turn it on to use this page.</p></noscript>
+</div>`;
+}

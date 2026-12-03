@@ -13,7 +13,7 @@ import type { AccountInfo, ChangeField, ChangeState, VerifyEmailState } from "..
 import { addressPicker, pickerData } from "./address-picker.ts";
 import { PANEL_CSS, TERMS_CSS } from "./pack-member.ts";
 import { AGREEMENT_PDF_PATH, termsDialog } from "./pack-terms.ts";
-import { SIGN_IN_PATH } from "./member.ts";
+import { SIGN_IN_PATH, initials } from "./member.ts";
 import { ZIP_PATH } from "./shop-checkout.ts";
 
 export const ACCOUNT_PATH = "/dashboard/account/";
@@ -104,13 +104,8 @@ export function monthYear(iso: string): string {
   return `${MONTHS[manila.getUTCMonth()]} ${manila.getUTCFullYear()}`;
 }
 
-export function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "?";
-  const first = Array.from(parts[0])[0] ?? "";
-  const last = parts.length > 1 ? Array.from(parts[parts.length - 1])[0] ?? "" : "";
-  return (first + last).toUpperCase();
-}
+/** The avatar initials: the member bar's own rule (members.ts initials), so the two always agree. */
+export const initialsOf = initials;
 
 /** The first open setup item and where it leads: the link of "Continue setup". */
 export function nextSetup(a: AccountInfo): { label: string; href: string; open: ModalName | "" } | null {
@@ -122,11 +117,19 @@ export function nextSetup(a: AccountInfo): { label: string; href: string; open: 
 
 const ICON_CAMERA = safe(`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`);
 
+const svg = (inner: string, size = 18): Markup => safe(`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inner}</svg>`);
+const ICON = {
+  person: svg('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
+  pin: svg('<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>'),
+  lock: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+  doc: svg('<path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h6"/>'),
+};
+
 const state = (ok: boolean, yes: string, no: string): Markup => ok ? html`<span class="badge ok">${yes}</span>` : html`<span class="badge pend">${no}</span>`;
 const kv = (label: string, value: string, wide = false): Markup => html`<div class="ac-kv${wide ? " wide" : ""}"><dt>${label}</dt><dd>${value || html`<span class="ac-none">Not set</span>`}</dd></div>`;
 
-function cardHead(title: string, sub: string, action?: Markup): Markup {
-  return html`<header class="ac-card-h"><div><h2>${title}</h2><p>${sub}</p></div>${action ?? ""}</header>`;
+function cardHead(title: string, sub: string, icon: Markup, action?: Markup): Markup {
+  return html`<header class="ac-card-h"><span class="ac-ico">${icon}</span><div class="ac-card-t"><h2>${title}</h2><p>${sub}</p></div>${action ?? ""}</header>`;
 }
 
 function dlg(id: ModalName | "photo", title: string, over: AccountOver, body: Markup): Markup {
@@ -239,7 +242,7 @@ ${a.alt_email_masked ? html`<form method="post" action="${ALT_EMAIL_PATH}" class
 }
 
 function legalRow(label: string, path: string, doc: AccountInfo["terms"]): Markup {
-  return html`<li class="ac-lg"><div><b>${label}</b><a class="lnk" href="${path}" target="_blank" rel="noopener">Read</a></div>
+  return html`<li class="ac-lg"><span class="ac-lg-ico">${ICON.doc}</span><div><b>${label}</b><a class="lnk" href="${path}" target="_blank" rel="noopener">Read</a></div>
 ${doc.accepted
   ? html`<span class="badge ok">Accepted</span>`
   : html`<span class="badge pend">Pending</span>`}</li>`;
@@ -326,17 +329,17 @@ ${next ? html`<p class="ac-eyebrow">Account setup</p><h3>Continue setup</h3><p>$
 </div>
 </section>
 
-<h2 class="ac-sect">Personal account</h2>
+<h2 class="ac-sect"><span class="ac-sect-ico">${ICON.person}</span>Personal account</h2>
 <div class="ac-grid">
 <section class="pk-card ac-card" aria-labelledby="ac-t-profile">
-${cardHead("Profile Details", "Your name, gender and date of birth.", edit("profile"))}
+${cardHead("Profile Details", "Your name, gender and date of birth.", ICON.person, edit("profile"))}
 <dl class="ac-body">
 ${kv("Full name", a.member_name)}${kv("Gender", GENDER_LABEL[a.gender] ?? "")}${kv("Date of birth", birthLabel(a.birth_date))}
 </dl>
 </section>
 
 <section class="pk-card ac-card" aria-labelledby="ac-t-address">
-${cardHead("Address", "Where new home orders ship.", a.address_locked ? undefined : edit("address", addr ? "Edit" : "Add"))}
+${cardHead("Address", "Where new home orders ship.", ICON.pin, a.address_locked ? undefined : edit("address", addr ? "Edit" : "Add"))}
 <dl class="ac-body">
 ${addr ? html`${kv("Address", addr.line, true)}${kv("Barangay", addr.barangay)}${kv("City / Municipality", addr.city)}${kv("Province", addr.province)}${kv("ZIP code", addr.zip)}${kv("Country", "Philippines")}${addr.landmark ? kv("Landmark", addr.landmark, true) : ""}` : html`<div class="ac-kv wide"><dd><span class="ac-none">No address saved yet.</span></dd></div>`}
 </dl>
@@ -344,7 +347,7 @@ ${a.address_locked ? html`<p class="ac-lock note warn" role="status"><b>Your add
 </section>
 
 <section class="pk-card ac-card" aria-labelledby="ac-t-contact">
-${cardHead("Contact & Security", "Your sign-in details.")}
+${cardHead("Contact & Security", "Your sign-in details.", ICON.lock)}
 <div class="ac-rows">
 <div class="ac-row"><div class="ac-lbl">Mobile number</div><div class="ac-val">${a.mobile_masked || html`<span class="ac-none">Not set</span>`}</div><div class="ac-act">${state(a.mobile_state === "verified", "Verified", "Not verified")}<a class="ac-link" href="${changePath("mobile")}">Change</a></div></div>
 <div class="ac-row"><div class="ac-lbl">Email address</div><div class="ac-val">${a.email_masked || html`<span class="ac-none">Not set</span>`}</div><div class="ac-act">${state(a.email_state === "verified", "Verified", "Not verified")}${a.email_state !== "verified" ? html`<a class="ac-link" href="${VERIFY_EMAIL_PATH}">Verify</a>` : ""}<a class="ac-link" href="${changePath("email")}">Change</a></div></div>
@@ -354,11 +357,11 @@ ${cardHead("Contact & Security", "Your sign-in details.")}
 </section>
 
 <section class="pk-card ac-card" id="legal" aria-labelledby="ac-t-legal">
-${cardHead("Legal & Agreements", "Review and manage your agreements.", edit("agreements", "Review agreements"))}
+${cardHead("Legal & Agreements", "Review and manage your agreements.", ICON.doc, edit("agreements", "Review agreements"))}
 <ul class="ac-lgs">
 ${legalRow("Terms of Use", "/terms-and-conditions/", a.terms)}
 ${legalRow("Privacy Policy", "/privacy-policy/", a.privacy)}
-<li class="ac-lg"><div><b>Membership Agreement</b>${a.membership_agreement.version ? html`<small>Version ${a.membership_agreement.version}</small>` : ""}${agreementHref ? html`<a class="lnk" href="${agreementHref}" target="_blank" rel="noopener" data-terms-popup>View</a>` : ""}</div>
+<li class="ac-lg"><span class="ac-lg-ico">${ICON.doc}</span><div><b>Membership Agreement</b>${a.membership_agreement.version ? html`<small>Version ${a.membership_agreement.version}</small>` : ""}${agreementHref ? html`<a class="lnk" href="${agreementHref}" target="_blank" rel="noopener" data-terms-popup>View</a>` : ""}</div>
 ${a.membership_agreement.accepted ? html`<span class="badge ok">Accepted</span>` : html`<span class="badge pend">Not accepted</span>`}</li>
 </ul>
 </section>

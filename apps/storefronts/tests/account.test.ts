@@ -67,7 +67,10 @@ test("the Account Settings page: header card, the four cards, the Membership Agr
   assert.match(b, /Member since July 2026/);
   assert.match(b, /<b>100%<\/b> complete/);
   assert.match(b, /<h3>You&rsquo;re all set<\/h3>/);
-  assert.match(b, /<span aria-hidden="true">JC<\/span>/); // no photo: initials
+  assert.match(b, /<span aria-hidden="true">JD<\/span>/); // no photo: initials, as the member bar shows them
+  assert.equal((b.match(/class="ac-ico"/g) ?? []).length, 4); // an icon left of each card title
+  assert.match(b, /<h2 class="ac-sect"><span class="ac-sect-ico"><svg/);
+  assert.equal((b.match(/class="ac-lg-ico"/g) ?? []).length, 3); // a document icon on each Legal row
   for (const t of ["Profile Details", "Address", "Contact &amp; Security", "Legal &amp; Agreements", "Review agreements"]) assert.ok(b.includes(t), t);
   assert.match(b, /<dd>Male<\/dd>/);
   assert.match(b, /<dd>June 22, 1986<\/dd>/);
@@ -138,7 +141,8 @@ test("the helpers: dates in words, initials, the next open setup item", () => {
   assert.equal(birthLabel("1986-13-01"), "");
   assert.equal(monthYear("2026-12-31T20:00:00Z"), "January 2027"); // Manila is UTC+8
   assert.equal(monthYear("nope"), "");
-  assert.equal(initialsOf("ed vincent geronilla"), "EG");
+  assert.equal(initialsOf("ed vincent geronilla"), "EV"); // the member bar's rule: the first two words
+  assert.equal(initialsOf("Pia Test Member"), "PT");
   assert.equal(initialsOf("  "), "?");
   const a = parseAccount(FULL)!;
   assert.equal(nextSetup(a), null);

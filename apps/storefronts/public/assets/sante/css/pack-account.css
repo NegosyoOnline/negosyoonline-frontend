@@ -1,6 +1,6 @@
 /* This storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw). Layout and flow after TWCinc's account-settings.css
    (header card with setup progress, Personal Account cards with Edit modals), in the store accent (--accent), the pk-card and pk-dlg classes.
-   Phone first: one column, 44px tap targets. From 820px the cards are a 2x2 grid and the header card has three columns.
+   Phone first: one column, 44px tap targets. From 820px the cards are a 2x2 grid; from 1024px the header card has three columns side by side.
    Focus on a field is the light-blue border of pack-focus.css, never gold. */
 .ac h1{margin:0 0 4px}
 .ac-sub{color:var(--muted);margin:0 0 16px}
@@ -38,7 +38,11 @@
 .ac-status.todo{background:#FFF9E8}
 .ac-grid{display:grid;grid-template-columns:1fr;gap:16px}
 .ac .ac-card{padding:0;overflow:hidden;margin:0;min-width:0}
-.ac-card-h{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--accent);color:#fff;padding:14px 16px}
+.ac-sect{display:flex;align-items:center;gap:8px}
+.ac-sect-ico{display:inline-flex}
+.ac-card-h{display:flex;align-items:center;gap:12px;background:var(--accent);color:#fff;padding:14px 16px}
+.ac-ico{flex:none;width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.18);display:inline-flex;align-items:center;justify-content:center}
+.ac-card-t{flex:1;min-width:0}
 .ac-card-h h2{font-size:17px;color:#fff;margin:0}
 .ac-card-h p{margin:2px 0 0;font-size:13px;opacity:.9}
 .ac-btn{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(255,255,255,.85);background:transparent;color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
@@ -52,16 +56,17 @@
 .ac-none{color:var(--muted);font-weight:400}
 .ac-lock{margin:0 16px 14px}
 .ac-rows{padding:2px 16px 8px}
-.ac-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ac-row{display:grid;grid-template-columns:1fr;gap:2px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .ac-row:last-child{border-bottom:0}
-.ac-lbl{grid-column:1/-1;font-size:13px;color:var(--muted)}
-.ac-val{font-weight:600;overflow-wrap:anywhere;min-width:0}
-.ac-act{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.ac-lbl{font-size:13px;color:var(--muted)}
+.ac-val{font-weight:600;min-width:0;overflow-wrap:normal;word-break:normal}
+.ac-act{display:flex;gap:10px;align-items:center;justify-content:flex-start;flex-wrap:wrap}
 .ac-link{min-height:44px;display:inline-flex;align-items:center;padding:0 6px;border:0;background:none;font:inherit;font-weight:700;color:var(--accent);cursor:pointer;text-decoration:none}
 .ac-link:hover{text-decoration:underline}
 .ac-lgs{list-style:none;margin:0;padding:8px 16px 14px;display:grid;gap:8px}
 .ac-lg{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#F3F6F4;border-radius:10px;padding:10px 14px;min-height:52px}
-.ac-lg div{display:flex;flex-direction:column;min-width:0}
+.ac-lg-ico{flex:none;color:var(--accent);display:inline-flex}
+.ac-lg>div{flex:1;display:flex;flex-direction:column;min-width:0}
 .ac-lg small{color:var(--muted);font-size:13px}
 .ac-lg .lnk{font-size:14px;min-height:24px}
 .ac-lg-rev{background:#fff;border:1px solid var(--line)}
@@ -89,11 +94,18 @@
 [data-ac-busy][aria-busy="true"]{opacity:.7;pointer-events:none}
 @media (max-width:419px){.ac-body{grid-template-columns:1fr}}
 @media (min-width:820px){
-.ac-head{grid-template-columns:1.1fr 1.2fr 1fr}
-.ac-col+.ac-col{border-top:0;border-left:1px solid var(--line)}
-.ac-status.done{border-top:0;border-left:3px solid var(--accent)}
 .ac-checks{grid-template-columns:1fr 1fr}
 .ac-grid{grid-template-columns:1fr 1fr;align-items:stretch}
+}
+@media (min-width:1024px){
+.ac .ac-head{grid-template-columns:1.1fr 1.2fr 1fr}
+.ac-col+.ac-col{border-top:0;border-left:1px solid var(--line)}
+.ac-status.done{border-top:3px solid var(--accent);border-bottom:3px solid var(--accent);border-left:0}
+.ac-status.done .ac-eyebrow{margin-top:0}
+}
+@media (min-width:1100px){
+.ac-row{grid-template-columns:150px minmax(0,1fr) auto}
+.ac-act{justify-content:flex-end}
 }
 html[data-theme="dark"] .ac-card,html[data-theme="dark"] .ac-head{background:#17201B;border-color:#2C3A33}
 html[data-theme="dark"] .ac-lg{background:#0f1512}

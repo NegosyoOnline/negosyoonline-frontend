@@ -1,9 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import {
-  accountAddressPost, accountPage, altEmailPost, avatarGet, avatarPost, birthDateOf, changeGet, changePost, legalPost, profilePost, verifyEmailGet, verifyEmailPost,
-} from "../src/lib/account-flow.ts";
+import { accountAddressPost, accountPage, avatarGet, avatarPost, birthDateOf, contactPost, legalPost, profilePost, retiredStep } from "../src/lib/account-flow.ts";
 import { parseAccount } from "../src/lib/pack-api.ts";
 import { accountContent, birthLabel, initialsOf, monthYear, nextSetup } from "../src/views/sante/pack-account.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
@@ -71,14 +69,17 @@ test("the Account Settings page: header card, the four cards, the Membership Agr
   assert.equal((b.match(/class="ac-ico"/g) ?? []).length, 4); // an icon left of each card title
   assert.match(b, /<h2 class="ac-sect"><span class="ac-sect-ico"><svg/);
   assert.equal((b.match(/class="ac-lg-ico"/g) ?? []).length, 3); // a document icon on each Legal row
-  for (const t of ["Profile Details", "Address", "Contact &amp; Security", "Legal &amp; Agreements", "Review agreements"]) assert.ok(b.includes(t), t);
+  for (const t of ["Profile Details", "Address", "Contact &amp; Security", "Legal &amp; Agreements"]) assert.ok(b.includes(t), t);
+  assert.ok(!b.includes("Review agreements")); // no card-header button: each row has its own Accept
   assert.match(b, /<dd>Male<\/dd>/);
   assert.match(b, /<dd>June 22, 1986<\/dd>/);
   assert.match(b, /<dd>B22 L12 Residencia del Rio<\/dd>/);
   assert.match(b, /One-time code to your mobile or email/);
-  assert.match(b, /href="\/dashboard\/account\/change-mobile\/">Change<\/a>/);
-  assert.match(b, /href="\/dashboard\/account\/change-email\/">Change<\/a>/);
-  assert.doesNotMatch(b, /Verify<\/a>/); // the email is verified
+  assert.match(b, /<button type="button" class="ac-link" data-ac-contact="mobile" aria-haspopup="dialog">Change<\/button>/);
+  assert.match(b, /<button type="button" class="ac-link" data-ac-contact="email" aria-haspopup="dialog">Change<\/button>/);
+  assert.match(b, /<button type="button" class="ac-link" data-ac-contact="alt_email" aria-haspopup="dialog">Add<\/button>/);
+  assert.doesNotMatch(b, /data-ac-mode="verify"/); // the email is verified
+  assert.doesNotMatch(b, /Step \d of 3|change-mobile|change-email/); // the step pages are gone
   assert.match(b, /<b>Membership Agreement<\/b><small>Version v2<\/small><a class="lnk" href="\/funnel\/membership-pack\/membership-terms\.pdf\?v=7"[^>]*data-terms-popup>View<\/a><\/div>\s*<span class="badge ok">Accepted<\/span>/);
   assert.match(b, /id="pp-terms-pages" data-file="\/funnel\/membership-pack\/membership-terms\.pdf\?v=7"/);
   assert.match(b, /<select id="ac-gender" name="gender" data-pk-select/); // the house dropdown, never a bare native select
@@ -97,13 +98,14 @@ test("pending states: setup percent, Continue setup leads to the first open item
   const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account": [ok(pending)] });
   const b = await (await accountPage(dashOf(f))).text();
   assert.match(b, /<b>33%<\/b> complete/);
-  assert.match(b, /<h3>Continue setup<\/h3><p>Verify your email\.<\/p><a class="btn sm inline" href="\/dashboard\/account\/verify-email\/">Continue<\/a>/);
-  assert.match(b, /href="\/dashboard\/account\/verify-email\/">Verify<\/a>/);
+  assert.match(b, /<h3>Continue setup<\/h3><p>Verify your email\.<\/p><a class="btn sm inline" href="\/dashboard\/account\/" data-ac-contact="email" data-ac-mode="verify">Continue<\/a>/);
+  assert.match(b, /<button type="button" class="ac-link" data-ac-contact="email" data-ac-mode="verify" aria-haspopup="dialog">Verify<\/button>/);
   assert.match(b, /<span class="ac-type member">Member<\/span>/);
   assert.doesNotMatch(b, /Sant&eacute; ID/);
   assert.doesNotMatch(b, /Member since/);
-  assert.equal((b.match(/<span class="badge pend">Pending<\/span>/g) ?? []).length, 2);
-  assert.match(b, /name="document" value="terms"><input type="hidden" name="version" value="3"><button class="btn sm"/);
+  assert.doesNotMatch(b, /<span class="badge pend">Pending<\/span>/); // no Pending chip: an unaccepted row has its own Accept
+  assert.equal((b.match(/data-ac-accept/g) ?? []).length, 2);
+  assert.match(b, /name="document" value="terms"><input type="hidden" name="version" value="3"><button class="btn sm" type="submit" data-ac-busy>Accept<\/button>/);
   assert.doesNotMatch(b, /Remove photo/);
 });
 
@@ -146,8 +148,9 @@ test("the helpers: dates in words, initials, the next open setup item", () => {
   assert.equal(initialsOf("  "), "?");
   const a = parseAccount(FULL)!;
   assert.equal(nextSetup(a), null);
-  assert.equal(nextSetup({ ...a, setup: { ...a.setup, mobile: false } })!.href, "/dashboard/account/change-mobile/");
-  assert.equal(nextSetup({ ...a, setup: { ...a.setup, agreements: false } })!.open, "agreements");
+  assert.equal(nextSetup({ ...a, setup: { ...a.setup, mobile: false } })!.contact, "mobile");
+  assert.equal(nextSetup({ ...a, setup: { ...a.setup, email: false } })!.contact, "email");
+  assert.equal(nextSetup({ ...a, setup: { ...a.setup, agreements: false } })!.href, "#legal");
   assert.equal(birthDateOf("", "", ""), "");
   assert.equal(birthDateOf("6", "22", "1986"), "1986-06-22");
   assert.equal(birthDateOf("2", "30", "1990"), null);
@@ -210,63 +213,6 @@ test("address post: the checkout editor's save, then back with a notice; a refus
   assert.match(b, /value="1 Rizal St"/);
 });
 
-const ALT_OUT = (over = {}) => ({ alt_email_masked: "", alt_email_verified: false, pending_masked: "", ...over });
-
-test("gap 4 alternative email: body key alt_email, pending_masked shown on the code step, verify and remove redirect", async () => {
-  const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account": many(ok(FULL)),
-    "member/account/alt-email/send": [ok(ALT_OUT({ pending_masked: "m***@alt.test" }))],
-    "member/account/alt-email/verify": [err(400, "wrong_code", "That code did not work. Please try again.", { code: ["That code did not work. Please try again."] }), ok(ALT_OUT({ alt_email_masked: "m***@alt.test", alt_email_verified: true }))],
-    "member/account/alt-email/remove": [ok(ALT_OUT())] });
-  const d = dashOf(f);
-  const bad = await altEmailPost(d, { action: "send", alt_email: "nope" });
-  assert.equal(bad.status, 400);
-  assert.match(await bad.text(), /Enter a valid email address\./);
-  const sent = await altEmailPost(d, { action: "send", alt_email: " me@alt.test " });
-  assert.equal(sent.status, 200);
-  const b = await sent.text();
-  assert.match(b, /sent to <strong>m\*\*\*@alt\.test<\/strong>/);
-  assert.match(b, /data-pp-otp/);
-  assert.match(b, /data-pp-count="60" disabled/);
-  assert.match(b, /name="alt_email" value="me@alt\.test"/);
-  const sentBody = f.calls.find((c) => c.path.endsWith("alt-email/send"))!.body;
-  assert.equal(sentBody.alt_email, "me@alt.test");
-  assert.ok(!("email" in sentBody));
-  assert.equal((await altEmailPost(d, { action: "verify", alt_email: "me@alt.test", code: "12" })).status, 400); // checked here
-  const wrong = await altEmailPost(d, { action: "verify", alt_email: "me@alt.test", pending_masked: "m***@alt.test", code: "000000" });
-  assert.equal(wrong.status, 400);
-  const wb = await wrong.text();
-  assert.match(wb, /That code did not work\. Please try again\./);
-  assert.match(wb, /sent to <strong>m\*\*\*@alt\.test<\/strong>/); // still on the code step
-  assert.equal((await altEmailPost(d, { action: "verify", alt_email: "me@alt.test", code: "123456" })).headers.get("location"), "/dashboard/account/?saved=alt");
-  assert.equal((await altEmailPost(d, { action: "remove" })).headers.get("location"), "/dashboard/account/?saved=alt_removed");
-  assert.equal((await altEmailPost(d, { action: "drop" })).status, 404);
-});
-
-test("gap 4 alternative email errors: same_contact, contact_in_use, wrong_code, code_expired, code_burned, rate_limited, mail_failed", async () => {
-  const run = async (action: string, code: string, status: number, replies: Reply[]) => {
-    const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account": many(ok(FULL)), [`member/account/alt-email/${action}`]: replies });
-    const r = await altEmailPost(dashOf(f), action === "send" ? { action, alt_email: "x@alt.test" } : { action, alt_email: "x@alt.test", code: "123456" });
-    return { r, b: await r.text(), status, code };
-  };
-  for (const code of ["same_contact", "contact_in_use"]) {
-    const { r, b } = await run("send", code, 400, [err(code === "same_contact" ? 400 : 409, code, "backend words", { alt_email: ["backend words"] })]);
-    assert.equal(r.status, 400);
-    assert.match(b, new RegExp(`id="ac-alt-email-msg" role="alert">${code === "same_contact" ? "That is already one of your emails" : "That email is already used by another member"}`));
-    assert.match(b, /name="action" value="send"/); // back on the address step
-  }
-  for (const code of ["wrong_code", "code_expired", "code_burned"]) {
-    const { r, b } = await run("verify", code, 400, [err(400, code, "backend words", { code: ["backend words"] })]);
-    assert.equal(r.status, 400);
-    assert.match(b, /data-pp-otp/);
-    assert.match(b, new RegExp(`role="alert">${{ wrong_code: "That code did not work", code_expired: "This code has expired", code_burned: "Too many wrong codes" }[code]}`));
-  }
-  const limited = await run("send", "rate_limited", 429, [err(429, "rate_limited", "Too many attempts. Please wait and try again.")]);
-  assert.equal(limited.r.status, 429);
-  assert.match(limited.b, /<div class="note bad" role="alert">Too many attempts\. Please wait a few minutes/);
-  const mail = await run("send", "mail_failed", 503, [err(503, "mail_failed", "mail down")]);
-  assert.match(mail.b, /<div class="note bad" role="alert">We could not send the email\./);
-});
-
 test("gap 6 legal accept: sends the backend's current_version; success redirects; version_mismatch reopens the modal with the refreshed version", async () => {
   const stale = { ...FULL, legal: { ...FULL.legal, terms: { accepted: false, version: "", accepted_at: null, current_version: "2" } }, setup: { ...FULL.setup, agreements: false, percent: 67 } };
   const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account": [ok(stale)],
@@ -280,8 +226,8 @@ test("gap 6 legal accept: sends the backend's current_version; success redirects
   const old = await legalPost(d, { document: "terms", version: "1" });
   assert.equal(old.status, 409);
   const b = await old.text();
-  assert.match(b, /id="ac-dlg-agreements"[^>]* open data-ac-auto/);
-  assert.match(b, /This agreement was updated\. Read it again, then accept\./);
+  assert.doesNotMatch(b, /ac-dlg-agreements/); // no agreements modal any more: the card itself is read again
+  assert.match(b, /<div class="note bad" role="alert">This agreement was updated\. Read it again, then accept\./);
   assert.match(b, /name="document" value="terms"><input type="hidden" name="version" value="2"><button class="btn sm"/); // the version now current
 });
 
@@ -363,8 +309,9 @@ test("gap 2 the photo is streamed from POST account/avatar/read/ to its owner on
 test("accountContent alone: Edit buttons open dialogs and every dialog is a form posting to its own route", () => {
   const html = accountContent(parseAccount({ ...FULL, legal: { ...FULL.legal, terms: { accepted: false, current_version: "3" } } })!, { termsVersion: 7 }).value;
   assert.match(html, /name="version" value="3"/);
-  for (const route of ["/dashboard/account/profile/", "/dashboard/account/address/", "/dashboard/account/alt-email/", "/dashboard/account/legal/", "/dashboard/account/avatar/"]) assert.ok(html.includes(`action="${route}"`), route);
+  for (const route of ["/dashboard/account/profile/", "/dashboard/account/address/", "/dashboard/account/legal/", "/dashboard/account/avatar/"]) assert.ok(html.includes(`action="${route}"`), route);
   assert.equal((html.match(/data-ac-open="profile"/g) ?? []).length, 1);
+  for (const route of ["/dashboard/account/alt-email/", "/dashboard/account/change-mobile/"]) assert.ok(!html.includes(route), route);
   assert.match(html, /<input type="file" id="ac-file" accept="image\/jpeg,image\/png,image\/webp" hidden>/);
   assert.match(html, /id="ac-photo-form" enctype="multipart\/form-data"[^>]*>\s*<input type="hidden" name="action" value="save"><input type="file" name="image"/); // the file field the backend reads
   assert.doesNotMatch(html, /data_url/);
@@ -383,125 +330,186 @@ test("no session goes to the store home; a dead one clears the cookie; a locked 
   assert.equal(locked.headers.get("location"), "/dashboard/purchases/");
 });
 
-test("verify email: send step, code step with its error under the field, done with the backend's message", async () => {
-  const f = fake({
-    "member/me": many(ME), "member/pack": many(NOT_LOCKED),
-    "member/account/verify-email": [ok({ step: "send", email_masked: "j***@example.test", message: "" }), ok({ step: "code", email_masked: "j***@example.test", message: "" })],
-    "member/account/verify-email/send": [ok({ step: "code", email_masked: "j***@example.test", message: "" })],
-    "member/account/verify-email/verify": [err(422, "invalid_code", "That code is not right.", { code: ["That code is not right."] })],
-  });
-  const d = dashOf(f);
-  let b = await (await verifyEmailGet(d)).text();
-  assert.match(b, /<h1>Verify your email<\/h1>[\s\S]*We will send a code to j\*\*\*@example\.test\./);
-  b = await (await verifyEmailPost(d, { action: "send" })).text();
-  assert.match(b, /<h1>Enter your code<\/h1>/);
-  assert.match(b, /Send a new code/);
-  const bad = await verifyEmailPost(d, { action: "verify", code: " 000000 " });
-  assert.equal(bad.status, 400);
-  const html = await bad.text();
-  assert.match(html, /<p class="err" id="code-msg" role="alert">That code is not right\.<\/p>/);
-  assert.doesNotMatch(html, /note bad/); // a field message goes under its field, not in an alert
-  assert.deepEqual(f.calls.find((c) => c.path.endsWith("/verify"))!.body, { host: "demo.negosyotest.com", visitor_ip: "", token: "M".repeat(43), code: "000000" });
-  const g = fake({
-    "member/me": [ME], "member/pack": [NOT_LOCKED],
-    "member/account/verify-email/verify": [ok({ step: "done", email_masked: "j***@example.test", message: "Your email is verified." })],
-  });
-  const done = await (await verifyEmailPost(dashOf(g), { action: "verify", code: "123456" })).text();
-  assert.match(done, /<b>Your email is verified\.<\/b> Sign-in codes now go to your email\./);
+const asScript = (d: Dash): Dash => ({ ...d, call: { ...d.call, request: new Request("http://www.santetest.com/dashboard/account/legal/", { method: "POST", headers: { "x-ac-fetch": "1" } }) } });
+
+test("plan C: the card has no header button and no Pending chip; each unaccepted row has its own Accept, accepted rows keep Accepted and View", () => {
+  const a = parseAccount({ ...FULL, legal: { ...FULL.legal, terms: { accepted: false, version: "", accepted_at: "", current_version: "3" } } })!;
+  const html = accountContent(a, { termsVersion: 7 }).value;
+  const card = html.slice(html.indexOf('id="legal"'), html.indexOf("</section>", html.indexOf('id="legal"')));
+  assert.doesNotMatch(card, /Review agreements|ac-btn|badge pend|Pending/);
+  const rows = card.split("<li ").slice(1);
+  assert.equal(rows.length, 3);
+  assert.match(rows[0], /Terms of Use[\s\S]*>Read<\/a>[\s\S]*<form method="post" action="\/dashboard\/account\/legal\/" class="ac-accept" data-ac-accept><input type="hidden" name="document" value="terms"><input type="hidden" name="version" value="3">/);
+  assert.doesNotMatch(rows[0], /badge ok/);
+  assert.match(rows[1], /Privacy Policy[\s\S]*>View<\/a>[\s\S]*<span class="badge ok">Accepted<\/span>/);
+  assert.doesNotMatch(rows[1], /data-ac-accept/);
 });
 
-test("an unknown action is the neutral 404 and asks the backend nothing", async () => {
-  const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED] });
-  assert.equal((await verifyEmailPost(dashOf(f), { action: "drop" })).status, 404);
-  const g = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED] });
-  assert.equal((await changePost(dashOf(g), "mobile", { action: "drop" })).status, 404);
+test("plan C: a script's Accept gets JSON (ok), the row's own post sends that document's current_version, and a 409 is reported as stale so the card reloads", async () => {
+  const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED),
+    "member/account/legal/accept": [ok({ legal: FULL.legal, setup: FULL.setup }), err(409, "version_mismatch", "This version is out of date."), err(401, "member_session_invalid", "x")] });
+  const d = asScript(dashOf(f));
+  const yes = await legalPost(d, { document: "terms", version: "3" });
+  assert.equal(yes.status, 200);
+  assert.deepEqual(await yes.json(), { ok: true, document: "terms" });
+  assert.equal(f.calls.find((c) => c.path === "member/account/legal/accept")!.body.version, "3");
+  const stale = await legalPost(d, { document: "privacy", version: "1" });
+  assert.equal(stale.status, 409);
+  const sb = await stale.json() as { ok: boolean; stale: boolean; message: string };
+  assert.equal(sb.ok, false);
+  assert.equal(sb.stale, true);
+  assert.match(sb.message, /This agreement was updated/);
+  const out = await legalPost(d, { document: "terms", version: "3" });
+  assert.equal(out.status, 401);
+  assert.equal(((await out.json()) as { signed_out: boolean }).signed_out, true);
 });
 
-test("change mobile: step 1 to 3 pages follow the backend step", async () => {
-  const S = (step: string, over = {}) => ok({ field: "mobile", current_masked: "+63 917 *** 4567", proof_channel: "sms", proof_masked: "+63 917 *** 4567", step, ...over });
-  const f = fake({
-    "member/me": many(ME), "member/pack": many(NOT_LOCKED),
-    "member/account/change/mobile": [S("current"), S("current_code"), S("replacement")],
-  });
-  const d = dashOf(f);
-  let b = await (await changeGet(d, "mobile")).text();
-  assert.match(b, /<p class="step">Step 1 of 3<\/p>[\s\S]*<h1>Confirm your current mobile<\/h1>[\s\S]*We will text a code to \+63 917 \*\*\* 4567\./);
-  f.calls.length = 0;
-  b = await (await changeGet(d, "mobile")).text();
-  assert.match(b, /We sent a code to \+63 917 \*\*\* 4567\./);
-  assert.match(b, /name="action" value="verify_current"/);
-  b = await (await changeGet(d, "mobile")).text();
-  assert.match(b, /<p class="step">Step 2 of 3<\/p>[\s\S]*Enter your new mobile/);
-  assert.match(b, /type="tel" inputmode="numeric" placeholder="09XX XXX XXXX"/);
+/* ---- Contact & Security (z8uq9mpqx9): the modals and the JSON steps behind them ---- */
+
+const CONTACT = (extra: Record<string, unknown> = {}) => ok({ kind: "mobile", step: "gate_code", channel: "email", masked_destination: "j***@example.test", resend_after_seconds: 180, no_code_needed: false, sent: true, ...extra });
+const contactFake = (kind: string, steps: Record<string, Reply[]>) => fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), ...Object.fromEntries(Object.entries(steps).map(([k, v]) => [`member/account/contact/${kind}/${k}`, v])) });
+const sayJson = async (r: Response) => (await r.json()) as Record<string, unknown>;
+
+test("contact modals: Mobile Change, Email Change/Verify and Alt email Add/Change open in-page; Security check, Send code, six boxes, Resend OTP; no Remove", () => {
+  const a = parseAccount({ ...FULL, email_state: "unverified", alt_email_masked: "m***@alt.test", alt_email_verified: true })!;
+  const html = accountContent(a, { termsVersion: 7 }).value;
+  for (const k of ["mobile", "email", "alt_email"]) {
+    assert.match(html, new RegExp(`<dialog class="pk-dlg ac-dlg ac-contact" id="ac-dlg-contact-${k}"`));
+    assert.match(html, new RegExp(`data-ac-contact="${k}"`));
+  }
+  assert.equal((html.match(/<h1 id="ac-c-[a-z_]+-gate-t">Security check<\/h1>/g) ?? []).length, 3);
+  assert.equal((html.match(/data-ac-gate-continue[^>]*>Continue<\/button>/g) ?? []).length, 3);
+  assert.equal((html.match(/data-ac-send data-ac-busy>Send code<\/button>/g) ?? []).length, 3); // inline, in the new-value modal
+  assert.equal((html.match(/data-ac-box>/g) ?? []).length, 36); // six boxes, in the Security check and in Verify Code, for each of the three
+  assert.equal((html.match(/data-ac-boxes="verify"/g) ?? []).length, 3);
+  assert.equal((html.match(/autocomplete="one-time-code"/g) ?? []).length, 6);
+  assert.equal((html.match(/>Resend OTP <span data-ac-resend-timer="verify"/g) ?? []).length, 3);
+  assert.equal((html.match(/data-ac-resend="verify" disabled/g) ?? []).length, 3); // a countdown holds it
+  assert.equal((html.match(/data-ac-verify data-ac-busy>Verify Code<\/button>/g) ?? []).length, 3);
+  for (const t of ["Change mobile number", "Change email address", "Alternative email", "Saving your changes"]) assert.ok(html.includes(t), t);
+  assert.match(html, /<button type="button" class="ac-link" data-ac-contact="alt_email" aria-haspopup="dialog">Change<\/button>/);
+  assert.match(html, /data-ac-contact="email" data-ac-mode="verify" aria-haspopup="dialog">Verify<\/button>/);
+  assert.doesNotMatch(html, /Remove|alt-email\/remove|Step \d of 3/); // no alt-email Remove, no step pages
+  assert.doesNotMatch(html, /<script>|onclick=/);
+  assert.match(html, /data-ac-value/);
+  assert.match(html, /placeholder="09XXXXXXXXX"/);
+  const none = accountContent(parseAccount({ ...FULL, email_masked: "" })!, {}).value;
+  assert.match(none, /<h1 id="ac-c-email-new-t">Add email address<\/h1>/);
 });
 
-test("change email by SMS proof says it is to confirm it is you; an SMS pause is a warning with Try again", async () => {
-  const S = ok({ field: "email", current_masked: "j***@example.test", proof_channel: "sms", proof_masked: "+63 917 *** 4567", step: "current" });
-  const f = fake({
-    "member/me": many(ME), "member/pack": many(NOT_LOCKED),
-    "member/account/change/email": [S, S],
-    "member/account/change/email/act": [err(503, "sms_paused", "Texts are paused right now.")],
-  });
-  const d = dashOf(f);
-  assert.match(await (await changeGet(d, "email")).text(), /<h1>Confirm your mobile<\/h1>[\s\S]*to confirm it is you\./);
-  const r = await changePost(d, "email", { action: "send_current" });
-  const b = await r.text();
-  assert.match(b, /<div class="note warn" role="alert"><b>Texts are paused right now\.<\/b><\/div>/);
-  assert.match(b, />Try again<\/button>/);
+test("contact: the page loads the flow script before pack-account.js, and the old OTP and timer scripts are not needed", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], pack: [PACK_AGREEMENT], "member/account": [ok(FULL)] });
+  const b = await (await accountPage(dashOf(f))).text();
+  assert.ok(b.indexOf("js/pack-contact.js") > 0 && b.indexOf("js/pack-contact.js") < b.indexOf("js/pack-account.js"));
+  assert.doesNotMatch(b, /js\/pack-otp\.js|js\/pack-code-timer\.js/);
 });
 
-test("the replacement confirmed ends every session: shown signed out, the cookie cleared, sign-in link", async () => {
-  const f = fake({
-    "member/me": [ME], "member/pack": [NOT_LOCKED],
-    "member/account/change/mobile/act": [ok({ state: "done", changed: true })],
-  });
-  const r = await changePost(dashOf(f), "mobile", { action: "verify_replacement", code: "123456" });
+test("contact gate/send: the code is sent automatically to the channel the API picks, and its masked destination and timer come back", async () => {
+  const f = contactFake("mobile", { "gate/send": [CONTACT()] });
+  const r = await contactPost(dashOf(f), { kind: "mobile", step: "gate/send" });
   assert.equal(r.status, 200);
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  const b = await sayJson(r);
+  assert.equal(b.ok, true);
+  assert.equal(b.step, "gate_code");
+  assert.equal(b.masked_destination, "j***@example.test");
+  assert.equal(b.resend_after_seconds, 180);
+  assert.equal(b.no_code_needed, false);
+  assert.deepEqual(f.calls.find((c) => c.path === "member/account/contact/mobile/gate/send")!.body, { host: "demo.negosyotest.com", visitor_ip: "", token: "M".repeat(43) });
+});
+
+test("contact gate/send: a recent sign-in needs no code, and the answer skips straight to the new value", async () => {
+  const f = contactFake("alt_email", { "gate/send": [CONTACT({ kind: "alt_email", step: "new_value", channel: "", masked_destination: "", resend_after_seconds: 0, no_code_needed: true, sent: false })] });
+  const b = await sayJson(await contactPost(dashOf(f), { kind: "alt_email", step: "gate/send" }));
+  assert.equal(b.step, "new_value");
+  assert.equal(b.no_code_needed, true);
+});
+
+test("contact gate/send: reauth_required says Sign out and sign back in to continue", async () => {
+  const f = contactFake("email", { "gate/send": [err(403, "reauth_required", "backend words")] });
+  const r = await contactPost(dashOf(f), { kind: "email", step: "gate/send" });
+  assert.equal(r.status, 403);
+  const b = await sayJson(r);
+  assert.equal(b.code, "reauth_required");
+  assert.equal(b.message, "Sign out and sign back in to continue.");
+});
+
+test("contact gate/verify and new/verify: a wrong code is a field error on the code; a short one is refused here with no call", async () => {
+  const f = contactFake("mobile", { "gate/verify": [err(400, "wrong_code", "x", { code: ["x"] })] });
+  const d = dashOf(f);
+  const short = await contactPost(d, { kind: "mobile", step: "gate/verify", code: "12" });
+  assert.equal(short.status, 400);
+  assert.equal((await sayJson(short)).field, "code");
+  assert.ok(!f.calls.some((c) => c.path.includes("gate/verify")));
+  const wrong = await contactPost(d, { kind: "mobile", step: "gate/verify", code: " 000000 " });
+  assert.equal(wrong.status, 400);
+  const b = await sayJson(wrong);
+  assert.deepEqual([b.code, b.field, b.message], ["wrong_code", "code", "That code did not work. Please try again."]);
+  assert.equal(f.calls.find((c) => c.path.includes("gate/verify"))!.body.code, "000000");
+});
+
+test("contact new/send: the code goes to the NEW contact (value posted), whose masked destination and 3-minute timer come back", async () => {
+  const f = contactFake("email", { "new/send": [ok({ kind: "email", step: "new_code", channel: "email", masked_destination: "n***@new.test", resend_after_seconds: 180, sent: true })] });
+  const b = await sayJson(await contactPost(dashOf(f), { kind: "email", step: "new/send", value: " new@new.test " }));
+  assert.equal(b.step, "new_code");
+  assert.equal(b.masked_destination, "n***@new.test");
+  assert.equal(b.resend_after_seconds, 180);
+  assert.equal(f.calls.find((c) => c.path.endsWith("new/send"))!.body.value, "new@new.test");
+});
+
+test("contact new/send errors: same_contact, contact_in_use, invalid, current_proof_required, and a cooldown 429 carries retry_after", async () => {
+  const run = async (kind: string, reply: Reply) => {
+    const f = contactFake(kind, { "new/send": [reply] });
+    const r = await contactPost(dashOf(f), { kind, step: "new/send", value: "x@x.test" });
+    return { status: r.status, b: await sayJson(r) };
+  };
+  const same = await run("alt_email", err(400, "same_contact", "", { value: ["This is already your alternative email."] }));
+  assert.deepEqual([same.status, same.b.field, same.b.message], [400, "value", "This is already your alternative email."]);
+  const used = await run("mobile", err(409, "contact_in_use", "backend", { value: ["backend"] }));
+  assert.deepEqual([used.status, used.b.field, used.b.message], [409, "value", "That mobile number is already used by another member."]);
+  const bad = await run("email", err(400, "invalid_request", "backend", { value: ["Enter a valid email address."] }));
+  assert.deepEqual([bad.b.field, bad.b.message], ["value", "Enter a valid email address."]);
+  const proof = await run("email", err(403, "current_proof_required", "backend"));
+  assert.deepEqual([proof.status, proof.b.code], [403, "current_proof_required"]);
+  const wait = await run("email", { status: 429, body: { error: { code: "rate_limited", message: "Please wait 120 seconds before requesting a new code.", retry_after: 120 } } });
+  assert.equal(wait.status, 429);
+  assert.equal(wait.b.retry_after, 120);
+  assert.match(String(wait.b.message), /Please wait 120 seconds/);
+  const cap = await run("email", err(429, "rate_limited", "daily cap"));
+  assert.equal(cap.b.retry_after, undefined);
+  assert.match(String(cap.b.message), /Too many attempts/);
+  const mail = await run("email", err(503, "mail_failed", "x"));
+  assert.equal(mail.status, 503);
+  assert.match(String(mail.b.message), /could not send the email/);
+});
+
+test("contact new/verify: success is passed on (changed, masked value) and the session stays signed in (no cookie is cleared)", async () => {
+  const f = contactFake("alt_email", { "new/verify": [ok({ kind: "alt_email", changed: true, masked_value: "a***@buyer.test", verified: true, other_sessions_signed_out: 0 })] });
+  const r = await contactPost(dashOf(f), { kind: "alt_email", step: "new/verify", code: "123456" });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.getSetCookie().length, 0);
+  const b = await sayJson(r);
+  assert.deepEqual([b.ok, b.changed, b.masked_value, b.verified], [true, true, "a***@buyer.test", true]);
+});
+
+test("contact: an unknown kind or step is 404 and asks the backend nothing; a dead session is 401 signed out with the cookie cleared", async () => {
+  const f = fake({});
+  assert.equal((await contactPost(dashOf(f), { kind: "password", step: "gate/send" })).status, 404);
+  assert.equal((await contactPost(dashOf(f), { kind: "mobile", step: "drop" })).status, 404);
+  assert.equal(f.calls.length, 0);
+  const g = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account/contact/mobile/gate/send": [err(401, "member_session_invalid", "x")] });
+  const r = await contactPost(dashOf(g), { kind: "mobile", step: "gate/send" });
+  assert.equal(r.status, 401);
+  assert.equal((await sayJson(r)).signed_out, true);
   assert.match(r.headers.getSetCookie().join("\n"), /no_member=;/);
-  const b = await r.text();
-  assert.match(b, /<h1>Your mobile number was changed<\/h1>/);
-  assert.match(b, /signed out on all devices\. Sign in again with your new number\./);
-  assert.match(b, /href="\/dashboard\/sign-in\/">Sign in again<\/a>/);
-  assert.doesNotMatch(b, /pdn-out/); // no signed-in menu
-  assert.deepEqual(f.calls.find((c) => c.path.endsWith("/act"))!.body.action, "verify_replacement");
+  const none = dashOf(fake({}));
+  none.call.member_token = "";
+  const nr = await contactPost(none, { kind: "mobile", step: "gate/send" });
+  assert.equal(nr.status, 401);
 });
 
-test("change step 1 (confirm code): a wrong code is announced and focus goes to the code field, for email and mobile", async () => {
-  for (const field of ["email", "mobile"] as const) {
-    const S = ok({ field, current_masked: "x***", proof_channel: "sms", proof_masked: "+63 917 *** 4567", step: "current_code" });
-    const f = fake({
-      "member/me": [ME], "member/pack": [NOT_LOCKED], [`member/account/change/${field}`]: [S],
-      [`member/account/change/${field}/act`]: [err(400, "wrong_code", "That code did not work. Please try again.", { code: ["That code did not work. Please try again."] })],
-    });
-    const b = await (await changePost(dashOf(f), field, { action: "verify_current", code: "000000" })).text();
-    assert.match(b, /<p class="err" id="code-msg" role="alert">That code did not work\. Please try again\.<\/p>/);
-    assert.match(b, /<input id="code"[^>]* autofocus aria-invalid="true" aria-describedby="code-msg">/);
-  }
-});
-
-test("change step 1: an empty submit gets a visible, announced message, with no call to the API", async () => {
-  for (const field of ["email", "mobile"] as const) {
-    const S = ok({ field, current_masked: "x***", proof_channel: "sms", proof_masked: "+63 917 *** 4567", step: "current_code" });
-    const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], [`member/account/change/${field}`]: [S] });
-    const b = await (await changePost(dashOf(f), field, { action: "verify_current", code: "  " })).text();
-    assert.match(b, /<p class="err" id="code-msg" role="alert">Enter the 6-digit code we sent you\.<\/p>/);
-    assert.match(b, / autofocus aria-invalid="true"/);
-    assert.match(b, /<form method="post" action="[^"]+" novalidate>\s*<input type="hidden" name="action" value="verify_current">/);
-    assert.ok(!f.calls.some((c) => c.path.endsWith("/act")));
-  }
-});
-
-test("change step 2 (new value): a refused value is announced and focus goes to the new-value field, for email and mobile", async () => {
-  for (const field of ["email", "mobile"] as const) {
-    const msg = field === "mobile" ? "Enter a valid Philippine mobile number." : "Enter a valid email address.";
-    const S = ok({ field, current_masked: "x***", proof_channel: "sms", proof_masked: "+63 917 *** 4567", step: "replacement" });
-    const f = fake({
-      "member/me": [ME], "member/pack": [NOT_LOCKED], [`member/account/change/${field}`]: [S],
-      [`member/account/change/${field}/act`]: [err(400, "invalid", msg, { new_value: [msg] })],
-    });
-    const b = await (await changePost(dashOf(f), field, { action: "send_replacement", new_value: "12345" })).text();
-    assert.match(b, /<p class="err" id="new-msg" role="alert">Enter a valid [^<]+<\/p>/);
-    assert.match(b, /<input id="new_value"[^>]* required autofocus aria-invalid="true" aria-describedby="new-msg">/);
-    assert.equal((b.match(/role="alert"/g) ?? []).length, 1);
-  }
+test("the retired step pages redirect to /dashboard/account/", () => {
+  const r = retiredStep();
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), "/dashboard/account/");
 });

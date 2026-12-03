@@ -228,9 +228,26 @@
     }
     return add(c, add(h("div", "po-actions"), btn("Open", "no-btn-ghost", function () { openProof(id); }), btn("Download", "no-btn-ghost", function () { downloadProof(id); })));
   }
+  function isXen(o) { return !!o && o.method === "xendit"; }
+  function chan(o) { return o && typeof o.payment_channel_label === "string" ? o.payment_channel_label : ""; } /* card or e-wallet, from the API (may be empty) */
+  function payLabel(o) { return isXen(o) ? chan(o) || "Card / GCash / Maya" : "Bank transfer"; }
+  function payTitle(o) { return chan(o) || (typeof o.payment_method_label === "string" && o.payment_method_label ? o.payment_method_label : ""); }
+  /* Xendit orders: the Payment card stands where the proof card is (there is no proof to review). */
+  function paymentCard(d, o) {
+    var st = d.payment_status || o.payment_status, label = st === "verified" ? "Paid" : "", rows = [["Paid with", chan(d) || chan(o) || payTitle(d) || payTitle(o) || "Credit / Debit Card / GCash / Maya"], ["Status", label]];
+    if (d.paid_at) rows.push(["Paid at", when(d.paid_at)]);
+    return add(card("Payment"), facts(rows));
+  }
+  function deliveryCard(d) {
+    var a = d.delivery_address && typeof d.delivery_address === "object" ? d.delivery_address : {}, c = card("Delivery");
+    if (!a.receiver_name && !a.line) return add(c, h("p", "po-sub", "The buyer hasn't given a delivery address yet. It's collected after payment, at the onboarding address step."));
+    var line = [a.line, a.barangay, a.city, a.province, a.zip || a.postal_code].filter(function (v) { return typeof v === "string" && v.trim(); }).join(", "), rows = [["Receiver name", a.receiver_name || ""], ["Receiver mobile", a.receiver_mobile || ""], ["Address", line]];
+    if (a.landmark) rows.push(["Landmark", a.landmark]);
+    return add(c, facts(rows));
+  }
   function historyItems(d) {
-    var items = [], n = d.submissions.length;
-    d.submissions.forEach(function (s) {
+    var subs = d.submissions || [], items = [], n = subs.length;
+    subs.forEach(function (s) {
       items.push({ k: "sent", t: n > 1 ? "Proof " + s.seq + " sent" : "Proof sent", s: (s.sender_name || "The buyer") + " sent " + peso(s.amount_sent_centavos) + ". Reference " + s.reference_number + ".", at: s.submitted_at, sub: s.id });
       (s.decisions || []).forEach(function (x) {
         var no = x.decision === "rejected" || x.decision === "reject";
@@ -272,8 +289,8 @@
     if (d.error) return errBox("We could not load this order", d.error, function () { loadDetail(id).then(function () { loadProof(id); }); });
     var sub = proofOf(id), g = h("div", "mc-grid"), left = h("div", "mc-col"), right = h("div", "mc-col"), kind = sub && sub.account_kind === "ewallet" ? "E-wallet" : "Bank";
     if (d.shipping_enabled === true && d.payment_status === "verified") add(left, shipmentCard(o, d));
-    add(left, proofCard(id, d), historyCard(id, d));
-    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), MR() ? MR().banner(o) : null);
+    add(left, isXen(d.method ? d : o) ? paymentCard(d, o) : proofCard(id, d), historyCard(id, d));
+    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), deliveryCard(d), MR() ? MR().banner(o) : null);
     if (sub) {
       add(right, add(card("Paid to", "The account the buyer chose, as it was when they paid."), facts([["Account", sub.account_provider_name + " · " + kind], ["Account name", sub.account_name], ["Account number", "ending " + sub.account_number_last4]])));
       add(right, add(card("Payment details from the buyer"), facts([["Order total", peso(d.price_centavos)], ["Amount sent", peso(sub.amount_sent_centavos)], ["Reference number", sub.reference_number],
@@ -313,7 +330,7 @@
   }
   function amountLine(o) { var p = priceOf(o); return p === null ? "" : peso(p); }
   function ticket(o) {
-    var t = h("div", "mc-ticket"), stub = h("div", "mc-stub"), body = h("div", "mc-body"), meta = h("div", "mc-meta"), acts = h("div", "mc-actions"), amt = amountLine(o), pay = h("span", "", "Bank or e-wallet transfer");
+    var t = h("div", "mc-ticket"), stub = h("div", "mc-stub"), body = h("div", "mc-body"), meta = h("div", "mc-meta"), acts = h("div", "mc-actions"), amt = amountLine(o), pay = h("span", "", isXen(o) ? payTitle(o) || "Credit / Debit Card / GCash / Maya" : "Bank or e-wallet transfer");
     add(stub, h("div", "mc-order", o.order_number), add(h("div"), pill()));
     if (amt) { add(pay, document.createTextNode(" · "), h("b", "", amt)); }
     add(meta, pay, h("span", "", "Placed " + placed(o.created_at)), pkgChip(o));
@@ -342,13 +359,14 @@
     d.setAttribute("aria-expanded", on ? "true" : "false"); box.push(d);
     return box;
   }
+  function payCell(o) { var c = h("div", "c-pay ol-pay", payLabel(o)); if (payTitle(o)) c.setAttribute("title", payTitle(o)); return c; }
   function tableRow(o) {
     var w = h("div", "mc-rowwrap"), r = h("div", "ol-row"), first = h("div", "c-ord"), act = h("div", "c-act ol-act"), k = keyOf(o), amt = amountLine(o), st = h("div", "c-sta ol-st"), sl = subline(o);
     w.setAttribute("role", "row"); w.setAttribute("id", "pk-row-" + o.id);
     add(first, h("span", "ol-no mc-order", o.order_number), h("span", "ol-dt", placedLong(o.created_at)), pill());
     rowActions(o).forEach(function (b) { act.appendChild(b); });
     add(st, chipsOf(o), sl, MR() ? MR().holdChip(o) : null, MR() ? MR().helpButton(o) : null);
-    add(r, first, h("div", "c-cus", o.buyer_name), h("div", "c-pay ol-pay", "Bank transfer"), add(h("div", "c-tot r num", amt), pkgChip(o, true)), st, act);
+    add(r, first, h("div", "c-cus", o.buyer_name), payCell(o), add(h("div", "c-tot r num", amt), pkgChip(o, true)), st, act);
     add(w, r);
     if (S.open[o.id] && k !== "review") add(w, add(h("div", "mc-detail"), detailGrid(o)));
     return w;

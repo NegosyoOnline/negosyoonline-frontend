@@ -9,6 +9,7 @@ import path from "node:path";
 import { partnershipPage, canSmsMarketing, memberRank } from "../src/lib/partnership-flow.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { academyCount, partnershipContent } from "../src/views/sante/partnership.ts";
+import { NO_FILTERS } from "../src/views/sante/media.ts";
 import { EMPTY_HUB, RANKS, rankState, referralLink, stageOf, type Hub } from "../src/views/sante/partnership-config.ts";
 import { SITE } from "./site.ts";
 
@@ -52,7 +53,7 @@ const HUB: Hub = {
   prospects: [{ id: "p1", name: "Ana <b>Reyes</b>", source: "Messenger", video_percent: 80, stage: "done_watching", last_activity: "2026-11-30T05:00:00Z", mobile: "09171231234" }, { id: "p2", name: "Ben Cruz", source: "", video_percent: 0, stage: "landing_page", last_activity: "", mobile: "" }],
   team: [{ id: "t1", name: "Cara Lim", type: "distributor", joined: "2026-11-20T00:00:00Z" }, { id: "t2", name: "Dan Ong", type: "member", joined: "2026-11-21T00:00:00Z" }],
 };
-const LABELLED = (hub: Hub) => partnershipContent({ hub, rank: null, academy: { state: "ok", courses: [] }, media: { state: "ok", count: 0, items: [] }, sms: false }).value;
+const LABELLED = (hub: Hub) => partnershipContent({ hub, rank: null, academy: { state: "ok", courses: [] }, media: { state: "ok", total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] }, sms: false }).value;
 const LROW = (id: string, completed: boolean, locked = false) => ({ id, title: `Lesson ${id}`, duration: "5:00", image_url: "", completed, locked });
 const DETAIL = (id: string, over: Record<string, unknown>) => ok({ ...COURSE({ id }), modules: [{ id: `m_${id}`, title: "Module 1", module_number: 1, completed_lessons: 0, total_lessons: 2, lessons: [LROW(`${id}_a`, false), LROW(`${id}_b`, false, true)] }], next_lesson: null, ...over });
 const base = (extra: Record<string, unknown> = {}, courses: Reply = COURSES, media: Reply = MEDIA) =>
@@ -211,12 +212,17 @@ test("the course detail is read per open course, for the signed-in member's own 
   assert.match(h, /href="\/dashboard\/training\/crs_2\/"/);
 });
 
-test("Media Library tab shows the member's media (escaped, public store only) and links to /dashboard/media/", async () => {
+test("Media Library tab is the full library (escaped, public store only): cards with Copy and Download, filters, no strip, no link to the old page", async () => {
   const h = await text(await partnershipPage(dashOf(fake(base()))));
-  assert.match(h, /data-phq="media-strip"/);
-  assert.match(h, /aria-label="Promo &lt;one&gt;"/);
-  assert.match(h, /Open the Media Library \(7\)/);
-  assert.match(h, /href="\/dashboard\/media\/"/);
+  assert.match(h, /<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" hidden>\s*<div class="ml-page" data-ml-page>/);
+  assert.match(h, /<h3 class="ml-name">Promo &lt;one&gt;<\/h3>/);
+  assert.match(h, /data-ml-copy data-caption="Hi"/);
+  assert.match(h, /\?download=1"/);
+  assert.match(h, /<legend>Type<\/legend>/);
+  assert.match(h, /data-phq-tab="media">[^]*?<span class="sec-count tnum">7<\/span>/);
+  assert.match(h, /css\/pack-media\.css\?v=[0-9a-f]{8}/);
+  assert.match(h, /js\/pack-media\.js\?v=[0-9a-f]{8}/);
+  assert.doesNotMatch(h, /media-strip|media-tile|media-foot|Open the Media Library|\/dashboard\/media\//);
   const none = await text(await partnershipPage(dashOf(fake(base({}, COURSES, NO_MEDIA)))));
   assert.match(none, /No media yet/);
 });

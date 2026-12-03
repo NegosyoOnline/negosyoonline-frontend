@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { affiliatePage, homePage, purchasesPage, type Dash } from "../src/lib/dashboard-flow.ts";
-import { mediaPage } from "../src/lib/media-flow.ts";
 import { ordersPage } from "../src/lib/orders-flow.ts";
 import { trainingPage } from "../src/lib/training-flow.ts";
+import { partnershipPage } from "../src/lib/partnership-flow.ts";
 import { bellGet, bellRead, bellReadAll } from "../src/lib/bell-flow.ts";
 import { initials } from "../src/views/sante/member.ts";
 import { assetVersions } from "../src/lib/assets.ts";
@@ -198,7 +198,7 @@ test("Affiliate Hub says the orders are in the app, with the app link only when 
 });
 
 test("a placeholder page goes to My Purchases while the order is rejected, and to the store home signed out", async () => {
-  for (const page of [trainingPage, mediaPage, affiliatePage, ordersPage]) {
+  for (const page of [trainingPage, partnershipPage, affiliatePage, ordersPage]) {
     assert.equal((await page(dashOf(fake({ "member/me": [ME], "member/pack": [LOCKED] })))).headers.get("location"), "/dashboard/purchases/");
     assert.equal((await page(dashOf(fake({}), {}, ""))).headers.get("location"), "/");
   }

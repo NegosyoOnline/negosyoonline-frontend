@@ -1,10 +1,9 @@
-/* The member Media Library page, /dashboard/media/ (the filters, the grid and "Load 12 more"). Signed out it goes to the store home; a rejected order sends it to My Purchases. */
-import { dashGet } from "../../../lib/dashboard-route.ts";
-import { mediaPage } from "../../../lib/media-flow.ts";
+/* /dashboard/media/ no longer has a page of its own: it goes to Partnership > Media Library (src/lib/media-redirect.ts). */
+import { mediaMoved } from "../../../lib/media-redirect.ts";
 import { neutralNotFound } from "../../../views/neutral.ts";
 
 export const dynamic = "force-dynamic";
 
-export const GET = (request: Request) => dashGet(request, mediaPage);
+export const GET = (request: Request) => mediaMoved(request);
 
 export { neutralNotFound as POST, neutralNotFound as PUT, neutralNotFound as PATCH, neutralNotFound as DELETE, neutralNotFound as OPTIONS };

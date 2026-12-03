@@ -1,14 +1,14 @@
-/* The member Media Library (ClickUp z8uq9mezdk): the page, its filters, "Load 12 more", the escaping, the file-address rule and
+/* The member Media Library (ClickUp z8uq9mezdk), now the Partnership > Media Library tab (ClickUp z8uq9mpu2w): the tab, its filters, "Load 12 more", the escaping, the file-address rule and
    the video-preview policy. The Django answers are faked with the backend's shapes (apps/media_library/api.py). */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { mediaPage } from "../src/lib/media-flow.ts";
+import { readFileSync, readdirSync } from "node:fs";
+import { partnershipPage } from "../src/lib/partnership-flow.ts";
 import { MAX_SHOWN, PAGE_SIZE, clock, fileLine, filtersOf, hrefFor, sizeText } from "../src/views/sante/media.ts";
 import nextConfig from "../next.config.ts";
-import { SITE } from "./site.ts";
+import { FILLED, SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
 const env = { apiBase: "http://api.test", secret, hostAliases: {} } as unknown as import("../src/lib/env.ts").StorefrontEnv;
@@ -27,7 +27,7 @@ function fake(replies: Record<string, Reply[]>) {
   return { calls, fetchImpl };
 }
 function dashOf(f: ReturnType<typeof fake>, query = "", token = TOKEN) {
-  const request = new Request(`http://www.santetest.com/dashboard/media/${query}`);
+  const request = new Request(`http://www.santetest.com/dashboard/partnership/${query}`);
   return {
     site: SITE, now: new Date("2026-11-14T00:00:00Z"), appUrl: "",
     call: { request, host: "demo.negosyotest.com", visitor_ip: "", member_token: token, binding: "", env },
@@ -53,17 +53,21 @@ const OPTIONS = {
   product_category: [{ value: "barley", label: "Barley", count: 8 }, { value: "drinks", label: "Drinks", count: 2 }],
 };
 const PAGE = (items: unknown[], over: Record<string, unknown> = {}) => ok({ items, count: items.length, offset: 0, limit: 12, next_offset: null, options: OPTIONS, ...over });
-const base = (media: Reply[]) => ({ "member/me": [ME], "member/pack": [FREE], "member/media": media });
+const base = (media: Reply[]) => ({ "member/me": [ME], "member/pack": [FREE], "member/training/courses": [ok({ courses: [], resume: null })], "member/partnership": [err(404)], "member/media": media });
 const text = (r: Response) => r.text();
+/* The tab is part of the Partnership page: its other reads are faked as empty (a failed hub read draws the empty states). */
+const mediaPage = (d: ReturnType<typeof dashOf>) => partnershipPage(d);
 
 test("the page lists the assets with Copy caption and Download, the filter rail with counts, search and sort, and no Source filter", async () => {
   const f = fake(base([PAGE([A("a1"), A("v1", { asset_type: "video", file_url: `${BLOB}/v1/x.mp4`, thumb_url: `${BLOB}/v1/p.jpg`, poster_url: `${BLOB}/v1/p.jpg`, duration_seconds: 65, is_new: true, crop_ratio: "9:16" })])]));
   const r = await mediaPage(dashOf(f));
   assert.equal(r.status, 200);
   const body = await text(r);
-  assert.match(body, /<header class="tr-ph ml-head"><p class="ml-eyebrow">Promotion materials<\/p><h1>Media Library<\/h1><p>Ready-to-post photos and videos for promoting Santé\.<\/p>/);
-  assert.match(body, /data-md-page="media"/);
-  assert.match(body, /class="pd md-plain tr-page ml-page"/);
+  assert.match(body, /<header class="tr-ph ml-head"><p class="ml-eyebrow">Promotion materials<\/p><h2>Media Library<\/h2><p>Ready-to-post photos and videos for promoting Santé\.<\/p>/);
+  assert.match(body, /data-md-page="partnership"/);
+  assert.match(body, /<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" hidden>\s*<div class="ml-page" data-ml-page>/);
+  assert.doesNotMatch(body, /media-strip|media-tile|Open the Media Library/);
+  assert.doesNotMatch(body, /\/dashboard\/media\//);
   assert.match(body, /<div class="ml-rail-head"><h2>Filters<\/h2>/);
   for (const label of ["Type", "Category", "Product"]) assert.match(body, new RegExp(`<legend>${label}</legend>`));
   assert.doesNotMatch(body, /Source/);
@@ -88,6 +92,7 @@ test("the page lists the assets with Copy caption and Download, the filter rail 
   assert.match(body, /<select name="sort" aria-label="Sort" data-pk-select data-pk-select-nofilter>/);
   assert.match(body, /js\/pack-select\.js\?v=[0-9a-f]{8}/);
   assert.match(body, /css\/pack-select\.css\?v=[0-9a-f]{8}/);
+  assert.match(body, /js\/pack-partnership\.js\?v=[0-9a-f]{8}/);
   assert.match(body, /js\/pack-media\.js\?v=[0-9a-f]{8}/);
   assert.match(body, /css\/pack-media\.css\?v=[0-9a-f]{8}/);
   assert.doesNotMatch(body, /<script(?![^>]*\ssrc=)/);
@@ -106,16 +111,21 @@ test("Django text is escaped, a file outside the media store is neither shown no
 });
 
 test("the filters in the address are cleaned, sent to Django, and shown selected; an unknown value becomes All", async () => {
-  const f = fake(base([PAGE([A("a1")])]));
+  const f = fake(base([PAGE([A("a1")]), PAGE([A("a1")], { count: 15 })])); // the filtered read, then the unfiltered count for the tab
   const body = await text(await mediaPage(dashOf(f, "?type=video&category=bogus&product_category=drinks&sort=oldest&search=%20barley%20%20promo%20")));
-  assert.deepEqual(f.calls.find((c) => c.path === "member/media")!.body, { host: "demo.negosyotest.com", token: TOKEN, type: "video", product_category: "drinks", search: "barley promo", sort: "oldest", offset: 0 });
+  assert.deepEqual(f.calls.filter((c) => c.path === "member/media").map((c) => c.body), [
+    { host: "demo.negosyotest.com", token: TOKEN, type: "video", product_category: "drinks", search: "barley promo", sort: "oldest", offset: 0 },
+    { host: "demo.negosyotest.com", token: TOKEN, sort: "newest", offset: 0 },
+  ]);
+  assert.match(body, /data-phq-tab="media">[^]*?<span class="sec-count tnum">15<\/span>/, "the tab count stays the whole library");
   assert.match(body, /name="type" value="video" checked/);
   assert.match(body, /name="category" value="" checked/);
   assert.match(body, /<option value="oldest" selected>/);
   assert.match(body, /value="barley promo"/);
   assert.match(body, /Clear all filters/);
   assert.deepEqual(filtersOf(new URLSearchParams("search=" + "x".repeat(300))).search.length, 100);
-  assert.equal(hrefFor({ type: "image", category: "", product_category: "", search: "a b", sort: "newest" }, 24), "/dashboard/media/?type=image&search=a+b&shown=24");
+  assert.equal(hrefFor({ type: "image", category: "", product_category: "", search: "a b", sort: "newest" }, 24), "/dashboard/partnership/?type=image&search=a+b&shown=24#media");
+  assert.equal(hrefFor({ type: "", category: "", product_category: "", search: "", sort: "newest" }), "/dashboard/partnership/#media");
 });
 
 test("Load 12 more: a link with a larger shown; shown=24 reads two pages and lists both; the fragment reads one page at the offset", async () => {
@@ -124,7 +134,7 @@ test("Load 12 more: a link with a larger shown; shown=24 reads two pages and lis
   const one = fake(base([PAGE(first, { count: 30, next_offset: 12 })]));
   const body = await text(await mediaPage(dashOf(one)));
   assert.match(body, /<b>30<\/b> assets/);
-  assert.match(body, /<a class="tr-btn tr-btn-go ml-btn ml-btn-go ml-more" href="\/dashboard\/media\/\?shown=24" data-ml-more data-next="12">Load 12 more<\/a>/);
+  assert.match(body, /<a class="tr-btn tr-btn-go ml-btn ml-btn-go ml-more" href="\/dashboard\/partnership\/\?shown=24#media" data-ml-more data-next="12">Load 12 more<\/a>/);
 
   const two = fake(base([PAGE(first, { count: 30, next_offset: 12 }), PAGE(second, { count: 30, offset: 12, next_offset: 24 })]));
   const body2 = await text(await mediaPage(dashOf(two, "?shown=24")));
@@ -146,7 +156,7 @@ test("empty states: no media at all, and no match for a filter", async () => {
   const none = { type: [], category: [], product_category: [] };
   const a = await text(await mediaPage(dashOf(fake(base([PAGE([], { options: none })])))));
   assert.match(a, /No media yet\./);
-  const b = await text(await mediaPage(dashOf(fake(base([PAGE([])])), "?type=video")));
+  const b = await text(await mediaPage(dashOf(fake(base([PAGE([]), PAGE([A("a1")])])), "?type=video")));
   assert.match(b, /No media matches these filters\./);
 });
 
@@ -154,12 +164,62 @@ test("signed out, a dead session, a rejected order, an unavailable site and a fa
   assert.equal((await mediaPage(dashOf(fake({}), "", ""))).headers.get("location"), "/");
   assert.equal((await mediaPage(dashOf(fake({ "member/me": [err(401, "member_session_invalid")] })))).headers.get("location"), "/");
   assert.equal((await mediaPage(dashOf(fake({ "member/me": [ME], "member/pack": [LOCKED] })))).headers.get("location"), "/dashboard/purchases/");
-  assert.equal((await mediaPage(dashOf(fake(base([err(404)]))))).status, 404);
   assert.equal((await mediaPage(dashOf(fake(base([err(401, "member_session_invalid")]))))).headers.get("location"), "/");
-  const down = await mediaPage(dashOf(fake(base([{ status: 500, body: {} }]))));
-  assert.notEqual(down.status, 200);
-  const odd = await mediaPage(dashOf(fake(base([ok({ items: "x" })]))));
-  assert.notEqual(odd.status, 200);
+  /* a media read that is missing, down or not in the backend's shape empties only the tab: the page still draws */
+  for (const bad of [err(404), { status: 500, body: {} }, ok({ items: "x" })]) {
+    const r = await mediaPage(dashOf(fake(base([bad]))));
+    assert.equal(r.status, 200);
+    const body = await text(r);
+    assert.match(body, /The Media Library could not load right now/);
+    assert.doesNotMatch(body, /data-ml-grid/);
+    assert.match(body, /data-phq="rank"/);
+  }
+  const lost = await mediaPage(dashOf(fake(base([{ status: 500, body: {} }])), "?fragment=1&offset=12"));
+  assert.equal(lost.status, 503, "a failed in-place read is an error the script answers with Try again");
+});
+
+/* The two routes, with a served site (the site read faked, as tests/portal.test.ts does) and with an unserved one. */
+async function withSite(served: boolean, run: () => Promise<void>): Promise<void> {
+  const names = ["STOREFRONT_API_BASE", "STOREFRONT_SERVER_SECRET", "STOREFRONT_HOST_ALIASES", "VERCEL"];
+  const before = { fetch: globalThis.fetch, error: console.error, env: names.map((n) => process.env[n]) };
+  globalThis.fetch = (async (input: string | URL | Request) => String(input).startsWith("http://api.test/storefront/v1/site/") && served
+    ? Response.json(FILLED) : Response.json({ error: {} }, { status: 404 })) as typeof fetch;
+  console.error = () => {};
+  Object.assign(process.env, { STOREFRONT_API_BASE: "http://api.test", STOREFRONT_SERVER_SECRET: secret, STOREFRONT_HOST_ALIASES: "www.santetest.com=demo-store.negosyotest.com", VERCEL: "" });
+  try { await run(); } finally {
+    globalThis.fetch = before.fetch;
+    console.error = before.error;
+    names.forEach((n, i) => { if (before.env[i] === undefined) delete process.env[n]; else process.env[n] = before.env[i]; });
+  }
+}
+const HOST = "www.santetest.com:3062";
+
+test("the old /dashboard/media/ address, with any path under it, goes to the Media Library tab and keeps the cleaned filters", async () => {
+  const { GET: root } = await import("../src/app/dashboard/media/route.ts");
+  const { GET: sub } = await import("../src/app/dashboard/media/[...path]/route.ts");
+  await withSite(true, async () => {
+    for (const [handler, path, to] of [
+      [root, "/dashboard/media/", "/dashboard/partnership/#media"],
+      [root, "/dashboard/media", "/dashboard/partnership/#media"],
+      [sub, "/dashboard/media/anything/else/", "/dashboard/partnership/#media"],
+      [root, "/dashboard/media/?type=video&category=bogus&sort=oldest&search=%20a%20%20b", "/dashboard/partnership/?type=video&search=a+b&sort=oldest#media"],
+    ] as const) {
+      const r = await handler(new Request(`http://${HOST}${path}`, { headers: { host: HOST } }));
+      assert.ok([301, 302, 307, 308].includes(r.status), `${path} ${r.status}`);
+      assert.equal(r.headers.get("location"), to, path);
+    }
+  });
+  await withSite(false, async () => {
+    const r = await root(new Request(`http://${HOST}/dashboard/media/`, { headers: { host: HOST } }));
+    assert.equal(r.status, 404, "an unserved site gets the neutral page, not a redirect");
+  });
+});
+
+test("the separate Media Library page is gone: no /dashboard/media/ page file, view or flow remains, only the redirects", () => {
+  const list = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? list(`${dir}/${e.name}`).map((x) => `${e.name}/${x}`) : [e.name]).sort();
+  assert.deepEqual(list(new URL("../src/app/dashboard/media", import.meta.url).pathname), ["[...path]/route.ts", "route.ts"]);
+  const flow = readFileSync(new URL("../src/lib/media-flow.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(flow, /mediaPage|memberDocument/);
 });
 
 test("an asset the page cannot draw is left out", async () => {
@@ -173,20 +233,20 @@ test("clock writes minutes and seconds", () => {
   assert.equal(clock(600), "10:00");
 });
 
-test("only the Media Library page may load a video, from the media store only; every other path keeps the strict policy", async () => {
+test("only the Partnership page (it holds the Media Library) may load a video, from the media store only; every other path keeps the strict policy", async () => {
   type Rule = { source: string; headers: { key: string; value: string }[] };
   const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as { pathToRegexp: (s: string) => RegExp };
   const rules = (await nextConfig.headers!()) as Rule[];
   const policyFor = (path: string) => rules.filter((r) => r.headers.some((h) => h.key === "Content-Security-Policy")).filter((r) => pathToRegexp(r.source).test(path))
     .map((r) => r.headers.find((h) => h.key === "Content-Security-Policy")!.value);
-  for (const path of ["/dashboard/media/", "/dashboard/media"]) {
+  for (const path of ["/dashboard/partnership/", "/dashboard/partnership"]) {
     const hit = policyFor(path);
     assert.equal(hit.length, 1, path);
     assert.match(hit[0], /media-src https:\/\/\*\.public\.blob\.vercel-storage\.com(;|$)/, path);
     assert.match(hit[0], /script-src 'self'(;|$)/);
     assert.match(hit[0], /connect-src 'self'(;|$)/);
   }
-  for (const path of ["/dashboard/", "/dashboard/training/", "/dashboard/media/x/", "/products/"]) {
+  for (const path of ["/dashboard/", "/dashboard/training/", "/dashboard/partnership/x/", "/dashboard/media/", "/products/"]) {
     const hit = policyFor(path);
     assert.equal(hit.length, 1, path);
     assert.doesNotMatch(hit[0], /media-src/, path);
@@ -220,7 +280,7 @@ test("a Blob video and an image carry no embed address, and the Media Library pa
   assert.equal((body.match(/data-embed=""/g) ?? []).length, 2);
   type Rule = { source: string; headers: { key: string; value: string }[] };
   const rules = (await nextConfig.headers!()) as Rule[];
-  const mediaRule = rules.find((r) => r.source === "/dashboard/media{/}?")!;
+  const mediaRule = rules.find((r) => r.source === "/dashboard/partnership{/}?")!;
   assert.match(mediaRule.headers.find((h) => h.key === "Content-Security-Policy")!.value, /frame-src https:\/\/iframe\.mediadelivery\.net(;|$)/);
   const js = readFileSync(new URL("../public/assets/sante/js/pack-media.js", import.meta.url), "utf8");
   assert.match(js, /createElement\("iframe"\)/); assert.match(js, /setAttribute\("title", title \|\| "Video"\)/);
@@ -232,7 +292,8 @@ test("the preview popup is TWCinc's layout: media left, details right, caption b
   assert.match(body, /data-cat="Page Post" data-date="Jul 31, 2026" data-format="JPG \u00b7 Image" data-dims="1080 \u00d7 1350 \(4:5\)" data-size="315 KB" data-download="[^"]*\?download=1"/);
   const dialog = /<dialog[\s\S]*<\/dialog>/.exec(body)?.[0] ?? "";
   for (const hook of ["data-ml-stage", "data-ml-dialog-cat", "data-ml-dialog-title", "data-ml-dialog-pub", "data-ml-dialog-meta", "Ready-made caption", "data-ml-dialog-copy", "data-ml-dialog-dl", "data-ml-dialog-close"]) assert.ok(dialog.includes(hook), hook);
-  assert.doesNotMatch(body, /Schedule post|Coming soon/i);
+  assert.doesNotMatch(/<div id="phq-sec-media"[\s\S]*?<div id="phq-sec-settings"/.exec(body)?.[0] ?? "x", /Schedule post|Coming soon/i);
+  assert.match(body, /<div id="phq-sec-media"/);
 });
 
 test("the preview popup CSS: two panes, scrolling caption, pinned actions, round close, stacked under 800px, no Schedule", () => {
@@ -377,7 +438,7 @@ test("text sizes match the owner dashboard (apps/dash dash.css): body 16, labels
   assert.match(media, /\.ml-page \.ml-search input \{[^}]*font: 500 16px/);
   assert.match(media, /\.ml-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(media, /min-height: 44px/);
-  assert.match(media, /@media \(min-width: 900px\) \{ \.ml-head h1 \{ font-size: 34px;/);
+  assert.match(media, /@media \(min-width: 900px\) \{ \.ml-head h1, \.ml-head h2 \{ font-size: 34px;/);
   // The shared member sheets have no text under 14px (the bell count, avatar and progress ring inside fixed circles excepted).
   const bar = read("pack-member-bar.css");
   const small = [...bar.matchAll(/^(.*?)(?:font-size: *|font: *\d+ )(\d+(?:\.\d+)?)px/gm)].filter((m) => Number(m[2]) < 14 && !/pdn-badge|pdn-avatar|tr-ring|tr-cal/.test(m[1]));

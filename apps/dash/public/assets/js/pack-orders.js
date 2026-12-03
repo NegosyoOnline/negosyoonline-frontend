@@ -100,6 +100,7 @@
       if (!res.ok) { S.listState = "error"; render(); return; }
       var sites = D.sitesOf(res);
       if (!sites.length) { S.rows = []; S.listState = "empty"; render(); return; }
+      if (window.NOOrdersMoved && window.NOOrdersMoved.take(sites, "pack")) return; /* a Santé site: Orders moved to the Santé Dashboard (orders-moved.js, ClickUp z8uq9mptz0) */
       S.site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
       reloadList(mine, false);
     });

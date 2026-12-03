@@ -55,7 +55,7 @@
     <div class="side-sep" data-full hidden></div>
     <nav class="side-nav" aria-label="Dashboard sections" data-full hidden>
       <a href="/" data-route="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7v9H4z"/></svg>Overview</a>
-      <a href="/orders/" data-route="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h3"/></svg>Orders</a>
+      <a href="/orders/" data-route="orders" data-orders-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h3"/></svg>Orders</a>
       <a href="/products/" data-route="products"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8"/></svg>Products</a>
       <a href="/inbox/" data-route="inbox" data-inbox-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/></svg>Inbox</a>
       <a href="/sms/" data-route="sms" data-sms-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2M9 7h6M9 10h4"/></svg>SMS Marketing</a>
@@ -463,7 +463,7 @@
 </div>
 <nav class="tabs dash-chrome" id="tabs" aria-label="Dashboard sections" data-full hidden>
   <a href="/" data-route="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7v9H4z"/></svg>Overview</a>
-  <a href="/orders/" data-route="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h3"/></svg>Orders</a>
+  <a href="/orders/" data-route="orders" data-orders-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h3"/></svg>Orders</a>
   <a href="/products/" data-route="products"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8"/></svg>Products</a>
   <a href="/inbox/" data-route="inbox" data-inbox-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/></svg>Inbox</a>
   <a href="/settings/billing/" data-route="settings-billing" data-billing-only-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>Billing</a>
@@ -490,7 +490,7 @@
 </dialog>
 <script src="/assets/js/config.js?v=20261028zy"></script>
 <script src="/assets/js/app.js?v=20261113ht1"></script>
-<script src="/assets/js/dashboard.js?v=20261201pv1"></script>
+<script src="/assets/js/dashboard.js?v=20261204om1"></script>
 <script src="/assets/js/account.js?v=20261203ol2"></script>
 <script src="/assets/js/owner-link.js?v=20261203ol2"></script>
 <script src="/assets/js/billing.js?v=20261126b2"></script>
@@ -501,9 +501,10 @@
 <script src="/assets/js/storefront-settings.js?v=20261110na1"></script>
 <script src="/assets/js/earnings.js?v=20261110na1"></script>
 <script src="/assets/js/member-recovery.js?v=20261113mr2"></script>
+<script src="/assets/js/orders-moved.js?v=20261204om1"></script>
 <script src="/assets/js/registrations.js?v=20261203d1fe1"></script>
-<script src="/assets/js/pack-orders.js?v=20261203dc3"></script>
-<script src="/assets/js/shop-orders.js?v=20261116bo1"></script>
+<script src="/assets/js/pack-orders.js?v=20261204om1"></script>
+<script src="/assets/js/shop-orders.js?v=20261204om1"></script>
 <script src="/assets/js/help.js?v=20261113hc2"></script>
 <script src="/assets/js/products.js?v=20261201ed1"></script>
 <script src="/assets/js/inbox-sms.js?v=20261124ml13"></script>

@@ -98,7 +98,8 @@ test("the Orders page is active in both bars on /dashboard/store-orders/", async
   assert.equal(res.status, 200);
   const page = await res.text();
   assert.match(page, /<title>Orders \|/);
-  assert.match(page, /Orders are coming here soon\./);
+  assert.match(page, /id="view-pack-orders"/);
+  assert.match(page, /id="orders-tabs"/);
   assert.match(page, /js\/owner-dash\.js\?v=[0-9a-f]{8}/);
   assert.doesNotMatch(page, /<script>[^<]/); // no inline script
   const active = [...page.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]);
@@ -120,7 +121,7 @@ test("store-orders is a 404 when the owner ping is not ok, even if /me says owne
     const f = fake({ "member/me": [OWNER], "member/owner/ping": [reply] });
     const res = await storeOrdersPage(dashOf(f, "http://www.santetest.com/dashboard/store-orders/"));
     assert.equal(res.status, 404);
-    assert.doesNotMatch(await res.text(), /Orders are coming here soon/);
+    assert.doesNotMatch(await res.text(), /view-pack-orders/);
   }
 });
 
@@ -152,11 +153,11 @@ test("memberOwnerPing sends the secret and {host, token}, and only {ok: true} is
 
 const plan = (method: string, path: string): Plan | null => planOf(method, path.split("/"), {}, {});
 
-test("the owner proxy's allow-list has ping only, and refuses everything else", () => {
+test("the owner proxy's allow-list has ping (S0) and the Orders routes (S1), and refuses everything else", () => {
   assert.equal(plan("GET", "ping")?.path, "ping");
-  for (const [m, p] of [["POST", "ping"], ["GET", "orders"], ["GET", "ping/extra"], ["DELETE", "ping"], ["GET", ".."], ["GET", "inquiries/conversations"]]) assert.equal(plan(m, p), null, `${m} ${p}`);
+  for (const [m, p] of [["POST", "ping"], ["GET", "orders"], ["GET", "pack/orders/x/delete"], ["GET", "ping/extra"], ["DELETE", "ping"], ["GET", ".."], ["GET", "inquiries/conversations"]]) assert.equal(plan(m, p), null, `${m} ${p}`);
   assert.equal(planOf("GET", [], {}, {}), null);
-  assert.ok(PASS.has(404) && PASS.has(200) && !PASS.has(500) && !PASS.has(403));
+  assert.ok(PASS.has(404) && PASS.has(200) && !PASS.has(500) && !PASS.has(401));
 });
 
 test("the owner proxy passes the call to Django with the secret, host, token and visitor ip, and nothing else", async () => {

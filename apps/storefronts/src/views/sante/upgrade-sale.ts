@@ -6,6 +6,7 @@
    css/upgrade-sale.css and js/upgrade-sale.js (the policy allows no inline script). */
 import { html, Markup } from "../../lib/html.ts";
 import { asset } from "../../lib/assets.ts";
+import { upgradeSaleShareHead } from "../../lib/seo.ts";
 import { salePackages, type Pack, type PackPackage } from "../../lib/django.ts";
 import { CHECKOUT_PATH, LANDING_PATH, packDocument, pesos, type PackCtx } from "./pack-page.ts";
 
@@ -366,11 +367,12 @@ ${buy ? html`<div class="us-sticky" data-us-sticky><div class="us-sticky-in"><sp
 </div>`;
 }
 
-export function upgradeSaleDocument(c: PackCtx, pack: Pack, now: Date = new Date(), search = ""): Markup {
+export function upgradeSaleDocument(c: PackCtx, pack: Pack, now: Date = new Date(), search = "", host = ""): Markup {
+  const title = "Santé Business Upgrade Sale";
   return packDocument(c, {
-    title: "Santé Business Upgrade Sale",
+    title,
     content: upgradeSaleContent(c, pack, now, search),
-    head: html`<link rel="stylesheet" href="${asset("css/upgrade-sale.css")}">`,
+    head: html`<link rel="stylesheet" href="${asset("css/upgrade-sale.css")}">${upgradeSaleShareHead(host, title)}`,
     scripts: ["js/upgrade-sale.js"],
     bodyClass: "us-light",
   });

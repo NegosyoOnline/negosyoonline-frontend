@@ -83,6 +83,30 @@ export function seoHead(a: SeoArgs): Markup {
 ${a.jsonLd.map((d) => safe(`<script type="application/ld+json">${jsonLdText(d)}</script>\n`))}`;
 }
 
+/** Share tags only, for the noindex Upgrade Sale page (ClickUp z8uq9mpjx8): the page's own image on every host, the Live4More hosts
+    included. No description, canonical or JSON-LD. "" when the request has no plain host to build absolute addresses from. */
+export const UPGRADE_SALE_PATH = "/funnel/upgrade-sale/";
+export const UPGRADE_SALE_IMAGE_ALT = "Santé Business Upgrade Sale";
+export function upgradeSaleShareHead(host: string, title: string): Markup {
+  if (!host) return html``;
+  const origin = `https://${host}`;
+  const image = `${origin}${asset("img/upgrade-sale-share-1200x630.jpg")}`;
+  return html`
+<meta property="og:type" content="website">
+<meta property="og:title" content="${title}">
+<meta property="og:url" content="${origin}${UPGRADE_SALE_PATH}">
+<meta property="og:image" content="${image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="${UPGRADE_SALE_IMAGE_ALT}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:image" content="${image}">
+<meta name="twitter:image:alt" content="${UPGRADE_SALE_IMAGE_ALT}">
+`;
+}
+
 export function organizationLd(host: string, storeName: string): Record<string, unknown> {
   return {
     "@context": "https://schema.org",

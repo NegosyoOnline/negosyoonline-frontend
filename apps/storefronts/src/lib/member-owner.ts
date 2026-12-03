@@ -19,12 +19,12 @@ const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.
 export type Plan = { path: string; payload: Obj; adapt: (body: unknown) => unknown; file?: boolean };
 const same = (b: unknown): unknown => b;
 
-/** The browser's query for the owner routes: plain keys with short values, at most 6; `ids` (a page of order ids, up to 200) may be long. Anything else is dropped. */
+/** The browser's query for the owner routes: plain keys with short values, at most 6; `ids` (a page of order ids, up to 200) may be long, a page `cursor` (the Inbox's) a little. Anything else is dropped. */
 export function ownerQuery(search: URLSearchParams): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of search) {
     if (Object.keys(out).length >= 6) break;
-    if (/^[a-z_]{1,32}$/.test(key) && value.length <= (key === "ids" ? 14000 : 80)) out[key] = value;
+    if (/^[a-z_]{1,32}$/.test(key) && value.length <= (key === "ids" ? 14000 : key === "cursor" || key === "stored_cursor" ? 300 : 80)) out[key] = value;
   }
   return out;
 }
@@ -65,6 +65,33 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (GET && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery`);
   if (POST && m(`members/${ID}/recovery/check`)) return to(rest, b);
   if (POST && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery/save`, b);
+  return inboxPlan(method, segments, query, body); // Store Inbox (S3), its own block below
+}
+
+/* Store Inbox (S3, ClickUp z8uq9mpu7f; CONTRACT-s3-store-inbox-routes): the dash's own paths without the site, as POSTs with the query as body fields. Only the
+   routes the ported Inbox scripts call are here; the contract's unread/, comments/status/, sms/*, members/ and contacts routes are not called by the Inbox page
+   and are left off. A ref is the dash's (wc_..., em_..., fm_..., cm_... and a hex tail); the static segments are never read as one. */
+const REF = `(?!(?:status|unread|channels|sms)$)[A-Za-z0-9_-]{3,128}`;
+const INBOX_KEYS = ["stored_cursor", "q", "status", "unread", "answered", "channel"];
+const COMMENT_KEYS = ["scope", "answered", "unread", "q", "cursor"];
+export function inboxPlan(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
+  const rest = segments.join("/");
+  const b = obj(body);
+  const GET = method === "GET", POST = method === "POST";
+  const to = (path: string, payload: Obj = {}): Plan => ({ path, payload, adapt: same });
+  const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
+  const pick = (keys: readonly string[]): Obj => {
+    const out: Obj = {};
+    for (const k of keys) if (query[k] !== undefined) out[k] = query[k];
+    return out;
+  };
+  if (GET && rest === "inquiries/channels") return to("inquiries/channels");
+  if (GET && rest === "inquiries/conversations") return to("inquiries/conversations", pick(INBOX_KEYS));
+  if (GET && m(`inquiries/conversations/${REF}`)) return to(rest);
+  if (POST && m(`inquiries/conversations/${REF}/(reply|close|reopen|read)`)) return to(rest, b);
+  if (GET && rest === "inquiries/comments") return to("inquiries/comments", pick(COMMENT_KEYS));
+  if (GET && m(`inquiries/comments/${REF}`)) return to(rest);
+  if (POST && m(`inquiries/comments/${REF}/(read|reply|private-reply|hide)`)) return to(rest, b);
   return null;
 }
 

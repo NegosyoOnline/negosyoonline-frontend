@@ -20,6 +20,7 @@ export const SMS_PATH = "/dashboard/sms/";
 export const NO_PROSPECTS = "No prospects yet";
 export const NO_TEAM = "No team members yet";
 export const NO_LINK = "Your referral link is coming soon.";
+export const STORE_INBOX_PATH = "/dashboard/partnership/store-inbox/"; // Store Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus)
 
 const SVG = (d: string, size = 16): Markup => html`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d.split("|").map((p) => html`<path d="${p}"/>`)}</svg>`;
 const I = {
@@ -194,7 +195,7 @@ function settingsSection(hub: Hub): Markup {
   </section></div>`;
 }
 
-export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean };
+export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean };
 
 /** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing tab. `rank` is the member's rank slug (anything else is no rank). */
 export function partnershipContent(v: PartnershipInput): Markup {
@@ -206,6 +207,7 @@ export function partnershipContent(v: PartnershipInput): Markup {
   ${rankHero(v.hub, v.rank)}
   <div class="sec-tabs" role="tablist" aria-label="Partnership sections" data-phq-tabs>
     ${tab("prospects", I.target, "Prospects", v.hub.prospects.length, true)}${tab("team", I.users, "My Team", v.hub.team.length)}${tab("academy", I.cap, "Academy", `${n.done}/${n.total}`)}${tab("media", I.photo, "Media Library", mediaCount)}${tab("settings", I.sliders, "Settings", null)}
+    ${v.owner ? html`<a class="sec-tab" href="${STORE_INBOX_PATH}" data-phq="store-inbox-tab">${SVG(I.chat, 15)} Store Inbox</a>` : ""}
     ${v.sms ? html`<a class="sec-tab sec-tab-link" href="${SMS_PATH}" data-phq="sms-tab">${SVG(I.chat, 15)} SMS Marketing</a>` : ""}
   </div>
   ${prospectsSection(v.hub)}${teamSection(v.hub)}${academySection(v.academy)}${mediaSection(v.media)}${settingsSection(v.hub)}

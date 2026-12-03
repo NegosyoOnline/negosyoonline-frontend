@@ -76,6 +76,7 @@ const VERSIONS: Record<string, string> = {
   "js/sms-contacts.js": "3a188f14", // ported from apps/dash contacts.js
   "js/sms-inbox.js": "f6ec41e6", // ported from apps/dash inbox.js, SMS Marketing mode only
   "js/sms-boot.js": "7d604de4", // this storefront's own file: opens the screen the page carries
+  "js/owner-dash.js": "d352fd2a", // this storefront's own file: the NOOwner shim the owner screens call (ClickUp z8uq9mpr5g, S0 of the sales menus)
   "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload
   // Member Home v3 corrections 1 (ClickUp z8uq9mgmjg): Coach Ed's four category photos (800px) and the brown parcel (400px, with alpha)
   "img/dash-category-barley-essentials.webp": "66454c47",

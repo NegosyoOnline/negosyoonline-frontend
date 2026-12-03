@@ -68,7 +68,7 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   const academy: AcademyData = courses.state === "ok" ? { state: "ok", courses: await withLessons(a, d, courses.courses) } : { state: "failed" };
   const mediaData: MediaData = media.state === "ok" ? { state: "ok", count: media.count, items: media.items } : { state: "failed" };
   const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member) });
-  return htmlResponse(memberDocument(chrome(d.site, d.now), {
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT], styles: [PARTNERSHIP_STYLE],
   }));
 }

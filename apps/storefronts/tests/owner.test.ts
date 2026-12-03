@@ -1,0 +1,193 @@
+/* The store owner's surface (ClickUp z8uq9mpr5g, S0 of the sales menus): the Orders nav gating (5 items for the owner, 4 for everyone else), the
+   store-orders page and its 404 for a non-owner, the owner ping, and the owner proxy's allow-list and passthrough (Django faked). */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import type { Dash } from "../src/lib/dashboard-flow.ts";
+import { homePage, purchasesPage } from "../src/lib/dashboard-flow.ts";
+import { isMember, isStoreOwner, memberOwnerPing } from "../src/lib/django.ts";
+import { ownerApi, storeOrdersPage } from "../src/lib/owner-flow.ts";
+import { PASS, memberOwner, planOf, type Plan } from "../src/lib/member-owner.ts";
+import { SECTIONS, bottomItems, chrome, menuSections } from "../src/views/sante/member.ts";
+import { SITE } from "./site.ts";
+
+const secret = randomBytes(24).toString("hex");
+const env = { apiBase: "http://api.test", secret, hostAliases: "" } as unknown as import("../src/lib/env.ts").StorefrontEnv;
+const TOKEN = "M".repeat(43);
+
+type Reply = { status: number; body: unknown };
+function fake(replies: Record<string, Reply[]>) {
+  const calls: { path: string; body: Record<string, unknown>; auth: string | null }[] = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    const route = url.replace("http://api.test/storefront/v1/", "").replace(/\/(\?.*)?$/, "");
+    calls.push({ path: route, body: init.body === undefined ? {} : JSON.parse(String(init.body)), auth: new Headers(init.headers).get("authorization") });
+    const next = (replies[route] ?? []).shift();
+    if (!next) throw new Error(`unexpected call: ${route}`);
+    return Promise.resolve(Response.json(next.body, { status: next.status }));
+  };
+  return { calls, fetchImpl };
+}
+function dashOf(f: ReturnType<typeof fake>, url: string, init: RequestInit = {}, token = TOKEN): Dash {
+  const request = new Request(url, init);
+  return {
+    site: SITE, now: new Date("2026-12-03T00:00:00Z"), appUrl: "",
+    call: { request, host: "demo.negosyotest.com", visitor_ip: "", member_token: token, binding: "", env },
+    calls: { env, fetchImpl: f.fetchImpl, log: () => {} },
+  };
+}
+const member = (caps: Record<string, unknown> | undefined): Reply => ({ status: 200, body: { member: { id: "m1", full_name: "Ana Santos", email: "a@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true, ...(caps ? { capabilities: caps } : {}) } } });
+const OWNER = member({ sms_marketing: false, store_owner: true });
+const PLAIN = member({ sms_marketing: false, store_owner: false });
+const NOPACK: Reply = { status: 200, body: { pack: null, registration: null } };
+const OK: Reply = { status: 200, body: { ok: true } };
+const NOT_FOUND: Reply = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
+
+const navOf = (page: string, cls: string) => {
+  const start = page.indexOf(cls);
+  return page.slice(start, page.indexOf("</nav>", start));
+};
+const labels = (nav: string) => [...nav.matchAll(/<a [^>]*>(?:[^]*?<span class="mbn-label">([^<]+)<\/span>|([^<]+)<\/a>)/g)].map((m) => m[1] ?? m[2]);
+
+test("/me capabilities.store_owner is read, and only true counts", () => {
+  assert.equal(isStoreOwner({ capabilities: { store_owner: true } }), true);
+  assert.equal(isStoreOwner({ capabilities: { store_owner: false } }), false);
+  assert.equal(isStoreOwner({ capabilities: { sms_marketing: true } }), false);
+  assert.equal(isStoreOwner({}), false);
+  assert.equal(isStoreOwner(null), false);
+  const base = { id: "m", full_name: "A", email: "a@b.test", mobile: "+63", email_verified: true, mobile_verified: true };
+  assert.equal(isMember({ ...base, capabilities: { sms_marketing: false, store_owner: true } }), true);
+  assert.equal(isMember({ ...base, capabilities: { store_owner: "yes" } }), false);
+});
+
+test("the owner's menu has Orders between Products and My Purchases; everyone else's menu is unchanged", () => {
+  assert.deepEqual(menuSections(false).map((s) => s.label), ["Home", "Products", "My Purchases", "Partnership"]);
+  assert.deepEqual(menuSections(true).map((s) => s.label), ["Home", "Products", "Orders", "My Purchases", "Partnership"]);
+  assert.deepEqual(bottomItems().map((n) => n.label), ["Home", "Products", "My Purchases", "Partnership"]);
+  assert.deepEqual(bottomItems(true).map((n) => n.label), ["Home", "Products", "Orders", "My Purchases", "Partnership"]);
+  assert.equal(bottomItems(true)[2].path, "/dashboard/store-orders/");
+  assert.equal(SECTIONS.some((s) => s.key === "store-orders"), false); // never in the static list
+  assert.equal(chrome(SITE).owner, undefined);
+  assert.equal(chrome(SITE, new Date(), { capabilities: { store_owner: true } }).owner, true);
+  assert.equal(chrome(SITE, new Date(), { capabilities: { store_owner: false } }).owner, undefined);
+});
+
+test("the owner sees 5 items on the desktop bar and the phone bar; a member sees 4 and the same HTML as before", async () => {
+  const run = async (me: Reply) => {
+    const f = fake({ "member/me": [me], "member/pack": [NOPACK], "member/orders": [{ status: 200, body: { orders: [] } }], "member/notices": [{ status: 200, body: { notices: [] } }] });
+    const res = await purchasesPage(dashOf(f, "http://www.santetest.com/dashboard/purchases/"));
+    assert.equal(res.status, 200);
+    return res.text();
+  };
+  const owner = await run(OWNER);
+  assert.deepEqual(labels(navOf(owner, '<ul class="pdn-links"')), ["Home", "Products", "Orders", "My Purchases", "Partnership"]);
+  assert.deepEqual(labels(navOf(owner, '<nav class="mbn"')), ["Home", "Products", "Orders", "My Purchases", "Partnership"]);
+  assert.match(owner, /<a href="\/dashboard\/store-orders\/">Orders<\/a>/);
+  const plain = await run(PLAIN);
+  assert.deepEqual(labels(navOf(plain, '<ul class="pdn-links"')), ["Home", "Products", "My Purchases", "Partnership"]);
+  assert.deepEqual(labels(navOf(plain, '<nav class="mbn"')), ["Home", "Products", "My Purchases", "Partnership"]);
+  assert.doesNotMatch(plain, /store-orders/);
+  const old = await run(member(undefined)); // an older API answer: no capabilities at all
+  assert.equal(old, plain);
+});
+
+test("the Orders page is active in both bars on /dashboard/store-orders/", async () => {
+  const f = fake({ "member/me": [OWNER], "member/owner/ping": [OK], "member/pack": [NOPACK] });
+  const res = await storeOrdersPage(dashOf(f, "http://www.santetest.com/dashboard/store-orders/"));
+  assert.equal(res.status, 200);
+  const page = await res.text();
+  assert.match(page, /<title>Orders \|/);
+  assert.match(page, /Orders are coming here soon\./);
+  assert.match(page, /js\/owner-dash\.js\?v=[0-9a-f]{8}/);
+  assert.doesNotMatch(page, /<script>[^<]/); // no inline script
+  const active = [...page.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]);
+  assert.ok(active.includes("/dashboard/store-orders/"), "Orders is marked as the current page");
+  assert.deepEqual(f.calls.map((c) => c.path), ["member/me", "member/owner/ping", "member/pack"]);
+});
+
+test("store-orders is a 404 for a non-owner, and nothing owner-side is called", async () => {
+  for (const me of [PLAIN, member(undefined)]) {
+    const f = fake({ "member/me": [me] });
+    const res = await storeOrdersPage(dashOf(f, "http://www.santetest.com/dashboard/store-orders/"));
+    assert.equal(res.status, 404);
+    assert.deepEqual(f.calls.map((c) => c.path), ["member/me"]);
+  }
+});
+
+test("store-orders is a 404 when the owner ping is not ok, even if /me says owner", async () => {
+  for (const reply of [NOT_FOUND, { status: 200, body: { ok: false } }, { status: 500, body: {} }]) {
+    const f = fake({ "member/me": [OWNER], "member/owner/ping": [reply] });
+    const res = await storeOrdersPage(dashOf(f, "http://www.santetest.com/dashboard/store-orders/"));
+    assert.equal(res.status, 404);
+    assert.doesNotMatch(await res.text(), /Orders are coming here soon/);
+  }
+});
+
+test("store-orders: signed out goes to the store home; a rejected order goes to My Purchases", async () => {
+  const out = await storeOrdersPage(dashOf(fake({}), "http://www.santetest.com/dashboard/store-orders/", {}, ""));
+  assert.equal(out.headers.get("location"), "/");
+  const locked = fake({ "member/me": [OWNER], "member/owner/ping": [OK], "member/pack": [{ status: 200, body: { pack: { order_number: "SP-1", payment_status: "rejected", payment_label: "Needs attention", method_label: "Bank transfer", price_centavos: 100, tone: "att", benefits_off: true, proofs: [], lock: { reason_label: "Amount does not match", other_text: "", resubmitted: false, accounts: [] } }, registration: null } }] });
+  const res = await storeOrdersPage(dashOf(locked, "http://www.santetest.com/dashboard/store-orders/"));
+  assert.equal(res.status, 303);
+  assert.notEqual(res.headers.get("location"), "/dashboard/store-orders/");
+});
+
+test("the home page also carries Orders for the owner", async () => {
+  const f = fake({ "member/me": [OWNER], "member/pack": [NOPACK], "member/orders": [{ status: 200, body: { orders: [] } }], "member/notices": [{ status: 200, body: { notices: [] } }] });
+  const res = await homePage(dashOf(f, "http://www.santetest.com/dashboard/"));
+  assert.equal(res.status, 200);
+  assert.deepEqual(labels(navOf(await res.text(), '<nav class="mbn"')).length, 5);
+});
+
+test("memberOwnerPing sends the secret and {host, token}, and only {ok: true} is ok", async () => {
+  const f = fake({ "member/owner/ping": [OK, NOT_FOUND, { status: 200, body: { ok: false } }] });
+  const c = { env, fetchImpl: f.fetchImpl, log: () => {} };
+  assert.equal((await memberOwnerPing({ host: "demo.negosyotest.com", token: TOKEN }, c)).state, "ok");
+  assert.equal(f.calls[0].auth, `Bearer ${secret}`);
+  assert.deepEqual(f.calls[0].body, { host: "demo.negosyotest.com", token: TOKEN });
+  assert.equal((await memberOwnerPing({ host: "demo.negosyotest.com", token: TOKEN }, c)).state, "unavailable");
+  assert.equal((await memberOwnerPing({ host: "demo.negosyotest.com", token: TOKEN }, c)).state, "failed");
+});
+
+const plan = (method: string, path: string): Plan | null => planOf(method, path.split("/"), {}, {});
+
+test("the owner proxy's allow-list has ping only, and refuses everything else", () => {
+  assert.equal(plan("GET", "ping")?.path, "ping");
+  for (const [m, p] of [["POST", "ping"], ["GET", "orders"], ["GET", "ping/extra"], ["DELETE", "ping"], ["GET", ".."], ["GET", "inquiries/conversations"]]) assert.equal(plan(m, p), null, `${m} ${p}`);
+  assert.equal(planOf("GET", [], {}, {}), null);
+  assert.ok(PASS.has(404) && PASS.has(200) && !PASS.has(500) && !PASS.has(403));
+});
+
+test("the owner proxy passes the call to Django with the secret, host, token and visitor ip, and nothing else", async () => {
+  const f = fake({ "member/owner/ping": [OK] });
+  const d = { ...dashOf(f, "http://www.santetest.com/dashboard/store/api/ping"), };
+  d.call = { ...d.call, visitor_ip: "203.0.113.9" };
+  const res = await ownerApi(d, ["ping"]);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true });
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  assert.equal(f.calls[0].auth, `Bearer ${secret}`);
+  assert.deepEqual(f.calls[0].body, { host: "demo.negosyotest.com", token: TOKEN, visitor_ip: "203.0.113.9" });
+});
+
+test("the owner proxy: a non-owner's ping is the same 404; a path off the list never reaches Django; signed out is a 401; Django down is a 503", async () => {
+  const f = fake({ "member/owner/ping": [NOT_FOUND] });
+  const res = await ownerApi(dashOf(f, "http://www.santetest.com/dashboard/store/api/ping"), ["ping"]);
+  assert.equal(res.status, 404);
+  assert.deepEqual(await res.json(), { error: { code: "not_found", message: "Not found." } });
+  const off = await ownerApi(dashOf(f, "http://www.santetest.com/dashboard/store/api/orders"), ["orders"]);
+  assert.equal(off.status, 404);
+  const post = await ownerApi(dashOf(f, "http://www.santetest.com/dashboard/store/api/ping", { method: "POST", body: "{}" }), ["ping"]);
+  assert.equal(post.status, 404);
+  assert.equal(f.calls.length, 1);
+  const out = await ownerApi(dashOf(f, "http://www.santetest.com/dashboard/store/api/ping", {}, ""), ["ping"]);
+  assert.equal(out.status, 401);
+  const down = fake({ "member/owner/ping": [{ status: 500, body: {} }] });
+  assert.equal((await ownerApi(dashOf(down, "http://www.santetest.com/dashboard/store/api/ping"), ["ping"])).status, 503);
+});
+
+test("memberOwner needs the secret", async () => {
+  const f = fake({});
+  const a = await memberOwner({ host: "h", token: TOKEN, plan: plan("GET", "ping")! }, { env: { ...env, secret: "" }, fetchImpl: f.fetchImpl, log: () => {} });
+  assert.equal(a.state, "failed");
+  assert.equal(f.calls.length, 0);
+});

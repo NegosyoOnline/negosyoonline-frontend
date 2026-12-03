@@ -39,7 +39,7 @@ function signedOut(d: Dash): Response {
 }
 
 function page(d: Dash, name: string, title: string, content: Markup, status = 200): Response {
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title, member: name, current: "account", content, scripts: SCRIPTS }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "account", content, scripts: SCRIPTS }), status);
 }
 
 type Gate = { name: string } | { response: Response };
@@ -72,7 +72,7 @@ export async function accountPage(d: Dash, over: AccountOver = {}, status = 200)
   const full: AccountOver = { ...over, saved: Object.hasOwn(SAVED_NOTICES, saved) && !over.open && !over.error ? saved : "" };
   const id = agreement?.agreement?.id;
   const content = accountContent(a, { termsHref: termsHref(id), termsVersion: typeof id === "number" ? id : null, membershipType: d.member ? membershipType(d.member) : undefined, over: full });
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title: "Account Settings", member: g.name, current: "account", content, scripts: ACCOUNT_SCRIPTS, styles: ACCOUNT_STYLES }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: "Account Settings", member: g.name, current: "account", content, scripts: ACCOUNT_SCRIPTS, styles: ACCOUNT_STYLES }), status);
 }
 
 const saved = (key: string): Response => redirect(`${ACCOUNT_PATH}?saved=${key}`);
@@ -295,7 +295,7 @@ export async function changePost(d: Dash, field: ChangeField, text: Record<strin
   let code = "";
   if (r && r.state === "ok" && r.changed) {
     // The contact was replaced and every session ended: this one's cookie goes, and the page is shown signed out.
-    const done = htmlResponse(memberDocument(chrome(d.site, d.now), { title: changeDoneTitle(field), member: null, current: "account", content: changeDoneContent(field), scripts: [] }));
+    const done = htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: changeDoneTitle(field), member: null, current: "account", content: changeDoneContent(field), scripts: [] }));
     clearCookie(done, d.call.request, MEMBER);
     return done;
   }

@@ -82,7 +82,7 @@ function render(
   const locked = !!pack?.lock;
   const scripts = ["js/pack-dashboard.js", ...(locked ? ["js/pack-select.js", ...HOME_SCRIPTS] : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : [])];
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : noPurchaseCard()}${purchasesList(all)}</div>`;
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts, styles: locked ? ["css/pack-select.css"] : [] }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts, styles: locked ? ["css/pack-select.css"] : [] }), status);
 }
 
 /** The Home: the hero, the Announcements & promos panel (nothing when there are none) and the slots M3 fills. A member whose order
@@ -111,7 +111,7 @@ export async function homePage(d: Dash): Promise<Response> {
     products: catalog,
     notices: n.state === "ok" ? noticesPanel(n.notices) : html``,
   };
-  return htmlResponse(homeDocument(chrome(d.site, d.now), s.member.full_name, homeBody(input)));
+  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input)));
 }
 
 /** The registration of the member pack read, in the Home's shape; null while benefits are off or the read failed. */
@@ -158,7 +158,7 @@ async function plainPage(d: Dash, key: string, title: string, content: (appUrl: 
   if ("response" in s) return s.response;
   const locked = await lockedHome(d);
   if (locked) return locked;
-  const doc = memberDocument(chrome(d.site, d.now), { title, member: s.member.full_name, current: key, content: content(d.appUrl ?? mobileAppsFor(d.call.request)), scripts: [] });
+  const doc = memberDocument(chrome(d.site, d.now, d.member), { title, member: s.member.full_name, current: key, content: content(d.appUrl ?? mobileAppsFor(d.call.request)), scripts: [] });
   return htmlResponse(doc);
 }
 

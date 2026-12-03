@@ -25,7 +25,7 @@ function signedOut(d: Dash): Response {
 const NONE: AddressPage = { address: { ...EMPTY_ADDRESS }, field_errors: {}, error_message: "", saved: false, locked: false, unreadable: false };
 
 function page(d: Dash, name: string, p: AddressPage, status = 200): Response {
-  return htmlResponse(memberDocument(chrome(d.site, d.now), { title: "Home address", member: name, current: "account", content: addressContent(p), scripts: SCRIPTS, styles: STYLES }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: "Home address", member: name, current: "account", content: addressContent(p), scripts: SCRIPTS, styles: STYLES }), status);
 }
 
 /** The saved address and whether it is locked. "unreadable" when the read fails (older backend, passing fault, dead session): the page then

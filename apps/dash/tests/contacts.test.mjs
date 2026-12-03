@@ -838,6 +838,23 @@ test("main group: ticking or unticking an own group never touches the main group
   assert.deepEqual(body.groups.slice().sort(), ["b2", "g2"], "the built-in membership is kept, not changed");
 });
 
+test("main group: an unclaimed Legacy row (pending_claim) is labelled Main group (Legacy list) with the note and stays editable; false or absent is unchanged", async () => {
+  const d = boot({ groups: BG, rows: BROWS });
+  d.s.detail = { ...BROWS[0], mobile: "09171234567", main_group: { ...mainBlock("director", "Director", "Distributors"), pending_claim: true, note: "Applies when they claim from the Legacy list" } };
+  const det = await editOf(d);
+  assert.ok(d.$("ct-main") !== null, "dropdown stays");
+  assert.ok(det.textContent.includes("Main group (Legacy list)"));
+  const note = det.all((n) => n.classList.contains("ct-main-note"))[0];
+  assert.equal(note.textContent, "Applies when they claim from the Legacy list");
+  for (const extra of [{ pending_claim: false }, {}]) {
+    const c = boot({ groups: BG, rows: BROWS });
+    c.s.detail = { ...BROWS[0], mobile: "09171234567", main_group: { ...mainBlock("director", "Director", "Distributors"), ...extra } };
+    const dc = await editOf(c);
+    assert.ok(dc.textContent.includes("Main group") && !dc.textContent.includes("Legacy list"));
+    assert.equal(dc.all((n) => n.classList.contains("ct-main-note")).length, 0);
+  }
+});
+
 test("main group: a pack-only member shows a plain locked chip and a small note, no dropdown; no block shows nothing", async () => {
   const d = boot({ groups: BG, rows: BROWS });
   d.s.detail = { ...BROWS[0], mobile: "09171234567", main_group: { editable: false, choice: "member", choice_label: "Member", group: "Members", note: "Becomes a distributor by claiming from the Legacy list" } };

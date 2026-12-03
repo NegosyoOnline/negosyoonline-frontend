@@ -711,8 +711,11 @@
     var fFirst = field("First name", first, null, true), fLast = field("Last name", last), fMobile = field("Contact number", mobile, "A Philippine mobile number. One contact per number.");
     var mg = c.main_group && typeof c.main_group === "object" && isMain(c.main_group) ? c.main_group : null, mainBox = null, mainDd = null;
     if (mg && mg.editable === true && Array.isArray(mg.choices)) {
-      mainDd = dropdown("ct-main", "Main group", mainOptions(mg), mg.choice, null);
-      mainBox = h("div", "ct-main-edit"); add(mainBox, h("span", "ct-label", "Main group"), mainDd.wrap);
+      /* An unclaimed Legacy row (pending_claim true): the edit only sets the Legacy row, so say so. Absent keys = the plain field. */
+      var pending = mg.pending_claim === true, mainLabel = pending ? "Main group (Legacy list)" : "Main group";
+      mainDd = dropdown("ct-main", mainLabel, mainOptions(mg), mg.choice, null);
+      mainBox = h("div", "ct-main-edit"); add(mainBox, h("span", "ct-label", mainLabel), mainDd.wrap);
+      if (pending && typeof mg.note === "string" && mg.note) add(mainBox, h("p", "ct-meta ct-main-note", mg.note));
     } else if (mg) {
       var lc = h("span", "chip chip-neutral ct-chip", String(mg.group || mg.choice_label || "Members")); lc.setAttribute("data-locked", "main");
       mainBox = h("div", "ct-main-edit ct-locked"); add(mainBox, h("span", "ct-label", "Main group"), lc);

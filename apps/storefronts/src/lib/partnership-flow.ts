@@ -6,10 +6,11 @@
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, signedOut, type Dash } from "./dashboard-flow.ts";
 import { memberMedia } from "./media-api.ts";
+import { mediaFragment, readMedia } from "./media-flow.ts";
 import { memberCourse, memberCourses, type Course } from "./training-api.ts";
 import type { PackResult } from "./pack-api.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { NO_FILTERS } from "../views/sante/media.ts";
+import { NO_FILTERS, hasFilter } from "../views/sante/media.ts";
 import { EMPTY_HUB, referralLink, type Hub } from "../views/sante/partnership-config.ts";
 import { servedHost } from "./seo.ts";
 import { cleanHost } from "./host.ts";
@@ -20,6 +21,9 @@ import { rankSlug } from "../views/sante/partnership-config.ts";
 
 export const PARTNERSHIP_SCRIPT = "js/pack-partnership.js";
 export const PARTNERSHIP_STYLE = "css/pack-partnership.css";
+/* The Media Library tab is the full library (ClickUp z8uq9mpu2w): its select, script and styles load with the page. */
+const SCRIPTS = ["js/pack-select.js", "js/pack-media.js", PARTNERSHIP_SCRIPT];
+const STYLES = ["css/pack-select.css", "css/pack-media.css", PARTNERSHIP_STYLE];
 
 /** True only for a member whose /me answer carries capabilities.sms_marketing === true. Anything else is a Member. */
 export function canSmsMarketing(member: unknown): boolean {
@@ -57,18 +61,27 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   if ("response" in s) return s.response;
   const locked = await lockedHome(d);
   if (locked) return locked;
+  const params = new URL(d.call.request.url).searchParams;
+  const more = await mediaFragment(d, params); // "Load 12 more", in place
+  if (more) return more;
   const a = { host: d.call.host, token: d.call.member_token };
-  const [courses, media, hubRead] = await Promise.all([
-    memberCourses(a, d.calls), memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls), memberPartnership(a, d.calls),
+  const [courses, library, hubRead] = await Promise.all([
+    memberCourses(a, d.calls), readMedia(d, params), memberPartnership(a, d.calls),
   ]);
-  if (dead(courses) || dead(media) || dead(hubRead)) return signedOut(d);
+  /* the tab's count is the whole library, whatever the filters; with filters in the address it is read on its own */
+  const filtered = hasFilter(library.f);
+  const whole = filtered ? await memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls) : null;
+  if (dead(courses) || library.reads.some(dead) || dead(hubRead) || (whole && dead(whole))) return signedOut(d);
   const hub: Hub = hubRead.state === "ok"
     ? { referral_username: hubRead.referral_username, referral_link: referralLink(linkHost(d.call.request), hubRead.referral_username), prospects: hubRead.prospects, team: hubRead.team }
     : EMPTY_HUB;
   const academy: AcademyData = courses.state === "ok" ? { state: "ok", courses: await withLessons(a, d, courses.courses) } : { state: "failed" };
-  const mediaData: MediaData = media.state === "ok" ? { state: "ok", count: media.count, items: media.items } : { state: "failed" };
+  const total = whole ?? library.reads[0];
+  const mediaData: MediaData = library.list && total.state === "ok"
+    ? { state: "ok", total: total.count, f: library.f, list: library.list, items: library.list.items }
+    : { state: "failed" };
   const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT], styles: [PARTNERSHIP_STYLE],
+    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: SCRIPTS, styles: STYLES,
   }));
 }

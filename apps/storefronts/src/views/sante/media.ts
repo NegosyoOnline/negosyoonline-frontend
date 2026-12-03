@@ -1,4 +1,5 @@
-/* The member Media Library (ClickUp z8uq9mezdk), after TWCinc's Media Library (app/media_library/): a filter rail (Type, Category,
+/* The member Media Library (ClickUp z8uq9mezdk), now drawn inside the Partnership > Media Library tab (ClickUp z8uq9mpu2w; the
+   separate /dashboard/media/ page is gone and redirects there), after TWCinc's Media Library (app/media_library/): a filter rail (Type, Category,
    Product), search, Newest / Oldest, the count, a card grid with Copy caption and Download, "Load 12 more", a filter drawer on a
    phone and a preview popup. No Source filter (Santé only); the Product filter uses Santé's own product categories.
    Plain forms and links work with no script (the filters are a GET form, "Load 12 more" a link with a larger `shown`);
@@ -8,7 +9,9 @@ import { html, type Markup } from "../../lib/html.ts";
 import type { MediaAsset, MediaList, MediaOption, MediaQuery } from "../../lib/media-api.ts";
 import { safeImage } from "./shop-shell.ts";
 
-export const MEDIA_PATH = "/dashboard/media/";
+export const MEDIA_PAGE = "/dashboard/partnership/";
+/** The Media Library tab: the Partnership page with the media tab open (pack-partnership.js reads the hash). */
+export const MEDIA_PATH = `${MEDIA_PAGE}#media`;
 export const PAGE_SIZE = 12;
 export const MAX_SHOWN = 120;
 export const NO_MEDIA = "No media yet. New media will appear here.";
@@ -44,7 +47,7 @@ export function hrefFor(f: Filters, shown = 0): string {
   if (f.sort && f.sort !== "newest") q.set("sort", f.sort);
   if (shown > PAGE_SIZE) q.set("shown", String(shown));
   const text = q.toString();
-  return text ? `${MEDIA_PATH}?${text}` : MEDIA_PATH;
+  return text ? `${MEDIA_PAGE}?${text}#media` : MEDIA_PATH;
 }
 
 /** A file address worth showing or linking: the public media store only. */
@@ -162,14 +165,14 @@ function group(name: string, label: string, options: MediaOption[], value: strin
 </fieldset>`;
 }
 
-const hasFilter = (f: Filters): boolean => Boolean(f.type || f.category || f.product_category || f.search);
+export const hasFilter = (f: Filters): boolean => Boolean(f.type || f.category || f.product_category || f.search);
 
-/** /dashboard/media/. `items` are every card shown so far (the first `shown`). */
-export function mediaContent(f: Filters, list: MediaList, items: MediaAsset[], shown: number): Markup {
+/** The Media Library inside its tab. `items` are every card shown so far (the first `shown`). */
+export function mediaLibrary(f: Filters, list: MediaList, items: MediaAsset[], shown: number): Markup {
   const empty = items.length === 0;
   const total = list.options.type.reduce((n, o) => n + o.count, 0);
-  return html`<div class="pd md-plain tr-page ml-page" data-md-page="media" data-ml-page>
-  <header class="tr-ph ml-head"><p class="ml-eyebrow">Promotion materials</p><h1>Media Library</h1><p>Ready-to-post photos and videos for promoting Santé.</p></header>
+  return html`<div class="ml-page" data-ml-page>
+  <header class="tr-ph ml-head"><p class="ml-eyebrow">Promotion materials</p><h2>Media Library</h2><p>Ready-to-post photos and videos for promoting Santé.</p></header>
   <form class="ml-layout" method="get" action="${MEDIA_PATH}" data-ml-form>
     <aside class="tr-card ml-rail" id="ml-rail" aria-label="Filters" data-ml-rail>
       <div class="ml-rail-head"><h2>Filters</h2><button type="button" class="ml-x" data-ml-close aria-label="Close filters">${ICON("M6 6l12 12M18 6L6 18")}</button></div>

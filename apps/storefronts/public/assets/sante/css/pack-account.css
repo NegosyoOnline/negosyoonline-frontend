@@ -71,6 +71,8 @@
 .ac-lg small{color:var(--muted);font-size:13px}
 .ac-lg .lnk{font-size:14px;min-height:24px}
 .ac-lg-rev{background:#fff;border:1px solid var(--line)}
+.ac-lg>.badge{flex:none;white-space:nowrap}
+.ac-lg>div{overflow-wrap:normal;word-break:normal}
 .ac-dlg{max-width:520px}
 .ac-dlg form.ac-form{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
 .ac-dlg-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -116,4 +118,5 @@ html[data-theme="dark"] .ac-status.todo{background:#2A2514}
 html[data-theme="dark"] .ac-cam{border-color:#17201B}
 html[data-theme="dark"] .ac-bar{background:#2C3A33}
 html[data-theme="dark"] .ac-type{background:#1F3A2D;color:#8BE0B8}
+html[data-theme="dark"] .ac-link,html[data-theme="dark"] .ac-lg .lnk{color:#8BE0B8}
 html[data-theme="dark"] .ac-otp .otp-box{background:#0f1512;color:#E6EDE9;border-color:#3A4A42}

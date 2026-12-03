@@ -80,12 +80,14 @@ test("the owner sees 5 items on the desktop bar and the phone bar; a member sees
   };
   const owner = await run(OWNER);
   assert.deepEqual(labels(navOf(owner, '<ul class="pdn-links"')), ["Home", "Products", "Orders", "My Purchases", "Partnership"]);
-  assert.deepEqual(labels(navOf(owner, '<nav class="mbn"')), ["Home", "Products", "Orders", "My Purchases", "Partnership"]);
+  assert.deepEqual(labels(navOf(owner, '<nav class="mbn mbn-five"')), ["Home", "Products", "Orders", "My Purchases", "Partnership"]);
   assert.match(owner, /<a href="\/dashboard\/store-orders\/">Orders<\/a>/);
+  assert.match(owner, /<nav class="mbn mbn-five"/);
   const plain = await run(PLAIN);
   assert.deepEqual(labels(navOf(plain, '<ul class="pdn-links"')), ["Home", "Products", "My Purchases", "Partnership"]);
   assert.deepEqual(labels(navOf(plain, '<nav class="mbn"')), ["Home", "Products", "My Purchases", "Partnership"]);
   assert.doesNotMatch(plain, /store-orders/);
+  assert.doesNotMatch(plain, /mbn-five/); // the four-item bar keeps its own markup and style
   const old = await run(member(undefined)); // an older API answer: no capabilities at all
   assert.equal(old, plain);
 });
@@ -135,7 +137,7 @@ test("the home page also carries Orders for the owner", async () => {
   const f = fake({ "member/me": [OWNER], "member/pack": [NOPACK], "member/orders": [{ status: 200, body: { orders: [] } }], "member/notices": [{ status: 200, body: { notices: [] } }] });
   const res = await homePage(dashOf(f, "http://www.santetest.com/dashboard/"));
   assert.equal(res.status, 200);
-  assert.deepEqual(labels(navOf(await res.text(), '<nav class="mbn"')).length, 5);
+  assert.deepEqual(labels(navOf(await res.text(), '<nav class="mbn mbn-five"')).length, 5);
 });
 
 test("memberOwnerPing sends the secret and {host, token}, and only {ok: true} is ok", async () => {

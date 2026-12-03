@@ -197,10 +197,8 @@
     var l = S.link;
     b.appendChild(el("p", { "class": "dash-copy" }, "Your Santé Dashboard on " + storeName(S.site) + " shows your store tools."));
     var row = el("div", { "class": "acct-set-row", id: "acct-owner-row" });
-    row.appendChild(el("div", { "class": "acct-set-label" }, "Linked"));
     var value = el("div", { "class": "acct-set-value" });
     value.appendChild(el("span", { id: "acct-owner-linked" }, "Linked to " + str(l.member_email_masked) + sinceText(l.linked_at)));
-    value.appendChild(el("span", { "class": "chip chip-ok" }, "Linked"));
     row.appendChild(value);
     var act = el("div", { "class": "acct-set-action" });
     var un = el("button", { type: "button", "class": "no-btn no-btn-ghost", id: "acct-owner-unlink" }, "Unlink");

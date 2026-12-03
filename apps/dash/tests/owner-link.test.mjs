@@ -179,6 +179,7 @@ test("a right code links: the verify call carries the email and the code, the ca
   assert.ok(c.$("acct-owner-unlink"));
   assert.equal(c.$("acct-owner-email"), null);
   assert.deepEqual(c.toasts.map((t) => t[0]), ["Linked"]);
+  assert.equal(c.$("acct-owner-row").textContent.match(/Linked/g).length, 1, "the word Linked once: no field label, no chip");
 });
 
 test("verify errors: a wrong code is under the boxes; expired, burned and too many say what to do; none of them links", async () => {

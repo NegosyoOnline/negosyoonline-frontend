@@ -434,6 +434,11 @@ html[data-theme="dark"] body.mem { --mbn-bg: #141c18; --mbn-line: #2C3A33; --mbn
   .mbn-list:has(> li:nth-child(4)) .mbn-item { justify-content: flex-start; padding-top: 7px; }
   .mbn-list:has(> li:nth-child(4)) .mbn-label { white-space: normal; overflow: visible; text-overflow: clip; text-align: center; overflow-wrap: normal; }
   @media (max-width: 340px) { .mbn-list:has(> li:nth-child(4)) .mbn-item { padding-left: 0; padding-right: 0; } .mbn-list:has(> li:nth-child(4)) .mbn-label { letter-spacing: -0.8px; } }
+  /* The store owner's five-item bar (.mbn-five): tighter padding, gap and letter spacing (the label stays 14px down to 341px, 13px below), so no label clips at 320px or 375px. The four-item bar is unchanged. */
+  .mbn.mbn-five .mbn-list { gap: 0; }
+  .mbn.mbn-five .mbn-list .mbn-item { padding-left: 0; padding-right: 0; gap: 2px; }
+  .mbn.mbn-five .mbn-list .mbn-label { letter-spacing: -0.8px; }
+  @media (max-width: 340px) { .mbn.mbn-five .mbn-list .mbn-label { font-size: 13px; letter-spacing: -1.2px; } } /* the one sub-14px text: five labels in 64px columns; 13px is the largest that does not clip "Partnership" */
   /* Phone tap targets (DASH-MOBILE-INTUITIVE, 2026-12-01): every name-dropdown row and the Light/Dark switch is at least 44px tall. */
   .pdn-dd-list a { min-height: 44px; box-sizing: border-box; }
   .pdn-seg { min-height: 44px; box-sizing: border-box; align-items: stretch; }

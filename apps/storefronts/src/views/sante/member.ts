@@ -209,7 +209,8 @@ const sectionOf = (key: string): Section | undefined => SECTIONS.find((s) => s.k
 
 function bottomNav(current: string, owner: boolean): Markup {
   const more = MORE_KEYS.includes(current);
-  return html`<nav class="mbn" id="mbn" aria-label="Main">
+  const five = bottomItems(owner).length >= 5; // the owner's bar: smaller labels so none clips (mbn-five)
+  return html`<nav class="mbn${five ? " mbn-five" : ""}" id="mbn" aria-label="Main">
   <ul class="mbn-list">${bottomItems(owner).map((n) => html`<li><a class="mbn-item${current === n.key ? " is-active" : ""}" href="${n.path}"${here(current, n.key)}>${navIcon(n.icon)}<span class="mbn-label">${n.label}</span></a></li>`)}
     ${EARN_MENU_ENABLED ? html`<li><button type="button" class="mbn-item mbn-more${more ? " is-active" : ""}" aria-haspopup="dialog" aria-expanded="false" aria-controls="mbn-sheet" data-mbn-more>${navIcon(NAV_ICONS.more)}<span class="mbn-label">${MORE_LABEL}</span></button></li>` : ""}
   </ul>

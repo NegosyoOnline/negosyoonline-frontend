@@ -5,9 +5,9 @@
    (html[data-theme="dark"]). Focus is light blue (#6C8CFF), never gold; card titles are not focusable. */
 .ml-head { margin-bottom: 16px; }
 .tr-ph .ml-eyebrow { margin: 0; color: #8A6513; font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-.ml-head h1 { margin: 2px 0 0; font-size: 26px; line-height: 1.2; font-weight: 800; color: #03572d; }
+.ml-head h1, .ml-head h2 { margin: 2px 0 0; font-size: 26px; line-height: 1.2; font-weight: 800; color: #03572d; }
 .ml-head p:last-child { margin-top: 6px; font-size: 16px; }
-@media (min-width: 900px) { .ml-head h1 { font-size: 34px; line-height: 1.15; } }
+@media (min-width: 900px) { .ml-head h1, .ml-head h2 { font-size: 34px; line-height: 1.15; } }
 .ml-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 8px; }
 .ml-rail { display: block; padding: 16px; position: sticky; top: 16px; overflow: visible; }
 .ml-rail-head { display: flex; align-items: center; justify-content: space-between; margin: -16px -16px 10px; padding: 8px 16px; min-height: 40px; background: #03572d; border-radius: 14px 14px 0 0; }

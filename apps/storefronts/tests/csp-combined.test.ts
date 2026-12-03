@@ -28,8 +28,8 @@ test("the onboarding verify page gets the Pixel policy (Pixel hosts, no media-sr
   }
 });
 
-test("the Media Library gets the media policy (media-src, no Pixel hosts) and misses the default rule", async () => {
-  for (const path of ["/dashboard/media/", "/dashboard/media"]) {
+test("the Partnership page (it holds the Media Library) gets the media policy (media-src, no Pixel hosts) and misses the default rule", async () => {
+  for (const path of ["/dashboard/partnership/", "/dashboard/partnership"]) {
     const hit = await matching(path);
     assert.equal(hit.length, 1, `${path}: one policy only`);
     assert.equal(hit[0].source.startsWith("/:path("), false, `${path}: not the default rule`);
@@ -40,14 +40,14 @@ test("the Media Library gets the media policy (media-src, no Pixel hosts) and mi
   }
 });
 
-test("the default rule excludes the verify page and the Media Library but still covers their neighbours", async () => {
+test("the default rule excludes the verify page and the Partnership page but still covers their neighbours", async () => {
   const rules = (await nextConfig.headers!()) as Rule[];
   const def = rules.find((r) => r.source.startsWith("/:path("))!;
   const re = pathToRegexp(def.source);
-  for (const path of [`${VERIFY}/`, VERIFY, "/dashboard/media/", "/dashboard/media", "/", "/funnel/membership-pack/checkout/", "/funnel/membership-pack/landing-page/", "/dashboard/training/lesson/1/"]) {
+  for (const path of [`${VERIFY}/`, VERIFY, "/dashboard/partnership/", "/dashboard/partnership", "/", "/funnel/membership-pack/checkout/", "/funnel/membership-pack/landing-page/", "/dashboard/training/lesson/1/"]) {
     assert.equal(re.test(path), false, path);
   }
-  for (const path of [`${VERIFY}/x`, "/dashboard/media/x/", "/dashboard/", "/products/"]) {
+  for (const path of [`${VERIFY}/x`, "/dashboard/partnership/x/", "/dashboard/media/", "/dashboard/", "/products/"]) {
     assert.equal(re.test(path), true, path);
   }
 });

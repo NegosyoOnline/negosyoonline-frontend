@@ -142,6 +142,10 @@
         if (field === "code" || name === "verify" || name === "gate") markBoxes(name, field === "code");
         if (field === "value") { var i = q(dlg, "[data-ac-value]"); if (i) { i.classList.add("bad"); i.setAttribute("aria-invalid", "true"); i.setAttribute("aria-describedby", "ac-c-" + kind + "-value-msg"); i.focus(); } }
       },
+      clearError: function (name) {
+        say(name, ""); markBoxes(name, false);
+        var i = q(dlg, "[data-ac-value]"); if (i && name === "new") { i.classList.remove("bad"); i.removeAttribute("aria-invalid"); i.removeAttribute("aria-describedby"); }
+      },
       clearBoxes: function (name) { boxesOf(dlg, name).forEach(function (b) { b.value = ""; }); var f = boxesOf(dlg, name)[0]; if (f) f.focus(); },
       timer: function (name, left) {
         var btn = q(dlg, '[data-ac-resend="' + name + '"]'), t = q(dlg, '[data-ac-resend-timer="' + name + '"]');
@@ -183,6 +187,7 @@
     wireBoxes(dlg, "verify", function () { if (flow()) flow().verifyNew(valueOf(dlg, "verify")); });
     q(dlg, "[data-ac-gate-continue]").addEventListener("click", function () { if (flow()) flow().gateContinue(valueOf(dlg, "gate")); });
     q(dlg, "[data-ac-send]").addEventListener("click", function () { if (flow()) flow().sendNew(q(dlg, "[data-ac-value]").value); });
+    q(dlg, "[data-ac-value]").addEventListener("input", function () { if (flow()) flow().typing("new"); });
     q(dlg, "[data-ac-value]").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); if (flow()) flow().sendNew(e.target.value); } });
     q(dlg, "[data-ac-verify]").addEventListener("click", function () { if (flow()) flow().verifyNew(valueOf(dlg, "verify")); });
     q(dlg, '[data-ac-resend="gate"]').addEventListener("click", function () { if (flow()) flow().gateResend(); });

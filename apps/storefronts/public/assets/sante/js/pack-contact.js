@@ -56,7 +56,7 @@
    *   kind: "mobile" | "email" | "alt_email", hadValue: boolean,
    *   post(step, data) -> Promise<{status, body}>   // body: {ok, step, masked_destination, resend_after_seconds, no_code_needed, ...}
    *                                                  //       or {ok:false, code, message, field, retry_after, signed_out}
-   *   ui: { show(pane, info), error(pane, message, field), clearBoxes(pane), timer(pane, secondsLeft), busy(pane, on), toast(text), reload(), signedOut(redirect) },
+   *   ui: { show(pane, info), clearError(pane), error(pane, message, field), clearBoxes(pane), timer(pane, secondsLeft), busy(pane, on), toast(text), reload(), signedOut(redirect) },
    *   timers: {setTimeout, setInterval, clearInterval} }
    * Panes: "gate" (Security check), "new" (the new contact), "verify" (Verify Code), "saving".
    */
@@ -160,7 +160,10 @@
       });
     }
 
-    return { start: start, gateContinue: gateContinue, gateResend: gateResend, sendNew: sendNew, resendNew: resendNew, verifyNew: verifyNew, stop: stop };
+    /** The member is typing again: the last refusal (message and red field) goes away until the next Send. */
+    function typing(pane) { if (!dead) ui.clearError(pane); }
+
+    return { typing: typing, start: start, gateContinue: gateContinue, gateResend: gateResend, sendNew: sendNew, resendNew: resendNew, verifyNew: verifyNew, stop: stop };
   }
 
   var api = { createFlow: createFlow, countdown: countdown, spread: spread, clock: clock, digits: digits, toastFor: toastFor, SAVING_MS: SAVING_MS, RELOAD_MS: RELOAD_MS, DEFAULT_RESEND: DEFAULT_RESEND };

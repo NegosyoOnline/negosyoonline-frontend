@@ -138,8 +138,8 @@ const VERSIONS: Record<string, string> = {
   "css/chat-widget.css": "223e3acc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
   "css/pack-account.css": "70337e64", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
-  "js/pack-contact.js": "15d87cbb", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
-  "js/pack-account.js": "71aedfc2", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)
+  "js/pack-contact.js": "af962ae1", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
+  "js/pack-account.js": "63de6809", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)
 };
 

@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 
 type Reply = { status: number; body: Record<string, unknown> };
 type Core = {
-  createFlow: (o: unknown) => { start(): void; gateContinue(c: string): void; gateResend(): void; sendNew(v: string): void; resendNew(): void; verifyNew(c: string): void; stop(): void };
+  createFlow: (o: unknown) => { typing(pane: string): void; start(): void; gateContinue(c: string): void; gateResend(): void; sendNew(v: string): void; resendNew(): void; verifyNew(c: string): void; stop(): void };
   spread: (v: string[], from: number, text: string) => { values: string[]; next: number; full: boolean };
   clock: (s: number) => string; toastFor: (k: string, had: boolean) => string; SAVING_MS: number; RELOAD_MS: number;
 };
@@ -46,6 +46,7 @@ function rig(kind: string, replies: Record<string, Reply[]>, hadValue = false) {
     error: (pane: string, message: string, field: string) => log.push(`error:${pane}:${field}:${message}`),
     clearBoxes: (pane: string) => log.push(`clear:${pane}`),
     timer: (pane: string, left: number) => { timersLeft[pane] = left; },
+    clearError: (pane: string) => log.push(`cleared:${pane}`),
     busy: () => undefined,
     toast: (t: string) => log.push(`toast:${t}`),
     reload: () => log.push("reload"),
@@ -237,4 +238,21 @@ test("an expired proof (current_proof_required) goes back to the Security check;
   u.flow.start();
   await flush();
   assert.equal(u.log.at(-1), "signedOut:/");
+});
+
+test("typing a new value after a send error clears the error and the red field until the next Send", async () => {
+  const t = rig("email", {
+    "gate/send": [ok({ step: "new_value", no_code_needed: true })],
+    "new/send": [bad(409, "contact_in_use", "That email is already used by another member.", { field: "value" })],
+  });
+  t.flow.start();
+  await flush();
+  t.flow.sendNew("used@x.test");
+  await flush();
+  assert.match(t.log.at(-1)!, /^error:new:value:/);
+  t.flow.typing("new");
+  assert.equal(t.log.at(-1), "cleared:new");
+  t.flow.stop();
+  t.flow.typing("new");
+  assert.equal(t.log.filter((l) => l === "cleared:new").length, 1); // a closed modal is left alone
 });

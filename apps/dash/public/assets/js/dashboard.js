@@ -376,6 +376,7 @@
     items.forEach(function (it) {
       var c = num(n[it[0]]);
       var a = has(ROUTES, it[3]) ? D.el("a", { "class": "ov-need-item ov-" + it[4], href: it[3] }) : D.el("div", { "class": "ov-need-item ov-" + it[4] });
+      if (it[3] === "/orders/") a.setAttribute("data-orders-link", "1"); /* orders-moved.js points it at the store's Orders page (the Santé Dashboard) */
       a.appendChild(D.el("span", { "class": "ov-need-num" }, c === null ? "-" : String(c)));
       var t = D.el("span", { "class": "ov-need-txt" });
       t.appendChild(D.el("strong", {}, it[1]));
@@ -384,6 +385,7 @@
       grid.appendChild(a);
     });
     card.appendChild(grid);
+    if (window.NOOrdersMoved) window.NOOrdersMoved.link(grid);
     return card;
   }
 
@@ -1447,6 +1449,7 @@
       }, true);
       load();
       checkBillingOnly();
+      if (window.NOOrdersMoved) window.NOOrdersMoved.probe(); /* shows the Orders menu only for an Account with no Santé site: Orders are in the Santé Dashboard (z8uq9mptz0) */
       if (window.NOInbox) window.NOInbox.probe(); /* shows the Inbox links only when the API says the inbox is open for this site */
       if (window.NOMetaPixel) window.NOMetaPixel.probe(); /* shows the Meta Pixel tab only when the API says the Meta Pixel is open for this site */
       if (window.NOContacts) window.NOContacts.probe(); /* shows the Contacts links only while GET /sites/{id}/contacts/status/ answers 200 with contacts true */

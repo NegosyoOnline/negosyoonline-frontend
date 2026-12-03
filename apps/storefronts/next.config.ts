@@ -16,12 +16,12 @@ const META_CONNECT = ["https://www.facebook.com", "https://connect.facebook.net"
    local preview can show photos from the local media stand-in. Unset, or any other value, adds nothing. */
 const LOCAL_MEDIA = localMediaOrigin();
 
-const policy = (frameSrc: string[] = [], meta = false, media = false) => [
+const policy = (frameSrc: string[] = [], meta = false, media = false, blob = false) => [
   "default-src 'self'",
   `script-src 'self'${meta ? ` ${META_SCRIPT}` : ""}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
-  `img-src 'self' data:${meta ? ` ${META_IMG}` : ""} https://*.public.blob.vercel-storage.com${LOCAL_MEDIA ? ` ${LOCAL_MEDIA}` : ""}`, // product photos: the public media store (backend PUBLIC_MEDIA_BASE_URL)
+  `img-src 'self' data:${blob ? " blob:" : ""}${meta ? ` ${META_IMG}` : ""} https://*.public.blob.vercel-storage.com${LOCAL_MEDIA ? ` ${LOCAL_MEDIA}` : ""}`, // product photos: the public media store (backend PUBLIC_MEDIA_BASE_URL)
   ...(media ? [`media-src https://*.public.blob.vercel-storage.com${LOCAL_MEDIA ? ` ${LOCAL_MEDIA}` : ""}`] : []), // the Media Library's video preview, from the public media store only
   `connect-src 'self'${meta ? ` ${META_CONNECT.join(" ")}` : ""}`,
   "frame-ancestors 'none'",
@@ -50,6 +50,11 @@ const lessonCsp = policy([
    A video kept in the store's own Bunny library (V-1, ClickUp z8uq9mkfkd) plays in Bunny's embed player, so that path also frames that one host. */
 const MEDIA = "dashboard/partnership";
 const mediaCsp = policy(["https://iframe.mediadelivery.net"], false, true);
+
+/* The store owner's Orders (/dashboard/store-orders/, ClickUp z8uq9mptz0) shows a payment proof the script fetched through the proxy and holds as a
+   blob, so only that path adds blob: to img-src. Nothing else widens. */
+const STORE_ORDERS = "dashboard/store-orders";
+const storeOrdersCsp = policy([], false, false, true);
 
 /* The other Pixel pages: the home page, the checkout page (not its /check, /qr/ or post-placement paths) and the onboarding verify
    page (the Purchase fires there; no other onboarding path, no access link, no completed page). */
@@ -82,7 +87,7 @@ const nextConfig: NextConfig = {
     return [
       {
         /* Every path but the Pixel pages (the empty path, the landing, checkout and onboarding verify pages), the lesson player and the Media Library. */
-        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$).*)`,
+        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$).*)`,
         headers: securityHeaders(csp),
       },
       {
@@ -112,6 +117,10 @@ const nextConfig: NextConfig = {
       {
         source: `/${MEDIA}{/}?`,
         headers: securityHeaders(mediaCsp),
+      },
+      {
+        source: `/${STORE_ORDERS}{/}?`,
+        headers: securityHeaders(storeOrdersCsp),
       },
       {
         source: "/assets/(.*)",

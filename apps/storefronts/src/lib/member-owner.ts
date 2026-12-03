@@ -4,33 +4,81 @@
    session travels as data. Django answers one and the same 404 to everything that is not the owner (unknown host, no or dead session, a member
    who is not the owner, no link), so the proxy turns a 404 into the same 404 and reveals nothing.
 
-   The proxy is an allow-list: planOf() answers null for any browser call it does not know, and nothing reaches Django. S0 has one route (ping);
-   later slices (Orders, Contacts, Inbox, SMS, Prospects) add their own here. Same rules as src/lib/member-sms.ts. */
+   The proxy is an allow-list: planOf() answers null for any browser call it does not know, and nothing reaches Django. S0 had one route (ping); S1 adds
+   Orders (Package, Product, Registrations, member recovery from an order); later slices add their own here. Same rules as src/lib/member-sms.ts. */
 import type { StorefrontEnv } from "./env.ts";
 import { SECRET_MIN_LENGTH } from "./django.ts";
 import type { Calls } from "./pack-api.ts";
 
+const ID = "[A-Za-z0-9_-]{1,64}";
 type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Obj) : {});
 
-/** One browser call, turned into a contract call. `adapt` turns the contract's answer into the shape the script reads. */
-export type Plan = { path: string; payload: Obj; adapt: (body: unknown) => unknown };
+/** One browser call, turned into a contract call. `adapt` turns the contract's answer into the shape the script reads. `file` marks a payment proof:
+    Django answers the file's bytes, and the proxy passes the bytes and the content type through (an error is still JSON). */
+export type Plan = { path: string; payload: Obj; adapt: (body: unknown) => unknown; file?: boolean };
 const same = (b: unknown): unknown => b;
 
-/** The contract call for a browser call, or null when the allow-list does not have it. `segments` are the path after /dashboard/store/api/. */
-export function planOf(method: string, segments: readonly string[], _query: Record<string, string>, _body: unknown): Plan | null {
+/** The browser's query for the owner routes: plain keys with short values, at most 6; `ids` (a page of order ids, up to 200) may be long. Anything else is dropped. */
+export function ownerQuery(search: URLSearchParams): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of search) {
+    if (Object.keys(out).length >= 6) break;
+    if (/^[a-z_]{1,32}$/.test(key) && value.length <= (key === "ids" ? 14000 : 80)) out[key] = value;
+  }
+  return out;
+}
+
+const FILTER = /^[a-z_]{1,24}$/;
+const PACK_KINDS = ["approve", "reject", "shipment", "shipment/correct", "delivery"];
+const SHOP_KINDS = ["confirm-receipt", "cancel", "ship", "deliver"];
+const IDS = /^[A-Za-z0-9_,-]{1,14000}$/;
+
+/** The contract call for a browser call, or null when the allow-list does not have it. `segments` are the path after /dashboard/store/api/.
+    The browser calls the dash's own paths without the site (pack/orders/..., shop/orders/..., members/..., pack/registrations/...); the contract is
+    the same path as a POST, with the query as body fields. The one path the dash uses for two calls (GET and POST members/<id>/recovery) is
+    members/<id>/recovery and members/<id>/recovery/save. A write's body is passed as it is: Django answers 422 for a key it does not know. */
+export function planOf(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
   if (segments.length === 0 || segments.length > 8) return null;
   const rest = segments.join("/");
-  if (method === "GET" && rest === "ping") return { path: "ping", payload: {}, adapt: same };
+  const b = obj(body);
+  const GET = method === "GET", POST = method === "POST";
+  const to = (path: string, payload: Obj = {}, file = false): Plan => ({ path, payload, adapt: same, ...(file ? { file: true } : {}) });
+  const m = (re: string): RegExpExecArray | null => new RegExp(`^${re}$`).exec(rest);
+  const filter = (): Obj => (query.filter !== undefined && FILTER.test(query.filter) ? { filter: query.filter } : {});
+
+  if (GET && rest === "ping") return to("ping");
+  // Package orders and Registrations
+  if (GET && rest === "pack/orders") return to("pack/orders", filter());
+  if (GET && m(`pack/orders/${ID}`)) return to(`pack/orders/${segments[2]}`);
+  if (GET && m(`pack/orders/${ID}/proofs/${ID}`)) return to(`pack/orders/${segments[2]}/proofs/${segments[4]}`, {}, true);
+  if (POST && m(`pack/orders/${ID}/(${PACK_KINDS.join("|")})`)) return to(rest, b);
+  if (GET && rest === "pack/registrations") return to("pack/registrations", filter());
+  if (POST && m(`pack/registrations/${ID}/(start|registered)`)) return to(rest, b);
+  // Product orders
+  if (GET && rest === "shop/orders") return to("shop/orders", filter());
+  if (GET && m(`shop/orders/${ID}`)) return to(`shop/orders/${segments[2]}`);
+  if (GET && m(`shop/orders/${ID}/proofs/${ID}`)) return to(`shop/orders/${segments[2]}/proofs/${segments[4]}`, {}, true);
+  if (POST && m(`shop/orders/${ID}/(${SHOP_KINDS.join("|")})`)) return to(rest, b);
+  // Help a member sign in, from an order
+  if (GET && rest === "members/by-order") return to("members/by-order", query.ids !== undefined && IDS.test(query.ids) ? { ids: query.ids } : { ids: "" });
+  if (GET && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery`);
+  if (POST && m(`members/${ID}/recovery/check`)) return to(rest, b);
+  if (POST && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery/save`, b);
   return null;
 }
 
 /** The statuses Django may answer that the page scripts understand; the body is passed on. Anything else is "failed". */
-export const PASS = new Set([200, 201, 400, 404, 409, 413, 422, 429, 503]);
+export const PASS = new Set([200, 201, 400, 403, 404, 409, 413, 422, 429, 503]);
+
+/** A payment proof: the image types the backend stores, and a PDF. Any other type is sent as an opaque download. */
+const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"]);
+const FILE_MAX = 12_000_000;
 
 const TIMEOUT_MS = 10000;
 
 export type OwnerArgs = { host: string; token: string; visitor_ip?: string; plan: Plan };
-export type OwnerAnswer = { state: "ok"; status: number; body: unknown } | { state: "failed" };
+export type OwnerAnswer = { state: "ok"; status: number; body: unknown } | { state: "file"; type: string; bytes: ArrayBuffer } | { state: "failed" };
 
 type Env = Pick<StorefrontEnv, "apiBase" | "secret">;
 
@@ -56,6 +104,20 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
     const name = error instanceof Error ? error.name : "";
     log(name === "TimeoutError" || name === "AbortError" ? "the API did not answer in time" : "the API could not be reached");
     return { state: "failed" };
+  }
+  if (a.plan.file && response.status === 200 && !(response.headers.get("content-type") ?? "").includes("json")) {
+    const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    try {
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength === 0 || bytes.byteLength > FILE_MAX) {
+        log("the proof file was empty or too large");
+        return { state: "failed" };
+      }
+      return { state: "file", type: FILE_TYPES.has(type) ? type : "application/octet-stream", bytes };
+    } catch {
+      log("the proof file could not be read");
+      return { state: "failed" };
+    }
   }
   let body: unknown;
   try {

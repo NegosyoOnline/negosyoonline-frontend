@@ -280,6 +280,7 @@
       var sites = res.ok ? D.sitesOf(res) : [];
       if (!res.ok) { failedPanel(); return; }
       if (!sites.length) { unavailable(); return; }
+      if (window.NOOrdersMoved && window.NOOrdersMoved.take(sites, "contacts")) return; /* a Santé site: Contacts moved to the Santé Dashboard (orders-moved.js, ClickUp z8uq9mpu7e) */
       S.site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
       D.call("GET", base() + "status/", null, true).then(function (st) {
         if (mine !== run || !S || st.status === 401) return;

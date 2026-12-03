@@ -2,9 +2,10 @@
    same element ids as the dash Orders (view-pack-orders, orders-tabs, po-body, mr-root, reg-root, view-shop-orders, so-body): the screens are drawn by the
    scripts ported from the approved dash UI (apps/dash pack-orders.js, shop-orders.js, member-recovery.js, registrations.js) into public/assets/sante/js/store-*.js,
    and they reach Django only through the owner shim (owner-dash.js) and the proxy /dashboard/store/api/. No inline script. */
+import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
-import { PARTNERSHIP_PATH, STORE_INBOX_PATH } from "./partnership.ts";
-export { STORE_INBOX_PATH };
+import { PARTNERSHIP_PATH, STORE_CONTACTS_PATH, STORE_INBOX_PATH } from "./partnership.ts";
+export { STORE_CONTACTS_PATH, STORE_INBOX_PATH };
 
 export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 /** The dash tokens and shared pieces under .sms-app first, then the Orders sheet. */
@@ -35,18 +36,43 @@ export function storeOrdersContent(): Markup {
 </div>`;
 }
 
+/* Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus): a tab of the Partnership page at /dashboard/partnership/store-contacts/, owner only. The screens are
+   drawn by public/assets/sante/js/store-contacts.js, ported from apps/dash contacts.js, through the same shim and proxy. */
+export const CONTACTS_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-store-contacts.css", "css/pack-store-distributors.css"];
+export const CONTACTS_SCRIPTS = ["js/owner-dash.js", "js/store-distributors.js", "js/store-contacts.js", "js/store-contacts-boot.js"];
+const PARTNERSHIP_TABS: [string, string][] = [["prospects", "Prospects"], ["team", "My Team"], ["academy", "Academy"], ["media", "Media Library"], ["settings", "Settings"]];
+const STORE_TABS: [string, string, string][] = [["contacts", STORE_CONTACTS_PATH, "Store Contacts"], ["inbox", STORE_INBOX_PATH, "Store Inbox"]];
+/** The Partnership tab strip of the owner's Store pages: the Partnership tabs as links, then Store Contacts and Store Inbox, the current one active. */
+const storeTabs = (current: "contacts" | "inbox"): Markup => html`${PARTNERSHIP_TABS.map(([key, label]) => html`<a class="sec-tab" href="${PARTNERSHIP_PATH}#${key}">${label}</a>`)}${STORE_TABS.map(([key, path, label]) => key === current ? html`<a class="sec-tab active" href="${path}" aria-current="page">${label}</a>` : html`<a class="sec-tab" href="${path}">${label}</a>`)}`;
+
+export function storeContactsContent(): Markup {
+  return html`<div class="pd md-plain phq" data-md-page="store-contacts">
+  <div class="sec-tabs" aria-label="Partnership sections">
+    ${storeTabs("contacts")}
+  </div>
+</div>
+<div class="sms-app so-contacts" id="pp-dash-store-contacts" data-owner-page="contacts">
+<section class="view" id="view-contacts" aria-labelledby="h-contacts" data-sample="${asset("data/contacts-sample.csv")}" data-dist-sample="${asset("data/distributors-sample.csv")}">
+  <h1 class="bl-sr" id="h-contacts" tabindex="-1">Store Contacts</h1>
+  <div id="ct-root" aria-busy="true"><p class="sms-boot">Loading…</p></div>
+  <div class="bl-sr" id="ct-live" aria-live="polite"></div>
+</section>
+<div id="ct-dialog-slot"></div>
+<noscript><p class="sms-boot">Store Contacts need JavaScript. Please turn it on to use this page.</p></noscript>
+</div>`;
+}
+
 /* Store Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus): a tab of the Partnership page at /dashboard/partnership/store-inbox/, owner only. The screens are drawn by
    public/assets/sante/js/store-inbox.js and store-inbox-comments.js (ported from apps/dash inbox.js and inbox-comments.js), through the same shim and proxy; the page
    has the dash's ids (view-inbox, ib-root, ib-live). The sheets are the Inbox look the Store SMS page already carries (pack-sms.css) and a small one of its own. */
 export const INBOX_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-inbox.css"];
 /** The load order matters: the shim first, the Inbox before the comment detail that asks for it, the boot script last. */
 export const INBOX_SCRIPTS = ["js/owner-dash.js", "js/store-inbox.js", "js/store-inbox-comments.js", "js/store-inbox-boot.js"];
-const INBOX_PARTNERSHIP_TABS: [string, string][] = [["prospects", "Prospects"], ["team", "My Team"], ["academy", "Academy"], ["media", "Media Library"], ["settings", "Settings"]];
 
 export function storeInboxContent(): Markup {
   return html`<div class="pd md-plain phq" data-md-page="store-inbox">
   <div class="sec-tabs" aria-label="Partnership sections">
-    ${INBOX_PARTNERSHIP_TABS.map(([key, label]) => html`<a class="sec-tab" href="${PARTNERSHIP_PATH}#${key}">${label}</a>`)}<a class="sec-tab active" href="${STORE_INBOX_PATH}" aria-current="page">Store Inbox</a>
+    ${storeTabs("inbox")}
   </div>
 </div>
 <div class="sms-app so-inbox" id="pp-dash-store-inbox" data-owner-page="inbox">

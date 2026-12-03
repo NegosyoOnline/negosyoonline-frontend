@@ -17,6 +17,7 @@ import { safeImage } from "./shop-shell.ts";
 export const PARTNERSHIP_PATH = "/dashboard/partnership/";
 export { ACADEMY_PATH };
 export const SMS_PATH = "/dashboard/sms/";
+export const STORE_CONTACTS_PATH = "/dashboard/partnership/store-contacts/";
 export const NO_PROSPECTS = "No prospects yet";
 export const NO_TEAM = "No team members yet";
 export const NO_LINK = "Your referral link is coming soon.";
@@ -207,6 +208,7 @@ export function partnershipContent(v: PartnershipInput): Markup {
   ${rankHero(v.hub, v.rank)}
   <div class="sec-tabs" role="tablist" aria-label="Partnership sections" data-phq-tabs>
     ${tab("prospects", I.target, "Prospects", v.hub.prospects.length, true)}${tab("team", I.users, "My Team", v.hub.team.length)}${tab("academy", I.cap, "Academy", `${n.done}/${n.total}`)}${tab("media", I.photo, "Media Library", mediaCount)}${tab("settings", I.sliders, "Settings", null)}
+    ${v.owner ? html`<a class="sec-tab" href="${STORE_CONTACTS_PATH}" data-phq="store-contacts-tab">${SVG(I.users, 15)} Store Contacts</a>` : ""}
     ${v.owner ? html`<a class="sec-tab" href="${STORE_INBOX_PATH}" data-phq="store-inbox-tab">${SVG(I.chat, 15)} Store Inbox</a>` : ""}
     ${v.sms ? html`<a class="sec-tab sec-tab-link" href="${SMS_PATH}" data-phq="sms-tab">${SVG(I.chat, 15)} SMS Marketing</a>` : ""}
   </div>

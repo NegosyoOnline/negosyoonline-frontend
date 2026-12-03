@@ -189,7 +189,7 @@ test("Details: loads the order, then the proof as a blob; no API address reaches
   assert.deepEqual(d.list().slice(2), ["GET " + BASE + "ord_42/", "GET " + BASE + "ord_42/proofs/prf_1/"]);
   assert.equal(d.calls[3].credentials, "include");
   const detail = d.cls(d.body, "mc-detail")[0];
-  assert.deepEqual(d.cls(detail, "po-card").map((c) => c.all((x) => x.tagName === "H3")[0].textContent), ["Payment proof", "History", "Buyer", "Paid to", "Payment details from the buyer"]);
+  assert.deepEqual(d.cls(detail, "po-card").map((c) => c.all((x) => x.tagName === "H3")[0].textContent), ["Payment proof", "History", "Buyer", "Delivery", "Paid to", "Payment details from the buyer"]);
   const img = detail.all((n) => n.tagName === "IMG")[0];
   assert.ok(/^blob:/.test(img.getAttribute("src")), "the proof is drawn from a blob");
   assert.ok(!/api\.test|\/proofs\//.test(JSON.stringify(d.page.all(() => true).map((n) => n.attrs))), "no proof URL in any attribute");
@@ -762,4 +762,66 @@ test("sale orders: the detail shows the package, the item line and the Santé me
   await settle();
   assert.ok(!reg.cls(reg.body, "po-card").some((c) => c.all((x) => x.tagName === "H3")[0].textContent === "Package"));
   assert.deepEqual(reg.cls(reg.body, "po-pkg"), []);
+});
+
+/* Delivery card, real payment method, Xendit statuses and the Xendit Payment card (ClickUp PACK-ORDER-DELIVERY-CARD). */
+const xrow = (o) => row({ id: "ord_60", order_number: "SMP00060", buyer_name: "Ana Reyes", method: "xendit", payment_method_label: "Credit / Debit Card / GCash / Maya", payment_status: "awaiting_xendit", price_centavos: 148800, ...o });
+const ADDR = { receiver_name: "Maria Santos", receiver_mobile: "+639171234567", line: "12 Rizal St", barangay: "Poblacion", city: "Naga", province: "Camarines Sur", zip: "4400", landmark: "Near the plaza" };
+const cardOf = (d, title) => d.cls(d.body, "po-card").find((c) => c.all((x) => x.tagName === "H3")[0].textContent === title);
+async function openRow(d, num) {
+  await d.show();
+  const r = d.cls(d.body, "mc-rowwrap").find((x) => x.textContent.includes(num));
+  d.press(r, "Show details").fire("click");
+  await settle();
+}
+
+test("Delivery card: receiver, mobile, one address line (zip or postal_code, blanks skipped) and the landmark only when given", async () => {
+  const d = boot({ rows: [ROWS[2]], detail: { ord_37: { ...ROWS[2], price_centavos: 148800, submissions: [sub({})], events: [], delivery_address: ADDR } } });
+  await openRow(d, "SMP00037");
+  assert.equal(cardOf(d, "Delivery").textContent, "DeliveryReceiver nameMaria SantosReceiver mobile+639171234567Address12 Rizal St, Poblacion, Naga, Camarines Sur, 4400LandmarkNear the plaza");
+  const old = boot({ rows: [ROWS[2]], detail: { ord_37: { ...ROWS[2], price_centavos: 148800, submissions: [sub({})], events: [], delivery_address: { ...ADDR, zip: undefined, postal_code: "4401", barangay: "", landmark: "" } } } });
+  await openRow(old, "SMP00037");
+  const t = cardOf(old, "Delivery").textContent;
+  assert.ok(t.includes("12 Rizal St, Naga, Camarines Sur, 4401") && !t.includes("Landmark"));
+});
+
+test("Delivery card: an empty address shows one plain sentence", async () => {
+  const d = boot({ rows: [ROWS[2]], detail: { ord_37: { ...ROWS[2], price_centavos: 148800, submissions: [sub({})], events: [], delivery_address: {} } } });
+  await openRow(d, "SMP00037");
+  assert.equal(cardOf(d, "Delivery").textContent, "DeliveryThe buyer hasn't given a delivery address yet. It's collected after payment, at the onboarding address step.");
+});
+
+test("Payment column: direct says Bank transfer, Xendit says Card / GCash / Maya with the full label as its title, an older row falls back", async () => {
+  const d = boot({ rows: [ROWS[2], xrow({}), { ...ROWS[0], method: undefined }] });
+  await d.show();
+  const pay = (n) => d.cls(d.cls(d.body, "mc-rowwrap").find((x) => x.textContent.includes(n)), "c-pay")[0];
+  assert.equal(pay("SMP00037").textContent, "Bank transfer");
+  assert.equal(pay("SMP00060").textContent, "Card / GCash / Maya");
+  assert.equal(pay("SMP00060").getAttribute("title"), "Credit / Debit Card / GCash / Maya");
+  assert.equal(pay("SMP00042").textContent, "Bank transfer");
+});
+
+test("unpaid Xendit orders: a chip for each status, no tile counts, no Approve or Reject", async () => {
+  const rows = [xrow({}), xrow({ id: "ord_61", order_number: "SMP00061", payment_status: "xendit_expired" }), xrow({ id: "ord_62", order_number: "SMP00062", payment_status: "xendit_mismatch" })];
+  const d = boot({ rows });
+  await d.show();
+  const chip = (n) => d.cls(d.cls(d.body, "mc-rowwrap").find((x) => x.textContent.includes(n)), "chip").map((c) => c.textContent);
+  assert.deepEqual([chip("SMP00060"), chip("SMP00061"), chip("SMP00062")], [["Waiting for payment"], ["Payment not completed"], ["Under review"]]);
+  assert.deepEqual(d.cls(d.body, "ol-tile").map((b) => b.textContent[0]), ["0", "0", "0"]);
+  assert.equal(d.cls(d.body, "mc-ticket").length, 0, "none enters the review queue");
+  assert.ok(!d.buttons(d.body).some((b) => /^(Approve|Reject…)$/.test(b.textContent)));
+});
+
+test("a Xendit order's detail shows a Payment card, not the proof text; direct orders keep the proof card", async () => {
+  const x = boot({ rows: [xrow({ payment_status: "verified" })], detail: { ord_60: { ...xrow({ payment_status: "verified" }), events: [], delivery_address: {}, paid_at: "2026-11-12T02:00:00+00:00" } } });
+  await openRow(x, "SMP00060");
+  assert.ok(!x.body.textContent.includes("No proof has been sent."));
+  assert.equal(cardOf(x, "Payment proof"), undefined);
+  assert.equal(cardOf(x, "Payment").textContent, "PaymentMethodCredit / Debit Card / GCash / MayaStatusPaidPaid at12 Nov 2026, 10:00 AM");
+  const w = boot({ rows: [xrow({})], detail: { ord_60: { ...xrow({}), events: [], delivery_address: {} } } });
+  await openRow(w, "SMP00060");
+  assert.ok(cardOf(w, "Payment").textContent.includes("Waiting for payment") && !cardOf(w, "Payment").textContent.includes("Paid at"));
+  const dir = boot({ rows: [ROWS[2]], detail: { ord_37: { ...ROWS[2], price_centavos: 148800, submissions: [], events: [], delivery_address: {} } } });
+  await openRow(dir, "SMP00037");
+  assert.ok(dir.body.textContent.includes("No proof has been sent."));
 });

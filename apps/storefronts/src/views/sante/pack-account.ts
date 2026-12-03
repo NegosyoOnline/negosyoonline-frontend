@@ -61,6 +61,8 @@ export type AccountOver = {
   posted?: Record<string, string>;
   /** The alternative email modal: "code" once a code was sent. */
   alt_step?: "email" | "code";
+  /** The address a code went to, masked as the backend sends it. */
+  pending_masked?: string;
   resend_in?: number;
   /** A page-level failure (a photo that was refused). */
   error?: string;
@@ -202,22 +204,23 @@ ${foot("Save address")}
 function altModal(v: AccountView): Markup {
   const { a, over = {} } = v;
   const step = over.open === "alt" && over.alt_step === "code" ? "code" : "email";
-  const typed = over.posted?.email ?? "";
+  const typed = over.posted?.alt_email ?? "";
+  const pending = over.pending_masked ?? "";
   const bad = over.open === "alt" ? over.fields ?? {} : {};
   const resend = over.resend_in ?? 0;
   const body = step === "code"
     ? html`<form method="post" action="${ALT_EMAIL_PATH}" novalidate data-pp-otp class="ac-form">
-<input type="hidden" name="action" value="verify"><input type="hidden" name="email" value="${typed}"><input type="hidden" name="code" value="">
+<input type="hidden" name="action" value="verify"><input type="hidden" name="alt_email" value="${typed}"><input type="hidden" name="pending_masked" value="${pending}"><input type="hidden" name="code" value="">
 <div class="pk-dlg-body">
 ${modalNote(over, "alt")}
-<p>Enter the 6-digit code we sent to <strong>${typed}</strong>.</p>
+<p>Enter the 6-digit code we sent to <strong>${pending || typed}</strong>.</p>
 <div class="otp-boxes ac-otp">${["1", "2", "3", "4", "5", "6"].map((i) => html`<input class="otp-box${bad.code ? " is-invalid" : ""}" id="ac-alt-${i}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="${i === "1" ? "one-time-code" : "off"}" aria-label="Digit ${i} of 6">`)}</div>
 ${bad.code ? html`<p class="err" role="alert">${bad.code}</p>` : html`<p class="hint">The code expires in 10 minutes.</p>`}
 </div>
 <div class="pk-dlg-foot ac-foot"><button class="btn" type="submit" data-ac-busy>Verify email</button><button type="button" class="pk-linkbtn" data-ac-close>Cancel</button></div>
 </form>
 <form method="post" action="${ALT_EMAIL_PATH}" class="ac-resend" novalidate>
-<input type="hidden" name="action" value="send"><input type="hidden" name="email" value="${typed}">
+<input type="hidden" name="action" value="send"><input type="hidden" name="alt_email" value="${typed}">
 <span>Did not get it?</span> <button class="link-btn ac-resend-btn" type="submit" data-pp-count="${resend}"${resend ? html` disabled` : ""}>Send a new code<span data-pp-count-label>${resend ? ` (${resend}s)` : ""}</span></button>
 </form>`
     : html`<form method="post" action="${ALT_EMAIL_PATH}" class="ac-form" novalidate>
@@ -225,14 +228,14 @@ ${bad.code ? html`<p class="err" role="alert">${bad.code}</p>` : html`<p class="
 <div class="pk-dlg-body">
 ${modalNote(over, "alt")}
 <p class="hint ac-lede">We will send a 6-digit code to the new address. It is used as a second email on your account.</p>
-<div class="fld"><label for="ac-alt-email">${a.alt_email ? "New alternative email" : "Alternative email"}</label>
-<input id="ac-alt-email" class="inp${bad.email ? " bad" : ""}" type="email" inputmode="email" name="email" maxlength="254" autocomplete="email" placeholder="you@example.com" value="${typed}" required${bad.email ? html` aria-invalid="true" aria-describedby="ac-alt-email-msg"` : ""}>
-${bad.email ? html`<p class="err" id="ac-alt-email-msg" role="alert">${bad.email}</p>` : ""}</div>
+<div class="fld"><label for="ac-alt-email">${a.alt_email_masked ? "New alternative email" : "Alternative email"}</label>
+<input id="ac-alt-email" class="inp${bad.alt_email ? " bad" : ""}" type="email" inputmode="email" name="alt_email" maxlength="254" autocomplete="email" placeholder="you@example.com" value="${typed}" required${bad.alt_email ? html` aria-invalid="true" aria-describedby="ac-alt-email-msg"` : ""}>
+${bad.alt_email ? html`<p class="err" id="ac-alt-email-msg" role="alert">${bad.alt_email}</p>` : ""}</div>
 </div>
 ${foot("Send code")}
 </form>
-${a.alt_email ? html`<form method="post" action="${ALT_EMAIL_PATH}" class="ac-remove"><input type="hidden" name="action" value="remove"><button class="link-btn ac-danger" type="submit">Remove ${a.alt_email}</button></form>` : ""}`;
-  return dlg("alt", a.alt_email ? "Change alternative email" : "Add alternative email", over, body);
+${a.alt_email_masked ? html`<form method="post" action="${ALT_EMAIL_PATH}" class="ac-remove"><input type="hidden" name="action" value="remove"><button class="link-btn ac-danger" type="submit">Remove ${a.alt_email_masked}</button></form>` : ""}`;
+  return dlg("alt", a.alt_email_masked ? "Change alternative email" : "Add alternative email", over, body);
 }
 
 function legalRow(label: string, path: string, doc: AccountInfo["terms"]): Markup {
@@ -258,8 +261,8 @@ ${modalNote(over, "agreements")}
 }
 
 function photoModal(over: AccountOver): Markup {
-  return dlg("photo", "Your photo", over, html`<form method="post" action="${AVATAR_PATH}" class="ac-form" id="ac-photo-form" novalidate>
-<input type="hidden" name="action" value="save"><input type="hidden" name="data_url" value="">
+  return dlg("photo", "Your photo", over, html`<form method="post" action="${AVATAR_PATH}" class="ac-form" id="ac-photo-form" enctype="multipart/form-data" novalidate>
+<input type="hidden" name="action" value="save"><input type="file" name="image" id="ac-photo-image" accept="image/jpeg" hidden>
 <div class="pk-dlg-body">
 <p class="hint ac-lede">Drag the photo to place it, and use the slider to zoom. A JPEG, PNG or WebP of up to 5 MB.</p>
 <div class="ac-crop"><canvas id="ac-crop" width="280" height="280" aria-label="Photo crop"></canvas></div>
@@ -281,7 +284,8 @@ export function accountContent(a: AccountInfo, view: Omit<AccountView, "a"> = {}
   const notice = over.saved ? SAVED_NOTICES[over.saved] : "";
   const addr = a.address;
   const edit = (name: ModalName, label = "Edit") => html`<button type="button" class="ac-btn" data-ac-open="${name}" aria-haspopup="dialog">${label}</button>`;
-  const agreedVer = /^\d+$/.test(a.membership_agreement.version) ? Number(a.membership_agreement.version) : v.termsVersion ?? null;
+  // membership_agreement.version is a LABEL (e.g. "v1"), not an id: the viewer opens the active agreement, whose id the pack call gives.
+  const agreedVer = v.termsVersion ?? null;
   const agreementHref = agreedVer ? `${AGREEMENT_PDF_PATH}?v=${agreedVer}` : v.termsHref ?? "";
   return html`<style>${safe(PANEL_CSS)}${safe(TERMS_CSS)}</style>
 <div class="ac" id="pp-dash-account" data-ac${auto ? html` data-ac-open-auto="${auto}"` : ""}>
@@ -344,7 +348,7 @@ ${cardHead("Contact & Security", "Your sign-in details.")}
 <div class="ac-rows">
 <div class="ac-row"><div class="ac-lbl">Mobile number</div><div class="ac-val">${a.mobile_masked || html`<span class="ac-none">Not set</span>`}</div><div class="ac-act">${state(a.mobile_state === "verified", "Verified", "Not verified")}<a class="ac-link" href="${changePath("mobile")}">Change</a></div></div>
 <div class="ac-row"><div class="ac-lbl">Email address</div><div class="ac-val">${a.email_masked || html`<span class="ac-none">Not set</span>`}</div><div class="ac-act">${state(a.email_state === "verified", "Verified", "Not verified")}${a.email_state !== "verified" ? html`<a class="ac-link" href="${VERIFY_EMAIL_PATH}">Verify</a>` : ""}<a class="ac-link" href="${changePath("email")}">Change</a></div></div>
-<div class="ac-row"><div class="ac-lbl">Alternative email</div><div class="ac-val">${a.alt_email || html`<span class="ac-none">Not added</span>`}</div><div class="ac-act">${a.alt_email ? state(a.alt_email_verified, "Verified", "Not verified") : ""}<button type="button" class="ac-link" data-ac-open="alt" aria-haspopup="dialog">${a.alt_email ? "Change" : "Add"}</button></div></div>
+<div class="ac-row"><div class="ac-lbl">Alternative email</div><div class="ac-val">${a.alt_email_masked || html`<span class="ac-none">Not added</span>`}</div><div class="ac-act">${a.alt_email_masked ? state(a.alt_email_verified, "Verified", "Not verified") : ""}<button type="button" class="ac-link" data-ac-open="alt" aria-haspopup="dialog">${a.alt_email_masked ? "Change" : "Add"}</button></div></div>
 <div class="ac-row"><div class="ac-lbl">Sign-in</div><div class="ac-val">One-time code to your mobile or email</div></div>
 </div>
 </section>
@@ -354,7 +358,7 @@ ${cardHead("Legal & Agreements", "Review and manage your agreements.", edit("agr
 <ul class="ac-lgs">
 ${legalRow("Terms of Use", "/terms-and-conditions/", a.terms)}
 ${legalRow("Privacy Policy", "/privacy-policy/", a.privacy)}
-<li class="ac-lg"><div><b>Membership Agreement</b>${agreementHref ? html`<a class="lnk" href="${agreementHref}" target="_blank" rel="noopener" data-terms-popup>View</a>` : ""}</div>
+<li class="ac-lg"><div><b>Membership Agreement</b>${a.membership_agreement.version ? html`<small>Version ${a.membership_agreement.version}</small>` : ""}${agreementHref ? html`<a class="lnk" href="${agreementHref}" target="_blank" rel="noopener" data-terms-popup>View</a>` : ""}</div>
 ${a.membership_agreement.accepted ? html`<span class="badge ok">Accepted</span>` : html`<span class="badge pend">Not accepted</span>`}</li>
 </ul>
 </section>

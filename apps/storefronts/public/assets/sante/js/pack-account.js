@@ -1,7 +1,7 @@
 /* This storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw), after TWCinc's account-settings.js.
    Opens and closes the modals (every one is a <dialog> holding a server-posted form, so this file only shows them), opens the one a
    post left open, marks a submit busy, and runs the photo: pick a file, crop a square in a canvas (drag, zoom), and post it as a
-   JPEG data URL into the photo form. No library, no inline script. */
+   JPEG file in the photo form's `image` field. No library, no inline script. */
 (function () {
   "use strict";
   var root = document.querySelector("[data-ac]");
@@ -50,7 +50,10 @@
   var form = document.getElementById("ac-photo-form"), dlg = dialogOf("photo");
   var img = null, scale = 1, minScale = 1, ox = 0, oy = 0, drag = null;
 
-  function say(text) { err.textContent = text; err.hidden = !text; }
+  function say(text) {
+    err.textContent = text; err.hidden = !text;
+    var b = form.querySelector("[data-ac-busy]"); if (text && b) setTimeout(function () { b.removeAttribute("aria-busy"); }, 0);
+  }
   function clamp() {
     var w = img.width * scale, h = img.height * scale;
     ox = Math.min(0, Math.max(VIEW - w, ox));
@@ -108,13 +111,27 @@
   canvas.addEventListener("pointerup", end);
   canvas.addEventListener("pointercancel", end);
 
+  /* The cropped square is posted as a real file in the form's `image` field (multipart), not as text. */
+  var sending = false;
   form.addEventListener("submit", function (e) {
-    if (!img) { e.preventDefault(); say("Choose a photo first."); return; }
+    if (sending) return;
+    e.preventDefault();
+    if (!img) { say("Choose a photo first."); return; }
     var out = document.createElement("canvas");
     out.width = OUT; out.height = OUT;
     var k = OUT / VIEW, c = out.getContext("2d");
     c.fillStyle = "#fff"; c.fillRect(0, 0, OUT, OUT);
     c.drawImage(img, ox * k, oy * k, img.width * scale * k, img.height * scale * k);
-    form.elements.data_url.value = out.toDataURL("image/jpeg", 0.9);
+    out.toBlob(function (blob) {
+      var target = document.getElementById("ac-photo-image");
+      try {
+        if (!blob) throw new Error("no blob");
+        var dt = new DataTransfer();
+        dt.items.add(new File([blob], "photo.jpg", { type: "image/jpeg" }));
+        target.files = dt.files;
+      } catch { say("We could not prepare that photo. Try another."); return; }
+      sending = true;
+      form.submit();
+    }, "image/jpeg", 0.9);
   });
 })();

@@ -675,12 +675,13 @@ export function memberOrders(args: Member, c: Calls) {
 
 export type LegalDoc = { accepted: boolean; version: string; accepted_at: string; current_version: string };
 export type AccountAddress = { line: string; barangay: string; city: string; province: string; zip: string; landmark: string };
+/* z8uq9mpgyw (Account Settings): the answer of POST member/account/ exactly as apps/members/api.py (AccountOut) and
+   apps/members/account_settings.py (snapshot) send it. */
 export type AccountInfo = {
   member_name: string; mobile_masked: string; mobile_state: string; email_masked: string; email_state: string;
   default_channel: string; hold_banner: string;
-  /* z8uq9mpgyw (Account Settings): the extended answer. Every field has a safe default, so an older backend answer still renders. */
   gender: "male" | "female" | "unspecified" | ""; birth_date: string;
-  alt_email: string; alt_email_verified: boolean;
+  alt_email_masked: string; alt_email_verified: boolean;
   has_avatar: boolean; membership_type: "member" | "distributor" | ""; member_since: string; sante_member_id: string;
   setup: { mobile: boolean; email: boolean; agreements: boolean; percent: number };
   terms: LegalDoc; privacy: LegalDoc; membership_agreement: { accepted: boolean; version: string };
@@ -695,49 +696,40 @@ const GENDERS = ["male", "female", "unspecified"];
 
 function parseLegalDoc(v: unknown): LegalDoc {
   const d = record(v) ? v : {};
-  return { accepted: d.accepted === true, version: str(d.version), accepted_at: str(d.accepted_at), current_version: str(d.current_version) || str(d.version) };
+  return { accepted: d.accepted === true, version: str(d.version), accepted_at: str(d.accepted_at), current_version: str(d.current_version) };
 }
 
-/** The account's address: either the /member/address/read/ shape ({home_address, home_address_locked}) or the address itself with
-    an address_locked flag. null when none is saved (no street line). */
+/** `address` is {home_address: {line, barangay, city, province, zip, landmark}, home_address_locked}; home_address is {} when none is saved. */
 function parseAccountAddress(b: Record<string, unknown>): { address: AccountAddress | null; locked: boolean } {
-  const raw = b.address;
-  const nested = record(raw) && ("home_address" in raw || "home_address_locked" in raw);
-  const a = nested ? (raw as Record<string, unknown>).home_address : raw;
-  const locked = (nested && (raw as Record<string, unknown>).home_address_locked === true) || b.address_locked === true || b.home_address_locked === true;
+  const raw = record(b.address) ? b.address : {};
+  const a = raw.home_address;
+  const locked = raw.home_address_locked === true;
   if (!record(a) || str(a.line).trim() === "") return { address: null, locked };
   return { address: { line: str(a.line), barangay: str(a.barangay), city: str(a.city), province: str(a.province), zip: str(a.zip), landmark: str(a.landmark) }, locked };
 }
 
-/** member/account/: the one place the Account answer is read. Setup falls back to what the states say when an older backend sends none. */
+/** member/account/: the one place the Account answer is read. A missing value reads as not done / empty, never as done. */
 export function parseAccount(b: unknown): AccountInfo | null {
   if (!record(b)) return null;
-  const mobile_state = str(b.mobile_state);
-  const email_state = str(b.email_state);
-  const terms = parseLegalDoc(b.legal && record(b.legal) ? b.legal.terms : null);
-  const privacy = parseLegalDoc(b.legal && record(b.legal) ? b.legal.privacy : null);
-  const ma = b.legal && record(b.legal) && record(b.legal.membership_agreement) ? b.legal.membership_agreement : {};
-  const s = record(b.setup) ? b.setup : null;
-  const setup = {
-    mobile: s ? s.mobile === true : mobile_state === "verified",
-    email: s ? s.email === true : email_state === "verified",
-    agreements: s ? s.agreements === true : terms.accepted && privacy.accepted,
-    percent: 0,
-  };
-  const done = [setup.mobile, setup.email, setup.agreements].filter(Boolean).length;
-  setup.percent = s && typeof s.percent === "number" && Number.isFinite(s.percent) ? Math.max(0, Math.min(100, Math.round(s.percent))) : Math.round((done * 100) / 3);
+  const legal = record(b.legal) ? b.legal : {};
+  const ma = record(legal.membership_agreement) ? legal.membership_agreement : {};
+  const s = record(b.setup) ? b.setup : {};
+  const percent = typeof s.percent === "number" && Number.isFinite(s.percent) ? Math.max(0, Math.min(100, Math.round(s.percent))) : 0;
   const addr = parseAccountAddress(b);
   const gender = str(b.gender);
   return {
-    member_name: str(b.full_name) || str(b.member_name), mobile_masked: str(b.mobile_masked), mobile_state, email_masked: str(b.email_masked),
-    email_state, default_channel: str(b.default_channel), hold_banner: str(b.hold_banner),
+    member_name: str(b.full_name) || str(b.member_name), mobile_masked: str(b.mobile_masked), mobile_state: str(b.mobile_state), email_masked: str(b.email_masked),
+    email_state: str(b.email_state), default_channel: str(b.default_channel), hold_banner: str(b.hold_banner),
     gender: GENDERS.includes(gender) ? (gender as AccountInfo["gender"]) : "",
     birth_date: /^\d{4}-\d{2}-\d{2}$/.test(str(b.birth_date)) ? str(b.birth_date) : "",
-    alt_email: str(b.alt_email), alt_email_verified: b.alt_email_verified === true,
+    alt_email_masked: str(b.alt_email_masked), alt_email_verified: b.alt_email_verified === true,
     has_avatar: b.has_avatar === true,
     membership_type: b.membership_type === "distributor" ? "distributor" : b.membership_type === "member" ? "member" : "",
     member_since: str(b.member_since), sante_member_id: str(b.sante_member_id),
-    setup, terms, privacy, membership_agreement: { accepted: ma.accepted === true, version: str(ma.version) },
+    setup: { mobile: s.mobile === true, email: s.email === true, agreements: s.agreements === true, percent },
+    terms: parseLegalDoc(legal.terms), privacy: parseLegalDoc(legal.privacy),
+    /* `version` is the agreement's LABEL, never an id: the viewer takes the active agreement's id from the pack call. */
+    membership_agreement: { accepted: ma.accepted === true, version: str(ma.version) },
     address: addr.address, address_locked: addr.locked,
   };
 }
@@ -751,19 +743,31 @@ export const ACCOUNT_API = {
   altRemove: "member/account/alt-email/remove", legal: "member/account/legal/accept",
 } as const;
 const accepted = (b: unknown) => (record(b) ? { ...b, ok: true } : null);
-const resendOf = (b: unknown) => (record(b) ? { resend_in: Math.max(0, Math.floor(num(b.resend_in, 0))), ok: true } : null);
+/** The send answer is {alt_email_masked, alt_email_verified, pending_masked}; the backend sends no resend timer, its wait is 60 seconds (members/otp.py RESEND_SECONDS). */
+export const ALT_RESEND_SECONDS = 60;
+const altSent = (b: unknown) => (record(b) && typeof b.pending_masked === "string" ? { pending_masked: b.pending_masked, resend_in: ALT_RESEND_SECONDS, ok: true } : null);
 
 export const memberAccountProfile = (args: Member & { full_name: string; gender: string; birth_date: string | null }, c: Calls) =>
   packPost(ACCOUNT_API.profile, args, accepted, c);
-export const memberAvatarSave = (args: Member & { data_url: string }, c: Calls) => packPost(ACCOUNT_API.avatar, args, accepted, c, PLACE_TIMEOUT_MS);
+/** The photo goes as multipart: host, token, visitor_ip and the file field `image` (JPEG, PNG or WebP, at most 5 MB). */
+export function memberAvatarSave(args: Member & { image: File }, c: Calls) {
+  const form = new FormData();
+  form.set("host", args.host);
+  form.set("visitor_ip", args.visitor_ip);
+  form.set("token", args.token);
+  form.set("image", args.image, args.image.name || "photo.jpg");
+  return packPost(ACCOUNT_API.avatar, form, accepted, c, PLACE_TIMEOUT_MS);
+}
 export const memberAvatarDelete = (args: Member, c: Calls) => packPost(ACCOUNT_API.avatarDelete, args, accepted, c);
-export const memberAltEmailSend = (args: Member & { email: string }, c: Calls) => packPost(ACCOUNT_API.altSend, args, resendOf, c);
+export const memberAltEmailSend = (args: Member & { alt_email: string }, c: Calls) => packPost(ACCOUNT_API.altSend, args, altSent, c);
 export const memberAltEmailVerify = (args: Member & { code: string }, c: Calls) => packPost(ACCOUNT_API.altVerify, args, accepted, c);
 export const memberAltEmailRemove = (args: Member, c: Calls) => packPost(ACCOUNT_API.altRemove, args, accepted, c);
 export const memberLegalAccept = (args: Member & { document: "terms" | "privacy"; version: string }, c: Calls) => packPost(ACCOUNT_API.legal, args, accepted, c);
 
-/** The member's own photo, fetched here and sent on (never a URL in the browser). A POST with the member session as data, as the proof is. */
-export async function fetchMemberAvatar(args: Member, c: Calls): Promise<PackFile | null> {
+export type PackStream = { body: ReadableStream<Uint8Array>; contentType: string };
+
+/** The member's own photo (POST account/avatar/read/ answers the raw JPEG). The body is handed on as a stream, never buffered and never a URL in the browser. */
+export async function fetchMemberAvatar(args: Member, c: Calls): Promise<PackStream | null> {
   const log = c.log ?? logPack;
   if (!args.host || !args.token || c.env.secret.length < SECRET_MIN_LENGTH) return null;
   try {
@@ -775,11 +779,11 @@ export async function fetchMemberAvatar(args: Member, c: Calls): Promise<PackFil
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (response.status !== 200) {
+    if (response.status !== 200 || !response.body) {
       if (response.status !== 404 && response.status !== 401) log(`the API answered ${response.status} for a photo`);
       return null;
     }
-    return { bytes: await response.arrayBuffer(), contentType: response.headers.get("content-type") ?? "" };
+    return { body: response.body, contentType: response.headers.get("content-type") ?? "" };
   } catch {
     log("a photo could not be read");
     return null;

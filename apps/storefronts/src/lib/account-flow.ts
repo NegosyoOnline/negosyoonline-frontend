@@ -135,31 +135,59 @@ export async function accountAddressPost(d: Dash, text: Record<string, string>):
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** The alternative email's refusals (apps/members/account_settings.py, otp.py, messaging.py), in words for the member. */
+export const ALT_MESSAGES: Record<string, string> = {
+  same_contact: "That is already one of your emails. Enter a different address.",
+  contact_in_use: "That email is already used by another member.",
+  wrong_code: "That code did not work. Please try again.",
+  code_expired: "This code has expired. Send a new one.",
+  code_burned: "Too many wrong codes. Send a new one.",
+  rate_limited: "Too many attempts. Please wait a few minutes and try again.",
+  mail_failed: "We could not send the email. Please try again shortly.",
+};
+const ALT_ON_EMAIL = new Set(["same_contact", "contact_in_use"]);
+const ALT_ON_CODE = new Set(["wrong_code", "code_expired", "code_burned"]);
+
+/** A refused alternative-email step: the friendly message goes under the field it belongs to (address or code), anything else in the modal. */
+function altRefused(d: Dash, r: { state: "unavailable" } | { state: "failed" } | PackRefusal, over: AccountOver): Promise<Response> | Response {
+  const out = ended(d, r);
+  if (out) return out;
+  const f = r as PackRefusal;
+  const text = ALT_MESSAGES[f.code];
+  if (!text) return refused(d, r, over);
+  const status = statusOf(f);
+  if (ALT_ON_EMAIL.has(f.code)) return accountPage(d, { ...over, message: "", fields: { alt_email: text } }, status);
+  if (ALT_ON_CODE.has(f.code)) return accountPage(d, { ...over, message: "", fields: { code: text } }, status);
+  return accountPage(d, { ...over, message: text, fields: {} }, status);
+}
+
 /** The alternative email: send a code to the new address, verify it, or remove the address. */
 export async function altEmailPost(d: Dash, text: Record<string, string>): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   const action = text.action;
-  const email = (text.email ?? "").trim();
+  const alt_email = (text.alt_email ?? "").trim();
   if (action === "remove") {
     const r = await memberAltEmailRemove(args(d), d.calls);
     return r.state === "ok" ? saved("alt_removed") : refused(d, r, { open: "alt", alt_step: "email" });
   }
   if (action === "send") {
-    if (!EMAIL_RE.test(email) || email.length > 254) return accountPage(d, { open: "alt", alt_step: "email", posted: { email }, fields: { email: "Enter a valid email address." }, message: MSG_CHECK_FIELDS }, 400);
-    const r = await memberAltEmailSend({ ...args(d), email }, d.calls);
-    if (r.state === "ok") return accountPage(d, { open: "alt", alt_step: "code", posted: { email }, resend_in: r.resend_in });
-    return refused(d, r, { open: "alt", alt_step: "email", posted: { email } });
+    if (!EMAIL_RE.test(alt_email) || alt_email.length > 254) return accountPage(d, { open: "alt", alt_step: "email", posted: { alt_email }, fields: { alt_email: "Enter a valid email address." }, message: MSG_CHECK_FIELDS }, 400);
+    const r = await memberAltEmailSend({ ...args(d), alt_email }, d.calls);
+    if (r.state === "ok") return accountPage(d, { open: "alt", alt_step: "code", posted: { alt_email }, pending_masked: r.pending_masked, resend_in: r.resend_in });
+    return altRefused(d, r, { open: "alt", alt_step: "email", posted: { alt_email } });
   }
   if (action === "verify") {
     const code = (text.code ?? "").trim();
-    const again: AccountOver = { open: "alt", alt_step: "code", posted: { email } };
+    const again: AccountOver = { open: "alt", alt_step: "code", posted: { alt_email }, pending_masked: text.pending_masked ?? "" };
     if (!/^\d{6}$/.test(code)) return accountPage(d, { ...again, fields: { code: "Enter the 6-digit code we sent you." } }, 400);
     const r = await memberAltEmailVerify({ ...args(d), code }, d.calls);
-    return r.state === "ok" ? saved("alt") : refused(d, r, again);
+    return r.state === "ok" ? saved("alt") : altRefused(d, r, again);
   }
   return neutralNotFound();
 }
+
+export const LEGAL_STALE = "This agreement was updated. Read it again, then accept.";
 
 export async function legalPost(d: Dash, text: Record<string, string>): Promise<Response> {
   const g = await gate(d);
@@ -168,32 +196,52 @@ export async function legalPost(d: Dash, text: Record<string, string>): Promise<
   const version = (text.version ?? "").trim();
   if ((document !== "terms" && document !== "privacy") || !version || version.length > 40) return neutralNotFound();
   const r = await memberLegalAccept({ ...args(d), document, version }, d.calls);
-  return r.state === "ok" ? saved("legal") : refused(d, r, { open: "agreements" });
+  if (r.state === "ok") return saved("legal");
+  // version_mismatch: the page is built again from the backend's answer, so the modal now carries the current version to accept.
+  if (r.state === "refused" && r.code === "version_mismatch") return accountPage(d, { open: "agreements", message: LEGAL_STALE }, 409);
+  return refused(d, r, { open: "agreements" });
 }
 
-const PHOTO_DATA_URL = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+/** The photo's refusals (apps/members/account_settings.py, api_account.py), in words for the member. */
+export const PHOTO_MESSAGES: Record<string, string> = {
+  invalid_image: "We could not read that photo. Choose another one.",
+  invalid_image_type: "Choose a JPEG, PNG or WebP photo.",
+  image_too_large: "That photo is over 5 MB. Choose a smaller one.",
+  store_unavailable: "We could not save your photo right now. Please try again shortly.",
+  rate_limited: "You have changed your photo too many times. Please try again later.",
+};
 export const PHOTO_MSG = "We could not save that photo. Choose a JPEG, PNG or WebP of up to 5 MB.";
+const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-export async function avatarPost(d: Dash, text: Record<string, string>): Promise<Response> {
+export async function avatarPost(d: Dash, form: FormData): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
-  if (text.action === "delete") {
+  if (form.get("action") === "delete") {
     const r = await memberAvatarDelete(args(d), d.calls);
     return r.state === "ok" ? saved("photo_removed") : refused(d, r, { error: "We could not remove your photo. Please try again." });
   }
-  const data_url = (text.data_url ?? "").trim();
-  // The photo is cropped and re-encoded by the browser to a small JPEG; the cap here is the 5 MB the page promises, as base64 (4/3 of the bytes).
-  if (!PHOTO_DATA_URL.test(data_url) || data_url.length > Math.ceil((PHOTO_MAX_BYTES * 4) / 3) + 64) return accountPage(d, { error: PHOTO_MSG }, 400);
-  const r = await memberAvatarSave({ ...args(d), data_url }, d.calls);
-  return r.state === "ok" ? saved("photo") : refused(d, r, { error: PHOTO_MSG });
+  const image = form.get("image");
+  if (!(image instanceof File) || image.size === 0) return accountPage(d, { error: PHOTO_MESSAGES.invalid_image }, 400);
+  if (!PHOTO_TYPES.has(image.type)) return accountPage(d, { error: PHOTO_MESSAGES.invalid_image_type }, 400);
+  if (image.size > PHOTO_MAX_BYTES) return accountPage(d, { error: PHOTO_MESSAGES.image_too_large }, 400);
+  const r = await memberAvatarSave({ ...args(d), image }, d.calls);
+  if (r.state === "ok") return saved("photo");
+  const out = ended(d, r);
+  if (out) return out;
+  const f = r as PackRefusal;
+  const status = f.code === "rate_limited" ? 429 : f.code === "store_unavailable" ? 503 : 400;
+  return accountPage(d, { error: PHOTO_MESSAGES[f.code] ?? PHOTO_MSG }, status);
 }
 
-/** The member's own photo, sent on from this host to this member only; never cached. */
+/** The member's own photo, streamed on from this host to this member only; never cached, never a blob URL. */
 export async function avatarGet(d: Dash): Promise<Response> {
   if (!d.call.member_token) return neutralNotFound();
   const file = await fetchMemberAvatar(args(d), d.calls);
-  if (!file || !/^image\/(jpeg|png|webp)$/.test(file.contentType)) return neutralNotFound();
-  return new Response(file.bytes, {
+  if (!file || !/^image\/(jpeg|png|webp)$/.test(file.contentType)) {
+    await file?.body.cancel().catch(() => undefined);
+    return neutralNotFound();
+  }
+  return new Response(file.body, {
     headers: { "Content-Type": file.contentType, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" },
   });
 }

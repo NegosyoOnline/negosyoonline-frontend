@@ -1,0 +1,308 @@
+/* The store owner's Store Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus): the proxy allow-list (every route the ported Inbox scripts call, nothing else), what each
+   browser call becomes for Django, the page and its Partnership tab, the owner gate, the policy of the page, the ported scripts' rules, and the page's polling
+   (about 15 s while the tab is visible, nothing while it is hidden, no live stream). Django is faked. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { createRequire } from "node:module";
+import nextConfig from "../next.config.ts";
+import type { Dash } from "../src/lib/dashboard-flow.ts";
+import { ownerApi, storeInboxPage } from "../src/lib/owner-flow.ts";
+import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
+import { INBOX_SCRIPTS, INBOX_STYLES } from "../src/views/sante/owner.ts";
+import { STORE_INBOX_PATH, partnershipContent } from "../src/views/sante/partnership.ts";
+import { NO_FILTERS } from "../src/views/sante/media.ts";
+import { EMPTY_HUB } from "../src/views/sante/partnership-config.ts";
+import { makeDocument } from "./dom.mjs";
+import { SITE } from "./site.ts";
+
+const secret = randomBytes(24).toString("hex");
+const env = { apiBase: "http://api.test", secret, hostAliases: "" } as unknown as import("../src/lib/env.ts").StorefrontEnv;
+const TOKEN = "M".repeat(43);
+const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
+const WC = "wc_aaaaaaaaaaaaaaaaaaaaaaaa", FM = "fm_bbbbbbbbbbbbbbbbbbbbbbbb", CM = "cm_cccccccccccccccccccccccc";
+
+type Reply = { status: number; body?: unknown };
+function fake(replies: Record<string, Reply[]>) {
+  const calls: { path: string; body: Record<string, unknown> }[] = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    const route = url.replace("http://api.test/storefront/v1/", "").replace(/\/(\?.*)?$/, "");
+    calls.push({ path: route, body: init.body === undefined ? {} : JSON.parse(String(init.body)) });
+    const next = (replies[route] ?? []).shift();
+    if (!next) throw new Error(`unexpected call: ${route}`);
+    return Promise.resolve(Response.json(next.body, { status: next.status }));
+  };
+  return { calls, fetchImpl };
+}
+function dashOf(f: ReturnType<typeof fake>, url: string, init: RequestInit = {}, token = TOKEN): Dash {
+  return {
+    site: SITE, now: new Date("2026-12-04T00:00:00Z"), appUrl: "",
+    call: { request: new Request(url, init), host: "demo.negosyotest.com", visitor_ip: "", member_token: token, binding: "", env },
+    calls: { env, fetchImpl: f.fetchImpl, log: () => {} },
+  };
+}
+const api = (p: string, init: RequestInit = {}, token = TOKEN) => (f: ReturnType<typeof fake>) => ownerApi(dashOf(f, `http://www.santetest.com/dashboard/store/api/${p}`, init, token), p.split("?")[0].split("/"));
+const member = (caps: Record<string, unknown>): Reply => ({ status: 200, body: { member: { id: "m1", full_name: "Ana Santos", email: "a@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true, capabilities: caps } } });
+const OWNER = member({ sms_marketing: false, store_owner: true });
+const PLAIN = member({ sms_marketing: false, store_owner: false });
+const NOT_FOUND: Reply = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
+const plan = (method: string, p: string, query: Record<string, string> = {}, body: unknown = {}): Plan | null => planOf(method, p.split("/"), query, body);
+
+test("every route the ported Inbox scripts call is on the allow-list, and goes to the dash's path as a contract call", () => {
+  const cases: [string, string, string][] = [
+    ["GET", "inquiries/channels", "inquiries/channels"],
+    ["GET", "inquiries/conversations", "inquiries/conversations"],
+    ["GET", `inquiries/conversations/${WC}`, `inquiries/conversations/${WC}`],
+    ["POST", `inquiries/conversations/${WC}/reply`, `inquiries/conversations/${WC}/reply`],
+    ["POST", `inquiries/conversations/${FM}/close`, `inquiries/conversations/${FM}/close`],
+    ["POST", `inquiries/conversations/${FM}/reopen`, `inquiries/conversations/${FM}/reopen`],
+    ["POST", `inquiries/conversations/${WC}/read`, `inquiries/conversations/${WC}/read`],
+    ["GET", "inquiries/comments", "inquiries/comments"],
+    ["GET", `inquiries/comments/${CM}`, `inquiries/comments/${CM}`],
+    ["POST", `inquiries/comments/${CM}/read`, `inquiries/comments/${CM}/read`],
+    ["POST", `inquiries/comments/${CM}/reply`, `inquiries/comments/${CM}/reply`],
+    ["POST", `inquiries/comments/${CM}/private-reply`, `inquiries/comments/${CM}/private-reply`],
+    ["POST", `inquiries/comments/${CM}/hide`, `inquiries/comments/${CM}/hide`],
+  ];
+  for (const [m, p, want] of cases) assert.equal(plan(m, p)?.path, want, `${m} ${p}`);
+  assert.deepEqual(plan("POST", `inquiries/conversations/${WC}/reply`, {}, { text: "Hello", idempotency_key: "k1k1k1k1k1" })?.payload, { text: "Hello", idempotency_key: "k1k1k1k1k1" });
+  assert.deepEqual(plan("POST", `inquiries/comments/${CM}/hide`)?.payload, {});
+});
+
+test("the list calls carry the dash's query as body fields, the known keys only", () => {
+  const q = { channel: "nosms", status: "closed", unread: "1", answered: "unanswered", q: "maria", stored_cursor: "30", evil: "1" };
+  assert.deepEqual(plan("GET", "inquiries/conversations", q)?.payload, { channel: "nosms", status: "closed", unread: "1", answered: "unanswered", q: "maria", stored_cursor: "30" });
+  assert.deepEqual(plan("GET", "inquiries/conversations")?.payload, {});
+  assert.deepEqual(plan("GET", "inquiries/comments", { unread: "0", answered: "answered", q: "x", cursor: "abc", channel: "sms" })?.payload, { unread: "0", answered: "answered", q: "x", cursor: "abc" });
+  const parsed = ownerQuery(new URLSearchParams("channel=nosms&status=open&stored_cursor=" + "9".repeat(200) + "&q=" + "y".repeat(200)));
+  assert.equal(parsed.stored_cursor?.length, 200);
+  assert.equal(parsed.q, undefined);
+});
+
+test("anything else is not on the allow-list: texts, settings, rules, the stream, other methods, odd refs, extra segments", () => {
+  const refused: [string, string][] = [
+    ["GET", "inquiries/unread"], ["GET", "inquiries/comments/status"], ["GET", "inquiries/sms/status"], ["POST", "inquiries/sms/compose"], ["GET", "members"],
+    ["GET", "inquiries/stream"], ["PUT", "inquiries/channels"], ["POST", "inquiries/channels"], ["GET", "inquiries/connection"], ["POST", "inquiries/connection/test"],
+    ["GET", "inquiries/messenger/connection"], ["POST", "inquiries/messenger/connect"], ["GET", "inquiries/comment-rules"], ["PUT", "inquiries/comment-rules/automation"],
+    ["GET", "inquiries/sms/bulk/status"], ["POST", "inquiries/sms/bulk/batches"],
+    ["POST", "inquiries/conversations"], ["DELETE", `inquiries/conversations/${WC}`], ["PATCH", `inquiries/conversations/${WC}/reply`], ["GET", `inquiries/conversations/${WC}/reply`],
+    ["POST", `inquiries/conversations/${WC}/delete`], ["POST", `inquiries/conversations/${WC}/reply/x`], ["POST", `inquiries/comments/${CM}/delete`], ["GET", `inquiries/comments/${CM}/hide`],
+    ["GET", "inquiries/conversations/status"], ["GET", "inquiries/conversations/unread"], ["GET", "inquiries/comments/sms"],
+    ["GET", "inquiries/conversations/ab"], ["GET", "inquiries/conversations/wc_a.b"], ["GET", "inquiries/conversations/wc:a1b2"], ["GET", "inquiries/conversations/wc a1b2"], ["GET", "inquiries/conversations/.."],
+    ["GET", "inquiries/conversations/" + "w".repeat(129)], ["GET", "inquiries"], ["GET", "sites/me/inquiries/conversations"],
+  ];
+  for (const [m, p] of refused) assert.equal(plan(m, p), null, `${m} ${p}`);
+});
+
+test("a list call to Django: the secret, host, token and the dash's query as fields; the answer comes back as Django sent it", async () => {
+  const body = { items: [{ ref: WC }], stored_next_cursor: null, unread_total: 2 };
+  const f = fake({ "member/owner/inquiries/conversations": [{ status: 200, body }] });
+  const res = await api("inquiries/conversations?channel=nosms&status=open&q=maria")(f);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), body);
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  assert.deepEqual(f.calls[0].body, { channel: "nosms", status: "open", q: "maria", host: "demo.negosyotest.com", token: TOKEN });
+});
+
+test("a reply: the text and key go on, and the site and token cannot be set from the browser; Django's 409 and 422 reach the script", async () => {
+  const f = fake({ [`member/owner/inquiries/conversations/${WC}/reply`]: [{ status: 200, body: { state: "sent" } }, { status: 409, body: { error: { code: "closed", message: "m" } } }, { status: 422, body: { error: { code: "invalid", message: "m" } } }] });
+  const send = JSON.stringify({ text: "Hello", idempotency_key: "k1k1k1k1k1", host: "evil.test", token: "x" });
+  const ok = await api(`inquiries/conversations/${WC}/reply`, { method: "POST", body: send })(f);
+  assert.equal(ok.status, 200);
+  assert.equal(f.calls[0].body.host, "demo.negosyotest.com");
+  assert.equal(f.calls[0].body.token, TOKEN);
+  assert.equal(f.calls[0].body.text, "Hello");
+  assert.equal((await api(`inquiries/conversations/${WC}/reply`, { method: "POST", body: send })(f)).status, 409);
+  assert.equal((await api(`inquiries/conversations/${WC}/reply`, { method: "POST", body: send })(f)).status, 422);
+});
+
+test("the non-owner answer is the one neutral 404; a call off the list never reaches Django; signed out is a 401; Django down is a 503", async () => {
+  const f = fake({ "member/owner/inquiries/conversations": [NOT_FOUND, { status: 500, body: {} }] });
+  const res = await api("inquiries/conversations")(f);
+  assert.equal(res.status, 404);
+  assert.deepEqual(await res.json(), { error: { code: "not_found", message: "Not found." } });
+  for (const p of ["inquiries/unread", "inquiries/sms/status", "inquiries/stream"]) assert.equal((await api(p)(f)).status, 404);
+  assert.equal(f.calls.length, 1);
+  assert.equal((await api("inquiries/conversations", {}, "")(f)).status, 401);
+  assert.equal((await api("inquiries/conversations")(f)).status, 503);
+});
+
+const SCRIPTS = (page: string) => [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
+
+test("the Store Inbox page: the Partnership strip with Store Inbox on, the dash's element ids, styles and scripts in order, no inline script", async () => {
+  const f = fake({ "member/me": [OWNER], "member/owner/ping": [{ status: 200, body: { ok: true } }], "member/pack": [{ status: 200, body: { pack: null, registration: null } }] });
+  const res = await storeInboxPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/store-inbox/"));
+  assert.equal(res.status, 200);
+  const page = await res.text();
+  for (const id of ["view-inbox", "ib-root", "ib-live", "pp-dash-store-inbox"]) assert.match(page, new RegExp(`id="${id}"`), id);
+  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/a>[^]*My Team<\/a>[^]*Academy<\/a>[^]*Media Library<\/a>[^]*Settings<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/">Store Contacts<\/a><a class="sec-tab active" href="\/dashboard\/partnership\/store-inbox\/" aria-current="page">Store Inbox<\/a>/);;
+  assert.match(page, /<title>[^<]*Store Inbox/);
+  assert.deepEqual(SCRIPTS(page).filter((s) => INBOX_SCRIPTS.includes(s)), INBOX_SCRIPTS);
+  assert.ok(INBOX_SCRIPTS.indexOf("js/owner-dash.js") < INBOX_SCRIPTS.indexOf("js/store-inbox.js") && INBOX_SCRIPTS.indexOf("js/store-inbox.js") < INBOX_SCRIPTS.indexOf("js/store-inbox-comments.js"));
+  assert.equal(INBOX_SCRIPTS[INBOX_SCRIPTS.length - 1], "js/store-inbox-boot.js");
+  for (const css of INBOX_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));
+  assert.ok(page.indexOf("pack-sms-base.css") < page.indexOf("pack-sms.css") && page.indexOf("pack-sms.css") < page.indexOf("pack-store-inbox.css"));
+  assert.doesNotMatch(page, /<script>[^<]/);
+  assert.doesNotMatch(page, /<select/); // no native select in the frame: the house dropdown is drawn by the script
+});
+
+test("the Store Inbox page is a 404 for a non-owner or a dead ping, and nothing owner-side is called for a non-owner", async () => {
+  const plain = fake({ "member/me": [PLAIN] });
+  assert.equal((await storeInboxPage(dashOf(plain, "http://www.santetest.com/dashboard/partnership/store-inbox/"))).status, 404);
+  assert.deepEqual(plain.calls.map((c) => c.path), ["member/me"]);
+  for (const reply of [NOT_FOUND, { status: 200, body: { ok: false } }, { status: 500, body: {} }]) {
+    const f = fake({ "member/me": [OWNER], "member/owner/ping": [reply] });
+    const res = await storeInboxPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/store-inbox/"));
+    assert.equal(res.status, 404);
+    assert.doesNotMatch(await res.text(), /view-inbox/);
+  }
+  const out = await storeInboxPage(dashOf(fake({}), "http://www.santetest.com/dashboard/partnership/store-inbox/", {}, ""));
+  assert.equal(out.headers.get("location"), "/");
+});
+
+const input = (owner: boolean | undefined) => ({ hub: EMPTY_HUB, rank: null, academy: { state: "ok" as const, courses: [] }, media: { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] }, sms: false, ...(owner === undefined ? {} : { owner }) });
+
+test("the Partnership tab bar has Store Inbox for the owner only, and the existing tabs (Media Library included) stay", () => {
+  const owner = partnershipContent(input(true)).value;
+  assert.match(owner, new RegExp(`<a class="sec-tab" href="${STORE_INBOX_PATH}" data-phq="store-inbox-tab">[^]*Store Inbox</a>`));
+  for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(owner, new RegExp(`data-phq-tab="${key}"`), key);
+  assert.match(owner, /Media Library/);
+  for (const other of [partnershipContent(input(false)).value, partnershipContent(input(undefined)).value]) assert.doesNotMatch(other, /Store Inbox|store-inbox/);
+});
+
+test("the Store Inbox page has no policy of its own: the default one, no blob:, no facebook, no widening", async () => {
+  const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as { pathToRegexp: (s: string) => RegExp };
+  const rules = (await nextConfig.headers!()) as { source: string; headers: { key: string; value: string }[] }[];
+  const hits = rules.filter((r) => r.headers.some((h) => h.key === "Content-Security-Policy")).filter((r) => pathToRegexp(r.source).test("/dashboard/partnership/store-inbox/"));
+  assert.equal(hits.length, 1);
+  const csp = hits[0].headers.find((h) => h.key === "Content-Security-Policy")!.value;
+  assert.match(csp, /script-src 'self'(;|$)/);
+  assert.match(csp, /connect-src 'self'(;|$)/);
+  assert.doesNotMatch(csp, /blob:|unsafe-eval|media-src|facebook/);
+});
+
+test("the ported scripts: window.NOOwner only, no Django address, no stream, no native select, no HTML from words", () => {
+  const files = ["store-inbox", "store-inbox-comments", "store-inbox-boot"].map((n) => [n, readFileSync(path.join(PUBLIC, "js", `${n}.js`), "utf8")]);
+  for (const [name, src] of files) {
+    assert.doesNotMatch(src, /NODash|NOInbox\b|api\.negosyo|\/v1\/sites/, name);
+    assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|document\.write|eval\(/, name);
+    assert.doesNotMatch(src, /createElement\(["']select["']\)|h\(["']select["']/, name);
+  }
+  const inbox = files[0][1];
+  assert.match(inbox, /var D = window\.NOOwner;/);
+  assert.match(inbox, /function streamOpen\(\) \{\n\s*return;/); // the live stream never opens
+  assert.match(inbox, /var EVERY = \{ thread: 15000, list: 15000 \}/);
+  assert.match(inbox, /PAGE_PATHS = \{ inbox: \{ "": "\/dashboard\/partnership\/store-inbox\/" \}/);
+  assert.doesNotMatch(inbox, /\/inbox\/settings\/|Resume or change in Settings/); // Inbox Settings stay on the dash
+  assert.match(inbox, /combo\(/); // the house dropdown
+});
+
+/* ---- the page's polling, with the real scripts in a vm and a fake clock ---- */
+
+function makeClock() {
+  let now = 0, seq = 0, timers: { id: number; at: number; fn: () => void }[] = [];
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); };
+  return {
+    setTimeout(fn: () => void, ms: number) { const id = ++seq; timers.push({ id, at: now + (ms || 0), fn }); return id; },
+    clearTimeout(id: number) { timers = timers.filter((t) => t.id !== id); },
+    pending: () => timers.length,
+    settle,
+    async advance(ms: number) {
+      const end = now + ms;
+      for (;;) {
+        const next = timers.filter((t) => t.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0];
+        if (!next) break;
+        timers = timers.filter((t) => t !== next); now = next.at; next.fn(); await settle();
+      }
+      now = end; await settle();
+    },
+  };
+}
+
+async function openPage(extra: Record<string, unknown> = {}) {
+  const clock = makeClock();
+  type Node = { setAttribute(k: string, v: string): void; appendChild(n: Node): void; querySelector(s: string): Node | null; textContent: string };
+  const doc = makeDocument() as unknown as { body: Node; createElement(t: string): Node; fire(t: string): void; getElementById(id: string): Node | null; hidden: boolean; querySelectorAll: () => unknown[]; querySelector: (s: string) => Node | null };
+  const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-inbox"); doc.body.appendChild(app);
+  const section = doc.createElement("section"); section.setAttribute("id", "view-inbox"); app.appendChild(section);
+  for (const id of ["h-inbox", "ib-root", "ib-live"]) { const n = doc.createElement(id === "h-inbox" ? "h1" : "div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => [];
+  doc.querySelector = (sel: string) => doc.body.querySelector(sel);
+  doc.hidden = false;
+  const calls: string[] = [];
+  const streams: string[] = [];
+  const conversation = { items: [{ ref: WC, display_name: "Maria Santos", snippet: "Hi po", updated_at: "2026-12-03T23:00:00Z", channel: "webchat", source: "stored", status: "open", unread: false }], stored_next_cursor: null, unread_total: 0 };
+  const fetch = (url: string, opts: { method: string }) => {
+    calls.push(`${opts.method} ${url}`);
+    const found = /\/dashboard\/store\/api\/inquiries\/conversations\/\?/.test(url);
+    const answer = found ? { status: 200, body: conversation } : { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
+    return Promise.resolve({ ok: answer.status === 200, status: answer.status, json: () => Promise.resolve(answer.body) });
+  };
+  const winListeners: Record<string, (() => void)[]> = {};
+  const window: Record<string, unknown> = { addEventListener(t: string, f: () => void) { (winListeners[t] = winListeners[t] || []).push(f); }, removeEventListener() {}, innerHeight: 800, ...extra };
+  const context = vm.createContext({
+    window, document: doc, location: { search: "", pathname: "/dashboard/partnership/store-inbox/", replace() {}, assign() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date,
+    Event: class { type: string; constructor(type: string) { this.type = type; } },
+    setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, requestAnimationFrame() {}, fetch,
+    EventSource: class { constructor(u: string) { streams.push(u); } close() {} addEventListener() {} },
+  });
+  for (const f of ["owner-dash.js", "store-inbox.js", "store-inbox-comments.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  const inbox = window.NOStoreInbox as { show(mode: string, tab: string): void; hide(): void };
+  inbox.show("inbox", "");
+  await clock.settle();
+  const lists = () => calls.filter((c) => /conversations\/\?/.test(c)).length;
+  return { clock, doc, calls, streams, inbox, lists, winListeners };
+}
+
+test("the page reads through the proxy only (never Django, no site in the path) and opens no live stream", async () => {
+  const t = await openPage();
+  assert.ok(t.calls.length > 0);
+  for (const c of t.calls) assert.match(c, /^GET \/dashboard\/store\/api\/inquiries\/(conversations|comments|channels)\/(\?|$)/, c);
+  assert.ok(t.calls.every((c) => !/\/sites\/|api\.test|stream/.test(c)));
+  assert.match(t.calls[0], /channel=nosms/);
+  assert.deepEqual(t.streams, []);
+  const label = t.doc.getElementById("ib-root");
+  assert.match(label?.textContent ?? "", /Maria Santos/);
+});
+
+test("polling: the list is read every 15 s while the tab is visible, not before", async () => {
+  const t = await openPage();
+  const n = t.lists();
+  await t.clock.advance(14999);
+  assert.equal(t.lists(), n, "not before 15 s");
+  await t.clock.advance(1);
+  assert.equal(t.lists(), n + 1);
+  await t.clock.advance(15000);
+  assert.equal(t.lists(), n + 2);
+  assert.deepEqual(t.streams, []);
+});
+
+test("polling: a hidden tab reads nothing and leaves no timer; coming back (visibilitychange or focus) reads at once and starts again", async () => {
+  const t = await openPage();
+  t.doc.hidden = true; t.doc.fire("visibilitychange");
+  const n = t.calls.length;
+  await t.clock.advance(120000);
+  assert.equal(t.calls.length, n, "nothing while hidden");
+  assert.equal(t.clock.pending(), 0, "no timer left running while hidden");
+  t.doc.hidden = false; t.doc.fire("visibilitychange"); await t.clock.settle();
+  assert.ok(t.calls.length > n, "one read at once on return");
+  const l = t.lists();
+  await t.clock.advance(15000);
+  assert.equal(t.lists(), l + 1, "the 15 s timer runs again");
+  t.doc.hidden = true; t.doc.fire("visibilitychange"); await t.clock.advance(60000);
+  t.doc.hidden = false;
+  const m = t.calls.length;
+  (t.winListeners.focus ?? []).forEach((f) => f()); await t.clock.settle();
+  assert.ok(t.calls.length > m, "focus reads at once");
+});
+
+test("polling: leaving the page stops it", async () => {
+  const t = await openPage();
+  t.inbox.hide();
+  const n = t.calls.length;
+  await t.clock.advance(120000);
+  assert.equal(t.calls.length, n);
+});

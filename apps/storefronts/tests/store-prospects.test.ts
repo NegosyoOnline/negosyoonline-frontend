@@ -9,7 +9,7 @@ import path from "node:path";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { ownerApi, storeProspectsPage } from "../src/lib/owner-flow.ts";
 import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
-import { PROSPECTS_SCRIPTS, PROSPECTS_STYLES, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH } from "../src/views/sante/owner.ts";
+import { PROSPECTS_SCRIPTS, PROSPECTS_STYLES, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, storeContactsContent, storeInboxContent, storeProspectsContent } from "../src/views/sante/owner.ts";
 import { partnershipContent } from "../src/views/sante/partnership.ts";
 import { EMPTY_HUB } from "../src/views/sante/partnership-config.ts";
 import { NO_FILTERS } from "../src/views/sante/media.ts";
@@ -113,6 +113,8 @@ test("the Store Prospect List page: the frame has the dash's ids, the store name
   for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(strip, new RegExp(`<a class="sec-tab" href="/dashboard/partnership/#${key}">`), key);
   assert.match(strip, new RegExp(`<a class="sec-tab active" href="${STORE_PROSPECTS_PATH}" aria-current="page">${STORE_PROSPECTS_LABEL}</a>`));
   assert.equal((strip.match(/aria-current="page"/g) ?? []).length, 1);
+  // the one shared strip: Store Contacts and Store Inbox are plain links here, in the same order as on their own pages
+  assert.match(strip, /<a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/">Store Contacts<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/">Store Inbox<\/a><a class="sec-tab active"/);
   assert.match(page, /pack-partnership\.css\?v=[0-9a-f]{8}/);
   assert.ok(page.indexOf("pack-partnership.css") < page.indexOf("pack-store-prospects.css"));
 });
@@ -128,10 +130,10 @@ test("the page is the neutral 404 for a member who is not the owner, and for an 
   assert.ok([302, 303, 307].includes(res.status));
 });
 
-const tabs = (storeProspects?: boolean) => partnershipContent({
+const tabs = (owner?: boolean) => partnershipContent({
   hub: EMPTY_HUB, rank: null, academy: { state: "ok", courses: [] },
   media: { state: "ok", total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] },
-  sms: false, ...(storeProspects === undefined ? {} : { storeProspects }),
+  sms: false, ...(owner === undefined ? {} : { owner }),
 }).value;
 
 test("Partnership: the Store Prospect List tab is a link for the owner only; the member's own Prospects and Media Library tabs are unchanged", () => {
@@ -146,9 +148,10 @@ test("Partnership: the Store Prospect List tab is a link for the owner only; the
     assert.match(html, /data-phq-tab="prospects"[^>]*>[^]*?Prospects/);
     assert.match(html, /data-phq-tab="media"[^>]*>[^]*?Media Library/);
   }
-  // only the one link is added
+  // the owner's three links (Store Contacts, Store Inbox, Store Prospect List) are the only difference
   const squash = (h: string) => h.replace(/\s+/g, " ");
-  assert.equal(squash(owner.replace(/<a class="sec-tab sec-tab-link" href="\/dashboard\/partnership\/store-prospects\/"[^]*?<\/a>/, "")), squash(tabs(false)));
+  const without = owner.replace(/<a class="sec-tab(?: sec-tab-link)?" href="\/dashboard\/partnership\/store-(?:prospects|contacts|inbox)\/"[^]*?<\/a>/g, "");
+  assert.equal(squash(without), squash(tabs(false)));
 });
 
 test("the ported script and sheet: the shim only, the store's own Orders link, no native select, no inner HTML, every selector under .sms-app, focus never gold", () => {
@@ -168,4 +171,14 @@ test("the ported script and sheet: the shim only, the store's own Orders link, n
     for (const one of sel.split(",")) assert.match(one.trim().replace(/^@media[^{]*\{\s*/, ""), /^\.sms-app /, one);
   }
   for (const line of css.split("\n")) if (/focus/.test(line)) assert.doesNotMatch(line, /gold/, line);
+});
+
+test("the one shared strip: Store Contacts, Store Inbox and Store Prospect List each show all three owner tabs, with only their own page current", () => {
+  const pages: [string, string][] = [["/dashboard/partnership/store-contacts/", storeContactsContent().value], ["/dashboard/partnership/store-inbox/", storeInboxContent().value], [STORE_PROSPECTS_PATH, storeProspectsContent("Store").value]];
+  for (const [current, page] of pages) {
+    const strip = page.match(/<div class="sec-tabs" aria-label="Partnership sections">([^]*?)<\/div>/)?.[1] ?? "";
+    for (const [href] of pages) assert.match(strip, new RegExp(`href="${href}"`), href);
+    assert.equal((strip.match(/aria-current="page"/g) ?? []).length, 1);
+    assert.match(strip, new RegExp(`class="sec-tab active" href="${current}" aria-current="page"`));
+  }
 });

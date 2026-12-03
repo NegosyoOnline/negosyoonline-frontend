@@ -4,8 +4,8 @@
    and they reach Django only through the owner shim (owner-dash.js) and the proxy /dashboard/store/api/. No inline script. */
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
-import { PARTNERSHIP_PATH, STORE_CONTACTS_PATH, STORE_INBOX_PATH } from "./partnership.ts";
-export { STORE_CONTACTS_PATH, STORE_INBOX_PATH };
+import { PARTNERSHIP_PATH, STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_SMS_PATH } from "./partnership.ts";
+export { STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_SMS_PATH };
 
 export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 /** The dash tokens and shared pieces under .sms-app first, then the Orders sheet. */
@@ -41,9 +41,9 @@ export function storeOrdersContent(): Markup {
 export const CONTACTS_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-store-contacts.css", "css/pack-store-distributors.css"];
 export const CONTACTS_SCRIPTS = ["js/owner-dash.js", "js/store-distributors.js", "js/store-contacts.js", "js/store-contacts-boot.js"];
 const PARTNERSHIP_TABS: [string, string][] = [["prospects", "Prospects"], ["team", "My Team"], ["academy", "Academy"], ["media", "Media Library"], ["settings", "Settings"]];
-const STORE_TABS: [string, string, string][] = [["contacts", STORE_CONTACTS_PATH, "Store Contacts"], ["inbox", STORE_INBOX_PATH, "Store Inbox"]];
-/** The Partnership tab strip of the owner's Store pages: the Partnership tabs as links, then Store Contacts and Store Inbox, the current one active. */
-const storeTabs = (current: "contacts" | "inbox"): Markup => html`${PARTNERSHIP_TABS.map(([key, label]) => html`<a class="sec-tab" href="${PARTNERSHIP_PATH}#${key}">${label}</a>`)}${STORE_TABS.map(([key, path, label]) => key === current ? html`<a class="sec-tab active" href="${path}" aria-current="page">${label}</a>` : html`<a class="sec-tab" href="${path}">${label}</a>`)}`;
+const STORE_TABS: [string, string, string][] = [["contacts", STORE_CONTACTS_PATH, "Store Contacts"], ["inbox", STORE_INBOX_PATH, "Store Inbox"], ["sms", STORE_SMS_PATH, "Store SMS"]];
+/** The Partnership tab strip of the owner's Store pages: the Partnership tabs as links, then Store Contacts, Store Inbox and Store SMS, the current one active. */
+const storeTabs = (current: "contacts" | "inbox" | "sms"): Markup => html`${PARTNERSHIP_TABS.map(([key, label]) => html`<a class="sec-tab" href="${PARTNERSHIP_PATH}#${key}">${label}</a>`)}${STORE_TABS.map(([key, path, label]) => key === current ? html`<a class="sec-tab active" href="${path}" aria-current="page">${label}</a>` : html`<a class="sec-tab" href="${path}">${label}</a>`)}`;
 
 export function storeContactsContent(): Markup {
   return html`<div class="pd md-plain phq" data-md-page="store-contacts">
@@ -82,5 +82,28 @@ export function storeInboxContent(): Markup {
   <div class="bl-sr" id="ib-live" aria-live="polite"></div>
 </section>
 <noscript><p class="sms-boot">Store Inbox needs JavaScript. Please turn it on to use this page.</p></noscript>
+</div>`;
+}
+
+/* Store SMS (ClickUp z8uq9mpued, S4 of the sales menus): a tab of the Partnership page at /dashboard/partnership/store-sms/, owner only. The Bulk SMS and Schedule SMS screens are
+   drawn by public/assets/sante/js/store-sms.js with store-sms-bulk.js and store-sms-schedule.js (ported from apps/dash inbox-bulk.js and inbox-schedule.js), through the same
+   shim and proxy; the page has the dash's ids (view-inbox, ib-root, ib-live). `gateway` is the dash's SMS Settings address (https only, "" when not set): the sender is set up there. */
+export const SMS_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-sms.css"];
+/** The load order matters: the shim first, the Bulk SMS helpers before the Schedule SMS screen that asks for them, both before the page shell, the boot script last. */
+export const SMS_SCRIPTS = ["js/owner-dash.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"];
+
+export function storeSmsContent(gateway: string): Markup {
+  return html`<div class="pd md-plain phq" data-md-page="store-sms">
+  <div class="sec-tabs" aria-label="Partnership sections">
+    ${storeTabs("sms")}
+  </div>
+</div>
+<div class="sms-app so-sms" id="pp-dash-store-sms" data-owner-page="sms">
+<section class="view" id="view-inbox" aria-labelledby="h-inbox" data-gateway="${gateway}">
+  <h1 class="bl-sr" id="h-inbox" tabindex="-1">Store SMS</h1>
+  <div id="ib-root"><p class="sms-boot">Loading…</p></div>
+  <div class="bl-sr" id="ib-live" aria-live="polite"></div>
+</section>
+<noscript><p class="sms-boot">Store SMS needs JavaScript. Please turn it on to use this page.</p></noscript>
 </div>`;
 }

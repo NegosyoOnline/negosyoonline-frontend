@@ -30,6 +30,15 @@ export function mobileAppUrl(source: Record<string, string | undefined> = proces
   return httpsLink(source.STOREFRONT_MOBILE_APP_URL);
 }
 
+/** STOREFRONT_DASH_URL: the dash's address ("https://dash.example.com"), where the sender of the store's texts is set up (SMS Settings). Server only, read on each request.
+    `path` is added to it ("sms/settings/"). Anything but an https origin counts as not set: "" (the page then has no link). */
+export function dashSettingsUrl(path: string, source: Record<string, string | undefined> = process.env): string {
+  const base = httpsLink(source.STOREFRONT_DASH_URL);
+  if (!base) return "";
+  const url = new URL(base);
+  return /^[A-Za-z0-9/_-]*$/.test(path) ? `${url.origin}/${path}` : "";
+}
+
 function httpsLink(value: string | undefined): string {
   const raw = (value || "").trim();
   try {

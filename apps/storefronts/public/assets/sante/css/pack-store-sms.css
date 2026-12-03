@@ -1,0 +1,9 @@
+/* The store owner's Store SMS (ClickUp z8uq9mpued, S4 of the sales menus): the Bulk SMS and Schedule SMS look is pack-sms.css (the dash inbox.css under .sms-app); this sheet
+   only makes room for the Partnership tab strip above the page and styles the one line that points to the dash's SMS Settings. Focus stays the light blue (--link) of that
+   sheet, never gold. */
+.phq[data-md-page="store-sms"] { margin-bottom: 14px; }
+.sms-app.so-sms #ib-wrap { display: flex; flex-direction: column; gap: 12px; }
+.sms-app.so-sms .ib-tabs-host { padding-right: 0; }
+.sms-app.so-sms .ss-gw { margin: 8px 0 0; color: var(--text-2); font-size: 14px; }
+.sms-app.so-sms .ss-gw-link { color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.sms-app.so-sms .ss-gw-link:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 4px; }

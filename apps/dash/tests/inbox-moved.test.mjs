@@ -36,7 +36,7 @@ function makeClock() {
   };
 }
 
-function boot({ sites = [site(A)], search = "", withMoved = true } = {}) {
+function boot({ sites = [site(A)], search = "", withMoved = true, sms = false } = {}) {
   const doc = makeDocument(), calls = [], clock = makeClock();
   const make = doc.createElement;
   doc.createElement = (tag) => { const n = make(tag); n.replaceChild = (fresh, old) => { n.insertBefore(fresh, old); n.removeChild(old); return old; }; n.dispatchEvent = (e) => n.fire(e.type); return n; };
@@ -53,7 +53,7 @@ function boot({ sites = [site(A)], search = "", withMoved = true } = {}) {
     calls.push(opts.method + " " + p);
     let a = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
     if (opts.method === "GET" && p === "/sites/") a = { status: 200, body: { items: sites, next_cursor: null } };
-    else if (p === BASE + "channels/") a = { status: 200, body: { chat_enabled: true, paused_until: null, daily_limit: 100, sms_available: false } };
+    else if (p === BASE + "channels/") a = { status: 200, body: { chat_enabled: true, paused_until: null, daily_limit: 100, sms_available: sms } };
     else if (/\/inquiries\/conversations\/(\?.*)?$/.test(p)) a = { status: 200, body: { items: [{ ref: "wc_aaaaaaaaaaaaaaaaaaaaaaaa", display_name: "Maria Santos", snippet: "Hi po", updated_at: new Date().toISOString(), channel: "webchat", source: "stored", status: "open", unread: false }], stored_next_cursor: null, unread_total: 0 } };
     return Promise.resolve({ ok: a.status >= 200 && a.status < 300, status: a.status, json: () => Promise.resolve(a.body) });
   };
@@ -173,4 +173,85 @@ test("the wiring: index.html loads inbox-moved.js before inbox.js with its own v
   const src = read("inbox-moved.js");
   assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|document\.write|eval\(|location\.(href|assign|replace)/, "the card is a link, nobody is redirected");
   assert.match(src, /D\.el\(/);
+});
+
+/* ---- SMS Marketing moved the same way (ClickUp z8uq9mpued, S4 of the sales menus) ---- */
+const bootSms = (o = {}) => {
+  const t = boot(o);
+  const smsNav = [0, 1, 2].map(() => { const a = t.doc.createElement("a"); a.setAttribute("data-sms-nav", ""); a.hidden = true; t.doc.body.appendChild(a); return a; });
+  const was = t.doc.querySelectorAll;
+  t.doc.querySelectorAll = (sel) => (sel === "[data-sms-nav]" ? smsNav : was(sel));
+  return { ...t, smsNav, async openSms(tab = "") { t.window.NOInbox.show("sms", tab); await settle(); } };
+};
+
+test("a Santé site: /sms/, /sms/bulk/ and /sms/schedule/ are the Moved card, with the button to the store's Store SMS, and nothing is read", async () => {
+  for (const tab of ["", "bulk", "schedule"]) {
+    const t = bootSms({ sms: true });
+    await t.openSms(tab);
+    const root = t.$("ib-root");
+    assert.match(root.textContent, /Moved to your Santé Dashboard/, tab);
+    assert.match(root.textContent, /Your SMS Marketing is now in your Santé Dashboard on Nena's Barley Shop\. Sign in on your store as your member, then open Store SMS\./);
+    const btn = t.links(root)[0];
+    assert.equal(btn.getAttribute("href"), "https://nena.negosyotest.com/dashboard/partnership/store-sms/");
+    assert.equal(btn.textContent, "Open Store SMS in your Santé Dashboard");
+    assert.deepEqual(t.calls, ["GET /sites/"], "only the sites are read: no channels, no conversations, no bulk status");
+    assert.equal(root.all((n) => n.classList.contains("ib-bulkpane")).length, 0);
+  }
+});
+
+test("the SMS card keeps the way to SMS Settings (the texting phone and the SMS Gateway stay on the dash), not the Inbox Settings link", async () => {
+  const t = bootSms();
+  await t.openSms("bulk");
+  const root = t.$("ib-root");
+  assert.ok(t.links(root).some((a) => a.getAttribute("href") === "/sms/settings/"));
+  assert.ok(!t.links(root).some((a) => a.getAttribute("href") === "/inbox/settings/"));
+  assert.match(root.textContent, /Your texting phone and the SMS Gateway stay here, in SMS Settings/);
+});
+
+test("the SMS Marketing menu (side and More sheet links) stays hidden for a Santé site, though the API says sms_available; the Inbox card is unchanged", async () => {
+  const t = bootSms({ sms: true });
+  t.window.NOInbox.show("inbox", ""); await settle();
+  assert.match(t.$("ib-root").textContent, /Your Inbox is now in your Santé Dashboard/);
+  assert.match(t.$("ib-root").textContent, /then open Store Inbox\./);
+  t.window.NOInbox.probe(); await settle();
+  assert.deepEqual(t.smsNav.map((n) => n.hidden), [true, true, true]);
+});
+
+test("/sms/settings/ keeps working for a Santé site: no card, only the Settings tab; the other tabs are the card again", async () => {
+  const t = bootSms({ sms: true });
+  await t.openSms("settings");
+  const root = t.$("ib-root");
+  assert.doesNotMatch(root.textContent, /Moved to your Santé Dashboard/);
+  assert.deepEqual(root.all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-tab")).map((n) => n.textContent), ["Settings"]);
+  assert.equal(t.$("ib-settings").hidden, false);
+  t.window.NOInbox.setTab("bulk"); await settle();
+  assert.match(t.$("ib-root").textContent, /Moved to your Santé Dashboard/);
+  t.window.NOInbox.setTab("settings"); await settle();
+  assert.doesNotMatch(t.$("ib-root").textContent, /Moved to your Santé Dashboard/);
+});
+
+test("a site that is not a Santé site keeps SMS Marketing: no card, the page asks for its channels", async () => {
+  const t = bootSms({ sites: [site(A, { template: "basic" })], sms: true });
+  await t.openSms("bulk");
+  assert.doesNotMatch(t.$("ib-root").textContent, /Moved to your Santé Dashboard/);
+  assert.ok(t.calls.includes("GET " + BASE + "channels/"));
+});
+
+test("the SMS address has the store host rules too (custom domain first; nothing that is not a host)", async () => {
+  const custom = bootSms({ sites: [site(A, { store_host: "www.nenas.example" })] });
+  await custom.openSms();
+  assert.equal(custom.links(custom.$("ib-root"))[0].getAttribute("href"), "https://www.nenas.example/dashboard/partnership/store-sms/");
+  const odd = bootSms({ sites: [site(A, { store_host: "evil.example/x?y", host: "" })] });
+  await odd.openSms();
+  assert.equal(odd.links(odd.$("ib-root")).some((a) => /store-sms/.test(a.getAttribute("href") || "")), false);
+});
+
+test("the SMS Marketing links start hidden; /sms/settings/ and /settings/sms-gateway/ stay routed on the dash; the quick search has no SMS entry", () => {
+  const links = [...HTML.matchAll(/<[a-z0-9]+ [^>]*data-sms-nav[^>]*>/g)].map((m) => m[0]);
+  assert.ok(links.length >= 2);
+  for (const l of links) assert.match(l, /hidden/);
+  const quick = /var QUICK_LINKS = \[([^\]]*(?:\][^\]]*)*?)\];/.exec(read("app.js"));
+  assert.doesNotMatch(quick[1], /\/sms\//);
+  assert.match(read("dashboard.js"), /"\/sms\/settings\/": \{ view: "inbox", page: "sms", tab: "settings"/);
+  assert.match(read("dashboard.js"), /"\/settings\/sms-gateway\/": "\/sms\/settings\/"/);
 });

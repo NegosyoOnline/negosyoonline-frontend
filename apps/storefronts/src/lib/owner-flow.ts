@@ -5,10 +5,11 @@
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { isStoreOwner, memberOwnerPing } from "./django.ts";
+import { dashSettingsUrl } from "./env.ts";
 import { memberOwner, ownerQuery, planOf } from "./member-owner.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { CONTACTS_SCRIPTS, CONTACTS_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, OWNER_STYLES, storeContactsContent, storeInboxContent, storeOrdersContent } from "../views/sante/owner.ts";
+import { CONTACTS_SCRIPTS, CONTACTS_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, storeContactsContent, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
 
 /** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
 async function gate(d: Dash): Promise<{ response: Response } | { name: string }> {
@@ -37,6 +38,15 @@ export async function storeInboxPage(d: Dash): Promise<Response> {
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Store Inbox", member: g.name, current: "partnership", content: storeInboxContent(), scripts: INBOX_SCRIPTS, styles: INBOX_STYLES,
+  }));
+}
+
+/** GET /dashboard/partnership/store-sms/: the owner's Store SMS (Bulk SMS, Schedule SMS), a tab of the Partnership page; the screens are drawn by the ported scripts. The page links to the dash's SMS Settings. */
+export async function storeSmsPage(d: Dash): Promise<Response> {
+  const g = await gate(d);
+  if ("response" in g) return g.response;
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+    title: "Store SMS", member: g.name, current: "partnership", content: storeSmsContent(dashSettingsUrl("sms/settings/")), scripts: SMS_SCRIPTS, styles: SMS_STYLES,
   }));
 }
 

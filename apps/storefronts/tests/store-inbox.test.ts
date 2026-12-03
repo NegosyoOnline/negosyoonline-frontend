@@ -87,7 +87,7 @@ test("anything else is not on the allow-list: texts, settings, rules, the stream
     ["GET", "inquiries/unread"], ["GET", "inquiries/comments/status"], ["GET", "inquiries/sms/status"], ["POST", "inquiries/sms/compose"], ["GET", "members"],
     ["GET", "inquiries/stream"], ["PUT", "inquiries/channels"], ["POST", "inquiries/channels"], ["GET", "inquiries/connection"], ["POST", "inquiries/connection/test"],
     ["GET", "inquiries/messenger/connection"], ["POST", "inquiries/messenger/connect"], ["GET", "inquiries/comment-rules"], ["PUT", "inquiries/comment-rules/automation"],
-    ["GET", "inquiries/sms/bulk/status"], ["POST", "inquiries/sms/bulk/batches"],
+    ["GET", "inquiries/sms/bulk"], ["POST", "inquiries/sms/bulk/batches/create"],
     ["POST", "inquiries/conversations"], ["DELETE", `inquiries/conversations/${WC}`], ["PATCH", `inquiries/conversations/${WC}/reply`], ["GET", `inquiries/conversations/${WC}/reply`],
     ["POST", `inquiries/conversations/${WC}/delete`], ["POST", `inquiries/conversations/${WC}/reply/x`], ["POST", `inquiries/comments/${CM}/delete`], ["GET", `inquiries/comments/${CM}/hide`],
     ["GET", "inquiries/conversations/status"], ["GET", "inquiries/conversations/unread"], ["GET", "inquiries/comments/sms"],

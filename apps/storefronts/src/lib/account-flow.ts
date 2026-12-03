@@ -1,7 +1,7 @@
-/* The member Account page, email verification and contact change over the storefront API (TWCinc negosyoonline_members
-   site_views.account, verify_email, change_mobile, change_email). Same rules as dashboard-flow.ts: the member session is this
-   server's cookie passed as data; a 401 clears it and goes to the store home; a rejected order locks the dashboard to Home;
-   a 404 is the neutral page. A step's result is shown by the page itself (no redirect), as TWCinc renders it. */
+/* The member Account page and its writes over the storefront API (TWCinc accounts/account_settings, account-settings.js).
+   Same rules as dashboard-flow.ts: the member session is this server's cookie passed as data; a 401 clears it and goes to the
+   store home; a rejected order locks the dashboard to Home; a 404 is the neutral page.
+   Contact & Security (z8uq9mpqx9) is three in-page modals: the browser posts each step to contactPost, which answers JSON. */
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { fetchPack } from "./django.ts";
@@ -9,37 +9,26 @@ import { htmlResponse } from "./html.ts";
 import { membershipType } from "./django.ts";
 import { redirect } from "./member.ts";
 import {
-  fetchMemberAvatar, memberAccount, memberAccountProfile, memberAltEmailRemove, memberAltEmailSend, memberAltEmailVerify, memberAvatarDelete,
-  memberAvatarSave, memberChange, memberChangeAct, memberLegalAccept, memberVerifyEmail, memberVerifyEmailSend, memberVerifyEmailVerify,
-  type ChangeField, type PackRefusal,
+  CONTACT_KINDS, CONTACT_STEPS, fetchMemberAvatar, memberAccount, memberAccountProfile, memberAvatarDelete, memberAvatarSave, memberContact,
+  memberLegalAccept, type ContactKind, type ContactStep, type PackRefusal,
 } from "./pack-api.ts";
 import { readHomeAddress, saveHomeAddress, withZip, type Address } from "./shop-api.ts";
 import { MSG_ADDRESS_LOCKED, MSG_ADDRESS_NOT_SAVED, MSG_CHECK_FIELDS } from "./shop-flow-text.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
 import { termsHref } from "../views/sante/member-home.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import {
-  ACCOUNT_PATH, ACCOUNT_SCRIPTS, ACCOUNT_STYLES, NO_STEP_ERRORS, PHOTO_MAX_BYTES, SAVED_NOTICES, accountContent, changeContent, changeDoneContent,
-  changeDoneTitle, changeTitle, verifyEmailContent, type AccountOver, type StepErrors,
-} from "../views/sante/pack-account.ts";
-import type { Markup } from "./html.ts";
+import { ACCOUNT_PATH, ACCOUNT_SCRIPTS, ACCOUNT_STYLES, PHOTO_MAX_BYTES, SAVED_NOTICES, accountContent, type AccountOver } from "../views/sante/pack-account.ts";
 
 const TRY_AGAIN = "Please try again shortly.";
-const SCRIPTS = ["js/pack-dashboard.js"];
 
 const tryAgain = () => htmlResponse(neutralDocument(TRY_AGAIN), 503);
 const args = (d: Dash) => ({ host: d.call.host, visitor_ip: d.call.visitor_ip, token: d.call.member_token });
-const errorsOf = (r: PackRefusal): StepErrors => ({ error_message: r.message, error_code: r.code, field_errors: r.fields });
 const statusOf = (r: PackRefusal): number => (r.status === 429 ? 429 : r.status === 400 || r.status === 409 || r.status === 422 ? 400 : 200);
 
 function signedOut(d: Dash): Response {
   const response = redirect("/");
   clearCookie(response, d.call.request, MEMBER);
   return response;
-}
-
-function page(d: Dash, name: string, title: string, content: Markup, status = 200): Response {
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "account", content, scripts: SCRIPTS }), status);
 }
 
 type Gate = { name: string } | { response: Response };
@@ -133,74 +122,102 @@ export async function accountAddressPost(d: Dash, text: Record<string, string>):
   return accountPage(d, { ...again, fields: r.fields, message: r.code === "invalid_address" ? MSG_CHECK_FIELDS : r.message || MSG_ADDRESS_NOT_SAVED }, r.status === 429 ? 429 : 400);
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const LEGAL_STALE = "This agreement was updated. Read it again, then accept.";
 
-/** The alternative email's refusals (apps/members/account_settings.py, otp.py, messaging.py), in words for the member. */
-export const ALT_MESSAGES: Record<string, string> = {
-  same_contact: "That is already one of your emails. Enter a different address.",
-  contact_in_use: "That email is already used by another member.",
+/** A call from this page's own script asks for JSON (a header only a script sets); a plain form post gets the redirect. */
+const wantsJson = (d: Dash): boolean => d.call.request.headers.get("x-ac-fetch") === "1";
+
+const json = (body: Record<string, unknown>, status = 200, from?: Response): Response => {
+  const headers = new Headers({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff" });
+  for (const cookie of from?.headers.getSetCookie() ?? []) headers.append("Set-Cookie", cookie);
+  return Response.json(body, { status, headers });
+};
+
+/** What a script call gets when the gate (no session, or a locked dashboard) answered with a redirect. */
+function gateJson(g: Response): Response {
+  const location = g.headers.get("location") ?? "/";
+  return json({ ok: false, signed_out: true, redirect: location }, 401, g);
+}
+
+/** The Terms of Use / Privacy Policy Accept of a row. A form post redirects with a notice; the page's script (x-ac-fetch) gets JSON and flips the row in place. */
+export async function legalPost(d: Dash, text: Record<string, string>): Promise<Response> {
+  const asJson = wantsJson(d);
+  const g = await gate(d);
+  if ("response" in g) return asJson ? gateJson(g.response) : g.response;
+  const document = text.document;
+  const version = (text.version ?? "").trim();
+  if ((document !== "terms" && document !== "privacy") || !version || version.length > 40) return asJson ? json({ ok: false, code: "invalid_request" }, 404) : neutralNotFound();
+  const r = await memberLegalAccept({ ...args(d), document, version }, d.calls);
+  if (r.state === "ok") return asJson ? json({ ok: true, document }) : saved("legal");
+  const stale = r.state === "refused" && (r.code === "version_mismatch" || r.status === 409);
+  if (asJson) {
+    if (r.state === "refused" && r.status === 401) return json({ ok: false, signed_out: true, redirect: "/" }, 401, signedOut(d));
+    return json({ ok: false, code: stale ? "version_mismatch" : r.state === "refused" ? r.code : "unavailable", stale, message: stale ? LEGAL_STALE : TRY_AGAIN }, stale ? 409 : r.state === "refused" ? statusOf(r) : 503);
+  }
+  // A stale version: the page is built again from the backend's answer, so the row now carries the current version to accept.
+  if (stale) return accountPage(d, { error: LEGAL_STALE }, 409);
+  return refused(d, r, { error: TRY_AGAIN });
+}
+
+/* ---- Contact & Security (z8uq9mpqx9) ---------------------------------------------------------------------------- */
+
+/** The refusals of a contact step (BE CONTRACT-acct-contact-twc), in TWC's words; the backend's own message fills any gap. */
+export const CONTACT_MESSAGES: Record<string, string> = {
+  reauth_required: "Sign out and sign back in to continue.",
+  current_proof_required: "Your security check has expired. Please confirm it's you again.",
   wrong_code: "That code did not work. Please try again.",
   code_expired: "This code has expired. Send a new one.",
   code_burned: "Too many wrong codes. Send a new one.",
   rate_limited: "Too many attempts. Please wait a few minutes and try again.",
   mail_failed: "We could not send the email. Please try again shortly.",
+  sms_unavailable: "We could not send the text. Please try again shortly.",
+  sms_paused: "Texts are paused right now. Please try again shortly.",
 };
-const ALT_ON_EMAIL = new Set(["same_contact", "contact_in_use"]);
-const ALT_ON_CODE = new Set(["wrong_code", "code_expired", "code_burned"]);
+const CONTACT_IN_USE: Record<ContactKind, string> = {
+  mobile: "That mobile number is already used by another member.",
+  email: "That email is already used by another member.",
+  alt_email: "That email is already used by another member.",
+};
+const CONTACT_INVALID: Record<ContactKind, string> = { mobile: "Enter a valid Philippine mobile number.", email: "Enter a valid email address.", alt_email: "Enter a valid email address." };
+const CODE_CODES = new Set(["wrong_code", "code_expired", "code_burned"]);
 
-/** A refused alternative-email step: the friendly message goes under the field it belongs to (address or code), anything else in the modal. */
-function altRefused(d: Dash, r: { state: "unavailable" } | { state: "failed" } | PackRefusal, over: AccountOver): Promise<Response> | Response {
-  const out = ended(d, r);
-  if (out) return out;
-  const f = r as PackRefusal;
-  const text = ALT_MESSAGES[f.code];
-  if (!text) return refused(d, r, over);
-  const status = statusOf(f);
-  if (ALT_ON_EMAIL.has(f.code)) return accountPage(d, { ...over, message: "", fields: { alt_email: text } }, status);
-  if (ALT_ON_CODE.has(f.code)) return accountPage(d, { ...over, message: "", fields: { code: text } }, status);
-  return accountPage(d, { ...over, message: text, fields: {} }, status);
+function contactRefusal(kind: ContactKind, r: PackRefusal): Response {
+  const field = CODE_CODES.has(r.code) || r.fields.code ? "code" : r.fields.value || r.code === "contact_in_use" || r.code === "same_contact" || r.code === "invalid_request" ? "value" : "";
+  const message = r.code === "contact_in_use" ? CONTACT_IN_USE[kind]
+    : r.code === "same_contact" ? r.fields.value || r.message || CONTACT_MESSAGES.rate_limited
+    : r.code === "invalid_request" ? r.fields.value || CONTACT_INVALID[kind]
+    : r.code === "rate_limited" && r.retry_after ? r.message || CONTACT_MESSAGES.rate_limited
+    : CONTACT_MESSAGES[r.code] || r.message || TRY_AGAIN;
+  const body: Record<string, unknown> = { ok: false, code: r.code, message, field };
+  if (r.retry_after) body.retry_after = r.retry_after;
+  return json(body, r.status === 401 ? 401 : r.status);
 }
 
-/** The alternative email: send a code to the new address, verify it, or remove the address. */
-export async function altEmailPost(d: Dash, text: Record<string, string>): Promise<Response> {
+/** One step of a contact change, for the page's script: POST /dashboard/account/contact/ with kind, step and the value or code. Answers JSON, never a page. */
+export async function contactPost(d: Dash, text: Record<string, string>): Promise<Response> {
+  const kind = text.kind as ContactKind;
+  const step = text.step as ContactStep;
+  if (!CONTACT_KINDS.includes(kind) || !CONTACT_STEPS.includes(step)) return json({ ok: false, code: "not_found" }, 404);
   const g = await gate(d);
-  if ("response" in g) return g.response;
-  const action = text.action;
-  const alt_email = (text.alt_email ?? "").trim();
-  if (action === "remove") {
-    const r = await memberAltEmailRemove(args(d), d.calls);
-    return r.state === "ok" ? saved("alt_removed") : refused(d, r, { open: "alt", alt_step: "email" });
+  if ("response" in g) return gateJson(g.response);
+  const value = (text.value ?? "").trim();
+  const code = (text.code ?? "").trim();
+  if (step === "new/send" && (!value || value.length > 254)) return json({ ok: false, code: "invalid_request", message: CONTACT_INVALID[kind], field: "value" }, 400);
+  if ((step === "gate/verify" || step === "new/verify") && !/^\d{6}$/.test(code)) return json({ ok: false, code: "wrong_code", message: "Enter the 6-digit code.", field: "code" }, 400);
+  const r = await memberContact(kind, step, { ...args(d), ...(step === "new/send" ? { value } : {}), ...(step.endsWith("verify") ? { code } : {}) }, d.calls);
+  if (r.state === "ok") {
+    const { state: _state, ...answer } = r;
+    void _state;
+    return json({ ...answer, ok: true });
   }
-  if (action === "send") {
-    if (!EMAIL_RE.test(alt_email) || alt_email.length > 254) return accountPage(d, { open: "alt", alt_step: "email", posted: { alt_email }, fields: { alt_email: "Enter a valid email address." }, message: MSG_CHECK_FIELDS }, 400);
-    const r = await memberAltEmailSend({ ...args(d), alt_email }, d.calls);
-    if (r.state === "ok") return accountPage(d, { open: "alt", alt_step: "code", posted: { alt_email }, pending_masked: r.pending_masked, resend_in: r.resend_in });
-    return altRefused(d, r, { open: "alt", alt_step: "email", posted: { alt_email } });
-  }
-  if (action === "verify") {
-    const code = (text.code ?? "").trim();
-    const again: AccountOver = { open: "alt", alt_step: "code", posted: { alt_email }, pending_masked: text.pending_masked ?? "" };
-    if (!/^\d{6}$/.test(code)) return accountPage(d, { ...again, fields: { code: "Enter the 6-digit code we sent you." } }, 400);
-    const r = await memberAltEmailVerify({ ...args(d), code }, d.calls);
-    return r.state === "ok" ? saved("alt") : altRefused(d, r, again);
-  }
-  return neutralNotFound();
+  if (r.state === "unavailable") return json({ ok: false, code: "not_found", message: TRY_AGAIN }, 404);
+  if (r.state === "failed") return json({ ok: false, code: "unavailable", message: TRY_AGAIN }, 503);
+  if (r.status === 401) return json({ ok: false, signed_out: true, redirect: "/", code: r.code }, 401, signedOut(d));
+  return contactRefusal(kind, r);
 }
 
-export const LEGAL_STALE = "This agreement was updated. Read it again, then accept.";
-
-export async function legalPost(d: Dash, text: Record<string, string>): Promise<Response> {
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  const document = text.document;
-  const version = (text.version ?? "").trim();
-  if ((document !== "terms" && document !== "privacy") || !version || version.length > 40) return neutralNotFound();
-  const r = await memberLegalAccept({ ...args(d), document, version }, d.calls);
-  if (r.state === "ok") return saved("legal");
-  // version_mismatch: the page is built again from the backend's answer, so the modal now carries the current version to accept.
-  if (r.state === "refused" && r.code === "version_mismatch") return accountPage(d, { open: "agreements", message: LEGAL_STALE }, 409);
-  return refused(d, r, { open: "agreements" });
-}
+/** The retired step pages and the alternative-email post: a member who still has the old link lands on Account Settings. */
+export const retiredStep = (): Response => redirect(ACCOUNT_PATH);
 
 /** The photo's refusals (apps/members/account_settings.py, api_account.py), in words for the member. */
 export const PHOTO_MESSAGES: Record<string, string> = {
@@ -244,70 +261,4 @@ export async function avatarGet(d: Dash): Promise<Response> {
   return new Response(file.body, {
     headers: { "Content-Type": file.contentType, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" },
   });
-}
-
-export async function verifyEmailGet(d: Dash): Promise<Response> {
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  const v = await memberVerifyEmail(args(d), d.calls);
-  if (v.state !== "ok") return ended(d, v) ?? tryAgain();
-  return page(d, g.name, "Verify your email", verifyEmailContent(v, NO_STEP_ERRORS));
-}
-
-export async function verifyEmailPost(d: Dash, text: Record<string, string>): Promise<Response> {
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  const action = text.action;
-  if (action !== "send" && action !== "verify") return neutralNotFound();
-  const r = action === "send" ? await memberVerifyEmailSend(args(d), d.calls) : await memberVerifyEmailVerify({ ...args(d), code: (text.code ?? "").trim() }, d.calls);
-  if (r.state === "ok") return page(d, g.name, "Verify your email", verifyEmailContent(r, NO_STEP_ERRORS));
-  const out = ended(d, r);
-  if (out) return out;
-  // A refused step: the page of the step the member is on, with the refusal shown.
-  const refusal = r as PackRefusal;
-  const now = await memberVerifyEmail(args(d), d.calls);
-  if (now.state !== "ok") return ended(d, now) ?? tryAgain();
-  return page(d, g.name, "Verify your email", verifyEmailContent(now, errorsOf(refusal)), statusOf(refusal));
-}
-
-export async function changeGet(d: Dash, field: ChangeField): Promise<Response> {
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  const s = await memberChange(field, args(d), d.calls);
-  if (s.state !== "ok") return ended(d, s) ?? tryAgain();
-  return page(d, g.name, changeTitle(field), changeContent(s, NO_STEP_ERRORS));
-}
-
-const ACTIONS = new Set(["send_current", "verify_current", "send_replacement", "verify_replacement"]);
-
-export async function changePost(d: Dash, field: ChangeField, text: Record<string, string>): Promise<Response> {
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  const action = text.action;
-  if (!ACTIONS.has(action ?? "")) return neutralNotFound();
-  const emptyCode = action?.startsWith("verify_") && !(text.code ?? "").trim();
-  // An empty code is answered here, in words, instead of by the browser's own bubble or by nothing.
-  const r = emptyCode ? null : await memberChangeAct(field, {
-    ...args(d), action: action as "send_current", code: (text.code ?? "").trim(), new_value: (text.new_value ?? "").trim(),
-  }, d.calls);
-  let errors = emptyCode ? { error_message: "", error_code: "", field_errors: { code: "Enter the 6-digit code we sent you." } } : NO_STEP_ERRORS;
-  let status = 200;
-  let code = "";
-  if (r && r.state === "ok" && r.changed) {
-    // The contact was replaced and every session ended: this one's cookie goes, and the page is shown signed out.
-    const done = htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: changeDoneTitle(field), member: null, current: "account", content: changeDoneContent(field), scripts: [] }));
-    clearCookie(done, d.call.request, MEMBER);
-    return done;
-  }
-  if (r && r.state !== "ok") {
-    const out = ended(d, r);
-    if (out) return out;
-    const refusal = r as PackRefusal;
-    errors = errorsOf(refusal);
-    status = statusOf(refusal);
-    code = refusal.code;
-  }
-  const s = await memberChange(field, args(d), d.calls);
-  if (s.state !== "ok") return ended(d, s) ?? tryAgain();
-  return page(d, g.name, changeTitle(field), changeContent(s, errors, code), status);
 }

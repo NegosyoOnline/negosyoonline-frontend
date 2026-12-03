@@ -124,7 +124,7 @@ test("Mark registered asks for the Santé member ID, posts it, shows an API fiel
   const input = d.$("rg-sid"); assert.ok(input);
   input.value = "bad id"; input.fire("input");
   d.press(d.root, "Mark registered").fire("click"); await settle();
-  assert.deepEqual(seen[0], { state_version: 3, sante_member_id: "bad id" });
+  assert.deepEqual(seen[0], { state_version: 3, sante_member_id: "bad id", assigned_username: "desired" });
   assert.ok(d.text(d.root).includes("Enter the Santé member ID."));
   assert.equal(d.$("rg-sid").getAttribute("aria-invalid"), "true");
   const input2 = d.$("rg-sid"); input2.value = "SA-1"; input2.fire("input");
@@ -183,4 +183,42 @@ test("erased details are shown as such; a 404 (not a Santé site) and an empty l
   await d.tab("pack");
   assert.equal(d.root.hidden, true);
   assert.equal(d.vw.hidden, false);
+});
+
+test("Mark registered: first choice is preselected, shows the real names, and the payload carries the chosen username", async () => {
+  const seen = [];
+  const d = boot({ handlers: { "POST mem_2/registered/": (body, res) => { seen.push(body); return res(200, {}); } } });
+  await d.show(); await d.tab("registrations");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  const radios = [d.$("rg-un-desired"), d.$("rg-un-alternate")];
+  assert.ok(radios[0] && radios[1]);
+  assert.equal(radios[0].checked, true); assert.equal(radios[1].checked, false);
+  const t = d.text(d.root);
+  assert.ok(t.includes("Username Santé assigned") && t.includes("mariasantos90 (first choice)") && t.includes("msantos1990 (second choice)"));
+  d.$("rg-sid").value = "SA-9"; d.$("rg-sid").fire("input");
+  radios[0].checked = false; radios[1].checked = true; radios[1].fire("change");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.deepEqual(seen[0], { state_version: 3, sante_member_id: "SA-9", assigned_username: "alternate" });
+});
+
+test("Mark registered: a 422 assigned_username error shows under the choice", async () => {
+  const d = boot({ handlers: { "POST mem_2/registered/": (body, res) => res(422, err("invalid_success", "Check the highlighted fields.", { assigned_username: ["Pick one of the two usernames."] })) } });
+  await d.show(); await d.tab("registrations");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  d.$("rg-sid").value = "SA-9"; d.$("rg-sid").fire("input");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.ok(d.text(d.root).includes("Pick one of the two usernames."));
+  assert.ok(d.$("rg-un-err"));
+});
+
+test("Mark registered: a row with no second choice shows no radio and still sends desired", async () => {
+  const seen = [];
+  const one = reg({ id: "mem_2", status: "in_registration", state_version: 3, details: { ...DETAILS, alternate_username: "" } });
+  const d = boot({ lists: { to_register: [one] }, handlers: { "POST mem_2/registered/": (body, res) => { seen.push(body); return res(200, {}); } } });
+  await d.show(); await d.tab("registrations");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.equal(d.$("rg-un-desired"), null); assert.equal(d.$("rg-un-alternate"), null);
+  d.$("rg-sid").value = "SA-9"; d.$("rg-sid").fire("input");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.deepEqual(seen[0], { state_version: 3, sante_member_id: "SA-9", assigned_username: "desired" });
 });

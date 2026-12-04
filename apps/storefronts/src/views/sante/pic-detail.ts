@@ -306,6 +306,11 @@ function qualityPanel(p: Detail): Markup {
   ${q.certifications.length ? html`<section aria-labelledby="pic-cert-h"><h2 id="pic-cert-h" class="pic-h2">Certifications</h2><div class="pic-cert-grid">${q.certifications.map(certCard)}</div></section>` : ""}`;
 }
 
+/** A stored token ("narrative_review") as plain words ("Narrative review"); the API sends the token, not a label. */
+export function humanize(token: string): string {
+  const t = token.replace(/[_-]+/g, " ").trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
+}
 const SCOPE_LABEL: Record<string, string> = {
   finished_product: "Studied on: finished product", ingredient: "Studied on: ingredient", nutrient: "Studied on: nutrient", plant_source: "Studied on: plant source",
   different_formulation: "Studied on: a different formulation", general: "General topic",
@@ -315,7 +320,7 @@ export function researchCardMarkup(r: ResearchCard): Markup {
   const links = citeLinks(r.links);
   const meta = [r.authors, r.journal, r.year].filter(Boolean).join(" · ");
   return html`<article class="pic-res">
-  <div class="pic-res-top">${r.scope ? html`<span class="pic-scope pic-scope-${r.scope}">${SCOPE_LABEL[r.scope]}</span>` : ""}${r.study_type ? html`<span class="pic-type">${r.study_type}</span>` : ""}</div>
+  <div class="pic-res-top">${r.scope ? html`<span class="pic-scope pic-scope-${r.scope}">${SCOPE_LABEL[r.scope]}</span>` : ""}${r.study_type ? html`<span class="pic-type">${humanize(r.study_type)}</span>` : ""}</div>
   <h3>${r.title}</h3>
   ${meta ? html`<p class="pic-res-meta">${meta}</p>` : ""}
   ${r.subject ? html`<p class="pic-res-meta">Subject: ${r.subject}</p>` : ""}

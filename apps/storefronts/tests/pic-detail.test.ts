@@ -317,3 +317,15 @@ test("the research page sends the filters and the page to the API and draws the 
   assert.equal(f.calls.filter((c) => c.path.startsWith(P)).length, 1); // one API call per page
   assert.match(body, /Sample Canister/);
 });
+
+test("the research filters take the real API shapes: {slug, name} topics, numeric years, and tokens drawn as words", async () => {
+  const card = { id: "r1", title: "Sample study", year: 2020, authors: "", journal: "", study_type: "narrative_review", scope: "ingredient", subject: "", topics: [], summary: "", findings: "", limitations: "", links: {} };
+  const filters = { topics: [{ slug: "sample-topic", name: "Sample Topic" }], ingredients: [], years: [2024, 2020], study_types: ["narrative_review"], scopes: ["finished_product"] };
+  const f = fake({ ...base(), [`${P}/research`]: [ok({ product: { slug: "sample-canister", name: "Sample Canister" }, publications: [card], total: 25, page: 1, filters })] });
+  const body = mainOf(await (await picResearchPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/research/"), "sample-canister")).text());
+  assert.match(body, /<option value="sample-topic">Sample Topic<\/option>/);
+  assert.match(body, /<option value="2024">2024<\/option>/);
+  assert.match(body, /<option value="narrative_review">Narrative review<\/option>/);
+  assert.match(body, /<option value="finished_product">Finished product<\/option>/);
+  assert.match(body, /<span class="pic-type">Narrative review<\/span>/);
+});

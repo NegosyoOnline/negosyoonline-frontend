@@ -52,6 +52,7 @@ html[data-theme="dark"] .pic-tagline { color: #CFEBDD; }
 .pic-stage { display: grid; place-items: center; aspect-ratio: 1 / 1; max-height: 520px; overflow: hidden; border: 1px solid var(--pic-line); border-radius: 14px; background: linear-gradient(160deg, #F3F9F5, #E3F0E8); }
 .pic-stage img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .pic-stage-empty { gap: 8px; align-content: center; color: var(--pic-muted); font-weight: 600; }
+html[data-theme="dark"] .pic-stage-empty { background: linear-gradient(160deg, #1B2A22, #17231D); }
 .pic-thumbs { display: flex; gap: 8px; margin: 10px 0 0; padding: 0 0 2px; list-style: none; overflow-x: auto; }
 .pic-thumbs li { flex: 0 0 auto; }
 .pic-thumb { display: block; width: 64px; height: 64px; padding: 2px; border: 2px solid var(--pic-line); border-radius: 10px; background: var(--pic-card); cursor: pointer; overflow: hidden; }

@@ -58,7 +58,9 @@ export type TopicDetail = {
 };
 
 export type ProductRef = { slug: string; name: string };
-export type ResearchPage = { product: ProductRef; publications: ResearchCard[]; total: number; page: number; filters: Record<"topics" | "ingredients" | "years" | "study_types" | "scopes", string[]> };
+export type ResearchPage = { product: ProductRef; publications: ResearchCard[]; total: number; page: number; filters: Record<"topics" | "ingredients" | "years" | "study_types" | "scopes", FilterOption[]> };
+/** One filter choice: `value` is what the API takes back, `label` what the member reads. */
+export type FilterOption = { value: string; label: string };
 
 export type ModuleData =
   | { module: "qa"; items: { question: string; response: string; explanation: string; topic: string; source: string }[] }
@@ -74,6 +76,12 @@ const str = (v: unknown): string => (typeof v === "string" ? v : typeof v === "n
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const strings = (v: unknown): string[] => list(v).map(str).filter(Boolean);
+/** Filter choices as the API sends them: plain strings, numbers (years) or {slug, name} (topics, ingredients). */
+const options = (v: unknown): FilterOption[] => list(v).flatMap((o) => {
+  if (record(o)) return str(o.slug) ? [{ value: str(o.slug), label: str(o.name) || str(o.slug) }] : [];
+  const t = typeof o === "number" ? String(o) : str(o);
+  return t ? [{ value: t, label: t }] : [];
+});
 const rec = (v: unknown): Record<string, unknown> => (record(v) ? v : {});
 
 function img(v: unknown): Img | null {
@@ -112,7 +120,7 @@ function researchPage(b: unknown): ResearchPage | null {
   return {
     product: { slug: str(pr.slug), name: str(pr.name) },
     publications: b.publications.flatMap(researchCard), total: num(b.total), page: Math.max(1, num(b.page)),
-    filters: { topics: strings(f.topics), ingredients: strings(f.ingredients), years: strings(f.years), study_types: strings(f.study_types), scopes: strings(f.scopes) },
+    filters: { topics: options(f.topics), ingredients: options(f.ingredients), years: options(f.years), study_types: options(f.study_types), scopes: options(f.scopes) },
   };
 }
 

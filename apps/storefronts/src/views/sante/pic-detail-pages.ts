@@ -3,7 +3,7 @@
    section is drawn only when the answer has it; text is escaped; no price, basket or order control. */
 import { html, type Markup } from "../../lib/html.ts";
 import type { ModuleData, ResearchPage, ResearchQuery, TopicDetail } from "../../lib/pic-detail-api.ts";
-import { NO_ACCESS, PRODUCTS_PATH, blocksMarkup, crumbs, moduleHref, productHref, categoryHref, researchCardMarkup, researchHref, safeLink, tileLabel, topicHref } from "./pic-detail.ts";
+import { NO_ACCESS, humanize, PRODUCTS_PATH, blocksMarkup, crumbs, moduleHref, productHref, categoryHref, researchCardMarkup, researchHref, safeLink, tileLabel, topicHref } from "./pic-detail.ts";
 import { picIcon } from "./pic-detail-icons.ts";
 import { safeImage } from "./shop-shell.ts";
 
@@ -30,7 +30,7 @@ export function topicContent(slug: string, t: TopicDetail): Markup {
   ${t.nutrients.length ? section("pic-t-c", "Relevant nutrients and ingredients", html`<ul>${t.nutrients.map((n) => html`<li><strong>${n.name}</strong>${n.note ? html`: ${n.note}` : ""}</li>`)}</ul>`) : ""}
   ${t.research_says.length ? section("pic-t-d", "What the research says", html`<ul class="pic-says">${t.research_says.map((r) => html`<li>${r.text}${r.scope && SCOPE_NAME[r.scope] ? html` <span class="pic-scope pic-scope-${r.scope}">About ${SCOPE_NAME[r.scope]}</span>` : ""}</li>`)}</ul>`) : ""}
   ${t.evidence ? section("pic-t-e", "Evidence and limitations", html`
-    ${t.evidence.types.length ? html`<p><strong>Types of evidence:</strong> ${t.evidence.types.join(", ")}</p>` : ""}
+    ${t.evidence.types.length ? html`<p><strong>Types of evidence:</strong> ${t.evidence.types.map(humanize).join(", ")}</p>` : ""}
     ${t.evidence.limitations ? html`<p>${t.evidence.limitations}</p>` : ""}
     <p class="pic-note">${t.evidence.establishes_product_benefit ? "This evidence relates to the finished product." : "This evidence does not establish a benefit of the finished product."}</p>`) : ""}
   ${t.practical.length ? section("pic-t-f", "Practical wellness education", blocksMarkup(t.practical)) : ""}
@@ -60,7 +60,7 @@ export function researchList(slug: string, productName: string, r: ResearchPage,
     return `${base}${s ? `?${s}` : ""}`;
   };
   return html`
-  ${anyFilter ? html`<form class="pic-filters" method="get" action="${base}" aria-label="Filter research">${FILTERS.filter((f) => r.filters[f.key].length).map((f) => html`<label>${f.label}<select name="${f.param}"><option value="">All</option>${r.filters[f.key].map((o) => html`<option value="${o}"${String(query[f.param] ?? "") === o ? html` selected` : ""}>${o}</option>`)}</select></label>`)}<button class="pic-btn pic-btn-solid pic-btn-sm" type="submit">Apply</button></form>` : ""}
+  ${anyFilter ? html`<form class="pic-filters" method="get" action="${base}" aria-label="Filter research">${FILTERS.filter((f) => r.filters[f.key].length).map((f) => html`<label>${f.label}<select name="${f.param}"><option value="">All</option>${r.filters[f.key].map((o) => html`<option value="${o.value}"${String(query[f.param] ?? "") === o.value ? html` selected` : ""}>${f.key === "study_types" || f.key === "scopes" ? humanize(o.label) : o.label}</option>`)}</select></label>`)}<button class="pic-btn pic-btn-solid pic-btn-sm" type="submit">Apply</button></form>` : ""}
   ${r.publications.length ? html`<p class="pic-res-meta">${r.total} ${r.total === 1 ? "record" : "records"} for ${productName}</p><div class="pic-res-list">${r.publications.map(researchCardMarkup)}</div>` : html`<p class="pic-empty">No research records match.</p>`}
   ${pages > 1 ? html`<nav class="pic-pager" aria-label="Pages">${r.page > 1 ? html`<a class="pic-btn pic-btn-sm" href="${qs(r.page - 1)}">Previous</a>` : ""}<span>Page ${r.page} of ${pages}</span>${r.page < pages ? html`<a class="pic-btn pic-btn-sm" href="${qs(r.page + 1)}">Next</a>` : ""}</nav>` : ""}`;
 }

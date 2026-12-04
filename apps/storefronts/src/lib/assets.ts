@@ -99,8 +99,8 @@ const VERSIONS: Record<string, string> = {
   "js/store-sms-text.js": "3417e755", // ported from apps/dash inbox-sms.js: the Text (SMS) pieces and the New SMS screen of the store owner's SMS Marketing (ClickUp z8uq9mpxgr, FIX-2 G4)
   "js/sms-settings.js": "79794757", // this storefront's own file: the distributor's SMS Marketing Settings tab, the texting line's status (ClickUp z8uq9mpxgr, FIX-2 G4)
   "css/pack-store-sms.css": "7d878d23", // this storefront's own file: the room for the Partnership tab strip above Store SMS and its SMS Settings line (ClickUp z8uq9mpued, S4 of the sales menus)
-  "css/pack-store-prospects.css": "9de8d4f3", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
-  "js/store-prospects.js": "f3558b51", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
+  "css/pack-store-prospects.css": "d03fcd01", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
+  "js/store-prospects.js": "eb56fa7b", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
   "js/store-prospects-boot.js": "30426bdc", // this storefront's own file: starts the Prospect List (ClickUp z8uq9mpu7g)
   "js/owner-dash.js": "ba19cf7b", // this storefront's own file: the NOOwner shim the owner screens call (ClickUp z8uq9mpr5g, S0 of the sales menus)
   "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload

@@ -127,11 +127,13 @@
     });
     box.scrollTop = box.scrollHeight;
   }
+  /* The room for a reply: a text is 160 characters like the owner Inbox SMS reply (one plain SMS, no prefix); the other channels keep 900. */
+  var SMS_MAX = 160, MSG_MAX = 900;
   /* kind: "sms", "email" or "order". Focus is kept in the drawer, Esc, the arrow and the backdrop close it, focus goes back to the button that opened it. */
   function drawer(kind, r, opener) {
     closeDrawer(false);
     var host = root(); if (!host) return;
-    var sms = kind === "sms", order = kind === "order", name = typeof r.name === "string" ? r.name.trim() : "";
+    var sms = kind === "sms", order = kind === "order", MAXL = sms ? SMS_MAX : MSG_MAX, name = typeof r.name === "string" ? r.name.trim() : "";
     var mobile = mobileText(r.mobile), email = emailText(r.email), to = sms ? mobile : email, siteName = S && S.siteName || "";
     var back = h("div", "jr-dw-backdrop"), dw = h("aside", "jr-dw"), head = h("div", "jr-dw-head"), x = h("button", "jr-dw-x"), av = h("span", "jr-dw-av jr-pr-av-" + tone(name), initials(name));
     var idn = h("span", "jr-dw-id"), nm = h("span", "jr-dw-name", name || NO_NAME), sub = h("span", "jr-dw-sub", order ? "Order " + (r.order_number || "") : to);
@@ -149,8 +151,8 @@
       fact(list, "Registration", r.registration_status ? (REG[r.registration_status] || human(r.registration_status)) : "No registration yet");
       add(body, list, add(h("div", "jr-dw-actions"), D.el("a", { "class": "no-btn no-btn-primary", href: orderLink(r.order_id) }, "View full order")));
     } else {
-      foot = h("div", "jr-dw-foot"); errBox = h("p", "jr-dw-err"); errBox.hidden = true; cnt = h("span", "jr-dw-count", "0 / 900");
-      ta = D.el("textarea", { "class": "jr-dw-ta", rows: "3", maxlength: "900", placeholder: "Type your message...", "aria-label": "Your message" });
+      foot = h("div", "jr-dw-foot"); errBox = h("p", "jr-dw-err"); errBox.hidden = true; cnt = h("span", "jr-dw-count", "0 / " + MAXL);
+      ta = D.el("textarea", { "class": "jr-dw-ta", rows: "3", maxlength: String(MAXL), placeholder: "Type your message...", "aria-label": "Your message" });
       send = h("button", "no-btn no-btn-primary jr-dw-send", "Send"); send.setAttribute("type", "button"); send.disabled = true;
       add(foot, ta, errBox, add(h("div", "jr-dw-frow"), cnt, send));
       add(body, h("p", "jr-meta", "Loading…"));
@@ -178,7 +180,7 @@
     if (order) { x.focus(); return; }
     var mine = dwClose;
     function fail(t) { errBox.textContent = t; errBox.hidden = !t; }
-    function sync() { var n = ta.value.length; cnt.textContent = n + " / 900"; send.disabled = thread.busy || !ta.value.trim(); }
+    function sync() { var n = ta.value.length; cnt.textContent = n + " / " + MAXL; send.disabled = thread.busy || !ta.value.trim(); }
     function href(msg) { return sms ? smsHref(to, msg) : mailHref(to, siteName, msg); }
     ta.addEventListener("input", function () { fail(""); sync(); });
     function readThread(ref, then) {
@@ -345,9 +347,11 @@
     var st = prStage(r.stage), stage = h("span", "chip chip-" + (PR_TONE[r.stage] || "neutral"), st);
     var reg = r.registration_status ? h("span", "jr-pr-reg", REG[r.registration_status] || human(r.registration_status)) : null;
     var who2 = name ? " " + name : "", acts = h("div", "jr-acts");
-    if (mobile) add(acts, actBtn("sms", "SMS" + who2, function (b) { drawer("sms", r, b); }));
-    if (email) add(acts, actBtn("mail", "Email" + who2, function (b) { drawer("email", r, b); }));
-    if (order) add(acts, actBtn("order", "Open order " + (r.order_number || ""), function (b) { drawer("order", r, b); }));
+    /* Three fixed slots (SMS, Email, Receipt) so each icon lines up down the column on a desktop; an absent action leaves an empty slot (hidden on a phone card). */
+    function slot(btn) { var s = h("span", "jr-act-slot" + (btn ? "" : " is-empty")); if (btn) add(s, btn); else s.setAttribute("aria-hidden", "true"); return s; }
+    add(acts, slot(mobile ? actBtn("sms", "SMS" + who2, function (b) { drawer("sms", r, b); }) : null),
+      slot(email ? actBtn("mail", "Email" + who2, function (b) { drawer("email", r, b); }) : null),
+      slot(order ? actBtn("order", "Open order " + (r.order_number || ""), function (b) { drawer("order", r, b); }) : null));
     [["jr-pr-c-who", who], ["jr-pr-c-contact", contact], ["jr-pr-c-video", videoBar(r.video_percent)], ["jr-pr-c-stage", add(h("div", "jr-pr-stage"), stage, reg)],
       ["jr-pr-c-when", h("span", "", stamp(r.last_activity))], ["jr-pr-c-act", acts]].forEach(function (x) { add(tr, add(h("td", x[0]), x[1])); });
     return tr;

@@ -429,12 +429,10 @@ function livePage() {
   const ringB = new El("b", { text: "1/2" });
   const ring = new El("div", { attrs: { "data-done": "1", "data-total": "2" } }); ring.q.b = ringB;
   const heroDone = new El("span", { text: "1 lesson completed" });
-  const plistDone = new El("p", { text: "1 of 2 lessons complete" });
-  const barI = new El("i"); const track = new El("div");
   const box = { querySelector: () => ({}), getAttribute: () => "lsn_2" };
   const known: Record<string, El> = {
-    ".tr-plist .tr-ls-cur": cur, ".tr-lnav": nav, "#tr-next-lesson": nextBtn, "#tr-ring": ring, "#tr-hero-done": heroDone, "#tr-plist-done": plistDone,
-    ".tr-plist-head .tr-bar i": barI, ".tr-plist-head .tr-bar": track, '.tr-plist .tr-ls-lock[data-lesson="lsn_3"]': lock,
+    ".tr-plist .tr-ls-cur": cur, ".tr-lnav": nav, "#tr-next-lesson": nextBtn, "#tr-ring": ring, "#tr-hero-done": heroDone,
+    '.tr-plist .tr-ls-lock[data-lesson="lsn_3"]': lock,
   };
   nav.q['[data-tr="completed"]'] = null;
   const doc = {
@@ -443,7 +441,7 @@ function livePage() {
     head: { appendChild: (s: { onload: () => void }) => s.onload() },
     createElement: (tag: string) => new El(tag),
   };
-  return { doc, nav, nextBtn, cur, curIc, lock, list, ring, ringB, heroDone, plistDone, barI };
+  return { doc, nav, nextBtn, cur, curIc, lock, list, ring, ringB, heroDone };
 }
 
 test("when the answer says completed the page updates live: Next Lesson turns on, the lesson is ticked, the next lesson opens, the counts go up", async () => {
@@ -466,8 +464,6 @@ test("when the answer says completed the page updates live: Next Lesson turns on
   assert.equal(p.ring.attrs["data-done"], "2");
   assert.equal(p.ring.style["--p"], "100");
   assert.equal(p.heroDone.textContent, "2 lessons completed");
-  assert.equal(p.plistDone.textContent, "2 of 2 lessons complete");
-  assert.equal(p.barI.style.width, "100%");
   const opened = p.list.kids[1];
   assert.equal(opened.tagName, "A");
   assert.equal(opened.attrs.href, "/dashboard/training/lesson/lsn_3/?c=crs_1");

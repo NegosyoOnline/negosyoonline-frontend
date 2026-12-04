@@ -14,7 +14,7 @@
 .sms-app .ib-combo { position: relative; }
 .sms-app .ib-combo .ib-combo-native { position: absolute; inset: 0; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; appearance: none; -webkit-appearance: none; width: 100%; height: 100%; }
 .sms-app .ib-combo-box { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0 36px 0 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); cursor: pointer; }
-.sms-app .ib-combo-box:focus-within { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
+.sms-app .ib-combo-box:focus-within { box-shadow: none; outline: none; }
 .sms-app .ib-combo-input, .sms-app .ib-combo-input:focus, .sms-app .ib-combo-input:focus-visible { flex: 1; min-width: 0; padding: 0; border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important; color: var(--bl-select-text); font: inherit; font-size: 16px; cursor: pointer; }
 .sms-app .ib-combo-input::placeholder { color: var(--meta); opacity: 1; }
 .sms-app .ib-combo-caret { position: absolute; top: 50%; right: 15px; width: 7px; height: 7px; border-right: 2px solid var(--meta); border-bottom: 2px solid var(--meta); transform: translateY(-70%) rotate(45deg); transition: transform .15s ease; pointer-events: none; }
@@ -139,7 +139,7 @@
 .sms-app .po-other{display:grid;gap:6px;margin:4px 0 8px}
 .sms-app .po-other label{font-weight:600;color:var(--text-2);font-size:14px}
 .sms-app .po-other textarea{min-height:96px;padding:10px 12px;border:1px solid var(--bl-select-line);border-radius:8px;background:var(--bl-select-bg);color:var(--bl-select-text);font:inherit;font-size:16px;resize:vertical}
-.sms-app .po-other textarea:focus{outline:none;border-color:var(--link);box-shadow:0 0 0 1px var(--link)}
+.sms-app .po-other textarea:focus{ outline:none; box-shadow: none; }
 .sms-app .po-other textarea.is-bad{border-color:var(--err-line)}
 .sms-app .po-count{text-align:right;color:var(--meta);font-size:13px}
 .sms-app .po-error{margin:6px 0;padding-left:8px;border-left:3px solid var(--err-line);color:var(--err-h)}
@@ -229,7 +229,7 @@ html[data-theme="dark"] .sms-app .md-pp{background:rgba(147,248,20,.12)}
 .sms-app .po-field{display:grid;gap:6px;margin:0 0 12px}
 .sms-app .po-field label{font-weight:600;color:var(--text-2);font-size:14px}
 .sms-app .po-field input,.sms-app .po-field select{box-sizing:border-box;min-height:44px;width:100%;padding:8px 12px;border:1px solid var(--bl-select-line);border-radius:8px;background:var(--bl-select-bg);color:var(--bl-select-text);font:inherit;font-size:16px}
-.sms-app .po-field input:focus,.sms-app .po-field select:focus{outline:none;border-color:var(--link);box-shadow:0 0 0 1px var(--link)}
+.sms-app .po-field input:focus,.sms-app .po-field select:focus{ outline:none; box-shadow: none; }
 .sms-app .po-field .is-bad{border-color:var(--err-line)}
 .sms-app .po-field .po-error{margin:0}
 .sms-app .po-note-line{margin:14px 0 0}
@@ -255,7 +255,7 @@ html[data-theme="dark"] .sms-app .ol-hero{background:linear-gradient(135deg,#2A5
 .sms-app .ol-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:96px;padding:12px 16px;border:1px solid var(--card-line);border-bottom:4px solid var(--tc,var(--link));border-radius:10px;background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .sms-app .ol-tile:hover{background:var(--ghost-hover)}
 .sms-app .ol-tile.active{border-color:var(--link);border-bottom-color:var(--tc,var(--link));box-shadow:0 0 0 1px var(--link)}
-.sms-app .ol-tile:focus-visible{outline:none;border-color:var(--link);box-shadow:0 0 0 2px var(--link)}
+.sms-app .ol-tile:focus-visible{ box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .sms-app .ol-tile .n{font-size:28px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .sms-app .ol-tile .l{font-size:12.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--text-2)}
 .sms-app .ol-tile .h{font-size:13px;color:var(--meta)}
@@ -270,7 +270,7 @@ html:not([data-theme="dark"]) .sms-app .t-attn{--tc:#C9503D}
 .sms-app .ol-search .ol-si{width:20px;height:20px;position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--meta);pointer-events:none}
 .sms-app .ol-search input{box-sizing:border-box;width:100%;min-height:44px;padding:0 12px 0 40px;border:1px solid var(--bl-select-line);border-radius:8px;background:var(--bl-select-bg);color:var(--bl-select-text);font:inherit;font-size:16px}
 .sms-app .ol-search input::placeholder{color:var(--meta)}
-.sms-app .ol-search input:focus{outline:none;border-color:var(--link);box-shadow:0 0 0 1px var(--link)}
+.sms-app .ol-search input:focus{ outline:none; box-shadow: none; }
 .sms-app .ol-tools .no-btn{min-height:44px}
 .sms-app .ol-clear{margin:-8px 0 0}
 .sms-app .ol-clear button{min-height:44px;padding:0;border:0;background:none;color:var(--link);font:inherit;cursor:pointer}
@@ -288,7 +288,7 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .ol-act{display:flex;gap:8px;justify-content:flex-end;align-items:center}
 .sms-app .ol-ib{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border-radius:8px;border:1px solid var(--ghost-line);background:var(--ghost-bg);color:var(--ghost-text);cursor:pointer}
 .sms-app .ol-ib:hover{background:var(--ghost-hover)}
-.sms-app .ol-ib:focus-visible{outline:none;border-color:var(--link);box-shadow:0 0 0 2px var(--link)}
+.sms-app .ol-ib:focus-visible{ box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .sms-app .ol-ib.truck{background:var(--primary);border-color:var(--primary);color:#fff}
 .sms-app .ol-ib.truck:hover{background:var(--primary-hover)}
 .sms-app .ol-ib.check{background:var(--chip-ok-bg);border-color:var(--chip-ok);color:var(--chip-ok)}
@@ -336,8 +336,8 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app #view-shop-orders .chip{min-height:26px;white-space:nowrap}
 .sms-app #view-shop-orders .chip-warn{background:var(--bl-chip-warn-bg);color:var(--bl-chip-warn)}
 .sms-app #view-shop-orders .chip-danger{background:var(--err-bg);color:var(--err-h)}
-.sms-app #view-shop-orders :focus-visible{outline:2px solid var(--link);outline-offset:2px}
-.sms-app #view-shop-orders .no-btn:focus-visible,.sms-app #view-shop-orders .mc-stage:focus-visible,.sms-app #view-shop-orders .mc-clear button:focus-visible{outline:none;box-shadow:0 0 0 2px var(--link)}
+.sms-app #view-shop-orders :focus-visible:not(textarea, select, input:not([type=checkbox], [type=radio], [type=file])){ outline: 2px solid var(--pk-focus,#03572d); outline-offset:2px; }
+.sms-app #view-shop-orders .no-btn:focus-visible,.sms-app #view-shop-orders .mc-stage:focus-visible,.sms-app #view-shop-orders .mc-clear button:focus-visible{ box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .sms-app #view-shop-orders h1:focus,.sms-app #view-shop-orders h1:focus-visible,.sms-app #view-shop-orders .po-card h3,.sms-app #view-shop-orders .po-card h3:focus{outline:none}
 .sms-app .so-lines{list-style:none;margin:8px 0 12px;padding:0}
 .sms-app .so-lines li{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--card-line)}
@@ -348,7 +348,7 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .so-field label{font-weight:600;color:var(--text-2);font-size:14px}
 .sms-app .so-input{display:block;width:100%;min-height:44px;padding:0 12px;box-sizing:border-box;border:1px solid var(--bl-select-line);border-radius:8px;background:var(--bl-select-bg);color:var(--bl-select-text);font:inherit;font-size:16px}
 .sms-app .so-text{min-height:96px;padding:10px 12px;resize:vertical}
-.sms-app .so-input:focus,.sms-app .so-input:focus-visible{outline:none;border-color:var(--link);box-shadow:0 0 0 1px var(--link)}
+.sms-app .so-input:focus,.sms-app .so-input:focus-visible{ outline:none; box-shadow: none; }
 .sms-app .so-input[aria-invalid="true"]{border-color:var(--err-line)}
 .sms-app .so-field .po-error,.sms-app .po-dialog>.po-error{margin:2px 0}
 .sms-app .po-error[hidden]{display:none}
@@ -401,11 +401,11 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .mr-seg input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
 .sms-app .mr-seg label:has(input:checked){border-color:var(--link);box-shadow:0 0 0 1px var(--link);color:var(--link);font-weight:800}
 .sms-app .mr-seg label:has(input.no:checked){border-color:var(--err-h);box-shadow:0 0 0 1px var(--err-h);color:var(--err-h)}
-.sms-app .mr-seg label:has(input:focus-visible){border-color:var(--link);box-shadow:0 0 0 2px var(--link)}
+.sms-app .mr-seg label:has(input:focus-visible){ box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .sms-app .mr-field{display:grid;gap:6px;margin:0 0 16px}
 .sms-app .mr-field label{font-size:14px;font-weight:600;color:var(--text-2)}
 .sms-app .mr-input{display:block;box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--bl-select-line);border-radius:10px;background:var(--bl-select-bg);color:var(--bl-select-text);font:inherit;font-size:16px}
-.sms-app .mr-input:focus,.sms-app .mr-input:focus-visible{outline:none;border-color:var(--link);box-shadow:0 0 0 1px var(--link)}
+.sms-app .mr-input:focus,.sms-app .mr-input:focus-visible{ outline:none; box-shadow: none; }
 .sms-app .mr-input.is-bad{border-color:var(--err-line)}
 .sms-app .mr-err{margin:0;color:var(--err-h);font-size:14px;padding-left:8px;border-left:3px solid var(--err-line)}
 .sms-app .mr-hint{margin:0;color:var(--meta);font-size:14px}
@@ -440,7 +440,7 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .rg-seg{display:flex;flex-wrap:wrap;gap:8px}
 .sms-app .rg-seg button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--card-line);background:var(--card);color:var(--text);font:inherit;cursor:pointer}
 .sms-app .rg-seg button[aria-pressed="true"]{border-color:var(--link);color:var(--link);font-weight:700}
-.sms-app .rg-seg button:focus-visible{outline:none;border-color:var(--link);box-shadow:0 0 0 2px var(--link)}
+.sms-app .rg-seg button:focus-visible{ box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .sms-app .rg-card{min-width:0;padding:18px 20px;border:1px solid var(--card-line);border-radius:10px;background:var(--card);box-shadow:var(--card-shadow)}
 .sms-app .rg-card h3{margin:0;font-size:17px;font-weight:700;color:var(--text);overflow-wrap:anywhere}
 .sms-app .rg-bad{border-color:var(--err-line)}
@@ -458,14 +458,14 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .rg-form{display:grid;gap:6px;margin-top:14px}
 .sms-app .rg-form label{font-size:14px;font-weight:600;color:var(--text-2)}
 .sms-app .rg-input{display:block;box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--bl-select-line);border-radius:10px;background:var(--bl-select-bg);color:var(--bl-select-text);font:inherit;font-size:16px}
-.sms-app .rg-input:focus,.sms-app .rg-input:focus-visible{outline:none;border-color:var(--link);box-shadow:0 0 0 1px var(--link)}
+.sms-app .rg-input:focus,.sms-app .rg-input:focus-visible{ outline:none; box-shadow: none; }
 .sms-app .rg-input.is-bad{border-color:var(--err-line)}
 .sms-app .rg-err{margin:0;color:var(--err-h);font-size:14px;padding-left:8px;border-left:3px solid var(--err-line)}
 .sms-app .rg-radio-title{margin:0;font-size:14px;font-weight:600;color:var(--text-2)}
 .sms-app .rg-radios{display:grid;gap:4px}
 .sms-app .rg-radio{display:flex;align-items:center;gap:10px;min-height:44px;min-width:0}
 .sms-app .rg-radio input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--link)}
-.sms-app .rg-radio input:focus-visible{outline:none;box-shadow:0 0 0 2px var(--link)}
+.sms-app .rg-radio input:focus-visible{ box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .sms-app .rg-radio label{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;font-size:16px;font-weight:400;color:var(--text);overflow-wrap:anywhere;cursor:pointer}
 .sms-app .rg-hint{margin:0;color:var(--meta);font-size:13px}
 .sms-app .rg-skel{display:grid;gap:12px}

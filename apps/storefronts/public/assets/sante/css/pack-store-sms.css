@@ -45,8 +45,8 @@
 .sms-app .ss-switch.is-on { border-color: var(--link); background: var(--link); }
 .sms-app .ss-switch.is-on .ss-knob { transform: translateX(20px); background: #fff; }
 .sms-app .ss-switch:disabled { opacity: .6; cursor: default; }
-.sms-app .ss-switch:focus-visible { outline: 3px solid #6C8CFF; outline-offset: 2px; }
-.sms-app .ss-card a:focus-visible, .sms-app .ss-actions .no-btn:focus-visible { outline: 3px solid #6C8CFF; outline-offset: 2px; }
+.sms-app .ss-switch:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.sms-app .ss-card a:focus-visible, .sms-app .ss-actions .no-btn:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .sms-app .ss-root { display: flex; flex-direction: column; gap: 12px; }
 @media (max-width: 640px) {
   .sms-app .ss-card { padding: 16px 14px; }
@@ -68,7 +68,7 @@
 .sms-app .ss-dialog .no-btn { display: block; width: 100%; min-height: 44px; margin: 0 0 10px; }
 .sms-app .ss-label { display: block; margin: 8px 0 6px; font-size: 14px; font-weight: 600; color: var(--text-2); }
 .sms-app .ss-input { display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin: 0 0 12px; padding: 0 12px; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; }
-.sms-app .ss-input:focus, .sms-app .ss-input:focus-visible { outline: none; border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.sms-app .ss-input:focus, .sms-app .ss-input:focus-visible { outline: none; box-shadow: none; }
 .sms-app .ss-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; overflow-wrap: anywhere; }
 .sms-app .ss-error { margin: 0 0 12px; color: var(--err-h); font-size: 14px; }
 .sms-app .ss-error[hidden] { display: none; }

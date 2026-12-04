@@ -15,7 +15,7 @@
 .ml-page .ml-search input::-webkit-search-cancel-button, .ml-page .ml-search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
 .ml-page .ml-search input:-webkit-autofill, .ml-page .ml-sort select:-webkit-autofill { -webkit-text-fill-color: #14201B; box-shadow: 0 0 0 40px #F2F7F4 inset; caret-color: #14201B; }
 .ml-search:focus-within, .ml-sort:focus-within, .ml-sort:has(.pk-select.is-open),
-html[data-theme="dark"] .ml-search:focus-within, html[data-theme="dark"] .ml-sort:focus-within, html[data-theme="dark"] .ml-sort:has(.pk-select.is-open) { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+html[data-theme="dark"] .ml-search:focus-within, html[data-theme="dark"] .ml-sort:focus-within, html[data-theme="dark"] .ml-sort:has(.pk-select.is-open) { box-shadow: none; outline: none; }
 .ml-sort { flex: 0 0 auto; position: relative; cursor: pointer; padding: 0; gap: 0; }
 .ml-page .ml-sort select { padding: 0 2px; font: 600 16px 'Open Sans', system-ui, sans-serif; cursor: pointer; }
 /* The sort is the approved pk-select (pack-select.css), shaped into the pill. The pill carries the border and the #6C8CFF focus ring; the pk-select
@@ -71,7 +71,7 @@ html[data-theme="dark"] .e4 .ml-sort .pk-select-box, html[data-theme="dark"] .e4
 .ml-spin { width: 18px; height: 18px; box-sizing: border-box; border: 2px solid #C9D3CD; border-top-color: #03572d; border-radius: 50%; animation: ml-spin .8s linear infinite; }
 .ml-retry { font: 700 16px 'Open Sans', system-ui, sans-serif; min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 1px solid #03572d; background: #fff; color: #03572d; cursor: pointer; }
 .ml-retry:hover { background: #F2F7F4; }
-.ml-retry:focus-visible { outline: 2px solid #6C8CFF; outline-offset: 2px; }
+.ml-retry:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .ml-card-in { animation: ml-in .35s ease both; }
 @keyframes ml-spin { to { transform: rotate(360deg); } }
 @keyframes ml-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -98,13 +98,13 @@ html[data-theme="dark"] .e4 .ml-sort .pk-select-box, html[data-theme="dark"] .e4
 .ml-m-meta .ml-m-v { margin: 0; font-size: 16px; font-weight: 700; color: #14201B; overflow-wrap: anywhere; }
 .ml-m-cap { background: #F1F6F3; border-radius: 12px; padding: 12px 14px; }
 .ml-m-txt { max-height: 150px; overflow-y: auto; white-space: pre-line; font-size: 16px; line-height: 1.55; overflow-wrap: anywhere; }
-.ml-m-txt:focus-visible { outline: 2px solid #6C8CFF; outline-offset: 2px; }
+.ml-m-txt:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .ml-m-acts { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 4px; }
 .ml-m-acts .ml-act { flex: none; padding: 12px 10px; font-size: 16px; }
 .ml-m-close { position: absolute; top: 14px; right: 14px; z-index: 3; width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgba(20,32,27,.72); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .ml-dialog [hidden] { display: none !important; }
 .ml-m-close:hover { background: rgba(20,32,27,.9); }
-.ml-m-close:focus-visible { outline: 2px solid #6C8CFF; outline-offset: 2px; }
+.ml-m-close:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 @media (max-width: 800px) {
   .ml-dialog { overflow-y: auto; }
   .ml-dialog[open] { display: block; }

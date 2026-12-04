@@ -47,6 +47,8 @@
     var p = [];
     if (o.referrals) p.push("referrals=1"); /* My referrals: only the contacts the owner referred as members (CONTRACT partner-ui-fix1-be, F4) */
     else if (o.group) p.push("group=" + encodeURIComponent(o.group));
+    if (o.kind) p.push("kind=" + encodeURIComponent(o.kind)); /* CONTACTS-FILTER-BAR-2: Member | Distributor and one Rank, ANDed with the group and the search */
+    if (o.rank) p.push("rank=" + encodeURIComponent(o.rank));
     if (o.q) p.push("q=" + encodeURIComponent(o.q));
     if (o.cursor) p.push("cursor=" + encodeURIComponent(o.cursor));
     if (o.limit) p.push("limit=" + o.limit); /* 10 to a page, like the Prospects list (PARTNER-UI-UPDATE-1-FIX-3 H6) */
@@ -163,7 +165,7 @@
       panel.style.top = up ? "auto" : (r.bottom + 6) + "px";
       panel.style.bottom = up ? (window.innerHeight - r.top + 6) + "px" : "auto";
     }
-    function onScroll(e) { if (!panel.contains || !panel.contains(e.target)) shut(); }
+    function onScroll(e) { if (!panel.contains || !panel.contains(e.target)) place(); } /* fixed panel: it follows its box when the page moves (focusing the box can scroll a phone page) */
     function onDoc(e) { if (!wrap.contains || !wrap.contains(e.target)) shut(); }
     function show() {
       if (isOpen()) return;
@@ -278,7 +280,7 @@
 
   function show() {
     var mine = ++run, root = clear(byId("ct-root"));
-    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", cursor: "", page: 0, cursors: [""], rows: [], next: null, total: 0, rowNodes: {}, legacyOn: false, legacyMounted: false };
+    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", kind: "", rank: "", cursor: "", page: 0, cursors: [""], rows: [], next: null, total: 0, rowNodes: {}, legacyOn: false, legacyMounted: false };
     root.setAttribute("aria-busy", "true");
     add(root, h("p", "ct-meta", "Loading your contacts…"));
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -374,7 +376,7 @@
   }
   function refreshStatus() {
     var mine = run;
-    D.call("GET", base() + "status/", null, true).then(function (res) { if (mine === run && S && res.ok) { S.status = res.data || S.status; paintHead(); } });
+    D.call("GET", base() + "status/", null, true).then(function (res) { if (mine === run && S && res.ok) { S.status = res.data || S.status; paintHead(); paintSeg(); } });
   }
 
   /* The Legacy Distributor tab (store-distributors.js, ported from the dash distributors.js, ClickUp z8uq9mn1t8): shown only while the module exists AND available(ctx) resolves true
@@ -493,7 +495,6 @@
   /* My Team in the TWC Inc layout: the filter chips and the search, the action buttons, the table, its foot. */
   function listPanel(panel) {
     var app = h("div", "ct-team"); app.setAttribute("id", "ct-app");
-    var chips = h("div", "jr-pr-chips ct-chips"); chips.setAttribute("id", "ct-side"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter My Team");
     /* The search sits in the card head, right side, like the Prospects list; with no head around it it stays above the pills. */
     var search = h("label", "jr-pr-tools ct-search"), lab = D.el("span", { "class": "jr-sr" }, "Find a contact by name or number");
     var q = D.el("input", { id: "ct-q", type: "search", "class": "jr-pr-q", autocomplete: "off", placeholder: "Search members\u2026", maxlength: "120" });
@@ -502,19 +503,22 @@
     var rt = byId("ct-root"), card = rt && rt.closest ? rt.closest(".phq-card") : null, head = card && card.querySelector ? card.querySelector(".fn-head") : null;
     if (head) { search.classList.add("jr-in-head"); head.appendChild(search); headTools = search; }
     else add(app, add(h("div", "jr-pr-toolbar"), search));
-    var acts = h("div", "ct-acts"), main = h("div", "ct-acts-group ct-acts-main");
-    main.setAttribute("id", "ct-actions");
-    add(acts, main);
+    var acts = h("div", "ct-acts");
+    acts.setAttribute("id", "ct-actions");
+    var addG = withIcon(btn("New group", "ghost", function (b) { groupDialog(b); }), IC.plus); addG.classList.add("ct-addgroup"); addG.setAttribute("id", "ct-newgroup");
     var plus = withIcon(btn("Add contact", "primary", function (b) { openForm(null, b); }), IC.plus); plus.classList.add("ct-plus"); plus.setAttribute("id", "ct-plus");
-    /* CONTACTS-TOOLBAR-RECOMMENDED (Coach Ed, 2026-12-04): Add contact is the one green button; Upload CSV and Legacy Distributor sit in the More menu beside it. */
-    var items = [["Upload CSV", IC.up, function () { switchTab("upload"); }]];
-    if (S.legacyOn) items.push(["Legacy Distributor", IC.users, function () { switchTab("legacy"); }]);
-    add(main, moreMenu(items), plus);
+    var upload = withIcon(btn("Upload CSV", "ghost", function () { switchTab("upload"); }), IC.up); upload.setAttribute("id", "ct-upload");
+    add(acts, addG);
+    if (S.legacyOn) add(acts, withIcon(btn("Legacy Distributor", "ghost", function () { switchTab("legacy"); }), IC.users));
+    add(acts, upload, plus);
+    var seg = h("div", "ct-seg"); seg.setAttribute("id", "ct-side"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Filter My Team");
+    var filters = h("div", "ct-filters"), rankBox = h("div", "ct-fsel"), groupBox = h("div", "ct-fsel"), tools = h("div", "ct-gtools");
+    rankBox.setAttribute("id", "ct-rankbox"); groupBox.setAttribute("id", "ct-groupbox"); tools.setAttribute("id", "ct-grouptools"); tools.hidden = true;
+    add(filters, seg, rankBox, groupBox, tools);
     var results = h("div", "jr-scroll ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "My Team");
     var foot = h("div", "jr-pr-foot ct-foot"); foot.setAttribute("id", "ct-foot");
-    var bar = h("div", "ct-bar"); add(bar, chips, acts); /* one row on a wide screen: the pills left (scrolling), More and Add contact pinned right */
+    var bar = h("div", "ct-bar"); add(bar, filters, acts); /* filters left, actions right; the actions drop to a second row only when they do not fit */
     add(app, bar, results, foot);
-    chips.addEventListener("scroll", fadeChips); window.addEventListener("resize", fadeChips);
     add(panel, app);
     q.addEventListener("input", function () {
       if (searchTimer) clearTimeout(searchTimer);
@@ -525,104 +529,54 @@
     loadList();
   }
 
-  /* The More menu (CONTACTS-TOOLBAR-RECOMMENDED): a secondary button with a house-style panel (the ct-combo-panel look, products.js combo layout), never a native select.
-     Arrows, Home and End move, Enter or Space picks, Escape and Tab close, an outside click closes (a scroll moves the panel with the button); aria-haspopup and aria-expanded are kept in step. */
-  function moreMenu(items) {
-    var wrap = h("div", "ct-more"), b = h("button", "no-btn no-btn-ghost ct-more-btn"), panel = h("div", "ct-more-panel"), rows = [];
-    b.setAttribute("type", "button"); b.setAttribute("id", "ct-more"); b.setAttribute("aria-label", "More actions"); b.setAttribute("title", "More");
-    b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "ct-more-list");
-    b.appendChild(icon("M5 12m-1.1 0a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0|M12 12m-1.1 0a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0|M19 12m-1.1 0a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0", 20));
-    panel.setAttribute("id", "ct-more-list"); panel.setAttribute("role", "menu"); panel.setAttribute("aria-label", "More actions");
-    items.forEach(function (it) {
-      var r = h("button", "ct-more-opt", it[0]); r.setAttribute("type", "button"); r.setAttribute("role", "menuitem"); r.setAttribute("tabindex", "-1");
-      r.insertBefore(icon(it[1], 16), r.firstChild);
-      r.addEventListener("click", function () { shut(false); it[2](); });
-      rows.push(r); panel.appendChild(r);
-    });
-    function isOpen() { return wrap.classList.contains("is-open"); }
-    function place() {
-      if (!b.getBoundingClientRect) return;
-      var r = b.getBoundingClientRect(), w = 220, left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
-      panel.style.left = left + "px"; panel.style.width = w + "px"; panel.style.top = (r.bottom + 6) + "px";
-    }
-    function onDoc(e) { if (!wrap.contains(e.target)) shut(false); }
-    function onScroll(e) { if (!panel.contains(e.target)) place(); } /* the panel is fixed: it follows the button when the page moves */
-    function show(first) {
-      if (isOpen()) return;
-      wrap.classList.add("is-open"); b.setAttribute("aria-expanded", "true"); place();
-      window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
-      if (first !== null && rows.length) rows[first < 0 ? rows.length - 1 : first].focus();
-    }
-    function shut(back) {
-      wrap.classList.remove("is-open"); b.setAttribute("aria-expanded", "false");
-      window.removeEventListener("resize", place); document.removeEventListener("scroll", onScroll, true); document.removeEventListener("click", onDoc);
-      if (back) b.focus();
-    }
-    b.addEventListener("click", function () { if (isOpen()) shut(false); else show(null); });
-    b.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowDown") { e.preventDefault(); show(0); } else if (e.key === "ArrowUp") { e.preventDefault(); show(-1); }
-      else if (e.key === "Escape" && isOpen()) { e.preventDefault(); e.stopPropagation(); shut(true); }
-    });
-    panel.addEventListener("keydown", function (e) {
-      var i = rows.indexOf(document.activeElement), n = rows.length;
-      if (e.key === "ArrowDown") { e.preventDefault(); rows[(i + 1) % n].focus(); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); rows[(i - 1 + n) % n].focus(); }
-      else if (e.key === "Home") { e.preventDefault(); rows[0].focus(); }
-      else if (e.key === "End") { e.preventDefault(); rows[n - 1].focus(); }
-      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut(true); }
-      else if (e.key === "Tab") { shut(false); }
-    });
-    add(wrap, b, panel);
-    return wrap;
+  /* The filter bar (CONTACTS-FILTER-BAR-2, Coach Ed, 2026-12-04): a segmented control All | Member | Distributor, a Rank dropdown and a My Group
+     dropdown (My referrals first, then the owner's own groups), all house dropdowns (never native). The three combine with AND, together with the search. */
+  var RANKS = [["member", "Member"], ["distributor", "Distributor"], ["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"]];
+  function kindCounts() {
+    var all = S.status ? num(S.status.count) : 0, m = null, d = null;
+    (S.groups || []).forEach(function (g) { if (!builtin(g)) return; var n = num(g.count); if (String(g.name) === "Members") m = (m || 0) + n; else d = (d || 0) + n; });
+    return { "": all, member: m, distributor: d };
   }
-
-  /* the filter chips: All, My referrals (its count is contacts/status/ referrals), the membership types (the built-in groups, in the order the API sends), then the owner's own groups;
-     New group (and Rename / Delete for a chosen own group) are the last items of the same row. */
-  function paintSide() {
+  function paintSeg() {
     var box = byId("ct-side"); if (!box || !S) return;
     clear(box);
-    function chip(id, name, count) {
-      var on = S.group === id, b = h("button", "jr-pr-chip" + (on ? " is-on" : ""));
-      b.setAttribute("type", "button"); b.setAttribute("data-group", id); b.setAttribute("aria-pressed", on ? "true" : "false");
-      add(b, h("span", "ct-chip-name", name));
-      if (count !== null) add(b, h("span", "ct-chip-n tnum", whole(count)));
-      b.addEventListener("click", function () { pickGroup(id); });
+    var counts = kindCounts();
+    [["", "All"], ["member", "Member"], ["distributor", "Distributor"]].forEach(function (k) {
+      var on = S.kind === k[0], b = h("button", "ct-seg-b" + (on ? " is-on" : ""));
+      b.setAttribute("type", "button"); b.setAttribute("data-kind", k[0] || "all"); b.setAttribute("aria-pressed", on ? "true" : "false");
+      add(b, h("span", "ct-chip-name", k[1]));
+      if (counts[k[0]] !== null && counts[k[0]] !== undefined) add(b, h("span", "ct-chip-n tnum", whole(counts[k[0]])));
+      b.addEventListener("click", function () { if (S.kind !== k[0]) { S.kind = k[0]; resetPaging(); paintSeg(); loadList(); } });
       box.appendChild(b);
-    }
-    chip("", "All", S.status ? num(S.status.count) : 0);
-    chip(REFS, "My referrals", S.status ? num(S.status.referrals) : 0);
-    var sorted = ordered(S.groups), nb = sorted.filter(builtin).length;
-    sorted.forEach(function (g) {
-      chip(String(g.id), String(g.name), num(g.count));
     });
-    var addG = withIcon(btn("New group", "ghost", function (b) { groupDialog(b); }), IC.plus); addG.classList.add("ct-addgroup");
-    add(box, addG);
+  }
+  function paintSide() {
+    var rb = byId("ct-rankbox"), gbx = byId("ct-groupbox"); if (!rb || !gbx || !S) return;
+    paintSeg();
+    clear(rb); clear(gbx);
+    var ro = [["all", "All ranks"]].concat(RANKS);
+    add(rb, dropdown("ct-rank", "Rank", ro, S.rank || "all", function (v) { S.rank = v === "all" ? "" : v; resetPaging(); loadList(); }).wrap);
+    var go = [["all", "All groups"], [REFS, "My referrals"]];
+    S.groups.forEach(function (g) { if (!builtin(g)) go.push([String(g.id), String(g.name)]); });
+    if (S.group && !go.some(function (o) { return o[0] === S.group; })) S.group = "";
+    add(gbx, dropdown("ct-mygroup", "My Group", go, S.group || "all", function (v) { S.group = v === "all" ? "" : v; resetPaging(); paintGroupTools(); loadList(); }).wrap);
+    paintGroupTools();
+  }
+  /* Rename / Delete for a chosen own group sit next to the My Group dropdown */
+  function paintGroupTools() {
+    var box = byId("ct-grouptools"); if (!box || !S) return;
+    clear(box);
     var cur = currentGroup();
     if (cur && !builtin(cur)) {
       var ren = btn("Rename", "ghost", function (b) { renameDialog(cur, b); }), del = btn("Delete group", "ghost", function (b) { deleteGroup(cur, b); });
       ren.setAttribute("aria-label", "Rename " + cur.name); del.setAttribute("aria-label", "Delete " + cur.name);
       add(box, ren, del);
     }
-    paintGroupBar();
-    fadeChips();
+    box.hidden = !box.firstChild;
   }
-  /* a fade at the right edge while the pills row has more to scroll to (New group is its last item) */
-  function fadeChips() {
-    var box = byId("ct-side"); if (!box) return;
-    box.classList.toggle("is-more", box.scrollWidth - box.clientWidth - box.scrollLeft > 4);
-  }
-  /* A built-in group takes nobody by hand: the add button is hidden on its page. It has no heading or note of its own. */
-  function paintGroupBar() {
-    var plus = byId("ct-plus"), cur = currentGroup(); if (!S) return;
-    if (plus) plus.hidden = !!(cur && builtin(cur));
-  }
+  function filtered() { return !!(S.q.trim() || S.group || S.kind || S.rank); }
 
-  function currentGroup() { return S.group ? S.groups.filter(function (g) { return String(g.id) === S.group; })[0] || null : null; }
-  function pickGroup(id) {
-    if (!S) return;
-    S.group = id; resetPaging();
-    paintSide(); loadList();
-  }
+  function currentGroup() { return S.group && S.group !== REFS ? S.groups.filter(function (g) { return String(g.id) === S.group; })[0] || null : null; }
 
   function loadList() {
     var box = byId("ct-results"); if (!box || !S) return;
@@ -630,7 +584,7 @@
     var cursor = S.cursors[S.page] || "";
     if (qm.mode === "short") { resetPaging(); drawResults({ hint: "Type at least " + MIN_Q + " characters to search." }); return; }
     box.setAttribute("aria-busy", "true");
-    D.call("GET", listPath(S.site, { group: S.group === REFS ? "" : S.group, referrals: S.group === REFS, q: qm.q, cursor: cursor, limit: PAGE }), null, true).then(function (res) {
+    D.call("GET", listPath(S.site, { group: S.group === REFS ? "" : S.group, referrals: S.group === REFS, kind: S.kind, rank: S.rank, q: qm.q, cursor: cursor, limit: PAGE }), null, true).then(function (res) {
       if (mine !== run || !S || my !== req || res.status === 401) return;
       box.removeAttribute("aria-busy");
       if (res.status === 404) { unavailable(); return; }
@@ -657,7 +611,7 @@
     if (o.error) { var e = h("p", "ct-note ct-error", o.error); e.setAttribute("role", "alert"); add(box, e, btn("Try again", "ghost", function () { loadList(); })); return; }
     var rows = S.rows || [];
     if (!rows.length) {
-      add(box, h("p", "phq-empty ct-empty", S.q.trim() || S.group ? "No contacts match." : "No team members yet. Add a contact, or upload a CSV file."));
+      add(box, h("p", "phq-empty ct-empty", filtered() ? "No contacts match." : "No team members yet. Add a contact, or upload a CSV file."));
       add(foot, h("span", "ct-count", "Showing 0 contacts"), savedNode());
       say("No contacts");
       return;
@@ -670,7 +624,7 @@
     add(box, table);
     var total = num(S.total), pages = Math.max(1, Math.ceil(total / PAGE)), page = S.page + 1;
     var left = h("span", "ct-foot-l");
-    add(left, h("span", "jr-pr-count", whole(total) + (total === 1 ? " contact" : " contacts") + (S.q.trim() || S.group ? " match" : "")));
+    add(left, h("span", "jr-pr-count", whole(total) + (total === 1 ? " contact" : " contacts") + (filtered() ? " match" : "")));
     add(foot, left);
     if (pages > 1) {
       var nav = h("div", "jr-pr-pager"), prev = btn("Previous", "ghost", function () { if (S.page > 0) { S.page -= 1; loadList(); } }), next = btn("Next", "ghost", function () { if (S.next) { S.page += 1; loadList(); } });

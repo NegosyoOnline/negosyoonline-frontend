@@ -221,7 +221,7 @@ test("My referrals (PARTNER-UI-UPDATE-1-FIX-1 F4): referrals=1 or true is sent a
 });
 
 /* ---- the real script in a vm: on a phone the Groups button opens the groups pane, which lists My referrals; picking it asks for referrals=1 ---- */
-test("My Team (TWC Inc layout): the filter chips are All and My referrals (with their counts); My referrals reads contacts with referrals=1 and is the pressed chip", async () => {
+test("My Team filter bar (real script in a vm): the segmented control is All | Member | Distributor; Distributor reads contacts with kind=distributor and is the pressed segment", async () => {
   const { makeDocument } = await import("./dom.mjs");
   const vm = await import("node:vm");
   type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; classList: { contains(c: string): boolean }; tagName: string };
@@ -244,13 +244,14 @@ test("My Team (TWC Inc layout): the filter chips are All and My referrals (with 
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const $ = (id: string) => doc.getElementById(id)!;
   const side = () => $("ct-side").all((n) => n.tagName === "BUTTON");
-  assert.deepEqual(side().map((b) => b.textContent), ["All5", "My referrals2", "New group"]); // New group is the last item of the pills row (CONTACTS-TOOLBAR-RECOMMENDED)
+  assert.deepEqual(side().map((b) => b.textContent), ["All5", "Member", "Distributor"]); // the segmented control (CONTACTS-FILTER-BAR-2); no counts until the groups load
   assert.equal(side()[0].getAttribute("aria-pressed"), "true");
   assert.equal($("ct-app").getAttribute("data-pane"), null); // no three-pane layout any more
-  side()[1].fire("click");
+  side()[2].fire("click");
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
-  assert.ok(calls.some((c) => /^GET \/dashboard\/store\/api\/contacts\/\?referrals=1&limit=10$/.test(c)), calls.join("\n"));
-  assert.equal(side()[1].getAttribute("aria-pressed"), "true");
+  assert.ok(calls.some((c) => /^GET \/dashboard\/store\/api\/contacts\/\?kind=distributor&limit=10$/.test(c)), calls.join("\n"));
+  assert.equal(side()[2].getAttribute("aria-pressed"), "true");
+  assert.equal(side()[0].getAttribute("aria-pressed"), "false");
 });
 
 test("My Team table: Ranks and Mobile columns, full mobile with the masked one as fallback, no Texts column or masked line (MY-TEAM-CONTACTS-COLUMNS)", () => {
@@ -265,19 +266,29 @@ test("My Team table: Ranks and Mobile columns, full mobile with the masked one a
   assert.match(css, /ct-c-mob[^}]*white-space: nowrap/);
 });
 
-test("My Team toolbar: New group ends the pills row, Add contact is the one primary button, Upload CSV and Legacy Distributor live in the More menu (CONTACTS-TOOLBAR-RECOMMENDED)", () => {
+test("My Team filter bar: a segmented All | Member | Distributor, Rank and My Group house dropdowns, four visible actions and no More menu (CONTACTS-FILTER-BAR-2)", () => {
   const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
-  assert.match(src, /add\(box, addG\)/); // New group goes into #ct-side, after the chips
-  assert.doesNotMatch(src, /ct-groupbar/);
-  assert.match(src, /add\(main, moreMenu\(items\), plus\)/);
-  assert.match(src, /\["Upload CSV", IC\.up, function \(\) \{ switchTab\("upload"\); \}\]/);
-  assert.match(src, /items\.push\(\["Legacy Distributor", IC\.users, function \(\) \{ switchTab\("legacy"\); \}\]\)/);
-  assert.match(src, /btn\("Upload CSV"|"Upload CSV", IC\.up/);
-  assert.doesNotMatch(src, /btn\("(Upload CSV|Legacy Distributor)"/); // no longer toolbar buttons
-  const menu = src.slice(src.indexOf("function moreMenu"), src.indexOf("the filter chips: All"));
-  for (const need of ['"aria-haspopup", "menu"', '"aria-expanded", "false"', '"aria-expanded", "true"', 'role", "menu"', 'role", "menuitem"', '"ArrowDown"', '"ArrowUp"', '"Escape"', 'document.addEventListener("click", onDoc)']) assert.ok(menu.includes(need), need);
-  assert.doesNotMatch(menu, /createElement\("select"\)|"select"/);
+  assert.match(src, /\[\["", "All"\], \["member", "Member"\], \["distributor", "Distributor"\]\]/);
+  assert.match(src, /dropdown\("ct-rank", "Rank"/);
+  assert.match(src, /\["all", "All ranks"\]/);
+  assert.match(src, /dropdown\("ct-mygroup", "My Group"/);
+  assert.match(src, /\[\["all", "All groups"\], \[REFS, "My referrals"\]\]/); // My referrals is the first option after the default
+  for (const r of ["Member", "Distributor", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]) assert.ok(src.includes(`"${r}"]`), r);
+  assert.match(src, /btn\("New group"/);
+  assert.match(src, /btn\("Legacy Distributor"/);
+  assert.match(src, /btn\("Upload CSV"/);
+  assert.match(src, /btn\("Add contact", "primary"/);
+  assert.doesNotMatch(src, /moreMenu|ct-more|aria-haspopup/);
+  assert.match(src, /kind: S\.kind, rank: S\.rank/); // sent together with the group and the search
+  assert.match(src, /resetPaging\(\); loadList\(\)/); // a change of any filter starts again at page 1
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
-  assert.match(css, /\.ct-more-opt:focus[^{]*\{[^}]*var\(--pk-focus,#03572d\)/);
-  assert.match(css, /\.ct-acts-main \{ flex-wrap: nowrap; \}/);
+  assert.match(css, /\.ct-seg-b:focus-visible[^{]*\{[^}]*var\(--pk-focus,#03572d\)/);
+});
+
+test("Contacts list proxy: kind and rank are passed on only when valid", () => {
+  assert.equal(plan("GET", "contacts", { kind: "distributor", rank: "director" })?.payload.kind, "distributor");
+  assert.equal(plan("GET", "contacts", { kind: "distributor", rank: "director" })?.payload.rank, "director");
+  assert.deepEqual(plan("GET", "contacts", { kind: "member", rank: "gold_ed", group: "g1", referrals: "1", q: "ma" })?.payload, { group: "g1", q: "ma", kind: "member", rank: "gold_ed", referrals: true });
+  assert.equal(plan("GET", "contacts", { kind: "boss", rank: "king" })?.payload.kind, undefined);
+  assert.equal(plan("GET", "contacts", { kind: "boss", rank: "king" })?.payload.rank, undefined);
 });

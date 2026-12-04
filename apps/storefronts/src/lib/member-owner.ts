@@ -78,6 +78,8 @@ export function planOf(method: string, segments: readonly string[], query: Recor
     const p: Obj = {};
     for (const k of ["group", "q", "cursor"]) if (query[k] !== undefined) p[k] = query[k];
     if (query.referrals === "1" || query.referrals === "true") p.referrals = true; // My referrals (CONTRACT partner-ui-fix1-be F4)
+    if (query.kind !== undefined && /^(member|distributor)$/.test(query.kind)) p.kind = query.kind; // CONTACTS-FILTER-BAR-2: Member | Distributor
+    if (query.rank !== undefined && /^(member|distributor|director|senior_director|executive_director|gold_ed|platinum_ed|diamond_ed)$/.test(query.rank)) p.rank = query.rank;
     if (/^[0-9]{1,3}$/.test(query.limit ?? "") && Number(query.limit) > 0) p.limit = Number(query.limit);
     return to("contacts", p);
   }

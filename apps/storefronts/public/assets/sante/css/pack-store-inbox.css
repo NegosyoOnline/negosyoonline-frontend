@@ -1,5 +1,4 @@
 /* The store owner's Store Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus): the Inbox look is pack-sms.css (the dash inbox.css under .sms-app); this sheet only
-   makes room for the Partnership tab strip above the Inbox, which the Store SMS page does not have. Focus stays the light blue (--link) of that sheet, never gold. */
-.phq[data-md-page="store-inbox"] { margin-bottom: 14px; }
-.sms-app.so-inbox.ib-fixed #ib-root { height: clamp(520px, calc(100dvh - 320px), 900px); }
-@media (max-width: 899px) { .sms-app.so-inbox.ib-fixed #ib-root { height: clamp(420px, calc(100dvh - 320px), 900px); } }
+   sets the height of the Inbox inside the Partnership frame (hero above, menu beside it). Focus stays the light blue (--link) of that sheet, never gold. */
+.sms-app.so-inbox.ib-fixed #ib-root { height: clamp(520px, calc(100dvh - 200px), 800px); }
+@media (max-width: 899px) { .sms-app.so-inbox.ib-fixed #ib-root { height: clamp(480px, calc(100dvh - 160px), 800px); } }

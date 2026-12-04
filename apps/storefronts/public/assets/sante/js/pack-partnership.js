@@ -1,11 +1,19 @@
-/* Partner HQ (/dashboard/partnership/), after TWCinc app/static/dashboard/subscriber/js/partnership.js: the section tabs (with a
+/* Partner HQ (/dashboard/partnership/), after TWCinc app/static/dashboard/subscriber/js/partnership.js: the menu items (with a
    #prospects | #team | #academy | #media | #settings deep link), the search and stage chips over the rows the page already drew,
    and Copy for the referral link with a toast. No data is fetched and nothing is written as HTML: text and attributes only. */
 (function () {
-  var root = document.querySelector("[data-md-page='partnership']");
+  /* the Partnership page and the owner's store pages draw the same frame (hero, menu, body): the referral Copy and the toast work on all of them; the menu switches the body in place on the Partnership page only */
+  var root = document.querySelector(".phq");
   if (!root) return;
   var NAMES = ["prospects", "team", "academy", "media", "settings"];
 
+  /* a phone: the hero would fill the first screen, so the chosen body is brought into view (on a store page, on a #tab address and when a menu item is tapped); a plain /dashboard/partnership/ keeps the hero on top */
+  var bodyCol = root.querySelector(".phq-body");
+  function toBody() {
+    if (!bodyCol || !window.matchMedia || !window.matchMedia("(max-width: 899px)").matches) return;
+    var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    try { bodyCol.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" }); } catch (e) { bodyCol.scrollIntoView(); }
+  }
   function show(name) {
     if (NAMES.indexOf(name) === -1) name = "prospects";
     root.querySelectorAll("[data-phq-sec]").forEach(function (s) { s.hidden = s.getAttribute("data-phq-sec") !== name; });
@@ -15,31 +23,19 @@
       t.setAttribute("aria-selected", on ? "true" : "false");
     });
   }
-  /* the tab row scrolls sideways on a phone: the active tab is brought into view (row only, never the page) and a fade shows on the side that has more */
-  var row = root.querySelector("[data-phq-tabs]");
-  function fades() {
-    if (!row) return;
-    row.classList.toggle("more-l", row.scrollLeft > 4);
-    row.classList.toggle("more-r", row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
-  }
-  function reveal() {
-    if (!row) return;
-    var on = row.querySelector(".sec-tab.active");
-    if (on) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
-    fades();
-  }
-  if (row) { row.addEventListener("scroll", fades, { passive: true }); window.addEventListener("resize", fades); }
   root.querySelectorAll("button[data-phq-tab]").forEach(function (t) {
     t.addEventListener("click", function () {
       var name = t.getAttribute("data-phq-tab");
       show(name);
-      reveal();
+      toBody();
       try { history.replaceState(null, "", "#" + name); } catch {}
     });
   });
-  show(location.hash.replace("#", ""));
-  reveal();
-  window.addEventListener("hashchange", function () { show(location.hash.replace("#", "")); reveal(); });
+  if (root.querySelector("[data-phq-sec]")) {
+    show(location.hash.replace("#", ""));
+    if (NAMES.indexOf(location.hash.replace("#", "")) !== -1) toBody();
+    window.addEventListener("hashchange", function () { show(location.hash.replace("#", "")); });
+  } else toBody();
 
   /* search + chips: each table filters its own rows */
   ["prospects", "team"].forEach(function (key) {
@@ -61,10 +57,10 @@
       if (none) none.hidden = shown !== 0;
     }
     if (search) search.addEventListener("input", apply);
-    if (chips) chips.querySelectorAll(".chip").forEach(function (c) {
+    if (chips) chips.querySelectorAll(".chip, .jr-pr-chip").forEach(function (c) {
       c.addEventListener("click", function () {
-        chips.querySelectorAll(".chip").forEach(function (o) { o.classList.remove("on"); });
-        c.classList.add("on");
+        chips.querySelectorAll(".chip, .jr-pr-chip").forEach(function (o) { o.classList.remove("on", "is-on"); o.setAttribute("aria-pressed", "false"); });
+        c.classList.add("on", "is-on"); c.setAttribute("aria-pressed", "true");
         chip = c.getAttribute("data-stage") || "";
         apply();
       });

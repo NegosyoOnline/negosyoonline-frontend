@@ -10,7 +10,7 @@
    to the start neither resets nor re-sends a mark. If the player cannot say whether it is muted, nothing is sent and
    the visit stays at Landing Page. Player.js has no volumechange event, so muted is asked (at most once a second). */
 (function(){
-var KEY="np:visit-ref",URL="/funnel/membership-pack/visit/",MARKS=[25,50,75,90,100];
+var KEY="np:visit-ref",URL="/funnel/membership-pack/visit/",MARKS=[25,50,75,90,100],FUNNEL="pack_page";
 function store(v){try{if(v===undefined){return window.localStorage.getItem(KEY)||"";}window.localStorage.setItem(KEY,v);}catch(e){}return "";}
 function send(payload){
 return fetch(URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),credentials:"same-origin",keepalive:true})
@@ -22,7 +22,7 @@ var iframe=document.querySelector('iframe[src*="mediadelivery.net"]');
 if(!iframe){return;}
 var ref=store(),waiting=[];
 function whenRef(fn){if(ref){fn(ref);}else{waiting.push(fn);}}
-send({op:"begin",ref:ref,referrer:referrer()}).then(function(a){
+send({op:"begin",ref:ref,funnel:FUNNEL,referrer:referrer()}).then(function(a){
 if(a&&typeof a.ref==="string"){ref=a.ref;store(ref);}
 waiting.splice(0).forEach(function(fn){if(ref){fn(ref);}});
 });

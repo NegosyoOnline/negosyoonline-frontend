@@ -59,17 +59,13 @@ if(nav&&!nav.querySelector('[data-tr="completed"]')){
 var chip=document.createElement("span");chip.className="tr-done";chip.setAttribute("data-tr","completed");chip.innerHTML=CHECK+" Completed";
 if(nextBtn&&nextBtn.parentNode===nav){nav.insertBefore(chip,nextBtn);}else{nav.appendChild(chip);}
 }
-var ring=document.getElementById("tr-ring");
-if(ring&&!was){
-var done=parseInt(ring.getAttribute("data-done"),10),total=parseInt(ring.getAttribute("data-total"),10);
+var pl=document.getElementById("tr-plist-done");
+if(pl&&!was){
+var done=parseInt(pl.getAttribute("data-done"),10),total=parseInt(pl.getAttribute("data-total"),10);
 if(done>=0&&total>0){
 done+=1;
 var pct=Math.round(done/total*100);
-ring.setAttribute("data-done",String(done));
-ring.setAttribute("aria-label",done+" of "+total+" lessons complete");
-ring.style.setProperty("--p",String(pct));
-setText(ring.querySelector("b"),done+"/"+total);
-setText(document.getElementById("tr-hero-done"),done+(done===1?" lesson":" lessons")+" completed");
+pl.setAttribute("data-done",String(done));
 setText(document.getElementById("tr-plist-done"),done+" of "+total+" lessons complete");
 var bar=document.querySelector(".tr-plist-head .tr-bar i");
 if(bar){bar.style.width=pct+"%";}

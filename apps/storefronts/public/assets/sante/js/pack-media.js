@@ -1,5 +1,5 @@
 /* The member Media Library (ClickUp z8uq9mezdk), this storefront's own file. Without it the page still works: the filters are a
-   GET form and "Load 12 more" is a link. With it: filters apply on change, the phone drawer, Copy caption, the preview popup, and
+   GET form and "Load 12 more" is a link. With it: filters apply on change, Copy caption, the preview popup, and
    the next cards load by themselves as the end of the grid nears (the link is the fallback). It reads text from the page and puts it in with textContent and setAttribute only;
    the next cards come from this site's own address and are adopted as nodes, never written as HTML text. */
 (function () {
@@ -7,9 +7,6 @@
   if (!page) return;
   page.classList.add("ml-js");
   var form = page.querySelector("[data-ml-form]");
-  var rail = page.querySelector("[data-ml-rail]");
-  var scrim = page.querySelector(".ml-scrim");
-  var opener = page.querySelector("[data-ml-filters]");
   var live = page.querySelector("[data-ml-live]");
   var dialog = page.querySelector("[data-ml-dialog]");
   var timers = [];
@@ -23,19 +20,6 @@
       if (t && (t.type === "radio" || t.tagName === "SELECT")) form.submit();
     });
   }
-  function setDrawer(open) {
-    if (!rail) return;
-    rail.classList.toggle("ml-open", open);
-    if (scrim) scrim.hidden = !open;
-    if (opener) opener.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) { var first = rail.querySelector("input:checked") || rail.querySelector("input"); if (first) first.focus(); }
-    else if (opener && opener.offsetParent !== null) opener.focus();
-  }
-  if (opener) opener.addEventListener("click", function () { setDrawer(!rail.classList.contains("ml-open")); });
-  page.querySelectorAll("[data-ml-close]").forEach(function (b) { b.addEventListener("click", function () { setDrawer(false); }); });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && rail && rail.classList.contains("ml-open")) setDrawer(false);
-  });
 
   /* ---- Copy caption ---- */
   function copyText(text) {

@@ -7,9 +7,9 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
-import { ownerApi, storeProspectsPage } from "../src/lib/owner-flow.ts";
+import { ownerApi } from "../src/lib/owner-flow.ts";
 import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
-import { PROSPECTS_SCRIPTS, PROSPECTS_STYLES, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, storeContactsContent, storeInboxContent, storeProspectsContent } from "../src/views/sante/owner.ts";
+import { PROSPECTS_SCRIPTS, PROSPECTS_STYLES, STORE_PROSPECTS_PATH, storeProspectsScreen } from "../src/views/sante/owner.ts";
 import { partnershipContent } from "../src/views/sante/partnership.ts";
 import { EMPTY_HUB } from "../src/views/sante/partnership-config.ts";
 import { NO_FILTERS } from "../src/views/sante/media.ts";
@@ -92,66 +92,34 @@ test("Django's 403, 404 and 422 reach the script as they are; a 500 is a 503; si
   assert.equal(f.calls.length, 0);
 });
 
-test("the Store Prospect List page: the frame has the dash's ids, the store name, styles and scripts in order, no inline script; the Partnership tab is the current page", async () => {
-  const f = fake({ "member/me": [OWNER], "member/owner/ping": [{ status: 200, body: { ok: true } }], "member/pack": [{ status: 200, body: { pack: null, registration: null } }] });
-  const res = await storeProspectsPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/store-prospects/"));
-  assert.equal(res.status, 200);
-  const page = await res.text();
-  for (const id of ["view-journey", "h-journey", "jr-root", "jr-live"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  assert.match(page, new RegExp(`<h1[^>]*id="h-journey"[^>]*>${STORE_PROSPECTS_LABEL}</h1>`));
-  assert.match(page, /<div class="jr-root" id="jr-root" data-store-name="[^"]*"/);
-  assert.match(page, new RegExp(`<title>${STORE_PROSPECTS_LABEL} \\|`));
-  const scripts = [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
-  assert.deepEqual(scripts.filter((s) => PROSPECTS_SCRIPTS.includes(s)), PROSPECTS_SCRIPTS);
-  for (const css of PROSPECTS_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));
-  assert.ok(page.indexOf("pack-sms-base.css") < page.indexOf("pack-store-prospects.css"));
-  assert.doesNotMatch(page, /<script>[^<]/);
-  assert.doesNotMatch(page, /store-pack-orders\.js/); // this page loads nothing of the Orders screens
-  assert.match(page, /<a [^>]*href="\/dashboard\/partnership\/"[^>]*aria-current="page"/);
-  // the Partnership tab strip: the member's own tabs link to the hub, "Store Prospect List" is the current tab
-  const strip = page.match(/<div class="sec-tabs" aria-label="Partnership sections">([^]*?)<\/div>/)?.[1] ?? "";
-  for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(strip, new RegExp(`<a class="sec-tab" href="/dashboard/partnership/#${key}">`), key);
-  assert.match(strip, new RegExp(`<a class="sec-tab active" href="${STORE_PROSPECTS_PATH}" aria-current="page">${STORE_PROSPECTS_LABEL}</a>`));
-  assert.equal((strip.match(/aria-current="page"/g) ?? []).length, 1);
-  // the one shared strip: Store Contacts and Store Inbox are plain links here, in the same order as on their own pages
-  assert.match(strip, /<a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/">Store Contacts<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/">Store Inbox<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-sms\/">Store SMS<\/a><a class="sec-tab active"/);
-  assert.match(page, /pack-partnership\.css\?v=[0-9a-f]{8}/);
-  assert.ok(page.indexOf("pack-partnership.css") < page.indexOf("pack-store-prospects.css"));
-});
-
-test("the page is the neutral 404 for a member who is not the owner, and for an owner whose ping is not ok; signed out goes home", async () => {
-  const plain = fake({ "member/me": [PLAIN] });
-  assert.equal((await storeProspectsPage(dashOf(plain, "http://www.santetest.com/dashboard/partnership/store-prospects/"))).status, 404);
-  assert.equal(plain.calls.filter((c) => c.path.startsWith("member/owner")).length, 0);
-  const noPing = fake({ "member/me": [OWNER], "member/owner/ping": [NOT_FOUND] });
-  assert.equal((await storeProspectsPage(dashOf(noPing, "http://www.santetest.com/dashboard/partnership/store-prospects/"))).status, 404);
-  const out = fake({ "member/me": [{ status: 401, body: { error: { code: "unauthorized", message: "no" } } }] });
-  const res = await storeProspectsPage(dashOf(out, "http://www.santetest.com/dashboard/partnership/store-prospects/"));
-  assert.ok([302, 303, 307].includes(res.status));
-});
-
-const tabs = (owner?: boolean) => partnershipContent({
-  hub: EMPTY_HUB, rank: null, academy: { state: "ok", courses: [] },
-  media: { state: "ok", total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] },
+const input = (owner?: boolean) => ({
+  hub: EMPTY_HUB, rank: null, academy: { state: "ok" as const, courses: [] },
+  media: { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] },
   sms: false, ...(owner === undefined ? {} : { owner }),
-}).value;
+});
 
-test("Partnership: the Store Prospect List tab is a link for the owner only; the member's own Prospects and Media Library tabs are unchanged", () => {
-  const owner = tabs(true);
-  assert.match(owner, new RegExp(`<a class="sec-tab sec-tab-link" href="${STORE_PROSPECTS_PATH}" data-phq="store-prospects-tab">[^]*?${STORE_PROSPECTS_LABEL}</a>`));
+test("the owner's Prospects body: the dash's ids and the store name inside the Partnership card, no banner of its own; the styles and scripts are the ported ones in order", () => {
+  const screen = storeProspectsScreen("My <Store>").value;
+  for (const id of ["view-journey", "h-journey", "jr-root", "jr-live"]) assert.match(screen, new RegExp(`id="${id}"`), id);
+  assert.match(screen, /<div class="jr-root" id="jr-root" data-store-name="My &lt;Store&gt;"/);
+  assert.match(screen, /<h1[^>]*id="h-journey"[^>]*>Prospects<\/h1>/);
+  assert.deepEqual(PROSPECTS_SCRIPTS, ["js/owner-dash.js", "js/store-prospects.js", "js/store-prospects-boot.js"]);
+  assert.ok(PROSPECTS_STYLES.indexOf("css/pack-sms-base.css") < PROSPECTS_STYLES.indexOf("css/pack-store-prospects.css"));
+  const page = partnershipContent({ ...input(true), ownerProspects: storeProspectsScreen("Store") }).value;
+  assert.match(page, /id="phq-sec-prospects"[^]*?id="jr-root"/);
+  assert.doesNotMatch(page, /data-phq-body="prospects"/); // the store-wide list replaces the member's own table
+  assert.equal((page.match(/>Prospects</g) ?? []).length >= 2, true);
+});
+
+test("one Prospects menu: no Store Prospect List item for anyone, no count on Prospects for the owner's store-wide list; a member sees their own count", () => {
+  for (const html of [partnershipContent(input(true)).value, partnershipContent({ ...input(true), ownerProspects: storeProspectsScreen("S") }).value, partnershipContent(input(false)).value]) {
+    assert.doesNotMatch(html, /Store Prospect List|store-prospects-tab|store-prospects\//);
+  }
+  const own = partnershipContent(input(false)).value;
+  assert.match(own, /Prospects<\/span> <span class="sec-count tnum">0<\/span>/);
+  const store = partnershipContent({ ...input(true), ownerProspects: storeProspectsScreen("S") }).value;
+  assert.match(store, /data-phq-tab="prospects"[^>]*>[^]*?Prospects<\/span><\/button>/);
   assert.equal(STORE_PROSPECTS_PATH, "/dashboard/partnership/store-prospects/");
-  for (const plain of [tabs(false), tabs()]) {
-    assert.doesNotMatch(plain, /store-prospects/);
-    assert.doesNotMatch(plain, new RegExp(STORE_PROSPECTS_LABEL));
-  }
-  for (const html of [owner, tabs(false)]) {
-    assert.match(html, /data-phq-tab="prospects"[^>]*>[^]*?Prospects/);
-    assert.match(html, /data-phq-tab="media"[^>]*>[^]*?Media Library/);
-  }
-  // the owner's four links (Store Contacts, Store Inbox, Store SMS, Store Prospect List) are the only difference
-  const squash = (h: string) => h.replace(/\s+/g, " ");
-  const without = owner.replace(/<a class="sec-tab(?: sec-tab-link)?" href="\/dashboard\/partnership\/store-(?:prospects|contacts|inbox|sms)\/"[^]*?<\/a>/g, "");
-  assert.equal(squash(without), squash(tabs(false)));
 });
 
 test("the ported script and sheet: the shim only, the store's own Orders link, no native select, no inner HTML, every selector under .sms-app, focus never gold", () => {
@@ -159,8 +127,8 @@ test("the ported script and sheet: the shim only, the store's own Orders link, n
   assert.match(js, /var D = window\.NOOwner;/);
   assert.doesNotMatch(js, /NODash|apiBase|api\.negosyo|innerHTML|insertAdjacentHTML|document\.write|eval\(|<select|createElement\("select"\)|function probe|setNav\(/);
   assert.match(js, /\/pack\/journey\/prospects\//);
-  assert.match(js, /h\("h2", "jr-pr-title", "Store Prospect List"\)/); // the visible heading
-  assert.doesNotMatch(js, /"jr-pr-title", "Prospects"/);
+  assert.match(js, /h\("h2", "jr-pr-title jr-sr", "Store Prospect List"\)/); // the heading is the card head of the Partnership frame; no second banner
+  assert.doesNotMatch(js, /"jr-pr-title", "Prospects"|jr-pr-head|jr-pr-lead/);
   assert.match(js, /"\/dashboard\/store-orders\/\?order=" \+ encodeURIComponent\(id\)/);
   assert.doesNotMatch(js, /"\/orders\/\?order="/);
   assert.match(readFileSync(path.join(PUBLIC, "js", "store-prospects-boot.js"), "utf8"), /NOStoreProspects[^]*show\(\)/);
@@ -168,17 +136,53 @@ test("the ported script and sheet: the shim only, the store's own Orders link, n
   for (const rule of css.replace(/\/\*[^]*?\*\//g, "").split("}")) {
     const sel = rule.split("{")[0].trim().replace(/^@media[^{]*$/, "");
     if (!sel || sel.startsWith("@media")) continue;
-    for (const one of sel.split(",")) assert.match(one.trim().replace(/^@media[^{]*\{\s*/, ""), /^\.sms-app /, one);
+    for (const one of sel.split(",")) assert.match(one.trim().replace(/^@media[^{]*\{\s*/, ""), /^(\.sms-app |\.phq \.fn-head )/, one); // the card head is outside .sms-app: its search field styles itself
   }
   for (const line of css.split("\n")) if (/focus/.test(line)) assert.doesNotMatch(line, /gold/, line);
 });
 
-test("the one shared strip: Store Contacts, Store Inbox and Store Prospect List each show all three owner tabs, with only their own page current", () => {
-  const pages: [string, string][] = [["/dashboard/partnership/store-contacts/", storeContactsContent().value], ["/dashboard/partnership/store-inbox/", storeInboxContent().value], [STORE_PROSPECTS_PATH, storeProspectsContent("Store").value]];
-  for (const [current, page] of pages) {
-    const strip = page.match(/<div class="sec-tabs" aria-label="Partnership sections">([^]*?)<\/div>/)?.[1] ?? "";
-    for (const [href] of pages) assert.match(strip, new RegExp(`href="${href}"`), href);
-    assert.equal((strip.match(/aria-current="page"/g) ?? []).length, 1);
-    assert.match(strip, new RegExp(`class="sec-tab active" href="${current}" aria-current="page"`));
-  }
+test("FIX-2: SMS, Email and Receipt open the right-side drawer (no popup); the search moves into the card head; the filters are pills", () => {
+  const js = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
+  assert.match(js, /drawer\("sms", r, b\)/);
+  assert.match(js, /drawer\("email", r, b\)/);
+  assert.match(js, /drawer\("order", r, b\)/);
+  assert.doesNotMatch(js, /messagePopup|orderPopup|jr-overlay|jr-dialog/);
+  assert.match(js, /\/inquiries\/conversations\/" \+ encodeURIComponent\(thread\.ref\) \+ "\/reply\/"/); // the inbox's own reply route, no new one
+  assert.match(js, /function searchToHead\(\)/);
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
+  assert.match(css, /\.jr-dw \{ position: fixed; top: 0; right: 0; bottom: 0;/);
+  assert.match(css, /\.jr-pr-chip \{[^}]*border-radius: 999px/);
+});
+
+
+test("FIX-2 round 2: a text reply is 160 characters like the owner Inbox (counter 0 / 160), the other channels keep 900", () => {
+  const js = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
+  assert.match(js, /var SMS_MAX = 160, MSG_MAX = 900;/);
+  assert.match(js, /MAXL = sms \? SMS_MAX : MSG_MAX/);
+  assert.match(js, /"0 \/ " \+ MAXL/);
+  assert.match(js, /maxlength: String\(MAXL\)/);
+  assert.match(js, /n \+ " \/ " \+ MAXL/);
+  assert.doesNotMatch(js, /"0 \/ 900"|" \/ 900"|maxlength: "900"/);
+});
+
+test("FIX-2 round 2: the Action column keeps three fixed slots (SMS, Email, Receipt) so the icons line up", () => {
+  const js = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
+  assert.match(js, /function slot\(btn\)/);
+  assert.match(js, /jr-act-slot/);
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
+  assert.match(css, /\.jr-act-slot \{[^}]*width: 44px/);
+  assert.match(css, /\.jr-act-slot\.is-empty \{ display: none; \}/);
+});
+
+test("FIX-3: video progress is never blanked (no data is 0%), the Action head is centred, the drawer has SMS / Email / Receipt switches that are disabled when unusable", () => {
+  const src = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
+  assert.doesNotMatch(src, /function videoBar[^]*?"–"/);
+  assert.match(src, /isFinite\(v\) \? Math\.floor\(v\) : 0/);
+  assert.match(src, /jr-pr-th-act/);
+  for (const k of ["sms", "email", "order"]) assert.match(src, new RegExp(`\\["${k}", "(SMS|Email|Receipt)"`));
+  assert.match(src, /setAttribute\("aria-disabled", "true"\)/);
+  assert.match(src, /SMS_MAX = 160, MSG_MAX = 900/);
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
+  assert.match(css, /th\.jr-pr-th-act \{[^}]*text-align: center/);
+  assert.match(css, /\.jr-dw-sw\[aria-disabled="true"\]/);
 });

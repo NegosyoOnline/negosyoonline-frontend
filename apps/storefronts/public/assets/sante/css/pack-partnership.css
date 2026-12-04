@@ -5,7 +5,8 @@
 .phq .tnum { font-variant-numeric: tabular-nums; }
 .phq .muted { color: var(--mut); }
 .phq button, .phq input { font-family: inherit; }
-.phq button:focus-visible, .phq a:focus-visible, .phq input:focus-visible { outline: 2px solid #6C8CFF; outline-offset: 2px; }
+.phq button:focus-visible, .phq a:focus-visible, .phq input:is([type=checkbox], [type=radio]):focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq input:not([type=checkbox], [type=radio]):focus-visible { outline: none; }
 .phq .phq-sec[hidden] { display: none; }
 .phq .phq-sec:not([hidden]) { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .phq-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-width: 0; box-shadow: 0 1px 2px rgba(3,87,45,.05); }
@@ -31,29 +32,38 @@
 .phq .rank-div { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 28px 0 20px; }
 .phq .rank-div::before, .phq .rank-div::after { content: ""; flex: 0 1 110px; min-width: 24px; height: 1px; background: rgba(255,255,255,.25); }
 .phq .rank-div span { color: var(--gl); font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
-.phq .rank-rail { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+/* Rank Milestones: the connector line between the dots is ported from TWCinc app/static/dashboard/subscriber/css/partnership.css (.rr-step::before, the "rank rail"), with the template
+   /Users/edgeronilla/Dev/twcinc/app/partnership/templates/partnership/partials/_rank_hero.html. Eight milestones in one row; on a phone the row wraps into two rows of four and the line runs per row. */
+.phq .rank-rail { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 14px 0; }
 .phq .rr-step { padding: 0 2px; position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.phq .rr-step::before { content: ""; position: absolute; top: 13px; right: 50%; width: 100%; height: 3px; border-radius: 2px; background: rgba(255,255,255,.2); }
+.phq .rr-step:first-child::before { display: none; }
+.phq .rr-step.done + .rr-step.done::before, .phq .rr-step.done + .rr-step.current::before { background: var(--gl); }
 .phq .rr-dot { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; background: #1F6F45; color: #D6EBDD; border: 2px solid rgba(255,255,255,.25); }
 .phq .rr-step.done .rr-dot { background: var(--gl); color: var(--g); border-color: var(--gl); }
 .phq .rr-step.current .rr-dot { background: #fff; color: var(--g); border-color: #fff; box-shadow: 0 0 0 4px rgba(140,198,63,.4); }
 .phq .rr-lbl { font-size: 13px; color: #B9D8C3; font-weight: 700; text-align: center; line-height: 1.25; overflow-wrap: anywhere; }
 .phq .rr-you { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gl); min-height: 14px; }
-.phq .rr-step.future .rr-dot { opacity: .6; }
+.phq .rr-step.future .rr-dot { background: #1B5F3B; color: #9CC4AB; }
 .phq .rr-step.future .rr-lbl { opacity: .75; }
-.phq .rr-step.current .rr-dot { width: 34px; height: 34px; }
-@media (max-width: 767px) { .phq .rank-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 6px; } .phq .rank-hero { padding: 18px 12px; } .phq .rank-name { font-size: 24px; } .phq .rank-id { gap: 14px; } .phq .rank-badge { width: 60px; height: 60px; } }
+@media (max-width: 767px) { .phq .rank-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 0; } .phq .rr-step:nth-child(4n+1)::before { display: none; } .phq .rank-hero { padding: 18px 12px; } .phq .rank-name { font-size: 24px; } .phq .rank-id { gap: 14px; } .phq .rank-badge { width: 60px; height: 60px; } }
 .phq .rr-step.current .rr-lbl, .phq .rr-step.done .rr-lbl { color: #fff; }
 
-/* tabs */
-.phq .sec-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-.phq .sec-tabs::-webkit-scrollbar { display: none; }
-.phq .sec-tab { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; background: none; border: 0; border-bottom: 3px solid transparent; padding: 11px 12px; min-height: 44px; font-size: 15px; font-weight: 700; color: var(--mut); cursor: pointer; text-decoration: none; white-space: nowrap; }
-.phq .sec-tab svg { opacity: .75; }
-.phq .sec-tab:hover { color: var(--g); }
-.phq .sec-tab.active { color: var(--g); border-bottom-color: var(--g2); }
+/* two columns (ClickUp z8uq9mpxgr, PARTNER-UI-UPDATE-1): column 1 is the vertical menu, column 2 the body. Every Partnership page (Prospects, My Team, Academy, Media Library, Settings and the owner's four store screens) draws this frame. */
+.phq .phq-cols { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 18px; align-items: start; min-width: 0; }
+.phq .phq-body { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.phq .sec-tabs { display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px; box-shadow: 0 1px 2px rgba(3,87,45,.05); min-width: 0; }
+.phq .sec-tab { box-sizing: border-box; display: flex; align-items: center; gap: 9px; width: 100%; background: none; border: 0; border-left: 3px solid transparent; border-radius: 8px; padding: 10px 12px; min-height: 44px; font-size: 15px; font-weight: 700; color: var(--mut); cursor: pointer; text-decoration: none; text-align: left; min-width: 0; }
+.phq .sec-tab svg { opacity: .75; flex: 0 0 auto; }
+.phq .sec-lbl { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.phq .sec-tab:hover { color: var(--g); background: var(--ice); }
+.phq .sec-tab.active { color: var(--g); background: var(--tint); border-left-color: var(--g2); }
 .phq .sec-tab.active svg { color: var(--g2); opacity: 1; }
-.phq .sec-count { background: var(--tint); color: var(--g); font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 8px; }
-.phq .sec-tab-link { margin-left: auto; color: var(--g2); }
+.phq .sec-count { margin-left: auto; flex: 0 0 auto; background: var(--tint); color: var(--g); font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 8px; }
+.phq .sec-tab.active .sec-count { background: #fff; }
+.phq .sec-sep { display: block; height: 1px; background: var(--line); margin: 6px 4px; }
+.phq .phq-store { padding-bottom: 18px; }
+.phq .phq-store > .sms-app { min-width: 0; }
 
 /* card head, toolbar, chips, table */
 .phq .fn-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -16px -18px 12px; padding: 12px 18px; background: var(--g); border-radius: 13px 13px 0 0; flex-wrap: wrap; }
@@ -65,16 +75,16 @@
 .phq .tbl-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .phq .tbl-search { margin-left: auto; display: flex; align-items: center; gap: 8px; background: var(--ice); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; min-height: 44px; min-width: 0; flex: 0 1 260px; color: var(--mut); }
 .phq .tbl-search input { min-height: 44px; flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font: inherit; font-size: 15px; color: inherit; }
-.phq .tbl-search:focus-within { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq .tbl-search:focus-within { box-shadow: none; outline: none; }
 .phq .tbl-search input:focus-visible { outline: none; }
 @media (max-width: 560px) { .phq .tbl-search { margin-left: 0; flex-basis: 100%; } }
 .phq .chipscroll { min-width: 0; margin-bottom: 12px; }
 .phq .chipseg { display: flex; gap: 4px; background: var(--ice); border: 1px solid var(--line); border-radius: 10px; padding: 3px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
 .phq .chipseg::-webkit-scrollbar { display: none; }
-.phq .chip { flex: 0 0 auto; appearance: none; border: 0; background: transparent; color: var(--mut); font-size: 14px; font-weight: 700; padding: 8px 12px; min-height: 36px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
-.phq .chip:hover { color: var(--g); }
-.phq .chip.on { background: var(--g); color: #fff; }
-.phq .chip:focus-visible { outline: 2px solid #6C8CFF; outline-offset: 1px; }
+.phq .chipseg .chip { flex: 0 0 auto; appearance: none; border: 0; background: transparent; color: var(--mut); font-size: 14px; font-weight: 700; padding: 8px 12px; min-height: 36px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.phq .chipseg .chip:hover { color: var(--g); }
+.phq .chipseg .chip.on { background: var(--g); color: #fff; }
+.phq .chipseg .chip:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 1px; }
 .phq .tbl-wrap { overflow-x: auto; max-width: 100%; }
 .phq table.tbl { width: 100%; border-collapse: collapse; min-width: 640px; }
 .phq .tbl th { text-align: left; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); padding: 9px 10px; border-bottom: 1px solid var(--line); }
@@ -157,8 +167,10 @@ html[data-theme="dark"] .phq .rank-div span, html[data-theme="dark"] .phq .ref-l
 html[data-theme="dark"] .phq .rr-step.done .rr-dot { background: #8CC63F; color: #0F3D24; }
 html[data-theme="dark"] .phq .rr-step.current .rr-dot { color: #0F3D24; }
 html[data-theme="dark"] .phq .fn-head { background: #0F3D24; }
-html[data-theme="dark"] .phq .chip.on { background: #2E7D4F; color: #fff; }
-html[data-theme="dark"] .phq .sec-tab.active { color: #E6EDE9; border-bottom-color: #5BBE82; }
+html[data-theme="dark"] .phq .chipseg .chip.on { background: #2E7D4F; color: #fff; }
+html[data-theme="dark"] .phq .sec-tabs { background: #17201B; border-color: #2C3A33; box-shadow: none; }
+html[data-theme="dark"] .phq .sec-tab.active { color: #E6EDE9; border-left-color: #5BBE82; }
+html[data-theme="dark"] .phq .sec-tab.active .sec-count { background: #17201B; }
 html[data-theme="dark"] .phq .sec-count { background: #22302A; color: #CFE9D8; }
 html[data-theme="dark"] .phq .acad-ring::before { background: #17201B; }
 html[data-theme="dark"] .phq .acad-cta, html[data-theme="dark"] .phq .phq-btn { background: #2E7D4F; }
@@ -171,15 +183,19 @@ html[data-theme="dark"] .phq .b-member { background: #12301E; color: #8FE0AE; bo
 html[data-theme="dark"] .phq .b-landing { color: #CFE9D8; border-color: #5BBE82; }
 html[data-theme="dark"] .phq-toast { background: #2E7D4F; }
 
-/* phone: ONE horizontally scrolling row of tabs (like the dash Settings menu), no visible scrollbar, a fade at the edge that still has more (js/pack-partnership.js sets .more-r / .more-l), every target 44 px or more */
+/* tablet and phone: the menu sits above the body as a compact list (two columns of 44 px items), nothing scrolls sideways */
+@media (max-width: 899px) {
+  .phq .phq-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .phq .sec-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 6px; }
+  .phq .sec-tab { padding: 8px 6px; font-size: 13px; gap: 5px; min-height: 48px; border-left-width: 2px; }
+  .phq .sec-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phq .sec-count { padding: 2px 6px; font-size: 11.5px; }
+  .phq .sec-sep { grid-column: 1 / -1; margin: 2px 4px; }
+}
+@media (max-width: 339px) { .phq .sec-tabs { grid-template-columns: minmax(0, 1fr); } }
+.phq .phq-body { scroll-margin-top: 72px; }
 @media (max-width: 767px) {
-  .phq .sec-tabs { flex-wrap: nowrap; overflow-x: auto; gap: 2px; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
-  .phq .sec-tabs.more-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
-  .phq .sec-tabs.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
-  .phq .sec-tabs.more-l:not(.more-r) { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
-  .phq .sec-tab { padding: 8px 12px; font-size: 14px; gap: 6px; min-height: 48px; scroll-snap-align: center; }
-  .phq .sec-tab-link { margin-left: 0; }
-  .phq .chip { min-height: 44px; }
+  .phq .chipseg .chip { min-height: 44px; }
   .phq .ref-copy { min-height: 44px; }
   .phq .tbl-search { min-height: 44px; }
   .phq .phq-btn, .phq .acad-cta { width: 100%; }
@@ -197,3 +213,75 @@ html[data-theme="dark"] .phq-toast { background: #2E7D4F; }
   .phq .who-n { white-space: normal; overflow-wrap: anywhere; }
   .phq .wbar { min-width: 0; }
 }
+
+/* the owner's store screens (Store Contacts, Store Inbox, Store SMS, Store Prospect List) take the Partnership look: the ported dash screens keep their ids and layout, but their colour tokens
+   are the Partnership greens, their cards and buttons the Partnership radius, and the focus the light blue (#6C8CFF), never gold. Scoped under .phq so the dash look elsewhere is unchanged. */
+.phq .sms-app {
+  --bg: transparent; --card: #fff; --card-line: #D9E3DD; --card-shadow: none; --text: #1B2B22; --text-2: #5B6B63; --meta: #5B6B63; --link: #007A3D; --link-hover: #03572d; --ov-gold: #8CC63F; --ring: var(--pk-focus, #03572d);
+  --ghost-text: #03572d; --ghost-line: #9DB5A6; --ghost-bg: #fff; --ghost-hover: #E7F1EA; --switch-bg: #fff; --switch-line: #C7D6CC; --switch-text: #5B6B63; --switch-text-hover: #03572d;
+  --tile: #E7F1EA; --tile-ink: #03572d; --banner: #F4F8F5; --banner-line: #D9E3DD; --banner-text: #3C4C44; --skeleton: #E4EDE7; --focus: var(--pk-focus, #03572d); --cat: #03572d;
+  --chip-ok-bg: #EAF7EE; --chip-ok: #1f7a3d; --chip-info-bg: #E7F1EA; --chip-info: #03572d; --chip-neutral-bg: #F4F8F5; --chip-neutral: #3C4C44;
+  --primary: #007A3D; --primary-hover: #03572d; --bl-meter-fill: #007A3D; --bl-th-line: #D9E3DD; --bl-row-line: #E7F1EA; --bl-empty-line: #C7D6CC; --bl-brand-bg: #E7F1EA; --bl-brand-text: #03572d;
+  --bl-select-bg: #fff; --bl-select-line: #C7D6CC; --bl-select-text: #1B2B22; --bl-receipt-a: #F4F8F5; --bl-receipt-b: #E7F1EA; --bl-receipt-line: #C7D6CC;
+  min-width: 0; font-family: inherit;
+}
+html[data-theme="dark"] .phq .sms-app {
+  --card: #17201B; --card-line: #2C3A33; --text: #E6EDE9; --text-2: #A9B8B0; --meta: #A9B8B0; --link: #7FD6A0; --link-hover: #A5DA66; --focus: var(--pk-focus, #8BE0B8);
+  --ghost-text: #E6EDE9; --ghost-line: #4B5E54; --ghost-bg: transparent; --ghost-hover: #22302A; --switch-bg: #17201B; --switch-line: #3A4A41; --switch-text: #A9B8B0; --switch-text-hover: #E6EDE9;
+  --tile: #22302A; --tile-ink: #CFE9D8; --banner: #121B17; --banner-line: #2C3A33; --banner-text: #CFE9D8; --skeleton: #22302A; --cat: #7FD6A0;
+  --chip-ok-bg: #12301E; --chip-ok: #8FE0AE; --chip-info-bg: #22302A; --chip-info: #CFE9D8; --chip-neutral-bg: #22302A; --chip-neutral: #CFE9D8;
+  --primary: #2E7D4F; --primary-hover: #3A9460; --bl-meter-fill: #5BBE82; --bl-th-line: #2C3A33; --bl-row-line: #22302A; --bl-empty-line: #3A4A41; --bl-brand-bg: #22302A; --bl-brand-text: #CFE9D8;
+  --bl-select-bg: #17201B; --bl-select-line: #3A4A41; --bl-select-text: #E6EDE9; --bl-receipt-a: #121B17; --bl-receipt-b: #17201B; --bl-receipt-line: #2C3A33;
+}
+.phq .sms-app :focus-visible:not(textarea, select, input:not([type=checkbox], [type=radio], [type=file])) { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+/* --link is the Partnership green here (links, active items, icons, tints); the light blue is only the keyboard focus ring. These focus rules are the store sheets' own, with --link read as #6C8CFF. */
+.phq .sms-app :focus-visible:not(textarea, select, input:not([type=checkbox], [type=radio], [type=file])) { outline: 2px solid var(--pk-focus,#03572d); }
+.phq .sms-app #view-inbox .ib-tabs button:focus-visible { outline: 2px solid var(--pk-focus,#03572d); }
+.phq #view-inbox .ib-item:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: -2px; }
+.phq #view-inbox .ib-item.is-sel:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: -2px; }
+.phq #view-inbox .ib-ibtn:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq #view-inbox .ib-reply:focus-within { box-shadow: none; outline: none; }
+.phq .sms-app .ib-combo-box:focus-within { box-shadow: none; outline: none; }
+.phq #view-inbox .ib-fbtn:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq #view-inbox .ib-qs:focus-within { box-shadow: none; outline: none; }
+.phq #view-inbox .ib-sclear:focus-visible { outline: 2px solid var(--pk-focus,#03572d); }
+.phq #view-inbox .cm-pl:focus-visible { outline: 2px solid var(--pk-focus,#03572d); }
+.phq #view-inbox .cm-st:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq #view-inbox .ib-sms-new .pm-input.ib-input:focus, .phq #view-inbox .ib-sms-new .pm-input.ib-input:focus-visible { box-shadow: none; outline: none; }
+.phq #view-inbox .ib-bk-tick input:focus-visible { outline: 2px solid var(--pk-focus,#03572d); }
+.phq #view-inbox .ib-bk-pchip-x:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq #view-inbox .ib-bk-form .pm-input.ib-ta:focus, .phq #view-inbox .ib-bk-form .pm-input.ib-ta:focus-visible { box-shadow: none; outline: none; }
+.phq #view-inbox .ib-sms-new .pm-input.ib-ta:focus, .phq #view-inbox .ib-sms-new .pm-input.ib-ta:focus-visible { box-shadow: none; outline: none; }
+.phq #view-inbox .ib-bk-dlg .no-btn:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq #view-inbox .ib-fn:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq #view-inbox .ib-bk-cont:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq .sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible { outline: 2px solid var(--pk-focus,#03572d); }
+.phq :is(#view-contacts, #ct-dialog-slot) .ct-input:focus, .phq :is(#view-contacts, #ct-dialog-slot) .ct-input:focus-visible { box-shadow: none; outline: none; }
+.phq :is(#view-contacts, #ct-dialog-slot) .ct-file:focus-visible + .ct-filebtn { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq :is(#view-contacts, #ct-dialog-slot) .no-btn:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq :is(#view-contacts, #ct-dialog-slot) .ct-combo-box:focus-within { box-shadow: none; outline: none; }
+.phq :is(#view-contacts, #ct-dialog-slot) .ct-side-btn:focus-visible, .phq :is(#view-contacts, #ct-dialog-slot) .ct-row-btn:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: -2px; }
+.phq :is(#view-contacts, #ct-dialog-slot) .ct-sample:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq .ds-root .ds-tools:focus-within { box-shadow: none; outline: none; }
+.phq .ds-root .ds-chip:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq .ds-root .ds-combo-box:focus-within { box-shadow: none; outline: none; }
+.phq .ds-root .ds-act:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq .ds-root .ds-dlg-x:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq .ds-root .ds-input:focus, .phq .ds-root .ds-input:focus-visible { box-shadow: none; outline: none; }
+.phq .ds-root .ds-file:focus-visible + .ds-filebtn, .phq .ds-root #ds-file:focus-visible + .ds-filebtn { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq .ds-root .ds-sample:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq .sms-app .jr-root .jr-pr-chip:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq .sms-app .jr-root .jr-act:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq .sms-app .jr-root .jr-dlg-x:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq .sms-app .jr-root .jr-dlg-msg:focus, .phq .sms-app .jr-root .jr-dlg-msg:focus-visible { box-shadow: none; outline: none; }
+/* Store Prospect List: no inner banner; the card sits flat in the Partnership card, the search at the right above the stage filter */
+.phq .sms-app .jr-root .jr-pr-card { margin: 0; border: 0; box-shadow: none; background: transparent; }
+.phq .sms-app .jr-root .jr-pr-main { padding: 0; }
+.phq .sms-app .no-btn { border-radius: 10px; font-weight: 800; }
+.phq .sms-app .dash-card, .phq .sms-app .jr-card { border-radius: 12px; }
+.phq .sms-app .no-btn-primary { color: #fff; }
+/* A lesson inside the Academy card (PARTNER-UI-UPDATE-1-FIX-3 H8): the hero and menu stay; the card body is the lesson. */
+.phq .phq-lesson-body { margin-top: 14px; min-width: 0; }
+.phq .phq-lesson-body .tr-page { padding-bottom: 0; }
+.phq .phq-lesson-body .tr-hero { margin-bottom: 18px; }
+.phq .phq-lesson-body .tr-plist { top: 72px; }

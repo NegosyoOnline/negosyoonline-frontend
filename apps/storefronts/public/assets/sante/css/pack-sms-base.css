@@ -2,10 +2,10 @@
    screens use (apps/dash dash.css: the colour tokens, .no-btn, .chip, .dash-card, the toast), scoped to .sms-app so nothing of the member page changes.
    Light is the default; the member dashboard's dark theme is html[data-theme="dark"] (pack-member-bar.js). */
 .sms-app {
-  --bg: #F7F8FC; --card: #FFFFFF; --card-line: #DFE4EF; --card-shadow: 0 1px 2px rgba(11,22,63,.05); --text: #0B163F; --text-2: #5A6479; --meta: #5A6479; --link: #173DB8; --link-hover: #0F2C8F; --ghost-text: #0B163F; --ghost-line: #7D879E; --ghost-bg: #FFFFFF; --ghost-hover: #EEF1F9; --switch-bg: #FFFFFF; --switch-line: #C5CDE0; --switch-text: #5A6479; --switch-text-hover: #0B163F; --tile: #E8EDFB; --tile-ink: #173DB8; --banner: #EEF2FD; --banner-line: #C5D1F5; --banner-text: #3A4560; --skeleton: #E4E8F2; --err-bg: #FDF0EE; --err-line: #E3A89D; --err-h: #A8321F; --err-text: #5A2A22; --focus: #173DB8; --cat: #173DB8; --chip-ok-bg: #E2F5EC; --chip-ok: #146B45; --chip-info-bg: #E8EDFB; --chip-info: #173DB8; --chip-neutral-bg: #EEF1F7; --chip-neutral: #3A4560;
+  --bg: #F7F8FC; --card: #FFFFFF; --card-line: #DFE4EF; --card-shadow: 0 1px 2px rgba(11,22,63,.05); --text: #0B163F; --text-2: #5A6479; --meta: #5A6479; --link: #173DB8; --link-hover: #0F2C8F; --ghost-text: #0B163F; --ghost-line: #7D879E; --ghost-bg: #FFFFFF; --ghost-hover: #EEF1F9; --switch-bg: #FFFFFF; --switch-line: #C5CDE0; --switch-text: #5A6479; --switch-text-hover: #0B163F; --tile: #E8EDFB; --tile-ink: #173DB8; --banner: #EEF2FD; --banner-line: #C5D1F5; --banner-text: #3A4560; --skeleton: #E4E8F2; --err-bg: #FDF0EE; --err-line: #E3A89D; --err-h: #A8321F; --err-text: #5A2A22; --focus: var(--pk-focus, #03572d); --cat: #173DB8; --chip-ok-bg: #E2F5EC; --chip-ok: #146B45; --chip-info-bg: #E8EDFB; --chip-info: #173DB8; --chip-neutral-bg: #EEF1F7; --chip-neutral: #3A4560;
   --bl-chip-warn-bg: #FBF1DC; --bl-chip-warn: #7A5A12; --bl-chip-danger-bg: #FCE8E4; --bl-chip-danger: #A8321F; --bl-chip-test-bg: #FBF1DC; --bl-chip-test: #7A5A12; --bl-chip-test-line: #C59A3B; --bl-danger-text: #A8321F; --bl-danger-line: #E6B3AA; --bl-danger-hover-bg: rgba(168,50,31,.08); --bl-danger-hover-text: #8A2514; --bl-tip-bg: #0E1530; --bl-tip-text: #F4F6FF; --bl-tip-line: #3A4A86; --bl-meter-track: #E3E8F3; --bl-meter-fill: #173DB8; --bl-meter-over: #C59A3B; --bl-th-line: #C9D1E3; --bl-row-line: #DCE2EE; --card-line: #C9D1E3; --bl-label-line: #7A5A12; --pu-red: #A8321F; --pu-red-text: #A8321F; --bl-note-bg: rgba(197,154,59,.14); --bl-note-line: #C59A3B; --bl-note-text: #7A5A12; --bl-attn-bg: #FCF8EC; --bl-attn-line: #E6D3A0; --bl-cancel-bg: #FFFFFF; --bl-cancel-line: #E6B3AA; --bl-cancel-text: #A8321F; --bl-empty-line: #C5CDE0; --bl-receipt-a: #EEF1F9; --bl-receipt-b: #E6EBF6; --bl-receipt-line: #C5CDE0; --bl-brand-bg: #E8EDFB; --bl-brand-text: #173DB8; --bl-select-bg: #FFFFFF; --bl-select-line: #C5CDE0; --bl-select-text: #0B163F;
   --primary: #173DB8; --primary-hover: #2A50D0;
-  --focus: #173DB8;
+  --focus: var(--pk-focus, #03572d);
   --link-hover: #0F2C8F;
   --ov-green: #1F8A5B; --ov-gold: #D9A21B;
   color: var(--text); font-size: 16px;
@@ -19,7 +19,7 @@ html[data-theme="dark"] .sms-app {
 }
 .sms-app [hidden] { display: none !important; }
 .sms-app h1, .sms-app h2 { color: var(--text); margin: 0; }
-.sms-app :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.sms-app :focus-visible:not(textarea, select, input:not([type=checkbox], [type=radio], [type=file])) { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .sms-app .bl-sr, .sms-app .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .sms-app .no-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 1px solid transparent; border-radius: 6px; font: inherit; font-size: 16px; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
 .sms-app .no-btn-primary { background: var(--primary); color: #fff; }

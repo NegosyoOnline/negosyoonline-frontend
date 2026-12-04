@@ -13,21 +13,18 @@
 .ac-av-wrap{position:relative;flex:none;width:88px;height:88px}
 .ac-av{width:88px;height:88px;border-radius:50%;overflow:hidden;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700}
 .ac-av img{display:block;width:100%;height:100%;object-fit:cover}
-.ac-cam{position:absolute;right:-6px;bottom:-6px;width:44px;height:44px;border-radius:50%;border:3px solid #fff;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
-.ac-cam:focus-visible{outline:3px solid #6C8CFF;outline-offset:2px}
 .ac-id{min-width:0}
 .ac-name{font-size:20px;line-height:1.25;margin:0 0 4px;overflow-wrap:anywhere}
 .ac-line{margin:0 0 4px;font-size:15px;overflow-wrap:anywhere}
 .ac-muted{color:var(--muted)}
 .ac-type{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:2px 12px;background:color-mix(in srgb,var(--accent) 14%,#fff);color:var(--accent)}
-.ac-rm{margin:4px 0 0}
-.ac-rm .link-btn{min-height:44px;font-size:14px}
 .ac-pct{margin:0 0 8px;color:var(--muted)}
 .ac-pct b{font-size:30px;color:var(--accent);line-height:1}
 .ac-bar{height:8px;border-radius:999px;background:#E3E9E5;overflow:hidden;margin:0 0 14px}
 .ac-bar span{display:block;height:100%;background:var(--accent);border-radius:999px}
-.ac-checks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:6px;font-size:14px}
-.ac-checks li{display:flex;gap:6px;align-items:center;color:var(--muted)}
+.ac-checks{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+.ac-checks li{display:flex;gap:5px;align-items:center;color:var(--muted);white-space:nowrap}
+.ac-checks small{font-size:11.5px}
 .ac-checks li:before{content:"";flex:none;width:16px;height:16px;border-radius:50%;border:2px solid #B9C3BE;box-sizing:border-box}
 .ac-checks li.on:before{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 5 5 9-10'/%3E%3C/svg%3E") center/70% no-repeat}
 .ac-checks b{color:var(--ink)}
@@ -48,7 +45,7 @@
 .ac-btn{flex:none;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(255,255,255,.85);background:transparent;color:#fff;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
 .ac-btn:hover{background:rgba(255,255,255,.16)}
 @media (max-width:519px){.ac-card-h{flex-wrap:wrap}.ac-card-t{flex:1 1 calc(100% - 48px)}.ac-card-h .ac-btn{margin-left:48px}}
-.ac-btn:focus-visible,.ac-link:focus-visible,.ac-x:focus-visible{outline:3px solid #6C8CFF;outline-offset:2px}
+.ac-btn:focus-visible,.ac-link:focus-visible,.ac-x:focus-visible{ outline:3px solid var(--pk-focus,#03572d); outline-offset:2px; }
 .ac-body{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin:0;padding:6px 16px 12px}
 .ac-kv{padding:10px 0;border-bottom:1px dashed var(--line);min-width:0}
 .ac-kv.wide{grid-column:1/-1}
@@ -84,9 +81,17 @@
 .ac-dob legend{font-weight:600;font-size:15px;padding:0;margin:0 0 6px}
 .ac-dob-row{display:grid;grid-template-columns:1.4fr 1fr 1.1fr;gap:8px}
 .ac-dob-row>*{min-width:0}
+.ac-pic{margin:14px 0 4px}
+.ac-pic-l{display:block;font-weight:600;font-size:15px;margin:0 0 8px}
+.ac-pic-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ac-av-sm{width:56px;height:56px;font-size:20px;flex:none}
+.ac-pic-btns{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ac-pic-up{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.ac-pic-rm{min-height:44px;font-size:14px}
+.ac-pic-hint{margin:6px 0 0}
 .ac-otp{margin:8px 0 12px;justify-content:center;display:flex;gap:8px}
 .ac-otp .otp-box{width:44px;height:52px;padding:0;text-align:center;font-size:20px;font-weight:800;border:1.5px solid #8A9791;border-radius:10px;background:#fff;color:var(--ink)}
-.ac-otp .otp-box:focus,.ac-otp .otp-box:focus-visible{outline:none;border-color:#6C8CFF;box-shadow:0 0 0 1px #6C8CFF}
+.ac-otp .otp-box:focus,.ac-otp .otp-box:focus-visible{ outline:none; }
 .ac-otp .otp-box.is-invalid{border-color:var(--err)}
 .ac-resend{margin:0;padding:0 0 6px;text-align:center;font-size:15px}
 .ac-resend .link-btn{min-height:44px}
@@ -102,7 +107,7 @@
 .ac-set{border:0;margin:0;padding:0;min-width:0}
 .ac-set legend{font-weight:600;font-size:15px;padding:0;margin:0 0 8px}
 .ac-combo{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"lbl lbl lbl" "inp div btn";align-items:center;border:1.5px solid #8A9791;border-radius:10px;background:#fff;padding:0 4px 0 0;column-gap:0}
-.ac-combo:focus-within{border-color:#6C8CFF;box-shadow:0 0 0 1px #6C8CFF}
+.ac-combo:focus-within{ outline: none; }
 .ac-combo label{grid-area:lbl;font-size:12px;color:var(--muted);padding:6px 12px 0}
 .ac-combo .inp{grid-area:inp;border:0;box-shadow:none;background:transparent;min-height:44px;padding:0 12px;min-width:0}
 .ac-combo .inp:focus,.ac-combo .inp:focus-visible{outline:none;border:0;box-shadow:none}
@@ -110,7 +115,7 @@
 .ac-combo-div{grid-area:div;width:1px;height:26px;background:var(--line)}
 .ac-combo-btn{grid-area:btn;min-height:44px;padding:0 14px;border:0;background:none;font:inherit;font-weight:700;color:var(--accent);cursor:pointer;border-radius:8px}
 .ac-combo-btn:hover{text-decoration:underline}
-.ac-combo-btn:focus-visible{outline:3px solid #6C8CFF;outline-offset:-2px}
+.ac-combo-btn:focus-visible{ outline:3px solid var(--pk-focus,#03572d); outline-offset:-2px; }
 .ac-accept{margin:0;flex:none}
 .ac-accept .btn.sm{min-height:44px}
 .ac-lg-err{margin:8px 16px 0}
@@ -124,7 +129,6 @@
 [data-ac-busy][aria-busy="true"]{opacity:.7;pointer-events:none}
 @media (max-width:419px){.ac-body{grid-template-columns:1fr}}
 @media (min-width:820px){
-.ac-checks{grid-template-columns:1fr 1fr}
 .ac-grid{grid-template-columns:1fr 1fr;align-items:stretch}
 }
 @media (min-width:1024px){
@@ -142,10 +146,26 @@ html[data-theme="dark"] .ac-lg{background:#0f1512}
 html[data-theme="dark"] .ac-lg-rev{background:#17201B;border-color:#2C3A33}
 html[data-theme="dark"] .ac-status.done{background:#17201B}
 html[data-theme="dark"] .ac-status.todo{background:#2A2514}
-html[data-theme="dark"] .ac-cam{border-color:#17201B}
 html[data-theme="dark"] .ac-bar{background:#2C3A33}
 html[data-theme="dark"] .ac-type{background:#1F3A2D;color:#8BE0B8}
 html[data-theme="dark"] .ac-link,html[data-theme="dark"] .ac-lg .lnk{color:#8BE0B8}
 html[data-theme="dark"] .ac-combo{background:#0f1512;border-color:#3A4A42}
 html[data-theme="dark"] .ac-combo-btn{color:#8BE0B8}
 html[data-theme="dark"] .ac-otp .otp-box{background:#0f1512;color:#E6EDE9;border-color:#3A4A42}
+/* K1: the three setup checks stay on one line on phones (375px and down to 360px), at least 6px apart. */
+@media (max-width:480px){.ac-checks{flex-wrap:nowrap;gap:0 7px;font-size:11.5px;justify-content:flex-start}.ac-checks li{gap:2px;min-width:0}.ac-checks li:before{width:9px;height:9px;border-width:1.5px}.ac-checks small{font-size:9px}}
+@media (max-width:370px){.ac-checks{font-size:11px;gap:0 6px}.ac-checks small{font-size:8.5px}}
+
+/* Santé referral code row inside Profile Details (SANTE-REF-PER-MEMBER) */
+#sante-ref{scroll-margin-top:84px;grid-column:1/-1}
+.ac-ref-line{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.ac-ref-line[hidden],.ac-ref-form[hidden]{display:none}
+.ac-ref-val{min-width:0;overflow-wrap:anywhere;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ac-ref-form{padding:6px 0 2px;display:flex;flex-direction:column;gap:8px;min-width:0;font-weight:400}
+.ac-ref-form .inp{width:100%;box-sizing:border-box;min-height:48px;font-size:16px}
+.ac-ref-btns{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ac-ref-btns .btn.sm{min-height:44px}
+.ac-ref-msg{margin:0;font-size:14px;color:var(--accent);overflow-wrap:anywhere}
+.ac-ref-msg.bad{color:var(--err);font-weight:700}
+.ac-ref-help{margin:4px 0 0;font-size:13.5px;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
+.ac-ref-btns .btn[aria-busy="true"]{opacity:.7;pointer-events:none}

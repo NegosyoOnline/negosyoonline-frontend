@@ -102,7 +102,7 @@ test("anything else is not on the allow-list: exact routes only (other methods, 
     ["GET", `${B}/batches/${ID}/stop`], ["GET", `${B}/batches/${ID}/continue`], ["GET", `${B}/scheduled/${SC}/cancel`], ["PATCH", `${B}/scheduled/${SC}/cancel`],
     // other routes of the same area
     ["POST", `${B}/batches/${ID}/delete`], ["POST", `${B}/batches/${ID}/stop/x`], ["POST", `${B}/scheduled/${SC}/stop`], ["GET", `${B}/batches/${ID}/recipients`], ["GET", `${B}`], ["GET", `${B}/x`],
-    ["GET", "inquiries/sms/status"], ["POST", "inquiries/sms/compose"], ["GET", "inquiries/sms"], ["GET", "inquiries/sms/bulk"], ["GET", "members"], ["GET", "inquiries/sms/conversations"],
+    ["POST", "inquiries/sms/status"], ["GET", "inquiries/sms/compose"], ["PATCH", "inquiries/sms/compose"], ["GET", "inquiries/sms"], ["GET", "inquiries/sms/bulk"], ["POST", "members"], ["GET", "members/m_1"], ["GET", "inquiries/sms/conversations"], ["POST", "sms-gateway"], ["GET", "sms-gateway/register"], ["PATCH", "sms-gateway/rotate"], ["GET", "sms-gateway/disable"], ["POST", "sms-gateway/x"], ["POST", "account/step-up"], ["GET", "account"],
     // odd ids
     ["GET", `${B}/batches/a.b`], ["GET", `${B}/batches/a:b`], ["GET", `${B}/batches/a b`], ["GET", `${B}/batches/..`], ["GET", `${B}/batches/` + "w".repeat(65)], ["POST", `${B}/batches/${"w".repeat(65)}/stop`],
     ["GET", `${B}/scheduled/a%2Fb`], ["PATCH", `${B}/scheduled/..`],
@@ -141,7 +141,7 @@ test("the non-owner answer is the one neutral 404; a call off the list never rea
   const res = await api(`${B}/status`)(f);
   assert.equal(res.status, 404);
   assert.deepEqual(await res.json(), { error: { code: "not_found", message: "Not found." } });
-  for (const p of [`${B}/batches/create`, `${B}/scheduled/${SC}/update`, "inquiries/sms/compose"]) assert.equal((await api(p, { method: "POST", body: "{}" })(f)).status, 404);
+  for (const p of [`${B}/batches/create`, `${B}/scheduled/${SC}/update`, "inquiries/sms/gateway"]) assert.equal((await api(p, { method: "POST", body: "{}" })(f)).status, 404);
   assert.equal(f.calls.length, 1);
   assert.equal((await api(`${B}/status`, {}, "")(f)).status, 401);
   assert.equal((await api(`${B}/status`)(f)).status, 503);
@@ -150,39 +150,32 @@ test("the non-owner answer is the one neutral 404; a call off the list never rea
 const SCRIPTS = (page: string) => [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
 const OK = () => ({ "member/me": [OWNER], "member/owner/ping": [{ status: 200, body: { ok: true } }], "member/pack": [{ status: 200, body: { pack: null, registration: null } }] });
 
-test("the Store SMS page: the Partnership strip with Store SMS on and after Store Inbox, the dash's ids, styles and scripts in order, no inline script, no native select", async () => {
+test("the SMS Marketing page (store): the Partnership menu with SMS Marketing on and directly below My Team, the dash's ids, styles and scripts in order, no inline script, no native select", async () => {
   const f = fake(OK());
   const res = await storeSmsPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/store-sms/"));
   assert.equal(res.status, 200);
   const page = await res.text();
   for (const id of ["view-inbox", "ib-root", "ib-live", "pp-dash-store-sms"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/a>[^]*My Team<\/a>[^]*Academy<\/a>[^]*Media Library<\/a>[^]*Settings<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/">Store Contacts<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/">Store Inbox<\/a><a class="sec-tab active" href="\/dashboard\/partnership\/store-sms\/" aria-current="page">Store SMS<\/a>/);
-  assert.match(page, /<title>[^<]*Store SMS/);
+  // the menu: Prospects, My Team, SMS Marketing (current, directly below My Team), Academy, Media Library, Settings, then Store Contacts; no Store Inbox, no Store Prospect List
+  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/span>[^]*My Team<\/span>[^]*<a class="sec-tab active" href="\/dashboard\/partnership\/store-sms\/" aria-current="page" data-phq="store-sms-tab">[^]*SMS Marketing<\/span><\/a>[^]*Academy<\/span>[^]*Media Library<\/span>[^]*Settings<\/span>/);
+  assert.doesNotMatch(page, /Store Contacts|store-contacts/);
+  assert.doesNotMatch(page, /Store Inbox|\/store-inbox\/|Store Prospect List|store-prospects|Store SMS/);
+  assert.match(page, /<title>[^<]*SMS Marketing/);
   assert.deepEqual(SCRIPTS(page).filter((s) => SMS_SCRIPTS.includes(s)), SMS_SCRIPTS);
-  assert.deepEqual(SMS_SCRIPTS, ["js/owner-dash.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"]);
+  assert.deepEqual(SMS_SCRIPTS, ["js/owner-dash.js", "js/store-sms-text.js", "js/store-inbox.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"]);
   for (const css of SMS_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));
-  assert.ok(page.indexOf("pack-sms-base.css") < page.indexOf("pack-sms.css") && page.indexOf("pack-sms.css") < page.indexOf("pack-store-sms.css"));
+  assert.ok(page.indexOf("pack-sms-base.css") < page.indexOf("pack-sms.css") && page.indexOf("pack-sms.css") < page.indexOf("pack-store-inbox.css") && page.indexOf("pack-store-inbox.css") < page.indexOf("pack-store-sms.css"));
+  assert.match(page, /id="ss-tabs"/);
   assert.doesNotMatch(page, /<script>[^<]/);
   assert.doesNotMatch(page, /<select/);
 });
 
-test("the other Store pages show the Store SMS tab after Store Inbox, in the one shared strip", async () => {
-  for (const [fn, url] of [[storeContactsPage, "store-contacts"], [storeInboxPage, "store-inbox"]] as const) {
-    const page = await (await fn(dashOf(fake(OK()), `http://www.santetest.com/dashboard/partnership/${url}/`))).text();
-    assert.match(page, /Store Contacts<\/a>[^]*Store Inbox<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-sms\/">Store SMS<\/a>/, url);
-  }
-});
-
-test("the one strip on all four owner pages: Store Contacts, Store Inbox, Store SMS, Store Prospect List, the current one active", async () => {
+test("the old Store Prospect List address redirects to the Prospects tab, for the owner and anyone else", async () => {
   const { storeProspectsPage } = await import("../src/lib/owner-flow.ts");
-  const order = ["store-contacts", "store-inbox", "store-sms", "store-prospects"];
-  const pages: [string, (d: Dash) => Promise<Response>][] = [["store-contacts", storeContactsPage], ["store-inbox", storeInboxPage], ["store-sms", storeSmsPage], ["store-prospects", storeProspectsPage]];
-  for (const [key, fn] of pages) {
-    const f = fake({ ...OK(), "member/me": [OWNER, OWNER], "member/owner/ping": [{ status: 200, body: { ok: true } }, { status: 200, body: { ok: true } }] });
-    const page = await (await fn(dashOf(f, `http://www.santetest.com/dashboard/partnership/${key}/`))).text();
-    const links = [...page.matchAll(/<a class="sec-tab( active)?" href="\/dashboard\/partnership\/(store-[a-z]+)\/"/g)].map((m) => [m[2], !!m[1]] as const);
-    assert.deepEqual(links.map((l) => l[0]), order, key);
-    assert.deepEqual(links.filter((l) => l[1]).map((l) => l[0]), [key], key);
+  for (const replies of [OK(), { "member/me": [PLAIN] }, {}]) {
+    const res = await storeProspectsPage(dashOf(fake(replies as never), "http://www.santetest.com/dashboard/partnership/store-prospects/"));
+    assert.equal(res.status, 308);
+    assert.equal(res.headers.get("location"), "/dashboard/partnership/#prospects");
   }
 });
 
@@ -208,11 +201,32 @@ test("the Store SMS page is a 404 for a non-owner or a dead ping, and nothing ow
 
 const input = (owner: boolean | undefined) => ({ hub: EMPTY_HUB, rank: null, academy: { state: "ok" as const, courses: [] }, media: { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] }, sms: false, ...(owner === undefined ? {} : { owner }) });
 
-test("the Partnership tab bar has Store SMS for the owner only (after Store Inbox), and the existing tabs stay", () => {
-  const owner = partnershipContent(input(true)).value;
-  assert.match(owner, new RegExp(`data-phq="store-inbox-tab"[^]*<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">[^]*Store SMS</a>`));
-  for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(owner, new RegExp(`data-phq-tab="${key}"`), key);
-  for (const other of [partnershipContent(input(false)).value, partnershipContent(input(undefined)).value]) assert.doesNotMatch(other, /Store SMS|store-sms/);
+test("F5: SMS Marketing is never shown twice. A store owner sees only the store item (even with capabilities.sms_marketing); a distributor with the capability sees their own (/dashboard/partnership/sms/); anyone else none", () => {
+  const count = (h: string) => (h.match(/<span class="sec-lbl">SMS Marketing<\/span>/g) ?? []).length;
+  const withSms = (owner: boolean | undefined, sms: boolean) => partnershipContent({ ...input(owner), sms }).value;
+  // a store owner: only the store's item, whether or not the capability is on
+  for (const sms of [false, true]) {
+    const h = withSms(true, sms);
+    assert.equal(count(h), 1, `owner sms=${sms}`);
+    assert.match(h, new RegExp(`<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">[^]*SMS Marketing</span></a>`));
+    assert.doesNotMatch(h, /href="\/dashboard\/(partnership\/)?sms\/"|data-phq="sms-tab"/);
+  }
+  // a distributor with the capability and no store: their own item, the dash SMS page
+  for (const owner of [false, undefined]) {
+    const h = withSms(owner, true);
+    assert.equal(count(h), 1);
+    assert.match(h, /<a class="sec-tab" href="\/dashboard\/partnership\/sms\/" data-phq="sms-tab">[^]*SMS Marketing<\/span><\/a>/);
+    assert.doesNotMatch(h, /store-sms/);
+    // directly below My Team
+    assert.match(h, /data-phq-tab="team"[^]*?<\/button>\s*<a class="sec-tab" href="\/dashboard\/partnership\/sms\/"/);
+  }
+  // neither: no SMS Marketing at all
+  assert.equal(count(withSms(false, false)), 0);
+  assert.equal(count(withSms(undefined, false)), 0);
+  // the owner's item sits directly below My Team too
+  assert.match(withSms(true, false), /data-phq-tab="team"[^]*?<\/button>\s*<a class="sec-tab" href="\/dashboard\/partnership\/store-sms\/"/);
+  for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(withSms(true, false), new RegExp(`data-phq-tab="${key}"`), key);
+  assert.doesNotMatch(withSms(false, false), /store-sms/);
 });
 
 test("the Store SMS page has no policy of its own: the default one, no blob:, no facebook, no widening", async () => {
@@ -255,11 +269,12 @@ type Node = { setAttribute(k: string, v: string): void; getAttribute(k: string):
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const settle = async () => { for (let i = 0; i < 10; i++) await tick(); };
 
-async function openPage({ status = 200, available = true, tab = "", sends = [] as string[] } = {}) {
+type Channels = { status?: number; body?: Record<string, unknown> };
+async function openPage({ status = 200, available = true, tab = "bulk", sends = [] as string[], channels = { status: 200, body: { sms_available: true, sms_enabled: true } } as Channels, patch = [] as { status: number; body: unknown }[], inbox = undefined as undefined | { shows: string[]; hides: number[] } } = {}) {
   const doc = makeDocument() as unknown as { body: Node; createElement(t: string): Node; getElementById(id: string): Node | null; hidden: boolean; querySelectorAll: () => unknown[]; querySelector: () => null };
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-sms"); doc.body.appendChild(app);
   const section = doc.createElement("section"); section.setAttribute("id", "view-inbox"); app.appendChild(section);
-  for (const id of ["ib-root", "ib-live"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  for (const id of ["ss-tabs", "ib-root", "ib-live"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
   doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
   const calls: string[] = [];
   const fetch = (url: string, opts: { method: string; body?: string }) => {
@@ -267,15 +282,20 @@ async function openPage({ status = 200, available = true, tab = "", sends = [] a
     if (opts.method === "POST" && /bulk\/(batches|test)\/?$|scheduled\/?$/.test(url)) sends.push(url);
     const u = url.replace(/\?.*/, "");
     let answer: { status: number; body: unknown } = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
-    if (u === `/dashboard/store/api/${B}/status/`) answer = status === 200 ? { status: 200, body: { available, blocked: null, active_batch: null, daily_limit: 100, left_today: 100, you: { daily_limit: 100, left_today: 100 } } } : { status: status, body: { error: { code: "not_found", message: "Not found." } } };
+    if (u === "/dashboard/store/api/inquiries/channels/") {
+      if (opts.method === "PATCH") { const a = patch.shift() ?? { status: 200, body: { sms_available: true, sms_enabled: JSON.parse(opts.body ?? "{}").sms_enabled === true } }; return Promise.resolve({ ok: a.status === 200, status: a.status, json: () => Promise.resolve(a.body) }); }
+      answer = { status: channels.status ?? 200, body: channels.body ?? {} };
+    } else if (u === `/dashboard/store/api/${B}/status/`) answer = status === 200 ? { status: 200, body: { available, blocked: null, active_batch: null, daily_limit: 100, left_today: 100, you: { daily_limit: 100, left_today: 100 } } } : { status: status, body: { error: { code: "not_found", message: "Not found." } } };
     else if (u === `/dashboard/store/api/${B}/batches/`) answer = { status: 200, body: { items: [], next_cursor: null } };
     else if (u === `/dashboard/store/api/${B}/scheduled/`) answer = { status: 200, body: { items: [], next_cursor: null } };
+    else if (u === "/dashboard/store/api/sms-gateway/") answer = { status: 200, body: { server_address: "https://api.example.test", device: null, step_up: { channels: ["email"], email_masked: "a••••@x.test", mobile_masked: "" } } };
     else if (u === "/dashboard/store/api/contacts/status/") answer = { status: 200, body: { contacts: true, count: 2 } };
     else if (u === "/dashboard/store/api/contacts/groups/") answer = { status: 200, body: { results: [] } };
     return Promise.resolve({ ok: answer.status === 200, status: answer.status, json: () => Promise.resolve(answer.body) });
   };
   const history: string[] = [];
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, crypto: { getRandomValues: (a: Uint8Array) => a } };
+  if (inbox) window.NOStoreInbox = { show: (mode: string, tabName: string) => inbox.shows.push(`${mode}|${tabName}`), hide: () => inbox.hides.push(1) };
   const context = vm.createContext({
     window, document: doc, location: { search: tab ? `?tab=${tab}` : "", pathname: "/dashboard/partnership/store-sms/", replace() {}, assign() {} }, history: { replaceState: (_s: unknown, _t: string, u: string) => history.push(u) },
     console, URLSearchParams, Promise, Intl, Uint8Array, Date, Event: class { type: string; constructor(type: string) { this.type = type; } },
@@ -284,17 +304,17 @@ async function openPage({ status = 200, available = true, tab = "", sends = [] a
   for (const f of ["owner-dash.js", "store-sms-bulk.js", "store-sms-schedule.js", "store-sms.js", "store-sms-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const $ = (id: string) => doc.getElementById(id);
-  const tabs = () => $("ib-root")!.all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-tab"));
+  const tabs = () => $("ss-tabs")!.all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-tab"));
   return { doc, calls, history, $, tabs, window, sends };
 }
 
-test("the page opens on Bulk SMS: the probe is the status through the proxy, then two tabs (Bulk SMS, Schedule SMS), no link, no list or thread", async () => {
+test("the tabs are Inbox, Bulk SMS, Schedule SMS, Settings above the screen; ?tab=bulk probes the status through the proxy, then draws only the Bulk SMS pane, no link, nothing sent", async () => {
   const t = await openPage();
   assert.equal(t.calls[0], `GET /dashboard/store/api/${B}/status/`);
-  assert.deepEqual(t.tabs().map((n) => n.textContent), ["Bulk SMS", "Schedule SMS"]);
-  assert.deepEqual(t.tabs().map((n) => n.getAttribute("aria-selected")), ["true", "false"]);
-  assert.equal(t.$("ib-bulkpane")!.hidden, false);
-  assert.equal(t.$("ib-schedpane")!.hidden, true);
+  assert.deepEqual(t.tabs().map((n) => n.textContent), ["Inbox", "Bulk SMS", "Schedule SMS", "Settings"]);
+  assert.deepEqual(t.tabs().map((n) => n.getAttribute("aria-selected")), ["false", "true", "false", "false"]);
+  assert.ok(t.$("ib-bulkpane"));
+  assert.equal(t.$("ib-schedpane"), null);
   assert.equal(t.$("ib-root")!.all((n) => n.tagName === "A").length, 0, "the page links nowhere");
   assert.match(t.$("ib-root")!.textContent, /Bulk SMS history/);
   for (const c of t.calls) assert.match(c, /^(GET|POST) \/dashboard\/store\/api\//, c);
@@ -302,27 +322,156 @@ test("the page opens on Bulk SMS: the probe is the status through the proxy, the
   assert.deepEqual(t.sends, [], "nothing was sent");
 });
 
-test("?tab=schedule opens Schedule SMS; the tabs switch, the address follows (?tab=), and only the chosen screen reads", async () => {
+test("?tab=schedule opens Schedule SMS; the tabs switch, the address follows (?tab=, none for Inbox), and only the chosen screen reads", async () => {
   const t = await openPage({ tab: "schedule" });
-  assert.deepEqual(t.tabs().map((n) => n.getAttribute("aria-selected")), ["false", "true"]);
+  assert.deepEqual(t.tabs().map((n) => n.getAttribute("aria-selected")), ["false", "false", "true", "false"]);
   assert.ok(t.calls.some((c) => c.startsWith(`GET /dashboard/store/api/${B}/scheduled/`)));
   assert.ok(!t.calls.some((c) => c.startsWith(`GET /dashboard/store/api/${B}/batches/`)));
-  t.tabs()[0].fire("click"); await settle();
-  assert.deepEqual(t.history, ["/dashboard/partnership/store-sms/"]);
-  assert.equal(t.$("ib-bulkpane")!.hidden, false);
-  assert.ok(t.calls.some((c) => c.startsWith(`GET /dashboard/store/api/${B}/batches/`)));
   t.tabs()[1].fire("click"); await settle();
+  assert.deepEqual(t.history, ["/dashboard/partnership/store-sms/?tab=bulk"]);
+  assert.ok(t.$("ib-bulkpane"));
+  assert.ok(t.calls.some((c) => c.startsWith(`GET /dashboard/store/api/${B}/batches/`)));
+  t.tabs()[2].fire("click"); await settle();
   assert.deepEqual(t.history.slice(-1), ["/dashboard/partnership/store-sms/?tab=schedule"]);
-  assert.equal(t.$("ib-schedpane")!.hidden, false);
+  assert.ok(t.$("ib-schedpane"));
+  t.tabs()[0].fire("click"); await settle();
+  assert.deepEqual(t.history.slice(-1), ["/dashboard/partnership/store-sms/"]);
   assert.deepEqual(t.sends, []);
 });
 
-test("a switch that is off (404) or a status that is not available: the page says so, no tabs, no screens", async () => {
+test("a switch that is off (404) or a status that is not available: Bulk SMS says so; the tabs stay", async () => {
   for (const o of [{ status: 404 }, { available: false }]) {
     const t = await openPage(o);
-    assert.match(t.$("ib-root")!.textContent, /Store SMS is not available yet/);
+    assert.match(t.$("ib-root")!.textContent, /Bulk SMS is not available yet/);
     assert.match(t.$("ib-root")!.textContent, /Nothing is wrong with your account/);
-    assert.equal(t.tabs().length, 0);
+    assert.equal(t.tabs().length, 4);
     assert.equal(t.calls.length, 1, "only the probe");
   }
+});
+
+test("the Inbox tab (the default) hands the page to the Store Inbox in sms mode (texts only) and takes it back when another tab opens", async () => {
+  const inbox = { shows: [] as string[], hides: [] as number[] };
+  const t = await openPage({ tab: "", inbox });
+  assert.deepEqual(inbox.shows, ["sms|"]);
+  assert.deepEqual(t.tabs().map((n) => n.getAttribute("aria-selected")), ["true", "false", "false", "false"]);
+  assert.deepEqual(t.calls, [], "the Inbox script makes its own calls");
+  t.tabs()[1].fire("click"); await settle();
+  assert.ok(inbox.hides.length >= 2);
+  assert.equal(inbox.shows.length, 1);
+});
+
+test("Settings: reads inquiries/channels through the proxy, shows the SMS switch, and the click PATCHes sms_enabled", async () => {
+  const t = await openPage({ tab: "settings", channels: { status: 200, body: { sms_available: true, sms_enabled: false } } });
+  assert.deepEqual(t.calls, ["GET /dashboard/store/api/inquiries/channels/", "GET /dashboard/store/api/sms-gateway/"]);
+  const sw = () => t.$("ss-sms-switch")!;
+  assert.equal(sw().getAttribute("role"), "switch");
+  assert.equal(sw().getAttribute("aria-checked"), "false");
+  assert.equal(t.$("ib-root")!.all((n) => /forward|phone/i.test(n.textContent) && n.tagName === "LABEL").length, 0, "there is no forwarding-phone setting");
+  sw().fire("click"); await settle();
+  assert.equal(t.calls[2], "PATCH /dashboard/store/api/inquiries/channels/");
+  assert.equal(sw().getAttribute("aria-checked"), "true");
+  assert.deepEqual(t.sends, []);
+});
+
+test("Settings: 404 or sms_available false is the not-available state; a 422 on the switch keeps it and shows the server's words", async () => {
+  for (const channels of [{ status: 404, body: {} }, { status: 200, body: { sms_available: false, sms_enabled: false } }]) {
+    const t = await openPage({ tab: "settings", channels });
+    assert.match(t.$("ib-root")!.textContent, /SMS Marketing is not available yet/);
+    assert.equal(t.$("ss-sms-switch"), null);
+  }
+  const t = await openPage({ tab: "settings", channels: { status: 200, body: { sms_available: true, sms_enabled: true } }, patch: [{ status: 422, body: { message: "That cannot be saved." } }] });
+  t.$("ss-sms-switch")!.fire("click"); await settle();
+  assert.equal(t.$("ss-sms-switch")!.getAttribute("aria-checked"), "true");
+  assert.match(t.$("ib-root")!.textContent, /That cannot be saved\./);
+  const gone = await openPage({ tab: "settings", patch: [{ status: 404, body: {} }] });
+  gone.$("ss-sms-switch")!.fire("click"); await settle();
+  assert.match(gone.$("ib-root")!.textContent, /SMS Marketing is not available yet/);
+});
+
+test("SMS Marketing (FIX-2 G4): the New SMS routes are on the allow-list and go to the contract's owner routes; a member search carries only q", () => {
+  assert.equal(plan("GET", "inquiries/sms/status")?.path, "inquiries/sms/status");
+  const c = plan("POST", "inquiries/sms/compose", {}, { contact_id: "c1", text: "Hi", idempotency_key: "k1k1k1k1k1" });
+  assert.equal(c?.path, "inquiries/sms/compose");
+  assert.deepEqual(c?.payload, { contact_id: "c1", text: "Hi", idempotency_key: "k1k1k1k1k1" });
+  const m = plan("GET", "members", { q: "an", evil: "1" });
+  assert.equal(m?.path, "members");
+  assert.deepEqual(m?.payload, { q: "an" });
+  assert.equal(plan("GET", "contacts", { q: "an" })?.path, "contacts"); // the New SMS picker's contacts are S2's route
+});
+
+test("a compose goes to Django with the secret, host and token and the site and token cannot be set from the browser; a refusal reaches the script", async () => {
+  const f = fake({ "member/owner/inquiries/sms/compose": [{ status: 200, body: { ref: "sm_a", state: "queued" } }, { status: 409, body: { error: { code: "sms_off", message: "Off." } } }] });
+  const send = JSON.stringify({ member_id: "m_1", text: "Hello", idempotency_key: "k1k1k1k1k1", host: "evil.test", token: "x" });
+  const ok = await api("inquiries/sms/compose", { method: "POST", body: send })(f);
+  assert.equal(ok.status, 200);
+  assert.equal(f.calls[0].body.host, "demo.negosyotest.com");
+  assert.equal(f.calls[0].body.token, TOKEN);
+  assert.equal(f.calls[0].body.member_id, "m_1");
+  assert.equal((await api("inquiries/sms/compose", { method: "POST", body: send })(f)).status, 409);
+});
+
+test("Settings (FIX-2 G4): the store's phone card reads sms-gateway/ and offers Pair my phone; the app steps are there, with Download link coming soon until the one constant is set", async () => {
+  const t = await openPage({ tab: "settings", channels: { status: 200, body: { sms_available: true, sms_enabled: true } } });
+  const text = t.$("ib-root")!.textContent;
+  assert.match(text, /Text messages \(SMS\)/);
+  assert.match(text, /Your store.s phone/);
+  assert.match(text, /No phone/);
+  assert.deepEqual(t.calls, ["GET /dashboard/store/api/inquiries/channels/", "GET /dashboard/store/api/sms-gateway/"]);
+  assert.ok(t.$("ss-pair"), "Pair my phone is offered");
+  assert.match(text, /Set up the SMS Gateway app/);
+  for (const w of ["Before you start", "Download the app", "Install it", "Open the app and sign in", "Server address", "Token", "Tap Log in", "Connected", "Turn the gateway on", "Gateway on", "Unrestricted", "Check that it works"]) assert.ok(text.includes(w), w);
+  assert.equal(t.$("ss-download")!.textContent, "Download link coming soon.");
+  assert.equal(t.$("ss-download")!.tagName, "P");
+  assert.equal((t.window as { NOStoreSms: { util: { appUrl: () => string } } }).NOStoreSms.util.appUrl(), "", "the download address is one constant, not decided yet");
+  assert.equal(t.$("ib-root")!.all((n) => n.tagName === "A").length, 0, "no link until the address is set");
+  assert.deepEqual(t.sends, []);
+});
+
+test("the steps' download address is written once, in store-sms.js, and becomes a link only for an https:// address", () => {
+  const src = readFileSync(path.join(PUBLIC, "js", "store-sms.js"), "utf8");
+  assert.equal([...src.matchAll(/var GATEWAY_APP_URL = /g)].length, 1);
+  assert.match(src, /var GATEWAY_APP_URL = "";/);
+  assert.match(src, /\^https:/); // only an https:// address becomes a link
+});
+
+test("the Text (SMS) pieces of the owner's Inbox (store-sms-text.js): 160 characters, plain text, no links, members and contacts; the words point at SMS Marketing > Settings, not the dash", () => {
+  const window: Record<string, unknown> = { addEventListener() {} };
+  const context = vm.createContext({ window, document: { getElementById: () => null, createElement: () => ({ setAttribute() {}, appendChild() {} }) }, console, Promise, setTimeout, clearTimeout, Intl, URLSearchParams });
+  vm.runInContext(readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8"), context, { filename: "store-sms-text.js" });
+  const u = (window.NOStoreInboxSms as { util: Record<string, (...a: unknown[]) => unknown> }).util;
+  const j = (x: unknown) => JSON.parse(JSON.stringify(x));
+  assert.equal(u.maxOf({ max_length: 70 }), 160);
+  assert.equal(u.problem("Hello Ana!", 160), "");
+  assert.match(String(u.problem("x".repeat(161), 160)), /over 160 characters/);
+  assert.match(String(u.problem("see https://example.com", 160)), /web link/);
+  assert.match(String(u.problem("Hello 😀", 160)), /160 plain characters/);
+  assert.equal(u.available({ sms_available: true }), true);
+  assert.equal(u.available({ sms_available: false }), false);
+  assert.deepEqual(j(u.chip({ direction: "out", delivery_state: "sent" })), ["ok", "Sent"]);
+  assert.deepEqual(j(u.memberItems([{ id: "m1", full_name: "Ana Cruz", mobile_state: "verified", mobile_masked: "0917***4567" }, { id: "m2", full_name: "No", mobile_state: "pending" }])), [{ key: "m:m1", kind: "member", id: "m1", name: "Ana Cruz", label: "Ana Cruz · 0917***4567" }]);
+  assert.deepEqual(j(u.composeBody({ kind: "member", id: "m1" }, "Hi", "k1")), { member_id: "m1", text: "Hi", idempotency_key: "k1" });
+  assert.match(String(u.offText("sms_off")), /SMS Marketing > Settings/);
+  const src = readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8");
+  assert.doesNotMatch(src, /\/inbox\/settings|Settings > Inbox|NODash|NOInbox\b/);
+});
+
+test("Pair my phone: register/ is posted, the token is shown once and cleared by Done; the text switch and nothing else is sent", async () => {
+  const t = await openPage({ tab: "settings", channels: { status: 200, body: { sms_available: true, sms_enabled: true } } });
+  t.$("ss-pair")!.fire("click"); await settle();
+  const go = t.$("ss-dialog")!.all((n) => n.tagName === "BUTTON" && n.textContent === "Pair phone")[0];
+  assert.ok(go, "the confirm button");
+  assert.ok(!t.calls.some((c) => c.startsWith("POST")), "nothing is posted before the confirm");
+  const src = readFileSync(path.join(PUBLIC, "js", "store-sms.js"), "utf8");
+  assert.match(src, /sms-gateway\/register\//);
+  assert.match(src, /sms-gateway\/rotate\//);
+  assert.match(src, /sms-gateway\/step-up\/[^]*sms_line_rotate|purpose: "sms_line_rotate"/);
+  assert.doesNotMatch(src, /localStorage|sessionStorage/);
+  assert.deepEqual(t.sends, []);
+});
+
+test("the owner gateway routes are on the allow-list and the prospects drawer lookup passes contact_mobile and contact_email", () => {
+  assert.equal(plan("GET", "sms-gateway")?.path, "sms-gateway");
+  for (const k of ["register", "rotate", "disable", "step-up"]) assert.equal(plan("POST", `sms-gateway/${k}`, {}, { a: 1 })?.path, `sms-gateway/${k}`);
+  assert.deepEqual(plan("GET", "inquiries/conversations", { channel: "sms", contact_mobile: "+639175550001", evil: "x" })?.payload, { channel: "sms", contact_mobile: "+639175550001" });
+  assert.deepEqual(plan("GET", "inquiries/conversations", { channel: "nosms", contact_email: "a@b.test" })?.payload, { channel: "nosms", contact_email: "a@b.test" });
 });

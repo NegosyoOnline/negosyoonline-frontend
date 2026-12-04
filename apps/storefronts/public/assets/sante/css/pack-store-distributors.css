@@ -20,7 +20,7 @@
 .ds-root .ds-sub { margin: 0; font-size: 15px; line-height: 1.5; color: #fff; }
 .ds-root .ds-main { padding: 18px 24px 22px; }
 .ds-root .ds-tools { position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: min(440px, 100%); height: 46px; padding: 0 12px; border: 1px solid var(--card-line); border-radius: 8px; background: var(--card); color: var(--text-2); }
-.ds-root .ds-tools:focus-within { border-color: var(--link); box-shadow: 0 0 0 2px var(--link); }
+.ds-root .ds-tools:focus-within { box-shadow: none; outline: none; }
 .ds-root .ds-q { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; }
 .ds-root .ds-q:focus, .ds-root .ds-q:focus-visible { outline: 0; box-shadow: none; border: 0; }
 .ds-root .ds-q::placeholder { color: var(--meta); opacity: 1; }
@@ -31,12 +31,12 @@
 .ds-root .ds-tile-n { font-size: 28px; font-weight: 800; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
 .ds-root .ds-tile-l { font-size: 14px; color: var(--text-2); }
 
-/* the segmented filter bar: the selected one is solid gold with dark text, as on the Prospect List; the focus ring is the light blue */
-.ds-root .ds-chips { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 14px; padding: 4px; overflow: hidden; border: 1px solid var(--card-line); border-radius: 12px; background: color-mix(in srgb, var(--ov-gold) 16%, var(--card)); }
+/* the segmented filter bar: the selected one is the solid Partnership green with white text, as on the Prospect List; the focus ring is the light blue */
+.ds-root .ds-chips { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 14px; padding: 4px; overflow: hidden; border: 1px solid var(--card-line); border-radius: 12px; background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
 .ds-root .ds-chip { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; }
-.ds-root .ds-chip:hover { color: var(--text); background: color-mix(in srgb, var(--ov-gold) 22%, transparent); }
-.ds-root .ds-chip:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--link); }
-.ds-root .ds-chip.is-on, .ds-root .ds-chip.is-on:hover { background: var(--ov-gold); color: #1F1700; font-weight: 600; }
+.ds-root .ds-chip:hover { color: var(--text); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.ds-root .ds-chip:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.ds-root .ds-chip.is-on, .ds-root .ds-chip.is-on:hover { background: var(--primary); color: #fff; font-weight: 600; }
 
 .ds-root .ds-scroll { overflow-x: auto; }
 .ds-root .ds-table { width: 100%; border-collapse: collapse; font-size: 15px; }
@@ -65,7 +65,7 @@
 .ds-root .ds-combo { position: relative; }
 .ds-root .ds-combo .ds-combo-native { position: absolute; left: 0; top: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .ds-root .ds-combo-box { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0 36px 0 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); cursor: pointer; }
-.ds-root .ds-combo-box:focus-within { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
+.ds-root .ds-combo-box:focus-within { box-shadow: none; outline: none; }
 .ds-root .ds-combo.is-busy .ds-combo-box { opacity: .6; cursor: default; }
 .ds-root .ds-combo-input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--bl-select-text); font: inherit; font-size: 16px; cursor: pointer; }
 .ds-root .ds-combo-input:focus { outline: 0; }
@@ -88,7 +88,7 @@
 .ds-root .ds-act-add:hover { background: #E8EDFF; }
 .ds-root .ds-act-up { background: transparent; color: #fff; }
 .ds-root .ds-act-up:hover { background: rgba(255, 255, 255, .16); }
-.ds-root .ds-act:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--link); }
+.ds-root .ds-act:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .ds-root .ds-tools { width: min(320px, 100%); }
 .ds-root .ds-flash { margin: 0; font-size: 15px; font-weight: 600; color: var(--chip-ok); }
 .ds-root .ds-flash.is-on { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--card-line); border-radius: 8px; background: var(--chip-ok-bg); }
@@ -115,7 +115,7 @@ html.ds-lock { overflow: hidden; }
 .ds-root .ds-dlg-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); }
 .ds-root .ds-dlg-x { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; font-size: 28px; line-height: 1; cursor: pointer; }
 .ds-root .ds-dlg-x:hover { background: color-mix(in srgb, var(--link) 12%, transparent); }
-.ds-root .ds-dlg-x:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--link); }
+.ds-root .ds-dlg-x:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .ds-root .ds-dlg-body { min-width: 0; padding: 18px 24px 22px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .ds-root .ds-dlg-lead { margin: 0 0 16px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
 .ds-root .ds-dlg-h3 { margin: 16px 0 10px; font-size: 16px; font-weight: 700; color: var(--text); }
@@ -124,7 +124,7 @@ html.ds-lock { overflow: hidden; }
 .ds-root .ds-fld { min-width: 0; }
 .ds-root .ds-lab { display: block; margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
 .ds-root .ds-input { display: block; width: 100%; min-height: 44px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; }
-.ds-root .ds-input:focus, .ds-root .ds-input:focus-visible { outline: none; border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
+.ds-root .ds-input:focus, .ds-root .ds-input:focus-visible { outline: none; box-shadow: none; }
 .ds-root .ds-input[aria-invalid="true"] { border-color: var(--err-line); }
 .ds-root .ds-fhint { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--meta); }
 .ds-root .ds-ferr { margin: 4px 0 0; font-size: 14px; line-height: 1.4; color: var(--err-h); overflow-wrap: anywhere; }
@@ -133,11 +133,11 @@ html.ds-lock { overflow: hidden; }
 .ds-root .ds-dlg-actions .no-btn[disabled] { opacity: .55; cursor: default; }
 .ds-root .ds-filepick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
 .ds-root .ds-filebtn { cursor: pointer; }
-.ds-root .ds-file:focus-visible + .ds-filebtn, .ds-root #ds-file:focus-visible + .ds-filebtn { box-shadow: 0 0 0 2px var(--link); }
+.ds-root .ds-file:focus-visible + .ds-filebtn, .ds-root #ds-file:focus-visible + .ds-filebtn { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .ds-root .ds-filename { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .ds-root .ds-sample-row { margin: 12px 0 8px; }
 .ds-root .ds-sample { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-size: 15px; font-weight: 600; text-decoration: underline; }
-.ds-root .ds-sample:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--link); border-radius: 4px; }
+.ds-root .ds-sample:focus-visible { box-shadow: none; border-radius: 4px; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .ds-root .ds-result { min-width: 0; margin-bottom: 14px; }
 .ds-root .ds-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
 .ds-root .ds-fact { min-width: 0; padding: 10px; border: 1px solid var(--card-line); border-radius: 10px; background: color-mix(in srgb, var(--link) 7%, var(--card)); }

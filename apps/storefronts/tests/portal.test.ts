@@ -9,7 +9,6 @@ import { GET as ordersGet, POST as ordersPost } from "../src/app/portal/orders/r
 import { GET as proofGet } from "../src/app/portal/proof/[id]/route.ts";
 import { GET as signOutGet, POST as signOutPost } from "../src/app/portal/sign-out/route.ts";
 import { GET as dashGet } from "../src/app/dashboard/route.ts";
-import { GET as dashOrdersGet } from "../src/app/dashboard/orders/route.ts";
 import { GET as dashSignInGet, POST as dashSignInPost } from "../src/app/dashboard/sign-in/route.ts";
 import { POST as dashSignOutPost } from "../src/app/dashboard/sign-out/route.ts";
 import { GET as dashProofGet } from "../src/app/dashboard/pack/proof/[id]/route.ts";
@@ -120,7 +119,6 @@ test("/dashboard/* on an unserved site still answers the neutral 404 and never r
     const cookie = `no_member=${TOKEN}`;
     const answers = [
       await dashGet(get("/dashboard/", cookie)),
-      await dashOrdersGet(get("/dashboard/orders/", cookie)),
       await dashSignInGet(get("/dashboard/sign-in/", cookie)),
       await dashSignInPost(post("/dashboard/sign-in/", { action: "request", contact: "a@x.test" })),
       await dashSignOutPost(post("/dashboard/sign-out/", {}, cookie)),

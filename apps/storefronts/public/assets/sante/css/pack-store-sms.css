@@ -1,6 +1,76 @@
 /* The store owner's Store SMS (ClickUp z8uq9mpued, S4 of the sales menus): the Bulk SMS and Schedule SMS look is pack-sms.css (the dash inbox.css under .sms-app); this sheet
-   only makes room for the Partnership tab strip above the page. Focus stays the light blue (--link) of that
+   only lays out the tabs of the Bulk SMS and Schedule SMS screens inside the Partnership frame. Focus stays the light blue (--link) of that
    sheet, never gold. */
-.phq[data-md-page="store-sms"] { margin-bottom: 14px; }
 .sms-app.so-sms #ib-wrap { display: flex; flex-direction: column; gap: 12px; }
-.sms-app.so-sms .ib-tabs-host { padding-right: 0; }
+.sms-app.so-sms #view-inbox .ib-tabs-host { padding-right: 0; margin-bottom: 12px; } /* the distributor's tabs sit as close above the card as the owner's */
+/* SMS Marketing > Settings (PARTNER-UI-UPDATE-1-FIX-2 G4): the dash's Settings cards (a head with a chip, then the body): the store's text switch, "Your store's phone" and the steps to set up the
+   Android app; for a distributor the one card of the line's status (sms-settings.js). Tokens only: --link is the Partnership green, the keyboard focus is the light blue (#6C8CFF), never gold. */
+.sms-app #ss-tabs { margin-bottom: 12px; }
+.sms-app .ss-card { min-width: 0; padding: 20px 22px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); color: var(--text); }
+.sms-app .ss-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--card-line); }
+.sms-app .ss-h2 { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); }
+.sms-app .ss-h3 { margin: 18px 0 6px; font-size: 16px; font-weight: 700; color: var(--text); }
+.sms-app .ss-card .chip { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; background: var(--chip-neutral-bg); color: var(--chip-neutral); }
+.sms-app .ss-card .chip-ok { background: var(--chip-ok-bg); color: var(--chip-ok); }
+.sms-app .ss-card .chip-warn { background: var(--bl-chip-warn-bg); color: var(--bl-chip-warn); }
+.sms-app .ss-lead { margin: 0 0 12px; font-size: 16px; line-height: 1.5; color: var(--text-2); max-width: 70ch; }
+.sms-app .ss-meta { margin: 2px 0 12px; font-size: 14px; line-height: 1.45; color: var(--meta); max-width: 70ch; }
+.sms-app .ss-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.sms-app .ss-actions .no-btn { min-height: 44px; }
+.sms-app .ss-actions .no-btn:disabled { opacity: .55; cursor: not-allowed; }
+.sms-app .ss-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0 0 14px; }
+.sms-app .ss-fact { min-width: 0; }
+.sms-app .ss-fact dt { margin: 0 0 2px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.sms-app .ss-fact dd { margin: 0; font-size: 16px; color: var(--text); overflow-wrap: anywhere; }
+.sms-app .ss-list { margin: 0 0 4px; padding-left: 22px; list-style: disc; color: var(--text-2); font-size: 16px; line-height: 1.55; }
+.sms-app .ss-list li { margin-bottom: 4px; }
+.sms-app .ss-steps { margin: 0 0 12px; padding: 0; list-style: none; counter-reset: ss-step; display: grid; gap: 10px; }
+.sms-app .ss-step { position: relative; display: block; min-width: 0; margin: 0; padding: 12px 14px 12px 54px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--banner); counter-increment: ss-step; color: var(--text-2); font-size: 16px; line-height: 1.5; }
+.sms-app .ss-step::before { content: counter(ss-step); position: absolute; left: 14px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--tile); color: var(--tile-ink); font-weight: 800; font-size: 14px; line-height: 28px; text-align: center; }
+.sms-app .ss-step strong { display: block; margin-bottom: 2px; color: var(--text); font-weight: 700; }
+.sms-app .ss-step span { display: block; overflow-wrap: anywhere; }
+.sms-app .ss-download { margin: 8px 0 0; }
+.sms-app .ss-soon { display: inline-block; padding: 6px 12px; border-radius: 999px; border: 1px dashed var(--ghost-line); background: var(--card); color: var(--text-2); font-size: 15px; font-weight: 700; }
+.sms-app .ss-download.no-btn { display: inline-flex; margin-top: 8px; }
+.sms-app .ss-set-body { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.sms-app .ss-set-copy { min-width: 0; }
+.sms-app .ss-set-label { font-weight: 600; }
+.sms-app .ss-set-text { margin: 4px 0 0; max-width: 56ch; color: var(--text-2); }
+.sms-app .ss-set-msg { margin: 8px 0 0; color: var(--err-h); }
+.sms-app .ss-set-msg:empty { display: none; }
+.sms-app .ss-set-ctl { display: flex; align-items: center; gap: 10px; flex: none; }
+.sms-app .ss-set-state { color: var(--text-2); font-weight: 600; }
+.sms-app .ss-switch { position: relative; width: 46px; height: 26px; padding: 0; border: 1px solid var(--switch-line); border-radius: 999px; background: var(--switch-bg); cursor: pointer; }
+.sms-app .ss-switch .ss-knob { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--switch-text); transition: transform .15s ease; }
+.sms-app .ss-switch.is-on { border-color: var(--link); background: var(--link); }
+.sms-app .ss-switch.is-on .ss-knob { transform: translateX(20px); background: #fff; }
+.sms-app .ss-switch:disabled { opacity: .6; cursor: default; }
+.sms-app .ss-switch:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.sms-app .ss-card a:focus-visible, .sms-app .ss-actions .no-btn:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.sms-app .ss-root { display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 640px) {
+  .sms-app .ss-card { padding: 16px 14px; }
+  .sms-app .ss-set-body { flex-direction: column; }
+  .sms-app .ss-facts { grid-template-columns: minmax(0, 1fr); }
+  .sms-app .ss-actions .no-btn { width: 100%; }
+  .sms-app .ss-step { padding: 12px 12px 12px 48px; }
+  .sms-app .ss-step::before { left: 10px; }
+}
+/* the four tabs stay on one line on a phone: tighter buttons, and the strip scrolls sideways if a very narrow screen still cannot hold them */
+@media (max-width: 640px) {
+  .sms-app.so-sms #view-inbox .ib-tabs { display: flex; flex-wrap: nowrap; width: 100%; overflow-x: auto; }
+  .sms-app.so-sms #view-inbox .ib-tabs button { padding: 12px 7px; font-size: 13px; }
+}
+/* "Your store's phone": the pairing dialogs (token shown once, rotate with a code, pair, disable) */
+.sms-app .ss-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(8,20,14,.62); }
+.sms-app .ss-dialog { box-sizing: border-box; width: min(480px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; padding: 24px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); color: var(--text); }
+.sms-app .ss-dialog .ss-h2 { margin-bottom: 12px; }
+.sms-app .ss-dialog .no-btn { display: block; width: 100%; min-height: 44px; margin: 0 0 10px; }
+.sms-app .ss-label { display: block; margin: 8px 0 6px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.sms-app .ss-input { display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin: 0 0 12px; padding: 0 12px; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; }
+.sms-app .ss-input:focus, .sms-app .ss-input:focus-visible { outline: none; box-shadow: none; }
+.sms-app .ss-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; overflow-wrap: anywhere; }
+.sms-app .ss-error { margin: 0 0 12px; color: var(--err-h); font-size: 14px; }
+.sms-app .ss-error[hidden] { display: none; }
+.sms-app .ss-dialog .ss-list li { margin-bottom: 6px; overflow-wrap: anywhere; }
+.sms-app .ss-radio { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; min-height: 36px; } .sms-app .ss-radio input { width: 20px; height: 20px; accent-color: var(--link); } .sms-app .ss-radios { margin: 0 0 12px; }

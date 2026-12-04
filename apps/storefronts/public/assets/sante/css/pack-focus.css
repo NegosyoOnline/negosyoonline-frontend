@@ -1,13 +1,31 @@
-/* This storefront's own file, not one of the approved TWCinc files. Coach Ed's look rule (2026-11-11), which beats
-   byte-for-byte parity for focus styling only: an input in focus gets a light-blue border and a 1px ring, as the
-   dashboard's .bl-input:focus does (apps/dash dash.css, --link fallback #6C8CFF), never gold and never the store
-   accent. A heading or card title is not a control and shows no ring. Buttons and links keep TWCinc's visible
+/* This storefront's own file, not one of the approved TWCinc files. Coach Ed's look rule (2026-11-11) gave a focused input a
+   light-blue border on the sign-in and public pages (the .e4 rules at the foot of this block); on the signed-in dashboard
+   it is superseded by his K6 ruling below (2026-12-04). A heading or card title is not a control and shows no ring. Buttons and links keep TWCinc's visible
    green focus outline (pack-dashboard-shell.css), which is not gold. Loaded after the TWCinc sheets. */
-.e4 .inp:focus, .e4 .inp:focus-visible, .e4 .sc-card .inp:focus, .e4 .sc-card .inp:focus-visible,
-.e4 .sc-card .otp-box:focus, .e4 .sc-card .otp-box:focus-visible {
+/* Coach Ed 2026-12-04 (SANTE-ACCOUNT-SETTINGS-FIX-1, K6), signed-in dashboard only (body.mem): no blue ring or border on a focused
+   input or a clicked button, and no field is focused on load. An input keeps its normal neutral border while focused. Keyboard Tab
+   focus on a button, link or card keeps one thin NON-blue outline in the house dark green (--pk-focus), never blue, never gold. */
+:root { --pk-focus: #03572d; }
+html[data-theme="dark"] { --pk-focus: #8BE0B8; }
+body.mem :is(input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]):is(:focus, :focus-visible),
+body.mem .inp:is(:focus, :focus-visible), body.mem .otp-box:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; }
+body.mem :is(.sc-phone, .sc-phone-input, .pk-select-box, .pk-date-box, .ac-combo, .ml-search, .ml-sort, .ib-qs, .ib-reply, .ct-combo-box, .ib-combo-box, .ds-combo-box, .ds-tools, .tbl-search, .jr-pr-tools):is(:focus-within, :focus-visible) { box-shadow: none !important; outline: none !important; }
+/* the custom dropdown and date picker (pack-select.css) paint a content-blue border while open: the dashboard keeps its normal neutral one */
+body.mem .pk-select.is-open .pk-select-box, body.mem .pk-date.is-open .pk-date-box { border-color: var(--pk-tint); outline: none; }
+html.ic-dark body.mem .pk-select.is-open .pk-select-box, html.ic-dark body.mem .pk-date.is-open .pk-date-box { border-color: rgba(255,255,255,.12); }
+/* a checkbox or radio keeps a minimal non-blue keyboard indicator */
+body.mem input:is([type=checkbox], [type=radio]):focus:not(:focus-visible) { outline: none; }
+body.mem input:is([type=checkbox], [type=radio]):focus-visible { outline: 2px solid var(--pk-focus); outline-offset: 2px; box-shadow: none; }
+body.mem :where(button, a, [role=button], summary, [tabindex]):not(input):focus:not(:focus-visible) { outline: none; }
+body.mem :where(button, a[href], [role=button], summary, [tabindex="0"], .ac-link):focus-visible { outline: 2px solid var(--pk-focus); outline-offset: 2px; }
+/* the older store-wide rule (pack-storefront.css --sf-focus) is blue: the dashboard takes the green */
+body.mem { --sf-focus: var(--pk-focus); }
+body.mem .pp-pick, body.mem .pp-zip-dlg { --pp-focus: var(--pp-line, #cfd6d2); }
+body:not(.mem) .e4 .inp:focus, body:not(.mem) .e4 .inp:focus-visible, body:not(.mem) .e4 .sc-card .inp:focus, body:not(.mem) .e4 .sc-card .inp:focus-visible,
+body:not(.mem) .e4 .sc-card .otp-box:focus, body:not(.mem) .e4 .sc-card .otp-box:focus-visible {
   outline: none; border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF;
 }
-.e4 .sc-phone:focus-within { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+body:not(.mem) .e4 .sc-phone:focus-within { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
 .e4 .sc-phone .sc-phone-input:focus, .e4 .sc-phone .sc-phone-input:focus-visible { outline: none; box-shadow: none; }
 .e4 h1:focus, .e4 h1:focus-visible, .e4 h2:focus, .e4 h2:focus-visible, .e4 h3:focus, .e4 h3:focus-visible { outline: none; }
 

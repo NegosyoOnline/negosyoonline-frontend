@@ -4,7 +4,6 @@
    The video is an iframe of an allowlisted embed host only (the same rule as the backend's, apps/training/services.py). */
 import { html, type Markup } from "../../lib/html.ts";
 import type { Course, CourseDetail, Lesson, LessonRow, Live, Resume } from "../../lib/training-api.ts";
-import { pageHero } from "./member-dash.ts";
 import { safeImage } from "./shop-shell.ts";
 
 export const TRAINING_PATH = "/dashboard/training/";
@@ -215,13 +214,12 @@ function player(l: Lesson): Markup {
     referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
 }
 
-/** /dashboard/training/lesson/<id>/: the hero, the player, the lesson list (sticky), previous/next module and Next Lesson. */
+/** /dashboard/training/lesson/<id>/: the player, the lesson list (sticky), previous/next module and Next Lesson. */
 export function lessonContent(l: Lesson): Markup {
   const total = l.lessons.length;
   const done = l.lessons.filter((x) => x.completed).length;
   const percent = total ? Math.round((done / total) * 100) : 0;
-  const position = Math.max(1, l.lessons.findIndex((x) => x.id === l.id) + 1);
-  // TWCinc's Next Lesson: off, with "unlocks at 90% watched", until the lesson is complete; the watch script turns it into the link when the answer says completed.
+    // TWCinc's Next Lesson: off, with "unlocks at 90% watched", until the lesson is complete; the watch script turns it into the link when the answer says completed.
   const nextHref = l.next_lesson ? lessonHref(l.next_lesson.id, l.course.id) : "";
   const nextLesson = l.next_lesson
     ? (!l.completed
@@ -230,16 +228,9 @@ export function lessonContent(l: Lesson): Markup {
         ? html`<span class="tr-btn tr-btn-off" id="tr-next-lesson" aria-disabled="true">Next Lesson &rarr;</span>`
         : html`<a class="tr-btn tr-btn-go" id="tr-next-lesson" href="${nextHref}">Next Lesson &rarr;</a>`)
     : "";
-  return html`<div class="pd md-plain tr-page" data-md-page="lesson">
+  /* The lesson is the body of the Partnership frame's Academy card (PARTNER-UI-UPDATE-1-FIX-3 H8): no page wrapper of its own, a way back to the Academy list at the top of the card. */
+  return html`<div class="tr-page tr-in-phq" data-tr="lesson">
   <a class="tr-crumb" href="${ACADEMY_PATH}" data-tr="back">&larr; Back to Academy</a>
-  <section class="tr-hero tr-lhero">
-    <div class="tr-hero-tx">
-      <div class="tr-eyebrow">${l.course.title}${l.module.module_number > 0 ? html` &middot; Module ${l.module.module_number}` : ""}</div>
-      <p class="tr-lhero-title">${l.module.title}</p>
-      <p class="tr-hero-meta">Lesson ${position} of ${total} &middot; <span id="tr-hero-done">${plural(done, "lesson")} completed</span> in this module</p>
-    </div>
-    <div class="tr-ring" id="tr-ring" style="--p:${percent}" role="img" aria-label="${done} of ${total} lessons complete" data-done="${done}" data-total="${total}"><b>${done}/${total}</b></div>
-  </section>
   <div class="tr-lgrid">
     <div>
       ${player(l)}
@@ -256,7 +247,7 @@ export function lessonContent(l: Lesson): Markup {
       </section>
     </div>
     <aside class="tr-plist" aria-label="Lessons in this module">
-      <div class="tr-plist-head"><div class="tr-eyebrow">${l.course.title}</div><h2>${l.module.title}</h2>${progressBar(percent, "Module progress")}<p class="tr-hero-meta" id="tr-plist-done">${done} of ${total} lessons complete</p></div>
+      <div class="tr-plist-head"><div class="tr-eyebrow">${l.course.title}</div><h2>${l.module.title}</h2>${progressBar(percent, "Module progress")}<p class="tr-hero-meta" id="tr-plist-done" data-done="${done}" data-total="${total}">${done} of ${total} lessons complete</p></div>
       ${l.lessons.map((x) => lessonRowMarkup(x, l.course.id, l.id))}
       <div class="tr-plist-foot">
         ${l.previous_module ? html`<a href="${lessonHref(l.previous_module.first_lesson_id, l.course.id)}">&larr; Prev Module${l.previous_module.module_number > 0 ? html` ${l.previous_module.module_number}` : ""}</a>` : html`<span class="tr-dis">&larr; Prev Module</span>`}
@@ -269,7 +260,7 @@ export function lessonContent(l: Lesson): Markup {
 
 /** A locked lesson (409): a plain message and the way back. */
 export function lockedContent(): Markup {
-  return html`<div class="pd md-plain tr-page" data-md-page="lesson-locked">${pageHero("Lesson locked", "")}
-  <section class="md-card"><p>${LOCKED_LINE}</p><p><a class="md-app-btn" href="${ACADEMY_PATH}">Back to Academy</a></p></section>
+  return html`<div class="tr-page tr-in-phq" data-tr="lesson-locked"><h2 class="tr-h2">Lesson locked</h2>
+  <p>${LOCKED_LINE}</p><p><a class="md-app-btn" href="${ACADEMY_PATH}">Back to Academy</a></p>
 </div>`;
 }

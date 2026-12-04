@@ -9,7 +9,7 @@
 .sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button { flex: 0 0 auto; padding: 12px 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:hover { color: var(--text); }
 .sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button.is-on { color: var(--text); border-bottom-color: var(--primary, #2A50D0); }
-.sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: -2px; }
 @media (min-width: 900px) { :is(#view-contacts, #ct-dialog-slot) .ct-tabs-host { padding-right: 164px; margin-bottom: 24px; } }
 :is(#view-contacts, #ct-dialog-slot) .ct-card { min-width: 0; margin-bottom: 16px; padding: 20px 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow); color: var(--text); }
 :is(#view-contacts, #ct-dialog-slot) .ct-h2 { margin: 0 0 8px; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); }
@@ -21,18 +21,18 @@
 :is(#view-contacts, #ct-dialog-slot) .ct-label { display: block; margin: 0 0 6px; padding: 0; font-size: 14px; font-weight: 600; color: var(--text-2); }
 :is(#view-contacts, #ct-dialog-slot) .ct-input { display: block; width: 100%; min-height: 44px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-area { min-height: 140px; padding: 10px 12px; resize: vertical; }
-:is(#view-contacts, #ct-dialog-slot) .ct-input:focus, :is(#view-contacts, #ct-dialog-slot) .ct-input:focus-visible { outline: none; border-color: var(--link, #6C8CFF); box-shadow: 0 0 0 1px var(--link, #6C8CFF); }
+:is(#view-contacts, #ct-dialog-slot) .ct-input:focus, :is(#view-contacts, #ct-dialog-slot) .ct-input:focus-visible { outline: none; box-shadow: none; }
 :is(#view-contacts, #ct-dialog-slot) .ct-input[aria-invalid="true"] { border-color: var(--err-line); }
 :is(#view-contacts, #ct-dialog-slot) .ct-req { color: var(--err-h); }
 :is(#view-contacts, #ct-dialog-slot) .ct-filepick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
 :is(#view-contacts, #ct-dialog-slot) .ct-filebtn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; cursor: pointer; }
-:is(#view-contacts, #ct-dialog-slot) .ct-file:focus-visible + .ct-filebtn { outline: none; border-color: var(--link, #6C8CFF); box-shadow: 0 0 0 1px var(--link, #6C8CFF); }
+:is(#view-contacts, #ct-dialog-slot) .ct-file:focus-visible + .ct-filebtn { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-filename { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 :is(#view-contacts, #ct-dialog-slot) .ct-error { margin: 6px 0 0; color: var(--err-h); font-size: 14px; line-height: 1.4; }
 :is(#view-contacts, #ct-dialog-slot) .ct-error[hidden] { display: none; }
 :is(#view-contacts, #ct-dialog-slot) .ct-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-danger { color: var(--err-h); }
-:is(#view-contacts, #ct-dialog-slot) .no-btn:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--link, #6C8CFF); }
+:is(#view-contacts, #ct-dialog-slot) .no-btn:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-list { margin: 0; padding: 0; list-style: none; }
 :is(#view-contacts, #ct-dialog-slot) .ct-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--card-line); }
 :is(#view-contacts, #ct-dialog-slot) .ct-row:last-child { border-bottom: 0; }
@@ -58,7 +58,7 @@
 :is(#view-contacts, #ct-dialog-slot) .ct-combo { position: relative; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo .ct-combo-native { position: absolute; inset: 0; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; appearance: none; -webkit-appearance: none; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-box { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0 36px 0 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); cursor: pointer; }
-:is(#view-contacts, #ct-dialog-slot) .ct-combo-box:focus-within { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
+:is(#view-contacts, #ct-dialog-slot) .ct-combo-box:focus-within { box-shadow: none; outline: none; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--bl-select-text); font: inherit; font-size: 16px; cursor: pointer; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-input:focus { outline: none; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-caret { position: absolute; top: 50%; right: 15px; width: 7px; height: 7px; border-right: 2px solid var(--meta); border-bottom: 2px solid var(--meta); transform: translateY(-70%) rotate(45deg); transition: transform .15s ease; pointer-events: none; }
@@ -69,58 +69,14 @@
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-opt:hover, :is(#view-contacts, #ct-dialog-slot) .ct-combo-opt.is-active { background: color-mix(in srgb, var(--link) 12%, transparent); }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-opt.is-selected { background: color-mix(in srgb, var(--link) 20%, transparent); color: var(--link); font-weight: 600; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-opt.is-disabled { background: none; color: var(--meta); cursor: default; }
-/* the contacts app: groups | A-Z list | detail, one bordered card in the dash colours */
-:is(#view-contacts, #ct-dialog-slot) .ct-app { display: grid; grid-template-columns: 230px minmax(260px, 340px) minmax(0, 1fr); height: clamp(480px, calc(100vh - 190px), 820px); min-width: 0; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow); color: var(--text); overflow: hidden; }
-:is(#view-contacts, #ct-dialog-slot) .ct-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; padding: 14px; box-sizing: border-box; }
-:is(#view-contacts, #ct-dialog-slot) .ct-col-groups { border-right: 1px solid var(--card-line); background: color-mix(in srgb, var(--link) 4%, var(--card)); }
-:is(#view-contacts, #ct-dialog-slot) .ct-col-list { border-right: 1px solid var(--card-line); padding: 0; }
-:is(#view-contacts, #ct-dialog-slot) .ct-side-ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
-:is(#view-contacts, #ct-dialog-slot) .ct-side-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
-:is(#view-contacts, #ct-dialog-slot) .ct-side-btn:hover { background: color-mix(in srgb, var(--link) 10%, transparent); }
-:is(#view-contacts, #ct-dialog-slot) .ct-side-btn.is-on { background: color-mix(in srgb, var(--link) 20%, transparent); color: var(--link); font-weight: 600; }
-:is(#view-contacts, #ct-dialog-slot) .ct-side-btn:focus-visible, :is(#view-contacts, #ct-dialog-slot) .ct-row-btn:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--link, #6C8CFF); }
-:is(#view-contacts, #ct-dialog-slot) .ct-side-name { min-width: 0; overflow-wrap: anywhere; }
-:is(#view-contacts, #ct-dialog-slot) .ct-side-count { color: var(--meta); font-size: 13px; }
-:is(#view-contacts, #ct-dialog-slot) .ct-side-foot { margin-top: 12px; display: grid; gap: 8px; }
-:is(#view-contacts, #ct-dialog-slot) .ct-side-foot .no-btn { min-height: 40px; }
-@media (max-width: 899.98px) { :is(#view-contacts, #ct-dialog-slot) .ct-side-foot .no-btn { min-height: 44px; } } /* DASH-BTN-44 */
-:is(#view-contacts, #ct-dialog-slot) .ct-list-head { display: flex; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--card-line); }
-:is(#view-contacts, #ct-dialog-slot) .ct-list-head .ct-search { flex: 1; margin: 0; }
-:is(#view-contacts, #ct-dialog-slot) .ct-plus { min-width: 44px; padding: 0; font-size: 22px; line-height: 1; }
-:is(#view-contacts, #ct-dialog-slot) .ct-back { display: none; }
-:is(#view-contacts, #ct-dialog-slot) .ct-results { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 12px; }
-:is(#view-contacts, #ct-dialog-slot) .ct-sec { margin: 0; }
-:is(#view-contacts, #ct-dialog-slot) .ct-letter { position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 4px 4px; background: var(--card); color: var(--meta); font-size: 13px; font-weight: 700; }
-:is(#view-contacts, #ct-dialog-slot) .ct-row-btn { display: grid; gap: 2px; width: 100%; min-height: 48px; padding: 6px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-:is(#view-contacts, #ct-dialog-slot) .ct-row-btn:hover { background: color-mix(in srgb, var(--link) 10%, transparent); }
-:is(#view-contacts, #ct-dialog-slot) .ct-row-btn.is-on { background: color-mix(in srgb, var(--link) 20%, transparent); }
-:is(#view-contacts, #ct-dialog-slot) .ct-col-detail { padding: 24px; }
-:is(#view-contacts, #ct-dialog-slot) .ct-empty { margin: auto; text-align: center; color: var(--meta); }
-:is(#view-contacts, #ct-dialog-slot) .ct-d-top { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
-:is(#view-contacts, #ct-dialog-slot) .ct-avatar { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 50%; background: color-mix(in srgb, var(--link) 22%, var(--card)); color: var(--link); font-size: 22px; font-weight: 700; }
-:is(#view-contacts, #ct-dialog-slot) .ct-d-name { margin: 0 0 12px; font-size: 24px; font-weight: 700; line-height: 1.25; color: var(--text); overflow-wrap: anywhere; }
-:is(#view-contacts, #ct-dialog-slot) .ct-d-top .ct-d-name { margin: 0; }
-:is(#view-contacts, #ct-dialog-slot) .ct-d-name.is-none { color: var(--meta); font-style: italic; font-weight: 500; }
-:is(#view-contacts, #ct-dialog-slot) .ct-d-fields { margin: 0 0 16px; display: grid; gap: 14px; }
-:is(#view-contacts, #ct-dialog-slot) .ct-d-field dt { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--meta); }
-:is(#view-contacts, #ct-dialog-slot) .ct-d-field dd { margin: 0; font-size: 16px; color: var(--text); }
 :is(#view-contacts, #ct-dialog-slot) .ct-sample { color: var(--link); font-size: 15px; font-weight: 600; text-decoration: underline; }
-:is(#view-contacts, #ct-dialog-slot) .ct-sample:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--link, #6C8CFF); border-radius: 4px; }
+:is(#view-contacts, #ct-dialog-slot) .ct-sample:focus-visible { box-shadow: none; border-radius: 4px; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-input::placeholder, :is(#view-contacts, #ct-dialog-slot) .ct-combo-input::placeholder { color: var(--meta); opacity: 1; }
 /* dialogs */
 :is(#view-contacts, #ct-dialog-slot) .ct-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(5,10,30,.66); }
 :is(#view-contacts, #ct-dialog-slot) .ct-dialog { box-sizing: border-box; max-height: calc(100vh - 48px); overflow-y: auto; width: min(480px, 100%); padding: 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); color: var(--text); }
 :is(#view-contacts, #ct-dialog-slot) .ct-dialog .ct-h2 { margin-bottom: 16px; }
 @media (max-width: 720px) {
-  :is(#view-contacts, #ct-dialog-slot) .ct-app { display: block; height: auto; min-height: 60vh; }
-  :is(#view-contacts, #ct-dialog-slot) .ct-col { display: none; border-right: 0; }
-  /* INBOX-FIX-9 F6: on a phone the groups pane is part of the one card: no lighter block that ends where its content ends */
-  :is(#view-contacts, #ct-dialog-slot) .ct-col-groups { background: transparent; flex: 1 1 auto; }
-  :is(#view-contacts, #ct-dialog-slot) .ct-app { background: var(--card); }
-  :is(#view-contacts, #ct-dialog-slot) .ct-app[data-pane="groups"] .ct-col-groups, :is(#view-contacts, #ct-dialog-slot) .ct-app[data-pane="list"] .ct-col-list, :is(#view-contacts, #ct-dialog-slot) .ct-app[data-pane="detail"] .ct-col-detail { display: flex; }
-  :is(#view-contacts, #ct-dialog-slot) .ct-back { display: inline-flex; align-self: flex-start; min-height: 44px; } /* DASH-BTN-44 */
-  :is(#view-contacts, #ct-dialog-slot) .ct-col-detail .ct-back { margin-bottom: 8px; }
-  :is(#view-contacts, #ct-dialog-slot) .ct-list-head .ct-back { flex: none; }
       :is(#view-contacts, #ct-dialog-slot) .ct-card { padding: 16px; }
   :is(#view-contacts, #ct-dialog-slot) .ct-row { align-items: flex-start; flex-wrap: wrap; }
   :is(#view-contacts, #ct-dialog-slot) .ct-row-actions { width: 100%; }
@@ -132,7 +88,6 @@
 /* AUTO-GROUPS (z8uq9mn889): the "…" menu of an owner group, the built-in groups' divider and note */
 :is(#view-contacts, #ct-dialog-slot) .ct-locked { flex-wrap: wrap; }
 :is(#view-contacts, #ct-dialog-slot) .ct-sure { margin-top: 4px; }
-@media (max-width: 899.98px) { :is(#view-contacts, #ct-dialog-slot) .ct-side-btn { min-height: 44px; } }
 @media (max-width: 720px) {
   :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet { place-items: end stretch; padding: 0; }
   :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { width: 100%; max-height: 88vh; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; border-bottom: 0; }
@@ -141,8 +96,101 @@
 
 /* Santé rank on a contact (z8uq9mn888): the line wraps, nothing scrolls sideways at 320, taps are 44px on a phone. */
 
-:is(#view-contacts, #ct-dialog-slot) .ct-side-label { margin: 14px 12px 4px; padding: 0; list-style: none; color: var(--meta); font-size: 12px; font-weight: 600; line-height: 1.3; letter-spacing: .02em; overflow-wrap: anywhere; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-head { padding: 8px 12px 4px; color: var(--meta); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
 :is(#view-contacts, #ct-dialog-slot) .ct-main-edit { display: grid; gap: 6px; margin: 0 0 14px; min-width: 0; }
 :is(#view-contacts, #ct-dialog-slot) .ct-main-note { margin: 0; font-size: 13px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-main-line { overflow-wrap: anywhere; }
+
+/* My Team in the TWC Inc layout (PARTNER-UI-UPDATE-1-FIX-2 G3; /Users/edgeronilla/Dev/twcinc/app/partnership/templates/partnership/partials/_section_team.html and css/partnership.css):
+   the chips and the search over one table with a foot. The table, chips, search, badge and avatar look is css/pack-partnership.css (.tbl-toolbar, .chipseg, .tbl-search, .tbl, .badge, .who-av);
+   this adds the owner's parts: the action row, the chip counts, the icon buttons and the foot. Focus is light blue, never gold. */
+#view-contacts .ct-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.phq .ct-team { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+/* FIX-3 H6: My Team wears the Prospects card (pack-store-prospects.css: .jr-pr-chips, .jr-pr-table, .jr-pr-foot, .jr-act). This adds the owner's parts only. */
+.sms-app .jr-root .ct-chips .ct-chip-n { margin-left: 8px; font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); }
+.sms-app .jr-root .ct-chips .jr-pr-chip.is-on .ct-chip-n { background: rgba(255,255,255,.22); color: #fff; }
+.phq .ct-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 12px; }
+.phq .ct-acts-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.phq .ct-acts .no-btn { min-height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; font-size: 14px; }
+.phq .ct-acts .no-btn[hidden] { display: none; }
+.sms-app .jr-root .ct-results { min-width: 0; }
+.sms-app .jr-root .ct-tbl thead th.ct-th-act, .sms-app .jr-root .ct-tbl td.jr-pr-c-act { width: 116px; }
+.sms-app .jr-root .ct-tbl .jr-pr-sub, .sms-app .jr-root .ct-tbl td.ct-c-mob { white-space: nowrap; }
+.sms-app .jr-root .ct-tbl td.ct-c-mob { font-variant-numeric: tabular-nums; }
+.sms-app .jr-root .ct-chips-row { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.sms-app .jr-root .ct-chip { min-height: 24px; font-size: 13px; }
+.sms-app .jr-root .jr-act.ct-danger { color: var(--err-h, #B3261E); }
+.sms-app .jr-root .ct-foot-l { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sms-app .jr-root .ct-saved { color: var(--meta); }
+.phq .ct-back-bar { margin: 0 0 14px; }
+@media (max-width: 640px) {
+  .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-none { display: none; }
+  .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-c-mob { font-size: 14px; color: var(--meta); }
+  .sms-app .jr-root .ct-tbl td.jr-pr-c-act { width: auto; }
+  .phq .ct-acts .no-btn { min-height: 44px; flex: 1 1 auto; justify-content: center; }
+  .phq .ct-acts-group { width: 100%; }
+  .phq .ct-acts-main { justify-content: stretch; }
+}
+/* MY-TEAM-LAYOUT-REDO (Coach Ed, 2026-12-04): the Media Library look. The green head holds the title (left) and the four actions (right): New group, Legacy Distributor and
+   Upload CSV as outlined white buttons, Add contact the one white-filled primary. Under it ONE filter row in the Media Library pill style (pack-media.css .ml-search / .ml-sort):
+   search, All | Member | Distributor, Rank, My Group. The head is outside .sms-app, so its buttons carry their own colours. Focus is never blue (K6). */
+.phq .phq-card:has(#ct-root) .fn-head .card-sub { display: none; }
+.phq .fn-head .ct-acts-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 0 0 auto; min-width: 0; }
+.phq .fn-head .ct-acts-head .no-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; min-height: 38px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .75); border-radius: 10px; background: transparent; color: #fff; font: 700 14px 'Open Sans', system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.phq .fn-head .ct-acts-head .no-btn:hover { background: rgba(255, 255, 255, .14); }
+.phq .fn-head .ct-acts-head .no-btn.no-btn-primary { background: #fff; border-color: #fff; color: #03572d; }
+.phq .fn-head .ct-acts-head .no-btn.no-btn-primary:hover { background: #E8F2EE; }
+.phq .fn-head .ct-acts-head .no-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: none; }
+.phq .fn-head .ct-acts-head .no-btn svg { flex: 0 0 auto; }
+.phq .fn-head .ct-acts-head .no-btn[hidden] { display: none; }
+.phq .ct-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; min-width: 0; }
+.phq .ct-qpill, .phq .ct-fsel, .sms-app .jr-root .ct-seg { box-sizing: border-box; height: 44px; margin: 0; background: #F2F7F4; border: 1px solid #E2E8F0; border-radius: 999px; color: #5B6B63; }
+.phq .ct-qpill { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 0 15px; line-height: 1; }
+.phq .ct-qpill svg { flex: 0 0 auto; }
+.phq .ct-qpill .ct-qinput { flex: 1 1 auto; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; box-shadow: none; background: transparent; color: #14201B; font: 500 16px 'Open Sans', system-ui, sans-serif; -webkit-appearance: none; appearance: none; }
+.phq .ct-qpill .ct-qinput::placeholder { color: #5B6B63; opacity: 1; }
+.phq .ct-qpill .ct-qinput::-webkit-search-cancel-button, .phq .ct-qpill .ct-qinput::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.phq .ct-qpill:focus-within, .phq .ct-fsel:focus-within { box-shadow: none; outline: none; }
+.phq .ct-fsel { position: relative; flex: 0 0 auto; width: 178px; min-width: 0; }
+.phq .ct-fsel-group { width: 196px; }
+.phq .ct-fsel > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; z-index: 1; }
+.phq .ct-fsel .ct-field { margin: 0; height: 100%; }
+.phq .ct-fsel .ct-combo { height: 100%; }
+.phq #view-contacts .ct-fsel .ct-combo-box { height: 100%; min-height: 0; padding: 0 34px 0 38px; border: 0; border-radius: 999px; background: transparent; }
+.phq .ct-fsel .ct-combo-input { color: #14201B; font: 600 16px 'Open Sans', system-ui, sans-serif; text-overflow: ellipsis; }
+.phq .ct-fsel .ct-combo-input::placeholder { color: #14201B; }
+.phq .ct-gtools { display: flex; gap: 8px; }
+.phq .ct-gtools[hidden] { display: none; }
+.sms-app .jr-root .ct-seg { display: inline-flex; align-items: center; flex: 0 0 auto; padding: 3px; gap: 2px; }
+.sms-app .jr-root .ct-seg-b { display: inline-flex; align-items: center; justify-content: center; gap: 0; height: 36px; min-height: 0; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #14201B; font: 600 15px 'Open Sans', system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.sms-app .jr-root .ct-seg-b:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.sms-app .jr-root .ct-seg-b.is-on { background: var(--primary); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+.sms-app .jr-root .ct-seg-b:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; box-shadow: none; }
+.sms-app .jr-root .ct-seg-b .ct-chip-n { margin-left: 8px; font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); }
+.sms-app .jr-root .ct-seg-b.is-on .ct-chip-n { background: rgba(255, 255, 255, .22); color: #fff; }
+html[data-theme="dark"] .phq .ct-qpill, html[data-theme="dark"] .phq .ct-fsel, html[data-theme="dark"] .sms-app .jr-root .ct-seg { background: #17201B; border-color: #3A4A42; color: #A9B8B0; }
+html[data-theme="dark"] .phq .ct-qpill .ct-qinput, html[data-theme="dark"] .phq .ct-fsel .ct-combo-input, html[data-theme="dark"] .sms-app .jr-root .ct-seg-b { color: #E6EDE9; }
+html[data-theme="dark"] .phq .ct-qpill .ct-qinput::placeholder { color: #A9B8B0; }
+@media (max-width: 900px) { .phq .ct-fsel, .phq .ct-fsel-group { flex: 1 1 150px; width: auto; } .sms-app .jr-root .ct-seg { flex: 1 1 auto; } .sms-app .jr-root .ct-seg-b { flex: 1 1 auto; } }
+@media (max-width: 640px) {
+  .phq .ct-qpill { flex: 1 1 100%; }
+  .sms-app .jr-root .ct-seg { flex: 1 1 100%; min-width: 0; }
+  .sms-app .jr-root .ct-seg-b { min-width: 0; padding: 0 6px; font-size: 14px; }
+  .sms-app .jr-root .ct-seg-b .ct-chip-n { margin-left: 5px; padding: 1px 6px; font-size: 11px; }
+  .phq .ct-fsel, .phq .ct-fsel-group { flex: 1 1 calc(50% - 5px); min-width: 0; }
+  .phq .ct-fsel .ct-combo-input { font-size: 15px; }
+  .phq #view-contacts .ct-fsel .ct-combo-box { padding-left: 36px; padding-right: 28px; }
+  .phq .ct-fsel > svg { left: 12px; }
+  .phq .ct-gtools { flex: 1 1 100%; }
+  /* the head: the title row, then the actions as one compact row; the three outlined ones show their icon only (the label is the button's aria-label and title), Add contact keeps its label */
+  .phq .fn-head .ct-acts-head { flex: 1 1 100%; width: 100%; justify-content: flex-start; }
+  .phq .fn-head .ct-acts-head .no-btn:not(.no-btn-primary) { flex: 0 0 auto; width: 44px; min-height: 44px; padding: 0; }
+  .phq .fn-head .ct-acts-head .no-btn:not(.no-btn-primary) .ct-bl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .phq .fn-head .ct-acts-head .no-btn.no-btn-primary { flex: 1 1 auto; min-height: 44px; min-width: 0; }
+  .phq .ct-acts-head { gap: 8px; }
+}
+@media (max-width: 360px) {
+  .phq .ct-fsel > svg { display: none; } /* no room for the icons beside "All ranks" / "All groups" at 320 */
+  .phq #view-contacts .ct-fsel .ct-combo-box { padding-left: 12px; padding-right: 26px; }
+  .sms-app .jr-root .ct-seg-b .ct-chip-n { display: none; } /* no room for the counts at 320 */
+}

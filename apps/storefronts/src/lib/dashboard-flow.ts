@@ -23,9 +23,10 @@ import { fetchCatalog } from "./shop-api.ts";
 import { ORDER_ID, readReviewForm, submitReview } from "./review-flow.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
 import { PURCHASES_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
-import { appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
+import { NO_PURCHASE_LINE, appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
 import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
-import { helpContent, purchasesList } from "../views/sante/member-pages.ts";
+import { helpContent } from "../views/sante/member-pages.ts";
+import { purchasesTimeline } from "../views/sante/pack-purchases.ts";
 import { NO_ERRORS, homePanels, type PanelErrors, type TermsVersion } from "../views/sante/pack-member.ts";
 import type { Site } from "../lib/django.ts";
 import type { Markup } from "./html.ts";
@@ -78,11 +79,13 @@ function render(
   terms: TermsVersion | null = null, order: OrderCard | null = null, all: OrderCard[] | null = [],
 ): Response {
   const posted = { ...(over.posted ?? {}), submit_key: randomBytes(12).toString("base64url") };
-  const panels = homePanels({ pack, registration: reg, mobile, pack_errors: over.pack_errors, reg_errors: over.reg_errors, posted, terms, order });
+  const panels = homePanels({ pack, registration: reg, mobile, pack_errors: over.pack_errors, reg_errors: over.reg_errors, posted, terms, order, timeline: !!all && !!pack && all.some((c) => c.order_number === pack.order_number) });
   const locked = !!pack?.lock;
   const scripts = ["js/pack-dashboard.js", ...(locked ? ["js/pack-select.js", ...HOME_SCRIPTS] : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : [])];
-  const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : noPurchaseCard()}${purchasesList(all)}</div>`;
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts, styles: locked ? ["css/pack-select.css"] : [] }), status);
+  const ch = chrome(d.site, d.now, d.member);
+  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member), store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE });
+  const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}</div>`;
+  return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...scripts, "js/pack-receipt.js"], styles: [...(locked ? ["css/pack-select.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css"] }), status);
 }
 
 /** The Home: the hero, the Announcements & promos panel (nothing when there are none) and the slots M3 fills. A member whose order
@@ -165,14 +168,14 @@ async function plainPage(d: Dash, key: string, title: string, content: (appUrl: 
 /** Members order in the app; there is no earnings figure and no referral link here (held). */
 export const affiliatePage = (d: Dash) => plainPage(d, "affiliate", "Affiliate Hub", (url) => appOrdersContent("Affiliate Hub", url));
 
-/** POST /dashboard/orders/review/: the signed-in member reviews a line of their own delivered order. Django checks the order is theirs. */
+/** POST /dashboard/orders/review/ (it answers back to My Purchases): the signed-in member reviews a line of their own delivered order. Django checks the order is theirs. */
 export async function reviewPost(d: Dash, text: Record<string, string>): Promise<Response> {
   const s = await session(d);
   if ("response" in s) return s.response;
   const form = readReviewForm(text);
   const orderId = (text.order_id ?? "").trim();
   if (!form || !ORDER_ID.test(orderId)) return neutralNotFound();
-  return submitReview({ host: d.call.host, visitor_ip: d.call.visitor_ip, order_id: orderId, view_token: "", member_token: d.call.member_token, calls: d.calls }, form, "/dashboard/orders/");
+  return submitReview({ host: d.call.host, visitor_ip: d.call.visitor_ip, order_id: orderId, view_token: "", member_token: d.call.member_token, calls: d.calls }, form, PURCHASES_PATH);
 }
 
 /** Whether the dashboard is locked to My Purchases (the order is rejected): other member pages use this. */

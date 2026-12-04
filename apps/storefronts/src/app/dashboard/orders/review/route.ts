@@ -1,4 +1,4 @@
-/* The review post of My Orders, /dashboard/orders/review/: the signed-in member reviews a line of their own delivered order. */
+/* The member's review post, /dashboard/orders/review/: the signed-in member reviews a line of their own delivered order. */
 import { reviewPost } from "../../../../lib/dashboard-flow.ts";
 import { dashPost, others, textOf } from "../../../../lib/dashboard-route.ts";
 import { neutralNotFound } from "../../../../views/neutral.ts";

@@ -303,7 +303,7 @@ test("the preview popup CSS: two panes, scrolling caption, pinned actions, round
   assert.match(/^\.ml-m-acts \{([^}]*)\}/m.exec(css)?.[1] ?? "", /margin-top: auto/);
   assert.match(/^\.ml-m-close \{([^}]*)\}/m.exec(css)?.[1] ?? "", /border-radius: 50%/);
   assert.match(css, /@media \(max-width: 800px\) \{[^@]*\.ml-dialog\[open\] \{ display: block; \}/);
-  assert.match(css, /\.ml-m-close:focus-visible \{ outline: 2px solid #6C8CFF/);
+  assert.match(css, /\.ml-m-close:focus-visible \{ outline: 2px solid var\(--pk-focus,#03572d\)/);
 });
 
 test("Copy caption and Copied share one grid cell, so the button keeps its size", () => {
@@ -329,7 +329,7 @@ test("the filter dropdowns (H9): the sort's pill, wrapping row, stacked on a pho
   assert.match(css, /\.ml-tools \{ flex-wrap: wrap;/);
   assert.match(css, /@media \(max-width: 639px\) \{ \.ml-tools \.ml-sort \{ flex: 1 1 100%; \}/);
   assert.doesNotMatch(css, /\.ml-pill|\.ml-count/);
-  assert.match(css, /#6C8CFF/);
+  assert.doesNotMatch(css, /:focus[^{]*\{[^}]*#6C8CFF/); // K6: no blue focus
   assert.doesNotMatch(css, /\.ml-rail|\.ml-scrim|\.ml-layout|\.ml-head|\.ml-filter-btn|#E4C96A|#8A6513/);
   assert.doesNotMatch(js, /setDrawer|data-ml-rail|ml-scrim/);
 });
@@ -389,7 +389,7 @@ test("the sort is the approved pk-select in the pill, in light and dark, with th
   assert.match(shell, /\.e4 \.pk-select-box:focus-within, \.e4 \.pk-select\.is-open \.pk-select-box,\nhtml\[data-theme="dark"\] \.e4 \.pk-select-box:focus-within, html\[data-theme="dark"\] \.e4 \.pk-select\.is-open \.pk-select-box \{ box-shadow: none; outline: none; \}/);
   assert.match(shell, /\.e4 \.pk-select-opt\.is-selected \{ background: rgba\(108,140,255,\.16\); color: #173DB8; font-weight: 600; \}/);
   assert.match(shell, /html\[data-theme="dark"\] \.e4 \.pk-select-opt\.is-selected \{ background: rgba\(157,180,255,\.20\); color: #9DB4FF; font-weight: 600; \}/);
-  assert.match(media, /html\[data-theme="dark"\] \.ml-sort:focus-within[^{]*\{ border-color: #6C8CFF/);
+  assert.match(media, /html\[data-theme="dark"\] \.ml-sort:focus-within[^{]*\{ box-shadow: none; outline: none/);
   // Fix 9: the pk-select box fills the pill (so pack-select.js opens the panel at the pill's left edge, full width, 6px below), and the rows are 44px as in Orders.
   assert.match(media, /\.ml-sort \{ flex: 0 0 auto; position: relative; cursor: pointer; padding: 0; gap: 0; \}/);
   assert.match(media, /\.ml-sort > svg \{ position: absolute; left: 13px;/);

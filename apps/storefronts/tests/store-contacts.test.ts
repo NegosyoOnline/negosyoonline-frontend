@@ -201,7 +201,8 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
   assert.doesNotMatch(css, /body\.dash-app/);
   assert.doesNotMatch(css, /#c59a3b|#d4af37|#ffd700/i);
-  assert.match(css, /:focus[^{]*\{[^}]*var\(--link\)/);
+  assert.match(css, /:focus-visible[^{]*\{[^}]*var\(--pk-focus/);
+  assert.doesNotMatch(css, /:focus[^{]*\{[^}]*var\(--link/); // K6: no blue focus
   const boot = readFileSync(path.join(PUBLIC, "js", "store-contacts-boot.js"), "utf8");
   assert.match(boot, /NOStoreContacts\.show\(\)/);
 });

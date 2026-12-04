@@ -21,10 +21,10 @@
 .pe-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid #C9D3CD; border-radius: 999px; background: #fff; color: #35453D; font: 600 15px 'Open Sans', system-ui, sans-serif; text-decoration: none; cursor: pointer; }
 .pe-chip:hover { background: #F2F7F4; }
 .pe-chip[aria-current="true"] { background: #007A3D; border-color: #007A3D; color: #fff; }
-.pe-chip:focus-visible { outline: 3px solid #6C8CFF; outline-offset: 2px; }
+.pe-chip:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 
 /* Article cards: the Training course card, with the product name above the title */
-.pe-grid .tr-card:focus-visible { outline: 3px solid #6C8CFF; outline-offset: 2px; }
+.pe-grid .tr-card:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .pe-grid .tr-thumb { background: #E7EEE9; }
 .pe-product { margin: 0; font: 700 13px 'Open Sans', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #007A3D; }
 .pe-grid .tr-card-desc { -webkit-line-clamp: 3; }
@@ -34,7 +34,7 @@
 /* The article page */
 .pe-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 0 6px; color: #007A3D; font-weight: 700; text-decoration: none; }
 .pe-back:hover { text-decoration: underline; }
-.pe-back:focus-visible { outline: 3px solid #6C8CFF; outline-offset: 2px; border-radius: 6px; }
+.pe-back:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; border-radius: 6px; }
 .pe-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .pe-aside { order: -1; }
 .pe-toc { display: none; }
@@ -63,7 +63,7 @@
   .pe-toc li { margin: 0 0 6px; }
   .pe-toc a { color: #14201B; text-decoration: none; font-weight: 600; }
   .pe-toc a:hover { color: #007A3D; text-decoration: underline; }
-  .pe-toc a:focus-visible { outline: 3px solid #6C8CFF; outline-offset: 2px; border-radius: 4px; }
+  .pe-toc a:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; border-radius: 4px; }
   .pe-cta-end .pe-cta-ic { display: grid; }
 }
 @media (max-width: 640px) {

@@ -275,7 +275,8 @@ test("the route and its assets exist, the script writes no HTML, and the CSS has
   const js = readFileSync(path.join(root, "public/assets/sante/js/pack-partnership.js"), "utf8");
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|document\.write|eval\(/);
   const css = readFileSync(path.join(root, "public/assets/sante/css/pack-partnership.css"), "utf8");
-  assert.match(css, /outline: 2px solid #6C8CFF/);
+  assert.match(css, /outline: 2px solid var\(--pk-focus,#03572d\)/);
+  assert.doesNotMatch(css, /:focus[^{]*\{[^}]*#6C8CFF/i); // K6: no blue focus
   assert.doesNotMatch(css, /#(?:C9A227|E1C341|E4C96A|FFD700|D4AF37)/i);
   assert.match(css, /html\[data-theme="dark"\]/);
 });

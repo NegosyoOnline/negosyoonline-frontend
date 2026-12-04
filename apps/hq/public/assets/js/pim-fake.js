@@ -22,8 +22,8 @@
     return rows.map(function (r, i) { return Object.assign({ id: prefix + "_" + (i + 1), status: i === 0 ? "published" : "draft", sort_order: i + 1, meta: meta(), is_sample: true }, r); });
   }
   var INHERITABLE = ["tagline", "short_description", "videos", "overview", "highlights", "supporting_image", "featured_video", "quick_facts", "health_intro", "benefits",
-    "topic_links", "ingredient_ids", "full_list", "nutrition_serving", "nutrition_servings", "nutrition_rows", "dietary", "usage_steps", "usage_recommended", "usage_storage",
-    "precautions", "quality", "certification_ids", "research_summary", "research_links", "faq_ids", "distributor_item_ids", "marketing_resource_ids", "customer_questions",
+    "ingredient_ids", "full_list", "nutrition_serving", "nutrition_servings", "nutrition_rows", "dietary", "usage_steps", "usage_recommended", "usage_storage",
+    "precautions", "quality", "certification_ids", "research_summary", "faq_ids", "distributor_item_ids", "marketing_resource_ids", "customer_questions",
     "talking_points", "related_ids"];
 
   /* contract S: back to draft only from pending_review and approved; publish only from approved; archived is the end */
@@ -77,12 +77,12 @@
       videos: [], overview: [{ type: "p", text: "DEV SAMPLE overview paragraph. Placeholder text, not verified product information." }, { type: "list", items: ["Sample point one", "Sample point two"] }],
       highlights: [{ text: "Sample highlight one" + SAMPLE, icon: "leaf", enabled: true }, { text: "Sample highlight two" + SAMPLE, icon: "sparkle", enabled: true }], supporting_image: null, featured_video: "",
       quick_facts: [{ label: "Form", value: "Powder sachet", icon: "cup", enabled: true }, { label: "Sample fact", value: "DEV SAMPLE", icon: "info", enabled: true }],
-      health_intro: "DEV SAMPLE introduction.", benefits: [{ title: "Sample benefit one" + SAMPLE, text: "DEV SAMPLE placeholder wording. Not a claim.", enabled: true }], topic_links: [{ topic: { id: "top_1", label: "Everyday nutrition" + SAMPLE }, summary: "DEV SAMPLE product-specific summary. Not reviewed.", talking_points: "", featured: true, enabled: true }],
+      health_intro: "DEV SAMPLE introduction.", benefits: [{ title: "Sample benefit one" + SAMPLE, text: "DEV SAMPLE placeholder wording. Not a claim.", enabled: true }],
       ingredient_ids: [{ id: "ing_1", label: "Barley grass powder" + SAMPLE }, { id: "ing_2", label: "Stevia leaf extract" + SAMPLE }], full_list: "DEV SAMPLE ingredient list.",
       nutrition_serving: "1 sachet (3 g)", nutrition_servings: "", nutrition_rows: [{ label: "Sample nutrient", amount: "0", unit: "g", dv: "", enabled: true }], dietary: [],
       usage_steps: [{ title: "Mix", text: "DEV SAMPLE: stir one sachet into a glass of water.", enabled: true }], usage_recommended: "", usage_storage: "DEV SAMPLE: keep in a cool, dry place.",
       precautions: [{ text: "DEV SAMPLE precaution text.", enabled: true }], quality: [{ type: "p", text: "DEV SAMPLE quality statement." }], certification_ids: [], research_summary: "",
-      research_links: [], faq_ids: [{ id: "faq_1", label: "How do I prepare a sachet?" + SAMPLE }], distributor_item_ids: [{ id: "dis_1", label: "Sample customer Q&A" + SAMPLE }, { id: "dis_2", label: "Sample presentation guide" + SAMPLE }], marketing_resource_ids: [], customer_questions: [], talking_points: [], related_ids: [] });
+      faq_ids: [{ id: "faq_1", label: "How do I prepare a sachet?" + SAMPLE }], distributor_item_ids: [{ id: "dis_1", label: "Sample customer Q&A" + SAMPLE }, { id: "dis_2", label: "Sample presentation guide" + SAMPLE }], marketing_resource_ids: [], customer_questions: [], talking_points: [], related_ids: [] });
     var herbal = Object.assign({ id: "fam_2", name: "Sample herbal capsule" + SAMPLE, slug: "sample-herbal-capsule", category_id: "cat_2", status: "draft", meta: meta() }, empty());
     herbal.tagline = "DEV SAMPLE sparse product"; herbal.short_description = "DEV SAMPLE: a product with few sections, to see nothing empty is drawn.";
     db.families = [barley, herbal];
@@ -92,11 +92,14 @@
       variant("var_3", "fam_1", "Barley with stevia, 200 g canister" + SAMPLE, "barley-stevia-200g", "200 g canister", "Canister, 200 g", "", "SMP-200", "draft", false, 3),
       variant("var_4", "fam_2", "Sample herbal capsule, 60 capsules" + SAMPLE, "sample-herbal-60", "60 capsules", "Bottle of 60", "60", "SMP-060", "draft", false, 4)
     ];
+    db.categories.forEach(function (c, i) { c.status = i === 0 ? "published" : "draft"; c.meta = meta(); c.has_unpublished_changes = false; });
+    db.media.forEach(function (m) { m.key = "media/" + m.id + "/" + String(m.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"); m.url = null; });
     db.productTopics = [Object.assign({ id: "pt_1", family_id: "fam_1", topic: ref("top_1"), relevance: "DEV SAMPLE product-specific relevance. Not reviewed.", ingredient_ids: [ref("ing_1")],
-      nutrients: [{ name: "Sample nutrient", note: "DEV SAMPLE note", enabled: true }], reference_ids: [ref("res_1")], evidence_scope: "ingredient", limitations: "DEV SAMPLE limitation: ingredient research only.",
+      nutrients: [{ name: "Sample nutrient", note: "DEV SAMPLE note", enabled: true }], reference_ids: [ref("res_1")], evidence_types: ["laboratory"], limitations: "DEV SAMPLE limitation: ingredient research only.", establishes_product_benefit: false,
+      research_says: [{ text: "DEV SAMPLE statement of what the research says.", scope: "ingredient", enabled: true }], practical: [{ type: "p", text: "DEV SAMPLE practical wellness education." }],
       approved_responses: [{ question: "DEV SAMPLE question?", response: "DEV SAMPLE approved response.", enabled: true }], claims_to_avoid: [{ text: "DEV SAMPLE claim to avoid.", enabled: true }],
       precautions: [{ text: "DEV SAMPLE precaution.", enabled: true }], featured: true, sort_order: 1, status: "draft", meta: meta() })];
-    db.productResearch = [{ id: "pr_1", family_id: "fam_1", research: ref("res_1"), interpretation: "DEV SAMPLE interpretation for this product. Not reviewed.", evidence_scope: "ingredient", limitations: "DEV SAMPLE limitation.",
+    db.productResearch = [{ id: "pr_1", family_id: "fam_1", research: ref("res_1"), interpretation: [{ type: "p", text: "DEV SAMPLE interpretation for this product. Not reviewed." }], evidence_scope: "ingredient", limitations: "DEV SAMPLE limitation.",
       featured: false, sort_order: 1, status: "draft", meta: meta() }];
     seedReview();
     db.variants[1].overrides = { nutrition_serving: "1 sachet (3 g), 30-pack label", usage_storage: { "$hidden": true } };
@@ -123,7 +126,7 @@
   function empty() {
     var out = {};
     INHERITABLE.forEach(function (k) {
-      out[k] = /_ids$|^videos$|highlights|quick_facts|benefits|topic_links|nutrition_rows|dietary|usage_steps|precautions|research_links|customer_questions|talking_points|overview|quality/.test(k) ? [] : "";
+      out[k] = /_ids$|^videos$|highlights|quick_facts|benefits|nutrition_rows|dietary|usage_steps|precautions|customer_questions|talking_points|overview|quality/.test(k) ? [] : "";
     });
     out.supporting_image = null;
     return out;
@@ -188,9 +191,10 @@
       research: db.productResearch.some(function (x) { return x.family_id === v.family_id; }) ? { summary: val("research_summary") || "", count: 1, publications: db.productResearch.filter(function (x) { return x.family_id === v.family_id; }).map(function (x) {
         var st = find(db.research, x.research.id) || {};
         return { id: st.id, title: st.title || lab(x.research), year: Number(String(st.published_on || "").slice(0, 4)) || null, authors: st.authors || "", journal: st.journal || "", study_type: st.study_type || "", scope: st.evidence_scope || x.evidence_scope || "general", subject: st.subject || "", topics: [], summary: st.summary || "", findings: st.findings || "", limitations: st.limitations || "", links: {},
-          product_relevance: x.interpretation ? { interpretation: [{ type: "p", text: x.interpretation }], evidence_scope: x.evidence_scope || "", limitations: x.limitations || "" } : null };
+          product_relevance: x.interpretation && x.interpretation.length ? { interpretation: clone(x.interpretation), evidence_scope: x.evidence_scope || "", limitations: x.limitations || "" } : null };
       }) } : null,
       faqs: (val("faq_ids") || []).map(function (f) { var q = find(db.faqs, f.id) || {}; return { q: q.question || lab(f), a_blocks: clone(q.answer || []), category: q.category || "general" }; }),
+      preview: true,
       distributor: tiles.length ? { tiles: tiles.map(function (t) { return { qa: "qa", guide: "guide", claims: "claims" }[t] || t; }) } : null,
       downloads: [],
       related: related.map(function (o) { return { slug: o.slug, name: o.name, variant_label: o.variant_label, packaging: o.packaging, image: null }; }),
@@ -198,7 +202,7 @@
     };
   }
   function row(kind, x) {
-    if (kind === "categories") return { id: x.id, name: x.name, slug: x.slug, icon: x.icon, order: x.order, family_count: db.families.filter(function (f) { return f.category_id === x.id; }).length };
+    if (kind === "categories") return { id: x.id, name: x.name, slug: x.slug, icon: x.icon, order: x.order, status: x.status, updated_at: x.meta && x.meta.updated_at, has_unpublished_changes: !!x.has_unpublished_changes, family_count: db.families.filter(function (f) { return f.category_id === x.id; }).length };
     if (kind === "families") return { id: x.id, name: x.name, slug: x.slug, category_id: x.category_id, category_name: (catOf(x.category_id) || {}).name || "", status: x.status,
       variant_count: db.variants.filter(function (v) { return v.family_id === x.id; }).length, updated_at: x.meta.updated_at };
     if (kind === "variants") { var f = famOf(x.family_id) || {}; return { id: x.id, name: x.name, slug: x.slug, family_id: x.family_id, family_name: f.name, category_id: f.category_id,
@@ -227,7 +231,7 @@
     }
     return Object.keys(fields).length ? fields : null;
   }
-  function stamp(rec) { rec.meta.updated_at = tick(); rec.meta.updated_by = "sample.staff"; }
+  function stamp(rec) { rec.meta.updated_at = tick(); rec.meta.updated_by = "sample.staff"; if (rec.meta.published_at && rec.status !== "archived") rec.has_unpublished_changes = true; }
 
   /* ---- relationships: written as ids, read as {id, label} (contract S) ---- */
   var LIBKEYS = ["ingredients", "topics", "research", "faqs", "distributor", "marketing", "certifications", "media", "families", "variants", "categories"];
@@ -273,6 +277,7 @@
     defs.forEach(function (f) {
       var v = merged[f.key];
       if (f.required && blank(v)) fields[f.key] = "Required.";
+      if (f.max && typeof v === "string" && v.length > f.max) fields[f.key] = "Use " + f.max + " characters or fewer.";
       if (f.type === "url" && v && !/^https:\/\/[^\s/?#]+[^\s]*$/i.test(String(v))) fields[f.key] = "The address must be a secure (https) address.";
       if (f.type === "slug" && v) {
         if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(v))) fields[f.key] = "Use lower case letters, numbers and hyphens.";
@@ -287,12 +292,23 @@
   }
   function libCall(kind, method, rid, act, q, body) {
     var list = db[kind], links = kind === "productTopics" || kind === "productResearch";
-    function out(x) { var c = clone(x); if (links) { var f = famOf(x.family_id) || find(db.variants, x.variant_id) || {}; c.product_name = f.name; } return c; }
+    function out(x) { var c = clone(x); if (links) { c.product_name = (famOf(x.family_id) || {}).name; } return c; }
     if (!rid) {
       if (method === "UPLOAD") {
-        var file = body.get("file"), type = (file && file.type) || "", kindOf = /^image\//.test(type) ? "image" : /^video\//.test(type) ? "video" : "document";
-        var m = { id: id("med"), name: String(body.get("name") || (file && file.name) || "File"), alt: String(body.get("alt") || ""), kind: kindOf, size: (file && file.size) || 0, sub: kindOf, meta: meta() };
+        var file = body.get("file"), type = (file && file.type) || "", kindOf = /^image\//.test(type) ? "image" : type === "application/pdf" ? "document" : "";
+        if (!kindOf) return refuse(400, "validation_error", "Only an image or a PDF can be uploaded.", { file: "Only an image or a PDF can be uploaded." });
+        var nm = String(body.get("name") || (file && file.name) || "File"), restricted = String(body.get("restricted")) === "true";
+        var m = { id: id("med"), key: "media/new/" + nm.toLowerCase().replace(/[^a-z0-9]+/g, "-"), name: nm, alt: String(body.get("alt") || ""), kind: kindOf, size: (file && file.size) || 0, url: null, restricted: restricted, sub: kindOf, meta: meta() };
         list.push(m); return reply(201, clone(m));
+      }
+      if (method === "POST" && kind === "media") {
+        if (body.kind !== "video") return refuse(400, "validation_error", "Send a file as a form upload, or a video as {kind: video, url}.", {});
+        var vf = {};
+        if (!/^https:\/\/[^\s/?#]+[^\s]*$/i.test(String(body.url || ""))) vf.url = "The video address must be a secure (https) address.";
+        if (!String(body.name || "").trim()) vf.name = "Required.";
+        if (Object.keys(vf).length) return refuse(400, "validation_error", "Check the highlighted fields.", vf);
+        var vm = { id: id("med"), key: "media/video/" + id("v"), name: String(body.name), alt: String(body.alt || ""), kind: "video", size: 0, url: String(body.url), sub: "video", meta: meta() };
+        list.push(vm); return reply(201, clone(vm));
       }
       if (method === "GET") {
         var rows = list.filter(function (x) {
@@ -305,7 +321,7 @@
           if (q.scope && x.evidence_scope !== q.scope) return false;
           if (q.study_type && x.study_type !== q.study_type) return false;
           if (q.family && x.family_id !== q.family) return false;
-          if (q.variant && x.variant_id !== q.variant) return false;
+          if (q.topic && !(x.topic && x.topic.id === q.topic)) return false;
           if (q.research && !(x.research && x.research.id === q.research)) return false;
           return true;
         });
@@ -316,10 +332,11 @@
         var rec;
         if (links) {
           var d = pim().libs.LINKS[kind], refId = body[d.ref];
-          if (!refId || !(body.family_id || body.variant_id)) return refuse(400, "validation_error", "Pick the record and the " + d.refLabel.toLowerCase() + ".", {});
-          if (list.some(function (x) { return x[d.ref] && x[d.ref].id === refId && x.family_id === body.family_id && x.variant_id === body.variant_id; })) return refuse(409, "already_linked", "That is already linked.");
+          if (body.variant_id) return refuse(400, "family_only", "Links belong to a family, not to a variant.");
+          if (!refId || !body.family_id) return refuse(400, "validation_error", "Pick the family and the " + d.refLabel.toLowerCase() + ".", {});
+          if (list.some(function (x) { return x[d.ref] && x[d.ref].id === refId && x.family_id === body.family_id; })) return refuse(409, "already_linked", "That is already linked.");
           rec = { id: id(PREFIX[kind]), status: "draft", sort_order: list.length + 1, meta: meta(), featured: false };
-          if (body.family_id) rec.family_id = body.family_id; else rec.variant_id = body.variant_id;
+          rec.family_id = body.family_id;
           rec[d.ref] = ref(refId);
         } else {
           var merged = Object.assign({}, body), bad = checkLib(kind, merged, null);
@@ -334,8 +351,7 @@
     if (!cur) return refuse(404, "not_found", "That record does not exist.");
     if (!act && method === "GET") return reply(200, out(cur));
     if (!act && method === "PATCH") {
-      var merged2 = Object.assign({}, cur, body), bad2 = links ? null : checkLib(kind, merged2, rid);
-      if (links) { var dl = pim().libs.LINKS[kind]; dl.fields.forEach(function (f) { if (f.required && blank(merged2[f.key])) { bad2 = bad2 || {}; bad2[f.key] = "Required."; } }); }
+      var merged2 = Object.assign({}, cur, body), bad2 = checkLib(kind, merged2, rid);
       if (bad2) return refuse(400, "validation_error", "Check the highlighted fields.", bad2);
       if (kind === "media" && cur.kind === "image" && body.alt !== undefined && !String(body.alt).trim()) return refuse(400, "validation_error", "Alt text is required for an image.", { alt: "Alt text is required for an image." });
       Object.assign(cur, expandBody(defsOf(kind), body)); if (!cur.meta) cur.meta = meta(); stamp(cur);
@@ -363,25 +379,32 @@
     var libs = { categories: "categories", families: "families", variants: "variants", ingredients: "ingredients", topics: "topics", research: "research", faqs: "faqs",
       "distributor-items": "distributor", "marketing-resources": "marketing", certifications: "certifications", media: "media" };
     if (seg === "bulk-assign") {
-      var tl = db[body.target === "family" ? "families" : "variants"], add = (Array.isArray(body.add) ? body.add : []).map(function (a) { return typeof a === "string" ? ref(a) : a; });
-      if (body.field === "topic_ids" || body.field === "research_ids") {
-        var lk = body.field === "topic_ids" ? "productTopics" : "productResearch", rk = body.field === "topic_ids" ? "topic" : "research", idKey = body.target === "family" ? "family_id" : "variant_id";
-        (body.ids || []).forEach(function (pid) {
-          add.forEach(function (a) {
-            if (db[lk].some(function (x) { return x[idKey] === pid && x[rk] && x[rk].id === a.id; })) return;
-            var rec0 = { id: id(PREFIX[lk]), status: "draft", sort_order: db[lk].length + 1, featured: false, meta: meta() }; rec0[idKey] = pid; rec0[rk] = a; db[lk].push(rec0);
+      var vals = Array.isArray(body.values) ? body.values.map(String) : [], on = body.add !== false, changed = 0, skipped = [];
+      var FIELD = { ingredient_ids: "ingredient_ids", faq_ids: "faq_ids", resource_ids: "marketing_resource_ids", certification_ids: "certification_ids" };
+      if (body.target !== "families") return refuse(400, "family_only", "Assign to families only.", {});
+      if (!vals.length) return refuse(400, "validation_error", "Choose at least one item.", { values: "Choose at least one item." });
+      if (!(body.field === "topic_ids" || body.field === "research_ids" || FIELD[body.field])) return refuse(400, "validation_error", "That field cannot be assigned in bulk.", { field: "That field cannot be assigned in bulk." });
+      (body.ids || []).forEach(function (fid) {
+        var fam = famOf(fid), did = 0;
+        if (!fam) { skipped.push({ id: fid, reason: "not_found" }); return; }
+        if (body.field === "topic_ids" || body.field === "research_ids") {
+          var lk = body.field === "topic_ids" ? "productTopics" : "productResearch", rk = body.field === "topic_ids" ? "topic" : "research";
+          vals.forEach(function (v) {
+            var hit = db[lk].filter(function (x) { return x.family_id === fid && x[rk] && x[rk].id === v; })[0];
+            if (on && !hit) { var r0 = { id: id(PREFIX[lk]), family_id: fid, status: "draft", sort_order: db[lk].length + 1, featured: false, meta: meta() }; r0[rk] = ref(v); db[lk].push(r0); did++; }
+            if (!on && hit) { if (hit.status === "published") { hit.status = "archived"; stamp(hit); } else db[lk].splice(db[lk].indexOf(hit), 1); did++; }
           });
-        });
-        return reply(200, { updated: (body.ids || []).length });
-      }
-      (body.ids || []).forEach(function (rid2) {
-        var rec = find(tl, rid2); if (!rec) return;
-        var tgt = body.target === "variant" ? (rec.overrides = rec.overrides || {}) : rec;
-        var cur = body.target === "variant" && !(body.field in tgt) ? clone((famOf(rec.family_id) || {})[body.field] || []) : (tgt[body.field] || []);
-        add.forEach(function (a) { if (!cur.some(function (c) { return c.id === a.id; })) cur.push(a); });
-        tgt[body.field] = cur; stamp(rec);
+        } else {
+          var key = FIELD[body.field], cur = fam[key] || [];
+          vals.forEach(function (v) {
+            var at = cur.map(function (c) { return c.id; }).indexOf(v);
+            if (on && at < 0) { cur.push(ref(v)); did++; } else if (!on && at >= 0) { cur.splice(at, 1); did++; }
+          });
+          fam[key] = cur; if (did) stamp(fam);
+        }
+        if (did) changed += did; else skipped.push({ id: fid, reason: on ? "already_assigned" : "not_assigned" });
       });
-      return reply(200, { updated: (body.ids || []).length });
+      return reply(200, { changed: changed, skipped: skipped });
     }
     var kind = libs[seg];
     if (!kind) return refuse(404, "not_found", "No such route.");
@@ -403,7 +426,7 @@
         var bad = validate(single, body, null);
         if (!body.name || !body.slug) { bad = bad || {}; if (!body.name) bad.name = "Enter a name."; if (!body.slug) bad.slug = "Enter a slug."; }
         if (bad) return refuse(422, "validation_error", "Check the highlighted fields.", bad);
-        var rec = single === "category" ? Object.assign({ id: id("cat"), icon: "leaf", banner: null, description: "", order: db.categories.length + 1 }, body)
+        var rec = single === "category" ? Object.assign({ id: id("cat"), icon: "leaf", banner: null, description: "", order: db.categories.length + 1, status: "draft", meta: meta(), has_unpublished_changes: false }, body)
           : single === "family" ? Object.assign({ id: id("fam"), category_id: "", status: "draft", meta: meta() }, empty(), body)
           : Object.assign(variant(id("var"), body.family_id, "", "", "", "", "", "", "draft", false, db.variants.length + 1), body);
         db[kind].push(rec);
@@ -461,5 +484,14 @@
     return refuse(404, "not_found", "No such route.");
   }
 
-  window.NOPimFake = { call: call, reset: function () { db = null; seq = 100; }, inheritable: INHERITABLE };
+  /* the bytes of a media row: a small drawn placeholder for an image, nothing for a document or a video */
+  function fileOf(mid) {
+    if (!db) build();
+    var m = find(db.media, mid);
+    if (!m) return Promise.resolve({ ok: false, status: 404, blob: null });
+    if (m.kind !== "image" || typeof Blob === "undefined") return Promise.resolve({ ok: true, status: 200, blob: typeof Blob === "undefined" ? { type: m.kind === "image" ? "image/svg+xml" : "application/pdf" } : new Blob(["%PDF"], { type: "application/pdf" }) });
+    var svg = '<svg xmlns="http:' + '/' + '/www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120"><rect width="160" height="120" fill="#cfd8f5"/><text x="80" y="64" font-size="14" text-anchor="middle" fill="#173DB8">DEV SAMPLE</text></svg>';
+    return Promise.resolve({ ok: true, status: 200, blob: new Blob([svg], { type: "image/svg+xml" }) });
+  }
+  window.NOPimFake = { file: fileOf, call: call, reset: function () { db = null; seq = 100; }, inheritable: INHERITABLE };
 })();

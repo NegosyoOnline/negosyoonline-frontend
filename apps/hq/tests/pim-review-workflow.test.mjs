@@ -113,7 +113,7 @@ test("product links: saving one link does not clear the unsaved flag of another"
   const btn = (root, text) => root.all((n) => n.tagName === "BUTTON" && n.textContent === text)[0];
   btn(cards[0], "Edit").click(); btn(cards[1], "Edit").click();
   await settle();
-  const touch = (card) => { const ta = card.all((n) => n.tagName === "TEXTAREA" || (n.tagName === "INPUT" && n.getAttribute("type") !== "checkbox"))[0]; ta.value += "x"; ta.fire("input"); };
+  const touch = (card) => { const ta = card.all((n) => n.tagName === "TEXTAREA")[0]; ta.value += "x"; ta.fire("input"); };
   touch(cards[0]); touch(cards[1]);
   assert.equal(flags.at(-1), true);
   btn(cards[0], "Save topic link").click();

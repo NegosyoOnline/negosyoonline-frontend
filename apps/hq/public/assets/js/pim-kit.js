@@ -312,8 +312,11 @@
     var root = el("div", "pim-media"), preview = el("div", "pim-media-box"), name = el("span", "pim-media-name"), choose = btn("Choose from library", ""), clear = btn("Remove", ""),
       alt = null, value = null, readOnly = false;
     choose.classList.add("pim-media-choose");
+    var thumb = el("span", "pim-thumb");
     function paint() {
       name.textContent = value ? value.name || value.id : "No image chosen";
+      /* PIM-B: the image itself, through the API, as a blob: URL (NOPim.thumbs) */
+      if (pim.thumbs) pim.thumbs.page.into(thumb, value);
       preview.classList.toggle("is-empty", !value);
       clear.hidden = !value || readOnly; choose.hidden = readOnly;
       choose.textContent = value ? "Change" : "Choose from library";
@@ -347,7 +350,7 @@
       if (typeof pim.openMedia === "function") pim.openMedia(done, clone(value)); else library(value);
     });
     clear.addEventListener("click", function () { done(null); choose.focus(); });
-    preview.appendChild(name);
+    preview.appendChild(thumb); preview.appendChild(name);
     root.appendChild(preview);
     var actions = el("div", "pim-media-actions"); actions.appendChild(choose); actions.appendChild(clear); root.appendChild(actions);
     paint();

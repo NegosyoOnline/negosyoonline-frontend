@@ -61,6 +61,20 @@
       validate: function () { return f.required && !sel.value ? "Choose one." : ""; }, focus: function () { combo.input.focus(); } };
   }
 
+  /* A short list of tokens to tick: get() is the list of ticked values (strings), in the order of the options. */
+  function multi(f, cfg) {
+    var box = el("div", "pim-multi"), boxes = [];
+    box.setAttribute("role", "group"); box.setAttribute("aria-label", f.label);
+    (f.options || []).forEach(function (o) {
+      var lab = el("label", "pim-check"), cb = el("input");
+      cb.setAttribute("type", "checkbox"); cb.addEventListener("change", function () { if (cfg.onChange) cfg.onChange(); });
+      lab.appendChild(cb); lab.appendChild(el("span", "", o[1])); box.appendChild(lab); boxes.push([o[0], cb]);
+    });
+    return { el: box, get: function () { return boxes.filter(function (b) { return b[1].checked; }).map(function (b) { return b[0]; }); },
+      set: function (v) { var on = Array.isArray(v) ? v : []; boxes.forEach(function (b) { b[1].checked = on.indexOf(b[0]) >= 0; }); },
+      setReadOnly: function (r) { boxes.forEach(function (b) { b[1].disabled = !!r; }); }, validate: function () { return ""; }, focus: function () { if (boxes[0]) boxes[0][1].focus(); } };
+  }
+
   function iconSelect(f, cfg) {
     var choices = [["", "No icon"]].concat(pim.api.ICONS.map(function (t) { return [t, t.replace(/-/g, " ")]; }));
     return select(f, cfg, choices);
@@ -101,6 +115,7 @@
   function make2(f, cfg) {
     cfg = cfg || {};
     if (f.type === "bool") return bool(f, cfg);
+    if (f.type === "multi") return multi(f, cfg);
     if (f.type === "select") return f.options === "icons" ? iconSelect(f, cfg) : select(f, cfg, f.options);
     if (f.type === "media") return kit.mediaPicker({ label: f.label, required: f.required, search: function (q) { return pim.api.search("media", q); }, onChange: function () { if (cfg.onChange) cfg.onChange(); } });
     if (f.type === "relation") return relation(f, cfg, true);

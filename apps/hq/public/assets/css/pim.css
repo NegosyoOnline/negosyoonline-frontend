@@ -228,3 +228,12 @@ body.dash-app .pv .pv-tabs.set-tabs button[aria-selected="true"] { background: v
   .pv-pair { grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); }
 }
 @media (max-width: 599.98px) { .pv-frame-desktop { border-radius: 10px; } .pv { padding: 12px; } }
+
+.pim-thumb { display: inline-flex; align-items: center; justify-content: center; width: 64px; min-height: 48px; flex: 0 0 auto; }
+.pim-thumb:empty { background: var(--tile); border-radius: 8px; height: 48px; }
+.pim-thumb-img { max-width: 64px; max-height: 64px; border-radius: 8px; object-fit: contain; }
+.pim-thumb-lg { width: 100%; min-height: 120px; }
+.pim-thumb-lg .pim-thumb-img { max-width: 100%; max-height: 360px; }
+.pim-media-opt .pim-thumb { margin-right: 8px; }
+.pim-multi { display: grid; gap: 6px; }
+.pim-bulk-warn { font-weight: 600; }

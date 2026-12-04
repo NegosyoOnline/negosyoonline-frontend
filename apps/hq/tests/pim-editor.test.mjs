@@ -177,7 +177,9 @@ test("a family editor shows only the shared fields: no packaging, SKU, order URL
   const ed = p.pim.editor.open({ scope: "family", record: rec });
   p.doc.body.appendChild(ed.el);
   for (const k of ["sku", "packaging", "variant_label", "order_url", "primary_image", "gallery", "featured", "family_id"]) assert.equal(k in ed.slots, false, k);
-  for (const k of ["name", "slug", "category_id", "tagline", "overview", "highlights", "ingredient_ids", "topic_links", "research_links", "faq_ids", "marketing_resource_ids"]) assert.equal(k in ed.slots, true, k);
+  for (const k of ["name", "slug", "category_id", "tagline", "overview", "highlights", "ingredient_ids", "faq_ids", "marketing_resource_ids"]) assert.equal(k in ed.slots, true, k);
+  /* contract S v2: topic and research links are family-level rows on the Product links page, no longer inline fields */
+  for (const k of ["topic_links", "research_links"]) assert.equal(k in ed.slots, false, k);
   assert.equal(klass(ed.el, "pim-override").length, 0);
   assert.equal(ed.slots.tagline.control.get(), "DEV SAMPLE tagline, not a claim");
   assert.equal(ed.slots.category_id.control.get().label, "Nutrition drinks (DEV SAMPLE)");
@@ -251,7 +253,7 @@ test("bulk assignment: select rows, pick the field and the shared items, and the
   klass(dlg, "fin-combo-opt").at(-1).click();
   dlg.all((n) => n.tagName === "BUTTON" && n.textContent === "Assign")[0].click();
   await settle();
-  assert.equal(klass(p.doc.body, "pim-dialog").length, 0);
+  assert.match(klass(p.doc.body, "pim-dialog")[0].textContent, /Changed 1/);
   const fam = (await p.pim.api.get("family", "fam_2")).data;
   assert.equal(fam.ingredient_ids.length, 1);
 });

@@ -61,6 +61,13 @@
       .catch(function () { return { ok: false, status: 0, code: "", blob: null }; });
   }
 
+  /* A file by GET (a media row's bytes, PIM): {ok, status, blob}. Held in memory only; the caller shows it from an object address and revokes it. */
+  function fileGet(path) {
+    return fetch(cfg.staffApi + "/" + path, { credentials: "include" })
+      .then(function (r) { return r.ok ? r.blob().then(function (b) { return { ok: true, status: r.status, blob: b }; }) : { ok: false, status: r.status, blob: null }; })
+      .catch(function () { return { ok: false, status: 0, blob: null }; });
+  }
+
   /* Which page the answer to me/ or console/ leads to: "console", "verify", "sign-in", or "down" when the
      answer is none of the three the backend gives a staff page. */
   function placeFor(res) {
@@ -93,5 +100,5 @@
     b.addEventListener("click", function () { api.set(api.current() === "dark" ? "light" : "dark"); });
   });
 
-  window.NOHq = { cfg: cfg, call: call, upload: upload, file: file, placeFor: placeFor, when: when, who: who };
+  window.NOHq = { cfg: cfg, call: call, upload: upload, file: file, fileGet: fileGet, placeFor: placeFor, when: when, who: who };
 })();

@@ -137,42 +137,10 @@
   }
   libs.hrefOf = function (lib) { return "/products/libraries/" + lib.path + "/"; };
 
-  /* ---------------- assign one library record to many products ---------------- */
-  var ASSIGN_FIELD = { ingredients: "ingredient_ids", topics: "topic_ids", research: "research_ids", faqs: "faq_ids", distributor: "distributor_item_ids", marketing: "marketing_resource_ids",
-    certifications: "certification_ids" };
+  /* ---------------- assign one library record to many families ---------------- */
+  var ASSIGN_FIELD = { ingredients: "ingredient_ids", topics: "topic_ids", research: "research_ids", faqs: "faq_ids", marketing: "resource_ids", certifications: "certification_ids" };
   function assignDialog(lib, rec) {
-    var scope = "family", holder = el("div", ""), pickerCtl = null, errAll = el("p", "field-err"), okMsg = el("p", "hint");
-    errAll.hidden = true; errAll.setAttribute("role", "alert"); okMsg.hidden = true; okMsg.setAttribute("role", "status");
-    function mount() {
-      holder.textContent = "";
-      pickerCtl = pim.controls.make({ key: "targets", label: "Products", type: "relation", kind: scope === "family" ? "families" : "variants" }, {});
-      holder.appendChild(kit.fieldRow(scope === "family" ? "Families" : "Variants", pickerCtl, {}).el);
-    }
-    return kit.dialog({ title: "Assign to products", build: function (body, foot, dlg) {
-      body.appendChild(el("p", "dash-copy", "Adds " + (rec.name || rec.title || rec.question) + " to each chosen record. It is not copied: every product points to this one record."));
-      var sel = el("select"), wrap = el("div", ""), fld = el("div", "field"), lab = el("label", "", "Assign to");
-      sel.setAttribute("id", kit.nextId("pim-asg")); lab.setAttribute("for", sel.id);
-      [["family", "Families"], ["variant", "Variants"]].forEach(function (c) { var o = el("option", "", c[1]); o.setAttribute("value", c[0]); sel.appendChild(o); });
-      wrap.appendChild(sel); fld.appendChild(lab); fld.appendChild(wrap); body.appendChild(fld);
-      var combo = F.combo(sel, "Assign to", [["family", "Families"], ["variant", "Variants"]], "", function (v) { scope = v; mount(); });
-      sel.value = scope; combo.sync();
-      body.appendChild(holder); mount(); body.appendChild(errAll); body.appendChild(okMsg);
-      var go = el("button", "no-btn no-btn-primary", "Assign"), cancel = kit.btn("Close", "");
-      go.setAttribute("type", "button");
-      cancel.addEventListener("click", function () { dlg.close(true); });
-      go.addEventListener("click", function () {
-        var ids = pickerCtl.get().map(function (x) { return x.id; });
-        errAll.hidden = true; okMsg.hidden = true;
-        if (!ids.length) { errAll.textContent = "Choose at least one."; errAll.hidden = false; return; }
-        go.disabled = true;
-        api.bulkAssign(scope, ids, ASSIGN_FIELD[lib.key], [{ id: rec.id, label: rec.name || rec.title || rec.question }]).then(function (res) {
-          go.disabled = false;
-          if (!res.ok) { if (F.left(res)) return; errAll.textContent = res.message || "That could not be assigned."; errAll.hidden = false; return; }
-          okMsg.textContent = "Assigned to " + ids.length + (ids.length === 1 ? " record." : " records."); okMsg.hidden = false; kit.announce("Assigned");
-        });
-      });
-      foot.appendChild(cancel); foot.appendChild(go);
-    } });
+    return pim.editor.bulkDialog({ ids: [], fixed: { field: ASSIGN_FIELD[lib.key], values: [{ id: rec.id, label: rec.name || rec.title || rec.question }], what: rec.name || rec.title || rec.question }, pickFamilies: true });
   }
 
   /* ---------------- the editor ---------------- */
@@ -292,8 +260,8 @@
       if (!res.data.rows.length) { box.appendChild(el("p", "dash-copy", "Not linked to a product yet. Link it from the Product links page.")); return; }
       var ul = el("ul", "pim-links");
       res.data.rows.forEach(function (r) {
-        var li = el("li", ""), a = el("a", "", r.product_name || r.family_name || r.variant_name || "Product"), scope = r.variant_id ? "variant" : "family";
-        a.setAttribute("href", "/products/libraries/links/#" + scope + ":" + (r.variant_id || r.family_id));
+        var li = el("li", ""), a = el("a", "", r.product_name || r.family_name || "Family");
+        a.setAttribute("href", "/products/libraries/links/#family:" + r.family_id);
         li.appendChild(a); li.appendChild(kit.statusChip(r.status)); ul.appendChild(li);
       });
       box.appendChild(ul);

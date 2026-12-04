@@ -33,7 +33,8 @@
     if (type === "productResearch") title = labelOf(row.research) + (row.product_name ? " on " + row.product_name : "");
     if (type === "variants") href = "/products/#" + row.id;
     else if (type === "families") href = "/products/families/#" + row.id;
-    else if (type === "productTopics" || type === "productResearch") href = "/products/libraries/links/#" + (row.variant_id ? "variant:" + row.variant_id : "family:" + row.family_id);
+    else if (type === "categories") href = "/products/categories/#" + row.id;
+    else if (type === "productTopics" || type === "productResearch") href = "/products/libraries/links/#family:" + row.family_id;
     else href = "/products/libraries/" + (pim.libs && pim.libs.BY_KEY[type] ? pim.libs.BY_KEY[type].path : type) + "/#" + row.id;
     if (type === "variants" || type === "families") reasons = holds(type, detail);
     return { type: type, id: row.id, title: String(title), sub: sub, href: href, reasons: reasons, updated_at: row.updated_at || (row.meta && row.meta.updated_at) || "", row: row };

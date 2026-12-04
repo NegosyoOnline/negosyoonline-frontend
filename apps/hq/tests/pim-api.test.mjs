@@ -107,8 +107,9 @@ test("duplicate variant and new variant from family make drafts with new slugs; 
   assert.equal(nv.status, 201);
   assert.equal(nv.data.fields.tagline.source, "family");
   assert.equal((await pim.api.newVariantFromFamily("fam_1", { name: "", slug: "" })).status, 422);
-  const bulk = await pim.api.bulkAssign("family", ["fam_2"], "ingredient_ids", [{ id: "ing_3", label: "x" }]);
-  assert.equal(bulk.data.updated, 1);
+  const bulk = await pim.api.bulkAssign(["fam_2"], "ingredient_ids", [{ id: "ing_3", label: "x" }], true);
+  assert.equal(bulk.data.changed, 1);
+  assert.deepEqual(plain(bulk.data.skipped), []);
   /* written as ids, read expanded with the library's own label */
   assert.deepEqual(plain((await pim.api.get("family", "fam_2")).data.ingredient_ids), [{ id: "ing_3", label: "Sample botanical blend (DEV SAMPLE)" }]);
   await settle();

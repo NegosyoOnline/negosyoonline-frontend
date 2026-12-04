@@ -38,6 +38,7 @@
           { label: "Name", cell: function (r, td) { nameCell(td, r, r.slug); } },
           { label: "Families", cell: function (r, td) { td.textContent = String(r.family_count == null ? "" : r.family_count); } },
           { label: "Order", cell: function (r, td) { td.textContent = String(r.order == null ? "" : r.order); } },
+          { label: "Status", cell: function (r, td) { td.appendChild(kit.statusChip(r.status)); } },
           { label: "", cell: function (r, td) { td.appendChild(pim.lists.openButton(r.name, function () { ctx.go("/products/categories/#" + r.id); })); } }
         ] });
       ctx.mount.appendChild(l.el); l.reload();
@@ -67,7 +68,21 @@
         }
         ctl.name.input.addEventListener("input", function () { h1.textContent = ctl.name.get() || "Category"; });
         head.appendChild(h1); var acts = el("div", "pim-head-acts"); acts.appendChild(save); head.appendChild(acts);
-        view.appendChild(back("/products/categories/", "Back to categories")); view.appendChild(head); view.appendChild(msg); view.appendChild(ok); view.appendChild(card);
+        view.appendChild(back("/products/categories/", "Back to categories")); view.appendChild(head); view.appendChild(msg); view.appendChild(ok);
+        /* contract S v2.1: a category is an editorial row; members read only published ones */
+        if (!isNew) {
+          var bar = kit.editorialBar({ onTransition: function (to) {
+            if (dirty) { bar.error("Save your changes before changing the status."); return; }
+            bar.busy(true);
+            api.setStatus("category", id, to).then(function (res) {
+              bar.busy(false);
+              if (!res.ok) { if (F.left(res)) return; bar.error(res.message || "The status could not be changed."); return; }
+              rec.status = res.data.status; rec.meta = res.data.meta; rec.has_unpublished_changes = res.data.has_unpublished_changes; bar.render(rec);
+            });
+          } });
+          bar.render(rec); view.appendChild(bar.el);
+        }
+        view.appendChild(card);
         mount.appendChild(view);
         save.addEventListener("click", function () {
           var bad = false;
@@ -84,7 +99,8 @@
               msg.textContent = res.message || "That could not be saved. Try again."; msg.hidden = false; return;
             }
             dirty = false; ctx.onDirty(false);
-            if (isNew) ctx.go("/products/categories/#" + res.data.id, true); else { ok.textContent = "Saved."; ok.hidden = false; kit.announce("Saved"); }
+            if (isNew) ctx.go("/products/categories/#" + res.data.id, true);
+            else { rec.meta = res.data.meta; rec.status = res.data.status; rec.has_unpublished_changes = res.data.has_unpublished_changes; if (bar) bar.render(rec); ok.textContent = "Saved."; ok.hidden = false; kit.announce("Saved"); }
           });
         });
       }
@@ -141,7 +157,7 @@
         var l = pim.lists.make({ title: "Families", sub: "A family holds what its packagings share. Its variants inherit it.", search: "Search families", newLabel: "New family", empty: "No families yet.",
           onNew: function () { ctx.go("/products/families/#new"); },
           filters: [{ key: "category", label: "Category", choices: cats }, { key: "status", label: "Status", choices: STATUS_CHOICES }],
-          bulk: { label: "Assign shared items", run: function (sel) { ids = sel; pim.editor.bulkDialog({ target: "family", ids: ids, onDone: function () { l.reload(); } }); } },
+          bulk: { label: "Assign shared items", run: function (sel) { ids = sel; pim.editor.bulkDialog({ ids: ids, onDone: function () { l.reload(); } }); } },
           load: function (p) { return api.list("families", { q: p.q, category: p.category, status: p.status }); },
           columns: [
             { label: "Family", cell: function (r, td) { nameCell(td, r, r.slug); } },
@@ -189,7 +205,6 @@
         var l = pim.lists.make({ title: "Products", sub: "Every packaging variant. Open one to edit it; it inherits from its family.", search: "Search products", newLabel: "New variant", empty: "No products yet.",
           onNew: function () { pim.editor.newVariantDialog({ onCreated: function (v) { ctx.go("/products/#" + v.id); } }); },
           filters: [{ key: "category", label: "Category", choices: cats }, { key: "status", label: "Status", choices: STATUS_CHOICES }],
-          bulk: { label: "Assign shared items", run: function (sel) { pim.editor.bulkDialog({ target: "variant", ids: sel, onDone: function () { l.reload(); } }); } },
           load: function (p) { return api.list("variants", { q: p.q, category: p.category, status: p.status }); },
           columns: [
             { label: "Product", cell: function (r, td) { nameCell(td, r, r.sku ? "SKU " + r.sku : ""); } },

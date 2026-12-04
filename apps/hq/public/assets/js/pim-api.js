@@ -28,6 +28,8 @@
   var ROUTES = {
     categories: BASE + "categories/",
     category: BASE + "categories/{id}/",
+    /* per contract S v2.1: categories are editorial rows (status, publish); members read only published ones */
+    categoryStatus: BASE + "categories/{id}/status/",
     families: BASE + "families/",
     family: BASE + "families/{id}/",
     familyStatus: BASE + "families/{id}/status/",
@@ -48,9 +50,13 @@
     marketing: BASE + "marketing-resources/",
     certifications: BASE + "certifications/",
     media: BASE + "media/",
-    /* per contract S: the product-topic relationship. CONTRACT: filtered by ?family=<id> or ?variant=<id>; created with {family_id|variant_id, topic}. */
+    /* CONTRACT: the bytes of one media row (image or PDF; restricted ones are staff-gated), fetched through the API and shown as a blob: URL.
+       Guessed for every row; a public row's own `url` is on the Blob origin, which the CSP (img-src 'self' blob:) does not allow. */
+    mediaFile: BASE + "media/{id}/file/",
+    /* per contract S v2: the product-topic relationship, FAMILY level only. Filter ?family&topic&status; create {family_id, topic}
+       (a variant_id is refused 400 family_only). */
     productTopics: BASE + "product-topics/",
-    /* CONTRACT: the product-research link (not named in contract S): the same pattern as product-topics, created with {family_id|variant_id, research}. */
+    /* per contract S v2: the product-research link, FAMILY level only. Filter ?family&research&status; create {family_id, research}. */
     productResearch: BASE + "product-research/"
   };
   /* The picker kinds a relationship field may name. "variants", "families" and "categories" read the product lists. */
@@ -152,7 +158,7 @@
     return { known: false, value: undefined };
   }
 
-  /* "Draft differs from the published copy". CONTRACT: the record may carry a has_unpublished_changes boolean; if it does not, the
+  /* "Draft differs from the published copy". per contract S v2.1 every editorial row carries has_unpublished_changes and it is read first; if it is missing, the
      copy differs when meta.updated_at is later than meta.published_at. This is the one place that decides. An archived record has no copy to differ from. */
   function differs(rec) {
     if (!rec || rec.status === "archived" || rec.status === "draft" && !(rec.meta && rec.meta.published_at)) return false;
@@ -163,7 +169,7 @@
 
   /* The review queue's types: the records that have an editorial status. key = the ROUTES name. */
   var REVIEW_TYPES = [
-    { key: "variants", label: "Product" }, { key: "families", label: "Product family" },
+    { key: "categories", label: "Category" }, { key: "variants", label: "Product" }, { key: "families", label: "Product family" },
     { key: "productTopics", label: "Health topic link" }, { key: "productResearch", label: "Research link" },
     { key: "topics", label: "Health topic" }, { key: "research", label: "Study" }, { key: "ingredients", label: "Ingredient" }, { key: "faqs", label: "FAQ" },
     { key: "distributor", label: "Distributor item" }, { key: "marketing", label: "Marketing resource" }, { key: "certifications", label: "Certification" }
@@ -212,7 +218,16 @@
       save: function (name, id, body) { return send("PATCH", item(name, id), body); },
       /* per contract S: POST {status} to {id}/status/ -> the record */
       setStatus: function (name, id, to) { return send("POST", item(name, id, "status"), { status: to }); },
-      /* CONTRACT: a file upload to the media library: multipart {file, alt}; the answer is the media record. */
+      /* per contract S v2: multipart {file, name, alt, restricted?} for an image or a PDF; the answer is the media row. */
+      /* per contract S v2: a video is a URL row: POST JSON {kind: "video", url (https), name, alt}. There is no video file upload. */
+      addVideo: function (body) { return send("POST", ROUTES.media, Object.assign({ kind: "video" }, body)); },
+      /* CONTRACT: GET media/{id}/file/ -> {ok, blob}; the bytes only, never a URL. Nothing is stored or shown but a blob: URL made from it. */
+      file: function (id) {
+        return ready().then(function (useFake) {
+          if (useFake) return window.NOPimFake.file(id);
+          return H.fileGet(route("mediaFile", id));
+        });
+      },
       upload: function (form) {
         return ready().then(function (useFake) { return useFake ? window.NOPimFake.call("UPLOAD", ROUTES.media, form) : H.upload(ROUTES.media, form); });
       }
@@ -227,10 +242,10 @@
     duplicateVariant: function (id) { return send("POST", route("variantDuplicate", id), {}); },
     /* per contract S: a new draft variant under a family; body {name, slug, variant_label, packaging, sku}. sku must be an unlinked existing catalog code: the API's refusal is shown. */
     newVariantFromFamily: function (familyId, body) { return send("POST", route("familyNewVariant", familyId), body || {}); },
-    /* CONTRACT: add shared items to many records at once: {target: "family"|"variant", ids: [..], field: "<key>", add: [ids]}.
-       Contract S writes `add: bool`; the item list is kept until BE-2 says where the items go. topic_ids / research_ids create draft
-       product-topic / product-research links (reviewed text still to be written on each). */
-    bulkAssign: function (target, ids, field, add) { return send("POST", route("bulkAssign"), { target: target, ids: ids, field: field, add: add }); },
+    /* per contract S v2: {target: "families", ids: [family ids], field: topic_ids | research_ids | ingredient_ids | faq_ids | resource_ids | certification_ids,
+       values: [ids], add: true | false}. add=true creates the missing links (topic and research links as DRAFT rows that need review); add=false removes
+       unpublished links and ARCHIVES published ones. The answer is {changed, skipped: [{id, reason}]}. */
+    bulkAssign: function (ids, field, values, add) { return send("POST", route("bulkAssign"), { target: "families", ids: ids, field: field, values: values, add: add !== false }); },
     /* per contract S: who is signed in (the one call every HQ page makes first). */
     me: function () { return send("GET", "me/"); }
   };

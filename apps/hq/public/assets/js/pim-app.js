@@ -82,6 +82,7 @@
   function show() {
     var view = $("pim-view"), s = section(), id = hashId(), ctx = { mount: view, go: go, onDirty: function (b) { dirty = !!b; } };
     dirty = false;
+    if (pim.thumbs) pim.thumbs.page.release();
     view.textContent = "";
     $("boot").hidden = true; $("v-down").hidden = true;
     paintSub();

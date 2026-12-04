@@ -33,7 +33,10 @@ test("section 23 research fields, section 22 topic fields and section 13 certifi
 test("the product-topic link has every section 22 relationship field; the research link keeps the interpretation apart", () => {
   const { pim } = pimOpen();
   const t = pim.libs.LINKS.productTopics.fields.map((f) => f.key);
-  for (const k of ["relevance", "ingredient_ids", "nutrients", "reference_ids", "evidence_scope", "limitations", "approved_responses", "claims_to_avoid", "precautions", "featured", "sort_order"]) assert.ok(t.includes(k), k);
+  for (const k of ["relevance", "ingredient_ids", "nutrients", "research_says", "reference_ids", "evidence_types", "limitations", "establishes_product_benefit", "practical", "approved_responses", "claims_to_avoid", "precautions", "featured", "sort_order"]) assert.ok(t.includes(k), k);
+  assert.equal(t.includes("evidence_scope"), false, "renamed evidence_types (contract S v2)");
+  assert.equal(pim.libs.LINKS.productTopics.byKey.relevance.max, 300);
+  assert.equal(pim.libs.LINKS.productResearch.byKey.interpretation.type, "blocks");
   const r = pim.libs.LINKS.productResearch.fields.map((f) => f.key);
   assert.ok(r.includes("interpretation") && !r.includes("summary") && !r.includes("findings"));
 });

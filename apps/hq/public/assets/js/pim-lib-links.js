@@ -11,9 +11,10 @@
   var HREF = "/products/libraries/links/";
   var STATUS_CHOICES = [["", "All statuses"]].concat(api.STATUS.map(function (s) { return [s, api.STATUS_WORDS[s]]; }));
 
+  /* Contract S v2: links belong to a FAMILY. "family:<id>" is the address; a variant address is not offered. */
   function parse(hash) {
-    var m = /^(family|variant):(.+)$/.exec(hash || "");
-    return m ? { scope: m[1], id: m[2] } : null;
+    var m = /^family:(.+)$/.exec(hash || "");
+    return m ? { scope: "family", id: m[1] } : null;
   }
   function labelOf(ref) { return ref && (ref.label || ref.name || ref.id) || ""; }
 
@@ -27,6 +28,8 @@
       chipBox.textContent = "";
       chipBox.appendChild(kit.statusChip(link.status));
       if (link.evidence_scope) chipBox.appendChild(el("span", "chip " + (link.evidence_scope === "finished_product" ? "chip-ok" : "chip-warn"), libs.wordsOf(libs.EVIDENCE_SCOPES, link.evidence_scope)));
+      (link.evidence_types || []).forEach(function (tk) { chipBox.appendChild(el("span", "chip chip-neutral", libs.wordsOf(libs.STUDY_TYPES, tk) || tk)); });
+      if (link.establishes_product_benefit) chipBox.appendChild(el("span", "chip chip-info", "Benefit established"));
       if (link.featured) chipBox.appendChild(el("span", "chip chip-info", "Featured"));
     }
     head.appendChild(title); head.appendChild(chipBox); head.appendChild(toggle);
@@ -136,7 +139,7 @@
       var v = picker.get();
       if (!v) { row.error("Pick one from the library first."); return; }
       if (found.some(function (x) { return x[def.ref] && String(x[def.ref].id) === String(v.id); })) { row.error("Already linked to this " + scope + "."); return; }
-      var body = {}; body[scope + "_id"] = rec.id; body[def.ref] = v;
+      var body = { family_id: rec.id }; body[def.ref] = v;
       addBtn.disabled = true;
       api.rec.create(def.key, body).then(function (res) {
         addBtn.disabled = false;
@@ -151,17 +154,17 @@
   /* ---------------- the screen ---------------- */
   var links = {
     list: function (ctx) {
-      var mount = ctx.mount, scopeNow = "family";
-      var l = pim.lists.make({ title: "Product links", sub: "Open a family or a variant to link topics from the Health & Wellness library and studies from the Research Library, and to write what they mean for that product.",
-        search: "Search products", empty: "No products yet.",
-        filters: [{ key: "scope", label: "Show", choices: [["", "Families"], ["variant", "Variants"]] }, { key: "status", label: "Status", choices: STATUS_CHOICES }],
-        bulk: { label: "Assign shared items", run: function (sel) { pim.editor.bulkDialog({ target: scopeNow, ids: sel, onDone: function () { l.reload(); } }); } },
-        load: function (p) { scopeNow = p.scope === "variant" ? "variant" : "family"; return api.list(scopeNow === "variant" ? "variants" : "families", { q: p.q, status: p.status }); },
+      var mount = ctx.mount;
+      var l = pim.lists.make({ title: "Product links", sub: "Open a family to link topics from the Health & Wellness library and studies from the Research Library, and to write what they mean for that family's products.",
+        search: "Search families", empty: "No families yet.",
+        filters: [{ key: "status", label: "Status", choices: STATUS_CHOICES }],
+        bulk: { label: "Assign shared items", run: function (sel) { pim.editor.bulkDialog({ ids: sel, onDone: function () { l.reload(); } }); } },
+        load: function (p) { return api.list("families", { q: p.q, status: p.status }); },
         columns: [
-          { label: "Name", cell: function (r, td) { var b = el("div", ""); b.appendChild(el("strong", "", r.name)); if (r.slug) b.appendChild(el("span", "small", r.slug)); td.appendChild(b); } },
-          { label: "Belongs to", cell: function (r, td) { td.textContent = r.family_name || r.category_name || "—"; } },
+          { label: "Family", cell: function (r, td) { var b = el("div", ""); b.appendChild(el("strong", "", r.name)); if (r.slug) b.appendChild(el("span", "small", r.slug)); td.appendChild(b); } },
+          { label: "Category", cell: function (r, td) { td.textContent = r.category_name || "—"; } },
           { label: "Status", cell: function (r, td) { td.appendChild(kit.statusChip(r.status)); } },
-          { label: "", cell: function (r, td) { td.appendChild(pim.lists.openButton(r.name, function () { ctx.go(HREF + "#" + scopeNow + ":" + r.id); })); } }
+          { label: "", cell: function (r, td) { td.appendChild(pim.lists.openButton(r.name, function () { ctx.go(HREF + "#family:" + r.id); })); } }
         ] });
       mount.appendChild(l.el); l.reload();
     },
@@ -189,10 +192,10 @@
       function draw(rec) {
         mount.textContent = "";
         var view = el("div", "view pim-editor"), bk = el("p"), a = el("a", "back"), head = el("div", "head-row pim-head"), tb = el("div", ""), h1 = el("h1", "pim-title", rec.name || "Product links"),
-          sub = el("p", "view-sub", (p.scope === "family" ? "Family" : "Variant") + (rec.family_name ? " of " + rec.family_name : rec.category_name ? " in " + rec.category_name : ""));
+          sub = el("p", "view-sub", "Family" + (rec.category_name ? " in " + rec.category_name : "") + ". These links apply to every variant of it.");
         a.setAttribute("href", HREF); a.appendChild(document.createTextNode("Back to product links")); bk.appendChild(a);
-        var edit = el("a", "no-btn no-btn-ghost", "Open the product editor");
-        edit.setAttribute("href", (p.scope === "family" ? "/products/families/#" : "/products/#") + rec.id);
+        var edit = el("a", "no-btn no-btn-ghost", "Open the family editor");
+        edit.setAttribute("href", "/products/families/#" + rec.id);
         var acts = el("div", "pim-head-acts"); acts.appendChild(edit);
         tb.appendChild(h1); tb.appendChild(sub); head.appendChild(tb); head.appendChild(acts);
         view.appendChild(bk); view.appendChild(head);
@@ -209,14 +212,15 @@
   };
   screens.lib_links = links;
 
-  /* The product editor's health and research tabs point to the links page. */
+  /* The product editor's health and research tabs point to the links page of the (variant's) family. */
   pim.linkHooks = function (ed, scope, rec) {
-    if (!rec || !rec.id) return;
-    [["health", "Health topics for this product are linked, written and reviewed on the Product links page."], ["research", "Studies linked to this product, and what they mean for it, are edited on the Product links page."]].forEach(function (x) {
+    var fid = scope === "family" ? rec && rec.id : rec && rec.family_id;
+    if (!fid) return;
+    [["health", "Health topics are linked, written and reviewed on the Product links page, for the family."], ["research", "Studies, and what they mean for the family's products, are edited on the Product links page."]].forEach(function (x) {
       var panel = ed.panel(x[0]);
       if (!panel) return;
       var p = el("p", "dash-copy pim-derived"), a = el("a", "", "Open product links");
-      a.setAttribute("href", HREF + "#" + scope + ":" + rec.id);
+      a.setAttribute("href", HREF + "#family:" + fid);
       p.appendChild(document.createTextNode(x[1] + " ")); p.appendChild(a);
       panel.insertBefore(p, panel.children[1] || null);
     });

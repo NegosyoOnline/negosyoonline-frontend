@@ -53,14 +53,14 @@ test("the Products entry is drawn when the fake switch is on, and otherwise only
 test("pim.html loads the scripts in dependency order and holds no inline script or style", () => {
   const html = read("../public/pim.html");
   const order = [...html.matchAll(/src="\/assets\/js\/([a-z-]+)\.js/g)].map((m) => m[1]);
-  assert.deepEqual(order, ["theme", "config", "hq", "menu", "shell", "finance-common", "pim-api", "pim-fields", "pim-kit", "pim-controls", "pim-editor", "pim-lists", "pim-screens", "pim-lib-schema", "pim-lib-screens", "pim-lib-media", "pim-lib-links", "pim-review", "pim-preview", "pim-app"]);
+  assert.deepEqual(order, ["theme", "config", "hq", "menu", "shell", "finance-common", "pim-api", "pim-fields", "pim-kit", "pim-controls", "pim-editor", "pim-lists", "pim-screens", "pim-lib-schema", "pim-lib-screens", "pim-lib-thumbs", "pim-lib-media", "pim-lib-links", "pim-review", "pim-preview", "pim-app"]);
   assert.doesNotMatch(html, /pim-fake/);
   assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=/i);
   assert.match(html, /\/assets\/css\/pim\.css/);
 });
 
 test("the scripts set no inline style except the picker's placement, and never use innerHTML", () => {
-  for (const f of ["pim-api", "pim-fake", "pim-fields", "pim-kit", "pim-controls", "pim-editor", "pim-lists", "pim-screens", "pim-lib-schema", "pim-lib-screens", "pim-lib-media", "pim-lib-links", "pim-review", "pim-preview", "pim-app"]) {
+  for (const f of ["pim-api", "pim-fake", "pim-fields", "pim-kit", "pim-controls", "pim-editor", "pim-lists", "pim-screens", "pim-lib-schema", "pim-lib-screens", "pim-lib-thumbs", "pim-lib-media", "pim-lib-links", "pim-review", "pim-preview", "pim-app"]) {
     const js = read("../public/assets/js/" + f + ".js");
     assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/, f);
     assert.doesNotMatch(js, /setAttribute\("style"/, f);

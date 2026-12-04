@@ -3,7 +3,7 @@
 
    NOPim.editor.open({scope: "family" | "variant", record, onSaved(rec, created), onDirty(bool)}) -> {el, panel(tabId), dirty()}
    NOPim.editor.newVariantDialog({familyId, familyLabel, onCreated(rec)})   the "new variant from family" dialog (spec 25)
-   NOPim.editor.bulkDialog({target, ids, onDone()})                          bulk assignment of shared items (spec 25)
+   NOPim.editor.bulkDialog({ids, onDone(answer)})                            bulk assignment of shared items to FAMILIES, Add or Remove (spec 25, contract S v2)
 
    Inheritance (spec 19.3, the contract): a variant field is inherited, overridden or hidden.
      inherited : read-only, shows the family's value;  Override copies that value in to edit;  Hide
@@ -271,44 +271,59 @@
     return d;
   }
 
-  /* ---- bulk assignment ---- */
-  var BULK_FIELDS = [["ingredient_ids", "Ingredients", "ingredients"], ["faq_ids", "FAQs", "faqs"], ["marketing_resource_ids", "Marketing resources", "marketing"],
-    ["certification_ids", "Certifications", "certifications"], ["distributor_item_ids", "Distributor items", "distributor"], ["related_ids", "Related products", "variants"],
-    /* PIM-B (spec 25): shared health topics and research references. These create a draft product-topic / product-research link on each record. */
-    ["topic_ids", "Health topics (draft links)", "topics"], ["research_ids", "Research references (draft links)", "research"]];
+  /* ---- bulk assignment (contract S v2: families only; Add or Remove) ---- */
+  var BULK_FIELDS = [["ingredient_ids", "Ingredients", "ingredients"], ["topic_ids", "Health topics (draft links)", "topics"], ["research_ids", "Research references (draft links)", "research"],
+    ["faq_ids", "FAQs", "faqs"], ["resource_ids", "Marketing resources", "marketing"], ["certification_ids", "Certifications", "certifications"]];
+  /* o: {ids: [family ids], onDone(answer)}; or {fixed: {field, values: [{id, label}], what}, pickFamilies: true} to assign one library record to chosen families. */
   function bulkDialog(o) {
-    var errAll = el("p", "field-err"), pickerCtl = null, fieldKey = BULK_FIELDS[0][0], holder = el("div", ""), sel;
-    errAll.hidden = true; errAll.setAttribute("role", "alert");
+    var errAll = el("p", "field-err"), pickerCtl = null, famCtl = null, fieldKey = o.fixed ? o.fixed.field : BULK_FIELDS[0][0], holder = el("div", ""), action = "add", confirming = false,
+      result = el("div", ""), warn = el("p", "dash-copy pim-bulk-warn"), sel;
+    errAll.hidden = true; errAll.setAttribute("role", "alert"); warn.hidden = true; warn.setAttribute("role", "status"); result.setAttribute("aria-live", "polite");
     function mountPicker() {
       var def = BULK_FIELDS.filter(function (b) { return b[0] === fieldKey; })[0];
+      if (o.fixed) return;
       holder.textContent = "";
       pickerCtl = pim.controls.make({ key: def[0], label: def[1], type: "relation", kind: def[2] }, {});
-      holder.appendChild(kit.fieldRow("Items to add", pickerCtl, {}).el);
+      holder.appendChild(kit.fieldRow("Items", pickerCtl, {}).el);
     }
-    return kit.dialog({ title: "Assign shared items to " + o.ids.length + (o.target === "family" ? " families" : " variants"), build: function (body, foot, dlg) {
-      body.appendChild(el("p", "dash-copy", o.target === "variant"
-        ? "The chosen items are added to each variant's own list for that field (an override), so the variant stops following the family for it."
-        : "The chosen items are added to each family's list for that field. Variants that inherit it follow."));
-      var selWrap = el("div", "");
-      sel = el("select"); sel.setAttribute("id", kit.nextId("pim-bulk"));
-      BULK_FIELDS.forEach(function (b) { var op = el("option", "", b[1]); op.setAttribute("value", b[0]); sel.appendChild(op); });
-      selWrap.appendChild(sel);
-      var fld = el("div", "field"), lab = el("label", "", "What to assign"); lab.setAttribute("for", sel.id);
-      fld.appendChild(lab); fld.appendChild(selWrap); body.appendChild(fld);
-      var combo = F.combo(sel, "What to assign", BULK_FIELDS.map(function (b) { return [b[0], b[1]]; }), "", function (v) { fieldKey = v; mountPicker(); });
-      sel.value = fieldKey; combo.sync();
-      body.appendChild(holder); mountPicker(); body.appendChild(errAll);
-      var go = el("button", "no-btn no-btn-primary", "Assign"), cancel = kit.btn("Cancel", "");
+    function choose(label, id, choices, first, fn) {
+      var w = el("div", ""), f = el("div", "field"), lab = el("label", "", label), s2 = el("select");
+      s2.setAttribute("id", kit.nextId(id)); lab.setAttribute("for", s2.id);
+      choices.forEach(function (b) { var op = el("option", "", b[1]); op.setAttribute("value", b[0]); s2.appendChild(op); });
+      w.appendChild(s2); f.appendChild(lab); f.appendChild(w);
+      var combo = F.combo(s2, label, choices, "", fn); s2.value = first; combo.sync();
+      return f;
+    }
+    var title = o.fixed ? "Assign " + o.fixed.what + " to families" : "Assign shared items to " + o.ids.length + (o.ids.length === 1 ? " family" : " families");
+    return kit.dialog({ title: title, build: function (body, foot, dlg) {
+      body.appendChild(el("p", "dash-copy", "Shared items belong to families, and every variant of a family follows. Add creates the missing links; health topic and research links start as drafts that need review."));
+      body.appendChild(choose("Action", "pim-bulk-act", [["add", "Add"], ["remove", "Remove"]], "add", function (v) { action = v; confirming = false; paint(); }));
+      if (!o.fixed) body.appendChild(choose("What to assign", "pim-bulk", BULK_FIELDS.map(function (b) { return [b[0], b[1]]; }), fieldKey, function (v) { fieldKey = v; mountPicker(); }));
+      if (o.pickFamilies) { famCtl = pim.controls.make({ key: "families", label: "Families", type: "relation", kind: "families" }, {}); holder.appendChild(kit.fieldRow("Families", famCtl, {}).el); }
+      body.appendChild(holder); mountPicker(); body.appendChild(warn); body.appendChild(errAll); body.appendChild(result);
+      var go = el("button", "no-btn no-btn-primary", "Assign"), cancel = kit.btn("Close", "");
       go.setAttribute("type", "button");
+      function paint() {
+        go.textContent = action === "add" ? "Assign" : confirming ? "Yes, remove" : "Remove";
+        warn.hidden = action !== "remove";
+        warn.textContent = confirming ? "Please confirm." : "Remove deletes links that are not published and archives links that are published.";
+      }
+      paint();
       cancel.addEventListener("click", function () { dlg.close(true); });
       go.addEventListener("click", function () {
-        var add = pickerCtl.get();
-        if (!add.length) { errAll.textContent = "Choose at least one item."; errAll.hidden = false; return; }
-        go.disabled = true; errAll.hidden = true;
-        api.bulkAssign(o.target, o.ids, fieldKey, add).then(function (res) {
-          go.disabled = false;
-          if (!res.ok) { errAll.textContent = res.message || "That could not be assigned."; errAll.hidden = false; return; }
-          dlg.close(false); if (o.onDone) o.onDone(res.data);
+        var values = o.fixed ? o.fixed.values : pickerCtl.get(), ids = o.pickFamilies ? famCtl.get().map(function (x) { return x.id; }) : o.ids;
+        errAll.hidden = true; result.textContent = "";
+        if (!ids.length || !values.length) { errAll.textContent = !values.length ? "Choose at least one item." : "Choose at least one family."; errAll.hidden = false; return; }
+        if (action === "remove" && !confirming) { confirming = true; paint(); return; }
+        go.disabled = true;
+        api.bulkAssign(ids, fieldKey, values, action === "add").then(function (res) {
+          go.disabled = false; confirming = false; paint();
+          if (!res.ok) { if (F.left(res)) return; errAll.textContent = res.message || "That could not be done."; errAll.hidden = false; return; }
+          var sk = Array.isArray(res.data.skipped) ? res.data.skipped : [];
+          result.appendChild(el("p", "hint", "Changed " + (res.data.changed || 0) + (sk.length ? ", skipped " + sk.length + ":" : ".")));
+          if (sk.length) { var ul = el("ul", "pim-links"); sk.forEach(function (x) { ul.appendChild(el("li", "", String(x.id) + ": " + String(x.reason || "skipped").replace(/_/g, " "))); }); result.appendChild(ul); }
+          kit.announce("Changed " + (res.data.changed || 0));
+          if (o.onDone) o.onDone(res.data);
         });
       });
       foot.appendChild(cancel); foot.appendChild(go);

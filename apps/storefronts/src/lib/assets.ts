@@ -7,7 +7,7 @@
    Only files a page links by name are listed. Images the stylesheets load (../img/...) are not. */
 
 const VERSIONS: Record<string, string> = {
-  "css/pic-detail.css": "aea38c37", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
+  "css/pic-detail.css": "7dd52345", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
   "js/pic-detail.js": "5c74de5c", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
   "css/upgrade-sale.css": "4629bd33", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
   "js/upgrade-sale.js": "8e541b6d", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
@@ -161,6 +161,9 @@ const VERSIONS: Record<string, string> = {
   "js/pack-media.js": "95507fb6", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
   "css/pack-partnership.css": "66a1193d", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
   "js/pack-partnership.js": "5413325a", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
+  "css/pic-base.css": "741548f2", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
+  "css/pic-catalog.css": "979b7ccf", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)
+  "js/pic-catalog.js": "b443a7bd", // this storefront's own file: the catalog's sort dropdown submit and loading state (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/pack-education.css": "28686687", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
   "css/chat-widget.css": "223e3acc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)

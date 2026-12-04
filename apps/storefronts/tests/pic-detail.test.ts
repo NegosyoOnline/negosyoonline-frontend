@@ -69,7 +69,7 @@ test("the product page: breadcrumbs, hero, gallery, highlights, Product at a Gla
   const main = mainOf(body);
   assert.match(main, /<nav class="pic-crumbs" aria-label="Breadcrumb">/);
   assert.match(main, /<a href="\/dashboard\/products\/">Products<\/a>/);
-  assert.match(main, /<a href="\/dashboard\/products\/\?category=sample-line">Sample Line<\/a>/);
+  assert.match(main, /<a href="\/dashboard\/products\/category\/sample-line\/">Sample Line<\/a>/);
   assert.match(main, /<span aria-current="page">Sample Canister &lt;b&gt;<\/span>/); // escaped
   assert.doesNotMatch(main, /Sample Canister <b>/);
   assert.match(main, /<h1 id="pic-title">Sample Canister &lt;b&gt;<\/h1>/);
@@ -175,7 +175,7 @@ test("the official order button: an enabled answer with an unsafe address (not h
 
 test("the sample badge shows only for a development sample", async () => {
   const on = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ is_sample: true }))] })), "sample-canister")).text());
-  assert.match(on, /<p class="pic-sample" data-pic-sample>Development sample: not verified<\/p>/);
+  assert.match(on, /<p class="pic-badge pic-badge-sample pic-sample" data-pic-sample>Development sample: not verified<\/p>/);
   const off = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT())] })), "sample-canister")).text());
   assert.doesNotMatch(off, /Development sample/);
 });
@@ -236,7 +236,7 @@ test("the page is the neutral 404 for a missing slug, a bad slug, and the API's 
 });
 
 const TOPIC = (over: Record<string, unknown> = {}) => ({
-  product: { slug: "sample-canister", name: "Sample Canister" }, topic: { slug: "topic-a", name: "Sample Topic A", icon: "leaf" },
+  product: { slug: "sample-canister", name: "Sample Canister", category: { slug: "sample-line", name: "Sample Line" } }, topic: { slug: "topic-a", name: "Sample Topic A", icon: "leaf" },
   intro: "Sample intro.", why_it_matters: "Sample why.", nutrients: [{ name: "Sample nutrient", note: "Sample note" }],
   research_says: [{ text: "Sample research text.", scope: "ingredient" }],
   evidence: { types: ["Laboratory"], limitations: "Sample limitations.", establishes_product_benefit: false },
@@ -249,6 +249,7 @@ test("the health topic page: sections as present, breadcrumbs through the produc
   const r = await picTopicPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/wellness/topic-a/"), "sample-canister", "topic-a");
   assert.equal(r.status, 200);
   const body = mainOf(await r.text());
+  assert.match(body, /<a href="\/dashboard\/products\/category\/sample-line\/">Sample Line<\/a>/);
   assert.match(body, /<a href="\/dashboard\/products\/sample-canister\/">Sample Canister<\/a>/);
   assert.match(body, /<span aria-current="page">Sample Topic A<\/span>/);
   for (const h of ["Introduction", "Why it matters", "Relevant nutrients and ingredients", "What the research says", "Evidence and limitations", "Practical wellness education", "Important precautions", "Related topics"]) assert.match(body, new RegExp(`>${h}<`), h);
@@ -276,7 +277,7 @@ test("the health topic page: a topic whose relation is not published (the API's 
 });
 
 test("a Distributor's Corner module: the backend's 403 is the 'not available' page with status 403; a bad module is a 404", async () => {
-  const f = fake({ ...base(), [P]: [ok(PRODUCT())], [`${P}/distributor/qa`]: [err(403, "forbidden")] });
+  const f = fake({ ...base(), [`${P}/distributor/qa`]: [err(403, "forbidden")] });
   const r = await picModulePage(dashOf(f), "sample-canister", "qa");
   assert.equal(r.status, 403);
   const body = mainOf(await r.text());
@@ -286,7 +287,7 @@ test("a Distributor's Corner module: the backend's 403 is the 'not available' pa
 });
 
 test("a Distributor's Corner module for a distributor: Q&A with Copy Response and the internal note kept apart", async () => {
-  const f = fake({ ...base(), [P]: [ok(PRODUCT())], [`${P}/distributor/qa`]: [ok({ items: [{ question: "Sample question?", response: "Sample response.", explanation: "Sample coaching.", topic: "", source: "Sample source" }] })] });
+  const f = fake({ ...base(), [`${P}/distributor/qa`]: [ok({ product: { slug: "sample-canister", name: "Sample Canister" }, items: [{ question: "Sample question?", response: "Sample response.", explanation: "Sample coaching.", topic: "", source: "Sample source" }] })] });
   const body = mainOf(await (await picModulePage(dashOf(f), "sample-canister", "qa")).text());
   assert.match(body, /<h1>Customer Q&amp;A<\/h1>/);
   assert.match(body, /data-pic-copy-src>Sample response\.<\/p>/);
@@ -296,7 +297,7 @@ test("a Distributor's Corner module for a distributor: Q&A with Copy Response an
 
 test("the research page sends the filters and the page to the API and draws the records", async () => {
   const card = { id: "r1", title: "Sample study", year: "2020", authors: "", journal: "", study_type: "RCT", scope: "general", subject: "", topics: [], summary: "", findings: "", limitations: "", links: {} };
-  const f = fake({ ...base(), [P]: [ok(PRODUCT())], [`${P}/research`]: [ok({ publications: [card], total: 25, page: 2, filters: { topics: ["Sample Topic A"], ingredients: [], years: ["2020"], study_types: ["RCT"], scopes: [] } })] });
+  const f = fake({ ...base(), [`${P}/research`]: [ok({ product: { slug: "sample-canister", name: "Sample Canister" }, publications: [card], total: 25, page: 2, filters: { topics: ["Sample Topic A"], ingredients: [], years: ["2020"], study_types: ["RCT"], scopes: [] } })] });
   const r = await picResearchPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/research/?year=2020&page=2&scope=%00bad"), "sample-canister");
   assert.equal(r.status, 200);
   const body = mainOf(await r.text());
@@ -304,4 +305,6 @@ test("the research page sends the filters and the page to the API and draws the 
   assert.match(body, /Sample study/);
   assert.match(body, /<select name="year">/);
   assert.match(body, /Page 2 of 3/);
+  assert.equal(f.calls.filter((c) => c.path.startsWith(P)).length, 1); // one API call per page
+  assert.match(body, /Sample Canister/);
 });

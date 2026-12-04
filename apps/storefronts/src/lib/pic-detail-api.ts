@@ -50,14 +50,15 @@ export type Detail = {
 };
 
 export type TopicDetail = {
-  product: { slug: string; name: string }; topic: { slug: string; name: string; icon: string };
+  product: { slug: string; name: string; category: { slug: string; name: string } | null }; topic: { slug: string; name: string; icon: string };
   intro: string; why_it_matters: string; nutrients: { name: string; note: string }[]; research_says: { text: string; scope: string }[];
   evidence: { types: string[]; limitations: string; establishes_product_benefit: boolean } | null;
   practical: TextBlock[]; talking_guide: { q: string; a: string }[] | null; precautions: string[]; claims_to_avoid: string[] | null;
   references: ResearchCard[]; related_topics: { slug: string; name: string; icon: string }[];
 };
 
-export type ResearchPage = { publications: ResearchCard[]; total: number; page: number; filters: Record<"topics" | "ingredients" | "years" | "study_types" | "scopes", string[]> };
+export type ProductRef = { slug: string; name: string };
+export type ResearchPage = { product: ProductRef; publications: ResearchCard[]; total: number; page: number; filters: Record<"topics" | "ingredients" | "years" | "study_types" | "scopes", string[]> };
 
 export type ModuleData =
   | { module: "qa"; items: { question: string; response: string; explanation: string; topic: string; source: string }[] }
@@ -107,7 +108,9 @@ export function researchCard(v: unknown): ResearchCard[] {
 function researchPage(b: unknown): ResearchPage | null {
   if (!record(b) || !Array.isArray(b.publications)) return null;
   const f = rec(b.filters);
+  const pr = rec(b.product);
   return {
+    product: { slug: str(pr.slug), name: str(pr.name) },
     publications: b.publications.flatMap(researchCard), total: num(b.total), page: Math.max(1, num(b.page)),
     filters: { topics: strings(f.topics), ingredients: strings(f.ingredients), years: strings(f.years), study_types: strings(f.study_types), scopes: strings(f.scopes) },
   };
@@ -180,7 +183,7 @@ export function productTopic(args: Args & { slug: string; topic: string }, c: Ca
     if (!record(b) || !record(b.topic) || !str(b.topic.name) || !record(b.product)) return null;
     const e = record(b.evidence) ? b.evidence : null;
     const td: TopicDetail = {
-      product: { slug: str(b.product.slug), name: str(b.product.name) }, topic: { slug: str(b.topic.slug), name: str(b.topic.name), icon: str(b.topic.icon) },
+      product: { slug: str(b.product.slug), name: str(b.product.name), category: record(b.product.category) && str(b.product.category.name) ? { slug: str(b.product.category.slug), name: str(b.product.category.name) } : null }, topic: { slug: str(b.topic.slug), name: str(b.topic.name), icon: str(b.topic.icon) },
       intro: str(b.intro), why_it_matters: str(b.why_it_matters),
       nutrients: list(b.nutrients).flatMap((n) => (record(n) && str(n.name) ? [{ name: str(n.name), note: str(n.note) }] : [])),
       research_says: list(b.research_says).flatMap((r) => (record(r) && str(r.text) ? [{ text: str(r.text), scope: str(r.scope) }] : [])),
@@ -205,16 +208,19 @@ export function productResearch(args: Args & { slug: string; query: ResearchQuer
 }
 
 /** One Distributor's Corner module. A member who is not a distributor gets a 403 ("refused", status 403). */
-export function distributorModule(args: Args & { slug: string; module: DistributorModule }, c: Calls): Promise<PackResult<{ data: ModuleData }>> {
+export function distributorModule(args: Args & { slug: string; module: DistributorModule }, c: Calls): Promise<PackResult<{ data: ModuleData; product: ProductRef }>> {
   const { slug, module, ...rest } = args;
-  return packPost(`${base(slug)}/distributor/${module}`, rest, (b): { data: ModuleData } | null => {
+  return packPost(`${base(slug)}/distributor/${module}`, rest, (b): { data: ModuleData; product: ProductRef } | null => {
     if (!record(b)) return null;
-    if (module === "qa") return { data: { module, items: list(b.items).flatMap((i) => (record(i) && str(i.question) && str(i.response) ? [{ question: str(i.question), response: str(i.response), explanation: str(i.explanation), topic: str(i.topic), source: str(i.source) }] : [])) } };
-    if (module === "guide") return { data: { module, sections: list(b.sections).flatMap((s) => (record(s) && str(s.title) ? [{ title: str(s.title), blocks: blocks(s.blocks) }] : [])) } };
-    if (module === "research") { const r = researchPage(b); return r ? { data: { module, research: r } } : null; }
+    const pr = rec(b.product);
+    const product = { slug: str(pr.slug) || slug, name: str(pr.name) };
+    const one = (data: ModuleData | null) => (data ? { data, product } : null);
+    if (module === "qa") return one({ module, items: list(b.items).flatMap((i) => (record(i) && str(i.question) && str(i.response) ? [{ question: str(i.question), response: str(i.response), explanation: str(i.explanation), topic: str(i.topic), source: str(i.source) }] : [])) });
+    if (module === "guide") return one({ module, sections: list(b.sections).flatMap((s) => (record(s) && str(s.title) ? [{ title: str(s.title), blocks: blocks(s.blocks) }] : [])) });
+    if (module === "research") { const r = researchPage(b); return one(r ? { module, research: r } : null); }
     if (module === "marketing") {
-      return { data: { module, items: list(b.items).flatMap((i) => (record(i) && str(i.title) ? [{ title: str(i.title), type: str(i.type), thumb: img(i.thumb), description: str(i.description), size_bytes: num(i.size_bytes), preview_url: str(i.preview_url), download_url: str(i.download_url), copy_text: str(i.copy_text) }] : [])) } };
+      return one({ module, items: list(b.items).flatMap((i) => (record(i) && str(i.title) ? [{ title: str(i.title), type: str(i.type), thumb: img(i.thumb), description: str(i.description), size_bytes: num(i.size_bytes), preview_url: str(i.preview_url), download_url: str(i.download_url), copy_text: str(i.copy_text) }] : [])) });
     }
-    return { data: { module: "claims", approved: strings(b.approved), recommended: strings(b.recommended), needs_context: strings(b.needs_context), avoid: strings(b.avoid), disclaimers: strings(b.disclaimers) } };
+    return one({ module: "claims", approved: strings(b.approved), recommended: strings(b.recommended), needs_context: strings(b.needs_context), avoid: strings(b.avoid), disclaimers: strings(b.disclaimers) });
   }, c);
 }

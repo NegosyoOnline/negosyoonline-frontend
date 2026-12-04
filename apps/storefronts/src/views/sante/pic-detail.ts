@@ -24,6 +24,7 @@ export const NO_ACCESS = "This section is not available for your account.";
 export const productHref = (slug: string): string => `${PRODUCTS_PATH}${encodeURIComponent(slug)}/`;
 export const topicHref = (slug: string, topic: string): string => `${productHref(slug)}wellness/${encodeURIComponent(topic)}/`;
 export const moduleHref = (slug: string, module: string): string => `${productHref(slug)}distributor/${module}/`;
+export const categoryHref = (slug: string): string => `${PRODUCTS_PATH}category/${encodeURIComponent(slug)}/`;
 export const researchHref = (slug: string): string => `${productHref(slug)}research/`;
 
 /** A link the page may print: https only (or a path of this site). Anything else is dropped, never rewritten. */
@@ -93,7 +94,7 @@ export function crumbs(items: { label: string; href?: string }[]): Markup {
 }
 function detailCrumbs(p: Detail): Markup {
   const items: { label: string; href?: string }[] = [{ label: "Products", href: PRODUCTS_PATH }];
-  if (p.category.name) items.push({ label: p.category.name, href: p.category.slug ? `${PRODUCTS_PATH}?category=${encodeURIComponent(p.category.slug)}` : undefined });
+  if (p.category.name) items.push({ label: p.category.name, href: p.category.slug ? categoryHref(p.category.slug) : undefined });
   items.push({ label: p.name });
   return crumbs(items);
 }
@@ -146,7 +147,7 @@ function downloadDialog(downloads: Download[]): Markup {
   if (rows.length === 0) return html``;
   return html`<dialog class="pic-dialog" data-pic-dialog aria-labelledby="pic-dl-h">
   <div class="pic-dialog-hd"><h2 id="pic-dl-h">Download Resources</h2><button type="button" class="pic-x" data-pic-dl-close aria-label="Close">${picIcon("close", 20)}</button></div>
-  <ul class="pic-dl-list">${rows.map((d) => html`<li><span class="pic-dl-ic">${picIcon("doc", 22)}</span><span class="pic-dl-tx"><strong>${d.title}</strong><small>${[d.type, sizeText(d.size_bytes)].filter(Boolean).join(" · ")}</small></span><a class="pic-btn pic-btn-sm" href="${safeLink(d.url)}" target="_blank" rel="noopener noreferrer">Download<span class="pic-sr"> ${d.title}</span></a></li>`)}</ul>
+  <ul class="pic-dl-list">${rows.map((d) => html`<li><span class="pic-dl-ic">${picIcon("doc", 22)}</span><span class="pic-dl-tx"><strong>${d.title}</strong><small>${[d.type, sizeText(d.size_bytes)].filter(Boolean).join(" · ")}</small></span><a class="pic-btn pic-btn-solid pic-btn-sm" href="${safeLink(d.url)}" target="_blank" rel="noopener noreferrer">Download<span class="pic-sr"> ${d.title}</span></a></li>`)}</ul>
 </dialog>`;
 }
 
@@ -155,10 +156,10 @@ function hero(p: Detail): Markup {
   return html`<div class="pic-hero">
   <div class="pic-h-crumbs">${detailCrumbs(p)}</div>
   <div class="pic-h-head">
-    ${p.category.name ? html`<p class="pic-eyebrow">${p.category.name}</p>` : ""}
-    ${p.is_sample ? html`<p class="pic-sample" data-pic-sample>${SAMPLE_BADGE}</p>` : ""}
+    ${p.category.name ? html`<p class="pic-kicker">${p.category.name}</p>` : ""}
+    ${p.is_sample ? html`<p class="pic-badge pic-badge-sample pic-sample" data-pic-sample>${SAMPLE_BADGE}</p>` : ""}
     <h1 id="pic-title">${p.name}</h1>
-    ${sub ? html`<p class="pic-sub">${sub}</p>` : ""}
+    ${sub ? html`<p class="pic-variant">${sub}</p>` : ""}
   </div>
   <div class="pic-h-gallery">${gallery(p)}</div>
   <div class="pic-h-rest">
@@ -200,7 +201,7 @@ function healthSection(p: Detail, all: boolean): Markup {
   return html`<section class="pic-health" aria-labelledby="pic-health-h${all ? "-all" : ""}">
   <div class="pic-health-hd"><span class="pic-health-ic">${picIcon("leaf", 34)}</span><div><h2 id="pic-health-h${all ? "-all" : ""}">Health &amp; Wellness Benefits</h2><p>${p.health.intro || HEALTH_INTRO}</p></div></div>
   <div class="pic-topics">${topics.map((t) => topicCard(p.slug, t))}</div>
-  ${!all && p.health.topics.length > 6 ? html`<p class="pic-viewall"><a class="pic-btn pic-btn-outline" href="?tab=benefits" data-pic-tab="benefits">View All Health Topics${picIcon("arrow", 16)}</a></p>` : ""}
+  ${!all && p.health.topics.length > 6 ? html`<p class="pic-viewall"><a class="pic-btn" href="?tab=benefits" data-pic-tab="benefits">View All Health Topics${picIcon("arrow", 16)}</a></p>` : ""}
 </section>`;
 }
 
@@ -225,14 +226,14 @@ function researchHighlights(p: Detail): Markup {
   <div class="pic-rs-hd"><span class="pic-rs-ic">${picIcon("microscope", 34)}</span><div><h2 id="pic-rs-h">Science &amp; Research Highlights</h2><p>${RESEARCH_INTRO}</p></div></div>
   ${r.count > 0 ? html`<p class="pic-rs-count">${r.count} reviewed ${r.count === 1 ? "reference" : "references"}</p>` : ""}
   ${r.summary ? html`<p class="pic-rs-sum">${r.summary}</p>` : ""}
-  <a class="pic-btn pic-btn-outline" href="?tab=research" data-pic-tab="research">View Research &amp; References${picIcon("arrow", 16)}</a>
+  <a class="pic-btn" href="?tab=research" data-pic-tab="research">View Research &amp; References${picIcon("arrow", 16)}</a>
 </section>`;
 }
 
 function related(p: Detail): Markup {
   if (p.related.length === 0) return html``;
   return html`<section class="pic-card pic-related" aria-labelledby="pic-rel-h">
-  <h2 id="pic-rel-h"><span aria-hidden="true">${picIcon("layers", 30)}</span>Related Products</h2>
+  <h2 id="pic-rel-h"><span aria-hidden="true">${picIcon("layers", 34)}</span>Related Products</h2>
   <ul class="pic-rel-list">${p.related.map((r) => html`<li><a class="pic-rel" href="${productHref(r.slug)}">
     <span class="pic-rel-img">${r.image && safeImage(r.image.url) ? imgTag(r.image) : html`<span class="pic-rel-none">${picIcon("image", 28)}</span>`}</span>
     <span class="pic-rel-tx"><strong>${r.name}</strong>${[r.variant_label, r.packaging].filter(Boolean).length ? html`<small>${[r.packaging, r.variant_label].filter(Boolean).join(" · ")}</small>` : ""}<span class="pic-more">View Product${picIcon("arrow", 16)}</span></span></a></li>`)}</ul>
@@ -325,7 +326,7 @@ function researchPanel(p: Detail): Markup {
   ${r.summary ? html`<p class="pic-rs-sum">${r.summary}</p>` : ""}
   <p class="pic-note">Evidence about an ingredient is not clinical proof for the finished product. Each record shows what was studied.</p></section>
   ${r.publications.length ? html`<div class="pic-res-list">${r.publications.map(researchCardMarkup)}</div>` : ""}
-  ${r.count > r.publications.length ? html`<p class="pic-viewall"><a class="pic-btn pic-btn-outline" href="${researchHref(p.slug)}">View all ${r.count} references${picIcon("arrow", 16)}</a></p>` : ""}`;
+  ${r.count > r.publications.length ? html`<p class="pic-viewall"><a class="pic-btn" href="${researchHref(p.slug)}">View all ${r.count} references${picIcon("arrow", 16)}</a></p>` : ""}`;
 }
 
 function faqPanel(p: Detail): Markup {
@@ -342,7 +343,7 @@ export function detailContent(p: Detail, active: TabId): Markup {
     overview: overview(p), benefits: healthSection(p, true), ingredients: ingredientsPanel(p), usage: usagePanel(p), quality: qualityPanel(p),
     research: researchPanel(p), faqs: faqPanel(p), distributor: cornerPanel(p),
   };
-  return html`<div class="pd md-plain pic-page" data-md-page="pic-detail" data-pic-slug="${p.slug}">
+  return html`<div class="pd md-plain pic pic-page" data-md-page="pic-detail" data-pic-slug="${p.slug}">
   ${hero(p)}
   <div class="pic-tabbar"><div class="pic-tabs" role="tablist" aria-label="Product information" data-pic-tabs>${tabs.map((t) => html`<a class="pic-tab" role="tab" id="pic-tab-${t}" href="${t === "overview" ? "?" : `?tab=${t}`}" data-pic-tab="${t}" aria-controls="pic-panel-${t}" aria-selected="${t === active ? "true" : "false"}" tabindex="${t === active ? "0" : "-1"}">${TAB_LABELS[t]}</a>`)}</div></div>
   ${tabs.map((t) => html`<div class="pic-panel" role="tabpanel" id="pic-panel-${t}" aria-labelledby="pic-tab-${t}" data-pic-panel="${t}"${t === active ? "" : html` hidden`}>${panels[t]}</div>`)}
@@ -350,5 +351,5 @@ export function detailContent(p: Detail, active: TabId): Markup {
 </div>`;
 }
 
-export const PIC_STYLES = ["css/pic-detail.css"];
+export const PIC_STYLES = ["css/pic-base.css", "css/pic-detail.css"];
 export const PIC_SCRIPTS = ["js/pic-detail.js"];

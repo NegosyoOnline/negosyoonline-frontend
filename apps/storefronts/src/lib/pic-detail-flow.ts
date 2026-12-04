@@ -64,27 +64,27 @@ function researchQuery(url: URL): ResearchQuery {
   return q;
 }
 
-/** GET /dashboard/products/<slug>/research/ (?topic=&ingredient=&year=&study_type=&scope=&page=). */
+/** GET /dashboard/products/<slug>/research/ (?topic=&ingredient=&year=&study_type=&scope=&page=). One call: the answer carries the product's name. */
 export async function picResearchPage(d: Dash, slug: string): Promise<Response> {
   if (!PIC_SLUG.test(slug)) return neutralNotFound();
   const g = await gate(d);
   if ("response" in g) return g.response;
   const query = researchQuery(new URL(d.call.request.url));
-  const [p, r] = await Promise.all([productDetail({ ...args(d), slug }, d.calls), productResearch({ ...args(d), slug, query }, d.calls)]);
-  if (p.state !== "ok") return ended(d, p);
+  const r = await productResearch({ ...args(d), slug, query }, d.calls);
   if (r.state !== "ok") return ended(d, r);
-  return document(d, g.name, `Science & Research | ${p.product.name}`, researchContent(slug, p.product.name, r.research, query));
+  const name = r.research.product.name || "Product";
+  return document(d, g.name, `Science & Research | ${name}`, researchContent(slug, name, r.research, query));
 }
 
-/** GET /dashboard/products/<slug>/distributor/<module>/. The backend decides who may open it: a 403 is the "not available" page. */
+/** GET /dashboard/products/<slug>/distributor/<module>/. The backend decides who may open it: a 403 is the "not available" page. One call. */
 export async function picModulePage(d: Dash, slug: string, module: string): Promise<Response> {
   if (!PIC_SLUG.test(slug) || !(DISTRIBUTOR_MODULES as readonly string[]).includes(module)) return neutralNotFound();
   const g = await gate(d);
   if ("response" in g) return g.response;
   const query = researchQuery(new URL(d.call.request.url));
-  const [p, r] = await Promise.all([productDetail({ ...args(d), slug }, d.calls), distributorModule({ ...args(d), slug, module: module as DistributorModule }, d.calls)]);
-  if (p.state !== "ok") return ended(d, p);
-  if (r.state === "refused" && r.status === 403) return document(d, g.name, "Not available", noAccessContent(slug, p.product.name), 403);
+  const r = await distributorModule({ ...args(d), slug, module: module as DistributorModule }, d.calls);
+  if (r.state === "refused" && r.status === 403) return document(d, g.name, "Not available", noAccessContent(slug), 403);
   if (r.state !== "ok") return ended(d, r);
-  return document(d, g.name, `${p.product.name}`, moduleContent(slug, p.product.name, r.data, query));
+  const name = r.product.name || "Product";
+  return document(d, g.name, name, moduleContent(slug, name, r.data, query));
 }

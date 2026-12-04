@@ -3,11 +3,9 @@
    looked at before the staff API exists. Nothing here is saved anywhere: a reload starts again from the samples.
    All sample content is marked "DEV SAMPLE" and holds no health claim. It is used only when the page config says
    pimFake (HQ_PIM_FAKE=1 on a build that is not production); a production build answers "Page not found" for this file.
-   The order-URL host list is EMPTY, as the real one is until Coach Ed names the domain, so every order URL is refused
-   and the refusal path can be seen. */
+   The order URL rule is the ruled one (PIC-ORDER-DOMAIN): https, the one host (NOPim.api.ORDER_HOST), no ref= or cart=. */
 (function () {
   var SAMPLE = " (DEV SAMPLE)";
-  var ALLOWED_ORDER_HOSTS = [];
   var seq = 100;
   var NOW = "2026-12-04T09:00:00+08:00";
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
@@ -118,9 +116,10 @@
       else if (list.some(function (x) { return x.slug === body.slug && x.id !== selfId; })) fields.slug = "That slug is already used.";
     }
     if (kind === "variant" && body.order_url) {
-      var m = /^https:\/\/([^\s/?#:]+)/i.exec(String(body.order_url));
+      var m = /^https:\/\/([^\s/?#:]+)(?::\d+)?([^\s]*)$/i.exec(String(body.order_url)), host = window.NOPim.api.ORDER_HOST;
       if (!m) fields.order_url = "The order link must be a secure (https) address.";
-      else if (ALLOWED_ORDER_HOSTS.indexOf(m[1].toLowerCase()) < 0) fields.order_url = "That host is not on the list of allowed order hosts.";
+      else if (m[1].toLowerCase() !== host) fields.order_url = "That host is not allowed for order links. Use " + host + ".";
+      else if (/[?&](ref|cart)=/i.test(m[2])) fields.order_url = "Referral (ref) and cart parameters are not allowed.";
     }
     return Object.keys(fields).length ? fields : null;
   }
@@ -177,7 +176,7 @@
     if (!single) return refuse(404, "not_found", "No such route.");
     var cur2 = find(db[kind], rid);
     if (!cur2) return refuse(404, "not_found", "That record does not exist.");
-    var out = function (r) { return single === "variant" ? resolved(r) : clone(r); };
+    var out = function (r) { if (single === "variant") return resolved(r); var c = clone(r); if (single === "family") c.category_name = (catOf(r.category_id) || {}).name || ""; return c; };
     if (!act) {
       if (method === "GET") return reply(200, out(cur2));
       if (method === "PATCH") {
@@ -211,5 +210,5 @@
     return refuse(404, "not_found", "No such route.");
   }
 
-  window.NOPimFake = { call: call, reset: function () { db = null; seq = 100; }, allowedOrderHosts: ALLOWED_ORDER_HOSTS, inheritable: INHERITABLE };
+  window.NOPimFake = { call: call, reset: function () { db = null; seq = 100; }, inheritable: INHERITABLE };
 })();

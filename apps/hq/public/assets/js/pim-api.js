@@ -148,9 +148,21 @@
     me: function () { return send("GET", "me/"); }
   };
 
-  /* The official order URL: the staff app only checks that it is https (Supervisor, 2026-12-04); no domain is named here.
-     Which hosts are allowed is the backend's list (empty until Coach Ed names the domain), and its refusal is shown as it
-     comes. "" is allowed (the field is optional). */
+  /* The official order URL (ruling PIC-ORDER-DOMAIN, Coach Ed, 2026-12-04): https, the one host below, and no ref= or cart=
+     parameter (no referral links yet). The backend validates too and its refusal is shown as it comes; this is the light check
+     on the page. The host is named here and nowhere else (the fake adapter reads ORDER_HOST from this file). "" is allowed. */
+  var ORDER_HOST = "partner.mysante.com";
+  var ORDER_HINT = "Use https://" + ORDER_HOST + "/p/storefront-<code in lower case>?country=PH. If a product has no code, the global link https://" + ORDER_HOST + "/?country=PH is used. No ref= or cart= parameters.";
+  function checkOrderUrl(v) {
+    var s = String(v || "").trim(), m;
+    if (!s) return "";
+    m = /^https:\/\/([^\s/?#:]+)(?::\d+)?([^\s]*)$/i.exec(s);
+    if (!m) return "The order link must be a secure (https) address.";
+    if (m[1].toLowerCase() !== ORDER_HOST) return "The order link must be on " + ORDER_HOST + ".";
+    if (/[?&](ref|cart)=/i.test(m[2])) return "The order link may not carry a ref or cart parameter.";
+    return "";
+  }
+  pim.api.ORDER_HOST = ORDER_HOST; pim.api.ORDER_HINT = ORDER_HINT; pim.api.checkOrderUrl = checkOrderUrl;
   pim.isHttps = function (v) {
     var s = String(v || "").trim();
     if (!s) return true;

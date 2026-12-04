@@ -68,19 +68,23 @@ test("reset to inherited is removing the key from the overrides map", async () =
   assert.equal(saved.fields.usage_storage.source, "hidden");
 });
 
-test("the order URL: the staff app checks https only and names no domain; the fake refuses every host", async () => {
-  const { pim, window } = pimOpen();
-  assert.equal(pim.isHttps(""), true);
-  assert.equal(pim.isHttps("https://anything.example/x"), true);
-  assert.equal(pim.isHttps("http://anything.example/x"), false);
-  assert.equal(pim.isHttps("ftp://x"), false);
-  const bad = await pim.api.save("variant", "var_1", { order_url: "http://x.test/a" });
-  assert.deepEqual([bad.status, bad.fields.order_url], [422, "The order link must be a secure (https) address."]);
-  const refused = await pim.api.save("variant", "var_1", { order_url: "https://x.test/a" });
-  assert.deepEqual([refused.status, refused.code], [422, "validation_error"]);
-  assert.match(refused.fields.order_url, /not on the list/);
-  assert.equal((await pim.api.save("variant", "var_1", { order_url: "" })).ok, true);
-  assert.equal(window.NOPimFake.allowedOrderHosts.length, 0);
+test("the order URL rule is the ruled one: https, partner.mysante.com only, no ref or cart; the page and the fake apply it alike", async () => {
+  const { pim } = pimOpen();
+  const api = pim.api;
+  assert.equal(api.ORDER_HOST, "partner.mysante.com");
+  assert.match(api.ORDER_HINT, /\/p\/storefront-<code in lower case>\?country=PH/);
+  assert.match(api.ORDER_HINT, /partner\.mysante\.com\/\?country=PH/);
+  const good = ["", "https://partner.mysante.com/p/storefront-abc123?country=PH", "https://PARTNER.mysante.com/?country=PH", "https://partner.mysante.com/p/storefront-abc?country=PH&utm=1"];
+  for (const u of good) { assert.equal(api.checkOrderUrl(u), "", u); assert.equal((await api.save("variant", "var_1", { order_url: u })).ok, true, u); }
+  const bad = [["http://partner.mysante.com/x", /secure/], ["https://shop.example/x", /must be on partner\.mysante\.com/], ["https://partner.mysante.com.evil.test/x", /must be on/],
+    ["https://partner.mysante.com/p/storefront-a?ref=1", /ref or cart/], ["https://partner.mysante.com/?country=PH&cart=9", /ref or cart/], ["ftp://x", /secure/]];
+  for (const [u, re] of bad) {
+    assert.match(api.checkOrderUrl(u), re, u);
+    const res = await api.save("variant", "var_1", { order_url: u });
+    assert.deepEqual([res.status, res.code], [422, "validation_error"], u);
+    assert.ok(res.fields.order_url, u);
+  }
+  assert.equal(pim.isHttps("http://x.test"), false);
 });
 
 test("create validates the slug and its uniqueness; status changes follow the allowed moves", async () => {

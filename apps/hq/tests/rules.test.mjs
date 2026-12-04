@@ -25,7 +25,10 @@ test("there are pages to check", () => {
 });
 
 test("no file names another host", () => {
-  assert.deepEqual(named(/https?:\/\/|["'(]\/\/[a-z]/i), []);
+  /* pim-api.js alone names the one order host Coach Ed ruled (PIC-ORDER-DOMAIN, 2026-12-04), in the hint under the order URL field. */
+  assert.deepEqual(named(/https?:\/\/|["'(]\/\/[a-z]/i).filter((f) => f !== path.join("assets", "js", "pim-api.js")), []);
+  const api = all.find((f) => f.name === path.join("assets", "js", "pim-api.js")).text;
+  assert.deepEqual([...api.replaceAll('https://" + ORDER_HOST', "").matchAll(/https?:\/\/[^\s"']*/gi)].map((m) => m[0]), []);
 });
 
 test("no inline script, style attribute or style block, which the CSP would refuse", () => {

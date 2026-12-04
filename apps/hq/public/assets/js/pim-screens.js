@@ -216,6 +216,11 @@
           });
         });
         ed.header.insertBefore(dup, ed.header.firstChild);
+        /* PIM-C: the Preview Product Page of the saved draft; unsaved changes are asked about before leaving, as for any other page */
+        var prev = el("button", "no-btn no-btn-ghost", "Preview");
+        prev.setAttribute("type", "button");
+        prev.addEventListener("click", function () { ctx.go("/products/preview/#" + rec.id); });
+        ed.header.insertBefore(prev, ed.header.firstChild);
         ed.el.insertBefore(note, ed.el.children[2] || null);
       });
     }

@@ -9,7 +9,7 @@ const { staffApiOrigin } = readEnv(process.env);
 
 /* The Products (PIM) editor: one document for these addresses; the record open is in the address hash. */
 const pimLibs = ["ingredients", "topics", "research", "faqs", "distributor", "marketing", "certifications", "media", "links"];
-const pimPaths = ["/products/", "/products/families/", "/products/categories/", ...pimLibs.map((name) => `/products/libraries/${name}/`)];
+const pimPaths = ["/products/", "/products/families/", "/products/categories/", "/products/review/", "/products/preview/", ...pimLibs.map((name) => `/products/libraries/${name}/`)];
 /* The fake-data adapter file exists only for development: any build that is not allowed to use it answers "Page not found". */
 const pimFakeBlock = pimFakeOn(process.env) ? [] : [{ source: "/assets/js/pim-fake.js", destination: "/not-found.html" }];
 

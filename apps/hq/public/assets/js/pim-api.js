@@ -249,6 +249,9 @@
     if (/[?&](ref|cart)=/i.test(m[2])) return "The order link may not carry a ref or cart parameter.";
     return "";
   }
+  /* The ruled order address of a catalog code ("" = the global link); the fake adapter uses this, so the host is named only here. */
+  function orderUrl(code) { return "https://" + ORDER_HOST + (code ? "/p/storefront-" + String(code).toLowerCase() : "/") + "?country=PH"; }
+  pim.api.orderUrl = orderUrl;
   pim.api.ORDER_HOST = ORDER_HOST; pim.api.ORDER_HINT = ORDER_HINT; pim.api.checkOrderUrl = checkOrderUrl;
   pim.isHttps = function (v) {
     var s = String(v || "").trim();

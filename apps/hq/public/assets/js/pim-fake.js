@@ -118,7 +118,7 @@
     });
     /* a published product edited after it was published */
     db.variants[0].meta.updated_at = "2026-12-04T08:00:00+08:00";
-    db.variants[0].order_url = "https://" + window.NOPim.api.ORDER_HOST + "/p/storefront-smp-010?country=PH";
+    db.variants[0].order_url = window.NOPim.api.orderUrl("SMP-010");
   }
   function empty() {
     var out = {};
@@ -171,7 +171,7 @@
     var tiles = [], dist = (val("distributor_item_ids") || []).map(function (d) { return find(db.distributor, d.id) || {}; });
     dist.forEach(function (d) { if (d.kind && tiles.indexOf(d.kind) < 0) tiles.push(d.kind); });
     var related = (v.related_ids && v.related_ids.length ? v.related_ids.map(function (x) { return find(db.variants, x.id || x); }) : db.variants.filter(function (o) { return o.family_id === v.family_id && o.id !== v.id; })).filter(Boolean);
-    var url = v.order_url || "https://" + window.NOPim.api.ORDER_HOST + "/?country=PH";
+    var url = v.order_url || window.NOPim.api.orderUrl("");
     var about = val("overview");
     return {
       slug: v.slug, name: v.name, variant_label: v.variant_label, packaging: v.packaging, tagline: val("tagline") || "", short_description: val("short_description") || "", is_sample: true,
@@ -181,13 +181,13 @@
       quick_facts: on(val("quick_facts")).map(function (q) { return { label: q.label, value: q.value, icon: q.icon || "info" }; }),
       order: { url: url, enabled: true, note: "Orders are processed through the official Santé website." },
       about: about && about.length ? { blocks: clone(about), image: null } : null,
-      health: topics.length || val("health_intro") || on(val("benefits")).length ? { intro: val("health_intro") || "", topics: topics, benefits: on(val("benefits")).map(function (b) { return { title: b.title, text: b.text }; }) } : null,
+      health: topics.length || val("health_intro") ? { intro: val("health_intro") || "", topics: topics } : null,
       ingredients: cards.length || val("full_list") ? { cards: cards, full_list: val("full_list") || "", nutrition: rows.length ? { serving_size: val("nutrition_serving") || "", servings: val("nutrition_servings") || v.servings || "", rows: clone(rows), label_image: null } : null, dietary: val("dietary") || [] } : null,
       usage: steps.length || val("usage_recommended") || val("usage_storage") || on(val("precautions")).length ? { steps: steps, recommended: val("usage_recommended") || "", storage: val("usage_storage") || "", precautions: on(val("precautions")).map(function (p) { return p.text; }) } : null,
       quality: (val("quality") || []).length ? { blocks: clone(val("quality")), certifications: [] } : null,
       research: db.productResearch.some(function (x) { return x.family_id === v.family_id; }) ? { summary: val("research_summary") || "", count: 1, publications: db.productResearch.filter(function (x) { return x.family_id === v.family_id; }).map(function (x) {
         var st = find(db.research, x.research.id) || {};
-        return { slug: slugOf(st), title: st.title || lab(x.research), journal: st.journal || "", year: String(st.published_on || "").slice(0, 4), summary: st.summary || "", evidence_scope: x.evidence_scope || st.evidence_scope || "",
+        return { id: st.id, title: st.title || lab(x.research), year: Number(String(st.published_on || "").slice(0, 4)) || null, authors: st.authors || "", journal: st.journal || "", study_type: st.study_type || "", scope: st.evidence_scope || x.evidence_scope || "general", subject: st.subject || "", topics: [], summary: st.summary || "", findings: st.findings || "", limitations: st.limitations || "", links: {},
           product_relevance: x.interpretation ? { interpretation: [{ type: "p", text: x.interpretation }], evidence_scope: x.evidence_scope || "", limitations: x.limitations || "" } : null };
       }) } : null,
       faqs: (val("faq_ids") || []).map(function (f) { var q = find(db.faqs, f.id) || {}; return { q: q.question || lab(f), a_blocks: clone(q.answer || []), category: q.category || "general" }; }),

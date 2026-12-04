@@ -19,6 +19,9 @@
     SECTIONS.push({ href: "/products/libraries/media/", label: "Media library", screen: "lib_media", group: "libraries" });
     SECTIONS.push({ href: "/products/libraries/links/", label: "Product links", screen: "lib_links", group: "libraries" });
   }
+  /* PIM-C: the review queue, and the preview (opened from a variant's editor, so it has no link of its own in the row) */
+  SECTIONS.push({ href: "/products/review/", label: "Review queue", screen: "review" });
+  SECTIONS.push({ href: "/products/preview/", label: "Preview", screen: "preview", hidden: true });
   var dirty = false;
 
   function section() {
@@ -37,6 +40,7 @@
     var nav = $("pim-sub"), cur = section(), second = $("pim-sub2"), first = true;
     nav.textContent = "";
     SECTIONS.forEach(function (s) {
+      if (s.hidden) return;
       if (s.group) {
         if (!first) return;
         first = false;

@@ -140,7 +140,7 @@
   function readData() {
     var tag = document.getElementById("mp-receipts");
     if (!tag) return {};
-    try { var d = JSON.parse(tag.textContent); return d && typeof d === "object" ? d : {}; } catch (e) { return {}; }
+    try { var d = JSON.parse(tag.textContent); return d && typeof d === "object" ? d : {}; } catch { return {}; }
   }
 
   function parts() {

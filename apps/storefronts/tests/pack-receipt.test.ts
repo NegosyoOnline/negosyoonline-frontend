@@ -201,7 +201,7 @@ test("the script and sheet follow the house rules", () => {
   assert.doesNotMatch(css, /#6C8CFF|gold|reorder|autofocus/i);
   assert.match(css, /@media \(max-width: 640px\)/);
   assert.match(css, /@media print/);
-  assert.match(css, /\.mp-rcm-x:focus \{ outline: none; \}/);
+  assert.match(css, /\.mp-rcm-x:focus:not\(:focus-visible\) \{ outline: none; \}/);
   assert.match(css, /\.mp-rcm-x:focus-visible, \.mp-rc-print:focus-visible \{ outline: 2px solid #fff/);
   for (const m of css.matchAll(/outline[^;}]*/g)) assert.doesNotMatch(m[0], /blue|#(?:00|[0-9a-f]{2})[0-9a-f]{2}ff\b/i);
 });

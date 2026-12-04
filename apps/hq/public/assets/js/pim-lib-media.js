@@ -10,7 +10,7 @@
   var screens = pim.screens = pim.screens || {};
   var KIND_CHOICES = [["", "All types"]].concat(libs.MEDIA_KINDS);
   var BUNNY_PREFIX = "https://iframe.mediadelivery.net/embed/";
-  var VIDEO_HINT = "Paste the Bunny Stream embed link of the video (iframe.mediadelivery.net/embed/…). A video file cannot be uploaded here.";
+  var VIDEO_HINT = "Paste the Bunny Stream embed link of the video (iframe.mediadelivery.net/embed/…; a /play/ link is saved as /embed/). A video file cannot be uploaded here.";
   var ACCEPT = "image/*,application/pdf";
 
   function sizeWords(n) {
@@ -81,11 +81,11 @@
         errAll.hidden = true;
         if (form.validate()) return;
         /* BUNNY-ONLY-VIDEO (Coach Ed, 2026-11-21): only a Bunny Stream embed link; the API checks it too and names `url` */
-        if (form.values().url.indexOf(BUNNY_PREFIX) !== 0) { form.errors({ url: "Use a Bunny Stream embed link: " + BUNNY_PREFIX + "…" }); return; }
+        if (!/^https:\/\/iframe\.mediadelivery\.net\/(embed|play)\//.test(form.values().url)) { form.errors({ url: "Use a Bunny Stream embed link: " + BUNNY_PREFIX + "…" }); return; }
         go.disabled = true;
         api.rec.addVideo(form.values()).then(function (res) {
           go.disabled = false;
-          if (!res.ok) { if (F.left(res)) return; form.errors(res.fields); errAll.textContent = res.message || "The video could not be added."; errAll.hidden = false; return; }
+          if (!res.ok) { if (F.left(res)) return; if (form.errors(res.fields)) return; errAll.textContent = res.message || "The video could not be added."; errAll.hidden = false; return; }
           d.close(false); if (done) done(res.data);
         });
       });

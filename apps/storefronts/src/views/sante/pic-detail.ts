@@ -7,6 +7,7 @@
 import { html, type Markup } from "../../lib/html.ts";
 import type { Certification, Detail, Download, Ingredient, NutritionRow, ResearchCard, Topic, TextBlock } from "../../lib/pic-detail-api.ts";
 import { picIcon } from "./pic-detail-icons.ts";
+import { localMediaOrigin } from "../../lib/local-media.ts";
 import { safeImage } from "./shop-shell.ts";
 
 export const PRODUCTS_PATH = "/dashboard/products/";
@@ -29,6 +30,8 @@ export const researchHref = (slug: string): string => `${productHref(slug)}resea
 export function safeLink(url: string): string {
   if (/^https:\/\/[^\s"'<>]+$/i.test(url)) return url;
   if (/^\/(?!\/)[^\s"'<>]*$/.test(url)) return url;
+  const local = localMediaOrigin(); // local development only, as for photos (safeImage)
+  if (local && url.startsWith(`${local}/`) && /^[^\s"'<>]+$/.test(url)) return url;
   return "";
 }
 /** The citation links of a research card: a bare DOI or PubMed id becomes the official address; a full link must be https. */

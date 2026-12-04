@@ -173,3 +173,16 @@ test("FIX-2 round 2: the Action column keeps three fixed slots (SMS, Email, Rece
   assert.match(css, /\.jr-act-slot \{[^}]*width: 44px/);
   assert.match(css, /\.jr-act-slot\.is-empty \{ display: none; \}/);
 });
+
+test("FIX-3: video progress is never blanked (no data is 0%), the Action head is centred, the drawer has SMS / Email / Receipt switches that are disabled when unusable", () => {
+  const src = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
+  assert.doesNotMatch(src, /function videoBar[^]*?"–"/);
+  assert.match(src, /isFinite\(v\) \? Math\.floor\(v\) : 0/);
+  assert.match(src, /jr-pr-th-act/);
+  for (const k of ["sms", "email", "order"]) assert.match(src, new RegExp(`\\["${k}", "(SMS|Email|Receipt)"`));
+  assert.match(src, /setAttribute\("aria-disabled", "true"\)/);
+  assert.match(src, /SMS_MAX = 160, MSG_MAX = 900/);
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
+  assert.match(css, /th\.jr-pr-th-act \{[^}]*text-align: center/);
+  assert.match(css, /\.jr-dw-sw\[aria-disabled="true"\]/);
+});

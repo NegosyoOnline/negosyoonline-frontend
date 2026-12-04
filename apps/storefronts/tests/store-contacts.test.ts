@@ -248,6 +248,6 @@ test("My Team (TWC Inc layout): the filter chips are All and My referrals (with 
   assert.equal($("ct-app").getAttribute("data-pane"), null); // no three-pane layout any more
   side()[1].fire("click");
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
-  assert.ok(calls.some((c) => /^GET \/dashboard\/store\/api\/contacts\/\?referrals=1$/.test(c)), calls.join("\n"));
+  assert.ok(calls.some((c) => /^GET \/dashboard\/store\/api\/contacts\/\?referrals=1&limit=10$/.test(c)), calls.join("\n"));
   assert.equal(side()[1].getAttribute("aria-pressed"), "true");
 });

@@ -154,3 +154,18 @@
   .sms-app .jr-root .jr-pr-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
   .sms-app .jr-root .jr-dw { width: 100%; }
 }
+
+/* FIX-3 H4: the Action head sits centred over the three fixed 44px slots (3 x 44 + 2 x 4 gap = 140px, plus the cell padding). */
+.sms-app .jr-root .jr-pr-table thead th.jr-pr-th-act { width: 164px; text-align: center; }
+.sms-app .jr-root .jr-pr-table td.jr-pr-c-act { width: 164px; }
+.sms-app .jr-root .jr-pr-table .jr-acts { justify-content: center; }
+/* FIX-3 H5: the three switches under the name (SMS, Email, Receipt) replace the status row. The active one is the solid green; one that cannot be used is dimmed and cannot be pressed. */
+.sms-app .jr-root .jr-dw-sws { display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--card-line); background: color-mix(in srgb, var(--link) 7%, var(--card)); }
+.sms-app .jr-root .jr-dw-sw { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 0; padding: 0 10px; border: 1px solid var(--card-line); border-radius: 999px; background: var(--card); color: var(--text-2); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.sms-app .jr-root .jr-dw-sw .jr-ic { width: 18px; height: 18px; }
+.sms-app .jr-root .jr-dw-sw:hover:not([aria-disabled="true"]) { color: var(--primary); border-color: var(--primary); }
+.sms-app .jr-root .jr-dw-sw:focus-visible { outline: none; border-color: #6C8CFF; box-shadow: 0 0 0 2px #6C8CFF; }
+.sms-app .jr-root .jr-dw-sw.is-on, .sms-app .jr-root .jr-dw-sw.is-on:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
+.sms-app .jr-root .jr-dw-sw[aria-disabled="true"] { opacity: .45; cursor: not-allowed; background: transparent; border-style: dashed; }
+.sms-app .jr-root .jr-dw-foot[hidden] { display: none; }
+@media (max-width: 640px) { .sms-app .jr-root .jr-pr-table .jr-acts { justify-content: flex-start; } }

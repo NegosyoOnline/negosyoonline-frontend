@@ -12,7 +12,7 @@
 (function () {
   var D = window.NOOwner;
   var run = 0, S = null, closeDialog = null, searchTimer = null, req = 0;
-  var MIN_Q = 2, MAX_FILE = 1048576, SHOW_REFUSED = 50;
+  var PAGE = 10, headTools = null, MIN_Q = 2, MAX_FILE = 1048576, SHOW_REFUSED = 50;
   var DOWN = "We could not reach your contacts. Please try again.";
 
   function byId(id) { return document.getElementById(id); }
@@ -49,6 +49,7 @@
     else if (o.group) p.push("group=" + encodeURIComponent(o.group));
     if (o.q) p.push("q=" + encodeURIComponent(o.q));
     if (o.cursor) p.push("cursor=" + encodeURIComponent(o.cursor));
+    if (o.limit) p.push("limit=" + o.limit); /* 10 to a page, like the Prospects list (PARTNER-UI-UPDATE-1-FIX-3 H6) */
     return "/sites/" + site + "/contacts/" + (p.length ? "?" + p.join("&") : "");
   }
   function groupsOf(c) { return c && Array.isArray(c.groups) ? c.groups.filter(function (g) { return g && typeof g === "object" && g.id != null; }) : []; }
@@ -277,7 +278,7 @@
 
   function show() {
     var mine = ++run, root = clear(byId("ct-root"));
-    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", cursor: "", rows: [], next: null, total: 0, rowNodes: {}, legacyOn: false, legacyMounted: false };
+    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", cursor: "", page: 0, cursors: [""], rows: [], next: null, total: 0, rowNodes: {}, legacyOn: false, legacyMounted: false };
     root.setAttribute("aria-busy", "true");
     add(root, h("p", "ct-meta", "Loading your contacts…"));
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -300,19 +301,21 @@
     });
   }
   function hide() {
-    unmountLegacy();
+    unmountLegacy(); dropHeadSearch();
     run++; S = null; say("");
     if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
     if (closeDialog) closeDialog(false);
     var r = byId("ct-root"); if (r) clear(r);
   }
   function failedPanel() {
+    dropHeadSearch();
     var root = clear(byId("ct-root")); root.removeAttribute("aria-busy");
     var s = h("section", "ct-card"); s.setAttribute("role", "alert");
     add(s, h("h2", "ct-h2", "We couldn’t load your contacts"), h("p", "ct-lead", "Check your connection and try again. Nothing was changed."), btn("Try again", "ghost", show));
     root.appendChild(s);
   }
   function unavailable() {
+    dropHeadSearch();
     var root = clear(byId("ct-root")); root.removeAttribute("aria-busy");
     add(root, add(h("section", "ct-card"), h("h2", "ct-h2", "Contacts are not available"), h("p", "ct-lead", "They are not open for your store right now.")));
   }
@@ -416,8 +419,12 @@
   function render() {
     var root = clear(byId("ct-root")); root.removeAttribute("aria-busy");
     var panel = h("div", "ct-panel"); panel.setAttribute("id", "ct-panel");
-    if (S.tab !== "list") add(root, backBar());
-    add(root, panel);
+    dropHeadSearch();
+    if (S.tab !== "list") add(root, backBar(), panel);
+    else { /* the Prospects card: one white card, the pills, the table and its foot inside */
+      var jr = h("div", "jr-root ct-jr"), card = h("section", "jr-card jr-pr-card"), main = h("div", "jr-pr-main");
+      add(main, panel); add(card, main); add(jr, card); add(root, jr);
+    }
     if (S.tab === "list") listPanel(panel);
     else if (S.tab === "legacy") legacyPanel(panel);
     else uploadPanel(panel);
@@ -468,7 +475,9 @@
   /* the avatar colours of the Partnership tables (partnership.ts): each clears 4.5:1 against white */
   var AV = ["#3949AB", "#00695C", "#8E24AA", "#B35400", "#C2185B", "#546E7A"];
   function avColor(name) { var n = 0; for (var i = 0; i < name.length; i++) n = (n * 31 + name.charCodeAt(i)) >>> 0; return AV[n % AV.length]; }
-  function resetPaging() { S.cursor = ""; S.rows = []; S.next = null; }
+  function resetPaging() { S.cursor = ""; S.page = 0; S.cursors = [""]; S.rows = []; S.next = null; }
+  function tone(name) { var n = 0, t = String(name || ""); for (var i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 5; return n; }
+  function dropHeadSearch() { if (headTools && headTools.parentNode) headTools.parentNode.removeChild(headTools); headTools = null; }
   var NS = "http://www.w3.org/2000/svg";
   function icon(paths, size) {
     var svg = document.createElementNS(NS, "svg");
@@ -484,14 +493,15 @@
   /* My Team in the TWC Inc layout: the filter chips and the search, the action buttons, the table, its foot. */
   function listPanel(panel) {
     var app = h("div", "ct-team"); app.setAttribute("id", "ct-app");
-    var bar = h("div", "tbl-toolbar ct-toolbar");
-    var scroll = h("div", "chipscroll ct-chipscroll"), seg = h("div", "chipseg ct-chips"); seg.setAttribute("id", "ct-side"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Filter My Team");
-    add(scroll, seg);
-    var search = h("label", "tbl-search ct-search"), lab = D.el("span", { "class": "ct-sr" }, "Find a contact by name or number");
-    var q = D.el("input", { id: "ct-q", type: "search", autocomplete: "off", placeholder: "Search members…" });
+    var chips = h("div", "jr-pr-chips ct-chips"); chips.setAttribute("id", "ct-side"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter My Team");
+    /* The search sits in the card head, right side, like the Prospects list; with no head around it it stays above the pills. */
+    var search = h("label", "jr-pr-tools ct-search"), lab = D.el("span", { "class": "jr-sr" }, "Find a contact by name or number");
+    var q = D.el("input", { id: "ct-q", type: "search", "class": "jr-pr-q", autocomplete: "off", placeholder: "Search members\u2026", maxlength: "120" });
     q.value = S.q;
-    add(search, icon(IC.search, 16), lab, q);
-    add(bar, scroll, search);
+    add(search, lab, icon(IC.search, 20), q);
+    var rt = byId("ct-root"), card = rt && rt.closest ? rt.closest(".phq-card") : null, head = card && card.querySelector ? card.querySelector(".fn-head") : null;
+    if (head) { search.classList.add("jr-in-head"); head.appendChild(search); headTools = search; }
+    else add(app, add(h("div", "jr-pr-toolbar"), search));
     var acts = h("div", "ct-acts"), grp = h("div", "ct-acts-group"), main = h("div", "ct-acts-group ct-acts-main");
     grp.setAttribute("id", "ct-groupbar"); main.setAttribute("id", "ct-actions");
     add(acts, grp, main);
@@ -499,9 +509,9 @@
     var upload = withIcon(btn("Upload CSV", "ghost", function () { switchTab("upload"); }), IC.up); upload.setAttribute("id", "ct-upload");
     if (S.legacyOn) add(main, withIcon(btn("Legacy Distributor", "ghost", function () { switchTab("legacy"); }), IC.users));
     add(main, upload, plus);
-    var results = h("div", "tbl-wrap ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "My Team");
-    var foot = h("div", "tbl-foot ct-foot"); foot.setAttribute("id", "ct-foot");
-    add(app, bar, acts, results, foot);
+    var results = h("div", "jr-scroll ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "My Team");
+    var foot = h("div", "jr-pr-foot ct-foot"); foot.setAttribute("id", "ct-foot");
+    add(app, chips, acts, results, foot);
     add(panel, app);
     q.addEventListener("input", function () {
       if (searchTimer) clearTimeout(searchTimer);
@@ -518,20 +528,17 @@
     var box = byId("ct-side"), gb = byId("ct-groupbar"); if (!box || !S) return;
     clear(box); clear(gb);
     function chip(id, name, count) {
-      var on = S.group === id, b = h("button", "chip" + (on ? " on" : ""));
+      var on = S.group === id, b = h("button", "jr-pr-chip" + (on ? " is-on" : ""));
       b.setAttribute("type", "button"); b.setAttribute("data-group", id); b.setAttribute("aria-pressed", on ? "true" : "false");
       add(b, h("span", "ct-chip-name", name));
       if (count !== null) add(b, h("span", "ct-chip-n tnum", whole(count)));
       b.addEventListener("click", function () { pickGroup(id); });
       box.appendChild(b);
     }
-    function rule() { var r = h("span", "ct-rule"); r.setAttribute("aria-hidden", "true"); box.appendChild(r); }
     chip("", "All", S.status ? num(S.status.count) : 0);
     chip(REFS, "My referrals", S.status ? num(S.status.referrals) : 0);
     var sorted = ordered(S.groups), nb = sorted.filter(builtin).length;
-    sorted.forEach(function (g, i) {
-      if (nb && i === 0) rule();
-      if (nb && i === nb) rule();
+    sorted.forEach(function (g) {
       chip(String(g.id), String(g.name), num(g.count));
     });
     var addG = withIcon(btn("New group", "ghost", function (b) { groupDialog(b); }), IC.plus); addG.classList.add("ct-addgroup");
@@ -557,20 +564,21 @@
     paintSide(); loadList();
   }
 
-  function loadList(more) {
+  function loadList() {
     var box = byId("ct-results"); if (!box || !S) return;
     var qm = queryMode(S.q), mine = run, my = ++req;
-    if (!more) S.cursor = "";
+    var cursor = S.cursors[S.page] || "";
     if (qm.mode === "short") { resetPaging(); drawResults({ hint: "Type at least " + MIN_Q + " characters to search." }); return; }
     box.setAttribute("aria-busy", "true");
-    D.call("GET", listPath(S.site, { group: S.group === REFS ? "" : S.group, referrals: S.group === REFS, q: qm.q, cursor: S.cursor }), null, true).then(function (res) {
+    D.call("GET", listPath(S.site, { group: S.group === REFS ? "" : S.group, referrals: S.group === REFS, q: qm.q, cursor: cursor, limit: PAGE }), null, true).then(function (res) {
       if (mine !== run || !S || my !== req || res.status === 401) return;
       box.removeAttribute("aria-busy");
       if (res.status === 404) { unavailable(); return; }
       if (!res.ok) { drawResults({ error: msgOf(res, DOWN) }); return; }
       var d = res.data || {};
-      S.rows = (more ? S.rows : []).concat(Array.isArray(d.results) ? d.results : []);
+      S.rows = Array.isArray(d.results) ? d.results : [];
       S.next = d.next ? String(d.next) : null; S.total = num(d.count);
+      if (S.next) S.cursors[S.page + 1] = S.next;
       drawResults({});
     });
   }
@@ -594,42 +602,46 @@
       say("No contacts");
       return;
     }
-    var table = h("table", "tbl ct-tbl"), head = h("thead", ""), hr = h("tr", ""), body = h("tbody", "");
-    ["Member", "Membership", "Groups", "Texts", ""].forEach(function (t, i) { var th = h("th", i === 4 ? "ct-th-act" : "", t); th.setAttribute("scope", "col"); if (i === 4) th.appendChild(h("span", "ct-sr", "Actions")); hr.appendChild(th); });
+    var table = h("table", "jr-table jr-pr-table ct-tbl"), head = h("thead", ""), hr = h("tr", ""), body = h("tbody", "");
+    ["Member", "Membership", "Groups", "Texts", "Action"].forEach(function (t, i) { var th = h("th", i === 4 ? "jr-pr-th-act ct-th-act" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th); });
     add(head, hr);
     rows.forEach(function (c) { body.appendChild(rowOf(c)); });
     add(table, head, body);
     add(box, table);
-    var shown = rows.length;
-    add(foot, h("span", "ct-count", "Showing " + whole(shown) + " of " + whole(num(S.total)) + (num(S.total) === 1 ? " contact" : " contacts") + (S.q.trim() || S.group ? " that match" : "")));
-    var right = h("span", "ct-foot-r");
-    if (S.next) add(right, btn("Load more", "ghost", function () { S.cursor = S.next; loadList(true); }));
-    add(right, savedNode());
-    add(foot, right);
-    say(countText(num(S.total)));
+    var total = num(S.total), pages = Math.max(1, Math.ceil(total / PAGE)), page = S.page + 1;
+    var left = h("span", "ct-foot-l");
+    add(left, h("span", "jr-pr-count", whole(total) + (total === 1 ? " contact" : " contacts") + (S.q.trim() || S.group ? " match" : "")), savedNode());
+    add(foot, left);
+    if (pages > 1) {
+      var nav = h("div", "jr-pr-pager"), prev = btn("Previous", "ghost", function () { if (S.page > 0) { S.page -= 1; loadList(); } }), next = btn("Next", "ghost", function () { if (S.next) { S.page += 1; loadList(); } });
+      prev.disabled = S.page <= 0; next.disabled = !S.next;
+      add(nav, prev, h("span", "jr-pr-page", "Page " + whole(page) + " of " + whole(pages)), next); add(foot, nav);
+    }
+    say(countText(total));
   }
   function rowOf(c) {
     var tr = h("tr", ""), name = nameOf(c), type = typeOf(c);
     tr.setAttribute("data-phq-row", ""); tr.setAttribute("data-id", String(c.id));
-    var who = h("td", "tbl-who"), box = h("div", "phq-who"), av = h("span", "who-av", initials(c));
-    av.setAttribute("style", "background:" + avColor(name)); av.setAttribute("aria-hidden", "true");
-    var tx = h("span", ""), nm = h("span", "who-n" + (name === "No name" ? " is-none" : ""), name);
-    add(tx, nm, h("span", "who-s tnum", typeof c.mobile_masked === "string" ? c.mobile_masked : ""));
+    var who = h("td", "jr-pr-c-who"), box = h("div", "jr-pr-who"), av = h("span", "jr-pr-av jr-pr-av-" + tone(name), initials(c));
+    av.setAttribute("aria-hidden", "true");
+    var tx = h("span", "jr-pr-id"), nm = h("span", "jr-pr-name" + (name === "No name" ? " is-blank" : ""), name);
+    add(tx, nm, h("span", "jr-pr-sub tnum", typeof c.mobile_masked === "string" ? c.mobile_masked : ""));
     add(box, av, tx); add(who, box);
-    var mt = h("td", ""); mt.setAttribute("data-label", "Membership");
-    add(mt, h("span", "badge " + (type && type !== "Members" ? "b-member" : "b-lead"), type || "Contact"));
+    var mt = h("td", "jr-pr-c-stage"); mt.setAttribute("data-label", "Membership");
+    add(mt, h("span", "chip " + (type && type !== "Members" ? "chip-ok" : "chip-neutral"), type || "Contact"));
     var gt = h("td", ""); gt.setAttribute("data-label", "Groups");
     var own = groupsOf(c).filter(function (g) { return !isBuiltinRef(g); });
-    if (own.length) { var chips = h("span", "ct-chips"); own.forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); }); add(gt, chips); } else { gt.className = "ct-none"; add(gt, h("span", "muted", "\u2014")); }
+    if (own.length) { var chips = h("span", "ct-chips-row"); own.forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); }); add(gt, chips); } else { gt.className = "ct-none"; add(gt, h("span", "jr-pr-none", "\u2014")); }
     var st = h("td", ""); st.setAttribute("data-label", "Texts");
-    if (c.opted_out) add(st, h("span", "badge b-setup", "Opted out")); else { st.className = "ct-ok"; add(st, h("span", "muted", "Can receive")); }
-    var ac = h("td", "ct-td-act"), box2 = h("span", "act-btns");
-    var edit = h("button", "act act-ic"), del = h("button", "act act-ic ct-danger");
-    edit.setAttribute("type", "button"); edit.setAttribute("aria-label", "Edit " + name); edit.setAttribute("title", "Edit"); edit.appendChild(icon(IC.edit, 15));
-    del.setAttribute("type", "button"); del.setAttribute("aria-label", "Delete " + name); del.setAttribute("title", "Delete"); del.appendChild(icon(IC.trash, 15));
+    if (c.opted_out) add(st, h("span", "chip chip-warn", "Opted out")); else { st.className = "ct-ok"; add(st, h("span", "jr-pr-none", "Can receive")); }
+    var ac = h("td", "jr-pr-c-act"), box2 = h("div", "jr-acts");
+    var edit = h("button", "jr-act"), del = h("button", "jr-act ct-danger");
+    edit.setAttribute("type", "button"); edit.setAttribute("aria-label", "Edit " + name); edit.setAttribute("title", "Edit"); edit.appendChild(icon(IC.edit, 20));
+    del.setAttribute("type", "button"); del.setAttribute("aria-label", "Delete " + name); del.setAttribute("title", "Delete"); del.appendChild(icon(IC.trash, 20));
     edit.addEventListener("click", function () { startEdit(c, edit); });
     del.addEventListener("click", function () { confirmDelete(c, del); });
-    add(box2, edit, del); add(ac, box2);
+    function slot(btn_) { return add(h("span", "jr-act-slot"), btn_); }
+    add(box2, slot(edit), slot(del)); add(ac, box2);
     add(tr, who, mt, gt, st, ac);
     S.rowNodes[c.id] = tr;
     return tr;

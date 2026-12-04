@@ -38,7 +38,7 @@
     t("sku", "SKU", "basic", { where: "variant", max: 60, help: "The existing catalog identifier, when there is one." }),
     inh("tagline", "Tagline", "basic", "text", { max: 160 }),
     inh("short_description", "Short description", "basic", "textarea", { max: 400 }),
-    t("order_url", "Official order URL", "basic", { type: "url", orderUrl: true, where: "variant", max: 400, help: pim.api ? pim.api.ORDER_HINT : "" }),
+    t("order_url", "Official product URL (each member's own referral code is added automatically)", "basic", { type: "url", orderUrl: true, where: "variant", max: 400, help: pim.api ? pim.api.ORDER_HINT : "" }),
     t("display_order", "Display order", "basic", { type: "number", where: "variant" }),
     t("featured", "Featured", "basic", { type: "bool", where: "variant" }),
     t("is_new", "Marked as new", "basic", { type: "bool", where: "variant" }),

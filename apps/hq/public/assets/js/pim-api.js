@@ -270,14 +270,19 @@
      parameter (no referral links yet). The backend validates too and its refusal is shown as it comes; this is the light check
      on the page. The host is named here and nowhere else (the fake adapter reads ORDER_HOST from this file). "" is allowed. */
   var ORDER_HOST = "partner.mysante.com";
-  var ORDER_HINT = "Use https://" + ORDER_HOST + "/p/storefront-<code in lower case>?country=PH. If a product has no code, the global link https://" + ORDER_HOST + "/?country=PH is used. No ref= or cart= parameters.";
+  /* Ruling SANTE-REF-PER-MEMBER (Coach Ed, 2026-12-04): each member has their own Santé referral code and the order button adds ref=<their code>,
+     so this is the product's BASE address, with no ref at all. */
+  var ORDER_HINT = "Use https://" + ORDER_HOST + "/p/storefront-<code in lower case>?country=PH (country=PH is allowed). If a product has no code, the global link https://" + ORDER_HOST + "/?country=PH is used. Leave out ref= and cart=: each member's own referral code is added automatically.";
+  var REF_REFUSED = "Leave out ref=. Each member's own referral code is added automatically.";
   function checkOrderUrl(v) {
     var s = String(v || "").trim(), m;
     if (!s) return "";
     m = /^https:\/\/([^\s/?#:]+)(?::\d+)?([^\s]*)$/i.exec(s);
     if (!m) return "The order link must be a secure (https) address.";
     if (m[1].toLowerCase() !== ORDER_HOST) return "The order link must be on " + ORDER_HOST + ".";
-    if (/[?&](ref|cart)=/i.test(m[2])) return "The order link may not carry a ref or cart parameter.";
+    var query = (m[2].split("#")[0].split("?")[1] || "").split("&").map(function (p) { var k = p.split("=")[0], d; try { d = decodeURIComponent(k); } catch (e) { d = k; } return d.trim().toLowerCase(); });
+    if (query.indexOf("ref") >= 0) return REF_REFUSED;
+    if (query.indexOf("cart") >= 0) return "The product link may not carry a cart parameter.";
     return "";
   }
   /* The ruled order address of a catalog code ("" = the global link); the fake adapter uses this, so the host is named only here. */

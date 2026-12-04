@@ -114,7 +114,8 @@ test("the order URL: the page refuses another host, http and ref or cart before 
   const p = pimOpen();
   const { ed, saved } = await variantEditor(p);
   assert.match(klass(ed.slots.order_url.row.el, "hint")[0].textContent, /partner\.mysante\.com\/p\/storefront-/);
-  for (const [u, re] of [["http://partner.mysante.com/x", /secure/], ["https://shop.example/x", /must be on partner/], ["https://partner.mysante.com/p/storefront-a?ref=1", /ref or cart/]]) {
+  assert.match(ed.slots.order_url.f.label, /^Official product URL \(each member's own referral code is added automatically\)$/);
+  for (const [u, re] of [["http://partner.mysante.com/x", /secure/], ["https://shop.example/x", /must be on partner/], ["https://partner.mysante.com/p/storefront-a?ref=1", /Leave out ref=/], ["https://partner.mysante.com/p/storefront-a?REF=", /Leave out ref=/]]) {
     ed.slots.order_url.control.set(u);
     ed.save();
     await settle();

@@ -229,7 +229,8 @@
       var m = /^https:\/\/([^\s/?#:]+)(?::\d+)?([^\s]*)$/i.exec(String(body.order_url)), host = window.NOPim.api.ORDER_HOST;
       if (!m) fields.order_url = "The order link must be a secure (https) address.";
       else if (m[1].toLowerCase() !== host) fields.order_url = "That host is not allowed for order links. Use " + host + ".";
-      else if (/[?&](ref|cart)=/i.test(m[2])) fields.order_url = "Referral (ref) and cart parameters are not allowed.";
+      else if (/[?&]ref(=|&|$)/i.test(m[2])) fields.order_url = "Leave out ref=. Each member's own referral code is added automatically.";
+      else if (/[?&]cart(=|&|$)/i.test(m[2])) fields.order_url = "The product link may not carry a cart parameter.";
     }
     return Object.keys(fields).length ? fields : null;
   }

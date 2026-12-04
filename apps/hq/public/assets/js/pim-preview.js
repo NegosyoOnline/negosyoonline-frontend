@@ -68,8 +68,10 @@
     /* the order control: a label, never a link; it shows where it would go */
     var ord = d.order || {}, wrap = el("div", "pv-order");
     wrap.appendChild(text("p", "pv-order-btn" + (ord.enabled ? "" : " is-off"), ord.enabled ? "Order on Santé Official Website" : "Ordering link coming soon"));
-    wrap.appendChild(text("p", "pv-order-url", ord.url ? "Goes to: " + ord.url : "No ordering link"));
+    /* SANTE-REF-PER-MEMBER: the real button adds the member's own code; the preview shows the base address plus an example */
+    wrap.appendChild(text("p", "pv-order-url", ord.url ? "Goes to: " + ord.url + (ord.url.indexOf("?") >= 0 ? "&" : "?") + "ref=EXAMPLE" : "No ordering link"));
     wrap.appendChild(text("p", "pv-order-note", "Not a link in this preview."));
+    if (ord.url) wrap.appendChild(text("p", "pv-order-note", "Example: each member's own referral code is added here."));
     if (ord.note) wrap.appendChild(text("p", "pv-note", ord.note));
     info.appendChild(wrap);
     glance.appendChild(text("h3", "pv-glance-h", "Product at a Glance"));

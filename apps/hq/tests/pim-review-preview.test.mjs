@@ -48,6 +48,9 @@ test("the order button is a label: no link, no button, it shows the address", as
   assert.equal(btn.tagName, "P");
   assert.equal(btn.textContent, "Order on Santé Official Website");
   assert.match(one(m, "pv-order-url").textContent, /partner\.mysante\.com\/p\/storefront-smp-010/);
+  /* SANTE-REF-PER-MEMBER: the base address plus an example placeholder ref, and the note that says so */
+  assert.match(one(m, "pv-order-url").textContent, /\?country=PH&ref=EXAMPLE$|\?ref=EXAMPLE$/);
+  assert.ok(klass(m, "pv-order-note").some((n) => n.textContent === "Example: each member's own referral code is added here."));
   const frame = one(m, "pv-frame");
   assert.equal(frame.all((n) => n.tagName === "A" || n.hasAttribute("href")).length, 0, "no link anywhere in the mock");
 });

@@ -32,19 +32,19 @@
 .sms-app .jr-root .jr-pr-main { padding: 18px 24px 22px; }
 /* The search: the look of the top-right quick search (.qs-field in dash.css), a magnifier inside the box, on the blue band. */
 .sms-app .jr-root .jr-pr-tools { position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: min(440px, 100%); height: 44px; padding: 0 12px; border: 1px solid var(--card-line); border-radius: 8px; background: var(--card); color: var(--text-2); }
-/* Coach Ed's look ruling (2026-11-16): this field shows no border change or ring when focused; the caret shows focus. */
-.sms-app .jr-root .jr-pr-tools:focus-within { border-color: var(--card-line); box-shadow: none; }
+/* Focus is the light blue (house rule, 2026-12-04; this replaces the 2026-11-16 no-ring look). */
+.sms-app .jr-root .jr-pr-tools:focus-within { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
 .sms-app .jr-root .jr-pr-tools .jr-ic { width: 20px; height: 20px; }
 .sms-app .jr-root .jr-pr-q:focus, .sms-app .jr-root .jr-pr-q:focus-visible { outline: 0; box-shadow: none; border: 0; }
 .sms-app .jr-root .jr-pr-q { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; }
 .sms-app .jr-root .jr-pr-q::placeholder { color: var(--meta); opacity: 1; }
-/* One segmented bar in a rounded light container; scrolls sideways on a phone. */
-.sms-app .jr-root .jr-pr-chips { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 14px; padding: 4px; overflow-x: auto; border: 1px solid var(--card-line); border-radius: 12px; background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
-.sms-app .jr-root .jr-pr-chip { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; cursor: pointer; }
-.sms-app .jr-root .jr-pr-chip:hover { color: var(--text); background: color-mix(in srgb, var(--primary) 12%, transparent); }
-.sms-app .jr-root .jr-pr-chip:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--link); }
-/* The selected stage is the solid Partnership green (--primary) with white text, as the Prospects tab filter; never gold. */
-.sms-app .jr-root .jr-pr-chip.is-on, .sms-app .jr-root .jr-pr-chip.is-on:hover { background: var(--primary); color: #fff; font-weight: 600; }
+/* The stage filter: separate rounded pills on the white card, clearly unlike the grey uppercase table head below; wraps on a desktop, scrolls sideways on a phone. */
+.sms-app .jr-root .jr-pr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; overflow-x: visible; border: 0; border-radius: 0; background: transparent; }
+.sms-app .jr-root .jr-pr-chip { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--card-line); border-radius: 999px; background: var(--card); color: var(--text-2); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sms-app .jr-root .jr-pr-chip:hover { color: var(--primary); border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--card)); }
+.sms-app .jr-root .jr-pr-chip:focus-visible { outline: none; border-color: #6C8CFF; box-shadow: 0 0 0 2px #6C8CFF; }
+/* The selected stage is the solid Partnership green (--primary) with white text; never gold. */
+.sms-app .jr-root .jr-pr-chip.is-on, .sms-app .jr-root .jr-pr-chip.is-on:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
 /* The search sits at the right of the toolbar above the stage filter (as the Prospects tab); no banner. */
 .sms-app .jr-root .jr-pr-toolbar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
 /* Table head: small, uppercase, letter-spaced, grey on a light band. */
@@ -98,27 +98,57 @@
   .sms-app .jr-root .jr-acts { justify-content: flex-start; }
 }
 
-/* the popups: SMS and Email shells, and the order summary. Dash colours, light and dark; a phone gets a near full-width sheet. */
-.sms-app .jr-root .jr-overlay { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(8, 16, 43, .6); }
-.sms-app .jr-root .jr-dialog { width: 100%; max-width: 480px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 20px 22px 22px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
-.sms-app .jr-root .jr-dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
-.sms-app .jr-root .jr-dlg-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
-.sms-app .jr-root .jr-dlg-x { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px -8px -6px 0; padding: 0; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text-2); cursor: pointer; }
-.sms-app .jr-root .jr-dlg-x:hover { background: color-mix(in srgb, var(--link) 12%, transparent); color: var(--text); }
-.sms-app .jr-root .jr-dlg-x:focus-visible { outline: none; border-color: var(--link); box-shadow: 0 0 0 2px var(--link); }
-.sms-app .jr-root .jr-dlg-to { margin: 0 0 14px; font-size: 15px; color: var(--text); overflow-wrap: anywhere; }
-.sms-app .jr-root .jr-dlg-to-l, .sms-app .jr-root .jr-dlg-to-v { color: var(--text-2); }
-.sms-app .jr-root .jr-dlg-msg { display: block; width: 100%; min-height: 120px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; resize: vertical; }
-.sms-app .jr-root .jr-dlg-msg:focus, .sms-app .jr-root .jr-dlg-msg:focus-visible { outline: none; border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
-.sms-app .jr-root .jr-dlg-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 16px; }
-.sms-app .jr-root .jr-dlg-note { margin: 10px 0 0; text-align: right; color: var(--meta); font-size: 13px; line-height: 1.4; }
+/* the conversation drawer (PARTNER-UI-UPDATE-1-FIX-2, G1): ported from TWCinc's prospect message drawer (phq-dw, geometry of .sf-drawer, storefront.css:670-742), square edge on the
+   left, in the dash tokens. A phone gets it full width. Focus is the light blue, never gold. */
+.sms-app .jr-root .jr-dw-backdrop { position: fixed; inset: 0; z-index: 3000; background: rgba(8, 16, 43, .5); opacity: 0; transition: opacity .2s ease; }
+.sms-app .jr-root .jr-dw-backdrop.is-open { opacity: 1; }
+.sms-app .jr-root .jr-dw { position: fixed; top: 0; right: 0; bottom: 0; z-index: 3001; display: flex; flex-direction: column; width: min(440px, 100%); box-sizing: border-box; background: var(--card); color: var(--text); border-left: 1px solid var(--card-line); box-shadow: -12px 0 40px rgba(0, 0, 0, .22); transform: translateX(100%); transition: transform .2s ease; }
+.sms-app .jr-root .jr-dw.is-open { transform: none; }
+.sms-app .jr-root .jr-dw-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--primary); color: #fff; }
+.sms-app .jr-root .jr-dw-x { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #fff; cursor: pointer; }
+.sms-app .jr-root .jr-dw-x:hover { background: rgba(255, 255, 255, .16); }
+.sms-app .jr-root .jr-dw-x:focus-visible, .sms-app .jr-root .jr-dw-ta:focus, .sms-app .jr-root .jr-dw-ta:focus-visible { outline: none; border-color: #6C8CFF; box-shadow: 0 0 0 2px #6C8CFF; }
+.sms-app .jr-root .jr-dw-av { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; font-size: 14px; font-weight: 700; background: var(--chip-neutral-bg); color: var(--chip-neutral); }
+.sms-app .jr-root .jr-dw-id { display: flex; flex-direction: column; min-width: 0; }
+.sms-app .jr-root .jr-dw-name { font-size: 17px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.sms-app .jr-root .jr-dw-sub { font-size: 14px; opacity: .9; overflow-wrap: anywhere; }
+.sms-app .jr-root .jr-dw-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px; border-bottom: 1px solid var(--card-line); background: color-mix(in srgb, var(--link) 7%, var(--card)); }
+.sms-app .jr-root .jr-dw-kind { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--meta); }
+.sms-app .jr-root .jr-dw-src { color: var(--meta); font-size: 13px; }
+.sms-app .jr-root .jr-dw-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; background: color-mix(in srgb, var(--primary) 4%, var(--card)); }
+.sms-app .jr-root .jr-dw-empty { margin: auto; text-align: center; color: var(--meta); font-size: 14px; }
+.sms-app .jr-root .jr-dw-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 85%; }
+.sms-app .jr-root .jr-dw-row.is-out { align-self: flex-end; align-items: flex-end; }
+.sms-app .jr-root .jr-dw-bub { margin: 0; padding: 9px 12px; border-radius: 14px 14px 14px 4px; background: var(--card); border: 1px solid var(--card-line); color: var(--text); font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sms-app .jr-root .jr-dw-row.is-out .jr-dw-bub { border-radius: 14px 14px 4px 14px; background: var(--primary); border-color: var(--primary); color: #fff; }
+.sms-app .jr-root .jr-dw-time { font-size: 12px; color: var(--meta); }
+.sms-app .jr-root .jr-dw-foot { flex: 0 0 auto; padding: 12px 16px 16px; border-top: 1px solid var(--card-line); background: var(--card); }
+.sms-app .jr-root .jr-dw-ta { display: block; width: 100%; min-height: 76px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; resize: vertical; }
+.sms-app .jr-root .jr-dw-err { margin: 8px 0 0; color: var(--bl-chip-danger); font-size: 14px; }
+.sms-app .jr-root .jr-dw-frow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.sms-app .jr-root .jr-dw-count { color: var(--meta); font-size: 13px; font-variant-numeric: tabular-nums; }
+.sms-app .jr-root .jr-dw-send[disabled] { opacity: .5; cursor: default; }
+.sms-app .jr-root .jr-dw-actions { margin-top: 16px; }
+.sms-app .jr-root .jr-dw-body .jr-facts { align-content: start; }
 .sms-app .jr-root .jr-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 18px; margin: 0; }
 .sms-app .jr-root .jr-facts dt { color: var(--meta); font-size: 14px; }
 .sms-app .jr-root .jr-facts dd { margin: 0; color: var(--text); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-@media (max-width: 640px) {
-  .sms-app .jr-root .jr-overlay { padding: 8px; align-items: flex-end; }
-  .sms-app .jr-root .jr-dialog { max-height: calc(100vh - 16px); padding: 16px 16px 18px; }
-  .sms-app .jr-root .jr-dlg-actions .no-btn { flex: 1 1 0; }
-}
-
 .sms-app .jr-page .sms-boot { margin: 0; padding: 24px 0; color: var(--text-2); }
+
+/* The search in the card head, right side (PARTNER-UI-UPDATE-1-FIX-2, G2). The head is outside .sms-app, so this field carries its own colours. The field is a plain 44px box in a
+   flex head: nothing around it clips (the old toolbar sat inside an overflow:hidden card, which cut the top border and the "N people" glyphs). */
+.phq .fn-head .jr-pr-tools.jr-in-head { position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; flex: 0 1 420px; min-width: 220px; height: 44px; margin-left: auto; padding: 0 12px; border: 1px solid #fff; border-radius: 8px; background: #fff; color: #5B6B62; }
+.phq .fn-head .jr-pr-tools.jr-in-head:focus-within { border-color: #6C8CFF; box-shadow: 0 0 0 2px #6C8CFF; }
+.phq .fn-head .jr-pr-tools .jr-ic, .phq .fn-head .jr-pr-tools svg { width: 20px; height: 20px; flex: 0 0 auto; }
+.phq .fn-head .jr-pr-tools .jr-pr-q { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent; color: #1B2B22; font: inherit; font-size: 16px; }
+.phq .fn-head .jr-pr-tools .jr-pr-q::placeholder { color: #7A887F; opacity: 1; }
+.phq .fn-head .jr-pr-tools .jr-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* The count line under the table: room for the glyphs (line-height and a little padding so nothing is cut). */
+.sms-app .jr-root .jr-pr-foot { padding-top: 4px; }
+.sms-app .jr-root .jr-pr-count { display: inline-block; padding: 2px 0; line-height: 1.5; overflow: visible; }
+.sms-app .jr-root .jr-pr-card, .sms-app .jr-root .jr-pr-main, .sms-app .jr-root .jr-pr-body { overflow: visible; }
+@media (max-width: 640px) {
+  .phq .fn-head .jr-pr-tools.jr-in-head { flex: 1 1 100%; width: 100%; margin-left: 0; }
+  .sms-app .jr-root .jr-pr-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .sms-app .jr-root .jr-dw { width: 100%; }
+}

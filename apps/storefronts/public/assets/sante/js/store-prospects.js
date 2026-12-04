@@ -7,13 +7,13 @@
    ?stage=&q=&page= (apps/pack/api_journey.py): this site only (layout adapted from TWCinc partnership.js, _section_prospects.html and partnership.css).
    Coach Ed, 2026-11-16: the Steps reached, Events sent to Meta and Recent orders cards are gone and the page is this list alone.
    A row shows the contact the API already holds (his ruling D2), a phone and an email in full; order and message rows are never matched by name.
-   The Action column is icon only: SMS and Email open a popup whose Send link opens the owner's own phone or email app, prefilled (nothing is sent by us), Open order opens
-   a summary popup (only what the Orders page already shows) with a link to the full order. While the API answers 404 (not a Santé site, or the
+   The Action column is icon only: SMS, Email and Receipt open the right-side conversation drawer (PARTNER-UI-UPDATE-1-FIX-2, ported from TWCinc's prospect message drawer); Receipt shows
+   the order summary (only what the Orders page already shows) with a link to the full order. While the API answers 404 (not a Santé site, or the
    package is off) the page says it is not available yet and its links stay hidden (probe).
    API strings reach the page through textContent or D.el only. Plain ES5. NOStoreProspects.util holds the pure helpers. */
 (function () {
   var D = window.NOOwner;
-  var token = 0, S = null, dlgClose = null;
+  var token = 0, S = null, dwClose = null;
   var PAY = { pending_review: ["warn", "Under review"], rejected: ["danger", "Needs attention"], verified: ["ok", "Verified"] };
   var REG = { ready_to_register: "Ready to register", in_registration: "In registration", registered: "Registered" };
 
@@ -24,12 +24,14 @@
   var PR_SOURCES = { pack_page: "Membership Pack page", upgrade_sale: "Upgrade Sale" };
   var PR_TONE = { landing_page: "neutral", start_watching: "info", done_watching: "info", checked_out: "warn", purchased: "info", activated: "ok" };
   var NO_NAME = "No name";
+  var LOOK_MAX = 25; /* conversations opened to find a prospect's thread */
   var ICONS = {
     phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z",
     mail: "M3 6h18v12H3zM3 7l9 7 9-7",
     sms: "M4 5h16v11H9l-5 4z",
     order: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
     close: "M6 6l12 12M18 6L6 18",
+    arrow: "M5 12h14M13 6l6 6-6 6",
     search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5"
   };
 
@@ -85,82 +87,160 @@
     return svg;
   }
 
-  /* ---------- popups ---------- */
-
-  function closeModal(returnFocus) { if (dlgClose) dlgClose(returnFocus); }
-  /* A popup over the page: focus moves in and is kept in, Esc and the close button and a click outside close it, focus goes back to the button
-     that opened it. build(close) returns the body node. */
-  function modal(title, build, opener) {
-    closeModal(false);
+  /* ---------- the conversation drawer ---------- */
+  /* Ported for PARTNER-UI-UPDATE-1-FIX-2 (G1) from TWCinc app/partnership/templates/partnership/partials/_section_prospects.html ("Prospect message drawer", the
+     phq-dw markup) and its .sf-drawer geometry (storefront.css:670-742): one drawer on the right with the contact header, the message thread, the reply box and Send.
+     SMS and Email read this store's own conversation with the person (GET .../inquiries/conversations/?q=, then .../conversations/<ref>/) and Send posts to
+     .../conversations/<ref>/reply/ (the inbox's own routes; no new route). With no stored conversation yet the thread is empty and Send opens the owner's own phone or email
+     app, prefilled, as before (nothing is sent by us). The receipt button shows the order summary in the same drawer. TWCinc's robot toggle and reply-window pill are not ported. */
+  function closeDrawer(returnFocus) { if (dwClose) dwClose(returnFocus); }
+  function newKey() {
+    var out = "r";
+    try { var bytes = new Uint8Array(18); window.crypto.getRandomValues(bytes); for (var i = 0; i < bytes.length; i++) out += (bytes[i] + 256).toString(16).slice(1); }
+    catch (e) { out += String(Date.now()) + String(Math.floor(Math.random() * 1e9)); }
+    return out;
+  }
+  /* The API shows a stored contact with its middle hidden (+63917***0001, j***@example.test): a value matches when every shown character is the same and the length is the same. */
+  function maskedEq(shown, full) {
+    var a = String(shown || "").trim().toLowerCase(), b = String(full || "").trim().toLowerCase();
+    if (!a || a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) { if (a.charAt(i) !== "*" && a.charAt(i) !== b.charAt(i)) return false; }
+    return true;
+  }
+  function intl(mobile) { var t = String(mobile || "").trim(); return /^09\d{9}$/.test(t) ? "+63" + t.slice(1) : t; }
+  /* The people-matching rule: the same mobile or the same email, never the name. */
+  function sameContact(item, mobile, email) {
+    if (!item || typeof item !== "object") return false;
+    if (mobile && maskedEq(item.contact_mobile, intl(mobile))) return true;
+    return !!email && maskedEq(item.contact_email, email);
+  }
+  function bubbleTime(iso) { var p = parts(iso); return p ? String(p.month || "").replace(/\.$/, "") + " " + p.day + ", " + p.hour + ":" + p.minute + " " + String(p.dayPeriod || "").toUpperCase().replace(/\./g, "") : ""; }
+  function drawThread(box, msgs) {
+    clear(box);
+    var list = Array.isArray(msgs) ? msgs.filter(function (m) { return m && typeof m === "object" && typeof m.text === "string"; }) : [];
+    list.sort(function (a, b) { return new Date(a.at).getTime() - new Date(b.at).getTime(); });
+    if (!list.length) { add(box, h("p", "jr-dw-empty", "No messages yet. Write the first one below.")); return; }
+    list.forEach(function (m) {
+      var out = m.direction === "out", row = h("div", "jr-dw-row" + (out ? " is-out" : ""));
+      add(row, h("p", "jr-dw-bub", m.text), h("span", "jr-dw-time", bubbleTime(m.at)));
+      add(box, row);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+  /* kind: "sms", "email" or "order". Focus is kept in the drawer, Esc, the arrow and the backdrop close it, focus goes back to the button that opened it. */
+  function drawer(kind, r, opener) {
+    closeDrawer(false);
     var host = root(); if (!host) return;
-    var overlay = h("div", "jr-overlay"), dlg = h("div", "jr-dialog"), head = h("div", "jr-dlg-head"), t = h("h2", "jr-dlg-title", title), x = h("button", "jr-dlg-x");
-    dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "jr-dlg-h"); t.setAttribute("id", "jr-dlg-h");
-    x.setAttribute("type", "button"); x.setAttribute("aria-label", "Close"); x.setAttribute("title", "Close"); add(x, icon("close"));
+    var sms = kind === "sms", order = kind === "order", name = typeof r.name === "string" ? r.name.trim() : "";
+    var mobile = mobileText(r.mobile), email = emailText(r.email), to = sms ? mobile : email, siteName = S && S.siteName || "";
+    var back = h("div", "jr-dw-backdrop"), dw = h("aside", "jr-dw"), head = h("div", "jr-dw-head"), x = h("button", "jr-dw-x"), av = h("span", "jr-dw-av jr-pr-av-" + tone(name), initials(name));
+    var idn = h("span", "jr-dw-id"), nm = h("span", "jr-dw-name", name || NO_NAME), sub = h("span", "jr-dw-sub", order ? "Order " + (r.order_number || "") : to);
+    dw.setAttribute("role", "dialog"); dw.setAttribute("aria-modal", "true"); dw.setAttribute("aria-labelledby", "jr-dw-name"); nm.setAttribute("id", "jr-dw-name");
+    x.setAttribute("type", "button"); x.setAttribute("aria-label", "Close"); x.setAttribute("title", "Close"); add(x, icon("arrow")); av.setAttribute("aria-hidden", "true");
+    add(idn, nm, sub); add(head, x, av, idn);
+    var meta = h("div", "jr-dw-meta"), st = h("span", "chip chip-" + (PR_TONE[r.stage] || "neutral"), prStage(r.stage));
+    add(meta, h("span", "jr-dw-kind", order ? "Receipt" : sms ? "SMS" : "Email"), st, h("span", "jr-dw-src", prSource(r.source)));
+    var body = h("div", "jr-dw-body"), foot = null, ta = null, send = null, errBox = null, cnt = null, thread = { ref: "", key: null, busy: false };
+    if (order) {
+      var list = h("dl", "jr-facts"), pay = PAY[r.payment_status];
+      fact(list, "Order number", r.order_number || ""); fact(list, "Customer", name); fact(list, "Placed", stamp(r.placed_at));
+      if (pay) fact(list, "Payment", h("span", "chip chip-" + pay[0], pay[1]));
+      fact(list, "Amount", peso(r.price_centavos));
+      fact(list, "Registration", r.registration_status ? (REG[r.registration_status] || human(r.registration_status)) : "No registration yet");
+      add(body, list, add(h("div", "jr-dw-actions"), D.el("a", { "class": "no-btn no-btn-primary", href: orderLink(r.order_id) }, "View full order")));
+    } else {
+      foot = h("div", "jr-dw-foot"); errBox = h("p", "jr-dw-err"); errBox.hidden = true; cnt = h("span", "jr-dw-count", "0 / 900");
+      ta = D.el("textarea", { "class": "jr-dw-ta", rows: "3", maxlength: "900", placeholder: "Type your message...", "aria-label": "Your message" });
+      send = h("button", "no-btn no-btn-primary jr-dw-send", "Send"); send.setAttribute("type", "button"); send.disabled = true;
+      add(foot, ta, errBox, add(h("div", "jr-dw-frow"), cnt, send));
+      add(body, h("p", "jr-meta", "Loading…"));
+    }
     function close(returnFocus) {
-      if (dlgClose !== close) return;
-      dlgClose = null; document.removeEventListener("keydown", onKey); overlay.remove(); document.body.style.overflow = "";
+      if (dwClose !== close) return;
+      dwClose = null; document.removeEventListener("keydown", onKey); dw.classList.remove("is-open"); back.classList.remove("is-open"); document.body.style.overflow = "";
+      setTimeout(function () { back.remove(); dw.remove(); }, 200);
       if (returnFocus && opener && opener.focus) opener.focus();
     }
     function onKey(e) {
       if (e.key === "Escape") { e.preventDefault(); close(true); return; }
       if (e.key !== "Tab") return;
-      var items = Array.prototype.filter.call(dlg.querySelectorAll("button, textarea, a"), function (n) { return !n.disabled; });
+      var items = Array.prototype.filter.call(dw.querySelectorAll("button, textarea, a"), function (n) { return !n.disabled; });
       if (!items.length) return;
       var first = items[0], last = items[items.length - 1], now = document.activeElement;
       if (e.shiftKey && (now === first || items.indexOf(now) < 0)) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && (now === last || items.indexOf(now) < 0)) { e.preventDefault(); first.focus(); }
     }
     x.addEventListener("click", function () { close(true); });
-    overlay.addEventListener("click", function (e) { if (e.target === overlay) close(true); });
-    add(head, t, x); add(dlg, head, build(close)); add(overlay, dlg); add(host, overlay);
-    dlgClose = close; document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
-    var f = dlg.querySelector("textarea") || x; if (f && f.focus) f.focus();
+    back.addEventListener("click", function () { close(true); });
+    add(dw, head, meta, body, foot); add(host, back, dw);
+    dwClose = close; document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
+    setTimeout(function () { back.classList.add("is-open"); dw.classList.add("is-open"); }, 0);
+    if (order) { x.focus(); return; }
+    var mine = dwClose;
+    function fail(t) { errBox.textContent = t; errBox.hidden = !t; }
+    function sync() { var n = ta.value.length; cnt.textContent = n + " / 900"; send.disabled = thread.busy || !ta.value.trim(); }
+    function href(msg) { return sms ? smsHref(to, msg) : mailHref(to, siteName, msg); }
+    ta.addEventListener("input", function () { fail(""); sync(); });
+    function readThread(ref, then) {
+      D.call("GET", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
+        if (dwClose !== mine || res.status === 401) return;
+        if (res.ok && res.data && typeof res.data === "object") { drawThread(body, res.data.messages); if (then) then(); }
+      });
+    }
+    /* Find this person's stored conversation (the same mobile or email, never the name). The list does not carry the number or address and a text conversation cannot be searched by its
+       number, so the newest conversations of the channel (an email is searched by its address first) are read and matched on the thread's own contact; at most LOOK_MAX are opened. */
+    function found(hit) {
+      if (dwClose !== mine) return;
+      if (!hit) { drawThread(body, []); return; }
+      thread.ref = hit.ref;
+      drawThread(body, hit.messages);
+    }
+    function look() {
+      var url = "/sites/" + S.site + "/inquiries/conversations/?channel=" + (sms ? "sms" : "nosms") + (sms ? "" : "&q=" + encodeURIComponent(email));
+      D.call("GET", url, null, true).then(function (res) {
+        if (dwClose !== mine || res.status === 401) return;
+        var items = (res.ok && res.data && Array.isArray(res.data.items) ? res.data.items : []).filter(function (i) { return i && typeof i.ref === "string"; }).slice(0, LOOK_MAX);
+        if (!items.length) { found(null); return; }
+        Promise.all(items.map(function (i) {
+          return D.call("GET", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(i.ref) + "/", null, true).then(function (t) { return t && t.ok && t.data && typeof t.data === "object" ? t.data : null; });
+        })).then(function (threads) {
+          var hits = [];
+          for (var i = 0; i < threads.length; i++) { if (threads[i] && sameContact(threads[i], sms ? mobile : "", sms ? "" : email)) hits.push({ ref: items[i].ref, messages: threads[i].messages }); }
+          found(hits.length === 1 ? hits[0] : null); /* the hidden middle can fit two numbers: only one match is trusted */
+        });
+      });
+    }
+    if (!S || !S.site || (sms ? !/^(\+63|0)9\d{9}$/.test(mobile) : email.length < 2)) drawThread(body, []); else look();
+    send.addEventListener("click", function () {
+      var text = ta.value.trim(); if (!text || thread.busy) return;
+      if (!thread.ref) { /* no stored conversation: the owner's own app, prefilled (nothing is sent by us) */
+        window.location.href = href(text); setTimeout(function () { close(true); }, 0); return;
+      }
+      thread.busy = true; thread.key = thread.key || newKey(); sync(); fail("");
+      D.call("POST", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(thread.ref) + "/reply/", { text: text, idempotency_key: thread.key }, true).then(function (res) {
+        thread.busy = false;
+        if (dwClose !== mine || res.status === 401) return;
+        if (!res.ok || (res.data && res.data.state === "failed")) {
+          if (res.status !== 0) thread.key = null; /* a lost answer keeps the key so nothing goes twice */
+          fail(msgOf(res, "") || (res.data && typeof res.data.message === "string" && res.data.message) || "The message could not be sent."); sync(); return;
+        }
+        thread.key = null; ta.value = ""; sync(); readThread(thread.ref); say("Message sent");
+      });
+    });
+    ta.focus();
   }
   function fact(list, label, value) {
     if (value === "" || value == null) return;
     add(list, h("dt", "", label), typeof value === "string" ? h("dd", "", value) : add(h("dd", ""), value));
   }
-  /* Open order: only what the Orders page already shows, and a link to the full order there. */
-  function orderPopup(r, opener) {
-    modal("Order " + (r.order_number || ""), function () {
-      var body = h("div", "jr-dlg-body"), list = h("dl", "jr-facts"), pay = PAY[r.payment_status];
-      fact(list, "Order number", r.order_number || "");
-      fact(list, "Customer", typeof r.name === "string" ? r.name.trim() : "");
-      fact(list, "Placed", stamp(r.placed_at));
-      if (pay) fact(list, "Payment", h("span", "chip chip-" + pay[0], pay[1]));
-      fact(list, "Amount", peso(r.price_centavos));
-      fact(list, "Registration", r.registration_status ? (REG[r.registration_status] || human(r.registration_status)) : "No registration yet");
-      var go = D.el("a", { "class": "no-btn no-btn-primary jr-dlg-go", href: orderLink(r.order_id) }, "View full order");
-      add(body, list, add(h("div", "jr-dlg-actions"), go));
-      return body;
-    }, opener);
-  }
-  /* The link Send opens (Coach Ed, 2026-11-16, option A): the owner's own phone or email app, prefilled. NegosyoOnline sends nothing, makes no
-     request, and stores or logs neither the message nor the recipient. encodeURIComponent (never "+") keeps spaces, &, newlines and emoji intact.
+  /* The link Send opens when there is no stored conversation (Coach Ed, 2026-11-16, option A): the owner's own phone or email app, prefilled. NegosyoOnline sends nothing,
+     makes no request, and stores or logs neither the message nor the recipient. encodeURIComponent (never "+") keeps spaces, &, newlines and emoji intact.
      SMS: sms:<number>?&body=<msg>. iOS wants "&body=" after a "?", Android wants "?body=" and ignores the stray "&", so this one form works on both.
      The number stays as shown (09...), which both phones dial. Email: mailto:<address>?subject=...&body=..., the subject only when the site name is known. */
   function smsHref(number, msg) { return "sms:" + number + "?&body=" + encodeURIComponent(msg); }
   function mailHref(address, siteName, msg) {
     var q = (siteName ? "subject=" + encodeURIComponent("From " + siteName) + "&" : "") + "body=" + encodeURIComponent(msg);
     return "mailto:" + address + "?" + q;
-  }
-  /* SMS and Email: who it is for, a message box that starts empty, and Send, a link that opens the owner's own app. */
-  function messagePopup(kind, r, opener) {
-    var sms = kind === "sms", to = sms ? mobileText(r.mobile) : emailText(r.email), name = typeof r.name === "string" ? r.name.trim() : "";
-    var siteName = S && S.siteName || "";
-    function href(msg) { return sms ? smsHref(to, msg) : mailHref(to, siteName, msg); }
-    modal(sms ? "SMS" : "Email", function (close) {
-      var body = h("div", "jr-dlg-body"), who = h("p", "jr-dlg-to"), lab = D.el("label", { "for": "jr-dlg-msg", "class": "jr-label" }, "Message");
-      add(who, h("span", "jr-dlg-to-l", "To "), h("strong", "", name || NO_NAME), h("span", "jr-dlg-to-v", " " + to));
-      var ta = D.el("textarea", { id: "jr-dlg-msg", "class": "jr-dlg-msg", rows: "5", maxlength: "1000" });
-      var send = D.el("a", { "class": "no-btn no-btn-primary jr-dlg-send", href: href("") }, "Send"), cancel = h("button", "no-btn no-btn-ghost", "Close");
-      cancel.setAttribute("type", "button");
-      ta.addEventListener("input", function () { send.setAttribute("href", href(ta.value)); });
-      cancel.addEventListener("click", function () { close(true); });
-      send.addEventListener("click", function () { setTimeout(function () { close(true); }, 0); });
-      add(body, who, lab, ta, add(h("div", "jr-dlg-actions"), cancel, send), h("p", "jr-dlg-note", sms ? "Opens your phone's messaging app" : "Opens your email app"));
-      return body;
-    }, opener);
   }
 
   /* ---------- load ---------- */
@@ -178,10 +258,10 @@
       if (!S.site) { unavailable(); return; }
       S.siteName = (root().getAttribute("data-store-name") || "").trim(); /* the store's name, from the page: the shim's site has none */
       var r2 = clear(root()); r2.removeAttribute("aria-busy");
-      add(r2, prospectsCard()); prRead();
+      add(r2, prospectsCard()); searchToHead(); prRead();
     });
   }
-  function hide() { token++; closeModal(false); if (S && S.pr && S.pr.timer) clearTimeout(S.pr.timer); S = null; say(""); var r = root(); if (r) { r.removeAttribute("aria-busy"); clear(r); } }
+  function hide() { token++; closeDrawer(false); if (S && S.pr && S.pr.timer) clearTimeout(S.pr.timer); S = null; say(""); var r = root(); if (r) { r.removeAttribute("aria-busy"); clear(r); } }
   /* ---------- screens ---------- */
 
   function plain(title, text, retry) {
@@ -200,7 +280,7 @@
     var c = h("section", "jr-card jr-pr-card"), t = h("h2", "jr-pr-title jr-sr", "Store Prospect List"), tb = h("div", "jr-pr-tools"), bar = h("div", "jr-pr-toolbar"), main = h("div", "jr-pr-main");
     c.setAttribute("aria-labelledby", "jr-h-prospects"); t.setAttribute("id", "jr-h-prospects");
     var lab = D.el("label", { "for": "jr-pr-q", "class": "jr-sr" }, "Search by name, order number, mobile or email");
-    var inp = D.el("input", { id: "jr-pr-q", type: "search", "class": "jr-pr-q", placeholder: "Search by name, order number, mobile or email", autocomplete: "off", maxlength: "120" });
+    var inp = D.el("input", { id: "jr-pr-q", type: "search", "class": "jr-pr-q", placeholder: "Search prospects…", autocomplete: "off", maxlength: "120" });
     inp.addEventListener("input", function () {
       var pr = S && S.pr; if (!pr) return;
       if (pr.timer) clearTimeout(pr.timer);
@@ -213,6 +293,13 @@
     add(main, t, bar, chips, body); add(c, main);
     prChips(); prBody();
     return c;
+  }
+  /* In the Partnership tab the search sits in the green card head, right side (PARTNER-UI-UPDATE-1-FIX-2, G2); on its own page it stays above the filter. */
+  function searchToHead() {
+    var r = root(), card = r && r.closest ? r.closest(".phq-card") : null, head = card && card.querySelector(".fn-head"), tools = r && r.querySelector(".jr-pr-tools");
+    if (!head || !tools) return;
+    var bar = tools.parentNode; tools.classList.add("jr-in-head"); head.appendChild(tools);
+    if (bar && bar.className === "jr-pr-toolbar" && !bar.firstChild) bar.remove();
   }
   function prRead() {
     var mine = token, pr = S.pr, req = ++pr.req;
@@ -261,9 +348,9 @@
     var st = prStage(r.stage), stage = h("span", "chip chip-" + (PR_TONE[r.stage] || "neutral"), st);
     var reg = r.registration_status ? h("span", "jr-pr-reg", REG[r.registration_status] || human(r.registration_status)) : null;
     var who2 = name ? " " + name : "", acts = h("div", "jr-acts");
-    if (mobile) add(acts, actBtn("sms", "SMS" + who2, function (b) { messagePopup("sms", r, b); }));
-    if (email) add(acts, actBtn("mail", "Email" + who2, function (b) { messagePopup("email", r, b); }));
-    if (order) add(acts, actBtn("order", "Open order " + (r.order_number || ""), function (b) { orderPopup(r, b); }));
+    if (mobile) add(acts, actBtn("sms", "SMS" + who2, function (b) { drawer("sms", r, b); }));
+    if (email) add(acts, actBtn("mail", "Email" + who2, function (b) { drawer("email", r, b); }));
+    if (order) add(acts, actBtn("order", "Open order " + (r.order_number || ""), function (b) { drawer("order", r, b); }));
     [["jr-pr-c-who", who], ["jr-pr-c-contact", contact], ["jr-pr-c-video", videoBar(r.video_percent)], ["jr-pr-c-stage", add(h("div", "jr-pr-stage"), stage, reg)],
       ["jr-pr-c-when", h("span", "", stamp(r.last_activity))], ["jr-pr-c-act", acts]].forEach(function (x) { add(tr, add(h("td", x[0]), x[1])); });
     return tr;

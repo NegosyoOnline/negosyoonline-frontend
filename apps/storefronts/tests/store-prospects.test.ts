@@ -136,8 +136,21 @@ test("the ported script and sheet: the shim only, the store's own Orders link, n
   for (const rule of css.replace(/\/\*[^]*?\*\//g, "").split("}")) {
     const sel = rule.split("{")[0].trim().replace(/^@media[^{]*$/, "");
     if (!sel || sel.startsWith("@media")) continue;
-    for (const one of sel.split(",")) assert.match(one.trim().replace(/^@media[^{]*\{\s*/, ""), /^\.sms-app /, one);
+    for (const one of sel.split(",")) assert.match(one.trim().replace(/^@media[^{]*\{\s*/, ""), /^(\.sms-app |\.phq \.fn-head )/, one); // the card head is outside .sms-app: its search field styles itself
   }
   for (const line of css.split("\n")) if (/focus/.test(line)) assert.doesNotMatch(line, /gold/, line);
+});
+
+test("FIX-2: SMS, Email and Receipt open the right-side drawer (no popup); the search moves into the card head; the filters are pills", () => {
+  const js = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
+  assert.match(js, /drawer\("sms", r, b\)/);
+  assert.match(js, /drawer\("email", r, b\)/);
+  assert.match(js, /drawer\("order", r, b\)/);
+  assert.doesNotMatch(js, /messagePopup|orderPopup|jr-overlay|jr-dialog/);
+  assert.match(js, /\/inquiries\/conversations\/" \+ encodeURIComponent\(thread\.ref\) \+ "\/reply\/"/); // the inbox's own reply route, no new one
+  assert.match(js, /function searchToHead\(\)/);
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
+  assert.match(css, /\.jr-dw \{ position: fixed; top: 0; right: 0; bottom: 0;/);
+  assert.match(css, /\.jr-pr-chip \{[^}]*border-radius: 999px/);
 });
 

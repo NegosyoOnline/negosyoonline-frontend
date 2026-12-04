@@ -78,7 +78,7 @@ function cardHead(icon: string, title: string, sub: string): Markup {
   return html`<div class="fn-head"><div class="card-title-wrap"><span class="card-chip">${SVG(icon, 15)}</span><div><div class="card-title">${title}</div><div class="card-sub">${sub}</div></div></div></div>`;
 }
 
-/* The Prospects body, in the Store Prospect List design (the jr-* look of css/pack-store-prospects.css): search at the right, the stage filter, the table with the funnel line under each name.
+/* The Prospects body, in the Store Prospect List design (the jr-* look of css/pack-store-prospects.css): search in the card head (right), the stage filter, the table with the funnel line under each name.
    A member or distributor sees only their own referral prospects (the hub rows), drawn here and filtered by js/pack-partnership.js; the store owner gets the store-wide list instead
    (`ownerList`, drawn by js/store-prospects.js). */
 const toneOf = (name: string): number => { let n = 0; for (const ch of name) n = (n * 31 + ch.charCodeAt(0)) % 5; return n; };
@@ -101,9 +101,9 @@ function prospectsSection(hub: Hub, ownerList?: Markup): Markup {
   const rows = hub.prospects.slice(0, 200);
   return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects">
   <section class="phq-card phq-store">
-    ${cardHead(I.target, "Prospects", "Everyone who opened your referral link and has not paid yet")}
+    <div class="fn-head"><div class="card-title-wrap"><span class="card-chip">${SVG(I.target, 15)}</span><div><div class="card-title">Prospects</div><div class="card-sub">Everyone who opened your referral link and has not paid yet</div></div></div>
+      <label class="jr-pr-tools jr-in-head">${SVG(I.search, 20)}<input class="jr-pr-q" type="search" placeholder="Search prospects…" aria-label="Search prospects" data-phq-search="prospects"></label></div>
     <div class="sms-app jr-page"><div class="jr-root"><section class="jr-card jr-pr-card"><div class="jr-pr-main">
-    <div class="jr-pr-toolbar"><label class="jr-pr-tools">${SVG(I.search, 20)}<input class="jr-pr-q" type="search" placeholder="Search prospects…" aria-label="Search prospects" data-phq-search="prospects"></label></div>
     <div class="jr-pr-chips" role="group" aria-label="Filter prospects by stage" data-phq-chips="prospects">
       <button class="jr-pr-chip is-on on" type="button" aria-pressed="true" data-stage="">All</button>
       ${(Object.keys(STAGE_LABELS) as Stage[]).map((s) => html`<button class="jr-pr-chip" type="button" aria-pressed="false" data-stage="${s}">${STAGE_LABELS[s]}</button>`)}

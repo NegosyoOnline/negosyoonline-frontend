@@ -8,6 +8,12 @@
      field errors ("" and {} when there are none or the call succeeded); a page shows them only for the
      codes it names. status 0 means no answer could be read: the server was not reached, or the staff
      routes are off and the hq host answered a page this origin may not read. */
+  /* The refusal's field errors: {fields: {name: "..."}}, or the single {field, message} the PIM staff routes answer (contract S). */
+  function fieldsOf(e) {
+    if (e && e.fields && typeof e.fields === "object") return e.fields;
+    if (e && typeof e.field === "string" && e.field && typeof e.message === "string") { var o = {}; o[e.field] = e.message; return o; }
+    return {};
+  }
   function call(method, path, body) {
     var opts = { method: method, credentials: "include" };
     if (body) { opts.headers = { "Content-Type": "application/json" }; opts.body = JSON.stringify(body); }
@@ -18,7 +24,7 @@
           var e = data && data.error;
           return { ok: r.ok, status: r.status, code: e && typeof e.code === "string" ? e.code : "",
             message: e && typeof e.message === "string" ? e.message : "",
-            fields: e && e.fields && typeof e.fields === "object" ? e.fields : {}, data: r.ok ? data || {} : {} };
+            fields: fieldsOf(e), data: r.ok ? data || {} : {} };
         });
       })
       .catch(function () { return { ok: false, status: 0, code: "", message: "", fields: {}, data: {} }; });
@@ -33,7 +39,7 @@
           var e = data && data.error;
           return { ok: r.ok, status: r.status, code: e && typeof e.code === "string" ? e.code : "",
             message: e && typeof e.message === "string" ? e.message : "",
-            fields: e && e.fields && typeof e.fields === "object" ? e.fields : {}, data: r.ok ? data || {} : {} };
+            fields: fieldsOf(e), data: r.ok ? data || {} : {} };
         });
       })
       .catch(function () { return { ok: false, status: 0, code: "", message: "", fields: {}, data: {} }; });
@@ -53,6 +59,13 @@
         });
       })
       .catch(function () { return { ok: false, status: 0, code: "", blob: null }; });
+  }
+
+  /* A file by GET (a media row's bytes, PIM): {ok, status, blob}. Held in memory only; the caller shows it from an object address and revokes it. */
+  function fileGet(path) {
+    return fetch(cfg.staffApi + "/" + path, { credentials: "include" })
+      .then(function (r) { return r.ok ? r.blob().then(function (b) { return { ok: true, status: r.status, blob: b }; }) : { ok: false, status: r.status, blob: null }; })
+      .catch(function () { return { ok: false, status: 0, blob: null }; });
   }
 
   /* Which page the answer to me/ or console/ leads to: "console", "verify", "sign-in", or "down" when the
@@ -87,5 +100,5 @@
     b.addEventListener("click", function () { api.set(api.current() === "dark" ? "light" : "dark"); });
   });
 
-  window.NOHq = { cfg: cfg, call: call, upload: upload, file: file, placeFor: placeFor, when: when, who: who };
+  window.NOHq = { cfg: cfg, call: call, upload: upload, file: file, fileGet: fileGet, placeFor: placeFor, when: when, who: who };
 })();

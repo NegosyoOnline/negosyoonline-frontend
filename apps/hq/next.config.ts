@@ -1,11 +1,17 @@
 import type { NextConfig } from "next";
-import { buildCsp, readEnv } from "./src/lib/hq-env.mjs";
+import { buildCsp, readEnv, pimFakeOn } from "./src/lib/hq-env.mjs";
 
 /* The staff app is static HTML in /public, as the dashboard is. This file gives it the routing, the
    security headers and the CSP. It has no rewrite to another host: the browser calls the hq host
    itself, so nothing a staff member types or reads passes through Vercel (design 21.1). */
 
 const { staffApiOrigin } = readEnv(process.env);
+
+/* The Products (PIM) editor: one document for these addresses; the record open is in the address hash. */
+const pimLibs = ["ingredients", "topics", "research", "faqs", "distributor", "marketing", "certifications", "media", "links"];
+const pimPaths = ["/products/", "/products/families/", "/products/categories/", "/products/review/", "/products/preview/", ...pimLibs.map((name) => `/products/libraries/${name}/`)];
+/* The fake-data adapter file exists only for development: any build that is not allowed to use it answers "Page not found". */
+const pimFakeBlock = pimFakeOn(process.env) ? [] : [{ source: "/assets/js/pim-fake.js", destination: "/not-found.html" }];
 
 /* One document for the three sign-in addresses; it changes view in the browser. */
 const authPaths = ["sign-in", "code", "verify"];
@@ -40,6 +46,8 @@ const nextConfig: NextConfig = {
         /* The Contacts pages: one document for four addresses, none with a value in it. */
         ...["/contacts/", "/contacts/new/", "/contacts/groups/", "/contacts/upload/"].map((source) => ({ source, destination: "/contacts.html" })),
         { source: "/subscribers/", destination: "/subscribers.html" },
+        ...pimPaths.map((source) => ({ source, destination: "/pim.html" })),
+        ...pimFakeBlock,
         ...authPaths.map((page) => ({ source: `/${page}/`, destination: "/auth.html" })),
       ],
       afterFiles: [],
@@ -66,6 +74,7 @@ const nextConfig: NextConfig = {
       { source: "/inbox-platform.html", destination: "/inbox/sms/", permanent: false },
       { source: "/contacts.html", destination: "/contacts/", permanent: false },
       { source: "/subscribers.html", destination: "/subscribers/", permanent: false },
+      { source: "/pim.html", destination: "/products/", permanent: false },
       { source: "/auth.html", destination: "/sign-in/", permanent: false },
     ];
   },

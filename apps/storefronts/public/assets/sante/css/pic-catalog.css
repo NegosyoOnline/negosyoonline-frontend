@@ -1,0 +1,46 @@
+/* Product Information Center catalog (ClickUp z8uq9mq1uj, PIC FE-1; PIC FE-5 moved the page into the Partnership shell, css/pic-shell.css). This storefront's own file:
+   the product grid and cards that sit in the Products card. The tokens are pic-base.css's, defined here on .pic-ps (the shell wrapper) because the page no longer carries .pic
+   (whose width rule would make the page narrower than the Partnership pages). Cards, badges, buttons and icons come from pic-base.css. */
+.pic-ps { --pic-green: #007A3D; --pic-green-dark: #005B2E; --pic-green-deep: #0F3D2A; --pic-soft: #F2F7F4; --pic-tint: #E8F2EE; --pic-ink: #1F2933; --pic-muted: #5B6B63; --pic-line: #E2E8F0; --pic-card: #fff; --pic-radius: 14px; --pic-shadow: 0 1px 2px rgba(15,40,28,.05), 0 4px 14px rgba(15,40,28,.06); --pic-focus: var(--pk-focus, #03572d); color: var(--pic-ink); }
+html[data-theme="dark"] .pic-ps { --pic-card: #17201B; --pic-line: #2C3A33; --pic-ink: #E6EDE9; --pic-muted: #A9B8B0; --pic-soft: #1F2B25; --pic-tint: #22332B; --pic-shadow: none; --pic-focus: var(--pk-focus, #8CC63F); }
+.pic-ps :focus { outline: none; }
+.pic-ps a:focus-visible, .pic-ps button:focus-visible, .pic-ps input:focus-visible, .pic-ps select:focus-visible { outline: 2px solid var(--pic-focus); outline-offset: 2px; }
+.pic-ps.is-loading .pic-main { opacity: .55; transition: opacity .15s; pointer-events: none; }
+.pic-main { min-width: 0; }
+.pic-listh { margin: 0 0 14px; font-size: 16px; line-height: 1.3; font-weight: 700; color: var(--pic-muted); }
+
+/* Product grid: 4 / 3 / 2 / 1 */
+.pic-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.pic-li { display: flex; min-width: 0; }
+.pic-pcard { display: flex; flex-direction: column; width: 100%; padding: 12px; color: inherit; text-decoration: none; transition: box-shadow .15s, transform .15s; }
+a.pic-pcard:hover { box-shadow: 0 10px 26px rgba(15,40,28,.14); transform: translateY(-2px); }
+.pic-pimg { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: #F3F7F4; }
+html[data-theme="dark"] .pic-pimg { background: #22332B; }
+.pic-pimg img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pic-pimg-ph { position: absolute; inset: 0; display: grid; place-items: center; color: #9DB3A6; }
+.pic-pimg-ph .pic-ico { width: 40px; height: 40px; }
+.pic-pbadge { position: absolute; top: 8px; right: 8px; }
+.pic-pbody { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 4px 4px; min-width: 0; }
+.pic-pbody .pic-badge-sample { margin-bottom: 4px; }
+.pic-pname { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 800; color: var(--pic-ink); overflow-wrap: anywhere; }
+.pic-pvar { color: var(--pic-muted); font-size: 15px; line-height: 1.35; }
+.pic-pdesc { margin: 4px 0 0; color: var(--pic-ink); font-size: 15px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pic-pbody > :nth-last-child(2) { margin-bottom: 14px; }
+.pic-pbtn { align-self: stretch; flex: none; margin-top: auto; padding: 0 10px; gap: 6px; font-size: 14px; white-space: nowrap; }
+.pic-pbtn .pic-arrow { width: 18px; height: 18px; stroke-width: 2.2; }
+a.pic-pcard:hover .pic-pbtn, a.pic-pcard:focus-visible .pic-pbtn { background: var(--pic-green); color: #fff; }
+a.pic-pcard:focus-visible { outline: 2px solid var(--pic-focus); outline-offset: 2px; }
+
+.pic-empty { padding: 28px 12px; text-align: center; border: 1px dashed var(--pic-line); border-radius: 12px; background: var(--pic-soft); }
+.pic-empty p { margin: 0 0 14px; color: var(--pic-muted); font-size: 16px; line-height: 1.5; }
+.pic-empty p:last-child { margin: 0; }
+
+@media (max-width: 1199px) { .pic-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .pic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+@media (max-width: 479px) {
+  .pic-grid { grid-template-columns: minmax(0, 1fr); }
+  .pic-pcard { flex-direction: row; align-items: stretch; gap: 12px; }
+  .pic-pimg { flex: none; width: 110px; aspect-ratio: 1; align-self: flex-start; }
+  .pic-pbody { padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .pic-ps *, .pic-ps *::before, .pic-ps *::after { transition: none !important; animation: none !important; } }

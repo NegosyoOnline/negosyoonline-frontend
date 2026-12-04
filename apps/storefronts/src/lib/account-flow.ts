@@ -9,7 +9,7 @@ import { htmlResponse } from "./html.ts";
 import { membershipType } from "./django.ts";
 import { redirect } from "./member.ts";
 import {
-  CONTACT_KINDS, CONTACT_STEPS, fetchMemberAvatar, memberAccount, memberAccountProfile, memberAvatarDelete, memberAvatarSave, memberContact,
+  CONTACT_KINDS, CONTACT_STEPS, fetchMemberAvatar, memberAccount, memberAccountProfile, memberAccountSanteRef, memberAvatarDelete, memberAvatarSave, memberContact,
   memberLegalAccept, type ContactKind, type ContactStep, type PackRefusal,
 } from "./pack-api.ts";
 import { readHomeAddress, saveHomeAddress, withZip, type Address } from "./shop-api.ts";
@@ -157,6 +157,20 @@ export async function legalPost(d: Dash, text: Record<string, string>): Promise<
   // A stale version: the page is built again from the backend's answer, so the row now carries the current version to accept.
   if (stale) return accountPage(d, { error: LEGAL_STALE }, 409);
   return refused(d, r, { error: TRY_AGAIN });
+}
+
+/** The Settings row "Santé referral code" (SANTE-REF-PER-MEMBER). The page script posts here (x-ac-fetch) and gets JSON; Django decides what a code may be, and its message for the field is shown inline. */
+export async function santeRefPost(d: Dash, text: Record<string, string>): Promise<Response> {
+  const g = await gate(d);
+  if ("response" in g) return gateJson(g.response);
+  const value = (text.sante_ref_code ?? "").trim();
+  if (value.length > 2000) return json({ ok: false, message: "That is too long to be a Santé code. Paste just the code, or the link." }, 400);
+  const r = await memberAccountSanteRef({ ...args(d), sante_ref_code: value }, d.calls);
+  if (r.state === "ok") return json({ ok: true, sante_ref_code: r.sante_ref_code });
+  if (r.state === "unavailable") return json({ ok: false, message: TRY_AGAIN }, 404);
+  if (r.state === "failed") return json({ ok: false, message: TRY_AGAIN }, 503);
+  if (r.status === 401) return json({ ok: false, signed_out: true, redirect: "/" }, 401, signedOut(d));
+  return json({ ok: false, message: r.fields.sante_ref_code || r.message || TRY_AGAIN }, r.status === 429 ? 429 : 400);
 }
 
 /* ---- Contact & Security (z8uq9mpqx9) ---------------------------------------------------------------------------- */

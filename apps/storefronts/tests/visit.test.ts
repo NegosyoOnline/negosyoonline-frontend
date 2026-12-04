@@ -139,8 +139,9 @@ test("both scripts read ?ref= from the page address and send it as `referrer` wi
   const visit = readFileSync(path.join(JS, "pack-visit.js"), "utf8");
   const sale = readFileSync(path.join(JS, "upgrade-sale.js"), "utf8");
   assert.match(visit, /get\("ref"\)/);
-  assert.ok(visit.includes('send({op:"begin",ref:ref,referrer:referrer()})'));
-  assert.match(sale, /op:"begin",ref:store\(\),referrer:new URLSearchParams\(window\.location\.search\)\.get\("ref"\)/);
+  assert.ok(visit.includes('send({op:"begin",ref:ref,funnel:FUNNEL,referrer:referrer()})'));
+  assert.match(sale, /op:"begin",ref:store\(\),funnel:"upgrade_sale",referrer:new URLSearchParams\(window\.location\.search\)\.get\("ref"\)/);
+  assert.match(visit, /FUNNEL="pack_page"/);
   for (const js of [visit, sale]) assert.ok(!/document\.cookie|fbq|facebook/.test(js));
 });
 

@@ -146,3 +146,22 @@ test("without Accept the ref is never read, whatever the cookie", () => {
   }
   assert.equal(visitorRef(req(`${ACCEPT}; ${VID}`)), REF);
 });
+
+/* ---- the funnel a visit opened (PARTNER-UI-UPDATE-1 F2) ---- */
+
+test("the visit route forwards funnel on begin and event when it is pack_page or upgrade_sale, and drops anything else", async () => {
+  const sent: Record<string, unknown>[] = [];
+  await withDjango(async () => {
+    const inner = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).includes("/visit")) sent.push(JSON.parse(String(init?.body ?? "{}")));
+      return inner(input, init);
+    }) as typeof fetch;
+    for (const funnel of ["pack_page", "upgrade_sale", "other", 5, undefined]) {
+      await visitPost(visit({ op: "begin", ref: "", funnel }, ""));
+      await visitPost(visit({ op: "event", ref: REF, event: "start", funnel }, ""));
+    }
+    await visitPost(visit({ op: "contact", ref: REF, full_name: "Ana", mobile: "9171234567", email: "a@b.test", funnel: "pack_page" }, ""));
+  });
+  assert.deepEqual(sent.map((b) => b.funnel), ["pack_page", "pack_page", "upgrade_sale", "upgrade_sale", undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
+});

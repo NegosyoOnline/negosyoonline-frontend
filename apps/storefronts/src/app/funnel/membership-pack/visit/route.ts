@@ -11,7 +11,7 @@ import { localMobile } from "../../../../lib/checkout-flow.ts";
 import { storefrontEnv } from "../../../../lib/env.ts";
 import { forbidden, postIsSameOrigin } from "../../../../lib/member.ts";
 import { setVisitorCookie } from "../../../../lib/meta.ts";
-import { referrerOf, visitBegin, visitContact, visitEvent } from "../../../../lib/pack-api.ts";
+import { funnelOf, referrerOf, visitBegin, visitContact, visitEvent } from "../../../../lib/pack-api.ts";
 import { requestHost, siteFor } from "../../../../lib/site.ts";
 import { visitorIp } from "../../../../lib/visitor.ts";
 import { neutralNotFound } from "../../../../views/neutral.ts";
@@ -37,15 +37,17 @@ export async function POST(request: Request): Promise<Response> {
   }
   const base = { host: requestHost(request), visitor_ip: visitorIp(request.headers) };
   const ref = text(body.ref, 40);
+  const funnel = funnelOf(body.funnel); // which funnel page opened the visit; a missing or unknown one is dropped
+  const f = funnel === undefined ? {} : { funnel };
   const calls = { env: storefrontEnv() };
   let answer;
   if (body.op === "begin") {
     const referrer = referrerOf(body.referrer); // the ?ref= of a referral link; a bad one is dropped, the visit still begins
-    answer = await visitBegin({ ...base, ref, ...(referrer === undefined ? {} : { referrer }) }, calls);
+    answer = await visitBegin({ ...base, ref, ...f, ...(referrer === undefined ? {} : { referrer }) }, calls);
   }
   else if (body.op === "event") {
     const percent = typeof body.percent === "number" && Number.isInteger(body.percent) ? body.percent : undefined;
-    answer = await visitEvent({ ...base, ref, event: text(body.event, 16), ...(percent === undefined ? {} : { percent }) }, calls);
+    answer = await visitEvent({ ...base, ref, ...f, event: text(body.event, 16), ...(percent === undefined ? {} : { percent }) }, calls);
   } else if (body.op === "contact") {
     answer = await visitContact(
       { ...base, ref, full_name: text(body.full_name, 200), mobile: localMobile(text(body.mobile, 40)), email: text(body.email, 254).trim() },

@@ -3,3 +3,20 @@
    sheet, never gold. */
 .sms-app.so-sms #ib-wrap { display: flex; flex-direction: column; gap: 12px; }
 .sms-app.so-sms .ib-tabs-host { padding-right: 0; }
+/* SMS Marketing > Settings: the store's text switch (a switch button, focus light blue, never gold) */
+.sms-app.so-sms #ss-tabs { margin-bottom: 12px; }
+.sms-app.so-sms .ss-set-body { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 18px; }
+.sms-app.so-sms .ss-set-copy { min-width: 0; }
+.sms-app.so-sms .ss-set-label { font-weight: 600; }
+.sms-app.so-sms .ss-set-text { margin: 4px 0 0; max-width: 52ch; color: var(--text-2); }
+.sms-app.so-sms .ss-set-msg { margin: 8px 0 0; color: var(--err-h); }
+.sms-app.so-sms .ss-set-msg:empty { display: none; }
+.sms-app.so-sms .ss-set-ctl { display: flex; align-items: center; gap: 10px; flex: none; }
+.sms-app.so-sms .ss-set-state { color: var(--text-2); font-weight: 600; }
+.sms-app.so-sms .ss-switch { position: relative; width: 46px; height: 26px; padding: 0; border: 1px solid var(--switch-line); border-radius: 999px; background: var(--switch-bg); cursor: pointer; }
+.sms-app.so-sms .ss-switch .ss-knob { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--switch-text); transition: transform .15s ease; }
+.sms-app.so-sms .ss-switch.is-on { border-color: var(--link); background: var(--link); }
+.sms-app.so-sms .ss-switch.is-on .ss-knob { transform: translateX(20px); background: #fff; }
+.sms-app.so-sms .ss-switch:disabled { opacity: .6; cursor: default; }
+.sms-app.so-sms .ss-switch:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+@media (max-width: 640px) { .sms-app.so-sms .ss-set-body { flex-direction: column; } }

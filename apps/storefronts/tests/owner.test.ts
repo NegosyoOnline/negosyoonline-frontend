@@ -155,7 +155,7 @@ const plan = (method: string, path: string): Plan | null => planOf(method, path.
 
 test("the owner proxy's allow-list has ping (S0), the Orders routes (S1) and the Store Inbox routes (S3), and refuses everything else", () => {
   assert.equal(plan("GET", "ping")?.path, "ping");
-  for (const [m, p] of [["POST", "ping"], ["GET", "orders"], ["GET", "pack/orders/x/delete"], ["GET", "ping/extra"], ["DELETE", "ping"], ["GET", ".."], ["GET", "inquiries/unread"]]) assert.equal(plan(m, p), null, `${m} ${p}`);
+  for (const [m, p] of [["POST", "ping"], ["GET", "orders"], ["GET", "pack/orders/x/delete"], ["GET", "ping/extra"], ["DELETE", "ping"], ["GET", ".."], ["GET", "inquiries/unread/x"]]) assert.equal(plan(m, p), null, `${m} ${p}`);
   assert.equal(planOf("GET", [], {}, {}), null);
   assert.ok(PASS.has(404) && PASS.has(200) && !PASS.has(500) && !PASS.has(401));
 });

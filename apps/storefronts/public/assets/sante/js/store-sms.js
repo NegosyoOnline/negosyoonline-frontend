@@ -10,7 +10,7 @@
   var SCHED = window.NOStoreSmsSchedule; /* store-sms-schedule.js loads before this file too */
   var SITE = "me"; /* the store's own site: the shim drops it from every path */
   var PATH = "/dashboard/partnership/store-sms/";
-  var TABS = [["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"]];
+  var TABS = [["inbox", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"], ["settings", "Settings"]];
   var S = null;
 
 
@@ -151,8 +151,10 @@
 
   /* ---------- the page ---------- */
 
-  function normTab(tab) { return tab === "schedule" ? "schedule" : "bulk"; }
-  function tabPath(tab) { return PATH + (tab === "schedule" ? "?tab=schedule" : ""); }
+  /* SMS Marketing (PARTNER-UI-UPDATE-1-FIX-1 F5): Inbox (texts only, store-inbox.js in "sms" mode), Bulk SMS, Schedule SMS, Settings (the store's text on/off switch). */
+  function normTab(tab) { return tab === "bulk" || tab === "schedule" || tab === "settings" ? tab : "inbox"; }
+  function tabPath(tab) { var t = normTab(tab); return PATH + (t === "inbox" ? "" : "?tab=" + t); }
+  function labelOf(t) { for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === t) return TABS[i][1]; return ""; }
   function stateBox(title, text, err) {
     var box = h("div", "ib-state" + (err ? " ib-err" : "")); if (err) box.setAttribute("role", "alert");
     var tile = h("span", err ? "ib-tile ib-tile-err" : "icon-tile ib-tile"); tile.setAttribute("aria-hidden", "true"); tile.appendChild(icon(err ? ICON.warn : ICON.sms));
@@ -163,36 +165,31 @@
     if (!S) return;
     if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; }
     if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
+    if (window.NOStoreInbox) window.NOStoreInbox.hide();
   }
   function ui(host) {
     return { D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, icon: icon, combo: combo, newKey: newKey, site: SITE, say: say, schedulePath: tabPath("schedule"),
-      gone: function () { if (S) { stopScreens(); S.off = true; draw(); } } };
-  }
-  function mount() {
-    if (!S || S.off) return;
-    stopScreens();
-    var bp = byId("ib-bulkpane"), sp = byId("ib-schedpane");
-    if (bp) bp.hidden = S.tab !== "bulk"; if (sp) sp.hidden = S.tab !== "schedule";
-    if (S.tab === "bulk" && BULK && bp) S.bulkTab = BULK.screen(bp, ui(bp));
-    if (S.tab === "schedule" && SCHED && sp) S.schedTab = SCHED.screen(sp, ui(sp));
+      gone: function () { if (S) { stopScreens(); S.probe = false; draw(); } } };
   }
   function setTab(tab, push) {
-    if (!S || S.off) return;
+    if (!S) return;
     var next = normTab(tab);
-    if (next === S.tab && S.bulkTab || next === S.tab && S.schedTab) return;
+    if (next === S.tab) return;
     S.tab = next;
     if (push) { try { history.replaceState(null, "", tabPath(next)); } catch (e) { /* the address stays */ } }
-    paintTabs(); mount(); say(next === "schedule" ? "Schedule SMS." : "Bulk SMS.");
+    draw(); say(labelOf(next) + ".");
   }
   function paintTabs() {
-    var tabs = S && S.btns ? S.btns : [];
-    tabs.forEach(function (b) {
+    (S && S.btns ? S.btns : []).forEach(function (b) {
       var on = b.getAttribute("data-ch") === S.tab;
       b.classList.toggle("is-on", on); b.setAttribute("aria-selected", on ? "true" : "false"); b.setAttribute("tabindex", on ? "0" : "-1");
     });
   }
-  function tabBar() {
-    var bar = h("div", "set-tabs ib-tabs"); bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "Store SMS");
+  /* The tabs sit above the screen, in #ss-tabs, so the Inbox (which draws all of #ib-root) never has to know them. */
+  function drawTabs() {
+    var host = byId("ss-tabs"); if (!host) return;
+    clear(host);
+    var bar = h("div", "set-tabs ib-tabs"); bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "SMS Marketing");
     var btns = [];
     TABS.forEach(function (t) {
       var b = h("button", "ib-tab", t[1]); b.setAttribute("type", "button"); b.setAttribute("role", "tab"); b.setAttribute("data-ch", t[0]); b.setAttribute("id", "ib-tab-" + t[0]);
@@ -206,43 +203,80 @@
       });
       btns.push(b); bar.appendChild(b);
     });
-    S.btns = btns;
-    return bar;
+    S.btns = btns; host.appendChild(bar); paintTabs();
   }
   function pane(label, cls, id) { var p = h("section", "ib-pane " + cls); p.setAttribute("aria-label", label); p.setAttribute("id", id); return p; }
+  function wrapIn(root) { var w = h("div", "ib-wrap ss-wrap"); w.setAttribute("id", "ib-wrap"); root.appendChild(w); return w; }
+  function unavailable(root, what) {
+    var one = h("section", "ib-pane"); one.appendChild(stateBox(what + " is not available yet", "It is not open for this store right now. Nothing is wrong with your account.", false));
+    wrapIn(root).appendChild(one);
+  }
+  function failed(root, what, again) {
+    var bad = h("section", "ib-pane"); bad.appendChild(stateBox("We could not open " + what, "Please check your connection and try again.", true));
+    var ac = h("div", "ib-actions"); ac.appendChild(btn("Try again", "primary", again)); bad.appendChild(ac); wrapIn(root).appendChild(bad);
+  }
   function draw() {
     var root = byId("ib-root"); if (!root || !S) return;
-    stopScreens(); clear(root);
-    var wrap = h("div", "ib-wrap ss-wrap"); wrap.setAttribute("id", "ib-wrap"); root.appendChild(wrap);
-    if (S.state === "loading") { wrap.appendChild(h("p", "sms-boot", "Loading…")); return; }
-    if (S.off) {
-      var one = h("section", "ib-pane"); one.appendChild(stateBox("Store SMS is not available yet", "It is not open for this store right now. Nothing is wrong with your account.", false));
-      wrap.appendChild(one); return;
-    }
-    if (S.state === "down") {
-      var bad = h("section", "ib-pane"); bad.appendChild(stateBox("We could not open Store SMS", "Please check your connection and try again.", true));
-      var ac2 = h("div", "ib-actions"), again = btn("Try again", "primary", function () { load(); }); ac2.appendChild(again); bad.appendChild(ac2); wrap.appendChild(bad); return;
-    }
-    var th = h("div", "ib-tabs-host"); th.setAttribute("id", "ib-tabs-host");
-    var row = h("div", "ib-toprow"); row.appendChild(tabBar()); th.appendChild(row);
-    add(wrap, th, pane("Bulk SMS", "ib-bulkpane", "ib-bulkpane"), pane("Schedule SMS", "ib-bulkpane ib-schedpane", "ib-schedpane"));
-    paintTabs(); mount();
+    stopScreens(); clear(root); drawTabs();
+    var hh = byId("h-inbox"); if (hh) hh.textContent = "SMS Marketing";
+    if (S.tab === "inbox") { if (window.NOStoreInbox) window.NOStoreInbox.show("sms", ""); if (hh) hh.textContent = "SMS Marketing"; return; }
+    if (S.tab === "settings") { drawSettings(root); return; }
+    /* Bulk SMS and Schedule SMS ask the bulk probe first (GET inquiries/sms/bulk/status/: a 404 is "not open") */
+    if (S.probe === undefined) { wrapIn(root).appendChild(h("p", "sms-boot", "Loading…")); probe(); return; }
+    if (S.probe === "down") { failed(root, labelOf(S.tab), function () { S.probe = undefined; draw(); }); return; }
+    if (S.probe === false) { unavailable(root, labelOf(S.tab)); return; }
+    var w = wrapIn(root);
+    if (S.tab === "bulk") { var bp = pane("Bulk SMS", "ib-bulkpane", "ib-bulkpane"); w.appendChild(bp); if (BULK) S.bulkTab = BULK.screen(bp, ui(bp)); }
+    else { var sp = pane("Schedule SMS", "ib-bulkpane ib-schedpane", "ib-schedpane"); w.appendChild(sp); if (SCHED) S.schedTab = SCHED.screen(sp, ui(sp)); }
   }
-  /* The probe: GET .../inquiries/sms/bulk/status/ answers available:true, or the page says it is not open (a 404: the switch is off). */
-  function load() {
-    var st = S; st.state = "loading"; draw();
-    BULK.probe(D, SITE).then(function (r) {
-      if (S !== st) return;
-      st.state = r ? "ready" : "off"; st.off = !r; draw();
-      say(r ? "Store SMS loaded." : "Store SMS is not available.");
-    }, function () { if (S !== st) return; st.state = "down"; draw(); });
+  function probe() {
+    var st = S;
+    BULK.probe(D, SITE).then(function (r) { if (S !== st) return; st.probe = !!r; draw(); }, function () { if (S !== st) return; st.probe = "down"; draw(); });
+  }
+
+  /* Settings: the store's text switch (GET inquiries/channels: sms_available, sms_enabled; PATCH it -> inquiries/channels/update). 404 or sms_available false: not open for this store. */
+  function msgOf(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
+  function drawSettings(root) {
+    var st = S, w = wrapIn(root); w.appendChild(h("p", "sms-boot", "Loading…"));
+    D.call("GET", "/sites/" + SITE + "/inquiries/channels/", null, true).then(function (res) {
+      if (S !== st || st.tab !== "settings") return;
+      clear(root);
+      if (res.status === 404) { unavailable(root, "SMS Marketing"); return; }
+      if (!res.ok || !res.data || typeof res.data !== "object") { failed(root, "Settings", function () { draw(); }); return; }
+      if (res.data.sms_available !== true) { unavailable(root, "SMS Marketing"); return; }
+      settingsCard(root, res.data.sms_enabled === true);
+    });
+  }
+  function settingsCard(root, on) {
+    var w = wrapIn(root), card = h("section", "ib-pane ss-settings"); card.setAttribute("aria-label", "Settings");
+    var head = h("div", "ib-pane-head"); head.appendChild(h("h2", "ib-h", "Text messages (SMS)")); card.appendChild(head);
+    var body = h("div", "ss-set-body"), copy = h("div", "ss-set-copy");
+    var msg = h("p", "ss-set-msg"); msg.setAttribute("role", "status");
+    var sw = h("button", "ss-switch"); sw.setAttribute("type", "button"); sw.setAttribute("role", "switch"); sw.setAttribute("id", "ss-sms-switch"); sw.setAttribute("aria-labelledby", "ss-sms-label");
+    var label = h("span", "ss-set-label", "Text messages"); label.setAttribute("id", "ss-sms-label");
+    var state = h("span", "ss-set-state");
+    sw.appendChild(h("span", "ss-knob"));
+    function paint() { sw.setAttribute("aria-checked", on ? "true" : "false"); sw.classList.toggle("is-on", on); state.textContent = on ? "On" : "Off"; }
+    add(copy, label, h("p", "ss-set-text", "When this is on, your store can send and receive texts. When it is off, no text goes out and customer replies are not received."), msg);
+    var ctl = h("div", "ss-set-ctl"); add(ctl, state, sw); add(body, copy, ctl); card.appendChild(body); w.appendChild(card);
+    sw.addEventListener("click", function () {
+      if (sw.disabled) return;
+      var want = !on; sw.disabled = true; msg.textContent = "";
+      D.call("PATCH", "/sites/" + SITE + "/inquiries/channels/", { sms_enabled: want }).then(function (res) {
+        sw.disabled = false;
+        if (res.ok && res.data && typeof res.data === "object") { on = res.data.sms_enabled === true; paint(); say(on ? "Text messages are on." : "Text messages are off."); return; }
+        if (res.status === 404) { if (S) { clear(root); unavailable(root, "SMS Marketing"); } return; } /* the text switch or its tables are off: nothing to set */
+        msg.textContent = res.status === 422 ? msgOf(res, "That setting could not be saved.") : res.status === 429 ? "Too many changes. Please wait a while, then try again." : res.status === 0 ? msgOf(res, "We could not reach the server. Please try again.") : msgOf(res, "That setting could not be saved. Please try again.");
+      });
+    });
+    paint();
   }
   function show(tab) {
     if (!BULK || !SCHED) return;
-    S = { tab: normTab(tab), state: "loading", off: false, bulkTab: null, schedTab: null };
-    load();
+    S = { tab: normTab(tab), probe: undefined, bulkTab: null, schedTab: null, btns: [] };
+    draw();
   }
-  function hide() { stopScreens(); S = null; var root = byId("ib-root"); if (root) clear(root); say(""); }
+  function hide() { stopScreens(); S = null; var root = byId("ib-root"); if (root) clear(root); var th = byId("ss-tabs"); if (th) clear(th); say(""); }
 
   window.NOStoreSms = { show: show, hide: hide, setTab: function (t) { setTab(t, false); }, util: { normTab: normTab, tabPath: tabPath } };
 })();

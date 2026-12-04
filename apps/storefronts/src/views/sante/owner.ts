@@ -74,14 +74,15 @@ export function storeInboxContent(frame: Frame = EMPTY_FRAME): Markup {
 /* Store SMS (ClickUp z8uq9mpued, S4 of the sales menus): a tab of the Partnership page at /dashboard/partnership/store-sms/, owner only. The Bulk SMS and Schedule SMS screens are
    drawn by public/assets/sante/js/store-sms.js with store-sms-bulk.js and store-sms-schedule.js (ported from apps/dash inbox-bulk.js and inbox-schedule.js), through the same
    shim and proxy; the page has the dash's ids (view-inbox, ib-root, ib-live). The sender of the texts is set up on the dash (SMS Settings): this page has no link to it. */
-export const SMS_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-sms.css"];
+export const SMS_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-inbox.css", "css/pack-store-sms.css"];
 /** The load order matters: the shim first, the Bulk SMS helpers before the Schedule SMS screen that asks for them, both before the page shell, the boot script last. */
-export const SMS_SCRIPTS = ["js/owner-dash.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"];
+export const SMS_SCRIPTS = ["js/owner-dash.js", "js/store-inbox.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"];
 
 export function storeSmsContent(frame: Frame = EMPTY_FRAME): Markup {
-  return partnershipFrame(frame, { page: "store-sms", active: "sms", linked: true, body: storeCard("chat", "SMS Marketing", "Send Bulk SMS or schedule texts to your store's contacts", html`<div class="sms-app so-sms" id="pp-dash-store-sms" data-owner-page="sms">
+  return partnershipFrame(frame, { page: "store-sms", active: "sms", linked: true, body: storeCard("chat", "SMS Marketing", "Read replies, send Bulk SMS, schedule texts and set your store's text switch", html`<div class="sms-app so-sms" id="pp-dash-store-sms" data-owner-page="sms">
 <section class="view" id="view-inbox" aria-labelledby="h-inbox">
   <h1 class="bl-sr" id="h-inbox" tabindex="-1">SMS Marketing</h1>
+  <div id="ss-tabs"></div>
   <div id="ib-root"><p class="sms-boot">Loading…</p></div>
   <div class="bl-sr" id="ib-live" aria-live="polite"></div>
 </section>

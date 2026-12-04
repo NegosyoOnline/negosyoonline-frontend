@@ -82,10 +82,19 @@ test("the list calls carry the dash's query as body fields, the known keys only"
   assert.equal(parsed.q, undefined);
 });
 
+test("SMS Marketing (PARTNER-UI-UPDATE-1-FIX-1 F5): the SMS-only unread count passes only channel; the text switch PATCH goes to inquiries/channels/update with its body", () => {
+  assert.deepEqual(plan("GET", "inquiries/unread", { channel: "sms", evil: "1" })?.payload, { channel: "sms" });
+  assert.equal(plan("GET", "inquiries/unread", { channel: "sms" })?.path, "inquiries/unread");
+  assert.deepEqual(plan("GET", "inquiries/conversations", { channel: "sms" })?.payload, { channel: "sms" });
+  const sw = plan("PATCH", "inquiries/channels", {}, { sms_enabled: true });
+  assert.equal(sw?.path, "inquiries/channels/update");
+  assert.deepEqual(sw?.payload, { sms_enabled: true });
+});
+
 test("anything else is not on the allow-list: texts, settings, rules, the stream, other methods, odd refs, extra segments", () => {
   const refused: [string, string][] = [
-    ["GET", "inquiries/unread"], ["GET", "inquiries/comments/status"], ["GET", "inquiries/sms/status"], ["POST", "inquiries/sms/compose"], ["GET", "members"],
-    ["GET", "inquiries/stream"], ["PUT", "inquiries/channels"], ["POST", "inquiries/channels"], ["GET", "inquiries/connection"], ["POST", "inquiries/connection/test"],
+    ["POST", "inquiries/unread"], ["GET", "inquiries/comments/status"], ["GET", "inquiries/sms/status"], ["POST", "inquiries/sms/compose"], ["GET", "members"],
+    ["GET", "inquiries/stream"], ["PUT", "inquiries/channels"], ["POST", "inquiries/channels"], ["PATCH", "inquiries/channels/update"], ["DELETE", "inquiries/channels"], ["GET", "inquiries/connection"], ["POST", "inquiries/connection/test"],
     ["GET", "inquiries/messenger/connection"], ["POST", "inquiries/messenger/connect"], ["GET", "inquiries/comment-rules"], ["PUT", "inquiries/comment-rules/automation"],
     ["GET", "inquiries/sms/bulk"], ["POST", "inquiries/sms/bulk/batches/create"],
     ["POST", "inquiries/conversations"], ["DELETE", `inquiries/conversations/${WC}`], ["PATCH", `inquiries/conversations/${WC}/reply`], ["GET", `inquiries/conversations/${WC}/reply`],
@@ -124,7 +133,7 @@ test("the non-owner answer is the one neutral 404; a call off the list never rea
   const res = await api("inquiries/conversations")(f);
   assert.equal(res.status, 404);
   assert.deepEqual(await res.json(), { error: { code: "not_found", message: "Not found." } });
-  for (const p of ["inquiries/unread", "inquiries/sms/status", "inquiries/stream"]) assert.equal((await api(p)(f)).status, 404);
+  for (const p of ["inquiries/sms/status", "inquiries/stream"]) assert.equal((await api(p)(f)).status, 404);
   assert.equal(f.calls.length, 1);
   assert.equal((await api("inquiries/conversations", {}, "")(f)).status, 401);
   assert.equal((await api("inquiries/conversations")(f)).status, 503);

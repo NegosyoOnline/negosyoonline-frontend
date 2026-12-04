@@ -211,3 +211,10 @@ const input = (owner?: boolean) => ({
   media: { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] },
   sms: false, ...(owner === undefined ? {} : { owner }),
 });
+
+test("My referrals (PARTNER-UI-UPDATE-1-FIX-1 F4): referrals=1 or true is sent as referrals: true, anything else is not; it combines with group, q, cursor", () => {
+  assert.equal(plan("GET", "contacts", { referrals: "1" })?.payload.referrals, true);
+  assert.equal(plan("GET", "contacts", { referrals: "true", q: "ma" })?.payload.referrals, true);
+  for (const v of ["0", "false", "yes", ""]) assert.equal(plan("GET", "contacts", { referrals: v })?.payload.referrals, undefined, v);
+  assert.deepEqual(plan("GET", "contacts", { referrals: "1", group: "g1", q: "ma", cursor: "c" })?.payload, { group: "g1", q: "ma", cursor: "c", referrals: true });
+});

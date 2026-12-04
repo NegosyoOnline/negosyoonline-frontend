@@ -77,6 +77,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (GET && rest === "contacts") {
     const p: Obj = {};
     for (const k of ["group", "q", "cursor"]) if (query[k] !== undefined) p[k] = query[k];
+    if (query.referrals === "1" || query.referrals === "true") p.referrals = true; // My referrals (CONTRACT partner-ui-fix1-be F4)
     if (/^[0-9]{1,3}$/.test(query.limit ?? "") && Number(query.limit) > 0) p.limit = Number(query.limit);
     return to("contacts", p);
   }
@@ -110,7 +111,7 @@ const COMMENT_KEYS = ["scope", "answered", "unread", "q", "cursor"];
 export function inboxPlan(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
   const rest = segments.join("/");
   const b = obj(body);
-  const GET = method === "GET", POST = method === "POST";
+  const GET = method === "GET", POST = method === "POST", PATCH = method === "PATCH";
   const to = (path: string, payload: Obj = {}): Plan => ({ path, payload, adapt: same });
   const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
   const pick = (keys: readonly string[]): Obj => {
@@ -119,6 +120,8 @@ export function inboxPlan(method: string, segments: readonly string[], query: Re
     return out;
   };
   if (GET && rest === "inquiries/channels") return to("inquiries/channels");
+  if (PATCH && rest === "inquiries/channels") return to("inquiries/channels/update", b); // the SMS on/off switch of SMS Marketing > Settings (CONTRACT partner-ui-fix1-be F5): the dash PUT is a POST .../update/ here
+  if (GET && rest === "inquiries/unread") return to("inquiries/unread", pick(["channel"])); // the unread count; channel "sms" is the SMS Marketing Inbox count (CONTRACT partner-ui-fix1-be F5)
   if (GET && rest === "inquiries/conversations") return to("inquiries/conversations", pick(INBOX_KEYS));
   if (GET && m(`inquiries/conversations/${REF}`)) return to(rest);
   if (POST && m(`inquiries/conversations/${REF}/(reply|close|reopen|read)`)) return to(rest, b);

@@ -37,10 +37,12 @@
     if (!q) return { mode: "all", q: "" };
     return q.length < MIN_Q ? { mode: "short", q: q } : { mode: "search", q: q };
   }
+  var REFS = "my-referrals"; /* the sidebar filter's id: never a group id, and never sent as one */
   function listPath(site, o) {
     o = o || {};
     var p = [];
-    if (o.group) p.push("group=" + encodeURIComponent(o.group));
+    if (o.referrals) p.push("referrals=1"); /* My referrals: only the contacts the owner referred as members (CONTRACT partner-ui-fix1-be, F4) */
+    else if (o.group) p.push("group=" + encodeURIComponent(o.group));
     if (o.q) p.push("q=" + encodeURIComponent(o.q));
     if (o.cursor) p.push("cursor=" + encodeURIComponent(o.cursor));
     return "/sites/" + site + "/contacts/" + (p.length ? "?" + p.join("&") : "");
@@ -535,6 +537,7 @@
     /* a small grey section label: text only, not a button, not a link, not focusable (CONTACTS-SUBHEADINGS) */
     function label(text) { var li = h("li", "ct-side-label", text); li.setAttribute("role", "presentation"); ul.appendChild(li); }
     item("", "All Contacts", S.status ? num(S.status.count) : 0);
+    item(REFS, "My referrals", S.status ? num(S.status.referrals) : 0); /* the one extra filter of the Partnership My Team (F4); its count is contacts/status/ referrals */
     var sorted = ordered(S.groups), nb = sorted.filter(builtin).length;
     sorted.forEach(function (g, i) {
       if (nb && i === 0) label("Membership Type");
@@ -573,7 +576,7 @@
     if (!more) S.cursor = "";
     if (qm.mode === "short") { resetPaging(); drawResults({ hint: "Type at least " + MIN_Q + " characters to search." }); return; }
     box.setAttribute("aria-busy", "true");
-    D.call("GET", listPath(S.site, { group: S.group, q: qm.q, cursor: S.cursor }), null, true).then(function (res) {
+    D.call("GET", listPath(S.site, { group: S.group === REFS ? "" : S.group, referrals: S.group === REFS, q: qm.q, cursor: S.cursor }), null, true).then(function (res) {
       if (mine !== run || !S || my !== req || res.status === 401) return;
       box.removeAttribute("aria-busy");
       if (res.status === 404) { unavailable(); return; }

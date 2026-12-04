@@ -196,7 +196,7 @@ test("the Orders page has its own policy that adds blob: to img-src and nothing 
     assert.match(csp, /connect-src 'self'(;|$)/);
     assert.doesNotMatch(csp, /unsafe-eval|media-src|facebook/);
   }
-  for (const p of ["/dashboard/", "/dashboard/store-orders/x/", "/dashboard/orders/", "/products/"]) {
+  for (const p of ["/dashboard/", "/dashboard/store-orders/x/", "/products/"]) {
     const hit = hits(p);
     assert.equal(hit.length, 1, p);
     assert.doesNotMatch(hit[0].headers.find((h) => h.key === "Content-Security-Policy")!.value, /blob:/, p);

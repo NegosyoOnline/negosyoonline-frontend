@@ -140,12 +140,11 @@ test("GET sign-in: a signed-out visitor gets the number box, no-store, no script
   });
 });
 
-test("GET sign-in?next=orders: Track Your Orders wording", async () => {
+test("GET sign-in?next=orders: no longer a Track Your Orders page, the plain Member Login", async () => {
   await withDjango({ me: unauth }, async () => {
     const page = await (await signInGet(get("/dashboard/sign-in/?next=orders"))).text();
-    assert.match(page, /<h1>Track Your Orders<\/h1>/);
-    assert.match(page, /name="next" value="orders"/);
-    assert.match(page, /<title>Track Your Orders \| Nena&#x27;s Wellness &amp; Barley<\/title>/);
+    assert.match(page, /<h1>Member Login<\/h1>/);
+    assert.doesNotMatch(page, /value="orders"|Track Your Orders/);
   });
 });
 
@@ -253,10 +252,10 @@ test("POST verify: a good code sets the session cookie (30 days), clears the bin
   });
 });
 
-test("POST verify with next=orders: lands on My Orders", async () => {
+test("POST verify with next=orders: lands on the Home", async () => {
   await withDjango({ "signin/verify": json(200, { token: TOKEN, member: MEMBER }) }, async () => {
     const r = await signInPost(post("/dashboard/sign-in/", { action: "verify", code: "123456", next: "orders" }, {}, `no_member_pre=${BINDING}`));
-    assert.equal(r.headers.get("location"), "/dashboard/orders/");
+    assert.equal(r.headers.get("location"), "/dashboard/");
   });
 });
 
@@ -347,8 +346,8 @@ test("dashboard home: signed in shows the hero with the member's name; no cookie
     assert.match(page, /<h1>Welcome, Ana<\/h1>/);
     assert.doesNotMatch(page, /Signed in as/);
     assert.match(page, /<form method="post" action="\/dashboard\/sign-out\/" class="pdn-dd-out">/);
-    assert.match(page, /href="\/dashboard\/orders\/"/);
-    assert.doesNotMatch(page, /Commission|acct-kpi|My Orders/);
+    assert.match(page, /href="\/dashboard\/purchases\/"/);
+    assert.doesNotMatch(page, /Commission|acct-kpi|My Orders|\/dashboard\/orders\//);
   });
   await withDjango({ me: unauth }, async (seen) => {
     const none = await homeGet(get("/dashboard/"));
@@ -421,14 +420,15 @@ test("the sign-in page keeps TWCinc's wording and its hooks", () => {
 });
 
 test("the menu shows only the built sections, and the footer follows TWCinc's pack footer", () => {
-  assert.deepEqual(SECTIONS.filter((s) => s.built && s.menu).map((s) => s.label), ["Home", "Products", "My Purchases", "Partnership"]);
+  assert.deepEqual(SECTIONS.filter((s) => s.built && s.menu).map((s) => s.label), ["Home", "Products", "Partnership"]);
+  assert.equal(SECTIONS.some((s) => s.key === "orders"), false); // the Santé app's order page is gone
   assert.equal(SECTIONS.find((s) => s.key === "partnership")?.built, true); // Partner HQ landed (z8uq9mn1wm, 2026-12-01)
   assert.deepEqual(SECTIONS.filter((s) => s.built && s.earn).map((s) => s.label), ["Academy", "Media Library", "Affiliate Hub"]);
   assert.equal(nextTarget("account"), "/dashboard/account/");
-  assert.equal(nextKey("orders"), "orders");
+  assert.equal(nextKey("orders"), ""); // the Track Your Orders sign-in path is gone
   assert.equal(nextKey("javascript:x"), "");
   assert.equal(nextKey("__proto__"), "");
-  assert.equal(nextTarget("orders"), "/dashboard/orders/");
+  assert.equal(nextTarget("orders"), "/dashboard/");
   const v = chrome({ ...FILLED, business: { ...FILLED.business, contact_mobile: "+639171234567" } });
   // The signed-out sign-in page keeps TWCinc's pack footer; the signed-in member pages have the light compact footer (corrections 2).
   const out = signInDocument(v, signInModel()).value;

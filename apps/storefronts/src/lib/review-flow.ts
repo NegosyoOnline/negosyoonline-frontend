@@ -1,4 +1,4 @@
-/* What the two review posts share (the order-done page's /checkout/done/review/ and My Orders' /dashboard/orders/review/): reading the
+/* What the two review posts share (the order-done page's /checkout/done/review/ and the dashboard's /dashboard/orders/review/): reading the
    form, calling Django with the order's own proof, and turning the answer into a fixed outcome word that the page shows from a
    fixed list. Nothing a buyer typed is stored here or put back in an address; only the outcome, the order id and the line travel
    in the redirect. */

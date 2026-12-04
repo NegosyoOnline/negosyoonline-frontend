@@ -133,13 +133,13 @@ test("the membership card headline is one constant, \"Member benefits, for life\
 
 /* ---- navigation ---------------------------------------------------------------------------------------------------- */
 
-test("the bar shows Home, Products, My Purchases and Partnership, no More menu; the Earn pages stay reachable by URL and from the Home", async () => {
+test("the bar shows Home, Products and Partnership, no More menu; the Earn pages stay reachable by URL and from the Home", async () => {
   const body = await home({});
   const nav = body.slice(body.indexOf('<ul class="pdn-links"'), body.indexOf("</nav>"));
   const labels = [...nav.matchAll(/<li><a href="([^"]+)"[^>]*>([^<]+)<\/a><\/li>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(labels, ["Home /dashboard/", "Products /dashboard/products/", "My Purchases /dashboard/purchases/", "Partnership /dashboard/partnership/"]);
+  assert.deepEqual(labels, ["Home /dashboard/", "Products /dashboard/products/", "Partnership /dashboard/partnership/"]);
   assert.doesNotMatch(nav.slice(0, nav.indexOf('<div class="pdn-actions">')), /Membership|>Help<|Training|Media Library|Affiliate Hub|More/);
-  assert.doesNotMatch(body.slice(body.indexOf("data-pdn-user-pop"), body.indexOf("</nav>")), /My Purchases/); // a main menu item again, not in the name dropdown
+  assert.match(body.slice(body.indexOf("data-pdn-user-pop"), body.indexOf("</nav>")), /My Purchases/); // in the name dropdown, not the bar (2026-12-04)
   assert.match(nav, /aria-label="Notifications"/);
   assert.match(body, /Logout/);
   assert.equal(EARN_ENTRY_PATH, "/dashboard/partnership/#academy");
@@ -533,7 +533,7 @@ test("the old /dashboard/membership/ URL goes to the member Home", async () => {
   assert.equal(r.headers.get("location"), "/dashboard/");
 });
 
-test("My Purchases lists every package order with its details, anchored by order number; the App Order Log stays a separate page", async () => {
+test("My Purchases lists every package order with its details, anchored by order number", async () => {
   const cards = [card({ order_number: "SP-2", created_at: "2026-11-18T00:00:00Z" }), card({ order_number: "SP-1", created_at: "2026-11-10T00:00:00Z", steps: STEPS(4, ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]) })];
   const f = fake({ "member/me": [ME], "member/pack": [FREE], "member/orders": [ok({ cards })] });
   const body = await (await purchasesPage(dashOf(f))).text();
@@ -545,7 +545,8 @@ test("My Purchases lists every package order with its details, anchored by order
   assert.match(body, /Deliver to/);
   assert.match(body, /1 Main St/);
   assert.ok(body.indexOf("SP-2") < body.indexOf("SP-1"));
-  assert.match(body, /href="\/dashboard\/orders\/"[^>]*>[^]*?<span>Sant(é|&eacute;) App Order Log<\/span>/);
+  assert.match(body, /href="\/dashboard\/purchases\/"[^>]*>[^]*?<span>My Purchases<\/span>/); // the name dropdown
+  assert.doesNotMatch(body, /App Order/);
   assert.doesNotMatch(body, /<span>My Orders<\/span>/);
 });
 
@@ -573,13 +574,13 @@ const pageOf = async (fn: (d: Dash) => Promise<Response>, extra: Record<string, 
   return r.text();
 };
 
-test("the bottom navigation: Home, Products, My Purchases and Partnership, no More button; Membership and Help are not tabs, Partnership is the fourth", async () => {
+test("the bottom navigation: Home, Products and Partnership, no More button; My Purchases, Membership and Help are not tabs", async () => {
   const nav = bottomNavOf(await home({ cards: cardsOf(card()) }));
   const links = [...nav.matchAll(/<a class="mbn-item[^"]*" href="([^"]+)"[^>]*>[^]*?<span class="mbn-label">([^<]+)<\/span>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(links, ["Home /dashboard/", "Products /dashboard/products/", "My Purchases /dashboard/purchases/", "Partnership /dashboard/partnership/"]);
+  assert.deepEqual(links, ["Home /dashboard/", "Products /dashboard/products/", "Partnership /dashboard/partnership/"]);
   assert.doesNotMatch(nav, /mbn-more|data-mbn-more|>More<|Training|Media Library|Affiliate Hub/);
-  assert.doesNotMatch(nav, /\/dashboard\/orders\//); // Orders is not the member-encoded Santé App Order Log
-  assert.equal(nav.split("<svg").length - 1, 4); // an outline icon above each of the four labels
+  assert.doesNotMatch(nav, /\/dashboard\/orders\/|My Purchases/);
+  assert.equal(nav.split("<svg").length - 1, 3); // an outline icon above each of the three labels
   assert.match(nav, /aria-label="Main"/);
 });
 
@@ -588,7 +589,7 @@ test("aria-current=\"page\" marks the active bottom destination on every member 
   assert.deepEqual(active(bottomNavOf(await home({}))), ["/dashboard/"]);
   assert.deepEqual(active(bottomNavOf(await pageOf(helpPage))), []); // Help is reached from the name dropdown: no bottom tab is active
   const purchases = await pageOf(purchasesPage, { "member/pack": [FREE], "member/orders": [cardsOf(card())] });
-  assert.deepEqual(active(bottomNavOf(purchases)), ["/dashboard/purchases/"]);
+  assert.deepEqual(active(bottomNavOf(purchases)), []); // My Purchases is reached from the name dropdown: no bottom tab is active
   // Account Settings is reached from the name dropdown: no More button and no sheet exist, so no bottom tab is active.
   const { accountPage } = await import("../src/lib/account-flow.ts");
   const account = await pageOf(accountPage, { "member/account": [ok({ mobile_masked: "09** *** 1234", mobile_state: "verified", email_masked: "a***@x.test", email_state: "verified", default_channel: "mobile", hold_banner: "" })], pack: [PACK_AGREEMENT] });
@@ -613,17 +614,17 @@ test("the bottom navigation and the compact footer exist only on signed-in membe
   assert.match(out, /<footer class="footer">/);
 });
 
-test("the phone bar works for four items: Partnership built adds a fourth tab on one row, no 3-column limit, labels wrap instead of an ellipsis", async () => {
+test("the phone bar works for three items: Partnership built adds a third tab on one row, no 3-column limit, labels wrap instead of an ellipsis", async () => {
   const { SECTIONS, memberDocument, chrome } = await import("../src/views/sante/member.ts");
   const { html } = await import("../src/lib/html.ts");
   const partnership = SECTIONS.find((s) => s.key === "partnership")!;
   assert.equal(partnership.built, true); // on this branch Partner HQ is built (z8uq9mn1wm)
   const render = () => memberDocument(chrome(FILLED), { title: "T", member: "Ana", current: "home", content: html`<p>x</p>`, scripts: [] }).value;
   const labels = (p: string) => [...p.slice(p.indexOf('<nav class="mbn"')).matchAll(/<span class="mbn-label">([^<]+)<\/span>/g)].map((m) => m[1]);
-  assert.deepEqual(labels(render()), ["Home", "Products", "My Purchases", "Partnership"]);
+  assert.deepEqual(labels(render()), ["Home", "Products", "Partnership"]);
   (partnership as { built: boolean }).built = false;
   try {
-    assert.deepEqual(labels(render()), ["Home", "Products", "My Purchases"]);
+    assert.deepEqual(labels(render()), ["Home", "Products"]);
   } finally { (partnership as { built: boolean }).built = true; }
   const css = readFileSync(path.join(CSS_DIR, "pack-member-bar.css"), "utf8");
   const list = css.match(/\.mbn-list \{[^}]*\}/)![0];
@@ -833,12 +834,12 @@ test("corrections 5: header border, bottom-nav active pill on every tab, inactiv
   const css = readFileSync(path.join(CSS_DIR, "pack-member-bar.css"), "utf8");
   const page = (current: string) => memberDocument(chrome(FILLED), { title: "T", member: "Ana", current, content: html`<p>x</p>`, scripts: [] }).value;
   // each destination: exactly one tab is active, with aria-current, and its icon sits in a pill; the others are plain links with a pill wrapper that stays unfilled
-  for (const [current, href] of [["home", "/dashboard/"], ["products", "/dashboard/products/"], ["purchases", "/dashboard/purchases/"]]) {
+  for (const [current, href] of [["home", "/dashboard/"], ["products", "/dashboard/products/"]]) {
     const out = page(current);
     const nav = out.slice(out.indexOf('<nav class="mbn"'), out.indexOf("</nav>", out.indexOf('<nav class="mbn"')));
     assert.equal([...nav.matchAll(/class="mbn-item is-active"/g)].length, 1, current);
     assert.match(nav, new RegExp(`<a class="mbn-item is-active" href="${href.replace(/\//g, "\\/")}" aria-current="page"><span class="mbn-pill"><svg`));
-    assert.equal([...nav.matchAll(/<span class="mbn-pill">/g)].length, 4, current);
+    assert.equal([...nav.matchAll(/<span class="mbn-pill">/g)].length, 3, current);
   }
   assert.match(css, /\.mbn-pill \{[^}]*width: 40px; height: 28px; border-radius: 14px;/);
   assert.match(css, /\.mbn-item\.is-active \.mbn-pill \{ background: var\(--mbn-mint\); \}/); // the mint is on the icon only, never the tab column

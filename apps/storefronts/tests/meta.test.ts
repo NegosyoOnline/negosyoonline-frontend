@@ -494,7 +494,7 @@ test("the policy: the four Pixel pages widen script, img and connect by name; ev
     "/funnel/membership-pack/access/abc123", "/funnel/membership-pack/onboarding/", "/funnel/membership-pack/completed",
     "/funnel/membership-pack/onboarding/address/", "/funnel/membership-pack/onboarding/details/",
     "/funnel/membership-pack/onboarding/completed/", "/funnel/membership-pack/access/abc/", "/funnel/membership-pack/onboarding/verify/x",
-    "/funnel/membership-pack/checkout/check", "/funnel/membership-pack/checkout/qr/5", "/dashboard/", "/dashboard/orders",
+    "/funnel/membership-pack/checkout/check", "/funnel/membership-pack/checkout/qr/5", "/dashboard/",
     "/checkout", "/cart", "/products/", "/contact/", "/privacy-policy/", "/portal/",
   ]) {
     assert.deepEqual(policyFor(path), [wide(strict)], path);

@@ -511,7 +511,7 @@ function placed(s: Shop, r: { order_id: string; view_token: string }): Response 
 }
 
 function replayAnswer(s: Shop): Response {
-  const response = redirect(s.member_token ? "/dashboard/orders/" : "/products/");
+  const response = redirect(s.member_token ? "/dashboard/purchases/" : "/products/");
   writeCart(response, s.request, []);
   return response;
 }

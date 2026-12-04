@@ -44,7 +44,7 @@ export function doneContent(o: BuyerOrder, notice: ReviewNotice | null = null): 
         <p class="sf-order-note">${PROOF_RECEIVED}</p>
 
         <div class="sf-order-hero-foot">
-          <a href="/dashboard/sign-in/?next=orders" class="btn-cart sf-order-cta sf-order-cta-wide">Track Your Order</a>
+          <a href="/dashboard/sign-in/" class="btn-cart sf-order-cta sf-order-cta-wide">Track Your Order</a>
         </div>
         <div class="sf-block sf-address-summary sf-order-shipto">
           <div class="sf-address-summary-title">Shipping Address</div>

@@ -42,7 +42,8 @@ export const HELP_PATH = "/dashboard/help/";
 export const SECTIONS: readonly Section[] = [
   { key: "home", label: "Home", path: "/dashboard/", built: true, menu: true },
   { key: "products", label: "Products", path: "/dashboard/products/", built: true, menu: true },
-  { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: true },
+  /* My Purchases is in the name dropdown and the phone More sheet, not the bar (Coach Ed, 2026-12-04, PARTNER-UI-UPDATE-1): */
+  { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: false },
   /* Partnership (Coach Ed, 2026-12-01): in the top bar and the phone bar once another team's Partner HQ page exists; built:false keeps it out of every menu until that page flips it. */
   { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", built: true, menu: true },
   /* In the name dropdown as "Help Center", not in the bar (Coach Ed, 2026-12-01): */
@@ -51,22 +52,20 @@ export const SECTIONS: readonly Section[] = [
   { key: "training", label: "Academy", path: "/dashboard/partnership/#academy", built: true, menu: false, earn: true }, // the Training index is gone (2026-12-01): the Academy tab
   { key: "media", label: "Media Library", path: "/dashboard/media/", built: true, menu: false, earn: true },
   { key: "affiliate", label: "Affiliate Hub", path: "/dashboard/affiliate/", built: true, menu: false, earn: true },
-  /* In the name dropdown, not in the bar. The Orders log is the member's own notebook of Santé app orders, not the package tracker: */
-  { key: "orders", label: "Santé App Order Log", path: "/dashboard/orders/", built: true, menu: false },
   { key: "account", label: "Account Settings", path: "/dashboard/account/", built: true, menu: false },
   { key: "commission", label: "Commission", path: "/dashboard/commission/", built: false, menu: false },
 ];
 
-/* The store owner's Orders (ClickUp z8uq9mpr5g, S0 of the sales menus): between Products and My Purchases, only when the member's /me says capabilities.store_owner.
-   It is not in SECTIONS, so the menu everyone else sees (and its HTML) is unchanged. The path is not /dashboard/orders/, which is the member's own Santé App Order Log. */
+/* The store owner's Orders (ClickUp z8uq9mpr5g, S0 of the sales menus): after Products, only when the member's /me says capabilities.store_owner.
+   It is not in SECTIONS, so the menu everyone else sees (and its HTML) is unchanged. */
 export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 const STORE_ORDERS: Section = { key: "store-orders", label: "Orders", path: STORE_ORDERS_PATH, built: true, menu: true };
-/** The bar's sections: the built menu ones, with Orders before My Purchases for the owner. */
+/** The bar's sections: the built menu ones, with Orders after Products for the owner. */
 export function menuSections(owner: boolean): Section[] {
   const base = SECTIONS.filter((s) => s.built && s.menu);
   if (!owner) return base;
-  const at = base.findIndex((s) => s.key === "purchases");
-  return at < 0 ? base : [...base.slice(0, at), STORE_ORDERS, ...base.slice(at)];
+  const at = base.findIndex((s) => s.key === "products");
+  return at < 0 ? base : [...base.slice(0, at + 1), STORE_ORDERS, ...base.slice(at + 1)];
 }
 
 /** The first page of the More / Earn with Santé menu: where "Explore ways to earn" leads. */
@@ -74,7 +73,7 @@ export const EARN_ENTRY_PATH = SECTIONS.find((s) => s.built && s.earn)?.path ?? 
 
 /* The ?next= keys of TWCinc (site_views.NEXT_TARGETS). A key whose page is not built yet lands on the home. */
 const NEXT_PATHS: Record<string, string> = {
-  home: "/dashboard/", account: "/dashboard/account/", orders: "/dashboard/orders/",
+  home: "/dashboard/", account: "/dashboard/account/",
   commission: "/dashboard/commission/", payout: "/dashboard/commission/payout/",
   withdraw: "/dashboard/commission/withdraw/", address: "/dashboard/address/",
 };
@@ -176,7 +175,6 @@ function desktopFooter(v: Chrome): Markup {
 
 const NAV_ICONS = {
   home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
-  orders: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/>',
   products: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
   help: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/>',
   partnership: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15.5 14.3c.5-.2 1-.3 1.5-.3 2.2 0 4 1.8 4 4v2"/>',
@@ -185,25 +183,24 @@ const NAV_ICONS = {
 };
 const navIcon = (d: string): Markup => html`<span class="mbn-pill"><svg class="mbn-ic" ${safe(STROKE)} width="24" height="24">${safe(d)}</svg></span>`;
 
-/** The destinations of the bottom bar: Home, Products, My Purchases, Partnership (Coach Ed, 2026-12-01). Each follows its SECTIONS entry's `built`, so Partnership stays out until its page lands.
+/** The destinations of the bottom bar: Home, Products, Partnership (Coach Ed, 2026-12-04; My Purchases moved to the More sheet and the name dropdown). Each follows its SECTIONS entry's `built`, so Partnership stays out until its page lands.
  *  Help Center is in the name dropdown, which the phone keeps behind the avatar. */
 const BOTTOM_ALL: readonly { key: string; label: string; path: string; icon: string }[] = [
   { key: "home", label: "Home", path: HOME_PATH, icon: NAV_ICONS.home },
   { key: "products", label: "Products", path: "/dashboard/products/", icon: NAV_ICONS.products },
-  { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, icon: NAV_ICONS.orders },
   { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", icon: NAV_ICONS.partnership },
 ];
 const BOTTOM_STORE_ORDERS = { key: "store-orders", label: "Orders", path: STORE_ORDERS_PATH, icon: NAV_ICONS.storeOrders };
-/** The bottom bar's items: 4, or 5 for the store owner (Orders between Products and My Purchases). */
+/** The bottom bar's items: 3, or 4 for the store owner (Orders after Products). */
 export const bottomItems = (owner = false) => {
   const base = BOTTOM_ALL.filter((n) => SECTIONS.some((s) => s.key === n.key && s.built && s.menu));
   if (!owner) return base;
-  const at = base.findIndex((n) => n.key === "purchases");
-  return at < 0 ? base : [...base.slice(0, at), BOTTOM_STORE_ORDERS, ...base.slice(at)];
+  const at = base.findIndex((n) => n.key === "products");
+  return at < 0 ? base : [...base.slice(0, at + 1), BOTTOM_STORE_ORDERS, ...base.slice(at + 1)];
 };
 export const BOTTOM_NAV = bottomItems();
 /** The pages behind More: the bottom bar's fifth destination is active on any of them. */
-const MORE_KEYS = ["training", "media", "affiliate", "orders", "account"];
+const MORE_KEYS = ["training", "media", "affiliate", "purchases", "account"];
 const here = (current: string, key: string): Markup => (current === key ? safe(' aria-current="page"') : html``);
 const sectionOf = (key: string): Section | undefined => SECTIONS.find((s) => s.key === key && s.built);
 
@@ -217,7 +214,7 @@ function bottomNav(current: string, owner: boolean): Markup {
 </nav>`;
 }
 
-/** The More sheet: Earn with Santé (the same permission rules as the bar's menu), the Santé App Order Log, Account Settings, Log out. */
+/** The More sheet: Earn with Santé (the same permission rules as the bar's menu), My Purchases, Account Settings, Log out. */
 /* The legal links of the More menus (corrections 4 follow-up, 2026-11-19): the links the removed footer carried. A policy is linked only when the site lists it, at the
    path the site gives; "Cookie settings" only on a site with a Meta Pixel, and it is the same link (it reopens the consent choice). */
 export const PRIVACY_FOOTER_PATH = "/privacy-policy/";
@@ -240,7 +237,7 @@ function moreSheet(v: Chrome, current: string): Markup {
   <div class="mbn-panel">
     <div class="mbn-head"><h2 id="mbn-sheet-h">${MORE_LABEL}</h2><button type="button" class="mbn-close" aria-label="Close menu" data-mbn-close>${safe(`<svg ${STROKE} width="22" height="22"><path d="M6 6l12 12M18 6 6 18"/></svg>`)}</button></div>
     ${earn.length ? html`<p class="mbn-group" id="mbn-earn-h">${EARN_LABEL}</p><ul class="mbn-links" aria-labelledby="mbn-earn-h">${earn.map((s) => link(s))}</ul>` : ""}
-    <ul class="mbn-links mbn-links-sep">${link(sectionOf("orders"))}${link(sectionOf("account"))}</ul>
+    <ul class="mbn-links mbn-links-sep">${link(sectionOf("purchases"))}${link(sectionOf("account"))}</ul>
     <form method="post" action="/dashboard/sign-out/" class="mbn-out"><button type="submit" class="mbn-logout">Log out</button></form>
     ${legalLinks(v).length ? html`<ul class="mbn-links mbn-legal" aria-label="Legal">${legalLinks(v).map((l) => html`<li><a href="${l.path}"${l.cookie ? safe(' class="footer-cookie-settings"') : ""}>${l.label}</a></li>`)}</ul>` : ""}
   </div>
@@ -273,7 +270,7 @@ function userMenu(v: Chrome, name: string): Markup {
       <div class="pdn-pop pdn-user-pop" data-pdn-user-pop hidden>
         <div class="pdn-pop-profile"><span class="pdn-avatar pdn-avatar-lg" aria-hidden="true">${initials(name)}</span><strong>${name}</strong></div>
         <div class="pdn-dd-list">
-          ${link("/dashboard/orders/", "Santé App Order Log", '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>')}
+          ${link(PURCHASES_PATH, "My Purchases", '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>')}
           ${link("/dashboard/account/", "Account Settings", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}
           ${link(HELP_PATH, "Help Center", '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5"/><path d="M12 17.5h.01"/>')}
         </div>
@@ -310,10 +307,10 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
       <li><a href="/#faq">FAQ</a></li>
       <li><a href="/#contact">Contact</a></li>
       <li><a href="/products/">Shop</a></li>
-      <li class="pdn-track-li"><a href="/dashboard/sign-in/?next=orders">Track Order</a></li>
+      <li class="pdn-track-li"><a href="/dashboard/sign-in/">Track Order</a></li>
     </ul>
     <div class="pdn-actions">
-      <a href="/dashboard/sign-in/?next=orders" class="pdn-track">Track Order</a>
+      <a href="/dashboard/sign-in/" class="pdn-track">Track Order</a>
       <a href="/cart/" class="pdn-cart" aria-label="Basket">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
       </a>
@@ -423,7 +420,7 @@ function signInBody(m: SignInModel): Markup {
   const noFieldErrors = !m.field_errors.contact && !m.field_errors.code;
   const smsPaused = m.error_code === "sms_paused" || m.error_code === "sms_unavailable";
   const expired = m.error_code === "code_expired" || m.error_code === "code_burned";
-  const orders = m.next === "orders";
+  const orders = m.next === "orders"; // the closed-store portal's sign-in (src/views/sante/portal.ts) alone sets it
   const icon = html`<div class="sc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg></div>`;
   if (m.step === "code") {
     return html`<div class="sc-card">

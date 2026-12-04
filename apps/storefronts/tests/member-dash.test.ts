@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { affiliatePage, homePage, purchasesPage, type Dash } from "../src/lib/dashboard-flow.ts";
-import { ordersPage } from "../src/lib/orders-flow.ts";
 import { trainingPage } from "../src/lib/training-flow.ts";
 import { partnershipPage } from "../src/lib/partnership-flow.ts";
 import { bellGet, bellRead, bellReadAll } from "../src/lib/bell-flow.ts";
@@ -48,11 +47,11 @@ const home = async (replies: Record<string, Reply[]>, over: Partial<Dash> = {}) 
 
 /* ---- the menu and the name dropdown ---------------------------------------------------------------------------- */
 
-test("the bar lists Home, Products, My Purchases and Partnership, no More menu, then the bell and the name", async () => {
+test("the bar lists Home, Products and Partnership, no More menu, then the bell and the name", async () => {
   const body = await (await home({ "member/me": [ME], "member/pack": [FREE], "member/notices": [ok({ notices: [] })] })).text();
   const nav = body.slice(body.indexOf('id="pdnLinks"'), body.indexOf("</ul>", body.indexOf('id="pdnLinks"')));
   const labels = [...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(labels, ["Home /dashboard/", "Products /dashboard/products/", "My Purchases /dashboard/purchases/", "Partnership /dashboard/partnership/"]);
+  assert.deepEqual(labels, ["Home /dashboard/", "Products /dashboard/products/", "Partnership /dashboard/partnership/"]);
   assert.doesNotMatch(nav, /data-pdn-earn|More|Training|Media Library|Affiliate Hub|Membership|Help/);
   assert.doesNotMatch(nav, /Orders|Dashboard<|Buy|Cart/);
   assert.match(nav, /<a href="\/dashboard\/"[^>]*aria-current="page"/);
@@ -62,11 +61,12 @@ test("the bar lists Home, Products, My Purchases and Partnership, no More menu, 
   assert.doesNotMatch(body, /pdnToggle|class="pdn-toggle"/); // no hamburger: the bottom navigation replaces it (corrections 2)
 });
 
-test("the name opens a dropdown: the Santé App Order Log, Account Settings, Help Center, Theme, Logout and the legal links, but not My Purchases", async () => {
+test("the name opens a dropdown: My Purchases first, Account Settings, Help Center, Theme, Logout and the legal links, and no app-order link", async () => {
   const body = await (await home({ "member/me": [ME], "member/pack": [FREE], "member/notices": [ok({ notices: [] })] })).text();
   const pop = body.slice(body.indexOf("data-pdn-user-pop"), body.indexOf("</nav>"));
-  assert.doesNotMatch(pop, /My Purchases/);
-  assert.match(pop, /<a href="\/dashboard\/orders\/">[^]*?<span>Sant\S+ App Order Log<\/span>/);
+  assert.match(pop, /<a href="\/dashboard\/purchases\/">[^]*?<span>My Purchases<\/span>/);
+  assert.doesNotMatch(pop, /App Order|\/dashboard\/orders\//);
+  assert.ok(pop.indexOf("My Purchases") < pop.indexOf("Account Settings")); // first, where the app-order link was
   assert.match(pop, /<a href="\/dashboard\/account\/">[^]*?<span>Account Settings<\/span>/);
   assert.match(pop, /<a href="\/dashboard\/help\/">[^]*?<span>Help Center<\/span>/);
   assert.match(pop, /data-pdn-theme[^>]*>[^]*>Light<\/span>[^]*>Dark<\/span>/);
@@ -184,7 +184,7 @@ test("My Purchases: signed out goes to the store home, a dead session clears the
 
 /* ---- the plain pages --------------------------------------------------------------------------------------- */
 
-test("Affiliate Hub says the orders are in the app, with the app link only when it is set, and shows no earnings or referral link (the Orders log is in orders.test.ts)", async () => {
+test("Affiliate Hub says the orders are in the app, with the app link only when it is set, and shows no earnings or referral link", async () => {
   for (const [page, title] of [[affiliatePage, "Affiliate Hub"]] as const) {
     const withLink = await (await page(dashOf(fake({ "member/me": [ME], "member/pack": [FREE] }), { appUrl: "https://apps.example.test/sante" }))).text();
     assert.match(withLink, new RegExp(`<h1>${title}</h1>`));
@@ -198,7 +198,7 @@ test("Affiliate Hub says the orders are in the app, with the app link only when 
 });
 
 test("a placeholder page goes to My Purchases while the order is rejected, and to the store home signed out", async () => {
-  for (const page of [trainingPage, partnershipPage, affiliatePage, ordersPage]) {
+  for (const page of [trainingPage, partnershipPage, affiliatePage]) {
     assert.equal((await page(dashOf(fake({ "member/me": [ME], "member/pack": [LOCKED] })))).headers.get("location"), "/dashboard/purchases/");
     assert.equal((await page(dashOf(fake({}), {}, ""))).headers.get("location"), "/");
   }

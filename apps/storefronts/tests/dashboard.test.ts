@@ -315,14 +315,14 @@ test("a submit without the tick shows the terms error; a changed version clears 
   assert.match(await (await registrationPost(dashOf(none), "details", { ...text, terms: "1" })).text(), /pp-ob-terms-err">Please review and agree/);
 });
 
-/* ---- round 5b: My Orders reviews ------------------------------------------------------------------------------------- */
+/* ---- round 5b: order reviews ------------------------------------------------------------------------------------- */
 
 
-test("the member's review post sends the session as data and the order id, then goes back to My Orders with an outcome", async () => {
+test("the member's review post sends the session as data and the order id, then goes back to My Purchases with an outcome", async () => {
   const f = fake({ "member/me": [ME], "shop/orders/sho_7/lines/2/review": [ok({ id: "rev_1", rating: 4, body: "Nice", display_name: "Juan D.", created_at: "2026-11-14T02:00:00Z", edited: false, can_edit: true })] });
   const r = await reviewPost(dashOf(f), { order_id: "sho_7", position: "2", mode: "create", rating: "4", body: "Nice", display_name: "" });
   assert.equal(r.status, 303);
-  assert.equal(r.headers.get("location"), "/dashboard/orders/?review=saved&order=sho_7&line=2#review-sho_7-2");
+  assert.equal(r.headers.get("location"), "/dashboard/purchases/?review=saved&order=sho_7&line=2#review-sho_7-2");
   const sent = f.calls.find((c) => c.path.endsWith("/review"))!.body;
   assert.deepEqual(sent, { host: "demo.negosyotest.com", visitor_ip: "", view_token: "", member_token: "M".repeat(43), rating: 4, body: "Nice" });
 });

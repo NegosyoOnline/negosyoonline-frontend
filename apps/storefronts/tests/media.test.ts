@@ -454,11 +454,6 @@ test("text sizes match the owner dashboard (apps/dash dash.css): body 16, labels
   assert.match(bar, /\.pdn-links a \{ font-size: 15px; \}/);
   assert.match(bar, /\.pdn-who \{ font-size: 15px; \}/);
 });
-test("the Orders form selects are pk-select without the typing filter", async () => {
-  const src = readFileSync(new URL("../src/views/sante/member-orders.ts", import.meta.url), "utf8");
-  assert.match(src, /name="\$\{name\}" data-pk-select data-pk-select-nofilter data-placeholder="\$\{label\}"/);
-});
-
 test("the sort box stays clear in dark mode, so the pill's rounded border shows", () => {
   const css = readFileSync(new URL("../public/assets/sante/css/pack-media.css", import.meta.url), "utf8");
   assert.match(css, /html\[data-theme="dark"\] \.e4 \.ml-sort \.pk-select-box, [^{]*\.pk-select\.is-open \.pk-select-box \{ background: transparent; border: 0; border-radius: 999px; box-shadow: none; \}/);

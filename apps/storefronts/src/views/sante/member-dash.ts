@@ -46,8 +46,6 @@ export function pageHero(title: string, sub: string): Markup {
   return html`<div class="acct-hero"><div class="acct-hero-id"><div class="acct-hero-idtext"><h1>${title}</h1>${sub ? html`<div class="acct-hero-sub"><span>${sub}</span></div>` : ""}</div></div></div>`;
 }
 
-export const APP_ORDERS_LINE = "Your orders are placed and tracked in the Santé Mobile App.";
-
 /** The Santé Mobile App button, only when the link is set. */
 export function appButton(appUrl: AppLinkInput): Markup {
   return hasAppLink(appUrl) ? html`<p class="md-app-row">${appButtons(appUrl, "btn md-app-btn")}</p>` : html``;
@@ -56,7 +54,7 @@ export function appButton(appUrl: AppLinkInput): Markup {
 /** Affiliate Hub: the app line, with the app button when the link is set. No earnings, no referral link. */
 export function appOrdersContent(title: string, appUrl: AppLinkInput): Markup {
   return html`<div class="pd md-plain" data-md-page="app-orders">${pageHero(title, "")}<section class="md-card">
-  <p>${APP_ORDERS_LINE}</p>
+  <p>Your orders are placed and tracked in the Santé Mobile App.</p>
   ${appButton(appUrl)}
 </section></div>`;
 }

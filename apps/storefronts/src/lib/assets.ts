@@ -169,7 +169,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-contact.js": "af962ae1", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
   "js/pack-account.js": "63de6809", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)
   "css/pack-receipt.css": "507db026", // this storefront's own file: the My Purchases receipt modal, after TWCinc purchases.css mp-rc (ClickUp z8uq9mpxgr)
-  "js/pack-receipt.js": "c53196af", // this storefront's own file: the My Purchases receipt modal script, after TWCinc purchases.js (ClickUp z8uq9mpxgr)
+  "js/pack-receipt.js": "69a87f1d", // this storefront's own file: the My Purchases receipt modal script, after TWCinc purchases.js (ClickUp z8uq9mpxgr)
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)
 };
 

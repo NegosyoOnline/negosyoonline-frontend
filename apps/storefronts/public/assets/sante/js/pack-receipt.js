@@ -5,7 +5,7 @@
    Nothing is fetched, and no purchase action is offered. Print is window.print() with the print rules of pack-receipt.css.
 
    The JSON block maps order_number to (money is text like "1,488.00" or "FREE", or a number; dates are ISO or ready text):
-   { number, placed_at, payment_status, payment_label, method, received_from,
+   { number, placed_at, payment_status, status, method, received_from,
      items: [{ name, qty, unit_price, line_total }], subtotal, shipping, discount, total,
      ship_to: { name, phone, address }, courier, tracking }   (the names My Purchases emits, src/views/sante/pack-purchases.ts) */
 (function () {
@@ -54,7 +54,7 @@
   function pill(r) {
     var key = String(r.payment_status || "");
     var cls = OK[key] ? "mp-pill-ok" : WARN[key] ? "mp-pill-warn" : BAD[key] ? "mp-pill-rej" : "mp-pill-mut";
-    var label = r.payment_label || (OK[key] ? "Paid" : key ? key.replace(/_/g, " ") : "");
+    var label = r.status || (OK[key] ? "Paid" : key ? key.replace(/_/g, " ") : "");
     return has(label) ? el("span", "mp-pill " + cls, label) : null;
   }
 

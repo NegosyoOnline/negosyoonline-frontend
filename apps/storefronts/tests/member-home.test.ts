@@ -541,6 +541,7 @@ test("My Purchases lists every package order with its details, anchored by order
   assert.match(body, /class="mp-year">2026</);
   assert.match(body, /data-mp-receipt="SP-1"/);
   assert.match(body, /<script type="application\/json" id="mp-receipts">/);
+  assert.match(body, /<div class="mp-rcm" id="mp-rcm" hidden>/); // the receipt modal shell is markup, not escaped text
   assert.match(body, /id="order-SP-2"/);
   assert.match(body, /id="order-SP-1"/);
   assert.match(body, /id="pp-dash-orders"/);

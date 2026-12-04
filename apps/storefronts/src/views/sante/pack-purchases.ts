@@ -142,6 +142,6 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
     <section class="mp-timeline" aria-label="Purchase timeline">${sorted.length ? rows : html`<div class="mp-empty">${a.cards.length === 0 ? a.noPurchaseLine : NO_PURCHASES_LINE}</div>`}</section>
   </div>
   ${receiptsData(sorted.filter(isPaid), a)}
-  ${receiptModal()}
+  ${safe(receiptModal())}
 </div>`;
 }

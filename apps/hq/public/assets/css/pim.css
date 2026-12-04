@@ -239,5 +239,5 @@ body.dash-app .pv .pv-tabs.set-tabs button[aria-selected="true"] { background: v
 .pim-bulk-warn { font-weight: 600; }
 
 /* a locked field (a saved variant's SKU): dimmed, with a not-allowed pointer, and its note under it */
-.pim-locked input:disabled { opacity: .55; cursor: not-allowed; border-style: dashed; }
+.pim-locked input:disabled, .pim-locked textarea:disabled { opacity: .55; cursor: not-allowed; border-style: dashed; }
 .pim-lock-note { margin-top: 6px; }

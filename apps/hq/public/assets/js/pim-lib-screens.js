@@ -33,8 +33,9 @@
       var f = by[k];
       if (!f) return;
       ctl[k] = pim.controls.make(f, { onChange: function () { if (o.onChange) o.onChange(k); } });
-      if (f.ro) ctl[k].setReadOnly(true);
       rows[k] = kit.fieldRow(f.label, ctl[k], { help: f.help, required: f.required });
+      /* read-only here (derived or set elsewhere): dimmed like a locked SKU */
+      if (f.ro) { ctl[k].setReadOnly(true); rows[k].el.classList.add("pim-locked"); }
     });
     function start(f, rec) {
       var v = rec ? rec[f.key] : undefined;

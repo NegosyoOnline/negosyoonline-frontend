@@ -69,7 +69,7 @@
     return kit.dialog({ title: "Add a Bunny video", build: function (body, foot, d) {
       var errAll = el("p", "field-err");
       errAll.hidden = true; errAll.setAttribute("role", "alert");
-      var form = pim.libForm.make({ fields: [{ key: "url", label: "Bunny Stream embed link", type: "url", required: true, max: 400, help: VIDEO_HINT },
+      var form = pim.libForm.make({ fields: [{ key: "url", label: "Bunny Stream embed link", type: "url", required: true, max: 400 },
         { key: "name", label: "Name", type: "text", required: true, max: 160 }, { key: "alt", label: "Description", type: "text", max: 160, help: "Describes the video for a person who cannot see it." }], rec: {} });
       body.appendChild(el("p", "dash-copy", VIDEO_HINT));
       ["url", "name", "alt"].forEach(function (k) { body.appendChild(form.rows[k].el); });

@@ -86,7 +86,7 @@
         text("doi", "DOI", 120, { help: "The identifier only, for example 10.1000/xyz123." }),
         t("doi_url", "DOI address", { type: "url", ro: true, help: "Made from the DOI." }),
         text("pubmed_id", "PubMed ID", 20), t("pubmed_url", "PubMed address", { type: "url", ro: true, help: "Made from the PubMed ID." }), t("url", "Original study address", { type: "url", max: 400 }),
-        t("document", "Authorized document", { type: "media", help: "Only a document the library is authorized to hold." }),
+        t("document", "Authorized document", { type: "media", mediaKind: "document", help: "Only a document the library is authorized to hold." }),
         t("summary", "Plain-language summary", { type: "textarea", max: 5000 }), t("findings", "Main findings", { type: "textarea", max: 5000 }), t("limitations", "Limitations", { type: "textarea", max: 5000 }),
         t("ingredient_ids", "Linked ingredients", { type: "relation", kind: "ingredients" }), t("topic_ids", "Linked topics", { type: "relation", kind: "topics" }),
         t("last_reviewed", "Last reviewed", { type: "date", ro: true, help: "Set when a reviewer approves the study." }), order()],
@@ -144,7 +144,7 @@
       fields: [text("name", "Name", 160, { required: true }), t("logo", "Logo", { type: "media" }), text("issuer", "Issuer", 160), text("certificate_number", "Certificate number", 80),
         t("applies_to", "Applies to", { type: "select", required: true, options: choice("Choose one", CERT_APPLIES) }), t("family_ids", "Product families", { type: "relation", kind: "families", help: "The families this certification applies to." }),
         t("issued_on", "Issue date", { type: "date" }), t("expires_on", "Expiry date", { type: "date" }), t("verify_url", "Verification address", { type: "url", max: 400 }),
-        t("document", "Supporting document", { type: "media" }), order()],
+        t("document", "Supporting document", { type: "media", mediaKind: "document" }), order()],
       columns: ["name", "issuer", "applies", "status", "order"],
       filters: [{ key: "scope", label: "Applies to", choices: [["", "All"]].concat(CERT_APPLIES) }, { key: "family", label: "Family", load: "families" }] }
   ];

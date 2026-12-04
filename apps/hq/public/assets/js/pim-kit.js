@@ -314,7 +314,7 @@
     choose.classList.add("pim-media-choose");
     var thumb = el("span", "pim-thumb");
     function paint() {
-      name.textContent = value ? value.name || value.id : "No image chosen";
+      name.textContent = value ? value.name || value.id : "No " + (o.noun || "image") + " chosen";
       /* PIM-B: the image itself, through the API, as a blob: URL (NOPim.thumbs) */
       if (pim.thumbs) pim.thumbs.page.into(thumb, value);
       preview.classList.toggle("is-empty", !value);
@@ -359,7 +359,7 @@
       /* a media value keeps its key, so a key with no library row yet is not lost on a save */
       set: function (v) { value = v && (v.id || v.key) ? mediaValue(v) : null; paint(); },
       setReadOnly: function (b) { readOnly = !!b; paint(); },
-      validate: function () { return o.required && !value ? "Choose an image." : ""; }, focus: function () { choose.focus(); } };
+      validate: function () { return o.required && !value ? "Choose " + (o.noun === "image" || !o.noun ? "an image" : "a " + o.noun) + "." : ""; }, focus: function () { choose.focus(); } };
   }
 
   /* ---- repeatable-field editor ---- */

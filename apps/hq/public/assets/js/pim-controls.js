@@ -117,7 +117,7 @@
     if (f.type === "bool") return bool(f, cfg);
     if (f.type === "multi") return multi(f, cfg);
     if (f.type === "select") return f.options === "icons" ? iconSelect(f, cfg) : select(f, cfg, f.options);
-    if (f.type === "media") return kit.mediaPicker({ kind: f.mediaKind, label: f.label, required: f.required, search: function (q) { return pim.api.search("media", q, f.mediaKind ? { kind: f.mediaKind } : undefined); }, onChange: function () { if (cfg.onChange) cfg.onChange(); } });
+    if (f.type === "media") return kit.mediaPicker({ kind: f.mediaKind, noun: f.mediaNoun || ({ document: "document", video: "video", image: "image" }[f.mediaKind]), label: f.label, required: f.required, search: function (q) { return pim.api.search("media", q, f.mediaKind ? { kind: f.mediaKind } : undefined); }, onChange: function () { if (cfg.onChange) cfg.onChange(); } });
     if (f.type === "relation") return relation(f, cfg, true);
     if (f.type === "relationOne") return relation(f, cfg, false);
     if (f.type === "repeat") return repeat(f, cfg);

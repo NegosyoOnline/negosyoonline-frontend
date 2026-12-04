@@ -70,7 +70,7 @@ html[data-theme="dark"] .pic-pimg { background: #22332B; }
 .pic-pvar { color: var(--pic-muted); font-size: 15px; line-height: 1.35; }
 .pic-pdesc { margin: 4px 0 0; color: var(--pic-ink); font-size: 15px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .pic-pbody > :nth-last-child(2) { margin-bottom: 14px; }
-.pic-pbtn { align-self: stretch; flex: none; margin-top: auto; }
+.pic-pbtn { align-self: stretch; flex: none; margin-top: auto; padding: 0 10px; gap: 6px; font-size: 14px; white-space: nowrap; }
 .pic-pbtn .pic-arrow { width: 18px; height: 18px; stroke-width: 2.2; }
 a.pic-pcard:hover .pic-pbtn, a.pic-pcard:focus-visible .pic-pbtn { background: var(--pic-green); color: #fff; }
 a.pic-pcard:focus-visible { outline: 2px solid var(--pic-focus); outline-offset: 2px; }

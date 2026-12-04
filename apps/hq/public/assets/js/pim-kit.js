@@ -321,7 +321,8 @@
       clear.hidden = !value || readOnly; choose.hidden = readOnly;
       choose.textContent = value ? "Change" : "Choose from library";
     }
-    function done(v) { value = v ? { id: v.id, name: v.name || v.label || v.id } : null; paint(); if (o.onChange) o.onChange(clone(value)); }
+    function mediaValue(v) { var r = { id: v.id, name: v.name || v.label || v.id || v.key }; if (v.key) r.key = v.key; if (v.kind) r.kind = v.kind; return r; }
+    function done(v) { value = v ? mediaValue(v) : null; paint(); if (o.onChange) o.onChange(clone(value)); }
     function library(current) {
       var q = el("input", "input"), results = el("div", "pim-media-results"), token = 0;
       attrs(q, { type: "search", placeholder: "Search the media library", "aria-label": "Search the media library" });
@@ -347,7 +348,7 @@
       q.addEventListener("input", run); run(); q.focus();
     }
     choose.addEventListener("click", function () {
-      if (typeof pim.openMedia === "function") pim.openMedia(done, clone(value)); else library(value);
+      if (typeof pim.openMedia === "function") pim.openMedia(done, clone(value), o.kind); else library(value);
     });
     clear.addEventListener("click", function () { done(null); choose.focus(); });
     preview.appendChild(thumb); preview.appendChild(name);
@@ -355,7 +356,8 @@
     var actions = el("div", "pim-media-actions"); actions.appendChild(choose); actions.appendChild(clear); root.appendChild(actions);
     paint();
     return { el: root, input: choose, get: function () { return clone(value); },
-      set: function (v) { value = v && v.id ? { id: v.id, name: v.name || v.label || v.id } : null; paint(); },
+      /* a media value keeps its key, so a key with no library row yet is not lost on a save */
+      set: function (v) { value = v && (v.id || v.key) ? mediaValue(v) : null; paint(); },
       setReadOnly: function (b) { readOnly = !!b; paint(); },
       validate: function () { return o.required && !value ? "Choose an image." : ""; }, focus: function () { choose.focus(); } };
   }

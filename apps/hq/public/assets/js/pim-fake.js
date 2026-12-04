@@ -306,7 +306,7 @@
       if (method === "POST" && kind === "media") {
         if (body.kind !== "video") return refuse(400, "validation_error", "Send a file as a form upload, or a video as {kind: video, url}.", {});
         var vf = {};
-        if (!/^https:\/\/[^\s/?#]+[^\s]*$/i.test(String(body.url || ""))) vf.url = "The video address must be a secure (https) address.";
+        if (!/^https:\/\/iframe\.mediadelivery\.net\/embed\/\d+\/[0-9a-f-]+$/i.test(String(body.url || ""))) vf.url = "Use a Bunny Stream embed link: https://iframe.mediadelivery.net/embed/<library>/<video>.";
         if (!String(body.name || "").trim()) vf.name = "Required.";
         if (Object.keys(vf).length) return refuse(400, "validation_error", "Check the highlighted fields.", vf);
         var vm = { id: id("med"), key: "media/video/" + id("v"), name: String(body.name), alt: String(body.alt || ""), kind: "video", size: 0, url: String(body.url), sub: "video", meta: meta() };

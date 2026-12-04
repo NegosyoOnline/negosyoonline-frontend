@@ -153,12 +153,13 @@
   screens.families = {
     list: function (ctx) {
       var mount = ctx.mount, ids = [];
-      categoryChoices().then(function (cats) {
+      Promise.all([categoryChoices(), api.list("ingredients", {})]).then(function (got) {
+        var cats = got[0], ings = [["", "All ingredients"]].concat(got[1].ok ? got[1].data.rows.map(function (i) { return [String(i.id), i.name]; }) : []);
         var l = pim.lists.make({ title: "Families", sub: "A family holds what its packagings share. Its variants inherit it.", search: "Search families", newLabel: "New family", empty: "No families yet.",
           onNew: function () { ctx.go("/products/families/#new"); },
-          filters: [{ key: "category", label: "Category", choices: cats }, { key: "status", label: "Status", choices: STATUS_CHOICES }],
+          filters: [{ key: "category", label: "Category", choices: cats }, { key: "ingredient", label: "Ingredient", choices: ings }, { key: "status", label: "Status", choices: STATUS_CHOICES }],
           bulk: { label: "Assign shared items", run: function (sel) { ids = sel; pim.editor.bulkDialog({ ids: ids, onDone: function () { l.reload(); } }); } },
-          load: function (p) { return api.list("families", { q: p.q, category: p.category, status: p.status }); },
+          load: function (p) { return api.list("families", { q: p.q, category: p.category, ingredient: p.ingredient, status: p.status }); },
           columns: [
             { label: "Family", cell: function (r, td) { nameCell(td, r, r.slug); } },
             { label: "Category", cell: function (r, td) { td.textContent = r.category_name || "—"; } },

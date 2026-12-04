@@ -54,3 +54,61 @@ test("BE-2 field errors are named as the screens name them; new-variant never se
   await p.pim.api.newVariantFromFamily("3", { name: "x", slug: "s", sku: "SPHN01009" });
   assert.deepEqual(plain(sent.at(-1).body), { slug: "s", sku: "SPHN01009" });
 });
+
+/* ---- S v3 ---- */
+const BE3 = { id: 3, label: "F", status: "draft", slug: "f", name: "F", category: { id: 1, label: "Cat" }, category_id: 1, variant_count: 4,
+  certifications: [{ id: 5, label: "Cert" }], resources: [{ id: 6, label: "Res" }], faqs: [{ id: 8, label: "Q" }], distributor_items: [{ id: 9, label: "D" }],
+  content: { benefits: [{ title: "B", text: "t", icon: "leaf", enabled: true }], seo: { title: "S", description: "SD" }, primary_image: "pic/a.png",
+    talking_points: [{ text: "tp", enabled: true }], customer_questions: [{ question: "q?", response: "r", enabled: true }],
+    videos: [{ key: "video/x1", title: "V", description: "", poster_key: "", transcript: "", enabled: true }], usage: { steps: [{ title: "s", text: "t", image_key: "", video_key: "video/x1", enabled: true }] } } };
+
+test("S v3: a family reads benefits, SEO, talking points, customer questions, videos and its relations; counts come through", async () => {
+  const p = pimOpen({ fake: false, answers: () => [200, BE3] });
+  const rec = (await p.pim.api.get("family", "3")).data;
+  assert.equal(rec.benefits[0].title, "B");
+  assert.equal(rec.seo_title, "S"); assert.equal(rec.seo_description, "SD");
+  assert.equal(rec.talking_points[0].text, "tp");
+  assert.deepEqual(plain(rec.customer_questions), [{ question: "q?", answer: "r", enabled: true }]);
+  assert.equal(rec.videos[0].video.key, "video/x1");
+  assert.equal(rec.usage_steps[0].video.key, "video/x1");
+  assert.equal(rec.primary_image.key, "pic/a.png");
+  assert.deepEqual(plain(rec.certification_ids), [{ id: "5", label: "Cert" }]);
+  assert.deepEqual(plain(rec.faq_ids), [{ id: "8", label: "Q" }]);
+  assert.equal(rec.variant_count, 4);
+});
+
+test("S v3: a family writes content sections and its certification and resource links, never its FAQs or distributor items", async () => {
+  const sent = [];
+  const p = pimOpen({ fake: false, answers: (c) => { if (c.method !== "GET") sent.push(c); return [200, BE3]; } });
+  await p.pim.api.save("family", "3", { seo_title: "S2", seo_description: "", customer_questions: [{ question: "q?", answer: "a" }], certification_ids: [{ id: "5", label: "x" }], marketing_resource_ids: [{ id: "6", label: "y" }], faq_ids: [{ id: "8", label: "z" }], distributor_item_ids: [], primary_image: { id: "1", key: "pic/b.png", name: "b" } });
+  await settle();
+  const b = plain(sent[0].body);
+  assert.deepEqual(b.content.seo, { title: "S2", description: "" });
+  assert.deepEqual(b.content.customer_questions, [{ question: "q?", response: "a", enabled: true }]);
+  assert.equal(b.content.primary_image, "pic/b.png");
+  assert.deepEqual(b.certifications, [5]); assert.deepEqual(b.resources, [6]);
+  assert.equal("faqs" in b, false); assert.equal("distributor_items" in b, false);
+});
+
+test("S v3: a variant reads its family's links, sachets and servings; a research row reads and writes the full date", async () => {
+  const p = pimOpen({ fake: false, answers: (c) => [200, /families/.test(c.url) ? BE3 : { id: 2, family_id: 3, family: { id: 3, label: "F" }, product: { name: "P" }, label: "P", sachets: 10, servings: 30, category: { id: 1, label: "Cat" }, overrides: {}, fields: {}, inherited: {} }] });
+  const v = (await p.pim.api.get("variant", "2")).data;
+  assert.equal(v.sachets, 10); assert.equal(v.category_name, "Cat");
+  assert.deepEqual(plain(v.faq_ids), [{ id: "8", label: "Q" }]);
+  const sent = [];
+  const q = pimOpen({ fake: false, answers: (c) => { if (c.method !== "GET") sent.push(c); return [200, { id: 1, title: "T", published_on: "2024-05-06", doi_url: "https://doi.org/x", last_reviewed: "2026-12-04T01:02:03+00:00" }]; } });
+  const r = (await q.pim.api.rec.get("research", "1")).data;
+  assert.equal(r.published_on, "2024-05-06"); assert.equal(r.last_reviewed, "2026-12-04");
+  await q.pim.api.rec.save("research", "1", { published_on: "2024-05-07", population: "adults", doi_url: "x", last_reviewed: "y", sort_order: 2 });
+  await settle();
+  assert.deepEqual(plain(sent[0].body), { published_on: "2024-05-07", population: "adults", order: 2 });
+});
+
+test("a saved variant's SKU is disabled and says why", async () => {
+  const p = pimOpen();
+  const rec = (await p.pim.api.get("variant", "var_1")).data;
+  const ed = p.pim.editor.open({ scope: "variant", record: rec });
+  p.doc.body.appendChild(ed.el);
+  assert.equal(ed.slots.sku.control.input.disabled, true);
+  assert.match(ed.el.all((n) => n.classList.contains("pim-lock-note"))[0].textContent, /cannot be changed/);
+});

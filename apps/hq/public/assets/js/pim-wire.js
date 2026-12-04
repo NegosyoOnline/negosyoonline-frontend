@@ -62,6 +62,13 @@
     return row ? row.key : "";
   }
 
+  /* ---------------- video values (ruling BUNNY-ONLY-VIDEO, Coach Ed 2026-11-21) ----------------
+     Every video is a Bunny Stream video; there is no YouTube, Vimeo or free address. Until BE-3's validation names what a video
+     value is on the wire (a media row key today), the one pair below is the only code that turns a video value of the screens into it
+     and back. vIn(wire) -> the screens' media value; vOut(screens' value) -> wire. */
+  function vIn(wire) { return fromKey(wire); }
+  function vOut(value) { return toKey(value); }
+
   /* ---------------- variants by slug (a family's "related" is a list of slugs) ---------------- */
   var variants = null;
   function loadVariants() {
@@ -85,8 +92,7 @@
     about: { keys: ["overview", "supporting_image"],
       to: function (v) { v = v || {}; return { overview: arr(v.blocks), supporting_image: fromKey(v.image_key) }; },
       from: function (o) { var out = { blocks: arr(o.overview) }; out.image_key = toKey(o.supporting_image); return out; } },
-    /* the dev samples hold a highlight as a bare text; the staff validator writes {text, icon, enabled} */
-    highlights: { keys: ["highlights"], to: function (v) { return { highlights: arr(v).map(function (h) { return typeof h === "string" ? { text: h, icon: "", enabled: true } : h; }) }; }, from: function (o) { return arr(o.highlights).map(function (r) { return { text: r.text, icon: r.icon || "", enabled: r.enabled !== false }; }); } },
+    highlights: { keys: ["highlights"], to: function (v) { return { highlights: arr(v) }; }, from: function (o) { return arr(o.highlights).map(function (r) { return { text: r.text, icon: r.icon || "", enabled: r.enabled !== false }; }); } },
     quick_facts: { keys: ["quick_facts"], to: function (v) { return { quick_facts: arr(v) }; }, from: function (o) { return arr(o.quick_facts).map(function (r) { return { label: r.label, value: r.value, icon: r.icon || "", enabled: r.enabled !== false }; }); } },
     nutrition: { keys: ["nutrition_serving", "nutrition_servings", "nutrition_rows", "nutrition_image"],
       to: function (v) { v = v || {}; return { nutrition_serving: v.serving_size || "", nutrition_servings: v.servings || "", nutrition_rows: arr(v.rows), nutrition_image: fromKey(v.label_image_key) }; },
@@ -99,11 +105,11 @@
     usage: { keys: ["usage_steps", "usage_recommended", "usage_storage", "precautions"],
       to: function (v) {
         v = v || {};
-        return { usage_steps: arr(v.steps).map(function (s) { return { title: s.title || "", text: s.text || "", image: fromKey(s.image_key), enabled: s.enabled !== false }; }),
+        return { usage_steps: arr(v.steps).map(function (s) { return { title: s.title || "", text: s.text || "", image: fromKey(s.image_key), video: vIn(s.video_key), enabled: s.enabled !== false }; }),
           usage_recommended: v.recommended || "", usage_storage: v.storage || "", precautions: texts(v.precautions) };
       },
       from: function (o) {
-        return { steps: arr(o.usage_steps).map(function (s) { return { title: s.title || "", text: s.text || "", image_key: toKey(s.image), enabled: s.enabled !== false }; }),
+        return { steps: arr(o.usage_steps).map(function (s) { var r = { title: s.title || "", text: s.text || "", image_key: toKey(s.image), enabled: s.enabled !== false }; if (s.video) r.video_key = vOut(s.video); return r; }),
           recommended: o.usage_recommended || "", storage: o.usage_storage || "", precautions: untext(o.precautions) };
       } },
     quality: { keys: ["quality"], to: function (v) { return { quality: arr((v || {}).blocks) }; }, from: function (o) { return { blocks: arr(o.quality) }; } },
@@ -113,8 +119,21 @@
       to: function (v) { return { related_ids: arr(v).map(function (slug) { var r = variants && variants.bySlug[slug]; return { id: r ? String(r.id) : "", label: r ? r.label : slug, slug: slug }; }) }; },
       from: function (o) { return arr(o.related_ids).map(function (r) { var x = variants && variants.byId[String(r.id)]; return x ? x.slug : r.slug || ""; }).filter(Boolean); } },
     gallery: { keys: ["gallery"],
-      to: function (v) { return { gallery: arr(v).map(function (g) { return { image: fromKey(g.key), alt: g.alt || "", kind: g.kind || "photo" }; }) }; },
-      from: function (o) { return arr(o.gallery).map(function (g, i) { return { key: toKey(g.image), alt: g.alt || "", kind: g.kind || (i === 0 ? "primary" : "photo") }; }).filter(function (g) { return g.key; }); } }
+      to: function (v) { return { gallery: arr(v).map(function (g) { return { image: fromKey(g.key), alt: g.alt || "", kind: g.kind === "video" ? "video" : "photo" }; }) }; },
+      from: function (o) { return arr(o.gallery).map(function (g) { return { key: toKey(g.image), alt: g.alt || "", kind: g.kind === "video" || (g.image && g.image.kind === "video") ? "video" : "photo" }; }).filter(function (g) { return g.key; }); } },
+    benefits: { keys: ["benefits"], to: function (v) { return { benefits: arr(v) }; },
+      from: function (o) { return arr(o.benefits).map(function (b) { return { title: b.title, text: b.text || "", icon: b.icon || "", enabled: b.enabled !== false }; }); } },
+    videos: { keys: ["videos"],
+      to: function (v) { return { videos: arr(v).map(function (x) { return { video: vIn(x.key), title: x.title || "", description: x.description || "", poster: fromKey(x.poster_key), transcript: x.transcript || "", enabled: x.enabled !== false }; }) }; },
+      from: function (o) { return arr(o.videos).map(function (x) { return { key: vOut(x.video), title: x.title || "", description: x.description || "", poster_key: toKey(x.poster), transcript: x.transcript || "", enabled: x.enabled !== false }; }).filter(function (x) { return x.key; }); } },
+    featured_video: { keys: ["featured_video"], to: function (v) { return { featured_video: vIn(v) }; }, from: function (o) { return vOut(o.featured_video); } },
+    primary_image: { keys: ["primary_image"], to: function (v) { return { primary_image: fromKey(v) }; }, from: function (o) { return toKey(o.primary_image); } },
+    seo: { keys: ["seo_title", "seo_description"], to: function (v) { v = v || {}; return { seo_title: v.title || "", seo_description: v.description || "" }; },
+      from: function (o) { return { title: o.seo_title || "", description: o.seo_description || "" }; } },
+    talking_points: { keys: ["talking_points"], to: function (v) { return { talking_points: arr(v) }; }, from: function (o) { return arr(o.talking_points).map(function (p) { return { text: p.text, enabled: p.enabled !== false }; }); } },
+    customer_questions: { keys: ["customer_questions"],
+      to: function (v) { return { customer_questions: arr(v).map(function (q) { return { question: q.question || "", answer: q.response || "", enabled: q.enabled !== false }; }) }; },
+      from: function (o) { return arr(o.customer_questions).map(function (q) { return { question: q.question, response: q.answer || "", enabled: q.enabled !== false }; }); } }
   };
   var CONTENT_KEYS = Object.keys(SECTIONS).filter(function (k) { return !SECTIONS[k].top && k !== "gallery"; });
   /* the sections a variant may only hide, and the screens' key for them */
@@ -140,13 +159,13 @@
   /* Per kind: the keys that are the same in both shapes, the renamed ones (screens -> BE-2), media keys, lists of texts, relations (a list
      of {id,label}), one-record relations ({id,label} + id) and anything that needs code. */
   var KINDS = {
-    categories: { same: ["slug", "name", "icon", "description", "order"], media: { banner: "banner_key" } },
-    families: { same: ["slug", "name", "tagline", "short_description", "order"], rel: { ingredient_ids: "ingredients" }, rel1: { category_id: "category" } },
-    variants: { same: ["slug", "variant_label", "packaging", "order_url", "featured", "is_new", "sku"], renamed: { display_order: "order" }, rel1: { family_id: "family" } },
-    ingredients: { same: ["slug", "name", "role"], renamed: { short_description: "short", description: "detail_blocks" }, media: { image: "image_key" }, texts: { precautions: "precautions" } },
-    topics: { same: ["slug", "name", "icon", "short_description", "intro", "why_it_matters"], renamed: { sort_order: "order" }, media: { image: "image_key" }, texts: { precautions: "general_precautions" }, rel: { related_topic_ids: "related_topics" } },
-    research: { same: ["title", "authors", "year", "journal", "doi", "pubmed_id", "url", "study_type", "subject", "summary", "findings", "limitations"], renamed: { evidence_scope: "scope" },
-      media: { document: "document_key" }, rel: { ingredient_ids: "ingredients", topic_ids: "topics" } },
+    categories: { same: ["slug", "name", "icon", "description", "order", "family_count"], media: { banner: "banner_key" } },
+    families: { same: ["slug", "name", "tagline", "short_description", "order", "variant_count"], rel: { ingredient_ids: "ingredients", certification_ids: "certifications", marketing_resource_ids: "resources", faq_ids: "faqs", distributor_item_ids: "distributor_items" }, relWrite: ["ingredient_ids", "certification_ids", "marketing_resource_ids"], rel1: { category_id: "category" } },
+    variants: { same: ["slug", "variant_label", "packaging", "order_url", "featured", "is_new", "sku", "sachets", "servings"], renamed: { display_order: "order" }, rel1: { family_id: "family" } },
+    ingredients: { same: ["slug", "name", "role"], renamed: { short_description: "short", description: "detail_blocks", sort_order: "order" }, media: { image: "image_key" }, texts: { precautions: "precautions" } },
+    topics: { same: ["slug", "name", "icon", "short_description", "intro", "why_it_matters", "nutritional_concepts"], renamed: { sort_order: "order" }, media: { image: "image_key" }, texts: { precautions: "general_precautions" }, rel: { related_topic_ids: "related_topics", reference_ids: "reference_ids" } },
+    research: { same: ["title", "authors", "year", "published_on", "population", "formulation_studied", "doi_url", "pubmed_url", "reviewer", "last_reviewed", "journal", "doi", "pubmed_id", "url", "study_type", "subject", "summary", "findings", "limitations"], renamed: { evidence_scope: "scope", sort_order: "order" },
+      media: { document: "document_key" }, rel: { ingredient_ids: "ingredients", topic_ids: "topics", family_ids: "families" }, relWrite: ["ingredient_ids", "topic_ids"] },
     faqs: { same: ["question", "category"], renamed: { answer: "answer_blocks", sort_order: "order" }, rel1: { family_id: "family" } },
     "distributor-items": { same: ["kind"], renamed: { sort_order: "order" }, rel1: { family_id: "family" } },
     "marketing-resources": { same: ["title", "type", "description", "copy_text", "member_visible", "size_bytes"], renamed: { sort_order: "order" }, media: { file: "file_key", thumb: "thumb_key", preview: "preview_key" }, rel: { family_ids: "families" } },
@@ -177,11 +196,12 @@
     });
     /* a library form draws a one-record relation from {id, label} */
     if ((seg === "faqs" || seg === "distributor-items") && isObj(r.family)) o.family_id = ref(r.family);
-    if (seg === "variants") { o.family_name = r.family && r.family.label; o.product_name = o.name; o.product = r.product; }
+    if (seg === "variants") { o.category_name = r.category_name || (r.category && r.category.label) || ""; o.family_name = r.family && r.family.label; o.product_name = o.name; o.product = r.product; }
     if (seg === "families") { o.category_name = r.category && r.category.label; if (has(r, "keywords")) o.keywords = arr(r.keywords).join(", "); }
     if (seg === "product-topics" || seg === "product-research") { o.product_name = r.family && r.family.label; }
     (spec.rows || []).forEach(function (k) { if (has(r, k)) o[k] = arr(r[k]); });
     if (seg === "distributor-items" && full) dataIn(o, r);
+    if (seg === "research" && r.last_reviewed) o.last_reviewed = String(r.last_reviewed).slice(0, 10);
     if (seg === "marketing-resources") { o.file_restricted = !!r.file_restricted; o.preview_restricted = !!r.preview_restricted; }
     if (seg === "families" && r.content) { Object.keys(r.content).forEach(function (be) { if (SECTIONS[be]) sectionToFe(be, r.content[be], o); }); o.content = undefined; delete o.content; }
     if (seg === "variants" && full) variantIn(o, r);
@@ -237,8 +257,16 @@
     var need = NEEDS_MEDIA[p.seg] ? loadMedia(false) : Promise.resolve(null);
     var more = p.seg === "families" || p.seg === "variants" ? loadVariants() : Promise.resolve(null);
     return Promise.all([need, more]).then(function () {
-      /* a key the cache does not know may be new: read the list once more */
-      return rowIn(p.seg, data, true);
+      var row = rowIn(p.seg, data, true);
+      if (p.seg !== "variants" || !data.family_id) return row;
+      /* a variant shows what its family holds (certifications, resources, FAQs, distributor items): read-only here */
+      return H.call("GET", "pim/families/" + encodeURIComponent(String(data.family_id)) + "/").then(function (res) {
+        if (res.ok) {
+          var f = res.data;
+          row.certification_ids = refs(f.certifications); row.marketing_resource_ids = refs(f.resources); row.faq_ids = refs(f.faqs); row.distributor_item_ids = refs(f.distributor_items);
+        }
+        return row;
+      });
     });
   }
 
@@ -250,14 +278,16 @@
     return SECTIONS[be].from(merged);
   }
 
+  /* read-only on the wire: answered, never sent back */
+  var READ_ONLY = ["doi_url", "pubmed_url", "reviewer", "last_reviewed", "variant_count", "family_count"];
   function writeBody(seg, body, creating) {
     var spec = KINDS[seg] || {}, out = {};
     var skip = { id: 1, name: seg === "variants", meta: 1, status: 1 };
-    copy(body, (spec.same || []).filter(function (k) { return !(skip[k]); }), out);
+    copy(body, (spec.same || []).filter(function (k) { return !(skip[k]) && READ_ONLY.indexOf(k) < 0; }), out);
     Object.keys(spec.renamed || {}).forEach(function (fe) { if (has(body, fe)) out[spec.renamed[fe]] = body[fe]; });
     Object.keys(spec.media || {}).forEach(function (fe) { if (has(body, fe)) out[spec.media[fe]] = toKey(body[fe]); });
     Object.keys(spec.texts || {}).forEach(function (fe) { if (has(body, fe)) out[spec.texts[fe]] = TEXT_ROWS[seg] ? arr(body[fe]) : untext(body[fe]); });
-    Object.keys(spec.rel || {}).forEach(function (fe) { if (has(body, fe)) out[spec.rel[fe]] = nums(body[fe]); });
+    Object.keys(spec.rel || {}).forEach(function (fe) { if (has(body, fe) && (!spec.relWrite || spec.relWrite.indexOf(fe) >= 0)) out[spec.rel[fe]] = nums(body[fe]); });
     Object.keys(spec.rel1 || {}).forEach(function (fe) {
       if (!has(body, fe)) return;
       var be = spec.rel1[fe], v = body[fe];

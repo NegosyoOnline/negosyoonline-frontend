@@ -6,9 +6,8 @@ import { pimOpen, plain } from "./pim-page.mjs";
 test("the seven libraries are there (the media library and the product links have their own screens), each with a screen", () => {
   const { pim } = pimOpen();
   assert.deepEqual(plain(pim.libs.LIBS.map((l) => l.key)), ["ingredients", "topics", "research", "faqs", "distributor", "marketing", "certifications"]);
-  for (const l of pim.libs.LIBS) { assert.ok(pim.screens["lib_" + l.key], l.key); assert.ok(l.status, l.key); }
-  /* BE-2 has no display order on ingredients and studies */
-  assert.deepEqual(plain(pim.libs.LIBS.filter((l) => !l.order).map((l) => l.key)), ["ingredients", "research"]);
+  for (const l of pim.libs.LIBS) { assert.ok(pim.screens["lib_" + l.key], l.key); assert.ok(l.status && l.order, l.key); }
+
   assert.ok(pim.screens.lib_media);
   assert.ok(pim.screens.lib_links);
 });
@@ -24,8 +23,8 @@ test("section 14 and 15 lists: eight study types, six evidence scopes, seven FAQ
 test("section 23 research fields, section 22 topic fields and section 13 certification fields exist; long text is blocks", () => {
   const { pim } = pimOpen();
   const keys = (k) => pim.libs.BY_KEY[k].fields.map((f) => f.key);
-  for (const k of ["title", "authors", "year", "journal", "doi", "pubmed_id", "url", "study_type", "subject", "summary", "findings", "limitations", "evidence_scope", "ingredient_ids", "topic_ids", "document"]) assert.ok(keys("research").includes(k), k);
-  for (const k of ["name", "slug", "icon", "image", "short_description", "intro", "why_it_matters", "precautions", "related_topic_ids", "sort_order"]) assert.ok(keys("topics").includes(k), k);
+  for (const k of ["title", "authors", "published_on", "journal", "doi", "doi_url", "pubmed_id", "pubmed_url", "url", "study_type", "subject", "population", "formulation_studied", "summary", "findings", "limitations", "evidence_scope", "ingredient_ids", "topic_ids", "document", "last_reviewed", "sort_order"]) assert.ok(keys("research").includes(k), k);
+  for (const k of ["name", "slug", "icon", "image", "short_description", "intro", "why_it_matters", "nutritional_concepts", "reference_ids", "precautions", "related_topic_ids", "sort_order"]) assert.ok(keys("topics").includes(k), k);
   for (const k of ["name", "logo", "issuer", "certificate_number", "issued_on", "expires_on", "verify_url", "document", "applies_to", "family_ids"]) assert.ok(keys("certifications").includes(k), k);
   assert.equal(pim.libs.BY_KEY.ingredients.byKey.description.type, "blocks");
   assert.equal(pim.libs.BY_KEY.faqs.byKey.answer.type, "blocks");
@@ -45,9 +44,9 @@ test("the product-topic link has every section 22 relationship field; the resear
 
 test("every address field is an https-only url control", () => {
   const { pim } = pimOpen();
-  assert.deepEqual(plain(pim.libs.urlKeys(pim.libs.BY_KEY.research)), ["url"]);
+  assert.deepEqual(plain(pim.libs.urlKeys(pim.libs.BY_KEY.research)), ["doi_url", "pubmed_url", "url"]);
   assert.deepEqual(plain(pim.libs.urlKeys(pim.libs.BY_KEY.certifications)), ["verify_url"]);
-  const c = pim.controls.make(pim.libs.BY_KEY.research.byKey.url, {});
+  const c = pim.controls.make(pim.libs.BY_KEY.research.byKey.pubmed_url, {});
   c.set("http://example.test/x"); assert.match(c.validate(), /https/);
   c.set("https://example.test/x"); assert.equal(c.validate(), "");
   c.set("javascript:alert(1)"); assert.match(c.validate(), /https/);

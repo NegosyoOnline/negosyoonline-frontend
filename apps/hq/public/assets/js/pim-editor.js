@@ -72,6 +72,8 @@
     function plain(f, slot) {
       var control = pim.controls.make(f, { onChange: touched });
       slot.control = control;
+      /* shown from the family (or the library) and edited elsewhere */
+      if (f.ro && f.ro.indexOf(scope) >= 0) control.setReadOnly(true);
       slot.row = kit.fieldRow(f.label, control, { help: f.help, required: f.required });
       return slot.row.el;
     }
@@ -153,7 +155,11 @@
     /* a saved variant stays in its family */
     if (scope === "variant" && !isNew && slots.family_id) slots.family_id.control.setReadOnly(true);
     /* BE-2: the SKU links the catalog product and cannot change (409 sku_locked) */
-    if (scope === "variant" && !isNew && slots.sku) slots.sku.control.setReadOnly(true);
+    if (scope === "variant" && !isNew && slots.sku) {
+      slots.sku.control.setReadOnly(true);
+      slots.sku.row.el.classList.add("pim-locked");
+      slots.sku.row.el.appendChild(el("p", "hint pim-lock-note", "Locked: the SKU links this variant to its catalog product and cannot be changed."));
+    }
 
     /* the slug follows the name until the person edits the slug */
     if (isNew && slots.name && slots.slug) {

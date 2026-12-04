@@ -23,7 +23,7 @@ test("a library list draws its rows with the status chip, a search, a status fil
   assert.equal(rows.length, 3);
   assert.match(rows[0].children[0].textContent, /Barley grass powder/);
   assert.equal(klass(rows[0], "chip")[0].textContent, "Published");
-  assert.equal(klass(s.mount, "fin-combo").length, 1, "the status filter");
+  assert.equal(klass(s.mount, "fin-combo").length, 2, "the status and the family filter");
   search(s.mount).value = "stevia";
   klass(s.mount, "pim-filters")[0].fire("submit");
   await settle();

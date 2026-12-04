@@ -42,19 +42,30 @@
     t("display_order", "Display order", "basic", { type: "number", where: "variant" }),
     t("featured", "Featured", "basic", { type: "bool", where: "variant" }),
     t("is_new", "Marked as new", "basic", { type: "bool", where: "variant" }),
+    t("sachets", "Sachets", "basic", { type: "number", where: "variant", help: "Sachets in the pack, 0 to 1000." }),
+    t("servings", "Servings", "basic", { type: "number", where: "variant", help: "Servings in the pack, 0 to 1000." }),
     /* 2. Product Media (21.2) */
-    t("gallery", "Gallery", "media", { type: "repeat", where: "variant", inherit: true, max: 12, itemLabel: "Image",
-      item: [t("image", "Image", "media", { type: "media" }), t("alt", "Alt text", "media", { required: true, max: 120 })],
-      help: "Drag to reorder, or use the arrows. Every image needs alt text." }),
+    inh("primary_image", "Primary image", "media", "media", { mediaKind: "image", help: "The first image members see, and the one on the product card. It is put first in the gallery." }),
+    t("gallery", "Gallery", "media", { type: "repeat", where: "variant", inherit: true, max: 12, itemLabel: "Item",
+      item: [t("image", "Image or video", "media", { type: "media" }), t("alt", "Alt text", "media", { required: true, max: 120 }),
+        t("kind", "Type", "media", { type: "select", options: [["photo", "Photo"], ["video", "Video"]] })],
+      help: "Drag to reorder, or use the arrows. Every image needs alt text. A video item uses a Bunny Stream video." }),
+    inh("videos", "Education videos", "media", "repeat", { max: 10, itemLabel: "Video",
+      item: [t("video", "Video", "media", { type: "media", mediaKind: "video", required: true }), t("title", "Title", "media", { required: true, max: 120 }), t("description", "Description", "media", { type: "textarea", max: 500 }),
+        t("poster", "Poster image", "media", { type: "media", mediaKind: "image" }), t("transcript", "Transcript", "media", { type: "textarea", max: 5000 })],
+      help: "Pick a video from the media library. Add one there with its Bunny Stream embed link." }),
     /* 3. Overview & Highlights (21.3) */
     inh("overview", "Overview", "overview", "blocks", { bundle: "about", help: "Long text as paragraphs, headings and lists. Plain text only." }),
     inh("highlights", "Highlights", "overview", "repeat", { max: 5, itemLabel: "Highlight",
       item: [t("text", "Highlight", "overview", { required: true, max: 120 }), t("icon", "Icon", "overview", { type: "select", options: "icons" })] }),
     inh("supporting_image", "Supporting image", "overview", "media", { bundle: "about" }),
+    inh("featured_video", "Featured video", "overview", "media", { mediaKind: "video", help: "Pick a video from the media library (added there with its Bunny Stream embed link)." }),
     inh("quick_facts", "Product at a glance", "overview", "repeat", { max: 8, itemLabel: "Quick fact",
       item: [t("label", "Label", "overview", { required: true, max: 40 }), t("value", "Value", "overview", { required: true, max: 80 }), t("icon", "Icon", "overview", { type: "select", options: "icons" })] }),
     /* 4. Health & Wellness (21.4): the topic lives in the Health & Wellness Library and its reviewed link to a family on the Product links page (contract S v2: family level only) */
-    inh("health_intro", "Health section introduction", "health", "textarea", { max: 600 }),
+    inh("health_intro", "Health section introduction", "health", "textarea", { max: 2000 }),
+    inh("benefits", "Benefits", "health", "repeat", { max: 12, itemLabel: "Benefit",
+      item: [t("title", "Title", "health", { required: true, max: 120 }), t("text", "Text", "health", { type: "textarea", max: 500 }), t("icon", "Icon", "health", { type: "select", options: "icons" })] }),
     /* 5. Ingredients & Nutrition */
     t("ingredient_ids", "Ingredients", "ingredients", { type: "relation", kind: "ingredients", where: "family", help: "A variant can hide this whole section on the Publishing tab." }),
     inh("full_list", "Complete ingredient list", "ingredients", "textarea", { max: 1200 }),
@@ -66,19 +77,28 @@
     inh("dietary", "Dietary notes", "ingredients", "repeat", { max: 8, itemLabel: "Note", item: [t("text", "Note", "ingredients", { required: true, max: 80 })] }),
     /* 6. Usage & Precautions */
     inh("usage_steps", "Usage steps", "usage", "repeat", { bundle: "usage", max: 10, itemLabel: "Step",
-      item: [t("title", "Title", "usage", { max: 120 }), t("text", "Instruction", "usage", { type: "textarea", required: true, max: 1000 }), t("image", "Step image", "usage", { type: "media" })] }),
+      item: [t("title", "Title", "usage", { max: 120 }), t("text", "Instruction", "usage", { type: "textarea", required: true, max: 1000 }), t("image", "Step image", "usage", { type: "media" }), t("video", "Step video", "usage", { type: "media", mediaKind: "video" })] }),
     inh("usage_recommended", "Recommended use", "usage", "textarea", { bundle: "usage", max: 400 }),
     inh("usage_storage", "Storage", "usage", "textarea", { bundle: "usage", max: 400 }),
     inh("precautions", "Precautions", "usage", "repeat", { bundle: "usage", max: 10, itemLabel: "Precaution", item: [t("text", "Precaution", "usage", { type: "textarea", required: true, max: 400 })] }),
     /* 7. Quality & Certifications */
     inh("quality", "Quality", "quality", "blocks"),
+    t("certification_ids", "Certifications", "quality", { type: "relation", kind: "certifications", ro: ["variant"], help: "Set on the family. A variant can hide the section on its Publishing tab." }),
     /* 8. Science & Research: the study itself is a shared publication; the links to a family are on the Product links page */
     inh("research_summary", "Research summary", "research", "textarea", { max: 600 }),
-    /* 9. FAQs */
+    /* 9. FAQs: BE-2 holds a FAQ on one family; it is written on the FAQ's own page (or with Assign to products) */
+    t("faq_ids", "FAQs", "faqs", { type: "relation", kind: "faqs", ro: ["family", "variant"], help: "What this family shows. Add or edit a FAQ in the FAQs library (it names its family), or use Assign to products." }),
     /* 10. Distributor's Corner */
+    t("distributor_item_ids", "Questions, guides and claims", "distributor", { type: "relation", kind: "distributor", ro: ["family", "variant"], help: "What this family holds. Add or edit an item in the Distributor education library (it names its family)." }),
+    t("marketing_resource_ids", "Marketing resources", "distributor", { type: "relation", kind: "marketing", ro: ["variant"], help: "Set on the family." }),
+    inh("customer_questions", "Customer questions", "distributor", "repeat", { max: 30, itemLabel: "Question",
+      item: [t("question", "Question", "distributor", { required: true, max: 300 }), t("answer", "Approved answer", "distributor", { type: "textarea", required: true, max: 2000 })] }),
+    inh("talking_points", "Talking points", "distributor", "repeat", { max: 30, itemLabel: "Point", item: [t("text", "Point", "distributor", { type: "textarea", required: true, max: 500 })] }),
     /* 11. Related Products */
     inh("related_ids", "Related products", "related", "relation", { kind: "variants" }),
     /* 12. Publishing & SEO (status itself is the editorial bar above every tab) */
+    inh("seo_title", "SEO title", "publishing", "text", { bundle: "seo", max: 70 }),
+    inh("seo_description", "SEO description", "publishing", "textarea", { bundle: "seo", max: 200 }),
     t("hidden_sections", "Sections hidden on this variant", "publishing", { type: "multi", where: "variant", options: [["ingredients", "Ingredients"], ["certifications", "Certifications"], ["health", "Health and wellness"], ["faqs", "FAQs"], ["research", "Science and research"]], help: "A variant can only hide these sections; what they hold is set on the family and by the library links." }),
     t("keywords", "Search keywords", "publishing", { where: "family", max: 200, help: "Words members may search for, separated by commas." })
   ];

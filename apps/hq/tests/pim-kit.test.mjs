@@ -267,7 +267,7 @@ test("the media slot picks from the library dialog, or from a page's own uploade
   const opt = klass(p.doc.body, "pim-media-opt");
   assert.equal(opt.length, 5);
   opt[0].click();
-  assert.deepEqual(plain(m.get()), { id: "med_1", name: "Sample canister photo (DEV SAMPLE)" });
+  assert.deepEqual(plain(m.get()), { id: "med_1", key: "media/med_1/sample-canister-photo-dev-sample-", kind: "image", name: "Sample canister photo (DEV SAMPLE)" });
   assert.equal(one(m.el, "pim-media-name").textContent, "Sample canister photo (DEV SAMPLE)");
   p.pim.openMedia = (done) => done({ id: "up_1", name: "Uploaded" });
   one(m.el, "pim-media-choose").click();

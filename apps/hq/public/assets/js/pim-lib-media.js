@@ -3,13 +3,14 @@
    NOPim.openMedia(done, current), the hook PIM-A's media slot (kit.mediaPicker) calls: a dialog that searches the library, picks a
    file, or uploads a new one and picks that. The library holds only the file's name, type, size and alt text on this page: a
    private file's address is never shown or fetched here. Every value is set as text. Contract S v2: an image or PDF is uploaded as a form
-   (file, name, alt, restricted); a video is a URL row {kind: "video", url (https), name, alt}; no video file upload. A thumbnail is fetched
+   (file, name, alt, restricted); a video is a Bunny Stream embed-link row {kind: "video", url (iframe.mediadelivery.net/embed/...), name, alt}; no video file upload. A thumbnail is fetched
    through the API and shown as a blob: URL (pim-lib-thumbs.js), because the CSP allows no other image origin. */
 (function () {
   var F = window.NOFin, pim = window.NOPim, kit = pim.kit, api = pim.api, libs = pim.libs, el = F.el;
   var screens = pim.screens = pim.screens || {};
   var KIND_CHOICES = [["", "All types"]].concat(libs.MEDIA_KINDS);
-  var VIDEO_HINT = "A link to a video that is already online (https). A video file cannot be uploaded here.";
+  var BUNNY_PREFIX = "https://iframe.mediadelivery.net/embed/";
+  var VIDEO_HINT = "Paste the Bunny Stream embed link of the video (iframe.mediadelivery.net/embed/…). A video file cannot be uploaded here.";
   var ACCEPT = "image/*,application/pdf";
 
   function sizeWords(n) {
@@ -28,7 +29,7 @@
     fileInput.setAttribute("type", "file"); fileInput.setAttribute("accept", ACCEPT); fileInput.setAttribute("id", kit.nextId("pim-file"));
     dlg = kit.dialog({ title: "Upload to the media library", build: function (body, foot, d) {
       var lab = el("label", "", "File *"), fld = el("div", "field pim-field");
-      lab.setAttribute("for", fileInput.id); fld.appendChild(lab); fld.appendChild(el("p", "hint", "An image or a PDF. For a video, use Add a video link.")); fld.appendChild(fileInput); fld.appendChild(fileErr); body.appendChild(fld);
+      lab.setAttribute("for", fileInput.id); fld.appendChild(lab); fld.appendChild(el("p", "hint", "An image or a PDF. For a video, use Add a Bunny video.")); fld.appendChild(fileInput); fld.appendChild(fileErr); body.appendChild(fld);
       nameCtl = pim.controls.make({ key: "name", label: "Name", type: "text", max: 160 }, {});
       altCtl = pim.controls.make({ key: "alt", label: "Alt text", type: "text", max: 160 }, {});
       nameRow = kit.fieldRow("Name", nameCtl, { help: "Leave empty to use the file's name." });
@@ -65,10 +66,10 @@
 
   /* A dialog to add a video as a link: {kind: "video", url, name, alt}. done(record) after it is saved. */
   function videoDialog(done) {
-    return kit.dialog({ title: "Add a video link", build: function (body, foot, d) {
+    return kit.dialog({ title: "Add a Bunny video", build: function (body, foot, d) {
       var errAll = el("p", "field-err");
       errAll.hidden = true; errAll.setAttribute("role", "alert");
-      var form = pim.libForm.make({ fields: [{ key: "url", label: "Video address", type: "url", required: true, max: 400, help: VIDEO_HINT },
+      var form = pim.libForm.make({ fields: [{ key: "url", label: "Bunny Stream embed link", type: "url", required: true, max: 400, help: VIDEO_HINT },
         { key: "name", label: "Name", type: "text", required: true, max: 160 }, { key: "alt", label: "Description", type: "text", max: 160, help: "Describes the video for a person who cannot see it." }], rec: {} });
       body.appendChild(el("p", "dash-copy", VIDEO_HINT));
       ["url", "name", "alt"].forEach(function (k) { body.appendChild(form.rows[k].el); });
@@ -79,6 +80,8 @@
       go.addEventListener("click", function () {
         errAll.hidden = true;
         if (form.validate()) return;
+        /* BUNNY-ONLY-VIDEO (Coach Ed, 2026-11-21): only a Bunny Stream embed link; the API checks it too and names `url` */
+        if (form.values().url.indexOf(BUNNY_PREFIX) !== 0) { form.errors({ url: "Use a Bunny Stream embed link: " + BUNNY_PREFIX + "…" }); return; }
         go.disabled = true;
         api.rec.addVideo(form.values()).then(function (res) {
           go.disabled = false;
@@ -134,7 +137,7 @@
           { label: "Size", cell: function (r, td) { td.textContent = sizeWords(r.size); } },
           { label: "", cell: function (r, td) { td.appendChild(pim.lists.openButton(r.name || r.id, function () { editDialog(r, function () { l.reload(); kit.announce("Saved"); }); })); } }
         ] });
-      var vb = el("button", "no-btn no-btn-ghost", "Add a video link"); vb.setAttribute("type", "button");
+      var vb = el("button", "no-btn no-btn-ghost", "Add a Bunny video"); vb.setAttribute("type", "button");
       vb.addEventListener("click", function () { videoDialog(function () { l.reload(); kit.announce("Video added"); }); });
       l.el.children[0].children[1].insertBefore(vb, l.el.children[0].children[1].firstChild);
       ctx.mount.appendChild(l.el); l.reload();
@@ -143,12 +146,12 @@
   };
 
   /* The hook of PIM-A's media slot: search the library, pick, or upload and pick. done({id, name}). */
-  pim.openMedia = function (done, current) {
+  pim.openMedia = function (done, current, kind) {
     var q = el("input", "input"), results = el("div", "pim-media-results"), token = 0, d, scope = pim.thumbs.make();
     q.setAttribute("type", "search"); q.setAttribute("placeholder", "Search the media library"); q.setAttribute("aria-label", "Search the media library");
     function run() {
       var mine = ++token;
-      mediaSearch(q.value.trim()).then(function (res) {
+      (kind ? api.list("media", { q: q.value.trim(), kind: kind }) : mediaSearch(q.value.trim())).then(function (res) {
         if (mine !== token) return;
         scope.release(); results.textContent = "";
         if (!res.ok) { results.appendChild(el("p", "field-err", "The library could not be loaded.")); return; }
@@ -158,7 +161,7 @@
           var tb = el("span", "pim-thumb"); b.appendChild(tb); scope.into(tb, r);
           b.appendChild(el("strong", "", r.name || r.id));
           b.appendChild(el("span", "small", (libs.wordsOf(libs.MEDIA_KINDS, r.kind) || "File") + (isImage(r) && !r.alt ? ", alt text missing" : "")));
-          b.addEventListener("click", function () { d.close(true); done({ id: r.id, name: r.name || r.id }); });
+          b.addEventListener("click", function () { d.close(true); done({ id: r.id, key: r.key, kind: r.kind, name: r.name || r.id }); });
           results.appendChild(b);
         });
         if (!results.children.length) results.appendChild(el("p", "dash-copy", "Nothing in the library matches."));

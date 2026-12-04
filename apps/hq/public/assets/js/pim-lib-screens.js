@@ -33,6 +33,7 @@
       var f = by[k];
       if (!f) return;
       ctl[k] = pim.controls.make(f, { onChange: function () { if (o.onChange) o.onChange(k); } });
+      if (f.ro) ctl[k].setReadOnly(true);
       rows[k] = kit.fieldRow(f.label, ctl[k], { help: f.help, required: f.required });
     });
     function start(f, rec) {
@@ -128,12 +129,31 @@
       }
       columns.push({ label: "", cell: function (r, td) { td.appendChild(pim.lists.openButton(r.name || r.title || r.question, function () { ctx.go(pim.libs.hrefOf(lib) + "#" + r.id); })); } });
       var filters = [{ key: "status", label: "Status", choices: STATUS_CHOICES }].concat(lib.filters || []);
+      resolveFilters(filters).then(function (done) { build(done); });
+      function build(filters) {
       l = pim.lists.make({ title: lib.title, sub: lib.sub, search: "Search " + lib.title.toLowerCase(), newLabel: "New " + lib.one, empty: "Nothing in this library yet.",
         onNew: function () { ctx.go(pim.libs.hrefOf(lib) + "#new"); }, filters: filters, columns: columns,
         load: function (p) { return api.list(lib.key, p); } });
       l.el.insertBefore(note, l.el.children[2] || null);
       ctx.mount.appendChild(l.el); l.reload();
+      }
     };
+  }
+  /* A filter with load: "<kind>" gets its choices from that library (or "years": from the years of the studies). */
+  function resolveFilters(filters) {
+    return Promise.all(filters.map(function (f) {
+      if (!f.load) return Promise.resolve(f);
+      var first = "All " + f.label.toLowerCase().replace(/y$/, "ie") + "s";
+      if (f.load === "years") {
+        return api.list("research", {}).then(function (res) {
+          var ys = {}; (res.ok ? res.data.rows : []).forEach(function (r) { var y = yearOf(r); if (y) ys[y] = true; });
+          return Object.assign({}, f, { choices: [["", first]].concat(Object.keys(ys).sort().reverse().map(function (y) { return [y, y]; })) });
+        });
+      }
+      return api.list(f.load, {}).then(function (res) {
+        return Object.assign({}, f, { choices: [["", first]].concat(res.ok ? res.data.rows.map(function (r) { return [String(r.id), r.name || r.title || r.label]; }) : []) });
+      });
+    }));
   }
   libs.hrefOf = function (lib) { return "/products/libraries/" + lib.path + "/"; };
 

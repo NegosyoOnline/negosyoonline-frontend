@@ -1,0 +1,109 @@
+/* The Products (PIM) pages (ClickUp z8uq9mq1ta, PIM-A). Loaded after hq.css; every colour is an HQ variable, so both themes work.
+   Focus is light blue (--link), never gold. No inline styles are used by the scripts (the CSP allows none). */
+.pim-editor, .pim-list { min-width: 0; }
+.pim-subnav { margin-bottom: 0; }
+.pim-sublink { flex: 0 0 auto; padding: 12px 16px; border-bottom: 2px solid transparent; color: var(--text-2); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+body.dash-app a.pim-sublink { color: var(--text-2); }
+body.dash-app a.pim-sublink:hover { color: var(--text); }
+body.dash-app a.pim-sublink[aria-current="page"] { color: var(--text); border-bottom-color: var(--primary); }
+.fin-tabs.pim-subnav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+
+.pim-head { align-items: flex-start; }
+.pim-head > div:first-child { min-width: 0; flex: 1 1 260px; }
+.pim-title { overflow-wrap: anywhere; }
+.pim-head-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pim-msg, .pim-ok { margin: 0; }
+.pim-mini { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.pim-derived { margin: 0 0 12px; }
+
+/* editorial bar */
+.pim-bar { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; }
+.pim-bar-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.pim-bar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pim-bar-slot:empty { display: none; }
+.pim-bar-meta { margin: 0; }
+
+/* tabs: a row that scrolls inside itself, never the page */
+.pim-tabs { display: flex; flex-wrap: wrap; width: 100%; max-width: 100%; margin: 0; }
+@media (max-width: 899.98px) { .pim-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
+.pim-panel { display: flex; flex-direction: column; gap: 18px; }
+.pim-panel h2 { margin: 0; }
+.pim-panel[hidden] { display: none; }
+.pim-field { min-width: 0; }
+.pim-lab { margin: 0; font-size: 15px; font-weight: 700; }
+.pim-check { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; cursor: pointer; }
+.pim-check input, .pim-enable input, .pim-sel input { width: 20px; height: 20px; accent-color: var(--primary); }
+.pim-select { min-width: 0; }
+
+/* inheritance */
+.pim-inh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.pim-inh-head label, .pim-inh-head .pim-lab { margin-right: auto; font-size: 15px; font-weight: 700; }
+.pim-inh-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.pim-inh-note { margin: 0; padding: 8px 12px; border: 1px dashed var(--card-line); border-radius: 8px; }
+
+/* picker */
+.pim-picker { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pim-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pim-chips:empty { display: none; }
+.pim-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 32px; padding: 0 4px 0 12px; border-radius: 999px; background: var(--chip-info-bg); color: var(--chip-info); font-size: 14px; font-weight: 600; }
+.pim-chip span { overflow-wrap: anywhere; }
+.pim-chip-x { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.pim-chip-x:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+.pim-opt-sub { color: var(--meta); }
+.pim-picker-note { margin: 0; }
+
+/* media slot */
+.pim-media { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.pim-media-box { display: flex; align-items: center; justify-content: center; flex: 0 1 220px; min-height: 88px; padding: 10px 12px; border: 1px dashed var(--field-line); border-radius: 8px; background: var(--field-bg); text-align: center; overflow-wrap: anywhere; }
+.pim-media-box.is-empty { color: var(--meta); }
+.pim-media-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pim-media-results { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.pim-media-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--card-line); border-radius: 8px; background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pim-media-opt:hover, .pim-media-opt.is-selected { border-color: var(--link); background: color-mix(in srgb, var(--link) 10%, transparent); }
+
+/* repeatable editor */
+.pim-rep { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pim-rep-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pim-item { position: relative; min-width: 0; border: 1px solid var(--card-line); border-radius: 8px; background: var(--card); }
+.pim-item.is-off { opacity: .7; }
+.pim-item.is-dragging { opacity: .45; }
+.pim-item.drop-before { box-shadow: 0 -3px 0 0 var(--link); }
+.pim-item.drop-after { box-shadow: 0 3px 0 0 var(--link); }
+.pim-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; }
+.pim-handle { display: grid; place-items: center; flex: none; width: 36px; height: 44px; border: 0; background: transparent; color: var(--meta); font-size: 20px; cursor: grab; touch-action: none; }
+.pim-handle:disabled { cursor: default; opacity: .4; }
+.pim-item-toggle { flex: 1 1 140px; min-width: 0; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.pim-item-toggle::before { content: "▸"; display: inline-block; margin-right: 8px; color: var(--meta); transition: transform .15s; }
+.pim-item.is-open > .pim-item-head .pim-item-toggle::before { transform: rotate(90deg); }
+.pim-enable { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--text-2); cursor: pointer; }
+.pim-item-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.pim-item-body { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px 16px 14px; border-top: 1px solid var(--card-line); }
+.pim-rep-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.pim-rep-empty { margin: 0; }
+
+/* dialogs and lists */
+.pim-dialog { max-width: 520px; }
+.pim-dialog-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pim-dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.pim-links { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pim-links li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.pim-links a { overflow-wrap: anywhere; }
+.pim-filters .field { flex: 1 1 200px; max-width: 260px; }
+.pim-table td, .pim-table th { overflow-wrap: anywhere; }
+.pim-table td > div { display: flex; flex-direction: column; align-items: flex-start; }
+.pim-table td > div.fin-row { flex-direction: row; }
+.pim-sel { width: 44px; }
+.pim-table td .no-btn { white-space: nowrap; }
+.pim-table td:last-child { width: 1%; }
+@media (max-width: 1099.98px) { .pim-table td > div { align-items: flex-end; } .pim-sel { width: auto; } }
+@media (max-width: 599.98px) {
+  .pim-head-acts .no-btn, .pim-bar-actions .no-btn { flex: 1 1 auto; }
+  .pim-item-acts { margin-left: 0; width: 100%; }
+  .pim-filters .field { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pim-item-toggle::before { transition: none; } }
+
+/* At 320 px the top bar's four buttons and the wordmark do not fit; on these pages the search and bell give way (the side sheet keeps every link). */
+@media (max-width: 379.98px) {
+  body.pim-page .topbar .top-search, body.pim-page .topbar .top-bell { display: none; }
+}

@@ -1,0 +1,82 @@
+/* The Products (PIM) page shell (ClickUp z8uq9mq1ta, PIM-A): asks who is signed in, draws the section links, and shows the screen for the
+   address. One document answers /products/ (the product list, a product editor), /products/families/ and /products/categories/; the record
+   open is the address hash (#<id>, or #new), so a reload keeps it. A screen with unsaved changes asks before it is left.
+   Later pages of the Products area (the libraries, review and preview) add one line to SECTIONS. The page decides nothing about access:
+   it follows the backend's answer (a sign-in or second-step answer moves the person on). */
+(function () {
+  var H = window.NOHq, F = window.NOFin, pim = window.NOPim, kit = pim.kit, $ = function (id) { return document.getElementById(id); };
+  /* href: the section's address; screen: the key in NOPim.screens. */
+  var SECTIONS = [
+    { href: "/products/", label: "Products", screen: "variants" },
+    { href: "/products/families/", label: "Families", screen: "families" },
+    { href: "/products/categories/", label: "Categories", screen: "categories" }
+  ];
+  var dirty = false;
+
+  function section() {
+    var p = location.pathname;
+    return SECTIONS.filter(function (s) { return s.href === p; })[0] || SECTIONS[0];
+  }
+  function hashId() { return String(location.hash || "").replace(/^#/, ""); }
+
+  function paintSub() {
+    var nav = $("pim-sub"), cur = section();
+    nav.textContent = "";
+    SECTIONS.forEach(function (s) {
+      var a = F.el("a", "pim-sublink", s.label);
+      a.setAttribute("href", s.href);
+      if (s === cur) a.setAttribute("aria-current", "page");
+      nav.appendChild(a);
+    });
+    nav.hidden = false;
+  }
+
+  /* Leaves the screen: straight away, or after "Discard changes?" when something is unsaved. replace: no history entry. */
+  function go(url, replace) {
+    function leave() {
+      dirty = false;
+      var at = url.indexOf("#"), path = at < 0 ? url : url.slice(0, at), hash = at < 0 ? "" : url.slice(at);
+      if (path !== location.pathname) { location.assign(url); return; }
+      if (replace) { history.replaceState(null, "", url); show(); } else if (location.hash === hash || (!hash && !location.hash)) show(); else location.hash = hash;
+    }
+    if (!dirty || replace) { leave(); return; }
+    kit.dialog({ title: "Discard changes?", build: function (body, foot, d) {
+      body.appendChild(F.el("p", "dash-copy", "This page has changes that are not saved."));
+      var stay = kit.btn("Keep editing", ""), drop = F.el("button", "no-btn no-btn-primary", "Discard changes");
+      drop.setAttribute("type", "button");
+      stay.addEventListener("click", function () { d.close(true); });
+      drop.addEventListener("click", function () { d.close(false); leave(); });
+      foot.appendChild(stay); foot.appendChild(drop);
+    } });
+  }
+
+  function show() {
+    var view = $("pim-view"), s = section(), id = hashId(), ctx = { mount: view, go: go, onDirty: function (b) { dirty = !!b; } };
+    dirty = false;
+    view.textContent = "";
+    $("boot").hidden = true; $("v-down").hidden = true;
+    paintSub();
+    var screen = pim.screens[s.screen];
+    if (id) screen.edit(ctx, id); else screen.list(ctx);
+    document.title = s.label + " | NegosyoOnline HQ";
+  }
+
+  function start() {
+    $("boot").hidden = false; $("v-down").hidden = true; $("pim-sub").hidden = true;
+    api().me().then(function (res) {
+      if (!res.ok) {
+        if (F.left(res)) return;
+        $("boot").hidden = true; $("v-down").hidden = false; return;
+      }
+      if (window.NOHqShell) window.NOHqShell.signedIn(res.data.email);
+      show();
+    });
+  }
+  function api() { return pim.api; }
+
+  window.addEventListener("hashchange", function () { show(); });
+  window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+  $("retry").addEventListener("click", start);
+  pim.app = { go: go, show: show, SECTIONS: SECTIONS };
+  start();
+})();

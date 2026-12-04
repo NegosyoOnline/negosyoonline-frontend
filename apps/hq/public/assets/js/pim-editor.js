@@ -1,0 +1,315 @@
+/* The record editor of the Products (PIM) pages (ClickUp z8uq9mq1ta, PIM-A): one tabbed editor for a family and for a variant, driven by
+   the field list in pim-fields.js, with the editorial bar, Save, and (for a variant) the inheritance state of every inheritable field.
+
+   NOPim.editor.open({scope: "family" | "variant", record, onSaved(rec, created), onDirty(bool)}) -> {el, panel(tabId), dirty()}
+   NOPim.editor.newVariantDialog({familyId, familyLabel, onCreated(rec)})   the "new variant from family" dialog (spec 25)
+   NOPim.editor.bulkDialog({target, ids, onDone()})                          bulk assignment of shared items (spec 25)
+
+   Inheritance (spec 19.3, the contract): a variant field is inherited, overridden or hidden.
+     inherited : read-only, shows the family's value;  Override copies that value in to edit;  Hide
+     overridden: editable, in the variant's `overrides` map;  Reset to inherited removes the key;  Hide
+     hidden    : the explicit marker NOPim.api.HIDDEN in `overrides`; Reset to inherited removes it;  Override
+   Save sends the variant's own fields and the whole `overrides` map. */
+(function () {
+  var F = window.NOFin, pim = window.NOPim, kit = pim.kit, api = pim.api, fields = pim.fields, el = F.el;
+
+  /* top-level relationOne fields read their label from <name>_name: category_id -> category_name */
+  function labelKey(key) { return key.replace(/_id$/, "") + "_name"; }
+
+  function open(o) {
+    var scope = o.scope, rec = kit.clone(o.record) || {}, isNew = !rec.id, list = fields.forScope(scope), slots = {}, tabs, panels = {}, dirty = false, saving = false;
+    var root = el("div", "pim-editor view"), slugTouched = !isNew, bar = null;
+    var noun = scope === "family" ? "family" : "variant";
+
+    function setDirty(b) { dirty = b; if (o.onDirty) o.onDirty(b); }
+    function touched() { setDirty(true); msg.hidden = true; }
+
+    /* ---- header ---- */
+    var head = el("div", "head-row pim-head"), titleBox = el("div", ""), h1 = el("h1", "pim-title"), sub = el("p", "view-sub"), hacts = el("div", "pim-head-acts"), saveBtn = el("button", "no-btn no-btn-primary", isNew ? "Create " + noun : "Save changes");
+    saveBtn.setAttribute("type", "button");
+    titleBox.appendChild(h1); titleBox.appendChild(sub); head.appendChild(titleBox); hacts.appendChild(saveBtn); head.appendChild(hacts);
+    var msg = el("p", "field-err pim-msg"), okMsg = el("p", "hint pim-ok");
+    msg.hidden = true; msg.setAttribute("role", "alert"); okMsg.hidden = true; okMsg.setAttribute("role", "status");
+    function paintHead() {
+      var nm = slots.name ? slots.name.control.get() : rec.name;
+      h1.textContent = nm || (isNew ? "New " + noun : "Untitled " + noun);
+      sub.textContent = isNew ? "Not saved yet." : (scope === "variant" ? (rec.family_name ? "Variant of " + rec.family_name : "") : (rec.category_name || ""));
+    }
+
+    /* ---- editorial bar ---- */
+    if (!isNew) {
+      bar = kit.editorialBar({ onTransition: function (to) {
+        if (dirty) { bar.error("Save your changes before changing the status."); return; }
+        bar.busy(true);
+        api.setStatus(scope, rec.id, to).then(function (res) {
+          bar.busy(false);
+          if (!res.ok) { bar.error(res.message || "The status could not be changed."); return; }
+          rec.status = res.data.status; rec.meta = res.data.meta; bar.render(rec);
+          if (o.onSaved) o.onSaved(rec, false, true);
+        });
+      } });
+      bar.render(rec);
+    }
+
+    /* ---- tabs and panels ---- */
+    var tabList = fields.tabsFor(scope);
+    tabs = kit.tabs({ tabs: tabList, label: "Sections of the " + noun, name: "pim-" + scope, onSelect: function (id) {
+      Object.keys(panels).forEach(function (k) { panels[k].hidden = k !== id; });
+    } });
+    tabList.forEach(function (t) {
+      var p = el("section", "dash-card pim-panel");
+      p.setAttribute("role", "tabpanel"); p.setAttribute("id", tabs.panelId(t.id)); p.setAttribute("aria-labelledby", tabs.tabId(t.id));
+      p.appendChild(el("h2", "", t.label));
+      panels[t.id] = p;
+    });
+
+    /* ---- one slot per field ---- */
+    function modeOf(f) {
+      var ov = rec.overrides || {};
+      if (!Object.prototype.hasOwnProperty.call(ov, f.key)) return "inherited";
+      return api.isHidden(ov[f.key]) ? "hidden" : "overridden";
+    }
+    function plain(f, slot) {
+      var control = pim.controls.make(f, { onChange: touched });
+      slot.control = control;
+      slot.row = kit.fieldRow(f.label, control, { help: f.help, required: f.required });
+      return slot.row.el;
+    }
+    list.forEach(function (f) {
+      var slot = { f: f }, node;
+      slots[f.key] = slot;
+      if (scope === "variant" && f.inherit) node = inheritable(f, slot); else node = plain(f, slot);
+      panels[f.tab].appendChild(node);
+      /* the first value */
+      if (!(scope === "variant" && f.inherit)) slot.control.set(startValue(f));
+    });
+
+    function startValue(f) {
+      var v = rec[f.key];
+      if (f.type === "relationOne") {
+        var id = rec[f.key];
+        return id ? { id: String(id), label: String(rec[labelKey(f.key)] || id) } : null;
+      }
+      return v === undefined ? fields.emptyOf(f) : v;
+    }
+
+    function inheritable(f, slot) {
+      var control = pim.controls.make(f, { onChange: function () { slot.mode = "overridden"; touched(); } }), row = kit.fieldRow(f.label, control, { help: f.help, required: false });
+      var headBox = el("div", "pim-inh-head"), chip = el("span", "chip"), actions = el("div", "pim-inh-acts"), note = el("p", "small pim-inh-note"),
+        bOver = kit.btn("Override", "pim-override"), bReset = kit.btn("Reset to inherited", "pim-reset"), bHide = kit.btn("Hide", "pim-hide");
+      slot.control = control; slot.row = row; slot.mode = modeOf(f);
+      headBox.appendChild(row.label); headBox.appendChild(chip); actions.appendChild(bOver); actions.appendChild(bReset); actions.appendChild(bHide); headBox.appendChild(actions);
+      row.el.insertBefore(headBox, row.el.firstChild);
+      row.el.insertBefore(note, control.el);
+      slot.chip = chip; slot.note = note;
+      function inheritedValue() { return api.inheritedOf(rec, f.key); }
+      function paint() {
+        var m = slot.mode, inh = inheritedValue();
+        chip.setAttribute("class", "chip " + (m === "inherited" ? "chip-info" : m === "overridden" ? "chip-warn" : "chip-neutral"));
+        chip.textContent = m === "inherited" ? "Inherited from family" : m === "overridden" ? "Overridden on this variant" : "Hidden on this variant";
+        slot.row.error("");
+        control.el.hidden = m === "hidden";
+        control.setReadOnly(m !== "overridden");
+        bOver.hidden = m === "overridden"; bReset.hidden = m === "inherited"; bHide.hidden = m === "hidden";
+        note.hidden = m === "overridden";
+        note.textContent = m === "hidden" ? "This section is hidden on this variant: members will not see it, whatever the family says."
+          : (inh.known ? "" : "The family's value is shown after you save.");
+        note.hidden = !note.textContent;
+        bOver.setAttribute("aria-label", "Override " + f.label); bReset.setAttribute("aria-label", "Reset " + f.label + " to inherited"); bHide.setAttribute("aria-label", "Hide " + f.label);
+      }
+      function setMode(m) {
+        var inh = inheritedValue();
+        if (m === "inherited") control.set(kit.clone(inh.value !== undefined ? inh.value : fields.emptyOf(f)));
+        if (m === "overridden" && slot.mode === "hidden") control.set(kit.clone(inh.value !== undefined ? inh.value : fields.emptyOf(f)));
+        slot.mode = m; paint(); touched();
+      }
+      bOver.addEventListener("click", function () { setMode("overridden"); if (control.focus) control.focus(); });
+      bReset.addEventListener("click", function () { setMode("inherited"); bOver.focus(); kit.announce(f.label + " reset to inherited"); });
+      bHide.addEventListener("click", function () { setMode("hidden"); bReset.focus(); kit.announce(f.label + " hidden"); });
+      slot.paint = paint;
+      /* the first value: an override's own value, else the family's */
+      var ov = rec.overrides || {}, inh0 = inheritedValue();
+      control.set(slot.mode === "overridden" ? kit.clone(ov[f.key]) : kit.clone(inh0.value !== undefined ? inh0.value : fields.emptyOf(f)));
+      paint();
+      return row.el;
+    }
+
+    /* the variant's category comes from its family */
+    if (scope === "variant" && panels.basic) {
+      var ro = el("p", "dash-copy pim-derived"), strong = el("strong", "", "Category: ");
+      ro.appendChild(strong); ro.appendChild(document.createTextNode(rec.category_name ? rec.category_name + " (set on the family)" : "set on the family"));
+      panels.basic.insertBefore(ro, panels.basic.children[1] || null);
+    }
+    /* a saved variant stays in its family */
+    if (scope === "variant" && !isNew && slots.family_id) slots.family_id.control.setReadOnly(true);
+
+    /* the slug follows the name until the person edits the slug */
+    if (isNew && slots.name && slots.slug) {
+      slots.name.control.input.addEventListener("input", function () { if (!slugTouched) slots.slug.control.set(pim.controls.slugify(slots.name.control.get())); paintHead(); });
+      slots.slug.control.input.addEventListener("input", function () { slugTouched = true; });
+    } else if (slots.name) slots.name.control.input.addEventListener("input", paintHead);
+
+    /* ---- collect, validate, save ---- */
+    function payload() {
+      var body = {}, ov = {};
+      list.forEach(function (f) {
+        var s = slots[f.key];
+        if (scope === "variant" && f.inherit) {
+          if (s.mode === "overridden") ov[f.key] = s.control.get();
+          else if (s.mode === "hidden") ov[f.key] = kit.clone(api.HIDDEN);
+        } else {
+          var v = s.control.get();
+          body[f.key] = f.type === "relationOne" ? (v ? v.id : "") : (typeof v === "string" ? v.trim() : v);
+        }
+      });
+      if (scope === "variant") body.overrides = ov;
+      return body;
+    }
+    function validate() {
+      var first = null;
+      list.forEach(function (f) {
+        var s = slots[f.key];
+        if (scope === "variant" && f.inherit && s.mode !== "overridden") return;
+        var m = s.row.validate();
+        if (m && !first) first = f;
+      });
+      if (first) { tabs.select(first.tab); slots[first.key].control.focus && slots[first.key].control.focus(); }
+      return !first;
+    }
+    function applyServerErrors(fieldsMap) {
+      var first = null;
+      Object.keys(fieldsMap || {}).forEach(function (k) {
+        var s = slots[k]; if (!s) return;
+        s.row.error(String(fieldsMap[k])); if (!first) first = k;
+      });
+      if (first) { tabs.select(slots[first].f.tab); if (slots[first].control.focus) slots[first].control.focus(); }
+      return !!first;
+    }
+    function load(next) {
+      rec = kit.clone(next);
+      list.forEach(function (f) {
+        var s = slots[f.key];
+        if (scope === "variant" && f.inherit) { s.mode = modeOf(f); var ov = rec.overrides || {}, inh = api.inheritedOf(rec, f.key);
+          s.control.set(s.mode === "overridden" ? kit.clone(ov[f.key]) : kit.clone(inh.value !== undefined ? inh.value : fields.emptyOf(f))); s.paint(); }
+        else s.control.set(startValue(f));
+      });
+      paintHead();
+      if (bar) bar.render(rec);
+      setDirty(false);
+    }
+    saveBtn.addEventListener("click", function () {
+      if (saving) return;
+      msg.hidden = true; okMsg.hidden = true;
+      if (!validate()) { msg.textContent = "Some fields need attention. They are marked on their tabs."; msg.hidden = false; return; }
+      saving = true; saveBtn.disabled = true;
+      var call = isNew ? api.create(scope, payload()) : api.save(scope, rec.id, payload());
+      call.then(function (res) {
+        saving = false; saveBtn.disabled = false;
+        if (!res.ok) {
+          if (F.left(res)) return;
+          var mapped = applyServerErrors(res.fields);
+          msg.textContent = res.message || (mapped ? "Check the highlighted fields." : "That could not be saved. Try again.");
+          msg.hidden = false; return;
+        }
+        var created = isNew;
+        if (!created) { load(res.data); okMsg.textContent = "Saved."; okMsg.hidden = false; kit.announce("Saved"); }
+        else setDirty(false);
+        if (o.onSaved) o.onSaved(res.data, created);
+      });
+    });
+
+    paintHead();
+    root.appendChild(head); root.appendChild(msg); root.appendChild(okMsg);
+    if (bar) root.appendChild(bar.el);
+    root.appendChild(tabs.list);
+    tabList.forEach(function (t) { root.appendChild(panels[t.id]); });
+    tabs.select(tabList[0].id);
+    return { el: root, panel: function (id) { return panels[id]; }, dirty: function () { return dirty; }, bar: bar, tabs: tabs, header: hacts, slots: slots, payload: payload,
+      record: function () { return rec; }, save: function () { saveBtn.click(); } };
+  }
+
+  /* ---- new variant from a family ---- */
+  function newVariantDialog(o) {
+    var form = {}, famCtl = null, errAll = el("p", "field-err"), rows = {};
+    errAll.hidden = true; errAll.setAttribute("role", "alert");
+    var d = kit.dialog({ title: "New variant from family", build: function (body, foot, dlg) {
+      body.appendChild(el("p", "dash-copy", "The new variant is a draft and inherits everything from its family. Add only what differs."));
+      if (!o.familyId) {
+        famCtl = pim.controls.make(fields.BY_KEY.family_id, {});
+        rows.family = kit.fieldRow("Family", famCtl, { required: true }); body.appendChild(rows.family.el);
+      }
+      [["name", "Name", true], ["slug", "Slug", true], ["variant_label", "Variant name", false], ["packaging", "Packaging size", false], ["sku", "SKU", false]].forEach(function (x) {
+        var f = Object.assign({}, fields.BY_KEY[x[0]], { required: x[2] }), c = pim.controls.make(f, {});
+        form[x[0]] = c; rows[x[0]] = kit.fieldRow(x[1], c, { required: x[2] }); body.appendChild(rows[x[0]].el);
+      });
+      var touchedSlug = false;
+      form.name.input.addEventListener("input", function () { if (!touchedSlug) form.slug.set(pim.controls.slugify(form.name.get())); });
+      form.slug.input.addEventListener("input", function () { touchedSlug = true; });
+      body.appendChild(errAll);
+      var go = el("button", "no-btn no-btn-primary", "Create variant"), cancel = kit.btn("Cancel", "");
+      go.setAttribute("type", "button");
+      cancel.addEventListener("click", function () { dlg.close(true); });
+      go.addEventListener("click", function () {
+        var bad = false, famId = o.familyId || (famCtl.get() && famCtl.get().id);
+        Object.keys(rows).forEach(function (k) { if (rows[k].validate()) bad = true; });
+        if (!famId) { bad = true; }
+        if (bad) return;
+        go.disabled = true; errAll.hidden = true;
+        api.newVariantFromFamily(famId, { name: form.name.get().trim(), slug: form.slug.get().trim(), variant_label: form.variant_label.get().trim(), packaging: form.packaging.get().trim(), sku: form.sku.get().trim() }).then(function (res) {
+          go.disabled = false;
+          if (!res.ok) {
+            Object.keys(res.fields || {}).forEach(function (k) { if (rows[k]) rows[k].error(String(res.fields[k])); });
+            errAll.textContent = res.message || "The variant could not be created."; errAll.hidden = false; return;
+          }
+          dlg.close(false); if (o.onCreated) o.onCreated(res.data);
+        });
+      });
+      foot.appendChild(cancel); foot.appendChild(go);
+    } });
+    return d;
+  }
+
+  /* ---- bulk assignment ---- */
+  var BULK_FIELDS = [["ingredient_ids", "Ingredients", "ingredients"], ["faq_ids", "FAQs", "faqs"], ["marketing_resource_ids", "Marketing resources", "marketing"],
+    ["certification_ids", "Certifications", "certifications"], ["distributor_item_ids", "Distributor items", "distributor"], ["related_ids", "Related products", "variants"]];
+  function bulkDialog(o) {
+    var errAll = el("p", "field-err"), pickerCtl = null, fieldKey = BULK_FIELDS[0][0], holder = el("div", ""), sel;
+    errAll.hidden = true; errAll.setAttribute("role", "alert");
+    function mountPicker() {
+      var def = BULK_FIELDS.filter(function (b) { return b[0] === fieldKey; })[0];
+      holder.textContent = "";
+      pickerCtl = pim.controls.make({ key: def[0], label: def[1], type: "relation", kind: def[2] }, {});
+      holder.appendChild(kit.fieldRow("Items to add", pickerCtl, {}).el);
+    }
+    return kit.dialog({ title: "Assign shared items to " + o.ids.length + (o.target === "family" ? " families" : " variants"), build: function (body, foot, dlg) {
+      body.appendChild(el("p", "dash-copy", o.target === "variant"
+        ? "The chosen items are added to each variant's own list for that field (an override), so the variant stops following the family for it."
+        : "The chosen items are added to each family's list for that field. Variants that inherit it follow."));
+      var selWrap = el("div", "");
+      sel = el("select"); sel.setAttribute("id", kit.nextId("pim-bulk"));
+      BULK_FIELDS.forEach(function (b) { var op = el("option", "", b[1]); op.setAttribute("value", b[0]); sel.appendChild(op); });
+      selWrap.appendChild(sel);
+      var fld = el("div", "field"), lab = el("label", "", "What to assign"); lab.setAttribute("for", sel.id);
+      fld.appendChild(lab); fld.appendChild(selWrap); body.appendChild(fld);
+      var combo = F.combo(sel, "What to assign", BULK_FIELDS.map(function (b) { return [b[0], b[1]]; }), "", function (v) { fieldKey = v; mountPicker(); });
+      sel.value = fieldKey; combo.sync();
+      body.appendChild(holder); mountPicker(); body.appendChild(errAll);
+      var go = el("button", "no-btn no-btn-primary", "Assign"), cancel = kit.btn("Cancel", "");
+      go.setAttribute("type", "button");
+      cancel.addEventListener("click", function () { dlg.close(true); });
+      go.addEventListener("click", function () {
+        var add = pickerCtl.get();
+        if (!add.length) { errAll.textContent = "Choose at least one item."; errAll.hidden = false; return; }
+        go.disabled = true; errAll.hidden = true;
+        api.bulkAssign(o.target, o.ids, fieldKey, add).then(function (res) {
+          go.disabled = false;
+          if (!res.ok) { errAll.textContent = res.message || "That could not be assigned."; errAll.hidden = false; return; }
+          dlg.close(false); if (o.onDone) o.onDone(res.data);
+        });
+      });
+      foot.appendChild(cancel); foot.appendChild(go);
+    } });
+  }
+
+  pim.editor = { open: open, newVariantDialog: newVariantDialog, bulkDialog: bulkDialog, BULK_FIELDS: BULK_FIELDS };
+})();

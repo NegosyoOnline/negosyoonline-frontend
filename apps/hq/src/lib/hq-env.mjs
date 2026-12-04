@@ -30,8 +30,15 @@ export function buildCsp(staffApiOrigin) {
   ].join("; ");
 }
 
+/* The Product Information editor's fake-data adapter (PIM-A, ClickUp z8uq9mq1ta) is a development aid: it is on only
+   when HQ_PIM_FAKE=1 is set AND this is not a production build. A production build ignores the variable. */
+export function pimFakeOn(env) {
+  return String(env.HQ_PIM_FAKE || "").trim() === "1" && env.VERCEL_ENV !== "production";
+}
+
 export function configScript(env) {
   const config = { staffApi: readEnv(env).staffApi };
+  if (pimFakeOn(env)) config.pimFake = true;
   return `/* Deployment configuration. Generated from environment variables; contains no secrets. */
 window.NO_HQ_CONFIG = ${JSON.stringify(config, null, 2)};
 `;

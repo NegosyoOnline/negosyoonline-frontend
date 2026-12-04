@@ -83,7 +83,7 @@ html[data-theme="dark"] button.pic-order:disabled { background: #2C3A33; color: 
 
 /* tabs: a horizontally scrolling bar */
 .pic-tabbar { margin: 0 0 16px; }
-.pic-tabs { display: flex; gap: 8px; padding: 2px 2px 8px; overflow-x: auto; scrollbar-width: thin; }
+.pic-tabs { display: flex; gap: 8px; padding: 2px 2px 8px; overflow-x: auto; scrollbar-width: thin; scroll-padding-inline: 16px; }
 .pic-tab { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--pic-line); border-radius: 10px; background: var(--pic-card); color: var(--pic-ink); font: 600 14.5px 'Open Sans', system-ui, sans-serif; text-decoration: none; white-space: nowrap; box-shadow: 0 1px 2px rgba(15,61,42,.06); }
 .pic-tab:hover { background: var(--pic-soft); }
 .pic-tab[aria-selected="true"] { background: var(--pic-green); border-color: var(--pic-accent); color: #fff; }
@@ -273,6 +273,11 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
   .pic-duo.is-both { grid-template-columns: 42fr 58fr; }
   .pic-h-head h1 { font-size: 34px; }
   .pic-card.pic-about { padding: 24px; }
+}
+/* wide desktop (the 1240px container): all eight tabs on one row, no scrolling, spread across it; narrower, the row scrolls (8 tabs need about 1100px) */
+@media (min-width: 1200px) {
+  .pic-tabs { overflow-x: visible; gap: 6px; padding-bottom: 4px; }
+  .pic-tab { flex: 1 1 auto; justify-content: center; padding: 0 8px; font-size: 14px; }
 }
 @media (prefers-reduced-motion: no-preference) { .pic-btn, .pic-tab, .pic-tile, .pic-rel { transition: background-color .15s ease, border-color .15s ease; } }
 .pic-page .pic-card ul.pic-rel-list, .pic-page .pic-card ul.pic-tiles, .pic-page .pic-card ul.pic-qa, .pic-page .pic-card ul.pic-mk { padding-left: 0; }

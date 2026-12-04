@@ -152,3 +152,6 @@ html[data-theme="dark"] .ac-link,html[data-theme="dark"] .ac-lg .lnk{color:#8BE0
 html[data-theme="dark"] .ac-combo{background:#0f1512;border-color:#3A4A42}
 html[data-theme="dark"] .ac-combo-btn{color:#8BE0B8}
 html[data-theme="dark"] .ac-otp .otp-box{background:#0f1512;color:#E6EDE9;border-color:#3A4A42}
+/* K1: the three setup checks stay on one line on phones (375px and down to 360px). */
+@media (max-width:480px){.ac-checks{flex-wrap:nowrap;gap:0 3px;font-size:12px;justify-content:space-between}.ac-checks li{gap:3px;min-width:0}.ac-checks li:before{width:10px;height:10px;border-width:1.5px}.ac-checks small{font-size:9.5px}}
+@media (max-width:370px){.ac-checks{font-size:11px;gap:0 3px}.ac-checks small{font-size:9px}}

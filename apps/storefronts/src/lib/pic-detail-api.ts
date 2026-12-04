@@ -5,6 +5,7 @@
    anything else is "failed". Every field is read defensively: a section the page cannot draw is left out (null or empty), never half-drawn,
    and the page hides it. Text is plain text (no HTML is ever read); long text is blocks {type: p|h|list}. No price, stock or cart is read. */
 import { packPost, type Calls, type PackResult } from "./pack-api.ts";
+import { SECRET_MIN_LENGTH } from "./django.ts";
 
 type Args = { host: string; token: string };
 
@@ -21,6 +22,8 @@ export type Scope = "finished_product" | "ingredient" | "nutrient" | "plant_sour
 export type ResearchCard = {
   id: string; title: string; year: string; authors: string; journal: string; study_type: string; scope: Scope | ""; subject: string;
   topics: string[]; summary: string; findings: string; limitations: string; links: { doi: string; pubmed: string; url: string; document: string };
+  /** What the published product link says about this study (spec 23), kept apart from the study's own summary; null when there is none. */
+  relevance: { interpretation: TextBlock[]; scope: string; limitations: string } | null;
 };
 export type Related = { slug: string; name: string; variant_label: string; packaging: string; image: Img | null };
 export type Download = { title: string; type: string; size_bytes: number; url: string };
@@ -82,6 +85,15 @@ const options = (v: unknown): FilterOption[] => list(v).flatMap((o) => {
   const t = typeof o === "number" ? String(o) : str(o);
   return t ? [{ value: t, label: t }] : [];
 });
+/** The page of this site that relays a restricted file (src/app/dashboard/pic-files): the API names it as a relative route
+    (/member/pic/files/<id>/download|preview/), which only a POST with the member session can open, so the browser never sees it. */
+export const PIC_FILES_PATH = "/dashboard/pic-files/";
+const FILE_ROUTE = /^\/member\/pic\/files\/(\d{1,10})\/(download|preview)\/$/;
+const fileHref = (url: string): string => {
+  const m = FILE_ROUTE.exec(url);
+  if (m) return `${PIC_FILES_PATH}${m[1]}/${m[2]}/`;
+  return url.startsWith("/member/") ? "" : url; // an API route this page cannot relay is dropped, never printed
+};
 const rec = (v: unknown): Record<string, unknown> => (record(v) ? v : {});
 
 function img(v: unknown): Img | null {
@@ -110,8 +122,14 @@ export function researchCard(v: unknown): ResearchCard[] {
   return [{
     id: str(v.id), title: str(v.title), year: str(v.year), authors: str(v.authors), journal: str(v.journal), study_type: str(v.study_type),
     scope: SCOPES.has(str(v.scope)) ? (str(v.scope) as Scope) : "", subject: str(v.subject), topics: strings(v.topics), summary: str(v.summary),
-    findings: str(v.findings), limitations: str(v.limitations), links: { doi: str(l.doi), pubmed: str(l.pubmed), url: str(l.url), document: str(l.document) },
+    findings: str(v.findings), limitations: str(v.limitations), relevance: relevance(v.product_relevance), links: { doi: str(l.doi), pubmed: str(l.pubmed), url: str(l.url), document: str(l.document) },
   }];
+}
+function relevance(v: unknown): ResearchCard["relevance"] {
+  if (!record(v)) return null;
+  const interpretation = blocks(v.interpretation);
+  const limitations = str(v.limitations);
+  return interpretation.length || limitations ? { interpretation, scope: str(v.evidence_scope), limitations } : null;
 }
 function researchPage(b: unknown): ResearchPage | null {
   if (!record(b) || !Array.isArray(b.publications)) return null;
@@ -170,7 +188,7 @@ function detail(b: unknown): Detail | null {
     research: res ? { summary: str(res.summary), count: num(res.count), publications: list(res.publications).flatMap(researchCard) } : null,
     faqs: list(b.faqs).flatMap((f) => (record(f) && str(f.q) ? [{ q: str(f.q), a: blocks(f.a_blocks), category: str(f.category) }] : [])),
     distributor: dist && tiles.length ? { tiles } : null,
-    downloads: list(b.downloads).flatMap((d) => (record(d) && str(d.title) && str(d.url) ? [{ title: str(d.title), type: str(d.type), size_bytes: num(d.size_bytes), url: str(d.url) }] : [])),
+    downloads: list(b.downloads).flatMap((d) => (record(d) && str(d.title) && str(d.url) ? [{ title: str(d.title), type: str(d.type), size_bytes: num(d.size_bytes), url: fileHref(str(d.url)) }] : [])),
     related: list(b.related).flatMap((r) => (record(r) && str(r.slug) && str(r.name) ? [{ slug: str(r.slug), name: str(r.name), variant_label: str(r.variant_label), packaging: str(r.packaging), image: img(r.image) }] : [])),
     store_articles: list(b.store_articles).flatMap((a) => (record(a) && str(a.id) && str(a.title) ? [{ id: str(a.id), title: str(a.title), summary: str(a.summary), cover_url: str(a.cover_url) }] : [])),
   };
@@ -227,8 +245,36 @@ export function distributorModule(args: Args & { slug: string; module: Distribut
     if (module === "guide") return one({ module, sections: list(b.sections).flatMap((s) => (record(s) && str(s.title) ? [{ title: str(s.title), blocks: blocks(s.blocks) }] : [])) });
     if (module === "research") { const r = researchPage(b); return one(r ? { module, research: r } : null); }
     if (module === "marketing") {
-      return one({ module, items: list(b.items).flatMap((i) => (record(i) && str(i.title) ? [{ title: str(i.title), type: str(i.type), thumb: img(i.thumb), description: str(i.description), size_bytes: num(i.size_bytes), preview_url: str(i.preview_url), download_url: str(i.download_url), copy_text: str(i.copy_text) }] : [])) });
+      return one({ module, items: list(b.items).flatMap((i) => (record(i) && str(i.title) ? [{ title: str(i.title), type: str(i.type), thumb: typeof i.thumb === "string" && i.thumb ? { url: i.thumb, alt: "" } : img(i.thumb), description: str(i.description), size_bytes: num(i.size_bytes), preview_url: fileHref(str(i.preview_url)), download_url: fileHref(str(i.download_url)), copy_text: str(i.copy_text) }] : [])) });
     }
     return one({ module: "claims", approved: strings(b.approved), recommended: strings(b.recommended), needs_context: strings(b.needs_context), avoid: strings(b.avoid), disclaimers: strings(b.disclaimers) });
   }, c);
+}
+
+export type PicFile = { state: "ok"; bytes: ArrayBuffer; type: string; disposition: string } | { state: "refused"; status: number } | { state: "unavailable" } | { state: "failed" };
+
+/** A restricted file's bytes (contract D2): POST /member/pic/files/<id>/download|preview/ with {host, token}, fetched here and sent on. */
+export async function picFile(args: Args & { id: string; part: "download" | "preview" }, c: Calls): Promise<PicFile> {
+  const log = c.log ?? ((reason: string) => console.error(`storefront: a PIC file could not be read: ${reason}`));
+  if (!args.host || !args.token || c.env.secret.length < SECRET_MIN_LENGTH) return { state: "failed" };
+  try {
+    const response = await (c.fetchImpl ?? fetch)(`${c.env.apiBase}/storefront/v1/member/pic/files/${encodeURIComponent(args.id)}/${args.part}/`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${c.env.secret}`, "Content-Type": "application/json", Accept: "*/*" },
+      body: JSON.stringify({ host: args.host, token: args.token }),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(20000),
+    });
+    if (response.status === 404) return { state: "unavailable" };
+    if (response.status === 401 || response.status === 403) return { state: "refused", status: response.status };
+    if (response.status !== 200) {
+      log(`the API answered ${response.status}`);
+      return { state: "failed" };
+    }
+    return { state: "ok", bytes: await response.arrayBuffer(), type: response.headers.get("content-type") ?? "", disposition: response.headers.get("content-disposition") ?? "" };
+  } catch {
+    log("the file could not be read");
+    return { state: "failed" };
+  }
 }

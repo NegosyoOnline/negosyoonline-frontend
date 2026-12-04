@@ -111,6 +111,14 @@ export function moduleContent(slug: string, productName: string, d: ModuleData, 
 const empty = (): Markup => html`<p class="pic-empty">Nothing is published here yet.</p>`;
 
 /** A module or section the member may not open (403). */
+export const FILE_BUSY = "File not available right now";
+/** The page for a restricted file that cannot be opened: refused for this account (403) or the file store is down (503). */
+export function fileNoticeContent(kind: "forbidden" | "busy"): Markup {
+  return wrap("pic-noaccess", html`
+  ${crumbs([{ label: "Products", href: PRODUCTS_PATH }])}
+  <section class="pic-card" role="alert"><h1>${kind === "forbidden" ? "Not available" : FILE_BUSY}</h1><p>${kind === "forbidden" ? NO_ACCESS : "Please try again in a little while."}</p><a class="pic-btn pic-btn-solid" href="${PRODUCTS_PATH}">Back to Products</a></section>`);
+}
+
 export function noAccessContent(slug: string): Markup {
   return wrap("pic-noaccess", html`
   ${crumbs([{ label: "Products", href: PRODUCTS_PATH }])}

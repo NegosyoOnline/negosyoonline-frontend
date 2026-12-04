@@ -308,9 +308,17 @@ function qualityPanel(p: Detail): Markup {
 
 /** A stored token ("narrative_review") as plain words ("Narrative review"); the API sends the token, not a label. */
 export function humanize(token: string): string {
+  const known = STUDY_LABEL[token];
+  if (known) return known;
   const t = token.replace(/[_-]+/g, " ").trim();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
 }
+/** The study types the backend names (PIC_STUDY_TYPES) with a label of their own; any other token is spelled out by humanize(). */
+const STUDY_LABEL: Record<string, string> = {
+  systematic_review: "Systematic review", meta_analysis: "Meta-analysis", randomized_controlled_trial: "Randomized controlled trial",
+  human_clinical: "Human clinical study", observational: "Observational study", animal: "Animal study", laboratory: "Laboratory study",
+  narrative_review: "Narrative review", other: "Other study type",
+};
 const SCOPE_LABEL: Record<string, string> = {
   finished_product: "Studied on: finished product", ingredient: "Studied on: ingredient", nutrient: "Studied on: nutrient", plant_source: "Studied on: plant source",
   different_formulation: "Studied on: a different formulation", general: "General topic",
@@ -325,6 +333,9 @@ export function researchCardMarkup(r: ResearchCard): Markup {
   ${meta ? html`<p class="pic-res-meta">${meta}</p>` : ""}
   ${r.subject ? html`<p class="pic-res-meta">Subject: ${r.subject}</p>` : ""}
   ${r.summary ? html`<p>${r.summary}</p>` : ""}
+  ${r.relevance ? html`<div class="pic-relevance" role="group" aria-label="Relevance to this product"><h4>Relevance to this product</h4>
+    ${r.relevance.scope && SCOPE_LABEL[r.relevance.scope] ? html`<p class="pic-res-meta">${SCOPE_LABEL[r.relevance.scope]}</p>` : ""}
+    ${blocksMarkup(r.relevance.interpretation)}${r.relevance.limitations ? html`<p><strong>Limitations for this product:</strong> ${r.relevance.limitations}</p>` : ""}</div>` : ""}
   ${r.findings || r.limitations || r.topics.length ? html`<details class="pic-more-info"><summary>Findings and limitations</summary>
     ${r.topics.length ? html`<p class="pic-res-meta">Related topics: ${r.topics.join(", ")}</p>` : ""}
     ${r.findings ? html`<h4>Main findings</h4><p>${r.findings}</p>` : ""}${r.limitations ? html`<h4>Limitations</h4><p>${r.limitations}</p>` : ""}</details>` : ""}

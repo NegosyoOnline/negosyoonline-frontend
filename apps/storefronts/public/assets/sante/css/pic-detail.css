@@ -205,6 +205,10 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 .pic-scope { background: #FFF1CC; color: #5A3F00; }
 .pic-scope-finished_product { background: #D8F0E2; color: #00502A; }
 .pic-type { background: var(--pic-chip); border: 1px solid var(--pic-line); color: var(--pic-muted); }
+.pic-relevance { margin: 10px 0 12px; padding: 12px 14px; border: 1px solid var(--pic-line); border-left: 4px solid var(--pic-accent, #0A7A3E); border-radius: 10px; background: var(--pic-soft2, #F3F9F5); }
+.pic-relevance h4 { margin: 0 0 6px; font-size: 14.5px; color: var(--pic-title, #0B4A2A); }
+.pic-relevance p { margin: 0 0 6px; }
+.pic-relevance > :last-child { margin-bottom: 0; }
 .pic-res-meta { color: var(--pic-muted); font-size: 13.5px; }
 .pic-res-links { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
 .pic-more-info summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; color: var(--pic-accent); font-weight: 700; font-size: 14px; }

@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
-import { picDetailPage, picModulePage, picResearchPage, picTopicPage } from "../src/lib/pic-detail-flow.ts";
+import { picDetailPage, picFilePage, picModulePage, picResearchPage, picTopicPage } from "../src/lib/pic-detail-flow.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
@@ -328,4 +328,74 @@ test("the research filters take the real API shapes: {slug, name} topics, numeri
   assert.match(body, /<option value="narrative_review">Narrative review<\/option>/);
   assert.match(body, /<option value="finished_product">Finished product<\/option>/);
   assert.match(body, /<span class="pic-type">Narrative review<\/span>/);
+});
+
+const card = (over: Record<string, unknown> = {}) => ({ id: "r1", title: "Sample study", year: 2020, authors: "", journal: "", study_type: "randomized_controlled_trial", scope: "ingredient", subject: "", topics: [], summary: "Study summary.", findings: "", limitations: "", links: {}, ...over });
+
+test("a research card shows 'Relevance to this product' apart from the study summary, only when the API gives product_relevance", async () => {
+  const rel = { interpretation: [{ type: "p", text: "Sample interpretation." }], evidence_scope: "ingredient", limitations: "Sample limit." };
+  const f = fake({ ...base(), [`${P}/research`]: [ok({ product: { slug: "sample-canister", name: "Sample Canister" }, publications: [card({ product_relevance: rel }), card({ id: "r2", title: "Plain study", product_relevance: null })], total: 2, page: 1, filters: {} })] });
+  const body = mainOf(await (await picResearchPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/research/"), "sample-canister")).text());
+  assert.equal(body.match(/Relevance to this product/g)?.length, 2); // heading + aria-label of the one card that has it
+  assert.match(body, /<div class="pic-relevance"[^>]*><h4>Relevance to this product<\/h4>[^]*Sample interpretation\.[^]*Sample limit\./);
+  assert.ok(body.indexOf("Study summary.") < body.indexOf("pic-relevance"));
+  assert.match(body, /Randomized controlled trial/);
+});
+
+const FILE = (id = "2", part = "download") => dashOf(fake({}), `http://www.santetest.com/dashboard/pic-files/${id}/${part}/`);
+
+test("restricted files: the API's relative routes become this site's relay, absolute https stays direct, the token is never in a link", async () => {
+  const f = fake({ ...base(), [P]: [ok(PRODUCT({ downloads: [{ title: "Private sheet", type: "pdf", size_bytes: 2048, url: "/member/pic/files/7/download/" }, { title: "Public sheet", type: "pdf", size_bytes: 0, url: "https://abc123.public.blob.vercel-storage.com/pic/s.pdf" }, { title: "Odd", type: "pdf", size_bytes: 0, url: "/member/pic/files/x/download/" }] }))] });
+  const body = await (await picDetailPage(dashOf(f), "sample-canister")).text();
+  assert.match(body, /href="\/dashboard\/pic-files\/7\/download\/"/);
+  assert.match(body, /href="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/s\.pdf"/);
+  assert.doesNotMatch(body, /\/member\/pic\/files/);
+  assert.equal(body.includes(TOKEN), false);
+});
+
+test("the file relay posts the member session, keeps Content-Type and Content-Disposition, and is no-store", async () => {
+  const calls: { url: string; body: unknown }[] = [];
+  const d = FILE();
+  const f = fake({ ...base() });
+  const gate = dashOf(f); d.calls = { env, log: () => {}, fetchImpl: ((url: string, init: RequestInit) => {
+    if (url.includes("/pic/files/")) { calls.push({ url, body: JSON.parse(String(init.body)) }); return Promise.resolve(new Response("%PDF-1.4 sample", { status: 200, headers: { "Content-Type": "application/pdf", "Content-Disposition": 'attachment; filename="sheet.pdf"' } })); }
+    return gate.calls.fetchImpl!(url, init);
+  }) as never };
+  const r = await picFilePage(d, "2", "download");
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-type"), "application/pdf");
+  assert.equal(r.headers.get("content-disposition"), 'attachment; filename="sheet.pdf"');
+  assert.match(r.headers.get("cache-control") ?? "", /no-store/);
+  assert.equal(await r.text(), "%PDF-1.4 sample");
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/storefront\/v1\/member\/pic\/files\/2\/download\/$/);
+  assert.deepEqual(calls[0].body, { host: "demo.negosyotest.com", token: TOKEN });
+});
+
+for (const [status, expect, text] of [[403, 403, /Not available/], [503, 503, /File not available right now/], [404, 404, /Page not found/]] as const) {
+  test(`the file relay: the API's ${status} is the page with status ${expect}`, async () => {
+    const f = fake({ ...base() });
+    const gate = dashOf(f);
+    const d = FILE();
+    d.calls = { env, log: () => {}, fetchImpl: ((url: string, init: RequestInit) => {
+      if (url.includes("/pic/files/")) return Promise.resolve(Response.json({ error: { code: "x", message: "x" } }, { status }));
+      return gate.calls.fetchImpl!(url, init);
+    }) as never };
+    const r = await picFilePage(d, "2", "preview");
+    assert.equal(r.status, expect);
+    assert.match(await r.text(), text);
+  });
+}
+
+test("the file relay refuses a bad id or part before any call", async () => {
+  for (const [id, part] of [["x", "download"], ["2", "other"], ["99999999999", "preview"]]) assert.equal((await picFilePage(FILE(), id, part)).status, 404);
+});
+
+test("the marketing module draws the thumbnail the API sends as a plain URL, and relays restricted preview and download routes", async () => {
+  const f = fake({ ...base(), [`${P}/distributor/marketing`]: [ok({ product: { slug: "sample-canister", name: "Sample Canister" }, items: [{ title: "Caption sheet", type: "caption", thumb: BLOB, description: "", size_bytes: 192, preview_url: "/member/pic/files/1/preview/", download_url: "/member/pic/files/1/download/", copy_text: "Sample caption." }] })] });
+  const body = mainOf(await (await picModulePage(dashOf(f), "sample-canister", "marketing")).text());
+  assert.match(body, new RegExp(`<img src="${BLOB.replace(/[.]/g, "\\.")}"`));
+  assert.match(body, /href="\/dashboard\/pic-files\/1\/preview\/"/);
+  assert.match(body, /href="\/dashboard\/pic-files\/1\/download\/"/);
+  assert.doesNotMatch(body, /\/member\/pic\/files/);
 });

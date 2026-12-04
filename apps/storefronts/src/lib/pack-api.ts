@@ -131,7 +131,7 @@ export function referrerOf(v: unknown): string | undefined {
   return t.length >= 1 && t.length <= 80 && !/[\u0000-\u001f\u007f]/.test(t) ? t : undefined;
 }
 
-/** The funnel a visit opened (backend apps/pack/visits.py): the Membership Pack page or the Upgrade Sale; anything else is dropped (undefined), so an old page still works. */
+/** The funnel a visit opened (backend apps/pack/visits.py, the begin only): the Membership Pack page or the Upgrade Sale; anything else is dropped (undefined), so an old page still works. */
 export type Funnel = "pack_page" | "upgrade_sale";
 export function funnelOf(v: unknown): Funnel | undefined {
   return v === "pack_page" || v === "upgrade_sale" ? v : undefined;
@@ -141,7 +141,7 @@ export function visitBegin(args: Base & { ref: string; referrer?: string; funnel
   return packPost("visit", args, (b) => (record(b) && typeof b.ref === "string" ? { ref: b.ref } : null), c);
 }
 
-export function visitEvent(args: Base & { ref: string; event: string; percent?: number; funnel?: Funnel }, c: Calls) {
+export function visitEvent(args: Base & { ref: string; event: string; percent?: number }, c: Calls) {
   return packPost("visit/event", args, (b) => (record(b) && b.ok === true ? { ok: true } : null), c);
 }
 

@@ -149,7 +149,7 @@ test("without Accept the ref is never read, whatever the cookie", () => {
 
 /* ---- the funnel a visit opened (PARTNER-UI-UPDATE-1 F2) ---- */
 
-test("the visit route forwards funnel on begin and event when it is pack_page or upgrade_sale, and drops anything else", async () => {
+test("the visit route forwards funnel on begin only when it is pack_page or upgrade_sale, and drops anything else", async () => {
   const sent: Record<string, unknown>[] = [];
   await withDjango(async () => {
     const inner = globalThis.fetch;
@@ -163,5 +163,5 @@ test("the visit route forwards funnel on begin and event when it is pack_page or
     }
     await visitPost(visit({ op: "contact", ref: REF, full_name: "Ana", mobile: "9171234567", email: "a@b.test", funnel: "pack_page" }, ""));
   });
-  assert.deepEqual(sent.map((b) => b.funnel), ["pack_page", "pack_page", "upgrade_sale", "upgrade_sale", undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
+  assert.deepEqual(sent.map((b) => b.funnel), ["pack_page", undefined, "upgrade_sale", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
 });

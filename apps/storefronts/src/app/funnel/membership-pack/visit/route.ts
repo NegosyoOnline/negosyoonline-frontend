@@ -47,7 +47,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   else if (body.op === "event") {
     const percent = typeof body.percent === "number" && Number.isInteger(body.percent) ? body.percent : undefined;
-    answer = await visitEvent({ ...base, ref, ...f, event: text(body.event, 16), ...(percent === undefined ? {} : { percent }) }, calls);
+    answer = await visitEvent({ ...base, ref, event: text(body.event, 16), ...(percent === undefined ? {} : { percent }) }, calls);
   } else if (body.op === "contact") {
     answer = await visitContact(
       { ...base, ref, full_name: text(body.full_name, 200), mobile: localMobile(text(body.mobile, 40)), email: text(body.email, 254).trim() },

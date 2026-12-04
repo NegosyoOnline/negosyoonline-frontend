@@ -32,10 +32,10 @@ var s=document.createElement("script");s.src="/assets/sante/js/player.min.js?v=4
 load(function(){
 if(typeof playerjs==="undefined"||!playerjs.Player){return;}
 var player=new playerjs.Player(iframe),duration=0,bound=false,started=false,sent={},best=0,lastSec=null,lastAsk=0;
-function start(){if(started){return;}started=true;whenRef(function(r){send({op:"event",ref:r,funnel:FUNNEL,event:"start"});});}
+function start(){if(started){return;}started=true;whenRef(function(r){send({op:"event",ref:r,event:"start"});});}
 function cross(pct){
 MARKS.forEach(function(m){
-if(pct>=m&&!sent[m]){sent[m]=true;whenRef(function(r){send({op:"event",ref:r,funnel:FUNNEL,event:"percent",percent:m});});}
+if(pct>=m&&!sent[m]){sent[m]=true;whenRef(function(r){send({op:"event",ref:r,event:"percent",percent:m});});}
 });
 }
 /* One sample taken while the video plays with sound. Only a step forward of a few seconds from the last unmuted

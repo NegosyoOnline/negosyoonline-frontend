@@ -79,6 +79,10 @@ test("ladder states: none greys all seven and says Not ranked yet; first, middle
   for (const bad of ["Warrior", "legend", "", 3, {}, undefined]) { assert.equal(rankState(bad).slug, null); assert.deepEqual(states(bad), Array(7).fill("future")); }
   assert.equal(memberRank({ rank: "gold_ed" }), "gold_ed");
   for (const bad of [null, {}, { rank: "elite" }, { rank: 5 }, "x"]) assert.equal(memberRank(bad), null);
+  // a distributor with no (or an unknown) rank is at the Distributor milestone; a plain member is not ranked; a real rank wins
+  for (const d of [{ membership_type: "distributor" }, { membership_type: "distributor", rank: null }, { membership_type: "distributor", rank: "elite" }]) assert.equal(memberRank(d), "distributor");
+  assert.equal(memberRank({ membership_type: "member" }), null);
+  assert.equal(memberRank({ membership_type: "distributor", rank: "gold_ed" }), "gold_ed");
 });
 
 test("the hero: no rank says Not ranked yet with seven greyed steps; a rank says its name with one \"Your rank\"; no counts, rings, bars, thresholds or Warrior..Legend", async () => {
@@ -273,7 +277,7 @@ test("the route and its assets exist, the script writes no HTML, and the CSS has
 });
 
 test("Member and Distributor see the same page; the Distributor adds only the SMS Marketing tab", async () => {
-  const strip = (h: string) => h.replace(/<a class="sec-tab sec-tab-link"[\s\S]*?<\/a>/, "");
+  const strip = (h: string) => h.replace(/<a class="sec-tab sec-tab-link"[\s\S]*?<\/a>/, "").replace(/<section class="phq-card rank-hero"[\s\S]*?<\/section>/, ""); // the hero differs by design: a distributor is at the Distributor milestone
   const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
   const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor", capabilities: { sms_marketing: true } })))));
   assert.equal(strip(m).replace(/\s+/g, " "), strip(d).replace(/\s+/g, " "));
@@ -441,4 +445,14 @@ test("the Prospects tab: the store owner (verified by the ping) gets the store-w
     assert.match(g, /data-phq-body="prospects"/);
     assert.doesNotMatch(g, /id="jr-root"|store-prospects\.js/);
   }
+});
+
+test("the hero: a distributor with no rank is at the Distributor milestone (current, heading Distributor); a plain member with no rank still says Not ranked yet", async () => {
+  const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor" })))));
+  assert.match(d, /data-phq="rank-name">Distributor</);
+  assert.match(d, /class="rr-step current"[^>]*data-rank="distributor"/);
+  assert.equal((d.match(/Your rank</g) ?? []).length, 1);
+  const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
+  assert.match(m, /data-phq="rank-name">Not ranked yet</);
+  assert.equal((m.match(/class="rr-step future"/g) ?? []).length, 7);
 });

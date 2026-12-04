@@ -38,9 +38,10 @@ export function canSmsMarketing(member: unknown): boolean {
   return typeof caps === "object" && caps !== null && (caps as { sms_marketing?: unknown }).sms_marketing === true;
 }
 
-/** The member's rank: the slug from /me's `rank` when it is one of the six, else null. */
+/** The member's rank: the slug from /me's `rank` when it is one of the milestones; a distributor with no rank is at the first milestone, Distributor (Coach Ed: "the first milestone will be the distributor"); anyone else is null. */
 export function memberRank(member: unknown) {
-  return rankSlug(typeof member === "object" && member !== null ? (member as { rank?: unknown }).rank : null);
+  const m = typeof member === "object" && member !== null ? (member as { rank?: unknown; membership_type?: unknown }) : null;
+  return rankSlug(m?.rank) ?? (m?.membership_type === "distributor" ? rankSlug("distributor") : null);
 }
 
 /** The host the member is on, for the referral link: the Host header (as every other page address), else the request address. */

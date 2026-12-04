@@ -240,7 +240,7 @@ export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Mar
   const own = (key: Exclude<MenuKey, StoreKey>, icon: string, label: string, count: string | number | null): Markup => {
     const on = key === active;
     return linked
-      ? html`<a class="sec-tab" href="${PARTNERSHIP_PATH}#${key}">${body(icon, label, count)}</a>`
+      ? html`<a class="sec-tab${on ? " active" : ""}" href="${PARTNERSHIP_PATH}#${key}"${on ? html` aria-current="page"` : ""}>${body(icon, label, count)}</a>`
       : html`<button class="sec-tab${on ? " active" : ""}" type="button" role="tab" aria-selected="${on ? "true" : "false"}" data-phq-tab="${key}">${body(icon, label, count)}</button>`;
   };
   const sms = f.owner
@@ -263,6 +263,11 @@ export function partnershipFrame(f: Frame, o: { page: string; active: MenuKey; l
   </div>
   <div class="phq-toast" id="phq-toast" role="status" aria-live="polite"><span id="phq-toast-msg"></span></div>
 </div>`;
+}
+
+/** The Academy card holding one lesson (PARTNER-UI-UPDATE-1-FIX-3 H8): the same frame as the Academy tab (hero and menu stay), only the card body is the lesson. */
+export function academyLessonCard(lesson: Markup): Markup {
+  return html`<section class="phq-card phq-lesson" data-phq="academy-lesson">${cardHead(I.cap, "Academy", "Your courses and progress")}<div class="phq-lesson-body">${lesson}</div></section>`;
 }
 
 /** A store screen's card: the Partnership card head (title and one line) over the screen, which keeps its own ids. */

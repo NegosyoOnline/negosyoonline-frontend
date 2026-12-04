@@ -67,12 +67,12 @@ const VERSIONS: Record<string, string> = {
   "data/city-mun.json": "06b39d0d",
   "data/barangays.json": "4f4439a8",
   "css/pack-sms-base.css": "278a9c21", // this storefront's own file: the dash tokens and shared pieces under .sms-app (distributor SMS Marketing, ClickUp z8uq9mn1rd)
-  "css/pack-sms.css": "b8114418", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
+  "css/pack-sms.css": "cfba7320", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
   "css/pack-contacts.css": "32db1c3f", // this storefront's own file: the ported dash Contacts look (contacts.css)
   "js/sms-dash.js": "e4560013", // this storefront's own file: the NODash the ported scripts call (proxy, toast)
   "js/sms-compose.js": "b76e68a7", // ported from apps/dash inbox-sms.js: New SMS to a contact
   "js/sms-bulk.js": "5952c7c3", // ported from apps/dash inbox-bulk.js
-  "js/sms-schedule.js": "368f503c", // ported from apps/dash inbox-schedule.js
+  "js/sms-schedule.js": "1b1bc8e7", // ported from apps/dash inbox-schedule.js
   "js/sms-contacts.js": "3a188f14", // ported from apps/dash contacts.js
   "js/sms-inbox.js": "9113da36", // ported from apps/dash inbox.js, SMS Marketing mode only
   "js/sms-boot.js": "7d604de4", // this storefront's own file: opens the screen the page carries
@@ -94,7 +94,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-inbox-boot.js": "f694e37d", // this storefront's own file: starts the Store Inbox (ClickUp z8uq9mpu7f)
   "js/store-sms-boot.js": "07258015", // this storefront's own file: starts Store SMS (ClickUp z8uq9mpued)
   "js/store-sms.js": "f7796951", // this storefront's own file: the Store SMS page shell (tabs, probe, helpers) around the two ported screens (ClickUp z8uq9mpued)
-  "js/store-sms-schedule.js": "976eea0e", // ported from apps/dash inbox-schedule.js: the Schedule SMS screen of the store owner's Store SMS (ClickUp z8uq9mpued)
+  "js/store-sms-schedule.js": "316bb282", // ported from apps/dash inbox-schedule.js: the Schedule SMS screen of the store owner's Store SMS (ClickUp z8uq9mpued)
   "js/store-sms-bulk.js": "0b2d9455", // ported from apps/dash inbox-bulk.js: the Bulk SMS screen of the store owner's Store SMS (ClickUp z8uq9mpued)
   "js/store-sms-text.js": "3417e755", // ported from apps/dash inbox-sms.js: the Text (SMS) pieces and the New SMS screen of the store owner's SMS Marketing (ClickUp z8uq9mpxgr, FIX-2 G4)
   "js/sms-settings.js": "79794757", // this storefront's own file: the distributor's SMS Marketing Settings tab, the texting line's status (ClickUp z8uq9mpxgr, FIX-2 G4)
@@ -157,9 +157,9 @@ const VERSIONS: Record<string, string> = {
   "img/blog_1.webp": "99d5623c",
   "img/blog_2.webp": "6870f46a",
   "img/blog_3.webp": "cc22ea9b",
-  "css/pack-media.css": "ea8b5802", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
+  "css/pack-media.css": "4dce56ef", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "7c3fcf54", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
-  "css/pack-partnership.css": "9dbd3e6d", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
+  "css/pack-partnership.css": "f3717953", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
   "js/pack-partnership.js": "d7339972", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pack-education.css": "28686687", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
   "css/chat-widget.css": "223e3acc", // this storefront's own file: the website chat launcher and panel (G3 PR3)

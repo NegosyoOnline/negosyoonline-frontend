@@ -156,25 +156,14 @@ export function fragment(f: Filters, items: MediaAsset[], shown: number, count: 
   return html`<div data-ml-frag data-shown="${shown}" data-count="${count}" data-text="${countText(shown, count)}">${cards(items)}${moreLink(f, shown, count, nextOffset)}</div>`;
 }
 
-/** One filter pill: a radio the form submits on change (pack-media.js), drawn as a pill. */
-function pill(name: string, value: string, text: string, on: boolean): Markup {
-  return html`<label class="ml-pill"><input type="radio" name="${name}" value="${value}"${on ? html` checked` : ""}><span>${text}</span></label>`;
-}
-
-/** The filters as one row of pills like Prospects: All (clears every filter), the types, the categories, the products; a thin line sets the groups apart. */
-function pills(f: Filters, list: MediaList): Markup {
-  const all = !f.type && !f.category && !f.product_category;
-  const part = (name: string, options: MediaOption[], value: string, plural = false): Markup => html`${options.map((o) => pill(name, o.value, plural ? `${o.label}s` : o.label, value === o.value))}`;
-  const rule: Markup = html`<span class="ml-pill-rule" aria-hidden="true"></span>`;
-  return html`<div class="ml-pills" role="group" aria-label="Filter media" data-ml-pills>
-    <a class="ml-pill ml-pill-all${all ? " on" : ""}" href="${hrefFor({ ...NO_FILTERS, search: f.search, sort: f.sort })}"${all ? html` aria-current="true"` : ""}><span>All</span></a>
-    ${part("type", list.options.type, f.type, true)}${list.options.category.length ? rule : ""}${part("category", list.options.category, f.category)}${list.options.product_category.length ? rule : ""}${part("product_category", list.options.product_category, f.product_category)}
-  </div>`;
+/** One filter dropdown, in the house style of the sort (the pk-select pill): an "All ..." choice, then the options the backend lists. Choosing one submits the form (js/pack-media.js). */
+function dropdown(name: string, label: string, icon: string, all: string, options: MediaOption[], value: string, plural = false): Markup {
+  return html`<div class="ml-sort ml-dd ml-dd-${name}">${SVG(icon, 15)}<select name="${name}" aria-label="${label}" data-pk-select data-pk-select-nofilter data-keep-blank data-placeholder="${all}"><option value=""${value ? "" : html` selected`}>${all}</option>${options.map((o) => html`<option value="${o.value}"${value === o.value ? html` selected` : ""}>${plural ? `${o.label}s` : o.label}</option>`)}</select></div>`;
 }
 
 export const hasFilter = (f: Filters): boolean => Boolean(f.type || f.category || f.product_category || f.search);
 
-/** The Media Library inside its card (Partnership frame, PARTNER-UI-UPDATE-1-FIX-2 G6): no heading block and no left filter column; the search, sort and count sit over one row of filter pills, then the grid.
+/** The Media Library inside its card (Partnership frame, PARTNER-UI-UPDATE-1-FIX-2 G6): no heading block and no left filter column; one line of search, the Type, Category and Product category dropdowns and the sort (PARTNER-UI-UPDATE-1-FIX-3 H9: no count, no pill rows), then the grid.
     `items` are every card shown so far (the first `shown`). */
 export function mediaLibrary(f: Filters, list: MediaList, items: MediaAsset[], shown: number): Markup {
   const empty = items.length === 0;
@@ -183,12 +172,11 @@ export function mediaLibrary(f: Filters, list: MediaList, items: MediaAsset[], s
   <form class="ml-form" method="get" action="${MEDIA_PATH}" data-ml-form>
     <div class="ml-tools">
       <label class="ml-search">${SVG(I.search, 16)}<span class="sr-only">Search media</span><input type="search" name="search" value="${f.search}" maxlength="100" placeholder="Search materials&hellip;" autocomplete="off"></label>
+      ${dropdown("type", "Type", I.image, "All types", list.options.type, f.type, true)}${dropdown("category", "Category", I.all, "All categories", list.options.category, f.category)}${dropdown("product_category", "Product category", I.filter, "All products", list.options.product_category, f.product_category)}
       <div class="ml-sort">${SVG(I.sort, 15)}<select name="sort" aria-label="Sort" data-pk-select data-pk-select-nofilter><option value="newest"${f.sort !== "oldest" ? html` selected` : ""}>Newest first</option><option value="oldest"${f.sort === "oldest" ? html` selected` : ""}>Oldest first</option></select></div>
-      <p class="ml-count" id="ml-count" role="status" aria-live="polite" data-ml-count>${SVG(I.image, 15)}<span><b>${list.count}</b> ${list.count === 1 ? "asset" : "assets"}</span></p>
       <button type="submit" class="tr-btn tr-btn-go ml-btn ml-search-go">Search</button>
     </div>
-    ${pills(f, list)}
-    <section class="ml-main" aria-labelledby="ml-count">
+    <section class="ml-main" aria-label="Media">
       ${empty
         ? html`<section class="md-card" data-ml="empty"><p>${total === 0 && !hasFilter(f) ? NO_MEDIA : NO_MATCH}</p>${hasFilter(f) ? html`<p><a href="${MEDIA_PATH}">Clear filters</a></p>` : ""}</section>`
         : html`<div class="ml-grid" data-ml-grid>${cards(items)}</div>`}

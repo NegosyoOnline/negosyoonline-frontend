@@ -231,6 +231,16 @@ test("a locked lesson (409) shows a plain message with the way back, and no play
   assert.match(noHint, /href="\/dashboard\/partnership\/#academy">Back to Academy/);
 });
 
+test("H8: a lesson opens inside the Partnership frame: rank hero and vertical menu stay, the Academy card body is the lesson, with a way back to the Academy list", async () => {
+  const body = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON())] })), "lsn_2"));
+  assert.match(body, /data-md-page="partnership-lesson"/);
+  assert.match(body, /data-phq="rank"/);
+  assert.match(body, /<a class="sec-tab active" href="\/dashboard\/partnership\/#academy" aria-current="page">/);
+  assert.match(body, /<section class="phq-card phq-lesson" data-phq="academy-lesson">[^]*?<a class="tr-crumb" href="\/dashboard\/partnership\/#academy" data-tr="back">&larr; Back to Academy<\/a>[^]*?<iframe/);
+  assert.match(body, /css\/pack-partnership\.css/);
+  assert.doesNotMatch(body, /data-md-page="lesson"/);
+});
+
 /* ---- Stream lessons (R2) ------------------------------------------------------------------------------------------ */
 
 const STREAM_EMBED = "https://iframe.mediadelivery.net/embed/816560/0a1b2c3d-4e5f-6789-abcd-0123456789ab";

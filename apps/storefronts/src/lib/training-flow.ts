@@ -8,6 +8,8 @@ import { lockedHome, session, signedOut, tryAgain, type Dash } from "./dashboard
 import type { PackResult } from "./pack-api.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { redirect } from "./member.ts";
+import { PARTNERSHIP_SCRIPT, PARTNERSHIP_STYLE, partnershipFrameData } from "./partnership-flow.ts";
+import { academyLessonCard, partnershipFrame } from "../views/sante/partnership.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
 import { ACADEMY_PATH, TRAINING_ID, courseContent, lessonHref, resumeLesson, lessonContent, lockedContent, playerSrc, universityContent } from "../views/sante/training.ts";
 import type { Markup } from "./html.ts";
@@ -21,15 +23,21 @@ export const TRAINING_PAGES = { enabled: false };
 const args = (d: Dash) => ({ host: d.call.host, token: d.call.member_token });
 
 /** The page for a signed-in member, or the answer that ends the request. */
-async function gate(d: Dash): Promise<{ name: string } | { response: Response }> {
+async function gate(d: Dash): Promise<{ name: string; member: Parameters<typeof partnershipFrameData>[1] } | { response: Response }> {
   const s = await session(d);
   if ("response" in s) return s;
   const locked = await lockedHome(d);
-  return locked ? { response: locked } : { name: s.member.full_name };
+  return locked ? { response: locked } : { name: s.member.full_name, member: s.member };
 }
 
 function document(d: Dash, name: string, title: string, content: Markup, status = 200, scripts: string[] = []): Response {
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "partnership", content, scripts }), status);
+}
+
+/** A lesson (or the locked message) inside the Partnership frame: the rank hero and the vertical menu stay, only the Academy card body is the lesson (PARTNER-UI-UPDATE-1-FIX-3 H8). */
+async function lessonDocument(d: Dash, member: Parameters<typeof partnershipFrameData>[1], name: string, title: string, lesson: Markup, status = 200, scripts: string[] = []): Promise<Response> {
+  const content = partnershipFrame(await partnershipFrameData(d, member), { page: "partnership-lesson", active: "academy", linked: true, body: academyLessonCard(lesson) });
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT, ...scripts], styles: [PARTNERSHIP_STYLE] }), status);
 }
 
 /** What a failed read becomes: signed out, not found, or try again. */
@@ -73,10 +81,10 @@ export async function lessonPage(d: Dash, id: string): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   const r = await memberLesson({ ...args(d), id }, d.calls);
-  if (r.state === "refused" && r.status === 409) return document(d, g.name, "Lesson locked", lockedContent(), 409);
+  if (r.state === "refused" && r.status === 409) return lessonDocument(d, g.member, g.name, "Lesson locked", lockedContent(), 409);
   if (r.state !== "ok") return ended(d, r);
   const watched = r.lesson.video.kind === "stream" && playerSrc(r.lesson) !== "";
-  return document(d, g.name, r.lesson.title, lessonContent(r.lesson), 200, watched ? [WATCH_SCRIPT] : []);
+  return lessonDocument(d, g.member, g.name, r.lesson.title, lessonContent(r.lesson), 200, watched ? [WATCH_SCRIPT] : []);
 }
 
 const json = (body: Record<string, unknown>, status: number): Response =>

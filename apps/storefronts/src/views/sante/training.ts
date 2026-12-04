@@ -4,7 +4,6 @@
    The video is an iframe of an allowlisted embed host only (the same rule as the backend's, apps/training/services.py). */
 import { html, type Markup } from "../../lib/html.ts";
 import type { Course, CourseDetail, Lesson, LessonRow, Live, Resume } from "../../lib/training-api.ts";
-import { pageHero } from "./member-dash.ts";
 import { safeImage } from "./shop-shell.ts";
 
 export const TRAINING_PATH = "/dashboard/training/";
@@ -230,7 +229,8 @@ export function lessonContent(l: Lesson): Markup {
         ? html`<span class="tr-btn tr-btn-off" id="tr-next-lesson" aria-disabled="true">Next Lesson &rarr;</span>`
         : html`<a class="tr-btn tr-btn-go" id="tr-next-lesson" href="${nextHref}">Next Lesson &rarr;</a>`)
     : "";
-  return html`<div class="pd md-plain tr-page" data-md-page="lesson">
+  /* The lesson is the body of the Partnership frame's Academy card (PARTNER-UI-UPDATE-1-FIX-3 H8): no page wrapper of its own, a way back to the Academy list at the top of the card. */
+  return html`<div class="tr-page tr-in-phq" data-tr="lesson">
   <a class="tr-crumb" href="${ACADEMY_PATH}" data-tr="back">&larr; Back to Academy</a>
   <section class="tr-hero tr-lhero">
     <div class="tr-hero-tx">
@@ -269,7 +269,7 @@ export function lessonContent(l: Lesson): Markup {
 
 /** A locked lesson (409): a plain message and the way back. */
 export function lockedContent(): Markup {
-  return html`<div class="pd md-plain tr-page" data-md-page="lesson-locked">${pageHero("Lesson locked", "")}
-  <section class="md-card"><p>${LOCKED_LINE}</p><p><a class="md-app-btn" href="${ACADEMY_PATH}">Back to Academy</a></p></section>
+  return html`<div class="tr-page tr-in-phq" data-tr="lesson-locked"><h2 class="tr-h2">Lesson locked</h2>
+  <p>${LOCKED_LINE}</p><p><a class="md-app-btn" href="${ACADEMY_PATH}">Back to Academy</a></p>
 </div>`;
 }

@@ -569,9 +569,6 @@ html:not([data-theme="light"]) .sms-app .ib-ftip.is-below::after { border-bottom
 #view-inbox .ib-sc-form .ib-sc-why { margin: 6px 0 0 auto; text-align: right; }
 @media (width < 900px) { #view-inbox .ib-sc-form .ib-sc-why { margin-left: 0; text-align: left; } }
 @media (width < 600px) { #view-inbox .ib-sc-when { grid-template-columns: minmax(0, 1fr); } }
-#view-inbox .ib-sc-backlink { align-self: flex-start; color: var(--link); font-size: 15px; font-weight: 600; text-decoration: none; }
-#view-inbox .ib-sc-backlink:hover { text-decoration: underline; }
-#view-inbox .ib-sc-backlink:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 4px; }
 /* {first_name} (z8uq9mjj05): the "+ First name" button sits with the counter; the two help lines sit under the message. */
 #view-inbox .ib-cntgrp { display: inline-flex; align-items: center; gap: 10px; flex: none; }
 #view-inbox .ib-fn { min-height: 32px; padding: 0 10px; font-size: 14px; white-space: nowrap; }
@@ -663,7 +660,6 @@ html:not([data-theme="light"]) .sms-app .ib-ftip.is-below::after { border-bottom
   #view-inbox .ib-bk-pchip-x { position: relative; width: 28px; height: 28px; margin: -6px -4px -6px 0; font-size: 18px; }
   #view-inbox .ib-bk-pchip-x::after { content: ""; position: absolute; inset: -8px; }
   #view-inbox .ib-sclear { width: 44px; height: 44px; }
-  #view-inbox .ib-sc-backlink { display: inline-flex; align-items: center; min-height: 44px; }
   .sms-app .ib-combo-opt { min-height: 44px; box-sizing: border-box; }
   #view-inbox .cm-modes .no-btn, #view-inbox .cm-hide, #view-inbox .cm-confirm-actions .no-btn { min-height: 44px; }
 }

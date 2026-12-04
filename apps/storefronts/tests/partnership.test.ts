@@ -62,38 +62,42 @@ const base = (extra: Record<string, unknown> = {}, courses: Reply = COURSES, med
     "member/training/courses/crs_2": [DETAIL("crs_2", { modules: [{ id: "m2", title: "M", module_number: 1, completed_lessons: 1, total_lessons: 3, lessons: [LROW("les_5", true), LROW("les_7", false), LROW("les_8", false, true)] }], next_lesson: { id: "les_7", title: "Daily routine" } })] });
 const text = (r: Response) => r.text();
 
-test("the seven milestones, in order: Distributor, Director, Senior Director, Executive Director, Gold ED, Platinum ED, Diamond ED", () => {
-  assert.deepEqual(RANKS.map((r) => r.label), ["Distributor", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]);
-  assert.deepEqual(RANKS.map((r) => r.slug), ["distributor", "director", "senior_director", "executive_director", "gold_ed", "platinum_ed", "diamond_ed"]);
+test("the eight milestones, in order: Member, Distributor, Director, Senior Director, Executive Director, Gold ED, Platinum ED, Diamond ED", () => {
+  assert.deepEqual(RANKS.map((r) => r.label), ["Member", "Distributor", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]);
+  assert.deepEqual(RANKS.map((r) => r.slug), ["member", "distributor", "director", "senior_director", "executive_director", "gold_ed", "platinum_ed", "diamond_ed"]);
 });
 
-test("ladder states: none greys all seven and says Not ranked yet; first, middle and top rank check the lower ones and fill their own; an unknown value is none", () => {
+test("ladder states: none greys all eight and says Not ranked yet; first, middle and top rank check the lower ones and fill their own; an unknown value is none", () => {
   const states = (v: unknown) => rankState(v).steps.map((t) => t.state);
-  assert.deepEqual(states(null), Array(7).fill("future"));
+  assert.deepEqual(states(null), Array(8).fill("future"));
   assert.equal(rankState(null).label, "Not ranked yet");
-  assert.deepEqual(states("distributor"), ["current", "future", "future", "future", "future", "future", "future"]);
-  assert.deepEqual(states("director"), ["done", "current", "future", "future", "future", "future", "future"]);
-  assert.deepEqual(states("executive_director"), ["done", "done", "done", "current", "future", "future", "future"]);
-  assert.deepEqual(states("diamond_ed"), ["done", "done", "done", "done", "done", "done", "current"]);
+  assert.deepEqual(states("member"), ["current", "future", "future", "future", "future", "future", "future", "future"]);
+  assert.deepEqual(states("distributor"), ["done", "current", "future", "future", "future", "future", "future", "future"]);
+  assert.deepEqual(states("director"), ["done", "done", "current", "future", "future", "future", "future", "future"]);
+  assert.deepEqual(states("executive_director"), ["done", "done", "done", "done", "current", "future", "future", "future"]);
+  assert.deepEqual(states("diamond_ed"), ["done", "done", "done", "done", "done", "done", "done", "current"]);
   assert.equal(rankState("diamond_ed").label, "Diamond ED");
-  for (const bad of ["Warrior", "legend", "", 3, {}, undefined]) { assert.equal(rankState(bad).slug, null); assert.deepEqual(states(bad), Array(7).fill("future")); }
+  for (const bad of ["Warrior", "legend", "", 3, {}, undefined]) { assert.equal(rankState(bad).slug, null); assert.deepEqual(states(bad), Array(8).fill("future")); }
   assert.equal(memberRank({ rank: "gold_ed" }), "gold_ed");
   for (const bad of [null, {}, { rank: "elite" }, { rank: 5 }, "x"]) assert.equal(memberRank(bad), null);
-  // a distributor with no (or an unknown) rank is at the Distributor milestone; a plain member is not ranked; a real rank wins
+  // a distributor with no (or an unknown) rank is at the Distributor milestone; a plain Santé member is at Member (the first milestone); a real rank wins
   for (const d of [{ membership_type: "distributor" }, { membership_type: "distributor", rank: null }, { membership_type: "distributor", rank: "elite" }]) assert.equal(memberRank(d), "distributor");
-  assert.equal(memberRank({ membership_type: "member" }), null);
+  assert.equal(memberRank({ membership_type: "member" }), "member");
+  assert.equal(memberRank({ membership_type: "other" }), null);
   assert.equal(memberRank({ membership_type: "distributor", rank: "gold_ed" }), "gold_ed");
 });
 
-test("the hero: no rank says Not ranked yet with seven greyed steps; a rank says its name with one \"Your rank\"; no counts, rings, bars, thresholds or Warrior..Legend", async () => {
+test("the hero: no rank says Not ranked yet with eight greyed steps; a rank says its name with one \"Your rank\"; no counts, rings, bars, thresholds or Warrior..Legend", async () => {
   const none = await text(await partnershipPage(dashOf(fake(base()))));
   assert.match(none, /data-phq="rank-name">Not ranked yet</);
-  assert.equal((none.match(/class="rr-step future"/g) ?? []).length, 7);
+  assert.equal((none.match(/class="rr-step future"/g) ?? []).length, 8);
   assert.doesNotMatch(none, /Your rank/);
   const ed = await text(await partnershipPage(dashOf(fake(base({ rank: "executive_director" })))));
   assert.match(ed, /data-phq="rank-name">Executive Director</);
   assert.equal((ed.match(/Your rank</g) ?? []).length, 1);
+  assert.match(ed, /class="rr-step done"[^>]*data-rank="member"/);
   assert.match(ed, /class="rr-step done"[^>]*data-rank="director"/);
+  assert.equal((ed.match(/class="rr-step done"/g) ?? []).length, 4); // every achieved milestone, not only the current one
   assert.match(ed, /class="rr-step current"[^>]*data-rank="executive_director"/);
   assert.match(ed, /class="rr-step future"[^>]*data-rank="gold_ed"/);
   const unknown = await text(await partnershipPage(dashOf(fake(base({ rank: "legend" })))));
@@ -223,7 +227,7 @@ test("Media Library tab is the full library (escaped, public store only): cards 
   assert.match(h, /<h3 class="ml-name">Promo &lt;one&gt;<\/h3>/);
   assert.match(h, /data-ml-copy data-caption="Hi"/);
   assert.match(h, /\?download=1"/);
-  assert.match(h, /data-ml-pills/);
+  assert.match(h, /name="product_category" aria-label="Product category" data-pk-select/);
   assert.match(h, /data-phq-tab="media">[^]*?<span class="sec-count tnum">7<\/span>/);
   assert.match(h, /css\/pack-media\.css\?v=[0-9a-f]{8}/);
   assert.match(h, /js\/pack-media\.js\?v=[0-9a-f]{8}/);
@@ -447,12 +451,14 @@ test("the Prospects tab: the store owner (verified by the ping) gets the store-w
   }
 });
 
-test("the hero: a distributor with no rank is at the Distributor milestone (current, heading Distributor); a plain member with no rank still says Not ranked yet", async () => {
+test("the hero: a distributor with no rank is at Distributor (Member checked, Distributor current); a plain member is at Member (current, the other seven greyed)", async () => {
   const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor" })))));
   assert.match(d, /data-phq="rank-name">Distributor</);
+  assert.match(d, /class="rr-step done"[^>]*data-rank="member"/);
   assert.match(d, /class="rr-step current"[^>]*data-rank="distributor"/);
   assert.equal((d.match(/Your rank</g) ?? []).length, 1);
   const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
-  assert.match(m, /data-phq="rank-name">Not ranked yet</);
+  assert.match(m, /data-phq="rank-name">Member</);
+  assert.match(m, /class="rr-step current"[^>]*data-rank="member"/);
   assert.equal((m.match(/class="rr-step future"/g) ?? []).length, 7);
 });

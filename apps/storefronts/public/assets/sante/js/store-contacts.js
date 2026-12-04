@@ -610,7 +610,7 @@
     add(box, table);
     var total = num(S.total), pages = Math.max(1, Math.ceil(total / PAGE)), page = S.page + 1;
     var left = h("span", "ct-foot-l");
-    add(left, h("span", "jr-pr-count", whole(total) + (total === 1 ? " contact" : " contacts") + (S.q.trim() || S.group ? " match" : "")), savedNode());
+    add(left, h("span", "jr-pr-count", whole(total) + (total === 1 ? " contact" : " contacts") + (S.q.trim() || S.group ? " match" : "")));
     add(foot, left);
     if (pages > 1) {
       var nav = h("div", "jr-pr-pager"), prev = btn("Previous", "ghost", function () { if (S.page > 0) { S.page -= 1; loadList(); } }), next = btn("Next", "ghost", function () { if (S.next) { S.page += 1; loadList(); } });

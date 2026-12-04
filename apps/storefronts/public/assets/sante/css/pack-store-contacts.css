@@ -129,3 +129,5 @@
   .phq .ct-acts-group { width: 100%; }
   .phq .ct-acts-main { justify-content: stretch; }
 }
+/* FIX-3 review: the My Team pills stay in one row and scroll sideways when they do not fit, like the Prospects pills on a phone. */
+#view-contacts .jr-root .ct-chips.jr-pr-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }

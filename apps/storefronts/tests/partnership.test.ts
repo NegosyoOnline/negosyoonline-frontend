@@ -158,14 +158,14 @@ test("populated hub (what a later backend feeds): link with Copy, prospects and 
   for (const s of ["New Lead", "Account Setup", "Activated"]) assert.doesNotMatch(h.slice(h.indexOf('data-phq-chips="prospects"'), h.indexOf('data-phq-chips="team"')), new RegExp(s));
 });
 
-test("SMS Marketing: hidden for a Member, shown (linking /dashboard/sms/) for a Distributor", async () => {
+test("SMS Marketing: hidden for a Member, shown (linking /dashboard/partnership/sms/, inside the frame) for a Distributor", async () => {
   const member = await text(await partnershipPage(dashOf(fake(base()))));
   assert.doesNotMatch(member, /SMS Marketing/);
-  assert.doesNotMatch(member, /\/dashboard\/sms\//);
+  assert.doesNotMatch(member, /\/dashboard\/(partnership\/)?sms\//);
   const off = await text(await partnershipPage(dashOf(fake(base({ capabilities: { sms_marketing: false } })))));
   assert.doesNotMatch(off, /SMS Marketing/);
   const dist = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor", capabilities: { sms_marketing: true } })))));
-  assert.match(dist, /<a class="sec-tab sec-tab-link" href="\/dashboard\/sms\/" data-phq="sms-tab">[\s\S]*?SMS Marketing/);
+  assert.match(dist, /<a class="sec-tab" href="\/dashboard\/partnership\/sms\/" data-phq="sms-tab">[\s\S]*?SMS Marketing/);
 });
 
 test("canSmsMarketing reads only capabilities.sms_marketing === true", () => {
@@ -277,7 +277,7 @@ test("the route and its assets exist, the script writes no HTML, and the CSS has
 });
 
 test("Member and Distributor see the same page; the Distributor adds only the SMS Marketing tab", async () => {
-  const strip = (h: string) => h.replace(/<a class="sec-tab sec-tab-link"[\s\S]*?<\/a>/, "").replace(/<section class="phq-card rank-hero"[\s\S]*?<\/section>/, ""); // the hero differs by design: a distributor is at the Distributor milestone
+  const strip = (h: string) => h.replace(/<a class="sec-tab" href="\/dashboard\/partnership\/sms\/"[\s\S]*?<\/a>/, "").replace(/<section class="phq-card rank-hero"[\s\S]*?<\/section>/, ""); // the hero differs by design: a distributor is at the Distributor milestone
   const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
   const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor", capabilities: { sms_marketing: true } })))));
   assert.equal(strip(m).replace(/\s+/g, " "), strip(d).replace(/\s+/g, " "));

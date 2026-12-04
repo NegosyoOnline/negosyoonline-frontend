@@ -618,7 +618,7 @@
 
   /* The page's own tabs (Coach Ed 2026-11-24, INBOX-FIX-6). Inbox page: the channel tabs, then Settings ("" is the list, "settings" the Inbox settings card).
      SMS Marketing page: Inbox | Bulk SMS | Schedule SMS | Settings ("" the texts, "bulk" the Bulk SMS sends, "schedule" the Schedule SMS list, "settings" the SMS Gateway card). Each tab has its own address. */
-  var PAGE_PATHS = { inbox: { "": "/dashboard/sms/" }, sms: { "": "/dashboard/sms/", bulk: "/dashboard/sms/bulk/", schedule: "/dashboard/sms/schedule/" } };
+  var PAGE_PATHS = { inbox: { "": "/dashboard/partnership/sms/" }, sms: { "": "/dashboard/partnership/sms/", bulk: "/dashboard/partnership/sms/?tab=bulk", schedule: "/dashboard/partnership/sms/?tab=schedule" } }; /* a page of the Partnership frame (PARTNER-UI-UPDATE-1-FIX-1) */
   function normTab(mode, tab) { return (tab === "bulk" || tab === "schedule") && mode === "sms" ? tab : ""; }
   function pathOf(mode, tab) { return PAGE_PATHS[mode === "sms" ? "sms" : "inbox"][normTab(mode, tab)]; }
   /* The tab list of a page: [key, label]; "" is the main tab. */
@@ -807,7 +807,7 @@
       if (mine !== token || S !== st) return;
       st.bulk = r || false;
       var th = byId("ib-tools-host"); if (th) th.removeAttribute("data-mode");
-      if (!r && (st.tab === "bulk" || st.tab === "schedule")) { try { history.replaceState(null, "", PAGE_PATHS.sms[""] + location.search); } catch (e) { /* the address stays */ } setTab(""); return; } /* the Bulk SMS tab is not there for this store */
+      if (!r && (st.tab === "bulk" || st.tab === "schedule")) { try { history.replaceState(null, "", PAGE_PATHS.sms[""]); } catch (e) { /* the address stays */ } setTab(""); return; } /* the Bulk SMS tab is not there for this store */
       if (r && byId("ib-listbody")) drawList(); else if (byId("ib-listbody")) syncTools();
     });
   }
@@ -1201,7 +1201,7 @@
     if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; }
     S.bulkTab = BULK.screen(host, {
       D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, icon: icon, combo: combo, newKey: newKey, site: S.site, say: say,
-      gone: function () { if (S) S.bulk = false; try { history.replaceState(null, "", PAGE_PATHS.sms[""] + location.search); } catch (e) { /* the address stays */ } setTab(""); }
+      gone: function () { if (S) S.bulk = false; try { history.replaceState(null, "", PAGE_PATHS.sms[""]); } catch (e) { /* the address stays */ } setTab(""); }
     });
   }
   /* The Schedule SMS tab (INBOX-FIX-9): the screen of inbox-schedule.js in its own pane: the scheduled list and the schedule form. It sits behind the same
@@ -1212,7 +1212,7 @@
     if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
     S.schedTab = SCHED.screen(host, {
       D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, icon: icon, combo: combo, newKey: newKey, site: S.site, say: say,
-      gone: function () { if (S) S.bulk = false; try { history.replaceState(null, "", PAGE_PATHS.sms[""] + location.search); } catch (e) { /* the address stays */ } setTab(""); }
+      gone: function () { if (S) S.bulk = false; try { history.replaceState(null, "", PAGE_PATHS.sms[""]); } catch (e) { /* the address stays */ } setTab(""); }
     });
   }
   /* The left column: the row of filter buttons (built by syncTools() once there is something to filter), then the list. */

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
-import { contactsPage, smsApi, smsPage } from "../src/lib/sms-flow.ts";
+import { contactsPage, smsApi, smsMoved, smsPage } from "../src/lib/sms-flow.ts";
 import { PASS, planOf, queryOf } from "../src/lib/member-sms.ts";
 import { SITE } from "./site.ts";
 
@@ -41,14 +41,20 @@ const PLAIN = member({ membership_type: "member", capabilities: { sms_marketing:
 const NOPACK: Reply = { status: 200, body: { pack: null, registration: null } };
 
 test("a distributor with SMS Marketing gets every page, with the member chrome and the ported scripts", async () => {
-  for (const [tab, title, run] of [["", "SMS Marketing", smsPage], ["bulk", "Bulk SMS", smsPage], ["schedule", "Schedule SMS", smsPage]] as const) {
+  for (const [tab, title] of [["", "SMS Marketing"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"]] as const) {
     const f = fake({ "member/me": [DIST], "member/pack": [NOPACK] });
-    const res = await run(dashOf(f, "http://www.santetest.com/dashboard/sms/"), tab);
+    const res = await smsPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/sms/" + (tab ? `?tab=${tab}` : "")));
     assert.equal(res.status, 200);
     const page = await res.text();
     assert.match(page, new RegExp(`<title>${title} \\|`));
     assert.match(page, new RegExp(`id="view-inbox"[^>]*data-tab="${tab}"`));
     assert.match(page, /js\/sms-dash\.js\?v=[0-9a-f]{8}/);
+    // inside the Partnership frame (PARTNER-UI-UPDATE-1-FIX-1): the rank hero, the vertical menu with SMS Marketing current, the card, the frame's script and sheet first
+    assert.match(page, /class="pd md-plain phq" data-md-page="partnership-sms"/);
+    assert.match(page, /<a class="sec-tab active" href="\/dashboard\/partnership\/sms\/" aria-current="page" data-phq="sms-tab">/);
+    assert.match(page, /class="phq-card phq-store"/);
+    assert.ok(page.indexOf("pack-partnership.js") < page.indexOf("sms-dash.js") && page.indexOf("pack-partnership.css") < page.indexOf("pack-sms.css"));
+    assert.doesNotMatch(page, /Settings<\/button><\/div><\/section>[^]*ib-tab-settings|data-ch="settings"/);
     assert.ok(page.indexOf("sms-inbox.js") < page.indexOf("sms-boot.js"));
     assert.doesNotMatch(page, /<script>[^<]/); // no inline script
   }
@@ -61,23 +67,23 @@ test("a member without sms_marketing goes to Home from every page, and nothing e
   for (const kind of ["sms", "bulk", "schedule", "contacts"]) {
     const f = fake({ "member/me": [PLAIN] });
     const d = dashOf(f, "http://www.santetest.com/dashboard/x/");
-    const res = kind === "contacts" ? await contactsPage(d) : await smsPage(d, kind === "sms" ? "" : (kind as "bulk" | "schedule"));
+    const res = kind === "contacts" ? await contactsPage(d) : await smsPage(d);
     assert.equal(res.status, 303);
     assert.equal(res.headers.get("location"), "/dashboard/");
     assert.deepEqual(f.calls.map((c) => c.path), ["member/me"]);
   }
   const old = fake({ "member/me": [member({})] }); // an older API answer: no capabilities at all
-  assert.equal((await smsPage(dashOf(old, "http://www.santetest.com/dashboard/sms/"), "")).headers.get("location"), "/dashboard/");
+  assert.equal((await smsPage(dashOf(old, "http://www.santetest.com/dashboard/partnership/sms/"))).headers.get("location"), "/dashboard/");
 });
 
 test("signed out goes to the store home; a rejected order goes to My Purchases", async () => {
   const f = fake({});
-  const res = await smsPage(dashOf(f, "http://www.santetest.com/dashboard/sms/", {}, ""), "");
+  const res = await smsPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/sms/", {}, ""));
   assert.equal(res.headers.get("location"), "/");
   const g = fake({ "member/me": [DIST], "member/pack": [{ status: 200, body: { pack: { order_number: "SP-1", payment_status: "rejected", payment_label: "Needs attention", method_label: "Bank transfer", price_centavos: 100, tone: "att", benefits_off: true, proofs: [], lock: { reason_label: "Amount does not match", other_text: "", resubmitted: false, accounts: [] } }, registration: null } }] });
-  const locked = await smsPage(dashOf(g, "http://www.santetest.com/dashboard/sms/"), "");
+  const locked = await smsPage(dashOf(g, "http://www.santetest.com/dashboard/partnership/sms/"));
   assert.equal(locked.status, 303);
-  assert.notEqual(locked.headers.get("location"), "/dashboard/sms/");
+  assert.notEqual(locked.headers.get("location"), "/dashboard/partnership/sms/");
 });
 
 const plan = (method: string, path: string, query: Record<string, string> = {}, body: unknown = {}) => planOf(method, path.split("/"), query, body);
@@ -230,13 +236,22 @@ test("the shim: the dash's site paths go to this storefront's proxy; a member ha
   assert.equal((await d.call("GET", "/elsewhere/")).status, 404);
 });
 
-test("the page tabs are Inbox, Bulk SMS and Schedule SMS, with no Settings tab, at the dash's own paths", () => {
+test("the page tabs are Inbox, Bulk SMS and Schedule SMS, with no Settings tab, at the Partnership frame's paths", () => {
   const w = load(["sms-dash.js", "sms-compose.js", "sms-bulk.js", "sms-schedule.js", "sms-contacts.js", "sms-inbox.js"]);
   const u = w.NOInbox.util;
   assert.deepEqual(JSON.parse(JSON.stringify(u.pageTabs("sms"))), [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"]]);
   assert.equal(u.normTab("sms", "settings"), "");
   assert.deepEqual(JSON.parse(JSON.stringify(u.cycles.map((c: { dim: string }) => c.dim))), ["unread", "answered", "status"]); // the screen shows only unread (shownCycles)
   assert.equal(u.normTab("sms", "bulk"), "bulk");
-  assert.equal(u.pathOf("sms", "schedule"), "/dashboard/sms/schedule/");
-  assert.equal(u.pathOf("sms", ""), "/dashboard/sms/");
+  assert.equal(u.pathOf("sms", "schedule"), "/dashboard/partnership/sms/?tab=schedule");
+  assert.equal(u.pathOf("sms", "bulk"), "/dashboard/partnership/sms/?tab=bulk");
+  assert.equal(u.pathOf("sms", ""), "/dashboard/partnership/sms/");
+});
+
+test("the old SMS Marketing addresses redirect into the Partnership frame (308), tab kept", () => {
+  for (const [tab, to] of [["", "/dashboard/partnership/sms/"], ["bulk", "/dashboard/partnership/sms/?tab=bulk"], ["schedule", "/dashboard/partnership/sms/?tab=schedule"]] as const) {
+    const res = smsMoved(tab);
+    assert.equal(res.status, 308);
+    assert.equal(res.headers.get("location"), to);
+  }
 });

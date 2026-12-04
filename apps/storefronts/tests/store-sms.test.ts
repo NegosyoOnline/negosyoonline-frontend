@@ -201,7 +201,7 @@ test("the Store SMS page is a 404 for a non-owner or a dead ping, and nothing ow
 
 const input = (owner: boolean | undefined) => ({ hub: EMPTY_HUB, rank: null, academy: { state: "ok" as const, courses: [] }, media: { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] }, sms: false, ...(owner === undefined ? {} : { owner }) });
 
-test("F5: SMS Marketing is never shown twice. A store owner sees only the store item (even with capabilities.sms_marketing); a distributor with the capability sees their own (/dashboard/sms/); anyone else none", () => {
+test("F5: SMS Marketing is never shown twice. A store owner sees only the store item (even with capabilities.sms_marketing); a distributor with the capability sees their own (/dashboard/partnership/sms/); anyone else none", () => {
   const count = (h: string) => (h.match(/<span class="sec-lbl">SMS Marketing<\/span>/g) ?? []).length;
   const withSms = (owner: boolean | undefined, sms: boolean) => partnershipContent({ ...input(owner), sms }).value;
   // a store owner: only the store's item, whether or not the capability is on
@@ -209,16 +209,16 @@ test("F5: SMS Marketing is never shown twice. A store owner sees only the store 
     const h = withSms(true, sms);
     assert.equal(count(h), 1, `owner sms=${sms}`);
     assert.match(h, new RegExp(`<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">[^]*SMS Marketing</span></a>`));
-    assert.doesNotMatch(h, /href="\/dashboard\/sms\/"|data-phq="sms-tab"/);
+    assert.doesNotMatch(h, /href="\/dashboard\/(partnership\/)?sms\/"|data-phq="sms-tab"/);
   }
   // a distributor with the capability and no store: their own item, the dash SMS page
   for (const owner of [false, undefined]) {
     const h = withSms(owner, true);
     assert.equal(count(h), 1);
-    assert.match(h, /<a class="sec-tab sec-tab-link" href="\/dashboard\/sms\/" data-phq="sms-tab">[^]*SMS Marketing<\/span><\/a>/);
+    assert.match(h, /<a class="sec-tab" href="\/dashboard\/partnership\/sms\/" data-phq="sms-tab">[^]*SMS Marketing<\/span><\/a>/);
     assert.doesNotMatch(h, /store-sms/);
     // directly below My Team
-    assert.match(h, /data-phq-tab="team"[^]*?<\/button>\s*<a class="sec-tab sec-tab-link" href="\/dashboard\/sms\/"/);
+    assert.match(h, /data-phq-tab="team"[^]*?<\/button>\s*<a class="sec-tab" href="\/dashboard\/partnership\/sms\/"/);
   }
   // neither: no SMS Marketing at all
   assert.equal(count(withSms(false, false)), 0);

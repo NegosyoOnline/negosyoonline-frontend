@@ -16,7 +16,7 @@ import { safeImage } from "./shop-shell.ts";
 
 export const PARTNERSHIP_PATH = "/dashboard/partnership/";
 export { ACADEMY_PATH };
-export const SMS_PATH = "/dashboard/sms/";
+export const SMS_PATH = "/dashboard/partnership/sms/"; // a distributor's SMS Marketing: a page of this frame (the old /dashboard/sms/ redirects here)
 export const STORE_CONTACTS_PATH = "/dashboard/partnership/store-contacts/";
 export const NO_PROSPECTS = "No prospects yet";
 export const NO_TEAM = "No team members yet";
@@ -227,7 +227,7 @@ export type MenuKey = "prospects" | "team" | "academy" | "media" | "settings" | 
 
 /** The vertical menu (column 1): one list for every page that draws the Partnership tabs. On the Partnership page the own items are buttons that switch the body in place
     (`linked` false); on a store page they are links back to it (#key), and the store item for that page is the current one. SMS Marketing sits below My Team and is never shown twice:
-    the store owner gets the store's (Bulk SMS and Schedule SMS, /dashboard/partnership/store-sms/); otherwise a distributor with capabilities.sms_marketing gets their own (/dashboard/sms/).
+    the store owner gets the store's (Bulk SMS and Schedule SMS, /dashboard/partnership/store-sms/); otherwise a distributor with capabilities.sms_marketing gets their own (/dashboard/partnership/sms/, also inside this frame).
     There is no Store Prospect List item (the owner's list is the Prospects body), no Store Contacts item (the owner's contacts are the My Team body) and no Store Inbox item (hidden for now), PARTNER-UI-UPDATE-1-FIX-1. */
 export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Markup {
   const body = (icon: string, label: string, count: string | number | null): Markup => html`${SVG(icon, 15)} <span class="sec-lbl">${label}</span>${count === null ? "" : html` <span class="sec-count tnum">${count}</span>`}`;
@@ -241,7 +241,7 @@ export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Mar
     ? (active === "sms"
       ? html`<a class="sec-tab active" href="${STORE_SMS_PATH}" aria-current="page" data-phq="store-sms-tab">${body(I.chat, "SMS Marketing", null)}</a>`
       : html`<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">${body(I.chat, "SMS Marketing", null)}</a>`)
-    : f.sms ? html`<a class="sec-tab sec-tab-link" href="${SMS_PATH}" data-phq="sms-tab">${body(I.chat, "SMS Marketing", null)}</a>` : "";
+    : f.sms ? html`<a class="sec-tab${active === "sms" ? " active" : ""}" href="${SMS_PATH}"${active === "sms" ? html` aria-current="page"` : ""} data-phq="sms-tab">${body(I.chat, "SMS Marketing", null)}</a>` : "";
   return html`<div class="sec-tabs" aria-label="Partnership sections"${linked ? "" : html` role="tablist" aria-orientation="vertical" data-phq-tabs`}>
     ${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "My Team", f.storeTeam ? null : f.hub.team.length)}${sms}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${own("settings", I.sliders, "Settings", null)}
   </div>`;

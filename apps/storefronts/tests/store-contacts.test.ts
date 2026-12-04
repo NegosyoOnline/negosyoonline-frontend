@@ -218,3 +218,37 @@ test("My referrals (PARTNER-UI-UPDATE-1-FIX-1 F4): referrals=1 or true is sent a
   for (const v of ["0", "false", "yes", ""]) assert.equal(plan("GET", "contacts", { referrals: v })?.payload.referrals, undefined, v);
   assert.deepEqual(plan("GET", "contacts", { referrals: "1", group: "g1", q: "ma", cursor: "c" })?.payload, { group: "g1", q: "ma", cursor: "c", referrals: true });
 });
+
+/* ---- the real script in a vm: on a phone the Groups button opens the groups pane, which lists My referrals; picking it asks for referrals=1 ---- */
+test("phone: the Groups button opens the groups pane with All Contacts and My referrals (with its count); My referrals reads contacts with referrals=1 and goes back to the list", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; classList: { contains(c: string): boolean }; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
+  for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  const calls: string[] = [];
+  const fetch = (url: string, opts: { method: string }) => {
+    calls.push(`${opts.method} ${url}`);
+    const u = url.replace(/\?.*/, "");
+    const body: unknown = u.endsWith("/contacts/status/") ? { contacts: true, count: 5, max: 100, referrals: 2 } : u.endsWith("/contacts/groups/") ? { results: [] } : u.endsWith("/contacts/") ? { results: [], count: 0, next_cursor: null } : {};
+    const ok = u.endsWith("/status/") || u.endsWith("/groups/") || u.endsWith("/contacts/");
+    return Promise.resolve({ ok, status: ok ? 200 : 404, json: () => Promise.resolve(body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
+  const $ = (id: string) => doc.getElementById(id)!;
+  const side = () => $("ct-side").all((n) => n.tagName === "BUTTON");
+  assert.deepEqual(side().map((b) => b.textContent), ["All Contacts5", "My referrals2"]);
+  const back = $("ct-app").all((n) => n.tagName === "BUTTON" && n.classList.contains("ct-back"))[0];
+  back.fire("click");
+  assert.equal($("ct-app").getAttribute("data-pane"), "groups");
+  side()[1].fire("click");
+  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+  assert.equal($("ct-app").getAttribute("data-pane"), "list");
+  assert.ok(calls.some((c) => /^GET \/dashboard\/store\/api\/contacts\/\?referrals=1$/.test(c)), calls.join("\n"));
+  assert.equal(side()[1].getAttribute("aria-current"), "true");
+});

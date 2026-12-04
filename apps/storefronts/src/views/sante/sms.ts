@@ -5,14 +5,18 @@
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
 
-export const SMS_PATH = "/dashboard/sms/";
-export const SMS_BULK_PATH = "/dashboard/sms/bulk/";
-export const SMS_SCHEDULE_PATH = "/dashboard/sms/schedule/";
+/* The distributor's SMS Marketing is a page of the Partnership frame (PARTNER-UI-UPDATE-1-FIX-1); the old /dashboard/sms/, /bulk/ and /schedule/ addresses redirect to it. */
+export const SMS_PATH = "/dashboard/partnership/sms/";
+export const SMS_BULK_PATH = "/dashboard/partnership/sms/?tab=bulk";
+export const SMS_SCHEDULE_PATH = "/dashboard/partnership/sms/?tab=schedule";
+export const SMS_OLD_PATH = "/dashboard/sms/";
 export const CONTACTS_PATH = "/dashboard/contacts/";
 
 export type SmsTab = "" | "bulk" | "schedule";
 
 export const SMS_STYLES = ["css/pack-sms-base.css", "css/pack-sms.css", "css/pack-contacts.css"];
+/** The Partnership frame's sheet first, as the owner's SMS Marketing page has it, then the same screens' sheets. */
+export const SMS_PARTNERSHIP_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-contacts.css", "css/pack-store-inbox.css", "css/pack-store-sms.css"];
 /** The load order matters: the helpers first, the Inbox screen after the screens it mounts, the boot script last. */
 export const SMS_SCRIPTS = ["js/sms-dash.js", "js/sms-compose.js", "js/sms-bulk.js", "js/sms-schedule.js", "js/sms-contacts.js", "js/sms-inbox.js", "js/sms-boot.js"];
 export const CONTACTS_SCRIPTS = ["js/sms-dash.js", "js/sms-contacts.js", "js/sms-boot.js"];
@@ -21,7 +25,7 @@ export const SMS_TITLES: Record<SmsTab, string> = { "": "SMS Marketing", bulk: "
 
 /** The Inbox, Bulk SMS and Schedule SMS pages: one frame, the tab named in data-tab. */
 export function smsContent(tab: SmsTab): Markup {
-  return html`<div class="sms-app">
+  return html`<div class="sms-app so-sms">
 <section class="view" id="view-inbox" aria-labelledby="h-inbox" data-tab="${tab}">
   <h1 class="bl-sr" id="h-inbox" tabindex="-1">${SMS_TITLES[tab]}</h1>
   <div id="ib-root"><p class="sms-boot">Loading…</p></div>

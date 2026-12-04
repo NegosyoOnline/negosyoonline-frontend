@@ -627,7 +627,7 @@
       return;
     }
     var table = h("table", "jr-table jr-pr-table ct-tbl"), head = h("thead", ""), hr = h("tr", ""), body = h("tbody", "");
-    ["Member", "Ranks", "Groups", "Mobile", "Action"].forEach(function (t, i) { var th = h("th", i === 4 ? "jr-pr-th-act ct-th-act" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th); });
+    ["Member", "Mobile", "Ranks", "Groups", "Action"].forEach(function (t, i) { var th = h("th", i === 4 ? "jr-pr-th-act ct-th-act" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th); });
     add(head, hr);
     rows.forEach(function (c) { body.appendChild(rowOf(c)); });
     add(table, head, body);
@@ -669,7 +669,7 @@
     del.addEventListener("click", function () { confirmDelete(c, del); });
     function slot(btn_) { return add(h("span", "jr-act-slot"), btn_); }
     add(box2, slot(edit), slot(del)); add(ac, box2);
-    add(tr, who, mt, gt, st, ac);
+    add(tr, who, st, mt, gt, ac); /* MY-TEAM-MOBILE-RIGHT-OF-NAME (Coach Ed, 2026-12-04): Member, Mobile, Ranks, Groups, Action; a phone card follows the same order */
     S.rowNodes[c.id] = tr;
     return tr;
   }

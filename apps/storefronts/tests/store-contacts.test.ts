@@ -282,12 +282,14 @@ test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actu
   for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const chips = section.all((n) => n.getAttribute("data-label") === "Ranks").map((n) => n.textContent);
+  const order = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null)[0].all((n) => n.tagName === "TD").map((n) => n.getAttribute("data-label"));
+  assert.deepEqual(order, [null, "Mobile", "Ranks", "Groups", null]); // name, then Mobile, Ranks, Groups, then the actions (MY-TEAM-MOBILE-RIGHT-OF-NAME)
   assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor"]); // rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor)
 });
 
 test("My Team table: Ranks and Mobile columns, full mobile with the masked one as fallback, no Texts column or masked line (MY-TEAM-CONTACTS-COLUMNS)", () => {
   const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
-  assert.match(src, /\["Member", "Ranks", "Groups", "Mobile", "Action"\]/);
+  assert.match(src, /\["Member", "Mobile", "Ranks", "Groups", "Action"\]/);
   assert.match(src, /setAttribute\("data-label", "Ranks"\)/);
   assert.match(src, /setAttribute\("data-label", "Mobile"\)/);
   assert.match(src, /typeof c\.mobile === "string" && c\.mobile \? c\.mobile : \(typeof c\.mobile_masked === "string" \? c\.mobile_masked : ""\)/);

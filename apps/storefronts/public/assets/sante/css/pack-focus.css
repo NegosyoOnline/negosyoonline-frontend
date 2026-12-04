@@ -7,9 +7,15 @@
    focus on a button, link or card keeps one thin NON-blue outline in the house dark green (--pk-focus), never blue, never gold. */
 :root { --pk-focus: #03572d; }
 html[data-theme="dark"] { --pk-focus: #8BE0B8; }
-body.mem :is(input, textarea, select, [contenteditable]):is(:focus, :focus-visible),
+body.mem :is(input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]):is(:focus, :focus-visible),
 body.mem .inp:is(:focus, :focus-visible), body.mem .otp-box:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; }
 body.mem :is(.sc-phone, .sc-phone-input, .pk-select-box, .pk-date-box, .ac-combo, .ml-search, .ml-sort, .ib-qs, .ib-reply, .ct-combo-box, .ib-combo-box, .ds-combo-box, .ds-tools, .tbl-search, .jr-pr-tools):is(:focus-within, :focus-visible) { box-shadow: none !important; outline: none !important; }
+/* the custom dropdown and date picker (pack-select.css) paint a content-blue border while open: the dashboard keeps its normal neutral one */
+body.mem .pk-select.is-open .pk-select-box, body.mem .pk-date.is-open .pk-date-box { border-color: var(--pk-tint); outline: none; }
+html.ic-dark body.mem .pk-select.is-open .pk-select-box, html.ic-dark body.mem .pk-date.is-open .pk-date-box { border-color: rgba(255,255,255,.12); }
+/* a checkbox or radio keeps a minimal non-blue keyboard indicator */
+body.mem input:is([type=checkbox], [type=radio]):focus:not(:focus-visible) { outline: none; }
+body.mem input:is([type=checkbox], [type=radio]):focus-visible { outline: 2px solid var(--pk-focus); outline-offset: 2px; box-shadow: none; }
 body.mem :where(button, a, [role=button], summary, [tabindex]):not(input):focus:not(:focus-visible) { outline: none; }
 body.mem :where(button, a[href], [role=button], summary, [tabindex="0"], .ac-link):focus-visible { outline: 2px solid var(--pk-focus); outline-offset: 2px; }
 /* the older store-wide rule (pack-storefront.css --sf-focus) is blue: the dashboard takes the green */

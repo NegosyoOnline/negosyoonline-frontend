@@ -189,7 +189,7 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|document\.write|eval\(/);
   assert.match(src, /ct-combo-native/); // the select stays as the hidden source of truth behind the house dropdown
   assert.match(src, /role: "combobox"/);
-  assert.match(src, /\["legacy", "Legacy Distributor"\]/);
+  assert.match(src, /"Legacy Distributor"[^]*switchTab\("legacy"\)/);
   assert.match(src, /window\.NOStoreDistributors/);
   const dist = readFileSync(path.join(PUBLIC, "js", "store-distributors.js"), "utf8");
   assert.match(dist, /var D = window\.NOOwner;/);
@@ -220,7 +220,7 @@ test("My referrals (PARTNER-UI-UPDATE-1-FIX-1 F4): referrals=1 or true is sent a
 });
 
 /* ---- the real script in a vm: on a phone the Groups button opens the groups pane, which lists My referrals; picking it asks for referrals=1 ---- */
-test("phone: the Groups button opens the groups pane with All Contacts and My referrals (with its count); My referrals reads contacts with referrals=1 and goes back to the list", async () => {
+test("My Team (TWC Inc layout): the filter chips are All and My referrals (with their counts); My referrals reads contacts with referrals=1 and is the pressed chip", async () => {
   const { makeDocument } = await import("./dom.mjs");
   const vm = await import("node:vm");
   type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; classList: { contains(c: string): boolean }; tagName: string };
@@ -228,6 +228,7 @@ test("phone: the Groups button opens the groups pane with All Contacts and My re
   const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
   for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
   doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
   const calls: string[] = [];
   const fetch = (url: string, opts: { method: string }) => {
     calls.push(`${opts.method} ${url}`);
@@ -242,13 +243,11 @@ test("phone: the Groups button opens the groups pane with All Contacts and My re
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const $ = (id: string) => doc.getElementById(id)!;
   const side = () => $("ct-side").all((n) => n.tagName === "BUTTON");
-  assert.deepEqual(side().map((b) => b.textContent), ["All Contacts5", "My referrals2"]);
-  const back = $("ct-app").all((n) => n.tagName === "BUTTON" && n.classList.contains("ct-back"))[0];
-  back.fire("click");
-  assert.equal($("ct-app").getAttribute("data-pane"), "groups");
+  assert.deepEqual(side().map((b) => b.textContent), ["All5", "My referrals2"]);
+  assert.equal(side()[0].getAttribute("aria-pressed"), "true");
+  assert.equal($("ct-app").getAttribute("data-pane"), null); // no three-pane layout any more
   side()[1].fire("click");
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
-  assert.equal($("ct-app").getAttribute("data-pane"), "list");
   assert.ok(calls.some((c) => /^GET \/dashboard\/store\/api\/contacts\/\?referrals=1$/.test(c)), calls.join("\n"));
-  assert.equal(side()[1].getAttribute("aria-current"), "true");
+  assert.equal(side()[1].getAttribute("aria-pressed"), "true");
 });

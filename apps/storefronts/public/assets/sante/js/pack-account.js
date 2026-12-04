@@ -2,7 +2,7 @@
    Opens and closes the modals (every one is a <dialog> holding a server-posted form, so this file only shows them), opens the one a
    post left open, marks a submit busy, and runs the photo: pick a file, crop a square in a canvas (drag, zoom), and post it as a
    JPEG file in the photo form's `image` field. Contact & Security (z8uq9mpqx9) runs its three modals here on top of pack-contact.js, and
-   a Legal row's Accept posts the existing form and flips the row in place. No library, no inline script. */
+   a Legal row's Accept posts the existing form and flips the row in place. The Santé referral code card (#sante-ref) opens an inline form and saves through this site's own /dashboard/account/sante-ref/. No library, no inline script. */
 (function () {
   "use strict";
   var root = document.querySelector("[data-ac]");
@@ -230,6 +230,75 @@
       });
     });
   });
+
+  /* ---- Santé referral code: Edit/Add opens an inline form; Save posts to this site, Django decides what a code may be ---- */
+  var refCard = document.querySelector("[data-ac-ref]");
+  if (refCard) {
+    var refVal = refCard.querySelector("[data-ac-ref-val]"), refBtn = refCard.querySelector("[data-ac-ref-edit]");
+    var refForm = refCard.querySelector("[data-ac-ref-form]"), refHelp = refCard.querySelector("[data-ac-ref-help]");
+    var refCode = refCard.getAttribute("data-ac-ref-code") || "", refPath = refCard.getAttribute("data-ac-ref-path") || "";
+    var refHelpText = refHelp ? refHelp.textContent : "", refBusy = false;
+    /* display only: what a pasted link holds after ref= (Django is the authority on what is saved) */
+    var refPreview = function (raw) { var m = /(?:^|[?&#\/])ref=([^&#\s]*)/i.exec(raw); return m ? m[1] : ""; };
+    var refPaint = function () {
+      refVal.textContent = "";
+      if (refCode) refVal.textContent = refCode;
+      else { var n = document.createElement("span"); n.className = "ac-none"; n.textContent = "Not added yet"; refVal.appendChild(n); }
+      refBtn.textContent = refCode ? "Edit" : "Add";
+    };
+    var refClose = function () { refForm.hidden = true; refForm.textContent = ""; refBtn.hidden = false; refVal.closest(".ac-row").hidden = false; };
+    var refOpen = function () {
+      refForm.textContent = "";
+      var label = document.createElement("label");
+      label.setAttribute("for", "ac-ref-input"); label.className = "ac-ref-lbl"; label.textContent = "Santé referral code";
+      var input = document.createElement("input");
+      input.type = "text"; input.id = "ac-ref-input"; input.className = "inp"; input.name = "sante_ref_code";
+      input.placeholder = "Paste your Santé code or link"; input.value = refCode; input.maxLength = 500;
+      input.autocomplete = "off"; input.spellcheck = false; input.setAttribute("autocapitalize", "off");
+      input.setAttribute("aria-describedby", "ac-ref-msg");
+      var msg = document.createElement("p");
+      msg.id = "ac-ref-msg"; msg.className = "ac-ref-msg"; msg.setAttribute("role", "alert"); msg.hidden = true;
+      var btns = document.createElement("div");
+      btns.className = "ac-ref-btns";
+      var save = document.createElement("button");
+      save.type = "button"; save.className = "btn sm"; save.textContent = "Save";
+      var cancel = document.createElement("button");
+      cancel.type = "button"; cancel.className = "pk-linkbtn"; cancel.textContent = "Cancel";
+      btns.appendChild(save); btns.appendChild(cancel);
+      [label, input, msg, btns].forEach(function (n) { refForm.appendChild(n); });
+      refForm.hidden = false; refBtn.hidden = true; refVal.closest(".ac-row").hidden = true;
+      var note = function (text, bad) { msg.textContent = text; msg.hidden = !text; msg.className = "ac-ref-msg" + (bad ? " bad" : ""); if (bad) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid"); };
+      input.addEventListener("input", function () {
+        var found = refPreview(input.value);
+        note(found ? "Code found in the link: " + found : "", false);
+      });
+      var submit = function () {
+        if (refBusy) return;
+        refBusy = true; save.setAttribute("aria-busy", "true"); note("", false);
+        fetchJson(refPath, { sante_ref_code: input.value.trim() }).then(function (r) {
+          refBusy = false; save.removeAttribute("aria-busy");
+          var b = r.body || {};
+          if (b.ok === true && typeof b.sante_ref_code === "string") {
+            refCode = b.sante_ref_code; refCard.setAttribute("data-ac-ref-code", refCode);
+            refClose(); refPaint();
+            toast(refCode ? "Santé referral code saved." : "Santé referral code removed.");
+          } else if (b.signed_out) window.location.assign(b.redirect || "/");
+          else note(b.message || "We could not save it. Please try again shortly.", true);
+        }, function () { refBusy = false; save.removeAttribute("aria-busy"); note("We could not save it. Please check your connection and try again.", true); });
+      };
+      save.addEventListener("click", submit);
+      cancel.addEventListener("click", function () { refClose(); refPaint(); refBtn.focus(); });
+      input.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); submit(); }
+        else if (e.key === "Escape") { refClose(); refPaint(); refBtn.focus(); }
+      });
+      /* no autofocus: the member taps into the field */
+    };
+    refBtn.addEventListener("click", refOpen);
+    /* the hint link /dashboard/account/#sante-ref: bring the card into view once the page has settled (a phone's address bar and the member bar move the layout) */
+    var toRef = function () { if (location.hash === "#sante-ref") { try { refCard.scrollIntoView({ block: "start" }); } catch (e) { refCard.scrollIntoView(); } } };
+    if (location.hash === "#sante-ref") { toRef(); window.addEventListener("load", function () { setTimeout(toRef, 150); }); }
+  }
 
   /* ---- photo ---- */
   var input = document.getElementById("ac-file"), canvas = document.getElementById("ac-crop");

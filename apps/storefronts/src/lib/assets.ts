@@ -84,7 +84,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-contacts.css": "8f8c5d9e", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
   "js/store-contacts.js": "9c26cfdb", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-contacts-boot.js": "3ad72177", // this storefront's own file: starts Store Contacts (ClickUp z8uq9mpu7e)
-  "css/pack-store-distributors.css": "66de14f3", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
+  "css/pack-store-distributors.css": "4859d5bf", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-distributors.js": "b897d4d2", // ported from apps/dash distributors.js: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
   "data/distributors-sample.csv": "91670dcf", // the sample CSV of the Legacy Distributor upload (apps/dash samples/distributors-sample.csv)
   "js/store-registrations.js": "13f8d58a", // ported from apps/dash registrations.js: Registrations (ClickUp z8uq9mptz0)
@@ -97,8 +97,8 @@ const VERSIONS: Record<string, string> = {
   "js/store-sms-schedule.js": "976eea0e", // ported from apps/dash inbox-schedule.js: the Schedule SMS screen of the store owner's Store SMS (ClickUp z8uq9mpued)
   "js/store-sms-bulk.js": "0b2d9455", // ported from apps/dash inbox-bulk.js: the Bulk SMS screen of the store owner's Store SMS (ClickUp z8uq9mpued)
   "css/pack-store-sms.css": "e7e32ed3", // this storefront's own file: the room for the Partnership tab strip above Store SMS and its SMS Settings line (ClickUp z8uq9mpued, S4 of the sales menus)
-  "css/pack-store-prospects.css": "70c4bcbd", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
-  "js/store-prospects.js": "941f9ad0", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
+  "css/pack-store-prospects.css": "ae806fa5", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
+  "js/store-prospects.js": "96816637", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
   "js/store-prospects-boot.js": "30426bdc", // this storefront's own file: starts the Prospect List (ClickUp z8uq9mpu7g)
   "js/owner-dash.js": "ba19cf7b", // this storefront's own file: the NOOwner shim the owner screens call (ClickUp z8uq9mpr5g, S0 of the sales menus)
   "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload
@@ -157,8 +157,8 @@ const VERSIONS: Record<string, string> = {
   "img/blog_3.webp": "cc22ea9b",
   "css/pack-media.css": "0d23ece3", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "95507fb6", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
-  "css/pack-partnership.css": "021326e6", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
-  "js/pack-partnership.js": "1514a390", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
+  "css/pack-partnership.css": "bc1cc4be", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
+  "js/pack-partnership.js": "52080d49", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pack-education.css": "28686687", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
   "css/chat-widget.css": "223e3acc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)

@@ -7,6 +7,13 @@
   if (!root) return;
   var NAMES = ["prospects", "team", "academy", "media", "settings"];
 
+  /* a phone: the hero would fill the first screen, so the chosen body is brought into view (on a store page, on a #tab address and when a menu item is tapped); a plain /dashboard/partnership/ keeps the hero on top */
+  var bodyCol = root.querySelector(".phq-body");
+  function toBody() {
+    if (!bodyCol || !window.matchMedia || !window.matchMedia("(max-width: 899px)").matches) return;
+    var calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    try { bodyCol.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" }); } catch (e) { bodyCol.scrollIntoView(); }
+  }
   function show(name) {
     if (NAMES.indexOf(name) === -1) name = "prospects";
     root.querySelectorAll("[data-phq-sec]").forEach(function (s) { s.hidden = s.getAttribute("data-phq-sec") !== name; });
@@ -20,13 +27,15 @@
     t.addEventListener("click", function () {
       var name = t.getAttribute("data-phq-tab");
       show(name);
+      toBody();
       try { history.replaceState(null, "", "#" + name); } catch {}
     });
   });
   if (root.querySelector("[data-phq-sec]")) {
     show(location.hash.replace("#", ""));
+    if (NAMES.indexOf(location.hash.replace("#", "")) !== -1) toBody();
     window.addEventListener("hashchange", function () { show(location.hash.replace("#", "")); });
-  }
+  } else toBody();
 
   /* search + chips: each table filters its own rows */
   ["prospects", "team"].forEach(function (key) {

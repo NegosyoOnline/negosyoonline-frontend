@@ -196,9 +196,8 @@
   /* ---------- the prospects card ---------- */
 
   function prospectsCard() {
-    var c = h("section", "jr-card jr-pr-card"), head = h("div", "jr-pr-head"), t = h("h2", "jr-pr-title", "Store Prospect List"), tb = h("div", "jr-pr-tools"), main = h("div", "jr-pr-main"), txt = h("div", "jr-pr-headtxt");
+    var c = h("section", "jr-card jr-pr-card"), t = h("h2", "jr-pr-title jr-sr", "Store Prospect List"), tb = h("div", "jr-pr-tools"), bar = h("div", "jr-pr-toolbar"), main = h("div", "jr-pr-main");
     c.setAttribute("aria-labelledby", "jr-h-prospects"); t.setAttribute("id", "jr-h-prospects");
-    add(txt, t, h("p", "jr-pr-lead", "People who visited your Membership Pack page"));
     var lab = D.el("label", { "for": "jr-pr-q", "class": "jr-sr" }, "Search by name, order number, mobile or email");
     var inp = D.el("input", { id: "jr-pr-q", type: "search", "class": "jr-pr-q", placeholder: "Search by name, order number, mobile or email", autocomplete: "off", maxlength: "120" });
     inp.addEventListener("input", function () {
@@ -207,10 +206,10 @@
       pr.timer = setTimeout(function () { pr.timer = null; var v = inp.value.trim(); if (v !== pr.q) { pr.q = v; pr.page = 1; prRead(); } }, 300);
     });
     /* The same field as the top-right quick search (dash.css .qs-field): a magnifier inside the box. */
-    var mag = icon("search"); add(tb, lab, mag, inp); add(head, txt, tb);
+    var mag = icon("search"); add(tb, lab, mag, inp); add(bar, tb);
     var chips = h("div", "jr-pr-chips"); chips.setAttribute("id", "jr-pr-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter prospects by stage");
     var body = h("div", "jr-pr-body"); body.setAttribute("id", "jr-pr-body");
-    add(main, chips, body); add(c, head, main);
+    add(main, t, bar, chips, body); add(c, main);
     prChips(); prBody();
     return c;
   }

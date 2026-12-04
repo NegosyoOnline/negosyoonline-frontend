@@ -48,7 +48,7 @@
 .phq .phq-cols { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 18px; align-items: start; min-width: 0; }
 .phq .phq-body { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .phq .sec-tabs { display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px; box-shadow: 0 1px 2px rgba(3,87,45,.05); min-width: 0; }
-.phq .sec-tab { display: flex; align-items: center; gap: 9px; width: 100%; background: none; border: 0; border-left: 3px solid transparent; border-radius: 8px; padding: 10px 12px; min-height: 44px; font-size: 15px; font-weight: 700; color: var(--mut); cursor: pointer; text-decoration: none; text-align: left; min-width: 0; }
+.phq .sec-tab { box-sizing: border-box; display: flex; align-items: center; gap: 9px; width: 100%; background: none; border: 0; border-left: 3px solid transparent; border-radius: 8px; padding: 10px 12px; min-height: 44px; font-size: 15px; font-weight: 700; color: var(--mut); cursor: pointer; text-decoration: none; text-align: left; min-width: 0; }
 .phq .sec-tab svg { opacity: .75; flex: 0 0 auto; }
 .phq .sec-lbl { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .phq .sec-tab:hover { color: var(--g); background: var(--ice); }
@@ -182,9 +182,13 @@ html[data-theme="dark"] .phq-toast { background: #2E7D4F; }
 @media (max-width: 899px) {
   .phq .phq-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .phq .sec-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 6px; }
-  .phq .sec-tab { padding: 8px 10px; font-size: 14px; gap: 7px; min-height: 48px; }
+  .phq .sec-tab { padding: 8px 6px; font-size: 13px; gap: 5px; min-height: 48px; border-left-width: 2px; }
+  .phq .sec-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .phq .sec-count { padding: 2px 6px; font-size: 11.5px; }
   .phq .sec-sep { grid-column: 1 / -1; margin: 2px 4px; }
 }
+@media (max-width: 339px) { .phq .sec-tabs { grid-template-columns: minmax(0, 1fr); } }
+.phq .phq-body { scroll-margin-top: 72px; }
 @media (max-width: 767px) {
   .phq .chip { min-height: 44px; }
   .phq .ref-copy { min-height: 44px; }
@@ -208,7 +212,7 @@ html[data-theme="dark"] .phq-toast { background: #2E7D4F; }
 /* the owner's store screens (Store Contacts, Store Inbox, Store SMS, Store Prospect List) take the Partnership look: the ported dash screens keep their ids and layout, but their colour tokens
    are the Partnership greens, their cards and buttons the Partnership radius, and the focus the light blue (#6C8CFF), never gold. Scoped under .phq so the dash look elsewhere is unchanged. */
 .phq .sms-app {
-  --bg: transparent; --card: #fff; --card-line: #D9E3DD; --card-shadow: none; --text: #1B2B22; --text-2: #5B6B63; --meta: #5B6B63; --link: #6C8CFF; --link-hover: #4A6BE8;
+  --bg: transparent; --card: #fff; --card-line: #D9E3DD; --card-shadow: none; --text: #1B2B22; --text-2: #5B6B63; --meta: #5B6B63; --link: #007A3D; --link-hover: #03572d; --ov-gold: #8CC63F; --ring: #6C8CFF;
   --ghost-text: #03572d; --ghost-line: #9DB5A6; --ghost-bg: #fff; --ghost-hover: #E7F1EA; --switch-bg: #fff; --switch-line: #C7D6CC; --switch-text: #5B6B63; --switch-text-hover: #03572d;
   --tile: #E7F1EA; --tile-ink: #03572d; --banner: #F4F8F5; --banner-line: #D9E3DD; --banner-text: #3C4C44; --skeleton: #E4EDE7; --focus: #6C8CFF; --cat: #03572d;
   --chip-ok-bg: #EAF7EE; --chip-ok: #1f7a3d; --chip-info-bg: #E7F1EA; --chip-info: #03572d; --chip-neutral-bg: #F4F8F5; --chip-neutral: #3C4C44;
@@ -217,7 +221,7 @@ html[data-theme="dark"] .phq-toast { background: #2E7D4F; }
   min-width: 0; font-family: inherit;
 }
 html[data-theme="dark"] .phq .sms-app {
-  --card: #17201B; --card-line: #2C3A33; --text: #E6EDE9; --text-2: #A9B8B0; --meta: #A9B8B0; --link: #8FA8FF; --link-hover: #B8CBF5; --focus: #8FA8FF;
+  --card: #17201B; --card-line: #2C3A33; --text: #E6EDE9; --text-2: #A9B8B0; --meta: #A9B8B0; --link: #7FD6A0; --link-hover: #A5DA66; --focus: #8FA8FF;
   --ghost-text: #E6EDE9; --ghost-line: #4B5E54; --ghost-bg: transparent; --ghost-hover: #22302A; --switch-bg: #17201B; --switch-line: #3A4A41; --switch-text: #A9B8B0; --switch-text-hover: #E6EDE9;
   --tile: #22302A; --tile-ink: #CFE9D8; --banner: #121B17; --banner-line: #2C3A33; --banner-text: #CFE9D8; --skeleton: #22302A; --cat: #7FD6A0;
   --chip-ok-bg: #12301E; --chip-ok: #8FE0AE; --chip-info-bg: #22302A; --chip-info: #CFE9D8; --chip-neutral-bg: #22302A; --chip-neutral: #CFE9D8;
@@ -225,6 +229,50 @@ html[data-theme="dark"] .phq .sms-app {
   --bl-select-bg: #17201B; --bl-select-line: #3A4A41; --bl-select-text: #E6EDE9; --bl-receipt-a: #121B17; --bl-receipt-b: #17201B; --bl-receipt-line: #2C3A33;
 }
 .phq .sms-app :focus-visible { outline: 2px solid #6C8CFF; outline-offset: 2px; }
+/* --link is the Partnership green here (links, active items, icons, tints); the light blue is only the keyboard focus ring. These focus rules are the store sheets' own, with --link read as #6C8CFF. */
+.phq .sms-app :focus-visible { outline: 3px solid #6C8CFF; }
+.phq .sms-app #view-inbox .ib-tabs button:focus-visible { outline: 2px solid #6C8CFF; }
+.phq #view-inbox .ib-item:focus-visible { box-shadow: inset 0 0 0 2px #6C8CFF; }
+.phq #view-inbox .ib-item.is-sel:focus-visible { box-shadow: inset 3px 0 0 #6C8CFF, inset 0 0 0 2px #6C8CFF; }
+.phq #view-inbox .ib-ibtn:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq #view-inbox .ib-reply:focus-within { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq .sms-app .ib-combo-box:focus-within { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq #view-inbox .ib-fbtn:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq #view-inbox .ib-qs:focus-within { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq #view-inbox .ib-sclear:focus-visible { outline: 2px solid #6C8CFF; }
+.phq #view-inbox .cm-pl:focus-visible { outline: 2px solid #6C8CFF; }
+.phq #view-inbox .cm-st:focus-visible { box-shadow: 0 0 0 2px #6C8CFF; }
+.phq #view-inbox .ib-sms-new .pm-input.ib-input:focus, .phq #view-inbox .ib-sms-new .pm-input.ib-input:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq #view-inbox .ib-bk-tick input:focus-visible { outline: 2px solid #6C8CFF; }
+.phq #view-inbox .ib-bk-pchip-x:focus-visible { background: color-mix(in srgb, #6C8CFF 22%, transparent); }
+.phq #view-inbox .ib-bk-form .pm-input.ib-ta:focus, .phq #view-inbox .ib-bk-form .pm-input.ib-ta:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq #view-inbox .ib-sms-new .pm-input.ib-ta:focus, .phq #view-inbox .ib-sms-new .pm-input.ib-ta:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq #view-inbox .ib-bk-dlg .no-btn:focus-visible { box-shadow: 0 0 0 1px #6C8CFF; }
+.phq #view-inbox .ib-sc-backlink:focus-visible { outline: 2px solid #6C8CFF; }
+.phq #view-inbox .ib-fn:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq #view-inbox .ib-bk-cont:focus-visible { box-shadow: 0 0 0 1px #6C8CFF; }
+.phq .sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible { outline: 2px solid #6C8CFF; }
+.phq :is(#view-contacts, #ct-dialog-slot) .ct-input:focus, .phq :is(#view-contacts, #ct-dialog-slot) .ct-input:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq :is(#view-contacts, #ct-dialog-slot) .ct-file:focus-visible + .ct-filebtn { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq :is(#view-contacts, #ct-dialog-slot) .no-btn:focus-visible { box-shadow: 0 0 0 1px #6C8CFF; }
+.phq :is(#view-contacts, #ct-dialog-slot) .ct-combo-box:focus-within { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq :is(#view-contacts, #ct-dialog-slot) .ct-side-btn:focus-visible, .phq :is(#view-contacts, #ct-dialog-slot) .ct-row-btn:focus-visible { box-shadow: inset 0 0 0 1px #6C8CFF; }
+.phq :is(#view-contacts, #ct-dialog-slot) .ct-sample:focus-visible { box-shadow: 0 0 0 1px #6C8CFF; }
+.phq .ds-root .ds-tools:focus-within { border-color: #6C8CFF; box-shadow: 0 0 0 2px #6C8CFF; }
+.phq .ds-root .ds-chip:focus-visible { box-shadow: 0 0 0 2px #6C8CFF; }
+.phq .ds-root .ds-combo-box:focus-within { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq .ds-root .ds-act:focus-visible { box-shadow: 0 0 0 3px #6C8CFF; }
+.phq .ds-root .ds-dlg-x:focus-visible { box-shadow: 0 0 0 2px #6C8CFF; }
+.phq .ds-root .ds-input:focus, .phq .ds-root .ds-input:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+.phq .ds-root .ds-file:focus-visible + .ds-filebtn, .phq .ds-root #ds-file:focus-visible + .ds-filebtn { box-shadow: 0 0 0 2px #6C8CFF; }
+.phq .ds-root .ds-sample:focus-visible { box-shadow: 0 0 0 2px #6C8CFF; }
+.phq .sms-app .jr-root .jr-pr-chip:focus-visible { box-shadow: 0 0 0 2px #6C8CFF; }
+.phq .sms-app .jr-root .jr-act:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 2px #6C8CFF; }
+.phq .sms-app .jr-root .jr-dlg-x:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 2px #6C8CFF; }
+.phq .sms-app .jr-root .jr-dlg-msg:focus, .phq .sms-app .jr-root .jr-dlg-msg:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
+/* Store Prospect List: no inner banner; the card sits flat in the Partnership card, the search at the right above the stage filter */
+.phq .sms-app .jr-root .jr-pr-card { margin: 0; border: 0; box-shadow: none; background: transparent; }
+.phq .sms-app .jr-root .jr-pr-main { padding: 0; }
 .phq .sms-app .no-btn { border-radius: 10px; font-weight: 800; }
 .phq .sms-app .dash-card, .phq .sms-app .jr-card { border-radius: 12px; }
 .phq .sms-app .no-btn-primary { color: #fff; }

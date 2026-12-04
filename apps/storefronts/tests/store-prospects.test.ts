@@ -160,8 +160,8 @@ test("the ported script and sheet: the shim only, the store's own Orders link, n
   assert.match(js, /var D = window\.NOOwner;/);
   assert.doesNotMatch(js, /NODash|apiBase|api\.negosyo|innerHTML|insertAdjacentHTML|document\.write|eval\(|<select|createElement\("select"\)|function probe|setNav\(/);
   assert.match(js, /\/pack\/journey\/prospects\//);
-  assert.match(js, /h\("h2", "jr-pr-title", "Store Prospect List"\)/); // the visible heading
-  assert.doesNotMatch(js, /"jr-pr-title", "Prospects"/);
+  assert.match(js, /h\("h2", "jr-pr-title jr-sr", "Store Prospect List"\)/); // the heading is the card head of the Partnership frame; no second banner
+  assert.doesNotMatch(js, /"jr-pr-title", "Prospects"|jr-pr-head|jr-pr-lead/);
   assert.match(js, /"\/dashboard\/store-orders\/\?order=" \+ encodeURIComponent\(id\)/);
   assert.doesNotMatch(js, /"\/orders\/\?order="/);
   assert.match(readFileSync(path.join(PUBLIC, "js", "store-prospects-boot.js"), "utf8"), /NOStoreProspects[^]*show\(\)/);

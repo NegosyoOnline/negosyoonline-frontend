@@ -23,7 +23,7 @@
   .sms-app .jr-root .jr-card { padding: 18px 16px; }
 }
 
-/* the Prospects card: royal blue header band, then search, the segmented stage bar, table, pager. Tokens only, so light and dark both work. */
+/* the Prospects card: search toolbar, the segmented stage bar, table, pager. Tokens only, so light and dark both work. */
 .sms-app .jr-root .jr-pr-card { padding: 0; overflow: hidden; }
 .sms-app .jr-root .jr-pr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; padding: 22px 24px; background: var(--primary); color: #fff; }
 .sms-app .jr-root .jr-pr-headtxt { min-width: 0; }
@@ -39,12 +39,14 @@
 .sms-app .jr-root .jr-pr-q { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; }
 .sms-app .jr-root .jr-pr-q::placeholder { color: var(--meta); opacity: 1; }
 /* One segmented bar in a rounded light container; scrolls sideways on a phone. */
-.sms-app .jr-root .jr-pr-chips { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 14px; padding: 4px; overflow-x: auto; border: 1px solid var(--card-line); border-radius: 12px; background: color-mix(in srgb, var(--ov-gold) 16%, var(--card)); }
+.sms-app .jr-root .jr-pr-chips { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 14px; padding: 4px; overflow-x: auto; border: 1px solid var(--card-line); border-radius: 12px; background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
 .sms-app .jr-root .jr-pr-chip { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; cursor: pointer; }
-.sms-app .jr-root .jr-pr-chip:hover { color: var(--text); background: color-mix(in srgb, var(--ov-gold) 22%, transparent); }
+.sms-app .jr-root .jr-pr-chip:hover { color: var(--text); background: color-mix(in srgb, var(--primary) 12%, transparent); }
 .sms-app .jr-root .jr-pr-chip:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--link); }
-/* The light gold version: the selected stage is solid gold (the Overview's --ov-gold, light and dark) with dark text, 7.7:1 light and 10.5:1 dark. */
-.sms-app .jr-root .jr-pr-chip.is-on, .sms-app .jr-root .jr-pr-chip.is-on:hover { background: var(--ov-gold); color: #1F1700; font-weight: 600; }
+/* The selected stage is the solid Partnership green (--primary) with white text, as the Prospects tab filter; never gold. */
+.sms-app .jr-root .jr-pr-chip.is-on, .sms-app .jr-root .jr-pr-chip.is-on:hover { background: var(--primary); color: #fff; font-weight: 600; }
+/* The search sits at the right of the toolbar above the stage filter (as the Prospects tab); no banner. */
+.sms-app .jr-root .jr-pr-toolbar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
 /* Table head: small, uppercase, letter-spaced, grey on a light band. */
 .sms-app .jr-root .jr-pr-table thead th { padding: 12px; border-top: 0; background: color-mix(in srgb, var(--link) 7%, var(--card)); color: var(--meta); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .sms-app .jr-root .jr-pr-table thead th:last-child { text-align: right; }

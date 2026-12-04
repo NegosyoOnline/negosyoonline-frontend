@@ -386,7 +386,7 @@ test("the sort is the approved pk-select in the pill, in light and dark, with th
   assert.match(shell, /\.e4 \.pk-select-label, html\[data-theme="dark"\] \.e4 \.pk-select-label \{ display: none; background: transparent; \}/);
   assert.match(shell, /\.e4 \.pk-select-caret::before \{ display: none; \}/);
   assert.doesNotMatch(shell, /\.pk-select-opt\.is-active \{ box-shadow/);
-  assert.match(shell, /\.e4 \.pk-select-box:focus-within, \.e4 \.pk-select\.is-open \.pk-select-box,\nhtml\[data-theme="dark"\] \.e4 \.pk-select-box:focus-within, html\[data-theme="dark"\] \.e4 \.pk-select\.is-open \.pk-select-box \{ border-color: #6C8CFF; box-shadow: none; \}/);
+  assert.match(shell, /\.e4 \.pk-select-box:focus-within, \.e4 \.pk-select\.is-open \.pk-select-box,\nhtml\[data-theme="dark"\] \.e4 \.pk-select-box:focus-within, html\[data-theme="dark"\] \.e4 \.pk-select\.is-open \.pk-select-box \{ box-shadow: none; outline: none; \}/);
   assert.match(shell, /\.e4 \.pk-select-opt\.is-selected \{ background: rgba\(108,140,255,\.16\); color: #173DB8; font-weight: 600; \}/);
   assert.match(shell, /html\[data-theme="dark"\] \.e4 \.pk-select-opt\.is-selected \{ background: rgba\(157,180,255,\.20\); color: #9DB4FF; font-weight: 600; \}/);
   assert.match(media, /html\[data-theme="dark"\] \.ml-sort:focus-within[^{]*\{ border-color: #6C8CFF/);

@@ -73,7 +73,12 @@ test("the Account Settings page: header card, the four cards, the Membership Agr
   assert.ok(!b.includes("Review agreements")); // no card-header button: each row has its own Accept
   assert.match(b, /<dd>Male<\/dd>/);
   assert.match(b, /<dd>June 22, 1986<\/dd>/);
-  assert.match(b, /<dd>B22 L12 Residencia del Rio<\/dd>/);
+  assert.match(b, /<dd>B22 L12 Residencia del Rio \(Near the gym\)<\/dd>/); // K4: landmark in parentheses after the line
+  assert.doesNotMatch(b, /ZIP code/); // K4: the display shows no ZIP; Country is in its place
+  assert.match(b, /<dt>Country<\/dt><dd>Philippines<\/dd>/);
+  assert.doesNotMatch(b.slice(b.indexOf('id="ac-dlg-profile"'), b.indexOf('id="ac-dlg-address"')), /Cancel/); // K3
+  assert.doesNotMatch(b.slice(b.indexOf('id="ac-dlg-address"'), b.indexOf('id="ac-dlg-contact-mobile"')), /Cancel/); // K5
+  assert.match(b.slice(b.indexOf('id="ac-dlg-profile"'), b.indexOf('id="ac-dlg-address"')), /Date of birth[\s\S]*Profile picture/); // K2
   assert.match(b, /One-time code to your mobile or email/);
   assert.match(b, /<button type="button" class="ac-link" data-ac-contact="mobile" aria-haspopup="dialog">Change<\/button>/);
   assert.match(b, /<button type="button" class="ac-link" data-ac-contact="email" aria-haspopup="dialog">Change<\/button>/);

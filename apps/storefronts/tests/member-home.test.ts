@@ -537,7 +537,10 @@ test("My Purchases lists every package order with its details, anchored by order
   const cards = [card({ order_number: "SP-2", created_at: "2026-11-18T00:00:00Z" }), card({ order_number: "SP-1", created_at: "2026-11-10T00:00:00Z", steps: STEPS(4, ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]) })];
   const f = fake({ "member/me": [ME], "member/pack": [FREE], "member/orders": [ok({ cards })] });
   const body = await (await purchasesPage(dashOf(f))).text();
-  assert.match(body, /All my purchases/);
+  assert.match(body, /aria-label="Purchase timeline"/);
+  assert.match(body, /class="mp-year">2026</);
+  assert.match(body, /data-mp-receipt="SP-1"/);
+  assert.match(body, /<script type="application\/json" id="mp-receipts">/);
   assert.match(body, /id="order-SP-2"/);
   assert.match(body, /id="order-SP-1"/);
   assert.match(body, /id="pp-dash-orders"/);
@@ -561,7 +564,7 @@ test("a registered member sees the registered line on My Purchases and the order
   const SERVER = "The store is registering your membership with Santé.";
   const membership = { label: "Registered", line: SERVER, tone: "ok", registered: true, sante_member_id: "SF-00123", act: false };
   const pu = await (await purchasesPage(dashOf(fake({ "member/me": [ME], "member/pack": [FREE], "member/orders": [cardsOf(card({ membership }))] })))).text();
-  assert.match(pu, /<p>Your membership is registered with Sant/);
+  assert.match(pu, /Your membership is registered with Sant/);
   assert.doesNotMatch(pu, /is registering your membership/);
 });
 

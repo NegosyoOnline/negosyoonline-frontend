@@ -131,37 +131,66 @@
   .phq .ct-acts-group { width: 100%; }
   .phq .ct-acts-main { justify-content: stretch; }
 }
-/* CONTACTS-FILTER-BAR-2: the filter bar. Left: the segmented control (All | Member | Distributor), the Rank and My Group dropdowns (house combo). Right: the visible
-   actions. Wide screens keep one row; the actions drop to a second row only when they do not fit; a phone stacks them. Focus is the dark green (K6), never blue. */
-.phq .ct-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 12px; min-width: 0; }
-.phq .ct-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
-.phq .ct-fsel { flex: 0 0 190px; min-width: 0; }
-.phq .ct-fsel .ct-field { margin: 0; }
+/* MY-TEAM-LAYOUT-REDO (Coach Ed, 2026-12-04): the Media Library look. The green head holds the title (left) and the four actions (right): New group, Legacy Distributor and
+   Upload CSV as outlined white buttons, Add contact the one white-filled primary. Under it ONE filter row in the Media Library pill style (pack-media.css .ml-search / .ml-sort):
+   search, All | Member | Distributor, Rank, My Group. The head is outside .sms-app, so its buttons carry their own colours. Focus is never blue (K6). */
+.phq .phq-card:has(#ct-root) .fn-head .card-sub { display: none; }
+.phq .fn-head .ct-acts-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 0 0 auto; min-width: 0; }
+.phq .fn-head .ct-acts-head .no-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; min-height: 38px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .75); border-radius: 10px; background: transparent; color: #fff; font: 700 14px 'Open Sans', system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.phq .fn-head .ct-acts-head .no-btn:hover { background: rgba(255, 255, 255, .14); }
+.phq .fn-head .ct-acts-head .no-btn.no-btn-primary { background: #fff; border-color: #fff; color: #03572d; }
+.phq .fn-head .ct-acts-head .no-btn.no-btn-primary:hover { background: #E8F2EE; }
+.phq .fn-head .ct-acts-head .no-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: none; }
+.phq .fn-head .ct-acts-head .no-btn svg { flex: 0 0 auto; }
+.phq .fn-head .ct-acts-head .no-btn[hidden] { display: none; }
+.phq .ct-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; min-width: 0; }
+.phq .ct-qpill, .phq .ct-fsel, .sms-app .jr-root .ct-seg { box-sizing: border-box; height: 44px; margin: 0; background: #F2F7F4; border: 1px solid #E2E8F0; border-radius: 999px; color: #5B6B63; }
+.phq .ct-qpill { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 0 15px; line-height: 1; }
+.phq .ct-qpill svg { flex: 0 0 auto; }
+.phq .ct-qpill .ct-qinput { flex: 1 1 auto; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; box-shadow: none; background: transparent; color: #14201B; font: 500 16px 'Open Sans', system-ui, sans-serif; -webkit-appearance: none; appearance: none; }
+.phq .ct-qpill .ct-qinput::placeholder { color: #5B6B63; opacity: 1; }
+.phq .ct-qpill .ct-qinput::-webkit-search-cancel-button, .phq .ct-qpill .ct-qinput::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.phq .ct-qpill:focus-within, .phq .ct-fsel:focus-within { box-shadow: none; outline: none; }
+.phq .ct-fsel { position: relative; flex: 0 0 auto; width: 178px; min-width: 0; }
+.phq .ct-fsel-group { width: 196px; }
+.phq .ct-fsel > svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; z-index: 1; }
+.phq .ct-fsel .ct-field { margin: 0; height: 100%; }
+.phq .ct-fsel .ct-combo { height: 100%; }
+.phq #view-contacts .ct-fsel .ct-combo-box { height: 100%; min-height: 0; padding: 0 34px 0 38px; border: 0; border-radius: 999px; background: transparent; }
+.phq .ct-fsel .ct-combo-input { color: #14201B; font: 600 16px 'Open Sans', system-ui, sans-serif; text-overflow: ellipsis; }
+.phq .ct-fsel .ct-combo-input::placeholder { color: #14201B; }
 .phq .ct-gtools { display: flex; gap: 8px; }
 .phq .ct-gtools[hidden] { display: none; }
-.phq .ct-acts { flex: 0 1 auto; margin: 0 0 0 auto; justify-content: flex-end; }
-.sms-app .jr-root .ct-seg { display: inline-flex; flex: 0 0 auto; padding: 3px; gap: 2px; border: 1px solid var(--card-line); border-radius: 12px; background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
-.sms-app .jr-root .ct-seg-b { display: inline-flex; align-items: center; justify-content: center; gap: 0; min-height: 38px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--text-2, var(--text)); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sms-app .jr-root .ct-seg { display: inline-flex; align-items: center; flex: 0 0 auto; padding: 3px; gap: 2px; }
+.sms-app .jr-root .ct-seg-b { display: inline-flex; align-items: center; justify-content: center; gap: 0; height: 36px; min-height: 0; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #14201B; font: 600 15px 'Open Sans', system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
 .sms-app .jr-root .ct-seg-b:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); }
 .sms-app .jr-root .ct-seg-b.is-on { background: var(--primary); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
 .sms-app .jr-root .ct-seg-b:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; box-shadow: none; }
 .sms-app .jr-root .ct-seg-b .ct-chip-n { margin-left: 8px; font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); }
 .sms-app .jr-root .ct-seg-b.is-on .ct-chip-n { background: rgba(255, 255, 255, .22); color: #fff; }
+html[data-theme="dark"] .phq .ct-qpill, html[data-theme="dark"] .phq .ct-fsel, html[data-theme="dark"] .sms-app .jr-root .ct-seg { background: #17201B; border-color: #3A4A42; color: #A9B8B0; }
+html[data-theme="dark"] .phq .ct-qpill .ct-qinput, html[data-theme="dark"] .phq .ct-fsel .ct-combo-input, html[data-theme="dark"] .sms-app .jr-root .ct-seg-b { color: #E6EDE9; }
+html[data-theme="dark"] .phq .ct-qpill .ct-qinput::placeholder { color: #A9B8B0; }
+@media (max-width: 900px) { .phq .ct-fsel, .phq .ct-fsel-group { flex: 1 1 150px; width: auto; } .sms-app .jr-root .ct-seg { flex: 1 1 auto; } .sms-app .jr-root .ct-seg-b { flex: 1 1 auto; } }
 @media (max-width: 640px) {
-  .phq .ct-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; flex: 1 1 100%; }
-  .phq .ct-seg { grid-column: 1 / -1; display: flex; }
-  .phq .ct-seg { min-width: 0; }
-  .phq .ct-seg-b { flex: 1 1 auto; min-width: 0; padding: 0 6px; font-size: 13px; }
+  .phq .ct-qpill { flex: 1 1 100%; }
+  .sms-app .jr-root .ct-seg { flex: 1 1 100%; min-width: 0; }
+  .sms-app .jr-root .ct-seg-b { min-width: 0; padding: 0 6px; font-size: 14px; }
   .sms-app .jr-root .ct-seg-b .ct-chip-n { margin-left: 5px; padding: 1px 6px; font-size: 11px; }
-  .phq .ct-fsel :is(.ct-combo-input) { font-size: 15px; }
-  .phq .ct-fsel .ct-combo-box { padding-left: 10px; padding-right: 30px; }
-  .phq .ct-fsel { flex: none; }
-  .phq .ct-gtools { grid-column: 1 / -1; }
-  .phq .ct-bar .ct-acts { width: 100%; flex: 1 1 100%; justify-content: stretch; flex-wrap: wrap; }
-  .phq .ct-bar .ct-acts .no-btn { flex: 1 1 calc(50% - 8px); min-width: 0; padding: 0 8px; font-size: 13px; line-height: 1.2; text-align: center; }
-  .phq .ct-bar .ct-acts .ct-plus { flex: 1 1 100%; }
+  .phq .ct-fsel, .phq .ct-fsel-group { flex: 1 1 calc(50% - 5px); min-width: 0; }
+  .phq .ct-fsel .ct-combo-input { font-size: 15px; }
+  .phq #view-contacts .ct-fsel .ct-combo-box { padding-left: 36px; padding-right: 28px; }
+  .phq .ct-fsel > svg { left: 12px; }
+  .phq .ct-gtools { flex: 1 1 100%; }
+  /* the head: the title row, then the actions as one compact row; the three outlined ones show their icon only (the label is the button's aria-label and title), Add contact keeps its label */
+  .phq .fn-head .ct-acts-head { flex: 1 1 100%; width: 100%; justify-content: flex-start; }
+  .phq .fn-head .ct-acts-head .no-btn:not(.no-btn-primary) { flex: 0 0 auto; width: 44px; min-height: 44px; padding: 0; }
+  .phq .fn-head .ct-acts-head .no-btn:not(.no-btn-primary) .ct-bl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .phq .fn-head .ct-acts-head .no-btn.no-btn-primary { flex: 1 1 auto; min-height: 44px; min-width: 0; }
+  .phq .ct-acts-head { gap: 8px; }
 }
 @media (max-width: 360px) {
+  .phq .ct-fsel > svg { display: none; } /* no room for the icons beside "All ranks" / "All groups" at 320 */
+  .phq #view-contacts .ct-fsel .ct-combo-box { padding-left: 12px; padding-right: 26px; }
   .sms-app .jr-root .ct-seg-b .ct-chip-n { display: none; } /* no room for the counts at 320 */
 }
-/* FIX-3 review: the My Team pills stay in one row and scroll sideways when they do not fit, like the Prospects pills on a phone. */

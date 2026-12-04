@@ -254,6 +254,37 @@ test("My Team filter bar (real script in a vm): the segmented control is All | M
   assert.equal(side()[0].getAttribute("aria-pressed"), "false");
 });
 
+test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actual rank when the row has one, else the type (Member / Distributor)", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; classList: { contains(c: string): boolean }; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
+  for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const ROWS = [
+    { id: "c1", first_name: "Dora", last_name: "", mobile: "+639170000001", groups: [{ id: "g1", name: "Distributors", builtin: true }], rank_label: "Director" },
+    { id: "c2", first_name: "Eli", last_name: "", mobile: "+639170000002", groups: [{ id: "g2", name: "Executive Directors", builtin: true }], rank: "executive_director" },
+    { id: "c3", first_name: "Mia", last_name: "", mobile: "+639170000003", groups: [{ id: "g3", name: "Members", builtin: true }] },
+    { id: "c4", first_name: "Dan", last_name: "", mobile: "+639170000004", groups: [{ id: "g1", name: "Distributors", builtin: true }] },
+  ];
+  const calls: string[] = [];
+  const fetch = (url: string, opts: { method: string }) => {
+    calls.push(`${opts.method} ${url}`);
+    const u = url.replace(/\?.*/, "");
+    const body: unknown = u.endsWith("/contacts/status/") ? { contacts: true, count: 5, max: 100, referrals: 2 } : u.endsWith("/contacts/groups/") ? { results: [] } : u.endsWith("/contacts/") ? { results: ROWS, count: 4, next_cursor: null } : {};
+    const ok = u.endsWith("/status/") || u.endsWith("/groups/") || u.endsWith("/contacts/");
+    return Promise.resolve({ ok, status: ok ? 200 : 404, json: () => Promise.resolve(body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
+  const chips = section.all((n) => n.getAttribute("data-label") === "Ranks").map((n) => n.textContent);
+  assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor"]); // rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor)
+});
+
 test("My Team table: Ranks and Mobile columns, full mobile with the masked one as fallback, no Texts column or masked line (MY-TEAM-CONTACTS-COLUMNS)", () => {
   const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
   assert.match(src, /\["Member", "Ranks", "Groups", "Mobile", "Action"\]/);

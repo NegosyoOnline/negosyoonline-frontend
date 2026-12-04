@@ -489,20 +489,21 @@
     paths.split("|").forEach(function (d) { var p = document.createElementNS(NS, "path"); p.setAttribute("d", d); svg.appendChild(p); });
     return svg;
   }
-  var IC = { search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z|M21 21l-4.3-4.3", edit: "M4 20h4L19 9l-4-4L4 16z|M13.5 6.5l4 4", trash: "M4 7h16|M10 11v6|M14 11v6|M6 7l1 13h10l1-13|M9 7V4h6v3", plus: "M12 5v14|M5 12h14", up: "M12 16V4|M7 9l5-5 5 5|M4 20h16", users: "M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2|M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z|M22 20v-2a4 4 0 0 0-3-3.9|M16 3.1a4 4 0 0 1 0 7.8" };
-  function withIcon(b, paths) { b.insertBefore(icon(paths, 15), b.firstChild); return b; }
+  var IC = { search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z|M21 21l-4.3-4.3", edit: "M4 20h4L19 9l-4-4L4 16z|M13.5 6.5l4 4", trash: "M4 7h16|M10 11v6|M14 11v6|M6 7l1 13h10l1-13|M9 7V4h6v3", plus: "M12 5v14|M5 12h14", crown: "M3 8l4 4 5-7 5 7 4-4-2 11H5z", up: "M12 16V4|M7 9l5-5 5 5|M4 20h16", users: "M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2|M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z|M22 20v-2a4 4 0 0 0-3-3.9|M16 3.1a4 4 0 0 1 0 7.8" };
+  function withIcon(b, paths) {
+    var t = b.textContent || ""; b.setAttribute("aria-label", t); b.setAttribute("title", t);
+    clear(b); b.appendChild(icon(paths, 16)); b.appendChild(h("span", "ct-bl", t)); return b; /* the label sits in its own span so a phone can show the icon alone */
+  }
 
   /* My Team in the TWC Inc layout: the filter chips and the search, the action buttons, the table, its foot. */
   function listPanel(panel) {
     var app = h("div", "ct-team"); app.setAttribute("id", "ct-app");
-    /* The search sits in the card head, right side, like the Prospects list; with no head around it it stays above the pills. */
-    var search = h("label", "jr-pr-tools ct-search"), lab = D.el("span", { "class": "jr-sr" }, "Find a contact by name or number");
-    var q = D.el("input", { id: "ct-q", type: "search", "class": "jr-pr-q", autocomplete: "off", placeholder: "Search members\u2026", maxlength: "120" });
+    /* MY-TEAM-LAYOUT-REDO (Coach Ed, 2026-12-04): the four actions sit in the green card head (right), like the Media Library head; the search is the first pill of one filter row. */
+    var search = h("label", "ct-qpill ct-search"), lab = D.el("span", { "class": "ct-sr" }, "Find a contact by name or number");
+    var q = D.el("input", { id: "ct-q", type: "search", "class": "ct-qinput", autocomplete: "off", placeholder: "Search members\u2026", maxlength: "120" });
     q.value = S.q;
-    add(search, lab, icon(IC.search, 20), q);
+    add(search, icon(IC.search, 16), lab, q);
     var rt = byId("ct-root"), card = rt && rt.closest ? rt.closest(".phq-card") : null, head = card && card.querySelector ? card.querySelector(".fn-head") : null;
-    if (head) { search.classList.add("jr-in-head"); head.appendChild(search); headTools = search; }
-    else add(app, add(h("div", "jr-pr-toolbar"), search));
     var acts = h("div", "ct-acts");
     acts.setAttribute("id", "ct-actions");
     var addG = withIcon(btn("New group", "ghost", function (b) { groupDialog(b); }), IC.plus); addG.classList.add("ct-addgroup"); addG.setAttribute("id", "ct-newgroup");
@@ -512,13 +513,13 @@
     if (S.legacyOn) add(acts, withIcon(btn("Legacy Distributor", "ghost", function () { switchTab("legacy"); }), IC.users));
     add(acts, upload, plus);
     var seg = h("div", "ct-seg"); seg.setAttribute("id", "ct-side"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Filter My Team");
-    var filters = h("div", "ct-filters"), rankBox = h("div", "ct-fsel"), groupBox = h("div", "ct-fsel"), tools = h("div", "ct-gtools");
+    var rankBox = h("div", "ct-fsel ct-fsel-rank"), groupBox = h("div", "ct-fsel ct-fsel-group"), tools = h("div", "ct-gtools");
     rankBox.setAttribute("id", "ct-rankbox"); groupBox.setAttribute("id", "ct-groupbox"); tools.setAttribute("id", "ct-grouptools"); tools.hidden = true;
-    add(filters, seg, rankBox, groupBox, tools);
     var results = h("div", "jr-scroll ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "My Team");
     var foot = h("div", "jr-pr-foot ct-foot"); foot.setAttribute("id", "ct-foot");
-    var bar = h("div", "ct-bar"); add(bar, filters, acts); /* filters left, actions right; the actions drop to a second row only when they do not fit */
-    add(app, bar, results, foot);
+    var bar = h("div", "ct-bar"); add(bar, search, seg, rankBox, groupBox, tools); /* ONE filter row: search, All | Member | Distributor, Rank, My Group */
+    if (head) { acts.classList.add("ct-acts-head"); head.appendChild(acts); headTools = acts; add(app, bar, results, foot); }
+    else add(app, acts, bar, results, foot);
     add(panel, app);
     q.addEventListener("input", function () {
       if (searchTimer) clearTimeout(searchTimer);
@@ -554,6 +555,7 @@
     var rb = byId("ct-rankbox"), gbx = byId("ct-groupbox"); if (!rb || !gbx || !S) return;
     paintSeg();
     clear(rb); clear(gbx);
+    rb.appendChild(icon(IC.crown, 16)); gbx.appendChild(icon(IC.users, 16));
     var ro = [["all", "All ranks"]].concat(RANKS);
     add(rb, dropdown("ct-rank", "Rank", ro, S.rank || "all", function (v) { S.rank = v === "all" ? "" : v; resetPaging(); loadList(); }).wrap);
     var go = [["all", "All groups"], [REFS, "My referrals"]];
@@ -603,6 +605,14 @@
     for (var i = 0; i < all.length; i++) if (String(all[i].id) === String(g.id)) return builtin(all[i]);
     return false;
   }
+  /* RANKS-CHIP-ACTUAL-RANK (Coach Ed, 2026-12-04): the chip shows the person's actual Sant\u00e9 rank (the row's rank_label, or its rank code); with none, their type (Member / Distributor). */
+  function rankOf(c, type) {
+    var label = typeof c.rank_label === "string" && c.rank_label ? c.rank_label : "";
+    if (!label && typeof c.rank === "string" && c.rank) RANKS.forEach(function (r) { if (r[0] === c.rank) label = r[1]; });
+    if (label) return { label: label, known: true };
+    var t = type === "Members" ? "Member" : type ? "Distributor" : "";
+    return { label: t, known: false };
+  }
   function typeOf(c) { var g = groupsOf(c).filter(isBuiltinRef)[0]; return g ? String(g.name) : ""; }
   function drawResults(o) {
     var box = byId("ct-results"), foot = byId("ct-foot"); if (!box || !S) return;
@@ -642,7 +652,8 @@
     add(tx, nm);
     add(box, av, tx); add(who, box);
     var mt = h("td", "jr-pr-c-stage"); mt.setAttribute("data-label", "Ranks");
-    add(mt, h("span", "chip " + (type && type !== "Members" ? "chip-ok" : "chip-neutral"), type || "Contact"));
+    var rk = rankOf(c, type);
+    add(mt, h("span", "chip " + (rk.known || (type && type !== "Members") ? "chip-ok" : "chip-neutral"), rk.label || "Contact"));
     var gt = h("td", ""); gt.setAttribute("data-label", "Groups");
     var own = groupsOf(c).filter(function (g) { return !isBuiltinRef(g); });
     if (own.length) { var chips = h("span", "ct-chips-row"); own.forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); }); add(gt, chips); } else { gt.className = "ct-none"; add(gt, h("span", "jr-pr-none", "\u2014")); }

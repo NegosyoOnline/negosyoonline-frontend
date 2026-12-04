@@ -71,18 +71,34 @@ const VERIFIED = () => pack({ payment_status: "verified", payment_label: "Verifi
 const STEPS = (done: number, dates: string[] = []) => ["Order Placed", "Payment Verified", "Shipped", "Delivered"].map((label, i) => ({ state: i < done ? "done" : i === done ? "current" : "pending", num: i + 1, label, date: dates[i] ?? "" }));
 const shipped = (over: Record<string, unknown>) => ok({ cards: [{ ...CARD, ...over }] });
 
-test("the Shipment line follows the same member/orders card My Orders shows: not shipped, shipped, delivered", async () => {
+test("a paid purchase's row follows the member/orders card: preparing, shipped, delivered, with the receipt button", async () => {
   const cases: [Record<string, unknown>, RegExp, RegExp?][] = [
-    [{ steps: STEPS(2) }, /The store will let you know when it ships/],
-    [{ steps: STEPS(3, ["2026-11-12T02:00:00Z", "", "2026-11-13T02:00:00Z"]), courier: "J&T", tracking: "JT-TEST-0002B" }, /Shipped via <b>J&amp;T<\/b> &middot; Tracking# JT-TEST-0002B/, /will let you know/],
-    [{ steps: STEPS(4, ["", "", "", "2026-11-14T02:00:00Z"]), courier: "J&T", tracking: "JT-TEST-0002B" }, /<div>Shipment<\/div><span>Delivered on Nov 14, 2026<\/span>/, /will let you know|Shipped via/],
+    [{ steps: STEPS(2) }, /Preparing your order/],
+    [{ steps: STEPS(3, ["2026-11-12T02:00:00Z", "", "2026-11-13T02:00:00Z"]), courier: "J&T", tracking: "JT-TEST-0002B" }, /Shipped &middot; J&amp;T &middot; Tracking# JT-TEST-0002B/, /Preparing your order/],
+    [{ steps: STEPS(4, ["", "", "", "2026-11-14T02:00:00Z"]), courier: "J&T", tracking: "JT-TEST-0002B" }, /<span class="mp-detail">Delivered/, /Preparing your order/],
   ];
   for (const [over, want, not] of cases) {
-    const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: VERIFIED(), registration: null })], "member/orders": [shipped(over)] });
+    const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: VERIFIED(), registration: null })], "member/orders": [shipped({ payment_status: "verified", ...over })] });
     const body = await (await purchasesPage(dashOf(f))).text();
     assert.match(body, want);
+    assert.match(body, /data-mp-receipt="SP-1001"/);
+    assert.match(body, /<span class="mp-pill mp-pill-ok">Paid<\/span>/);
     if (not) assert.doesNotMatch(body, not);
+    assert.doesNotMatch(body, /<section class="pk-card"/); // the timeline row replaces the payment card
   }
+});
+
+test("the receipts data block holds only the paid purchases' own fields, escaped", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: VERIFIED(), registration: null })], "member/orders": [ok({ cards: [{ ...CARD, payment_status: "verified", steps: STEPS(2), receiver_name: "A </script> B" }, { ...CARD, order_number: "SP-0999", payment_status: "rejected", problem: true, problem_line: "No." }] })] });
+  const body = await (await purchasesPage(dashOf(f))).text();
+  const m = /<script type="application\/json" id="mp-receipts">([^]*?)<\/script>/.exec(body)!;
+  const data = JSON.parse(m[1]!) as Record<string, { number: string; total: string; ship_to: { name: string } }>;
+  assert.deepEqual(Object.keys(data), ["SP-1001"]);
+  assert.equal(data["SP-1001"]!.total, "1,488.00");
+  assert.equal(data["SP-1001"]!.ship_to.name, "A </script> B");
+  assert.doesNotMatch(m[1]!, /</);
+  assert.match(body, /mp-event-rej/);
+  assert.doesNotMatch(body, /data-mp-receipt="SP-0999"/);
 });
 
 test("the Shipment line keeps its text when the orders read fails or has no card for the order", async () => {
@@ -315,14 +331,14 @@ test("a submit without the tick shows the terms error; a changed version clears 
   assert.match(await (await registrationPost(dashOf(none), "details", { ...text, terms: "1" })).text(), /pp-ob-terms-err">Please review and agree/);
 });
 
-/* ---- round 5b: My Orders reviews ------------------------------------------------------------------------------------- */
+/* ---- round 5b: order reviews ------------------------------------------------------------------------------------- */
 
 
-test("the member's review post sends the session as data and the order id, then goes back to My Orders with an outcome", async () => {
+test("the member's review post sends the session as data and the order id, then goes back to My Purchases with an outcome", async () => {
   const f = fake({ "member/me": [ME], "shop/orders/sho_7/lines/2/review": [ok({ id: "rev_1", rating: 4, body: "Nice", display_name: "Juan D.", created_at: "2026-11-14T02:00:00Z", edited: false, can_edit: true })] });
   const r = await reviewPost(dashOf(f), { order_id: "sho_7", position: "2", mode: "create", rating: "4", body: "Nice", display_name: "" });
   assert.equal(r.status, 303);
-  assert.equal(r.headers.get("location"), "/dashboard/orders/?review=saved&order=sho_7&line=2#review-sho_7-2");
+  assert.equal(r.headers.get("location"), "/dashboard/purchases/?review=saved&order=sho_7&line=2#review-sho_7-2");
   const sent = f.calls.find((c) => c.path.endsWith("/review"))!.body;
   assert.deepEqual(sent, { host: "demo.negosyotest.com", visitor_ip: "", view_token: "", member_token: "M".repeat(43), rating: 4, body: "Nice" });
 });

@@ -20,6 +20,9 @@ export const ACCOUNT_PATH = "/dashboard/account/";
 export const RETIRED_STEP_PATHS = ["/dashboard/account/change-mobile/", "/dashboard/account/change-email/", "/dashboard/account/verify-email/", "/dashboard/account/alt-email/"] as const;
 export const CONTACT_PATH = "/dashboard/account/contact/";
 export const PROFILE_PATH = "/dashboard/account/profile/";
+/** The same-origin post of the Santé referral code card; the page script posts to it, never to the API. */
+export const SANTE_REF_PATH = "/dashboard/account/sante-ref/";
+export const SANTE_REF_HELP = "Find it in your Santé link after ref=, e.g. MjE5Njc0. Pasting the whole link works too.";
 export const AVATAR_PATH = "/dashboard/account/avatar/";
 export const ACCOUNT_ADDRESS_PATH = "/dashboard/account/address/";
 export const LEGAL_PATH = "/dashboard/account/legal/";
@@ -101,8 +104,8 @@ const ICON = {
 const state = (ok: boolean, yes: string, no: string): Markup => ok ? html`<span class="badge ok">${yes}</span>` : html`<span class="badge pend">${no}</span>`;
 const kv = (label: string, value: string, wide = false): Markup => html`<div class="ac-kv${wide ? " wide" : ""}"><dt>${label}</dt><dd>${value || html`<span class="ac-none">Not set</span>`}</dd></div>`;
 
-function cardHead(title: string, sub: string, icon: Markup, action?: Markup): Markup {
-  return html`<header class="ac-card-h"><span class="ac-ico">${icon}</span><div class="ac-card-t"><h2>${title}</h2><p>${sub}</p></div>${action ?? ""}</header>`;
+function cardHead(title: string, sub: string, icon: Markup, action?: Markup, id?: string): Markup {
+  return html`<header class="ac-card-h"><span class="ac-ico">${icon}</span><div class="ac-card-t"><h2${id ? html` id="${id}"` : ""}>${title}</h2><p>${sub}</p></div>${action ?? ""}</header>`;
 }
 
 function dlg(id: ModalName | "photo", title: string, over: AccountOver, body: Markup): Markup {
@@ -115,7 +118,8 @@ ${body}
 
 const fieldMsg = (over: AccountOver, name: string, id: string): Markup => over.fields?.[name] ? html`<p class="err" id="${id}-msg" role="alert">${over.fields[name]}</p>` : html``;
 const modalNote = (over: AccountOver, id: ModalName): Markup => over.open === id && over.message ? html`<div class="note bad" role="alert">${over.message}</div>` : html``;
-const foot = (label: string): Markup => html`<div class="pk-dlg-foot ac-foot"><button class="btn" type="submit" data-ac-busy>${label}</button><button type="button" class="pk-linkbtn" data-ac-close>Cancel</button></div>`;
+/* The profile and address pop-ups have no Cancel (Coach Ed 2026-12-04, K3/K5): the X closes them, as Esc and the backdrop do. */
+const foot = (label: string): Markup => html`<div class="pk-dlg-foot ac-foot"><button class="btn" type="submit" data-ac-busy>${label}</button></div>`;
 
 function profileModal(v: AccountView): Markup {
   const { a, over = {} } = v;
@@ -145,6 +149,10 @@ ${over.open === "profile" ? fieldMsg(over, "gender", "ac-gender") : ""}</div>
 <select name="dob_year" data-pk-select data-placeholder="Year" aria-label="Year of birth"><option value="">Year</option>${years.map((n) => html`<option value="${n}"${y === String(n) ? html` selected` : ""}>${n}</option>`)}</select>
 </div>
 ${over.open === "profile" ? fieldMsg(over, "birth_date", "ac-dob") : ""}</fieldset>
+<div class="ac-pic"><span class="ac-pic-l">Profile picture</span>
+<div class="ac-pic-row"><div class="ac-av ac-av-sm" aria-hidden="true">${a.has_avatar ? html`<img src="${AVATAR_PATH}?v=${a.member_since || "1"}" alt="" width="56" height="56">` : html`<span>${initialsOf(a.member_name)}</span>`}</div>
+<div class="ac-pic-btns"><button type="button" class="btn sm inline ac-pic-up" data-ac-file>${ICON_CAMERA} ${a.has_avatar ? "Change photo" : "Upload photo"}</button>${a.has_avatar ? html`<button type="submit" form="ac-rm-form" class="link-btn ac-pic-rm">Remove photo</button>` : ""}</div></div>
+<p class="hint ac-pic-hint">JPEG, PNG or WebP, up to 5 MB.</p></div>
 </div>
 ${foot("Save profile")}
 </form>`);
@@ -281,7 +289,6 @@ ${over.error ? html`<div class="note bad" role="alert">${over.error}</div>` : ""
 <div class="ac-col ac-me">
 <div class="ac-av-wrap">
 <div class="ac-av" id="ac-av">${a.has_avatar ? html`<img src="${AVATAR_PATH}?v=${a.member_since || "1"}" alt="" width="88" height="88">` : html`<span aria-hidden="true">${initialsOf(a.member_name)}</span>`}</div>
-<button type="button" class="ac-cam" data-ac-file aria-label="${a.has_avatar ? "Change photo" : "Add a photo"}">${ICON_CAMERA}</button>
 <input type="file" id="ac-file" accept="image/jpeg,image/png,image/webp" hidden>
 </div>
 <div class="ac-id">
@@ -289,7 +296,6 @@ ${over.error ? html`<div class="note bad" role="alert">${over.error}</div>` : ""
 ${a.sante_member_id ? html`<p class="ac-line">Sant&eacute; ID: <b>${a.sante_member_id}</b></p>` : ""}
 <p class="ac-line"><span class="ac-type ${type}">${type === "distributor" ? "Distributor" : "Member"}</span></p>
 ${since ? html`<p class="ac-line ac-muted">Member since ${since}</p>` : ""}
-${a.has_avatar ? html`<form method="post" action="${AVATAR_PATH}" class="ac-rm"><input type="hidden" name="action" value="delete"><button class="link-btn" type="submit">Remove photo</button></form>` : ""}
 </div>
 </div>
 <div class="ac-col ac-setup">
@@ -297,9 +303,9 @@ ${a.has_avatar ? html`<form method="post" action="${AVATAR_PATH}" class="ac-rm">
 <p class="ac-pct"><b>${a.setup.percent}%</b> complete</p>
 <div class="ac-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${a.setup.percent}" aria-label="Account setup"><span style="width:${a.setup.percent}%"></span></div>
 <ul class="ac-checks">
-<li class="${a.setup.mobile ? "on" : ""}"><b>Mobile</b> ${a.setup.mobile ? "Verified" : "Pending"}</li>
-<li class="${a.setup.email ? "on" : ""}"><b>Email</b> ${a.setup.email ? "Verified" : "Pending"}</li>
-<li class="${a.setup.agreements ? "on" : ""}"><b>Agreements</b> ${a.setup.agreements ? "Accepted" : "Pending"}</li>
+<li class="${a.setup.mobile ? "on" : ""}"><b>Mobile</b> <small>${a.setup.mobile ? "Verified" : "Pending"}</small></li>
+<li class="${a.setup.email ? "on" : ""}"><b>Email</b> <small>${a.setup.email ? "Verified" : "Pending"}</small></li>
+<li class="${a.setup.agreements ? "on" : ""}"><b>Agreements</b> <small>${a.setup.agreements ? "Accepted" : "Pending"}</small></li>
 </ul>
 </div>
 <div class="ac-col ac-status ${next ? "todo" : "done"}">
@@ -314,13 +320,18 @@ ${next ? html`<p class="ac-eyebrow">Account setup</p><h3>Continue setup</h3><p>$
 ${cardHead("Profile Details", "Your name, gender and date of birth.", ICON.person, edit("profile"))}
 <dl class="ac-body">
 ${kv("Full name", a.member_name)}${kv("Gender", GENDER_LABEL[a.gender] ?? "")}${kv("Date of birth", birthLabel(a.birth_date))}
+<div class="ac-kv"><dt>Santé username</dt><dd>${a.referral_username || html`<span class="ac-none">Not set yet</span>`}</dd></div>
+<div class="ac-kv ac-ref" id="sante-ref" data-ac-ref data-ac-ref-code="${a.sante_ref_code}" data-ac-ref-path="${SANTE_REF_PATH}"><dt>Santé referral code</dt><dd>
+<div class="ac-ref-line"><span class="ac-ref-val tnum" data-ac-ref-val>${a.sante_ref_code || html`<span class="ac-none">Not added yet</span>`}</span><button type="button" class="ac-link" data-ac-ref-edit aria-label="${a.sante_ref_code ? "Edit" : "Add"} Santé referral code">${a.sante_ref_code ? "Edit" : "Add"}</button></div>
+<div class="ac-ref-form" data-ac-ref-form hidden></div>
+<p class="ac-ref-help" data-ac-ref-help>${SANTE_REF_HELP}</p></dd></div>
 </dl>
 </section>
 
 <section class="pk-card ac-card" aria-labelledby="ac-t-address">
 ${cardHead("Address", "Where new home orders ship.", ICON.pin, a.address_locked ? undefined : edit("address", addr ? "Edit" : "Add"))}
 <dl class="ac-body">
-${addr ? html`${kv("Address", addr.line, true)}${kv("Barangay", addr.barangay)}${kv("City / Municipality", addr.city)}${kv("Province", addr.province)}${kv("ZIP code", addr.zip)}${kv("Country", "Philippines")}${addr.landmark ? kv("Landmark", addr.landmark, true) : ""}` : html`<div class="ac-kv wide"><dd><span class="ac-none">No address saved yet.</span></dd></div>`}
+${addr ? html`${kv("Address", addr.landmark ? `${addr.line} (${addr.landmark})` : addr.line, true)}${kv("Barangay", addr.barangay)}${kv("City / Municipality", addr.city)}${kv("Province", addr.province)}${kv("Country", "Philippines")}` : html`<div class="ac-kv wide"><dd><span class="ac-none">No address saved yet.</span></dd></div>`}
 </dl>
 ${a.address_locked ? html`<p class="ac-lock note warn" role="status"><b>Your address cannot be changed right now.</b></p>` : ""}
 </section>
@@ -347,6 +358,7 @@ ${a.membership_agreement.accepted ? html`<span class="badge ok">Accepted</span>`
 </section>
 </div>
 
+${a.has_avatar ? html`<form method="post" action="${AVATAR_PATH}" id="ac-rm-form" hidden><input type="hidden" name="action" value="delete"></form>` : ""}
 ${profileModal(v)}${addressModal(v)}${contactModal("mobile", a)}${contactModal("email", a)}${contactModal("alt_email", a)}${photoModal(over)}
 <div class="ac-toasts" id="ac-toasts" role="status" aria-live="polite"></div>
 ${termsDialog(agreedVer)}

@@ -4,31 +4,43 @@
    POST/GET /dashboard/sms/api/<rest>, answered here by smsApi() through src/lib/member-sms.ts. */
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
-import { canSmsMarketing } from "./django.ts";
+import { canSmsMarketing, isStoreOwner } from "./django.ts";
+import { PARTNERSHIP_SCRIPT, partnershipFrameData } from "./partnership-flow.ts";
 import { memberSms, planOf, queryOf } from "./member-sms.ts";
 import { redirect } from "./member.ts";
 import { chrome, HOME_PATH, memberDocument } from "../views/sante/member.ts";
-import { CONTACTS_SCRIPTS, SMS_SCRIPTS, SMS_STYLES, SMS_TITLES, contactsContent, smsContent, type SmsTab } from "../views/sante/sms.ts";
+import { STORE_SMS_PATH, partnershipFrame, storeCard } from "../views/sante/partnership.ts";
+import { CONTACTS_SCRIPTS, SMS_BULK_PATH, SMS_PARTNERSHIP_STYLES, SMS_PATH, SMS_SCHEDULE_PATH, SMS_SCRIPTS, SMS_STYLES, SMS_TITLES, contactsContent, smsContent, type SmsTab } from "../views/sante/sms.ts";
 
 const BODY_MAX = 1_500_000; // a CSV is at most 1 MB of text (the script checks); a Vercel Function body is capped at 4.5 MB
 
 /** Where a member who may not use SMS Marketing goes, or null when the page may open. */
-async function gate(d: Dash): Promise<{ response: Response } | { name: string }> {
+async function gate(d: Dash): Promise<{ response: Response } | { name: string; member: Parameters<typeof isStoreOwner>[0] }> {
   const s = await session(d);
   if ("response" in s) return s;
   if (!canSmsMarketing(s.member)) return { response: redirect(HOME_PATH) };
   const locked = await lockedHome(d);
   if (locked) return { response: locked };
-  return { name: s.member.full_name };
+  return { name: s.member.full_name, member: s.member };
 }
 
-/** GET /dashboard/sms/, /dashboard/sms/bulk/, /dashboard/sms/schedule/ */
-export async function smsPage(d: Dash, tab: SmsTab): Promise<Response> {
+/** GET /dashboard/partnership/sms/ (?tab=bulk, schedule or settings): a distributor's SMS Marketing inside the Partnership frame (the rank hero, the vertical menu, the green card), as the
+    store owner's page is (PARTNER-UI-UPDATE-1-FIX-1). The store owner has their own (store-sms) and goes there. */
+export async function smsPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
+  if (isStoreOwner(g.member)) return redirect(STORE_SMS_PATH, 308);
+  const q = new URL(d.call.request.url).searchParams.get("tab");
+  const tab: SmsTab = q === "bulk" || q === "schedule" || q === "settings" ? q : "";
+  const content = partnershipFrame(await partnershipFrameData(d, g.member), { page: "partnership-sms", active: "sms", linked: true, body: storeCard("chat", "SMS Marketing", "Read replies, send Bulk SMS, schedule texts to your contacts and see your texting line", smsContent(tab)) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: SMS_TITLES[tab], member: g.name, current: "sms", content: smsContent(tab), scripts: SMS_SCRIPTS, styles: SMS_STYLES,
+    title: SMS_TITLES[tab], member: g.name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT, ...SMS_SCRIPTS], styles: SMS_PARTNERSHIP_STYLES,
   }));
+}
+
+/** GET /dashboard/sms/, /dashboard/sms/bulk/, /dashboard/sms/schedule/: the old addresses land in the Partnership frame. The new page does its own sign-in and capability checks. */
+export function smsMoved(tab: SmsTab): Response {
+  return redirect(tab === "bulk" ? SMS_BULK_PATH : tab === "schedule" ? SMS_SCHEDULE_PATH : SMS_PATH, 308);
 }
 
 /** GET /dashboard/contacts/ */

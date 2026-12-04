@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { accountAddressPost, accountPage, avatarGet, avatarPost, birthDateOf, contactPost, legalPost, profilePost, retiredStep } from "../src/lib/account-flow.ts";
+import { accountAddressPost, accountPage, avatarGet, avatarPost, birthDateOf, contactPost, legalPost, profilePost, retiredStep, santeRefPost } from "../src/lib/account-flow.ts";
 import { parseAccount } from "../src/lib/pack-api.ts";
 import { accountContent, birthLabel, initialsOf, monthYear, nextSetup } from "../src/views/sante/pack-account.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
@@ -73,7 +73,12 @@ test("the Account Settings page: header card, the four cards, the Membership Agr
   assert.ok(!b.includes("Review agreements")); // no card-header button: each row has its own Accept
   assert.match(b, /<dd>Male<\/dd>/);
   assert.match(b, /<dd>June 22, 1986<\/dd>/);
-  assert.match(b, /<dd>B22 L12 Residencia del Rio<\/dd>/);
+  assert.match(b, /<dd>B22 L12 Residencia del Rio \(Near the gym\)<\/dd>/); // K4: landmark in parentheses after the line
+  assert.doesNotMatch(b, /ZIP code/); // K4: the display shows no ZIP; Country is in its place
+  assert.match(b, /<dt>Country<\/dt><dd>Philippines<\/dd>/);
+  assert.doesNotMatch(b.slice(b.indexOf('id="ac-dlg-profile"'), b.indexOf('id="ac-dlg-address"')), /Cancel/); // K3
+  assert.doesNotMatch(b.slice(b.indexOf('id="ac-dlg-address"'), b.indexOf('id="ac-dlg-contact-mobile"')), /Cancel/); // K5
+  assert.match(b.slice(b.indexOf('id="ac-dlg-profile"'), b.indexOf('id="ac-dlg-address"')), /Date of birth[\s\S]*Profile picture/); // K2
   assert.match(b, /One-time code to your mobile or email/);
   assert.match(b, /<button type="button" class="ac-link" data-ac-contact="mobile" aria-haspopup="dialog">Change<\/button>/);
   assert.match(b, /<button type="button" class="ac-link" data-ac-contact="email" aria-haspopup="dialog">Change<\/button>/);
@@ -512,4 +517,60 @@ test("the retired step pages redirect to /dashboard/account/", () => {
   const r = retiredStep();
   assert.equal(r.status, 303);
   assert.equal(r.headers.get("location"), "/dashboard/account/");
+});
+
+/* ---- the Santé referral code card (SANTE-REF-PER-MEMBER) ---- */
+const LINK = "https://partner.mysante.com/p/storefront-sphv01023?ref=MjE5Njc0&country=PH&cart=premium";
+
+test("Account page: Profile Details carries the read-only Santé username and the Santé referral code row (#sante-ref) after Date of birth; no separate card, no input until the script opens it", async () => {
+  const empty = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], pack: [PACK_AGREEMENT], "member/account": [ok(FULL)] });
+  const h = await (await accountPage(dashOf(empty))).text();
+  assert.doesNotMatch(h, /aria-labelledby="ac-t-sante-ref"|Used in your Santé Barley order links/);
+  const profile = h.slice(h.indexOf('aria-labelledby="ac-t-profile"'), h.indexOf('aria-labelledby="ac-t-address"'));
+  assert.ok(profile.indexOf("Date of birth") < profile.indexOf("Santé username") && profile.indexOf("Santé username") < profile.indexOf("Santé referral code"));
+  assert.match(profile, /<dt>Santé username<\/dt><dd><span class="ac-none">Not set yet<\/span><\/dd>/);
+  assert.match(profile, /id="sante-ref" data-ac-ref data-ac-ref-code="" data-ac-ref-path="\/dashboard\/account\/sante-ref\/"/);
+  assert.match(profile, /class="ac-none">Not added yet</);
+  assert.match(profile, /data-ac-ref-edit aria-label="Add Santé referral code">Add<\/button>/);
+  assert.match(profile, /Find it in your Santé link after ref=, e\.g\. MjE5Njc0\. Pasting the whole link works too\./);
+  assert.doesNotMatch(profile, /<input/i);
+  assert.equal((h.match(/id="sante-ref"/g) ?? []).length, 1);
+  assert.match(profile, /data-ac-open="profile"/); // the header Edit (name, gender, date of birth) stays
+  const saved = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], pack: [PACK_AGREEMENT], "member/account": [ok({ ...FULL, referral_username: "twc_joy", sante_ref_code: ' Mj"E5< ' })] });
+  const h2 = await (await accountPage(dashOf(saved))).text();
+  const p2 = h2.slice(h2.indexOf('aria-labelledby="ac-t-profile"'), h2.indexOf('aria-labelledby="ac-t-address"'));
+  assert.match(p2, /<dt>Santé username<\/dt><dd>twc_joy<\/dd>/);
+  assert.match(p2, /data-ac-ref-code="Mj&quot;E5&lt;"/);
+  assert.match(p2, /data-ac-ref-edit aria-label="Edit Santé referral code">Edit<\/button>/);
+  assert.doesNotMatch(p2, /Not added yet/);
+  assert.doesNotMatch(p2, /Mj"E5</);
+});
+
+test("santeRefPost: a code or pasted link goes to Django's sante-ref route with the session as data; the saved code comes back as JSON", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account/sante-ref": [ok({ sante_ref_code: "MjE5Njc0" })] });
+  const r = await santeRefPost(dashOf(f), { sante_ref_code: `  ${LINK} ` });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await r.json(), { ok: true, sante_ref_code: "MjE5Njc0" });
+  const call = f.calls.find((c) => c.path === "member/account/sante-ref")!;
+  assert.deepEqual(call.body, { host: "demo.negosyotest.com", visitor_ip: "", token: "M".repeat(43), sante_ref_code: LINK });
+  const clear = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account/sante-ref": [ok({ sante_ref_code: "" })] });
+  assert.deepEqual(await (await santeRefPost(dashOf(clear), {})).json(), { ok: true, sante_ref_code: "" });
+  assert.equal(clear.calls.find((c) => c.path === "member/account/sante-ref")!.body.sante_ref_code, "");
+});
+
+test("santeRefPost: Django's message for the field reaches the card with a 400; a 401, an outage and a wall of text are JSON too", async () => {
+  const bad = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account/sante-ref": [err(400, "invalid_request", "Some values are missing or invalid.", { sante_ref_code: ["Enter the code Santé gave you."] })] });
+  const r = await santeRefPost(dashOf(bad), { sante_ref_code: "bad code!" });
+  assert.equal(r.status, 400);
+  assert.deepEqual(await r.json(), { ok: false, message: "Enter the code Santé gave you." });
+  const out = fake({ "member/me": [err(401, "member_session_invalid", "Not signed in.")] });
+  const o = await santeRefPost(dashOf(out), { sante_ref_code: "X1" });
+  assert.equal(o.status, 401);
+  assert.equal((await o.json()).signed_out, true);
+  const down = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], "member/account/sante-ref": [{ status: 502, body: {} }] });
+  assert.equal((await santeRefPost(dashOf(down), { sante_ref_code: "X1" })).status, 503);
+  const big = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED] });
+  assert.equal((await santeRefPost(dashOf(big), { sante_ref_code: "x".repeat(2001) })).status, 400);
+  assert.equal(big.calls.some((c) => c.path === "member/account/sante-ref"), false);
 });

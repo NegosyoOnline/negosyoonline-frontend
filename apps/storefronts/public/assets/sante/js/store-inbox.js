@@ -7,7 +7,7 @@
    or a visitor reaches the page through textContent only. */
 (function () {
   var D = window.NOOwner;
-  var SMS = null; /* no Text (SMS) channel here: texts are the Store SMS page's */
+  var SMS = window.NOStoreInboxSms || null; /* store-sms-text.js (SMS Marketing loads it before this file): the Text (SMS) pieces, as the dash's inbox-sms.js. Without it (the Store Inbox page) there is no Text (SMS) channel */
   var SCHED = null; /* no "Schedule SMS" tab */
   var BULK = null; /* no "Bulk SMS" button */
   var TZ = "Asia/Manila", MAX = 2000;
@@ -18,6 +18,9 @@
   var MODE = "inbox";
 
   function byId(id) { return document.getElementById(id); }
+  /* PARTNER-UI-UPDATE-1-FIX-1 F5: SMS Marketing > Inbox runs this screen in "sms" mode (channel=sms, texts only) inside store-sms.js, which draws the page's tabs; the text switch is
+     the store's sms_available on GET inquiries/channels. There is no New SMS or text-chip module here: a text is read and answered like any conversation (reply route). */
+  function smsAvail(ch) { return !!ch && ch.sms_available === true; }
   /* The page root (.sms-app): the classes that were on the dash body, the tooltips and the toasts live here, inside the member page. */
   function APP() { return document.querySelector(".sms-app") || document.body; }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
@@ -512,13 +515,11 @@
   function setSmsBadge(n) {
     if (typeof n !== "number" || !isFinite(n) || n < 0) return;
     n = Math.floor(n); NB.sms = n;
-    var links = [];
-    Array.prototype.forEach.call(document.querySelectorAll("[data-sms-nav]"), function (a) { if (a.getAttribute("data-route") === "sms") links.push(a); });
-    Array.prototype.forEach.call(document.querySelectorAll('#more-sheet a.sheet-tile[href="/sms/"]'), function (a) { links.push(a); }); /* the More-sheet tile has no data-route (it drives the active page) */
-    links.forEach(function (a) {
-      var b = a.querySelector ? a.querySelector(".ib-nb") : null;
-      if (!b) { b = h("span", "ib-nb"); b.setAttribute("aria-hidden", "true"); a.appendChild(b); }
-      b.hidden = n <= 0; b.textContent = badgeText(n);
+    /* the Santé frame's menu item (partnership.ts: data-phq store-sms-tab for the owner, sms-tab for a distributor): the same count bubble the other items carry */
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-phq="store-sms-tab"], a[data-phq="sms-tab"]'), function (a) {
+      var b = a.querySelector ? a.querySelector(".sec-count") : null;
+      if (!b) { b = h("span", "sec-count tnum"); a.appendChild(document.createTextNode(" ")); a.appendChild(b); }
+      b.hidden = n <= 0; b.textContent = n > 99 ? "99+" : String(n);
       if (n > 0) a.setAttribute("aria-label", "SMS Marketing, " + n + " unread"); else a.removeAttribute("aria-label");
     });
   }
@@ -618,7 +619,7 @@
     return TABS; /* the channel tabs only: Inbox Settings stay on the dash */
   }
   function show(mode, tab) {
-    MODE = "inbox"; /* the Inbox only: texts are the Store SMS page's */
+    MODE = mode === "sms" ? "sms" : "inbox"; /* "sms": SMS Marketing > Inbox (texts only); anything else the Store Inbox */
     S = fresh(); S.mode = MODE; S.tab = normTab(MODE, tab); token++; tload++;
     if (MODE !== "sms") badgeStop();
     var hh = byId("h-inbox"); if (hh) hh.textContent = pageName(MODE);
@@ -756,7 +757,7 @@
       if (mine !== token || !S || res.status === 401) return;
       if (!res.ok || !res.data || typeof res.data !== "object") { reveal404(res); S.state = "failed"; S.fail = failure(res); redraw(); return; }
       S.chat = res.data; S.chatFresh = true;
-      if (!SMS || !SMS.util.available(S.chat)) { revealSms(false); S.state = "failed"; S.fail = { kind: "gone" }; redraw(); return; }
+      if (!smsAvail(S.chat)) { revealSms(false); S.state = "failed"; S.fail = { kind: "gone" }; redraw(); return; }
       revealSms(true);
       go();
     });
@@ -779,10 +780,10 @@
   function loadChat(mine) {
     D.call("GET", base() + "channels/", null, true).then(function (res) {
       if (mine !== token || !S || res.status === 401) return;
-      var was = SMS ? SMS.util.available(S.chat) : false;
+      var was = smsAvail(S.chat);
       S.chat = res.ok && res.data && typeof res.data === "object" ? res.data : null;
       /* the Channel filter and the New text button depend on sms_available: the toolbar is built again when that changed */
-      var now = SMS ? SMS.util.available(S.chat) : false;
+      var now = smsAvail(S.chat);
       if (now !== was) { var th = byId("ib-tools-host"); if (th) th.removeAttribute("data-mode"); }
       if (S.mode === "sms" && res.ok && !now) { revealSms(false); S.state = "failed"; S.fail = { kind: "gone" }; drawBody(); return; } /* the texts went away while the page was open: locked */
       if (now) revealSms(true);
@@ -1305,7 +1306,7 @@
     var th = byId("ib-tabs-host");
     if (th) {
       clear(th);
-      if (S.state !== "loading" || S.tab !== "") {
+      if (S.mode !== "sms" && (S.state !== "loading" || S.tab !== "")) { /* in SMS Marketing the page's own tabs (store-sms.js) are above this screen */
         var row = h("div", "ib-toprow"); row.appendChild(tabBar());
         th.appendChild(row);
       }

@@ -13,10 +13,11 @@ import { chrome, memberDocument } from "../views/sante/member.ts";
 import { NO_FILTERS, hasFilter } from "../views/sante/media.ts";
 import { EMPTY_HUB, referralLink, type Hub } from "../views/sante/partnership-config.ts";
 import { servedHost } from "./seo.ts";
-import { isStoreOwner } from "./django.ts";
+import { isStoreOwner, memberOwnerPing } from "./django.ts";
+import { CONTACTS_SCRIPTS, CONTACTS_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, storeContactsScreen, storeProspectsScreen } from "../views/sante/owner.ts";
 import { cleanHost } from "./host.ts";
 import { memberPartnership } from "./partnership-api.ts";
-import { partnershipContent, type AcademyCourse, type AcademyData, type MediaData } from "../views/sante/partnership.ts";
+import { academyCount, partnershipContent, EMPTY_FRAME, type AcademyCourse, type AcademyData, type Frame, type MediaData } from "../views/sante/partnership.ts";
 import { resumeLesson } from "../views/sante/training.ts";
 import { rankSlug } from "../views/sante/partnership-config.ts";
 
@@ -24,7 +25,12 @@ export const PARTNERSHIP_SCRIPT = "js/pack-partnership.js";
 export const PARTNERSHIP_STYLE = "css/pack-partnership.css";
 /* The Media Library tab is the full library (ClickUp z8uq9mpu2w): its select, script and styles load with the page. */
 const SCRIPTS = ["js/pack-select.js", "js/pack-media.js", PARTNERSHIP_SCRIPT];
-const STYLES = ["css/pack-select.css", "css/pack-media.css", PARTNERSHIP_STYLE];
+/* The Prospects tab is in the Store Prospect List design for everyone (css/pack-sms-base.css and css/pack-store-prospects.css); for the verified store owner it is the store-wide list,
+   drawn by the owner scripts through the owner shim (PARTNER-UI-UPDATE-1-FIX-1). */
+const STYLES = ["css/pack-select.css", "css/pack-media.css", PARTNERSHIP_STYLE, ...PROSPECTS_STYLES];
+/* The store owner's My Team tab is the Store Contacts screen (groups, add, import, Legacy Distributor): its own sheets and scripts load for the verified owner only. */
+const OWNER_STYLES = CONTACTS_STYLES.filter((c) => !STYLES.includes(c));
+const OWNER_SCRIPTS = [...new Set([...CONTACTS_SCRIPTS.slice(0, -1), ...PROSPECTS_SCRIPTS.slice(0, -1), CONTACTS_SCRIPTS[CONTACTS_SCRIPTS.length - 1], PROSPECTS_SCRIPTS[PROSPECTS_SCRIPTS.length - 1]])]; // the shim once, the screens, then both boot scripts
 
 /** True only for a member whose /me answer carries capabilities.sms_marketing === true. Anything else is a Member. */
 export function canSmsMarketing(member: unknown): boolean {
@@ -32,9 +38,10 @@ export function canSmsMarketing(member: unknown): boolean {
   return typeof caps === "object" && caps !== null && (caps as { sms_marketing?: unknown }).sms_marketing === true;
 }
 
-/** The member's rank: the slug from /me's `rank` when it is one of the six, else null. */
+/** The member's rank: the slug from /me's `rank` when it is one of the milestones; a distributor with no rank is at Distributor; a plain Santé member is at the first milestone, Member (Coach Ed, FIX-3 H1: "the first rank milestone is basically the member"); anyone else is null. */
 export function memberRank(member: unknown) {
-  return rankSlug(typeof member === "object" && member !== null ? (member as { rank?: unknown }).rank : null);
+  const m = typeof member === "object" && member !== null ? (member as { rank?: unknown; membership_type?: unknown }) : null;
+  return rankSlug(m?.rank) ?? (m?.membership_type === "distributor" ? rankSlug("distributor") : m?.membership_type === "member" ? rankSlug("member") : null);
 }
 
 /** The host the member is on, for the referral link: the Host header (as every other page address), else the request address. */
@@ -81,8 +88,24 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   const mediaData: MediaData = library.list && total.state === "ok"
     ? { state: "ok", total: total.count, f: library.f, list: library.list, items: library.list.items }
     : { state: "failed" };
-  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner: isStoreOwner(s.member) });
+  /* the store-wide list only for the verified owner (the same /me capability and server-side ping as the store pages); anyone else sees their own referral prospects */
+  const owner = isStoreOwner(s.member);
+  const storeList = owner && (await memberOwnerPing(a, d.calls)).state === "ok";
+  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : {}) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: SCRIPTS, styles: STYLES,
+    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES] : STYLES,
   }));
+}
+
+/** The Partnership hero and menu for a store page (the same frame as the Partnership page): the referral link, the Prospects and My Team counts, the rank and the Academy and
+    Media Library counts. Three plain reads with the member's token; a read that fails only leaves its count at 0 (EMPTY_HUB for the hub), never an error page. */
+export async function partnershipFrameData(d: Dash, member: Parameters<typeof isStoreOwner>[0]): Promise<Frame> {
+  const a = { host: d.call.host, token: d.call.member_token };
+  const [hubRead, courses, media] = await Promise.all([
+    memberPartnership(a, d.calls), memberCourses(a, d.calls), memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls),
+  ]);
+  const hub: Hub = hubRead.state === "ok"
+    ? { referral_username: hubRead.referral_username, referral_link: referralLink(linkHost(d.call.request), hubRead.referral_username), prospects: hubRead.prospects, team: hubRead.team }
+    : EMPTY_HUB;
+  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), storeList: isStoreOwner(member), storeTeam: isStoreOwner(member) };
 }

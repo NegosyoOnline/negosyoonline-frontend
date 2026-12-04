@@ -9,7 +9,7 @@ import path from "node:path";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { ownerApi, storeContactsPage } from "../src/lib/owner-flow.ts";
 import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
-import { CONTACTS_SCRIPTS, CONTACTS_STYLES, STORE_CONTACTS_PATH } from "../src/views/sante/owner.ts";
+import { CONTACTS_SCRIPTS, CONTACTS_STYLES, STORE_CONTACTS_PATH, storeContactsScreen } from "../src/views/sante/owner.ts";
 import { NO_FILTERS } from "../src/views/sante/media.ts";
 import { EMPTY_HUB } from "../src/views/sante/partnership-config.ts";
 import { partnershipContent } from "../src/views/sante/partnership.ts";
@@ -91,7 +91,7 @@ test("anything else is refused: the reserved words are never an id, wrong method
     ["GET", "contacts/groups/grp_1"], ["POST", "contacts/groups/grp_1"], ["GET", "contacts/upload/check"], ["PATCH", "contacts/upload/save"], ["DELETE", "contacts"],
     ["PATCH", "contacts"], ["GET", "contacts/cont_1/main-group/x"], ["POST", "contacts/cont_1/main-group"], ["GET", "contacts/cont 1"], ["GET", "contacts/cont.1"],
     ["GET", "contacts/../x"], ["GET", "contacts/groups/grp_1/members"], ["GET", "sites/me/contacts"], ["GET", "contacts/status/x"], ["PUT", "contacts/cont_1"],
-    ["GET", "inquiries/contacts"], ["GET", "members"], ["PATCH", "members/distributors"], ["DELETE", "members/distributors"], ["GET", "members/distributors/import"],
+    ["GET", "inquiries/contacts"], ["PATCH", "members/distributors"], ["DELETE", "members/distributors"], ["GET", "members/distributors/import"],
     ["POST", "members/distributors/add"], ["GET", "members/distributors/d_1"], ["POST", "members/distributors/import/x"],
   ];
   for (const [m, p] of refused) assert.equal(plan(m, p), null, `${m} ${p}`);
@@ -150,39 +150,36 @@ test("a CSV of 1 MB goes through; the other bodies stay under 100 KB; a signed-o
 
 const ME = (store_owner: boolean) => ({ status: 200, body: { member: { id: "m1", full_name: "Ana Santos", email: "a@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true, capabilities: { sms_marketing: false, store_owner } } } });
 
-test("the page is the owner's only: a member who is not the owner, or an owner whose ping fails, gets the neutral 404", async () => {
-  const notOwner = await storeContactsPage(dashOf(fake({ "member/me": [ME(false)] }), "http://www.santetest.com/dashboard/partnership/store-contacts/"));
-  assert.equal(notOwner.status, 404);
-  const noPing = await storeContactsPage(dashOf(fake({ "member/me": [ME(true)], "member/owner/ping": [NOT_FOUND] }), "http://www.santetest.com/dashboard/partnership/store-contacts/"));
-  assert.equal(noPing.status, 404);
+test("the old Store Contacts address redirects to the My Team tab, for the owner and anyone else; the owner gate of the data stays on the proxy", async () => {
+  for (const replies of [{ "member/me": [ME(false)] }, { "member/me": [ME(true)], "member/owner/ping": [NOT_FOUND] }, {}]) {
+    const res = await storeContactsPage(dashOf(fake(replies as never), "http://www.santetest.com/dashboard/partnership/store-contacts/"));
+    assert.equal(res.status, 308);
+    assert.equal(res.headers.get("location"), "/dashboard/partnership/#team");
+  }
 });
 
-test("the Store Contacts page: the dash's element ids, the Partnership tab bar with Store Contacts current, styles and scripts in order, no inline script", async () => {
-  const f = fake({ "member/me": [ME(true)], "member/owner/ping": [{ status: 200, body: { ok: true } }], "member/pack": [{ status: 200, body: { pack: null, registration: null } }] });
-  const res = await storeContactsPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/store-contacts/"));
-  assert.equal(res.status, 200);
-  const page = await res.text();
-  for (const id of ["view-contacts", "ct-root", "ct-live", "ct-dialog-slot"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  assert.match(page, /data-sample="\/assets\/sante\/data\/contacts-sample\.csv\?v=[0-9a-f]{8}"/);
-  assert.match(page, /<a class="sec-tab active" href="\/dashboard\/partnership\/store-contacts\/" aria-current="page">Store Contacts<\/a>/);
-  assert.match(page, /<a class="sec-tab" href="\/dashboard\/partnership\/#media">Media Library<\/a>/);
-  const scripts = [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
-  assert.deepEqual(scripts.filter((s) => CONTACTS_SCRIPTS.includes(s)), CONTACTS_SCRIPTS);
-  for (const css of CONTACTS_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));
-  assert.match(page, /data-dist-sample="\/assets\/sante\/data\/distributors-sample\.csv\?v=[0-9a-f]{8}"/);
-  assert.ok(scripts.indexOf("js/store-distributors.js") < scripts.indexOf("js/store-contacts.js"));
-  assert.doesNotMatch(page, /<script>[^<]/);
+test("My Team for the store owner is the Store Contacts screen: the dash's element ids, the sample files, the sheets and scripts in order, no inline script", () => {
+  const screen = storeContactsScreen().value;
+  for (const id of ["view-contacts", "ct-root", "ct-live", "ct-dialog-slot"]) assert.match(screen, new RegExp(`id="${id}"`), id);
+  assert.match(screen, /data-sample="\/assets\/sante\/data\/contacts-sample\.csv\?v=[0-9a-f]{8}"/);
+  assert.match(screen, /data-dist-sample="\/assets\/sante\/data\/distributors-sample\.csv\?v=[0-9a-f]{8}"/);
+  assert.doesNotMatch(screen, /<script/);
+  assert.ok(CONTACTS_SCRIPTS.indexOf("js/store-distributors.js") < CONTACTS_SCRIPTS.indexOf("js/store-contacts.js"));
+  assert.equal(CONTACTS_SCRIPTS[CONTACTS_SCRIPTS.length - 1], "js/store-contacts-boot.js");
+  assert.ok(CONTACTS_STYLES.indexOf("css/pack-sms-base.css") < CONTACTS_STYLES.indexOf("css/pack-store-contacts.css"));
+  const page = partnershipContent({ ...input(true), ownerTeam: storeContactsScreen() }).value;
+  assert.match(page, /id="phq-sec-team"[^]*?id="ct-root"/);
+  assert.doesNotMatch(page, /data-phq-body="team"/); // the store's contacts replace the own-referral table
   assert.equal(STORE_CONTACTS_PATH, "/dashboard/partnership/store-contacts/");
 });
 
-test("the Partnership page shows the Store Contacts tab to the owner only; Media Library and its tab stay", () => {
-  const media = { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] };
-  const of = (owner?: boolean) => partnershipContent({ hub: EMPTY_HUB, rank: null, academy: { state: "ok", courses: [] }, media, sms: false, ...(owner === undefined ? {} : { owner }) }).value;
-  assert.doesNotMatch(of(), /Store Contacts/);
-  assert.doesNotMatch(of(false), /Store Contacts/);
-  const on = of(true);
-  assert.match(on, /<a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/" data-phq="store-contacts-tab">[\s\S]*?Store Contacts<\/a>/);
-  assert.match(on, /data-phq-tab="media"/);
+test("one My Team item: no Store Contacts menu item for anyone, no count on My Team for the owner's store-wide screen; a member sees their own referrals as before", () => {
+  for (const h of [partnershipContent(input(true)).value, partnershipContent({ ...input(true), ownerTeam: storeContactsScreen() }).value, partnershipContent(input(false)).value]) {
+    assert.doesNotMatch(h, /Store Contacts|store-contacts-tab/);
+    assert.match(h, /data-phq-tab="media"/);
+  }
+  assert.match(partnershipContent(input(false)).value, /My Team<\/span> <span class="sec-count tnum">0<\/span>/);
+  assert.match(partnershipContent(input(false)).value, /data-phq-body="team"|data-phq="empty-team"/);
 });
 
 test("the ported scripts: window.NOOwner only, no native select shown, no Django address, no innerHTML, the house dropdown, the Legacy Distributor tab mounted from store-distributors.js", () => {
@@ -192,7 +189,7 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|document\.write|eval\(/);
   assert.match(src, /ct-combo-native/); // the select stays as the hidden source of truth behind the house dropdown
   assert.match(src, /role: "combobox"/);
-  assert.match(src, /\["legacy", "Legacy Distributor"\]/);
+  assert.match(src, /"Legacy Distributor"[^]*switchTab\("legacy"\)/);
   assert.match(src, /window\.NOStoreDistributors/);
   const dist = readFileSync(path.join(PUBLIC, "js", "store-distributors.js"), "utf8");
   assert.match(dist, /var D = window\.NOOwner;/);
@@ -204,7 +201,127 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
   assert.doesNotMatch(css, /body\.dash-app/);
   assert.doesNotMatch(css, /#c59a3b|#d4af37|#ffd700/i);
-  assert.match(css, /:focus[^{]*\{[^}]*var\(--link\)/);
+  assert.match(css, /:focus-visible[^{]*\{[^}]*var\(--pk-focus/);
+  assert.doesNotMatch(css, /:focus[^{]*\{[^}]*var\(--link/); // K6: no blue focus
   const boot = readFileSync(path.join(PUBLIC, "js", "store-contacts-boot.js"), "utf8");
   assert.match(boot, /NOStoreContacts\.show\(\)/);
+});
+
+const input = (owner?: boolean) => ({
+  hub: EMPTY_HUB, rank: null, academy: { state: "ok" as const, courses: [] },
+  media: { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] },
+  sms: false, ...(owner === undefined ? {} : { owner }),
+});
+
+test("My referrals (PARTNER-UI-UPDATE-1-FIX-1 F4): referrals=1 or true is sent as referrals: true, anything else is not; it combines with group, q, cursor", () => {
+  assert.equal(plan("GET", "contacts", { referrals: "1" })?.payload.referrals, true);
+  assert.equal(plan("GET", "contacts", { referrals: "true", q: "ma" })?.payload.referrals, true);
+  for (const v of ["0", "false", "yes", ""]) assert.equal(plan("GET", "contacts", { referrals: v })?.payload.referrals, undefined, v);
+  assert.deepEqual(plan("GET", "contacts", { referrals: "1", group: "g1", q: "ma", cursor: "c" })?.payload, { group: "g1", q: "ma", cursor: "c", referrals: true });
+});
+
+/* ---- the real script in a vm: on a phone the Groups button opens the groups pane, which lists My referrals; picking it asks for referrals=1 ---- */
+test("My Team filter bar (real script in a vm): the segmented control is All | Member | Distributor; Distributor reads contacts with kind=distributor and is the pressed segment", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; classList: { contains(c: string): boolean }; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
+  for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const calls: string[] = [];
+  const fetch = (url: string, opts: { method: string }) => {
+    calls.push(`${opts.method} ${url}`);
+    const u = url.replace(/\?.*/, "");
+    const body: unknown = u.endsWith("/contacts/status/") ? { contacts: true, count: 5, max: 100, referrals: 2 } : u.endsWith("/contacts/groups/") ? { results: [] } : u.endsWith("/contacts/") ? { results: [], count: 0, next_cursor: null } : {};
+    const ok = u.endsWith("/status/") || u.endsWith("/groups/") || u.endsWith("/contacts/");
+    return Promise.resolve({ ok, status: ok ? 200 : 404, json: () => Promise.resolve(body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
+  const $ = (id: string) => doc.getElementById(id)!;
+  const side = () => $("ct-side").all((n) => n.tagName === "BUTTON");
+  assert.deepEqual(side().map((b) => b.textContent), ["All5", "Member", "Distributor"]); // the segmented control (CONTACTS-FILTER-BAR-2); no counts until the groups load
+  assert.equal(side()[0].getAttribute("aria-pressed"), "true");
+  assert.equal($("ct-app").getAttribute("data-pane"), null); // no three-pane layout any more
+  side()[2].fire("click");
+  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+  assert.ok(calls.some((c) => /^GET \/dashboard\/store\/api\/contacts\/\?kind=distributor&limit=10$/.test(c)), calls.join("\n"));
+  assert.equal(side()[2].getAttribute("aria-pressed"), "true");
+  assert.equal(side()[0].getAttribute("aria-pressed"), "false");
+});
+
+test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actual rank when the row has one, else the type (Member / Distributor)", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; classList: { contains(c: string): boolean }; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
+  for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const ROWS = [
+    { id: "c1", first_name: "Dora", last_name: "", mobile: "+639170000001", groups: [{ id: "g1", name: "Distributors", builtin: true }], rank_label: "Director" },
+    { id: "c2", first_name: "Eli", last_name: "", mobile: "+639170000002", groups: [{ id: "g2", name: "Executive Directors", builtin: true }], rank: "executive_director" },
+    { id: "c3", first_name: "Mia", last_name: "", mobile: "+639170000003", groups: [{ id: "g3", name: "Members", builtin: true }] },
+    { id: "c4", first_name: "Dan", last_name: "", mobile: "+639170000004", groups: [{ id: "g1", name: "Distributors", builtin: true }] },
+  ];
+  const calls: string[] = [];
+  const fetch = (url: string, opts: { method: string }) => {
+    calls.push(`${opts.method} ${url}`);
+    const u = url.replace(/\?.*/, "");
+    const body: unknown = u.endsWith("/contacts/status/") ? { contacts: true, count: 5, max: 100, referrals: 2 } : u.endsWith("/contacts/groups/") ? { results: [] } : u.endsWith("/contacts/") ? { results: ROWS, count: 4, next_cursor: null } : {};
+    const ok = u.endsWith("/status/") || u.endsWith("/groups/") || u.endsWith("/contacts/");
+    return Promise.resolve({ ok, status: ok ? 200 : 404, json: () => Promise.resolve(body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
+  const chips = section.all((n) => n.getAttribute("data-label") === "Ranks").map((n) => n.textContent);
+  const order = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null)[0].all((n) => n.tagName === "TD").map((n) => n.getAttribute("data-label"));
+  assert.deepEqual(order, [null, "Mobile", "Ranks", "Groups", null]); // name, then Mobile, Ranks, Groups, then the actions (MY-TEAM-MOBILE-RIGHT-OF-NAME)
+  assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor"]); // rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor)
+});
+
+test("My Team table: Ranks and Mobile columns, full mobile with the masked one as fallback, no Texts column or masked line (MY-TEAM-CONTACTS-COLUMNS)", () => {
+  const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
+  assert.match(src, /\["Member", "Mobile", "Ranks", "Groups", "Action"\]/);
+  assert.match(src, /setAttribute\("data-label", "Ranks"\)/);
+  assert.match(src, /setAttribute\("data-label", "Mobile"\)/);
+  assert.match(src, /typeof c\.mobile === "string" && c\.mobile \? c\.mobile : \(typeof c\.mobile_masked === "string" \? c\.mobile_masked : ""\)/);
+  assert.doesNotMatch(src, /"Texts"|"Membership"|Can receive/);
+  assert.doesNotMatch(src, /jr-pr-sub tnum/); // no masked line under the name
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
+  assert.match(css, /ct-c-mob[^}]*white-space: nowrap/);
+});
+
+test("My Team filter bar: a segmented All | Member | Distributor, Rank and My Group house dropdowns, four visible actions and no More menu (CONTACTS-FILTER-BAR-2)", () => {
+  const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
+  assert.match(src, /\[\["", "All"\], \["member", "Member"\], \["distributor", "Distributor"\]\]/);
+  assert.match(src, /dropdown\("ct-rank", "Rank"/);
+  assert.match(src, /\["all", "All ranks"\]/);
+  assert.match(src, /dropdown\("ct-mygroup", "My Group"/);
+  assert.match(src, /\[\["all", "All groups"\], \[REFS, "My referrals"\]\]/); // My referrals is the first option after the default
+  for (const r of ["Member", "Distributor", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]) assert.ok(src.includes(`"${r}"]`), r);
+  assert.match(src, /btn\("New group"/);
+  assert.match(src, /btn\("Legacy Distributor"/);
+  assert.match(src, /btn\("Upload CSV"/);
+  assert.match(src, /btn\("Add contact", "primary"/);
+  assert.doesNotMatch(src, /moreMenu|ct-more|aria-haspopup/);
+  assert.match(src, /kind: S\.kind, rank: S\.rank/); // sent together with the group and the search
+  assert.match(src, /resetPaging\(\); loadList\(\)/); // a change of any filter starts again at page 1
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
+  assert.match(css, /\.ct-seg-b:focus-visible[^{]*\{[^}]*var\(--pk-focus,#03572d\)/);
+});
+
+test("Contacts list proxy: kind and rank are passed on only when valid", () => {
+  assert.equal(plan("GET", "contacts", { kind: "distributor", rank: "director" })?.payload.kind, "distributor");
+  assert.equal(plan("GET", "contacts", { kind: "distributor", rank: "director" })?.payload.rank, "director");
+  assert.deepEqual(plan("GET", "contacts", { kind: "member", rank: "gold_ed", group: "g1", referrals: "1", q: "ma" })?.payload, { group: "g1", q: "ma", kind: "member", rank: "gold_ed", referrals: true });
+  assert.equal(plan("GET", "contacts", { kind: "boss", rank: "king" })?.payload.kind, undefined);
+  assert.equal(plan("GET", "contacts", { kind: "boss", rank: "king" })?.payload.rank, undefined);
 });

@@ -370,7 +370,6 @@
         openForm(b, res.ok && res.data ? Object.assign({}, b, res.data) : null);
       });
     }
-    function closeForm() { st.view = "list"; st.err = ""; draw(); }
     function drawForm(body) {
       var s = st.status, cols = h("div", "ib-bk-cols"), main = h("div", "ib-bk-colmain"), aside = h("div", "ib-bk-aside");
       var blocked = s ? BU.blockedText(s) : "";
@@ -386,10 +385,6 @@
       ["One text for every contact in your groups.", "No web links.", "Contacts who replied STOP are skipped.", "Sending runs from 6:00 am to 10:00 pm, Manila time.",
         "Choose a time at least 10 minutes from now and within 30 days.", "You can keep up to 20 texts scheduled. Edit or cancel one until it starts."].forEach(function (x) { ul.appendChild(h("li", "", x)); });
       rules.appendChild(ul); aside.appendChild(rules);
-      /* the way back is a small text link above the form, not a button: the form has exactly two buttons */
-      var back = h("a", "ib-sc-backlink", "\u2190 Scheduled SMS"); back.setAttribute("id", "ib-sc-back"); back.setAttribute("href", ui.schedulePath || "#");
-      back.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); closeForm(); });
-      body.appendChild(back);
       add(cols, main, aside); body.appendChild(cols);
       drawChips(); drawCount(); drawPreview();
       if (st.contactsOn) readGroups();

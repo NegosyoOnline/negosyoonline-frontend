@@ -6,12 +6,15 @@ import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { isStoreOwner, memberOwnerPing } from "./django.ts";
 import { memberOwner, ownerQuery, planOf } from "./member-owner.ts";
+import { PARTNERSHIP_SCRIPT, partnershipFrameData } from "./partnership-flow.ts";
+import { redirect } from "./member.ts";
+import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { CONTACTS_SCRIPTS, CONTACTS_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, OWNER_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_PROSPECTS_LABEL, storeContactsContent, storeInboxContent, storeOrdersContent, storeProspectsContent, storeSmsContent } from "../views/sante/owner.ts";
+import { INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
 
 /** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
-async function gate(d: Dash): Promise<{ response: Response } | { name: string }> {
+async function gate(d: Dash): Promise<{ response: Response } | { name: string; member: Parameters<typeof isStoreOwner>[0] }> {
   const s = await session(d);
   if ("response" in s) return s;
   if (!isStoreOwner(s.member)) return { response: neutralNotFound() };
@@ -19,7 +22,7 @@ async function gate(d: Dash): Promise<{ response: Response } | { name: string }>
   if (ping.state !== "ok") return { response: neutralNotFound() };
   const locked = await lockedHome(d);
   if (locked) return { response: locked };
-  return { name: s.member.full_name };
+  return { name: s.member.full_name, member: s.member };
 }
 
 /** GET /dashboard/store-orders/: the owner's Orders (Package, Product, Registrations); the screens are drawn by the ported scripts. */
@@ -31,21 +34,22 @@ export async function storeOrdersPage(d: Dash): Promise<Response> {
   }));
 }
 
-/** GET /dashboard/partnership/store-prospects/: the owner's Prospect List (ClickUp z8uq9mpu7g, S5); the list is drawn by the ported script. Same gate as Orders. */
-export async function storeProspectsPage(d: Dash): Promise<Response> {
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: STORE_PROSPECTS_LABEL, member: g.name, current: "partnership", content: storeProspectsContent(d.site.display_name), scripts: PROSPECTS_SCRIPTS, styles: PROSPECTS_STYLES,
-  }));
+/** GET /dashboard/partnership/store-prospects/: the owner's Prospect List is now the Prospects tab of the Partnership page (one Prospects menu item, PARTNER-UI-UPDATE-1-FIX-1);
+    the old address redirects there so old links still land. The Partnership page does its own sign-in and owner checks. */
+export async function storeProspectsPage(_d: Dash): Promise<Response> {
+  return redirect(`${PARTNERSHIP_PATH}#prospects`, 308);
 }
+
+/** Store Inbox is hidden: set to true to show the route again (its menu item is in views/sante/partnership.ts). */
+export const STORE_INBOX_ENABLED = false;
 
 /** GET /dashboard/partnership/store-inbox/: the owner's Store Inbox, a tab of the Partnership page; the screens are drawn by the ported scripts. */
 export async function storeInboxPage(d: Dash): Promise<Response> {
+  if (!STORE_INBOX_ENABLED) return neutralNotFound(); // hidden for now (PARTNER-UI-UPDATE-1-FIX-1): the menu item is gone and the route answers the neutral 404; the screens, scripts and styles stay in place
   const g = await gate(d);
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Store Inbox", member: g.name, current: "partnership", content: storeInboxContent(), scripts: INBOX_SCRIPTS, styles: INBOX_STYLES,
+    title: "Store Inbox", member: g.name, current: "partnership", content: storeInboxContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...INBOX_SCRIPTS], styles: INBOX_STYLES,
   }));
 }
 
@@ -54,17 +58,14 @@ export async function storeSmsPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Store SMS", member: g.name, current: "partnership", content: storeSmsContent(), scripts: SMS_SCRIPTS, styles: SMS_STYLES,
+    title: "SMS Marketing", member: g.name, current: "partnership", content: storeSmsContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...SMS_SCRIPTS], styles: SMS_STYLES,
   }));
 }
 
-/** GET /dashboard/partnership/store-contacts/: the owner's Store Contacts, a tab of the Partnership page; the screens are drawn by the ported script. */
-export async function storeContactsPage(d: Dash): Promise<Response> {
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Store Contacts", member: g.name, current: "partnership", content: storeContactsContent(), scripts: CONTACTS_SCRIPTS, styles: CONTACTS_STYLES,
-  }));
+/** GET /dashboard/partnership/store-contacts/: the owner's Store Contacts are now the My Team tab of the Partnership page (one My Team item, PARTNER-UI-UPDATE-1-FIX-1 F4); the old
+    address redirects there so old links still land. No data moves. */
+export async function storeContactsPage(_d: Dash): Promise<Response> {
+  return redirect(`${PARTNERSHIP_PATH}#team`, 308);
 }
 
 const json = (body: unknown, status: number): Response =>

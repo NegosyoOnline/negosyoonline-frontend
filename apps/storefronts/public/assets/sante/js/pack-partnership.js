@@ -1,8 +1,9 @@
-/* Partner HQ (/dashboard/partnership/), after TWCinc app/static/dashboard/subscriber/js/partnership.js: the section tabs (with a
+/* Partner HQ (/dashboard/partnership/), after TWCinc app/static/dashboard/subscriber/js/partnership.js: the menu items (with a
    #prospects | #team | #academy | #media | #settings deep link), the search and stage chips over the rows the page already drew,
    and Copy for the referral link with a toast. No data is fetched and nothing is written as HTML: text and attributes only. */
 (function () {
-  var root = document.querySelector("[data-md-page='partnership']");
+  /* the Partnership page and the owner's store pages draw the same frame (hero, menu, body): the referral Copy and the toast work on all of them; the menu switches the body in place on the Partnership page only */
+  var root = document.querySelector(".phq");
   if (!root) return;
   var NAMES = ["prospects", "team", "academy", "media", "settings"];
 
@@ -15,31 +16,17 @@
       t.setAttribute("aria-selected", on ? "true" : "false");
     });
   }
-  /* the tab row scrolls sideways on a phone: the active tab is brought into view (row only, never the page) and a fade shows on the side that has more */
-  var row = root.querySelector("[data-phq-tabs]");
-  function fades() {
-    if (!row) return;
-    row.classList.toggle("more-l", row.scrollLeft > 4);
-    row.classList.toggle("more-r", row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
-  }
-  function reveal() {
-    if (!row) return;
-    var on = row.querySelector(".sec-tab.active");
-    if (on) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
-    fades();
-  }
-  if (row) { row.addEventListener("scroll", fades, { passive: true }); window.addEventListener("resize", fades); }
   root.querySelectorAll("button[data-phq-tab]").forEach(function (t) {
     t.addEventListener("click", function () {
       var name = t.getAttribute("data-phq-tab");
       show(name);
-      reveal();
       try { history.replaceState(null, "", "#" + name); } catch {}
     });
   });
-  show(location.hash.replace("#", ""));
-  reveal();
-  window.addEventListener("hashchange", function () { show(location.hash.replace("#", "")); reveal(); });
+  if (root.querySelector("[data-phq-sec]")) {
+    show(location.hash.replace("#", ""));
+    window.addEventListener("hashchange", function () { show(location.hash.replace("#", "")); });
+  }
 
   /* search + chips: each table filters its own rows */
   ["prospects", "team"].forEach(function (key) {

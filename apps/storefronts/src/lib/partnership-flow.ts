@@ -16,7 +16,7 @@ import { servedHost } from "./seo.ts";
 import { isStoreOwner } from "./django.ts";
 import { cleanHost } from "./host.ts";
 import { memberPartnership } from "./partnership-api.ts";
-import { partnershipContent, type AcademyCourse, type AcademyData, type MediaData } from "../views/sante/partnership.ts";
+import { academyCount, partnershipContent, EMPTY_FRAME, type AcademyCourse, type AcademyData, type Frame, type MediaData } from "../views/sante/partnership.ts";
 import { resumeLesson } from "../views/sante/training.ts";
 import { rankSlug } from "../views/sante/partnership-config.ts";
 
@@ -85,4 +85,17 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: SCRIPTS, styles: STYLES,
   }));
+}
+
+/** The Partnership hero and menu for a store page (the same frame as the Partnership page): the referral link, the Prospects and My Team counts, the rank and the Academy and
+    Media Library counts. Three plain reads with the member's token; a read that fails only leaves its count at 0 (EMPTY_HUB for the hub), never an error page. */
+export async function partnershipFrameData(d: Dash, member: Parameters<typeof isStoreOwner>[0]): Promise<Frame> {
+  const a = { host: d.call.host, token: d.call.member_token };
+  const [hubRead, courses, media] = await Promise.all([
+    memberPartnership(a, d.calls), memberCourses(a, d.calls), memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls),
+  ]);
+  const hub: Hub = hubRead.state === "ok"
+    ? { referral_username: hubRead.referral_username, referral_link: referralLink(linkHost(d.call.request), hubRead.referral_username), prospects: hubRead.prospects, team: hubRead.team }
+    : EMPTY_HUB;
+  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member) };
 }

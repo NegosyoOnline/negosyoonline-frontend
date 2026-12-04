@@ -7,7 +7,7 @@
    message drawer, no commission or earnings; Academy (course cards go straight to the lesson, as _section_academy.html and progress.get_academy_overview do) and Media Library are this member's own Training and Media Library;
    the SMS Marketing entry shows only for a Distributor. Every server value goes through the `html` tag (escaped). */
 import { html, type Markup } from "../../lib/html.ts";
-import { STAGE_CLASS, STAGE_LABELS, rankState, type Hub, type Prospect, type Stage, type TeamMember } from "./partnership-config.ts";
+import { EMPTY_HUB, STAGE_CLASS, STAGE_LABELS, rankState, type Hub, type Prospect, type Stage, type TeamMember } from "./partnership-config.ts";
 import type { Course } from "../../lib/training-api.ts";
 import type { MediaAsset, MediaList } from "../../lib/media-api.ts";
 import { dateText, mediaLibrary, type Filters } from "./media.ts";
@@ -201,23 +201,60 @@ function settingsSection(hub: Hub): Markup {
 
 export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean };
 
-/** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing tab. `rank` is the member's rank slug (anything else is no rank). */
-export function partnershipContent(v: PartnershipInput): Markup {
-  const n = v.academy.state === "ok" ? academyCount(v.academy.courses) : { done: 0, total: 0 };
-  const mediaCount = v.media.state === "ok" ? v.media.total : 0;
-  const tab = (key: string, icon: string, label: string, count: string | number | null, on = false) =>
-    html`<button class="sec-tab${on ? " active" : ""}" type="button" role="tab" aria-selected="${on ? "true" : "false"}" data-phq-tab="${key}">${SVG(icon, 15)} ${label}${count === null ? "" : html` <span class="sec-count tnum">${count}</span>`}</button>`;
-  return html`<div class="pd md-plain phq" data-md-page="partnership">
-  ${rankHero(v.hub, v.rank)}
-  <div class="sec-tabs" role="tablist" aria-label="Partnership sections" data-phq-tabs>
-    ${tab("prospects", I.target, "Prospects", v.hub.prospects.length, true)}${tab("team", I.users, "My Team", v.hub.team.length)}${tab("academy", I.cap, "Academy", `${n.done}/${n.total}`)}${tab("media", I.photo, "Media Library", mediaCount)}${tab("settings", I.sliders, "Settings", null)}
-    ${v.owner ? html`<a class="sec-tab" href="${STORE_CONTACTS_PATH}" data-phq="store-contacts-tab">${SVG(I.users, 15)} Store Contacts</a>` : ""}
-    ${v.owner ? html`<a class="sec-tab" href="${STORE_INBOX_PATH}" data-phq="store-inbox-tab">${SVG(I.chat, 15)} Store Inbox</a>` : ""}
-    ${v.owner ? html`<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">${SVG(I.chat, 15)} Store SMS</a>` : ""}
-    ${v.sms ? html`<a class="sec-tab sec-tab-link" href="${SMS_PATH}" data-phq="sms-tab">${SVG(I.chat, 15)} SMS Marketing</a>` : ""}
-    ${v.owner ? html`<a class="sec-tab sec-tab-link" href="${STORE_PROSPECTS_PATH}" data-phq="store-prospects-tab">${SVG(I.target, 15)} ${STORE_PROSPECTS_LABEL}</a>` : ""}
+/** What the shell (hero and menu) needs from the member: the hub (referral link, Prospects and My Team counts), the rank, the Academy and Media Library counts. */
+export type Frame = { hub: Hub; rank: unknown; academy: { done: number; total: number }; media: number; sms: boolean; owner: boolean };
+/** A frame with nothing read yet (the store pages when a read fails, and the tests). */
+export const EMPTY_FRAME: Frame = { hub: EMPTY_HUB, rank: null, academy: { done: 0, total: 0 }, media: 0, sms: false, owner: true };
+export type StoreKey = "contacts" | "inbox" | "sms" | "store-prospects";
+export type MenuKey = "prospects" | "team" | "academy" | "media" | "settings" | StoreKey;
+
+const STORE_MENU: [StoreKey, string, string, string, string][] = [
+  ["contacts", STORE_CONTACTS_PATH, "Store Contacts", I.users, "store-contacts-tab"], ["inbox", STORE_INBOX_PATH, "Store Inbox", I.chat, "store-inbox-tab"],
+  ["sms", STORE_SMS_PATH, "Store SMS", I.chat, "store-sms-tab"], ["store-prospects", STORE_PROSPECTS_PATH, STORE_PROSPECTS_LABEL, I.target, "store-prospects-tab"],
+];
+
+/** The vertical menu (column 1): one list for every page that draws the Partnership tabs. On the Partnership page the five own items are buttons that switch the body in place
+    (`linked` false); on a store page they are links back to it (#key), and the store item for that page is the current one. The store items are links on every page, owner only. */
+export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Markup {
+  const body = (icon: string, label: string, count: string | number | null): Markup => html`${SVG(icon, 15)} <span class="sec-lbl">${label}</span>${count === null ? "" : html` <span class="sec-count tnum">${count}</span>`}`;
+  const own = (key: Exclude<MenuKey, StoreKey>, icon: string, label: string, count: string | number | null): Markup => {
+    const on = key === active;
+    return linked
+      ? html`<a class="sec-tab" href="${PARTNERSHIP_PATH}#${key}">${body(icon, label, count)}</a>`
+      : html`<button class="sec-tab${on ? " active" : ""}" type="button" role="tab" aria-selected="${on ? "true" : "false"}" data-phq-tab="${key}">${body(icon, label, count)}</button>`;
+  };
+  return html`<div class="sec-tabs" aria-label="Partnership sections"${linked ? "" : html` role="tablist" aria-orientation="vertical" data-phq-tabs`}>
+    ${own("prospects", I.target, "Prospects", f.hub.prospects.length)}${own("team", I.users, "My Team", f.hub.team.length)}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${own("settings", I.sliders, "Settings", null)}
+    ${f.sms ? html`<a class="sec-tab sec-tab-link" href="${SMS_PATH}" data-phq="sms-tab">${body(I.chat, "SMS Marketing", null)}</a>` : ""}
+    ${f.owner ? html`<span class="sec-sep" aria-hidden="true"></span>${STORE_MENU.map(([key, path, label, icon, hook]) => key === active
+      ? html`<a class="sec-tab active" href="${path}" aria-current="page" data-phq="${hook}">${body(icon, label, null)}</a>`
+      : html`<a class="sec-tab" href="${path}" data-phq="${hook}">${body(icon, label, null)}</a>`)}` : ""}
+  </div>`;
+}
+
+/** The one Partnership frame: the rank hero, then two columns, the menu and the body. `page` is the wrapper's data-md-page. */
+export function partnershipFrame(f: Frame, o: { page: string; active: MenuKey; linked: boolean; body: Markup }): Markup {
+  return html`<div class="pd md-plain phq" data-md-page="${o.page}">
+  ${rankHero(f.hub, f.rank)}
+  <div class="phq-cols">
+    ${partnershipMenu(f, o.active, o.linked)}
+    <div class="phq-body">${o.body}</div>
   </div>
-  ${prospectsSection(v.hub)}${teamSection(v.hub)}${academySection(v.academy)}${mediaSection(v.media)}${settingsSection(v.hub)}
   <div class="phq-toast" id="phq-toast" role="status" aria-live="polite"><span id="phq-toast-msg"></span></div>
 </div>`;
+}
+
+/** A store screen's card: the Partnership card head (title and one line) over the screen, which keeps its own ids. */
+export function storeCard(icon: "users" | "chat" | "target", title: string, sub: string, screen: Markup): Markup {
+  return html`<section class="phq-card phq-store">${cardHead(I[icon], title, sub)}${screen}</section>`;
+}
+
+/** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing item. `rank` is the member's rank slug (anything else is no rank). */
+export function partnershipContent(v: PartnershipInput): Markup {
+  const n = v.academy.state === "ok" ? academyCount(v.academy.courses) : { done: 0, total: 0 };
+  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true };
+  return partnershipFrame(frame, {
+    page: "partnership", active: "prospects", linked: false,
+    body: html`${prospectsSection(v.hub)}${teamSection(v.hub)}${academySection(v.academy)}${mediaSection(v.media)}${settingsSection(v.hub)}`,
+  });
 }

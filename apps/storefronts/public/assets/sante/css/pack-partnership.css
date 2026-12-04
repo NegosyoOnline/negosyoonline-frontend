@@ -44,16 +44,21 @@
 @media (max-width: 767px) { .phq .rank-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 6px; } .phq .rank-hero { padding: 18px 12px; } .phq .rank-name { font-size: 24px; } .phq .rank-id { gap: 14px; } .phq .rank-badge { width: 60px; height: 60px; } }
 .phq .rr-step.current .rr-lbl, .phq .rr-step.done .rr-lbl { color: #fff; }
 
-/* tabs */
-.phq .sec-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-.phq .sec-tabs::-webkit-scrollbar { display: none; }
-.phq .sec-tab { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; background: none; border: 0; border-bottom: 3px solid transparent; padding: 11px 12px; min-height: 44px; font-size: 15px; font-weight: 700; color: var(--mut); cursor: pointer; text-decoration: none; white-space: nowrap; }
-.phq .sec-tab svg { opacity: .75; }
-.phq .sec-tab:hover { color: var(--g); }
-.phq .sec-tab.active { color: var(--g); border-bottom-color: var(--g2); }
+/* two columns (ClickUp z8uq9mpxgr, PARTNER-UI-UPDATE-1): column 1 is the vertical menu, column 2 the body. Every Partnership page (Prospects, My Team, Academy, Media Library, Settings and the owner's four store screens) draws this frame. */
+.phq .phq-cols { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 18px; align-items: start; min-width: 0; }
+.phq .phq-body { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.phq .sec-tabs { display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 8px; box-shadow: 0 1px 2px rgba(3,87,45,.05); min-width: 0; }
+.phq .sec-tab { display: flex; align-items: center; gap: 9px; width: 100%; background: none; border: 0; border-left: 3px solid transparent; border-radius: 8px; padding: 10px 12px; min-height: 44px; font-size: 15px; font-weight: 700; color: var(--mut); cursor: pointer; text-decoration: none; text-align: left; min-width: 0; }
+.phq .sec-tab svg { opacity: .75; flex: 0 0 auto; }
+.phq .sec-lbl { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.phq .sec-tab:hover { color: var(--g); background: var(--ice); }
+.phq .sec-tab.active { color: var(--g); background: var(--tint); border-left-color: var(--g2); }
 .phq .sec-tab.active svg { color: var(--g2); opacity: 1; }
-.phq .sec-count { background: var(--tint); color: var(--g); font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 8px; }
-.phq .sec-tab-link { margin-left: auto; color: var(--g2); }
+.phq .sec-count { margin-left: auto; flex: 0 0 auto; background: var(--tint); color: var(--g); font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 8px; }
+.phq .sec-tab.active .sec-count { background: #fff; }
+.phq .sec-sep { display: block; height: 1px; background: var(--line); margin: 6px 4px; }
+.phq .phq-store { padding-bottom: 18px; }
+.phq .phq-store > .sms-app { min-width: 0; }
 
 /* card head, toolbar, chips, table */
 .phq .fn-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -16px -18px 12px; padding: 12px 18px; background: var(--g); border-radius: 13px 13px 0 0; flex-wrap: wrap; }
@@ -158,7 +163,9 @@ html[data-theme="dark"] .phq .rr-step.done .rr-dot { background: #8CC63F; color:
 html[data-theme="dark"] .phq .rr-step.current .rr-dot { color: #0F3D24; }
 html[data-theme="dark"] .phq .fn-head { background: #0F3D24; }
 html[data-theme="dark"] .phq .chip.on { background: #2E7D4F; color: #fff; }
-html[data-theme="dark"] .phq .sec-tab.active { color: #E6EDE9; border-bottom-color: #5BBE82; }
+html[data-theme="dark"] .phq .sec-tabs { background: #17201B; border-color: #2C3A33; box-shadow: none; }
+html[data-theme="dark"] .phq .sec-tab.active { color: #E6EDE9; border-left-color: #5BBE82; }
+html[data-theme="dark"] .phq .sec-tab.active .sec-count { background: #17201B; }
 html[data-theme="dark"] .phq .sec-count { background: #22302A; color: #CFE9D8; }
 html[data-theme="dark"] .phq .acad-ring::before { background: #17201B; }
 html[data-theme="dark"] .phq .acad-cta, html[data-theme="dark"] .phq .phq-btn { background: #2E7D4F; }
@@ -171,14 +178,14 @@ html[data-theme="dark"] .phq .b-member { background: #12301E; color: #8FE0AE; bo
 html[data-theme="dark"] .phq .b-landing { color: #CFE9D8; border-color: #5BBE82; }
 html[data-theme="dark"] .phq-toast { background: #2E7D4F; }
 
-/* phone: ONE horizontally scrolling row of tabs (like the dash Settings menu), no visible scrollbar, a fade at the edge that still has more (js/pack-partnership.js sets .more-r / .more-l), every target 44 px or more */
+/* tablet and phone: the menu sits above the body as a compact list (two columns of 44 px items), nothing scrolls sideways */
+@media (max-width: 899px) {
+  .phq .phq-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .phq .sec-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 6px; }
+  .phq .sec-tab { padding: 8px 10px; font-size: 14px; gap: 7px; min-height: 48px; }
+  .phq .sec-sep { grid-column: 1 / -1; margin: 2px 4px; }
+}
 @media (max-width: 767px) {
-  .phq .sec-tabs { flex-wrap: nowrap; overflow-x: auto; gap: 2px; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
-  .phq .sec-tabs.more-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
-  .phq .sec-tabs.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
-  .phq .sec-tabs.more-l:not(.more-r) { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); mask-image: linear-gradient(to right, transparent, #000 36px); }
-  .phq .sec-tab { padding: 8px 12px; font-size: 14px; gap: 6px; min-height: 48px; scroll-snap-align: center; }
-  .phq .sec-tab-link { margin-left: 0; }
   .phq .chip { min-height: 44px; }
   .phq .ref-copy { min-height: 44px; }
   .phq .tbl-search { min-height: 44px; }
@@ -197,3 +204,27 @@ html[data-theme="dark"] .phq-toast { background: #2E7D4F; }
   .phq .who-n { white-space: normal; overflow-wrap: anywhere; }
   .phq .wbar { min-width: 0; }
 }
+
+/* the owner's store screens (Store Contacts, Store Inbox, Store SMS, Store Prospect List) take the Partnership look: the ported dash screens keep their ids and layout, but their colour tokens
+   are the Partnership greens, their cards and buttons the Partnership radius, and the focus the light blue (#6C8CFF), never gold. Scoped under .phq so the dash look elsewhere is unchanged. */
+.phq .sms-app {
+  --bg: transparent; --card: #fff; --card-line: #D9E3DD; --card-shadow: none; --text: #1B2B22; --text-2: #5B6B63; --meta: #5B6B63; --link: #6C8CFF; --link-hover: #4A6BE8;
+  --ghost-text: #03572d; --ghost-line: #9DB5A6; --ghost-bg: #fff; --ghost-hover: #E7F1EA; --switch-bg: #fff; --switch-line: #C7D6CC; --switch-text: #5B6B63; --switch-text-hover: #03572d;
+  --tile: #E7F1EA; --tile-ink: #03572d; --banner: #F4F8F5; --banner-line: #D9E3DD; --banner-text: #3C4C44; --skeleton: #E4EDE7; --focus: #6C8CFF; --cat: #03572d;
+  --chip-ok-bg: #EAF7EE; --chip-ok: #1f7a3d; --chip-info-bg: #E7F1EA; --chip-info: #03572d; --chip-neutral-bg: #F4F8F5; --chip-neutral: #3C4C44;
+  --primary: #007A3D; --primary-hover: #03572d; --bl-meter-fill: #007A3D; --bl-th-line: #D9E3DD; --bl-row-line: #E7F1EA; --bl-empty-line: #C7D6CC; --bl-brand-bg: #E7F1EA; --bl-brand-text: #03572d;
+  --bl-select-bg: #fff; --bl-select-line: #C7D6CC; --bl-select-text: #1B2B22; --bl-receipt-a: #F4F8F5; --bl-receipt-b: #E7F1EA; --bl-receipt-line: #C7D6CC;
+  min-width: 0; font-family: inherit;
+}
+html[data-theme="dark"] .phq .sms-app {
+  --card: #17201B; --card-line: #2C3A33; --text: #E6EDE9; --text-2: #A9B8B0; --meta: #A9B8B0; --link: #8FA8FF; --link-hover: #B8CBF5; --focus: #8FA8FF;
+  --ghost-text: #E6EDE9; --ghost-line: #4B5E54; --ghost-bg: transparent; --ghost-hover: #22302A; --switch-bg: #17201B; --switch-line: #3A4A41; --switch-text: #A9B8B0; --switch-text-hover: #E6EDE9;
+  --tile: #22302A; --tile-ink: #CFE9D8; --banner: #121B17; --banner-line: #2C3A33; --banner-text: #CFE9D8; --skeleton: #22302A; --cat: #7FD6A0;
+  --chip-ok-bg: #12301E; --chip-ok: #8FE0AE; --chip-info-bg: #22302A; --chip-info: #CFE9D8; --chip-neutral-bg: #22302A; --chip-neutral: #CFE9D8;
+  --primary: #2E7D4F; --primary-hover: #3A9460; --bl-meter-fill: #5BBE82; --bl-th-line: #2C3A33; --bl-row-line: #22302A; --bl-empty-line: #3A4A41; --bl-brand-bg: #22302A; --bl-brand-text: #CFE9D8;
+  --bl-select-bg: #17201B; --bl-select-line: #3A4A41; --bl-select-text: #E6EDE9; --bl-receipt-a: #121B17; --bl-receipt-b: #17201B; --bl-receipt-line: #2C3A33;
+}
+.phq .sms-app :focus-visible { outline: 2px solid #6C8CFF; outline-offset: 2px; }
+.phq .sms-app .no-btn { border-radius: 10px; font-weight: 800; }
+.phq .sms-app .dash-card, .phq .sms-app .jr-card { border-radius: 12px; }
+.phq .sms-app .no-btn-primary { color: #fff; }

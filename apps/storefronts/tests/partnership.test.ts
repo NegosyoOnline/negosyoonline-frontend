@@ -121,8 +121,8 @@ test("no hub answer (404 from the backend): the page renders the zero and empty 
 
 test("the empty states render from EMPTY_HUB: Prospects and My Team with count 0, stage chips and search kept", () => {
   const h = LABELLED(EMPTY_HUB);
-  assert.match(h, /Prospects <span class="sec-count tnum">0<\/span>/);
-  assert.match(h, /My Team <span class="sec-count tnum">0<\/span>/);
+  assert.match(h, /Prospects<\/span> <span class="sec-count tnum">0<\/span>/);
+  assert.match(h, /My Team<\/span> <span class="sec-count tnum">0<\/span>/);
   assert.match(h, /No prospects yet/);
   assert.match(h, /No team members yet/);
   assert.match(h, /data-phq-search="prospects"/);
@@ -133,8 +133,8 @@ test("the empty states render from EMPTY_HUB: Prospects and My Team with count 0
 test("the five tabs show their counts, and Media Library the count from the member's own media", async () => {
   const h = await text(await partnershipPage(dashOf(fake(base()))));
   for (const label of ["Prospects", "My Team", "Academy", "Media Library", "Settings"]) assert.match(h, new RegExp(`data-phq-tab="[a-z]+"[^>]*>[\\s\\S]*?${label}`));
-  assert.match(h, /Academy <span class="sec-count tnum">1\/3<\/span>/);
-  assert.match(h, /Media Library <span class="sec-count tnum">7<\/span>/);
+  assert.match(h, /Academy<\/span> <span class="sec-count tnum">1\/3<\/span>/);
+  assert.match(h, /Media Library<\/span> <span class="sec-count tnum">7<\/span>/);
 });
 
 test("populated hub (what a later backend feeds): link with Copy, prospects and team rows, every value escaped, every stage chip", async () => {
@@ -278,18 +278,20 @@ test("Member and Distributor see the same page; the Distributor adds only the SM
   assert.equal(strip(m).replace(/\s+/g, " "), strip(d).replace(/\s+/g, " "));
 });
 
-test("phone: one scrollable tab row (no wrapping), 44 px targets, one course per row, no sideways page scroll, no gold", () => {
+test("phone: the menu sits above the body as a compact two-column list (no tab row to scroll), 44 px targets, one course per row, no sideways page scroll, no gold", () => {
   const root = path.resolve(import.meta.dirname, "..");
   const css = readFileSync(path.join(root, "public/assets/sante/css/pack-partnership.css"), "utf8");
-  const phone = css.slice(css.indexOf("/* phone: ONE"));
-  assert.match(phone, /\.phq \.sec-tabs \{ flex-wrap: nowrap; overflow-x: auto;/);
-  assert.doesNotMatch(phone, /flex-wrap: wrap; overflow-x: visible/);
+  const phone = css.slice(css.indexOf("/* tablet and phone"));
+  assert.match(phone, /@media \(max-width: 899px\) \{\s*\.phq \.phq-cols \{ grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(phone, /\.phq \.sec-tabs \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(phone, /\.phq \.sec-tab \{[^}]*min-height: 48px/);
+  assert.doesNotMatch(css, /overflow-x: auto;[^}]*\}\s*\.phq \.sec-tabs\.more/); // no sideways tab row any more
+  assert.match(css, /\.phq \.phq-cols \{ display: grid; grid-template-columns: 232px minmax\(0, 1fr\)/); // desktop: column 1 the menu, column 2 the body
   assert.match(css, /@media \(max-width: 560px\) \{ \.phq \.course-grid \{ grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(css, /\.rank-rail \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
   const js = readFileSync(path.join(root, "public/assets/sante/js/pack-partnership.js"), "utf8");
   assert.match(js, /hashchange/); // #academy opens the Academy tab on load and on change
-  assert.match(js, /scrollLeft = /);
+  assert.doesNotMatch(js, /scrollLeft/);
 });
 
 test("Partnership is in the top bar and the phone bar, and highlighted on its own page", async () => {
@@ -389,7 +391,7 @@ test("My Team shows name, Member or Distributor, and the joined date; escaped", 
   assert.match(team, />Distributor</);
   assert.match(team, /Nov 2[12], 2026|2[12] Nov/);
   assert.doesNotMatch(team, /no id/);
-  assert.match(h, /My Team <span class="sec-count tnum">2<\/span>/);
+  assert.match(h, /My Team<\/span> <span class="sec-count tnum">2<\/span>/);
 });
 
 test("the phone layout has no sideways scroll: the tables become stacked cards under 640px", () => {

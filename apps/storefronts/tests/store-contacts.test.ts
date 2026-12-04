@@ -164,8 +164,8 @@ test("the Store Contacts page: the dash's element ids, the Partnership tab bar w
   const page = await res.text();
   for (const id of ["view-contacts", "ct-root", "ct-live", "ct-dialog-slot"]) assert.match(page, new RegExp(`id="${id}"`), id);
   assert.match(page, /data-sample="\/assets\/sante\/data\/contacts-sample\.csv\?v=[0-9a-f]{8}"/);
-  assert.match(page, /<a class="sec-tab active" href="\/dashboard\/partnership\/store-contacts\/" aria-current="page">Store Contacts<\/a>/);
-  assert.match(page, /<a class="sec-tab" href="\/dashboard\/partnership\/#media">Media Library<\/a>/);
+  assert.match(page, /<a class="sec-tab active" href="\/dashboard\/partnership\/store-contacts\/" aria-current="page" data-phq="store-contacts-tab">[^]*?Store Contacts<\/span><\/a>/);
+  assert.match(page, /<a class="sec-tab" href="\/dashboard\/partnership\/#media">[^]*?Media Library<\/span>/);
   const scripts = [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
   assert.deepEqual(scripts.filter((s) => CONTACTS_SCRIPTS.includes(s)), CONTACTS_SCRIPTS);
   for (const css of CONTACTS_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));
@@ -181,7 +181,7 @@ test("the Partnership page shows the Store Contacts tab to the owner only; Media
   assert.doesNotMatch(of(), /Store Contacts/);
   assert.doesNotMatch(of(false), /Store Contacts/);
   const on = of(true);
-  assert.match(on, /<a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/" data-phq="store-contacts-tab">[\s\S]*?Store Contacts<\/a>/);
+  assert.match(on, /<a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/" data-phq="store-contacts-tab">[\s\S]*?Store Contacts<\/span><\/a>/);
   assert.match(on, /data-phq-tab="media"/);
 });
 

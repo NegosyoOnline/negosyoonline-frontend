@@ -138,7 +138,7 @@ test("the Store Inbox page: the Partnership strip with Store Inbox on, the dash'
   assert.equal(res.status, 200);
   const page = await res.text();
   for (const id of ["view-inbox", "ib-root", "ib-live", "pp-dash-store-inbox"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/a>[^]*My Team<\/a>[^]*Academy<\/a>[^]*Media Library<\/a>[^]*Settings<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/">Store Contacts<\/a><a class="sec-tab active" href="\/dashboard\/partnership\/store-inbox\/" aria-current="page">Store Inbox<\/a>/);;
+  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/span>[^]*My Team<\/span>[^]*Academy<\/span>[^]*Media Library<\/span>[^]*Settings<\/span><\/a>[^]*store-contacts\/" data-phq="store-contacts-tab">[^]*Store Contacts<\/span><\/a>[^]*<a class="sec-tab active" href="\/dashboard\/partnership\/store-inbox\/" aria-current="page" data-phq="store-inbox-tab">[^]*Store Inbox<\/span><\/a>/);
   assert.match(page, /<title>[^<]*Store Inbox/);
   assert.deepEqual(SCRIPTS(page).filter((s) => INBOX_SCRIPTS.includes(s)), INBOX_SCRIPTS);
   assert.ok(INBOX_SCRIPTS.indexOf("js/owner-dash.js") < INBOX_SCRIPTS.indexOf("js/store-inbox.js") && INBOX_SCRIPTS.indexOf("js/store-inbox.js") < INBOX_SCRIPTS.indexOf("js/store-inbox-comments.js"));
@@ -167,7 +167,7 @@ const input = (owner: boolean | undefined) => ({ hub: EMPTY_HUB, rank: null, aca
 
 test("the Partnership tab bar has Store Inbox for the owner only, and the existing tabs (Media Library included) stay", () => {
   const owner = partnershipContent(input(true)).value;
-  assert.match(owner, new RegExp(`<a class="sec-tab" href="${STORE_INBOX_PATH}" data-phq="store-inbox-tab">[^]*Store Inbox</a>`));
+  assert.match(owner, new RegExp(`<a class="sec-tab" href="${STORE_INBOX_PATH}" data-phq="store-inbox-tab">[^]*Store Inbox</span></a>`));
   for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(owner, new RegExp(`data-phq-tab="${key}"`), key);
   assert.match(owner, /Media Library/);
   for (const other of [partnershipContent(input(false)).value, partnershipContent(input(undefined)).value]) assert.doesNotMatch(other, /Store Inbox|store-inbox/);

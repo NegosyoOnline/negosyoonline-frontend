@@ -156,7 +156,7 @@ test("the Store SMS page: the Partnership strip with Store SMS on and after Stor
   assert.equal(res.status, 200);
   const page = await res.text();
   for (const id of ["view-inbox", "ib-root", "ib-live", "pp-dash-store-sms"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/a>[^]*My Team<\/a>[^]*Academy<\/a>[^]*Media Library<\/a>[^]*Settings<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/">Store Contacts<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/">Store Inbox<\/a><a class="sec-tab active" href="\/dashboard\/partnership\/store-sms\/" aria-current="page">Store SMS<\/a>/);
+  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/span>[^]*My Team<\/span>[^]*Academy<\/span>[^]*Media Library<\/span>[^]*Settings<\/span><\/a>[^]*Store Contacts<\/span><\/a>[^]*Store Inbox<\/span><\/a>[^]*<a class="sec-tab active" href="\/dashboard\/partnership\/store-sms\/" aria-current="page" data-phq="store-sms-tab">[^]*Store SMS<\/span><\/a>/);
   assert.match(page, /<title>[^<]*Store SMS/);
   assert.deepEqual(SCRIPTS(page).filter((s) => SMS_SCRIPTS.includes(s)), SMS_SCRIPTS);
   assert.deepEqual(SMS_SCRIPTS, ["js/owner-dash.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"]);
@@ -169,7 +169,7 @@ test("the Store SMS page: the Partnership strip with Store SMS on and after Stor
 test("the other Store pages show the Store SMS tab after Store Inbox, in the one shared strip", async () => {
   for (const [fn, url] of [[storeContactsPage, "store-contacts"], [storeInboxPage, "store-inbox"]] as const) {
     const page = await (await fn(dashOf(fake(OK()), `http://www.santetest.com/dashboard/partnership/${url}/`))).text();
-    assert.match(page, /Store Contacts<\/a>[^]*Store Inbox<\/a><a class="sec-tab" href="\/dashboard\/partnership\/store-sms\/">Store SMS<\/a>/, url);
+    assert.match(page, /Store Contacts<\/span><\/a>[^]*Store Inbox<\/span><\/a>[^]*<a class="sec-tab" href="\/dashboard\/partnership\/store-sms\/" data-phq="store-sms-tab">[^]*Store SMS<\/span><\/a>/, url);
   }
 });
 
@@ -210,7 +210,7 @@ const input = (owner: boolean | undefined) => ({ hub: EMPTY_HUB, rank: null, aca
 
 test("the Partnership tab bar has Store SMS for the owner only (after Store Inbox), and the existing tabs stay", () => {
   const owner = partnershipContent(input(true)).value;
-  assert.match(owner, new RegExp(`data-phq="store-inbox-tab"[^]*<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">[^]*Store SMS</a>`));
+  assert.match(owner, new RegExp(`data-phq="store-inbox-tab"[^]*<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">[^]*Store SMS</span></a>`));
   for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(owner, new RegExp(`data-phq-tab="${key}"`), key);
   for (const other of [partnershipContent(input(false)).value, partnershipContent(input(undefined)).value]) assert.doesNotMatch(other, /Store SMS|store-sms/);
 });

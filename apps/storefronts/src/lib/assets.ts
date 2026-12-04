@@ -7,8 +7,8 @@
    Only files a page links by name are listed. Images the stylesheets load (../img/...) are not. */
 
 const VERSIONS: Record<string, string> = {
-  "css/pic-detail.css": "7dd52345", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
-  "js/pic-detail.js": "5c74de5c", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
+  "css/pic-detail.css": "b8d756d8", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
+  "js/pic-detail.js": "1dbbe4c4", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
   "css/upgrade-sale.css": "4629bd33", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
   "js/upgrade-sale.js": "8e541b6d", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/sante-membership-hero-960.webp": "0c5a6f41", // Coach Ed's supplied hero photograph, converted to WebP, trimmed of white margin only (ClickUp z8uq9mnkt3, light redesign)

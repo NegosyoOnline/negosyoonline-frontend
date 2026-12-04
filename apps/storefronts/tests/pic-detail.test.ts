@@ -54,7 +54,7 @@ const PRODUCT = (over: Record<string, unknown> = {}) => ({
   gallery: [{ url: BLOB, alt: "Front", kind: "packaging" }, { url: BLOB2, alt: "Label", kind: "label" }],
   highlights: ["Sample highlight one", "Sample highlight two"],
   quick_facts: [{ label: "Category", value: "Sample Line", icon: "calendar" }, { label: "Packaging", value: "200g Canister", icon: "layers" }],
-  order: { url: "https://official.example.test/p/sample", enabled: true, note: "Orders are processed through the official Santé website." },
+  order: { url: "https://partner.mysante.com/p/storefront-sphn01005?country=PH", enabled: true, note: "Orders are processed through the official Santé website." },
   about: { blocks: [{ type: "p", text: "Sample about text." }], image: null },
   health: { intro: "", topics: TOPICS },
   ingredients: null, usage: null, quality: null, research: null, faqs: [], distributor: null, downloads: [], related: [], store_articles: [],
@@ -152,7 +152,7 @@ test("Health & Wellness: Overview shows the first six topics and View All; the t
 test("the official order button: enabled opens the official site safely in a new tab", async () => {
   const f = fake({ ...base(), [P]: [ok(PRODUCT())] });
   const body = mainOf(await (await picDetailPage(dashOf(f), "sample-canister")).text());
-  assert.match(body, /<a class="pic-order" href="https:\/\/official\.example\.test\/p\/sample" target="_blank" rel="noopener noreferrer">Order on Santé Official Website/);
+  assert.match(body, /<a class="pic-order" href="https:\/\/partner\.mysante\.com\/p\/storefront-sphn01005\?country=PH" target="_blank" rel="noopener noreferrer">Order on Santé Official Website/);
   assert.match(body, /Orders are processed through the official Santé website\./);
   assert.doesNotMatch(body, /disabled/);
 });
@@ -171,6 +171,15 @@ test("the official order button: an enabled answer with an unsafe address (not h
   assert.match(body, /<button type="button" class="pic-order" disabled/);
   assert.doesNotMatch(body, /javascript:/);
   assert.match(body, /Ordering link coming soon/);
+});
+
+test("the order address is accepted only on https partner.mysante.com without userinfo, port, ref= or cart=; anything else is the disabled state", async () => {
+  for (const bad of ["http://partner.mysante.com/x", "https://partner.mysante.com.evil.test/x", "https://evil.test/?u=partner.mysante.com", "https://user@partner.mysante.com/x", "https://partner.mysante.com:8443/x", "https://partner.mysante.com/x?ref=abc", "https://partner.mysante.com/x?cart=1", "https://www.mysante.com/x"]) {
+    const body = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url: bad, enabled: true, note: "" } }))] })), "sample-canister")).text());
+    assert.match(body, /<button type="button" class="pic-order" disabled/, bad);
+    assert.doesNotMatch(body, /class="pic-order" href/, bad);
+    assert.match(body, /Ordering link coming soon/, bad);
+  }
 });
 
 test("the sample badge shows only for a development sample", async () => {

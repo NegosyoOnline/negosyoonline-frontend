@@ -87,6 +87,10 @@
   });
   /* keep the selected tab in view in the scrolling bar */
   var sel = page.querySelector("[role='tab'][aria-selected='true']");
+  if (sel && list) {
+    var lr = list.getBoundingClientRect(), sr = sel.getBoundingClientRect();
+    if (sr.right > lr.right || sr.left < lr.left) list.scrollLeft += sr.left - lr.left - 16;
+  }
   if (sel && sel.scrollIntoView && list && list.scrollWidth > list.clientWidth) list.scrollLeft = Math.max(0, sel.offsetLeft - 16);
 
   /* Gallery */

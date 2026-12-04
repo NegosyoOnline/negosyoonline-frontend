@@ -9,6 +9,8 @@ html[data-theme="dark"] .pic-page { --pic-soft: #1B2A22; --pic-soft2: #17231D; -
 .pic-page h1, .pic-page h2, .pic-page h3, .pic-page h4 { color: var(--pic-title); font-weight: 800; }
 .pic-page h3, .pic-page h4 { font-weight: 700; }
 .pic-page .pic-corner h2, .pic-page .pic-glance h2 { color: #fff; }
+html[data-theme="dark"] .pic-page .pic-btn:not(.pic-btn-solid) { color: var(--pic-accent); border-color: var(--pic-accent); }
+html[data-theme="dark"] .pic-page .pic-actions .pic-btn { color: var(--pic-title); border-color: var(--pic-line); }
 .pic-page summary:focus-visible { outline: 2px solid var(--pic-focus); outline-offset: 2px; }
 .pic-corner a:focus-visible { outline-color: #fff; }
 .pic-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -273,3 +275,4 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
   .pic-card.pic-about { padding: 24px; }
 }
 @media (prefers-reduced-motion: no-preference) { .pic-btn, .pic-tab, .pic-tile, .pic-rel { transition: background-color .15s ease, border-color .15s ease; } }
+.pic-page .pic-card ul.pic-rel-list, .pic-page .pic-card ul.pic-tiles, .pic-page .pic-card ul.pic-qa, .pic-page .pic-card ul.pic-mk { padding-left: 0; }

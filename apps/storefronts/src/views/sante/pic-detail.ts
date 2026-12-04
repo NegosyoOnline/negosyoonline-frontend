@@ -35,6 +35,15 @@ export function safeLink(url: string): string {
   if (local && url.startsWith(`${local}/`) && /^[^\s"'<>]+$/.test(url)) return url;
   return "";
 }
+export const ORDER_HOST = "partner.mysante.com";
+/** The official order address (ruling PIC-ORDER-DOMAIN): https, host exactly partner.mysante.com, no userinfo, no port, no ref= or cart= parameter. Anything else is "". */
+export function orderUrl(raw: string): string {
+  let u: URL;
+  try { u = new URL(raw); } catch { return ""; }
+  if (u.protocol !== "https:" || u.hostname !== ORDER_HOST || u.username || u.password || u.port) return "";
+  if (u.searchParams.has("ref") || u.searchParams.has("cart")) return "";
+  return /^[^\s"'<>]+$/.test(raw) ? u.toString() : "";
+}
 /** The citation links of a research card: a bare DOI or PubMed id becomes the official address; a full link must be https. */
 function citeLinks(l: ResearchCard["links"]): { label: string; href: string }[] {
   const out: { label: string; href: string }[] = [];
@@ -114,7 +123,7 @@ function gallery(p: Detail): Markup {
 }
 
 export function orderButton(p: Detail): Markup {
-  const url = p.order.enabled && p.order.url ? safeLink(p.order.url) : "";
+  const url = p.order.enabled && p.order.url ? orderUrl(p.order.url) : "";
   const note = url ? (p.order.note || ORDER_NOTE_ON) : (p.order.enabled ? ORDER_NOTE_OFF : (p.order.note || ORDER_NOTE_OFF));
   return html`<div class="pic-order-wrap" data-pic-order>
   ${url

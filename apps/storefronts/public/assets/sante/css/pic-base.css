@@ -22,10 +22,17 @@ html[data-theme="dark"] .pic { --pic-card: #17201B; --pic-line: #2C3A33; --pic-i
 .pic a:focus-visible, .pic button:focus-visible, .pic input:focus-visible, .pic select:focus-visible, .pic [tabindex]:focus-visible { outline: 2px solid var(--pic-focus); outline-offset: 2px; }
 .pic-eyebrow { display: inline-block; margin: 0 0 8px; padding: 4px 12px; border-radius: 999px; background: #E9EEEB; color: var(--pic-ink); font-size: 14px; font-weight: 600; text-decoration: none; }
 html[data-theme="dark"] .pic-eyebrow { background: #22332B; }
-.pic-h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.15; letter-spacing: -.01em; font-weight: 800; color: var(--pic-green-deep); }
+/* Page heading and subtitle: the member Home's (.mh-welcome in pack-member-home.css) */
+.pic-h1 { position: relative; margin: 0 0 4px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.15; letter-spacing: -.01em; font-weight: 800; color: #123524; overflow-wrap: anywhere; }
 html[data-theme="dark"] .pic-h1 { color: #E6EDE9; }
-.pic-sub { margin: 0; color: var(--pic-muted); font-size: 16px; line-height: 1.5; max-width: 62ch; }
-@media (min-width: 900px) { .pic-h1 { font-size: 36px; } }
+.pic-sub { position: relative; margin: 0; color: #4B5B53; font-size: 17px; line-height: 1.5; max-width: 62ch; }
+html[data-theme="dark"] .pic-sub { color: var(--pic-muted); }
+@media (max-width: 720px) { .pic-sub { font-size: 16px; } }
+/* The Home's leaf decoration, top right of the page header */
+.pic-deco { position: absolute; right: 0; top: -22px; width: 260px; height: 150px; pointer-events: none; z-index: 0; }
+@media (max-width: 720px) { .pic-deco { width: 150px; height: 87px; top: -14px; opacity: .8; } }
+@media (max-width: 640px) { .pic-deco { width: 120px; height: 70px; top: -8px; opacity: .7; } }
+html[data-theme="dark"] .pic-deco { opacity: .45; }
 
 .pic-card { background: var(--pic-card); border: 1px solid var(--pic-line); border-radius: var(--pic-radius); box-shadow: var(--pic-shadow); }
 .pic-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.4; background: #E4F0C8; color: #3C5A12; }

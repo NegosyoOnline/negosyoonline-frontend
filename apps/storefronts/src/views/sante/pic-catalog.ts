@@ -62,6 +62,14 @@ const ICONS: Record<PicIcon, Markup> = {
   "shield-check": P('<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>'),
 };
 const icon = (name: PicIcon): Markup => html`<svg class="pic-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+/** The member Home's leaf decoration (member-home.ts DECO), copied so the Home is untouched. */
+const DECO: Markup = html`<svg class="pic-deco" viewBox="0 0 260 150" fill="none" aria-hidden="true" focusable="false">
+  <path d="M258 6C200 22 150 56 120 104" stroke="#8CC63F" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+  <path d="M234 14c-16 2-34 12-42 30 18 0 36-10 42-30z" fill="#CFE8B8" opacity=".7"/>
+  <path d="M206 34c-18 4-34 18-38 38 20-2 36-16 38-38z" fill="#B7DC96" opacity=".6"/>
+  <path d="M176 62c-16 6-28 20-30 38 18-4 30-18 30-38z" fill="#CFE8B8" opacity=".75"/>
+  <path d="M252 30c-8 10-10 26-4 40 10-8 12-26 4-40z" fill="#B7DC96" opacity=".5"/>
+</svg>`;
 const SEARCH: Markup = html`<svg class="pic-ico pic-search-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>`;
 const ARROW: Markup = html`<svg class="pic-ico pic-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
 
@@ -110,7 +118,7 @@ function sortControl(sort: PicSort): Markup {
 }
 
 function header(query: CatalogQuery): Markup {
-  return html`<header class="pic-head">
+  return html`<header class="pic-head">${DECO}
   <div class="pic-head-tx"><a class="pic-eyebrow" href="${PRODUCTS_PATH}">Products</a><h1 class="pic-h1">${PIC_TITLE}</h1><p class="pic-sub">${PIC_SUBTITLE}</p></div>
   <form class="pic-search" id="pic-form" role="search" method="get" action="${catalogHref(query.category)}">
     <label class="pic-sr" for="pic-q">Search products</label>${SEARCH}

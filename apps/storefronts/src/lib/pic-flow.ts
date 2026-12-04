@@ -1,6 +1,6 @@
 /* The member Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1): /dashboard/products/ and
-   /dashboard/products/category/<slug>/ (state also in ?category=&q=&sort=). Same rules as src/lib/education-flow.ts: a dead session clears the
-   cookie and goes to the store home; a rejected order goes to My Purchases; a 404 (unknown category, members off) is the neutral page;
+   /dashboard/products/category/<slug>/ (state also in ?category=&q=&sort=). Same gates as src/lib/education-flow.ts: a dead session clears the
+   cookie and goes to the store home; a member whose dashboard is locked (lockedHome: the pack order is rejected) is redirected to My Purchases before any catalog call; a 404 (unknown category, members off) is the neutral page;
    a read that fails shows the page frame with a "try again" card (503). Order links never appear here: orders go through the official site. */
 import { lockedHome, session, signedOut, type Dash } from "./dashboard-flow.ts";
 import { picCatalog } from "./pic-api.ts";

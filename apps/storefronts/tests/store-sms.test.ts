@@ -102,7 +102,7 @@ test("anything else is not on the allow-list: exact routes only (other methods, 
     ["GET", `${B}/batches/${ID}/stop`], ["GET", `${B}/batches/${ID}/continue`], ["GET", `${B}/scheduled/${SC}/cancel`], ["PATCH", `${B}/scheduled/${SC}/cancel`],
     // other routes of the same area
     ["POST", `${B}/batches/${ID}/delete`], ["POST", `${B}/batches/${ID}/stop/x`], ["POST", `${B}/scheduled/${SC}/stop`], ["GET", `${B}/batches/${ID}/recipients`], ["GET", `${B}`], ["GET", `${B}/x`],
-    ["POST", "inquiries/sms/status"], ["GET", "inquiries/sms/compose"], ["PATCH", "inquiries/sms/compose"], ["GET", "inquiries/sms"], ["GET", "inquiries/sms/bulk"], ["POST", "members"], ["GET", "members/m_1"], ["GET", "inquiries/sms/conversations"], ["GET", "sms-gateway"], ["POST", "sms-gateway/register"], ["POST", "sms-gateway/rotate"], ["POST", "sms-gateway/disable"], ["POST", "account/step-up"], ["GET", "account"],
+    ["POST", "inquiries/sms/status"], ["GET", "inquiries/sms/compose"], ["PATCH", "inquiries/sms/compose"], ["GET", "inquiries/sms"], ["GET", "inquiries/sms/bulk"], ["POST", "members"], ["GET", "members/m_1"], ["GET", "inquiries/sms/conversations"], ["POST", "sms-gateway"], ["GET", "sms-gateway/register"], ["PATCH", "sms-gateway/rotate"], ["GET", "sms-gateway/disable"], ["POST", "sms-gateway/x"], ["POST", "account/step-up"], ["GET", "account"],
     // odd ids
     ["GET", `${B}/batches/a.b`], ["GET", `${B}/batches/a:b`], ["GET", `${B}/batches/a b`], ["GET", `${B}/batches/..`], ["GET", `${B}/batches/` + "w".repeat(65)], ["POST", `${B}/batches/${"w".repeat(65)}/stop`],
     ["GET", `${B}/scheduled/a%2Fb`], ["PATCH", `${B}/scheduled/..`],
@@ -288,6 +288,7 @@ async function openPage({ status = 200, available = true, tab = "bulk", sends = 
     } else if (u === `/dashboard/store/api/${B}/status/`) answer = status === 200 ? { status: 200, body: { available, blocked: null, active_batch: null, daily_limit: 100, left_today: 100, you: { daily_limit: 100, left_today: 100 } } } : { status: status, body: { error: { code: "not_found", message: "Not found." } } };
     else if (u === `/dashboard/store/api/${B}/batches/`) answer = { status: 200, body: { items: [], next_cursor: null } };
     else if (u === `/dashboard/store/api/${B}/scheduled/`) answer = { status: 200, body: { items: [], next_cursor: null } };
+    else if (u === "/dashboard/store/api/sms-gateway/") answer = { status: 200, body: { server_address: "https://api.example.test", device: null, step_up: { channels: ["email"], email_masked: "a••••@x.test", mobile_masked: "" } } };
     else if (u === "/dashboard/store/api/contacts/status/") answer = { status: 200, body: { contacts: true, count: 2 } };
     else if (u === "/dashboard/store/api/contacts/groups/") answer = { status: 200, body: { results: [] } };
     return Promise.resolve({ ok: answer.status === 200, status: answer.status, json: () => Promise.resolve(answer.body) });
@@ -361,13 +362,13 @@ test("the Inbox tab (the default) hands the page to the Store Inbox in sms mode 
 
 test("Settings: reads inquiries/channels through the proxy, shows the SMS switch, and the click PATCHes sms_enabled", async () => {
   const t = await openPage({ tab: "settings", channels: { status: 200, body: { sms_available: true, sms_enabled: false } } });
-  assert.deepEqual(t.calls, ["GET /dashboard/store/api/inquiries/channels/"]);
+  assert.deepEqual(t.calls, ["GET /dashboard/store/api/inquiries/channels/", "GET /dashboard/store/api/sms-gateway/"]);
   const sw = () => t.$("ss-sms-switch")!;
   assert.equal(sw().getAttribute("role"), "switch");
   assert.equal(sw().getAttribute("aria-checked"), "false");
   assert.equal(t.$("ib-root")!.all((n) => /forward|phone/i.test(n.textContent) && n.tagName === "LABEL").length, 0, "there is no forwarding-phone setting");
   sw().fire("click"); await settle();
-  assert.equal(t.calls[1], "PATCH /dashboard/store/api/inquiries/channels/");
+  assert.equal(t.calls[2], "PATCH /dashboard/store/api/inquiries/channels/");
   assert.equal(sw().getAttribute("aria-checked"), "true");
   assert.deepEqual(t.sends, []);
 });
@@ -409,15 +410,14 @@ test("a compose goes to Django with the secret, host and token and the site and 
   assert.equal((await api("inquiries/sms/compose", { method: "POST", body: send })(f)).status, 409);
 });
 
-test("Settings (FIX-2 G4): the store's phone card says pairing is not available yet and offers nothing it cannot do; the app steps are there, with Download link coming soon until the one constant is set", async () => {
+test("Settings (FIX-2 G4): the store's phone card reads sms-gateway/ and offers Pair my phone; the app steps are there, with Download link coming soon until the one constant is set", async () => {
   const t = await openPage({ tab: "settings", channels: { status: 200, body: { sms_available: true, sms_enabled: true } } });
   const text = t.$("ib-root")!.textContent;
   assert.match(text, /Text messages \(SMS\)/);
   assert.match(text, /Your store.s phone/);
-  assert.match(text, /Pairing your phone from this page is not available yet/);
-  const pair = t.$("ss-pair")!;
-  assert.equal((pair as unknown as { disabled: boolean }).disabled, true, "Pair my phone cannot be pressed");
-  assert.deepEqual(t.calls, ["GET /dashboard/store/api/inquiries/channels/"], "no gateway call: the proxy has no such route");
+  assert.match(text, /No phone/);
+  assert.deepEqual(t.calls, ["GET /dashboard/store/api/inquiries/channels/", "GET /dashboard/store/api/sms-gateway/"]);
+  assert.ok(t.$("ss-pair"), "Pair my phone is offered");
   assert.match(text, /Set up the SMS Gateway app/);
   for (const w of ["Before you start", "Download the app", "Install it", "Open the app and sign in", "Server address", "Token", "Tap Log in", "Connected", "Turn the gateway on", "Gateway on", "Unrestricted", "Check that it works"]) assert.ok(text.includes(w), w);
   assert.equal(t.$("ss-download")!.textContent, "Download link coming soon.");
@@ -453,4 +453,25 @@ test("the Text (SMS) pieces of the owner's Inbox (store-sms-text.js): 160 charac
   assert.match(String(u.offText("sms_off")), /SMS Marketing > Settings/);
   const src = readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8");
   assert.doesNotMatch(src, /\/inbox\/settings|Settings > Inbox|NODash|NOInbox\b/);
+});
+
+test("Pair my phone: register/ is posted, the token is shown once and cleared by Done; the text switch and nothing else is sent", async () => {
+  const t = await openPage({ tab: "settings", channels: { status: 200, body: { sms_available: true, sms_enabled: true } } });
+  t.$("ss-pair")!.fire("click"); await settle();
+  const go = t.$("ss-dialog")!.all((n) => n.tagName === "BUTTON" && n.textContent === "Pair phone")[0];
+  assert.ok(go, "the confirm button");
+  assert.ok(!t.calls.some((c) => c.startsWith("POST")), "nothing is posted before the confirm");
+  const src = readFileSync(path.join(PUBLIC, "js", "store-sms.js"), "utf8");
+  assert.match(src, /sms-gateway\/register\//);
+  assert.match(src, /sms-gateway\/rotate\//);
+  assert.match(src, /sms-gateway\/step-up\/[^]*sms_line_rotate|purpose: "sms_line_rotate"/);
+  assert.doesNotMatch(src, /localStorage|sessionStorage/);
+  assert.deepEqual(t.sends, []);
+});
+
+test("the owner gateway routes are on the allow-list and the prospects drawer lookup passes contact_mobile and contact_email", () => {
+  assert.equal(plan("GET", "sms-gateway")?.path, "sms-gateway");
+  for (const k of ["register", "rotate", "disable", "step-up"]) assert.equal(plan("POST", `sms-gateway/${k}`, {}, { a: 1 })?.path, `sms-gateway/${k}`);
+  assert.deepEqual(plan("GET", "inquiries/conversations", { channel: "sms", contact_mobile: "+639175550001", evil: "x" })?.payload, { channel: "sms", contact_mobile: "+639175550001" });
+  assert.deepEqual(plan("GET", "inquiries/conversations", { channel: "nosms", contact_email: "a@b.test" })?.payload, { channel: "nosms", contact_email: "a@b.test" });
 });

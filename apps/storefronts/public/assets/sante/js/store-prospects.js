@@ -187,8 +187,8 @@
         if (res.ok && res.data && typeof res.data === "object") { drawThread(body, res.data.messages); if (then) then(); }
       });
     }
-    /* Find this person's stored conversation (the same mobile or email, never the name). The list does not carry the number or address and a text conversation cannot be searched by its
-       number, so the newest conversations of the channel (an email is searched by its address first) are read and matched on the thread's own contact; at most LOOK_MAX are opened. */
+    /* Find this person's stored conversation: the list is asked for exactly this mobile (texts) or email (the other channels), so the server matches the contact and at most
+       the newest one is opened (CONTRACT partner-ui-fix1-be F6.7). No conversation: the thread stays empty and Send opens the owner's phone or mail app. */
     function found(hit) {
       if (dwClose !== mine) return;
       if (!hit) { drawThread(body, []); return; }
@@ -196,17 +196,14 @@
       drawThread(body, hit.messages);
     }
     function look() {
-      var url = "/sites/" + S.site + "/inquiries/conversations/?channel=" + (sms ? "sms" : "nosms") + (sms ? "" : "&q=" + encodeURIComponent(email));
+      var url = "/sites/" + S.site + "/inquiries/conversations/?channel=" + (sms ? "sms&contact_mobile=" + encodeURIComponent(intl(mobile)) : "nosms&contact_email=" + encodeURIComponent(email));
       D.call("GET", url, null, true).then(function (res) {
         if (dwClose !== mine || res.status === 401) return;
-        var items = (res.ok && res.data && Array.isArray(res.data.items) ? res.data.items : []).filter(function (i) { return i && typeof i.ref === "string"; }).slice(0, LOOK_MAX);
+        var items = (res.ok && res.data && Array.isArray(res.data.items) ? res.data.items : []).filter(function (i) { return i && typeof i.ref === "string"; });
         if (!items.length) { found(null); return; }
-        Promise.all(items.map(function (i) {
-          return D.call("GET", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(i.ref) + "/", null, true).then(function (t) { return t && t.ok && t.data && typeof t.data === "object" ? t.data : null; });
-        })).then(function (threads) {
-          var hits = [];
-          for (var i = 0; i < threads.length; i++) { if (threads[i] && sameContact(threads[i], sms ? mobile : "", sms ? "" : email)) hits.push({ ref: items[i].ref, messages: threads[i].messages }); }
-          found(hits.length === 1 ? hits[0] : null); /* the hidden middle can fit two numbers: only one match is trusted */
+        D.call("GET", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(items[0].ref) + "/", null, true).then(function (t) {
+          if (dwClose !== mine) return;
+          found(t && t.ok && t.data && Array.isArray(t.data.messages) ? { ref: items[0].ref, messages: t.data.messages } : null);
         });
       });
     }

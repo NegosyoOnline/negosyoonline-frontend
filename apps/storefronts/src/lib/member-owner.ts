@@ -106,7 +106,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
    routes the ported Inbox scripts call are here; the contract's unread/, comments/status/, sms/*, members/ and contacts routes are not called by the Inbox page
    and are left off. A ref is the dash's (wc_..., em_..., fm_..., cm_... and a hex tail); the static segments are never read as one. */
 const REF = `(?!(?:status|unread|channels|sms)$)[A-Za-z0-9_-]{3,128}`;
-const INBOX_KEYS = ["stored_cursor", "q", "status", "unread", "answered", "channel"];
+const INBOX_KEYS = ["stored_cursor", "q", "status", "unread", "answered", "channel", "contact_mobile", "contact_email"]; // the last two: the Prospects drawer's lookup of one contact's thread (CONTRACT partner-ui-fix1-be F6.7)
 const COMMENT_KEYS = ["scope", "answered", "unread", "q", "cursor"];
 export function inboxPlan(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
   const rest = segments.join("/");
@@ -122,6 +122,9 @@ export function inboxPlan(method: string, segments: readonly string[], query: Re
   if (GET && rest === "inquiries/channels") return to("inquiries/channels");
   if (PATCH && rest === "inquiries/channels") return to("inquiries/channels/update", b); // the SMS on/off switch of SMS Marketing > Settings (CONTRACT partner-ui-fix1-be F5): the dash PUT is a POST .../update/ here
   if (GET && rest === "inquiries/unread") return to("inquiries/unread", pick(["channel"])); // the unread count; channel "sms" is the SMS Marketing Inbox count (CONTRACT partner-ui-fix1-be F5)
+  // The store's own SMS gateway phone (F6.2-6): the dash's sms-gateway/ paths without the site, as POSTs
+  if (GET && rest === "sms-gateway") return to("sms-gateway");
+  if (POST && m("sms-gateway/(register|rotate|disable|step-up)")) return to(rest, b);
   if (GET && rest === "inquiries/sms/status") return to("inquiries/sms/status"); // SMS Marketing: the text composer's status (PARTNER-UI-UPDATE-1-FIX-2 G4)
   if (POST && rest === "inquiries/sms/compose") return to("inquiries/sms/compose", b); // SMS Marketing: start a new text, {member_id | contact_id, text, idempotency_key} (G4)
   if (GET && rest === "members") return to("members", pick(["q"])); // the plain member search of the New SMS picker (G4)

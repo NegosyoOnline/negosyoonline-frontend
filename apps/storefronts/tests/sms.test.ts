@@ -114,8 +114,11 @@ test("the proxy turns the dash's calls into the contract's routes, and refuses e
   assert.equal(plan("PATCH", "contacts/groups/g1")?.path, "groups/g1/update");
   assert.equal(plan("DELETE", "contacts/groups/g1")?.path, "groups/g1/delete");
   assert.equal(plan("POST", "contacts/upload/check")?.path, "contacts/upload/check");
-  // not for a distributor: no close, reopen, continue, comments, stream, settings
-  for (const [m, p] of [["POST", "inquiries/conversations/sm_1/close"], ["POST", "inquiries/conversations/sm_1/reopen"], ["POST", "inquiries/sms/bulk/batches/b1/continue"],
+  // close and reopen are a distributor's own (FIX-2 F6.1), with no body; not for a distributor: continue, comments, stream, settings
+  assert.equal(plan("POST", "inquiries/conversations/sm_1/close")?.path, "conversations/sm_1/close");
+  assert.equal(plan("POST", "inquiries/conversations/sm_1/reopen", {}, { x: 1 })?.path, "conversations/sm_1/reopen");
+  assert.deepEqual(plan("POST", "inquiries/conversations/sm_1/reopen", {}, { x: 1 })?.payload, {});
+  for (const [m, p] of [["GET", "inquiries/conversations/sm_1/close"], ["POST", "inquiries/conversations/sm_1/delete"], ["POST", "inquiries/sms/bulk/batches/b1/continue"],
     ["GET", "inquiries/comments"], ["GET", "inquiries/stream"], ["GET", "settings"], ["DELETE", "inquiries/conversations"], ["POST", "inquiries/conversations/../reply"], ["GET", ""]]) {
     assert.equal(plan(m, p), null, `${m} ${p}`);
   }

@@ -1785,7 +1785,7 @@
     var name = nameOf(t.display_name || S.selName), now = new Date();
     var channel = channelOf(t.channel ? t : { ref: S.sel });
     var closed = t.status === "closed";
-    p.appendChild(threadHead(name, { channel: channel, status: "", sub: subOf(channel, t), mobile: contactOf(channel, t).mobile, action: null, avatar: typeof t.avatar_url === "string" ? t.avatar_url : avatarOfRef(S.sel) }));
+    p.appendChild(threadHead(name, { channel: channel, status: closed ? "closed" : "open", sub: subOf(channel, t), mobile: contactOf(channel, t).mobile, action: statusButton(closed), avatar: typeof t.avatar_url === "string" ? t.avatar_url : avatarOfRef(S.sel) }));
     var note = noteFor(channel, t);
     if (note) p.appendChild(note);
     /* messages */

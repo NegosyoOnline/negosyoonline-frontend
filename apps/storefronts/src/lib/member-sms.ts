@@ -8,7 +8,7 @@
    The proxy is an allow-list: planOf() answers null for any browser call it does not know, and nothing reaches Django. An id in a path is one of
    Django's own ids and nothing else. Gates (the contract): 404 when the switch is off or the host is not served, 401 for the session, 403 for a
    member of the "member" type, 404 for another owner's ids. The browser sees a 403 as a 404 (this page is not available to that member); a 404
-   makes the screens say "not available". There is no close, reopen, continue, comments or live stream for a distributor. */
+   makes the screens say "not available". There is no continue, comments or live stream for a distributor. */
 import type { StorefrontEnv } from "./env.ts";
 import { SECRET_MIN_LENGTH } from "./django.ts";
 import type { Calls } from "./pack-api.ts";
@@ -64,6 +64,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   }
   if (GET && (x = m(id("inquiries/conversations/:id")))) return to(`conversations/${segments[2]}`, {}, thread);
   if (POST && (x = m(new RegExp(`^inquiries/conversations/${ID}/(reply|read)$`)))) return to(`conversations/${segments[2]}/${segments[3]}`, segments[3] === "reply" ? b : {});
+  if (POST && (x = m(new RegExp(`^inquiries/conversations/${ID}/(close|reopen)$`)))) return to(`conversations/${segments[2]}/${segments[3]}`, {}); // FIX-2 F6.1
   if (POST && rest === "inquiries/sms/compose") return to("compose", b);
   // Bulk SMS and Schedule SMS
   if (GET && rest === "inquiries/sms/bulk/status") return to("status", {}, bulkStatus);

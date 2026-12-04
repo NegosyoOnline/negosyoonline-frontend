@@ -3,7 +3,7 @@
    from inbox.js and inbox-sms.js), Bulk SMS (store-sms-bulk.js, from inbox-bulk.js), Schedule SMS (store-sms-schedule.js, from inbox-schedule.js) and Settings. This file is the shell the dash
    Inbox's SMS Marketing page was around them (inbox.js: the tabs, the panes, the probe of GET inquiries/sms/bulk/status/, the helpers the screens ask of it: h, add, clear, btn, busy, icon,
    combo, newKey, say, gone), asking window.NOOwner (owner-dash.js) instead of the dash's helper object, so every call goes to this storefront's own proxy /dashboard/store/api/ and never to Django.
-   Settings: the store's text switch (inquiries/channels read and PATCH), the "Your store's phone" card (not available yet: the owner's proxy has no gateway routes) and the steps to set up the
+   Settings: the store's text switch (inquiries/channels read and PATCH), the "Your store's phone" card (pair, rotate and disable the gateway phone, FIX-2 F6) and the steps to set up the
    NegosyoOnline SMS Gateway Android app, with its download address as one constant (GATEWAY_APP_URL). The house dropdown is the dash's combo(); focus is the light blue (--link), never gold.
    Plain ES5. Every word that came from the API reaches the page through textContent only. */
 (function () {
@@ -283,13 +283,164 @@
     w.appendChild(phoneCard());
     w.appendChild(appCard());
   }
-  /* The dash's "Your store's phone" card (sms-gateway-settings.js) reads GET /sites/{id}/sms-gateway/ and writes register, rotate and disable. The owner's proxy has none of those
-     routes yet, so the card says so and offers nothing it cannot do; the routes are listed in the FIX-2 G4 report for the backend. */
+  /* "Your store's phone" (FIX-2 F6, CONTRACT partner-ui-fix1-be): a port of the dash's sms-gateway-settings.js. GET sms-gateway/ -> {server_address, device | null, step_up: {channels,
+     email_masked, mobile_masked}}; Pair my phone -> register/ (the token comes back once); Rotate token -> step-up/ {channel, purpose: "sms_line_rotate"} then rotate/ {step_up_code};
+     Disable phone -> disable/. The token is held in memory only while its screen is open, never stored, never in an address. 404 is "not available"; billing_only a plain note. */
+  var GW_STATES = {
+    no_phone: ["neutral", "No phone", "No phone is paired yet."],
+    waiting: ["info", "Waiting for phone", "Enter the token in the Android app. This turns to Connected after its first check-in."],
+    connected: ["ok", "Connected", ""],
+    offline: ["warn", "Offline", ""],
+    disabled: ["neutral", "Disabled", "This phone is switched off. Pair a new phone to use the line again."]
+  };
+  var GW_REFUSED = { phone_exists: "Your store already has a phone.", phone_disabled: "This phone is switched off. Pair a new phone instead.", no_phone: "No phone is paired yet.", rate_limited: "Too many tries. Wait a little and try again.",
+    billing_only: "Your store's phone is not open while billing is the only thing available.", step_up_required: "Enter the 6-digit code we sent you.", step_up_channel_unavailable: "That way of sending the code is not available. Choose another." };
+  function gwState(device) { var c = device && device.connection; if (c && Object.prototype.hasOwnProperty.call(GW_STATES, c)) return c; return device && device.enabled === false ? "disabled" : "no_phone"; }
+  function gwText(res, fallback) { var c = res && res.data && res.data.code; if (c && Object.prototype.hasOwnProperty.call(GW_REFUSED, c)) return GW_REFUSED[c]; return res && res.status === 429 ? GW_REFUSED.rate_limited : fallback; }
+  function gwAgo(iso) {
+    var t = iso ? new Date(iso).getTime() : NaN; if (isNaN(t)) return "";
+    var sec = Math.max(0, Math.round((Date.now() - t) / 1000)), m = Math.floor(sec / 60), hr = Math.floor(m / 60);
+    return sec < 60 ? "just now" : m < 60 ? m + (m === 1 ? " minute ago" : " minutes ago") : hr < 48 ? hr + (hr === 1 ? " hour ago" : " hours ago") : Math.floor(hr / 24) + " days ago";
+  }
+  function gwAddress(d) { var a = d && typeof d.server_address === "string" ? d.server_address.trim() : ""; return /^https?:\/\/[^\s]+$/.test(a) ? a : ""; }
+  var gwToken = "";
+  function gwDialog(titleText, fill) {
+    var slot = byId("ss-dialog") || (function () { var n = h("div"); n.setAttribute("id", "ss-dialog"); (byId("view-inbox") || document.body).appendChild(n); return n; })();
+    clear(slot);
+    var overlay = h("div", "ss-overlay"), dlg = h("div", "ss-dialog"), t = h("h2", "ss-h2", titleText);
+    dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-label", titleText);
+    function close() { gwToken = ""; clear(slot); if (document.removeEventListener) document.removeEventListener("keydown", onKey); }
+    function onKey(e) { if (e.key === "Escape" && !dlg.getAttribute("data-modal")) { e.preventDefault(); close(); } }
+    dlg.appendChild(t); fill(dlg, close); overlay.appendChild(dlg); slot.appendChild(overlay);
+    if (document.addEventListener) document.addEventListener("keydown", onKey);
+    var first = dlg.querySelector ? dlg.querySelector("button, input") : null; if (first && first.focus) first.focus();
+    return close;
+  }
+  function gwErr() { var e = h("p", "ss-error"); e.setAttribute("role", "alert"); e.hidden = true; return e; }
+  function gwShow(e, text) { e.textContent = text; e.hidden = !text; }
+  function gwCopy(text, b) {
+    function ok() { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 2500); }
+    if (typeof navigator !== "undefined" && navigator.clipboard) navigator.clipboard.writeText(text).then(ok, function () {});
+  }
+  function gwTokenScreen(data, again) {
+    gwToken = typeof data.token === "string" ? data.token : "";
+    var address = gwAddress(data);
+    gwDialog("Your phone’s token", function (dlg, close) {
+      dlg.setAttribute("data-modal", "1");
+      dlg.appendChild(h("p", "ss-lead", "Shown once. We keep only a one-way hash. If you lose it, rotate the token."));
+      var lab = h("label", "ss-label", "Token"); lab.setAttribute("for", "ss-token");
+      var input = D.el("input", { id: "ss-token", "class": "ss-input ss-mono", type: "text", readonly: "readonly", autocomplete: "off", spellcheck: "false" }); input.value = gwToken;
+      var copy = btn("Copy", "ghost", function (b) { gwCopy(gwToken, b); });
+      add(dlg, lab, input, copy);
+      var ol = h("ol", "ss-list"), li = h("li", "", "Enter the server address: ");
+      if (address) { li.appendChild(h("strong", "ss-mono", address)); li.appendChild(btn("Copy", "ghost", function (b) { gwCopy(address, b); })); } else li.appendChild(h("strong", "", "Server address is not set. Do not enter a token yet."));
+      add(ol, h("li", "", "Open the NegosyoOnline SMS Gateway app. On the Sign in screen type the server address and the token."), li, h("li", "", "Tap Log in. It moves on when it says Connected."), h("li", "", "Switch Gateway on."), h("li", "", "Come back here. The status turns Connected within a minute."));
+      dlg.appendChild(ol);
+      dlg.appendChild(btn("Done", "primary", function () { input.value = ""; close(); again(); }));
+      say("Your phone’s token is on screen. It is shown once.");
+    });
+  }
+  function gwPair(again) {
+    gwDialog("Pair my phone?", function (dlg, close) {
+      var err = gwErr(), go = btn("Pair phone", "primary", null);
+      dlg.appendChild(h("p", "ss-lead", "This makes a token for your store’s Android phone. It is shown once."));
+      go.addEventListener("click", function () {
+        gwShow(err, ""); busy(go, true);
+        D.call("POST", "/sites/" + SITE + "/sms-gateway/register/", {}).then(function (res) {
+          busy(go, false);
+          if (res.ok && res.data && typeof res.data.token === "string") { close(); gwTokenScreen(res.data, again); return; }
+          if (res.status === 404) { close(); again(); return; }
+          gwShow(err, gwText(res, "We could not pair the phone. Please try again."));
+        });
+      });
+      add(dlg, err, go, btn("Cancel", "ghost", close));
+    });
+  }
+  function gwDisable(again) {
+    gwDialog("Disable this phone?", function (dlg, close) {
+      var err = gwErr(), go = btn("Disable phone", "primary", null);
+      dlg.appendChild(h("p", "ss-lead", "Your store’s texts are refused until you pair a new phone."));
+      go.addEventListener("click", function () {
+        gwShow(err, ""); busy(go, true);
+        D.call("POST", "/sites/" + SITE + "/sms-gateway/disable/", {}).then(function (res) {
+          busy(go, false);
+          if (res.ok || res.status === 404) { close(); again(); return; }
+          gwShow(err, gwText(res, "We could not disable the phone. Please try again."));
+        });
+      });
+      add(dlg, err, go, btn("Cancel", "ghost", close));
+    });
+  }
+  function gwRotate(step, again) {
+    gwDialog("Rotate the token?", function (dlg, close) {
+      var channels = step && Array.isArray(step.channels) ? step.channels.filter(function (c) { return c === "email" || c === "mobile"; }) : [];
+      var err = gwErr(), sent = false;
+      if (!channels.length) { dlg.appendChild(h("p", "ss-lead", "Rotating the token needs a verified email or mobile number for a code. It is not available for this account yet.")); add(dlg, btn("Close", "ghost", close)); return; }
+      var channel = channels[0], group = h("div", "ss-radios"); group.setAttribute("role", "radiogroup"); group.setAttribute("aria-label", "Send the code to");
+      channels.forEach(function (c, i) {
+        var row = h("label", "ss-radio"), r = D.el("input", { type: "radio", name: "ss-channel", value: c }); if (i === 0) r.setAttribute("checked", "checked");
+        r.addEventListener("change", function () { channel = c; });
+        add(row, r, h("span", "", c === "mobile" ? (step.mobile_masked || "your mobile") : (step.email_masked || "your email"))); group.appendChild(row);
+      });
+      var lab = h("p", "ss-label", "Send the code to");
+      var code = D.el("input", { id: "ss-code", "class": "ss-input", type: "text", inputmode: "numeric", maxlength: "6", autocomplete: "one-time-code" }), clab = h("label", "ss-label", "6-digit code"); clab.setAttribute("for", "ss-code");
+      var send = btn("Send code", "ghost", null), go = btn("Rotate token", "primary", null);
+      send.addEventListener("click", function () {
+        gwShow(err, ""); busy(send, true);
+        D.call("POST", "/sites/" + SITE + "/sms-gateway/step-up/", { channel: channel, purpose: "sms_line_rotate" }).then(function (res) {
+          busy(send, false);
+          if (res.ok) { sent = true; gwShow(err, ""); say("Code sent."); code.focus(); return; }
+          gwShow(err, gwText(res, "We could not send the code. Please try again."));
+        });
+      });
+      go.addEventListener("click", function () {
+        var v = String(code.value).trim();
+        if (!/^\d{6}$/.test(v)) { gwShow(err, "Enter the 6-digit code."); return; }
+        gwShow(err, ""); busy(go, true);
+        D.call("POST", "/sites/" + SITE + "/sms-gateway/rotate/", { step_up_code: v }).then(function (res) {
+          busy(go, false);
+          if (res.ok && res.data && typeof res.data.token === "string") { close(); gwTokenScreen(res.data, again); return; }
+          gwShow(err, gwText(res, "We could not rotate the token. Please try again."));
+        });
+      });
+      add(dlg, h("p", "ss-lead", "The old token stops working. Switch the gateway off in the app, then enter the new token."), lab, group, send, clab, code, err, go, btn("Cancel", "ghost", close));
+    });
+  }
   function phoneCard() {
-    var t = sCard("Your store’s phone", ["neutral", "Not available yet"]), card = t.card;
-    card.appendChild(h("p", "ss-lead", "Your store’s texts go out from your own Android phone and SIM, through your own carrier. Install the NegosyoOnline SMS Gateway app (the steps are below), pair it here, and keep it on and online."));
-    var note = h("p", "ss-meta", "Pairing your phone from this page is not available yet. Its status, server address and token will show here once it is."); note.setAttribute("role", "status"); card.appendChild(note);
-    var acts = h("div", "ss-actions"), pair = btn("Pair my phone", "primary", null); pair.disabled = true; pair.setAttribute("id", "ss-pair"); acts.appendChild(pair); card.appendChild(acts);
+    var t = sCard("Your store’s phone", ["neutral", "Loading"]), card = t.card, body = h("div", "ss-phone-body");
+    card.appendChild(body);
+    function setChip(c, text) { if (t.chip) { t.chip.className = "chip chip-" + c; t.chip.textContent = text; } }
+    function load() {
+      clear(body); setChip("neutral", "Loading"); body.appendChild(h("p", "ss-meta", "Loading your store’s phone…"));
+      D.call("GET", "/sites/" + SITE + "/sms-gateway/", null, true).then(function (res) {
+        clear(body);
+        if (res.status === 404) { setChip("neutral", "Not available"); body.appendChild(h("p", "ss-meta", "Your store’s phone is not open for your store right now. Nothing is wrong with your account.")); return; }
+        if (res.status === 403 || !res.ok || !res.data || typeof res.data !== "object") {
+          setChip("neutral", "Not available");
+          body.appendChild(h("p", "ss-meta", res.status === 403 ? GW_REFUSED.billing_only : "We could not load your store’s phone. Nothing was changed."));
+          if (res.status !== 403) body.appendChild(btn("Try again", "ghost", load));
+          return;
+        }
+        var d = res.data, device = d.device && typeof d.device === "object" ? d.device : null, key = gwState(device), st = GW_STATES[key], when = device ? gwAgo(device.last_poll_at) : "";
+        setChip(st[0], st[1]);
+        body.appendChild(h("p", "ss-lead", "Your store’s texts go out from your own Android phone and SIM, through your own carrier. Install the NegosyoOnline SMS Gateway app (the steps are below), pair it here, and keep it on and online."));
+        if (key === "connected") body.appendChild(h("p", "ss-meta", "Last check-in " + (when || "just now") + "."));
+        else if (key === "offline") body.appendChild(h("p", "ss-meta", (when ? "Last check-in " + when + ". " : "") + "Your store’s texts are refused until your phone is back."));
+        else if (st[2]) body.appendChild(h("p", "ss-meta", st[2]));
+        var dl = h("dl", "ss-facts"), addr = gwAddress(d);
+        function fact(l, v) { if (v) dl.appendChild(add(h("div", "ss-fact"), h("dt", "", l), h("dd", "", v))); }
+        fact("Server address", addr);
+        if (device && key !== "no_phone" && key !== "disabled") { fact("App version", typeof device.app_version === "string" ? device.app_version : ""); if (typeof device.battery === "number") fact("Battery", device.battery + "%" + (device.charging === true ? ", charging" : "")); }
+        if (dl.firstChild) body.appendChild(dl);
+        if (!addr) body.appendChild(h("p", "ss-meta", "Server address is not set. Do not enter a token yet."));
+        var acts = h("div", "ss-actions");
+        if (key === "no_phone" || key === "disabled") { var pair = btn("Pair my phone", "primary", function () { gwPair(load); }); pair.setAttribute("id", "ss-pair"); acts.appendChild(pair); }
+        else { var rot = btn("Rotate token", "ghost", function () { gwRotate(d.step_up, load); }); rot.setAttribute("id", "ss-rotate"); var dis = btn("Disable phone", "ghost", function () { gwDisable(load); }); dis.setAttribute("id", "ss-disable"); add(acts, rot, dis); }
+        acts.appendChild(btn("Refresh", "ghost", function (b) { busy(b, true); load(); }));
+        body.appendChild(acts);
+      });
+    }
+    load();
     return card;
   }
   /* The download address of the Android app is NOT decided yet (Coach Ed, PARTNER-UI-UPDATE-1-FIX-2 G4). While it is empty the page says "Download link coming soon"; set it to the

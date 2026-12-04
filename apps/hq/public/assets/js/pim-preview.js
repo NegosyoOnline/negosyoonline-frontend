@@ -31,8 +31,8 @@
   function card(cls) { return el("section", "pv-card" + (cls ? " " + cls : "")); }
   function image(img, cls) {
     var box = el("div", "pv-img " + (cls || ""));
-    /* CSP img-src is 'self' blob:, so an image is fetched through the API by its media id (CONTRACT: the preview image carries id or key), never from img.url */
-    if (img && (img.id || img.key) && pim.thumbs) { var tb = el("span", "pim-thumb pim-thumb-lg"); box.appendChild(tb); pim.thumbs.page.into(tb, { id: String(img.id || img.key), alt: img.alt }); }
+    /* CSP img-src is 'self' blob:, so an image is fetched through the API by its media id (contract S v2.2: every staff preview image carries id + key), never from img.url */
+    if (img && img.id && pim.thumbs) { var tb = el("span", "pim-thumb pim-thumb-lg"); box.appendChild(tb); pim.thumbs.page.into(tb, { id: String(img.id), alt: img.alt }); }
     else { box.classList.add("pv-img-empty"); box.appendChild(text("span", "", img && img.alt ? img.alt : "No image yet")); }
     return box;
   }

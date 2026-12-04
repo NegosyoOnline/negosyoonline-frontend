@@ -10,8 +10,8 @@
   function choice(first, pairs) { return [["", first]].concat(pairs); }
 
   /* spec 14.1 and 14.3 */
-  var STUDY_TYPES = [["systematic_review", "Systematic review"], ["meta_analysis", "Meta-analysis"], ["rct", "Randomized controlled trial"], ["human_clinical", "Other human clinical"],
-    ["observational", "Observational"], ["animal", "Animal"], ["laboratory", "Laboratory"], ["narrative_review", "Narrative review"]];
+  var STUDY_TYPES = [["systematic_review", "Systematic review"], ["meta_analysis", "Meta-analysis"], ["randomized_controlled_trial", "Randomized controlled trial"], ["human_clinical", "Other human clinical"],
+    ["observational", "Observational"], ["animal", "Animal"], ["laboratory", "Laboratory"], ["narrative_review", "Narrative review"], ["other", "Other"]];
   var EVIDENCE_SCOPES = [["finished_product", "Finished product"], ["ingredient", "Ingredient"], ["nutrient", "Nutrient"], ["plant_source", "Plant source"],
     ["different_formulation", "Different formulation"], ["general", "General topic"]];
   var SCOPE_NOTE = {

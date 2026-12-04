@@ -13,7 +13,7 @@ test("the seven libraries are there (the media library and the product links hav
 
 test("section 14 and 15 lists: eight study types, six evidence scopes, seven FAQ categories", () => {
   const { pim } = pimOpen();
-  assert.equal(pim.libs.STUDY_TYPES.length, 8);
+  assert.equal(pim.libs.STUDY_TYPES.length, 9);
   assert.deepEqual(plain(pim.libs.EVIDENCE_SCOPES.map((s) => s[0])), ["finished_product", "ingredient", "nutrient", "plant_source", "different_formulation", "general"]);
   assert.deepEqual(plain(pim.libs.FAQ_CATEGORIES.map((s) => s[1])), ["General", "Ingredients", "Usage", "Health and Wellness", "Safety and Precautions", "Ordering", "Membership"]);
   assert.ok(Object.keys(pim.libs.SCOPE_NOTE).every((k) => pim.libs.EVIDENCE_SCOPES.some((s) => s[0] === k)));

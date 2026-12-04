@@ -12,13 +12,13 @@ test("a topic link validates relevance to 300 characters and keeps the renamed e
   const long = await p.pim.api.rec.save("productTopics", "pt_1", { relevance: "x".repeat(301) });
   assert.equal(long.status, 400);
   assert.ok(long.fields.relevance);
-  const ok = await p.pim.api.rec.save("productTopics", "pt_1", { relevance: "x".repeat(300), evidence_types: ["rct", "animal"], establishes_product_benefit: true, practical: [{ type: "p", text: "DEV SAMPLE" }] });
-  assert.deepEqual(plain(ok.data.evidence_types), ["rct", "animal"]);
+  const ok = await p.pim.api.rec.save("productTopics", "pt_1", { relevance: "x".repeat(300), evidence_types: ["randomized_controlled_trial", "animal"], establishes_product_benefit: true, practical: [{ type: "p", text: "DEV SAMPLE" }] });
+  assert.deepEqual(plain(ok.data.evidence_types), ["randomized_controlled_trial", "animal"]);
   assert.equal(ok.data.establishes_product_benefit, true);
   const c = p.pim.controls.make(p.pim.libs.LINKS.productTopics.byKey.relevance, {});
   c.set("y".repeat(301)); assert.match(c.validate(), /300/);
   const multi = p.pim.controls.make(p.pim.libs.LINKS.productTopics.byKey.evidence_types, {});
-  multi.set(["animal", "rct"]); assert.deepEqual(plain(multi.get()), ["rct", "animal"]);
+  multi.set(["animal", "randomized_controlled_trial"]); assert.deepEqual(plain(multi.get()), ["randomized_controlled_trial", "animal"]);
 });
 
 test("a research link's interpretation is blocks and a variant_id is refused family_only", async () => {

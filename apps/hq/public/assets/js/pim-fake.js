@@ -95,7 +95,7 @@
     db.categories.forEach(function (c, i) { c.status = i === 0 ? "published" : "draft"; c.meta = meta(); c.has_unpublished_changes = false; });
     db.media.forEach(function (m) { m.key = "media/" + m.id + "/" + String(m.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"); m.url = null; });
     db.productTopics = [Object.assign({ id: "pt_1", family_id: "fam_1", topic: ref("top_1"), relevance: "DEV SAMPLE product-specific relevance. Not reviewed.", ingredient_ids: [ref("ing_1")],
-      nutrients: [{ name: "Sample nutrient", note: "DEV SAMPLE note", enabled: true }], reference_ids: [ref("res_1")], evidence_types: ["laboratory"], limitations: "DEV SAMPLE limitation: ingredient research only.", establishes_product_benefit: false,
+      nutrients: [{ name: "Sample nutrient", note: "DEV SAMPLE note", enabled: true }], reference_ids: [ref("res_1")], evidence_types: ["laboratory", "randomized_controlled_trial", "other"], limitations: "DEV SAMPLE limitation: ingredient research only.", establishes_product_benefit: false,
       research_says: [{ text: "DEV SAMPLE statement of what the research says.", scope: "ingredient", enabled: true }], practical: [{ type: "p", text: "DEV SAMPLE practical wellness education." }],
       approved_responses: [{ question: "DEV SAMPLE question?", response: "DEV SAMPLE approved response.", enabled: true }], claims_to_avoid: [{ text: "DEV SAMPLE claim to avoid.", enabled: true }],
       precautions: [{ text: "DEV SAMPLE precaution.", enabled: true }], featured: true, sort_order: 1, status: "draft", meta: meta() })];
@@ -161,6 +161,8 @@
     function on(list) { return (Array.isArray(list) ? list : []).filter(function (x) { return x.enabled !== false; }); }
     function slugOf(x) { return String(x.slug || x.id); }
     function lab(x) { return x && x.label ? x.label : ""; }
+    /* S v2.2: every staff preview image carries the media row's id + key; the url is null or on the Blob origin and is never used */
+    function mediaImg(i, alt) { var m = db.media[i] || {}; return { id: m.id, key: m.key, url: null, alt: alt, kind: "image" }; }
     var steps = on(val("usage_steps")).map(function (s, i) { return { n: i + 1, title: s.title, text: s.text, image: null }; });
     var topics = db.productTopics.filter(function (t) { return t.family_id === v.family_id; }).map(function (t) {
       var top = find(db.topics, t.topic.id) || {};
@@ -168,7 +170,7 @@
     });
     var cards = (val("ingredient_ids") || []).map(function (ri) {
       var ing = find(db.ingredients, ri.id) || {};
-      return { slug: slugOf(ing), name: lab(ri), image: null, short: ing.short_description || "", detail_blocks: [], role: ing.role || "", precautions: [] };
+      return { slug: slugOf(ing), name: lab(ri), image: mediaImg(3, "DEV SAMPLE ingredient photo"), short: ing.short_description || "", detail_blocks: [], role: ing.role || "", precautions: [] };
     });
     var rows = on(val("nutrition_rows"));
     var tiles = [], dist = (val("distributor_item_ids") || []).map(function (d) { return find(db.distributor, d.id) || {}; });
@@ -179,7 +181,7 @@
     return {
       slug: v.slug, name: v.name, variant_label: v.variant_label, packaging: v.packaging, tagline: val("tagline") || "", short_description: val("short_description") || "", is_sample: true,
       category: { slug: slugOf(cat), name: cat.name || "" },
-      gallery: (v.gallery && v.gallery.length ? v.gallery : (v.primary_image ? [v.primary_image] : [])).map(function (g) { return { url: null, alt: g.name || "DEV SAMPLE photo", kind: "image" }; }).concat(v.id === "var_1" ? [{ url: null, alt: "DEV SAMPLE canister photo", kind: "image" }, { url: null, alt: "DEV SAMPLE box photo", kind: "image" }] : []),
+      gallery: (v.gallery && v.gallery.length ? v.gallery : (v.primary_image ? [v.primary_image] : [])).map(function (g) { return { id: g.id, key: g.key, url: null, alt: g.name || "DEV SAMPLE photo", kind: "image" }; }).concat(v.id === "var_1" ? [mediaImg(0, "DEV SAMPLE canister photo"), mediaImg(1, "DEV SAMPLE box photo")] : []),
       highlights: on(val("highlights")).map(function (h) { return h.text; }).slice(0, 5),
       quick_facts: on(val("quick_facts")).map(function (q) { return { label: q.label, value: q.value, icon: q.icon || "info" }; }),
       order: { url: url, enabled: true, note: "Orders are processed through the official Santé website." },

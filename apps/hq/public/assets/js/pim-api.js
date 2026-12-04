@@ -50,8 +50,8 @@
     marketing: BASE + "marketing-resources/",
     certifications: BASE + "certifications/",
     media: BASE + "media/",
-    /* CONTRACT: the bytes of one media row (image or PDF; restricted ones are staff-gated), fetched through the API and shown as a blob: URL.
-       Guessed for every row; a public row's own `url` is on the Blob origin, which the CSP (img-src 'self' blob:) does not allow. */
+    /* per contract S v2.1: staff GET media/{id}/file/ streams the bytes of every media row (image or PDF), fetched through the API and shown as a blob: URL.
+       Used for every row; a public row's own `url` is on the Blob origin, which the CSP (img-src 'self' blob:) does not allow. */
     mediaFile: BASE + "media/{id}/file/",
     /* per contract S v2: the product-topic relationship, FAMILY level only. Filter ?family&topic&status; create {family_id, topic}
        (a variant_id is refused 400 family_only). */
@@ -221,7 +221,7 @@
       /* per contract S v2: multipart {file, name, alt, restricted?} for an image or a PDF; the answer is the media row. */
       /* per contract S v2: a video is a URL row: POST JSON {kind: "video", url (https), name, alt}. There is no video file upload. */
       addVideo: function (body) { return send("POST", ROUTES.media, Object.assign({ kind: "video" }, body)); },
-      /* CONTRACT: GET media/{id}/file/ -> {ok, blob}; the bytes only, never a URL. Nothing is stored or shown but a blob: URL made from it. */
+      /* per contract S v2.1: GET media/{id}/file/ -> {ok, blob}; the bytes only, never a URL. Nothing is stored or shown but a blob: URL made from it. */
       file: function (id) {
         return ready().then(function (useFake) {
           if (useFake) return window.NOPimFake.file(id);

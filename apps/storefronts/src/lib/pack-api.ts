@@ -691,7 +691,7 @@ export type AccountInfo = {
   default_channel: string; hold_banner: string;
   gender: "male" | "female" | "unspecified" | ""; birth_date: string;
   alt_email_masked: string; alt_email_verified: boolean;
-  has_avatar: boolean; membership_type: "member" | "distributor" | ""; member_since: string; sante_member_id: string; sante_ref_code: string;
+  has_avatar: boolean; membership_type: "member" | "distributor" | ""; member_since: string; sante_member_id: string; sante_ref_code: string; referral_username: string;
   setup: { mobile: boolean; email: boolean; agreements: boolean; percent: number };
   terms: LegalDoc; privacy: LegalDoc; membership_agreement: { accepted: boolean; version: string };
   address: AccountAddress | null; address_locked: boolean;
@@ -730,7 +730,7 @@ export function parseAccount(b: unknown): AccountInfo | null {
     alt_email_masked: str(b.alt_email_masked), alt_email_verified: b.alt_email_verified === true,
     has_avatar: b.has_avatar === true,
     membership_type: b.membership_type === "distributor" ? "distributor" : b.membership_type === "member" ? "member" : "",
-    member_since: str(b.member_since), sante_member_id: str(b.sante_member_id), sante_ref_code: str(b.sante_ref_code).trim(),
+    member_since: str(b.member_since), sante_member_id: str(b.sante_member_id), sante_ref_code: str(b.sante_ref_code).trim(), referral_username: str(b.referral_username).trim(),
     setup: { mobile: s.mobile === true, email: s.email === true, agreements: s.agreements === true, percent },
     terms: parseLegalDoc(legal.terms), privacy: parseLegalDoc(legal.privacy),
     /* `version` is the agreement's LABEL, never an id: the viewer takes the active agreement's id from the pack call. */

@@ -2,7 +2,7 @@
    Opens and closes the modals (every one is a <dialog> holding a server-posted form, so this file only shows them), opens the one a
    post left open, marks a submit busy, and runs the photo: pick a file, crop a square in a canvas (drag, zoom), and post it as a
    JPEG file in the photo form's `image` field. Contact & Security (z8uq9mpqx9) runs its three modals here on top of pack-contact.js, and
-   a Legal row's Accept posts the existing form and flips the row in place. The Santé referral code card (#sante-ref) opens an inline form and saves through this site's own /dashboard/account/sante-ref/. No library, no inline script. */
+   a Legal row's Accept posts the existing form and flips the row in place. The Santé referral code row of Profile Details (#sante-ref) opens an inline form and saves through this site's own /dashboard/account/sante-ref/. No library, no inline script. */
 (function () {
   "use strict";
   var root = document.querySelector("[data-ac]");
@@ -244,18 +244,16 @@
       refVal.textContent = "";
       if (refCode) refVal.textContent = refCode;
       else { var n = document.createElement("span"); n.className = "ac-none"; n.textContent = "Not added yet"; refVal.appendChild(n); }
-      refBtn.textContent = refCode ? "Edit" : "Add";
+      refBtn.textContent = refCode ? "Edit" : "Add"; refBtn.setAttribute("aria-label", (refCode ? "Edit" : "Add") + " Santé referral code");
     };
-    var refClose = function () { refForm.hidden = true; refForm.textContent = ""; refBtn.hidden = false; refVal.closest(".ac-row").hidden = false; };
+    var refClose = function () { refForm.hidden = true; refForm.textContent = ""; refBtn.hidden = false; refVal.closest(".ac-ref-line").hidden = false; };
     var refOpen = function () {
       refForm.textContent = "";
-      var label = document.createElement("label");
-      label.setAttribute("for", "ac-ref-input"); label.className = "ac-ref-lbl"; label.textContent = "Santé referral code";
       var input = document.createElement("input");
       input.type = "text"; input.id = "ac-ref-input"; input.className = "inp"; input.name = "sante_ref_code";
       input.placeholder = "Paste your Santé code or link"; input.value = refCode; input.maxLength = 500;
       input.autocomplete = "off"; input.spellcheck = false; input.setAttribute("autocapitalize", "off");
-      input.setAttribute("aria-describedby", "ac-ref-msg");
+      input.setAttribute("aria-describedby", "ac-ref-msg"); input.setAttribute("aria-label", "Santé referral code");
       var msg = document.createElement("p");
       msg.id = "ac-ref-msg"; msg.className = "ac-ref-msg"; msg.setAttribute("role", "alert"); msg.hidden = true;
       var btns = document.createElement("div");
@@ -265,8 +263,8 @@
       var cancel = document.createElement("button");
       cancel.type = "button"; cancel.className = "pk-linkbtn"; cancel.textContent = "Cancel";
       btns.appendChild(save); btns.appendChild(cancel);
-      [label, input, msg, btns].forEach(function (n) { refForm.appendChild(n); });
-      refForm.hidden = false; refBtn.hidden = true; refVal.closest(".ac-row").hidden = true;
+      [input, msg, btns].forEach(function (n) { refForm.appendChild(n); });
+      refForm.hidden = false; refBtn.hidden = true; refVal.closest(".ac-ref-line").hidden = true;
       var note = function (text, bad) { msg.textContent = text; msg.hidden = !text; msg.className = "ac-ref-msg" + (bad ? " bad" : ""); if (bad) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid"); };
       input.addEventListener("input", function () {
         var found = refPreview(input.value);

@@ -167,7 +167,8 @@
   function ref(rid) { if (!db) build(); return { id: rid, label: labelOf(rid) }; }
   /* a value of one field as it is stored: ids become {id, label}; nested is true inside a repeatable row or the overrides map */
   function expandField(f, v, nested) {
-    if (!f || v === null || v === undefined) return v === undefined ? v : null;
+    if (v === null || v === undefined) return v === undefined ? v : null;
+    if (!f) return v;
     if (f.type === "relation" && Array.isArray(v)) return v.map(function (x) { return typeof x === "string" ? ref(x) : x; });
     if (f.type === "relationOne") return typeof v === "string" ? (v && nested ? ref(v) : (nested ? null : v)) : v;
     if (f.type === "media") return typeof v === "string" ? { id: v, name: labelOf(v) } : v;

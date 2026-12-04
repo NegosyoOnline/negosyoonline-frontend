@@ -33,7 +33,7 @@
     card.appendChild(head); card.appendChild(body); chips();
 
     function build() {
-      var dirty = false, saving = false, bar, msg = el("p", "field-err"), ok = el("p", "hint"), saveBtn = el("button", "no-btn no-btn-primary", "Save " + def.one);
+      var dirty = false, saving = false, bar, msg = el("p", "field-err pim-msg"), ok = el("p", "hint pim-ok"), saveBtn = el("button", "no-btn no-btn-primary", "Save " + def.one);
       msg.hidden = true; msg.setAttribute("role", "alert"); ok.hidden = true; ok.setAttribute("role", "status"); saveBtn.setAttribute("type", "button");
       var form = pim.libForm.make({ fields: def.fields, rec: link, onChange: function () { dirty = true; msg.hidden = true; if (pim.linkDirty) pim.linkDirty(true); } });
 

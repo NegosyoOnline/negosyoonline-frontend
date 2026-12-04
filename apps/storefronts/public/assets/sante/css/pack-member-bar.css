@@ -197,8 +197,8 @@ a.tr-card:hover { box-shadow: 0 10px 26px rgba(15,40,28,.14); transform: transla
 .tr-hero h1 { margin: 4px 0 10px; font-size: 26px; letter-spacing: -.01em; color: #fff; }
 .tr-hero-desc { margin: 0 0 14px; max-width: 62ch; color: #D3EBDD; line-height: 1.6; white-space: pre-line; }
 .tr-hero-prog { max-width: 62ch; margin: 0 0 16px; }
-.tr-hero .tr-bar { background: rgba(255,255,255,.2); }
-.tr-hero .tr-bar i { background: #E4C96A; }
+.tr-hero .tr-bar, .tr-plist-head .tr-bar { background: rgba(255,255,255,.2); }
+.tr-hero .tr-bar i, .tr-plist-head .tr-bar i { background: #E4C96A; }
 .tr-hero-meta { margin: 7px 0 0; font-size: 14px; color: #D3EBDD; }
 .tr-hero-meta b { color: #fff; }
 .tr-hero-tx p:last-child { margin-bottom: 0; }
@@ -226,7 +226,7 @@ a.tr-card:hover { box-shadow: 0 10px 26px rgba(15,40,28,.14); transform: transla
 
 /* Lesson rows (course page and lesson list) */
 .tr-ls { display: flex; align-items: center; gap: 12px; padding: 11px 18px 11px 20px; border-top: 1px solid #EDF1EE; text-decoration: none; color: inherit; }
-.tr-mod-b .tr-ls:first-child, .tr-plist > .tr-ls:first-child { border-top: 0; }
+.tr-mod-b .tr-ls:first-child, .tr-plist-head + .tr-ls { border-top: 0; }
 a.tr-ls:hover { background: #F2F7F4; }
 .tr-ic { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: #E8F2EE; color: #0F5238; }
 .tr-ic svg { width: 14px; height: 14px; }
@@ -255,6 +255,8 @@ a.tr-ls:hover { background: #F2F7F4; }
 .tr-btn-off { text-align: center; }
 .tr-done { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 10px; background: #DCEFE6; color: #0F5238; font-weight: 800; }
 .tr-plist { position: sticky; top: 76px; overflow: hidden; background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; box-shadow: 0 1px 2px rgba(15,40,28,.05), 0 4px 14px rgba(15,40,28,.06); }
+.tr-plist-head { padding: 16px; background: linear-gradient(135deg, #00502A, #007A3D); color: #fff; }
+.tr-plist-head h2 { margin: 3px 0 10px; font-size: 16px; color: #fff; text-wrap: balance; }
 .tr-plist-foot { display: flex; border-top: 1px solid #E2E8F0; }
 .tr-plist-foot a, .tr-plist-foot .tr-dis { flex: 1; padding: 12px; text-align: center; font-weight: 700; font-size: 14px; text-decoration: none; }
 .tr-plist-foot a { color: #007A3D; }
@@ -300,7 +302,7 @@ html[data-theme="dark"] .tr-eyebrow-gold { color: #E4C96A; }
 html[data-theme="dark"] .tr-card, html[data-theme="dark"] .tr-mod, html[data-theme="dark"] .tr-plist { background: #17201B; border-color: #2C3A33; box-shadow: none; }
 html[data-theme="dark"] a.tr-card:hover { box-shadow: 0 10px 26px rgba(0,0,0,.5); }
 html[data-theme="dark"] .tr-bar { background: #2C3A33; }
-html[data-theme="dark"] .tr-bcb, html[data-theme="dark"] .tr-hero { background: linear-gradient(135deg, #0B3B24, #145C3A); box-shadow: none; }
+html[data-theme="dark"] .tr-bcb, html[data-theme="dark"] .tr-hero, html[data-theme="dark"] .tr-plist-head { background: linear-gradient(135deg, #0B3B24, #145C3A); box-shadow: none; }
 html[data-theme="dark"] .tr-ring b { background: #0B3B24; }
 html[data-theme="dark"] .tr-crumb, html[data-theme="dark"] .tr-plist-foot a { color: #5FD39B; }
 html[data-theme="dark"] .tr-btn { background: #17201B; border-color: #3A4A42; color: #E6EDE9; }

@@ -256,6 +256,7 @@ export function lessonContent(l: Lesson): Markup {
       </section>
     </div>
     <aside class="tr-plist" aria-label="Lessons in this module">
+      <div class="tr-plist-head"><div class="tr-eyebrow">${l.course.title}</div><h2>${l.module.title}</h2>${progressBar(percent, "Module progress")}<p class="tr-hero-meta" id="tr-plist-done">${done} of ${total} lessons complete</p></div>
       ${l.lessons.map((x) => lessonRowMarkup(x, l.course.id, l.id))}
       <div class="tr-plist-foot">
         ${l.previous_module ? html`<a href="${lessonHref(l.previous_module.first_lesson_id, l.course.id)}">&larr; Prev Module${l.previous_module.module_number > 0 ? html` ${l.previous_module.module_number}` : ""}</a>` : html`<span class="tr-dis">&larr; Prev Module</span>`}

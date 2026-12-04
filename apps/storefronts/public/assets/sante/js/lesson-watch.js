@@ -70,6 +70,11 @@ ring.setAttribute("aria-label",done+" of "+total+" lessons complete");
 ring.style.setProperty("--p",String(pct));
 setText(ring.querySelector("b"),done+"/"+total);
 setText(document.getElementById("tr-hero-done"),done+(done===1?" lesson":" lessons")+" completed");
+setText(document.getElementById("tr-plist-done"),done+" of "+total+" lessons complete");
+var bar=document.querySelector(".tr-plist-head .tr-bar i");
+if(bar){bar.style.width=pct+"%";}
+var track=document.querySelector(".tr-plist-head .tr-bar");
+if(track){track.setAttribute("aria-valuenow",String(pct));}
 }
 }
 if(d.next_unlocked!==true){return;}

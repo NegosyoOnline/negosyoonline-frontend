@@ -129,34 +129,29 @@
   }
   /* The room for a reply: a text is 160 characters like the owner Inbox SMS reply (one plain SMS, no prefix); the other channels keep 900. */
   var SMS_MAX = 160, MSG_MAX = 900;
-  /* kind: "sms", "email" or "order". Focus is kept in the drawer, Esc, the arrow and the backdrop close it, focus goes back to the button that opened it. */
+  /* kind: "sms", "email" or "order". The three switches under the name (SMS, Email, Receipt) move between the views inside the open drawer; a switch is disabled when the person has
+     no mobile, no email or no order (PARTNER-UI-UPDATE-1-FIX-3 H5). Focus is kept in the drawer, Esc, the arrow and the backdrop close it, focus goes back to the button that opened it. */
+  var VIEWS = [["sms", "SMS", "sms", "No mobile number"], ["email", "Email", "mail", "No email address"], ["order", "Receipt", "order", "No order yet"]];
   function drawer(kind, r, opener) {
     closeDrawer(false);
     var host = root(); if (!host) return;
-    var sms = kind === "sms", order = kind === "order", MAXL = sms ? SMS_MAX : MSG_MAX, name = typeof r.name === "string" ? r.name.trim() : "";
-    var mobile = mobileText(r.mobile), email = emailText(r.email), to = sms ? mobile : email, siteName = S && S.siteName || "";
+    var name = typeof r.name === "string" ? r.name.trim() : "", mobile = mobileText(r.mobile), email = emailText(r.email), siteName = S && S.siteName || "";
+    var usable = { sms: !!mobile, email: !!email, order: r.kind === "order" };
     var back = h("div", "jr-dw-backdrop"), dw = h("aside", "jr-dw"), head = h("div", "jr-dw-head"), x = h("button", "jr-dw-x"), av = h("span", "jr-dw-av jr-pr-av-" + tone(name), initials(name));
-    var idn = h("span", "jr-dw-id"), nm = h("span", "jr-dw-name", name || NO_NAME), sub = h("span", "jr-dw-sub", order ? "Order " + (r.order_number || "") : to);
+    var idn = h("span", "jr-dw-id"), nm = h("span", "jr-dw-name", name || NO_NAME);
     dw.setAttribute("role", "dialog"); dw.setAttribute("aria-modal", "true"); dw.setAttribute("aria-labelledby", "jr-dw-name"); nm.setAttribute("id", "jr-dw-name");
     x.setAttribute("type", "button"); x.setAttribute("aria-label", "Close"); x.setAttribute("title", "Close"); add(x, icon("arrow")); av.setAttribute("aria-hidden", "true");
-    add(idn, nm, sub); add(head, x, av, idn);
-    var meta = h("div", "jr-dw-meta"), st = h("span", "chip chip-" + (PR_TONE[r.stage] || "neutral"), prStage(r.stage));
-    add(meta, h("span", "jr-dw-kind", order ? "Receipt" : sms ? "SMS" : "Email"), st, h("span", "jr-dw-src", prSource(r.source)));
-    var body = h("div", "jr-dw-body"), foot = null, ta = null, send = null, errBox = null, cnt = null, thread = { ref: "", key: null, busy: false };
-    if (order) {
-      var list = h("dl", "jr-facts"), pay = PAY[r.payment_status];
-      fact(list, "Order number", r.order_number || ""); fact(list, "Customer", name); fact(list, "Placed", stamp(r.placed_at));
-      if (pay) fact(list, "Payment", h("span", "chip chip-" + pay[0], pay[1]));
-      fact(list, "Amount", peso(r.price_centavos));
-      fact(list, "Registration", r.registration_status ? (REG[r.registration_status] || human(r.registration_status)) : "No registration yet");
-      add(body, list, add(h("div", "jr-dw-actions"), D.el("a", { "class": "no-btn no-btn-primary", href: orderLink(r.order_id) }, "View full order")));
-    } else {
-      foot = h("div", "jr-dw-foot"); errBox = h("p", "jr-dw-err"); errBox.hidden = true; cnt = h("span", "jr-dw-count", "0 / " + MAXL);
-      ta = D.el("textarea", { "class": "jr-dw-ta", rows: "3", maxlength: String(MAXL), placeholder: "Type your message...", "aria-label": "Your message" });
-      send = h("button", "no-btn no-btn-primary jr-dw-send", "Send"); send.setAttribute("type", "button"); send.disabled = true;
-      add(foot, ta, errBox, add(h("div", "jr-dw-frow"), cnt, send));
-      add(body, h("p", "jr-meta", "Loading…"));
-    }
+    add(idn, nm, h("span", "jr-dw-sub", mobile || "No mobile number"), email ? h("span", "jr-dw-sub", email) : null); add(head, x, av, idn);
+    var sw = h("div", "jr-dw-sws"), switches = {};
+    sw.setAttribute("role", "group"); sw.setAttribute("aria-label", "Switch between SMS, Email and Receipt");
+    VIEWS.forEach(function (v) {
+      var b = h("button", "jr-dw-sw"); b.setAttribute("type", "button"); b.setAttribute("data-view", v[0]); add(b, icon(v[2]), h("span", "", v[1]));
+      if (usable[v[0]]) b.addEventListener("click", function () { if (cur !== v[0]) openView(v[0]); });
+      else { b.disabled = true; b.setAttribute("aria-disabled", "true"); b.setAttribute("title", v[3]); }
+      switches[v[0]] = b; add(sw, b);
+    });
+    var body = h("div", "jr-dw-body"), foot = h("div", "jr-dw-foot"), cur = "", viewTok = 0;
+    function alive(vt) { return dwClose === close && vt === viewTok; }
     function close(returnFocus) {
       if (dwClose !== close) return;
       dwClose = null; document.removeEventListener("keydown", onKey); dw.classList.remove("is-open"); back.classList.remove("is-open"); document.body.style.overflow = "";
@@ -166,7 +161,7 @@
     function onKey(e) {
       if (e.key === "Escape") { e.preventDefault(); close(true); return; }
       if (e.key !== "Tab") return;
-      var items = Array.prototype.filter.call(dw.querySelectorAll("button, textarea, a"), function (n) { return !n.disabled; });
+      var items = Array.prototype.filter.call(dw.querySelectorAll("button, textarea, a"), function (n) { return !n.disabled && !n.hidden && n.getAttribute("aria-disabled") !== "true"; });
       if (!items.length) return;
       var first = items[0], last = items[items.length - 1], now = document.activeElement;
       if (e.shiftKey && (now === first || items.indexOf(now) < 0)) { e.preventDefault(); last.focus(); }
@@ -174,59 +169,84 @@
     }
     x.addEventListener("click", function () { close(true); });
     back.addEventListener("click", function () { close(true); });
-    add(dw, head, meta, body, foot); add(host, back, dw);
+    add(dw, head, sw, body, foot); add(host, back, dw);
     dwClose = close; document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
     setTimeout(function () { back.classList.add("is-open"); dw.classList.add("is-open"); }, 0);
-    if (order) { x.focus(); return; }
-    var mine = dwClose;
-    function fail(t) { errBox.textContent = t; errBox.hidden = !t; }
-    function sync() { var n = ta.value.length; cnt.textContent = n + " / " + MAXL; send.disabled = thread.busy || !ta.value.trim(); }
-    function href(msg) { return sms ? smsHref(to, msg) : mailHref(to, siteName, msg); }
-    ta.addEventListener("input", function () { fail(""); sync(); });
-    function readThread(ref, then) {
-      D.call("GET", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
-        if (dwClose !== mine || res.status === 401) return;
-        if (res.ok && res.data && typeof res.data === "object") { drawThread(body, res.data.messages); if (then) then(); }
-      });
-    }
-    /* Find this person's stored conversation: the list is asked for exactly this mobile (texts) or email (the other channels), so the server matches the contact and at most
-       the newest one is opened (CONTRACT partner-ui-fix1-be F6.7). No conversation: the thread stays empty and Send opens the owner's phone or mail app. */
-    function found(hit) {
-      if (dwClose !== mine) return;
-      if (!hit) { drawThread(body, []); return; }
-      thread.ref = hit.ref;
-      drawThread(body, hit.messages);
-    }
-    function look() {
-      var url = "/sites/" + S.site + "/inquiries/conversations/?channel=" + (sms ? "sms&contact_mobile=" + encodeURIComponent(intl(mobile)) : "nosms&contact_email=" + encodeURIComponent(email));
-      D.call("GET", url, null, true).then(function (res) {
-        if (dwClose !== mine || res.status === 401) return;
-        var items = (res.ok && res.data && Array.isArray(res.data.items) ? res.data.items : []).filter(function (i) { return i && typeof i.ref === "string"; });
-        if (!items.length) { found(null); return; }
-        D.call("GET", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(items[0].ref) + "/", null, true).then(function (t) {
-          if (dwClose !== mine) return;
-          found(t && t.ok && t.data && Array.isArray(t.data.messages) ? { ref: items[0].ref, messages: t.data.messages } : null);
+
+    /* One view of the drawer: the receipt (the order summary) or a message thread with its reply box. Switching builds the next view in place, so nothing closes. */
+    function openView(k) {
+      var vt = ++viewTok, first = cur === "";
+      cur = k; clear(body); clear(foot);
+      Object.keys(switches).forEach(function (key) { var on = key === k; switches[key].classList.toggle("is-on", on); switches[key].setAttribute("aria-pressed", String(on)); });
+      if (!first) say(labelOf(VIEWS.map(function (v) { return [v[0], v[1]]; }), k));
+      if (k === "order") {
+        foot.hidden = true;
+        var list = h("dl", "jr-facts"), pay = PAY[r.payment_status];
+        fact(list, "Order number", r.order_number || ""); fact(list, "Customer", name); fact(list, "Placed", stamp(r.placed_at));
+        if (pay) fact(list, "Payment", h("span", "chip chip-" + pay[0], pay[1]));
+        fact(list, "Amount", peso(r.price_centavos));
+        fact(list, "Registration", r.registration_status ? (REG[r.registration_status] || human(r.registration_status)) : "No registration yet");
+        add(body, list, add(h("div", "jr-dw-actions"), D.el("a", { "class": "no-btn no-btn-primary", href: orderLink(r.order_id) }, "View full order")));
+        if (first) x.focus();
+        return;
+      }
+      foot.hidden = false;
+      var sms = k === "sms", MAXL = sms ? SMS_MAX : MSG_MAX, to = sms ? mobile : email, thread = { ref: "", key: null, busy: false };
+      var errBox = h("p", "jr-dw-err"), cnt = h("span", "jr-dw-count", "0 / " + MAXL); errBox.hidden = true;
+      var ta = D.el("textarea", { "class": "jr-dw-ta", rows: "3", maxlength: String(MAXL), placeholder: "Type your message...", "aria-label": "Your message" });
+      var send = h("button", "no-btn no-btn-primary jr-dw-send", "Send"); send.setAttribute("type", "button"); send.disabled = true;
+      add(foot, ta, errBox, add(h("div", "jr-dw-frow"), cnt, send));
+      add(body, h("p", "jr-meta", "Loading…"));
+      function fail(t) { errBox.textContent = t; errBox.hidden = !t; }
+      function sync() { var n = ta.value.length; cnt.textContent = n + " / " + MAXL; send.disabled = thread.busy || !ta.value.trim(); }
+      function href(msg) { return sms ? smsHref(to, msg) : mailHref(to, siteName, msg); }
+      ta.addEventListener("input", function () { fail(""); sync(); });
+      function readThread(ref) {
+        D.call("GET", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
+          if (!alive(vt) || res.status === 401) return;
+          if (res.ok && res.data && typeof res.data === "object") drawThread(body, res.data.messages);
+        });
+      }
+      /* Find this person's stored conversation: the list is asked for exactly this mobile (texts) or email (the other channels), so the server matches the contact and at most
+         the newest one is opened (CONTRACT partner-ui-fix1-be F6.7). No conversation: the thread stays empty and Send opens the owner's phone or mail app. */
+      function found(hit) {
+        if (!alive(vt)) return;
+        if (!hit) { drawThread(body, []); return; }
+        thread.ref = hit.ref;
+        drawThread(body, hit.messages);
+      }
+      function look() {
+        var url = "/sites/" + S.site + "/inquiries/conversations/?channel=" + (sms ? "sms&contact_mobile=" + encodeURIComponent(intl(mobile)) : "nosms&contact_email=" + encodeURIComponent(email));
+        D.call("GET", url, null, true).then(function (res) {
+          if (!alive(vt) || res.status === 401) return;
+          var items = (res.ok && res.data && Array.isArray(res.data.items) ? res.data.items : []).filter(function (i) { return i && typeof i.ref === "string"; });
+          if (!items.length) { found(null); return; }
+          D.call("GET", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(items[0].ref) + "/", null, true).then(function (t) {
+            if (!alive(vt)) return;
+            found(t && t.ok && t.data && Array.isArray(t.data.messages) ? { ref: items[0].ref, messages: t.data.messages } : null);
+          });
+        });
+      }
+      if (!S || !S.site || (sms ? !/^(\+63|0)9\d{9}$/.test(mobile) : email.length < 2)) drawThread(body, []); else look();
+      send.addEventListener("click", function () {
+        var text = ta.value.trim(); if (!text || thread.busy) return;
+        if (!thread.ref) { /* no stored conversation: the owner's own app, prefilled (nothing is sent by us) */
+          window.location.href = href(text); setTimeout(function () { close(true); }, 0); return;
+        }
+        thread.busy = true; thread.key = thread.key || newKey(); sync(); fail("");
+        D.call("POST", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(thread.ref) + "/reply/", { text: text, idempotency_key: thread.key }, true).then(function (res) {
+          thread.busy = false;
+          if (!alive(vt) || res.status === 401) return;
+          if (!res.ok || (res.data && res.data.state === "failed")) {
+            if (res.status !== 0) thread.key = null; /* a lost answer keeps the key so nothing goes twice */
+            fail(msgOf(res, "") || (res.data && typeof res.data.message === "string" && res.data.message) || "The message could not be sent."); sync(); return;
+          }
+          thread.key = null; ta.value = ""; sync(); readThread(thread.ref); say("Message sent");
         });
       });
+      if (first) ta.focus();
     }
-    if (!S || !S.site || (sms ? !/^(\+63|0)9\d{9}$/.test(mobile) : email.length < 2)) drawThread(body, []); else look();
-    send.addEventListener("click", function () {
-      var text = ta.value.trim(); if (!text || thread.busy) return;
-      if (!thread.ref) { /* no stored conversation: the owner's own app, prefilled (nothing is sent by us) */
-        window.location.href = href(text); setTimeout(function () { close(true); }, 0); return;
-      }
-      thread.busy = true; thread.key = thread.key || newKey(); sync(); fail("");
-      D.call("POST", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(thread.ref) + "/reply/", { text: text, idempotency_key: thread.key }, true).then(function (res) {
-        thread.busy = false;
-        if (dwClose !== mine || res.status === 401) return;
-        if (!res.ok || (res.data && res.data.state === "failed")) {
-          if (res.status !== 0) thread.key = null; /* a lost answer keeps the key so nothing goes twice */
-          fail(msgOf(res, "") || (res.data && typeof res.data.message === "string" && res.data.message) || "The message could not be sent."); sync(); return;
-        }
-        thread.key = null; ta.value = ""; sync(); readThread(thread.ref); say("Message sent");
-      });
-    });
-    ta.focus();
+    openView(usable[kind] ? kind : usable.sms ? "sms" : usable.email ? "email" : "order");
   }
   function fact(list, label, value) {
     if (value === "" || value == null) return;
@@ -356,10 +376,9 @@
       ["jr-pr-c-when", h("span", "", stamp(r.last_activity))], ["jr-pr-c-act", acts]].forEach(function (x) { add(tr, add(h("td", x[0]), x[1])); });
     return tr;
   }
-  /* The video progress: a bar and the percent. A message has no video, so it shows a dash. */
+  /* The video progress: a bar and the percent, never blanked: a row with no video data (an order with no linked visit, a message) shows 0% (PARTNER-UI-UPDATE-1-FIX-3 H3). */
   function videoBar(v) {
-    if (typeof v !== "number" || !isFinite(v)) return h("span", "jr-pr-none", "–");
-    var pct = Math.max(0, Math.min(100, Math.floor(v))), w = h("span", "jr-pr-video"), track = h("span", "jr-pr-track"), fill = h("span", "jr-pr-fill");
+    var pct = Math.max(0, Math.min(100, typeof v === "number" && isFinite(v) ? Math.floor(v) : 0)), w = h("span", "jr-pr-video"), track = h("span", "jr-pr-track"), fill = h("span", "jr-pr-fill");
     fill.style.width = pct + "%"; add(track, fill);
     add(w, track, h("span", "jr-pr-pct", pct + "%"));
     return w;
@@ -379,8 +398,8 @@
       add(box, h("p", "jr-empty", all ? "No one matches this search or stage." : "No prospects yet.")); return;
     }
     var t = h("table", "jr-table jr-pr-table"), hd = h("thead"), tr = h("tr"), tbd = h("tbody");
-    ["Prospect", "Contact", "Video progress", "Stage", "Last activity", "ACTION"].forEach(function (x) {
-      var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th);
+    ["Prospect", "Contact", "Video progress", "Stage", "Last activity", "Action"].forEach(function (x, i) {
+      var th = h("th", i === 5 ? "jr-pr-th-act" : "", x); th.setAttribute("scope", "col"); add(tr, th);
     });
     rows.forEach(function (r) { add(tbd, prRow(r)); });
     add(t, add(hd, tr), tbd); add(box, add(h("div", "jr-scroll"), t));

@@ -106,50 +106,26 @@
    this adds the owner's parts: the action row, the chip counts, the icon buttons and the foot. Focus is light blue, never gold. */
 #view-contacts .ct-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .phq .ct-team { display: flex; flex-direction: column; gap: 0; min-width: 0; }
-.phq .ct-toolbar { align-items: center; flex-wrap: nowrap; }
-.phq .ct-toolbar .chipscroll { flex: 1 1 auto; margin: 0; }
-.phq .ct-toolbar .tbl-search { margin-left: 0; flex: 0 1 280px; }
-.phq .ct-chips .chip { display: inline-flex; align-items: center; gap: 7px; }
-.phq .ct-chip-n { font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: var(--tint); color: var(--g); }
-.phq .ct-chips .chip.on .ct-chip-n { background: rgba(255,255,255,.22); color: #fff; }
-.phq .ct-rule { flex: 0 0 1px; align-self: stretch; margin: 5px 3px; background: var(--line); }
+/* FIX-3 H6: My Team wears the Prospects card (pack-store-prospects.css: .jr-pr-chips, .jr-pr-table, .jr-pr-foot, .jr-act). This adds the owner's parts only. */
+.sms-app .jr-root .ct-chips .ct-chip-n { margin-left: 8px; font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); }
+.sms-app .jr-root .ct-chips .jr-pr-chip.is-on .ct-chip-n { background: rgba(255,255,255,.22); color: #fff; }
 .phq .ct-acts { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 12px; }
 .phq .ct-acts-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .phq .ct-acts .no-btn { min-height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; font-size: 14px; }
 .phq .ct-acts .no-btn[hidden] { display: none; }
-.phq .ct-results { min-width: 0; }
-.phq .ct-tbl { min-width: 680px; }
-.phq .ct-tbl .who-n.is-none { color: var(--mut); font-style: italic; font-weight: 500; }
-.phq .ct-tbl .who-s { white-space: nowrap; }
-.phq .ct-th-act { width: 1%; }
-.phq .ct-td-act { text-align: right; white-space: nowrap; }
-.phq .act-btns { display: inline-flex; gap: 6px; }
-.phq .act { appearance: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--g); cursor: pointer; }
-.phq .act:hover { background: var(--tint); border-color: var(--g2); }
-.phq .act.ct-danger { color: #B3261E; }
-.phq .act.ct-danger:hover { background: #FDECEA; border-color: #B3261E; }
-.phq .act:focus-visible { outline: 2px solid #6C8CFF; outline-offset: 2px; }
-.phq .ct-chip { display: inline-flex; align-items: center; min-height: 22px; padding: 1px 9px; border-radius: 999px; background: var(--ice); border: 1px solid var(--line); color: var(--mut); font-size: 12.5px; font-weight: 700; }
-.phq .ct-empty { margin-top: 4px; }
-.phq .ct-foot { padding-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--mut); }
-.phq .ct-foot-r { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.phq .ct-foot .no-btn { min-height: 36px; }
+.sms-app .jr-root .ct-results { min-width: 0; }
+.sms-app .jr-root .ct-tbl thead th.ct-th-act, .sms-app .jr-root .ct-tbl td.jr-pr-c-act { width: 116px; }
+.sms-app .jr-root .ct-tbl .jr-pr-sub { white-space: nowrap; }
+.sms-app .jr-root .ct-chips-row { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.sms-app .jr-root .ct-chip { min-height: 24px; font-size: 13px; }
+.sms-app .jr-root .jr-act.ct-danger { color: var(--err-h, #B3261E); }
+.sms-app .jr-root .ct-foot-l { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sms-app .jr-root .ct-saved { color: var(--meta); }
 .phq .ct-back-bar { margin: 0 0 14px; }
-.phq .b-lead, .phq .b-member, .phq .b-setup { max-width: 100%; }
-html[data-theme="dark"] .phq .act { background: #17201B; border-color: #2C3A33; color: #CFE9D8; }
-html[data-theme="dark"] .phq .act:hover { background: #22302A; }
-html[data-theme="dark"] .phq .act.ct-danger { color: #F2A29C; }
-html[data-theme="dark"] .phq .act.ct-danger:hover { background: #3A1E1C; }
-html[data-theme="dark"] .phq .ct-chip-n { background: #22302A; color: #CFE9D8; }
-html[data-theme="dark"] .phq .ct-chips .chip.on .ct-chip-n { background: rgba(255,255,255,.2); color: #fff; }
-@media (max-width: 899px) { .phq .ct-toolbar { flex-wrap: wrap; } .phq .ct-toolbar .chipscroll { flex: 1 1 100%; } .phq .ct-toolbar .tbl-search { flex: 1 1 100%; } }
 @media (max-width: 640px) {
-  .phq .ct-tbl { min-width: 0; }
-  .phq .ct-tbl tr[data-phq-row] td.ct-none, .phq .ct-tbl tr[data-phq-row] td.ct-ok { display: none; }
-  .phq .ct-tbl tr[data-phq-row] td.ct-td-act { justify-content: flex-end; }
+  .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-none, .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-ok { display: none; }
+  .sms-app .jr-root .ct-tbl td.jr-pr-c-act { width: auto; }
   .phq .ct-acts .no-btn { min-height: 44px; flex: 1 1 auto; justify-content: center; }
   .phq .ct-acts-group { width: 100%; }
   .phq .ct-acts-main { justify-content: stretch; }
-  .phq .act { width: 44px; height: 44px; }
-  .phq .ct-chips .chip { min-height: 44px; }
 }

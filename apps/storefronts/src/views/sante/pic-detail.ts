@@ -15,9 +15,9 @@ export const PRODUCTS_PATH = "/dashboard/products/";
 export const PIC_SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 export const ORDER_LABEL = "Order on Santé Official Website";
 export const ORDER_NOTE_ON = "Orders are processed through the official Santé website.";
-/** Where a member adds their own Santé referral code (target confirmed by the SANTE Supervisor). */
-export const REF_SETTINGS_PATH = "/dashboard/partnership/#settings";
-export const REF_HINT = "Add your Santé referral code in Settings";
+/** Where a member adds their own Santé referral code: the Account settings page, card id "sante-ref" (ruling SANTE-REF-IN-ACCOUNT-SETTINGS, confirmed by the SANTE Supervisor). */
+export const REF_SETTINGS_PATH = "/dashboard/account/#sante-ref";
+export const REF_HINT = "Add your Santé referral code in Account settings";
 export const ORDER_NOTE_OFF = "Ordering link coming soon. Orders are processed through the official Santé website.";
 export const SAMPLE_BADGE = "Development sample: not verified";
 export const HEALTH_INTRO = "Explore the nutritional properties of this product and its relevance to different areas of health and wellness.";

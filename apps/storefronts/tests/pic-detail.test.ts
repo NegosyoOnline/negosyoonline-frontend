@@ -602,7 +602,7 @@ test("FE-4: extra videos make a More videos list under the overview; one video m
 
 test("FE-4: the referral hint shows only when the order is enabled and ref_applied is not true (a missing key counts as false)", async () => {
   const url = "https://partner.mysante.com/p/storefront-sphn01005?country=PH";
-  const hint = new RegExp(`<p class="pic-order-hint"><a href="${REF_SETTINGS_PATH.replace(/[#/]/g, "\\$&")}">Add your Santé referral code in Settings</a></p>`);
+  const hint = new RegExp(`<p class="pic-order-hint"><a href="${REF_SETTINGS_PATH.replace(/[#/]/g, "\\$&")}">Add your Santé referral code in Account settings</a></p>`);
   assert.match(await pageOf({ order: { url, enabled: true, note: "" } }), hint); // key missing
   assert.match(await pageOf({ order: { url, enabled: true, note: "", ref_applied: false } }), hint);
   assert.doesNotMatch(await pageOf({ order: { url, enabled: true, note: "", ref_applied: true } }), /pic-order-hint|referral code/);

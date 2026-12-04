@@ -584,7 +584,7 @@ test("only the placing buyer opens the done page; anyone else goes back to the s
   assert.match(page, /Status: Payment under review/);
   assert.match(page, /We received your payment proof\. The store will review it\./);
   assert.match(page, /Landmark: Near/);
-  assert.match(page, /Track Your Order/);
+  assert.doesNotMatch(page, /Track Your Order/);
 });
 
 /* ---- parity with TWCinc (z8uq9mek5v) --------------------------------------------------------------------------------- */

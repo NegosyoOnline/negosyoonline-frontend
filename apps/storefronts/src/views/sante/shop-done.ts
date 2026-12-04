@@ -1,6 +1,6 @@
 /* The order-done page: TWCinc's store_done.html, _store_order_steps.html, _store_order_thanks.html and _store_order_card.html.
    The tracker with every step checked, then the thanks card (order number, "Status: Payment under review", "We received your payment
-   proof. The store will review it.", Track Your Order) beside the Order Summary. Only the placing buyer opens it (the `no_order`
+   proof. The store will review it.") beside the Order Summary. Only the placing buyer opens it (the `no_order`
    cookie holds the key Django checks), and there is no guest lookup, as in TWCinc. Django's buyer view carries the receiver's
    name, phone, email and delivery address; the phone and email rows show when it sends them (an older backend does not, and the
    page then shows the name and address only). Each line shows its photo and "xN - unit price" when the view sends them, the
@@ -43,9 +43,6 @@ export function doneContent(o: BuyerOrder, notice: ReviewNotice | null = null): 
         </div>
         <p class="sf-order-note">${PROOF_RECEIVED}</p>
 
-        <div class="sf-order-hero-foot">
-          <a href="/dashboard/sign-in/" class="btn-cart sf-order-cta sf-order-cta-wide">Track Your Order</a>
-        </div>
         <div class="sf-block sf-address-summary sf-order-shipto">
           <div class="sf-address-summary-title">Shipping Address</div>
           <div class="sf-address-summary-row"><span class="sf-address-summary-icon" aria-hidden="true">&#128100;</span><strong>${o.receiver_name}</strong></div>

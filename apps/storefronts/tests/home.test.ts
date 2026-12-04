@@ -50,7 +50,7 @@ test("the approved links to pages of later slices are kept as they are", () => {
   assert.equal(count('href="/products/"'), 10); // 9 on the page (the footer's four categories now carry ?category=) and one in the empty basket
   assert.equal(count('href="/cart/"'), 1);
   assert.equal(count('href="/checkout/"'), 1);
-  assert.equal(count('href="/dashboard/sign-in/"'), 3); // Track Order twice, Login once
+  assert.equal(count('href="/dashboard/sign-in/"'), 1); // Login only: no Track Order link
   assert.equal(count('next=orders'), 0);
   assert.equal(count('href="/funnel/membership-pack/landing-page/"'), 0); // the footer no longer links the Membership Package
 });

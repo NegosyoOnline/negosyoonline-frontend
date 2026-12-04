@@ -17,7 +17,8 @@
        window.NOPim.openMedia(done, current) to replace the dialog; the default only picks from the library.
    kit.statusChip(status) -> span.chip ; kit.editorialBar({kind, onTransition}) -> {el, slot, render(record), busy(bool)}
        The editorial bar: the status chip, who and when, and one button per allowed next status. bar.slot is an empty element for
-       PIM-C's own actions (preview, review notes); the staff app adds no reviewer role: any staff user may move a record on.
+       PIM-C's own actions (a pointer to the review queue while pending); the staff app adds no reviewer role: any staff user may move a record on.
+       Archive asks for confirmation first, and "Draft differs from the published copy" is shown when NOPim.api.differs(record) says so.
    kit.tabs({tabs: [{id, label}], onSelect, name}) -> {list, select(id), current(), panelId(id), tabId(id)}
        Accessible tabs (roving tabindex, Left / Right / Home / End). The caller makes the panels with role="tabpanel" and panelId(id).
    kit.dialog({title, build(body, foot, d), onClose}) -> {close, body, foot}    A modal with a focus trap; Escape and X close it.
@@ -74,13 +75,26 @@
     return el("span", "chip " + (api.STATUS_CHIP[status] || "chip-neutral"), api.STATUS_WORDS[status] || "");
   }
   var ACTION_WORDS = { pending_review: "Submit for review", approved: "Approve", published: "Publish", archived: "Archive", draft: "Back to draft" };
+  /* Archive takes a record off the member pages and cannot go back, so it asks first. */
+  function confirmArchive(go) {
+    dialog({ title: "Archive this record?", build: function (body, foot, d) {
+      body.appendChild(el("p", "dash-copy", "Archiving takes it off the member pages. An archived record cannot be moved on again."));
+      var keep = btn("Keep it", ""), yes = el("button", "no-btn no-btn-primary pim-mini", "Archive");
+      yes.setAttribute("type", "button");
+      keep.addEventListener("click", function () { d.close(true); });
+      yes.addEventListener("click", function () { d.close(false); go(); });
+      foot.appendChild(keep); foot.appendChild(yes);
+    } });
+  }
   function editorialBar(o) {
     var api = pim.api, root = el("section", "pim-bar dash-card"), top = el("div", "pim-bar-top"), chipBox = el("span", "pim-bar-chip"), meta = el("p", "small pim-bar-meta"),
       actions = el("div", "pim-bar-actions"), slot = el("div", "pim-bar-slot"), err = el("p", "field-err"), working = false, last = null;
     root.setAttribute("aria-label", "Editorial status");
     err.hidden = true; err.setAttribute("role", "alert");
     top.appendChild(chipBox); top.appendChild(actions); top.appendChild(slot);
-    root.appendChild(top); root.appendChild(meta); root.appendChild(err);
+    var differs = el("p", "small pim-bar-differs");
+    differs.hidden = true; differs.setAttribute("role", "status");
+    root.appendChild(top); root.appendChild(meta); root.appendChild(differs); root.appendChild(err);
     function line(word, at, by) { return at ? word + " " + F.dayOf(at) + (by ? " by " + by : "") : ""; }
     function render(rec) {
       last = rec;
@@ -88,11 +102,22 @@
       chipBox.textContent = ""; chipBox.appendChild(statusChip(rec && rec.status));
       parts = [line("Created", m.created_at, m.created_by), line("Updated", m.updated_at, m.updated_by), line("Last reviewed", m.reviewed_at, m.reviewed_by), line("Published", m.published_at, m.published_by)].filter(Boolean);
       meta.textContent = parts.join(" · ");
+      /* PIM-C: say when the draft is not what members see; the one test is NOPim.api.differs */
+      differs.textContent = api.differs(rec) ? "Draft differs from the published copy" : ""; differs.hidden = !differs.textContent;
+      /* the slot holds PIM-C's own actions: a pointer back to the review queue while the record waits there */
+      slot.textContent = "";
+      if (rec && rec.status === "pending_review") {
+        var q = el("a", "no-btn no-btn-ghost pim-mini", "Review queue");
+        q.setAttribute("href", "/products/review/"); slot.appendChild(q);
+      }
       actions.textContent = "";
       ((rec && api.NEXT[rec.status]) || []).forEach(function (to) {
         var b = el("button", "no-btn " + (to === "draft" || to === "archived" ? "no-btn-ghost" : "no-btn-primary") + " pim-mini", ACTION_WORDS[to]);
         b.setAttribute("type", "button"); b.disabled = working;
-        b.addEventListener("click", function () { if (!working && o.onTransition) o.onTransition(to); });
+        b.addEventListener("click", function () {
+          if (working || !o.onTransition) return;
+          if (to === "archived") confirmArchive(function () { o.onTransition(to); }); else o.onTransition(to);
+        });
         actions.appendChild(b);
       });
       err.hidden = true;

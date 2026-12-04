@@ -35,7 +35,7 @@
     function build() {
       var dirty = false, saving = false, bar, msg = el("p", "field-err pim-msg"), ok = el("p", "hint pim-ok"), saveBtn = el("button", "no-btn no-btn-primary", "Save " + def.one);
       msg.hidden = true; msg.setAttribute("role", "alert"); ok.hidden = true; ok.setAttribute("role", "status"); saveBtn.setAttribute("type", "button");
-      var form = pim.libForm.make({ fields: def.fields, rec: link, onChange: function () { dirty = true; msg.hidden = true; if (pim.linkDirty) pim.linkDirty(true); } });
+      var form = pim.libForm.make({ fields: def.fields, rec: link, onChange: function () { dirty = true; msg.hidden = true; if (pim.linkDirty) pim.linkDirty(def.key + ":" + link.id, true); } });
 
       if (def.key === "productResearch") studySummary(body, link[def.ref]);
       bar = kit.editorialBar({ onTransition: function (to) {
@@ -65,7 +65,7 @@
             var mapped = form.errors(res.fields);
             msg.textContent = res.message || (mapped ? "Check the highlighted fields." : "That could not be saved. Try again."); msg.hidden = false; return;
           }
-          dirty = false; if (pim.linkDirty) pim.linkDirty(false);
+          dirty = false; if (pim.linkDirty) pim.linkDirty(def.key + ":" + link.id, false);
           Object.keys(res.data).forEach(function (k) { link[k] = res.data[k]; });
           form.set(link); bar.render(link); chips(); ok.textContent = "Saved."; ok.hidden = false; kit.announce("Saved");
           if (onChange) onChange();
@@ -168,7 +168,12 @@
     edit: function (ctx, hash) {
       var p = parse(hash), mount = ctx.mount;
       if (!p) { links.list(ctx); return; }
-      pim.linkDirty = ctx.onDirty;
+      /* The page is "unsaved" while ANY link is: the set holds the links with unsaved changes, so saving one never clears another's flag. */
+      var unsaved = {};
+      pim.linkDirty = function (linkId, on) {
+        if (on) unsaved[linkId] = true; else delete unsaved[linkId];
+        ctx.onDirty(Object.keys(unsaved).length > 0);
+      };
       mount.appendChild(el("p", "dash-copy", "Loading…"));
       function go() {
         api.get(p.scope, p.id).then(function (res) {

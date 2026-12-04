@@ -62,7 +62,7 @@ test("the research editor puts the evidence scope first with the plain note, and
   assert.ok(cards[0].classList.contains("pim-scope"));
   assert.match(one(s.mount, "pim-scope-note").textContent, /not clinical proof for the finished product/);
   assert.equal(klass(s.mount, "chip")[0].textContent, "Published");
-  assert.deepEqual(plain(klass(s.mount, "no-btn").filter((b) => ["Archive", "Back to draft"].includes(b.textContent)).map((b) => b.textContent)), ["Archive", "Back to draft"]);
+  assert.deepEqual(plain(klass(s.mount, "no-btn").filter((b) => ["Archive", "Back to draft"].includes(b.textContent)).map((b) => b.textContent)), ["Archive"]);
 });
 
 test("a library editor validates required fields and https addresses, then creates the record as a draft with ids", async () => {
@@ -95,12 +95,12 @@ test("the distributor editor shows only the fields of the chosen kind", async ()
 
 test("saving an existing record sends only its own fields, with ids for relationships, and the status chip follows the bar", async () => {
   const p = pimOpen();
-  const s = screen(p, "lib_topics", "edit", "top_2");
+  const s = screen(p, "lib_topics", "edit", "top_3");
   await settle();
-  assert.match(one(s.mount, "pim-title").textContent, /Digestive wellness/);
+  assert.match(one(s.mount, "pim-title").textContent, /Healthy lifestyle/);
   button(s.mount, "Submit for review").click();
   await settle();
-  assert.equal((await p.pim.api.rec.get("topics", "top_2")).data.status, "pending_review");
+  assert.equal((await p.pim.api.rec.get("topics", "top_3")).data.status, "pending_review");
   button(s.mount, "Save changes").click();
   await settle();
   assert.equal(klass(s.mount, "pim-ok").filter((n) => !n.hidden)[0].textContent, "Saved.");

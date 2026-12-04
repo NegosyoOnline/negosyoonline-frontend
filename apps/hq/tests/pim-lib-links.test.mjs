@@ -19,7 +19,7 @@ test("a family's page shows its topic link and its research link, each as a card
   const cards = klass(m, "pim-link");
   assert.equal(cards.length, 2);
   assert.match(cards[0].textContent, /Everyday nutrition/);
-  assert.equal(klass(cards[0], "chip")[0].textContent, "Draft");
+  assert.equal(klass(cards[0], "chip")[0].textContent, "Pending review");
   assert.match(klass(cards[0], "chip")[1].textContent, /Ingredient/);
   assert.match(cards[1].textContent, /Sample study on a plant ingredient/);
 });
@@ -60,7 +60,7 @@ test("Add topic picks from the library and creates only a link: no topic is crea
   assert.equal((await p.pim.api.list("topics", {})).data.rows.length, before);
 });
 
-test("saving a link sends its own fields and the draft stays a draft; Save is refused until the relevance is written", async () => {
+test("saving a link sends its own fields and the status is not changed by a save; Save is refused until the relevance is written", async () => {
   const p = pimOpen();
   const m = await links(p, "family:fam_1");
   const card = klass(m, "pim-link")[0];
@@ -68,7 +68,7 @@ test("saving a link sends its own fields and the draft stays a draft; Save is re
   button(card, "Save topic link").click();
   await settle();
   assert.equal(klass(card, "pim-ok").filter((n) => !n.hidden).length, 1);
-  assert.equal((await p.pim.api.rec.get("productTopics", "pt_1")).data.status, "draft");
+  assert.equal((await p.pim.api.rec.get("productTopics", "pt_1")).data.status, "pending_review");
 });
 
 test("bulk assigning topics and references to families creates draft links, and none twice", async () => {

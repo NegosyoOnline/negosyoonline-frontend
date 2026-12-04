@@ -26,6 +26,12 @@
     "precautions", "quality", "certification_ids", "research_summary", "research_links", "faq_ids", "distributor_item_ids", "marketing_resource_ids", "customer_questions",
     "talking_points", "related_ids"];
 
+  /* contract S: back to draft only from pending_review and approved; publish only from approved; archived is the end */
+  var MOVES = { draft: ["pending_review"], pending_review: ["approved", "draft"], approved: ["published", "draft"], published: ["archived"], archived: [] };
+  var clock = 0;
+  /* a later time on every change, so "draft differs from the published copy" can be seen */
+  function tick() { clock += 1; return new Date(Date.parse(NOW) + clock * 60000).toISOString(); }
+
   var db = null;
   function build() {
     db = {
@@ -71,12 +77,12 @@
       videos: [], overview: [{ type: "p", text: "DEV SAMPLE overview paragraph. Placeholder text, not verified product information." }, { type: "list", items: ["Sample point one", "Sample point two"] }],
       highlights: [{ text: "Sample highlight one" + SAMPLE, icon: "leaf", enabled: true }, { text: "Sample highlight two" + SAMPLE, icon: "sparkle", enabled: true }], supporting_image: null, featured_video: "",
       quick_facts: [{ label: "Form", value: "Powder sachet", icon: "cup", enabled: true }, { label: "Sample fact", value: "DEV SAMPLE", icon: "info", enabled: true }],
-      health_intro: "DEV SAMPLE introduction.", benefits: [], topic_links: [{ topic: { id: "top_1", label: "Everyday nutrition" + SAMPLE }, summary: "DEV SAMPLE product-specific summary. Not reviewed.", talking_points: "", featured: true, enabled: true }],
+      health_intro: "DEV SAMPLE introduction.", benefits: [{ title: "Sample benefit one" + SAMPLE, text: "DEV SAMPLE placeholder wording. Not a claim.", enabled: true }], topic_links: [{ topic: { id: "top_1", label: "Everyday nutrition" + SAMPLE }, summary: "DEV SAMPLE product-specific summary. Not reviewed.", talking_points: "", featured: true, enabled: true }],
       ingredient_ids: [{ id: "ing_1", label: "Barley grass powder" + SAMPLE }, { id: "ing_2", label: "Stevia leaf extract" + SAMPLE }], full_list: "DEV SAMPLE ingredient list.",
       nutrition_serving: "1 sachet (3 g)", nutrition_servings: "", nutrition_rows: [{ label: "Sample nutrient", amount: "0", unit: "g", dv: "", enabled: true }], dietary: [],
       usage_steps: [{ title: "Mix", text: "DEV SAMPLE: stir one sachet into a glass of water.", enabled: true }], usage_recommended: "", usage_storage: "DEV SAMPLE: keep in a cool, dry place.",
       precautions: [{ text: "DEV SAMPLE precaution text.", enabled: true }], quality: [{ type: "p", text: "DEV SAMPLE quality statement." }], certification_ids: [], research_summary: "",
-      research_links: [], faq_ids: [{ id: "faq_1", label: "How do I prepare a sachet?" + SAMPLE }], distributor_item_ids: [], marketing_resource_ids: [], customer_questions: [], talking_points: [], related_ids: [] });
+      research_links: [], faq_ids: [{ id: "faq_1", label: "How do I prepare a sachet?" + SAMPLE }], distributor_item_ids: [{ id: "dis_1", label: "Sample customer Q&A" + SAMPLE }, { id: "dis_2", label: "Sample presentation guide" + SAMPLE }], marketing_resource_ids: [], customer_questions: [], talking_points: [], related_ids: [] });
     var herbal = Object.assign({ id: "fam_2", name: "Sample herbal capsule" + SAMPLE, slug: "sample-herbal-capsule", category_id: "cat_2", status: "draft", meta: meta() }, empty());
     herbal.tagline = "DEV SAMPLE sparse product"; herbal.short_description = "DEV SAMPLE: a product with few sections, to see nothing empty is drawn.";
     db.families = [barley, herbal];
@@ -92,8 +98,27 @@
       precautions: [{ text: "DEV SAMPLE precaution.", enabled: true }], featured: true, sort_order: 1, status: "draft", meta: meta() })];
     db.productResearch = [{ id: "pr_1", family_id: "fam_1", research: ref("res_1"), interpretation: "DEV SAMPLE interpretation for this product. Not reviewed.", evidence_scope: "ingredient", limitations: "DEV SAMPLE limitation.",
       featured: false, sort_order: 1, status: "draft", meta: meta() }];
+    seedReview();
     db.variants[1].overrides = { nutrition_serving: "1 sachet (3 g), 30-pack label", usage_storage: { "$hidden": true } };
     db.variants[2].overrides = { nutrition_rows: [{ label: "Sample canister nutrient", amount: "1", unit: "g", dv: "", enabled: true }] };
+  }
+  /* DEV SAMPLE editorial states: published rows get who and when; some rows wait in the review queue; one published product has an edit not yet published. */
+  function seedReview() {
+    var PUB = "2026-12-03T10:00:00+08:00", REV = "2026-12-03T09:30:00+08:00";
+    ["categories", "ingredients", "topics", "research", "faqs", "distributor", "marketing", "certifications", "productTopics", "productResearch", "families", "variants"].forEach(function (k) {
+      db[k].forEach(function (r) {
+        if (r.status !== "published") return;
+        r.meta = r.meta || meta();
+        r.meta.reviewed_at = REV; r.meta.reviewed_by = "sample.staff"; r.meta.published_at = PUB; r.meta.published_by = "sample.staff"; r.meta.updated_at = PUB;
+      });
+    });
+    [["ingredients", "ing_2"], ["topics", "top_2"], ["research", "res_2"], ["faqs", "faq_2"], ["distributor", "dis_1"], ["distributor", "dis_3"], ["marketing", "mkt_2"],
+      ["certifications", "crt_2"], ["productTopics", "pt_1"], ["productResearch", "pr_1"], ["variants", "var_3"]].forEach(function (x) {
+      var r = find(db[x[0]], x[1]); if (r) r.status = "pending_review";
+    });
+    /* a published product edited after it was published */
+    db.variants[0].meta.updated_at = "2026-12-04T08:00:00+08:00";
+    db.variants[0].order_url = "https://" + window.NOPim.api.ORDER_HOST + "/p/storefront-smp-010?country=PH";
   }
   function empty() {
     var out = {};
@@ -125,6 +150,53 @@
     out.category_name = (catOf(fam.category_id) || {}).name || "";
     return out;
   }
+  /* GET variants/{id}/preview/: the member detail shape (contract section 2) built from the CURRENT DRAFT, resolved through the family. DEV SAMPLE only.
+     A section with nothing in it is null or [], as the member API sends it. */
+  function previewOf(v) {
+    var r = resolved(v), fam = famOf(v.family_id) || {}, cat = catOf(fam.category_id) || {};
+    function val(k) { return r.fields[k] ? r.fields[k].value : undefined; }
+    function on(list) { return (Array.isArray(list) ? list : []).filter(function (x) { return x.enabled !== false; }); }
+    function slugOf(x) { return String(x.slug || x.id); }
+    function lab(x) { return x && x.label ? x.label : ""; }
+    var steps = on(val("usage_steps")).map(function (s, i) { return { n: i + 1, title: s.title, text: s.text, image: null }; });
+    var topics = db.productTopics.filter(function (t) { return t.family_id === v.family_id; }).map(function (t) {
+      var top = find(db.topics, t.topic.id) || {};
+      return { slug: slugOf(top), name: lab(t.topic), icon: top.icon || "leaf", summary: t.relevance || "", reviewed: t.status === "published" };
+    });
+    var cards = (val("ingredient_ids") || []).map(function (ri) {
+      var ing = find(db.ingredients, ri.id) || {};
+      return { slug: slugOf(ing), name: lab(ri), image: null, short: ing.short_description || "", detail_blocks: [], role: ing.role || "", precautions: [] };
+    });
+    var rows = on(val("nutrition_rows"));
+    var tiles = [], dist = (val("distributor_item_ids") || []).map(function (d) { return find(db.distributor, d.id) || {}; });
+    dist.forEach(function (d) { if (d.kind && tiles.indexOf(d.kind) < 0) tiles.push(d.kind); });
+    var related = (v.related_ids && v.related_ids.length ? v.related_ids.map(function (x) { return find(db.variants, x.id || x); }) : db.variants.filter(function (o) { return o.family_id === v.family_id && o.id !== v.id; })).filter(Boolean);
+    var url = v.order_url || "https://" + window.NOPim.api.ORDER_HOST + "/?country=PH";
+    var about = val("overview");
+    return {
+      slug: v.slug, name: v.name, variant_label: v.variant_label, packaging: v.packaging, tagline: val("tagline") || "", short_description: val("short_description") || "", is_sample: true,
+      category: { slug: slugOf(cat), name: cat.name || "" },
+      gallery: (v.gallery && v.gallery.length ? v.gallery : (v.primary_image ? [v.primary_image] : [])).map(function (g) { return { url: null, alt: g.name || "DEV SAMPLE photo", kind: "image" }; }).concat(v.id === "var_1" ? [{ url: null, alt: "DEV SAMPLE canister photo", kind: "image" }, { url: null, alt: "DEV SAMPLE box photo", kind: "image" }] : []),
+      highlights: on(val("highlights")).map(function (h) { return h.text; }).slice(0, 5),
+      quick_facts: on(val("quick_facts")).map(function (q) { return { label: q.label, value: q.value, icon: q.icon || "info" }; }),
+      order: { url: url, enabled: true, note: "Orders are processed through the official Santé website." },
+      about: about && about.length ? { blocks: clone(about), image: null } : null,
+      health: topics.length || val("health_intro") || on(val("benefits")).length ? { intro: val("health_intro") || "", topics: topics, benefits: on(val("benefits")).map(function (b) { return { title: b.title, text: b.text }; }) } : null,
+      ingredients: cards.length || val("full_list") ? { cards: cards, full_list: val("full_list") || "", nutrition: rows.length ? { serving_size: val("nutrition_serving") || "", servings: val("nutrition_servings") || v.servings || "", rows: clone(rows), label_image: null } : null, dietary: val("dietary") || [] } : null,
+      usage: steps.length || val("usage_recommended") || val("usage_storage") || on(val("precautions")).length ? { steps: steps, recommended: val("usage_recommended") || "", storage: val("usage_storage") || "", precautions: on(val("precautions")).map(function (p) { return p.text; }) } : null,
+      quality: (val("quality") || []).length ? { blocks: clone(val("quality")), certifications: [] } : null,
+      research: db.productResearch.some(function (x) { return x.family_id === v.family_id; }) ? { summary: val("research_summary") || "", count: 1, publications: db.productResearch.filter(function (x) { return x.family_id === v.family_id; }).map(function (x) {
+        var st = find(db.research, x.research.id) || {};
+        return { slug: slugOf(st), title: st.title || lab(x.research), journal: st.journal || "", year: String(st.published_on || "").slice(0, 4), summary: st.summary || "", evidence_scope: x.evidence_scope || st.evidence_scope || "",
+          product_relevance: x.interpretation ? { interpretation: [{ type: "p", text: x.interpretation }], evidence_scope: x.evidence_scope || "", limitations: x.limitations || "" } : null };
+      }) } : null,
+      faqs: (val("faq_ids") || []).map(function (f) { var q = find(db.faqs, f.id) || {}; return { q: q.question || lab(f), a_blocks: clone(q.answer || []), category: q.category || "general" }; }),
+      distributor: tiles.length ? { tiles: tiles.map(function (t) { return { qa: "qa", guide: "guide", claims: "claims" }[t] || t; }) } : null,
+      downloads: [],
+      related: related.map(function (o) { return { slug: o.slug, name: o.name, variant_label: o.variant_label, packaging: o.packaging, image: null }; }),
+      store_articles: []
+    };
+  }
   function row(kind, x) {
     if (kind === "categories") return { id: x.id, name: x.name, slug: x.slug, icon: x.icon, order: x.order, family_count: db.families.filter(function (f) { return f.category_id === x.id; }).length };
     if (kind === "families") return { id: x.id, name: x.name, slug: x.slug, category_id: x.category_id, category_name: (catOf(x.category_id) || {}).name || "", status: x.status,
@@ -155,7 +227,7 @@
     }
     return Object.keys(fields).length ? fields : null;
   }
-  function stamp(rec) { rec.meta.updated_at = NOW; rec.meta.updated_by = "sample.staff"; }
+  function stamp(rec) { rec.meta.updated_at = tick(); rec.meta.updated_by = "sample.staff"; }
 
   /* ---- relationships: written as ids, read as {id, label} (contract S) ---- */
   var LIBKEYS = ["ingredients", "topics", "research", "faqs", "distributor", "marketing", "certifications", "media", "families", "variants", "categories"];
@@ -270,11 +342,11 @@
       return reply(200, out(cur));
     }
     if (act === "status" && method === "POST") {
-      var allowed = { draft: ["pending_review"], pending_review: ["approved", "draft"], approved: ["published", "draft"], published: ["archived", "draft"], archived: ["draft"] }[cur.status] || [];
+      var allowed = MOVES[cur.status] || [];
       if (allowed.indexOf(body.status) < 0) return refuse(409, "invalid_transition", "That status change is not allowed.");
       cur.status = body.status; stamp(cur);
-      if (body.status === "approved") { cur.meta.reviewed_at = NOW; cur.meta.reviewed_by = "sample.staff"; }
-      if (body.status === "published") { cur.meta.published_at = NOW; cur.meta.published_by = "sample.staff"; }
+      if (body.status === "approved") { cur.meta.reviewed_at = cur.meta.updated_at; cur.meta.reviewed_by = "sample.staff"; }
+      if (body.status === "published") { cur.meta.published_at = cur.meta.updated_at; cur.meta.published_by = "sample.staff"; }
       return reply(200, out(cur));
     }
     return refuse(404, "not_found", "No such route.");
@@ -367,13 +439,14 @@
       }
     }
     if (act === "status" && method === "POST") {
-      var allowed = { draft: ["pending_review"], pending_review: ["approved", "draft"], approved: ["published", "draft"], published: ["archived", "draft"], archived: ["draft"] }[cur2.status] || [];
+      var allowed = MOVES[cur2.status] || [];
       if (allowed.indexOf(body.status) < 0) return refuse(409, "invalid_transition", "That status change is not allowed.");
       cur2.status = body.status; stamp(cur2);
-      if (body.status === "approved") { cur2.meta.reviewed_at = NOW; cur2.meta.reviewed_by = "sample.staff"; }
-      if (body.status === "published") { cur2.meta.published_at = NOW; cur2.meta.published_by = "sample.staff"; }
+      if (body.status === "approved") { cur2.meta.reviewed_at = cur2.meta.updated_at; cur2.meta.reviewed_by = "sample.staff"; }
+      if (body.status === "published") { cur2.meta.published_at = cur2.meta.updated_at; cur2.meta.published_by = "sample.staff"; }
       return reply(200, out(cur2));
     }
+    if (act === "preview" && single === "variant" && method === "GET") return reply(200, previewOf(cur2));
     if (act === "duplicate" && single === "variant" && method === "POST") {
       var copy = clone(cur2); copy.id = id("var"); copy.name = "Copy of " + cur2.name; copy.slug = cur2.slug + "-copy-" + seq; copy.status = "draft"; copy.sku = ""; copy.meta = meta();
       db.variants.push(copy); return reply(201, resolved(copy));

@@ -200,10 +200,12 @@ test("the status chip and the editorial bar: dates, who, and one button per allo
   klass(bar.el, "no-btn")[0].click();
   assert.deepEqual(moves, ["pending_review"]);
   bar.render({ status: "published", meta: {} });
-  assert.deepEqual(plain(actions()), ["Archive", "Back to draft"]);
+  assert.deepEqual(plain(actions()), ["Archive"]);
   assert.equal(one(bar.el, "chip").classList.contains("chip-ok"), true);
   bar.render({ status: "pending_review", meta: {} });
   assert.deepEqual(plain(actions()), ["Approve", "Back to draft"]);
+  assert.equal(one(bar.el, "pim-bar-slot").children.length, 1, "PIM-C: a pointer to the review queue while pending");
+  bar.render({ status: "approved", meta: {} });
   assert.equal(one(bar.el, "pim-bar-slot").children.length, 0);
   assert.equal(p.pim.kit.statusChip("approved").classList.contains("chip-info"), true);
 });

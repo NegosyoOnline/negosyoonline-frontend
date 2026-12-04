@@ -10,7 +10,7 @@
      - a variant's overrides are a JSON map; each inheritable field resolves to {value, source}, source being
        "family", "variant" or "hidden"; reset to inherited = remove the key; hidden = an explicit marker;
      - repeatables are ordered JSON lists on the parent (reorder = send the whole list);
-     - statuses: draft, pending_review, approved, published, archived; back to draft from the three before published/archived;
+     - statuses: draft, pending_review, approved, published, archived; back to draft only from pending_review and approved;
      - every list takes q= for search; any HQ staff user may draft, review and publish (ONE-STAFF): no reviewer role.
    Every call resolves {ok, status, code, message, fields, data} exactly as NOHq.call does.
 
@@ -60,7 +60,8 @@
   var STATUS = ["draft", "pending_review", "approved", "published", "archived"];
   var STATUS_WORDS = { draft: "Draft", pending_review: "Pending review", approved: "Approved", published: "Published", archived: "Archived" };
   var STATUS_CHIP = { draft: "chip-neutral", pending_review: "chip-warn", approved: "chip-info", published: "chip-ok", archived: "chip-neutral" };
-  var NEXT = { draft: ["pending_review"], pending_review: ["approved", "draft"], approved: ["published", "draft"], published: ["archived", "draft"], archived: ["draft"] };
+  /* Per contract S: back to draft only from pending_review or approved; publish only from approved; published goes on only to archived, and archived is the end. */
+  var NEXT = { draft: ["pending_review"], pending_review: ["approved", "draft"], approved: ["published", "draft"], published: ["archived"], archived: [] };
   /* per contract S: the explicit "hidden" marker in a variant's overrides map; reset to inherited = PATCH overrides {key: null}. */
   var HIDDEN = { "$hidden": true };
   /* The fixed icon tokens of the member contract. */
@@ -151,6 +152,48 @@
     return { known: false, value: undefined };
   }
 
+  /* "Draft differs from the published copy". CONTRACT: the record may carry a has_unpublished_changes boolean; if it does not, the
+     copy differs when meta.updated_at is later than meta.published_at. This is the one place that decides. An archived record has no copy to differ from. */
+  function differs(rec) {
+    if (!rec || rec.status === "archived" || rec.status === "draft" && !(rec.meta && rec.meta.published_at)) return false;
+    if (typeof rec.has_unpublished_changes === "boolean") return rec.has_unpublished_changes;
+    var m = rec.meta || {}, u = Date.parse(m.updated_at), p = Date.parse(m.published_at);
+    return !!m.published_at && !isNaN(u) && !isNaN(p) && u > p;
+  }
+
+  /* The review queue's types: the records that have an editorial status. key = the ROUTES name. */
+  var REVIEW_TYPES = [
+    { key: "variants", label: "Product" }, { key: "families", label: "Product family" },
+    { key: "productTopics", label: "Health topic link" }, { key: "productResearch", label: "Research link" },
+    { key: "topics", label: "Health topic" }, { key: "research", label: "Study" }, { key: "ingredients", label: "Ingredient" }, { key: "faqs", label: "FAQ" },
+    { key: "distributor", label: "Distributor item" }, { key: "marketing", label: "Marketing resource" }, { key: "certifications", label: "Certification" }
+  ];
+  /* CONTRACT: the review queue is one GET per type with status=pending_review (q passed on), merged here. A type that fails is named in `failed`;
+     the rest still show. A cursor is followed to the end (the queue is short). Answers {ok, rows: [{type, row}], failed: [label]}. */
+  function pending(types, q) {
+    var all = REVIEW_TYPES.filter(function (t) { return !types || !types.length || types.indexOf(t.key) >= 0; });
+    function one(t) {
+      var rows = [];
+      function page(cursor) {
+        return list(t.key, { status: "pending_review", q: q, cursor: cursor }).then(function (res) {
+          if (!res.ok) return res;
+          res.data.rows.forEach(function (r) { rows.push({ type: t.key, row: r }); });
+          return res.data.next ? page(res.data.next) : res;
+        });
+      }
+      return page("").then(function (res) { return { t: t, res: res, rows: rows }; });
+    }
+    return Promise.all(all.map(one)).then(function (parts) {
+      var out = { ok: true, rows: [], failed: [], left: null };
+      parts.forEach(function (p) {
+        if (!p.res.ok) { out.failed.push(p.t.label); if (!out.left) out.left = p.res; return; }
+        out.rows = out.rows.concat(p.rows);
+      });
+      out.ok = out.failed.length < all.length;
+      return out;
+    });
+  }
+
   var PLURAL = { category: "categories", family: "families", variant: "variants" };
 
   pim.api = {
@@ -159,6 +202,9 @@
 
     list: list,
     search: search,
+    differs: differs, REVIEW_TYPES: REVIEW_TYPES, pending: pending,
+    /* per contract S: GET variants/{id}/preview/ -> the member detail shape (section 2) from the current draft; staff only. */
+    preview: function (id) { return send("GET", route("variantPreview", id)); },
     /* Any collection route by its ROUTES name (the libraries, product-topics, product-research). */
     rec: {
       get: function (name, id) { return send("GET", item(name, id)); },

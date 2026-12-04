@@ -203,7 +203,7 @@ test("the editorial bar moves a record on only when it is saved, and shows the A
   act("Publish").click();
   await settle();
   assert.equal(one(ed.bar.el, "chip").textContent, "Published");
-  assert.deepEqual(plain(klass(ed.bar.el, "no-btn").map((b) => b.textContent)), ["Archive", "Back to draft"]);
+  assert.deepEqual(plain(klass(ed.bar.el, "no-btn").map((b) => b.textContent)), ["Archive"]);
 });
 
 test("the Categories editor, list and the Families list draw from the fake, with filters, search and the New and Open buttons", async () => {

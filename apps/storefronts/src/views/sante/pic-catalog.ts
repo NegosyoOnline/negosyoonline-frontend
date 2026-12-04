@@ -1,10 +1,13 @@
 /* The member Product Information Center catalog (ClickUp z8uq9mq1uj, PIC FE-1; design Reference 2, global look Reference 1).
    Plain server-rendered markup: the category entries and cards are links, search and sort are one GET form (the sort is the house
    pk-select dropdown, submitted by js/pic-catalog.js; a <noscript> Apply button covers no script). Every piece of text goes through the html helper
-   (escaped); images only through safeImage. No price, cart, quantity, stock or order control: orders go through the official site. */
+   (escaped); images only through safeImage. No price, cart, quantity, stock or order control: orders go through the official site.
+   PIC FE-5 (ClickUp z8uq9mq4uw, ruling PIC-CATALOG-PARTNERSHIP-LAYOUT): the page takes the Partnership layout through the PIC-local shell (pic-shell.ts): the hero card under the main menu,
+   the product categories as the left menu, and one Media-Library-style card holding the filter row and the product grid. */
 import { html, safe, type Markup } from "../../lib/html.ts";
-import { PIC_SORTS, type PicBanner, type PicCatalog, type PicCategory, type PicIcon, type PicImage, type PicProduct, type PicSort } from "../../lib/pic-api.ts";
+import { PIC_SORTS, type PicCatalog, type PicIcon, type PicImage, type PicProduct, type PicSort } from "../../lib/pic-api.ts";
 import { safeImage } from "./shop-shell.ts";
+import { SHELL_ICONS, filterRow, shellCard, shellFrame, shellHero, shellMenu } from "./pic-shell.ts";
 
 export const PIC_TITLE = "Product Information Center";
 export const PIC_SUBTITLE = "Learn, understand and explore the complete range of Santé products.";
@@ -62,15 +65,6 @@ const ICONS: Record<PicIcon, Markup> = {
   "shield-check": P('<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>'),
 };
 const icon = (name: PicIcon): Markup => html`<svg class="pic-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
-/** The member Home's leaf decoration (member-home.ts DECO), copied so the Home is untouched. */
-const DECO: Markup = html`<svg class="pic-deco" viewBox="0 0 260 150" fill="none" aria-hidden="true" focusable="false">
-  <path d="M258 6C200 22 150 56 120 104" stroke="#8CC63F" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
-  <path d="M234 14c-16 2-34 12-42 30 18 0 36-10 42-30z" fill="#CFE8B8" opacity=".7"/>
-  <path d="M206 34c-18 4-34 18-38 38 20-2 36-16 38-38z" fill="#B7DC96" opacity=".6"/>
-  <path d="M176 62c-16 6-28 20-30 38 18-4 30-18 30-38z" fill="#CFE8B8" opacity=".75"/>
-  <path d="M252 30c-8 10-10 26-4 40 10-8 12-26 4-40z" fill="#B7DC96" opacity=".5"/>
-</svg>`;
-const SEARCH: Markup = html`<svg class="pic-ico pic-search-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>`;
 const ARROW: Markup = html`<svg class="pic-ico pic-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
 
 function imageOf(i: PicImage | null): { src: string; alt: string } | null {
@@ -78,20 +72,21 @@ function imageOf(i: PicImage | null): { src: string; alt: string } | null {
   return src && i ? { src, alt: i.alt } : null;
 }
 
-function categoryEntry(c: PicCategory, selected: string, q: string, sort: PicSort): Markup {
-  const on = c.slug === selected;
-  return html`<li><a class="pic-cat${on ? " is-on" : ""}" href="${catalogHref(c.slug, q, sort)}" data-category="${c.slug}"${on ? html` aria-current="page"` : ""}>${icon(c.icon)}<span class="pic-cat-name">${c.name}</span><span class="pic-cat-n">(${c.count})</span></a></li>`;
+/** The hero: the selected category's banner (title, line, image); All, or a category with no banner, gets the general hero. No image is a plain green hero. */
+function hero(c: PicCatalog, name: string): Markup {
+  const b = c.banner;
+  const general = !b && c.selected === "all";
+  const img = b ? imageOf(b.image) : null;
+  return shellHero({ title: b?.title ?? (general ? PIC_TITLE : name), line: b ? b.description : general ? PIC_SUBTITLE : "", image: img, icon: icon(b?.icon ?? "leaf") });
 }
 
-function banner(b: PicBanner | null): Markup {
-  if (!b) return html``;
-  const img = imageOf(b.image);
-  return html`<section class="pic-banner" aria-label="${b.title}">
-  ${img ? html`<img class="pic-banner-img" src="${img.src}" alt="" loading="eager">` : ""}
-  <div class="pic-banner-ov"></div>
-  <span class="pic-banner-ic" aria-hidden="true">${icon(b.icon)}</span>
-  <div class="pic-banner-tx"><h2>${b.title}</h2>${b.description ? html`<p>${b.description}</p>` : ""}</div>
-</section>`;
+/** The Partnership menu: every category the catalog lists (All Products first), with its count; the search and sort stay in the links. */
+function menu(c: PicCatalog, query: CatalogQuery): Markup | null {
+  if (c.categories.length === 0) return null;
+  return shellMenu("Product Categories", c.categories.map((k) => ({
+    href: catalogHref(k.slug, query.q, query.sort), label: k.name, count: k.count, active: k.slug === c.selected,
+    icon: icon(k.icon), attrs: html` data-category="${k.slug}"`,
+  })));
 }
 
 /** One product card: the whole card is a link; "View Product Info" sits at the bottom. */
@@ -111,25 +106,14 @@ function productCard(p: PicProduct): Markup {
 </a></li>`;
 }
 
-function sortControl(sort: PicSort): Markup {
-  return html`<div class="pic-sort"><label for="pic-sort">Sort by:</label>
-<select id="pic-sort" name="sort" form="pic-form" data-pk-select data-pk-select-nofilter data-placeholder="Featured" data-pic-sort>${PIC_SORTS.map((s) => html`<option value="${s}"${s === sort ? html` selected` : ""}>${SORT_LABELS[s]}</option>`)}</select>
-<noscript><button class="pic-btn" type="submit" form="pic-form">Apply</button></noscript></div>`;
-}
-
-function header(query: CatalogQuery): Markup {
-  return html`<header class="pic-head">${DECO}
-  <div class="pic-head-tx"><a class="pic-eyebrow" href="${PRODUCTS_PATH}">Products</a><h1 class="pic-h1">${PIC_TITLE}</h1><p class="pic-sub">${PIC_SUBTITLE}</p></div>
-  <form class="pic-search" id="pic-form" role="search" method="get" action="${catalogHref(query.category)}">
-    <label class="pic-sr" for="pic-q">Search products</label>${SEARCH}
-    <input id="pic-q" class="pic-q" type="search" name="q" value="${query.q}" placeholder="${PIC_SEARCH_PLACEHOLDER}" maxlength="${Q_MAX}" autocomplete="off" enterkeyhint="search">
-  </form>
-</header>`;
-}
-
-function page(inner: Markup, state: string): Markup {
-  return html`<div class="pd md-plain pic pic-page" data-md-page="products-pic" data-pic-state="${state}">${inner}</div>`;
-}
+const SORT_OPTIONS = PIC_SORTS.map((v) => ({ value: v, label: SORT_LABELS[v] }));
+const filters = (query: CatalogQuery): Markup => filterRow({
+  formId: "pic-form", action: catalogHref(query.category),
+  search: { value: query.q, placeholder: PIC_SEARCH_PLACEHOLDER, max: Q_MAX, label: "Search products" },
+  sort: { value: query.sort, options: SORT_OPTIONS, label: "Sort by" },
+});
+/** The Products card: the green head, the filter row, then the body (the count line and the grid, or a message). */
+const productsCard = (query: CatalogQuery, body: Markup): Markup => shellCard(SHELL_ICONS.products, "Products", "", html`<div class="ml-page pic-card-body" data-pic-card>${filters(query)}<section class="pic-main" aria-live="polite">${body}</section></div>`);
 
 /** The loaded catalog: no products at all, a filter with no match, or the grid. */
 export function catalogContent(c: PicCatalog, query: CatalogQuery): Markup {
@@ -138,18 +122,17 @@ export function catalogContent(c: PicCatalog, query: CatalogQuery): Markup {
   const empty = c.products.length === 0;
   const bare = empty && !query.q && c.categories.length === 0;
   const state = bare ? "empty-catalog" : empty ? "empty" : "ok";
-  const cats = html`<nav class="pic-cats pic-card" aria-label="Product Categories"><h2 class="pic-cats-h">Product Categories</h2><ul class="pic-cat-list">${c.categories.map((k) => categoryEntry(k, c.selected, query.q, query.sort))}</ul></nav>`;
-  const main = bare
-    ? html`<p class="pic-empty pic-card" data-pic-empty>${NO_CATALOG}</p>`
-    : html`${banner(c.banner)}
-  <div class="pic-listhead"><h2 class="pic-listh" id="pic-list-h">${query.q ? html`Results for “${query.q}” in ${name} (${c.total})` : html`Products in ${name} (${c.total})`}</h2>${sortControl(query.sort)}</div>
+  const body = bare
+    ? html`<p class="pic-empty" data-pic-empty>${NO_CATALOG}</p>`
+    : html`<h2 class="pic-listh" id="pic-list-h">${query.q ? html`Results for “${query.q}” in ${name} (${c.total})` : html`Products in ${name} (${c.total})`}</h2>
   ${empty
-    ? html`<div class="pic-empty pic-card" data-pic-empty><p>${NO_PRODUCTS}</p>${query.q || query.sort !== "featured" ? html`<a class="pic-btn" href="${catalogHref(query.category)}">Clear search</a>` : ""}</div>`
+    ? html`<div class="pic-empty" data-pic-empty><p>${NO_PRODUCTS}</p>${query.q || query.sort !== "featured" ? html`<a class="pic-btn" href="${catalogHref(query.category)}">Clear search</a>` : ""}</div>`
     : html`<ul class="pic-grid" aria-labelledby="pic-list-h">${c.products.map(productCard)}</ul>`}`;
-  return page(html`${header(query)}<div class="pic-layout">${bare ? "" : cats}<section class="pic-main" aria-live="polite">${main}</section></div>`, state);
+  return shellFrame({ page: "products-pic", state, hero: hero(c, name), menu: menu(c, query), body: productsCard(query, body) });
 }
 
-/** The catalog could not be read: the page frame and a try-again card. */
+/** The catalog could not be read: the frame (the general hero, no menu) and a try-again card. */
 export function errorContent(query: CatalogQuery): Markup {
-  return page(html`${header(query)}<div class="pic-layout"><section class="pic-main"><div class="pic-empty pic-card" role="alert" data-pic-error><p>${LOAD_ERROR}</p><a class="pic-btn pic-btn-solid" href="${catalogHref(query.category, query.q, query.sort)}">Try again</a></div></section></div>`, "error");
+  const body = html`<div class="pic-empty" role="alert" data-pic-error><p>${LOAD_ERROR}</p><a class="pic-btn pic-btn-solid" href="${catalogHref(query.category, query.q, query.sort)}">Try again</a></div>`;
+  return shellFrame({ page: "products-pic", state: "error", hero: shellHero({ title: PIC_TITLE, line: PIC_SUBTITLE, image: null, icon: icon("leaf") }), menu: null, body: productsCard(query, body) });
 }

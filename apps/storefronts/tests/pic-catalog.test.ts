@@ -58,19 +58,21 @@ const page = async (reply: Reply, url?: string, path = "") => {
   return { r, f, body: await r.text() };
 };
 
-test("the page: heading, subtitle, search, categories with counts, banner, count heading, sort, cards; calls the catalog with host and token only", async () => {
+test("the page: Partnership hero (category banner), side menu with counts, Products card with search and sort, count heading, cards; calls the catalog with host and token only", async () => {
   const banner = { title: "Santé Barley", description: "Plant-based nutrition for your daily wellness routine.", image: { url: BLOB, alt: "" }, icon: "leaf" };
   const { r, f, body } = await page(ok(CATALOG({ selected: "barley", banner, total: 2, products: [PROD("canister", { badge: "featured" }), PROD("pure")] })), "http://www.santetest.com/dashboard/products/?category=barley");
   assert.equal(r.status, 200);
-  assert.match(body, /<h1 class="pic-h1">Product Information Center<\/h1>/);
-  assert.match(body, /Learn, understand and explore the complete range of Santé products\./);
-  assert.match(body, /placeholder="Search products\.\.\."/);
-  assert.match(body, /<h2 class="pic-cats-h">Product Categories<\/h2>/);
-  assert.match(body, /<a class="pic-cat is-on" href="\/dashboard\/products\/category\/barley\/" data-category="barley" aria-current="page">[\s\S]*Santé Barley<\/span><span class="pic-cat-n">\(2\)<\/span>/);
-  assert.match(body, /href="\/dashboard\/products\/" data-category="all"/);
-  assert.match(body, /<h2>Santé Barley<\/h2><p>Plant-based nutrition/);
+  assert.match(body, /<div class="pd md-plain phq pic-ps" data-md-page="products-pic" data-pic-state="ok">/);
+  assert.match(body, /<section class="phq-card rank-hero pic-hero" data-pic="hero">[\s\S]*<img class="pic-hero-img" src="[^"]+" alt=""[\s\S]*<h1 class="pic-hero-h">Santé Barley<\/h1><p class="pic-hero-p">Plant-based nutrition/);
+  assert.equal((body.match(/<h1/g) ?? []).length, 1);
+  assert.ok(body.indexOf('data-pic="hero"') < body.indexOf('class="phq-cols'), "the hero sits above the menu and card");
+  assert.match(body, /<nav class="sec-tabs" aria-label="Product Categories">/);
+  assert.match(body, /<a class="sec-tab active" href="\/dashboard\/products\/category\/barley\/" aria-current="page" data-category="barley">[\s\S]*Santé Barley<\/span> <span class="sec-count tnum">2<\/span>/);
+  assert.match(body, /<a class="sec-tab" href="\/dashboard\/products\/" data-category="all">/);
+  assert.equal((body.match(/aria-current="page"/g) ?? []).length >= 1, true);
+  assert.match(body, /<section class="phq-card phq-store"><div class="fn-head">[\s\S]*<div class="card-title">Products<\/div>/);
+  assert.match(body, /<form class="ml-form" id="pic-form"[\s\S]*<div class="ml-tools">\s*<label class="ml-search">[\s\S]*placeholder="Search products\.\.\."[\s\S]*<div class="ml-sort">[\s\S]*name="sort" aria-label="Sort by"/);
   assert.match(body, /Products in Santé Barley \(2\)/);
-  assert.match(body, /Sort by:/);
   for (const label of ["Featured", "Product Name A to Z", "Product Name Z to A", "Recently Added"]) assert.ok(body.includes(`>${label}</option>`), label);
   assert.match(body, /data-product="canister"[\s\S]*Sample canister[\s\S]*200g · With Stevia[\s\S]*About canister[\s\S]*View Product Info/);
   assert.match(body, /href="\/dashboard\/products\/canister\/"/);
@@ -79,6 +81,21 @@ test("the page: heading, subtitle, search, categories with counts, banner, count
   assert.deepEqual(f.calls[2].body, { host: "demo.negosyotest.com", token: TOKEN, category: "barley" });
   assert.doesNotMatch(mainOf(body), NO_ORDERING);
   assert.doesNotMatch(body, /autofocus/);
+});
+
+test("hero: All gets the general Products hero; a banner with no image is a plain green hero with no image tag; a category with no banner uses its name", async () => {
+  const all = await page(ok(CATALOG()));
+  assert.match(all.body, /<h1 class="pic-hero-h">Product Information Center<\/h1><p class="pic-hero-p">Learn, understand and explore the complete range of Santé products\./);
+  assert.doesNotMatch(all.body, /pic-hero-img|pic-hero-ov/);
+  assert.match(all.body, /<a class="sec-tab active" href="\/dashboard\/products\/" aria-current="page" data-category="all">[\s\S]*All Products<\/span> <span class="sec-count tnum">3<\/span>/);
+  const plain = await page(ok(CATALOG({ selected: "barley", banner: { title: "Santé Barley", description: "Line.", image: null, icon: "leaf" } })));
+  assert.match(plain.body, /<h1 class="pic-hero-h">Santé Barley<\/h1><p class="pic-hero-p">Line\.<\/p>/);
+  assert.doesNotMatch(plain.body, /pic-hero-img/);
+  const foreign = await page(ok(CATALOG({ selected: "barley", banner: { title: "B", description: "", image: { url: "http://evil.test/x.png", alt: "" }, icon: "leaf" } })));
+  assert.doesNotMatch(foreign.body, /pic-hero-img|evil\.test/);
+  const none = await page(ok(CATALOG({ selected: "beauty", banner: null })), undefined, "beauty");
+  assert.match(none.body, /<h1 class="pic-hero-h">Santé Beauty<\/h1>/);
+  assert.doesNotMatch(none.body, /pic-hero-p/);
 });
 
 test("category filter: the path category and ?category= both reach Django; All sends none; a bad slug is the neutral page", async () => {
@@ -99,9 +116,9 @@ test("category filter: the path category and ?category= both reach Django; All s
 test("search: q is trimmed and sent; the box keeps it; results heading; category links and the form keep the state", async () => {
   const { f, body } = await page(ok(CATALOG({ selected: "barley", total: 1, products: [PROD("pure")] })), "http://www.santetest.com/dashboard/products/category/barley/?q=%20%20barley%20%20grass%20&sort=name_desc", "barley");
   assert.deepEqual(f.calls[2].body, { host: "demo.negosyotest.com", token: TOKEN, category: "barley", q: "barley grass", sort: "name_desc" });
-  assert.match(body, /<input id="pic-q" class="pic-q" type="search" name="q" value="barley grass"/);
+  assert.match(body, /<input id="pic-q" type="search" name="q" value="barley grass"/);
   assert.match(body, /Results for “barley grass” in Santé Barley \(1\)/);
-  assert.match(body, /href="\/dashboard\/products\/category\/beauty\/\?q=barley\+grass&amp;sort=name_desc"/);
+  assert.match(body, /href="\/dashboard\/products\/category\/beauty\/\?q=barley\+grass&amp;sort=name_desc" data-category="beauty"/);
   assert.match(body, /<option value="name_desc" selected>/);
 });
 

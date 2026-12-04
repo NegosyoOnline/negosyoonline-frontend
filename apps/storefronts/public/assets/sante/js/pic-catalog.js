@@ -5,7 +5,7 @@
   var form = document.getElementById("pic-form");
   if (!form) return;
   function busy() {
-    var page = document.querySelector(".pic-page");
+    var page = document.querySelector(".pic-ps");
     if (page) { page.setAttribute("aria-busy", "true"); page.classList.add("is-loading"); }
   }
   form.addEventListener("submit", busy);
@@ -17,7 +17,7 @@
   }
   window.addEventListener("pageshow", function (e) {
     if (!e.persisted) return;
-    var page = document.querySelector(".pic-page");
+    var page = document.querySelector(".pic-ps");
     if (page) { page.removeAttribute("aria-busy"); page.classList.remove("is-loading"); }
   });
 })();

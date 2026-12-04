@@ -9,7 +9,7 @@ import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
 import { PIC_TITLE, catalogContent, errorContent, parseQuery } from "../views/sante/pic-catalog.ts";
 
-const STYLES = ["css/pack-select.css", "css/pic-base.css", "css/pic-catalog.css"];
+const STYLES = ["css/pack-select.css", "css/pic-base.css", "css/pic-shell.css", "css/pic-catalog.css"];
 const SCRIPTS = ["js/pack-select.js", "js/pic-catalog.js"];
 
 /** GET /dashboard/products/ (?category=&q=&sort=) and, with `pathCategory`, /dashboard/products/category/<slug>/. */

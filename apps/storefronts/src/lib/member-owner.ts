@@ -122,6 +122,9 @@ export function inboxPlan(method: string, segments: readonly string[], query: Re
   if (GET && rest === "inquiries/channels") return to("inquiries/channels");
   if (PATCH && rest === "inquiries/channels") return to("inquiries/channels/update", b); // the SMS on/off switch of SMS Marketing > Settings (CONTRACT partner-ui-fix1-be F5): the dash PUT is a POST .../update/ here
   if (GET && rest === "inquiries/unread") return to("inquiries/unread", pick(["channel"])); // the unread count; channel "sms" is the SMS Marketing Inbox count (CONTRACT partner-ui-fix1-be F5)
+  if (GET && rest === "inquiries/sms/status") return to("inquiries/sms/status"); // SMS Marketing: the text composer's status (PARTNER-UI-UPDATE-1-FIX-2 G4)
+  if (POST && rest === "inquiries/sms/compose") return to("inquiries/sms/compose", b); // SMS Marketing: start a new text, {member_id | contact_id, text, idempotency_key} (G4)
+  if (GET && rest === "members") return to("members", pick(["q"])); // the plain member search of the New SMS picker (G4)
   if (GET && rest === "inquiries/conversations") return to("inquiries/conversations", pick(INBOX_KEYS));
   if (GET && m(`inquiries/conversations/${REF}`)) return to(rest);
   if (POST && m(`inquiries/conversations/${REF}/(reply|close|reopen|read)`)) return to(rest, b);

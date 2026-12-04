@@ -7,7 +7,7 @@
    or a visitor reaches the page through textContent only. */
 (function () {
   var D = window.NOOwner;
-  var SMS = null; /* no Text (SMS) channel here: texts are the Store SMS page's */
+  var SMS = window.NOStoreInboxSms || null; /* store-sms-text.js (SMS Marketing loads it before this file): the Text (SMS) pieces, as the dash's inbox-sms.js. Without it (the Store Inbox page) there is no Text (SMS) channel */
   var SCHED = null; /* no "Schedule SMS" tab */
   var BULK = null; /* no "Bulk SMS" button */
   var TZ = "Asia/Manila", MAX = 2000;
@@ -515,13 +515,11 @@
   function setSmsBadge(n) {
     if (typeof n !== "number" || !isFinite(n) || n < 0) return;
     n = Math.floor(n); NB.sms = n;
-    var links = [];
-    Array.prototype.forEach.call(document.querySelectorAll("[data-sms-nav]"), function (a) { if (a.getAttribute("data-route") === "sms") links.push(a); });
-    Array.prototype.forEach.call(document.querySelectorAll('#more-sheet a.sheet-tile[href="/sms/"]'), function (a) { links.push(a); }); /* the More-sheet tile has no data-route (it drives the active page) */
-    links.forEach(function (a) {
-      var b = a.querySelector ? a.querySelector(".ib-nb") : null;
-      if (!b) { b = h("span", "ib-nb"); b.setAttribute("aria-hidden", "true"); a.appendChild(b); }
-      b.hidden = n <= 0; b.textContent = badgeText(n);
+    /* the Santé frame's menu item (partnership.ts: data-phq store-sms-tab for the owner, sms-tab for a distributor): the same count bubble the other items carry */
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-phq="store-sms-tab"], a[data-phq="sms-tab"]'), function (a) {
+      var b = a.querySelector ? a.querySelector(".sec-count") : null;
+      if (!b) { b = h("span", "sec-count tnum"); a.appendChild(document.createTextNode(" ")); a.appendChild(b); }
+      b.hidden = n <= 0; b.textContent = n > 99 ? "99+" : String(n);
       if (n > 0) a.setAttribute("aria-label", "SMS Marketing, " + n + " unread"); else a.removeAttribute("aria-label");
     });
   }

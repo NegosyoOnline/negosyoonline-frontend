@@ -102,7 +102,7 @@ test("anything else is not on the allow-list: exact routes only (other methods, 
     ["GET", `${B}/batches/${ID}/stop`], ["GET", `${B}/batches/${ID}/continue`], ["GET", `${B}/scheduled/${SC}/cancel`], ["PATCH", `${B}/scheduled/${SC}/cancel`],
     // other routes of the same area
     ["POST", `${B}/batches/${ID}/delete`], ["POST", `${B}/batches/${ID}/stop/x`], ["POST", `${B}/scheduled/${SC}/stop`], ["GET", `${B}/batches/${ID}/recipients`], ["GET", `${B}`], ["GET", `${B}/x`],
-    ["GET", "inquiries/sms/status"], ["POST", "inquiries/sms/compose"], ["GET", "inquiries/sms"], ["GET", "inquiries/sms/bulk"], ["GET", "members"], ["GET", "inquiries/sms/conversations"],
+    ["POST", "inquiries/sms/status"], ["GET", "inquiries/sms/compose"], ["PATCH", "inquiries/sms/compose"], ["GET", "inquiries/sms"], ["GET", "inquiries/sms/bulk"], ["POST", "members"], ["GET", "members/m_1"], ["GET", "inquiries/sms/conversations"], ["GET", "sms-gateway"], ["POST", "sms-gateway/register"], ["POST", "sms-gateway/rotate"], ["POST", "sms-gateway/disable"], ["POST", "account/step-up"], ["GET", "account"],
     // odd ids
     ["GET", `${B}/batches/a.b`], ["GET", `${B}/batches/a:b`], ["GET", `${B}/batches/a b`], ["GET", `${B}/batches/..`], ["GET", `${B}/batches/` + "w".repeat(65)], ["POST", `${B}/batches/${"w".repeat(65)}/stop`],
     ["GET", `${B}/scheduled/a%2Fb`], ["PATCH", `${B}/scheduled/..`],
@@ -141,7 +141,7 @@ test("the non-owner answer is the one neutral 404; a call off the list never rea
   const res = await api(`${B}/status`)(f);
   assert.equal(res.status, 404);
   assert.deepEqual(await res.json(), { error: { code: "not_found", message: "Not found." } });
-  for (const p of [`${B}/batches/create`, `${B}/scheduled/${SC}/update`, "inquiries/sms/compose"]) assert.equal((await api(p, { method: "POST", body: "{}" })(f)).status, 404);
+  for (const p of [`${B}/batches/create`, `${B}/scheduled/${SC}/update`, "inquiries/sms/gateway"]) assert.equal((await api(p, { method: "POST", body: "{}" })(f)).status, 404);
   assert.equal(f.calls.length, 1);
   assert.equal((await api(`${B}/status`, {}, "")(f)).status, 401);
   assert.equal((await api(`${B}/status`)(f)).status, 503);
@@ -162,7 +162,7 @@ test("the SMS Marketing page (store): the Partnership menu with SMS Marketing on
   assert.doesNotMatch(page, /Store Inbox|\/store-inbox\/|Store Prospect List|store-prospects|Store SMS/);
   assert.match(page, /<title>[^<]*SMS Marketing/);
   assert.deepEqual(SCRIPTS(page).filter((s) => SMS_SCRIPTS.includes(s)), SMS_SCRIPTS);
-  assert.deepEqual(SMS_SCRIPTS, ["js/owner-dash.js", "js/store-inbox.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"]);
+  assert.deepEqual(SMS_SCRIPTS, ["js/owner-dash.js", "js/store-sms-text.js", "js/store-inbox.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"]);
   for (const css of SMS_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));
   assert.ok(page.indexOf("pack-sms-base.css") < page.indexOf("pack-sms.css") && page.indexOf("pack-sms.css") < page.indexOf("pack-store-inbox.css") && page.indexOf("pack-store-inbox.css") < page.indexOf("pack-store-sms.css"));
   assert.match(page, /id="ss-tabs"/);
@@ -385,4 +385,72 @@ test("Settings: 404 or sms_available false is the not-available state; a 422 on 
   const gone = await openPage({ tab: "settings", patch: [{ status: 404, body: {} }] });
   gone.$("ss-sms-switch")!.fire("click"); await settle();
   assert.match(gone.$("ib-root")!.textContent, /SMS Marketing is not available yet/);
+});
+
+test("SMS Marketing (FIX-2 G4): the New SMS routes are on the allow-list and go to the contract's owner routes; a member search carries only q", () => {
+  assert.equal(plan("GET", "inquiries/sms/status")?.path, "inquiries/sms/status");
+  const c = plan("POST", "inquiries/sms/compose", {}, { contact_id: "c1", text: "Hi", idempotency_key: "k1k1k1k1k1" });
+  assert.equal(c?.path, "inquiries/sms/compose");
+  assert.deepEqual(c?.payload, { contact_id: "c1", text: "Hi", idempotency_key: "k1k1k1k1k1" });
+  const m = plan("GET", "members", { q: "an", evil: "1" });
+  assert.equal(m?.path, "members");
+  assert.deepEqual(m?.payload, { q: "an" });
+  assert.equal(plan("GET", "contacts", { q: "an" })?.path, "contacts"); // the New SMS picker's contacts are S2's route
+});
+
+test("a compose goes to Django with the secret, host and token and the site and token cannot be set from the browser; a refusal reaches the script", async () => {
+  const f = fake({ "member/owner/inquiries/sms/compose": [{ status: 200, body: { ref: "sm_a", state: "queued" } }, { status: 409, body: { error: { code: "sms_off", message: "Off." } } }] });
+  const send = JSON.stringify({ member_id: "m_1", text: "Hello", idempotency_key: "k1k1k1k1k1", host: "evil.test", token: "x" });
+  const ok = await api("inquiries/sms/compose", { method: "POST", body: send })(f);
+  assert.equal(ok.status, 200);
+  assert.equal(f.calls[0].body.host, "demo.negosyotest.com");
+  assert.equal(f.calls[0].body.token, TOKEN);
+  assert.equal(f.calls[0].body.member_id, "m_1");
+  assert.equal((await api("inquiries/sms/compose", { method: "POST", body: send })(f)).status, 409);
+});
+
+test("Settings (FIX-2 G4): the store's phone card says pairing is not available yet and offers nothing it cannot do; the app steps are there, with Download link coming soon until the one constant is set", async () => {
+  const t = await openPage({ tab: "settings", channels: { status: 200, body: { sms_available: true, sms_enabled: true } } });
+  const text = t.$("ib-root")!.textContent;
+  assert.match(text, /Text messages \(SMS\)/);
+  assert.match(text, /Your store.s phone/);
+  assert.match(text, /Pairing your phone from this page is not available yet/);
+  const pair = t.$("ss-pair")!;
+  assert.equal((pair as unknown as { disabled: boolean }).disabled, true, "Pair my phone cannot be pressed");
+  assert.deepEqual(t.calls, ["GET /dashboard/store/api/inquiries/channels/"], "no gateway call: the proxy has no such route");
+  assert.match(text, /Set up the SMS Gateway app/);
+  for (const w of ["Before you start", "Download the app", "Install it", "Open the app and sign in", "Server address", "Token", "Tap Log in", "Connected", "Turn the gateway on", "Gateway on", "Unrestricted", "Check that it works"]) assert.ok(text.includes(w), w);
+  assert.equal(t.$("ss-download")!.textContent, "Download link coming soon.");
+  assert.equal(t.$("ss-download")!.tagName, "P");
+  assert.equal((t.window as { NOStoreSms: { util: { appUrl: () => string } } }).NOStoreSms.util.appUrl(), "", "the download address is one constant, not decided yet");
+  assert.equal(t.$("ib-root")!.all((n) => n.tagName === "A").length, 0, "no link until the address is set");
+  assert.deepEqual(t.sends, []);
+});
+
+test("the steps' download address is written once, in store-sms.js, and becomes a link only for an https:// address", () => {
+  const src = readFileSync(path.join(PUBLIC, "js", "store-sms.js"), "utf8");
+  assert.equal([...src.matchAll(/var GATEWAY_APP_URL = /g)].length, 1);
+  assert.match(src, /var GATEWAY_APP_URL = "";/);
+  assert.match(src, /\^https:/); // only an https:// address becomes a link
+});
+
+test("the Text (SMS) pieces of the owner's Inbox (store-sms-text.js): 160 characters, plain text, no links, members and contacts; the words point at SMS Marketing > Settings, not the dash", () => {
+  const window: Record<string, unknown> = { addEventListener() {} };
+  const context = vm.createContext({ window, document: { getElementById: () => null, createElement: () => ({ setAttribute() {}, appendChild() {} }) }, console, Promise, setTimeout, clearTimeout, Intl, URLSearchParams });
+  vm.runInContext(readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8"), context, { filename: "store-sms-text.js" });
+  const u = (window.NOStoreInboxSms as { util: Record<string, (...a: unknown[]) => unknown> }).util;
+  const j = (x: unknown) => JSON.parse(JSON.stringify(x));
+  assert.equal(u.maxOf({ max_length: 70 }), 160);
+  assert.equal(u.problem("Hello Ana!", 160), "");
+  assert.match(String(u.problem("x".repeat(161), 160)), /over 160 characters/);
+  assert.match(String(u.problem("see https://example.com", 160)), /web link/);
+  assert.match(String(u.problem("Hello 😀", 160)), /160 plain characters/);
+  assert.equal(u.available({ sms_available: true }), true);
+  assert.equal(u.available({ sms_available: false }), false);
+  assert.deepEqual(j(u.chip({ direction: "out", delivery_state: "sent" })), ["ok", "Sent"]);
+  assert.deepEqual(j(u.memberItems([{ id: "m1", full_name: "Ana Cruz", mobile_state: "verified", mobile_masked: "0917***4567" }, { id: "m2", full_name: "No", mobile_state: "pending" }])), [{ key: "m:m1", kind: "member", id: "m1", name: "Ana Cruz", label: "Ana Cruz · 0917***4567" }]);
+  assert.deepEqual(j(u.composeBody({ kind: "member", id: "m1" }, "Hi", "k1")), { member_id: "m1", text: "Hi", idempotency_key: "k1" });
+  assert.match(String(u.offText("sms_off")), /SMS Marketing > Settings/);
+  const src = readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8");
+  assert.doesNotMatch(src, /\/inbox\/settings|Settings > Inbox|NODash|NOInbox\b/);
 });

@@ -1,6 +1,6 @@
 /* The Product Information Center pages (ClickUp z8uq9mq1uk), this storefront's own file; the policy allows no inline script.
    The server draws every panel, so this only switches them: the tabs (and the links that name a tab), the URL's ?tab= and the browser's
-   back and forward, the gallery's thumbnails, Share, the Download Resources dialog and the Copy Response buttons.
+   back and forward, the gallery's thumbnails (photos and videos), the video tiles' in-place player, Share, the Download Resources dialog and the Copy Response buttons.
    With no script the tabs are plain links to ?tab=<id>. No product text is ever written as HTML here: only attributes and textContent. */
 (function () {
   var page = document.querySelector("[data-md-page='pic-detail']");
@@ -93,14 +93,66 @@
   }
   if (sel && sel.scrollIntoView && list && list.scrollWidth > list.clientWidth) list.scrollLeft = Math.max(0, sel.offsetLeft - 16);
 
-  /* Gallery */
+  /* Videos: a video tile is a link to the video's own site; where the page may frame the host it carries data-embed and plays in place on click
+     (the player loads only then, and never autoplays). A blocked frame (the policy refuses it) turns the tile back into the plain link. */
+  function mount(frame) {
+    var embed = frame.getAttribute("data-embed");
+    if (!embed || frame.querySelector("iframe")) return false;
+    var f = document.createElement("iframe");
+    f.className = "pic-video-iframe";
+    f.src = embed;
+    f.title = frame.getAttribute("data-title") || "Video";
+    f.setAttribute("allow", "encrypted-media; picture-in-picture; fullscreen");
+    f.setAttribute("allowfullscreen", "");
+    f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+    f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox");
+    frame.appendChild(f);
+    frame.classList.add("is-playing");
+    f.focus();
+    return true;
+  }
+  function unmount(frame) {
+    var f = frame.querySelector("iframe");
+    if (f) { f.remove(); frame.classList.remove("is-playing"); }
+  }
+  page.querySelectorAll("[data-pic-vframe]").forEach(function (frame) {
+    var link = frame.querySelector("[data-pic-play]");
+    if (!link) return;
+    link.addEventListener("click", function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return;
+      if (mount(frame)) e.preventDefault();
+    });
+  });
+  document.addEventListener("securitypolicyviolation", function (e) {
+    if (!/^(frame|child)-src/.test(e.violatedDirective || "")) return;
+    page.querySelectorAll("[data-pic-vframe] iframe").forEach(function (f) {
+      var frame = f.parentNode;
+      unmount(frame);
+      frame.removeAttribute("data-embed");
+      var label = frame.querySelector(".pic-video-label");
+      if (label) label.textContent = "Watch video";
+    });
+  });
+
+  /* Gallery: photos swap the stage image; a video thumbnail shows that video's tile in the stage (and stops any playing one) */
   var g = page.querySelector("[data-pic-gallery]");
   if (g) {
     var main = g.querySelector("[data-pic-main]");
     var thumbs = g.querySelectorAll(".pic-thumb");
+    var svideos = g.querySelectorAll("[data-pic-svideo]");
+    function showStage(video) {
+      svideos.forEach(function (v) {
+        var on = video !== null && v.getAttribute("data-pic-svideo") === video;
+        v.hidden = !on;
+        if (!on) { var fr = v.querySelector("[data-pic-vframe]"); if (fr) unmount(fr); }
+      });
+      if (main) main.hidden = video !== null;
+    }
     thumbs.forEach(function (b) {
       b.addEventListener("click", function () {
-        if (main) { main.setAttribute("src", b.getAttribute("data-src") || ""); main.setAttribute("alt", b.getAttribute("data-alt") || ""); }
+        var video = b.getAttribute("data-video");
+        showStage(video);
+        if (video === null && main) { main.setAttribute("src", b.getAttribute("data-src") || ""); main.setAttribute("alt", b.getAttribute("data-alt") || ""); }
         thumbs.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
       });
     });

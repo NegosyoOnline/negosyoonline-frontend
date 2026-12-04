@@ -28,6 +28,7 @@ const P: Record<string, string> = {
   arrow: "<path d=\"M4.500 12h15M13.500 6l6 6-6 6\"/>",
   copy: "<rect x=\"8.500\" y=\"8.500\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M15.500 8.500v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2\"/>",
   close: "<path d=\"M6 6l12 12M18 6 6 18\"/>",
+  play: "<path fill=\"currentColor\" d=\"M8.500 5.500v13l10.500-6.500z\"/>",
   doc: "<path d=\"M6.500 3.500h7.500l4 4v13h-11.500z\"/><path d=\"M14 3.500v4h4M9.500 11h6M9.500 14h6M9.500 17h4\"/>",
 };
 

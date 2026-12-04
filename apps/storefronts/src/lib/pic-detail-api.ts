@@ -16,7 +16,9 @@ export type Topic = { slug: string; name: string; icon: string; summary: string;
 export type Ingredient = { slug: string; name: string; image: Img | null; short: string; detail: TextBlock[]; role: string; precautions: string };
 export type NutritionRow = { label: string; amount: string; unit: string; dv: string };
 export type Nutrition = { serving_size: string; servings: string; rows: NutritionRow[]; label_image: Img | null };
-export type Step = { n: number; title: string; text: string; image: Img | null };
+/** A video of the product (contract S v3): a link to the video, never a stored file; the page decides how it may be played (views/sante/pic-video.ts). */
+export type Video = { title: string; description: string; url: string; poster: Img | null; transcript: string };
+export type Step = { n: number; title: string; text: string; image: Img | null; video: Video | null };
 export type Certification = { name: string; issuer: string; number: string; issued: string; expires: string; verify_url: string; logo: Img | null; scope: "product" | "facility" };
 export type Scope = "finished_product" | "ingredient" | "nutrient" | "plant_source" | "different_formulation" | "general";
 export type ResearchCard = {
@@ -36,6 +38,7 @@ export type Detail = {
   category: { slug: string; name: string };
   breadcrumbs: string[];
   gallery: { url: string; alt: string; kind: string }[];
+  videos: (Video & { featured: boolean })[];
   highlights: string[];
   quick_facts: { label: string; value: string; icon: string }[];
   order: Order;
@@ -107,6 +110,11 @@ export function blocks(v: unknown): TextBlock[] {
     return [];
   });
 }
+/** One video as the API sends it; without a title and a link there is nothing to draw, so it is left out. */
+function video(v: unknown): Video | null {
+  if (!record(v) || !str(v.url) || !str(v.title)) return null;
+  return { title: str(v.title), description: str(v.description), url: str(v.url), poster: img(v.poster), transcript: str(v.transcript) };
+}
 function order(v: unknown): Order {
   const o = rec(v);
   const url = str(o.url);
@@ -160,6 +168,7 @@ function detail(b: unknown): Detail | null {
     category: { slug: str(cat.slug), name: str(cat.name) },
     breadcrumbs: list(b.breadcrumbs).map((c) => str(rec(c).label)).filter(Boolean),
     gallery: list(b.gallery).flatMap((g) => { const i = img(g); return i ? [{ ...i, kind: str(rec(g).kind) }] : []; }),
+    videos: list(b.videos).flatMap((x) => { const vd = video(x); return vd ? [{ ...vd, featured: rec(x).featured === true }] : []; }),
     highlights: strings(b.highlights).slice(0, 5),
     quick_facts: list(b.quick_facts).flatMap((q) => (record(q) && str(q.label) && str(q.value) ? [{ label: str(q.label), value: str(q.value), icon: str(q.icon) }] : [])),
     order: order(b.order),
@@ -175,7 +184,7 @@ function detail(b: unknown): Detail | null {
       dietary: strings(ing.dietary),
     } : null,
     usage: use ? {
-      steps: list(use.steps).flatMap((s, i) => (record(s) && (str(s.title) || str(s.text)) ? [{ n: num(s.n) || i + 1, title: str(s.title), text: str(s.text), image: img(s.image) }] : [])),
+      steps: list(use.steps).flatMap((s, i) => (record(s) && (str(s.title) || str(s.text) || video(s.video)) ? [{ n: num(s.n) || i + 1, title: str(s.title), text: str(s.text), image: img(s.image), video: video(s.video) }] : [])),
       recommended: str(use.recommended), storage: str(use.storage), precautions: strings(use.precautions),
     } : null,
     quality: qual ? {

@@ -63,18 +63,14 @@ test("the page lists the assets with Copy caption and Download, the filter rail 
   const r = await mediaPage(dashOf(f));
   assert.equal(r.status, 200);
   const body = await text(r);
-  assert.match(body, /<header class="tr-ph ml-head"><p class="ml-eyebrow">Promotion materials<\/p><h2>Media Library<\/h2><p>Ready-to-post photos and videos for promoting Santé\.<\/p>/);
+  assert.doesNotMatch(body, /Promotion materials|Ready-to-post photos|ml-head|ml-eyebrow|ml-rail|ml-layout|data-ml-filters|ml-scrim/); // G6: no heading block, no filter column
   assert.match(body, /data-md-page="partnership"/);
-  assert.match(body, /<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" hidden>\s*<div class="ml-page" data-ml-page>/);
+  assert.match(body, /<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" hidden>\s*<section class="phq-card phq-store">[^]*?<div class="ml-page" data-ml-page>/);
   assert.doesNotMatch(body, /media-strip|media-tile|Open the Media Library/);
   assert.doesNotMatch(body, /\/dashboard\/media\//);
-  assert.match(body, /<div class="ml-rail-head"><h2>Filters<\/h2>/);
-  for (const label of ["Type", "Category", "Product"]) assert.match(body, new RegExp(`<legend>${label}</legend>`));
   assert.doesNotMatch(body, /Source/);
-  for (const t of ["All types", "Images", "Videos", "All categories"]) assert.match(body, new RegExp(`<span>${t}</span>`));
-  assert.match(body, /<label class="ml-chip"><input type="radio" name="type" value="" checked><svg[^>]*>.*?<\/svg><span>All types<\/span><\/label>/);
-  assert.match(body, /<span>Barley<\/span><em>8<\/em>/);
-  assert.match(body, /&times; Clear all filters<\/a>/);
+  assert.match(body, /<div class="ml-pills" role="group" aria-label="Filter media" data-ml-pills>\s*<a class="ml-pill ml-pill-all on" href="[^"]*" aria-current="true"><span>All<\/span><\/a>/);
+  for (const t of ["Images", "Videos", "Barley"]) assert.match(body, new RegExp(`<label class="ml-pill"><input type="radio" name="[a-z_]+" value="[a-z]+"><span>${t}</span></label>`));
   assert.match(body, /name="search"[^>]*placeholder="Search materials/);
   assert.match(body, /<option value="newest" selected>Newest first<\/option>/);
   assert.match(body, /<option value="oldest">Oldest first<\/option>/);
@@ -119,10 +115,9 @@ test("the filters in the address are cleaned, sent to Django, and shown selected
   ]);
   assert.match(body, /data-phq-tab="media">[^]*?<span class="sec-count tnum">15<\/span>/, "the tab count stays the whole library");
   assert.match(body, /name="type" value="video" checked/);
-  assert.match(body, /name="category" value="" checked/);
+  assert.match(body, /<a class="ml-pill ml-pill-all" href=/); // a filter is chosen, so All is not the current pill
   assert.match(body, /<option value="oldest" selected>/);
   assert.match(body, /value="barley promo"/);
-  assert.match(body, /Clear all filters/);
   assert.deepEqual(filtersOf(new URLSearchParams("search=" + "x".repeat(300))).search.length, 100);
   assert.equal(hrefFor({ type: "image", category: "", product_category: "", search: "a b", sort: "newest" }, 24), "/dashboard/partnership/?type=image&search=a+b&shown=24#media");
   assert.equal(hrefFor({ type: "", category: "", product_category: "", search: "", sort: "newest" }), "/dashboard/partnership/#media");
@@ -324,16 +319,13 @@ test("the member shell is half as wide at the sides as TWCinc's 1240px box, for 
   assert.match(css, /^\.tr-page \{ max-width: none;/m);
 });
 
-test("on a phone the Filters drawer and its scrim sit above the sticky site header (z-index 100)", () => {
+test("the filter pills (G6): one row, green when chosen, light-blue focus, no gold; no rail, drawer or scrim in the sheet or the script", () => {
   const css = readFileSync(new URL("../public/assets/sante/css/pack-media.css", import.meta.url), "utf8");
-  const shell = readFileSync(new URL("../public/assets/sante/css/pack-dashboard-shell.css", import.meta.url), "utf8");
-  const header = Number(/position: sticky; top: 0; z-index: (\d+)/.exec(shell)?.[1]);
-  const mobile = css.slice(css.indexOf("@media (max-width: 819px)"));
-  const rail = Number(/\.ml-rail \{[^}]*position: fixed; z-index: (\d+)/.exec(mobile)?.[1]);
-  const scrim = Number(/\.ml-scrim \{[^}]*z-index: (\d+)/.exec(css)?.[1]);
-  assert.ok(header >= 100);
-  assert.ok(scrim > header, "the scrim covers the header");
-  assert.ok(rail > scrim, "the drawer is over the scrim");
+  const js = readFileSync(new URL("../public/assets/sante/js/pack-media.js", import.meta.url), "utf8");
+  assert.match(css, /\.ml-pill:has\(input:checked\), \.ml-pill\.on \{[^}]*background: #03572d/);
+  assert.match(css, /\.ml-pill:has\(input:focus-visible\), \.ml-pill:focus-visible \{ outline: 2px solid #6C8CFF/);
+  assert.doesNotMatch(css, /\.ml-rail|\.ml-scrim|\.ml-layout|\.ml-head|\.ml-filter-btn|#E4C96A|#8A6513/);
+  assert.doesNotMatch(js, /setDrawer|data-ml-rail|ml-scrim/);
 });
 
 test("file lines and sizes", () => {
@@ -348,8 +340,6 @@ test("the Media Library CSS: equal 1:1 media box, 4 columns, green band, focus l
   const css = readFileSync(new URL("../public/assets/sante/css/pack-media.css", import.meta.url), "utf8");
   assert.match(/^\.ml-thumb \{([^}]*)\}/m.exec(css)?.[1] ?? "", /aspect-ratio:\s*1 \/ 1/);
   assert.match(css, /\.ml-grid \{[^}]*repeat\(4, minmax\(0, 1fr\)\)/);
-  assert.match(css, /\.ml-rail-head \{[^}]*background: #03572d/);
-  assert.match(css, /\.ml-clear \{[^}]*border: 1px dashed/);
   assert.doesNotMatch(css, /201,\s*162,\s*39|#C9A227/i);
   for (const m of css.matchAll(/[^{}]*:focus[^{}]*\{([^}]*)\}/g)) assert.doesNotMatch(m[1], /#E4C96A|#8A6513|gold/i);
   assert.doesNotMatch(css, /\.ml-name:focus/);
@@ -431,14 +421,13 @@ test("text sizes match the owner dashboard (apps/dash dash.css): body 16, labels
   const media = read("pack-media.css");
   const rule = (sel: string) => (new RegExp(`^${sel.replace(/[.[\]]/g, "\\$&")} \\{([^}]*)\\}`, "m").exec(media)?.[1] ?? "");
   const px = (sel: string) => Number(/font(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px/.exec(rule(sel))?.[1]);
-  for (const s of [".ml-cat", ".ml-meta", ".ml-new", ".ml-len", ".ml-chip em", ".ml-m-k", ".ml-m-pub", ".ml-m-cat"]) assert.ok(px(s) >= 14, `${s} ${px(s)}`);
-  for (const s of [".ml-clear", ".ml-status", ".ml-m-meta .ml-m-v", ".ml-m-txt", ".ml-m-acts .ml-act"]) assert.ok(px(s) >= 16, `${s} ${px(s)}`);
+  for (const s of [".ml-cat", ".ml-meta", ".ml-new", ".ml-len", ".ml-m-k", ".ml-m-pub", ".ml-m-cat"]) assert.ok(px(s) >= 14, `${s} ${px(s)}`);
+  for (const s of [".ml-status", ".ml-m-meta .ml-m-v", ".ml-m-txt", ".ml-m-acts .ml-act"]) assert.ok(px(s) >= 16, `${s} ${px(s)}`);
   assert.ok(px(".ml-name") >= 17);
   assert.match(media, /\.ml-search, \.ml-sort, \.ml-count \{[^}]*height: 44px/);
   assert.match(media, /\.ml-page \.ml-search input \{[^}]*font: 500 16px/);
   assert.match(media, /\.ml-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(media, /min-height: 44px/);
-  assert.match(media, /@media \(min-width: 900px\) \{ \.ml-head h1, \.ml-head h2 \{ font-size: 34px;/);
   // The shared member sheets have no text under 14px (the bell count, avatar and progress ring inside fixed circles excepted).
   const bar = read("pack-member-bar.css");
   const small = [...bar.matchAll(/^(.*?)(?:font-size: *|font: *\d+ )(\d+(?:\.\d+)?)px/gm)].filter((m) => Number(m[2]) < 14 && !/pdn-badge|pdn-avatar|tr-ring|tr-cal|mbn-five/.test(m[1]));

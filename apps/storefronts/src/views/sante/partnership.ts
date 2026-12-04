@@ -58,7 +58,7 @@ function rankHero(hub: Hub, rank: unknown): Markup {
   <div class="rank-div" role="separator" aria-label="Rank milestones"><span>Rank Milestones</span></div>
   <div class="rank-rail-wrap"><div class="rank-rail" role="list" aria-label="Partner ranks">${r.steps.map((t, i) => html`
     <div class="rr-step ${t.state}" role="listitem" data-rank="${t.slug}" data-state="${t.state}"${t.state === "current" ? html` aria-current="step"` : ""}>
-      <span class="rr-dot">${t.state === "done" ? SVG(I.check, 12) : t.state === "current" ? SVG(I.crown, 14) : i + 1}</span>
+      <span class="rr-dot">${t.state === "done" || t.state === "current" ? SVG(I.check, 14) : i + 1}</span>
       <span class="rr-lbl">${t.label}</span>
       <span class="rr-you">${t.state === "current" ? "Your rank" : ""}</span>
     </div>`)}</div></div>
@@ -191,17 +191,21 @@ function academySection(a: AcademyData): Markup {
 
 export type MediaData = { state: "ok"; total: number; f: Filters; list: MediaList; items: MediaAsset[] } | { state: "failed" };
 
-/* The full Media Library (ClickUp z8uq9mpu2w): the former /dashboard/media/ page, drawn here (src/views/sante/media.ts). */
+/* The full Media Library (ClickUp z8uq9mpu2w): the former /dashboard/media/ page, drawn here (src/views/sante/media.ts). One card, like Prospects: the green head, then the search and sort,
+   the filter pills and the grid; no heading block and no filter column, so the page is two columns, the vertical menu and this card (PARTNER-UI-UPDATE-1-FIX-2 G6). */
 function mediaSection(m: MediaData): Markup {
   return html`<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" hidden>
+  <section class="phq-card phq-store">${cardHead(I.photo, "Media Library", "")}
   ${m.state === "failed"
-    ? html`<section class="phq-card">${cardHead(I.photo, "Media Library", "Ready-to-post photos and videos for promoting Santé")}<p class="phq-empty" data-phq="media-failed">The Media Library could not load right now. Please try again shortly.</p></section>`
+    ? html`<p class="phq-empty" data-phq="media-failed">The Media Library could not load right now. Please try again shortly.</p>`
     : mediaLibrary(m.f, m.list, m.items, m.items.length)}
-  </div>`;
+  </section></div>`;
 }
 
-/* Settings is a shell: the member's referral username and link. No Botcake, Pancake or token fields (parent z8uq9mn1uq). */
-function settingsSection(hub: Hub): Markup {
+/* Settings: the partner's own details, all read from what the page already has (the hub and the member): the referral username and link, the membership and the current rank, and how the link works.
+   No Botcake, Pancake or token fields (parent z8uq9mn1uq). PARTNER-UI-UPDATE-1-FIX-2 G7: populated for a fully onboarded distributor. */
+function settingsSection(hub: Hub, rank: unknown, distributor: boolean): Markup {
+  const r = rankState(rank);
   return html`<div id="phq-sec-settings" class="phq-sec" data-phq-sec="settings" hidden>
   <section class="phq-card">
     ${cardHead(I.sliders, "Settings", "Your referral details")}
@@ -210,8 +214,10 @@ function settingsSection(hub: Hub): Markup {
       <div><dt>Referral link</dt><dd>${hub.referral_link
         ? html`<span class="set-link tnum" title="${hub.referral_link}">${hub.referral_link}</span> <button class="phq-btn phq-btn-sm" type="button" data-phq-copy="${hub.referral_link}" data-phq-msg="Referral link copied.">Copy</button>`
         : html`<span class="muted">${NO_LINK}</span>`}</dd></div>
+      <div><dt>Membership</dt><dd><span class="badge b-member">${distributor ? "Distributor" : "Member"}</span></dd></div>
+      <div><dt>Current rank</dt><dd data-phq="settings-rank">${r.label}</dd></div>
     </dl>
-    <p class="card-sub">More partner settings will be added here later.</p>
+    <p class="card-sub">Share your referral link. Everyone who joins through it becomes part of your team, and you can follow them under My Team.</p>
   </section></div>`;
 }
 
@@ -270,6 +276,6 @@ export function partnershipContent(v: PartnershipInput): Markup {
   const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, storeList: v.ownerProspects !== undefined, storeTeam: v.ownerTeam !== undefined };
   return partnershipFrame(frame, {
     page: "partnership", active: "prospects", linked: false,
-    body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub, v.ownerTeam)}${academySection(v.academy)}${mediaSection(v.media)}${settingsSection(v.hub)}`,
+    body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub, v.ownerTeam)}${academySection(v.academy)}${mediaSection(v.media)}${settingsSection(v.hub, v.rank, v.sms)}`,
   });
 }

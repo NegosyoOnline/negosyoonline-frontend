@@ -219,11 +219,11 @@ test("the course detail is read per open course, for the signed-in member's own 
 
 test("Media Library tab is the full library (escaped, public store only): cards with Copy and Download, filters, no strip, no link to the old page", async () => {
   const h = await text(await partnershipPage(dashOf(fake(base()))));
-  assert.match(h, /<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" hidden>\s*<div class="ml-page" data-ml-page>/);
+  assert.match(h, /<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" hidden>\s*<section class="phq-card phq-store">[^]*?<div class="ml-page" data-ml-page>/);
   assert.match(h, /<h3 class="ml-name">Promo &lt;one&gt;<\/h3>/);
   assert.match(h, /data-ml-copy data-caption="Hi"/);
   assert.match(h, /\?download=1"/);
-  assert.match(h, /<legend>Type<\/legend>/);
+  assert.match(h, /data-ml-pills/);
   assert.match(h, /data-phq-tab="media">[^]*?<span class="sec-count tnum">7<\/span>/);
   assert.match(h, /css\/pack-media\.css\?v=[0-9a-f]{8}/);
   assert.match(h, /js\/pack-media\.js\?v=[0-9a-f]{8}/);
@@ -277,7 +277,7 @@ test("the route and its assets exist, the script writes no HTML, and the CSS has
 });
 
 test("Member and Distributor see the same page; the Distributor adds only the SMS Marketing tab", async () => {
-  const strip = (h: string) => h.replace(/<a class="sec-tab" href="\/dashboard\/partnership\/sms\/"[\s\S]*?<\/a>/, "").replace(/<section class="phq-card rank-hero"[\s\S]*?<\/section>/, ""); // the hero differs by design: a distributor is at the Distributor milestone
+  const strip = (h: string) => h.replace(/<a class="sec-tab" href="\/dashboard\/partnership\/sms\/"[\s\S]*?<\/a>/, "").replace(/<section class="phq-card rank-hero"[\s\S]*?<\/section>/, "").replace(/<div><dt>Membership<\/dt>[\s\S]*?<\/div>\s*<div><dt>Current rank<\/dt>[\s\S]*?<\/div>/, ""); // the hero differs by design: a distributor is at the Distributor milestone
   const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
   const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor", capabilities: { sms_marketing: true } })))));
   assert.equal(strip(m).replace(/\s+/g, " "), strip(d).replace(/\s+/g, " "));

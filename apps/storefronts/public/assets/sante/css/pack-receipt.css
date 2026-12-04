@@ -1,0 +1,88 @@
+/* This storefront's own file: the My Purchases receipt modal (ClickUp z8uq9mpxgr), after TWCinc's mp-rc / mp-modal rules in
+   app/static/dashboard/subscriber/css/purchases.css, in the Santé green (#007A3D, dark #005B2E, light #8CC63F). Dark theme is
+   html[data-theme="dark"]. Coach Ed's K6 (2026-12-04): no blue ring or border, no autofocus on load; the keyboard focus of the X and
+   Print is one thin outline in the house dark green (--pk-focus), never blue, never gold. Phone: the modal is a full-screen sheet. */
+.mp-rcm { --rc-ink: #1F2933; --rc-muted: #657389; --rc-line: #E2E8F0; --rc-ice: #F3F8F4; --rc-green: #007A3D; --rc-dark: #005B2E; --rc-light: #8CC63F; --rc-paper: #fff; --rc-focus: var(--pk-focus, #03572d); }
+html[data-theme="dark"] .mp-rcm { --rc-ink: #E8EEF0; --rc-muted: #9AA7B5; --rc-line: rgba(255,255,255,.14); --rc-ice: rgba(255,255,255,.06); --rc-paper: #1a211e; --rc-focus: var(--pk-focus, #8BE0B8); }
+.mp-rcm[hidden] { display: none; }
+.mp-rcm { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; font-family: 'Open Sans', system-ui, sans-serif; color: var(--rc-ink); }
+.mp-rcm-backdrop { position: absolute; inset: 0; background: rgba(15, 21, 18, .55); }
+.mp-rcm-dialog { position: relative; width: 100%; max-width: 560px; max-height: 100%; overflow: auto; border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.35); outline: none; overscroll-behavior: contain; }
+.mp-rcm-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.mp-rcm-x { position: absolute; top: 14px; right: 16px; z-index: 5; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background .15s; }
+.mp-rcm-x:hover { background: rgba(255,255,255,.32); }
+.mp-rcm-x:focus:not(:focus-visible) { outline: none; }
+.mp-rcm-x:focus-visible, .mp-rc-print:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.mp-rc-print:focus-visible { outline-color: var(--rc-focus); }
+.mp-rcm-error { padding: 24px; text-align: center; color: #b3261e; font-size: 13px; background: var(--rc-paper); border-radius: 14px; }
+body.mp-rcm-open { overflow: hidden; }
+
+.mp-receipt { background: var(--rc-paper); border: 1px solid var(--rc-line); border-radius: 14px; overflow: hidden; }
+.mp-rc-head { background: linear-gradient(150deg, var(--rc-dark), var(--rc-green)); color: #fff; padding: 22px 56px 22px 26px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.mp-rc-co b { display: block; font-size: 15.5px; }
+.mp-rc-co span { font-size: 10.5px; color: #d3ecd9; letter-spacing: .06em; }
+.mp-rc-no { margin-left: auto; text-align: right; }
+.mp-rc-no span { display: block; font-size: 9.5px; letter-spacing: .18em; color: var(--rc-light); font-weight: 800; text-transform: uppercase; }
+.mp-rc-no b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+.mp-rc-rule { height: 4px; background: linear-gradient(90deg, var(--rc-light), var(--rc-green)); }
+.mp-rc-body { padding: 26px; position: relative; }
+.mp-rc-stamp { position: absolute; top: 34px; right: 30px; transform: rotate(-11deg); border: 3px solid #2e7d32; color: #2e7d32; font-weight: 900; letter-spacing: .24em; font-size: 17px; padding: 6px 16px; border-radius: 8px; opacity: .5; pointer-events: none; }
+html[data-theme="dark"] .mp-rc-stamp { border-color: #7bc98a; color: #7bc98a; }
+.mp-rc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 26px; margin-bottom: 20px; }
+.mp-rc-field { padding: 9px 0; border-bottom: 1px dashed var(--rc-line); min-width: 0; }
+.mp-rc-field span:not(.mp-pill) { display: block; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--rc-muted); font-weight: 800; }
+.mp-rc-field span.mp-pill { margin-top: 3px; }
+.mp-rc-field b { display: block; font-size: 13.5px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
+.mp-rc-ship { margin-top: 18px; display: grid; gap: 0; }
+.mp-pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; font-size: 11px; font-weight: 700; padding: 3px 10px; letter-spacing: .02em; }
+.mp-pill-ok { background: rgba(46,125,50,.12); color: #2e7d32; }
+.mp-pill-warn { background: rgba(230,150,20,.14); color: #8a5300; }
+.mp-pill-rej { background: rgba(192,57,43,.14); color: #a12b21; }
+.mp-pill-mut { background: rgba(0,122,61,.10); color: var(--rc-dark); }
+html[data-theme="dark"] .mp-pill-ok { background: rgba(90,180,110,.16); color: #7bc98a; }
+html[data-theme="dark"] .mp-pill-warn { background: rgba(230,170,80,.16); color: #e8b45a; }
+html[data-theme="dark"] .mp-pill-rej { background: rgba(240,104,92,.16); color: #f0685c; }
+html[data-theme="dark"] .mp-pill-mut { background: rgba(140,198,63,.14); color: #b5dc86; }
+.mp-rc-item { display: flex; justify-content: space-between; align-items: center; background: var(--rc-ice); border: 1px solid var(--rc-line); border-radius: 11px; padding: 15px 18px; margin-bottom: 8px; gap: 12px; }
+.mp-rc-item b { display: block; font-size: 14px; }
+.mp-rc-item span { font-size: 11.5px; color: var(--rc-muted); }
+.mp-rc-amt { font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mp-rc-sums { padding: 6px 4px 12px; }
+.mp-rc-line { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
+.mp-rc-line span { color: var(--rc-muted); }
+.mp-rc-line b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.mp-rc-total { display: flex; justify-content: space-between; align-items: center; padding: 15px 18px; background: var(--rc-dark); color: #fff; border-radius: 11px; }
+.mp-rc-total span { font-size: 11px; letter-spacing: .16em; font-weight: 800; color: var(--rc-light); text-transform: uppercase; }
+.mp-rc-total b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.mp-rc-foot { padding: 16px 26px 22px; border-top: 1px solid var(--rc-line); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mp-rc-notes { display: flex; flex-direction: column; gap: 6px; max-width: 360px; }
+.mp-rc-foot p { font-size: 11px; color: var(--rc-muted); line-height: 1.5; margin: 0; }
+.mp-rc-taxnote { font-weight: 700; color: var(--rc-ink); }
+.mp-rc-print { margin-left: auto; background: var(--rc-green); color: #fff; border: none; border-radius: 9px; font-weight: 700; font-size: 12.5px; padding: 9px 16px; cursor: pointer; font-family: inherit; }
+.mp-rc-print:hover { background: var(--rc-dark); }
+.mp-rc-print:focus:not(:focus-visible) { outline: none; }
+
+/* Phone: a full-screen sheet. */
+@media (max-width: 640px) {
+  .mp-rcm { padding: 0; align-items: stretch; }
+  .mp-rcm-dialog { max-width: none; height: 100%; border-radius: 0; box-shadow: none; background: var(--rc-paper); }
+  .mp-receipt { border: 0; border-radius: 0; min-height: 100%; display: flex; flex-direction: column; }
+  .mp-rc-body { flex: 1 1 auto; padding: 20px 18px; }
+  .mp-rc-head { padding: 22px 56px 18px 18px; padding-top: calc(22px + env(safe-area-inset-top, 0px)); }
+  .mp-rcm-x { top: calc(16px + env(safe-area-inset-top, 0px)); }
+  .mp-rc-grid { grid-template-columns: 1fr; }
+  .mp-rc-stamp { top: 10px; right: 14px; font-size: 14px; padding: 4px 12px; }
+  .mp-rc-foot { padding: 14px 18px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .mp-rc-print { margin-left: 0; width: 100%; padding: 12px 16px; }
+}
+
+/* Print: only the receipt, no button, no backdrop. */
+@media print {
+  body * { visibility: hidden !important; }
+  .mp-rcm, .mp-rcm * { visibility: visible !important; }
+  .mp-rcm { position: absolute; inset: auto; left: 0; top: 0; width: 100%; padding: 0; display: block; }
+  .mp-rcm-backdrop, .mp-rcm-x, .mp-rc-print { display: none !important; }
+  .mp-rcm-dialog { max-width: none; max-height: none; overflow: visible; box-shadow: none; border-radius: 0; }
+  .mp-receipt { border: none; }
+  .mp-rc-head, .mp-rc-total, .mp-rc-rule { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

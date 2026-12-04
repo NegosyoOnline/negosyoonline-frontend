@@ -311,6 +311,8 @@ export type HomePanels = {
   terms?: TermsVersion | null;
   /** The member/orders card of this pack order, for the Shipment line. */
   order?: OrderCard | null;
+  /** The My Purchases timeline carries the pack payment row, so the card shows only while a Xendit payment needs an action. */
+  timeline?: boolean;
 };
 
 /** The panels the home shows, in TWCinc's order: the payment card, the registration card (the lock dialog when rejected). */
@@ -321,7 +323,7 @@ export function homePanels(h: HomePanels): Markup {
   const re = h.reg_errors ?? NO_ERRORS;
   const posted = h.posted ?? {};
   return html`<style>${safe(PANEL_CSS)}${h.registration?.terms_required ? safe(TERMS_CSS) : ""}</style>
-${packCard(p, h.order ?? null)}
+${h.timeline && !(p.payment_status === "awaiting_xendit" || p.payment_status === "xendit_mismatch" || p.payment_status === "xendit_expired") ? "" : packCard(p, h.order ?? null)}
 ${h.registration ? registrationPanel(h.registration, h.mobile, re, !!p.lock, posted, h.terms ?? null) : ""}
 ${p.lock ? lockDialog(p, h.registration, h.mobile, pe, re, posted, h.terms ?? null) : ""}`;
 }

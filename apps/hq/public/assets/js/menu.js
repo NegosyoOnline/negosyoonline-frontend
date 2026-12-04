@@ -24,6 +24,9 @@
   var INBOX = { href: "/inbox/sms/", label: "Inbox", icon: "M4 5h16v11H8l-4 4zM8 9h8M8 12h5" };
   var CONTACTS = { href: "/contacts/", label: "Contacts", icon: "M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.2a3.5 3.5 0 0 1 0 6.6" };
   var SUBSCRIBERS = { href: "/subscribers/", label: "Subscribers", icon: "M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M17 11l2 2 3-3.5" };
+  /* Products (PIM, ClickUp z8uq9mq1ta): the Product Information editor. Gated like the others: drawn only when the staff API
+     answers its list 200, or in development when the fake-data adapter is on (config pimFake). */
+  var PRODUCTS = { href: "/products/", label: "Products", icon: "M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8", within: true };
   /* The SVG namespace, read from the wordmark already on the page. */
   var mark = document.querySelector ? document.querySelector("svg") : null;
   var SVG = mark ? mark.namespaceURI : null;
@@ -78,7 +81,7 @@
   var H = window.NOHq;
   if (!H || typeof H.call !== "function") return;
 
-  var pills = [], dots = [], contactsLink = null, subscribersLink = null;
+  var pills = [], dots = [], contactsLink = null, subscribersLink = null, productsLink = null;
   function unreadWords(n) { return n > 0 ? "Inbox, " + n + " unread" : "Inbox, no unread texts"; }
 
   /* The unread number on the menu entry and the dot on the bell. The Inbox page calls this after it has
@@ -133,6 +136,15 @@
     if (!res || res.status !== 200) return;
     contactsLink = entry(CONTACTS, location.pathname.indexOf("/contacts/") === 0, subscribersLink || settingsLink);
   });
+
+  function drawProducts() {
+    productsLink = entry(PRODUCTS, location.pathname.indexOf("/products/") === 0, subscribersLink || settingsLink);
+  }
+  if (H.cfg && H.cfg.pimFake === true) drawProducts();
+  else {
+    /* CONTRACT: the route that says whether this person may open the Product Information editor (a 200 draws the entry). */
+    H.call("GET", "pim/categories/").then(function (res) { if (res && res.status === 200) drawProducts(); });
+  }
 
   /* Only a 200 draws the entry; a 404 is the switch being off. The body is the smallest the route takes, and the
      answer is not read. */

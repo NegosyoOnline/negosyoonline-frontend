@@ -1,0 +1,147 @@
+/* My Purchases (/dashboard/purchases/), the Santé member dashboard (ClickUp z8uq9mpxgr; SANTE-MY-PURCHASES-TWC-UI, Coach Ed 2026-12-04).
+   Adapted from TWCinc (read only, never imported), layout, design and interactions:
+     /Users/edgeronilla/Dev/twcinc/app/dashboard/templates/dashboard/purchases/home.html          (membership card + purchase timeline by year)
+     /Users/edgeronilla/Dev/twcinc/app/dashboard/templates/dashboard/purchases/_receipt_card.html  (acknowledgment receipt card)
+     /Users/edgeronilla/Dev/twcinc/app/dashboard/templates/dashboard/purchases/_receipt_fragment.html, receipt.html (receipt in a modal)
+     /Users/edgeronilla/Dev/twcinc/app/static/dashboard/subscriber/css/purchases.css, js/purchases.js
+   Dropped: every TWC ordering, balance top-up and reapply action (no ordering in our dashboard). The data is the member/orders card
+   list the page already read; the receipt is drawn from the same card, so there is no new route and no new field. */
+import { html, safe, type Markup } from "../../lib/html.ts";
+import type { OrderCard } from "../../lib/pack-api.ts";
+import type { MembershipType } from "../../lib/django.ts";
+import { PURCHASES_LIST_ERROR } from "./member-pages.ts";
+import { HELP_PATH, PURCHASES_PATH } from "./member.ts";
+import { REGISTERED_LINE, shortDate } from "./pack-orders.ts";
+import { receiptModal } from "./pack-receipt.ts";
+
+export const NO_PURCHASES_LINE = "No purchases yet.";
+
+const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "14 November 2026" in Manila time; "" for an unreadable date. */
+function longDate(iso: string): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const d = new Date(t + 8 * 3600 * 1000);
+  return `${d.getUTCDate()} ${MONTHS_LONG[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+const yearOf = (iso: string): string => {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? String(new Date(t + 8 * 3600 * 1000).getUTCFullYear()) : "";
+};
+const centavos = (text: string): number => Math.round((Number.parseFloat(text.replace(/,/g, "")) || 0) * 100);
+const pesoText = (c: number): string => `${Math.trunc(c / 100).toLocaleString("en-US")}.${String(c % 100).padStart(2, "0")}`;
+
+type Pill = { cls: string; label: string };
+/** The payment pill of a purchase: ok, warn, mut or rej, in TWC's pill set. */
+function pillOf(c: OrderCard): Pill {
+  switch (c.payment_status) {
+    case "verified": return { cls: "ok", label: "Paid" };
+    case "rejected": return { cls: "rej", label: "Needs attention" };
+    case "awaiting_xendit": return { cls: "warn", label: "Waiting for payment" };
+    case "xendit_expired": return { cls: "mut", label: "Payment not completed" };
+    default: return { cls: "warn", label: "Under review" };
+  }
+}
+const isPaid = (c: OrderCard) => c.payment_status === "verified";
+
+/** The ordered steps' date for a label ("" when none). */
+const stepDate = (c: OrderCard, label: string): string => c.steps.find((s) => s.label === label && s.state === "done")?.date ?? "";
+
+function shipmentLine(c: OrderCard): string {
+  if (stepDate(c, "Delivered") || c.steps.find((s) => s.label === "Delivered")?.state === "done") return "Delivered";
+  if (c.steps.find((s) => s.label === "Shipped")?.state === "done") return "Shipped";
+  return "Preparing your order";
+}
+
+function event(c: OrderCard): Markup {
+  const p = pillOf(c);
+  const paid = isPaid(c);
+  const cls = p.cls === "rej" ? " mp-event-rej" : "";
+  const m = c.membership;
+  const bot = html`<div class="mp-event-bot">
+    <span class="mp-amt">&#8369;${c.total}</span>
+    ${paid ? html`<span class="mp-detail">${shipmentLine(c)}${c.courier ? html` &middot; ${c.courier}` : ""}${c.tracking ? html` &middot; Tracking# ${c.tracking}` : ""}</span>` : ""}
+    <span class="mp-flex"></span>
+    ${paid ? html`<button type="button" class="mp-rcpt" data-mp-receipt="${c.order_number}">View receipt</button>` : ""}
+  </div>`;
+  const body = c.payment_status === "rejected"
+    ? html`<div class="mp-reject"><div class="mp-reject-head">Not approved</div><p class="mp-reject-note">${c.problem_line} Send a new proof of payment, or contact the store with this order number.</p></div>`
+    : c.problem ? html`<p class="mp-note">${c.problem_line}</p>`
+    : c.under_review ? html`<p class="mp-note">We received your payment. The store is checking it, and your order starts processing once it is verified.</p>`
+    : c.awaiting_payment ? html`<p class="mp-note">This purchase will start processing once payment is completed.</p>`
+    : "";
+  const steps = paid && c.steps.length ? html`<ol class="mp-steps">${c.steps.map((s) => html`<li class="mp-step is-${s.state}"><span class="mp-step-dot">${s.state === "done" ? safe("&#10003;") : s.num}</span><span class="mp-step-lbl">${s.label}</span>${s.date && shortDate(s.date, false) ? html`<span class="mp-step-date">${shortDate(s.date, false)}</span>` : ""}</li>`)}</ol>` : "";
+  const detail = html`<details class="mp-fold">
+    <summary class="mp-fold-sum">Details</summary>
+    <dl class="mp-dl">
+      <div><dt>Item</dt><dd>${c.item_lines.length ? c.item_lines.map((l) => html`<span class="mp-dd">&times;${l.qty} ${l.name}</span>`) : c.headline}</dd></div>
+      <div><dt>Shipping fee</dt><dd>${c.shipping_label}</dd></div>
+      ${c.courier || c.tracking ? html`<div><dt>Waybill</dt><dd>${c.courier}${c.courier && c.tracking ? " · " : ""}${c.tracking}</dd></div>` : ""}
+      ${c.address ? html`<div><dt>Deliver to</dt><dd>${c.receiver_name}${c.receiver_mobile ? html` &middot; ${c.receiver_mobile}` : ""}<br>${c.address}</dd></div>` : ""}
+      ${m ? html`<div><dt>Membership</dt><dd><b>${m.label}</b><br>${m.registered ? REGISTERED_LINE : m.line}${m.registered && m.sante_member_id ? html`<br>Member / Reference ID ${m.sante_member_id}` : ""}</dd></div>` : ""}
+    </dl>
+  </details>`;
+  return html`<article class="mp-event${cls}" id="order-${c.order_number}">
+  <div class="mp-event-top">
+    <b>${c.headline}</b>
+    <span class="mp-pill mp-pill-${p.cls}">${p.label}</span>
+    <span class="mp-event-date">${shortDate(c.created_at)}</span>
+  </div>
+  <div class="mp-event-mid">${c.order_number} &middot; ${c.payment_label}${m?.registered ? html` &middot; <span class="mp-joined">Membership registered</span>` : ""}</div>
+  ${body}${steps}${bot}${detail}
+</article>`;
+}
+
+export type PurchasesArgs = { cards: OrderCard[] | null; name: string; tier: MembershipType; store: string; noPurchaseLine: string };
+
+/** The one JSON block the receipt modal reads (contract with pack-receipt.ts): per order number, only fields this page already has. */
+function receiptsData(paid: OrderCard[], a: PurchasesArgs): Markup {
+  const data: Record<string, unknown> = {};
+  for (const c of paid) {
+    const one = c.item_lines.length === 1 && c.item_lines[0]!.qty === 1;
+    data[c.order_number] = {
+      number: c.order_number, placed_at: c.created_at, paid_at: stepDate(c, "Payment Verified") || null, store: a.store, received_from: c.receiver_name || a.name,
+      status: c.chip_label, payment_status: c.payment_status, payment_label: c.payment_label, method: c.payment_label,
+      items: c.item_lines.map((l) => ({ name: l.name, qty: l.qty, unit_price: one ? c.total : null, line_total: one ? c.total : null })),
+      subtotal: c.total, shipping: c.shipping_label, discount: null, total: c.total,
+      ship_to: { name: c.receiver_name, phone: c.receiver_mobile, address: c.address }, courier: c.courier || null, tracking: c.tracking || null,
+    };
+  }
+  const json = JSON.stringify(data).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  return html`<script type="application/json" id="mp-receipts">${safe(json)}</script>`;
+}
+
+/** The page body under the hero: the membership card on the left, the purchase timeline (by year) on the right, and one receipt dialog per paid purchase. */
+export function purchasesTimeline(a: PurchasesArgs): Markup {
+  if (a.cards === null) {
+    return html`<section class="mp-empty" data-mh-list="error" role="alert">${PURCHASES_LIST_ERROR} <a class="mp-link" href="${PURCHASES_PATH}">Try again</a> or <a class="mp-link" href="${HELP_PATH}#order">get help</a>.</section>`;
+  }
+  const sorted = [...a.cards].sort((x, y) => (Date.parse(y.created_at) || 0) - (Date.parse(x.created_at) || 0));
+  const paid = sorted.filter(isPaid);
+  const total = paid.reduce((n, c) => n + centavos(c.total), 0);
+  const since = [...paid].reverse()[0];
+  const reg = sorted.find((c) => c.membership?.registered && c.membership.sante_member_id)?.membership;
+  const card = html`<aside class="mp-card" aria-label="Membership card">
+    <div class="mp-card-kicker">${a.store} Membership</div>
+    <div class="mp-card-name">${a.name}</div>
+    <div class="mp-card-tier">${a.tier === "distributor" ? "Distributor" : "Member"}${reg ? html` &middot; ${reg.sante_member_id}` : ""}</div>
+    <div class="mp-card-row"><span>Member since</span><b>${since ? shortDate(since.created_at) : "-"}</b></div>
+    <div class="mp-card-row"><span>Total Payment</span><b>&#8369;${pesoText(total)}</b></div>
+    <div class="mp-card-row"><span>Purchases</span><b>${sorted.length}</b></div>
+  </aside>`;
+  let last = "";
+  const rows = sorted.map((c) => {
+    const y = yearOf(c.created_at);
+    const head = y !== last ? html`<div class="mp-year">${y}</div>` : "";
+    last = y;
+    return html`${head}${event(c)}`;
+  });
+  return html`<div class="mp-page" id="pp-dash-orders" data-mh-list="orders">
+  <div class="mp-grid">
+    ${card}
+    <section class="mp-timeline" aria-label="Purchase timeline">${sorted.length ? rows : html`<div class="mp-empty">${a.cards.length === 0 ? a.noPurchaseLine : NO_PURCHASES_LINE}</div>`}</section>
+  </div>
+  ${receiptsData(sorted.filter(isPaid), a)}
+  ${safe(receiptModal())}
+</div>`;
+}

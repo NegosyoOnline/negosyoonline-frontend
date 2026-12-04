@@ -51,7 +51,7 @@ const HOME = FULL.address.home_address;
 const LOCKED = { home_address: HOME, home_address_locked: true };
 const PACK_AGREEMENT = ok({ price_centavos: 148800, currency: "PHP", available: true, agreement: { id: 7, label: "v1", effective_date: "2026-11-01" }, payment_accounts: [] });
 
-test("the Account Settings page: header card, the five cards, the Membership Agreement viewer, and no inline script", async () => {
+test("the Account Settings page: header card, the four cards, the Membership Agreement viewer, and no inline script", async () => {
   const f = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], pack: [PACK_AGREEMENT], "member/account": [ok({ ...FULL, hold_banner: "Your registration is on hold." })] });
   const r = await accountPage(dashOf(f));
   assert.equal(r.status, 200);
@@ -66,7 +66,7 @@ test("the Account Settings page: header card, the five cards, the Membership Agr
   assert.match(b, /<b>100%<\/b> complete/);
   assert.match(b, /<h3>You&rsquo;re all set<\/h3>/);
   assert.match(b, /<span aria-hidden="true">JD<\/span>/); // no photo: initials, as the member bar shows them
-  assert.equal((b.match(/class="ac-ico"/g) ?? []).length, 5); // an icon left of each card title (Profile, Address, Contact, Santé referral code, Legal)
+  assert.equal((b.match(/class="ac-ico"/g) ?? []).length, 4); // an icon left of each card title
   assert.match(b, /<h2 class="ac-sect"><span class="ac-sect-ico"><svg/);
   assert.equal((b.match(/class="ac-lg-ico"/g) ?? []).length, 3); // a document icon on each Legal row
   for (const t of ["Profile Details", "Address", "Contact &amp; Security", "Legal &amp; Agreements"]) assert.ok(b.includes(t), t);
@@ -522,25 +522,28 @@ test("the retired step pages redirect to /dashboard/account/", () => {
 /* ---- the Santé referral code card (SANTE-REF-PER-MEMBER) ---- */
 const LINK = "https://partner.mysante.com/p/storefront-sphv01023?ref=MjE5Njc0&country=PH&cart=premium";
 
-test("Account page: the Santé referral code card sits after Contact & Security and before Legal, id sante-ref, Not added yet or the saved code, no input until the script opens it", async () => {
+test("Account page: Profile Details carries the read-only Santé username and the Santé referral code row (#sante-ref) after Date of birth; no separate card, no input until the script opens it", async () => {
   const empty = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], pack: [PACK_AGREEMENT], "member/account": [ok(FULL)] });
   const h = await (await accountPage(dashOf(empty))).text();
-  const card = h.slice(h.indexOf('id="sante-ref"'), h.indexOf('id="legal"'));
-  assert.ok(h.indexOf('aria-labelledby="ac-t-contact"') < h.indexOf('id="sante-ref"'));
-  assert.match(h, /<section class="pk-card ac-card" id="sante-ref" aria-labelledby="ac-t-sante-ref"/);
-  assert.match(card, /<h2 id="ac-t-sante-ref">Santé referral code<\/h2><p>Used in your Santé Barley order links<\/p>/);
-  assert.match(card, /data-ac-ref-code="" data-ac-ref-path="\/dashboard\/account\/sante-ref\/"/);
-  assert.match(card, /class="ac-none">Not added yet</);
-  assert.match(card, /data-ac-ref-edit>Add<\/button>/);
-  assert.match(card, /Find it in your Santé link after ref=, e\.g\. MjE5Njc0\. Pasting the whole link works too\./);
-  assert.doesNotMatch(card, /<input/i);
-  const saved = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], pack: [PACK_AGREEMENT], "member/account": [ok({ ...FULL, sante_ref_code: ' Mj"E5< ' })] });
+  assert.doesNotMatch(h, /aria-labelledby="ac-t-sante-ref"|Used in your Santé Barley order links/);
+  const profile = h.slice(h.indexOf('aria-labelledby="ac-t-profile"'), h.indexOf('aria-labelledby="ac-t-address"'));
+  assert.ok(profile.indexOf("Date of birth") < profile.indexOf("Santé username") && profile.indexOf("Santé username") < profile.indexOf("Santé referral code"));
+  assert.match(profile, /<dt>Santé username<\/dt><dd><span class="ac-none">Not set yet<\/span><\/dd>/);
+  assert.match(profile, /id="sante-ref" data-ac-ref data-ac-ref-code="" data-ac-ref-path="\/dashboard\/account\/sante-ref\/"/);
+  assert.match(profile, /class="ac-none">Not added yet</);
+  assert.match(profile, /data-ac-ref-edit aria-label="Add Santé referral code">Add<\/button>/);
+  assert.match(profile, /Find it in your Santé link after ref=, e\.g\. MjE5Njc0\. Pasting the whole link works too\./);
+  assert.doesNotMatch(profile, /<input/i);
+  assert.equal((h.match(/id="sante-ref"/g) ?? []).length, 1);
+  assert.match(profile, /data-ac-open="profile"/); // the header Edit (name, gender, date of birth) stays
+  const saved = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], pack: [PACK_AGREEMENT], "member/account": [ok({ ...FULL, referral_username: "twc_joy", sante_ref_code: ' Mj"E5< ' })] });
   const h2 = await (await accountPage(dashOf(saved))).text();
-  const card2 = h2.slice(h2.indexOf('id="sante-ref"'), h2.indexOf('id="legal"'));
-  assert.match(card2, /data-ac-ref-code="Mj&quot;E5&lt;"/);
-  assert.match(card2, /data-ac-ref-edit>Edit<\/button>/);
-  assert.doesNotMatch(card2, /Not added yet/);
-  assert.doesNotMatch(card2, /Mj"E5</);
+  const p2 = h2.slice(h2.indexOf('aria-labelledby="ac-t-profile"'), h2.indexOf('aria-labelledby="ac-t-address"'));
+  assert.match(p2, /<dt>Santé username<\/dt><dd>twc_joy<\/dd>/);
+  assert.match(p2, /data-ac-ref-code="Mj&quot;E5&lt;"/);
+  assert.match(p2, /data-ac-ref-edit aria-label="Edit Santé referral code">Edit<\/button>/);
+  assert.doesNotMatch(p2, /Not added yet/);
+  assert.doesNotMatch(p2, /Mj"E5</);
 });
 
 test("santeRefPost: a code or pasted link goes to Django's sante-ref route with the session as data; the saved code comes back as JSON", async () => {

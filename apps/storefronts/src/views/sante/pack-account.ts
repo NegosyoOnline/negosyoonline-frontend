@@ -98,7 +98,6 @@ const ICON = {
   person: svg('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
   pin: svg('<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>'),
   lock: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
-  link: svg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'),
   doc: svg('<path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h6"/>'),
 };
 
@@ -321,6 +320,11 @@ ${next ? html`<p class="ac-eyebrow">Account setup</p><h3>Continue setup</h3><p>$
 ${cardHead("Profile Details", "Your name, gender and date of birth.", ICON.person, edit("profile"))}
 <dl class="ac-body">
 ${kv("Full name", a.member_name)}${kv("Gender", GENDER_LABEL[a.gender] ?? "")}${kv("Date of birth", birthLabel(a.birth_date))}
+<div class="ac-kv"><dt>Santé username</dt><dd>${a.referral_username || html`<span class="ac-none">Not set yet</span>`}</dd></div>
+<div class="ac-kv ac-ref" id="sante-ref" data-ac-ref data-ac-ref-code="${a.sante_ref_code}" data-ac-ref-path="${SANTE_REF_PATH}"><dt>Santé referral code</dt><dd>
+<div class="ac-ref-line"><span class="ac-ref-val tnum" data-ac-ref-val>${a.sante_ref_code || html`<span class="ac-none">Not added yet</span>`}</span><button type="button" class="ac-link" data-ac-ref-edit aria-label="${a.sante_ref_code ? "Edit" : "Add"} Santé referral code">${a.sante_ref_code ? "Edit" : "Add"}</button></div>
+<div class="ac-ref-form" data-ac-ref-form hidden></div>
+<p class="ac-ref-help" data-ac-ref-help>${SANTE_REF_HELP}</p></dd></div>
 </dl>
 </section>
 
@@ -339,15 +343,6 @@ ${cardHead("Contact & Security", "Your sign-in details.", ICON.lock)}
 <div class="ac-row"><div class="ac-lbl">Email address</div><div class="ac-val">${a.email_masked || html`<span class="ac-none">Not set</span>`}</div><div class="ac-act">${state(a.email_state === "verified", "Verified", "Not verified")}${a.email_state !== "verified" ? html`<button type="button" class="ac-link" data-ac-contact="email" data-ac-mode="verify" aria-haspopup="dialog">Verify</button>` : ""}<button type="button" class="ac-link" data-ac-contact="email" aria-haspopup="dialog">Change</button></div></div>
 <div class="ac-row"><div class="ac-lbl">Alternative email</div><div class="ac-val">${a.alt_email_masked || html`<span class="ac-none">Not added</span>`}</div><div class="ac-act">${a.alt_email_masked ? state(a.alt_email_verified, "Verified", "Not verified") : ""}<button type="button" class="ac-link" data-ac-contact="alt_email" aria-haspopup="dialog">${a.alt_email_masked ? "Change" : "Add"}</button></div></div>
 <div class="ac-row"><div class="ac-lbl">Sign-in</div><div class="ac-val">One-time code to your mobile or email</div></div>
-</div>
-</section>
-
-<section class="pk-card ac-card" id="sante-ref" aria-labelledby="ac-t-sante-ref" data-ac-ref data-ac-ref-code="${a.sante_ref_code}" data-ac-ref-path="${SANTE_REF_PATH}">
-${cardHead("Santé referral code", "Used in your Santé Barley order links", ICON.link, html`<button type="button" class="ac-btn" data-ac-ref-edit>${a.sante_ref_code ? "Edit" : "Add"}</button>`, "ac-t-sante-ref")}
-<div class="ac-rows">
-<div class="ac-row ac-ref-row"><div class="ac-lbl">Your code</div><div class="ac-val tnum" data-ac-ref-val>${a.sante_ref_code || html`<span class="ac-none">Not added yet</span>`}</div></div>
-<div class="ac-ref-form" data-ac-ref-form hidden></div>
-<p class="ac-ref-help" data-ac-ref-help>${SANTE_REF_HELP}</p>
 </div>
 </section>
 

@@ -156,16 +156,16 @@ html[data-theme="dark"] .ac-otp .otp-box{background:#0f1512;color:#E6EDE9;border
 @media (max-width:480px){.ac-checks{flex-wrap:nowrap;gap:0 7px;font-size:11.5px;justify-content:flex-start}.ac-checks li{gap:2px;min-width:0}.ac-checks li:before{width:9px;height:9px;border-width:1.5px}.ac-checks small{font-size:9px}}
 @media (max-width:370px){.ac-checks{font-size:11px;gap:0 6px}.ac-checks small{font-size:8.5px}}
 
-/* Santé referral code card (SANTE-REF-PER-MEMBER) */
-#sante-ref{scroll-margin-top:84px}
-.ac-ref-form{padding:12px 0 4px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.ac-ref-form[hidden],.ac-ref-row[hidden]{display:none}
-.ac-ref-lbl{font-weight:700;font-size:14px}
+/* Santé referral code row inside Profile Details (SANTE-REF-PER-MEMBER) */
+#sante-ref{scroll-margin-top:84px;grid-column:1/-1}
+.ac-ref-line{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.ac-ref-line[hidden],.ac-ref-form[hidden]{display:none}
+.ac-ref-val{min-width:0;overflow-wrap:anywhere;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ac-ref-form{padding:6px 0 2px;display:flex;flex-direction:column;gap:8px;min-width:0;font-weight:400}
 .ac-ref-form .inp{width:100%;box-sizing:border-box;min-height:48px;font-size:16px}
 .ac-ref-btns{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .ac-ref-btns .btn.sm{min-height:44px}
 .ac-ref-msg{margin:0;font-size:14px;color:var(--accent);overflow-wrap:anywhere}
 .ac-ref-msg.bad{color:var(--err);font-weight:700}
-.ac-ref-help{margin:4px 0 10px;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
-.ac-ref-row .ac-val{overflow-wrap:anywhere;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-[data-ac-busy][aria-busy="true"],.ac-ref-btns .btn[aria-busy="true"]{opacity:.7;pointer-events:none}
+.ac-ref-help{margin:4px 0 0;font-size:13.5px;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
+.ac-ref-btns .btn[aria-busy="true"]{opacity:.7;pointer-events:none}

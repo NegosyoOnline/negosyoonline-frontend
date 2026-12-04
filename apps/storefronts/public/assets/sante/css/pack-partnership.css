@@ -32,8 +32,8 @@
 .phq .rank-div::before, .phq .rank-div::after { content: ""; flex: 0 1 110px; min-width: 24px; height: 1px; background: rgba(255,255,255,.25); }
 .phq .rank-div span { color: var(--gl); font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
 /* Rank Milestones: the connector line between the dots is ported from TWCinc app/static/dashboard/subscriber/css/partnership.css (.rr-step::before, the "rank rail"), with the template
-   /Users/edgeronilla/Dev/twcinc/app/partnership/templates/partnership/partials/_rank_hero.html. Seven milestones in one row; on a phone the row wraps into rows of four and the line runs per row. */
-.phq .rank-rail { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px 0; }
+   /Users/edgeronilla/Dev/twcinc/app/partnership/templates/partnership/partials/_rank_hero.html. Eight milestones in one row; on a phone the row wraps into two rows of four and the line runs per row. */
+.phq .rank-rail { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 14px 0; }
 .phq .rr-step { padding: 0 2px; position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .phq .rr-step::before { content: ""; position: absolute; top: 13px; right: 50%; width: 100%; height: 3px; border-radius: 2px; background: rgba(255,255,255,.2); }
 .phq .rr-step:first-child::before { display: none; }
@@ -252,7 +252,6 @@ html[data-theme="dark"] .phq .sms-app {
 .phq #view-inbox .ib-bk-form .pm-input.ib-ta:focus, .phq #view-inbox .ib-bk-form .pm-input.ib-ta:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
 .phq #view-inbox .ib-sms-new .pm-input.ib-ta:focus, .phq #view-inbox .ib-sms-new .pm-input.ib-ta:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
 .phq #view-inbox .ib-bk-dlg .no-btn:focus-visible { box-shadow: 0 0 0 1px #6C8CFF; }
-.phq #view-inbox .ib-sc-backlink:focus-visible { outline: 2px solid #6C8CFF; }
 .phq #view-inbox .ib-fn:focus-visible { border-color: #6C8CFF; box-shadow: 0 0 0 1px #6C8CFF; }
 .phq #view-inbox .ib-bk-cont:focus-visible { box-shadow: 0 0 0 1px #6C8CFF; }
 .phq .sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible { outline: 2px solid #6C8CFF; }
@@ -280,3 +279,8 @@ html[data-theme="dark"] .phq .sms-app {
 .phq .sms-app .no-btn { border-radius: 10px; font-weight: 800; }
 .phq .sms-app .dash-card, .phq .sms-app .jr-card { border-radius: 12px; }
 .phq .sms-app .no-btn-primary { color: #fff; }
+/* A lesson inside the Academy card (PARTNER-UI-UPDATE-1-FIX-3 H8): the hero and menu stay; the card body is the lesson. */
+.phq .phq-lesson-body { margin-top: 14px; min-width: 0; }
+.phq .phq-lesson-body .tr-page { padding-bottom: 0; }
+.phq .phq-lesson-body .tr-hero { margin-bottom: 18px; }
+.phq .phq-lesson-body .tr-plist { top: 72px; }

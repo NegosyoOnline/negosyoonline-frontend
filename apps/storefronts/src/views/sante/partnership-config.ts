@@ -36,9 +36,10 @@ export function referralLink(host: string, username: string): string {
   return u && h ? `https://${h}/funnel/upgrade-sale/?ref=${encodeURIComponent(u)}` : "";
 }
 
-/* Rank Milestones (Coach Ed, RANK-DESIGN-YES, 2026-12-01): a display-only ladder of seven milestones (Distributor first, then the six Director ranks; Coach Ed, PARTNER-UI-UPDATE-1-FIX-1). The member API (member/me, the member object)
+/* Rank Milestones (Coach Ed, RANK-DESIGN-YES, 2026-12-01): a display-only ladder of eight milestones (Member first, then Distributor, then the six Director ranks; Coach Ed, PARTNER-UI-UPDATE-1-FIX-1 and FIX-3 H1). The member API (member/me, the member object)
    carries `rank`, one of these slugs or null; anything else is read as null. No recruit counts, thresholds, rings or progress bars. */
 export const RANKS = [
+  { slug: "member", label: "Member" },
   { slug: "distributor", label: "Distributor" },
   { slug: "director", label: "Director" },
   { slug: "senior_director", label: "Senior Director" },
@@ -50,7 +51,7 @@ export const RANKS = [
 export type RankSlug = (typeof RANKS)[number]["slug"];
 export const NO_RANK = "Not ranked yet";
 
-/** The slug when it is one of the six, else null (an unknown value is no rank). */
+/** The slug when it is one of the eight, else null (an unknown value is no rank). */
 export function rankSlug(value: unknown): RankSlug | null {
   return RANKS.find((r) => r.slug === value)?.slug ?? null;
 }
@@ -58,7 +59,7 @@ export function rankSlug(value: unknown): RankSlug | null {
 export type RankStep = { slug: RankSlug; label: string; state: "done" | "current" | "future" };
 export type RankState = { slug: RankSlug | null; label: string; steps: RankStep[] };
 
-/** Lower ranks are done (checked), the member's own is current ("Your rank"), higher ranks are future (greyed); no rank: all future. */
+/** Every lower rank is done (checked), the member's own is current ("Your rank"), higher ranks are future (greyed); no rank: all future. */
 export function rankState(value: unknown): RankState {
   const slug = rankSlug(value);
   const at = slug ? RANKS.findIndex((r) => r.slug === slug) : -1;

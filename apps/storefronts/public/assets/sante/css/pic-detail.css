@@ -29,7 +29,8 @@ html[data-theme="dark"] .pic-page .pic-actions .pic-btn { color: var(--pic-title
 /* breadcrumbs */
 .pic-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 .pic-crumbs li { display: inline-flex; align-items: center; min-width: 0; }
-.pic-crumbs li + li::before { content: "\203A"; margin: 0 8px; color: var(--pic-muted); }
+/* The separator trails the item before it, so a wrapped trail never starts a line with a "\203A" */
+.pic-crumbs li:not(:last-child)::after { content: "\203A"; margin: 0 8px; color: var(--pic-muted); }
 .pic-crumbs a, .pic-crumbs span { display: inline-block; max-width: 100%; padding: 6px 2px; color: var(--pic-muted); text-decoration: none; overflow-wrap: anywhere; }
 .pic-crumbs a:hover { color: var(--pic-accent); text-decoration: underline; }
 .pic-crumbs span[aria-current] { color: var(--pic-ink); font-weight: 600; }

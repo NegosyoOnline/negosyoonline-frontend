@@ -5,9 +5,9 @@
    Nothing is fetched, and no purchase action is offered. Print is window.print() with the print rules of pack-receipt.css.
 
    The JSON block maps order_number to (money is text like "1,488.00" or "FREE", or a number; dates are ISO or ready text):
-   { number, placed_at, payment_status, payment_status_label, payment_method,
+   { number, placed_at, payment_status, payment_label, method, received_from,
      items: [{ name, qty, unit_price, line_total }], subtotal, shipping, discount, total,
-     shipping_name, shipping_address, shipping_phone, courier, tracking } */
+     ship_to: { name, phone, address }, courier, tracking }   (the names My Purchases emits, src/views/sante/pack-purchases.ts) */
 (function () {
   "use strict";
   var OK = { verified: 1, paid: 1 };
@@ -54,7 +54,7 @@
   function pill(r) {
     var key = String(r.payment_status || "");
     var cls = OK[key] ? "mp-pill-ok" : WARN[key] ? "mp-pill-warn" : BAD[key] ? "mp-pill-rej" : "mp-pill-mut";
-    var label = r.payment_status_label || (OK[key] ? "Paid" : key ? key.replace(/_/g, " ") : "");
+    var label = r.payment_label || (OK[key] ? "Paid" : key ? key.replace(/_/g, " ") : "");
     return has(label) ? el("span", "mp-pill " + cls, label) : null;
   }
 
@@ -85,9 +85,9 @@
     var body = el("div", "mp-rc-body");
     if (paid) body.appendChild(el("div", "mp-rc-stamp", "PAID"));
     var grid = el("div", "mp-rc-grid");
-    if (has(r.shipping_name)) grid.appendChild(field("Received from", r.shipping_name));
+    if (has(r.received_from)) grid.appendChild(field("Received from", r.received_from));
     if (has(r.placed_at)) grid.appendChild(field("Date placed", when(r.placed_at)));
-    if (has(r.payment_method)) grid.appendChild(field("Payment method", r.payment_method));
+    if (has(r.method)) grid.appendChild(field("Payment method", r.method));
     var p = pill(r);
     if (p) grid.appendChild(field("Status", p));
     body.appendChild(grid);
@@ -116,10 +116,11 @@
     total.appendChild(el("b", "", money(r.total)));
     body.appendChild(total);
 
-    if (has(r.shipping_address) || has(r.shipping_phone) || has(r.tracking)) {
+    var st = r.ship_to || {};
+    if (has(st.address) || has(st.phone) || has(r.tracking)) {
       var ship = el("div", "mp-rc-ship");
-      if (has(r.shipping_address)) ship.appendChild(field("Ship to", r.shipping_address));
-      if (has(r.shipping_phone)) ship.appendChild(field("Phone", r.shipping_phone));
+      if (has(st.address)) ship.appendChild(field("Ship to", st.address));
+      if (has(st.phone)) ship.appendChild(field("Phone", st.phone));
       if (has(r.tracking)) ship.appendChild(field("Tracking", (has(r.courier) ? r.courier + " · " : "") + r.tracking));
       body.appendChild(ship);
     }

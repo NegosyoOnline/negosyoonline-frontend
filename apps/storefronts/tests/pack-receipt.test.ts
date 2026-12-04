@@ -52,12 +52,12 @@ class Doc {
 }
 
 const ORDER: ReceiptData = {
-  number: "SP-1001", placed_at: "2026-12-04T06:00:00Z", payment_status: "verified", payment_status_label: "Paid · confirmed", payment_method: "Bank transfer",
+  number: "SP-1001", placed_at: "2026-12-04T06:00:00Z", payment_status: "verified", payment_label: "Paid · confirmed", method: "Bank transfer",
   items: [{ name: "Santé Barley 10's with Stevia", qty: 2, unit_price: "744.00", line_total: "1,488.00" }, { name: "Coffee <b>x</b>", qty: 1, unit_price: 250, line_total: 250 }],
   subtotal: "1,738.00", shipping: "FREE", discount: "-100.00", total: "1,638.00",
-  shipping_name: "Juan Dela Cruz", shipping_address: "12 Rizal St, Brgy 1, Quezon City", shipping_phone: "09171234567", courier: "J&T", tracking: "JT123",
+  received_from: "Juan Dela Cruz", ship_to: { name: "Juan Dela Cruz", address: "12 Rizal St, Brgy 1, Quezon City", phone: "09171234567" }, courier: "J&T", tracking: "JT123",
 };
-const PENDING: ReceiptData = { number: "SP-1002", payment_status: "pending", payment_status_label: "Awaiting payment", total: 500 };
+const PENDING: ReceiptData = { number: "SP-1002", payment_status: "pending", payment_label: "Awaiting payment", total: 500 };
 
 function page(data: unknown = { "SP-1001": ORDER, "SP-1002": PENDING }) {
   const doc = new Doc();

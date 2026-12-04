@@ -19,16 +19,15 @@ export type ReceiptData = {
   placed_at?: string;
   /** "verified" and "paid" stamp the card PAID; "pending" and "under_review" show amber; "rejected" and "failed" red; else grey. */
   payment_status?: string;
-  payment_status_label?: string;
-  payment_method?: string;
+  payment_label?: string;
+  method?: string;
+  received_from?: string;
   items?: { name: string; qty?: number; unit_price?: string | number; line_total?: string | number }[];
   subtotal?: string | number;
   shipping?: string | number;
   discount?: string | number;
   total: string | number;
-  shipping_name?: string;
-  shipping_address?: string;
-  shipping_phone?: string;
+  ship_to?: { name?: string; phone?: string; address?: string };
   courier?: string;
   tracking?: string;
 };

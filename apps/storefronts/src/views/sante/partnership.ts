@@ -7,7 +7,7 @@
    message drawer, no commission or earnings; Academy (course cards go straight to the lesson, as _section_academy.html and progress.get_academy_overview do) and Media Library are this member's own Training and Media Library;
    the SMS Marketing entry shows only for a Distributor. Every server value goes through the `html` tag (escaped). */
 import { html, type Markup } from "../../lib/html.ts";
-import { EMPTY_HUB, STAGE_CLASS, STAGE_LABELS, rankState, type Hub, type Prospect, type Stage, type TeamMember } from "./partnership-config.ts";
+import { EMPTY_HUB, STAGE_LABELS, rankState, sourceLabel, stageTone, type Hub, type Prospect, type Stage, type TeamMember } from "./partnership-config.ts";
 import type { Course } from "../../lib/training-api.ts";
 import type { MediaAsset, MediaList } from "../../lib/media-api.ts";
 import { dateText, mediaLibrary, type Filters } from "./media.ts";
@@ -78,29 +78,41 @@ function cardHead(icon: string, title: string, sub: string): Markup {
   return html`<div class="fn-head"><div class="card-title-wrap"><span class="card-chip">${SVG(icon, 15)}</span><div><div class="card-title">${title}</div><div class="card-sub">${sub}</div></div></div></div>`;
 }
 
+/* The Prospects body, in the Store Prospect List design (the jr-* look of css/pack-store-prospects.css): search at the right, the stage filter, the table with the funnel line under each name.
+   A member or distributor sees only their own referral prospects (the hub rows), drawn here and filtered by js/pack-partnership.js; the store owner gets the store-wide list instead
+   (`ownerList`, drawn by js/store-prospects.js). */
+const toneOf = (name: string): number => { let n = 0; for (const ch of name) n = (n * 31 + ch.charCodeAt(0)) % 5; return n; };
+const MAG = "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z|M21 21l-4.3-4.3";
+
 function prospectRow(p: Prospect): Markup {
-  return html`<tr data-phq-row data-stage="${p.stage}" data-text="${`${p.name} ${p.source}`.toLowerCase()}">
-    <td class="tbl-who">${who(p.name, "")}</td><td data-label="Source"><span class="src">${p.source || "Referral link"}</span></td>
-    <td data-label="Mobile"><span class="tnum">${p.mobile || "—"}</span></td>
-    <td data-label="Video progress"><div class="wbar"><span class="wbar-t"><span class="wbar-f" style="width:${p.video_percent}%"></span></span><span class="wbar-n tnum">${p.video_percent}%</span></div></td>
-    <td data-label="Stage"><span class="badge ${STAGE_CLASS[p.stage]}">${STAGE_LABELS[p.stage]}</span></td>
-    <td class="muted" data-label="Last activity">${dateText(p.last_activity) || "—"}</td></tr>`;
+  return html`<tr data-phq-row data-stage="${p.stage}" data-text="${`${p.name} ${sourceLabel(p.source)} ${p.mobile}`.toLowerCase()}">
+    <td class="jr-pr-c-who"><div class="jr-pr-who"><span class="jr-pr-av jr-pr-av-${toneOf(p.name)}" aria-hidden="true">${initials(p.name)}</span><span class="jr-pr-id"><span class="jr-pr-name">${p.name}</span><span class="jr-pr-sub">${sourceLabel(p.source)}</span></span></div></td>
+    <td class="jr-pr-c-contact"><div class="jr-pr-contact">${p.mobile ? html`<span class="jr-pr-ct"><span class="jr-pr-ct-t tnum">${p.mobile}</span></span>` : html`<span class="jr-pr-none">–</span>`}</div></td>
+    <td class="jr-pr-c-video"><span class="jr-pr-video"><span class="jr-pr-track"><span class="jr-pr-fill" style="width:${p.video_percent}%"></span></span><span class="jr-pr-pct">${p.video_percent}%</span></span></td>
+    <td class="jr-pr-c-stage"><div class="jr-pr-stage"><span class="chip chip-${stageTone(p.stage)}">${STAGE_LABELS[p.stage]}</span></div></td>
+    <td class="jr-pr-c-when">${dateText(p.last_activity) || "–"}</td></tr>`;
 }
 
-function prospectsSection(hub: Hub): Markup {
+function prospectsSection(hub: Hub, ownerList?: Markup): Markup {
+  if (ownerList) {
+    return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects">
+  <section class="phq-card phq-store">${cardHead(I.target, "Prospects", "Everyone who visited your store and where they are in the journey")}${ownerList}</section></div>`;
+  }
   const rows = hub.prospects.slice(0, 200);
   return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects">
-  <section class="phq-card">
+  <section class="phq-card phq-store">
     ${cardHead(I.target, "Prospects", "Everyone who opened your referral link and has not paid yet")}
-    <div class="tbl-toolbar"><label class="tbl-search">${SVG(I.search, 14)}<input type="search" placeholder="Search prospects…" aria-label="Search prospects" data-phq-search="prospects"></label></div>
-    <div class="chipscroll"><div class="chipseg" role="group" aria-label="Filter prospects by stage" data-phq-chips="prospects">
-      <button class="chip on" type="button" data-stage="">All</button>
-      ${(Object.keys(STAGE_LABELS) as Stage[]).map((s) => html`<button class="chip" type="button" data-stage="${s}">${STAGE_LABELS[s]}</button>`)}
-    </div></div>
+    <div class="sms-app jr-page"><div class="jr-root"><section class="jr-card jr-pr-card"><div class="jr-pr-main">
+    <div class="jr-pr-toolbar"><label class="jr-pr-tools">${SVG(I.search, 20)}<input class="jr-pr-q" type="search" placeholder="Search prospects…" aria-label="Search prospects" data-phq-search="prospects"></label></div>
+    <div class="jr-pr-chips" role="group" aria-label="Filter prospects by stage" data-phq-chips="prospects">
+      <button class="jr-pr-chip is-on on" type="button" aria-pressed="true" data-stage="">All</button>
+      ${(Object.keys(STAGE_LABELS) as Stage[]).map((s) => html`<button class="jr-pr-chip" type="button" aria-pressed="false" data-stage="${s}">${STAGE_LABELS[s]}</button>`)}
+    </div>
     ${rows.length === 0
-      ? html`<p class="phq-empty" data-phq="empty-prospects">${NO_PROSPECTS}</p>`
-      : html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Prospect</th><th>Source</th><th>Mobile</th><th>Video progress</th><th>Stage</th><th>Last activity</th></tr></thead><tbody data-phq-body="prospects">${rows.map(prospectRow)}</tbody></table></div>
-    <p class="phq-empty" data-phq-none="prospects" hidden>No prospects match.</p>`}
+      ? html`<p class="jr-empty" data-phq="empty-prospects">${NO_PROSPECTS}</p>`
+      : html`<div class="jr-scroll"><table class="jr-table jr-pr-table"><thead><tr><th scope="col">Prospect</th><th scope="col">Contact</th><th scope="col">Video progress</th><th scope="col">Stage</th><th scope="col">Last activity</th></tr></thead><tbody data-phq-body="prospects">${rows.map(prospectRow)}</tbody></table></div>
+    <p class="jr-empty" data-phq-none="prospects" hidden>No prospects match.</p>`}
+    </div></section></div></div>
   </section></div>`;
 }
 
@@ -199,22 +211,20 @@ function settingsSection(hub: Hub): Markup {
   </section></div>`;
 }
 
-export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean };
+export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean; ownerProspects?: Markup };
 
-/** What the shell (hero and menu) needs from the member: the hub (referral link, Prospects and My Team counts), the rank, the Academy and Media Library counts. */
-export type Frame = { hub: Hub; rank: unknown; academy: { done: number; total: number }; media: number; sms: boolean; owner: boolean };
+/** What the shell (hero and menu) needs from the member: the hub (referral link, Prospects and My Team counts), the rank, the Academy and Media Library counts.
+    `storeList` is true when the Prospects body is the store-wide list (the owner), whose count the menu does not show. */
+export type Frame = { hub: Hub; rank: unknown; academy: { done: number; total: number }; media: number; sms: boolean; owner: boolean; storeList?: boolean };
 /** A frame with nothing read yet (the store pages when a read fails, and the tests). */
 export const EMPTY_FRAME: Frame = { hub: EMPTY_HUB, rank: null, academy: { done: 0, total: 0 }, media: 0, sms: false, owner: true };
-export type StoreKey = "contacts" | "inbox" | "sms" | "store-prospects";
-export type MenuKey = "prospects" | "team" | "academy" | "media" | "settings" | StoreKey;
+export type StoreKey = "contacts" | "sms";
+export type MenuKey = "prospects" | "team" | "academy" | "media" | "settings" | "inbox" | StoreKey;
 
-const STORE_MENU: [StoreKey, string, string, string, string][] = [
-  ["contacts", STORE_CONTACTS_PATH, "Store Contacts", I.users, "store-contacts-tab"], ["inbox", STORE_INBOX_PATH, "Store Inbox", I.chat, "store-inbox-tab"],
-  ["sms", STORE_SMS_PATH, "Store SMS", I.chat, "store-sms-tab"], ["store-prospects", STORE_PROSPECTS_PATH, STORE_PROSPECTS_LABEL, I.target, "store-prospects-tab"],
-];
-
-/** The vertical menu (column 1): one list for every page that draws the Partnership tabs. On the Partnership page the five own items are buttons that switch the body in place
-    (`linked` false); on a store page they are links back to it (#key), and the store item for that page is the current one. The store items are links on every page, owner only. */
+/** The vertical menu (column 1): one list for every page that draws the Partnership tabs. On the Partnership page the own items are buttons that switch the body in place
+    (`linked` false); on a store page they are links back to it (#key), and the store item for that page is the current one. SMS Marketing sits below My Team and is never shown twice:
+    the store owner gets the store's (Bulk SMS and Schedule SMS, /dashboard/partnership/store-sms/); otherwise a distributor with capabilities.sms_marketing gets their own (/dashboard/sms/).
+    There is no Store Prospect List item (the owner's list is the Prospects body) and no Store Inbox item (hidden for now, PARTNER-UI-UPDATE-1-FIX-1). */
 export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Markup {
   const body = (icon: string, label: string, count: string | number | null): Markup => html`${SVG(icon, 15)} <span class="sec-lbl">${label}</span>${count === null ? "" : html` <span class="sec-count tnum">${count}</span>`}`;
   const own = (key: Exclude<MenuKey, StoreKey>, icon: string, label: string, count: string | number | null): Markup => {
@@ -223,12 +233,16 @@ export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Mar
       ? html`<a class="sec-tab" href="${PARTNERSHIP_PATH}#${key}">${body(icon, label, count)}</a>`
       : html`<button class="sec-tab${on ? " active" : ""}" type="button" role="tab" aria-selected="${on ? "true" : "false"}" data-phq-tab="${key}">${body(icon, label, count)}</button>`;
   };
+  const sms = f.owner
+    ? (active === "sms"
+      ? html`<a class="sec-tab active" href="${STORE_SMS_PATH}" aria-current="page" data-phq="store-sms-tab">${body(I.chat, "SMS Marketing", null)}</a>`
+      : html`<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">${body(I.chat, "SMS Marketing", null)}</a>`)
+    : f.sms ? html`<a class="sec-tab sec-tab-link" href="${SMS_PATH}" data-phq="sms-tab">${body(I.chat, "SMS Marketing", null)}</a>` : "";
   return html`<div class="sec-tabs" aria-label="Partnership sections"${linked ? "" : html` role="tablist" aria-orientation="vertical" data-phq-tabs`}>
-    ${own("prospects", I.target, "Prospects", f.hub.prospects.length)}${own("team", I.users, "My Team", f.hub.team.length)}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${own("settings", I.sliders, "Settings", null)}
-    ${f.sms ? html`<a class="sec-tab sec-tab-link" href="${SMS_PATH}" data-phq="sms-tab">${body(I.chat, "SMS Marketing", null)}</a>` : ""}
-    ${f.owner ? html`<span class="sec-sep" aria-hidden="true"></span>${STORE_MENU.map(([key, path, label, icon, hook]) => key === active
-      ? html`<a class="sec-tab active" href="${path}" aria-current="page" data-phq="${hook}">${body(icon, label, null)}</a>`
-      : html`<a class="sec-tab" href="${path}" data-phq="${hook}">${body(icon, label, null)}</a>`)}` : ""}
+    ${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "My Team", f.hub.team.length)}${sms}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${own("settings", I.sliders, "Settings", null)}
+    ${f.owner ? html`<span class="sec-sep" aria-hidden="true"></span>${active === "contacts"
+      ? html`<a class="sec-tab active" href="${STORE_CONTACTS_PATH}" aria-current="page" data-phq="store-contacts-tab">${body(I.users, "Store Contacts", null)}</a>`
+      : html`<a class="sec-tab" href="${STORE_CONTACTS_PATH}" data-phq="store-contacts-tab">${body(I.users, "Store Contacts", null)}</a>`}` : ""}
   </div>`;
 }
 
@@ -252,9 +266,9 @@ export function storeCard(icon: "users" | "chat" | "target", title: string, sub:
 /** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing item. `rank` is the member's rank slug (anything else is no rank). */
 export function partnershipContent(v: PartnershipInput): Markup {
   const n = v.academy.state === "ok" ? academyCount(v.academy.courses) : { done: 0, total: 0 };
-  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true };
+  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, storeList: v.ownerProspects !== undefined };
   return partnershipFrame(frame, {
     page: "partnership", active: "prospects", linked: false,
-    body: html`${prospectsSection(v.hub)}${teamSection(v.hub)}${academySection(v.academy)}${mediaSection(v.media)}${settingsSection(v.hub)}`,
+    body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub)}${academySection(v.academy)}${mediaSection(v.media)}${settingsSection(v.hub)}`,
   });
 }

@@ -78,29 +78,30 @@ export const SMS_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", 
 export const SMS_SCRIPTS = ["js/owner-dash.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"];
 
 export function storeSmsContent(frame: Frame = EMPTY_FRAME): Markup {
-  return partnershipFrame(frame, { page: "store-sms", active: "sms", linked: true, body: storeCard("chat", "Store SMS", "Send Bulk SMS or schedule texts to your store's contacts", html`<div class="sms-app so-sms" id="pp-dash-store-sms" data-owner-page="sms">
+  return partnershipFrame(frame, { page: "store-sms", active: "sms", linked: true, body: storeCard("chat", "SMS Marketing", "Send Bulk SMS or schedule texts to your store's contacts", html`<div class="sms-app so-sms" id="pp-dash-store-sms" data-owner-page="sms">
 <section class="view" id="view-inbox" aria-labelledby="h-inbox">
-  <h1 class="bl-sr" id="h-inbox" tabindex="-1">Store SMS</h1>
+  <h1 class="bl-sr" id="h-inbox" tabindex="-1">SMS Marketing</h1>
   <div id="ib-root"><p class="sms-boot">Loading…</p></div>
   <div class="bl-sr" id="ib-live" aria-live="polite"></div>
 </section>
-<noscript><p class="sms-boot">Store SMS needs JavaScript. Please turn it on to use this page.</p></noscript>
+<noscript><p class="sms-boot">SMS Marketing needs JavaScript. Please turn it on to use this page.</p></noscript>
 </div>`) });
 }
 
-/* ---- S5: the store owner's Prospect List (ClickUp z8uq9mpu7g), /dashboard/partnership/store-prospects/ ---- */
-export const PROSPECTS_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-store-prospects.css"];
+/* ---- S5: the store owner's Prospect List (ClickUp z8uq9mpu7g). Since PARTNER-UI-UPDATE-1-FIX-1 it is the Prospects tab of the Partnership page for the store owner (one Prospects menu item);
+   /dashboard/partnership/store-prospects/ redirects to /dashboard/partnership/#prospects. ---- */
+export const PROSPECTS_STYLES = ["css/pack-sms-base.css", "css/pack-store-prospects.css"];
 /** The shim first, then the list (ported from the dash journey.js), the start last. */
 export const PROSPECTS_SCRIPTS = ["js/owner-dash.js", "js/store-prospects.js", "js/store-prospects-boot.js"];
 
-/** The frame has the dash's own ids (view-journey, jr-root, jr-live); the list is drawn by js/store-prospects.js. `storeName` is the mail subject of the Email popup. */
-export function storeProspectsContent(storeName: string, frame: Frame = EMPTY_FRAME): Markup {
-  return partnershipFrame(frame, { page: "store-prospects-tabs", active: "store-prospects", linked: true, body: storeCard("target", STORE_PROSPECTS_LABEL, "Everyone who visited your store and where they are in the journey", html`<div class="sms-app jr-page" id="pp-dash-store-prospects" data-owner-page="prospects">
+/** The list's frame has the dash's own ids (view-journey, jr-root, jr-live); the list is drawn by js/store-prospects.js. `storeName` is the mail subject of the Email popup. */
+export function storeProspectsScreen(storeName: string): Markup {
+  return html`<div class="sms-app jr-page" id="pp-dash-store-prospects" data-owner-page="prospects">
 <section class="view" id="view-journey" aria-labelledby="h-journey" data-md-page="store-prospects">
-  <h1 class="bl-sr" id="h-journey" tabindex="-1">${STORE_PROSPECTS_LABEL}</h1>
+  <h1 class="bl-sr" id="h-journey" tabindex="-1">Prospects</h1>
   <div class="jr-root" id="jr-root" data-store-name="${storeName}" aria-busy="true"><p class="sms-boot">Loading…</p></div>
   <div class="bl-sr" id="jr-live" aria-live="polite"></div>
 </section>
 <noscript><p class="sms-boot">The Prospect List needs JavaScript. Please turn it on to use this page.</p></noscript>
-</div>`) });
+</div>`;
 }

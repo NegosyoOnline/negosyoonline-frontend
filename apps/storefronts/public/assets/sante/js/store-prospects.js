@@ -20,7 +20,8 @@
   /* The six prospect stages, in funnel order: a row reports the furthest it reached (Coach Ed, 2026-11-21). */
   var PR_STAGES = [["landing_page", "Landing Page"], ["start_watching", "Start Watching"], ["done_watching", "Done Watching"],
     ["checked_out", "Checked Out"], ["purchased", "Purchased"], ["activated", "Activated"]];
-  var PR_SOURCES = { pack_page: "Membership Pack page", webchat: "Website chat", email: "Email", messenger: "FB Messenger" };
+  /* the funnel line: Upgrade Sale, else the Membership Pack page (PARTNER-UI-UPDATE-1-FIX-1) */
+  var PR_SOURCES = { pack_page: "Membership Pack page", upgrade_sale: "Upgrade Sale" };
   var PR_TONE = { landing_page: "neutral", start_watching: "info", done_watching: "info", checked_out: "warn", purchased: "info", activated: "ok" };
   var NO_NAME = "No name";
   var ICONS = {
@@ -64,7 +65,7 @@
   function emailText(m) { return typeof m === "string" ? m.trim() : ""; }
 
   function prStage(key) { return labelOf(PR_STAGES, key) || human(key); }
-  function prSource(key) { return PR_SOURCES[key] || human(key); }
+  function prSource(key) { return PR_SOURCES[key] || "Membership Pack page"; }
   /* The avatar: the first letters of the first two words of the name, "?" for a blank name. */
   function initials(name) {
     var w = String(name || "").trim().split(/\s+/).filter(Boolean);

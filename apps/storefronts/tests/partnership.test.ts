@@ -62,28 +62,29 @@ const base = (extra: Record<string, unknown> = {}, courses: Reply = COURSES, med
     "member/training/courses/crs_2": [DETAIL("crs_2", { modules: [{ id: "m2", title: "M", module_number: 1, completed_lessons: 1, total_lessons: 3, lessons: [LROW("les_5", true), LROW("les_7", false), LROW("les_8", false, true)] }], next_lesson: { id: "les_7", title: "Daily routine" } })] });
 const text = (r: Response) => r.text();
 
-test("the six ranks, in order: Director, Senior Director, Executive Director, Gold ED, Platinum ED, Diamond ED", () => {
-  assert.deepEqual(RANKS.map((r) => r.label), ["Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]);
-  assert.deepEqual(RANKS.map((r) => r.slug), ["director", "senior_director", "executive_director", "gold_ed", "platinum_ed", "diamond_ed"]);
+test("the seven milestones, in order: Distributor, Director, Senior Director, Executive Director, Gold ED, Platinum ED, Diamond ED", () => {
+  assert.deepEqual(RANKS.map((r) => r.label), ["Distributor", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]);
+  assert.deepEqual(RANKS.map((r) => r.slug), ["distributor", "director", "senior_director", "executive_director", "gold_ed", "platinum_ed", "diamond_ed"]);
 });
 
-test("ladder states: none greys all six and says Not ranked yet; first, middle and top rank check the lower ones and fill their own; an unknown value is none", () => {
+test("ladder states: none greys all seven and says Not ranked yet; first, middle and top rank check the lower ones and fill their own; an unknown value is none", () => {
   const states = (v: unknown) => rankState(v).steps.map((t) => t.state);
-  assert.deepEqual(states(null), Array(6).fill("future"));
+  assert.deepEqual(states(null), Array(7).fill("future"));
   assert.equal(rankState(null).label, "Not ranked yet");
-  assert.deepEqual(states("director"), ["current", "future", "future", "future", "future", "future"]);
-  assert.deepEqual(states("executive_director"), ["done", "done", "current", "future", "future", "future"]);
-  assert.deepEqual(states("diamond_ed"), ["done", "done", "done", "done", "done", "current"]);
+  assert.deepEqual(states("distributor"), ["current", "future", "future", "future", "future", "future", "future"]);
+  assert.deepEqual(states("director"), ["done", "current", "future", "future", "future", "future", "future"]);
+  assert.deepEqual(states("executive_director"), ["done", "done", "done", "current", "future", "future", "future"]);
+  assert.deepEqual(states("diamond_ed"), ["done", "done", "done", "done", "done", "done", "current"]);
   assert.equal(rankState("diamond_ed").label, "Diamond ED");
-  for (const bad of ["Warrior", "legend", "", 3, {}, undefined]) { assert.equal(rankState(bad).slug, null); assert.deepEqual(states(bad), Array(6).fill("future")); }
+  for (const bad of ["Warrior", "legend", "", 3, {}, undefined]) { assert.equal(rankState(bad).slug, null); assert.deepEqual(states(bad), Array(7).fill("future")); }
   assert.equal(memberRank({ rank: "gold_ed" }), "gold_ed");
   for (const bad of [null, {}, { rank: "elite" }, { rank: 5 }, "x"]) assert.equal(memberRank(bad), null);
 });
 
-test("the hero: no rank says Not ranked yet with six greyed steps; a rank says its name with one \"Your rank\"; no counts, rings, bars, thresholds or Warrior..Legend", async () => {
+test("the hero: no rank says Not ranked yet with seven greyed steps; a rank says its name with one \"Your rank\"; no counts, rings, bars, thresholds or Warrior..Legend", async () => {
   const none = await text(await partnershipPage(dashOf(fake(base()))));
   assert.match(none, /data-phq="rank-name">Not ranked yet</);
-  assert.equal((none.match(/class="rr-step future"/g) ?? []).length, 6);
+  assert.equal((none.match(/class="rr-step future"/g) ?? []).length, 7);
   assert.doesNotMatch(none, /Your rank/);
   const ed = await text(await partnershipPage(dashOf(fake(base({ rank: "executive_director" })))));
   assert.match(ed, /data-phq="rank-name">Executive Director</);
@@ -105,7 +106,7 @@ test("no hub answer (404 from the backend): the page renders the zero and empty 
   assert.equal(r.status, 200);
   assert.equal(f.calls.filter((c) => c.path === "member/partnership").length, 1);
   const h = await text(r);
-  assert.doesNotMatch(h, /Partnership Program|Partner HQ|ph-title|ph-eyebrow|ph-label|Grow your team|Distributor<\/span>/); // the whole header block is gone (PARTNER-HQ-FIX-1)
+  assert.doesNotMatch(h, /Partnership Program|Partner HQ|ph-title|ph-eyebrow|ph-label|Grow your team/); // the whole header block is gone (PARTNER-HQ-FIX-1)
   assert.match(h, /<title>Partnership[^<]*<\/title>/);
   assert.ok(h.indexOf('data-phq="rank"') < h.indexOf("sec-tabs"));
   assert.match(h, /Not ranked yet/);
@@ -288,7 +289,10 @@ test("phone: the menu sits above the body as a compact two-column list (no tab r
   assert.doesNotMatch(css, /overflow-x: auto;[^}]*\}\s*\.phq \.sec-tabs\.more/); // no sideways tab row any more
   assert.match(css, /\.phq \.phq-cols \{ display: grid; grid-template-columns: 232px minmax\(0, 1fr\)/); // desktop: column 1 the menu, column 2 the body
   assert.match(css, /@media \(max-width: 560px\) \{ \.phq \.course-grid \{ grid-template-columns: minmax\(0, 1fr\)/);
-  assert.match(css, /\.rank-rail \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(css, /\.rank-rail \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/); // phone: rows of four, the connector line per row
+  assert.match(css, /\.rr-step:nth-child\(4n\+1\)::before \{ display: none; \}/);
+  assert.match(css, /\.rr-step::before \{ content: ""/); // the TWCinc connector line
+  assert.match(css, /twcinc\/app\/partnership\/templates\/partnership\/partials\/_rank_hero\.html/);
   const js = readFileSync(path.join(root, "public/assets/sante/js/pack-partnership.js"), "utf8");
   assert.match(js, /hashchange/); // #academy opens the Academy tab on load and on change
   assert.doesNotMatch(js, /scrollLeft/);
@@ -368,11 +372,12 @@ test("prospects: stages map to the five chips, an unknown stage is Landing Page,
   assert.match(prospects, /data-stage="checked_out"[\s\S]*?>Checked Out</);
   assert.equal((prospects.match(/data-stage="landing_page"/g) ?? []).length, 2); // Visitor, and the unknown stage
   assert.doesNotMatch(prospects, /something_new|New Lead|Account Setup|Activated/);
-  assert.match(prospects, /<span class="tnum">09171234321<\/span>/);
-  assert.equal((prospects.match(/<td data-label="Mobile"><span class="tnum">—<\/span>/g) ?? []).length, 2); // empty mobile: Visitor and the unknown stage
-  assert.match(prospects, /<span class="tnum">09179879876<\/span>/);
+  assert.match(prospects, /<span class="jr-pr-ct-t tnum">09171234321<\/span>/);
+  assert.equal((prospects.match(/<div class="jr-pr-contact"><span class="jr-pr-none">–<\/span>/g) ?? []).length, 2); // empty mobile: Visitor and the unknown stage
+  assert.match(prospects, /<span class="jr-pr-ct-t tnum">09179879876<\/span>/);
   assert.doesNotMatch(prospects, /••••/);
-  assert.match(h, /<th>Mobile<\/th>/);
+  assert.match(h, /<th scope="col">Contact<\/th>/); // the Store Prospect List table (jr-pr-table), the funnel line under each name
+  assert.equal((prospects.match(/<span class="jr-pr-sub">Membership Pack page<\/span>/g) ?? []).length, (prospects.match(/data-phq-row/g) ?? []).length); // every row has the funnel line; an unknown source is the Membership Pack page
   assert.match(prospects, /Visitor/);
   assert.match(prospects, /style="width:75%"/);
   assert.doesNotMatch(prospects, /@|SP-|SMP\d|₱|PHP/); // no email, order number or amount
@@ -407,4 +412,29 @@ test("the name cell does not use the member shell's .who class (its header rule 
   assert.doesNotMatch(h, /<div class="who">/);
   const shell = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "member-base-css.ts"), "utf8");
   assert.match(shell, /\.who span\{display:none\}/); // the reason
+});
+
+test("the Prospects tab: the store owner (verified by the ping) gets the store-wide list and its scripts; a failed ping, a member or a distributor get their own referral prospects", async () => {
+  const PING = ok({ ok: true });
+  const ownerFake = (ping: Reply) => fake({ ...base({ capabilities: { store_owner: true } }), "member/partnership": [HUB_ANSWER()], "member/owner/ping": [ping] });
+  const f = ownerFake(PING);
+  const h = await text(await partnershipPage(dashOf(f)));
+  assert.match(h, /id="phq-sec-prospects"[^]*?id="jr-root"/);
+  assert.doesNotMatch(h, /data-phq-body="prospects"/);
+  for (const js of ["owner-dash.js", "store-prospects.js", "store-prospects-boot.js"]) assert.match(h, new RegExp(`<script src="/assets/sante/js/${js}`));
+  assert.match(h, /pack-store-prospects\.css/);
+  // the ping is not ok: the owner sees the own-referral table, like a member, and no owner script is loaded
+  for (const bad of [err(404), ok({ ok: false })]) {
+    const g = await text(await partnershipPage(dashOf(ownerFake(bad))));
+    assert.match(g, /data-phq-body="prospects"/);
+    assert.doesNotMatch(g, /id="jr-root"|store-prospects\.js/);
+  }
+  // a member and a distributor: their own prospects, no owner call at all
+  for (const extra of [{}, { membership_type: "distributor", capabilities: { sms_marketing: true } }]) {
+    const m = withHub(HUB_ANSWER());
+    const g = await text(await partnershipPage(dashOf(fake({ ...base(extra), "member/partnership": [HUB_ANSWER()] }))));
+    assert.match(g, /data-phq-body="prospects"/);
+    assert.doesNotMatch(g, /id="jr-root"|store-prospects\.js/);
+    void m;
+  }
 });

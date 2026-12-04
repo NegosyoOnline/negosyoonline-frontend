@@ -57,10 +57,10 @@
       if (none) none.hidden = shown !== 0;
     }
     if (search) search.addEventListener("input", apply);
-    if (chips) chips.querySelectorAll(".chip").forEach(function (c) {
+    if (chips) chips.querySelectorAll(".chip, .jr-pr-chip").forEach(function (c) {
       c.addEventListener("click", function () {
-        chips.querySelectorAll(".chip").forEach(function (o) { o.classList.remove("on"); });
-        c.classList.add("on");
+        chips.querySelectorAll(".chip, .jr-pr-chip").forEach(function (o) { o.classList.remove("on", "is-on"); o.setAttribute("aria-pressed", "false"); });
+        c.classList.add("on", "is-on"); c.setAttribute("aria-pressed", "true");
         chip = c.getAttribute("data-stage") || "";
         apply();
       });

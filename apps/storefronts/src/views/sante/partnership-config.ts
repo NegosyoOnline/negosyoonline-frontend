@@ -12,6 +12,12 @@ export const STAGE_CLASS: Record<Stage, string> = {
   landing_page: "b-landing", start_watching: "b-watching", done_watching: "b-done", added_to_cart: "b-cart", checked_out: "b-checkout",
 };
 
+/** The funnel line of a prospect row: "Upgrade Sale" for source upgrade_sale, "Membership Pack page" for pack_page and for anything unknown (PARTNER-UI-UPDATE-1-FIX-1). */
+export const sourceLabel = (v: unknown): string => (v === "upgrade_sale" ? "Upgrade Sale" : "Membership Pack page");
+
+/** The chip tone of a stage (the Store Prospect List look: neutral, info, warn). */
+export const stageTone = (s: Stage): string => (s === "landing_page" ? "neutral" : s === "added_to_cart" || s === "checked_out" ? "warn" : "info");
+
 /** A stage the backend sent, or Landing Page when it is one this page does not know (the visit exists, so it is at least that far). */
 export const stageOf = (v: unknown): Stage => STAGES.find((s) => s === v) ?? "landing_page";
 
@@ -30,9 +36,10 @@ export function referralLink(host: string, username: string): string {
   return u && h ? `https://${h}/funnel/upgrade-sale/?ref=${encodeURIComponent(u)}` : "";
 }
 
-/* Rank Milestones (Coach Ed, RANK-DESIGN-YES, 2026-12-01): a display-only ladder of six ranks. The member API (member/me, the member object)
+/* Rank Milestones (Coach Ed, RANK-DESIGN-YES, 2026-12-01): a display-only ladder of seven milestones (Distributor first, then the six Director ranks; Coach Ed, PARTNER-UI-UPDATE-1-FIX-1). The member API (member/me, the member object)
    carries `rank`, one of these slugs or null; anything else is read as null. No recruit counts, thresholds, rings or progress bars. */
 export const RANKS = [
+  { slug: "distributor", label: "Distributor" },
   { slug: "director", label: "Director" },
   { slug: "senior_director", label: "Senior Director" },
   { slug: "executive_director", label: "Executive Director" },

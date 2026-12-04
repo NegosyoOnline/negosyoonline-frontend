@@ -89,7 +89,8 @@ export async function picModulePage(d: Dash, slug: string, module: string): Prom
   return document(d, g.name, name, moduleContent(slug, name, r.data, query));
 }
 
-const TYPE = /^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*(?:\s*;\s*[a-z0-9=.+\-" ]+)?$/i;
+/** Only the types the backend's private store holds are sent on as they are; anything else is a plain download, never shown on this origin. */
+const SAFE_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
 const DISPOSITION = /^(?:attachment|inline)(?:; filename="[^"\\\r\n]{1,200}")?$/;
 
 /** GET /dashboard/pic-files/<id>/<download|preview>/: a restricted file, fetched with the member session and sent on with its own type and
@@ -100,8 +101,10 @@ export async function picFilePage(d: Dash, id: string, part: string): Promise<Re
   if ("response" in g) return g.response;
   const r = await picFile({ ...args(d), id, part }, d.calls);
   if (r.state === "ok") {
-    const type = TYPE.test(r.type) ? r.type : "application/octet-stream";
-    const disposition = DISPOSITION.test(r.disposition) ? r.disposition : part === "preview" ? "inline" : "attachment";
+    const mime = r.type.split(";")[0].trim().toLowerCase();
+    const safe = SAFE_TYPES.has(mime);
+    const type = safe ? mime : "application/octet-stream";
+    const disposition = !safe ? "attachment" : DISPOSITION.test(r.disposition) ? r.disposition : part === "preview" ? "inline" : "attachment";
     return new Response(r.bytes, { status: 200, headers: { "Content-Type": type, "Content-Disposition": disposition, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" } });
   }
   if (r.state === "refused" && r.status === 401) return signedOut(d);

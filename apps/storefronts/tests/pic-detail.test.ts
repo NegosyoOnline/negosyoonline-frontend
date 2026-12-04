@@ -399,3 +399,19 @@ test("the marketing module draws the thumbnail the API sends as a plain URL, and
   assert.match(body, /href="\/dashboard\/pic-files\/1\/download\/"/);
   assert.doesNotMatch(body, /\/member\/pic\/files/);
 });
+
+for (const type of ["text/html; charset=utf-8", "image/svg+xml"]) {
+  test(`the file relay never serves ${type} inline: octet-stream and attachment, even for a preview`, async () => {
+    const gate = dashOf(fake({ ...base() }));
+    const d = FILE();
+    d.calls = { env, log: () => {}, fetchImpl: ((url: string, init: RequestInit) => {
+      if (url.includes("/pic/files/")) return Promise.resolve(new Response("<script>1</script>", { status: 200, headers: { "Content-Type": type, "Content-Disposition": 'inline; filename="x.html"' } }));
+      return gate.calls.fetchImpl!(url, init);
+    }) as never };
+    const r = await picFilePage(d, "2", "preview");
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("content-type"), "application/octet-stream");
+    assert.equal(r.headers.get("content-disposition"), "attachment");
+    assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+  });
+}

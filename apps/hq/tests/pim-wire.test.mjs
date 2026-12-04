@@ -112,3 +112,12 @@ test("a saved variant's SKU is disabled and says why", async () => {
   assert.equal(ed.slots.sku.control.input.disabled, true);
   assert.match(ed.el.all((n) => n.classList.contains("pim-lock-note"))[0].textContent, /cannot be changed/);
 });
+
+test("BE-4's ref refusal on a variant's order_url comes through on that field, as the backend words it", async () => {
+  const msg = "Leave out ref=. Each member's own referral code is added automatically.";
+  const p = pimOpen({ fake: false, answers: () => [400, { error: { code: "invalid_request", message: msg, fields: { order_url: [msg] }, field: "order_url" } }] });
+  const res = await p.pim.api.save("variant", "2", { order_url: "https://partner.mysante.com/p/storefront-a?ref=x" });
+  assert.equal(res.ok, false);
+  assert.equal(res.code, "invalid_request");
+  assert.equal(String(plain(res.fields).order_url), msg);
+});

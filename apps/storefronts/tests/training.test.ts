@@ -180,12 +180,11 @@ test("the lesson player frames only the allowlisted embed, sandboxed and fullscr
   assert.match(body, /Lessons unlock in order\. Watch at least 90% of this lesson to unlock the next one &mdash; your progress saves automatically\./);
   assert.match(body, /aria-current="page"/);
   assert.match(body, /href="\/dashboard\/training\/lesson\/lsn_3\/\?c=crs_1">Next Module 2 &rarr;<\/a>/);
-  assert.match(body, /<div class="tr-eyebrow">How to use the &lt;App&gt; &middot; Module 1<\/div>/);
+  assert.match(body, /<div class="tr-eyebrow">How to use the &lt;App&gt;<\/div><h2>Basics<\/h2>/);
   assert.match(body, /<span class="tr-dis">&larr; Prev Module<\/span>/);
   assert.match(body, /Previous Lesson/);
   assert.match(body, /1 of 2 lessons complete/);
-  assert.match(body, /Lesson 2 of 2 &middot; <span id="tr-hero-done">1 lesson completed<\/span> in this module/);
-  assert.match(body, /class="tr-ring" id="tr-ring" style="--p:50"/);
+  assert.doesNotMatch(body, /tr-ring|tr-lhero|tr-hero-done/);
   assert.match(body, /<span class="tr-now">Now<\/span>/);
   // Next Lesson is off until this lesson is complete.
   assert.match(body, /<span class="tr-btn tr-btn-off" id="tr-next-lesson" aria-disabled="true" data-next-url="\/dashboard\/training\/lesson\/lsn_3\/\?c=crs_1" data-next-id="lsn_3">Next Lesson &rarr; <small>unlocks at 90% watched<\/small><\/span>/);
@@ -426,14 +425,11 @@ function livePage() {
   const curIc = new El("span", { html: "PLAY" }); cur.q[".tr-ic"] = curIc;
   const lock = list.add(new El("div", { cls: "tr-ls tr-ls-lock", attrs: { "data-lesson": "lsn_3", "data-unlock-href": "/dashboard/training/lesson/lsn_3/?c=crs_1" }, html: '<span class="sr-only">Locked: </span><span class="tr-ic">LOCK</span>' }));
   lock.q[".tr-ic"] = new El("span"); lock.q[".sr-only"] = new El("span"); lock.q[".sr-only"]!.parentNode = new El("div");
-  const ringB = new El("b", { text: "1/2" });
-  const ring = new El("div", { attrs: { "data-done": "1", "data-total": "2" } }); ring.q.b = ringB;
-  const heroDone = new El("span", { text: "1 lesson completed" });
-  const plistDone = new El("p", { text: "1 of 2 lessons complete" });
+  const plistDone = new El("p", { text: "1 of 2 lessons complete", attrs: { "data-done": "1", "data-total": "2" } });
   const barI = new El("i"); const track = new El("div");
   const box = { querySelector: () => ({}), getAttribute: () => "lsn_2" };
   const known: Record<string, El> = {
-    ".tr-plist .tr-ls-cur": cur, ".tr-lnav": nav, "#tr-next-lesson": nextBtn, "#tr-ring": ring, "#tr-hero-done": heroDone, "#tr-plist-done": plistDone,
+    ".tr-plist .tr-ls-cur": cur, ".tr-lnav": nav, "#tr-next-lesson": nextBtn, "#tr-plist-done": plistDone,
     ".tr-plist-head .tr-bar i": barI, ".tr-plist-head .tr-bar": track, '.tr-plist .tr-ls-lock[data-lesson="lsn_3"]': lock,
   };
   nav.q['[data-tr="completed"]'] = null;
@@ -443,7 +439,7 @@ function livePage() {
     head: { appendChild: (s: { onload: () => void }) => s.onload() },
     createElement: (tag: string) => new El(tag),
   };
-  return { doc, nav, nextBtn, cur, curIc, lock, list, ring, ringB, heroDone, plistDone, barI };
+  return { doc, nav, nextBtn, cur, curIc, lock, list, plistDone, barI };
 }
 
 test("when the answer says completed the page updates live: Next Lesson turns on, the lesson is ticked, the next lesson opens, the counts go up", async () => {
@@ -462,10 +458,6 @@ test("when the answer says completed the page updates live: Next Lesson turns on
   assert.equal(anchor.className, "tr-btn tr-btn-go");
   assert.equal(anchor.innerHTML, "Next Lesson &rarr;");
   assert.ok(p.nav.kids.some((k) => k.attrs["data-tr"] === "completed" && /Completed$/.test(k.innerHTML)));
-  assert.equal(p.ringB.textContent, "2/2");
-  assert.equal(p.ring.attrs["data-done"], "2");
-  assert.equal(p.ring.style["--p"], "100");
-  assert.equal(p.heroDone.textContent, "2 lessons completed");
   assert.equal(p.plistDone.textContent, "2 of 2 lessons complete");
   assert.equal(p.barI.style.width, "100%");
   const opened = p.list.kids[1];
@@ -480,7 +472,6 @@ test("a completed answer with no next lesson ticks the lesson and the counts but
   w.ready();
   await w.at(95);
   assert.ok(p.cur.classes.has("tr-ls-done"));
-  assert.equal(p.ringB.textContent, "2/2");
   assert.equal(p.nav.kids.find((k) => k.attrs["data-next-id"] === "lsn_3"), p.nextBtn);
   assert.equal(p.list.kids[1], p.lock);
 });
@@ -546,7 +537,6 @@ test("module numbers come from the API's module_number, not the array position; 
   assert.match(course, /Module 5: Orders<\/h2>/);
   assert.doesNotMatch(course, /Module 1: Basics/);
   const lesson = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON({ module: { id: "mdl_1", title: "Basics", module_number: 4 }, previous_module: { id: "mdl_0", title: "Intro", first_lesson_id: "lsn_0", module_number: 3 }, next_module: { id: "mdl_2", title: "Orders", first_lesson_id: "lsn_3", module_number: 5 } }))] })), "lsn_2"));
-  assert.match(lesson, /&middot; Module 4<\/div>/);
   assert.match(lesson, /&larr; Prev Module 3<\/a>/);
   assert.match(lesson, /Next Module 5 &rarr;<\/a>/);
 });

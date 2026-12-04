@@ -214,6 +214,7 @@
         mount.appendChild(view);
         paintKind();
         if (lib.key === "research" && !isNew) linkedProducts(view, rec);
+        if (lib.key === "marketing" && !isNew && !pim.api.usingFake()) restrictedFiles(view, rec);
 
         save.addEventListener("click", function () {
           if (saving) return;
@@ -249,6 +250,34 @@
         });
       })();
     };
+  }
+
+  /* A distributor-only marketing file (contract S v2.2): uploaded to the resource's own route, kept in the private store, never in the media
+     library and never shown by address. The answer says only whether a restricted file is held. */
+  function restrictedFiles(view, rec) {
+    var card = el("section", "dash-card pim-panel"), msg = el("p", "field-err"), ok = el("p", "hint");
+    card.appendChild(el("h2", "", "Restricted files"));
+    card.appendChild(el("p", "hint", "A distributor-only file is kept in the private store. Only signed-in staff and distributors can open it. Use a PDF, JPEG, PNG or WebP file."));
+    msg.hidden = true; msg.setAttribute("role", "alert"); ok.hidden = true; ok.setAttribute("role", "status");
+    [["file", "File", "file_restricted"], ["preview", "Preview file", "preview_restricted"]].forEach(function (x) {
+      var row = el("div", "field pim-field"), id = kit.nextId("pim-rf"), lab = el("label", "", x[1]), input = el("input"), state = el("p", "small"), go = el("button", "no-btn no-btn-ghost", "Upload restricted " + x[0]);
+      lab.setAttribute("for", id); input.setAttribute("id", id); input.setAttribute("type", "file"); input.setAttribute("accept", "image/*,application/pdf"); go.setAttribute("type", "button");
+      function paint() { state.textContent = rec[x[2]] ? "A restricted " + x[0] + " is stored." : "No restricted " + x[0] + " yet."; }
+      go.addEventListener("click", function () {
+        msg.hidden = true; ok.hidden = true;
+        var f = input.files && input.files[0];
+        if (!f) { msg.textContent = "Choose a file first."; msg.hidden = false; return; }
+        go.disabled = true;
+        api.rec.uploadResourceFile(rec.id, x[0], f).then(function (res) {
+          go.disabled = false;
+          if (!res.ok) { if (F.left(res)) return; msg.textContent = res.message || "That file could not be uploaded."; msg.hidden = false; return; }
+          Object.keys(res.data).forEach(function (k) { rec[k] = res.data[k]; });
+          input.value = ""; paint(); ok.textContent = "Uploaded."; ok.hidden = false; kit.announce("Uploaded");
+        });
+      });
+      row.appendChild(lab); row.appendChild(input); row.appendChild(go); row.appendChild(state); card.appendChild(row); paint();
+    });
+    card.appendChild(msg); card.appendChild(ok); view.appendChild(card);
   }
 
   /* The products a study is linked to (read only): the links themselves are edited on the Product links page. */

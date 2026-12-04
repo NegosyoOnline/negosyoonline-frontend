@@ -15,16 +15,16 @@ async function variantEditor(p, id = "var_2", extra = {}) {
 const rowButton = (slot, cls) => klass(slot.row.el, cls)[0];
 const errOf = (slot) => klass(slot.row.el, "field-err").filter((n) => n.parentNode === slot.row.el).map((n) => (n.hidden ? "" : n.textContent))[0];
 
-test("a variant editor has the 12 tabs of section 21, as an accessible tablist with the first selected", async () => {
+test("a variant editor has the 10 tabs of section 21 that BE-2 can hold (FAQs and Distributor items belong to the family, on their library pages), as an accessible tablist with the first selected", async () => {
   const p = pimOpen();
   const { ed } = await variantEditor(p);
   const tabs = klass(ed.el, "pim-tabs")[0].children;
   assert.deepEqual(plain(tabs.map((t) => t.textContent)), ["Basic Information", "Product Media", "Overview & Highlights", "Health & Wellness", "Ingredients & Nutrition",
-    "Usage & Precautions", "Quality & Certifications", "Science & Research", "FAQs", "Distributor's Corner", "Related Products", "Publishing & SEO"]);
+    "Usage & Precautions", "Quality & Certifications", "Science & Research", "Related Products", "Publishing & SEO"]);
   assert.equal(tabs[0].getAttribute("aria-selected"), "true");
   const panels = klass(ed.el, "pim-panel");
-  assert.equal(panels.length, 12);
-  assert.deepEqual(plain(panels.map((x) => x.hidden)), [false, ...Array(11).fill(true)]);
+  assert.equal(panels.length, 10);
+  assert.deepEqual(plain(panels.map((x) => x.hidden)), [false, ...Array(9).fill(true)]);
   assert.ok(panels.every((x, i) => x.getAttribute("role") === "tabpanel" && x.getAttribute("aria-labelledby") === tabs[i].getAttribute("id")));
   tabs[3].click();
   assert.equal(panels[3].hidden, false);
@@ -176,8 +176,8 @@ test("a family editor shows only the shared fields: no packaging, SKU, order URL
   const rec = (await p.pim.api.get("family", "fam_1")).data;
   const ed = p.pim.editor.open({ scope: "family", record: rec });
   p.doc.body.appendChild(ed.el);
-  for (const k of ["sku", "packaging", "variant_label", "order_url", "primary_image", "gallery", "featured", "family_id"]) assert.equal(k in ed.slots, false, k);
-  for (const k of ["name", "slug", "category_id", "tagline", "overview", "highlights", "ingredient_ids", "faq_ids", "marketing_resource_ids"]) assert.equal(k in ed.slots, true, k);
+  for (const k of ["sku", "packaging", "variant_label", "order_url", "gallery", "featured", "family_id"]) assert.equal(k in ed.slots, false, k);
+  for (const k of ["name", "slug", "category_id", "tagline", "overview", "highlights", "ingredient_ids", "keywords"]) assert.equal(k in ed.slots, true, k);
   /* contract S v2: topic and research links are family-level rows on the Product links page, no longer inline fields */
   for (const k of ["topic_links", "research_links"]) assert.equal(k in ed.slots, false, k);
   assert.equal(klass(ed.el, "pim-override").length, 0);
@@ -264,9 +264,9 @@ test("new variant from family: a dialog that makes a draft inheriting everything
   p.pim.editor.newVariantDialog({ familyId: "fam_1", onCreated: (v) => made.push(v.id) });
   const dlg = klass(p.doc.body, "pim-dialog")[0];
   const inputs = dlg.all((n) => n.tagName === "INPUT");
-  const [name, slug] = inputs;
-  name.value = "Barley with stevia, 5 sachets (DEV SAMPLE)"; name.fire("input");
-  assert.equal(slug.value, "barley-with-stevia-5-sachets");
+  const [sku, slug] = inputs;
+  sku.value = "SPHN01009"; sku.fire("input");
+  assert.equal(slug.value, "sphn01009");
   slug.value = "barley-stevia-10"; slug.fire("input");
   const go = () => dlg.all((n) => n.tagName === "BUTTON" && n.textContent === "Create variant")[0].click();
   go();

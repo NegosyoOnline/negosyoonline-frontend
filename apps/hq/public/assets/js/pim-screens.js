@@ -36,7 +36,7 @@
         load: function (p) { return api.list("categories", { q: p.q }); },
         columns: [
           { label: "Name", cell: function (r, td) { nameCell(td, r, r.slug); } },
-          { label: "Families", cell: function (r, td) { td.textContent = String(r.family_count == null ? "" : r.family_count); } },
+          { label: "Families", cell: function (r, td) { td.textContent = r.family_count == null ? "—" : String(r.family_count); } },
           { label: "Order", cell: function (r, td) { td.textContent = String(r.order == null ? "" : r.order); } },
           { label: "Status", cell: function (r, td) { td.appendChild(kit.statusChip(r.status)); } },
           { label: "", cell: function (r, td) { td.appendChild(pim.lists.openButton(r.name, function () { ctx.go("/products/categories/#" + r.id); })); } }
@@ -162,7 +162,7 @@
           columns: [
             { label: "Family", cell: function (r, td) { nameCell(td, r, r.slug); } },
             { label: "Category", cell: function (r, td) { td.textContent = r.category_name || "—"; } },
-            { label: "Variants", cell: function (r, td) { td.textContent = String(r.variant_count == null ? "" : r.variant_count); } },
+            { label: "Variants", cell: function (r, td) { td.textContent = r.variant_count == null ? "—" : String(r.variant_count); } },
             { label: "Status", cell: function (r, td) { td.appendChild(kit.statusChip(r.status)); } },
             { label: "Updated", cell: function (r, td) { td.textContent = F.dayOf(r.updated_at) || "—"; } },
             { label: "", cell: function (r, td) { td.appendChild(pim.lists.openButton(r.name, function () { ctx.go("/products/families/#" + r.id); })); } }
@@ -223,6 +223,8 @@
         dup.setAttribute("type", "button");
         dup.addEventListener("click", function () {
           if (ed.dirty()) { note.textContent = "Save your changes before duplicating."; note.hidden = false; return; }
+          /* BE-2 needs the copy's own SKU (an unlinked catalog product) and slug: ask for them */
+          if (!api.usingFake()) { pim.editor.newVariantDialog({ duplicateOf: rec.id, onCreated: function (v) { ctx.go("/products/#" + v.id); } }); return; }
           note.hidden = true; dup.disabled = true;
           api.duplicateVariant(rec.id).then(function (res) {
             dup.disabled = false;

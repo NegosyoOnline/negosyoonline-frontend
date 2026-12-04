@@ -117,7 +117,10 @@
         note.hidden = !note.textContent;
         bOver.setAttribute("aria-label", "Override " + f.label); bReset.setAttribute("aria-label", "Reset " + f.label + " to inherited"); bHide.setAttribute("aria-label", "Hide " + f.label);
       }
-      function setMode(m) {
+      /* BE-2 keeps some sections as one object (overview + supporting image, the nutrition facts, the usage section): they are
+         overridden, reset or hidden together, so a change of mode on one part is made on all its parts. */
+      function setMode(m, fromBundle) {
+        if (f.bundle && !fromBundle) list.forEach(function (o2) { if (o2 !== f && o2.bundle === f.bundle && slots[o2.key] && slots[o2.key].setMode) slots[o2.key].setMode(m, true); });
         var inh = inheritedValue();
         if (m === "inherited") control.set(kit.clone(inh.value !== undefined ? inh.value : fields.emptyOf(f)));
         if (m === "overridden" && slot.mode === "hidden") control.set(kit.clone(inh.value !== undefined ? inh.value : fields.emptyOf(f)));
@@ -127,6 +130,7 @@
       bReset.addEventListener("click", function () { setMode("inherited"); bOver.focus(); kit.announce(f.label + " reset to inherited"); });
       bHide.addEventListener("click", function () { setMode("hidden"); bReset.focus(); kit.announce(f.label + " hidden"); });
       slot.paint = paint;
+      slot.setMode = setMode;
       /* the first value: an override's own value, else the family's */
       var ov = rec.overrides || {}, inh0 = inheritedValue();
       control.set(slot.mode === "overridden" ? kit.clone(ov[f.key]) : kit.clone(inh0.value !== undefined ? inh0.value : fields.emptyOf(f)));
@@ -140,8 +144,16 @@
       ro.appendChild(strong); ro.appendChild(document.createTextNode(rec.category_name ? rec.category_name + " (set on the family)" : "set on the family"));
       panels.basic.insertBefore(ro, panels.basic.children[1] || null);
     }
+    /* a variant's name is its catalog product's: shown, never edited */
+    if (scope === "variant" && panels.basic) {
+      var nm = el("p", "dash-copy pim-derived"), nms = el("strong", "", "Name: ");
+      nm.appendChild(nms); nm.appendChild(document.createTextNode(rec.name ? rec.name + " (from the catalog product)" : "from the catalog product with this SKU"));
+      panels.basic.insertBefore(nm, panels.basic.children[1] || null);
+    }
     /* a saved variant stays in its family */
     if (scope === "variant" && !isNew && slots.family_id) slots.family_id.control.setReadOnly(true);
+    /* BE-2: the SKU links the catalog product and cannot change (409 sku_locked) */
+    if (scope === "variant" && !isNew && slots.sku) slots.sku.control.setReadOnly(true);
 
     /* the slug follows the name until the person edits the slug */
     if (isNew && slots.name && slots.slug) {
@@ -234,30 +246,31 @@
   function newVariantDialog(o) {
     var form = {}, famCtl = null, errAll = el("p", "field-err"), rows = {};
     errAll.hidden = true; errAll.setAttribute("role", "alert");
-    var d = kit.dialog({ title: "New variant from family", build: function (body, foot, dlg) {
-      body.appendChild(el("p", "dash-copy", "The new variant is a draft and inherits everything from its family. Add only what differs."));
-      if (!o.familyId) {
+    var d = kit.dialog({ title: o.duplicateOf ? "Duplicate variant" : "New variant from family", build: function (body, foot, dlg) {
+      body.appendChild(el("p", "dash-copy", o.duplicateOf ? "The copy is a new draft in the same family with the same overrides. Give it its own SKU and slug." : "The new variant is a draft and inherits everything from its family. Add only what differs."));
+      if (!o.familyId && !o.duplicateOf) {
         famCtl = pim.controls.make(fields.BY_KEY.family_id, {});
         rows.family = kit.fieldRow("Family", famCtl, { required: true }); body.appendChild(rows.family.el);
       }
-      [["name", "Name", true], ["slug", "Slug", true], ["variant_label", "Variant name", false], ["packaging", "Packaging size", false], ["sku", "SKU", false]].forEach(function (x) {
+      body.appendChild(el("p", "hint", "The product name comes from the catalog product that has this SKU. Enter the SKU of an existing catalog product that has no variant yet."));
+      [["sku", "SKU", true], ["slug", "Slug", true], ["variant_label", "Variant name", false], ["packaging", "Packaging size", false]].forEach(function (x) {
         var f = Object.assign({}, fields.BY_KEY[x[0]], { required: x[2] }), c = pim.controls.make(f, {});
         form[x[0]] = c; rows[x[0]] = kit.fieldRow(x[1], c, { required: x[2] }); body.appendChild(rows[x[0]].el);
       });
       var touchedSlug = false;
-      form.name.input.addEventListener("input", function () { if (!touchedSlug) form.slug.set(pim.controls.slugify(form.name.get())); });
+      form.sku.input.addEventListener("input", function () { if (!touchedSlug) form.slug.set(pim.controls.slugify(form.sku.get())); });
       form.slug.input.addEventListener("input", function () { touchedSlug = true; });
       body.appendChild(errAll);
       var go = el("button", "no-btn no-btn-primary", "Create variant"), cancel = kit.btn("Cancel", "");
       go.setAttribute("type", "button");
       cancel.addEventListener("click", function () { dlg.close(true); });
       go.addEventListener("click", function () {
-        var bad = false, famId = o.familyId || (famCtl.get() && famCtl.get().id);
+        var bad = false, famId = o.duplicateOf || o.familyId || (famCtl.get() && famCtl.get().id);
         Object.keys(rows).forEach(function (k) { if (rows[k].validate()) bad = true; });
         if (!famId) { bad = true; }
         if (bad) return;
         go.disabled = true; errAll.hidden = true;
-        api.newVariantFromFamily(famId, { name: form.name.get().trim(), slug: form.slug.get().trim(), variant_label: form.variant_label.get().trim(), packaging: form.packaging.get().trim(), sku: form.sku.get().trim() }).then(function (res) {
+        (o.duplicateOf ? api.duplicateVariant(o.duplicateOf, { slug: form.slug.get().trim(), sku: form.sku.get().trim(), variant_label: form.variant_label.get().trim(), packaging: form.packaging.get().trim() }) : api.newVariantFromFamily(famId, { slug: form.slug.get().trim(), variant_label: form.variant_label.get().trim(), packaging: form.packaging.get().trim(), sku: form.sku.get().trim() })).then(function (res) {
           go.disabled = false;
           if (!res.ok) {
             Object.keys(res.fields || {}).forEach(function (k) { if (rows[k]) rows[k].error(String(res.fields[k])); });
@@ -274,6 +287,8 @@
   /* ---- bulk assignment (contract S v2: families only; Add or Remove) ---- */
   var BULK_FIELDS = [["ingredient_ids", "Ingredients", "ingredients"], ["topic_ids", "Health topics (draft links)", "topics"], ["research_ids", "Research references (draft links)", "research"],
     ["faq_ids", "FAQs", "faqs"], ["resource_ids", "Marketing resources", "marketing"], ["certification_ids", "Certifications", "certifications"]];
+  /* BE-2 skip reasons, in words */
+  var SKIP_WORDS = { family_archived: "skipped, the family is archived", no_change: "nothing to change (already added, or not there to remove)" };
   /* o: {ids: [family ids], onDone(answer)}; or {fixed: {field, values: [{id, label}], what}, pickFamilies: true} to assign one library record to chosen families. */
   function bulkDialog(o) {
     var errAll = el("p", "field-err"), pickerCtl = null, famCtl = null, fieldKey = o.fixed ? o.fixed.field : BULK_FIELDS[0][0], holder = el("div", ""), action = "add", confirming = false,
@@ -321,7 +336,7 @@
           if (!res.ok) { if (F.left(res)) return; errAll.textContent = res.message || "That could not be done."; errAll.hidden = false; return; }
           var sk = Array.isArray(res.data.skipped) ? res.data.skipped : [];
           result.appendChild(el("p", "hint", "Changed " + (res.data.changed || 0) + (sk.length ? ", skipped " + sk.length + ":" : ".")));
-          if (sk.length) { var ul = el("ul", "pim-links"); sk.forEach(function (x) { ul.appendChild(el("li", "", String(x.id) + ": " + String(x.reason || "skipped").replace(/_/g, " "))); }); result.appendChild(ul); }
+          if (sk.length) { var ul = el("ul", "pim-links"); sk.forEach(function (x) { ul.appendChild(el("li", "", "Family " + String(x.id) + ": " + (SKIP_WORDS[x.reason] || String(x.reason || "skipped").replace(/_/g, " ")))); }); result.appendChild(ul); }
           kit.announce("Changed " + (res.data.changed || 0));
           if (o.onDone) o.onDone(res.data);
         });

@@ -36,17 +36,18 @@ test("a library list draws its rows with the status chip, a search, a status fil
 
 test("Move down swaps the sort_order of two rows and Move up puts it back; a search blocks reordering", async () => {
   const p = pimOpen();
-  const s = screen(p, "lib_ingredients", "list");
+  const s = screen(p, "lib_topics", "list");
   await settle();
   const first = () => rowsOf(s.mount)[0].children[0].textContent;
-  assert.match(first(), /Barley grass/);
+  const was = first();
   klass(rowsOf(s.mount)[0], "pim-move-btn").find((b) => b.textContent === "Down").click();
   await settle();
-  assert.match(first(), /Stevia/);
-  assert.deepEqual(plain((await p.pim.api.list("ingredients", {})).data.rows.map((r) => r.sort_order)), [1, 2, 3]);
+  assert.notEqual(first(), was);
+  const orders = plain((await p.pim.api.list("topics", {})).data.rows.map((r) => r.sort_order));
+  assert.equal(new Set(orders).size, orders.length);
   klass(rowsOf(s.mount)[1], "pim-move-btn").find((b) => b.textContent === "Up").click();
   await settle();
-  assert.match(first(), /Barley grass/);
+  assert.equal(first(), was);
   search(s.mount).value = "x";
   klass(rowsOf(s.mount)[0], "pim-move-btn").find((b) => b.textContent === "Down").click();
   await settle();

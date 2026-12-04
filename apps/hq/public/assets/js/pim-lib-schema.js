@@ -32,7 +32,7 @@
     ["pdf", "PDF"], ["caption", "Approved caption"], ["info_sheet", "Information sheet"]];
   var DIST_KINDS = [["qa", "Customer Q&A"], ["guide", "Presentation guide"], ["claims", "Claims & guidelines"]];
   /* spec 13: a certification is product-specific, or the company's or a facility's; never assumed for every product */
-  var CERT_APPLIES = [["product", "A specific product"], ["facility", "A facility"], ["company", "The company"]];
+  var CERT_APPLIES = [["product", "A specific product"], ["facility", "A facility"]];
   var MEDIA_KINDS = [["image", "Image"], ["video", "Video"], ["document", "Document"]];
 
   var text = function (key, label, max, extra) { return t(key, label, Object.assign({ max: max }, extra || {})); };
@@ -42,100 +42,99 @@
   var slug = function () { return t("slug", "Slug", { type: "slug", required: true, max: 80, help: "Lower case letters, numbers and hyphens." }); };
 
   var LIBS = [
-    { key: "ingredients", title: "Ingredients", one: "ingredient", path: "ingredients", status: true, order: true,
+    { key: "ingredients", title: "Ingredients", one: "ingredient", path: "ingredients", status: true, order: false,
       sub: "Written once, reused by every product that contains it. Only verified ingredients, never an assumption.",
       groups: [
         { title: "Ingredient", keys: ["name", "slug", "image", "short_description", "description", "role"] },
-        { title: "References and precautions", keys: ["research_ids", "precautions"] },
-        { title: "Publishing", keys: ["sort_order"] }
+        { title: "Precautions", keys: ["precautions"] }
       ],
-      fields: [text("name", "Name", 120, { required: true }), slug(), t("image", "Image", { type: "media" }), t("short_description", "Short description", { type: "textarea", max: 400 }),
+      fields: [text("name", "Name", 120, { required: true }), slug(), t("image", "Image", { type: "media" }), t("short_description", "Short description", { type: "textarea", max: 300 }),
         t("description", "Detailed description", { type: "blocks", help: "Long text as paragraphs, headings and lists. Plain text only." }),
         text("role", "Verified role in the product", 200, { help: "Only what is verified from official sources." }),
-        t("research_ids", "References", { type: "relation", kind: "research" }), precautions("Precautions"), order()],
-      columns: ["name", "slug", "status", "order"] },
+        precautions("Precautions")],
+      columns: ["name", "slug", "status"] },
     { key: "topics", title: "Health & Wellness topics", one: "topic", path: "topics", status: true, order: true,
       sub: "A topic holds general education only. What it means for one product is written on that product's own link.",
       groups: [
-        { title: "Topic", keys: ["name", "slug", "group", "icon", "image", "short_description"] },
-        { title: "General education", keys: ["introduction", "why_it_matters", "nutritional_concepts"] },
-        { title: "References and precautions", keys: ["reference_ids", "precautions", "related_topic_ids"] },
+        { title: "Topic", keys: ["name", "slug", "icon", "image", "short_description"] },
+        { title: "General education", keys: ["intro", "why_it_matters"] },
+        { title: "Precautions and related topics", keys: ["precautions", "related_topic_ids"] },
         { title: "Publishing", keys: ["sort_order"] }
       ],
       fields: [text("name", "Topic name", 120, { required: true }), slug(),
-        t("group", "Topic group", { type: "select", options: choice("No group", TOPIC_GROUPS) }), t("icon", "Icon", { type: "select", options: "icons" }), t("image", "Image", { type: "media" }),
+        t("icon", "Icon", { type: "select", options: "icons" }), t("image", "Image", { type: "media" }),
         t("short_description", "Short description", { type: "textarea", max: 300, help: "Simple educational wording. It must not imply that a product diagnoses, treats, cures or prevents anything." }),
-        t("introduction", "General introduction", { type: "blocks", help: "Simple language." }), t("why_it_matters", "Why it matters", { type: "blocks" }),
-        t("nutritional_concepts", "Nutritional concepts", { type: "repeat", itemLabel: "Concept", max: 12, item: [text("name", "Concept", 80, { required: true }), t("note", "Note", { type: "textarea", max: 400 })] }),
-        t("reference_ids", "General references", { type: "relation", kind: "research" }), precautions("General precautions"),
+        t("intro", "General introduction", { type: "textarea", max: 5000, help: "Simple language. Plain text." }), t("why_it_matters", "Why it matters", { type: "textarea", max: 5000 }),
+        precautions("General precautions"),
         t("related_topic_ids", "Related topics", { type: "relation", kind: "topics" }), order()],
-      columns: ["name", "group", "status", "order"] },
-    { key: "research", title: "Science & Research", one: "study", path: "research", status: true, order: true,
+      columns: ["name", "status", "order"] },
+    { key: "research", title: "Science & Research", one: "study", path: "research", status: true, order: false,
       sub: "Each study is written once. Which product it is linked to, and what it means for that product, is kept on the link, apart from the summary here.",
       groups: [
-        { title: "Evidence scope", intro: "What was actually studied. Ingredient research is not clinical proof of the finished product.", keys: ["evidence_scope", "subject", "population", "formulation_studied"], scope: true },
-        { title: "Publication", keys: ["title", "authors", "published_on", "journal", "study_type", "doi", "doi_url", "pubmed_id", "pubmed_url", "url", "document"] },
+        { title: "Evidence scope", intro: "What was actually studied. Ingredient research is not clinical proof of the finished product.", keys: ["evidence_scope", "subject"], scope: true },
+        { title: "Publication", keys: ["title", "authors", "year", "journal", "study_type", "doi", "pubmed_id", "url", "document"] },
         { title: "Study summary", intro: "About the study itself. A product's own interpretation is not written here.", keys: ["summary", "findings", "limitations"] },
-        { title: "Links in the library", keys: ["ingredient_ids", "topic_ids", "last_reviewed", "sort_order"] }
+        { title: "Links in the library", keys: ["ingredient_ids", "topic_ids"] }
       ],
       fields: [t("evidence_scope", "Evidence scope", { type: "select", required: true, options: choice("Choose the scope", EVIDENCE_SCOPES) }),
-        text("subject", "Subject studied", 200), text("population", "Population or sample", 200), text("formulation_studied", "Ingredient or formulation studied", 200),
-        text("title", "Title", 240, { required: true }), text("authors", "Authors", 300), t("published_on", "Publication date", { type: "date" }), text("journal", "Journal", 200),
+        text("subject", "Subject studied", 200),
+        text("title", "Title", 300, { required: true }), text("authors", "Authors", 300), t("year", "Publication year", { type: "number" }), text("journal", "Journal", 200),
         t("study_type", "Study type", { type: "select", required: true, options: choice("Choose the type", STUDY_TYPES) }),
-        text("doi", "DOI", 120, { help: "The identifier only, for example 10.0000/dev-sample-1." }), t("doi_url", "DOI address", { type: "url", max: 400 }),
-        text("pubmed_id", "PubMed ID", 20), t("pubmed_url", "PubMed address", { type: "url", max: 400 }), t("url", "Original study address", { type: "url", max: 400 }),
+        text("doi", "DOI", 120, { help: "The identifier only, for example 10.1000/xyz123." }),
+        text("pubmed_id", "PubMed ID", 20), t("url", "Original study address", { type: "url", max: 400 }),
         t("document", "Authorized document", { type: "media", help: "Only a document the library is authorized to hold." }),
-        t("summary", "Plain-language summary", { type: "textarea", max: 800 }), t("findings", "Main findings", { type: "textarea", max: 800 }), t("limitations", "Limitations", { type: "textarea", max: 800 }),
+        t("summary", "Plain-language summary", { type: "textarea", max: 5000 }), t("findings", "Main findings", { type: "textarea", max: 5000 }), t("limitations", "Limitations", { type: "textarea", max: 5000 }),
         t("ingredient_ids", "Linked ingredients", { type: "relation", kind: "ingredients" }), t("topic_ids", "Linked topics", { type: "relation", kind: "topics" }),
-        t("last_reviewed", "Last reviewed", { type: "date" }), order()],
-      columns: ["title", "scope", "study_type", "year", "status", "order"],
-      filters: [{ key: "scope", label: "Evidence scope", choices: [["", "All scopes"]].concat(EVIDENCE_SCOPES) }, { key: "study_type", label: "Study type", choices: [["", "All types"]].concat(STUDY_TYPES) }] },
+        ],
+      columns: ["title", "scope", "study_type", "year", "status"] },
     { key: "faqs", title: "FAQs", one: "FAQ", path: "faqs", status: true, order: true,
       sub: "A question and its approved answer, assigned to the products it applies to.",
       groups: [
         { title: "Question", keys: ["question", "answer", "category"] },
-        { title: "Links and order", keys: ["research_ids", "sort_order"] }
+        { title: "Product and order", keys: ["family_id", "sort_order"] }
       ],
       fields: [text("question", "Question", 240, { required: true }), t("answer", "Answer", { type: "blocks", help: "Long text as paragraphs, headings and lists. Plain text only." }),
-        t("category", "Category", { type: "select", options: choice("No category", FAQ_CATEGORIES) }), t("research_ids", "Linked research", { type: "relation", kind: "research" }), order()],
-      columns: ["question", "category", "status", "order"],
-      filters: [{ key: "category", label: "Category", choices: [["", "All categories"]].concat(FAQ_CATEGORIES) }] },
+        t("category", "Category", { type: "select", options: choice("No category", FAQ_CATEGORIES) }),
+        t("family_id", "Product family", { type: "relationOne", kind: "families", required: true, help: "The family this question and answer belong to. To show it on more families, use Assign to products." }), order()],
+      columns: ["question", "category", "status", "order"] },
     { key: "distributor", title: "Distributor education", one: "item", path: "distributor", status: true, order: true,
       sub: "Customer Q&A, presentation guides and claims & guidelines for distributors. Internal notes are never shown to customers.",
       groups: [
-        { title: "Item", keys: ["kind", "title"] },
+        { title: "Item", keys: ["kind", "family_id"] },
         { title: "Customer Q&A", keys: ["question", "response", "explanation", "topic", "source", "internal_notes"], kinds: ["qa"] },
-        { title: "Presentation guide", keys: ["sections"], kinds: ["guide"] },
+        { title: "Presentation guide", keys: ["title", "blocks"], kinds: ["guide"] },
         { title: "Claims & guidelines", keys: ["approved", "recommended", "needs_context", "avoid", "disclaimers"], kinds: ["claims"] },
         { title: "Order", keys: ["sort_order"] }
       ],
-      fields: [t("kind", "Kind", { type: "select", required: true, options: choice("Choose the kind", DIST_KINDS) }), text("title", "Title", 200, { required: true }),
-        text("question", "Customer question", 240, { required: true }), t("response", "Approved response", { type: "textarea", required: true, max: 800, help: "The wording a distributor may use with a customer." }),
-        t("explanation", "Explanation for the distributor", { type: "textarea", max: 600 }), t("topic", "Related topic", { type: "relationOne", kind: "topics" }), text("source", "Source", 200),
-        t("internal_notes", "Internal notes", { type: "textarea", max: 600, help: "Never shown to customers." }),
-        t("sections", "Guide sections", { type: "repeat", itemLabel: "Section", max: 12, summaryKey: "title", item: [text("title", "Section title", 120, { required: true }), t("blocks", "Text", { type: "blocks" })] }),
+      fields: [t("kind", "Kind", { type: "select", required: true, options: choice("Choose the kind", DIST_KINDS), help: "The kind cannot be changed after the item is created." }),
+        t("family_id", "Product family", { type: "relationOne", kind: "families", required: true }), text("title", "Guide title", 200),
+        text("question", "Customer question", 500, { required: true }), t("response", "Approved response", { type: "textarea", required: true, max: 3000, help: "The wording a distributor may use with a customer." }),
+        t("explanation", "Explanation for the distributor", { type: "textarea", max: 3000 }), text("topic", "Related topic", 120), text("source", "Source", 300),
+        t("internal_notes", "Internal notes", { type: "textarea", max: 3000, help: "Never shown to customers." }),
+        t("blocks", "Guide text", { type: "blocks" }),
         lines("approved", "Approved claims", "Claim"), lines("recommended", "Recommended communication", "Statement"), lines("needs_context", "Statements that need context", "Statement"),
         lines("avoid", "Claims to avoid", "Claim"), lines("disclaimers", "Medical disclaimers", "Disclaimer"), order()],
-      columns: ["title", "kind", "status", "order"], filters: [{ key: "kind", label: "Kind", choices: [["", "All kinds"]].concat(DIST_KINDS) }] },
+      columns: ["title", "kind", "status", "order"] },
     { key: "marketing", title: "Marketing resources", one: "resource", path: "marketing", status: true, order: true,
       sub: "Files from the media library that distributors may use. The file itself is chosen from the media library.",
       groups: [
-        { title: "Resource", keys: ["title", "type", "file", "thumb", "description", "copy_text"] },
+        { title: "Resource", keys: ["title", "type", "member_visible", "file", "thumb", "description", "copy_text", "family_ids"] },
         { title: "Order", keys: ["sort_order"] }
       ],
-      fields: [text("title", "Title", 160, { required: true }), t("type", "Type", { type: "select", required: true, options: choice("Choose the type", MARKETING_TYPES) }),
-        t("file", "Media library file", { type: "media", required: true }), t("thumb", "Thumbnail", { type: "media" }), t("description", "Description", { type: "textarea", max: 400 }),
-        t("copy_text", "Approved caption to copy", { type: "textarea", max: 600 }), order()],
-      columns: ["title", "type", "status", "order"], filters: [{ key: "type", label: "Type", choices: [["", "All types"]].concat(MARKETING_TYPES) }] },
+      fields: [text("title", "Title", 160, { required: true }), t("type", "Type", { type: "select", options: choice("Choose the type", MARKETING_TYPES) }),
+        t("member_visible", "Visible to members", { type: "bool", checkLabel: "Members can see this resource (a public file). Leave off for a distributor-only file and upload it as a restricted file below." }),
+        t("file", "Media library file", { type: "media", help: "A public file from the media library. A distributor-only file is uploaded as a restricted file after the resource is saved." }), t("thumb", "Thumbnail", { type: "media" }), t("description", "Description", { type: "textarea", max: 400 }),
+        t("copy_text", "Approved caption to copy", { type: "textarea", max: 5000 }), t("family_ids", "Product families", { type: "relation", kind: "families" }), order()],
+      columns: ["title", "type", "status", "order"] },
     { key: "certifications", title: "Certifications", one: "certification", path: "certifications", status: true, order: true,
       sub: "A certification applies only where it is assigned. Say whether it is for a product, a facility or the company.",
       groups: [
-        { title: "Certification", keys: ["name", "logo", "issuer", "certificate_number", "applies_to", "applies_note"] },
+        { title: "Certification", keys: ["name", "logo", "issuer", "certificate_number", "applies_to", "family_ids"] },
         { title: "Dates and proof", keys: ["issued_on", "expires_on", "verify_url", "document"] },
         { title: "Order", keys: ["sort_order"] }
       ],
       fields: [text("name", "Name", 160, { required: true }), t("logo", "Logo", { type: "media" }), text("issuer", "Issuer", 160), text("certificate_number", "Certificate number", 80),
-        t("applies_to", "Applies to", { type: "select", required: true, options: choice("Choose one", CERT_APPLIES) }), text("applies_note", "Which product or facility", 200),
+        t("applies_to", "Applies to", { type: "select", required: true, options: choice("Choose one", CERT_APPLIES) }), t("family_ids", "Product families", { type: "relation", kind: "families", help: "The families this certification applies to." }),
         t("issued_on", "Issue date", { type: "date" }), t("expires_on", "Expiry date", { type: "date" }), t("verify_url", "Verification address", { type: "url", max: 400 }),
         t("document", "Supporting document", { type: "media" }), order()],
       columns: ["name", "issuer", "applies", "status", "order"] }

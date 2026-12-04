@@ -21,8 +21,8 @@
   var H = window.NOHq;
   var pim = window.NOPim = window.NOPim || {};
 
-  /* Per contract S: the staff API's base is /api/hq/pim/ and BE-2 decides the exact mount. The one constant: HQ rewires it here.
-     (H.call prepends the staff API origin, so this is the part after it.) */
+  /* BE-2's mount is /staff/v1/pim/ on the HQ API host. H.call prepends the staff API base (config.js staffApi, which ends in /staff/v1),
+     so this is the part after it. The one constant. */
   var BASE = "pim/";
   /* Routes. {id} is replaced by the record's id. The lines marked CONTRACT: are still guesses; the rest are per contract S. */
   var ROUTES = {
@@ -119,10 +119,14 @@
     return v;
   }
 
+  /* The real API is spoken through pim-wire.js (the screens' flat shape <-> BE-2's); the fake adapter already speaks the screens' shape. */
   function send(method, path, body) {
-    var wire = body === undefined ? body : toWire(body);
     return ready().then(function (useFake) {
-      return useFake ? window.NOPimFake.call(method, path, wire) : H.call(method, path, wire);
+      if (useFake) return window.NOPimFake.call(method, path, body === undefined ? body : toWire(body));
+      return pim.wire.write(path, method, body).then(function (wire) { return H.call(method, path, wire); }).then(function (res) {
+        if (!res.ok) { res.fields = pim.wire.fields(path, res.fields); return res; }
+        return pim.wire.read(path, method, res.data).then(function (data) { res.data = data; return res; });
+      });
     });
   }
 
@@ -220,7 +224,7 @@
       setStatus: function (name, id, to) { return send("POST", item(name, id, "status"), { status: to }); },
       /* per contract S v2: multipart {file, name, alt, restricted?} for an image or a PDF; the answer is the media row. */
       /* per contract S v2: a video is a URL row: POST JSON {kind: "video", url (https), name, alt}. There is no video file upload. */
-      addVideo: function (body) { return send("POST", ROUTES.media, Object.assign({ kind: "video" }, body)); },
+      addVideo: function (body) { return send("POST", ROUTES.media, Object.assign({ kind: "video" }, body)).then(function (res) { if (res.ok && pim.wire && !fake()) pim.wire.loadMedia(true); return res; }); },
       /* per contract S v2.1: GET media/{id}/file/ -> {ok, blob}; the bytes only, never a URL. Nothing is stored or shown but a blob: URL made from it. */
       file: function (id) {
         return ready().then(function (useFake) {
@@ -229,7 +233,19 @@
         });
       },
       upload: function (form) {
-        return ready().then(function (useFake) { return useFake ? window.NOPimFake.call("UPLOAD", ROUTES.media, form) : H.upload(ROUTES.media, form); });
+        return ready().then(function (useFake) {
+          if (useFake) return window.NOPimFake.call("UPLOAD", ROUTES.media, form);
+          return H.upload(ROUTES.media, form).then(function (res) { if (res.ok && pim.wire) pim.wire.loadMedia(true); return res; });
+        });
+      },
+      /* per contract S v2.2: a restricted marketing file goes to the resource's own route (multipart file + kind file|preview) and is never put in the media library. */
+      uploadResourceFile: function (id, kind, file) {
+        var form = new FormData();
+        form.append("file", file); form.append("kind", kind);
+        return ready().then(function (useFake) {
+          if (useFake) return Promise.resolve({ ok: false, status: 0, code: "", message: "The development sample data cannot store a restricted file.", fields: {}, data: {} });
+          return H.upload(item("marketing", id, "file"), form).then(function (res) { return res.ok && pim.wire ? pim.wire.read(item("marketing", id), "GET", res.data).then(function (d) { res.data = d; return res; }) : res; });
+        });
       }
     },
     /* kind: "category" | "family" | "variant" */
@@ -239,7 +255,7 @@
     /* per contract S: POST {status: "<to>"} to {id}/status/; the answer is the record. */
     setStatus: function (kind, id, to) { return send("POST", route(kind + "Status", id), { status: to }); },
     /* CONTRACT: a copy of a variant as a new draft with a new slug; the answer is the new variant (route is per contract S, the body is empty). */
-    duplicateVariant: function (id) { return send("POST", route("variantDuplicate", id), {}); },
+    duplicateVariant: function (id, body) { return send("POST", route("variantDuplicate", id), body || {}); },
     /* per contract S: a new draft variant under a family; body {name, slug, variant_label, packaging, sku}. sku must be an unlinked existing catalog code: the API's refusal is shown. */
     newVariantFromFamily: function (familyId, body) { return send("POST", route("familyNewVariant", familyId), body || {}); },
     /* per contract S v2: {target: "families", ids: [family ids], field: topic_ids | research_ids | ingredient_ids | faq_ids | resource_ids | certification_ids,

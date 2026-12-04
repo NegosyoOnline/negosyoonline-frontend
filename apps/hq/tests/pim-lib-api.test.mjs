@@ -36,9 +36,12 @@ test("a save goes out with ids, and an override reset goes out as null for a key
   assert.equal(body.overrides.nutrition_serving, null);
   assert.deepEqual(plain(body.overrides.usage_storage), { "$hidden": true });
   assert.equal("tagline" in body.overrides, false, "a key the variant never had is not sent");
-  await p.pim.api.save("variant", "var_2", { ingredient_ids: [{ id: "ing_1", label: "x" }], overrides: { nutrition_serving: null } });
+  /* BE-2: the variant's own overrides are read first; a reset of a key it holds is a null in the overrides patch */
+  sent.length = 0;
+  const q = pimOpen({ fake: false, answers: (c) => { if (c.method !== "GET") sent.push(c); return [200, { id: 2, overrides: { tagline: "x" }, fields: {}, inherited: {} }]; } });
+  await q.pim.api.save("variant", "2", { variant_label: "v", overrides: { tagline: null } });
   await settle();
-  assert.deepEqual(plain(sent[0].body), { ingredient_ids: ["ing_1"], overrides: { nutrition_serving: null } });
+  assert.deepEqual(plain(sent[0].body), { variant_label: "v", overrides: { tagline: null } });
 });
 
 test("a refusal {code, message, field} puts its message on that field", async () => {

@@ -1,7 +1,7 @@
 /* Test helpers for the Products (PIM) scripts: opens them in the bare context of page.mjs with the fake-data adapter on. */
 import { open, settle } from "./page.mjs";
 
-export const FILES = ["hq.js", "finance-common.js", "pim-api.js", "pim-fields.js", "pim-kit.js", "pim-controls.js", "pim-editor.js", "pim-lists.js", "pim-screens.js", "pim-lib-schema.js", "pim-lib-screens.js", "pim-lib-thumbs.js", "pim-lib-media.js", "pim-lib-links.js", "pim-review.js", "pim-preview.js", "pim-fake.js"];
+export const FILES = ["hq.js", "finance-common.js", "pim-wire.js", "pim-api.js", "pim-fields.js", "pim-kit.js", "pim-controls.js", "pim-editor.js", "pim-lists.js", "pim-screens.js", "pim-lib-schema.js", "pim-lib-screens.js", "pim-lib-thumbs.js", "pim-lib-media.js", "pim-lib-links.js", "pim-review.js", "pim-preview.js", "pim-fake.js"];
 
 export function pimOpen({ fake = true, answers = () => "offline", ids = [] } = {}) {
   const p = open(FILES, { ids, pathname: "/products/", answers });

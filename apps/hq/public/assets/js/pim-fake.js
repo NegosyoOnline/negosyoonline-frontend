@@ -477,9 +477,9 @@
       db.variants.push(copy); return reply(201, resolved(copy));
     }
     if (act === "new-variant" && single === "family" && method === "POST") {
-      var nv = variant(id("var"), rid, body.name || "", body.slug || "", body.variant_label || "", body.packaging || "", "", body.sku || "", "draft", false, db.variants.length + 1);
+      var nv = variant(id("var"), rid, body.name || ("Catalog product " + (body.sku || "")), body.slug || "", body.variant_label || "", body.packaging || "", "", body.sku || "", "draft", false, db.variants.length + 1);
       var bad3 = validate("variant", nv, null);
-      if (!nv.name || !nv.slug) { bad3 = bad3 || {}; if (!nv.name) bad3.name = "Enter a name."; if (!nv.slug) bad3.slug = "Enter a slug."; }
+      if (!nv.slug) { bad3 = bad3 || {}; bad3.slug = "Enter a slug."; }
       if (bad3) return refuse(422, "validation_error", "Check the highlighted fields.", bad3);
       db.variants.push(nv); return reply(201, resolved(nv));
     }

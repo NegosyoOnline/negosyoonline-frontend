@@ -93,7 +93,7 @@ test("SMS Marketing (PARTNER-UI-UPDATE-1-FIX-1 F5): the SMS-only unread count pa
 
 test("anything else is not on the allow-list: texts, settings, rules, the stream, other methods, odd refs, extra segments", () => {
   const refused: [string, string][] = [
-    ["POST", "inquiries/unread"], ["GET", "inquiries/comments/status"], ["GET", "inquiries/sms/status"], ["POST", "inquiries/sms/compose"], ["GET", "members"],
+    ["POST", "inquiries/unread"], ["GET", "inquiries/comments/status"], ["POST", "inquiries/sms/status"], ["GET", "inquiries/sms/compose"], ["POST", "members"], ["GET", "members/m_1"], ["GET", "inquiries/sms/gateway"], ["GET", "sms-gateway"], ["POST", "sms-gateway/register"],
     ["GET", "inquiries/stream"], ["PUT", "inquiries/channels"], ["POST", "inquiries/channels"], ["PATCH", "inquiries/channels/update"], ["DELETE", "inquiries/channels"], ["GET", "inquiries/connection"], ["POST", "inquiries/connection/test"],
     ["GET", "inquiries/messenger/connection"], ["POST", "inquiries/messenger/connect"], ["GET", "inquiries/comment-rules"], ["PUT", "inquiries/comment-rules/automation"],
     ["GET", "inquiries/sms/bulk"], ["POST", "inquiries/sms/bulk/batches/create"],
@@ -133,7 +133,7 @@ test("the non-owner answer is the one neutral 404; a call off the list never rea
   const res = await api("inquiries/conversations")(f);
   assert.equal(res.status, 404);
   assert.deepEqual(await res.json(), { error: { code: "not_found", message: "Not found." } });
-  for (const p of ["inquiries/sms/status", "inquiries/stream"]) assert.equal((await api(p)(f)).status, 404);
+  for (const p of ["inquiries/sms/gateway", "inquiries/stream"]) assert.equal((await api(p)(f)).status, 404);
   assert.equal(f.calls.length, 1);
   assert.equal((await api("inquiries/conversations", {}, "")(f)).status, 401);
   assert.equal((await api("inquiries/conversations")(f)).status, 503);

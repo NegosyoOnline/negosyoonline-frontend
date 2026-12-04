@@ -1,9 +1,11 @@
-/* The store owner's Store SMS page in the Santé Dashboard (ClickUp z8uq9mpued, S4 of the sales menus; Partnership > Store SMS). The page is a small shell around two
-   screens ported from apps/dash: Bulk SMS (store-sms-bulk.js, from inbox-bulk.js) and Schedule SMS (store-sms-schedule.js, from inbox-schedule.js). The shell does what the
-   dash Inbox's SMS Marketing page did around them (inbox.js: the tabs, the panes, the probe of GET inquiries/sms/bulk/status/, the helpers the screens ask of it: h, add,
-   clear, btn, busy, icon, combo, newKey, say, gone), asking window.NOOwner (owner-dash.js) instead of the dash's helper object, so every call goes to this storefront's own
-   proxy /dashboard/store/api/ and never to Django. Texts and the SMS Gateway: the sender is set up on the dash (SMS Settings); this page links nowhere. Only the two screens are here: the text conversations, "Send New SMS" and the SMS on/off card stay where they are. The house dropdown is the dash's
-   combo(); focus is the light blue (--link), never gold. Plain ES5. Every word that came from the API reaches the page through textContent only. */
+/* The store owner's SMS Marketing page in the Santé Dashboard (ClickUp z8uq9mpued S4, PARTNER-UI-UPDATE-1-FIX-1 F5 and FIX-2 G4; Partnership > SMS Marketing). The same tabs, layout and functions
+   as the dash's SMS Marketing (apps/dash inbox.js): Inbox (the text conversations: list, thread, reply, Send New SMS, close and reopen, read and unread, store-inbox.js with store-sms-text.js,
+   from inbox.js and inbox-sms.js), Bulk SMS (store-sms-bulk.js, from inbox-bulk.js), Schedule SMS (store-sms-schedule.js, from inbox-schedule.js) and Settings. This file is the shell the dash
+   Inbox's SMS Marketing page was around them (inbox.js: the tabs, the panes, the probe of GET inquiries/sms/bulk/status/, the helpers the screens ask of it: h, add, clear, btn, busy, icon,
+   combo, newKey, say, gone), asking window.NOOwner (owner-dash.js) instead of the dash's helper object, so every call goes to this storefront's own proxy /dashboard/store/api/ and never to Django.
+   Settings: the store's text switch (inquiries/channels read and PATCH), the "Your store's phone" card (not available yet: the owner's proxy has no gateway routes) and the steps to set up the
+   NegosyoOnline SMS Gateway Android app, with its download address as one constant (GATEWAY_APP_URL). The house dropdown is the dash's combo(); focus is the light blue (--link), never gold.
+   Plain ES5. Every word that came from the API reaches the page through textContent only. */
 (function () {
   var D = window.NOOwner;
   var BULK = window.NOStoreSmsBulk; /* store-sms-bulk.js loads before this file */
@@ -247,17 +249,25 @@
       settingsCard(root, res.data.sms_enabled === true);
     });
   }
+  /* A card of the Settings tab: the dash's card (head with a chip, then the body). */
+  function sCard(label, chip) {
+    var card = h("section", "ss-card"); card.setAttribute("aria-label", label);
+    var head = h("div", "ss-head"); head.appendChild(h("h2", "ss-h2", label));
+    var c = null;
+    if (chip) { c = h("span", "chip chip-" + chip[0], chip[1]); head.appendChild(c); }
+    card.appendChild(head);
+    return { card: card, chip: c };
+  }
   function settingsCard(root, on) {
-    var w = wrapIn(root), card = h("section", "ib-pane ss-settings"); card.setAttribute("aria-label", "Settings");
-    var head = h("div", "ib-pane-head"); head.appendChild(h("h2", "ib-h", "Text messages (SMS)")); card.appendChild(head);
+    var w = wrapIn(root), t = sCard("Text messages (SMS)", on ? ["ok", "On"] : ["neutral", "Off"]), card = t.card;
     var body = h("div", "ss-set-body"), copy = h("div", "ss-set-copy");
     var msg = h("p", "ss-set-msg"); msg.setAttribute("role", "status");
     var sw = h("button", "ss-switch"); sw.setAttribute("type", "button"); sw.setAttribute("role", "switch"); sw.setAttribute("id", "ss-sms-switch"); sw.setAttribute("aria-labelledby", "ss-sms-label");
     var label = h("span", "ss-set-label", "Text messages"); label.setAttribute("id", "ss-sms-label");
     var state = h("span", "ss-set-state");
     sw.appendChild(h("span", "ss-knob"));
-    function paint() { sw.setAttribute("aria-checked", on ? "true" : "false"); sw.classList.toggle("is-on", on); state.textContent = on ? "On" : "Off"; }
-    add(copy, label, h("p", "ss-set-text", "When this is on, your store can send and receive texts. When it is off, no text goes out and customer replies are not received."), msg);
+    function paint() { sw.setAttribute("aria-checked", on ? "true" : "false"); sw.classList.toggle("is-on", on); state.textContent = on ? "On" : "Off"; if (t.chip) { t.chip.className = "chip chip-" + (on ? "ok" : "neutral"); t.chip.textContent = on ? "On" : "Off"; } }
+    add(copy, label, h("p", "ss-set-text", "When this is on, your store can send and receive texts. When it is off, no text goes out and customer replies are not received. For orders and member service only. No promotions."), msg);
     var ctl = h("div", "ss-set-ctl"); add(ctl, state, sw); add(body, copy, ctl); card.appendChild(body); w.appendChild(card);
     sw.addEventListener("click", function () {
       if (sw.disabled) return;
@@ -270,6 +280,57 @@
       });
     });
     paint();
+    w.appendChild(phoneCard());
+    w.appendChild(appCard());
+  }
+  /* The dash's "Your store's phone" card (sms-gateway-settings.js) reads GET /sites/{id}/sms-gateway/ and writes register, rotate and disable. The owner's proxy has none of those
+     routes yet, so the card says so and offers nothing it cannot do; the routes are listed in the FIX-2 G4 report for the backend. */
+  function phoneCard() {
+    var t = sCard("Your store’s phone", ["neutral", "Not available yet"]), card = t.card;
+    card.appendChild(h("p", "ss-lead", "Your store’s texts go out from your own Android phone and SIM, through your own carrier. Install the NegosyoOnline SMS Gateway app (the steps are below), pair it here, and keep it on and online."));
+    var note = h("p", "ss-meta", "Pairing your phone from this page is not available yet. Its status, server address and token will show here once it is."); note.setAttribute("role", "status"); card.appendChild(note);
+    var acts = h("div", "ss-actions"), pair = btn("Pair my phone", "primary", null); pair.disabled = true; pair.setAttribute("id", "ss-pair"); acts.appendChild(pair); card.appendChild(acts);
+    return card;
+  }
+  /* The download address of the Android app is NOT decided yet (Coach Ed, PARTNER-UI-UPDATE-1-FIX-2 G4). While it is empty the page says "Download link coming soon"; set it to the
+     https:// address of the file or store page and the line becomes a link. It is the only place the address is written. */
+  var GATEWAY_APP_URL = "";
+  var SETUP_BEFORE = [
+    "An Android phone, Android 8.0 or later, that stays with the store.",
+    "One SIM, on a plan with texts to all networks, and no SIM PIN, so it works by itself after a restart.",
+    "Keep the phone switched on, online and on its charger."
+  ];
+  var SETUP_STEPS = [
+    ["Download the app", "Download the NegosyoOnline SMS Gateway app on the phone.", "download"],
+    ["Install it", "Open the downloaded file and tap Install. If Android asks you to allow installs from this source, allow it for this one app."],
+    ["Open the app and sign in", "The first screen is Sign in. Type the Server address (it starts with https:// and has nothing after it) and the Token. Tap Show the token while typing if you want to check it. You get both when you pair your phone on this page (Your store’s phone, above)."],
+    ["Tap Log in", "The app saves them, then checks the connection, and moves on only when it says Connected. If it says Token refused, type the token again with no spaces or line breaks."],
+    ["Turn the gateway on", "On the Gateway screen, switch Gateway on. When the phone asks, allow the permission to send text messages and the permission to show notifications."],
+    ["Let it run in the background", "In the phone’s settings, set the app’s battery use to Unrestricted, and keep the phone on its charger."],
+    ["Check that it works", "The Gateway screen should say the gateway is running, the last contact with the server is recent, both permissions are allowed and the phone is charging. Last problem keeps the last problem even after it is fixed: compare its time with Last contact."]
+  ];
+  function downloadLine() {
+    var url = typeof GATEWAY_APP_URL === "string" && /^https:\/\/[^\s]+$/.test(GATEWAY_APP_URL) ? GATEWAY_APP_URL : "";
+    if (!url) { var p = h("p", "ss-download ss-soon", "Download link coming soon."); p.setAttribute("id", "ss-download"); return p; }
+    var a = h("a", "no-btn no-btn-primary", "Download the app"); a.setAttribute("href", url); a.setAttribute("rel", "noopener noreferrer"); a.setAttribute("id", "ss-download");
+    return a;
+  }
+  function appCard() {
+    var t = sCard("Set up the SMS Gateway app"), card = t.card;
+    card.setAttribute("id", "ss-app");
+    card.appendChild(h("p", "ss-lead", "Follow these steps once, on the phone your store will use to send and receive texts."));
+    card.appendChild(h("h3", "ss-h3", "Before you start"));
+    var ul = h("ul", "ss-list"); SETUP_BEFORE.forEach(function (x) { ul.appendChild(h("li", "", x)); }); card.appendChild(ul);
+    card.appendChild(h("h3", "ss-h3", "Steps"));
+    var ol = h("ol", "ss-steps");
+    SETUP_STEPS.forEach(function (st) {
+      var li = h("li", "ss-step"); li.appendChild(h("strong", "", st[0])); li.appendChild(h("span", "", st[1]));
+      if (st[2] === "download") li.appendChild(downloadLine());
+      ol.appendChild(li);
+    });
+    card.appendChild(ol);
+    card.appendChild(h("p", "ss-meta", "To sign out or change the server, switch Gateway off in the app first; signing out forgets the token on that phone. The token is shown once, so keep it until the app says Connected."));
+    return card;
   }
   function show(tab) {
     if (!BULK || !SCHED) return;
@@ -278,5 +339,5 @@
   }
   function hide() { stopScreens(); S = null; var root = byId("ib-root"); if (root) clear(root); var th = byId("ss-tabs"); if (th) clear(th); say(""); }
 
-  window.NOStoreSms = { show: show, hide: hide, setTab: function (t) { setTab(t, false); }, util: { normTab: normTab, tabPath: tabPath } };
+  window.NOStoreSms = { show: show, hide: hide, setTab: function (t) { setTab(t, false); }, util: { normTab: normTab, tabPath: tabPath, appUrl: function () { return GATEWAY_APP_URL; } } };
 })();

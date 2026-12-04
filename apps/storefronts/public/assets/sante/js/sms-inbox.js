@@ -520,13 +520,11 @@
   function setSmsBadge(n) {
     if (typeof n !== "number" || !isFinite(n) || n < 0) return;
     n = Math.floor(n); NB.sms = n;
-    var links = [];
-    Array.prototype.forEach.call(document.querySelectorAll("[data-sms-nav]"), function (a) { if (a.getAttribute("data-route") === "sms") links.push(a); });
-    Array.prototype.forEach.call(document.querySelectorAll('#more-sheet a.sheet-tile[href="/sms/"]'), function (a) { links.push(a); }); /* the More-sheet tile has no data-route (it drives the active page) */
-    links.forEach(function (a) {
-      var b = a.querySelector ? a.querySelector(".ib-nb") : null;
-      if (!b) { b = h("span", "ib-nb"); b.setAttribute("aria-hidden", "true"); a.appendChild(b); }
-      b.hidden = n <= 0; b.textContent = badgeText(n);
+    /* the Santé frame's menu item (partnership.ts: data-phq store-sms-tab for the owner, sms-tab for a distributor): the same count bubble the other items carry */
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-phq="store-sms-tab"], a[data-phq="sms-tab"]'), function (a) {
+      var b = a.querySelector ? a.querySelector(".sec-count") : null;
+      if (!b) { b = h("span", "sec-count tnum"); a.appendChild(document.createTextNode(" ")); a.appendChild(b); }
+      b.hidden = n <= 0; b.textContent = n > 99 ? "99+" : String(n);
       if (n > 0) a.setAttribute("aria-label", "SMS Marketing, " + n + " unread"); else a.removeAttribute("aria-label");
     });
   }
@@ -618,12 +616,12 @@
 
   /* The page's own tabs (Coach Ed 2026-11-24, INBOX-FIX-6). Inbox page: the channel tabs, then Settings ("" is the list, "settings" the Inbox settings card).
      SMS Marketing page: Inbox | Bulk SMS | Schedule SMS | Settings ("" the texts, "bulk" the Bulk SMS sends, "schedule" the Schedule SMS list, "settings" the SMS Gateway card). Each tab has its own address. */
-  var PAGE_PATHS = { inbox: { "": "/dashboard/partnership/sms/" }, sms: { "": "/dashboard/partnership/sms/", bulk: "/dashboard/partnership/sms/?tab=bulk", schedule: "/dashboard/partnership/sms/?tab=schedule" } }; /* a page of the Partnership frame (PARTNER-UI-UPDATE-1-FIX-1) */
-  function normTab(mode, tab) { return (tab === "bulk" || tab === "schedule") && mode === "sms" ? tab : ""; }
+  var PAGE_PATHS = { inbox: { "": "/dashboard/partnership/sms/" }, sms: { "": "/dashboard/partnership/sms/", bulk: "/dashboard/partnership/sms/?tab=bulk", schedule: "/dashboard/partnership/sms/?tab=schedule", settings: "/dashboard/partnership/sms/?tab=settings" } }; /* a page of the Partnership frame (PARTNER-UI-UPDATE-1-FIX-1) */
+  function normTab(mode, tab) { return (tab === "bulk" || tab === "schedule" || tab === "settings") && mode === "sms" ? tab : ""; }
   function pathOf(mode, tab) { return PAGE_PATHS[mode === "sms" ? "sms" : "inbox"][normTab(mode, tab)]; }
   /* The tab list of a page: [key, label]; "" is the main tab. */
   function pageTabs(mode) {
-    return mode === "sms" ? [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"]] : TABS; /* no Settings tab for a distributor (ClickUp z8uq9mn1rd) */
+    return mode === "sms" ? [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"], ["settings", "Settings"]] : TABS; /* Settings (FIX-2 G4): the distributor's line status, read-only (sms-settings.js); no store switch, no phone */
   }
   function show(mode, tab) {
     MODE = mode === "sms" ? "sms" : "inbox";
@@ -646,18 +644,16 @@
     var want = S.mode === "sms" ? "sms" : "inbox";
     if (S.setOn === want) return;
     stopSettings();
-    var n = settingsNode(), ib = byId("ibs-root"), is = byId("ibs-sms-root"), sg = byId("sg-root"), IS = window.NOInboxSettings, SG = window.NOSmsGateway;
-    if (n) n.hidden = false;
-    if (ib) ib.hidden = want !== "inbox"; if (is) is.hidden = want !== "sms"; if (sg) sg.hidden = want !== "sms";
-    S.setOn = want;
-    /* SMS Marketing Settings: the Text messages (SMS) on/off card (inbox-settings.js, moved from the Inbox Settings tab) above the SMS Gateway card. */
-    if (want === "sms") { if (IS) IS.show("sms"); if (SG) SG.show(); } else if (IS) IS.show();
+    var n = settingsNode(), host = byId("ds-root"), SS = window.NOSmsSettings;
+    if (!n || !host || !SS || !S.site) return; /* the site is read first (load() calls this again once it is known) */
+    n.hidden = false; S.setOn = want;
+    /* SMS Marketing Settings of a distributor: the line's status, read-only (sms-settings.js) */
+    SS.show(host, { D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, site: S.site });
   }
   function stopSettings() {
     var was = S && S.setOn, n = settingsNode();
     if (S) S.setOn = "";
-    if (was === "sms" && window.NOSmsGateway) window.NOSmsGateway.hide();
-    if (was && window.NOInboxSettings) window.NOInboxSettings.hide();
+    if (was && window.NOSmsSettings) window.NOSmsSettings.hide(byId("ds-root"));
     if (n) n.hidden = true;
   }
   /* Another tab of the same page was chosen (the address changed). */
@@ -752,6 +748,7 @@
     withSite(function () {
       if (S.tab === "bulk" && !S.bulkTab) mountBulk(); /* a deep link to /sms/bulk/: the site is known now */
       if (S.tab === "schedule" && !S.schedTab) mountSchedule();
+      if (S.tab === "settings" && !S.setOn) startSettings();
       streamOpen();
       /* SMS Marketing: GET .../channels/ comes first. When the store's texts are off or unavailable the page is locked exactly like the 404 page
          (same gate as the New SMS button had: sms_available), and no conversation is read. */

@@ -91,7 +91,7 @@ test("anything else is refused: the reserved words are never an id, wrong method
     ["GET", "contacts/groups/grp_1"], ["POST", "contacts/groups/grp_1"], ["GET", "contacts/upload/check"], ["PATCH", "contacts/upload/save"], ["DELETE", "contacts"],
     ["PATCH", "contacts"], ["GET", "contacts/cont_1/main-group/x"], ["POST", "contacts/cont_1/main-group"], ["GET", "contacts/cont 1"], ["GET", "contacts/cont.1"],
     ["GET", "contacts/../x"], ["GET", "contacts/groups/grp_1/members"], ["GET", "sites/me/contacts"], ["GET", "contacts/status/x"], ["PUT", "contacts/cont_1"],
-    ["GET", "inquiries/contacts"], ["GET", "members"], ["PATCH", "members/distributors"], ["DELETE", "members/distributors"], ["GET", "members/distributors/import"],
+    ["GET", "inquiries/contacts"], ["PATCH", "members/distributors"], ["DELETE", "members/distributors"], ["GET", "members/distributors/import"],
     ["POST", "members/distributors/add"], ["GET", "members/distributors/d_1"], ["POST", "members/distributors/import/x"],
   ];
   for (const [m, p] of refused) assert.equal(plan(m, p), null, `${m} ${p}`);

@@ -82,7 +82,7 @@ test("every route the ported dash scripts call is on the allow-list, and goes to
 
 test("anything else is not on the allow-list: other areas, wrong methods, odd ids, extra segments", () => {
   const refused: [string, string][] = [
-    ["GET", "inquiries/unread/x"], ["GET", "contacts/x/y/z"], ["GET", "inquiries/sms/status"], ["GET", "sms/status"], ["GET", "pack/prospects"], ["GET", "journey"], ["GET", "shop/reviews"],
+    ["GET", "inquiries/unread/x"], ["GET", "contacts/x/y/z"], ["GET", "sms/status"], ["GET", "pack/prospects"], ["GET", "journey"], ["GET", "shop/reviews"],
     ["POST", "pack/orders"], ["DELETE", "pack/orders/o_1"], ["PATCH", "pack/orders/o_1/approve"], ["GET", "pack/orders/o_1/approve"],
     ["POST", "pack/orders/o_1/refund"], ["POST", "pack/orders/o_1/shipment/delete"], ["POST", "shop/orders/o_1/approve"], ["POST", "shop/orders"],
     ["GET", "pack/orders/../x"], ["GET", "pack/orders/o 1"], ["GET", "pack/orders/o.1"], ["GET", "pack/orders/o_1/proofs"], ["GET", "pack/orders/o_1/proofs/p/x"],

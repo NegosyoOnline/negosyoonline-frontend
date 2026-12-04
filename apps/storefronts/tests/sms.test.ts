@@ -236,11 +236,13 @@ test("the shim: the dash's site paths go to this storefront's proxy; a member ha
   assert.equal((await d.call("GET", "/elsewhere/")).status, 404);
 });
 
-test("the page tabs are Inbox, Bulk SMS and Schedule SMS, with no Settings tab, at the Partnership frame's paths", () => {
+test("the page tabs are Inbox, Bulk SMS, Schedule SMS and Settings (the line's status, FIX-2 G4), at the Partnership frame's paths", () => {
   const w = load(["sms-dash.js", "sms-compose.js", "sms-bulk.js", "sms-schedule.js", "sms-contacts.js", "sms-inbox.js"]);
   const u = w.NOInbox.util;
-  assert.deepEqual(JSON.parse(JSON.stringify(u.pageTabs("sms"))), [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"]]);
-  assert.equal(u.normTab("sms", "settings"), "");
+  assert.deepEqual(JSON.parse(JSON.stringify(u.pageTabs("sms"))), [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"], ["settings", "Settings"]]);
+  assert.equal(u.normTab("sms", "settings"), "settings");
+  assert.equal(u.normTab("inbox", "settings"), "");
+  assert.equal(u.pathOf("sms", "settings"), "/dashboard/partnership/sms/?tab=settings");
   assert.deepEqual(JSON.parse(JSON.stringify(u.cycles.map((c: { dim: string }) => c.dim))), ["unread", "answered", "status"]); // the screen shows only unread (shownCycles)
   assert.equal(u.normTab("sms", "bulk"), "bulk");
   assert.equal(u.pathOf("sms", "schedule"), "/dashboard/partnership/sms/?tab=schedule");
@@ -254,4 +256,30 @@ test("the old SMS Marketing addresses redirect into the Partnership frame (308),
     assert.equal(res.status, 308);
     assert.equal(res.headers.get("location"), to);
   }
+});
+
+test("Settings of a distributor (FIX-2 G4): the line's status, read-only, from what the status route says; no store switch, no phone, no app steps", () => {
+  const w = load(["sms-settings.js"]);
+  const u = w.NOSmsSettings.util;
+  const j = (x: unknown) => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(j(u.stateOf({ line_ready: true, phone_online: true })), ["ok", "Ready"]);
+  assert.deepEqual(j(u.stateOf({ line_ready: true, phone_online: false })), ["warn", "Offline"]);
+  assert.deepEqual(j(u.stateOf({ line_ready: false, phone_online: true })), ["warn", "Not ready"]);
+  assert.deepEqual(j(u.stateOf(null)), ["neutral", "Not known"]);
+  assert.equal(u.roomLine({ left_today: 150, daily_limit: 200 }), "150 of 200 left today");
+  const facts = j(u.facts({ line_ready: true, phone_online: true, incoming_ready: false, you: { left_today: 150, daily_limit: 200 }, site: { left_today: 1800, daily_limit: 2000 }, window: { start: "06:00", end: "22:00" }, in_window: true, mobile_verified: true }));
+  assert.deepEqual(facts, [["Santé line phone", "Online"], ["Replies arriving", "Off"], ["Your texts", "150 of 200 left today"], ["Santé line", "1,800 of 2,000 left today"], ["Sending window", "06:00 to 22:00 Manila time (open now)"], ["Your mobile number", "Verified"]]);
+  assert.deepEqual(j(u.facts({ line_ready: false, blocked_message: "SMS Marketing is not available right now." }))[0], ["Why texts are held", "SMS Marketing is not available right now."]);
+  assert.deepEqual(j(u.facts({})), []);
+  const src = readFileSync(path.join(JS, "sms-settings.js"), "utf8");
+  assert.doesNotMatch(src, /sms_enabled|sms-gateway|\.call\("(POST|PATCH|PUT|DELETE)"/);
+});
+
+test("the distributor's SMS page carries the Settings holder and its script before the Inbox, and ?tab=settings opens it", async () => {
+  const { smsContent, SMS_SCRIPTS } = await import("../src/views/sante/sms.ts");
+  assert.ok(SMS_SCRIPTS.indexOf("js/sms-settings.js") > -1 && SMS_SCRIPTS.indexOf("js/sms-settings.js") < SMS_SCRIPTS.indexOf("js/sms-inbox.js"));
+  const page = smsContent("settings").value;
+  assert.match(page, /id="ib-settings" hidden/);
+  assert.match(page, /id="ds-root"/);
+  assert.match(page, /data-tab="settings"/);
 });

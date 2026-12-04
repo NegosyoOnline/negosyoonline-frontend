@@ -502,13 +502,14 @@
     var rt = byId("ct-root"), card = rt && rt.closest ? rt.closest(".phq-card") : null, head = card && card.querySelector ? card.querySelector(".fn-head") : null;
     if (head) { search.classList.add("jr-in-head"); head.appendChild(search); headTools = search; }
     else add(app, add(h("div", "jr-pr-toolbar"), search));
-    var acts = h("div", "ct-acts"), grp = h("div", "ct-acts-group"), main = h("div", "ct-acts-group ct-acts-main");
-    grp.setAttribute("id", "ct-groupbar"); main.setAttribute("id", "ct-actions");
-    add(acts, grp, main);
+    var acts = h("div", "ct-acts"), main = h("div", "ct-acts-group ct-acts-main");
+    main.setAttribute("id", "ct-actions");
+    add(acts, main);
     var plus = withIcon(btn("Add contact", "primary", function (b) { openForm(null, b); }), IC.plus); plus.classList.add("ct-plus"); plus.setAttribute("id", "ct-plus");
-    var upload = withIcon(btn("Upload CSV", "ghost", function () { switchTab("upload"); }), IC.up); upload.setAttribute("id", "ct-upload");
-    if (S.legacyOn) add(main, withIcon(btn("Legacy Distributor", "ghost", function () { switchTab("legacy"); }), IC.users));
-    add(main, upload, plus);
+    /* CONTACTS-TOOLBAR-RECOMMENDED (Coach Ed, 2026-12-04): Add contact is the one green button; Upload CSV and Legacy Distributor sit in the More menu beside it. */
+    var items = [["Upload CSV", IC.up, function () { switchTab("upload"); }]];
+    if (S.legacyOn) items.push(["Legacy Distributor", IC.users, function () { switchTab("legacy"); }]);
+    add(main, moreMenu(items), plus);
     var results = h("div", "jr-scroll ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "My Team");
     var foot = h("div", "jr-pr-foot ct-foot"); foot.setAttribute("id", "ct-foot");
     add(app, chips, acts, results, foot);
@@ -522,11 +523,62 @@
     loadList();
   }
 
+  /* The More menu (CONTACTS-TOOLBAR-RECOMMENDED): a secondary button with a house-style panel (the ct-combo-panel look, products.js combo layout), never a native select.
+     Arrows, Home and End move, Enter or Space picks, Escape and Tab close, an outside click closes (a scroll moves the panel with the button); aria-haspopup and aria-expanded are kept in step. */
+  function moreMenu(items) {
+    var wrap = h("div", "ct-more"), b = h("button", "no-btn no-btn-ghost ct-more-btn"), panel = h("div", "ct-more-panel"), rows = [];
+    b.setAttribute("type", "button"); b.setAttribute("id", "ct-more"); b.setAttribute("aria-label", "More actions"); b.setAttribute("title", "More");
+    b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "ct-more-list");
+    b.appendChild(icon("M4 12h2|M11 12h2|M18 12h2", 20));
+    panel.setAttribute("id", "ct-more-list"); panel.setAttribute("role", "menu"); panel.setAttribute("aria-label", "More actions");
+    items.forEach(function (it) {
+      var r = h("button", "ct-more-opt", it[0]); r.setAttribute("type", "button"); r.setAttribute("role", "menuitem"); r.setAttribute("tabindex", "-1");
+      r.insertBefore(icon(it[1], 16), r.firstChild);
+      r.addEventListener("click", function () { shut(false); it[2](); });
+      rows.push(r); panel.appendChild(r);
+    });
+    function isOpen() { return wrap.classList.contains("is-open"); }
+    function place() {
+      if (!b.getBoundingClientRect) return;
+      var r = b.getBoundingClientRect(), w = 220, left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+      panel.style.left = left + "px"; panel.style.width = w + "px"; panel.style.top = (r.bottom + 6) + "px";
+    }
+    function onDoc(e) { if (!wrap.contains(e.target)) shut(false); }
+    function onScroll(e) { if (!panel.contains(e.target)) place(); } /* the panel is fixed: it follows the button when the page moves */
+    function show(first) {
+      if (isOpen()) return;
+      wrap.classList.add("is-open"); b.setAttribute("aria-expanded", "true"); place();
+      window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
+      if (first !== null && rows.length) rows[first < 0 ? rows.length - 1 : first].focus();
+    }
+    function shut(back) {
+      wrap.classList.remove("is-open"); b.setAttribute("aria-expanded", "false");
+      window.removeEventListener("resize", place); document.removeEventListener("scroll", onScroll, true); document.removeEventListener("click", onDoc);
+      if (back) b.focus();
+    }
+    b.addEventListener("click", function () { if (isOpen()) shut(false); else show(null); });
+    b.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { e.preventDefault(); show(0); } else if (e.key === "ArrowUp") { e.preventDefault(); show(-1); }
+      else if (e.key === "Escape" && isOpen()) { e.preventDefault(); e.stopPropagation(); shut(true); }
+    });
+    panel.addEventListener("keydown", function (e) {
+      var i = rows.indexOf(document.activeElement), n = rows.length;
+      if (e.key === "ArrowDown") { e.preventDefault(); rows[(i + 1) % n].focus(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); rows[(i - 1 + n) % n].focus(); }
+      else if (e.key === "Home") { e.preventDefault(); rows[0].focus(); }
+      else if (e.key === "End") { e.preventDefault(); rows[n - 1].focus(); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); shut(true); }
+      else if (e.key === "Tab") { shut(false); }
+    });
+    add(wrap, b, panel);
+    return wrap;
+  }
+
   /* the filter chips: All, My referrals (its count is contacts/status/ referrals), the membership types (the built-in groups, in the order the API sends), then the owner's own groups;
-     the group buttons (New group, and Rename / Delete for a chosen own group) sit under them. */
+     New group (and Rename / Delete for a chosen own group) are the last items of the same row. */
   function paintSide() {
-    var box = byId("ct-side"), gb = byId("ct-groupbar"); if (!box || !S) return;
-    clear(box); clear(gb);
+    var box = byId("ct-side"); if (!box || !S) return;
+    clear(box);
     function chip(id, name, count) {
       var on = S.group === id, b = h("button", "jr-pr-chip" + (on ? " is-on" : ""));
       b.setAttribute("type", "button"); b.setAttribute("data-group", id); b.setAttribute("aria-pressed", on ? "true" : "false");
@@ -542,12 +594,12 @@
       chip(String(g.id), String(g.name), num(g.count));
     });
     var addG = withIcon(btn("New group", "ghost", function (b) { groupDialog(b); }), IC.plus); addG.classList.add("ct-addgroup");
-    add(gb, addG);
+    add(box, addG);
     var cur = currentGroup();
     if (cur && !builtin(cur)) {
       var ren = btn("Rename", "ghost", function (b) { renameDialog(cur, b); }), del = btn("Delete group", "ghost", function (b) { deleteGroup(cur, b); });
       ren.setAttribute("aria-label", "Rename " + cur.name); del.setAttribute("aria-label", "Delete " + cur.name);
-      add(gb, ren, del);
+      add(box, ren, del);
     }
     paintGroupBar();
   }
@@ -603,7 +655,7 @@
       return;
     }
     var table = h("table", "jr-table jr-pr-table ct-tbl"), head = h("thead", ""), hr = h("tr", ""), body = h("tbody", "");
-    ["Member", "Membership", "Groups", "Texts", "Action"].forEach(function (t, i) { var th = h("th", i === 4 ? "jr-pr-th-act ct-th-act" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th); });
+    ["Member", "Ranks", "Groups", "Mobile", "Action"].forEach(function (t, i) { var th = h("th", i === 4 ? "jr-pr-th-act ct-th-act" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th); });
     add(head, hr);
     rows.forEach(function (c) { body.appendChild(rowOf(c)); });
     add(table, head, body);
@@ -625,15 +677,17 @@
     var who = h("td", "jr-pr-c-who"), box = h("div", "jr-pr-who"), av = h("span", "jr-pr-av jr-pr-av-" + tone(name), initials(c));
     av.setAttribute("aria-hidden", "true");
     var tx = h("span", "jr-pr-id"), nm = h("span", "jr-pr-name" + (name === "No name" ? " is-blank" : ""), name);
-    add(tx, nm, h("span", "jr-pr-sub tnum", typeof c.mobile_masked === "string" ? c.mobile_masked : ""));
+    add(tx, nm);
     add(box, av, tx); add(who, box);
-    var mt = h("td", "jr-pr-c-stage"); mt.setAttribute("data-label", "Membership");
+    var mt = h("td", "jr-pr-c-stage"); mt.setAttribute("data-label", "Ranks");
     add(mt, h("span", "chip " + (type && type !== "Members" ? "chip-ok" : "chip-neutral"), type || "Contact"));
     var gt = h("td", ""); gt.setAttribute("data-label", "Groups");
     var own = groupsOf(c).filter(function (g) { return !isBuiltinRef(g); });
     if (own.length) { var chips = h("span", "ct-chips-row"); own.forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); }); add(gt, chips); } else { gt.className = "ct-none"; add(gt, h("span", "jr-pr-none", "\u2014")); }
-    var st = h("td", ""); st.setAttribute("data-label", "Texts");
-    if (c.opted_out) add(st, h("span", "chip chip-warn", "Opted out")); else { st.className = "ct-ok"; add(st, h("span", "jr-pr-none", "Can receive")); }
+    /* MY-TEAM-CONTACTS-COLUMNS: the full mobile as stored (the masked one only if the list is an older answer) */
+    var st = h("td", "ct-c-mob tnum"); st.setAttribute("data-label", "Mobile");
+    var mob = typeof c.mobile === "string" && c.mobile ? c.mobile : (typeof c.mobile_masked === "string" ? c.mobile_masked : "");
+    if (mob) add(st, h("span", "tnum", mob)); else { st.className = "ct-none"; add(st, h("span", "jr-pr-none", "\u2014")); }
     var ac = h("td", "jr-pr-c-act"), box2 = h("div", "jr-acts");
     var edit = h("button", "jr-act"), del = h("button", "jr-act ct-danger");
     edit.setAttribute("type", "button"); edit.setAttribute("aria-label", "Edit " + name); edit.setAttribute("title", "Edit"); edit.appendChild(icon(IC.edit, 20));

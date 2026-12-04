@@ -244,11 +244,40 @@ test("My Team (TWC Inc layout): the filter chips are All and My referrals (with 
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const $ = (id: string) => doc.getElementById(id)!;
   const side = () => $("ct-side").all((n) => n.tagName === "BUTTON");
-  assert.deepEqual(side().map((b) => b.textContent), ["All5", "My referrals2"]);
+  assert.deepEqual(side().map((b) => b.textContent), ["All5", "My referrals2", "New group"]); // New group is the last item of the pills row (CONTACTS-TOOLBAR-RECOMMENDED)
   assert.equal(side()[0].getAttribute("aria-pressed"), "true");
   assert.equal($("ct-app").getAttribute("data-pane"), null); // no three-pane layout any more
   side()[1].fire("click");
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
   assert.ok(calls.some((c) => /^GET \/dashboard\/store\/api\/contacts\/\?referrals=1&limit=10$/.test(c)), calls.join("\n"));
   assert.equal(side()[1].getAttribute("aria-pressed"), "true");
+});
+
+test("My Team table: Ranks and Mobile columns, full mobile with the masked one as fallback, no Texts column or masked line (MY-TEAM-CONTACTS-COLUMNS)", () => {
+  const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
+  assert.match(src, /\["Member", "Ranks", "Groups", "Mobile", "Action"\]/);
+  assert.match(src, /setAttribute\("data-label", "Ranks"\)/);
+  assert.match(src, /setAttribute\("data-label", "Mobile"\)/);
+  assert.match(src, /typeof c\.mobile === "string" && c\.mobile \? c\.mobile : \(typeof c\.mobile_masked === "string" \? c\.mobile_masked : ""\)/);
+  assert.doesNotMatch(src, /"Texts"|"Membership"|Can receive/);
+  assert.doesNotMatch(src, /jr-pr-sub tnum/); // no masked line under the name
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
+  assert.match(css, /ct-c-mob[^}]*white-space: nowrap/);
+});
+
+test("My Team toolbar: New group ends the pills row, Add contact is the one primary button, Upload CSV and Legacy Distributor live in the More menu (CONTACTS-TOOLBAR-RECOMMENDED)", () => {
+  const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
+  assert.match(src, /add\(box, addG\)/); // New group goes into #ct-side, after the chips
+  assert.doesNotMatch(src, /ct-groupbar/);
+  assert.match(src, /add\(main, moreMenu\(items\), plus\)/);
+  assert.match(src, /\["Upload CSV", IC\.up, function \(\) \{ switchTab\("upload"\); \}\]/);
+  assert.match(src, /items\.push\(\["Legacy Distributor", IC\.users, function \(\) \{ switchTab\("legacy"\); \}\]\)/);
+  assert.match(src, /btn\("Upload CSV"|"Upload CSV", IC\.up/);
+  assert.doesNotMatch(src, /btn\("(Upload CSV|Legacy Distributor)"/); // no longer toolbar buttons
+  const menu = src.slice(src.indexOf("function moreMenu"), src.indexOf("the filter chips: All"));
+  for (const need of ['"aria-haspopup", "menu"', '"aria-expanded", "false"', '"aria-expanded", "true"', 'role", "menu"', 'role", "menuitem"', '"ArrowDown"', '"ArrowUp"', '"Escape"', 'document.addEventListener("click", onDoc)']) assert.ok(menu.includes(need), need);
+  assert.doesNotMatch(menu, /createElement\("select"\)|"select"/);
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
+  assert.match(css, /\.ct-more-opt:focus[^{]*\{[^}]*var\(--pk-focus,#03572d\)/);
+  assert.match(css, /\.ct-acts-main \{ flex-wrap: nowrap; \}/);
 });

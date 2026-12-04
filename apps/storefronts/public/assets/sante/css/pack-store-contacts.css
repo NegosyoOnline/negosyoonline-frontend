@@ -109,13 +109,14 @@
 /* FIX-3 H6: My Team wears the Prospects card (pack-store-prospects.css: .jr-pr-chips, .jr-pr-table, .jr-pr-foot, .jr-act). This adds the owner's parts only. */
 .sms-app .jr-root .ct-chips .ct-chip-n { margin-left: 8px; font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); }
 .sms-app .jr-root .ct-chips .jr-pr-chip.is-on .ct-chip-n { background: rgba(255,255,255,.22); color: #fff; }
-.phq .ct-acts { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 12px; }
+.phq .ct-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 12px; }
 .phq .ct-acts-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .phq .ct-acts .no-btn { min-height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; font-size: 14px; }
 .phq .ct-acts .no-btn[hidden] { display: none; }
 .sms-app .jr-root .ct-results { min-width: 0; }
 .sms-app .jr-root .ct-tbl thead th.ct-th-act, .sms-app .jr-root .ct-tbl td.jr-pr-c-act { width: 116px; }
-.sms-app .jr-root .ct-tbl .jr-pr-sub { white-space: nowrap; }
+.sms-app .jr-root .ct-tbl .jr-pr-sub, .sms-app .jr-root .ct-tbl td.ct-c-mob { white-space: nowrap; }
+.sms-app .jr-root .ct-tbl td.ct-c-mob { font-variant-numeric: tabular-nums; }
 .sms-app .jr-root .ct-chips-row { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .sms-app .jr-root .ct-chip { min-height: 24px; font-size: 13px; }
 .sms-app .jr-root .jr-act.ct-danger { color: var(--err-h, #B3261E); }
@@ -123,11 +124,28 @@
 .sms-app .jr-root .ct-saved { color: var(--meta); }
 .phq .ct-back-bar { margin: 0 0 14px; }
 @media (max-width: 640px) {
-  .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-none, .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-ok { display: none; }
+  .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-none { display: none; }
+  .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-c-mob { font-size: 14px; color: var(--meta); }
   .sms-app .jr-root .ct-tbl td.jr-pr-c-act { width: auto; }
   .phq .ct-acts .no-btn { min-height: 44px; flex: 1 1 auto; justify-content: center; }
   .phq .ct-acts-group { width: 100%; }
   .phq .ct-acts-main { justify-content: stretch; }
+}
+/* CONTACTS-TOOLBAR-RECOMMENDED: the More menu. House dropdown look (the ct-combo panel), dark-green focus (K6), one row at 320px. */
+.phq .ct-acts-main { flex-wrap: nowrap; }
+.phq .ct-more { position: relative; flex: 0 0 auto; }
+.phq .ct-acts .ct-more-btn { min-width: 40px; padding: 0 10px; justify-content: center; }
+.sms-app .jr-root .ct-chips .ct-addgroup, .sms-app .jr-root .ct-chips .no-btn { flex: 0 0 auto; white-space: nowrap; min-height: 36px; padding: 0 12px; font-size: 14px; }
+.phq .ct-more-panel { display: none; position: fixed; z-index: 70; box-sizing: border-box; padding: 6px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); box-shadow: var(--card-shadow); }
+.phq .ct-more.is-open .ct-more-panel { display: block; }
+.phq .ct-more-opt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.phq .ct-more-opt:hover { background: color-mix(in srgb, var(--link) 12%, transparent); }
+.phq .ct-more-opt:focus { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.phq .ct-more-opt:focus, .phq .ct-more-opt:focus-visible, .phq .ct-more-btn:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; box-shadow: none; }
+@media (max-width: 640px) {
+  .phq .ct-acts-main { width: 100%; }
+  .phq .ct-acts .ct-more-btn { flex: 0 0 44px; min-width: 44px; padding: 0; }
+  .phq .ct-acts .ct-plus { flex: 1 1 auto; min-width: 0; }
 }
 /* FIX-3 review: the My Team pills stay in one row and scroll sideways when they do not fit, like the Prospects pills on a phone. */
 #view-contacts .jr-root .ct-chips.jr-pr-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }

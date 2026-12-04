@@ -293,7 +293,7 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 @media (prefers-reduced-motion: no-preference) { .pic-btn, .pic-tab, .pic-tile, .pic-rel { transition: background-color .15s ease, border-color .15s ease; } }
 .pic-page .pic-card ul.pic-rel-list, .pic-page .pic-card ul.pic-tiles, .pic-page .pic-card ul.pic-qa, .pic-page .pic-card ul.pic-mk { padding-left: 0; }
 
-/* videos (spec 9.5, 12.1): the tile is a link (or, where the page may frame the host, an in-place player loaded on click); no autoplay */
+/* videos (spec 9.5, 12.1): the tile is a Bunny Stream player loaded in place on click; no autoplay */
 .pic-video { display: grid; gap: 12px; min-width: 0; max-width: 760px; }
 .pic-video-frame { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: linear-gradient(160deg, #0E7A45, #0F3D2A); }
 .pic-video-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -317,6 +317,8 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 .pic-video-row .pic-video-btn { width: 44px; height: 44px; }
 .pic-video-row .pic-video-btn svg { width: 22px; height: 22px; }
 .pic-steps .pic-video { margin-top: 10px; }
+.pic-video-row:has(.is-playing) { grid-template-columns: minmax(0, 1fr); }
+.pic-video-row .pic-video-frame.is-playing { width: 100%; }
 @media (min-width: 560px) {
   .pic-video-row { grid-template-columns: 200px minmax(0, 1fr); align-items: start; gap: 14px; }
   .pic-video-row .pic-video-frame { width: 200px; }

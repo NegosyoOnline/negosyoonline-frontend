@@ -8,6 +8,8 @@ import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { picDetailPage, picFilePage, picModulePage, picResearchPage, picTopicPage } from "../src/lib/pic-detail-flow.ts";
 import { SITE } from "./site.ts";
 import { embedUrl, orderVideos, videoBlock } from "../src/views/sante/pic-detail.ts";
+import nextConfig from "../next.config.ts";
+import { createRequire } from "node:module";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
 const env = { apiBase: "http://api.test", secret, hostAliases: {} } as unknown as import("../src/lib/env.ts").StorefrontEnv;
@@ -417,8 +419,11 @@ for (const type of ["text/html; charset=utf-8", "image/svg+xml"]) {
   });
 }
 
-/* ---- PIC FE-3: the education video (spec 9.5), a usage step's video (12.1) and a gallery video (21.2) ------------------------------------ */
-const VID = (n: number, over: Record<string, unknown> = {}) => ({ title: `Sample video ${n}`, description: `Sample description ${n}`, url: `https://videos.example.test/watch/${n}`, poster: null, transcript: "", featured: false, ...over });
+/* ---- PIC FE-3: the education video (spec 9.5), a usage step's video (12.1) and a gallery video (21.2): Bunny Stream only (ruling BUNNY-ONLY-VIDEO) ----- */
+const LIB = "12345";
+const GUID = (n: number) => `0123abcd-0123-0123-0123-${String(n).padStart(12, "0")}`;
+const BUNNY = (n: number) => `https://iframe.mediadelivery.net/embed/${LIB}/${GUID(n)}`;
+const VID = (n: number, over: Record<string, unknown> = {}) => ({ title: `Sample video ${n}`, description: `Sample description ${n}`, url: BUNNY(n), poster: null, transcript: "", featured: false, ...over });
 async function pageOf(over: Record<string, unknown>, tab = ""): Promise<string> {
   const f = fake({ ...base(), [P]: [ok(PRODUCT(over))] });
   const r = await picDetailPage(dashOf(f, `http://www.santetest.com/dashboard/products/sample-canister/${tab}`), "sample-canister");
@@ -426,23 +431,31 @@ async function pageOf(over: Record<string, unknown>, tab = ""): Promise<string> 
   return mainOf(await r.text());
 }
 
-test("videos: none (or none with a usable link) draws no section, no heading and no placeholder", async () => {
-  for (const videos of [[], [VID(1, { url: "http://videos.example.test/x" })], [VID(1, { url: "javascript:alert(1)" })]]) {
+test("videos: none (or none with a valid Bunny address) draws no section, no heading and no placeholder", async () => {
+  const other = ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ", "https://vimeo.com/123456789", "https://player.vimeo.com/video/123456789",
+    "http://iframe.mediadelivery.net/embed/1/0123abcd-0123", "https://videos.example.test/watch/1", "javascript:alert(1)", "https://iframe.mediadelivery.net/embed/abc/xyz"];
+  for (const videos of [[], ...other.map((url) => [VID(1, { url })])]) {
     const main = await pageOf({ videos });
-    assert.doesNotMatch(main, /pic-edu|pic-video|Product Education Video|Watch video/);
+    assert.doesNotMatch(main, /pic-edu|pic-video|Product Education Video|Play video|Watch video|youtube|vimeo/i);
   }
   assert.doesNotMatch(await pageOf({}), /pic-edu|pic-video/); // the key missing altogether
+});
+
+test("videos: a video on another host is dropped and the Bunny ones remain, never a link to another site", async () => {
+  const main = await pageOf({ videos: [VID(1, { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", featured: true }), VID(2), VID(3, { url: "https://vimeo.com/123456789" })] });
+  assert.match(main, /<h2 id="pic-edu-h">Product Education Video<\/h2>/); // one left: singular, and it leads though the featured one was dropped
+  assert.deepEqual([...main.matchAll(/class="pic-video-title">([^<]+)</g)].map((m) => m[1]), ["Sample video 2"]);
+  assert.doesNotMatch(main, /youtube|vimeo|More videos/i);
 });
 
 test("videos: the featured one leads in the section, the others follow as a compact list in the API's order", async () => {
   const main = await pageOf({ videos: [VID(1), VID(2, { featured: true }), VID(3)] });
   assert.match(main, /<h2 id="pic-edu-h">Product Education Videos<\/h2>/);
-  const titles = [...main.matchAll(/class="pic-video-title">([^<]+)</g)].map((m) => m[1]);
-  assert.deepEqual(titles, ["Sample video 2", "Sample video 1", "Sample video 3"]);
+  assert.deepEqual([...main.matchAll(/class="pic-video-title">([^<]+)</g)].map((m) => m[1]), ["Sample video 2", "Sample video 1", "Sample video 3"]);
   assert.match(main, /<h3 class="pic-video-title">Sample video 2<\/h3>/);
   assert.match(main, /<h3 class="pic-edu-more">More videos<\/h3>/);
   assert.equal([...main.matchAll(/pic-video pic-video-row/g)].length, 2);
-  assert.deepEqual(orderVideos([{ featured: false, n: 1 }, { featured: false, n: 2 }])?.main.n, 1); // no featured: the first
+  assert.equal(orderVideos([{ featured: false, n: 1 }, { featured: false, n: 2 }])?.main.n, 1); // no featured: the first
   assert.equal(orderVideos([]), null);
 });
 
@@ -458,27 +471,24 @@ test("videos: a single video is a singular heading; the poster is shown only fro
   assert.match(off, /pic-video-frame/); // the tile is still there, with its play link
 });
 
-test("videos: a host the page may not frame is a safe external 'Watch video' link, never an iframe, and nothing autoplays", async () => {
-  const main = await pageOf({ videos: [VID(1, { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" })] });
-  assert.match(main, /<a class="pic-video-play" href="https:\/\/www\.youtube\.com\/watch\?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer" data-pic-play>/);
-  assert.match(main, /Watch video/);
-  assert.match(main, /\(opens in a new tab\)/);
-  assert.doesNotMatch(main, /<iframe|data-embed|autoplay/i); // the page's policy has no frame-src, so the player is a link
+test("videos: a Bunny video is a click-to-play tile: the embed address is in data-embed, no iframe loads with the page, nothing autoplays", async () => {
+  const main = await pageOf({ videos: [VID(1, { title: "T <b>" })] });
+  assert.match(main, new RegExp(`<div class="pic-video-frame" data-pic-vframe data-embed="${BUNNY(1).replace(/[.]/g, "\\.")}" data-title="T &lt;b&gt;">`));
+  assert.match(main, new RegExp(`<a class="pic-video-play" href="${BUNNY(1).replace(/[.]/g, "\\.")}" target="_blank" rel="noopener noreferrer" data-pic-play>`));
+  assert.match(main, /Play video/);
+  assert.doesNotMatch(main, /<iframe|autoplay/i);
 });
 
-test("videos: the embed address is built only for YouTube, Vimeo and Bunny Stream links on an allowed origin, with no autoplay", () => {
-  const yt = ["https://www.youtube-nocookie.com"];
-  assert.equal(embedUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ", yt), "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
-  assert.equal(embedUrl("https://youtu.be/dQw4w9WgXcQ?t=5", yt), "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
-  assert.equal(embedUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), ""); // the default list is empty: the policy does not allow frames here
-  assert.equal(embedUrl("https://vimeo.com/123456789", yt), ""); // origin not listed
-  assert.equal(embedUrl("https://vimeo.com/123456789", ["https://player.vimeo.com"]), "https://player.vimeo.com/video/123456789");
-  const bunny = "https://iframe.mediadelivery.net/embed/12345/0123abcd-0123-0123-0123-0123456789ab";
-  assert.equal(embedUrl(bunny, ["https://iframe.mediadelivery.net"]), bunny);
-  for (const bad of ["http://youtu.be/dQw4w9WgXcQ", "https://evil.example.test/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ", "https://user@youtu.be/dQw4w9WgXcQ", "https://youtu.be:8443/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=short", "not a url"]) {
-    assert.equal(embedUrl(bad, ["https://www.youtube-nocookie.com", "https://player.vimeo.com"]), "", bad);
+test("videos: the embed address is the Academy's Bunny Stream rule only: https, iframe.mediadelivery.net, /embed or /play/<library>/<video>, no port, user or fragment", () => {
+  assert.equal(embedUrl(BUNNY(1)), BUNNY(1));
+  assert.equal(embedUrl(`https://iframe.mediadelivery.net/play/${LIB}/${GUID(2)}?autoplay=true`), `https://iframe.mediadelivery.net/play/${LIB}/${GUID(2)}`); // the query (autoplay) is dropped
+  assert.equal(embedUrl(BUNNY(1), []), ""); // the host must be in the list
+  for (const bad of ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://youtube.com/embed/dQw4w9WgXcQ", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "https://vimeo.com/123456789",
+    "https://player.vimeo.com/video/123456789", "https://player.mediadelivery.net/embed/12345/0123abcd-0123", "https://iframe.mediadelivery.net.evil.test/embed/12345/0123abcd-0123",
+    "http://iframe.mediadelivery.net/embed/12345/0123abcd-0123", "https://user@iframe.mediadelivery.net/embed/12345/0123abcd-0123", "https://iframe.mediadelivery.net:8443/embed/12345/0123abcd-0123",
+    "https://iframe.mediadelivery.net/embed/12345/0123abcd-0123#x", "https://iframe.mediadelivery.net/embed/abc/0123abcd-0123", "https://iframe.mediadelivery.net/watch/12345/0123abcd-0123", "not a url", ""]) {
+    assert.equal(embedUrl(bad), "", bad);
   }
-  assert.doesNotMatch(embedUrl("https://youtu.be/dQw4w9WgXcQ", yt), /autoplay/);
 });
 
 test("videos: the transcript is expandable text in paragraphs, only when there is one", async () => {
@@ -488,57 +498,74 @@ test("videos: the transcript is expandable text in paragraphs, only when there i
   assert.doesNotMatch(main, /<details class="pic-transcript" open/);
 });
 
-test("videos: a usage step's video sits in that step, with its own title and transcript; a step with only a video is kept", async () => {
+test("videos: a usage step's video sits in that step, with its own title and transcript; a step with only a Bunny video is kept, one with only another host's is dropped", async () => {
   const usage = { steps: [
-    { n: 1, title: "Measure", text: "One scoop.", image: null, video: { title: "How to measure", description: "Short clip", url: "https://videos.example.test/measure", poster: null, transcript: "Scoop it." } },
-    { n: 2, title: "Mix", text: "Stir.", image: null },
-    { n: 3, title: "", text: "", image: null, video: { title: "Enjoy clip", description: "", url: "https://videos.example.test/enjoy", poster: null, transcript: "" } },
+    { n: 1, title: "Measure", text: "One scoop.", image: null, video: { title: "How to measure", description: "Short clip", url: BUNNY(1), poster: null, transcript: "Scoop it." } },
+    { n: 2, title: "Mix", text: "Stir.", image: null, video: { title: "Other site", description: "", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", poster: null, transcript: "" } },
+    { n: 3, title: "", text: "", image: null, video: { title: "Enjoy clip", description: "", url: BUNNY(3), poster: null, transcript: "" } },
+    { n: 4, title: "", text: "", image: null, video: { title: "Nothing else", description: "", url: "https://vimeo.com/123456789", poster: null, transcript: "" } },
   ], recommended: "", storage: "", precautions: [] };
   const main = await pageOf({ usage });
   const li = [...main.matchAll(/<li><span class="pic-step-n"[\s\S]*?<\/li>/g)].map((m) => m[0]);
   assert.equal(li.length, 3);
   assert.match(li[0], /<h3>Measure<\/h3>[\s\S]*<h4 class="pic-video-title">How to measure<\/h4>[\s\S]*Scoop it\./);
-  assert.match(li[0], /href="https:\/\/videos\.example\.test\/measure" target="_blank" rel="noopener noreferrer"/);
-  assert.doesNotMatch(li[1], /pic-video/);
+  assert.match(li[0], new RegExp(`data-embed="${BUNNY(1).replace(/[.]/g, "\\.")}"`));
+  assert.doesNotMatch(li[1], /pic-video|youtube/); // the step stays (it has text); its other-host video is dropped
   assert.match(li[2], /Enjoy clip/);
-  assert.doesNotMatch(main, /pic-edu/); // a step video is not the product's education section
+  assert.doesNotMatch(main, /pic-edu|Nothing else|vimeo/);
+  const only = await pageOf({ usage: { steps: [{ n: 1, title: "", text: "", image: null, video: { title: "x", description: "", url: "https://vimeo.com/123456789", poster: null, transcript: "" } }], recommended: "", storage: "", precautions: [] } });
+  assert.doesNotMatch(only, /data-pic-panel="usage"/); // nothing left to show: no How to Use tab
 });
 
 test("videos: a gallery video is a video tile that plays in the stage, never an <img> of the link", async () => {
-  const gallery = [{ url: BLOB, alt: "Front", kind: "packaging" }, { url: "https://videos.example.test/watch/9", alt: "Product video", kind: "video" }, { url: BLOB2, alt: "Label", kind: "label" }];
+  const gallery = [{ url: BLOB, alt: "Front", kind: "packaging" }, { url: BUNNY(9), alt: "Product video", kind: "video" }, { url: BLOB2, alt: "Label", kind: "label" }];
   const main = await pageOf({ gallery });
-  assert.doesNotMatch(main, /<img[^>]*videos\.example\.test/);
+  assert.doesNotMatch(main, /<img[^>]*mediadelivery/);
   assert.match(main, /<div class="pic-stage-video" data-pic-svideo="0" hidden>/);
-  assert.match(main, /<a class="pic-video-play" href="https:\/\/videos\.example\.test\/watch\/9" target="_blank" rel="noopener noreferrer"/);
+  assert.match(main, new RegExp(`data-embed="${BUNNY(9).replace(/[.]/g, "\\.")}"`));
   assert.match(main, /<button type="button" class="pic-thumb pic-thumb-video" data-video="0" aria-label="Play video 1: Product video" aria-pressed="false">/);
   assert.match(main, /aria-label="Show photo 1 of 3" aria-pressed="true"/);
   assert.match(main, /aria-label="Show photo 3 of 3" aria-pressed="false"/);
   assert.match(main, /<img src="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/a\.png" alt="Front" decoding="async" data-pic-main>/);
 });
 
-test("videos: a gallery that starts on a video shows its tile and hides the stage image; a lone video has no thumbnails; an unsafe link is dropped", async () => {
-  const first = await pageOf({ gallery: [{ url: "https://videos.example.test/watch/9", alt: "Intro", kind: "video" }, { url: BLOB, alt: "Front", kind: "packaging" }] });
+test("videos: a gallery that starts on a video shows its tile and hides the stage image; a lone video has no thumbnails; a non-Bunny video is dropped", async () => {
+  const first = await pageOf({ gallery: [{ url: BUNNY(9), alt: "Intro", kind: "video" }, { url: BLOB, alt: "Front", kind: "packaging" }] });
   assert.match(first, /data-pic-main hidden>/);
   assert.match(first, /<div class="pic-stage-video" data-pic-svideo="0">/);
   assert.match(first, /pic-thumb pic-thumb-video" data-video="0" aria-label="Play video 1: Intro" aria-pressed="true"/);
-  const lone = await pageOf({ gallery: [{ url: "https://videos.example.test/watch/9", alt: "Intro", kind: "video" }] });
+  const lone = await pageOf({ gallery: [{ url: BUNNY(9), alt: "Intro", kind: "video" }] });
   assert.match(lone, /data-pic-svideo="0"/);
   assert.doesNotMatch(lone, /pic-thumbs|data-pic-main/);
-  const bad = await pageOf({ gallery: [{ url: "http://videos.example.test/x", alt: "Bad", kind: "video" }] });
+  const bad = await pageOf({ gallery: [{ url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", alt: "Bad", kind: "video" }] });
   assert.match(bad, /No product photo yet/); // nothing usable: the placeholder, not a broken tile
+  const mixed = await pageOf({ gallery: [{ url: BLOB, alt: "Front", kind: "packaging" }, { url: "https://vimeo.com/123456789", alt: "Bad", kind: "video" }] });
+  assert.doesNotMatch(mixed, /vimeo|pic-thumbs|pic-stage-video/);
 });
 
-test("videos: the block helper draws nothing for an unsafe link and a link-only tile otherwise", () => {
-  assert.equal(videoBlock({ title: "t", description: "", url: "ftp://x", poster: null, transcript: "" }).value, "");
-  assert.match(videoBlock({ title: "t", description: "d", url: "https://v.example.test/1", poster: null, transcript: "" }).value, /Watch video/);
+test("videos: the block helper draws nothing for an invalid or non-Bunny address", () => {
+  for (const url of ["ftp://x", "https://youtu.be/dQw4w9WgXcQ", "https://v.example.test/1"]) assert.equal(videoBlock({ title: "t", description: "", url, poster: null, transcript: "" }).value, "");
+  assert.match(videoBlock({ title: "t", description: "d", url: BUNNY(1), poster: null, transcript: "" }).value, /Play video/);
+  assert.match(videoBlock({ title: "t", description: "d", url: BUNNY(1), poster: null, transcript: "" }, { compact: true }).value, /data-embed/); // list rows play in place too
 });
 
-test("videos: where the policy allows the host, the tile carries the embed address and plays on click (the player is not in the markup)", () => {
-  const v = { title: "t <b>", description: "", url: "https://youtu.be/dQw4w9WgXcQ", poster: null, transcript: "" };
-  const on = videoBlock(v, { hosts: ["https://www.youtube-nocookie.com"] }).value;
-  assert.match(on, /data-embed="https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ" data-title="t &lt;b&gt;"/);
-  assert.match(on, /Play video/);
-  assert.match(on, /<a class="pic-video-play" href="https:\/\/youtu\.be\/dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer"/); // still a working link without script
-  assert.doesNotMatch(on, /<iframe|autoplay/i);
-  assert.doesNotMatch(videoBlock(v, { compact: true, hosts: ["https://www.youtube-nocookie.com"] }).value, /data-embed/); // list rows are links
+test("the product pages' policy frames exactly iframe.mediadelivery.net and nothing else; the default and the lesson policies are unchanged", async () => {
+  type Rule = { source: string; headers: { key: string; value: string }[] };
+  const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as { pathToRegexp: (s: string) => RegExp };
+  const rules = (await nextConfig.headers!()) as Rule[];
+  const policyFor = (path: string) => rules.filter((r) => r.headers.some((h) => h.key === "Content-Security-Policy")).filter((r) => pathToRegexp(r.source).test(path))
+    .flatMap((r) => r.headers.filter((h) => h.key === "Content-Security-Policy").map((h) => h.value));
+  for (const path of ["/dashboard/products/", "/dashboard/products", "/dashboard/products/sante-barley/", "/dashboard/products/sante-barley/wellness/immune/", "/dashboard/products/sante-barley/distributor/qa/", "/dashboard/products/category/x/"]) {
+    const hit = policyFor(path);
+    assert.equal(hit.length, 1, `${path}: one policy only`);
+    assert.match(hit[0], /(^|; )frame-src https:\/\/iframe\.mediadelivery\.net(;|$)/, path);
+    assert.doesNotMatch(hit[0], /youtube|vimeo|player\.mediadelivery|facebook|media-src|blob:|unsafe-eval/, path);
+    assert.match(hit[0], /script-src 'self'(;|$)/);
+    assert.match(hit[0], /frame-ancestors 'none'/);
+  }
+  for (const path of ["/dashboard/", "/dashboard/product/", "/dashboard/pic-files/1/download/", "/dashboard/productsx/", "/products/", "/dashboard/training/"]) {
+    const hit = policyFor(path);
+    assert.equal(hit.length, 1, path);
+    assert.doesNotMatch(hit[0], /frame-src/, path);
+  }
 });

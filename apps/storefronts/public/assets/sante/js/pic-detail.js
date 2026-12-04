@@ -93,8 +93,9 @@
   }
   if (sel && sel.scrollIntoView && list && list.scrollWidth > list.clientWidth) list.scrollLeft = Math.max(0, sel.offsetLeft - 16);
 
-  /* Videos: a video tile is a link to the video's own site; where the page may frame the host it carries data-embed and plays in place on click
-     (the player loads only then, and never autoplays). A blocked frame (the policy refuses it) turns the tile back into the plain link. */
+  /* Videos: every tile plays the Academy's Bunny Stream embed in place on click (the player loads only then, and never autoplays). A video that cannot
+     be framed (the policy refuses it, or the frame errors) is dropped, never left as an empty box: its tile or row goes, then its thumbnail, and the
+     whole education section when no video is left. */
   function mount(frame) {
     var embed = frame.getAttribute("data-embed");
     if (!embed || frame.querySelector("iframe")) return false;
@@ -102,10 +103,11 @@
     f.className = "pic-video-iframe";
     f.src = embed;
     f.title = frame.getAttribute("data-title") || "Video";
-    f.setAttribute("allow", "encrypted-media; picture-in-picture; fullscreen");
+    f.setAttribute("allow", "fullscreen; picture-in-picture; encrypted-media");
     f.setAttribute("allowfullscreen", "");
     f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-    f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox");
+    f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");
+    f.addEventListener("error", function () { drop(frame); });
     frame.appendChild(f);
     frame.classList.add("is-playing");
     f.focus();
@@ -114,6 +116,30 @@
   function unmount(frame) {
     var f = frame.querySelector("iframe");
     if (f) { f.remove(); frame.classList.remove("is-playing"); }
+  }
+  function drop(frame) {
+    var stage = frame.closest("[data-pic-svideo]");
+    if (stage) {
+      var idx = stage.getAttribute("data-pic-svideo");
+      var thumb = page.querySelector(".pic-thumb[data-video='" + idx + "']");
+      var li = thumb && thumb.closest("li");
+      stage.remove();
+      if (li) li.remove();
+      var first = page.querySelector(".pic-thumb[data-src]");
+      if (first) first.click(); else if (page.querySelector("[data-pic-main]")) page.querySelector("[data-pic-main]").hidden = false;
+      return;
+    }
+    var block = frame.closest(".pic-video");
+    var item = block && block.closest("li");
+    var section = frame.closest(".pic-edu");
+    if (item && item.parentNode && item.parentNode.classList.contains("pic-edu-list")) {
+      var list = item.parentNode;
+      item.remove();
+      if (!list.children.length) { var more = section && section.querySelector(".pic-edu-more"); if (more) more.remove(); list.remove(); }
+    } else if (block) {
+      block.remove();
+    }
+    if (section && !section.querySelector(".pic-video")) section.remove();
   }
   page.querySelectorAll("[data-pic-vframe]").forEach(function (frame) {
     var link = frame.querySelector("[data-pic-play]");
@@ -125,13 +151,7 @@
   });
   document.addEventListener("securitypolicyviolation", function (e) {
     if (!/^(frame|child)-src/.test(e.violatedDirective || "")) return;
-    page.querySelectorAll("[data-pic-vframe] iframe").forEach(function (f) {
-      var frame = f.parentNode;
-      unmount(frame);
-      frame.removeAttribute("data-embed");
-      var label = frame.querySelector(".pic-video-label");
-      if (label) label.textContent = "Watch video";
-    });
+    page.querySelectorAll("[data-pic-vframe] iframe").forEach(function (f) { drop(f.parentNode); });
   });
 
   /* Gallery: photos swap the stage image; a video thumbnail shows that video's tile in the stage (and stops any playing one) */

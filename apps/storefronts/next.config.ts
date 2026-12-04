@@ -56,6 +56,12 @@ const mediaCsp = policy(["https://iframe.mediadelivery.net"], false, true);
 const STORE_ORDERS = "dashboard/store-orders";
 const storeOrdersCsp = policy([], false, false, true);
 
+/* The member product pages (/dashboard/products/..., the Product Information Center, ClickUp z8uq9mq39b) play a product's education video in place through the
+   Academy's Bunny Stream embed player (ruling BUNNY-ONLY-VIDEO, Coach Ed, Nov 21; Manager 2026-12-04). Only these paths frame that one host, the same
+   iframe.mediadelivery.net the lesson player and the Media Library allow, and nothing else: no YouTube, no Vimeo. */
+const PRODUCTS = "dashboard/products";
+const productsCsp = policy(["https://iframe.mediadelivery.net"]);
+
 /* The other Pixel pages: the home page, the checkout page (not its /check, /qr/ or post-placement paths) and the onboarding verify
    page (the Purchase fires there; no other onboarding path, no access link, no completed page). */
 const CHECKOUT = "funnel/membership-pack/checkout";
@@ -86,8 +92,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        /* Every path but the Pixel pages (the empty path, the landing, checkout and onboarding verify pages), the lesson player and the Media Library. */
-        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$).*)`,
+        /* Every path but the Pixel pages (the empty path, the landing, checkout and onboarding verify pages), the lesson player, the Media Library and the product pages. */
+        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$)(?!${PRODUCTS}(?:/|$)).*)`,
         headers: securityHeaders(csp),
       },
       {
@@ -117,6 +123,14 @@ const nextConfig: NextConfig = {
       {
         source: `/${MEDIA}{/}?`,
         headers: securityHeaders(mediaCsp),
+      },
+      {
+        source: `/${PRODUCTS}{/}?`,
+        headers: securityHeaders(productsCsp),
+      },
+      {
+        source: `/${PRODUCTS}/:path+`,
+        headers: securityHeaders(productsCsp),
       },
       {
         source: `/${STORE_ORDERS}{/}?`,

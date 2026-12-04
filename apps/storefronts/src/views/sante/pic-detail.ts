@@ -5,10 +5,11 @@
    No price, basket, stock or internal order control: the one order action is the official-website button (disabled when the backend
    gives no allowed address). Owner text goes through the html helper (escaped); a long text is blocks, never HTML. */
 import { html, type Markup } from "../../lib/html.ts";
-import type { Certification, Detail, Download, Ingredient, NutritionRow, ResearchCard, Topic, TextBlock, Video } from "../../lib/pic-detail-api.ts";
+import type { Certification, Detail, Download, Ingredient, NutritionRow, ResearchCard, Step, Topic, TextBlock, Video } from "../../lib/pic-detail-api.ts";
 import { picIcon } from "./pic-detail-icons.ts";
 import { localMediaOrigin } from "../../lib/local-media.ts";
 import { safeImage } from "./shop-shell.ts";
+import { embedUrl as lessonEmbedUrl } from "./training.ts";
 
 export const PRODUCTS_PATH = "/dashboard/products/";
 export const PIC_SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
@@ -64,13 +65,18 @@ const TAB_LABELS: Record<TabId, string> = {
 };
 const TAB_ORDER: TabId[] = ["overview", "benefits", "ingredients", "usage", "quality", "research", "faqs", "distributor"];
 
+/** The steps that have something to draw: text, or a video with a valid Bunny address (a step whose only content is another host's video is dropped). */
+function usageSteps(steps: Step[]): Step[] {
+  return steps.filter((s) => s.title || s.text || (s.video && embedUrl(s.video.url)));
+}
+
 /** The tabs that have something to show, in the design's order. Overview is always there. */
 export function visibleTabs(p: Detail): TabId[] {
   const has: Record<TabId, boolean> = {
     overview: true,
     benefits: !!p.health && p.health.topics.length > 0,
     ingredients: !!p.ingredients && (p.ingredients.cards.length > 0 || !!p.ingredients.full_list || !!p.ingredients.nutrition || p.ingredients.dietary.length > 0),
-    usage: !!p.usage && (p.usage.steps.length > 0 || !!p.usage.recommended || !!p.usage.storage || p.usage.precautions.length > 0),
+    usage: !!p.usage && (usageSteps(p.usage.steps).length > 0 || !!p.usage.recommended || !!p.usage.storage || p.usage.precautions.length > 0),
     quality: !!p.quality && (p.quality.blocks.length > 0 || p.quality.certifications.length > 0),
     research: !!p.research && (p.research.publications.length > 0 || !!p.research.summary || p.research.count > 0),
     faqs: p.faqs.length > 0,
@@ -110,29 +116,16 @@ function detailCrumbs(p: Detail): Markup {
 
 /* ---- videos (spec 9.5, 12.1, 21.3) ------------------------------------------------------------------------------ */
 
-/** Origins this page may frame as an inline player. EMPTY on purpose: the page's policy (next.config.ts, the default one) has no frame-src, and this
-    task does not widen it, so every video is a "Watch video" link that opens the video's own site in a new tab. When the policy for this route
-    adds frame-src for the lesson player's hosts, list the same origins here and the player plays in place (click to load, never autoplay). */
-export const INLINE_EMBED_HOSTS: readonly string[] = [];
+/** The one origin this page may frame: the Bunny Stream embed host the Academy lesson player already uses (ruling BUNNY-ONLY-VIDEO, Coach Ed, Nov 21).
+    next.config.ts adds exactly this origin to frame-src for /dashboard/products/ and nothing else. */
+export const BUNNY_HOST = "https://iframe.mediadelivery.net";
+export const INLINE_EMBED_HOSTS: readonly string[] = [BUNNY_HOST];
 
-/** The embed address of a YouTube, Vimeo or Bunny Stream video link (the hosts the lesson player already frames), when its origin is in `hosts`; otherwise "". */
+/** The Bunny Stream embed address of a video link (the Academy's own rule, training.ts embedUrl: iframe.mediadelivery.net /embed or /play/<library>/<video>),
+    when its origin is in `hosts`; "" for anything else. YouTube, Vimeo and every other host are not videos here: they are dropped, never linked. */
 export function embedUrl(raw: string, hosts: readonly string[] = INLINE_EMBED_HOSTS): string {
-  let u: URL;
-  try { u = new URL(raw); } catch { return ""; }
-  if (u.protocol !== "https:" || u.username || u.password || u.port) return "";
-  const h = u.hostname.toLowerCase().replace(/^www\./, "");
-  let out = "";
-  if (h === "youtube.com" || h === "youtube-nocookie.com" || h === "youtu.be") {
-    const parts = u.pathname.split("/");
-    const id = h === "youtu.be" ? parts[1] ?? "" : parts[1] === "embed" || parts[1] === "shorts" ? parts[2] ?? "" : u.pathname === "/watch" ? u.searchParams.get("v") ?? "" : "";
-    if (/^[A-Za-z0-9_-]{11}$/.test(id)) out = `https://www.youtube-nocookie.com/embed/${id}`;
-  } else if (h === "vimeo.com" || h === "player.vimeo.com") {
-    const m = /^\/(?:video\/)?(\d{5,12})\/?$/.exec(u.pathname);
-    if (m) out = `https://player.vimeo.com/video/${m[1]}`;
-  } else if (h === "iframe.mediadelivery.net" && /^\/embed\/\d{1,10}\/[0-9a-f-]{36}\/?$/.test(u.pathname)) {
-    out = `https://iframe.mediadelivery.net${u.pathname}`;
-  }
-  return out && hosts.includes(new URL(out).origin) ? out : "";
+  const e = lessonEmbedUrl(raw);
+  return e && new URL(e).origin === BUNNY_HOST && hosts.includes(BUNNY_HOST) ? e : "";
 }
 
 /** The featured video first (the first one flagged), else the first; the rest keep the API's order. */
@@ -142,14 +135,15 @@ export function orderVideos<T extends { featured: boolean }>(videos: T[]): { mai
   return { main: videos[at], rest: videos.filter((_, i) => i !== at) };
 }
 
-/** The play control: the poster (or a plain green tile) with one link on it. A link to the video's own site by default; with an embed address it
-    carries data-embed and js/pic-detail.js plays it in place on click. Nothing loads before a click and nothing autoplays. */
-function playFrame(v: { title: string; url: string; poster: Video["poster"] }, embed: string, cls = ""): Markup {
-  const href = safeLink(v.url);
-  if (!href) return html``;
+/** The play control: the poster (or a plain green tile) with one link on it. It carries data-embed and js/pic-detail.js loads the Bunny player in place on
+    click (nothing loads before a click and nothing autoplays); the link itself (the embed address, opened in a new tab) is what works without script.
+    A video with no valid Bunny address draws nothing. */
+function playFrame(v: { title: string; url: string; poster: Video["poster"] }): Markup {
+  const embed = embedUrl(v.url);
+  if (!embed) return html``;
   const poster = v.poster && safeImage(v.poster.url) ? imgTag(v.poster, "pic-video-poster") : "";
-  return html`<div class="pic-video-frame${cls}" data-pic-vframe${embed ? html` data-embed="${embed}" data-title="${v.title}"` : ""}>${poster}
-  <a class="pic-video-play" href="${href}" target="_blank" rel="noopener noreferrer" data-pic-play><span class="pic-video-btn">${picIcon("play", 30)}</span><span class="pic-video-label">${embed ? "Play video" : "Watch video"}</span><span class="pic-sr">: ${v.title}${embed ? "" : " (opens in a new tab)"}</span></a></div>`;
+  return html`<div class="pic-video-frame" data-pic-vframe data-embed="${embed}" data-title="${v.title}">${poster}
+  <a class="pic-video-play" href="${embed}" target="_blank" rel="noopener noreferrer" data-pic-play><span class="pic-video-btn">${picIcon("play", 30)}</span><span class="pic-video-label">Play video</span><span class="pic-sr">: ${v.title}</span></a></div>`;
 }
 
 /** The transcript or captions text, expandable; blank lines separate paragraphs. */
@@ -159,20 +153,20 @@ function transcript(text: string): Markup {
   return html`<details class="pic-transcript"><summary>Transcript</summary><div class="pic-transcript-tx">${paras.map((t) => html`<p>${t}</p>`)}</div></details>`;
 }
 
-/** One video: the player tile, the title and description, the transcript. `compact` is the row of the "More videos" list (always a link);
-    `level` is the heading level of the title (4 inside a usage step and a list row). */
-export function videoBlock(v: Video, opts: { compact?: boolean; level?: 3 | 4; hosts?: readonly string[] } = {}): Markup {
-  if (!safeLink(v.url)) return html``;
+/** One video: the player tile, the title and description, the transcript. `compact` is the row of the "More videos" list; `level` is the heading level of the
+    title (4 inside a usage step and a list row). Nothing for a video without a valid Bunny address. */
+export function videoBlock(v: Video, opts: { compact?: boolean; level?: 3 | 4 } = {}): Markup {
+  if (!embedUrl(v.url)) return html``;
   const compact = opts.compact === true;
   const title = (opts.level ?? 3) === 4 ? html`<h4 class="pic-video-title">${v.title}</h4>` : html`<h3 class="pic-video-title">${v.title}</h3>`;
   return html`<div class="pic-video${compact ? " pic-video-row" : ""}">
-  ${playFrame(v, compact ? "" : embedUrl(safeLink(v.url), opts.hosts))}
+  ${playFrame(v)}
   <div class="pic-video-tx">${title}${v.description ? html`<p>${v.description}</p>` : ""}${transcript(v.transcript)}</div>
 </div>`;
 }
 
 function educationVideos(p: Detail): Markup {
-  const o = orderVideos(p.videos.filter((v) => safeLink(v.url)));
+  const o = orderVideos(p.videos.filter((v) => embedUrl(v.url)));
   if (!o) return html``;
   return html`<section class="pic-card pic-edu" aria-labelledby="pic-edu-h">
   <h2 id="pic-edu-h">${o.rest.length ? "Product Education Videos" : "Product Education Video"}</h2>
@@ -186,7 +180,7 @@ function educationVideos(p: Detail): Markup {
 type Shot = { video: false; url: string; alt: string } | { video: true; url: string; alt: string };
 function gallery(p: Detail): Markup {
   const shots: Shot[] = p.gallery.flatMap((g): Shot[] => {
-    if (g.kind === "video") { const url = safeLink(g.url); return url ? [{ video: true, url, alt: g.alt || p.name }] : []; } // a video link is never an <img>
+    if (g.kind === "video") { const url = embedUrl(g.url); return url ? [{ video: true, url, alt: g.alt || p.name }] : []; } // a video link is never an <img>; a non-Bunny one is dropped
     const url = safeImage(g.url);
     return url ? [{ video: false, url, alt: g.alt || p.name }] : [];
   });
@@ -198,7 +192,7 @@ function gallery(p: Detail): Markup {
   const startsOnVideo = shots[0].video;
   return html`<div class="pic-gallery" data-pic-gallery>
   <div class="pic-stage">${photo ? html`<img src="${photo.url}" alt="${photo.alt}" decoding="async" data-pic-main${startsOnVideo ? html` hidden` : ""}>` : ""}
-  ${videos.map((s, i) => html`<div class="pic-stage-video" data-pic-svideo="${i}"${startsOnVideo && i === 0 ? "" : html` hidden`}>${playFrame({ title: s.alt, url: s.url, poster: null }, embedUrl(s.url))}</div>`)}</div>
+  ${videos.map((s, i) => html`<div class="pic-stage-video" data-pic-svideo="${i}"${startsOnVideo && i === 0 ? "" : html` hidden`}>${playFrame({ title: s.alt, url: s.url, poster: null })}</div>`)}</div>
   ${shots.length > 1 ? html`<ul class="pic-thumbs" aria-label="Product photos and videos">${shots.map((s, i) => (s.video
     ? html`<li><button type="button" class="pic-thumb pic-thumb-video" data-video="${videos.indexOf(s)}" aria-label="Play video ${videos.indexOf(s) + 1}: ${s.alt}" aria-pressed="${i === 0 ? "true" : "false"}">${picIcon("play", 24)}<span class="pic-thumb-tag">Video</span></button></li>`
     : html`<li><button type="button" class="pic-thumb" data-src="${s.url}" data-alt="${s.alt}" aria-label="Show photo ${i + 1} of ${shots.length}" aria-pressed="${i === 0 ? "true" : "false"}"><img src="${s.url}" alt="" loading="lazy" decoding="async"></button></li>`))}</ul>` : ""}
@@ -370,7 +364,7 @@ function ingredientsPanel(p: Detail): Markup {
 function usagePanel(p: Detail): Markup {
   const u = p.usage;
   if (!u) return html``;
-  return html`${u.steps.length ? html`<section class="pic-card" aria-labelledby="pic-use-h"><h2 id="pic-use-h">How to Use</h2><ol class="pic-steps">${u.steps.map((s) => html`<li><span class="pic-step-n" aria-hidden="true">${s.n}</span><div>${s.title ? html`<h3>${s.title}</h3>` : ""}${s.text ? html`<p>${s.text}</p>` : ""}${imgTag(s.image, "pic-step-img")}${s.video ? videoBlock(s.video, { level: 4 }) : ""}</div></li>`)}</ol></section>` : ""}
+  return html`${usageSteps(u.steps).length ? html`<section class="pic-card" aria-labelledby="pic-use-h"><h2 id="pic-use-h">How to Use</h2><ol class="pic-steps">${usageSteps(u.steps).map((s) => html`<li><span class="pic-step-n" aria-hidden="true">${s.n}</span><div>${s.title ? html`<h3>${s.title}</h3>` : ""}${s.text ? html`<p>${s.text}</p>` : ""}${imgTag(s.image, "pic-step-img")}${s.video ? videoBlock(s.video, { level: 4 }) : ""}</div></li>`)}</ol></section>` : ""}
   ${u.recommended ? html`<section class="pic-card"><h2>Recommended Use</h2><p>${u.recommended}</p></section>` : ""}
   ${u.storage ? html`<section class="pic-card"><h2>Storage</h2><p>${u.storage}</p></section>` : ""}
   ${u.precautions.length ? html`<section class="pic-card"><h2>Precautions</h2><ul>${u.precautions.map((x) => html`<li>${x}</li>`)}</ul></section>` : ""}`;

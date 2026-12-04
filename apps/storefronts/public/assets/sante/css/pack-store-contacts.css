@@ -147,5 +147,14 @@
   .phq .ct-acts .ct-more-btn { flex: 0 0 44px; min-width: 44px; padding: 0; }
   .phq .ct-acts .ct-plus { flex: 1 1 auto; min-width: 0; }
 }
+/* CONTACTS-TOOLBAR (review): one row on a wide screen. The pills take the remaining width and scroll; More and Add contact stay pinned right. A phone keeps two rows. */
+.phq .ct-bar { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 12px; min-width: 0; }
+#view-contacts .jr-root .ct-bar .ct-chips.jr-pr-chips { flex: 1 1 auto; min-width: 0; margin: 0; }
+#view-contacts .jr-root .ct-bar .ct-chips.is-more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+.phq .ct-bar .ct-acts { flex: 0 0 auto; margin: 0; }
+@media (max-width: 640px) {
+  .phq .ct-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .phq .ct-bar .ct-acts { width: 100%; }
+}
 /* FIX-3 review: the My Team pills stay in one row and scroll sideways when they do not fit, like the Prospects pills on a phone. */
 #view-contacts .jr-root .ct-chips.jr-pr-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }

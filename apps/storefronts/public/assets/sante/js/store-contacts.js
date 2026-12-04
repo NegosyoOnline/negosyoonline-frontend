@@ -512,7 +512,9 @@
     add(main, moreMenu(items), plus);
     var results = h("div", "jr-scroll ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "My Team");
     var foot = h("div", "jr-pr-foot ct-foot"); foot.setAttribute("id", "ct-foot");
-    add(app, chips, acts, results, foot);
+    var bar = h("div", "ct-bar"); add(bar, chips, acts); /* one row on a wide screen: the pills left (scrolling), More and Add contact pinned right */
+    add(app, bar, results, foot);
+    chips.addEventListener("scroll", fadeChips); window.addEventListener("resize", fadeChips);
     add(panel, app);
     q.addEventListener("input", function () {
       if (searchTimer) clearTimeout(searchTimer);
@@ -529,7 +531,7 @@
     var wrap = h("div", "ct-more"), b = h("button", "no-btn no-btn-ghost ct-more-btn"), panel = h("div", "ct-more-panel"), rows = [];
     b.setAttribute("type", "button"); b.setAttribute("id", "ct-more"); b.setAttribute("aria-label", "More actions"); b.setAttribute("title", "More");
     b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "ct-more-list");
-    b.appendChild(icon("M4 12h2|M11 12h2|M18 12h2", 20));
+    b.appendChild(icon("M5 12m-1.1 0a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0|M12 12m-1.1 0a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0|M19 12m-1.1 0a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0", 20));
     panel.setAttribute("id", "ct-more-list"); panel.setAttribute("role", "menu"); panel.setAttribute("aria-label", "More actions");
     items.forEach(function (it) {
       var r = h("button", "ct-more-opt", it[0]); r.setAttribute("type", "button"); r.setAttribute("role", "menuitem"); r.setAttribute("tabindex", "-1");
@@ -602,6 +604,12 @@
       add(box, ren, del);
     }
     paintGroupBar();
+    fadeChips();
+  }
+  /* a fade at the right edge while the pills row has more to scroll to (New group is its last item) */
+  function fadeChips() {
+    var box = byId("ct-side"); if (!box) return;
+    box.classList.toggle("is-more", box.scrollWidth - box.clientWidth - box.scrollLeft > 4);
   }
   /* A built-in group takes nobody by hand: the add button is hidden on its page. It has no heading or note of its own. */
   function paintGroupBar() {

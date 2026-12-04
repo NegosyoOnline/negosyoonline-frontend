@@ -1,0 +1,38 @@
+/* Product Information Center shared base (ClickUp z8uq9mq1uj, PIC FE-1; FE-2 imports it read-only). This storefront's own file.
+   Tokens are the member dashboard's (Reference 1): green #007A3D, dark green #005B2E, line #E2E8F0, ink #1F2933, muted #5B6B63, card radius 14px.
+   Everything is scoped under .pic so nothing leaks into the member chrome. Focus (K6, Coach Ed 2026-12-04): never blue, no autofocus;
+   keyboard focus-visible only, minimal, var(--pk-focus, #03572d). No price, cart or buy styling lives here. */
+.pic {
+  --pic-green: #007A3D; --pic-green-dark: #005B2E; --pic-green-deep: #0F3D2A; --pic-soft: #F2F7F4; --pic-tint: #E8F2EE;
+  --pic-ink: #1F2933; --pic-muted: #5B6B63; --pic-line: #E2E8F0; --pic-card: #fff; --pic-radius: 14px;
+  --pic-shadow: 0 1px 2px rgba(15,40,28,.05), 0 4px 14px rgba(15,40,28,.06);
+  --pic-focus: var(--pk-focus, #03572d);
+  font-family: 'Open Sans', system-ui, sans-serif; color: var(--pic-ink); max-width: none;
+}
+html[data-theme="dark"] .pic { --pic-card: #17201B; --pic-line: #2C3A33; --pic-ink: #E6EDE9; --pic-muted: #A9B8B0; --pic-soft: #1F2B25; --pic-tint: #22332B; --pic-shadow: none; --pic-focus: var(--pk-focus, #8CC63F); }
+
+/* The page container is the member Home's (Reference 1): 1240px including the 24px padding (16px on a phone), bar and page alike. */
+.e4:has(.pic) .pdn { padding: 0; }
+.e4:has(.pic) .pdn-inner, .e4:has(.pic) .shell { box-sizing: border-box; width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: 24px; }
+.e4:has(.pic) .shell { padding-block: 24px 40px; }
+@media (max-width: 640px) { .e4:has(.pic) .pdn-inner, .e4:has(.pic) .shell { padding-inline: 16px; } }
+
+.pic *, .pic *::before, .pic *::after { box-sizing: border-box; }
+.pic :focus { outline: none; }
+.pic a:focus-visible, .pic button:focus-visible, .pic input:focus-visible, .pic select:focus-visible, .pic [tabindex]:focus-visible { outline: 2px solid var(--pic-focus); outline-offset: 2px; }
+.pic-eyebrow { display: inline-block; margin: 0 0 8px; padding: 4px 12px; border-radius: 999px; background: #E9EEEB; color: var(--pic-ink); font-size: 14px; font-weight: 600; text-decoration: none; }
+html[data-theme="dark"] .pic-eyebrow { background: #22332B; }
+.pic-h1 { margin: 0 0 6px; font-size: 28px; line-height: 1.15; letter-spacing: -.01em; font-weight: 800; color: var(--pic-green-deep); }
+html[data-theme="dark"] .pic-h1 { color: #E6EDE9; }
+.pic-sub { margin: 0; color: var(--pic-muted); font-size: 16px; line-height: 1.5; max-width: 62ch; }
+@media (min-width: 900px) { .pic-h1 { font-size: 36px; } }
+
+.pic-card { background: var(--pic-card); border: 1px solid var(--pic-line); border-radius: var(--pic-radius); box-shadow: var(--pic-shadow); }
+.pic-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.4; background: #E4F0C8; color: #3C5A12; }
+.pic-badge-sample { background: #FFF4D6; color: #7A5A00; border: 1px solid #E8D28A; }
+.pic-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1.5px solid var(--pic-green); background: transparent; color: var(--pic-green); font: 700 15px 'Open Sans', system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.pic-btn:hover { background: var(--pic-soft); }
+.pic-btn-solid { background: var(--pic-green); color: #fff; }
+.pic-btn-solid:hover { background: var(--pic-green-dark); }
+.pic-ico { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .pic *, .pic *::before, .pic *::after { transition: none !important; animation: none !important; } }

@@ -327,7 +327,7 @@
     var actions = el("div", "pim-media-actions"); actions.appendChild(choose); actions.appendChild(clear); root.appendChild(actions);
     paint();
     return { el: root, input: choose, get: function () { return clone(value); },
-      set: function (v) { value = v && v.id ? { id: v.id, name: v.name || v.id } : null; paint(); },
+      set: function (v) { value = v && v.id ? { id: v.id, name: v.name || v.label || v.id } : null; paint(); },
       setReadOnly: function (b) { readOnly = !!b; paint(); },
       validate: function () { return o.required && !value ? "Choose an image." : ""; }, focus: function () { choose.focus(); } };
   }

@@ -57,12 +57,9 @@ test("a variant resolves each inheritable field to {value, source}: family, vari
   assert.equal(pim.api.inheritedOf(v, "nutrition_serving").known, true);
 });
 
-test("reset to inherited is removing the key from the overrides map", async () => {
+test("reset to inherited is a null for the key in the overrides map (contract S)", async () => {
   const { pim } = pimOpen();
-  const v = (await pim.api.get("variant", "var_2")).data;
-  const overrides = { ...v.overrides };
-  delete overrides.nutrition_serving;
-  const saved = (await pim.api.save("variant", "var_2", { overrides })).data;
+  const saved = (await pim.api.save("variant", "var_2", { overrides: { nutrition_serving: null } })).data;
   assert.equal(saved.fields.nutrition_serving.source, "family");
   assert.equal(Object.prototype.hasOwnProperty.call(saved.overrides, "nutrition_serving"), false);
   assert.equal(saved.fields.usage_storage.source, "hidden");
@@ -112,6 +109,7 @@ test("duplicate variant and new variant from family make drafts with new slugs; 
   assert.equal((await pim.api.newVariantFromFamily("fam_1", { name: "", slug: "" })).status, 422);
   const bulk = await pim.api.bulkAssign("family", ["fam_2"], "ingredient_ids", [{ id: "ing_3", label: "x" }]);
   assert.equal(bulk.data.updated, 1);
-  assert.deepEqual(plain((await pim.api.get("family", "fam_2")).data.ingredient_ids), [{ id: "ing_3", label: "x" }]);
+  /* written as ids, read expanded with the library's own label */
+  assert.deepEqual(plain((await pim.api.get("family", "fam_2")).data.ingredient_ids), [{ id: "ing_3", label: "Sample botanical blend (DEV SAMPLE)" }]);
   await settle();
 });

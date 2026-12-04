@@ -5,12 +5,20 @@
    it follows the backend's answer (a sign-in or second-step answer moves the person on). */
 (function () {
   var H = window.NOHq, F = window.NOFin, pim = window.NOPim, kit = pim.kit, $ = function (id) { return document.getElementById(id); };
-  /* href: the section's address; screen: the key in NOPim.screens. */
+  /* href: the section's address; screen: the key in NOPim.screens; group: "libraries" for the pages of the libraries (PIM-B), which share one
+     "Libraries" link in the first row and show their own row below it. */
   var SECTIONS = [
     { href: "/products/", label: "Products", screen: "variants" },
     { href: "/products/families/", label: "Families", screen: "families" },
     { href: "/products/categories/", label: "Categories", screen: "categories" }
   ];
+  (pim.libs ? pim.libs.LIBS : []).forEach(function (lib) {
+    SECTIONS.push({ href: "/products/libraries/" + lib.path + "/", label: lib.title, screen: "lib_" + lib.key, group: "libraries" });
+  });
+  if (pim.libs) {
+    SECTIONS.push({ href: "/products/libraries/media/", label: "Media library", screen: "lib_media", group: "libraries" });
+    SECTIONS.push({ href: "/products/libraries/links/", label: "Product links", screen: "lib_links", group: "libraries" });
+  }
   var dirty = false;
 
   function section() {
@@ -19,16 +27,33 @@
   }
   function hashId() { return String(location.hash || "").replace(/^#/, ""); }
 
+  function link(s, cur, isGroupLink) {
+    var a = F.el("a", "pim-sublink", s.label);
+    a.setAttribute("href", s.href);
+    if (isGroupLink ? !!cur.group : s === cur) a.setAttribute("aria-current", "page");
+    return a;
+  }
   function paintSub() {
-    var nav = $("pim-sub"), cur = section();
+    var nav = $("pim-sub"), cur = section(), second = $("pim-sub2"), first = true;
     nav.textContent = "";
     SECTIONS.forEach(function (s) {
-      var a = F.el("a", "pim-sublink", s.label);
-      a.setAttribute("href", s.href);
-      if (s === cur) a.setAttribute("aria-current", "page");
-      nav.appendChild(a);
+      if (s.group) {
+        if (!first) return;
+        first = false;
+        nav.appendChild(link({ href: s.href, label: "Libraries" }, cur, true));
+        return;
+      }
+      nav.appendChild(link(s, cur, false));
     });
     nav.hidden = false;
+    if (!second) {
+      second = F.el("nav", "fin-tabs pim-subnav pim-subnav2");
+      second.setAttribute("id", "pim-sub2"); second.setAttribute("aria-label", "Libraries");
+      nav.parentNode.insertBefore(second, nav.nextSibling);
+    }
+    second.textContent = "";
+    SECTIONS.forEach(function (s) { if (s.group) second.appendChild(link(s, cur, false)); });
+    second.hidden = !cur.group;
   }
 
   /* Leaves the screen: straight away, or after "Discard changes?" when something is unsaved. replace: no history entry. */

@@ -121,6 +121,8 @@
       mount.appendChild(back(base, scope === "family" ? "Back to families" : "Back to products"));
       mount.appendChild(ed.el);
       if (extras) extras(ed, rec);
+      /* PIM-B: the product-topic and product-research link editors have their own page; the tabs point to it */
+      if (pim.linkHooks) pim.linkHooks(ed, scope, rec);
     }
     fetchOne();
   }

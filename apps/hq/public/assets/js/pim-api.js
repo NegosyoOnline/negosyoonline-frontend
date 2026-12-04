@@ -21,42 +21,53 @@
   var H = window.NOHq;
   var pim = window.NOPim = window.NOPim || {};
 
-  /* CONTRACT: every path below is a guess. {id} is replaced by the record's id. */
+  /* Per contract S: the staff API's base is /api/hq/pim/ and BE-2 decides the exact mount. The one constant: HQ rewires it here.
+     (H.call prepends the staff API origin, so this is the part after it.) */
+  var BASE = "pim/";
+  /* Routes. {id} is replaced by the record's id. The lines marked CONTRACT: are still guesses; the rest are per contract S. */
   var ROUTES = {
-    categories: "pim/categories/",
-    category: "pim/categories/{id}/",
-    families: "pim/families/",
-    family: "pim/families/{id}/",
-    familyStatus: "pim/families/{id}/status/",
-    familyNewVariant: "pim/families/{id}/new-variant/",
-    variants: "pim/variants/",
-    variant: "pim/variants/{id}/",
-    variantStatus: "pim/variants/{id}/status/",
-    variantDuplicate: "pim/variants/{id}/duplicate/",
-    bulkAssign: "pim/bulk-assign/",
-    /* the shared libraries a picker searches (rows with ids); PIM-B edits them */
-    ingredients: "pim/ingredients/",
-    topics: "pim/topics/",
-    research: "pim/research/",
-    faqs: "pim/faqs/",
-    distributor: "pim/distributor-items/",
-    marketing: "pim/marketing-resources/",
-    certifications: "pim/certifications/",
-    media: "pim/media/"
+    categories: BASE + "categories/",
+    category: BASE + "categories/{id}/",
+    families: BASE + "families/",
+    family: BASE + "families/{id}/",
+    familyStatus: BASE + "families/{id}/status/",
+    familyNewVariant: BASE + "families/{id}/new-variant/",
+    variants: BASE + "variants/",
+    variant: BASE + "variants/{id}/",
+    variantStatus: BASE + "variants/{id}/status/",
+    variantDuplicate: BASE + "variants/{id}/duplicate/",
+    /* per contract S: GET the member detail shape of the current draft (PIM-C builds the page) */
+    variantPreview: BASE + "variants/{id}/preview/",
+    bulkAssign: BASE + "bulk-assign/",
+    /* the shared libraries (per contract S); a list answers rows with ids, {id} reads, POST creates, PATCH saves, {id}/status/ moves the status */
+    ingredients: BASE + "ingredients/",
+    topics: BASE + "topics/",
+    research: BASE + "research/",
+    faqs: BASE + "faqs/",
+    distributor: BASE + "distributor-items/",
+    marketing: BASE + "marketing-resources/",
+    certifications: BASE + "certifications/",
+    media: BASE + "media/",
+    /* per contract S: the product-topic relationship. CONTRACT: filtered by ?family=<id> or ?variant=<id>; created with {family_id|variant_id, topic}. */
+    productTopics: BASE + "product-topics/",
+    /* CONTRACT: the product-research link (not named in contract S): the same pattern as product-topics, created with {family_id|variant_id, research}. */
+    productResearch: BASE + "product-research/"
   };
   /* The picker kinds a relationship field may name. "variants", "families" and "categories" read the product lists. */
   var LIBRARIES = ["ingredients", "topics", "research", "faqs", "distributor", "marketing", "certifications", "media", "variants", "families", "categories"];
 
-  /* CONTRACT: the five editorial statuses, and what each may go to. The backend decides; this only draws the buttons. */
+  /* per contract S: the five editorial statuses, and what each may go to. The backend decides; this only draws the buttons. */
   var STATUS = ["draft", "pending_review", "approved", "published", "archived"];
   var STATUS_WORDS = { draft: "Draft", pending_review: "Pending review", approved: "Approved", published: "Published", archived: "Archived" };
   var STATUS_CHIP = { draft: "chip-neutral", pending_review: "chip-warn", approved: "chip-info", published: "chip-ok", archived: "chip-neutral" };
   var NEXT = { draft: ["pending_review"], pending_review: ["approved", "draft"], approved: ["published", "draft"], published: ["archived", "draft"], archived: ["draft"] };
-  /* CONTRACT: the explicit "hidden" marker in a variant's overrides map. */
+  /* per contract S: the explicit "hidden" marker in a variant's overrides map; reset to inherited = PATCH overrides {key: null}. */
   var HIDDEN = { "$hidden": true };
   /* The fixed icon tokens of the member contract. */
   var ICONS = ["leaf", "sparkle", "cup", "heart", "info", "shield", "drop", "kidney", "pulse", "gut", "microscope", "chat", "board", "image", "shield-check"];
 
+  /* The URL of one record of a collection route: <collection>/<id>/ (and an optional action after it). */
+  function item(name, id, action) { return ROUTES[name] + encodeURIComponent(String(id == null ? "" : id)) + "/" + (action ? action + "/" : ""); }
   function route(name, id) { return ROUTES[name].replace("{id}", encodeURIComponent(String(id == null ? "" : id))); }
   function query(params) {
     var out = [];
@@ -86,13 +97,29 @@
     return loading.then(fake);
   }
 
+  /* Per contract S, relationships are WRITTEN as plain ids and READ expanded as [{id, label}]. The one place that turns a value
+     from a control (a picker's {id, label}, a media pick's {id, name}) into the id it is saved as. It walks any body, so repeatable
+     rows (topic_links.topic, gallery.image) and the overrides map are covered; the hidden marker has no id and is left alone. */
+  function isRef(v) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+    var keys = Object.keys(v);
+    return keys.indexOf("id") >= 0 && keys.every(function (k) { return k === "id" || k === "label" || k === "name"; });
+  }
+  function toWire(v) {
+    if (isRef(v)) return String(v.id);
+    if (Array.isArray(v)) return v.map(toWire);
+    if (v && typeof v === "object") { var out = {}; Object.keys(v).forEach(function (k) { out[k] = toWire(v[k]); }); return out; }
+    return v;
+  }
+
   function send(method, path, body) {
+    var wire = body === undefined ? body : toWire(body);
     return ready().then(function (useFake) {
-      return useFake ? window.NOPimFake.call(method, path, body) : H.call(method, path, body);
+      return useFake ? window.NOPimFake.call(method, path, wire) : H.call(method, path, wire);
     });
   }
 
-  /* CONTRACT: lists answer {rows: [...], next: cursor|null}. */
+  /* per contract S: lists answer {rows: [...], next: cursor|null}; query q, status, category, family, cursor. */
   function list(name, params) {
     return send("GET", route(name) + query(params)).then(function (res) {
       if (res.ok) res.data = { rows: Array.isArray(res.data.rows) ? res.data.rows : [], next: res.data.next || null };
@@ -113,7 +140,7 @@
   }
 
   /* What a variant's inheritable field would be if its override were removed.
-     CONTRACT: the variant answer has `overrides` (the map) and `fields` {key: {value, source}}. `inherited` {key: value}
+     Per contract S: the variant answer has `overrides` (the map) and `fields` {key: {value, source}}. `inherited` {key: value}
      (the family's own value for every inheritable key) is read when present; otherwise the family's value is the
      value of a field whose source is "family". */
   function inheritedOf(variant, key) {
@@ -128,23 +155,37 @@
 
   pim.api = {
     ROUTES: ROUTES, STATUS: STATUS, STATUS_WORDS: STATUS_WORDS, STATUS_CHIP: STATUS_CHIP, NEXT: NEXT, HIDDEN: HIDDEN, ICONS: ICONS, LIBRARIES: LIBRARIES,
-    route: route, query: query, isHidden: isHidden, inheritedOf: inheritedOf, ready: ready, usingFake: fake,
+    BASE: BASE, route: route, item: item, toWire: toWire, query: query, isHidden: isHidden, inheritedOf: inheritedOf, ready: ready, usingFake: fake,
 
     list: list,
     search: search,
+    /* Any collection route by its ROUTES name (the libraries, product-topics, product-research). */
+    rec: {
+      get: function (name, id) { return send("GET", item(name, id)); },
+      create: function (name, body) { return send("POST", ROUTES[name], body); },
+      save: function (name, id, body) { return send("PATCH", item(name, id), body); },
+      /* per contract S: POST {status} to {id}/status/ -> the record */
+      setStatus: function (name, id, to) { return send("POST", item(name, id, "status"), { status: to }); },
+      /* CONTRACT: a file upload to the media library: multipart {file, alt}; the answer is the media record. */
+      upload: function (form) {
+        return ready().then(function (useFake) { return useFake ? window.NOPimFake.call("UPLOAD", ROUTES.media, form) : H.upload(ROUTES.media, form); });
+      }
+    },
     /* kind: "category" | "family" | "variant" */
     get: function (kind, id) { return send("GET", route(kind, id)); },
     create: function (kind, body) { return send("POST", route(PLURAL[kind]), body); },
     save: function (kind, id, body) { return send("PATCH", route(kind, id), body); },
-    /* CONTRACT: POST {status: "<to>"}; the answer is the record. */
+    /* per contract S: POST {status: "<to>"} to {id}/status/; the answer is the record. */
     setStatus: function (kind, id, to) { return send("POST", route(kind + "Status", id), { status: to }); },
-    /* CONTRACT: a copy of a variant as a new draft with a new slug; the answer is the new variant. */
+    /* CONTRACT: a copy of a variant as a new draft with a new slug; the answer is the new variant (route is per contract S, the body is empty). */
     duplicateVariant: function (id) { return send("POST", route("variantDuplicate", id), {}); },
-    /* CONTRACT: a new draft variant under a family that inherits every field; body {name, slug, variant_label, packaging, sku}. */
+    /* per contract S: a new draft variant under a family; body {name, slug, variant_label, packaging, sku}. sku must be an unlinked existing catalog code: the API's refusal is shown. */
     newVariantFromFamily: function (familyId, body) { return send("POST", route("familyNewVariant", familyId), body || {}); },
-    /* CONTRACT: add shared items to many records at once: {target: "family"|"variant", ids: [..], field: "<key>", add: [ids]}. */
+    /* CONTRACT: add shared items to many records at once: {target: "family"|"variant", ids: [..], field: "<key>", add: [ids]}.
+       Contract S writes `add: bool`; the item list is kept until BE-2 says where the items go. topic_ids / research_ids create draft
+       product-topic / product-research links (reviewed text still to be written on each). */
     bulkAssign: function (target, ids, field, add) { return send("POST", route("bulkAssign"), { target: target, ids: ids, field: field, add: add }); },
-    /* CONTRACT: who is signed in (the one call every HQ page makes first). */
+    /* per contract S: who is signed in (the one call every HQ page makes first). */
     me: function () { return send("GET", "me/"); }
   };
 

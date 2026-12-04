@@ -107,3 +107,21 @@ body.dash-app a.pim-sublink[aria-current="page"] { color: var(--text); border-bo
 @media (max-width: 379.98px) {
   body.pim-page .topbar .top-search, body.pim-page .topbar .top-bell { display: none; }
 }
+
+/* PIM-B: libraries, product links, media */
+.fin-tabs.pim-subnav.pim-subnav2 { margin-top: 0; flex-wrap: wrap; overflow-x: visible; }
+.pim-subnav2 .pim-sublink { font-size: .9em; }
+.pim-move { display: flex; gap: 6px; }
+.pim-scope { border-left: 4px solid var(--gold); }
+.pim-scope-note { margin: 4px 0 12px; font-weight: 600; }
+.pim-link { list-style: none; border: 1px solid var(--card-line); border-radius: 12px; padding: 12px; margin: 0 0 12px; }
+.pim-link-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.pim-link-head strong { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.pim-link-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pim-link-body { margin-top: 12px; }
+.pim-link-h { font-size: 1rem; margin: 12px 0 6px; }
+.pim-link-foot { margin-top: 12px; }
+.pim-link-add { display: grid; gap: 8px; max-width: 560px; margin-bottom: 12px; }
+.pim-link-list { padding: 0; margin: 0; }
+.pim-study { background: var(--tile); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.pim-study .dash-copy, .pim-link-fields { overflow-wrap: anywhere; }

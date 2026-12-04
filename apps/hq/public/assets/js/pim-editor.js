@@ -157,6 +157,8 @@
         if (scope === "variant" && f.inherit) {
           if (s.mode === "overridden") ov[f.key] = s.control.get();
           else if (s.mode === "hidden") ov[f.key] = kit.clone(api.HIDDEN);
+          /* per contract S: reset to inherited is a null for a key the variant had; a key it never had is simply not sent */
+          else if (rec.overrides && Object.prototype.hasOwnProperty.call(rec.overrides, f.key)) ov[f.key] = null;
         } else {
           var v = s.control.get();
           body[f.key] = f.type === "relationOne" ? (v ? v.id : "") : (typeof v === "string" ? v.trim() : v);
@@ -271,7 +273,9 @@
 
   /* ---- bulk assignment ---- */
   var BULK_FIELDS = [["ingredient_ids", "Ingredients", "ingredients"], ["faq_ids", "FAQs", "faqs"], ["marketing_resource_ids", "Marketing resources", "marketing"],
-    ["certification_ids", "Certifications", "certifications"], ["distributor_item_ids", "Distributor items", "distributor"], ["related_ids", "Related products", "variants"]];
+    ["certification_ids", "Certifications", "certifications"], ["distributor_item_ids", "Distributor items", "distributor"], ["related_ids", "Related products", "variants"],
+    /* PIM-B (spec 25): shared health topics and research references. These create a draft product-topic / product-research link on each record. */
+    ["topic_ids", "Health topics (draft links)", "topics"], ["research_ids", "Research references (draft links)", "research"]];
   function bulkDialog(o) {
     var errAll = el("p", "field-err"), pickerCtl = null, fieldKey = BULK_FIELDS[0][0], holder = el("div", ""), sel;
     errAll.hidden = true; errAll.setAttribute("role", "alert");

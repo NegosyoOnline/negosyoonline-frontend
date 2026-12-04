@@ -14,7 +14,7 @@
 
   function textual(f, cfg) {
     var multi = f.type === "textarea", n = el(multi ? "textarea" : "input", multi ? "textarea" : "input");
-    if (!multi) n.setAttribute("type", f.type === "number" ? "number" : f.type === "url" ? "url" : "text");
+    if (!multi) n.setAttribute("type", f.type === "number" ? "number" : f.type === "url" ? "url" : f.type === "date" ? "date" : "text");
     if (f.type === "number") n.setAttribute("inputmode", "numeric");
     if (f.type === "url") { n.setAttribute("inputmode", "url"); n.setAttribute("placeholder", "Paste the full address"); }
     n.setAttribute("autocomplete", "off"); n.setAttribute("spellcheck", f.type === "text" || multi ? "true" : "false");

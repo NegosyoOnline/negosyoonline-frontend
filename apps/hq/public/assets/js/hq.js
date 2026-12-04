@@ -8,6 +8,12 @@
      field errors ("" and {} when there are none or the call succeeded); a page shows them only for the
      codes it names. status 0 means no answer could be read: the server was not reached, or the staff
      routes are off and the hq host answered a page this origin may not read. */
+  /* The refusal's field errors: {fields: {name: "..."}}, or the single {field, message} the PIM staff routes answer (contract S). */
+  function fieldsOf(e) {
+    if (e && e.fields && typeof e.fields === "object") return e.fields;
+    if (e && typeof e.field === "string" && e.field && typeof e.message === "string") { var o = {}; o[e.field] = e.message; return o; }
+    return {};
+  }
   function call(method, path, body) {
     var opts = { method: method, credentials: "include" };
     if (body) { opts.headers = { "Content-Type": "application/json" }; opts.body = JSON.stringify(body); }
@@ -18,7 +24,7 @@
           var e = data && data.error;
           return { ok: r.ok, status: r.status, code: e && typeof e.code === "string" ? e.code : "",
             message: e && typeof e.message === "string" ? e.message : "",
-            fields: e && e.fields && typeof e.fields === "object" ? e.fields : {}, data: r.ok ? data || {} : {} };
+            fields: fieldsOf(e), data: r.ok ? data || {} : {} };
         });
       })
       .catch(function () { return { ok: false, status: 0, code: "", message: "", fields: {}, data: {} }; });
@@ -33,7 +39,7 @@
           var e = data && data.error;
           return { ok: r.ok, status: r.status, code: e && typeof e.code === "string" ? e.code : "",
             message: e && typeof e.message === "string" ? e.message : "",
-            fields: e && e.fields && typeof e.fields === "object" ? e.fields : {}, data: r.ok ? data || {} : {} };
+            fields: fieldsOf(e), data: r.ok ? data || {} : {} };
         });
       })
       .catch(function () { return { ok: false, status: 0, code: "", message: "", fields: {}, data: {} }; });

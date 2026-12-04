@@ -18,6 +18,9 @@
 
   function meta(who) { return { created_at: NOW, created_by: who || "sample.staff", updated_at: NOW, updated_by: who || "sample.staff", reviewed_at: null, reviewed_by: "", published_at: null, published_by: "" }; }
   function lib(prefix, rows) { return rows.map(function (r, i) { return Object.assign({ id: prefix + "_" + (i + 1) }, r); }); }
+  function libRows(prefix, rows) {
+    return rows.map(function (r, i) { return Object.assign({ id: prefix + "_" + (i + 1), status: i === 0 ? "published" : "draft", sort_order: i + 1, meta: meta(), is_sample: true }, r); });
+  }
   var INHERITABLE = ["tagline", "short_description", "videos", "overview", "highlights", "supporting_image", "featured_video", "quick_facts", "health_intro", "benefits",
     "topic_links", "ingredient_ids", "full_list", "nutrition_serving", "nutrition_servings", "nutrition_rows", "dietary", "usage_steps", "usage_recommended", "usage_storage",
     "precautions", "quality", "certification_ids", "research_summary", "research_links", "faq_ids", "distributor_item_ids", "marketing_resource_ids", "customer_questions",
@@ -30,14 +33,37 @@
         { name: "Nutrition drinks" + SAMPLE, slug: "nutrition-drinks", icon: "cup", banner: null, description: "DEV SAMPLE placeholder text. Not a product claim.", order: 1 },
         { name: "Daily supplements" + SAMPLE, slug: "daily-supplements", icon: "leaf", banner: null, description: "DEV SAMPLE placeholder text. Not a product claim.", order: 2 }
       ]),
-      ingredients: lib("ing", [{ name: "Barley grass powder" + SAMPLE, sub: "Ingredient" }, { name: "Stevia leaf extract" + SAMPLE, sub: "Ingredient" }, { name: "Sample botanical blend" + SAMPLE, sub: "Ingredient" }]),
-      topics: lib("top", [{ name: "Everyday nutrition" + SAMPLE, sub: "Topic" }, { name: "Digestive wellness" + SAMPLE, sub: "Topic" }, { name: "Healthy lifestyle" + SAMPLE, sub: "Topic" }]),
-      research: lib("res", [{ title: "Sample study on a plant ingredient" + SAMPLE, sub: "Study, 2020" }, { title: "Sample review of dietary fibre" + SAMPLE, sub: "Review, 2018" }]),
-      faqs: lib("faq", [{ question: "How do I prepare a sachet?" + SAMPLE, sub: "FAQ" }, { question: "Where should I store it?" + SAMPLE, sub: "FAQ" }]),
-      distributor: lib("dis", [{ title: "Sample customer Q&A" + SAMPLE, kind: "qa" }, { title: "Sample presentation guide" + SAMPLE, kind: "guide" }, { title: "Sample claims guideline" + SAMPLE, kind: "claims" }]),
-      marketing: lib("mkt", [{ title: "Sample product flyer" + SAMPLE, sub: "PDF" }, { title: "Sample social post set" + SAMPLE, sub: "Images" }]),
-      certifications: lib("crt", [{ name: "Sample certification" + SAMPLE, sub: "Certification" }]),
-      media: lib("med", [{ name: "Sample canister photo" + SAMPLE, sub: "Image" }, { name: "Sample box photo" + SAMPLE, sub: "Image" }, { name: "Sample category banner" + SAMPLE, sub: "Image" }, { name: "Sample leaf icon photo" + SAMPLE, sub: "Image" }]),
+      ingredients: libRows("ing", [
+        { name: "Barley grass powder" + SAMPLE, slug: "barley-grass-powder", sub: "Ingredient", short_description: "DEV SAMPLE ingredient description.", role: "DEV SAMPLE role" },
+        { name: "Stevia leaf extract" + SAMPLE, slug: "stevia-leaf-extract", sub: "Ingredient", short_description: "DEV SAMPLE ingredient description.", role: "DEV SAMPLE role" },
+        { name: "Sample botanical blend" + SAMPLE, slug: "sample-botanical-blend", sub: "Ingredient", short_description: "DEV SAMPLE ingredient description.", role: "" }]),
+      topics: libRows("top", [
+        { name: "Everyday nutrition" + SAMPLE, slug: "everyday-nutrition", sub: "Topic", group: "energy", icon: "leaf", short_description: "DEV SAMPLE topic description." },
+        { name: "Digestive wellness" + SAMPLE, slug: "digestive-wellness", sub: "Topic", group: "gut", icon: "gut", short_description: "DEV SAMPLE topic description." },
+        { name: "Healthy lifestyle" + SAMPLE, slug: "healthy-lifestyle", sub: "Topic", group: "", icon: "heart", short_description: "DEV SAMPLE topic description." }]),
+      research: libRows("res", [
+        { title: "Sample study on a plant ingredient" + SAMPLE, sub: "Study, 2020", authors: "DEV SAMPLE authors", published_on: "2020-01-01", journal: "DEV SAMPLE Journal", study_type: "laboratory", evidence_scope: "ingredient",
+          doi: "10.0000/dev-sample-1", subject: "DEV SAMPLE subject", summary: "DEV SAMPLE plain-language summary. Not a real study.", findings: "DEV SAMPLE findings.", limitations: "DEV SAMPLE limitations." },
+        { title: "Sample review of dietary fibre" + SAMPLE, sub: "Review, 2018", authors: "DEV SAMPLE authors", published_on: "2018-01-01", journal: "DEV SAMPLE Journal", study_type: "narrative_review", evidence_scope: "general",
+          doi: "10.0000/dev-sample-2", subject: "DEV SAMPLE subject", summary: "DEV SAMPLE plain-language summary. Not a real study.", findings: "", limitations: "" }]),
+      faqs: libRows("faq", [
+        { question: "How do I prepare a sachet?" + SAMPLE, sub: "FAQ", category: "usage", answer: [{ type: "p", text: "DEV SAMPLE answer." }] },
+        { question: "Where should I store it?" + SAMPLE, sub: "FAQ", category: "general", answer: [{ type: "p", text: "DEV SAMPLE answer." }] }]),
+      distributor: libRows("dis", [
+        { title: "Sample customer Q&A" + SAMPLE, kind: "qa", question: "DEV SAMPLE question?", response: "DEV SAMPLE approved response.", explanation: "", source: "", internal_notes: "DEV SAMPLE internal note." },
+        { title: "Sample presentation guide" + SAMPLE, kind: "guide", sections: [{ title: "DEV SAMPLE section", blocks: [{ type: "p", text: "DEV SAMPLE text." }], enabled: true }] },
+        { title: "Sample claims guideline" + SAMPLE, kind: "claims", approved: [{ text: "DEV SAMPLE approved statement.", enabled: true }], recommended: [], needs_context: [], avoid: [{ text: "DEV SAMPLE statement to avoid.", enabled: true }], disclaimers: [] }]),
+      marketing: libRows("mkt", [
+        { title: "Sample product flyer" + SAMPLE, sub: "PDF", type: "pdf", description: "DEV SAMPLE description.", copy_text: "" },
+        { title: "Sample social post set" + SAMPLE, sub: "Images", type: "social", description: "DEV SAMPLE description.", copy_text: "DEV SAMPLE caption." }]),
+      certifications: libRows("crt", [
+        { name: "Sample certification" + SAMPLE, sub: "Certification", issuer: "DEV SAMPLE issuer", certificate_number: "DEV-000", applies_to: "facility", applies_note: "DEV SAMPLE facility", issued_on: "2025-01-01", expires_on: "2027-01-01" },
+        { name: "Sample product certificate" + SAMPLE, sub: "Certification", issuer: "DEV SAMPLE issuer", certificate_number: "DEV-001", applies_to: "product", applies_note: "", issued_on: "", expires_on: "" }]),
+      media: lib("med", [
+        { name: "Sample canister photo" + SAMPLE, sub: "Image", kind: "image", alt: "DEV SAMPLE canister", size: 245760 }, { name: "Sample box photo" + SAMPLE, sub: "Image", kind: "image", alt: "", size: 184320 },
+        { name: "Sample category banner" + SAMPLE, sub: "Image", kind: "image", alt: "DEV SAMPLE banner", size: 512000 }, { name: "Sample leaf icon photo" + SAMPLE, sub: "Image", kind: "image", alt: "DEV SAMPLE leaf", size: 61440 },
+        { name: "Sample flyer file" + SAMPLE, sub: "Document", kind: "document", alt: "", size: 1310720 }]),
+      productTopics: [], productResearch: [],
       families: [], variants: []
     };
     var barley = Object.assign({ id: "fam_1", name: "Barley with stevia" + SAMPLE, slug: "barley-with-stevia", category_id: "cat_1", status: "published", meta: meta() }, {
@@ -60,6 +86,12 @@
       variant("var_3", "fam_1", "Barley with stevia, 200 g canister" + SAMPLE, "barley-stevia-200g", "200 g canister", "Canister, 200 g", "", "SMP-200", "draft", false, 3),
       variant("var_4", "fam_2", "Sample herbal capsule, 60 capsules" + SAMPLE, "sample-herbal-60", "60 capsules", "Bottle of 60", "60", "SMP-060", "draft", false, 4)
     ];
+    db.productTopics = [Object.assign({ id: "pt_1", family_id: "fam_1", topic: ref("top_1"), relevance: "DEV SAMPLE product-specific relevance. Not reviewed.", ingredient_ids: [ref("ing_1")],
+      nutrients: [{ name: "Sample nutrient", note: "DEV SAMPLE note", enabled: true }], reference_ids: [ref("res_1")], evidence_scope: "ingredient", limitations: "DEV SAMPLE limitation: ingredient research only.",
+      approved_responses: [{ question: "DEV SAMPLE question?", response: "DEV SAMPLE approved response.", enabled: true }], claims_to_avoid: [{ text: "DEV SAMPLE claim to avoid.", enabled: true }],
+      precautions: [{ text: "DEV SAMPLE precaution.", enabled: true }], featured: true, sort_order: 1, status: "draft", meta: meta() })];
+    db.productResearch = [{ id: "pr_1", family_id: "fam_1", research: ref("res_1"), interpretation: "DEV SAMPLE interpretation for this product. Not reviewed.", evidence_scope: "ingredient", limitations: "DEV SAMPLE limitation.",
+      featured: false, sort_order: 1, status: "draft", meta: meta() }];
     db.variants[1].overrides = { nutrition_serving: "1 sachet (3 g), 30-pack label", usage_storage: { "$hidden": true } };
     db.variants[2].overrides = { nutrition_rows: [{ label: "Sample canister nutrient", amount: "1", unit: "g", dv: "", enabled: true }] };
   }
@@ -125,17 +157,150 @@
   }
   function stamp(rec) { rec.meta.updated_at = NOW; rec.meta.updated_by = "sample.staff"; }
 
+  /* ---- relationships: written as ids, read as {id, label} (contract S) ---- */
+  var LIBKEYS = ["ingredients", "topics", "research", "faqs", "distributor", "marketing", "certifications", "media", "families", "variants", "categories"];
+  function labelOf(rid) {
+    var out = String(rid);
+    LIBKEYS.forEach(function (k) { (db[k] || []).forEach(function (x) { if (x.id === rid) out = x.name || x.title || x.question || rid; }); });
+    return out;
+  }
+  function ref(rid) { if (!db) build(); return { id: rid, label: labelOf(rid) }; }
+  /* a value of one field as it is stored: ids become {id, label}; nested is true inside a repeatable row or the overrides map */
+  function expandField(f, v, nested) {
+    if (!f || v === null || v === undefined) return v === undefined ? v : null;
+    if (f.type === "relation" && Array.isArray(v)) return v.map(function (x) { return typeof x === "string" ? ref(x) : x; });
+    if (f.type === "relationOne") return typeof v === "string" ? (v && nested ? ref(v) : (nested ? null : v)) : v;
+    if (f.type === "media") return typeof v === "string" ? { id: v, name: labelOf(v) } : v;
+    if (f.type === "repeat" && Array.isArray(v)) return v.map(function (row) {
+      var out = {}; Object.keys(row).forEach(function (k) { var sub = (f.item || []).filter(function (i) { return i.key === k; })[0]; out[k] = expandField(sub, row[k], true); });
+      return out;
+    });
+    return v;
+  }
+  function expandBody(defs, body) {
+    var by = {}; defs.forEach(function (d) { by[d.key] = d; });
+    var out = {}; Object.keys(body).forEach(function (k) { out[k] = expandField(by[k], clone(body[k]), true); });
+    return out;
+  }
+
+  /* ---- the libraries, the product links and the media library ---- */
+  var LIBSEG = { ingredients: "ingredients", topics: "topics", research: "research", faqs: "faqs", "distributor-items": "distributor", "marketing-resources": "marketing",
+    certifications: "certifications", media: "media", "product-topics": "productTopics", "product-research": "productResearch" };
+  var PREFIX = { ingredients: "ing", topics: "top", research: "res", faqs: "faq", distributor: "dis", marketing: "mkt", certifications: "crt", media: "med", productTopics: "pt", productResearch: "pr" };
+  function defsOf(kind) {
+    if (pim().libs.LINKS[kind]) return pim().libs.LINKS[kind].fields.concat([{ key: pim().libs.LINKS[kind].ref, type: "relationOne", nested: true }]);
+    if (kind === "media") return [];
+    return pim().libs.BY_KEY[kind].fields;
+  }
+  function pim() { return window.NOPim; }
+  function blank(v) { return v === null || v === undefined || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && !v.length); }
+  function checkLib(kind, merged, selfId) {
+    var fields = {}, defs = defsOf(kind), have = {};
+    if (kind === "media") return null;
+    defs.forEach(function (f) {
+      var v = merged[f.key];
+      if (f.required && blank(v)) fields[f.key] = "Required.";
+      if (f.type === "url" && v && !/^https:\/\/[^\s/?#]+[^\s]*$/i.test(String(v))) fields[f.key] = "The address must be a secure (https) address.";
+      if (f.type === "slug" && v) {
+        if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(v))) fields[f.key] = "Use lower case letters, numbers and hyphens.";
+        else if (db[kind].some(function (x) { return x.slug === v && x.id !== selfId; })) fields[f.key] = "That slug is already used.";
+      }
+    });
+    if (kind === "distributor") {
+      ["question", "response"].forEach(function (k) { if (merged.kind !== "qa") delete fields[k]; });
+    }
+    have = Object.keys(fields);
+    return have.length ? fields : null;
+  }
+  function libCall(kind, method, rid, act, q, body) {
+    var list = db[kind], links = kind === "productTopics" || kind === "productResearch";
+    function out(x) { var c = clone(x); if (links) { var f = famOf(x.family_id) || find(db.variants, x.variant_id) || {}; c.product_name = f.name; } return c; }
+    if (!rid) {
+      if (method === "UPLOAD") {
+        var file = body.get("file"), type = (file && file.type) || "", kindOf = /^image\//.test(type) ? "image" : /^video\//.test(type) ? "video" : "document";
+        var m = { id: id("med"), name: String(body.get("name") || (file && file.name) || "File"), alt: String(body.get("alt") || ""), kind: kindOf, size: (file && file.size) || 0, sub: kindOf, meta: meta() };
+        list.push(m); return reply(201, clone(m));
+      }
+      if (method === "GET") {
+        var rows = list.filter(function (x) {
+          var lab = label(x);
+          if (q.q && lab.indexOf(q.q.toLowerCase()) < 0 && String(x.slug || "").indexOf(q.q.toLowerCase()) < 0) return false;
+          if (q.status && x.status !== q.status) return false;
+          if (q.kind && x.kind !== q.kind) return false;
+          if (q.type && x.type !== q.type) return false;
+          if (q.category && x.category !== q.category) return false;
+          if (q.scope && x.evidence_scope !== q.scope) return false;
+          if (q.study_type && x.study_type !== q.study_type) return false;
+          if (q.family && x.family_id !== q.family) return false;
+          if (q.variant && x.variant_id !== q.variant) return false;
+          if (q.research && !(x.research && x.research.id === q.research)) return false;
+          return true;
+        });
+        rows.sort(function (a, b) { return (a.sort_order == null ? 1e9 : a.sort_order) - (b.sort_order == null ? 1e9 : b.sort_order); });
+        return reply(200, { rows: rows.map(out), next: null });
+      }
+      if (method === "POST") {
+        var rec;
+        if (links) {
+          var d = pim().libs.LINKS[kind], refId = body[d.ref];
+          if (!refId || !(body.family_id || body.variant_id)) return refuse(400, "validation_error", "Pick the record and the " + d.refLabel.toLowerCase() + ".", {});
+          if (list.some(function (x) { return x[d.ref] && x[d.ref].id === refId && x.family_id === body.family_id && x.variant_id === body.variant_id; })) return refuse(409, "already_linked", "That is already linked.");
+          rec = { id: id(PREFIX[kind]), status: "draft", sort_order: list.length + 1, meta: meta(), featured: false };
+          if (body.family_id) rec.family_id = body.family_id; else rec.variant_id = body.variant_id;
+          rec[d.ref] = ref(refId);
+        } else {
+          var merged = Object.assign({}, body), bad = checkLib(kind, merged, null);
+          if (bad) return refuse(400, "validation_error", "Check the highlighted fields.", bad);
+          rec = Object.assign({ id: id(PREFIX[kind]), status: "draft", sort_order: list.length + 1, meta: meta() }, expandBody(defsOf(kind), body));
+        }
+        list.push(rec); return reply(201, out(rec));
+      }
+      return refuse(405, "method_not_allowed", "Not allowed.");
+    }
+    var cur = find(list, rid);
+    if (!cur) return refuse(404, "not_found", "That record does not exist.");
+    if (!act && method === "GET") return reply(200, out(cur));
+    if (!act && method === "PATCH") {
+      var merged2 = Object.assign({}, cur, body), bad2 = links ? null : checkLib(kind, merged2, rid);
+      if (links) { var dl = pim().libs.LINKS[kind]; dl.fields.forEach(function (f) { if (f.required && blank(merged2[f.key])) { bad2 = bad2 || {}; bad2[f.key] = "Required."; } }); }
+      if (bad2) return refuse(400, "validation_error", "Check the highlighted fields.", bad2);
+      if (kind === "media" && cur.kind === "image" && body.alt !== undefined && !String(body.alt).trim()) return refuse(400, "validation_error", "Alt text is required for an image.", { alt: "Alt text is required for an image." });
+      Object.assign(cur, expandBody(defsOf(kind), body)); if (!cur.meta) cur.meta = meta(); stamp(cur);
+      return reply(200, out(cur));
+    }
+    if (act === "status" && method === "POST") {
+      var allowed = { draft: ["pending_review"], pending_review: ["approved", "draft"], approved: ["published", "draft"], published: ["archived", "draft"], archived: ["draft"] }[cur.status] || [];
+      if (allowed.indexOf(body.status) < 0) return refuse(409, "invalid_transition", "That status change is not allowed.");
+      cur.status = body.status; stamp(cur);
+      if (body.status === "approved") { cur.meta.reviewed_at = NOW; cur.meta.reviewed_by = "sample.staff"; }
+      if (body.status === "published") { cur.meta.published_at = NOW; cur.meta.published_by = "sample.staff"; }
+      return reply(200, out(cur));
+    }
+    return refuse(404, "not_found", "No such route.");
+  }
+
   function call(method, path, body) {
     if (!db) build();
     var u = parse(path), parts = u.parts, q = u.q;
     if (parts[0] === "me") return reply(200, { email: "sample.staff@example.com", expires_at: "2026-12-04T23:00:00+08:00" });
     if (parts[0] !== "pim") return refuse(404, "not_found", "No such route.");
     var seg = parts[1], rid = parts[2], act = parts[3];
-    body = body || {};
+    body = method === "UPLOAD" ? body : (body || {});
+    if (LIBSEG[seg]) return libCall(LIBSEG[seg], method, rid, act, q, body);
     var libs = { categories: "categories", families: "families", variants: "variants", ingredients: "ingredients", topics: "topics", research: "research", faqs: "faqs",
       "distributor-items": "distributor", "marketing-resources": "marketing", certifications: "certifications", media: "media" };
     if (seg === "bulk-assign") {
-      var tl = db[body.target === "family" ? "families" : "variants"], add = body.add || [];
+      var tl = db[body.target === "family" ? "families" : "variants"], add = (Array.isArray(body.add) ? body.add : []).map(function (a) { return typeof a === "string" ? ref(a) : a; });
+      if (body.field === "topic_ids" || body.field === "research_ids") {
+        var lk = body.field === "topic_ids" ? "productTopics" : "productResearch", rk = body.field === "topic_ids" ? "topic" : "research", idKey = body.target === "family" ? "family_id" : "variant_id";
+        (body.ids || []).forEach(function (pid) {
+          add.forEach(function (a) {
+            if (db[lk].some(function (x) { return x[idKey] === pid && x[rk] && x[rk].id === a.id; })) return;
+            var rec0 = { id: id(PREFIX[lk]), status: "draft", sort_order: db[lk].length + 1, featured: false, meta: meta() }; rec0[idKey] = pid; rec0[rk] = a; db[lk].push(rec0);
+          });
+        });
+        return reply(200, { updated: (body.ids || []).length });
+      }
       (body.ids || []).forEach(function (rid2) {
         var rec = find(tl, rid2); if (!rec) return;
         var tgt = body.target === "variant" ? (rec.overrides = rec.overrides || {}) : rec;
@@ -182,7 +347,19 @@
       if (method === "PATCH") {
         var bad2 = validate(single, body, rid);
         if (bad2) return refuse(422, "validation_error", "Check the highlighted fields.", bad2);
-        Object.keys(body).forEach(function (k) { if (k !== "id" && k !== "meta" && k !== "status" && k !== "fields" && k !== "inherited") cur2[k] = clone(body[k]); });
+        Object.keys(body).forEach(function (k) {
+          if (k === "id" || k === "meta" || k === "status" || k === "fields" || k === "inherited") return;
+          var def = window.NOPim.fields.BY_KEY[k];
+          if (k === "overrides" && single === "variant") {
+            cur2.overrides = cur2.overrides || {};
+            Object.keys(body.overrides || {}).forEach(function (ok) {
+              var v = body.overrides[ok];
+              if (v === null) delete cur2.overrides[ok];
+              else if (v && v["$hidden"] === true) cur2.overrides[ok] = clone(v);
+              else cur2.overrides[ok] = expandField(window.NOPim.fields.BY_KEY[ok], clone(v), false);
+            });
+          } else cur2[k] = expandField(def, clone(body[k]), false);
+        });
         if (!cur2.meta) cur2.meta = meta();
         stamp(cur2);
         return reply(200, out(cur2));
@@ -190,7 +367,7 @@
     }
     if (act === "status" && method === "POST") {
       var allowed = { draft: ["pending_review"], pending_review: ["approved", "draft"], approved: ["published", "draft"], published: ["archived", "draft"], archived: ["draft"] }[cur2.status] || [];
-      if (allowed.indexOf(body.status) < 0) return refuse(409, "bad_transition", "That status change is not allowed.");
+      if (allowed.indexOf(body.status) < 0) return refuse(409, "invalid_transition", "That status change is not allowed.");
       cur2.status = body.status; stamp(cur2);
       if (body.status === "approved") { cur2.meta.reviewed_at = NOW; cur2.meta.reviewed_by = "sample.staff"; }
       if (body.status === "published") { cur2.meta.published_at = NOW; cur2.meta.published_by = "sample.staff"; }

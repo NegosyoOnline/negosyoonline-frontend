@@ -70,6 +70,8 @@ html[data-theme="dark"] .pic-stage-empty { background: linear-gradient(160deg, #
 a.pic-order:hover { background: var(--pic-green-dk); }
 button.pic-order:disabled { background: #C5D0CA; color: #3A4640; cursor: not-allowed; }
 html[data-theme="dark"] button.pic-order:disabled { background: #2C3A33; color: #A9B8B0; }
+.pic-page .pic-order-hint { margin: 4px 0 0; text-align: center; color: var(--pic-muted); font-size: 13px; }
+.pic-page .pic-order-hint a { color: inherit; text-decoration: underline; }
 .pic-page .pic-order-note { margin: 8px 0 0; text-align: center; color: var(--pic-muted); font-size: 13.5px; }
 
 /* Product at a Glance: the green panel (the Membership Benefits card's colours) with a white rows panel, as in Reference 3 */
@@ -107,6 +109,8 @@ html[data-theme="dark"] button.pic-order:disabled { background: #2C3A33; color: 
 .pic-about { display: grid; gap: 14px; }
 .pic-about-img img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; }
 .pic-about-tx h2 { margin-bottom: 8px; }
+.pic-about-video { min-width: 0; }
+.pic-about-video .pic-video { max-width: none; }
 .pic-note { padding: 10px 12px; border-radius: 8px; background: var(--pic-chip); border: 1px solid var(--pic-line); color: var(--pic-muted); font-size: 14px; }
 
 /* Health & Wellness Benefits: soft green section, white topic cards */
@@ -266,7 +270,7 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
   .pic-h-head { grid-area: head; } .pic-h-gallery { grid-area: gallery; } .pic-h-rest { grid-area: rest; } .pic-h-glance { grid-area: glance; }
   .pic-h-head h1 { font-size: 32px; }
   .pic-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pic-about.has-img { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: 24px; }
+  .pic-about.has-img, .pic-about.has-video { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: 24px; }
   .pic-about-img img { aspect-ratio: 2 / 1; max-height: 220px; }
   .pic-art-list, .pic-ing-grid, .pic-cert-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -310,7 +314,7 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 .pic-transcript summary { display: flex; align-items: center; min-height: 44px; padding: 0 14px; font-weight: 700; font-size: 14.5px; color: var(--pic-title); cursor: pointer; }
 .pic-transcript-tx { padding: 0 14px 12px; max-height: 320px; overflow-y: auto; }
 .pic-transcript-tx p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
-.pic-page .pic-edu-more { margin: 20px 0 8px; font-size: 16px; }
+.pic-page .pic-edu-more { margin: 0 0 12px; }
 .pic-edu-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .pic-page .pic-card ul.pic-edu-list { padding-left: 0; }
 .pic-video-row { grid-template-columns: minmax(0, 1fr); max-width: none; }

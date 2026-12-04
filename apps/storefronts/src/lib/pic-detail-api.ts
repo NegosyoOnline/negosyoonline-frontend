@@ -11,7 +11,7 @@ type Args = { host: string; token: string };
 
 export type Img = { url: string; alt: string };
 export type TextBlock = { type: "p"; text: string } | { type: "h"; text: string } | { type: "list"; items: string[] };
-export type Order = { url: string | null; enabled: boolean; note: string };
+export type Order = { url: string | null; enabled: boolean; note: string; /** BE-4: true when the member's own Santé referral code is already in the url; a missing key counts as false. */ ref_applied?: boolean };
 export type Topic = { slug: string; name: string; icon: string; summary: string; reviewed: boolean };
 export type Ingredient = { slug: string; name: string; image: Img | null; short: string; detail: TextBlock[]; role: string; precautions: string };
 export type NutritionRow = { label: string; amount: string; unit: string; dv: string };
@@ -118,7 +118,7 @@ function video(v: unknown): Video | null {
 function order(v: unknown): Order {
   const o = rec(v);
   const url = str(o.url);
-  return { url: o.enabled === true && url ? url : null, enabled: o.enabled === true && url !== "", note: str(o.note) };
+  return { url: o.enabled === true && url ? url : null, enabled: o.enabled === true && url !== "", note: str(o.note), ref_applied: o.ref_applied === true };
 }
 function topic(v: unknown): Topic[] {
   return record(v) && str(v.slug) && str(v.name) ? [{ slug: str(v.slug), name: str(v.name), icon: str(v.icon), summary: str(v.summary), reviewed: v.reviewed === true }] : [];

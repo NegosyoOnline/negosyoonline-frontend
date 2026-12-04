@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { picDetailPage, picFilePage, picModulePage, picResearchPage, picTopicPage } from "../src/lib/pic-detail-flow.ts";
 import { SITE } from "./site.ts";
-import { embedUrl, orderVideos, videoBlock } from "../src/views/sante/pic-detail.ts";
+import { embedUrl, orderVideos, REF_SETTINGS_PATH, videoBlock } from "../src/views/sante/pic-detail.ts";
 import nextConfig from "../next.config.ts";
 import { createRequire } from "node:module";
 
@@ -443,17 +443,16 @@ test("videos: none (or none with a valid Bunny address) draws no section, no hea
 
 test("videos: a video on another host is dropped and the Bunny ones remain, never a link to another site", async () => {
   const main = await pageOf({ videos: [VID(1, { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", featured: true }), VID(2), VID(3, { url: "https://vimeo.com/123456789" })] });
-  assert.match(main, /<h2 id="pic-edu-h">Product Education Video<\/h2>/); // one left: singular, and it leads though the featured one was dropped
+  assert.match(main, /class="pic-about-video"/); // one left: it takes the About slot though the featured one was dropped
   assert.deepEqual([...main.matchAll(/class="pic-video-title">([^<]+)</g)].map((m) => m[1]), ["Sample video 2"]);
   assert.doesNotMatch(main, /youtube|vimeo|More videos/i);
 });
 
 test("videos: the featured one leads in the section, the others follow as a compact list in the API's order", async () => {
   const main = await pageOf({ videos: [VID(1), VID(2, { featured: true }), VID(3)] });
-  assert.match(main, /<h2 id="pic-edu-h">Product Education Videos<\/h2>/);
   assert.deepEqual([...main.matchAll(/class="pic-video-title">([^<]+)</g)].map((m) => m[1]), ["Sample video 2", "Sample video 1", "Sample video 3"]);
   assert.match(main, /<h3 class="pic-video-title">Sample video 2<\/h3>/);
-  assert.match(main, /<h3 class="pic-edu-more">More videos<\/h3>/);
+  assert.match(main, /<h2 id="pic-edu-h" class="pic-edu-more">More videos<\/h2>/);
   assert.equal([...main.matchAll(/pic-video pic-video-row/g)].length, 2);
   assert.equal(orderVideos([{ featured: false, n: 1 }, { featured: false, n: 2 }])?.main.n, 1); // no featured: the first
   assert.equal(orderVideos([]), null);
@@ -461,7 +460,7 @@ test("videos: the featured one leads in the section, the others follow as a comp
 
 test("videos: a single video is a singular heading; the poster is shown only from the media store; the description is escaped text", async () => {
   const main = await pageOf({ videos: [VID(1, { poster: { url: BLOB, alt: "p" }, description: "<script>x</script>" })] });
-  assert.match(main, /<h2 id="pic-edu-h">Product Education Video<\/h2>/);
+  assert.match(main, /class="pic-about-video"/);
   assert.doesNotMatch(main, /More videos/);
   assert.match(main, /<img class="pic-video-poster" src="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/a\.png"/);
   assert.match(main, /&lt;script&gt;x&lt;\/script&gt;/);
@@ -568,4 +567,44 @@ test("the product pages' policy frames exactly iframe.mediadelivery.net and noth
     assert.equal(hit.length, 1, path);
     assert.doesNotMatch(hit[0], /frame-src/, path);
   }
+});
+
+/* ---- PIC FE-4: the featured video right of the Overview (PIC-VIDEO-RIGHT-OF-OVERVIEW), the referral hint (SANTE-REF-PER-MEMBER) ----- */
+const IMG = { url: BLOB, alt: "Supporting" };
+const aboutOf = (main: string) => main.match(/<section class="pic-card pic-about[\s\S]*?<\/section>/)?.[0] ?? "";
+
+test("FE-4: with a video, it sits in the About card's right column in place of the supporting image; no separate education section", async () => {
+  const main = await pageOf({ about: { blocks: [{ type: "p", text: "Sample about text." }], image: IMG }, videos: [VID(1, { poster: { url: BLOB, alt: "p" } })] });
+  const about = aboutOf(main);
+  assert.match(about, /class="pic-card pic-about has-video"/);
+  assert.match(about, /<div class="pic-about-tx">[\s\S]*Sample about text\.[\s\S]*<\/div>\s*<div class="pic-about-video">[\s\S]*data-pic-vframe[\s\S]*Sample video 1/);
+  assert.doesNotMatch(about, /pic-about-img/);
+  assert.doesNotMatch(main, /pic-edu|Product Education|More videos/);
+  assert.equal([...main.matchAll(/data-pic-vframe/g)].length, 1);
+});
+
+test("FE-4: without a video, the supporting image shows as before and no video markup is drawn", async () => {
+  const main = await pageOf({ about: { blocks: [{ type: "p", text: "Sample about text." }], image: IMG }, videos: [] });
+  const about = aboutOf(main);
+  assert.match(about, /pic-about has-img/);
+  assert.match(about, /<div class="pic-about-img"><img/);
+  assert.doesNotMatch(main, /pic-about-video|pic-video|pic-edu/);
+});
+
+test("FE-4: extra videos make a More videos list under the overview; one video makes none", async () => {
+  const main = await pageOf({ videos: [VID(1), VID(2, { featured: true }), VID(3)] });
+  assert.match(aboutOf(main), /Sample video 2/);
+  assert.doesNotMatch(aboutOf(main), /Sample video [13]/);
+  assert.match(main, /More videos[\s\S]*Sample video 1[\s\S]*Sample video 3/);
+  assert.equal([...main.matchAll(/pic-video pic-video-row/g)].length, 2);
+  assert.doesNotMatch(await pageOf({ videos: [VID(1)] }), /More videos|pic-edu/);
+});
+
+test("FE-4: the referral hint shows only when the order is enabled and ref_applied is not true (a missing key counts as false)", async () => {
+  const url = "https://partner.mysante.com/p/storefront-sphn01005?country=PH";
+  const hint = new RegExp(`<p class="pic-order-hint"><a href="${REF_SETTINGS_PATH.replace(/[#/]/g, "\\$&")}">Add your Santé referral code in Settings</a></p>`);
+  assert.match(await pageOf({ order: { url, enabled: true, note: "" } }), hint); // key missing
+  assert.match(await pageOf({ order: { url, enabled: true, note: "", ref_applied: false } }), hint);
+  assert.doesNotMatch(await pageOf({ order: { url, enabled: true, note: "", ref_applied: true } }), /pic-order-hint|referral code/);
+  assert.doesNotMatch(await pageOf({ order: { url: null, enabled: false, note: "" } }), /pic-order-hint|referral code/);
 });

@@ -15,6 +15,9 @@ export const PRODUCTS_PATH = "/dashboard/products/";
 export const PIC_SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 export const ORDER_LABEL = "Order on Santé Official Website";
 export const ORDER_NOTE_ON = "Orders are processed through the official Santé website.";
+/** Where a member adds their own Santé referral code (target confirmed by the SANTE Supervisor). */
+export const REF_SETTINGS_PATH = "/dashboard/partnership/#settings";
+export const REF_HINT = "Add your Santé referral code in Settings";
 export const ORDER_NOTE_OFF = "Ordering link coming soon. Orders are processed through the official Santé website.";
 export const SAMPLE_BADGE = "Development sample: not verified";
 export const HEALTH_INTRO = "Explore the nutritional properties of this product and its relevance to different areas of health and wellness.";
@@ -165,13 +168,13 @@ export function videoBlock(v: Video, opts: { compact?: boolean; level?: 3 | 4 } 
 </div>`;
 }
 
-function educationVideos(p: Detail): Markup {
+/** The extra videos under the overview (all but the one in the About card); nothing when there is only one. */
+function moreVideos(p: Detail): Markup {
   const o = orderVideos(p.videos.filter((v) => embedUrl(v.url)));
-  if (!o) return html``;
+  if (!o || o.rest.length === 0) return html``;
   return html`<section class="pic-card pic-edu" aria-labelledby="pic-edu-h">
-  <h2 id="pic-edu-h">${o.rest.length ? "Product Education Videos" : "Product Education Video"}</h2>
-  ${videoBlock(o.main)}
-  ${o.rest.length ? html`<h3 class="pic-edu-more">More videos</h3><ul class="pic-edu-list">${o.rest.map((v) => html`<li>${videoBlock(v, { compact: true, level: 4 })}</li>`)}</ul>` : ""}
+  <h2 id="pic-edu-h" class="pic-edu-more">More videos</h2>
+  <ul class="pic-edu-list">${o.rest.map((v) => html`<li>${videoBlock(v, { compact: true, level: 4 })}</li>`)}</ul>
 </section>`;
 }
 
@@ -207,6 +210,7 @@ export function orderButton(p: Detail): Markup {
     ? html`<a class="pic-order" href="${url}" target="_blank" rel="noopener noreferrer">${ORDER_LABEL}${picIcon("external", 20)}<span class="pic-sr"> (opens the official Santé website in a new tab)</span></a>`
     : html`<button type="button" class="pic-order" disabled aria-disabled="true">${ORDER_LABEL}${picIcon("external", 20)}</button>`}
   <p class="pic-order-note">${note}</p>
+  ${url && !p.order.ref_applied ? html`<p class="pic-order-hint"><a href="${REF_SETTINGS_PATH}">${REF_HINT}</a></p>` : ""}
 </div>`;
 }
 
@@ -273,11 +277,14 @@ function topicCard(slug: string, t: Topic): Markup {
 }
 
 function aboutCard(p: Detail): Markup {
-  if (!p.about) return html``;
-  const image = p.about.image && safeImage(p.about.image.url) ? p.about.image : null;
-  return html`<section class="pic-card pic-about${image ? " has-img" : ""}" aria-labelledby="pic-about-h">
+  const o = orderVideos(p.videos.filter((v) => embedUrl(v.url)));
+  const video = o ? html`<div class="pic-about-video">${videoBlock(o.main)}</div>` : "";
+  if (!p.about) return o ? html`<section class="pic-card pic-about has-video" aria-label="Product video">${video}</section>` : html``;
+  // ruling PIC-VIDEO-RIGHT-OF-OVERVIEW: the featured video takes the supporting-image slot; with no video the image shows as before.
+  const image = !o && p.about.image && safeImage(p.about.image.url) ? p.about.image : null;
+  return html`<section class="pic-card pic-about${o ? " has-video" : image ? " has-img" : ""}" aria-labelledby="pic-about-h">
   <div class="pic-about-tx"><h2 id="pic-about-h">About the Product</h2>${blocksMarkup(p.about.blocks)}</div>
-  ${image ? html`<div class="pic-about-img">${imgTag(image)}</div>` : ""}
+  ${o ? video : image ? html`<div class="pic-about-img">${imgTag(image)}</div>` : ""}
 </section>`;
 }
 
@@ -338,7 +345,7 @@ function overview(p: Detail): Markup {
   const both = rs.value !== "" && dc.value !== "";
   return html`${aboutCard(p)}${healthSection(p, false)}
   ${rs.value || dc.value ? html`<div class="pic-duo${both ? " is-both" : ""}">${rs}${dc}</div>` : ""}
-  ${educationVideos(p)}${related(p)}${storeArticles(p)}`;
+  ${moreVideos(p)}${related(p)}${storeArticles(p)}`;
 }
 
 function ingredientCard(i: Ingredient): Markup {

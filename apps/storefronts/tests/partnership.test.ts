@@ -423,18 +423,22 @@ test("the Prospects tab: the store owner (verified by the ping) gets the store-w
   assert.doesNotMatch(h, /data-phq-body="prospects"/);
   for (const js of ["owner-dash.js", "store-prospects.js", "store-prospects-boot.js"]) assert.match(h, new RegExp(`<script src="/assets/sante/js/${js}`));
   assert.match(h, /pack-store-prospects\.css/);
+  // My Team is the store contacts screen for the owner (no Store Contacts item), with its sheets and scripts
+  assert.match(h, /id="phq-sec-team"[^]*?id="ct-root"/);
+  for (const js of ["store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) assert.match(h, new RegExp(`<script src="/assets/sante/js/${js}`));
+  assert.match(h, /pack-store-contacts\.css/);
+  assert.equal((h.match(/js\/owner-dash\.js/g) ?? []).length, 1);
+  assert.doesNotMatch(h, /Store Contacts/);
   // the ping is not ok: the owner sees the own-referral table, like a member, and no owner script is loaded
   for (const bad of [err(404), ok({ ok: false })]) {
     const g = await text(await partnershipPage(dashOf(ownerFake(bad))));
     assert.match(g, /data-phq-body="prospects"/);
-    assert.doesNotMatch(g, /id="jr-root"|store-prospects\.js/);
+    assert.doesNotMatch(g, /id="jr-root"|store-prospects\.js|id="ct-root"/);
   }
   // a member and a distributor: their own prospects, no owner call at all
   for (const extra of [{}, { membership_type: "distributor", capabilities: { sms_marketing: true } }]) {
-    const m = withHub(HUB_ANSWER());
     const g = await text(await partnershipPage(dashOf(fake({ ...base(extra), "member/partnership": [HUB_ANSWER()] }))));
     assert.match(g, /data-phq-body="prospects"/);
     assert.doesNotMatch(g, /id="jr-root"|store-prospects\.js/);
-    void m;
   }
 });

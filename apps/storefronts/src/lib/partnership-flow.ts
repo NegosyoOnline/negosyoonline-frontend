@@ -14,7 +14,7 @@ import { NO_FILTERS, hasFilter } from "../views/sante/media.ts";
 import { EMPTY_HUB, referralLink, type Hub } from "../views/sante/partnership-config.ts";
 import { servedHost } from "./seo.ts";
 import { isStoreOwner, memberOwnerPing } from "./django.ts";
-import { PROSPECTS_SCRIPTS, PROSPECTS_STYLES, storeProspectsScreen } from "../views/sante/owner.ts";
+import { CONTACTS_SCRIPTS, CONTACTS_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, storeContactsScreen, storeProspectsScreen } from "../views/sante/owner.ts";
 import { cleanHost } from "./host.ts";
 import { memberPartnership } from "./partnership-api.ts";
 import { academyCount, partnershipContent, EMPTY_FRAME, type AcademyCourse, type AcademyData, type Frame, type MediaData } from "../views/sante/partnership.ts";
@@ -28,6 +28,9 @@ const SCRIPTS = ["js/pack-select.js", "js/pack-media.js", PARTNERSHIP_SCRIPT];
 /* The Prospects tab is in the Store Prospect List design for everyone (css/pack-sms-base.css and css/pack-store-prospects.css); for the verified store owner it is the store-wide list,
    drawn by the owner scripts through the owner shim (PARTNER-UI-UPDATE-1-FIX-1). */
 const STYLES = ["css/pack-select.css", "css/pack-media.css", PARTNERSHIP_STYLE, ...PROSPECTS_STYLES];
+/* The store owner's My Team tab is the Store Contacts screen (groups, add, import, Legacy Distributor): its own sheets and scripts load for the verified owner only. */
+const OWNER_STYLES = CONTACTS_STYLES.filter((c) => !STYLES.includes(c));
+const OWNER_SCRIPTS = [...new Set([...CONTACTS_SCRIPTS.slice(0, -1), ...PROSPECTS_SCRIPTS.slice(0, -1), CONTACTS_SCRIPTS[CONTACTS_SCRIPTS.length - 1], PROSPECTS_SCRIPTS[PROSPECTS_SCRIPTS.length - 1]])]; // the shim once, the screens, then both boot scripts
 
 /** True only for a member whose /me answer carries capabilities.sms_marketing === true. Anything else is a Member. */
 export function canSmsMarketing(member: unknown): boolean {
@@ -87,9 +90,9 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   /* the store-wide list only for the verified owner (the same /me capability and server-side ping as the store pages); anyone else sees their own referral prospects */
   const owner = isStoreOwner(s.member);
   const storeList = owner && (await memberOwnerPing(a, d.calls)).state === "ok";
-  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name) } : {}) });
+  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : {}) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? ["js/owner-dash.js", "js/store-prospects.js", "js/store-prospects-boot.js", ...SCRIPTS] : SCRIPTS, styles: STYLES,
+    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES] : STYLES,
   }));
 }
 
@@ -103,5 +106,5 @@ export async function partnershipFrameData(d: Dash, member: Parameters<typeof is
   const hub: Hub = hubRead.state === "ok"
     ? { referral_username: hubRead.referral_username, referral_link: referralLink(linkHost(d.call.request), hubRead.referral_username), prospects: hubRead.prospects, team: hubRead.team }
     : EMPTY_HUB;
-  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), storeList: isStoreOwner(member) };
+  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), storeList: isStoreOwner(member), storeTeam: isStoreOwner(member) };
 }

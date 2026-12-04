@@ -121,7 +121,11 @@ function teamRow(m: TeamMember): Markup {
     <td data-label="Type"><span class="badge ${m.type === "distributor" ? "b-member" : "b-lead"}">${m.type === "distributor" ? "Distributor" : "Member"}</span></td><td class="muted" data-label="Joined">${dateText(m.joined) || "—"}</td></tr>`;
 }
 
-function teamSection(hub: Hub): Markup {
+function teamSection(hub: Hub, ownerTeam?: Markup): Markup {
+  if (ownerTeam) {
+    return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
+  <section class="phq-card phq-store">${cardHead(I.users, "My Team", "Your store's contacts, distributors and imports")}${ownerTeam}</section></div>`;
+  }
   const rows = hub.team.slice(0, 200);
   return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
   <section class="phq-card">
@@ -211,11 +215,11 @@ function settingsSection(hub: Hub): Markup {
   </section></div>`;
 }
 
-export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean; ownerProspects?: Markup };
+export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean; ownerProspects?: Markup; ownerTeam?: Markup };
 
 /** What the shell (hero and menu) needs from the member: the hub (referral link, Prospects and My Team counts), the rank, the Academy and Media Library counts.
-    `storeList` is true when the Prospects body is the store-wide list (the owner), whose count the menu does not show. */
-export type Frame = { hub: Hub; rank: unknown; academy: { done: number; total: number }; media: number; sms: boolean; owner: boolean; storeList?: boolean };
+    `storeList` and `storeTeam` are true when the Prospects / My Team body is the store-wide one (the owner), whose count the menu does not show. */
+export type Frame = { hub: Hub; rank: unknown; academy: { done: number; total: number }; media: number; sms: boolean; owner: boolean; storeList?: boolean; storeTeam?: boolean };
 /** A frame with nothing read yet (the store pages when a read fails, and the tests). */
 export const EMPTY_FRAME: Frame = { hub: EMPTY_HUB, rank: null, academy: { done: 0, total: 0 }, media: 0, sms: false, owner: true };
 export type StoreKey = "contacts" | "sms";
@@ -224,7 +228,7 @@ export type MenuKey = "prospects" | "team" | "academy" | "media" | "settings" | 
 /** The vertical menu (column 1): one list for every page that draws the Partnership tabs. On the Partnership page the own items are buttons that switch the body in place
     (`linked` false); on a store page they are links back to it (#key), and the store item for that page is the current one. SMS Marketing sits below My Team and is never shown twice:
     the store owner gets the store's (Bulk SMS and Schedule SMS, /dashboard/partnership/store-sms/); otherwise a distributor with capabilities.sms_marketing gets their own (/dashboard/sms/).
-    There is no Store Prospect List item (the owner's list is the Prospects body) and no Store Inbox item (hidden for now, PARTNER-UI-UPDATE-1-FIX-1). */
+    There is no Store Prospect List item (the owner's list is the Prospects body), no Store Contacts item (the owner's contacts are the My Team body) and no Store Inbox item (hidden for now), PARTNER-UI-UPDATE-1-FIX-1. */
 export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Markup {
   const body = (icon: string, label: string, count: string | number | null): Markup => html`${SVG(icon, 15)} <span class="sec-lbl">${label}</span>${count === null ? "" : html` <span class="sec-count tnum">${count}</span>`}`;
   const own = (key: Exclude<MenuKey, StoreKey>, icon: string, label: string, count: string | number | null): Markup => {
@@ -239,10 +243,7 @@ export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Mar
       : html`<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">${body(I.chat, "SMS Marketing", null)}</a>`)
     : f.sms ? html`<a class="sec-tab sec-tab-link" href="${SMS_PATH}" data-phq="sms-tab">${body(I.chat, "SMS Marketing", null)}</a>` : "";
   return html`<div class="sec-tabs" aria-label="Partnership sections"${linked ? "" : html` role="tablist" aria-orientation="vertical" data-phq-tabs`}>
-    ${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "My Team", f.hub.team.length)}${sms}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${own("settings", I.sliders, "Settings", null)}
-    ${f.owner ? html`<span class="sec-sep" aria-hidden="true"></span>${active === "contacts"
-      ? html`<a class="sec-tab active" href="${STORE_CONTACTS_PATH}" aria-current="page" data-phq="store-contacts-tab">${body(I.users, "Store Contacts", null)}</a>`
-      : html`<a class="sec-tab" href="${STORE_CONTACTS_PATH}" data-phq="store-contacts-tab">${body(I.users, "Store Contacts", null)}</a>`}` : ""}
+    ${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "My Team", f.storeTeam ? null : f.hub.team.length)}${sms}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${own("settings", I.sliders, "Settings", null)}
   </div>`;
 }
 
@@ -266,9 +267,9 @@ export function storeCard(icon: "users" | "chat" | "target", title: string, sub:
 /** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing item. `rank` is the member's rank slug (anything else is no rank). */
 export function partnershipContent(v: PartnershipInput): Markup {
   const n = v.academy.state === "ok" ? academyCount(v.academy.courses) : { done: 0, total: 0 };
-  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, storeList: v.ownerProspects !== undefined };
+  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, storeList: v.ownerProspects !== undefined, storeTeam: v.ownerTeam !== undefined };
   return partnershipFrame(frame, {
     page: "partnership", active: "prospects", linked: false,
-    body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub)}${academySection(v.academy)}${mediaSection(v.media)}${settingsSection(v.hub)}`,
+    body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub, v.ownerTeam)}${academySection(v.academy)}${mediaSection(v.media)}${settingsSection(v.hub)}`,
   });
 }

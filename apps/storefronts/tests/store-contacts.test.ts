@@ -9,7 +9,7 @@ import path from "node:path";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { ownerApi, storeContactsPage } from "../src/lib/owner-flow.ts";
 import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
-import { CONTACTS_SCRIPTS, CONTACTS_STYLES, STORE_CONTACTS_PATH } from "../src/views/sante/owner.ts";
+import { CONTACTS_SCRIPTS, CONTACTS_STYLES, STORE_CONTACTS_PATH, storeContactsScreen } from "../src/views/sante/owner.ts";
 import { NO_FILTERS } from "../src/views/sante/media.ts";
 import { EMPTY_HUB } from "../src/views/sante/partnership-config.ts";
 import { partnershipContent } from "../src/views/sante/partnership.ts";
@@ -150,39 +150,36 @@ test("a CSV of 1 MB goes through; the other bodies stay under 100 KB; a signed-o
 
 const ME = (store_owner: boolean) => ({ status: 200, body: { member: { id: "m1", full_name: "Ana Santos", email: "a@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true, capabilities: { sms_marketing: false, store_owner } } } });
 
-test("the page is the owner's only: a member who is not the owner, or an owner whose ping fails, gets the neutral 404", async () => {
-  const notOwner = await storeContactsPage(dashOf(fake({ "member/me": [ME(false)] }), "http://www.santetest.com/dashboard/partnership/store-contacts/"));
-  assert.equal(notOwner.status, 404);
-  const noPing = await storeContactsPage(dashOf(fake({ "member/me": [ME(true)], "member/owner/ping": [NOT_FOUND] }), "http://www.santetest.com/dashboard/partnership/store-contacts/"));
-  assert.equal(noPing.status, 404);
+test("the old Store Contacts address redirects to the My Team tab, for the owner and anyone else; the owner gate of the data stays on the proxy", async () => {
+  for (const replies of [{ "member/me": [ME(false)] }, { "member/me": [ME(true)], "member/owner/ping": [NOT_FOUND] }, {}]) {
+    const res = await storeContactsPage(dashOf(fake(replies as never), "http://www.santetest.com/dashboard/partnership/store-contacts/"));
+    assert.equal(res.status, 308);
+    assert.equal(res.headers.get("location"), "/dashboard/partnership/#team");
+  }
 });
 
-test("the Store Contacts page: the dash's element ids, the Partnership tab bar with Store Contacts current, styles and scripts in order, no inline script", async () => {
-  const f = fake({ "member/me": [ME(true)], "member/owner/ping": [{ status: 200, body: { ok: true } }], "member/pack": [{ status: 200, body: { pack: null, registration: null } }] });
-  const res = await storeContactsPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/store-contacts/"));
-  assert.equal(res.status, 200);
-  const page = await res.text();
-  for (const id of ["view-contacts", "ct-root", "ct-live", "ct-dialog-slot"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  assert.match(page, /data-sample="\/assets\/sante\/data\/contacts-sample\.csv\?v=[0-9a-f]{8}"/);
-  assert.match(page, /<a class="sec-tab active" href="\/dashboard\/partnership\/store-contacts\/" aria-current="page" data-phq="store-contacts-tab">[^]*?Store Contacts<\/span><\/a>/);
-  assert.match(page, /<a class="sec-tab" href="\/dashboard\/partnership\/#media">[^]*?Media Library<\/span>/);
-  const scripts = [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
-  assert.deepEqual(scripts.filter((s) => CONTACTS_SCRIPTS.includes(s)), CONTACTS_SCRIPTS);
-  for (const css of CONTACTS_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));
-  assert.match(page, /data-dist-sample="\/assets\/sante\/data\/distributors-sample\.csv\?v=[0-9a-f]{8}"/);
-  assert.ok(scripts.indexOf("js/store-distributors.js") < scripts.indexOf("js/store-contacts.js"));
-  assert.doesNotMatch(page, /<script>[^<]/);
+test("My Team for the store owner is the Store Contacts screen: the dash's element ids, the sample files, the sheets and scripts in order, no inline script", () => {
+  const screen = storeContactsScreen().value;
+  for (const id of ["view-contacts", "ct-root", "ct-live", "ct-dialog-slot"]) assert.match(screen, new RegExp(`id="${id}"`), id);
+  assert.match(screen, /data-sample="\/assets\/sante\/data\/contacts-sample\.csv\?v=[0-9a-f]{8}"/);
+  assert.match(screen, /data-dist-sample="\/assets\/sante\/data\/distributors-sample\.csv\?v=[0-9a-f]{8}"/);
+  assert.doesNotMatch(screen, /<script/);
+  assert.ok(CONTACTS_SCRIPTS.indexOf("js/store-distributors.js") < CONTACTS_SCRIPTS.indexOf("js/store-contacts.js"));
+  assert.equal(CONTACTS_SCRIPTS[CONTACTS_SCRIPTS.length - 1], "js/store-contacts-boot.js");
+  assert.ok(CONTACTS_STYLES.indexOf("css/pack-sms-base.css") < CONTACTS_STYLES.indexOf("css/pack-store-contacts.css"));
+  const page = partnershipContent({ ...input(true), ownerTeam: storeContactsScreen() }).value;
+  assert.match(page, /id="phq-sec-team"[^]*?id="ct-root"/);
+  assert.doesNotMatch(page, /data-phq-body="team"/); // the store's contacts replace the own-referral table
   assert.equal(STORE_CONTACTS_PATH, "/dashboard/partnership/store-contacts/");
 });
 
-test("the Partnership page shows the Store Contacts tab to the owner only; Media Library and its tab stay", () => {
-  const media = { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] };
-  const of = (owner?: boolean) => partnershipContent({ hub: EMPTY_HUB, rank: null, academy: { state: "ok", courses: [] }, media, sms: false, ...(owner === undefined ? {} : { owner }) }).value;
-  assert.doesNotMatch(of(), /Store Contacts/);
-  assert.doesNotMatch(of(false), /Store Contacts/);
-  const on = of(true);
-  assert.match(on, /<a class="sec-tab" href="\/dashboard\/partnership\/store-contacts\/" data-phq="store-contacts-tab">[\s\S]*?Store Contacts<\/span><\/a>/);
-  assert.match(on, /data-phq-tab="media"/);
+test("one My Team item: no Store Contacts menu item for anyone, no count on My Team for the owner's store-wide screen; a member sees their own referrals as before", () => {
+  for (const h of [partnershipContent(input(true)).value, partnershipContent({ ...input(true), ownerTeam: storeContactsScreen() }).value, partnershipContent(input(false)).value]) {
+    assert.doesNotMatch(h, /Store Contacts|store-contacts-tab/);
+    assert.match(h, /data-phq-tab="media"/);
+  }
+  assert.match(partnershipContent(input(false)).value, /My Team<\/span> <span class="sec-count tnum">0<\/span>/);
+  assert.match(partnershipContent(input(false)).value, /data-phq-body="team"|data-phq="empty-team"/);
 });
 
 test("the ported scripts: window.NOOwner only, no native select shown, no Django address, no innerHTML, the house dropdown, the Legacy Distributor tab mounted from store-distributors.js", () => {
@@ -207,4 +204,10 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   assert.match(css, /:focus[^{]*\{[^}]*var\(--link\)/);
   const boot = readFileSync(path.join(PUBLIC, "js", "store-contacts-boot.js"), "utf8");
   assert.match(boot, /NOStoreContacts\.show\(\)/);
+});
+
+const input = (owner?: boolean) => ({
+  hub: EMPTY_HUB, rank: null, academy: { state: "ok" as const, courses: [] },
+  media: { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] },
+  sms: false, ...(owner === undefined ? {} : { owner }),
 });

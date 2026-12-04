@@ -11,7 +11,7 @@ import { redirect } from "./member.ts";
 import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { CONTACTS_SCRIPTS, CONTACTS_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, storeContactsContent, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
+import { INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
 
 /** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
 async function gate(d: Dash): Promise<{ response: Response } | { name: string; member: Parameters<typeof isStoreOwner>[0] }> {
@@ -62,13 +62,10 @@ export async function storeSmsPage(d: Dash): Promise<Response> {
   }));
 }
 
-/** GET /dashboard/partnership/store-contacts/: the owner's Store Contacts, a tab of the Partnership page; the screens are drawn by the ported script. */
-export async function storeContactsPage(d: Dash): Promise<Response> {
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Store Contacts", member: g.name, current: "partnership", content: storeContactsContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...CONTACTS_SCRIPTS], styles: CONTACTS_STYLES,
-  }));
+/** GET /dashboard/partnership/store-contacts/: the owner's Store Contacts are now the My Team tab of the Partnership page (one My Team item, PARTNER-UI-UPDATE-1-FIX-1 F4); the old
+    address redirects there so old links still land. No data moves. */
+export async function storeContactsPage(_d: Dash): Promise<Response> {
+  return redirect(`${PARTNERSHIP_PATH}#team`, 308);
 }
 
 const json = (body: unknown, status: number): Response =>

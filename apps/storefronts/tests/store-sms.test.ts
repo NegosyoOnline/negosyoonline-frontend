@@ -157,7 +157,8 @@ test("the SMS Marketing page (store): the Partnership menu with SMS Marketing on
   const page = await res.text();
   for (const id of ["view-inbox", "ib-root", "ib-live", "pp-dash-store-sms"]) assert.match(page, new RegExp(`id="${id}"`), id);
   // the menu: Prospects, My Team, SMS Marketing (current, directly below My Team), Academy, Media Library, Settings, then Store Contacts; no Store Inbox, no Store Prospect List
-  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/span>[^]*My Team<\/span>[^]*<a class="sec-tab active" href="\/dashboard\/partnership\/store-sms\/" aria-current="page" data-phq="store-sms-tab">[^]*SMS Marketing<\/span><\/a>[^]*Academy<\/span>[^]*Media Library<\/span>[^]*Settings<\/span><\/a>[^]*Store Contacts<\/span><\/a>/);
+  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/span>[^]*My Team<\/span>[^]*<a class="sec-tab active" href="\/dashboard\/partnership\/store-sms\/" aria-current="page" data-phq="store-sms-tab">[^]*SMS Marketing<\/span><\/a>[^]*Academy<\/span>[^]*Media Library<\/span>[^]*Settings<\/span>/);
+  assert.doesNotMatch(page, /Store Contacts|store-contacts/);
   assert.doesNotMatch(page, /Store Inbox|store-inbox|Store Prospect List|store-prospects|Store SMS/);
   assert.match(page, /<title>[^<]*SMS Marketing/);
   assert.deepEqual(SCRIPTS(page).filter((s) => SMS_SCRIPTS.includes(s)), SMS_SCRIPTS);
@@ -166,12 +167,6 @@ test("the SMS Marketing page (store): the Partnership menu with SMS Marketing on
   assert.ok(page.indexOf("pack-sms-base.css") < page.indexOf("pack-sms.css") && page.indexOf("pack-sms.css") < page.indexOf("pack-store-sms.css"));
   assert.doesNotMatch(page, /<script>[^<]/);
   assert.doesNotMatch(page, /<select/);
-});
-
-test("Store Contacts shows the same menu: SMS Marketing directly below My Team, no Store Inbox, no Store Prospect List", async () => {
-  const page = await (await storeContactsPage(dashOf(fake(OK()), "http://www.santetest.com/dashboard/partnership/store-contacts/"))).text();
-  assert.match(page, /My Team<\/span>[^]*?<\/a>\s*<a class="sec-tab" href="\/dashboard\/partnership\/store-sms\/" data-phq="store-sms-tab">[^]*?SMS Marketing<\/span><\/a>\s*<a class="sec-tab" href="\/dashboard\/partnership\/#academy">/);
-  assert.doesNotMatch(page, /Store Inbox|store-inbox|Store Prospect List|store-prospects/);
 });
 
 test("the old Store Prospect List address redirects to the Prospects tab, for the owner and anyone else", async () => {

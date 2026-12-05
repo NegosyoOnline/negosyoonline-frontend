@@ -128,7 +128,7 @@ export function inboxPlan(method: string, segments: readonly string[], query: Re
   if (GET && rest === "sms-gateway") return to("sms-gateway");
   if (POST && m("sms-gateway/(register|rotate|disable|step-up)")) return to(rest, b);
   if (GET && rest === "inquiries/sms/status") return to("inquiries/sms/status"); // SMS Marketing: the text composer's status (PARTNER-UI-UPDATE-1-FIX-2 G4)
-  if (POST && rest === "inquiries/sms/compose") return to("inquiries/sms/compose", b); // SMS Marketing: start a new text, {member_id | contact_id, text, idempotency_key} (G4)
+  if (POST && rest === "inquiries/sms/compose") return to("inquiries/sms/compose", b); // SMS Marketing: start a new text, {member_id | contact_id | prospect_mobile, text, idempotency_key} (G4; prospect_mobile: the Prospects drawer, z8uq9mq80f)
   if (GET && rest === "members") return to("members", pick(["q"])); // the plain member search of the New SMS picker (G4)
   if (GET && rest === "inquiries/conversations") return to("inquiries/conversations", pick(INBOX_KEYS));
   if (GET && m(`inquiries/conversations/${REF}`)) return to(rest);

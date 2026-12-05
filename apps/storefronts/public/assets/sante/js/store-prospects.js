@@ -199,7 +199,6 @@
       add(body, h("p", "jr-meta", "Loading…"));
       function fail(t) { errBox.textContent = t; errBox.hidden = !t; }
       function sync() { var n = ta.value.length; cnt.textContent = n + " / " + MAXL; send.disabled = thread.busy || !ta.value.trim(); }
-      function href(msg) { return sms ? smsHref(to, msg) : mailHref(to, siteName, msg); }
       ta.addEventListener("input", function () { fail(""); sync(); });
       function readThread(ref) {
         D.call("GET", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
@@ -208,7 +207,7 @@
         });
       }
       /* Find this person's stored conversation: the list is asked for exactly this mobile (texts) or email (the other channels), so the server matches the contact and at most
-         the newest one is opened (CONTRACT partner-ui-fix1-be F6.7). No conversation: the thread stays empty and Send opens the owner's phone or mail app. */
+         the newest one is opened (CONTRACT partner-ui-fix1-be F6.7). No conversation: the thread stays empty; a text Send starts one through the store's SMS line, an email Send opens the owner's mail app. */
       function found(hit) {
         if (!alive(vt)) return;
         if (!hit) { drawThread(body, []); return; }
@@ -230,18 +229,21 @@
       if (!S || !S.site || (sms ? !/^(\+63|0)9\d{9}$/.test(mobile) : email.length < 2)) drawThread(body, []); else look();
       send.addEventListener("click", function () {
         var text = ta.value.trim(); if (!text || thread.busy) return;
-        if (!thread.ref) { /* no stored conversation: the owner's own app, prefilled (nothing is sent by us) */
-          window.location.href = href(text); setTimeout(function () { close(true); }, 0); return;
-        }
+        /* No stored conversation: a text goes out through the store's own SMS line as a new one for this number (compose by prospect_mobile); the other channels have no in-app
+           new-message route, so Send opens the owner's mail app, prefilled (nothing is sent by us). */
+        if (!thread.ref && !sms) { window.location.href = mailHref(to, siteName, text); setTimeout(function () { close(true); }, 0); return; }
+        var starting = !thread.ref;
         thread.busy = true; thread.key = thread.key || newKey(); sync(); fail("");
-        D.call("POST", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(thread.ref) + "/reply/", { text: text, idempotency_key: thread.key }, true).then(function (res) {
+        D.call("POST", starting ? "/sites/" + S.site + "/inquiries/sms/compose/" : "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(thread.ref) + "/reply/",
+          starting ? { prospect_mobile: intl(mobile), text: text, idempotency_key: thread.key } : { text: text, idempotency_key: thread.key }, true).then(function (res) {
           thread.busy = false;
           if (!alive(vt) || res.status === 401) return;
           if (!res.ok || (res.data && res.data.state === "failed")) {
             if (res.status !== 0) thread.key = null; /* a lost answer keeps the key so nothing goes twice */
             fail(msgOf(res, "") || (res.data && typeof res.data.message === "string" && res.data.message) || "The message could not be sent."); sync(); return;
           }
-          thread.key = null; ta.value = ""; sync(); readThread(thread.ref); say("Message sent");
+          if (starting && res.data && typeof res.data.ref === "string") thread.ref = res.data.ref;
+          thread.key = null; ta.value = ""; sync(); if (thread.ref) readThread(thread.ref); say("Message sent");
         });
       });
       if (first) ta.focus();
@@ -252,11 +254,9 @@
     if (value === "" || value == null) return;
     add(list, h("dt", "", label), typeof value === "string" ? h("dd", "", value) : add(h("dd", ""), value));
   }
-  /* The link Send opens when there is no stored conversation (Coach Ed, 2026-11-16, option A): the owner's own phone or email app, prefilled. NegosyoOnline sends nothing,
+  /* The link Email Send opens when there is no stored conversation (Coach Ed, 2026-11-16, option A): the owner's own mail app, prefilled. NegosyoOnline sends nothing,
      makes no request, and stores or logs neither the message nor the recipient. encodeURIComponent (never "+") keeps spaces, &, newlines and emoji intact.
-     SMS: sms:<number>?&body=<msg>. iOS wants "&body=" after a "?", Android wants "?body=" and ignores the stray "&", so this one form works on both.
-     The number stays as shown (09...), which both phones dial. Email: mailto:<address>?subject=...&body=..., the subject only when the site name is known. */
-  function smsHref(number, msg) { return "sms:" + number + "?&body=" + encodeURIComponent(msg); }
+     mailto:<address>?subject=...&body=..., the subject only when the site name is known. Texts never use a phone link: they go through the store's SMS line. */
   function mailHref(address, siteName, msg) {
     var q = (siteName ? "subject=" + encodeURIComponent("From " + siteName) + "&" : "") + "body=" + encodeURIComponent(msg);
     return "mailto:" + address + "?" + q;
@@ -416,5 +416,5 @@
     add(box, foot);
   }
 
-  window.NOStoreProspects = { show: show, hide: hide, util: { initials: initials, videoBar: videoBar, prPath: prPath, count: count, human: human, orderLink: orderLink, mobileText: mobileText, peso: peso, smsHref: smsHref, mailHref: mailHref } };
+  window.NOStoreProspects = { show: show, hide: hide, util: { initials: initials, videoBar: videoBar, prPath: prPath, count: count, human: human, orderLink: orderLink, mobileText: mobileText, peso: peso, mailHref: mailHref } };
 })();

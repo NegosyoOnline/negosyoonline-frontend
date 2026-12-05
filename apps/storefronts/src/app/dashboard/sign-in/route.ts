@@ -27,9 +27,9 @@ const TRY_AGAIN = "Please try again shortly."; // TWCinc's own line for a servic
 const EXPIRED = "This code has expired. Request a new one.";
 
 /* The contact step carries the claim link while the claim switch answers (a 404 from Django hides it). */
-async function page(request: Request, site: NonNullable<Awaited<ReturnType<typeof siteFor>>>, model: SignInModel, status = 200): Promise<Response> {
+async function page(request: Request, site: NonNullable<Awaited<ReturnType<typeof siteFor>>>, model: SignInModel, status = 200, claimRead?: Promise<boolean>): Promise<Response> {
   const call = callFor(request);
-  const claim_link = model.step === "contact" && await memberClaimAvailable({ host: call.host, visitor_ip: call.visitor_ip }, { env: call.env });
+  const claim_link = model.step === "contact" && await (claimRead ?? memberClaimAvailable({ host: call.host, visitor_ip: call.visitor_ip }, { env: call.env }));
   return htmlResponse(signInDocument(chrome(site), { ...model, claim_link }), status);
 }
 
@@ -52,11 +52,13 @@ export async function GET(request: Request): Promise<Response> {
   if (!site) return neutralNotFound();
   const call = callFor(request);
   /* An empty token is asked about too: Django answers 404 while members are switched off and 401 otherwise. */
+  /* The claim switch read (it sends no code and counts toward no limit) does not depend on the session read: asked together; unused when the visitor is signed in. */
+  const claimRead = memberClaimAvailable({ host: call.host, visitor_ip: call.visitor_ip }, { env: call.env });
   const me = await memberMe({ host: call.host, token: call.member_token }, { env: call.env });
   if (me.state === "ok") return redirect(HOME_PATH);
   if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
   const key = nextKey(new URL(request.url).searchParams.get("next"));
-  const response = await page(request, site, signInModel({ next: key }));
+  const response = await page(request, site, signInModel({ next: key }), 200, claimRead);
   if (call.member_token) clearCookie(response, request, MEMBER); // a session Django no longer knows
   if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the number box
   return response;

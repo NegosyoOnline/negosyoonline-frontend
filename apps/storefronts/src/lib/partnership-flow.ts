@@ -4,7 +4,7 @@
    empty states from EMPTY_HUB (src/views/sante/partnership-config.ts), never an error page. A failed Training or Media read only empties its own tab. The SMS Marketing tab shows when the member's /me answer says capabilities.sms_marketing is
    true (a Distributor); the field is read here from the member object, so it works before and after the claim branch adds it to the type. */
 import { htmlResponse } from "./html.ts";
-import { lockedHome, session, signedOut, type Dash } from "./dashboard-flow.ts";
+import { startGate, signedOut, type Dash } from "./dashboard-flow.ts";
 import { memberMedia } from "./media-api.ts";
 import { mediaFragment, readMedia } from "./media-flow.ts";
 import { memberCourse, memberCourses, type Course } from "./training-api.ts";
@@ -65,16 +65,19 @@ async function withLessons(a: { host: string; token: string }, d: Dash, list: Co
 
 /** GET /dashboard/partnership/ */
 export async function partnershipPage(d: Dash): Promise<Response> {
-  const s = await session(d);
+  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const s = await gate0.session;
   if ("response" in s) return s.response;
-  const locked = await lockedHome(d);
+  const locked = await gate0.lock;
   if (locked) return locked;
   const params = new URL(d.call.request.url).searchParams;
   const more = await mediaFragment(d, params); // "Load 12 more", in place
   if (more) return more;
   const a = { host: d.call.host, token: d.call.member_token };
-  const [courses, library, hubRead] = await Promise.all([
-    memberCourses(a, d.calls), readMedia(d, params), memberPartnership(a, d.calls),
+  /* The verified owner's ping (the store-wide list) is independent of these reads too: asked together. */
+  const owner = isStoreOwner(s.member);
+  const [courses, library, hubRead, ping] = await Promise.all([
+    memberCourses(a, d.calls), readMedia(d, params), memberPartnership(a, d.calls), owner ? memberOwnerPing(a, d.calls) : null,
   ]);
   /* the tab's count is the whole library, whatever the filters; with filters in the address it is read on its own */
   const filtered = hasFilter(library.f);
@@ -89,8 +92,7 @@ export async function partnershipPage(d: Dash): Promise<Response> {
     ? { state: "ok", total: total.count, f: library.f, list: library.list, items: library.list.items }
     : { state: "failed" };
   /* the store-wide list only for the verified owner (the same /me capability and server-side ping as the store pages); anyone else sees their own referral prospects */
-  const owner = isStoreOwner(s.member);
-  const storeList = owner && (await memberOwnerPing(a, d.calls)).state === "ok";
+  const storeList = ping !== null && ping.state === "ok";
   const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : {}) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES] : STYLES,

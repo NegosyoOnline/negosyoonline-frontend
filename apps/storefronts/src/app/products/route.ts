@@ -5,7 +5,7 @@ import { neutralNotFound } from "../../views/neutral.ts";
 
 export const dynamic = "force-dynamic";
 
-export const GET = (request: Request) => shopGet(request, productsGet);
+export const GET = (request: Request) => shopGet(request, productsGet, { catalog: "always" });
 
 export const { PUT, PATCH, DELETE, OPTIONS } = others;
 export { neutralNotFound as POST };

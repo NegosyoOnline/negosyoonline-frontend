@@ -76,13 +76,15 @@ export async function POST(request: Request): Promise<Response> {
   if (result.state === "sent") {
     return new Response(null, { status: 303, headers: { Location: CONTACT_SENT_PATH, "Cache-Control": "no-store" } });
   }
+  /* The page again: whether the visitor is signed in and the payment methods are independent reads, asked together. */
+  const [signedIn, pay_methods] = await Promise.all([isSignedIn(request), homePayMethods(requestHost(request))]);
   if (result.state === "invalid") {
-    return htmlResponse(homeDocument({ ...homeModel(site, invalidContactForm(posted, result.errors), undefined, await isSignedIn(request)), pay_methods: await homePayMethods(requestHost(request)) }), 400);
+    return htmlResponse(homeDocument({ ...homeModel(site, invalidContactForm(posted, result.errors), undefined, signedIn), pay_methods }), 400);
   }
   if (result.state === "limited") {
-    return htmlResponse(homeDocument({ ...homeModel(site, limitedContactForm(posted), undefined, await isSignedIn(request)), pay_methods: await homePayMethods(requestHost(request)) }), 429);
+    return htmlResponse(homeDocument({ ...homeModel(site, limitedContactForm(posted), undefined, signedIn), pay_methods }), 429);
   }
-  return htmlResponse(homeDocument({ ...homeModel(site, failedContactForm(posted), undefined, await isSignedIn(request)), pay_methods: await homePayMethods(requestHost(request)) }));
+  return htmlResponse(homeDocument({ ...homeModel(site, failedContactForm(posted), undefined, signedIn), pay_methods }));
 }
 
 export {

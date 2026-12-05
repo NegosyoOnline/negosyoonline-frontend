@@ -10,7 +10,7 @@ const CODE = /^[A-Za-z0-9._-]{1,40}$/;
 export async function GET(request: Request, context: { params: Promise<{ code: string }> }): Promise<Response> {
   const { code } = await context.params;
   if (!CODE.test(code)) return neutralNotFound();
-  return shopGet(request, (s) => productGet(s, code));
+  return shopGet(request, (s) => productGet(s, code), { catalog: "always", pack: true });
 }
 
 export const { PUT, PATCH, DELETE, OPTIONS } = others;

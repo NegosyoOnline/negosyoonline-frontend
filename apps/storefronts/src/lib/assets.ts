@@ -67,7 +67,7 @@ const VERSIONS: Record<string, string> = {
   "data/provinces.json": "1926a7f7",
   "data/city-mun.json": "06b39d0d",
   "data/barangays.json": "4f4439a8",
-  "css/pack-sms-base.css": "4db6bfce", // this storefront's own file: the dash tokens and shared pieces under .sms-app (distributor SMS Marketing, ClickUp z8uq9mn1rd)
+  "css/pack-sms-base.css": "00428f84", // this storefront's own file: the dash tokens and shared pieces under .sms-app (distributor SMS Marketing, ClickUp z8uq9mn1rd)
   "css/pack-sms.css": "6d5b6d2e", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
   "css/pack-contacts.css": "9d2a3fe7", // this storefront's own file: the ported dash Contacts look (contacts.css)
   "js/sms-dash.js": "a5a0d3f1", // this storefront's own file: the NODash the ported scripts call (proxy, toast)
@@ -86,7 +86,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-contacts.css": "747c06e0", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
   "js/store-contacts.js": "11201e08", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-contacts-boot.js": "3ad72177", // this storefront's own file: starts Store Contacts (ClickUp z8uq9mpu7e)
-  "css/pack-store-distributors.css": "9d893b32", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
+  "css/pack-store-distributors.css": "ca24b750", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-distributors.js": "8233a53e", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)
   "data/distributors-sample.csv": "91670dcf", // the sample CSV of the Legacy Distributor upload (apps/dash samples/distributors-sample.csv)
   "js/store-registrations.js": "13f8d58a", // ported from apps/dash registrations.js: Registrations (ClickUp z8uq9mptz0)
@@ -101,7 +101,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-sms-text.js": "3417e755", // ported from apps/dash inbox-sms.js: the Text (SMS) pieces and the New SMS screen of the store owner's SMS Marketing (ClickUp z8uq9mpxgr, FIX-2 G4)
   "js/sms-settings.js": "79794757", // this storefront's own file: the distributor's SMS Marketing Settings tab, the texting line's status (ClickUp z8uq9mpxgr, FIX-2 G4)
   "css/pack-store-sms.css": "c5e873a3", // this storefront's own file: the room for the Partnership tab strip above Store SMS and its SMS Settings line (ClickUp z8uq9mpued, S4 of the sales menus)
-  "css/pack-store-prospects.css": "9a134ddf", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
+  "css/pack-store-prospects.css": "418442a7", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
   "js/store-prospects.js": "7e0a62a5", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
   "js/store-prospects-boot.js": "30426bdc", // this storefront's own file: starts the Prospect List (ClickUp z8uq9mpu7g)
   "js/owner-dash.js": "67636cab", // this storefront's own file: the NOOwner shim the owner screens call (ClickUp z8uq9mpr5g, S0 of the sales menus)
@@ -161,7 +161,7 @@ const VERSIONS: Record<string, string> = {
   "img/blog_3.webp": "cc22ea9b",
   "css/pack-media.css": "a920d6da", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "1f85e84b", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
-  "css/pack-partnership.css": "82337d9c", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
+  "css/pack-partnership.css": "9f1ee8b2", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
   "js/pack-partnership.js": "50dc6186", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pic-base.css": "741548f2", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/pic-shell.css": "2b4336cb", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)

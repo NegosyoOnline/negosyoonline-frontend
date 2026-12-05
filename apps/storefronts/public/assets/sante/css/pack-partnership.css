@@ -72,8 +72,8 @@
 .phq .chipseg .chip:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 1px; }
 .phq .tbl-wrap { overflow-x: auto; max-width: 100%; }
 .phq table.tbl { width: 100%; border-collapse: collapse; min-width: 640px; }
-.phq .tbl th { text-align: left; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: #F2F3F5; color: #5A6479; padding: 9px 10px; border-bottom: 1px solid var(--line); } /* the neutral grey table head, pinned (Coach Ed, 2026-12-06) */
-html[data-theme="dark"] .phq .tbl th { background: #232A33; color: #A9B2C4; }
+.phq .tbl th { text-align: left; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: #F4F8F5; color: #5B6B63; padding: 9px 10px; border-bottom: 1px solid var(--line); } /* the neutral grey table head, pinned (Coach Ed, 2026-12-06) */
+html[data-theme="dark"] .phq .tbl th { background: #121B17; color: #A9B8B0; }
 .phq .tbl td { padding: 11px 10px; border-bottom: 1px solid var(--tint); font-size: 14px; vertical-align: middle; }
 .phq .tbl tr:last-child td { border-bottom: 0; }
 .phq .tbl [hidden] { display: none; }
@@ -208,7 +208,7 @@ html[data-theme="dark"] .phq .b-landing { color: #CFE9D8; border-color: #5BBE82;
 }
 html[data-theme="dark"] .phq .sms-app {
   --card: #17201B; --card-line: #2C3A33; --text: #E6EDE9; --text-2: #A9B8B0; --meta: #A9B8B0; --link: #7FD6A0; --link-hover: #A5DA66; --focus: var(--pk-focus, #8BE0B8);
-  --tbl-head-bg: #232A33; --tbl-head-ink: #A9B2C4;
+  --tbl-head-bg: #121B17; --tbl-head-ink: #A9B8B0;
   --ghost-text: #E6EDE9; --ghost-line: #4B5E54; --ghost-bg: transparent; --ghost-hover: #22302A; --switch-bg: #17201B; --switch-line: #3A4A41; --switch-text: #A9B8B0; --switch-text-hover: #E6EDE9;
   --tile: #22302A; --tile-ink: #CFE9D8; --banner: #121B17; --banner-line: #2C3A33; --banner-text: #CFE9D8; --skeleton: #22302A; --cat: #7FD6A0;
   --chip-ok-bg: #12301E; --chip-ok: #8FE0AE; --chip-info-bg: #22302A; --chip-info: #CFE9D8; --chip-neutral-bg: #22302A; --chip-neutral: #CFE9D8;

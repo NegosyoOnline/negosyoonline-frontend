@@ -16,7 +16,7 @@
 .ds-root .ds-scroll { overflow-x: auto; }
 .ds-root .ds-table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .ds-root .ds-table th, .ds-root .ds-table td { padding: 10px 12px; border-top: 1px solid var(--card-line); text-align: left; color: var(--text); font-weight: 400; vertical-align: middle; }
-.ds-root .ds-table thead th { padding: 12px; border-top: 0; background: #F2F3F5; color: #5A6479; /* COLOUR-ONLY (Coach Ed, 2026-12-06): the neutral grey head of My Team, pinned as literals so no theme token (--tile, --link, highlight) tints it; dark below */ font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.ds-root .ds-table thead th { padding: 12px; border-top: 0; background: #F4F8F5; color: #5B6B63; /* COLOUR-ONLY (Coach Ed, 2026-12-06): the neutral grey head of My Team, pinned as literals so no theme token (--tile, --link, highlight) tints it; dark below */ font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .ds-root .ds-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ds-root .ds-av { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; font-size: 13px; font-weight: 700; background: var(--chip-neutral-bg); color: var(--chip-neutral); }
 .ds-root .ds-av-1 { background: var(--chip-ok-bg); color: var(--chip-ok); }
@@ -145,4 +145,4 @@ html.ds-lock { overflow: hidden; }
   .ds-root .ds-table .ds-c-sponsor, .ds-root .ds-table .ds-c-diamond { min-width: 0; }
 }
 
-html[data-theme="dark"] .ds-root .ds-table thead th { background: #232A33; color: #A9B2C4; }
+html[data-theme="dark"] .ds-root .ds-table thead th { background: #121B17; color: #A9B8B0; }

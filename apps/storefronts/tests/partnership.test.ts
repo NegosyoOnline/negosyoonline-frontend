@@ -526,13 +526,13 @@ test("LEGACY-TABLE-COLOR: the Legacy table head is the neutral grey of My Team, 
   const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-store-distributors.css"), "utf8");
   const js = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "store-distributors.js"), "utf8");
   const head = css.split("\n").find((l) => l.startsWith(".ds-root .ds-table thead th")) ?? "";
-  assert.match(head, /background: #F2F3F5; color: #5A6479;/); // pinned literals, the same as My Team's head
-  assert.match(css, /html\[data-theme="dark"\] \.ds-root \.ds-table thead th \{ background: #232A33; color: #A9B2C4; \}/);
+  assert.match(head, /background: #F4F8F5; color: #5B6B63;/); // pinned literals, the same as My Team's head
+  assert.match(css, /html\[data-theme="dark"\] \.ds-root \.ds-table thead th \{ background: #121B17; color: #A9B8B0; \}/);
   const pros = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-store-prospects.css"), "utf8"); // Prospects and My Team (jr-pr-table) share this head
-  assert.match(pros, /\.jr-pr-table thead th \{[^}]*background: var\(--tbl-head-bg, #F2F3F5\); color: var\(--tbl-head-ink, #5A6479\);/);
-  for (const f of ["pack-sms-base.css", "pack-partnership.css"]) assert.match(readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", f), "utf8"), /--tbl-head-bg: #232A33; --tbl-head-ink: #A9B2C4;/);
+  assert.match(pros, /\.jr-pr-table thead th \{[^}]*background: var\(--tbl-head-bg, #F4F8F5\); color: var\(--tbl-head-ink, #5B6B63\);/);
+  for (const f of ["pack-sms-base.css", "pack-partnership.css"]) assert.match(readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", f), "utf8"), /--tbl-head-bg: #121B17; --tbl-head-ink: #A9B8B0;/);
   const part = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-partnership.css"), "utf8");
-  assert.match(part, /\.phq \.tbl th \{[^}]*background: #F2F3F5; color: #5A6479;/);
+  assert.match(part, /\.phq \.tbl th \{[^}]*background: #F4F8F5; color: #5B6B63;/);
   assert.doesNotMatch(part.match(/\.phq \.tbl th \{[^}]*\}/)![0], /--tile|--sante-highlight/);
   assert.match(head, /font-size: 12px; font-weight: 700; letter-spacing: \.08em; text-transform: uppercase/); // the same label type as .jr-pr-table thead th
   assert.doesNotMatch(head.replace(/\/\*.*?\*\//, ""), /var\(|--tile|--link|--sante-highlight/);

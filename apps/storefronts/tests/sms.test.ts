@@ -287,15 +287,25 @@ test("the distributor's SMS page carries the Settings holder and its script befo
   assert.match(page, /data-tab="settings"/);
 });
 
-test("the Inbox card is sized to the visible screen and the composer is kept on screen (ClickUp z8uq9mq8a4)", () => {
+test("the Inbox card is sized from its real top so the composer is on screen without scrolling (ClickUp z8uq9mq8a4)", () => {
   const dir = path.join(import.meta.dirname, "..", "public", "assets", "sante");
   const css = readFileSync(path.join(dir, "css", "pack-sms.css"), "utf8");
-  const js = readFileSync(path.join(dir, "js", "sms-inbox.js"), "utf8");
-  assert.match(css, /\.sms-app\.ib-fixed #ib-root \{[^}]*height: max\(480px, calc\(100dvh - 24px\)\)/, "desktop: the viewport height, with a minimum");
-  assert.match(css, /\.sms-app\.ib-fixed #ib-root \{[^}]*height: max\(420px, calc\(100dvh - 56px - var\(--mbn-h, 68px\)[^}]*env\(safe-area-inset-bottom/, "phone: above the bottom bar");
-  assert.doesNotMatch(css, /#ib-root \{[^}]*height: clamp\(/, "no fixed 250px offset or 900px cap");
+  const storeCss = readFileSync(path.join(dir, "css", "pack-store-inbox.css"), "utf8");
+  for (const name of ["sms-inbox.js", "store-inbox.js"]) {
+    const js = readFileSync(path.join(dir, "js", name), "utf8");
+    assert.match(js, /function fitRoot\(\)/, name + ": measures where the card starts");
+    assert.match(js, /setProperty\("--ib-top"/, name);
+    assert.match(js, /fitRoot\(\);\n\s*if \(!keepView\) revealComposer\(\);/, name + ": fitted on every draw, the background refresh included");
+    assert.match(js, /function fixedSync\(\) \{[^}]*fitRoot\(\); \}/, name + ": fitted when the tab opens");
+    assert.match(js, /addEventListener\("resize", again\)/, name);
+    assert.match(js, /function revealComposer\(\)/, name);
+  }
+  assert.match(css, /\.sms-app\.ib-fixed #ib-root \{[^}]*height: max\(480px, calc\(100dvh - var\(--ib-top, 0px\) - 12px\)\)/, "desktop: the screen less where the card starts");
+  assert.match(css, /\.sms-app\.ib-fixed #ib-root \{[^}]*height: max\(380px, calc\(100dvh - max\(var\(--ib-top, 56px\), 56px\) - var\(--mbn-h, 68px\)[^}]*env\(safe-area-inset-bottom/, "phone: above the bottom bar");
+  assert.match(storeCss, /#ib-root \{ height: max\(480px, calc\(100dvh - var\(--ib-top, 200px\) - 12px\)\); \}/, "store inbox, desktop");
+  assert.match(storeCss, /max-width: 899px[^\n]*height: max\(380px, calc\(100dvh - max\(var\(--ib-top, 160px\), 56px\) - var\(--mbn-h, 68px\)/, "store inbox, phone");
+  assert.doesNotMatch(css + storeCss, /#ib-root \{[^}]*height: clamp\(/, "no fixed offset or cap");
+  assert.match(css, /#view-inbox \.ib-reply \{ flex: none; position: sticky; bottom: 0; background: var\(--card\);/, "the reply box is sticky at the bottom of the pane, with a solid background");
   assert.match(css, /#view-inbox \.ib-reply \{ flex: none;/, "the reply box keeps its height; the messages give way");
   assert.match(css, /#view-inbox \.ib-msgs \{ flex: 1; min-height: 0; overflow-y: auto;/, "the messages scroll inside the thread");
-  assert.match(js, /function revealComposer\(\)/);
-  assert.match(js, /if \(!keepView\) revealComposer\(\);/, "a conversation that opens is brought into view");
 });

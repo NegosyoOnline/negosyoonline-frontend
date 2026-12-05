@@ -630,7 +630,7 @@
     pollStart();
   }
   /* The page does not scroll on the list tab (the list and thread scroll inside their panes); the other tabs are ordinary pages. */
-  function fixedSync() { var a = APP(); if (a && a.classList) a.classList.toggle("ib-fixed", !!S && S.tab === ""); }
+  function fixedSync() { var a = APP(); if (a && a.classList) a.classList.toggle("ib-fixed", !!S && S.tab === ""); fitRoot(); }
   /* The settings cards (inbox-settings.js, sms-gateway-settings.js) draw into #ib-settings, which stays in the page across redraws. */
   function settingsNode() { return byId("ib-settings"); }
   function stashSettings() { var n = settingsNode(), v = byId("view-inbox"); if (n && v && n.parentNode !== v) v.appendChild(n); }
@@ -1754,6 +1754,21 @@
     return b;
   }
 
+  /* z8uq9mq8a4 (reopened): the card is sized from where it really starts on the page (the rank card and the Partnership strip above it vary), so its bottom, with the
+     reply box in it, is inside the visible screen with the page at the top and no scrolling. --ib-top is the card's distance from the top of the page; the stylesheet turns it into the height.
+     It is measured at the top of the page (scroll position added back) and again on resize, rotation and on every thread draw, including the background refresh. */
+  var fitBound = false;
+  function fitRoot() {
+    var root = byId("ib-root"); if (!root || !root.getBoundingClientRect || !root.style) return;
+    var top = Math.round(root.getBoundingClientRect().top + (window.pageYOffset || 0));
+    if (top >= 0 && root.getAttribute("data-ib-top") !== String(top)) { root.setAttribute("data-ib-top", String(top)); root.style.setProperty("--ib-top", top + "px"); }
+    if (!fitBound && window.addEventListener) {
+      fitBound = true;
+      var again = function () { fitRoot(); };
+      window.addEventListener("resize", again); window.addEventListener("orientationchange", again); window.addEventListener("load", again);
+      if (typeof window.ResizeObserver === "function" && root.parentNode) { try { new window.ResizeObserver(again).observe(root.parentNode); } catch (e) { /* no observer */ } }
+    }
+  }
   /* Composer at the bottom of the visible screen (ClickUp z8uq9mq8a4): the card is sized to the viewport in the stylesheet; when a conversation opens below the fold
      (the rank card above pushes the card down) the page moves just far enough for the card's bottom, with the reply box and the offline note, to be on screen.
      On a phone the bottom bar (.mbn) is kept clear. The page only ever moves down by what is missing. */
@@ -1822,6 +1837,7 @@
     var smsInfo = channel === "sms" && SMS ? smsInfoOf(t) : null;
     p.appendChild(replyBox(name, !closed && !(smsInfo && smsInfo.off), focusBox, windowClosed(channel, t), channel === "messenger" ? windowNotice(t, now) : "", smsInfo, channel));
     if (keep && !keep.bottom) msgs.scrollTop = keep.top; else msgs.scrollTop = msgs.scrollHeight;
+    fitRoot();
     if (!keepView) revealComposer();
     if (keep) {
       var back = null;

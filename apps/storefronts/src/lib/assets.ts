@@ -165,8 +165,8 @@ const VERSIONS: Record<string, string> = {
   "img/blog_3.webp": "cc22ea9b",
   "css/pack-media.css": "4b7c0d27", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "1f85e84b", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
-  "css/pack-partnership.css": "53bbcb04", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
-  "js/pack-partnership.js": "c0cc41c4", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
+  "css/pack-partnership.css": "14fe20cf", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
+  "js/pack-partnership.js": "50dc6186", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pic-base.css": "14c04545", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/pic-shell.css": "14b7d72e", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)
   "css/pic-catalog.css": "1b75ca48", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)
@@ -174,7 +174,7 @@ const VERSIONS: Record<string, string> = {
   "css/chat-widget.css": "dfbc96cc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
   "css/pack-purchases.css": "0a68e940", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
-  "css/pack-account.css": "733fc324", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
+  "css/pack-account.css": "f6a250f8", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
   "js/pack-contact.js": "af962ae1", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
   "js/pack-account.js": "a503b09b", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)
   "css/pack-receipt.css": "62803d82", // this storefront's own file: the My Purchases receipt modal, after TWCinc purchases.css mp-rc (ClickUp z8uq9mpxgr)

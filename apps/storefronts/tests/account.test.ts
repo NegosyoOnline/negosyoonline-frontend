@@ -58,7 +58,9 @@ test("the Account Settings page: header card, the four cards, the Membership Agr
   assert.equal(r.headers.get("cache-control"), "no-store");
   const b = await r.text();
   assert.match(b, /<div class="note warn" role="status"><b>Your registration is on hold\.<\/b><\/div>/);
-  assert.match(b, /<h1>Account Settings<\/h1>/);
+  assert.match(b, /<h1 class="sr-only">Account Settings<\/h1>/); // an accessible name only: nothing visible
+  assert.ok(!b.includes("Manage your profile, contact details and agreements."));
+  assert.ok(!b.includes("ac-sub"));
   assert.match(b, /<h2 class="ac-name">Juan Dela Cruz<\/h2>/);
   assert.match(b, /Sant&eacute; ID: <b>SB-12345<\/b>/);
   assert.match(b, /<span class="ac-type distributor">Distributor<\/span>/);
@@ -67,7 +69,7 @@ test("the Account Settings page: header card, the four cards, the Membership Agr
   assert.match(b, /<h3>You&rsquo;re all set<\/h3>/);
   assert.match(b, /<span aria-hidden="true">JD<\/span>/); // no photo: initials, as the member bar shows them
   assert.equal((b.match(/class="ac-ico"/g) ?? []).length, 4); // an icon left of each card title
-  assert.match(b, /<h2 class="ac-sect"><span class="ac-sect-ico"><svg/);
+  assert.ok(!b.includes("ac-sect") && !/Personal account/i.test(b)); // the PERSONAL ACCOUNT label is gone
   assert.equal((b.match(/class="ac-lg-ico"/g) ?? []).length, 3); // a document icon on each Legal row
   for (const t of ["Profile Details", "Address", "Contact &amp; Security", "Legal &amp; Agreements"]) assert.ok(b.includes(t), t);
   assert.ok(!b.includes("Review agreements")); // no card-header button: each row has its own Accept

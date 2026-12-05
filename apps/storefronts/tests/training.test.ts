@@ -191,7 +191,7 @@ test("the lesson player frames only the allowlisted embed, sandboxed and fullscr
   assert.doesNotMatch(body, /class="tr-btn tr-btn-go"/);
   assert.match(body, /<a class="tr-crumb" href="\/dashboard\/partnership\/#academy" data-tr="back">&larr; Back to Academy<\/a>/); // as TWCinc lesson.html returns to partnership:hub#academy
   assert.doesNotMatch(body, /href="\/dashboard\/training\/(crs_1\/)?"/);
-  assert.match(body, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/"/); // the bar stays on Partnership
+  assert.match(body, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/referral-links\/"/); // the bar stays on Partnership
 });
 
 test("a completed lesson shows Completed, and Next Lesson is a link", async () => {

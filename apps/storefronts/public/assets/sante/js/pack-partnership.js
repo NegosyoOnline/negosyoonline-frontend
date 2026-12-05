@@ -40,6 +40,8 @@
       try { history.replaceState(null, "", "#" + name); } catch {}
     });
   });
+  /* a bare /dashboard/partnership/ (no #section, no query) lands on Referral Links (Coach Ed, 2026-12-06, REFLINKS-DEFAULT-LANDING). The server cannot see the #hash, so this is done here, and #prospects, #team, #academy, #media, #settings and the Media filters (?...#media) are untouched. */
+  if (root.querySelector("[data-phq-sec]") && !location.hash && !location.search) { location.replace("/dashboard/partnership/referral-links/"); return; }
   if (root.querySelector("[data-phq-sec]")) {
     show(location.hash.replace("#", ""));
     if (NAMES.indexOf(location.hash.replace("#", "")) !== -1) toBody();
@@ -93,5 +95,16 @@
   }
   root.querySelectorAll("[data-phq-copy]").forEach(function (b) {
     b.addEventListener("click", function () { copy(b.getAttribute("data-phq-copy") || "", b.getAttribute("data-phq-msg") || "Copied."); });
+  });
+  /* Share (Referral Links): the phone's share sheet where there is one, else the link is copied. Closing the sheet is not an error. */
+  root.querySelectorAll("[data-phq-share]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var url = b.getAttribute("data-phq-share") || "";
+      if (navigator.share) {
+        navigator.share({ title: b.getAttribute("data-phq-title") || "Santé", url: url }).catch(function (e) {
+          if (!e || e.name !== "AbortError") copy(url, b.getAttribute("data-phq-msg") || "Copied.");
+        });
+      } else copy(url, b.getAttribute("data-phq-msg") || "Copied.");
+    });
   });
 })();

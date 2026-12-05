@@ -89,6 +89,13 @@
     d = d || {};
     return { news: num(d["new"]), already: num(d.already), refused: Array.isArray(d.refused) ? d.refused.filter(function (r) { return r && typeof r === "object"; }) : [] };
   }
+  function saveLabel(c, gname) {
+    if (!gname) return c.news ? "Add " + countText(c.news) : "Nothing new to add";
+    if (c.news && c.already) return "Add " + whole(c.news) + " new, put " + whole(c.already) + " in " + gname;
+    if (c.already) return "Add " + whole(c.already) + " to " + gname;
+    return c.news ? "Add " + countText(c.news) : "Nothing new to add";
+  }
+  function groupNameOf(id) { var g = (S && S.groups || []).filter(function (x) { return String(x.id) === String(id); })[0]; return g ? String(g.name) : ""; }
   function countText(n) { return n + (n === 1 ? " contact" : " contacts"); }
   function whole(n) { try { return Number(n).toLocaleString("en-PH"); } catch (e) { return String(n); } }
   /* ---- AUTO-GROUPS (z8uq9mn889): the groups carry builtin: true for the four that fill themselves from the store's Santé members. The key is
@@ -921,15 +928,16 @@
       add(card, ul);
       if (c.refused.length > SHOW_REFUSED) add(card, h("p", "ct-meta", "And " + whole(c.refused.length - SHOW_REFUSED) + " more."));
     }
-    var save = btn(c.news ? "Add " + countText(c.news) : "Nothing new to add", "primary", null);
-    save.disabled = !c.news;
+    var gname = U.group ? groupNameOf(U.group) : "", can = c.news > 0 || (!!U.group && c.already > 0);
+    var save = btn(saveLabel(c, gname), "primary", null);
+    save.disabled = !can;
     var e2 = errBox();
     save.addEventListener("click", function () {
       showErr(e2, ""); busy(save, true);
       var mine = run;
       D.call("POST", base() + "upload/save/", uploadBody(U.text, U.group, c.news), true).then(function (res) {
         if (res.status === 401 || mine !== run || !S || S.upload !== U) return;
-        if (res.ok) { var d = res.data || {}; doneCard(out, num(d.added != null ? d.added : d.created != null ? d.created : c.news)); say("Contacts added."); refreshStatus(); loadGroups(mine, null); return; }
+        if (res.ok) { var d = res.data || {}; doneCard(out, num(d.added != null ? d.added : d.created != null ? d.created : c.news), U.group ? num(d.existing) : 0, gname); say("Contacts added."); refreshStatus(); loadGroups(mine, null); return; }
         busy(save, false);
         if (codeOf(res) === "changed") { U.checked = null; clear(out); showErr(err, "The file or your list changed since it was checked. Check it again."); return; }
         showErr(e2, msgOf(res, DOWN));
@@ -938,13 +946,15 @@
     add(card, e2, add(h("div", "ct-actions"), save));
     out.appendChild(card);
   }
-  function doneCard(out, n) {
+  function doneCard(out, n, m, gname) {
     clear(out);
-    add(out, add(h("section", "ct-card"), h("h2", "ct-h2", "Contacts added"), h("p", "ct-lead", whole(n) + (n === 1 ? " contact was" : " contacts were") + " saved."),
+    var card = h("section", "ct-card"), lead = n ? whole(n) + (n === 1 ? " contact was" : " contacts were") + " saved." : "";
+    if (m) lead += (lead ? " " : "") + whole(m) + (m === 1 ? " existing contact was" : " existing contacts were") + " put in " + (gname || "the group") + ".";
+    add(out, add(card, h("h2", "ct-h2", "Contacts added"), h("p", "ct-lead", lead || "0 contacts were saved."),
       btn("See your contacts", "primary", function () { switchTab("list"); })));
   }
 
   window.NOContacts = { show: show, hide: hide, probe: probe, addDialog: addDialog,
     util: { nameOf: nameOf, queryMode: queryMode, listPath: listPath, groupsOf: groupsOf, groupIds: groupIds, fieldMessage: fieldMessage, contactBody: contactBody,
-      changedBody: changedBody, mainLine: mainLine, builtin: builtin, builtinKnown: builtinKnown, ordered: ordered, autoCode: autoCode, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, statusOn: statusOn } };
+      changedBody: changedBody, mainLine: mainLine, builtin: builtin, builtinKnown: builtinKnown, ordered: ordered, autoCode: autoCode, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, saveLabel: saveLabel, statusOn: statusOn } };
 })();

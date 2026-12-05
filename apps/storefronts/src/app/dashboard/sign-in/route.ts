@@ -123,7 +123,7 @@ export async function POST(request: Request): Promise<Response> {
     const answer: SignInAnswer = result;
     response = await page(request, site, signInModel({
       step: "code", next: key, message: answer.message, sent_to: carried, offer_email: answer.offer_email,
-      sms_in: 0, email_in: COUNTDOWN, /* every code goes by email now */
+      sms_in: 0, email_in: COUNTDOWN,
     }));
   } else if (result.state === "refused") {
     const { model, status } = refused(result, { step, next: key, sent_to: carried });

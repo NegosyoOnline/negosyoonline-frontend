@@ -233,6 +233,20 @@ test("POST resend and email use their own portal routes", async () => {
   });
 });
 
+test("portal code screen after the email fallback says email, and resend goes back to the phone wording", async () => {
+  await withDjango({ site: OPEN, "signin/resend": ANSWER, "signin/accept-email": ANSWER }, async () => {
+    const emailed = await (await portalPost(post("/portal/", { action: "email" }, `no_member_pre=${BINDING}`))).text();
+    assert.match(emailed, />Check your email<\/h2>/);
+    assert.match(emailed, /Your code was sent to the email on file for this number\./);
+    assert.doesNotMatch(emailed, /Check your phone|sent by text/);
+    const again = await (await portalPost(post("/portal/", { action: "resend", sent_via: "email" }, `no_member_pre=${BINDING}`))).text();
+    assert.match(again, />Check your phone<\/h2>/);
+    assert.doesNotMatch(again, /Check your email/);
+    const forged = await (await portalPost(post("/portal/", { action: "resend", sent_via: "x" }, `no_member_pre=${BINDING}`))).text();
+    assert.match(forged, />Check your phone<\/h2>/);
+  });
+});
+
 test("POST verify: a good code sets the session cookie and goes to the orders; a wrong code shows Django's words", async () => {
   await withDjango({ site: OPEN, "signin/verify": json(200, { token: TOKEN }) }, async (seen) => {
     const r = await portalPost(post("/portal/", { action: "verify", code: "123456" }, `no_member_pre=${BINDING}`));

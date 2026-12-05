@@ -2,11 +2,9 @@
    (header card with setup progress, Personal Account cards with Edit modals), in the store accent (--accent), the pk-card and pk-dlg classes.
    Phone first: one column, 44px tap targets. From 820px the cards are a 2x2 grid; from 1024px the header card has three columns side by side.
    Focus on a field is the light-blue border of pack-focus.css, never gold. */
-.ac h1{margin:0 0 4px}
-.ac-sub{color:var(--muted);margin:0 0 16px}
-.ac-sect{font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--accent);margin:22px 0 10px}
+.ac h1.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .ac-eyebrow{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
-.ac .ac-head{display:grid;grid-template-columns:1fr;gap:0;padding:0;overflow:hidden}
+.ac .ac-head{display:grid;grid-template-columns:1fr;gap:0;padding:0;overflow:hidden;margin:0 0 16px}
 .ac-col{padding:18px 20px;min-width:0}
 .ac-col+.ac-col{border-top:1px solid var(--line)}
 .ac-me{display:flex;gap:16px;align-items:flex-start}
@@ -35,8 +33,6 @@
 .ac-status.todo{background:#FFF9E8}
 .ac-grid{display:grid;grid-template-columns:1fr;gap:16px}
 .ac .ac-card{padding:0;overflow:hidden;margin:0;min-width:0}
-.ac-sect{display:flex;align-items:center;gap:8px}
-.ac-sect-ico{display:inline-flex}
 .ac-card-h{display:flex;align-items:center;gap:12px;background:var(--accent);color:#fff;padding:14px 16px}
 .ac-ico{flex:none;width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.18);display:inline-flex;align-items:center;justify-content:center}
 .ac-card-t{flex:1;min-width:0}
@@ -127,6 +123,7 @@
 @media (max-width:419px){.ac-body{grid-template-columns:1fr}}
 @media (min-width:820px){
 .ac-grid{grid-template-columns:1fr 1fr;align-items:stretch}
+.ac .ac-head{margin-bottom:24px}
 }
 @media (min-width:1024px){
 .ac .ac-head{grid-template-columns:1.1fr 1.2fr 1fr}

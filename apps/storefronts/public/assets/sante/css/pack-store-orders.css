@@ -275,7 +275,7 @@ html:not([data-theme="dark"]) .sms-app .t-attn{--tc:#C9503D}
 .sms-app .ol-clear{margin:-8px 0 0}
 .sms-app .ol-clear button{min-height:44px;padding:0;border:0;background:none;color:var(--link);font:inherit;cursor:pointer}
 .sms-app .ol-table{border:1px solid var(--card-line);border-radius:10px;background:var(--card);box-shadow:var(--card-shadow)}
-.sms-app .ol-th,.sms-app .ol-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) 100px 140px 250px;gap:12px;align-items:center;padding:12px 20px}
+.sms-app .ol-th,.sms-app .ol-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) 100px 140px 300px;gap:12px;align-items:center;padding:12px 20px}
 .sms-app .ol-th{background:var(--banner);border-radius:9px 9px 0 0;color:var(--tile-ink);font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .ol-row{min-height:72px;color:var(--text)}
@@ -522,4 +522,8 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 .sms-app .ol-rows .mc-rowwrap.is-open .ol-row{background:transparent}
 @media (max-width:559.98px){
   .sms-app .ol-tiles.off{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* ORDERS-LOCAL-FEEDBACK-2: from 900px up the Action buttons stay on one centred line (Approve + Reject… + the chevron); the phone layout is unchanged. */
+@media (min-width:900px){
+  .sms-app .ol-act{flex-wrap:nowrap}
 }

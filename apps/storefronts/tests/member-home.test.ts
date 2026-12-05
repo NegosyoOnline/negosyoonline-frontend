@@ -428,12 +428,21 @@ test("the order card's package picture is Coach Ed's brown parcel (transparent W
   assert.ok(webp.includes("ALPH") || webp.includes("VP8L") || webp.includes("VP8X"), "keeps its alpha channel"); // an alpha chunk or a lossless WebP
 });
 
-test("the Home and its bar share one 1240px container, scoped to the Home", async () => {
+test("the Home uses the same container as Products, Orders and Partnership (no Home-only width on a wide screen)", async () => {
   const body = await home({});
   assert.match(body, /<div class="e4 e4-bn e4-home"/);
   const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-member-bar.css"), "utf8");
-  assert.match(css, /\.e4-home \.pdn-inner, \.e4-home \.shell \{[^}]*max-width: 1240px[^}]*margin-inline: auto[^}]*padding-inline: 24px/);
-  assert.match(css, /max-width: 640px\) \{ \.e4-home \.pdn-inner, \.e4-home \.shell \{ padding-inline: 16px/);
+  // The shared container every member page uses, Home included.
+  assert.match(css, /^\.pdn-inner \{ max-width: min\(1600px, calc\(50vw \+ 620px\)\); \}$/m);
+  assert.match(css, /^\.e4 \.shell \{ max-width: min\(1600px, calc\(50vw \+ 620px\)\); padding: 24px 15px 40px; \}$/m);
+  // At the top level (outside every @media block) the only .e4-home rule left is the Home's own .mh wrapper.
+  let depth = 0, top = "";
+  for (const ch of css) { if (ch === "{") depth++; if (depth === 0) top += ch; if (ch === "}") { depth--; if (depth === 0) top += "\n"; } }
+  const topRules = top.split("\n").filter((l) => /\.e4-home/.test(l));
+  assert.equal(topRules.length, 1, topRules.join("\n"));
+  assert.match(css, /\.e4-home \.mh \{ max-width: none; \}/);
+  // The phone keeps the Home's 16px side padding.
+  assert.match(css, /max-width: 640px\) \{[^@]*\.e4-home \.pdn-inner, \.e4-home \.shell \{[^}]*padding-inline: 16px/);
 });
 
 /* ---- links: no dead hrefs -------------------------------------------------------------------------------------------- */

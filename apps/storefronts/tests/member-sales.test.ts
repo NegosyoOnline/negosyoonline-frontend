@@ -141,7 +141,7 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
   const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));
   const cell = (r: N, cls: string) => r.all((n) => n.classList.contains(cls))[0];
   const tiles = () => $("po-body").all((n) => n.classList.contains("ol-tile"));
-  return { $, rows, cell, tiles, calls, settle, page: () => doc.body.textContent };
+  return { $, rows, cell, tiles, calls, settle, page: () => doc.body.textContent, body: () => doc.body as N };
 }
 
 test("the table: Order # | Member | Membership package | Total | Status | Show details, from the sales the member closed", async () => {
@@ -259,8 +259,8 @@ async function openAddr(extra: Record<string, unknown> = {}, address?: { status:
   const open = t.$("po-body").all((n) => n.getAttribute("id") === "ad-open-o1")[0];
   return { t, open };
 }
-const fillA = (t: Awaited<ReturnType<typeof openSales>>, vals: Record<string, string>) => { for (const [k, v] of Object.entries(vals)) { const i = t.$("po-body").all((n) => n.getAttribute("id") === `ad-${k}-o1`)[0]; i.value = v; i.fire("input"); } };
-const saveBtn = (t: Awaited<ReturnType<typeof openSales>>) => t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Save shipping details")[0];
+const fillA = (t: Awaited<ReturnType<typeof openSales>>, vals: Record<string, string>) => { for (const [k, v] of Object.entries(vals)) { const i = t.body().all((n) => n.getAttribute("id") === `ad-${k}-o1`)[0]; i.value = v; i.fire("input"); } };
+const saveBtn = (t: Awaited<ReturnType<typeof openSales>>) => t.body().all((n) => n.tagName === "BUTTON" && n.textContent === "Continue")[0];
 
 test("ORDERS-LOCAL-FEEDBACK-4: a paid order with no shipping details wears the Needs attention chip (the card's count), Ready to ship only when it can be booked, and it turns back once the address is added", async () => {
   const rows = [sale("o1", "SMP1", { status: "ready", needs_attention: true, missing_address: true, state_version: 3 }), sale("o2", "SMP2", { status: "ready", needs_attention: false, missing_address: false }), sale("o3", "SMP3", { status: "ready", missing_address: true }), sale("o4", "SMP4", { status: "review", needs_attention: true }), sale("o5", "SMP5", { status: "shipped", needs_attention: false, missing_address: false })];
@@ -287,14 +287,14 @@ test("Add shipping details on the Sales view: only when the order has no address
   assert.equal(post.length, 1);
   assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { state_version: 3, receiver_name: "Ana Santos", receiver_mobile: "09175550705", line: "12 Mabini St, Unit 3B", province: "Rizal", city: "Antipolo", barangay: "San Roque", landmark: "Near the barangay hall", zip: "1870" });
   assert.ok(t.$("po-body").textContent.includes("Receiver name"), "the Delivery card now shows the address");
-  assert.ok(!t.$("po-body").textContent.includes("Save shipping details"));
+  assert.ok(!t.page().includes("Save shipping details") && !saveBtn(t), "the pop-up closes after the save");
 });
 
 test("Add shipping details on the Sales view: client checks block the post; 422 marks fields; stale 409 says changed; other 409 shows the server's message", async () => {
   const a = await openAddr(); a.open.fire("click"); await a.t.settle();
   fillA(a.t, { ...GOODA, receiver_name: "", receiver_mobile: "817 555 0705", zip: "18A" }); saveBtn(a.t).fire("click"); await a.t.settle();
   assert.ok(!a.t.calls.some((c) => c.startsWith("POST")));
-  for (const w of ["Enter the receiver name.", "10-digit mobile number, starting with 9", "4-digit ZIP code"]) assert.ok(a.t.$("po-body").textContent.includes(w), w);
+  for (const w of ["Enter the receiver name.", "10-digit mobile number, starting with 9", "4-digit ZIP code"]) assert.ok(a.t.page().includes(w), w);
   for (const [ans, want, notWant] of [
     [{ status: 422, body: { error: { code: "invalid_address", message: "Check.", fields: { zip: ["That ZIP code does not match the city."] } } } }, "That ZIP code does not match the city.", "This order changed"],
     [{ status: 409, body: { error: { code: "stale", message: "Old." } } }, "This order changed", "Shipping details added"],
@@ -302,7 +302,7 @@ test("Add shipping details on the Sales view: client checks block the post; 422 
   ] as const) {
     const { t, open } = await openAddr({}, ans); open.fire("click"); await t.settle();
     fillA(t, GOODA); saveBtn(t).fire("click"); await t.settle();
-    const seen = t.$("po-body").textContent + t.page(); /* field errors stay in the form; a stale or other 409 is a toast (TOAST-MATCH-DASH) */
+    const seen = t.page(); /* field errors stay in the form; a stale or other 409 is a toast (TOAST-MATCH-DASH) */
     assert.ok(seen.includes(want), want);
     assert.ok(!seen.includes(notWant), notWant);
   }
@@ -324,19 +324,22 @@ test("Sales Show details: the Member card shows the full Email with Update; the 
   assert.equal((wrap().textContent.match(/\(not yet verified\)/g) ?? []).length, 1, "the pending email is marked");
   assert.ok(!/Help this member|sign in/i.test(wrap().textContent));
   btn("Update").fire("click"); await t.settle();
-  assert.match(wrap().textContent, /New email/); assert.match(wrap().textContent, /New mobile/);
-  btn("Save").fire("click"); await t.settle();
-  assert.match(wrap().textContent, /Enter a new email, a new mobile, or both\./);
-  const input = (name: string) => wrap().all((n) => n.getAttribute("name") === name)[0];
+  const pop = () => t.body(), pbtn = (label: string) => pop().all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
+  assert.match(pop().textContent, /New email/); assert.match(pop().textContent, /New mobile/);
+  assert.ok(pbtn("Continue") && !pbtn("Cancel") && !pbtn("Close"), "one Continue, no Cancel or Close button");
+  assert.equal(pop().all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Close").length, 1, "the X");
+  pbtn("Continue").fire("click"); await t.settle();
+  assert.match(pop().textContent, /Enter a new email, a new mobile, or both\./);
+  const input = (name: string) => pop().all((n) => n.getAttribute("name") === name)[0];
   const em = input("new_email"); em.value = "new@example.test"; em.fire("input");
   const mo = input("new_mobile"); mo.value = "917 123 4567"; mo.fire("input");
-  btn("Save").fire("click"); await t.settle();
+  pbtn("Continue").fire("click"); await t.settle();
   const post = t.calls.filter((c) => /^POST .*sales\/o1\/contact\/ /.test(c));
   assert.equal(post.length, 1, t.calls.join("\n"));
   assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { new_email: "new@example.test", new_mobile: "09171234567" });
   assert.ok(t.$("po-body").textContent.length > 0);
   assert.ok(t.calls.filter((c) => /^GET .*sales\/o1\/$/.test(c)).length >= 2, "the order detail is read again");
-  assert.ok(!btn("Save"), "the form closes");
+  assert.ok(!pbtn("Continue"), "the pop-up closes");
 });
 
 test("Sales Update: 422 and 409 field messages show under the fields, and another 409 shows its message", async () => {
@@ -344,14 +347,24 @@ test("Sales Update: 422 and 409 field messages show under the fields, and anothe
   bad.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await bad.settle();
   const w = () => bad.rows()[0].parentNode!;
   w().all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await bad.settle();
-  const em = w().all((n) => n.getAttribute("name") === "new_email")[0]; em.value = "x@example.test"; em.fire("input");
-  w().all((n) => n.tagName === "BUTTON" && n.textContent === "Save")[0].fire("click"); await bad.settle();
-  assert.match(w().textContent, /already used by another member/);
+  const em = bad.body().all((n) => n.getAttribute("name") === "new_email")[0]; em.value = "x@example.test"; em.fire("input");
+  bad.body().all((n) => n.tagName === "BUTTON" && n.textContent === "Continue")[0].fire("click"); await bad.settle();
+  assert.match(bad.body().textContent, /already used by another member/);
   const closed = await openSales({ rows: [sale("o1", "SMP1", { status: "verified" })], contact: { status: 409, body: { code: "member_closed", message: "This member's account is closed." } } });
   closed.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await closed.settle();
   const c = () => closed.rows()[0].parentNode!;
   c().all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await closed.settle();
-  const mo = c().all((n) => n.getAttribute("name") === "new_mobile")[0]; mo.value = "9171234567"; mo.fire("input");
-  c().all((n) => n.tagName === "BUTTON" && n.textContent === "Save")[0].fire("click"); await closed.settle();
+  const mo = closed.body().all((n) => n.getAttribute("name") === "new_mobile")[0]; mo.value = "9171234567"; mo.fire("input");
+  closed.body().all((n) => n.tagName === "BUTTON" && n.textContent === "Continue")[0].fire("click"); await closed.settle();
   assert.match(closed.page(), /This member's account is closed\./);
+});
+
+test("Sales: Update is gone for a shipped order and follows the API flag when it is sent", async () => {
+  for (const over of [{ status: "shipped" }, { status: "delivered" }, { status: "verified", can_update_contact: false }]) {
+    const t = await openSales({ rows: [sale("o1", "SMP1", over)] });
+    t.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
+    const w = t.rows()[0].parentNode!;
+    assert.ok(w.textContent.includes("joy@example.test"), JSON.stringify(over));
+    assert.ok(!w.all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, JSON.stringify(over));
+  }
 });

@@ -235,3 +235,9 @@ html[data-theme="light"] .ol-th{background:var(--tile)}
 /* Upgrade Sale orders (ClickUp z8uq9mnkt3): the package chip beside the amount. Only a sale order has one. */
 #view-pack-orders .po-pkg{margin-left:8px}
 #view-pack-orders .c-tot .po-pkg{display:flex;width:fit-content;margin:4px 0 0 auto}
+/* ORDERS-LOCAL-FEEDBACK-6: every pop-up closes with an X at the top right of the card (no Close or Cancel button) */
+.po-dialog{position:relative}
+.po-dialog .po-x{position:absolute;top:8px;right:8px;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:10px;background:transparent;color:var(--text-2);cursor:pointer}
+.po-dialog .po-x:hover{background:rgba(127,127,127,.14);color:var(--text)}
+.po-dialog .po-x svg{width:20px;height:20px}
+.po-dialog h2{padding-right:44px}

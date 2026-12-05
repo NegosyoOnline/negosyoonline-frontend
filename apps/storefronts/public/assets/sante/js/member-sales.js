@@ -124,76 +124,113 @@
   function OA() { return window.NOOrderAddress || null; } /* order-address.js: the form fields, the Province / City / Barangay picker and the checks (the buyer form's) */
   function canAddAddress(o, d) { return !!d && d.missing_address === true && o.status !== "rejected" && o.status !== "returned" && o.status !== "shipped" && o.status !== "delivered"; }
   function addrState(id) { return S.addr[id] || (S.addr[id] = { open: false, v: {}, errs: {}, form: "", busy: false }); }
-  function addrBlock(o, d) {
-    var st = addrState(o.id), wrap = h("div", "po-addr");
-    if (!st.open) { var ob = btn("Add shipping details", "no-btn-primary", function () { st.open = true; render(); var f = byId("ad-receiver_name-" + o.id); if (f && f.focus) f.focus(); }); ob.setAttribute("id", "ad-open-" + o.id); return add(wrap, add(h("div", "po-actions"), ob)); }
-    add(wrap, h("p", "po-note-line", "Enter the delivery address the member gave you."));
-    var F = OA().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ad-" + k + "-" + o.id; } });
-    wrap.appendChild(F.node);
-    if (st.form) { var fe = h("p", "po-error", st.form); fe.setAttribute("role", "alert"); wrap.appendChild(fe); }
-    var go = btn("Save shipping details", "no-btn-primary", function () {
-      if (st.busy) return;
-      var e = F.check(); st.errs = e; st.form = "";
-      if (Object.keys(e).length) { render(); F.focusBad(e); return; }
-      if (!F.pickerOk()) return; /* the picker shows its own error or the ZIP pop-up */
-      var body = F.body(); body.state_version = typeof d.state_version === "number" ? d.state_version : o.state_version;
-      st.busy = true; go.setAttribute("aria-busy", "true");
-      var mine = token;
-      D.call("POST", "/sales/" + encodeURIComponent(o.id) + "/address/", body).then(function (r) {
-        st.busy = false;
-        if (mine !== token || r.status === 401) return;
-        if (r.ok && r.data && r.data.member) { D.toast("Shipping details added"); delete S.addr[o.id]; S.details[o.id] = r.data; var i = S.rows.map(function (x) { return x.id; }).indexOf(o.id); if (i >= 0) S.rows[i] = rowOf(r.data, S.rows[i]); render(); refresh(); return; }
-        var code = r.data && r.data.code, f = (r.data && r.data.fields) || {}, m = {};
-        OA().FIELDS.forEach(function (k) { var t = f[k] || (k === "zip" ? f.postal_code : ""); if (typeof t === "string" && t) m[k] = t; });
-        st.errs = m;
-        if (Object.keys(m).length) st.form = "";
-        else if (r.status === 409 && code === "stale") D.toast(STALE, "", "error");
-        else D.toast("That did not work", (r.data && typeof r.data.message === "string" && r.data.message) || "We could not save the shipping details. Try again.", "error");
-        render(); if (Object.keys(m).length) F.focusBad(m);
+  /* A pop-up card for Update and Add shipping details (ORDERS-LOCAL-FEEDBACK-6): an X at the top right (also Esc), no Cancel, one Continue. */
+  var closeDlg = null;
+  function popup(opener) {
+    if (closeDlg) closeDlg(false);
+    var host = byId("pp-dash-sales") || document.body, overlay = h("div", "po-overlay"), dlg = h("div", "po-dialog");
+    dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "po-dh");
+    function close(returnFocus) {
+      if (closeDlg !== close) return;
+      closeDlg = null; document.removeEventListener("keydown", onKey); if (overlay.parentNode) overlay.parentNode.removeChild(overlay); document.body.style.overflow = "";
+      if (returnFocus && opener && opener.focus) opener.focus();
+    }
+    function onKey(e) {
+      if (e.key === "Escape") { e.preventDefault(); close(true); return; }
+      if (e.key !== "Tab") return;
+      var items = Array.prototype.filter.call(dlg.querySelectorAll("input, select, textarea, button"), function (n) { return !n.disabled; });
+      var first = items[0], last = items[items.length - 1], now = document.activeElement;
+      if (!first) return;
+      if (e.shiftKey && (now === first || items.indexOf(now) < 0)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (now === last || items.indexOf(now) < 0)) { e.preventDefault(); first.focus(); }
+    }
+    closeDlg = close; add(host, add(overlay, dlg)); document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
+    return { dlg: dlg, close: close, title: function (text) { clear(dlg); var x = h("button", "po-x"); x.setAttribute("type", "button"); x.setAttribute("aria-label", "Close"); x.appendChild(icon("M6 6l12 12M18 6L6 18", "2.2")); x.addEventListener("click", function () { close(true); }); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(dlg, x, t); } };
+  }
+  function addrOpenBtn(o) { var b = btn("Add shipping details", "no-btn-primary", function (x) { addrDialog(o, x); }); b.setAttribute("id", "ad-open-" + o.id); return b; }
+  function addrBlock(o, d) { return add(h("div", "po-addr"), add(h("div", "po-actions"), addrOpenBtn(o))); }
+  function addrDialog(o, opener) {
+    if (!OA()) return;
+    var d = S.details[o.id] || o; delete S.addr[o.id]; var st = addrState(o.id), px = popup(opener);
+    function paint() {
+      var dlg = px.dlg; px.title("Add shipping details, order " + (d.number || o.number || ""));
+      add(dlg, h("p", "po-note-line", "Enter the delivery address the member gave you."));
+      var F = OA().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ad-" + k + "-" + o.id; } });
+      dlg.appendChild(F.node);
+      var go = btn("Continue", "no-btn-primary", function () {
+        if (st.busy) return;
+        var e = F.check(); st.errs = e;
+        if (Object.keys(e).length) { paint(); F.focusBad(e); return; }
+        if (!F.pickerOk()) return; /* the picker shows its own error or the ZIP pop-up */
+        var body = F.body(); body.state_version = typeof d.state_version === "number" ? d.state_version : o.state_version;
+        st.busy = true; go.setAttribute("aria-busy", "true");
+        var mine = token;
+        D.call("POST", "/sales/" + encodeURIComponent(o.id) + "/address/", body).then(function (r) {
+          st.busy = false;
+          if (mine !== token || r.status === 401) return;
+          if (r.ok && r.data && r.data.member) { D.toast("Shipping details added"); delete S.addr[o.id]; px.close(false); S.details[o.id] = r.data; var i = S.rows.map(function (x) { return x.id; }).indexOf(o.id); if (i >= 0) S.rows[i] = rowOf(r.data, S.rows[i]); render(); refresh(); return; }
+          var code = r.data && r.data.code, f = (r.data && r.data.fields) || {}, m = {};
+          OA().FIELDS.forEach(function (k) { var t = f[k] || (k === "zip" ? f.postal_code : ""); if (typeof t === "string" && t) m[k] = t; });
+          st.errs = m;
+          if (Object.keys(m).length) { /* the messages show under the fields */ }
+          else if (r.status === 409 && code === "stale") D.toast(STALE, "", "error");
+          else D.toast("That did not work", (r.data && typeof r.data.message === "string" && r.data.message) || "We could not save the shipping details. Try again.", "error");
+          if (closeDlg === px.close) { paint(); if (Object.keys(m).length) F.focusBad(m); }
+        });
       });
-    });
-    return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
+      add(dlg, add(h("div", "po-actions"), go));
+    }
+    paint(); var f0 = px.dlg.querySelector("input, select"); if (f0 && f0.focus) f0.focus();
   }
   /* ---- the member's contact with its Update action (ORDERS-LOCAL-FEEDBACK-5, ClickUp z8uq9mq7zw): Name, Username, Mobile and the full Email; Update opens a small form (New email, New mobile, at least one) that helps a new member sign in. ---- */
   function OC() { return window.NOOrderContact || null; } /* order-contact.js: the form and its checks */
   function contactState(id) { return S.contact[id] || (S.contact[id] = { open: false, v: {}, errs: {}, form: "", busy: false }); }
+  /* The contact can be updated until the order ships: the API's flag when it sends one, otherwise "not shipped". */
+  function canUpdateContact(o, d) {
+    var f = d && d.can_update_contact; if (typeof f !== "boolean") f = o && o.can_update_contact;
+    if (typeof f === "boolean") return f;
+    var s = (o && o.status) || (d && d.status);
+    return s !== "shipped" && s !== "delivered" && s !== "returned";
+  }
   function contactBlock(o, d, m) {
     var wrap = h("div", "po-contact");
     var dl = facts([["Name", m.name], ["Username", m.username], ["Mobile", m.mobile], ["Email", m.email]]), dds = dl.querySelectorAll ? dl.querySelectorAll("dd") : [];
     if (m.mobile_state === "pending" && dds[2]) add(dds[2], h("span", "po-unverified", " (not yet verified)"));
     if (m.email_state === "pending" && dds[3]) add(dds[3], h("span", "po-unverified", " (not yet verified)"));
     add(wrap, dl);
-    if (!OC()) return wrap;
-    var st = contactState(o.id);
-    if (!st.open) {
-      var ob = btn("Update", "no-btn-ghost", function () { st.open = true; render(); var f = byId("ct-new_email-" + o.id); if (f && f.focus) f.focus(); });
-      ob.setAttribute("id", "ct-open-" + o.id); ob.setAttribute("aria-label", "Update the member's email or mobile number");
-      return add(wrap, add(h("div", "po-actions"), ob));
-    }
-    add(wrap, h("p", "po-note-line", "Change the email address or the mobile number this member registered with. Leave a field empty to keep it."));
-    var F = OC().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ct-" + k + "-" + o.id; } });
-    wrap.appendChild(F.node);
-    if (st.form) { var fe = h("p", "po-error", st.form); fe.setAttribute("role", "alert"); wrap.appendChild(fe); }
-    var go = btn("Save", "no-btn-primary", function () {
-      if (st.busy) return;
-      var e = F.check(); st.errs = e; st.form = "";
-      if (Object.keys(e).length) { render(); F.focusBad(e); return; }
-      st.busy = true; go.setAttribute("aria-busy", "true");
-      var mine = token;
-      D.call("POST", "/sales/" + encodeURIComponent(o.id) + "/contact/", F.body()).then(function (r) {
-        st.busy = false;
-        if (mine !== token || r.status === 401) return;
-        if (r.ok) {
-          D.toast(r.data && typeof r.data.saved_message === "string" && r.data.saved_message ? r.data.saved_message : "Contact details saved"); delete S.contact[o.id];
-          return D.call("GET", "/sales/" + encodeURIComponent(o.id) + "/", null).then(function (g) { if (mine === token && g.ok && g.data && g.data.member) { S.details[o.id] = g.data; } render(); });
-        }
-        var f = OC().fieldsOf(r); st.errs = f;
-        st.form = "";
-        if (!Object.keys(f).length) D.toast("That did not work", (r.data && typeof r.data.message === "string" && r.data.message) || (r.status === 429 ? "Too many changes in a short time. Wait a few minutes, then try again." : r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again."), "error");
-        render(); if (Object.keys(f).length) F.focusBad(f);
+    if (!OC() || !canUpdateContact(o, d)) return wrap;
+    var ob = btn("Update", "no-btn-ghost", function (x) { contactDialog(o, x); });
+    ob.setAttribute("id", "ct-open-" + o.id); ob.setAttribute("aria-label", "Update the member's email or mobile number");
+    return add(wrap, add(h("div", "po-actions"), ob));
+  }
+  function contactDialog(o, opener) {
+    delete S.contact[o.id]; var st = contactState(o.id), px = popup(opener);
+    function paint() {
+      var dlg = px.dlg; px.title("Update contact, order " + (o.number || ""));
+      add(dlg, h("p", "po-note-line", "Change the email address or the mobile number this member registered with. Leave a field empty to keep it."));
+      var F = OC().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ct-" + k + "-" + o.id; } });
+      dlg.appendChild(F.node);
+      var go = btn("Continue", "no-btn-primary", function () {
+        if (st.busy) return;
+        var e = F.check(); st.errs = e;
+        if (Object.keys(e).length) { paint(); F.focusBad(e); return; }
+        st.busy = true; go.setAttribute("aria-busy", "true");
+        var mine = token;
+        D.call("POST", "/sales/" + encodeURIComponent(o.id) + "/contact/", F.body()).then(function (r) {
+          st.busy = false;
+          if (mine !== token || r.status === 401) return;
+          if (r.ok) {
+            D.toast(r.data && typeof r.data.saved_message === "string" && r.data.saved_message ? r.data.saved_message : "Contact details saved"); delete S.contact[o.id]; px.close(false);
+            return D.call("GET", "/sales/" + encodeURIComponent(o.id) + "/", null).then(function (g) { if (mine === token && g.ok && g.data && g.data.member) { S.details[o.id] = g.data; } render(); });
+          }
+          var f = OC().fieldsOf(r); st.errs = f;
+          if (!Object.keys(f).length) D.toast("That did not work", (r.data && typeof r.data.message === "string" && r.data.message) || (r.status === 429 ? "Too many changes in a short time. Wait a few minutes, then try again." : r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again."), "error");
+          if (closeDlg === px.close) { paint(); if (Object.keys(f).length) F.focusBad(f); }
+        });
       });
-    });
-    return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
+      add(dlg, add(h("div", "po-actions"), go));
+    }
+    paint(); var f0 = px.dlg.querySelector("input"); if (f0 && f0.focus) f0.focus();
   }
   function rowOf(d, old) { var r = {}; Object.keys(old).forEach(function (k) { r[k] = old[k]; }); ["status", "needs_attention", "state_version", "missing_address"].forEach(function (k) { if (d[k] !== undefined) r[k] = d[k]; }); return r; }
   function detail(o) {

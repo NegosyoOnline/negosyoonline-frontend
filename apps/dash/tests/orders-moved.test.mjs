@@ -146,3 +146,11 @@ test("store_host (the custom domain) is used when the site has one; host is the 
   assert.equal(plain.M.ordersGone(), false);
   assert.match(read("app.js"), /l\[2\] === "\/orders\/" && window\.NOOrdersMoved && window\.NOOrdersMoved\.ordersGone\(\)/);
 });
+
+test("ORDERS-LOCAL-FEEDBACK-6: the dash Orders pop-ups close with an X at the top right; no Cancel, Back or Close button; the X is 44px", () => {
+  const js = read("pack-orders.js"), css = fs.readFileSync(path.join(JS, "..", "css", "pack-orders.css"), "utf8");
+  assert.doesNotMatch(js, /btn\("(Cancel|Back|Close)"/);
+  assert.match(js, /function xBtn\(fn\)[^\n]*aria-label", "Close"/);
+  assert.equal((js.match(/insertBefore\(xBtn\(/g) || []).length, 2, "the reject dialog and the shared shell (ship, deliver) both draw the X");
+  assert.match(css, /\.po-dialog \.po-x\{position:absolute;top:8px;right:8px;width:44px;height:44px/);
+});

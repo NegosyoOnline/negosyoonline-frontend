@@ -212,7 +212,8 @@ test("Review payment opens a pop-up with the payment details; Approve posts the 
   for (const w of ["SMP1", "Buyer SMP1", "₱1,488.00", "Bank transfer", "REF-77", "BPI", "Ana Santos", "BDO"]) assert.ok(txt.includes(w), w);
   assert.ok(t.$("po-dlg-slot").all((n) => n.tagName === "IMG").length === 1, "the proof image is shown from the proof route");
   assert.ok(t.calls.some((c) => /\/pack\/orders\/a\/proofs\/s1\//.test(c)), "the proof is read through the authenticated proof route");
-  assert.deepEqual(dlgBtns(t).map((b) => b.textContent).filter((x) => /^(Approve|Reject…|Close)$/.test(x)), ["Close", "Reject…", "Approve"]);
+  assert.deepEqual(dlgBtns(t).map((b) => b.textContent).filter((x) => /^(Approve|Reject…|Close)$/.test(x)), ["Reject…", "Approve"], "no Close button: the card has the X");
+  assert.equal(dlgBtns(t).filter((b) => b.getAttribute("aria-label") === "Close").length, 1, "the X at the top right");
   assert.ok(!t.calls.some((c) => /approve/.test(c)), "nothing is decided by opening it");
   dlgBtns(t).filter((b) => b.textContent === "Approve")[0].fire("click"); await t.settle();
   assert.ok(t.calls.some((c) => /^POST .*pack\/orders\/a\/approve\/ \{"state_version":3\}$/.test(c)), t.calls.join("\n"));
@@ -307,7 +308,10 @@ test("Needs attention with a missing address shows the buyer's contact and the n
   for (const w of ["The buyer hasn't given a delivery address yet.", "Ana", "+639175550705", "ana@example.test"]) assert.ok(txt.includes(w), w);
   assert.doesNotMatch(txt, /Registration/);
   assert.ok(!txt.includes("0917***4567"), "the full mobile, not the masked one");
-  assert.deepEqual(dlgBtns(t).map((b) => b.textContent), ["Update", "Add shipping details", "Close"]);
+  assert.deepEqual(dlgBtns(t).map((b) => b.textContent).filter(Boolean), ["Update", "Add shipping details"], "no Close button");
+  assert.equal(dlgBtns(t).filter((b) => b.getAttribute("aria-label") === "Close").length, 1, "the X at the top right");
+  const row = t.$("po-dlg-slot").all((n) => n.classList.contains("po-pair"))[0];
+  assert.deepEqual(row.all((n) => n.tagName === "BUTTON").map((b) => b.textContent), ["Update", "Add shipping details"], "both on one line");
 });
 
 const ATTN = () => order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: false, missing_address: true, can_book: false });
@@ -324,22 +328,22 @@ test("Needs attention: the contact shows Name, Mobile and the full Email with an
   assert.equal((txt.match(/\(not yet verified\)/g) ?? []).length, 1, "only the pending email carries the note");
   dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
   assert.match(dlgText(t), /New email/); assert.match(dlgText(t), /New mobile/); assert.match(dlgText(t), /\+63/);
-  dlgBtns(t).filter((b) => b.textContent === "Save")[0].fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   assert.match(dlgText(t), /Enter a new email, a new mobile, or both\./, "one of the two is required");
   assert.ok(!t.calls.some((c) => /contact\//.test(c)));
   const em = dlgInput(t, "new_email"), mo = dlgInput(t, "new_mobile");
   em.value = "bad"; em.fire("input"); mo.value = "123"; mo.fire("input");
-  dlgBtns(t).filter((b) => b.textContent === "Save")[0].fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   assert.match(dlgText(t), /valid email/); assert.match(dlgText(t), /10-digit mobile/);
   const em2 = dlgInput(t, "new_email"), mo2 = dlgInput(t, "new_mobile");
   em2.value = "  new@example.test "; em2.fire("input"); mo2.value = "917 123 4567"; mo2.fire("input");
-  dlgBtns(t).filter((b) => b.textContent === "Save")[0].fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   const post = t.calls.filter((c) => /^POST .*pack\/orders\/a\/contact\/ /.test(c));
   assert.equal(post.length, 1, t.calls.join("\n"));
   assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { new_email: "new@example.test", new_mobile: "09171234567" }, "no state_version: the contract takes only the two fields");
   assert.ok(t.doc.body.textContent.includes("Saved. The new email is on file."), "the API's saved_message is shown");
   assert.ok(t.calls.filter((c) => /^GET .*pack\/orders\/a\/$/.test(c)).length >= 2, "the order detail is read again");
-  assert.ok(!dlgBtns(t).some((b) => b.textContent === "Save"), "the form closes");
+  assert.ok(!dlgBtns(t).some((b) => b.textContent === "Continue"), "the form closes");
 });
 
 test("Update: API 422 and 409 field messages show under the fields; a 409 member_closed shows its message; no member means no Update", async () => {
@@ -347,14 +351,14 @@ test("Update: API 422 and 409 field messages show under the fields; a 409 member
   slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
   dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
   const em = dlgInput(t, "new_email"); em.value = "x@example.test"; em.fire("input");
-  dlgBtns(t).filter((b) => b.textContent === "Save")[0].fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   assert.match(dlgText(t), /already used by another member/); assert.match(dlgText(t), /That mobile is already used/);
-  assert.ok(dlgBtns(t).some((b) => b.textContent === "Save"), "the form stays open");
+  assert.ok(dlgBtns(t).some((b) => b.textContent === "Continue"), "the form stays open");
   const c = await openPage({ orders: [ATTN()], detail: EMAIL_DETAIL, contact: { status: 409, body: { error: { code: "member_closed", message: "This member's account is closed." } } } });
   slotBtn(c, 0, "Needs attention").fire("click"); await c.settle();
   dlgBtns(c).filter((b) => b.textContent === "Update")[0].fire("click"); await c.settle();
   const m = dlgInput(c, "new_mobile"); m.value = "9171234567"; m.fire("input");
-  dlgBtns(c).filter((b) => b.textContent === "Save")[0].fire("click"); await c.settle();
+  dlgBtns(c).filter((b) => b.textContent === "Continue")[0].fire("click"); await c.settle();
   assert.match(c.doc.body.textContent, /This member's account is closed\./);
   const n = await openPage({ orders: [ATTN()], detail: { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567", contact_mobile: "+639170000000", member_contact: null } });
   slotBtn(n, 0, "Needs attention").fire("click"); await n.settle();
@@ -369,7 +373,7 @@ test("Show details: the Buyer card shows the full Email with Update (same form)"
   const up = det.all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0];
   assert.ok(up, "Update is in Show details");
   up.fire("click"); await t.settle();
-  assert.ok(t.$("po-body").all((n) => n.getAttribute("name") === "new_email").length === 1, "the form opens inside Show details");
+  assert.ok(t.$("po-dlg-slot").all((n) => n.getAttribute("name") === "new_email").length === 1, "Update opens its own pop-up");
 });
 
 test("Needs attention with both shows both sections", async () => {
@@ -519,7 +523,7 @@ const addrOrder = (over: Record<string, unknown> = {}) => order("a", "SMP1", { s
 const byIdIn = (t: Awaited<ReturnType<typeof openPage>>, root: N, id: string) => root.all((n) => n.getAttribute("id") === id)[0];
 const GOOD: Record<string, string> = { receiver_name: "Ana Santos", receiver_mobile: "917 555 0705", province: "Rizal", city: "Antipolo", barangay: "San Roque", zip: "1870", line: "12 Mabini St, Unit 3B", landmark: "Near the barangay hall" };
 async function fillAddr(t: Awaited<ReturnType<typeof openPage>>, where: string, vals: Record<string, string>) {
-  for (const [k, v] of Object.entries(vals)) { const i = t.doc.body.all((n) => n.getAttribute("id") === `ad-${where}-${k}-a`)[0]; i.value = v; i.fire("input"); }
+  for (const [k, v] of Object.entries(vals)) { const i = t.doc.body.all((n) => n.getAttribute("id") === `ad-dlg-${k}-a`)[0]; i.value = v; i.fire("input"); }
 }
 
 test("Add shipping details: only for a verified, unshipped order with no address; the pop-up form posts the body (09XXXXXXXXX mobile, zip) and stays open", async () => {
@@ -533,11 +537,11 @@ test("Add shipping details: only for a verified, unshipped order with no address
   dlgBtns(t).filter((b) => b.textContent === "Add shipping details")[0].fire("click"); await t.settle();
   assert.match(dlgText(t), /Receiver Mobile \*/); assert.match(dlgText(t), /\+63/);
   await fillAddr(t, "a", GOOD);
-  dlgBtns(t).filter((b) => b.textContent === "Save shipping details")[0].fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   const post = t.calls.filter((c) => c.startsWith("POST") && /address\/ /.test(c));
   assert.equal(post.length, 1);
   assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { receiver_name: "Ana Santos", receiver_mobile: "09175550705", line: "12 Mabini St, Unit 3B", province: "Rizal", city: "Antipolo", barangay: "San Roque", landmark: "Near the barangay hall", zip: "1870", state_version: 3 });
-  assert.ok(dlgText(t).includes("Needs attention"), "the pop-up stays open");
+  assert.ok(!dlgText(t).includes("Receiver"), "the pop-up closes after the save");
 });
 
 test("Add shipping details: client checks (required, mobile 10 digits starting 9, ZIP 4 digits) block the post and mark the fields", async () => {
@@ -545,7 +549,7 @@ test("Add shipping details: client checks (required, mobile 10 digits starting 9
   slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
   dlgBtns(t).filter((b) => b.textContent === "Add shipping details")[0].fire("click"); await t.settle();
   await fillAddr(t, "a", { ...GOOD, receiver_name: "", receiver_mobile: "817 555 0705", zip: "18A" });
-  dlgBtns(t).filter((b) => b.textContent === "Save shipping details")[0].fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   assert.ok(!t.calls.some((c) => /address\//.test(c) && c.startsWith("POST")));
   const txt = dlgText(t);
   for (const w of ["Enter the receiver name.", "10-digit mobile number, starting with 9", "4-digit ZIP code"]) assert.ok(txt.includes(w), w);
@@ -561,7 +565,7 @@ test("Add shipping details from Show details (Delivery card): 422 maps field err
     slotBtn(t, 0, "Show details").fire("click"); await t.settle();
     t.doc.body.all((n) => n.getAttribute("id") === "ad-open-d-a")[0].fire("click"); await t.settle();
     await fillAddr(t, "d", GOOD);
-    t.doc.body.all((n) => n.tagName === "BUTTON" && n.textContent === "Save shipping details")[0].fire("click"); await t.settle();
+    t.doc.body.all((n) => n.tagName === "BUTTON" && n.textContent === "Continue")[0].fire("click"); await t.settle();
     assert.ok(t.doc.body.textContent.includes(want), want);
     assert.ok(!t.doc.body.textContent.includes(notWant), notWant);
   }
@@ -579,7 +583,8 @@ test("Shipped date and Delivered date are the house date picker (PK Date): a dat
   assert.match(dd[0].getAttribute("max") ?? "", /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(inited.length >= 1, "PKDate.init ran on the pop-up");
   assert.match(dlgText(t), /Delivered date/);
-  dlgBtns(t).filter((b) => b.textContent === "Cancel")[0].fire("click"); await t.settle();
+  assert.ok(!dlgBtns(t).some((b) => b.textContent === "Cancel"), "no Cancel button");
+  dlgBtns(t).filter((b) => b.getAttribute("aria-label") === "Close")[0].fire("click"); await t.settle();
   inited.length = 0;
   slotBtn(t, 1, "Book to courier").fire("click"); await t.settle();
   const sd = t.$("po-dlg-slot").all((n) => n.tagName === "INPUT" && n.getAttribute("type") === "date");
@@ -610,7 +615,7 @@ test("Update: a 429 shows a readable message, and a 404 the generic one", async 
     slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
     dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
     const em = dlgInput(t, "new_email"); em.value = "x@example.test"; em.fire("input");
-    dlgBtns(t).filter((b) => b.textContent === "Save")[0].fire("click"); await t.settle();
+    dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
     assert.match(t.doc.body.textContent, re, String(status)); /* a toast (TOAST-MATCH-DASH) */
   }
 });
@@ -621,4 +626,73 @@ test("on a phone the Orders pop-ups sit above the fixed bottom navigation (.mbn 
   const css = readFileSync(path.join(PUBLIC, "css/pack-store-orders.css"), "utf8");
   assert.match(css, /\.sms-app \.po-overlay\{position:fixed;inset:0;z-index:80;/);
   assert.match(css, /@media \(max-width:1024px\)\{\.sms-app \.po-overlay\{z-index:130\}/);
+});
+
+/* ORDERS-LOCAL-FEEDBACK-6: every pop-up closes with the X at the top right; no Close, Cancel or Back; one primary CTA; Update and Add shipping details are their own pop-ups */
+const xOf = (t: Awaited<ReturnType<typeof openPage>>) => dlgBtns(t).filter((b) => b.getAttribute("aria-label") === "Close");
+const labels = (t: Awaited<ReturnType<typeof openPage>>) => dlgBtns(t).map((b) => b.textContent).filter(Boolean);
+
+test("Book to courier and Mark delivered: the X at the top right, no Cancel or Back, one Continue and then one confirm button; Esc and the X close", async () => {
+  const shipment = { courier: "lbc", courier_label: "LBC", tracking_number: "T1", shipped_on: "2026-12-04", recorded_by: "Ana" };
+  const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "shipped", courier: "LBC" }), order("b", "SMP2", { shipping_enabled: true, shipment_status: "not_shipped", can_book: true })], detail: { shipping_enabled: true, shipment_status: "shipped", shipment } });
+  slotBtn(t, 1, "Book to courier").fire("click"); await t.settle();
+  assert.equal(xOf(t).length, 1); assert.deepEqual(labels(t), ["Continue"]);
+  xOf(t)[0].fire("click"); await t.settle();
+  assert.equal(dlgBtns(t).length, 0, "the X closes it");
+  slotBtn(t, 0, "Mark delivered").fire("click"); await t.settle();
+  assert.equal(xOf(t).length, 1); assert.deepEqual(labels(t), ["Continue"]);
+  dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
+  assert.deepEqual(labels(t), ["Confirm delivered"], "the confirm step has one button, no Back");
+  (t.doc as unknown as { fire(t: string, e?: object): void }).fire("keydown", { key: "Escape", preventDefault() {} }); await t.settle();
+  assert.equal(dlgBtns(t).length, 0, "Esc closes it");
+});
+
+test("Reject…: the X, no Cancel or Back", async () => {
+  const t = await openPage({ orders: [order("a", "SMP1", { payment_status: "pending_review" })], detail: { payment_status: "pending_review", submissions: [] } });
+  slotBtn(t, 0, "Review payment").fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Reject…")[0].fire("click"); await t.settle();
+  assert.equal(xOf(t).length, 1); assert.deepEqual(labels(t).filter((x) => x !== "Rejected"), ["Continue"]);
+});
+
+test("Update and Add shipping details close the Needs attention pop-up and open their own: X, no Cancel, one Continue; success closes it, toasts and reads the order again", async () => {
+  const t = await openPage({ orders: [ATTN()], detail: EMAIL_DETAIL });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
+  assert.doesNotMatch(dlgText(t), /Needs attention, order/, "the first pop-up is closed");
+  assert.match(dlgText(t), /Update contact, order SMP1/);
+  assert.equal(xOf(t).length, 1); assert.deepEqual(labels(t), ["Continue"]);
+  const em = dlgInput(t, "new_email"); em.value = "new@example.test"; em.fire("input");
+  dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
+  assert.equal(dlgBtns(t).length, 0, "closed after the save");
+  assert.ok(t.doc.body.textContent.includes("Saved. The new email is on file."), "toast");
+  const a = await openPage({ orders: [addrOrder()], detail: { buyer_name: "Buyer SMP1" } });
+  slotBtn(a, 0, "Needs attention").fire("click"); await a.settle();
+  dlgBtns(a).filter((b) => b.textContent === "Add shipping details")[0].fire("click"); await a.settle();
+  assert.match(dlgText(a), /Add shipping details, order SMP1/); assert.doesNotMatch(dlgText(a), /Needs attention, order/);
+  assert.equal(xOf(a).length, 1); assert.deepEqual(labels(a), ["Continue"]);
+});
+
+test("the buyer contact Update is gone once the order is shipped or later, in Show details and in Needs attention; the API flag decides when it is sent; a 409 refusal is an error toast", async () => {
+  for (const over of [{ shipment_status: "shipped" }, { shipment_status: "delivered" }, { shipment_status: "returned" }, { can_update_contact: false }]) {
+    const t = await openPage({ orders: [order("o1", "SMP1", { shipping_enabled: true, ...over })], detail: { ...EMAIL_DETAIL } });
+    slotBtn(t, 0, "Show details").fire("click"); await t.settle();
+    assert.ok(t.$("po-body").textContent.includes("ana@example.test"), JSON.stringify(over));
+    assert.ok(!t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, JSON.stringify(over));
+  }
+  const flagged = await openPage({ orders: [order("o1", "SMP1", { shipping_enabled: true, shipment_status: "shipped", can_update_contact: true })], detail: { ...EMAIL_DETAIL } });
+  slotBtn(flagged, 0, "Show details").fire("click"); await flagged.settle();
+  assert.ok(flagged.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length === 1, "the flag wins over the status");
+  const t = await openPage({ orders: [ATTN()], detail: EMAIL_DETAIL, contact: { status: 409, body: { error: { code: "order_shipped", message: "This order has shipped, so the contact cannot be changed." } } } });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
+  const em = dlgInput(t, "new_email"); em.value = "x@example.test"; em.fire("input");
+  dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
+  assert.match(t.doc.body.textContent, /This order has shipped, so the contact cannot be changed\./);
+});
+
+test("the pop-up CSS puts a 44px X at the top right and two equal buttons on one line, one per row only under 360px", () => {
+  const css = readFileSync(path.join(PUBLIC, "css/pack-store-orders.css"), "utf8");
+  assert.match(css, /\.po-dialog \.po-x\{position:absolute;top:8px;right:8px;width:44px;height:44px/);
+  assert.match(css, /\.po-actions\.po-pair \.no-btn[^}]*flex:1 1 calc\(50% - 6px\)/);
+  assert.match(css, /@media \(max-width:359px\)\{[^}]*po-pair[^}]*flex-basis:100%/);
 });

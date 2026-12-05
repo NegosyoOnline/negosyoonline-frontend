@@ -35,6 +35,8 @@
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
   function attr(n, o) { Object.keys(o).forEach(function (k) { n.setAttribute(k, o[k]); }); return n; }
   function btn(label, cls, fn) { var b = h("button", "no-btn " + cls, label); b.setAttribute("type", "button"); if (fn) b.addEventListener("click", function () { fn(b); }); return b; }
+  /* The X at the top right of every pop-up card (ORDERS-LOCAL-FEEDBACK-6): the only way to close besides Esc; no Close or Cancel button. */
+  function xBtn(fn) { var b = h("button", "po-x", ""); b.setAttribute("type", "button"); b.setAttribute("aria-label", "Close"); b.appendChild(icon("M6 6l12 12M18 6L6 18", "2.2")); b.addEventListener("click", function () { fn(); }); return b; }
   function icon(d, w) {
     var ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
     [["viewBox", "0 0 24 24"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", w || "2"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"], ["aria-hidden", "true"], ["focusable", "false"]].forEach(function (a) { s.setAttribute(a[0], a[1]); });
@@ -183,25 +185,30 @@
   function OA() { return window.NOOrderAddress || null; } /* order-address.js: the form fields, the Province / City / Barangay picker and the checks (the buyer form's) */
   function canAddAddress(o) { return o.payment_status === "verified" && o.missing_address === true && o.shipment_status !== "shipped" && o.shipment_status !== "delivered" && o.shipment_status !== "returned"; }
   function addrState(id) { return S.addr[id] || (S.addr[id] = { open: false, v: {}, errs: {}, form: "", busy: false }); }
-  function addrBlock(o, where) {
-    var st = addrState(o.id), wrap = h("div", "po-addr");
-    if (!st.open) return add(wrap, add(h("div", "po-actions"), (function () { var b = btn("Add shipping details", "no-btn-primary", function () { st.open = true; render(); var f = byId("ad-" + where + "-receiver_name-" + o.id); if (f && f.focus) f.focus(); }); b.setAttribute("id", "ad-open-" + where + "-" + o.id); return b; })()));
-    add(wrap, h("p", "po-note-line", "Enter the delivery address the member gave you. The order stays as it is until you add the shipment."));
-    var F = OA().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ad-" + where + "-" + k + "-" + o.id; } });
-    wrap.appendChild(F.node);
-    if (st.form) { var fe = h("p", "po-error", st.form); fe.setAttribute("role", "alert"); wrap.appendChild(fe); }
-    var go = btn("Save shipping details", "no-btn-primary", function () {
-      var e = F.check(); st.errs = e; st.form = "";
-      if (Object.keys(e).length) { render(); F.focusBad(e); return; }
-      if (!F.pickerOk()) return; /* the picker shows its own error or the ZIP pop-up */
-      var body = F.body();
-      go.setAttribute("aria-busy", "true");
-      Promise.resolve(decide(o.id, "address", body, null, function (r) {
-        var f = (r.data && r.data.fields) || {}, m = {}; OA().FIELDS.forEach(function (k) { var t = f[k] || (k === "zip" ? f.postal_code : ""); if (typeof t === "string" && t) m[k] = t; });
-        st.errs = m; st.form = ""; if (!Object.keys(m).length) D.toast("That did not work", msg(r, "Check the highlighted fields."), "error"); st.focus = true;
-      }, null)).then(function () { if (S.addr[o.id]) { render(); if (st.focus) { st.focus = false; F.focusBad(st.errs); } } });
-    });
-    return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
+  function addrOpenBtn(o, where) { var b = btn("Add shipping details", "no-btn-primary", function (x) { addrDialog(o.id, x); }); b.setAttribute("id", "ad-open-" + where + "-" + o.id); return b; }
+  function addrBlock(o, where) { return add(h("div", "po-addr"), add(h("div", "po-actions"), addrOpenBtn(o, where))); }
+  /* Add shipping details opens its own pop-up (X top right, one Continue); on success it closes, toasts and the order reloads. */
+  function addrDialog(id, opener) {
+    var o = find(id); if (!o || !OA()) return;
+    delete S.addr[id]; var st = addrState(id), sx = shell(opener);
+    function paint() {
+      var dlg = sx.dlg; sx.title("Add shipping details, order " + o.order_number);
+      add(dlg, h("p", "po-note-line", "Enter the delivery address the member gave you. The order stays as it is until you add the shipment."));
+      var F = OA().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ad-dlg-" + k + "-" + o.id; } });
+      dlg.appendChild(F.node);
+      var go = btn("Continue", "no-btn-primary", function () {
+        var e = F.check(); st.errs = e;
+        if (Object.keys(e).length) { paint(); F.focusBad(e); return; }
+        if (!F.pickerOk()) return; /* the picker shows its own error or the ZIP pop-up */
+        go.setAttribute("aria-busy", "true");
+        Promise.resolve(decide(o.id, "address", F.body(), null, function (r) {
+          var f = (r.data && r.data.fields) || {}, m = {}; OA().FIELDS.forEach(function (k) { var t = f[k] || (k === "zip" ? f.postal_code : ""); if (typeof t === "string" && t) m[k] = t; });
+          st.errs = m; if (!Object.keys(m).length) D.toast("That did not work", msg(r, "Check the highlighted fields."), "error"); st.focus = true;
+        }, null)).then(function () { if (closeDlg === sx.close) { paint(); if (st.focus) { st.focus = false; F.focusBad(st.errs); } } });
+      });
+      add(dlg, add(h("div", "po-actions"), go));
+    }
+    paint(); var f0 = sx.dlg.querySelector("input, select, button.no-btn"); if (f0 && f0.focus) f0.focus();
   }
 
 
@@ -225,37 +232,50 @@
       S.details[id] = r.data; render();
     });
   }
-  function contactBlock(o, d, where) {
+  /* The buyer's contact can be updated until the order ships. The API says so with a flag (the exact field is confirmed with the back end); until it is in the payloads, "not shipped" decides. */
+  function canUpdateContact(o, d) {
+    var f = d && d.can_update_contact; if (typeof f !== "boolean") f = o && o.can_update_contact;
+    if (typeof f === "boolean") return f;
+    var s = (o && o.shipment_status) || (d && d.shipment_status) || (d && d.shipment ? "shipped" : "");
+    return s !== "shipped" && s !== "delivered" && s !== "returned";
+  }
+  function contactOpenBtn(o, where) {
+    var ob = btn("Update", "no-btn-ghost", function (x) { contactDialog(o.id, x); });
+    ob.setAttribute("id", "ct-open-" + where + "-" + o.id); ob.setAttribute("aria-label", "Update the member's email or mobile number"); return ob;
+  }
+  function contactBlock(o, d, where, noBtn) {
     var wrap = h("div", "po-contact");
     add(wrap, contactFacts(o, d));
-    if (!hasMember(d) || !OC()) return wrap;
-    var st = contactState(o.id);
-    if (!st.open) {
-      var ob = btn("Update", "no-btn-ghost", function () { st.open = true; render(); var f = byId("ct-" + where + "-new_email-" + o.id); if (f && f.focus) f.focus(); });
-      ob.setAttribute("id", "ct-open-" + where + "-" + o.id); ob.setAttribute("aria-label", "Update the member's email or mobile number");
-      return add(wrap, add(h("div", "po-actions"), ob));
-    }
-    add(wrap, h("p", "po-note-line", "Change the email address or the mobile number this member registered with. Leave a field empty to keep it."));
-    var F = OC().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ct-" + where + "-" + k + "-" + o.id; } });
-    wrap.appendChild(F.node);
-    if (st.form) { var fe = h("p", "po-error", st.form); fe.setAttribute("role", "alert"); wrap.appendChild(fe); }
-    var go = btn("Save", "no-btn-primary", function () {
-      if (st.busy) return;
-      var e = F.check(); st.errs = e; st.form = "";
-      if (Object.keys(e).length) { render(); F.focusBad(e); return; }
-      st.busy = true; go.setAttribute("aria-busy", "true");
-      var mine = token;
-      D.call("POST", base() + encodeURIComponent(o.id) + "/contact/", F.body(), true).then(function (r) {
-        st.busy = false;
-        if (mine !== token || r.status === 401) return;
-        if (r.ok) { D.toast(r.data && typeof r.data.saved_message === "string" && r.data.saved_message ? r.data.saved_message : "Contact details saved"); delete S.contact[o.id]; refreshDetail(o.id).then(function () { return reloadList(token, true); }); return; }
-        var m = OC().fieldsOf(r); st.errs = m;
-        st.form = "";
-        if (!Object.keys(m).length) D.toast("That did not work", msg(r, r.status === 429 ? "Too many changes in a short time. Wait a few minutes, then try again." : r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again."), "error");
-        render(); if (Object.keys(m).length) F.focusBad(m);
+    if (noBtn || !hasMember(d) || !OC() || !canUpdateContact(o, d)) return wrap;
+    return add(wrap, add(h("div", "po-actions"), contactOpenBtn(o, where)));
+  }
+  /* Update opens its own pop-up (X top right, one Continue); on success it closes, toasts and the order reloads. */
+  function contactDialog(id, opener) {
+    var o = find(id); if (!o || !OC()) return;
+    delete S.contact[id]; var st = contactState(id), sx = shell(opener);
+    function paint() {
+      var dlg = sx.dlg; sx.title("Update contact, order " + o.order_number);
+      add(dlg, h("p", "po-note-line", "Change the email address or the mobile number this member registered with. Leave a field empty to keep it."));
+      var F = OC().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ct-dlg-" + k + "-" + o.id; } });
+      dlg.appendChild(F.node);
+      var go = btn("Continue", "no-btn-primary", function () {
+        if (st.busy) return;
+        var e = F.check(); st.errs = e;
+        if (Object.keys(e).length) { paint(); F.focusBad(e); return; }
+        st.busy = true; go.setAttribute("aria-busy", "true");
+        var mine = token;
+        D.call("POST", base() + encodeURIComponent(o.id) + "/contact/", F.body(), true).then(function (r) {
+          st.busy = false;
+          if (mine !== token || r.status === 401) return;
+          if (r.ok) { D.toast(r.data && typeof r.data.saved_message === "string" && r.data.saved_message ? r.data.saved_message : "Contact details saved"); delete S.contact[o.id]; sx.close(false); refreshDetail(o.id).then(function () { return reloadList(token, true); }); return; }
+          var m = OC().fieldsOf(r); st.errs = m;
+          if (!Object.keys(m).length) D.toast("That did not work", msg(r, r.status === 429 ? "Too many changes in a short time. Wait a few minutes, then try again." : r.status === 404 ? "This order or its member was not found." : r.status === 409 ? "The contact cannot be changed now. Reload the order and try again." : "We could not save the contact details. Try again."), "error");
+          if (closeDlg === sx.close) { paint(); if (Object.keys(m).length) F.focusBad(m); }
+        });
       });
-    });
-    return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
+      add(dlg, add(h("div", "po-actions"), go));
+    }
+    paint(); var f0 = sx.dlg.querySelector("input"); if (f0 && f0.focus) f0.focus();
   }
 
   /* ---- decisions ---- */
@@ -268,7 +288,7 @@
       S.busy = false;
       if (r.status === 401) return;
       if (r.ok) {
-        if (kind !== "address") { S.dlg = null; if (closeDlg) closeDlg(false); } /* adding shipping details repaints the open pop-up or details instead of closing it */
+        S.dlg = null; if (closeDlg) closeDlg(false);
         D.toast(DONE[kind] || "Saved");
         delete S.details[id]; delete S.proofErr[id]; if (kind === "address") delete S.addr[id];
         return reloadList(token, true).then(function () { if (S.open[id]) return loadDetail(id).then(function () { return loadProof(id); }); });
@@ -598,7 +618,7 @@
     }
     function paint(focusSel) {
       clear(dlg);
-      var title = h("h2", "", "Reject order " + o.order_number); title.setAttribute("id", "po-dh"); add(title, add(h("span", "mc-mpp"), pill())); dlg.appendChild(title);
+      var title = h("h2", "", "Reject order " + o.order_number); title.setAttribute("id", "po-dh"); add(title, add(h("span", "mc-mpp"), pill())); dlg.appendChild(title); dlg.insertBefore(xBtn(function () { close(true); }), dlg.firstChild);
       if (st.step === 1) {
         var fs = h("fieldset", "po-reasons"); fs.appendChild(h("legend", "", "Reason for rejection"));
         if (st.err === "reason") fs.setAttribute("aria-describedby", "po-reason-err");
@@ -619,7 +639,7 @@
         }
         if (st.err === "text") { var e1 = h("p", "po-error", "Explain the reason."); e1.setAttribute("id", "po-other-err"); e1.setAttribute("role", "alert"); dlg.appendChild(e1); }
         if (st.err === "reason") { var e2 = h("p", "po-error", "Choose a reason."); e2.setAttribute("id", "po-reason-err"); e2.setAttribute("role", "alert"); dlg.appendChild(e2); }
-        add(dlg, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { close(true); }), btn("Continue", "no-btn-primary", function () {
+        add(dlg, add(h("div", "po-actions"), btn("Continue", "no-btn-primary", function () {
           if (!st.reason) st.err = "reason"; else if (st.reason === "other" && !st.text.trim()) st.err = "text"; else { st.err = ""; st.step = 2; }
           paint(st.step === 2 ? "back" : st.err === "text" ? "text" : "radio");
         })));
@@ -637,7 +657,7 @@
           /* Repaint on a failure too: the new Confirm button is not busy, and the error shows inside the dialog. */
           Promise.resolve(run).then(function () { if (closeDlg === close && (st.stale || st.fail)) paint(st.fail ? "confirm" : "back"); });
         });
-        add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { st.step = 1; st.stale = false; paint("radio"); }), go));
+        add(dlg, add(h("div", "po-actions"), go));
       }
       var f = focusSel === "back" ? dlg.querySelector("button")
         : focusSel === "confirm" ? Array.prototype.slice.call(dlg.querySelectorAll("button")).pop()
@@ -669,7 +689,7 @@
     }
     closeDlg = close; S.dlg = true;
     add(slot, add(overlay, dlg)); document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
-    return { dlg: dlg, close: close, wide: function () { dlg.classList.add("po-wide"); return this; }, title: function (text) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(t); } };
+    return { dlg: dlg, close: close, wide: function () { dlg.classList.add("po-wide"); return this; }, title: function (text) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(t); dlg.insertBefore(xBtn(function () { close(true); }), dlg.firstChild); } };
   }
   function field(label, node, id, err) {
     var w = h("div", "po-field"), l = h("label", "", label); l.setAttribute("for", id); node.setAttribute("id", id);
@@ -729,7 +749,7 @@
         var di = dateInput("Shipped date", st.date, "", today(), function (v) { st.date = v; });
         add(dlg, field("Shipped date", di, "po-shipped", st.errs.date)); enhanceDates(dlg);
         if (st.errs.form) { var ef = h("p", "po-error", st.errs.form); ef.setAttribute("role", "alert"); dlg.appendChild(ef); }
-        add(dlg, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { sx.close(true); }), btn("Continue", "no-btn-primary", function () {
+        add(dlg, add(h("div", "po-actions"), btn("Continue", "no-btn-primary", function () {
           st.errs = validate(); if (!Object.keys(st.errs).length) st.step = 2; paint();
         })));
       } else {
@@ -746,7 +766,7 @@
           }, function (m) { st.errs = { form: m }; st.step = 1; });
           Promise.resolve(run).then(function () { if (closeDlg === sx.close && (st.stale || st.step === 1)) paint(); });
         });
-        add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { st.step = 1; st.stale = false; paint(); }), go));
+        add(dlg, add(h("div", "po-actions"), go));
       }
       /* After a failed Continue, focus the first field with an error; otherwise the first field. */
       focusFirst(dlg, st.step === 1);
@@ -763,7 +783,7 @@
         add(dlg, facts(rows));
         var di = dateInput("Delivered date", st.date, isoDate(sh.shipped_on), today(), function (v) { st.date = v; });
         var w = field("Delivered date", di, "po-delivered", st.err); w.style.marginTop = "14px"; dlg.appendChild(w); enhanceDates(dlg);
-        add(dlg, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { dl.close(true); }), btn("Continue", "no-btn-primary", function () {
+        add(dlg, add(h("div", "po-actions"), btn("Continue", "no-btn-primary", function () {
           var min = isoDate(sh.shipped_on);
           st.err = !st.date || st.date < min || (today() && st.date > today()) ? "Enter a delivery date on or after the shipped date and not in the future." : "";
           if (!st.err) st.step = 2; paint();
@@ -777,7 +797,7 @@
           var run = decide(id, "delivery", { delivered_on: st.date }, function () { st.stale = true; }, function (r) { st.err = (r.data && r.data.fields && r.data.fields.delivered_on) || msg(r, "Check the delivered date."); st.step = 1; }, function (m) { st.err = m; st.step = 1; });
           Promise.resolve(run).then(function () { if (closeDlg === dl.close && (st.stale || st.step === 1)) paint(); });
         });
-        add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { st.step = 1; st.stale = false; paint(); }), go));
+        add(dlg, add(h("div", "po-actions"), go));
       }
       var f = dlg.querySelector(".pk-date-box") || dlg.querySelector("input") || dlg.querySelector("button"); if (f && f.focus) f.focus();
     }
@@ -802,7 +822,6 @@
         if (sub) add(dlg, add(card("Paid to"), facts([["Account", sub.account_provider_name + " · " + (sub.account_kind === "ewallet" ? "E-wallet" : "Bank")], ["Account name", sub.account_name], ["Account number", "ending " + sub.account_number_last4]])));
       }
       var acts = h("div", "po-actions"), approve = btn("Approve", "no-btn-primary", function () { decide(id, "approve"); });
-      acts.appendChild(btn("Close", "no-btn-ghost", function () { sx.close(true); }));
       if (k === "review") acts.appendChild(btn("Reject…", "no-btn-ghost po-btn-danger", function () { rejectDialog(id, opener); }));
       if (k === "review" || k === "rejected") acts.appendChild(approve);
       dlg.appendChild(acts);
@@ -831,13 +850,14 @@
         }
         if (o.missing_address === true) {
           any = true;
-          var ac = add(card("Delivery address", "The buyer hasn't given a delivery address yet."), contactBlock(o, d, "a"));
-          if (canAddAddress(o)) add(ac, addrBlock(o, "a"));
+          var ac = add(card("Delivery address", "The buyer hasn't given a delivery address yet."), contactBlock(o, d, "a", true)), two = [];
+          if (hasMember(d) && OC() && canUpdateContact(o, d)) two.push(contactOpenBtn(o, "a"));
+          if (canAddAddress(o) && OA()) two.push(addrOpenBtn(o, "a"));
+          if (two.length) { var row = h("div", "po-actions po-pair"); two.forEach(function (b2) { row.appendChild(b2); }); add(ac, row); }
           add(dlg, ac);
         }
         if (!any) add(dlg, h("p", "po-sub", "Nothing is missing for this order now."));
       }
-      add(dlg, add(h("div", "po-actions"), btn("Close", "no-btn-ghost", function () { sx.close(true); })));
     }
     S.modal = { id: id, paint: paint }; paint(); var f0 = sx.dlg.querySelector("button"); if (f0 && f0.focus) f0.focus();
     toggleFree(id);
@@ -855,7 +875,7 @@
         go.setAttribute("aria-busy", "true");
         Promise.resolve(decide(id, "return", {}, function () { st.stale = true; }, null, function (m) { st.stale = false; st.failed = true; D.toast("That did not work", m, "error"); })).then(function () { if (closeDlg === dl.close && (st.stale || st.failed)) { st.failed = false; paint(); } });
       });
-      add(dlg, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { dl.close(true); }), go));
+      add(dlg, add(h("div", "po-actions"), go));
       var f = dlg.querySelector("button"); if (f && f.focus) f.focus();
     }
     paint();

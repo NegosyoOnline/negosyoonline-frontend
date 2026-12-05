@@ -511,3 +511,11 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 .sms-app .po-addrform .pp-pick-zip .po-sub{margin:0}
 .sms-app .po-addrform .err,.sms-app .po-addrform .sf-field-error{margin:6px 0;padding-left:8px;border-left:3px solid var(--err-line);color:var(--err-h);font-size:14px}
 .sms-app .po-addrform .pp-pick .pp-pick-btn{min-height:44px}
+/* ORDERS-LOCAL-FEEDBACK-6: every pop-up closes with an X at the top right of the card (no Close or Cancel button); Update and Add shipping details sit on one line */
+.sms-app .po-dialog{position:relative}
+.sms-app .po-dialog .po-x{position:absolute;top:8px;right:8px;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:10px;background:transparent;color:var(--text-2);cursor:pointer}
+.sms-app .po-dialog .po-x:hover{background:var(--hover,rgba(127,127,127,.14));color:var(--text)}
+.sms-app .po-dialog .po-x svg{width:20px;height:20px}
+.sms-app .po-dialog h2{padding-right:44px}
+.sms-app .po-dialog .po-actions.po-pair .no-btn,.sms-app .po-actions.po-pair .no-btn{flex:1 1 calc(50% - 6px);min-width:0}
+@media (max-width:359px){.sms-app .po-dialog .po-actions.po-pair .no-btn,.sms-app .po-actions.po-pair .no-btn{flex-basis:100%}}

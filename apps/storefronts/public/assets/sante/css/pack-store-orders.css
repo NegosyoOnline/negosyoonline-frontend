@@ -523,6 +523,6 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 .sms-app .po-dialog .po-x:focus{outline:none;box-shadow:none}
 .sms-app .po-dialog .po-x:focus-visible{outline:2px solid var(--pk-focus,#03572d);outline-offset:-2px;box-shadow:none}
 /* The pop-up covers the sticky member bar at every width and fits the screen; the head (title and X) stays at the top while the body scrolls */
-.sms-app .po-dialog .po-head{position:sticky;top:-24px;z-index:2;margin:-24px -24px 12px;padding:24px 56px 12px 24px;background:var(--card);border-radius:16px 16px 0 0}
-.sms-app .po-dialog .po-head h2{margin:0!important;padding-right:0}
-.sms-app .po-dialog .po-head .po-x{top:8px;right:8px}
+.sms-app .po-dialog .po-dhead{position:sticky;top:-24px;z-index:2;margin:-24px -24px 12px;padding:24px 56px 12px 24px;background:var(--card);border-radius:16px 16px 0 0}
+.sms-app .po-dialog .po-dhead h2{margin:0!important;padding-right:0}
+.sms-app .po-dialog .po-dhead .po-x{top:8px;right:8px}

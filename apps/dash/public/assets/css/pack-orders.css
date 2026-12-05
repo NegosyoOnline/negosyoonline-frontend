@@ -243,5 +243,5 @@ html[data-theme="light"] .ol-th{background:var(--tile)}
 .po-dialog h2{padding-right:44px}
 .po-dialog .po-x:focus{outline:none;box-shadow:none}
 .po-dialog .po-x:focus-visible{outline:2px solid var(--pk-focus,#03572d);outline-offset:-2px;box-shadow:none}
-.po-dialog .po-head{position:sticky;top:-24px;z-index:2;margin:-24px -24px 12px;padding:24px 56px 12px 24px;background:var(--card);border-radius:16px 16px 0 0}
-.po-dialog .po-head h2{margin:0!important;padding-right:0}
+.po-dialog .po-dhead{position:sticky;top:-24px;z-index:2;margin:-24px -24px 12px;padding:24px 56px 12px 24px;background:var(--card);border-radius:16px 16px 0 0}
+.po-dialog .po-dhead h2{margin:0!important;padding-right:0}

@@ -728,9 +728,21 @@ test("ORDERS pop-ups cover the member bar at every width, fit the viewport, and 
   const css = readFileSync(path.join(PUBLIC, "css/pack-store-orders.css"), "utf8");
   assert.doesNotMatch(css, /\.po-overlay\{[^}]*z-index:80/);
   assert.match(css, /\.sms-app \.po-dialog\{box-sizing:border-box;max-height:calc\(100vh - 32px\);max-height:calc\(100dvh - 32px - env\(safe-area-inset-bottom,0px\)\);overflow-y:auto/);
-  assert.match(css, /\.po-dialog \.po-head\{position:sticky;top:-24px;/);
+  assert.match(css, /\.po-dialog \.po-dhead\{position:sticky;top:-24px;/);
   const sales = readFileSync(path.join(PUBLIC, "js/member-sales.js"), "utf8"), owner = readFileSync(path.join(PUBLIC, "js/store-pack-orders.js"), "utf8");
-  assert.match(sales, /"po-head"/); assert.equal((owner.match(/"po-head"/g) ?? []).length, 2, "the shell and the reject dialog draw the sticky head");
+  assert.match(sales, /"po-dhead"/); assert.equal((owner.match(/"po-dhead"/g) ?? []).length, 2, "the shell and the reject dialog draw the sticky head");
   const bar = readFileSync(path.join(PUBLIC, "css/pack-member-bar.css"), "utf8");
   assert.doesNotMatch(bar, /\.pdn\{[^}]*z-index:\s*1[3-9]\d/);
+});
+
+test("the pop-up head class is not the table header class, and no display:none or table rule can reach it", () => {
+  const css = readFileSync(path.join(PUBLIC, "css/pack-store-orders.css"), "utf8");
+  assert.notEqual("po-dhead", "po-head");
+  assert.match(css, /\.po-head\b/, "the table header class still exists");
+  for (const rule of css.match(/[^{}]+\{[^}]*\}/g) ?? []) {
+    const sel = rule.slice(0, rule.indexOf("{"));
+    if (/po-dhead/.test(sel)) { assert.doesNotMatch(rule, /display\s*:\s*none/, sel); assert.doesNotMatch(rule, /text-transform|grid-template-columns/, sel); }
+    assert.ok(!(/(^|[\s,>+~])\.po-head\b/.test(sel) && /po-dhead/.test(sel)), "one rule must not mix them: " + sel);
+  }
+  for (const f of ["js/store-pack-orders.js", "js/member-sales.js"]) assert.doesNotMatch(readFileSync(path.join(PUBLIC, f), "utf8"), /"po-head"/, f);
 });

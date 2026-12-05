@@ -310,8 +310,8 @@ test("phone: the menu sits above the body as a compact two-column list (no tab r
 
 test("Partnership is in the top bar and the phone bar, and highlighted on its own page", async () => {
   const h = await text(await partnershipPage(dashOf(fake(base()))));
-  assert.match(h, /<a href="\/dashboard\/partnership\/" aria-current="page">Partnership<\/a>/);
-  assert.match(h, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/" aria-current="page">/);
+  assert.match(h, /<a href="\/dashboard\/partnership\/referral-links\/" aria-current="page">Partnership<\/a>/); // REFLINKS-DEFAULT-LANDING: the nav leads to Referral Links
+  assert.match(h, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/referral-links\/" aria-current="page">/);
 });
 
 

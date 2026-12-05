@@ -31,6 +31,8 @@
       try { history.replaceState(null, "", "#" + name); } catch {}
     });
   });
+  /* a bare /dashboard/partnership/ (no #section, no query) lands on Referral Links (Coach Ed, 2026-12-06, REFLINKS-DEFAULT-LANDING). The server cannot see the #hash, so this is done here, and #prospects, #team, #academy, #media, #settings and the Media filters (?...#media) are untouched. */
+  if (root.querySelector("[data-phq-sec]") && !location.hash && !location.search) { location.replace("/dashboard/partnership/referral-links/"); return; }
   if (root.querySelector("[data-phq-sec]")) {
     show(location.hash.replace("#", ""));
     if (NAMES.indexOf(location.hash.replace("#", "")) !== -1) toBody();

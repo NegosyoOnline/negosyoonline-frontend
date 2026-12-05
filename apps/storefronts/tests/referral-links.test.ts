@@ -10,6 +10,10 @@ import { partnershipPage } from "../src/lib/partnership-flow.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { REFERRAL_PAGES, referralLinkFor } from "../src/views/sante/partnership-config.ts";
 import { SITE } from "./site.ts";
+import vm from "node:vm";
+import { PARTNERSHIP_HOME, bottomItems, menuSections } from "../src/views/sante/member.ts";
+import { REFERRAL_LINKS_PATH } from "../src/views/sante/partnership.ts";
+import { storeContactsPage, storeProspectsPage } from "../src/lib/owner-flow.ts";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
 const env = { apiBase: "http://api.test", secret, hostAliases: {} } as unknown as import("../src/lib/env.ts").StorefrontEnv;
@@ -81,7 +85,7 @@ test("the Partnership page: the menu lists Referral Links (not active), the hero
 
 test("the script shares through the phone's sheet and falls back to Copy; the sheet has the row styles", () => {
   const root = path.join(import.meta.dirname, "../public/assets/sante");
-  const js = readFileSync(path.join(root, "js/pack-partnership.js"), "utf8");
+  const js = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/pack-partnership.js"), "utf8");
   assert.match(js, /navigator\.share/);
   assert.match(js, /AbortError/);
   const css = readFileSync(path.join(root, "css/pack-partnership.css"), "utf8");
@@ -96,4 +100,45 @@ test("menu order: Referral Links first, then Prospects, My Team, SMS Marketing, 
   const at = ["Referral Links", "Prospects", "My Team", "SMS Marketing", "Academy", "Media Library", "Settings"].map((l) => tabs.indexOf(`<span class="sec-lbl">${l}</span>`));
   assert.ok(at.every((n, i) => n > -1 && (i === 0 || n > at[i - 1])), at.join());
   assert.match(tabs, /aria-selected="true" data-phq-tab="prospects"/);
+});
+
+
+/* ---- REFLINKS-DEFAULT-LANDING (Coach Ed, 2026-12-06): Partnership opens Referral Links, not Prospects ------------------ */
+test("Partnership in the top bar and the phone bar leads to Referral Links, for every member type", async () => {
+  assert.equal(PARTNERSHIP_HOME, REFERRAL_LINKS_PATH);
+  for (const owner of [false, true]) {
+    assert.equal(menuSections(owner).find((s) => s.key === "partnership")?.path, REFERRAL_LINKS_PATH);
+    assert.equal(bottomItems(owner).find((n) => n.key === "partnership")?.path, REFERRAL_LINKS_PATH);
+  }
+  for (const type of ["member", "distributor"]) {
+    const h = await (await referralLinksPage(dashOf(answers(type)))).text();
+    assert.match(h, /<a href="\/dashboard\/partnership\/referral-links\/" aria-current="page">Partnership<\/a>/); // still highlighted in the bar
+    assert.match(h, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/referral-links\/" aria-current="page">/);
+    assert.match(h, /<a class="sec-tab active" href="\/dashboard\/partnership\/referral-links\/" aria-current="page"/); // Referral Links is the active menu item
+  }
+});
+
+function runPartnershipScript(url: { hash: string; search: string }) {
+  const js = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/pack-partnership.js"), "utf8");
+  const replaced: string[] = [];
+  const el = { querySelector: (q: string) => (q === "[data-phq-sec]" ? {} : null), querySelectorAll: () => [], addEventListener() {} };
+  const ctx = { document: { querySelector: () => el, getElementById: () => null, addEventListener() {} }, window: { addEventListener() {} }, location: { ...url, replace: (u: string) => replaced.push(u) }, history: { replaceState() {} } };
+  vm.runInNewContext(js, ctx);
+  return replaced;
+}
+test("the bare Partnership page goes to Referral Links on the client; #sections and queries are left alone", () => {
+  assert.deepEqual(runPartnershipScript({ hash: "", search: "" }), [REFERRAL_LINKS_PATH]);
+  for (const hash of ["#prospects", "#team", "#legacy", "#academy", "#media", "#settings"]) assert.deepEqual(runPartnershipScript({ hash, search: "" }), [], hash);
+  assert.deepEqual(runPartnershipScript({ hash: "#media", search: "?q=a" }), []);
+  assert.deepEqual(runPartnershipScript({ hash: "", search: "?q=a" }), []);
+});
+
+test("the server page still draws Prospects, the in-page menu and the hash links; the old store addresses keep their hash redirects", async () => {
+  const h = await (await partnershipPage(dashOf(answers("member")))).text();
+  assert.match(h, /data-phq-tab="prospects"/);
+  assert.match(h, /data-phq-sec="prospects"/);
+  const prospects = await storeProspectsPage(dashOf(answers("member")));
+  assert.equal(prospects.headers.get("location"), "/dashboard/partnership/#prospects");
+  const team = await storeContactsPage(dashOf(answers("member")));
+  assert.equal(team.headers.get("location"), "/dashboard/partnership/#team");
 });

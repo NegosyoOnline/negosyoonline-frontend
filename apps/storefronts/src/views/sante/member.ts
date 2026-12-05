@@ -40,13 +40,15 @@ export const EARN_LABEL = "Earn with Santé";
 export const EARN_MENU_ENABLED = false;
 export const MORE_LABEL = "More";
 export const HELP_PATH = "/dashboard/help/";
+/** Where Partnership in the top bar and the phone bar leads: Referral Links, not Prospects (Coach Ed, 2026-12-06, REFLINKS-DEFAULT-LANDING). Equal to REFERRAL_LINKS_PATH in views/sante/partnership.ts (a test holds them together). */
+export const PARTNERSHIP_HOME = "/dashboard/partnership/referral-links/";
 export const SECTIONS: readonly Section[] = [
   { key: "home", label: "Home", path: "/dashboard/", built: true, menu: true },
   { key: "products", label: "Products", path: "/dashboard/products/", built: true, menu: true },
   /* My Purchases is in the name dropdown and the phone More sheet, not the bar (Coach Ed, 2026-12-04, PARTNER-UI-UPDATE-1): */
   { key: "purchases", label: "My Purchases", path: PURCHASES_PATH, built: true, menu: false },
   /* Partnership (Coach Ed, 2026-12-01): in the top bar and the phone bar once another team's Partner HQ page exists; built:false keeps it out of every menu until that page flips it. */
-  { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", built: true, menu: true },
+  { key: "partnership", label: "Partnership", path: PARTNERSHIP_HOME, built: true, menu: true },
   /* In the name dropdown as "Help Center", not in the bar (Coach Ed, 2026-12-01): */
   { key: "help", label: "Help", path: HELP_PATH, built: true, menu: false },
   /* The "More" menu holds the Earn with Santé items (existing routes, permissions unchanged): */
@@ -189,7 +191,7 @@ const navIcon = (d: string): Markup => html`<span class="mbn-pill"><svg class="m
 const BOTTOM_ALL: readonly { key: string; label: string; path: string; icon: string }[] = [
   { key: "home", label: "Home", path: HOME_PATH, icon: NAV_ICONS.home },
   { key: "products", label: "Products", path: "/dashboard/products/", icon: NAV_ICONS.products },
-  { key: "partnership", label: "Partnership", path: "/dashboard/partnership/", icon: NAV_ICONS.partnership },
+  { key: "partnership", label: "Partnership", path: PARTNERSHIP_HOME, icon: NAV_ICONS.partnership },
 ];
 const BOTTOM_STORE_ORDERS = { key: "store-orders", label: "Orders", path: STORE_ORDERS_PATH, icon: NAV_ICONS.storeOrders };
 /** The bottom bar's items: 3, or 4 for the store owner (Orders after Products). */

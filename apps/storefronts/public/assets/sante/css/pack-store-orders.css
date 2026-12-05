@@ -125,8 +125,8 @@
 .sms-app .po-err{padding:18px 20px;border:1px solid var(--err-line);border-radius:12px;background:var(--err-bg);color:var(--err-text);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .sms-app .po-err h2{color:var(--err-h)!important;font-size:18px}
 .sms-app .po-err p{margin:0}
-.sms-app .po-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(5,10,30,.66)}
-.sms-app .po-dialog{box-sizing:border-box;max-height:calc(100vh - 48px);overflow-y:auto;width:min(480px,100%);padding:24px;border:1px solid var(--card-line);border-radius:16px;background:var(--card);color:var(--text)}
+.sms-app .po-overlay{position:fixed;inset:0;z-index:130;display:grid;place-items:center;padding:16px;background:rgba(5,10,30,.66)}
+.sms-app .po-dialog{box-sizing:border-box;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-bottom,0px));overflow-y:auto;width:min(480px,100%);padding:24px;border:1px solid var(--card-line);border-radius:16px;background:var(--card);color:var(--text)}
 /* On a phone or tablet the fixed bottom navigation (.mbn, z-index 110, up to 1024px) must not cover a pop-up: the overlay goes above it, at the z-index the navigation's own sheet (.mbn-sheet) uses. */
 @media (max-width:1024px){.sms-app .po-overlay{z-index:130}.sms-app .po-dialog{max-height:calc(100dvh - 32px - env(safe-area-inset-bottom,0px))}}
 .sms-app .po-dialog{overflow-wrap:anywhere}
@@ -522,3 +522,7 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 /* K6: the X shows no ring when a mouse or a tap opened the pop-up; only keyboard focus shows the thin house-green outline, never blue or gold */
 .sms-app .po-dialog .po-x:focus{outline:none;box-shadow:none}
 .sms-app .po-dialog .po-x:focus-visible{outline:2px solid var(--pk-focus,#03572d);outline-offset:-2px;box-shadow:none}
+/* The pop-up covers the sticky member bar at every width and fits the screen; the head (title and X) stays at the top while the body scrolls */
+.sms-app .po-dialog .po-head{position:sticky;top:-24px;z-index:2;margin:-24px -24px 12px;padding:24px 56px 12px 24px;background:var(--card);border-radius:16px 16px 0 0}
+.sms-app .po-dialog .po-head h2{margin:0!important;padding-right:0}
+.sms-app .po-dialog .po-head .po-x{top:8px;right:8px}

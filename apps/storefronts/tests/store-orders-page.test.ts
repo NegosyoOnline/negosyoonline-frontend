@@ -623,11 +623,11 @@ test("Update: a 429 shows a readable message, and a 404 the generic one", async 
   }
 });
 
-test("on a phone the Orders pop-ups sit above the fixed bottom navigation (.mbn is z-index 110; the overlay is 130 up to 1024px) and desktop keeps 80", () => {
+test("on a phone the Orders pop-ups sit above the fixed bottom navigation (.mbn is z-index 110; the overlay is 130 up to 1024px) and the overlay covers the member bar on desktop too", () => {
   const bar = readFileSync(path.join(PUBLIC, "css/pack-member-bar.css"), "utf8");
   assert.match(bar, /\.mbn \{[^}]*z-index: 110/);
   const css = readFileSync(path.join(PUBLIC, "css/pack-store-orders.css"), "utf8");
-  assert.match(css, /\.sms-app \.po-overlay\{position:fixed;inset:0;z-index:80;/);
+  assert.match(css, /\.sms-app \.po-overlay\{position:fixed;inset:0;z-index:130;/);
   assert.match(css, /@media \(max-width:1024px\)\{\.sms-app \.po-overlay\{z-index:130\}/);
 });
 
@@ -722,4 +722,15 @@ test("the X shows no ring for a mouse or tap (:focus) and a thin house-green out
   const css = readFileSync(path.join(PUBLIC, "css/pack-store-orders.css"), "utf8");
   assert.match(css, /\.po-dialog \.po-x:focus\{outline:none;box-shadow:none\}/);
   assert.match(css, /\.po-dialog \.po-x:focus-visible\{outline:2px solid var\(--pk-focus,#03572d\)/);
+});
+
+test("ORDERS pop-ups cover the member bar at every width, fit the viewport, and keep the head (title and X) at the top while the body scrolls", () => {
+  const css = readFileSync(path.join(PUBLIC, "css/pack-store-orders.css"), "utf8");
+  assert.doesNotMatch(css, /\.po-overlay\{[^}]*z-index:80/);
+  assert.match(css, /\.sms-app \.po-dialog\{box-sizing:border-box;max-height:calc\(100vh - 32px\);max-height:calc\(100dvh - 32px - env\(safe-area-inset-bottom,0px\)\);overflow-y:auto/);
+  assert.match(css, /\.po-dialog \.po-head\{position:sticky;top:-24px;/);
+  const sales = readFileSync(path.join(PUBLIC, "js/member-sales.js"), "utf8"), owner = readFileSync(path.join(PUBLIC, "js/store-pack-orders.js"), "utf8");
+  assert.match(sales, /"po-head"/); assert.equal((owner.match(/"po-head"/g) ?? []).length, 2, "the shell and the reject dialog draw the sticky head");
+  const bar = readFileSync(path.join(PUBLIC, "css/pack-member-bar.css"), "utf8");
+  assert.doesNotMatch(bar, /\.pdn\{[^}]*z-index:\s*1[3-9]\d/);
 });

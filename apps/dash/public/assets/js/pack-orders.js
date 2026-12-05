@@ -501,7 +501,7 @@
     }
     function paint(focusSel) {
       clear(dlg);
-      var title = h("h2", "", "Reject order " + o.order_number); title.setAttribute("id", "po-dh"); add(title, add(h("span", "mc-mpp"), pill())); dlg.appendChild(title); dlg.insertBefore(xBtn(function () { close(true); }), dlg.firstChild);
+      var title = h("h2", "", "Reject order " + o.order_number); title.setAttribute("id", "po-dh"); add(title, add(h("span", "mc-mpp"), pill())); dlg.appendChild(add(h("div", "po-head"), xBtn(function () { close(true); }), title));
       if (st.step === 1) {
         var fs = h("fieldset", "po-reasons"); fs.appendChild(h("legend", "", "Reason for rejection"));
         if (st.err === "reason") fs.setAttribute("aria-describedby", "po-reason-err");
@@ -572,7 +572,7 @@
     }
     closeDlg = close; S.dlg = true;
     add(slot, add(overlay, dlg)); document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
-    return { dlg: dlg, close: close, title: function (text) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(t); dlg.insertBefore(xBtn(function () { close(true); }), dlg.firstChild); } };
+    return { dlg: dlg, close: close, title: function (text) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(add(h("div", "po-head"), xBtn(function () { close(true); }), t)); } };
   }
   function field(label, node, id, err) {
     var w = h("div", "po-field"), l = h("label", "", label); l.setAttribute("for", id); node.setAttribute("id", id);

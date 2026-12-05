@@ -145,7 +145,7 @@
       else if (!e.shiftKey && (now === last || items.indexOf(now) < 0)) { e.preventDefault(); first.focus(); }
     }
     closeDlg = close; add(host, add(overlay, dlg)); document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
-    return { dlg: dlg, close: close, title: function (text) { clear(dlg); var x = h("button", "po-x"); x.setAttribute("type", "button"); x.setAttribute("aria-label", "Close"); x.appendChild(icon("M6 6l12 12M18 6L6 18", "2.2")); x.addEventListener("click", function () { close(true); }); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(dlg, x, t); } };
+    return { dlg: dlg, close: close, title: function (text) { clear(dlg); var x = h("button", "po-x"); x.setAttribute("type", "button"); x.setAttribute("aria-label", "Close"); x.appendChild(icon("M6 6l12 12M18 6L6 18", "2.2")); x.addEventListener("click", function () { close(true); }); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(dlg, add(h("div", "po-head"), x, t)); } };
   }
   function addrOpenBtn(o) { var b = btn("Add shipping details", "no-btn-primary", function (x) { addrDialog(o, x); }); b.setAttribute("id", "ad-open-" + o.id); return b; }
   function addrBlock(o, d) { return add(h("div", "po-addr"), add(h("div", "po-actions"), addrOpenBtn(o))); }

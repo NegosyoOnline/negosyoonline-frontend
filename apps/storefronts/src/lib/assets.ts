@@ -69,7 +69,7 @@ const VERSIONS: Record<string, string> = {
   "data/city-mun.json": "06b39d0d",
   "data/barangays.json": "4f4439a8",
   "css/pack-sms-base.css": "aaa9c407", // this storefront's own file: the dash tokens and shared pieces under .sms-app (distributor SMS Marketing, ClickUp z8uq9mn1rd)
-  "css/pack-sms.css": "aec6dd56", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
+  "css/pack-sms.css": "329b6999", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
   "css/pack-contacts.css": "9d2a3fe7", // this storefront's own file: the ported dash Contacts look (contacts.css)
   "js/sms-dash.js": "e4560013", // this storefront's own file: the NODash the ported scripts call (proxy, toast)
   "js/sms-compose.js": "b76e68a7", // ported from apps/dash inbox-sms.js: New SMS to a contact

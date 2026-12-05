@@ -168,7 +168,7 @@
 @media (prefers-reduced-motion: reduce) { .sms-app .ib-combo-caret { transition: none; } }
 
 /* ---- INBOX-UI (ClickUp z8uq9mg7c7) ---- */
-/* U6: the Inbox fills the screen under its header. The page itself does not scroll; the list and the thread each scroll inside their pane.
+/* U6: the Inbox fills the screen under its header. The page itself does not scroll; the list and the thread each scroll inside their pane. */
 #view-inbox .ib-listbody { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
 #view-inbox .ib-listbody > * { flex: none; }
 #view-inbox .ib-listbody > .ib-list { flex: 1 1 0; }

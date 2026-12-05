@@ -64,7 +64,9 @@ export async function storeSmsPage(d: Dash): Promise<Response> {
 
 /** GET /dashboard/partnership/store-contacts/: the owner's Store Contacts are now the My Team tab of the Partnership page (one My Team item, PARTNER-UI-UPDATE-1-FIX-1 F4); the old
     address redirects there so old links still land. No data moves. */
-export async function storeContactsPage(_d: Dash): Promise<Response> {
+export async function storeContactsPage(d: Dash): Promise<Response> {
+  /* the old ?tab=legacy link goes to the Partnership page, which sends the one allowed account to the Legacy Distributor item and everyone else to the plain page */
+  if (new URL(d.call.request.url).searchParams.get("tab") === "legacy") return redirect(`${PARTNERSHIP_PATH}?tab=legacy`, 308);
   return redirect(`${PARTNERSHIP_PATH}#team`, 308);
 }
 

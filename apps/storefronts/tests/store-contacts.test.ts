@@ -9,7 +9,7 @@ import path from "node:path";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { ownerApi, storeContactsPage } from "../src/lib/owner-flow.ts";
 import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
-import { CONTACTS_SCRIPTS, CONTACTS_STYLES, STORE_CONTACTS_PATH, storeContactsScreen } from "../src/views/sante/owner.ts";
+import { CONTACTS_SCRIPTS, CONTACTS_STYLES, LEGACY_SCRIPTS, LEGACY_STYLES, STORE_CONTACTS_PATH, storeContactsScreen } from "../src/views/sante/owner.ts";
 import { NO_FILTERS } from "../src/views/sante/media.ts";
 import { EMPTY_HUB } from "../src/views/sante/partnership-config.ts";
 import { partnershipContent } from "../src/views/sante/partnership.ts";
@@ -158,13 +158,21 @@ test("the old Store Contacts address redirects to the My Team tab, for the owner
   }
 });
 
+test("the old My Team ?tab=legacy address goes to the Partnership page's own check (which sends only the allowed account to #legacy)", async () => {
+  const res = await storeContactsPage(dashOf(fake({} as never), "http://www.santetest.com/dashboard/partnership/store-contacts/?tab=legacy"));
+  assert.equal(res.status, 308);
+  assert.equal(res.headers.get("location"), "/dashboard/partnership/?tab=legacy");
+});
+
 test("My Team for the store owner is the Store Contacts screen: the dash's element ids, the sample files, the sheets and scripts in order, no inline script", () => {
   const screen = storeContactsScreen().value;
   for (const id of ["view-contacts", "ct-root", "ct-live", "ct-dialog-slot"]) assert.match(screen, new RegExp(`id="${id}"`), id);
   assert.match(screen, /data-sample="\/assets\/sante\/data\/contacts-sample\.csv\?v=[0-9a-f]{8}"/);
-  assert.match(screen, /data-dist-sample="\/assets\/sante\/data\/distributors-sample\.csv\?v=[0-9a-f]{8}"/);
+  assert.doesNotMatch(screen, /data-dist-sample/); // the sample file of the Legacy Distributor list is on its own menu item now
   assert.doesNotMatch(screen, /<script/);
-  assert.ok(CONTACTS_SCRIPTS.indexOf("js/store-distributors.js") < CONTACTS_SCRIPTS.indexOf("js/store-contacts.js"));
+  assert.ok(!CONTACTS_SCRIPTS.includes("js/store-distributors.js") && !CONTACTS_STYLES.includes("css/pack-store-distributors.css")); // Legacy Distributor has its own menu item and loads on its own
+  assert.deepEqual(LEGACY_SCRIPTS, ["js/store-distributors.js"]);
+  assert.deepEqual(LEGACY_STYLES, ["css/pack-store-distributors.css"]);
   assert.equal(CONTACTS_SCRIPTS[CONTACTS_SCRIPTS.length - 1], "js/store-contacts-boot.js");
   assert.ok(CONTACTS_STYLES.indexOf("css/pack-sms-base.css") < CONTACTS_STYLES.indexOf("css/pack-store-contacts.css"));
   const page = partnershipContent({ ...input(true), ownerTeam: storeContactsScreen() }).value;
@@ -189,8 +197,7 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|document\.write|eval\(/);
   assert.match(src, /ct-combo-native/); // the select stays as the hidden source of truth behind the house dropdown
   assert.match(src, /role: "combobox"/);
-  assert.match(src, /"Legacy Distributor"[^]*switchTab\("legacy"\)/);
-  assert.match(src, /window\.NOStoreDistributors/);
+  assert.doesNotMatch(src, /Legacy Distributor"|switchTab\("legacy"\)|NOStoreDistributors|legacyOn/); // the head button and the tab are gone (z8uq9mq99c)
   const dist = readFileSync(path.join(PUBLIC, "js", "store-distributors.js"), "utf8");
   assert.match(dist, /var D = window\.NOOwner;/);
   assert.match(dist, /window\.NOStoreDistributors = /);
@@ -315,7 +322,7 @@ test("My Team filter bar: a segmented All | Member | Distributor, Rank and My Gr
   assert.match(src, /\[\["all", "All groups"\], \[REFS, "My referrals"\]\]/); // My referrals is the first option after the default
   for (const r of ["Member", "Distributor", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]) assert.ok(src.includes(`"${r}"]`), r);
   assert.match(src, /btn\("New group"/);
-  assert.match(src, /btn\("Legacy Distributor"/);
+  assert.doesNotMatch(src, /btn\("Legacy Distributor"/);
   assert.match(src, /btn\("Upload CSV"/);
   assert.match(src, /btn\("Add contact", "primary"/);
   assert.doesNotMatch(src, /moreMenu|ct-more|aria-haspopup/);

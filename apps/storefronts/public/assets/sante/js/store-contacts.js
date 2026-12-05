@@ -3,12 +3,11 @@
    (the four built-in groups first), the main group, and the two-step CSV upload, in the Santé Dashboard look. Since PARTNER-UI-UPDATE-1-FIX-2 (G3) the screen is the
    store owner's My Team in the TWC Inc dashboard My Team layout (source: /Users/edgeronilla/Dev/twcinc/app/partnership/templates/partnership/partials/_section_team.html,
    app/static/dashboard/subscriber/js/partnership.js team table, css/partnership.css .tbl-toolbar / .chipseg / .tbl / .tbl-foot): a row of filter chips (All, My referrals, the
-   membership types, the owner's own groups) with the search at the right, one table, a foot with the count; New group, Legacy Distributor, Upload CSV and Add contact are buttons
+   membership types, the owner's own groups) with the search at the right, one table, a foot with the count; New group, Upload CSV and Add contact are buttons
    over the table, and Edit and Delete are the row's icon buttons. The data calls are unchanged. It reaches Django only through the owner shim
    (owner-dash.js, window.NOOwner) and the proxy /dashboard/store/api/contacts/...; the dash's paths are kept and the shim drops the site. The list shows
    masked mobiles; the full mobile is fetched only when the owner opens one contact (that read is audited). Nothing is stored in the browser; an uploaded
-   file is read into memory, sent as text and dropped. Every API string reaches the page through textContent or D.el only. The Legacy Distributor tab mounts store-distributors.js (the dash's
-   distributors.js through the shim). Not ported: the nav probe and the hook the dash New SMS screen used. Plain ES5. */
+   file is read into memory, sent as text and dropped. Every API string reaches the page through textContent or D.el only. The Legacy Distributor screen is no longer a tab here: it is its own item of the Partnership menu (js/pack-partnership.js mounts store-distributors.js). Not ported: the nav probe and the hook the dash New SMS screen used. Plain ES5. */
 (function () {
   var D = window.NOOwner;
   var run = 0, S = null, closeDialog = null, searchTimer = null, req = 0;
@@ -287,7 +286,7 @@
 
   function show() {
     var mine = ++run, root = clear(byId("ct-root"));
-    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", kind: "", rank: "", cursor: "", page: 0, cursors: [""], rows: [], next: null, total: 0, rowNodes: {}, legacyOn: false, legacyMounted: false };
+    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", kind: "", rank: "", cursor: "", page: 0, cursors: [""], rows: [], next: null, total: 0, rowNodes: {} };
     root.setAttribute("aria-busy", "true");
     add(root, h("p", "ct-meta", "Loading your contacts…"));
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -301,16 +300,13 @@
         if (st.status === 404 || (st.ok && st.data && st.data.contacts === false)) { unavailable(); return; }
         if (!st.ok) { failedPanel(); return; }
         S.status = st.data || {};
-        checkLegacy(mine, function (ok) {
-          if (mine !== run || !S) return;
-          S.legacyOn = ok; S.tab = startTab();
-          loadGroups(mine, function () { render(); });
-        });
+        S.tab = startTab();
+        loadGroups(mine, function () { render(); });
       });
     });
   }
   function hide() {
-    unmountLegacy(); dropHeadSearch();
+    dropHeadSearch();
     run++; S = null; say("");
     if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
     if (closeDialog) closeDialog(false);
@@ -386,29 +382,9 @@
     D.call("GET", base() + "status/", null, true).then(function (res) { if (mine === run && S && res.ok) { S.status = res.data || S.status; paintHead(); paintSeg(); } });
   }
 
-  /* The Legacy Distributor tab (store-distributors.js, ported from the dash distributors.js, ClickUp z8uq9mn1t8): shown only while the module exists AND available(ctx) resolves true
-     (GET members/distributors/ answers 200). Everything is guarded, so the page works with no module loaded. */
-  function legacyCtx() { return { site: S.site, D: window.NOOwner }; }
-  function legacyMod() { var m = window.NOStoreDistributors; return m && typeof m.mount === "function" ? m : null; }
-  function checkLegacy(mine, then) {
-    var m = legacyMod(), p = null;
-    try { p = m && typeof m.available === "function" ? m.available(legacyCtx()) : null; } catch (e) { p = null; }
-    if (!p || typeof p.then !== "function") { then(false); return; }
-    p.then(function (ok) { then(ok === true); }, function () { then(false); });
-    void mine;
-  }
-  function unmountLegacy() {
-    if (!S || !S.legacyMounted) return;
-    S.legacyMounted = false;
-    var m = legacyMod(); try { if (m && typeof m.unmount === "function") m.unmount(); } catch (e) { /* a module's own failure never breaks the page */ }
-  }
-  function legacyPanel(panel) {
-    var m = legacyMod(); if (!m) return;
-    try { m.mount(panel, legacyCtx()); S.legacyMounted = true; } catch (e) { add(panel, h("p", "ct-note", DOWN)); }
-  }
   function startTab() {
     var t = ""; try { t = new URLSearchParams(location.search).get("tab") || ""; } catch (e) { t = ""; }
-    return (t === "legacy" && S.legacyOn) || t === "upload" ? t : "list";
+    return t === "upload" ? t : "list";
   }
   function keepTabInUrl(t) {
     try {
@@ -419,7 +395,7 @@
     } catch (e) { /* the address bar is a convenience only */ }
   }
   var SAMPLE = (function () { var r = document.getElementById("view-contacts"); return (r && r.getAttribute("data-sample")) || ""; })(); /* the page prints the sample file's own address (with its version) */
-  /* The page is the My Team list; Legacy Distributor and Upload CSV open in its place with a Back button (S.tab). */
+  /* The page is the My Team list; Upload CSV opens in its place with a Back button (S.tab). */
   function backBar() {
     var bar = h("div", "ct-back-bar");
     var a = h("button", "ct-back-link", "\u2190 Back to My Team"); a.setAttribute("type", "button"); a.addEventListener("click", function () { switchTab("list"); }); /* text-only link (Coach Ed, 2026-12-05) */
@@ -436,7 +412,6 @@
       add(main, panel); add(card, main); add(jr, card); add(root, jr);
     }
     if (S.tab === "list") listPanel(panel);
-    else if (S.tab === "legacy") legacyPanel(panel);
     else uploadPanel(panel);
   }
   /* "N contacts saved" (or "N of M" when the server sends a max): a small muted line at the foot of the groups column. */
@@ -449,7 +424,6 @@
   function paintHead() { var n = byId("ct-saved"); if (n) n.textContent = savedText(); }
   function switchTab(t) {
     if (!S || S.tab === t) return;
-    unmountLegacy();
     S.tab = t; S.upload = null; keepTabInUrl(t); render();
   }
 
@@ -518,7 +492,6 @@
     var plus = withIcon(btn("Add contact", "primary", function (b) { openForm(null, b); }), IC.plus); plus.classList.add("ct-plus"); plus.setAttribute("id", "ct-plus");
     var upload = withIcon(btn("Upload CSV", "ghost", function () { switchTab("upload"); }), IC.up); upload.setAttribute("id", "ct-upload");
     add(acts, addG);
-    if (S.legacyOn) add(acts, withIcon(btn("Legacy Distributor", "ghost", function () { switchTab("legacy"); }), IC.users));
     add(acts, upload, plus);
     var seg = h("div", "ct-seg"); seg.setAttribute("id", "ct-side"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Filter My Team");
     var rankBox = h("div", "ct-fsel ct-fsel-rank"), groupBox = h("div", "ct-fsel ct-fsel-group"), tools = h("div", "ct-gtools");

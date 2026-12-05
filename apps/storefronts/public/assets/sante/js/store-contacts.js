@@ -422,7 +422,8 @@
   /* The page is the My Team list; Legacy Distributor and Upload CSV open in its place with a Back button (S.tab). */
   function backBar() {
     var bar = h("div", "ct-back-bar");
-    add(bar, btn("Back to My Team", "ghost", function () { switchTab("list"); }));
+    var a = h("button", "ct-back-link", "\u2190 Back to My Team"); a.setAttribute("type", "button"); a.addEventListener("click", function () { switchTab("list"); }); /* text-only link (Coach Ed, 2026-12-05) */
+    add(bar, a);
     return bar;
   }
   function render() {
@@ -698,6 +699,74 @@
     });
     return out;
   }
+  /* Rank and Username in the Edit contact sheet (OWNER-RANK-EDIT and REFLINK-IS-USERNAME, z8uq9mq7x3; Coach Ed, 2026-12-05). main_group carries invite_id (a Legacy
+     invite: the Rank control shows), member_id (a member account: the Username field shows) and the member's username. Each saves on its own button, and the
+     list row follows in place. Ranks come in ladder order from main_group.choices (every choice but Member and Distributor). */
+  function ladderRanks(mg) {
+    var out = [];
+    (mg.choices || []).forEach(function (g) { (g.options || []).forEach(function (o) { if (o.code !== "member" && o.code !== "distributor") out.push([String(o.code), String(o.label)]); }); });
+    return out;
+  }
+  function rankInPlace(id, rank, label) {
+    if (!S) return;
+    (S.rows || []).forEach(function (r) {
+      if (String(r.id) !== String(id)) return;
+      r.rank = rank; r.rank_label = label;
+      var old = S.rowNodes[r.id]; if (old && old.parentNode) { var up = rowOf(r); old.parentNode.insertBefore(up, old); old.parentNode.removeChild(old); }
+    });
+  }
+  function rankEditor(c, mg, mainDd) {
+    var ranks = ladderRanks(mg); if (!ranks.length) return null;
+    var now = typeof c.rank === "string" && ranks.some(function (o) { return o[0] === c.rank; }) ? c.rank : (ranks.some(function (o) { return o[0] === mg.choice; }) ? mg.choice : "");
+    var dd = dropdown("ct-rank-edit", "Rank", [["", "No rank"]].concat(ranks), now, null);
+    var box = h("div", "ct-main-edit"), err = errBox(), ok = h("p", "ct-meta ct-main-note"); ok.setAttribute("role", "status");
+    var save = btn("Save rank", "ghost", function () {
+      showErr(err, ""); ok.textContent = "";
+      busy(save, true);
+      var mine = run, v = dd.sel.value;
+      D.call("POST", "/sites/" + S.site + "/members/distributors/" + encodeURIComponent(mg.invite_id) + "/rank/", { rank: v }, true).then(function (res) {
+        if (res.status === 401 || mine !== run || !S) return;
+        busy(save, false);
+        if (res.ok && res.data && typeof res.data === "object") {
+          var rank = typeof res.data.rank === "string" ? res.data.rank : "", label = typeof res.data.rank_label === "string" ? res.data.rank_label : "";
+          dd.sel.value = rank; dd.sync();
+          if (mainDd && mg.choice !== "member") { mg.choice = rank || "distributor"; mainDd.sel.value = mg.choice; mainDd.sync(); } /* the main group follows the rank: the answer is the invite's new rank */
+          c.rank = rank; c.rank_label = label;
+          rankInPlace(c.id, rank, label);
+          ok.textContent = "Rank saved."; say("Rank saved");
+          return;
+        }
+        if (res.status === 404) { showErr(err, "That distributor is no longer on your list."); return; }
+        showErr(err, fieldMessage(res, "rank") || msgOf(res, DOWN));
+      });
+    });
+    add(box, h("span", "ct-label", "Rank"), dd.wrap, add(h("div", "ct-actions"), save), ok, err);
+    return box;
+  }
+  function usernameEditor(c, mg) {
+    var input = textInput("ct-username", typeof mg.username === "string" ? mg.username : "", { maxlength: "80", autocapitalize: "none", spellcheck: "false" });
+    var f = field("Username", input, "Their referral link uses this username."), ok = h("p", "ct-meta ct-main-note"); ok.setAttribute("role", "status");
+    var save = btn("Save username", "ghost", function () {
+      bad(f, "", input); ok.textContent = "";
+      var v = input.value.trim(), was = typeof mg.username === "string" ? mg.username : "";
+      if (!v) { bad(f, "Enter a username.", input); input.focus(); return; }
+      busy(save, true);
+      var mine = run;
+      D.call("POST", "/sites/" + S.site + "/members/" + encodeURIComponent(mg.member_id) + "/username/", { username: v }, true).then(function (res) {
+        if (res.status === 401 || mine !== run || !S) return;
+        busy(save, false);
+        if (res.ok && res.data && typeof res.data.username === "string") {
+          mg.username = res.data.username; input.value = res.data.username;
+          ok.textContent = "Username saved." + (was && was.toLowerCase() !== res.data.username.toLowerCase() ? " Links with your old username will stop working." : ""); say("Username saved");
+          return;
+        }
+        if (res.status === 404) { bad(f, "That member is no longer available.", input); return; }
+        bad(f, fieldMessage(res, "referral_username") || fieldMessage(res, "username") || msgOf(res, DOWN), input);
+      });
+    });
+    var box = h("div", "ct-main-edit"); add(box, f, add(h("div", "ct-actions"), save), ok);
+    return box;
+  }
   /* The full mobile comes only from the detail read, and only when the owner opens this one contact to edit it. */
   function startEdit(c, opener) {
     var mine = run;
@@ -729,6 +798,8 @@
       mainBox = h("div", "ct-main-edit ct-locked"); add(mainBox, h("span", "ct-label", "Main group"), lc);
       if (mg.note) add(mainBox, h("p", "ct-meta ct-main-note", String(mg.note)));
     }
+    var rankBox = mg && typeof mg.invite_id === "string" && mg.invite_id ? rankEditor(c, mg, mainDd) : null;
+    var userBox = mg && typeof mg.member_id === "string" && mg.member_id ? usernameEditor(c, mg) : null;
     var fs = h("fieldset", "ct-checks"), lg = h("legend", "ct-label", "Groups"), have = groupIds(c).map(String), boxes = [], locked = [];
     add(fs, lg);
     if (!S.groups.length) add(fs, h("p", "ct-meta", "No groups yet. Add one with New group."));
@@ -771,7 +842,7 @@
         if (!shown) showErr(err, msgOf(res, DOWN));
       });
     });
-    add(box, title("Edit contact", "edit"), fFirst, fLast, fMobile, mainBox, fs, gerr, err, add(h("div", "ct-actions"), save, cancel));
+    add(box, title("Edit contact", "edit"), fFirst, fLast, fMobile, mainBox, rankBox, userBox, fs, gerr, err, add(h("div", "ct-actions"), save, cancel));
   }
 
   /* ----- add a contact (+) ----- */

@@ -23,6 +23,7 @@ import { footerBottom } from "./footer-business.ts";
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
 export const CLAIM_PATH = "/dashboard/claim/";
 export const HOME_PATH = "/dashboard/";
+export const USERNAME_PATH = "/dashboard/username/"; // the one-time "Your final Santé username" step (USERNAME-FINAL-AT-ONBOARDING)
 export const PURCHASES_PATH = "/dashboard/purchases/";
 /* The Help Center is the store's own contact section (Subscribers are separate businesses); /contact/ only takes the form post. */
 export const HELP_CENTER_PATH = "/#contact";

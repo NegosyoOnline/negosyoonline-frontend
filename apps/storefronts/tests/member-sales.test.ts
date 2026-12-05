@@ -135,13 +135,13 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
     window, document: doc, location: { search: "", pathname: "/dashboard/sales/", replace() {} }, console, URLSearchParams, Promise, Intl, Date, URL,
     Event: class { type: string; constructor(t: string) { this.type = t; } }, setTimeout, clearTimeout, requestAnimationFrame() {}, fetch, encodeURIComponent,
   });
-  for (const f of ["owner-dash.js", "order-address.js", "order-contact.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["sante-toast.js", "owner-dash.js", "order-address.js", "order-contact.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const $ = (id: string) => doc.getElementById(id)!;
   const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));
   const cell = (r: N, cls: string) => r.all((n) => n.classList.contains(cls))[0];
   const tiles = () => $("po-body").all((n) => n.classList.contains("ol-tile"));
-  return { $, rows, cell, tiles, calls, settle };
+  return { $, rows, cell, tiles, calls, settle, page: () => doc.body.textContent };
 }
 
 test("the table: Order # | Member | Membership package | Total | Status | Show details, from the sales the member closed", async () => {
@@ -302,8 +302,9 @@ test("Add shipping details on the Sales view: client checks block the post; 422 
   ] as const) {
     const { t, open } = await openAddr({}, ans); open.fire("click"); await t.settle();
     fillA(t, GOODA); saveBtn(t).fire("click"); await t.settle();
-    assert.ok(t.$("po-body").textContent.includes(want), want);
-    assert.ok(!t.$("po-body").textContent.includes(notWant), notWant);
+    const seen = t.$("po-body").textContent + t.page(); /* field errors stay in the form; a stale or other 409 is a toast (TOAST-MATCH-DASH) */
+    assert.ok(seen.includes(want), want);
+    assert.ok(!seen.includes(notWant), notWant);
   }
 });
 
@@ -352,5 +353,5 @@ test("Sales Update: 422 and 409 field messages show under the fields, and anothe
   c().all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await closed.settle();
   const mo = c().all((n) => n.getAttribute("name") === "new_mobile")[0]; mo.value = "9171234567"; mo.fire("input");
   c().all((n) => n.tagName === "BUTTON" && n.textContent === "Save")[0].fire("click"); await closed.settle();
-  assert.match(c().textContent, /This member's account is closed\./);
+  assert.match(closed.page(), /This member's account is closed\./);
 });

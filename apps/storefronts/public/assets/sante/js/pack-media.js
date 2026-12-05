@@ -41,7 +41,7 @@
   /* The button keeps its size: its three labels share one grid cell (pack-media.css) and only data-state changes which shows. */
   function copied(button, ok) {
     button.setAttribute("data-state", ok ? "ok" : "fail");
-    say(ok ? "Caption copied." : "The caption could not be copied.");
+    if (window.NOToast) window.NOToast(ok ? "Caption copied." : "The caption could not be copied.", "", ok ? "" : "error"); else say(ok ? "Caption copied." : "The caption could not be copied.");
     clearTimeout(timers[0]);
     timers[0] = setTimeout(function () { button.removeAttribute("data-state"); }, 1800);
   }

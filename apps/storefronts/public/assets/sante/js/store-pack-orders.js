@@ -196,10 +196,10 @@
       if (!F.pickerOk()) return; /* the picker shows its own error or the ZIP pop-up */
       var body = F.body();
       go.setAttribute("aria-busy", "true");
-      Promise.resolve(decide(o.id, "address", body, function () { st.form = STALE; }, function (r) {
+      Promise.resolve(decide(o.id, "address", body, null, function (r) {
         var f = (r.data && r.data.fields) || {}, m = {}; OA().FIELDS.forEach(function (k) { var t = f[k] || (k === "zip" ? f.postal_code : ""); if (typeof t === "string" && t) m[k] = t; });
-        st.errs = m; st.form = Object.keys(m).length ? "" : msg(r, "Check the highlighted fields."); st.focus = true;
-      }, function (m2) { st.form = m2; })).then(function () { if (S.addr[o.id]) { render(); if (st.focus) { st.focus = false; F.focusBad(st.errs); } } });
+        st.errs = m; st.form = ""; if (!Object.keys(m).length) D.toast("That did not work", msg(r, "Check the highlighted fields."), "error"); st.focus = true;
+      }, null)).then(function () { if (S.addr[o.id]) { render(); if (st.focus) { st.focus = false; F.focusBad(st.errs); } } });
     });
     return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
   }
@@ -250,7 +250,8 @@
         if (mine !== token || r.status === 401) return;
         if (r.ok) { D.toast(r.data && typeof r.data.saved_message === "string" && r.data.saved_message ? r.data.saved_message : "Contact details saved"); delete S.contact[o.id]; refreshDetail(o.id).then(function () { return reloadList(token, true); }); return; }
         var m = OC().fieldsOf(r); st.errs = m;
-        st.form = Object.keys(m).length ? "" : msg(r, r.status === 429 ? "Too many changes in a short time. Wait a few minutes, then try again." : r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again.");
+        st.form = "";
+        if (!Object.keys(m).length) D.toast("That did not work", msg(r, r.status === 429 ? "Too many changes in a short time. Wait a few minutes, then try again." : r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again."), "error");
         render(); if (Object.keys(m).length) F.focusBad(m);
       });
     });

@@ -1,15 +1,15 @@
 /* Store-owner port (ClickUp z8uq9mpu7e, S2): the Legacy Distributor tab of Store Contacts, from apps/dash distributors.js through the owner shim (window.NOOwner).
-   Mounted by store-contacts.js as window.NOStoreDistributors; the calls go to /dashboard/store/api/members/distributors/... (the shim drops the site). The sample CSV is the
-   page's data-dist-sample address. Original header follows.
+   Mounted by js/pack-partnership.js as window.NOStoreDistributors, into the Legacy Distributor item of the Partnership menu (after Media Library; only for the account capabilities.legacy_distributor allows, ClickUp z8uq9mq99c); the calls go to /dashboard/store/api/members/distributors/... (the shim drops the site). The sample CSV is the
+   page's data-dist-sample address (any element carrying it). Original header follows.
 /* Legacy Distributor (ClickUp z8uq9mn1t8, parent z8uq9mn1qg; rank subtask z8uq9mn6nz). A legacy TWC list: people on it claim a login without buying the pack. It is NOT the official
-   distributor list. It is a module mounted into a panel of the Contacts page (the "Legacy Distributor" tab, /contacts/?tab=legacy); it has no page, route, view or sidebar link of its own.
+   distributor list. It is a module mounted into a panel of the Contacts page (the "Legacy Distributor" tab, /contacts/?tab=legacy; here its own menu item); it has no page, route, view or sidebar link of its own.
    window.NOStoreDistributors = { mount(panelEl, ctx), unmount(), available(ctx) }.
    ctx: { site, D } (D is window.NODash; both optional). The site comes from ctx.site when given; otherwise it is read the way the other dash pages do (GET /sites/ then D.siteFromQuery, i.e. ?site= or the first site).
    mount(panelEl, ctx) draws into panelEl and is safe to call again (it unmounts first). unmount() removes everything it drew and every listener and timer; safe to call at any time.
    available(ctx) -> Promise<boolean>: true only when GET /sites/{id}/members/distributors/ answers 200 (a 404 means not a Santé site, or the members switch is off).
-   Reads GET /sites/{id}/members/distributors/?state=all|claimed|unclaimed&q=&page= (apps/members/api_distributors.py): this site only, 20 a page, in username order. The counts (Invited,
-   Claimed, Not yet claimed) are for the whole site; the filter and the search only change the rows. The mobile arrives already masked. No export. The Rank column is READ-ONLY: it shows the
-   imported starting rank (rank_label, "-" if none); the rank is changed on the contact (Coach Ed, 2026-12-02). "Add distributor" (POST .../members/distributors/ with username, mobile, first_name,
+   Reads GET /sites/{id}/members/distributors/?state=all|claimed|unclaimed&q=&page= (apps/members/api_distributors.py): this site only, 20 a page, in username order. The counts (All = Invited,
+   Claimed, Not yet claimed) sit in the filter tabs, "All (N)", and are for the whole site; the filter and the search only change the rows. The mobile arrives already masked. No export. The Rank column shows the rank (rank_label, "-" if none); its chip opens the Rank dialog, which posts
+   .../members/distributors/<invite_id>/rank/ (OWNER-RANK-EDIT, z8uq9mq7x3, Coach Ed 2026-12-05). "Add distributor" (POST .../members/distributors/ with username, mobile, first_name,
    last_name, type, rank, sponsor_username, diamond_username; the 400's field errors show under their boxes) and "Upload list" (one POST .../members/distributors/import/ {text}; the result shows counts
    and the refused lines, "Line N: reason"; sample file linked from the page) still take a rank: it is the imported starting rank. Sponsor and Diamond show "username - Name" when the
    list knows the name, else the username, else "-" (tracking only). API strings reach the page through textContent or D.el only. Plain ES5. NODistributors.util holds the pure helpers
@@ -17,7 +17,7 @@
 (function () {
   var D = window.NOOwner;
   var token = 0, S = null, rootEl = null;
-  var STATES = [["all", "All"], ["claimed", "Claimed"], ["unclaimed", "Not yet claimed"]];
+  var STATES = [["all", "All", "invited"], ["claimed", "Claimed", "claimed"], ["unclaimed", "Not yet claimed", "unclaimed"]];
   var RANKS = [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"]]; /* fallback; the API's `ranks` wins */
   var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5" };
 
@@ -27,7 +27,7 @@
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
   function root() { return rootEl; }
   /* the page prints the sample file's own address (with its version) */
-  function sampleHref() { var r = document.getElementById("view-contacts"); return (r && r.getAttribute("data-dist-sample")) || ""; }
+  function sampleHref() { var r = document.querySelector("[data-dist-sample]"); return (r && r.getAttribute("data-dist-sample")) || ""; }
   function say(text) { var l = byId("ds-live"); if (l) l.textContent = text; }
   function msgOf(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
 
@@ -145,23 +145,54 @@
     for (var i = 0; i < list.length; i++) if (list[i][0] === r.rank) return list[i][1];
     return "";
   }
-  /* One row's Rank cell: read-only, the imported starting rank (rank_label), "-" when there is none. */
-  function rankCell(r, list) {
-    var td = h("td", "ds-c-rank"), lab = rankLabel(r, list);
+  /* One row's Rank cell: the rank chip ("-" when there is none) as a button that opens the Rank dialog (OWNER-RANK-EDIT, z8uq9mq7x3; Coach Ed, 2026-12-05).
+     The owner changes the rank of a claimed or an unclaimed row; the chip and the label in the row follow the answer at once. */
+  function rankCell(r, list, onEdit) {
+    var td = h("td", "ds-c-rank"), lab = rankLabel(r, list), who = typeof r.username === "string" ? r.username : "";
     td.setAttribute("data-label", "Rank");
-    add(td, lab ? h("span", "chip chip-neutral", lab) : h("span", "ds-none", "-"));
+    var chip = lab ? h("span", "chip chip-neutral", lab) : h("span", "ds-none", "-");
+    if (typeof r.invite_id !== "string" || !r.invite_id) { add(td, chip); return td; }
+    var b = h("button", "ds-rank-btn"); b.setAttribute("type", "button"); b.setAttribute("aria-label", "Change rank of " + who + (lab ? ", now " + lab : ""));
+    add(b, chip, h("span", "ds-rank-edit", "Change"));
+    b.addEventListener("click", function () { onEdit(b); });
+    add(td, b);
     return td;
+  }
+  /* The Rank dialog: the house dropdown over the site's ranks in ladder order (+ "No rank"), Save posts members/distributors/<invite_id>/rank/ {rank}. */
+  function rankDialog(r, list, opener, done) {
+    if (!S || !S.site || typeof r.invite_id !== "string") return;
+    var site = S.site, view = openDialog("Rank", opener), body = view.body, mine = token;
+    var form = h("form", "ds-form"); form.setAttribute("novalidate", "novalidate");
+    add(body, h("p", "ds-dlg-lead", "Change the rank of " + (r.username || "this distributor") + (r.name ? " (" + r.name + ")" : "") + "."));
+    var sel = selectOf("ds-rank-sel", [["", "No rank"]].concat(list), typeof r.rank === "string" ? r.rank : "");
+    var box = labelled("ds-rank-sel-in", "Rank", h("div", "ds-rank")); box.input.appendChild(sel);
+    var general = h("p", "ds-ferr"); general.setAttribute("role", "alert");
+    var save = h("button", "no-btn no-btn-primary", "Save rank"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
+    save.setAttribute("type", "submit"); cancel.setAttribute("type", "button");
+    cancel.addEventListener("click", function () { closeDialog(true); });
+    add(form, box.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel)); add(body, form);
+    combo(sel, "Rank", null);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (save.disabled) return;
+      showErr(box, ""); general.textContent = "";
+      save.disabled = true; save.textContent = "Saving…";
+      D.call("POST", "/sites/" + site + "/members/distributors/" + encodeURIComponent(r.invite_id) + "/rank/", { rank: sel.value }, true).then(function (res) {
+        if (mine !== token || res.status === 401 || !DLG) return;
+        save.disabled = false; save.textContent = "Save rank";
+        if (res.ok && res.data && typeof res.data === "object") { closeDialog(true); done(res.data); flash("Rank saved"); say("Rank saved"); return; }
+        if (res.status === 404) { closeDialog(false); flash("That distributor is no longer on your list", "error"); if (S) read(); return; }
+        var fm = res.data && res.data.fields && res.data.fields.rank;
+        if (typeof fm === "string" && fm) { showErr(box, fm); say("Please check the rank"); } else general.textContent = msgOf(res, "We could not save the rank. Please try again.");
+      });
+    });
   }
 
   /* ---------- Add one / Upload a list: dialogs (a bottom sheet on phones) ---------- */
 
   var DLG = null;
-  function flash(text) {
-    var f = byId("ds-flash"); if (!f) return;
-    if (f.timer) { clearTimeout(f.timer); f.timer = null; }
-    f.textContent = text || ""; f.className = "ds-flash" + (text ? " is-on" : "");
-    if (text) f.timer = setTimeout(function () { f.timer = null; f.textContent = ""; f.className = "ds-flash"; }, 4000);
-  }
+  /* A confirmation is the shared Santé toast (js/sante-toast.js), a card at the top right. */
+  function flash(text, kind) { if (text && window.NOToast) window.NOToast(text, "", kind); }
   function lock(on) { var de = document.documentElement; if (de && de.classList) de.classList[on ? "add" : "remove"]("ds-lock"); }
   function closeDialog(refocus) {
     var d = DLG; if (!d) return;
@@ -395,12 +426,10 @@
     addBtn.setAttribute("type", "button"); upBtn.setAttribute("type", "button");
     addBtn.addEventListener("click", function () { addDialog(addBtn); }); upBtn.addEventListener("click", function () { uploadDialog(upBtn); });
     add(acts, addBtn, upBtn); add(head, txt, acts, tools);
-    var tiles = h("div", "ds-tiles"); tiles.setAttribute("id", "ds-tiles"); tiles.setAttribute("role", "group"); tiles.setAttribute("aria-label", "Distributor counts for the whole store");
     var chips = h("div", "ds-chips"); chips.setAttribute("id", "ds-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter distributors");
     var body = h("div", "ds-body"); body.setAttribute("id", "ds-body");
-    var flash = h("p", "ds-flash"); flash.setAttribute("id", "ds-flash"); flash.setAttribute("role", "status");
-    add(main, flash, tiles, chips, body); add(c, head, main);
-    drawTiles(); drawChips(); drawBody();
+    add(main, chips, body); add(c, head, main);
+    drawChips(); drawBody();
     return c;
   }
   function read() {
@@ -412,24 +441,15 @@
       if (!res.ok) { s.status = "error"; s.err = msgOf(res, ""); drawBody(); return; }
       s.data = res.data || {}; s.status = "ok";
       if (typeof s.data.page === "number" && s.data.page !== s.page) s.page = s.data.page;
-      drawTiles(); drawChips(); drawBody(); say("Distributors updated");
-    });
-  }
-  function drawTiles() {
-    var box = byId("ds-tiles"); if (!box || !S) return;
-    var c = S.data && S.data.counts || null;
-    clear(box);
-    [["Invited", c && c.invited, "invited"], ["Claimed", c && c.claimed, "claimed"], ["Not yet claimed", c && c.unclaimed, "unclaimed"]].forEach(function (t) {
-      var tile = h("div", "ds-tile ds-tile-" + t[2]);
-      add(tile, h("span", "ds-tile-n", c ? count(t[1]) : "–"), h("span", "ds-tile-l", t[0]));
-      add(box, tile);
+      drawChips(); drawBody(); say("Distributors updated");
     });
   }
   function drawChips() {
     var box = byId("ds-chips"); if (!box || !S) return;
+    var c = S.data && S.data.counts || null; /* the whole-site counts ride in the tab labels: All (Invited), Claimed, Not yet claimed */
     clear(box);
     STATES.forEach(function (st) {
-      var on = S.state === st[0], b = h("button", "ds-chip" + (on ? " is-on" : ""), st[1]);
+      var on = S.state === st[0], n = c ? count(c[st[2]]) : "–", b = h("button", "ds-chip" + (on ? " is-on" : ""), st[1] + " (" + n + ")");
       b.setAttribute("type", "button"); b.setAttribute("aria-pressed", String(on));
       b.addEventListener("click", function () { if (!S || S.state === st[0]) return; S.state = st[0]; S.page = 1; drawChips(); read(); });
       add(box, b);
@@ -445,7 +465,14 @@
     add(st, claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed"), claimed ? h("span", "ds-when-inline", day(r.claimed_at)) : null); /* on a desktop the date sits under the chip; the phone card has its own "Claimed on" line */
     var type = r.membership_type === "member" ? h("span", "chip chip-info", "Member") : h("span", "chip chip-neutral", "Distributor"); /* the claimed Member's type; an unclaimed invite is a Distributor (Coach Ed, 2026-12-01) */
     var when = claimed ? h("span", "", day(r.claimed_at)) : h("span", "ds-none", "–");
-    var rankTd = rankCell(r, list);
+    var rankTd = rankCell(r, list, function (opener) {
+      rankDialog(r, list, opener, function (nr) {
+        if (typeof nr.rank !== "undefined") r.rank = nr.rank;
+        if (typeof nr.rank_label !== "undefined") r.rank_label = nr.rank_label;
+        var fresh = row(r, list); if (tr.parentNode) { tr.parentNode.insertBefore(fresh, tr); tr.parentNode.removeChild(tr); }
+        var nb = fresh.querySelector ? fresh.querySelector(".ds-rank-btn") : null; if (nb && nb.focus) nb.focus();
+      });
+    });
     var sp = person(r.sponsor_username, r.sponsor_name), di = person(r.diamond_username, r.diamond_name);
     var LABELS = { "ds-c-who": "", "ds-c-type": "", "ds-c-sponsor": "Sponsor", "ds-c-diamond": "Diamond", "ds-c-mobile": "Mobile", "ds-c-state": "Status", "ds-c-when": "Claimed on" };
     [["ds-c-who", who], ["ds-c-type", type], ["ds-c-rank", rankTd], ["ds-c-sponsor", h("span", sp === "-" ? "ds-none" : "", sp)], ["ds-c-diamond", h("span", di === "-" ? "ds-none" : "", di)], ["ds-c-mobile", h("span", "ds-mobile", typeof r.mobile_masked === "string" ? r.mobile_masked : "")], ["ds-c-state", st], ["ds-c-when", when]].forEach(function (x) {

@@ -170,10 +170,10 @@ test("POST request: +63 number goes to Django with a new binding; the code step 
     assert.equal(body.host, "demo-store.negosyotest.com");
     assert.match(body.binding, /^[A-Za-z0-9_-]{43}$/);
     const page = await r.text();
-    assert.doesNotMatch(page, /Enter your OTP/); // the old title above "Check your email" is gone
-    assert.match(page, />Check your email<\/h2>/);
-    assert.match(page, /Your code was sent to your email, not by text\./);
-    assert.match(page, /No email\? Check Spam, or tap Send a new code\./);
+    assert.doesNotMatch(page, /Enter your OTP/); // the old title above "Check your phone" is gone
+    assert.match(page, />Check your phone<\/h2>/);
+    assert.match(page, /Your code was sent by text to the number you typed\./);
+    assert.match(page, /No text\? Wait a minute, or tap Send a new code\./);
     assert.doesNotMatch(page, /If this matches a member/);
     assert.equal((page.match(/class="otp-box[ "]/g) ?? []).length, 6);
     const cookie = setCookies(r).find((c) => c.startsWith("no_member_pre="))!;
@@ -189,25 +189,78 @@ test("POST request with a typed email: the page says where the code went, masked
     const page = await r.text();
     assert.match(page, /We emailed a code to <strong>b\*\*\*@example\.test<\/strong>/);
     assert.doesNotMatch(page, /ben\.d@/);
-    assert.doesNotMatch(page, /Check your email|No email\? Check Spam|If this matches a member/);
+    assert.doesNotMatch(page, /Check your phone|No text\? Wait a minute|If this matches a member/);
     assert.match(page, /name="sent_to" value="b\*\*\*@example\.test"/); // carried so resend and a wrong code keep saying where
     const again = await (await signInPost(post("/dashboard/sign-in/", { action: "resend", sent_to: "b***@example.test" }, {}, `no_member_pre=${BINDING}`))).text();
     assert.match(again, /We emailed a code to <strong>b\*\*\*@example\.test<\/strong>/);
     const forged = await (await signInPost(post("/dashboard/sign-in/", { action: "resend", sent_to: "<script>x</script>" }, {}, `no_member_pre=${BINDING}`))).text();
     assert.doesNotMatch(forged, /<script>x|We emailed a code to/);
-    assert.match(forged, />Check your email<\/h2>/);
+    assert.match(forged, />Check your phone<\/h2>/);
   });
   await withDjango({ "signin/request": json(200, answer) }, async () => {
     const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", contact: "917 123 4567" }))).text();
-    assert.match(page, />Check your email<\/h2>/);
-    assert.match(page, /Your code was sent to your email, not by text\./);
-    assert.match(page, /No email\? Check Spam, or tap Send a new code\./);
+    assert.match(page, />Check your phone<\/h2>/);
+    assert.match(page, /Your code was sent by text to the number you typed\./);
+    assert.match(page, /No text\? Wait a minute, or tap Send a new code\./);
     const card = page.slice(page.indexOf('<div class="sc-card">'), page.indexOf('</main>') > 0 ? page.indexOf('</main>') : undefined);
     assert.doesNotMatch(card, /We emailed a code|@|If this matches a member|sent_to/);
   });
   await withDjango({ "signin/request": json(200, { ...answer, offer_email: true }) }, async () => {
     const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", contact: "ben.d@example.test" }))).text();
     assert.match(page, /Email me a code/);
+  });
+});
+
+const EMAIL_HEAD = />Check your email<\/h2>/;
+const EMAIL_BODY = /Your code was sent to the email on file for this number\./;
+const EMAIL_FOOT = /No email\? Check Spam, or tap Send a new code\./;
+const cardOf = (page: string) => page.slice(page.indexOf('<div class="sc-card">'));
+const BIND = `no_member_pre=${BINDING}`;
+
+test("sign-in code wording follows the channel: email fallback for a typed mobile says email, never phone, never an address; resend goes back to the phone wording or the offer", async () => {
+  // request (mobile) -> offer_email -> email -> code screen shows the email wording; then resend goes back to the phone wording
+  await withDjango({ "signin/request": json(200, { ...answer, offer_email: true }), "signin/accept-email": json(200, answer), "signin/resend": json(200, answer) }, async () => {
+    const offer = await (await signInPost(post("/dashboard/sign-in/", { action: "request", contact: "917 123 4567" }))).text();
+    assert.match(offer, /Email me a code/);
+    const emailed = await (await signInPost(post("/dashboard/sign-in/", { action: "email" }, {}, BIND))).text();
+    assert.match(emailed, EMAIL_HEAD);
+    assert.match(emailed, EMAIL_BODY);
+    assert.match(emailed, EMAIL_FOOT);
+    assert.doesNotMatch(emailed, /Check your phone|sent by text|No text\?|We emailed a code to|\*\*\*@/);
+    assert.match(emailed, /name="sent_via" value="email"/);
+    // resend asks Django to try the typed number again (SMS first), so it shows the phone wording, never a stale email claim
+    const again = await (await signInPost(post("/dashboard/sign-in/", { action: "resend", sent_via: "email" }, {}, BIND))).text();
+    assert.match(again, />Check your phone<\/h2>/);
+    assert.doesNotMatch(again, /Check your email|name="sent_via"/);
+    // and when the retried SMS fails again, resend shows the email offer, not the email wording
+    await withDjango({ "signin/resend": json(200, { ...answer, offer_email: true }) }, async () => {
+      const offered = await (await signInPost(post("/dashboard/sign-in/", { action: "resend", sent_via: "email" }, {}, BIND))).text();
+      assert.match(offered, /Email me a code/);
+      assert.doesNotMatch(offered, /Check your email/);
+    });
+    // a wrong code keeps the channel in the form it posts next
+    const wrong = json(400, { error: { code: "wrong_code", message: "That code did not work. Please try again.", fields: { code: ["That code did not work. Please try again."] } } });
+    await withDjango({ "signin/verify": wrong }, async () => {
+      const page = await (await signInPost(post("/dashboard/sign-in/", { action: "verify", code: "1", sent_via: "email" }, {}, BIND))).text();
+      assert.match(page, /name="sent_via" value="email"/);
+    });
+  });
+});
+
+test("sign-in code wording: a forged or stale channel gives the phone wording (the Text me instead action is off, TEXT_ME_ENABLED, and clears the channel in route code); a typed email keeps its masked address", async () => {
+  await withDjango({ "signin/resend": json(200, answer), "signin/request": json(200, answer) }, async () => {
+    for (const forged of ["<script>x</script>", "EMAIL", "email ", "phone", "text"]) {
+      const page = await (await signInPost(post("/dashboard/sign-in/", { action: "resend", sent_via: forged }, {}, BIND))).text();
+      assert.match(page, />Check your phone<\/h2>/);
+      assert.doesNotMatch(page, /<script>x|Check your email|name="sent_via"/);
+    }
+    // a typed email: the masked address, no channel wording
+    const typed = await (await signInPost(post("/dashboard/sign-in/", { action: "request", contact: "ben.d@example.test" }))).text();
+    assert.match(typed, /We emailed a code to <strong>b\*\*\*@example\.test<\/strong>/);
+    assert.doesNotMatch(cardOf(typed), /Check your (email|phone)|name="sent_via"/);
+    // a fresh typed mobile never inherits an old channel
+    const mobile = await (await signInPost(post("/dashboard/sign-in/", { action: "request", contact: "917 123 4567", sent_via: "email" }))).text();
+    assert.match(mobile, />Check your phone<\/h2>/);
   });
 });
 
@@ -414,7 +467,7 @@ test("the sign-in page keeps TWCinc's wording and its hooks", () => {
   const paused = signInDocument(v, signInModel({ error_code: "sms_paused", error_message: "Please try again shortly.", hint: "If you have verified your email, you can sign in with it instead." })).value;
   assert.match(paused, /<b>Please try again shortly\.<\/b><br>If you have verified your email/);
   const contact = signInDocument(v, signInModel()).value;
-  for (const text of ["Email or mobile number", "you@example.com", "Send Verification Code", "We&rsquo;ll email you a one-time code"]) assert.ok(contact.includes(text), text);
+  for (const text of ["Email or mobile number", "you@example.com", "Send Verification Code", "We&rsquo;ll send a one-time code to it"]) assert.ok(contact.includes(text), text);
   assert.ok(contact.indexOf("Email or mobile number") > 0 && !/Mobile Number<|\+63|9XX XXX XXXX|data-pp-phone|text you|We&rsquo;ll text/.test(contact), "email first; no SMS wording");
   assert.match(contact, /<input id="contact"[^>]*type="text"[^>]*name="contact"/);
 });

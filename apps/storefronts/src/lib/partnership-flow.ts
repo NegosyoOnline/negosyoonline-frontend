@@ -13,11 +13,12 @@ import { chrome, memberDocument } from "../views/sante/member.ts";
 import { NO_FILTERS, hasFilter } from "../views/sante/media.ts";
 import { EMPTY_HUB, referralLink, type Hub } from "../views/sante/partnership-config.ts";
 import { servedHost } from "./seo.ts";
-import { isStoreOwner, memberOwnerPing } from "./django.ts";
-import { CONTACTS_SCRIPTS, CONTACTS_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, storeContactsScreen, storeProspectsScreen } from "../views/sante/owner.ts";
+import { redirect } from "./member.ts";
+import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts";
+import { CONTACTS_SCRIPTS, CONTACTS_STYLES, LEGACY_SCRIPTS, LEGACY_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, storeContactsScreen, storeProspectsScreen } from "../views/sante/owner.ts";
 import { cleanHost } from "./host.ts";
 import { memberPartnership } from "./partnership-api.ts";
-import { academyCount, partnershipContent, EMPTY_FRAME, type AcademyCourse, type AcademyData, type Frame, type MediaData } from "../views/sante/partnership.ts";
+import { academyCount, partnershipContent, EMPTY_FRAME, PARTNERSHIP_PATH, type AcademyCourse, type AcademyData, type Frame, type MediaData } from "../views/sante/partnership.ts";
 import { resumeLesson } from "../views/sante/training.ts";
 import { rankSlug } from "../views/sante/partnership-config.ts";
 
@@ -71,6 +72,8 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   const locked = await gate0.lock;
   if (locked) return locked;
   const params = new URL(d.call.request.url).searchParams;
+  /* the old My Team ?tab=legacy address: the Legacy Distributor item when this account has it, else the plain page (nothing extra) */
+  if (params.get("tab") === "legacy") return redirect(`${PARTNERSHIP_PATH}${canLegacyDistributor(s.member) ? "#legacy" : ""}`, 308);
   const more = await mediaFragment(d, params); // "Load 12 more", in place
   if (more) return more;
   const a = { host: d.call.host, token: d.call.member_token };
@@ -93,9 +96,10 @@ export async function partnershipPage(d: Dash): Promise<Response> {
     : { state: "failed" };
   /* the store-wide list only for the verified owner (the same /me capability and server-side ping as the store pages); anyone else sees their own referral prospects */
   const storeList = ping !== null && ping.state === "ok";
-  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : {}) });
+  const legacy = storeList && canLegacyDistributor(s.member);
+  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, legacy, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : {}) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES] : STYLES,
+    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...(legacy ? LEGACY_SCRIPTS : []), ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES, ...(legacy ? LEGACY_STYLES : [])] : STYLES,
   }));
 }
 
@@ -109,5 +113,5 @@ export async function partnershipFrameData(d: Dash, member: Parameters<typeof is
   const hub: Hub = hubRead.state === "ok"
     ? { referral_username: hubRead.referral_username, referral_link: referralLink(linkHost(d.call.request), hubRead.referral_username), prospects: hubRead.prospects, team: hubRead.team }
     : EMPTY_HUB;
-  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), storeList: isStoreOwner(member), storeTeam: isStoreOwner(member) };
+  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), storeList: isStoreOwner(member), storeTeam: isStoreOwner(member), legacy: isStoreOwner(member) && canLegacyDistributor(member) };
 }

@@ -52,6 +52,9 @@ const PLAIN = member({ sms_marketing: false, store_owner: false });
 const NOT_FOUND: Reply = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
 const plan = (method: string, p: string, query: Record<string, string> = {}, body: unknown = {}): Plan | null => planOf(method, p.split("/"), query, body);
 
+/* The live address of the Android app (GATEWAY-APP-LIVE). The one place the tests name it: change it here and in store-sms.js together. */
+const GATEWAY_APK_URL = "https://qwas8x6ypjvemymt.public.blob.vercel-storage.com/negosyoonline-sms-gateway-0.2.0.apk";
+
 test("every route the ported Bulk SMS and Schedule SMS screens call is on the allow-list, and goes to the contract's path (list and create, PATCH and update are told apart)", () => {
   const cases: [string, string, string][] = [
     ["GET", `${B}/status`, `${B}/status`],
@@ -410,7 +413,7 @@ test("a compose goes to Django with the secret, host and token and the site and 
   assert.equal((await api("inquiries/sms/compose", { method: "POST", body: send })(f)).status, 409);
 });
 
-test("Settings (FIX-2 G4): the store's phone card reads sms-gateway/ and offers Pair my phone; the app steps are there, with Download link coming soon until the one constant is set", async () => {
+test("Settings (FIX-2 G4): the store's phone card reads sms-gateway/ and offers Pair my phone; the app steps are there, with the Download button pointing at the one constant", async () => {
   const t = await openPage({ tab: "settings", channels: { status: 200, body: { sms_available: true, sms_enabled: true } } });
   const text = t.$("ib-root")!.textContent;
   assert.match(text, /Text messages \(SMS\)/);
@@ -420,17 +423,21 @@ test("Settings (FIX-2 G4): the store's phone card reads sms-gateway/ and offers 
   assert.ok(t.$("ss-pair"), "Pair my phone is offered");
   assert.match(text, /Set up the SMS Gateway app/);
   for (const w of ["Before you start", "Download the app", "Install it", "Open the app and sign in", "Server address", "Token", "Tap Log in", "Connected", "Turn the gateway on", "Gateway on", "Unrestricted", "Check that it works"]) assert.ok(text.includes(w), w);
-  assert.equal(t.$("ss-download")!.textContent, "Download link coming soon.");
-  assert.equal(t.$("ss-download")!.tagName, "P");
-  assert.equal((t.window as { NOStoreSms: { util: { appUrl: () => string } } }).NOStoreSms.util.appUrl(), "", "the download address is one constant, not decided yet");
-  assert.equal(t.$("ib-root")!.all((n) => n.tagName === "A").length, 0, "no link until the address is set");
+  const appUrl = (t.window as { NOStoreSms: { util: { appUrl: () => string } } }).NOStoreSms.util.appUrl();
+  assert.equal(appUrl, GATEWAY_APK_URL);
+  const u = new URL(appUrl);
+  assert.deepEqual([u.protocol, u.host, u.pathname.endsWith(".apk")], ["https:", new URL(GATEWAY_APK_URL).host, true]);
+  assert.equal(t.$("ss-download")!.tagName, "A");
+  assert.equal(t.$("ss-download")!.getAttribute("href"), appUrl);
+  assert.equal(t.$("ss-download")!.textContent, "Download the app");
+  assert.doesNotMatch(text, /coming soon/i);
   assert.deepEqual(t.sends, []);
 });
 
-test("the steps' download address is written once, in store-sms.js, and becomes a link only for an https:// address", () => {
+test("the steps' download address is written once, in store-sms.js, and is the live .apk address; only an https:// address becomes a link", () => {
   const src = readFileSync(path.join(PUBLIC, "js", "store-sms.js"), "utf8");
   assert.equal([...src.matchAll(/var GATEWAY_APP_URL = /g)].length, 1);
-  assert.match(src, /var GATEWAY_APP_URL = "";/);
+  assert.ok(src.includes(`var GATEWAY_APP_URL = "${GATEWAY_APK_URL}";`));
   assert.match(src, /\^https:/); // only an https:// address becomes a link
 });
 

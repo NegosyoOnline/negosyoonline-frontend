@@ -3,12 +3,11 @@
    (the four built-in groups first), the main group, and the two-step CSV upload, in the Santé Dashboard look. Since PARTNER-UI-UPDATE-1-FIX-2 (G3) the screen is the
    store owner's My Team in the TWC Inc dashboard My Team layout (source: /Users/edgeronilla/Dev/twcinc/app/partnership/templates/partnership/partials/_section_team.html,
    app/static/dashboard/subscriber/js/partnership.js team table, css/partnership.css .tbl-toolbar / .chipseg / .tbl / .tbl-foot): a row of filter chips (All, My referrals, the
-   membership types, the owner's own groups) with the search at the right, one table, a foot with the count; New group, Legacy Distributor, Upload CSV and Add contact are buttons
+   membership types, the owner's own groups) with the search at the right, one table, a foot with the count; New group, Upload CSV and Add contact are buttons
    over the table, and Edit and Delete are the row's icon buttons. The data calls are unchanged. It reaches Django only through the owner shim
    (owner-dash.js, window.NOOwner) and the proxy /dashboard/store/api/contacts/...; the dash's paths are kept and the shim drops the site. The list shows
    masked mobiles; the full mobile is fetched only when the owner opens one contact (that read is audited). Nothing is stored in the browser; an uploaded
-   file is read into memory, sent as text and dropped. Every API string reaches the page through textContent or D.el only. The Legacy Distributor tab mounts store-distributors.js (the dash's
-   distributors.js through the shim). Not ported: the nav probe and the hook the dash New SMS screen used. Plain ES5. */
+   file is read into memory, sent as text and dropped. Every API string reaches the page through textContent or D.el only. The Legacy Distributor screen is no longer a tab here: it is its own item of the Partnership menu (js/pack-partnership.js mounts store-distributors.js). Not ported: the nav probe and the hook the dash New SMS screen used. Plain ES5. */
 (function () {
   var D = window.NOOwner;
   var run = 0, S = null, closeDialog = null, searchTimer = null, req = 0;
@@ -97,6 +96,13 @@
     d = d || {};
     return { news: num(d["new"]), already: num(d.already), refused: Array.isArray(d.refused) ? d.refused.filter(function (r) { return r && typeof r === "object"; }) : [] };
   }
+  function saveLabel(c, gname) {
+    if (!gname) return c.news ? "Add " + countText(c.news) : "Nothing new to add";
+    if (c.news && c.already) return "Add " + whole(c.news) + " new, put " + whole(c.already) + " in " + gname;
+    if (c.already) return "Add " + whole(c.already) + " to " + gname;
+    return c.news ? "Add " + countText(c.news) : "Nothing new to add";
+  }
+  function groupNameOf(id) { var g = (S && S.groups || []).filter(function (x) { return String(x.id) === String(id); })[0]; return g ? String(g.name) : ""; }
   function countText(n) { return n + (n === 1 ? " contact" : " contacts"); }
   function whole(n) { try { return Number(n).toLocaleString("en-PH"); } catch (e) { return String(n); } }
   /* ---- AUTO-GROUPS (z8uq9mn889): the groups carry builtin: true for the four that fill themselves from the store's Santé members. The key is
@@ -280,7 +286,7 @@
 
   function show() {
     var mine = ++run, root = clear(byId("ct-root"));
-    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", kind: "", rank: "", cursor: "", page: 0, cursors: [""], rows: [], next: null, total: 0, rowNodes: {}, legacyOn: false, legacyMounted: false };
+    S = { site: null, tab: "list", status: null, groups: [], q: "", group: "", kind: "", rank: "", cursor: "", page: 0, cursors: [""], rows: [], next: null, total: 0, rowNodes: {} };
     root.setAttribute("aria-busy", "true");
     add(root, h("p", "ct-meta", "Loading your contacts…"));
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -294,16 +300,13 @@
         if (st.status === 404 || (st.ok && st.data && st.data.contacts === false)) { unavailable(); return; }
         if (!st.ok) { failedPanel(); return; }
         S.status = st.data || {};
-        checkLegacy(mine, function (ok) {
-          if (mine !== run || !S) return;
-          S.legacyOn = ok; S.tab = startTab();
-          loadGroups(mine, function () { render(); });
-        });
+        S.tab = startTab();
+        loadGroups(mine, function () { render(); });
       });
     });
   }
   function hide() {
-    unmountLegacy(); dropHeadSearch();
+    dropHeadSearch();
     run++; S = null; say("");
     if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
     if (closeDialog) closeDialog(false);
@@ -379,29 +382,9 @@
     D.call("GET", base() + "status/", null, true).then(function (res) { if (mine === run && S && res.ok) { S.status = res.data || S.status; paintHead(); paintSeg(); } });
   }
 
-  /* The Legacy Distributor tab (store-distributors.js, ported from the dash distributors.js, ClickUp z8uq9mn1t8): shown only while the module exists AND available(ctx) resolves true
-     (GET members/distributors/ answers 200). Everything is guarded, so the page works with no module loaded. */
-  function legacyCtx() { return { site: S.site, D: window.NOOwner }; }
-  function legacyMod() { var m = window.NOStoreDistributors; return m && typeof m.mount === "function" ? m : null; }
-  function checkLegacy(mine, then) {
-    var m = legacyMod(), p = null;
-    try { p = m && typeof m.available === "function" ? m.available(legacyCtx()) : null; } catch (e) { p = null; }
-    if (!p || typeof p.then !== "function") { then(false); return; }
-    p.then(function (ok) { then(ok === true); }, function () { then(false); });
-    void mine;
-  }
-  function unmountLegacy() {
-    if (!S || !S.legacyMounted) return;
-    S.legacyMounted = false;
-    var m = legacyMod(); try { if (m && typeof m.unmount === "function") m.unmount(); } catch (e) { /* a module's own failure never breaks the page */ }
-  }
-  function legacyPanel(panel) {
-    var m = legacyMod(); if (!m) return;
-    try { m.mount(panel, legacyCtx()); S.legacyMounted = true; } catch (e) { add(panel, h("p", "ct-note", DOWN)); }
-  }
   function startTab() {
     var t = ""; try { t = new URLSearchParams(location.search).get("tab") || ""; } catch (e) { t = ""; }
-    return (t === "legacy" && S.legacyOn) || t === "upload" ? t : "list";
+    return t === "upload" ? t : "list";
   }
   function keepTabInUrl(t) {
     try {
@@ -412,10 +395,11 @@
     } catch (e) { /* the address bar is a convenience only */ }
   }
   var SAMPLE = (function () { var r = document.getElementById("view-contacts"); return (r && r.getAttribute("data-sample")) || ""; })(); /* the page prints the sample file's own address (with its version) */
-  /* The page is the My Team list; Legacy Distributor and Upload CSV open in its place with a Back button (S.tab). */
+  /* The page is the My Team list; Upload CSV opens in its place with a Back button (S.tab). */
   function backBar() {
     var bar = h("div", "ct-back-bar");
-    add(bar, btn("Back to My Team", "ghost", function () { switchTab("list"); }));
+    var a = h("button", "ct-back-link", "\u2190 Back to My Team"); a.setAttribute("type", "button"); a.addEventListener("click", function () { switchTab("list"); }); /* text-only link (Coach Ed, 2026-12-05) */
+    add(bar, a);
     return bar;
   }
   function render() {
@@ -428,7 +412,6 @@
       add(main, panel); add(card, main); add(jr, card); add(root, jr);
     }
     if (S.tab === "list") listPanel(panel);
-    else if (S.tab === "legacy") legacyPanel(panel);
     else uploadPanel(panel);
   }
   /* "N contacts saved" (or "N of M" when the server sends a max): a small muted line at the foot of the groups column. */
@@ -441,7 +424,6 @@
   function paintHead() { var n = byId("ct-saved"); if (n) n.textContent = savedText(); }
   function switchTab(t) {
     if (!S || S.tab === t) return;
-    unmountLegacy();
     S.tab = t; S.upload = null; keepTabInUrl(t); render();
   }
 
@@ -510,7 +492,6 @@
     var plus = withIcon(btn("Add contact", "primary", function (b) { openForm(null, b); }), IC.plus); plus.classList.add("ct-plus"); plus.setAttribute("id", "ct-plus");
     var upload = withIcon(btn("Upload CSV", "ghost", function () { switchTab("upload"); }), IC.up); upload.setAttribute("id", "ct-upload");
     add(acts, addG);
-    if (S.legacyOn) add(acts, withIcon(btn("Legacy Distributor", "ghost", function () { switchTab("legacy"); }), IC.users));
     add(acts, upload, plus);
     var seg = h("div", "ct-seg"); seg.setAttribute("id", "ct-side"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Filter My Team");
     var rankBox = h("div", "ct-fsel ct-fsel-rank"), groupBox = h("div", "ct-fsel ct-fsel-group"), tools = h("div", "ct-gtools");
@@ -691,6 +672,74 @@
     });
     return out;
   }
+  /* Rank and Username in the Edit contact sheet (OWNER-RANK-EDIT and REFLINK-IS-USERNAME, z8uq9mq7x3; Coach Ed, 2026-12-05). main_group carries invite_id (a Legacy
+     invite: the Rank control shows), member_id (a member account: the Username field shows) and the member's username. Each saves on its own button, and the
+     list row follows in place. Ranks come in ladder order from main_group.choices (every choice but Member and Distributor). */
+  function ladderRanks(mg) {
+    var out = [];
+    (mg.choices || []).forEach(function (g) { (g.options || []).forEach(function (o) { if (o.code !== "member" && o.code !== "distributor") out.push([String(o.code), String(o.label)]); }); });
+    return out;
+  }
+  function rankInPlace(id, rank, label) {
+    if (!S) return;
+    (S.rows || []).forEach(function (r) {
+      if (String(r.id) !== String(id)) return;
+      r.rank = rank; r.rank_label = label;
+      var old = S.rowNodes[r.id]; if (old && old.parentNode) { var up = rowOf(r); old.parentNode.insertBefore(up, old); old.parentNode.removeChild(old); }
+    });
+  }
+  function rankEditor(c, mg, mainDd) {
+    var ranks = ladderRanks(mg); if (!ranks.length) return null;
+    var now = typeof c.rank === "string" && ranks.some(function (o) { return o[0] === c.rank; }) ? c.rank : (ranks.some(function (o) { return o[0] === mg.choice; }) ? mg.choice : "");
+    var dd = dropdown("ct-rank-edit", "Rank", [["", "No rank"]].concat(ranks), now, null);
+    var box = h("div", "ct-main-edit"), err = errBox(), ok = h("p", "ct-meta ct-main-note"); ok.setAttribute("role", "status");
+    var save = btn("Save rank", "ghost", function () {
+      showErr(err, ""); ok.textContent = "";
+      busy(save, true);
+      var mine = run, v = dd.sel.value;
+      D.call("POST", "/sites/" + S.site + "/members/distributors/" + encodeURIComponent(mg.invite_id) + "/rank/", { rank: v }, true).then(function (res) {
+        if (res.status === 401 || mine !== run || !S) return;
+        busy(save, false);
+        if (res.ok && res.data && typeof res.data === "object") {
+          var rank = typeof res.data.rank === "string" ? res.data.rank : "", label = typeof res.data.rank_label === "string" ? res.data.rank_label : "";
+          dd.sel.value = rank; dd.sync();
+          if (mainDd && mg.choice !== "member") { mg.choice = rank || "distributor"; mainDd.sel.value = mg.choice; mainDd.sync(); } /* the main group follows the rank: the answer is the invite's new rank */
+          c.rank = rank; c.rank_label = label;
+          rankInPlace(c.id, rank, label);
+          ok.textContent = "Rank saved."; say("Rank saved");
+          return;
+        }
+        if (res.status === 404) { showErr(err, "That distributor is no longer on your list."); return; }
+        showErr(err, fieldMessage(res, "rank") || msgOf(res, DOWN));
+      });
+    });
+    add(box, h("span", "ct-label", "Rank"), dd.wrap, add(h("div", "ct-actions"), save), ok, err);
+    return box;
+  }
+  function usernameEditor(c, mg) {
+    var input = textInput("ct-username", typeof mg.username === "string" ? mg.username : "", { maxlength: "80", autocapitalize: "none", spellcheck: "false" });
+    var f = field("Username", input, "Their referral link uses this username."), ok = h("p", "ct-meta ct-main-note"); ok.setAttribute("role", "status");
+    var save = btn("Save username", "ghost", function () {
+      bad(f, "", input); ok.textContent = "";
+      var v = input.value.trim(), was = typeof mg.username === "string" ? mg.username : "";
+      if (!v) { bad(f, "Enter a username.", input); input.focus(); return; }
+      busy(save, true);
+      var mine = run;
+      D.call("POST", "/sites/" + S.site + "/members/" + encodeURIComponent(mg.member_id) + "/username/", { username: v }, true).then(function (res) {
+        if (res.status === 401 || mine !== run || !S) return;
+        busy(save, false);
+        if (res.ok && res.data && typeof res.data.username === "string") {
+          mg.username = res.data.username; input.value = res.data.username;
+          ok.textContent = "Username saved." + (was && was.toLowerCase() !== res.data.username.toLowerCase() ? " Links with your old username will stop working." : ""); say("Username saved");
+          return;
+        }
+        if (res.status === 404) { bad(f, "That member is no longer available.", input); return; }
+        bad(f, fieldMessage(res, "referral_username") || fieldMessage(res, "username") || msgOf(res, DOWN), input);
+      });
+    });
+    var box = h("div", "ct-main-edit"); add(box, f, add(h("div", "ct-actions"), save), ok);
+    return box;
+  }
   /* The full mobile comes only from the detail read, and only when the owner opens this one contact to edit it. */
   function startEdit(c, opener) {
     var mine = run;
@@ -722,6 +771,8 @@
       mainBox = h("div", "ct-main-edit ct-locked"); add(mainBox, h("span", "ct-label", "Main group"), lc);
       if (mg.note) add(mainBox, h("p", "ct-meta ct-main-note", String(mg.note)));
     }
+    var rankBox = mg && typeof mg.invite_id === "string" && mg.invite_id ? rankEditor(c, mg, mainDd) : null;
+    var userBox = mg && typeof mg.member_id === "string" && mg.member_id ? usernameEditor(c, mg) : null;
     var fs = h("fieldset", "ct-checks"), lg = h("legend", "ct-label", "Groups"), have = groupIds(c).map(String), boxes = [], locked = [];
     add(fs, lg);
     if (!S.groups.length) add(fs, h("p", "ct-meta", "No groups yet. Add one with New group."));
@@ -764,7 +815,7 @@
         if (!shown) showErr(err, msgOf(res, DOWN));
       });
     });
-    add(box, title("Edit contact", "edit"), fFirst, fLast, fMobile, mainBox, fs, gerr, err, add(h("div", "ct-actions"), save, cancel));
+    add(box, title("Edit contact", "edit"), fFirst, fLast, fMobile, mainBox, rankBox, userBox, fs, gerr, err, add(h("div", "ct-actions"), save, cancel));
   }
 
   /* ----- add a contact (+) ----- */
@@ -921,15 +972,16 @@
       add(card, ul);
       if (c.refused.length > SHOW_REFUSED) add(card, h("p", "ct-meta", "And " + whole(c.refused.length - SHOW_REFUSED) + " more."));
     }
-    var save = btn(c.news ? "Add " + countText(c.news) : "Nothing new to add", "primary", null);
-    save.disabled = !c.news;
+    var gname = U.group ? groupNameOf(U.group) : "", can = c.news > 0 || (!!U.group && c.already > 0);
+    var save = btn(saveLabel(c, gname), "primary", null);
+    save.disabled = !can;
     var e2 = errBox();
     save.addEventListener("click", function () {
       showErr(e2, ""); busy(save, true);
       var mine = run;
       D.call("POST", base() + "upload/save/", uploadBody(U.text, U.group, c.news), true).then(function (res) {
         if (res.status === 401 || mine !== run || !S || S.upload !== U) return;
-        if (res.ok) { var d = res.data || {}; doneCard(out, num(d.added != null ? d.added : d.created != null ? d.created : c.news)); say("Contacts added."); refreshStatus(); loadGroups(mine, null); return; }
+        if (res.ok) { var d = res.data || {}; doneCard(out, num(d.added != null ? d.added : d.created != null ? d.created : c.news), U.group ? num(d.existing) : 0, gname); say("Contacts added."); refreshStatus(); loadGroups(mine, null); return; }
         busy(save, false);
         if (codeOf(res) === "changed") { U.checked = null; clear(out); showErr(err, "The file or your list changed since it was checked. Check it again."); return; }
         showErr(e2, msgOf(res, DOWN));
@@ -938,13 +990,15 @@
     add(card, e2, add(h("div", "ct-actions"), save));
     out.appendChild(card);
   }
-  function doneCard(out, n) {
+  function doneCard(out, n, m, gname) {
     clear(out);
-    add(out, add(h("section", "ct-card"), h("h2", "ct-h2", "Contacts added"), h("p", "ct-lead", whole(n) + (n === 1 ? " contact was" : " contacts were") + " saved."),
+    var card = h("section", "ct-card"), lead = n ? whole(n) + (n === 1 ? " contact was" : " contacts were") + " saved." : "";
+    if (m) lead += (lead ? " " : "") + whole(m) + (m === 1 ? " existing contact was" : " existing contacts were") + " put in " + (gname || "the group") + ".";
+    add(out, add(card, h("h2", "ct-h2", "Contacts added"), h("p", "ct-lead", lead || "0 contacts were saved."),
       btn("See your contacts", "primary", function () { switchTab("list"); })));
   }
 
   window.NOStoreContacts = { show: show, hide: hide,
     util: { nameOf: nameOf, queryMode: queryMode, listPath: listPath, groupsOf: groupsOf, groupIds: groupIds, fieldMessage: fieldMessage, contactBody: contactBody,
-      changedBody: changedBody, mainLine: mainLine, builtin: builtin, builtinKnown: builtinKnown, ordered: ordered, autoCode: autoCode, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, statusOn: statusOn } };
+      changedBody: changedBody, mainLine: mainLine, builtin: builtin, builtinKnown: builtinKnown, ordered: ordered, autoCode: autoCode, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, saveLabel: saveLabel, statusOn: statusOn } };
 })();

@@ -50,7 +50,7 @@ async function openPage(o: { orders: Record<string, unknown>[]; contact?: { stat
     console, URLSearchParams, Promise, Intl, Uint8Array, Date, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} }, Event: class { type: string; constructor(t: string) { this.type = t; } },
     setTimeout, clearTimeout, requestAnimationFrame() {}, fetch,
   });
-  for (const f of ["owner-dash.js", "store-registrations.js", "order-address.js", "order-contact.js", "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["sante-toast.js", "owner-dash.js", "store-registrations.js", "order-address.js", "order-contact.js", "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const $ = (id: string) => doc.getElementById(id)!;
   const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));
@@ -355,7 +355,7 @@ test("Update: API 422 and 409 field messages show under the fields; a 409 member
   dlgBtns(c).filter((b) => b.textContent === "Update")[0].fire("click"); await c.settle();
   const m = dlgInput(c, "new_mobile"); m.value = "9171234567"; m.fire("input");
   dlgBtns(c).filter((b) => b.textContent === "Save")[0].fire("click"); await c.settle();
-  assert.match(dlgText(c), /This member's account is closed\./);
+  assert.match(c.doc.body.textContent, /This member's account is closed\./);
   const n = await openPage({ orders: [ATTN()], detail: { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567", contact_mobile: "+639170000000", member_contact: null } });
   slotBtn(n, 0, "Needs attention").fire("click"); await n.settle();
   assert.ok(!dlgBtns(n).some((b) => b.textContent === "Update"), "an order with no member has no Update");
@@ -611,7 +611,7 @@ test("Update: a 429 shows a readable message, and a 404 the generic one", async 
     dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
     const em = dlgInput(t, "new_email"); em.value = "x@example.test"; em.fire("input");
     dlgBtns(t).filter((b) => b.textContent === "Save")[0].fire("click"); await t.settle();
-    assert.match(dlgText(t), re, String(status));
+    assert.match(t.doc.body.textContent, re, String(status)); /* a toast (TOAST-MATCH-DASH) */
   }
 });
 

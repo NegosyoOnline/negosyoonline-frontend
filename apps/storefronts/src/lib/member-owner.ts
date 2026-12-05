@@ -91,6 +91,8 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   }
   if (POST && rest === "members/distributors") return to("members/distributors/add", b);
   if (POST && rest === "members/distributors/import") return to(rest, b);
+  if (POST && m(`members/distributors/${ID}/rank`)) return to(rest, b); // OWNER-RANK-EDIT (z8uq9mq7x3): {rank: a code | "" | null} -> the updated row
+  if (POST && m(`members/${ID}/username`)) return to(rest, b); // REFLINK-IS-USERNAME (z8uq9mq7x3): {username} -> {member_id, username}
   // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
   if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
   if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});
@@ -121,7 +123,7 @@ export function inboxPlan(method: string, segments: readonly string[], query: Re
   if (GET && rest === "sms-gateway") return to("sms-gateway");
   if (POST && m("sms-gateway/(register|rotate|disable|step-up)")) return to(rest, b);
   if (GET && rest === "inquiries/sms/status") return to("inquiries/sms/status"); // SMS Marketing: the text composer's status (PARTNER-UI-UPDATE-1-FIX-2 G4)
-  if (POST && rest === "inquiries/sms/compose") return to("inquiries/sms/compose", b); // SMS Marketing: start a new text, {member_id | contact_id, text, idempotency_key} (G4)
+  if (POST && rest === "inquiries/sms/compose") return to("inquiries/sms/compose", b); // SMS Marketing: start a new text, {member_id | contact_id | prospect_mobile, text, idempotency_key} (G4; prospect_mobile: the Prospects drawer, z8uq9mq80f)
   if (GET && rest === "members") return to("members", pick(["q"])); // the plain member search of the New SMS picker (G4)
   if (GET && rest === "inquiries/conversations") return to("inquiries/conversations", pick(INBOX_KEYS));
   if (GET && m(`inquiries/conversations/${REF}`)) return to(rest);

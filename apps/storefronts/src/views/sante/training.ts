@@ -4,7 +4,7 @@
    The video is an iframe of an allowlisted embed host only (the same rule as the backend's, apps/training/services.py). */
 import { html, type Markup } from "../../lib/html.ts";
 import type { Course, CourseDetail, Lesson, LessonRow, Live, Resume } from "../../lib/training-api.ts";
-import { safeImage } from "./shop-shell.ts";
+import { safeImage } from "./format.ts";
 
 export const TRAINING_PATH = "/dashboard/training/";
 /** Where the lesson page returns to (Coach Ed, PARTNER-HQ-FIX-1, 2026-12-01): the Academy tab of Partner HQ, as TWCinc's lesson.html returns to partnership:hub#academy. */

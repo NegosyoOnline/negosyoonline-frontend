@@ -147,8 +147,8 @@
         OA().FIELDS.forEach(function (k) { var t = f[k] || (k === "zip" ? f.postal_code : ""); if (typeof t === "string" && t) m[k] = t; });
         st.errs = m;
         if (Object.keys(m).length) st.form = "";
-        else if (r.status === 409 && code === "stale") st.form = STALE;
-        else st.form = (r.data && typeof r.data.message === "string" && r.data.message) || "We could not save the shipping details. Try again.";
+        else if (r.status === 409 && code === "stale") D.toast(STALE, "", "error");
+        else D.toast("That did not work", (r.data && typeof r.data.message === "string" && r.data.message) || "We could not save the shipping details. Try again.", "error");
         render(); if (Object.keys(m).length) F.focusBad(m);
       });
     });
@@ -188,7 +188,8 @@
           return D.call("GET", "/sales/" + encodeURIComponent(o.id) + "/", null).then(function (g) { if (mine === token && g.ok && g.data && g.data.member) { S.details[o.id] = g.data; } render(); });
         }
         var f = OC().fieldsOf(r); st.errs = f;
-        st.form = Object.keys(f).length ? "" : (r.data && typeof r.data.message === "string" && r.data.message) || (r.status === 429 ? "Too many changes in a short time. Wait a few minutes, then try again." : r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again.");
+        st.form = "";
+        if (!Object.keys(f).length) D.toast("That did not work", (r.data && typeof r.data.message === "string" && r.data.message) || (r.status === 429 ? "Too many changes in a short time. Wait a few minutes, then try again." : r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again."), "error");
         render(); if (Object.keys(f).length) F.focusBad(f);
       });
     });

@@ -9,6 +9,9 @@
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
 
+/** The barangay ZIP lookup of the member address forms (the /checkout/zip/ route; it needs only the host, no order). */
+export const ZIP_PATH = "/checkout/zip/";
+
 export type PickerStyle = "ob" | "sf";
 
 export type PickerArgs = {

@@ -25,12 +25,6 @@
 .ds-root .ds-q:focus, .ds-root .ds-q:focus-visible { outline: 0; box-shadow: none; border: 0; }
 .ds-root .ds-q::placeholder { color: var(--meta); opacity: 1; }
 
-/* the three count tiles: always the whole store, whatever the filter */
-.ds-root .ds-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; }
-.ds-root .ds-tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px; border: 1px solid var(--card-line); border-radius: 12px; background: color-mix(in srgb, var(--link) 7%, var(--card)); }
-.ds-root .ds-tile-n { font-size: 28px; font-weight: 800; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
-.ds-root .ds-tile-l { font-size: 14px; color: var(--text-2); }
-
 /* the segmented filter bar: the selected one is the solid Partnership green with white text, as on the Prospect List; the focus ring is the light blue */
 .ds-root .ds-chips { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 14px; padding: 4px; overflow: hidden; border: 1px solid var(--card-line); border-radius: 12px; background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
 .ds-root .ds-chip { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; }
@@ -62,6 +56,10 @@
 /* the Rank dropdown: the house dropdown (products.css .pr-combo), scoped here; 44 px box, light blue focus, never gold. The native select stays in the page, hidden, as the value's source. */
 .ds-root .ds-c-rank { min-width: 190px; }
 .ds-root .ds-rank { min-width: 0; }
+.ds-root .ds-rank-btn { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ds-root .ds-rank-edit { color: var(--link); font-size: 14px; font-weight: 600; }
+.ds-root .ds-rank-btn:hover .ds-rank-edit { text-decoration: underline; }
+.ds-root .ds-rank-btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 6px; }
 .ds-root .ds-combo { position: relative; }
 .ds-root .ds-combo .ds-combo-native { position: absolute; left: 0; top: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .ds-root .ds-combo-box { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0 36px 0 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); cursor: pointer; }
@@ -90,8 +88,6 @@
 .ds-root .ds-act-up:hover { background: rgba(255, 255, 255, .16); }
 .ds-root .ds-act:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .ds-root .ds-tools { width: min(320px, 100%); }
-.ds-root .ds-flash { margin: 0; font-size: 15px; font-weight: 600; color: var(--chip-ok); }
-.ds-root .ds-flash.is-on { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--card-line); border-radius: 8px; background: var(--chip-ok-bg); }
 .ds-root .ds-c-sponsor, .ds-root .ds-c-diamond { min-width: 120px; overflow-wrap: anywhere; }
 
 @media (min-width: 641px) {
@@ -165,10 +161,7 @@ html.ds-lock { overflow: hidden; }
   .ds-root .ds-dlg-actions .no-btn { flex: 1 1 100%; }
   .ds-root .ds-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ds-root .ds-filebtn { flex: 1 1 100%; }
-  .ds-root .ds-tiles { gap: 8px; }
-  .ds-root .ds-tile { padding: 12px 10px; }
-  .ds-root .ds-tile-n { font-size: 24px; }
-  .ds-root .ds-tile-l { font-size: 13px; }
+  .ds-root .ds-chip { padding: 0 6px; font-size: 13px; }
   .ds-root .ds-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .ds-root .ds-table, .ds-root .ds-table tbody, .ds-root .ds-table tr, .ds-root .ds-table td { display: block; }
   .ds-root .ds-table tr { padding: 12px 0; border-top: 1px solid var(--card-line); }

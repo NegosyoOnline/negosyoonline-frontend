@@ -34,6 +34,8 @@ export type Site = {
   /* The explicit custom hostname the backend serves this site on (the canonical apex, e.g. "shop.example"), "" for none. It is
      sent only when the request host IS that hostname; an older backend sends no key at all, which reads as "" (fetchSite). */
   custom_host: string;
+  /* The store owner's Santé username ("" for none; an older backend sends no key). It only builds the Shop links (src/views/sante/partner-shop.ts). */
+  owner_username: string;
 };
 
 export const SECRET_MIN_LENGTH = 32; // the backend's own rule: shorter counts as not set
@@ -57,12 +59,13 @@ function has(value: Record<string, unknown>, strings: string[], booleans: string
 }
 
 /** The shape check. `meta_pixel_id` may be absent (an older backend), but a key of the wrong type is a wrong shape. */
-export function isSite(value: unknown): value is Omit<Site, "meta_pixel_id" | "custom_host"> & { meta_pixel_id?: string; custom_host?: string } {
+export function isSite(value: unknown): value is Omit<Site, "meta_pixel_id" | "custom_host" | "owner_username"> & { meta_pixel_id?: string; custom_host?: string; owner_username?: string } {
   return (
     record(value) &&
     value.template === "sante" &&
     (value.meta_pixel_id === undefined || typeof value.meta_pixel_id === "string") &&
     (value.custom_host === undefined || typeof value.custom_host === "string") &&
+    (value.owner_username === undefined || typeof value.owner_username === "string" || value.owner_username === null) &&
     has(
       value,
       ["id", "display_name", "accent_color", "facebook_url", "instagram_url", "tiktok_url"],
@@ -122,7 +125,7 @@ export async function fetchSite(
     log("the API answer was not a Santé site");
     return null;
   }
-  return { ...body, meta_pixel_id: body.meta_pixel_id ?? "", custom_host: (body.custom_host ?? "").trim().toLowerCase() };
+  return { ...body, meta_pixel_id: body.meta_pixel_id ?? "", custom_host: (body.custom_host ?? "").trim().toLowerCase(), owner_username: typeof body.owner_username === "string" ? body.owner_username.trim() : "" };
 }
 
 const logProbe: Log = (reason) => console.error(`storefront: domain probe lookup failed: ${reason}`);
@@ -277,7 +280,9 @@ export type Member = {
   /** Absent in an older API answer: read it with membershipType(). */
   membership_type?: MembershipType;
   /** Absent in an older API answer: read it with canSmsMarketing(). */
-  capabilities?: { sms_marketing?: boolean; store_owner?: boolean };
+  capabilities?: { sms_marketing?: boolean; store_owner?: boolean; legacy_distributor?: boolean };
+  /** USERNAME-FINAL-AT-ONBOARDING: true for a claimed Legacy distributor who has not yet confirmed their final username; absent in an older answer (read as false). */
+  username_step?: boolean;
 };
 
 export type MembershipType = "member" | "distributor";
@@ -297,6 +302,11 @@ export function isStoreOwner(member: Pick<Member, "capabilities"> | null | undef
   return member?.capabilities?.store_owner === true;
 }
 
+/** Whether the Legacy Distributor menu item is for this member: true only when the backend says so (the owner of the Santé Barley store); a missing field is false. The backend answers 404 to anyone else. */
+export function canLegacyDistributor(member: Pick<Member, "capabilities"> | null | undefined): boolean {
+  return member?.capabilities?.legacy_distributor === true;
+}
+
 export type SignInAnswer = { step: string; message: string; offer_email: boolean };
 
 /** What Django refused with: its status, error code and message, and the first message of each field. */
@@ -314,9 +324,11 @@ export function isMember(value: unknown): value is Member {
   if (!record(value) || !has(value, ["id", "full_name", "email", "mobile"], ["email_verified", "mobile_verified"])) return false;
   /* The two newer keys may be absent (an older backend); a key of the wrong type is a wrong shape. */
   if ("membership_type" in value && typeof value.membership_type !== "string") return false;
+  if ("username_step" in value && typeof value.username_step !== "boolean") return false;
   if ("capabilities" in value && !(record(value.capabilities)
     && (!("sms_marketing" in value.capabilities) || typeof value.capabilities.sms_marketing === "boolean")
-    && (!("store_owner" in value.capabilities) || typeof value.capabilities.store_owner === "boolean"))) return false;
+    && (!("store_owner" in value.capabilities) || typeof value.capabilities.store_owner === "boolean")
+    && (!("legacy_distributor" in value.capabilities) || typeof value.capabilities.legacy_distributor === "boolean"))) return false;
   return true;
 }
 
@@ -385,7 +397,7 @@ async function memberPost<T>(
     }
     return { state: "ok", ...parsed };
   }
-  if ([400, 401, 422, 429, 503].includes(response.status)) return refusal(response.status, body);
+  if ([400, 401, 403, 422, 429, 503].includes(response.status)) return refusal(response.status, body);
   log(`the API answered ${response.status}`);
   return failed;
 }
@@ -427,7 +439,8 @@ export function memberSignInVerify(args: SignInStep & { code: string }, c: Calls
    the name on the invited row and an email to prefill); finish(ticket, full_name, email) returns {token, member} like
    signin/verify. A 404 means the claim switch (DISTRIBUTOR_CLAIM_ENABLED) is off. */
 
-export type ClaimVerified = { ticket: string; full_name: string; email: string };
+/** `username` is the prefill for the final-username step: "" when the backend has no usable one. */
+export type ClaimVerified = { ticket: string; full_name: string; email: string; username: string };
 
 /** The claim's own answer: `step` and `message` only. BE-1 sends no `offer_email` (that is sign-in's), so it is optional here. */
 export type ClaimAnswer = { step: string; message: string; offer_email: boolean };
@@ -450,13 +463,13 @@ export function memberClaimVerify(args: SignInStep & { code: string }, c: Calls)
     "claim/verify",
     args,
     (body): ClaimVerified | null => (record(body) && typeof body.ticket === "string" && body.ticket
-      ? { ticket: body.ticket, full_name: typeof body.full_name === "string" ? body.full_name : "", email: typeof body.email === "string" ? body.email : "" }
+      ? { ticket: body.ticket, full_name: typeof body.full_name === "string" ? body.full_name : "", email: typeof body.email === "string" ? body.email : "", username: typeof body.username === "string" ? body.username : "" }
       : null),
     c.env, c.fetchImpl ?? fetch, c.log ?? logMember,
   );
 }
 
-export function memberClaimFinish(args: SignInStep & { ticket: string; full_name: string; email: string }, c: Calls) {
+export function memberClaimFinish(args: SignInStep & { ticket: string; full_name: string; email: string; username: string }, c: Calls) {
   return memberPost(
     "claim/finish",
     args,
@@ -475,6 +488,16 @@ export async function memberClaimAvailable(args: { host: string; visitor_ip: str
 /** The member of this session. A refusal with status 401 means not signed in. */
 export function memberMe(args: { host: string; token: string }, c: Calls) {
   return memberPost("me", args, (body) => (record(body) && isMember(body.member) ? { member: body.member } : null), c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
+}
+
+/** Whether this member still has to confirm their final username (a claimed Legacy distributor, once): the member pages send them to /dashboard/username/. The store owner is never held. */
+export function needsUsernameStep(member: Pick<Member, "username_step" | "capabilities"> | null | undefined): boolean {
+  return member?.username_step === true && !isStoreOwner(member);
+}
+
+/** POST me/username/confirm/ {username} -> {username}; 400 fields.username (blank, malformed, taken), 403 username_locked once confirmed. */
+export function memberUsernameConfirm(args: { host: string; token: string; username: string }, c: Calls) {
+  return memberPost("me/username/confirm", args, (body) => (record(body) && typeof body.username === "string" ? { username: body.username } : null), c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
 }
 
 /** The owner check (S0 of the sales menus): 200 {ok: true} only for the owner of this host's site; every other answer is the same 404 ("unavailable"). */

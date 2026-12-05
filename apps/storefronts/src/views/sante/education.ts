@@ -5,8 +5,8 @@
 import { html, type Markup } from "../../lib/html.ts";
 import type { Article, ArticleCard, Block } from "../../lib/education-api.ts";
 import { appButtons, type AppLinkInput } from "./app-links.ts";
-import { APP_NOTICE, APP_NOTICE_TEXT } from "./shop-app-notice.ts";
-import { safeImage } from "./shop-shell.ts";
+import { APP_NOTICE, APP_NOTICE_TEXT } from "./app-notice.ts";
+import { safeImage } from "./format.ts";
 
 export const PRODUCTS_PATH = "/dashboard/products/";
 export const EDU_ID = /^[A-Za-z0-9_-]{1,64}$/;

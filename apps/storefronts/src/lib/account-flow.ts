@@ -9,11 +9,11 @@ import { htmlResponse } from "./html.ts";
 import { membershipType } from "./django.ts";
 import { redirect } from "./member.ts";
 import {
-  CONTACT_KINDS, CONTACT_STEPS, fetchMemberAvatar, memberAccount, memberAccountProfile, memberAccountSanteRef, memberAvatarDelete, memberAvatarSave, memberContact,
+  CONTACT_KINDS, CONTACT_STEPS, fetchMemberAvatar, memberAccount, memberAccountProfile, memberAccountSanteRef, memberAccountUsername, memberAvatarDelete, memberAvatarSave, memberContact,
   memberLegalAccept, type ContactKind, type ContactStep, type PackRefusal,
 } from "./pack-api.ts";
-import { readHomeAddress, saveHomeAddress, withZip, type Address } from "./shop-api.ts";
-import { MSG_ADDRESS_LOCKED, MSG_ADDRESS_NOT_SAVED, MSG_CHECK_FIELDS } from "./shop-flow-text.ts";
+import { readHomeAddress, saveHomeAddress, withZip, type Address } from "./address-api.ts";
+import { MSG_ADDRESS_LOCKED, MSG_ADDRESS_NOT_SAVED, MSG_CHECK_FIELDS } from "./address-text.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
 import { termsHref } from "../views/sante/member-home.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
@@ -173,6 +173,23 @@ export async function santeRefPost(d: Dash, text: Record<string, string>): Promi
   if (r.status === 401) return json({ ok: false, signed_out: true, redirect: "/" }, 401, signedOut(d));
   return json({ ok: false, message: r.fields.sante_ref_code || r.message || TRY_AGAIN }, r.status === 429 ? 429 : 400);
 }
+
+/** The Username row of Profile Details, only while it is blank (REFLINK-IS-USERNAME). A plain form post: saved goes back to the page with a notice; a refusal shows under the box. Once a username is set only the store owner changes it (403 username_locked). */
+export async function usernamePost(d: Dash, text: Record<string, string>): Promise<Response> {
+  const g = await gate(d);
+  if ("response" in g) return g.response;
+  const value = (text.referral_username ?? "").trim();
+  const posted = { referral_username: value };
+  if (!value) return accountPage(d, { username_error: "Enter a username.", posted }, 400);
+  const r = await memberAccountUsername({ ...args(d), referral_username: value }, d.calls);
+  if (r.state === "ok") return saved("username");
+  const out = ended(d, r);
+  if (out) return out;
+  const f = r as PackRefusal;
+  if (f.status === 403) return accountPage(d, { username_error: f.message || USERNAME_LOCKED }, 403);
+  return accountPage(d, { username_error: f.fields.referral_username || f.message || TRY_AGAIN, posted }, f.status === 429 ? 429 : 400);
+}
+export const USERNAME_LOCKED = "To change your username, contact your store owner.";
 
 /* ---- Contact & Security (z8uq9mpqx9) ---------------------------------------------------------------------------- */
 

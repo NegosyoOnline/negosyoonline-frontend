@@ -369,8 +369,60 @@ test("CSV upload with a group sends it, and nothing new disables the save", asyn
   d.s.check = { status: 200, body: { new: 0, already: 1, refused: [] } };
   await d.click(d.press(d.root(), "Check"));
   assert.deepEqual(d.calls.find((c) => c.path === BASE + "upload/check/").body, { text: "09171234567", group: "g1" });
-  const save = d.press(d.root(), "Nothing new to add");
-  assert.equal(save.disabled, true);
+  /* a group is chosen and 1 number already exists: the save is on and says what happens */
+  const save = d.press(d.root(), "Add 1 to Regulars");
+  assert.equal(save.disabled, false);
+});
+
+test("CSV upload with no group and nothing new keeps the save disabled", async () => {
+  const d = boot();
+  await d.open();
+  await d.click(d.press(d.root(), "Upload CSV"));
+  d.$("ct-paste").value = "09171234567";
+  d.s.check = { status: 200, body: { new: 0, already: 1, refused: [] } };
+  await d.click(d.press(d.root(), "Check"));
+  assert.equal(d.press(d.root(), "Nothing new to add").disabled, true);
+});
+
+test("CSV upload with a group and only existing contacts saves with expected_new 0 and the done card counts them", async () => {
+  const d = boot();
+  await d.open();
+  await d.click(d.press(d.root(), "Upload CSV"));
+  d.$("ct-ugroup").value = "g1";
+  d.$("ct-paste").value = "09171234567";
+  d.s.check = { status: 200, body: { new: 0, already: 2142, refused: [{ line: 3, reason: "x" }] } };
+  d.s.save = { status: 200, body: { lines: 2166, added: 0, existing: 2142, refused: 24 } };
+  await d.click(d.press(d.root(), "Check"));
+  const save = d.press(d.root(), "Add 2,142 to Regulars");
+  assert.equal(save.disabled, false);
+  await d.click(save);
+  assert.deepEqual(d.calls.find((c) => c.path === BASE + "upload/save/").body, { text: "09171234567", group: "g1", expected_new: 0 });
+  assert.ok(d.root().textContent.includes("2,142 existing contacts were put in Regulars."));
+  assert.ok(!d.root().textContent.includes("0 contacts were saved"));
+});
+
+test("CSV upload with a group, new and existing: label and done card name both counts", async () => {
+  const d = boot();
+  await d.open();
+  await d.click(d.press(d.root(), "Upload CSV"));
+  d.$("ct-ugroup").value = "g1";
+  d.$("ct-paste").value = "09171234567";
+  d.s.check = { status: 200, body: { new: 3, already: 5, refused: [] } };
+  d.s.save = { status: 200, body: { added: 3, existing: 5 } };
+  await d.click(d.press(d.root(), "Check"));
+  await d.click(d.press(d.root(), "Add 3 new, put 5 in Regulars"));
+  const t = d.root().textContent;
+  assert.ok(t.includes("3 contacts were saved.") && t.includes("5 existing contacts were put in Regulars."));
+});
+
+test("saveLabel wording", () => {
+  const u = boot().window.NOContacts.util;
+  assert.equal(u.saveLabel({ news: 0, already: 4 }, ""), "Nothing new to add");
+  assert.equal(u.saveLabel({ news: 2, already: 4 }, ""), "Add 2 contacts");
+  assert.equal(u.saveLabel({ news: 0, already: 4 }, "VIP"), "Add 4 to VIP");
+  assert.equal(u.saveLabel({ news: 2, already: 4 }, "VIP"), "Add 2 new, put 4 in VIP");
+  assert.equal(u.saveLabel({ news: 2, already: 0 }, "VIP"), "Add 2 contacts");
+  assert.equal(u.saveLabel({ news: 0, already: 0 }, "VIP"), "Nothing new to add");
 });
 
 test("a list failure shows a message and a retry; leaving the page clears it", async () => {

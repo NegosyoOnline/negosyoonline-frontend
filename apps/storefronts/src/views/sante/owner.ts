@@ -4,7 +4,7 @@
    and they reach Django only through the owner shim (owner-dash.js) and the proxy /dashboard/store/api/. No inline script. */
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
-import { ZIP_PATH } from "./shop-checkout.ts";
+import { ZIP_PATH } from "./address-picker.ts";
 import { EMPTY_FRAME, STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, STORE_SMS_PATH, partnershipFrame, storeCard, type Frame } from "./partnership.ts";
 export { STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, STORE_SMS_PATH };
 
@@ -37,11 +37,14 @@ export function storeOrdersContent(): Markup {
 /* Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus). Since PARTNER-UI-UPDATE-1-FIX-1 (F4) it is the store owner's My Team tab of the Partnership page (one My Team item);
    /dashboard/partnership/store-contacts/ redirects to /dashboard/partnership/#team. The screens are drawn by public/assets/sante/js/store-contacts.js, ported from apps/dash
    contacts.js, through the same shim and proxy. */
-export const CONTACTS_STYLES = ["css/pack-sms-base.css", "css/pack-store-contacts.css", "css/pack-store-distributors.css"];
-export const CONTACTS_SCRIPTS = ["js/owner-dash.js", "js/store-distributors.js", "js/store-contacts.js", "js/store-contacts-boot.js"];
+export const CONTACTS_STYLES = ["css/pack-sms-base.css", "css/pack-store-contacts.css"];
+export const CONTACTS_SCRIPTS = ["js/owner-dash.js", "js/store-contacts.js", "js/store-contacts-boot.js"];
+/** The Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mq99c): its sheet and script load only for the account the backend allows (capabilities.legacy_distributor); the shim is already on the page. */
+export const LEGACY_STYLES = ["css/pack-store-distributors.css"];
+export const LEGACY_SCRIPTS = ["js/store-distributors.js"];
 export function storeContactsScreen(): Markup {
   return html`<div class="sms-app so-contacts" id="pp-dash-store-contacts" data-owner-page="contacts">
-<section class="view" id="view-contacts" aria-labelledby="h-contacts" data-sample="${asset("data/contacts-sample.csv")}" data-dist-sample="${asset("data/distributors-sample.csv")}">
+<section class="view" id="view-contacts" aria-labelledby="h-contacts" data-sample="${asset("data/contacts-sample.csv")}">
   <h1 class="bl-sr" id="h-contacts" tabindex="-1">My Team</h1>
   <div id="ct-root" aria-busy="true"><p class="sms-boot">Loading…</p></div>
   <div class="bl-sr" id="ct-live" aria-live="polite"></div>

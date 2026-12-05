@@ -614,3 +614,11 @@ test("Update: a 429 shows a readable message, and a 404 the generic one", async 
     assert.match(dlgText(t), re, String(status));
   }
 });
+
+test("on a phone the Orders pop-ups sit above the fixed bottom navigation (.mbn is z-index 110; the overlay is 130 up to 1024px) and desktop keeps 80", () => {
+  const bar = readFileSync(path.join(PUBLIC, "css/pack-member-bar.css"), "utf8");
+  assert.match(bar, /\.mbn \{[^}]*z-index: 110/);
+  const css = readFileSync(path.join(PUBLIC, "css/pack-store-orders.css"), "utf8");
+  assert.match(css, /\.sms-app \.po-overlay\{position:fixed;inset:0;z-index:80;/);
+  assert.match(css, /@media \(max-width:1024px\)\{\.sms-app \.po-overlay\{z-index:130\}/);
+});

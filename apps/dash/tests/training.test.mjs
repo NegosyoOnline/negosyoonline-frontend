@@ -181,7 +181,8 @@ test("dashboard.js: the three routes, the enter/leave hooks, the probe, the quer
   assert.match(dash, /NOTraining/);
   assert.match(dash, /window\.NOTraining\.probe\(\)/);
   assert.match(dash, /D\.go = go/);
-  assert.match(dash, /href\.indexOf\("\/training\/"\) === 0 \|\| href\.indexOf\("\/product-education\/"\) === 0\) \? href\.split\("\?"\)\[0\]/);
+  assert.match(dash, /href\.indexOf\("\/training\/"\) === 0 \? href\.split\("\?"\)\[0\]/);
+  assert.ok(!dash.includes("product-education"), "the old Product Information editor routes are gone (ROPD FE-1 option A)");
 });
 
 /* ---------- probe and gates ---------- */

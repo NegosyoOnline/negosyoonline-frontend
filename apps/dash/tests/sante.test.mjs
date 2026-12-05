@@ -449,7 +449,7 @@ test("the row stores nothing in the browser and calls only its one /sites/ route
   assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(SRC));
   assert.ok(!/\bfetch\(|XMLHttpRequest|sendBeacon|innerHTML/.test(SRC));
   const made = [...SRC.matchAll(/\bD\.(?:call|send)\(\s*"([A-Z]+)"\s*,\s*([^,]+),/g)].map((m) => m[1] + " " + m[2].trim());
-  assert.deepEqual(made, ['GET "/sites/" + site.id + PATH', 'PATCH "/sites/" + siteId + PATH'], "the sites list is Business Settings' read, not this file's");
+  assert.deepEqual(made, ['GET "/sites/" + site.id + PATH', 'PATCH "/sites/" + siteId + PATH', 'GET "/sites/"', 'GET "/sites/" + id + PATH'], "the last two are the Product Information link probe (ROPD FE-1); the sites list on Business Settings is business.js's read");
   for (const c of d.calls) assert.match(c.path, /^\/sites\/(site_[0-9a-z]{20}\/(sante\/settings\/|business-profile\/))?$/, c.method + " " + c.path);
   assert.deepEqual(Object.keys(d.patches()[0].body), ["sponsor_id"]);
 });
@@ -465,7 +465,7 @@ test("Santé setup is no longer a page: no view, tab, tile, quick link or styles
   assert.ok(!/sante/i.test(app), "app.js has no Santé quick link and no Santé switch");
   assert.ok(!/sante/i.test(CSS), "no style rule names the old page");
   assert.ok(!/st-card|st-h-sponsor|st-row/.test(CSS) && !SRC.includes("st-card") && !SRC.includes("dash-card"), "nothing left of the separate card");
-  assert.ok(!dash.includes("settings-sante") && !dash.includes("NOSante"), "no view and no page hooks");
+  assert.ok(!dash.includes("settings-sante") && !/NOSante\.(show|hide|mount)/.test(dash), "no view and no page hooks (only the Product Information link probe)");
   assert.match(dash, /var VIEWS = \[[^\]]*"settings-general", "settings-plans"/);
   /* The old address: not a page of its own, rewritten to Business Settings before the route is looked up. */
   assert.ok(dash.includes('var MOVED = { "/settings/sante/": "/settings/business/", "/journey/": "/prospect-list/", "/settings/inbox/": "/inbox/settings/", "/settings/sms-gateway/": "/sms/settings/" };'));
@@ -473,5 +473,5 @@ test("Santé setup is no longer a page: no view, tab, tile, quick link or styles
   assert.ok(!/"\/settings\/sante\/":\s*\{/.test(dash), "it is not in ROUTES");
   const scripts = [...HTML.matchAll(/<script src="\/assets\/js\/([a-z-]+)\.js/g)].map((m) => m[1]);
   assert.ok(scripts.indexOf("sante") > scripts.indexOf("business"), "sante.js loads after business.js, whose dialog it uses");
-  assert.deepEqual(Object.keys(boot().window.NOSante), ["mount", "reset"]);
+  assert.deepEqual(Object.keys(boot().window.NOSante), ["mount", "reset", "probe", "util"]);
 });

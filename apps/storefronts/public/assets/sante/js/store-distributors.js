@@ -181,7 +181,7 @@
         if (mine !== token || res.status === 401 || !DLG) return;
         save.disabled = false; save.textContent = "Save rank";
         if (res.ok && res.data && typeof res.data === "object") { closeDialog(true); done(res.data); flash("Rank saved"); say("Rank saved"); return; }
-        if (res.status === 404) { closeDialog(false); flash("That distributor is no longer on your list"); if (S) read(); return; }
+        if (res.status === 404) { closeDialog(false); flash("That distributor is no longer on your list", "error"); if (S) read(); return; }
         var fm = res.data && res.data.fields && res.data.fields.rank;
         if (typeof fm === "string" && fm) { showErr(box, fm); say("Please check the rank"); } else general.textContent = msgOf(res, "We could not save the rank. Please try again.");
       });
@@ -191,12 +191,8 @@
   /* ---------- Add one / Upload a list: dialogs (a bottom sheet on phones) ---------- */
 
   var DLG = null;
-  function flash(text) {
-    var f = byId("ds-flash"); if (!f) return;
-    if (f.timer) { clearTimeout(f.timer); f.timer = null; }
-    f.textContent = text || ""; f.className = "ds-flash" + (text ? " is-on" : "");
-    if (text) f.timer = setTimeout(function () { f.timer = null; f.textContent = ""; f.className = "ds-flash"; }, 4000);
-  }
+  /* A confirmation is the shared Santé toast (js/sante-toast.js), a card at the top right. */
+  function flash(text, kind) { if (text && window.NOToast) window.NOToast(text, "", kind); }
   function lock(on) { var de = document.documentElement; if (de && de.classList) de.classList[on ? "add" : "remove"]("ds-lock"); }
   function closeDialog(refocus) {
     var d = DLG; if (!d) return;
@@ -432,8 +428,7 @@
     add(acts, addBtn, upBtn); add(head, txt, acts, tools);
     var chips = h("div", "ds-chips"); chips.setAttribute("id", "ds-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter distributors");
     var body = h("div", "ds-body"); body.setAttribute("id", "ds-body");
-    var flash = h("p", "ds-flash"); flash.setAttribute("id", "ds-flash"); flash.setAttribute("role", "status");
-    add(main, flash, chips, body); add(c, head, main);
+    add(main, chips, body); add(c, head, main);
     drawChips(); drawBody();
     return c;
   }

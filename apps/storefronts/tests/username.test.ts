@@ -78,6 +78,7 @@ test("/dashboard/username/: GET shows the field prefilled from the account; POST
   const page = await r.text();
   assert.match(page, /<h1>Your final Sant&eacute; username<\/h1>/);
   assert.match(page, /name="username" value="ana_twc"/);
+  assert.match(page, /justify-content:center"><div class="sc-card">/); // the card stays centred in the signed-in main
   assert.match(page, /aria-label="Dashboard"/); // the signed-in member header ...
   assert.doesNotMatch(page, /pdn-login|pdn-cart|>Login</); // ... never the public one (no Login button, no basket)
   const go = fake({ "member/me": [ME({ username_step: true })], "member/me/username/confirm": [ok({ username: "ana_new" })] });

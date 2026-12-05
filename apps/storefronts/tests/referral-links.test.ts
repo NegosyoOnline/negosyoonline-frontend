@@ -88,3 +88,12 @@ test("the script shares through the phone's sheet and falls back to Copy; the sh
   assert.match(css, /\.phq \.rl-row/);
   assert.match(css, /html\[data-theme="dark"\] \.phq \.rl-link/);
 });
+
+test("menu order: Referral Links first, then Prospects, My Team, SMS Marketing, Academy, Media Library, Settings; Prospects stays the default body", async () => {
+  const f = fake({ "member/me": [ok({ member: { ...MEMBER, membership_type: "distributor", capabilities: { sms_marketing: true } } })], "member/pack": [ok({ pack: null, registration: null })], "member/partnership": [ok({ referral_link: "https://www.santetest.com/funnel/upgrade-sale/?ref=ana", referral_username: "ana", prospects: [], team: [] })] });
+  const h = await (await partnershipPage(dashOf(f))).text();
+  const tabs = h.slice(h.indexOf('class="sec-tabs"'), h.indexOf("phq-body"));
+  const at = ["Referral Links", "Prospects", "My Team", "SMS Marketing", "Academy", "Media Library", "Settings"].map((l) => tabs.indexOf(`<span class="sec-lbl">${l}</span>`));
+  assert.ok(at.every((n, i) => n > -1 && (i === 0 || n > at[i - 1])), at.join());
+  assert.match(tabs, /aria-selected="true" data-phq-tab="prospects"/);
+});

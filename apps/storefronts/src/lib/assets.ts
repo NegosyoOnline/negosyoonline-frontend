@@ -168,7 +168,7 @@ const VERSIONS: Record<string, string> = {
   "css/chat-widget.css": "223e3acc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
   "css/pack-purchases.css": "203aa2e8", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
-  "css/pack-account.css": "b4d8b234", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
+  "css/pack-account.css": "4bb64b9e", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
   "js/pack-contact.js": "af962ae1", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
   "js/pack-account.js": "a2b8c5f0", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)
   "css/pack-receipt.css": "507db026", // this storefront's own file: the My Purchases receipt modal, after TWCinc purchases.css mp-rc (ClickUp z8uq9mpxgr)

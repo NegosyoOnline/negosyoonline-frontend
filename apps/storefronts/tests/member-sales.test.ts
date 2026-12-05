@@ -143,13 +143,13 @@ test("the table: Order # | Member | Membership package | Total | Status | Show d
   assert.deepEqual(t.rows().map((r) => t.cell(r, "c-pkg").textContent), ["Regular · ₱1,488", "₱1,388 offer · Package A", "₱1,688 offer · Package B"]);
   assert.deepEqual(t.rows().map((r) => t.cell(r, "c-cus").textContent), ["Member SMP1", "Member SMP2", "Member SMP3"]);
   assert.equal(t.cell(t.rows()[0], "c-tot").textContent, "₱1,488.00");
-  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-sta").textContent), ["Under review", "Needs attention", "Verified"]); // no shipping: ready is just Verified
+  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-sta").textContent), ["Under review", "Rejected", "Verified"]); // no shipping: ready is just Verified
 });
 
 test("the status cards filter the member's own list through the backend, click again clears, the chosen card is marked", async () => {
-  const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { status: "rejected" })], counts: { review: 1, rejected: 1, verified: 0 } });
-  assert.deepEqual(t.tiles().map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Verified"]);
-  assert.deepEqual(t.tiles().map((n) => n.all((x) => x.classList.contains("n"))[0].textContent), ["1", "1", "0"]);
+  const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { status: "rejected" })], counts: { review: 1, needs_attention: 0, verified: 0, rejected_rts: 1 } });
+  assert.deepEqual(t.tiles().map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Verified", "Rejected / RTS"]);
+  assert.deepEqual(t.tiles().map((n) => n.all((x) => x.classList.contains("n"))[0].textContent), ["1", "0", "0", "1"]);
   t.tiles()[0].fire("click"); await t.settle();
   assert.ok(t.calls.some((c) => /status=review/.test(c)));
   assert.deepEqual(t.rows().map((r) => t.cell(r, "ol-no").textContent), ["SMP1"]);
@@ -157,7 +157,9 @@ test("the status cards filter the member's own list through the backend, click a
   t.tiles()[0].fire("click"); await t.settle();
   assert.equal(t.rows().length, 2);
   const five = await openSales({ rows: [sale("o1", "SMP1")], shipping: true });
-  assert.deepEqual(five.tiles().map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Ready to ship", "Shipped", "Delivered"]);
+  assert.deepEqual(five.tiles().map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Ready to ship", "Shipped", "Delivered", "Rejected / RTS"]);
+  const ret = await openSales({ rows: [sale("o9", "SMP9", { status: "returned" })], shipping: true });
+  assert.equal(ret.rows()[0].all((n) => n.classList.contains("c-sta"))[0].textContent, "Returned");
 });
 
 test("Show details shows only the member's details the backend returns, and nothing here changes anything", async () => {
@@ -173,6 +175,13 @@ test("Show details shows only the member's details the backend returns, and noth
   assert.doesNotMatch(all.textContent, /Approve|Reject|Book to courier|Register|Help this member|Start registration|Mark delivered|Add shipment/);
   assert.deepEqual(buttons(all), ["Hide details"]);
   assert.ok(t.calls.every((c) => c.startsWith("GET ")), "only reads");
+});
+
+test("Show details tints the row and its detail as one block", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2")] });
+  t.cell(t.rows()[0], "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
+  assert.ok(t.rows()[0].parentNode!.classList.contains("is-open"));
+  assert.ok(!t.rows()[1].parentNode!.classList.contains("is-open"));
 });
 
 test("no sales: the empty state says No sales yet.", async () => {

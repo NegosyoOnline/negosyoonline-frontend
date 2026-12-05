@@ -14,8 +14,8 @@
    .../delivery/. The dash never decides the rules: every button comes from shipping_enabled and shipment_status. */
 (function () {
   var D = window.NOOwner;
-  var STAGES3 = [["review", "Under review", "t-review", "Action needed"], ["rejected", "Needs attention", "t-attn", "Proof rejected · waiting on buyer"], ["verified", "Verified", "t-done", "Payment approved"]];
-  var STAGES5 = [["review", "Under review", "t-review", "Action needed"], ["rejected", "Needs attention", "t-attn", "Proof rejected · waiting on buyer"], ["ready", "Ready to ship", "t-ready", "Add the tracking number"], ["shipped", "Shipped", "t-ship", "In transit"], ["delivered", "Delivered", "t-done", "Final"]];
+  var STAGES3 = [["review", "Under review", "t-review", "Action needed"], ["needs_attention", "Needs attention", "t-attn", "Registration pending"], ["verified", "Verified", "t-done", "Payment approved"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
+  var STAGES5 = [["review", "Under review", "t-review", "Action needed"], ["needs_attention", "Needs attention", "t-attn", "Registration pending"], ["ready", "Ready to ship", "t-ready", "Add the tracking number"], ["shipped", "Shipped", "t-ship", "In transit"], ["delivered", "Delivered", "t-done", "Final"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
   var MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var COURIERS = [["lbc", "LBC"], ["jnt", "J&T Express"], ["flash", "Flash Express"], ["ninjavan", "Ninja Van"], ["2go", "2GO"], ["grab", "Grab"], ["lalamove", "Lalamove"], ["other", "Other"]];
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -27,7 +27,7 @@
   function MR() { return window.NOMemberRecovery || null; } /* member-recovery.js loads after this file (ClickUp z8uq9mek5y) */
   function REG() { return window.NORegistrations || null; } /* registrations.js: the Registration card of the order detail (ORDERS-PAGE-REWORK, ClickUp z8uq9mq7zw) */
 
-  function fresh() { return { site: null, toReg: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, price: {}, dlg: null, busy: false }; }
+  function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, price: {}, dlg: null, busy: false }; }
   S = fresh();
 
   function byId(id) { return document.getElementById(id); }
@@ -41,7 +41,7 @@
     [["viewBox", "0 0 24 24"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", w || "2"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"], ["aria-hidden", "true"], ["focusable", "false"]].forEach(function (a) { s.setAttribute(a[0], a[1]); });
     p.setAttribute("d", d); s.appendChild(p); return s;
   }
-  var ICON = { truck: "M2 6h11v10H2zM13 9h4l3 3v4h-7M7 16a2 2 0 1 0 .01 0M17 16a2 2 0 1 0 .01 0", check: "M12 3a9 9 0 1 0 .01 0M8 12.5l3 3 5-6", chev: "M6 9l6 6 6-6", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4", leaf: "M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14zM5 19 13 11" };
+  var ICON = { truck: "M2 6h11v10H2zM13 9h4l3 3v4h-7M7 16a2 2 0 1 0 .01 0M17 16a2 2 0 1 0 .01 0", check: "M12 3a9 9 0 1 0 .01 0M8 12.5l3 3 5-6", chev: "M6 9l6 6 6-6", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4", userplus: "M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 .01 0M19 8v6M16 11h6", undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3", leaf: "M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14zM5 19 13 11" };
 
   /* ---- formats: centavos to pesos, Manila time ---- */
   function peso(c) {
@@ -65,7 +65,7 @@
   function msg(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
   function keyOf(o) {
     var k = STATUS_KEY[o.payment_status] || "";
-    if (k === "verified" && o.shipping_enabled === true) return o.shipment_status === "shipped" ? "shipped" : o.shipment_status === "delivered" ? "delivered" : "ready";
+    if (k === "verified" && o.shipping_enabled === true) return o.shipment_status === "returned" ? "returned" : o.shipment_status === "shipped" ? "shipped" : o.shipment_status === "delivered" ? "delivered" : "ready";
     return k;
   }
   function shipOn() { return S.rows.some(function (r) { return r.shipping_enabled === true; }); }
@@ -91,7 +91,7 @@
   }
   function chipsOf(o) {
     var k = keyOf(o);
-    return k === "review" ? h("span", "chip chip-warn", "Under review") : k === "rejected" ? h("span", "chip chip-danger", "Needs attention") : k === "verified" ? h("span", "chip chip-ok", "Verified")
+    return k === "review" ? h("span", "chip chip-warn", "Under review") : k === "rejected" ? h("span", "chip chip-danger", "Rejected") : k === "returned" ? h("span", "chip chip-danger", "Returned") : k === "verified" ? h("span", "chip chip-ok", "Verified")
       : k === "ready" ? h("span", "chip chip-info", "Ready to ship") : k === "shipped" ? h("span", "chip chip-teal", "Shipped") : k === "delivered" ? h("span", "chip chip-ok", "Delivered") : null;
   }
 
@@ -117,17 +117,8 @@
       if (!r.ok) { if (!quiet) { S.listState = "error"; S.listMsg = r.status === 403 ? msg(r, "") : ""; render(); } return; } /* 403 billing_only: the API's own sentence */
       S.rows = Array.isArray(r.data.orders) ? r.data.orders : [];
       S.listState = S.rows.length ? "ok" : "empty"; render();
-      loadRegs(mine);
       deepLink();
       if (MR()) MR().load(S.site, S.rows);
-    });
-  }
-  /* Which orders still wait for their registration (to_register): the Register button shows only for those. A failed read leaves it null and the button hidden. */
-  function loadRegs(mine) {
-    return D.call("GET", "/sites/me/pack/registrations/?filter=to_register", null, true).then(function (r) {
-      if (mine !== token || r.status === 401 || !r.ok || !r.data || !Array.isArray(r.data.registrations)) return;
-      var m = {}; r.data.registrations.forEach(function (x) { if (x && typeof x.order_number === "string") m[x.order_number] = true; });
-      S.toReg = m; render();
     });
   }
   function loadDetail(id) {
@@ -189,7 +180,7 @@
   }
 
   /* ---- decisions ---- */
-  var DONE = { approve: "Payment approved", reject: "Payment rejected", "shipment": "Shipment added", "shipment/correct": "Shipment updated", "delivery": "Marked as delivered" };
+  var DONE = { approve: "Payment approved", reject: "Payment rejected", "shipment": "Shipment added", "shipment/correct": "Shipment updated", "delivery": "Marked as delivered", "return": "Marked returned to sender" };
   function decide(id, kind, body, onStale, onInvalid, onFail) {
     var o = find(id); if (!o || S.busy) return;
     S.busy = true;
@@ -215,7 +206,15 @@
   }
 
   /* ---- render ---- */
-  function counts() { var c = { review: 0, rejected: 0, verified: 0, ready: 0, shipped: 0, delivered: 0, all: S.rows.length }; S.rows.forEach(function (o) { if (c[keyOf(o)] !== undefined) c[keyOf(o)]++; }); return c; }
+  /* Which cards an order is in. Cards are filters, not a partition: Needs attention (the member's Santé registration is still pending) can overlap Ready to ship, Shipped and Delivered,
+     because shipping and registration are two separate jobs; Rejected / RTS holds rejected payments and orders returned to sender. The counts and the table use this one rule. */
+  function inCard(o, k) {
+    if (k === "needs_attention") return o.needs_attention === true;
+    if (k === "rejected_rts") return o.payment_status === "rejected" || o.shipment_status === "returned";
+    if (k === "review") return keyOf(o) === "review";
+    return keyOf(o) === k;
+  }
+  function counts() { var c = { all: S.rows.length }; stages().forEach(function (st) { c[st[0]] = S.rows.filter(function (o) { return inCard(o, st[0]); }).length; }); return c; }
   function fact(dl, k, v, bad) { add(dl, h("dt", "", k), h("dd", bad ? "is-bad" : "", v)); }
   function facts(rows) { var dl = h("dl", "po-facts"); rows.forEach(function (r) { fact(dl, r[0], r[1]); }); return dl; }
   function card(title, sub) { var c = h("div", "po-card"); add(c, h("h3", "", title), sub ? h("p", "po-sub", sub) : null); return c; }
@@ -295,6 +294,7 @@
       return add(c, add(h("div", "po-actions"), btn("Add shipment", "no-btn-primary", function (b) { shipDialog(o.id, "add", b); })));
     }
     add(c, facts([["Courier", sh.courier_label || courierLabel(sh.courier, sh.courier_other_name)], ["Tracking number", sh.tracking_number], ["Shipped on", dayLong(sh.shipped_on)], ["Recorded by", sh.recorded_by || ""]]));
+    if (st === "returned") { add(c, facts([["Returned to sender", when(sh.returned_at)], ["Marked by", sh.returned_by || ""]])); return c; }
     if (st === "delivered") { add(c, facts([["Delivered on", dayLong(sh.delivered_on)], ["Confirmed by", sh.delivery_confirmed_by || ""]])); return c; }
     return add(c, add(h("div", "po-actions"), btn("Edit shipment", "no-btn-ghost", function (b) { shipDialog(o.id, "edit", b); }), btn("Mark delivered", "no-btn-primary", function (b) { deliverDialog(o.id, b); })));
   }
@@ -304,7 +304,7 @@
     if (d.error) return errBox("We could not load this order", d.error, function () { loadDetail(id).then(function () { loadProof(id); }); });
     var sub = proofOf(id), g = h("div", "mc-grid"), left = h("div", "mc-col"), right = h("div", "mc-col"), kind = sub && sub.account_kind === "ewallet" ? "E-wallet" : "Bank";
     if (d.shipping_enabled === true && d.payment_status === "verified") add(left, shipmentCard(o, d));
-    var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return loadRegs(token); }); }, redraw: render }) : null;
+    var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render }) : null;
     if (rg) { var rw = h("div", "pk-reg"); rw.setAttribute("id", "pk-reg-" + id); add(left, add(rw, rg)); }
     add(left, isXen(d.method ? d : o) ? paymentCard(d, o) : proofCard(id, d), historyCard(id, d));
     add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), deliveryCard(d), MR() ? MR().banner(o) : null);
@@ -338,13 +338,8 @@
     b.appendChild(icon(d)); b.addEventListener("click", function () { fn(b); }); return b;
   }
   function placedLong(iso) { var p = parts(iso); return p ? p.month.replace(/\.$/, "") + " " + p.day + ", " + p.year + " · " + p.hour + ":" + p.minute + " " + p.dayPeriod : ""; }
-  /* Does this order still wait for its registration? The open detail's own registration block wins; before it is read, the to_register list decides. */
-  function needsRegister(o) {
-    var k = keyOf(o); if (!k || k === "review" || k === "rejected") return false;
-    var d = S.details[o.id];
-    if (d && d.registration && typeof d.registration === "object") return d.registration.status !== "registered";
-    return !!(S.toReg && S.toReg[o.order_number]);
-  }
+  /* Does this order still wait for its registration? The list says so (needs_attention: a verified order whose member's registration is still pending). */
+  function needsRegister(o) { return o.needs_attention === true; }
   /* Register: open Show details and scroll to the Registration card (once the detail has loaded). */
   function registerNow(id) {
     S.scrollReg = id;
@@ -355,16 +350,17 @@
     var k = keyOf(o), box = [], on = !!S.open[o.id];
     if (k === "review" || k === "rejected") box.push(btn("Approve", "no-btn-primary", function () { decide(o.id, "approve"); }));
     if (k === "review") box.push(btn("Reject…", "no-btn-ghost po-btn-danger", function (b) { rejectDialog(o.id, b); }));
-    if (k === "ready") box.push(btn("Book to courier", "no-btn-primary", function (b) { shipDialog(o.id, "add", b); }));
+    if (k === "ready") box.push(ib("truck", "Book to courier", ICON.truck, function (b) { shipDialog(o.id, "add", b); }));
     if (k === "shipped") box.push(ib("check", "Mark delivered", ICON.check, function (b) { var dd = S.details[o.id]; if (dd && dd.shipment) deliverDialog(o.id, b); else loadDetail(o.id).then(function () { deliverDialog(o.id, b); }); }));
-    if (needsRegister(o)) box.push(btn("Register", "no-btn-ghost", function () { registerNow(o.id); }));
+    if (k === "shipped") box.push(ib("rts", "Mark returned to sender", ICON.undo, function (b) { returnDialog(o.id, b); }));
+    if (needsRegister(o)) box.push(ib("reg", "Register member", ICON.userplus, function () { registerNow(o.id); }));
     var d = ib("chev" + (on ? " is-open" : ""), on ? "Hide details" : "Show details", ICON.chev, function () { toggle(o.id); });
     d.setAttribute("aria-expanded", on ? "true" : "false"); box.push(d);
     return box;
   }
   function payCell(o) { var c = h("div", "c-pay ol-pay", payLabel(o)); if (payTitle(o)) c.setAttribute("title", payTitle(o)); return c; }
   function tableRow(o) {
-    var w = h("div", "mc-rowwrap"), r = h("div", "ol-row"), first = h("div", "c-ord"), act = h("div", "c-act ol-act"), amt = amountLine(o), st = h("div", "c-sta ol-st"), sl = subline(o);
+    var w = h("div", "mc-rowwrap" + (S.open[o.id] ? " is-open" : "")), r = h("div", "ol-row"), first = h("div", "c-ord"), act = h("div", "c-act ol-act"), amt = amountLine(o), st = h("div", "c-sta ol-st"), sl = subline(o);
     w.setAttribute("role", "row"); w.setAttribute("id", "pk-row-" + o.id);
     add(first, h("span", "ol-no mc-order", o.order_number), h("span", "ol-dt", placedLong(o.created_at)), pill());
     rowActions(o).forEach(function (b) { act.appendChild(b); });
@@ -403,7 +399,7 @@
     var n = String(q || "").trim().toLowerCase(); if (!n) return true;
     return [o.order_number, o.tracking_number, o.buyer_name].some(function (v) { return typeof v === "string" && v.toLowerCase().indexOf(n) >= 0; });
   }
-  function shown() { return S.rows.filter(function (o) { return (!S.filter || keyOf(o) === S.filter) && matches(o, S.q); }); }
+  function shown() { return S.rows.filter(function (o) { return (!S.filter || inCard(o, S.filter)) && matches(o, S.q); }); }
   function tools() {
     var box = h("div", "ol-tools"), wrap = h("div", "ol-search"), lab = h("label", "sr-only", "Search orders"), inp = D.el("input", { id: "po-q", type: "search", placeholder: "Search order #, tracking #, or member name", autocomplete: "off" }), go = btn("Search", "no-btn-primary");
     lab.setAttribute("for", "po-q"); inp.value = S.draft;
@@ -447,7 +443,7 @@
     }
     var tb = h("div", "ol-table"), th = h("div", "ol-th"), body = h("div", "ol-rows");
     tb.setAttribute("role", "table"); tb.setAttribute("aria-label", "Orders"); th.setAttribute("role", "row");
-    [["Order #", ""], ["Member", ""], ["Membership package", ""], ["Payment", ""], ["Total", "r"], ["Status", ""], ["Action", "r"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
+    [["Order #", ""], ["Member", ""], ["Membership package", ""], ["Payment", ""], ["Total", "r"], ["Status", ""], ["Action", "c"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
     rows.forEach(function (o) { body.appendChild(tableRow(o)); });
     add(tb, th, body); root.appendChild(tb);
   }
@@ -654,6 +650,24 @@
         add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { st.step = 1; st.stale = false; paint(); }), go));
       }
       var f = dlg.querySelector("input") || dlg.querySelector("button"); if (f && f.focus) f.focus();
+    }
+    paint();
+  }
+
+  /* Mark returned to sender: one way, so it asks first. The order is shipped and not delivered; nothing else changes (no refund, no stock, no registration). */
+  function returnDialog(id, opener) {
+    var o = find(id); if (!o) return;
+    var st = { stale: false }, dl = shell(opener);
+    function paint() {
+      var dlg = dl.dlg; dl.title("Mark order " + o.order_number + " returned to sender");
+      add(dlg, facts([["Order", o.order_number], ["Member", o.buyer_name], ["Courier", o.courier], ["Tracking number", o.tracking_number]]), h("p", "po-note-line", "This is final. The order moves to Rejected / RTS and cannot be marked delivered afterwards."));
+      if (st.stale) { var e = h("p", "po-error", STALE); e.setAttribute("role", "alert"); dlg.appendChild(e); }
+      var go = btn("Mark returned to sender", "no-btn-primary", function () {
+        go.setAttribute("aria-busy", "true");
+        Promise.resolve(decide(id, "return", {}, function () { st.stale = true; }, null, function (m) { st.stale = false; D.toast("That did not work", m, "error"); })).then(function () { if (closeDlg === dl.close && st.stale) paint(); });
+      });
+      add(dlg, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { dl.close(true); }), go));
+      var f = dlg.querySelector("button"); if (f && f.focus) f.focus();
     }
     paint();
   }

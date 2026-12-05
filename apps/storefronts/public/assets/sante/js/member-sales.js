@@ -4,10 +4,10 @@
    register or help. Show details has the order and the member's details the backend sends, nothing more. Every word from an answer reaches the page through textContent only. Plain ES5. */
 (function () {
   var D = window.NOOwner;
-  var STAGES3 = [["review", "Under review", "t-review", "Payment being checked"], ["rejected", "Needs attention", "t-attn", "Proof rejected · waiting on buyer"], ["verified", "Verified", "t-done", "Payment approved"]];
-  var STAGES5 = [["review", "Under review", "t-review", "Payment being checked"], ["rejected", "Needs attention", "t-attn", "Proof rejected · waiting on buyer"], ["ready", "Ready to ship", "t-ready", "Payment approved"], ["shipped", "Shipped", "t-ship", "In transit"], ["delivered", "Delivered", "t-done", "Final"]];
+  var STAGES3 = [["review", "Under review", "t-review", "Payment being checked"], ["needs_attention", "Needs attention", "t-attn", "Registration pending"], ["verified", "Verified", "t-done", "Payment approved"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
+  var STAGES5 = [["review", "Under review", "t-review", "Payment being checked"], ["needs_attention", "Needs attention", "t-attn", "Registration pending"], ["ready", "Ready to ship", "t-ready", "Payment approved"], ["shipped", "Shipped", "t-ship", "In transit"], ["delivered", "Delivered", "t-done", "Final"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
   var PKG_TEXT = { regular: "Regular · ₱1,488", sale_a: "₱1,388 offer · Package A", sale_b: "₱1,688 offer · Package B" };
-  var CHIPS = { review: ["chip chip-warn", "Under review"], rejected: ["chip chip-danger", "Needs attention"], ready: ["chip chip-info", "Ready to ship"], shipped: ["chip chip-teal", "Shipped"], delivered: ["chip chip-ok", "Delivered"] };
+  var CHIPS = { review: ["chip chip-warn", "Under review"], rejected: ["chip chip-danger", "Rejected"], returned: ["chip chip-danger", "Returned"], ready: ["chip chip-info", "Ready to ship"], shipped: ["chip chip-teal", "Shipped"], delivered: ["chip chip-ok", "Delivered"] };
   var ICON = { chev: "M6 9l6 6 6-6", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4" };
   var S, token = 0;
 
@@ -93,7 +93,7 @@
     return add(g, left, right);
   }
   function row(o) {
-    var w = h("div", "mc-rowwrap"), r = h("div", "ol-row so-srow"), first = h("div", "c-ord"), st = h("div", "c-sta ol-st"), act = h("div", "c-act ol-act"), on = !!S.open[o.id];
+    var w = h("div", "mc-rowwrap" + (S.open[o.id] ? " is-open" : "")), r = h("div", "ol-row so-srow"), first = h("div", "c-ord"), st = h("div", "c-sta ol-st"), act = h("div", "c-act ol-act"), on = !!S.open[o.id];
     w.setAttribute("role", "row"); w.setAttribute("id", "sl-row-" + o.id);
     add(first, h("span", "ol-no mc-order", o.number), h("span", "ol-dt", placed(o.placed_at)));
     add(st, chip(o));

@@ -10,7 +10,7 @@ type Obj = Record<string, unknown>;
 export type Plan = { path: string; payload: Obj };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const STATUS = /^(review|rejected|verified|ready|shipped|delivered)$/;
+const STATUS = /^(review|rejected|verified|ready|shipped|delivered|needs_attention|rejected_rts)$/;
 
 /** The contract call for a browser call, or null when the allow-list does not have it. `segments` are the path after /dashboard/sales/api/. Only GET sales and GET sales/<id>. */
 export function planOf(method: string, segments: readonly string[], query: Record<string, string>): Plan | null {

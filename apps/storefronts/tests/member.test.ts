@@ -217,8 +217,8 @@ const EMAIL_FOOT = /No email\? Check Spam, or tap Send a new code\./;
 const cardOf = (page: string) => page.slice(page.indexOf('<div class="sc-card">'));
 const BIND = `no_member_pre=${BINDING}`;
 
-test("sign-in code wording follows the channel: email fallback for a typed mobile says email, never phone, never an address", async () => {
-  // request (mobile) -> offer_email -> email -> code screen shows the email wording; then resend keeps it
+test("sign-in code wording follows the channel: email fallback for a typed mobile says email, never phone, never an address; resend goes back to the phone wording or the offer", async () => {
+  // request (mobile) -> offer_email -> email -> code screen shows the email wording; then resend goes back to the phone wording
   await withDjango({ "signin/request": json(200, { ...answer, offer_email: true }), "signin/accept-email": json(200, answer), "signin/resend": json(200, answer) }, async () => {
     const offer = await (await signInPost(post("/dashboard/sign-in/", { action: "request", contact: "917 123 4567" }))).text();
     assert.match(offer, /Email me a code/);
@@ -228,10 +228,16 @@ test("sign-in code wording follows the channel: email fallback for a typed mobil
     assert.match(emailed, EMAIL_FOOT);
     assert.doesNotMatch(emailed, /Check your phone|sent by text|No text\?|We emailed a code to|\*\*\*@/);
     assert.match(emailed, /name="sent_via" value="email"/);
-    // resend (the page's own hidden field posted back) keeps the email wording
+    // resend asks Django to try the typed number again (SMS first), so it shows the phone wording, never a stale email claim
     const again = await (await signInPost(post("/dashboard/sign-in/", { action: "resend", sent_via: "email" }, {}, BIND))).text();
-    assert.match(again, EMAIL_HEAD);
-    assert.doesNotMatch(again, /Check your phone/);
+    assert.match(again, />Check your phone<\/h2>/);
+    assert.doesNotMatch(again, /Check your email|name="sent_via"/);
+    // and when the retried SMS fails again, resend shows the email offer, not the email wording
+    await withDjango({ "signin/resend": json(200, { ...answer, offer_email: true }) }, async () => {
+      const offered = await (await signInPost(post("/dashboard/sign-in/", { action: "resend", sent_via: "email" }, {}, BIND))).text();
+      assert.match(offered, /Email me a code/);
+      assert.doesNotMatch(offered, /Check your email/);
+    });
     // a wrong code keeps the channel in the form it posts next
     const wrong = json(400, { error: { code: "wrong_code", message: "That code did not work. Please try again.", fields: { code: ["That code did not work. Please try again."] } } });
     await withDjango({ "signin/verify": wrong }, async () => {

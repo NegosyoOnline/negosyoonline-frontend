@@ -71,8 +71,8 @@ const sentTo = (posted: URLSearchParams): string => {
   const v = String(posted.get("sent_to") ?? "");
   return MASKED.test(v) ? v : "";
 };
-/* The delivery channel a code-step page carries: only the exact value "email" is taken back; the email fallback sets it, a fresh request or "Text me instead" clears it. */
-const sentVia = (posted: URLSearchParams | FormData, action: string): "" | "email" => (action === "email" || (["resend", "verify"].includes(action) && posted.get("sent_via") === "email") ? "email" : "");
+/* The delivery channel a code-step page carries: only the exact value "email" is taken back; the email fallback sets it and a wrong or expired code keeps it; a resend asks Django to try the typed number again (SMS first), so it clears it, as do a fresh request and "Text me instead". */
+const sentVia = (posted: URLSearchParams | FormData, action: string): "" | "email" => (action === "email" || (action === "verify" && posted.get("sent_via") === "email") ? "email" : "");
 
 /** POST /portal/: request, resend, email, verify or restart. A good code sets the session and goes to the orders. */
 export async function signInPost(request: Request, calls?: PortalCalls): Promise<Response> {

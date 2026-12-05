@@ -23,6 +23,7 @@ import { footerBottom } from "./footer-business.ts";
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
 export const CLAIM_PATH = "/dashboard/claim/";
 export const HOME_PATH = "/dashboard/";
+export const USERNAME_PATH = "/dashboard/username/"; // the one-time "Your final Santé username" step (USERNAME-FINAL-AT-ONBOARDING)
 export const PURCHASES_PATH = "/dashboard/purchases/";
 /* The Help Center is the store's own contact section (Subscribers are separate businesses); /contact/ only takes the form post. */
 export const HELP_CENTER_PATH = "/#contact";
@@ -404,9 +405,9 @@ const sentField = (sent: string) => (sent ? html`<input type="hidden" name="sent
 
 /* Where the code went, said outright (Coach Ed, 2026-11-12; typed-mobile wording approved 2026-11-13). A typed email gets its masked address.
    A typed mobile gets three levels, never an address: the page does not confirm a member, because the server answers alike for everyone. */
-export const SENT_RULE_HEAD = "Check your email";
-export const SENT_RULE_BODY = "Your code was sent to your email, not by text.";
-export const SENT_RULE_FOOT = "No email? Check Spam, or tap Send a new code.";
+export const SENT_RULE_HEAD = "Check your phone";
+export const SENT_RULE_BODY = "Your code was sent by text to the number you typed.";
+export const SENT_RULE_FOOT = "No text? Wait a minute, or tap Send a new code.";
 function whereSent(m: SignInModel): Markup {
   return m.sent_to
     ? html`<p class="sc-lead">We emailed a code to <strong>${m.sent_to}</strong></p>`
@@ -467,7 +468,7 @@ ${icon}
 <h1>${orders ? "Track Your Orders" : "Member Login"}</h1>
 ${smsPaused ? html`<div class="note warn" role="alert"><b>${m.error_message}</b>${m.hint ? html`<br>${m.hint}` : ""}</div>`
   : m.error_message && noFieldErrors ? html`<div class="note bad" role="alert">${m.error_message}</div>`
-  : html`<p class="sc-lead">${orders ? html`Enter your email or mobile number. You&rsquo;ll confirm it with one quick code, by email &mdash; no password, no account to create.` : html`<strong>For Sant&eacute; members only.</strong> Enter the email or mobile number you registered with to log in to your member dashboard. We&rsquo;ll email you a one-time code &mdash; no password needed.`}</p>`}
+  : html`<p class="sc-lead">${orders ? html`Enter your email or mobile number. You&rsquo;ll confirm it with one quick code sent to it &mdash; no password, no account to create.` : html`<strong>For Sant&eacute; members only.</strong> Enter the email or mobile number you registered with to log in to your member dashboard. We&rsquo;ll send a one-time code to it &mdash; no password needed.`}</p>`}
 <form method="post" data-pp-busy-msg="Sending your code&hellip;">
 <input type="hidden" name="action" value="request">
 ${nextField(m.next)}

@@ -22,6 +22,9 @@ export const CONTACT_PATH = "/dashboard/account/contact/";
 export const PROFILE_PATH = "/dashboard/account/profile/";
 /** The same-origin post of the Santé referral code card; the page script posts to it, never to the API. */
 export const SANTE_REF_PATH = "/dashboard/account/sante-ref/";
+export const ACCOUNT_USERNAME_PATH = "/dashboard/account/username/";
+export const USERNAME_HINT = "Your referral link uses your username.";
+export const USERNAME_LOCKED_LINE = "To change your username, contact your store owner.";
 export const SANTE_REF_HELP = "Find it in your Santé link after ref=, e.g. MjE5Njc0. Pasting the whole link works too.";
 export const AVATAR_PATH = "/dashboard/account/avatar/";
 export const ACCOUNT_ADDRESS_PATH = "/dashboard/account/address/";
@@ -44,6 +47,8 @@ export type AccountOver = {
   error?: string;
   /** ?saved=<key> of a redirect after a save. */
   saved?: string;
+  /** The Username box's refusal (it is a plain form, not a modal). */
+  username_error?: string;
 };
 
 export type AccountView = {
@@ -59,7 +64,7 @@ export type AccountView = {
 export const SAVED_NOTICES: Record<string, string> = {
   profile: "Your profile was saved.", address: "Your address was saved.",
   photo: "Your photo was saved.", photo_removed: "Your photo was removed.",
-  legal: "Thank you. It is recorded.",
+  legal: "Thank you. It is recorded.", username: "Your username was saved.",
 };
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -263,6 +268,21 @@ function photoModal(over: AccountOver): Markup {
 </form>`);
 }
 
+/** The Santé username (REFLINK-IS-USERNAME, USERNAME-SET-ONCE): read-only once set, with the contact-your-store-owner line; a box and Save only while it is blank. */
+function usernameRow(a: AccountInfo, over: AccountOver): Markup {
+  if (a.username_locked || a.referral_username) {
+    return html`<div class="ac-kv" id="ac-username"><dt>Santé username</dt><dd>${a.referral_username || html`<span class="ac-none">Not set yet</span>`}<p class="ac-ref-help">${USERNAME_LOCKED_LINE}</p></dd></div>`;
+  }
+  const err = over.username_error ?? "";
+  return html`<div class="ac-kv" id="ac-username"><dt><label for="ac-username-in">Santé username</label></dt><dd>
+<form method="post" action="${ACCOUNT_USERNAME_PATH}" class="ac-ref-form" data-pp-busy-msg="Saving&hellip;">
+<input id="ac-username-in" class="inp${err ? " bad" : ""}" type="text" name="referral_username" value="${over.posted?.referral_username ?? ""}" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" required${err ? html` aria-invalid="true" aria-describedby="ac-username-msg"` : html``}>
+${err ? html`<p class="err" id="ac-username-msg" role="alert">${err}</p>` : ""}
+<div><button type="submit" class="btn sm inline">Save</button></div>
+</form>
+<p class="ac-ref-help">${USERNAME_HINT}</p></dd></div>`;
+}
+
 /** Account Settings: the header card, then PERSONAL ACCOUNT (Profile Details, Address, Contact & Security, Legal & Agreements). */
 export function accountContent(a: AccountInfo, view: Omit<AccountView, "a"> = {}): Markup {
   const v: AccountView = { ...view, a };
@@ -320,7 +340,7 @@ ${next ? html`<p class="ac-eyebrow">Account setup</p><h3>Continue setup</h3><p>$
 ${cardHead("Profile Details", "Your name, gender and date of birth.", ICON.person, edit("profile"))}
 <dl class="ac-body">
 ${kv("Full name", a.member_name)}${kv("Gender", GENDER_LABEL[a.gender] ?? "")}${kv("Date of birth", birthLabel(a.birth_date))}
-<div class="ac-kv"><dt>Santé username</dt><dd>${a.referral_username || html`<span class="ac-none">Not set yet</span>`}</dd></div>
+${usernameRow(a, over)}
 <div class="ac-kv ac-ref" id="sante-ref" data-ac-ref data-ac-ref-code="${a.sante_ref_code}" data-ac-ref-path="${SANTE_REF_PATH}"><dt>Santé referral code</dt><dd>
 <div class="ac-ref-line"><span class="ac-ref-val tnum" data-ac-ref-val>${a.sante_ref_code || html`<span class="ac-none">Not added yet</span>`}</span><button type="button" class="ac-link" data-ac-ref-edit aria-label="${a.sante_ref_code ? "Edit" : "Add"} Santé referral code">${a.sante_ref_code ? "Edit" : "Add"}</button></div>
 <div class="ac-ref-form" data-ac-ref-form hidden></div>

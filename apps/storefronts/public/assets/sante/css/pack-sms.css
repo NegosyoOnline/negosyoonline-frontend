@@ -173,7 +173,7 @@
 #view-inbox .ib-listbody > * { flex: none; }
 #view-inbox .ib-listbody > .ib-list { flex: 1 1 0; }
 #view-inbox .ib-listbody > .ib-state { flex: 1 1 0; }
-#view-inbox .ib-reply { flex: none; }
+#view-inbox .ib-reply { flex: none; position: sticky; bottom: 0; background: var(--card); z-index: 2; } /* z8uq9mq8a4: the reply box is the last thing in the pane and stays at its bottom */
 #view-inbox .ib-thead { flex: none; }
 
 /* U1: the photo over the initials */
@@ -645,14 +645,14 @@ html:not([data-theme="light"]) .sms-app .ib-ftip.is-below::after { border-bottom
 
 /* The page is a member dashboard page (not the dash's fixed-screen app): on the Inbox tab the card gets a height of its own and the list and thread scroll inside it. */
 /* z8uq9mq8a4: the card is as tall as the visible screen less a small margin, so with the card at the top of the screen its bottom, and the reply box in it, sit at the bottom of the screen at any window height (the rank card above is scrolled past; the script moves the page when a conversation opens). */
-.sms-app.ib-fixed #ib-root { display: flex; flex-direction: column; height: max(480px, calc(100dvh - 24px)); scroll-margin-bottom: 12px; }
+.sms-app.ib-fixed #ib-root { display: flex; flex-direction: column; height: max(480px, calc(100dvh - var(--ib-top, 0px) - 12px)); scroll-margin-bottom: 12px; }
 .sms-app.ib-fixed #ib-wrap { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .sms-app.ib-fixed #ib-wrap > .ib-split, .sms-app.ib-fixed #ib-wrap > .ib-pane { flex: 1 1 0; min-height: 280px; }
 
 /* DASH-MOBILE-INTUITIVE (Coach Ed, 2026-12-01): on a phone every tap target is 44 px or more, and the reply box and the Send button stay reachable above the bottom bar.
    These rules are this storefront's own and win over the ported dash sizes above (same specificity, later in the file). */
 @media (max-width: 899px) {
-  .sms-app.ib-fixed #ib-root { height: max(420px, calc(100dvh - 56px - var(--mbn-h, 68px) - env(safe-area-inset-bottom, 0px) - 16px)); } /* the 56 px top bar and the bottom bar stay clear */
+  .sms-app.ib-fixed #ib-root { height: max(380px, calc(100dvh - var(--ib-head, 56px) - 4px - var(--mbn-h, 68px) - env(safe-area-inset-bottom, 0px) - 12px)); scroll-margin-top: calc(var(--ib-head, 56px) + 4px); } /* the 56 px top bar and the bottom bar stay clear */
   .sms-app.ib-fixed #ib-wrap > .ib-split, .sms-app.ib-fixed #ib-wrap > .ib-pane { min-height: 260px; }
   html:has(.sms-app) { scroll-padding-bottom: 96px; }
   #view-inbox .ib-reply { scroll-margin-bottom: 96px; }

@@ -197,6 +197,13 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   assert.match(dist, /role: "combobox"/);
   assert.doesNotMatch(dist, /innerHTML|insertAdjacentHTML|document\.write|eval\(|\/assets\/samples\//);
   assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css", "pack-store-distributors.css"), "utf8"), /#c59a3b/i);
+  // MYTEAM-COUNTS-IN-TABS: no count cards; the counts ride in the tab labels "All (N)", "Claimed (N)", "Not yet claimed (N)" (Coach Ed, 2026-12-05)
+  assert.doesNotMatch(dist, /ds-tile|drawTiles/);
+  assert.match(dist, /\["all", "All", "invited"\], \["claimed", "Claimed", "claimed"\], \["unclaimed", "Not yet claimed", "unclaimed"\]/);
+  assert.match(dist, /st\[1\] \+ " \(" \+ n \+ "\)"/);
+  // MYTEAM-BACK-TEXT-LINK: a text-only link, not a button
+  assert.match(src, /"\\u2190 Back to My Team"/);
+  assert.doesNotMatch(src, /btn\("Back to My Team"/);
   assert.match(src, /window\.NOStoreContacts = /);
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
   assert.doesNotMatch(css, /body\.dash-app/);
@@ -324,6 +331,95 @@ test("Contacts list proxy: kind and rank are passed on only when valid", () => {
   assert.deepEqual(plan("GET", "contacts", { kind: "member", rank: "gold_ed", group: "g1", referrals: "1", q: "ma" })?.payload, { group: "g1", q: "ma", kind: "member", rank: "gold_ed", referrals: true });
   assert.equal(plan("GET", "contacts", { kind: "boss", rank: "king" })?.payload.kind, undefined);
   assert.equal(plan("GET", "contacts", { kind: "boss", rank: "king" })?.payload.rank, undefined);
+});
+
+test("My Team Edit contact (real script in a vm): Rank and Username show for a claimed contact, save through the owner routes and the row chip follows in place (OWNER-RANK-EDIT, REFLINK-IS-USERNAME)", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; value: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
+  for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const choices = [{ group: "Members", options: [{ code: "member", label: "Member" }] }, { group: "Distributors", options: [{ code: "distributor", label: "Distributor" }, { code: "director", label: "Director" }, { code: "senior_director", label: "Senior Director" }] }];
+  const mg = { editable: true, choice: "distributor", choice_label: "Distributor", group: "Distributors", choices, pending_claim: false, invite_id: "inv_1", member_id: "mem_1", username: "ana" };
+  const ROW = { id: "c1", first_name: "Ana", last_name: "", mobile: "+639170000001", groups: [{ id: "g1", name: "Distributors", builtin: true }] };
+  const calls: { m: string; url: string; body: unknown }[] = [];
+  const fetch = (url: string, opts: { method: string; body?: string }) => {
+    calls.push({ m: opts.method, url, body: opts.body ? JSON.parse(opts.body) : null });
+    const u = url.replace(/\?.*/, "");
+    let body: unknown = {};
+    if (u.endsWith("/contacts/status/")) body = { contacts: true, count: 1, max: 100, referrals: 0 };
+    else if (u.endsWith("/contacts/groups/")) body = { results: [{ id: "g1", name: "Distributors", builtin: true }] };
+    else if (u.endsWith("/contacts/c1/")) body = { ...ROW, main_group: mg };
+    else if (u.endsWith("/contacts/")) body = { results: [ROW], count: 1, next_cursor: null };
+    else if (u.endsWith("/members/distributors/inv_1/rank/")) body = { invite_id: "inv_1", rank: "director", rank_label: "Director" };
+    else if (u.endsWith("/members/mem_1/username/")) body = { member_id: "mem_1", username: "ana_new" };
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  const tick = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
+  await tick(12);
+  section.all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Edit Ana")[0].fire("click");
+  await tick();
+  const slot = doc.getElementById("ct-dialog-slot")!;
+  const inSlot = (label: string) => slot.all((n) => n.tagName === "BUTTON" && n.textContent === label);
+  assert.equal(inSlot("Save rank").length, 1);
+  assert.equal(inSlot("Save username").length, 1);
+  const rankOptions = slot.all((n) => n.tagName === "OPTION" && n.getAttribute("value") !== null).map((n) => n.textContent);
+  assert.deepEqual(rankOptions.filter((t) => /Director|No rank/.test(t)).slice(-3), ["No rank", "Director", "Senior Director"]); // ladder order, no Member / Distributor
+  const rankSel = slot.all((n) => n.getAttribute("id") === "ct-rank-edit")[0];
+  rankSel.value = "director";
+  inSlot("Save rank")[0].fire("click");
+  await tick();
+  const rankCall = calls.find((c) => c.url.endsWith("/members/distributors/inv_1/rank/"))!;
+  assert.deepEqual([rankCall.m, rankCall.body], ["POST", { rank: "director" }]);
+  assert.ok(section.all((n) => n.getAttribute("data-label") === "Ranks").some((n) => n.textContent === "Director"), "the row chip follows in place");
+  const nameBox = slot.all((n) => n.getAttribute("id") === "ct-username")[0];
+  nameBox.value = " ana_new ";
+  inSlot("Save username")[0].fire("click");
+  await tick();
+  const nameCall = calls.find((c) => c.url.endsWith("/members/mem_1/username/"))!;
+  assert.deepEqual([nameCall.m, nameCall.body], ["POST", { username: "ana_new" }]);
+  assert.ok(slot.all((n) => /Username saved\. Links with your old username will stop working\./.test(n.textContent)).length > 0);
+});
+
+test("Legacy Distributor (real script in a vm): the Rank chip opens the Rank dialog; Save posts members/distributors/<invite_id>/rank/ and the row's chip follows (OWNER-RANK-EDIT)", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; value: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; documentElement: object; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const panel = doc.createElement("div"); doc.body.appendChild(panel);
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false; doc.documentElement = { classList: { add() {}, remove() {} } };
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const ranks = [{ code: "director", label: "Director" }, { code: "senior_director", label: "Senior Director" }];
+  const row = { invite_id: "inv_7", username: "ana_t", name: "Ana T", mobile_masked: "+63 917 *** 4567", membership_type: "distributor", claimed_at: null, member_id: null, rank: null, rank_label: null, sponsor_username: "", sponsor_name: null, diamond_username: "", diamond_name: null };
+  const calls: { m: string; url: string; body: unknown }[] = [];
+  const fetch = (url: string, opts: { method: string; body?: string }) => {
+    calls.push({ m: opts.method, url, body: opts.body ? JSON.parse(opts.body) : null });
+    const body = url.includes("/rank/") ? { ...row, rank: "senior_director", rank_label: "Senior Director" } : { distributors: [row], ranks, counts: { invited: 1, claimed: 0, unclaimed: 1 }, page: 1, has_more: false };
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  (window as unknown as { NOStoreDistributors: { mount(p: N, c: object): void } }).NOStoreDistributors.mount(panel, { site: "me" });
+  const tick = async (n = 10) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
+  await tick();
+  const chip = panel.all((n) => n.tagName === "BUTTON" && (n.getAttribute("aria-label") ?? "").startsWith("Change rank of ana_t"))[0];
+  assert.ok(chip, "the Rank cell is a button");
+  chip.fire("click");
+  await tick();
+  assert.deepEqual(panel.all((n) => n.tagName === "OPTION").map((n) => n.textContent).slice(-3), ["No rank", "Director", "Senior Director"].slice(0, 3).length === 3 ? ["No rank", "Director", "Senior Director"] : []);
+  panel.all((n) => n.getAttribute("id") === "ds-rank-sel")[0].value = "senior_director";
+  panel.all((n) => n.tagName === "FORM" && n.all((x) => x.textContent === "Save rank").length > 0)[0].fire("submit", { preventDefault() {} });
+  await tick();
+  const c = calls.find((x) => x.url.endsWith("/members/distributors/inv_7/rank/"))!;
+  assert.deepEqual([c.m, c.body], ["POST", { rank: "senior_director" }]);
+  assert.ok(panel.all((n) => n.textContent === "Senior Director" && n.getAttribute("class") === "chip chip-neutral").length > 0, "the row's chip shows the new rank");
 });
 
 test("upload save label: a chosen group lets existing contacts be put in it (store-contacts.js and sms-contacts.js)", async () => {

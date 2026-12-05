@@ -692,6 +692,8 @@ export type AccountInfo = {
   gender: "male" | "female" | "unspecified" | ""; birth_date: string;
   alt_email_masked: string; alt_email_verified: boolean;
   has_avatar: boolean; membership_type: "member" | "distributor" | ""; member_since: string; sante_member_id: string; sante_ref_code: string; referral_username: string;
+  /** True once a username is set (the member cannot change it; only the store owner can). */
+  username_locked: boolean;
   setup: { mobile: boolean; email: boolean; agreements: boolean; percent: number };
   terms: LegalDoc; privacy: LegalDoc; membership_agreement: { accepted: boolean; version: string };
   address: AccountAddress | null; address_locked: boolean;
@@ -731,6 +733,7 @@ export function parseAccount(b: unknown): AccountInfo | null {
     has_avatar: b.has_avatar === true,
     membership_type: b.membership_type === "distributor" ? "distributor" : b.membership_type === "member" ? "member" : "",
     member_since: str(b.member_since), sante_member_id: str(b.sante_member_id), sante_ref_code: str(b.sante_ref_code).trim(), referral_username: str(b.referral_username).trim(),
+    username_locked: typeof b.username_locked === "boolean" ? b.username_locked : str(b.referral_username).trim() !== "",
     setup: { mobile: s.mobile === true, email: s.email === true, agreements: s.agreements === true, percent },
     terms: parseLegalDoc(legal.terms), privacy: parseLegalDoc(legal.privacy),
     /* `version` is the agreement's LABEL, never an id: the viewer takes the active agreement's id from the pack call. */
@@ -744,7 +747,7 @@ export const memberAccount = (args: Member, c: Calls) => packPost("member/accoun
 /** The Account Settings writes (z8uq9mpgyw). Paths are under member/account/; every answer is read only for its success. */
 export const ACCOUNT_API = {
   profile: "member/account/profile", avatar: "member/account/avatar", avatarDelete: "member/account/avatar/delete",
-  avatarRead: "member/account/avatar/read", legal: "member/account/legal/accept", santeRef: "member/account/sante-ref",
+  avatarRead: "member/account/avatar/read", legal: "member/account/legal/accept", santeRef: "member/account/sante-ref", username: "member/account/username",
 } as const;
 const accepted = (b: unknown) => (record(b) ? { ...b, ok: true } : null);
 export const memberAccountProfile = (args: Member & { full_name: string; gender: string; birth_date: string | null }, c: Calls) =>
@@ -752,6 +755,9 @@ export const memberAccountProfile = (args: Member & { full_name: string; gender:
 /** The member's own Santé referral code (SANTE-REF-PER-MEMBER): a bare code or a pasted Santé link; "" clears. Django answers the code it stored. */
 export const memberAccountSanteRef = (args: Member & { sante_ref_code: string }, c: Calls) =>
   packPost(ACCOUNT_API.santeRef, args, (b) => (record(b) && typeof b.sante_ref_code === "string" ? { sante_ref_code: b.sante_ref_code } : null), c);
+/** The member's own username, only while it is blank (REFLINK-IS-USERNAME): 400 fields.referral_username (blank, malformed, "This username is already taken."), 403 username_locked once set. */
+export const memberAccountUsername = (args: Member & { referral_username: string }, c: Calls) =>
+  packPost(ACCOUNT_API.username, args, (b) => (record(b) && typeof b.referral_username === "string" ? { referral_username: b.referral_username } : null), c);
 /** The photo goes as multipart: host, token, visitor_ip and the file field `image` (JPEG, PNG or WebP, at most 5 MB). */
 export function memberAvatarSave(args: Member & { image: File }, c: Calls) {
   const form = new FormData();

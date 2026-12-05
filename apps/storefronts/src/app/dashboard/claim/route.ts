@@ -27,6 +27,7 @@ const page = (site: SiteOf, model: ClaimModel, status = 200): Response => htmlRe
 const refused = (r: MemberRefusal, over: Partial<ClaimModel>): { model: ClaimModel; status: number } => {
   const fields: ClaimModel["field_errors"] = {};
   for (const k of ["username", "mobile", "code", "full_name", "email"] as const) if (r.fields[k]) fields[k] = r.fields[k];
+  if (over.step === "username" && r.fields.username) { fields.final_username = r.fields.username; delete fields.username; } // finish's username error belongs to the username step
   return { model: claimModel({ ...over, error_code: r.code, error_message: r.message, field_errors: fields }), status: r.status === 429 ? 429 : 200 };
 };
 
@@ -66,7 +67,7 @@ export async function POST(request: Request): Promise<Response> {
     return response;
   }
 
-  if (action === "verify" || action === "finish") {
+  if (action === "verify" || action === "finish" || action === "username") {
     if (!call.binding) return page(site, claimModel({ step: "code", error_code: "code_expired", error_message: EXPIRED, field_errors: { code: EXPIRED } }));
     if (action === "verify") {
       const r = await memberClaimVerify({ ...base, binding: call.binding, code: posted.get("code") ?? "" }, c);
@@ -76,14 +77,19 @@ export async function POST(request: Request): Promise<Response> {
         const { model, status } = refused(r, { step: "code" });
         return page(site, model, status);
       }
-      return page(site, claimModel({ step: "finish", ticket: r.ticket, full_name: r.full_name, email: r.email }));
+      return page(site, claimModel({ step: "username", ticket: r.ticket, full_name: r.full_name, email: r.email, final_username: r.username }));
     }
-    const typed = { ticket: posted.get("ticket") ?? "", full_name: (posted.get("full_name") ?? "").trim(), email: (posted.get("email") ?? "").trim() };
-    const r = await memberClaimFinish({ ...base, binding: call.binding, ...typed }, c);
+    const typed = { ticket: posted.get("ticket") ?? "", full_name: (posted.get("full_name") ?? "").trim(), email: (posted.get("email") ?? "").trim(), final_username: (posted.get("final_username") ?? "").trim() };
+    if (action === "username") {
+      /* The username step only checks that something is there; the backend decides the rest (clean, taken) at finish and its answer comes back here. */
+      if (!typed.final_username) return page(site, claimModel({ step: "username", ...typed, field_errors: { final_username: "Enter your username." } }));
+      return page(site, claimModel({ step: "finish", ...typed }));
+    }
+    const r = await memberClaimFinish({ ...base, binding: call.binding, ticket: typed.ticket, full_name: typed.full_name, email: typed.email, username: typed.final_username }, c);
     if (r.state === "unavailable") return neutralNotFound();
     if (r.state === "failed") return page(site, failedModel({ step: "finish", ...typed }));
     if (r.state === "refused") {
-      const { model, status } = refused(r, { step: "finish", ...typed });
+      const { model, status } = refused(r, { step: r.fields.username ? "username" : "finish", ...typed });
       return page(site, model, status);
     }
     const response = redirect(HOME_PATH);

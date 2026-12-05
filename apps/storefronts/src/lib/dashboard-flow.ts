@@ -7,7 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { PROOF_TOO_LARGE } from "./checkout-flow.ts";
-import { fetchPack, memberMe, membershipType } from "./django.ts";
+import { fetchPack, memberMe, membershipType, needsUsernameStep } from "./django.ts";
 import { mobileAppsFor } from "./env.ts";
 import type { AppLinkInput } from "../views/sante/app-links.ts";
 import type { Member } from "./django.ts";
@@ -22,7 +22,7 @@ import { memberNotices } from "./notices-api.ts";
 import { fetchCatalog } from "./shop-api.ts";
 import { ORDER_ID, readReviewForm, submitReview } from "./review-flow.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
-import { PURCHASES_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
+import { PURCHASES_PATH, USERNAME_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
 import { NO_PURCHASE_LINE, appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
 import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
 import { helpContent } from "../views/sante/member-pages.ts";
@@ -69,6 +69,10 @@ export async function session(d: Dash): Promise<Session> {
   return { response: neutralNotFound() }; // switched off, or not a served site
 }
 
+/** USERNAME-FINAL-AT-ONBOARDING: a claimed Legacy distributor who has not confirmed their final username goes to /dashboard/username/ from every member page
+    (Home, My Purchases and the pages that start the gate). The store owner is never held (needsUsernameStep), so their owner screens stay open. */
+const stepRedirect = (m: Member): Response | null => (needsUsernameStep(m) ? redirect(USERNAME_PATH) : null);
+
 type Args = { host: string; visitor_ip: string; token: string };
 const args = (d: Dash): Args => ({ host: d.call.host, visitor_ip: d.call.visitor_ip, token: d.call.member_token });
 
@@ -100,6 +104,8 @@ export async function homePage(d: Dash): Promise<Response> {
     memberNotices({ host: d.call.host, token: d.call.member_token }, d.calls), fetchCatalog(d.call.host, d.calls),
   ]);
   if ("response" in s) return s.response;
+  const hold = stepRedirect(s.member);
+  if (hold) return hold;
   if (p.state === "refused" && p.status === 401) return signedOut(d);
   if (p.state === "unavailable") return neutralNotFound();
   if (p.state === "ok" && p.pack?.lock) return redirect(PURCHASES_PATH);
@@ -142,6 +148,8 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
     memberOrders(args(d), d.calls),
   ]);
   if ("response" in s) return s.response;
+  const hold = stepRedirect(s.member);
+  if (hold) return hold;
   if (p.state === "refused" && p.status === 401) return signedOut(d);
   if (p.state === "unavailable") return neutralNotFound();
   if (p.state !== "ok") return tryAgain();
@@ -198,7 +206,10 @@ export async function lockedHome(d: Dash): Promise<Response | null> {
     the answer is the same; the lock read is unused when the session ends the request. With no member cookie only the session runs
     (it answers the redirect to the store home), so nothing is asked. */
 export function startGate(d: Dash): { session: Promise<Session>; lock: Promise<Response | null> } {
-  const session_ = session(d);
+  const session_ = session(d).then((s): Session => {
+    const hold = "member" in s ? stepRedirect(s.member) : null;
+    return hold ? { response: hold } : s;
+  });
   const lock = d.call.member_token ? lockedHome(d) : Promise.resolve(null);
   lock.catch(() => undefined); // never an unhandled rejection when the session ended the request first; awaiting it still throws
   return { session: session_, lock };

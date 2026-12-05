@@ -528,18 +528,23 @@ test("Account page: Profile Details carries the read-only Santé username and th
   assert.doesNotMatch(h, /aria-labelledby="ac-t-sante-ref"|Used in your Santé Barley order links/);
   const profile = h.slice(h.indexOf('aria-labelledby="ac-t-profile"'), h.indexOf('aria-labelledby="ac-t-address"'));
   assert.ok(profile.indexOf("Date of birth") < profile.indexOf("Santé username") && profile.indexOf("Santé username") < profile.indexOf("Santé referral code"));
-  assert.match(profile, /<dt>Santé username<\/dt><dd><span class="ac-none">Not set yet<\/span><\/dd>/);
+  assert.match(profile, /<dt><label for="ac-username-in">Santé username<\/label><\/dt>/); // blank: a box and Save (REFLINK-IS-USERNAME)
+  assert.match(profile, /<form method="post" action="\/dashboard\/account\/username\/"[^>]*>[\s\S]*name="referral_username" value=""/);
+  assert.match(profile, /<button type="submit" class="btn sm inline">Save<\/button>/);
+  assert.match(profile, /Your referral link uses your username\./);
+  assert.doesNotMatch(profile, /To change your username, contact your store owner\./);
   assert.match(profile, /id="sante-ref" data-ac-ref data-ac-ref-code="" data-ac-ref-path="\/dashboard\/account\/sante-ref\/"/);
   assert.match(profile, /class="ac-none">Not added yet</);
   assert.match(profile, /data-ac-ref-edit aria-label="Add Santé referral code">Add<\/button>/);
   assert.match(profile, /Find it in your Santé link after ref=, e\.g\. MjE5Njc0\. Pasting the whole link works too\./);
-  assert.doesNotMatch(profile, /<input/i);
+  assert.equal((profile.match(/<input/gi) ?? []).length, 1); // only the username box; the referral code box opens from the script
   assert.equal((h.match(/id="sante-ref"/g) ?? []).length, 1);
   assert.match(profile, /data-ac-open="profile"/); // the header Edit (name, gender, date of birth) stays
   const saved = fake({ "member/me": [ME], "member/pack": [NOT_LOCKED], pack: [PACK_AGREEMENT], "member/account": [ok({ ...FULL, referral_username: "twc_joy", sante_ref_code: ' Mj"E5< ' })] });
   const h2 = await (await accountPage(dashOf(saved))).text();
   const p2 = h2.slice(h2.indexOf('aria-labelledby="ac-t-profile"'), h2.indexOf('aria-labelledby="ac-t-address"'));
-  assert.match(p2, /<dt>Santé username<\/dt><dd>twc_joy<\/dd>/);
+  assert.match(p2, /<dt>Santé username<\/dt><dd>twc_joy<p class="ac-ref-help">To change your username, contact your store owner\.<\/p><\/dd>/); // set: read-only
+  assert.doesNotMatch(p2, /name="referral_username"|Your referral link uses your username\./);
   assert.match(p2, /data-ac-ref-code="Mj&quot;E5&lt;"/);
   assert.match(p2, /data-ac-ref-edit aria-label="Edit Santé referral code">Edit<\/button>/);
   assert.doesNotMatch(p2, /Not added yet/);

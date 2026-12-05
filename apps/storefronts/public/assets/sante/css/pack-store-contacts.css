@@ -123,6 +123,8 @@
 .sms-app .jr-root .ct-foot-l { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .sms-app .jr-root .ct-saved { color: var(--meta); }
 .phq .ct-back-bar { margin: 0 0 14px; }
+.phq .ct-back-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--link); font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
+@media (hover: hover) { .phq .ct-back-link:hover { text-decoration: underline; } }
 @media (max-width: 640px) {
   .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-none { display: none; }
   .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-c-mob { font-size: 14px; color: var(--meta); }

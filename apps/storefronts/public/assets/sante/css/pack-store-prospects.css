@@ -48,7 +48,7 @@
 /* The search sits at the right of the toolbar above the stage filter (as the Prospects tab); no banner. */
 .sms-app .jr-root .jr-pr-toolbar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
 /* Table head: small, uppercase, letter-spaced, grey on a light band. */
-.sms-app .jr-root .jr-pr-table thead th { padding: 12px; border-top: 0; background: var(--sante-highlight-bg, color-mix(in srgb, var(--link) 7%, var(--card))); color: var(--sante-highlight-ink, var(--meta)); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.sms-app .jr-root .jr-pr-table thead th { padding: 12px; border-top: 0; background: var(--tbl-head-bg, #F2F3F5); color: var(--tbl-head-ink, #5A6479); /* the neutral grey table head of Prospects, My Team and Legacy Distributor (Coach Ed, 2026-12-06), literals so no theme token tints it; dark values are --tbl-head-bg/-ink in the dark token blocks (pack-sms-base.css, pack-partnership.css) */ font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .sms-app .jr-root .jr-pr-table thead th:last-child { text-align: right; }
 .sms-app .jr-root .jr-pr-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .sms-app .jr-root .jr-pr-av { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; font-size: 13px; font-weight: 700; background: var(--chip-neutral-bg); color: var(--chip-neutral); }

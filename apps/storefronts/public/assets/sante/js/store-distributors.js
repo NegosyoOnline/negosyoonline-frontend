@@ -478,7 +478,7 @@
     add(who, av, id);
     var st = h("span", "ds-statuscell");
     add(st, claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed"), claimed ? h("span", "ds-when-inline", day(r.claimed_at)) : null); /* on a desktop the date sits under the chip; the phone card has its own "Claimed on" line */
-    var type = r.membership_type === "member" ? h("span", "chip chip-info", "Member") : h("span", "chip chip-neutral", "Distributor"); /* the claimed Member's type; an unclaimed invite is a Distributor (Coach Ed, 2026-12-01) */
+    var type = h("span", "chip chip-neutral", r.membership_type === "member" ? "Member" : "Distributor"); /* the claimed Member's type; an unclaimed invite is a Distributor (Coach Ed, 2026-12-01) */
     var when = claimed ? h("span", "", day(r.claimed_at)) : h("span", "ds-none", "–");
     var rankTd = rankCell(r, list, function (opener) {
       rankDialog(r, list, opener, function (nr) {

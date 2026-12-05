@@ -107,7 +107,7 @@ function prospectsSection(hub: Hub, ownerList?: Markup): Markup {
 
 function teamRow(m: TeamMember): Markup {
   return html`<tr data-phq-row data-type="${m.type}" data-text="${m.name.toLowerCase()}"><td class="tbl-who">${who(m.name, "")}</td>
-    <td data-label="Type"><span class="badge ${m.type === "distributor" ? "b-member" : "b-lead"}">${m.type === "distributor" ? "Distributor" : "Member"}</span></td><td class="muted" data-label="Joined">${dateText(m.joined) || "—"}</td></tr>`;
+    <td data-label="Type"><span class="badge b-lead">${m.type === "distributor" ? "Distributor" : "Member"}</span></td><td class="muted" data-label="Joined">${dateText(m.joined) || "—"}</td></tr>`;
 }
 
 function teamSection(hub: Hub, ownerTeam?: Markup): Markup {
@@ -212,7 +212,7 @@ function settingsSection(hub: Hub, rank: unknown, distributor: boolean): Markup 
       <div><dt>Referral link</dt><dd>${hub.referral_link
         ? html`<span class="set-link tnum" title="${hub.referral_link}">${hub.referral_link}</span> <button class="phq-btn phq-btn-sm" type="button" data-phq-copy="${hub.referral_link}" data-phq-msg="Referral link copied.">Copy</button>`
         : html`<span class="muted">${NO_LINK}</span>`}</dd></div>
-      <div><dt>Membership</dt><dd><span class="badge b-member">${distributor ? "Distributor" : "Member"}</span></dd></div>
+      <div><dt>Membership</dt><dd><span class="badge b-lead">${distributor ? "Distributor" : "Member"}</span></dd></div>
       <div><dt>Current rank</dt><dd data-phq="settings-rank">${r.label}</dd></div>
     </dl>
     <p class="card-sub">Share your referral link. Everyone who joins through it becomes part of your team, and you can follow them under My Team.</p>

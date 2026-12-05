@@ -24,7 +24,7 @@
   var PR_FILTERS = PR_STAGES.filter(function (st) { return st[0] !== "start_watching" && st[0] !== "done_watching"; });
   /* the funnel line: Upgrade Sale, else the Membership Pack page (PARTNER-UI-UPDATE-1-FIX-1) */
   var PR_SOURCES = { pack_page: "Membership Pack page", upgrade_sale: "Upgrade Sale" };
-  var PR_TONE = { landing_page: "neutral", start_watching: "info", done_watching: "info", checked_out: "warn", purchased: "info", activated: "ok" };
+  var PR_TONE = { landing_page: "neutral", start_watching: "neutral", done_watching: "neutral", checked_out: "ok", purchased: "ok", activated: "ok" };
   var NO_NAME = "No name";
   var LOOK_MAX = 25; /* conversations opened to find a prospect's thread */
   var ICONS = {

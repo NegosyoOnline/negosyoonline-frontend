@@ -16,7 +16,7 @@ export const STAGE_CLASS: Record<Stage, string> = {
 export const sourceLabel = (v: unknown): string => (v === "upgrade_sale" ? "Upgrade Sale" : "Membership Pack page");
 
 /** The chip tone of a stage (the Store Prospect List look: neutral, info, warn). */
-export const stageTone = (s: Stage): string => (s === "landing_page" ? "neutral" : s === "added_to_cart" || s === "checked_out" ? "warn" : "info");
+export const stageTone = (s: Stage): string => (s === "checked_out" ? "ok" : "neutral");
 
 /** A stage the backend sent, or Landing Page when it is one this page does not know (the visit exists, so it is at least that far). */
 export const stageOf = (v: unknown): Stage => STAGES.find((s) => s === v) ?? "landing_page";

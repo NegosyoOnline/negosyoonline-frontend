@@ -1,6 +1,8 @@
 /* Ported to the Santé Dashboard (ClickUp z8uq9mptz0, S1 of the sales menus) from apps/dash/public/assets/js/registrations.js: the store owner's Orders. The calls keep the dash's own paths
    ("/sites/<id>/..."); window.NOOwner (owner-dash.js) drops the site part and the proxy /dashboard/store/api/ passes them on. Same rules as the dash file below. */
-/* Orders > Registrations (ClickUp z8uq9meyqj): the Subscriber encodes each paid Membership Package member in Santé by hand, presses
+/* ORDERS-PAGE-REWORK (ClickUp z8uq9mq7zw): there is no Registrations tab any more. The order detail carries a "registration" block (the same row shape
+   the list used) and section(row, hooks) draws it inside Action > Show details; hooks.reload() reads the order again after a write, hooks.redraw() draws the page again.
+   Orders > Registrations (ClickUp z8uq9meyqj): the Subscriber encodes each paid Membership Package member in Santé by hand, presses
    Start, then Mark registered with the member's Santé member ID. The member is then emailed once, from the store (the API sends it).
    Reads GET /sites/{id}/pack/registrations/?filter=to_register|registered, POST .../{member}/start/ and .../{member}/registered/
    with the row's state_version (backend apps/pack/api_owner.py). The dash decides nothing: every button comes from the row's status,
@@ -8,7 +10,7 @@
    API strings reach the page through textContent or D.el only. pack-orders.js asks this file to open and close. */
 (function () {
   var D = window.NOOwner;
-  var R = { site: null, filter: "to_register", rows: [], state: "idle", token: 0, busy: false, form: null };
+  var R = { busy: false, form: null, hooks: null };
   var STALE = "This registration changed. It was reloaded, try again.";
   var CHIPS = { ready_to_register: ["chip chip-info", "Ready to register"], in_registration: ["chip chip-warn", "In registration"], registered: ["chip chip-ok", "Registered"] };
   var ERR_TEXT = { no_verified_email: "The member's email is not verified.", email_not_sent: "The email service did not accept it.", site_closed: "The store is closed.", bad_sender: "The store's sender address is not valid.", error: "Something went wrong." };
@@ -16,10 +18,9 @@
   function byId(id) { return document.getElementById(id); }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
   function add(parent) { for (var i = 1; i < arguments.length; i++) { if (arguments[i]) parent.appendChild(arguments[i]); } return parent; }
-  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
   function btn(label, cls, fn) { var b = h("button", "no-btn " + cls, label); b.setAttribute("type", "button"); if (fn) b.addEventListener("click", function () { fn(b); }); return b; }
   function msg(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
-  function base() { return "/sites/" + R.site + "/pack/registrations/"; }
+  function base() { return "/sites/me/pack/registrations/"; }
   function stamp(iso) {
     var d = new Date(iso), o = {};
     if (isNaN(d.getTime())) return "";
@@ -35,24 +36,8 @@
     return [a.line, a.barangay, a.city, a.province, a.zip].filter(function (x) { return typeof x === "string" && x; }).join(", ");
   }
 
-  /* ---- open / close (called by pack-orders.js) ---- */
-  function open(site) {
-    var root = byId("reg-root"); if (!root) return;
-    root.hidden = false;
-    if (R.site !== site || R.state === "idle") { R.site = site; R.rows = []; R.form = null; load(); } else render();
-  }
-  function close() { R.token++; R.state = "idle"; R.form = null; var root = byId("reg-root"); if (root) { root.hidden = true; clear(root); } }
-  function load(quiet) {
-    var mine = ++R.token;
-    if (!quiet) { R.state = "loading"; render(); }
-    return D.call("GET", base() + "?filter=" + R.filter, null, true).then(function (r) {
-      if (mine !== R.token || r.status === 401) return;
-      if (r.status === 404) { R.rows = []; R.state = "off"; render(); return; } /* not a Santé site, or the package is off */
-      if (!r.ok) { if (!quiet) { R.state = "error"; render(); } return; }
-      R.rows = Array.isArray(r.data.registrations) ? r.data.registrations : [];
-      R.state = R.rows.length ? "ok" : "empty"; render();
-    });
-  }
+  function reload() { return R.hooks && R.hooks.reload ? R.hooks.reload() : undefined; }
+  function redraw() { if (R.hooks && R.hooks.redraw) R.hooks.redraw(); }
 
   /* ---- writes ---- */
   function write(row, kind, body, onInvalid) {
@@ -62,11 +47,11 @@
     return D.call("POST", base() + encodeURIComponent(row.id) + "/" + kind + "/", payload, true).then(function (r) {
       R.busy = false;
       if (r.status === 401) return;
-      if (r.ok) { R.form = null; D.toast(kind === "start" ? "Registration started" : "Marked as registered", kind === "start" ? "" : "The member is being emailed."); return load(true); }
-      if (r.status === 409) { R.form = null; D.toast(STALE, "", "error"); return load(true); }
-      if (r.status === 422 && onInvalid) { onInvalid(r); render(); return; }
+      if (r.ok) { R.form = null; D.toast(kind === "start" ? "Registration started" : "Marked as registered", kind === "start" ? "" : "The member is being emailed."); return reload(); }
+      if (r.status === 409) { R.form = null; D.toast(STALE, "", "error"); return reload(); }
+      if (r.status === 422 && onInvalid) { onInvalid(r); redraw(); return; }
       D.toast("That did not work", msg(r, "We could not save this. Please try again."), "error");
-      render();
+      redraw();
     });
   }
 
@@ -116,13 +101,13 @@
     add(box, lab, inp);
     if (f.err) { var er = h("p", "rg-err", f.err); er.setAttribute("id", "rg-sid-err"); er.setAttribute("role", "alert"); box.appendChild(er); }
     add(box, h("p", "rg-hint", "Type the ID Santé gave this member. The member gets one email from your store when you save."));
-    add(box, add(h("div", "rg-actions"), sub, btn("Cancel", "no-btn-ghost", function () { R.form = null; render(); })));
+    add(box, add(h("div", "rg-actions"), sub, btn("Cancel", "no-btn-ghost", function () { R.form = null; redraw(); })));
     return box;
   }
   function card(row) {
     var c = h("article", "rg-card"), head = h("div", "rg-head"), chip = CHIPS[row.status];
-    c.setAttribute("aria-label", row.name + ", order " + row.order_number);
-    add(head, add(h("div", "rg-who"), h("h3", "", row.name), h("p", "rg-sub", "Order " + row.order_number)), chip ? h("span", chip[0], chip[1]) : null);
+    c.setAttribute("aria-label", "Registration, " + row.name + ", order " + row.order_number);
+    add(head, add(h("div", "rg-who"), h("h3", "", "Registration"), h("p", "rg-sub", "Santé account set-up for " + row.name)), chip ? h("span", chip[0], chip[1]) : null);
     c.appendChild(head);
     if (row.status === "registered") {
       var dl = h("dl", "rg-facts");
@@ -140,33 +125,18 @@
     }
     var acts = h("div", "rg-actions");
     if (row.status === "ready_to_register") acts.appendChild(btn("Start registration", "no-btn-primary", function () { write(row, "start"); }));
-    else if (row.status === "in_registration" && !(R.form && R.form.id === row.id)) acts.appendChild(btn("Mark registered", "no-btn-primary", function () { R.form = { id: row.id, value: "", err: "", choice: "desired", choiceErr: "" }; render(); var i = byId("rg-sid"); if (i && i.focus) i.focus(); }));
+    else if (row.status === "in_registration" && !(R.form && R.form.id === row.id)) acts.appendChild(btn("Mark registered", "no-btn-primary", function () { R.form = { id: row.id, value: "", err: "", choice: "desired", choiceErr: "" }; redraw(); var i = byId("rg-sid"); if (i && i.focus) i.focus(); }));
     if (acts.firstChild) c.appendChild(acts);
     if (row.status === "in_registration" && R.form && R.form.id === row.id) c.appendChild(markForm(row));
     return c;
   }
-  function render() {
-    var root = byId("reg-root"); if (!root || root.hidden) return;
-    clear(root);
-    var wrap = h("section", "rg-wrap");
-    wrap.setAttribute("aria-labelledby", "rg-h");
-    var title = h("h2", "", "Registrations"); title.setAttribute("id", "rg-h");
-    add(wrap, add(h("header", "rg-top"), title, h("p", "rg-lead", "Register each paid member in Santé, then record their Santé member ID here. The member is emailed once when you mark them registered.")));
-    var seg = h("div", "rg-seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Show");
-    [["to_register", "To register"], ["registered", "Registered"]].forEach(function (x) {
-      var b = btn(x[1], "", function () { if (R.filter === x[0]) return; R.filter = x[0]; R.form = null; load(); });
-      b.setAttribute("aria-pressed", R.filter === x[0] ? "true" : "false"); seg.appendChild(b);
-    });
-    wrap.appendChild(seg);
-    if (R.state === "loading") { var sk = h("div", "rg-skel"); sk.setAttribute("role", "status"); sk.setAttribute("aria-label", "Loading registrations"); add(sk, h("i"), h("i")); wrap.appendChild(sk); }
-    else if (R.state === "error") {
-      var e = h("div", "rg-card rg-bad"); e.setAttribute("role", "alert");
-      add(e, h("h3", "", "We could not load registrations"), h("p", "rg-sub", "Check your connection, then try again."), btn("Try again", "no-btn-ghost", function () { load(); })); wrap.appendChild(e);
-    } else if (R.state === "off") wrap.appendChild(add(h("div", "rg-card"), h("h3", "", "Nothing to register here"), h("p", "rg-sub", "Registrations show for a Santé store with the Membership Package turned on.")));
-    else if (R.state === "empty") wrap.appendChild(add(h("div", "rg-card"), h("h3", "", R.filter === "registered" ? "No registered members yet" : "No one is waiting to be registered"), h("p", "rg-sub", R.filter === "registered" ? "Members show here after you mark them registered." : "A member shows here after you approve their payment and they send their Santé details.")));
-    else R.rows.forEach(function (row) { wrap.appendChild(card(row)); });
-    root.appendChild(wrap);
+  /* The card for the order detail's "registration" block; null when the API sent none (an older API, or no registration for this order). */
+  function section(row, hooks) {
+    if (!row || typeof row !== "object" || !CHIPS[row.status]) return null;
+    R.hooks = hooks || null;
+    if (R.form && R.form.id !== row.id) R.form = null;
+    return card(row);
   }
 
-  window.NORegistrations = { open: open, close: close, _state: function () { return R; } };
+  window.NORegistrations = { section: section, reset: function () { R.form = null; R.busy = false; R.hooks = null; } };
 })();

@@ -1,6 +1,9 @@
 /* Ported to the Santé Dashboard (ClickUp z8uq9mptz0, S1 of the sales menus) from apps/dash/public/assets/js/pack-orders.js: the store owner's Orders. The calls keep the dash's own paths
    ("/sites/<id>/..."); window.NOOwner (owner-dash.js) drops the site part and the proxy /dashboard/store/api/ passes them on. Same rules as the dash file below. */
-/* Orders > Package Order (ClickUp z8uq9me9qw, PK10; design z8uq9me7x9 revision 4): the Subscriber reviews the bank-transfer
+/* ORDERS-PAGE-REWORK (ClickUp z8uq9mq7zw): one list of orders, no tabs. Columns: Order # | Member | Membership package | Payment | Total | Status | Action.
+   Action > Show details holds the order's details plus the Registration card (the detail's "registration" block, drawn by store-registrations.js), so registration
+   and shipment are done on one page; "Help this member sign in" is an Action item, offered only to a member who has never signed in.
+   Orders > Package Order (ClickUp z8uq9me9qw, PK10; design z8uq9me7x9 revision 4): the Subscriber reviews the bank-transfer
    proofs of Membership Package orders. Reads GET /sites/ and GET /sites/{id}/pack/orders/ (one read of everything, the three
    pipeline tiles filter it here), GET .../{order}/ for the detail, GET .../{order}/proofs/{proof}/ as a blob (the file
    never has a URL in the page), POST .../approve/ and .../reject/ with the order's state_version. Every status, name and
@@ -19,11 +22,11 @@
   var REASONS = [["amount_mismatch", null], ["payment_not_found", "Payment not found in the receiving account."], ["proof_unreadable", "Proof is unreadable or incomplete."],
     ["reference_mismatch", "Reference number is missing or does not match."], ["wrong_account", "Payment was sent to the wrong account."], ["other", "Other, with a mandatory written explanation."]];
   var STALE = "This order changed. Reload it and try again.";
-  var S, token = 0, urls = {}, closeDlg = null, regShown = false;
+  var S, token = 0, urls = {}, closeDlg = null;
   function MR() { return window.NOMemberRecovery || null; } /* member-recovery.js loads after this file (ClickUp z8uq9mek5y) */
-  function REG() { return window.NORegistrations || null; } /* registrations.js (ClickUp z8uq9meyqj) */
+  function REG() { return window.NORegistrations || null; } /* registrations.js: the Registration card of the order detail (ORDERS-PAGE-REWORK, ClickUp z8uq9mq7zw) */
 
-  function fresh() { return { site: null, tab: "pack", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, price: {}, dlg: null, busy: false }; }
+  function fresh() { return { site: null, filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, price: {}, dlg: null, busy: false }; }
   S = fresh();
 
   function byId(id) { return document.getElementById(id); }
@@ -37,7 +40,7 @@
     [["viewBox", "0 0 24 24"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", w || "2"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"], ["aria-hidden", "true"], ["focusable", "false"]].forEach(function (a) { s.setAttribute(a[0], a[1]); });
     p.setAttribute("d", d); s.appendChild(p); return s;
   }
-  var ICON = { truck: "M2 6h11v10H2zM13 9h4l3 3v4h-7M7 16a2 2 0 1 0 .01 0M17 16a2 2 0 1 0 .01 0", check: "M12 3a9 9 0 1 0 .01 0M8 12.5l3 3 5-6", chev: "M6 9l6 6 6-6", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4", leaf: "M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14zM5 19 13 11" };
+  var ICON = { truck: "M2 6h11v10H2zM13 9h4l3 3v4h-7M7 16a2 2 0 1 0 .01 0M17 16a2 2 0 1 0 .01 0", check: "M12 3a9 9 0 1 0 .01 0M8 12.5l3 3 5-6", chev: "M6 9l6 6 6-6", help: "M12 3a9 9 0 1 0 .01 0M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.7M12 17h.01", help: "M12 3a9 9 0 1 0 .01 0M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.7M12 17h.01", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4", leaf: "M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14zM5 19 13 11" };
 
   /* ---- formats: centavos to pesos, Manila time ---- */
   function peso(c) {
@@ -92,8 +95,8 @@
   }
 
   /* ---- load ---- */
-  function show(tab) { token++; S = fresh(); if (tab === "registrations") S.tab = tab; wanted = null; revokeAll(); tabsInit(); load(); }
-  function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); if (MR()) MR().reset(); if (REG()) REG().close(); }
+  function show() { token++; S = fresh(); wanted = null; revokeAll(); load(); }
+  function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); if (MR()) MR().reset(); if (REG()) REG().reset(); }
   function revokeAll() { Object.keys(urls).forEach(function (k) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* ignore */ } }); urls = {}; }
   function load() {
     var mine = ++token; S.listState = "loading"; render();
@@ -291,8 +294,9 @@
     if (d.error) return errBox("We could not load this order", d.error, function () { loadDetail(id).then(function () { loadProof(id); }); });
     var sub = proofOf(id), g = h("div", "mc-grid"), left = h("div", "mc-col"), right = h("div", "mc-col"), kind = sub && sub.account_kind === "ewallet" ? "E-wallet" : "Bank";
     if (d.shipping_enabled === true && d.payment_status === "verified") add(left, shipmentCard(o, d));
+    if (REG() && d.registration) add(left, REG().section(d.registration, { reload: function () { return loadDetail(id); }, redraw: render }));
     add(left, isXen(d.method ? d : o) ? paymentCard(d, o) : proofCard(id, d), historyCard(id, d));
-    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), deliveryCard(d), MR() ? MR().banner(o) : null);
+    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), deliveryCard(d));
     if (sub) {
       add(right, add(card("Paid to", "The account the buyer chose, as it was when they paid."), facts([["Account", sub.account_provider_name + " · " + kind], ["Account name", sub.account_name], ["Account number", "ending " + sub.account_number_last4]])));
       add(right, add(card("Payment details from the buyer"), facts([["Order total", peso(d.price_centavos)], ["Amount sent", peso(sub.amount_sent_centavos)], ["Reference number", sub.reference_number],
@@ -318,6 +322,9 @@
      and a regular order shows nothing extra, so those rows look as before. */
   function isSale(o) { return o && (o.package === "sale_a" || o.package === "sale_b"); }
   function saleLabel(o) { return typeof o.package_label === "string" && o.package_label ? o.package_label : o.package === "sale_a" ? "Upgrade Sale, Package A" : "Upgrade Sale, Package B"; }
+  /* The Membership package column: the exact package this order bought, from the order's own package field; anything else stays blank. */
+  var PKG_TEXT = { regular: "Regular · ₱1,488", sale_a: "₱1,388 offer · Package A", sale_b: "₱1,688 offer · Package B" };
+  function pkgText(o) { return o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(PKG_TEXT, o.package) ? PKG_TEXT[o.package] : ""; }
   function pkgChip(o, short) {
     if (!isSale(o)) return null;
     var c = h("span", "chip chip-info po-pkg", short ? (o.package === "sale_a" ? "Sale A" : "Sale B") : saleLabel(o));
@@ -357,6 +364,7 @@
     if (k === "rejected") box.push(btn("Approve", "no-btn-primary", function () { decide(o.id, "approve"); }));
     if (k === "ready") box.push(ib("truck", "Add shipment", ICON.truck, function (b) { shipDialog(o.id, "add", b); }));
     if (k === "shipped") box.push(ib("check", "Mark delivered", ICON.check, function (b) { var dd = S.details[o.id]; if (dd && dd.shipment) deliverDialog(o.id, b); else loadDetail(o.id).then(function () { deliverDialog(o.id, b); }); }));
+    if (MR() && MR().canHelp(o)) box.push(ib("help", "Help this member sign in", ICON.help, function () { MR().open(o); }));
     var d = ib("chev" + (on ? " is-open" : ""), on ? "Hide details" : "Show details", ICON.chev, function () { toggle(o.id); });
     d.setAttribute("aria-expanded", on ? "true" : "false"); box.push(d);
     return box;
@@ -367,8 +375,8 @@
     w.setAttribute("role", "row"); w.setAttribute("id", "pk-row-" + o.id);
     add(first, h("span", "ol-no mc-order", o.order_number), h("span", "ol-dt", placedLong(o.created_at)), pill());
     rowActions(o).forEach(function (b) { act.appendChild(b); });
-    add(st, chipsOf(o), sl, MR() ? MR().holdChip(o) : null, MR() ? MR().helpButton(o) : null);
-    add(r, first, h("div", "c-cus", o.buyer_name), payCell(o), add(h("div", "c-tot r num", amt), pkgChip(o, true)), st, act);
+    add(st, chipsOf(o), sl, MR() ? MR().holdChip(o) : null);
+    add(r, first, h("div", "c-cus", o.buyer_name), h("div", "c-pkg ol-pkg", pkgText(o)), payCell(o), h("div", "c-tot r num", amt), st, act);
     add(w, r);
     if (S.open[o.id] && k !== "review") add(w, add(h("div", "mc-detail"), detailGrid(o)));
     return w;
@@ -404,7 +412,7 @@
   }
   function shown() { return S.rows.filter(function (o) { return (!S.filter || keyOf(o) === S.filter) && matches(o, S.q); }); }
   function tools() {
-    var box = h("div", "ol-tools"), wrap = h("div", "ol-search"), lab = h("label", "sr-only", "Search orders"), inp = D.el("input", { id: "po-q", type: "search", placeholder: "Search order #, tracking #, or customer name", autocomplete: "off" }), go = btn("Search", "no-btn-primary");
+    var box = h("div", "ol-tools"), wrap = h("div", "ol-search"), lab = h("label", "sr-only", "Search orders"), inp = D.el("input", { id: "po-q", type: "search", placeholder: "Search order #, tracking #, or member name", autocomplete: "off" }), go = btn("Search", "no-btn-primary");
     lab.setAttribute("for", "po-q"); inp.value = S.draft;
     function run() { S.draft = inp.value; S.q = inp.value.trim(); render(); var n = byId("po-q"); if (n && n.focus) n.focus(); }
     inp.addEventListener("input", function () { S.draft = inp.value; if (!inp.value && S.q) run(); });
@@ -451,25 +459,15 @@
     }
     var tb = h("div", "ol-table"), th = h("div", "ol-th"), body = h("div", "ol-rows");
     tb.setAttribute("role", "table"); tb.setAttribute("aria-label", "Orders"); th.setAttribute("role", "row");
-    [["Order #", ""], ["Customer", ""], ["Payment", ""], ["Total", "r"], ["Status", ""], ["Action", "r"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
+    [["Order #", ""], ["Member", ""], ["Membership package", ""], ["Payment", ""], ["Total", "r"], ["Status", ""], ["Action", "r"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
     rows.forEach(function (o) { body.appendChild(tableRow(o)); });
     add(tb, th, body); root.appendChild(tb);
   }
   function render() {
     var root = byId("po-body"); if (!root) return;
     clear(root); root.removeAttribute("aria-busy");
-    var pv = byId("view-pack-orders"), regOn = S.tab === "registrations" && !!REG();
-    if (pv && regOn) { pv.hidden = true; regShown = true; } /* the Registrations tab has its own panel (#reg-root) */
-    else if (pv && regShown) { pv.hidden = false; regShown = false; } /* only undo what this tab did: the sign-in flow hides the panel too */
-    if (regOn) { if (S.site) REG().open(S.site); }
-    else { if (REG()) REG().close(); listView(root); }
-    Array.prototype.forEach.call(byId("orders-tabs").querySelectorAll("a"), function (a) {
-      if (a.getAttribute("data-tab") === S.tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-    });
+    listView(root);
   }
-  /* The tab bar belongs to the page (store-boot.js): it names the tab, Package Orders or Registrations, and this screen draws it. */
-  function tabsInit() { /* nothing to wire here */ }
-  function setTab(t) { S.tab = t === "registrations" ? t : "pack"; S.filter = null; S.q = ""; S.draft = ""; S.open = {}; render(); }
 
   /* ---- the reject dialog: reason, then a confirm step (the one task-required addition to TWCinc's flow) ---- */
   function rejectDialog(id, opener) {
@@ -668,5 +666,5 @@
     MR().onChange(function () { render(); });
     MR().onClose(function (keepOpen) { if (!keepOpen) S.open = {}; render(); });
   }
-  window.NOPackOrders = { show: show, hide: hide, tab: setTab };
+  window.NOPackOrders = { show: show, hide: hide };
 })();

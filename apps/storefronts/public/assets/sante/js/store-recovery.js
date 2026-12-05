@@ -64,30 +64,23 @@
     });
   }
   function memberOf(order) { var m = order && M.members[order.id]; return m && !m.closed ? m : null; }
-  function helpButton(order) {
-    if (!memberOf(order)) return null;
-    var b = btn("Help this member sign in", "no-btn-ghost mr-help", function () { open(order); });
-    b.setAttribute("aria-label", "Help this member sign in, order " + order.order_number);
-    return b;
+  /* ORDERS-PAGE-REWORK (z8uq9mq7zw): "Help this member sign in" is an item in the order's Action cell, offered only for a member who is not closed and has never
+     signed in to the dashboard (has_signed_in === false). A member who already signed in, or an older API that does not send the field, shows nothing: the
+     button would wrongly suggest this member has trouble signing in. */
+  function canHelp(order) {
+    var m = memberOf(order);
+    return !!m && m.has_signed_in === false;
   }
   function holdChip(order) {
     var m = memberOf(order), t = holdText(m);
     return m && t ? h("span", "chip chip-warn mr-chip", "Recovery hold until " + t) : null;
   }
-  function banner(order) {
-    if (!memberOf(order)) return null;
-    var b = h("div", "mr-banner"), p = h("p"), s = h("strong", "", "Member lost their email and mobile?");
-    add(p, s, document.createTextNode("You can help them sign in with a new email after you check who they are."));
-    return add(b, icon(ICON.info), p, btn("Help this member sign in", "no-btn-primary mr-help-main", function () { open(order); }));
-  }
-
   /* ---- the flow ---- */
   function root() { return byId("mr-root"); }
   function show(on) {
-    var r = root(), vw = byId("view-pack-orders"), tabs = byId("orders-tabs");
+    var r = root(), vw = byId("view-pack-orders");
     if (r) r.hidden = !on;
     if (vw) vw.hidden = on;
-    if (tabs) tabs.hidden = on;
   }
   function newFlow(order) {
     return { order: { id: order.id, number: order.order_number }, memberId: M.members[order.id].id, step: "loading", detail: null, answers: {}, miss: false, busy: false,
@@ -133,7 +126,7 @@
   }
   function reset() {
     flowToken++; M.token++; F = null; M.members = {}; M.ids = [];
-    var r = root(), vw = byId("view-pack-orders"), tabs = byId("orders-tabs");
+    var r = root(), vw = byId("view-pack-orders");
     if (r) { clear(r); r.hidden = true; }
     if (vw) vw.hidden = false;
     if (tabs) tabs.hidden = false;
@@ -331,6 +324,6 @@
     if (tgt && tgt.focus) tgt.focus();
   }
 
-  window.NOMemberRecovery = { load: load, helpButton: helpButton, holdChip: holdChip, banner: banner, open: open, reset: reset,
+  window.NOMemberRecovery = { load: load, canHelp: canHelp, holdChip: holdChip, open: open, reset: reset,
     onChange: function (fn) { M.onChange = fn; }, onClose: function (fn) { closeCb = fn; } };
 })();

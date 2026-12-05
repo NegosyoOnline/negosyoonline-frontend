@@ -238,8 +238,8 @@ html:not([data-theme="dark"]) .sms-app #view-pack-orders{--teal:#0B6B66;--teal-b
 .sms-app #view-pack-orders .chip-teal{background:var(--teal-bg);color:var(--teal)}
 .sms-app #view-pack-orders .chip-info{background:var(--chip-info-bg);color:var(--chip-info)}
 .sms-app #view-pack-orders.po-hero-on>.view-head{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.sms-app .ol-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:20px 28px;align-items:center;padding:22px 24px;border-radius:16px;background:var(--primary);color:#fff}
-html[data-theme="dark"] .sms-app .ol-hero{background:linear-gradient(135deg,#2A50D0,#1E3A9E)}
+.sms-app .ol-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:20px 28px;align-items:center;padding:22px 24px;border-radius:16px;background:linear-gradient(135deg,#217900,#03572d);color:#fff}
+html[data-theme="dark"] .sms-app .ol-hero{background:linear-gradient(135deg,#1c6600,#03401f)}
 .sms-app .ol-hero-l{display:flex;gap:16px;align-items:center;min-width:0}
 .sms-app .ol-av{flex:0 0 56px;height:56px;border-radius:14px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:26px;font-weight:800}
 .sms-app .ol-eyebrow{display:block;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.8)}
@@ -275,7 +275,7 @@ html:not([data-theme="dark"]) .sms-app .t-attn{--tc:#C9503D}
 .sms-app .ol-clear{margin:-8px 0 0}
 .sms-app .ol-clear button{min-height:44px;padding:0;border:0;background:none;color:var(--link);font:inherit;cursor:pointer}
 .sms-app .ol-table{border:1px solid var(--card-line);border-radius:10px;background:var(--card);box-shadow:var(--card-shadow)}
-.sms-app .ol-th,.sms-app .ol-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.9fr) 110px 160px 150px;gap:12px;align-items:center;padding:12px 20px}
+.sms-app .ol-th,.sms-app .ol-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) 100px 140px 210px;gap:12px;align-items:center;padding:12px 20px}
 .sms-app .ol-th{background:var(--banner);border-radius:9px 9px 0 0;color:var(--tile-ink);font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .ol-row{min-height:72px;color:var(--text)}
@@ -283,9 +283,11 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .ol-no{display:block;font-weight:800;color:var(--text)}
 .sms-app .ol-dt{display:block;color:var(--meta);font-size:13px;margin:1px 0 5px}
 .sms-app .ol-pay{color:var(--text-2);font-size:15px}
+.sms-app .ol-pkg{color:var(--text);font-size:15px;font-weight:600;min-width:0;overflow-wrap:anywhere}
+@media (max-width:899.98px){.sms-app .ol-pkg:empty{display:none}}
 .sms-app .ol-st{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .sms-app .ol-st .mc-sub{margin:0;font-size:12.5px}
-.sms-app .ol-act{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.sms-app .ol-act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
 .sms-app .ol-ib{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border-radius:8px;border:1px solid var(--ghost-line);background:var(--ghost-bg);color:var(--ghost-text);cursor:pointer}
 .sms-app .ol-ib:hover{background:var(--ghost-hover)}
 .sms-app .ol-ib:focus-visible{ box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
@@ -294,7 +296,7 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .ol-ib.check{background:var(--chip-ok-bg);border-color:var(--chip-ok);color:var(--chip-ok)}
 .sms-app .ol-ib.is-open svg{transform:rotate(180deg)}
 .sms-app .ol-ib svg{width:22px;height:22px}
-.sms-app .ol-ib[data-tip]::after{content:attr(data-tip);position:absolute;right:0;bottom:calc(100% + 6px);z-index:20;padding:5px 10px;border-radius:6px;background:#0B163F;color:#fff;border:1px solid #6474B0;font:600 13px/1.3 system-ui,sans-serif;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
+.sms-app .ol-ib[data-tip]::after{content:attr(data-tip);position:absolute;right:0;bottom:calc(100% + 6px);z-index:20;padding:5px 10px;border-radius:6px;background:#12240f;color:#fff;border:1px solid #5d7a55;font:600 13px/1.3 system-ui,sans-serif;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
 .sms-app .ol-ib:hover::after,.sms-app .ol-ib:focus-visible::after{opacity:1}
 .sms-app .ol-rows .mc-detail{padding:0 20px 16px}
 @media (max-width:899.98px){
@@ -304,10 +306,11 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
   .sms-app .ol-tiles:not(.off){display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:6px}
   .sms-app .ol-tiles:not(.off) .ol-tile{flex:0 0 190px;scroll-snap-align:start}
   .sms-app .ol-th{display:none}
-  .sms-app .ol-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"ord tot" "cus cus" "pay pay" "sta sta" "act act";gap:6px 12px;padding:14px 16px}
+  .sms-app .ol-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"ord tot" "cus cus" "pkg pkg" "pay pay" "sta sta" "act act";gap:6px 12px;padding:14px 16px}
   .sms-app .ol-row .c-ord{grid-area:ord}
   .sms-app .ol-row .c-tot{grid-area:tot;text-align:right}
   .sms-app .ol-row .c-cus{grid-area:cus;font-weight:600}
+  .sms-app .ol-row .c-pkg{grid-area:pkg;margin-top:-4px}
   .sms-app .ol-row .c-pay{grid-area:pay}
   .sms-app .ol-row .c-sta{grid-area:sta}
   .sms-app .ol-row .c-act{grid-area:act;justify-content:flex-start;margin-top:4px}
@@ -476,3 +479,29 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
   .sms-app .rg-actions .no-btn{flex:1 1 100%}
 }
 @media (max-width: 419.98px) { .sms-app #orders-tabs { gap: 0; } .sms-app #orders-tabs a { padding: 12px 7px; } } /* three tabs, all in view at 375 px */
+
+/* ORDERS-PAGE-REWORK (ClickUp z8uq9mq7zw, F5): the Orders page wears the Santé greens, not the dash blue. The tokens the dash sheet sets blue are set again here for this
+   page only (.so-orders), light and dark, so the buttons, links, chips, tiles, banners, dialogs and tooltips all follow: #217900 / #03572d, and #93f814 on dark.
+   Focus rings are not touched (they are --pk-focus, #03572d). */
+.sms-app.so-orders {
+  --text: #1a2316; --ghost-text: #1a2316; --text-2: #55604f; --meta: #55604f;
+  --link: #217900; --link-hover: #03572d; --primary: #217900; --primary-hover: #03572d; --cat: #03572d;
+  --card-line: #CFD8C6; --bl-th-line: #CFD8C6; --bl-row-line: #DEE5D6; --ghost-line: #8a9484; --ghost-hover: #EFF5EA; --switch-line: #C9D3C0; --switch-text: #55604f; --switch-text-hover: #1a2316;
+  --tile: #E6F2DD; --tile-ink: #03572d; --banner: #EEF6E8; --banner-line: #BFDDB0; --banner-text: #3d4a36; --skeleton: #E4EBDD;
+  --chip-info-bg: #E6F2DD; --chip-info: #03572d; --chip-neutral-bg: #EEF2EA; --chip-neutral: #3d4a36;
+  --bl-tip-bg: #12240f; --bl-tip-line: #5d7a55; --bl-meter-track: #E3EADC; --bl-meter-fill: #217900; --bl-brand-bg: #E6F2DD; --bl-brand-text: #03572d;
+  --bl-select-line: #C9D3C0; --bl-select-text: #1a2316; --bl-empty-line: #C9D3C0; --bl-receipt-a: #F1F5ED; --bl-receipt-b: #E8EFE2; --bl-receipt-line: #C9D3C0;
+  --card-shadow: 0 1px 2px rgba(20,35,15,.06);
+}
+html[data-theme="dark"] .sms-app.so-orders {
+  --card: #121a12; --card-line: #2b3a2b; --bl-th-line: #2b3a2b; --bl-row-line: #1f2c1f; --text: #F1F6EC; --ghost-text: #E6EFE0; --text-2: #B4C2AA; --meta: #B4C2AA;
+  --link: #93f814; --link-hover: #b5ff5a; --primary: #217900; --primary-hover: #2b9300; --cat: #F2D99B;
+  --ghost-line: #5d7a55; --ghost-hover: #1a281a; --switch-bg: #121a12; --switch-line: #355035; --switch-text: #C9D8C0; --switch-text-hover: #F1F6EC;
+  --tile: #1b2f17; --tile-ink: #b5ff5a; --banner: #14240f; --banner-line: #2f5a1f; --banner-text: #D3E6C6; --skeleton: #1c2b1c;
+  --chip-info-bg: rgba(147,248,20,.12); --chip-info: #B9F26A; --chip-neutral-bg: #1c2b1c; --chip-neutral: #C9D8C0;
+  --bl-tip-bg: #F2F7EE; --bl-tip-text: #14210f; --bl-tip-line: #FFFFFF; --bl-meter-track: #1c2b1c; --bl-meter-fill: #93f814; --bl-brand-bg: #1b2f17; --bl-brand-text: #B9F26A;
+  --bl-select-bg: #121a12; --bl-select-line: #5d7a55; --bl-select-text: #F1F6EC; --bl-empty-line: #355035; --bl-receipt-a: #16241a; --bl-receipt-b: #1a2b1c; --bl-receipt-line: #355035;
+  --bl-attn-bg: #141f10;
+}
+html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F2F7EE;color:#14210f;border-color:#fff}
+.sms-app.so-orders .ol-ib.help{background:var(--chip-info-bg);border-color:var(--link);color:var(--link)}

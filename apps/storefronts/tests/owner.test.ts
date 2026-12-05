@@ -99,7 +99,7 @@ test("the Orders page is active in both bars on /dashboard/store-orders/", async
   const page = await res.text();
   assert.match(page, /<title>Orders \|/);
   assert.match(page, /id="view-pack-orders"/);
-  assert.match(page, /id="orders-tabs"/);
+  assert.doesNotMatch(page, /id="orders-tabs"/);
   assert.match(page, /js\/owner-dash\.js\?v=[0-9a-f]{8}/);
   assert.doesNotMatch(page, /<script>[^<]/); // no inline script
   const active = [...page.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]);

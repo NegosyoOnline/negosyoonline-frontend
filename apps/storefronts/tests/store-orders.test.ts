@@ -166,14 +166,16 @@ test("a proof file passes through as bytes with its content type, never cached, 
   assert.equal(empty.status, 503);
 });
 
-test("the Orders page: the tab bar, the dash's element ids, the styles and scripts in order, and no inline script", async () => {
+test("the Orders page: one list with no tab bar, the dash's element ids, the styles and scripts in order, and no inline script", async () => {
   const me = { status: 200, body: { member: { id: "m1", full_name: "Ana Santos", email: "a@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true, capabilities: { sms_marketing: false, store_owner: true } } } };
   const f = fake({ "member/me": [me], "member/owner/ping": [{ status: 200, body: { ok: true } }], "member/pack": [{ status: 200, body: { pack: null, registration: null } }] });
   const res = await storeOrdersPage(dashOf(f, "http://www.santetest.com/dashboard/store-orders/?order=abc"));
   assert.equal(res.status, 200);
   const page = await res.text();
-  for (const id of ["orders-tabs", "view-pack-orders", "po-body", "po-dlg-slot", "mr-root", "reg-root", "view-shop-orders", "so-body", "so-dlg-slot"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  assert.match(page, />Package Orders<\/a><a [^>]*>Product Orders<\/a><a [^>]*>Registrations<\/a>/);
+  for (const id of ["view-pack-orders", "po-body", "po-dlg-slot", "mr-root"]) assert.match(page, new RegExp(`id="${id}"`), id);
+  for (const gone of ["orders-tabs", "view-shop-orders", "so-body", "reg-root"]) assert.doesNotMatch(page, new RegExp(`id="${gone}"`), gone);
+  assert.doesNotMatch(page, /Product Orders|>Registrations</);
+  assert.ok(!OWNER_SCRIPTS.includes("js/store-shop-orders.js"), "Product Orders script is not loaded");
   const scripts = [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
   assert.deepEqual(scripts.filter((s) => OWNER_SCRIPTS.includes(s)), OWNER_SCRIPTS);
   assert.ok(scripts.indexOf("js/store-recovery.js") < scripts.indexOf("js/store-pack-orders.js"));

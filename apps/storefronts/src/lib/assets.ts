@@ -80,9 +80,9 @@ const VERSIONS: Record<string, string> = {
   "js/sms-boot.js": "7d604de4", // this storefront's own file: opens the screen the page carries
   "css/pack-store-orders.css": "d510066c", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, member-recovery.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
   "js/store-boot.js": "243c7a83", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
-  "js/store-pack-orders.js": "2a02d989", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
+  "js/store-pack-orders.js": "de85ce03", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "fa1888fc", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
-  "js/store-recovery.js": "839e6a50", // ported from apps/dash member-recovery.js: help a member sign in, from an order (ClickUp z8uq9mptz0)
+  "js/store-recovery.js": "afbf6f81", // ported from apps/dash member-recovery.js: help a member sign in, from an order (ClickUp z8uq9mptz0)
   "css/pack-store-contacts.css": "28544586", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
   "js/store-contacts.js": "7819d1fe", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-contacts-boot.js": "3ad72177", // this storefront's own file: starts Store Contacts (ClickUp z8uq9mpu7e)

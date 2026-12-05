@@ -50,7 +50,7 @@ async function openPage(o: { orders: Record<string, unknown>[]; members?: Record
   const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));
   const cell = (row: N, cls: string) => row.all((n) => n.classList.contains(cls))[0];
   const btns = (root: N) => root.all((n) => n.tagName === "BUTTON");
-  return { doc, calls, $, rows, cell, btns, settle };
+  return { doc, window, calls, $, rows, cell, btns, settle };
 }
 
 test("one list: no tab bar, and the head names Order #, Member, Membership package, Payment, Total, Status, Action", async () => {
@@ -105,4 +105,12 @@ test("an older API (no registration, no has_signed_in) shows no Registration car
   open.fire("click"); await t.settle();
   const detail = t.$("po-body").all((n) => n.classList.contains("mc-detail"))[0];
   assert.doesNotMatch(detail.textContent, /Registration/);
+});
+
+test("reset() of the recovery flow and hide() of the Orders page run without throwing (no leftover tab references)", async () => {
+  const t = await openPage({ orders: [order("o1", "SMP0001")] });
+  const w = t.window as { NOMemberRecovery: { reset(): void }; NOPackOrders: { hide(): void } };
+  assert.doesNotThrow(() => w.NOMemberRecovery.reset());
+  assert.doesNotThrow(() => w.NOPackOrders.hide());
+  assert.equal(t.$("view-pack-orders").hidden, false);
 });

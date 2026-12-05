@@ -129,7 +129,6 @@
     var r = root(), vw = byId("view-pack-orders");
     if (r) { clear(r); r.hidden = true; }
     if (vw) vw.hidden = false;
-    if (tabs) tabs.hidden = false;
   }
 
   function steps(n) {

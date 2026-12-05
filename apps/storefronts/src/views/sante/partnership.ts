@@ -196,7 +196,7 @@ export type MediaData = { state: "ok"; total: number; f: Filters; list: MediaLis
    the filter pills and the grid; no heading block and no filter column, so the page is two columns, the vertical menu and this card (PARTNER-UI-UPDATE-1-FIX-2 G6). */
 function mediaSection(m: MediaData): Markup {
   return html`<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" hidden>
-  <section class="phq-card phq-store">${cardHead(I.photo, "Media Library", "")}
+  <section class="phq-card phq-store">${cardHead(I.photo, "Media Library", "Photos and videos you can share.")}
   ${m.state === "failed"
     ? html`<p class="phq-empty" data-phq="media-failed">The Media Library could not load right now. Please try again shortly.</p>`
     : mediaLibrary(m.f, m.list, m.items, m.items.length)}

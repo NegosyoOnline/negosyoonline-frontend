@@ -430,8 +430,8 @@
     dropHeadActs();
     var jr = h("div", "jr-root ds-jr"), c = h("section", "jr-card jr-pr-card"), main = h("div", "jr-pr-main");
     c.setAttribute("aria-label", "Legacy Distributor");
-    var search = h("label", "ct-qpill ct-search"), lab = D.el("span", { "class": "ds-sr" }, "Search by username or name");
-    var inp = D.el("input", { id: "ds-q", type: "search", "class": "ct-qinput", placeholder: "Search by username or name", autocomplete: "off", maxlength: "120" });
+    var search = h("label", "ct-qpill ct-search"), lab = D.el("span", { "class": "ds-sr" }, "Search members\u2026");
+    var inp = D.el("input", { id: "ds-q", type: "search", "class": "ct-qinput", placeholder: "Search members\u2026", autocomplete: "off", maxlength: "120" });
     inp.addEventListener("input", function () {
       if (!S) return;
       if (S.timer) clearTimeout(S.timer);

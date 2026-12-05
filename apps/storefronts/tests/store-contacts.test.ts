@@ -199,6 +199,9 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   assert.match(src, /role: "combobox"/);
   assert.doesNotMatch(src, /Legacy Distributor"|switchTab\("legacy"\)|NOStoreDistributors|legacyOn/); // the head button and the tab are gone (z8uq9mq99c)
   const dist = readFileSync(path.join(PUBLIC, "js", "store-distributors.js"), "utf8");
+  assert.match(dist, /placeholder: "Search members\\u2026"/); // My Team's search placeholder
+  assert.match(dist, /"ds-sr" \}, "Search members\\u2026"/);
+  assert.doesNotMatch(dist, /Search by username or name/);
   assert.match(dist, /var D = window\.NOOwner;/);
   assert.match(dist, /window\.NOStoreDistributors = /);
   assert.match(dist, /role: "combobox"/);

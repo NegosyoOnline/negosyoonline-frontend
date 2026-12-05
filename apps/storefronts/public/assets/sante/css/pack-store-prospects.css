@@ -43,8 +43,8 @@
 .sms-app .jr-root .jr-pr-chip { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--card-line); border-radius: 999px; background: var(--card); color: var(--text-2); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .sms-app .jr-root .jr-pr-chip:hover { color: var(--primary); border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--card)); }
 .sms-app .jr-root .jr-pr-chip:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; }
-/* The selected stage is the solid Partnership green (--primary) with white text; never gold. */
-.sms-app .jr-root .jr-pr-chip.is-on, .sms-app .jr-root .jr-pr-chip.is-on:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
+/* The selected pill is the dark green (--sante-green-dark) with white text; never gold (Coach Ed, 2026-12-06). */
+.sms-app .jr-root .jr-pr-chip.is-on, .sms-app .jr-root .jr-pr-chip.is-on:hover { background: var(--sante-green-dark, #094E26); border-color: var(--sante-green-dark, #094E26); color: #fff; }
 /* The search sits at the right of the toolbar above the stage filter (as the Prospects tab); no banner. */
 .sms-app .jr-root .jr-pr-toolbar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
 /* Table head: small, uppercase, letter-spaced, grey on a light band. */

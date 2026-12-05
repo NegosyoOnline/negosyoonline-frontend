@@ -20,6 +20,8 @@
   /* The six prospect stages, in funnel order: a row reports the furthest it reached (Coach Ed, 2026-11-21). */
   var PR_STAGES = [["landing_page", "Landing Page"], ["start_watching", "Start Watching"], ["done_watching", "Done Watching"],
     ["checked_out", "Checked Out"], ["purchased", "Purchased"], ["activated", "Activated"]];
+  /* The filter pills: the watching stages stay in the Stage column and under All, but are not filters (Coach Ed, 2026-12-06). */
+  var PR_FILTERS = PR_STAGES.filter(function (st) { return st[0] !== "start_watching" && st[0] !== "done_watching"; });
   /* the funnel line: Upgrade Sale, else the Membership Pack page (PARTNER-UI-UPDATE-1-FIX-1) */
   var PR_SOURCES = { pack_page: "Membership Pack page", upgrade_sale: "Upgrade Sale" };
   var PR_TONE = { landing_page: "neutral", start_watching: "info", done_watching: "info", checked_out: "warn", purchased: "info", activated: "ok" };
@@ -332,7 +334,7 @@
     var box = byId("jr-pr-chips"); if (!box || !S) return;
     var pr = S.pr, counts = pr.data && pr.data.stage_counts || {};
     clear(box);
-    [["", "All"]].concat(PR_STAGES).forEach(function (st) {
+    [["", "All"]].concat(PR_FILTERS).forEach(function (st) {
       var n = counts[st[0] === "" ? "all" : st[0]], on = pr.stage === st[0];
       var b = h("button", "ct-seg-b" + (on ? " is-on" : ""));
       b.setAttribute("type", "button"); b.setAttribute("aria-pressed", String(on));

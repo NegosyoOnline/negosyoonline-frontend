@@ -154,12 +154,17 @@ test("FIX-2: SMS, Email and Receipt open the right-side drawer (no popup); HEADE
   assert.match(js, /h\("div", "ct-seg ct-seg-scroll"\)/);
   assert.match(js, /"ct-seg-b" \+ \(on \? " is-on" : ""\)/);
   assert.match(js, /h\("span", "ct-chip-n tnum", count\(n\)\)/); // the stage counts the list already carries
+  assert.match(js, /\[\["", "All"\]\]\.concat\(PR_FILTERS\)/); // the pills: All, Landing Page, Checked Out, Purchased, Activated
+  assert.match(js, /PR_FILTERS = PR_STAGES\.filter\(.*!== "start_watching" && st\[0\] !== "done_watching"/);
+  assert.match(js, /\["start_watching", "Start Watching"\], \["done_watching", "Done Watching"\]/); // the Stage column and its tones keep the watching stages
   assert.doesNotMatch(js, /"jr-pr-chip"|"jr-pr-chip" \+/);
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
   assert.match(css, /\.jr-dw \{ position: fixed; top: 0; right: 0; bottom: 0;/);
   assert.match(css, /\.jr-pr-chip \{[^}]*border-radius: 999px/); // still the member's own Prospects table (pack-partnership.js)
   const cc = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
   assert.match(cc, /\.ct-seg\.ct-seg-scroll \{[^}]*overflow-x: auto/);
+  assert.match(cc, /\.ct-seg-b\.is-on \{ background: var\(--sante-green-dark, #094E26\); color: #fff/); // the active pill is the dark green
+  assert.match(css, /\.jr-pr-chip\.is-on:hover \{ background: var\(--sante-green-dark, #094E26\)/);
 });
 
 

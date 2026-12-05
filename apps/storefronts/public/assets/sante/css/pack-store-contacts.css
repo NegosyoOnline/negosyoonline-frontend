@@ -170,7 +170,7 @@
 .sms-app .jr-root .ct-seg { display: inline-flex; align-items: center; flex: 0 0 auto; padding: 3px; gap: 2px; }
 .sms-app .jr-root .ct-seg-b { display: inline-flex; align-items: center; justify-content: center; gap: 0; height: 36px; min-height: 0; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #14201B; font: 600 15px 'Open Sans', system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
 .sms-app .jr-root .ct-seg-b:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); }
-.sms-app .jr-root .ct-seg-b.is-on { background: var(--primary); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+.sms-app .jr-root .ct-seg-b.is-on { background: var(--sante-green-dark, #094E26); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
 .sms-app .jr-root .ct-seg-b:focus-visible { outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; box-shadow: none; }
 .sms-app .jr-root .ct-seg-b .ct-chip-n { margin-left: 8px; font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); }
 .sms-app .jr-root .ct-seg-b.is-on .ct-chip-n { background: rgba(255, 255, 255, .22); color: #fff; }

@@ -275,7 +275,7 @@ html:not([data-theme="dark"]) .sms-app .t-attn{--tc:#C9503D}
 .sms-app .ol-clear{margin:-8px 0 0}
 .sms-app .ol-clear button{min-height:44px;padding:0;border:0;background:none;color:var(--link);font:inherit;cursor:pointer}
 .sms-app .ol-table{border:1px solid var(--card-line);border-radius:10px;background:var(--card);box-shadow:var(--card-shadow)}
-.sms-app .ol-th,.sms-app .ol-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) 100px 140px 300px;gap:12px;align-items:center;padding:12px 20px}
+.sms-app .ol-th,.sms-app .ol-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) 100px 140px 330px;gap:12px;align-items:center;padding:12px 20px}
 .sms-app .ol-th{background:var(--banner);border-radius:9px 9px 0 0;color:var(--tile-ink);font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .ol-row{min-height:72px;color:var(--text)}
@@ -515,15 +515,20 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
   .sms-app .so-srow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"ord tot" "cus cus" "pkg pkg" "sta sta" "act act"}
 }
 
-/* ORDERS-LOCAL-FEEDBACK-2/2B: the "Action" header is centred; Show details opens ONE block, the row and its detail on the same Santé light tint (--banner, the page's own), set apart from the rows below. */
+/* ORDERS-LOCAL-FEEDBACK-2/3: the "Action" header is centred. From 900px up the three action slots are fixed (shipping, register, details) so the column lines up on every row;
+   Approve / Reject… sit in place of slots 1-2. A disabled slot stays visible, greyed. Phone: the buttons wrap as before. */
 .sms-app .ol-th .c{text-align:center}
-.sms-app .ol-rows .mc-rowwrap.is-open{background:var(--banner);border:1px solid var(--banner-line);border-radius:10px;margin:6px 0}
-.sms-app .ol-rows .mc-rowwrap.is-open+.mc-rowwrap{border-top-color:transparent}
-.sms-app .ol-rows .mc-rowwrap.is-open .ol-row{background:transparent}
+.sms-app .ol-ib:disabled,.sms-app .ol-ib.is-off{opacity:.42;cursor:not-allowed;background:var(--ghost-bg);border-color:var(--ghost-line);color:var(--ghost-text)}
+.sms-app .ol-ib:disabled:hover{background:var(--ghost-bg)}
+.sms-app .ol-rv{display:flex;gap:8px;align-items:center}
+@media (min-width:900px){
+  .sms-app .ol-act{display:grid;grid-template-columns:repeat(3,44px);gap:8px;justify-content:center}
+  .sms-app .ol-act .ol-rv{grid-column:1/3;justify-self:end}
+  .sms-app .so-srow .ol-act{display:flex;justify-content:flex-end}
+}
+/* Show details: the tint goes on the details panel only (the existing Santé --banner), which sits right under its row with a --link edge so it reads as that row's. */
+.sms-app .ol-rows .mc-rowwrap.is-open .mc-detail{margin:0 16px 16px;padding:16px;background:var(--banner);border:1px solid var(--banner-line);border-left:3px solid var(--link);border-radius:10px}
 @media (max-width:559.98px){
   .sms-app .ol-tiles.off{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-/* ORDERS-LOCAL-FEEDBACK-2: from 900px up the Action buttons stay on one centred line (Approve + Reject… + the chevron); the phone layout is unchanged. */
-@media (min-width:900px){
-  .sms-app .ol-act{flex-wrap:nowrap}
+  .sms-app .ol-rows .mc-rowwrap.is-open .mc-detail{margin:0 10px 12px;padding:12px}
 }

@@ -37,6 +37,12 @@
     } catch (e) { return ""; }
     return String(o.month || "").replace(/\.$/, "") + " " + o.day + ", " + o.year + " · " + o.hour + ":" + o.minute + " " + String(o.dayPeriod || "").toUpperCase().replace(/\./g, "");
   }
+  /* The Item column (general, so promo products can sit beside packages later): a short code with no price (the price is in Total); the full name is the hover / screen-reader text. */
+  var ITEM = { regular: ["SMP · Regular", "Santé Membership Package, Regular"], sale_a: ["SMP · Offer · Option A", "Santé Membership Package, Upgrade Sale Package A"], sale_b: ["SMP · Offer · Option B", "Santé Membership Package, Upgrade Sale Package B"] };
+  function itemCell(o) {
+    var it = o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(ITEM, o.package) ? ITEM[o.package] : null;
+    var c = h("div", "c-pkg ol-pkg", it ? it[0] : ""); if (it) { c.setAttribute("title", it[1]); c.setAttribute("aria-label", it[1]); } return c;
+  }
   function pkgText(o) { return o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(PKG_TEXT, o.package) ? PKG_TEXT[o.package] : ""; }
   /* Without shipping, ready, shipped and delivered are all just "Verified" (the owner's page does the same). */
   function keyOf(o) { var s = o && o.status; return !S.shipping && (s === "ready" || s === "shipped" || s === "delivered") ? "verified" : s; }
@@ -68,7 +74,7 @@
   }
   function toggle(id) {
     if (S.open[id]) { delete S.open[id]; render(); return; }
-    S.open[id] = true; delete S.details[id]; render();
+    S.open = {}; S.open[id] = true; /* one open at a time */ delete S.details[id]; render();
     var mine = token;
     D.call("GET", "/sales/" + encodeURIComponent(id) + "/", null).then(function (r) {
       if (mine !== token || r.status === 401 || !S.open[id]) return;
@@ -100,7 +106,7 @@
     var b = h("button", "ol-ib chev" + (on ? " is-open" : "")); b.setAttribute("type", "button"); b.setAttribute("aria-label", on ? "Hide details" : "Show details"); b.setAttribute("data-tip", on ? "Hide details" : "Show details");
     b.setAttribute("aria-expanded", on ? "true" : "false"); b.appendChild(icon(ICON.chev)); b.addEventListener("click", function () { toggle(o.id); });
     add(act, b);
-    add(r, first, h("div", "c-cus", o.member_name), h("div", "c-pkg ol-pkg", pkgText(o)), h("div", "c-tot r num", peso(o.total)), st, act);
+    add(r, first, h("div", "c-cus", o.member_name), itemCell(o), h("div", "c-tot r num", peso(o.total)), st, act);
     add(w, r);
     if (on) add(w, add(h("div", "mc-detail"), detail(o)));
     return w;
@@ -159,7 +165,7 @@
     }
     var tb = h("div", "ol-table so-stable"), th = h("div", "ol-th so-shead"), body = h("div", "ol-rows");
     tb.setAttribute("role", "table"); tb.setAttribute("aria-label", "Orders"); th.setAttribute("role", "row");
-    [["Order #", ""], ["Member", ""], ["Membership package", ""], ["Total", "r"], ["Status", ""], ["Show details", "r"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
+    [["Order #", ""], ["Member", ""], ["Item", ""], ["Total", "r"], ["Status", ""], ["Show details", "r"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
     S.rows.forEach(function (o) { body.appendChild(row(o)); });
     add(tb, th, body); root.appendChild(tb);
     if (S.more) root.appendChild(add(h("div", "po-actions so-more"), btn(S.busy ? "Loading…" : "Show more", "no-btn-ghost", function () { if (!S.busy) load(S.page + 1); })));

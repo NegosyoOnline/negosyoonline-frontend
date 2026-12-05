@@ -149,7 +149,7 @@
   }
   function toggle(id) {
     if (S.open[id]) { delete S.open[id]; render(); return Promise.resolve(); }
-    S.open[id] = true; delete S.proofErr[id];
+    S.open = {}; S.open[id] = true; /* one open at a time */ delete S.proofErr[id];
     return loadDetail(id).then(function () { return loadProof(id); });
   }
 
@@ -296,7 +296,7 @@
     add(c, facts([["Courier", sh.courier_label || courierLabel(sh.courier, sh.courier_other_name)], ["Tracking number", sh.tracking_number], ["Shipped on", dayLong(sh.shipped_on)], ["Recorded by", sh.recorded_by || ""]]));
     if (st === "returned") { add(c, facts([["Returned to sender", when(sh.returned_at)], ["Marked by", sh.returned_by || ""]])); return c; }
     if (st === "delivered") { add(c, facts([["Delivered on", dayLong(sh.delivered_on)], ["Confirmed by", sh.delivery_confirmed_by || ""]])); return c; }
-    return add(c, add(h("div", "po-actions"), btn("Edit shipment", "no-btn-ghost", function (b) { shipDialog(o.id, "edit", b); }), btn("Mark delivered", "no-btn-primary", function (b) { deliverDialog(o.id, b); })));
+    return add(c, add(h("div", "po-actions"), btn("Edit shipment", "no-btn-ghost", function (b) { shipDialog(o.id, "edit", b); }), btn("Mark returned to sender", "no-btn-ghost po-btn-danger", function (b) { returnDialog(o.id, b); }), btn("Mark delivered", "no-btn-primary", function (b) { deliverDialog(o.id, b); })));
   }
   function detailGrid(o) {
     var id = o.id, d = S.details[id];
@@ -321,6 +321,12 @@
   function saleLabel(o) { return typeof o.package_label === "string" && o.package_label ? o.package_label : o.package === "sale_a" ? "Upgrade Sale, Package A" : "Upgrade Sale, Package B"; }
   /* The Membership package column: the exact package this order bought, from the order's own package field; anything else stays blank. */
   var PKG_TEXT = { regular: "Regular · ₱1,488", sale_a: "₱1,388 offer · Package A", sale_b: "₱1,688 offer · Package B" };
+  /* The Item column (general, so promo products can sit beside packages later): a short code with no price (the price is in Total); the full name is the hover / screen-reader text. */
+  var ITEM = { regular: ["SMP · Regular", "Santé Membership Package, Regular"], sale_a: ["SMP · Offer · Option A", "Santé Membership Package, Upgrade Sale Package A"], sale_b: ["SMP · Offer · Option B", "Santé Membership Package, Upgrade Sale Package B"] };
+  function itemCell(o) {
+    var it = o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(ITEM, o.package) ? ITEM[o.package] : null;
+    var c = h("div", "c-pkg ol-pkg", it ? it[0] : ""); if (it) { c.setAttribute("title", it[1]); c.setAttribute("aria-label", it[1]); } return c;
+  }
   function pkgText(o) { return o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(PKG_TEXT, o.package) ? PKG_TEXT[o.package] : ""; }
   function packageCard(d, o) {
     var rows = [], src = isSale(d) ? d : o, member = typeof d.sante_member_id === "string" && d.sante_member_id ? d.sante_member_id : typeof o.sante_member_id === "string" ? o.sante_member_id : "";
@@ -346,14 +352,27 @@
     if (S.open[id]) { render(); return; }
     toggle(id);
   }
+  /* A disabled slot stays visible and greyed, with the reason as its tooltip and in its aria-label. */
+  function ibOff(cls, label, d, why) {
+    var b = ib(cls, label + ": " + why, d, function () {}); b.setAttribute("data-tip", why); b.disabled = true; b.setAttribute("aria-disabled", "true"); b.classList.add("is-off"); return b;
+  }
+  /* The same three slots on every row: 1 Shipping (Book to courier, then Mark delivered), 2 Register member, 3 Show details. An Under review (or rejected) row has Approve / Reject… in
+     place of slots 1-2, so the arrow keeps its place. */
   function rowActions(o) {
-    var k = keyOf(o), box = [], on = !!S.open[o.id];
-    if (k === "review" || k === "rejected") box.push(btn("Approve", "no-btn-primary", function () { decide(o.id, "approve"); }));
-    if (k === "review") box.push(btn("Reject…", "no-btn-ghost po-btn-danger", function (b) { rejectDialog(o.id, b); }));
-    if (k === "ready") box.push(ib("truck", "Book to courier", ICON.truck, function (b) { shipDialog(o.id, "add", b); }));
-    if (k === "shipped") box.push(ib("check", "Mark delivered", ICON.check, function (b) { var dd = S.details[o.id]; if (dd && dd.shipment) deliverDialog(o.id, b); else loadDetail(o.id).then(function () { deliverDialog(o.id, b); }); }));
-    if (k === "shipped") box.push(ib("rts", "Mark returned to sender", ICON.undo, function (b) { returnDialog(o.id, b); }));
-    if (needsRegister(o)) box.push(ib("reg", "Register member", ICON.userplus, function () { registerNow(o.id); }));
+    var k = keyOf(o), on = !!S.open[o.id], paid = o.payment_status === "verified", box = [], s1, s2;
+    if (k === "review" || k === "rejected") {
+      var rv = h("div", "ol-rv");
+      rv.appendChild(btn("Approve", "no-btn-primary", function () { decide(o.id, "approve"); }));
+      if (k === "review") rv.appendChild(btn("Reject…", "no-btn-ghost po-btn-danger", function (b) { rejectDialog(o.id, b); }));
+      box.push(rv);
+    } else {
+      if (k === "ready") s1 = ib("truck", "Book to courier", ICON.truck, function (b) { shipDialog(o.id, "add", b); });
+      else if (k === "shipped") s1 = ib("check", "Mark delivered", ICON.check, function (b) { var dd = S.details[o.id]; if (dd && dd.shipment) deliverDialog(o.id, b); else loadDetail(o.id).then(function () { deliverDialog(o.id, b); }); });
+      else s1 = ibOff("truck", "Book to courier", ICON.truck, !paid ? "Payment not approved yet" : k === "delivered" ? "Already delivered" : k === "returned" ? "Returned to sender" : "Shipping is not available yet");
+      s2 = needsRegister(o) ? ib("reg", "Register member", ICON.userplus, function () { registerNow(o.id); })
+        : ibOff("reg", "Register member", ICON.userplus, !paid ? "Payment not approved yet" : "Already registered, or no registration needed");
+      box.push(s1, s2);
+    }
     var d = ib("chev" + (on ? " is-open" : ""), on ? "Hide details" : "Show details", ICON.chev, function () { toggle(o.id); });
     d.setAttribute("aria-expanded", on ? "true" : "false"); box.push(d);
     return box;
@@ -362,10 +381,10 @@
   function tableRow(o) {
     var w = h("div", "mc-rowwrap" + (S.open[o.id] ? " is-open" : "")), r = h("div", "ol-row"), first = h("div", "c-ord"), act = h("div", "c-act ol-act"), amt = amountLine(o), st = h("div", "c-sta ol-st"), sl = subline(o);
     w.setAttribute("role", "row"); w.setAttribute("id", "pk-row-" + o.id);
-    add(first, h("span", "ol-no mc-order", o.order_number), h("span", "ol-dt", placedLong(o.created_at)), pill());
+    add(first, h("span", "ol-no mc-order", o.order_number), h("span", "ol-dt", placedLong(o.created_at)));
     rowActions(o).forEach(function (b) { act.appendChild(b); });
     add(st, chipsOf(o), sl, MR() ? MR().holdChip(o) : null);
-    add(r, first, h("div", "c-cus", o.buyer_name), h("div", "c-pkg ol-pkg", pkgText(o)), payCell(o), h("div", "c-tot r num", amt), st, act);
+    add(r, first, h("div", "c-cus", o.buyer_name), itemCell(o), payCell(o), h("div", "c-tot r num", amt), st, act);
     add(w, r);
     if (S.open[o.id]) add(w, add(h("div", "mc-detail"), detailGrid(o)));
     return w;
@@ -443,7 +462,7 @@
     }
     var tb = h("div", "ol-table"), th = h("div", "ol-th"), body = h("div", "ol-rows");
     tb.setAttribute("role", "table"); tb.setAttribute("aria-label", "Orders"); th.setAttribute("role", "row");
-    [["Order #", ""], ["Member", ""], ["Membership package", ""], ["Payment", ""], ["Total", "r"], ["Status", ""], ["Action", "c"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
+    [["Order #", ""], ["Member", ""], ["Item", ""], ["Payment", ""], ["Total", "r"], ["Status", ""], ["Action", "c"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
     rows.forEach(function (o) { body.appendChild(tableRow(o)); });
     add(tb, th, body); root.appendChild(tb);
   }

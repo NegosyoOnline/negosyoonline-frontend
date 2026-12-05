@@ -139,8 +139,10 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
 test("the table: Order # | Member | Membership package | Total | Status | Show details, from the sales the member closed", async () => {
   const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { package: "sale_a", status: "rejected" }), sale("o3", "SMP3", { package: "sale_b", status: "ready" })] });
   const th = t.$("po-body").all((n) => n.classList.contains("ol-th"))[0];
-  assert.deepEqual(th.all((n) => n.tagName === "SPAN").map((n) => n.textContent), ["Order #", "Member", "Membership package", "Total", "Status", "Show details"]);
-  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-pkg").textContent), ["Regular · ₱1,488", "₱1,388 offer · Package A", "₱1,688 offer · Package B"]);
+  assert.deepEqual(th.all((n) => n.tagName === "SPAN").map((n) => n.textContent), ["Order #", "Member", "Item", "Total", "Status", "Show details"]);
+  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-pkg").textContent), ["SMP · Regular", "SMP · Offer · Option A", "SMP · Offer · Option B"]);
+  assert.equal(t.cell(t.rows()[1], "c-pkg").getAttribute("title"), "Santé Membership Package, Upgrade Sale Package A");
+  assert.ok(!t.$("po-body").textContent.includes("Santé Membership Package"), "no package chip under the order number");
   assert.deepEqual(t.rows().map((r) => t.cell(r, "c-cus").textContent), ["Member SMP1", "Member SMP2", "Member SMP3"]);
   assert.equal(t.cell(t.rows()[0], "c-tot").textContent, "₱1,488.00");
   assert.deepEqual(t.rows().map((r) => t.cell(r, "c-sta").textContent), ["Under review", "Rejected", "Verified"]); // no shipping: ready is just Verified
@@ -177,11 +179,15 @@ test("Show details shows only the member's details the backend returns, and noth
   assert.ok(t.calls.every((c) => c.startsWith("GET ")), "only reads");
 });
 
-test("Show details tints the row and its detail as one block", async () => {
+test("Show details opens one order at a time", async () => {
   const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2")] });
   t.cell(t.rows()[0], "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
   assert.ok(t.rows()[0].parentNode!.classList.contains("is-open"));
   assert.ok(!t.rows()[1].parentNode!.classList.contains("is-open"));
+  t.cell(t.rows()[1], "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
+  assert.ok(!t.rows()[0].parentNode!.classList.contains("is-open"), "the first one closed");
+  assert.ok(t.rows()[1].parentNode!.classList.contains("is-open"));
+  assert.equal(t.$("po-body").all((n) => n.classList.contains("mc-detail")).length, 1);
 });
 
 test("no sales: the empty state says No sales yet.", async () => {

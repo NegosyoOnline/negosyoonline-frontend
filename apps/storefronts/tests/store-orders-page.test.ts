@@ -58,17 +58,19 @@ test("one list: no tab bar, and the head names Order #, Member, Membership packa
   const t = await openPage({ orders: [order("o1", "SMP0001")], search: "?tab=product" });
   assert.equal(t.doc.getElementById("orders-tabs"), null);
   const th = t.$("po-body").all((n) => n.classList.contains("ol-th"))[0];
-  assert.deepEqual(th.all((n) => n.tagName === "SPAN").map((n) => n.textContent), ["Order #", "Member", "Membership package", "Payment", "Total", "Status", "Action"]);
+  assert.deepEqual(th.all((n) => n.tagName === "SPAN").map((n) => n.textContent), ["Order #", "Member", "Item", "Payment", "Total", "Status", "Action"]);
   assert.ok(th.all((n) => n.tagName === "SPAN" && n.textContent === "Action")[0].classList.contains("c"), "the Action header is centred");
   assert.equal(t.rows().length, 1);
   assert.ok(!t.calls.some((c) => /shop\/orders/.test(c)), "Product Orders is not read");
   assert.ok(!t.calls.some((c) => /pack\/registrations/.test(c)), "no Registrations list read: the orders list says which orders need attention");
 });
 
-test("the Membership package column names the exact package bought", async () => {
+test("the Item column holds a short code with no price, the full name on hover", async () => {
   const t = await openPage({ orders: [order("o1", "SMP0001"), order("o2", "SMP0002", { package: "sale_a" }), order("o3", "SMP0003", { package: "sale_b" }), order("o4", "SMP0004", { package: "mystery" }), order("o5", "SMP0005", { package: undefined })] });
   const pk = t.rows().map((r) => t.cell(r, "c-pkg").textContent);
-  assert.deepEqual(pk, ["Regular · ₱1,488", "₱1,388 offer · Package A", "₱1,688 offer · Package B", "", ""]);
+  assert.deepEqual(pk, ["SMP · Regular", "SMP · Offer · Option A", "SMP · Offer · Option B", "", ""]);
+  assert.equal(t.cell(t.rows()[2], "c-pkg").getAttribute("title"), "Santé Membership Package, Upgrade Sale Package B");
+  assert.ok(!t.$("po-body").textContent.includes("Santé Membership Package"), "no package chip under the order number");
   assert.ok(!t.rows()[1].all((n) => n.classList.contains("po-pkg")).length, "no package chip under Total");
 });
 
@@ -139,23 +141,46 @@ test("cards are filters: Needs attention can overlap Ready to ship, Rejected / R
   }
 });
 
-test("Mark returned to sender: an icon on shipped rows only, confirms first, then posts one return with the row's state_version", async () => {
+test("Mark returned to sender lives in the Shipment card of Show details (shipped, not delivered), confirms first, then posts one return with the row's state_version", async () => {
   const ship = { shipping_enabled: true };
-  const t = await openPage({ orders: [order("a", "SMP1", { ...ship, shipment_status: "shipped", courier: "LBC", tracking_number: "T1" }), order("b", "SMP2", { ...ship, shipment_status: "delivered" }), order("c", "SMP3", { ...ship, shipment_status: "returned" })] });
-  assert.ok(labelsOf(t, 0).includes("Mark returned to sender"));
-  assert.ok(!labelsOf(t, 1).includes("Mark returned to sender"));
-  assert.ok(!labelsOf(t, 2).includes("Mark returned to sender"));
-  assert.match(t.cell(t.rows()[2], "c-sta").textContent, /Returned/);
-  const b = t.btns(t.cell(t.rows()[0], "ol-act")).filter((x) => x.getAttribute("aria-label") === "Mark returned to sender")[0];
-  assert.equal(b.getAttribute("data-tip"), "Mark returned to sender");
+  const shipment = { courier: "lbc", courier_label: "LBC", tracking_number: "T1", shipped_on: "2026-12-04", recorded_by: "Ana" };
+  const t = await openPage({ orders: [order("o1", "SMP1", { ...ship, shipment_status: "shipped", courier: "LBC", tracking_number: "T1" })], detail: { ...ship, shipment_status: "shipped", shipment } });
+  assert.ok(!labelsOf(t, 0).some((l) => /returned/i.test(String(l))), "no returned icon in Action");
+  t.btns(t.cell(t.rows()[0], "ol-act")).filter((x) => x.getAttribute("aria-label") === "Show details")[0].fire("click"); await t.settle();
+  const b = t.btns(t.$("po-body").all((n) => n.classList.contains("mc-detail"))[0]).filter((x) => x.textContent === "Mark returned to sender")[0];
+  assert.ok(b, "the button is in the Shipment card");
   b.fire("click"); await t.settle();
   assert.ok(!t.calls.some((c) => /\/return\//.test(c)), "nothing is sent before the confirm");
   const go = t.$("po-dlg-slot").all((n) => n.tagName === "BUTTON" && n.textContent === "Mark returned to sender")[0];
   go.fire("click"); await t.settle();
-  assert.ok(t.calls.some((c) => /^POST .*pack\/orders\/a\/return\/ \{"state_version":3\}$/.test(c)), t.calls.join("\n"));
+  assert.ok(t.calls.some((c) => /^POST .*pack\/orders\/o1\/return\/ \{"state_version":3\}$/.test(c)), t.calls.join("\n"));
 });
 
-test("Show details tints the row and its detail as one block", async () => {
+test("the same three slots on every row (Shipping, Register, Show details); a disabled one stays, greyed, with the reason", async () => {
+  const ship = { shipping_enabled: true };
+  const rows = [
+    order("a", "SMP1", { ...ship, shipment_status: "not_shipped", needs_attention: true }),
+    order("b", "SMP2", { ...ship, shipment_status: "shipped" }),
+    order("c", "SMP3", { ...ship, shipment_status: "delivered" }),
+    order("d", "SMP4", { ...ship, shipment_status: "returned" }),
+    order("e", "SMP5", { payment_status: "pending_review" }),
+  ];
+  const t = await openPage({ orders: rows });
+  const slots = (i: number) => t.btns(t.cell(t.rows()[i], "ol-act")).filter((b) => !/^(Approve|Reject)/.test(b.textContent)).map((b) => ({ l: b.getAttribute("aria-label"), off: b.getAttribute("aria-disabled") === "true" && (b as unknown as { disabled: boolean }).disabled === true, tip: b.getAttribute("data-tip") }));
+  assert.deepEqual(slots(0), [{ l: "Book to courier", off: false, tip: "Book to courier" }, { l: "Register member", off: false, tip: "Register member" }, { l: "Show details", off: false, tip: "Show details" }]);
+  assert.deepEqual(slots(1).map((s) => [s.l, s.off]), [["Mark delivered", false], ["Register member: Already registered, or no registration needed", true], ["Show details", false]]);
+  assert.deepEqual(slots(2).map((s) => [s.tip, s.off]), [["Already delivered", true], ["Already registered, or no registration needed", true], ["Show details", false]]);
+  assert.equal(slots(3)[0].tip, "Returned to sender");
+  // Under review: Approve / Reject… in place of slots 1-2, the arrow keeps slot 3
+  const cellKids = t.cell(t.rows()[4], "ol-act").all((n) => n.tagName === "BUTTON").map((b) => b.textContent || b.getAttribute("aria-label"));
+  assert.deepEqual(cellKids, ["Approve", "Reject…", "Show details"]);
+  const kids = t.cell(t.rows()[4], "ol-act") as unknown as { children?: N[]; childNodes?: N[] };
+  const direct = (kids.children ?? kids.childNodes ?? []) as N[];
+  assert.equal(direct.length, 2, "one Approve/Reject group, then the arrow");
+  assert.ok(direct[0].classList.contains("ol-rv"));
+});
+
+test("Show details opens one order at a time; the open order's wrapper is marked", async () => {
   const t = await openPage({ orders: [order("a", "SMP1"), order("b", "SMP2")] });
   const open = t.btns(t.cell(t.rows()[0], "ol-act")).filter((x) => x.getAttribute("aria-label") === "Show details")[0];
   assert.ok(!t.rows()[0].parentNode!.classList.contains("is-open"));
@@ -163,6 +188,10 @@ test("Show details tints the row and its detail as one block", async () => {
   const wrap = t.rows()[0].parentNode!;
   assert.ok(wrap.classList.contains("is-open") && wrap.all((n) => n.classList.contains("mc-detail")).length === 1, "row and detail share one wrapper");
   assert.ok(!t.rows()[1].parentNode!.classList.contains("is-open"));
+  t.btns(t.cell(t.rows()[1], "ol-act")).filter((x) => x.getAttribute("aria-label") === "Show details")[0].fire("click"); await t.settle();
+  assert.ok(!t.rows()[0].parentNode!.classList.contains("is-open"), "the first one closed");
+  assert.ok(t.rows()[1].parentNode!.classList.contains("is-open"));
+  assert.equal(t.$("po-body").all((n) => n.classList.contains("mc-detail")).length, 1);
 });
 
 test("there is no Payment review queue; an Under review order is a row of the table with Approve and Reject in Action", async () => {

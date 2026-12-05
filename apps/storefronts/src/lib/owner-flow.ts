@@ -18,9 +18,9 @@ async function gate(d: Dash): Promise<{ response: Response } | { name: string; m
   const s = await session(d);
   if ("response" in s) return s;
   if (!isStoreOwner(s.member)) return { response: neutralNotFound() };
-  const ping = await memberOwnerPing({ host: d.call.host, token: d.call.member_token }, d.calls);
+  /* Only for the owner: the ownership ping and the lock read are independent, asked together. */
+  const [ping, locked] = await Promise.all([memberOwnerPing({ host: d.call.host, token: d.call.member_token }, d.calls), lockedHome(d)]);
   if (ping.state !== "ok") return { response: neutralNotFound() };
-  const locked = await lockedHome(d);
   if (locked) return { response: locked };
   return { name: s.member.full_name, member: s.member };
 }

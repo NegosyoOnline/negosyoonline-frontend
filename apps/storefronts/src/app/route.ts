@@ -16,10 +16,13 @@ import { emptyContactForm, homeModel, sentContactForm } from "../views/sante/mod
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
+  /* The pack read (the payment methods) is keyed by the host alone and changes nothing: it starts with the site read, and is dropped for
+     a host that is not served. The member and basket reads wait for the site: they carry the visitor's cookies. */
+  const methods = homePayMethods(requestHost(request));
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
   const sent = new URL(request.url).searchParams.get("contact") === "sent";
-  const [signedIn, pay_methods] = await Promise.all([isSignedIn(request), homePayMethods(requestHost(request))]);
+  const [signedIn, pay_methods, drawer] = await Promise.all([isSignedIn(request), methods, homeDrawer(request, site)]);
   const model = { ...homeModel(site, sent ? sentContactForm() : emptyContactForm(), undefined, signedIn), pay_methods };
   /* The Meta Pixel: the notice, or after Accept the data block, with the server events sent after the response. */
   const meta = metaPage({ request, site, host: requestHost(request), env: storefrontEnv(), events: ["PageView"] });
@@ -29,7 +32,7 @@ export async function GET(request: Request): Promise<Response> {
   const host = servedHost(request);
   const index = !sent && host !== "";
   const seo = index ? homeSeo(site.display_name, host) : undefined;
-  return meta.finish(htmlResponse(homeDocument({ ...model, seo, drawer: await homeDrawer(request, site), tracking: meta.markup }), 200, { index })); // the basket's badge and rows are the visitor's own
+  return meta.finish(htmlResponse(homeDocument({ ...model, seo, drawer, tracking: meta.markup }), 200, { index })); // the basket's badge and rows are the visitor's own
 }
 
 export {

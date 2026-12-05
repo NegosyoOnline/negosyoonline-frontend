@@ -2,7 +2,7 @@
    /dashboard/products/category/<slug>/ (state also in ?category=&q=&sort=). Same gates as src/lib/education-flow.ts: a dead session clears the
    cookie and goes to the store home; a member whose dashboard is locked (lockedHome: the pack order is rejected) is redirected to My Purchases before any catalog call; a 404 (unknown category, members off) is the neutral page;
    a read that fails shows the page frame with a "try again" card (503). Order links never appear here: orders go through the official site. */
-import { lockedHome, session, signedOut, type Dash } from "./dashboard-flow.ts";
+import { startGate, signedOut, type Dash } from "./dashboard-flow.ts";
 import { picCatalog } from "./pic-api.ts";
 import { htmlResponse } from "./html.ts";
 import { neutralNotFound } from "../views/neutral.ts";
@@ -14,9 +14,10 @@ const SCRIPTS = ["js/pack-select.js", "js/pic-catalog.js"];
 
 /** GET /dashboard/products/ (?category=&q=&sort=) and, with `pathCategory`, /dashboard/products/category/<slug>/. */
 export async function picCatalogPage(d: Dash, pathCategory = ""): Promise<Response> {
-  const s = await session(d);
+  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const s = await gate0.session;
   if ("response" in s) return s.response;
-  const locked = await lockedHome(d);
+  const locked = await gate0.lock;
   if (locked) return locked;
   const url = new URL(d.call.request.url);
   const query = parseQuery(url.searchParams, pathCategory);

@@ -91,18 +91,18 @@ function render(
 /** The Home: the hero, the Announcements & promos panel (nothing when there are none) and the slots M3 fills. A member whose order
     is rejected goes to My Purchases, where the lock dialog is. */
 export async function homePage(d: Dash): Promise<Response> {
-  const s = await session(d);
+  /* Every read here is independent of the others' answers, so they start together (with the member's cookie only: no cookie, no read).
+     They are checked in the same order as before: the session, the pack, then the order update and the notices; an answer that ends the
+     request makes the rest unused. The order update is critical (a failure is said plainly), the rest only hide their own section. */
+  if (!d.call.member_token) return redirect("/"); // what session() answers with no cookie, before anything is asked
+  const [s, p, o, n, catalog] = await Promise.all([
+    session(d), memberPack(args(d), d.calls), memberOrders(args(d), d.calls),
+    memberNotices({ host: d.call.host, token: d.call.member_token }, d.calls), fetchCatalog(d.call.host, d.calls),
+  ]);
   if ("response" in s) return s.response;
-  const p = await memberPack(args(d), d.calls);
   if (p.state === "refused" && p.status === 401) return signedOut(d);
   if (p.state === "unavailable") return neutralNotFound();
   if (p.state === "ok" && p.pack?.lock) return redirect(PURCHASES_PATH);
-  // Every other read is independent: the order update is critical (a failure is said plainly), the rest only hide their own section.
-  const [o, n, catalog] = await Promise.all([
-    memberOrders(args(d), d.calls),
-    memberNotices({ host: d.call.host, token: d.call.member_token }, d.calls),
-    fetchCatalog(d.call.host, d.calls),
-  ]);
   const dead = (r: { state: string; status?: number }) => r.state === "refused" && r.status === 401;
   if (dead(o) || dead(n)) return signedOut(d);
   const cards = o.state === "ok" ? o.cards : [];
@@ -133,23 +133,30 @@ export const helpPage = (d: Dash) => plainPage(d, "help", "Help", (url) => helpC
 
 /** My Purchases: the member's payment card, and the registration card with its mobile check while the form is open. */
 export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Promise<Response> {
-  const s = await session(d);
+  /* The session, the pack and the order cards are independent reads with the member's token: they start together (no cookie, no read).
+     They are checked in the same order as before (the session, the pack, the registration, the orders). */
+  if (!d.call.member_token) return redirect("/"); // what session() answers with no cookie, before anything is asked
+  const [s, p, o] = await Promise.all([
+    session(d), memberPack(args(d), d.calls),
+    // The Shipment line is the same member/orders card the app shows for this order; if that read fails the card keeps its plain text.
+    memberOrders(args(d), d.calls),
+  ]);
   if ("response" in s) return s.response;
-  const p = await memberPack(args(d), d.calls);
   if (p.state === "refused" && p.status === 401) return signedOut(d);
   if (p.state === "unavailable") return neutralNotFound();
   if (p.state !== "ok") return tryAgain();
+  /* The registration card's mobile check and the terms version are independent reads (the first only while the registration form is open,
+     the second only while the terms tick shows, which is the popup's active version): asked together. */
+  const form = !!p.registration?.details_form;
+  const showTerms = form && !!p.registration?.terms_required;
+  const [r, agreement] = await Promise.all([
+    form ? memberRegistration(args(d), d.calls) : null,
+    showTerms ? fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log) : null,
+  ]);
   let mobile = NO_MOBILE;
-  let terms: TermsVersion | null = null;
-  if (p.registration?.details_form) {
-    const r = await memberRegistration(args(d), d.calls);
-    if (r.state === "ok") mobile = r.mobile;
-    // The terms tick shows only while the order has no Membership Terms acceptance; the popup shows the active version.
-    if (p.registration.terms_required) terms = { version: (await fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log))?.agreement?.id ?? null };
-  }
-  // The Shipment line is the same member/orders card the app shows for this order; if that read fails the card keeps its plain text.
+  if (r && r.state === "ok") mobile = r.mobile;
+  const terms: TermsVersion | null = showTerms ? { version: agreement?.agreement?.id ?? null } : null;
   let order: OrderCard | null = null;
-  const o = await memberOrders(args(d), d.calls);
   if (o.state === "refused" && o.status === 401) return signedOut(d);
   if (p.pack && p.pack.payment_status === "verified" && o.state === "ok") order = o.cards.find((c) => c.order_number === p.pack!.order_number) ?? null;
   return render(d, s.member, p.pack, p.registration, mobile, over, status, terms, order, o.state === "ok" ? o.cards : null);
@@ -157,9 +164,10 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
 
 /** A page with no data of its own (Affiliate Hub, Orders): the signed-in member, the lock rule, the content. */
 async function plainPage(d: Dash, key: string, title: string, content: (appUrl: AppLinkInput) => Markup): Promise<Response> {
-  const s = await session(d);
+  const g = startGate(d);
+  const s = await g.session;
   if ("response" in s) return s.response;
-  const locked = await lockedHome(d);
+  const locked = await g.lock;
   if (locked) return locked;
   const doc = memberDocument(chrome(d.site, d.now, d.member), { title, member: s.member.full_name, current: key, content: content(d.appUrl ?? mobileAppsFor(d.call.request)), scripts: [] });
   return htmlResponse(doc);
@@ -183,6 +191,17 @@ export async function lockedHome(d: Dash): Promise<Response | null> {
   const p = await memberPack(args(d), d.calls);
   if (p.state === "ok" && p.pack?.lock) return redirect(PURCHASES_PATH);
   return null;
+}
+
+/** The session read and the lock read, started together (the session first): `const g = startGate(d); const s = await g.session; ...; const locked = await g.lock;`.
+    Both are reads with the member's token, and the page checks them in the same order as before (the session first, then the lock), so
+    the answer is the same; the lock read is unused when the session ends the request. With no member cookie only the session runs
+    (it answers the redirect to the store home), so nothing is asked. */
+export function startGate(d: Dash): { session: Promise<Session>; lock: Promise<Response | null> } {
+  const session_ = session(d);
+  const lock = d.call.member_token ? lockedHome(d) : Promise.resolve(null);
+  lock.catch(() => undefined); // never an unhandled rejection when the session ended the request first; awaiting it still throws
+  return { session: session_, lock };
 }
 
 const statusOf = (r: PackRefusal): number => (r.status === 429 ? 429 : 200);

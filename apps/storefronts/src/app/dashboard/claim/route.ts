@@ -36,10 +36,14 @@ export async function GET(request: Request): Promise<Response> {
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
   const call = callFor(request);
-  const me = await memberMe({ host: call.host, token: call.member_token }, { env: call.env });
+  /* The claim switch read (it sends no code and counts toward no limit) does not depend on the session read: asked together; unused when the visitor is signed in. */
+  const [me, available] = await Promise.all([
+    memberMe({ host: call.host, token: call.member_token }, { env: call.env }),
+    memberClaimAvailable({ host: call.host, visitor_ip: call.visitor_ip }, { env: call.env }),
+  ]);
   if (me.state === "ok") return redirect(HOME_PATH);
   if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
-  if (!(await memberClaimAvailable({ host: call.host, visitor_ip: call.visitor_ip }, { env: call.env }))) return neutralNotFound();
+  if (!available) return neutralNotFound();
   const response = page(site, claimModel());
   if (call.member_token) clearCookie(response, request, MEMBER);
   if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the first step

@@ -4,7 +4,7 @@ import { others, shopGet, shopPost } from "../../lib/shop-route.ts";
 
 export const dynamic = "force-dynamic";
 
-export const GET = (request: Request) => shopGet(request, checkoutGet);
+export const GET = (request: Request) => shopGet(request, checkoutGet, { catalog: "cart" });
 export const POST = (request: Request) => shopPost(request, checkoutPost);
 
 export const { PUT, PATCH, DELETE, OPTIONS } = others;

@@ -10,9 +10,9 @@ import { packContext } from "../views/sante/pack-page.ts";
 
 export function policyRoute(slug: string): (request: Request) => Promise<Response> {
   return async (request) => {
-    const site = await siteFor(request);
+    /* The site and the policy are both keyed by the host alone: asked together; a policy read for a host that is not served is dropped. */
+    const [site, policy] = await Promise.all([siteFor(request), fetchPolicy(slug, requestHost(request), { env: storefrontEnv() })]);
     if (!site) return neutralNotFound();
-    const policy = await fetchPolicy(slug, requestHost(request), { env: storefrontEnv() });
     if (!policy) return neutralNotFound();
     // The page prints no price: the pack stand-in only completes the page context (its chrome and footer links are the site's).
     const doc = policyDocument(packContext(site, { price_centavos: 0, currency: "PHP", available: false, agreement: null, payment_accounts: [] }), policy);

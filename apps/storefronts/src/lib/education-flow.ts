@@ -1,7 +1,7 @@
 /* The member Product education pages (backend apps/education). Same rules as the Training pages (src/lib/training-flow.ts): a dead
    session clears the cookie and goes to the store home; a rejected order goes to My Purchases; a 404 (a draft, another site's or a
    missing article) is the neutral page; a read that fails shows "try again". */
-import { lockedHome, session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
+import { startGate, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import { memberArticle, memberArticles } from "./education-api.ts";
 import { mobileAppsFor } from "./env.ts";
 import { htmlResponse } from "./html.ts";
@@ -15,9 +15,10 @@ const STYLES = ["css/pack-education.css"];
 const args = (d: Dash) => ({ host: d.call.host, token: d.call.member_token });
 
 async function gate(d: Dash): Promise<{ name: string } | { response: Response }> {
-  const s = await session(d);
+  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const s = await gate0.session;
   if ("response" in s) return s;
-  const locked = await lockedHome(d);
+  const locked = await gate0.lock;
   return locked ? { response: locked } : { name: s.member.full_name };
 }
 

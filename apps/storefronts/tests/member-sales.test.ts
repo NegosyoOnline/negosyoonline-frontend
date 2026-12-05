@@ -114,8 +114,8 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
     let ans: { status: number; body: unknown } = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
     if (u.pathname === "/dashboard/sales/api/sales/") {
       const st = u.searchParams.get("status"), q = (u.searchParams.get("q") ?? "").toLowerCase();
-      const rows = o.rows.filter((r) => (!st || r.status === st) && (!q || String(r.number).toLowerCase().includes(q)));
-      ans = { status: 200, body: { rows, counts: o.counts ?? {}, shipping_enabled: o.shipping === true, page: Number(u.searchParams.get("page") ?? 1), has_more: o.more === true } };
+      const all = o.rows.filter((r) => (!st || r.status === st) && (!q || String(r.number).toLowerCase().includes(q))), page = Number(u.searchParams.get("page") ?? 1);
+      ans = { status: 200, body: { rows: all.slice((page - 1) * 10, page * 10), counts: o.counts ?? {}, shipping_enabled: o.shipping === true, page, has_more: o.more === true || all.length > page * 10 } };
     } else if (/^\/dashboard\/sales\/api\/sales\/[^/]+\/$/.test(u.pathname)) {
       const id = u.pathname.split("/")[5], r = o.rows.find((x) => x.id === id);
       if (r) ans = { status: 200, body: { ...r, member: { name: "Joy Dela Cruz", username: "joyd", mobile: "+639171112222", email: "joy@example.test", city: "Pasig", province: "Metro Manila" }, address: { line: "12 Kalayaan St", barangay: "Brgy Kapitolyo", city: "Pasig", province: "Metro Manila", zip: "1603", landmark: "Blue gate", receiver_name: "Rey Receiver", receiver_mobile: "09171234567" } } };
@@ -197,11 +197,31 @@ test("no sales: the empty state says No sales yet.", async () => {
   assert.equal(t.rows().length, 0);
 });
 
-test("Show more asks for the next page", async () => {
-  const t = await openSales({ rows: [sale("o1", "SMP1")], more: true });
-  const more = t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Show more")[0];
-  more.fire("click"); await t.settle();
+test("10 orders a page with the same pager as the owner's Orders: Next and Previous ask the server for the page, a filter or search goes back to page 1, the cards stay as the server counted", async () => {
+  const many = Array.from({ length: 23 }, (_, i) => sale(`o${i + 1}`, `SMP${String(i + 1).padStart(2, "0")}`, i % 2 ? { status: "rejected" } : {}));
+  const t = await openSales({ rows: many, counts: { review: 12, rejected: 11 } });
+  const nos = () => t.rows().map((r) => t.cell(r, "ol-no").textContent);
+  const pg = () => t.$("po-body").all((n) => n.classList.contains("ol-pg"))[0];
+  const pbtn = (label: string) => t.$("po-body").all((n) => n.classList.contains("ol-pager"))[0].all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
+  const off = (b: N) => (b as unknown as { disabled: boolean }).disabled;
+  assert.equal(t.rows().length, 10);
+  assert.equal(pg().textContent, "Page 1");
+  assert.ok(off(pbtn("Previous")) && !off(pbtn("Next")));
+  assert.ok(!t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Show more").length, "no Show more");
+  pbtn("Next").fire("click"); await t.settle();
   assert.ok(t.calls.some((c) => /page=2/.test(c)));
+  assert.equal(pg().textContent, "Page 2");
+  assert.equal(nos()[0], "SMP11", "the page replaces the rows");
+  pbtn("Next").fire("click"); await t.settle();
+  assert.equal(t.rows().length, 3);
+  assert.ok(off(pbtn("Next")) && !off(pbtn("Previous")));
+  pbtn("Previous").fire("click"); await t.settle();
+  assert.equal(pg().textContent, "Page 2");
+  t.tiles()[0].fire("click"); await t.settle(); // a card: page 1 again
+  assert.ok(!t.$("po-body").all((n) => n.classList.contains("ol-pg")).length || pg().textContent === "Page 1");
+  assert.equal(t.tiles()[0].all((n) => n.classList.contains("n"))[0].textContent, "12", "the card counts are the server's, over all orders");
+  const few = await openSales({ rows: many.slice(0, 5) });
+  assert.equal(few.$("po-body").all((n) => n.classList.contains("ol-pager")).length, 0, "one page: no pager");
 });
 
 test("a long Member value wraps inside its column: the member's row is an ol-row whose c-cus cell gets the shared wrap from 900px up", async () => {

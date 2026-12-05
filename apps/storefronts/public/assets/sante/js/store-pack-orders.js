@@ -3,7 +3,7 @@
 /* ORDERS-PAGE-REWORK (ClickUp z8uq9mq7zw): one list of orders, no tabs. Columns: Order # | Member | Membership package | Payment | Total | Status | Action.
    Show details (the down arrow) holds the order's details, the payment proof, the Registration card (the detail's "registration" block, drawn by store-registrations.js)
    and "Help this member sign in" (only for a member who has never signed in). The status cards filter the table; there is no payment review queue. This page is the
-   store owner's: Action offers Approve / Reject (Under review), Book to courier (Ready to ship; greyed with the reason until the member is registered and the buyer gave a delivery address) and the Show details arrow (the Registration card lives there).
+   store owner's. ORDERS-LOCAL-FEEDBACK-5 (ClickUp z8uq9m92fv): Action is exactly two slots, centred: slot 1 is the order's current-stage icon (Review payment, Needs attention, Book to courier, Mark delivered; an empty placeholder when there is none) and slot 2 the Show details arrow. Review payment opens a pop-up with the payment details and Approve / Reject…; Needs attention opens a pop-up with what is missing (the Registration card and / or the buyer's contact for the missing address). The table shows 10 orders a page.
    Orders > Package Order (ClickUp z8uq9me9qw, PK10; design z8uq9me7x9 revision 4): the Subscriber reviews the bank-transfer
    proofs of Membership Package orders. Reads GET /sites/ and GET /sites/{id}/pack/orders/ (one read of everything, the three
    pipeline tiles filter it here), GET .../{order}/ for the detail, GET .../{order}/proofs/{proof}/ as a blob (the file
@@ -27,7 +27,7 @@
   function MR() { return window.NOMemberRecovery || null; } /* member-recovery.js loads after this file (ClickUp z8uq9mek5y) */
   function REG() { return window.NORegistrations || null; } /* registrations.js: the Registration card of the order detail (ORDERS-PAGE-REWORK, ClickUp z8uq9mq7zw) */
 
-  function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, price: {}, dlg: null, busy: false }; }
+  function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, price: {}, dlg: null, modal: null, page: 1, busy: false }; }
   S = fresh();
 
   function byId(id) { return document.getElementById(id); }
@@ -41,7 +41,8 @@
     [["viewBox", "0 0 24 24"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", w || "2"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"], ["aria-hidden", "true"], ["focusable", "false"]].forEach(function (a) { s.setAttribute(a[0], a[1]); });
     p.setAttribute("d", d); s.appendChild(p); return s;
   }
-  var ICON = { truck: "M2 6h11v10H2zM13 9h4l3 3v4h-7M7 16a2 2 0 1 0 .01 0M17 16a2 2 0 1 0 .01 0", check: "M12 3a9 9 0 1 0 .01 0M8 12.5l3 3 5-6", chev: "M6 9l6 6 6-6", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4", undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3", leaf: "M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14zM5 19 13 11" };
+  var PAGE = 10;
+  var ICON = { pay: "M3 6h18v12H3zM3 10h18M7 15h4", attn: "M12 3l10 18H2zM12 10v5M12 18h.01", deliver: "M3 11l9-8 9 8M5 10v10h14V10M9 15l2 2 4-4", truck: "M2 6h11v10H2zM13 9h4l3 3v4h-7M7 16a2 2 0 1 0 .01 0M17 16a2 2 0 1 0 .01 0", check: "M12 3a9 9 0 1 0 .01 0M8 12.5l3 3 5-6", chev: "M6 9l6 6 6-6", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4", undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3", leaf: "M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14zM5 19 13 11" };
 
   /* ---- formats: centavos to pesos, Manila time ---- */
   function peso(c) {
@@ -138,6 +139,7 @@
     if (wanted === null) { var m = /[?&]order=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(location.search || ""); wanted = m ? m[1] : ""; }
     var id = wanted; wanted = "";
     if (!id || !find(id)) return;
+    var at = shown().map(function (r) { return r.id; }).indexOf(id); if (at >= 0) S.page = Math.floor(at / PAGE) + 1;
     if (S.open[id]) reveal(id); else toggle(id).then(function () { reveal(id); });
   }
   /* Scroll the linked order into view and put focus on its Details button (the page re-renders while the order loads, so this runs last). */
@@ -356,24 +358,24 @@
   function ibOff(cls, label, d, why) {
     var b = ib(cls, label + ": " + why, d, function () {}); b.setAttribute("data-tip", why); b.disabled = true; b.setAttribute("aria-disabled", "true"); b.classList.add("is-off"); return b;
   }
-  /* The same two slots on every row: 1 Shipping (Book to courier, then Mark delivered), 2 Show details. An Under review (or rejected) row has Approve / Reject… in
-     place of slot 1, so the arrow keeps its place. Registration is done from Show details. */
+  /* Exactly two slots on every row (ORDERS-LOCAL-FEEDBACK-5): slot 1 is the order's current-stage icon, slot 2 the Show details arrow.
+     Under review (and a rejected payment the owner may still approve) = Review payment; Shipped = Mark delivered; Needs attention (not shipped) = Needs attention;
+     Ready to ship = Book to courier (greyed with the reason only if some other state keeps it from booking); Delivered, Returned and anything else = an empty placeholder. */
+  function stageIcon(o) {
+    var k = keyOf(o);
+    if (k === "review" || k === "rejected") return ib("pay", "Review payment", ICON.pay, function (b) { payDialog(o.id, b); });
+    if (k === "shipped") return ib("deliver", "Mark delivered", ICON.deliver, function (b) { var dd = S.details[o.id]; if (dd && dd.shipment) deliverDialog(o.id, b); else loadDetail(o.id).then(function () { deliverDialog(o.id, b); }); });
+    if (k === "delivered" || k === "returned") return null;
+    if (o.needs_attention === true) return ib("attn", "Needs attention", ICON.attn, function (b) { attnDialog(o.id, b); });
+    if (k === "ready") return o.can_book === false ? ibOff("truck", "Book to courier", ICON.truck, bookWhy(o) || "Not ready to book yet") : ib("truck", "Book to courier", ICON.truck, function (b) { shipDialog(o.id, "add", b); });
+    return null;
+  }
   function rowActions(o) {
-    var k = keyOf(o), on = !!S.open[o.id], paid = o.payment_status === "verified", box = [], s1;
-    if (k === "review" || k === "rejected") {
-      var rv = h("div", "ol-rv");
-      rv.appendChild(btn("Approve", "no-btn-primary", function () { decide(o.id, "approve"); }));
-      if (k === "review") rv.appendChild(btn("Reject…", "no-btn-ghost po-btn-danger", function (b) { rejectDialog(o.id, b); }));
-      box.push(rv);
-    } else {
-      if (k === "ready") s1 = o.can_book === false ? ibOff("truck", "Book to courier", ICON.truck, bookWhy(o) || "Not ready to book yet") : ib("truck", "Book to courier", ICON.truck, function (b) { shipDialog(o.id, "add", b); });
-      else if (k === "shipped") s1 = ib("check", "Mark delivered", ICON.check, function (b) { var dd = S.details[o.id]; if (dd && dd.shipment) deliverDialog(o.id, b); else loadDetail(o.id).then(function () { deliverDialog(o.id, b); }); });
-      else s1 = ibOff("truck", "Book to courier", ICON.truck, !paid ? "Payment not approved yet" : k === "delivered" ? "Already delivered" : k === "returned" ? "Returned to sender" : "Shipping is not available yet");
-      box.push(s1);
-    }
+    var on = !!S.open[o.id], s1 = stageIcon(o);
+    if (!s1) { s1 = h("span", "ol-ph"); s1.setAttribute("aria-hidden", "true"); }
     var d = ib("chev" + (on ? " is-open" : ""), on ? "Hide details" : "Show details", ICON.chev, function () { toggle(o.id); });
-    d.setAttribute("aria-expanded", on ? "true" : "false"); box.push(d);
-    return box;
+    d.setAttribute("aria-expanded", on ? "true" : "false");
+    return [s1, d];
   }
   function payCell(o) { var c = h("div", "c-pay ol-pay", payLabel(o)); if (payTitle(o)) c.setAttribute("title", payTitle(o)); return c; }
   function tableRow(o) {
@@ -417,10 +419,22 @@
     return [o.order_number, o.tracking_number, o.buyer_name].some(function (v) { return typeof v === "string" && v.toLowerCase().indexOf(n) >= 0; });
   }
   function shown() { return S.rows.filter(function (o) { return (!S.filter || inCard(o, S.filter)) && matches(o, S.q); }); }
+  function pages(n) { return Math.max(1, Math.ceil(n / PAGE)); }
+  /* 10 orders a page, paged here over the list the API sent (it sends the newest 200 in one read). The pager is the same markup as the member's Sales page. */
+  function pager(n) {
+    var total = pages(n); if (total < 2) return null;
+    var nav = h("nav", "ol-pager"), prev = btn("Previous", "no-btn-ghost", function () { goPage(S.page - 1); }), next = btn("Next", "no-btn-ghost", function () { goPage(S.page + 1); });
+    nav.setAttribute("aria-label", "Orders pages");
+    prev.disabled = S.page <= 1; next.disabled = S.page >= total;
+    var t = h("span", "ol-pg", "Page " + S.page + " of " + total); t.setAttribute("aria-live", "polite");
+    return add(nav, prev, t, next);
+  }
+  function goPage(p) { S.page = p; S.open = {}; render(); }
+  function resetPage() { S.page = 1; S.open = {}; }
   function tools() {
     var box = h("div", "ol-tools"), wrap = h("div", "ol-search"), lab = h("label", "sr-only", "Search orders"), inp = D.el("input", { id: "po-q", type: "search", placeholder: "Search order #, tracking #, or member name", autocomplete: "off" }), go = btn("Search", "no-btn-primary");
     lab.setAttribute("for", "po-q"); inp.value = S.draft;
-    function run() { S.draft = inp.value; S.q = inp.value.trim(); render(); var n = byId("po-q"); if (n && n.focus) n.focus(); }
+    function run() { S.draft = inp.value; S.q = inp.value.trim(); resetPage(); render(); var n = byId("po-q"); if (n && n.focus) n.focus(); }
     inp.addEventListener("input", function () { S.draft = inp.value; if (!inp.value && S.q) run(); });
     inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
     go.addEventListener("click", run);
@@ -437,18 +451,18 @@
       var b = h("button", "ol-tile " + st[2] + (S.filter === st[0] ? " active" : ""));
       b.setAttribute("type", "button"); b.setAttribute("aria-pressed", S.filter === st[0] ? "true" : "false");
       add(b, h("span", "n", ok ? String(c[st[0]]) : "—"), h("span", "l", st[1]), h("span", "h", st[3]));
-      b.addEventListener("click", function () { S.filter = S.filter === st[0] ? null : st[0]; render(); });
+      b.addEventListener("click", function () { S.filter = S.filter === st[0] ? null : st[0]; resetPage(); render(); });
       pipe.appendChild(b);
     });
     root.appendChild(pipe);
     root.appendChild(tools());
     if (S.filter) {
       var cl = h("div", "ol-clear"), cb = h("button", "", "× Clear status filter — showing all " + c.all + " orders"); cb.setAttribute("type", "button");
-      cb.addEventListener("click", function () { S.filter = null; render(); }); root.appendChild(add(cl, cb));
+      cb.addEventListener("click", function () { S.filter = null; resetPage(); render(); }); root.appendChild(add(cl, cb));
     }
     if (S.q) {
       var cl2 = h("div", "ol-clear"), cb2 = h("button", "", "× Clear search — showing all " + c.all + " orders"); cb2.setAttribute("type", "button");
-      cb2.addEventListener("click", function () { S.q = ""; S.draft = ""; render(); }); root.appendChild(add(cl2, cb2));
+      cb2.addEventListener("click", function () { S.q = ""; S.draft = ""; resetPage(); render(); }); root.appendChild(add(cl2, cb2));
     }
     if (S.listState === "loading") { root.appendChild(skel(3, 4)); return; }
     if (S.listState === "error") { root.appendChild(errBox("We could not load your orders", S.listMsg || "Check your connection, then try again.", load)); return; }
@@ -458,16 +472,19 @@
       root.appendChild(add(e, t, hh, h("p", "", S.listState === "empty" ? "Orders show here when someone buys the Membership Pack from your store." : "Clear the status filter or the search to see every order.")));
       return;
     }
+    if (S.page > pages(rows.length)) S.page = pages(rows.length);
     var tb = h("div", "ol-table"), th = h("div", "ol-th"), body = h("div", "ol-rows");
     tb.setAttribute("role", "table"); tb.setAttribute("aria-label", "Orders"); th.setAttribute("role", "row");
     [["Order #", ""], ["Member", ""], ["Item", ""], ["Payment", ""], ["Total", "r"], ["Status", ""], ["Action", "c"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
-    rows.forEach(function (o) { body.appendChild(tableRow(o)); });
+    rows.slice((S.page - 1) * PAGE, S.page * PAGE).forEach(function (o) { body.appendChild(tableRow(o)); });
     add(tb, th, body); root.appendChild(tb);
+    add(root, pager(rows.length));
   }
   function render() {
     var root = byId("po-body"); if (!root) return;
     clear(root); root.removeAttribute("aria-busy");
     listView(root);
+    if (S.modal) S.modal.paint(); /* a pop-up that is open follows the order as it reloads */
     if (S.scrollReg) {
       var rg = byId("pk-reg-" + S.scrollReg);
       if (rg) {
@@ -557,7 +574,7 @@
     dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "po-dh");
     function close(returnFocus) {
       if (closeDlg !== close) return;
-      closeDlg = null; document.removeEventListener("keydown", onKey); clear(slot); S.dlg = null; document.body.style.overflow = "";
+      closeDlg = null; document.removeEventListener("keydown", onKey); clear(slot); S.dlg = null; S.modal = null; document.body.style.overflow = "";
       if (returnFocus && opener && opener.focus) opener.focus();
     }
     function onKey(e) {
@@ -570,7 +587,7 @@
     }
     closeDlg = close; S.dlg = true;
     add(slot, add(overlay, dlg)); document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
-    return { dlg: dlg, close: close, title: function (text) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(t); } };
+    return { dlg: dlg, close: close, wide: function () { dlg.classList.add("po-wide"); return this; }, title: function (text) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(t); } };
   }
   function field(label, node, id, err) {
     var w = h("div", "po-field"), l = h("label", "", label); l.setAttribute("for", id); node.setAttribute("id", id);
@@ -669,6 +686,65 @@
       var f = dlg.querySelector("input") || dlg.querySelector("button"); if (f && f.focus) f.focus();
     }
     paint();
+  }
+
+  /* ---- the two stage pop-ups of the Action column (ORDERS-LOCAL-FEEDBACK-5, ClickUp z8uq9m92fv) ---- */
+  /* Review payment: the order's payment details and the proof (read through the same authenticated proof route as Show details), then Approve / Reject…, the same flows as before. */
+  function payDialog(id, opener) {
+    var sx = shell(opener).wide();
+    function paint() {
+      var o = find(id), d = S.details[id], dlg = sx.dlg; if (!o) { sx.close(false); return; }
+      sx.title("Review payment, order " + o.order_number);
+      var k = keyOf(o);
+      if (!d) { dlg.appendChild(skel(2, 3)); }
+      else if (d.error) { dlg.appendChild(errBox("We could not load this order", d.error, function () { loadDetail(id).then(function () { return loadProof(id); }); })); }
+      else {
+        var sub = proofOf(id), xen = isXen(d.method ? d : o);
+        var rows = [["Order", o.order_number], ["Buyer", d.buyer_name || o.buyer_name], ["Order total", peso(d.price_centavos)], ["Paid by", payLabel(xen ? d : o)]];
+        if (sub) rows.push(["Amount sent", peso(sub.amount_sent_centavos)], ["Reference number", sub.reference_number], ["Sent from", sub.sender_bank], ["Sender name", sub.sender_name], ["Sent on", when(sub.transferred_at)]);
+        add(dlg, facts(rows), xen ? paymentCard(d, o) : proofCard(id, d));
+        if (sub) add(dlg, add(card("Paid to"), facts([["Account", sub.account_provider_name + " · " + (sub.account_kind === "ewallet" ? "E-wallet" : "Bank")], ["Account name", sub.account_name], ["Account number", "ending " + sub.account_number_last4]])));
+      }
+      var acts = h("div", "po-actions"), approve = btn("Approve", "no-btn-primary", function () { decide(id, "approve"); });
+      acts.appendChild(btn("Close", "no-btn-ghost", function () { sx.close(true); }));
+      if (k === "review") acts.appendChild(btn("Reject…", "no-btn-ghost po-btn-danger", function () { rejectDialog(id, opener); }));
+      if (k === "review" || k === "rejected") acts.appendChild(approve);
+      dlg.appendChild(acts);
+    }
+    S.modal = { id: id, paint: paint }; paint(); var f0 = sx.dlg.querySelector("button"); if (f0 && f0.focus) f0.focus();
+    toggleFree(id);
+  }
+  /* The proof and the detail load without opening Show details (so the table keeps its one open order). */
+  function toggleFree(id) { return loadDetail(id).then(function () { return loadProof(id); }); }
+
+  /* Needs attention: what is missing. Registration pending = the Registration card Show details uses (REG().section, the same code); a missing delivery address = the buyer's contact. */
+  function attnDialog(id, opener) {
+    var sx = shell(opener).wide();
+    function paint() {
+      var o = find(id), d = S.details[id], dlg = sx.dlg; if (!o) { sx.close(false); return; }
+      sx.title("Needs attention, order " + o.order_number);
+      if (!d) { dlg.appendChild(skel(2, 3)); }
+      else if (d.error) { dlg.appendChild(errBox("We could not load this order", d.error, function () { loadDetail(id); })); }
+      else {
+        var any = false;
+        if (o.registration_pending === true) {
+          any = true;
+          var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render }) : null;
+          if (rg) { var rw = h("div", "pk-reg"); add(dlg, add(rw, rg)); }
+          else add(dlg, add(card("Registration", "This member is not registered in Santé yet."), h("p", "po-sub", "The registration form is not available for this order.")));
+        }
+        if (o.missing_address === true) {
+          any = true;
+          var rows = [["Name", d.buyer_name || o.buyer_name], ["Mobile", d.mobile_masked || o.mobile_masked || ""]], em = d.contact_email || d.buyer_email || o.contact_email || o.buyer_email;
+          if (typeof em === "string" && em) rows.push(["Email", em]);
+          add(dlg, add(card("Delivery address", "The buyer hasn't given a delivery address yet."), facts(rows)));
+        }
+        if (!any) add(dlg, h("p", "po-sub", "Nothing is missing for this order now."));
+      }
+      add(dlg, add(h("div", "po-actions"), btn("Close", "no-btn-ghost", function () { sx.close(true); })));
+    }
+    S.modal = { id: id, paint: paint }; paint(); var f0 = sx.dlg.querySelector("button"); if (f0 && f0.focus) f0.focus();
+    toggleFree(id);
   }
 
   /* Mark returned to sender: one way, so it asks first. The order is shipped and not delivered; nothing else changes (no refund, no stock, no registration). */

@@ -275,7 +275,7 @@ html:not([data-theme="dark"]) .sms-app .t-attn{--tc:#C9503D}
 .sms-app .ol-clear{margin:-8px 0 0}
 .sms-app .ol-clear button{min-height:44px;padding:0;border:0;background:none;color:var(--link);font:inherit;cursor:pointer}
 .sms-app .ol-table{border:1px solid var(--card-line);border-radius:10px;background:var(--card);box-shadow:var(--card-shadow)}
-.sms-app .ol-th,.sms-app .ol-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) 100px 140px 330px;gap:12px;align-items:center;padding:12px 20px}
+.sms-app .ol-th,.sms-app .ol-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) 100px 140px 130px;gap:12px;align-items:center;padding:12px 20px}
 .sms-app .ol-th{background:var(--banner);border-radius:9px 9px 0 0;color:var(--tile-ink);font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .ol-row{min-height:72px;color:var(--text)}
@@ -517,15 +517,30 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 
 /* ORDERS-LOCAL-FEEDBACK-2/3: the "Action" header is centred. From 900px up the two action slots are fixed (shipping, details; ORDERS-LOCAL-FEEDBACK-4 removed Register) so the arrows line up on every row;
    Approve / Reject… sit in place of slot 1. A disabled slot stays visible, greyed. Phone: the buttons wrap as before. */
-.sms-app .ol-th .c{text-align:center}
+.sms-app .ol-th .c{text-align:center;justify-self:center}
 .sms-app .ol-ib:disabled,.sms-app .ol-ib.is-off{opacity:.42;cursor:not-allowed;background:var(--ghost-bg);border-color:var(--ghost-line);color:var(--ghost-text)}
 .sms-app .ol-ib:disabled:hover{background:var(--ghost-bg)}
-.sms-app .ol-rv{display:flex;gap:8px;align-items:center}
 @media (min-width:900px){
-  .sms-app .ol-act{display:grid;grid-template-columns:auto 44px;gap:8px;justify-content:end}
-  .sms-app .ol-act .ol-rv{justify-self:end}
+  .sms-app .ol-act{display:grid;grid-template-columns:44px 44px;gap:8px;justify-content:center}
   .sms-app .so-srow .ol-act{display:flex;justify-content:flex-end}
 }
+/* ORDERS-LOCAL-FEEDBACK-5: the Action column is centred and holds exactly two slots, the current-stage icon then Show details. An empty slot-1 placeholder keeps the arrows in one column (hidden on the phone cards). */
+.sms-app .ol-ph{display:inline-block;width:44px;height:44px}
+@media (max-width:899.98px){.sms-app .ol-ph{display:none}}
+.sms-app .ol-ib.pay{background:var(--primary);border-color:var(--primary);color:#fff}
+.sms-app .ol-ib.pay:hover{background:var(--primary-hover)}
+.sms-app .ol-ib.attn{background:var(--bl-chip-warn-bg);border-color:var(--bl-chip-warn);color:var(--bl-chip-warn)}
+.sms-app .ol-ib.deliver{background:var(--chip-ok-bg);border-color:var(--chip-ok);color:var(--chip-ok)}
+.sms-app .ol-ib.attn:hover,.sms-app .ol-ib.deliver:hover{filter:brightness(.96)}
+/* The stage pop-ups (Review payment, Needs attention) are wider than the reject dialog and carry cards. */
+.sms-app .po-dialog.po-wide{width:min(640px,100%)}
+.sms-app .po-dialog .po-card{margin-top:14px}
+.sms-app .po-dialog .po-facts{margin-top:4px}
+/* The pager under the table: the same on the owner's Orders and the member's Sales. */
+.sms-app .ol-pager{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:16px}
+.sms-app .ol-pager .no-btn{min-height:44px;min-width:110px}
+.sms-app .ol-pager .no-btn:disabled{opacity:.42;cursor:not-allowed}
+.sms-app .ol-pager .ol-pg{min-width:96px;text-align:center;font-weight:700;color:var(--text-2)}
 /* Show details: the tint goes on the details panel only (the existing Santé --banner), which sits right under its row with a --link edge so it reads as that row's. */
 .sms-app .ol-rows .mc-rowwrap.is-open .mc-detail{margin:0 16px 16px;padding:16px;background:var(--banner);border:1px solid var(--banner-line);border-left:3px solid var(--link);border-radius:10px}
 @media (max-width:559.98px){

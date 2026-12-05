@@ -61,12 +61,12 @@
     return p.length ? "?" + p.join("&") : "";
   }
   function load(page) {
-    var mine = ++token; S.busy = true; if (page === 1) { S.state = "loading"; } render();
+    var mine = ++token; S.busy = true; S.open = {}; if (page === 1) { S.state = "loading"; } render();
     return D.call("GET", "/sales/" + query(page), null).then(function (r) {
       if (mine !== token || r.status === 401) return;
       S.busy = false;
       if (!r.ok || !r.data || !Array.isArray(r.data.rows)) { S.state = "error"; render(); return; }
-      S.rows = page === 1 ? r.data.rows : S.rows.concat(r.data.rows);
+      S.rows = r.data.rows; /* one page of 10 at a time: the server pages (page, has_more) */
       S.counts = r.data.counts && typeof r.data.counts === "object" ? r.data.counts : {};
       S.shipping = r.data.shipping_enabled === true; S.page = page; S.more = r.data.has_more === true; S.state = "ok";
       render();
@@ -81,6 +81,16 @@
       S.details[id] = r.ok && r.data && r.data.member ? r.data : { error: true };
       render();
     });
+  }
+
+  /* The same pager as the owner's Orders (10 a page). The server sends has_more, not a total, so it reads "Page X". */
+  function pager() {
+    if (S.page < 2 && !S.more) return null;
+    var nav = h("nav", "ol-pager"), prev = btn("Previous", "no-btn-ghost", function () { if (!S.busy) load(S.page - 1); }), next = btn("Next", "no-btn-ghost", function () { if (!S.busy) load(S.page + 1); });
+    nav.setAttribute("aria-label", "Orders pages");
+    prev.disabled = S.busy || S.page <= 1; next.disabled = S.busy || !S.more;
+    var t = h("span", "ol-pg", "Page " + S.page); t.setAttribute("aria-live", "polite");
+    return add(nav, prev, t, next);
   }
 
   /* ---- render ---- */
@@ -123,7 +133,7 @@
   function hero(ok) {
     var sec = h("section", "ol-hero so-hero"), l = h("div", "ol-hero-l"), av = h("div", "ol-av", "S"), box = h("div");
     sec.setAttribute("aria-label", "Orders summary"); av.setAttribute("aria-hidden", "true");
-    add(box, h("span", "ol-eyebrow", "Your sales · Santé"), h("p", "ol-title", "Orders"), h("p", "ol-subtitle", "The Membership Packs you sold · " + (ok ? S.rows.length + (S.more ? "+" : "") : 0) + " shown"));
+    add(box, h("span", "ol-eyebrow", "Your sales · Santé"), h("p", "ol-title", "Orders"), h("p", "ol-subtitle", "The Membership Packs you sold · " + (ok ? S.rows.length : 0) + " shown"));
     return add(sec, add(l, av, box));
   }
   function tools() {
@@ -176,7 +186,7 @@
     [["Order #", ""], ["Member", ""], ["Item", ""], ["Total", "r"], ["Status", ""], ["Show details", "r"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
     S.rows.forEach(function (o) { body.appendChild(row(o)); });
     add(tb, th, body); root.appendChild(tb);
-    if (S.more) root.appendChild(add(h("div", "po-actions so-more"), btn(S.busy ? "Loading…" : "Show more", "no-btn-ghost", function () { if (!S.busy) load(S.page + 1); })));
+    add(root, pager());
   }
 
   S = fresh(); load(1);

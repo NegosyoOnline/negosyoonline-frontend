@@ -735,7 +735,7 @@
         }
         if (o.missing_address === true) {
           any = true;
-          var rows = [["Name", d.buyer_name || o.buyer_name], ["Mobile", d.mobile_masked || o.mobile_masked || ""]], em = d.contact_email || d.buyer_email || o.contact_email || o.buyer_email;
+          var rows = [["Name", d.buyer_name || o.buyer_name], ["Mobile", d.contact_mobile || d.mobile_masked || o.mobile_masked || ""]], em = d.contact_email || d.buyer_email || o.contact_email || o.buyer_email;
           if (typeof em === "string" && em) rows.push(["Email", em]);
           add(dlg, add(card("Delivery address", "The buyer hasn't given a delivery address yet."), facts(rows)));
         }

@@ -253,11 +253,12 @@ test("Needs attention with a registration pending mounts the Registration card f
 });
 
 test("Needs attention with a missing address shows the buyer's contact and the note; no address-edit control", async () => {
-  const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: false, missing_address: true, can_book: false })], detail: { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567", contact_email: "ana@example.test" } });
+  const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: false, missing_address: true, can_book: false })], detail: { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567", contact_mobile: "+639175550705", contact_email: "ana@example.test" } });
   slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
   const txt = dlgText(t);
-  for (const w of ["The buyer hasn't given a delivery address yet.", "Buyer SMP1", "0917***4567", "ana@example.test"]) assert.ok(txt.includes(w), w);
+  for (const w of ["The buyer hasn't given a delivery address yet.", "Buyer SMP1", "+639175550705", "ana@example.test"]) assert.ok(txt.includes(w), w);
   assert.doesNotMatch(txt, /Registration/);
+  assert.ok(!txt.includes("0917***4567"), "the full mobile, not the masked one");
   assert.deepEqual(dlgBtns(t).map((b) => b.textContent), ["Close"], "no edit control: the API has no owner address endpoint");
 });
 

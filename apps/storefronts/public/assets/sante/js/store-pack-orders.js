@@ -3,7 +3,7 @@
 /* ORDERS-PAGE-REWORK (ClickUp z8uq9mq7zw): one list of orders, no tabs. Columns: Order # | Member | Membership package | Payment | Total | Status | Action.
    Show details (the down arrow) holds the order's details, the payment proof, the Registration card (the detail's "registration" block, drawn by store-registrations.js)
    and "Help this member sign in" (only for a member who has never signed in). The status cards filter the table; there is no payment review queue. This page is the
-   store owner's: Action offers Approve / Reject (Under review), Book to courier (Ready to ship) and Register (opens Show details at the Registration card).
+   store owner's: Action offers Approve / Reject (Under review), Book to courier (Ready to ship; greyed with the reason until the member is registered and the buyer gave a delivery address) and the Show details arrow (the Registration card lives there).
    Orders > Package Order (ClickUp z8uq9me9qw, PK10; design z8uq9me7x9 revision 4): the Subscriber reviews the bank-transfer
    proofs of Membership Package orders. Reads GET /sites/ and GET /sites/{id}/pack/orders/ (one read of everything, the three
    pipeline tiles filter it here), GET .../{order}/ for the detail, GET .../{order}/proofs/{proof}/ as a blob (the file
@@ -14,8 +14,8 @@
    .../delivery/. The dash never decides the rules: every button comes from shipping_enabled and shipment_status. */
 (function () {
   var D = window.NOOwner;
-  var STAGES3 = [["review", "Under review", "t-review", "Action needed"], ["needs_attention", "Needs attention", "t-attn", "Registration pending"], ["verified", "Verified", "t-done", "Payment approved"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
-  var STAGES5 = [["review", "Under review", "t-review", "Action needed"], ["needs_attention", "Needs attention", "t-attn", "Registration pending"], ["ready", "Ready to ship", "t-ready", "Add the tracking number"], ["shipped", "Shipped", "t-ship", "In transit"], ["delivered", "Delivered", "t-done", "Final"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
+  var STAGES3 = [["review", "Under review", "t-review", "Action needed"], ["needs_attention", "Needs attention", "t-attn", "Registration or address"], ["verified", "Verified", "t-done", "Payment approved"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
+  var STAGES5 = [["review", "Under review", "t-review", "Action needed"], ["needs_attention", "Needs attention", "t-attn", "Registration or address"], ["ready", "Ready to ship", "t-ready", "Add the tracking number"], ["shipped", "Shipped", "t-ship", "In transit"], ["delivered", "Delivered", "t-done", "Final"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
   var MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var COURIERS = [["lbc", "LBC"], ["jnt", "J&T Express"], ["flash", "Flash Express"], ["ninjavan", "Ninja Van"], ["2go", "2GO"], ["grab", "Grab"], ["lalamove", "Lalamove"], ["other", "Other"]];
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -41,7 +41,7 @@
     [["viewBox", "0 0 24 24"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", w || "2"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"], ["aria-hidden", "true"], ["focusable", "false"]].forEach(function (a) { s.setAttribute(a[0], a[1]); });
     p.setAttribute("d", d); s.appendChild(p); return s;
   }
-  var ICON = { truck: "M2 6h11v10H2zM13 9h4l3 3v4h-7M7 16a2 2 0 1 0 .01 0M17 16a2 2 0 1 0 .01 0", check: "M12 3a9 9 0 1 0 .01 0M8 12.5l3 3 5-6", chev: "M6 9l6 6 6-6", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4", userplus: "M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 .01 0M19 8v6M16 11h6", undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3", leaf: "M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14zM5 19 13 11" };
+  var ICON = { truck: "M2 6h11v10H2zM13 9h4l3 3v4h-7M7 16a2 2 0 1 0 .01 0M17 16a2 2 0 1 0 .01 0", check: "M12 3a9 9 0 1 0 .01 0M8 12.5l3 3 5-6", chev: "M6 9l6 6 6-6", doc: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4", undo: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3", leaf: "M5 19c0-8 5-13.5 14-14-.5 9-6 14-14 14zM5 19 13 11" };
 
   /* ---- formats: centavos to pesos, Manila time ---- */
   function peso(c) {
@@ -92,7 +92,7 @@
   function chipsOf(o) {
     var k = keyOf(o);
     return k === "review" ? h("span", "chip chip-warn", "Under review") : k === "rejected" ? h("span", "chip chip-danger", "Rejected") : k === "returned" ? h("span", "chip chip-danger", "Returned") : k === "verified" ? h("span", "chip chip-ok", "Verified")
-      : k === "ready" ? h("span", "chip chip-info", "Ready to ship") : k === "shipped" ? h("span", "chip chip-teal", "Shipped") : k === "delivered" ? h("span", "chip chip-ok", "Delivered") : null;
+      : k === "ready" ? (o.can_book === false ? h("span", "chip chip-ok", "Verified") : h("span", "chip chip-info", "Ready to ship")) : k === "shipped" ? h("span", "chip chip-teal", "Shipped") : k === "delivered" ? h("span", "chip chip-ok", "Delivered") : null;
   }
 
   /* ---- load ---- */
@@ -206,12 +206,13 @@
   }
 
   /* ---- render ---- */
-  /* Which cards an order is in. Cards are filters, not a partition: Needs attention (the member's Santé registration is still pending) can overlap Ready to ship, Shipped and Delivered,
+  /* Which cards an order is in. Cards are filters, not a partition: Needs attention (the member's Santé registration is still pending, or the unshipped order has no delivery address) can overlap Ready to ship, Shipped and Delivered,
      because shipping and registration are two separate jobs; Rejected / RTS holds rejected payments and orders returned to sender. The counts and the table use this one rule. */
   function inCard(o, k) {
     if (k === "needs_attention") return o.needs_attention === true;
     if (k === "rejected_rts") return o.payment_status === "rejected" || o.shipment_status === "returned";
     if (k === "review") return keyOf(o) === "review";
+    if (k === "ready") return keyOf(o) === "ready" && o.can_book !== false; /* Ready to ship: registered and with a delivery address; the rest wait under Needs attention */
     return keyOf(o) === k;
   }
   function counts() { var c = { all: S.rows.length }; stages().forEach(function (st) { c[st[0]] = S.rows.filter(function (o) { return inCard(o, st[0]); }).length; }); return c; }
@@ -344,34 +345,31 @@
     b.appendChild(icon(d)); b.addEventListener("click", function () { fn(b); }); return b;
   }
   function placedLong(iso) { var p = parts(iso); return p ? p.month.replace(/\.$/, "") + " " + p.day + ", " + p.year + " · " + p.hour + ":" + p.minute + " " + p.dayPeriod : ""; }
-  /* Does this order still wait for its registration? The list says so (needs_attention: a verified order whose member's registration is still pending). */
-  function needsRegister(o) { return o.needs_attention === true; }
-  /* Register: open Show details and scroll to the Registration card (once the detail has loaded). */
-  function registerNow(id) {
-    S.scrollReg = id;
-    if (S.open[id]) { render(); return; }
-    toggle(id);
+  /* Why Book to courier is off for a verified, unshipped order (the list says: registration_pending, missing_address); "" when it can be booked. */
+  function bookWhy(o) {
+    var why = [];
+    if (o.registration_pending === true) why.push("Register the member first");
+    if (o.missing_address === true) why.push(why.length ? "no delivery address yet" : "No delivery address yet");
+    return why.join("; ");
   }
   /* A disabled slot stays visible and greyed, with the reason as its tooltip and in its aria-label. */
   function ibOff(cls, label, d, why) {
     var b = ib(cls, label + ": " + why, d, function () {}); b.setAttribute("data-tip", why); b.disabled = true; b.setAttribute("aria-disabled", "true"); b.classList.add("is-off"); return b;
   }
-  /* The same three slots on every row: 1 Shipping (Book to courier, then Mark delivered), 2 Register member, 3 Show details. An Under review (or rejected) row has Approve / Reject… in
-     place of slots 1-2, so the arrow keeps its place. */
+  /* The same two slots on every row: 1 Shipping (Book to courier, then Mark delivered), 2 Show details. An Under review (or rejected) row has Approve / Reject… in
+     place of slot 1, so the arrow keeps its place. Registration is done from Show details. */
   function rowActions(o) {
-    var k = keyOf(o), on = !!S.open[o.id], paid = o.payment_status === "verified", box = [], s1, s2;
+    var k = keyOf(o), on = !!S.open[o.id], paid = o.payment_status === "verified", box = [], s1;
     if (k === "review" || k === "rejected") {
       var rv = h("div", "ol-rv");
       rv.appendChild(btn("Approve", "no-btn-primary", function () { decide(o.id, "approve"); }));
       if (k === "review") rv.appendChild(btn("Reject…", "no-btn-ghost po-btn-danger", function (b) { rejectDialog(o.id, b); }));
       box.push(rv);
     } else {
-      if (k === "ready") s1 = ib("truck", "Book to courier", ICON.truck, function (b) { shipDialog(o.id, "add", b); });
+      if (k === "ready") s1 = o.can_book === false ? ibOff("truck", "Book to courier", ICON.truck, bookWhy(o) || "Not ready to book yet") : ib("truck", "Book to courier", ICON.truck, function (b) { shipDialog(o.id, "add", b); });
       else if (k === "shipped") s1 = ib("check", "Mark delivered", ICON.check, function (b) { var dd = S.details[o.id]; if (dd && dd.shipment) deliverDialog(o.id, b); else loadDetail(o.id).then(function () { deliverDialog(o.id, b); }); });
       else s1 = ibOff("truck", "Book to courier", ICON.truck, !paid ? "Payment not approved yet" : k === "delivered" ? "Already delivered" : k === "returned" ? "Returned to sender" : "Shipping is not available yet");
-      s2 = needsRegister(o) ? ib("reg", "Register member", ICON.userplus, function () { registerNow(o.id); })
-        : ibOff("reg", "Register member", ICON.userplus, !paid ? "Payment not approved yet" : "Already registered, or no registration needed");
-      box.push(s1, s2);
+      box.push(s1);
     }
     var d = ib("chev" + (on ? " is-open" : ""), on ? "Hide details" : "Show details", ICON.chev, function () { toggle(o.id); });
     d.setAttribute("aria-expanded", on ? "true" : "false"); box.push(d);

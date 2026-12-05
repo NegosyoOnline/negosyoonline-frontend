@@ -515,15 +515,15 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
   .sms-app .so-srow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"ord tot" "cus cus" "pkg pkg" "sta sta" "act act"}
 }
 
-/* ORDERS-LOCAL-FEEDBACK-2/3: the "Action" header is centred. From 900px up the three action slots are fixed (shipping, register, details) so the column lines up on every row;
-   Approve / Reject… sit in place of slots 1-2. A disabled slot stays visible, greyed. Phone: the buttons wrap as before. */
+/* ORDERS-LOCAL-FEEDBACK-2/3: the "Action" header is centred. From 900px up the two action slots are fixed (shipping, details; ORDERS-LOCAL-FEEDBACK-4 removed Register) so the arrows line up on every row;
+   Approve / Reject… sit in place of slot 1. A disabled slot stays visible, greyed. Phone: the buttons wrap as before. */
 .sms-app .ol-th .c{text-align:center}
 .sms-app .ol-ib:disabled,.sms-app .ol-ib.is-off{opacity:.42;cursor:not-allowed;background:var(--ghost-bg);border-color:var(--ghost-line);color:var(--ghost-text)}
 .sms-app .ol-ib:disabled:hover{background:var(--ghost-bg)}
 .sms-app .ol-rv{display:flex;gap:8px;align-items:center}
 @media (min-width:900px){
-  .sms-app .ol-act{display:grid;grid-template-columns:repeat(3,44px);gap:8px;justify-content:center}
-  .sms-app .ol-act .ol-rv{grid-column:1/3;justify-self:end}
+  .sms-app .ol-act{display:grid;grid-template-columns:auto 44px;gap:8px;justify-content:end}
+  .sms-app .ol-act .ol-rv{justify-self:end}
   .sms-app .so-srow .ol-act{display:flex;justify-content:flex-end}
 }
 /* Show details: the tint goes on the details panel only (the existing Santé --banner), which sits right under its row with a --link edge so it reads as that row's. */

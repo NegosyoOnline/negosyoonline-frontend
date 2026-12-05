@@ -156,8 +156,8 @@ test("Mark returned to sender lives in the Shipment card of Show details (shippe
   assert.ok(t.calls.some((c) => /^POST .*pack\/orders\/o1\/return\/ \{"state_version":3\}$/.test(c)), t.calls.join("\n"));
 });
 
-test("the same three slots on every row (Shipping, Register, Show details); a disabled one stays, greyed, with the reason", async () => {
-  const ship = { shipping_enabled: true };
+test("the same two slots on every row (Shipping, Show details); a disabled one stays, greyed, with the reason", async () => {
+  const ship = { shipping_enabled: true, can_book: true };
   const rows = [
     order("a", "SMP1", { ...ship, shipment_status: "not_shipped", needs_attention: true }),
     order("b", "SMP2", { ...ship, shipment_status: "shipped" }),
@@ -167,17 +167,38 @@ test("the same three slots on every row (Shipping, Register, Show details); a di
   ];
   const t = await openPage({ orders: rows });
   const slots = (i: number) => t.btns(t.cell(t.rows()[i], "ol-act")).filter((b) => !/^(Approve|Reject)/.test(b.textContent)).map((b) => ({ l: b.getAttribute("aria-label"), off: b.getAttribute("aria-disabled") === "true" && (b as unknown as { disabled: boolean }).disabled === true, tip: b.getAttribute("data-tip") }));
-  assert.deepEqual(slots(0), [{ l: "Book to courier", off: false, tip: "Book to courier" }, { l: "Register member", off: false, tip: "Register member" }, { l: "Show details", off: false, tip: "Show details" }]);
-  assert.deepEqual(slots(1).map((s) => [s.l, s.off]), [["Mark delivered", false], ["Register member: Already registered, or no registration needed", true], ["Show details", false]]);
-  assert.deepEqual(slots(2).map((s) => [s.tip, s.off]), [["Already delivered", true], ["Already registered, or no registration needed", true], ["Show details", false]]);
+  assert.deepEqual(slots(0), [{ l: "Book to courier", off: false, tip: "Book to courier" }, { l: "Show details", off: false, tip: "Show details" }]);
+  assert.deepEqual(slots(1).map((s) => [s.l, s.off]), [["Mark delivered", false], ["Show details", false]]);
+  assert.deepEqual(slots(2).map((s) => [s.tip, s.off]), [["Already delivered", true], ["Show details", false]]);
   assert.equal(slots(3)[0].tip, "Returned to sender");
-  // Under review: Approve / Reject… in place of slots 1-2, the arrow keeps slot 3
+  // Under review: Approve / Reject… in place of slot 1, the arrow keeps slot 2
   const cellKids = t.cell(t.rows()[4], "ol-act").all((n) => n.tagName === "BUTTON").map((b) => b.textContent || b.getAttribute("aria-label"));
   assert.deepEqual(cellKids, ["Approve", "Reject…", "Show details"]);
   const kids = t.cell(t.rows()[4], "ol-act") as unknown as { children?: N[]; childNodes?: N[] };
   const direct = (kids.children ?? kids.childNodes ?? []) as N[];
   assert.equal(direct.length, 2, "one Approve/Reject group, then the arrow");
   assert.ok(direct[0].classList.contains("ol-rv"));
+});
+
+test("Book to courier is greyed with the reason when the member is not registered or the address is missing", async () => {
+  const base = { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, can_book: false };
+  const t = await openPage({ orders: [
+    order("a", "SMP1", { ...base, registration_pending: true, missing_address: false }),
+    order("b", "SMP2", { ...base, registration_pending: false, missing_address: true }),
+    order("c", "SMP3", { ...base, registration_pending: true, missing_address: true }),
+    order("d", "SMP4", { ...base, needs_attention: false, can_book: true, registration_pending: false, missing_address: false }),
+  ] });
+  const truck = (i: number) => t.btns(t.cell(t.rows()[i], "ol-act")).filter((b) => /^Book to courier/.test(b.getAttribute("aria-label") ?? ""))[0];
+  const off = (b: N) => b.getAttribute("aria-disabled") === "true" && (b as unknown as { disabled: boolean }).disabled === true;
+  assert.deepEqual([0, 1, 2].map((i) => [off(truck(i)), truck(i).getAttribute("data-tip")]), [
+    [true, "Register the member first"], [true, "No delivery address yet"], [true, "Register the member first; no delivery address yet"]]);
+  assert.equal(off(truck(3)), false);
+  assert.equal(truck(3).getAttribute("data-tip"), "Book to courier");
+  truck(0).fire("click"); await t.settle();
+  assert.equal(t.$("po-dlg-slot").all((n) => n.tagName === "BUTTON").length, 0, "a greyed truck opens nothing");
+  // the cards: Ready to ship counts only the bookable one, Needs attention the three held back
+  const cards = t.$("po-body").textContent;
+  assert.match(cards, /Needs attention\s*3|3\s*Needs attention/);
 });
 
 test("Show details opens one order at a time; the open order's wrapper is marked", async () => {
@@ -202,32 +223,23 @@ test("there is no Payment review queue; an Under review order is a row of the ta
   assert.deepEqual(labelsOf(t, 0), ["Approve", "Reject…", "Show details"]);
 });
 
-test("owner Action: Approve, Reject, and icon-only Book to courier and Register member, and Register opens Show details at the Registration card", async () => {
+test("owner Action: Approve, Reject, and an icon-only Book to courier; there is no Register member icon, and the Registration card is in Show details", async () => {
   const registration = { id: "m1", name: "Ana Santos", status: "ready_to_register", order_number: "SMP3", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" } };
   const t = await openPage({
-    orders: [order("a", "SMP1", { payment_status: "pending_review" }), order("b", "SMP2", { payment_status: "rejected" }), order("c", "SMP3", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true })],
+    orders: [order("a", "SMP1", { payment_status: "pending_review" }), order("b", "SMP2", { payment_status: "rejected" }), order("c", "SMP3", { shipping_enabled: true, shipment_status: "not_shipped", can_book: true })],
     detail: { registration },
   });
   assert.deepEqual(labelsOf(t, 0), ["Approve", "Reject…", "Show details"]);
   assert.deepEqual(labelsOf(t, 1), ["Approve", "Show details"]);
-  assert.deepEqual(labelsOf(t, 2), ["Book to courier", "Register member", "Show details"]);
-  for (const l of ["Book to courier", "Register member"]) {
-    const ib = t.btns(t.cell(t.rows()[2], "ol-act")).filter((b) => b.getAttribute("aria-label") === l)[0];
-    assert.equal(ib.textContent, "", `${l} is icon-only`);
-    assert.equal(ib.getAttribute("data-tip"), l);
-  }
+  assert.deepEqual(labelsOf(t, 2), ["Book to courier", "Show details"]);
+  for (const i of [0, 1, 2]) assert.ok(!t.btns(t.cell(t.rows()[i], "ol-act")).some((b) => /Register member/.test(b.getAttribute("aria-label") ?? "")), "no Register member icon");
+  const ib = t.btns(t.cell(t.rows()[2], "ol-act")).filter((b) => b.getAttribute("aria-label") === "Book to courier")[0];
+  assert.equal(ib.textContent, "", "Book to courier is icon-only");
+  assert.equal(ib.getAttribute("data-tip"), "Book to courier");
   t.btns(t.cell(t.rows()[0], "ol-act")).filter((b) => b.textContent === "Approve")[0].fire("click"); await t.settle();
   assert.ok(t.calls.some((c) => /^POST .*pack\/orders\/a\/approve\//.test(c)), "Approve reuses the existing route");
-  t.btns(t.cell(t.rows()[2], "ol-act")).filter((b) => b.getAttribute("aria-label") === "Register member")[0].fire("click"); await t.settle();
-  const scrolled = (t.doc as unknown as { scrolled?: { id: string }[] }).scrolled ?? [];
-  assert.ok(scrolled.some((x) => x.id === "pk-reg-c"), "scrolled to the Registration card");
+  t.btns(t.cell(t.rows()[2], "ol-act")).filter((b) => b.getAttribute("aria-label") === "Show details")[0].fire("click"); await t.settle();
   assert.match(t.rows()[2].parentNode!.textContent, /Registration/);
-});
-
-test("Register is not offered once registered, or to an order whose payment is not verified", async () => {
-  const t = await openPage({ orders: [order("a", "SMP1", { payment_status: "pending_review" }), order("c", "SMP3")] });
-  assert.ok(!labelsOf(t, 0).includes("Register member"));
-  assert.ok(!labelsOf(t, 1).includes("Register member"));
 });
 
 test("Show details carries the Registration card: Start posts the row's state_version, then the order is read again", async () => {

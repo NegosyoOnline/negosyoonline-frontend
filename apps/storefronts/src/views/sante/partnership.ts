@@ -271,7 +271,6 @@ export function partnershipFrame(f: Frame, o: { page: string; active: MenuKey; l
     ${partnershipMenu(f, o.active, o.linked)}
     <div class="phq-body">${o.body}</div>
   </div>
-  <div class="phq-toast" id="phq-toast" role="status" aria-live="polite"><span id="phq-toast-msg"></span></div>
 </div>`;
 }
 

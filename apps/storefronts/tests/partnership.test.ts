@@ -180,7 +180,7 @@ test("canSmsMarketing reads only capabilities.sms_marketing === true", () => {
 
 test("Settings is a shell with the referral username and link, and no token, password or chatbot fields", async () => {
   const h = LABELLED(HUB);
-  const settings = h.slice(h.indexOf('id="phq-sec-settings"'), h.indexOf('<div class="phq-toast"'));
+  const settings = h.slice(h.indexOf('id="phq-sec-settings"')); /* the last section of the frame (the toast pill that ended it is gone) */
   assert.match(settings, /Referral username/);
   assert.match(settings, />juan</);
   assert.match(settings, /Referral link/);

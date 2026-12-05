@@ -359,9 +359,10 @@ export function memberDocument(
 <link rel="stylesheet" href="${asset("css/pack-focus.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-bar.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-home.css")}">
+${signedIn ? html`<link rel="stylesheet" href="${asset("css/sante-toast.css")}">` : ""}
 ${(args.styles ?? []).map((s) => html`<link rel="stylesheet" href="${asset(s)}">`)}
 ${signedIn ? chatWidgetCss() : ""}
-${signedIn ? html`<script src="${asset("js/pack-member-bar.js")}"></script>` : ""}
+${signedIn ? html`<script src="${asset("js/pack-member-bar.js")}"></script><script src="${asset("js/sante-toast.js")}"></script>` : ""}
 </head>
 <body${signedIn ? html` class="mem"` : ""}>
 <div class="e4${signedIn ? " e4-bn" : ""}${signedIn && args.current === "home" ? " e4-home" : ""}"${v.accent_color ? html` style="--accent:${v.accent_color}"` : ""}>

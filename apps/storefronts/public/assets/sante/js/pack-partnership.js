@@ -76,16 +76,8 @@
     });
   });
 
-  /* copy + toast */
-  var toast = document.getElementById("phq-toast");
-  var timer;
-  function say(msg) {
-    if (!toast) return;
-    document.getElementById("phq-toast-msg").textContent = msg;
-    toast.classList.add("show");
-    clearTimeout(timer);
-    timer = setTimeout(function () { toast.classList.remove("show"); }, 2400);
-  }
+  /* copy + toast: the shared Santé toast (js/sante-toast.js) */
+  function say(msg) { if (window.NOToast) window.NOToast(msg); }
   function copy(text, msg) {
     function fallback() {
       var ta = document.createElement("textarea");

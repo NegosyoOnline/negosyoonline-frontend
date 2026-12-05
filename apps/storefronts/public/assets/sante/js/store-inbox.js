@@ -1754,6 +1754,19 @@
     return b;
   }
 
+  /* Composer at the bottom of the visible screen (ClickUp z8uq9mq8a4): the card is sized to the viewport in the stylesheet; when a conversation opens below the fold
+     (the rank card above pushes the card down) the page moves just far enough for the card's bottom, with the reply box and the offline note, to be on screen.
+     On a phone the bottom bar (.mbn) is kept clear. The page only ever moves down by what is missing. */
+  function revealComposer() {
+    var run = function () {
+      var root = byId("ib-root"); if (!root || !root.getBoundingClientRect || typeof window.scrollBy !== "function") return;
+      var bar = document.querySelector ? document.querySelector(".mbn") : null, vv = window.visualViewport;
+      var viewH = (vv && vv.height) || window.innerHeight || 0, barH = bar && bar.getBoundingClientRect ? bar.getBoundingClientRect().height : 0;
+      var room = viewH - barH - 8, r = root.getBoundingClientRect();
+      if (viewH && r.bottom > room) window.scrollBy(0, Math.min(r.bottom - room, Math.max(0, r.top)));
+    };
+    if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(run); else run();
+  }
   /* keepView: a background read. Gives back the text of the reply box (it lives in S.drafts), the focus and the scroll. */
   function drawThread(focusBox, keepView) {
     var p = byId("ib-threadpane"); if (!p || !S || !S.sel) return;
@@ -1809,6 +1822,7 @@
     var smsInfo = channel === "sms" && SMS ? smsInfoOf(t) : null;
     p.appendChild(replyBox(name, !closed && !(smsInfo && smsInfo.off), focusBox, windowClosed(channel, t), channel === "messenger" ? windowNotice(t, now) : "", smsInfo, channel));
     if (keep && !keep.bottom) msgs.scrollTop = keep.top; else msgs.scrollTop = msgs.scrollHeight;
+    if (!keepView) revealComposer();
     if (keep) {
       var back = null;
       if (keep.ta) { back = byId("ib-rb"); if (back && back.disabled) back = null; }

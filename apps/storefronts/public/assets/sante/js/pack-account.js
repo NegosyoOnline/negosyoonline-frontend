@@ -378,15 +378,53 @@
     c.fillStyle = "#fff"; c.fillRect(0, 0, OUT, OUT);
     c.drawImage(img, ox * k, oy * k, img.width * scale * k, img.height * scale * k);
     out.toBlob(function (blob) {
-      var target = document.getElementById("ac-photo-image");
-      try {
-        if (!blob) throw new Error("no blob");
-        var dt = new DataTransfer();
-        dt.items.add(new File([blob], "photo.jpg", { type: "image/jpeg" }));
-        target.files = dt.files;
-      } catch { say("We could not prepare that photo. Try another."); return; }
+      if (!blob) { say("We could not prepare that photo. Try another."); return; }
+      var data = new FormData();
+      data.append("action", "save");
+      data.append("image", blob, "photo.jpg");
+      var busy = form.querySelector("[data-ac-busy]");
+      if (typeof fetch !== "function" || typeof FormData !== "function") { sendPlain(blob); return; }
+      /* a fetch, not a page post: the Edit profile modal underneath keeps what was typed in it; "Save profile" saves the rest */
       sending = true;
-      form.submit();
+      if (busy) busy.setAttribute("aria-busy", "true");
+      fetch(form.getAttribute("action"), { method: "POST", credentials: "same-origin", headers: { "X-Ac-Fetch": "1", Accept: "application/json" }, body: data, redirect: "manual", cache: "no-store" })
+        .then(function (res) { return res.json().then(function (b) { return { status: res.status, body: b || {} }; }, function () { return { status: res.status, body: {} }; }); })
+        .then(function (r) {
+          sending = false; if (busy) busy.removeAttribute("aria-busy");
+          var b = r.body;
+          if (r.status === 200 && b.ok) { photoSaved(); }
+          else if (b.signed_out) window.location.assign(b.redirect || "/");
+          else say(b.message || "We could not save that photo. Please try again shortly.");
+        }, function () { sending = false; if (busy) busy.removeAttribute("aria-busy"); say("We could not save that photo. Please check your connection and try again."); });
     }, "image/jpeg", 0.9);
   });
+
+  /* The page-post fallback (no fetch): the cropped file goes in the form's own `image` field and the form posts as it always did. */
+  function sendPlain(blob) {
+    var target = document.getElementById("ac-photo-image");
+    try {
+      var dt = new DataTransfer();
+      dt.items.add(new File([blob], "photo.jpg", { type: "image/jpeg" }));
+      target.files = dt.files;
+    } catch { say("We could not prepare that photo. Try another."); return; }
+    sending = true;
+    form.submit();
+  }
+
+  /* Saved: the small avatar in the Edit profile modal and the header one change in place, the crop dialog closes, the profile modal stays open. */
+  function photoSaved() {
+    var src = "/dashboard/account/avatar/?v=" + Date.now();
+    document.querySelectorAll(".ac-av").forEach(function (box) {
+      var size = box.classList.contains("ac-av-sm") ? 56 : 88;
+      var pic = box.querySelector("img");
+      if (!pic) { box.textContent = ""; pic = document.createElement("img"); pic.alt = ""; pic.width = size; pic.height = size; box.appendChild(pic); }
+      pic.src = src;
+    });
+    document.querySelectorAll("[data-ac-file]").forEach(function (btn) {
+      var node = btn.lastChild;
+      if (node && node.nodeType === 3) node.nodeValue = " Change photo";
+    });
+    say(""); img = null; ctx.clearRect(0, 0, VIEW, VIEW);
+    if (dlg && dlg.open && typeof dlg.close === "function") dlg.close(); else if (dlg) dlg.removeAttribute("open");
+  }
 })();

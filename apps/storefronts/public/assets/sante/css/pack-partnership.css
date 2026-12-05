@@ -31,7 +31,7 @@
 .phq .rr-you { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gl); min-height: 16px; line-height: 16px; }
 .phq .rr-step.future .rr-dot { background: #1B5F3B; color: #9CC4AB; }
 .phq .rr-step.future .rr-lbl { opacity: .75; }
-@media (max-width: 767px) { .phq .rank-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 0; } .phq .rr-step:nth-child(4n+1)::before { display: none; } .phq .rank-hero { padding: 24px 12px; } .phq .rank-div { margin-bottom: 20px; } .phq .rr-dot { width: 32px; height: 32px; font-size: 13px; } .phq .rr-step::before { top: 14px; } .phq .rr-lbl { font-size: 13px; } }
+@media (max-width: 767px) { .phq .rank-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 0; } .phq .rr-step:nth-child(4n+1)::before { display: none; } .phq .rank-hero { padding: 24px 12px; } .phq .rank-div { margin-bottom: 20px; } .phq .rr-dot { width: 32px; height: 32px; font-size: 13px; } .phq .rr-step::before { top: 14px; } .phq .rr-lbl { font-size: 13px; } .phq .rr-you:empty { display: none; } }
 .phq .rr-step.current .rr-lbl, .phq .rr-step.done .rr-lbl { color: #fff; }
 
 /* two columns (ClickUp z8uq9mpxgr, PARTNER-UI-UPDATE-1): column 1 is the vertical menu, column 2 the body. Every Partnership page (Prospects, My Team, Academy, Media Library, Settings and the owner's four store screens) draws this frame. */

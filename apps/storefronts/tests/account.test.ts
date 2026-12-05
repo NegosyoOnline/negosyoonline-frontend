@@ -574,3 +574,62 @@ test("santeRefPost: Django's message for the field reaches the card with a 400; 
   assert.equal((await santeRefPost(dashOf(big), { sante_ref_code: "x".repeat(2001) })).status, 400);
   assert.equal(big.calls.some((c) => c.path === "member/account/sante-ref"), false);
 });
+
+/* z8uq9mq7yp: the crop save is a fetch (x-ac-fetch), so the Edit profile modal keeps what was typed in it; a plain form post still redirects. */
+const asPhotoScript = (d: Dash): Dash => ({ ...d, call: { ...d.call, request: new Request("http://www.santetest.com/dashboard/account/avatar/", { method: "POST", headers: { "x-ac-fetch": "1" } }) } });
+
+test("photo fetch path: JSON ok on success, no redirect; the plain form post still redirects", async () => {
+  const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account": many(ok(FULL)), "member/account/avatar": [ok({ has_avatar: true }), ok({ has_avatar: true })] });
+  const d = dashOf(f);
+  const j = await avatarPost(asPhotoScript(d), photoForm(jpeg(2048)));
+  assert.equal(j.status, 200);
+  assert.equal(j.headers.get("location"), null);
+  assert.deepEqual(await j.json(), { ok: true, has_avatar: true });
+  assert.equal(f.calls.filter((c) => c.path === "member/account/avatar").length, 1);
+  const plain = await avatarPost(d, photoForm(jpeg(2048)));
+  assert.equal(plain.headers.get("location"), "/dashboard/account/?saved=photo");
+});
+
+test("photo fetch path: each refusal is JSON with the existing message, never the page", async () => {
+  const f0 = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account": many(ok(FULL)) });
+  const d0 = asPhotoScript(dashOf(f0));
+  const none = await avatarPost(d0, photoForm());
+  assert.equal(none.status, 400);
+  assert.deepEqual(await none.json(), { ok: false, message: "We could not read that photo. Choose another one." });
+  const type = await avatarPost(d0, photoForm(jpeg(10, "image/svg+xml")));
+  assert.equal(type.status, 400);
+  assert.equal((await type.json() as { message: string }).message, "Choose a JPEG, PNG or WebP photo.");
+  const big = await avatarPost(d0, photoForm(jpeg(5 * 1024 * 1024 + 1)));
+  assert.equal(big.status, 400);
+  assert.match((await big.json() as { message: string }).message, /over 5 MB/);
+  assert.ok(!f0.calls.some((c) => c.path === "member/account/avatar"));
+  const cases: [string, number, number, RegExp][] = [
+    ["invalid_image", 400, 400, /We could not read that photo\./],
+    ["store_unavailable", 503, 503, /could not save your photo right now/],
+    ["rate_limited", 429, 429, /changed your photo too many times/],
+    ["something_else", 400, 400, /We could not save that photo\./],
+  ];
+  for (const [code, apiStatus, status, words] of cases) {
+    const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account": many(ok(FULL)), "member/account/avatar": [err(apiStatus, code, "backend words")] });
+    const r = await avatarPost(asPhotoScript(dashOf(f)), photoForm(jpeg()));
+    assert.equal(r.status, status, code);
+    assert.match(r.headers.get("content-type") ?? "", /application\/json/);
+    const b = await r.json() as { ok: boolean; message: string };
+    assert.equal(b.ok, false);
+    assert.match(b.message, words, code);
+    assert.ok(!b.message.includes("backend words"), code);
+  }
+});
+
+test("photo fetch path: a dead session answers JSON signed_out; the script and the form agree on the route", async () => {
+  const dead = await avatarPost(asPhotoScript(dashOf(fake({ "member/me": [err(401, "unauthorized", "x")] }))), photoForm(jpeg()));
+  assert.equal(dead.status, 401);
+  const b = await dead.json() as { signed_out: boolean; redirect: string };
+  assert.equal(b.signed_out, true);
+  assert.equal(b.redirect, "/");
+  const { readFileSync } = await import("node:fs");
+  const js = readFileSync(new URL("../public/assets/sante/js/pack-account.js", import.meta.url), "utf8");
+  assert.doesNotThrow(() => new Function(js), "pack-account.js parses");
+  assert.match(js, /"X-Ac-Fetch": "1"/);
+  assert.doesNotMatch(js, /\n\s+form\.submit\(\);\n\s+\}, "image\/jpeg"/); // the crop save no longer navigates the page
+});

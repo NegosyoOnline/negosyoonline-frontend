@@ -245,24 +245,32 @@ export const PHOTO_MESSAGES: Record<string, string> = {
 export const PHOTO_MSG = "We could not save that photo. Choose a JPEG, PNG or WebP of up to 5 MB.";
 const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
+/** The photo post. A form post redirects (no-JS fallback); the page's crop script (x-ac-fetch) gets JSON, so the Edit profile modal and what is typed in it stay where they are. */
 export async function avatarPost(d: Dash, form: FormData): Promise<Response> {
+  const asJson = wantsJson(d) && form.get("action") !== "delete";
   const g = await gate(d);
-  if ("response" in g) return g.response;
+  if ("response" in g) return asJson ? gateJson(g.response) : g.response;
   if (form.get("action") === "delete") {
     const r = await memberAvatarDelete(args(d), d.calls);
     return r.state === "ok" ? saved("photo_removed") : refused(d, r, { error: "We could not remove your photo. Please try again." });
   }
   const image = form.get("image");
-  if (!(image instanceof File) || image.size === 0) return accountPage(d, { error: PHOTO_MESSAGES.invalid_image }, 400);
-  if (!PHOTO_TYPES.has(image.type)) return accountPage(d, { error: PHOTO_MESSAGES.invalid_image_type }, 400);
-  if (image.size > PHOTO_MAX_BYTES) return accountPage(d, { error: PHOTO_MESSAGES.image_too_large }, 400);
+  const invalid = (message: string): Promise<Response> | Response => (asJson ? json({ ok: false, message }, 400) : accountPage(d, { error: message }, 400));
+  if (!(image instanceof File) || image.size === 0) return invalid(PHOTO_MESSAGES.invalid_image);
+  if (!PHOTO_TYPES.has(image.type)) return invalid(PHOTO_MESSAGES.invalid_image_type);
+  if (image.size > PHOTO_MAX_BYTES) return invalid(PHOTO_MESSAGES.image_too_large);
   const r = await memberAvatarSave({ ...args(d), image }, d.calls);
-  if (r.state === "ok") return saved("photo");
+  if (r.state === "ok") return asJson ? json({ ok: true, has_avatar: true }) : saved("photo");
+  if (asJson) {
+    if (r.state === "refused" && r.status === 401) return json({ ok: false, signed_out: true, redirect: "/" }, 401, signedOut(d));
+    if (r.state !== "refused") return json({ ok: false, message: TRY_AGAIN }, 503);
+  }
   const out = ended(d, r);
   if (out) return out;
   const f = r as PackRefusal;
   const status = f.code === "rate_limited" ? 429 : f.code === "store_unavailable" ? 503 : 400;
-  return accountPage(d, { error: PHOTO_MESSAGES[f.code] ?? PHOTO_MSG }, status);
+  const message = PHOTO_MESSAGES[f.code] ?? PHOTO_MSG;
+  return asJson ? json({ ok: false, code: f.code, message }, status) : accountPage(d, { error: message }, status);
 }
 
 /** The member's own photo, streamed on from this host to this member only; never cached, never a blob URL. */

@@ -331,7 +331,7 @@ test("Needs attention: the contact shows Name, Mobile and the full Email with an
   dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
   assert.match(dlgText(t), /New email/); assert.match(dlgText(t), /New mobile/); assert.match(dlgText(t), /\+63/);
   dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
-  assert.match(dlgText(t), /Enter a new email, a new mobile, or both\./, "one of the two is required");
+  assert.match(dlgText(t), /Nothing to change\. Enter a new email or mobile\./, "one of the two is required");
   assert.ok(!t.calls.some((c) => /contact\//.test(c)));
   const em = dlgInput(t, "new_email"), mo = dlgInput(t, "new_mobile");
   em.value = "bad"; em.fire("input"); mo.value = "123"; mo.fire("input");
@@ -365,6 +365,33 @@ test("Update: API 422 and 409 field messages show under the fields; a 409 member
   const n = await openPage({ orders: [ATTN()], detail: { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567", contact_mobile: "+639170000000", member_contact: null } });
   slotBtn(n, 0, "Needs attention").fire("click"); await n.settle();
   assert.ok(!dlgBtns(n).some((b) => b.textContent === "Update"), "an order with no member has no Update");
+});
+
+test("Update contact: either field may be empty (empty keeps the current value and is not sent); both empty makes no request; 422 nothing_to_change and 429 have friendly texts", async () => {
+  const run = async (fill: Record<string, string>, extra: Record<string, unknown> = {}) => {
+    const t = await openPage({ orders: [ATTN()], detail: EMAIL_DETAIL, ...extra });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
+    assert.match(dlgText(t), /Leave a field empty to keep the current one\./);
+    for (const [k, val] of Object.entries(fill)) { const i = dlgInput(t, k); i.value = val; i.fire("input"); }
+    dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
+    return { t, posts: t.calls.filter((c: string) => /^POST .*pack\/orders\/a\/contact\/ /.test(c)).map((c: string) => JSON.parse(c.replace(/^POST \S+ /, ""))) };
+  };
+  const a = await run({ new_email: "only@example.test" });
+  assert.deepEqual(a.posts, [{ new_email: "only@example.test" }], "email only: the mobile is not sent");
+  assert.ok(!/valid email|10-digit/.test(a.t.doc.body.textContent));
+  const b = await run({ new_mobile: "917 123 4567" });
+  assert.deepEqual(b.posts, [{ new_mobile: "09171234567" }], "mobile only: the email is not sent");
+  const c = await run({});
+  assert.equal(c.posts.length, 0, "both empty: no request");
+  assert.match(dlgText(c.t), /Nothing to change\. Enter a new email or mobile\./);
+  const p = await run({ new_mobile: "9171" });
+  assert.equal(p.posts.length, 0); assert.match(dlgText(p.t), /10-digit/, "partial mobile digits are still an error");
+  const n = await run({ new_email: "x@example.test" }, { contact: { status: 422, body: { error: { code: "nothing_to_change", message: "Nothing changed." } } } });
+  assert.match(dlgText(n.t), /Nothing to change\. Enter a new email or mobile\./);
+  const l = await run({ new_email: "x@example.test" }, { contact: { status: 429, body: { error: { code: "rate_limited", message: "Too many attempts. Please wait and try again." } } } });
+  assert.match(l.t.doc.body.textContent, /You've reached today's limit for contact updates\. Try again tomorrow\./);
+  assert.ok(!/Too many attempts/.test(l.t.doc.body.textContent));
 });
 
 test("Show details: the Buyer card shows the full Email with Update (same form)", async () => {
@@ -613,7 +640,7 @@ test("the Orders pages load the house date picker and the contact form: pack-sel
 });
 
 test("Update: a 429 shows a readable message, and a 404 the generic one", async () => {
-  for (const [status, re] of [[429, /Too many changes/], [404, /not found/]] as const) {
+  for (const [status, re] of [[429, /today.s limit for contact updates/], [404, /not found/]] as const) {
     const t = await openPage({ orders: [ATTN()], detail: EMAIL_DETAIL, contact: { status, body: status === 404 ? { error: { code: "not_found", message: "" } } : { error: { code: "rate_limited" } } } });
     slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
     dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();

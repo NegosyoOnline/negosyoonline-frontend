@@ -329,7 +329,7 @@ test("Sales Show details: the Member card shows the full Email with Update; the 
   assert.ok(pbtn("Continue") && !pbtn("Cancel") && !pbtn("Close"), "one Continue, no Cancel or Close button");
   assert.equal(pop().all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Close").length, 1, "the X");
   pbtn("Continue").fire("click"); await t.settle();
-  assert.match(pop().textContent, /Enter a new email, a new mobile, or both\./);
+  assert.match(pop().textContent, /Nothing to change\. Enter a new email or mobile\./);
   const input = (name: string) => pop().all((n) => n.getAttribute("name") === name)[0];
   const em = input("new_email"); em.value = "new@example.test"; em.fire("input");
   const mo = input("new_mobile"); mo.value = "917 123 4567"; mo.fire("input");

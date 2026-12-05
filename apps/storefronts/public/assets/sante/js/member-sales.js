@@ -206,7 +206,7 @@
     delete S.contact[o.id]; var st = contactState(o.id), px = popup(opener);
     function paint() {
       var dlg = px.dlg; px.title("Update contact, order " + (o.number || ""));
-      add(dlg, h("p", "po-note-line", "Change the email address or the mobile number this member registered with. Leave a field empty to keep it."));
+      add(dlg, h("p", "po-note-line", "Change the email address or the mobile number this member registered with. Leave a field empty to keep the current one."));
       var F = OC().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ct-" + k + "-" + o.id; } });
       dlg.appendChild(F.node);
       var go = btn("Continue", "no-btn-primary", function () {
@@ -223,7 +223,7 @@
             return D.call("GET", "/sales/" + encodeURIComponent(o.id) + "/", null).then(function (g) { if (mine === token && g.ok && g.data && g.data.member) { S.details[o.id] = g.data; } render(); });
           }
           var f = OC().fieldsOf(r); st.errs = f;
-          if (!Object.keys(f).length) D.toast("That did not work", (r.data && typeof r.data.message === "string" && r.data.message) || (r.status === 429 ? "Too many changes in a short time. Wait a few minutes, then try again." : r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again."), "error");
+          if (!Object.keys(f).length) D.toast("That did not work", OC().limitText(r) || (r.data && typeof r.data.message === "string" && r.data.message) || (r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again."), "error");
           if (closeDlg === px.close) { paint(); if (Object.keys(f).length) F.focusBad(f); }
         });
       });

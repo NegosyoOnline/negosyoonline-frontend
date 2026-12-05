@@ -1,0 +1,90 @@
+/* The Referral Links page, /dashboard/partnership/referral-links/ (ClickUp z8uq9mq94d): the menu entry and its active state, one row per shareable page with the member's own
+   username link, Copy, Share and Open, no link without a username, the compact hero, and the page's gate. The Django answers are faked. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { referralLinksPage } from "../src/lib/referral-links-flow.ts";
+import { partnershipPage } from "../src/lib/partnership-flow.ts";
+import type { Dash } from "../src/lib/dashboard-flow.ts";
+import { REFERRAL_PAGES, referralLinkFor } from "../src/views/sante/partnership-config.ts";
+import { SITE } from "./site.ts";
+
+const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
+const env = { apiBase: "http://api.test", secret, hostAliases: {} } as unknown as import("../src/lib/env.ts").StorefrontEnv;
+const TOKEN = "M".repeat(43);
+type Reply = { status: number; body: unknown };
+const ok = (body: unknown): Reply => ({ status: 200, body });
+function fake(replies: Record<string, Reply[]>) {
+  const fetchImpl = (url: string) => {
+    const route = url.replace("http://api.test/storefront/v1/", "").replace(/\/(\?.*)?$/, "");
+    const next = (replies[route] ?? []).shift();
+    if (!next) return Promise.resolve(Response.json({ error: { code: "x", message: "x" } }, { status: 404 }));
+    return Promise.resolve(Response.json(next.body, { status: next.status }));
+  };
+  return { fetchImpl };
+}
+function dashOf(f: ReturnType<typeof fake>): Dash {
+  return {
+    site: SITE, now: new Date("2026-12-01T00:00:00Z"), appUrl: "",
+    call: { request: new Request("http://www.santetest.com/dashboard/partnership/referral-links/"), host: "demo.negosyotest.com", visitor_ip: "", member_token: TOKEN, binding: "", env },
+    calls: { env, fetchImpl: f.fetchImpl, log: () => {} },
+  };
+}
+const MEMBER = { id: "m1", full_name: "Ana Reyes", email: "a@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true };
+const answers = (type: string, username = "ana.reyes") => fake({
+  "member/me": [ok({ member: { ...MEMBER, membership_type: type } })], "member/pack": [ok({ pack: null, registration: null })],
+  "member/partnership": [ok({ referral_link: username ? `https://www.santetest.com/funnel/upgrade-sale/?ref=${username}` : "", referral_username: username, prospects: [], team: [] })],
+});
+
+test("referralLinkFor keeps the member's host and ref and swaps the path; no link gives none", () => {
+  assert.equal(referralLinkFor("https://www.santetest.com/funnel/upgrade-sale/?ref=ana.reyes", "/funnel/membership-pack/landing-page/"), "https://www.santetest.com/funnel/membership-pack/landing-page/?ref=ana.reyes");
+  assert.equal(referralLinkFor("", "/funnel/x/"), "");
+  assert.equal(referralLinkFor("not a url", "/funnel/x/"), "");
+});
+
+test("a Member and a Distributor each see both pages with their own username link, Copy, Share and Open, and no 'funnel' wording", async () => {
+  for (const type of ["member", "distributor"]) {
+    const res = await referralLinksPage(dashOf(answers(type)));
+    assert.equal(res.status, 200);
+    const h = await res.text();
+    assert.match(h, /<title>Referral Links \|/);
+    assert.match(h, /data-md-page="partnership-referral-links"/);
+    assert.match(h, /<a class="sec-tab active" href="\/dashboard\/partnership\/referral-links\/" aria-current="page" data-phq="referral-links-tab">[\s\S]*?Referral Links/);
+    for (const p of REFERRAL_PAGES) {
+      const link = `https://www.santetest.com${p.path}?ref=ana.reyes`;
+      const row = h.slice(h.indexOf(`data-referral="${p.key}"`));
+      const end = row.indexOf("</li>");
+      const r = row.slice(0, end);
+      assert.ok(r.includes(`data-phq-copy="${link}"`) && r.includes(`data-phq-share="${link}"`) && r.includes(`href="${link}" target="_blank"`), p.key);
+      assert.match(r, />Copy<[\s\S]*>Share<[\s\S]*>Open</);
+    }
+    assert.doesNotMatch(h.slice(h.indexOf("phq-cols")), /funnel(?!\/)/i); // path segments only, never shown wording
+    assert.doesNotMatch(h, /Your referral link<|rank-eyebrow|ref-bar/);
+    assert.match(h, /Everyone who joins through this link becomes part of your team\./);
+  }
+});
+
+test("no username: the card says the link is coming soon and no row has Copy, Share or Open", async () => {
+  const h = await (await referralLinksPage(dashOf(answers("member", "")))).text();
+  assert.match(h, /Your referral link is coming soon\./);
+  assert.doesNotMatch(h, /data-phq-copy|data-phq-share|>Open</);
+});
+
+test("the Partnership page: the menu lists Referral Links (not active), the hero is only the rail", async () => {
+  const h = await (await partnershipPage(dashOf(answers("member")))).text();
+  assert.match(h, /<a class="sec-tab" href="\/dashboard\/partnership\/referral-links\/" data-phq="referral-links-tab">[\s\S]*?Referral Links/);
+  assert.doesNotMatch(h, /rank-eyebrow|rank-badge|ref-bar|Your referral link</);
+  assert.match(h, /class="rank-rail"/);
+});
+
+test("the script shares through the phone's sheet and falls back to Copy; the sheet has the row styles", () => {
+  const root = path.join(import.meta.dirname, "../public/assets/sante");
+  const js = readFileSync(path.join(root, "js/pack-partnership.js"), "utf8");
+  assert.match(js, /navigator\.share/);
+  assert.match(js, /AbortError/);
+  const css = readFileSync(path.join(root, "css/pack-partnership.css"), "utf8");
+  assert.match(css, /\.phq \.rl-row/);
+  assert.match(css, /html\[data-theme="dark"\] \.phq \.rl-link/);
+});

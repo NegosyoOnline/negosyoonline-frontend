@@ -13,23 +13,8 @@
 
 
 /* rank hero: flat Santé green, white text, light-green accents */
-.phq .rank-hero { background: var(--g); border: 0; color: #fff; padding: 22px 24px; overflow: hidden; }
-.phq .rank-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: center; }
-@media (max-width: 980px) { .phq .rank-top { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
-.phq .rank-id { display: flex; align-items: center; gap: 20px; min-width: 0; }
-.phq .rank-badge { width: 72px; height: 72px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.12); border: 2px solid var(--gl); color: var(--gl); }
-.phq .rank-badge.none { border-color: rgba(255,255,255,.3); color: rgba(255,255,255,.6); }
-.phq .rank-eyebrow { color: #B9D8C3; font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
-.phq .rank-name { font-size: 28px; font-weight: 800; line-height: 1.12; margin: 4px 0 6px; color: #fff; }
-.phq .ref-bar { min-width: 0; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.phq .ref-lbl { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gl); flex: 0 0 100%; }
-.phq .ref-url { flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; color: #fff; background: rgba(0,0,0,.18); border-radius: 8px; padding: 9px 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.phq .ref-none { font-family: inherit; font-size: 14px; white-space: normal; }
-.phq .ref-copy { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: var(--g); font-weight: 800; font-size: 14px; border: 0; border-radius: 999px; padding: 9px 16px; min-height: 44px; cursor: pointer; }
-.phq .ref-copy:hover { background: #E7F1EA; }
-.phq .ref-copy:disabled { opacity: .55; cursor: not-allowed; }
-.phq .ref-hint { flex: 0 0 100%; font-size: 13px; color: #D6EBDD; }
-.phq .rank-div { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 28px 0 20px; }
+.phq .rank-hero { background: var(--g); border: 0; color: #fff; padding: 14px 24px 16px; overflow: hidden; }
+.phq .rank-div { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 0 0 14px; }
 .phq .rank-div::before, .phq .rank-div::after { content: ""; flex: 0 1 110px; min-width: 24px; height: 1px; background: rgba(255,255,255,.25); }
 .phq .rank-div span { color: var(--gl); font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
 /* Rank Milestones: the connector line between the dots is ported from TWCinc app/static/dashboard/subscriber/css/partnership.css (.rr-step::before, the "rank rail"), with the template
@@ -46,7 +31,7 @@
 .phq .rr-you { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gl); min-height: 14px; }
 .phq .rr-step.future .rr-dot { background: #1B5F3B; color: #9CC4AB; }
 .phq .rr-step.future .rr-lbl { opacity: .75; }
-@media (max-width: 767px) { .phq .rank-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 0; } .phq .rr-step:nth-child(4n+1)::before { display: none; } .phq .rank-hero { padding: 18px 12px; } .phq .rank-name { font-size: 24px; } .phq .rank-id { gap: 14px; } .phq .rank-badge { width: 60px; height: 60px; } }
+@media (max-width: 767px) { .phq .rank-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 0; } .phq .rr-step:nth-child(4n+1)::before { display: none; } .phq .rank-hero { padding: 12px 12px 14px; } }
 .phq .rr-step.current .rr-lbl, .phq .rr-step.done .rr-lbl { color: #fff; }
 
 /* two columns (ClickUp z8uq9mpxgr, PARTNER-UI-UPDATE-1): column 1 is the vertical menu, column 2 the body. Every Partnership page (Prospects, My Team, Academy, Media Library, Settings and the owner's four store screens) draws this frame. */
@@ -163,7 +148,7 @@ html[data-theme="dark"] .phq-card, html[data-theme="dark"] .phq .course { backgr
 html[data-theme="dark"] .phq .course-t, html[data-theme="dark"] .phq .acad-sum-t { color: #E6EDE9; }
 html[data-theme="dark"] .phq .rank-hero { background: #0F3D24; border: 1px solid #1F5A3A; }
 html[data-theme="dark"] .phq .rank-ring-in { background: #0F3D24; }
-html[data-theme="dark"] .phq .rank-div span, html[data-theme="dark"] .phq .ref-lbl { color: #A5DA66; }
+html[data-theme="dark"] .phq .rank-div span { color: #A5DA66; }
 html[data-theme="dark"] .phq .rr-step.done .rr-dot { background: #8CC63F; color: #0F3D24; }
 html[data-theme="dark"] .phq .rr-step.current .rr-dot { color: #0F3D24; }
 html[data-theme="dark"] .phq .fn-head { background: #0F3D24; }
@@ -196,7 +181,6 @@ html[data-theme="dark"] .phq-toast { background: #2E7D4F; }
 .phq .phq-body { scroll-margin-top: 72px; }
 @media (max-width: 767px) {
   .phq .chipseg .chip { min-height: 44px; }
-  .phq .ref-copy { min-height: 44px; }
   .phq .tbl-search { min-height: 44px; }
   .phq .phq-btn, .phq .acad-cta { width: 100%; }
 }
@@ -285,3 +269,22 @@ html[data-theme="dark"] .phq .sms-app {
 .phq .phq-lesson-body .tr-page { padding-bottom: 0; }
 .phq .phq-lesson-body .tr-hero { margin-bottom: 18px; }
 .phq .phq-lesson-body .tr-plist { top: 72px; }
+
+/* Referral Links (ClickUp z8uq9mq94d): one row per shareable page: name and purpose, the personal link, then Copy, Share and Open. On a phone the buttons are three equal columns under the link. */
+.phq .rl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.phq .rl-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) auto; gap: 8px 18px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--tint); }
+.phq .rl-row:last-child { border-bottom: 0; padding-bottom: 4px; }
+.phq .rl-name { font-weight: 800; font-size: 16px; color: var(--g); }
+.phq .rl-purpose, .phq .rl-hint { margin: 2px 0 0; font-size: 14px; color: var(--mut); overflow-wrap: anywhere; }
+.phq .rl-hint { font-size: 13px; }
+.phq .rl-link { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; background: var(--ice); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; word-break: break-all; }
+.phq .rl-none { font-family: inherit; font-size: 14px; color: var(--mut); grid-column: 2 / -1; }
+.phq .rl-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.phq .rl-actions .phq-btn { gap: 6px; }
+.phq .phq-btn-ghost { background: transparent; color: var(--g2); border: 1px solid var(--g2); }
+.phq .phq-btn-ghost:hover { background: var(--tint); color: var(--g); }
+@media (max-width: 900px) { .phq .rl-row { grid-template-columns: minmax(0, 1fr); } .phq .rl-none { grid-column: auto; } .phq .rl-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .phq .rl-actions .phq-btn { width: 100%; padding: 0 8px; min-height: 44px; } }
+html[data-theme="dark"] .phq .rl-name { color: #E6EDE9; }
+html[data-theme="dark"] .phq .rl-link { background: #121B17; border-color: #2C3A33; color: #E6EDE9; }
+html[data-theme="dark"] .phq .phq-btn-ghost { color: #7FD6A0; border-color: #5BBE82; background: transparent; }
+html[data-theme="dark"] .phq .phq-btn-ghost:hover { background: #22302A; }

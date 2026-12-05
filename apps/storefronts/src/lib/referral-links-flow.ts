@@ -1,0 +1,20 @@
+/* Referral Links, /dashboard/partnership/referral-links/ (ClickUp z8uq9mq94d): the member's own link to each shareable page, inside the Partnership frame (rank hero and menu).
+   Same gate as the other member pages (src/lib/sms-flow.ts): a dead session clears the cookie and goes to the store home; a rejected order goes to My Purchases.
+   The links come from the hub's referral link (src/lib/partnership-flow.ts, memberPartnership), so they keep the same host and ?ref=<username>; no hub answer shows the NO_LINK text. */
+import { htmlResponse } from "./html.ts";
+import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
+import { PARTNERSHIP_SCRIPT, PARTNERSHIP_STYLE, partnershipFrameData } from "./partnership-flow.ts";
+import { chrome, memberDocument } from "../views/sante/member.ts";
+import { partnershipFrame, referralLinksContent } from "../views/sante/partnership.ts";
+
+export async function referralLinksPage(d: Dash): Promise<Response> {
+  const s = await session(d);
+  if ("response" in s) return s.response;
+  const locked = await lockedHome(d);
+  if (locked) return locked;
+  const frame = await partnershipFrameData(d, s.member);
+  const content = partnershipFrame(frame, { page: "partnership-referral-links", active: "referral-links", linked: true, body: referralLinksContent(frame.hub) });
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+    title: "Referral Links", member: s.member.full_name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT], styles: [PARTNERSHIP_STYLE],
+  }));
+}

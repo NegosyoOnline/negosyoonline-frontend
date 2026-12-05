@@ -89,11 +89,12 @@ test("ladder states: none greys all eight and says Not ranked yet; first, middle
 
 test("the hero: no rank says Not ranked yet with eight greyed steps; a rank says its name with one \"Your rank\"; no counts, rings, bars, thresholds or Warrior..Legend", async () => {
   const none = await text(await partnershipPage(dashOf(fake(base()))));
-  assert.match(none, /data-phq="rank-name">Not ranked yet</);
+  assert.match(none, /data-phq="settings-rank">Not ranked yet</); // the rank is in Settings and on the rail only (ClickUp z8uq9mq94d)
+  assert.doesNotMatch(none, /data-phq="rank-name"|rank-eyebrow|rank-badge/);
   assert.equal((none.match(/class="rr-step future"/g) ?? []).length, 8);
   assert.doesNotMatch(none, /Your rank/);
   const ed = await text(await partnershipPage(dashOf(fake(base({ rank: "executive_director" })))));
-  assert.match(ed, /data-phq="rank-name">Executive Director</);
+  assert.match(ed, /data-phq="settings-rank">Executive Director</);
   assert.equal((ed.match(/Your rank</g) ?? []).length, 1);
   assert.match(ed, /class="rr-step done"[^>]*data-rank="member"/);
   assert.match(ed, /class="rr-step done"[^>]*data-rank="director"/);
@@ -119,7 +120,7 @@ test("no hub answer (404 from the backend): the page renders the zero and empty 
   assert.ok(h.indexOf('data-phq="rank"') < h.indexOf("sec-tabs"));
   assert.match(h, /Not ranked yet/);
   assert.match(h, /Your referral link is coming soon\./);
-  assert.match(h, /<button class="ref-copy" type="button" disabled>/);
+  assert.doesNotMatch(h, /ref-copy|ref-bar/);
   assert.match(h, /No prospects yet/);
   assert.match(h, /No team members yet/);
   assert.doesNotMatch(h, /TWC/);
@@ -344,7 +345,7 @@ test("the page asks the backend once with the member's host and token, and draws
   assert.deepEqual(call[0].body, { host: "demo.negosyotest.com", token: TOKEN });
   assert.match(h, /data-phq-copy="https:\/\/www\.santetest\.com\/funnel\/upgrade-sale\/\?ref=ana\.reyes"/);
   assert.doesNotMatch(h, /Your referral link is coming soon/);
-  assert.doesNotMatch(h, /<button class="ref-copy" type="button" disabled>/);
+  assert.doesNotMatch(h, /ref-copy|ref-bar/);
   const settings = h.slice(h.indexOf('id="phq-sec-settings"'));
   assert.match(settings, /Referral username[\s\S]*?>ana\.reyes</);
 });
@@ -352,7 +353,7 @@ test("the page asks the backend once with the member's host and token, and draws
 test("an empty username keeps the coming-soon link and a disabled Copy, while the lists still show", async () => {
   const h = await text(await partnershipPage(dashOf(withHub(HUB_ANSWER({ referral_username: "" })))));
   assert.match(h, /Your referral link is coming soon\./);
-  assert.match(h, /<button class="ref-copy" type="button" disabled>/);
+  assert.doesNotMatch(h, /ref-copy|ref-bar/);
   assert.match(h.slice(h.indexOf('id="phq-sec-settings"')), /Coming soon/);
   assert.match(h, /Ben C\./);
 });
@@ -454,12 +455,12 @@ test("the Prospects tab: the store owner (verified by the ping) gets the store-w
 
 test("the hero: a distributor with no rank is at Distributor (Member checked, Distributor current); a plain member is at Member (current, the other seven greyed)", async () => {
   const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor" })))));
-  assert.match(d, /data-phq="rank-name">Distributor</);
+  assert.match(d, /data-phq="settings-rank">Distributor</);
   assert.match(d, /class="rr-step done"[^>]*data-rank="member"/);
   assert.match(d, /class="rr-step current"[^>]*data-rank="distributor"/);
   assert.equal((d.match(/Your rank</g) ?? []).length, 1);
   const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
-  assert.match(m, /data-phq="rank-name">Member</);
+  assert.match(m, /data-phq="settings-rank">Member</);
   assert.match(m, /class="rr-step current"[^>]*data-rank="member"/);
   assert.equal((m.match(/class="rr-step future"/g) ?? []).length, 7);
 });

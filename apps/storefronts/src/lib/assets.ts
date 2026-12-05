@@ -60,7 +60,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-select.js": "31a2768f",
   "js/pack-pay.js": "90cd387b", // the pay page opens the Xendit invoice (ClickUp z8uq9mgkp1)
   "js/pack-return.js": "15ab7bbb", // the return page polls the payment (ClickUp z8uq9mgkp1)
-  "js/pack-checkout.js": "0de08ac6", // this storefront's own file: the checkout's inline scripts, moved out (the policy allows none)
+  "js/pack-checkout.js": "498d44e9", // this storefront's own file: the checkout's inline scripts, moved out (the policy allows none)
   "css/pack-verify.css": "010f10a2",
   "js/pack-address.js": "2bae315e",
   "js/pack-details-gate.js": "e52d9e8d",
@@ -124,7 +124,7 @@ const VERSIONS: Record<string, string> = {
   "img/reels/reel-d9de4a51.jpg": "69a5a925",
   "img/reels/reel-54990aa4.jpg": "3b642baf",
   "img/reels/reel-1.jpg": "cf79141a",
-  "js/pack-visit.js": "26894e07", // this storefront's own file: the landing page visitor ref and the video marks (ClickUp z8uq9mfw14)
+  "js/pack-visit.js": "88a1f790", // this storefront's own file: the landing page visitor ref and the video marks (ClickUp z8uq9mfw14)
   "js/lesson-watch.js": "c40c4465", // this storefront's own file: the member lesson page's watch progress and live completion (ClickUp z8uq9mhbhd, CP-1 R2)
   "js/player.min.js": "48c4f991", // Player.js v0.0.11 (embedly, MIT), the copy TWCinc ships, self-hosted so script-src stays 'self'
   "js/pack-landing.js": "625c300d", // this storefront's own file: the landing page's inline script, moved out (the policy allows none)

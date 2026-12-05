@@ -1,5 +1,5 @@
 /* The store owner's Orders in the Santé Dashboard (ClickUp z8uq9mptz0, S1 of the sales menus). Generated from the approved dash sheets (apps/dash pack-orders.css,
-   shop-orders.css, member-recovery.css, registrations.css) with every selector under .sms-app, which pack-sms-base.css (loaded first) gives the dash tokens,
+   shop-orders.css, registrations.css) with every selector under .sms-app, which pack-sms-base.css (loaded first) gives the dash tokens,
    .no-btn, .chip, .dash-card and the toast. The dash's default is dark and its light is an override; here light is the default, so the two theme switches are
    swapped (html[data-theme="dark"] is the member dashboard's own dark). Also the dash's tab bar and page head, and the house dropdown (as in pack-sms.css). */
 .sms-app .set-tabs:not([hidden]) { display: flex; width: fit-content; max-width: 100%; gap: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; margin: 0 0 24px; border-bottom: 1px solid var(--card-line); }
@@ -125,8 +125,10 @@
 .sms-app .po-err{padding:18px 20px;border:1px solid var(--err-line);border-radius:12px;background:var(--err-bg);color:var(--err-text);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .sms-app .po-err h2{color:var(--err-h)!important;font-size:18px}
 .sms-app .po-err p{margin:0}
-.sms-app .po-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(5,10,30,.66)}
-.sms-app .po-dialog{box-sizing:border-box;max-height:calc(100vh - 48px);overflow-y:auto;width:min(480px,100%);padding:24px;border:1px solid var(--card-line);border-radius:16px;background:var(--card);color:var(--text)}
+.sms-app .po-overlay{position:fixed;inset:0;z-index:130;display:grid;place-items:center;padding:16px;background:rgba(5,10,30,.66)}
+.sms-app .po-dialog{box-sizing:border-box;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-bottom,0px));overflow-y:auto;width:min(480px,100%);padding:24px;border:1px solid var(--card-line);border-radius:16px;background:var(--card);color:var(--text)}
+/* On a phone or tablet the fixed bottom navigation (.mbn, z-index 110, up to 1024px) must not cover a pop-up: the overlay goes above it, at the z-index the navigation's own sheet (.mbn-sheet) uses. */
+@media (max-width:1024px){.sms-app .po-overlay{z-index:130}.sms-app .po-dialog{max-height:calc(100dvh - 32px - env(safe-area-inset-bottom,0px))}}
 .sms-app .po-dialog{overflow-wrap:anywhere}
 .sms-app .po-dialog textarea{max-width:100%;box-sizing:border-box}
 .sms-app .po-dialog h2{font-size:19px;margin:0 0 12px!important}
@@ -162,11 +164,11 @@
   .sms-app .po-facts{grid-template-columns:1fr}
   .sms-app .po-facts dd{text-align:left;margin-bottom:6px}
 }
-.sms-app #view-pack-orders{--sante:#217900}
-html[data-theme="dark"] .sms-app #view-pack-orders,html[data-theme="dark"] .sms-app .po-dialog{--sante:#93f814}
-.sms-app .po-dialog{--sante:#217900}
-.sms-app .md-pp{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:var(--sante);background:rgba(33,121,0,.10);border-radius:999px;padding:3px 10px;white-space:nowrap;line-height:1.3}
-html[data-theme="dark"] .sms-app .md-pp{background:rgba(147,248,20,.12)}
+.sms-app #view-pack-orders{--sante:var(--primary)}
+html[data-theme="dark"] .sms-app #view-pack-orders,html[data-theme="dark"] .sms-app .po-dialog{--sante:var(--link)}
+.sms-app .po-dialog{--sante:var(--primary)}
+.sms-app .md-pp{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:var(--sante);background:var(--chip-info-bg);border-radius:999px;padding:3px 10px;white-space:nowrap;line-height:1.3}
+html[data-theme="dark"] .sms-app .md-pp{background:var(--chip-info-bg)}
 .sms-app .mc-mpp{display:block;margin-top:6px;line-height:1;font-weight:400}
 .sms-app .mc-pipe{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .sms-app .mc-stage{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:76px;padding:12px 16px;border:1px solid var(--card-line);border-radius:10px;background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer}
@@ -232,14 +234,36 @@ html[data-theme="dark"] .sms-app .md-pp{background:rgba(147,248,20,.12)}
 .sms-app .po-field input:focus,.sms-app .po-field select:focus{ outline:none; box-shadow: none; }
 .sms-app .po-field .is-bad{border-color:var(--err-line)}
 .sms-app .po-field .po-error{margin:0}
+/* The house date picker (PK Date, pack-select.js; its sheet is pack-select.css) in the Book to courier and Mark delivered pop-ups: the dialog's own label stays above, the box's floating label stays hidden
+   (as on the buyer's transfer sheet), the box wears the pop-up's field look, and the calendar panel takes the app's colours in light and dark. ORDERS-LOCAL-FEEDBACK-5. */
+.sms-app .po-dialog .pk-date{--pk-tint:var(--bl-select-line);--pk-content-blue:var(--primary);--pk-charcoal:var(--text);--pk-muted:var(--text-2);--pk-ice:var(--tile,#F2F8EF);--shadow-card:0 10px 28px rgba(15,18,38,.22)}
+html[data-theme="dark"] .sms-app .po-dialog .pk-date{--pk-content-blue:var(--link)}
+.sms-app .po-field .pk-date-native{position:absolute;inset:0;width:100%;min-height:0;padding:0;border:0;opacity:0;pointer-events:none}
+.sms-app .po-dialog .pk-date-label{display:none}
+.sms-app .po-dialog .pk-date-box{box-sizing:border-box;min-height:44px;padding:8px 40px 8px 12px;border:1px solid var(--bl-select-line);border-radius:8px;background:var(--bl-select-bg)}
+.sms-app .po-dialog .pk-date.is-open .pk-date-box,.sms-app .po-dialog .pk-date-box:focus-visible{border-color:var(--pk-content-blue);box-shadow:none;outline:2px solid var(--pk-focus,#03572d);outline-offset:2px}
+.sms-app .po-dialog .pk-date-value{font-size:16px;line-height:24px;color:var(--bl-select-text)}
+.sms-app .po-dialog .pk-date.is-empty .pk-date-value{color:var(--text-2)}
+.sms-app .po-dialog .pk-date-native.is-bad+.pk-date-box{border-color:var(--err-line)}
+.sms-app .po-dialog .pk-date-panel{background:var(--card);border-color:var(--bl-select-line);font-family:inherit}
+.sms-app .po-dialog .pk-date-panel button{font-family:inherit}
+.sms-app .po-dialog .pk-date-cell,.sms-app .po-dialog .pk-date-mcell,.sms-app .po-dialog .pk-date-month{color:var(--text)}
+.sms-app .po-dialog .pk-date-cell.is-selected,.sms-app .po-dialog .pk-date-mcell.is-selected{color:#fff}
+html[data-theme="dark"] .sms-app .po-dialog .pk-date-cell.is-selected,html[data-theme="dark"] .sms-app .po-dialog .pk-date-mcell.is-selected{color:#0B163F}
+.sms-app .po-dialog .pk-date-panel .is-disabled{opacity:.35;cursor:not-allowed;pointer-events:none}
+@media (max-width:559.98px){.sms-app .po-dialog .pk-date-panel{width:min(270px,calc(100vw - 32px))}}
+/* The contact block's Update form (order-contact.js) */
+.sms-app .po-contact .po-contactform{margin-top:6px}
+.sms-app .po-contact .po-actions{margin-top:10px}
+.sms-app .po-unverified{color:var(--text-2);font-weight:400;font-size:13px}
 .sms-app .po-note-line{margin:14px 0 0}
 .sms-app #view-pack-orders{--teal:#6FD8D0;--teal-bg:rgba(111,216,208,.16)}
 html:not([data-theme="dark"]) .sms-app #view-pack-orders{--teal:#0B6B66;--teal-bg:#DDF3F1}
 .sms-app #view-pack-orders .chip-teal{background:var(--teal-bg);color:var(--teal)}
 .sms-app #view-pack-orders .chip-info{background:var(--chip-info-bg);color:var(--chip-info)}
 .sms-app #view-pack-orders.po-hero-on>.view-head{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.sms-app .ol-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:20px 28px;align-items:center;padding:22px 24px;border-radius:16px;background:var(--primary);color:#fff}
-html[data-theme="dark"] .sms-app .ol-hero{background:linear-gradient(135deg,#2A50D0,#1E3A9E)}
+.sms-app .ol-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:20px 28px;align-items:center;padding:22px 24px;border-radius:16px;background:var(--sante-green-dark);color:#fff}
+html[data-theme="dark"] .sms-app .ol-hero{background:var(--sante-green-dark);border:1px solid var(--sante-green-tint)}
 .sms-app .ol-hero-l{display:flex;gap:16px;align-items:center;min-width:0}
 .sms-app .ol-av{flex:0 0 56px;height:56px;border-radius:14px;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:26px;font-weight:800}
 .sms-app .ol-eyebrow{display:block;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.8)}
@@ -250,11 +274,11 @@ html[data-theme="dark"] .sms-app .ol-hero{background:linear-gradient(135deg,#2A5
 .sms-app .ol-stat b{display:block;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.82)}
 .sms-app .ol-stat strong{display:block;margin:4px 0 2px;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums;color:#fff;overflow-wrap:anywhere}
 .sms-app .ol-stat small{display:block;font-size:12.5px;color:rgba(255,255,255,.8)}
-.sms-app .ol-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
-.sms-app .ol-tiles.off{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sms-app .ol-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.sms-app .ol-tiles.off{grid-template-columns:repeat(4,minmax(0,1fr))}
 .sms-app .ol-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:96px;padding:12px 16px;border:1px solid var(--card-line);border-bottom:4px solid var(--tc,var(--link));border-radius:10px;background:var(--card);color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .sms-app .ol-tile:hover{background:var(--ghost-hover)}
-.sms-app .ol-tile.active{border-color:var(--link);border-bottom-color:var(--tc,var(--link));box-shadow:0 0 0 1px var(--link)}
+.sms-app .ol-tile.active{border-color:var(--link);border-bottom-color:var(--tc,var(--link));box-shadow:0 0 0 1px var(--link);background:var(--tile)}
 .sms-app .ol-tile:focus-visible{ box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .sms-app .ol-tile .n{font-size:28px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .sms-app .ol-tile .l{font-size:12.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--text-2)}
@@ -275,17 +299,18 @@ html:not([data-theme="dark"]) .sms-app .t-attn{--tc:#C9503D}
 .sms-app .ol-clear{margin:-8px 0 0}
 .sms-app .ol-clear button{min-height:44px;padding:0;border:0;background:none;color:var(--link);font:inherit;cursor:pointer}
 .sms-app .ol-table{border:1px solid var(--card-line);border-radius:10px;background:var(--card);box-shadow:var(--card-shadow)}
-.sms-app .ol-th,.sms-app .ol-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,.9fr) 110px 160px 150px;gap:12px;align-items:center;padding:12px 20px}
-.sms-app .ol-th{background:var(--banner);border-radius:9px 9px 0 0;color:var(--tile-ink);font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
-html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
+.sms-app .ol-th,.sms-app .ol-row{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) 100px 140px 130px;gap:12px;align-items:center;padding:12px 20px}
+.sms-app .ol-th{background:var(--sante-highlight-bg);border-radius:9px 9px 0 0;color:var(--sante-highlight-ink);font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .sms-app .ol-row{min-height:72px;color:var(--text)}
 .sms-app .ol-rows .mc-rowwrap+.mc-rowwrap{border-top:1px solid var(--bl-row-line,var(--card-line))}
 .sms-app .ol-no{display:block;font-weight:800;color:var(--text)}
 .sms-app .ol-dt{display:block;color:var(--meta);font-size:13px;margin:1px 0 5px}
 .sms-app .ol-pay{color:var(--text-2);font-size:15px}
+.sms-app .ol-pkg{color:var(--text);font-size:15px;font-weight:600;min-width:0;overflow-wrap:anywhere}
+@media (max-width:899.98px){.sms-app .ol-pkg:empty{display:none}}
 .sms-app .ol-st{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
 .sms-app .ol-st .mc-sub{margin:0;font-size:12.5px}
-.sms-app .ol-act{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.sms-app .ol-act{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
 .sms-app .ol-ib{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border-radius:8px;border:1px solid var(--ghost-line);background:var(--ghost-bg);color:var(--ghost-text);cursor:pointer}
 .sms-app .ol-ib:hover{background:var(--ghost-hover)}
 .sms-app .ol-ib:focus-visible{ box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
@@ -294,7 +319,7 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .ol-ib.check{background:var(--chip-ok-bg);border-color:var(--chip-ok);color:var(--chip-ok)}
 .sms-app .ol-ib.is-open svg{transform:rotate(180deg)}
 .sms-app .ol-ib svg{width:22px;height:22px}
-.sms-app .ol-ib[data-tip]::after{content:attr(data-tip);position:absolute;right:0;bottom:calc(100% + 6px);z-index:20;padding:5px 10px;border-radius:6px;background:#0B163F;color:#fff;border:1px solid #6474B0;font:600 13px/1.3 system-ui,sans-serif;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
+.sms-app .ol-ib[data-tip]::after{content:attr(data-tip);position:absolute;right:0;bottom:calc(100% + 6px);z-index:20;padding:5px 10px;border-radius:6px;background:#12240f;color:#fff;border:1px solid #5d7a55;font:600 13px/1.3 system-ui,sans-serif;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
 .sms-app .ol-ib:hover::after,.sms-app .ol-ib:focus-visible::after{opacity:1}
 .sms-app .ol-rows .mc-detail{padding:0 20px 16px}
 @media (max-width:899.98px){
@@ -304,10 +329,11 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
   .sms-app .ol-tiles:not(.off){display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:6px}
   .sms-app .ol-tiles:not(.off) .ol-tile{flex:0 0 190px;scroll-snap-align:start}
   .sms-app .ol-th{display:none}
-  .sms-app .ol-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"ord tot" "cus cus" "pay pay" "sta sta" "act act";gap:6px 12px;padding:14px 16px}
+  .sms-app .ol-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"ord tot" "cus cus" "pkg pkg" "pay pay" "sta sta" "act act";gap:6px 12px;padding:14px 16px}
   .sms-app .ol-row .c-ord{grid-area:ord}
   .sms-app .ol-row .c-tot{grid-area:tot;text-align:right}
   .sms-app .ol-row .c-cus{grid-area:cus;font-weight:600}
+  .sms-app .ol-row .c-pkg{grid-area:pkg;margin-top:-4px}
   .sms-app .ol-row .c-pay{grid-area:pay}
   .sms-app .ol-row .c-sta{grid-area:sta}
   .sms-app .ol-row .c-act{grid-area:act;justify-content:flex-start;margin-top:4px}
@@ -352,84 +378,6 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .so-input[aria-invalid="true"]{border-color:var(--err-line)}
 .sms-app .so-field .po-error,.sms-app .po-dialog>.po-error{margin:2px 0}
 .sms-app .po-error[hidden]{display:none}
-/* ---- from apps/dash member-recovery.css ---- */
-.sms-app #mr-root{display:flex;flex-direction:column;gap:16px;min-width:0}
-.sms-app #mr-root[hidden],.sms-app #view-pack-orders[hidden]{display:none}
-.sms-app .mr-wrap{display:flex;flex-direction:column;gap:20px;min-width:0;max-width:880px;width:100%}
-.sms-app .mr-wrap>*{min-width:0}
-.sms-app #mr-root h1:focus,.sms-app #mr-root h1:focus-visible{outline:none}
-.sms-app .mr-help{min-height:36px;padding:0 12px;font-size:14px;white-space:normal;text-align:center}
-.sms-app .mr-help-main{margin-top:10px}
-.sms-app .ol-st .mr-chip{white-space:normal}
-.sms-app .mr-banner{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:14px 16px;margin:0 0 16px;border-radius:10px;border:1px solid var(--banner-line);background:var(--banner);color:var(--banner-text)}
-.sms-app .mr-banner svg{flex:none;width:22px;height:22px;margin-top:1px}
-.sms-app .mr-banner p{margin:0;flex:1 1 220px;min-width:0}
-.sms-app .mr-banner strong{display:block;color:var(--text);margin-bottom:2px}
-.sms-app .mr-banner .no-btn{margin:0}
-.sms-app .mr-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--link);font-weight:600;text-decoration:none}
-.sms-app .mr-back svg{width:18px;height:18px}
-.sms-app .mr-crumb{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:14px;color:var(--meta)}
-.sms-app .mr-crumb a{color:var(--link);text-decoration:none}
-.sms-app .mr-crumb b{color:var(--text-2);font-weight:600}
-.sms-app .mr-steps{display:flex;gap:8px;flex-wrap:wrap;margin:0;padding:0;list-style:none;font-size:14px;color:var(--meta)}
-.sms-app .mr-steps li{padding:4px 12px;border-radius:999px;border:1px solid var(--card-line)}
-.sms-app .mr-steps li[aria-current=step]{border-color:var(--link);color:var(--link);font-weight:700}
-.sms-app .mr-steps li.done{color:var(--chip-ok)}
-.sms-app .mr-card{min-width:0;padding:22px 24px;border:1px solid var(--card-line);border-radius:10px;background:var(--card);box-shadow:var(--card-shadow)}
-.sms-app .mr-card h2{margin:0 0 6px;font-size:19px;font-weight:700;color:var(--text);overflow-wrap:anywhere}
-.sms-app .mr-card h3{margin:0;font-size:16px;font-weight:700;color:var(--text)}
-.sms-app .mr-titlerow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
-.sms-app .mr-titlerow h2{margin:0}
-.sms-app .mr-saved-h{margin-top:10px!important}
-.sms-app .mr-sub{margin:0 0 12px;color:var(--meta);font-size:14px}
-.sms-app .mr-titlerow~.mr-sub{margin-top:14px}
-.sms-app .mr-facts{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:8px 16px;margin:8px 0 0}
-.sms-app .mr-facts dt{color:var(--text-2)}
-.sms-app .mr-facts dd{margin:0;text-align:right;font-weight:600;color:var(--text);overflow-wrap:anywhere}
-.sms-app .mr-hist{list-style:none;margin:8px 0 0;padding:0}
-.sms-app .mr-hist li{padding:8px 0;border-top:1px solid var(--bl-row-line,var(--card-line));display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:15px;color:var(--text)}
-.sms-app .mr-hist li:first-child{border-top:0}
-.sms-app .mr-hist time{color:var(--meta);font-size:14px}
-.sms-app .mr-chk{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
-.sms-app .mr-chk li{padding:16px;border:1px solid var(--card-line);border-radius:10px;background:var(--bg)}
-.sms-app .mr-ask{margin:2px 0 8px;color:var(--meta);font-size:14px}
-.sms-app .mr-onfile{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin:0 0 12px;padding:10px 12px;border-radius:8px;background:var(--card);border:1px solid var(--card-line);color:var(--text)}
-.sms-app .mr-onfile span{color:var(--meta);font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-.sms-app .mr-onfile b{overflow-wrap:anywhere}
-.sms-app .mr-seg{display:flex;gap:8px;border:0;margin:0;padding:0;min-width:0}
-.sms-app .mr-seg label{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border:1px solid var(--ghost-line);border-radius:6px;font-weight:600;cursor:pointer;color:var(--ghost-text);text-align:center}
-.sms-app .mr-seg input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
-.sms-app .mr-seg label:has(input:checked){border-color:var(--link);box-shadow:0 0 0 1px var(--link);color:var(--link);font-weight:800}
-.sms-app .mr-seg label:has(input.no:checked){border-color:var(--err-h);box-shadow:0 0 0 1px var(--err-h);color:var(--err-h)}
-.sms-app .mr-seg label:has(input:focus-visible){ box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
-.sms-app .mr-field{display:grid;gap:6px;margin:0 0 16px}
-.sms-app .mr-field label{font-size:14px;font-weight:600;color:var(--text-2)}
-.sms-app .mr-input{display:block;box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--bl-select-line);border-radius:10px;background:var(--bl-select-bg);color:var(--bl-select-text);font:inherit;font-size:16px}
-.sms-app .mr-input:focus,.sms-app .mr-input:focus-visible{ outline:none; box-shadow: none; }
-.sms-app .mr-input.is-bad{border-color:var(--err-line)}
-.sms-app .mr-err{margin:0;color:var(--err-h);font-size:14px;padding-left:8px;border-left:3px solid var(--err-line)}
-.sms-app .mr-hint{margin:0;color:var(--meta);font-size:14px}
-.sms-app .mr-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
-.sms-app .mr-note{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:10px;border:1px solid var(--banner-line);background:var(--banner);color:var(--banner-text);min-width:0}
-.sms-app .mr-note svg{flex:none;width:22px;height:22px;margin-top:1px}
-.sms-app .mr-note p{margin:0}
-.sms-app .mr-note strong{display:block;color:var(--text);margin-bottom:2px}
-.sms-app .mr-note>div{min-width:0}
-.sms-app .mr-note.ok{background:var(--chip-ok-bg);border-color:var(--chip-ok)}
-.sms-app .mr-note.ok strong{color:var(--chip-ok)}
-.sms-app .mr-note.warn{background:var(--bl-chip-warn-bg);border-color:var(--bl-chip-warn);color:var(--text);margin:0 0 16px}
-.sms-app .mr-note.warn strong{color:var(--bl-chip-warn)}
-.sms-app .mr-note.bad{background:var(--err-bg);border-color:var(--err-line);color:var(--err-text)}
-.sms-app .mr-note.bad strong{color:var(--err-h)}
-.sms-app .mr-note.bad .mr-actions{margin-top:10px}
-.sms-app .mr-skel{height:160px;border-radius:10px;background:var(--skeleton,var(--card-line))}
-@media (max-width:559.98px){
-  .sms-app .mr-facts{grid-template-columns:1fr}
-  .sms-app .mr-facts dd{text-align:left;margin-bottom:6px}
-  .sms-app .mr-actions .no-btn{flex:1 1 100%}
-  .sms-app .mr-card{padding:18px 16px}
-  .sms-app .mr-seg{flex-direction:column}
-}
 /* ---- from apps/dash registrations.css ---- */
 .sms-app #reg-root{display:flex;flex-direction:column;gap:16px;min-width:0}
 .sms-app #reg-root[hidden],.sms-app #view-pack-orders[hidden]{display:none}
@@ -476,3 +424,105 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
   .sms-app .rg-actions .no-btn{flex:1 1 100%}
 }
 @media (max-width: 419.98px) { .sms-app #orders-tabs { gap: 0; } .sms-app #orders-tabs a { padding: 12px 7px; } } /* three tabs, all in view at 375 px */
+
+/* ORDERS BRAND GREEN (Coach Ed, 2026-12-06): the Orders and Sales pages wear the SAME Santé dashboard tokens as every other Partnership page: the greens below are the five --sante-green tokens of sante-tokens.css (the logo green #0AA14A; the neutrals are those of .phq .sms-app in pack-partnership.css). This page does not load that sheet (it has no .phq
+   ancestor), so the tokens are set here for .so-orders and must stay equal to it. Focus rings are --pk-focus (#03572d), never touched here. */
+.sms-app.so-orders {
+  --card: #fff; --card-line: #D9E3DD; --card-shadow: none; --text: #1B2B22; --text-2: #5B6B63; --meta: #5B6B63; --link: var(--sante-green-hover); --link-hover: var(--sante-green-ink); --cat: var(--sante-green-ink);
+  --ghost-text: var(--sante-green-ink); --ghost-line: #9DB5A6; --ghost-bg: #fff; --ghost-hover: var(--sante-green-tint); --switch-bg: #fff; --switch-line: #C7D6CC; --switch-text: #5B6B63; --switch-text-hover: var(--sante-green-dark,#03572d);
+  --tile: var(--sante-highlight-bg); --tile-ink: var(--sante-highlight-ink); --banner: var(--sante-highlight-bg); --banner-line: #D9E3DD; --banner-text: var(--sante-highlight-ink); --skeleton: #E4EDE7;
+  --chip-ok-bg: var(--sante-green-tint); --chip-ok: var(--sante-green-ink); --chip-info-bg: var(--sante-green-tint); --chip-info: var(--sante-green-ink); --chip-neutral-bg: #F4F8F5; --chip-neutral: #3C4C44;
+  --primary: var(--sante-green); --primary-hover: var(--sante-green-hover); --bl-meter-fill: var(--sante-green); --bl-th-line: #D9E3DD; --bl-row-line: #E7F1EA; --bl-empty-line: #C7D6CC; --bl-brand-bg: var(--sante-green-tint); --bl-brand-text: var(--sante-green-ink);
+  --bl-select-bg: #fff; --bl-select-line: #C7D6CC; --bl-select-text: #1B2B22; --bl-receipt-a: #F4F8F5; --bl-receipt-b: #E7F1EA; --bl-receipt-line: #C7D6CC;
+  --bl-tip-bg: #12240f; --bl-tip-line: #5d7a55; --bl-meter-track: #E3EADC;
+}
+html[data-theme="dark"] .sms-app.so-orders {
+  --card: #17201B; --card-line: #2C3A33; --text: #E6EDE9; --text-2: #A9B8B0; --meta: #A9B8B0; --link: var(--sante-green); --link-hover: var(--sante-green-ink);
+  --ghost-text: #E6EDE9; --ghost-line: #4B5E54; --ghost-bg: transparent; --ghost-hover: #22302A; --switch-bg: #17201B; --switch-line: #3A4A41; --switch-text: #A9B8B0; --switch-text-hover: #E6EDE9;
+  --tile: var(--sante-highlight-bg); --tile-ink: var(--sante-highlight-ink); --banner: var(--sante-highlight-bg); --banner-line: #2C3A33; --banner-text: var(--sante-highlight-ink); --skeleton: #22302A; --cat: var(--sante-green-ink);
+  --chip-ok-bg: var(--sante-green-tint); --chip-ok: var(--sante-green-ink); --chip-info-bg: var(--sante-green-tint); --chip-info: var(--sante-green-ink); --chip-neutral-bg: #22302A; --chip-neutral: #CFE9D8;
+  --primary: var(--sante-green); --primary-hover: var(--sante-green-hover); --bl-meter-fill: var(--sante-green); --bl-th-line: #2C3A33; --bl-row-line: #22302A; --bl-empty-line: #3A4A41; --bl-brand-bg: var(--sante-green-tint); --bl-brand-text: var(--sante-green-ink);
+  --bl-select-bg: #17201B; --bl-select-line: #3A4A41; --bl-select-text: #E6EDE9; --bl-receipt-a: #121B17; --bl-receipt-b: #17201B; --bl-receipt-line: #2C3A33;
+  --bl-tip-bg: #F2F7EE; --bl-tip-text: #14210f; --bl-tip-line: #FFFFFF; --bl-meter-track: #22302A; --bl-attn-bg: #141f10;
+}
+html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F2F7EE;color:#14210f;border-color:#fff}
+
+/* R-F3/R-F4: the Registration card is scrolled to from the Register button; keep it clear of the sticky bar. */
+.sms-app .pk-reg{scroll-margin-top:84px}
+
+/* R-F5: the member's read-only Orders (member-sales.js): the same table without the Payment column, and Show details as the one control. */
+.sms-app .so-shead,.sms-app .so-srow{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1.1fr) 110px 150px 120px}
+.sms-app .so-more{justify-content:center;margin-top:16px}
+@media (max-width:899.98px){
+  .sms-app .so-srow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"ord tot" "cus cus" "pkg pkg" "sta sta" "act act"}
+}
+
+/* ORDERS-LOCAL-FEEDBACK-2/3: the "Action" header is centred. From 900px up the two action slots are fixed (shipping, details; ORDERS-LOCAL-FEEDBACK-4 removed Register) so the arrows line up on every row;
+   Approve / Reject… sit in place of slot 1. A disabled slot stays visible, greyed. Phone: the buttons wrap as before. */
+.sms-app .ol-th .c{text-align:center;justify-self:center}
+.sms-app .ol-ib:disabled,.sms-app .ol-ib.is-off{opacity:.42;cursor:not-allowed;background:var(--ghost-bg);border-color:var(--ghost-line);color:var(--ghost-text)}
+.sms-app .ol-ib:disabled:hover{background:var(--ghost-bg)}
+@media (min-width:900px){
+  .sms-app .ol-act{display:grid;grid-template-columns:44px 44px;gap:8px;justify-content:center}
+  .sms-app .so-srow .ol-act{display:flex;justify-content:flex-end}
+}
+/* ORDERS-LOCAL-FEEDBACK-5: the Action column is centred and holds exactly two slots, the current-stage icon then Show details. An empty slot-1 placeholder keeps the arrows in one column (hidden on the phone cards). */
+.sms-app .ol-ph{display:inline-block;width:44px;height:44px}
+@media (max-width:899.98px){.sms-app .ol-ph{display:none}}
+.sms-app .ol-ib.pay{background:var(--primary);border-color:var(--primary);color:#fff}
+.sms-app .ol-ib.pay:hover{background:var(--primary-hover)}
+.sms-app .ol-ib.attn{background:var(--bl-chip-warn-bg);border-color:var(--bl-chip-warn);color:var(--bl-chip-warn)}
+.sms-app .ol-ib.deliver{background:var(--chip-ok-bg);border-color:var(--chip-ok);color:var(--chip-ok)}
+.sms-app .ol-ib.attn:hover,.sms-app .ol-ib.deliver:hover{filter:brightness(.96)}
+/* The stage pop-ups (Review payment, Needs attention) are wider than the reject dialog and carry cards. */
+.sms-app .po-dialog.po-wide{width:min(640px,100%)}
+.sms-app .po-dialog .po-card{margin-top:14px}
+.sms-app .po-dialog .po-facts{margin-top:4px}
+/* The pager under the table: the same on the owner's Orders and the member's Sales. */
+.sms-app .ol-pager{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:16px}
+.sms-app .ol-pager .no-btn{min-height:44px;min-width:110px}
+.sms-app .ol-pager .no-btn:disabled{opacity:.42;cursor:not-allowed}
+.sms-app .ol-pager .ol-pg{min-width:96px;text-align:center;font-weight:700;color:var(--text-2)}
+/* Show details: the tint goes on the details panel only (the existing Santé --banner), which sits right under its row with a --link edge so it reads as that row's. */
+.sms-app .ol-rows .mc-rowwrap.is-open .mc-detail{margin:0 16px 16px;padding:16px;background:var(--banner);border:1px solid var(--banner-line);border-left:3px solid var(--link);border-radius:10px}
+@media (max-width:559.98px){
+  .sms-app .ol-tiles.off{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sms-app .ol-rows .mc-rowwrap.is-open .mc-detail{margin:0 10px 12px;padding:12px}
+}
+
+/* ORDERS-LOCAL-FEEDBACK-3: the Member cell (owner Orders and the member's read-only Orders share .c-cus) stays inside its column; a long unbroken value such as an e-mail wraps to a second line and never runs under the Item column. */
+@media (min-width:900px){
+  .sms-app .ol-row .c-cus{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+}
+.sms-app .po-addr{margin-top:14px}
+.sms-app .po-phone{display:flex;align-items:stretch;border:1px solid var(--bl-select-line);border-radius:8px;background:var(--bl-select-bg);overflow:hidden}
+.sms-app .po-phone-prefix{display:flex;align-items:center;padding:0 12px;color:var(--text-2);font-size:16px;border-right:1px solid var(--bl-select-line)}
+.sms-app .po-field .po-phone input{border:0;border-radius:0;min-width:0;flex:1}
+.sms-app .po-field .po-phone .is-bad{box-shadow:inset 0 0 0 1px var(--err-line)}
+/* The Add shipping details form inside the pop-up and Show details (ORDERS-ADD-SHIPPING-DETAILS): the buyer address picker (pack-picker.css) in the Orders look. */
+.sms-app .po-addrform .pp-pick-row{display:grid;gap:12px}
+.sms-app .po-addrform .pp-pick-main{min-width:0;margin-bottom:12px}
+.sms-app .po-addrform .pp-pick-zip{margin:0 0 12px}
+.sms-app .po-field.pp-pick-zip[data-zip-state="authoritative"],.sms-app .po-field.pp-pick-zip[data-zip-state="idle"],.sms-app .po-field.pp-pick-zip[data-zip-state="pending"],.sms-app .po-field.pp-pick-zip.pp-zip-note-mode[data-zip-state="suggested"]{display:none} /* .po-field{display:grid} ties the picker's hide rule; the found, idle and pending ZIP states stay hidden here too */
+.sms-app .po-addrform .pp-pick-zip .po-sub{margin:0}
+.sms-app .po-addrform .err,.sms-app .po-addrform .sf-field-error{margin:6px 0;padding-left:8px;border-left:3px solid var(--err-line);color:var(--err-h);font-size:14px}
+.sms-app .po-addrform .pp-pick .pp-pick-btn{min-height:44px}
+/* ORDERS-LOCAL-FEEDBACK-6: every pop-up closes with an X at the top right of the card (no Close or Cancel button); Update and Add shipping details sit on one line */
+.sms-app .po-dialog{position:relative}
+.sms-app .po-dialog .po-x{position:absolute;top:8px;right:8px;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:10px;background:transparent;color:var(--text-2);cursor:pointer}
+.sms-app .po-dialog .po-x:hover{background:var(--hover,rgba(127,127,127,.14));color:var(--text)}
+.sms-app .po-dialog .po-x svg{width:20px;height:20px}
+.sms-app .po-dialog h2{padding-right:44px}
+.sms-app .po-dialog .po-actions.po-pair .no-btn,.sms-app .po-actions.po-pair .no-btn,.sms-app .rg-actions.po-pair .no-btn{flex:1 1 calc(50% - 6px);min-width:0}
+@media (max-width:359px){.sms-app .po-dialog .po-actions.po-pair .no-btn,.sms-app .po-actions.po-pair .no-btn,.sms-app .rg-actions.po-pair .no-btn{flex-basis:100%}}
+/* K6: the X shows no ring when a mouse or a tap opened the pop-up; only keyboard focus shows the thin house-green outline, never blue or gold */
+.sms-app .po-dialog .po-x:focus{outline:none;box-shadow:none}
+.sms-app .po-dialog .po-x:focus-visible{outline:2px solid var(--pk-focus,#03572d);outline-offset:-2px;box-shadow:none}
+/* The pop-up covers the sticky member bar at every width and fits the screen; the head (title and X) stays at the top while the body scrolls */
+.sms-app .po-dialog .po-dhead{position:sticky;top:-24px;z-index:2;margin:-24px -24px 12px;padding:24px 56px 12px 24px;background:var(--card);border-radius:16px 16px 0 0}
+.sms-app .po-dialog .po-dhead h2{margin:0!important;padding-right:0}
+.sms-app .po-dialog .po-dhead .po-x{top:8px;right:8px}
+
+/* White on --sante-green is 3.4:1: every filled green button in the Orders pop-ups and tables is bold and 15px or larger. */
+.sms-app.so-orders .no-btn-primary,.sms-app .po-dialog .no-btn-primary,.sms-app .ol-ib.truck,.sms-app .ol-ib.pay{font-weight:700}
+.sms-app.so-orders .no-btn-primary,.sms-app .po-dialog .no-btn-primary{font-size:16px}

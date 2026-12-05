@@ -1,0 +1,27 @@
+/* The Santé green over the byte-identical TWCinc sheets (pack-dashboard-shell.css, pack-dashboard.css, pack-landing.min.css, pack-footer.min.css), which a test pins to the originals and so cannot be
+   edited. Loaded AFTER them on every document that loads them (and before pack-focus.css), with the same selectors; it sets only their green rules, through the --sante-* tokens of sante-tokens.css.
+   Not here, on purpose: the landing "lime" design on dark photo sections (--color-lime-*, #93f814, #4dee13 glows) and the focus ring. */
+/* pack-dashboard-shell.css / pack-dashboard.css: the sign-in, claim and OTP cards and the .pd dashboard greens */
+.pdn, .pd { --green: var(--sante-green); --green-dark: var(--sante-green-hover); }
+.e4 { --accent: var(--sante-green); }
+.pdn-announce { background: var(--sante-green-dark); }
+.sc-icon { background: var(--sante-green); }
+.sc-card .inp:focus { border-color: var(--sante-green); outline: 3px solid rgb(10 161 74 / .2); }
+.sc-card .btn { border-color: var(--sante-green); background: var(--sante-green); font-weight: 700; }
+.sc-card .btn:hover { background: var(--sante-green-hover); border-color: var(--sante-green-hover); }
+.sc-card .btn.ghost { background: #fff; color: var(--sante-green-hover); }
+.sc-card .link-btn { color: var(--sante-green-hover); }
+.sc-phone:focus-within { border-color: var(--sante-green); box-shadow: 0 0 0 3px rgb(10 161 74 / .2); }
+.sc-card .otp-box:focus { border-color: var(--sante-green); }
+.sc-card .otp-resend-btn { color: var(--sante-green-hover); }
+.pd .sf-om-delta--up { color: var(--sante-green-on-dark); }
+/* pack-landing.min.css: Tailwind utilities with a hard-coded green (the primary scale is already re-pointed in sante-tokens.css) */
+.bg-\[\#0b3d1c\], .bg-\[\#0b4f24\], .bg-\[\#03572d\] { background-color: var(--sante-green-dark); }
+.bg-\[\#157a38\], .bg-\[\#499e3c\] { background-color: var(--sante-green); }
+.text-\[\#0b4f24\], .text-\[\#0f6831\], .text-\[\#1d5e33\] { color: var(--sante-green-ink); }
+.text-\[\#157a38\] { color: var(--sante-green-hover); }
+.ring-\[\#157a38\], .group-aria-pressed\:ring-\[\#157a38\]:is(:where(.group)[aria-pressed=true] *), .aria-pressed\:ring-\[\#157a38\][aria-pressed=true] { --tw-ring-color: var(--sante-green); }
+.group-aria-pressed\:bg-\[\#157a38\]:is(:where(.group)[aria-pressed=true] *) { background-color: var(--sante-green); }
+.group-hover\:bg-\[\#3f8a34\]:is(:where(.group):hover *) { background-color: var(--sante-green-hover); }
+.shadow-\[0_12px_24px_-12px_rgba\(33\,121\,0\,0\.7\)\] { --tw-shadow: 0 12px 24px -12px rgb(10 161 74 / .7); }
+#pp-checkout .twc-select-box:focus-within { border-color: var(--sante-green); box-shadow: 0 0 0 4px rgb(10 161 74 / .15); }

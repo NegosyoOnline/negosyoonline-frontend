@@ -9,7 +9,7 @@
 /* Dark is the member dashboard's own switch, html[data-theme="dark"] (pack-member-bar.css); the onboarding and the checkout have none. */
 html[data-theme="dark"] .pp-pick, html[data-theme="dark"] .pp-pick-zip {
   --pp-line: #3A4A42; --pp-bg: #0f1512; --pp-panel: #17201B; --pp-ink: #E6EDE9; --pp-muted: #A9B8B0; --pp-hover: rgba(255,255,255,.07);
-  --pp-chosen: rgba(95,211,155,.14); --pp-accent: #5FD39B; --pp-lock: rgba(255,255,255,.06);
+  --pp-chosen: rgb(127 221 164 / .14); --pp-accent: var(--sante-green-on-dark,#5fd39b); --pp-lock: rgba(255,255,255,.06);
 }
 
 .pp-pick[hidden], .pp-pick [hidden], .pp-pick-fallback[hidden] { display: none !important; }
@@ -108,7 +108,7 @@ html[data-theme="dark"] .pp-pick, html[data-theme="dark"] .pp-pick-zip {
   border: 1px solid var(--pp-line); border-radius: 16px; background: var(--pp-panel); color: var(--pp-ink); font: inherit; box-shadow: 0 16px 40px rgba(0,0,0,.25);
 }
 html[data-theme="dark"] .pp-zip-dlg {
-  --pp-line: #3A4A42; --pp-bg: #0f1512; --pp-panel: #17201B; --pp-ink: #E6EDE9; --pp-muted: #A9B8B0; --pp-hover: rgba(255,255,255,.07); --pp-accent: #5FD39B;
+  --pp-line: #3A4A42; --pp-bg: #0f1512; --pp-panel: #17201B; --pp-ink: #E6EDE9; --pp-muted: #A9B8B0; --pp-hover: rgba(255,255,255,.07); --pp-accent: var(--sante-green-on-dark,#5fd39b);
 }
 .pp-zip-dlg::backdrop { background: rgba(20, 32, 27, .55); }
 .pp-zip-dlg-card { padding: 16px 20px 20px; }

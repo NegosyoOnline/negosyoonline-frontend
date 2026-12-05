@@ -5,7 +5,7 @@
    who is not the owner, no link), so the proxy turns a 404 into the same 404 and reveals nothing.
 
    The proxy is an allow-list: planOf() answers null for any browser call it does not know, and nothing reaches Django. S0 had one route (ping); S1 adds
-   Orders (Package, Product, Registrations, member recovery from an order); later slices add their own here. Same rules as src/lib/member-sms.ts. */
+   Orders (Package, Product, Registrations); later slices add their own here. Same rules as src/lib/member-sms.ts. */
 import type { StorefrontEnv } from "./env.ts";
 import { SECRET_MIN_LENGTH } from "./django.ts";
 import type { Calls } from "./pack-api.ts";
@@ -30,14 +30,12 @@ export function ownerQuery(search: URLSearchParams): Record<string, string> {
 }
 
 const FILTER = /^[a-z_]{1,24}$/;
-const PACK_KINDS = ["approve", "reject", "shipment", "shipment/correct", "delivery"];
+const PACK_KINDS = ["approve", "reject", "shipment", "shipment/correct", "delivery", "return", "address", "contact"];
 const SHOP_KINDS = ["confirm-receipt", "cancel", "ship", "deliver"];
-const IDS = /^[A-Za-z0-9_,-]{1,14000}$/;
 
 /** The contract call for a browser call, or null when the allow-list does not have it. `segments` are the path after /dashboard/store/api/.
     The browser calls the dash's own paths without the site (pack/orders/..., shop/orders/..., members/..., pack/registrations/...); the contract is
-    the same path as a POST, with the query as body fields. The one path the dash uses for two calls (GET and POST members/<id>/recovery) is
-    members/<id>/recovery and members/<id>/recovery/save. A write's body is passed as it is: Django answers 422 for a key it does not know. */
+    the same path as a POST, with the query as body fields. A write's body is passed as it is: Django answers 422 for a key it does not know. */
 export function planOf(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
   if (segments.length === 0 || segments.length > 8) return null;
   const rest = segments.join("/");
@@ -60,11 +58,6 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (GET && m(`shop/orders/${ID}`)) return to(`shop/orders/${segments[2]}`);
   if (GET && m(`shop/orders/${ID}/proofs/${ID}`)) return to(`shop/orders/${segments[2]}/proofs/${segments[4]}`, {}, true);
   if (POST && m(`shop/orders/${ID}/(${SHOP_KINDS.join("|")})`)) return to(rest, b);
-  // Help a member sign in, from an order
-  if (GET && rest === "members/by-order") return to("members/by-order", query.ids !== undefined && IDS.test(query.ids) ? { ids: query.ids } : { ids: "" });
-  if (GET && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery`);
-  if (POST && m(`members/${ID}/recovery/check`)) return to(rest, b);
-  if (POST && m(`members/${ID}/recovery`)) return to(`members/${segments[1]}/recovery/save`, b);
   // Store Contacts (S2, ClickUp z8uq9mpu7e): the dash's PATCH and DELETE are POST .../update/ and .../delete/, and the dash's create is .../add/ (CONTRACT-s2-store-contacts-routes)
   const CT = `(?!(?:status|groups|upload|add)$)${ID}`;
   const PATCH = method === "PATCH", DELETE = method === "DELETE";

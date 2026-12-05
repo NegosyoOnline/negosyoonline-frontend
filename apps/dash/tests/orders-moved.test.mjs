@@ -146,3 +146,29 @@ test("store_host (the custom domain) is used when the site has one; host is the 
   assert.equal(plain.M.ordersGone(), false);
   assert.match(read("app.js"), /l\[2\] === "\/orders\/" && window\.NOOrdersMoved && window\.NOOrdersMoved\.ordersGone\(\)/);
 });
+
+test("ORDERS-LOCAL-FEEDBACK-6: the dash Orders pop-ups close with an X at the top right; no Cancel, Back or Close button; the X is 44px", () => {
+  const js = read("pack-orders.js"), css = fs.readFileSync(path.join(JS, "..", "css", "pack-orders.css"), "utf8");
+  assert.doesNotMatch(js, /btn\("(Cancel|Back|Close)"/);
+  assert.match(js, /function xBtn\(fn\)[^\n]*aria-label", "Close"/);
+  assert.equal((js.match(/add\(h\("div", "po-dhead"\), xBtn\(/g) || []).length, 2, "the reject dialog and the shared shell (ship, deliver) both draw the X in the head");
+  assert.match(css, /\.po-dialog \.po-x\{position:absolute;top:8px;right:8px;width:44px;height:44px/);
+});
+
+test("the dash Orders pop-up sits above the page header at every width and keeps its head at the top", () => {
+  const css = fs.readFileSync(path.join(JS, "..", "css", "pack-orders.css"), "utf8"), js = read("pack-orders.js");
+  assert.match(css, /\.po-overlay\{position:fixed;inset:0;z-index:130;/);
+  assert.match(css, /max-height:calc\(100dvh - 32px/);
+  assert.match(css, /\.po-dialog \.po-dhead\{position:sticky;top:-24px;/);
+  assert.equal((js.match(/"po-dhead"/g) || []).length, 2);
+});
+
+test("the dash pop-up head class is not the table header class, and no display:none or table rule can reach it", () => {
+  const css = fs.readFileSync(path.join(JS, "..", "css", "pack-orders.css"), "utf8");
+  assert.match(css, /\.po-head\b/);
+  for (const rule of css.match(/[^{}]+\{[^}]*\}/g) || []) {
+    const sel = rule.slice(0, rule.indexOf("{"));
+    if (/po-dhead/.test(sel)) { assert.doesNotMatch(rule, /display\s*:\s*none/, sel); assert.doesNotMatch(rule, /text-transform|grid-template-columns/, sel); }
+  }
+  assert.doesNotMatch(read("pack-orders.js"), /"po-head"/);
+});

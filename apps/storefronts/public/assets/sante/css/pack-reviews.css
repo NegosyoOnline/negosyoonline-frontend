@@ -21,7 +21,7 @@
 .sf-review:first-child { border-top: 0; }
 .sf-review-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .sf-review-name { font-size: 15px; color: var(--text, #111); }
-.sf-verified { font-size: 12px; font-weight: 700; color: var(--green-dark, #0a6b3a); background: rgba(0, 90, 40, 0.08); border-radius: 999px; padding: 2px 10px; }
+.sf-verified { font-size: 12px; font-weight: 700; color: var(--green-dark, #0a6b3a); background: rgb(9 78 38 / 0.08); border-radius: 999px; padding: 2px 10px; }
 .sf-review-date { font-size: 13px; color: var(--text-light, #6b7a70); margin-top: 4px; }
 .sf-review-body { font-size: 15px; line-height: 1.6; color: var(--text-secondary, #4a5a50); margin-top: 8px; overflow-wrap: anywhere; }
 .sf-review-body p { margin: 0 0 8px; }
@@ -36,7 +36,7 @@
 .sf-rv-pname { font-weight: 700; font-size: 15px; color: var(--text, #111); margin-bottom: 6px; }
 .sf-rv-ask { font-size: 14px; color: var(--text-secondary, #4a5a50); margin: 0 0 10px; }
 .sf-rv-notice { font-size: 14px; font-weight: 600; margin: 6px 0 10px; padding: 10px 12px; border-radius: 8px; }
-.sf-rv-notice.is-ok { background: rgba(0, 90, 40, 0.08); color: var(--green-dark, #0a6b3a); }
+.sf-rv-notice.is-ok { background: rgb(9 78 38 / 0.08); color: var(--green-dark, #0a6b3a); }
 .sf-rv-notice.is-err { background: #fdecec; color: #8a1c1c; }
 .sf-rv-mine { font-size: 14px; color: var(--text-secondary, #4a5a50); }
 .sf-rv-mybody { margin: 6px 0 8px; overflow-wrap: anywhere; }

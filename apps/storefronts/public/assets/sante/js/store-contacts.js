@@ -415,7 +415,8 @@
   /* The page is the My Team list; Legacy Distributor and Upload CSV open in its place with a Back button (S.tab). */
   function backBar() {
     var bar = h("div", "ct-back-bar");
-    add(bar, btn("Back to My Team", "ghost", function () { switchTab("list"); }));
+    var a = h("button", "ct-back-link", "\u2190 Back to My Team"); a.setAttribute("type", "button"); a.addEventListener("click", function () { switchTab("list"); }); /* text-only link (Coach Ed, 2026-12-05) */
+    add(bar, a);
     return bar;
   }
   function render() {

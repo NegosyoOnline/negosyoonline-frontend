@@ -197,6 +197,13 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   assert.match(dist, /role: "combobox"/);
   assert.doesNotMatch(dist, /innerHTML|insertAdjacentHTML|document\.write|eval\(|\/assets\/samples\//);
   assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css", "pack-store-distributors.css"), "utf8"), /#c59a3b/i);
+  // MYTEAM-COUNTS-IN-TABS: no count cards; the counts ride in the tab labels "All (N)", "Claimed (N)", "Not yet claimed (N)" (Coach Ed, 2026-12-05)
+  assert.doesNotMatch(dist, /ds-tile|drawTiles/);
+  assert.match(dist, /\["all", "All", "invited"\], \["claimed", "Claimed", "claimed"\], \["unclaimed", "Not yet claimed", "unclaimed"\]/);
+  assert.match(dist, /st\[1\] \+ " \(" \+ n \+ "\)"/);
+  // MYTEAM-BACK-TEXT-LINK: a text-only link, not a button
+  assert.match(src, /"\\u2190 Back to My Team"/);
+  assert.doesNotMatch(src, /btn\("Back to My Team"/);
   assert.match(src, /window\.NOStoreContacts = /);
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
   assert.doesNotMatch(css, /body\.dash-app/);

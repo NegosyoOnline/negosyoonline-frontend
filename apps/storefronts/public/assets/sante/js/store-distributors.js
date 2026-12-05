@@ -7,8 +7,8 @@
    ctx: { site, D } (D is window.NODash; both optional). The site comes from ctx.site when given; otherwise it is read the way the other dash pages do (GET /sites/ then D.siteFromQuery, i.e. ?site= or the first site).
    mount(panelEl, ctx) draws into panelEl and is safe to call again (it unmounts first). unmount() removes everything it drew and every listener and timer; safe to call at any time.
    available(ctx) -> Promise<boolean>: true only when GET /sites/{id}/members/distributors/ answers 200 (a 404 means not a Santé site, or the members switch is off).
-   Reads GET /sites/{id}/members/distributors/?state=all|claimed|unclaimed&q=&page= (apps/members/api_distributors.py): this site only, 20 a page, in username order. The counts (Invited,
-   Claimed, Not yet claimed) are for the whole site; the filter and the search only change the rows. The mobile arrives already masked. No export. The Rank column shows the rank (rank_label, "-" if none); its chip opens the Rank dialog, which posts
+   Reads GET /sites/{id}/members/distributors/?state=all|claimed|unclaimed&q=&page= (apps/members/api_distributors.py): this site only, 20 a page, in username order. The counts (All = Invited,
+   Claimed, Not yet claimed) sit in the filter tabs, "All (N)", and are for the whole site; the filter and the search only change the rows. The mobile arrives already masked. No export. The Rank column shows the rank (rank_label, "-" if none); its chip opens the Rank dialog, which posts
    .../members/distributors/<invite_id>/rank/ (OWNER-RANK-EDIT, z8uq9mq7x3, Coach Ed 2026-12-05). "Add distributor" (POST .../members/distributors/ with username, mobile, first_name,
    last_name, type, rank, sponsor_username, diamond_username; the 400's field errors show under their boxes) and "Upload list" (one POST .../members/distributors/import/ {text}; the result shows counts
    and the refused lines, "Line N: reason"; sample file linked from the page) still take a rank: it is the imported starting rank. Sponsor and Diamond show "username - Name" when the
@@ -17,7 +17,7 @@
 (function () {
   var D = window.NOOwner;
   var token = 0, S = null, rootEl = null;
-  var STATES = [["all", "All"], ["claimed", "Claimed"], ["unclaimed", "Not yet claimed"]];
+  var STATES = [["all", "All", "invited"], ["claimed", "Claimed", "claimed"], ["unclaimed", "Not yet claimed", "unclaimed"]];
   var RANKS = [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"]]; /* fallback; the API's `ranks` wins */
   var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5" };
 
@@ -430,12 +430,11 @@
     addBtn.setAttribute("type", "button"); upBtn.setAttribute("type", "button");
     addBtn.addEventListener("click", function () { addDialog(addBtn); }); upBtn.addEventListener("click", function () { uploadDialog(upBtn); });
     add(acts, addBtn, upBtn); add(head, txt, acts, tools);
-    var tiles = h("div", "ds-tiles"); tiles.setAttribute("id", "ds-tiles"); tiles.setAttribute("role", "group"); tiles.setAttribute("aria-label", "Distributor counts for the whole store");
     var chips = h("div", "ds-chips"); chips.setAttribute("id", "ds-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter distributors");
     var body = h("div", "ds-body"); body.setAttribute("id", "ds-body");
     var flash = h("p", "ds-flash"); flash.setAttribute("id", "ds-flash"); flash.setAttribute("role", "status");
-    add(main, flash, tiles, chips, body); add(c, head, main);
-    drawTiles(); drawChips(); drawBody();
+    add(main, flash, chips, body); add(c, head, main);
+    drawChips(); drawBody();
     return c;
   }
   function read() {
@@ -447,24 +446,15 @@
       if (!res.ok) { s.status = "error"; s.err = msgOf(res, ""); drawBody(); return; }
       s.data = res.data || {}; s.status = "ok";
       if (typeof s.data.page === "number" && s.data.page !== s.page) s.page = s.data.page;
-      drawTiles(); drawChips(); drawBody(); say("Distributors updated");
-    });
-  }
-  function drawTiles() {
-    var box = byId("ds-tiles"); if (!box || !S) return;
-    var c = S.data && S.data.counts || null;
-    clear(box);
-    [["Invited", c && c.invited, "invited"], ["Claimed", c && c.claimed, "claimed"], ["Not yet claimed", c && c.unclaimed, "unclaimed"]].forEach(function (t) {
-      var tile = h("div", "ds-tile ds-tile-" + t[2]);
-      add(tile, h("span", "ds-tile-n", c ? count(t[1]) : "–"), h("span", "ds-tile-l", t[0]));
-      add(box, tile);
+      drawChips(); drawBody(); say("Distributors updated");
     });
   }
   function drawChips() {
     var box = byId("ds-chips"); if (!box || !S) return;
+    var c = S.data && S.data.counts || null; /* the whole-site counts ride in the tab labels: All (Invited), Claimed, Not yet claimed */
     clear(box);
     STATES.forEach(function (st) {
-      var on = S.state === st[0], b = h("button", "ds-chip" + (on ? " is-on" : ""), st[1]);
+      var on = S.state === st[0], n = c ? count(c[st[2]]) : "–", b = h("button", "ds-chip" + (on ? " is-on" : ""), st[1] + " (" + n + ")");
       b.setAttribute("type", "button"); b.setAttribute("aria-pressed", String(on));
       b.addEventListener("click", function () { if (!S || S.state === st[0]) return; S.state = st[0]; S.page = 1; drawChips(); read(); });
       add(box, b);

@@ -70,6 +70,8 @@ const sentTo = (posted: URLSearchParams | FormData): string => {
   const v = String(posted.get("sent_to") ?? "");
   return MASKED.test(v) ? v : "";
 };
+/* The delivery channel a code-step page carries: only the exact value "email" is taken back; the email fallback sets it, a fresh request or "Text me instead" clears it. */
+const sentVia = (posted: URLSearchParams | FormData, action: string): "" | "email" => (action === "email" || (["resend", "verify"].includes(action) && posted.get("sent_via") === "email") ? "email" : "");
 
 export async function POST(request: Request): Promise<Response> {
   const site = await siteFor(request);
@@ -80,6 +82,7 @@ export async function POST(request: Request): Promise<Response> {
   const key = nextKey(posted.get("next"));
   const action = posted.get("action") ?? "request";
   const carried = action === "request" ? maskEmail(posted.get("contact") ?? "") : sentTo(posted);
+  const via = sentVia(posted, action);
   const base = { host: call.host, visitor_ip: call.visitor_ip };
   const c = { env: call.env };
 
@@ -90,12 +93,12 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (action === "verify") {
-    if (!call.binding) return page(request, site, signInModel({ step: "code", next: key, sent_to: carried, error_code: "code_expired", error_message: EXPIRED, field_errors: { code: EXPIRED } }));
+    if (!call.binding) return page(request, site, signInModel({ step: "code", next: key, sent_to: carried, sent_via: via, error_code: "code_expired", error_message: EXPIRED, field_errors: { code: EXPIRED } }));
     const result = await memberSignInVerify({ ...base, binding: call.binding, code: posted.get("code") ?? "" }, c);
     if (result.state === "unavailable") return neutralNotFound();
-    if (result.state === "failed") return page(request, site, failedModel({ step: "code", next: key, sent_to: carried }));
+    if (result.state === "failed") return page(request, site, failedModel({ step: "code", next: key, sent_to: carried, sent_via: via }));
     if (result.state === "refused") {
-      const { model, status } = refused(result, { step: "code", next: key, sent_to: carried });
+      const { model, status } = refused(result, { step: "code", next: key, sent_to: carried, sent_via: via });
       return page(request, site, model, status);
     }
     const response = redirect(nextTarget(key));
@@ -122,11 +125,11 @@ export async function POST(request: Request): Promise<Response> {
   if (result.state === "ok") {
     const answer: SignInAnswer = result;
     response = await page(request, site, signInModel({
-      step: "code", next: key, message: answer.message, sent_to: carried, offer_email: answer.offer_email,
+      step: "code", next: key, message: answer.message, sent_to: carried, sent_via: via, offer_email: answer.offer_email,
       sms_in: 0, email_in: COUNTDOWN,
     }));
   } else if (result.state === "refused") {
-    const { model, status } = refused(result, { step, next: key, sent_to: carried });
+    const { model, status } = refused(result, { step, next: key, sent_to: carried, sent_via: via });
     response = await page(request, site, model, status);
   } else {
     response = await page(request, site, failedModel({ step, next: key }));

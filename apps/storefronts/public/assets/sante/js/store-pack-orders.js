@@ -232,10 +232,11 @@
       S.details[id] = r.data; render();
     });
   }
-  /* The buyer's contact can be updated until the order ships. The API says so with a flag (the exact field is confirmed with the back end); until it is in the payloads, "not shipped" decides. */
+  /* The buyer's contact can be updated until the order ships. The API says so: the detail's top-level contact_update_allowed and, when there is a member, member_contact.can_update
+     (both must be true when sent). Only when neither field is there does "not shipped, delivered or returned" decide. */
   function canUpdateContact(o, d) {
-    var f = d && d.can_update_contact; if (typeof f !== "boolean") f = o && o.can_update_contact;
-    if (typeof f === "boolean") return f;
+    var mc = memberContact(d), flags = [d && d.contact_update_allowed, mc && mc.can_update].filter(function (x) { return typeof x === "boolean"; });
+    if (flags.length) return flags.every(function (x) { return x; });
     var s = (o && o.shipment_status) || (d && d.shipment_status) || (d && d.shipment ? "shipped" : "");
     return s !== "shipped" && s !== "delivered" && s !== "returned";
   }

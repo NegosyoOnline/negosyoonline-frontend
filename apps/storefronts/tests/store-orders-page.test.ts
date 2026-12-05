@@ -676,21 +676,22 @@ test("Update and Add shipping details close the Needs attention pop-up and open 
 });
 
 test("the buyer contact Update is gone once the order is shipped or later, in Show details and in Needs attention; the API flag decides when it is sent; a 409 refusal is an error toast", async () => {
-  for (const over of [{ shipment_status: "shipped" }, { shipment_status: "delivered" }, { shipment_status: "returned" }, { can_update_contact: false }]) {
-    const t = await openPage({ orders: [order("o1", "SMP1", { shipping_enabled: true, ...over })], detail: { ...EMAIL_DETAIL } });
+  const MC = EMAIL_DETAIL.member_contact;
+  for (const [over, det] of [[{ shipment_status: "shipped" }, {}], [{ shipment_status: "delivered" }, {}], [{ shipment_status: "returned" }, {}], [{}, { contact_update_allowed: false }], [{}, { member_contact: { ...MC, can_update: false } }]] as const) {
+    const t = await openPage({ orders: [order("o1", "SMP1", { shipping_enabled: true, ...over })], detail: { ...EMAIL_DETAIL, ...det } });
     slotBtn(t, 0, "Show details").fire("click"); await t.settle();
-    assert.ok(t.$("po-body").textContent.includes("ana@example.test"), JSON.stringify(over));
-    assert.ok(!t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, JSON.stringify(over));
+    assert.ok(t.$("po-body").textContent.includes("ana@example.test"), JSON.stringify([over, det]));
+    assert.ok(!t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, JSON.stringify([over, det]));
   }
-  const flagged = await openPage({ orders: [order("o1", "SMP1", { shipping_enabled: true, shipment_status: "shipped", can_update_contact: true })], detail: { ...EMAIL_DETAIL } });
+  const flagged = await openPage({ orders: [order("o1", "SMP1", { shipping_enabled: true, shipment_status: "shipped" })], detail: { ...EMAIL_DETAIL, contact_update_allowed: true, member_contact: { ...MC, can_update: true } } });
   slotBtn(flagged, 0, "Show details").fire("click"); await flagged.settle();
-  assert.ok(flagged.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length === 1, "the flag wins over the status");
-  const t = await openPage({ orders: [ATTN()], detail: EMAIL_DETAIL, contact: { status: 409, body: { error: { code: "order_shipped", message: "This order has shipped, so the contact cannot be changed." } } } });
+  assert.ok(flagged.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length === 1, "contact_update_allowed and member_contact.can_update win over the status");
+  const t = await openPage({ orders: [ATTN()], detail: EMAIL_DETAIL, contact: { status: 409, body: { error: { code: "order_shipped", message: "This order has shipped, so the buyer's details can no longer be updated." } } } });
   slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
   dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
   const em = dlgInput(t, "new_email"); em.value = "x@example.test"; em.fire("input");
   dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
-  assert.match(t.doc.body.textContent, /This order has shipped, so the contact cannot be changed\./);
+  assert.match(t.doc.body.textContent, /This order has shipped, so the buyer's details can no longer be updated\./);
 });
 
 test("the pop-up CSS puts a 44px X at the top right and two equal buttons on one line, one per row only under 360px", () => {

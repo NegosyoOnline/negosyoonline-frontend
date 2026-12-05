@@ -80,7 +80,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-education.css": "700a35f3", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
   "css/pack-store-orders.css": "5b1c0ee5", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
   "js/store-boot.js": "77b0baf5", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
-  "js/store-pack-orders.js": "598a8a94", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
+  "js/store-pack-orders.js": "315b8197", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "fa1888fc", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
   "css/pack-store-contacts.css": "95348c6b", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
   "js/store-contacts.js": "11201e08", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
@@ -105,7 +105,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-prospects-boot.js": "30426bdc", // this storefront's own file: starts the Prospect List (ClickUp z8uq9mpu7g)
   "js/order-address.js": "9ea131dd", // this storefront's own file: the Add shipping details form of the store Orders and the member's Sales, built on the address picker (ClickUp z8uq9mq7zw)
   "js/order-contact.js": "75e24a9c", // this storefront's own file: the Update form for an order's buyer email and mobile (ClickUp z8uq9mq7zw, ORDERS-LOCAL-FEEDBACK-5)
-  "js/member-sales.js": "a5e2ad02", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
+  "js/member-sales.js": "8638c83e", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
   "js/owner-dash.js": "2b52ea38", // this storefront's own file: the NOOwner shim the owner screens call (ClickUp z8uq9mpr5g, S0 of the sales menus)
   "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload
   // Member Home v3 corrections 1 (ClickUp z8uq9mgmjg): Coach Ed's four category photos (800px) and the brown parcel (400px, with alpha)

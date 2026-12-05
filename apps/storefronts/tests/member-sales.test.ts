@@ -360,11 +360,14 @@ test("Sales Update: 422 and 409 field messages show under the fields, and anothe
 });
 
 test("Sales: Update is gone for a shipped order and follows the API flag when it is sent", async () => {
-  for (const over of [{ status: "shipped" }, { status: "delivered" }, { status: "verified", can_update_contact: false }]) {
+  for (const over of [{ status: "shipped" }, { status: "delivered" }, { status: "verified", contact_update_allowed: false }]) {
     const t = await openSales({ rows: [sale("o1", "SMP1", over)] });
     t.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
     const w = t.rows()[0].parentNode!;
     assert.ok(w.textContent.includes("joy@example.test"), JSON.stringify(over));
     assert.ok(!w.all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, JSON.stringify(over));
   }
+  const on = await openSales({ rows: [sale("o1", "SMP1", { status: "shipped", contact_update_allowed: true })] });
+  on.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await on.settle();
+  assert.equal(on.rows()[0].parentNode!.all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, 1, "contact_update_allowed wins over the status");
 });

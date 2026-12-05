@@ -185,10 +185,9 @@
   /* ---- the member's contact with its Update action (ORDERS-LOCAL-FEEDBACK-5, ClickUp z8uq9mq7zw): Name, Username, Mobile and the full Email; Update opens a small form (New email, New mobile, at least one) that helps a new member sign in. ---- */
   function OC() { return window.NOOrderContact || null; } /* order-contact.js: the form and its checks */
   function contactState(id) { return S.contact[id] || (S.contact[id] = { open: false, v: {}, errs: {}, form: "", busy: false }); }
-  /* The contact can be updated until the order ships: the API's flag when it sends one, otherwise "not shipped". */
+  /* The contact can be updated until the order ships: the detail's top-level contact_update_allowed (the list rows do not carry it); only when it is absent does "not shipped, delivered or returned" decide. */
   function canUpdateContact(o, d) {
-    var f = d && d.can_update_contact; if (typeof f !== "boolean") f = o && o.can_update_contact;
-    if (typeof f === "boolean") return f;
+    if (d && typeof d.contact_update_allowed === "boolean") return d.contact_update_allowed;
     var s = (o && o.status) || (d && d.status);
     return s !== "shipped" && s !== "delivered" && s !== "returned";
   }

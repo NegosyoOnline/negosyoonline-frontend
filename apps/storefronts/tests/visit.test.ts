@@ -150,3 +150,57 @@ test("the visit route passes a good referrer to Django and drops a bad one witho
   assert.ok(src.includes("referrerOf(body.referrer)"));
   assert.ok(src.includes("...(referrer === undefined ? {} : { referrer })"));
 });
+
+/* ---- referral gaps (ClickUp z8uq9mq850): begin without a video, and ?ref= on a direct checkout -------------------- */
+function runScript(file: string, opts: { search: string; stored: string; iframe: boolean; ids: string[] }) {
+  const posts: Record<string, unknown>[] = [];
+  const form = { addEventListener: () => {}, querySelector: () => null, appendChild: () => {} };
+  const doc = {
+    querySelector: () => (opts.iframe ? {} : null),
+    getElementById: (id: string) => (opts.ids.includes(id) ? form : null),
+    createElement: () => ({}),
+    head: { appendChild: () => {} },
+  };
+  let stored = opts.stored;
+  const win = {
+    location: { search: opts.search },
+    localStorage: { getItem: () => stored, setItem: (_k: string, v: string) => { stored = v; } },
+  };
+  const fetchStub = (_u: string, init: { body: string }) => {
+    posts.push(JSON.parse(init.body));
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ref: "newref" }) });
+  };
+  new Function("window", "document", "fetch", "setTimeout", "URLSearchParams", readFileSync(path.join(JS, file), "utf8").replace(/^[\s\S]*?(?=\/\* The Membership Pack page visitor)/, ""))(
+    win, doc, fetchStub, () => 0, URLSearchParams);
+  return { posts, stored: () => stored };
+}
+const tick = () => new Promise((r) => setImmediate(r));
+
+test("the landing script sends the begin with ?ref= even when the page has no video", async () => {
+  const r = runScript("pack-visit.js", { search: "?ref=ana", stored: "", iframe: false, ids: [] });
+  await tick();
+  assert.deepEqual(r.posts, [{ op: "begin", ref: "", funnel: "pack_page", referrer: "ana" }]);
+  assert.equal(r.stored(), "newref");
+});
+
+test("the checkout script passes ?ref= as referrer on a fresh browser, with the stored ref when there is one, and not otherwise", async () => {
+  const fresh = runScript("pack-checkout.js", { search: "?ref=ana", stored: "", iframe: false, ids: ["place-form"] });
+  await tick(); await tick();
+  assert.deepEqual(fresh.posts[0], { op: "begin", ref: "", referrer: "ana" });
+  assert.equal(fresh.posts[1].event, "checkout");
+  assert.equal(fresh.posts[1].ref, "newref");
+
+  const stored = runScript("pack-checkout.js", { search: "?ref=ana", stored: "oldvisit", iframe: false, ids: ["place-form"] });
+  await tick(); await tick();
+  assert.deepEqual(stored.posts[0], { op: "begin", ref: "oldvisit", referrer: "ana" });
+
+  const plain = runScript("pack-checkout.js", { search: "", stored: "oldvisit", iframe: false, ids: ["place-form"] });
+  await tick();
+  assert.equal(plain.posts.length, 1, "no ?ref=: no begin, only the checkout event");
+  assert.deepEqual(plain.posts[0], { op: "event", ref: "oldvisit", event: "checkout" });
+
+  const plainFresh = runScript("pack-checkout.js", { search: "", stored: "", iframe: false, ids: ["place-form"] });
+  await tick();
+  assert.equal(plainFresh.posts[0].op, "begin");
+  assert.ok(!("referrer" in plainFresh.posts[0]) || plainFresh.posts[0].referrer === undefined);
+});

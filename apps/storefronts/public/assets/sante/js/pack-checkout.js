@@ -255,10 +255,13 @@ return fetch(URL,{method:"POST",headers:{"Content-Type":"application/json"},body
 .then(function(r){if(r.status===404&&payload.op!=="begin"){store("");}return r.ok?r.json():null;}).catch(function(){return null;});
 }
 var ref=store(),ready=null;
-/* A buyer who came straight to the checkout has no visit yet: one is made first. */
+/* A buyer who came straight to the checkout has no visit yet: one is made first. A ?ref= on the address goes as `referrer`
+   (with the stored visit ref, if any, so the server can attach it to a visit that has none yet; it keeps the first one). */
+function referrer(){try{return new URLSearchParams(window.location.search).get("ref")||undefined;}catch(e){return undefined;}}
+var referrerRef=referrer();
 function visit(){
-if(ref){return Promise.resolve(ref);}
-if(!ready){ready=send({op:"begin",ref:""}).then(function(a){if(a&&typeof a.ref==="string"){ref=a.ref;store(ref);}ready=null;return ref;});}
+if(ref&&!referrerRef){return Promise.resolve(ref);}
+if(!ready){ready=send({op:"begin",ref:ref||"",referrer:referrerRef}).then(function(a){if(a&&typeof a.ref==="string"){ref=a.ref;store(ref);referrerRef=undefined;}ready=null;return ref;});}
 return ready;
 }
 forms.forEach(function(f){

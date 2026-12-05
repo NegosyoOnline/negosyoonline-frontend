@@ -63,17 +63,14 @@ test("every route the ported dash scripts call is on the allow-list, and goes to
     ["POST", "shop/orders/o_1/cancel", "shop/orders/o_1/cancel"],
     ["POST", "shop/orders/o_1/ship", "shop/orders/o_1/ship"],
     ["POST", "shop/orders/o_1/deliver", "shop/orders/o_1/deliver"],
-    ["GET", "members/by-order", "members/by-order", { ids: "a,b" }],
-    ["GET", "members/m_1/recovery", "members/m_1/recovery"],
-    ["POST", "members/m_1/recovery/check", "members/m_1/recovery/check"],
-    ["POST", "members/m_1/recovery", "members/m_1/recovery/save"],
+    ["POST", "pack/orders/o_1/contact", "pack/orders/o_1/contact"],
   ];
   for (const [method, p, to, query] of cases) {
     const got = plan(method, p, query ?? {});
     assert.equal(got?.path, to, `${method} ${p}`);
   }
   assert.deepEqual(plan("GET", "pack/orders", { filter: "all" })?.payload, { filter: "all" });
-  assert.deepEqual(plan("GET", "members/by-order", { ids: "a,b" })?.payload, { ids: "a,b" });
+  assert.deepEqual(plan("POST", "pack/orders/o_1/contact", {}, { new_email: "a@b.test", new_mobile: "09171234567" })?.payload, { new_email: "a@b.test", new_mobile: "09171234567" });
   assert.deepEqual(plan("POST", "pack/orders/o_1/reject", {}, { state_version: 3, reason_code: "other" })?.payload, { state_version: 3, reason_code: "other" });
   assert.equal(plan("GET", "pack/orders/o_1/proofs/p_2")?.file, true);
   assert.equal(plan("GET", "shop/orders/o_1/proofs/p_2")?.file, true);
@@ -86,7 +83,7 @@ test("anything else is not on the allow-list: other areas, wrong methods, odd id
     ["POST", "pack/orders"], ["DELETE", "pack/orders/o_1"], ["PATCH", "pack/orders/o_1/approve"], ["GET", "pack/orders/o_1/approve"],
     ["POST", "pack/orders/o_1/refund"], ["POST", "pack/orders/o_1/shipment/delete"], ["POST", "shop/orders/o_1/approve"], ["POST", "shop/orders"],
     ["GET", "pack/orders/../x"], ["GET", "pack/orders/o 1"], ["GET", "pack/orders/o.1"], ["GET", "pack/orders/o_1/proofs"], ["GET", "pack/orders/o_1/proofs/p/x"],
-    ["GET", "members/m_1"], ["POST", "members/m_1/recovery/save"], ["GET", "members/m_1/recovery/check"], ["POST", "pack/registrations/m_1/delete"],
+    ["GET", "members/m_1"], ["POST", "members/m_1/recovery/save"], ["GET", "members/m_1/recovery/check"], ["GET", "members/by-order"], ["GET", "members/m_1/recovery"], ["POST", "members/m_1/recovery"], ["POST", "members/m_1/recovery/check"], ["POST", "pack/registrations/m_1/delete"],
     ["GET", "sites/me/pack/orders"], ["GET", "a/b/c/d/e/f/g/h/i"],
   ];
   for (const [m, p] of refused) assert.equal(plan(m, p), null, `${m} ${p}`);
@@ -95,7 +92,6 @@ test("anything else is not on the allow-list: other areas, wrong methods, odd id
 
 test("the query is plain: an odd filter is dropped, ids are bounded, long values are dropped", () => {
   assert.deepEqual(plan("GET", "pack/orders", { filter: "all; drop" })?.payload, {});
-  assert.deepEqual(plan("GET", "members/by-order", { ids: "a b" })?.payload, { ids: "" });
   const q = ownerQuery(new URLSearchParams("filter=all&ids=" + "a,".repeat(500) + "&x=" + "y".repeat(200) + "&Bad=1"));
   assert.equal(q.filter, "all");
   assert.equal(q.ids?.length, 1000);
@@ -178,7 +174,7 @@ test("the Orders page: one list with no tab bar, the dash's element ids, the sty
   assert.ok(!OWNER_SCRIPTS.includes("js/store-shop-orders.js"), "Product Orders script is not loaded");
   const scripts = [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
   assert.deepEqual(scripts.filter((s) => OWNER_SCRIPTS.includes(s)), OWNER_SCRIPTS);
-  assert.ok(scripts.indexOf("js/store-recovery.js") < scripts.indexOf("js/store-pack-orders.js"));
+  assert.ok(!OWNER_SCRIPTS.includes("js/store-recovery.js") && !page.includes("store-recovery"), "Help this member sign in is gone");
   assert.ok(scripts.indexOf("js/store-registrations.js") < scripts.indexOf("js/store-pack-orders.js"));
   for (const css of OWNER_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));
   assert.ok(page.indexOf("pack-sms-base.css") < page.indexOf("pack-store-orders.css"));
@@ -206,7 +202,7 @@ test("the Orders page has its own policy that adds blob: to img-src and nothing 
 });
 
 test("the ported scripts: window.NOOwner only, no native select, no Django address, the house dropdown for the courier", () => {
-  const files = ["store-boot", "store-pack-orders", "store-shop-orders", "store-recovery", "store-registrations"].map((n) => [n, readFileSync(path.join(PUBLIC, "js", `${n}.js`), "utf8")]);
+  const files = ["store-boot", "store-pack-orders", "store-shop-orders", "store-registrations", "order-contact"].map((n) => [n, readFileSync(path.join(PUBLIC, "js", `${n}.js`), "utf8")]);
   for (const [name, src] of files) {
     assert.doesNotMatch(src, /NODash|apiBase\s*\+|api\.negosyo|\/v1\/sites/, `${name}`);
     assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|document\.write|eval\(/, `${name}`);

@@ -1,6 +1,6 @@
 /* The store owner's pages inside the Santé Dashboard (ClickUp z8uq9mpr5g, S0 of the sales menus; z8uq9mptz0, S1: Orders). The page is a frame with the
    same element ids as the dash Orders (view-pack-orders, po-body): the screens are drawn by the
-   scripts ported from the approved dash UI (apps/dash pack-orders.js, shop-orders.js, member-recovery.js, registrations.js) into public/assets/sante/js/store-*.js,
+   scripts ported from the approved dash UI (apps/dash pack-orders.js, shop-orders.js, registrations.js) into public/assets/sante/js/store-*.js,
    and they reach Django only through the owner shim (owner-dash.js) and the proxy /dashboard/store/api/. No inline script. */
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
@@ -10,10 +10,10 @@ export { STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PRO
 
 export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 /** The dash tokens and shared pieces under .sms-app first, then the Orders sheet. */
-export const OWNER_STYLES = ["css/pack-sms-base.css", "css/pack-picker.css", "css/pack-store-orders.css"];
-/** The load order matters: the shim first, the recovery and registration pieces before the Package screen that asks for them, the boot script last.
+export const OWNER_STYLES = ["css/pack-sms-base.css", "css/pack-picker.css", "css/pack-select.css", "css/pack-store-orders.css"];
+/** The load order matters: the shim first, the registration piece before the Package screen that asks for them, the boot script last.
     ORDERS-PAGE-REWORK (z8uq9mq7zw): Product Orders (store-shop-orders.js) is no longer loaded here; the shop backend is untouched. */
-export const OWNER_SCRIPTS = ["js/owner-dash.js", "js/store-recovery.js", "js/store-registrations.js", "js/pack-address.js", "js/order-address.js", "js/store-pack-orders.js", "js/store-boot.js"];
+export const OWNER_SCRIPTS = ["js/owner-dash.js", "js/store-registrations.js", "js/pack-select.js", "js/pack-address.js", "js/order-address.js", "js/order-contact.js", "js/store-pack-orders.js", "js/store-boot.js"];
 
 /** The data files and ZIP route of the address picker (the buyer pages' own; /checkout/zip/ needs only the store host, so a signed-in dashboard page can reach it). Read by order-address.js from this
     frame; it is not a data-pp-address element, so pack-address.js never starts on the frame itself. */

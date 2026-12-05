@@ -2,7 +2,7 @@
    ("/sites/<id>/..."); window.NOOwner (owner-dash.js) drops the site part and the proxy /dashboard/store/api/ passes them on. Same rules as the dash file below. */
 /* ORDERS-PAGE-REWORK (ClickUp z8uq9mq7zw): one list of orders, no tabs. Columns: Order # | Member | Membership package | Payment | Total | Status | Action.
    Show details (the down arrow) holds the order's details, the payment proof, the Registration card (the detail's "registration" block, drawn by store-registrations.js)
-   and "Help this member sign in" (only for a member who has never signed in). The status cards filter the table; there is no payment review queue. This page is the
+   and the buyer's contact with its Update action (ORDERS-LOCAL-FEEDBACK-5). The status cards filter the table; there is no payment review queue. This page is the
    store owner's. ORDERS-LOCAL-FEEDBACK-5 (ClickUp z8uq9m92fv): Action is exactly two slots, centred: slot 1 is the order's current-stage icon (Review payment, Needs attention, Book to courier, Mark delivered; an empty placeholder when there is none) and slot 2 the Show details arrow. Review payment opens a pop-up with the payment details and Approve / Reject…; Needs attention opens a pop-up with what is missing (the Registration card and / or the buyer's contact for the missing address). The table shows 10 orders a page.
    Orders > Package Order (ClickUp z8uq9me9qw, PK10; design z8uq9me7x9 revision 4): the Subscriber reviews the bank-transfer
    proofs of Membership Package orders. Reads GET /sites/ and GET /sites/{id}/pack/orders/ (one read of everything, the three
@@ -24,10 +24,9 @@
     ["reference_mismatch", "Reference number is missing or does not match."], ["wrong_account", "Payment was sent to the wrong account."], ["other", "Other, with a mandatory written explanation."]];
   var STALE = "This order changed. Reload it and try again.";
   var S, token = 0, urls = {}, closeDlg = null;
-  function MR() { return window.NOMemberRecovery || null; } /* member-recovery.js loads after this file (ClickUp z8uq9mek5y) */
   function REG() { return window.NORegistrations || null; } /* registrations.js: the Registration card of the order detail (ORDERS-PAGE-REWORK, ClickUp z8uq9mq7zw) */
 
-  function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, addr: {}, price: {}, dlg: null, modal: null, page: 1, busy: false }; }
+  function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, addr: {}, contact: {}, price: {}, dlg: null, modal: null, page: 1, busy: false }; }
   S = fresh();
 
   function byId(id) { return document.getElementById(id); }
@@ -98,7 +97,7 @@
 
   /* ---- load ---- */
   function show() { token++; S = fresh(); wanted = null; revokeAll(); load(); }
-  function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); if (MR()) MR().reset(); if (REG()) REG().reset(); }
+  function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); if (REG()) REG().reset(); }
   function revokeAll() { Object.keys(urls).forEach(function (k) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* ignore */ } }); urls = {}; }
   function load() {
     var mine = ++token; S.listState = "loading"; render();
@@ -119,7 +118,6 @@
       S.rows = Array.isArray(r.data.orders) ? r.data.orders : [];
       S.listState = S.rows.length ? "ok" : "empty"; render();
       deepLink();
-      if (MR()) MR().load(S.site, S.rows);
     });
   }
   function loadDetail(id) {
@@ -202,6 +200,52 @@
         var f = (r.data && r.data.fields) || {}, m = {}; OA().FIELDS.forEach(function (k) { var t = f[k] || (k === "zip" ? f.postal_code : ""); if (typeof t === "string" && t) m[k] = t; });
         st.errs = m; st.form = Object.keys(m).length ? "" : msg(r, "Check the highlighted fields."); st.focus = true;
       }, function (m2) { st.form = m2; })).then(function () { if (S.addr[o.id]) { render(); if (st.focus) { st.focus = false; F.focusBad(st.errs); } } });
+    });
+    return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
+  }
+
+
+  /* ---- the buyer's contact, with its Update action (ORDERS-LOCAL-FEEDBACK-5, ClickUp z8uq9m92fv): Name, Mobile and the full Email; Update opens a small form (New email, New mobile, at least one) that helps a new member sign in. ---- */
+  function OC() { return window.NOOrderContact || null; } /* order-contact.js: the form and its checks */
+  function contactMobile(d, o) { return d.contact_mobile || d.mobile_masked || (o && o.mobile_masked) || ""; }
+  function contactEmail(d, o) { var em = d.email || d.contact_email || d.buyer_email || (o && (o.contact_email || o.buyer_email)); return typeof em === "string" ? em : ""; }
+  function hasMember(d, o) { return !!(contactEmail(d, o) || d.member_id || (d.member && d.member !== false) || d.has_member === true); }
+  function contactState(id) { return S.contact[id] || (S.contact[id] = { open: false, v: {}, errs: {}, form: "", busy: false }); }
+  function refreshDetail(id) {
+    var mine = token;
+    return D.call("GET", base() + encodeURIComponent(id) + "/", null, true).then(function (r) {
+      if (mine !== token || r.status === 401 || !r.ok) return;
+      S.details[id] = r.data; render();
+    });
+  }
+  function contactBlock(o, d, where) {
+    var wrap = h("div", "po-contact"), em = contactEmail(d, o);
+    add(wrap, facts([["Name", d.buyer_name || o.buyer_name], ["Mobile", contactMobile(d, o)], ["Email", em]]));
+    if (!hasMember(d, o) || !OC()) return wrap;
+    var st = contactState(o.id);
+    if (!st.open) {
+      var ob = btn("Update", "no-btn-ghost", function () { st.open = true; render(); var f = byId("ct-" + where + "-new_email-" + o.id); if (f && f.focus) f.focus(); });
+      ob.setAttribute("id", "ct-open-" + where + "-" + o.id); ob.setAttribute("aria-label", "Update the member's email or mobile number");
+      return add(wrap, add(h("div", "po-actions"), ob));
+    }
+    add(wrap, h("p", "po-note-line", "Change the email address or the mobile number this member registered with. Leave a field empty to keep it."));
+    var F = OC().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ct-" + where + "-" + k + "-" + o.id; } });
+    wrap.appendChild(F.node);
+    if (st.form) { var fe = h("p", "po-error", st.form); fe.setAttribute("role", "alert"); wrap.appendChild(fe); }
+    var go = btn("Save", "no-btn-primary", function () {
+      if (st.busy) return;
+      var e = F.check(); st.errs = e; st.form = "";
+      if (Object.keys(e).length) { render(); F.focusBad(e); return; }
+      st.busy = true; go.setAttribute("aria-busy", "true");
+      var mine = token;
+      D.call("POST", base() + encodeURIComponent(o.id) + "/contact/", F.body(), true).then(function (r) {
+        st.busy = false;
+        if (mine !== token || r.status === 401) return;
+        if (r.ok) { D.toast(r.data && typeof r.data.saved_message === "string" && r.data.saved_message ? r.data.saved_message : "Contact details saved"); delete S.contact[o.id]; refreshDetail(o.id).then(function () { return reloadList(token, true); }); return; }
+        var m = OC().fieldsOf(r); st.errs = m;
+        st.form = Object.keys(m).length ? "" : msg(r, r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again.");
+        render(); if (Object.keys(m).length) F.focusBad(m);
+      });
     });
     return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
   }
@@ -340,7 +384,7 @@
     var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render }) : null;
     if (rg) { var rw = h("div", "pk-reg"); rw.setAttribute("id", "pk-reg-" + id); add(left, add(rw, rg)); }
     add(left, isXen(d.method ? d : o) ? paymentCard(d, o) : proofCard(id, d), historyCard(id, d));
-    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), deliveryCard(d, o), MR() ? MR().banner(o) : null);
+    add(right, add(card("Buyer"), contactBlock(o, d, "d")), packageCard(d, o), deliveryCard(d, o));
     if (sub) {
       add(right, add(card("Paid to", "The account the buyer chose, as it was when they paid."), facts([["Account", sub.account_provider_name + " · " + kind], ["Account name", sub.account_name], ["Account number", "ending " + sub.account_number_last4]])));
       add(right, add(card("Payment details from the buyer"), facts([["Order total", peso(d.price_centavos)], ["Amount sent", peso(sub.amount_sent_centavos)], ["Reference number", sub.reference_number],
@@ -413,7 +457,7 @@
     w.setAttribute("role", "row"); w.setAttribute("id", "pk-row-" + o.id);
     add(first, h("span", "ol-no mc-order", o.order_number), h("span", "ol-dt", placedLong(o.created_at)));
     rowActions(o).forEach(function (b) { act.appendChild(b); });
-    add(st, chipsOf(o), sl, MR() ? MR().holdChip(o) : null);
+    add(st, chipsOf(o), sl);
     add(r, first, h("div", "c-cus", o.buyer_name), itemCell(o), payCell(o), h("div", "c-tot r num", amt), st, act);
     add(w, r);
     if (S.open[o.id]) add(w, add(h("div", "mc-detail"), detailGrid(o)));
@@ -604,7 +648,7 @@
     dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "po-dh");
     function close(returnFocus) {
       if (closeDlg !== close) return;
-      closeDlg = null; document.removeEventListener("keydown", onKey); clear(slot); S.dlg = null; S.modal = null; document.body.style.overflow = ""; if (MR()) MR().stop("a");
+      closeDlg = null; document.removeEventListener("keydown", onKey); clear(slot); S.dlg = null; S.modal = null; document.body.style.overflow = "";
       if (returnFocus && opener && opener.focus) opener.focus();
     }
     function onKey(e) {
@@ -631,6 +675,20 @@
       node.addEventListener("input", fixed); node.addEventListener("change", fixed);
     }
     return w;
+  }
+  /* The date fields of the two shipment pop-ups use the house date picker, PK Date (pack-select.js, the buyer's transfer sheet uses it too): an <input type="date" data-pk-date> that it turns into
+     the calendar box; the input stays the source of truth (ISO yyyy-mm-dd), min and max grey out the days that cannot be picked. Without pack-select.js the plain date input stands in. */
+  function dateInput(name, value, min, max, onChange) {
+    var di = D.el("input", { type: "date", "data-pk-date": "", "aria-label": name, tabindex: "-1" });
+    if (max) di.setAttribute("max", max); if (min) di.setAttribute("min", min);
+    di.value = value; di.addEventListener("input", function () { onChange(di.value); }); di.addEventListener("change", function () { onChange(di.value); });
+    return di;
+  }
+  function enhanceDates(root) { if (window.PKDate && window.PKDate.init) { try { window.PKDate.init(root); } catch (e) { /* the plain date input stays */ } } }
+  function focusFirst(dlg, bad) {
+    var f = (bad && dlg.querySelector("[aria-invalid]")) || dlg.querySelector("select") || dlg.querySelector("button");
+    if (f && f.parentNode && f.parentNode.classList && f.parentNode.classList.contains("pk-date")) f = f.parentNode.querySelector(".pk-date-box") || f;
+    if (f && f.focus) f.focus();
   }
   function shipDialog(id, mode, opener) {
     var o = find(id), d = S.details[id]; if (!o) return;
@@ -660,8 +718,8 @@
         }
         var ti = D.el("input", { type: "text", maxlength: "64", autocomplete: "off" }); ti.value = st.tracking; ti.addEventListener("input", function () { st.tracking = ti.value; });
         add(dlg, field("Tracking number", ti, "po-tracking", st.errs.tracking));
-        var di = D.el("input", { type: "date" }); if (today()) di.setAttribute("max", today()); di.value = st.date; di.addEventListener("input", function () { st.date = di.value; });
-        add(dlg, field("Shipped date", di, "po-shipped", st.errs.date));
+        var di = dateInput("Shipped date", st.date, "", today(), function (v) { st.date = v; });
+        add(dlg, field("Shipped date", di, "po-shipped", st.errs.date)); enhanceDates(dlg);
         if (st.errs.form) { var ef = h("p", "po-error", st.errs.form); ef.setAttribute("role", "alert"); dlg.appendChild(ef); }
         add(dlg, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { sx.close(true); }), btn("Continue", "no-btn-primary", function () {
           st.errs = validate(); if (!Object.keys(st.errs).length) st.step = 2; paint();
@@ -683,7 +741,7 @@
         add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { st.step = 1; st.stale = false; paint(); }), go));
       }
       /* After a failed Continue, focus the first field with an error; otherwise the first field. */
-      var f = (st.step === 1 && dlg.querySelector("[aria-invalid]")) || dlg.querySelector("select") || dlg.querySelector("button"); if (f && f.focus) f.focus();
+      focusFirst(dlg, st.step === 1);
     }
     paint();
   }
@@ -695,8 +753,8 @@
       var rows = [["Order", o.order_number], ["Courier", sh.courier_label || courierLabel(sh.courier, sh.courier_other_name)], ["Shipped on", dayLong(sh.shipped_on)]];
       if (st.step === 1) {
         add(dlg, facts(rows));
-        var di = D.el("input", { type: "date" }); if (today()) di.setAttribute("max", today()); di.setAttribute("min", isoDate(sh.shipped_on)); di.value = st.date; di.addEventListener("input", function () { st.date = di.value; });
-        var w = field("Delivered date", di, "po-delivered", st.err); w.style.marginTop = "14px"; dlg.appendChild(w);
+        var di = dateInput("Delivered date", st.date, isoDate(sh.shipped_on), today(), function (v) { st.date = v; });
+        var w = field("Delivered date", di, "po-delivered", st.err); w.style.marginTop = "14px"; dlg.appendChild(w); enhanceDates(dlg);
         add(dlg, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { dl.close(true); }), btn("Continue", "no-btn-primary", function () {
           var min = isoDate(sh.shipped_on);
           st.err = !st.date || st.date < min || (today() && st.date > today()) ? "Enter a delivery date on or after the shipped date and not in the future." : "";
@@ -713,7 +771,7 @@
         });
         add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { st.step = 1; st.stale = false; paint(); }), go));
       }
-      var f = dlg.querySelector("input") || dlg.querySelector("button"); if (f && f.focus) f.focus();
+      var f = dlg.querySelector(".pk-date-box") || dlg.querySelector("input") || dlg.querySelector("button"); if (f && f.focus) f.focus();
     }
     paint();
   }
@@ -765,14 +823,11 @@
         }
         if (o.missing_address === true) {
           any = true;
-          var rows = [["Name", d.buyer_name || o.buyer_name], ["Mobile", d.contact_mobile || d.mobile_masked || o.mobile_masked || ""]], em = d.contact_email || d.buyer_email || o.contact_email || o.buyer_email;
-          if (typeof em === "string" && em) rows.push(["Email", em]);
-          var ac = add(card("Delivery address", "The buyer hasn't given a delivery address yet."), facts(rows));
+          var ac = add(card("Delivery address", "The buyer hasn't given a delivery address yet."), contactBlock(o, d, "a"));
           if (canAddAddress(o)) add(ac, addrBlock(o, "a"));
           add(dlg, ac);
         }
         if (!any) add(dlg, h("p", "po-sub", "Nothing is missing for this order now."));
-        if (MR() && MR().canHelp(o)) add(dlg, MR().banner(o, "a")); /* Help this member sign in runs right here, owner only */
       }
       add(dlg, add(h("div", "po-actions"), btn("Close", "no-btn-ghost", function () { sx.close(true); })));
     }
@@ -798,9 +853,5 @@
     paint();
   }
 
-  if (MR()) {
-    MR().onChange(function () { render(); });
-    MR().onClose(function () { render(); }); /* the help flow is inline now: ending it keeps the order open */
-  }
   window.NOPackOrders = { show: show, hide: hide };
 })();

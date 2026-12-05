@@ -1,7 +1,7 @@
 /* A member's own closed sales, read only (ORDERS-PAGE-REWORK R-F5, ClickUp z8uq9mq7zw; backend apps/members/api_member_sales.py, branch feat/z8uq9m92fv-orders-rework-be).
    The browser never calls Django: public/assets/sante/js/member-sales.js calls this storefront's proxy, /dashboard/sales/api/<rest>. Every contract route is a POST to
    /storefront/v1/member/sales/ and /storefront/v1/member/sales/<order_id>/ with {host, token, visitor_ip?} and the route's own fields (status, q, page). Same rules as
-   src/lib/member-sms.ts: an allow-list, a missing secret, a timeout or an answer that is not JSON is "failed". Two reads and one write (add shipping details to an order of theirs that has none). */
+   src/lib/member-sms.ts: an allow-list, a missing secret, a timeout or an answer that is not JSON is "failed". Two reads and two writes (add shipping details to an order of theirs that has none; update the buyer's email or mobile). */
 import type { StorefrontEnv } from "./env.ts";
 import { SECRET_MIN_LENGTH } from "./django.ts";
 import type { Calls } from "./pack-api.ts";
@@ -22,6 +22,13 @@ export function planOf(method: string, segments: readonly string[], query: Recor
     for (const k of ADDRESS_BODY) if (typeof b[k] === "string") payload[k] = (b[k] as string).slice(0, 200);
     if (typeof b.state_version === "number" && Number.isInteger(b.state_version)) payload.state_version = b.state_version;
     return { path: `sales/${segments[1]}/address`, payload };
+  }
+  if (method === "POST" && segments.length === 3 && segments[0] === "sales" && ID.test(segments[1]) && segments[2] === "contact") {
+    /* Update the buyer's email or mobile (ORDERS-LOCAL-FEEDBACK-5): only the contract's two fields pass; Django checks them and the referring-member rule. */
+    const b = body && typeof body === "object" && !Array.isArray(body) ? (body as Obj) : {};
+    const payload: Obj = {};
+    for (const k of ["new_email", "new_mobile"]) if (typeof b[k] === "string") payload[k] = (b[k] as string).slice(0, 254);
+    return { path: `sales/${segments[1]}/contact`, payload };
   }
   if (method !== "GET" || segments[0] !== "sales") return null;
   if (segments.length === 1) {

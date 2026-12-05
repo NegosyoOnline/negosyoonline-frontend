@@ -9,7 +9,7 @@ export { SALES_PATH };
 export const SALES_API = "/dashboard/sales/api";
 export const SALES_STYLES = OWNER_STYLES;
 /** The shim first, the screen last. */
-export const SALES_SCRIPTS = ["js/owner-dash.js", "js/pack-address.js", "js/order-address.js", "js/member-sales.js"];
+export const SALES_SCRIPTS = ["js/owner-dash.js", "js/pack-address.js", "js/order-address.js", "js/order-contact.js", "js/member-sales.js"];
 
 export function salesContent(): Markup {
   return html`<div class="sms-app so-orders so-sales" id="pp-dash-sales" data-owner-page="sales" data-owner-api="${SALES_API}" ${addressPickerData()}>

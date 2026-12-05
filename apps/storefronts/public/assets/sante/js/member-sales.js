@@ -1,7 +1,7 @@
 /* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's Orders, the sales they closed, read only. The list and the detail come from the backend's
    POST member/sales/ and member/sales/{id}/ (apps/members/api_member_sales.py) through this storefront's proxy /dashboard/sales/api/ (window.NOOwner, owner-dash.js, reads
-   the address from data-owner-api). Same table look and the same status cards as the owner's Orders; there is not one control that changes anything: no Approve, Reject, ship,
-   register or help. The one write is "Add shipping details" (ORDERS-ADD-SHIPPING-WHO, in Show details, for an order of theirs that has no delivery address). Show details has the order, the member's details and the full delivery address the backend sends (all unmasked, ORDERS-DIST-FULL-DETAILS), nothing more. Every word from an answer reaches the page through textContent only. Plain ES5. */
+   the address from data-owner-api). Same table look and the same status cards as the owner's Orders; there is not one control that changes an order: no Approve, Reject, ship
+   or register. The two writes are "Add shipping details" (ORDERS-ADD-SHIPPING-WHO, in Show details, for an order of theirs that has no delivery address) and the contact's Update (the member's email or mobile). Show details has the order, the member's details and the full delivery address the backend sends (all unmasked, ORDERS-DIST-FULL-DETAILS), nothing more. Every word from an answer reaches the page through textContent only. Plain ES5. */
 (function () {
   var D = window.NOOwner;
   var STAGES3 = [["review", "Under review", "t-review", "Payment being checked"], ["needs_attention", "Needs attention", "t-attn", "Registration or address"], ["verified", "Verified", "t-done", "Payment approved"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
@@ -11,7 +11,7 @@
   var ICON = { chev: "M6 9l6 6 6-6", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4" };
   var S, token = 0;
 
-  function fresh() { return { filter: null, q: "", draft: "", rows: [], counts: {}, shipping: false, page: 1, more: false, state: "loading", open: {}, details: {}, addr: {}, busy: false }; }
+  function fresh() { return { filter: null, q: "", draft: "", rows: [], counts: {}, shipping: false, page: 1, more: false, state: "loading", open: {}, details: {}, addr: {}, contact: {}, busy: false }; }
   S = fresh();
 
   function byId(id) { return document.getElementById(id); }
@@ -154,6 +154,43 @@
     });
     return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
   }
+  /* ---- the member's contact with its Update action (ORDERS-LOCAL-FEEDBACK-5, ClickUp z8uq9mq7zw): Name, Username, Mobile and the full Email; Update opens a small form (New email, New mobile, at least one) that helps a new member sign in. ---- */
+  function OC() { return window.NOOrderContact || null; } /* order-contact.js: the form and its checks */
+  function contactState(id) { return S.contact[id] || (S.contact[id] = { open: false, v: {}, errs: {}, form: "", busy: false }); }
+  function contactBlock(o, d, m) {
+    var wrap = h("div", "po-contact");
+    add(wrap, facts([["Name", m.name], ["Username", m.username], ["Mobile", m.mobile], ["Email", m.email]]));
+    if (!OC()) return wrap;
+    var st = contactState(o.id);
+    if (!st.open) {
+      var ob = btn("Update", "no-btn-ghost", function () { st.open = true; render(); var f = byId("ct-new_email-" + o.id); if (f && f.focus) f.focus(); });
+      ob.setAttribute("id", "ct-open-" + o.id); ob.setAttribute("aria-label", "Update the member's email or mobile number");
+      return add(wrap, add(h("div", "po-actions"), ob));
+    }
+    add(wrap, h("p", "po-note-line", "Change the email address or the mobile number this member registered with. Leave a field empty to keep it."));
+    var F = OC().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ct-" + k + "-" + o.id; } });
+    wrap.appendChild(F.node);
+    if (st.form) { var fe = h("p", "po-error", st.form); fe.setAttribute("role", "alert"); wrap.appendChild(fe); }
+    var go = btn("Save", "no-btn-primary", function () {
+      if (st.busy) return;
+      var e = F.check(); st.errs = e; st.form = "";
+      if (Object.keys(e).length) { render(); F.focusBad(e); return; }
+      st.busy = true; go.setAttribute("aria-busy", "true");
+      var mine = token;
+      D.call("POST", "/sales/" + encodeURIComponent(o.id) + "/contact/", F.body()).then(function (r) {
+        st.busy = false;
+        if (mine !== token || r.status === 401) return;
+        if (r.ok) {
+          D.toast(r.data && typeof r.data.saved_message === "string" && r.data.saved_message ? r.data.saved_message : "Contact details saved"); delete S.contact[o.id];
+          return D.call("GET", "/sales/" + encodeURIComponent(o.id) + "/", null).then(function (g) { if (mine === token && g.ok && g.data && g.data.member) { S.details[o.id] = g.data; } render(); });
+        }
+        var f = OC().fieldsOf(r); st.errs = f;
+        st.form = Object.keys(f).length ? "" : (r.data && typeof r.data.message === "string" && r.data.message) || (r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again.");
+        render(); if (Object.keys(f).length) F.focusBad(f);
+      });
+    });
+    return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
+  }
   function rowOf(d, old) { var r = {}; Object.keys(old).forEach(function (k) { r[k] = old[k]; }); ["status", "needs_attention", "state_version", "missing_address"].forEach(function (k) { if (d[k] !== undefined) r[k] = d[k]; }); return r; }
   function detail(o) {
     var d = S.details[o.id], g = h("div", "mc-grid"), left = h("div", "mc-col"), right = h("div", "mc-col");
@@ -161,7 +198,7 @@
     if (d.error) { var e = h("div", "po-err"); e.setAttribute("role", "alert"); return add(e, h("h2", "", "We could not load this order"), h("p", "", "Try again."), btn("Try again", "no-btn-ghost", function () { toggle(o.id); toggle(o.id); })); }
     var m = d.member || {};
     add(left, add(card("Order"), facts([["Order #", d.number], ["Placed", placed(d.placed_at)], ["Membership package", pkgText(d)], ["Total", peso(d.total)], ["Status", chip(d) ? chip(d).textContent : ""]])));
-    add(right, add(card("Member"), facts([["Name", m.name], ["Username", m.username], ["Mobile", m.mobile], ["Email", m.email]])), deliveryCard(d));
+    add(right, add(card("Member"), contactBlock(o, d, m)), deliveryCard(d));
     return add(g, left, right);
   }
   function row(o) {

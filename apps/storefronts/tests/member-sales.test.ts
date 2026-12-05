@@ -102,7 +102,7 @@ type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N
 
 const sale = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, number: n, placed_at: "2026-12-04T02:00:00Z", member_name: `Member ${n}`, package: "regular", total: 148800, status: "review", ...over });
 
-async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<string, number>; shipping?: boolean; more?: boolean; address?: { status: number; body: unknown } }) {
+async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<string, number>; shipping?: boolean; more?: boolean; address?: { status: number; body: unknown }; contact?: { status: number; body: unknown } }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders so-sales"); app.setAttribute("data-owner-api", "/dashboard/sales/api"); doc.body.appendChild(app);
   const vw = doc.createElement("div"); vw.setAttribute("id", "view-pack-orders"); app.appendChild(vw);
@@ -114,7 +114,9 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
     calls.push(`${init.method} ${url}${init.body ? " " + init.body : ""}`);
     const u = new URL(url, "http://x");
     let ans: { status: number; body: unknown } = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
-    if (init.method === "POST" && /^\/dashboard\/sales\/api\/sales\/[^/]+\/address\/$/.test(u.pathname)) {
+    if (init.method === "POST" && /^\/dashboard\/sales\/api\/sales\/[^/]+\/contact\/$/.test(u.pathname)) {
+      ans = o.contact ?? { status: 200, body: { email: "new@example.test", mobile: "09171234567", saved_message: "Saved. The member can sign in with the new email." } };
+    } else if (init.method === "POST" && /^\/dashboard\/sales\/api\/sales\/[^/]+\/address\/$/.test(u.pathname)) {
       const id = u.pathname.split("/")[5], r = o.rows.find((x) => x.id === id);
       if (!o.address && r) { r.missing_address = false; r.needs_attention = false; } /* the server's list now says the address is on file */
       ans = o.address ?? { status: 200, body: { ...r, missing_address: false, needs_attention: false, state_version: 4, member: { name: "Joy" }, address: { line: "12 Mabini St", receiver_name: "Ana" } } };
@@ -133,7 +135,7 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
     window, document: doc, location: { search: "", pathname: "/dashboard/sales/", replace() {} }, console, URLSearchParams, Promise, Intl, Date, URL,
     Event: class { type: string; constructor(t: string) { this.type = t; } }, setTimeout, clearTimeout, requestAnimationFrame() {}, fetch, encodeURIComponent,
   });
-  for (const f of ["owner-dash.js", "order-address.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "order-address.js", "order-contact.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const $ = (id: string) => doc.getElementById(id)!;
   const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));
@@ -182,7 +184,7 @@ test("Show details shows only the member's details the backend returns, and noth
   for (const v of ["Joy Dela Cruz", "joyd", "+639171112222", "joy@example.test", "Rey Receiver", "09171234567", "12 Kalayaan St, Brgy Kapitolyo, Pasig, Metro Manila, 1603", "Blue gate"]) assert.ok(text.includes(v), v);
   assert.ok(!/[*•]/.test(text), "nothing masked");
   assert.doesNotMatch(all.textContent, /Approve|Reject|Book to courier|Register|Help this member|Start registration|Mark delivered|Add shipment/);
-  assert.deepEqual(buttons(all), ["Hide details"]);
+  assert.deepEqual(buttons(all), ["Hide details", "Update"], "the only write beside Add shipping details is the contact Update");
   assert.ok(t.calls.every((c) => c.startsWith("GET ")), "only reads");
 });
 
@@ -303,4 +305,51 @@ test("Add shipping details on the Sales view: client checks block the post; 422 
     assert.ok(t.$("po-body").textContent.includes(want), want);
     assert.ok(!t.$("po-body").textContent.includes(notWant), notWant);
   }
+});
+
+test("the proxy lets one more write through: sales/<id>/contact with only new_email and new_mobile", () => {
+  assert.deepEqual(planOf("POST", ["sales", "o1", "contact"], {}, { new_email: "a@b.test", new_mobile: "09171234567", state_version: 3, evil: "x", new_mobile2: 1 }), { path: "sales/o1/contact", payload: { new_email: "a@b.test", new_mobile: "09171234567" } });
+  assert.equal(planOf("GET", ["sales", "o1", "contact"], {}), null);
+  assert.equal(planOf("POST", ["sales", "..", "contact"], {}, {}), null);
+});
+
+test("Sales Show details: the Member card shows the full Email with Update; the form posts only new_email and new_mobile, shows the saved message and reads the order again; field errors show inline; no help flow", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1", { status: "verified" })] });
+  const open = () => t.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click");
+  open(); await t.settle();
+  const wrap = () => t.rows()[0].parentNode!;
+  const btn = (label: string) => wrap().all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
+  assert.ok(wrap().textContent.includes("joy@example.test"));
+  assert.ok(!/Help this member|sign in/i.test(wrap().textContent));
+  btn("Update").fire("click"); await t.settle();
+  assert.match(wrap().textContent, /New email/); assert.match(wrap().textContent, /New mobile/);
+  btn("Save").fire("click"); await t.settle();
+  assert.match(wrap().textContent, /Enter a new email, a new mobile, or both\./);
+  const input = (name: string) => wrap().all((n) => n.getAttribute("name") === name)[0];
+  const em = input("new_email"); em.value = "new@example.test"; em.fire("input");
+  const mo = input("new_mobile"); mo.value = "917 123 4567"; mo.fire("input");
+  btn("Save").fire("click"); await t.settle();
+  const post = t.calls.filter((c) => /^POST .*sales\/o1\/contact\/ /.test(c));
+  assert.equal(post.length, 1, t.calls.join("\n"));
+  assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { new_email: "new@example.test", new_mobile: "09171234567" });
+  assert.ok(t.$("po-body").textContent.length > 0);
+  assert.ok(t.calls.filter((c) => /^GET .*sales\/o1\/$/.test(c)).length >= 2, "the order detail is read again");
+  assert.ok(!btn("Save"), "the form closes");
+});
+
+test("Sales Update: 422 and 409 field messages show under the fields, and another 409 shows its message", async () => {
+  const bad = await openSales({ rows: [sale("o1", "SMP1", { status: "verified" })], contact: { status: 422, body: { code: "invalid", message: "Check.", fields: { new_email: "That email is already used by another member." } } } });
+  bad.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await bad.settle();
+  const w = () => bad.rows()[0].parentNode!;
+  w().all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await bad.settle();
+  const em = w().all((n) => n.getAttribute("name") === "new_email")[0]; em.value = "x@example.test"; em.fire("input");
+  w().all((n) => n.tagName === "BUTTON" && n.textContent === "Save")[0].fire("click"); await bad.settle();
+  assert.match(w().textContent, /already used by another member/);
+  const closed = await openSales({ rows: [sale("o1", "SMP1", { status: "verified" })], contact: { status: 409, body: { code: "member_closed", message: "This member's account is closed." } } });
+  closed.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await closed.settle();
+  const c = () => closed.rows()[0].parentNode!;
+  c().all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await closed.settle();
+  const mo = c().all((n) => n.getAttribute("name") === "new_mobile")[0]; mo.value = "9171234567"; mo.fire("input");
+  c().all((n) => n.tagName === "BUTTON" && n.textContent === "Save")[0].fire("click"); await closed.settle();
+  assert.match(c().textContent, /This member's account is closed\./);
 });

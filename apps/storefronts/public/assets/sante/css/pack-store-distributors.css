@@ -16,7 +16,7 @@
 .ds-root .ds-scroll { overflow-x: auto; }
 .ds-root .ds-table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .ds-root .ds-table th, .ds-root .ds-table td { padding: 10px 12px; border-top: 1px solid var(--card-line); text-align: left; color: var(--text); font-weight: 400; vertical-align: middle; }
-.ds-root .ds-table thead th { padding: 12px; border-top: 0; background: color-mix(in srgb, var(--link) 7%, var(--card)); color: var(--meta); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.ds-root .ds-table thead th { padding: 12px; border-top: 0; background: var(--sante-highlight-bg, color-mix(in srgb, var(--link) 7%, var(--card))); color: var(--sante-highlight-ink, var(--meta)); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .ds-root .ds-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ds-root .ds-av { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; font-size: 13px; font-weight: 700; background: var(--chip-neutral-bg); color: var(--chip-neutral); }
 .ds-root .ds-av-1 { background: var(--chip-ok-bg); color: var(--chip-ok); }

@@ -69,14 +69,14 @@ const VERSIONS: Record<string, string> = {
   "data/city-mun.json": "06b39d0d",
   "data/barangays.json": "4f4439a8",
   "css/pack-sms-base.css": "aaa9c407", // this storefront's own file: the dash tokens and shared pieces under .sms-app (distributor SMS Marketing, ClickUp z8uq9mn1rd)
-  "css/pack-sms.css": "329b6999", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
+  "css/pack-sms.css": "4e48eca6", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
   "css/pack-contacts.css": "9d2a3fe7", // this storefront's own file: the ported dash Contacts look (contacts.css)
   "js/sms-dash.js": "e4560013", // this storefront's own file: the NODash the ported scripts call (proxy, toast)
   "js/sms-compose.js": "b76e68a7", // ported from apps/dash inbox-sms.js: New SMS to a contact
   "js/sms-bulk.js": "5952c7c3", // ported from apps/dash inbox-bulk.js
   "js/sms-schedule.js": "1b1bc8e7", // ported from apps/dash inbox-schedule.js
   "js/sms-contacts.js": "3a188f14", // ported from apps/dash contacts.js
-  "js/sms-inbox.js": "9113da36", // ported from apps/dash inbox.js, SMS Marketing mode only
+  "js/sms-inbox.js": "893e8aa0", // ported from apps/dash inbox.js, SMS Marketing mode only
   "js/sms-boot.js": "7d604de4", // this storefront's own file: opens the screen the page carries
   "css/pack-store-orders.css": "33e9991b", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, member-recovery.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
   "js/store-boot.js": "7405307c", // this storefront's own file: the Orders tab bar and start (ClickUp z8uq9mptz0)

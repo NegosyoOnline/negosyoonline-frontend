@@ -286,3 +286,16 @@ test("the distributor's SMS page carries the Settings holder and its script befo
   assert.match(page, /id="ds-root"/);
   assert.match(page, /data-tab="settings"/);
 });
+
+test("the Inbox card is sized to the visible screen and the composer is kept on screen (ClickUp z8uq9mq8a4)", () => {
+  const dir = path.join(import.meta.dirname, "..", "public", "assets", "sante");
+  const css = readFileSync(path.join(dir, "css", "pack-sms.css"), "utf8");
+  const js = readFileSync(path.join(dir, "js", "sms-inbox.js"), "utf8");
+  assert.match(css, /\.sms-app\.ib-fixed #ib-root \{[^}]*height: max\(480px, calc\(100dvh - 24px\)\)/, "desktop: the viewport height, with a minimum");
+  assert.match(css, /\.sms-app\.ib-fixed #ib-root \{[^}]*height: max\(420px, calc\(100dvh - 56px - var\(--mbn-h, 68px\)[^}]*env\(safe-area-inset-bottom/, "phone: above the bottom bar");
+  assert.doesNotMatch(css, /#ib-root \{[^}]*height: clamp\(/, "no fixed 250px offset or 900px cap");
+  assert.match(css, /#view-inbox \.ib-reply \{ flex: none;/, "the reply box keeps its height; the messages give way");
+  assert.match(css, /#view-inbox \.ib-msgs \{ flex: 1; min-height: 0; overflow-y: auto;/, "the messages scroll inside the thread");
+  assert.match(js, /function revealComposer\(\)/);
+  assert.match(js, /if \(!keepView\) revealComposer\(\);/, "a conversation that opens is brought into view");
+});

@@ -1,0 +1,169 @@
+/* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's Orders, the sales they closed, read only. The list and the detail come from the backend's
+   POST member/sales/ and member/sales/{id}/ (apps/members/api_member_sales.py) through this storefront's proxy /dashboard/sales/api/ (window.NOOwner, owner-dash.js, reads
+   the address from data-owner-api). Same table look and the same status cards as the owner's Orders; there is not one control that changes anything: no Approve, Reject, ship,
+   register or help. Show details has the order and the member's details the backend sends, nothing more. Every word from an answer reaches the page through textContent only. Plain ES5. */
+(function () {
+  var D = window.NOOwner;
+  var STAGES3 = [["review", "Under review", "t-review", "Payment being checked"], ["rejected", "Needs attention", "t-attn", "Proof rejected · waiting on buyer"], ["verified", "Verified", "t-done", "Payment approved"]];
+  var STAGES5 = [["review", "Under review", "t-review", "Payment being checked"], ["rejected", "Needs attention", "t-attn", "Proof rejected · waiting on buyer"], ["ready", "Ready to ship", "t-ready", "Payment approved"], ["shipped", "Shipped", "t-ship", "In transit"], ["delivered", "Delivered", "t-done", "Final"]];
+  var PKG_TEXT = { regular: "Regular · ₱1,488", sale_a: "₱1,388 offer · Package A", sale_b: "₱1,688 offer · Package B" };
+  var CHIPS = { review: ["chip chip-warn", "Under review"], rejected: ["chip chip-danger", "Needs attention"], ready: ["chip chip-info", "Ready to ship"], shipped: ["chip chip-teal", "Shipped"], delivered: ["chip chip-ok", "Delivered"] };
+  var ICON = { chev: "M6 9l6 6 6-6", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4" };
+  var S, token = 0;
+
+  function fresh() { return { filter: null, q: "", draft: "", rows: [], counts: {}, shipping: false, page: 1, more: false, state: "loading", open: {}, details: {}, busy: false }; }
+  S = fresh();
+
+  function byId(id) { return document.getElementById(id); }
+  function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
+  function add(parent) { for (var i = 1; i < arguments.length; i++) { if (arguments[i]) parent.appendChild(arguments[i]); } return parent; }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
+  function btn(label, cls, fn) { var b = h("button", "no-btn " + cls, label); b.setAttribute("type", "button"); if (fn) b.addEventListener("click", function () { fn(b); }); return b; }
+  function icon(d, w) {
+    var ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
+    [["viewBox", "0 0 24 24"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", w || "2"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"], ["aria-hidden", "true"], ["focusable", "false"]].forEach(function (a) { s.setAttribute(a[0], a[1]); });
+    p.setAttribute("d", d); s.appendChild(p); return s;
+  }
+  function peso(c) {
+    if (typeof c !== "number" || !isFinite(c)) return "";
+    var s = (Math.abs(c) / 100).toFixed(2).split("."), whole = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (c < 0 ? "-" : "") + "₱" + whole + "." + s[1];
+  }
+  function placed(iso) {
+    var d = new Date(iso), o = {};
+    if (isNaN(d.getTime())) return "";
+    try {
+      new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d).forEach(function (p) { o[p.type] = p.value; });
+    } catch (e) { return ""; }
+    return String(o.month || "").replace(/\.$/, "") + " " + o.day + ", " + o.year + " · " + o.hour + ":" + o.minute + " " + String(o.dayPeriod || "").toUpperCase().replace(/\./g, "");
+  }
+  function pkgText(o) { return o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(PKG_TEXT, o.package) ? PKG_TEXT[o.package] : ""; }
+  /* Without shipping, ready, shipped and delivered are all just "Verified" (the owner's page does the same). */
+  function keyOf(o) { var s = o && o.status; return !S.shipping && (s === "ready" || s === "shipped" || s === "delivered") ? "verified" : s; }
+  function chip(o) {
+    var k = keyOf(o);
+    if (k === "verified") return h("span", "chip chip-ok", "Verified");
+    var c = CHIPS[k]; return c ? h("span", c[0], c[1]) : null;
+  }
+  function stages() { return S.shipping ? STAGES5 : STAGES3; }
+  function facts(rows) { var dl = h("dl", "po-facts"); rows.forEach(function (r) { add(dl, h("dt", "", r[0]), h("dd", "", r[1] || "Not given")); }); return dl; }
+  function card(title) { return add(h("div", "po-card"), h("h3", "", title)); }
+
+  /* ---- loading ---- */
+  function query(page) {
+    var p = []; if (S.filter) p.push("status=" + encodeURIComponent(S.filter)); if (S.q) p.push("q=" + encodeURIComponent(S.q)); if (page > 1) p.push("page=" + page);
+    return p.length ? "?" + p.join("&") : "";
+  }
+  function load(page) {
+    var mine = ++token; S.busy = true; if (page === 1) { S.state = "loading"; } render();
+    return D.call("GET", "/sales/" + query(page), null).then(function (r) {
+      if (mine !== token || r.status === 401) return;
+      S.busy = false;
+      if (!r.ok || !r.data || !Array.isArray(r.data.rows)) { S.state = "error"; render(); return; }
+      S.rows = page === 1 ? r.data.rows : S.rows.concat(r.data.rows);
+      S.counts = r.data.counts && typeof r.data.counts === "object" ? r.data.counts : {};
+      S.shipping = r.data.shipping_enabled === true; S.page = page; S.more = r.data.has_more === true; S.state = "ok";
+      render();
+    });
+  }
+  function toggle(id) {
+    if (S.open[id]) { delete S.open[id]; render(); return; }
+    S.open[id] = true; delete S.details[id]; render();
+    var mine = token;
+    D.call("GET", "/sales/" + encodeURIComponent(id) + "/", null).then(function (r) {
+      if (mine !== token || r.status === 401 || !S.open[id]) return;
+      S.details[id] = r.ok && r.data && r.data.member ? r.data : { error: true };
+      render();
+    });
+  }
+
+  /* ---- render ---- */
+  function skel() {
+    var s = h("div", "po-skel"); s.setAttribute("role", "status"); s.setAttribute("aria-label", "Loading orders");
+    for (var i = 0; i < 3; i++) { var r = h("div", "po-skel-row"); for (var j = 0; j < 4; j++) r.appendChild(h("i")); s.appendChild(r); }
+    return s;
+  }
+  function detail(o) {
+    var d = S.details[o.id], g = h("div", "mc-grid"), left = h("div", "mc-col"), right = h("div", "mc-col");
+    if (!d) return skel();
+    if (d.error) { var e = h("div", "po-err"); e.setAttribute("role", "alert"); return add(e, h("h2", "", "We could not load this order"), h("p", "", "Try again."), btn("Try again", "no-btn-ghost", function () { toggle(o.id); toggle(o.id); })); }
+    var m = d.member || {};
+    add(left, add(card("Order"), facts([["Order #", d.number], ["Placed", placed(d.placed_at)], ["Membership package", pkgText(d)], ["Total", peso(d.total)], ["Status", chip(d) ? chip(d).textContent : ""]])));
+    add(right, add(card("Member"), facts([["Name", m.name], ["Username", m.username], ["Mobile", m.mobile], ["Email", m.email], ["City", m.city], ["Province", m.province]])));
+    return add(g, left, right);
+  }
+  function row(o) {
+    var w = h("div", "mc-rowwrap"), r = h("div", "ol-row so-srow"), first = h("div", "c-ord"), st = h("div", "c-sta ol-st"), act = h("div", "c-act ol-act"), on = !!S.open[o.id];
+    w.setAttribute("role", "row"); w.setAttribute("id", "sl-row-" + o.id);
+    add(first, h("span", "ol-no mc-order", o.number), h("span", "ol-dt", placed(o.placed_at)));
+    add(st, chip(o));
+    var b = h("button", "ol-ib chev" + (on ? " is-open" : "")); b.setAttribute("type", "button"); b.setAttribute("aria-label", on ? "Hide details" : "Show details"); b.setAttribute("data-tip", on ? "Hide details" : "Show details");
+    b.setAttribute("aria-expanded", on ? "true" : "false"); b.appendChild(icon(ICON.chev)); b.addEventListener("click", function () { toggle(o.id); });
+    add(act, b);
+    add(r, first, h("div", "c-cus", o.member_name), h("div", "c-pkg ol-pkg", pkgText(o)), h("div", "c-tot r num", peso(o.total)), st, act);
+    add(w, r);
+    if (on) add(w, add(h("div", "mc-detail"), detail(o)));
+    return w;
+  }
+  function count(key) { var n = S.counts[key]; return typeof n === "number" ? n : 0; }
+  function hero(ok) {
+    var sec = h("section", "ol-hero so-hero"), l = h("div", "ol-hero-l"), av = h("div", "ol-av", "S"), box = h("div");
+    sec.setAttribute("aria-label", "Orders summary"); av.setAttribute("aria-hidden", "true");
+    add(box, h("span", "ol-eyebrow", "Your sales · Santé"), h("p", "ol-title", "Orders"), h("p", "ol-subtitle", "The Membership Packs you sold · " + (ok ? S.rows.length + (S.more ? "+" : "") : 0) + " shown"));
+    return add(sec, add(l, av, box));
+  }
+  function tools() {
+    var box = h("div", "ol-tools"), wrap = h("div", "ol-search"), lab = h("label", "sr-only", "Search orders"), inp = D.el("input", { id: "sl-q", type: "search", placeholder: "Search order # or member name", autocomplete: "off" }), go = btn("Search", "no-btn-primary");
+    lab.setAttribute("for", "sl-q"); inp.value = S.draft;
+    function run() { S.draft = inp.value; S.q = inp.value.trim(); S.open = {}; load(1).then(function () { var n = byId("sl-q"); if (n && n.focus) n.focus(); }); }
+    inp.addEventListener("input", function () { S.draft = inp.value; if (!inp.value && S.q) run(); });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
+    go.addEventListener("click", run);
+    var si = icon(ICON.search); si.setAttribute("class", "ol-si");
+    return add(box, add(wrap, lab, si, inp), go);
+  }
+  function render() {
+    var root = byId("po-body"); if (!root) return;
+    clear(root); root.removeAttribute("aria-busy");
+    var ok = S.state === "ok";
+    root.appendChild(hero(ok));
+    var pipe = h("div", "ol-tiles" + (S.shipping ? "" : " off"));
+    stages().forEach(function (st) {
+      var b = h("button", "ol-tile " + st[2] + (S.filter === st[0] ? " active" : ""));
+      b.setAttribute("type", "button"); b.setAttribute("aria-pressed", S.filter === st[0] ? "true" : "false");
+      add(b, h("span", "n", ok || S.counts[st[0]] !== undefined ? String(count(st[0])) : "—"), h("span", "l", st[1]), h("span", "h", st[3]));
+      b.addEventListener("click", function () { S.filter = S.filter === st[0] ? null : st[0]; S.open = {}; load(1); });
+      pipe.appendChild(b);
+    });
+    root.appendChild(pipe);
+    root.appendChild(tools());
+    if (S.filter) {
+      var cl = h("div", "ol-clear"), cb = h("button", "", "× Clear status filter"); cb.setAttribute("type", "button");
+      cb.addEventListener("click", function () { S.filter = null; S.open = {}; load(1); }); root.appendChild(add(cl, cb));
+    }
+    if (S.q) {
+      var cl2 = h("div", "ol-clear"), cb2 = h("button", "", "× Clear search"); cb2.setAttribute("type", "button");
+      cb2.addEventListener("click", function () { S.q = ""; S.draft = ""; S.open = {}; load(1); }); root.appendChild(add(cl2, cb2));
+    }
+    if (S.state === "loading") { root.appendChild(skel()); return; }
+    if (S.state === "error") {
+      var e = h("div", "po-err"); e.setAttribute("role", "alert");
+      root.appendChild(add(e, h("h2", "", "We could not load your orders"), h("p", "", "Check your connection, then try again."), btn("Try again", "no-btn-ghost", function () { load(1); })));
+      return;
+    }
+    if (!S.rows.length) {
+      var em = h("section", "dash-card ph-card po-empty"), t = h("span", "icon-tile"); em.setAttribute("aria-labelledby", "po-empty-h"); t.setAttribute("aria-hidden", "true"); t.appendChild(icon(ICON.receipt));
+      var plain = !S.filter && !S.q, hh = h("h2", "", plain ? "No sales yet." : "No orders match this " + (S.q ? "search" : "filter")); hh.setAttribute("id", "po-empty-h");
+      root.appendChild(add(em, t, hh, plain ? null : h("p", "", "Clear the status filter or the search to see every sale.")));
+      return;
+    }
+    var tb = h("div", "ol-table so-stable"), th = h("div", "ol-th so-shead"), body = h("div", "ol-rows");
+    tb.setAttribute("role", "table"); tb.setAttribute("aria-label", "Orders"); th.setAttribute("role", "row");
+    [["Order #", ""], ["Member", ""], ["Membership package", ""], ["Total", "r"], ["Status", ""], ["Show details", "r"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
+    S.rows.forEach(function (o) { body.appendChild(row(o)); });
+    add(tb, th, body); root.appendChild(tb);
+    if (S.more) root.appendChild(add(h("div", "po-actions so-more"), btn(S.busy ? "Loading…" : "Show more", "no-btn-ghost", function () { if (!S.busy) load(S.page + 1); })));
+  }
+
+  S = fresh(); load(1);
+})();

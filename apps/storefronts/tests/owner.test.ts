@@ -59,8 +59,15 @@ test("/me capabilities.store_owner is read, and only true counts", () => {
   assert.equal(isMember({ ...base, capabilities: { store_owner: "yes" } }), false);
 });
 
-test("the owner's menu has Orders after Products; everyone else's menu is unchanged", () => {
+test("the owner's menu has Orders after Products; so has any other signed-in member's (their closed sales), and a signed-out page has none", () => {
   assert.deepEqual(menuSections(false).map((s) => s.label), ["Home", "Products", "Partnership"]);
+  assert.deepEqual(menuSections(false, true).map((s) => s.label), ["Home", "Products", "Orders", "Partnership"]);
+  assert.equal(menuSections(false, true)[2].path, "/dashboard/sales/");
+  assert.equal(bottomItems(false, true)[2].path, "/dashboard/sales/");
+  assert.equal(menuSections(true, true)[2].path, "/dashboard/store-orders/"); // the owner keeps the owner's Orders
+  assert.equal(chrome(SITE, new Date(), { capabilities: { store_owner: false } }).sales, true);
+  assert.equal(chrome(SITE, new Date(), { capabilities: { store_owner: true } }).sales, undefined);
+  assert.equal(chrome(SITE).sales, undefined);
   assert.deepEqual(menuSections(true).map((s) => s.label), ["Home", "Products", "Orders", "Partnership"]);
   assert.deepEqual(bottomItems().map((n) => n.label), ["Home", "Products", "Partnership"]);
   assert.deepEqual(bottomItems(true).map((n) => n.label), ["Home", "Products", "Orders", "Partnership"]);
@@ -71,7 +78,7 @@ test("the owner's menu has Orders after Products; everyone else's menu is unchan
   assert.equal(chrome(SITE, new Date(), { capabilities: { store_owner: false } }).owner, undefined);
 });
 
-test("the owner sees 4 items on the desktop bar and the phone bar; a member sees 3 and the same HTML as before", async () => {
+test("the owner and a member both see 4 items on the desktop bar and the phone bar, each with their own Orders", async () => {
   const run = async (me: Reply) => {
     const f = fake({ "member/me": [me], "member/pack": [NOPACK], "member/orders": [{ status: 200, body: { orders: [] } }], "member/notices": [{ status: 200, body: { notices: [] } }] });
     const res = await purchasesPage(dashOf(f, "http://www.santetest.com/dashboard/purchases/"));
@@ -84,8 +91,9 @@ test("the owner sees 4 items on the desktop bar and the phone bar; a member sees
   assert.match(owner, /<a href="\/dashboard\/store-orders\/">Orders<\/a>/);
   assert.doesNotMatch(owner, /My Purchases<\/a><\/li>/); // My Purchases is in the name dropdown
   const plain = await run(PLAIN);
-  assert.deepEqual(labels(navOf(plain, '<ul class="pdn-links"')), ["Home", "Products", "Partnership"]);
-  assert.deepEqual(labels(navOf(plain, '<nav class="mbn"')), ["Home", "Products", "Partnership"]);
+  assert.deepEqual(labels(navOf(plain, '<ul class="pdn-links"')), ["Home", "Products", "Orders", "Partnership"]);
+  assert.deepEqual(labels(navOf(plain, '<nav class="mbn"')), ["Home", "Products", "Orders", "Partnership"]);
+  assert.match(plain, /<a href="\/dashboard\/sales\/">Orders<\/a>/);
   assert.doesNotMatch(plain, /store-orders/);
   assert.doesNotMatch(plain, /mbn-five/); // neither bar reaches five items
   const old = await run(member(undefined)); // an older API answer: no capabilities at all

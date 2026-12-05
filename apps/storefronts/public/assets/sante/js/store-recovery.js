@@ -64,12 +64,19 @@
     });
   }
   function memberOf(order) { var m = order && M.members[order.id]; return m && !m.closed ? m : null; }
-  /* ORDERS-PAGE-REWORK (z8uq9mq7zw): "Help this member sign in" is an item in the order's Action cell, offered only for a member who is not closed and has never
+  /* ORDERS-PAGE-REWORK (z8uq9mq7zw): "Help this member sign in" is a card inside the order's Show details (no icon in the Action cell), offered only for a member who is not closed and has never
      signed in to the dashboard (has_signed_in === false). A member who already signed in, or an older API that does not send the field, shows nothing: the
      button would wrongly suggest this member has trouble signing in. */
   function canHelp(order) {
     var m = memberOf(order);
     return !!m && m.has_signed_in === false;
+  }
+  /* R-F3: the card inside Show details, drawn only while canHelp() is true (the member has never signed in). */
+  function banner(order) {
+    if (!canHelp(order)) return null;
+    var b = h("div", "mr-banner"), p = h("p"), s = h("strong", "", "Help this member sign in");
+    add(p, s, document.createTextNode("If the member lost their email and mobile, you can help them sign in with a new email after you check who they are."));
+    return add(b, icon(ICON.info), p, btn("Help this member sign in", "no-btn-primary mr-help-main", function () { open(order); }));
   }
   function holdChip(order) {
     var m = memberOf(order), t = holdText(m);
@@ -323,6 +330,6 @@
     if (tgt && tgt.focus) tgt.focus();
   }
 
-  window.NOMemberRecovery = { load: load, canHelp: canHelp, holdChip: holdChip, open: open, reset: reset,
+  window.NOMemberRecovery = { load: load, canHelp: canHelp, banner: banner, holdChip: holdChip, open: open, reset: reset,
     onChange: function (fn) { M.onChange = fn; }, onClose: function (fn) { closeCb = fn; } };
 })();

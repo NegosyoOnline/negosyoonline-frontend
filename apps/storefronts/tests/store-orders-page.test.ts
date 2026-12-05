@@ -12,12 +12,12 @@ const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante")
 const tick = () => new Promise<void>((r) => setImmediate(r));
 const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
 
-type N = { tagName: string; attrs: Record<string, string>; textContent: string; classList: { contains(c: string): boolean }; all(t?: (n: N) => boolean): N[]; fire(t: string): void; appendChild(n: N): N; setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; hidden: boolean };
+type N = { parentNode: N | null; value: string; tagName: string; attrs: Record<string, string>; textContent: string; classList: { contains(c: string): boolean }; all(t?: (n: N) => boolean): N[]; fire(t: string, e?: object): void; appendChild(n: N): N; setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; hidden: boolean };
 type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null };
 
 const order = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, order_number: n, buyer_name: `Buyer ${n}`, payment_status: "verified", method: "bank", state_version: 3, price_centavos: 148800, created_at: "2026-12-04T02:00:00Z", package: "regular", ...over });
 
-async function openPage(o: { orders: Record<string, unknown>[]; members?: Record<string, unknown>; detail?: Record<string, unknown>; search?: string; started?: unknown[] }) {
+async function openPage(o: { orders: Record<string, unknown>[]; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[] }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders"); doc.body.appendChild(app);
   const sec = doc.createElement("section"); sec.setAttribute("id", "view-orders"); app.appendChild(sec);
@@ -34,6 +34,7 @@ async function openPage(o: { orders: Record<string, unknown>[]; members?: Record
     let ans: { status: number; body: unknown } = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
     if (u === "/dashboard/store/api/pack/orders/") ans = { status: 200, body: { orders: o.orders } };
     else if (u === "/dashboard/store/api/members/by-order/") ans = { status: 200, body: { members: o.members ?? {} } };
+    else if (u === "/dashboard/store/api/pack/registrations/") ans = { status: 200, body: { registrations: (o.toReg ?? []).map((n) => ({ id: "m-" + n, order_number: n, status: "ready_to_register" })) } };
     else if (/\/pack\/orders\/[^/]+\/$/.test(u)) ans = { status: 200, body: detail };
     else if (/\/pack\/registrations\/[^/]+\/(start|registered)\/$/.test(u)) { o.started?.push(JSON.parse(init.body ?? "{}")); ans = { status: 200, body: { ok: true } }; }
     return Promise.resolve({ ok: ans.status === 200, status: ans.status, json: () => Promise.resolve(ans.body), blob: () => Promise.resolve({}) });
@@ -60,7 +61,7 @@ test("one list: no tab bar, and the head names Order #, Member, Membership packa
   assert.deepEqual(th.all((n) => n.tagName === "SPAN").map((n) => n.textContent), ["Order #", "Member", "Membership package", "Payment", "Total", "Status", "Action"]);
   assert.equal(t.rows().length, 1);
   assert.ok(!t.calls.some((c) => /shop\/orders/.test(c)), "Product Orders is not read");
-  assert.ok(!t.calls.some((c) => /pack\/registrations\/\?/.test(c)), "no separate Registrations list");
+  assert.ok(t.calls.filter((c) => /pack\/registrations/.test(c)).every((c) => /filter=to_register/.test(c)), "no Registrations list page: only the to_register read that shows the Register button");
 });
 
 test("the Membership package column names the exact package bought", async () => {
@@ -70,15 +71,75 @@ test("the Membership package column names the exact package bought", async () =>
   assert.ok(!t.rows()[1].all((n) => n.classList.contains("po-pkg")).length, "no package chip under Total");
 });
 
-test("Help this member sign in is in the Action cell only for a member who never signed in; never in Status or the detail", async () => {
+test("Help this member sign in is only inside Show details, for a member who never signed in; no ? icon in Action or Status", async () => {
   const members = { o1: { id: "m1", closed: false, has_signed_in: false }, o2: { id: "m2", closed: false, has_signed_in: true }, o3: { id: "m3", closed: false }, o4: { id: "m4", closed: true, has_signed_in: false } };
   const t = await openPage({ orders: ["o1", "o2", "o3", "o4", "o5"].map((id, i) => order(id, `SMP000${i + 1}`)), members });
-  const help = (row: N) => t.btns(t.cell(row, "ol-act")).filter((b) => b.getAttribute("aria-label") === "Help this member sign in");
-  assert.deepEqual(t.rows().map((r) => help(r).length), [1, 0, 0, 0, 0]);
-  for (const r of t.rows()) assert.ok(!t.btns(t.cell(r, "c-sta")).some((b) => /Help this member/.test(b.textContent + (b.getAttribute("aria-label") ?? ""))), "not in Status");
-  const open = t.btns(t.cell(t.rows()[0], "ol-act")).filter((b) => b.getAttribute("aria-label") === "Show details")[0];
-  open.fire("click"); await t.settle();
-  assert.ok(!/Help this member sign in/.test(t.$("po-body").all((n) => n.classList.contains("mc-detail"))[0].textContent), "no banner in the detail");
+  for (const r of t.rows()) {
+    assert.ok(!t.btns(r).some((b) => /Help this member/.test(b.textContent + (b.getAttribute("aria-label") ?? ""))), "no help button in the row");
+    assert.ok(!t.btns(t.cell(r, "ol-act")).some((b) => /ol-ib help/.test(b.getAttribute("class") ?? "")), "no ? icon");
+  }
+  const helpIn = async (i: number) => {
+    const open = t.btns(t.cell(t.rows()[i], "ol-act")).filter((b) => b.getAttribute("aria-label") === "Show details")[0];
+    open.fire("click"); await t.settle();
+    return t.rows()[i].parentNode!.all((n) => n.classList.contains("mc-detail"))[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Help this member sign in").length;
+  };
+  assert.equal(await helpIn(0), 1);
+  assert.equal(await helpIn(1), 0);
+  assert.equal(await helpIn(2), 0);
+  assert.equal(await helpIn(3), 0);
+});
+
+const labelsOf = (t: Awaited<ReturnType<typeof openPage>>, i: number) => t.btns(t.cell(t.rows()[i], "ol-act")).map((b) => b.textContent || b.getAttribute("aria-label"));
+
+test("the status cards are the existing ones (3 without shipping, 5 with it), filter the table, click again clears, the selected one is marked", async () => {
+  const mix = [order("a", "SMP1", { payment_status: "pending_review" }), order("b", "SMP2", { payment_status: "rejected" }), order("c", "SMP3"), order("d", "SMP4", { payment_status: "pending_review" })];
+  const t = await openPage({ orders: mix });
+  const tiles = () => t.$("po-body").all((n) => n.classList.contains("ol-tile"));
+  assert.deepEqual(tiles().map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Verified"]);
+  assert.deepEqual(tiles().map((n) => n.all((x) => x.classList.contains("n"))[0].textContent), ["2", "1", "1"]);
+  tiles()[0].fire("click"); await t.settle();
+  assert.deepEqual(t.rows().map((r) => t.cell(r, "ol-no").textContent), ["SMP1", "SMP4"]);
+  assert.equal(tiles()[0].getAttribute("aria-pressed"), "true");
+  assert.ok(tiles()[0].classList.contains("active"));
+  // the search combines with the card
+  const q = t.$("po-q"); q.value = "SMP4"; q.fire("input"); q.fire("keydown", { key: "Enter" }); await t.settle();
+  assert.deepEqual(t.rows().map((r) => t.cell(r, "ol-no").textContent), ["SMP4"]);
+  tiles()[0].fire("click"); await t.settle(); // again: the filter clears, the search stays
+  assert.equal(tiles()[0].getAttribute("aria-pressed"), "false");
+  assert.deepEqual(t.rows().map((r) => t.cell(r, "ol-no").textContent), ["SMP4"]);
+  const five = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped" })] });
+  assert.deepEqual(five.$("po-body").all((n) => n.classList.contains("ol-tile")).map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Ready to ship", "Shipped", "Delivered"]);
+});
+
+test("there is no Payment review queue; an Under review order is a row of the table with Approve and Reject in Action", async () => {
+  const t = await openPage({ orders: [order("a", "SMP1", { payment_status: "pending_review" })] });
+  assert.doesNotMatch(t.$("po-body").textContent, /Payment review queue|newest proof first/);
+  assert.equal(t.$("po-body").all((n) => n.classList.contains("mc-ticket")).length, 0);
+  assert.equal(t.rows().length, 1);
+  assert.deepEqual(labelsOf(t, 0), ["Approve", "Reject…", "Show details"]);
+});
+
+test("owner Action: Approve, Reject, Book to courier and Register, and Register opens Show details at the Registration card", async () => {
+  const registration = { id: "m1", name: "Ana Santos", status: "ready_to_register", order_number: "SMP3", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" } };
+  const t = await openPage({
+    orders: [order("a", "SMP1", { payment_status: "pending_review" }), order("b", "SMP2", { payment_status: "rejected" }), order("c", "SMP3", { shipping_enabled: true, shipment_status: "not_shipped" })],
+    toReg: ["SMP3"], detail: { registration },
+  });
+  assert.deepEqual(labelsOf(t, 0), ["Approve", "Reject…", "Show details"]);
+  assert.deepEqual(labelsOf(t, 1), ["Approve", "Show details"]);
+  assert.deepEqual(labelsOf(t, 2), ["Book to courier", "Register", "Show details"]);
+  t.btns(t.cell(t.rows()[0], "ol-act")).filter((b) => b.textContent === "Approve")[0].fire("click"); await t.settle();
+  assert.ok(t.calls.some((c) => /^POST .*pack\/orders\/a\/approve\//.test(c)), "Approve reuses the existing route");
+  t.btns(t.cell(t.rows()[2], "ol-act")).filter((b) => b.textContent === "Register")[0].fire("click"); await t.settle();
+  const scrolled = (t.doc as unknown as { scrolled?: { id: string }[] }).scrolled ?? [];
+  assert.ok(scrolled.some((x) => x.id === "pk-reg-c"), "scrolled to the Registration card");
+  assert.match(t.rows()[2].parentNode!.textContent, /Registration/);
+});
+
+test("Register is not offered once registered, or to an order whose payment is not verified", async () => {
+  const t = await openPage({ orders: [order("a", "SMP1", { payment_status: "pending_review" }), order("c", "SMP3")], toReg: ["SMP1"] });
+  assert.ok(!labelsOf(t, 0).includes("Register"));
+  assert.ok(!labelsOf(t, 1).includes("Register"));
 });
 
 test("Show details carries the Registration card: Start posts the row's state_version, then the order is read again", async () => {

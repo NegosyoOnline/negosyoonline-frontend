@@ -1,0 +1,189 @@
+/* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's read-only Orders, the sales they closed. The page and its menu item for a non-owner (the owner is sent to
+   the store Orders), the proxy's allow-list (two reads, nothing else) and the contract calls (Django faked), and the screen script run in a stand-in browser: the table, the status
+   cards that filter the member's own list, the member's details in Show details, the empty state, and not one control that changes anything. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import type { Dash } from "../src/lib/dashboard-flow.ts";
+import { PASS, memberSales, planOf } from "../src/lib/member-sales.ts";
+import { salesApi, salesPage } from "../src/lib/sales-flow.ts";
+import { makeDocument } from "./dom.mjs";
+import { SITE } from "./site.ts";
+
+const secret = randomBytes(24).toString("hex");
+const env = { apiBase: "http://api.test", secret, hostAliases: "" } as unknown as import("../src/lib/env.ts").StorefrontEnv;
+const TOKEN = "M".repeat(43);
+type Reply = { status: number; body: unknown };
+
+function fake(replies: Record<string, Reply[]>) {
+  const calls: { path: string; body: Record<string, unknown> }[] = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    const route = url.replace("http://api.test/storefront/v1/", "").replace(/\/(\?.*)?$/, "");
+    calls.push({ path: route, body: init.body === undefined ? {} : JSON.parse(String(init.body)) });
+    const next = (replies[route] ?? []).shift();
+    if (!next) throw new Error(`unexpected call: ${route}`);
+    return Promise.resolve(Response.json(next.body, { status: next.status }));
+  };
+  return { calls, fetchImpl };
+}
+function dashOf(f: ReturnType<typeof fake>, url: string, token = TOKEN): Dash {
+  const request = new Request(url);
+  return {
+    site: SITE, now: new Date("2026-12-03T00:00:00Z"), appUrl: "",
+    call: { request, host: "demo.negosyotest.com", visitor_ip: "", member_token: token, binding: "", env },
+    calls: { env, fetchImpl: f.fetchImpl, log: () => {} },
+  };
+}
+const member = (caps: Record<string, unknown>): Reply => ({ status: 200, body: { member: { id: "m1", full_name: "Ana Santos", email: "a@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true, capabilities: caps } } });
+const OWNER = member({ sms_marketing: false, store_owner: true });
+const PLAIN = member({ sms_marketing: false, store_owner: false });
+const NOPACK: Reply = { status: 200, body: { pack: null, registration: null } };
+
+test("a member's Orders page: 200 with the frame, Orders active in both bars, the sales proxy, no inline script", async () => {
+  const f = fake({ "member/me": [PLAIN], "member/pack": [NOPACK] });
+  const res = await salesPage(dashOf(f, "http://www.santetest.com/dashboard/sales/"));
+  assert.equal(res.status, 200);
+  const page = await res.text();
+  assert.match(page, /<title>Orders \|/);
+  assert.match(page, /id="po-body"/);
+  assert.match(page, /data-owner-api="\/dashboard\/sales\/api"/);
+  assert.match(page, /js\/owner-dash\.js\?v=[0-9a-f]{8}/);
+  assert.match(page, /js\/member-sales\.js\?v=[0-9a-f]{8}/);
+  assert.doesNotMatch(page, /store-pack-orders\.js|store-registrations\.js|store-recovery\.js/); // none of the owner's controls
+  assert.doesNotMatch(page, /<script>[^<]/);
+  const active = [...page.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]);
+  assert.ok(active.includes("/dashboard/sales/"));
+  assert.deepEqual(f.calls.map((c) => c.path), ["member/me", "member/pack"]);
+});
+
+test("the store owner is sent to the owner's Orders; signed out goes to the store home", async () => {
+  const f = fake({ "member/me": [OWNER] });
+  const res = await salesPage(dashOf(f, "http://www.santetest.com/dashboard/sales/"));
+  assert.equal(res.headers.get("location"), "/dashboard/store-orders/");
+  const out = await salesPage(dashOf(fake({}), "http://www.santetest.com/dashboard/sales/", ""));
+  assert.equal(out.headers.get("location"), "/");
+});
+
+test("the proxy's allow-list is two GET reads: sales and sales/<id>", () => {
+  assert.deepEqual(planOf("GET", ["sales"], { status: "review", q: " Ana ", page: "2", junk: "x" }), { path: "sales", payload: { status: "review", q: "Ana", page: 2 } });
+  assert.deepEqual(planOf("GET", ["sales"], { status: "everything" }), { path: "sales", payload: {} });
+  assert.deepEqual(planOf("GET", ["sales", "ord_1"], {}), { path: "sales/ord_1", payload: {} });
+  for (const [m, p] of [["POST", ["sales"]], ["GET", ["sales", "a", "b"]], ["GET", ["sales", ".."]], ["DELETE", ["sales", "a"]], ["GET", ["owner", "ping"]], ["GET", []], ["PATCH", ["sales", "a"]]] as const) assert.equal(planOf(m, p, {}), null, `${m} ${p.join("/")}`);
+  assert.ok(PASS.has(404) && PASS.has(200) && !PASS.has(500));
+});
+
+test("the proxy posts {host, token, status, q, page} to member/sales/ and {host, token} to member/sales/<id>/, and passes the answer on", async () => {
+  const rows = { rows: [], counts: {}, shipping_enabled: false, page: 1, has_more: false };
+  const f = fake({ "member/sales": [{ status: 200, body: rows }], "member/sales/o1": [{ status: 404, body: { error: { code: "not_found", message: "Not found." } } }] });
+  const list = await salesApi(dashOf(f, "http://www.santetest.com/dashboard/sales/api/sales?status=review&q=ana"), ["sales"]);
+  assert.equal(list.status, 200);
+  assert.deepEqual(await list.json(), rows);
+  assert.deepEqual(f.calls[0], { path: "member/sales", body: { status: "review", q: "ana", host: "demo.negosyotest.com", token: TOKEN } });
+  const one = await salesApi(dashOf(f, "http://www.santetest.com/dashboard/sales/api/sales/o1"), ["sales", "o1"]);
+  assert.equal(one.status, 404);
+  assert.deepEqual(f.calls[1].body, { host: "demo.negosyotest.com", token: TOKEN });
+  assert.equal((await salesApi(dashOf(f, "http://www.santetest.com/x"), ["pack", "orders"])).status, 404);
+  assert.equal((await salesApi(dashOf(f, "http://www.santetest.com/x?", ""), ["sales"])).status, 401);
+  const down = await memberSales({ host: "h", token: TOKEN, plan: { path: "sales", payload: {} } }, { env, fetchImpl: () => Promise.reject(new Error("down")), log: () => {} });
+  assert.equal(down.state, "failed");
+});
+
+/* ---- the screen script ---- */
+const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
+const tick = () => new Promise<void>((r) => setImmediate(r));
+const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
+type N = { parentNode: N | null; tagName: string; textContent: string; classList: { contains(c: string): boolean }; all(t?: (n: N) => boolean): N[]; fire(t: string, e?: object): void; appendChild(n: N): N; setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; value: string };
+type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: (s: string) => N | null };
+
+const sale = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, number: n, placed_at: "2026-12-04T02:00:00Z", member_name: `Member ${n}`, package: "regular", total: 148800, status: "review", ...over });
+
+async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<string, number>; shipping?: boolean; more?: boolean }) {
+  const doc = makeDocument() as unknown as Doc;
+  const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders so-sales"); app.setAttribute("data-owner-api", "/dashboard/sales/api"); doc.body.appendChild(app);
+  const vw = doc.createElement("div"); vw.setAttribute("id", "view-pack-orders"); app.appendChild(vw);
+  const body = doc.createElement("div"); body.setAttribute("id", "po-body"); vw.appendChild(body);
+  doc.querySelectorAll = () => [];
+  doc.querySelector = (sel: string) => (sel === "[data-owner-api]" ? app : null);
+  const calls: string[] = [];
+  const fetch = (url: string, init: { method: string }) => {
+    calls.push(`${init.method} ${url}`);
+    const u = new URL(url, "http://x");
+    let ans: { status: number; body: unknown } = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
+    if (u.pathname === "/dashboard/sales/api/sales/") {
+      const st = u.searchParams.get("status"), q = (u.searchParams.get("q") ?? "").toLowerCase();
+      const rows = o.rows.filter((r) => (!st || r.status === st) && (!q || String(r.number).toLowerCase().includes(q)));
+      ans = { status: 200, body: { rows, counts: o.counts ?? {}, shipping_enabled: o.shipping === true, page: Number(u.searchParams.get("page") ?? 1), has_more: o.more === true } };
+    } else if (/^\/dashboard\/sales\/api\/sales\/[^/]+\/$/.test(u.pathname)) {
+      const id = u.pathname.split("/")[5], r = o.rows.find((x) => x.id === id);
+      if (r) ans = { status: 200, body: { ...r, member: { name: "Joy Dela Cruz", username: "joyd", mobile: "+639171112222", email: "joy@example.test", city: "Pasig", province: "Metro Manila" } } };
+    }
+    return Promise.resolve({ ok: ans.status === 200, status: ans.status, json: () => Promise.resolve(ans.body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800 };
+  const context = vm.createContext({
+    window, document: doc, location: { search: "", pathname: "/dashboard/sales/", replace() {} }, console, URLSearchParams, Promise, Intl, Date, URL,
+    Event: class { type: string; constructor(t: string) { this.type = t; } }, setTimeout, clearTimeout, requestAnimationFrame() {}, fetch, encodeURIComponent,
+  });
+  for (const f of ["owner-dash.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  await settle();
+  const $ = (id: string) => doc.getElementById(id)!;
+  const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));
+  const cell = (r: N, cls: string) => r.all((n) => n.classList.contains(cls))[0];
+  const tiles = () => $("po-body").all((n) => n.classList.contains("ol-tile"));
+  return { $, rows, cell, tiles, calls, settle };
+}
+
+test("the table: Order # | Member | Membership package | Total | Status | Show details, from the sales the member closed", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { package: "sale_a", status: "rejected" }), sale("o3", "SMP3", { package: "sale_b", status: "ready" })] });
+  const th = t.$("po-body").all((n) => n.classList.contains("ol-th"))[0];
+  assert.deepEqual(th.all((n) => n.tagName === "SPAN").map((n) => n.textContent), ["Order #", "Member", "Membership package", "Total", "Status", "Show details"]);
+  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-pkg").textContent), ["Regular · ₱1,488", "₱1,388 offer · Package A", "₱1,688 offer · Package B"]);
+  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-cus").textContent), ["Member SMP1", "Member SMP2", "Member SMP3"]);
+  assert.equal(t.cell(t.rows()[0], "c-tot").textContent, "₱1,488.00");
+  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-sta").textContent), ["Under review", "Needs attention", "Verified"]); // no shipping: ready is just Verified
+});
+
+test("the status cards filter the member's own list through the backend, click again clears, the chosen card is marked", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { status: "rejected" })], counts: { review: 1, rejected: 1, verified: 0 } });
+  assert.deepEqual(t.tiles().map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Verified"]);
+  assert.deepEqual(t.tiles().map((n) => n.all((x) => x.classList.contains("n"))[0].textContent), ["1", "1", "0"]);
+  t.tiles()[0].fire("click"); await t.settle();
+  assert.ok(t.calls.some((c) => /status=review/.test(c)));
+  assert.deepEqual(t.rows().map((r) => t.cell(r, "ol-no").textContent), ["SMP1"]);
+  assert.ok(t.tiles()[0].classList.contains("active") && t.tiles()[0].getAttribute("aria-pressed") === "true");
+  t.tiles()[0].fire("click"); await t.settle();
+  assert.equal(t.rows().length, 2);
+  const five = await openSales({ rows: [sale("o1", "SMP1")], shipping: true });
+  assert.deepEqual(five.tiles().map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Ready to ship", "Shipped", "Delivered"]);
+});
+
+test("Show details shows only the member's details the backend returns, and nothing here changes anything", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready" })], shipping: true });
+  const row = t.rows()[0];
+  const wrapOf = () => t.rows()[0].parentNode!;
+  const buttons = (n: N) => n.all((x) => x.tagName === "BUTTON").map((b) => b.textContent || b.getAttribute("aria-label"));
+  assert.deepEqual(buttons(wrapOf()), ["Show details"]);
+  t.cell(row, "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
+  const all = wrapOf();
+  const text = all.all((n) => n.classList.contains("mc-detail"))[0].textContent;
+  for (const v of ["Joy Dela Cruz", "joyd", "+639171112222", "joy@example.test", "Pasig", "Metro Manila"]) assert.ok(text.includes(v), v);
+  assert.doesNotMatch(all.textContent, /Approve|Reject|Book to courier|Register|Help this member|Start registration|Mark delivered|Add shipment/);
+  assert.deepEqual(buttons(all), ["Hide details"]);
+  assert.ok(t.calls.every((c) => c.startsWith("GET ")), "only reads");
+});
+
+test("no sales: the empty state says No sales yet.", async () => {
+  const t = await openSales({ rows: [] });
+  assert.match(t.$("po-body").textContent, /No sales yet\./);
+  assert.equal(t.rows().length, 0);
+});
+
+test("Show more asks for the next page", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1")], more: true });
+  const more = t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Show more")[0];
+  more.fire("click"); await t.settle();
+  assert.ok(t.calls.some((c) => /page=2/.test(c)));
+});

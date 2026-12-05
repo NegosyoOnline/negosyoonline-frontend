@@ -17,7 +17,7 @@ type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N
 
 const order = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, order_number: n, buyer_name: `Buyer ${n}`, payment_status: "verified", method: "bank", state_version: 3, price_centavos: 148800, created_at: "2026-12-04T02:00:00Z", package: "regular", ...over });
 
-async function openPage(o: { orders: Record<string, unknown>[]; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[] }) {
+async function openPage(o: { orders: Record<string, unknown>[]; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown } }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders"); doc.body.appendChild(app);
   const sec = doc.createElement("section"); sec.setAttribute("id", "view-orders"); app.appendChild(sec);
@@ -35,11 +35,11 @@ async function openPage(o: { orders: Record<string, unknown>[]; members?: Record
     if (u === "/dashboard/store/api/pack/orders/") ans = { status: 200, body: { orders: o.orders } };
     else if (u === "/dashboard/store/api/members/by-order/") ans = { status: 200, body: { members: o.members ?? {} } };
     else if (u === "/dashboard/store/api/pack/registrations/") ans = { status: 200, body: { registrations: (o.toReg ?? []).map((n) => ({ id: "m-" + n, order_number: n, status: "ready_to_register" })) } };
-    else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/(approve|reject)\/$/.test(u)) ans = { status: 200, body: { ok: true } };
+    else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/(approve|reject)\/$/.test(u)) ans = o.decision ?? { status: 200, body: { ok: true } };
     else if (/\/pack\/orders\/[^/]+\/proofs\/[^/]+\/$/.test(u)) ans = { status: 200, body: {} };
     else if (/\/pack\/orders\/[^/]+\/$/.test(u)) ans = { status: 200, body: detail };
-    else if (/\/pack\/registrations\/[^/]+\/(start|registered)\/$/.test(u)) { o.started?.push(JSON.parse(init.body ?? "{}")); ans = { status: 200, body: { ok: true } }; }
-    return Promise.resolve({ ok: ans.status === 200, status: ans.status, json: () => Promise.resolve(ans.body), blob: () => Promise.resolve({}) });
+    else if (/\/pack\/registrations\/[^/]+\/(start|registered)\/$/.test(u)) { o.started?.push(JSON.parse(init.body ?? "{}")); ans = o.regAnswer ?? { status: 200, body: { ok: true } }; }
+    return Promise.resolve({ ok: ans.status >= 200 && ans.status < 300, status: ans.status, json: () => Promise.resolve(ans.body), blob: () => Promise.resolve({}) });
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800 };
   const context = vm.createContext({
@@ -234,6 +234,44 @@ test("Reject… in the Review payment pop-up runs the existing reason picker and
   assert.ok(t.calls.some((c) => /^POST .*pack\/orders\/a\/reject\/ \{"reason_code":"proof_unreadable","state_version":3\}$/.test(c)), t.calls.join("\n"));
 });
 
+const STALE_TEXT = "This order changed. Reload it and try again.";
+const rejectFlow = async (decision: { status: number; body: unknown }) => {
+  const t = await openPage({ orders: [order("a", "SMP1", { payment_status: "pending_review" })], detail: { payment_status: "pending_review", submissions: [] }, decision });
+  slotBtn(t, 0, "Review payment").fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Reject…")[0].fire("click"); await t.settle();
+  t.$("po-dlg-slot").all((n) => n.tagName === "INPUT" && n.getAttribute("value") === "proof_unreadable")[0].fire("change"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Confirm Reject")[0].fire("click"); await t.settle();
+  return t;
+};
+const listCalls = (t: Awaited<ReturnType<typeof openPage>>) => t.calls.filter((c) => /^GET .*pack\/orders\/\?/.test(c)).length;
+
+test("Confirm Reject with a non-stale 409 (wrong_status) shows the server's own message inside the dialog, not the stale text, and reloads the list", async () => {
+  const t = await rejectFlow({ status: 409, body: { error: { code: "wrong_status", message: "This payment cannot be changed now." } } });
+  assert.match(dlgText(t), /This payment cannot be changed now\./);
+  assert.ok(!dlgText(t).includes(STALE_TEXT), "not the stale text");
+  assert.ok(listCalls(t) >= 2, "the list is reloaded");
+  const confirm = dlgBtns(t).filter((b) => b.textContent === "Confirm Reject")[0];
+  assert.ok(confirm && confirm.getAttribute("aria-busy") !== "true", "the button is not stuck busy");
+});
+
+test("Confirm Reject with a stale 409 still says the order changed", async () => {
+  const t = await rejectFlow({ status: 409, body: { error: { code: "stale", message: "Reload." } } });
+  assert.ok(t.$("po-dlg-slot").textContent.length >= 0);
+  assert.ok(t.doc.body.textContent.includes(STALE_TEXT) || dlgText(t).includes(STALE_TEXT), "the stale text shows");
+  assert.ok(!dlgText(t).includes("Reload."), "the server message is not used for a stale conflict");
+});
+
+test("Approve with a non-stale 409 shows the server's message in the error toast, not the stale text", async () => {
+  const t = await openPage({ orders: [order("a", "SMP1", { payment_status: "pending_review" })], detail: { payment_status: "pending_review", submissions: [] }, decision: { status: 409, body: { error: { code: "wrong_status", message: "This payment cannot be changed now." } } } });
+  slotBtn(t, 0, "Review payment").fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Approve")[0].fire("click"); await t.settle();
+  const all = t.doc.body.textContent;
+  assert.ok(all.includes("This payment cannot be changed now."), all);
+  assert.ok(!all.includes(STALE_TEXT), "not the stale text");
+  assert.ok(listCalls(t) >= 2, "the list is reloaded");
+});
+
 test("a rejected payment still offers Approve (no Reject…) in the pop-up", async () => {
   const t = await openPage({ orders: [order("b", "SMP2", { payment_status: "rejected" })], detail: { payment_status: "rejected", submissions: [] } });
   slotBtn(t, 0, "Review payment").fire("click"); await t.settle();
@@ -250,6 +288,19 @@ test("Needs attention with a registration pending mounts the Registration card f
   assert.doesNotMatch(dlgText(t), /hasn't given a delivery address/);
   dlgBtns(t).filter((b) => b.textContent === "Start registration")[0].fire("click"); await t.settle();
   assert.deepEqual(started, [{ state_version: 7 }]);
+});
+
+test("Start registration with a non-stale 409 toasts the server's message, not the stale text, and reads the order again; a stale 409 keeps the stale text", async () => {
+  const registration = { id: "m1", name: "Ana Santos", status: "ready_to_register", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" } };
+  const ord = order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, missing_address: false, can_book: false });
+  for (const [code, message, stale] of [["registration_pending", "That registration cannot be started now.", false], ["stale", "Reload.", true]] as const) {
+    const t = await openPage({ orders: [ord], detail: { registration }, regAnswer: { status: 409, body: { error: { code, message } } } });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    dlgBtns(t).filter((b) => b.textContent === "Start registration")[0].fire("click"); await t.settle();
+    const all = t.doc.body.textContent;
+    if (stale) { assert.ok(!all.includes("That registration cannot be started now."), all); assert.ok(/changed/.test(all), all); }
+    else { assert.ok(all.includes(message), all); assert.ok(!/This registration changed/.test(all), all); }
+  }
 });
 
 test("Needs attention with a missing address shows the buyer's contact and the note; no address-edit control", async () => {

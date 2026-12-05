@@ -80,7 +80,7 @@ const VERSIONS: Record<string, string> = {
   "js/sms-boot.js": "7d604de4", // this storefront's own file: opens the screen the page carries
   "css/pack-store-orders.css": "017ed84f", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, member-recovery.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
   "js/store-boot.js": "243c7a83", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
-  "js/store-pack-orders.js": "c66f1f0d", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
+  "js/store-pack-orders.js": "6fdde0ec", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "fa1888fc", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
   "js/store-recovery.js": "14b7740a", // ported from apps/dash member-recovery.js: help a member sign in, from an order (ClickUp z8uq9mptz0)
   "css/pack-store-contacts.css": "28544586", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
@@ -89,7 +89,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-distributors.css": "9b6010d8", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-distributors.js": "b897d4d2", // ported from apps/dash distributors.js: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
   "data/distributors-sample.csv": "91670dcf", // the sample CSV of the Legacy Distributor upload (apps/dash samples/distributors-sample.csv)
-  "js/store-registrations.js": "332ba7e1", // ported from apps/dash registrations.js: Registrations (ClickUp z8uq9mptz0)
+  "js/store-registrations.js": "f492293a", // ported from apps/dash registrations.js: Registrations (ClickUp z8uq9mptz0)
   "css/pack-store-inbox.css": "67734679", // this storefront's own file: the room for the Partnership tab strip above the Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus)
   "js/store-inbox.js": "a5f33317", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f)
   "js/store-inbox-comments.js": "7d801c1f", // ported from apps/dash inbox-comments.js: the Facebook comment detail of the Store Inbox (ClickUp z8uq9mpu7f)

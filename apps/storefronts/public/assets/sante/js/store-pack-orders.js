@@ -196,8 +196,10 @@
         delete S.details[id]; delete S.proofErr[id];
         return reloadList(token, true).then(function () { if (S.open[id]) return loadDetail(id).then(function () { return loadProof(id); }); });
       }
-      if (r.status === 409) { /* an old state_version, or the status moved: reload and say so */
-        if (onStale) onStale(); else D.toast(STALE, "", "error");
+      if (r.status === 409) { /* the API uses 409 for an old state_version ("stale") and for other conflicts (wrong_status, not_rejected, ...): only a stale one says "changed"; the rest show the server's own message. Either way reload so the row shows the real state. */
+        if (r.data && r.data.code === "stale") { if (onStale) onStale(); else D.toast(STALE, "", "error"); }
+        else if (onFail) onFail(msg(r, "That cannot be done now. Reload the order and try again."));
+        else D.toast("That did not work", msg(r, "That cannot be done now. Reload the order and try again."), "error");
         return reloadList(token, true).then(function () { if (S.open[id]) return loadDetail(id); });
       }
       if (r.status === 422 && onInvalid) { onInvalid(r); return; }
@@ -647,7 +649,7 @@
           var run = decide(id, mode === "edit" ? "shipment/correct" : "shipment", body, function () { st.stale = true; }, function (r) {
             var f = (r.data && r.data.fields) || {}; st.errs = { courier: f.courier, other: f.courier_other_name, tracking: f.tracking_number, date: f.shipped_on, form: msg(r, "Check the highlighted fields.") };
             st.step = 1;
-          });
+          }, function (m) { st.errs = { form: m }; st.step = 1; });
           Promise.resolve(run).then(function () { if (closeDlg === sx.close && (st.stale || st.step === 1)) paint(); });
         });
         add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { st.step = 1; st.stale = false; paint(); }), go));
@@ -678,7 +680,7 @@
         if (st.stale) { var e3 = h("p", "po-error", STALE); e3.setAttribute("role", "alert"); dlg.appendChild(e3); }
         var go = btn("Confirm delivered", "no-btn-primary", function () {
           go.setAttribute("aria-busy", "true");
-          var run = decide(id, "delivery", { delivered_on: st.date }, function () { st.stale = true; }, function (r) { st.err = (r.data && r.data.fields && r.data.fields.delivered_on) || msg(r, "Check the delivered date."); st.step = 1; });
+          var run = decide(id, "delivery", { delivered_on: st.date }, function () { st.stale = true; }, function (r) { st.err = (r.data && r.data.fields && r.data.fields.delivered_on) || msg(r, "Check the delivered date."); st.step = 1; }, function (m) { st.err = m; st.step = 1; });
           Promise.resolve(run).then(function () { if (closeDlg === dl.close && (st.stale || st.step === 1)) paint(); });
         });
         add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { st.step = 1; st.stale = false; paint(); }), go));
@@ -757,7 +759,7 @@
       if (st.stale) { var e = h("p", "po-error", STALE); e.setAttribute("role", "alert"); dlg.appendChild(e); }
       var go = btn("Mark returned to sender", "no-btn-primary", function () {
         go.setAttribute("aria-busy", "true");
-        Promise.resolve(decide(id, "return", {}, function () { st.stale = true; }, null, function (m) { st.stale = false; D.toast("That did not work", m, "error"); })).then(function () { if (closeDlg === dl.close && st.stale) paint(); });
+        Promise.resolve(decide(id, "return", {}, function () { st.stale = true; }, null, function (m) { st.stale = false; st.failed = true; D.toast("That did not work", m, "error"); })).then(function () { if (closeDlg === dl.close && (st.stale || st.failed)) { st.failed = false; paint(); } });
       });
       add(dlg, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { dl.close(true); }), go));
       var f = dlg.querySelector("button"); if (f && f.focus) f.focus();

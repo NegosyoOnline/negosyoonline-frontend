@@ -48,7 +48,11 @@
       R.busy = false;
       if (r.status === 401) return;
       if (r.ok) { R.form = null; D.toast(kind === "start" ? "Registration started" : "Marked as registered", kind === "start" ? "" : "The member is being emailed."); return reload(); }
-      if (r.status === 409) { R.form = null; D.toast(STALE, "", "error"); return reload(); }
+      if (r.status === 409) { /* "stale" = an old state_version; any other 409 code is a different conflict, so show the server's own message */
+        R.form = null;
+        if (r.data && r.data.code === "stale") D.toast(STALE, "", "error"); else D.toast("That did not work", msg(r, "That cannot be done now. Reload and try again."), "error");
+        return reload();
+      }
       if (r.status === 422 && onInvalid) { onInvalid(r); redraw(); return; }
       D.toast("That did not work", msg(r, "We could not save this. Please try again."), "error");
       redraw();

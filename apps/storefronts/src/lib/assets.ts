@@ -20,7 +20,6 @@ const VERSIONS: Record<string, string> = {
   "css/pack-home.css": "7bf002d3",
   "css/pack-storefront.css": "06f9df31",
   "js/pack-home.js": "db367a6b",
-  "js/pack-store.js": "3caf40e6",
   "js/contact-form.js": "e1bebee9", // this storefront's own file, not one of the approved TWCinc files
   "css/pack-landing.min.css": "e84ee767",
   "css/pack-footer.min.css": "717c64da",
@@ -44,8 +43,6 @@ const VERSIONS: Record<string, string> = {
   "css/pack-forms.css": "67b5ecba",
   "css/pack-select.css": "aac04c44",
   "css/pack-picker.css": "17a348c7", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
-  "css/pack-shop.css": "baacd357", // this storefront's own file: the checkout's dropdown and focus look, over the TWCinc sheets
-  "js/pack-shop.js": "a62f3b26", // this storefront's own file: the checkout's field checks, ship-mode cards, Copy and QR zoom
   "img/bg-package.avif": "50416d1b",
   "img/bundle-1.webp": "72508fd0",
   "img/bundle-2.webp": "26805437",

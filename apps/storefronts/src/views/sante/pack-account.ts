@@ -9,11 +9,10 @@
    Payout Channels, KYC, the FB row and the password row. Profile, Address and photo are server-posted forms (no inline script). */
 import { html, safe, type Markup } from "../../lib/html.ts";
 import type { AccountInfo, ContactKind } from "../../lib/pack-api.ts";
-import { addressPicker, pickerData } from "./address-picker.ts";
+import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
 import { PANEL_CSS, TERMS_CSS } from "./pack-member.ts";
 import { AGREEMENT_PDF_PATH, termsDialog } from "./pack-terms.ts";
 import { initials } from "./member.ts";
-import { ZIP_PATH } from "./shop-checkout.ts";
 
 export const ACCOUNT_PATH = "/dashboard/account/";
 /** The retired step pages: they redirect here. */

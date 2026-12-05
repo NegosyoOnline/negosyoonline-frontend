@@ -7,7 +7,7 @@
    file is shown or linked only from the public media store (safeImage), never anything else. */
 import { html, type Markup } from "../../lib/html.ts";
 import type { MediaAsset, MediaList, MediaOption, MediaQuery } from "../../lib/media-api.ts";
-import { safeImage } from "./shop-shell.ts";
+import { safeImage } from "./format.ts";
 
 export const MEDIA_PAGE = "/dashboard/partnership/";
 /** The Media Library tab: the Partnership page with the media tab open (pack-partnership.js reads the hash). */

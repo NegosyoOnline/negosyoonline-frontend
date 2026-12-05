@@ -2,7 +2,6 @@
    approved template's own variables, so home.ts reads like the template. */
 import type { Site } from "../../lib/django.ts";
 import type { Markup } from "../../lib/html.ts";
-import type { AppLinkInput } from "./app-links.ts";
 import { hasPixel } from "../../lib/meta.ts";
 
 export type ContactForm = {
@@ -25,8 +24,6 @@ export type HomeModel = {
   signed_in: boolean;
   free_shipping_banner: boolean;
   year: number;
-  /* The basket: `lines` says whether it has rows, `rows` is their markup (the shop fills it; the home passes none). */
-  drawer: { count: number; count_label: string; subtotal: string; lines: boolean; error: string; rows?: Markup; app?: { href: AppLinkInput } };
   dist: { name: string; initials: string; tel: string; phone: string; photo: boolean };
   socials: { instagram: string; tiktok: string; facebook: string; facebook_label: string };
   contact_path: string;
@@ -135,7 +132,6 @@ export function homeModel(site: Site, cf: ContactForm = emptyContactForm(), now:
     signed_in: signedIn,
     free_shipping_banner: site.free_shipping_banner,
     year: year(now),
-    drawer: { count: 0, count_label: "0 items", subtotal: "0.00", lines: false, error: "" },
     dist: {
       name: site.distributor.name,
       initials: initials(site.distributor.name),

@@ -5,7 +5,7 @@ import { html, type Markup } from "../../lib/html.ts";
 import type { ModuleData, ResearchPage, ResearchQuery, TopicDetail } from "../../lib/pic-detail-api.ts";
 import { NO_ACCESS, humanize, PRODUCTS_PATH, blocksMarkup, crumbs, moduleHref, productHref, categoryHref, researchCardMarkup, researchHref, safeLink, tileLabel, topicHref } from "./pic-detail.ts";
 import { picIcon } from "./pic-detail-icons.ts";
-import { safeImage } from "./shop-shell.ts";
+import { safeImage } from "./format.ts";
 
 const SCOPE_NAME: Record<string, string> = {
   finished_product: "the finished Santé product", ingredient: "a specific ingredient", nutrient: "a nutrient", plant_source: "the plant source",

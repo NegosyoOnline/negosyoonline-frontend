@@ -6,7 +6,7 @@
    the product categories as the left menu, and one Media-Library-style card holding the filter row and the product grid. */
 import { html, safe, type Markup } from "../../lib/html.ts";
 import { PIC_SORTS, type PicCatalog, type PicIcon, type PicImage, type PicProduct, type PicSort } from "../../lib/pic-api.ts";
-import { safeImage } from "./shop-shell.ts";
+import { safeImage } from "./format.ts";
 import { SHELL_ICONS, filterRow, shellCard, shellFrame, shellHero, shellMenu } from "./pic-shell.ts";
 
 export const PIC_TITLE = "Product Information Center";

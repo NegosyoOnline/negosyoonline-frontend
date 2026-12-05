@@ -2,12 +2,12 @@
    session clears the cookie and goes to the store home; a rejected order goes to My Purchases; a 404 (a draft, another site's or a
    missing article) is the neutral page; a read that fails shows "try again". */
 import { startGate, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
-import { memberArticle, memberArticles } from "./education-api.ts";
+import { memberArticles } from "./education-api.ts";
 import { mobileAppsFor } from "./env.ts";
 import { htmlResponse } from "./html.ts";
 import type { PackResult } from "./pack-api.ts";
 import { neutralNotFound } from "../views/neutral.ts";
-import { EDU_ID, EDU_TITLE, articleContent, categoryOf, indexContent } from "../views/sante/education.ts";
+import { EDU_TITLE, categoryOf, indexContent } from "../views/sante/education.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
 import type { Markup } from "./html.ts";
 
@@ -40,15 +40,4 @@ export async function productsPage(d: Dash): Promise<Response> {
   if (r.state !== "ok") return ended(d, r);
   const category = categoryOf(new URL(d.call.request.url).searchParams.get("category"));
   return document(d, g.name, EDU_TITLE, indexContent(r.articles, category, d.appUrl ?? mobileAppsFor(d.call.request)));
-}
-
-/** GET /dashboard/products/<id>/. */
-export async function articlePage(d: Dash, id: string): Promise<Response> {
-  if (!EDU_ID.test(id)) return neutralNotFound();
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  const [one, all] = await Promise.all([memberArticle({ ...args(d), id }, d.calls), memberArticles(args(d), d.calls)]);
-  if (one.state !== "ok") return ended(d, one);
-  const more = all.state === "ok" ? all.articles.filter((a) => a.id !== id).slice(0, 3) : [];
-  return document(d, g.name, one.article.title, articleContent(one.article, more, d.appUrl ?? mobileAppsFor(d.call.request)));
 }

@@ -10,12 +10,9 @@
 import { html, safe, type Markup } from "../../lib/html.ts";
 import type { OrderCard, OrderStep } from "../../lib/pack-api.ts";
 import { asset } from "../../lib/assets.ts";
-import type { CatalogProduct } from "../../lib/shop-api.ts";
 import { REGISTERED_LINE, shortDate } from "./pack-orders.ts";
 export { REGISTERED_LINE };
 import { EARN_ENTRY_PATH, EARN_MENU_ENABLED, HELP_PATH, PURCHASES_PATH } from "./member.ts";
-import { safeImage } from "./shop-shell.ts";
-import { CATEGORIES } from "./shop-products.ts";
 
 export const AGREEMENT_PDF_PATH = "/funnel/membership-pack/membership-terms.pdf";
 
@@ -46,8 +43,6 @@ export type HomeInput = {
   membership_type?: "member" | "distributor";
   orders: OrdersRead;
   registration: RegistrationInfo | null;
-  /** null: the catalog could not be read, or the shop is off. */
-  products: CatalogProduct[] | null;
   notices: Markup;
 };
 
@@ -106,7 +101,7 @@ const I = {
 };
 export const icons = { ICON, I };
 
-/* The package picture of an order with no matching catalog image: Coach Ed's brown parcel (transparent WebP), contained, never cropped. */
+/* The package picture of an order: Coach Ed's brown parcel (transparent WebP), contained, never cropped. */
 const PACKAGE_ART = html`<img class="mh-pkg-art" src="${asset("img/dash-parcel-brown-box.webp")}" alt="" width="400" height="400" decoding="async">`;
 
 /* ---- the order card: state, headline, pill, tracker --------------------------------------------------------- */
@@ -183,25 +178,9 @@ export function quantityOf(c: OrderCard): string {
   return parts.length ? parts.join(", ") : itemSummary(c);
 }
 
-/** The catalog products that appear among the purchased items, by name. */
-const norm = (s: string): string => s.toLowerCase().replace(/\s+/g, " ").trim();
-const wordChar = /[\p{L}\p{N}]/u;
-
-/** A product matches an item only when its name equals the item's name, or the item's name starts with it followed by a non-letter,
-    non-digit boundary ("Barley 1" never matches "Barley 10's"). The longest matching product name comes first. */
-export function purchasedProducts(c: OrderCard | null, products: CatalogProduct[] | null): CatalogProduct[] {
-  if (!c || !products) return [];
-  const names = [...c.item_lines.map((l) => l.name), c.headline].map(norm).filter(Boolean);
-  const hit = (p: CatalogProduct): boolean => {
-    const n = norm(p.name);
-    return !!n && names.some((item) => item === n || (item.startsWith(n) && !wordChar.test(item.charAt(n.length))));
-  };
-  return products.filter(hit).sort((a, b) => norm(b.name).length - norm(a.name).length).slice(0, 3);
-}
-
-function orderArt(c: OrderCard, products: CatalogProduct[] | null): Markup {
-  const own = safeImage(purchasedProducts(c, products)[0]?.image_url ?? "");
-  return own ? html`<div class="mh-order-art mh-order-art-photo"><img src="${own}" alt="" loading="lazy"></div>` : html`<div class="mh-order-art">${PACKAGE_ART}</div>`;
+/* The package picture of every order: the brown parcel (there is no catalog read any more, ClickUp z8uq9mq892). */
+function orderArt(): Markup {
+  return html`<div class="mh-order-art">${PACKAGE_ART}</div>`;
 }
 
 /* `quiet`: the text is for the desktop strip only (the phone's row keeps the courier and View order; the tracking number and Copy stay in the order details). */
@@ -232,7 +211,7 @@ function stripOf(c: OrderCard, v: OrderView): Strip {
   }
 }
 
-function orderCard(c: OrderCard, state: OrderState, others: number, products: CatalogProduct[] | null): Markup {
+function orderCard(c: OrderCard, state: OrderState, others: number): Markup {
   const v = viewOf(c);
   const s = stripOf(c, v);
   return html`<section class="mh-card mh-order" id="mh-order" data-mh-state="${state}" data-mh-kind="${v.kind}" aria-labelledby="mh-order-h">
@@ -241,7 +220,7 @@ function orderCard(c: OrderCard, state: OrderState, others: number, products: Ca
     <span class="mh-pill mh-pill-${v.tone}"><span aria-hidden="true">${ICON(KIND_ICON[v.kind] && v.tone !== "warn" ? KIND_ICON[v.kind]! : PILL_ICON[v.tone], 18)}</span>${v.pill}</span>
   </div>
   <div class="mh-order-main">
-    ${orderArt(c, products)}
+    ${orderArt()}
     <div class="mh-order-body">
       <h2 id="mh-order-h">${v.headline}</h2>
       <p class="mh-order-meta mh-d"><span>Order reference <strong>${c.order_number}</strong></span><span class="mh-order-sum">${itemSummary(c)}</span></p>
@@ -308,21 +287,18 @@ export function membershipCard(reg: RegistrationInfo | null, hasOrder: boolean, 
 
 /* ---- discover more: four category cards ---------------------------------------------------------------------- */
 
-/* Customer-facing discovery labels, not Santé's official category names. `value` is a catalog category from CATEGORIES (shop-products.ts,
-   the backend's apps/catalog/services.py CATEGORIES, which the shop's ?category= filter accepts); "" is the whole catalog. */
-export type DiscoverCard = { key: string; value: string; title: string; text: string; image: string };
+/* Customer-facing discovery labels, not Santé's official category names. Every card opens the Product Information Center (ClickUp z8uq9mq892). */
+export type DiscoverCard = { key: string; title: string; text: string; image: string };
 export const DISCOVER_CARDS: readonly DiscoverCard[] = [
-  { key: "barley", value: "barley", title: "Barley essentials", text: "Plant-based wellness for your daily routine.", image: "img/dash-category-barley-essentials.webp" },
-  { key: "wellness", value: "essentials", title: "Daily wellness", text: "Explore products for your everyday wellness routine.", image: "img/dash-category-daily-wellness.webp" },
-  { key: "coffee", value: "drinks", title: "Coffee & beverages", text: "Discover drinks for your daily routine.", image: "img/dash-category-coffee-beverages.webp" },
-  { key: "range", value: "", title: "Explore the range", text: "Browse the Santé product collection.", image: "img/dash-category-explore-range.webp" },
+  { key: "barley", title: "Barley essentials", text: "Plant-based wellness for your daily routine.", image: "img/dash-category-barley-essentials.webp" },
+  { key: "wellness", title: "Daily wellness", text: "Explore products for your everyday wellness routine.", image: "img/dash-category-daily-wellness.webp" },
+  { key: "coffee", title: "Coffee & beverages", text: "Discover drinks for your daily routine.", image: "img/dash-category-coffee-beverages.webp" },
+  { key: "range", title: "Explore the range", text: "Browse the Santé product collection.", image: "img/dash-category-explore-range.webp" },
 ];
-export const discoverHref = (c: DiscoverCard): string => (c.value ? `/products/?category=${c.value}` : "/products/");
-/** Only a category the shop really has gets a card: never a dead link. */
-const realCard = (c: DiscoverCard): boolean => c.value === "" || CATEGORIES.some((k) => k.value === c.value);
+export const DISCOVER_HREF = "/dashboard/products/";
 
 export function categoryCard(c: DiscoverCard): Markup {
-  const href = discoverHref(c);
+  const href = DISCOVER_HREF;
   return html`<article class="mh-cat" data-mh-category="${c.key}">
     <a class="mh-cat-img" href="${href}" tabindex="-1" aria-hidden="true"><img src="${asset(c.image)}" alt="" width="800" height="534" loading="lazy" decoding="async"></a>
     <div class="mh-cat-body">
@@ -335,8 +311,8 @@ export function categoryCard(c: DiscoverCard): Markup {
 
 export function exploreSection(): Markup {
   return html`<section class="mh-sect" id="mh-explore" aria-labelledby="mh-explore-h">
-  <div class="mh-sect-head"><h2 id="mh-explore-h"><span class="mh-d">Discover more from Sant&eacute;</span><span class="mh-m">Discover Sant&eacute;</span></h2><a class="mh-link mh-all" href="/products/"><span class="mh-d">View all products</span><span class="mh-m">View all</span> &rarr;</a></div>
-  <div class="mh-cats">${DISCOVER_CARDS.filter(realCard).map(categoryCard)}</div>
+  <div class="mh-sect-head"><h2 id="mh-explore-h"><span class="mh-d">Discover more from Sant&eacute;</span><span class="mh-m">Discover Sant&eacute;</span></h2><a class="mh-link mh-all" href="/dashboard/products/"><span class="mh-d">View all products</span><span class="mh-m">View all</span> &rarr;</a></div>
+  <div class="mh-cats">${DISCOVER_CARDS.map(categoryCard)}</div>
 </section>`;
 }
 
@@ -388,7 +364,7 @@ export function homeBody(i: HomeInput): Markup {
   const card = picked?.card ?? null;
   /* A claimed distributor has no package order (the claim makes none): the membership card stands alone, full width, without the "details are not available" note (DIST-HOME-A). */
   const alone = i.membership_type === "distributor" && i.orders.state === "ok" && !picked && !registrationOf(i, card);
-  const a = alone ? "" : i.orders.state === "failed" ? orderError() : !picked ? orderNone() : orderCard(picked.card, picked.state, others, i.products);
+  const a = alone ? "" : i.orders.state === "failed" ? orderError() : !picked ? orderNone() : orderCard(picked.card, picked.state, others);
   const b = membershipCard(registrationOf(i, card), !!card, alone);
   return html`<header class="mh-welcome">${DECO}${i.membership_type ? typeLabel(i.membership_type) : ""}<h1>${welcomeText(i.first_name)}</h1><p><span class="mh-d">Your membership, products and order updates in one place.</span><span class="mh-m">Your membership at a glance.</span></p></header>
 <div class="mh-top"${alone ? safe(' style="grid-template-columns:minmax(0,1fr)"') : ""}>${a}${b}</div>

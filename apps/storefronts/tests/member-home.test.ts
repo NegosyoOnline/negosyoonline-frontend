@@ -4,14 +4,13 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { homePage, helpPage, purchasesPage, type Dash } from "../src/lib/dashboard-flow.ts";
 import {
-  BENEFIT_LINES, BENEFIT_SHORT_LINE, DISCOVER_CARDS, GROUP_ROWS, HELP_CONTACT_HREF, quantityOf, TRACKER_SHORT, MEMBERSHIP_HEADLINE, NO_FEES_LINE, TRACKER_LABELS, pickOrder, stateOf, termsHref, trackerOf, viewOf, welcomeText, discoverHref,
+  BENEFIT_LINES, BENEFIT_SHORT_LINE, DISCOVER_CARDS, GROUP_ROWS, HELP_CONTACT_HREF, quantityOf, TRACKER_SHORT, MEMBERSHIP_HEADLINE, NO_FEES_LINE, TRACKER_LABELS, pickOrder, stateOf, termsHref, trackerOf, viewOf, welcomeText, DISCOVER_HREF,
 } from "../src/views/sante/member-home.ts";
 import { appButtons } from "../src/views/sante/app-links.ts";
-import { CATEGORIES } from "../src/views/sante/shop-products.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { mobileApps } from "../src/lib/env.ts";
-import { appNotice } from "../src/views/sante/shop-app-notice.ts";
+import { appNotice } from "../src/views/sante/app-notice.ts";
 import { EARN_ENTRY_PATH } from "../src/views/sante/member.ts";
 import type { OrderCard } from "../src/lib/pack-api.ts";
 import { FILLED, SITE } from "./site.ts";
@@ -96,7 +95,7 @@ test("the Home follows the approved layout: welcome, order card, membership card
   assert.match(body, /Your Membership Package/);
   assert.match(body, /Your Sant(é|&eacute;) Membership/);
   assert.match(body, /Discover more from Sant(é|&eacute;)/);
-  assert.match(body, /href="\/products\/"[^>]*><span class="mh-d">View all products<\/span>/);
+  assert.match(body, /href="\/dashboard\/products\/"[^>]*><span class="mh-d">View all products<\/span>/);
   // the two guidance cards are gone (Coach Ed, 2026-11-30: members order in the members dashboard, not in Santé)
   assert.doesNotMatch(body, /Make the most of your membership|Your product guide|Simple preparation and storage guides|Start here|View guides|enjoy member prices/);
   assert.doesNotMatch(body, /data-mh-guide|mh-guides|mh-tile|mh-app-btns|>App Store<|>Google Play</);
@@ -288,16 +287,6 @@ test("the order reference and the package summary sit on separate lines, with no
   assert.doesNotMatch(o, /mh-order-sum::|\| /);
 });
 
-test("order art: a product matches only by an exact name or a name followed by a boundary, the longest first", async () => {
-  const art = async (item: string, ...names: string[]) => orderPart(await home({ cards: cardsOf(card({ headline: item, item_lines: [{ qty: 1, name: item }] })), catalog: ok({ products: names.map((n, i) => PRODUCT(i + 1, { name: n })) }) }));
-  assert.match(await art("Barley 10's", "Barley 1"), /mh-pkg-art/); // "Barley 1" is not "Barley 10's"
-  assert.match(await art("Barley 1", "Barley 1"), /mh-order-art-photo/); // exact
-  assert.match(await art("barley  1 ", "Barley 1"), /mh-order-art-photo/); // normalised
-  assert.match(await art("Barley 1 · 2 boxes", "Barley 1"), /mh-order-art-photo/); // name, then a boundary
-  assert.match(await art("Santé Membership Package", "Moringa"), /mh-pkg-art/); // no match
-  assert.match(await art("Barley Max 2 boxes", "Barley", "Barley Max"), /mh-order-art-photo/);
-});
-
 test("an unknown payment status gets a neutral state with no tracker, never a success", async () => {
   const body = await home({ cards: cardsOf(card({ payment_status: "bank_pending", chip_label: "Bank pending" })) });
   const o = orderPart(body);
@@ -312,12 +301,13 @@ test("the member pack read with a status the Home does not know does not break t
   assert.match(body, /We(?:'|&#x27;)re checking your order/);
 });
 
-test("the order art is the purchased product's catalog image when matched, else the brown parcel image", async () => {
-  const matched = await home({ cards: cardsOf(card({ item_lines: [{ qty: 1, name: "Barley 1" }] })), catalog: ok({ products: [PRODUCT(1)] }) });
-  assert.match(orderPart(matched), /mh-order-art-photo/);
-  const none = orderPart(await home({ cards: cardsOf(card()), catalog: ok({ products: [PRODUCT(1, { name: "Moringa" })] }) }));
-  assert.match(none, /mh-pkg-art/);
-  assert.doesNotMatch(none, /mh-order-art-photo|blob\.vercel-storage/); // the parcel, not a product photo
+test("the order art is always the brown parcel image: the Home reads no catalog", async () => {
+  const f = fake(replies({ cards: cardsOf(card({ item_lines: [{ qty: 1, name: "Barley 1" }] })) }));
+  const r = await homePage(dashOf(f));
+  const page = await r.text();
+  assert.match(orderPart(page), /mh-pkg-art/);
+  assert.doesNotMatch(orderPart(page), /mh-order-art-photo|blob\.vercel-storage/);
+  assert.equal(f.calls.some((c) => c.path.startsWith("catalog")), false);
 });
 
 test("with no purchase: an honest empty state with support, no prompt to buy; the membership card and products stay", async () => {
@@ -389,10 +379,10 @@ test("no registration read: not started with an order, an honest line without on
 /* ---- products ------------------------------------------------------------------------------------------------------ */
 
 const CATS = [
-  { key: "barley", title: "Barley essentials", text: "Plant-based wellness for your daily routine.", href: "/products/?category=barley", img: "dash-category-barley-essentials" },
-  { key: "wellness", title: "Daily wellness", text: "Explore products for your everyday wellness routine.", href: "/products/?category=essentials", img: "dash-category-daily-wellness" },
-  { key: "coffee", title: "Coffee &amp; beverages", text: "Discover drinks for your daily routine.", href: "/products/?category=drinks", img: "dash-category-coffee-beverages" },
-  { key: "range", title: "Explore the range", text: "Browse the Santé product collection.", href: "/products/", img: "dash-category-explore-range" },
+  { key: "barley", title: "Barley essentials", text: "Plant-based wellness for your daily routine.", href: "/dashboard/products/", img: "dash-category-barley-essentials" },
+  { key: "wellness", title: "Daily wellness", text: "Explore products for your everyday wellness routine.", href: "/dashboard/products/", img: "dash-category-daily-wellness" },
+  { key: "coffee", title: "Coffee &amp; beverages", text: "Discover drinks for your daily routine.", href: "/dashboard/products/", img: "dash-category-coffee-beverages" },
+  { key: "range", title: "Explore the range", text: "Browse the Santé product collection.", href: "/dashboard/products/", img: "dash-category-explore-range" },
 ];
 const explorePart = (page: string) => { const at = page.indexOf('id="mh-explore"'); return page.slice(at, page.indexOf('id="mh-glist"')); };
 
@@ -412,13 +402,9 @@ test("Discover more from Santé: four category cards with their exact line, link
   }
 });
 
-test("the category links use real catalog categories, and the shop accepts each one", () => {
-  for (const c of DISCOVER_CARDS) {
-    if (!c.value) { assert.equal(discoverHref(c), "/products/"); continue; }
-    assert.ok(CATEGORIES.some((k) => k.value === c.value), c.value); // the same values the shop's ?category= filter accepts
-    assert.equal(discoverHref(c), `/products/?category=${c.value}`);
-  }
-  assert.deepEqual(DISCOVER_CARDS.map((c) => c.value), ["barley", "essentials", "drinks", ""]);
+test("every Discover card and View all open the Product Information Center", () => {
+  assert.equal(DISCOVER_HREF, "/dashboard/products/");
+  assert.deepEqual(DISCOVER_CARDS.map((c) => c.key), ["barley", "wellness", "coffee", "range"]);
 });
 
 test("discovery shows no product names, prices, bottle placeholders or product descriptions, whatever the catalog holds", async () => {
@@ -428,7 +414,7 @@ test("discovery shows no product names, prices, bottle placeholders or product d
     assert.doesNotMatch(part, /Barley \d|A short description|₱|\d+% off|product-img-placeholder|data-mh-product|mh-prod|data-mh-empty|class="mh-prods"/i);
     assert.doesNotMatch(part, /Members order in the Sant|App Store|Google Play|Open the Sant/); // the app guidance moved out of the heading
   }
-  assert.match(await home({ catalog: err(500) }), /href="\/products\/"[^>]*><span class="mh-d">View all products<\/span><span class="mh-m">View all<\/span> &rarr;/);
+  assert.match(await home({ catalog: err(500) }), /href="\/dashboard\/products\/"[^>]*><span class="mh-d">View all products<\/span><span class="mh-m">View all<\/span> &rarr;/);
 });
 
 test("the order card's package picture is Coach Ed's brown parcel (transparent WebP, contained), not the outlined drawing", async () => {
@@ -455,7 +441,7 @@ test("the Home and its bar share one 1240px container, scoped to the Home", asyn
 test("the support strip and every Home link point at a real page", async () => {
   const body = await home({ cards: cardsOf(card({ steps: SHIPPED, courier: "LBC", tracking: "T1" })), catalog: ok({ products: [PRODUCT(1)] }) }, { appUrl: "https://apps.example.test/get" });
   assert.match(body, /href="\/dashboard\/help\/#contact">Contact your store/);
-  const known = [/^\/dashboard\/(purchases|help|media|training|affiliate|orders|account|products|partnership)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
+  const known = [/^\/dashboard\/(purchases|help|media|training|affiliate|orders|account|products|partnership)?\/?(#[\w-]*)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
   const hrefs = [...main(body).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(hrefs.length > 8);
   for (const h of hrefs) assert.ok(h && h !== "#" && known.some((r) => r.test(h)), `dead or unexpected href: ${h}`);

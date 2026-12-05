@@ -243,7 +243,7 @@ test("ADDRESS-FORM-STANDARD: the ZIP input is hidden (a note and button stand in
   assert.match(js, /FIELD_LABEL = 'Province, City, Barangay'/);
   assert.doesNotMatch(js, /FIELD_LABEL = '[^']*Region/);
   assert.doesNotMatch(js, /'aria-label': 'Choose region/);
-  for (const f of ["pack-onboarding.ts", "shop-checkout.ts", "member-address.ts"]) {
+  for (const f of ["pack-onboarding.ts", "member-address.ts"]) {
     const src = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", f), "utf8");
     assert.doesNotMatch(src, /da-country|cf_country/, f);
   }

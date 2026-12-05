@@ -32,6 +32,6 @@ ${pageHero("Help", "Your store is here to help.")}
 <section class="mh-card" id="contact" aria-labelledby="contact-h"><h2 id="contact-h">Contact your store</h2><p>Reach your store directly for anything about your order, membership or products.</p>${contact}</section>
 ${block("order", "About my order", "Tell us your order number and what you need. You can find it under My Purchases.", html`<p><a class="mh-link" href="${PURCHASES_PATH}">Open My Purchases &rarr;</a></p>`)}
 ${block("membership", "Membership or app setup", "Ask about your membership registration, your member ID or getting the Santé Mobile App.", hasAppLink(appUrl) ? html`<div class="mh-actions">${appButtons(appUrl, "mh-btn")}</div>` : html`<p class="mh-muted">${NO_APP_LINK_LINE}</p>`)}
-${block("product", "A product question", "Ask about how to use, prepare or store a product. Each product page also has its own FAQs.", html`<p><a class="mh-link" href="/products/">Browse products &rarr;</a></p>`)}
+${block("product", "A product question", "Ask about how to use, prepare or store a product. Each product page also has its own FAQs.", html`<p><a class="mh-link" href="/dashboard/products/">Browse products &rarr;</a></p>`)}
 </div>`;
 }

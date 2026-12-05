@@ -6,7 +6,7 @@
    - asset links point at /assets/sante/ (src/lib/assets.ts);
    - no CSRF token field: every POST is checked by its Origin / Sec-Fetch-Site instead (src/lib/cookies.ts);
    - the shell's menu script is the external js/pack-nav-toggle.js, not an inline script (the policy allows none);
-   - the Basket icon links to /products/ and opens no drawer until the checkout slice (PK6);
+   - the signed-out menu's Shop link opens Santé's partner shop in a new tab and there is no basket icon (ROPD FE-1, ClickUp z8uq9mq892);
    - the menu holds only the sections that exist (SECTIONS below): My Orders and Commission come with their pages;
    - the home is the hero without its four tiles, the payment and registration panels, Order Monitoring and
      "View all orders": those come with the dashboard slice (PK11);
@@ -19,6 +19,7 @@ import { formatMobile } from "./model.ts";
 import { MEMBER_BASE_CSS } from "./member-base-css.ts";
 import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
 import { footerBottom } from "./footer-business.ts";
+import { PARTNER_SHOP_URL } from "./partner-shop.ts";
 
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
 export const CLAIM_PATH = "/dashboard/claim/";
@@ -306,12 +307,9 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
       <li><a href="/#about">About</a></li>
       <li><a href="/#faq">FAQ</a></li>
       <li><a href="/#contact">Contact</a></li>
-      <li><a href="/products/">Shop</a></li>
+      <li><a href="${PARTNER_SHOP_URL}" target="_blank" rel="noopener noreferrer">Shop</a></li>
     </ul>
     <div class="pdn-actions">
-      <a href="/cart/" class="pdn-cart" aria-label="Basket">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-      </a>
       <a href="/dashboard/sign-in/" class="pdn-login">Login</a>
       <button type="button" class="pdn-toggle" aria-label="Menu" aria-controls="pdnLinks" aria-expanded="false" id="pdnToggle"><span></span><span></span><span></span></button>
     </div>

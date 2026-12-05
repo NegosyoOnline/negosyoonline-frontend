@@ -2616,7 +2616,7 @@ test("SMS-MENU: the SMS Marketing page is locked like the 404 page when texts ar
 test("SMS-MENU: the nav item, the More sheet tile and the route are in index.html under Inbox, gated and unreordered; cache keys ml13", () => {
   const side = HTML.slice(HTML.indexOf('<nav class="side-nav"'), HTML.indexOf("</nav>", HTML.indexOf('<nav class="side-nav"')));
   const order = [...side.matchAll(/data-route="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(order.slice(0, 5), ["overview", "orders", "products", "inbox", "sms"], "right under Inbox, nothing reordered");
+  assert.deepEqual(order.slice(0, 4), ["overview", "orders", "inbox", "sms"], "right under Inbox, nothing reordered");
   assert.match(side, /<a href="\/sms\/" data-route="sms" data-sms-nav hidden>[\s\S]*?SMS Marketing<\/a>/);
   const sheet = HTML.slice(HTML.indexOf('id="more-sheet"'));
   assert.match(sheet, /<a class="sheet-tile" href="\/sms\/" data-sheet-close data-sms-nav hidden>/, "the phone bottom bar is full: SMS Marketing is in the More sheet");

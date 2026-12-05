@@ -12,8 +12,8 @@ import {
   CONTACT_KINDS, CONTACT_STEPS, fetchMemberAvatar, memberAccount, memberAccountProfile, memberAccountSanteRef, memberAvatarDelete, memberAvatarSave, memberContact,
   memberLegalAccept, type ContactKind, type ContactStep, type PackRefusal,
 } from "./pack-api.ts";
-import { readHomeAddress, saveHomeAddress, withZip, type Address } from "./shop-api.ts";
-import { MSG_ADDRESS_LOCKED, MSG_ADDRESS_NOT_SAVED, MSG_CHECK_FIELDS } from "./shop-flow-text.ts";
+import { readHomeAddress, saveHomeAddress, withZip, type Address } from "./address-api.ts";
+import { MSG_ADDRESS_LOCKED, MSG_ADDRESS_NOT_SAVED, MSG_CHECK_FIELDS } from "./address-text.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
 import { termsHref } from "../views/sante/member-home.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";

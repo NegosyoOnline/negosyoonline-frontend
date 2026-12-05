@@ -10,7 +10,7 @@ import type { PortalCard, PortalOrders, PortalSite } from "../../lib/portal-api.
 import { MEMBER_BASE_CSS } from "./member-base-css.ts";
 import { signInDocument, signInModel, SIGN_IN_SCRIPTS, type Chrome, type SignInModel } from "./member.ts";
 import { shortDate } from "./pack-orders.ts";
-import { money } from "./shop-shell.ts";
+import { money } from "./format.ts";
 
 export const PORTAL_PATH = "/portal/";
 export const ORDERS_PATH = "/portal/orders/";

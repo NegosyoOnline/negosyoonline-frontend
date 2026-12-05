@@ -64,3 +64,11 @@ test("the owner's Orders and the member's Sales load the picker: its sheet and s
   assert.ok(OWNER_SCRIPTS.indexOf("js/order-address.js") < OWNER_SCRIPTS.indexOf("js/store-pack-orders.js"));
   assert.ok(SALES_SCRIPTS.indexOf("js/order-address.js") < SALES_SCRIPTS.indexOf("js/member-sales.js"));
 });
+
+test("the Orders / Sales forms keep the ZIP row hidden for a found (authoritative), idle or pending ZIP: .po-field{display:grid} must not beat the picker's hide rule; a city suggestion shows", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-orders.css"), "utf8");
+  for (const st of ["authoritative", "idle", "pending"]) assert.ok(css.includes(`.sms-app .po-field.pp-pick-zip[data-zip-state="${st}"]`), st);
+  const rule = css.split("\n").find((l) => l.includes('.pp-pick-zip[data-zip-state="authoritative"]')) ?? "";
+  assert.match(rule, /\{display:none\}/);
+  assert.ok(!rule.includes('data-zip-state="missing"') && !/data-zip-state="suggested"\]\s*,/.test(rule.replace(/\.pp-zip-note-mode\[data-zip-state="suggested"\]/, "")), "missing and a plain suggestion still show");
+});

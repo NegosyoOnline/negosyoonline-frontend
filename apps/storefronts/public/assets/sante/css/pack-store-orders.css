@@ -555,6 +555,7 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 .sms-app .po-addrform .pp-pick-row{display:grid;gap:12px}
 .sms-app .po-addrform .pp-pick-main{min-width:0;margin-bottom:12px}
 .sms-app .po-addrform .pp-pick-zip{margin:0 0 12px}
+.sms-app .po-field.pp-pick-zip[data-zip-state="authoritative"],.sms-app .po-field.pp-pick-zip[data-zip-state="idle"],.sms-app .po-field.pp-pick-zip[data-zip-state="pending"],.sms-app .po-field.pp-pick-zip.pp-zip-note-mode[data-zip-state="suggested"]{display:none} /* .po-field{display:grid} ties the picker's hide rule; the found, idle and pending ZIP states stay hidden here too */
 .sms-app .po-addrform .pp-pick-zip .po-sub{margin:0}
 .sms-app .po-addrform .err,.sms-app .po-addrform .sf-field-error{margin:6px 0;padding-left:8px;border-left:3px solid var(--err-line);color:var(--err-h);font-size:14px}
 .sms-app .po-addrform .pp-pick .pp-pick-btn{min-height:44px}

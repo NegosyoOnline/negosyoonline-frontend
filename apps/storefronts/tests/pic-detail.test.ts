@@ -221,15 +221,14 @@ test("Distributor's Corner for a distributor: a tab and the Overview preview wit
   assert.doesNotMatch(body, /distributor\/guide\/|distributor\/marketing\//);
 });
 
-test("Science & Research and Related Products and store articles appear in Overview only when present; the research tab marks the evidence scope", async () => {
+test("Science & Research and Related Products appear in Overview only when present; the research tab marks the evidence scope", async () => {
   const research = { summary: "Sample summary of records.", count: 12, publications: [{ id: "r1", title: "Sample study", year: "2020", authors: "A. Author", journal: "Sample Journal", study_type: "RCT", scope: "ingredient", subject: "an ingredient", topics: ["Sample Topic A"], summary: "Sample plain summary", findings: "Sample findings", limitations: "Sample limits", links: { doi: "10.1000/sample", pubmed: "123456", url: "javascript:1", document: "" } }] };
   const f = fake({ ...base(), [P]: [ok(PRODUCT({ research, related: [{ slug: "sample-10s", name: "Sample 10's", variant_label: "With Sample", packaging: "10 sachets", image: null }], store_articles: [{ id: "part_1", title: "Store piece", summary: "", cover_url: "" }] }))] });
   const body = await (await picDetailPage(dashOf(f), "sample-canister")).text();
   assert.match(body, /Science &amp; Research Highlights/);
   assert.match(body, /12 reviewed references/);
   assert.match(body, /href="\/dashboard\/products\/sample-10s\/"/);
-  assert.match(body, /Articles from your store/);
-  assert.match(body, /href="\/dashboard\/products\/part_1\/"/);
+  assert.doesNotMatch(body, /Articles from your store|products\/part_1/); // the old store articles have no page (ROPD FE-1): the section is gone, whatever the API sends
   assert.match(body, /Studied on: ingredient/);
   assert.match(body, /href="https:\/\/doi\.org\/10\.1000\/sample"/);
   assert.match(body, /href="https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/123456\/"/);

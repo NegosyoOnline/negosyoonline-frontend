@@ -219,6 +219,11 @@ test("Settings > Domain is reachable by its address and linked only from the hid
   assert.equal((HTML.match(/data-route="settings-domain"/g) || []).length, 1, "no menu item besides the tab");
 });
 
+test("every view dashboard.js lists has its section in index.html (a missing one throws in route())", () => {
+  const list = /var VIEWS = \[([^\]]*)\]/.exec(DASHJS)[1].match(/"[^"]+"/g).map((x) => x.slice(1, -1));
+  for (const v of list) assert.ok(HTML.includes(`id="view-${v}"`), `view-${v}`);
+});
+
 test("the hidden pages are not in ROUTES and the kept pages are", () => {
   for (const h of HIDDEN) assert.ok(!ROUTES_SRC.includes('"' + h + '"'), h + " is not in ROUTES");
   for (const k of KEPT) assert.ok(ROUTES_SRC.includes('"' + k + '"'), k + " is in ROUTES");

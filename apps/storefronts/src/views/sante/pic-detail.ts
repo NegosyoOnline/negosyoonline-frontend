@@ -333,19 +333,13 @@ function related(p: Detail): Markup {
 </section>`;
 }
 
-function storeArticles(p: Detail): Markup {
-  if (p.store_articles.length === 0) return html``;
-  return html`<section class="pic-articles" aria-labelledby="pic-art-h"><h2 id="pic-art-h">Articles from your store</h2>
-  <ul class="pic-art-list">${p.store_articles.map((a) => { const c = safeImage(a.cover_url); return html`<li><a class="pic-art" href="${PRODUCTS_PATH}${encodeURIComponent(a.id)}/">${c ? html`<img src="${c}" alt="" loading="lazy" decoding="async">` : ""}<span><strong>${a.title}</strong>${a.summary ? html`<small>${a.summary}</small>` : ""}</span></a></li>`; })}</ul></section>`;
-}
-
 function overview(p: Detail): Markup {
   const rs = researchHighlights(p);
   const dc = cornerPanel(p);
   const both = rs.value !== "" && dc.value !== "";
   return html`${aboutCard(p)}${healthSection(p, false)}
   ${rs.value || dc.value ? html`<div class="pic-duo${both ? " is-both" : ""}">${rs}${dc}</div>` : ""}
-  ${moreVideos(p)}${related(p)}${storeArticles(p)}`;
+  ${moreVideos(p)}${related(p)}`;
 }
 
 function ingredientCard(i: Ingredient): Markup {

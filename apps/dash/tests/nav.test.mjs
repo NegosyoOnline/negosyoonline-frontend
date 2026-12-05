@@ -196,8 +196,8 @@ test("the first route waits for DOMContentLoaded while the document is loading, 
    Site Type only). The pages below are out of ROUTES and out of every menu, tab row, sheet and quick-link list. */
 const HIDDEN = ["/orders/new/", "/storefront/", "/media-library/", "/earnings/", "/people/", "/usage/", "/subscription/", "/referral/",
   "/settings/plans/", "/settings/shipping/", "/settings/automation/", "/settings/notification/"];
-const KEPT = ["/", "/orders/", "/account/", "/help/", "/settings/business/", "/settings/billing/", "/settings/payments/", "/training/", "/training/course/", "/training/live/", "/media/", "/prospect-list/"];
-const REMOVED = ["/products/", "/orders/products/", "/product-education/", "/product-education/edit/"]; /* ROPD FE-1 (z8uq9mq892): the old catalog editor, Product Orders and the old Product Information article editor (education.js) are gone; Product Information is a link to the HQ product editor (option A, Coach Ed 2026-12-05) */
+const KEPT = ["/", "/orders/", "/account/", "/help/", "/settings/business/", "/settings/billing/", "/settings/payments/", "/training/", "/training/course/", "/training/live/", "/media/", "/product-information/", "/prospect-list/"];
+const REMOVED = ["/products/", "/orders/products/", "/product-education/", "/product-education/edit/"]; /* ROPD FE-1 (z8uq9mq892): the old catalog editor, Product Orders and the old Product Information article editor (education.js) are gone; Product Information is the product editor inside this dashboard (/product-information/, FE-2, Coach Ed 2026-12-05); the old education addresses are MOVED to it */
 const DASHJS = fs.readFileSync(new URL("../public/assets/js/dashboard.js", import.meta.url), "utf8");
 const ROUTES_SRC = DASHJS.slice(DASHJS.indexOf("var ROUTES = {"), DASHJS.indexOf("};", DASHJS.indexOf("var ROUTES = {")));
 
@@ -211,7 +211,7 @@ test("Settings > Domain is reachable by its address and linked only from the hid
   assert.ok(/ hidden[ >]/.test(tabs[0]) && /data-domain-nav/.test(tabs[0]) && /data-route="settings-domain"/.test(tabs[0]), "the tab is hidden until the probe shows it");
   const quick = APP.slice(APP.indexOf("var QUICK_LINKS"), APP.indexOf("function quickSearch"));
   assert.ok(!quick.includes("/settings/domain/"), "not a quick link");
-  for (const f of fs.readdirSync(new URL("../public/assets/js/", import.meta.url))) {
+  for (const f of fs.readdirSync(new URL("../public/assets/js/", import.meta.url), { recursive: true }).filter((n) => n.endsWith(".js"))) {
     if (f === "dashboard.js") continue;
     const src = fs.readFileSync(new URL("../public/assets/js/" + f, import.meta.url), "utf8");
     assert.ok(!/["'`]\/settings\/domain\//.test(src), f + " does not link to the Domain page");
@@ -236,13 +236,14 @@ test("no link in the page and no quick link reaches a hidden page", () => {
   const quick = APP.slice(APP.indexOf("var QUICK_LINKS"), APP.indexOf("function quickSearch"));
   for (const h of HIDDEN) assert.ok(!quick.includes('"' + h + '"'), h + " is not a quick link");
   assert.deepEqual(links(SIDEBAR).map((l) => l[1]), ["Overview", "Orders", "Inbox", "SMS Marketing", "Contacts", "Training", "Media Library", "Product Information", "Prospect List", "Settings", "Billing"]);
-  /* Product Information (ROPD FE-1 option A): after Media Library, before Prospect List; a link to the HQ product editor in a new tab; both links start hidden and with no dash route until sante.js's probe shows them for the Santé catalog owner; under "For your members" in the More sheet, before Settings. */
-  const hiddenEdu = [...HTML.matchAll(/<a\b[^>]*data-hq-nav[^>]*>/g)].map((m) => m[0]);
-  assert.equal(hiddenEdu.length, 2, "the sidebar link and the More tile");
-  for (const t of hiddenEdu) assert.ok(/\bhidden\b/.test(t) && /target="_blank"/.test(t) && /rel="noopener noreferrer"/.test(t) && !/data-route/.test(t) && !/href="\/(product-education|products)\//.test(t), "hidden, new-tab Product Information link: " + t);
-  assert.ok(!HTML.includes("product-education") && !HTML.includes("data-edu-nav"), "no dash address for the old editor");
-  assert.deepEqual(links(MORE).filter(([, label]) => label === "Product Information"), [["#", "Product Information"]], "the More sheet has a Product Information tile");
-  assert.ok(MORE.indexOf("data-hq-nav") < MORE.indexOf('<h3 class="sheet-label">Settings</h3>'), "the Product Information group comes before Settings in the More sheet");
+  /* Product Information (ROPD FE-1 fix round FE-2): after Media Library, before Prospect List; a same-window link to the product editor inside the dashboard; both links start hidden until sante.js's probe shows them for the Santé catalog owner; under "For your members" in the More sheet, before Settings. */
+  const hiddenPim = [...HTML.matchAll(/<a\b[^>]*data-pim-nav[^>]*>/g)].map((m) => m[0]);
+  assert.equal(hiddenPim.length, 2, "the sidebar link and the More tile");
+  for (const t of hiddenPim) assert.ok(/\bhidden\b/.test(t) && /href="\/product-information\/"/.test(t) && !/target=/.test(t) && !/href="\/(product-education|products)\//.test(t), "hidden, same-window Product Information link: " + t);
+  assert.ok(/<a href="\/product-information\/" data-route="pim" data-pim-nav hidden>/.test(HTML), "the sidebar link names the pim route");
+  assert.ok(!HTML.includes("product-education") && !HTML.includes("data-edu-nav") && !HTML.includes("data-hq-nav"), "no dash address for the old editor and no link to HQ");
+  assert.deepEqual(links(MORE).filter(([, label]) => label === "Product Information"), [["/product-information/", "Product Information"]], "the More sheet has a Product Information tile");
+  assert.ok(MORE.indexOf("data-pim-nav") < MORE.indexOf('<h3 class="sheet-label">Settings</h3>'), "the Product Information group comes before Settings in the More sheet");
   /* Contacts (z8uq9mj9rw): right after SMS Marketing (right after SMS Marketing); both links start hidden until contacts/status/ answers 200 with contacts true (contacts.js). */
   const hiddenContacts = [...HTML.matchAll(/<a\b[^>]*href="\/contacts\/"[^>]*>/g)].map((m) => m[0]);
   assert.equal(hiddenContacts.length, 2);

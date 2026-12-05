@@ -7,7 +7,6 @@ const config = {
   apiBase: siteEnv.apiBase,
   siteUrl: siteEnv.siteUrl,
   dashUrl: siteEnv.dashUrl,
-  hqUrl: siteEnv.hqUrl, /* "" when it cannot be worked out: the Product Information link then stays hidden */
 };
 
 const body = `/* Deployment configuration. Generated from environment variables; contains no secrets. */

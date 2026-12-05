@@ -4,7 +4,7 @@
 (function () {
   var D = window.NODash, $ = function (id) { return document.getElementById(id); };
   var VIEWS = ["overview", "orders", "orders-new", "storefront", "media-library", "earnings", "people", "usage", "subscription", "account", "help", "referral",
-    "settings-general", "settings-plans", "settings-billing", "settings-payments", "inbox", "settings-meta-pixel", "settings-notices", "training", "training-course", "training-live", "media", "journey", "settings-shipping", "settings-domain", "settings-automation", "settings-notification", "contacts"];
+    "settings-general", "settings-plans", "settings-billing", "settings-payments", "inbox", "settings-meta-pixel", "settings-notices", "training", "training-course", "training-live", "media", "journey", "settings-shipping", "settings-domain", "settings-automation", "settings-notification", "contacts", "pim"];
   var TAB_VIEWS = ["overview", "orders", "orders-new", "inbox"]; /* every other view is reached through the mobile More sheet */
   /* Launch scope (ClickUp z8uq9mek5z, Manager 2026-11-13, Coach Ed ruling log 1100430000509244): Santé Site Type only. The pages
      left out of this table are hidden: their address falls back to Overview and no link reaches them. Their views, view
@@ -30,6 +30,7 @@
     "/training/": { view: "training", title: "Training | NegosyoOnline" }, /* Training editor (z8uq9mezdj): its links show only while the API says Training is open (training.js probe) */
     "/training/course/": { view: "training-course", nav: "training", title: "Course | Training | NegosyoOnline" }, /* the course is named by ?id= */
     "/training/live/": { view: "training-live", nav: "training", title: "Live trainings | Training | NegosyoOnline" },
+    "/product-information/": { view: "pim", title: "Product Information | NegosyoOnline" }, /* the Product Information editor (ROPD FE-1, z8uq9mq892): the HQ product editor in this dashboard, for the Santé catalog owner only (sante.js probe); its sections are /product-information/<section>/ (see pimPath) */
     "/media/": { view: "media", title: "Media Library | NegosyoOnline" }, /* Media Library editor (z8uq9mezdk): its links show only while the API says the Media Library is open (media.js probe) */
     "/prospect-list/": { view: "journey", title: "Prospect List | NegosyoOnline" } /* Santé Prospect List (z8uq9meyqk, z8uq9mfw14), once the Journey at /journey/ (see MOVED): its links show only while the API says it is open (journey.js probe) */
   };
@@ -37,8 +38,14 @@
   ROUTES["/contacts/"] = { view: "contacts", title: "Contacts | NegosyoOnline" };
   /* An address that has moved: the address bar is rewritten to where its content now lives. Santé setup is a card on
      Business Settings (ClickUp z8uq9m92ez, Coach Ed's ruling of 2026-11-11), so an old link or bookmark still works. */
-  var MOVED = { "/settings/sante/": "/settings/business/", "/journey/": "/prospect-list/", "/settings/inbox/": "/inbox/settings/", "/settings/sms-gateway/": "/sms/settings/" }; /* the Inbox and SMS Gateway cards moved onto the Inbox and SMS Marketing pages (INBOX-FIX-6): the old links and bookmarks keep working, with their query */
+  var MOVED = { "/product-education/": "/product-information/", "/product-education/edit/": "/product-information/", "/settings/sante/": "/settings/business/", "/journey/": "/prospect-list/", "/settings/inbox/": "/inbox/settings/", "/settings/sms-gateway/": "/sms/settings/" }; /* the Inbox and SMS Gateway cards moved onto the Inbox and SMS Marketing pages (INBOX-FIX-6): the old links and bookmarks keep working, with their query */
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  /* The product editor's sections (families, categories, the libraries, the review queue, the preview) are addresses under /product-information/;
+     all of them are the one "pim" view, and pim-dash.js shows the section the address names. */
+  var PIM_PATH = /^\/product-information\/(?:[a-z0-9-]+\/){0,2}$/;
+  function pimPath(p) { return PIM_PATH.test(p); }
+  function known(p) { return has(ROUTES, p) || pimPath(p); }
+  function routeOf(p) { return pimPath(p) ? ROUTES["/product-information/"] : ROUTES[p]; }
 
   function messageOf(res, fallback) {
     var m = res && res.data && res.data.message;
@@ -90,11 +97,11 @@
     }
     if (has(MOVED, p)) p = MOVED[p]; /* the replaceState below puts the new address, with its query string, in the bar */
     if (billingOnly && p !== BILLING_PATH) { p = BILLING_PATH; if (typeof history !== "undefined" && history.replaceState) { try { history.replaceState(null, "", BILLING_PATH); } catch (e) { /* ignore */ } } } /* any other address lands on Billing */
-    var known = has(ROUTES, p);
-    var r = known ? ROUTES[p] : ROUTES["/"];
+    var isKnown = known(p);
+    var r = isKnown ? routeOf(p) : ROUTES["/"];
     if (r.view !== "overview" && dlgClose()) OB.reopen = true; /* CR-2 11.2 item 7(c): the popup never outlives "/" */
     /* A known path keeps its query string (the Billing page reads ?site= and ?setup=); an unknown path resets to "/". */
-    if (typeof history !== "undefined" && history.replaceState && (!known || location.pathname !== p)) { try { history.replaceState(null, "", known ? p + location.search : "/"); } catch (e) { /* ignore */ } }
+    if (typeof history !== "undefined" && history.replaceState && (!isKnown || location.pathname !== p)) { try { history.replaceState(null, "", isKnown ? p + location.search : "/"); } catch (e) { /* ignore */ } }
     VIEWS.forEach(function (v) { $("view-" + v).hidden = v !== r.view; });
     if (r.view === "help" && window.NOHelp) window.NOHelp.toAnchor(); /* a fresh load on /help/#help-x: help.js ran its own scroll while this view was still hidden */
     Array.prototype.forEach.call(document.querySelectorAll("#side [data-route], #tabs [data-route], #set-tabs [data-route]"), function (a) {
@@ -130,6 +137,9 @@
     var TR = window.NOTraining; /* training.js loads after this file; its three views share one script, so the view name is passed */
     if (TR && shownView && shownView.indexOf("training") === 0 && r.view !== shownView) TR.hide(shownView);
     if (TR && r.view.indexOf("training") === 0 && r.view !== shownView) TR.show(r.view);
+    var PM = window.NOPimDash; /* pim-dash.js loads after this file; enter, leave and, inside the view, every change of address */
+    if (PM && shownView === "pim" && r.view !== "pim") PM.hide();
+    if (PM && r.view === "pim") { if (shownView !== "pim") PM.show(); else PM.route(); }
     var ML = window.NOMedia; /* media.js loads after this file; same enter/leave hooks as Notices */
     if (ML && shownView === "media" && r.view !== "media") ML.hide();
     if (ML && r.view === "media" && shownView !== "media") ML.show();
@@ -165,8 +175,8 @@
     var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
     var href = a ? a.getAttribute("href") : null;
     /* A /training/ link may carry a query (?id= names the course, ?tab=archive the Archive list); the path alone is the key into ROUTES. */
-    var path = href && href.indexOf("/training/") === 0 ? href.split("?")[0].split("#")[0] : href;
-    if (!href || !has(ROUTES, path) || (a.target && a.target !== "_self")) return;
+    var path = href && (href.indexOf("/training/") === 0 || href.indexOf("/product-information/") === 0) ? href.split("?")[0].split("#")[0] : href; /* a /product-information/ link carries the record in its #hash */
+    if (!href || !known(path.split("?")[0].split("#")[0]) || (a.target && a.target !== "_self")) return;
     e.preventDefault();
     go(href, a);
   }
@@ -1437,7 +1447,7 @@
       if (window.NONotices) window.NONotices.probe(); /* shows the Notices tab only when the API says notices are open for this site */
       probeDomainNav(); /* shows the Domain tab only when the API answers 200 for this site */
       if (window.NOTraining) window.NOTraining.probe(); /* shows the Training links only when the API says Training is open for this site */
-      if (window.NOSante) window.NOSante.probe(); /* shows the Product Information link (to the HQ product editor) only for the Santé catalog owner (ROPD FE-1) */
+      if (window.NOSante) window.NOSante.probe(); /* shows the Product Information menu (the product editor in this dashboard) only for the Santé catalog owner (ROPD FE-1) */
       if (window.NOMedia) window.NOMedia.probe(); /* shows the Media Library links only when the API says the Media Library is open for this site */
       if (window.NOPaused) window.NOPaused.probe(); /* shows the "Paused by NegosyoOnline" banner only when the site payload says held: true */
       if (window.NOJourney) window.NOJourney.probe(); /* shows the Journey links only when the API says the Journey is open for this site */

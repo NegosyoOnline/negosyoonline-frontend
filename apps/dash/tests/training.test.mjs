@@ -181,8 +181,8 @@ test("dashboard.js: the three routes, the enter/leave hooks, the probe, the quer
   assert.match(dash, /NOTraining/);
   assert.match(dash, /window\.NOTraining\.probe\(\)/);
   assert.match(dash, /D\.go = go/);
-  assert.match(dash, /href\.indexOf\("\/training\/"\) === 0 \? href\.split\("\?"\)\[0\]/);
-  assert.ok(!dash.includes("product-education"), "the old Product Information editor routes are gone (ROPD FE-1 option A)");
+  assert.match(dash, /href\.indexOf\("\/training\/"\) === 0 \|\| href\.indexOf\("\/product-information\/"\) === 0\) \? href\.split\("\?"\)\[0\]/);
+  assert.ok(!/"\/product-education\/(edit\/)?": \{/.test(dash), "the old Product Information article editor has no route (ROPD FE-1); its old address is rewritten to /product-information/");
 });
 
 /* ---------- probe and gates ---------- */

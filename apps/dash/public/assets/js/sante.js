@@ -49,7 +49,6 @@
       if (r.status === 404) { place(S.type); return; } /* no Santé settings here: the Site type row is back, the page is as it was */
       if (!r.ok || !r.data) { drawError(); return; }
       S.settings = r.data;
-      if (navSite && navSite === site.id) setHqNav(r.data); /* the same answer: keeps the Product Information link current */
       draw();
     });
   }
@@ -149,34 +148,27 @@
     f.input.focus();
   }
 
-  /* ---- Product Information link (ROPD FE-1, z8uq9mq892; Coach Ed 2026-12-05) ----
-     The Product Information menu is a link to the HQ product editor (<HQ origin>/products/, a new tab). It shows only for the Santé catalog
-     owner: `catalog_owner` in this same GET /sites/{id}/sante/settings/ answer (BE is_catalog_writer). It stays hidden when the flag is
-     false or missing, the read fails, or window.NO_CONFIG.hqUrl is empty (an unknown host). probe() reads the answer once at dashboard load
-     (this file has no other read until Business Settings opens; load() above reuses its answer for the same site). */
-  var HQ_PATH = "/products/", navSite = null;
-  function hqBase() {
-    var c = window.NO_CONFIG, u = c && typeof c.hqUrl === "string" ? c.hqUrl.trim().replace(/\/+$/, "") : "";
-    return /^https?:\/\/[^\/?#\s]+$/.test(u) ? u : "";
-  }
-  function setHqNav(settings) {
-    var base = hqBase(), on = !!base && !!settings && settings.catalog_owner === true;
-    Array.prototype.forEach.call(document.querySelectorAll("[data-hq-nav]"), function (n) {
-      if (on && n.tagName === "A") n.setAttribute("href", base + HQ_PATH);
-      n.hidden = !on;
+  /* ---- Product Information menu (ROPD FE-1, z8uq9mq892; Coach Ed 2026-12-05) ----
+     The Product Information menu opens the product editor inside this dashboard (/product-information/, pim-dash.js and the pim/ scripts). It
+     shows only for the Santé catalog owner: `catalog_owner` in this same GET /sites/{id}/sante/settings/ answer (BE is_catalog_writer). It stays
+     hidden when the flag is false or missing, or a read fails. owner() reads the answer once (the page load asks for it; the route asks again
+     and gets the same answer) and resolves {site, owner}: site is the id of the first Santé site, owner true only for catalog_owner === true. */
+  var navAsk = null;
+  function owner() {
+    if (navAsk) return navAsk;
+    navAsk = D.call("GET", "/sites/", null, true).then(function (res) {
+      var sites = (res.ok ? D.sitesOf(res) : []).filter(isSante);
+      if (!sites.length) return { site: null, owner: false };
+      var id = D.siteFromQuery(sites.map(function (s) { return s.id; }), location.search);
+      return D.call("GET", "/sites/" + id + PATH, null, true).then(function (r) { return { site: id, owner: !!(r.ok && r.data && r.data.catalog_owner === true) }; });
     });
+    return navAsk;
+  }
+  function setPimNav(on) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-pim-nav]"), function (n) { n.hidden = !on; });
     return on;
   }
-  function probe() {
-    D.call("GET", "/sites/", null, true).then(function (res) {
-      if (res.status === 401) return;
-      var sites = (res.ok ? D.sitesOf(res) : []).filter(isSante);
-      if (!sites.length) return;
-      var id = D.siteFromQuery(sites.map(function (s) { return s.id; }), location.search);
-      navSite = id;
-      D.call("GET", "/sites/" + id + PATH, null, true).then(function (r) { if (navSite === id) setHqNav(r.ok ? r.data : null); });
-    });
-  }
+  function probe() { return owner().then(function (s) { return setPimNav(s.owner); }); }
 
-  window.NOSante = { mount: mount, reset: reset, probe: probe, util: { setHqNav: setHqNav, hqBase: hqBase } };
+  window.NOSante = { mount: mount, reset: reset, probe: probe, owner: owner, util: { setPimNav: setPimNav } };
 })();

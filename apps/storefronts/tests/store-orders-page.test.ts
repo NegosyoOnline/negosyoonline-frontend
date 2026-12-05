@@ -301,17 +301,17 @@ test("Start registration with a non-stale 409 toasts the server's message, not t
 });
 
 test("Needs attention with a missing address shows the buyer's contact and the note, and Add shipping details", async () => {
-  const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: false, missing_address: true, can_book: false })], detail: { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567", contact_mobile: "+639175550705", contact_email: "ana@example.test" } });
+  const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: false, missing_address: true, can_book: false })], detail: { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567", contact_mobile: "+639170000000", member_contact: { name: "Ana", email: "ana@example.test", mobile: "+639175550705", email_state: "pending", mobile_state: "verified", has_signed_in: false } } });
   slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
   const txt = dlgText(t);
-  for (const w of ["The buyer hasn't given a delivery address yet.", "Buyer SMP1", "+639175550705", "ana@example.test"]) assert.ok(txt.includes(w), w);
+  for (const w of ["The buyer hasn't given a delivery address yet.", "Ana", "+639175550705", "ana@example.test"]) assert.ok(txt.includes(w), w);
   assert.doesNotMatch(txt, /Registration/);
   assert.ok(!txt.includes("0917***4567"), "the full mobile, not the masked one");
   assert.deepEqual(dlgBtns(t).map((b) => b.textContent), ["Update", "Add shipping details", "Close"]);
 });
 
 const ATTN = () => order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: false, missing_address: true, can_book: false });
-const EMAIL_DETAIL = { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567", contact_mobile: "+639175550705", email: "ana@example.test" };
+const EMAIL_DETAIL = { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567", contact_mobile: "+639170000000", member_contact: { name: "Ana", email: "ana@example.test", mobile: "+639175550705", email_state: "pending", mobile_state: "verified", has_signed_in: false } };
 const dlgInput = (t: Awaited<ReturnType<typeof openPage>>, name: string) => t.$("po-dlg-slot").all((n) => n.getAttribute("name") === name)[0];
 
 test("Needs attention: the contact shows Name, Mobile and the full Email with an Update that posts new_email and new_mobile, shows the saved message and reads the order again", async () => {
@@ -320,6 +320,8 @@ test("Needs attention: the contact shows Name, Mobile and the full Email with an
   const txt = dlgText(t);
   for (const w of ["Name", "Mobile", "Email", "ana@example.test", "+639175550705"]) assert.ok(txt.includes(w), w);
   assert.ok(!/Help this member|sign in/i.test(txt));
+  assert.ok(!txt.includes("+639170000000"), "the mobile is the member's on file, not the one typed on the order");
+  assert.equal((txt.match(/\(not yet verified\)/g) ?? []).length, 1, "only the pending email carries the note");
   dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
   assert.match(dlgText(t), /New email/); assert.match(dlgText(t), /New mobile/); assert.match(dlgText(t), /\+63/);
   dlgBtns(t).filter((b) => b.textContent === "Save")[0].fire("click"); await t.settle();
@@ -354,7 +356,7 @@ test("Update: API 422 and 409 field messages show under the fields; a 409 member
   const m = dlgInput(c, "new_mobile"); m.value = "9171234567"; m.fire("input");
   dlgBtns(c).filter((b) => b.textContent === "Save")[0].fire("click"); await c.settle();
   assert.match(dlgText(c), /This member's account is closed\./);
-  const n = await openPage({ orders: [ATTN()], detail: { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567" } });
+  const n = await openPage({ orders: [ATTN()], detail: { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567", contact_mobile: "+639170000000", member_contact: null } });
   slotBtn(n, 0, "Needs attention").fire("click"); await n.settle();
   assert.ok(!dlgBtns(n).some((b) => b.textContent === "Update"), "an order with no member has no Update");
 });
@@ -600,4 +602,15 @@ test("the Orders pages load the house date picker and the contact form: pack-sel
   assert.match(css, /\.po-dialog \.pk-date-label\{display:none\}/);
   const pack = readFileSync(path.join(PUBLIC, "js/store-pack-orders.js"), "utf8");
   assert.doesNotMatch(pack, /type: "date" \}\)/, "no bare native date input");
+});
+
+test("Update: a 429 shows a readable message, and a 404 the generic one", async () => {
+  for (const [status, re] of [[429, /Too many changes/], [404, /not found/]] as const) {
+    const t = await openPage({ orders: [ATTN()], detail: EMAIL_DETAIL, contact: { status, body: status === 404 ? { error: { code: "not_found", message: "" } } : { error: { code: "rate_limited" } } } });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    dlgBtns(t).filter((b) => b.textContent === "Update")[0].fire("click"); await t.settle();
+    const em = dlgInput(t, "new_email"); em.value = "x@example.test"; em.fire("input");
+    dlgBtns(t).filter((b) => b.textContent === "Save")[0].fire("click"); await t.settle();
+    assert.match(dlgText(t), re, String(status));
+  }
 });

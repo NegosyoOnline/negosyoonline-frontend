@@ -253,6 +253,7 @@ html[data-theme="dark"] .sms-app .po-dialog .pk-date-cell.is-selected,html[data-
 /* The contact block's Update form (order-contact.js) */
 .sms-app .po-contact .po-contactform{margin-top:6px}
 .sms-app .po-contact .po-actions{margin-top:10px}
+.sms-app .po-unverified{color:var(--text-2);font-weight:400;font-size:13px}
 .sms-app .po-note-line{margin:14px 0 0}
 .sms-app #view-pack-orders{--teal:#6FD8D0;--teal-bg:rgba(111,216,208,.16)}
 html:not([data-theme="dark"]) .sms-app #view-pack-orders{--teal:#0B6B66;--teal-bg:#DDF3F1}

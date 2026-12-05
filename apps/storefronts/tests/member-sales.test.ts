@@ -126,7 +126,7 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
       ans = { status: 200, body: { rows: all.slice((page - 1) * 10, page * 10), counts: o.counts ?? {}, shipping_enabled: o.shipping === true, page, has_more: o.more === true || all.length > page * 10 } };
     } else if (/^\/dashboard\/sales\/api\/sales\/[^/]+\/$/.test(u.pathname)) {
       const id = u.pathname.split("/")[5], r = o.rows.find((x) => x.id === id);
-      if (r) ans = { status: 200, body: { ...r, member: { name: "Joy Dela Cruz", username: "joyd", mobile: "+639171112222", email: "joy@example.test", city: "Pasig", province: "Metro Manila" }, address: r.missing_address === true ? { line: "", barangay: "", city: "", province: "", zip: "", landmark: "", receiver_name: "", receiver_mobile: "" } : { line: "12 Kalayaan St", barangay: "Brgy Kapitolyo", city: "Pasig", province: "Metro Manila", zip: "1603", landmark: "Blue gate", receiver_name: "Rey Receiver", receiver_mobile: "09171234567" } } };
+      if (r) ans = { status: 200, body: { ...r, member: { name: "Joy Dela Cruz", username: "joyd", mobile: "+639171112222", email: "joy@example.test", email_state: "pending", mobile_state: "verified", has_signed_in: false, city: "Pasig", province: "Metro Manila" }, address: r.missing_address === true ? { line: "", barangay: "", city: "", province: "", zip: "", landmark: "", receiver_name: "", receiver_mobile: "" } : { line: "12 Kalayaan St", barangay: "Brgy Kapitolyo", city: "Pasig", province: "Metro Manila", zip: "1603", landmark: "Blue gate", receiver_name: "Rey Receiver", receiver_mobile: "09171234567" } } };
     }
     return Promise.resolve({ ok: ans.status === 200, status: ans.status, json: () => Promise.resolve(ans.body) });
   };
@@ -320,6 +320,7 @@ test("Sales Show details: the Member card shows the full Email with Update; the 
   const wrap = () => t.rows()[0].parentNode!;
   const btn = (label: string) => wrap().all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
   assert.ok(wrap().textContent.includes("joy@example.test"));
+  assert.equal((wrap().textContent.match(/\(not yet verified\)/g) ?? []).length, 1, "the pending email is marked");
   assert.ok(!/Help this member|sign in/i.test(wrap().textContent));
   btn("Update").fire("click"); await t.settle();
   assert.match(wrap().textContent, /New email/); assert.match(wrap().textContent, /New mobile/);

@@ -159,7 +159,10 @@
   function contactState(id) { return S.contact[id] || (S.contact[id] = { open: false, v: {}, errs: {}, form: "", busy: false }); }
   function contactBlock(o, d, m) {
     var wrap = h("div", "po-contact");
-    add(wrap, facts([["Name", m.name], ["Username", m.username], ["Mobile", m.mobile], ["Email", m.email]]));
+    var dl = facts([["Name", m.name], ["Username", m.username], ["Mobile", m.mobile], ["Email", m.email]]), dds = dl.querySelectorAll ? dl.querySelectorAll("dd") : [];
+    if (m.mobile_state === "pending" && dds[2]) add(dds[2], h("span", "po-unverified", " (not yet verified)"));
+    if (m.email_state === "pending" && dds[3]) add(dds[3], h("span", "po-unverified", " (not yet verified)"));
+    add(wrap, dl);
     if (!OC()) return wrap;
     var st = contactState(o.id);
     if (!st.open) {
@@ -185,7 +188,7 @@
           return D.call("GET", "/sales/" + encodeURIComponent(o.id) + "/", null).then(function (g) { if (mine === token && g.ok && g.data && g.data.member) { S.details[o.id] = g.data; } render(); });
         }
         var f = OC().fieldsOf(r); st.errs = f;
-        st.form = Object.keys(f).length ? "" : (r.data && typeof r.data.message === "string" && r.data.message) || (r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again.");
+        st.form = Object.keys(f).length ? "" : (r.data && typeof r.data.message === "string" && r.data.message) || (r.status === 429 ? "Too many changes in a short time. Wait a few minutes, then try again." : r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again.");
         render(); if (Object.keys(f).length) F.focusBad(f);
       });
     });

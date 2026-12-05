@@ -207,9 +207,16 @@
 
   /* ---- the buyer's contact, with its Update action (ORDERS-LOCAL-FEEDBACK-5, ClickUp z8uq9m92fv): Name, Mobile and the full Email; Update opens a small form (New email, New mobile, at least one) that helps a new member sign in. ---- */
   function OC() { return window.NOOrderContact || null; } /* order-contact.js: the form and its checks */
-  function contactMobile(d, o) { return d.contact_mobile || d.mobile_masked || (o && o.mobile_masked) || ""; }
-  function contactEmail(d, o) { var em = d.email || d.contact_email || d.buyer_email || (o && (o.contact_email || o.buyer_email)); return typeof em === "string" ? em : ""; }
-  function hasMember(d, o) { return !!(contactEmail(d, o) || d.member_id || (d.member && d.member !== false) || d.has_member === true); }
+  /* The detail's member_contact ({name, email, mobile, email_state, mobile_state, has_signed_in}) is null when the order has no member; its mobile is the one on file now (contact_mobile is what was typed on the order and can go stale after an Update). */
+  function memberContact(d) { return d && d.member_contact && typeof d.member_contact === "object" ? d.member_contact : null; }
+  function hasMember(d) { return memberContact(d) !== null; }
+  function pendingNote(dd, state) { if (state === "pending") add(dd, h("span", "po-unverified", " (not yet verified)")); }
+  function contactFacts(o, d) {
+    var mc = memberContact(d) || {}, dl = facts([["Name", mc.name || d.buyer_name || o.buyer_name], ["Mobile", mc.mobile || d.contact_mobile || d.mobile_masked || o.mobile_masked || ""], ["Email", mc.email || ""]]);
+    var dds = dl.querySelectorAll ? dl.querySelectorAll("dd") : [];
+    pendingNote(dds[1], mc.mobile ? mc.mobile_state : ""); pendingNote(dds[2], mc.email ? mc.email_state : "");
+    return dl;
+  }
   function contactState(id) { return S.contact[id] || (S.contact[id] = { open: false, v: {}, errs: {}, form: "", busy: false }); }
   function refreshDetail(id) {
     var mine = token;
@@ -219,9 +226,9 @@
     });
   }
   function contactBlock(o, d, where) {
-    var wrap = h("div", "po-contact"), em = contactEmail(d, o);
-    add(wrap, facts([["Name", d.buyer_name || o.buyer_name], ["Mobile", contactMobile(d, o)], ["Email", em]]));
-    if (!hasMember(d, o) || !OC()) return wrap;
+    var wrap = h("div", "po-contact");
+    add(wrap, contactFacts(o, d));
+    if (!hasMember(d) || !OC()) return wrap;
     var st = contactState(o.id);
     if (!st.open) {
       var ob = btn("Update", "no-btn-ghost", function () { st.open = true; render(); var f = byId("ct-" + where + "-new_email-" + o.id); if (f && f.focus) f.focus(); });
@@ -243,7 +250,7 @@
         if (mine !== token || r.status === 401) return;
         if (r.ok) { D.toast(r.data && typeof r.data.saved_message === "string" && r.data.saved_message ? r.data.saved_message : "Contact details saved"); delete S.contact[o.id]; refreshDetail(o.id).then(function () { return reloadList(token, true); }); return; }
         var m = OC().fieldsOf(r); st.errs = m;
-        st.form = Object.keys(m).length ? "" : msg(r, r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again.");
+        st.form = Object.keys(m).length ? "" : msg(r, r.status === 429 ? "Too many changes in a short time. Wait a few minutes, then try again." : r.status === 404 ? "This order or its member was not found." : "We could not save the contact details. Try again.");
         render(); if (Object.keys(m).length) F.focusBad(m);
       });
     });

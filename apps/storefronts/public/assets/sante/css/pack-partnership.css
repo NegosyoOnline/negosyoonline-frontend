@@ -1,7 +1,7 @@
 /* Partner HQ (/dashboard/partnership/), after TWCinc app/static/dashboard/subscriber/css/partnership.css, in the Santé member theme:
-   green #03572d / #007A3D / #8CC63F in place of TWC navy and gold, light-blue focus (#6C8CFF, never gold), light and dark
+   green #03572d / var(--sante-green,#007A3D) / #8CC63F in place of TWC navy and gold, light-blue focus (#6C8CFF, never gold), light and dark
    (html[data-theme="dark"]), a phone width with no sideways page scroll (only the tables scroll inside their own box). Loaded after pack-member-bar.css. */
-.phq { --g: #03572d; --g2: #007A3D; --gl: #8CC63F; --tint: #E7F1EA; --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; display: flex; flex-direction: column; gap: 16px; max-width: 100%; }
+.phq { --g: var(--sante-green-dark,#03572d); --g2: var(--sante-green,#007A3D); --gl: #8CC63F; --tint: var(--sante-green-tint); --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; display: flex; flex-direction: column; gap: 16px; max-width: 100%; }
 .phq .tnum { font-variant-numeric: tabular-nums; }
 .phq .muted { color: var(--mut); }
 .phq button, .phq input { font-family: inherit; }
@@ -158,7 +158,7 @@
 html[data-theme="dark"] .phq { --g: #7FD6A0; --g2: #5BBE82; --tint: #22302A; --ice: #121B17; --line: #2C3A33; --mut: #A9B8B0; }
 html[data-theme="dark"] .phq-card, html[data-theme="dark"] .phq .course { background: #17201B; border-color: #2C3A33; box-shadow: none; }
 html[data-theme="dark"] .phq .course-t, html[data-theme="dark"] .phq .acad-sum-t { color: #E6EDE9; }
-html[data-theme="dark"] .phq .rank-hero { background: #0F3D24; border: 1px solid #1F5A3A; }
+html[data-theme="dark"] .phq .rank-hero { background: var(--sante-green-dark); border: 1px solid #1F5A3A; }
 html[data-theme="dark"] .phq .rank-ring-in { background: #0F3D24; }
 html[data-theme="dark"] .phq .rank-div span, html[data-theme="dark"] .phq .ref-lbl { color: #A5DA66; }
 html[data-theme="dark"] .phq .rr-step.done .rr-dot { background: #8CC63F; color: #0F3D24; }
@@ -213,20 +213,20 @@ html[data-theme="dark"] .phq .b-landing { color: #CFE9D8; border-color: #5BBE82;
 /* the owner's store screens (Store Contacts, Store Inbox, Store SMS, Store Prospect List) take the Partnership look: the ported dash screens keep their ids and layout, but their colour tokens
    are the Partnership greens, their cards and buttons the Partnership radius, and the focus the light blue (#6C8CFF), never gold. Scoped under .phq so the dash look elsewhere is unchanged. */
 .phq .sms-app {
-  --bg: transparent; --card: #fff; --card-line: #D9E3DD; --card-shadow: none; --text: #1B2B22; --text-2: #5B6B63; --meta: #5B6B63; --link: #007A3D; --link-hover: #03572d; --ov-gold: #8CC63F; --ring: var(--pk-focus, #03572d);
-  --ghost-text: #03572d; --ghost-line: #9DB5A6; --ghost-bg: #fff; --ghost-hover: #E7F1EA; --switch-bg: #fff; --switch-line: #C7D6CC; --switch-text: #5B6B63; --switch-text-hover: #03572d;
-  --tile: #E7F1EA; --tile-ink: #03572d; --banner: #F4F8F5; --banner-line: #D9E3DD; --banner-text: #3C4C44; --skeleton: #E4EDE7; --focus: var(--pk-focus, #03572d); --cat: #03572d;
-  --chip-ok-bg: #EAF7EE; --chip-ok: #1f7a3d; --chip-info-bg: #E7F1EA; --chip-info: #03572d; --chip-neutral-bg: #F4F8F5; --chip-neutral: #3C4C44;
-  --primary: #007A3D; --primary-hover: #03572d; --bl-meter-fill: #007A3D; --bl-th-line: #D9E3DD; --bl-row-line: #E7F1EA; --bl-empty-line: #C7D6CC; --bl-brand-bg: #E7F1EA; --bl-brand-text: #03572d;
+  --bg: transparent; --card: #fff; --card-line: #D9E3DD; --card-shadow: none; --text: #1B2B22; --text-2: #5B6B63; --meta: #5B6B63; --link: var(--sante-green-hover); --link-hover: var(--sante-green-ink); --ov-gold: #8CC63F; --ring: var(--pk-focus, #03572d);
+  --ghost-text: var(--sante-green-dark,#03572d); --ghost-line: #9DB5A6; --ghost-bg: #fff; --ghost-hover: #E7F1EA; --switch-bg: #fff; --switch-line: #C7D6CC; --switch-text: #5B6B63; --switch-text-hover: var(--sante-green-dark,#03572d);
+  --tile: var(--sante-highlight-bg); --tile-ink: var(--sante-highlight-ink); --banner: #F4F8F5; --banner-line: #D9E3DD; --banner-text: #3C4C44; --skeleton: #E4EDE7; --focus: var(--pk-focus, #03572d); --cat: #03572d;
+  --chip-ok-bg: #EAF7EE; --chip-ok: #1f7a3d; --chip-info-bg: var(--sante-green-tint); --chip-info: var(--sante-green-ink); --chip-neutral-bg: #F4F8F5; --chip-neutral: #3C4C44;
+  --primary: var(--sante-green); --primary-hover: var(--sante-green-hover); --bl-meter-fill: var(--sante-green); --bl-th-line: #D9E3DD; --bl-row-line: #E7F1EA; --bl-empty-line: #C7D6CC; --bl-brand-bg: var(--sante-green-tint); --bl-brand-text: var(--sante-green-ink);
   --bl-select-bg: #fff; --bl-select-line: #C7D6CC; --bl-select-text: #1B2B22; --bl-receipt-a: #F4F8F5; --bl-receipt-b: #E7F1EA; --bl-receipt-line: #C7D6CC;
   min-width: 0; font-family: inherit;
 }
 html[data-theme="dark"] .phq .sms-app {
-  --card: #17201B; --card-line: #2C3A33; --text: #E6EDE9; --text-2: #A9B8B0; --meta: #A9B8B0; --link: #7FD6A0; --link-hover: #A5DA66; --focus: var(--pk-focus, #8BE0B8);
+  --card: #17201B; --card-line: #2C3A33; --text: #E6EDE9; --text-2: #A9B8B0; --meta: #A9B8B0; --link: var(--sante-green); --link-hover: var(--sante-green-ink); --focus: var(--pk-focus, #8BE0B8);
   --ghost-text: #E6EDE9; --ghost-line: #4B5E54; --ghost-bg: transparent; --ghost-hover: #22302A; --switch-bg: #17201B; --switch-line: #3A4A41; --switch-text: #A9B8B0; --switch-text-hover: #E6EDE9;
-  --tile: #22302A; --tile-ink: #CFE9D8; --banner: #121B17; --banner-line: #2C3A33; --banner-text: #CFE9D8; --skeleton: #22302A; --cat: #7FD6A0;
+  --tile: var(--sante-highlight-bg); --tile-ink: var(--sante-highlight-ink); --banner: #121B17; --banner-line: #2C3A33; --banner-text: #CFE9D8; --skeleton: #22302A; --cat: #7FD6A0;
   --chip-ok-bg: #12301E; --chip-ok: #8FE0AE; --chip-info-bg: #22302A; --chip-info: #CFE9D8; --chip-neutral-bg: #22302A; --chip-neutral: #CFE9D8;
-  --primary: #2E7D4F; --primary-hover: #3A9460; --bl-meter-fill: #5BBE82; --bl-th-line: #2C3A33; --bl-row-line: #22302A; --bl-empty-line: #3A4A41; --bl-brand-bg: #22302A; --bl-brand-text: #CFE9D8;
+  --primary: var(--sante-green); --primary-hover: var(--sante-green-hover); --bl-meter-fill: var(--sante-green); --bl-th-line: #2C3A33; --bl-row-line: #22302A; --bl-empty-line: #3A4A41; --bl-brand-bg: #22302A; --bl-brand-text: #CFE9D8;
   --bl-select-bg: #17201B; --bl-select-line: #3A4A41; --bl-select-text: #E6EDE9; --bl-receipt-a: #121B17; --bl-receipt-b: #17201B; --bl-receipt-line: #2C3A33;
 }
 .phq .sms-app :focus-visible:not(textarea, select, input:not([type=checkbox], [type=radio], [type=file])) { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }

@@ -1,38 +1,38 @@
 /* Product education (ClickUp z8uq9mn2c9, from design z8uq9mn1t0 @bd9862d), this storefront's own file: the member Products index and article pages.
    Everything else on these pages is the real Santé member CSS (pack-member-bar.css: .tr-ph, .tr-grid, .tr-card, .tr-thumb, .tr-btn, .md-app-btn, the bar).
-   Same tokens as the app: light #fff / #E2E8F0 / #14201B, dark #17201B / #2C3A33 / #E6EDE9, green #007A3D. Focus is light blue (#6C8CFF), never gold. */
+   Same tokens as the app: light #fff / #E2E8F0 / #14201B, dark #17201B / #2C3A33 / #E6EDE9, green var(--sante-green,#007A3D). Focus is light blue (#6C8CFF), never gold. */
 .pe-page { max-width: none; padding-bottom: 32px; }
 .pe-page .tr-ph { margin-bottom: 16px; }
 .pe-page .tr-ph .pe-intro { max-width: 62ch; line-height: 1.55; }
 
 /* The app call to action: the same words and buttons as the shop app notice (APP_NOTICE, APP_NOTICE_TEXT, appButtons) */
 .pe-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin: 0 0 22px; padding: 18px 22px; border: 1px solid #BFDCCB; border-radius: 14px; background: #EAF5EE; }
-.pe-cta-ic { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: #007A3D; color: #fff; }
+.pe-cta-ic { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--sante-green,#007A3D); color: #fff; }
 .pe-cta-tx { flex: 1 1 260px; min-width: 0; }
 .pe-cta-tx strong { display: block; font-size: 18px; line-height: 1.3; color: #0F3D2A; }
 .pe-cta-tx p { margin: 4px 0 0; font-size: 15px; color: #35534A; }
 .pe-cta-btns { display: flex; flex-wrap: wrap; gap: 10px; }
 .pe-cta .md-app-btn { margin: 0; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; }
-.pe-cta .md-app-btn + .md-app-btn { background: #fff; color: #007A3D; }
+.pe-cta .md-app-btn + .md-app-btn { background: #fff; color: var(--sante-green,#007A3D); }
 .pe-cta .md-app-btn + .md-app-btn:hover { background: #F2F7F4; }
 
 /* Category chips (the store's own four categories); each is a link to ?category= */
 .pe-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
 .pe-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid #C9D3CD; border-radius: 999px; background: #fff; color: #35453D; font: 600 15px 'Open Sans', system-ui, sans-serif; text-decoration: none; cursor: pointer; }
 .pe-chip:hover { background: #F2F7F4; }
-.pe-chip[aria-current="true"] { background: #007A3D; border-color: #007A3D; color: #fff; }
+.pe-chip[aria-current="true"] { background: var(--sante-green,#007A3D); border-color: var(--sante-green,#007A3D); color: #fff; }
 .pe-chip:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 
 /* Article cards: the Training course card, with the product name above the title */
 .pe-grid .tr-card:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .pe-grid .tr-thumb { background: #E7EEE9; }
-.pe-product { margin: 0; font: 700 13px 'Open Sans', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #007A3D; }
+.pe-product { margin: 0; font: 700 13px 'Open Sans', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--sante-green,#007A3D); }
 .pe-grid .tr-card-desc { -webkit-line-clamp: 3; }
 .pe-grid .tr-btn { pointer-events: none; }
 [data-pe-empty] { margin: 0; }
 
 /* The article page */
-.pe-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 0 6px; color: #007A3D; font-weight: 700; text-decoration: none; }
+.pe-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 0 6px; color: var(--sante-green,#007A3D); font-weight: 700; text-decoration: none; }
 .pe-back:hover { text-decoration: underline; }
 .pe-back:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; border-radius: 6px; }
 .pe-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -62,7 +62,7 @@
   .pe-toc ol { margin: 0; padding-left: 20px; }
   .pe-toc li { margin: 0 0 6px; }
   .pe-toc a { color: #14201B; text-decoration: none; font-weight: 600; }
-  .pe-toc a:hover { color: #007A3D; text-decoration: underline; }
+  .pe-toc a:hover { color: var(--sante-green,#007A3D); text-decoration: underline; }
   .pe-toc a:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; border-radius: 4px; }
   .pe-cta-end .pe-cta-ic { display: grid; }
 }

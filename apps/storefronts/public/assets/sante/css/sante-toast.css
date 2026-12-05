@@ -3,7 +3,7 @@
 .toast {
   --tt-bg: #FFFFFF; --tt-text: #1B2B22; --tt-text-2: #5B6B63; --tt-line: #D9E3DD; --tt-hover: #E7F1EA;
   --tt-ok-bg: #EAF7EE; --tt-ok: #1F7A3D; --tt-err-bg: #FCE8E4; --tt-err: #A8321F; --tt-err-line: #E6B3AA;
-  --tt-bar: linear-gradient(90deg, #03572D, #A5DA66); --tt-shadow: rgba(11, 22, 20, .35);
+  --tt-bar: linear-gradient(90deg, var(--sante-green-dark,#03572d), #A5DA66); --tt-shadow: rgba(11, 22, 20, .35);
   position: fixed; top: 32px; right: 40px; z-index: 400; display: flex; align-items: flex-start; gap: 14px; width: min(380px, calc(100vw - 32px));
   padding: 16px 16px 18px 16px; box-sizing: border-box; background: var(--tt-bg); color: var(--tt-text); border-radius: 10px;
   box-shadow: 0 0 0 1px var(--tt-line), 0 18px 40px -12px var(--tt-shadow); overflow: hidden;

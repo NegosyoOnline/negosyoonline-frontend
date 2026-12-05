@@ -3,8 +3,8 @@
     html { scroll-behavior: smooth; }
 
     :root {
-      --green: #007A3D;
-      --green-dark: #005B2E;
+      --green: var(--sante-green,#007A3D);
+      --green-dark: var(--sante-green-hover,#005B2E);
       --green-light: #8CC63F;
       --gold: #C9A646;
       --bg: #F7F9F7;
@@ -718,8 +718,8 @@
       letter-spacing: 2px;
       text-transform: uppercase;
       color: var(--green);
-      border: 1px solid rgba(0,122,61,0.25);
-      background: rgba(0,122,61,0.06);
+      border: 1px solid rgb(10 161 74 / 0.25);
+      background: rgb(10 161 74 / 0.06);
       padding: 5px 12px;
       border-radius: 4px;
       margin-bottom: 16px;
@@ -2683,7 +2683,7 @@
 
       .testimonial-mobile-dots span.active {
         width: 22px !important;
-        background: #00783A !important;
+        background: var(--sante-green-hover,#00783A) !important;
       }
     }
 
@@ -2838,7 +2838,7 @@
 
       .blog-mobile-dots span.active {
         width: 22px !important;
-        background: #00783A !important;
+        background: var(--sante-green-hover,#00783A) !important;
       }
     }
 
@@ -2935,7 +2935,7 @@
       display: inline-block;
       font-size: 11px;
       font-weight: 700;
-      color: #00783A;
+      color: var(--sante-green-hover,#00783A);
       background: rgba(0,120,58,0.08);
       border: 1px solid rgba(0,120,58,0.2);
       padding: 3px 8px;
@@ -3006,7 +3006,7 @@
   .sales-popup-icon svg {
     width: 22px;
     height: 22px;
-    color: #00783A;
+    color: var(--sante-green-hover,#00783A);
   }
 
   .sales-popup-badge {
@@ -3015,7 +3015,7 @@
     right: -2px;
     width: 18px;
     height: 18px;
-    background: #00783A;
+    background: var(--sante-green-hover,#00783A);
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -3045,7 +3045,7 @@
   }
 
   .sales-popup-name span {
-    color: #00783A;
+    color: var(--sante-green-hover,#00783A);
   }
 
   .sales-popup-product {
@@ -3079,7 +3079,7 @@
 
   .sales-popup-close:hover { color: #999; }
 
-.sf-announce{background:#005B2E;color:#fff;text-align:center;font-size:.82rem;
+.sf-announce{background:var(--sante-green-hover,#005B2E);color:#fff;text-align:center;font-size:.82rem;
   font-weight:700;letter-spacing:.03em;padding:8px 12px}
 .sf-announce strong{color:#EFD98E}
 .contact-social-link { transition: filter .2s, transform .2s; }
@@ -3088,7 +3088,7 @@
 .social-ig { background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%); }
 .social-tt { background: #000; }
 .sf-contact-error { margin-top: 6px; font-size: 13px; color: #d33d44; line-height: 1.4; }
-.contact-form-wrap input:focus, .contact-form-wrap textarea:focus { box-shadow: 0 0 0 3px rgba(0, 122, 61, 0.28); }
+.contact-form-wrap input:focus, .contact-form-wrap textarea:focus { box-shadow: 0 0 0 3px rgb(10 161 74 / 0.28); }
 .sf-contact-status { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
 
 /* ── DISTRIBUTOR CARD (D53, Santé guideline; Coach Ed option C). The label is one line at every width from 320px up. ── */

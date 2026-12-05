@@ -659,6 +659,7 @@
   }
 
   // For a form built by a script inside a pop-up (the store Orders' Add shipping details): init(root) gives back {check}.
-  window.NOAddressPicker = { init: init };
+  /* bindPhone(input): the house +63 mobile box on any input (grouped 9XX XXX XXXX, at most 10 digits, a pasted +63 / 63 / 0 dropped, caret kept); order-contact.js uses it for New mobile. */
+  window.NOAddressPicker = { init: init, bindPhone: bindPhMobile };
   document.querySelectorAll('[data-pp-address]').forEach(function (n) { init(n); });
 })();

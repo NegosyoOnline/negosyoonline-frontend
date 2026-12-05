@@ -3,7 +3,7 @@
    every selector scoped under .pic-ps (the wrapper of src/views/sante/pic-shell.ts) so it cannot collide when both stylesheets load on one page. The rules are
    identical to the source, so the page looks the same. Pic-only rules are prefixed pic-. Dedupe follow-up: once u3u4 and PIC are both on main, delete this file and use the shared ones.
    Light and dark (html[data-theme="dark"]); focus is the house colour (var(--pk-focus)), never gold. */
-.pic-ps { --g: #03572d; --g2: #007A3D; --gl: #8CC63F; --tint: #E7F1EA; --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; display: flex; flex-direction: column; gap: 16px; max-width: 100%; font-family: 'Open Sans', system-ui, sans-serif; }
+.pic-ps { --g: var(--sante-green-dark,#03572d); --g2: var(--sante-green,#007A3D); --gl: #8CC63F; --tint: #E7F1EA; --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; display: flex; flex-direction: column; gap: 16px; max-width: 100%; font-family: 'Open Sans', system-ui, sans-serif; }
 .pic-ps *, .pic-ps *::before, .pic-ps *::after { box-sizing: border-box; }
 .pic-ps .tnum { font-variant-numeric: tabular-nums; }
 .pic-ps button, .pic-ps input, .pic-ps select { font-family: inherit; }
@@ -77,7 +77,7 @@ html[data-theme="dark"] .e4 .pic-ps .ml-sort .pk-select-box, html[data-theme="da
 .e4 .pic-ps .ml-sort .pk-select-caret, .e4 .pic-ps .ml-sort .pk-select.is-open .pk-select-caret { position: static; top: auto; right: auto; transform: none; display: block; flex: 0 0 14px; }
 .e4 .pic-ps .ml-sort .pk-select.is-open .pk-select-caret { transform: rotate(180deg); }
 .e4 .pic-ps .ml-sort .pk-select-opt { line-height: 24px; }
-.pic-ps .ml-act-go { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px; border-radius: 9px; border: 1px solid #03572d; background: #03572d; color: #fff; font: 600 15px 'Open Sans', system-ui, sans-serif; cursor: pointer; }
+.pic-ps .ml-act-go { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px; border-radius: 9px; border: 1px solid var(--sante-green-dark,#03572d); background: var(--sante-green-dark,#03572d); color: #fff; font: 600 15px 'Open Sans', system-ui, sans-serif; cursor: pointer; }
 @media (max-width: 819px) { .pic-ps .ml-search { flex: 1 1 100%; order: -1; } }
 @media (max-width: 639px) { .pic-ps .ml-tools .ml-sort { flex: 1 1 100%; } .e4 .pic-ps .ml-tools .ml-sort .pk-select-input { width: 100%; flex: 1; } }
 @media (max-width: 480px) { .pic-ps .ml-tools { gap: 8px; } .pic-ps .ml-sort svg { display: none; } .e4 .pic-ps .ml-sort .pk-select-box, .e4 .pic-ps .ml-sort .pk-select-box:focus-within, .e4 .pic-ps .ml-sort .pk-select.is-open .pk-select-box { padding: 0 12px; } .pic-ps .ml-page .ml-sort select, .e4 .pic-ps .ml-sort .pk-select-input { font-size: 15px; } }

@@ -24,7 +24,7 @@
 .pdn-bell-btn, .pdn-user-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; cursor: pointer; color: var(--text); font: 600 14px 'Open Sans', system-ui, sans-serif; border-radius: 10px; padding: 6px 8px; }
 .pdn-bell-btn { position: relative; width: 42px; height: 42px; justify-content: center; padding: 0; }
 .pdn-bell-btn svg { width: 22px; height: 22px; }
-.pdn-bell-btn:hover, .pdn-user-btn:hover { background: rgba(0,122,61,.08); }
+.pdn-bell-btn:hover, .pdn-user-btn:hover { background: rgb(10 161 74 / .08); }
 .pdn-bell-btn:focus-visible, .pdn-user-btn:focus-visible { outline: 3px solid var(--green-light); outline-offset: 2px; }
 .pdn-badge { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #B3261E; color: #fff; font: 700 12px/18px 'Open Sans', system-ui, sans-serif; text-align: center; }
 .pdn-badge[hidden] { display: none; }
@@ -46,7 +46,7 @@
 .pdn-bell-list li { margin: 0; border-bottom: 1px solid var(--border); }
 .pdn-bell-list li:last-child { border-bottom: 0; }
 .pdn-bell-item { display: block; width: 100%; text-align: left; border: 0; background: none; cursor: pointer; padding: 12px 16px 12px 28px; position: relative; font: 500 14px/1.4 'Open Sans', system-ui, sans-serif; color: var(--text); }
-.pdn-bell-item:hover { background: rgba(0,122,61,.06); }
+.pdn-bell-item:hover { background: rgb(10 161 74 / .06); }
 .pdn-bell-item.is-unread { font-weight: 700; }
 .pdn-bell-item.is-unread::before { content: ""; position: absolute; left: 12px; top: 19px; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
 .pdn-bell-item small { display: block; margin-top: 2px; font-weight: 400; font-size: 14px; color: #667085; }
@@ -56,7 +56,7 @@
 .pdn-pop-profile { display: flex; align-items: center; gap: 12px; padding: 16px; border-bottom: 1px solid var(--border); font-size: 15px; word-break: break-word; }
 .pdn-dd-list { padding: 6px; }
 .pdn-dd-list a { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 14px; }
-.pdn-dd-list a:hover { background: rgba(0,122,61,.08); }
+.pdn-dd-list a:hover { background: rgb(10 161 74 / .08); }
 .pdn-dd-list a:focus-visible { outline: 3px solid var(--green-light); outline-offset: -2px; }
 .pdn-dd-list svg { width: 18px; height: 18px; flex: none; color: var(--green); }
 .pdn-dd-list .pdn-chev { margin-left: auto; width: 14px; height: 14px; color: #98a2b3; }
@@ -92,8 +92,8 @@ html:not([data-theme="dark"]) .pdn-seg-light, html[data-theme="dark"] .pdn-seg-d
 .md-card { margin: 0 0 16px; padding: 24px; background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; }
 .md-card p { margin: 0 0 12px; font-size: 16px; line-height: 1.6; }
 .md-card p:last-child { margin-bottom: 0; }
-.md-app-btn { display: inline-block; text-decoration: none; background: #007A3D; color: #fff; border: 1px solid #007A3D; padding: 12px 22px; border-radius: 8px; font-weight: 700; }
-.md-app-btn:hover { background: #005B2E; }
+.md-app-btn { display: inline-block; text-decoration: none; background: var(--sante-green,#007A3D); color: #fff; border: 1px solid var(--sante-green,#007A3D); padding: 12px 22px; border-radius: 8px; font-weight: 700; }
+.md-app-btn:hover { background: var(--sante-green-hover,#005B2E); }
 
 /* Dark theme: the member base colours are variables, the rest are the white surfaces the sheets write out. */
 html[data-theme="dark"] { color-scheme: dark; }
@@ -114,7 +114,7 @@ html[data-theme="dark"] .md-notices { background: #2A2410; border-color: #6B5A1E
 html[data-theme="dark"] .md-notices h2, html[data-theme="dark"] .md-notice-dates { color: #E4C96A; }
 
 /* Training (the University home, course page and lesson player). After TWCinc's university.css, rebuilt in the Santé member palette:
-   green #007A3D with its deep green for the hero surfaces, gold #8A6513 for gold on light (and a light gold on the dark surfaces).
+   green var(--sante-green,#007A3D) with its deep green for the hero surfaces, gold #8A6513 for gold on light (and a light gold on the dark surfaces).
    The dark theme is html[data-theme="dark"], as the rest of the member dashboard. */
 .tr-page { max-width: none; padding-bottom: 32px; }
 .tr-bcb, .tr-card, .tr-hero, .tr-mod, .tr-plist { --tr-gold: #8A6513; --tr-ink: #1F2933; --tr-muted: #5B6B63; --tr-line: #E2E8F0; --tr-soft: #F2F7F4; --tr-tint: #E8F2EE; }
@@ -134,8 +134,8 @@ html[data-theme="dark"] .md-notices h2, html[data-theme="dark"] .md-notice-dates
 /* Buttons */
 .tr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #C9D3CD; background: #fff; color: #14201B; font: 700 15px 'Open Sans', system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: filter .15s; }
 a.tr-btn:hover { filter: brightness(.97); }
-.tr-btn-go { background: #007A3D; border-color: #007A3D; color: #fff; }
-a.tr-btn-go:hover { background: #005B2E; filter: none; }
+.tr-btn-go { background: var(--sante-green,#007A3D); border-color: var(--sante-green,#007A3D); color: #fff; }
+a.tr-btn-go:hover { background: var(--sante-green-hover,#005B2E); filter: none; }
 .tr-btn-gold { background: #E4C96A; border-color: #E4C96A; color: #14201B; }
 .tr-btn-off { background: #EEF1EF; color: #7B8A82; cursor: not-allowed; border-color: #E2E8F0; }
 .tr-btn small { font-weight: 500; font-size: 14px; }
@@ -161,7 +161,7 @@ a.tr-btn-go:hover { background: #005B2E; filter: none; }
 .tr-card { display: flex; flex-direction: column; background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; overflow: hidden; text-decoration: none; color: inherit; box-shadow: 0 1px 2px rgba(15,40,28,.05), 0 4px 14px rgba(15,40,28,.06); transition: box-shadow .16s, transform .16s; }
 a.tr-card:hover { box-shadow: 0 10px 26px rgba(15,40,28,.14); transform: translateY(-3px); }
 .tr-card-off { opacity: .8; }
-.tr-thumb { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; overflow: hidden; background: #007A3D; }
+.tr-thumb { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; overflow: hidden; background: var(--sante-green,#007A3D); }
 .tr-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tr-thumb-title { position: relative; padding: 0 18px; color: #fff; font-weight: 800; font-size: 16px; text-align: center; text-shadow: 0 2px 8px rgba(0,0,0,.35); text-wrap: balance; }
 .tr-g1 { background-image: linear-gradient(135deg, #00502A, #007A3D); }
@@ -192,7 +192,7 @@ a.tr-card:hover { box-shadow: 0 10px 26px rgba(15,40,28,.14); transform: transla
 .tr-resume .tr-meta { margin: 6px 0 0; }
 
 /* Course and lesson heroes */
-.tr-crumb { display: inline-block; margin: 0 0 14px; color: #007A3D; font-weight: 700; text-decoration: none; }
+.tr-crumb { display: inline-block; margin: 0 0 14px; color: var(--sante-green,#007A3D); font-weight: 700; text-decoration: none; }
 .tr-crumb:hover { text-decoration: underline; }
 .tr-hero { display: flex; gap: 26px; flex-wrap: wrap; align-items: center; margin: 0 0 22px; padding: 24px 26px; border-radius: 14px; background: linear-gradient(135deg, #00502A, #007A3D); color: #fff; box-shadow: 0 6px 22px rgba(0,91,46,.22); }
 .tr-hero-tx { flex: 1; min-width: 260px; }
@@ -229,12 +229,12 @@ a.tr-ls:hover { background: #F2F7F4; }
 .tr-ic { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: #E8F2EE; color: #0F5238; }
 .tr-ic svg { width: 14px; height: 14px; }
 .tr-ls-done .tr-ic { background: #E4C96A; color: #14201B; }
-.tr-ls-cur .tr-ic { background: #007A3D; color: #fff; }
+.tr-ls-cur .tr-ic { background: var(--sante-green,#007A3D); color: #fff; }
 .tr-ls-lock { color: #7B8A82; }
 .tr-ls-lock .tr-ic { background: #EEF1EF; color: #7B8A82; }
 .tr-ls-cur { background: #F2F7F4; }
 .tr-lt { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.tr-ls-cur .tr-lt { color: #005B2E; }
+.tr-ls-cur .tr-lt { color: var(--sante-green-hover,#005B2E); }
 .tr-ls-lock .tr-lt { font-weight: 500; }
 .tr-ld { flex: none; color: #5B6B63; font-size: 14px; font-variant-numeric: tabular-nums; }
 .tr-now { flex: none; padding: 3px 10px; border-radius: 999px; background: #E8F2EE; color: #0F5238; font: 800 14px 'Open Sans', system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; }
@@ -257,7 +257,7 @@ a.tr-ls:hover { background: #F2F7F4; }
 .tr-plist-head h2 { margin: 3px 0 10px; font-size: 16px; color: #fff; text-wrap: balance; }
 .tr-plist-foot { display: flex; border-top: 1px solid #E2E8F0; }
 .tr-plist-foot a, .tr-plist-foot .tr-dis { flex: 1; padding: 12px; text-align: center; font-weight: 700; font-size: 14px; text-decoration: none; }
-.tr-plist-foot a { color: #007A3D; }
+.tr-plist-foot a { color: var(--sante-green,#007A3D); }
 .tr-plist-foot a:hover { background: #F2F7F4; }
 .tr-plist-foot > :first-child { border-right: 1px solid #E2E8F0; }
 .tr-dis { color: #A3AFA8; }
@@ -401,7 +401,7 @@ html[data-theme="dark"] .e4 .pk-date-nav.is-disabled { opacity: .35; cursor: not
 /* Shared tokens of the phone/tablet header and bottom navigation (corrections 5). The colour values are the ones this sheet already used: no official Sante brand kit
    was found in the repositories or assets, so brand compliance is UNVERIFIED and none of these is a confirmed brand value. --mbn-h is the one navigation height:
    the page's bottom space, the chat launcher and the tablet chat panel all follow it. */
-body.mem { --mbn-h: 68px; --mbn-bg: #fff; --mbn-line: #E2E8F0; --mbn-ink: #52635A; --mbn-active: #00693A; --mbn-mint: #DCEFE6; --mbn-gap: 16px; --mbn-launcher: 56px; }
+body.mem { --mbn-h: 68px; --mbn-bg: #fff; --mbn-line: #E2E8F0; --mbn-ink: #52635A; --mbn-active: var(--sante-green-hover,#00693A); --mbn-mint: #DCEFE6; --mbn-gap: 16px; --mbn-launcher: 56px; }
 html[data-theme="dark"] body.mem { --mbn-bg: #141c18; --mbn-line: #2C3A33; --mbn-ink: #A9B8B0; --mbn-active: #8BE0B8; --mbn-mint: rgba(139,224,184,.16); }
 .mbn, .mbn-sheet { display: none; }
 @media (max-width: 1024px) {
@@ -454,12 +454,12 @@ html[data-theme="dark"] body.mem { --mbn-bg: #141c18; --mbn-line: #2C3A33; --mbn
   .mbn-head { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
   .mbn-head h2 { margin: 0; font-size: 18px; }
   .mbn-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: -8px; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
-  .mbn-close:hover { background: rgba(0,122,61,.08); }
+  .mbn-close:hover { background: rgb(10 161 74 / .08); }
   .mbn-links { margin: 0; padding: 0; list-style: none; }
   .mbn-links-sep { margin-top: 6px; padding-top: 6px; border-top: 1px solid #E2E8F0; }
   .mbn-links a { display: flex; align-items: center; min-height: 48px; padding: 0 8px; border-radius: 10px; color: inherit; font-weight: 600; font-size: 16px; text-decoration: none; }
-  .mbn-links a:hover { background: rgba(0,122,61,.08); }
-  .mbn-links a[aria-current="page"] { color: #00693A; font-weight: 800; background: rgba(0,122,61,.08); }
+  .mbn-links a:hover { background: rgb(10 161 74 / .08); }
+  .mbn-links a[aria-current="page"] { color: var(--sante-green-hover,#00693A); font-weight: 800; background: rgb(10 161 74 / .08); }
   .mbn-links a:focus-visible, .mbn-logout:focus-visible, .mbn-close:focus-visible { outline: 3px solid var(--pk-focus,#03572d); outline-offset: -3px; }
   .mbn-legal { margin-top: 6px; padding-top: 6px; border-top: 1px solid #E2E8F0; }
   .mbn-legal a { min-height: 44px; font-size: 14px; font-weight: 500; color: #5B6B63; }

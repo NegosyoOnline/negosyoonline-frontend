@@ -1,12 +1,12 @@
 /* My Purchases (/dashboard/purchases/): the membership card and the purchase timeline by year, after TWCinc
-   app/static/dashboard/subscriber/css/purchases.css (Vault Timeline), in the Santé member theme: green #03572d / #007A3D / #8CC63F in place of
+   app/static/dashboard/subscriber/css/purchases.css (Vault Timeline), in the Santé member theme: green var(--sante-green-dark,#03572d) / var(--sante-green,#007A3D) / #8CC63F in place of
    TWC navy and gold; light and dark (html[data-theme="dark"]); no blue focus (SANTE-ACCOUNT-SETTINGS-FIX-1 K6): a mouse click shows no ring,
    keyboard Tab shows a plain dark-green outline. The receipt modal is pack-receipt.css. */
-.mp-page { --g: #03572d; --g2: #007A3D; --gl: #8CC63F; --tint: #E7F1EA; --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; padding: 4px 0 30px; min-width: 0; }
+.mp-page { --g: var(--sante-green-dark,#03572d); --g2: var(--sante-green,#007A3D); --gl: #8CC63F; --tint: #E7F1EA; --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; padding: 4px 0 30px; min-width: 0; }
 .mp-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (max-width: 860px) { .mp-grid { grid-template-columns: minmax(0, 1fr); } }
 
-.mp-card { background: linear-gradient(160deg, #03572d, #007A3D 80%); border-radius: 16px; color: #fff; padding: 22px; position: relative; overflow: hidden; }
+.mp-card { background: linear-gradient(160deg, var(--sante-green-dark,#03572d), #007A3D 80%); border-radius: 16px; color: #fff; padding: 22px; position: relative; overflow: hidden; }
 .mp-card::after { content: ""; position: absolute; inset: auto -40px -60px auto; width: 190px; height: 190px; border-radius: 50%; border: 26px solid rgba(140,198,63,.16); }
 .mp-card-kicker { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: #8CC63F; font-weight: 800; }
 .mp-card-name { font-size: 20px; font-weight: 700; margin-top: 6px; overflow-wrap: anywhere; }

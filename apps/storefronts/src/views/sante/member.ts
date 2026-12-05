@@ -355,6 +355,7 @@ export function memberDocument(
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="${asset("css/sante-tokens.css")}">
 <link rel="stylesheet" href="${asset("css/pack-landing.min.css")}">
 <link rel="stylesheet" href="${asset("css/pack-footer.min.css")}">
 <link rel="stylesheet" href="${asset("css/pack-registration.css")}">

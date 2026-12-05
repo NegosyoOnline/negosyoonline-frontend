@@ -19,6 +19,8 @@
     var em = input(idFor("new_email"), "new_email", "email", "name@example.com"); em.value = v.new_email || ""; em.setAttribute("autocomplete", "off"); em.setAttribute("maxlength", "254"); em.setAttribute("inputmode", "email");
     em.addEventListener("input", function () { v.new_email = em.value; if (errs.new_email) delete errs.new_email; });
     var mo = input(idFor("new_mobile"), "new_mobile", "tel", "9XX XXX XXXX"); mo.value = v.new_mobile || ""; mo.setAttribute("inputmode", "numeric"); mo.setAttribute("autocomplete", "off");
+    /* The house mobile box of Add shipping details (pack-address.js): grouped 9XX XXX XXXX as typed, ten digits at most, a pasted +63 / 63 / 0 dropped. Bound first, so the value read below is the grouped one. */
+    if (window.NOAddressPicker && window.NOAddressPicker.bindPhone) window.NOAddressPicker.bindPhone(mo);
     mo.addEventListener("input", function () { v.new_mobile = mo.value; if (errs.new_mobile) delete errs.new_mobile; });
     root.appendChild(wrap("New email", em, idFor("new_email"), errs.new_email));
     var mw = wrap("New mobile", mo, idFor("new_mobile"), errs.new_mobile), ph = el("div", "po-phone");

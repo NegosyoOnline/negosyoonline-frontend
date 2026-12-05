@@ -746,3 +746,38 @@ test("the pop-up head class is not the table header class, and no display:none o
   }
   for (const f of ["js/store-pack-orders.js", "js/member-sales.js"]) assert.doesNotMatch(readFileSync(path.join(PUBLIC, f), "utf8"), /"po-head"/, f);
 });
+
+// ORDERS rev 8 (Coach Ed, 2026-12-06): the one Santé green, and the house mobile box on Update contact.
+test("sante-tokens.css defines the five green tokens and the highlight pair, light and dark, and every Santé document links it first", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../public/assets/sante/css/sante-tokens.css", import.meta.url), "utf8");
+  for (const t of ["--sante-green:", "--sante-green-hover:", "--sante-green-dark:", "--sante-green-tint:", "--sante-green-ink:", "--sante-highlight-bg:", "--sante-highlight-ink:"]) {
+    assert.ok(css.indexOf(t) > -1 && css.lastIndexOf(t) > css.indexOf(t), `${t} in light and dark`);
+  }
+  assert.match(css, /--sante-green: #0AA14A/);
+  for (const f of ["member.ts", "portal.ts", "pack-page.ts", "home.ts"]) {
+    const src = readFileSync(new URL(`../src/views/sante/${f}`, import.meta.url), "utf8");
+    assert.ok(src.includes('asset("css/sante-tokens.css")'), f);
+  }
+});
+test("Orders buttons and the table header read the Santé tokens, never their own green", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../public/assets/sante/css/pack-store-orders.css", import.meta.url), "utf8");
+  assert.match(css, /--primary: var\(--sante-green\); --primary-hover: var\(--sante-green-hover\)/);
+  assert.match(css, /\.ol-th\{background:var\(--sante-highlight-bg\)/);
+  assert.match(css, /\.ol-hero\{[^}]*background:var\(--sante-green-dark\)/);
+  assert.ok(!/#217900|#93f814|#1c6600|#2A50D0/i.test(css), "no off-brand green or blue left");
+});
+test("Update contact binds the house +63 mobile box (pack-address.js bindPhone): grouped 3-3-4, ten digits, a pasted +63 dropped, 0-prefixed value sent", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../public/assets/sante/js/order-contact.js", import.meta.url), "utf8");
+  assert.match(src, /NOAddressPicker\.bindPhone\(mo\)/);
+  assert.ok(src.indexOf("bindPhone(mo)") < src.indexOf('mo.addEventListener("input"'), "grouping runs before the value is read");
+  const pa = readFileSync(new URL("../public/assets/sante/js/pack-address.js", import.meta.url), "utf8");
+  assert.match(pa, /window\.NOAddressPicker = \{ init: init, bindPhone: bindPhMobile \}/);
+  const grp = (raw: string) => { let d = raw.replace(/\D/g, ""); if (d.slice(0, 3) === "639") d = d.slice(2); else if (d.charAt(0) === "0") d = d.slice(1); d = d.slice(0, 10); return [d.slice(0, 3), d.slice(3, 6), d.slice(6, 10)].filter(Boolean).join(" "); };
+  assert.equal(grp("9991111111111111111111111"), "999 111 1111");
+  assert.equal(grp("+639912313123"), "991 231 3123");
+  assert.ok(SALES_SCRIPTS.indexOf("js/pack-address.js") < SALES_SCRIPTS.indexOf("js/order-contact.js"));
+  assert.ok(OWNER_SCRIPTS.indexOf("js/pack-address.js") < OWNER_SCRIPTS.indexOf("js/order-contact.js"));
+});

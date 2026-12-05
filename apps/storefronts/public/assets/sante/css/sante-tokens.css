@@ -1,0 +1,21 @@
+/* The ONE Santé green (Coach Ed, 2026-12-06, SANTE-GREEN-ONE-TOKEN). Loaded first on every Santé document (the storefront, the checkout and onboarding pages, the member dashboard and the portal).
+   Every Santé green is one of these five tokens; a sheet that needs a Santé green reads var(--sante-green...) and never writes a hex. --sante-green is the LOGO green (#0AA14A, measured from img/navbar-logo.webp, Coach Ed 2026-12-06); the other four are the same hue (145 deg) with only the lightness moved. White on --sante-green is 3.4:1, so
+   white labels on it are bold and 15px or larger; small white text sits on --sante-green-dark (9.9:1 light, 12+:1 dark). Text in the brand green on white uses --sante-green-hover (4.7:1).
+   --sante-green        the brand green: buttons, active nav, links, icons, meters, rings
+   --sante-green-hover  the darker hover / pressed green
+   --sante-green-dark   the solid header / hero background (My Team, Legacy Distributor, Orders)
+   --sante-green-tint   the light background of pills, badges and selected rows
+   --sante-green-ink    the text colour on that tint
+   --sante-highlight-bg / --sante-highlight-ink   the highlight green (Coach Ed, SANTE-HIGHLIGHT-GREEN): the pale green with bold dark-green labels of the Orders table header; use it for table headers,
+                        selected / active rows and highlight callouts. Pills and badges keep --sante-green-tint / -ink (a different, bluer-green tint).
+   The Tailwind primary scale the storefront sheets use (--color-primary-500/600/700, a brighter green) is pointed at the same tokens, so those pages cannot drift. Not touched: the lime accents
+   (--color-lime-*) the landing page uses on its dark photo sections, and the focus ring (--pk-focus), which is light blue. */
+:root {
+  --sante-green: #0AA14A; --sante-green-hover: #08863E; --sante-green-dark: #094E26; --sante-green-tint: #E1F4E9; --sante-green-ink: #055728;
+  --sante-highlight-bg: #E6F2DE; --sante-highlight-ink: #08552B;
+  --color-primary-500: var(--sante-green); --color-primary-600: var(--sante-green); --color-primary-700: var(--sante-green-hover);
+}
+html[data-theme="dark"] {
+  --sante-green: #0AA14A; --sante-green-hover: #08863E; --sante-green-dark: #0A4222; --sante-green-tint: #1F3327; --sante-green-ink: #C4EED6;
+  --sante-highlight-bg: #1D3324; --sante-highlight-ink: #BFE8CF;
+}

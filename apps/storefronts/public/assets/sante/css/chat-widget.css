@@ -6,11 +6,11 @@
    is a full-screen sheet and the launcher is the icon alone. */
 .sw-root {
   --sw-surface: #FFFFFF; --sw-text: #1F2933; --sw-text-2: #4A5568; --sw-text-3: #5B6779; --sw-border: #E2E8F0;
-  --sw-green: #007A3D; --sw-green-dark: #005B2E; --sw-head: #005B2E; --sw-link: #005B2E; --sw-me: #00703A;
+  --sw-green: var(--sante-green,#007A3D); --sw-green-dark: var(--sante-green-hover,#005B2E); --sw-head: var(--sante-green-hover,#005B2E); --sw-link: var(--sante-green-hover,#005B2E); --sw-me: #00703A;
   --sw-store: #EEF3EF; --sw-store-text: #1F2933; --sw-note-bg: #EEF5EF; --sw-note-text: #34414d;
   --sw-input-bg: #FFFFFF; --sw-input-text: #1F2933; --sw-input-line: #8593A6; --sw-input-hint: #657389;
   --sw-alert-bg: #FDECEA; --sw-alert-line: #E5A29A; --sw-alert-text: #7A1B10; --sw-bad: #B3261E;
-  --sw-tile: #EEF5EF; --sw-tile-text: #005B2E;
+  --sw-tile: #EEF5EF; --sw-tile-text: var(--sante-green-hover,#005B2E);
   font-family: var(--font, "Manrope", system-ui, sans-serif);
 }
 html[data-theme="dark"] .sw-root {
@@ -29,8 +29,8 @@ body.sw-on .footer { padding-bottom: 104px; }
 @media (max-width: 768px) { body.sw-on .footer { padding-bottom: 104px; } }
 
 /* launcher: "Chat with us" and the icon, bottom right; the icon alone on a phone */
-.sw-launcher { position: fixed; right: 20px; bottom: 20px; z-index: 900; display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 22px 0 18px; box-sizing: border-box; border: 2px solid #FFFFFF; border-radius: 999px; background: #007A3D; color: #fff; font: 700 15px/1 var(--font, system-ui, sans-serif); box-shadow: 0 0 0 1px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.28); cursor: pointer; }
-.sw-launcher:hover { background: #005B2E; }
+.sw-launcher { position: fixed; right: 20px; bottom: 20px; z-index: 900; display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 22px 0 18px; box-sizing: border-box; border: 2px solid #FFFFFF; border-radius: 999px; background: var(--sante-green,#007A3D); color: #fff; font: 700 15px/1 var(--font, system-ui, sans-serif); box-shadow: 0 0 0 1px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.28); cursor: pointer; }
+.sw-launcher:hover { background: var(--sante-green-hover,#005B2E); }
 .sw-launcher svg { width: 24px; height: 24px; flex: none; }
 .sw-launcher:focus-visible, .sw-close:focus-visible, .sw-send:focus-visible, .sw-link:focus-visible { outline: 3px solid #6C8CFF; outline-offset: 2px; }
 html[data-theme="dark"] .sw-launcher { background: #00703A; border: 2px solid #FFFFFF; }
@@ -77,8 +77,8 @@ textarea.sw-input { min-height: 96px; resize: vertical; }
 .sw-hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 .sw-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--sw-border); background: var(--sw-surface); }
 .sw-count { font-size: 13px; color: var(--sw-text-3); font-variant-numeric: tabular-nums; }
-.sw-send { min-height: 46px; padding: 0 26px; border: 0; border-radius: 10px; background: #007A3D; color: #fff; font: 800 15px var(--font, system-ui, sans-serif); cursor: pointer; }
-.sw-send:hover { background: #005B2E; }
+.sw-send { min-height: 46px; padding: 0 26px; border: 0; border-radius: 10px; background: var(--sante-green,#007A3D); color: #fff; font: 800 15px var(--font, system-ui, sans-serif); cursor: pointer; }
+.sw-send:hover { background: var(--sante-green-hover,#005B2E); }
 .sw-send[disabled] { opacity: .55; cursor: not-allowed; }
 html[data-theme="dark"] .sw-send { background: #00703A; border: 1px solid #5FD39B; }
 .sw-msgs { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }

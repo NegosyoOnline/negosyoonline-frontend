@@ -6,6 +6,9 @@ import { forbidden, postIsSameOrigin } from "../../../../../lib/member.ts";
 import { neutralNotFound } from "../../../../../views/neutral.ts";
 
 export const dynamic = "force-dynamic";
+/* The CSV uploads (members/distributors/import, contacts/upload/save) wait up to 55 s for Django (CSV_WRITE_TIMEOUT_MS in src/lib/member-owner.ts);
+   60 s is within the Vercel function limit on every plan, so the function outlives that wait. */
+export const maxDuration = 60;
 
 async function run(request: Request, context: { params: Promise<{ path: string[] }> }): Promise<Response> {
   const d = await dashFor(request);

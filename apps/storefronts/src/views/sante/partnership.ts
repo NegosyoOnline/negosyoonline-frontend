@@ -97,7 +97,7 @@ function prospectRow(p: Prospect): Markup {
 function prospectsSection(hub: Hub, ownerList?: Markup): Markup {
   if (ownerList) {
     return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects">
-  <section class="phq-card phq-store">${cardHead(I.target, "Prospects", "Everyone who visited your store and where they are in the journey")}${ownerList}</section></div>`;
+  <section class="phq-card phq-store">${cardHead(I.target, "Prospects", "Everyone who visited your store, by stage")}${ownerList}</section></div>`;
   }
   const rows = hub.prospects.slice(0, 200);
   return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects">
@@ -125,7 +125,7 @@ function teamRow(m: TeamMember): Markup {
 function teamSection(hub: Hub, ownerTeam?: Markup): Markup {
   if (ownerTeam) {
     return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
-  <section class="phq-card phq-store">${cardHead(I.users, "My Team", "Your store's contacts, distributors and imports")}${ownerTeam}</section></div>`;
+  <section class="phq-card phq-store">${cardHead(I.users, "My Team", "Your store's contacts and distributors")}${ownerTeam}</section></div>`;
   }
   const rows = hub.team.slice(0, 200);
   return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
@@ -207,7 +207,7 @@ function mediaSection(m: MediaData): Markup {
    Distributor screen as the former My Team tab, drawn by js/store-distributors.js into the panel when the item opens (js/pack-partnership.js); its script and sheet load only when this section is drawn. */
 function legacySection(): Markup {
   return html`<div id="phq-sec-legacy" class="phq-sec" data-phq-sec="legacy" hidden>
-  <section class="phq-card phq-store">${cardHead(I.users, "Legacy Distributor", "")}
+  <section class="phq-card phq-store">${cardHead(I.users, "Legacy Distributor", "A legacy TWC list, not the official distributor list")}
   <div class="sms-app so-legacy" id="pp-dash-legacy" data-dist-sample="${asset("data/distributors-sample.csv")}"><div id="phq-legacy-panel"></div></div>
   </section></div>`;
 }

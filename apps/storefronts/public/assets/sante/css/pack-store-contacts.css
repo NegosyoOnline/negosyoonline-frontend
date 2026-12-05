@@ -9,7 +9,7 @@
 .sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button { flex: 0 0 auto; padding: 12px 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:hover { color: var(--text); }
 .sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button.is-on { color: var(--text); border-bottom-color: var(--primary, #2A50D0); }
-.sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: -2px; }
+.sms-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible { outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: -2px; }
 @media (min-width: 900px) { :is(#view-contacts, #ct-dialog-slot) .ct-tabs-host { padding-right: 164px; margin-bottom: 24px; } }
 :is(#view-contacts, #ct-dialog-slot) .ct-card { min-width: 0; margin-bottom: 16px; padding: 20px 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow); color: var(--text); }
 :is(#view-contacts, #ct-dialog-slot) .ct-h2 { margin: 0 0 8px; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); }
@@ -26,13 +26,13 @@
 :is(#view-contacts, #ct-dialog-slot) .ct-req { color: var(--err-h); }
 :is(#view-contacts, #ct-dialog-slot) .ct-filepick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
 :is(#view-contacts, #ct-dialog-slot) .ct-filebtn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; cursor: pointer; }
-:is(#view-contacts, #ct-dialog-slot) .ct-file:focus-visible + .ct-filebtn { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+:is(#view-contacts, #ct-dialog-slot) .ct-file:focus-visible + .ct-filebtn { box-shadow: none; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-filename { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 :is(#view-contacts, #ct-dialog-slot) .ct-error { margin: 6px 0 0; color: var(--err-h); font-size: 14px; line-height: 1.4; }
 :is(#view-contacts, #ct-dialog-slot) .ct-error[hidden] { display: none; }
 :is(#view-contacts, #ct-dialog-slot) .ct-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-danger { color: var(--err-h); }
-:is(#view-contacts, #ct-dialog-slot) .no-btn:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+:is(#view-contacts, #ct-dialog-slot) .no-btn:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-list { margin: 0; padding: 0; list-style: none; }
 :is(#view-contacts, #ct-dialog-slot) .ct-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--card-line); }
 :is(#view-contacts, #ct-dialog-slot) .ct-row:last-child { border-bottom: 0; }
@@ -70,7 +70,7 @@
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-opt.is-selected { background: color-mix(in srgb, var(--link) 20%, transparent); color: var(--link); font-weight: 600; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-opt.is-disabled { background: none; color: var(--meta); cursor: default; }
 :is(#view-contacts, #ct-dialog-slot) .ct-sample { color: var(--link); font-size: 15px; font-weight: 600; text-decoration: underline; }
-:is(#view-contacts, #ct-dialog-slot) .ct-sample:focus-visible { box-shadow: none; border-radius: 4px; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+:is(#view-contacts, #ct-dialog-slot) .ct-sample:focus-visible { box-shadow: none; border-radius: 4px; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-input::placeholder, :is(#view-contacts, #ct-dialog-slot) .ct-combo-input::placeholder { color: var(--meta); opacity: 1; }
 /* dialogs */
 :is(#view-contacts, #ct-dialog-slot) .ct-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(5,10,30,.66); }
@@ -136,17 +136,21 @@
 /* MY-TEAM-LAYOUT-REDO (Coach Ed, 2026-12-04): the Media Library look. The green head holds the title (left) and the four actions (right): New group, Legacy Distributor and
    Upload CSV as outlined white buttons, Add contact the one white-filled primary. Under it ONE filter row in the Media Library pill style (pack-media.css .ml-search / .ml-sort):
    search, All | Member | Distributor, Rank, My Group. The head is outside .sms-app, so its buttons carry their own colours. Focus is never blue (K6). */
-.phq .phq-card:has(#ct-root) .fn-head .card-sub { display: none; }
+/* HEADER-FILTER-UNIFORM (Coach Ed, 2026-12-06): My Team, Prospects and Legacy Distributor each show the one-line description under the title; a desktop never wraps it (it is cut with an ellipsis if the buttons leave too little room). */
+@media (min-width: 641px) {
+  .phq .fn-head .card-title-wrap > div { min-width: 0; }
+  .phq .fn-head .card-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
 .phq .fn-head .ct-acts-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 0 0 auto; min-width: 0; }
 .phq .fn-head .ct-acts-head .no-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; min-height: 38px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .75); border-radius: 10px; background: transparent; color: #fff; font: 700 14px 'Open Sans', system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
 .phq .fn-head .ct-acts-head .no-btn:hover { background: rgba(255, 255, 255, .14); }
-.phq .fn-head .ct-acts-head .no-btn.no-btn-primary { background: #fff; border-color: #fff; color: #03572d; }
-.phq .fn-head .ct-acts-head .no-btn.no-btn-primary:hover { background: #E8F2EE; }
+.phq .fn-head .ct-acts-head .no-btn.no-btn-primary { background: #fff; border-color: #fff; color: var(--sante-green, #03572d); }
+.phq .fn-head .ct-acts-head .no-btn.no-btn-primary:hover { background: var(--sante-green-tint, #E8F2EE); }
 .phq .fn-head .ct-acts-head .no-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: none; }
 .phq .fn-head .ct-acts-head .no-btn svg { flex: 0 0 auto; }
 .phq .fn-head .ct-acts-head .no-btn[hidden] { display: none; }
 .phq .ct-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; min-width: 0; }
-.phq .ct-qpill, .phq .ct-fsel, .sms-app .jr-root .ct-seg { box-sizing: border-box; height: 44px; margin: 0; background: #F2F7F4; border: 1px solid #E2E8F0; border-radius: 999px; color: #5B6B63; }
+.phq .ct-qpill, .phq .ct-fsel, .sms-app .jr-root .ct-seg { box-sizing: border-box; height: 44px; margin: 0; background: var(--sante-green-tint, #F2F7F4); border: 1px solid #E2E8F0; border-radius: 999px; color: #5B6B63; }
 .phq .ct-qpill { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 0 15px; line-height: 1; }
 .phq .ct-qpill svg { flex: 0 0 auto; }
 .phq .ct-qpill .ct-qinput { flex: 1 1 auto; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; box-shadow: none; background: transparent; color: #14201B; font: 500 16px 'Open Sans', system-ui, sans-serif; -webkit-appearance: none; appearance: none; }
@@ -167,16 +171,23 @@
 .sms-app .jr-root .ct-seg-b { display: inline-flex; align-items: center; justify-content: center; gap: 0; height: 36px; min-height: 0; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: #14201B; font: 600 15px 'Open Sans', system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
 .sms-app .jr-root .ct-seg-b:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); }
 .sms-app .jr-root .ct-seg-b.is-on { background: var(--primary); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
-.sms-app .jr-root .ct-seg-b:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; box-shadow: none; }
+.sms-app .jr-root .ct-seg-b:focus-visible { outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; box-shadow: none; }
 .sms-app .jr-root .ct-seg-b .ct-chip-n { margin-left: 8px; font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, var(--card)); color: var(--primary); }
 .sms-app .jr-root .ct-seg-b.is-on .ct-chip-n { background: rgba(255, 255, 255, .22); color: #fff; }
-html[data-theme="dark"] .phq .ct-qpill, html[data-theme="dark"] .phq .ct-fsel, html[data-theme="dark"] .sms-app .jr-root .ct-seg { background: #17201B; border-color: #3A4A42; color: #A9B8B0; }
+/* the same filter row on Prospects (7 stage pills) and Legacy Distributor: the pills may scroll sideways inside their own pill, the page never does; the icon is 16px whichever script drew it */
+.phq .ct-qpill .jr-ic { width: 16px; height: 16px; }
+.sms-app .jr-root .ct-seg.ct-seg-scroll { flex: 0 1 auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.sms-app .jr-root .ct-seg.ct-seg-scroll::-webkit-scrollbar { display: none; }
+.sms-app .jr-root .ct-seg.ct-seg-scroll .ct-seg-b { flex: 0 0 auto; }
+.sms-app .jr-root .ct-seg.ct-seg-scroll .ct-seg-b:focus-visible { outline-offset: -2px; }
+html[data-theme="dark"] .phq .ct-qpill, html[data-theme="dark"] .phq .ct-fsel, html[data-theme="dark"] .sms-app .jr-root .ct-seg { background: var(--sante-green-tint, #17201B); border-color: #3A4A42; color: #A9B8B0; }
 html[data-theme="dark"] .phq .ct-qpill .ct-qinput, html[data-theme="dark"] .phq .ct-fsel .ct-combo-input, html[data-theme="dark"] .sms-app .jr-root .ct-seg-b { color: #E6EDE9; }
 html[data-theme="dark"] .phq .ct-qpill .ct-qinput::placeholder { color: #A9B8B0; }
 @media (max-width: 900px) { .phq .ct-fsel, .phq .ct-fsel-group { flex: 1 1 150px; width: auto; } .sms-app .jr-root .ct-seg { flex: 1 1 auto; } .sms-app .jr-root .ct-seg-b { flex: 1 1 auto; } }
 @media (max-width: 640px) {
   .phq .ct-qpill { flex: 1 1 100%; }
   .sms-app .jr-root .ct-seg { flex: 1 1 100%; min-width: 0; }
+  .sms-app .jr-root .ct-seg.ct-seg-scroll { flex: 1 1 100%; }
   .sms-app .jr-root .ct-seg-b { min-width: 0; padding: 0 6px; font-size: 14px; }
   .sms-app .jr-root .ct-seg-b .ct-chip-n { margin-left: 5px; padding: 1px 6px; font-size: 11px; }
   .phq .ct-fsel, .phq .ct-fsel-group { flex: 1 1 calc(50% - 5px); min-width: 0; }

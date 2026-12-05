@@ -19,7 +19,7 @@
   var token = 0, S = null, rootEl = null;
   var STATES = [["all", "All", "invited"], ["claimed", "Claimed", "claimed"], ["unclaimed", "Not yet claimed", "unclaimed"]];
   var RANKS = [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"]]; /* fallback; the API's `ranks` wins */
-  var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5" };
+  var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5", plus: "M12 5v14M5 12h14", up: "M12 16V4M7 9l5-5 5 5M4 20h16" };
 
   function byId(id) { return document.getElementById(id); }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
@@ -55,11 +55,12 @@
     var u = typeof username === "string" ? username.trim() : "", n = typeof name === "string" ? name.trim() : "";
     return u ? (n ? u + " - " + n : u) : "-";
   }
-  function icon(name) {
+  function icon(name, size) {
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
     svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2");
     svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("focusable", "false");
-    svg.setAttribute("class", "ds-ic"); p.setAttribute("d", ICONS[name] || ""); svg.appendChild(p);
+    if (size) { svg.setAttribute("width", String(size)); svg.setAttribute("height", String(size)); } else svg.setAttribute("class", "ds-ic"); /* a sized icon (the filter row and the head buttons) is 16px, as in My Team */
+    p.setAttribute("d", ICONS[name] || ""); svg.appendChild(p);
     return svg;
   }
 
@@ -363,7 +364,7 @@
     });
   }
   function start(ctx) {
-    var mine = ++token, r = clear(root());
+    var mine = ++token, r = clear(root()); dropHeadActs();
     S = { site: null, state: "all", q: "", page: 1, data: null, status: "loading", req: 0, timer: null };
     r.setAttribute("aria-busy", "true");
     add(r, h("p", "ds-meta", "Loading…"));
@@ -385,7 +386,7 @@
     start(ctx);
   }
   function unmount() {
-    closeDialog(false); token++;
+    closeDialog(false); token++; dropHeadActs();
     if (S && S.timer) clearTimeout(S.timer);
     S = null;
     var live = byId("ds-live");
@@ -403,7 +404,7 @@
   }
 
   function plain(title, text, retry) {
-    var r = root(); if (!r) return; clear(r); r.removeAttribute("aria-busy");
+    var r = root(); if (!r) return; dropHeadActs(); clear(r); r.removeAttribute("aria-busy");
     var c = h("section", "ds-card ds-note-card"), t = h("h2", "ds-h2", title);
     add(c, t, text ? h("p", "ds-lead", text) : null);
     if (retry) { var b = h("button", "no-btn no-btn-ghost", "Try again"); b.setAttribute("type", "button"); b.addEventListener("click", function () { start(); }); add(c, b); }
@@ -414,28 +415,40 @@
 
   /* ---------- the card ---------- */
 
+  /* Legacy Distributor wears the My Team layout (HEADER-FILTER-UNIFORM, Coach Ed, 2026-12-06): no inner card. The title and one-line description are the card head of the Partnership frame;
+     Add distributor and Upload list sit in that head like New group / Upload CSV / Add contact; the search and the All | Claimed | Not yet claimed pills are one filter row under it. */
+  var headActs = null;
+  function dropHeadActs() { if (headActs && headActs.parentNode) headActs.parentNode.removeChild(headActs); headActs = null; }
+  function headBtn(label, kind, iconName, fn) {
+    var b = h("button", "no-btn " + (kind === "primary" ? "no-btn-primary" : "no-btn-ghost"));
+    b.setAttribute("type", "button"); b.setAttribute("aria-label", label); b.setAttribute("title", label);
+    add(b, icon(iconName, 16), h("span", "ct-bl", label)); /* the label sits in its own span so a phone can show the icon alone */
+    b.addEventListener("click", function () { fn(b); });
+    return b;
+  }
   function card() {
-    var c = h("section", "ds-card ds-main-card"), head = h("div", "ds-head"), txt = h("div", "ds-headtxt"), t = h("h2", "ds-title", "Legacy Distributor"), main = h("div", "ds-main");
-    c.setAttribute("aria-labelledby", "ds-h-title"); t.setAttribute("id", "ds-h-title");
-    add(txt, t, h("p", "ds-sub", "A legacy TWC list. People on it claim a login without buying the pack. It is not the official distributor list."));
-    var tools = h("div", "ds-tools"), lab = D.el("label", { "for": "ds-q", "class": "ds-sr" }, "Search by username or name");
-    var inp = D.el("input", { id: "ds-q", type: "search", "class": "ds-q", placeholder: "Search by username or name", autocomplete: "off", maxlength: "120" });
+    dropHeadActs();
+    var jr = h("div", "jr-root ds-jr"), c = h("section", "jr-card jr-pr-card"), main = h("div", "jr-pr-main");
+    c.setAttribute("aria-label", "Legacy Distributor");
+    var search = h("label", "ct-qpill ct-search"), lab = D.el("span", { "class": "ds-sr" }, "Search by username or name");
+    var inp = D.el("input", { id: "ds-q", type: "search", "class": "ct-qinput", placeholder: "Search by username or name", autocomplete: "off", maxlength: "120" });
     inp.addEventListener("input", function () {
       if (!S) return;
       if (S.timer) clearTimeout(S.timer);
       S.timer = setTimeout(function () { if (!S) return; S.timer = null; var v = inp.value.trim(); if (v !== S.q) { S.q = v; S.page = 1; read(); } }, 300);
     });
-    add(tools, lab, icon("search"), inp);
-    var acts = h("div", "ds-actions"), addBtn = h("button", "no-btn ds-act ds-act-add", "Add distributor"), upBtn = h("button", "no-btn ds-act ds-act-up", "Upload list");
-    addBtn.setAttribute("type", "button"); upBtn.setAttribute("type", "button");
-    addBtn.addEventListener("click", function () { addDialog(addBtn); }); upBtn.addEventListener("click", function () { uploadDialog(upBtn); });
-    add(acts, addBtn, upBtn); add(head, txt, acts, tools);
-    var chips = h("div", "ds-chips"); chips.setAttribute("id", "ds-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter distributors");
+    add(search, icon("search", 16), lab, inp);
+    var seg = h("div", "ct-seg"); seg.setAttribute("id", "ds-chips"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Filter distributors");
+    var bar = h("div", "ct-bar"); add(bar, search, seg);
     var body = h("div", "ds-body"); body.setAttribute("id", "ds-body");
     var flash = h("p", "ds-flash"); flash.setAttribute("id", "ds-flash"); flash.setAttribute("role", "status");
-    add(main, flash, chips, body); add(c, head, main);
+    var acts = h("div", "ct-acts ct-acts-head"); acts.setAttribute("id", "ds-actions");
+    add(acts, headBtn("Upload list", "ghost", "up", function (b) { uploadDialog(b); }), headBtn("Add distributor", "primary", "plus", function (b) { addDialog(b); }));
+    var rt = root(), card = rt && rt.closest ? rt.closest(".phq-card") : null, head = card && card.querySelector ? card.querySelector(".fn-head") : null;
+    if (head) { head.appendChild(acts); headActs = acts; } else add(main, acts);
+    add(main, flash, bar, body); add(c, main); add(jr, c);
     drawChips(); drawBody();
-    return c;
+    return jr;
   }
   function read() {
     var mine = token, s = S, req = ++s.req;
@@ -451,11 +464,13 @@
   }
   function drawChips() {
     var box = byId("ds-chips"); if (!box || !S) return;
-    var c = S.data && S.data.counts || null; /* the whole-site counts ride in the tab labels: All (Invited), Claimed, Not yet claimed */
+    var c = S.data && S.data.counts || null; /* the whole-site counts ride in the pills: All (Invited), Claimed, Not yet claimed */
     clear(box);
     STATES.forEach(function (st) {
-      var on = S.state === st[0], n = c ? count(c[st[2]]) : "–", b = h("button", "ds-chip" + (on ? " is-on" : ""), st[1] + " (" + n + ")");
+      var on = S.state === st[0], b = h("button", "ct-seg-b" + (on ? " is-on" : ""));
       b.setAttribute("type", "button"); b.setAttribute("aria-pressed", String(on));
+      add(b, h("span", "ct-chip-name", st[1]));
+      if (c) add(b, h("span", "ct-chip-n tnum", count(c[st[2]])));
       b.addEventListener("click", function () { if (!S || S.state === st[0]) return; S.state = st[0]; S.page = 1; drawChips(); read(); });
       add(box, b);
     });

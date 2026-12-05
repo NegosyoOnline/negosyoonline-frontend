@@ -42,7 +42,7 @@
 .sms-app .jr-root .jr-pr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; overflow-x: visible; border: 0; border-radius: 0; background: transparent; }
 .sms-app .jr-root .jr-pr-chip { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--card-line); border-radius: 999px; background: var(--card); color: var(--text-2); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .sms-app .jr-root .jr-pr-chip:hover { color: var(--primary); border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--card)); }
-.sms-app .jr-root .jr-pr-chip:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.sms-app .jr-root .jr-pr-chip:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; }
 /* The selected stage is the solid Partnership green (--primary) with white text; never gold. */
 .sms-app .jr-root .jr-pr-chip.is-on, .sms-app .jr-root .jr-pr-chip.is-on:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
 /* The search sits at the right of the toolbar above the stage filter (as the Prospects tab); no banner. */
@@ -80,7 +80,7 @@
 .sms-app .jr-root .jr-act-slot { display: inline-flex; flex: none; width: 44px; height: 44px; }
 .sms-app .jr-root .jr-act .jr-ic { width: 20px; height: 20px; }
 .sms-app .jr-root .jr-act:hover { background: color-mix(in srgb, var(--link) 12%, transparent); }
-.sms-app .jr-root .jr-act:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.sms-app .jr-root .jr-act:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; }
 .sms-app .jr-root .jr-pr-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 12px; color: var(--meta); font-size: 14px; }
 .sms-app .jr-root .jr-pr-pager { display: flex; align-items: center; gap: 12px; }
 .sms-app .jr-root .jr-pr-pager .no-btn[disabled] { opacity: .5; cursor: default; }
@@ -109,7 +109,7 @@
 .sms-app .jr-root .jr-dw-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--primary); color: #fff; }
 .sms-app .jr-root .jr-dw-x { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #fff; cursor: pointer; }
 .sms-app .jr-root .jr-dw-x:hover { background: rgba(255, 255, 255, .16); }
-.sms-app .jr-root .jr-dw-x:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; box-shadow: none; }
+.sms-app .jr-root .jr-dw-x:focus-visible { outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; box-shadow: none; }
 .sms-app .jr-root .jr-dw-ta:focus, .sms-app .jr-root .jr-dw-ta:focus-visible { outline: none; box-shadow: none; }
 .sms-app .jr-root .jr-dw-av { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; font-size: 14px; font-weight: 700; background: var(--chip-neutral-bg); color: var(--chip-neutral); }
 .sms-app .jr-root .jr-dw-id { display: flex; flex-direction: column; min-width: 0; }
@@ -165,7 +165,7 @@
 .sms-app .jr-root .jr-dw-sw { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 0; padding: 0 10px; border: 1px solid var(--card-line); border-radius: 999px; background: var(--card); color: var(--text-2); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .sms-app .jr-root .jr-dw-sw .jr-ic { width: 18px; height: 18px; }
 .sms-app .jr-root .jr-dw-sw:hover:not([aria-disabled="true"]) { color: var(--primary); border-color: var(--primary); }
-.sms-app .jr-root .jr-dw-sw:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.sms-app .jr-root .jr-dw-sw:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; }
 .sms-app .jr-root .jr-dw-sw.is-on, .sms-app .jr-root .jr-dw-sw.is-on:hover { background: var(--primary); border-color: var(--primary); color: #fff; }
 .sms-app .jr-root .jr-dw-sw[aria-disabled="true"] { opacity: .45; cursor: not-allowed; background: transparent; border-style: dashed; }
 .sms-app .jr-root .jr-dw-foot[hidden] { display: none; }

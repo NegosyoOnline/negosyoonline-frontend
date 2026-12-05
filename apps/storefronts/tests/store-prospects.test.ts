@@ -141,17 +141,25 @@ test("the ported script and sheet: the shim only, the store's own Orders link, n
   for (const line of css.split("\n")) if (/focus/.test(line)) assert.doesNotMatch(line, /gold/, line);
 });
 
-test("FIX-2: SMS, Email and Receipt open the right-side drawer (no popup); the search moves into the card head; the filters are pills", () => {
+test("FIX-2: SMS, Email and Receipt open the right-side drawer (no popup); HEADER-FILTER-UNIFORM: the search and the stage pills are My Team's filter row", () => {
   const js = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
   assert.match(js, /drawer\("sms", r, b\)/);
   assert.match(js, /drawer\("email", r, b\)/);
   assert.match(js, /drawer\("order", r, b\)/);
   assert.doesNotMatch(js, /messagePopup|orderPopup|jr-overlay|jr-dialog/);
   assert.match(js, /\/inquiries\/conversations\/" \+ encodeURIComponent\(thread\.ref\) \+ "\/reply\/"/); // the inbox's own reply route, no new one
-  assert.match(js, /function searchToHead\(\)/);
+  assert.doesNotMatch(js, /searchToHead|jr-in-head|jr-pr-toolbar|jr-pr-tools/); // the search no longer moves into the card head
+  assert.match(js, /h\("label", "ct-qpill ct-search"\)/);
+  assert.match(js, /h\("div", "ct-bar"\); add\(bar, search, chips\)/); // the search on the left, then the pills
+  assert.match(js, /h\("div", "ct-seg ct-seg-scroll"\)/);
+  assert.match(js, /"ct-seg-b" \+ \(on \? " is-on" : ""\)/);
+  assert.match(js, /h\("span", "ct-chip-n tnum", count\(n\)\)/); // the stage counts the list already carries
+  assert.doesNotMatch(js, /"jr-pr-chip"|"jr-pr-chip" \+/);
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
   assert.match(css, /\.jr-dw \{ position: fixed; top: 0; right: 0; bottom: 0;/);
-  assert.match(css, /\.jr-pr-chip \{[^}]*border-radius: 999px/);
+  assert.match(css, /\.jr-pr-chip \{[^}]*border-radius: 999px/); // still the member's own Prospects table (pack-partnership.js)
+  const cc = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
+  assert.match(cc, /\.ct-seg\.ct-seg-scroll \{[^}]*overflow-x: auto/);
 });
 
 

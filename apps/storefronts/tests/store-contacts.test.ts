@@ -207,7 +207,7 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   // MYTEAM-COUNTS-IN-TABS: no count cards; the counts ride in the tab labels "All (N)", "Claimed (N)", "Not yet claimed (N)" (Coach Ed, 2026-12-05)
   assert.doesNotMatch(dist, /ds-tile|drawTiles/);
   assert.match(dist, /\["all", "All", "invited"\], \["claimed", "Claimed", "claimed"\], \["unclaimed", "Not yet claimed", "unclaimed"\]/);
-  assert.match(dist, /st\[1\] \+ " \(" \+ n \+ "\)"/);
+  assert.match(dist, /h\("span", "ct-chip-n tnum", count\(c\[st\[2\]\]\)\)/); // HEADER-FILTER-UNIFORM: the counts are My Team's pill counts, not "All (N)" text
   // MYTEAM-BACK-TEXT-LINK: a text-only link, not a button
   assert.match(src, /"\\u2190 Back to My Team"/);
   assert.doesNotMatch(src, /btn\("Back to My Team"/);
@@ -329,7 +329,7 @@ test("My Team filter bar: a segmented All | Member | Distributor, Rank and My Gr
   assert.match(src, /kind: S\.kind, rank: S\.rank/); // sent together with the group and the search
   assert.match(src, /resetPaging\(\); loadList\(\)/); // a change of any filter starts again at page 1
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
-  assert.match(css, /\.ct-seg-b:focus-visible[^{]*\{[^}]*var\(--pk-focus,#03572d\)/);
+  assert.match(css, /\.ct-seg-b:focus-visible[^{]*\{[^}]*var\(--pk-focus, var\(--sante-green, #03572d\)\)/);
 });
 
 test("Contacts list proxy: kind and rank are passed on only when valid", () => {
@@ -445,5 +445,33 @@ test("upload save label: a chosen group lets existing contacts be put in it (sto
     const src = readFileSync(path.join(PUBLIC, "js", file), "utf8");
     assert.ok(!src.includes("save.disabled = !c.news"), file);
     assert.ok(src.includes("existing contact") && src.includes("expected_new") || src.includes("c.news)"), file);
+  }
+});
+
+test("HEADER-FILTER-UNIFORM: Legacy Distributor has no card of its own; its buttons sit in the card head and the search and pills are My Team's filter row", () => {
+  const dist = readFileSync(path.join(PUBLIC, "js", "store-distributors.js"), "utf8");
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-distributors.css"), "utf8");
+  assert.doesNotMatch(dist, /ds-main-card|"ds-head"|ds-headtxt|ds-title|ds-sub"|ds-tools|ds-act-add|ds-act-up|"ds-chip"|"ds-chip is-on"/);
+  assert.doesNotMatch(css, /\.ds-main-card|\.ds-head|\.ds-tools|\.ds-chip|\.ds-act\b|\.ds-title|\.ds-sub\b/);
+  assert.match(dist, /headBtn\("Upload list", "ghost"/);
+  assert.match(dist, /headBtn\("Add distributor", "primary"/);
+  assert.match(dist, /querySelector\("\.fn-head"\)/); // the buttons go into the Partnership card head, like My Team's
+  assert.match(dist, /"ct-acts ct-acts-head"/);
+  assert.match(dist, /h\("label", "ct-qpill ct-search"\)|h\("div", "ct-bar"\)/);
+  assert.match(dist, /h\("div", "ct-bar"\)[^]*?add\(bar, search, seg\)/); // the search first, then the pills: one row
+  assert.match(dist, /"ct-seg-b" \+ \(on \? " is-on" : ""\)/);
+  assert.match(dist, /dropHeadActs\(\); token\+\+|token\+\+; dropHeadActs\(\)/); // unmount takes the buttons out of the head again
+  const chips = [...dist.matchAll(/\["(all|claimed|unclaimed)", "([^"]+)", "[a-z]+"\]/g)].map((m) => m[2]);
+  assert.deepEqual(chips, ["All", "Claimed", "Not yet claimed"]);
+});
+
+test("HEADER-FILTER-UNIFORM: the descriptions are one short line each, and My Team's is no longer hidden", async () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
+  assert.doesNotMatch(css, /fn-head \.card-sub \{ display: none/);
+  assert.match(css, /\.phq \.fn-head \.card-sub \{[^}]*white-space: nowrap/);
+  const ts = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "partnership.ts"), "utf8");
+  for (const line of ["Your store's contacts and distributors", "Everyone who visited your store, by stage", "A legacy TWC list, not the official distributor list"]) {
+    assert.ok(ts.includes(`"${line}"`), line);
+    assert.ok(line.length <= 55, line);
   }
 });

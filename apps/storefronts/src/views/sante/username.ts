@@ -1,6 +1,6 @@
 /* The "Your final Santé username" page, /dashboard/username/ (ClickUp z8uq9mq7x3, USERNAME-FINAL-AT-ONBOARDING).
    A claimed Legacy distributor who claimed before the claim asked for a username lands here once, from any member page (src/lib/dashboard-flow.ts),
-   confirms the name in their referral link (kept or replaced) and goes on to the dashboard. It looks like the claim card; it has no menu. */
+   confirms the name in their referral link (kept or replaced) and goes on to the dashboard. It looks like the claim card, under the signed-in dashboard header (the member is signed in; no Login button, no basket). */
 import { html, type Markup } from "../../lib/html.ts";
 import { USERNAME_PATH, memberDocument, type Chrome } from "./member.ts";
 
@@ -18,6 +18,6 @@ export function usernameBody(m: UsernameModel): Markup {
 </div>`;
 }
 
-export function usernameDocument(v: Chrome, m: UsernameModel): Markup {
-  return memberDocument(v, { title: "Your final Santé username", member: null, current: "", content: usernameBody(m), scripts: ["js/pack-busy.js"] });
+export function usernameDocument(v: Chrome, m: UsernameModel, member = ""): Markup {
+  return memberDocument(v, { title: "Your final Santé username", member, current: "", content: usernameBody(m), scripts: ["js/pack-busy.js"] });
 }

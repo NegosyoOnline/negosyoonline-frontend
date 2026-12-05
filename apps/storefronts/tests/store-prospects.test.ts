@@ -186,3 +186,15 @@ test("FIX-3: video progress is never blanked (no data is 0%), the Action head is
   assert.match(css, /th\.jr-pr-th-act \{[^}]*text-align: center/);
   assert.match(css, /\.jr-dw-sw\[aria-disabled="true"\]/);
 });
+
+test("the drawer texts through the store's SMS line: the proxy passes prospect_mobile to compose, and the script never hands off to sms:", () => {
+  const body = { prospect_mobile: "+639175550101", text: "Hi", idempotency_key: "k1k1k1k1" };
+  const p = planOf("POST", ["inquiries", "sms", "compose"], {}, body);
+  assert.equal(p?.path, "inquiries/sms/compose");
+  assert.deepEqual(p?.payload, body);
+  const js = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
+  assert.doesNotMatch(js, /smsHref|"sms:"|sms:<|sms:\/\//);
+  assert.match(js, /\/inquiries\/sms\/compose\//);
+  assert.match(js, /prospect_mobile: intl\(mobile\)/);
+  assert.match(js, /mailHref\(to, siteName, text\)/); // Email Send with no conversation keeps mailto:
+});

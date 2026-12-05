@@ -79,7 +79,7 @@ test("wiring: contacts.js hands over the sites it reads before it asks for the s
   assert.ok(c.indexOf('take(sites, "contacts")') < c.indexOf('base() + "status/"'));
   const dash = read("dashboard.js");
   assert.match(dash, /NOOrdersMoved\.notSante\(\)\.then\(function \(ok\) \{ if \(ok\) window\.NOContacts\.probe\(\); \}\)/);
-  assert.match(HTML, /contacts\.js\?v=20261204ct1/);
+  assert.match(HTML, /contacts\.js\?v=20261205ct2/);
   assert.match(HTML, /orders-moved\.js\?v=20261204ct2/);
   assert.match(HTML, /dashboard\.js\?v=20261204ct1/);
   assert.ok(HTML.indexOf("orders-moved.js") < HTML.indexOf("contacts.js"));

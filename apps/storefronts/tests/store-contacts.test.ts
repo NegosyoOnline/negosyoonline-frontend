@@ -421,3 +421,22 @@ test("Legacy Distributor (real script in a vm): the Rank chip opens the Rank dia
   assert.deepEqual([c.m, c.body], ["POST", { rank: "senior_director" }]);
   assert.ok(panel.all((n) => n.textContent === "Senior Director" && n.getAttribute("class") === "chip chip-neutral").length > 0, "the row's chip shows the new rank");
 });
+
+test("upload save label: a chosen group lets existing contacts be put in it (store-contacts.js and sms-contacts.js)", async () => {
+  const vm = await import("node:vm");
+  for (const file of ["store-contacts.js", "sms-contacts.js"]) {
+    type Util = { saveLabel: (c: { news: number; already: number }, g: string) => string };
+    const win: Record<string, { util?: Util } | unknown> = { NOOwner: {} };
+    const doc = { getElementById: () => null, addEventListener: () => {}, querySelector: () => null, querySelectorAll: () => [] };
+    vm.runInNewContext(readFileSync(path.join(PUBLIC, "js", file), "utf8"), { window: win, document: doc });
+    const lib = (Object.values(win) as { util?: Util }[]).find((v) => v && typeof v === "object" && v.util && v.util.saveLabel);
+    const u = lib!.util!;
+    assert.equal(u.saveLabel({ news: 0, already: 4 }, ""), "Nothing new to add", file);
+    assert.equal(u.saveLabel({ news: 0, already: 2142 }, "Affiliates"), "Add 2,142 to Affiliates", file);
+    assert.equal(u.saveLabel({ news: 2, already: 4 }, "VIP"), "Add 2 new, put 4 in VIP", file);
+    assert.equal(u.saveLabel({ news: 2, already: 0 }, "VIP"), "Add 2 contacts", file);
+    const src = readFileSync(path.join(PUBLIC, "js", file), "utf8");
+    assert.ok(!src.includes("save.disabled = !c.news"), file);
+    assert.ok(src.includes("existing contact") && src.includes("expected_new") || src.includes("c.news)"), file);
+  }
+});

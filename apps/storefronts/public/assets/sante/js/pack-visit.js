@@ -19,13 +19,14 @@ return fetch(URL,{method:"POST",headers:{"Content-Type":"application/json"},body
 /* The ?ref= of a referral link, sent with the begin only; the server validates it and keeps the first one. */
 function referrer(){try{return new URLSearchParams(window.location.search).get("ref")||undefined;}catch(e){return undefined;}}
 var iframe=document.querySelector('iframe[src*="mediadelivery.net"]');
-if(!iframe){return;}
+/* The begin is sent whether or not the page has a video, so a ?ref= is never lost; only the video marks need the player. */
 var ref=store(),waiting=[];
 function whenRef(fn){if(ref){fn(ref);}else{waiting.push(fn);}}
 send({op:"begin",ref:ref,funnel:FUNNEL,referrer:referrer()}).then(function(a){
 if(a&&typeof a.ref==="string"){ref=a.ref;store(ref);}
 waiting.splice(0).forEach(function(fn){if(ref){fn(ref);}});
 });
+if(!iframe){return;}
 function load(done){
 var s=document.createElement("script");s.src="/assets/sante/js/player.min.js?v=48c4f991";s.onload=done;s.onerror=function(){};document.head.appendChild(s);
 }

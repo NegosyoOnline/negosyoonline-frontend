@@ -7,11 +7,11 @@ import { html, type Markup } from "../../lib/html.ts";
 import { CLAIM_PATH, SIGN_IN_PATH, SIGN_IN_SCRIPTS, memberDocument, type Chrome } from "./member.ts";
 
 export type ClaimModel = {
-  step: "details" | "code" | "finish";
+  step: "details" | "code" | "username" | "finish";
   message: string;
   error_code: string;
   error_message: string;
-  field_errors: { username?: string; mobile?: string; code?: string; full_name?: string; email?: string };
+  field_errors: { username?: string; mobile?: string; code?: string; full_name?: string; email?: string; final_username?: string };
   /* What the visitor typed, so a refused post keeps the boxes filled. The mobile is the raw text, not a number we vouch for. */
   username: string;
   mobile: string;
@@ -19,11 +19,13 @@ export type ClaimModel = {
   ticket: string;
   full_name: string;
   email: string;
+  /* The final Santé username (USERNAME-FINAL-AT-ONBOARDING): prefilled from the verify answer, kept or replaced, sent with finish. */
+  final_username: string;
   resend_in: number;
 };
 
 export function claimModel(over: Partial<ClaimModel> = {}): ClaimModel {
-  return { step: "details", message: "", error_code: "", error_message: "", field_errors: {}, username: "", mobile: "", ticket: "", full_name: "", email: "", resend_in: 0, ...over };
+  return { step: "details", message: "", error_code: "", error_message: "", field_errors: {}, username: "", mobile: "", ticket: "", full_name: "", email: "", final_username: "", resend_in: 0, ...over };
 }
 
 const ICON = html`<div class="sc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg></div>`;
@@ -68,6 +70,22 @@ ${f.code ? html`<p class="pp-mb-error" role="alert">${f.code}</p>` : ""}
 <form method="post" class="sc-center sc-back"><button class="link-btn" type="submit" name="action" value="restart">&larr; Use a different username or number</button></form>`;
 }
 
+/* After the code: the one place the member picks their final Santé username. It is the name in their referral link, and only the store owner can change it afterwards. */
+function usernameStep(m: ClaimModel): Markup {
+  const f = m.field_errors;
+  return html`<h1>Your final Sant&eacute; username</h1>
+${notice(m, !!f.final_username)}
+<p class="sc-lead">This is the username in your referral link. Keep the one shown or type a new one. Later, only your store owner can change it.</p>
+<form method="post" data-pp-busy-msg="Saving&hellip;">
+<input type="hidden" name="action" value="username">
+<input type="hidden" name="ticket" value="${m.ticket}">
+<input type="hidden" name="full_name" value="${m.full_name}">
+<input type="hidden" name="email" value="${m.email}">
+${field("final_username", "Santé username", f.final_username, html`<div class="sc-phone${f.final_username ? " bad" : ""}"><input id="final_username" class="sc-phone-input" type="text" name="final_username" value="${m.final_username}" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" required${invalid("final_username", f.final_username)}></div>`)}
+<button class="btn" type="submit" data-pp-busy-label="Saving&hellip;">Continue</button>
+</form>`;
+}
+
 function finishStep(m: ClaimModel): Markup {
   const f = m.field_errors;
   return html`<h1>Almost done</h1>
@@ -76,6 +94,7 @@ ${notice(m, !!(f.full_name || f.email))}
 <form method="post" data-pp-busy-msg="Activating your account&hellip;">
 <input type="hidden" name="action" value="finish">
 <input type="hidden" name="ticket" value="${m.ticket}">
+<input type="hidden" name="final_username" value="${m.final_username}">
 ${field("full_name", "Full name", f.full_name, html`<div class="sc-phone${f.full_name ? " bad" : ""}"><input id="full_name" class="sc-phone-input" type="text" name="full_name" value="${m.full_name}" autocomplete="name" required${invalid("full_name", f.full_name)}></div>`)}
 ${field("email", "Email", f.email, html`<div class="sc-phone${f.email ? " bad" : ""}"><input id="email" class="sc-phone-input" type="email" name="email" value="${m.email}" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${invalid("email", f.email)}></div>`)}
 <button class="btn" type="submit" data-pp-busy-label="Activating&hellip;">Activate my account</button>
@@ -85,7 +104,7 @@ ${field("email", "Email", f.email, html`<div class="sc-phone${f.email ? " bad" :
 export function claimBody(m: ClaimModel): Markup {
   return html`<div class="sc-card">
 ${ICON}
-${m.step === "code" ? codeStep(m) : m.step === "finish" ? finishStep(m) : detailsStep(m)}
+${m.step === "code" ? codeStep(m) : m.step === "username" ? usernameStep(m) : m.step === "finish" ? finishStep(m) : detailsStep(m)}
 </div>`;
 }
 

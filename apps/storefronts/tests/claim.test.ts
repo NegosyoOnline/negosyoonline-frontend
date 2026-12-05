@@ -130,26 +130,48 @@ test("a refusal shows only the backend's neutral message and keeps what was type
   await withDjango({}, async () => assert.equal((await claimPost(post("/dashboard/claim/", { action: "request", username: "a", mobile: "b" }))).status, 404));
 });
 
-test("verify moves to the one finish screen, prefilled; finish signs in and goes home", async () => {
+test("verify moves to the final-username step, prefilled; Continue goes to the one finish screen; finish sends the username, signs in and goes home", async () => {
   await withDjango({
-    "claim/verify": () => Response.json({ ticket: "tkt_1", full_name: "Ana Reyes", email: "ana@x.test" }),
+    "claim/verify": () => Response.json({ ticket: "tkt_1", full_name: "Ana Reyes", email: "ana@x.test", username: "ana_twc" }),
     "claim/finish": () => Response.json({ token: TOKEN, member: DIST }),
   }, async (seen) => {
     const v = await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, `no_member_pre=${BINDING}`));
-    const page = await v.text();
+    const step = await v.text();
+    assert.match(step, /<h1>Your final Sant&eacute; username<\/h1>/);
+    assert.match(step, /name="final_username" value="ana_twc"/);
+    assert.match(step, /name="ticket" value="tkt_1"/);
+    assert.match(step, /name="full_name" value="Ana Reyes"/); // carried to the next screen
+    assert.doesNotMatch(step, /checkbox/);
+    const c = await claimPost(post("/dashboard/claim/", { action: "username", ticket: "tkt_1", full_name: "Ana Reyes", email: "ana@x.test", final_username: " ana_new " }, `no_member_pre=${BINDING}`));
+    const page = await c.text();
     assert.match(page, /name="full_name" value="Ana Reyes"/);
     assert.match(page, /name="email"[^>]*value="ana@x\.test"|value="ana@x\.test"[^>]*name="email"/);
     assert.match(page, /name="ticket" value="tkt_1"/);
-    assert.equal((page.match(/<input /g) ?? []).length, 4); // action, ticket, name, email: one screen, no consent box
+    assert.match(page, /name="final_username" value="ana_new"/);
+    assert.equal((page.match(/<input /g) ?? []).length, 5); // action, ticket, username, name, email: no consent box
     assert.doesNotMatch(page, /checkbox/);
-    const f = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "tkt_1", full_name: " Ana R ", email: "ana@x.test" }, `no_member_pre=${BINDING}`));
+    assert.equal(seen.some((s) => s.route === "claim/finish"), false); // Continue calls nothing
+    const f = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "tkt_1", full_name: " Ana R ", email: "ana@x.test", final_username: "ana_new" }, `no_member_pre=${BINDING}`));
     assert.equal(f.status, 303);
     assert.equal(f.headers.get("location"), "/dashboard/");
     const body = seen.find((s) => s.route === "claim/finish")!.body;
-    assert.deepEqual([body.ticket, body.full_name, body.email, body.binding], ["tkt_1", "Ana R", "ana@x.test", BINDING]);
+    assert.deepEqual([body.ticket, body.full_name, body.email, body.username, body.binding], ["tkt_1", "Ana R", "ana@x.test", "ana_new", BINDING]);
     const cookies = f.headers.getSetCookie();
     assert.ok(cookies.some((c) => c.startsWith(`no_member=${TOKEN}`) && c.includes("HttpOnly")));
     assert.ok(cookies.some((c) => c.startsWith("no_member_pre=") && /Max-Age=0|expires/i.test(c)));
+  });
+});
+
+test("the username step: a blank name stays on the step; a username refusal from finish comes back under the username box, other refusals stay on finish", async () => {
+  await withDjango({ "claim/finish": () => Response.json({ error: { code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: ["This username is already taken."] } } }, { status: 400 }) }, async () => {
+    const blank = await (await claimPost(post("/dashboard/claim/", { action: "username", ticket: "t", full_name: "A", email: "a@x.test", final_username: "  " }, `no_member_pre=${BINDING}`))).text();
+    assert.match(blank, /Enter your username\./);
+    assert.match(blank, /<h1>Your final Sant&eacute; username<\/h1>/);
+    const taken = await (await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "t", full_name: "A", email: "a@x.test", final_username: "dup" }, `no_member_pre=${BINDING}`))).text();
+    assert.match(taken, /<h1>Your final Sant&eacute; username<\/h1>/);
+    assert.match(taken, /id="final_username-msg" role="alert">This username is already taken\./);
+    assert.match(taken, /name="final_username" value="dup"/);
+    assert.match(taken, /name="ticket" value="t"/);
   });
 });
 
@@ -171,7 +193,7 @@ test("a foreign-origin post is forbidden and the claim calls hit their own route
   const fetchImpl = (url: string) => { seenUrls.push(url); return Promise.resolve(Response.json({ ticket: "t" })); };
   const env = { apiBase: "http://api.test", secret };
   const v = await memberClaimVerify({ host: "h", visitor_ip: "", binding: BINDING, code: "123456" }, { env, fetchImpl: fetchImpl as never });
-  assert.deepEqual(v, { state: "ok", ticket: "t", full_name: "", email: "" });
+  assert.deepEqual(v, { state: "ok", ticket: "t", full_name: "", email: "", username: "" });
   assert.equal(seenUrls[0], "http://api.test/storefront/v1/member/claim/verify/");
   const avail = (res: () => Response) => memberClaimAvailable({ host: "h", visitor_ip: "" }, { env, fetchImpl: (() => Promise.resolve(res())) as never });
   assert.equal(await avail(() => Response.json({ error: {} }, { status: 404 })), false);
@@ -189,10 +211,10 @@ test("the real BE-1 bodies parse: request and resend carry no offer_email; a 422
   assert.deepEqual(await memberClaimResend(a, f(() => Response.json(real))), { state: "ok", ...real, offer_email: false });
   assert.equal((await memberClaimRequest({ ...a, username: "ana", mobile: "x" }, f(() => Response.json({ step: "code" })))).state, "failed");
   const refused = { error: { code: "claim_refused", message: NEUTRAL, fields: {} } };
-  assert.deepEqual(await memberClaimFinish({ ...a, ticket: "t", full_name: "A", email: "a@x.test" }, f(() => Response.json(refused, { status: 422 }))), { state: "refused", status: 422, code: "claim_refused", message: NEUTRAL, fields: {} });
+  assert.deepEqual(await memberClaimFinish({ ...a, ticket: "t", full_name: "A", email: "a@x.test", username: "ana" }, f(() => Response.json(refused, { status: 422 }))), { state: "refused", status: 422, code: "claim_refused", message: NEUTRAL, fields: {} });
   const bad = { error: { code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: ["Enter your username."] } } };
   assert.deepEqual(await memberClaimRequest({ ...a, username: "", mobile: "" }, f(() => Response.json(bad, { status: 400 }))), { state: "refused", status: 400, code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: "Enter your username." } });
-  assert.deepEqual(await memberClaimVerify({ ...a, code: "1" }, f(() => Response.json({ ticket: "t", full_name: "Ana", email: "" }))), { state: "ok", ticket: "t", full_name: "Ana", email: "" });
+  assert.deepEqual(await memberClaimVerify({ ...a, code: "1" }, f(() => Response.json({ ticket: "t", full_name: "Ana", email: "" }))), { state: "ok", ticket: "t", full_name: "Ana", email: "", username: "" });
 });
 
 test("Home: a distributor without a package order sees the membership card alone; members and distributors with an order are unchanged", () => {

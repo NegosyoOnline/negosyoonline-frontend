@@ -178,7 +178,7 @@
       width: 100%;
       min-height: 88vh;
       overflow: hidden;
-      background: #004020;
+      background: var(--sante-green-dark,#004020);
     }
 
     /* Slides track */
@@ -841,7 +841,7 @@
 
     .product-img-wrap {
       position: relative;
-      background: linear-gradient(135deg, #e2f4ea 0%, #c4e8d4 100%);
+      background: linear-gradient(135deg, var(--sante-green-tint,#e2f4ea) 0%, #c4e8d4 100%);
       overflow: hidden;
     }
 
@@ -1246,7 +1246,7 @@
 
     .faq-item.open {
       background: var(--green);
-      box-shadow: 0 4px 16px rgba(0,90,40,0.3);
+      box-shadow: 0 4px 16px rgb(9 78 38 / 0.3);
     }
 
     .faq-q {
@@ -1295,7 +1295,7 @@
 
     /* CTA BLOCK — Preferred Membership Offer Card */
     .cta-block {
-      background: linear-gradient(135deg, #007A3D 0%, #004d26 100%);
+      background: var(--sante-green-dark,#004d26);
       padding: 100px 40px;
       position: relative;
       overflow: hidden;
@@ -1436,7 +1436,7 @@
       width: 100%;
       max-width: 380px;
       background: #ffffff;
-      color: #005228;
+      color: var(--sante-green-dark,#005228);
       padding: 17px 32px;
       border-radius: 12px;
       font-weight: 800;
@@ -2677,7 +2677,7 @@
         width: 7px !important;
         height: 7px !important;
         border-radius: 999px !important;
-        background: rgba(0, 120, 55, 0.25) !important;
+        background: rgb(10 161 74 / 0.25) !important;
         transition: width 0.25s, background 0.25s !important;
       }
 
@@ -2832,7 +2832,7 @@
         width: 7px !important;
         height: 7px !important;
         border-radius: 999px !important;
-        background: rgba(0, 120, 55, 0.25) !important;
+        background: rgb(10 161 74 / 0.25) !important;
         transition: width 0.25s, background 0.25s !important;
       }
 
@@ -2925,10 +2925,10 @@
       font-size: 11px;
       font-weight: 600;
       color: var(--green);
-      background: rgba(0,120,58,0.08);
+      background: rgb(10 161 74 / 0.08);
       padding: 2px 8px;
       border-radius: 999px;
-      border: 1px solid rgba(0,120,58,0.18);
+      border: 1px solid rgb(10 161 74 / 0.18);
     }
 
     .product-savings-badge {
@@ -2936,8 +2936,8 @@
       font-size: 11px;
       font-weight: 700;
       color: var(--sante-green-hover,#00783A);
-      background: rgba(0,120,58,0.08);
-      border: 1px solid rgba(0,120,58,0.2);
+      background: rgb(10 161 74 / 0.08);
+      border: 1px solid rgb(10 161 74 / 0.2);
       padding: 3px 8px;
       border-radius: 6px;
       margin-left: 8px;
@@ -2995,7 +2995,7 @@
     width: 46px;
     height: 46px;
     border-radius: 50%;
-    background: #e8f5e9;
+    background: var(--sante-green-tint,#e8f5e9);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3092,8 +3092,8 @@
 .sf-contact-status { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
 
 /* ── DISTRIBUTOR CARD (D53, Santé guideline; Coach Ed option C). The label is one line at every width from 320px up. ── */
-.dist-card { display: flex; align-items: center; gap: 14px; background: #0B3D1E; border-radius: 14px; padding: 16px; margin-bottom: 32px; max-width: 100%; box-sizing: border-box; font-family: var(--font); }
-.dist-photo { flex: 0 0 64px; width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; border: 2px solid #7FCB98; background: #E7F4EA; color: #0B3D1E; font-weight: 500; font-size: 20px; display: flex; align-items: center; justify-content: center; }
+.dist-card { display: flex; align-items: center; gap: 14px; background: var(--sante-green-dark,#0b3d1e); border-radius: 14px; padding: 16px; margin-bottom: 32px; max-width: 100%; box-sizing: border-box; font-family: var(--font); }
+.dist-photo { flex: 0 0 64px; width: 64px; height: 64px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--sante-green-on-dark,#7fcb98); background: var(--sante-green-tint,#e7f4ea); color: var(--sante-green-dark,#0b3d1e); font-weight: 500; font-size: 20px; display: flex; align-items: center; justify-content: center; }
 /* Business registration card (TWC standard, from the NegosyoOnline BIR seal card): dark rounded card, icon + uppercase label + gold value, divider between items, the BIR seal in a white rounded box on the right; stacks on narrow screens. */
 .footer-registration { display: flex; align-items: center; justify-content: space-between; gap: 20px 28px; flex-wrap: wrap; margin: 28px 0; padding: 20px 24px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 24px; box-sizing: border-box; }
 .footer-reg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 16px 0; flex: 1 1 18rem; min-width: 0; }
@@ -3128,12 +3128,12 @@
 .dist-photo { overflow: hidden; }
 .dist-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dist-text { flex: 1 1 0; min-width: 0; container-type: inline-size; }
-.dist-label { color: #9ADCAF; font-weight: 500; letter-spacing: .06em; white-space: nowrap; font-size: clamp(7px, 2.2vw, 11px); font-size: min(11px, 4.1cqw); line-height: 1.3; margin-bottom: 4px; }
+.dist-label { color: var(--sante-green-on-dark,#9adcaf); font-weight: 500; letter-spacing: .06em; white-space: nowrap; font-size: clamp(7px, 2.2vw, 11px); font-size: min(11px, 4.1cqw); line-height: 1.3; margin-bottom: 4px; }
 .dist-name { color: #fff; font-size: 18px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
-.dist-phone { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: #E7F4EA; font-size: 15px; font-weight: 500; text-decoration: none; }
+.dist-phone { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--sante-green-on-dark,#e7f4ea); font-size: 15px; font-weight: 500; text-decoration: none; }
 .dist-phone svg { flex: 0 0 auto; }
-.dist-call { flex: 0 0 auto; margin-left: auto; padding: 10px 22px; border-radius: 999px; background: #fff; color: #0B3D1E; font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background .15s; }
-.dist-call:hover, .dist-call:focus-visible { background: #E7F4EA; }
+.dist-call { flex: 0 0 auto; margin-left: auto; padding: 10px 22px; border-radius: 999px; background: #fff; color: var(--sante-green-dark,#0b3d1e); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background .15s; }
+.dist-call:hover, .dist-call:focus-visible { background: var(--sante-green-tint,#e7f4ea); }
 @media (max-width: 480px) { .dist-call { display: none; } }
 @media (max-width: 768px) { .contact-grid h2 + .dist-card { margin-bottom: 28px; } }
 

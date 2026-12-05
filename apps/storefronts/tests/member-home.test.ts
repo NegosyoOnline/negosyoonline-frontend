@@ -848,7 +848,7 @@ test("corrections 5: header border, bottom-nav active pill on every tab, inactiv
   assert.match(css, /\.mbn \{[^}]*background: var\(--mbn-bg\); border-top: 1px solid var\(--mbn-line\)/);
   assert.match(css, /\.e4-bn \.pdn \{ height: 56px; background: var\(--mbn-bg\); border-bottom: 1px solid var\(--mbn-line\); box-shadow: none; \}/); // the header: same height, border, no hamburger
   assert.match(css, /body\.mem \{ --mbn-h: 68px;[^}]*--mbn-gap: 16px; --mbn-launcher: 56px; \}/);
-  assert.match(css, /html\[data-theme="dark"\] body\.mem \{ --mbn-bg: #141c18;[^}]*--mbn-active: #8BE0B8;/);
+  assert.match(css, /html\[data-theme="dark"\] body\.mem \{ --mbn-bg: #141c18;[^}]*--mbn-active: var\(--sante-green-on-dark,#8be0b8\);/);
   assert.doesNotMatch(css.slice(css.indexOf("@media (max-width: 1024px) {\n  .e4-bn .pdn")), /72px \+|calc\(72px/); // nothing but the variable sets the nav height
   assert.doesNotMatch(page("home"), /data-pdn-toggle|pdn-hamburger/);
 });

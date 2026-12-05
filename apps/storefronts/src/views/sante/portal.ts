@@ -43,6 +43,7 @@ export function portalDocument(site: PortalSite, args: { title: string; signedIn
 <link rel="stylesheet" href="${asset("css/pack-registration.css")}">
 <link rel="stylesheet" href="${asset("css/pack-dashboard-shell.css")}">
 <link rel="stylesheet" href="${asset("css/pack-dashboard.css")}">
+<link rel="stylesheet" href="${asset("css/sante-overrides.css")}">
 <link rel="stylesheet" href="${asset("css/pack-focus.css")}">
 </head>
 <body>

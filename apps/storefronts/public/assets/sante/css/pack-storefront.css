@@ -72,7 +72,7 @@
 .sf-accordion { border-bottom: 1px solid var(--border); }
 /* The question rows reuse the home FAQ's .faq-q (white text for its dark-green panel); on this light page they read dark. */
 .sf-accordion .faq-q { width: 100%; border: 0; background: none; font: inherit; font-weight: 600; font-size: 15px; text-align: left; color: var(--text); padding: 18px 4px; }
-.sf-accordion .faq-q:hover { background: rgba(0,90,40,0.06); }
+.sf-accordion .faq-q:hover { background: rgb(9 78 38 / 0.06); }
 .sf-accordion .faq-icon { color: var(--green-dark); }
 .sf-accordion.open .faq-q { color: var(--green-dark); }
 .sf-accordion.open .faq-icon { color: var(--green-dark); transform: rotate(45deg); }
@@ -414,7 +414,7 @@ a.sf-order-cta { display: block; width: fit-content; margin: 18px auto 0; text-a
   padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 800;
   background: #FFF6E0; color: #966800; border: 1px solid #EAD79C;
 }
-.sf-status-approved { background: #E8F5E9; color: var(--green-dark); border-color: #BFE3C8; }
+.sf-status-approved { background: var(--sante-green-tint,#e8f5e9); color: var(--green-dark); border-color: var(--sante-green-tint,#bfe3c8); }
 .sf-status-expired { background: #FDECEA; color: #C0392B; border-color: #F5C6CB; }
 .sf-order-meta { display: flex; gap: 32px; flex-wrap: wrap; margin-bottom: 20px; }
 .sf-order-meta > div { flex: 1 1 240px; }
@@ -663,7 +663,7 @@ a.sf-order-cta { display: block; width: fit-content; margin: 18px auto 0; text-a
 .oc-member-link { display: inline-block; font-size: 13px; }
 
 .sf-dash-banner {
-  background: #E9F7EF; border: 1px solid #B7E1C8; color: var(--green-dark); border-radius: 10px;
+  background: var(--sante-green-tint,#e9f7ef); border: 1px solid var(--sante-green-tint,#b7e1c8); color: var(--green-dark); border-radius: 10px;
   padding: 12px 16px; margin-bottom: 16px; font-size: 14px;
 }
 .sf-dash-banner p { margin: 0; }
@@ -964,7 +964,7 @@ body.sf-noscroll { overflow: hidden; }
 .sf-announce strong{color:#EFD98E}
 .sf-free{color:var(--sante-green,#007A3D);font-weight:800;letter-spacing:.02em}
 .sf-fee-strike{color:#A0AEC0;font-weight:500}
-.sf-freeship-note{background:#EAF6EF;border:1px solid #BFE3CD;color:var(--sante-green-hover,#005B2E);
+.sf-freeship-note{background:var(--sante-green-tint,#eaf6ef);border:1px solid var(--sante-green-tint,#bfe3cd);color:var(--sante-green-hover,#005B2E);
   border-radius:8px;font-size:.78rem;padding:8px 11px;margin:9px 0 0}
 /* ── Contact form (ClickUp 86eye7zkc) ─────────────────────────────────────
    New, uniquely-named classes appended at the tail: they carry no modifiers,
@@ -982,7 +982,7 @@ body.sf-noscroll { overflow: hidden; }
    clicked the field to fix it. A shadow layers cleanly over both states. */
 [data-sf-contact-field]:focus { box-shadow: 0 0 0 3px rgb(10 161 74 / 0.28); }
 .sf-contact-status { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
-.contact-social-link:hover { background: #e8f5e9 !important; }
+.contact-social-link:hover { background: var(--sante-green-tint,#e8f5e9) !important; }
 
 /* ── Product detail: rebuilt sections (ClickUp 86eye7zkc) ──────────────────
    Mobile-first, matching this file's 360/768/1024 breakpoints. All classes
@@ -1104,7 +1104,7 @@ body.sf-noscroll { overflow: hidden; }
 
 /* Promo pack chip on an order/cart line (design 2026-09-07). */
 .sf-line-pack{display:inline-block;margin:2px 0;font-size:11px;font-weight:800;letter-spacing:.04em;
-  padding:2px 7px;border-radius:999px;background:#E6F1EA;color:var(--sante-green-hover,#005B2E)}
+  padding:2px 7px;border-radius:999px;background:var(--sante-green-tint,#e6f1ea);color:var(--sante-green-hover,#005B2E)}
 
 /* ── promo packs (design 2026-09-07) ────────────────────────────────────────
    .sf-gallery had no position rule and .sf-gallery-thumbs is ordinary flex, so
@@ -1146,7 +1146,7 @@ body.sf-noscroll { overflow: hidden; }
 /* ── Santé member checkout + My Earnings (spec/design 2026-10-09 rev 7) ──────
    Light-only storefront: no dark-mode rules. Values from the approved mockup. */
 :root {
-  --sf-green-tint: #EAF5EE;
+  --sf-green-tint: var(--sante-green-tint,#eaf5ee);
   --sf-gold-tint: #FBF5E3;
   --sf-gold-ink: #7A5F12;
   --sf-gold-border: #E8D59B;
@@ -1354,7 +1354,7 @@ body.sf-noscroll { overflow: hidden; }
 .sf-own-addr-edit:focus-visible { outline: 3px solid var(--green-light); outline-offset: 2px; }
 .sf-own-addr-saved {
   display: flex; gap: 10px; align-items: flex-start; background: var(--sf-green-tint);
-  border: 1px solid #BFE3CD; color: var(--green-dark); border-radius: 10px;
+  border: 1px solid var(--sante-green-tint,#bfe3cd); color: var(--green-dark); border-radius: 10px;
   padding: 10px 12px; font-size: 14px; font-weight: 600; margin-bottom: 12px;
 }
 .sf-own-addr-saved-tick {
@@ -1456,7 +1456,7 @@ body.sf-noscroll { overflow: hidden; }
 .sf-om-title { font-family: var(--font); font-size: 15px; font-weight: 800; color: #fff; margin: 0; }
 .sf-om-sub { font-size: 12.5px; color: rgba(255,255,255,.72); margin: 2px 0 0; }
 .sf-om-delta { margin-left: auto; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.sf-om-delta--up { color: #6EE7B7; }
+.sf-om-delta--up { color: var(--sante-green-on-dark,#6ee7b7); }
 .sf-om-delta--down { color: #FECACA; }
 .sf-om-delta--flat { color: rgba(255,255,255,.72); font-weight: 400; }
 .sf-om-stats { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1594,7 +1594,7 @@ body.sf-noscroll { overflow: hidden; }
 .sf-per-serving { font-size: 14px; font-weight: 600; color: var(--text-light); margin-left: 6px; }
 .sf-members-row { font-size: 15px; font-weight: 600; color: var(--green-dark); margin: -10px 0 18px; }
 .sf-members-row .sf-per-serving { margin-left: 2px; }
-.sf-trust-strip { list-style: none; margin: 20px 0 0; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; background: rgba(0,90,40,0.05); border: 1px solid var(--border); border-radius: 12px; }
+.sf-trust-strip { list-style: none; margin: 20px 0 0; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; background: rgb(9 78 38 / 0.05); border: 1px solid var(--border); border-radius: 12px; }
 .sf-trust-strip li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--text-secondary); line-height: 1.5; }
 .sf-trust-strip svg { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 2px; color: var(--green); }
 .sf-trust-strip a { color: var(--green-dark); font-weight: 600; text-decoration: underline; }

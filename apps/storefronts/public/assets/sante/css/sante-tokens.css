@@ -6,6 +6,7 @@
    --sante-green-dark   the solid header / hero background (My Team, Legacy Distributor, Orders)
    --sante-green-tint   the light background of pills, badges and selected rows
    --sante-green-ink    the text colour on that tint
+   --sante-green-on-dark  the light green for text and icons on a dark surface in either theme (the same hue; --sante-green-ink turns dark in the light theme, so it cannot be used there)
    --sante-highlight-bg / --sante-highlight-ink   the highlight green (Coach Ed, SANTE-HIGHLIGHT-GREEN): the pale green with bold dark-green labels of the Orders table header; use it for table headers,
                         selected / active rows and highlight callouts. Pills and badges keep --sante-green-tint / -ink (a different, bluer-green tint).
    The Tailwind primary scale the storefront sheets use (--color-primary-500/600/700, a brighter green) is pointed at the same tokens, so those pages cannot drift. Not touched: the lime accents
@@ -13,6 +14,8 @@
 :root {
   --sante-green: #0AA14A; --sante-green-hover: #08863E; --sante-green-dark: #094E26; --sante-green-tint: #E1F4E9; --sante-green-ink: #055728;
   --sante-highlight-bg: #E6F2DE; --sante-highlight-ink: #08552B;
+  --sante-green-on-dark: #7FDDA4;
+  --color-primary-900: var(--sante-green-dark); --color-primary-950: var(--sante-green-dark);
   --color-primary-500: var(--sante-green); --color-primary-600: var(--sante-green); --color-primary-700: var(--sante-green-hover);
 }
 html[data-theme="dark"] {

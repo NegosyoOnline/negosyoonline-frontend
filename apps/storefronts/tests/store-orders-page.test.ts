@@ -768,16 +768,42 @@ test("Orders buttons and the table header read the Santé tokens, never their ow
   assert.match(css, /\.ol-hero\{[^}]*background:var\(--sante-green-dark\)/);
   assert.ok(!/#217900|#93f814|#1c6600|#2A50D0/i.test(css), "no off-brand green or blue left");
 });
-test("Update contact binds the house +63 mobile box (pack-address.js bindPhone): grouped 3-3-4, ten digits, a pasted +63 dropped, 0-prefixed value sent", async () => {
+test("Update contact runs the SHIPPED house +63 mobile box (pack-address.js bindPhone): typed and pasted values group 3-3-4, ten digits at most, +63 dropped, and 0 + 10 digits is submitted", async () => {
   const { readFileSync } = await import("node:fs");
-  const src = readFileSync(new URL("../public/assets/sante/js/order-contact.js", import.meta.url), "utf8");
-  assert.match(src, /NOAddressPicker\.bindPhone\(mo\)/);
-  assert.ok(src.indexOf("bindPhone(mo)") < src.indexOf('mo.addEventListener("input"'), "grouping runs before the value is read");
-  const pa = readFileSync(new URL("../public/assets/sante/js/pack-address.js", import.meta.url), "utf8");
-  assert.match(pa, /window\.NOAddressPicker = \{ init: init, bindPhone: bindPhMobile \}/);
-  const grp = (raw: string) => { let d = raw.replace(/\D/g, ""); if (d.slice(0, 3) === "639") d = d.slice(2); else if (d.charAt(0) === "0") d = d.slice(1); d = d.slice(0, 10); return [d.slice(0, 3), d.slice(3, 6), d.slice(6, 10)].filter(Boolean).join(" "); };
-  assert.equal(grp("9991111111111111111111111"), "999 111 1111");
-  assert.equal(grp("+639912313123"), "991 231 3123");
+  const vm = await import("node:vm");
+  const { makeDocument } = await import("./dom.mjs");
+  const PUB = new URL("../public/assets/sante/js/", import.meta.url);
+  const doc = makeDocument() as any;
+  const window: Record<string, any> = {};
+  const context = vm.createContext({ window, document: doc, console, setTimeout, clearTimeout });
+  for (const f of ["pack-address.js", "order-contact.js"]) vm.runInContext(readFileSync(new URL(f, PUB), "utf8"), context, { filename: f });
+  assert.equal(typeof window.NOAddressPicker.bindPhone, "function");
+  const v: Record<string, string> = {};
+  const form = window.NOOrderContact.build({ v, errs: {}, idFor: (k: string) => `c-${k}` });
+  const mobile = form.node.all((n: any) => n.getAttribute("id") === "c-new_mobile")[0];
+  const type = (raw: string) => { mobile.value = raw; mobile.fire("input"); return mobile.value; };
+  assert.equal(type("9991111111111111111111111"), "999 111 1111", "typed or pasted past ten digits is cut at ten");
+  assert.equal(v.new_mobile, "999 111 1111", "the value the form reads is the grouped one");
+  assert.equal(type("+639912313123"), "991 231 3123", "a pasted +63 is dropped");
+  assert.equal(type("0991 231 3123"), "991 231 3123", "a leading 0 is dropped");
+  assert.equal(type("99123"), "991 23");
+  type("+639912313123");
+  assert.deepEqual({ ...form.check() }, {});
+  assert.equal(form.body().new_mobile, "09912313123", "the API gets 0 + the ten digits");
+  type("9991");
+  assert.match(form.check().new_mobile, /10-digit/);
   assert.ok(SALES_SCRIPTS.indexOf("js/pack-address.js") < SALES_SCRIPTS.indexOf("js/order-contact.js"));
   assert.ok(OWNER_SCRIPTS.indexOf("js/pack-address.js") < OWNER_SCRIPTS.indexOf("js/order-contact.js"));
+});
+test("sante-overrides.css restyles the verbatim TWCinc sheets' greens and loads after them, before pack-focus.css", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../public/assets/sante/css/sante-overrides.css", import.meta.url), "utf8");
+  for (const sel of [".sc-card .btn", ".sc-card .otp-box:focus", ".sc-card .otp-resend-btn", ".bg-\\[\\#157a38\\]", ".text-\\[\\#157a38\\]"]) assert.ok(css.includes(sel), sel);
+  assert.ok(!/#[0-9a-fA-F]{6}\b/.test(css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\\#[0-9a-fA-F]{6}/g, "")), "only tokens, no hex colour");
+  for (const [f, after] of [["member.ts", "pack-dashboard.css"], ["portal.ts", "pack-dashboard.css"], ["pack-page.ts", "pack-footer.min.css"]]) {
+    const src = readFileSync(new URL(`../src/views/sante/${f}`, import.meta.url), "utf8");
+    const o = src.indexOf('asset("css/sante-overrides.css")');
+    assert.ok(o > src.indexOf(`asset("css/${after}")`) && o < src.indexOf('asset("css/pack-focus.css")'), f);
+    assert.ok(o > src.indexOf('asset("css/pack-landing.min.css")'), f);
+  }
 });

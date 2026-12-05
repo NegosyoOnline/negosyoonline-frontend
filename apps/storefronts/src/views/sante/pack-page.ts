@@ -141,6 +141,7 @@ ${c.seo ?? html`<meta name="robots" content="noindex">`}
 <link rel="stylesheet" href="${asset("css/pack-footer.min.css")}">
 <link rel="stylesheet" href="${asset("css/pack-forms.css")}">
 <link rel="stylesheet" href="${asset("css/pack-registration.css")}">
+<link rel="stylesheet" href="${asset("css/sante-overrides.css")}">
 <link rel="stylesheet" href="${asset("css/pack-focus.css")}">
 ${args.head ?? ""}
 ${chatOn ? chatWidgetCss() : ""}

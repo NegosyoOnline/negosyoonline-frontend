@@ -2,15 +2,15 @@
    app/static/dashboard/subscriber/css/purchases.css (Vault Timeline), in the Santé member theme: green var(--sante-green-dark,#03572d) / var(--sante-green,#007A3D) / #8CC63F in place of
    TWC navy and gold; light and dark (html[data-theme="dark"]); no blue focus (SANTE-ACCOUNT-SETTINGS-FIX-1 K6): a mouse click shows no ring,
    keyboard Tab shows a plain dark-green outline. The receipt modal is pack-receipt.css. */
-.mp-page { --g: var(--sante-green-dark,#03572d); --g2: var(--sante-green,#007A3D); --gl: #8CC63F; --tint: #E7F1EA; --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; padding: 4px 0 30px; min-width: 0; }
+.mp-page { --g: var(--sante-green-dark,#03572d); --g2: var(--sante-green,#007A3D); --gl: #8CC63F; --tint: var(--sante-green-tint,#e7f1ea); --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; padding: 4px 0 30px; min-width: 0; }
 .mp-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
 @media (max-width: 860px) { .mp-grid { grid-template-columns: minmax(0, 1fr); } }
 
-.mp-card { background: linear-gradient(160deg, var(--sante-green-dark,#03572d), #007A3D 80%); border-radius: 16px; color: #fff; padding: 22px; position: relative; overflow: hidden; }
+.mp-card { background: linear-gradient(160deg, var(--sante-green-dark,#03572d), var(--sante-green,#007a3d) 80%); border-radius: 16px; color: #fff; padding: 22px; position: relative; overflow: hidden; }
 .mp-card::after { content: ""; position: absolute; inset: auto -40px -60px auto; width: 190px; height: 190px; border-radius: 50%; border: 26px solid rgba(140,198,63,.16); }
 .mp-card-kicker { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: #8CC63F; font-weight: 800; }
 .mp-card-name { font-size: 20px; font-weight: 700; margin-top: 6px; overflow-wrap: anywhere; }
-.mp-card-tier { font-size: 12.5px; color: #CFE6D6; margin: 2px 0 16px; }
+.mp-card-tier { font-size: 12.5px; color: var(--sante-green-on-dark,#cfe6d6); margin: 2px 0 16px; }
 .mp-card-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; padding: 9px 0; border-top: 1px solid rgba(255,255,255,.18); position: relative; z-index: 1; }
 .mp-card-row b { font-variant-numeric: tabular-nums; }
 
@@ -36,7 +36,7 @@
 .mp-empty { padding: 26px; text-align: center; color: var(--mut); background: #fff; border: 1px solid var(--line); border-radius: 14px; }
 
 .mp-pill { display: inline-flex; align-items: center; border-radius: 99px; font-size: 11px; font-weight: 700; padding: 3px 10px; letter-spacing: .02em; }
-.mp-pill-ok { background: rgba(46,125,50,.12); color: #2e7d32; }
+.mp-pill-ok { background: rgb(10 161 74 / .12); color: var(--sante-green,#2e7d32); }
 .mp-pill-warn { background: rgba(230,150,20,.14); color: #b26a00; }
 .mp-pill-mut { background: var(--tint); color: var(--g); }
 .mp-pill-rej { background: rgba(192,57,43,.14); color: #a12b21; }
@@ -76,7 +76,7 @@ html[data-theme="dark"] .mp-page { --tint: #22302A; --line: #2C3A33; --mut: #A9B
 html[data-theme="dark"] .mp-event, html[data-theme="dark"] .mp-empty { background: #17201B; }
 html[data-theme="dark"] .mp-event::before, html[data-theme="dark"] .mp-step-dot { background: #17201B; }
 html[data-theme="dark"] .mp-step.is-done .mp-step-dot { background: #8CC63F; color: #0f1512; }
-html[data-theme="dark"] .mp-pill-ok { background: rgba(90,180,110,.16); color: #7bc98a; }
+html[data-theme="dark"] .mp-pill-ok { background: rgb(10 161 74 / .16); color: var(--sante-green-on-dark,#7bc98a); }
 html[data-theme="dark"] .mp-pill-warn { background: rgba(230,170,80,.16); color: #e8b45a; }
 html[data-theme="dark"] .mp-pill-rej, html[data-theme="dark"] .mp-reject-head { background: transparent; color: #f0685c; }
 html[data-theme="dark"] .mp-pill-rej { background: rgba(240,104,92,.16); }

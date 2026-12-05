@@ -106,7 +106,7 @@ card.style.zIndex=String(10-d);
 card.style.pointerEvents=d>=RSCALE.length-1?"none":"";
 card.setAttribute("aria-hidden",d===0?"false":"true");
 var f=card.querySelector("[data-reel]");
-f.style.boxShadow=d===0?"0 0 0 5px #fff, 0 30px 60px -30px rgba(6,58,24,0.55)":"none";
+f.style.boxShadow=d===0?"0 0 0 5px #fff, 0 30px 60px -30px rgba(9,78,38,0.55)":"none";
 f.querySelector("[data-reel-veil]").style.opacity=String(RVEIL[d]);
 f.querySelector("[data-reel-icon]").style.opacity=d===0?"1":"0";
 f.querySelector("[data-reel-play]").tabIndex=d===0?0:-1;

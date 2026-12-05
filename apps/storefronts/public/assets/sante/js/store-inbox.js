@@ -1757,10 +1757,18 @@
   /* z8uq9mq8a4 (reopened): the card is sized from where it really starts on the page (the rank card and the Partnership strip above it vary), so its bottom, with the
      reply box in it, is inside the visible screen with the page at the top and no scrolling. --ib-top is the card's distance from the top of the page; the stylesheet turns it into the height.
      It is measured at the top of the page (scroll position added back) and again on resize, rotation and on every thread draw, including the background refresh. */
+  /* On a phone the card is not sized from its place on the page (it sits far down, under the rank card and the side menu): it fills the screen between the top header and the bottom bar. */
+  function isPhone() { return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 899px)").matches; }
+  function headBottom() {
+    var hd = document.querySelector ? document.querySelector(".pdn") : null;
+    var b = hd && hd.getBoundingClientRect ? Math.round(hd.getBoundingClientRect().bottom) : 0;
+    return b > 0 && b < 160 ? b : 56;
+  }
   var fitBound = false;
   function fitRoot() {
     var root = byId("ib-root"); if (!root || !root.getBoundingClientRect || !root.style) return;
     var top = Math.round(root.getBoundingClientRect().top + (window.pageYOffset || 0));
+    var hd = headBottom(); if (root.getAttribute("data-ib-head") !== String(hd)) { root.setAttribute("data-ib-head", String(hd)); root.style.setProperty("--ib-head", hd + "px"); }
     if (top >= 0 && root.getAttribute("data-ib-top") !== String(top)) { root.setAttribute("data-ib-top", String(top)); root.style.setProperty("--ib-top", top + "px"); }
     if (!fitBound && window.addEventListener) {
       fitBound = true;
@@ -1775,9 +1783,11 @@
   function revealComposer() {
     var run = function () {
       var root = byId("ib-root"); if (!root || !root.getBoundingClientRect || typeof window.scrollBy !== "function") return;
+      var r = root.getBoundingClientRect();
+      if (isPhone()) { var dy = r.top - headBottom() - 4; if (Math.abs(dy) > 1) window.scrollBy(0, dy); return; }
       var bar = document.querySelector ? document.querySelector(".mbn") : null, vv = window.visualViewport;
       var viewH = (vv && vv.height) || window.innerHeight || 0, barH = bar && bar.getBoundingClientRect ? bar.getBoundingClientRect().height : 0;
-      var room = viewH - barH - 8, r = root.getBoundingClientRect();
+      var room = viewH - barH - 8;
       if (viewH && r.bottom > room) window.scrollBy(0, Math.min(r.bottom - room, Math.max(0, r.top)));
     };
     if (typeof window.requestAnimationFrame === "function") window.requestAnimationFrame(run); else run();

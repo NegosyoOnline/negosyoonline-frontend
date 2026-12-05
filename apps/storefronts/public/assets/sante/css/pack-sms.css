@@ -652,7 +652,7 @@ html:not([data-theme="light"]) .sms-app .ib-ftip.is-below::after { border-bottom
 /* DASH-MOBILE-INTUITIVE (Coach Ed, 2026-12-01): on a phone every tap target is 44 px or more, and the reply box and the Send button stay reachable above the bottom bar.
    These rules are this storefront's own and win over the ported dash sizes above (same specificity, later in the file). */
 @media (max-width: 899px) {
-  .sms-app.ib-fixed #ib-root { height: max(380px, calc(100dvh - max(var(--ib-top, 56px), 56px) - var(--mbn-h, 68px) - env(safe-area-inset-bottom, 0px) - 16px)); } /* the 56 px top bar and the bottom bar stay clear */
+  .sms-app.ib-fixed #ib-root { height: max(380px, calc(100dvh - var(--ib-head, 56px) - 4px - var(--mbn-h, 68px) - env(safe-area-inset-bottom, 0px) - 12px)); scroll-margin-top: calc(var(--ib-head, 56px) + 4px); } /* the 56 px top bar and the bottom bar stay clear */
   .sms-app.ib-fixed #ib-wrap > .ib-split, .sms-app.ib-fixed #ib-wrap > .ib-pane { min-height: 260px; }
   html:has(.sms-app) { scroll-padding-bottom: 96px; }
   #view-inbox .ib-reply { scroll-margin-bottom: 96px; }

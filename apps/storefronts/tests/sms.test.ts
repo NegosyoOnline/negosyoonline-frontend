@@ -299,11 +299,13 @@ test("the Inbox card is sized from its real top so the composer is on screen wit
     assert.match(js, /function fixedSync\(\) \{[^}]*fitRoot\(\); \}/, name + ": fitted when the tab opens");
     assert.match(js, /addEventListener\("resize", again\)/, name);
     assert.match(js, /function revealComposer\(\)/, name);
+    assert.match(js, /if \(isPhone\(\)\) \{ var dy = r\.top - headBottom\(\) - 4;/, name + ": on a phone the card top is put just under the header");
+    assert.match(js, /setProperty\("--ib-head"/, name);
   }
   assert.match(css, /\.sms-app\.ib-fixed #ib-root \{[^}]*height: max\(480px, calc\(100dvh - var\(--ib-top, 0px\) - 12px\)\)/, "desktop: the screen less where the card starts");
-  assert.match(css, /\.sms-app\.ib-fixed #ib-root \{[^}]*height: max\(380px, calc\(100dvh - max\(var\(--ib-top, 56px\), 56px\) - var\(--mbn-h, 68px\)[^}]*env\(safe-area-inset-bottom/, "phone: above the bottom bar");
+  assert.match(css, /\.sms-app\.ib-fixed #ib-root \{[^}]*height: max\(380px, calc\(100dvh - var\(--ib-head, 56px\) - 4px - var\(--mbn-h, 68px\)[^}]*env\(safe-area-inset-bottom/, "phone: between the header and the bottom bar, not from the card top");
   assert.match(storeCss, /#ib-root \{ height: max\(480px, calc\(100dvh - var\(--ib-top, 200px\) - 12px\)\); \}/, "store inbox, desktop");
-  assert.match(storeCss, /max-width: 899px[^\n]*height: max\(380px, calc\(100dvh - max\(var\(--ib-top, 160px\), 56px\) - var\(--mbn-h, 68px\)/, "store inbox, phone");
+  assert.match(storeCss, /max-width: 899px[^\n]*height: max\(380px, calc\(100dvh - var\(--ib-head, 56px\) - 4px - var\(--mbn-h, 68px\)/, "store inbox, phone");
   assert.doesNotMatch(css + storeCss, /#ib-root \{[^}]*height: clamp\(/, "no fixed offset or cap");
   assert.match(css, /#view-inbox \.ib-reply \{ flex: none; position: sticky; bottom: 0; background: var\(--card\);/, "the reply box is sticky at the bottom of the pane, with a solid background");
   assert.match(css, /#view-inbox \.ib-reply \{ flex: none;/, "the reply box keeps its height; the messages give way");

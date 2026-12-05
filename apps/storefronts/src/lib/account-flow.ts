@@ -3,7 +3,7 @@
    store home; a rejected order locks the dashboard to Home; a 404 is the neutral page.
    Contact & Security (z8uq9mpqx9) is three in-page modals: the browser posts each step to contactPost, which answers JSON. */
 import { MEMBER, clearCookie } from "./cookies.ts";
-import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
+import { startGate, type Dash } from "./dashboard-flow.ts";
 import { fetchPack } from "./django.ts";
 import { htmlResponse } from "./html.ts";
 import { membershipType } from "./django.ts";
@@ -35,9 +35,10 @@ type Gate = { name: string } | { response: Response };
 
 /** The signed-in member of an Account page, or the answer that ends the request (sign-in, lock, neutral). */
 async function gate(d: Dash): Promise<Gate> {
-  const s = await session(d);
+  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const s = await gate0.session;
   if ("response" in s) return { response: s.response };
-  const locked = await lockedHome(d);
+  const locked = await gate0.lock;
   if (locked) return { response: locked };
   return { name: s.member.full_name };
 }
@@ -54,9 +55,9 @@ function ended(d: Dash, r: { state: "unavailable" } | { state: "failed" } | Pack
 export async function accountPage(d: Dash, over: AccountOver = {}, status = 200): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
-  const a = await memberAccount(args(d), d.calls);
+  /* The member's account and the terms version (the pack read) are independent reads: asked together; the pack answer is unused when the account read ends the request. */
+  const [a, agreement] = await Promise.all([memberAccount(args(d), d.calls), fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log)]);
   if (a.state !== "ok") return ended(d, a) ?? tryAgain();
-  const agreement = await fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log);
   const saved = over.saved ?? new URL(d.call.request.url).searchParams.get("saved") ?? "";
   const full: AccountOver = { ...over, saved: Object.hasOwn(SAVED_NOTICES, saved) && !over.open && !over.error ? saved : "" };
   const id = agreement?.agreement?.id;

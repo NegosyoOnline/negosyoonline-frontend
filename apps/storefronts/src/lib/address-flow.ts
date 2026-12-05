@@ -5,7 +5,7 @@
    The page's address is read from the member's own address route (POST member/address/read/): the saved address and whether a recovery
    hold locks it. It needs no catalog and no member price. The save is the checkout editor's call. */
 import { MEMBER, clearCookie } from "./cookies.ts";
-import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
+import { startGate, type Dash } from "./dashboard-flow.ts";
 import { htmlResponse } from "./html.ts";
 import { redirect } from "./member.ts";
 import { readHomeAddress, saveHomeAddress, withZip, type Address } from "./shop-api.ts";
@@ -38,9 +38,10 @@ async function savedAddress(d: Dash): Promise<{ address: Address | null; locked:
 type Gate = { name: string } | { response: Response };
 
 async function gate(d: Dash): Promise<Gate> {
-  const s = await session(d);
+  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const s = await gate0.session;
   if ("response" in s) return { response: s.response };
-  const locked = await lockedHome(d);
+  const locked = await gate0.lock;
   if (locked) return { response: locked };
   return { name: s.member.full_name };
 }

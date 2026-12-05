@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { mobileAppsFor } from "./env.ts";
 import type { AppLinkInput } from "../views/sante/app-links.ts";
 import { MEMBER, ORDER, ORDER_MAX_AGE, clearCookie, cookieName, isSecure, readCookieShaped, setCookie } from "./cookies.ts";
-import type { Member, Site } from "./django.ts";
+import type { Member, Pack, Site } from "./django.ts";
 import { fetchPack, memberMe } from "./django.ts";
 import { html, htmlResponse } from "./html.ts";
 import { callFor, redirect, type Call } from "./member.ts";
@@ -37,7 +37,15 @@ const SESSION_ENDED = "Your sign-in has ended. Please sign in again to ship at t
 const ADDRESS_FIELD_KEYS = new Set(["receiver_name", "receiver_mobile", "contact_email", "line", "barangay", "city", "province", "zip", "landmark", "delivery_address", "ship_mode"]);
 const PAY_FIELD_KEYS = new Set(["account_id", "reference_number", "amount_sent", "proof"]);
 
-export type Shop = { request: Request; site: Site; host: string; visitor_ip: string; member_token: string; calls: Calls; now?: Date; appUrl?: AppLinkInput };
+export type Shop = {
+  request: Request; site: Site; host: string; visitor_ip: string; member_token: string; calls: Calls; now?: Date; appUrl?: AppLinkInput;
+  /** The catalog / pack read the route started beside the site read (src/lib/shop-route.ts); absent when the page reads it itself. Neither rejects. */
+  catalog?: Promise<CatalogProduct[] | null>;
+  pack?: Promise<Pack | null>;
+};
+
+/** The catalog: the read the route already started, else one now. */
+const catalogOf = (s: Shop): Promise<CatalogProduct[] | null> => s.catalog ?? fetchCatalog(s.host, s.calls);
 
 export function shopOf(request: Request, site: Site, call: Call = callFor(request)): Shop {
   return { request, site, host: call.host, visitor_ip: call.visitor_ip, member_token: call.member_token, calls: { env: call.env }, appUrl: mobileAppsFor(request) };
@@ -107,9 +115,10 @@ export async function homeDrawer(request: Request, site: Site): Promise<HomeMode
   const s = shopOf(request, site);
   const lines = readCart(request);
   if (lines.length === 0) return drawerOf([], null, new Map());
-  const b = await basketOf(s, lines, null);
+  /* The catalog read does not depend on the quote (it is only used when the quote came back), so both start together. */
+  const [b, catalog] = await Promise.all([basketOf(s, lines, null), fetchCatalog(s.host, s.calls)]);
   if (b.app) return appDrawer(s.appUrl ?? "");
-  const products = b.quote ? await fetchCatalog(s.host, s.calls) : null;
+  const products = b.quote ? catalog : null;
   return drawerOf(lines, b.quote, imagesOf(products));
 }
 
@@ -122,7 +131,7 @@ function page(s: Shop, b: Basket, products: CatalogProduct[] | null, args: Param
 /* ---- products ------------------------------------------------------------------------------------------------------ */
 
 export async function productsGet(s: Shop): Promise<Response> {
-  const products = await fetchCatalog(s.host, s.calls);
+  const products = await catalogOf(s);
   if (!products) return neutralNotFound();
   const asked = new URL(s.request.url).searchParams.get("category") ?? "";
   const category = CATEGORIES.some((c) => c.value === asked) ? asked : "";
@@ -136,18 +145,18 @@ export async function productGet(s: Shop, code: string): Promise<Response> {
   /* The pack read runs beside the catalog; "Members save up to N%" links to the pack landing page only while the pack is on
      for this host. fetchPack never throws and answers null when it is off or failed, so the page never breaks on it. */
   const [products, pack] = await Promise.all([
-    fetchCatalog(s.host, s.calls),
-    fetchPack(s.host, s.calls.env, s.calls.fetchImpl, s.calls.log).catch(() => null),
+    catalogOf(s),
+    s.pack ?? fetchPack(s.host, s.calls.env, s.calls.fetchImpl, s.calls.log).catch(() => null),
   ]);
   if (!products) return neutralNotFound();
   const product = products.find((p) => p.code === code);
   if (!product) return neutralNotFound();
-  const b = await basketOf(s, readCart(s.request), product);
-  const others = products.filter((p) => p.id !== product.id);
-  const related = [...others.filter((p) => p.category === product.category), ...others.filter((p) => p.category !== product.category)].slice(0, 4);
   const asked = Number(new URL(s.request.url).searchParams.get("reviews") ?? "1");
   const pages = Number.isInteger(asked) ? Math.min(MAX_REVIEW_PAGES, Math.max(1, asked)) : 1;
-  const reviews = await reviewsOf(s, product.id, pages);
+  /* The basket's quote and the reviews need only the product: asked together. */
+  const [b, reviews] = await Promise.all([basketOf(s, readCart(s.request), product), reviewsOf(s, product.id, pages)]);
+  const others = products.filter((p) => p.id !== product.id);
+  const related = [...others.filter((p) => p.category === product.category), ...others.filter((p) => p.category !== product.category)].slice(0, 4);
   return page(s, b, products, {
     title: product.name, css: [REVIEWS_CSS], chat: true,
     content: productContent({ product, related, members: b.members, packOn: pack !== null, app: appOf(s, b), reviews: reviews?.page ?? null, moreHref: `/products/${encodeURIComponent(product.code)}/?reviews=${(reviews?.loaded ?? 1) + 1}#reviews` }),
@@ -176,7 +185,7 @@ async function reviewsOf(s: Shop, productId: string, pages: number): Promise<{ p
 /* ---- the cart ------------------------------------------------------------------------------------------------------ */
 
 async function cartPage(s: Shop, lines: CartLine[], error = "", write = false): Promise<Response> {
-  const products = await fetchCatalog(s.host, s.calls);
+  const products = await catalogOf(s);
   if (!products) return neutralNotFound();
   const b = await basketOf(s, lines, products[0] ?? null);
   if (b.off) return neutralNotFound();
@@ -263,7 +272,7 @@ type Prepared = { response: Response } | { lines: CartLine[]; quote: Quote; prod
 async function prepared(s: Shop): Promise<Prepared> {
   const lines = readCart(s.request);
   if (lines.length === 0) return { response: redirect("/cart/") };
-  const products = await fetchCatalog(s.host, s.calls);
+  const products = await catalogOf(s);
   if (!products) return { response: neutralNotFound() };
   const r = await price(s, lines);
   if (r.off) return { response: neutralNotFound() };
@@ -306,18 +315,19 @@ function checkoutPage(s: Shop, p: { lines: CartLine[]; quote: Quote; products: C
 /** The shipping-address step: for a member with benefits the two ship-mode cards come first, each with its own quote. */
 async function addressStep(s: Shop, p: Extract<Prepared, { lines: CartLine[] }>, over: Partial<CheckoutModel> = {}): Promise<Response> {
   const benefits = p.quote.member_price;
-  const member = await memberInfo(s);
+  /* The member's name and the two ship-mode quotes are independent reads: asked together (the home quote starts first). */
+  const [member, homeRead, differentRead] = await Promise.all([
+    memberInfo(s),
+    benefits ? price(s, p.lines, { ship_mode: "home" }) : null,
+    benefits ? price(s, p.lines, { ship_mode: "different", address: null }) : null,
+  ]);
   let posted = over.posted ?? {};
   if (!benefits && member && Object.keys(posted).length === 0) {
     const n = splitName(member.full_name);
     posted = { first_name: n.first, last_name: n.last, mobile: localDigits(member.mobile), email: member.email };
   }
-  let home: Quote | null = null;
-  let different: Quote | null = null;
-  if (benefits) {
-    home = (await price(s, p.lines, { ship_mode: "home" })).quote;
-    different = (await price(s, p.lines, { ship_mode: "different", address: null })).quote;
-  }
+  const home: Quote | null = homeRead?.quote ?? null;
+  const different: Quote | null = differentRead?.quote ?? null;
   const m = blank({
     step: "address", benefits, member: member ? { name: member.full_name, mobile: member.mobile } : null, mode: "guest",
     quote: benefits ? home ?? p.quote : p.quote, quotes: { home, different }, posted, ...over,
@@ -391,8 +401,7 @@ async function paymentStep(
   const r = await price(s, p.lines, { ship_mode: mode === "guest" ? "" : mode, address });
   if (r.off) return neutralNotFound();
   if (!r.quote || !r.quote.ok) return redirect("/cart/");
-  const accounts = await fetchShopAccounts(s.host, s.calls);
-  const member = await memberInfo(s);
+  const [accounts, member] = await Promise.all([fetchShopAccounts(s.host, s.calls), memberInfo(s)]);
   const posted: Record<string, string> = {};
   for (const k of [...ADDRESS_FIELDS, "account_id", "reference_number", "amount_sent"]) if (text[k] !== undefined) posted[k] = text[k];
   const m = blank({

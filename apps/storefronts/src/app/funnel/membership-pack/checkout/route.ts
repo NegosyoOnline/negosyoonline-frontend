@@ -3,23 +3,23 @@
    from another site, or from nowhere, is refused before anything is read. */
 import { CHECKOUT, readMemberCookie } from "../../../../lib/cookies.ts";
 import { checkoutGet, checkoutPost, readPost, type Flow } from "../../../../lib/checkout-flow.ts";
-import { fetchPack, salePackage } from "../../../../lib/django.ts";
+import { salePackage } from "../../../../lib/django.ts";
 import { storefrontEnv } from "../../../../lib/env.ts";
 import { forbidden, postIsSameOrigin } from "../../../../lib/member.ts";
 import { afterResponse, metaPage } from "../../../../lib/meta.ts";
-import { requestHost, siteFor } from "../../../../lib/site.ts";
+import { requestHost } from "../../../../lib/site.ts";
+import { siteAndPack } from "../../../../lib/site-pack.ts";
 import { visitorIp } from "../../../../lib/visitor.ts";
 import { neutralNotFound } from "../../../../views/neutral.ts";
 
 export const dynamic = "force-dynamic";
 
 async function flowFor(request: Request): Promise<Flow | null> {
-  const site = await siteFor(request);
-  if (!site) return null;
+  const served = await siteAndPack(request); // the site and the pack are asked together
+  if (!served) return null;
+  const { site, pack } = served;
   const env = storefrontEnv();
   const host = requestHost(request);
-  const pack = await fetchPack(host, env);
-  if (!pack) return null;
   return {
     site, pack, host, request, visitor_ip: visitorIp(request.headers), calls: { env },
     token: readMemberCookie(request, CHECKOUT),

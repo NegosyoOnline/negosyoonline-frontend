@@ -2,21 +2,20 @@
    whose pack is switched off, gets the neutral 404. A post from another site, or from nowhere, is refused before anything
    is read. */
 import { CHECKOUT, readMemberCookie } from "./cookies.ts";
-import { fetchPack } from "./django.ts";
 import { storefrontEnv } from "./env.ts";
 import { forbidden, postIsSameOrigin } from "./member.ts";
 import type { ObFlow } from "./onboarding-flow.ts";
-import { requestHost, siteFor } from "./site.ts";
+import { requestHost } from "./site.ts";
+import { siteAndPack } from "./site-pack.ts";
 import { visitorIp } from "./visitor.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 
 export async function obFlowFor(request: Request): Promise<ObFlow | null> {
-  const site = await siteFor(request);
-  if (!site) return null;
+  const served = await siteAndPack(request); // the site and the pack are asked together
+  if (!served) return null;
+  const { site, pack } = served;
   const env = storefrontEnv();
   const host = requestHost(request);
-  const pack = await fetchPack(host, env);
-  if (!pack) return null;
   return { site, pack, host, request, visitor_ip: visitorIp(request.headers), calls: { env }, token: readMemberCookie(request, CHECKOUT) };
 }
 

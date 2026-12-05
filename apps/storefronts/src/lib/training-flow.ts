@@ -4,7 +4,7 @@
    "try again". A locked lesson (409) is a plain message, never the lesson. */
 import { htmlResponse } from "./html.ts";
 import { memberCourse, memberCourses, memberLesson, memberLessonWatch, memberLive } from "./training-api.ts";
-import { lockedHome, session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
+import { startGate, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import type { PackResult } from "./pack-api.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { redirect } from "./member.ts";
@@ -24,9 +24,10 @@ const args = (d: Dash) => ({ host: d.call.host, token: d.call.member_token });
 
 /** The page for a signed-in member, or the answer that ends the request. */
 async function gate(d: Dash): Promise<{ name: string; member: Parameters<typeof partnershipFrameData>[1] } | { response: Response }> {
-  const s = await session(d);
+  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const s = await gate0.session;
   if ("response" in s) return s;
-  const locked = await lockedHome(d);
+  const locked = await gate0.lock;
   return locked ? { response: locked } : { name: s.member.full_name, member: s.member };
 }
 

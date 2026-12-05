@@ -3,7 +3,7 @@
    a dead session clears the cookie and goes to the store home; a rejected order goes to My Purchases; a 404 (a draft, another site's,
    a missing slug, or a topic whose relation is not published) is the neutral page; a 403 on a Distributor's Corner module is the
    "not available for your account" page (status 403); a read that fails shows "try again". Product pages keep Products active in the menu. */
-import { lockedHome, session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
+import { startGate, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import { htmlResponse, type Markup } from "./html.ts";
 import type { PackResult } from "./pack-api.ts";
 import { DISTRIBUTOR_MODULES, distributorModule, picFile, productDetail, productResearch, productTopic, type DistributorModule, type ResearchQuery } from "./pic-detail-api.ts";
@@ -15,9 +15,10 @@ import { fileNoticeContent, moduleContent, noAccessContent, researchContent, top
 const args = (d: Dash) => ({ host: d.call.host, token: d.call.member_token });
 
 async function gate(d: Dash): Promise<{ name: string } | { response: Response }> {
-  const s = await session(d);
+  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const s = await gate0.session;
   if ("response" in s) return s;
-  const locked = await lockedHome(d);
+  const locked = await gate0.lock;
   return locked ? { response: locked } : { name: s.member.full_name };
 }
 

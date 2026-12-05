@@ -104,7 +104,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-prospects.css": "72c30896", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
   "js/store-prospects.js": "3313d729", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
   "js/store-prospects-boot.js": "30426bdc", // this storefront's own file: starts the Prospect List (ClickUp z8uq9mpu7g)
-  "js/member-sales.js": "3d9adbed", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
+  "js/member-sales.js": "ef02175e", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
   "js/owner-dash.js": "cbce72a1", // this storefront's own file: the NOOwner shim the owner screens call (ClickUp z8uq9mpr5g, S0 of the sales menus)
   "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload
   // Member Home v3 corrections 1 (ClickUp z8uq9mgmjg): Coach Ed's four category photos (800px) and the brown parcel (400px, with alpha)

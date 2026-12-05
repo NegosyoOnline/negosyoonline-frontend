@@ -1,7 +1,7 @@
 /* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's Orders, the sales they closed, read only. The list and the detail come from the backend's
    POST member/sales/ and member/sales/{id}/ (apps/members/api_member_sales.py) through this storefront's proxy /dashboard/sales/api/ (window.NOOwner, owner-dash.js, reads
    the address from data-owner-api). Same table look and the same status cards as the owner's Orders; there is not one control that changes anything: no Approve, Reject, ship,
-   register or help. Show details has the order and the member's details the backend sends, nothing more. Every word from an answer reaches the page through textContent only. Plain ES5. */
+   register or help. Show details has the order, the member's details and the full delivery address the backend sends (all unmasked, ORDERS-DIST-FULL-DETAILS), nothing more. Every word from an answer reaches the page through textContent only. Plain ES5. */
 (function () {
   var D = window.NOOwner;
   var STAGES3 = [["review", "Under review", "t-review", "Payment being checked"], ["needs_attention", "Needs attention", "t-attn", "Registration pending"], ["verified", "Verified", "t-done", "Payment approved"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
@@ -89,13 +89,21 @@
     for (var i = 0; i < 3; i++) { var r = h("div", "po-skel-row"); for (var j = 0; j < 4; j++) r.appendChild(h("i")); s.appendChild(r); }
     return s;
   }
+  /* ORDERS-DIST-FULL-DETAILS: the delivery card as the owner's order details show it (store-pack-orders.js deliveryCard): receiver, mobile, the whole address line, landmark. */
+  function deliveryCard(d) {
+    var a = d.address && typeof d.address === "object" ? d.address : {}, c = card("Delivery");
+    if (!a.receiver_name && !a.line) return add(c, h("p", "po-sub", "The buyer hasn't given a delivery address yet."));
+    var line = [a.line, a.barangay, a.city, a.province, a.zip].filter(function (v) { return typeof v === "string" && v.trim(); }).join(", "), rows = [["Receiver name", a.receiver_name || ""], ["Receiver mobile", a.receiver_mobile || ""], ["Address", line]];
+    if (a.landmark) rows.push(["Landmark", a.landmark]);
+    return add(c, facts(rows));
+  }
   function detail(o) {
     var d = S.details[o.id], g = h("div", "mc-grid"), left = h("div", "mc-col"), right = h("div", "mc-col");
     if (!d) return skel();
     if (d.error) { var e = h("div", "po-err"); e.setAttribute("role", "alert"); return add(e, h("h2", "", "We could not load this order"), h("p", "", "Try again."), btn("Try again", "no-btn-ghost", function () { toggle(o.id); toggle(o.id); })); }
     var m = d.member || {};
     add(left, add(card("Order"), facts([["Order #", d.number], ["Placed", placed(d.placed_at)], ["Membership package", pkgText(d)], ["Total", peso(d.total)], ["Status", chip(d) ? chip(d).textContent : ""]])));
-    add(right, add(card("Member"), facts([["Name", m.name], ["Username", m.username], ["Mobile", m.mobile], ["Email", m.email], ["City", m.city], ["Province", m.province]])));
+    add(right, add(card("Member"), facts([["Name", m.name], ["Username", m.username], ["Mobile", m.mobile], ["Email", m.email]])), deliveryCard(d));
     return add(g, left, right);
   }
   function row(o) {

@@ -118,7 +118,7 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
       ans = { status: 200, body: { rows, counts: o.counts ?? {}, shipping_enabled: o.shipping === true, page: Number(u.searchParams.get("page") ?? 1), has_more: o.more === true } };
     } else if (/^\/dashboard\/sales\/api\/sales\/[^/]+\/$/.test(u.pathname)) {
       const id = u.pathname.split("/")[5], r = o.rows.find((x) => x.id === id);
-      if (r) ans = { status: 200, body: { ...r, member: { name: "Joy Dela Cruz", username: "joyd", mobile: "+639171112222", email: "joy@example.test", city: "Pasig", province: "Metro Manila" } } };
+      if (r) ans = { status: 200, body: { ...r, member: { name: "Joy Dela Cruz", username: "joyd", mobile: "+639171112222", email: "joy@example.test", city: "Pasig", province: "Metro Manila" }, address: { line: "12 Kalayaan St", barangay: "Brgy Kapitolyo", city: "Pasig", province: "Metro Manila", zip: "1603", landmark: "Blue gate", receiver_name: "Rey Receiver", receiver_mobile: "09171234567" } } };
     }
     return Promise.resolve({ ok: ans.status === 200, status: ans.status, json: () => Promise.resolve(ans.body) });
   };
@@ -173,7 +173,8 @@ test("Show details shows only the member's details the backend returns, and noth
   t.cell(row, "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
   const all = wrapOf();
   const text = all.all((n) => n.classList.contains("mc-detail"))[0].textContent;
-  for (const v of ["Joy Dela Cruz", "joyd", "+639171112222", "joy@example.test", "Pasig", "Metro Manila"]) assert.ok(text.includes(v), v);
+  for (const v of ["Joy Dela Cruz", "joyd", "+639171112222", "joy@example.test", "Rey Receiver", "09171234567", "12 Kalayaan St, Brgy Kapitolyo, Pasig, Metro Manila, 1603", "Blue gate"]) assert.ok(text.includes(v), v);
+  assert.ok(!/[*•]/.test(text), "nothing masked");
   assert.doesNotMatch(all.textContent, /Approve|Reject|Book to courier|Register|Help this member|Start registration|Mark delivered|Add shipment/);
   assert.deepEqual(buttons(all), ["Hide details"]);
   assert.ok(t.calls.every((c) => c.startsWith("GET ")), "only reads");

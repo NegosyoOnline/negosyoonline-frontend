@@ -6,7 +6,7 @@
    - asset links point at /assets/sante/ (src/lib/assets.ts);
    - no CSRF token field: every POST is checked by its Origin / Sec-Fetch-Site instead (src/lib/cookies.ts);
    - the shell's menu script is the external js/pack-nav-toggle.js, not an inline script (the policy allows none);
-   - the Basket icon links to /products/ and opens no drawer until the checkout slice (PK6);
+   - the signed-out menu's Shop link opens Santé's partner shop in a new tab and there is no basket icon (ROPD FE-1, ClickUp z8uq9mq892);
    - the menu holds only the sections that exist (SECTIONS below): My Orders and Commission come with their pages;
    - the home is the hero without its four tiles, the payment and registration panels, Order Monitoring and
      "View all orders": those come with the dashboard slice (PK11);
@@ -19,6 +19,7 @@ import { formatMobile } from "./model.ts";
 import { MEMBER_BASE_CSS } from "./member-base-css.ts";
 import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
 import { footerBottom } from "./footer-business.ts";
+import { partnerShopUrl } from "./partner-shop.ts";
 
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
 export const CLAIM_PATH = "/dashboard/claim/";
@@ -99,6 +100,8 @@ export type Chrome = {
   store_name: string;
   accent_color: string;
   free_shipping_banner: boolean;
+  /** The Shop link of the signed-out menu (partner-shop.ts). */
+  shop_url: string;
   year: number;
   policy_links: { label: string; path: string }[];
   /* The footer's "Cookie settings" link: only on a site with a Meta Pixel (src/lib/meta.ts). */
@@ -114,6 +117,7 @@ export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member,
     store_name: site.display_name,
     accent_color: /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "",
     free_shipping_banner: site.free_shipping_banner,
+    shop_url: partnerShopUrl(site.owner_username),
     year,
     policy_links: site.policy_links.filter((link) => /^\/[^/\\]/.test(link.path)),
     cookie_settings: hasPixel(site),
@@ -309,12 +313,9 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
       <li><a href="/#about">About</a></li>
       <li><a href="/#faq">FAQ</a></li>
       <li><a href="/#contact">Contact</a></li>
-      <li><a href="/products/">Shop</a></li>
+      <li><a href="${v.shop_url}" target="_blank" rel="noopener noreferrer">Shop</a></li>
     </ul>
     <div class="pdn-actions">
-      <a href="/cart/" class="pdn-cart" aria-label="Basket">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="22" height="22" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-      </a>
       <a href="/dashboard/sign-in/" class="pdn-login">Login</a>
       <button type="button" class="pdn-toggle" aria-label="Menu" aria-controls="pdnLinks" aria-expanded="false" id="pdnToggle"><span></span><span></span><span></span></button>
     </div>
@@ -360,9 +361,10 @@ export function memberDocument(
 <link rel="stylesheet" href="${asset("css/pack-focus.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-bar.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-home.css")}">
+${signedIn ? html`<link rel="stylesheet" href="${asset("css/sante-toast.css")}">` : ""}
 ${(args.styles ?? []).map((s) => html`<link rel="stylesheet" href="${asset(s)}">`)}
 ${signedIn ? chatWidgetCss() : ""}
-${signedIn ? html`<script src="${asset("js/pack-member-bar.js")}"></script>` : ""}
+${signedIn ? html`<script src="${asset("js/pack-member-bar.js")}"></script><script src="${asset("js/sante-toast.js")}"></script>` : ""}
 </head>
 <body${signedIn ? html` class="mem"` : ""}>
 <div class="e4${signedIn ? " e4-bn" : ""}${signedIn && args.current === "home" ? " e4-home" : ""}"${v.accent_color ? html` style="--accent:${v.accent_color}"` : ""}>
@@ -387,6 +389,8 @@ export type SignInModel = {
   message: string;
   /* The typed address with all but its first letter hidden, when the visitor typed an email: it rides in a hidden field so every code-step page can say where the code went. */
   sent_to: string;
+  /* How the code went to a typed mobile: "email" once the visitor took the email fallback, else "" (text). Rides in a hidden field, allow-listed. */
+  sent_via: "" | "email";
   offer_email: boolean;
   error_code: string;
   error_message: string;
@@ -399,23 +403,27 @@ export type SignInModel = {
 };
 
 export function signInModel(over: Partial<SignInModel> = {}): SignInModel {
-  return { step: "contact", next: "", message: "", sent_to: "", offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, claim_link: false, ...over };
+  return { step: "contact", next: "", message: "", sent_to: "", sent_via: "", offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, claim_link: false, ...over };
 }
 
 const nextField = (next: string) => (next ? html`<input type="hidden" name="next" value="${next}">` : "");
-const sentField = (sent: string) => (sent ? html`<input type="hidden" name="sent_to" value="${sent}">` : "");
+const sentField = (m: SignInModel) => html`${m.sent_to ? html`<input type="hidden" name="sent_to" value="${m.sent_to}">` : ""}${m.sent_via === "email" ? html`<input type="hidden" name="sent_via" value="email">` : ""}`;
 
 /* Where the code went, said outright (Coach Ed, 2026-11-12; typed-mobile wording approved 2026-11-13). A typed email gets its masked address.
    A typed mobile gets three levels, never an address: the page does not confirm a member, because the server answers alike for everyone. */
 export const SENT_RULE_HEAD = "Check your phone";
 export const SENT_RULE_BODY = "Your code was sent by text to the number you typed.";
 export const SENT_RULE_FOOT = "No text? Wait a minute, or tap Send a new code.";
+/* The email fallback for a typed mobile (SIGNIN-EMAIL-COPY-BUG): names no address, so the page still does not reveal whether an email is on file. */
+export const SENT_EMAIL_HEAD = "Check your email";
+export const SENT_EMAIL_BODY = "Your code was sent to the email on file for this number.";
+export const SENT_EMAIL_FOOT = "No email? Check Spam, or tap Send a new code.";
 function whereSent(m: SignInModel): Markup {
   return m.sent_to
     ? html`<p class="sc-lead">We emailed a code to <strong>${m.sent_to}</strong></p>`
-    : html`<h2 class="sc-sent-head" style="margin:0 0 8px;font-size:28px;line-height:1.2;font-weight:800;text-align:center">${SENT_RULE_HEAD}</h2><p class="sc-lead" style="text-align:center">${SENT_RULE_BODY}</p>`;
+    : html`<h2 class="sc-sent-head" style="margin:0 0 8px;font-size:28px;line-height:1.2;font-weight:800;text-align:center">${m.sent_via === "email" ? SENT_EMAIL_HEAD : SENT_RULE_HEAD}</h2><p class="sc-lead" style="text-align:center">${m.sent_via === "email" ? SENT_EMAIL_BODY : SENT_RULE_BODY}</p>`;
 }
-const sentFoot = (m: SignInModel): Markup => (!m.sent_to && !m.error_message && !m.offer_email ? html`<p class="sc-sent-foot" style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#888;text-align:center">${SENT_RULE_FOOT}</p>` : html``);
+const sentFoot = (m: SignInModel): Markup => (!m.sent_to && !m.error_message && !m.offer_email ? html`<p class="sc-sent-foot" style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#888;text-align:center">${m.sent_via === "email" ? SENT_EMAIL_FOOT : SENT_RULE_FOOT}</p>` : html``);
 
 function signInBody(m: SignInModel): Markup {
   const noFieldErrors = !m.field_errors.contact && !m.field_errors.code;
@@ -438,13 +446,14 @@ ${nextField(m.next)}
 </form>` : expired ? html`
 <form method="post" class="stack">
 ${nextField(m.next)}
+${sentField(m)}
 <button class="btn" type="submit" name="action" value="resend">Send a new code</button>
 </form>` : html`
 ${!m.error_message ? whereSent(m) : ""}
 <form method="post" class="sc-otp" data-pp-otp data-pp-busy-msg="Verifying your code&hellip;" novalidate>
 ${nextField(m.next)}
 <input type="hidden" name="action" value="verify">
-${sentField(m.sent_to)}
+${sentField(m)}
 <input type="hidden" name="code" value="">
 <div class="otp-boxes">${[1, 2, 3, 4, 5, 6].map((i) => html`<input class="otp-box${m.field_errors.code ? " is-invalid" : ""}" id="si-code-${i}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="${i === 1 ? "one-time-code" : "off"}" aria-label="Digit ${i} of 6">`)}</div>
 ${m.field_errors.code ? html`<p class="pp-mb-error" role="alert">${m.field_errors.code}</p>` : ""}
@@ -454,7 +463,7 @@ ${!m.offer_email && !expired ? html`
 <div class="sc-alts"><p class="sc-alts-h">Didn&rsquo;t receive the OTP?</p><div class="sc-alts-row">
 <form method="post">
 ${nextField(m.next)}
-${sentField(m.sent_to)}
+${sentField(m)}
 <button class="btn ghost sc-alt" type="submit" name="action" value="resend"${m.email_in ? html` disabled data-pp-count="${m.email_in}"` : ""}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Send a new code<b data-pp-count-label>${m.email_in ? ` (${m.email_in}s)` : ""}</b></span></button>
 </form>
 </div></div>` : ""}

@@ -1,8 +1,8 @@
 /* Store-owner port (ClickUp z8uq9mpu7e, S2): the Legacy Distributor tab of Store Contacts, from apps/dash distributors.js through the owner shim (window.NOOwner).
-   Mounted by store-contacts.js as window.NOStoreDistributors; the calls go to /dashboard/store/api/members/distributors/... (the shim drops the site). The sample CSV is the
-   page's data-dist-sample address. Original header follows.
+   Mounted by js/pack-partnership.js as window.NOStoreDistributors, into the Legacy Distributor item of the Partnership menu (after Media Library; only for the account capabilities.legacy_distributor allows, ClickUp z8uq9mq99c); the calls go to /dashboard/store/api/members/distributors/... (the shim drops the site). The sample CSV is the
+   page's data-dist-sample address (any element carrying it). Original header follows.
 /* Legacy Distributor (ClickUp z8uq9mn1t8, parent z8uq9mn1qg; rank subtask z8uq9mn6nz). A legacy TWC list: people on it claim a login without buying the pack. It is NOT the official
-   distributor list. It is a module mounted into a panel of the Contacts page (the "Legacy Distributor" tab, /contacts/?tab=legacy); it has no page, route, view or sidebar link of its own.
+   distributor list. It is a module mounted into a panel of the Contacts page (the "Legacy Distributor" tab, /contacts/?tab=legacy; here its own menu item); it has no page, route, view or sidebar link of its own.
    window.NOStoreDistributors = { mount(panelEl, ctx), unmount(), available(ctx) }.
    ctx: { site, D } (D is window.NODash; both optional). The site comes from ctx.site when given; otherwise it is read the way the other dash pages do (GET /sites/ then D.siteFromQuery, i.e. ?site= or the first site).
    mount(panelEl, ctx) draws into panelEl and is safe to call again (it unmounts first). unmount() removes everything it drew and every listener and timer; safe to call at any time.
@@ -27,7 +27,7 @@
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
   function root() { return rootEl; }
   /* the page prints the sample file's own address (with its version) */
-  function sampleHref() { var r = document.getElementById("view-contacts"); return (r && r.getAttribute("data-dist-sample")) || ""; }
+  function sampleHref() { var r = document.querySelector("[data-dist-sample]"); return (r && r.getAttribute("data-dist-sample")) || ""; }
   function say(text) { var l = byId("ds-live"); if (l) l.textContent = text; }
   function msgOf(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
 
@@ -181,7 +181,7 @@
         if (mine !== token || res.status === 401 || !DLG) return;
         save.disabled = false; save.textContent = "Save rank";
         if (res.ok && res.data && typeof res.data === "object") { closeDialog(true); done(res.data); flash("Rank saved"); say("Rank saved"); return; }
-        if (res.status === 404) { closeDialog(false); flash("That distributor is no longer on your list"); if (S) read(); return; }
+        if (res.status === 404) { closeDialog(false); flash("That distributor is no longer on your list", "error"); if (S) read(); return; }
         var fm = res.data && res.data.fields && res.data.fields.rank;
         if (typeof fm === "string" && fm) { showErr(box, fm); say("Please check the rank"); } else general.textContent = msgOf(res, "We could not save the rank. Please try again.");
       });
@@ -191,12 +191,8 @@
   /* ---------- Add one / Upload a list: dialogs (a bottom sheet on phones) ---------- */
 
   var DLG = null;
-  function flash(text) {
-    var f = byId("ds-flash"); if (!f) return;
-    if (f.timer) { clearTimeout(f.timer); f.timer = null; }
-    f.textContent = text || ""; f.className = "ds-flash" + (text ? " is-on" : "");
-    if (text) f.timer = setTimeout(function () { f.timer = null; f.textContent = ""; f.className = "ds-flash"; }, 4000);
-  }
+  /* A confirmation is the shared Santé toast (js/sante-toast.js), a card at the top right. */
+  function flash(text, kind) { if (text && window.NOToast) window.NOToast(text, "", kind); }
   function lock(on) { var de = document.documentElement; if (de && de.classList) de.classList[on ? "add" : "remove"]("ds-lock"); }
   function closeDialog(refocus) {
     var d = DLG; if (!d) return;
@@ -432,8 +428,7 @@
     add(acts, addBtn, upBtn); add(head, txt, acts, tools);
     var chips = h("div", "ds-chips"); chips.setAttribute("id", "ds-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter distributors");
     var body = h("div", "ds-body"); body.setAttribute("id", "ds-body");
-    var flash = h("p", "ds-flash"); flash.setAttribute("id", "ds-flash"); flash.setAttribute("role", "status");
-    add(main, flash, chips, body); add(c, head, main);
+    add(main, chips, body); add(c, head, main);
     drawChips(); drawBody();
     return c;
   }

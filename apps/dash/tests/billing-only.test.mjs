@@ -46,7 +46,7 @@ function boot(pathname, { billingOnly }) {
   const nodes = {}, replaced = [], shown = [], reg = {};
   const node = (id) => (nodes[id] = nodes[id] || { id, hidden: false, textContent: "", style: {}, className: "", focus() {}, setAttribute() {}, removeAttribute() {}, appendChild() {}, addEventListener() {} });
   const el = (sel, extra = {}) => { const n = { hidden: false, textContent: "", className: "", style: {}, focus() {}, setAttribute() {}, removeAttribute() {}, addEventListener() {}, ...extra }; (reg[sel] = reg[sel] || []).push(n); return n; };
-  const OPS = ["side-overview", "side-orders", "side-products", "side-inbox", "side-training", "side-media", "side-edu", "side-settings"].map((id) => el("#side .side-nav > a:not([data-billing-only-nav])", { id }));
+  const OPS = ["side-overview", "side-orders", "side-products", "side-inbox", "side-training", "side-media", "side-settings"].map((id) => el("#side .side-nav > a:not([data-billing-only-nav])", { id }));
   const SEP = el("#side .side-nav > .side-sep-nav");
   const SIDE_BILLING = el("[data-billing-only-nav]", { id: "side-billing", hidden: true });
   const TAB_OPS = ["tab-overview", "tab-orders", "tab-products", "tab-more"].map((id) => el("#tabs > *:not([data-billing-only-nav])", { id }));

@@ -3,7 +3,7 @@
 import { html, type Markup } from "../../lib/html.ts";
 import type { Notice } from "../../lib/notices-api.ts";
 import { appButtons, hasAppLink, type AppLinkInput } from "./app-links.ts";
-import { safeImage } from "./shop-shell.ts";
+import { safeImage } from "./format.ts";
 
 const manila = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", year: "numeric", month: "short", day: "numeric" });
 

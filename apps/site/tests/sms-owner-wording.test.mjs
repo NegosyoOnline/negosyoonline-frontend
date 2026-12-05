@@ -8,7 +8,7 @@ const privacy = read("privacy.html"), terms = read("terms.html");
 const has = (text, s) => assert.ok(text.includes(s), `missing: ${s}`);
 
 test("Privacy carries November 26, 2026 and Terms November 26, 2026", () => {
-  has(privacy, "Effective Date: November 28, 2026<br>");
+  has(privacy, "Effective Date: December 6, 2026<br>");
   has(terms, "Effective Date: November 26, 2026<br>");
 });
 

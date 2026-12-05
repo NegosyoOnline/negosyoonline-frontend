@@ -124,3 +124,13 @@ test("the environment: staging by default, trailing slashes dropped, no secret b
       STOREFRONT_HOST_ALIASES: "a.test=b.test" }),
     { apiBase: "http://127.0.0.1:8032", secret, hostAliases: "a.test=b.test" });
 });
+
+test("owner_username is read when the API sends it, and is empty when it is missing, null or blank", async () => {
+  const read = async (extra: Record<string, unknown>) => (await fetchSite("a.test", env, fake(json(200, { ...SITE, ...extra })).fetchImpl, () => undefined))?.owner_username;
+  assert.equal(await read({ owner_username: " claimowner " }), "claimowner");
+  assert.equal(await read({ owner_username: "" }), "");
+  assert.equal(await read({ owner_username: null }), "");
+  const { owner_username: _omit, ...older } = SITE;
+  const f = fake(json(200, older));
+  assert.equal((await fetchSite("a.test", env, f.fetchImpl, f.log))?.owner_username, "");
+});

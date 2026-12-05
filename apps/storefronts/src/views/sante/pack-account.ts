@@ -9,11 +9,10 @@
    Payout Channels, KYC, the FB row and the password row. Profile, Address and photo are server-posted forms (no inline script). */
 import { html, safe, type Markup } from "../../lib/html.ts";
 import type { AccountInfo, ContactKind } from "../../lib/pack-api.ts";
-import { addressPicker, pickerData } from "./address-picker.ts";
+import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
 import { PANEL_CSS, TERMS_CSS } from "./pack-member.ts";
 import { AGREEMENT_PDF_PATH, termsDialog } from "./pack-terms.ts";
 import { initials } from "./member.ts";
-import { ZIP_PATH } from "./shop-checkout.ts";
 
 export const ACCOUNT_PATH = "/dashboard/account/";
 /** The retired step pages: they redirect here. */
@@ -380,7 +379,6 @@ ${a.membership_agreement.accepted ? html`<span class="badge ok">Accepted</span>`
 
 ${a.has_avatar ? html`<form method="post" action="${AVATAR_PATH}" id="ac-rm-form" hidden><input type="hidden" name="action" value="delete"></form>` : ""}
 ${profileModal(v)}${addressModal(v)}${contactModal("mobile", a)}${contactModal("email", a)}${contactModal("alt_email", a)}${photoModal(over)}
-<div class="ac-toasts" id="ac-toasts" role="status" aria-live="polite"></div>
 ${termsDialog(agreedVer)}
 </div>`;
 }

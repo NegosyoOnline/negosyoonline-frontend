@@ -181,7 +181,7 @@
   /* Share: this page's address (members only, so no public link); the phone's own share sheet where there is one */
   var share = page.querySelector("[data-pic-share]");
   var msg = page.querySelector("[data-pic-share-msg]");
-  function note(t) { if (msg) { msg.textContent = t; setTimeout(function () { msg.textContent = ""; }, 2500); } }
+  function note(t) { if (window.NOToast) { window.NOToast(t, "", /^Could not/.test(t) ? "error" : ""); return; } if (msg) { msg.textContent = t; setTimeout(function () { msg.textContent = ""; }, 2500); } }
   if (share) {
     share.addEventListener("click", function () {
       var u = new URL(window.location.href); u.search = ""; u.hash = "";

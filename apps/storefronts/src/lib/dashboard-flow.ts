@@ -19,8 +19,6 @@ import {
   type Calls, type MemberPack, type MobileCheck, type OrderCard, type PackRefusal, type RegistrationCard,
 } from "./pack-api.ts";
 import { memberNotices } from "./notices-api.ts";
-import { fetchCatalog } from "./shop-api.ts";
-import { ORDER_ID, readReviewForm, submitReview } from "./review-flow.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
 import { PURCHASES_PATH, USERNAME_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
 import { NO_PURCHASE_LINE, appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
@@ -99,9 +97,9 @@ export async function homePage(d: Dash): Promise<Response> {
      They are checked in the same order as before: the session, the pack, then the order update and the notices; an answer that ends the
      request makes the rest unused. The order update is critical (a failure is said plainly), the rest only hide their own section. */
   if (!d.call.member_token) return redirect("/"); // what session() answers with no cookie, before anything is asked
-  const [s, p, o, n, catalog] = await Promise.all([
+  const [s, p, o, n] = await Promise.all([
     session(d), memberPack(args(d), d.calls), memberOrders(args(d), d.calls),
-    memberNotices({ host: d.call.host, token: d.call.member_token }, d.calls), fetchCatalog(d.call.host, d.calls),
+    memberNotices({ host: d.call.host, token: d.call.member_token }, d.calls),
   ]);
   if ("response" in s) return s.response;
   const hold = stepRedirect(s.member);
@@ -117,7 +115,6 @@ export async function homePage(d: Dash): Promise<Response> {
     membership_type: membershipType(s.member),
     orders: o.state === "ok" ? { state: "ok", cards } : { state: "failed" },
     registration: registrationOf(p),
-    products: catalog,
     notices: n.state === "ok" ? noticesPanel(n.notices) : html``,
   };
   return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input)));
@@ -183,16 +180,6 @@ async function plainPage(d: Dash, key: string, title: string, content: (appUrl: 
 
 /** Members order in the app; there is no earnings figure and no referral link here (held). */
 export const affiliatePage = (d: Dash) => plainPage(d, "affiliate", "Affiliate Hub", (url) => appOrdersContent("Affiliate Hub", url));
-
-/** POST /dashboard/orders/review/ (it answers back to My Purchases): the signed-in member reviews a line of their own delivered order. Django checks the order is theirs. */
-export async function reviewPost(d: Dash, text: Record<string, string>): Promise<Response> {
-  const s = await session(d);
-  if ("response" in s) return s.response;
-  const form = readReviewForm(text);
-  const orderId = (text.order_id ?? "").trim();
-  if (!form || !ORDER_ID.test(orderId)) return neutralNotFound();
-  return submitReview({ host: d.call.host, visitor_ip: d.call.visitor_ip, order_id: orderId, view_token: "", member_token: d.call.member_token, calls: d.calls }, form, PURCHASES_PATH);
-}
 
 /** Whether the dashboard is locked to My Purchases (the order is rejected): other member pages use this. */
 export async function lockedHome(d: Dash): Promise<Response | null> {

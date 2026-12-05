@@ -3,9 +3,6 @@
    names and order are the templates'. Money arrives formatted from the backend. Dates are Manila's, as TWCinc's. */
 import { html, safe, type Markup } from "../../lib/html.ts";
 import type { HomeSummary, OrderCard, OrderMonitor } from "../../lib/pack-api.ts";
-import type { BuyerOrder } from "../../lib/shop-api.ts";
-import { money, safeImage } from "./shop-shell.ts";
-import { buyerReviews, type ReviewNotice } from "./shop-review.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "M j, Y" (Nov 12, 2026), or "M j" without the year, in Manila time; "" for an unreadable date. */
@@ -128,94 +125,5 @@ export function card(c: OrderCard, i = 0): Markup {
 </div>`;
 }
 
-const SHOP_TRACK = ["placed", "confirmed", "shipped", "delivered"] as const;
-
-/** A shop order as a card beside the pack's (TWCinc _store_order_card.html over the pack card's look): the buyer's four-step tracker,
-    "This order was cancelled." for a cancelled one, the courier line and the details. Django's buyer view is the source of every word. */
-export const ORDERS_REVIEW_PATH = "/dashboard/orders/review/";
 /** What a registered member is told, whatever line the server still sends (it can still say "is registering your membership"). */
 export const REGISTERED_LINE = "Your membership is registered with Santé.";
-
-export function shopCard(o: BuyerOrder, i = 0, notice: ReviewNotice | null = null): Markup {
-  const at = SHOP_TRACK.indexOf(o.status as (typeof SHOP_TRACK)[number]);
-  const names = o.tracker.length === 4 ? o.tracker : ["Order Placed", "Order Confirmed", "Shipped", "Delivered"];
-  const dates = [o.created_at, o.verified_at ?? "", o.shipped_on, o.delivered_on];
-  const headline = o.lines.map((l) => `${l.quantity} × ${l.name || "Product"}`).join(", ");
-  const chip = o.cancelled ? "sf-status-expired" : o.status === "placed" ? "" : "sf-status-approved";
-  const a = o.delivery_address;
-  const shipping = o.shipping_charged_centavos === 0 ? html`FREE` : html`&#8369;${money(o.shipping_charged_centavos)}`;
-  const tail = o.cancelled
-    ? html`<div class="oc-problem-banner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><p>${o.status_label} Contact the store with this order number if you have questions.</p></div>`
-    : html`<div class="oc-track">
-    ${names.map((label, i) => {
-      const state = i < at || (at === 3 && i === 3) ? "done" : i === at ? "current" : "todo";
-      return html`<div class="oc-track-step is-${state}">
-      <div class="oc-track-dot">${state === "done" ? html`&#10003;` : state === "current" ? html`<span class="oc-track-pip"></span>` : i + 1}</div>
-      <div class="oc-track-label">${label}</div>
-      ${state !== "todo" && dates[i] && shortDate(dates[i], false) ? html`<div class="oc-track-date">${shortDate(dates[i], false)}</div>` : ""}
-    </div>`;
-    })}
-  </div>
-  ${o.courier || o.tracking_no ? html`<div class="oc-courier">${o.courier ? html`Shipping via <strong>${o.courier}</strong>` : ""}${o.tracking_no ? html`${o.courier ? html` &middot; ` : ""}Tracking# ${o.tracking_no}` : ""}</div>` : ""}`;
-  return html`<div class="oc-card${o.cancelled ? " problem" : ""}">
-  <div class="oc-top">
-    <div><div class="oc-ref">${o.order_number}</div><div class="oc-date">Placed ${shortDate(o.created_at)}</div></div>
-    <div class="oc-total"><span>Total &middot; ${o.cancelled ? "Cancelled" : o.status_label}</span>&#8369;${money(o.total_centavos)}</div>
-  </div>
-  <div class="oc-body">
-    <div class="oc-items-text"><strong>${headline}</strong></div>
-    <span class="sf-status-chip ${chip}">${o.cancelled ? "Cancelled" : o.status_label}</span>
-  </div>
-  ${tail}
-  ${buyerReviews(o, ORDERS_REVIEW_PATH, true, notice)}
-  <div class="oc-footline"><button type="button" class="oc-view-link oc-detail-toggle" aria-expanded="false" aria-controls="oc-detail-s${i}">View Details &rarr;</button></div>
-  <div class="oc-detail" id="oc-detail-s${i}" hidden>
-    <div class="oc-dgrid">
-      <div class="oc-dcard">
-        <div class="oc-dcard-head"><span class="oc-dcard-ic ic-gold" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M14 9h4l4 4v4a1 1 0 0 1-1 1h-1"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="17.5" cy="18.5" r="1.5"/></svg></span><span class="oc-dcard-htxt">Waybill</span></div>
-        <div class="oc-drow"><span>Courier</span><b>${o.courier || "To be assigned"}</b></div>
-        <div class="oc-drow"><span>Tracking #</span>${o.tracking_no ? html`<b>${o.tracking_no}</b>` : html`<b class="oc-dmuted">Not yet assigned</b>`}</div>
-        <div class="oc-drow oc-drow-total"><span>Shipping fee</span><b>${shipping}</b></div>
-      </div>
-      <div class="oc-dcard">
-        <div class="oc-dcard-head"><span class="oc-dcard-htxt">Items &middot; ${o.lines.reduce((n, l) => n + l.quantity, 0)}</span></div>
-        ${o.lines.map((l) => {
-          const image = safeImage(l.image_url ?? "");
-          return html`<div class="oc-ditem">${image ? html`<img class="oc-dimg" src="${image}" alt="">` : ""}<span class="oc-dqty">&times;${l.quantity}</span><span class="oc-diname">${l.name || "Product"}</span>${l.unit_centavos !== undefined ? html`<span class="oc-dunit">&#8369;${money(l.unit_centavos)}</span>` : ""}</div>`;
-        })}
-        ${o.srp_subtotal_centavos !== undefined ? html`
-        <div class="oc-drow oc-drow-total"><span>Subtotal</span><b>&#8369;${money(o.srp_subtotal_centavos)}</b></div>
-        ${(o.member_savings_centavos ?? 0) > 0 ? html`<div class="oc-drow oc-dsave"><span>Member savings</span><b>&minus;&#8369;${money(o.member_savings_centavos ?? 0)}</b></div>` : ""}
-        <div class="oc-drow"><span>Shipping</span><b>${shipping}</b></div>
-        <div class="oc-drow"><span>Total</span><b>&#8369;${money(o.total_centavos)}</b></div>` : html`
-        <div class="oc-drow"><span>Shipping</span><b>${shipping}</b></div>`}
-      </div>
-      ${a.line ? html`<div class="oc-dcard">
-        <div class="oc-dcard-head"><span class="oc-dcard-htxt">Deliver to</span></div>
-        <div class="oc-dname">${o.receiver_name}</div>
-        ${o.receiver_mobile ? html`<div class="oc-dphone">${o.receiver_mobile}</div>` : ""}
-        ${o.receiver_email ? html`<div class="oc-daddr">${o.receiver_email}</div>` : ""}
-        <div class="oc-daddr">${[a.line, a.barangay, a.city, a.province].filter(Boolean).join(", ")}${a.zip ? ` ${a.zip}` : ""}</div>
-      </div>` : ""}
-    </div>
-  </div>
-</div>`;
-}
-
-export function ordersContent(memberName: string, cards: OrderCard[], shop: BuyerOrder[] = [], notice: ReviewNotice | null = null): Markup {
-  // Package and shop cards share one list, newest first
-  const all = [...cards.map((c, i) => ({ at: Date.parse(c.created_at) || 0, view: card(c, i) })), ...shop.map((o, i) => ({ at: Date.parse(o.created_at) || 0, view: shopCard(o, i, notice) }))].sort((x, y) => y.at - x.at);
-  return html`<div class="pd" id="pp-dash-orders">
-<div class="acct-hero">
-  <div class="acct-hero-id">
-    <span class="acct-hero-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
-    <div class="acct-hero-idtext">
-      <h1>My Orders</h1>
-      <div class="acct-hero-sub"><span>Signed in as <strong>${memberName}</strong></span></div>
-    </div>
-  </div>
-</div>
-${all.length ? html`<div class="oc-list">${all.map((x) => x.view)}</div>` : html`<div class="sf-empty"><p>No orders on your dashboard yet.</p></div>`}
-<div class="sf-dash-foot"><p>Need help? Contact the store with your order number.</p></div>
-</div>`;
-}

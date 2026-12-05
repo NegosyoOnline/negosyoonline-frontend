@@ -71,6 +71,8 @@ const sentTo = (posted: URLSearchParams): string => {
   const v = String(posted.get("sent_to") ?? "");
   return MASKED.test(v) ? v : "";
 };
+/* The delivery channel a code-step page carries: only the exact value "email" is taken back; the email fallback sets it and a wrong or expired code keeps it; a resend asks Django to try the typed number again (SMS first), so it clears it, as do a fresh request and "Text me instead". */
+const sentVia = (posted: URLSearchParams | FormData, action: string): "" | "email" => (action === "email" || (action === "verify" && posted.get("sent_via") === "email") ? "email" : "");
 
 /** POST /portal/: request, resend, email, verify or restart. A good code sets the session and goes to the orders. */
 export async function signInPost(request: Request, calls?: PortalCalls): Promise<Response> {
@@ -81,6 +83,7 @@ export async function signInPost(request: Request, calls?: PortalCalls): Promise
   const posted = await postedForm(request);
   const action = posted.get("action") ?? "request";
   const carried = action === "request" ? maskEmail(posted.get("contact") ?? "") : sentTo(posted);
+  const via = sentVia(posted, action);
   const base = { host: call.host, visitor_ip: call.visitor_ip };
   const page = (model: SignInModel, status = 200) => htmlResponse(portalSignInDocument(site, model), status);
 
@@ -91,12 +94,12 @@ export async function signInPost(request: Request, calls?: PortalCalls): Promise
   }
 
   if (action === "verify") {
-    if (!call.binding) return page(signInModel({ step: "code", sent_to: carried, error_code: "code_expired", error_message: EXPIRED, field_errors: { code: EXPIRED } }));
+    if (!call.binding) return page(signInModel({ step: "code", sent_to: carried, sent_via: via, error_code: "code_expired", error_message: EXPIRED, field_errors: { code: EXPIRED } }));
     const result = await portalSignInVerify({ ...base, binding: call.binding, code: posted.get("code") ?? "" }, p.calls);
     if (result.state === "unavailable") return neutralNotFound();
-    if (result.state === "failed") return page(failedModel({ step: "code", sent_to: carried }));
+    if (result.state === "failed") return page(failedModel({ step: "code", sent_to: carried, sent_via: via }));
     if (result.state === "refused") {
-      const { model, status } = refused(result, { step: "code", sent_to: carried });
+      const { model, status } = refused(result, { step: "code", sent_to: carried, sent_via: via });
       return page(model, status);
     }
     const response = redirect(ORDERS_PATH);
@@ -118,9 +121,9 @@ export async function signInPost(request: Request, calls?: PortalCalls): Promise
   if (result.state === "unavailable") return neutralNotFound();
   let response: Response;
   if (result.state === "ok") {
-    response = page(signInModel({ step: "code", message: result.message, sent_to: carried, offer_email: result.offer_email, sms_in: 0, email_in: COUNTDOWN }));
+    response = page(signInModel({ step: "code", message: result.message, sent_to: carried, sent_via: via, offer_email: result.offer_email, sms_in: 0, email_in: COUNTDOWN }));
   } else if (result.state === "refused") {
-    const { model, status } = refused(result, { step, sent_to: carried });
+    const { model, status } = refused(result, { step, sent_to: carried, sent_via: via });
     response = page(model, status);
   } else {
     response = page(failedModel({ step }));

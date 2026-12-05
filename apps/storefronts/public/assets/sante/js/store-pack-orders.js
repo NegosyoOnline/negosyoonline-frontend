@@ -769,7 +769,7 @@
 
   if (MR()) {
     MR().onChange(function () { render(); });
-    MR().onClose(function (keepOpen) { if (!keepOpen) S.open = {}; render(); });
+    MR().onClose(function () { render(); }); /* the help flow is inline now: ending it keeps the order open */
   }
   window.NOPackOrders = { show: show, hide: hide };
 })();

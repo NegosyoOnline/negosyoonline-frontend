@@ -356,11 +356,10 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .so-field .po-error,.sms-app .po-dialog>.po-error{margin:2px 0}
 .sms-app .po-error[hidden]{display:none}
 /* ---- from apps/dash member-recovery.css ---- */
-.sms-app #mr-root{display:flex;flex-direction:column;gap:16px;min-width:0}
-.sms-app #mr-root[hidden],.sms-app #view-pack-orders[hidden]{display:none}
+.sms-app .mr-inline{min-width:0;outline:none}
+.sms-app .mr-inline[aria-busy=true]{min-height:160px}
 .sms-app .mr-wrap{display:flex;flex-direction:column;gap:20px;min-width:0;max-width:880px;width:100%}
 .sms-app .mr-wrap>*{min-width:0}
-.sms-app #mr-root h1:focus,.sms-app #mr-root h1:focus-visible{outline:none}
 .sms-app .mr-help{min-height:36px;padding:0 12px;font-size:14px;white-space:normal;text-align:center}
 .sms-app .mr-help-main{margin-top:10px}
 .sms-app .ol-st .mr-chip{white-space:normal}
@@ -369,11 +368,6 @@ html:not([data-theme="dark"]) .sms-app .ol-th{background:var(--tile)}
 .sms-app .mr-banner p{margin:0;flex:1 1 220px;min-width:0}
 .sms-app .mr-banner strong{display:block;color:var(--text);margin-bottom:2px}
 .sms-app .mr-banner .no-btn{margin:0}
-.sms-app .mr-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--link);font-weight:600;text-decoration:none}
-.sms-app .mr-back svg{width:18px;height:18px}
-.sms-app .mr-crumb{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:14px;color:var(--meta)}
-.sms-app .mr-crumb a{color:var(--link);text-decoration:none}
-.sms-app .mr-crumb b{color:var(--text-2);font-weight:600}
 .sms-app .mr-steps{display:flex;gap:8px;flex-wrap:wrap;margin:0;padding:0;list-style:none;font-size:14px;color:var(--meta)}
 .sms-app .mr-steps li{padding:4px 12px;border-radius:999px;border:1px solid var(--card-line)}
 .sms-app .mr-steps li[aria-current=step]{border-color:var(--link);color:var(--link);font-weight:700}

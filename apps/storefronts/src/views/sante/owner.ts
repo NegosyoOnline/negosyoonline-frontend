@@ -1,5 +1,5 @@
 /* The store owner's pages inside the Santé Dashboard (ClickUp z8uq9mpr5g, S0 of the sales menus; z8uq9mptz0, S1: Orders). The page is a frame with the
-   same element ids as the dash Orders (view-pack-orders, po-body, mr-root): the screens are drawn by the
+   same element ids as the dash Orders (view-pack-orders, po-body): the screens are drawn by the
    scripts ported from the approved dash UI (apps/dash pack-orders.js, shop-orders.js, member-recovery.js, registrations.js) into public/assets/sante/js/store-*.js,
    and they reach Django only through the owner shim (owner-dash.js) and the proxy /dashboard/store/api/. No inline script. */
 import { asset } from "../../lib/assets.ts";
@@ -22,7 +22,6 @@ export function storeOrdersContent(): Markup {
     <div id="po-body" aria-busy="true"><p class="sms-boot">Loading…</p></div>
   </div>
   <div id="po-dlg-slot"></div>
-  <div id="mr-root" hidden></div>
 </section>
 <noscript><p class="sms-boot">Orders need JavaScript. Please turn it on to use this page.</p></noscript>
 </div>`;

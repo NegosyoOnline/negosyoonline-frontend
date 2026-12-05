@@ -17,7 +17,7 @@
   };
   var CHECK_FAILED = "We could not save the check. Please try again.";
   var M = { site: null, ids: [], members: {}, token: 0, onChange: null };
-  var F = null, closeCb = null, flowToken = 0;
+  var F = null, closeCb = null, flowToken = 0; /* F: the one running help flow; F.where is "d" (the order's Show details) or "a" (the Needs attention pop-up) */
 
   function byId(id) { return document.getElementById(id); }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
@@ -29,7 +29,7 @@
     [["viewBox", "0 0 24 24"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", "2"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"], ["aria-hidden", "true"], ["focusable", "false"]].forEach(function (a) { s.setAttribute(a[0], a[1]); });
     p.setAttribute("d", d); s.appendChild(p); return s;
   }
-  var ICON = { back: "M15 6l-6 6 6 6", info: "M12 8v5M12 16.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" };
+  var ICON = { info: "M12 8v5M12 16.5v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" };
   function msg(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
   function field(res, name) { var f = res && res.data && res.data.fields && res.data.fields[name]; return typeof f === "string" && f ? f : ""; }
   function first(name) { return String(name || "").trim().split(/\s+/)[0] || "the member"; }
@@ -71,31 +71,30 @@
     var m = memberOf(order);
     return !!m && m.has_signed_in === false;
   }
-  /* R-F3: the card inside Show details, drawn only while canHelp() is true (the member has never signed in). */
-  function banner(order) {
+  /* R-F3: the card inside Show details (where "d") or the Needs attention pop-up (where "a"), drawn only while canHelp() is true (the member has never signed in). Once the owner starts, the whole help flow
+     replaces the card in that same place (HELP-SIGNIN-INLINE, Coach Ed 2026-12-05): no page or view swap. */
+  function banner(order, where) {
     if (!canHelp(order)) return null;
+    where = where || "d";
+    if (F && F.order.id === order.id && F.where === where) { var box = h("div", "mr-inline"); box.setAttribute("id", "mr-inline-" + where); box.setAttribute("tabindex", "-1"); paint(box); return box; }
     var b = h("div", "mr-banner"), p = h("p"), s = h("strong", "", "Help this member sign in");
     add(p, s, document.createTextNode("If the member lost their email and mobile, you can help them sign in with a new email after you check who they are."));
-    return add(b, icon(ICON.info), p, btn("Help this member sign in", "no-btn-primary mr-help-main", function () { open(order); }));
+    return add(b, icon(ICON.info), p, (function () { var hb = btn("Help this member sign in", "no-btn-primary mr-help-main", function () { open(order, where); }); hb.setAttribute("id", "mr-help-" + where); return hb; })());
   }
   function holdChip(order) {
     var m = memberOf(order), t = holdText(m);
     return m && t ? h("span", "chip chip-warn mr-chip", "Recovery hold until " + t) : null;
   }
   /* ---- the flow ---- */
-  function root() { return byId("mr-root"); }
-  function show(on) {
-    var r = root(), vw = byId("view-pack-orders");
-    if (r) r.hidden = !on;
-    if (vw) vw.hidden = on;
-  }
-  function newFlow(order) {
-    return { order: { id: order.id, number: order.order_number }, memberId: M.members[order.id].id, step: "loading", detail: null, answers: {}, miss: false, busy: false,
+  function newFlow(order, where) {
+    return { order: { id: order.id, number: order.order_number }, where: where, memberId: M.members[order.id].id, step: "loading", detail: null, answers: {}, miss: false, busy: false,
       check: null, email: "", mobile: "", errs: {}, note: "", expired: false, saved: null };
   }
-  function open(order) {
+  function open(order, where) {
     if (!M.members[order.id]) return;
-    flowToken++; F = newFlow(order); show(true); loadDetail();
+    flowToken++; F = newFlow(order, where || "d");
+    if (M.onChange) M.onChange(); /* the page draws the flow in place of the card */
+    loadDetail();
   }
   function loadDetail() {
     var mine = flowToken; F.step = "loading"; render();
@@ -108,35 +107,18 @@
       F.step = r.data.member.closed ? "closed" : "check"; render();
     });
   }
-  /* After the flow closes the list is drawn again (and once more when the holds are re-read): put the owner back where they were.
-     Done / Cancel / Back to order: scroll that order's row into view and focus its details button. Help another member: the page heading. */
-  function restore(back) {
-    var a = document.activeElement;
-    if (a && a !== document.body && a !== back.el && a.parentNode) return; /* the owner already moved on (back.el: our own focus, on a row the list has since drawn again) */
-    var el = null, row = back.keepOpen && back.id ? byId("pk-row-" + back.id) : null;
-    if (row) {
-      var bs = row.querySelectorAll("button");
-      for (var i = 0; i < bs.length && !el; i++) if (bs[i].hasAttribute("aria-expanded")) el = bs[i];
-      el = el || bs[0] || null;
-      if (row.scrollIntoView) row.scrollIntoView({ block: "center" });
-    }
-    if (!el) el = byId("h-orders");
-    back.el = el; if (el && el.focus) el.focus();
+  /* Done / Cancel / Close: the flow ends and the card comes back in the same place; the hold may have changed, so the holds are read again. */
+  function close() {
+    var cb = closeCb, where = F ? F.where : "d";
+    flowToken++; F = null;
+    var p = load(M.site, M.ids.map(function (id) { return { id: id }; }));
+    if (cb) cb();
+    var b = byId("mr-help-" + where); if (b && b.focus) b.focus();
+    return p;
   }
-  function close(keepOpen) {
-    var cb = closeCb, back = { keepOpen: !!keepOpen, id: F && F.order ? F.order.id : "" };
-    flowToken++; F = null; show(false); var r = root(); if (r) clear(r);
-    var p = load(M.site, M.ids.map(function (id) { return { id: id }; })); /* the hold may have changed */
-    if (cb) cb(!!keepOpen);
-    restore(back);
-    p.then(function () { restore(back); });
-  }
-  function reset() {
-    flowToken++; M.token++; F = null; M.members = {}; M.ids = [];
-    var r = root(), vw = byId("view-pack-orders");
-    if (r) { clear(r); r.hidden = true; }
-    if (vw) vw.hidden = false;
-  }
+  /* The pop-up closed, or the page was left: drop the flow without a redraw. */
+  function stop(where) { if (F && (!where || F.where === where)) { flowToken++; F = null; } }
+  function reset() { flowToken++; M.token++; F = null; M.members = {}; M.ids = []; }
 
   function steps(n) {
     var ol = h("ol", "mr-steps"); ol.setAttribute("aria-label", "Steps");
@@ -145,17 +127,6 @@
     });
     return ol;
   }
-  function crumb() {
-    var nav = h("nav", "mr-crumb"); nav.setAttribute("aria-label", "Breadcrumb");
-    function link(t, fn) { var a = h("a", "", t); a.setAttribute("href", "#"); a.addEventListener("click", function (e) { e.preventDefault(); fn(); }); return a; }
-    add(nav, link("Orders", function () { close(false); }), h("span", "", "/"), link("Package Order", function () { close(false); }), h("span", "", "/"), link(F.order.number, function () { close(true); }), h("span", "", "/"), h("b", "", "Help this member sign in"));
-    return nav;
-  }
-  function back() {
-    var a = h("a", "mr-back"); a.setAttribute("href", "#"); add(a, icon(ICON.back), document.createTextNode("Back to order " + F.order.number));
-    a.addEventListener("click", function (e) { e.preventDefault(); close(true); }); return a;
-  }
-  function head() { var hd = h("header", "view-head"), t = h("h1", "", "Help a member sign in"); t.setAttribute("id", "mr-h1"); t.setAttribute("tabindex", "-1"); return add(hd, h("p", "dash-eyebrow", "Orders"), t); }
   function note(kind, title, text) {
     var b = h("div", "mr-note " + kind), p = h("p"); if (kind === "bad") b.setAttribute("role", "alert");
     add(p, h("strong", "", title), document.createTextNode(text));
@@ -194,7 +165,7 @@
   }
   function applicable() { return (F.detail.items || []).filter(function (it) { return it && it.applicable; }); }
   function checkStep(root) {
-    add(root, back(), steps(2), memberCard());
+    add(root, steps(2), memberCard());
     var c = card("Check who they are"), ul = h("ul", "mr-chk");
     add(c, h("p", "mr-sub", "Ask the member for these details yourself (by phone, Messenger or in person). Let them say it first, then compare with what you have on file and mark each one. Do not read the answer out to them."));
     applicable().forEach(function (it) {
@@ -207,7 +178,7 @@
     if (F.miss) { var e = h("p", "mr-err", "Mark each item Matched or Not matched."); e.setAttribute("role", "alert"); c.appendChild(e); }
     if (F.note) { var n = h("p", "mr-err", F.note); n.setAttribute("role", "alert"); c.appendChild(n); }
     var go = btn("Check", "no-btn-primary", runCheck); go.setAttribute("id", "mr-check"); if (F.busy) { go.disabled = true; go.setAttribute("aria-busy", "true"); }
-    add(c, add(h("div", "mr-actions"), go, btn("Cancel", "no-btn-ghost", function () { close(true); })), h("p", "mr-hint", "All items must be Matched. A passed check lasts 15 minutes and can be used once."));
+    add(c, add(h("div", "mr-actions"), go, btn("Cancel", "no-btn-ghost", function () { close(); })), h("p", "mr-hint", "All items must be Matched. A passed check lasts 15 minutes and can be used once."));
     root.appendChild(c);
   }
   function runCheck() {
@@ -230,17 +201,17 @@
 
   /* ---- step 5: not matched, or closed ---- */
   function blockedStep(root) {
-    add(root, back(), steps(2));
+    add(root, steps(2));
     var b = h("div", "mr-note bad"), box = h("div"), acts = h("div", "mr-actions");
     b.setAttribute("role", "alert");
     add(box, add(h("p"), h("strong", "", "Could not confirm this member"), document.createTextNode("Do not change their contact. Nothing was saved. You can check again.")));
-    add(acts, btn("Check again", "no-btn-ghost", function () { F.answers = {}; F.miss = false; F.note = ""; F.step = "check"; render(); }), btn("Back to order " + F.order.number, "no-btn-ghost", function () { close(true); }));
+    add(acts, btn("Check again", "no-btn-ghost", function () { F.answers = {}; F.miss = false; F.note = ""; F.step = "check"; render(); }), btn("Close", "no-btn-ghost", function () { close(); }));
     root.appendChild(add(b, add(box, acts)));
   }
   function closedStep(root) {
-    add(root, back(), steps(2));
+    add(root, steps(2));
     var b = note("bad", "This member account is closed", "A closed member cannot be helped to sign in."), acts = h("div", "mr-actions");
-    add(acts, btn("Back to order " + F.order.number, "no-btn-ghost", function () { close(true); }));
+    add(acts, btn("Close", "no-btn-ghost", function () { close(); }));
     add(root, b, acts);
   }
 
@@ -272,7 +243,7 @@
       note("warn", "Before you save", "This signs the member out everywhere and pauses payout changes and withdrawals for 24 hours. Their old email and mobile are told about it."));
     if (F.note) { var n = h("p", "mr-err", F.note); n.setAttribute("role", "alert"); form.appendChild(n); }
     var go = D.el("button", { type: "submit", id: "mr-save", "class": "no-btn no-btn-primary" }, "Save new contact"); if (F.busy) { go.disabled = true; go.setAttribute("aria-busy", "true"); }
-    add(form, add(h("div", "mr-actions"), go, btn("Cancel", "no-btn-ghost", function () { close(true); })));
+    add(form, add(h("div", "mr-actions"), go, btn("Cancel", "no-btn-ghost", function () { close(); })));
     form.addEventListener("submit", function (e) { e.preventDefault(); save(); });
     add(c, form); root.appendChild(c);
     if (hold) root.appendChild(h("p", "mr-hint", "A recovery hold is already running for this member (until " + hold + "). Saving restarts the 24-hour hold."));
@@ -304,32 +275,33 @@
     add(c, h("span", "chip chip-ok", "Saved"), h("h2", "mr-saved-h", "New contact saved for " + name), h("p", "", "Tell " + who + " to open your store's sign-in page and sign in with the new email. We will send a code there. The email is confirmed when it is entered."),
       facts([["New email", s.email ? (d.email_masked || "—") + " (waiting for the first sign-in)" : "Not changed"], ["New mobile", s.mobile ? (d.mobile_masked || "—") : "Not added"], ["Signed out everywhere", "Yes"], ["Recovery hold", hold ? "Until " + hold : "24 hours"]]));
     add(root, c, note("info", "While the hold runs", who + " cannot change their payout details or request a withdrawal, and you cannot record a payout for them. Their old email and mobile were told about the recovery and when the hold ends."),
-      add(h("div", "mr-actions"), btn("Done", "no-btn-primary", function () { close(true); }), btn("Help another member", "no-btn-ghost", function () { close(false); })));
+      add(h("div", "mr-actions"), btn("Done", "no-btn-primary", function () { close(); })));
   }
 
   function render(keepFocus) {
-    var r = root(); if (!r || !F) return;
+    var r = F ? byId("mr-inline-" + F.where) : null; if (!r) return;
     var ae = document.activeElement, fid = keepFocus && ae && ae.getAttribute ? ae.getAttribute("id") : null;
-    clear(r); r.removeAttribute("aria-busy");
-    add(r, head());
+    clear(r); paint(r);
+    var tgt = fid ? byId(fid) : null;
+    if (tgt && tgt.focus) tgt.focus();
+  }
+  /* Draw the running flow's current step into the box (the Show details panel or the Needs attention pop-up). */
+  function paint(r) {
+    r.removeAttribute("aria-busy");
     var inner = h("div", "mr-wrap");
     if (F.step === "loading") {
       var sk = h("div", "mr-skel"); r.setAttribute("aria-busy", "true"); sk.setAttribute("role", "status"); sk.setAttribute("aria-label", "Loading this member");
-      add(inner, back(), sk);
+      add(inner, sk);
     } else if (F.step === "error") {
       var e = h("div", "mr-note bad"); e.setAttribute("role", "alert");
-      add(e, add(h("div"), add(h("p"), h("strong", "", "We could not load this member"), document.createTextNode(F.note)), add(h("div", "mr-actions"), btn("Try again", "no-btn-ghost", loadDetail), btn("Back to order " + F.order.number, "no-btn-ghost", function () { close(true); }))));
+      add(e, add(h("div"), add(h("p"), h("strong", "", "We could not load this member"), document.createTextNode(F.note)), add(h("div", "mr-actions"), btn("Try again", "no-btn-ghost", loadDetail), btn("Close", "no-btn-ghost", function () { close(); }))));
       add(inner, e);
     } else {
-      add(inner, crumb());
       if (F.step === "check") checkStep(inner); else if (F.step === "contact") contactStep(inner); else if (F.step === "saved") savedStep(inner); else if (F.step === "blocked") blockedStep(inner); else if (F.step === "closed") closedStep(inner);
     }
     r.appendChild(inner);
-    var tgt = fid ? byId(fid) : null;
-    if (!tgt && !keepFocus) tgt = byId("mr-h1");
-    if (tgt && tgt.focus) tgt.focus();
   }
 
-  window.NOMemberRecovery = { load: load, canHelp: canHelp, banner: banner, holdChip: holdChip, open: open, reset: reset,
+  window.NOMemberRecovery = { load: load, canHelp: canHelp, banner: banner, holdChip: holdChip, open: open, stop: stop, reset: reset,
     onChange: function (fn) { M.onChange = fn; }, onClose: function (fn) { closeCb = fn; } };
 })();

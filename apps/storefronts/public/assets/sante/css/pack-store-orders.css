@@ -517,5 +517,8 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 .sms-app .po-dialog .po-x:hover{background:var(--hover,rgba(127,127,127,.14));color:var(--text)}
 .sms-app .po-dialog .po-x svg{width:20px;height:20px}
 .sms-app .po-dialog h2{padding-right:44px}
-.sms-app .po-dialog .po-actions.po-pair .no-btn,.sms-app .po-actions.po-pair .no-btn{flex:1 1 calc(50% - 6px);min-width:0}
-@media (max-width:359px){.sms-app .po-dialog .po-actions.po-pair .no-btn,.sms-app .po-actions.po-pair .no-btn{flex-basis:100%}}
+.sms-app .po-dialog .po-actions.po-pair .no-btn,.sms-app .po-actions.po-pair .no-btn,.sms-app .rg-actions.po-pair .no-btn{flex:1 1 calc(50% - 6px);min-width:0}
+@media (max-width:359px){.sms-app .po-dialog .po-actions.po-pair .no-btn,.sms-app .po-actions.po-pair .no-btn,.sms-app .rg-actions.po-pair .no-btn{flex-basis:100%}}
+/* K6: the X shows no ring when a mouse or a tap opened the pop-up; only keyboard focus shows the thin house-green outline, never blue or gold */
+.sms-app .po-dialog .po-x:focus{outline:none;box-shadow:none}
+.sms-app .po-dialog .po-x:focus-visible{outline:2px solid var(--pk-focus,#03572d);outline-offset:-2px;box-shadow:none}

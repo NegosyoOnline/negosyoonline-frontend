@@ -409,7 +409,7 @@
     if (d.error) return errBox("We could not load this order", d.error, function () { loadDetail(id).then(function () { loadProof(id); }); });
     var sub = proofOf(id), g = h("div", "mc-grid"), left = h("div", "mc-col"), right = h("div", "mc-col"), kind = sub && sub.account_kind === "ewallet" ? "E-wallet" : "Bank";
     if (d.shipping_enabled === true && d.payment_status === "verified") add(left, shipmentCard(o, d));
-    var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render }) : null;
+    var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell }) : null;
     if (rg) { var rw = h("div", "pk-reg"); rw.setAttribute("id", "pk-reg-" + id); add(left, add(rw, rg)); }
     add(left, isXen(d.method ? d : o) ? paymentCard(d, o) : proofCard(id, d), historyCard(id, d));
     add(right, add(card("Buyer"), contactBlock(o, d, "d")), packageCard(d, o), deliveryCard(d, o));
@@ -841,21 +841,21 @@
       if (!d) { dlg.appendChild(skel(2, 3)); }
       else if (d.error) { dlg.appendChild(errBox("We could not load this order", d.error, function () { loadDetail(id); })); }
       else {
-        var any = false;
+        var any = false, two = [];
         if (o.registration_pending === true) {
           any = true;
-          var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render }) : null;
-          if (rg) { var rw = h("div", "pk-reg"); add(dlg, add(rw, rg)); }
+          var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell }, true) : null;
+          if (rg) { var rw = h("div", "pk-reg"); add(dlg, add(rw, rg)); var rb = REG().button(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell }); if (rb) two.push(rb); }
           else add(dlg, add(card("Registration", "This member is not registered in Santé yet."), h("p", "po-sub", "The registration form is not available for this order.")));
         }
         if (o.missing_address === true) {
           any = true;
-          var ac = add(card("Delivery address", "The buyer hasn't given a delivery address yet."), contactBlock(o, d, "a", true)), two = [];
+          var ac = add(card("Delivery address", "The buyer hasn't given a delivery address yet."), contactBlock(o, d, "a", true));
           if (hasMember(d) && OC() && canUpdateContact(o, d)) two.push(contactOpenBtn(o, "a"));
           if (canAddAddress(o) && OA()) two.push(addrOpenBtn(o, "a"));
-          if (two.length) { var row = h("div", "po-actions po-pair"); two.forEach(function (b2) { row.appendChild(b2); }); add(ac, row); }
           add(dlg, ac);
         }
+        if (two.length) { var row = h("div", "po-actions po-pair"); two.forEach(function (b2) { row.appendChild(b2); }); add(dlg, row); } /* Start registration / Mark registered, Update, Add shipping details: one row, wrapping */
         if (!any) add(dlg, h("p", "po-sub", "Nothing is missing for this order now."));
       }
     }

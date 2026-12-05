@@ -241,3 +241,5 @@ html[data-theme="light"] .ol-th{background:var(--tile)}
 .po-dialog .po-x:hover{background:rgba(127,127,127,.14);color:var(--text)}
 .po-dialog .po-x svg{width:20px;height:20px}
 .po-dialog h2{padding-right:44px}
+.po-dialog .po-x:focus{outline:none;box-shadow:none}
+.po-dialog .po-x:focus-visible{outline:2px solid var(--pk-focus,#03572d);outline-offset:-2px;box-shadow:none}

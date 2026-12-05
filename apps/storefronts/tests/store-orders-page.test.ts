@@ -285,6 +285,7 @@ test("Needs attention with a registration pending mounts the Registration card f
   assert.match(dlgText(t), /ana1/);
   assert.doesNotMatch(dlgText(t), /hasn't given a delivery address/);
   dlgBtns(t).filter((b) => b.textContent === "Start registration")[0].fire("click"); await t.settle();
+  assert.match(dlgText(t), /Start registration, order SMP1/); assert.ok(!dlgBtns(t).some((b) => b.textContent === "Cancel")); dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   assert.deepEqual(started, [{ state_version: 7 }]);
 });
 
@@ -295,6 +296,7 @@ test("Start registration with a non-stale 409 toasts the server's message, not t
     const t = await openPage({ orders: [ord], detail: { registration }, regAnswer: { status: 409, body: { error: { code, message } } } });
     slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
     dlgBtns(t).filter((b) => b.textContent === "Start registration")[0].fire("click"); await t.settle();
+    assert.match(dlgText(t), /Start registration, order SMP1/); assert.ok(!dlgBtns(t).some((b) => b.textContent === "Cancel")); dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
     const all = t.doc.body.textContent;
     if (stale) { assert.ok(!all.includes("That registration cannot be started now."), all); assert.ok(/changed/.test(all), all); }
     else { assert.ok(all.includes(message), all); assert.ok(!/This registration changed/.test(all), all); }
@@ -489,6 +491,7 @@ test("Show details carries the Registration card: Start posts the row's state_ve
   assert.match(detail.textContent, /ana1/);
   const before = t.calls.filter((c) => /GET .*pack\/orders\/o1\//.test(c)).length;
   t.btns(detail).filter((b) => b.textContent === "Start registration")[0].fire("click"); await t.settle();
+  assert.match(dlgText(t), /Start registration, order SMP0001/); assert.ok(!dlgBtns(t).some((b) => b.textContent === "Cancel")); dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   assert.deepEqual(started, [{ state_version: 7 }]);
   assert.ok(t.calls.some((c) => /^POST .*pack\/registrations\/m1\/start\//.test(c)));
   assert.equal(t.calls.filter((c) => /GET .*pack\/orders\/o1\//.test(c)).length, before + 1, "the detail is reloaded");
@@ -695,4 +698,27 @@ test("the pop-up CSS puts a 44px X at the top right and two equal buttons on one
   assert.match(css, /\.po-dialog \.po-x\{position:absolute;top:8px;right:8px;width:44px;height:44px/);
   assert.match(css, /\.po-actions\.po-pair \.no-btn[^}]*flex:1 1 calc\(50% - 6px\)/);
   assert.match(css, /@media \(max-width:359px\)\{[^}]*po-pair[^}]*flex-basis:100%/);
+});
+
+test("Mark registered opens its own pop-up (X, no Cancel, one Continue) on the same row as Update and Add shipping details; Continue posts the member ID, closes, and reads the order again", async () => {
+  const registration = { id: "m1", name: "Ana Santos", status: "in_registration", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" } };
+  const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, missing_address: true, can_book: false })], detail: { registration, buyer_name: "Buyer SMP1", member_contact: EMAIL_DETAIL.member_contact } });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  const row = t.$("po-dlg-slot").all((n) => n.classList.contains("po-pair"))[0];
+  assert.deepEqual(row.all((n) => n.tagName === "BUTTON").map((b) => b.textContent), ["Mark registered", "Update", "Add shipping details"], "one wrapping row, no inline form");
+  assert.ok(!dlgText(t).includes("Santé member ID"), "no inline form");
+  dlgBtns(t).filter((b) => b.textContent === "Mark registered")[0].fire("click"); await t.settle();
+  assert.doesNotMatch(dlgText(t), /Needs attention, order/, "the first pop-up is closed");
+  assert.match(dlgText(t), /Mark registered, order SMP1/); assert.match(dlgText(t), /Santé member ID/);
+  assert.equal(xOf(t).length, 1); assert.deepEqual(labels(t), ["Continue"]);
+  const inp = t.$("po-dlg-slot").all((n) => n.getAttribute("id") === "rg-sid")[0]; inp.value = "SANTE-123"; inp.fire("input");
+  dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
+  assert.ok(t.calls.some((c) => /\/registrations\/m1\/registered\/ .*SANTE-123/.test(c)), t.calls.join("\n"));
+  assert.equal(dlgBtns(t).length, 0, "closed after the save");
+});
+
+test("the X shows no ring for a mouse or tap (:focus) and a thin house-green outline for the keyboard only (:focus-visible), never blue or gold", () => {
+  const css = readFileSync(path.join(PUBLIC, "css/pack-store-orders.css"), "utf8");
+  assert.match(css, /\.po-dialog \.po-x:focus\{outline:none;box-shadow:none\}/);
+  assert.match(css, /\.po-dialog \.po-x:focus-visible\{outline:2px solid var\(--pk-focus,#03572d\)/);
 });

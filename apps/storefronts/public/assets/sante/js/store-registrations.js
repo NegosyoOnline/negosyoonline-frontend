@@ -40,22 +40,23 @@
   function redraw() { if (R.hooks && R.hooks.redraw) R.hooks.redraw(); }
 
   /* ---- writes ---- */
-  function write(row, kind, body, onInvalid) {
+  function write(row, kind, body, onInvalid, ui) {
+    ui = ui || {};
     if (R.busy) return;
     R.busy = true;
     var payload = body || {}; payload.state_version = row.state_version;
     return D.call("POST", base() + encodeURIComponent(row.id) + "/" + kind + "/", payload, true).then(function (r) {
       R.busy = false;
       if (r.status === 401) return;
-      if (r.ok) { R.form = null; D.toast(kind === "start" ? "Registration started" : "Marked as registered", kind === "start" ? "" : "The member is being emailed."); return reload(); }
+      if (r.ok) { R.form = null; if (ui.done) ui.done(); D.toast(kind === "start" ? "Registration started" : "Marked as registered", kind === "start" ? "" : "The member is being emailed."); return reload(); }
       if (r.status === 409) { /* "stale" = an old state_version; any other 409 code is a different conflict, so show the server's own message */
-        R.form = null;
+        R.form = null; if (ui.done) ui.done();
         if (r.data && r.data.code === "stale") D.toast(STALE, "", "error"); else D.toast("That did not work", msg(r, "That cannot be done now. Reload and try again."), "error");
         return reload();
       }
-      if (r.status === 422 && onInvalid) { onInvalid(r); redraw(); return; }
+      if (r.status === 422 && onInvalid) { onInvalid(r); if (ui.again) ui.again(); else redraw(); return; }
       D.toast("That did not work", msg(r, "We could not save this. Please try again."), "error");
-      redraw();
+      if (ui.again) ui.again(); else redraw();
     });
   }
 
@@ -71,44 +72,67 @@
     else { chip = h("span", "chip chip-danger", "Email not sent"); text = "We gave up after " + e.attempts + " tries. " + (ERR_TEXT[e.last_error_code] || "") + " Contact the member yourself."; }
     return add(p, chip, document.createTextNode(" " + text));
   }
-  function markForm(row) {
-    var f = R.form, box = h("div", "rg-form"), lab = h("label", "", "Santé member ID"), inp = D.el("input", { "class": "rg-input" + (f.err ? " is-bad" : ""), type: "text", id: "rg-sid", autocomplete: "off", maxlength: "32" }), sub = btn(R.busy ? "Saving" : "Mark registered", "no-btn-primary", null);
-    lab.setAttribute("for", "rg-sid"); inp.value = f.value || "";
-    if (f.err) { inp.setAttribute("aria-invalid", "true"); inp.setAttribute("aria-describedby", "rg-sid-err"); }
-    inp.addEventListener("input", function () { f.value = inp.value; });
+  /* Start registration and Mark registered each open their own pop-up (ORDERS-LOCAL-FEEDBACK-6): the pop-up shell comes from the caller (hooks.shell, store-pack-orders.js), which closes the
+     pop-up that was open. X top right, no Cancel, one Continue; on success it closes, toasts and the order is read again. */
+  function openDialog(row, kind, opener) {
+    var shell = R.hooks && R.hooks.shell;
+    if (!shell) { if (kind === "start") write(row, "start"); return; }
+    var sx = shell(opener), f = { value: "", err: "", choice: "desired", choiceErr: "" }, busy = false, ui = { done: function () { sx.close(false); }, again: function () { busy = false; paint(); } };
     var d = row.details || {}, hasAlt = typeof d.alternate_username === "string" && d.alternate_username !== "" && typeof d.desired_username === "string" && d.desired_username !== "";
-    if (f.choice !== "alternate" || !hasAlt) f.choice = "desired";
-    function submit() {
-      f.value = inp.value; f.err = ""; f.choiceErr = "";
-      var body = { sante_member_id: f.value, assigned_username: hasAlt ? f.choice : "desired" };
-      write(row, "registered", body, function (r) {
-        var fl = r.data.fields || {};
-        f.choiceErr = fl.assigned_username || "";
-        f.err = fl.sante_member_id || (f.choiceErr ? "" : msg(r, "Enter the Santé member ID."));
-      });
+    function paint() {
+      var dlg = sx.dlg, box = h("div", "rg-form");
+      sx.title((kind === "start" ? "Start registration, order " : "Mark registered, order ") + row.order_number);
+      if (kind === "start") {
+        add(dlg, h("p", "rg-hint", "Start the Santé registration of " + row.name + ". Then register the member in Santé and come back to mark it done."));
+        var go0 = btn("Continue", "no-btn-primary", function () { if (busy) return; busy = true; go0.setAttribute("aria-busy", "true"); write(row, "start", null, null, ui); });
+        add(dlg, add(h("div", "rg-actions"), go0)); return;
+      }
+      var lab = h("label", "", "Santé member ID"), inp = D.el("input", { "class": "rg-input" + (f.err ? " is-bad" : ""), type: "text", id: "rg-sid", autocomplete: "off", maxlength: "32" });
+      lab.setAttribute("for", "rg-sid"); inp.value = f.value || "";
+      if (f.err) { inp.setAttribute("aria-invalid", "true"); inp.setAttribute("aria-describedby", "rg-sid-err"); }
+      inp.addEventListener("input", function () { f.value = inp.value; });
+      if (f.choice !== "alternate" || !hasAlt) f.choice = "desired";
+      function submit() {
+        if (busy) return;
+        f.value = inp.value; f.err = ""; f.choiceErr = ""; busy = true;
+        write(row, "registered", { sante_member_id: f.value, assigned_username: hasAlt ? f.choice : "desired" }, function (r) {
+          var fl = r.data.fields || {};
+          f.choiceErr = fl.assigned_username || "";
+          f.err = fl.sante_member_id || (f.choiceErr ? "" : msg(r, "Enter the Santé member ID."));
+        }, ui);
+      }
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+      if (hasAlt) {
+        var grp = h("div", "rg-radios"), gl = h("p", "rg-radio-title", "Username Santé assigned");
+        gl.setAttribute("id", "rg-un-t"); grp.setAttribute("role", "radiogroup"); grp.setAttribute("aria-labelledby", "rg-un-t");
+        if (f.choiceErr) grp.setAttribute("aria-describedby", "rg-un-err");
+        [["desired", d.desired_username + " (first choice)"], ["alternate", d.alternate_username + " (second choice)"]].forEach(function (o) {
+          var line = h("div", "rg-radio"), rid = "rg-un-" + o[0], ri = D.el("input", { type: "radio", name: "rg-un", id: rid, value: o[0] }), rl = h("label", "", o[1]);
+          rl.setAttribute("for", rid); ri.checked = f.choice === o[0];
+          ri.addEventListener("change", function () { if (ri.checked) f.choice = o[0]; });
+          add(line, ri, rl); grp.appendChild(line);
+        });
+        add(box, gl, grp);
+        if (f.choiceErr) { var ce = h("p", "rg-err", f.choiceErr); ce.setAttribute("id", "rg-un-err"); ce.setAttribute("role", "alert"); box.appendChild(ce); }
+      }
+      add(box, lab, inp);
+      if (f.err) { var er = h("p", "rg-err", f.err); er.setAttribute("id", "rg-sid-err"); er.setAttribute("role", "alert"); box.appendChild(er); }
+      add(box, h("p", "rg-hint", "Type the ID Santé gave this member. The member gets one email from your store when you save."));
+      var go = btn("Continue", "no-btn-primary", submit);
+      add(dlg, box, add(h("div", "rg-actions"), go));
+      if (f.err || f.choiceErr) { var bad = dlg.querySelector("[aria-invalid]"); if (bad && bad.focus) bad.focus(); } else if (inp.focus) inp.focus();
     }
-    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submit(); } });
-    sub.addEventListener("click", submit); if (R.busy) sub.disabled = true;
-    if (hasAlt) {
-      var grp = h("div", "rg-radios"), gl = h("p", "rg-radio-title", "Username Santé assigned");
-      gl.setAttribute("id", "rg-un-t"); grp.setAttribute("role", "radiogroup"); grp.setAttribute("aria-labelledby", "rg-un-t");
-      if (f.choiceErr) grp.setAttribute("aria-describedby", "rg-un-err");
-      [["desired", d.desired_username + " (first choice)"], ["alternate", d.alternate_username + " (second choice)"]].forEach(function (o) {
-        var line = h("div", "rg-radio"), rid = "rg-un-" + o[0], ri = D.el("input", { type: "radio", name: "rg-un", id: rid, value: o[0] }), rl = h("label", "", o[1]);
-        rl.setAttribute("for", rid); ri.checked = f.choice === o[0];
-        ri.addEventListener("change", function () { if (ri.checked) f.choice = o[0]; });
-        add(line, ri, rl); grp.appendChild(line);
-      });
-      add(box, gl, grp);
-      if (f.choiceErr) { var ce = h("p", "rg-err", f.choiceErr); ce.setAttribute("id", "rg-un-err"); ce.setAttribute("role", "alert"); box.appendChild(ce); }
-    }
-    add(box, lab, inp);
-    if (f.err) { var er = h("p", "rg-err", f.err); er.setAttribute("id", "rg-sid-err"); er.setAttribute("role", "alert"); box.appendChild(er); }
-    add(box, h("p", "rg-hint", "Type the ID Santé gave this member. The member gets one email from your store when you save."));
-    add(box, add(h("div", "rg-actions"), sub, btn("Cancel", "no-btn-ghost", function () { R.form = null; redraw(); })));
-    return box;
+    paint();
   }
-  function card(row) {
+  /* The button that opens the registration pop-up for this row (null when the row has nothing to do). */
+  function openBtn(row, hooks) {
+    if (!row || typeof row !== "object") return null;
+    R.hooks = hooks || R.hooks;
+    if (row.status === "ready_to_register") return btn("Start registration", "no-btn-primary", function (b) { openDialog(row, "start", b); });
+    if (row.status === "in_registration") { var m = btn("Mark registered", "no-btn-primary", function (b) { openDialog(row, "registered", b); }); m.setAttribute("id", "rg-open"); return m; }
+    return null;
+  }
+  function card(row, noActions) {
     var c = h("article", "rg-card"), head = h("div", "rg-head"), chip = CHIPS[row.status];
     c.setAttribute("aria-label", "Registration, " + row.name + ", order " + row.order_number);
     add(head, add(h("div", "rg-who"), h("h3", "", "Registration"), h("p", "rg-sub", "Santé account set-up for " + row.name)), chip ? h("span", chip[0], chip[1]) : null);
@@ -127,20 +151,15 @@
       if (d.delivery_address && d.delivery_address.receiver_name) fact(f, "Receiver", d.delivery_address.receiver_name);
       c.appendChild(f);
     }
-    var acts = h("div", "rg-actions");
-    if (row.status === "ready_to_register") acts.appendChild(btn("Start registration", "no-btn-primary", function () { write(row, "start"); }));
-    else if (row.status === "in_registration" && !(R.form && R.form.id === row.id)) acts.appendChild(btn("Mark registered", "no-btn-primary", function () { R.form = { id: row.id, value: "", err: "", choice: "desired", choiceErr: "" }; redraw(); var i = byId("rg-sid"); if (i && i.focus) i.focus(); }));
-    if (acts.firstChild) c.appendChild(acts);
-    if (row.status === "in_registration" && R.form && R.form.id === row.id) c.appendChild(markForm(row));
+    if (!noActions) { var ob = openBtn(row), acts = h("div", "rg-actions po-pair"); if (ob) c.appendChild(add(acts, ob)); }
     return c;
   }
   /* The card for the order detail's "registration" block; null when the API sent none (an older API, or no registration for this order). */
-  function section(row, hooks) {
+  function section(row, hooks, noActions) {
     if (!row || typeof row !== "object" || !CHIPS[row.status]) return null;
     R.hooks = hooks || null;
-    if (R.form && R.form.id !== row.id) R.form = null;
-    return card(row);
+    return card(row, noActions);
   }
 
-  window.NORegistrations = { section: section, reset: function () { R.form = null; R.busy = false; R.hooks = null; } };
+  window.NORegistrations = { section: section, button: openBtn, reset: function () { R.form = null; R.busy = false; R.hooks = null; } };
 })();

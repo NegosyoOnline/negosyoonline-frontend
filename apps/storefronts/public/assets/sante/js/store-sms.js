@@ -445,7 +445,7 @@
   }
   /* The download address of the Android app (Coach Ed, GATEWAY-APP-LIVE, 2026-12-05): the file on the public store. It is the only place the address is written.
      Only an https:// address becomes the Download button; anything else would show "Download link coming soon." */
-  var GATEWAY_APP_URL = "https://qwas8x6ypjvemymt.public.blob.vercel-storage.com/gateway/negosyoonline-sms-gateway-0.2.0.apk";
+  var GATEWAY_APP_URL = "https://qwas8x6ypjvemymt.public.blob.vercel-storage.com/negosyoonline-sms-gateway-0.2.0.apk";
   var SETUP_BEFORE = [
     "An Android phone, Android 8.0 or later, that stays with the store.",
     "One SIM, on a plan with texts to all networks, and no SIM PIN, so it works by itself after a restart.",

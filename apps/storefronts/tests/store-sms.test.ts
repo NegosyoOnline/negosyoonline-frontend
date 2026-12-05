@@ -53,7 +53,7 @@ const NOT_FOUND: Reply = { status: 404, body: { error: { code: "not_found", mess
 const plan = (method: string, p: string, query: Record<string, string> = {}, body: unknown = {}): Plan | null => planOf(method, p.split("/"), query, body);
 
 /* The live address of the Android app (GATEWAY-APP-LIVE). The one place the tests name it: change it here and in store-sms.js together. */
-const GATEWAY_APK_URL = "https://qwas8x6ypjvemymt.public.blob.vercel-storage.com/gateway/negosyoonline-sms-gateway-0.2.0.apk";
+const GATEWAY_APK_URL = "https://qwas8x6ypjvemymt.public.blob.vercel-storage.com/negosyoonline-sms-gateway-0.2.0.apk";
 
 test("every route the ported Bulk SMS and Schedule SMS screens call is on the allow-list, and goes to the contract's path (list and create, PATCH and update are told apart)", () => {
   const cases: [string, string, string][] = [

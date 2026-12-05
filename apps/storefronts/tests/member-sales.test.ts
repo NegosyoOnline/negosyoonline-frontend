@@ -1,6 +1,6 @@
 /* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's read-only Orders, the sales they closed. The page and its menu item for a non-owner (the owner is sent to
    the store Orders), the proxy's allow-list (two reads, nothing else) and the contract calls (Django faked), and the screen script run in a stand-in browser: the table, the status
-   cards that filter the member's own list, the member's details in Show details, the empty state, and not one control that changes anything. */
+   cards that filter the member's own list, the member's details in Show details, the empty state, and, besides the one Add shipping details write, not one control that changes anything. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -67,12 +67,14 @@ test("the store owner is sent to the owner's Orders; signed out goes to the stor
   assert.equal(out.headers.get("location"), "/");
 });
 
-test("the proxy's allow-list is two GET reads: sales and sales/<id>", () => {
+test("the proxy's allow-list is two GET reads (sales, sales/<id>) and one POST write (sales/<id>/address)", () => {
   assert.deepEqual(planOf("GET", ["sales"], { status: "review", q: " Ana ", page: "2", junk: "x" }), { path: "sales", payload: { status: "review", q: "Ana", page: 2 } });
   assert.deepEqual(planOf("GET", ["sales"], { status: "everything" }), { path: "sales", payload: {} });
   assert.deepEqual(planOf("GET", ["sales", "ord_1"], {}), { path: "sales/ord_1", payload: {} });
   for (const [m, p] of [["POST", ["sales"]], ["GET", ["sales", "a", "b"]], ["GET", ["sales", ".."]], ["DELETE", ["sales", "a"]], ["GET", ["owner", "ping"]], ["GET", []], ["PATCH", ["sales", "a"]]] as const) assert.equal(planOf(m, p, {}), null, `${m} ${p.join("/")}`);
-  assert.ok(PASS.has(404) && PASS.has(200) && !PASS.has(500));
+  assert.deepEqual(planOf("POST", ["sales", "o1", "address"], {}, { state_version: 3, receiver_name: "Ana", zip: "1870", evil: "x", receiver_mobile: 5 }), { path: "sales/o1/address", payload: { state_version: 3, receiver_name: "Ana", zip: "1870" } });
+  for (const [m, p] of [["GET", ["sales", "o1", "address"]], ["POST", ["sales", "o1", "approve"]], ["POST", ["sales", "..", "address"]]] as const) assert.equal(planOf(m, p, {}), null, `${m} ${p.join("/")}`);
+  assert.ok(PASS.has(404) && PASS.has(200) && PASS.has(409) && PASS.has(422) && !PASS.has(500));
 });
 
 test("the proxy posts {host, token, status, q, page} to member/sales/ and {host, token} to member/sales/<id>/, and passes the answer on", async () => {
@@ -100,7 +102,7 @@ type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N
 
 const sale = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, number: n, placed_at: "2026-12-04T02:00:00Z", member_name: `Member ${n}`, package: "regular", total: 148800, status: "review", ...over });
 
-async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<string, number>; shipping?: boolean; more?: boolean }) {
+async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<string, number>; shipping?: boolean; more?: boolean; address?: { status: number; body: unknown } }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders so-sales"); app.setAttribute("data-owner-api", "/dashboard/sales/api"); doc.body.appendChild(app);
   const vw = doc.createElement("div"); vw.setAttribute("id", "view-pack-orders"); app.appendChild(vw);
@@ -108,17 +110,20 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
   doc.querySelectorAll = () => [];
   doc.querySelector = (sel: string) => (sel === "[data-owner-api]" ? app : null);
   const calls: string[] = [];
-  const fetch = (url: string, init: { method: string }) => {
-    calls.push(`${init.method} ${url}`);
+  const fetch = (url: string, init: { method: string; body?: string }) => {
+    calls.push(`${init.method} ${url}${init.body ? " " + init.body : ""}`);
     const u = new URL(url, "http://x");
     let ans: { status: number; body: unknown } = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
-    if (u.pathname === "/dashboard/sales/api/sales/") {
+    if (init.method === "POST" && /^\/dashboard\/sales\/api\/sales\/[^/]+\/address\/$/.test(u.pathname)) {
+      const id = u.pathname.split("/")[5], r = o.rows.find((x) => x.id === id);
+      ans = o.address ?? { status: 200, body: { ...r, missing_address: false, state_version: 4, member: { name: "Joy" }, address: { line: "12 Mabini St", receiver_name: "Ana" } } };
+    } else if (u.pathname === "/dashboard/sales/api/sales/") {
       const st = u.searchParams.get("status"), q = (u.searchParams.get("q") ?? "").toLowerCase();
       const all = o.rows.filter((r) => (!st || r.status === st) && (!q || String(r.number).toLowerCase().includes(q))), page = Number(u.searchParams.get("page") ?? 1);
       ans = { status: 200, body: { rows: all.slice((page - 1) * 10, page * 10), counts: o.counts ?? {}, shipping_enabled: o.shipping === true, page, has_more: o.more === true || all.length > page * 10 } };
     } else if (/^\/dashboard\/sales\/api\/sales\/[^/]+\/$/.test(u.pathname)) {
       const id = u.pathname.split("/")[5], r = o.rows.find((x) => x.id === id);
-      if (r) ans = { status: 200, body: { ...r, member: { name: "Joy Dela Cruz", username: "joyd", mobile: "+639171112222", email: "joy@example.test", city: "Pasig", province: "Metro Manila" }, address: { line: "12 Kalayaan St", barangay: "Brgy Kapitolyo", city: "Pasig", province: "Metro Manila", zip: "1603", landmark: "Blue gate", receiver_name: "Rey Receiver", receiver_mobile: "09171234567" } } };
+      if (r) ans = { status: 200, body: { ...r, member: { name: "Joy Dela Cruz", username: "joyd", mobile: "+639171112222", email: "joy@example.test", city: "Pasig", province: "Metro Manila" }, address: r.missing_address === true ? { line: "", barangay: "", city: "", province: "", zip: "", landmark: "", receiver_name: "", receiver_mobile: "" } : { line: "12 Kalayaan St", barangay: "Brgy Kapitolyo", city: "Pasig", province: "Metro Manila", zip: "1603", landmark: "Blue gate", receiver_name: "Rey Receiver", receiver_mobile: "09171234567" } } };
     }
     return Promise.resolve({ ok: ans.status === 200, status: ans.status, json: () => Promise.resolve(ans.body) });
   };
@@ -231,4 +236,57 @@ test("a long Member value wraps inside its column: the member's row is an ol-row
   assert.equal(t.cell(r, "c-cus").textContent, "rosa.dist.very.long.unbroken.address@example.test");
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-orders.css"), "utf8");
   assert.match(css, /@media \(min-width:900px\)\{\s*\.sms-app \.ol-row \.c-cus\{min-width:0;overflow-wrap:anywhere;word-break:break-word\}/);
+});
+
+test("the proxy posts the address body to member/sales/<id>/address/ and passes a 409 and a 422 on", async () => {
+  const f = fake({ "member/sales/o1/address": [{ status: 200, body: { id: "o1" } }, { status: 422, body: { error: { code: "invalid_address", message: "Check.", fields: { zip: ["Bad."] } } } }, { status: 409, body: { error: { code: "address_on_file", message: "On file." } } }] });
+  const mk = (b: unknown) => { const d = dashOf(f, "http://www.santetest.com/dashboard/sales/api/sales/o1/address/"); return { ...d, call: { ...d.call, request: new Request("http://www.santetest.com/dashboard/sales/api/sales/o1/address/", { method: "POST", body: JSON.stringify(b) }) } } as Dash; };
+  const body = { state_version: 3, receiver_name: "Ana", receiver_mobile: "09175550705", line: "1 A St", province: "Rizal", city: "Antipolo", barangay: "SR", landmark: "x", zip: "1870" };
+  assert.equal((await salesApi(mk(body), ["sales", "o1", "address"])).status, 200);
+  assert.deepEqual(f.calls[0].body, { ...body, host: "demo.negosyotest.com", token: TOKEN });
+  assert.equal((await salesApi(mk(body), ["sales", "o1", "address"])).status, 422);
+  assert.equal((await salesApi(mk(body), ["sales", "o1", "address"])).status, 409);
+  assert.equal((await salesApi(mk([1]), ["sales", "o1", "address"])).status, 400);
+});
+
+const GOODA: Record<string, string> = { receiver_name: "Ana Santos", receiver_mobile: "917 555 0705", province: "Rizal", city: "Antipolo", barangay: "San Roque", zip: "1870", line: "12 Mabini St, Unit 3B", landmark: "Near the barangay hall" };
+async function openAddr(extra: Record<string, unknown> = {}, address?: { status: number; body: unknown }) {
+  const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready", needs_attention: true, missing_address: true, state_version: 3, ...extra })], address });
+  t.rows()[0].all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Show details")[0].fire("click"); await t.settle();
+  const open = t.$("po-body").all((n) => n.getAttribute("id") === "ad-open-o1")[0];
+  return { t, open };
+}
+const fillA = (t: Awaited<ReturnType<typeof openSales>>, vals: Record<string, string>) => { for (const [k, v] of Object.entries(vals)) { const i = t.$("po-body").all((n) => n.getAttribute("id") === `ad-${k}-o1`)[0]; i.value = v; i.fire("input"); } };
+const saveBtn = (t: Awaited<ReturnType<typeof openSales>>) => t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Save shipping details")[0];
+
+test("Add shipping details on the Sales view: only when the order has no address; saves with state_version and the order stops needing it", async () => {
+  const none = await openSales({ rows: [sale("o1", "SMP1", { status: "ready", missing_address: false })] });
+  none.rows()[0].all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Show details")[0].fire("click"); await none.settle();
+  assert.ok(!none.$("po-body").textContent.includes("Add shipping details"));
+  const { t, open } = await openAddr();
+  assert.ok(open, "button is in the Delivery card");
+  open.fire("click"); await t.settle();
+  fillA(t, GOODA); saveBtn(t).fire("click"); await t.settle();
+  const post = t.calls.filter((c) => c.startsWith("POST") && /address\/ /.test(c));
+  assert.equal(post.length, 1);
+  assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { state_version: 3, receiver_name: "Ana Santos", receiver_mobile: "09175550705", line: "12 Mabini St, Unit 3B", province: "Rizal", city: "Antipolo", barangay: "San Roque", landmark: "Near the barangay hall", zip: "1870" });
+  assert.ok(t.$("po-body").textContent.includes("Receiver name"), "the Delivery card now shows the address");
+  assert.ok(!t.$("po-body").textContent.includes("Save shipping details"));
+});
+
+test("Add shipping details on the Sales view: client checks block the post; 422 marks fields; stale 409 says changed; other 409 shows the server's message", async () => {
+  const a = await openAddr(); a.open.fire("click"); await a.t.settle();
+  fillA(a.t, { ...GOODA, receiver_name: "", receiver_mobile: "817 555 0705", zip: "18A" }); saveBtn(a.t).fire("click"); await a.t.settle();
+  assert.ok(!a.t.calls.some((c) => c.startsWith("POST")));
+  for (const w of ["Enter the receiver name.", "10-digit mobile number, starting with 9", "4-digit ZIP code"]) assert.ok(a.t.$("po-body").textContent.includes(w), w);
+  for (const [ans, want, notWant] of [
+    [{ status: 422, body: { error: { code: "invalid_address", message: "Check.", fields: { zip: ["That ZIP code does not match the city."] } } } }, "That ZIP code does not match the city.", "This order changed"],
+    [{ status: 409, body: { error: { code: "stale", message: "Old." } } }, "This order changed", "Shipping details added"],
+    [{ status: 409, body: { error: { code: "address_on_file", message: "This order already has shipping details." } } }, "This order already has shipping details.", "This order changed"],
+  ] as const) {
+    const { t, open } = await openAddr({}, ans); open.fire("click"); await t.settle();
+    fillA(t, GOODA); saveBtn(t).fire("click"); await t.settle();
+    assert.ok(t.$("po-body").textContent.includes(want), want);
+    assert.ok(!t.$("po-body").textContent.includes(notWant), notWant);
+  }
 });

@@ -1,7 +1,7 @@
 /* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's Orders, the sales they closed, read only. The list and the detail come from the backend's
    POST member/sales/ and member/sales/{id}/ (apps/members/api_member_sales.py) through this storefront's proxy /dashboard/sales/api/ (window.NOOwner, owner-dash.js, reads
    the address from data-owner-api). Same table look and the same status cards as the owner's Orders; there is not one control that changes anything: no Approve, Reject, ship,
-   register or help. Show details has the order, the member's details and the full delivery address the backend sends (all unmasked, ORDERS-DIST-FULL-DETAILS), nothing more. Every word from an answer reaches the page through textContent only. Plain ES5. */
+   register or help. The one write is "Add shipping details" (ORDERS-ADD-SHIPPING-WHO, in Show details, for an order of theirs that has no delivery address). Show details has the order, the member's details and the full delivery address the backend sends (all unmasked, ORDERS-DIST-FULL-DETAILS), nothing more. Every word from an answer reaches the page through textContent only. Plain ES5. */
 (function () {
   var D = window.NOOwner;
   var STAGES3 = [["review", "Under review", "t-review", "Payment being checked"], ["needs_attention", "Needs attention", "t-attn", "Registration or address"], ["verified", "Verified", "t-done", "Payment approved"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
@@ -11,7 +11,7 @@
   var ICON = { chev: "M6 9l6 6 6-6", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5", receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4" };
   var S, token = 0;
 
-  function fresh() { return { filter: null, q: "", draft: "", rows: [], counts: {}, shipping: false, page: 1, more: false, state: "loading", open: {}, details: {}, busy: false }; }
+  function fresh() { return { filter: null, q: "", draft: "", rows: [], counts: {}, shipping: false, page: 1, more: false, state: "loading", open: {}, details: {}, addr: {}, busy: false }; }
   S = fresh();
 
   function byId(id) { return document.getElementById(id); }
@@ -72,6 +72,14 @@
       render();
     });
   }
+  /* After a write: the list and the card counts again, keeping the open order open. */
+  function refresh() {
+    var mine = token;
+    return D.call("GET", "/sales/" + query(S.page), null).then(function (r) {
+      if (mine !== token || r.status === 401 || !r.ok || !r.data || !Array.isArray(r.data.rows)) return;
+      S.rows = r.data.rows; S.counts = r.data.counts && typeof r.data.counts === "object" ? r.data.counts : S.counts; S.more = r.data.has_more === true; render();
+    });
+  }
   function toggle(id) {
     if (S.open[id]) { delete S.open[id]; render(); return; }
     S.open = {}; S.open[id] = true; /* one open at a time */ delete S.details[id]; render();
@@ -102,11 +110,70 @@
   /* ORDERS-DIST-FULL-DETAILS: the delivery card as the owner's order details show it (store-pack-orders.js deliveryCard): receiver, mobile, the whole address line, landmark. */
   function deliveryCard(d) {
     var a = d.address && typeof d.address === "object" ? d.address : {}, c = card("Delivery");
-    if (!a.receiver_name && !a.line) return add(c, h("p", "po-sub", "The buyer hasn't given a delivery address yet."));
+    if (!a.receiver_name && !a.line) { add(c, h("p", "po-sub", "The buyer hasn't given a delivery address yet.")); return d.missing_address === true && canAddAddress(d, d) ? add(c, addrBlock(d, d)) : c; }
     var line = [a.line, a.barangay, a.city, a.province, a.zip].filter(function (v) { return typeof v === "string" && v.trim(); }).join(", "), rows = [["Receiver name", a.receiver_name || ""], ["Receiver mobile", a.receiver_mobile || ""], ["Address", line]];
     if (a.landmark) rows.push(["Landmark", a.landmark]);
     return add(c, facts(rows));
   }
+  /* ---- Add shipping details (ORDERS-ADD-SHIPPING-WHO, ClickUp z8uq9mq7zw): same fields and checks as the owner's form and the buyer's address step. ---- */
+  var STALE = "This order changed. Reload it and try again.";
+  var ADDR_FIELDS = [["receiver_name", "Receiver Name", ""], ["receiver_mobile", "Receiver Mobile", "9XX XXX XXXX"], ["province", "Province", ""], ["city", "City / Municipality", ""], ["barangay", "Barangay", ""], ["zip", "ZIP Code", "e.g. 1300"],
+    ["line", "Street name, Building, House no.", "e.g. 12 Mabini St, Unit 3B"], ["landmark", "Landmark", "e.g. Near the barangay hall"]];
+  function canAddAddress(o, d) { return !!d && d.missing_address === true && o.status !== "rejected" && o.status !== "returned" && o.status !== "shipped" && o.status !== "delivered"; }
+  function addrState(id) { return S.addr[id] || (S.addr[id] = { open: false, v: {}, errs: {}, form: "", busy: false }); }
+  function addrCheck(v) {
+    var e = {}, g = function (k) { return (v[k] || "").trim(); }, mob = (v.receiver_mobile || "").replace(/\D/g, "");
+    ADDR_FIELDS.forEach(function (f) { if (!g(f[0])) e[f[0]] = "Enter the " + f[1].toLowerCase().replace("zip code", "ZIP code") + "."; });
+    if (g("receiver_mobile") && !(mob.length === 10 && mob.charAt(0) === "9")) e.receiver_mobile = "Enter the 10-digit mobile number, starting with 9.";
+    if (g("zip") && !/^\d{4}$/.test(g("zip"))) e.zip = "Enter the 4-digit ZIP code.";
+    return e;
+  }
+  function focusBad(id, errs) { for (var i = 0; i < ADDR_FIELDS.length; i++) if (errs[ADDR_FIELDS[i][0]]) { var n = byId("ad-" + ADDR_FIELDS[i][0] + "-" + id); if (n && n.focus) n.focus(); return; } }
+  function afield(label, node, id, err) {
+    var w = h("div", "po-field"), l = h("label", "", label); l.setAttribute("for", id); node.setAttribute("id", id);
+    add(w, l, node);
+    if (err) { var e = h("p", "po-error", err); e.setAttribute("id", id + "-err"); e.setAttribute("role", "alert"); node.classList.add("is-bad"); node.setAttribute("aria-invalid", "true"); node.setAttribute("aria-describedby", id + "-err"); w.appendChild(e); }
+    return w;
+  }
+  function addrBlock(o, d) {
+    var st = addrState(o.id), wrap = h("div", "po-addr");
+    if (!st.open) { var ob = btn("Add shipping details", "no-btn-primary", function () { st.open = true; render(); var f = byId("ad-receiver_name-" + o.id); if (f && f.focus) f.focus(); }); ob.setAttribute("id", "ad-open-" + o.id); return add(wrap, add(h("div", "po-actions"), ob)); }
+    add(wrap, h("p", "po-note-line", "Enter the delivery address the member gave you."));
+    ADDR_FIELDS.forEach(function (f) {
+      var key = f[0], inp = D.el("input", { type: key === "receiver_mobile" ? "tel" : "text" }); inp.value = st.v[key] || "";
+      if (f[2]) inp.setAttribute("placeholder", f[2]);
+      if (key === "zip") { inp.setAttribute("inputmode", "numeric"); inp.setAttribute("maxlength", "4"); }
+      if (key === "receiver_mobile") inp.setAttribute("inputmode", "numeric");
+      inp.addEventListener("input", function () { st.v[key] = inp.value; if (st.errs[key]) delete st.errs[key]; });
+      var w = afield(f[1] + " *", inp, "ad-" + key + "-" + o.id, st.errs[key]);
+      if (key === "receiver_mobile") { var ph = h("div", "po-phone"); w.insertBefore(ph, inp); add(ph, h("span", "po-phone-prefix", "+63"), inp); }
+      wrap.appendChild(w);
+    });
+    if (st.form) { var fe = h("p", "po-error", st.form); fe.setAttribute("role", "alert"); wrap.appendChild(fe); }
+    var go = btn("Save shipping details", "no-btn-primary", function () {
+      if (st.busy) return;
+      var e = addrCheck(st.v); st.errs = e; st.form = "";
+      if (Object.keys(e).length) { render(); focusBad(o.id, e); return; }
+      var v = st.v, mob = v.receiver_mobile.replace(/\D/g, "");
+      var body = { state_version: typeof d.state_version === "number" ? d.state_version : o.state_version, receiver_name: v.receiver_name.trim(), receiver_mobile: "0" + mob, line: v.line.trim(), province: v.province.trim(), city: v.city.trim(), barangay: v.barangay.trim(), landmark: v.landmark.trim(), zip: v.zip.trim() };
+      st.busy = true; go.setAttribute("aria-busy", "true");
+      var mine = token;
+      D.call("POST", "/sales/" + encodeURIComponent(o.id) + "/address/", body).then(function (r) {
+        st.busy = false;
+        if (mine !== token || r.status === 401) return;
+        if (r.ok && r.data && r.data.member) { D.toast("Shipping details added"); delete S.addr[o.id]; S.details[o.id] = r.data; var i = S.rows.map(function (x) { return x.id; }).indexOf(o.id); if (i >= 0) S.rows[i] = rowOf(r.data, S.rows[i]); render(); refresh(); return; }
+        var code = r.data && r.data.code, f = (r.data && r.data.fields) || {}, m = {};
+        ADDR_FIELDS.forEach(function (x) { var k = x[0], t = f[k] || (k === "zip" ? f.postal_code : ""); if (typeof t === "string" && t) m[k] = t; });
+        st.errs = m;
+        if (Object.keys(m).length) st.form = "";
+        else if (r.status === 409 && code === "stale") st.form = STALE;
+        else st.form = (r.data && typeof r.data.message === "string" && r.data.message) || "We could not save the shipping details. Try again.";
+        render(); if (Object.keys(m).length) focusBad(o.id, m);
+      });
+    });
+    return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
+  }
+  function rowOf(d, old) { var r = {}; Object.keys(old).forEach(function (k) { r[k] = old[k]; }); ["status", "needs_attention", "state_version", "missing_address"].forEach(function (k) { if (d[k] !== undefined) r[k] = d[k]; }); return r; }
   function detail(o) {
     var d = S.details[o.id], g = h("div", "mc-grid"), left = h("div", "mc-col"), right = h("div", "mc-col");
     if (!d) return skel();

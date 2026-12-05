@@ -27,7 +27,7 @@
   function MR() { return window.NOMemberRecovery || null; } /* member-recovery.js loads after this file (ClickUp z8uq9mek5y) */
   function REG() { return window.NORegistrations || null; } /* registrations.js: the Registration card of the order detail (ORDERS-PAGE-REWORK, ClickUp z8uq9mq7zw) */
 
-  function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, price: {}, dlg: null, modal: null, page: 1, busy: false }; }
+  function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, addr: {}, price: {}, dlg: null, modal: null, page: 1, busy: false }; }
   S = fresh();
 
   function byId(id) { return document.getElementById(id); }
@@ -181,8 +181,50 @@
     document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
   }
 
+  /* ---- Add shipping details (ORDERS rework, ClickUp z8uq9mq7zw): the owner enters the address the buyer has not given, the same fields and checks as the buyer's onboarding address step. ---- */
+  var ADDR_FIELDS = [["receiver_name", "Receiver Name", ""], ["receiver_mobile", "Receiver Mobile", "9XX XXX XXXX"], ["province", "Province", ""], ["city", "City / Municipality", ""], ["barangay", "Barangay", ""], ["zip", "ZIP Code", "e.g. 1300"],
+    ["line", "Street name, Building, House no.", "e.g. 12 Mabini St, Unit 3B"], ["landmark", "Landmark", "e.g. Near the barangay hall"]];
+  function canAddAddress(o) { return o.payment_status === "verified" && o.missing_address === true && o.shipment_status !== "shipped" && o.shipment_status !== "delivered" && o.shipment_status !== "returned"; }
+  function addrState(id) { return S.addr[id] || (S.addr[id] = { open: false, v: {}, errs: {}, form: "", busy: false }); }
+  function addrCheck(v) {
+    var e = {}, g = function (k) { return (v[k] || "").trim(); }, mob = (v.receiver_mobile || "").replace(/\D/g, "");
+    ADDR_FIELDS.forEach(function (f) { if (!g(f[0])) e[f[0]] = "Enter the " + f[1].toLowerCase().replace("zip code", "ZIP code") + "."; });
+    if (g("receiver_mobile") && !(mob.length === 10 && mob.charAt(0) === "9")) e.receiver_mobile = "Enter the 10-digit mobile number, starting with 9.";
+    if (g("zip") && !/^\d{4}$/.test(g("zip"))) e.zip = "Enter the 4-digit ZIP code.";
+    return e;
+  }
+  function focusBad(id, where, errs) { for (var i = 0; i < ADDR_FIELDS.length; i++) if (errs[ADDR_FIELDS[i][0]]) { var n = byId("ad-" + where + "-" + ADDR_FIELDS[i][0] + "-" + id); if (n && n.focus) n.focus(); return; } }
+  function addrBlock(o, where) {
+    var st = addrState(o.id), wrap = h("div", "po-addr");
+    if (!st.open) return add(wrap, add(h("div", "po-actions"), (function () { var b = btn("Add shipping details", "no-btn-primary", function () { st.open = true; render(); var f = byId("ad-" + where + "-receiver_name-" + o.id); if (f && f.focus) f.focus(); }); b.setAttribute("id", "ad-open-" + where + "-" + o.id); return b; })()));
+    add(wrap, h("p", "po-note-line", "Enter the delivery address the member gave you. The order stays as it is until you add the shipment."));
+    ADDR_FIELDS.forEach(function (f) {
+      var key = f[0], inp = D.el("input", { type: key === "receiver_mobile" ? "tel" : "text" }); inp.value = st.v[key] || "";
+      if (f[2]) inp.setAttribute("placeholder", f[2]);
+      if (key === "zip") { inp.setAttribute("inputmode", "numeric"); inp.setAttribute("maxlength", "4"); }
+      if (key === "receiver_mobile") inp.setAttribute("inputmode", "numeric");
+      inp.addEventListener("input", function () { st.v[key] = inp.value; if (st.errs[key]) delete st.errs[key]; });
+      var w = field(f[1] + " *", inp, "ad-" + where + "-" + key + "-" + o.id, st.errs[key]);
+      if (key === "receiver_mobile") { var ph = h("div", "po-phone"); w.insertBefore(ph, inp); add(ph, h("span", "po-phone-prefix", "+63"), inp); }
+      wrap.appendChild(w);
+    });
+    if (st.form) { var fe = h("p", "po-error", st.form); fe.setAttribute("role", "alert"); wrap.appendChild(fe); }
+    var go = btn("Save shipping details", "no-btn-primary", function () {
+      var e = addrCheck(st.v); st.errs = e; st.form = "";
+      if (Object.keys(e).length) { render(); focusBad(o.id, where, e); return; }
+      var v = st.v, mob = v.receiver_mobile.replace(/\D/g, "");
+      var body = { receiver_name: v.receiver_name.trim(), receiver_mobile: "0" + mob, line: v.line.trim(), province: v.province.trim(), city: v.city.trim(), barangay: v.barangay.trim(), landmark: v.landmark.trim(), zip: v.zip.trim() };
+      go.setAttribute("aria-busy", "true");
+      Promise.resolve(decide(o.id, "address", body, function () { st.form = STALE; }, function (r) {
+        var f = (r.data && r.data.fields) || {}, m = {}; ADDR_FIELDS.forEach(function (x) { var k = x[0], t = f[k] || (k === "zip" ? f.postal_code : ""); if (typeof t === "string" && t) m[k] = t; });
+        st.errs = m; st.form = Object.keys(m).length ? "" : msg(r, "Check the highlighted fields."); st.focus = true;
+      }, function (m2) { st.form = m2; })).then(function () { if (S.addr[o.id]) { render(); if (st.focus) { st.focus = false; focusBad(o.id, where, st.errs); } } });
+    });
+    return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
+  }
+
   /* ---- decisions ---- */
-  var DONE = { approve: "Payment approved", reject: "Payment rejected", "shipment": "Shipment added", "shipment/correct": "Shipment updated", "delivery": "Marked as delivered", "return": "Marked returned to sender" };
+  var DONE = { approve: "Payment approved", reject: "Payment rejected", "shipment": "Shipment added", "shipment/correct": "Shipment updated", "delivery": "Marked as delivered", "return": "Marked returned to sender", address: "Shipping details added" };
   function decide(id, kind, body, onStale, onInvalid, onFail) {
     var o = find(id); if (!o || S.busy) return;
     S.busy = true;
@@ -191,9 +233,9 @@
       S.busy = false;
       if (r.status === 401) return;
       if (r.ok) {
-        S.dlg = null; if (closeDlg) closeDlg(false);
+        if (kind !== "address") { S.dlg = null; if (closeDlg) closeDlg(false); } /* adding shipping details repaints the open pop-up or details instead of closing it */
         D.toast(DONE[kind] || "Saved");
-        delete S.details[id]; delete S.proofErr[id];
+        delete S.details[id]; delete S.proofErr[id]; if (kind === "address") delete S.addr[id];
         return reloadList(token, true).then(function () { if (S.open[id]) return loadDetail(id).then(function () { return loadProof(id); }); });
       }
       if (r.status === 409) { /* the API uses 409 for an old state_version ("stale") and for other conflicts (wrong_status, not_rejected, ...): only a stale one says "changed"; the rest show the server's own message. Either way reload so the row shows the real state. */
@@ -257,9 +299,12 @@
     if (d.paid_at) rows.push(["Paid at", when(d.paid_at)]);
     return add(card("Payment"), facts(rows));
   }
-  function deliveryCard(d) {
+  function deliveryCard(d, o) {
     var a = d.delivery_address && typeof d.delivery_address === "object" ? d.delivery_address : {}, c = card("Delivery");
-    if (!a.receiver_name && !a.line) return add(c, h("p", "po-sub", "The buyer hasn't given a delivery address yet. It's collected after payment, at the onboarding address step."));
+    if (!a.receiver_name && !a.line) {
+      add(c, h("p", "po-sub", "The buyer hasn't given a delivery address yet. It's collected after payment, at the onboarding address step."));
+      return o && canAddAddress(o) ? add(c, addrBlock(o, "d")) : c;
+    }
     var line = [a.line, a.barangay, a.city, a.province, a.zip || a.postal_code].filter(function (v) { return typeof v === "string" && v.trim(); }).join(", "), rows = [["Receiver name", a.receiver_name || ""], ["Receiver mobile", a.receiver_mobile || ""], ["Address", line]];
     if (a.landmark) rows.push(["Landmark", a.landmark]);
     return add(c, facts(rows));
@@ -312,7 +357,7 @@
     var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render }) : null;
     if (rg) { var rw = h("div", "pk-reg"); rw.setAttribute("id", "pk-reg-" + id); add(left, add(rw, rg)); }
     add(left, isXen(d.method ? d : o) ? paymentCard(d, o) : proofCard(id, d), historyCard(id, d));
-    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), deliveryCard(d), MR() ? MR().banner(o) : null);
+    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), deliveryCard(d, o), MR() ? MR().banner(o) : null);
     if (sub) {
       add(right, add(card("Paid to", "The account the buyer chose, as it was when they paid."), facts([["Account", sub.account_provider_name + " · " + kind], ["Account name", sub.account_name], ["Account number", "ending " + sub.account_number_last4]])));
       add(right, add(card("Payment details from the buyer"), facts([["Order total", peso(d.price_centavos)], ["Amount sent", peso(sub.amount_sent_centavos)], ["Reference number", sub.reference_number],
@@ -739,7 +784,9 @@
           any = true;
           var rows = [["Name", d.buyer_name || o.buyer_name], ["Mobile", d.contact_mobile || d.mobile_masked || o.mobile_masked || ""]], em = d.contact_email || d.buyer_email || o.contact_email || o.buyer_email;
           if (typeof em === "string" && em) rows.push(["Email", em]);
-          add(dlg, add(card("Delivery address", "The buyer hasn't given a delivery address yet."), facts(rows)));
+          var ac = add(card("Delivery address", "The buyer hasn't given a delivery address yet."), facts(rows));
+          if (canAddAddress(o)) add(ac, addrBlock(o, "a"));
+          add(dlg, ac);
         }
         if (!any) add(dlg, h("p", "po-sub", "Nothing is missing for this order now."));
         if (MR() && MR().canHelp(o)) add(dlg, MR().banner(o, "a")); /* Help this member sign in runs right here, owner only */

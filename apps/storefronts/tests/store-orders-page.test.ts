@@ -17,7 +17,7 @@ type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N
 
 const order = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, order_number: n, buyer_name: `Buyer ${n}`, payment_status: "verified", method: "bank", state_version: 3, price_centavos: 148800, created_at: "2026-12-04T02:00:00Z", package: "regular", ...over });
 
-async function openPage(o: { orders: Record<string, unknown>[]; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown } }) {
+async function openPage(o: { orders: Record<string, unknown>[]; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; address?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown } }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders"); doc.body.appendChild(app);
   const sec = doc.createElement("section"); sec.setAttribute("id", "view-orders"); app.appendChild(sec);
@@ -35,6 +35,7 @@ async function openPage(o: { orders: Record<string, unknown>[]; members?: Record
     if (u === "/dashboard/store/api/pack/orders/") ans = { status: 200, body: { orders: o.orders } };
     else if (u === "/dashboard/store/api/members/by-order/") ans = { status: 200, body: { members: o.members ?? {} } };
     else if (u === "/dashboard/store/api/pack/registrations/") ans = { status: 200, body: { registrations: (o.toReg ?? []).map((n) => ({ id: "m-" + n, order_number: n, status: "ready_to_register" })) } };
+    else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/address\/$/.test(u)) ans = o.address ?? { status: 200, body: { ok: true } };
     else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/(approve|reject)\/$/.test(u)) ans = o.decision ?? { status: 200, body: { ok: true } };
     else if (/\/pack\/orders\/[^/]+\/proofs\/[^/]+\/$/.test(u)) ans = { status: 200, body: {} };
     else if (/\/pack\/orders\/[^/]+\/$/.test(u)) ans = { status: 200, body: detail };
@@ -310,14 +311,14 @@ test("Start registration with a non-stale 409 toasts the server's message, not t
   }
 });
 
-test("Needs attention with a missing address shows the buyer's contact and the note; no address-edit control", async () => {
+test("Needs attention with a missing address shows the buyer's contact and the note, and Add shipping details", async () => {
   const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: false, missing_address: true, can_book: false })], detail: { buyer_name: "Buyer SMP1", mobile_masked: "0917***4567", contact_mobile: "+639175550705", contact_email: "ana@example.test" } });
   slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
   const txt = dlgText(t);
   for (const w of ["The buyer hasn't given a delivery address yet.", "Buyer SMP1", "+639175550705", "ana@example.test"]) assert.ok(txt.includes(w), w);
   assert.doesNotMatch(txt, /Registration/);
   assert.ok(!txt.includes("0917***4567"), "the full mobile, not the masked one");
-  assert.deepEqual(dlgBtns(t).map((b) => b.textContent), ["Close"], "no edit control: the API has no owner address endpoint");
+  assert.deepEqual(dlgBtns(t).map((b) => b.textContent), ["Add shipping details", "Close"]);
 });
 
 test("Help this member sign in also runs inline inside the Needs attention pop-up (never another page), and closing the pop-up ends the flow", async () => {
@@ -476,4 +477,57 @@ test("a long Member value wraps inside its column: the cell is the shared c-cus,
   assert.equal(c.textContent, "rosa.dist.very.long.unbroken.address@example.test");
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-orders.css"), "utf8");
   assert.match(css, /@media \(min-width:900px\)\{\s*\.sms-app \.ol-row \.c-cus\{min-width:0;overflow-wrap:anywhere;word-break:break-word\}/);
+});
+
+/* ---- Add shipping details (owner) ---- */
+const addrOrder = (over: Record<string, unknown> = {}) => order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: false, missing_address: true, can_book: false, ...over });
+const byIdIn = (t: Awaited<ReturnType<typeof openPage>>, root: N, id: string) => root.all((n) => n.getAttribute("id") === id)[0];
+const GOOD: Record<string, string> = { receiver_name: "Ana Santos", receiver_mobile: "917 555 0705", province: "Rizal", city: "Antipolo", barangay: "San Roque", zip: "1870", line: "12 Mabini St, Unit 3B", landmark: "Near the barangay hall" };
+async function fillAddr(t: Awaited<ReturnType<typeof openPage>>, where: string, vals: Record<string, string>) {
+  for (const [k, v] of Object.entries(vals)) { const i = t.doc.body.all((n) => n.getAttribute("id") === `ad-${where}-${k}-a`)[0]; i.value = v; i.fire("input"); }
+}
+
+test("Add shipping details: only for a verified, unshipped order with no address; the pop-up form posts the body (09XXXXXXXXX mobile, zip) and stays open", async () => {
+  for (const over of [{ payment_status: "pending_review" }, { shipment_status: "shipped" }, { shipment_status: "delivered" }, { shipment_status: "returned" }, { missing_address: false }]) {
+    const n = await openPage({ orders: [addrOrder({ needs_attention: true, ...over })] });
+    if (over.missing_address === false) continue;
+    const b = slotBtn(n, 0, "Needs attention"); if (b) { b.fire("click"); await n.settle(); assert.ok(!dlgBtns(n).some((x) => x.textContent === "Add shipping details"), JSON.stringify(over)); }
+  }
+  const t = await openPage({ orders: [addrOrder()], detail: { buyer_name: "Buyer SMP1" } });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Add shipping details")[0].fire("click"); await t.settle();
+  assert.match(dlgText(t), /Receiver Mobile \*/); assert.match(dlgText(t), /\+63/);
+  await fillAddr(t, "a", GOOD);
+  dlgBtns(t).filter((b) => b.textContent === "Save shipping details")[0].fire("click"); await t.settle();
+  const post = t.calls.filter((c) => c.startsWith("POST") && /address\/ /.test(c));
+  assert.equal(post.length, 1);
+  assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { receiver_name: "Ana Santos", receiver_mobile: "09175550705", line: "12 Mabini St, Unit 3B", province: "Rizal", city: "Antipolo", barangay: "San Roque", landmark: "Near the barangay hall", zip: "1870", state_version: 3 });
+  assert.ok(dlgText(t).includes("Needs attention"), "the pop-up stays open");
+});
+
+test("Add shipping details: client checks (required, mobile 10 digits starting 9, ZIP 4 digits) block the post and mark the fields", async () => {
+  const t = await openPage({ orders: [addrOrder()] });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Add shipping details")[0].fire("click"); await t.settle();
+  await fillAddr(t, "a", { ...GOOD, receiver_name: "", receiver_mobile: "817 555 0705", zip: "18A" });
+  dlgBtns(t).filter((b) => b.textContent === "Save shipping details")[0].fire("click"); await t.settle();
+  assert.ok(!t.calls.some((c) => /address\//.test(c) && c.startsWith("POST")));
+  const txt = dlgText(t);
+  for (const w of ["Enter the receiver name.", "10-digit mobile number, starting with 9", "4-digit ZIP code"]) assert.ok(txt.includes(w), w);
+});
+
+test("Add shipping details from Show details (Delivery card): 422 maps field errors, a stale 409 says the order changed, another 409 shows the server's message", async () => {
+  for (const [ans, want, notWant] of [
+    [{ status: 422, body: { error: { code: "invalid", message: "Check.", fields: { zip: "That ZIP code does not match the city." } } } }, "That ZIP code does not match the city.", "This order changed"],
+    [{ status: 409, body: { error: { code: "stale", message: "Old." } } }, "This order changed", "Shipping details added"],
+    [{ status: 409, body: { error: { code: "address_on_file", message: "This order already has an address." } } }, "This order already has an address.", "This order changed"],
+  ] as const) {
+    const t = await openPage({ orders: [addrOrder()], address: ans });
+    slotBtn(t, 0, "Show details").fire("click"); await t.settle();
+    t.doc.body.all((n) => n.getAttribute("id") === "ad-open-d-a")[0].fire("click"); await t.settle();
+    await fillAddr(t, "d", GOOD);
+    t.doc.body.all((n) => n.tagName === "BUTTON" && n.textContent === "Save shipping details")[0].fire("click"); await t.settle();
+    assert.ok(t.doc.body.textContent.includes(want), want);
+    assert.ok(!t.doc.body.textContent.includes(notWant), notWant);
+  }
 });

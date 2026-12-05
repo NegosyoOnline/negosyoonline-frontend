@@ -30,7 +30,7 @@ export function ownerQuery(search: URLSearchParams): Record<string, string> {
 }
 
 const FILTER = /^[a-z_]{1,24}$/;
-const PACK_KINDS = ["approve", "reject", "shipment", "shipment/correct", "delivery", "return"];
+const PACK_KINDS = ["approve", "reject", "shipment", "shipment/correct", "delivery", "return", "address"];
 const SHOP_KINDS = ["confirm-receipt", "cancel", "ship", "deliver"];
 const IDS = /^[A-Za-z0-9_,-]{1,14000}$/;
 

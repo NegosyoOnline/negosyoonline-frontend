@@ -546,3 +546,8 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 @media (min-width:900px){
   .sms-app .ol-row .c-cus{min-width:0;overflow-wrap:anywhere;word-break:break-word}
 }
+.sms-app .po-addr{margin-top:14px}
+.sms-app .po-phone{display:flex;align-items:stretch;border:1px solid var(--bl-select-line);border-radius:8px;background:var(--bl-select-bg);overflow:hidden}
+.sms-app .po-phone-prefix{display:flex;align-items:center;padding:0 12px;color:var(--text-2);font-size:16px;border-right:1px solid var(--bl-select-line)}
+.sms-app .po-field .po-phone input{border:0;border-radius:0;min-width:0;flex:1}
+.sms-app .po-field .po-phone .is-bad{box-shadow:inset 0 0 0 1px var(--err-line)}

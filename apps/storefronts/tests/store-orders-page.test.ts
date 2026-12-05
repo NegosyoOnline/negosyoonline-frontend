@@ -24,7 +24,7 @@ async function openPage(o: { orders: Record<string, unknown>[]; members?: Record
   const vw = doc.createElement("div"); vw.setAttribute("id", "view-pack-orders"); sec.appendChild(vw);
   const head = doc.createElement("header"); head.setAttribute("class", "view-head"); vw.appendChild(head);
   for (const [tag, id] of [["h1", "h-orders"], ["p", "po-sub"], ["div", "po-body"]] as const) { const n = doc.createElement(tag); n.setAttribute("id", id); (id === "po-body" ? vw : head).appendChild(n); }
-  for (const id of ["po-dlg-slot", "mr-root"]) { const n = doc.createElement("div"); n.setAttribute("id", id); sec.appendChild(n); }
+  for (const id of ["po-dlg-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); sec.appendChild(n); }
   doc.querySelectorAll = () => []; doc.querySelector = () => null;
   const calls: string[] = [];
   const detail = { ...order("o1", "SMP0001"), submissions: [], events: [], ...(o.detail ?? {}) };
@@ -89,6 +89,13 @@ test("Help this member sign in is only inside Show details, for a member who nev
     return t.rows()[i].parentNode!.all((n) => n.classList.contains("mc-detail"))[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Help this member sign in").length;
   };
   assert.equal(await helpIn(0), 1);
+  // the whole flow runs inline inside Show details: no other page, no "Back to order"
+  const hb = t.rows()[0].parentNode!.all((n) => n.classList.contains("mc-detail"))[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Help this member sign in")[0];
+  hb.fire("click"); await t.settle();
+  const det = t.rows()[0].parentNode!.all((n) => n.classList.contains("mc-detail"))[0];
+  assert.equal(det.all((n) => n.getAttribute("id") === "mr-inline-d").length, 1, "the flow renders inside the order's details");
+  assert.ok(!t.$("po-body").textContent.includes("Back to order"));
+  assert.equal(t.doc.getElementById("mr-root"), null);
   assert.equal(await helpIn(1), 0);
   assert.equal(await helpIn(2), 0);
   assert.equal(await helpIn(3), 0);
@@ -311,6 +318,21 @@ test("Needs attention with a missing address shows the buyer's contact and the n
   assert.doesNotMatch(txt, /Registration/);
   assert.ok(!txt.includes("0917***4567"), "the full mobile, not the masked one");
   assert.deepEqual(dlgBtns(t).map((b) => b.textContent), ["Close"], "no edit control: the API has no owner address endpoint");
+});
+
+test("Help this member sign in also runs inline inside the Needs attention pop-up (never another page), and closing the pop-up ends the flow", async () => {
+  const members = { a: { id: "m1", closed: false, has_signed_in: false } };
+  const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: false, missing_address: true, can_book: false })], members, detail: { buyer_name: "Buyer SMP1" } });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  const help = () => dlgBtns(t).filter((b) => b.textContent === "Help this member sign in");
+  assert.equal(help().length, 1, "the help card is in the pop-up");
+  help()[0].fire("click"); await t.settle();
+  const slot = t.$("po-dlg-slot");
+  assert.equal(slot.all((n) => n.getAttribute("id") === "mr-inline-a").length, 1, "the flow renders inside the pop-up");
+  assert.ok(!t.doc.body.textContent.includes("Back to order"));
+  dlgBtns(t).filter((b) => b.textContent === "Close")[0].fire("click"); await t.settle();
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  assert.equal(help().length, 1, "reopening starts from the help card again");
 });
 
 test("Needs attention with both shows both sections", async () => {

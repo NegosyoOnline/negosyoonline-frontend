@@ -576,7 +576,7 @@
     dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "po-dh");
     function close(returnFocus) {
       if (closeDlg !== close) return;
-      closeDlg = null; document.removeEventListener("keydown", onKey); clear(slot); S.dlg = null; S.modal = null; document.body.style.overflow = "";
+      closeDlg = null; document.removeEventListener("keydown", onKey); clear(slot); S.dlg = null; S.modal = null; document.body.style.overflow = ""; if (MR()) MR().stop("a");
       if (returnFocus && opener && opener.focus) opener.focus();
     }
     function onKey(e) {
@@ -742,6 +742,7 @@
           add(dlg, add(card("Delivery address", "The buyer hasn't given a delivery address yet."), facts(rows)));
         }
         if (!any) add(dlg, h("p", "po-sub", "Nothing is missing for this order now."));
+        if (MR() && MR().canHelp(o)) add(dlg, MR().banner(o, "a")); /* Help this member sign in runs right here, owner only */
       }
       add(dlg, add(h("div", "po-actions"), btn("Close", "no-btn-ghost", function () { sx.close(true); })));
     }

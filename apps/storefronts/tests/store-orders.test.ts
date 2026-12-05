@@ -172,7 +172,7 @@ test("the Orders page: one list with no tab bar, the dash's element ids, the sty
   const res = await storeOrdersPage(dashOf(f, "http://www.santetest.com/dashboard/store-orders/?order=abc"));
   assert.equal(res.status, 200);
   const page = await res.text();
-  for (const id of ["view-pack-orders", "po-body", "po-dlg-slot", "mr-root"]) assert.match(page, new RegExp(`id="${id}"`), id);
+  for (const id of ["view-pack-orders", "po-body", "po-dlg-slot"]) assert.match(page, new RegExp(`id="${id}"`), id);
   for (const gone of ["orders-tabs", "view-shop-orders", "so-body", "reg-root"]) assert.doesNotMatch(page, new RegExp(`id="${gone}"`), gone);
   assert.doesNotMatch(page, /Product Orders|>Registrations</);
   assert.ok(!OWNER_SCRIPTS.includes("js/store-shop-orders.js"), "Product Orders script is not loaded");

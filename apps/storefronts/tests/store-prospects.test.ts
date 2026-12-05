@@ -150,7 +150,7 @@ test("FIX-2: SMS, Email and Receipt open the right-side drawer (no popup); HEADE
   assert.match(js, /\/inquiries\/conversations\/" \+ encodeURIComponent\(thread\.ref\) \+ "\/reply\/"/); // the inbox's own reply route, no new one
   assert.doesNotMatch(js, /searchToHead|jr-in-head|jr-pr-toolbar|jr-pr-tools/); // the search no longer moves into the card head
   assert.match(js, /h\("label", "ct-qpill ct-search"\)/);
-  assert.match(js, /h\("div", "ct-bar"\); add\(bar, search, chips\)/); // the search on the left, then the pills
+  assert.match(js, /h\("div", "ct-bar ct-bar-fixed"\); add\(bar, search, chips\)/); // the search on the left, then the pills
   assert.match(js, /h\("div", "ct-seg ct-seg-scroll"\)/);
   assert.match(js, /"ct-seg-b" \+ \(on \? " is-on" : ""\)/);
   assert.match(js, /h\("span", "ct-chip-n tnum", count\(n\)\)/); // the stage counts the list already carries

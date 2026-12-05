@@ -439,7 +439,7 @@
     });
     add(search, icon("search", 16), lab, inp);
     var seg = h("div", "ct-seg"); seg.setAttribute("id", "ds-chips"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Filter distributors");
-    var bar = h("div", "ct-bar"); add(bar, search, seg);
+    var bar = h("div", "ct-bar ct-bar-fixed"); add(bar, search, seg);
     var body = h("div", "ds-body"); body.setAttribute("id", "ds-body");
     var flash = h("p", "ds-flash"); flash.setAttribute("id", "ds-flash"); flash.setAttribute("role", "status");
     var acts = h("div", "ct-acts ct-acts-head"); acts.setAttribute("id", "ds-actions");

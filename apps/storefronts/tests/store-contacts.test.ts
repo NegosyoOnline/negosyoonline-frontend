@@ -458,7 +458,7 @@ test("HEADER-FILTER-UNIFORM: Legacy Distributor has no card of its own; its butt
   assert.match(dist, /querySelector\("\.fn-head"\)/); // the buttons go into the Partnership card head, like My Team's
   assert.match(dist, /"ct-acts ct-acts-head"/);
   assert.match(dist, /h\("label", "ct-qpill ct-search"\)|h\("div", "ct-bar"\)/);
-  assert.match(dist, /h\("div", "ct-bar"\)[^]*?add\(bar, search, seg\)/); // the search first, then the pills: one row
+  assert.match(dist, /h\("div", "ct-bar ct-bar-fixed"\)[^]*?add\(bar, search, seg\)/); // the search first, then the pills: one row
   assert.match(dist, /"ct-seg-b" \+ \(on \? " is-on" : ""\)/);
   assert.match(dist, /dropHeadActs\(\); token\+\+|token\+\+; dropHeadActs\(\)/); // unmount takes the buttons out of the head again
   const chips = [...dist.matchAll(/\["(all|claimed|unclaimed)", "([^"]+)", "[a-z]+"\]/g)].map((m) => m[2]);

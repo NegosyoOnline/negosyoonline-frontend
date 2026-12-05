@@ -180,6 +180,12 @@
 .sms-app .jr-root .ct-seg.ct-seg-scroll::-webkit-scrollbar { display: none; }
 .sms-app .jr-root .ct-seg.ct-seg-scroll .ct-seg-b { flex: 0 0 auto; }
 .sms-app .jr-root .ct-seg.ct-seg-scroll .ct-seg-b:focus-visible { outline-offset: -2px; }
+/* Prospects and Legacy Distributor (desktop): the search is the same fixed 280px on both, with the pills to its right in the same row; the pills scroll inside their own pill when they do not fit, never wrap under the search. */
+@media (min-width: 901px) {
+  .phq .ct-bar-fixed { flex-wrap: nowrap; }
+  .phq .ct-bar-fixed .ct-qpill { flex: 0 0 280px; }
+  .sms-app .jr-root .ct-bar-fixed .ct-seg.ct-seg-scroll { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 290px); }
+}
 html[data-theme="dark"] .phq .ct-qpill, html[data-theme="dark"] .phq .ct-fsel, html[data-theme="dark"] .sms-app .jr-root .ct-seg { background: var(--sante-green-tint, #17201B); border-color: #3A4A42; color: #A9B8B0; }
 html[data-theme="dark"] .phq .ct-qpill .ct-qinput, html[data-theme="dark"] .phq .ct-fsel .ct-combo-input, html[data-theme="dark"] .sms-app .jr-root .ct-seg-b { color: #E6EDE9; }
 html[data-theme="dark"] .phq .ct-qpill .ct-qinput::placeholder { color: #A9B8B0; }

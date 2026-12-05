@@ -309,7 +309,7 @@
     });
     add(search, icon("search"), lab, inp);
     var chips = h("div", "ct-seg ct-seg-scroll"); chips.setAttribute("id", "jr-pr-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter prospects by stage");
-    var bar = h("div", "ct-bar"); add(bar, search, chips);
+    var bar = h("div", "ct-bar ct-bar-fixed"); add(bar, search, chips);
     var body = h("div", "jr-pr-body"); body.setAttribute("id", "jr-pr-body");
     add(main, t, bar, body); add(c, main);
     prChips(); prBody();

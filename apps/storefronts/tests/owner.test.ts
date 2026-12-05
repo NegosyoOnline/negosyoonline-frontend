@@ -7,7 +7,7 @@ import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { homePage, purchasesPage } from "../src/lib/dashboard-flow.ts";
 import { isMember, isStoreOwner, memberOwnerPing } from "../src/lib/django.ts";
 import { ownerApi, storeOrdersPage } from "../src/lib/owner-flow.ts";
-import { PASS, memberOwner, planOf, type Plan } from "../src/lib/member-owner.ts";
+import { CSV_WRITE_TIMEOUT_MS, PASS, memberOwner, planOf, timeoutFor, type Plan } from "../src/lib/member-owner.ts";
 import { SECTIONS, bottomItems, chrome, menuSections } from "../src/views/sante/member.ts";
 import { SITE } from "./site.ts";
 
@@ -193,4 +193,33 @@ test("memberOwner needs the secret", async () => {
   const a = await memberOwner({ host: "h", token: TOKEN, plan: plan("GET", "ping")! }, { env: { ...env, secret: "" }, fetchImpl: f.fetchImpl, log: () => {} });
   assert.equal(a.state, "failed");
   assert.equal(f.calls.length, 0);
+});
+
+test("only the two CSV writes wait longer than 10 s; every other owner call, and contacts/upload/check, still aborts at 10 s", async () => {
+  assert.equal(timeoutFor("members/distributors/import"), CSV_WRITE_TIMEOUT_MS);
+  assert.equal(timeoutFor("contacts/upload/save"), CSV_WRITE_TIMEOUT_MS);
+  for (const p of ["contacts/upload/check", "ping", "members/distributors", "members/distributors/add", "contacts", "pack/orders"]) assert.equal(timeoutFor(p), 10000, p);
+  const slow = (ms: number) => (...args: [string, RequestInit]) =>
+    new Promise<Response>((resolve, reject) => {
+      const init = args[1];
+      const t = setTimeout(() => resolve(Response.json({ added: 3 }, { status: 200 })), ms);
+      init.signal?.addEventListener("abort", () => { clearTimeout(t); reject(init.signal?.reason); });
+    });
+  const c = (fetchImpl: (...args: [string, RequestInit]) => Promise<Response>) => ({ env, fetchImpl, log: () => {} });
+  const run = (path: string, ms: number, method = "POST") => memberOwner({ host: "h", token: TOKEN, plan: planOf(method, path.split("/"), {}, { text: "x" })! }, c(slow(ms)));
+  const [imp, save, check, ping] = await Promise.all([
+    run("members/distributors/import", 10500),
+    run("contacts/upload/save", 10500),
+    run("contacts/upload/check", 10500),
+    run("ping", 10500, "GET"),
+  ]);
+  assert.deepEqual(imp, { state: "ok", status: 200, body: { added: 3 } });
+  assert.equal(save.state, "ok");
+  assert.equal(check.state, "failed");
+  assert.equal(ping.state, "failed");
+});
+
+test("the store api route exports a maxDuration above the CSV timeout", async () => {
+  const route = await import("../src/app/dashboard/store/api/[...path]/route.ts");
+  assert.ok(typeof route.maxDuration === "number" && route.maxDuration * 1000 > CSV_WRITE_TIMEOUT_MS);
 });

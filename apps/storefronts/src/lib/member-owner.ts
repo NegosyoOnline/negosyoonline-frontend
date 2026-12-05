@@ -188,6 +188,11 @@ const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"
 const FILE_MAX = 12_000_000;
 
 const TIMEOUT_MS = 10000;
+/** The two CSV writes (the Legacy Distributor list import and the Store Contacts upload save) walk a whole file on the backend and can take longer than
+    10 s; they alone wait up to this long. It must stay under maxDuration of the store api route (60 s). contacts/upload/check stays at TIMEOUT_MS. */
+export const CSV_WRITE_TIMEOUT_MS = 55000;
+const CSV_WRITES = new Set(["members/distributors/import", "contacts/upload/save"]);
+export const timeoutFor = (path: string): number => (CSV_WRITES.has(path) ? CSV_WRITE_TIMEOUT_MS : TIMEOUT_MS);
 
 export type OwnerArgs = { host: string; token: string; visitor_ip?: string; plan: Plan };
 export type OwnerAnswer = { state: "ok"; status: number; body: unknown } | { state: "file"; type: string; bytes: ArrayBuffer } | { state: "failed" };
@@ -210,7 +215,7 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
       body: JSON.stringify(payload),
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutFor(a.plan.path)),
     });
   } catch (error) {
     const name = error instanceof Error ? error.name : "";

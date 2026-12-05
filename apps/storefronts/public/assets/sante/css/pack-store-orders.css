@@ -532,3 +532,8 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
   .sms-app .ol-tiles.off{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sms-app .ol-rows .mc-rowwrap.is-open .mc-detail{margin:0 10px 12px;padding:12px}
 }
+
+/* ORDERS-LOCAL-FEEDBACK-3: the Member cell (owner Orders and the member's read-only Orders share .c-cus) stays inside its column; a long unbroken value such as an e-mail wraps to a second line and never runs under the Item column. */
+@media (min-width:900px){
+  .sms-app .ol-row .c-cus{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+}

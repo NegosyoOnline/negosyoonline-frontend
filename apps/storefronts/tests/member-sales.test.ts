@@ -202,3 +202,12 @@ test("Show more asks for the next page", async () => {
   more.fire("click"); await t.settle();
   assert.ok(t.calls.some((c) => /page=2/.test(c)));
 });
+
+test("a long Member value wraps inside its column: the member's row is an ol-row whose c-cus cell gets the shared wrap from 900px up", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1", { member_name: "rosa.dist.very.long.unbroken.address@example.test" })] });
+  const r = t.rows()[0];
+  assert.ok(r.classList.contains("ol-row"));
+  assert.equal(t.cell(r, "c-cus").textContent, "rosa.dist.very.long.unbroken.address@example.test");
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-orders.css"), "utf8");
+  assert.match(css, /@media \(min-width:900px\)\{\s*\.sms-app \.ol-row \.c-cus\{min-width:0;overflow-wrap:anywhere;word-break:break-word\}/);
+});

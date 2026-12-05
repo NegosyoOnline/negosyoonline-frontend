@@ -263,3 +263,12 @@ test("reset() of the recovery flow and hide() of the Orders page run without thr
   assert.doesNotThrow(() => w.NOPackOrders.hide());
   assert.equal(t.$("view-pack-orders").hidden, false);
 });
+
+test("a long Member value wraps inside its column: the cell is the shared c-cus, which has min-width:0 and wraps unbroken text from 900px up", async () => {
+  const t = await openPage({ orders: [order("o1", "SMP0001", { buyer_name: "rosa.dist.very.long.unbroken.address@example.test" })] });
+  const c = t.cell(t.rows()[0], "c-cus");
+  assert.ok(c, "the Member cell carries c-cus");
+  assert.equal(c.textContent, "rosa.dist.very.long.unbroken.address@example.test");
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-orders.css"), "utf8");
+  assert.match(css, /@media \(min-width:900px\)\{\s*\.sms-app \.ol-row \.c-cus\{min-width:0;overflow-wrap:anywhere;word-break:break-word\}/);
+});

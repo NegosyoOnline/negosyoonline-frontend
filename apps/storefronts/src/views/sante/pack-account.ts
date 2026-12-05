@@ -379,7 +379,6 @@ ${a.membership_agreement.accepted ? html`<span class="badge ok">Accepted</span>`
 
 ${a.has_avatar ? html`<form method="post" action="${AVATAR_PATH}" id="ac-rm-form" hidden><input type="hidden" name="action" value="delete"></form>` : ""}
 ${profileModal(v)}${addressModal(v)}${contactModal("mobile", a)}${contactModal("email", a)}${contactModal("alt_email", a)}${photoModal(over)}
-<div class="ac-toasts" id="ac-toasts" role="status" aria-live="polite"></div>
 ${termsDialog(agreedVer)}
 </div>`;
 }

@@ -88,8 +88,6 @@
 .ds-root .ds-act-up:hover { background: rgba(255, 255, 255, .16); }
 .ds-root .ds-act:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .ds-root .ds-tools { width: min(320px, 100%); }
-.ds-root .ds-flash { margin: 0; font-size: 15px; font-weight: 600; color: var(--chip-ok); }
-.ds-root .ds-flash.is-on { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--card-line); border-radius: 8px; background: var(--chip-ok-bg); }
 .ds-root .ds-c-sponsor, .ds-root .ds-c-diamond { min-width: 120px; overflow-wrap: anywhere; }
 
 @media (min-width: 641px) {

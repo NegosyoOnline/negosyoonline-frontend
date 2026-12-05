@@ -51,7 +51,7 @@ test("the bar lists Home, Products and Partnership, no More menu, then the bell 
   const body = await (await home({ "member/me": [ME], "member/pack": [FREE], "member/notices": [ok({ notices: [] })] })).text();
   const nav = body.slice(body.indexOf('id="pdnLinks"'), body.indexOf("</ul>", body.indexOf('id="pdnLinks"')));
   const labels = [...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(labels, ["Home /dashboard/", "Products /dashboard/products/", "Partnership /dashboard/partnership/"]);
+  assert.deepEqual(labels, ["Home /dashboard/", "Products /dashboard/products/", "Partnership /dashboard/partnership/referral-links/"]);
   assert.doesNotMatch(nav, /data-pdn-earn|More|Training|Media Library|Affiliate Hub|Membership|Help/);
   assert.doesNotMatch(nav, /Orders|Dashboard<|Buy|Cart/);
   assert.match(nav, /<a href="\/dashboard\/"[^>]*aria-current="page"/);
@@ -193,7 +193,7 @@ test("Affiliate Hub says the orders are in the app, with the app link only when 
     const without = await (await page(dashOf(fake({ "member/me": [ME], "member/pack": [FREE] })))).text();
     assert.match(without, /placed and tracked in the Sant/);
     assert.doesNotMatch(without, /Open the Sant/);
-    assert.doesNotMatch(withLink + without, /earnings|referral/i);
+    assert.doesNotMatch((withLink + without).replaceAll("/dashboard/partnership/referral-links/", ""), /earnings|referral/i); // the Partnership bar link itself is /referral-links/
   }
 });
 

@@ -36,6 +36,19 @@ export function referralLink(host: string, username: string): string {
   return u && h ? `https://${h}/funnel/upgrade-sale/?ref=${encodeURIComponent(u)}` : "";
 }
 
+/** The pages on the Referral Links page (ClickUp z8uq9mq94d, Coach Ed: "Referral Links"). Both carry the visitor's `?ref=<username>` (js/pack-visit.js and js/upgrade-sale.js send it with the visit begin),
+    so a link is the member's referral link with the page's own path. Sources: src/lib/seo.ts (LANDING_PATH), src/views/sante/upgrade-sale.ts (UPGRADE_SALE_PATH; its FAQ gives the audience). */
+export const REFERRAL_PAGES = [
+  { key: "membership-pack", name: "Membership Pack", path: "/funnel/membership-pack/landing-page/", purpose: "Introduces Santé and the Membership Pack. Share it with anyone who wants to become a Santé member.", hint: "Everyone who joins through this link becomes part of your team." },
+  { key: "upgrade-sale", name: "Upgrade Sale", path: "/funnel/upgrade-sale/", purpose: "The Santé Business Upgrade Sale, for TWC affiliates who are not yet Santé Members. It runs for a limited time.", hint: "" },
+] as const;
+
+/** A page's personal link: the member's referral link (same host, same `?ref=<username>`) with that page's path. "" when the member has no referral link yet. */
+export function referralLinkFor(referral: string, path: string): string {
+  if (!referral) return "";
+  try { const u = new URL(referral); u.pathname = path; return u.toString(); } catch { return ""; }
+}
+
 /* Rank Milestones (Coach Ed, RANK-DESIGN-YES, 2026-12-01): a display-only ladder of eight milestones (Member first, then Distributor, then the six Director ranks; Coach Ed, PARTNER-UI-UPDATE-1-FIX-1 and FIX-3 H1). The member API (member/me, the member object)
    carries `rank`, one of these slugs or null; anything else is read as null. No recruit counts, thresholds, rings or progress bars. */
 export const RANKS = [

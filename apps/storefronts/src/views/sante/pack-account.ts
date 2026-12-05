@@ -299,8 +299,7 @@ export function accountContent(a: AccountInfo, view: Omit<AccountView, "a"> = {}
   return html`<style>${safe(PANEL_CSS)}${safe(TERMS_CSS)}</style>
 <div class="ac" id="pp-dash-account" data-ac${auto ? html` data-ac-open-auto="${auto}"` : ""}>
 ${a.hold_banner ? html`<div class="note warn" role="status"><b>${a.hold_banner}</b></div>` : ""}
-<h1>Account Settings</h1>
-<p class="ac-sub">Manage your profile, contact details and agreements.</p>
+<h1 class="sr-only">Account Settings</h1>
 ${notice ? html`<div class="note info" role="status">${notice}</div>` : ""}
 ${over.error ? html`<div class="note bad" role="alert">${over.error}</div>` : ""}
 
@@ -333,7 +332,6 @@ ${next ? html`<p class="ac-eyebrow">Account setup</p><h3>Continue setup</h3><p>$
 </div>
 </section>
 
-<h2 class="ac-sect"><span class="ac-sect-ico">${ICON.person}</span>Personal account</h2>
 <div class="ac-grid">
 <section class="pk-card ac-card" aria-labelledby="ac-t-profile">
 ${cardHead("Profile Details", "Your name, gender and date of birth.", ICON.person, edit("profile"))}
@@ -379,7 +377,6 @@ ${a.membership_agreement.accepted ? html`<span class="badge ok">Accepted</span>`
 
 ${a.has_avatar ? html`<form method="post" action="${AVATAR_PATH}" id="ac-rm-form" hidden><input type="hidden" name="action" value="delete"></form>` : ""}
 ${profileModal(v)}${addressModal(v)}${contactModal("mobile", a)}${contactModal("email", a)}${contactModal("alt_email", a)}${photoModal(over)}
-<div class="ac-toasts" id="ac-toasts" role="status" aria-live="polite"></div>
 ${termsDialog(agreedVer)}
 </div>`;
 }

@@ -7,7 +7,7 @@
    message drawer, no commission or earnings; Academy (course cards go straight to the lesson, as _section_academy.html and progress.get_academy_overview do) and Media Library are this member's own Training and Media Library;
    the SMS Marketing entry shows only for a Distributor. Every server value goes through the `html` tag (escaped). */
 import { html, type Markup } from "../../lib/html.ts";
-import { EMPTY_HUB, STAGE_LABELS, rankState, sourceLabel, stageTone, type Hub, type Prospect, type Stage, type TeamMember } from "./partnership-config.ts";
+import { EMPTY_HUB, REFERRAL_PAGES, STAGE_LABELS, rankState, referralLinkFor, sourceLabel, stageTone, type Hub, type Prospect, type Stage, type TeamMember } from "./partnership-config.ts";
 import type { Course } from "../../lib/training-api.ts";
 import type { MediaAsset, MediaList } from "../../lib/media-api.ts";
 import { dateText, mediaLibrary, type Filters } from "./media.ts";
@@ -18,6 +18,7 @@ import { asset } from "../../lib/assets.ts";
 export const PARTNERSHIP_PATH = "/dashboard/partnership/";
 export { ACADEMY_PATH };
 export const SMS_PATH = "/dashboard/partnership/sms/"; // a distributor's SMS Marketing: a page of this frame (the old /dashboard/sms/ redirects here)
+export const REFERRAL_LINKS_PATH = "/dashboard/partnership/referral-links/"; // the Referral Links page of this frame (ClickUp z8uq9mq94d)
 export const STORE_CONTACTS_PATH = "/dashboard/partnership/store-contacts/";
 export const NO_PROSPECTS = "No prospects yet";
 export const NO_TEAM = "No team members yet";
@@ -32,30 +33,17 @@ const I = {
   crown: "M3 8l4 4 5-7 5 7 4-4-2 11H5z", copy: "M9 9h11v11H9z|M5 15H4V4h11v1", check: "M5 12.5l4.5 4.5L19 7.5", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z|M21 21l-4.3-4.3",
   target: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z|M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", users: "M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2|M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z|M22 20v-2a4 4 0 0 0-3-3.9|M16 3.1a4 4 0 0 1 0 7.8",
   cap: "M2 9l10-5 10 5-10 5z|M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5", photo: "M3 5h18v14H3z|M3 16l5-5 4 4 3-3 6 6|M8.5 9.5h.01", sliders: "M4 6h10|M18 6h2|M4 12h4|M12 12h8|M4 18h12|M20 18h0|M14 4v4|M8 10v4|M16 16v4",
+  link: "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1|M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1", share: "M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7|M16 6l-4-4-4 4|M12 2v13", open: "M14 4h6v6|M20 4l-9 9|M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
   chat: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z", lock: "M5 11h14v9H5z|M8 11V8a4 4 0 0 1 8 0v3", play: "M8 5v14l11-7z",
 };
 
 function ringStyle(p: number): string { return `--p:${Math.max(0, Math.min(100, p))}`; }
 
-function rankHero(hub: Hub, rank: unknown): Markup {
+/* The hero is only the Rank Milestones rail (ClickUp z8uq9mq94d): the "Current rank" block went (the rank stays on the rail, "Your rank", and in Settings) and the referral link bar
+   went to the Referral Links page. */
+function rankHero(rank: unknown): Markup {
   const r = rankState(rank);
-  const link = hub.referral_link;
   return html`<section class="phq-card rank-hero" data-phq="rank">
-  <div class="rank-top">
-    <div class="rank-id">
-      <div class="rank-badge${r.slug ? "" : " none"}">${SVG(I.crown, 28)}</div>
-      <div>
-        <div class="rank-eyebrow">Current rank</div>
-        <div class="rank-name" data-phq="rank-name">${r.label}</div>
-      </div>
-    </div>
-    <div class="ref-bar" data-phq="ref">
-      <span class="ref-lbl">Your referral link</span>
-      ${link
-        ? html`<span class="ref-url tnum" title="${link}">${link.replace(/^https:\/\/(www\.)?/, "")}</span><button class="ref-copy" type="button" data-phq-copy="${link}" data-phq-msg="Referral link copied.">${SVG(I.copy, 14)}<span>Copy</span></button><span class="ref-hint">Everyone who joins through this link becomes part of your team.</span>`
-        : html`<span class="ref-url ref-none">${NO_LINK}</span><button class="ref-copy" type="button" disabled>${SVG(I.copy, 14)}<span>Copy</span></button>`}
-    </div>
-  </div>
   <div class="rank-div" role="separator" aria-label="Rank milestones"><span>Rank Milestones</span></div>
   <div class="rank-rail-wrap"><div class="rank-rail" role="list" aria-label="Partner ranks">${r.steps.map((t, i) => html`
     <div class="rr-step ${t.state}" role="listitem" data-rank="${t.slug}" data-state="${t.state}"${t.state === "current" ? html` aria-current="step"` : ""}>
@@ -239,7 +227,7 @@ export type Frame = { hub: Hub; rank: unknown; academy: { done: number; total: n
 /** A frame with nothing read yet (the store pages when a read fails, and the tests). */
 export const EMPTY_FRAME: Frame = { hub: EMPTY_HUB, rank: null, academy: { done: 0, total: 0 }, media: 0, sms: false, owner: true };
 export type StoreKey = "contacts" | "sms";
-export type MenuKey = "prospects" | "team" | "academy" | "media" | "legacy" | "settings" | "inbox" | StoreKey;
+export type MenuKey = "prospects" | "team" | "academy" | "media" | "legacy" | "settings" | "inbox" | "referral-links" | StoreKey;
 
 /** The vertical menu (column 1): one list for every page that draws the Partnership tabs. On the Partnership page the own items are buttons that switch the body in place
     (`linked` false); on a store page they are links back to it (#key), and the store item for that page is the current one. SMS Marketing sits below My Team and is never shown twice:
@@ -247,32 +235,51 @@ export type MenuKey = "prospects" | "team" | "academy" | "media" | "legacy" | "s
     There is no Store Prospect List item (the owner's list is the Prospects body), no Store Contacts item (the owner's contacts are the My Team body) and no Store Inbox item (hidden for now), PARTNER-UI-UPDATE-1-FIX-1. */
 export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Markup {
   const body = (icon: string, label: string, count: string | number | null): Markup => html`${SVG(icon, 15)} <span class="sec-lbl">${label}</span>${count === null ? "" : html` <span class="sec-count tnum">${count}</span>`}`;
-  const own = (key: Exclude<MenuKey, StoreKey>, icon: string, label: string, count: string | number | null): Markup => {
+  const own = (key: Exclude<MenuKey, StoreKey | "referral-links">, icon: string, label: string, count: string | number | null): Markup => {
     const on = key === active;
     return linked
       ? html`<a class="sec-tab${on ? " active" : ""}" href="${PARTNERSHIP_PATH}#${key}"${on ? html` aria-current="page"` : ""}>${body(icon, label, count)}</a>`
       : html`<button class="sec-tab${on ? " active" : ""}" type="button" role="tab" aria-selected="${on ? "true" : "false"}" data-phq-tab="${key}">${body(icon, label, count)}</button>`;
   };
+  /* Referral Links: a page of this frame for everyone (Member, Distributor and the store owner); a link, like the SMS Marketing item. */
+  const links = html`<a class="sec-tab${active === "referral-links" ? " active" : ""}" href="${REFERRAL_LINKS_PATH}"${active === "referral-links" ? html` aria-current="page"` : ""} data-phq="referral-links-tab">${body(I.link, "Referral Links", null)}</a>`;
   const sms = f.owner
     ? (active === "sms"
       ? html`<a class="sec-tab active" href="${STORE_SMS_PATH}" aria-current="page" data-phq="store-sms-tab">${body(I.chat, "SMS Marketing", null)}</a>`
       : html`<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">${body(I.chat, "SMS Marketing", null)}</a>`)
     : f.sms ? html`<a class="sec-tab${active === "sms" ? " active" : ""}" href="${SMS_PATH}"${active === "sms" ? html` aria-current="page"` : ""} data-phq="sms-tab">${body(I.chat, "SMS Marketing", null)}</a>` : "";
   return html`<div class="sec-tabs" aria-label="Partnership sections"${linked ? "" : html` role="tablist" aria-orientation="vertical" data-phq-tabs`}>
-    ${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "My Team", f.storeTeam ? null : f.hub.team.length)}${sms}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${f.legacy ? own("legacy", I.users, "Legacy Distributor", null) : ""}${own("settings", I.sliders, "Settings", null)}
+    ${links}${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "My Team", f.storeTeam ? null : f.hub.team.length)}${sms}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${f.legacy ? own("legacy", I.users, "Legacy Distributor", null) : ""}${own("settings", I.sliders, "Settings", null)}
   </div>`;
 }
 
 /** The one Partnership frame: the rank hero, then two columns, the menu and the body. `page` is the wrapper's data-md-page. */
 export function partnershipFrame(f: Frame, o: { page: string; active: MenuKey; linked: boolean; body: Markup }): Markup {
   return html`<div class="pd md-plain phq" data-md-page="${o.page}">
-  ${rankHero(f.hub, f.rank)}
+  ${rankHero(f.rank)}
   <div class="phq-cols">
     ${partnershipMenu(f, o.active, o.linked)}
     <div class="phq-body">${o.body}</div>
   </div>
-  <div class="phq-toast" id="phq-toast" role="status" aria-live="polite"><span id="phq-toast-msg"></span></div>
 </div>`;
+}
+
+/* Referral Links (ClickUp z8uq9mq94d): each shareable page of Santé with this member's own link (the hub's referral link, same host and ?ref=<username>), Copy, Share (the phone's share sheet where there is one, else Copy) and Open.
+   The old hero hint moved to the Membership Pack row. Without a link the card says NO_LINK and no row has buttons. Wired by js/pack-partnership.js (data-phq-copy, data-phq-share). */
+function referralRow(page: (typeof REFERRAL_PAGES)[number], base: string): Markup {
+  const link = referralLinkFor(base, page.path);
+  return html`<li class="rl-row" data-referral="${page.key}">
+    <div class="rl-info"><div class="rl-name">${page.name}</div><p class="rl-purpose">${page.purpose}</p>${page.hint ? html`<p class="rl-hint">${page.hint}</p>` : ""}</div>
+    ${link
+      ? html`<div class="rl-link tnum" title="${link}">${link.replace(/^https:\/\/(www\.)?/, "")}</div>
+    <div class="rl-actions"><button class="phq-btn phq-btn-sm" type="button" data-phq-copy="${link}" data-phq-msg="Link copied.">${SVG(I.copy, 14)}<span>Copy</span></button><button class="phq-btn phq-btn-sm phq-btn-ghost" type="button" data-phq-share="${link}" data-phq-title="${page.name}" data-phq-msg="Link copied.">${SVG(I.share, 14)}<span>Share</span></button><a class="phq-btn phq-btn-sm phq-btn-ghost" href="${link}" target="_blank" rel="noopener">${SVG(I.open, 14)}<span>Open</span></a></div>`
+      : html`<div class="rl-link rl-none">${NO_LINK}</div>`}
+  </li>`;
+}
+
+/** The body of /dashboard/partnership/referral-links/: one row per page in REFERRAL_PAGES. */
+export function referralLinksContent(hub: Hub): Markup {
+  return html`<section class="phq-card phq-store">${cardHead(I.link, "Referral Links", "Your personal links to share")}<ul class="rl-list" data-phq="referral-links">${REFERRAL_PAGES.map((p) => referralRow(p, hub.referral_link))}</ul></section>`;
 }
 
 /** The Academy card holding one lesson (PARTNER-UI-UPDATE-1-FIX-3 H8): the same frame as the Academy tab (hero and menu stay), only the card body is the lesson. */

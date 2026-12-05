@@ -45,16 +45,8 @@
   });
 
 
-  /* ---- toast ---- */
-  function toast(text, bad) {
-    var region = document.getElementById("ac-toasts");
-    if (!region) return;
-    var el = document.createElement("div");
-    el.className = "ac-toast" + (bad ? " bad" : "");
-    el.textContent = text;
-    region.appendChild(el);
-    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 6000);
-  }
+  /* ---- toast: the shared Santé toast (js/sante-toast.js), a card at the top right ---- */
+  function toast(text, bad) { if (window.NOToast) window.NOToast(text, "", bad ? "error" : ""); }
 
   function fetchJson(url, body) {
     var headers = { "Content-Type": "application/x-www-form-urlencoded", "X-Ac-Fetch": "1", Accept: "application/json" };

@@ -1,5 +1,5 @@
 /* Distributor SMS Marketing (ClickUp z8uq9mn1rd): the dash tokens and the dash's shared pieces the ported Inbox, Bulk SMS, Schedule SMS and Contacts
-   screens use (apps/dash dash.css: the colour tokens, .no-btn, .chip, .dash-card, the toast), scoped to .sms-app so nothing of the member page changes.
+   screens use (apps/dash dash.css: the colour tokens, .no-btn, .chip, .dash-card), scoped to .sms-app so nothing of the member page changes.
    Light is the default; the member dashboard's dark theme is html[data-theme="dark"] (pack-member-bar.js). */
 .sms-app {
   --bg: #F7F8FC; --card: #FFFFFF; --card-line: #DFE4EF; --card-shadow: 0 1px 2px rgba(11,22,63,.05); --text: #0B163F; --text-2: #5A6479; --meta: #5A6479; --link: #173DB8; --link-hover: #0F2C8F; --ghost-text: #0B163F; --ghost-line: #7D879E; --ghost-bg: #FFFFFF; --ghost-hover: #EEF1F9; --switch-bg: #FFFFFF; --switch-line: #C5CDE0; --switch-text: #5A6479; --switch-text-hover: #0B163F; --tile: #E8EDFB; --tile-ink: #173DB8; --banner: #EEF2FD; --banner-line: #C5D1F5; --banner-text: #3A4560; --skeleton: #E4E8F2; --err-bg: #FDF0EE; --err-line: #E3A89D; --err-h: #A8321F; --err-text: #5A2A22; --focus: var(--pk-focus, #03572d); --cat: #173DB8; --chip-ok-bg: #E2F5EC; --chip-ok: #146B45; --chip-info-bg: #E8EDFB; --chip-info: #173DB8; --chip-neutral-bg: #EEF1F7; --chip-neutral: #3A4560;
@@ -39,18 +39,3 @@ html[data-theme="dark"] .sms-app {
 .sms-app .icon-tile { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; background: var(--tile); color: var(--tile-ink); }
 .sms-app .icon-tile svg { width: 22px; height: 22px; }
 
-/* the toast: a card at the top right (the dash toast, over the member bar) */
-.sms-app .toast { position: fixed; top: 32px; right: 40px; z-index: 200; display: flex; align-items: flex-start; gap: 14px; width: min(380px, calc(100vw - 32px)); padding: 16px 16px 18px 16px; background: var(--card); color: var(--text); border-radius: 10px; box-shadow: 0 0 0 1px var(--card-line), 0 18px 40px -12px rgba(0,0,0,.45); overflow: hidden; opacity: 0; transform: translateX(24px) scale(.98); transition: opacity .3s ease, transform .3s cubic-bezier(.2, .8, .2, 1); }
-.sms-app .toast.show { opacity: 1; transform: none; }
-.sms-app .toast-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--chip-ok-bg); color: var(--chip-ok); }
-.sms-app .toast-body { flex: 1; min-width: 0; }
-.sms-app .toast-title { margin: 0; font-weight: 800; font-size: .98rem; line-height: 1.3; }
-.sms-app .toast-sub { margin: 2px 0 0; font-size: 14px; line-height: 1.4; color: var(--text-2); font-weight: 500; }
-.sms-app .toast-close { flex: none; width: 44px; height: 44px; margin: -8px -8px 0 0; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font-size: 22px; line-height: 1; cursor: pointer; }
-.sms-app .toast-close:hover { background: var(--ghost-hover); color: var(--text); }
-.sms-app .toast-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: linear-gradient(90deg, #1f8a4c, #4cc17f); transform-origin: left; animation: sms-toast-bar 4.5s linear forwards; }
-.sms-app .toast.toast-error .toast-icon { background: var(--err-bg); color: var(--err-h); }
-.sms-app .toast.toast-error .toast-bar { background: var(--err-line); }
-@keyframes sms-toast-bar { to { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .sms-app .toast { transition: none; } .sms-app .toast-bar { animation: none; display: none; } }
-@media (max-width: 899.98px) { .sms-app .toast { top: calc(8px + env(safe-area-inset-top)); left: 16px; right: 16px; width: auto; max-width: calc(100vw - 32px); box-sizing: border-box; } }

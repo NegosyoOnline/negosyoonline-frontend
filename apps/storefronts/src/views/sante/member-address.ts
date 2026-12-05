@@ -7,10 +7,9 @@
    - Province, City / Municipality, Barangay and the ZIP are the one picker every Santé address form uses (ClickUp z8uq9mkmwb), posting the
      same names: province, city, barangay, zip. */
 import { html, type Markup } from "../../lib/html.ts";
-import type { Address } from "../../lib/shop-api.ts";
-import { addressPicker, pickerData } from "./address-picker.ts";
-import { ZIP_PATH } from "./shop-checkout.ts";
-import { MSG_ADDRESS_LOCKED, MSG_ADDRESS_UNREADABLE } from "../../lib/shop-flow-text.ts";
+import type { Address } from "../../lib/address-api.ts";
+import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
+import { MSG_ADDRESS_LOCKED, MSG_ADDRESS_UNREADABLE } from "../../lib/address-text.ts";
 
 export const ADDRESS_PAGE_PATH = "/dashboard/address/";
 

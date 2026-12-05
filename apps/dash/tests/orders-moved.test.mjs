@@ -125,9 +125,8 @@ test("the sites are read once for a short while, not once per link", async () =>
 
 test("wiring: both Orders menu links start hidden, the script loads before the Orders scripts, and the old screens hand over the sites they read", () => {
   assert.equal((HTML.match(/data-route="orders" data-orders-nav hidden/g) || []).length, 2); // the side menu and the bottom bar
-  assert.ok(HTML.indexOf("orders-moved.js") > 0 && HTML.indexOf("orders-moved.js") < HTML.indexOf("pack-orders.js") && HTML.indexOf("orders-moved.js") < HTML.indexOf("shop-orders.js"));
+  assert.ok(HTML.indexOf("orders-moved.js") > 0 && HTML.indexOf("orders-moved.js") < HTML.indexOf("pack-orders.js"));
   assert.match(read("pack-orders.js"), /NOOrdersMoved\.take\(sites, "pack"\)/);
-  assert.match(read("shop-orders.js"), /NOOrdersMoved\.take\(sites, "product"\)/);
   const dash = read("dashboard.js");
   assert.match(dash, /data-orders-link/);
   assert.match(dash, /NOOrdersMoved\.link\(grid\)/);

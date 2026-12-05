@@ -3,17 +3,15 @@
    reads the clock. API strings reach the page through textContent, D.el or input.value only. */
 (function () {
   var D = window.NODash, $ = function (id) { return document.getElementById(id); };
-  var VIEWS = ["overview", "orders", "shop-orders", "orders-new", "products", "storefront", "media-library", "earnings", "people", "usage", "subscription", "account", "help", "referral",
-    "settings-general", "settings-plans", "settings-billing", "settings-payments", "inbox", "settings-meta-pixel", "settings-notices", "training", "training-course", "training-live", "media", "journey", "settings-shipping", "settings-domain", "settings-automation", "settings-notification", "contacts", "edu", "edu-edit"];
-  var TAB_VIEWS = ["overview", "orders", "shop-orders", "orders-new", "products", "inbox"]; /* every other view is reached through the mobile More sheet */
+  var VIEWS = ["overview", "orders", "orders-new", "storefront", "media-library", "earnings", "people", "usage", "subscription", "account", "help", "referral",
+    "settings-general", "settings-plans", "settings-billing", "settings-payments", "inbox", "settings-meta-pixel", "settings-notices", "training", "training-course", "training-live", "media", "journey", "settings-shipping", "settings-domain", "settings-automation", "settings-notification", "contacts", "pim"];
+  var TAB_VIEWS = ["overview", "orders", "orders-new", "inbox"]; /* every other view is reached through the mobile More sheet */
   /* Launch scope (ClickUp z8uq9mek5z, Manager 2026-11-13, Coach Ed ruling log 1100430000509244): Santé Site Type only. The pages
      left out of this table are hidden: their address falls back to Overview and no link reaches them. Their views, view
      names and page scripts stay in the code; to bring a page back, add its line here and its link to index.html. */
   var ROUTES = {
     "/": { view: "overview", title: "Dashboard | NegosyoOnline" },
     "/orders/": { view: "orders", title: "Orders | NegosyoOnline" },
-    "/products/": { view: "products", title: "Products | NegosyoOnline" }, /* back for launch (z8uq9mek5w): the shared Santé catalog */
-    "/orders/products/": { view: "shop-orders", nav: "orders", title: "Product Orders | NegosyoOnline" }, /* Orders > Product Orders (z8uq9mekuw); nav: the menu link that stays current */
     "/account/": { view: "account", title: "Account Settings | NegosyoOnline" },
     "/help/": { view: "help", title: "Help Center | NegosyoOnline" }, /* back for launch (z8uq9mekvc): six articles, reached from the profile menu */
     "/settings/business/": { view: "settings-general", title: "Business Settings | NegosyoOnline" },
@@ -32,8 +30,7 @@
     "/training/": { view: "training", title: "Training | NegosyoOnline" }, /* Training editor (z8uq9mezdj): its links show only while the API says Training is open (training.js probe) */
     "/training/course/": { view: "training-course", nav: "training", title: "Course | Training | NegosyoOnline" }, /* the course is named by ?id= */
     "/training/live/": { view: "training-live", nav: "training", title: "Live trainings | Training | NegosyoOnline" },
-    "/product-education/": { view: "edu", title: "Product education | NegosyoOnline" }, /* Product education editor (z8uq9mn2c9): its links show only while the API says it is open (education.js probe) */
-    "/product-education/edit/": { view: "edu-edit", nav: "edu", title: "Article | Product education | NegosyoOnline" }, /* the article is named by ?id=; no ?id= is a new article */
+    "/product-information/": { view: "pim", title: "Product Information | NegosyoOnline" }, /* the Product Information editor (ROPD FE-1, z8uq9mq892): the HQ product editor in this dashboard, for the Santé catalog owner only (sante.js probe); its sections are /product-information/<section>/ (see pimPath) */
     "/media/": { view: "media", title: "Media Library | NegosyoOnline" }, /* Media Library editor (z8uq9mezdk): its links show only while the API says the Media Library is open (media.js probe) */
     "/prospect-list/": { view: "journey", title: "Prospect List | NegosyoOnline" } /* Santé Prospect List (z8uq9meyqk, z8uq9mfw14), once the Journey at /journey/ (see MOVED): its links show only while the API says it is open (journey.js probe) */
   };
@@ -41,8 +38,14 @@
   ROUTES["/contacts/"] = { view: "contacts", title: "Contacts | NegosyoOnline" };
   /* An address that has moved: the address bar is rewritten to where its content now lives. Santé setup is a card on
      Business Settings (ClickUp z8uq9m92ez, Coach Ed's ruling of 2026-11-11), so an old link or bookmark still works. */
-  var MOVED = { "/settings/sante/": "/settings/business/", "/journey/": "/prospect-list/", "/settings/inbox/": "/inbox/settings/", "/settings/sms-gateway/": "/sms/settings/" }; /* the Inbox and SMS Gateway cards moved onto the Inbox and SMS Marketing pages (INBOX-FIX-6): the old links and bookmarks keep working, with their query */
+  var MOVED = { "/product-education/": "/product-information/", "/product-education/edit/": "/product-information/", "/settings/sante/": "/settings/business/", "/journey/": "/prospect-list/", "/settings/inbox/": "/inbox/settings/", "/settings/sms-gateway/": "/sms/settings/" }; /* the Inbox and SMS Gateway cards moved onto the Inbox and SMS Marketing pages (INBOX-FIX-6): the old links and bookmarks keep working, with their query */
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  /* The product editor's sections (families, categories, the libraries, the review queue, the preview) are addresses under /product-information/;
+     all of them are the one "pim" view, and pim-dash.js shows the section the address names. */
+  var PIM_PATH = /^\/product-information\/(?:[a-z0-9-]+\/){0,2}$/;
+  function pimPath(p) { return PIM_PATH.test(p); }
+  function known(p) { return has(ROUTES, p) || pimPath(p); }
+  function routeOf(p) { return pimPath(p) ? ROUTES["/product-information/"] : ROUTES[p]; }
 
   function messageOf(res, fallback) {
     var m = res && res.data && res.data.message;
@@ -94,11 +97,11 @@
     }
     if (has(MOVED, p)) p = MOVED[p]; /* the replaceState below puts the new address, with its query string, in the bar */
     if (billingOnly && p !== BILLING_PATH) { p = BILLING_PATH; if (typeof history !== "undefined" && history.replaceState) { try { history.replaceState(null, "", BILLING_PATH); } catch (e) { /* ignore */ } } } /* any other address lands on Billing */
-    var known = has(ROUTES, p);
-    var r = known ? ROUTES[p] : ROUTES["/"];
+    var isKnown = known(p);
+    var r = isKnown ? routeOf(p) : ROUTES["/"];
     if (r.view !== "overview" && dlgClose()) OB.reopen = true; /* CR-2 11.2 item 7(c): the popup never outlives "/" */
     /* A known path keeps its query string (the Billing page reads ?site= and ?setup=); an unknown path resets to "/". */
-    if (typeof history !== "undefined" && history.replaceState && (!known || location.pathname !== p)) { try { history.replaceState(null, "", known ? p + location.search : "/"); } catch (e) { /* ignore */ } }
+    if (typeof history !== "undefined" && history.replaceState && (!isKnown || location.pathname !== p)) { try { history.replaceState(null, "", isKnown ? p + location.search : "/"); } catch (e) { /* ignore */ } }
     VIEWS.forEach(function (v) { $("view-" + v).hidden = v !== r.view; });
     if (r.view === "help" && window.NOHelp) window.NOHelp.toAnchor(); /* a fresh load on /help/#help-x: help.js ran its own scroll while this view was still hidden */
     Array.prototype.forEach.call(document.querySelectorAll("#side [data-route], #tabs [data-route], #set-tabs [data-route]"), function (a) {
@@ -134,9 +137,9 @@
     var TR = window.NOTraining; /* training.js loads after this file; its three views share one script, so the view name is passed */
     if (TR && shownView && shownView.indexOf("training") === 0 && r.view !== shownView) TR.hide(shownView);
     if (TR && r.view.indexOf("training") === 0 && r.view !== shownView) TR.show(r.view);
-    var ED = window.NOEducation; /* education.js loads after this file; its two views share one script, so the view name is passed */
-    if (ED && shownView && shownView.indexOf("edu") === 0 && r.view !== shownView) ED.hide(shownView);
-    if (ED && r.view.indexOf("edu") === 0 && r.view !== shownView) ED.show(r.view);
+    var PM = window.NOPimDash; /* pim-dash.js loads after this file; enter, leave and, inside the view, every change of address */
+    if (PM && shownView === "pim" && r.view !== "pim") PM.hide();
+    if (PM && r.view === "pim") { if (shownView !== "pim") PM.show(); else PM.route(); }
     var ML = window.NOMedia; /* media.js loads after this file; same enter/leave hooks as Notices */
     if (ML && shownView === "media" && r.view !== "media") ML.hide();
     if (ML && r.view === "media" && shownView !== "media") ML.show();
@@ -146,12 +149,6 @@
     var PO = window.NOPackOrders; /* pack-orders.js loads after this file; entering and leaving Orders only */
     if (PO && shownView === "orders" && r.view !== "orders") PO.hide();
     if (PO && r.view === "orders" && shownView !== "orders") PO.show();
-    var SO = window.NOShopOrders; /* shop-orders.js loads after this file; same enter/leave hooks as Orders */
-    if (SO && shownView === "shop-orders" && r.view !== "shop-orders") SO.hide();
-    if (SO && r.view === "shop-orders" && shownView !== "shop-orders") SO.show();
-    var PR = window.NOProducts; /* products.js loads after this file; same enter/leave hooks as Orders */
-    if (PR && shownView === "products" && r.view !== "products") PR.hide();
-    if (PR && r.view === "products" && shownView !== "products") PR.show();
     var G = window.NOBusiness; /* business.js loads after this file; same enter/leave hooks as Billing */
     if (G && shownView === "settings-general" && r.view !== "settings-general") G.hide();
     if (G && r.view === "settings-general" && shownView !== "settings-general") G.show();
@@ -178,8 +175,8 @@
     var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
     var href = a ? a.getAttribute("href") : null;
     /* A /training/ link may carry a query (?id= names the course, ?tab=archive the Archive list); the path alone is the key into ROUTES. */
-    var path = href && (href.indexOf("/training/") === 0 || href.indexOf("/product-education/") === 0) ? href.split("?")[0].split("#")[0] : href; /* /product-education/edit/ names its article by ?id= the same way */
-    if (!href || !has(ROUTES, path) || (a.target && a.target !== "_self")) return;
+    var path = href && (href.indexOf("/training/") === 0 || href.indexOf("/product-information/") === 0) ? href.split("?")[0].split("#")[0] : href; /* a /product-information/ link carries the record in its #hash */
+    if (!href || !known(path.split("?")[0].split("#")[0]) || (a.target && a.target !== "_self")) return;
     e.preventDefault();
     go(href, a);
   }
@@ -1366,7 +1363,6 @@
   }
   var OPTIONAL = [
     ["Add your socials", "Links to your social media pages", "/settings/business/"],
-    ["See your Santé products", "The Santé catalog your site sells", "/products/"],
     ["Set up Billing", "Your plan and payment method", "/settings/billing/"],
     ["Your own domain", "Use your own website address for your site", ""],
     ["Launch checklist", "See what's left before you go live", ""]
@@ -1439,14 +1435,6 @@
       route(true);
       window.addEventListener("popstate", function () { route(false); });
       document.addEventListener("click", onLinkClick);
-      /* pack-orders.js owns the clicks of every link in the Package Order tab bar and cancels them. Product Orders is a page of
-         its own, so its link is taken here, in the capture phase, before that handler sees the click. */
-      var otabs = $("orders-tabs");
-      if (otabs) otabs.addEventListener("click", function (e) {
-        var a = e.target && e.target.closest ? e.target.closest("a[data-tab]") : null;
-        if (!a || a.getAttribute("data-tab") !== "product" || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        e.stopPropagation(); e.preventDefault(); go("/orders/products/");
-      }, true);
       load();
       checkBillingOnly();
       if (window.NOOrdersMoved) window.NOOrdersMoved.probe(); /* shows the Orders menu only for an Account with no Santé site: Orders are in the Santé Dashboard (z8uq9mptz0) */
@@ -1459,7 +1447,7 @@
       if (window.NONotices) window.NONotices.probe(); /* shows the Notices tab only when the API says notices are open for this site */
       probeDomainNav(); /* shows the Domain tab only when the API answers 200 for this site */
       if (window.NOTraining) window.NOTraining.probe(); /* shows the Training links only when the API says Training is open for this site */
-      if (window.NOEducation) window.NOEducation.probe(); /* shows the Product education links only when the API says it is open for this site */
+      if (window.NOSante) window.NOSante.probe(); /* shows the Product Information menu (the product editor in this dashboard) only for the Santé catalog owner (ROPD FE-1) */
       if (window.NOMedia) window.NOMedia.probe(); /* shows the Media Library links only when the API says the Media Library is open for this site */
       if (window.NOPaused) window.NOPaused.probe(); /* shows the "Paused by NegosyoOnline" banner only when the site payload says held: true */
       if (window.NOJourney) window.NOJourney.probe(); /* shows the Journey links only when the API says the Journey is open for this site */

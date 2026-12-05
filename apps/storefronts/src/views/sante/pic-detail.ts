@@ -8,7 +8,7 @@ import { html, type Markup } from "../../lib/html.ts";
 import type { Certification, Detail, Download, Ingredient, NutritionRow, ResearchCard, Step, Topic, TextBlock, Video } from "../../lib/pic-detail-api.ts";
 import { picIcon } from "./pic-detail-icons.ts";
 import { localMediaOrigin } from "../../lib/local-media.ts";
-import { safeImage } from "./shop-shell.ts";
+import { safeImage } from "./format.ts";
 import { embedUrl as lessonEmbedUrl } from "./training.ts";
 
 export const PRODUCTS_PATH = "/dashboard/products/";

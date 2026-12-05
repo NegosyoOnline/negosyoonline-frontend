@@ -1,8 +1,8 @@
 /* Store-owner port (ClickUp z8uq9mpu7e, S2): the Legacy Distributor tab of Store Contacts, from apps/dash distributors.js through the owner shim (window.NOOwner).
-   Mounted by store-contacts.js as window.NOStoreDistributors; the calls go to /dashboard/store/api/members/distributors/... (the shim drops the site). The sample CSV is the
-   page's data-dist-sample address. Original header follows.
+   Mounted by js/pack-partnership.js as window.NOStoreDistributors, into the Legacy Distributor item of the Partnership menu (after Media Library; only for the account capabilities.legacy_distributor allows, ClickUp z8uq9mq99c); the calls go to /dashboard/store/api/members/distributors/... (the shim drops the site). The sample CSV is the
+   page's data-dist-sample address (any element carrying it). Original header follows.
 /* Legacy Distributor (ClickUp z8uq9mn1t8, parent z8uq9mn1qg; rank subtask z8uq9mn6nz). A legacy TWC list: people on it claim a login without buying the pack. It is NOT the official
-   distributor list. It is a module mounted into a panel of the Contacts page (the "Legacy Distributor" tab, /contacts/?tab=legacy); it has no page, route, view or sidebar link of its own.
+   distributor list. It is a module mounted into a panel of the Contacts page (the "Legacy Distributor" tab, /contacts/?tab=legacy; here its own menu item); it has no page, route, view or sidebar link of its own.
    window.NOStoreDistributors = { mount(panelEl, ctx), unmount(), available(ctx) }.
    ctx: { site, D } (D is window.NODash; both optional). The site comes from ctx.site when given; otherwise it is read the way the other dash pages do (GET /sites/ then D.siteFromQuery, i.e. ?site= or the first site).
    mount(panelEl, ctx) draws into panelEl and is safe to call again (it unmounts first). unmount() removes everything it drew and every listener and timer; safe to call at any time.
@@ -27,7 +27,7 @@
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
   function root() { return rootEl; }
   /* the page prints the sample file's own address (with its version) */
-  function sampleHref() { var r = document.getElementById("view-contacts"); return (r && r.getAttribute("data-dist-sample")) || ""; }
+  function sampleHref() { var r = document.querySelector("[data-dist-sample]"); return (r && r.getAttribute("data-dist-sample")) || ""; }
   function say(text) { var l = byId("ds-live"); if (l) l.textContent = text; }
   function msgOf(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
 

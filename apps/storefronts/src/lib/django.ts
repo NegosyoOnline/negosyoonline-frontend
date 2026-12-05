@@ -280,7 +280,7 @@ export type Member = {
   /** Absent in an older API answer: read it with membershipType(). */
   membership_type?: MembershipType;
   /** Absent in an older API answer: read it with canSmsMarketing(). */
-  capabilities?: { sms_marketing?: boolean; store_owner?: boolean };
+  capabilities?: { sms_marketing?: boolean; store_owner?: boolean; legacy_distributor?: boolean };
   /** USERNAME-FINAL-AT-ONBOARDING: true for a claimed Legacy distributor who has not yet confirmed their final username; absent in an older answer (read as false). */
   username_step?: boolean;
 };
@@ -300,6 +300,11 @@ export function canSmsMarketing(member: Pick<Member, "capabilities"> | null | un
 /** Whether this member is the owner of the store they are on (a verified owner link, S0 of the sales menus); false unless the backend says so. The backend enforces it too. */
 export function isStoreOwner(member: Pick<Member, "capabilities"> | null | undefined): boolean {
   return member?.capabilities?.store_owner === true;
+}
+
+/** Whether the Legacy Distributor menu item is for this member: true only when the backend says so (the owner of the Santé Barley store); a missing field is false. The backend answers 404 to anyone else. */
+export function canLegacyDistributor(member: Pick<Member, "capabilities"> | null | undefined): boolean {
+  return member?.capabilities?.legacy_distributor === true;
 }
 
 export type SignInAnswer = { step: string; message: string; offer_email: boolean };
@@ -322,7 +327,8 @@ export function isMember(value: unknown): value is Member {
   if ("username_step" in value && typeof value.username_step !== "boolean") return false;
   if ("capabilities" in value && !(record(value.capabilities)
     && (!("sms_marketing" in value.capabilities) || typeof value.capabilities.sms_marketing === "boolean")
-    && (!("store_owner" in value.capabilities) || typeof value.capabilities.store_owner === "boolean"))) return false;
+    && (!("store_owner" in value.capabilities) || typeof value.capabilities.store_owner === "boolean")
+    && (!("legacy_distributor" in value.capabilities) || typeof value.capabilities.legacy_distributor === "boolean"))) return false;
   return true;
 }
 

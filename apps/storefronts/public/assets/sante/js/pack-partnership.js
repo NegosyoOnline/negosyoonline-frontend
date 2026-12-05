@@ -1,11 +1,19 @@
 /* Partner HQ (/dashboard/partnership/), after TWCinc app/static/dashboard/subscriber/js/partnership.js: the menu items (with a
-   #prospects | #team | #academy | #media | #settings deep link), the search and stage chips over the rows the page already drew,
+   #prospects | #team | #academy | #media | #legacy | #settings deep link), the search and stage chips over the rows the page already drew,
    and Copy for the referral link with a toast. No data is fetched and nothing is written as HTML: text and attributes only. */
 (function () {
   /* the Partnership page and the owner's store pages draw the same frame (hero, menu, body): the referral Copy and the toast work on all of them; the menu switches the body in place on the Partnership page only */
   var root = document.querySelector(".phq");
   if (!root) return;
-  var NAMES = ["prospects", "team", "academy", "media", "settings"];
+  var NAMES = ["prospects", "team", "academy", "media", "legacy", "settings"];
+  /* Legacy Distributor (ClickUp z8uq9mq99c): its section is on the page only for the one allowed account, so #legacy elsewhere falls to Prospects; its screen mounts when the item opens and unmounts when another opens */
+  var legacyOn = false;
+  function legacy(on) {
+    var m = window.NOStoreDistributors, panel = root.querySelector("#phq-legacy-panel");
+    if (!m || !panel || typeof m.mount !== "function") return;
+    if (on && !legacyOn) { legacyOn = true; try { m.mount(panel, { D: window.NOOwner }); } catch (e) { legacyOn = false; } }
+    else if (!on && legacyOn) { legacyOn = false; try { m.unmount(); } catch (e) { /* a module's own failure never breaks the page */ } }
+  }
 
   /* a phone: the hero would fill the first screen, so the chosen body is brought into view (on a store page, on a #tab address and when a menu item is tapped); a plain /dashboard/partnership/ keeps the hero on top */
   var bodyCol = root.querySelector(".phq-body");
@@ -15,13 +23,14 @@
     try { bodyCol.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" }); } catch (e) { bodyCol.scrollIntoView(); }
   }
   function show(name) {
-    if (NAMES.indexOf(name) === -1) name = "prospects";
+    if (NAMES.indexOf(name) === -1 || !root.querySelector('[data-phq-sec="' + name + '"]')) name = "prospects";
     root.querySelectorAll("[data-phq-sec]").forEach(function (s) { s.hidden = s.getAttribute("data-phq-sec") !== name; });
     root.querySelectorAll("button[data-phq-tab]").forEach(function (t) {
       var on = t.getAttribute("data-phq-tab") === name;
       t.classList.toggle("active", on);
       t.setAttribute("aria-selected", on ? "true" : "false");
     });
+    legacy(name === "legacy");
   }
   root.querySelectorAll("button[data-phq-tab]").forEach(function (t) {
     t.addEventListener("click", function () {

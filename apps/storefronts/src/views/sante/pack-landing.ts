@@ -135,7 +135,7 @@ ${aboutSection()}
       <p class="inline-flex items-center gap-2 rounded-full bg-mint-100 px-4 py-1.5 text-xs font-bold tracking-[0.06em] text-[#157a38] uppercase tab:px-5 tab:text-sm"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4 shrink-0"><path d="M5 19.5c0-8.5 5.8-14.3 15-15 0 9-5.8 15-15 15z"/><path d="M5 19.5 13.5 11"/></svg>Your Membership Pack</p>
       <h2 class="mt-4 text-[1.75rem] leading-tight font-extrabold text-ink-900 tab:text-[2.25rem] desk:mt-3 desk:text-[2.375rem]">Get 2 Boxes. Unlock Your <span class="text-[#157a38]">Lifetime Membership.</span></h2>
     </header>
-    <div class="grid gap-7 rounded-[1.5rem] bg-white p-4 shadow-[0_30px_70px_-40px_rgba(6,58,24,0.45)] ring-1 ring-primary-950/[0.06] tab:p-6 desk:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] desk:items-center desk:gap-10 desk:p-6">
+    <div class="grid gap-7 rounded-[1.5rem] bg-white p-4 shadow-[0_30px_70px_-40px_rgba(9,78,38,0.45)] ring-1 ring-primary-950/[0.06] tab:p-6 desk:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] desk:items-center desk:gap-10 desk:p-6">
       <div data-gallery class="min-w-0">
         <div class="overflow-hidden rounded-[1rem] ring-1 ring-mint-200">
           <img data-gal-slide src="${asset("img/bundle-1.webp")}" alt="Two boxes and three sachets of Santé Barley Powder with a glass of barley drink, in front of snow-capped New Zealand mountains and a lake" width="1500" height="1000" loading="eager" decoding="async" class="block aspect-[4/3] w-full object-cover desk:aspect-[3/2]">
@@ -175,7 +175,7 @@ ${aboutSection()}
               <p class="text-xs font-bold tracking-[0.08em] text-ink-700 uppercase tab:text-sm">One-Time Payment</p>
               <p class="mt-1.5 text-[2.75rem] leading-none font-extrabold text-ink-900 tab:text-[3.75rem]">${c.price}</p>
             </div>
-            <div class="flex h-17 w-17 shrink-0 flex-col items-center justify-center rounded-full bg-[#0b3d1c] text-center leading-none text-white shadow-[0_12px_26px_-12px_rgba(6,58,24,0.7)] ring-[3px] ring-white tab:h-22 tab:w-22">
+            <div class="flex h-17 w-17 shrink-0 flex-col items-center justify-center rounded-full bg-[#0b3d1c] text-center leading-none text-white shadow-[0_12px_26px_-12px_rgba(9,78,38,0.7)] ring-[3px] ring-white tab:h-22 tab:w-22">
               <span class="my-px text-[1.375rem] font-extrabold text-accent-400 tab:text-[1.75rem]">40%</span>
               <span class="text-[0.5rem] leading-[1.15] font-bold tracking-[0.06em] uppercase tab:text-[0.625rem]">Member<br>Savings</span>
             </div>
@@ -249,7 +249,7 @@ ${aboutSection()}
     </div>
   </li>
   <li class="relative flex gap-4 mid:flex-col mid:items-center mid:gap-0 mid:text-center">
-    <span aria-hidden="true" class="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#0b3d1c] text-lime-400 shadow-[0_10px_22px_-12px_rgba(6,58,24,0.7)] mid:h-16 mid:w-16"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-5 w-5 mid:h-7 mid:w-7"><path d="M3.5 8 8 12l4-6.5 4 6.5 4.5-4-1.7 10H5.2z"/><path d="M5.2 20.5h13.6"/></svg><span class="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent-500 text-[0.6875rem] font-bold text-primary-950 mid:h-6 mid:w-6 mid:text-xs">3</span></span>
+    <span aria-hidden="true" class="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#0b3d1c] text-lime-400 shadow-[0_10px_22px_-12px_rgba(9,78,38,0.7)] mid:h-16 mid:w-16"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-5 w-5 mid:h-7 mid:w-7"><path d="M3.5 8 8 12l4-6.5 4 6.5 4.5-4-1.7 10H5.2z"/><path d="M5.2 20.5h13.6"/></svg><span class="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent-500 text-[0.6875rem] font-bold text-primary-950 mid:h-6 mid:w-6 mid:text-xs">3</span></span>
     <div class="flex-1 rounded-[1.25rem] bg-[linear-gradient(180deg,#ffffff_0%,#f1f8ee_100%)] p-5 shadow-[var(--shadow-soft)] ring-2 ring-[#157a38]/35 mid:mt-6 mid:w-full mid:p-7">
       <p aria-hidden="true" class="text-xs font-bold tracking-[0.1em] text-[#157a38] uppercase">Step 03</p>
       <h3 class="mt-1.5 text-lg leading-snug font-bold tab:text-xl"><span class="sr-only">Step 3: </span>The Store Registers Your Membership</h3>

@@ -46,8 +46,12 @@
   function pkgText(o) { return o && typeof o.package === "string" && Object.prototype.hasOwnProperty.call(PKG_TEXT, o.package) ? PKG_TEXT[o.package] : ""; }
   /* Without shipping, ready, shipped and delivered are all just "Verified" (the owner's page does the same). */
   function keyOf(o) { var s = o && o.status; return !S.shipping && (s === "ready" || s === "shipped" || s === "delivered") ? "verified" : s; }
+  /* ORDERS-LOCAL-FEEDBACK-4: Needs attention is for registration and orders with no shipping details; Ready to ship is only what can be booked. A paid, not yet shipped order the
+     backend flags (needs_attention, or missing_address) wears the Needs attention chip, the same rule as the card count; once the address is added it is Ready to ship / Verified. */
+  function attn(o) { var k = keyOf(o); return !!o && (k === "ready" || k === "verified") && (o.needs_attention === true || o.missing_address === true); }
   function chip(o) {
     var k = keyOf(o);
+    if (attn(o)) return h("span", "chip chip-warn", "Needs attention");
     if (k === "verified") return h("span", "chip chip-ok", "Verified");
     var c = CHIPS[k]; return c ? h("span", c[0], c[1]) : null;
   }

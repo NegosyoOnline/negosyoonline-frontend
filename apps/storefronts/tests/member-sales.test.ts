@@ -116,7 +116,8 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
     let ans: { status: number; body: unknown } = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
     if (init.method === "POST" && /^\/dashboard\/sales\/api\/sales\/[^/]+\/address\/$/.test(u.pathname)) {
       const id = u.pathname.split("/")[5], r = o.rows.find((x) => x.id === id);
-      ans = o.address ?? { status: 200, body: { ...r, missing_address: false, state_version: 4, member: { name: "Joy" }, address: { line: "12 Mabini St", receiver_name: "Ana" } } };
+      if (!o.address && r) { r.missing_address = false; r.needs_attention = false; } /* the server's list now says the address is on file */
+      ans = o.address ?? { status: 200, body: { ...r, missing_address: false, needs_attention: false, state_version: 4, member: { name: "Joy" }, address: { line: "12 Mabini St", receiver_name: "Ana" } } };
     } else if (u.pathname === "/dashboard/sales/api/sales/") {
       const st = u.searchParams.get("status"), q = (u.searchParams.get("q") ?? "").toLowerCase();
       const all = o.rows.filter((r) => (!st || r.status === st) && (!q || String(r.number).toLowerCase().includes(q))), page = Number(u.searchParams.get("page") ?? 1);
@@ -258,6 +259,19 @@ async function openAddr(extra: Record<string, unknown> = {}, address?: { status:
 }
 const fillA = (t: Awaited<ReturnType<typeof openSales>>, vals: Record<string, string>) => { for (const [k, v] of Object.entries(vals)) { const i = t.$("po-body").all((n) => n.getAttribute("id") === `ad-${k}-o1`)[0]; i.value = v; i.fire("input"); } };
 const saveBtn = (t: Awaited<ReturnType<typeof openSales>>) => t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Save shipping details")[0];
+
+test("ORDERS-LOCAL-FEEDBACK-4: a paid order with no shipping details wears the Needs attention chip (the card's count), Ready to ship only when it can be booked, and it turns back once the address is added", async () => {
+  const rows = [sale("o1", "SMP1", { status: "ready", needs_attention: true, missing_address: true, state_version: 3 }), sale("o2", "SMP2", { status: "ready", needs_attention: false, missing_address: false }), sale("o3", "SMP3", { status: "ready", missing_address: true }), sale("o4", "SMP4", { status: "review", needs_attention: true }), sale("o5", "SMP5", { status: "shipped", needs_attention: false, missing_address: false })];
+  const five = await openSales({ rows, shipping: true });
+  assert.deepEqual(five.rows().map((r) => five.cell(r, "c-sta").textContent), ["Needs attention", "Ready to ship", "Needs attention", "Under review", "Shipped"]);
+  const three = await openSales({ rows: rows.slice(0, 2) });
+  assert.deepEqual(three.rows().map((r) => three.cell(r, "c-sta").textContent), ["Needs attention", "Verified"]);
+  const { t, open } = await openAddr();
+  assert.equal(t.cell(t.rows()[0], "c-sta").textContent, "Needs attention");
+  open!.fire("click"); await t.settle();
+  fillA(t, GOODA); saveBtn(t).fire("click"); await t.settle();
+  assert.equal(t.cell(t.rows()[0], "c-sta").textContent, "Verified", "address added: the chip is no longer Needs attention");
+});
 
 test("Add shipping details on the Sales view: only when the order has no address; saves with state_version and the order stops needing it", async () => {
   const none = await openSales({ rows: [sale("o1", "SMP1", { status: "ready", missing_address: false })] });

@@ -306,3 +306,13 @@ test("a long place name cannot widen the page: grid/flex/fieldset ancestors can 
   assert.match(picker, /\.pp-zip-dlg-ok \{[^}]*background: var\(--pp-ok-bg, var\(--pp-accent\)\)/);
   assert.match(readFileSync(path.join(SANTE, "js", "pack-address.js"), "utf8"), /function matchPrimaryButton/);
 });
+
+test("ORDERS-ZIP-POPUP-FIX: the \"couldn't find the ZIP\" pop-up opens only for a lookup that found nothing, with an empty ZIP box, on a form still on the page; a ZIP that arrives closes it", () => {
+  const js = readFileSync(path.join(SANTE, "js", "pack-address.js"), "utf8");
+  assert.match(js, /if \(auto && !ZIP_RE\.test\(zipInput\.value \|\| ''\) && root\.isConnected !== false\) openDialog\(suggestion, !!suggestion\);/);
+  assert.match(js, /if \(dlg && dlg\.open && ZIP_RE\.test\(st\.value \|\| ''\)\) \{ dlgConfirmed = true; dlg\.close\(\); \}/);
+  assert.match(js, /hint: suggestion \? ZIP_SUGGESTED : ZIP_MISSING/, "a city ZIP suggestion never says it could not find one");
+  assert.match(js, /ZIP_RE\.test\(prefill \|\| ''\) \? ZIP_CHANGE : ZIP_MISSING/, "Change on a filled ZIP never says it could not find one");
+  assert.equal(PP.zipState({ success: true, zip: "1006", zip_precision: "barangay" }, "").dialog, false);
+  assert.equal(PP.zipState({ success: true, zip: null }, "1006").dialog, false, "a ZIP already in the box is kept, no dialog");
+});

@@ -182,43 +182,26 @@
   }
 
   /* ---- Add shipping details (ORDERS rework, ClickUp z8uq9mq7zw): the owner enters the address the buyer has not given, the same fields and checks as the buyer's onboarding address step. ---- */
-  var ADDR_FIELDS = [["receiver_name", "Receiver Name", ""], ["receiver_mobile", "Receiver Mobile", "9XX XXX XXXX"], ["province", "Province", ""], ["city", "City / Municipality", ""], ["barangay", "Barangay", ""], ["zip", "ZIP Code", "e.g. 1300"],
-    ["line", "Street name, Building, House no.", "e.g. 12 Mabini St, Unit 3B"], ["landmark", "Landmark", "e.g. Near the barangay hall"]];
+  function OA() { return window.NOOrderAddress || null; } /* order-address.js: the form fields, the Province / City / Barangay picker and the checks (the buyer form's) */
   function canAddAddress(o) { return o.payment_status === "verified" && o.missing_address === true && o.shipment_status !== "shipped" && o.shipment_status !== "delivered" && o.shipment_status !== "returned"; }
   function addrState(id) { return S.addr[id] || (S.addr[id] = { open: false, v: {}, errs: {}, form: "", busy: false }); }
-  function addrCheck(v) {
-    var e = {}, g = function (k) { return (v[k] || "").trim(); }, mob = (v.receiver_mobile || "").replace(/\D/g, "");
-    ADDR_FIELDS.forEach(function (f) { if (!g(f[0])) e[f[0]] = "Enter the " + f[1].toLowerCase().replace("zip code", "ZIP code") + "."; });
-    if (g("receiver_mobile") && !(mob.length === 10 && mob.charAt(0) === "9")) e.receiver_mobile = "Enter the 10-digit mobile number, starting with 9.";
-    if (g("zip") && !/^\d{4}$/.test(g("zip"))) e.zip = "Enter the 4-digit ZIP code.";
-    return e;
-  }
-  function focusBad(id, where, errs) { for (var i = 0; i < ADDR_FIELDS.length; i++) if (errs[ADDR_FIELDS[i][0]]) { var n = byId("ad-" + where + "-" + ADDR_FIELDS[i][0] + "-" + id); if (n && n.focus) n.focus(); return; } }
   function addrBlock(o, where) {
     var st = addrState(o.id), wrap = h("div", "po-addr");
     if (!st.open) return add(wrap, add(h("div", "po-actions"), (function () { var b = btn("Add shipping details", "no-btn-primary", function () { st.open = true; render(); var f = byId("ad-" + where + "-receiver_name-" + o.id); if (f && f.focus) f.focus(); }); b.setAttribute("id", "ad-open-" + where + "-" + o.id); return b; })()));
     add(wrap, h("p", "po-note-line", "Enter the delivery address the member gave you. The order stays as it is until you add the shipment."));
-    ADDR_FIELDS.forEach(function (f) {
-      var key = f[0], inp = D.el("input", { type: key === "receiver_mobile" ? "tel" : "text" }); inp.value = st.v[key] || "";
-      if (f[2]) inp.setAttribute("placeholder", f[2]);
-      if (key === "zip") { inp.setAttribute("inputmode", "numeric"); inp.setAttribute("maxlength", "4"); }
-      if (key === "receiver_mobile") inp.setAttribute("inputmode", "numeric");
-      inp.addEventListener("input", function () { st.v[key] = inp.value; if (st.errs[key]) delete st.errs[key]; });
-      var w = field(f[1] + " *", inp, "ad-" + where + "-" + key + "-" + o.id, st.errs[key]);
-      if (key === "receiver_mobile") { var ph = h("div", "po-phone"); w.insertBefore(ph, inp); add(ph, h("span", "po-phone-prefix", "+63"), inp); }
-      wrap.appendChild(w);
-    });
+    var F = OA().build({ v: st.v, errs: st.errs, idFor: function (k) { return "ad-" + where + "-" + k + "-" + o.id; } });
+    wrap.appendChild(F.node);
     if (st.form) { var fe = h("p", "po-error", st.form); fe.setAttribute("role", "alert"); wrap.appendChild(fe); }
     var go = btn("Save shipping details", "no-btn-primary", function () {
-      var e = addrCheck(st.v); st.errs = e; st.form = "";
-      if (Object.keys(e).length) { render(); focusBad(o.id, where, e); return; }
-      var v = st.v, mob = v.receiver_mobile.replace(/\D/g, "");
-      var body = { receiver_name: v.receiver_name.trim(), receiver_mobile: "0" + mob, line: v.line.trim(), province: v.province.trim(), city: v.city.trim(), barangay: v.barangay.trim(), landmark: v.landmark.trim(), zip: v.zip.trim() };
+      var e = F.check(); st.errs = e; st.form = "";
+      if (Object.keys(e).length) { render(); F.focusBad(e); return; }
+      if (!F.pickerOk()) return; /* the picker shows its own error or the ZIP pop-up */
+      var body = F.body();
       go.setAttribute("aria-busy", "true");
       Promise.resolve(decide(o.id, "address", body, function () { st.form = STALE; }, function (r) {
-        var f = (r.data && r.data.fields) || {}, m = {}; ADDR_FIELDS.forEach(function (x) { var k = x[0], t = f[k] || (k === "zip" ? f.postal_code : ""); if (typeof t === "string" && t) m[k] = t; });
+        var f = (r.data && r.data.fields) || {}, m = {}; OA().FIELDS.forEach(function (k) { var t = f[k] || (k === "zip" ? f.postal_code : ""); if (typeof t === "string" && t) m[k] = t; });
         st.errs = m; st.form = Object.keys(m).length ? "" : msg(r, "Check the highlighted fields."); st.focus = true;
-      }, function (m2) { st.form = m2; })).then(function () { if (S.addr[o.id]) { render(); if (st.focus) { st.focus = false; focusBad(o.id, where, st.errs); } } });
+      }, function (m2) { st.form = m2; })).then(function () { if (S.addr[o.id]) { render(); if (st.focus) { st.focus = false; F.focusBad(st.errs); } } });
     });
     return add(wrap, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { st.open = false; st.errs = {}; st.form = ""; render(); }), go));
   }

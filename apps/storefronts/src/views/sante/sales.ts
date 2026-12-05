@@ -3,16 +3,16 @@
    No inline script. The owner has their own Orders (store-orders) and is sent there. */
 import { html, type Markup } from "../../lib/html.ts";
 import { SALES_PATH } from "./member.ts";
-import { OWNER_STYLES } from "./owner.ts";
+import { OWNER_STYLES, addressPickerData } from "./owner.ts";
 
 export { SALES_PATH };
 export const SALES_API = "/dashboard/sales/api";
 export const SALES_STYLES = OWNER_STYLES;
 /** The shim first, the screen last. */
-export const SALES_SCRIPTS = ["js/owner-dash.js", "js/member-sales.js"];
+export const SALES_SCRIPTS = ["js/owner-dash.js", "js/pack-address.js", "js/order-address.js", "js/member-sales.js"];
 
 export function salesContent(): Markup {
-  return html`<div class="sms-app so-orders so-sales" id="pp-dash-sales" data-owner-page="sales" data-owner-api="${SALES_API}">
+  return html`<div class="sms-app so-orders so-sales" id="pp-dash-sales" data-owner-page="sales" data-owner-api="${SALES_API}" ${addressPickerData()}>
 <section class="view" id="view-sales" data-md-page="sales">
   <div id="view-pack-orders" class="po-hero-on" aria-live="polite">
     <h1 class="bl-sr" id="h-sales" tabindex="-1">Orders</h1>

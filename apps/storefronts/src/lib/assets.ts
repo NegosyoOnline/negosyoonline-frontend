@@ -62,7 +62,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-return.js": "15ab7bbb", // the return page polls the payment (ClickUp z8uq9mgkp1)
   "js/pack-checkout.js": "0de08ac6", // this storefront's own file: the checkout's inline scripts, moved out (the policy allows none)
   "css/pack-verify.css": "010f10a2",
-  "js/pack-address.js": "2bae315e",
+  "js/pack-address.js": "48bbe8ff",
   "js/pack-details-gate.js": "e52d9e8d",
   "js/pack-terms-popup.js": "7484a35f", // this storefront's own file: the TWCinc terms popup framed the PDF; this one draws it with PDF.js
   "data/provinces.json": "1926a7f7",
@@ -78,9 +78,9 @@ const VERSIONS: Record<string, string> = {
   "js/sms-contacts.js": "3a188f14", // ported from apps/dash contacts.js
   "js/sms-inbox.js": "9113da36", // ported from apps/dash inbox.js, SMS Marketing mode only
   "js/sms-boot.js": "7d604de4", // this storefront's own file: opens the screen the page carries
-  "css/pack-store-orders.css": "868b046a", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, member-recovery.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
+  "css/pack-store-orders.css": "4277067c", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, member-recovery.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
   "js/store-boot.js": "4af73de4", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
-  "js/store-pack-orders.js": "bfc74bbe", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
+  "js/store-pack-orders.js": "b49a6a1a", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "fa1888fc", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
   "js/store-recovery.js": "f86a8354", // ported from apps/dash member-recovery.js: help a member sign in, from an order (ClickUp z8uq9mptz0)
   "css/pack-store-contacts.css": "28544586", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
@@ -104,7 +104,8 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-prospects.css": "72c30896", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
   "js/store-prospects.js": "3313d729", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
   "js/store-prospects-boot.js": "30426bdc", // this storefront's own file: starts the Prospect List (ClickUp z8uq9mpu7g)
-  "js/member-sales.js": "94b9a09c", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
+  "js/order-address.js": "9ea131dd", // this storefront's own file: the Add shipping details form of the store Orders and the member's Sales, built on the address picker (ClickUp z8uq9mq7zw)
+  "js/member-sales.js": "c7abafa0", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
   "js/owner-dash.js": "cbce72a1", // this storefront's own file: the NOOwner shim the owner screens call (ClickUp z8uq9mpr5g, S0 of the sales menus)
   "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload
   // Member Home v3 corrections 1 (ClickUp z8uq9mgmjg): Coach Ed's four category photos (800px) and the brown parcel (400px, with alpha)

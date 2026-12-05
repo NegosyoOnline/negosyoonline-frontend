@@ -551,3 +551,10 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 .sms-app .po-phone-prefix{display:flex;align-items:center;padding:0 12px;color:var(--text-2);font-size:16px;border-right:1px solid var(--bl-select-line)}
 .sms-app .po-field .po-phone input{border:0;border-radius:0;min-width:0;flex:1}
 .sms-app .po-field .po-phone .is-bad{box-shadow:inset 0 0 0 1px var(--err-line)}
+/* The Add shipping details form inside the pop-up and Show details (ORDERS-ADD-SHIPPING-DETAILS): the buyer address picker (pack-picker.css) in the Orders look. */
+.sms-app .po-addrform .pp-pick-row{display:grid;gap:12px}
+.sms-app .po-addrform .pp-pick-main{min-width:0;margin-bottom:12px}
+.sms-app .po-addrform .pp-pick-zip{margin:0 0 12px}
+.sms-app .po-addrform .pp-pick-zip .po-sub{margin:0}
+.sms-app .po-addrform .err,.sms-app .po-addrform .sf-field-error{margin:6px 0;padding-left:8px;border-left:3px solid var(--err-line);color:var(--err-h);font-size:14px}
+.sms-app .po-addrform .pp-pick .pp-pick-btn{min-height:44px}

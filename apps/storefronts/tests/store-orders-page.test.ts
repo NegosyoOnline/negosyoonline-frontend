@@ -48,7 +48,7 @@ async function openPage(o: { orders: Record<string, unknown>[]; members?: Record
     console, URLSearchParams, Promise, Intl, Uint8Array, Date, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} }, Event: class { type: string; constructor(t: string) { this.type = t; } },
     setTimeout, clearTimeout, requestAnimationFrame() {}, fetch,
   });
-  for (const f of ["owner-dash.js", "store-recovery.js", "store-registrations.js", "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "store-recovery.js", "store-registrations.js", "order-address.js", "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const $ = (id: string) => doc.getElementById(id)!;
   const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));

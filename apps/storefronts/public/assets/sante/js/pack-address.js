@@ -609,6 +609,25 @@
       });
     }
 
+    // check() is the same rule as the submit check below, as a function: true when the address is complete and has a 4-digit ZIP; otherwise it shows the error
+    // (or the ZIP pop-up) and returns false. A pop-up that is not a <form> (the Orders "Add shipping details") calls it.
+    function check() {
+      if (!S.ready) return true;
+      if (!M.complete()) {
+        showPickError(PICK_ERROR);
+        btn.focus();
+        if (btn.scrollIntoView) btn.scrollIntoView({ block: 'center' });
+        return false;
+      }
+      if (!zipInput || ZIP_RE.test((zipInput.value || '').trim())) return true;
+      var kind = zipField ? zipField.getAttribute('data-zip-state') : '';
+      if (kind !== 'missing' && kind !== 'suggested') return false;  // the ZIP is still being looked up; try again in a moment
+      if (useDlg) { openDialog(suggestion, !!suggestion); return false; }
+      showZipError();
+      if (!zipInput.readOnly) zipInput.focus();
+      if (zipInput.scrollIntoView) zipInput.scrollIntoView({ block: 'center' });
+      return false;
+    }
     /* ---- the data, then put back what the server rendered ---- */
     var typedZip = zipInput ? zipInput.value : '';
     var saved = { province: provIn.value, city: cityIn.value, barangay: brgyIn.value };
@@ -632,7 +651,10 @@
       if (zipInput) { zipInput.readOnly = false; zipInput.value = typedZip; if (zipField) zipField.removeAttribute('data-zip-state'); }
       if (zipHint) zipHint.textContent = '';
     });
+    return { check: check };
   }
 
-  document.querySelectorAll('[data-pp-address]').forEach(init);
+  // For a form built by a script inside a pop-up (the store Orders' Add shipping details): init(root) gives back {check}.
+  window.NOAddressPicker = { init: init };
+  document.querySelectorAll('[data-pp-address]').forEach(function (n) { init(n); });
 })();

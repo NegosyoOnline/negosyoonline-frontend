@@ -132,7 +132,7 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
     window, document: doc, location: { search: "", pathname: "/dashboard/sales/", replace() {} }, console, URLSearchParams, Promise, Intl, Date, URL,
     Event: class { type: string; constructor(t: string) { this.type = t; } }, setTimeout, clearTimeout, requestAnimationFrame() {}, fetch, encodeURIComponent,
   });
-  for (const f of ["owner-dash.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "order-address.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const $ = (id: string) => doc.getElementById(id)!;
   const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));

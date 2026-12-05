@@ -43,20 +43,33 @@ test("no TWC address, and no template tag left behind", () => {
   }
 });
 
-const SHOP = "https://partner.mysante.com/?country=PH";
+const FALLBACK = "https://partner.mysante.com/?country=PH";
+const hrefsOf = (page: string, url: string) => [...page.matchAll(/<a [^>]*href="([^"]*)"[^>]*>/g)].filter((m) => m[1] === url).map((m) => m[0]);
 
-test("every Shop link and every Shop / Explore button opens Santé's partner shop in a new tab, with no ref; the old shop, cart and checkout have no link", () => {
-  const page = render();
+test("every Shop link and every Shop / Explore button goes to the owner's partner-shop page in a new tab, with no ref and no country; the old shop, cart and checkout have no link", () => {
+  const page = render({ ...SITE, owner_username: "claimowner" });
   const count = (needle: string) => page.split(needle).length - 1;
-  const shopLinks = [...page.matchAll(/<a [^>]*href="https:\/\/partner\.mysante\.com\/\?country=PH"[^>]*>/g)].map((m) => m[0]);
+  const shopLinks = hrefsOf(page, "https://partner.mysante.com/claimowner");
   assert.equal(shopLinks.length, 9); // nav Shop, three Shop Santé Products buttons, four Explore links, footer All Products
   for (const tag of shopLinks) assert.match(tag, /target="_blank" rel="noopener noreferrer"/, tag);
-  assert.doesNotMatch(page, /partner\.mysante\.com[^"]*ref=/);
+  assert.doesNotMatch(page, /partner\.mysante\.com[^"]*(ref=|country=)/);
   assert.doesNotMatch(page, /href="\/(products|cart|checkout)\//);
   assert.equal(count("Shop Sant&eacute; Products"), 3);
   assert.equal(count('href="/dashboard/sign-in/"'), 1); // Login only: no Track Order link
   assert.equal(count('next=orders'), 0);
   assert.equal(count('href="/funnel/membership-pack/landing-page/"'), 0); // the footer no longer links the Membership Package
+});
+
+test("the owner's username is URL-encoded; a missing, empty or blank one falls back to the Philippines partner shop; nothing is hard-coded", () => {
+  const weird = render({ ...SITE, owner_username: "a b/c?d" });
+  assert.equal(hrefsOf(weird, "https://partner.mysante.com/a%20b%2Fc%3Fd").length, 9);
+  for (const name of ["", "   ", undefined]) {
+    const page = render({ ...SITE, owner_username: name as unknown as string });
+    const tags = hrefsOf(page, FALLBACK);
+    assert.equal(tags.length, 9, String(name));
+    for (const tag of tags) assert.match(tag, /target="_blank" rel="noopener noreferrer"/);
+  }
+  assert.doesNotMatch(readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "partner-shop.ts"), "utf8"), /evgeronilla|claimowner/);
 });
 
 test("the home has no basket icon, count or drawer, and loads no shop script", () => {
@@ -223,7 +236,7 @@ test("footer: brand, then Company, Shop, Legal; no Support column, no Our Story,
   assert.deepEqual([...company.matchAll(/<li><a href="([^"]+)"[^>]*>(?:<svg[\s\S]*?<\/svg>)?([^<]*)/g)].slice(0, 2).map((m) => [m[1], m[2]]),
     [["/#about", "About Santé"], ["/#contact", "Contact Us"]].map(([a, b]) => [a, b.replace("é", "&eacute;")]));
   const shop = f.slice(f.indexOf(">Shop<"), f.indexOf(">Legal<"));
-  assert.deepEqual([...shop.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener noreferrer">([^<]+)</g)].map((m) => [m[1], m[2]]), [[SHOP, "All Products"]]);
+  assert.deepEqual([...shop.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener noreferrer">([^<]+)</g)].map((m) => [m[1], m[2]]), [[FALLBACK, "All Products"]]);
 });
 
 test("footer Company contact lines: the store owner's email, mobile and Facebook; each only when set", () => {
@@ -340,4 +353,14 @@ test("homePayMethods: reads the pack's methods, and null on a failed read or whe
     globalThis.fetch = prev;
     process.env = saved;
   }
+});
+
+test("the signed-out member menu's Shop link is the same owner link in a new tab, and there is no basket", async () => {
+  const { chrome, memberDocument } = await import("../src/views/sante/member.ts");
+  const { html } = await import("../src/lib/html.ts");
+  const doc = (site: typeof SITE) => memberDocument(chrome(site), { title: "T", member: null, current: "", content: html``, scripts: [] } as never).value;
+  assert.match(doc({ ...SITE, owner_username: "claimowner" }), /<li><a href="https:\/\/partner\.mysante\.com\/claimowner" target="_blank" rel="noopener noreferrer">Shop<\/a><\/li>/);
+  const none = doc(SITE);
+  assert.match(none, /<li><a href="https:\/\/partner\.mysante\.com\/\?country=PH" target="_blank" rel="noopener noreferrer">Shop<\/a><\/li>/);
+  assert.doesNotMatch(none, /pdn-cart|href="\/(cart|products)\//);
 });

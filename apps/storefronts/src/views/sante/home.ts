@@ -10,7 +10,7 @@
    - "Email Us" shows the store's own contact email, and only when it has one, where the template
      printed one fixed support address for every store;
    - the contact form has no CSRF token field: a post carries no sign-in for one to protect;
-   - every Shop link and "Shop Santé Products" / "Explore…" button opens Santé's partner shop (PARTNER_SHOP_URL) in a new tab; the basket icon and drawer are gone (ROPD FE-1, ClickUp z8uq9mq892);
+   - every Shop link and "Shop Santé Products" / "Explore…" button opens Santé's partner shop page of the store owner (v.shop_url, partner-shop.ts) in a new tab; the basket icon and drawer are gone (ROPD FE-1, ClickUp z8uq9mq892);
    - the nav and footer are the functions storeNav and storeFooter, shared with the member pages;
    - the "Send a Message" card carries id="contact-form", which the template does not have: the
      form posts to /contact/#contact-form so the answer opens at the card, with its note in view;
@@ -25,7 +25,6 @@ import { HOME_PATH, organizationLd, seoHead } from "../../lib/seo.ts";
 import type { HomeModel } from "./model.ts";
 import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
 import { footerBusiness } from "./footer-business.ts";
-import { PARTNER_SHOP_URL } from "./partner-shop.ts";
 
 /* The home's description for search and share cards: the hero's own subhead, verbatim (ClickUp z8uq9mh8n9). */
 export const HOME_DESCRIPTION = "Certified pure organic barley grass from New Zealand. Your trusted daily nutrition, made simple.";
@@ -51,7 +50,7 @@ export function storeNav(v: HomeModel): Markup {
     <li><a href="/#about">About</a></li>
     <li><a href="/#faq">FAQ</a></li>
     <li><a href="/#contact">Contact</a></li>
-    <li><a href="${PARTNER_SHOP_URL}" target="_blank" rel="noopener noreferrer">Shop</a></li>
+    <li><a href="${v.shop_url}" target="_blank" rel="noopener noreferrer">Shop</a></li>
   </ul>
   <div class="nav-actions">
     ${v.signed_in ? html`<a href="/dashboard/" class="nav-cta">Dashboard</a>` : html`<a href="/dashboard/sign-in/" class="nav-cta">Login</a>`}
@@ -96,7 +95,7 @@ export function storeFooter(v: HomeModel): Markup {
       <div>
         <div class="footer-col-title">Shop</div>
         <ul class="footer-links">
-          <li><a href="${PARTNER_SHOP_URL}" target="_blank" rel="noopener noreferrer">All Products</a></li>
+          <li><a href="${v.shop_url}" target="_blank" rel="noopener noreferrer">All Products</a></li>
         </ul>
       </div>
       ${v.policy_links.length || v.cookie_settings ? html`<div>
@@ -151,7 +150,7 @@ ${storeNav(v)}
         <h1 class="hero-title">Experience the Power of <span>Premium Organic Barley</span></h1>
         <p class="hero-subtitle">Certified pure organic barley grass from New Zealand. Your trusted daily nutrition, made simple.</p>
         <div class="hero-ctas">
-          <a href="${PARTNER_SHOP_URL}" class="btn-white" target="_blank" rel="noopener noreferrer">Shop Sant&eacute; Products</a>
+          <a href="${v.shop_url}" class="btn-white" target="_blank" rel="noopener noreferrer">Shop Sant&eacute; Products</a>
           <a href="#about" class="btn-outline-white">Discover Barley</a>
         </div>
         <div class="hero-trust-row">
@@ -169,7 +168,7 @@ ${storeNav(v)}
         <div class="hero-title">Your Trusted Daily <span>Wellness</span> Partner</div>
         <p class="hero-subtitle">Premium organic wellness products for Filipino families, busy professionals, and active individuals. Good health starts here.</p>
         <div class="hero-ctas">
-          <a href="${PARTNER_SHOP_URL}" class="btn-white" target="_blank" rel="noopener noreferrer">Shop Sant&eacute; Products</a>
+          <a href="${v.shop_url}" class="btn-white" target="_blank" rel="noopener noreferrer">Shop Sant&eacute; Products</a>
           <a href="#about" class="btn-outline-white">Discover Barley</a>
         </div>
         <div class="hero-trust-row">
@@ -187,7 +186,7 @@ ${storeNav(v)}
         <div class="hero-title">From New Zealand's Fields to Your <span>Daily Routine</span></div>
         <p class="hero-subtitle">Pure organic barley grass, harvested at its peak and delivered straight to your door. Wellness made simple.</p>
         <div class="hero-ctas">
-          <a href="${PARTNER_SHOP_URL}" class="btn-white" target="_blank" rel="noopener noreferrer">Shop Sant&eacute; Products</a>
+          <a href="${v.shop_url}" class="btn-white" target="_blank" rel="noopener noreferrer">Shop Sant&eacute; Products</a>
           <a href="#about" class="btn-outline-white">Discover Barley</a>
         </div>
         <div class="hero-trust-row">
@@ -358,7 +357,7 @@ function homeBottom(v: HomeModel): Markup {
         <li><span class="cat-split-check">&#10003;</span>Convenient for busy professionals and active lifestyles</li>
         <li><span class="cat-split-check">&#10003;</span>A trusted everyday wellness essential for the family</li>
         </ul>
-        <a href="${PARTNER_SHOP_URL}" class="cat-split-cta" target="_blank" rel="noopener noreferrer">Explore Sant&eacute; Barley &#8594;</a>
+        <a href="${v.shop_url}" class="cat-split-cta" target="_blank" rel="noopener noreferrer">Explore Sant&eacute; Barley &#8594;</a>
       </div>
       <div class="cat-split-image">
         <picture><source type="image/webp" srcset="${asset("img/category_barley.webp")}"><img class="cat-split-img" src="${asset("img/category_barley.png")}" alt="Sant&eacute; Barley, certified organic barley grass from New Zealand" loading="lazy"></picture>
@@ -378,7 +377,7 @@ function homeBottom(v: HomeModel): Markup {
         <li><span class="cat-split-check">&#10003;</span>Great for professionals, parents, and active individuals</li>
         <li><span class="cat-split-check">&#10003;</span>A more intentional way to enjoy your daily drink habit</li>
         </ul>
-        <a href="${PARTNER_SHOP_URL}" class="cat-split-cta" target="_blank" rel="noopener noreferrer">Explore Special Drinks &#8594;</a>
+        <a href="${v.shop_url}" class="cat-split-cta" target="_blank" rel="noopener noreferrer">Explore Special Drinks &#8594;</a>
       </div>
       <div class="cat-split-image">
         <picture><source type="image/webp" srcset="${asset("img/category_drinks.webp")}"><img class="cat-split-img" src="${asset("img/category_drinks.png")}" alt="Sant&eacute; Special Drinks, wellness drinks for every day" loading="lazy"></picture>
@@ -398,7 +397,7 @@ function homeBottom(v: HomeModel): Markup {
         <li><span class="cat-split-check">&#10003;</span>Helps make healthy routines easier and more consistent</li>
         <li><span class="cat-split-check">&#10003;</span>Practical wellness support for everyday living</li>
         </ul>
-        <a href="${PARTNER_SHOP_URL}" class="cat-split-cta" target="_blank" rel="noopener noreferrer">Explore Sant&eacute; Essentials &#8594;</a>
+        <a href="${v.shop_url}" class="cat-split-cta" target="_blank" rel="noopener noreferrer">Explore Sant&eacute; Essentials &#8594;</a>
       </div>
       <div class="cat-split-image">
         <picture><source type="image/webp" srcset="${asset("img/category_essential.webp")}"><img class="cat-split-img" src="${asset("img/category_essential.png")}" alt="Sant&eacute; Essentials, everyday health support products" loading="lazy"></picture>
@@ -418,7 +417,7 @@ function homeBottom(v: HomeModel): Markup {
         <li><span class="cat-split-check">&#10003;</span>Perfect for beauty-conscious and wellness-focused customers</li>
         <li><span class="cat-split-check">&#10003;</span>Helps support a consistent beauty-from-within routine</li>
         </ul>
-        <a href="${PARTNER_SHOP_URL}" class="cat-split-cta" target="_blank" rel="noopener noreferrer">Explore Sant&eacute; Beauty &#8594;</a>
+        <a href="${v.shop_url}" class="cat-split-cta" target="_blank" rel="noopener noreferrer">Explore Sant&eacute; Beauty &#8594;</a>
       </div>
       <div class="cat-split-image">
         <picture><source type="image/webp" srcset="${asset("img/category_beauty.webp")}"><img class="cat-split-img" src="${asset("img/category_beauty.png")}" alt="Sant&eacute; Beauty, collagen and barley-powered beauty products" loading="lazy"></picture>

@@ -1,6 +1,7 @@
 /* What the Santé home shows, built from the storefront surface's answer. The names follow the
    approved template's own variables, so home.ts reads like the template. */
 import type { Site } from "../../lib/django.ts";
+import { partnerShopUrl } from "./partner-shop.ts";
 import type { Markup } from "../../lib/html.ts";
 import { hasPixel } from "../../lib/meta.ts";
 
@@ -23,6 +24,8 @@ export type HomeModel = {
   /* A signed-in member sees "Dashboard" in the header CTA where a visitor sees "Login" (Coach Ed, 2026-11-12). */
   signed_in: boolean;
   free_shipping_banner: boolean;
+  /* Every Shop link (src/views/sante/partner-shop.ts). */
+  shop_url: string;
   year: number;
   dist: { name: string; initials: string; tel: string; phone: string; photo: boolean };
   socials: { instagram: string; tiktok: string; facebook: string; facebook_label: string };
@@ -131,6 +134,7 @@ export function homeModel(site: Site, cf: ContactForm = emptyContactForm(), now:
     store_name: site.display_name,
     signed_in: signedIn,
     free_shipping_banner: site.free_shipping_banner,
+    shop_url: partnerShopUrl(site.owner_username),
     year: year(now),
     dist: {
       name: site.distributor.name,

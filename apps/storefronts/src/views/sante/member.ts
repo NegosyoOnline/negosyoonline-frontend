@@ -19,7 +19,7 @@ import { formatMobile } from "./model.ts";
 import { MEMBER_BASE_CSS } from "./member-base-css.ts";
 import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
 import { footerBottom } from "./footer-business.ts";
-import { PARTNER_SHOP_URL } from "./partner-shop.ts";
+import { partnerShopUrl } from "./partner-shop.ts";
 
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
 export const CLAIM_PATH = "/dashboard/claim/";
@@ -97,6 +97,8 @@ export type Chrome = {
   store_name: string;
   accent_color: string;
   free_shipping_banner: boolean;
+  /** The Shop link of the signed-out menu (partner-shop.ts). */
+  shop_url: string;
   year: number;
   policy_links: { label: string; path: string }[];
   /* The footer's "Cookie settings" link: only on a site with a Meta Pixel (src/lib/meta.ts). */
@@ -112,6 +114,7 @@ export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member,
     store_name: site.display_name,
     accent_color: /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "",
     free_shipping_banner: site.free_shipping_banner,
+    shop_url: partnerShopUrl(site.owner_username),
     year,
     policy_links: site.policy_links.filter((link) => /^\/[^/\\]/.test(link.path)),
     cookie_settings: hasPixel(site),
@@ -307,7 +310,7 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
       <li><a href="/#about">About</a></li>
       <li><a href="/#faq">FAQ</a></li>
       <li><a href="/#contact">Contact</a></li>
-      <li><a href="${PARTNER_SHOP_URL}" target="_blank" rel="noopener noreferrer">Shop</a></li>
+      <li><a href="${v.shop_url}" target="_blank" rel="noopener noreferrer">Shop</a></li>
     </ul>
     <div class="pdn-actions">
       <a href="/dashboard/sign-in/" class="pdn-login">Login</a>

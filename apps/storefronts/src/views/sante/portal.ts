@@ -58,7 +58,7 @@ ${args.scripts.map((s) => html`<script src="${asset(s)}"></script>`)}
 /* ---- sign-in: the dashboard's own card, taken from its document so the two never drift apart -------------------- */
 
 const NO_CHROME: Chrome = {
-  store_name: "", accent_color: "", free_shipping_banner: false, year: 0, policy_links: [],
+  store_name: "", accent_color: "", free_shipping_banner: false, shop_url: "", year: 0, policy_links: [],
   biz: { registered_name: "", dti_business_number: "", contact_email: "", contact_mobile: "", contact_mobile_raw: "", has_seal: false },
 };
 

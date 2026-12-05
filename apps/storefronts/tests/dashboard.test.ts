@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { addressOf, purchasesPage, proofGet, registrationPost, resubmitPost, reviewPost, type Dash } from "../src/lib/dashboard-flow.ts";
+import { addressOf, purchasesPage, proofGet, registrationPost, resubmitPost, type Dash } from "../src/lib/dashboard-flow.ts";
 import { pesos } from "../src/views/sante/pack-member.ts";
 import { PROOF_MAX_BYTES } from "../src/lib/pack-api.ts";
 import { SITE } from "./site.ts";
@@ -329,25 +329,4 @@ test("a submit without the tick shows the terms error; a changed version clears 
     "member/pack": [ok({ pack: pack(), registration: REG_TERMS })], "member/registration": [ok({ registration: REG_TERMS, mobile: MOBILE })], pack: [ok(PACK_READ)],
   });
   assert.match(await (await registrationPost(dashOf(none), "details", { ...text, terms: "1" })).text(), /pp-ob-terms-err">Please review and agree/);
-});
-
-/* ---- round 5b: order reviews ------------------------------------------------------------------------------------- */
-
-
-test("the member's review post sends the session as data and the order id, then goes back to My Purchases with an outcome", async () => {
-  const f = fake({ "member/me": [ME], "shop/orders/sho_7/lines/2/review": [ok({ id: "rev_1", rating: 4, body: "Nice", display_name: "Juan D.", created_at: "2026-11-14T02:00:00Z", edited: false, can_edit: true })] });
-  const r = await reviewPost(dashOf(f), { order_id: "sho_7", position: "2", mode: "create", rating: "4", body: "Nice", display_name: "" });
-  assert.equal(r.status, 303);
-  assert.equal(r.headers.get("location"), "/dashboard/purchases/?review=saved&order=sho_7&line=2#review-sho_7-2");
-  const sent = f.calls.find((c) => c.path.endsWith("/review"))!.body;
-  assert.deepEqual(sent, { host: "demo.negosyotest.com", visitor_ip: "", view_token: "", member_token: "M".repeat(43), rating: 4, body: "Nice" });
-});
-
-test("the member's review post: signed out goes to the store home, a bad order id or line is the neutral 404, a refusal is a fixed outcome", async () => {
-  assert.equal((await reviewPost(dashOf(fake({}), ""), { order_id: "sho_7", position: "1", rating: "5" })).headers.get("location"), "/");
-  assert.equal((await reviewPost(dashOf(fake({ "member/me": [ME] })), { order_id: "../x", position: "1", rating: "5" })).status, 404);
-  assert.equal((await reviewPost(dashOf(fake({ "member/me": [ME] })), { order_id: "sho_7", position: "0", rating: "5" })).status, 404);
-  const f = fake({ "member/me": [ME], "shop/orders/sho_7/lines/1/review": [err(409, "already_reviewed", "You already reviewed this product.")] });
-  const r = await reviewPost(dashOf(f), { order_id: "sho_7", position: "1", rating: "5" });
-  assert.match(r.headers.get("location") ?? "", /review=exists/);
 });

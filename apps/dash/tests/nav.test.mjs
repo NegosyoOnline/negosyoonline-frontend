@@ -196,7 +196,8 @@ test("the first route waits for DOMContentLoaded while the document is loading, 
    Site Type only). The pages below are out of ROUTES and out of every menu, tab row, sheet and quick-link list. */
 const HIDDEN = ["/orders/new/", "/storefront/", "/media-library/", "/earnings/", "/people/", "/usage/", "/subscription/", "/referral/",
   "/settings/plans/", "/settings/shipping/", "/settings/automation/", "/settings/notification/"];
-const KEPT = ["/", "/orders/", "/products/", "/account/", "/help/", "/settings/business/", "/settings/billing/", "/settings/payments/", "/training/", "/training/course/", "/training/live/", "/media/", "/product-education/", "/product-education/edit/", "/prospect-list/"];
+const KEPT = ["/", "/orders/", "/account/", "/help/", "/settings/business/", "/settings/billing/", "/settings/payments/", "/training/", "/training/course/", "/training/live/", "/media/", "/product-information/", "/prospect-list/"];
+const REMOVED = ["/products/", "/orders/products/", "/product-education/", "/product-education/edit/"]; /* ROPD FE-1 (z8uq9mq892): the old catalog editor, Product Orders and the old Product Information article editor (education.js) are gone; Product Information is the product editor inside this dashboard (/product-information/, FE-2, Coach Ed 2026-12-05); the old education addresses are MOVED to it */
 const DASHJS = fs.readFileSync(new URL("../public/assets/js/dashboard.js", import.meta.url), "utf8");
 const ROUTES_SRC = DASHJS.slice(DASHJS.indexOf("var ROUTES = {"), DASHJS.indexOf("};", DASHJS.indexOf("var ROUTES = {")));
 
@@ -210,7 +211,7 @@ test("Settings > Domain is reachable by its address and linked only from the hid
   assert.ok(/ hidden[ >]/.test(tabs[0]) && /data-domain-nav/.test(tabs[0]) && /data-route="settings-domain"/.test(tabs[0]), "the tab is hidden until the probe shows it");
   const quick = APP.slice(APP.indexOf("var QUICK_LINKS"), APP.indexOf("function quickSearch"));
   assert.ok(!quick.includes("/settings/domain/"), "not a quick link");
-  for (const f of fs.readdirSync(new URL("../public/assets/js/", import.meta.url))) {
+  for (const f of fs.readdirSync(new URL("../public/assets/js/", import.meta.url), { recursive: true }).filter((n) => n.endsWith(".js"))) {
     if (f === "dashboard.js") continue;
     const src = fs.readFileSync(new URL("../public/assets/js/" + f, import.meta.url), "utf8");
     assert.ok(!/["'`]\/settings\/domain\//.test(src), f + " does not link to the Domain page");
@@ -218,9 +219,15 @@ test("Settings > Domain is reachable by its address and linked only from the hid
   assert.equal((HTML.match(/data-route="settings-domain"/g) || []).length, 1, "no menu item besides the tab");
 });
 
+test("every view dashboard.js lists has its section in index.html (a missing one throws in route())", () => {
+  const list = /var VIEWS = \[([^\]]*)\]/.exec(DASHJS)[1].match(/"[^"]+"/g).map((x) => x.slice(1, -1));
+  for (const v of list) assert.ok(HTML.includes(`id="view-${v}"`), `view-${v}`);
+});
+
 test("the hidden pages are not in ROUTES and the kept pages are", () => {
   for (const h of HIDDEN) assert.ok(!ROUTES_SRC.includes('"' + h + '"'), h + " is not in ROUTES");
   for (const k of KEPT) assert.ok(ROUTES_SRC.includes('"' + k + '"'), k + " is in ROUTES");
+  for (const r of REMOVED) assert.ok(!ROUTES_SRC.includes('"' + r + '"'), r + " is not in ROUTES");
 });
 
 test("no link in the page and no quick link reaches a hidden page", () => {
@@ -228,13 +235,15 @@ test("no link in the page and no quick link reaches a hidden page", () => {
   for (const h of HIDDEN) assert.ok(!hrefs.includes(h), h + " has no link in index.html");
   const quick = APP.slice(APP.indexOf("var QUICK_LINKS"), APP.indexOf("function quickSearch"));
   for (const h of HIDDEN) assert.ok(!quick.includes('"' + h + '"'), h + " is not a quick link");
-  assert.deepEqual(links(SIDEBAR).map((l) => l[1]), ["Overview", "Orders", "Products", "Inbox", "SMS Marketing", "Contacts", "Training", "Media Library", "Product education", "Prospect List", "Settings", "Billing"]);
-  /* Product education (z8uq9mn2c9): after Media Library, before Prospect List; both links start hidden until the product-articles probe answers 200 (education.js); under "For your members" in the More sheet, before Settings. */
-  const hiddenEdu = [...HTML.matchAll(/<a\b[^>]*href="\/product-education\/"[^>]*>/g)].map((m) => m[0]);
-  assert.equal(hiddenEdu.length, 2, "the sidebar link and the More tile");
-  for (const t of hiddenEdu) assert.ok(/data-edu-nav/.test(t) && /\bhidden\b/.test(t), "hidden Product education link: " + t);
-  assert.deepEqual(links(MORE).filter(([href]) => href === "/product-education/"), [["/product-education/", "Product education"]], "the More sheet has a Product education tile");
-  assert.ok(MORE.indexOf('href="/product-education/"') < MORE.indexOf('<h3 class="sheet-label">Settings</h3>'), "the Product education group comes before Settings in the More sheet");
+  assert.deepEqual(links(SIDEBAR).map((l) => l[1]), ["Overview", "Orders", "Inbox", "SMS Marketing", "Contacts", "Training", "Media Library", "Product Information", "Prospect List", "Settings", "Billing"]);
+  /* Product Information (ROPD FE-1 fix round FE-2): after Media Library, before Prospect List; a same-window link to the product editor inside the dashboard; both links start hidden until sante.js's probe shows them for the Santé catalog owner; under "For your members" in the More sheet, before Settings. */
+  const hiddenPim = [...HTML.matchAll(/<a\b[^>]*data-pim-nav[^>]*>/g)].map((m) => m[0]);
+  assert.equal(hiddenPim.length, 2, "the sidebar link and the More tile");
+  for (const t of hiddenPim) assert.ok(/\bhidden\b/.test(t) && /href="\/product-information\/"/.test(t) && !/target=/.test(t) && !/href="\/(product-education|products)\//.test(t), "hidden, same-window Product Information link: " + t);
+  assert.ok(/<a href="\/product-information\/" data-route="pim" data-pim-nav hidden>/.test(HTML), "the sidebar link names the pim route");
+  assert.ok(!HTML.includes("product-education") && !HTML.includes("data-edu-nav") && !HTML.includes("data-hq-nav"), "no dash address for the old editor and no link to HQ");
+  assert.deepEqual(links(MORE).filter(([, label]) => label === "Product Information"), [["/product-information/", "Product Information"]], "the More sheet has a Product Information tile");
+  assert.ok(MORE.indexOf("data-pim-nav") < MORE.indexOf('<h3 class="sheet-label">Settings</h3>'), "the Product Information group comes before Settings in the More sheet");
   /* Contacts (z8uq9mj9rw): right after SMS Marketing (right after SMS Marketing); both links start hidden until contacts/status/ answers 200 with contacts true (contacts.js). */
   const hiddenContacts = [...HTML.matchAll(/<a\b[^>]*href="\/contacts\/"[^>]*>/g)].map((m) => m[0]);
   assert.equal(hiddenContacts.length, 2);
@@ -257,7 +266,7 @@ test("no link in the page and no quick link reaches a hidden page", () => {
   assert.equal(hiddenJourney.length, 2);
   for (const t of hiddenJourney) assert.ok(/data-journey-nav/.test(t) && /\bhidden\b/.test(t), "hidden Journey link: " + t);
   assert.deepEqual(links(MORE).filter(([href]) => href === "/prospect-list/"), [["/prospect-list/", "Prospect List"]], "the More sheet has a Prospect List tile ");
-  assert.deepEqual(links(TABS).map((l) => l[1]), ["Overview", "Orders", "Products", "Inbox", "Billing"], "the bottom tabs are Overview, Orders, Products, the Inbox link (hidden until the API opens the inbox) and the Billing link (hidden unless the site is billing-only), with no Add order button");
+  assert.deepEqual(links(TABS).map((l) => l[1]), ["Overview", "Orders", "Inbox", "Billing"], "the bottom tabs are Overview, Orders, the Inbox link (hidden until the API opens the inbox) and the Billing link (hidden unless the site is billing-only), with no Add order button");
   assert.ok(!/data-route="(orders-new|earnings|people|usage|referral|storefront|media-library)"/.test(HTML));
 });
 

@@ -4,9 +4,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GET as homeGet } from "../src/app/route.ts";
-import { GET as productsGet } from "../src/app/products/route.ts";
-import { GET as productGet } from "../src/app/products/[code]/route.ts";
-import { GET as cartGet } from "../src/app/cart/route.ts";
 import { GET as landingGet } from "../src/app/funnel/membership-pack/landing-page/route.ts";
 import { GET as packCheckoutGet } from "../src/app/funnel/membership-pack/checkout/route.ts";
 import { GET as dashboardGet } from "../src/app/dashboard/route.ts";
@@ -69,14 +66,13 @@ const overlap = (seen: Seen[], a: string, b: string) => {
 };
 const paths = (seen: Seen[]) => seen.map((s) => s.path);
 
-test("home: the pack read starts with the site read; the member, basket and catalog reads start together right after it", async () => {
+test("home: the pack read starts with the site read; the member read waits for the site and no basket or catalog read is made", async () => {
   await withApi({}, async (seen) => {
     const r = await homeGet(get("/", `no_member=${TOKEN}; no_cart=p1.1`));
     assert.equal(r.status, 200);
     assert.ok(overlap(seen, "site", "pack"));
-    for (const [a, b] of [["member/me", "shop/quote"], ["member/me", "catalog/products"], ["shop/quote", "catalog/products"]]) assert.ok(overlap(seen, a, b), `${a} with ${b}`);
     assert.equal(at(seen, "member/me")!.during.includes("site"), false, "the member read still waits for the site");
-    assert.equal(at(seen, "shop/quote")!.during.includes("site"), false, "the basket read still waits for the site");
+    assert.equal(paths(seen).some((p) => p === "shop/quote" || p === "catalog/products"), false, "no basket and no catalog read");
   });
 });
 
@@ -85,49 +81,6 @@ test("home: a host that is not served asks only the site and the pack, and answe
     const r = await homeGet(get("/", `no_member=${TOKEN}; no_cart=p1.1`));
     assert.equal(r.status, 404);
     assert.deepEqual(paths(seen).sort(), ["pack", "site"]);
-  });
-});
-
-test("products list: the catalog read starts with the site read", async () => {
-  await withApi({}, async (seen) => {
-    const r = await productsGet(get("/products/"));
-    assert.equal(r.status, 200);
-    assert.ok(overlap(seen, "site", "catalog/products"));
-    assert.equal(paths(seen).filter((p) => p === "catalog/products").length, 1);
-  });
-});
-
-test("products list: a host that is not served makes no basket quote (it counts against a visitor's limit)", async () => {
-  await withApi({ served: false }, async (seen) => {
-    const r = await productsGet(get("/products/", "no_cart=p1.1"));
-    assert.equal(r.status, 404);
-    assert.equal(paths(seen).includes("shop/quote"), false);
-  });
-});
-
-test("product page: the site, catalog and pack reads start together; the basket quote and the reviews start together", async () => {
-  await withApi({}, async (seen) => {
-    const r = await productGet(get("/products/barley/", "no_cart=p1.1"), { params: Promise.resolve({ code: "barley" }) });
-    assert.equal(r.status, 200);
-    for (const [a, b] of [["site", "catalog/products"], ["site", "pack"], ["catalog/products", "pack"]]) assert.ok(overlap(seen, a, b), `${a} with ${b}`);
-    assert.ok(overlap(seen, "shop/quote", "shop/products/p1/reviews"));
-    assert.equal(at(seen, "shop/quote")!.during.includes("catalog/products"), false, "the quote still waits for the catalog");
-  });
-});
-
-test("product page: an unknown product is the neutral 404 and asks no quote and no reviews", async () => {
-  await withApi({}, async (seen) => {
-    const r = await productGet(get("/products/nope/", "no_cart=p1.1"), { params: Promise.resolve({ code: "nope" }) });
-    assert.equal(r.status, 404);
-    assert.equal(paths(seen).some((p) => p === "shop/quote" || p.includes("reviews")), false);
-  });
-});
-
-test("cart: the catalog read starts with the site read, the quote still follows the catalog", async () => {
-  await withApi({}, async (seen) => {
-    await cartGet(get("/cart/", "no_cart=p1.1"));
-    assert.ok(overlap(seen, "site", "catalog/products"));
-    assert.equal(at(seen, "shop/quote")!.during.includes("catalog/products"), false);
   });
 });
 
@@ -160,13 +113,14 @@ test("membership-pack checkout: the site and the pack are asked together; the bu
   });
 });
 
-test("dashboard home: the session, pack, order, notice and catalog reads start together once the site is known; no cookie asks nothing", async () => {
+test("dashboard home: the session, pack, order and notice reads start together once the site is known; no cookie asks nothing", async () => {
   await withApi({}, async (seen) => {
     const r = await dashboardGet(get("/dashboard/", `no_member=${TOKEN}`));
     assert.equal(r.status, 200);
-    const reads = ["member/me", "member/pack", "member/orders", "member/notices", "catalog/products"];
+    const reads = ["member/me", "member/pack", "member/orders", "member/notices"];
     for (const a of reads) for (const b of reads) if (a < b) assert.ok(overlap(seen, a, b), `${a} with ${b}`);
     for (const a of reads) assert.equal(at(seen, a)!.during.includes("site"), false, `${a} waits for the site`);
+    assert.equal(paths(seen).includes("catalog/products"), false, "the Home no longer reads the catalog");
   });
   await withApi({}, async (seen) => {
     const r = await dashboardGet(get("/dashboard/"));

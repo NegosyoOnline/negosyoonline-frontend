@@ -24,11 +24,10 @@ test("no inline script, handler or frame; nothing loaded from another origin but
   const page = render(FILLED);
   assert.deepEqual(page.match(/<script[^>]*>/g), [
     `<script src="/assets/sante/js/pack-home.js?v=db367a6b">`,
-    `<script src="/assets/sante/js/pack-store.js?v=3caf40e6">`,
     `<script src="/assets/sante/js/contact-form.js?v=${assetVersions()["js/contact-form.js"]}">`,
     `<script src="/assets/sante/js/chat-widget.js?v=${assetVersions()["js/chat-widget.js"]}" data-chat-widget data-store="Nena&#x27;s Wellness &amp; Barley">`,
   ]);
-  assert.equal(page.match(/<script[^>]*><\/script>/g)?.length, 4); // each one empty: a link, never code
+  assert.equal(page.match(/<script[^>]*><\/script>/g)?.length, 3); // each one empty: a link, never code
   assert.doesNotMatch(page, /<style|<iframe|\son[a-z]+\s*=|javascript:/i);
   const loaded = [...page.matchAll(/<(?:link|img|script)[^>]*(?:href|src)="([^"]+)"/g)].map((m) => m[1]);
   for (const url of loaded) {
@@ -44,25 +43,38 @@ test("no TWC address, and no template tag left behind", () => {
   }
 });
 
-test("the approved links to pages of later slices are kept as they are", () => {
-  const page = render();
+const FALLBACK = "https://partner.mysante.com/?country=PH";
+const hrefsOf = (page: string, url: string) => [...page.matchAll(/<a [^>]*href="([^"]*)"[^>]*>/g)].filter((m) => m[1] === url).map((m) => m[0]);
+
+test("every Shop link and every Shop / Explore button goes to the owner's partner-shop page in a new tab, with no ref and no country; the old shop, cart and checkout have no link", () => {
+  const page = render({ ...SITE, owner_username: "claimowner" });
   const count = (needle: string) => page.split(needle).length - 1;
-  assert.equal(count('href="/products/"'), 10); // 9 on the page (the footer's four categories now carry ?category=) and one in the empty basket
-  assert.equal(count('href="/cart/"'), 1);
-  assert.equal(count('href="/checkout/"'), 1);
+  const shopLinks = hrefsOf(page, "https://partner.mysante.com/claimowner");
+  assert.equal(shopLinks.length, 9); // nav Shop, three Shop Santé Products buttons, four Explore links, footer All Products
+  for (const tag of shopLinks) assert.match(tag, /target="_blank" rel="noopener noreferrer"/, tag);
+  assert.doesNotMatch(page, /partner\.mysante\.com[^"]*(ref=|country=)/);
+  assert.doesNotMatch(page, /href="\/(products|cart|checkout)\//);
+  assert.equal(count("Shop Sant&eacute; Products"), 3);
   assert.equal(count('href="/dashboard/sign-in/"'), 1); // Login only: no Track Order link
   assert.equal(count('next=orders'), 0);
   assert.equal(count('href="/funnel/membership-pack/landing-page/"'), 0); // the footer no longer links the Membership Package
 });
 
-test("the basket is empty: badge hidden, empty note shown, totals hidden, checkout disabled", () => {
+test("the owner's username is URL-encoded; a missing, empty or blank one falls back to the Philippines partner shop; nothing is hard-coded", () => {
+  const weird = render({ ...SITE, owner_username: "a b/c?d" });
+  assert.equal(hrefsOf(weird, "https://partner.mysante.com/a%20b%2Fc%3Fd").length, 9);
+  for (const name of ["", "   ", undefined]) {
+    const page = render({ ...SITE, owner_username: name as unknown as string });
+    const tags = hrefsOf(page, FALLBACK);
+    assert.equal(tags.length, 9, String(name));
+    for (const tag of tags) assert.match(tag, /target="_blank" rel="noopener noreferrer"/);
+  }
+  assert.doesNotMatch(readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "partner-shop.ts"), "utf8"), /evgeronilla|claimowner/);
+});
+
+test("the home has no basket icon, count or drawer, and loads no shop script", () => {
   const page = render();
-  assert.match(page, /<span class="nav-cart-count" data-cart-count hidden>0<\/span>/);
-  assert.match(page, /<span data-sf-drawer-count>0 items<\/span>/);
-  assert.match(page, /<div class="sf-drawer-empty" id="sfDrawerEmpty">\s*<p>Your basket is empty\.<\/p>/);
-  assert.match(page, /<div class="sf-drawer-subtotal" id="sfDrawerSubtotalRow" hidden>/);
-  assert.match(page, /class="btn-cart sf-drawer-checkout disabled" id="sfDrawerCheckout"/);
-  assert.doesNotMatch(page, /sf-drawer-item"|sf-quote-error/);
+  assert.doesNotMatch(page, /nav-cart|data-cart-count|sfDrawer|sf-drawer|data-sf-open-drawer|pack-store\.js/);
 });
 
 test("no free shipping banner unless the answer says so", () => {
@@ -156,7 +168,7 @@ test("after a post: the approved failure note, the typed values kept and escaped
   assert.match(page, /name="subject" value="&quot;quoted&quot; &amp; more"/);
   assert.match(page, />Hello &lt;\/textarea&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;\nline two<\/textarea>/);
   assert.doesNotMatch(page, /Thanks! Your message has been sent/);
-  assert.equal(page.match(/<script/g)?.length, 4); // the three of the page and the chat widget's own
+  assert.equal(page.match(/<script/g)?.length, 3); // the two of the page and the chat widget's own
 });
 
 test("posted values are cut to the form's limits, and a missing field is empty", () => {
@@ -224,9 +236,7 @@ test("footer: brand, then Company, Shop, Legal; no Support column, no Our Story,
   assert.deepEqual([...company.matchAll(/<li><a href="([^"]+)"[^>]*>(?:<svg[\s\S]*?<\/svg>)?([^<]*)/g)].slice(0, 2).map((m) => [m[1], m[2]]),
     [["/#about", "About Santé"], ["/#contact", "Contact Us"]].map(([a, b]) => [a, b.replace("é", "&eacute;")]));
   const shop = f.slice(f.indexOf(">Shop<"), f.indexOf(">Legal<"));
-  assert.deepEqual([...shop.matchAll(/<a href="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]]), [
-    ["/products/", "All Products"], ["/products/?category=barley", "Sant&eacute; Barley"], ["/products/?category=drinks", "Sant&eacute; Special Drinks"],
-    ["/products/?category=essentials", "Sant&eacute; Essentials"], ["/products/?category=beauty", "Sant&eacute; Beauty"]]);
+  assert.deepEqual([...shop.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener noreferrer">([^<]+)</g)].map((m) => [m[1], m[2]]), [[FALLBACK, "All Products"]]);
 });
 
 test("footer Company contact lines: the store owner's email, mobile and Facebook; each only when set", () => {
@@ -343,4 +353,14 @@ test("homePayMethods: reads the pack's methods, and null on a failed read or whe
     globalThis.fetch = prev;
     process.env = saved;
   }
+});
+
+test("the signed-out member menu's Shop link is the same owner link in a new tab, and there is no basket", async () => {
+  const { chrome, memberDocument } = await import("../src/views/sante/member.ts");
+  const { html } = await import("../src/lib/html.ts");
+  const doc = (site: typeof SITE) => memberDocument(chrome(site), { title: "T", member: null, current: "", content: html``, scripts: [] } as never).value;
+  assert.match(doc({ ...SITE, owner_username: "claimowner" }), /<li><a href="https:\/\/partner\.mysante\.com\/claimowner" target="_blank" rel="noopener noreferrer">Shop<\/a><\/li>/);
+  const none = doc(SITE);
+  assert.match(none, /<li><a href="https:\/\/partner\.mysante\.com\/\?country=PH" target="_blank" rel="noopener noreferrer">Shop<\/a><\/li>/);
+  assert.doesNotMatch(none, /pdn-cart|href="\/(cart|products)\//);
 });

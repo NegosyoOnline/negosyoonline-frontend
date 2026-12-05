@@ -8,8 +8,8 @@ import { MEMBER, clearCookie } from "./cookies.ts";
 import { startGate, type Dash } from "./dashboard-flow.ts";
 import { htmlResponse } from "./html.ts";
 import { redirect } from "./member.ts";
-import { readHomeAddress, saveHomeAddress, withZip, type Address } from "./shop-api.ts";
-import { MSG_ADDRESS_LOCKED, MSG_ADDRESS_NOT_SAVED, MSG_CHECK_FIELDS } from "./shop-flow-text.ts";
+import { readHomeAddress, saveHomeAddress, withZip, type Address } from "./address-api.ts";
+import { MSG_ADDRESS_LOCKED, MSG_ADDRESS_NOT_SAVED, MSG_CHECK_FIELDS } from "./address-text.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
 import { ADDRESS_PAGE_PATH, EMPTY_ADDRESS, addressContent, type AddressPage } from "../views/sante/member-address.ts";
 

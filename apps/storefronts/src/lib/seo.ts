@@ -12,7 +12,7 @@ export const LANDING_PATH = "/funnel/membership-pack/landing-page/";
 
 /** Paths a crawler is asked to stay out of (robots.txt). Each is also noindex on its own page. */
 export const PRIVATE_PREFIXES = [
-  "/checkout/", "/cart/", "/dashboard/", "/portal/", "/contact/", "/chat/", "/business-seal/",
+  "/checkout/", "/dashboard/", "/portal/", "/contact/", "/chat/", "/business-seal/",
   "/funnel/membership-pack/checkout/", "/funnel/membership-pack/onboarding/", "/funnel/membership-pack/access/",
   "/funnel/membership-pack/completed/", "/funnel/membership-pack/visit/", "/funnel/membership-pack/membership-terms.pdf",
 ];

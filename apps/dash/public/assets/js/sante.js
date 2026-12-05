@@ -148,5 +148,27 @@
     f.input.focus();
   }
 
-  window.NOSante = { mount: mount, reset: reset };
+  /* ---- Product Information menu (ROPD FE-1, z8uq9mq892; Coach Ed 2026-12-05) ----
+     The Product Information menu opens the product editor inside this dashboard (/product-information/, pim-dash.js and the pim/ scripts). It
+     shows only for the Santé catalog owner: `catalog_owner` in this same GET /sites/{id}/sante/settings/ answer (BE is_catalog_writer). It stays
+     hidden when the flag is false or missing, or a read fails. owner() reads the answer once (the page load asks for it; the route asks again
+     and gets the same answer) and resolves {site, owner}: site is the id of the first Santé site, owner true only for catalog_owner === true. */
+  var navAsk = null;
+  function owner() {
+    if (navAsk) return navAsk;
+    navAsk = D.call("GET", "/sites/", null, true).then(function (res) {
+      var sites = (res.ok ? D.sitesOf(res) : []).filter(isSante);
+      if (!sites.length) return { site: null, owner: false };
+      var id = D.siteFromQuery(sites.map(function (s) { return s.id; }), location.search);
+      return D.call("GET", "/sites/" + id + PATH, null, true).then(function (r) { return { site: id, owner: !!(r.ok && r.data && r.data.catalog_owner === true) }; });
+    });
+    return navAsk;
+  }
+  function setPimNav(on) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-pim-nav]"), function (n) { n.hidden = !on; });
+    return on;
+  }
+  function probe() { return owner().then(function (s) { return setPimNav(s.owner); }); }
+
+  window.NOSante = { mount: mount, reset: reset, probe: probe, owner: owner, util: { setPimNav: setPimNav } };
 })();

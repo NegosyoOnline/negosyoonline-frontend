@@ -19,17 +19,15 @@
 <link rel="stylesheet" href="/assets/css/pack-orders.css?v=20261202us1">
 <link rel="stylesheet" href="/assets/css/member-recovery.css?v=20261113mr2">
 <link rel="stylesheet" href="/assets/css/registrations.css?v=20261203d1fe1">
-<link rel="stylesheet" href="/assets/css/shop-orders.css?v=20261113so1">
 <link rel="stylesheet" href="/assets/css/help.css?v=20261113hc2">
-<link rel="stylesheet" href="/assets/css/products.css?v=20261114prod14">
 <link rel="stylesheet" href="/assets/css/inbox.css?v=20261201b44">
 <link rel="stylesheet" href="/assets/css/meta-pixel.css?v=20261116mp4">
 <link rel="stylesheet" href="/assets/css/notices.css?v=20261201b44">
 <link rel="stylesheet" href="/assets/css/sms-gateway-settings.css?v=20261201b44">
 <link rel="stylesheet" href="/assets/css/contacts.css?v=20261201ag1">
 <link rel="stylesheet" href="/assets/css/training.css?v=20261201b44">
-<link rel="stylesheet" href="/assets/css/education.css?v=20261201ed2">
 <link rel="stylesheet" href="/assets/css/media.css?v=20261201b44">
+<link rel="stylesheet" href="/assets/css/pim.css?v=20261205pim1">
 <link rel="stylesheet" href="/assets/css/shared-content.css?v=20261121cp1">
 <link rel="stylesheet" href="/assets/css/journey.css?v=20261116jya">
 <link rel="stylesheet" href="/assets/css/domain.css?v=20261122dm1">
@@ -56,13 +54,12 @@
     <nav class="side-nav" aria-label="Dashboard sections" data-full hidden>
       <a href="/" data-route="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7v9H4z"/></svg>Overview</a>
       <a href="/orders/" data-route="orders" data-orders-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h3"/></svg>Orders</a>
-      <a href="/products/" data-route="products"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8"/></svg>Products</a>
       <a href="/inbox/" data-route="inbox" data-inbox-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/></svg>Inbox</a>
       <a href="/sms/" data-route="sms" data-sms-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2M9 7h6M9 10h4"/></svg>SMS Marketing</a>
       <a href="/contacts/" data-route="contacts" data-contacts-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.5a3 3 0 0 1 0 5.7M18 14.2c1.8.8 3 2.6 3 4.8"/></svg>Contacts</a>
       <a href="/training/" data-route="training" data-training-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 9l10-5 10 5-10 5zM6 11.5V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.5M22 9v6"/></svg>Training</a>
       <a href="/media/" data-route="media" data-media-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>Media Library</a>
-      <a href="/product-education/" data-route="edu" data-edu-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20M8.5 8h7M8.5 12h5"/></svg>Product education</a>
+      <a href="/product-information/" data-route="pim" data-pim-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20M8.5 8h7M8.5 12h5"/></svg>Product Information</a>
       <a href="/prospect-list/" data-route="journey" data-journey-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg>Prospect List</a>
       <div class="side-sep side-sep-nav" role="separator"></div>
       <a href="/settings/business/" id="settings-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
@@ -120,7 +117,7 @@
         <div id="ov-body"></div>
       </section>
       <section class="view" id="view-orders" aria-labelledby="h-orders" hidden>
-        <nav class="set-tabs" id="orders-tabs" aria-label="Orders"><a href="#" data-tab="overview">Overview</a><a href="#" data-tab="product">Product Orders</a><a href="#" data-tab="pack" aria-current="page">Package Order</a><a href="#" data-tab="registrations">Registrations</a></nav>
+        <nav class="set-tabs" id="orders-tabs" aria-label="Orders"><a href="#" data-tab="overview">Overview</a><a href="#" data-tab="pack" aria-current="page">Package Order</a><a href="#" data-tab="registrations">Registrations</a></nav>
         <div id="view-pack-orders" aria-live="polite">
           <header class="view-head"><p class="dash-eyebrow">Orders</p><h1 id="h-orders" tabindex="-1">Orders</h1><p class="view-sub" id="po-sub" hidden></p></header>
           <div id="po-body" aria-busy="true"></div>
@@ -138,19 +135,6 @@
           <p>Orders are not part of your dashboard yet. There is nothing to set up here for now.</p>
           <a class="no-btn no-btn-ghost" href="/">Back to Overview</a>
         </section>
-      </section>
-      <section class="view" id="view-shop-orders" aria-labelledby="h-shop-orders" hidden>
-        <nav class="set-tabs" id="shop-tabs" aria-label="Orders"><a href="#" data-tab="overview">Overview</a><a href="/orders/products/" data-tab="products" aria-current="page">Product Orders</a><a href="/orders/" data-tab="package">Package Order</a></nav>
-        <div id="view-product-orders" aria-live="polite">
-          <header class="view-head"><p class="dash-eyebrow">Orders</p><h1 id="h-shop-orders" tabindex="-1">Orders</h1><p class="view-sub" id="so-sub" hidden></p></header>
-          <div id="so-body" aria-busy="true"></div>
-        </div>
-        <div id="so-dlg-slot"></div>
-      </section>
-      <section class="view" id="view-products" aria-labelledby="h-products" hidden>
-        <header class="view-head pr-head-off"><h1 id="h-products" class="pr-sr" tabindex="-1">Products</h1></header>
-        <div class="pr-root" id="pr-root" aria-busy="true"></div>
-        <div class="bl-sr" id="pr-live" aria-live="polite"></div>
       </section>
       <section class="view" id="view-inbox" aria-labelledby="h-inbox" hidden>
         <h1 class="bl-sr" id="h-inbox" tabindex="-1">Inbox</h1>
@@ -407,15 +391,18 @@
         <header class="view-head"><p class="dash-eyebrow">Training</p><h1 id="h-training-live" tabindex="-1">Live trainings</h1></header>
         <div class="tr-root" id="tl-root"></div>
       </section>
-      <section class="view" id="view-edu" aria-labelledby="h-edu" hidden>
-        <header class="view-head"><p class="dash-eyebrow">For your members</p><h1 id="h-edu" tabindex="-1">Product education</h1>
-          <p class="view-sub">The articles your members and distributors read on the Products page of their dashboard.</p></header>
-        <div class="tr-root" id="edu-root"></div>
-        <div class="bl-sr" id="edu-live" aria-live="polite"></div>
-      </section>
-      <section class="view" id="view-edu-edit" aria-labelledby="h-edu-edit" hidden>
-        <header class="view-head"><p class="dash-eyebrow">Product education</p><h1 id="h-edu-edit" tabindex="-1">Article</h1></header>
-        <div class="tr-root" id="edue-root"></div>
+      <section class="view" id="view-pim" aria-labelledby="h-pim" hidden>
+        <header class="view-head"><p class="dash-eyebrow">For your members</p><h1 id="h-pim" tabindex="-1">Product Information</h1>
+          <p class="view-sub">The product information your members and distributors read in their dashboard.</p></header>
+        <div class="view" id="pim-root" hidden>
+          <p class="dash-copy" id="pim-boot">Loading product information…</p>
+          <div class="view" id="v-down" hidden>
+            <p class="field-err" role="alert">The products service could not be reached.</p>
+            <div><button type="button" class="no-btn no-btn-ghost" id="retry">Try again</button></div>
+          </div>
+          <nav class="fin-tabs pim-subnav" id="pim-sub" aria-label="Product information sections" hidden></nav>
+          <div class="view" id="pim-view"></div>
+        </div>
       </section>
       <section class="view" id="view-media" aria-labelledby="h-media" hidden>
         <header class="view-head"><p class="dash-eyebrow">For your members</p><h1 id="h-media" tabindex="-1">Media Library</h1></header>
@@ -464,7 +451,6 @@
 <nav class="tabs dash-chrome" id="tabs" aria-label="Dashboard sections" data-full hidden>
   <a href="/" data-route="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7v9H4z"/></svg>Overview</a>
   <a href="/orders/" data-route="orders" data-orders-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h3"/></svg>Orders</a>
-  <a href="/products/" data-route="products"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8l8-4 8 4-8 4zM4 8v8l8 4 8-4V8"/></svg>Products</a>
   <a href="/inbox/" data-route="inbox" data-inbox-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/></svg>Inbox</a>
   <a href="/settings/billing/" data-route="settings-billing" data-billing-only-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>Billing</a>
   <button type="button" id="tab-more" aria-haspopup="dialog" aria-expanded="false" data-sheet-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>More</button>
@@ -479,8 +465,8 @@
     <div class="sheet-grid" data-training-nav hidden><a class="sheet-tile" href="/training/" data-sheet-close data-training-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 9l10-5 10 5-10 5zM6 11.5V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.5M22 9v6"/></svg>Training</a></div>
     <h3 class="sheet-label" data-media-nav hidden>Media Library</h3>
     <div class="sheet-grid" data-media-nav hidden><a class="sheet-tile" href="/media/" data-sheet-close data-media-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>Media Library</a></div>
-    <h3 class="sheet-label" data-edu-nav hidden>Product education</h3>
-    <div class="sheet-grid" data-edu-nav hidden><a class="sheet-tile" href="/product-education/" data-sheet-close data-edu-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20M8.5 8h7M8.5 12h5"/></svg>Product education</a></div>
+    <h3 class="sheet-label" data-pim-nav hidden>Product Information</h3>
+    <div class="sheet-grid" data-pim-nav hidden><a class="sheet-tile" href="/product-information/" data-sheet-close data-pim-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20M8.5 8h7M8.5 12h5"/></svg>Product Information</a></div>
     <h3 class="sheet-label" data-journey-nav hidden>Prospect List</h3>
     <div class="sheet-grid" data-journey-nav hidden><a class="sheet-tile" href="/prospect-list/" data-sheet-close data-journey-nav hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg>Prospect List</a></div>
     <h3 class="sheet-label">Settings</h3>
@@ -490,23 +476,21 @@
 </dialog>
 <script src="/assets/js/config.js?v=20261028zy"></script>
 <script src="/assets/js/app.js?v=20261204om2"></script>
-<script src="/assets/js/dashboard.js?v=20261204ct1"></script>
+<script src="/assets/js/dashboard.js?v=20261205pim1"></script>
 <script src="/assets/js/account.js?v=20261203ol2"></script>
 <script src="/assets/js/owner-link.js?v=20261203ol2"></script>
 <script src="/assets/js/billing.js?v=20261126b2"></script>
 <script src="/assets/vendor/cropperjs/cropper.min.js?v=162"></script>
 <script src="/assets/js/payments.js?v=20261118xf1"></script>
 <script src="/assets/js/business.js?v=20261122dm1"></script>
-<script src="/assets/js/sante.js?v=20261111sn1"></script>
+<script src="/assets/js/sante.js?v=20261205pim1"></script>
 <script src="/assets/js/storefront-settings.js?v=20261110na1"></script>
 <script src="/assets/js/earnings.js?v=20261110na1"></script>
 <script src="/assets/js/member-recovery.js?v=20261113mr2"></script>
 <script src="/assets/js/orders-moved.js?v=20261204ct2"></script>
 <script src="/assets/js/registrations.js?v=20261203d1fe1"></script>
 <script src="/assets/js/pack-orders.js?v=20261204om1"></script>
-<script src="/assets/js/shop-orders.js?v=20261204om1"></script>
 <script src="/assets/js/help.js?v=20261113hc2"></script>
-<script src="/assets/js/products.js?v=20261201ed1"></script>
 <script src="/assets/js/inbox-moved.js?v=20261204sm1"></script>
 <script src="/assets/js/inbox-sms.js?v=20261124ml13"></script>
 <script src="/assets/js/inbox-bulk.js?v=20261128c1"></script>
@@ -522,8 +506,8 @@
 <script src="/assets/js/shared-content.js?v=20261121cp1"></script>
 <script src="/assets/js/tus.js?v=20261121r2"></script>
 <script src="/assets/js/training.js?v=20261121r2"></script>
-<script src="/assets/js/education.js?v=20261201ed2"></script>
 <script src="/assets/js/media.js?v=20261126v1"></script>
+<script src="/assets/js/pim-dash.js?v=20261205pim1"></script>
 <script src="/assets/js/prospects-moved.js?v=20261204pm1"></script>
 <script src="/assets/js/journey.js?v=20261204pm1"></script>
 <script src="/assets/js/distributors.js?v=20261202ds4"></script>

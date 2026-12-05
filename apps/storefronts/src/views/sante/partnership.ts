@@ -12,7 +12,7 @@ import type { Course } from "../../lib/training-api.ts";
 import type { MediaAsset, MediaList } from "../../lib/media-api.ts";
 import { dateText, mediaLibrary, type Filters } from "./media.ts";
 import { ACADEMY_PATH, courseHref, lessonHref } from "./training.ts";
-import { safeImage } from "./shop-shell.ts";
+import { safeImage } from "./format.ts";
 
 export const PARTNERSHIP_PATH = "/dashboard/partnership/";
 export { ACADEMY_PATH };

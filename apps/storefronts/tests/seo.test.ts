@@ -129,9 +129,7 @@ test("htmlResponse is noindex unless a page opts in with index: true", () => {
 
 test("every other route stays noindex (header and meta): checkout, onboarding, sign-in, a policy page, the neutral 404", async () => {
   const routes: [string, string][] = [
-    ["../src/app/checkout/route.ts", "/checkout/"],
-    ["../src/app/cart/route.ts", "/cart/"],
-    ["../src/app/products/route.ts", "/products/"],
+    ["../src/app/checkout/zip/route.ts", "/checkout/zip/"],
     ["../src/app/funnel/membership-pack/checkout/route.ts", "/funnel/membership-pack/checkout/"],
     ["../src/app/funnel/membership-pack/onboarding/route.ts", "/funnel/membership-pack/onboarding/"],
     ["../src/app/dashboard/sign-in/route.ts", "/dashboard/sign-in/"],
@@ -148,6 +146,19 @@ test("every other route stays noindex (header and meta): checkout, onboarding, s
   }
 });
 
+test("the old shop is gone: /products, /products/<code>, /cart, /checkout and /checkout/done answer the neutral 404; /checkout/zip/ stays", async () => {
+  const { existsSync } = await import("node:fs");
+  for (const dir of ["products", "cart", "checkout/done", "checkout/qr", "dashboard/orders/review"]) {
+    assert.equal(existsSync(new URL(`../src/app/${dir}`, import.meta.url)), false, dir);
+  }
+  assert.equal(existsSync(new URL("../src/app/checkout/route.ts", import.meta.url)), false);
+  assert.equal(existsSync(new URL("../src/app/checkout/zip/route.ts", import.meta.url)), true);
+  for (const urlPath of ["/products/", "/products/barley/", "/cart/", "/checkout/", "/checkout/done/", "/dashboard/orders/review/"]) {
+    const response = await call("../src/app/[...path]/route.ts", urlPath, "shop.example.test", FILLED);
+    assert.equal(response.status, 404, urlPath);
+  }
+});
+
 test("robots.txt: allow, the private prefixes, the sitemap of the served host; neutral 404 for an unknown host", async () => {
   const response = await call("../src/app/robots.txt/route.ts", "/robots.txt", "shop.example.test", FILLED);
   assert.equal(response.status, 200);
@@ -156,7 +167,7 @@ test("robots.txt: allow, the private prefixes, the sitemap of the served host; n
   const lines = text.split("\n");
   assert.equal(lines[0], "User-agent: *");
   assert.equal(lines[1], "Allow: /");
-  for (const p of ["/checkout/", "/cart/", "/dashboard/", "/funnel/membership-pack/checkout/", "/funnel/membership-pack/onboarding/",
+  for (const p of ["/checkout/", "/dashboard/", "/funnel/membership-pack/checkout/", "/funnel/membership-pack/onboarding/",
     "/funnel/membership-pack/access/", "/funnel/membership-pack/completed/", "/funnel/membership-pack/visit/", "/contact/", "/chat/"]) {
     assert.ok(lines.includes(`Disallow: ${p}`), p);
   }

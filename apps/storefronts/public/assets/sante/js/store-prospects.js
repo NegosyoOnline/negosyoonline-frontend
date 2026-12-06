@@ -311,6 +311,8 @@
       if (pr.timer) clearTimeout(pr.timer);
       pr.timer = setTimeout(function () { pr.timer = null; var v = inp.value.trim(); if (v !== pr.q) { pr.q = v; pr.page = 1; prRead(); } }, 300);
     });
+    /* 1200-1439px: the search is its 140px minimum, so the placeholder is the short "Search\u2026" there (the full wording from 1440px up and on the phone) */
+    if (window.matchMedia) { var mq = window.matchMedia("(min-width: 1200px) and (max-width: 1439px)"), ph = function () { inp.placeholder = mq.matches ? "Search\u2026" : "Search prospects\u2026"; }; ph(); if (mq.addEventListener) mq.addEventListener("change", ph); }
     add(search, icon("search"), lab, inp);
     var chips = h("div", "ct-seg ct-seg-scroll"); chips.setAttribute("id", "jr-pr-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter prospects by stage");
     /* The funnel dropdown (the house dropdown, never native): All funnels (default), Membership Pack page, Upgrade Sale. It combines with the search and the stage pills; a change goes back to page 1. */

@@ -366,3 +366,18 @@ test("Partnership UI #3: from 1200px the search, the stage bar and the funnel dr
   assert.match(css, /@media \(max-width: 640px\) \{ \.sms-app \.jr-root \.jr-fsel \{ flex: 1 1 100%/); // the phone stacking stays
   for (const rule of b.split("}")) { const sel = rule.split("{")[0].trim(); if (sel) for (const one of sel.split(",")) assert.match(one.trim(), /^(\.sms-app |\.phq )/, one); }
 });
+
+test("funnel dropdown shows the START of the chosen text (scroll reset after a pick, on shut and on blur) in the owner and the hub combos; the owner search placeholder is short at 1200-1439px", () => {
+  for (const f of ["owner-dash.js", "pack-partnership.js"]) {
+    const js = readFileSync(path.join(PUBLIC, "js", f), "utf8");
+    assert.match(js, /function home\(\) \{[^]*?setSelectionRange\(0, 0\)[^]*?input\.scrollLeft = 0;/, f);
+    assert.match(js, /shut\(\); input\.focus\(\); home\(\);/, f);
+    assert.match(js, /input\.value = chosen\(\); home\(\); mark\(-1\);/, f);
+    assert.match(js, /input\.addEventListener\("blur", home\);/, f);
+  }
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
+  assert.match(css, /\.jr-fsel \.ib-combo-input[^{]*\{[^}]*text-overflow: ellipsis;/);
+  const js = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
+  assert.match(js, /\(min-width: 1200px\) and \(max-width: 1439px\)[^]*"Search\\u2026" : "Search prospects\\u2026"/);
+  assert.match(js, /placeholder: "Search prospects\\u2026"/); // the full wording stays the default
+});

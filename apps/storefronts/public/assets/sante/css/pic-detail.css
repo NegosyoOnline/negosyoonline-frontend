@@ -294,7 +294,7 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
   .pic-h-head { grid-area: head; } .pic-h-gallery { grid-area: gallery; } .pic-h-rest { grid-area: rest; } .pic-h-glance { grid-area: glance; }
   .pic-h-head h1 { font-size: 32px; }
   .pic-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pic-about.has-img, .pic-about.has-video { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: 24px; }
+  .pic-about.has-img, .pic-about.has-video { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; gap: 24px; }
   .pic-about-img img { aspect-ratio: 2 / 1; max-height: 220px; }
   .pic-art-list, .pic-ing-grid, .pic-cert-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

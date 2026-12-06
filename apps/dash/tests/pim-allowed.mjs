@@ -44,7 +44,7 @@ FILE_RULES["pim-lib-media.js"] = [
 /* 4. pim-fields.js: the video help (z8uq9mqbqk). In the dash a video is added in the media library with Add a video; HQ keeps its paste text. */
 FILE_RULES["pim-fields.js"] = [
   ["help: \"Pick a video from the media library. Add one there with its Bunny Stream embed link.\" }),", "help: \"Pick a video from the media library (add it there with Add a video).\" }),"],
-  ["help: \"Pick a video from the media library (added there with its Bunny Stream embed link).\" }),", "help: \"Pick a video from the media library (add it there with Add a video).\" }),"],
+  ["help: \"Pick a video from the media library (added there with its Bunny Stream embed link). It shows on the product page on its own; you don't need to add it under Education videos.\" }),", "help: \"Pick a video from the media library (add it there with Add a video). It shows on the product page on its own; you don't need to add it under Education videos.\" }),"],
   ["t(\"video\", \"Step video\", \"usage\", { type: \"media\", mediaKind: \"video\" })", "t(\"video\", \"Step video\", \"usage\", { type: \"media\", mediaKind: \"video\", help: \"Pick a video from the media library (add it there with Add a video).\" })"],
 ];
 

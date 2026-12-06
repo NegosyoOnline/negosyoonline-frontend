@@ -55,11 +55,12 @@ function boot({ rows = ROWS, listStatus = 200, listBody, detail = DETAIL, proofS
     const p = url.replace("http://api.test/v1", ""), body = opts.body ? JSON.parse(opts.body) : null;
     calls.push({ method: opts.method || "GET", path: p, body, credentials: opts.credentials });
     const res = (status, b) => Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(b), blob: () => Promise.resolve({ blob: true }) });
-    const m = /^\/sites\/site_[0-9a-z]{20}\/pack\/orders\/(?:([a-z0-9_]+)\/(?:(approve|reject|shipment\/correct|shipment|delivery)\/|proofs\/([a-z0-9_]+)\/)?)?(?:\?filter=(\w+))?$/.exec(p);
+    const m = /^\/sites\/site_[0-9a-z]{20}\/pack\/orders\/(?:([a-z0-9_]+)\/(?:(approve|reject|shipment\/correct|shipment|delivery|onboarding-link)\/|proofs\/([a-z0-9_]+)\/)?)?(?:\?filter=(\w+))?$/.exec(p);
     if (p === "/sites/") return res(200, { items: [{ id: A, template: "sante" }], next_cursor: null });
     if (!m) return res(404, { error: { code: "not_found", message: "Not found." } });
     if (!m[1]) return res(listStatus, listStatus === 200 ? { orders: state.rows } : listBody || { error: { code: "x", message: "Broken." } });
     if (m[3]) return proofStatus === 200 ? res(200, {}) : res(proofStatus, {});
+    if (m[2] === "onboarding-link") return res(200, { sent: true, sent_to: "maria@buyer.test" });
     if (m[2]) {
       if (decideStatus !== 200) return res(decideStatus, decideBody || { error: { code: "stale", message: "Stale." } });
       const o = state.rows.find((r) => r.id === m[1]);
@@ -832,4 +833,22 @@ test("a paid Xendit order says card or e-wallet: in the column, its title and th
     assert.equal(cell.getAttribute("title"), label || "Credit / Debit Card / GCash / Maya");
     assert.ok(cardOf(d, "Payment").textContent.startsWith("PaymentPaid with" + (label || "Credit / Debit Card / GCash / Maya") + "StatusPaid"));
   }
+});
+
+test("Email onboarding link (z8uq9mqc4b): in the Delivery card only when the API says available; the confirm names the email, then one POST and a toast", async () => {
+  const mc = { name: "Maria Santos", email: "maria@buyer.test", mobile: "+639170000000", email_state: "pending", mobile_state: "pending" };
+  const withLink = (onboarding_link) => boot({ detail: { ...DETAIL, ord_42: { ...DETAIL.ord_42, onboarding_link, member_contact: mc } } });
+  const hidden = withLink({ available: false, reason: "complete", message: "x" });
+  await hidden.show();
+  hidden.press(hidden.cls(hidden.body, "mc-ticket")[0], "Details ▾").fire("click"); await settle();
+  assert.equal(hidden.press(hidden.body, "Email onboarding link"), undefined, "hidden when not available");
+  const d = withLink({ available: true, reason: "", message: "" });
+  await d.show();
+  d.press(d.cls(d.body, "mc-ticket")[0], "Details ▾").fire("click"); await settle();
+  d.press(d.body, "Email onboarding link").fire("click"); await settle();
+  assert.ok(d.$("po-dlg-slot").textContent.includes("Send the onboarding link to maria@buyer.test?"));
+  assert.ok(!d.list().some((c) => /onboarding-link/.test(c)), "the confirm sends nothing");
+  d.press(d.$("po-dlg-slot"), "Send link").fire("click"); await settle();
+  assert.deepEqual(d.calls.filter((c) => /onboarding-link/.test(c.path)).map((c) => [c.method, c.path, c.body]), [["POST", BASE + "ord_42/onboarding-link/", {}]]);
+  assert.ok(d.toasts.some((t) => /Onboarding link sent to maria@buyer\.test/.test(t[0] + t[1])), JSON.stringify(d.toasts));
 });

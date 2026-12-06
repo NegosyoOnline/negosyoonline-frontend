@@ -15,7 +15,7 @@
    The API decides everything (who may draft, review and publish): this page follows its answers. Plain ES5. */
 (function () {
   var cfg = window.NO_CONFIG || {};
-  var V = "?v=20261206vid3";
+  var V = "?v=20261206vid4";
   var SCRIPTS = ["pim-wire", "pim-api", "pim-fields", "pim-kit", "pim-controls", "pim-editor", "pim-lists", "pim-screens", "pim-lib-schema", "pim-lib-screens",
     "pim-lib-thumbs", "pim-lib-media", "pim-lib-links", "pim-review", "pim-preview", "pim-app"];
   var site = "", live = false, token = 0, loaded = false, loading = null;

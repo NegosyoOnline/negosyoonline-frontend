@@ -176,13 +176,24 @@ test("the official order button: an enabled answer with an unsafe address (not h
   assert.match(body, /Ordering link coming soon/);
 });
 
-test("the order address is accepted only on https partner.mysante.com without userinfo, port, ref= or cart=; anything else is the disabled state", async () => {
-  for (const bad of ["http://partner.mysante.com/x", "https://partner.mysante.com.evil.test/x", "https://evil.test/?u=partner.mysante.com", "https://user@partner.mysante.com/x", "https://partner.mysante.com:8443/x", "https://partner.mysante.com/x?ref=abc", "https://partner.mysante.com/x?cart=1", "https://www.mysante.com/x"]) {
+test("the order address is accepted only on https partner.mysante.com without userinfo, port or cart=, and with at most one valid ref=; anything else is the disabled state", async () => {
+  for (const bad of ["http://partner.mysante.com/x", "https://partner.mysante.com.evil.test/x", "https://evil.test/?u=partner.mysante.com", "https://user@partner.mysante.com/x", "https://partner.mysante.com:8443/x", "https://partner.mysante.com/x?ref=abc&ref=def", "https://partner.mysante.com/x?ref=", "https://partner.mysante.com/x?ref", "https://partner.mysante.com/x?ref=a%20b", "https://partner.mysante.com/x?ref=a.b", "https://partner.mysante.com/x?ref=" + "a".repeat(65), "https://partner.mysante.com/x?REF=abc", "https://partner.mysante.com/x?Ref=abc", "https://partner.mysante.com/x?cart=1", "https://partner.mysante.com/x?ref=abc&CART=1", "https://www.mysante.com/x"]) {
     const body = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url: bad, enabled: true, note: "" } }))] })), "sample-canister")).text());
     assert.match(body, /<button type="button" class="pic-order" disabled/, bad);
     assert.doesNotMatch(body, /class="pic-order" href/, bad);
     assert.match(body, /Ordering link coming soon/, bad);
   }
+});
+
+test("the official order button: the member's own ref (as the backend adds it) and no ref both keep the button enabled", async () => {
+  for (const url of ["https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=ABC123", "https://partner.mysante.com/p/storefront-sphb01001?ref=a_b-c=&country=PH", "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=AB%3DC", "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=AB=C", "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=AB%3dC", "https://partner.mysante.com/p/storefront-sphb01001?ref=" + "a".repeat(64) + "&country=PH", "https://partner.mysante.com/p/storefront-sphb01001?country=PH"]) {
+    const body = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url, enabled: true, note: "" } }))] })), "sample-canister")).text());
+    assert.match(body, /<a class="pic-order" href="https:\/\/partner\.mysante\.com\/p\/storefront-sphb01001\?/, url);
+    assert.doesNotMatch(body, /disabled/, url);
+  }
+  const withRef = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url: "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=ABC123", enabled: true, note: "" } }))] })), "sample-canister")).text());
+  assert.match(withRef, /href="[^"]*ref=ABC123[^"]*"/);
+  assert.match(withRef, /href="[^"]*country=PH[^"]*"/);
 });
 
 test("the sample badge shows only for a development sample", async () => {

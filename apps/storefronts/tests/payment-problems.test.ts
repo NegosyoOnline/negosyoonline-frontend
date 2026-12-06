@@ -68,7 +68,8 @@ async function openPage(o: { cards: Record<string, unknown>[]; answers?: Record<
   const posts = () => calls.filter((c) => c.method === "POST");
   const type = (n: N, v: string) => { n.value = v; n.fire("input"); };
   const field = (id: string) => doc.getElementById(id)!;
-  return { doc, calls, toasts, $, btn, dlg, posts, type, field, settle };
+  const setCards = (c: Record<string, unknown>[]) => { cards = c; };
+  return { doc, calls, toasts, setCards, $, btn, dlg, posts, type, field, settle };
 }
 
 test("no notice while nothing needs a decision; the Orders list is as before", async () => {
@@ -229,6 +230,85 @@ test("API errors: stale reloads and says so; wrong_status / wrong_case / contact
   await run("Accept as paid", "Confirm Accept as paid");
   assert.match(t.dlg().textContent, /still used by another member\. Fix the buyer's contact first\./);
   assert.ok(t.dlg().all((n) => n.classList.contains("pp-card")).length === 1, "the list shows the real state");
+});
+
+const STALE_RE = /This payment problem changed\. The list was reloaded\./;
+const two = () => [card("p1", "SMP0101", { case: "contact_conflict", has_member: true, actions: ["recheck", "accept", "contact", "close"] }), card("p2", "SMP0102")];
+
+test("no false stale banner after the owner's own accept, contact fix or close while other cards remain", async () => {
+  const runs: [string, string[], (t: Awaited<ReturnType<typeof openPage>>) => void, string][] = [
+    ["Accept as paid", ["Confirm Accept as paid"], () => {}, "accept"],
+    ["Fix buyer contact", ["Confirm Fix buyer contact"], (t) => { t.type(t.field("pp-new_mobile"), "9171234567"); t.type(t.field("pp-new_email"), "new@example.test"); }, "contact"],
+    ["Close", ["Confirm Close"], (t) => { t.type(t.field("pp-ref"), "inv_1"); const sel = t.dlg().all((n) => n.tagName === "SELECT")[0]; sel.value = "refunded"; sel.fire("change"); }, "close"],
+  ];
+  for (const [label, [confirm], fill, action] of runs) {
+    const t = await openPage({ cards: two(), after: [two()[1]] });
+    t.btn(t.$("po-body"), "Review").fire("click"); await t.settle();
+    t.btn(t.dlg().all((n) => n.classList.contains("pp-card"))[0], label).fire("click"); await t.settle();
+    t.type(t.field("pp-reason"), "The owner's own decision.");
+    fill(t);
+    t.btn(t.dlg(), "Continue").fire("click"); await t.settle();
+    t.btn(t.dlg(), confirm).fire("click"); await t.settle();
+    assert.equal(t.posts().length, 1, action);
+    assert.ok(t.dlg(), `${action}: panel stays open, one card remains`);
+    assert.equal(t.dlg().all((n) => n.classList.contains("pp-card")).length, 1, action);
+    assert.doesNotMatch(t.dlg().textContent, STALE_RE, `${action}: no stale banner`);
+    assert.equal(t.dlg().all((n) => n.classList.contains("pp-flash")).length, 0, `${action}: no banner at all`);
+  }
+});
+
+test("a recheck that resolved nothing still says so on the list, and a genuine stale 409 still shows the stale banner", async () => {
+  const t = await openPage({ cards: two(), answers: { "p2/recheck": [
+    { status: 200, body: { action: "recheck", order_id: "p2", resolved: false, count: 2 } },
+    { status: 409, body: { error: { code: "stale", message: "This order changed." } } },
+  ] } });
+  t.btn(t.$("po-body"), "Review").fire("click"); await t.settle();
+  const go = async () => {
+    t.btn(t.dlg().all((n) => n.classList.contains("pp-card"))[1], "Check Xendit again").fire("click"); await t.settle();
+    t.type(t.field("pp-reason"), "Checking this payment again.");
+    t.btn(t.dlg(), "Continue").fire("click"); await t.settle();
+    t.btn(t.dlg(), "Confirm Check Xendit again").fire("click"); await t.settle();
+  };
+  await go();
+  assert.match(t.dlg().textContent, /Xendit still reports the same payment\. Nothing changed\./);
+  assert.doesNotMatch(t.dlg().textContent, STALE_RE);
+  await go();
+  assert.match(t.dlg().textContent, STALE_RE);
+});
+
+test("a stale 409 whose card is gone after the reload shows the stale banner on the list", async () => {
+  const t = await openPage({ cards: two(), answers: { "p2/accept": [{ status: 409, body: { error: { code: "stale", message: "This order changed." } } }] } });
+  t.btn(t.$("po-body"), "Review").fire("click"); await t.settle();
+  t.btn(t.dlg().all((n) => n.classList.contains("pp-card"))[1], "Accept as paid").fire("click"); await t.settle();
+  t.type(t.field("pp-reason"), "The buyer paid the rest by bank.");
+  t.btn(t.dlg(), "Continue").fire("click"); await t.settle();
+  t.setCards([two()[0]]); /* someone else closed p2 meanwhile */
+  t.btn(t.dlg(), "Confirm Accept as paid").fire("click"); await t.settle();
+  assert.match(t.dlg().textContent, STALE_RE);
+  assert.equal(t.dlg().all((n) => n.classList.contains("pp-card")).length, 1);
+});
+
+test("the dialog opens each new view at its top: list to action, action to confirm step, and back to the list", async () => {
+  const t = await openPage({ cards: two() });
+  t.btn(t.$("po-body"), "Review").fire("click"); await t.settle();
+  const scrolled = () => { (t.dlg() as unknown as { scrollTop: number }).scrollTop = 420; };
+  const top = () => (t.dlg() as unknown as { scrollTop: number }).scrollTop;
+  scrolled();
+  t.btn(t.dlg().all((n) => n.classList.contains("pp-card"))[1], "Accept as paid").fire("click"); await t.settle();
+  assert.equal(top(), 0, "list to action");
+  t.type(t.field("pp-reason"), "The buyer paid the rest by bank.");
+  scrolled();
+  t.btn(t.dlg(), "Continue").fire("click"); await t.settle();
+  assert.equal(top(), 0, "form to confirm step");
+  scrolled();
+  t.btn(t.dlg(), "Back").fire("click"); await t.settle();
+  assert.equal(top(), 0, "confirm step to form");
+  scrolled();
+  t.btn(t.dlg(), "Back").fire("click"); await t.settle();
+  assert.equal(top(), 0, "action to list");
+  scrolled();
+  t.btn(t.dlg().all((n) => n.classList.contains("pp-card"))[0], "Show history").fire("click"); await t.settle();
+  assert.equal(top(), 420, "showing history on the list keeps the owner's place");
 });
 
 test("the panel closes with Escape and X like every pop-up, and focus does not jump into a field", async () => {

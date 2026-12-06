@@ -80,7 +80,7 @@
 
     /* ---- the panel ---- */
     function open(opener) {
-      P.view = { mode: "list", shown: {} }; P.flash = "";
+      P.view = { mode: "list", shown: {} }; P.flash = ""; P.scrollKey = null;
       P.sx = ctx.shell(opener).wide();
       P.sx.dlg.classList.add("pp-dialog");
       paintPanel();
@@ -91,7 +91,18 @@
     function paintPanel() {
       if (!P.sx || !P.view) return;
       if (!ctx.isOpen(P.sx.close)) { P.sx = null; P.view = null; return; }
+      var before = P.view;
       if (P.view.mode === "list") listView(); else actionView();
+      if (P.view !== before || !P.sx) return; /* actionView sent us back to the list, which painted and reset the scroll itself */
+      resetScroll();
+    }
+    /* a new view (list, action form, confirm step) opens at its top, whatever the last one was scrolled to */
+    function resetScroll() {
+      if (!P.sx || !P.view) return;
+      var key = P.view.mode + ":" + (P.view.st ? P.view.st.step : "");
+      if (P.scrollKey === key) return;
+      P.scrollKey = key;
+      if (P.sx.dlg) P.sx.dlg.scrollTop = 0;
     }
 
     function chip(c) { var k = CASES[c.case] || [plainKind(c.case), "info"]; return h("span", "pp-chip pp-chip-" + k[1], k[0]); }
@@ -260,7 +271,9 @@
           if (st.action === "recheck" && d.resolved !== true) { D.toast("Nothing changed", "Xendit still reports the same payment."); P.flash = "Xendit still reports the same payment. Nothing changed."; }
           else if (st.action === "recheck") { D.toast("Xendit confirmed the payment. The order is in your Orders list"); P.flash = ""; }
           else { D.toast(DONE[st.action] || "Saved"); P.flash = ""; }
-          return load().then(function () { ctx.changed(); if (!P.cards.length) { closeDlg(); return; } if (alive()) backToList(P.flash); });
+          var flash = P.flash;
+          if (alive()) { P.view = { mode: "list", shown: P.view.shown }; P.flash = flash; } /* the list is the view while it reloads, so a card that is gone is no "stale" */
+          return load().then(function () { ctx.changed(); if (!P.cards.length) { closeDlg(); return; } if (alive()) { P.flash = flash; paintPanel(); } });
         }
         if (r.status === 409 && code === "stale") {
           return load().then(function () { if (alive()) backToList(STALE); });

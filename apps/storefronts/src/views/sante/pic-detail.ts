@@ -500,7 +500,7 @@ export function detailContent(p: Detail, active: TabId): Markup {
   ${hero(p, active)}
   <div class="pic-vm">
     <nav class="pic-vmenu" role="tablist" aria-orientation="vertical" aria-label="Product information" data-pic-tabs>${tabs.map((t) => html`<a class="pic-vtab${t === active ? " active" : ""}" role="tab" id="pic-tab-${t}" href="${t === "overview" ? "?" : `?tab=${t}`}" data-pic-tab="${t}" aria-controls="pic-panel-${t}" aria-selected="${t === active ? "true" : "false"}" tabindex="${t === active ? "0" : "-1"}"><span class="pic-vlbl">${TAB_LABELS[t]}</span></a>`)}</nav>
-    <div class="pic-vbody">${tabs.map((t) => html`<section class="pic-panel" role="tabpanel" id="pic-panel-${t}" aria-labelledby="pic-tab-${t}" data-pic-panel="${t}"${t === active ? "" : html` hidden`}><div class="pic-vcontent">${panels[t]}</div></section>`)}</div>
+    <div class="pic-vbody">${tabs.map((t) => html`<section class="pic-panel" role="tabpanel" id="pic-panel-${t}" aria-labelledby="pic-tab-${t}" data-pic-panel="${t}"${t === active ? "" : html` hidden`}><div class="pic-vhead"><div class="pic-vtitle">${TAB_LABELS[t]}</div></div><div class="pic-vcontent">${panels[t]}</div></section>`)}</div>
   </div>
   ${downloadDialog(p.downloads)}
 </div>`;

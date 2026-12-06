@@ -125,8 +125,11 @@ html[data-theme="dark"] .pic-page { --pic-g: var(--sante-green-on-dark,#7fd6a0);
 .pic-vlbl { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .pic-vtab:hover { color: var(--pic-g); background: var(--pic-ice); }
 .pic-vtab.active { color: var(--pic-g); background: var(--pic-vtint); border-left-color: var(--pic-g2); }
+.pic-vhead { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px 18px; background: var(--pic-g); border-radius: 13px; }
+.pic-vtitle { color: #fff; font-size: 16px; font-weight: 700; }
 .pic-vcontent { display: grid; gap: 16px; min-width: 0; }
 html[data-theme="dark"] .pic-vmenu { background: #17201B; border-color: #2C3A33; box-shadow: none; }
+html[data-theme="dark"] .pic-vhead { background: var(--sante-green-dark,#0f3d24); }
 html[data-theme="dark"] .pic-vtab.active { color: #E6EDE9; }
 @media (max-width: 899px) {
   .pic-vm { grid-template-columns: minmax(0, 1fr); gap: 14px; }

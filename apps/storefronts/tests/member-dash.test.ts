@@ -348,7 +348,7 @@ async function runBar(withBell: boolean) {
   let fetched = 0;
   doc.documentElement = doc.createElement("html");
   doc.readyState = "complete";
-  doc.querySelector = (sel: string) => doc.body.all((n: { matches(s: string): boolean }) => n.matches(sel))[0] || null;
+  doc.querySelector = (sel: string) => (doc.body as unknown as { all(f: (n: { matches(s: string): boolean }) => boolean): unknown[] }).all((n) => n.matches(sel))[0] || null;
   const ctx = vm.createContext({
     document: doc,
     window: { localStorage: { getItem: () => null, setItem: () => {} }, fetch: () => { fetched += 1; return Promise.resolve({ ok: false, json: () => null }); }, addEventListener: () => {}, innerWidth: 1200 },

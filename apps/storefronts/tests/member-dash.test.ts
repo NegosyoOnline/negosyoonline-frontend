@@ -321,3 +321,75 @@ test("the header avatar (Partnership UI item 8): the photo through the proxy rou
   const css = readFileSync(new URL("../public/assets/sante/css/pack-member-bar.css", import.meta.url), "utf8");
   assert.match(css, /\.pdn-avatar img \{[^}]*border-radius: 50%; object-fit: cover;/);
 });
+
+/* ---- the name menu runs the bar's script, with and without the bell (AFF-LOGOUT-NOT-CLICKABLE) ----------------------- */
+
+async function runBar(withBell: boolean) {
+  const vm = (await import("node:vm")).default;
+  const { makeDocument } = await import("./dom.mjs");
+  type N = {
+    hidden: boolean; attrs: Record<string, string>; appendChild(n: N): N; setAttribute(k: string, v: string): void;
+    fire(t: string, e?: object): void; contains(n: unknown): boolean; textContent: string; constructor: { prototype: Record<string, unknown> };
+  };
+  const doc = makeDocument() as unknown as Record<string, unknown> & { createElement(t: string): N; body: N; fire(t: string, e?: object): void };
+  const proto = doc.createElement("div").constructor.prototype;
+  proto.contains = function (this: { all(): unknown[] }, n: unknown) { return n === this || this.all().includes(n); };
+  const mk = (attr: string, parent: N, text = "") => { const n = doc.createElement("div"); n.setAttribute(attr, ""); n.textContent = text; parent.appendChild(n); return n; };
+  const user = mk("data-pdn-user", doc.body);
+  const userBtn = mk("data-pdn-user-btn", user); userBtn.hidden = false;
+  const userPop = mk("data-pdn-user-pop", user, "Logout"); userPop.hidden = true;
+  let bellBtn: N | null = null, bellPop: N | null = null;
+  if (withBell) {
+    const bell = mk("data-pdn-bell", doc.body);
+    bellBtn = mk("data-pdn-bell-btn", bell);
+    bellPop = mk("data-pdn-bell-pop", bell); bellPop.hidden = true;
+    for (const a of ["data-pdn-badge", "data-pdn-bell-list", "data-pdn-bell-empty", "data-pdn-readall"]) mk(a, bellPop);
+  }
+  let fetched = 0;
+  doc.documentElement = doc.createElement("html");
+  doc.readyState = "complete";
+  doc.querySelector = (sel: string) => doc.body.all((n: { matches(s: string): boolean }) => n.matches(sel))[0] || null;
+  const ctx = vm.createContext({
+    document: doc,
+    window: { localStorage: { getItem: () => null, setItem: () => {} }, fetch: () => { fetched += 1; return Promise.resolve({ ok: false, json: () => null }); }, addEventListener: () => {}, innerWidth: 1200 },
+  });
+  vm.runInContext(readFileSync(new URL("../public/assets/sante/js/pack-member-bar.js", import.meta.url), "utf8"), ctx);
+  return { doc, userBtn, userPop, bellBtn, bellPop, fetched: () => fetched };
+}
+
+test("an affiliate's bar (no bell): the name button opens the menu with Logout, a click elsewhere or Escape closes it", async () => {
+  const t = await runBar(false);
+  assert.equal(t.userPop.hidden, true);
+  t.userBtn.fire("click", { stopPropagation() {} });
+  assert.equal(t.userPop.hidden, false);
+  assert.equal(t.userBtn.attrs["aria-expanded"], "true");
+  assert.match(t.userPop.textContent, /Logout/);
+  t.doc.fire("click", { target: t.doc.body });
+  assert.equal(t.userPop.hidden, true);
+  t.userBtn.fire("click", { stopPropagation() {} });
+  t.doc.fire("keydown", { key: "Escape" });
+  assert.equal(t.userPop.hidden, true);
+  assert.equal(t.fetched(), 0); // no bell, so no notifications read
+});
+
+test("a member's bar (with the bell): the bell and the name menu still open one at a time, and the bell loads the list", async () => {
+  const t = await runBar(true);
+  assert.equal(t.fetched(), 1); // the initial count load
+  t.userBtn.fire("click", { stopPropagation() {} });
+  assert.equal(t.userPop.hidden, false);
+  t.bellBtn!.fire("click", { stopPropagation() {} });
+  assert.equal(t.bellPop!.hidden, false);
+  assert.equal(t.userPop.hidden, true);
+  assert.equal(t.fetched(), 2);
+  t.userBtn.fire("click", { stopPropagation() {} });
+  assert.equal(t.userPop.hidden, false);
+  assert.equal(t.bellPop!.hidden, true);
+  t.doc.fire("keydown", { key: "Escape" });
+  assert.equal(t.userPop.hidden, true);
+});
+
+test("the member bar markup: an affiliate header has the name menu with Logout and no bell, a member has both", () => {
+  const src = readFileSync(new URL("../src/views/sante/member.ts", import.meta.url), "utf8");
+  assert.match(src, /\$\{v\.affiliate === true \? "" : bell\(\)\}/);
+  assert.match(src, /data-pdn-user-btn/);
+});

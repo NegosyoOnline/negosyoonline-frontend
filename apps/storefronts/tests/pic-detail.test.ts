@@ -455,14 +455,16 @@ test("videos: none (or none with a valid Bunny address) draws no section, no hea
 test("videos: a video on another host is dropped and the Bunny ones remain, never a link to another site", async () => {
   const main = await pageOf({ videos: [VID(1, { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", featured: true }), VID(2), VID(3, { url: "https://vimeo.com/123456789" })] });
   assert.match(main, /class="pic-about-video"/); // one left: it takes the About slot though the featured one was dropped
-  assert.deepEqual([...main.matchAll(/class="pic-video-title">([^<]+)</g)].map((m) => m[1]), ["Sample video 2"]);
+  assert.doesNotMatch(main, /pic-video-title/); // the About video shows no caption
+  assert.match(aboutOf(main), /<span class="pic-sr">: Sample video 2<\/span>/);
   assert.doesNotMatch(main, /youtube|vimeo|More videos/i);
 });
 
 test("videos: the featured one leads in the section, the others follow as a compact list in the API's order", async () => {
   const main = await pageOf({ videos: [VID(1), VID(2, { featured: true }), VID(3)] });
-  assert.deepEqual([...main.matchAll(/class="pic-video-title">([^<]+)</g)].map((m) => m[1]), ["Sample video 2", "Sample video 1", "Sample video 3"]);
-  assert.match(main, /<h3 class="pic-video-title">Sample video 2<\/h3>/);
+  assert.deepEqual([...main.matchAll(/class="pic-video-title">([^<]+)</g)].map((m) => m[1]), ["Sample video 1", "Sample video 3"]); // the featured one has no caption
+  assert.match(aboutOf(main), /<span class="pic-sr">: Sample video 2<\/span>/);
+  assert.doesNotMatch(aboutOf(main), /pic-video-title/);
   assert.match(main, /<h2 id="pic-edu-h" class="pic-edu-more">More videos<\/h2>/);
   assert.equal([...main.matchAll(/pic-video pic-video-row/g)].length, 2);
   assert.equal(orderVideos([{ featured: false, n: 1 }, { featured: false, n: 2 }])?.main.n, 1); // no featured: the first
@@ -588,7 +590,8 @@ test("FE-4: with a video, it sits in the About card's right column in place of t
   const main = await pageOf({ about: { blocks: [{ type: "p", text: "Sample about text." }], image: IMG }, videos: [VID(1, { poster: { url: BLOB, alt: "p" } })] });
   const about = aboutOf(main);
   assert.match(about, /class="pic-card pic-about has-video"/);
-  assert.match(about, /<div class="pic-about-tx">[\s\S]*Sample about text\.[\s\S]*<\/div>\s*<div class="pic-about-video">[\s\S]*data-pic-vframe[\s\S]*Sample video 1/);
+  assert.match(about, /<div class="pic-about-tx">[\s\S]*Sample about text\.[\s\S]*<\/div>\s*<div class="pic-about-video">[\s\S]*data-pic-vframe[\s\S]*<span class="pic-sr">: Sample video 1<\/span>/);
+  assert.doesNotMatch(about, /pic-video-title/); // no visible caption under the featured video
   assert.doesNotMatch(about, /pic-about-img/);
   assert.doesNotMatch(main, /pic-edu|Product Education|More videos/);
   assert.equal([...main.matchAll(/data-pic-vframe/g)].length, 1);
@@ -607,6 +610,7 @@ test("FE-4: extra videos make a More videos list under the overview; one video m
   assert.match(aboutOf(main), /Sample video 2/);
   assert.doesNotMatch(aboutOf(main), /Sample video [13]/);
   assert.match(main, /More videos[\s\S]*Sample video 1[\s\S]*Sample video 3/);
+  assert.equal([...main.matchAll(/<h4 class="pic-video-title">/g)].length, 2); // the More videos rows still show their titles
   assert.equal([...main.matchAll(/pic-video pic-video-row/g)].length, 2);
   assert.doesNotMatch(await pageOf({ videos: [VID(1)] }), /More videos|pic-edu/);
 });

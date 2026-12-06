@@ -35,7 +35,7 @@ const csp = policy();
 
 /* The landing page's hero video is TWCinc's Bunny Stream embed, an iframe. Only that path may frame that one origin;
    every other path keeps the policy above. */
-const LANDING = "funnel/membership-pack/landing-page";
+const LANDING = "funnel/membership-pack";
 const landingCsp = policy(["https://player.mediadelivery.net"], true); // the landing page also carries the Pixel
 
 /* The member lesson player (/dashboard/training/lesson/<id>/) frames the allowlisted embed hosts of YouTube, Vimeo and Bunny

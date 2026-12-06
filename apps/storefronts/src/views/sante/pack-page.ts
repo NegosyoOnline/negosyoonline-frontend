@@ -26,7 +26,7 @@ export type PackCtx = Chrome & {
   seo?: Markup;
 };
 
-export const LANDING_PATH = "/funnel/membership-pack/landing-page/";
+export const LANDING_PATH = "/funnel/membership-pack/";
 export const CHECKOUT_PATH = "/funnel/membership-pack/checkout/";
 
 /* TWCinc constants.py: why the order button is off. */

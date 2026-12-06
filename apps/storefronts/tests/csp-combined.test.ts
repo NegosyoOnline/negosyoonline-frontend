@@ -44,10 +44,10 @@ test("the default rule excludes the verify page and the Partnership page but sti
   const rules = (await nextConfig.headers!()) as Rule[];
   const def = rules.find((r) => r.source.startsWith("/:path("))!;
   const re = pathToRegexp(def.source);
-  for (const path of [`${VERIFY}/`, VERIFY, "/dashboard/partnership/", "/dashboard/partnership", "/", "/funnel/membership-pack/checkout/", "/funnel/membership-pack/landing-page/", "/dashboard/training/lesson/1/"]) {
+  for (const path of [`${VERIFY}/`, VERIFY, "/dashboard/partnership/", "/dashboard/partnership", "/", "/funnel/membership-pack/checkout/", "/funnel/membership-pack/", "/funnel/membership-pack", "/dashboard/training/lesson/1/"]) {
     assert.equal(re.test(path), false, path);
   }
-  for (const path of [`${VERIFY}/x`, "/dashboard/partnership/x/", "/dashboard/media/", "/dashboard/", "/products/"]) {
+  for (const path of [`${VERIFY}/x`, "/funnel/membership-pack/landing-page/", "/funnel/membership-pack/x/", "/funnel/membership-pack/access/abc", "/dashboard/partnership/x/", "/dashboard/media/", "/dashboard/", "/products/"]) {
     assert.equal(re.test(path), true, path);
   }
 });

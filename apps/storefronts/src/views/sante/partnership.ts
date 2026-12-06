@@ -33,7 +33,7 @@ const I = {
   crown: "M3 8l4 4 5-7 5 7 4-4-2 11H5z", copy: "M9 9h11v11H9z|M5 15H4V4h11v1", check: "M5 12.5l4.5 4.5L19 7.5", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z|M21 21l-4.3-4.3",
   target: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z|M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", users: "M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2|M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z|M22 20v-2a4 4 0 0 0-3-3.9|M16 3.1a4 4 0 0 1 0 7.8",
   cap: "M2 9l10-5 10 5-10 5z|M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5", photo: "M3 5h18v14H3z|M3 16l5-5 4 4 3-3 6 6|M8.5 9.5h.01", sliders: "M4 6h10|M18 6h2|M4 12h4|M12 12h8|M4 18h12|M20 18h0|M14 4v4|M8 10v4|M16 16v4",
-  link: "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1|M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1", share: "M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7|M16 6l-4-4-4 4|M12 2v13", open: "M14 4h6v6|M20 4l-9 9|M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
+  link: "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1|M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1", open: "M14 4h6v6|M20 4l-9 9|M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
   chat: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z", lock: "M5 11h14v9H5z|M8 11V8a4 4 0 0 1 8 0v3", play: "M8 5v14l11-7z",
 };
 
@@ -264,15 +264,15 @@ export function partnershipFrame(f: Frame, o: { page: string; active: MenuKey; l
 </div>`;
 }
 
-/* Referral Links (ClickUp z8uq9mq94d): each shareable page of Santé with this member's own link (the hub's referral link, same host and ?ref=<username>), Copy, Share (the phone's share sheet where there is one, else Copy) and Open.
-   The old hero hint moved to the Membership Pack row. Without a link the card says NO_LINK and no row has buttons. Wired by js/pack-partnership.js (data-phq-copy, data-phq-share). */
+/* Referral Links (ClickUp z8uq9mq94d; compact, ClickUp z8uq9m92fv REFERRAL-LINKS-COMPACT): each shareable page of Santé with this member's own link (the hub's referral link, same host and ?ref=<username>).
+   The name and description (may wrap) on the left; on the right one input group: the full URL (https://..., one line, ellipsis, in its title too) with the icon-only Copy and Open buttons attached to its right end (no Share: it did the same as Copy, Coach Ed).
+   Without a link the card says NO_LINK and no row has buttons. Wired by js/pack-partnership.js (data-phq-copy). */
 function referralRow(page: (typeof REFERRAL_PAGES)[number], base: string): Markup {
   const link = referralLinkFor(base, page.path);
   return html`<li class="rl-row" data-referral="${page.key}">
-    <div class="rl-info"><div class="rl-name">${page.name}</div><p class="rl-purpose">${page.purpose}</p>${page.hint ? html`<p class="rl-hint">${page.hint}</p>` : ""}</div>
+    <div class="rl-info"><div class="rl-name">${page.name}</div><p class="rl-desc" title="${page.description}">${page.description}</p></div>
     ${link
-      ? html`<div class="rl-link tnum" title="${link}">${link.replace(/^https:\/\/(www\.)?/, "")}</div>
-    <div class="rl-actions"><button class="phq-btn phq-btn-sm" type="button" data-phq-copy="${link}" data-phq-msg="Link copied.">${SVG(I.copy, 14)}<span>Copy</span></button><button class="phq-btn phq-btn-sm phq-btn-ghost" type="button" data-phq-share="${link}" data-phq-title="${page.name}" data-phq-msg="Link copied.">${SVG(I.share, 14)}<span>Share</span></button><a class="phq-btn phq-btn-sm phq-btn-ghost" href="${link}" target="_blank" rel="noopener">${SVG(I.open, 14)}<span>Open</span></a></div>`
+      ? html`<div class="rl-group"><div class="rl-link tnum" title="${link}">${link}</div><button class="phq-btn phq-btn-sm rl-icon" type="button" data-phq-copy="${link}" data-phq-msg="Link copied." aria-label="Copy link" title="Copy link">${SVG(I.copy, 16)}</button><a class="phq-btn phq-btn-sm phq-btn-ghost rl-icon" href="${link}" target="_blank" rel="noopener" aria-label="Open page" title="Open page">${SVG(I.open, 16)}</a></div>`
       : html`<div class="rl-link rl-none">${NO_LINK}</div>`}
   </li>`;
 }

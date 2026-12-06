@@ -8,7 +8,7 @@ import { cleanHost } from "./host.ts";
 import { html, safe, type Markup } from "./html.ts";
 
 export const HOME_PATH = "/";
-export const LANDING_PATH = "/funnel/membership-pack/landing-page/";
+export const LANDING_PATH = "/funnel/membership-pack/";
 
 /** Paths a crawler is asked to stay out of (robots.txt). Each is also noindex on its own page. */
 export const PRIVATE_PREFIXES = [

@@ -33,13 +33,13 @@ async function call(routeFile: string, urlPath: string, host: string, served: un
 }
 
 const HOME = "../src/app/route.ts";
-const LANDING = "../src/app/funnel/membership-pack/landing-page/route.ts";
+const LANDING = "../src/app/funnel/membership-pack/route.ts";
 const tag = (page: string, re: RegExp) => page.match(re)?.[1];
 const ldBlocks = (page: string) => [...page.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)].map((m) => JSON.parse(m[1]));
 
 for (const [name, file, pagePath, title, description] of [
   ["home", HOME, "/", "Nena&#x27;s Wellness &amp; Barley | Premium Wellness", HOME_DESCRIPTION],
-  ["landing", LANDING, "/funnel/membership-pack/landing-page/", "Membership Pack | Nena&#x27;s Wellness &amp; Barley",
+  ["landing", LANDING, "/funnel/membership-pack/", "Membership Pack | Nena&#x27;s Wellness &amp; Barley",
     "Get 2 boxes of Santé Barley Powder from Nena&#x27;s Wellness &amp; Barley for only ₱1,488.00 and unlock your Lifetime Membership."],
 ] as const) {
   test(`${name}: indexable, with every head tag built from the store and the served host`, async () => {
@@ -87,17 +87,17 @@ test("JSON-LD parses: Organization on both pages, Product on the landing page, t
   assert.equal(home[0].name, "Nena's Wellness & Barley");
   assert.equal(home[0].url, "https://shop.example.test/");
   assert.match(home[0].logo, /^https:\/\/shop\.example\.test\/assets\/sante\/img\/navbar-logo\.webp\?v=[0-9a-f]{8}$/);
-  const landing = ldBlocks(await (await call(LANDING, "/funnel/membership-pack/landing-page/", "shop.example.test", FILLED)).text());
+  const landing = ldBlocks(await (await call(LANDING, "/funnel/membership-pack/", "shop.example.test", FILLED)).text());
   assert.deepEqual(landing.map((d) => d["@type"]), ["Organization", "Product"]);
   const product = landing[1];
   assert.equal(product.name, "Membership Pack");
   assert.equal(product.offers.price, "1488.00");
   assert.equal(product.offers.priceCurrency, "PHP");
   assert.equal(product.offers.availability, "https://schema.org/InStock");
-  assert.equal(product.offers.url, "https://shop.example.test/funnel/membership-pack/landing-page/");
+  assert.equal(product.offers.url, "https://shop.example.test/funnel/membership-pack/");
   assert.match(product.image[0], /^https:\/\/shop\.example\.test\/assets\/sante\/img\/bundle-1\.webp/);
   assert.equal(JSON.stringify(landing).match(/aggregateRating|review|brand/i), null);
-  const other = ldBlocks(await (await call(LANDING, "/funnel/membership-pack/landing-page/", "a.test", SITE, { pack: { ...PACK, price_centavos: 99900, available: false } })).text());
+  const other = ldBlocks(await (await call(LANDING, "/funnel/membership-pack/", "a.test", SITE, { pack: { ...PACK, price_centavos: 99900, available: false } })).text());
   assert.equal(other[1].offers.price, "999.00");
   assert.equal(other[1].offers.availability, "https://schema.org/OutOfStock");
 });
@@ -171,7 +171,7 @@ test("robots.txt: allow, the private prefixes, the sitemap of the served host; n
     "/funnel/membership-pack/access/", "/funnel/membership-pack/completed/", "/funnel/membership-pack/visit/", "/contact/", "/chat/"]) {
     assert.ok(lines.includes(`Disallow: ${p}`), p);
   }
-  assert.equal(PRIVATE_PREFIXES.includes("/funnel/membership-pack/landing-page/"), false);
+  assert.equal(PRIVATE_PREFIXES.includes("/funnel/membership-pack/"), false);
   assert.ok(lines.includes("Sitemap: https://shop.example.test/sitemap.xml"));
   const other = await (await call("../src/app/robots.txt/route.ts", "/robots.txt", "a.test", SITE)).text();
   assert.ok(other.includes("Sitemap: https://a.test/sitemap.xml") && !other.includes("shop.example.test"));
@@ -186,7 +186,7 @@ test("sitemap.xml: the two URLs of the served host; neutral 404 for an unknown h
   assert.match(response.headers.get("content-type") ?? "", /^application\/xml/);
   const xml = await response.text();
   assert.deepEqual([...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]), [
-    "https://shop.example.test/", "https://shop.example.test/funnel/membership-pack/landing-page/",
+    "https://shop.example.test/", "https://shop.example.test/funnel/membership-pack/",
   ]);
   const unknown = await call("../src/app/sitemap.xml/route.ts", "/sitemap.xml", "nobody.test", null);
   assert.equal(unknown.status, 404);
@@ -208,7 +208,7 @@ test("Live4More hosts carry Coach Ed's own share image and alt in og and twitter
   const own = `/assets/sante/img/live4more-share-1200x630.jpg?v=${assetVersions()["img/live4more-share-1200x630.jpg"]}`;
   const alt = "Santé Lifetime Membership for only ₱1,488: two boxes of Santé Barley Powder in a New Zealand meadow, managed by Coach Ed Geronilla";
   const generic = `/assets/sante/img/sante-share-1200x630.jpg?v=${assetVersions()["img/sante-share-1200x630.jpg"]}`;
-  for (const [file, pagePath] of [[HOME, "/"], [LANDING, "/funnel/membership-pack/landing-page/"]] as const) {
+  for (const [file, pagePath] of [[HOME, "/"], [LANDING, "/funnel/membership-pack/"]] as const) {
     for (const host of ["live4moreonline.store", "www.live4moreonline.store", "live4more.storefronts-staging.negosyonline.com", "live4more.storefronts.negosyonline.com"]) {
       const page = await (await call(file, pagePath, host, FILLED)).text();
       for (const key of ['property="og:image"', 'name="twitter:image"']) assert.equal(tag(page, new RegExp(`<meta ${key} content="([^"]*)"`)), `https://${host}${own}`, `${host} ${key}`);

@@ -43,12 +43,12 @@ const answers = (type: string, username = "ana.reyes") => fake({
 });
 
 test("referralLinkFor keeps the member's host and ref and swaps the path; no link gives none", () => {
-  assert.equal(referralLinkFor("https://www.santetest.com/funnel/upgrade-sale/?ref=ana.reyes", "/funnel/membership-pack/landing-page/"), "https://www.santetest.com/funnel/membership-pack/landing-page/?ref=ana.reyes");
+  assert.equal(referralLinkFor("https://www.santetest.com/funnel/upgrade-sale/?ref=ana.reyes", "/funnel/membership-pack/"), "https://www.santetest.com/funnel/membership-pack/?ref=ana.reyes");
   assert.equal(referralLinkFor("", "/funnel/x/"), "");
   assert.equal(referralLinkFor("not a url", "/funnel/x/"), "");
 });
 
-test("a Member and a Distributor each see both pages with their own username link, Copy, Share and Open, and no 'funnel' wording", async () => {
+test("a Member and a Distributor each see both pages with their own username link, icon-only Copy and Open, one-line descriptions, no Share, and no 'funnel' wording", async () => {
   for (const type of ["member", "distributor"]) {
     const res = await referralLinksPage(dashOf(answers(type)));
     assert.equal(res.status, 200);
@@ -61,19 +61,25 @@ test("a Member and a Distributor each see both pages with their own username lin
       const row = h.slice(h.indexOf(`data-referral="${p.key}"`));
       const end = row.indexOf("</li>");
       const r = row.slice(0, end);
-      assert.ok(r.includes(`data-phq-copy="${link}"`) && r.includes(`data-phq-share="${link}"`) && r.includes(`href="${link}" target="_blank"`), p.key);
-      assert.match(r, />Copy<[\s\S]*>Share<[\s\S]*>Open</);
+      assert.ok(r.includes(`data-phq-copy="${link}"`) && r.includes(`href="${link}" target="_blank"`), p.key);
+      assert.ok(r.includes(`class="rl-link tnum" title="${link}">${link}</div>`), p.key); // the full URL with https://, one line by CSS
+      assert.match(r, /class="rl-group"><div class="rl-link[\s\S]*rl-icon[\s\S]*rl-icon[\s\S]*<\/div>\s*$/); // box, Copy and Open are one input group
+      assert.match(r, /aria-label="Copy link" title="Copy link"[\s\S]*aria-label="Open page" title="Open page"/);
+      assert.doesNotMatch(r, />Copy<|>Share<|>Open<|data-phq-share|rl-hint|rl-purpose/); // icon-only buttons, no Share
+      assert.ok(r.includes(`<p class="rl-desc" title="${p.description}">${p.description}</p>`), p.key);
     }
     assert.doesNotMatch(h.slice(h.indexOf("phq-cols")), /funnel(?!\/)/i); // path segments only, never shown wording
     assert.doesNotMatch(h, /Your referral link<|rank-eyebrow|ref-bar/);
-    assert.match(h, /Everyone who joins through this link becomes part of your team\./);
+    assert.match(h, /For anyone new to Santé\. They get 2 boxes of Santé Barley and unlock a lifetime membership, and they join your team\./);
+    assert.match(h, /For TWC affiliates who are not yet Santé Members\. They can upgrade to a Santé membership during the limited-time Upgrade Sale\./);
+    assert.ok(h.includes('href="https://www.santetest.com/funnel/membership-pack/?ref=ana.reyes"') && !h.includes("landing-page"));
   }
 });
 
-test("no username: the card says the link is coming soon and no row has Copy, Share or Open", async () => {
+test("no username: the card says the link is coming soon and no row has Copy or Open", async () => {
   const h = await (await referralLinksPage(dashOf(answers("member", "")))).text();
   assert.match(h, /Your referral link is coming soon\./);
-  assert.doesNotMatch(h, /data-phq-copy|data-phq-share|>Open</);
+  assert.doesNotMatch(h, /data-phq-copy|data-phq-share|aria-label="Open page"/);
 });
 
 test("the Partnership page: the menu lists Referral Links (not active), the hero is only the rail", async () => {
@@ -83,13 +89,16 @@ test("the Partnership page: the menu lists Referral Links (not active), the hero
   assert.match(h, /class="rank-rail"/);
 });
 
-test("the script shares through the phone's sheet and falls back to Copy; the sheet has the row styles", () => {
+test("the script has no Share wiring; the sheet keeps the link and the description to one line each", () => {
   const root = path.join(import.meta.dirname, "../public/assets/sante");
-  const js = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/pack-partnership.js"), "utf8");
-  assert.match(js, /navigator\.share/);
-  assert.match(js, /AbortError/);
+  const js = readFileSync(path.join(root, "js/pack-partnership.js"), "utf8");
+  assert.doesNotMatch(js, /navigator\.share|data-phq-share/);
+  assert.match(js, /data-phq-copy/);
   const css = readFileSync(path.join(root, "css/pack-partnership.css"), "utf8");
   assert.match(css, /\.phq \.rl-row/);
+  assert.match(css, /\.phq \.rl-link \{[^}]*white-space: nowrap; overflow: hidden; text-overflow: ellipsis;/);
+  assert.doesNotMatch(css, /\.phq \.rl-desc \{[^}]*(nowrap|ellipsis)/); // the description may wrap
+  assert.match(css, /\.phq \.rl-group/);
   assert.match(css, /html\[data-theme="dark"\] \.phq \.rl-link/);
 });
 

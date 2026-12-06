@@ -239,12 +239,45 @@
     if (d.paid_at) rows.push(["Paid at", when(d.paid_at)]);
     return add(card("Payment"), facts(rows));
   }
-  function deliveryCard(d) {
+
+  /* Email onboarding link (ClickUp z8uq9mqc4b): for a paid order whose buyer has not finished onboarding the API says detail.onboarding_link.available; the owner confirms the email it goes to, then POST .../onboarding-link/. */
+  function onbLink(d) { return d && d.onboarding_link && typeof d.onboarding_link === "object" ? d.onboarding_link : null; }
+  function onbEmail(d) { var mc = d && d.member_contact && typeof d.member_contact === "object" ? d.member_contact : null; return mc && typeof mc.email === "string" ? mc.email : ""; }
+  function onbBlock(o, d) {
+    var ol = onbLink(d); if (!ol) return null;
+    if (ol.available === true && onbEmail(d)) {
+      var b = btn("Email onboarding link", "no-btn-ghost", function (x) { onbDialog(o.id, x); });
+      b.setAttribute("id", "ob-open-" + o.id); return add(h("div", "po-actions"), b);
+    }
+    if (ol.reason === "mobile_confirmed" && typeof ol.message === "string" && ol.message) return h("p", "po-sub", ol.message);
+    return null;
+  }
+  function onbDialog(id, opener) {
+    var o = find(id), d = S.details[id], to = onbEmail(d); if (!o || !to) return;
+    var st = { busy: false }, sx = shell(opener);
+    sx.title("Email onboarding link, order " + o.order_number);
+    add(sx.dlg, h("p", "po-note-line", "Send the onboarding link to " + to + "?"), h("p", "po-sub", "The buyer can continue with the delivery address and Santé registration details. The link works once and expires in 7 days. A new link replaces the previous one."));
+    var go = btn("Send link", "no-btn-primary", function () {
+      if (st.busy) return;
+      st.busy = true; go.setAttribute("aria-busy", "true");
+      var mine = token;
+      D.call("POST", base() + encodeURIComponent(id) + "/onboarding-link/", {}, true).then(function (r) {
+        st.busy = false; go.removeAttribute("aria-busy");
+        if (mine !== token || r.status === 401) return;
+        if (r.ok) { sx.close(false); D.toast("Onboarding link sent to " + (r.data && typeof r.data.sent_to === "string" && r.data.sent_to ? r.data.sent_to : to)); loadDetail(id); return; }
+        D.toast("That did not work", msg(r, r.status === 429 ? "The onboarding link was sent too often. Please wait and try again." : "We could not send the onboarding link. Try again."), "error");
+        if (r.status === 409) { sx.close(false); loadDetail(id); }
+      });
+    });
+    add(sx.dlg, add(h("div", "po-actions"), go));
+    if (go.focus) go.focus();
+  }
+  function deliveryCard(d, o) {
     var a = d.delivery_address && typeof d.delivery_address === "object" ? d.delivery_address : {}, c = card("Delivery");
-    if (!a.receiver_name && !a.line) return add(c, h("p", "po-sub", "The buyer hasn't given a delivery address yet. It's collected after payment, at the onboarding address step."));
+    if (!a.receiver_name && !a.line) return add(c, h("p", "po-sub", "The buyer hasn't given a delivery address yet. It's collected after payment, at the onboarding address step."), o ? onbBlock(o, d) : null);
     var line = [a.line, a.barangay, a.city, a.province, a.zip || a.postal_code].filter(function (v) { return typeof v === "string" && v.trim(); }).join(", "), rows = [["Receiver name", a.receiver_name || ""], ["Receiver mobile", a.receiver_mobile || ""], ["Address", line]];
     if (a.landmark) rows.push(["Landmark", a.landmark]);
-    return add(c, facts(rows));
+    return add(c, facts(rows), o ? onbBlock(o, d) : null);
   }
   function historyItems(d) {
     var subs = d.submissions || [], items = [], n = subs.length;
@@ -261,6 +294,7 @@
       if (e.kind === "shipment_recorded") items.push({ k: "yes", t: "Shipment recorded", s: line, at: e.created_at, actor: e.actor_label });
       else if (e.kind === "shipment_corrected") items.push({ k: "sent", t: "Shipment corrected", s: line, at: e.created_at, actor: e.actor_label });
       else if (e.kind === "delivered") items.push({ k: "yes", t: "Marked delivered", s: n.delivered_on ? "Delivered " + dayLong(n.delivered_on) + "." : "", at: e.created_at, actor: e.actor_label });
+      else if (e.kind === "onboarding_link_sent") items.push({ k: "sent", t: "Onboarding link emailed", s: n.to ? "Sent to " + n.to + "." : "", at: e.created_at, actor: e.actor_label });
     });
     return items.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
   }
@@ -291,7 +325,7 @@
     var sub = proofOf(id), g = h("div", "mc-grid"), left = h("div", "mc-col"), right = h("div", "mc-col"), kind = sub && sub.account_kind === "ewallet" ? "E-wallet" : "Bank";
     if (d.shipping_enabled === true && d.payment_status === "verified") add(left, shipmentCard(o, d));
     add(left, isXen(d.method ? d : o) ? paymentCard(d, o) : proofCard(id, d), historyCard(id, d));
-    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), deliveryCard(d));
+    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), deliveryCard(d, o));
     if (sub) {
       add(right, add(card("Paid to", "The account the buyer chose, as it was when they paid."), facts([["Account", sub.account_provider_name + " · " + kind], ["Account name", sub.account_name], ["Account number", "ending " + sub.account_number_last4]])));
       add(right, add(card("Payment details from the buyer"), facts([["Order total", peso(d.price_centavos)], ["Amount sent", peso(sub.amount_sent_centavos)], ["Reference number", sub.reference_number],

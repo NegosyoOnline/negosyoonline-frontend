@@ -23,6 +23,8 @@
   /* The filter pills: the watching stages stay in the Stage column and under All, but are not filters (Coach Ed, 2026-12-06). */
   var PR_FILTERS = PR_STAGES.filter(function (st) { return st[0] !== "start_watching" && st[0] !== "done_watching"; });
   /* the funnel line: Upgrade Sale, else the Membership Pack page (PARTNER-UI-UPDATE-1-FIX-1) */
+  /* the funnel filter: sent as &funnel= (pack_page | upgrade_sale); All funnels sends nothing. Labels are the funnel line's own (PR_SOURCES). */
+  var PR_FUNNELS = [["", "All funnels"], ["pack_page", "Membership Pack page"], ["upgrade_sale", "Upgrade Sale"]];
   var PR_SOURCES = { pack_page: "Membership Pack page", upgrade_sale: "Upgrade Sale" };
   var PR_TONE = { landing_page: "neutral", start_watching: "neutral", done_watching: "neutral", checked_out: "ok", purchased: "ok", activated: "ok" };
   var NO_NAME = "No name";
@@ -77,7 +79,7 @@
   }
   function tone(name) { var n = 0, t = String(name || ""); for (var i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 5; return n; }
   function prPath(site, pr) {
-    var q = "?page=" + pr.page + (pr.stage ? "&stage=" + encodeURIComponent(pr.stage) : "") + (pr.q ? "&q=" + encodeURIComponent(pr.q) : "");
+    var q = "?page=" + pr.page + (pr.stage ? "&stage=" + encodeURIComponent(pr.stage) : "") + (pr.q ? "&q=" + encodeURIComponent(pr.q) : "") + (pr.funnel ? "&funnel=" + encodeURIComponent(pr.funnel) : "");
     return "/sites/" + site + "/pack/journey/prospects/" + q;
   }
   /* An inline icon, decorative: the text or the button's label beside it says what it is. */
@@ -268,7 +270,7 @@
 
   function show() {
     var mine = ++token, r = clear(root());
-    S = { site: null, pr: { stage: "", q: "", page: 1, data: null, state: "loading", req: 0, timer: null } };
+    S = { site: null, pr: { stage: "", q: "", funnel: "", page: 1, data: null, state: "loading", req: 0, timer: null } };
     r.setAttribute("aria-busy", "true");
     add(r, h("p", "jr-meta", "Loading…"));
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -309,9 +311,21 @@
       if (pr.timer) clearTimeout(pr.timer);
       pr.timer = setTimeout(function () { pr.timer = null; var v = inp.value.trim(); if (v !== pr.q) { pr.q = v; pr.page = 1; prRead(); } }, 300);
     });
+    /* 1200-1439px: the search is its 140px minimum, so the placeholder is the short "Search\u2026" there (the full wording from 1440px up and on the phone) */
+    if (window.matchMedia) { var mq = window.matchMedia("(min-width: 1200px) and (max-width: 1439px)"), ph = function () { inp.placeholder = mq.matches ? "Search\u2026" : "Search prospects\u2026"; }; ph(); if (mq.addEventListener) mq.addEventListener("change", ph); }
     add(search, icon("search"), lab, inp);
     var chips = h("div", "ct-seg ct-seg-scroll"); chips.setAttribute("id", "jr-pr-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter prospects by stage");
-    var bar = h("div", "ct-bar ct-bar-fixed"); add(bar, search, chips);
+    /* The funnel dropdown (the house dropdown, never native): All funnels (default), Membership Pack page, Upgrade Sale. It combines with the search and the stage pills; a change goes back to page 1. */
+    var fsel = h("div", "jr-fsel"), sel = D.el("select", { id: "jr-pr-funnel", "class": "jr-fsel-select" });
+    PR_FUNNELS.forEach(function (f) { var o = D.el("option", { value: f[0] }, f[1]); if (f[0] === "") o.selected = true; sel.appendChild(o); });
+    if (S && S.pr.funnel) sel.value = S.pr.funnel;
+    add(fsel, sel);
+    var bar = h("div", "ct-bar ct-bar-fixed ct-bar-funnel"); add(bar, search, chips, fsel);
+    D.combo(sel, "Funnel");
+    sel.addEventListener("change", function () {
+      var pr = S && S.pr; if (!pr || sel.value === pr.funnel) return;
+      pr.funnel = sel.value; pr.page = 1; prRead();
+    });
     var body = h("div", "jr-pr-body"); body.setAttribute("id", "jr-pr-body");
     add(main, t, bar, body); add(c, main);
     prChips(); prBody();

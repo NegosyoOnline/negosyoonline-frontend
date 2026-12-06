@@ -6,11 +6,12 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { ownerApi } from "../src/lib/owner-flow.ts";
 import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
 import { PROSPECTS_SCRIPTS, PROSPECTS_STYLES, STORE_PROSPECTS_PATH, storeProspectsScreen } from "../src/views/sante/owner.ts";
-import { partnershipContent } from "../src/views/sante/partnership.ts";
+import { partnershipContent, partnershipMenu } from "../src/views/sante/partnership.ts";
 import { EMPTY_HUB } from "../src/views/sante/partnership-config.ts";
 import { NO_FILTERS } from "../src/views/sante/media.ts";
 import { SITE } from "./site.ts";
@@ -150,7 +151,7 @@ test("FIX-2: SMS, Email and Receipt open the right-side drawer (no popup); HEADE
   assert.match(js, /\/inquiries\/conversations\/" \+ encodeURIComponent\(thread\.ref\) \+ "\/reply\/"/); // the inbox's own reply route, no new one
   assert.doesNotMatch(js, /searchToHead|jr-in-head|jr-pr-toolbar|jr-pr-tools/); // the search no longer moves into the card head
   assert.match(js, /h\("label", "ct-qpill ct-search"\)/);
-  assert.match(js, /h\("div", "ct-bar ct-bar-fixed"\); add\(bar, search, chips\)/); // the search on the left, then the pills
+  assert.match(js, /h\("div", "ct-bar ct-bar-fixed ct-bar-funnel"\); add\(bar, search, chips, fsel\)/); // the search on the left, then the pills, then the funnel dropdown
   assert.match(js, /h\("div", "ct-seg ct-seg-scroll"\)/);
   assert.match(js, /"ct-seg-b" \+ \(on \? " is-on" : ""\)/);
   assert.match(js, /h\("span", "ct-chip-n tnum", count\(n\)\)/); // the stage counts the list already carries
@@ -160,7 +161,7 @@ test("FIX-2: SMS, Email and Receipt open the right-side drawer (no popup); HEADE
   assert.doesNotMatch(js, /"jr-pr-chip"|"jr-pr-chip" \+/);
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
   assert.match(css, /\.jr-dw \{ position: fixed; top: 0; right: 0; bottom: 0;/);
-  assert.match(css, /\.jr-pr-chip \{[^}]*border-radius: 999px/); // still the member's own Prospects table (pack-partnership.js)
+  assert.match(css, /\.jr-pr-chip \{[^}]*border-radius: 0;/); // the member's own Prospects bar (pack-partnership.js), segmented: square inner corners
   const cc = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
   assert.match(cc, /\.ct-seg\.ct-seg-scroll \{[^}]*overflow-x: auto/);
   assert.match(cc, /\.ct-seg-b\.is-on \{ background: var\(--sante-green-dark, #094E26\); color: #fff/); // the active pill is the dark green
@@ -210,4 +211,173 @@ test("the drawer texts through the store's SMS line: the proxy passes prospect_m
   assert.match(js, /\/inquiries\/sms\/compose\//);
   assert.match(js, /prospect_mobile: intl\(mobile\)/);
   assert.match(js, /mailHref\(to, siteName, text\)/); // Email Send with no conversation keeps mailto:
+});
+
+/* ---------- PARTNERSHIP-UI (ClickUp z8uq9mqbcd): the funnel filter, the Rank Milestones green, the segmented bars ---------- */
+
+test("the funnel filter: the proxy passes pack_page and upgrade_sale as a field, drops anything else, and All funnels sends nothing", () => {
+  assert.deepEqual(plan("GET", "pack/journey/prospects", { funnel: "pack_page" })?.payload, { funnel: "pack_page" });
+  assert.deepEqual(plan("GET", "pack/journey/prospects", { funnel: "upgrade_sale", stage: "purchased", q: "ana", page: "2" })?.payload, { stage: "purchased", q: "ana", page: 2, funnel: "upgrade_sale" });
+  assert.deepEqual(plan("GET", "pack/journey/prospects", { funnel: "" })?.payload, {});
+  assert.deepEqual(plan("GET", "pack/journey/prospects", { funnel: "all; drop" })?.payload, {});
+});
+
+test("the funnel filter, owner list: &funnel= joins the stage, search and page; the house dropdown starts at All funnels; a change goes back to page 1", () => {
+  const js = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
+  const sandbox: Record<string, unknown> = { window: { NOOwner: {} }, document: {} };
+  vm.runInNewContext(js, sandbox);
+  const util = (sandbox.window as { NOStoreProspects: { util: { prPath: (site: string, pr: Record<string, unknown>) => string } } }).NOStoreProspects.util;
+  assert.equal(util.prPath("7", { page: 1, stage: "", q: "", funnel: "" }), "/sites/7/pack/journey/prospects/?page=1");
+  assert.equal(util.prPath("7", { page: 3, stage: "purchased", q: "ana cruz", funnel: "upgrade_sale" }), "/sites/7/pack/journey/prospects/?page=3&stage=purchased&q=ana%20cruz&funnel=upgrade_sale");
+  assert.equal(util.prPath("7", { page: 1, stage: "", q: "", funnel: "pack_page" }), "/sites/7/pack/journey/prospects/?page=1&funnel=pack_page");
+  assert.match(js, /PR_FUNNELS = \[\["", "All funnels"\], \["pack_page", "Membership Pack page"\], \["upgrade_sale", "Upgrade Sale"\]\]/);
+  assert.match(js, /D\.combo\(sel, "Funnel"\)/); // the house dropdown (owner-dash.js), the native select hidden
+  assert.match(js, /pr\.funnel = sel\.value; pr\.page = 1; prRead\(\)/);
+  assert.match(js, /pr: \{ stage: "", q: "", funnel: "", page: 1/); // default: All funnels
+  assert.match(js, /pr\.q = v; pr\.page = 1; prRead\(\)/); // the search still resets to page 1 and keeps the funnel (prPath reads pr.funnel)
+});
+
+test("the funnel filter, member list: every row carries data-funnel from its source, the dropdown is in the filter row, and the script filters on it with the search and the stage chips", () => {
+  const prospect = (id: string, source: string) => ({ id, name: `P ${id}`, source, video_percent: 10, stage: "landing_page" as const, last_activity: "", mobile: "" });
+  const hub = { ...EMPTY_HUB, referral_username: "juan", prospects: [prospect("a", "upgrade_sale"), prospect("b", "pack_page"), prospect("c", ""), prospect("d", "Messenger")] };
+  const page = partnershipContent({ ...input(false), hub }).value;
+  const rows = page.slice(page.indexOf('data-phq-body="prospects"'), page.indexOf('id="phq-sec-team"'));
+  assert.equal((rows.match(/data-funnel="upgrade_sale"/g) ?? []).length, 1);
+  assert.equal((rows.match(/data-funnel="pack_page"/g) ?? []).length, 3); // pack_page, a blank source and an unknown one: the Membership Pack page, as the funnel line says
+  assert.match(page, /<select id="phq-funnel" data-phq-funnel="prospects" aria-label="Filter prospects by funnel"><option value="" selected>All funnels<\/option><option value="pack_page">Membership Pack page<\/option><option value="upgrade_sale">Upgrade Sale<\/option><\/select>/);
+  assert.ok(page.indexOf('data-phq-chips="prospects"') < page.indexOf('data-phq-funnel="prospects"')); // beside the stage bar, in one filter row (.jr-pr-bar)
+  assert.match(page, /<div class="jr-pr-bar">/);
+  const js = readFileSync(path.join(PUBLIC, "js", "pack-partnership.js"), "utf8");
+  assert.match(js, /\(!funnel \|\| r\.getAttribute\("data-funnel"\) === funnel\)/);
+  assert.match(js, /fsel\.addEventListener\("change", function \(\) \{ funnel = fsel\.value; apply\(\); \}\)/);
+  assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML/);
+  const own = partnershipContent({ ...input(true), ownerProspects: storeProspectsScreen("S") }).value;
+  assert.doesNotMatch(own, /data-phq-funnel/); // the owner's list has its own (js/store-prospects.js)
+});
+
+test("Rank Milestones: the lime is gone from the card; Santé green tokens only, dots and line --sante-green, text and icons on the dark card --sante-green-on-dark", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-partnership.css"), "utf8");
+  const rank = css.split("\n").filter((l) => /\.(rr-|rank-div)/.test(l)).join("\n");
+  assert.doesNotMatch(rank, /#8CC63F|--gl|140,\s*198,\s*63/i);
+  assert.doesNotMatch(css, /--gl\b/);
+  assert.match(css, /\.rr-step\.done \+ \.rr-step\.done::before[^}]*background: var\(--sante-green\)/);
+  assert.match(css, /\.rr-step\.done \.rr-dot \{ background: var\(--sante-green\)/);
+  assert.match(css, /\.rank-div span \{ color: var\(--sante-green-on-dark\)/);
+  assert.match(css, /\.rr-you \{[^}]*color: var\(--sante-green-on-dark\)/);
+  assert.match(css, /html\[data-theme="dark"\] \.phq \.rr-step\.done \.rr-dot \{ background: var\(--sante-green\)/);
+});
+
+test("segmented bars: the first segment has square right corners, the last square left corners, the middle none; the bar keeps its radius and the active segment fills it", () => {
+  const contacts = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
+  assert.match(contacts, /\.ct-seg \{[^}]*padding: 0; gap: 0; overflow: hidden/);
+  assert.match(contacts, /\.ct-seg-b \{[^}]*border-radius: 0;/);
+  assert.match(contacts, /\.ct-seg-b:first-child \{ border-radius: 999px 0 0 999px; \}/);
+  assert.match(contacts, /\.ct-seg-b:last-child \{ border-radius: 0 999px 999px 0; \}/);
+  const part = readFileSync(path.join(PUBLIC, "css", "pack-partnership.css"), "utf8");
+  assert.match(part, /\.chipseg \{[^}]*gap: 0;[^}]*border-radius: 10px; padding: 0/);
+  assert.match(part, /\.chipseg \.chip \{[^}]*border-radius: 0;/);
+  assert.match(part, /\.chipseg \.chip:first-child \{ border-radius: 9px 0 0 9px; \}/);
+  assert.match(part, /\.chipseg \.chip:last-child \{ border-radius: 0 9px 9px 0; \}/);
+  const pros = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
+  assert.match(pros, /\.jr-pr-chips \{[^}]*gap: 0;[^}]*border-radius: 999px/);
+  assert.match(pros, /\.jr-pr-chip:first-child \{ border-radius: 999px 0 0 999px; \}/);
+  assert.match(pros, /\.jr-pr-chip:last-child \{ border-radius: 0 999px 999px 0; \}/);
+});
+
+/* ---------- PARTNERSHIP-UI item 4: the SMS Marketing unread bubble on every Partnership page, not only the SMS page ---------- */
+
+type StubNode = { attrs: Record<string, string>; kids: StubNode[]; className: string; textContent: string; getAttribute(k: string): string | null; setAttribute(k: string, v: string): void; appendChild(n: StubNode): StubNode; querySelector(sel: string): StubNode | null };
+function stubNode(attrs: Record<string, string> = {}): StubNode {
+  const n: StubNode = {
+    attrs: { ...attrs }, kids: [], className: "", textContent: "",
+    getAttribute: (k) => (k in n.attrs ? n.attrs[k] : null), setAttribute: (k, v) => { n.attrs[k] = v; },
+    appendChild: (c) => { n.kids.push(c); return c; },
+    querySelector: (sel) => n.kids.find((k) => sel.startsWith(".") && k.className.split(" ").includes(sel.slice(1))) ?? null,
+  };
+  return n;
+}
+/* Runs the end of pack-partnership.js (the bubble) on a page whose menu has `links`, with `answer` for the one unread read; returns the fetch calls. */
+async function runBubble(links: StubNode[], answer: { ok: boolean; body?: unknown } | "fail") {
+  const calls: string[] = [];
+  const sandbox: Record<string, unknown> = {
+    window: {}, location: { hash: "", search: "" },
+    document: { querySelector: () => null, querySelectorAll: () => links, createElement: () => stubNode(), createTextNode: () => stubNode() },
+    fetch: (url: string) => { calls.push(url); return answer === "fail" ? Promise.reject(new Error("down")) : Promise.resolve({ ok: answer.ok, json: () => Promise.resolve(answer.body) }); },
+    console,
+  };
+  vm.runInNewContext(readFileSync(path.join(PUBLIC, "js", "pack-partnership.js"), "utf8"), sandbox);
+  await new Promise((r) => setTimeout(r, 5));
+  return calls;
+}
+const bubbleOf = (a: StubNode) => a.querySelector(".sec-count");
+
+test("the SMS bubble on a non-SMS page: the owner's link reads the store's unread count once and draws the .sec-count badge", async () => {
+  const a = stubNode({ "data-phq": "store-sms-tab" });
+  const calls = await runBubble([a], { ok: true, body: { count: 3 } });
+  assert.deepEqual(calls, ["/dashboard/store/api/inquiries/unread/?channel=sms"]); // one read, no timer in the sandbox to poll with
+  const b = bubbleOf(a);
+  assert.equal(b?.textContent, "3");
+  assert.equal(b?.className, "sec-count tnum"); // the badge Academy and Media Library carry
+  assert.equal(a.getAttribute("aria-label"), "SMS Marketing, 3 unread");
+});
+
+test("the SMS bubble: a distributor's link reads the member's own SMS proxy; 99+ above 99", async () => {
+  const a = stubNode({ "data-phq": "sms-tab" });
+  const calls = await runBubble([a], { ok: true, body: { count: 120 } });
+  assert.deepEqual(calls, ["/dashboard/sms/api/inquiries/unread/?channel=sms"]);
+  assert.equal(bubbleOf(a)?.textContent, "99+");
+});
+
+test("the SMS bubble is hidden at 0, on a refused or failed read, on a bad answer, on the SMS page itself, and when the menu has no SMS item", async () => {
+  for (const answer of [{ ok: true, body: { count: 0 } }, { ok: false, body: { count: 5 } }, { ok: true, body: {} }, { ok: true, body: { count: "5" } }, { ok: true, body: { count: -2 } }, "fail"] as const) {
+    const a = stubNode({ "data-phq": "store-sms-tab" });
+    await runBubble([a], answer);
+    assert.equal(bubbleOf(a), null, JSON.stringify(answer));
+  }
+  const here = stubNode({ "data-phq": "store-sms-tab", "aria-current": "page" }); // the SMS page: sms-inbox.js / store-inbox.js draw and refresh it
+  assert.deepEqual(await runBubble([here], { ok: true, body: { count: 4 } }), []);
+  assert.equal(bubbleOf(here), null);
+  assert.deepEqual(await runBubble([], { ok: true, body: { count: 4 } }), []); // a member without SMS has no SMS item
+});
+
+test("the SMS item is in the menu of every Partnership page for the owner and for a distributor with SMS, and not for a member without it (the script above finds it by data-phq)", () => {
+  const frame = (o: { sms: boolean; owner: boolean }) => ({ hub: EMPTY_HUB, rank: null, academy: { done: 1, total: 4 }, media: 2, ...o });
+  for (const active of ["referral-links", "prospects", "team", "academy", "media", "settings"] as const) {
+    assert.match(partnershipMenu(frame({ sms: false, owner: true }), active, false).value, /data-phq="store-sms-tab"/, active);
+    assert.match(partnershipMenu(frame({ sms: true, owner: false }), active, true).value, /data-phq="sms-tab"/, active);
+    assert.doesNotMatch(partnershipMenu(frame({ sms: false, owner: false }), active, true).value, /sms-tab/, active);
+  }
+  assert.match(partnershipMenu(frame({ sms: false, owner: true }), "sms", true).value, /data-phq="store-sms-tab"[^>]*>|aria-current="page" data-phq="store-sms-tab"/); // on the SMS page the link is current
+  const js = readFileSync(path.join(PUBLIC, "js", "pack-partnership.js"), "utf8");
+  assert.doesNotMatch(js.slice(js.indexOf("The unread count bubble")), /setInterval|setTimeout/); // no polling
+});
+
+test("Partnership UI #3: from 1200px the search, the stage bar and the funnel dropdown share one 44px line (nowrap, flexible search, 168px dropdown with a wider open list); the phone and tablet stacking stays", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
+  const m = css.match(/@media \(min-width: 1200px\) \{([^]*?)\n\}/);
+  assert.ok(m, "the 1200px block");
+  const b = m[1];
+  assert.match(b, /\.ct-bar-fixed\.ct-bar-funnel, \.sms-app \.jr-root \.jr-pr-bar \{ flex-wrap: nowrap; \}/);
+  assert.match(b, /\.ct-qpill \{ flex: 1 1 140px; min-width: 140px; \}/);
+  assert.match(b, /\.jr-fsel \{ flex: 0 0 168px; width: 168px; \}/);
+  assert.match(b, /\.ib-combo-panel \{ min-width: 204px; \}/);
+  assert.match(b, /\.ct-seg-b \{ padding: 0 10px; \}/);
+  assert.doesNotMatch(b, /border-radius|\.is-on|height/); // corner shapes, the active fill and the 44px height are untouched
+  assert.match(css, /@media \(max-width: 640px\) \{ \.sms-app \.jr-root \.jr-fsel \{ flex: 1 1 100%/); // the phone stacking stays
+  for (const rule of b.split("}")) { const sel = rule.split("{")[0].trim(); if (sel) for (const one of sel.split(",")) assert.match(one.trim(), /^(\.sms-app |\.phq )/, one); }
+});
+
+test("funnel dropdown shows the START of the chosen text (scroll reset after a pick, on shut and on blur) in the owner and the hub combos; the owner search placeholder is short at 1200-1439px", () => {
+  for (const f of ["owner-dash.js", "pack-partnership.js"]) {
+    const js = readFileSync(path.join(PUBLIC, "js", f), "utf8");
+    assert.match(js, /function home\(\) \{[^]*?setSelectionRange\(0, 0\)[^]*?input\.scrollLeft = 0;/, f);
+    assert.match(js, /shut\(\); input\.focus\(\); home\(\);/, f);
+    assert.match(js, /input\.value = chosen\(\); home\(\); mark\(-1\);/, f);
+    assert.match(js, /input\.addEventListener\("blur", home\);/, f);
+  }
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
+  assert.match(css, /\.jr-fsel \.ib-combo-input[^{]*\{[^}]*text-overflow: ellipsis;/);
+  const js = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
+  assert.match(js, /\(min-width: 1200px\) and \(max-width: 1439px\)[^]*"Search\\u2026" : "Search prospects\\u2026"/);
+  assert.match(js, /placeholder: "Search prospects\\u2026"/); // the full wording stays the default
 });

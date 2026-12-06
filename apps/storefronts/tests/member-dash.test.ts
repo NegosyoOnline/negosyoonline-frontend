@@ -5,7 +5,9 @@ import { affiliatePage, homePage, purchasesPage, type Dash } from "../src/lib/da
 import { trainingPage } from "../src/lib/training-flow.ts";
 import { partnershipPage } from "../src/lib/partnership-flow.ts";
 import { bellGet, bellRead, bellReadAll } from "../src/lib/bell-flow.ts";
-import { initials } from "../src/views/sante/member.ts";
+import { initials, chrome, memberDocument, AVATAR_PATH } from "../src/views/sante/member.ts";
+import { html } from "../src/lib/html.ts";
+import { readFileSync } from "node:fs";
 import { assetVersions } from "../src/lib/assets.ts";
 import { SITE, FILLED } from "./site.ts";
 
@@ -301,4 +303,21 @@ test("the bell's posts follow the Origin rule: another site or no origin is 403,
     assert.equal((await bellRead(postJson("/dashboard/notifications/read/", { id: "k1" }, { "sec-fetch-site": "same-origin" }))).status, 401);
     assert.equal(seen.filter((s) => s.url.includes("/member/")).length, 0);
   });
+});
+
+test("the header avatar (Partnership UI item 8): the photo through the proxy route with the backend's avatar_v when has_avatar, the initials otherwise; no storage URL", () => {
+  const page = (member: Parameters<typeof chrome>[2]) => memberDocument(chrome(SITE, new Date(), member), { title: "T", member: "Ed Geronilla", current: "home", content: html``, scripts: [] }).value;
+  const withPic = page({ capabilities: {}, has_avatar: true, avatar_v: "0123456789ab" });
+  assert.equal(AVATAR_PATH, "/dashboard/account/avatar/");
+  assert.match(withPic, /<span class="pdn-avatar" aria-hidden="true"><img src="\/dashboard\/account\/avatar\/\?v=0123456789ab" alt=""><\/span>/);
+  assert.match(withPic, /<span class="pdn-avatar pdn-avatar-lg" aria-hidden="true"><img src="\/dashboard\/account\/avatar\/\?v=0123456789ab" alt=""><\/span>/);
+  assert.doesNotMatch(withPic, /pdn-avatar[^>]*>EG</);
+  for (const m of [{ capabilities: {}, has_avatar: false, avatar_v: "" }, { capabilities: {} }, null]) {
+    const none = page(m);
+    assert.match(none, /<span class="pdn-avatar" aria-hidden="true">EG<\/span>/);
+    assert.match(none, /<span class="pdn-avatar pdn-avatar-lg" aria-hidden="true">EG<\/span>/);
+    assert.doesNotMatch(none, /account\/avatar/);
+  }
+  const css = readFileSync(new URL("../public/assets/sante/css/pack-member-bar.css", import.meta.url), "utf8");
+  assert.match(css, /\.pdn-avatar img \{[^}]*border-radius: 50%; object-fit: cover;/);
 });

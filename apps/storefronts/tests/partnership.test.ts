@@ -306,7 +306,7 @@ test("phone: the menu sits above the body as a compact two-column list (no tab r
   assert.match(css, /twcinc\/app\/partnership\/templates\/partnership\/partials\/_rank_hero\.html/);
   const js = readFileSync(path.join(root, "public/assets/sante/js/pack-partnership.js"), "utf8");
   assert.match(js, /hashchange/); // #academy opens the Academy tab on load and on change
-  assert.doesNotMatch(js, /scrollLeft/);
+  assert.doesNotMatch(js, /(?<!input\.)scrollLeft/);
 });
 
 test("Partnership is in the top bar and the phone bar, and highlighted on its own page", async () => {

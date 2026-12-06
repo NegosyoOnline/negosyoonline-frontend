@@ -170,12 +170,13 @@ export function smsPlan(method: string, segments: readonly string[], query: Reco
   return null;
 }
 
-/** The Prospect List's filters: a stage (a code), a search text and a page number; anything that does not fit is left out, never sent. */
+/** The Prospect List's filters: a stage (a code), a search text, a funnel (pack_page or upgrade_sale) and a page number; anything that does not fit is left out, never sent. */
 function prospectFilters(query: Record<string, string>): Obj {
   const out: Obj = {};
   if (query.stage !== undefined && FILTER.test(query.stage)) out.stage = query.stage;
   if (query.q !== undefined && query.q.trim() !== "") out.q = query.q.trim();
   if (query.page !== undefined && /^[0-9]{1,6}$/.test(query.page)) out.page = Number(query.page);
+  if (query.funnel === "pack_page" || query.funnel === "upgrade_sale") out.funnel = query.funnel; // PARTNERSHIP-UI (z8uq9mqbcd): only the two funnels; All funnels sends nothing
   return out;
 }
 

@@ -81,6 +81,8 @@
       for (var i = 0; i < all.length; i++) if (all[i].value === select.value) { t = all[i].textContent; if (o.blankEmpty && all[i].value === "") t = ""; break; }
       return t;
     }
+    /* the closed control shows the START of the chosen text (an ellipsis after it), never its tail: reset the scroll after a pick, on shut and on blur */
+    function home() { try { if (document.activeElement === input) input.setSelectionRange(0, 0); } catch (e) {} input.scrollLeft = 0; }
     function isOpen() { return wrap.classList.contains("is-open"); }
     function mark(i) {
       active = i;
@@ -95,7 +97,7 @@
         if (q && op.textContent.toLowerCase().indexOf(q) < 0) return;
         var on = op.value === select.value && !(o.blankEmpty && op.value === "");
         var row = el("div", { "class": "ib-combo-opt" + (on ? " is-selected" : ""), id: select.id + "-opt-" + rows.length, role: "option", "aria-selected": String(on) }, op.textContent);
-        row.addEventListener("click", function () { select.value = op.value; input.value = chosen(); announce(); shut(); input.focus(); });
+        row.addEventListener("click", function () { select.value = op.value; input.value = chosen(); announce(); shut(); input.focus(); home(); });
         rows.push(row); panel.appendChild(row);
       });
       if (!rows.length) panel.appendChild(el("div", { "class": "ib-combo-opt is-disabled" }, "No matches"));
@@ -117,12 +119,13 @@
       window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
     }
     function shut() {
-      wrap.classList.remove("is-open"); input.setAttribute("aria-expanded", "false"); input.value = chosen(); mark(-1);
+      wrap.classList.remove("is-open"); input.setAttribute("aria-expanded", "false"); input.value = chosen(); home(); mark(-1);
       window.removeEventListener("resize", place); document.removeEventListener("scroll", onScroll, true); document.removeEventListener("click", onDoc);
     }
     box.addEventListener("click", function () { show(); input.focus(); });
     select.addEventListener("focus", function () { input.focus(); });
-    select.addEventListener("change", function () { input.value = chosen(); });
+    select.addEventListener("change", function () { input.value = chosen(); home(); });
+    input.addEventListener("blur", home);
     select.ibSync = function () { input.value = chosen(); };
     input.addEventListener("input", function () { show(); draw(input.value.trim().toLowerCase()); });
     input.addEventListener("keydown", function (e) {

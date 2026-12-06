@@ -123,3 +123,15 @@ test("BE-4's ref refusal on a variant's order_url comes through on that field, a
   assert.equal(res.code, "invalid_request");
   assert.equal(String(plain(res.fields).order_url), msg);
 });
+
+test("a saved variant sends its name to the variant PATCH, a new one does not, and the server's name error is shown on name", async () => {
+  const sent = [];
+  const p = pimOpen({ fake: false, answers: (c) => { if (c.method !== "GET") sent.push(c); return c.method === "PATCH" && sent.length === 1 ? [400, { error: { code: "invalid_request", message: "Use 1 to 120 characters.", fields: { name: ["Use 1 to 120 characters."] } } }] : [200, { id: 2, family_id: 3, family: { id: 3, label: "F" }, product: { name: "P" }, label: "P", overrides: {}, fields: {}, inherited: {} }]; } });
+  const bad = await p.pim.api.save("variant", "2", { name: "", slug: "s" });
+  assert.equal(plain(sent[0].body).name, "");
+  assert.deepEqual(Object.keys(plain(bad.fields)), ["name"]);
+  await p.pim.api.save("variant", "2", { name: "New", slug: "s" });
+  assert.equal(plain(sent[1].body).name, "New");
+  await p.pim.api.save("variant", undefined, { name: "Ignored", slug: "s", sku: "X-1", family_id: { id: "3", label: "F" } });
+  assert.equal("name" in plain(sent[2].body), false);
+});

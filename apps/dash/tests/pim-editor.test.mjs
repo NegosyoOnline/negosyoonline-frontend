@@ -298,3 +298,27 @@ test("duplicate variant on the variant screen opens the copy; it asks for a save
   assert.match(went[0], /^\/product-information\/#var_/);
   assert.notEqual(went[0], "/product-information/#var_1");
 });
+
+test("a saved variant's Name is an editable required field saved with the variant; the slug does not follow it", async () => {
+  const p = pimOpen();
+  const { ed, saved, rec } = await variantEditor(p);
+  assert.equal("name" in ed.slots, true);
+  assert.equal(ed.slots.name.control.input.disabled, false);
+  assert.equal(ed.slots.name.f.required, true);
+  assert.equal(ed.slots.name.f.max, 120);
+  assert.equal(ed.slots.name.control.get(), rec.name);
+  assert.equal(klass(ed.el, "pim-derived").some((n) => /from the catalog product/.test(n.textContent)), false);
+  const slug = ed.slots.slug.control.get();
+  ed.slots.name.control.input.value = "A Brand New Name";
+  ed.slots.name.control.input.fire("input");
+  assert.equal(ed.slots.slug.control.get(), slug);
+  ed.save();
+  await settle();
+  assert.equal(saved.length, 1);
+  assert.equal((await p.pim.api.get("variant", "var_2")).data.name, "A Brand New Name");
+  ed.slots.name.control.input.value = "   ";
+  ed.slots.name.control.input.fire("input");
+  ed.save();
+  await settle();
+  assert.equal(saved.length, 1);
+});

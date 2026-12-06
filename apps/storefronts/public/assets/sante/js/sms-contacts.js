@@ -53,9 +53,12 @@
   }
   function msgOf(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
   function codeOf(res) { return res && res.data && res.data.code; }
-  /* The save body for a contact: names trimmed, the mobile as typed (the API judges it), groups as ids. */
+  /* The save body for a contact: names trimmed, the mobile as "0" + the ten digits of the +63 box (the API judges it; as typed when phone-box.js is not on the page), groups as ids. */
+  function mobileBody(raw) { return window.NOPhone ? window.NOPhone.body(raw) : String(raw || "").trim(); }
+  /* The same number: the stored +63 form and the box's 0 + ten digits compare by their ten digits. */
+  function sameMobile(a, b) { return window.NOPhone ? window.NOPhone.digits(a) === window.NOPhone.digits(b) : a === b; }
   function contactBody(v) {
-    var b = { first_name: String(v.first || "").trim(), last_name: String(v.last || "").trim(), mobile: String(v.mobile || "").trim(), groups: (v.groups || []).slice() };
+    var b = { first_name: String(v.first || "").trim(), last_name: String(v.last || "").trim(), mobile: mobileBody(v.mobile), groups: (v.groups || []).slice() };
     return b;
   }
   /* The API wants a first name on create and on every edit (Coach Ed, 2026-11-25). Contacts imported earlier without a name may still exist,
@@ -63,13 +66,13 @@
   /* The edit body: only what changed. A blank first name that was blank before is never sent (the API refuses a blank one). */
   function changedBody(c, v) {
     var full = contactBody(v), was = { first_name: String(c.first_name || "").trim(), last_name: String(c.last_name || "").trim(), mobile: String(c.mobile || "").trim() }, out = {};
-    ["first_name", "last_name", "mobile"].forEach(function (k) { if (full[k] !== was[k]) out[k] = full[k]; });
+    ["first_name", "last_name", "mobile"].forEach(function (k) { if (k === "mobile" ? !sameMobile(full[k], was[k]) : full[k] !== was[k]) out[k] = full[k]; });
     var a = groupIds(c).map(String).sort().join("\u0001"), b = full.groups.map(String).sort().join("\u0001");
     if (a !== b) out.groups = full.groups;
     return out;
   }
   function firstError(v) { return !String(v.first || "").trim() ? "Enter a first name" : ""; }
-  function mobileError(v) { return String(v.mobile || "").trim() ? "" : "Enter a mobile number."; }
+  function mobileError(v) { return mobileBody(v.mobile) ? "" : "Enter a mobile number."; }
   function contactError(v) { return firstError(v) || mobileError(v); }
   function groupNameError(v) { var n = String(v || "").trim(); return n ? (n.length > 60 ? "Use 60 characters or fewer." : "") : "Enter a group name."; }
   function fileError(f) {
@@ -234,6 +237,15 @@
     var i = D.el("input", a); i.value = value || "";
     return i;
   }
+  /* The house +63 mobile box of Add shipping details around the Contact number input (phone-box.js: 9XX XXX XXXX as typed, ten digits, a pasted +63 / 63 / 0 dropped). Without that script the plain input stays. */
+  function phoneBox(input) {
+    if (!window.NOPhone || !input.parentNode) return;
+    var box = h("div", "po-phone");
+    input.parentNode.insertBefore(box, input);
+    add(box, h("span", "po-phone-prefix", "+63"), input);
+    input.setAttribute("placeholder", "9XX XXX XXXX");
+    window.NOPhone.bind(input);
+  }
   function bad(f, text, input) { showErr(f.err, text); if (text) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid"); }
 
   /* Confirm a delete. */
@@ -308,7 +320,7 @@
     function open(groups) {
       dialog("contact", o.opener, function (dlg, close) {
         var first = textInput("ct-first", ""), last = textInput("ct-last", ""), mobile = textInput("ct-mobile", "", { inputmode: "tel" });
-        var fFirst = field("First name", first, null, true), fLast = field("Last name", last), fMobile = field("Contact number", mobile, "A Philippine mobile number. One contact per number.", true);
+        var fFirst = field("First name", first, null, true), fLast = field("Last name", last), fMobile = field("Contact number", mobile, "A Philippine mobile number. One contact per number.", true); phoneBox(mobile);
         var gd = dropdown("ct-agroup", "Group", groupOptions("No group", groups), "", null);
         var fGroup = h("div", "ct-field"), gl = h("span", "ct-label", "Group"); gl.setAttribute("aria-hidden", "true");
         add(fGroup, gl, gd.wrap); gd.wrap.style.margin = "0";
@@ -591,7 +603,7 @@
   }
   function editForm(box, back, c) {
     var first = textInput("ct-first", c.first_name), last = textInput("ct-last", c.last_name), mobile = textInput("ct-mobile", c.mobile, { inputmode: "tel" });
-    var fFirst = field("First name", first, null, true), fLast = field("Last name", last), fMobile = field("Contact number", mobile, "A Philippine mobile number. One contact per number.");
+    var fFirst = field("First name", first, null, true), fLast = field("Last name", last), fMobile = field("Contact number", mobile, "A Philippine mobile number. One contact per number."); phoneBox(mobile);
     var fs = h("fieldset", "ct-checks"), lg = h("legend", "ct-label", "Groups"), have = groupIds(c).map(String), boxes = [];
     add(fs, lg);
     if (!S.groups.length) add(fs, h("p", "ct-meta", "No groups yet. Add one with New group."));

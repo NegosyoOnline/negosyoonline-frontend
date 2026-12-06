@@ -43,7 +43,7 @@ ${notice(m, !!(f.username || f.mobile))}
 <form method="post" data-pp-busy-msg="Sending your code&hellip;">
 <input type="hidden" name="action" value="request">
 ${field("username", "TWC username", f.username, html`<div class="sc-phone${f.username ? " bad" : ""}"><input id="username" class="sc-phone-input" type="text" name="username" value="${m.username}" autocomplete="username" autocapitalize="none" spellcheck="false" required${invalid("username", f.username)}></div>`)}
-${field("mobile", "Mobile number", f.mobile, html`<div class="sc-phone${f.mobile ? " bad" : ""}"><input id="mobile" class="sc-phone-input" type="tel" name="mobile" value="${m.mobile}" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX" required${invalid("mobile", f.mobile)}></div>`)}
+${field("mobile", "Mobile number", f.mobile, html`<div class="sc-phone${f.mobile ? " bad" : ""}"><span class="sc-phone-prefix">+63</span><input id="mobile" class="sc-phone-input" type="tel" name="mobile" value="${m.mobile}" inputmode="tel" autocomplete="tel" placeholder="9XX XXX XXXX" data-pp-phone required${invalid("mobile", f.mobile)}></div>`)}
 <button class="btn" type="submit" data-pp-busy-label="Sending OTP&hellip;">Send Verification Code</button>
 </form>
 <p class="sc-center sc-claim"><a class="link-btn" href="${SIGN_IN_PATH}">&larr; Back to member login</a></p>`;
@@ -109,7 +109,7 @@ ${m.step === "code" ? codeStep(m) : m.step === "username" ? usernameStep(m) : m.
 }
 
 export function claimDocument(v: Chrome, m: ClaimModel): Markup {
-  return memberDocument(v, { title: "Activate your account", member: null, current: "", content: claimBody(m), scripts: SIGN_IN_SCRIPTS });
+  return memberDocument(v, { title: "Activate your account", member: null, current: "", content: claimBody(m), scripts: [...SIGN_IN_SCRIPTS, "js/phone-box.js"] });
 }
 
 export { CLAIM_PATH };

@@ -105,7 +105,10 @@
 .ac-combo{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"lbl lbl lbl" "inp div btn";align-items:center;border:1.5px solid #8A9791;border-radius:10px;background:#fff;padding:0 4px 0 0;column-gap:0}
 .ac-combo:focus-within{ outline: none; }
 .ac-combo label{grid-area:lbl;font-size:12px;color:var(--muted);padding:6px 12px 0}
+.ac-combo .ac-phone{grid-area:inp;display:flex;align-items:stretch;min-width:0}
+.ac-combo .ac-phone-prefix{display:flex;align-items:center;padding:0 12px;margin:4px 0;color:var(--muted);font-size:16px;border-right:1px solid var(--line)}
 .ac-combo .inp{grid-area:inp;border:0;box-shadow:none;background:transparent;min-height:44px;padding:0 12px;min-width:0}
+.ac-combo .ac-phone .inp{flex:1 1 auto}
 .ac-combo .inp:focus,.ac-combo .inp:focus-visible{outline:none;border:0;box-shadow:none}
 .ac-combo .inp.bad{color:var(--err)}
 .ac-combo-div{grid-area:div;width:1px;height:26px;background:var(--line)}

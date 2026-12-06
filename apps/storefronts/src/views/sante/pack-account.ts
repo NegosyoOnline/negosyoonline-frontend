@@ -30,7 +30,7 @@ export const ACCOUNT_ADDRESS_PATH = "/dashboard/account/address/";
 export const LEGAL_PATH = "/dashboard/account/legal/";
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const ACCOUNT_STYLES = ["css/pack-select.css", "css/pack-picker.css", "css/pack-account.css"];
-export const ACCOUNT_SCRIPTS = ["js/pack-dashboard.js", "js/pack-select.js", "js/pack-address.js", "js/pack-terms-popup.js", "js/pack-contact.js", "js/pack-account.js"];
+export const ACCOUNT_SCRIPTS = ["js/pack-dashboard.js", "js/pack-select.js", "js/pack-address.js", "js/phone-box.js", "js/pack-terms-popup.js", "js/pack-contact.js", "js/pack-account.js"];
 
 /* ---- Account Settings ------------------------------------------------------------------------------------------- */
 
@@ -205,7 +205,7 @@ function contactModal(kind: ContactKind, a: AccountInfo): Markup {
   const has = kind === "mobile" ? !!a.mobile_masked : kind === "email" ? !!a.email_masked : !!a.alt_email_masked;
   const title = kind === "mobile" ? "Change mobile number" : kind === "email" ? (has ? "Change email address" : "Add email address") : "Alternative email";
   const input = kind === "mobile"
-    ? html`<input id="ac-c-${kind}-value" class="inp" type="tel" inputmode="tel" name="value" maxlength="20" autocomplete="tel" placeholder="09XXXXXXXXX" data-ac-value>`
+    ? html`<span class="ac-phone"><span class="ac-phone-prefix">+63</span><input id="ac-c-${kind}-value" class="inp" type="tel" inputmode="tel" name="value" maxlength="20" autocomplete="tel" placeholder="9XX XXX XXXX" data-ac-value data-pp-phone></span>`
     : html`<input id="ac-c-${kind}-value" class="inp" type="email" inputmode="email" name="value" maxlength="254" autocomplete="email" placeholder="you@example.com" data-ac-value>`;
   return html`<dialog class="pk-dlg ac-dlg ac-contact" id="ac-dlg-contact-${kind}" aria-label="${title}" data-ac-dlg data-ac-contact-dlg="${kind}" data-had-value="${has ? "1" : "0"}" data-title="${title}" data-title-verify="${kind === "mobile" ? "Verify mobile number" : kind === "email" ? "Verify email address" : title}">
 <section class="ac-pane" data-ac-pane="gate">

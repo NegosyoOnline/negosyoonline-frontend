@@ -245,6 +245,14 @@
     sel.value = value; return sel;
   }
 
+  /* The house +63 mobile box of Add shipping details around the Mobile number input (phone-box.js: 9XX XXX XXXX as typed, ten digits, a pasted +63 / 63 / 0 dropped; sent as 0 + the ten digits). Without that script the plain input stays. */
+  function phoneBox(input) {
+    if (!window.NOPhone || !input.parentNode) return;
+    var box = h("div", "po-phone");
+    input.parentNode.insertBefore(box, input);
+    add(box, h("span", "po-phone-prefix", "+63"), input);
+    window.NOPhone.bind(input);
+  }
   function addDialog(opener) {
     if (!S || !S.site) return;
     var site = S.site, list = rankList(S.data), view = openDialog("Add distributor", opener), body = view.body;
@@ -252,10 +260,11 @@
     add(body, h("p", "ds-dlg-lead", "Add one person to your list. Their username and mobile number are what they type to claim their account."));
     var f = {
       username: labelled("ds-add-username", "Username", textBox("ds-add-username", { max: 80 })),
-      mobile: labelled("ds-add-mobile", "Mobile number", textBox("ds-add-mobile", { type: "tel", mode: "tel", max: 20, ph: "0917 123 4567" })),
+      mobile: labelled("ds-add-mobile", "Mobile number", textBox("ds-add-mobile", { type: "tel", mode: "tel", max: 20, ph: "9XX XXX XXXX" })),
       first_name: labelled("ds-add-first", "First name", textBox("ds-add-first", { max: 60 })),
       last_name: labelled("ds-add-last", "Last name", textBox("ds-add-last", { max: 60 }))
     };
+    phoneBox(f.mobile.input);
     var typeSel = selectOf("ds-add-type", [["distributor", "Distributor"], ["member", "Member"]], "distributor");
     var rankSel = selectOf("ds-add-rank", [["", "No rank"]].concat(list), "");
     var typeBox = labelled("ds-add-type-in", "Type", h("div", "ds-rank")), rankBox = labelled("ds-add-rank-in", "Rank", h("div", "ds-rank"));
@@ -273,7 +282,7 @@
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (save.disabled) return;
-      var payload = { username: f.username.input.value.trim(), mobile: f.mobile.input.value.trim(), first_name: f.first_name.input.value.trim(), last_name: f.last_name.input.value.trim(),
+      var payload = { username: f.username.input.value.trim(), mobile: window.NOPhone ? window.NOPhone.body(f.mobile.input.value) : f.mobile.input.value.trim(), first_name: f.first_name.input.value.trim(), last_name: f.last_name.input.value.trim(),
         type: typeSel.value, rank: rankSel.value, sponsor_username: f.sponsor_username.input.value.trim(), diamond_username: f.diamond_username.input.value.trim() };
       Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); general.textContent = "";
       save.disabled = true; save.textContent = "Adding…";

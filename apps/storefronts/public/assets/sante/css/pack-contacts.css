@@ -136,3 +136,9 @@
   :is(#view-contacts, #ct-dialog-slot) .ct-check { min-height: 44px; }
   :is(#view-contacts, #ct-dialog-slot) .ct-sample { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* MOBILE-INPUTS (ClickUp z8uq9mqb9a): the house +63 mobile box of Add shipping details (pack-store-orders.css .po-phone), around the Contact number input. */
+:is(#view-contacts, #ct-dialog-slot) .po-phone { display: flex; align-items: stretch; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); overflow: hidden; }
+:is(#view-contacts, #ct-dialog-slot) .po-phone-prefix { display: flex; align-items: center; padding: 0 12px; color: var(--text-2); font-size: 16px; border-right: 1px solid var(--bl-select-line); }
+:is(#view-contacts, #ct-dialog-slot) .po-phone .ct-input { border: 0; border-radius: 0; min-width: 0; flex: 1; width: auto; }
+:is(#view-contacts, #ct-dialog-slot) .po-phone .ct-input[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--err-line); }

@@ -537,7 +537,7 @@ test("LEGACY-TABLE-COLOR: the Legacy table head is the neutral grey of My Team, 
   assert.match(head, /font-size: 12px; font-weight: 700; letter-spacing: \.08em; text-transform: uppercase/); // the same label type as .jr-pr-table thead th
   assert.doesNotMatch(head.replace(/\/\*.*?\*\//, ""), /var\(|--tile|--link|--sante-highlight/);
   assert.doesNotMatch(js, /chip chip-info/); // the Member type chip is the neutral chip, as in My Team
-  assert.match(js, /h\("span", "chip chip-neutral", r\.membership_type === "member" \? "Member" : "Distributor"\)/);
+  assert.doesNotMatch(js, /ds-c-type|membership_type === "member"/); // LEGACY-DIST-TABLE-REWORK: no Type column
   const edit = css.split("\n").find((l) => l.startsWith(".ds-root .ds-rank-edit")) ?? "";
   assert.match(edit, /color: var\(--text-2\)/);
   assert.doesNotMatch(edit, /--link/);

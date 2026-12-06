@@ -146,49 +146,6 @@
     for (var i = 0; i < list.length; i++) if (list[i][0] === r.rank) return list[i][1];
     return "";
   }
-  /* One row's Rank cell: the rank chip ("-" when there is none) as a button that opens the Rank dialog (OWNER-RANK-EDIT, z8uq9mq7x3; Coach Ed, 2026-12-05).
-     The owner changes the rank of a claimed or an unclaimed row; the chip and the label in the row follow the answer at once. */
-  function rankCell(r, list, onEdit) {
-    var td = h("td", "ds-c-rank"), lab = rankLabel(r, list), who = typeof r.username === "string" ? r.username : "";
-    td.setAttribute("data-label", "Rank");
-    var chip = lab ? h("span", "chip chip-neutral", lab) : h("span", "ds-none", "-");
-    if (typeof r.invite_id !== "string" || !r.invite_id) { add(td, chip); return td; }
-    var b = h("button", "ds-rank-btn"); b.setAttribute("type", "button"); b.setAttribute("aria-label", "Change rank of " + who + (lab ? ", now " + lab : ""));
-    add(b, chip, h("span", "ds-rank-edit", "Change"));
-    b.addEventListener("click", function () { onEdit(b); });
-    add(td, b);
-    return td;
-  }
-  /* The Rank dialog: the house dropdown over the site's ranks in ladder order (+ "No rank"), Save posts members/distributors/<invite_id>/rank/ {rank}. */
-  function rankDialog(r, list, opener, done) {
-    if (!S || !S.site || typeof r.invite_id !== "string") return;
-    var site = S.site, view = openDialog("Rank", opener), body = view.body, mine = token;
-    var form = h("form", "ds-form"); form.setAttribute("novalidate", "novalidate");
-    add(body, h("p", "ds-dlg-lead", "Change the rank of " + (r.username || "this distributor") + (r.name ? " (" + r.name + ")" : "") + "."));
-    var sel = selectOf("ds-rank-sel", [["", "No rank"]].concat(list), typeof r.rank === "string" ? r.rank : "");
-    var box = labelled("ds-rank-sel-in", "Rank", h("div", "ds-rank")); box.input.appendChild(sel);
-    var general = h("p", "ds-ferr"); general.setAttribute("role", "alert");
-    var save = h("button", "no-btn no-btn-primary", "Save rank"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
-    save.setAttribute("type", "submit"); cancel.setAttribute("type", "button");
-    cancel.addEventListener("click", function () { closeDialog(true); });
-    add(form, box.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel)); add(body, form);
-    combo(sel, "Rank", null);
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      if (save.disabled) return;
-      showErr(box, ""); general.textContent = "";
-      save.disabled = true; save.textContent = "Saving…";
-      D.call("POST", "/sites/" + site + "/members/distributors/" + encodeURIComponent(r.invite_id) + "/rank/", { rank: sel.value }, true).then(function (res) {
-        if (mine !== token || res.status === 401 || !DLG) return;
-        save.disabled = false; save.textContent = "Save rank";
-        if (res.ok && res.data && typeof res.data === "object") { closeDialog(true); done(res.data); flash("Rank saved"); say("Rank saved"); return; }
-        if (res.status === 404) { closeDialog(false); flash("That distributor is no longer on your list", "error"); if (S) read(); return; }
-        var fm = res.data && res.data.fields && res.data.fields.rank;
-        if (typeof fm === "string" && fm) { showErr(box, fm); say("Please check the rank"); } else general.textContent = msgOf(res, "We could not save the rank. Please try again.");
-      });
-    });
-  }
-
   /* ---------- Add one / Upload a list: dialogs (a bottom sheet on phones) ---------- */
 
   var DLG = null;
@@ -479,30 +436,107 @@
       add(box, b);
     });
   }
+  /* The Edit drawer of a row (LEGACY-DIST-TABLE-REWORK, z8uq9mqbt3; Coach Ed 2026-12-06): the Add form's fields, prefilled from the row, on every row. Save posts members/distributors/<invite_id>/edit/ with only the
+     changed fields; the row follows the 200. A changed username cascades to other rows' sponsor and Diamond, so the list is read again. On a CLAIMED row the username stays editable (it also changes the
+     referral links) and the mobile number is read-only (the member changes it in their own Account; LEGACY-DIST-CLAIMED-FIELDS). */
+  function splitName(name) {
+    var t = String(name || "").trim().replace(/\s+/g, " "), i = t.indexOf(" ");
+    return i < 0 ? [t, ""] : [t.slice(0, i), t.slice(i + 1)];
+  }
+  function fieldMsg(v) { return typeof v === "string" ? v : (Array.isArray(v) && typeof v[0] === "string" ? v[0] : ""); }
+  function editDialog(r, list, opener, done) {
+    if (!S || !S.site || typeof r.invite_id !== "string") return;
+    var site = S.site, view = openDialog("Edit distributor", opener), body = view.body, mine = token, nm = splitName(r.name), claimed = !!r.claimed_at;
+    var form = h("form", "ds-form"); form.setAttribute("novalidate", "novalidate");
+    add(body, h("p", "ds-dlg-lead", "Change the details of " + (r.username || "this distributor") + (r.name ? " (" + r.name + ")" : "") + "."));
+    var f = {
+      username: labelled("ds-edit-username", "Username", textBox("ds-edit-username", { max: 80 }), claimed ? "Changing it also changes their referral links; their old links stop working." : ""),
+      mobile: labelled("ds-edit-mobile", "Mobile number", textBox("ds-edit-mobile", { type: "tel", mode: "tel", max: 20, ph: "9XX XXX XXXX" }), claimed ? "The member changes this number in their own Account." : ""),
+      first_name: labelled("ds-edit-first", "First name", textBox("ds-edit-first", { max: 60 })),
+      last_name: labelled("ds-edit-last", "Last name", textBox("ds-edit-last", { max: 60 }))
+    };
+    var start = {
+      username: typeof r.username === "string" ? r.username : "", first_name: nm[0], last_name: nm[1], rank: typeof r.rank === "string" ? r.rank : "",
+      sponsor_username: typeof r.sponsor_username === "string" ? r.sponsor_username : "", diamond_username: typeof r.diamond_username === "string" ? r.diamond_username : ""
+    };
+    var fullMobile = typeof r.mobile === "string" ? r.mobile : "";
+    f.username.input.value = start.username; f.first_name.input.value = start.first_name; f.last_name.input.value = start.last_name; f.mobile.input.value = fullMobile;
+    phoneBox(f.mobile.input); /* binds the +63 box and formats the prefilled number */
+    var startMobile = window.NOPhone ? window.NOPhone.body(fullMobile) : fullMobile.trim();
+    if (claimed) f.mobile.input.disabled = true;
+    var rankSel = selectOf("ds-edit-rank", [["", "Distributor"]].concat(list), start.rank), rankBox = labelled("ds-edit-rank-in", "Rank", h("div", "ds-rank"));
+    rankBox.input.appendChild(rankSel);
+    f.rank = rankBox;
+    f.sponsor_username = labelled("ds-edit-sponsor", "Sponsor username", textBox("ds-edit-sponsor", { max: 80 }), "Optional. The username of the person who sponsored them.");
+    f.diamond_username = labelled("ds-edit-diamond", "Diamond username", textBox("ds-edit-diamond", { max: 80 }), "Optional. The username of their assigned Diamond.");
+    f.sponsor_username.input.value = start.sponsor_username; f.diamond_username.input.value = start.diamond_username;
+    var general = h("p", "ds-ferr"); general.setAttribute("role", "alert");
+    var save = h("button", "no-btn no-btn-primary", "Save changes"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
+    save.setAttribute("type", "submit"); cancel.setAttribute("type", "button");
+    cancel.addEventListener("click", function () { closeDialog(true); });
+    add(form, f.username.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), f.mobile.wrap, rankBox.wrap, f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
+    add(body, form);
+    combo(rankSel, "Rank", null);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (save.disabled) return;
+      var payload = {}, n = 0;
+      ["username", "first_name", "last_name", "sponsor_username", "diamond_username"].forEach(function (k) { var v = f[k].input.value.trim(); if (v !== start[k]) { payload[k] = v; n++; } });
+      if (("first_name" in payload) !== ("last_name" in payload)) { payload.first_name = f.first_name.input.value.trim(); payload.last_name = f.last_name.input.value.trim(); n = Object.keys(payload).length; } /* the backend treats the names as a pair: a part not sent counts as empty */
+      if (rankSel.value !== start.rank) { payload.rank = rankSel.value; n++; }
+      if (!claimed) { var m = window.NOPhone ? window.NOPhone.body(f.mobile.input.value) : f.mobile.input.value.trim(); if (m !== startMobile) { payload.mobile = m; n++; } }
+      Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); general.textContent = "";
+      if (!n) { closeDialog(true); return; } /* nothing changed: nothing to send */
+      save.disabled = true; save.textContent = "Saving…";
+      D.call("POST", "/sites/" + site + "/members/distributors/" + encodeURIComponent(r.invite_id) + "/edit/", payload, true).then(function (res) {
+        if (mine !== token || res.status === 401 || !DLG) return;
+        save.disabled = false; save.textContent = "Save changes";
+        if (res.ok && res.data && typeof res.data === "object") { closeDialog(true); done(res.data, typeof payload.username !== "undefined"); flash("Distributor saved"); say("Distributor saved"); return; }
+        if (res.status === 404) { closeDialog(false); flash("That distributor is no longer on your list", "error"); if (S) read(); return; }
+        var fields = res.data && res.data.fields || {}, shown = false, first = null;
+        Object.keys(fields).forEach(function (k) {
+          var m2 = fieldMsg(fields[k]);
+          if (f[k] && m2) { showErr(f[k], m2); shown = true; first = first || f[k]; }
+        });
+        if (!shown) general.textContent = msgOf(res, "We could not save this distributor. Please try again.");
+        else if (first && first.input.focus) first.input.focus();
+        say(shown ? "Please check the highlighted boxes" : "The distributor was not saved");
+      });
+    });
+    /* nothing is selected on open: focus goes to the first box with the caret at the end, the text unselected */
+    f.username.input.focus();
+    try { var L = f.username.input.value.length; f.username.input.setSelectionRange(L, L); } catch { /* not a text box here */ }
+  }
   function row(r, list) {
     var tr = h("tr"), name = typeof r.name === "string" ? r.name.trim() : "", user = typeof r.username === "string" ? r.username : "", claimed = !!r.claimed_at;
     var who = h("div", "ds-who"), av = h("span", "ds-av ds-av-" + tone(user), initials(name || user)); av.setAttribute("aria-hidden", "true");
     var id = h("span", "ds-id");
-    add(id, h("span", "ds-user", user), h("span", "ds-name" + (name ? "" : " is-blank"), name || "No name"));
+    add(id, h("span", "ds-name" + (name ? "" : " is-blank"), name || "No name"), h("span", "ds-user", user)); /* the name in bold on top, the username muted below */
     add(who, av, id);
     var st = h("span", "ds-statuscell");
     add(st, claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed"), claimed ? h("span", "ds-when-inline", day(r.claimed_at)) : null); /* on a desktop the date sits under the chip; the phone card has its own "Claimed on" line */
-    var type = h("span", "chip chip-neutral", r.membership_type === "member" ? "Member" : "Distributor"); /* the claimed Member's type; an unclaimed invite is a Distributor (Coach Ed, 2026-12-01) */
     var when = claimed ? h("span", "", day(r.claimed_at)) : h("span", "ds-none", "–");
-    var rankTd = rankCell(r, list, function (opener) {
-      rankDialog(r, list, opener, function (nr) {
-        if (typeof nr.rank !== "undefined") r.rank = nr.rank;
-        if (typeof nr.rank_label !== "undefined") r.rank_label = nr.rank_label;
-        var fresh = row(r, list); if (tr.parentNode) { tr.parentNode.insertBefore(fresh, tr); tr.parentNode.removeChild(tr); }
-        var nb = fresh.querySelector ? fresh.querySelector(".ds-rank-btn") : null; if (nb && nb.focus) nb.focus();
-      });
-    });
+    var lab = rankLabel(r, list) || "Distributor"; /* no rank is a plain Distributor */
     var sp = person(r.sponsor_username, r.sponsor_name), di = person(r.diamond_username, r.diamond_name);
-    var LABELS = { "ds-c-who": "", "ds-c-type": "", "ds-c-sponsor": "Sponsor", "ds-c-diamond": "Diamond", "ds-c-mobile": "Mobile", "ds-c-state": "Status", "ds-c-when": "Claimed on" };
-    [["ds-c-who", who], ["ds-c-type", type], ["ds-c-rank", rankTd], ["ds-c-sponsor", h("span", sp === "-" ? "ds-none" : "", sp)], ["ds-c-diamond", h("span", di === "-" ? "ds-none" : "", di)], ["ds-c-mobile", h("span", "ds-mobile", typeof r.mobile_masked === "string" ? r.mobile_masked : "")], ["ds-c-state", st], ["ds-c-when", when]].forEach(function (x) {
-      if (x[0] === "ds-c-rank") { add(tr, x[1]); return; }
-      var td = h("td", x[0]); td.setAttribute("data-label", LABELS[x[0]]);
-      add(tr, add(td, x[1]));
+    var sd = h("div", "ds-sd");
+    add(sd, add(h("div", "ds-sd-line" + (sp === "-" ? " ds-none" : "")), D.el("span", { "class": "ds-sr" }, "Sponsor: "), document.createTextNode(sp)), add(h("div", "ds-sd-line" + (di === "-" ? " ds-none" : "")), D.el("span", { "class": "ds-sr" }, "Diamond: "), document.createTextNode(di)));
+    var act = null;
+    if (typeof r.invite_id === "string" && r.invite_id) {
+      act = h("button", "ds-rank-btn ds-edit-btn"); act.setAttribute("type", "button"); act.setAttribute("aria-label", "Edit " + user);
+      add(act, h("span", "ds-rank-edit", "Edit"));
+      act.addEventListener("click", function () {
+        editDialog(r, list, act, function (nr, renamed) {
+          Object.keys(nr).forEach(function (k) { r[k] = nr[k]; });
+          if (renamed && S) { read(); return; } /* a new username changes other rows' sponsor and Diamond */
+          var fresh = row(r, list); if (tr.parentNode) { tr.parentNode.insertBefore(fresh, tr); tr.parentNode.removeChild(tr); }
+          var nb = fresh.querySelector ? fresh.querySelector(".ds-edit-btn") : null; if (nb && nb.focus) nb.focus();
+        });
+      });
+    }
+    [["ds-c-who", "", who], ["ds-c-rank", "Rank", h("span", "chip chip-neutral", lab)], ["ds-c-sd", "Sponsor / Diamond", sd], ["ds-c-mobile", "Mobile", h("span", "ds-mobile", typeof r.mobile === "string" ? r.mobile : "")],
+      ["ds-c-state", "Status", st], ["ds-c-when", "Claimed on", when], ["ds-c-act", "", act]].forEach(function (x) {
+      var td = h("td", x[0]); td.setAttribute("data-label", x[1]);
+      add(tr, add(td, x[2]));
     });
     return tr;
   }
@@ -521,7 +555,7 @@
       add(box, h("p", "ds-empty", any ? "No one matches this search or filter." : "No distributors have been invited yet.")); return;
     }
     var t = h("table", "ds-table"), hd = h("thead"), tr = h("tr"), tbd = h("tbody");
-    ["Distributor", "Type", "Rank", "Sponsor", "Diamond", "Mobile", "Status"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
+    ["Distributor", "Rank", "Sponsor / Diamond", "Mobile", "Status", "Action"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
     var list = rankList(d); rows.forEach(function (r) { add(tbd, row(r, list)); });
     add(t, add(hd, tr), tbd); add(box, add(h("div", "ds-scroll"), t));
     var page = num(d.page) || 1, foot = h("div", "ds-foot");

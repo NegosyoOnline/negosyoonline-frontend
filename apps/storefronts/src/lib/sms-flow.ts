@@ -10,7 +10,7 @@ import { memberSms, planOf, queryOf } from "./member-sms.ts";
 import { redirect } from "./member.ts";
 import { chrome, HOME_PATH, memberDocument } from "../views/sante/member.ts";
 import { STORE_SMS_PATH, partnershipFrame, storeCard } from "../views/sante/partnership.ts";
-import { CONTACTS_SCRIPTS, SMS_BULK_PATH, SMS_PARTNERSHIP_STYLES, SMS_PATH, SMS_SCHEDULE_PATH, SMS_SCRIPTS, SMS_STYLES, SMS_TITLES, contactsContent, smsContent, type SmsTab } from "../views/sante/sms.ts";
+import { SMS_BULK_PATH, SMS_PARTNERSHIP_STYLES, SMS_PATH, SMS_SCHEDULE_PATH, SMS_SCRIPTS, SMS_TITLES, smsContent, type SmsTab } from "../views/sante/sms.ts";
 
 const BODY_MAX = 1_500_000; // a CSV is at most 1 MB of text (the script checks); a Vercel Function body is capped at 4.5 MB
 
@@ -41,15 +41,6 @@ export async function smsPage(d: Dash): Promise<Response> {
 /** GET /dashboard/sms/, /dashboard/sms/bulk/, /dashboard/sms/schedule/: the old addresses land in the Partnership frame. The new page does its own sign-in and capability checks. */
 export function smsMoved(tab: SmsTab): Response {
   return redirect(tab === "bulk" ? SMS_BULK_PATH : tab === "schedule" ? SMS_SCHEDULE_PATH : SMS_PATH, 308);
-}
-
-/** GET /dashboard/contacts/ */
-export async function contactsPage(d: Dash): Promise<Response> {
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Contacts", member: g.name, current: "sms", content: contactsContent(), scripts: CONTACTS_SCRIPTS, styles: SMS_STYLES,
-  }));
 }
 
 const json = (body: unknown, status: number): Response =>

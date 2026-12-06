@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { CONTACTS_SCRIPTS } from "../src/views/sante/owner.ts";
-import { CONTACTS_SCRIPTS as SMS_CONTACTS_SCRIPTS, SMS_SCRIPTS } from "../src/views/sante/sms.ts";
+import { SMS_SCRIPTS } from "../src/views/sante/sms.ts";
 import { ACCOUNT_SCRIPTS } from "../src/views/sante/pack-account.ts";
 import { mobileConfirm } from "../src/views/sante/pack-member.ts";
 
@@ -85,7 +85,7 @@ test("the contact and distributor scripts wrap their field in the house +63 box 
   assert.match(dist, /phoneBox\(f\.mobile\.input\)/);
   assert.match(dist, /h\("div", "po-phone"\)/);
   assert.match(dist, /window\.NOPhone \? window\.NOPhone\.body\(f\.mobile\.input\.value\)/);
-  assert.ok(CONTACTS_SCRIPTS.includes("js/phone-box.js") && SMS_SCRIPTS.includes("js/phone-box.js") && SMS_CONTACTS_SCRIPTS.includes("js/phone-box.js") && ACCOUNT_SCRIPTS.includes("js/phone-box.js"));
+  assert.ok(CONTACTS_SCRIPTS.includes("js/phone-box.js") && SMS_SCRIPTS.includes("js/phone-box.js") && ACCOUNT_SCRIPTS.includes("js/phone-box.js"));
   for (const sheet of ["pack-store-contacts.css", "pack-contacts.css", "pack-store-distributors.css"]) assert.match(readFileSync(path.join(JS, "..", "css", sheet), "utf8"), /\.po-phone-prefix/, sheet);
 });
 

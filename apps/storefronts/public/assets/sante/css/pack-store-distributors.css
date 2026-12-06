@@ -1,6 +1,6 @@
-/* Distributors (ClickUp z8uq9mn1t8, distributors.js): one card with a royal blue header band and the search in it, three count tiles, the segmented filter bar, and the
-   table, which becomes a stacked list at phone width. Scoped to .ds-root so dash.css is not touched. Colours come from the dash tokens (light and dark); focus is the light
-   blue (--link), never gold. Same look as the Prospect List (journey.css). */
+/* Distributors (ClickUp z8uq9mn1t8, distributors.js): the table, which becomes a stacked list at phone width, and the dialogs. Since HEADER-FILTER-UNIFORM (Coach Ed, 2026-12-06) the title, the description
+   and the two buttons are the Partnership card head and the search and pills are the My Team filter row (pack-store-contacts.css: .ct-bar, .ct-qpill, .ct-seg, .ct-acts-head), so there is no card of its own.
+   Scoped to .ds-root so dash.css is not touched. Colours come from the dash tokens (light and dark); focus is the light blue (--link), never gold. */
 .ds-root { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 0; color: var(--text); } /* mounted in a Contacts tab panel, which sits below the tab bar */
 .ds-root .ds-card { min-width: 0; margin-bottom: 16px; padding: 22px 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow); }
 .ds-root .ds-h2 { margin: 0 0 8px; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); }
@@ -13,29 +13,10 @@
 .ds-root .no-btn { min-height: 44px; }
 .ds-root .chip { min-height: 26px; }
 
-.ds-root .ds-main-card { padding: 0; overflow: hidden; }
-.ds-root .ds-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; padding: 22px 24px; background: var(--primary); color: #fff; }
-.ds-root .ds-headtxt { min-width: 0; }
-.ds-root .ds-title { margin: 0 0 6px; font-size: 19px; font-weight: 700; line-height: 1.3; color: #fff; }
-.ds-root .ds-sub { margin: 0; font-size: 15px; line-height: 1.5; color: #fff; }
-.ds-root .ds-main { padding: 18px 24px 22px; }
-.ds-root .ds-tools { position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: min(440px, 100%); height: 46px; padding: 0 12px; border: 1px solid var(--card-line); border-radius: 8px; background: var(--card); color: var(--text-2); }
-.ds-root .ds-tools:focus-within { box-shadow: none; outline: none; }
-.ds-root .ds-q { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; }
-.ds-root .ds-q:focus, .ds-root .ds-q:focus-visible { outline: 0; box-shadow: none; border: 0; }
-.ds-root .ds-q::placeholder { color: var(--meta); opacity: 1; }
-
-/* the segmented filter bar: the selected one is the solid Partnership green with white text, as on the Prospect List; the focus ring is the light blue */
-.ds-root .ds-chips { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 14px; padding: 4px; overflow: hidden; border: 1px solid var(--card-line); border-radius: 12px; background: color-mix(in srgb, var(--primary) 6%, var(--card)); }
-.ds-root .ds-chip { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 500; line-height: 1.2; text-align: center; cursor: pointer; }
-.ds-root .ds-chip:hover { color: var(--text); background: color-mix(in srgb, var(--primary) 12%, transparent); }
-.ds-root .ds-chip:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
-.ds-root .ds-chip.is-on, .ds-root .ds-chip.is-on:hover { background: var(--primary); color: #fff; font-weight: 600; }
-
 .ds-root .ds-scroll { overflow-x: auto; }
 .ds-root .ds-table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .ds-root .ds-table th, .ds-root .ds-table td { padding: 10px 12px; border-top: 1px solid var(--card-line); text-align: left; color: var(--text); font-weight: 400; vertical-align: middle; }
-.ds-root .ds-table thead th { padding: 12px; border-top: 0; background: color-mix(in srgb, var(--link) 7%, var(--card)); color: var(--meta); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.ds-root .ds-table thead th { padding: 12px; border-top: 0; background: #F4F8F5; color: #5B6B63; /* COLOUR-ONLY (Coach Ed, 2026-12-06): the neutral grey head of My Team, pinned as literals so no theme token (--tile, --link, highlight) tints it; dark below */ font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .ds-root .ds-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .ds-root .ds-av { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; font-size: 13px; font-weight: 700; background: var(--chip-neutral-bg); color: var(--chip-neutral); }
 .ds-root .ds-av-1 { background: var(--chip-ok-bg); color: var(--chip-ok); }
@@ -57,7 +38,7 @@
 .ds-root .ds-c-rank { min-width: 190px; }
 .ds-root .ds-rank { min-width: 0; }
 .ds-root .ds-rank-btn { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.ds-root .ds-rank-edit { color: var(--link); font-size: 14px; font-weight: 600; }
+.ds-root .ds-rank-edit { color: var(--text-2); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; } /* the neutral action text, not the page's bright green link */
 .ds-root .ds-rank-btn:hover .ds-rank-edit { text-decoration: underline; }
 .ds-root .ds-rank-btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 6px; }
 .ds-root .ds-combo { position: relative; }
@@ -78,16 +59,6 @@
 .ds-root .ds-combo-opt.is-disabled { background: none; color: var(--meta); cursor: default; }
 @media (prefers-reduced-motion: reduce) { .ds-root .ds-combo-caret { transition: none; } }
 
-/* header actions (OWN-1 fix round): Add distributor, Upload list; light buttons on the blue band, focus ring light blue */
-.ds-root .ds-headtxt { flex: 1 1 240px; }
-.ds-root .ds-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.ds-root .ds-act { min-height: 44px; padding: 0 16px; border: 1px solid #fff; border-radius: 6px; font-size: 15px; }
-.ds-root .ds-act-add { background: #fff; color: #0F2A8A; }
-.ds-root .ds-act-add:hover { background: #E8EDFF; }
-.ds-root .ds-act-up { background: transparent; color: #fff; }
-.ds-root .ds-act-up:hover { background: rgba(255, 255, 255, .16); }
-.ds-root .ds-act:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
-.ds-root .ds-tools { width: min(320px, 100%); }
 .ds-root .ds-c-sponsor, .ds-root .ds-c-diamond { min-width: 120px; overflow-wrap: anywhere; }
 
 @media (min-width: 641px) {
@@ -111,7 +82,7 @@ html.ds-lock { overflow: hidden; }
 .ds-root .ds-dlg-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); }
 .ds-root .ds-dlg-x { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; font-size: 28px; line-height: 1; cursor: pointer; }
 .ds-root .ds-dlg-x:hover { background: color-mix(in srgb, var(--link) 12%, transparent); }
-.ds-root .ds-dlg-x:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.ds-root .ds-dlg-x:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; }
 .ds-root .ds-dlg-body { min-width: 0; padding: 18px 24px 22px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .ds-root .ds-dlg-lead { margin: 0 0 16px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
 .ds-root .ds-dlg-h3 { margin: 16px 0 10px; font-size: 16px; font-weight: 700; color: var(--text); }
@@ -129,11 +100,11 @@ html.ds-lock { overflow: hidden; }
 .ds-root .ds-dlg-actions .no-btn[disabled] { opacity: .55; cursor: default; }
 .ds-root .ds-filepick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
 .ds-root .ds-filebtn { cursor: pointer; }
-.ds-root .ds-file:focus-visible + .ds-filebtn, .ds-root #ds-file:focus-visible + .ds-filebtn { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.ds-root .ds-file:focus-visible + .ds-filebtn, .ds-root #ds-file:focus-visible + .ds-filebtn { box-shadow: none; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; }
 .ds-root .ds-filename { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .ds-root .ds-sample-row { margin: 12px 0 8px; }
 .ds-root .ds-sample { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-size: 15px; font-weight: 600; text-decoration: underline; }
-.ds-root .ds-sample:focus-visible { box-shadow: none; border-radius: 4px; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.ds-root .ds-sample:focus-visible { box-shadow: none; border-radius: 4px; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; }
 .ds-root .ds-result { min-width: 0; margin-bottom: 14px; }
 .ds-root .ds-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
 .ds-root .ds-fact { min-width: 0; padding: 10px; border: 1px solid var(--card-line); border-radius: 10px; background: color-mix(in srgb, var(--link) 7%, var(--card)); }
@@ -147,12 +118,6 @@ html.ds-lock { overflow: hidden; }
 /* phone: the table becomes a stacked list, one block per distributor */
 @media (max-width: 640px) {
   .ds-root .ds-card { padding: 18px 16px; }
-  .ds-root .ds-main-card { padding: 0; }
-  .ds-root .ds-head { padding: 18px 16px; }
-  .ds-root .ds-main { padding: 16px 16px 18px; }
-  .ds-root .ds-tools { width: 100%; }
-  .ds-root .ds-actions { flex: 0 0 100%; flex-direction: column; gap: 8px; }
-  .ds-root .ds-act { width: 100%; min-height: 44px; }
   .ds-root .ds-dlg-back { align-items: flex-end; padding: 0; }
   .ds-root .ds-dlg { width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 16px 16px 0 0; border-bottom: 0; }
   .ds-root .ds-dlg-head { padding: 12px 8px 12px 16px; }
@@ -161,7 +126,6 @@ html.ds-lock { overflow: hidden; }
   .ds-root .ds-dlg-actions .no-btn { flex: 1 1 100%; }
   .ds-root .ds-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ds-root .ds-filebtn { flex: 1 1 100%; }
-  .ds-root .ds-chip { padding: 0 6px; font-size: 13px; }
   .ds-root .ds-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .ds-root .ds-table, .ds-root .ds-table tbody, .ds-root .ds-table tr, .ds-root .ds-table td { display: block; }
   .ds-root .ds-table tr { padding: 12px 0; border-top: 1px solid var(--card-line); }
@@ -180,3 +144,5 @@ html.ds-lock { overflow: hidden; }
   .ds-root .ds-table .ds-c-mobile { order: 6; } .ds-root .ds-table .ds-c-when { order: 7; }
   .ds-root .ds-table .ds-c-sponsor, .ds-root .ds-table .ds-c-diamond { min-width: 0; }
 }
+
+html[data-theme="dark"] .ds-root .ds-table thead th { background: #121B17; color: #A9B8B0; }

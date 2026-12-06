@@ -20,9 +20,11 @@
   /* The six prospect stages, in funnel order: a row reports the furthest it reached (Coach Ed, 2026-11-21). */
   var PR_STAGES = [["landing_page", "Landing Page"], ["start_watching", "Start Watching"], ["done_watching", "Done Watching"],
     ["checked_out", "Checked Out"], ["purchased", "Purchased"], ["activated", "Activated"]];
+  /* The filter pills: the watching stages stay in the Stage column and under All, but are not filters (Coach Ed, 2026-12-06). */
+  var PR_FILTERS = PR_STAGES.filter(function (st) { return st[0] !== "start_watching" && st[0] !== "done_watching"; });
   /* the funnel line: Upgrade Sale, else the Membership Pack page (PARTNER-UI-UPDATE-1-FIX-1) */
   var PR_SOURCES = { pack_page: "Membership Pack page", upgrade_sale: "Upgrade Sale" };
-  var PR_TONE = { landing_page: "neutral", start_watching: "info", done_watching: "info", checked_out: "warn", purchased: "info", activated: "ok" };
+  var PR_TONE = { landing_page: "neutral", start_watching: "neutral", done_watching: "neutral", checked_out: "ok", purchased: "ok", activated: "ok" };
   var NO_NAME = "No name";
   var LOOK_MAX = 25; /* conversations opened to find a prospect's thread */
   var ICONS = {
@@ -277,7 +279,7 @@
       if (!S.site) { unavailable(); return; }
       S.siteName = (root().getAttribute("data-store-name") || "").trim(); /* the store's name, from the page: the shim's site has none */
       var r2 = clear(root()); r2.removeAttribute("aria-busy");
-      add(r2, prospectsCard()); searchToHead(); prRead();
+      add(r2, prospectsCard()); prRead();
     });
   }
   function hide() { token++; closeDrawer(false); if (S && S.pr && S.pr.timer) clearTimeout(S.pr.timer); S = null; say(""); var r = root(); if (r) { r.removeAttribute("aria-busy"); clear(r); } }
@@ -295,30 +297,25 @@
 
   /* ---------- the prospects card ---------- */
 
+  /* HEADER-FILTER-UNIFORM (Coach Ed, 2026-12-06): the filter row is My Team's (pack-store-contacts.css .ct-bar): the search on the left, then the segmented pills (.ct-seg, with the stage counts).
+     The title and the one-line description are the card head of the Partnership frame; the search no longer moves into it. */
   function prospectsCard() {
-    var c = h("section", "jr-card jr-pr-card"), t = h("h2", "jr-pr-title jr-sr", "Store Prospect List"), tb = h("div", "jr-pr-tools"), bar = h("div", "jr-pr-toolbar"), main = h("div", "jr-pr-main");
+    var c = h("section", "jr-card jr-pr-card"), t = h("h2", "jr-pr-title jr-sr", "Store Prospect List"), main = h("div", "jr-pr-main");
     c.setAttribute("aria-labelledby", "jr-h-prospects"); t.setAttribute("id", "jr-h-prospects");
-    var lab = D.el("label", { "for": "jr-pr-q", "class": "jr-sr" }, "Search by name, order number, mobile or email");
-    var inp = D.el("input", { id: "jr-pr-q", type: "search", "class": "jr-pr-q", placeholder: "Search prospects…", autocomplete: "off", maxlength: "120" });
+    var search = h("label", "ct-qpill ct-search"), lab = D.el("span", { "class": "jr-sr" }, "Search by name, order number, mobile or email");
+    var inp = D.el("input", { id: "jr-pr-q", type: "search", "class": "ct-qinput", placeholder: "Search prospects\u2026", autocomplete: "off", maxlength: "120" });
     inp.addEventListener("input", function () {
       var pr = S && S.pr; if (!pr) return;
       if (pr.timer) clearTimeout(pr.timer);
       pr.timer = setTimeout(function () { pr.timer = null; var v = inp.value.trim(); if (v !== pr.q) { pr.q = v; pr.page = 1; prRead(); } }, 300);
     });
-    /* The same field as the top-right quick search (dash.css .qs-field): a magnifier inside the box. */
-    var mag = icon("search"); add(tb, lab, mag, inp); add(bar, tb);
-    var chips = h("div", "jr-pr-chips"); chips.setAttribute("id", "jr-pr-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter prospects by stage");
+    add(search, icon("search"), lab, inp);
+    var chips = h("div", "ct-seg ct-seg-scroll"); chips.setAttribute("id", "jr-pr-chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Filter prospects by stage");
+    var bar = h("div", "ct-bar ct-bar-fixed"); add(bar, search, chips);
     var body = h("div", "jr-pr-body"); body.setAttribute("id", "jr-pr-body");
-    add(main, t, bar, chips, body); add(c, main);
+    add(main, t, bar, body); add(c, main);
     prChips(); prBody();
     return c;
-  }
-  /* In the Partnership tab the search sits in the green card head, right side (PARTNER-UI-UPDATE-1-FIX-2, G2); on its own page it stays above the filter. */
-  function searchToHead() {
-    var r = root(), card = r && r.closest ? r.closest(".phq-card") : null, head = card && card.querySelector(".fn-head"), tools = r && r.querySelector(".jr-pr-tools");
-    if (!head || !tools) return;
-    var bar = tools.parentNode; tools.classList.add("jr-in-head"); head.appendChild(tools);
-    if (bar && bar.className === "jr-pr-toolbar" && !bar.firstChild) bar.remove();
   }
   function prRead() {
     var mine = token, pr = S.pr, req = ++pr.req;
@@ -332,16 +329,17 @@
       prChips(); prBody(); say("Prospects updated");
     });
   }
-  /* One segmented bar: All and the eight stages. The count of each is in its label for a screen reader and on hover; the bar itself stays plain. */
+  /* One segmented bar, My Team's pills: All and the six stages, each with its count from stage_counts (a pill shows no number until the list has loaded). */
   function prChips() {
     var box = byId("jr-pr-chips"); if (!box || !S) return;
     var pr = S.pr, counts = pr.data && pr.data.stage_counts || {};
     clear(box);
-    [["", "All"]].concat(PR_STAGES).forEach(function (st) {
+    [["", "All"]].concat(PR_FILTERS).forEach(function (st) {
       var n = counts[st[0] === "" ? "all" : st[0]], on = pr.stage === st[0];
-      var b = h("button", "jr-pr-chip" + (on ? " is-on" : ""), st[1]);
+      var b = h("button", "ct-seg-b" + (on ? " is-on" : ""));
       b.setAttribute("type", "button"); b.setAttribute("aria-pressed", String(on));
-      if (typeof n === "number") { var lbl = st[1] + ", " + count(n) + (n === 1 ? " person" : " people"); b.setAttribute("aria-label", lbl); b.setAttribute("title", lbl); }
+      add(b, h("span", "ct-chip-name", st[1]));
+      if (typeof n === "number") { add(b, h("span", "ct-chip-n tnum", count(n))); var lbl = st[1] + ", " + count(n) + (n === 1 ? " person" : " people"); b.setAttribute("aria-label", lbl); b.setAttribute("title", lbl); }
       b.addEventListener("click", function () { if (pr.stage === st[0]) return; pr.stage = st[0]; pr.page = 1; prChips(); prRead(); });
       add(box, b);
     });

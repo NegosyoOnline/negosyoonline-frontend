@@ -72,7 +72,8 @@
 .phq .chipseg .chip:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 1px; }
 .phq .tbl-wrap { overflow-x: auto; max-width: 100%; }
 .phq table.tbl { width: 100%; border-collapse: collapse; min-width: 640px; }
-.phq .tbl th { text-align: left; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); padding: 9px 10px; border-bottom: 1px solid var(--line); }
+.phq .tbl th { text-align: left; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: #F4F8F5; color: #5B6B63; padding: 9px 10px; border-bottom: 1px solid var(--line); } /* the neutral grey table head, pinned (Coach Ed, 2026-12-06) */
+html[data-theme="dark"] .phq .tbl th { background: #121B17; color: #A9B8B0; }
 .phq .tbl td { padding: 11px 10px; border-bottom: 1px solid var(--tint); font-size: 14px; vertical-align: middle; }
 .phq .tbl tr:last-child td { border-bottom: 0; }
 .phq .tbl [hidden] { display: none; }
@@ -88,7 +89,7 @@
 .phq .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
 .phq .b-lead { background: var(--ice); color: var(--mut); border: 1px solid var(--line); }
 .phq .b-landing { background: var(--tint); color: var(--g); border: 1px solid var(--g); }
-.phq .b-watching { background: #E8F0FF; color: #2A4BB8; border: 1px solid #B8CBF5; }
+.phq .b-watching { background: var(--ice); color: var(--mut); border: 1px solid var(--line); } /* In progress: neutral like Not started; only Completed keeps the one green status colour */
 .phq .b-done { background: #2A4BB8; color: #fff; border: 1px solid #2A4BB8; }
 .phq .b-cart { background: rgba(13,148,136,.12); color: #0B766C; border: 1px solid rgba(13,148,136,.42); }
 .phq .b-checkout { background: #F1ECFD; color: #5B21B6; border: 1px solid rgba(109,40,217,.35); }
@@ -157,7 +158,7 @@ html[data-theme="dark"] .phq .sec-count { background: #22302A; color: var(--sant
 html[data-theme="dark"] .phq .acad-ring::before { background: #17201B; }
 html[data-theme="dark"] .phq .acad-cta, html[data-theme="dark"] .phq .phq-btn { background: var(--sante-green,#2e7d4f); }
 html[data-theme="dark"] .phq .wbar-n, html[data-theme="dark"] .phq .who-n { color: #E6EDE9; }
-html[data-theme="dark"] .phq .b-watching { background: #1B2A55; color: #B8CBF5; border-color: #3C5399; }
+html[data-theme="dark"] .phq .b-watching { background: #121B17; color: #A9B8B0; border-color: #2C3A33; }
 html[data-theme="dark"] .phq .b-cart { color: #6FD9CC; }
 html[data-theme="dark"] .phq .b-checkout { background: #2A2250; color: #CBB8F5; border-color: #55409A; }
 html[data-theme="dark"] .phq .b-setup { background: #3A2A14; color: #F2C894; border-color: #8A5B22; }
@@ -207,6 +208,7 @@ html[data-theme="dark"] .phq .b-landing { color: var(--sante-green-ink,#cfe9d8);
 }
 html[data-theme="dark"] .phq .sms-app {
   --card: #17201B; --card-line: #2C3A33; --text: #E6EDE9; --text-2: #A9B8B0; --meta: #A9B8B0; --link: var(--sante-green); --link-hover: var(--sante-green-ink); --focus: var(--pk-focus, #8BE0B8);
+  --tbl-head-bg: #121B17; --tbl-head-ink: #A9B8B0;
   --ghost-text: #E6EDE9; --ghost-line: #4B5E54; --ghost-bg: transparent; --ghost-hover: #22302A; --switch-bg: #17201B; --switch-line: #3A4A41; --switch-text: #A9B8B0; --switch-text-hover: #E6EDE9;
   --tile: var(--sante-highlight-bg); --tile-ink: var(--sante-highlight-ink); --banner: #121B17; --banner-line: #2C3A33; --banner-text: var(--sante-green-ink,#cfe9d8); --skeleton: #22302A; --cat: var(--sante-green-on-dark,#7fd6a0);
   --chip-ok-bg: #12301E; --chip-ok: var(--sante-green-on-dark,#8fe0ae); --chip-info-bg: #22302A; --chip-info: var(--sante-green-ink,#cfe9d8); --chip-neutral-bg: #22302A; --chip-neutral: var(--sante-green-ink,#cfe9d8);

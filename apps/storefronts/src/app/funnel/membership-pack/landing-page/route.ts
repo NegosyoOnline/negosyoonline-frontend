@@ -1,38 +1,21 @@
-/* The Membership Pack landing page. A site that is not a served Santé site, or whose pack is switched off, gets the
-   neutral 404. Never cached. Indexable (the one funnel page that is). */
-import { storefrontEnv } from "../../../../lib/env.ts";
-import { htmlResponse } from "../../../../lib/html.ts";
-import { afterResponse, metaPage } from "../../../../lib/meta.ts";
-import { servedHost } from "../../../../lib/seo.ts";
-import { requestHost } from "../../../../lib/site.ts";
-import { siteAndPack } from "../../../../lib/site-pack.ts";
+/* The former landing page address, /funnel/membership-pack/landing-page/, kept as a safety net (ClickUp z8uq9m92fv,
+   REFERRAL-LINKS-COMPACT): the page now lives at /funnel/membership-pack/. 302 with the query string kept (so a
+   ?ref= referral link still works), 307 for a method that is not GET or HEAD so a POST keeps its method. A site that
+   is not a served Santé site gets the neutral 404. Never cached, never indexed. */
+import { siteFor } from "../../../../lib/site.ts";
 import { neutralNotFound } from "../../../../views/neutral.ts";
-import { landingDocument, landingSeo } from "../../../../views/sante/pack-landing.ts";
-import { packContext } from "../../../../views/sante/pack-page.ts";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request): Promise<Response> {
-  const served = await siteAndPack(request); // the site and the pack are asked together
-  if (!served) return neutralNotFound();
-  const { site, pack } = served;
-  /* The Meta Pixel: the notice, or after Accept the data block, with the server events sent after the response. */
-  const meta = metaPage({
-    request, site, host: requestHost(request), env: storefrontEnv(), events: ["PageView", "ViewContent"], pack,
+async function toLanding(request: Request): Promise<Response> {
+  const site = await siteFor(request);
+  if (!site) return neutralNotFound();
+  const status = request.method === "GET" || request.method === "HEAD" ? 302 : 307;
+  return new Response(null, {
+    status,
+    headers: { Location: `/funnel/membership-pack/${new URL(request.url).search}`, "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
   });
-  if (meta.send) await afterResponse(meta.send);
-  /* Indexable (ClickUp z8uq9mh8n9, ruling 1100430000599937); the canonical drops the query string (utm, fbclid). */
-  const host = servedHost(request);
-  const context = packContext(site, pack);
-  const index = host !== "";
-  const seo = index ? landingSeo(context, host, pack) : undefined;
-  return meta.finish(htmlResponse(landingDocument({ ...context, seo, tracking: meta.markup }), 200, { index }));
 }
 
-export {
-  neutralNotFound as POST,
-  neutralNotFound as PUT,
-  neutralNotFound as PATCH,
-  neutralNotFound as DELETE,
-  neutralNotFound as OPTIONS,
-};
+export { toLanding as GET, toLanding as POST, toLanding as PUT, toLanding as PATCH, toLanding as DELETE, toLanding as HEAD };
+export { neutralNotFound as OPTIONS };

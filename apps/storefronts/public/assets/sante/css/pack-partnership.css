@@ -266,20 +266,20 @@ html[data-theme="dark"] .phq .sms-app {
 .phq .phq-lesson-body .tr-hero { margin-bottom: 18px; }
 .phq .phq-lesson-body .tr-plist { top: 72px; }
 
-/* Referral Links (ClickUp z8uq9mq94d): one row per shareable page: name and purpose, the personal link, then Copy, Share and Open. On a phone the buttons are three equal columns under the link. */
+/* Referral Links (ClickUp z8uq9mq94d): one compact row per shareable page (ClickUp z8uq9m92fv): name and a one-line description, the personal link on one line (ellipsis), then two icon-only buttons, Copy and Open. On a phone the description takes the first line, the link and the buttons the second. */
 .phq .rl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.phq .rl-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) auto; gap: 8px 18px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--tint); }
+.phq .rl-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 8px 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--tint); }
 .phq .rl-row:last-child { border-bottom: 0; padding-bottom: 4px; }
 .phq .rl-name { font-weight: 800; font-size: 16px; color: var(--g); }
-.phq .rl-purpose, .phq .rl-hint { margin: 2px 0 0; font-size: 14px; color: var(--mut); overflow-wrap: anywhere; }
-.phq .rl-hint { font-size: 13px; }
-.phq .rl-link { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; background: var(--ice); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; word-break: break-all; }
+.phq .rl-info { min-width: 0; }
+.phq .rl-desc { margin: 2px 0 0; font-size: 14px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phq .rl-link { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; background: var(--ice); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phq .rl-none { font-family: inherit; font-size: 14px; color: var(--mut); grid-column: 2 / -1; }
-.phq .rl-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.phq .rl-actions .phq-btn { gap: 6px; }
+.phq .rl-actions { display: flex; gap: 8px; }
+.phq .rl-actions .phq-btn.rl-icon { width: 40px; min-height: 40px; padding: 0; }
 .phq .phq-btn-ghost { background: transparent; color: var(--g2); border: 1px solid var(--g2); }
 .phq .phq-btn-ghost:hover { background: var(--tint); color: var(--g); }
-@media (max-width: 900px) { .phq .rl-row { grid-template-columns: minmax(0, 1fr); } .phq .rl-none { grid-column: auto; } .phq .rl-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .phq .rl-actions .phq-btn { width: 100%; padding: 0 8px; min-height: 44px; } }
+@media (max-width: 900px) { .phq .rl-row { grid-template-columns: minmax(0, 1fr) auto; } .phq .rl-info { grid-column: 1 / -1; } .phq .rl-none { grid-column: 1 / -1; } .phq .rl-actions .phq-btn.rl-icon { width: 44px; min-height: 44px; } }
 html[data-theme="dark"] .phq .rl-name { color: #E6EDE9; }
 html[data-theme="dark"] .phq .rl-link { background: #121B17; border-color: #2C3A33; color: #E6EDE9; }
 html[data-theme="dark"] .phq .phq-btn-ghost { color: var(--sante-green-on-dark,#7FD6A0); border-color: var(--sante-green-on-dark,#5BBE82); background: transparent; }

@@ -111,7 +111,7 @@ test("after Accept: the data block with ids and data, the script, and one server
     calls.push({ url, init });
     return Promise.resolve(Response.json({ status: "queued" }));
   };
-  const request = req(`${ACCEPT}; _fbp=${FBP}; _fbc=${FBC}`, "https://www.santetest.com/funnel/membership-pack/landing-page/?fbclid=zzz&x=1", {
+  const request = req(`${ACCEPT}; _fbp=${FBP}; _fbc=${FBC}`, "https://www.santetest.com/funnel/membership-pack/?fbclid=zzz&x=1", {
     "user-agent": "Mozilla/5.0 test", "x-vercel-forwarded-for": "203.0.113.9", cookie: `${ACCEPT}; _fbp=${FBP}; _fbc=${FBC}`,
   });
   const m = metaPage({ ...args(request, { events: ["PageView", "ViewContent"], pack: PACK, fetchImpl }) });
@@ -139,7 +139,7 @@ test("after Accept: the data block with ids and data, the script, and one server
   assert.deepEqual(sent, {
     host: "demo.negosyotest.com",
     events: block.events.map((e: { name: string; id: string }) => ({ name: e.name, id: e.id })),
-    url: "https://www.santetest.com/funnel/membership-pack/landing-page/",
+    url: "https://www.santetest.com/funnel/membership-pack/",
     fbp: FBP, fbc: FBC, ip: "", user_agent: "Mozilla/5.0 test", consent: true,
   });
 });
@@ -487,11 +487,11 @@ test("the policy: the four Pixel pages widen script, img and connect by name; ev
     "/funnel/membership-pack/onboarding/verify/", "/funnel/membership-pack/onboarding/verify"]) {
     assert.deepEqual(policyFor(path), [wide(pixel)], path);
   }
-  for (const path of ["/funnel/membership-pack/landing-page/", "/funnel/membership-pack/landing-page"]) {
+  for (const path of ["/funnel/membership-pack/", "/funnel/membership-pack"]) {
     assert.deepEqual(policyFor(path), [wide([...pixel, "frame-src https://player.mediadelivery.net"])], path);
   }
   for (const path of [
-    "/funnel/membership-pack/access/abc123", "/funnel/membership-pack/onboarding/", "/funnel/membership-pack/completed",
+    "/funnel/membership-pack/access/abc123", "/funnel/membership-pack/landing-page/", "/funnel/membership-pack/landing-page", "/funnel/membership-pack/visit/", "/funnel/membership-pack/onboarding/", "/funnel/membership-pack/completed",
     "/funnel/membership-pack/onboarding/address/", "/funnel/membership-pack/onboarding/details/",
     "/funnel/membership-pack/onboarding/completed/", "/funnel/membership-pack/access/abc/", "/funnel/membership-pack/onboarding/verify/x",
     "/funnel/membership-pack/checkout/check", "/funnel/membership-pack/checkout/qr/5", "/dashboard/",

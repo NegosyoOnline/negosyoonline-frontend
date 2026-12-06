@@ -8,7 +8,7 @@ import { neutralNotFound } from "../../../views/neutral.ts";
 export const dynamic = "force-dynamic";
 
 const TAILS: Record<string, string> = {
-  "": "landing-page/",
+  "": "",
   "checkout/": "checkout/",
   "checkout/return/": "checkout/return/",
   "checkout/status/": "checkout/status/",

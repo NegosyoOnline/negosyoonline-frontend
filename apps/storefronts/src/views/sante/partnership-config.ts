@@ -39,8 +39,8 @@ export function referralLink(host: string, username: string): string {
 /** The pages on the Referral Links page (ClickUp z8uq9mq94d, Coach Ed: "Referral Links"). Both carry the visitor's `?ref=<username>` (js/pack-visit.js and js/upgrade-sale.js send it with the visit begin),
     so a link is the member's referral link with the page's own path. Sources: src/lib/seo.ts (LANDING_PATH), src/views/sante/upgrade-sale.ts (UPGRADE_SALE_PATH; its FAQ gives the audience). */
 export const REFERRAL_PAGES = [
-  { key: "membership-pack", name: "Membership Pack", path: "/funnel/membership-pack/landing-page/", purpose: "Introduces Santé and the Membership Pack. Share it with anyone who wants to become a Santé member.", hint: "Everyone who joins through this link becomes part of your team." },
-  { key: "upgrade-sale", name: "Upgrade Sale", path: "/funnel/upgrade-sale/", purpose: "The Santé Business Upgrade Sale, for TWC affiliates who are not yet Santé Members. It runs for a limited time.", hint: "" },
+  { key: "membership-pack", name: "Membership Pack", path: "/funnel/membership-pack/", description: "For anyone new to Santé. Whoever joins becomes part of your team." },
+  { key: "upgrade-sale", name: "Upgrade Sale", path: "/funnel/upgrade-sale/", description: "For TWC affiliates not yet Santé Members. Limited time only." },
 ] as const;
 
 /** A page's personal link: the member's referral link (same host, same `?ref=<username>`) with that page's path. "" when the member has no referral link yet. */

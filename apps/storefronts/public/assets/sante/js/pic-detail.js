@@ -39,6 +39,8 @@ var u=new URL(fr.src);u.searchParams.set("muted","false");u.searchParams.set("au
 fr.src=u.toString();
 }
 },
+/* added here (not in the funnel): pause() for when the Overview panel is hidden; never resumed automatically */
+pause:function(){send("pause");},
 destroy:function(){window.removeEventListener("message",onMsg);}
 };
 };
@@ -72,11 +74,12 @@ destroy:function(){window.removeEventListener("message",onMsg);}
   }
   if (!page) { bindCopy(document); return; }
   var players = [];
+  var autoPlayers = [];
   var ui = null, token = 0, curPath = window.location.pathname, cspHandler = null;
 
   function bind() {
   players.forEach(function (b) { b.destroy(); });
-  players = [];
+  players = []; autoPlayers = [];
 
   /* Tabs */
   var tabs = Array.prototype.slice.call(page.querySelectorAll("[role='tab']"));
@@ -96,6 +99,8 @@ destroy:function(){window.removeEventListener("message",onMsg);}
       panels[k].hidden = k !== id;
       if (k !== id) panels[k].querySelectorAll("[data-pic-vframe]:not([data-pic-auto])").forEach(unmount);
     });
+    /* a hidden panel's autoplaying video is paused (player.js "pause"; the iframe stays, and nothing resumes it when the panel is shown again) */
+    autoPlayers.forEach(function (a) { var pn = a.frame.closest("[data-pic-panel]"); if (pn && pn.hidden) a.bn.pause(); });
     return id;
   }
   function urlFor(id) {
@@ -146,7 +151,7 @@ destroy:function(){window.removeEventListener("message",onMsg);}
       var eu = new URL(embed);
       [["autoplay", "true"], ["loop", "false"], ["muted", "false"], ["preload", "true"], ["responsive", "true"], ["playsinline", "true"], ["disableIosPlayer", "true"]].forEach(function (kv) { eu.searchParams.set(kv[0], kv[1]); });
       f.src = eu.toString();
-    } catch (e) { f.src = embed; }
+    } catch { f.src = embed; }
     f.title = frame.getAttribute("data-title") || "Video";
     f.setAttribute("allow", "accelerometer;gyroscope;autoplay;encrypted-media;picture-in-picture;fullscreen;");
     f.setAttribute("allowfullscreen", "true");
@@ -195,6 +200,7 @@ destroy:function(){window.removeEventListener("message",onMsg);}
     var bn = btn && fr ? bunny(fr) : null;
     if (!bn) return;
     players.push(bn);
+    autoPlayers.push({ frame: frame, bn: bn });
     btn.addEventListener("click", function () { bn.restart(); btn.hidden = true; btn.remove(); });
   });
   page.querySelectorAll("[data-pic-vframe]").forEach(function (frame) {

@@ -539,6 +539,9 @@ test("videos: the Overview video is the funnel's autoplaying frame; the other Bu
   const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
   assert.match(js, /Copied verbatim from public\/assets\/sante\/js\/pack-landing\.js/);
   assert.match(js, /setLoop",false\);send\("setCurrentTime",0\);send\("unmute"\)/);
+  assert.match(js, /pause:function\(\)\{send\("pause"\);\}/); // the helper can pause
+  assert.match(js, /autoPlayers\.forEach\(function \(a\) \{ var pn = a\.frame\.closest\("\[data-pic-panel\]"\); if \(pn && pn\.hidden\) a\.bn\.pause\(\); \}\)/); // show() (tabs and popstate) pauses the hidden panel's video
+  assert.doesNotMatch(js, /a\.bn\.(restart|play)\(/); // never resumed automatically
   const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
   assert.match(css, /\.pic-page \.pic-video-frame \{[^}]*border-radius: 20px; background: #0b3d1c;[^}]*0 0 0 5px #fff/);
   assert.match(css, /\.pic-page \.pp-reel-icon \{[^}]*width: 5rem; height: 5rem;[^}]*background: #499e3c/);

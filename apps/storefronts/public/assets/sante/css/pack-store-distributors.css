@@ -146,3 +146,9 @@ html.ds-lock { overflow: hidden; }
 }
 
 html[data-theme="dark"] .ds-root .ds-table thead th { background: #121B17; color: #A9B8B0; }
+
+/* MOBILE-INPUTS (ClickUp z8uq9mqb9a): the house +63 mobile box of Add shipping details (pack-store-orders.css .po-phone), around the Mobile number input. */
+.ds-root .po-phone { display: flex; align-items: stretch; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); overflow: hidden; }
+.ds-root .po-phone-prefix { display: flex; align-items: center; padding: 0 12px; color: var(--text-2); font-size: 16px; border-right: 1px solid var(--bl-select-line); }
+.ds-root .po-phone .ds-input { border: 0; border-radius: 0; min-width: 0; flex: 1; width: auto; }
+.ds-root .po-phone .ds-input[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--err-line); }

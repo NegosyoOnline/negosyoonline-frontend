@@ -1,13 +1,13 @@
-/* The distributor SMS Marketing pages (ClickUp z8uq9mn1rd): the gating of every /dashboard/sms/* and /dashboard/contacts/* page, the proxy's allow-list
+/* The distributor SMS Marketing pages (ClickUp z8uq9mn1rd): the gating of every /dashboard/sms/* page, the proxy's allow-list
    and passthrough (Django faked), and the ported page helpers (the scripts run in a bare vm context). */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
-import { contactsPage, smsApi, smsMoved, smsPage } from "../src/lib/sms-flow.ts";
+import { smsApi, smsMoved, smsPage } from "../src/lib/sms-flow.ts";
 import { PASS, planOf, queryOf } from "../src/lib/member-sms.ts";
 import { SITE } from "./site.ts";
 
@@ -58,22 +58,32 @@ test("a distributor with SMS Marketing gets every page, with the member chrome a
     assert.ok(page.indexOf("sms-inbox.js") < page.indexOf("sms-boot.js"));
     assert.doesNotMatch(page, /<script>[^<]/); // no inline script
   }
-  const f = fake({ "member/me": [DIST], "member/pack": [NOPACK] });
-  const page = await (await contactsPage(dashOf(f, "http://www.santetest.com/dashboard/contacts/"))).text();
-  assert.match(page, /id="view-contacts"[^>]*data-sample="\/assets\/sante\/data\/contacts-sample\.csv\?v=[0-9a-f]{8}"/);
 });
 
 test("a member without sms_marketing goes to Home from every page, and nothing else is read", async () => {
-  for (const kind of ["sms", "bulk", "schedule", "contacts"]) {
+  for (const kind of ["sms", "bulk", "schedule"]) {
     const f = fake({ "member/me": [PLAIN] });
     const d = dashOf(f, "http://www.santetest.com/dashboard/x/");
-    const res = kind === "contacts" ? await contactsPage(d) : await smsPage(d);
+    const res = await smsPage(d);
     assert.equal(res.status, 303);
     assert.equal(res.headers.get("location"), "/dashboard/");
     assert.deepEqual(f.calls.map((c) => c.path), ["member/me"]);
   }
   const old = fake({ "member/me": [member({})] }); // an older API answer: no capabilities at all
   assert.equal((await smsPage(dashOf(old, "http://www.santetest.com/dashboard/partnership/sms/"))).headers.get("location"), "/dashboard/");
+});
+
+test("the member Contacts page /dashboard/contacts/ is gone: no route file, no handler, no page constants (CONTACTS-REMOVE, z8uq9mqbb9)", async () => {
+  const root = path.join(import.meta.dirname, "..");
+  assert.equal(existsSync(path.join(root, "src", "app", "dashboard", "contacts")), false); // no route: the path answers 404 like any unknown dashboard path
+  const flow = await import("../src/lib/sms-flow.ts");
+  assert.equal("contactsPage" in flow, false);
+  const views = await import("../src/views/sante/sms.ts");
+  for (const gone of ["CONTACTS_PATH", "CONTACTS_SCRIPTS", "contactsContent"]) assert.equal(gone in views, false, gone);
+  assert.doesNotMatch(readFileSync(path.join(root, "public", "assets", "sante", "js", "sms-boot.js"), "utf8"), /view-contacts/);
+  // what New SMS and Bulk SMS use stays: the Add contact dialog and the contacts/groups proxy routes
+  assert.match(readFileSync(path.join(root, "public", "assets", "sante", "js", "sms-contacts.js"), "utf8"), /window\.NOContacts = \{[^}]*addDialog/);
+  assert.equal(planOf("GET", ["contacts", "groups"], {}, {})?.path, "groups");
 });
 
 test("signed out goes to the store home; a rejected order goes to My Purchases", async () => {

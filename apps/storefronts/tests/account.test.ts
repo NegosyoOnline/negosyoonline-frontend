@@ -399,7 +399,7 @@ test("contact modals: Mobile Change, Email Change/Verify and Alt email Add/Chang
   assert.doesNotMatch(html, /Remove|alt-email\/remove|Step \d of 3/); // no alt-email Remove, no step pages
   assert.doesNotMatch(html, /<script>|onclick=/);
   assert.match(html, /data-ac-value/);
-  assert.match(html, /placeholder="09XXXXXXXXX"/);
+  assert.match(html, /placeholder="9XX XXX XXXX"/);
   const none = accountContent(parseAccount({ ...FULL, email_masked: "" })!, {}).value;
   assert.match(none, /<h1 id="ac-c-email-new-t">Add email address<\/h1>/);
 });

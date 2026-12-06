@@ -675,14 +675,15 @@ test("grouped detail: two native radio groups above the order button, one bullet
   assert.match(mid, /Order on Santé Official Website/);
 });
 
-test("vertical menu: the Partnership layout (menu card left, dark-green-headed content card right), same tabs and labels, active item marked, phone rule present", async () => {
+test("vertical menu: the Partnership layout (menu card left, no card or header around the right-column content), same tabs and labels, active item marked, phone rule present", async () => {
   const f = fake({ ...base(), [P]: [ok(PRODUCT())] });
   const body = await (await picDetailPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/?tab=benefits"), "sample-canister")).text();
   assert.match(body, /<div class="pic-vm">\s*<nav class="pic-vmenu" role="tablist" aria-orientation="vertical"/);
   assert.doesNotMatch(body, /pic-tabbar|class="pic-tabs"|class="pic-tab"/);
   assert.match(body, /class="pic-vtab active" role="tab" id="pic-tab-benefits"/);
   assert.match(body, /class="pic-vtab" role="tab" id="pic-tab-overview"/);
-  assert.match(body, /id="pic-panel-benefits"[^>]*><div class="pic-vhead"><div class="pic-vtitle">Health &amp; Wellness Benefits<\/div>/);
+  assert.match(body, /<section class="pic-panel" role="tabpanel" id="pic-panel-benefits" aria-labelledby="pic-tab-benefits" data-pic-panel="benefits"><div class="pic-vcontent">/);
+  assert.doesNotMatch(body, /pic-vcard|pic-vhead|pic-vtitle/);
   assert.equal(tabIds(body)[0], "overview");
   const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
   assert.match(css, /\.pic-vtab\.active \{[^}]*border-left-color/);

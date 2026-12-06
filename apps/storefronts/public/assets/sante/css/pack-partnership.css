@@ -279,6 +279,8 @@ html[data-theme="dark"] .phq .sms-app {
 .phq .rl-actions .phq-btn.rl-icon { width: 40px; min-height: 40px; padding: 0; }
 .phq .phq-btn-ghost { background: transparent; color: var(--g2); border: 1px solid var(--g2); }
 .phq .phq-btn-ghost:hover { background: var(--tint); color: var(--g); }
+/* Above a phone every row shares the list's three columns (subgrid), so the link boxes line up. */
+@media (min-width: 901px) { .phq .rl-list { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; column-gap: 16px; } .phq .rl-row { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 16px; } }
 @media (max-width: 900px) { .phq .rl-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name actions" "desc desc" "link link"; align-items: center; } .phq .rl-info { display: contents; } .phq .rl-name { grid-area: name; min-width: 0; } .phq .rl-desc { grid-area: desc; margin: 0; } .phq .rl-link { grid-area: link; } .phq .rl-none { grid-area: link; } .phq .rl-actions { grid-area: actions; } .phq .rl-actions .phq-btn.rl-icon { width: 44px; min-height: 44px; } }
 html[data-theme="dark"] .phq .rl-name { color: #E6EDE9; }
 html[data-theme="dark"] .phq .rl-link { background: #121B17; border-color: #2C3A33; color: #E6EDE9; }

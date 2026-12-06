@@ -134,3 +134,46 @@ test("owner_username is read when the API sends it, and is empty when it is miss
   const f = fake(json(200, older));
   assert.equal((await fetchSite("a.test", env, f.fetchImpl, f.log))?.owner_username, "");
 });
+
+/* ---- fetchSiteLookup: "the API is unavailable" apart from "not a served site" ---------------------------------- */
+
+import { fetchSiteLookup } from "../src/lib/django.ts";
+
+test("lookup: 502, 503, 504, a network error and a timeout are unavailable; fetchSite still answers null", async () => {
+  for (const status of [502, 503, 504]) {
+    const f = fake(() => new Response(null, { status }));
+    assert.deepEqual(await fetchSiteLookup("a.negosyotest.com", env, f.fetchImpl, f.log), { unavailable: true }, String(status));
+    assert.deepEqual(f.logs, [`the API answered ${status}`]);
+    const g = fake(() => new Response(null, { status }));
+    assert.equal(await fetchSite("a.negosyotest.com", env, g.fetchImpl, g.log), null);
+  }
+  const down = fake(() => { throw new TypeError("fetch failed"); });
+  assert.deepEqual(await fetchSiteLookup("a.negosyotest.com", env, down.fetchImpl, down.log), { unavailable: true });
+  assert.deepEqual(down.logs, ["the API could not be reached"]);
+  const slow = fake(() => { throw new DOMException("timed out", "TimeoutError"); });
+  assert.deepEqual(await fetchSiteLookup("a.negosyotest.com", env, slow.fetchImpl, slow.log), { unavailable: true });
+  assert.deepEqual(slow.logs, ["the API did not answer in time"]);
+});
+
+test("lookup: 404, 500, other statuses, bad JSON, wrong shape, no host and no secret are null (not unavailable)", async () => {
+  const notServed = fake(json(404, { error: {} }));
+  assert.equal(await fetchSiteLookup("a.negosyotest.com", env, notServed.fetchImpl, notServed.log), null);
+  assert.deepEqual(notServed.logs, []);
+  for (const status of [401, 403, 429, 500, 204, 301]) {
+    const f = fake(() => new Response(null, { status }));
+    assert.equal(await fetchSiteLookup("a.negosyotest.com", env, f.fetchImpl, f.log), null, String(status));
+  }
+  const notJson = fake(() => new Response("<html>", { status: 200 }));
+  assert.equal(await fetchSiteLookup("a.negosyotest.com", env, notJson.fetchImpl, notJson.log), null);
+  const wrong = fake(json(200, { ...SITE, template: "basic" }));
+  assert.equal(await fetchSiteLookup("a.negosyotest.com", env, wrong.fetchImpl, wrong.log), null);
+  const noHost = fake(json(200, SITE));
+  assert.equal(await fetchSiteLookup("", env, noHost.fetchImpl, noHost.log), null);
+  assert.equal(await fetchSiteLookup("a.negosyotest.com", { ...env, secret: "" }, noHost.fetchImpl, noHost.log), null);
+  assert.equal(noHost.calls.length, 0);
+});
+
+test("lookup: a served site comes back as { site }", async () => {
+  const f = fake(json(200, SITE));
+  assert.deepEqual(await fetchSiteLookup("a.negosyotest.com", env, f.fetchImpl, f.log), { site: SITE });
+});

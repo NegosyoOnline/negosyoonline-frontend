@@ -603,11 +603,11 @@
     root.appendChild(pipe);
     root.appendChild(tools());
     if (S.filter) {
-      var cl = h("div", "ol-clear"), cb = h("button", "", "× Clear status filter — showing all " + c.all + " orders"); cb.setAttribute("type", "button");
+      var cl = h("div", "ol-clear"), cb = h("button", "", "× Clear status filter — show all " + c.all + " orders"); cb.setAttribute("type", "button");
       cb.addEventListener("click", function () { S.filter = null; resetPage(); render(); }); root.appendChild(add(cl, cb));
     }
     if (S.q) {
-      var cl2 = h("div", "ol-clear"), cb2 = h("button", "", "× Clear search — showing all " + c.all + " orders"); cb2.setAttribute("type", "button");
+      var cl2 = h("div", "ol-clear"), cb2 = h("button", "", "× Clear search — show all " + c.all + " orders"); cb2.setAttribute("type", "button");
       cb2.addEventListener("click", function () { S.q = ""; S.draft = ""; resetPage(); render(); }); root.appendChild(add(cl2, cb2));
     }
     if (S.listState === "loading") { root.appendChild(skel(3, 4)); return; }

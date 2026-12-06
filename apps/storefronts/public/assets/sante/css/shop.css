@@ -17,12 +17,15 @@ html[data-theme="dark"] .sh-eyebrow { color: var(--sante-green-on-dark, #7FDDA4)
 
 .sh-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 .sh-products, .sh-cart, .sh-recipient, .sh-payment, .sh-box { background: var(--sh-card); border: 1px solid var(--sh-line); border-radius: 16px; padding: 18px; min-width: 0; }
+.sh-cart { scroll-margin-top: 72px; }
+.sh-side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 @media (min-width: 900px) {
   .sh-layout { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
-  .sh-products { grid-column: 1; grid-row: 1 / span 3; }
-  .sh-cart { grid-column: 2; grid-row: 1; position: sticky; top: 84px; }
-  .sh-recipient { grid-column: 2; grid-row: 2; }
-  .sh-payment { grid-column: 2; grid-row: 3; }
+  .sh-products { grid-column: 1; }
+  /* one right column; the order summary stays in view while products are chosen (TWCinc commerce.css .ob-side: sticky, then the panel scrolls with the page) */
+  .sh-side { grid-column: 2; }
+  .sh-cart { position: sticky; top: 84px; z-index: 1; }
+  .sh-recipient, .sh-payment { position: relative; z-index: 2; }
 }
 
 .sh-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
@@ -124,3 +127,43 @@ a.sh-tr:hover { background: var(--sh-soft); }
 html[data-theme="dark"] .sh-linkbtn { color: var(--sante-green-on-dark, #7FDDA4); }
 .sh-tick { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 4px 0 0; }
 .sh-tick input { width: 18px; height: 18px; accent-color: var(--sante-green, #0AA14A); }
+
+/* phone and tablet: one compact row per product, and a sticky summary bar once the cart has items.
+   TWCinc's order builder (commerce.css, max-width 1024px) only stacks the cart under the products; the bar is ours, so the total is never a screenful away. */
+.sh-bar { display: none; }
+@media (max-width: 899.98px) {
+  .sh { padding-bottom: 72px; }
+  .sh-products { padding: 14px; }
+  .sh-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .sh-card { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; grid-template-areas: "img name qty" "img code qty" "img price qty"; column-gap: 12px; row-gap: 1px; align-items: center; padding: 10px; }
+  .sh-card .sh-img { grid-area: img; width: 56px; height: 56px; aspect-ratio: auto; align-self: center; }
+  .sh-noimg { font-size: 24px; }
+  .sh-card .sh-name { grid-area: name; margin: 0; font-size: 14px; }
+  .sh-card .sh-code { grid-area: code; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sh-card .sh-price { grid-area: price; font-size: 14px; white-space: nowrap; }
+  .sh-card .sh-qty { grid-area: qty; margin: 0; align-self: center; }
+  .sh-card .sh-qty { gap: 0; }
+  .sh-card .sh-step { width: 32px; height: 32px; font-size: 18px; }
+  .sh-card .sh-n { min-width: 24px; }
+  .sh-bar:not([hidden]) { display: flex; position: fixed; left: 0; right: 0; bottom: calc(var(--mbn-h, 0px) + env(safe-area-inset-bottom, 0px)); z-index: 60; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--sh-card); border-top: 1px solid var(--sh-line); box-shadow: 0 -4px 16px rgba(8, 24, 15, .12); }
+  .sh-bar-t { margin: 0; font-size: 15px; color: var(--sh-mut); }
+  .sh-bar-t strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+  html[data-theme="dark"] .sh-bar-t strong { color: #E6EFE9; }
+  .sh-bar-t strong { color: var(--ink, #14201B); }
+}
+
+/* the house dropdown (owner-dash.js D.combo) for Saved recipients: without these the native select showed and pushed the phone page wider than the screen. Same look as the dash combo (pack-store-orders.css). */
+.sh .ib-combo { position: relative; width: 100%; }
+.sh .ib-combo .ib-combo-native { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; appearance: none; -webkit-appearance: none; }
+.sh .ib-combo-box { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0 36px 0 12px; box-sizing: border-box; border: 1px solid #8A9791; border-radius: 8px; background: var(--sh-card); cursor: pointer; }
+html[data-theme="dark"] .sh .ib-combo-box { border-color: #5E7066; }
+.sh .ib-combo-input, .sh .ib-combo-input:focus, .sh .ib-combo-input:focus-visible { flex: 1; min-width: 0; padding: 0; border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important; color: inherit; font: inherit; font-size: 16px; cursor: pointer; }
+.sh .ib-combo-box:focus-within { outline: 2px solid var(--pk-focus, #03572d); outline-offset: 1px; }
+.sh .ib-combo-caret { position: absolute; top: 50%; right: 15px; width: 7px; height: 7px; border-right: 2px solid var(--sh-mut); border-bottom: 2px solid var(--sh-mut); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.sh .ib-combo.is-open .ib-combo-caret { transform: translateY(-30%) rotate(225deg); }
+.sh .ib-combo-panel { display: none; position: fixed; z-index: 90; box-sizing: border-box; padding: 6px; overflow-y: auto; border: 1px solid var(--sh-line); border-radius: 12px; background: var(--sh-card); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+.sh .ib-combo.is-open .ib-combo-panel { display: block; }
+.sh .ib-combo-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; font-size: 15px; cursor: pointer; }
+.sh .ib-combo-opt:hover, .sh .ib-combo-opt.is-active { background: var(--sante-green-tint, #E1F4E9); color: var(--sante-green-ink, #055728); }
+.sh .ib-combo-opt.is-selected { background: var(--sante-green-tint, #E1F4E9); color: var(--sante-green-ink, #055728); font-weight: 600; }
+html[data-theme="dark"] .sh .ib-combo-opt:hover, html[data-theme="dark"] .sh .ib-combo-opt.is-active, html[data-theme="dark"] .sh .ib-combo-opt.is-selected { background: rgb(127 221 164 / .16); color: var(--sante-green-on-dark, #7FDDA4); }

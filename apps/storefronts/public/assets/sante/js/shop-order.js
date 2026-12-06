@@ -76,6 +76,7 @@
       if (p) p.disabled = n >= MAXQ;
       card.classList.toggle("is-in", n > 0);
     }
+    updateBar();
     queueQuote();
   }
   function setText2(n, t) { if (n) n.textContent = t; }
@@ -128,7 +129,18 @@
     }
     return li;
   }
-  function draw() {
+  function draw() { drawCart(); updateBar(); }
+  /* the phone's sticky summary bar: the item count and the server's total, and a button down to the order and the recipient */
+  function updateBar() {
+    var bar = byId("sh-bar"); if (!bar) return;
+    var n = 0; Object.keys(qty).forEach(function (k) { n += qty[k]; });
+    bar.hidden = !n; if (!n) return;
+    setText("sh-bar-n", n + (n === 1 ? " item · " : " items · "));
+    setText("sh-bar-total", quote && quote.ok !== false && typeof quote.total_centavos === "number" ? peso(quote.total_centavos) : "Pricing\u2026");
+  }
+  var barGo = byId("sh-bar-go");
+  if (barGo) barGo.addEventListener("click", function () { var t = byId("sh-cart"); if (t && t.scrollIntoView) t.scrollIntoView({ behavior: "smooth", block: "start" }); });
+  function drawCart() {
     var ul = clear(byId("sh-lines")), rows = cartRows(quote, info);
     if (!rows.length) {
       ul.appendChild(el("li", "sh-empty", chosenLines().length ? "Pricing your order…" : "Your cart is empty. Add a product to start your order."));

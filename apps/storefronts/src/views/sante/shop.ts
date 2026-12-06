@@ -83,7 +83,8 @@ export function shopContent(i: ShopPageInput): Markup {
     <h2 id="sh-products-h">1. Choose products</h2>
     ${i.products.length ? html`<div class="sh-cards" id="sh-cards">${i.products.map(productCard)}</div>` : html`<p class="sh-note">No products are open for ordering right now. Please check again soon.</p>`}
   </section>
-  <aside class="sh-cart" aria-labelledby="sh-cart-h">
+  <div class="sh-side">
+  <aside class="sh-cart" id="sh-cart" aria-labelledby="sh-cart-h">
     <h2 id="sh-cart-h">Your order</h2>
     <ul class="sh-lines" id="sh-lines"><li class="sh-empty">${EMPTY_CART}</li></ul>
     <dl class="sh-totals" id="sh-totals">
@@ -94,7 +95,7 @@ export function shopContent(i: ShopPageInput): Markup {
     <p class="sh-hint" id="sh-ship-hint" hidden>Shipping is an estimate until you choose your delivery address.</p>
     <p class="err" id="sh-cart-err" role="alert" hidden></p>
   </aside>
-  <section class="sh-recipient" aria-labelledby="sh-rcp-h">
+  <section class="sh-recipient" id="sh-recipient" aria-labelledby="sh-rcp-h">
     <h2 id="sh-rcp-h">2. Who receives it</h2>
     ${savedRecipients(i.recipients)}
     <div class="sh-grid2">
@@ -116,6 +117,11 @@ export function shopContent(i: ShopPageInput): Markup {
     <p class="err" id="sh-form-err" role="alert" hidden></p>
     <button type="button" class="btn sh-place" id="sh-review" disabled>Review and pay</button>
   </section>
+  </div>
+  <div class="sh-bar" id="sh-bar" hidden>
+    <p class="sh-bar-t"><span class="sh-bar-n" id="sh-bar-n"></span><strong id="sh-bar-total"></strong></p>
+    <button type="button" class="btn sm" id="sh-bar-go">View order</button>
+  </div>
 </div>
 <div class="sh-modal" id="sh-confirm" role="dialog" aria-modal="true" aria-labelledby="sh-confirm-h" hidden>
   <div class="sh-modal-bg" data-sh-close></div>

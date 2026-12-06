@@ -14,6 +14,13 @@
   var STAGE_OF = { placed: "review", confirmed: "ship", shipped: "shipped", delivered: "shipped", returned: "returned", cancelled: "cancelled" };
   /* the shared courier list (the Package orders' Add shipment dialog uses the same one; backend apps/pack/constants.py COURIERS) */
   var COURIERS = [["lbc", "LBC"], ["jnt", "J&T Express"], ["flash", "Flash Express"], ["ninjavan", "Ninja Van"], ["2go", "2GO"], ["grab", "Grab"], ["lalamove", "Lalamove"], ["other", "Other"]];
+  /* the stored courier as the dialog needs it: a code of the list, or a stored label ("LBC", "J&T Express") mapped to its code, else Other with the text as the name */
+  function courierCode(v, otherName) {
+    var t = String(v || "").trim(); if (!t) return { code: "", other: "" };
+    var hit = COURIERS.filter(function (c) { return c[0] === t || c[1].toLowerCase() === t.toLowerCase(); })[0];
+    if (hit) return { code: hit[0], other: hit[0] === "other" ? String(otherName || "") : "" };
+    return { code: "other", other: String(otherName || t) };
+  }
   function courierLabel(code, other) { var c = COURIERS.filter(function (x) { return x[0] === code; })[0]; return code === "other" && other ? other : c ? c[1] : (code || ""); }
   function viaXendit(o) { return o.payment_method === "xendit"; }
   var SHIP_MODE = { guest: "Address entered at checkout", home: "Member's saved address", different: "Another address" };
@@ -306,7 +313,7 @@
     });
     root.appendChild(pipe);
     if (S.filter) {
-      var cl = h("div", "mc-clear"), cb = h("button", "", "× Clear status filter — showing all " + c.all + " orders"); cb.setAttribute("type", "button");
+      var cl = h("div", "mc-clear"), cb = h("button", "", "× Clear status filter — show all " + c.all + " orders"); cb.setAttribute("type", "button");
       cb.addEventListener("click", function () { S.filter = null; render(); }); root.appendChild(add(cl, cb));
     }
     if (S.listState === "loading") { root.appendChild(skel(3, 4)); return; }
@@ -409,11 +416,13 @@
      dropdown (never the native select), "Other" asks for the name, the tracking number is required, the shipped date is the house date picker. Add posts ship/, Edit posts
      shipment/correct/ (the backend's names: courier, courier_other_name, tracking_no, shipped_on). ---- */
   function isoDay(v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : ""; }
-  function shipDialog(id, mode, opener) {
+  function shipDialog(id, mode, opener, loaded) {
     var o = find(id), d = S.details[id]; if (!o) return;
+    /* Edit from the row, before Details was ever opened: read the order first so the dialog opens with the current courier, tracking number and date */
+    if (mode === "edit" && !loaded && (!d || d.error)) { loadDetail(id).then(function () { shipDialog(id, mode, null, true); }); return; }
     if (closeDlg) closeDlg(false);
-    var known = d && COURIERS.some(function (c) { return c[0] === d.courier; });
-    var st = { courier: mode === "edit" && d ? (known ? d.courier : d.courier ? "other" : "") : "", other: mode === "edit" && d && d.courier && !known ? d.courier : "", tracking: mode === "edit" && d ? d.tracking_no || "" : "", date: mode === "edit" && d && isoDay(d.shipped_on) ? isoDay(d.shipped_on) : manilaToday(), errs: {}, go: null };
+    var cc = mode === "edit" && d ? courierCode(d.courier, d.courier_other_name) : { code: "", other: "" };
+    var st = { courier: cc.code, other: cc.other, tracking: mode === "edit" && d ? d.tracking_no || "" : "", date: mode === "edit" && d && isoDay(d.shipped_on) ? isoDay(d.shipped_on) : manilaToday(), errs: {}, go: null };
     var slot = byId("so-dlg-slot"), overlay = h("div", "po-overlay"), dlg = h("div", "po-dialog");
     dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "so-dh");
     function close(returnFocus) {

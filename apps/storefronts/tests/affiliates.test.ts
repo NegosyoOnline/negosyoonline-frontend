@@ -191,14 +191,28 @@ test("Legacy Distributor: Add affiliate defaults the Type to Affiliate, hides th
   const rankFld = h.panel.all((n) => n.getAttribute("class") === "ds-fld" && n.all((x) => x === rankWrap).length > 0)[0];
   assert.equal(rankFld.hidden, true, "Rank is hidden for an affiliate");
   assert.deepEqual(h.byId("ds-add-type").all((n) => n.tagName === "OPTION").map((n) => n.textContent), ["Distributor", "Member", "Affiliate"]);
+  assert.ok(h.panel.all((n) => n.tagName === "BUTTON" && n.textContent === "Add affiliate" && n.getAttribute("type") === "submit").length === 1, "the submit button says Add affiliate");
+  assert.equal(h.byId("ds-dlg-title").textContent, "Add affiliate");
+  const pickType = (label: string) => {
+    h.panel.all((n) => n.getAttribute("class") === "ds-combo-box" && n.all((x) => x.getAttribute("aria-label") === "Type").length > 0)[0].fire("click");
+    h.panel.all((n) => n.getAttribute("class") === "ds-combo-opt" && n.textContent === label)[0].fire("click");
+  };
+  pickType("Member");
+  assert.ok(h.panel.all((n) => n.tagName === "BUTTON" && n.textContent === "Add member").length === 1 && h.byId("ds-dlg-title").textContent === "Add member", "the words follow the Type: Member");
+  assert.equal(rankFld.hidden, false, "Rank is back for a Member");
+  pickType("Distributor");
+  assert.ok(h.panel.all((n) => n.tagName === "BUTTON" && n.textContent === "Add distributor").length >= 1);
+  pickType("Affiliate");
+  assert.equal(rankFld.hidden, true);
   h.byId("ds-add-username").value = "joy_t"; h.byId("ds-add-mobile").value = " +971 50 123 4567 "; h.byId("ds-add-first").value = "Joy"; h.byId("ds-add-last").value = "Lim";
   h.byId("ds-add-rank").value = "director"; // a leftover rank is never sent for an affiliate
-  h.panel.all((n) => n.tagName === "FORM" && n.all((x) => x.textContent === "Add distributor").length > 0)[0].fire("submit", { preventDefault() {} });
+  h.panel.all((n) => n.tagName === "FORM" && n.all((x) => x.textContent === "Add affiliate").length > 0)[0].fire("submit", { preventDefault() {} });
   await h.tick();
   const post = h.calls.find((c) => c.m === "POST")!;
   assert.match(post.url, /\/members\/distributors\/$/);
   assert.equal(post.body!.type, "affiliate");
   assert.equal(post.body!.rank, "");
+  assert.equal(h.byId("ds-live").textContent, "Affiliate added");
   assert.equal(post.body!.username, "joy_t");
   assert.equal(post.body!.mobile, "+971501234567", "an overseas number is sent as typed, in E.164 form, for any type");
   assert.equal(h.panel.all((n) => n.getAttribute("class") === "po-phone").length, 0, "no +63 box on Add");

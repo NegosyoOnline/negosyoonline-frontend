@@ -218,6 +218,8 @@
   /* An overseas number (+CC..., not +63) is kept as typed in E.164 form; a Philippine one goes through the +63 box as before. */
   function overseas(v) { var t = String(v || "").trim(); return t.charAt(0) === "+" && !/^\+\s*63/.test(t); }
   function mobileBody(raw) { return overseas(raw) ? "+" + String(raw).replace(/\D/g, "") : (window.NOPhone ? window.NOPhone.body(raw) : String(raw || "").trim()); }
+  /* The Add dialog's words follow the chosen Type: Distributor, Member or Affiliate. */
+  function kindWord(t) { return t === "affiliate" ? "affiliate" : t === "member" ? "member" : "distributor"; }
   function addDialog(opener) {
     if (!S || !S.site) return;
     var site = S.site, list = rankList(S.data), affTab = S.type === "affiliate", view = openDialog(affTab ? "Add affiliate" : "Add distributor", opener), body = view.body;
@@ -237,12 +239,16 @@
     f.sponsor_username = labelled("ds-add-sponsor", "Sponsor username", textBox("ds-add-sponsor", { max: 80 }), "Optional. The username of the person who sponsored them.");
     f.diamond_username = labelled("ds-add-diamond", "Diamond username", textBox("ds-add-diamond", { max: 80 }), "Optional. The username of their assigned Diamond.");
     var general = h("p", "ds-ferr"); general.setAttribute("role", "alert");
-    var save = h("button", "no-btn no-btn-primary", "Add distributor"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
+    var save = h("button", "no-btn no-btn-primary", "Add " + kindWord(affTab ? "affiliate" : "distributor")), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
     save.setAttribute("type", "submit"); cancel.setAttribute("type", "button");
     cancel.addEventListener("click", function () { closeDialog(true); });
     add(form, f.username.wrap, f.mobile.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), add(h("div", "ds-two"), typeBox.wrap, rankBox.wrap), f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
     add(body, form);
-    function rankOn() { rankBox.wrap.hidden = typeSel.value === "affiliate"; } /* an affiliate has no rank */
+    var ttl = byId("ds-dlg-title");
+    function rankOn() {
+      rankBox.wrap.hidden = typeSel.value === "affiliate"; /* an affiliate has no rank */
+      save.textContent = "Add " + kindWord(typeSel.value); if (ttl) ttl.textContent = "Add " + kindWord(typeSel.value);
+    }
     combo(typeSel, "Type", rankOn); combo(rankSel, "Rank", null); rankOn();
     var mine = token;
     form.addEventListener("submit", function (e) {
@@ -254,8 +260,8 @@
       save.disabled = true; save.textContent = "Adding…";
       D.call("POST", "/sites/" + site + "/members/distributors/", payload, true).then(function (res) {
         if (mine !== token || res.status === 401 || !DLG) return;
-        save.disabled = false; save.textContent = "Add distributor";
-        if (res.ok) { closeDialog(true); flash("Added"); say("Distributor added"); if (S) { S.page = 1; read(); } return; }
+        save.disabled = false; save.textContent = "Add " + kindWord(typeSel.value);
+        if (res.ok) { closeDialog(true); flash("Added"); say(kindWord(typeSel.value).charAt(0).toUpperCase() + kindWord(typeSel.value).slice(1) + " added"); if (S) { S.page = 1; read(); } return; }
         var fields = res.data && res.data.fields || {}, shown = false, first = null;
         Object.keys(fields).forEach(function (k) {
           var key = k === "type" ? null : k;
@@ -263,9 +269,9 @@
           else if (k === "type" && typeof fields[k] === "string") { showErr(typeBox, fields[k]); shown = true; }
           else if (k === "rank" && typeof fields[k] === "string") { showErr(rankBox, fields[k]); shown = true; }
         });
-        if (!shown) general.textContent = msgOf(res, "We could not add this distributor. Please try again.");
+        if (!shown) general.textContent = msgOf(res, "We could not add this " + kindWord(typeSel.value) + ". Please try again.");
         else if (first) first.input.focus();
-        say(shown ? "Please check the highlighted boxes" : "The distributor was not added");
+        say(shown ? "Please check the highlighted boxes" : "The " + kindWord(typeSel.value) + " was not added");
       });
     });
     f.username.input.focus();

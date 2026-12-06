@@ -39,12 +39,51 @@
 .sms-app .jr-root .jr-pr-q { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; }
 .sms-app .jr-root .jr-pr-q::placeholder { color: var(--meta); opacity: 1; }
 /* The stage filter: separate rounded pills on the white card, clearly unlike the grey uppercase table head below; wraps on a desktop, scrolls sideways on a phone. */
-.sms-app .jr-root .jr-pr-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; overflow-x: visible; border: 0; border-radius: 0; background: transparent; }
-.sms-app .jr-root .jr-pr-chip { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--card-line); border-radius: 999px; background: var(--card); color: var(--text-2); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.sms-app .jr-root .jr-pr-chip:hover { color: var(--primary); border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--card)); }
-.sms-app .jr-root .jr-pr-chip:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: 2px; }
-/* The selected pill is the dark green (--sante-green-dark) with white text; never gold (Coach Ed, 2026-12-06). */
-.sms-app .jr-root .jr-pr-chip.is-on, .sms-app .jr-root .jr-pr-chip.is-on:hover { background: var(--sante-green-dark, #094E26); border-color: var(--sante-green-dark, #094E26); color: #fff; }
+.sms-app .jr-root .jr-pr-chips { display: inline-flex; align-items: stretch; flex: 0 1 auto; box-sizing: border-box; height: 44px; max-width: 100%; margin: 0; padding: 0; gap: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border: 1px solid var(--card-line); border-radius: 999px; background: var(--sante-green-tint, #F2F7F4); }
+.sms-app .jr-root .jr-pr-chips::-webkit-scrollbar { display: none; }
+/* Segmented (Coach Ed, 2026-12-06): the selected segment fills its cell; the first has square right corners, the last square left corners, the middle ones none; the bar keeps its own radius. */
+.sms-app .jr-root .jr-pr-chip { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 0; padding: 0 16px; border: 0; border-radius: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.sms-app .jr-root .jr-pr-chip:first-child { border-radius: 999px 0 0 999px; }
+.sms-app .jr-root .jr-pr-chip:last-child { border-radius: 0 999px 999px 0; }
+.sms-app .jr-root .jr-pr-chip:only-child { border-radius: 999px; }
+.sms-app .jr-root .jr-pr-chip:hover { color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.sms-app .jr-root .jr-pr-chip:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus, var(--sante-green, #03572d)); outline-offset: -2px; }
+/* The selected segment is the dark green (--sante-green-dark) with white text; never gold (Coach Ed, 2026-12-06). */
+.sms-app .jr-root .jr-pr-chip.is-on, .sms-app .jr-root .jr-pr-chip.is-on:hover { background: var(--sante-green-dark, #094E26); color: #fff; }
+/* The member's Prospects filter row: the stage bar and the funnel dropdown, wrapping on a phone. */
+.sms-app .jr-root .jr-pr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px; min-width: 0; }
+/* The funnel dropdown (All funnels / Membership Pack page / Upgrade Sale), the house dropdown (owner-dash.js combo; pack-partnership.js draws the same box for members): a pill the height of the search, panel below it. */
+.sms-app .jr-root .jr-fsel { position: relative; box-sizing: border-box; flex: 0 0 auto; width: 210px; min-width: 0; height: 44px; margin: 0; border: 1px solid var(--card-line); border-radius: 999px; background: var(--sante-green-tint, #F2F7F4); color: var(--text); }
+.sms-app .jr-root .jr-fsel:focus-within { box-shadow: none; outline: none; }
+.sms-app .jr-root .jr-fsel .ib-combo { position: relative; height: 100%; }
+.sms-app .jr-root .jr-fsel .ib-combo-native { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; appearance: none; -webkit-appearance: none; }
+.sms-app .jr-root .jr-fsel .ib-combo-box { position: relative; display: flex; align-items: center; height: 100%; min-height: 0; padding: 0 34px 0 16px; box-sizing: border-box; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+.sms-app .jr-root .jr-fsel .ib-combo-box:focus-within { box-shadow: none; outline: none; }
+.sms-app .jr-root .jr-fsel .ib-combo-input, .sms-app .jr-root .jr-fsel .ib-combo-input:focus, .sms-app .jr-root .jr-fsel .ib-combo-input:focus-visible { flex: 1; min-width: 0; padding: 0; border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important; color: var(--text); font: 600 16px 'Open Sans', system-ui, sans-serif; text-overflow: ellipsis; cursor: pointer; }
+.sms-app .jr-root .jr-fsel .ib-combo-caret { position: absolute; top: 50%; right: 15px; width: 7px; height: 7px; border-right: 2px solid var(--meta); border-bottom: 2px solid var(--meta); transform: translateY(-70%) rotate(45deg); transition: transform .15s ease; pointer-events: none; }
+.sms-app .jr-root .jr-fsel .ib-combo.is-open .ib-combo-caret { transform: translateY(-30%) rotate(225deg); }
+.sms-app .jr-root .jr-fsel .ib-combo-panel { display: none; position: fixed; z-index: 70; box-sizing: border-box; padding: 6px; overflow-y: auto; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); box-shadow: var(--card-shadow), 0 8px 24px rgba(0,0,0,.18); }
+.sms-app .jr-root .jr-fsel .ib-combo.is-open .ib-combo-panel { display: block; }
+.sms-app .jr-root .jr-fsel .ib-combo-opt { padding: 10px 12px; border-radius: 8px; color: var(--text); font-size: 15px; cursor: pointer; }
+.sms-app .jr-root .jr-fsel .ib-combo-opt:hover, .sms-app .jr-root .jr-fsel .ib-combo-opt.is-active { background: color-mix(in srgb, var(--link) 12%, transparent); }
+.sms-app .jr-root .jr-fsel .ib-combo-opt.is-selected { background: color-mix(in srgb, var(--link) 20%, transparent); color: var(--link); font-weight: 600; }
+.sms-app .jr-root .jr-fsel .ib-combo-opt.is-disabled { background: none; color: var(--meta); cursor: default; }
+@media (prefers-reduced-motion: reduce) { .sms-app .jr-root .jr-fsel .ib-combo-caret { transition: none; } }
+@media (max-width: 640px) { .sms-app .jr-root .jr-fsel { flex: 1 1 100%; width: auto; } .sms-app .jr-root .jr-fsel .ib-combo-opt { min-height: 44px; box-sizing: border-box; } }
+/* The owner's filter row (search, stage bar, funnel dropdown): on a desktop it wraps below the search when the three do not fit, so the bar never overflows. */
+@media (min-width: 901px) { .phq .ct-bar-fixed.ct-bar-funnel { flex-wrap: wrap; } .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .ct-seg.ct-seg-scroll { max-width: 100%; } }
+/* ONE LINE (Coach Ed, 2026-12-06, Partnership UI #3): from 1200px the search, the stage bar and the funnel dropdown (and, on the member hub list, the stage bar and the dropdown) share one 44px line and never wrap. The search is the flexible one and shrinks first (min 140px); the dropdown is a compact 168px (its open list is wider than the control so "Membership Pack page" reads in full); the owner's stage bar tightens only its horizontal padding and count gap (labels, counts, active fill and corner shapes unchanged). Below 1200px the rules above keep the wrapping and, below 900px, the stacking. */
+@media (min-width: 1200px) {
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel, .sms-app .jr-root .jr-pr-bar { flex-wrap: nowrap; }
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .ct-qpill { flex: 1 1 140px; min-width: 140px; }
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .ct-seg.ct-seg-scroll { flex: 0 1 auto; min-width: 0; max-width: none; }
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .ct-seg-b { padding: 0 10px; }
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .ct-seg-b .ct-chip-n { margin-left: 6px; padding: 1px 6px; }
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .jr-fsel, .sms-app .jr-root .jr-pr-bar .jr-fsel { flex: 0 0 168px; width: 168px; }
+  .sms-app .jr-root .jr-pr-bar .jr-pr-chips { flex: 0 1 auto; min-width: 0; }
+  .sms-app .jr-root .jr-fsel .ib-combo-box { padding: 0 30px 0 14px; }
+  .sms-app .jr-root .jr-fsel .ib-combo-panel { min-width: 204px; }
+}
 /* The search sits at the right of the toolbar above the stage filter (as the Prospects tab); no banner. */
 .sms-app .jr-root .jr-pr-toolbar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
 /* Table head: small, uppercase, letter-spaced, grey on a light band. */
@@ -152,7 +191,7 @@
 .sms-app .jr-root .jr-pr-card, .sms-app .jr-root .jr-pr-main, .sms-app .jr-root .jr-pr-body { overflow: visible; }
 @media (max-width: 640px) {
   .phq .fn-head .jr-pr-tools.jr-in-head { flex: 1 1 100%; width: 100%; margin-left: 0; }
-  .sms-app .jr-root .jr-pr-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .sms-app .jr-root .jr-pr-chips { flex: 1 1 100%; }
   .sms-app .jr-root .jr-dw { width: 100%; }
 }
 

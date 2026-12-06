@@ -300,6 +300,10 @@ export type Member = {
   capabilities?: { sms_marketing?: boolean; store_owner?: boolean; legacy_distributor?: boolean };
   /** USERNAME-FINAL-AT-ONBOARDING: true for a claimed Legacy distributor who has not yet confirmed their final username; absent in an older answer (read as false). */
   username_step?: boolean;
+  /** True when the member uploaded a profile photo; absent in an older API answer (read as false: the header shows initials). */
+  has_avatar?: boolean;
+  /** "" without a photo, else 12 hex characters that change on every upload: the photo's ?v= cache-buster. Absent in an older answer. */
+  avatar_v?: string;
 };
 
 export type MembershipType = "member" | "distributor";
@@ -342,6 +346,8 @@ export function isMember(value: unknown): value is Member {
   /* The two newer keys may be absent (an older backend); a key of the wrong type is a wrong shape. */
   if ("membership_type" in value && typeof value.membership_type !== "string") return false;
   if ("username_step" in value && typeof value.username_step !== "boolean") return false;
+  if ("has_avatar" in value && typeof value.has_avatar !== "boolean") return false;
+  if ("avatar_v" in value && typeof value.avatar_v !== "string") return false;
   if ("capabilities" in value && !(record(value.capabilities)
     && (!("sms_marketing" in value.capabilities) || typeof value.capabilities.sms_marketing === "boolean")
     && (!("store_owner" in value.capabilities) || typeof value.capabilities.store_owner === "boolean")

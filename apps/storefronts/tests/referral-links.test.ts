@@ -131,7 +131,7 @@ function runPartnershipScript(url: { hash: string; search: string }) {
   const js = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/pack-partnership.js"), "utf8");
   const replaced: string[] = [];
   const el = { querySelector: (q: string) => (q === "[data-phq-sec]" ? {} : null), querySelectorAll: () => [], addEventListener() {} };
-  const ctx = { document: { querySelector: () => el, getElementById: () => null, addEventListener() {} }, window: { addEventListener() {} }, location: { ...url, replace: (u: string) => replaced.push(u) }, history: { replaceState() {} } };
+  const ctx = { document: { querySelector: () => el, querySelectorAll: () => [], getElementById: () => null, addEventListener() {} }, window: { addEventListener() {} }, location: { ...url, replace: (u: string) => replaced.push(u) }, history: { replaceState() {} } };
   vm.runInNewContext(js, ctx);
   return replaced;
 }

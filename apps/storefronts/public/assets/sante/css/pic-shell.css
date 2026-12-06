@@ -19,7 +19,7 @@
 .pic-ps .pic-hero-ov { position: absolute; inset: 0; background: linear-gradient(90deg, var(--g) 0%, var(--g) 30%, rgb(9 78 38 / .55) 52%, rgb(9 78 38 / 0) 78%); }
 .pic-ps .pic-hero-ic { position: relative; flex: none; display: grid; place-items: center; width: 64px; height: 64px; color: rgba(255,255,255,.6); }
 .pic-ps .pic-hero-ic .pic-ico { width: 56px; height: 56px; stroke-width: 1.2; }
-.pic-ps .pic-hero-tx { position: relative; min-width: 0; max-width: 30em; }
+.pic-ps .pic-hero-tx { position: relative; min-width: 0; max-width: 40em; }
 .pic-ps .pic-hero-h { margin: 0 0 6px; font-size: 34px; line-height: 1.1; font-weight: 800; color: #fff; text-wrap: balance; overflow-wrap: anywhere; }
 .pic-ps .pic-hero-p { margin: 0; font-size: 18px; line-height: 1.4; color: #fff; }
 @media (max-width: 767px) {

@@ -202,8 +202,8 @@ export function checkoutPlace(form: FormData, c: Calls) {
 
 /** The buyer's payment, as the pay and return pages read it (backend storefront checkout/payment-status; the
     statuses are the API's own words). under_review and needs_attention are a bank-transfer order. */
-export type PayState = "none" | "waiting" | "no_invoice" | "paid" | "expired" | "mismatch" | "under_review" | "needs_attention";
-const PAY_STATES: readonly string[] = ["none", "waiting", "no_invoice", "paid", "expired", "mismatch", "under_review", "needs_attention"];
+export type PayState = "none" | "waiting" | "no_invoice" | "paid" | "expired" | "mismatch" | "not_accepted" | "under_review" | "needs_attention";
+const PAY_STATES: readonly string[] = ["none", "waiting", "no_invoice", "paid", "expired", "mismatch", "not_accepted", "under_review", "needs_attention"];
 
 /** Local preview only: the one origin of the backend's fake Xendit, STOREFRONT_XENDIT_FAKE_ORIGIN (for example
     http://127.0.0.1:8000). Never read when NODE_ENV is production, which is every Vercel build, previews included. */
@@ -480,7 +480,7 @@ export type PackProof = { id: string; seq: number; submitted_at: string; referen
 export type LockAccount = { id: string; provider_name: string; account_name: string };
 export type MemberPack = {
   order_number: string;
-  payment_status: "pending_review" | "rejected" | "verified" | "awaiting_xendit" | "xendit_expired" | "xendit_mismatch";
+  payment_status: "pending_review" | "rejected" | "verified" | "awaiting_xendit" | "xendit_expired" | "xendit_mismatch" | "xendit_closed";
   payment_label: string;
   method_label: string;
   price_centavos: number;
@@ -514,7 +514,7 @@ function parseProof(v: unknown): PackProof | null {
   };
 }
 
-const PACK_STATUSES: readonly string[] = ["pending_review", "rejected", "verified", "awaiting_xendit", "xendit_expired", "xendit_mismatch"];
+const PACK_STATUSES: readonly string[] = ["pending_review", "rejected", "verified", "awaiting_xendit", "xendit_expired", "xendit_mismatch", "xendit_closed"];
 
 function parsePack(v: unknown): MemberPack | null {
   if (!record(v) || typeof v.order_number !== "string") return null;

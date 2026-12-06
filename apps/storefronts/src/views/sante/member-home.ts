@@ -48,8 +48,8 @@ export type HomeInput = {
 
 /* ---- which order, which state ------------------------------------------------------------------------------ */
 
-const KNOWN_PAYMENT = ["pending_review", "rejected", "verified", "awaiting_xendit", "xendit_expired", "xendit_mismatch"];
-const FAILED_PAYMENT = ["rejected", "xendit_expired", "xendit_mismatch"];
+const KNOWN_PAYMENT = ["pending_review", "rejected", "verified", "awaiting_xendit", "xendit_expired", "xendit_mismatch", "xendit_closed"];
+const FAILED_PAYMENT = ["rejected", "xendit_expired", "xendit_mismatch", "xendit_closed"];
 
 export type OrderState = "action" | "review" | "active" | "delivered" | "unknown";
 
@@ -143,6 +143,7 @@ export function viewOf(c: OrderCard): OrderView {
     case "awaiting_xendit": return { ...alert("payment_due", "Complete your payment", "Payment due"), pill: "Payment due" };
     case "xendit_expired": return alert("payment_expired", "Your payment link expired", "Payment expired");
     case "xendit_mismatch": return alert("payment_mismatch", "Your payment needs attention", "Payment needs attention");
+    case "xendit_closed": return alert("problem", "This payment was not accepted", "Payment not accepted");
     case "rejected": return alert("rejected", "We couldn't verify your payment", "Payment needs attention");
     case "pending_review": return { kind: "review", headline: "Your payment is under review", pill: "Under review", tone: "wait", tracker: trackerOf(c), first: "Payment under review" };
     default: break;

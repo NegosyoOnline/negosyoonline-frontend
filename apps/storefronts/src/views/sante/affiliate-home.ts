@@ -14,7 +14,7 @@ export type AffiliateHomeInput = { first_name: string; notAllowed?: boolean };
 export function affiliateHomeBody(i: AffiliateHomeInput): Markup {
   return html`<header class="mh-welcome"><p class="mh-type" style="margin:0 0 8px"><span class="mh-pill mh-pill-plain" data-membership-type="affiliate">Affiliate</span></p><h1>${welcomeText(i.first_name)}</h1><p>${AFFILIATE_LEAD}</p></header>
 ${i.notAllowed ? html`<div class="note" role="status" data-affiliate-note="not-allowed">${NOT_ALLOWED_LINE}</div>` : ""}
-<section class="md-card" data-affiliate-home>
-  <p><a class="btn" href="${SHOP_PATH}">Shop</a> <a class="btn ghost" href="${SHOP_ORDERS_PATH}">Orders</a> <a class="btn ghost" href="/dashboard/account/">Account Settings</a></p>
-</section>`;
+<div class="mh-top"><section class="mh-card" data-affiliate-home>
+  <div class="mh-actions"><a class="mh-btn mh-btn-primary" href="${SHOP_PATH}">Shop</a><a class="mh-btn" href="${SHOP_ORDERS_PATH}">Orders</a><a class="mh-btn" href="/dashboard/account/">Account Settings</a></div>
+</section></div>`;
 }

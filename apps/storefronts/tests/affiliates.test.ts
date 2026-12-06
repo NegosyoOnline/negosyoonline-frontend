@@ -79,6 +79,9 @@ test("an affiliate's Home: the welcome, an Affiliate label and the three links; 
   assert.match(page, /data-affiliate-home[^]*href="\/dashboard\/shop\/"[^]*href="\/dashboard\/shop\/orders\/"[^]*href="\/dashboard\/account\/"/);
   assert.doesNotMatch(page, /id="mh-order"|id="mh-member"|No renewal fees|Member benefits/);
   assert.doesNotMatch(page, /data-affiliate-note/);
+  /* the same page container and house pieces as the member Home: homeDocument's "pd mh" wrapper, the mh-top row, the mh-card, and normal mh-btn buttons in an mh-actions row (no md-card, no full-width .btn) */
+  assert.match(page, /<div class="pd mh" id="pp-dash-home">[^]*<header class="mh-welcome">[^]*<div class="mh-top"><section class="mh-card" data-affiliate-home>[^]*<div class="mh-actions"><a class="mh-btn mh-btn-primary" href="\/dashboard\/shop\/">Shop<\/a><a class="mh-btn" href="\/dashboard\/shop\/orders\/">Orders<\/a><a class="mh-btn" href="\/dashboard\/account\/">Account Settings<\/a>/);
+  assert.doesNotMatch(page, /md-card|class="btn/);
 });
 
 test("a member-only page sends an affiliate Home with one short line, not an error: Products, My Purchases, Orders (sales)", async () => {

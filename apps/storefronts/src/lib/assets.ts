@@ -79,7 +79,7 @@ const VERSIONS: Record<string, string> = {
   "js/sms-schedule.js": "1b1bc8e7", // ported from apps/dash inbox-schedule.js
   "js/sms-contacts.js": "e8e05cb9", // ported from apps/dash contacts.js
   "js/sms-inbox.js": "3614a77c", // ported from apps/dash inbox.js, SMS Marketing mode only
-  "js/sms-boot.js": "7d604de4", // this storefront's own file: opens the screen the page carries
+  "js/sms-boot.js": "027d485f", // this storefront's own file: opens the screen the page carries
   "css/pack-education.css": "f135d7db", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
   "css/pack-store-orders.css": "61310b45", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
   "js/store-boot.js": "77b0baf5", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)

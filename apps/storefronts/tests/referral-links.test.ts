@@ -69,8 +69,8 @@ test("a Member and a Distributor each see both pages with their own username lin
     }
     assert.doesNotMatch(h.slice(h.indexOf("phq-cols")), /funnel(?!\/)/i); // path segments only, never shown wording
     assert.doesNotMatch(h, /Your referral link<|rank-eyebrow|ref-bar/);
-    assert.match(h, /For anyone new to Santé\. Whoever joins becomes part of your team\./);
-    assert.match(h, /For TWC affiliates not yet Santé Members\. Limited time only\./);
+    assert.match(h, /For new members, who join your team\./);
+    assert.match(h, /For TWC affiliates\. Limited time only\./);
     assert.ok(h.includes('href="https://www.santetest.com/funnel/membership-pack/?ref=ana.reyes"') && !h.includes("landing-page"));
   }
 });

@@ -109,7 +109,7 @@ html[data-theme="dark"] .phq .tbl th { background: #121B17; color: #A9B8B0; }
 .phq .acad-cta:hover, .phq .phq-btn:hover { background: var(--g); }
 .phq .phq-btn-sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
 .phq .course-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-@media (max-width: 900px) { .phq .rl-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "desc" "group"; gap: 6px; } .phq .rl-group .phq-btn.rl-icon { width: 44px; min-width: 44px; height: 44px; min-height: 44px; } .phq .rl-link { height: 44px; line-height: 42px; } }
+@media (max-width: 900px) { .phq .course-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .phq .course-grid { grid-template-columns: minmax(0, 1fr); } }
 .phq .course { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 12px; color: inherit; text-decoration: none; background: #fff; min-width: 0; }
 .phq a.course:hover { border-color: var(--g2); box-shadow: 0 4px 14px rgb(9 78 38 / .1); }
@@ -284,7 +284,7 @@ html[data-theme="dark"] .phq .sms-app {
 .phq .phq-btn-ghost { background: transparent; color: var(--g2); border: 1px solid var(--g2); }
 .phq .phq-btn-ghost:hover { background: var(--tint); color: var(--g); }
 /* Above a phone: the title on its own line, then the description (two lines) beside the link group; every row shares the list's two columns (subgrid) so the groups line up. */
-@media (min-width: 901px) { .phq .rl-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 28%); column-gap: 20px; } .phq .rl-row { grid-column: 1 / -1; grid-template-columns: subgrid; grid-template-areas: "name name" "desc group"; column-gap: 20px; } }
+@media (min-width: 901px) { .phq .rl-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; } .phq .rl-row { grid-column: 1 / -1; grid-template-columns: subgrid; grid-template-areas: "name name" "desc group"; column-gap: 24px; } }
 @media (max-width: 900px) { .phq .rl-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "desc" "group"; gap: 6px; } .phq .rl-group .phq-btn.rl-icon { width: 44px; min-width: 44px; height: 44px; min-height: 44px; } .phq .rl-link { height: 44px; line-height: 42px; } }
 html[data-theme="dark"] .phq .rl-name { color: #E6EDE9; }
 html[data-theme="dark"] .phq .rl-link { background: #121B17; border-color: #2C3A33; color: #E6EDE9; }

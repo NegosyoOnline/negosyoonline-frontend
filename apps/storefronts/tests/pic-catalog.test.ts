@@ -196,3 +196,12 @@ test("the category hero's text container (title and description) is 40em wide at
   assert.match(css, /\.pic-ps \.pic-hero-tx \{[^}]*max-width: 40em;/);
   assert.doesNotMatch(css, /\.pic-hero-tx \{[^}]*max-width: 30em/);
 });
+
+test("Products cards: the photo fills the box (cover, no side bands) and a 1px line-token divider sits under it; the phone thumb keeps a full border", () => {
+  const css = readFileSync(new URL("../public/assets/sante/css/pic-catalog.css", import.meta.url), "utf8");
+  assert.match(css, /\.pic-pimg img \{[^}]*object-fit: cover; object-position: center;/);
+  assert.doesNotMatch(css, /\.pic-pimg img \{[^}]*object-fit: contain/);
+  assert.match(css, /\.pic-pimg \{[^}]*border-radius: 10px 10px 0 0; border-bottom: 1px solid var\(--pic-line\);/);
+  assert.match(css, /html\[data-theme="dark"\] \.pic-ps \{[^}]*--pic-line: #2C3A33/); // the line token has a dark value
+  assert.match(css, /@media \(max-width: 479px\) \{[^]*?\.pic-pimg \{[^}]*border: 1px solid var\(--pic-line\); border-radius: 10px;/);
+});

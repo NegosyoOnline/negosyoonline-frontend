@@ -14,9 +14,10 @@ html[data-theme="dark"] .pic-ps { --pic-card: #17201B; --pic-line: #2C3A33; --pi
 .pic-li { display: flex; min-width: 0; }
 .pic-pcard { display: flex; flex-direction: column; width: 100%; padding: 12px; color: inherit; text-decoration: none; transition: box-shadow .15s, transform .15s; }
 a.pic-pcard:hover { box-shadow: 0 10px 26px rgba(15,40,28,.14); transform: translateY(-2px); }
-.pic-pimg { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: #F3F7F4; }
+/* the photo fills the box edge to edge (cover, no side bands); a 1px line under it divides it from the title because the photo and the card are both white (Coach Ed, 2026-12-06, Partnership UI item 7). The line is the card line token, so it shows in dark too; the bottom corners are square so it reads clean. */
+.pic-pimg { position: relative; display: block; box-sizing: border-box; aspect-ratio: 4 / 3; border-radius: 10px 10px 0 0; border-bottom: 1px solid var(--pic-line); overflow: hidden; background: #F3F7F4; }
 html[data-theme="dark"] .pic-pimg { background: #22332B; }
-.pic-pimg img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pic-pimg img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .pic-pimg-ph { position: absolute; inset: 0; display: grid; place-items: center; color: #9DB3A6; }
 .pic-pimg-ph .pic-ico { width: 40px; height: 40px; }
 .pic-pbadge { position: absolute; top: 8px; right: 8px; }
@@ -40,7 +41,7 @@ a.pic-pcard:focus-visible { outline: 2px solid var(--pic-focus); outline-offset:
 @media (max-width: 479px) {
   .pic-grid { grid-template-columns: minmax(0, 1fr); }
   .pic-pcard { flex-direction: row; align-items: stretch; gap: 12px; }
-  .pic-pimg { flex: none; width: 110px; aspect-ratio: 1; align-self: flex-start; }
+  .pic-pimg { flex: none; width: 110px; aspect-ratio: 1; align-self: flex-start; border: 1px solid var(--pic-line); border-radius: 10px; }
   .pic-pbody { padding: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .pic-ps *, .pic-ps *::before, .pic-ps *::after { transition: none !important; animation: none !important; } }

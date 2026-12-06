@@ -91,6 +91,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
     if (query.state !== undefined && /^(all|claimed|unclaimed)$/.test(query.state)) p.state = query.state;
     if (query.q !== undefined) p.q = query.q;
     if (/^[0-9]{1,5}$/.test(query.page ?? "") && Number(query.page) > 0) p.page = Number(query.page);
+    if (query.type === "distributor" || query.type === "affiliate") p.type = query.type; // LEGACY-AFFILIATES: the Distributors | Legacy Affiliates pills; anything else is dropped (the backend defaults to distributor)
     return to("members/distributors", p);
   }
   if (POST && rest === "members/distributors") return to("members/distributors/add", b);

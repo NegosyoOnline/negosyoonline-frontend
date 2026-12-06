@@ -81,6 +81,12 @@ test("the list query: group, q, cursor and a plain limit become fields; anything
 test("the Legacy Distributor list query: a known state, a search and a plain page become fields; anything else is dropped", () => {
   assert.deepEqual(plan("GET", "members/distributors", { state: "claimed", q: "ana", page: "2", x: "1" })?.payload, { state: "claimed", q: "ana", page: 2 });
   assert.deepEqual(plan("GET", "members/distributors", { state: "drop;", page: "0" })?.payload, {});
+  assert.deepEqual(plan("GET", "members/distributors", { state: "all", type: "affiliate", page: "1" })?.payload, { state: "all", page: 1, type: "affiliate" }); // LEGACY-AFFILIATES: the tab's type is forwarded
+  assert.deepEqual(plan("GET", "members/distributors", { type: "distributor" })?.payload, { type: "distributor" });
+  assert.deepEqual(plan("GET", "members/distributors", { type: "member" })?.payload, {}); // anything but distributor or affiliate is dropped
+  assert.deepEqual(plan("GET", "members/distributors", { type: "affiliate;x" })?.payload, {});
+  assert.deepEqual(plan("POST", "members/distributors", {}, { username: "joy", type: "affiliate", rank: "" })?.payload, { username: "joy", type: "affiliate", rank: "" }); // add passes the whole body
+  assert.deepEqual(plan("POST", "members/distributors/inv_7/edit", {}, { type: "member" })?.payload, { type: "member" });
   assert.deepEqual(plan("POST", "members/distributors", {}, { username: "u", mobile: "0917", rank: "director" })?.payload, { username: "u", mobile: "0917", rank: "director" });
 });
 

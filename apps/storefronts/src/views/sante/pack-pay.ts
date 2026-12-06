@@ -21,7 +21,7 @@ export const RETURN_STATUS_PATH = RETURN_PATH + "status/";
 export const MSG_NOT_AVAILABLE_NOW = "Payment is not available right now.";
 
 /** The panes of the return page; "waiting" is the one the buyer sees first. */
-export type ReturnPane = "waiting" | "paid" | "checking" | "no_invoice" | "expired" | "mismatch";
+export type ReturnPane = "waiting" | "paid" | "checking" | "no_invoice" | "expired" | "mismatch" | "not_accepted";
 
 /** The pane a server status opens on. A bank-transfer order (under_review, needs_attention) is not this page's; the route
     sends it on to the onboarding page before it gets here. */
@@ -31,6 +31,7 @@ export function paneFor(state: PayState): ReturnPane {
     case "paid": return "paid";
     case "no_invoice": return "no_invoice";
     case "mismatch": return "mismatch";
+    case "not_accepted": return "not_accepted";
     default: return "expired"; // none, expired
   }
 }
@@ -87,6 +88,9 @@ ${m.error_message ? html`<div class="note bad" role="alert">${m.error_message}</
 </div>
 <div data-state="mismatch"${show("mismatch")}>
 <p>The payment we received does not match ${pesos(m.price_centavos)}. The store is checking it and will contact you.</p>
+</div>
+<div data-state="not_accepted"${show("not_accepted")}>
+<p>This payment was not accepted. Please contact the store.</p>
 </div>
 </div></div></div></div>
 `,

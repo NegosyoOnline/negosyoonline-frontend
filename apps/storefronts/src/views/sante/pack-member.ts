@@ -228,13 +228,16 @@ ${p.pay_url ? html`
   if (p.payment_status === "xendit_mismatch") {
     return html`<p style="margin-top:12px">The payment we received does not match ${pesos(p.price_centavos)}. The store is checking it and will contact you.</p>`;
   }
+  if (p.payment_status === "xendit_closed") {
+    return html`<p style="margin-top:12px">This payment was not accepted. Please contact the store.</p>`;
+  }
   return html`<p style="margin-top:12px">This order was not paid. Start a new order to turn on your membership benefits.</p>
 <a class="btn inline" href="${CHECKOUT_PATH}">Try again</a>`;
 }
 
 function packCard(p: MemberPack, card: OrderCard | null = null): Markup {
   const paid = p.payment_status === "verified";
-  const xendit = p.payment_status === "awaiting_xendit" || p.payment_status === "xendit_mismatch" || p.payment_status === "xendit_expired";
+  const xendit = p.payment_status === "awaiting_xendit" || p.payment_status === "xendit_mismatch" || p.payment_status === "xendit_expired" || p.payment_status === "xendit_closed";
   return html`<section class="pk-card" aria-labelledby="pk-pack-title">
 <div class="pk-top"><h2 id="pk-pack-title">Membership Pack</h2><span class="pk-chip ${p.tone}">${p.payment_label}</span></div>
 <div class="row"><div>Order number</div><b>${p.order_number}</b></div>

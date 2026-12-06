@@ -13,7 +13,7 @@ export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 export const OWNER_STYLES = ["css/pack-sms-base.css", "css/pack-picker.css", "css/pack-select.css", "css/pack-store-orders.css"];
 /** The load order matters: the shim first, the registration piece before the Package screen that asks for them, the boot script last.
     ORDERS-PAGE-REWORK (z8uq9mq7zw): Product Orders (store-shop-orders.js) is no longer loaded here; the shop backend is untouched. */
-export const OWNER_SCRIPTS = ["js/owner-dash.js", "js/store-registrations.js", "js/pack-select.js", "js/pack-address.js", "js/order-address.js", "js/order-contact.js", "js/store-pack-orders.js", "js/store-boot.js"];
+export const OWNER_SCRIPTS = ["js/owner-dash.js", "js/store-registrations.js", "js/pack-select.js", "js/pack-address.js", "js/order-address.js", "js/order-contact.js", "js/store-payment-problems.js", "js/store-pack-orders.js", "js/store-boot.js"];
 
 /** The data files and ZIP route of the address picker (the buyer pages' own; /checkout/zip/ needs only the store host, so a signed-in dashboard page can reach it). Read by order-address.js from this
     frame; it is not a data-pp-address element, so pack-address.js never starts on the frame itself. */

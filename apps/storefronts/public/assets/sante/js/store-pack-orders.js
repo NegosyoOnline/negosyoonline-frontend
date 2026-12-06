@@ -23,7 +23,7 @@
   var REASONS = [["amount_mismatch", null], ["payment_not_found", "Payment not found in the receiving account."], ["proof_unreadable", "Proof is unreadable or incomplete."],
     ["reference_mismatch", "Reference number is missing or does not match."], ["wrong_account", "Payment was sent to the wrong account."], ["other", "Other, with a mandatory written explanation."]];
   var STALE = "This order changed. Reload it and try again.";
-  var S, token = 0, urls = {}, closeDlg = null;
+  var S, token = 0, urls = {}, closeDlg = null, PP = null;
   function REG() { return window.NORegistrations || null; } /* registrations.js: the Registration card of the order detail (ORDERS-PAGE-REWORK, ClickUp z8uq9mq7zw) */
 
   function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, addr: {}, contact: {}, price: {}, dlg: null, modal: null, page: 1, busy: false }; }
@@ -98,7 +98,13 @@
   }
 
   /* ---- load ---- */
-  function show() { token++; S = fresh(); wanted = null; revokeAll(); load(); }
+  /* Payment problems (ClickUp z8uq9mqbda): Xendit payments that need the owner's decision, drawn by store-payment-problems.js. The notice shows above the list only while there are some;
+     an accepted order joins the list through changed(). */
+  function problems() {
+    return window.NOPaymentProblems ? window.NOPaymentProblems.create({ D: D, shell: shell, site: function () { return S.site; }, redraw: function () { render(); }, isOpen: function (c) { return closeDlg === c; },
+      changed: function () { return reloadList(token, true); } }) : null;
+  }
+  function show() { token++; S = fresh(); wanted = null; PP = problems(); revokeAll(); load(); }
   function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); if (REG()) REG().reset(); }
   function revokeAll() { Object.keys(urls).forEach(function (k) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* ignore */ } }); urls = {}; }
   function load() {
@@ -110,6 +116,7 @@
       if (!sites.length) { S.rows = []; S.listState = "empty"; render(); return; }
       S.site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
       reloadList(mine, false);
+      if (PP) PP.load();
     });
   }
   function reloadList(mine, quiet) {
@@ -549,6 +556,7 @@
     sub.hidden = false;
     sub.textContent = "Track every order from approval to delivery · " + (ok ? rows.length : 0) + " under current filters";
     root.appendChild(hero(rows, ok));
+    add(root, PP ? PP.notice() : null);
     var pipe = h("div", "ol-tiles" + (shipOn() ? "" : " off"));
     stages().forEach(function (st) {
       var b = h("button", "ol-tile " + st[2] + (S.filter === st[0] ? " active" : ""));

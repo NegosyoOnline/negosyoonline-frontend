@@ -38,7 +38,7 @@ export function storeOrdersContent(): Markup {
    /dashboard/partnership/store-contacts/ redirects to /dashboard/partnership/#team. The screens are drawn by public/assets/sante/js/store-contacts.js, ported from apps/dash
    contacts.js, through the same shim and proxy. */
 export const CONTACTS_STYLES = ["css/pack-sms-base.css", "css/pack-store-contacts.css"];
-export const CONTACTS_SCRIPTS = ["js/owner-dash.js", "js/store-contacts.js", "js/store-contacts-boot.js"];
+export const CONTACTS_SCRIPTS = ["js/owner-dash.js", "js/phone-box.js", "js/store-contacts.js", "js/store-contacts-boot.js"];
 /** The Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mq99c): its sheet and script load only for the account the backend allows (capabilities.legacy_distributor); the shim is already on the page. */
 export const LEGACY_STYLES = ["css/pack-store-distributors.css"];
 export const LEGACY_SCRIPTS = ["js/store-distributors.js"];

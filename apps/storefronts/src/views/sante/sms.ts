@@ -18,8 +18,8 @@ export const SMS_STYLES = ["css/pack-sms-base.css", "css/pack-sms.css", "css/pac
 /** The Partnership frame's sheet first, as the owner's SMS Marketing page has it, then the same screens' sheets. */
 export const SMS_PARTNERSHIP_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-contacts.css", "css/pack-store-inbox.css", "css/pack-store-sms.css"];
 /** The load order matters: the helpers first, the Inbox screen after the screens it mounts, the boot script last. */
-export const SMS_SCRIPTS = ["js/sms-dash.js", "js/sms-compose.js", "js/sms-bulk.js", "js/sms-schedule.js", "js/sms-contacts.js", "js/sms-settings.js", "js/sms-inbox.js", "js/sms-boot.js"];
-export const CONTACTS_SCRIPTS = ["js/sms-dash.js", "js/sms-contacts.js", "js/sms-boot.js"];
+export const SMS_SCRIPTS = ["js/sms-dash.js", "js/phone-box.js", "js/sms-compose.js", "js/sms-bulk.js", "js/sms-schedule.js", "js/sms-contacts.js", "js/sms-settings.js", "js/sms-inbox.js", "js/sms-boot.js"];
+export const CONTACTS_SCRIPTS = ["js/sms-dash.js", "js/phone-box.js", "js/sms-contacts.js", "js/sms-boot.js"];
 
 export const SMS_TITLES: Record<SmsTab, string> = { "": "SMS Marketing", bulk: "Bulk SMS", schedule: "Schedule SMS", settings: "SMS Settings" };
 

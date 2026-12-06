@@ -83,7 +83,7 @@ function render(
   const posted = { ...(over.posted ?? {}), submit_key: randomBytes(12).toString("base64url") };
   const panels = homePanels({ pack, registration: reg, mobile, pack_errors: over.pack_errors, reg_errors: over.reg_errors, posted, terms, order, timeline: !!all && !!pack && all.some((c) => c.order_number === pack.order_number) });
   const locked = !!pack?.lock;
-  const scripts = ["js/pack-dashboard.js", ...(locked ? ["js/pack-select.js", ...HOME_SCRIPTS] : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : [])];
+  const scripts = ["js/pack-dashboard.js", ...(locked ? ["js/pack-select.js", ...HOME_SCRIPTS] : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : []), ...(mobile.pending && !mobile.locked ? ["js/phone-box.js"] : [])]; // phone-box.js: the +63 box of the mobile check
   const ch = chrome(d.site, d.now, d.member);
   const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member), store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE });
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}</div>`;

@@ -133,7 +133,7 @@ export function mobileConfirm(idp: string, mobile: MobileCheck, e: PanelErrors):
 ${mobile.locked ? html`
 <p class="hint">We'll text the code to ${mobile.mobile}. If that is not your number, contact the store and include your order number.</p>` : html`
 <div class="fld"><label for="${idp}-mobile">Mobile number</label>
-<input id="${idp}-mobile" class="inp${bad(fe, "mobile")}" type="tel" name="mobile" autocomplete="tel" inputmode="tel" style="max-width:260px" value="${mobile.code_sent_to || mobile.mobile}">
+<div class="sc-phone${bad(fe, "mobile")}" style="max-width:260px"><span class="sc-phone-prefix">+63</span><input id="${idp}-mobile" class="sc-phone-input" type="tel" name="mobile" autocomplete="tel" inputmode="tel" placeholder="9XX XXX XXXX" data-pp-phone value="${mobile.code_sent_to || mobile.mobile}"></div>
 ${fe.mobile ? html`<p class="err">${fe.mobile}</p>` : html`<p class="hint">Fix it here if it's wrong.</p>`}</div>`}
 <button class="btn inline" type="submit">${mobile.code_sent_to ? "Send a new code" : "Send code"}</button>
 </form>

@@ -56,7 +56,7 @@ export type AccountView = {
   termsHref?: string;
   termsVersion?: number | null;
   /** The member's type when the backend's account answer carries none. */
-  membershipType?: "member" | "distributor";
+  membershipType?: "member" | "distributor" | "affiliate";
   over?: AccountOver;
 };
 
@@ -312,7 +312,7 @@ ${over.error ? html`<div class="note bad" role="alert">${over.error}</div>` : ""
 <div class="ac-id">
 <h2 class="ac-name">${a.member_name}</h2>
 ${a.sante_member_id ? html`<p class="ac-line">Sant&eacute; ID: <b>${a.sante_member_id}</b></p>` : ""}
-<p class="ac-line"><span class="ac-type ${type}">${type === "distributor" ? "Distributor" : "Member"}</span></p>
+<p class="ac-line"><span class="ac-type ${type}">${type === "distributor" ? "Distributor" : type === "affiliate" ? "Affiliate" : "Member"}</span></p>
 ${since ? html`<p class="ac-line ac-muted">Member since ${since}</p>` : ""}
 </div>
 </div>

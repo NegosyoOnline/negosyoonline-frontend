@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { type Member, canSmsMarketing, isMember, membershipType, memberClaimAvailable, memberClaimFinish, memberClaimRequest, memberClaimResend, memberClaimVerify } from "../src/lib/django.ts";
+import { type Member, canSmsMarketing, isAffiliate, memberClaimEmailSend, memberClaimEmailVerify, isMember, membershipType, memberClaimAvailable, memberClaimFinish, memberClaimRequest, memberClaimResend, memberClaimVerify } from "../src/lib/django.ts";
 import { GET as claimGet, POST as claimPost } from "../src/app/dashboard/claim/route.ts";
 import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
 import { chrome, homeDocument, memberDocument } from "../src/views/sante/member.ts";
@@ -148,7 +148,7 @@ test("verify moves to the final-username step, prefilled; Continue goes to the o
     assert.match(page, /name="email"[^>]*value="ana@x\.test"|value="ana@x\.test"[^>]*name="email"/);
     assert.match(page, /name="ticket" value="tkt_1"/);
     assert.match(page, /name="final_username" value="ana_new"/);
-    assert.equal((page.match(/<input /g) ?? []).length, 5); // action, ticket, username, name, email: no consent box
+    assert.equal((page.match(/<input /g) ?? []).length, 6); // action, ticket, username, name, email, proof: no consent box
     assert.doesNotMatch(page, /checkbox/);
     assert.equal(seen.some((s) => s.route === "claim/finish"), false); // Continue calls nothing
     const f = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "tkt_1", full_name: " Ana R ", email: "ana@x.test", final_username: "ana_new" }, `no_member_pre=${BINDING}`));
@@ -193,7 +193,7 @@ test("a foreign-origin post is forbidden and the claim calls hit their own route
   const fetchImpl = (url: string) => { seenUrls.push(url); return Promise.resolve(Response.json({ ticket: "t" })); };
   const env = { apiBase: "http://api.test", secret };
   const v = await memberClaimVerify({ host: "h", visitor_ip: "", binding: BINDING, code: "123456" }, { env, fetchImpl: fetchImpl as never });
-  assert.deepEqual(v, { state: "ok", ticket: "t", full_name: "", email: "", username: "" });
+  assert.deepEqual(v, { state: "ok", ticket: "t", full_name: "", email: "", username: "", email_proof_required: false });
   assert.equal(seenUrls[0], "http://api.test/storefront/v1/member/claim/verify/");
   const avail = (res: () => Response) => memberClaimAvailable({ host: "h", visitor_ip: "" }, { env, fetchImpl: (() => Promise.resolve(res())) as never });
   assert.equal(await avail(() => Response.json({ error: {} }, { status: 404 })), false);
@@ -214,7 +214,7 @@ test("the real BE-1 bodies parse: request and resend carry no offer_email; a 422
   assert.deepEqual(await memberClaimFinish({ ...a, ticket: "t", full_name: "A", email: "a@x.test", username: "ana" }, f(() => Response.json(refused, { status: 422 }))), { state: "refused", status: 422, code: "claim_refused", message: NEUTRAL, fields: {} });
   const bad = { error: { code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: ["Enter your username."] } } };
   assert.deepEqual(await memberClaimRequest({ ...a, username: "", mobile: "" }, f(() => Response.json(bad, { status: 400 }))), { state: "refused", status: 400, code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: "Enter your username." } });
-  assert.deepEqual(await memberClaimVerify({ ...a, code: "1" }, f(() => Response.json({ ticket: "t", full_name: "Ana", email: "" }))), { state: "ok", ticket: "t", full_name: "Ana", email: "", username: "" });
+  assert.deepEqual(await memberClaimVerify({ ...a, code: "1" }, f(() => Response.json({ ticket: "t", full_name: "Ana", email: "" }))), { state: "ok", ticket: "t", full_name: "Ana", email: "", username: "", email_proof_required: false });
 });
 
 test("Home: a distributor without a package order sees the membership card alone; members and distributors with an order are unchanged", () => {
@@ -234,4 +234,107 @@ test("Home: a distributor without a package order sees the membership card alone
   const w = homeBody({ ...base, orders: { state: "ok", cards: [card] } as never, membership_type: "distributor" }).value;
   assert.match(w, /id="mh-order"/);
   assert.doesNotMatch(w, /grid-template-columns/);
+});
+
+/* ---- LEGACY-AFFILIATES-AND-AFFILIATE-SHOP: the overseas claim (email proof), the kept-type line, the +CC mobile ---- */
+
+const AFF: Member = { ...MEMBER, membership_type: "affiliate", capabilities: { affiliate: true } };
+
+test("the claim's mobile box takes a +CC number as well as a Philippine one; no fixed +63 prefix, no phone-box script", async () => {
+  await withDjango({ me: unauth, "claim/status": on }, async () => {
+    const page = await (await claimGet(get("/dashboard/claim/"))).text();
+    assert.doesNotMatch(page, /sc-phone-prefix|data-pp-phone|phone-box\.js/);
+    assert.match(page, /placeholder="09XX XXX XXXX or \+CC number"/);
+    assert.match(page, /Overseas: start with \+ and your country code/);
+  });
+  await withDjango({ "claim/request": sent }, async (seen) => {
+    await claimPost(post("/dashboard/claim/", { action: "request", username: "ana", mobile: " +971 50 123 4567 " }));
+    assert.equal(seen.find((x) => x.route === "claim/request")!.body.mobile, "+971501234567");
+    await claimPost(post("/dashboard/claim/", { action: "request", username: "ana", mobile: "+63 917 123 4567" }));
+    assert.equal(seen.filter((x) => x.route === "claim/request")[1].body.mobile, "+639171234567");
+  });
+});
+
+test("an overseas verify (email_proof_required) goes to the email step; send -> code -> verified -> username -> finish, the email read-only at finish", async () => {
+  await withDjango({
+    "claim/verify": () => Response.json({ ticket: "tkt_9", full_name: "Joy Lim", email: "joy@x.test", username: "joy_twc", email_proof_required: true }),
+    "claim/email/send": () => Response.json({ step: "email_code", message: "If this email can be used, we sent a code to it." }),
+    "claim/email/verify": () => Response.json({ status: "verified" }),
+    "claim/finish": () => Response.json({ token: TOKEN, member: AFF, kept_type: false }),
+  }, async (seen) => {
+    const cookie = `no_member_pre=${BINDING}`;
+    const v = await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, cookie))).text();
+    assert.match(v, /<h1>Verify your email<\/h1>/);
+    assert.match(v, /name="action" value="email_send"/);
+    assert.match(v, /value="joy@x\.test"/);
+    assert.doesNotMatch(v, /Your final Sant/);
+    const sendPage = await (await claimPost(post("/dashboard/claim/", { action: "email_send", ticket: "tkt_9", email: " joy@x.test ", full_name: "Joy Lim", final_username: "joy_twc", proof: "1" }, cookie))).text();
+    const sent1 = seen.find((x) => x.route === "claim/email/send")!.body;
+    assert.deepEqual([sent1.ticket, sent1.email, sent1.binding], ["tkt_9", "joy@x.test", BINDING]);
+    assert.match(sendPage, /<h1>Enter the code from your email<\/h1>/);
+    assert.equal((sendPage.match(/class="otp-box[ "]/g) ?? []).length, 6);
+    assert.match(sendPage, /data-pp-count="60"/); // the resend countdown, as the SMS step
+    assert.match(sendPage, /name="action" value="email_verify"/);
+    assert.match(sendPage, /If this email can be used, we sent a code to it\./);
+    const verified = await (await claimPost(post("/dashboard/claim/", { action: "email_verify", code: "654321", ticket: "tkt_9", email: "joy@x.test", full_name: "Joy Lim", final_username: "joy_twc", proof: "1" }, cookie))).text();
+    assert.equal(seen.find((x) => x.route === "claim/email/verify")!.body.code, "654321");
+    assert.match(verified, /<h1>Your final Sant&eacute; username<\/h1>/);
+    assert.match(verified, /name="proof" value="verified"/);
+    const fin = await (await claimPost(post("/dashboard/claim/", { action: "username", ticket: "tkt_9", email: "joy@x.test", full_name: "Joy Lim", final_username: "joy_twc", proof: "verified" }, cookie))).text();
+    assert.match(fin, /<h1>Almost done<\/h1>/);
+    assert.match(fin, /name="email"[^>]* readonly/); // the verified email cannot be edited
+    assert.match(fin, /Your verified email is where we send your sign-in codes/);
+    const done = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "tkt_9", email: "joy@x.test", full_name: "Joy Lim", final_username: "joy_twc", proof: "verified" }, cookie));
+    assert.equal(done.status, 303);
+    assert.equal(done.headers.get("location"), "/dashboard/");
+  });
+});
+
+test("a +63 verify skips the email proof; an email refusal or a wrong email code stays on its step with the neutral words; resend and Use a different email work", async () => {
+  await withDjango({ "claim/verify": () => Response.json({ ticket: "t", full_name: "A", email: "", username: "a" }) }, async () => {
+    assert.match(await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, `no_member_pre=${BINDING}`))).text(), /Your final Sant&eacute; username/);
+  });
+  await withDjango({ "claim/email/send": refusal, "claim/email/verify": () => Response.json({ error: { code: "code_invalid", message: "That code is not right.", fields: {} } }, { status: 400 }) }, async () => {
+    const cookie = `no_member_pre=${BINDING}`;
+    const bad = await (await claimPost(post("/dashboard/claim/", { action: "email_send", ticket: "t", email: "x@x.test", proof: "1" }, cookie))).text();
+    assert.match(bad, new RegExp(NEUTRAL));
+    assert.match(bad, /<h1>Verify your email<\/h1>/);
+    const wrong = await (await claimPost(post("/dashboard/claim/", { action: "email_verify", code: "000000", ticket: "t", email: "x@x.test", proof: "1" }, cookie))).text();
+    assert.match(wrong, /That code is not right\./);
+    assert.match(wrong, /name="ticket" value="t"/);
+    const back = await (await claimPost(post("/dashboard/claim/", { action: "email_change", ticket: "t", email: "x@x.test", proof: "1" }, cookie))).text();
+    assert.match(back, /<h1>Verify your email<\/h1>/);
+  });
+  await withDjango({}, async () => assert.match(await (await claimPost(post("/dashboard/claim/", { action: "email_verify", code: "1", ticket: "t" }))).text(), /no longer valid/)); // no binding
+});
+
+test("finish with kept_type sends the person Home with the one neutral line; the client reads email/send, email/verify and kept_type", async () => {
+  await withDjango({ "claim/finish": () => Response.json({ token: TOKEN, member: DIST, kept_type: true }), me: () => Response.json({ member: DIST }), "member/pack": unauth }, async () => {
+    const f = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "t", full_name: "A", email: "a@x.test", final_username: "ana" }, `no_member_pre=${BINDING}`));
+    assert.equal(f.headers.get("location"), "/dashboard/?claimed=kept");
+  });
+  const env = { apiBase: "http://api.test", secret };
+  const urls: string[] = [];
+  const fx = (res: () => Response) => ({ env, fetchImpl: ((u: string) => { urls.push(u); return Promise.resolve(res()); }) as never });
+  const a = { host: "h", visitor_ip: "", binding: BINDING };
+  assert.deepEqual(await memberClaimEmailSend({ ...a, ticket: "t", email: "e@x.test" }, fx(() => Response.json({ step: "email_code", message: "m" }))), { state: "ok", step: "email_code", message: "m", offer_email: false });
+  assert.deepEqual(await memberClaimEmailVerify({ ...a, ticket: "t", code: "1" }, fx(() => Response.json({ status: "verified" }))), { state: "ok", status: "verified" });
+  assert.equal((await memberClaimEmailVerify({ ...a, ticket: "t", code: "1" }, fx(() => Response.json({ status: "no" })))).state, "failed");
+  assert.deepEqual(urls, ["http://api.test/storefront/v1/member/claim/email/send/", "http://api.test/storefront/v1/member/claim/email/verify/", "http://api.test/storefront/v1/member/claim/email/verify/"]);
+  const fin = await memberClaimFinish({ ...a, ticket: "t", full_name: "A", email: "a@x.test", username: "a" }, fx(() => Response.json({ token: TOKEN, member: AFF, kept_type: true })));
+  assert.equal(fin.state === "ok" && fin.kept_type, true);
+  assert.equal(isAffiliate(AFF), true);
+  assert.equal(isAffiliate(MEMBER), false);
+  assert.equal(membershipType(AFF), "affiliate");
+  assert.equal(isMember({ ...MEMBER, capabilities: { affiliate: "yes" } }), false);
+});
+
+test("sign-in accepts a +CC number: an overseas mobile is sent as E.164, a Philippine one as +63", async () => {
+  const { contactOf } = await import("../src/lib/member.ts");
+  assert.equal(contactOf("+971 50 123 4567"), "+971501234567");
+  assert.equal(contactOf("+1 (415) 555-0100"), "+14155550100");
+  assert.equal(contactOf("+63 917 123 4567"), "+639171234567");
+  assert.equal(contactOf("0917 123 4567"), "+639171234567");
+  assert.equal(contactOf("ana@x.test"), "ana@x.test");
+  assert.equal(contactOf("+"), "");
 });

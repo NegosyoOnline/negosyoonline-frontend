@@ -297,7 +297,7 @@ export type Member = {
   /** Absent in an older API answer: read it with membershipType(). */
   membership_type?: MembershipType;
   /** Absent in an older API answer: read it with canSmsMarketing(). */
-  capabilities?: { sms_marketing?: boolean; store_owner?: boolean; legacy_distributor?: boolean };
+  capabilities?: { sms_marketing?: boolean; store_owner?: boolean; legacy_distributor?: boolean; affiliate?: boolean };
   /** USERNAME-FINAL-AT-ONBOARDING: true for a claimed Legacy distributor who has not yet confirmed their final username; absent in an older answer (read as false). */
   username_step?: boolean;
   /** True when the member uploaded a profile photo; absent in an older API answer (read as false: the header shows initials). */
@@ -306,11 +306,16 @@ export type Member = {
   avatar_v?: string;
 };
 
-export type MembershipType = "member" | "distributor";
+export type MembershipType = "member" | "distributor" | "affiliate";
 
 /** The member's type; an answer without one (older backend) or with an unknown one is a plain member. */
 export function membershipType(member: Pick<Member, "membership_type"> | null | undefined): MembershipType {
-  return member?.membership_type === "distributor" ? "distributor" : "member";
+  return member?.membership_type === "distributor" ? "distributor" : member?.membership_type === "affiliate" ? "affiliate" : "member";
+}
+
+/** Whether this member is a legacy TWC affiliate (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP): the backend's capabilities.affiliate, or its membership_type. Affiliates keep sign-in, Account and their orders; the member-only pages answer them 403 affiliate_not_allowed. */
+export function isAffiliate(member: Pick<Member, "capabilities" | "membership_type"> | null | undefined): boolean {
+  return member?.capabilities?.affiliate === true || member?.membership_type === "affiliate";
 }
 
 /** Whether the member may use SMS Marketing; false unless the backend says so. The backend enforces it too. */
@@ -351,7 +356,8 @@ export function isMember(value: unknown): value is Member {
   if ("capabilities" in value && !(record(value.capabilities)
     && (!("sms_marketing" in value.capabilities) || typeof value.capabilities.sms_marketing === "boolean")
     && (!("store_owner" in value.capabilities) || typeof value.capabilities.store_owner === "boolean")
-    && (!("legacy_distributor" in value.capabilities) || typeof value.capabilities.legacy_distributor === "boolean"))) return false;
+    && (!("legacy_distributor" in value.capabilities) || typeof value.capabilities.legacy_distributor === "boolean")
+    && (!("affiliate" in value.capabilities) || typeof value.capabilities.affiliate === "boolean"))) return false;
   return true;
 }
 
@@ -463,7 +469,7 @@ export function memberSignInVerify(args: SignInStep & { code: string }, c: Calls
    signin/verify. A 404 means the claim switch (DISTRIBUTOR_CLAIM_ENABLED) is off. */
 
 /** `username` is the prefill for the final-username step: "" when the backend has no usable one. */
-export type ClaimVerified = { ticket: string; full_name: string; email: string; username: string };
+export type ClaimVerified = { ticket: string; full_name: string; email: string; username: string; email_proof_required: boolean };
 
 /** The claim's own answer: `step` and `message` only. BE-1 sends no `offer_email` (that is sign-in's), so it is optional here. */
 export type ClaimAnswer = { step: string; message: string; offer_email: boolean };
@@ -486,17 +492,28 @@ export function memberClaimVerify(args: SignInStep & { code: string }, c: Calls)
     "claim/verify",
     args,
     (body): ClaimVerified | null => (record(body) && typeof body.ticket === "string" && body.ticket
-      ? { ticket: body.ticket, full_name: typeof body.full_name === "string" ? body.full_name : "", email: typeof body.email === "string" ? body.email : "", username: typeof body.username === "string" ? body.username : "" }
+      ? { ticket: body.ticket, full_name: typeof body.full_name === "string" ? body.full_name : "", email: typeof body.email === "string" ? body.email : "", username: typeof body.username === "string" ? body.username : "", email_proof_required: body.email_proof_required === true }
       : null),
     c.env, c.fetchImpl ?? fetch, c.log ?? logMember,
   );
 }
 
+/** An overseas (not +63) mobile also proves an email (AFFILIATES-BATCH-1-ANSWERS): POST claim/email/send/ {ticket, email} -> {step: "email_code", message}. */
+export function memberClaimEmailSend(args: SignInStep & { ticket: string; email: string }, c: Calls) {
+  return memberPost("claim/email/send", args, claimAnswer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
+}
+
+/** POST claim/email/verify/ {ticket, code} -> {status: "verified"}. */
+export function memberClaimEmailVerify(args: SignInStep & { ticket: string; code: string }, c: Calls) {
+  return memberPost("claim/email/verify", args, (body) => (record(body) && body.status === "verified" ? { status: "verified" as const } : null), c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
+}
+
+/** `kept_type` is true when an affiliate invite was claimed by someone who already is a member or distributor: they kept their type. */
 export function memberClaimFinish(args: SignInStep & { ticket: string; full_name: string; email: string; username: string }, c: Calls) {
   return memberPost(
     "claim/finish",
     args,
-    (body) => (record(body) && typeof body.token === "string" && body.token && isMember(body.member) ? { token: body.token, member: body.member } : null),
+    (body) => (record(body) && typeof body.token === "string" && body.token && isMember(body.member) ? { token: body.token, member: body.member, kept_type: body.kept_type === true } : null),
     c.env, c.fetchImpl ?? fetch, c.log ?? logMember,
   );
 }

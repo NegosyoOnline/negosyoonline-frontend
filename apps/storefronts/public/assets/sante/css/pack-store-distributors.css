@@ -90,6 +90,8 @@ html.ds-lock { overflow: hidden; }
 .ds-root .ds-form { display: grid; gap: 14px; min-width: 0; }
 .ds-root .ds-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .ds-root .ds-fld { min-width: 0; }
+.ds-root .ds-fld[hidden] { display: none; } /* an affiliate has no rank: its box is hidden */
+.ds-root .ds-kinds { margin-bottom: 12px; align-self: flex-start; } /* Distributors | Legacy Affiliates, above the filter row */
 .ds-root .ds-lab { display: block; margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
 .ds-root .ds-input { display: block; width: 100%; min-height: 44px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; }
 .ds-root .ds-input:focus, .ds-root .ds-input:focus-visible { outline: none; box-shadow: none; }

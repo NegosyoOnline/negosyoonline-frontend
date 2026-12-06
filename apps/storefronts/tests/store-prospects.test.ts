@@ -351,3 +351,18 @@ test("the SMS item is in the menu of every Partnership page for the owner and fo
   const js = readFileSync(path.join(PUBLIC, "js", "pack-partnership.js"), "utf8");
   assert.doesNotMatch(js.slice(js.indexOf("The unread count bubble")), /setInterval|setTimeout/); // no polling
 });
+
+test("Partnership UI #3: from 1200px the search, the stage bar and the funnel dropdown share one 44px line (nowrap, flexible search, 168px dropdown with a wider open list); the phone and tablet stacking stays", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
+  const m = css.match(/@media \(min-width: 1200px\) \{([^]*?)\n\}/);
+  assert.ok(m, "the 1200px block");
+  const b = m[1];
+  assert.match(b, /\.ct-bar-fixed\.ct-bar-funnel, \.sms-app \.jr-root \.jr-pr-bar \{ flex-wrap: nowrap; \}/);
+  assert.match(b, /\.ct-qpill \{ flex: 1 1 140px; min-width: 140px; \}/);
+  assert.match(b, /\.jr-fsel \{ flex: 0 0 168px; width: 168px; \}/);
+  assert.match(b, /\.ib-combo-panel \{ min-width: 204px; \}/);
+  assert.match(b, /\.ct-seg-b \{ padding: 0 10px; \}/);
+  assert.doesNotMatch(b, /border-radius|\.is-on|height/); // corner shapes, the active fill and the 44px height are untouched
+  assert.match(css, /@media \(max-width: 640px\) \{ \.sms-app \.jr-root \.jr-fsel \{ flex: 1 1 100%/); // the phone stacking stays
+  for (const rule of b.split("}")) { const sel = rule.split("{")[0].trim(); if (sel) for (const one of sel.split(",")) assert.match(one.trim(), /^(\.sms-app |\.phq )/, one); }
+});

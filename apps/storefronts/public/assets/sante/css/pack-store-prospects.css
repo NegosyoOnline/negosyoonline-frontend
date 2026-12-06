@@ -72,6 +72,18 @@
 @media (max-width: 640px) { .sms-app .jr-root .jr-fsel { flex: 1 1 100%; width: auto; } .sms-app .jr-root .jr-fsel .ib-combo-opt { min-height: 44px; box-sizing: border-box; } }
 /* The owner's filter row (search, stage bar, funnel dropdown): on a desktop it wraps below the search when the three do not fit, so the bar never overflows. */
 @media (min-width: 901px) { .phq .ct-bar-fixed.ct-bar-funnel { flex-wrap: wrap; } .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .ct-seg.ct-seg-scroll { max-width: 100%; } }
+/* ONE LINE (Coach Ed, 2026-12-06, Partnership UI #3): from 1200px the search, the stage bar and the funnel dropdown (and, on the member hub list, the stage bar and the dropdown) share one 44px line and never wrap. The search is the flexible one and shrinks first (min 140px); the dropdown is a compact 168px (its open list is wider than the control so "Membership Pack page" reads in full); the owner's stage bar tightens only its horizontal padding and count gap (labels, counts, active fill and corner shapes unchanged). Below 1200px the rules above keep the wrapping and, below 900px, the stacking. */
+@media (min-width: 1200px) {
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel, .sms-app .jr-root .jr-pr-bar { flex-wrap: nowrap; }
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .ct-qpill { flex: 1 1 140px; min-width: 140px; }
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .ct-seg.ct-seg-scroll { flex: 0 1 auto; min-width: 0; max-width: none; }
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .ct-seg-b { padding: 0 10px; }
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .ct-seg-b .ct-chip-n { margin-left: 6px; padding: 1px 6px; }
+  .sms-app .jr-root .ct-bar-fixed.ct-bar-funnel .jr-fsel, .sms-app .jr-root .jr-pr-bar .jr-fsel { flex: 0 0 168px; width: 168px; }
+  .sms-app .jr-root .jr-pr-bar .jr-pr-chips { flex: 0 1 auto; min-width: 0; }
+  .sms-app .jr-root .jr-fsel .ib-combo-box { padding: 0 30px 0 14px; }
+  .sms-app .jr-root .jr-fsel .ib-combo-panel { min-width: 204px; }
+}
 /* The search sits at the right of the toolbar above the stage filter (as the Prospects tab); no banner. */
 .sms-app .jr-root .jr-pr-toolbar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
 /* Table head: small, uppercase, letter-spaced, grey on a light band. */

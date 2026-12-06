@@ -24,8 +24,8 @@
 .ds-root .ds-av-3 { background: var(--bl-chip-warn-bg); color: var(--bl-chip-warn); }
 .ds-root .ds-av-4 { background: var(--bl-chip-danger-bg); color: var(--bl-chip-danger); }
 .ds-root .ds-id { display: flex; flex-direction: column; min-width: 0; }
-.ds-root .ds-user { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
-.ds-root .ds-name { color: var(--meta); font-size: 14px; overflow-wrap: anywhere; }
+.ds-root .ds-name { font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.ds-root .ds-user { color: var(--meta); font-size: 14px; overflow-wrap: anywhere; }
 .ds-root .ds-name.is-blank { font-style: italic; }
 .ds-root .ds-mobile { font-variant-numeric: tabular-nums; }
 .ds-root .ds-none { color: var(--meta); }
@@ -35,7 +35,6 @@
 .ds-root .ds-pager .no-btn[disabled] { opacity: .5; cursor: default; }
 
 /* the Rank dropdown: the house dropdown (products.css .pr-combo), scoped here; 44 px box, light blue focus, never gold. The native select stays in the page, hidden, as the value's source. */
-.ds-root .ds-c-rank { min-width: 190px; }
 .ds-root .ds-rank { min-width: 0; }
 .ds-root .ds-rank-btn { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ds-root .ds-rank-edit { color: var(--text-2); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; } /* the neutral action text, not the page's bright green link */
@@ -51,7 +50,7 @@
 .ds-root .ds-combo-input::placeholder { color: var(--meta); opacity: 1; }
 .ds-root .ds-combo-caret { position: absolute; top: 50%; right: 15px; width: 7px; height: 7px; border-right: 2px solid var(--meta); border-bottom: 2px solid var(--meta); transform: translateY(-70%) rotate(45deg); transition: transform .15s ease; pointer-events: none; }
 .ds-root .ds-combo.is-open .ds-combo-caret { transform: translateY(-30%) rotate(225deg); }
-.ds-root .ds-combo-panel { display: none; position: fixed; z-index: 70; box-sizing: border-box; padding: 6px; overflow-y: auto; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); box-shadow: var(--card-shadow); }
+.ds-root .ds-combo-panel { display: none; position: fixed; z-index: 140; box-sizing: border-box; padding: 6px; overflow-y: auto; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); box-shadow: var(--card-shadow); }
 .ds-root .ds-combo.is-open .ds-combo-panel { display: block; }
 .ds-root .ds-combo-opt { display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; color: var(--text); font-size: 15px; cursor: pointer; }
 .ds-root .ds-combo-opt:hover, .ds-root .ds-combo-opt.is-active { background: color-mix(in srgb, var(--link) 12%, transparent); }
@@ -59,16 +58,17 @@
 .ds-root .ds-combo-opt.is-disabled { background: none; color: var(--meta); cursor: default; }
 @media (prefers-reduced-motion: reduce) { .ds-root .ds-combo-caret { transition: none; } }
 
-.ds-root .ds-c-sponsor, .ds-root .ds-c-diamond { min-width: 120px; overflow-wrap: anywhere; }
+.ds-root .ds-c-sd { min-width: 150px; overflow-wrap: anywhere; }
+.ds-root .ds-sd-line + .ds-sd-line { margin-top: 2px; }
+.ds-root .ds-c-act { white-space: nowrap; }
 
 @media (min-width: 641px) {
   .ds-root .ds-table th, .ds-root .ds-table td { padding: 10px 6px; }
   .ds-root .ds-table { font-size: 14px; }
   .ds-root .ds-table .ds-av { display: none; }
   .ds-root .ds-table .ds-c-when { display: none; }
-  .ds-root .ds-c-rank { min-width: 128px; }
   .ds-root .ds-c-who { min-width: 110px; }
-  .ds-root .ds-c-sponsor, .ds-root .ds-c-diamond { min-width: 100px; }
+  .ds-root .ds-c-sd { min-width: 130px; }
   .ds-root .ds-statuscell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
   .ds-root .ds-when-inline { color: var(--text-2); font-size: 13px; }
 }
@@ -76,8 +76,9 @@
 
 /* the dialogs: centred on a desktop, a bottom sheet on a phone */
 html.ds-lock { overflow: hidden; }
-.ds-root .ds-dlg-back { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8, 12, 30, .55); }
-.ds-root .ds-dlg { box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow); color: var(--text); }
+/* z-index 130 = the orders overlay and .mbn-sheet: above the sticky site header (100) and the fixed bottom navigation .mbn (110, up to 1024px), so Save changes and Cancel are never covered. The combo panel (140) stays above it. */
+.ds-root .ds-dlg-back { position: fixed; inset: 0; z-index: 130; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8, 12, 30, .55); }
+.ds-root .ds-dlg { box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px - env(safe-area-inset-bottom, 0px)); border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow); color: var(--text); }
 .ds-root .ds-dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 14px 24px; border-bottom: 1px solid var(--card-line); }
 .ds-root .ds-dlg-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); }
 .ds-root .ds-dlg-x { flex: 0 0 auto; width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; font-size: 28px; line-height: 1; cursor: pointer; }
@@ -134,15 +135,13 @@ html.ds-lock { overflow: hidden; }
   .ds-root .ds-table td[data-label]:not([data-label=""])::before { content: attr(data-label) ": "; color: var(--meta); font-size: 14px; }
   .ds-root .ds-table .ds-c-state::before { display: none; }
   .ds-root .ds-table .ds-c-who { padding-bottom: 6px; }
-  /* a block per distributor: the name, then the Type and Status chips side by side, then the mobile and the date */
+  /* a block per distributor: the name and username, then the Status chip, the rank, the sponsor and Diamond, the mobile, the date and the Edit button */
   .ds-root .ds-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
   .ds-root .ds-table td { flex: 0 0 100%; }
-  .ds-root .ds-table .ds-c-type, .ds-root .ds-table .ds-c-state { flex: 0 0 auto; padding: 2px 0 6px; }
-  .ds-root .ds-table .ds-c-type { order: 1; } .ds-root .ds-table .ds-c-state { order: 2; }
-  .ds-root .ds-table .ds-c-rank { order: 3; flex: 0 0 100%; padding: 2px 0 6px; }
-  .ds-root .ds-table .ds-c-sponsor { order: 4; } .ds-root .ds-table .ds-c-diamond { order: 5; }
-  .ds-root .ds-table .ds-c-mobile { order: 6; } .ds-root .ds-table .ds-c-when { order: 7; }
-  .ds-root .ds-table .ds-c-sponsor, .ds-root .ds-table .ds-c-diamond { min-width: 0; }
+  .ds-root .ds-table .ds-c-state { flex: 0 0 auto; padding: 2px 0 6px; order: 1; }
+  .ds-root .ds-table .ds-c-rank { order: 2; }
+  .ds-root .ds-table .ds-c-sd { order: 3; min-width: 0; }
+  .ds-root .ds-table .ds-c-mobile { order: 4; } .ds-root .ds-table .ds-c-when { order: 5; } .ds-root .ds-table .ds-c-act { order: 6; }
 }
 
 html[data-theme="dark"] .ds-root .ds-table thead th { background: #121B17; color: #A9B8B0; }
@@ -152,3 +151,9 @@ html[data-theme="dark"] .ds-root .ds-table thead th { background: #121B17; color
 .ds-root .po-phone-prefix { display: flex; align-items: center; padding: 0 12px; color: var(--text-2); font-size: 16px; border-right: 1px solid var(--bl-select-line); }
 .ds-root .po-phone .ds-input { border: 0; border-radius: 0; min-width: 0; flex: 1; width: auto; }
 .ds-root .po-phone .ds-input[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--err-line); }
+
+/* READ-ONLY (claimed row): a disabled box reads as locked, not editable - muted fill and text, not-allowed cursor. Light and dark follow the tokens; no focus ring or blue border. */
+.ds-root .ds-input:disabled, .ds-root .po-phone:has(.ds-input:disabled) { background: color-mix(in srgb, var(--meta) 14%, var(--card)); color: var(--meta); cursor: not-allowed; }
+.ds-root .po-phone:has(.ds-input:disabled) .ds-input:disabled { background: transparent; }
+.ds-root .po-phone:has(.ds-input:disabled) .po-phone-prefix { color: var(--meta); cursor: not-allowed; }
+.ds-root .ds-input:disabled { -webkit-text-fill-color: var(--meta); opacity: 1; }

@@ -19,7 +19,7 @@ type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N
 
 const order = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, order_number: n, buyer_name: `Buyer ${n}`, payment_status: "verified", method: "bank", state_version: 3, price_centavos: 148800, created_at: "2026-12-04T02:00:00Z", package: "regular", ...over });
 
-async function openPage(o: { orders: Record<string, unknown>[]; contact?: { status: number; body: unknown }; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; address?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown } }) {
+async function openPage(o: { orders: Record<string, unknown>[]; onb?: { status: number; body: unknown }; contact?: { status: number; body: unknown }; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; address?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown } }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders"); doc.body.appendChild(app);
   const sec = doc.createElement("section"); sec.setAttribute("id", "view-orders"); app.appendChild(sec);
@@ -36,6 +36,7 @@ async function openPage(o: { orders: Record<string, unknown>[]; contact?: { stat
     let ans: { status: number; body: unknown } = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
     if (u === "/dashboard/store/api/pack/orders/") ans = { status: 200, body: { orders: o.orders } };
     else if (u === "/dashboard/store/api/pack/registrations/") ans = { status: 200, body: { registrations: (o.toReg ?? []).map((n) => ({ id: "m-" + n, order_number: n, status: "ready_to_register" })) } };
+    else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/onboarding-link\/$/.test(u)) ans = o.onb ?? { status: 200, body: { sent: true, sent_to: "ana@example.test" } };
     else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/contact\/$/.test(u)) ans = o.contact ?? { status: 200, body: { email: "new@example.test", mobile: "09171234567", saved_message: "Saved. The new email is on file." } };
     else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/address\/$/.test(u)) ans = o.address ?? { status: 200, body: { ok: true } };
     else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/(approve|reject)\/$/.test(u)) ans = o.decision ?? { status: 200, body: { ok: true } };
@@ -835,4 +836,56 @@ test("sante-overrides.css restyles the verbatim TWCinc sheets' greens and loads 
     assert.ok(o > src.indexOf(`asset("css/${after}")`) && o < src.indexOf('asset("css/pack-focus.css")'), f);
     assert.ok(o > src.indexOf('asset("css/pack-landing.min.css")'), f);
   }
+});
+
+/* Email onboarding link (ClickUp z8uq9mqc4b): the Delivery card of Show details. */
+const MC = { name: "Ana", email: "ana@example.test", mobile: "+639175550705", email_state: "pending", mobile_state: "pending", has_signed_in: false, can_update: true };
+const ONB = (over: Record<string, unknown> = {}) => ({ onboarding_link: { available: true, reason: "", message: "" }, member_contact: MC, delivery_address: {}, ...over });
+const openDetails = async (t: Awaited<ReturnType<typeof openPage>>) => { t.btns(t.cell(t.rows()[0], "ol-act")).filter((b) => /details/.test(b.getAttribute("aria-label") ?? ""))[0].fire("click"); await t.settle(); };
+const onbBtn = (t: Awaited<ReturnType<typeof openPage>>) => t.btns(t.$("po-body")).filter((b) => b.textContent === "Email onboarding link")[0];
+
+test("Email onboarding link: shown in the Delivery card when the API says available; confirm names the email, then one POST and a toast with the address", async () => {
+  const t = await openPage({ orders: [order("o1", "SMP0001")], detail: ONB() });
+  await openDetails(t);
+  assert.ok(onbBtn(t), "the button is there");
+  assert.equal(t.calls.filter((c) => /onboarding-link/.test(c)).length, 0, "nothing is sent by showing it");
+  onbBtn(t).fire("click"); await t.settle();
+  assert.match(dlgText(t), /Send the onboarding link to ana@example\.test\?/);
+  assert.ok(!dlgBtns(t).some((b) => b.textContent === "Cancel"), "X only, no Cancel");
+  assert.equal(t.calls.filter((c) => /onboarding-link/.test(c)).length, 0, "the confirm step sends nothing");
+  dlgBtns(t).filter((b) => b.textContent === "Send link")[0].fire("click"); await t.settle();
+  assert.deepEqual(t.calls.filter((c) => /onboarding-link/.test(c)), ["POST /dashboard/store/api/pack/orders/o1/onboarding-link/ {}"]);
+  assert.match(t.doc.body.textContent, /Onboarding link sent to ana@example\.test/);
+  assert.equal(dlgText(t), "", "the pop-up closed");
+});
+
+test("Email onboarding link: also shown when an address is on file but registration details are open, and next to Add shipping details", async () => {
+  const t = await openPage({ orders: [order("o1", "SMP0001")], detail: ONB({ delivery_address: { receiver_name: "Ana", line: "1 Rd", city: "Pasig" } }) });
+  await openDetails(t);
+  assert.ok(onbBtn(t));
+});
+
+test("Email onboarding link: hidden when onboarding is complete, the order is not paid, or an older API says nothing", async () => {
+  for (const detail of [ONB({ onboarding_link: { available: false, reason: "complete", message: "This buyer has already finished onboarding." } }), ONB({ onboarding_link: { available: false, reason: "not_paid", message: "x" } }), { member_contact: MC }]) {
+    const t = await openPage({ orders: [order("o1", "SMP0001")], detail });
+    await openDetails(t);
+    assert.equal(onbBtn(t), undefined);
+  }
+});
+
+test("Email onboarding link: a confirmed mobile shows the API's sentence, not a button", async () => {
+  const message = "This buyer's mobile number is already confirmed, so the emailed link does not apply. The buyer can sign in on the store with an SMS code to continue.";
+  const t = await openPage({ orders: [order("o1", "SMP0001")], detail: ONB({ onboarding_link: { available: false, reason: "mobile_confirmed", message } }) });
+  await openDetails(t);
+  assert.equal(onbBtn(t), undefined);
+  assert.ok(t.$("po-body").textContent.includes("sign in on the store with an SMS code"));
+});
+
+test("Email onboarding link: a 429 shows the API's sentence and sends nothing twice", async () => {
+  const t = await openPage({ orders: [order("o1", "SMP0001")], detail: ONB(), onb: { status: 429, body: { error: { code: "rate_limited", message: "The onboarding link was already sent 3 times in the last hour. Please wait before sending it again." } } } });
+  await openDetails(t);
+  onbBtn(t).fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Send link")[0].fire("click"); await t.settle();
+  assert.match(t.doc.body.textContent, /already sent 3 times in the last hour/);
+  assert.doesNotMatch(t.doc.body.textContent, /Onboarding link sent to/);
 });

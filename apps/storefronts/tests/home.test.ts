@@ -57,7 +57,7 @@ test("every Shop link and every Shop / Explore button goes to the owner's partne
   assert.equal(count("Shop Sant&eacute; Products"), 3);
   assert.equal(count('href="/dashboard/sign-in/"'), 1); // Login only: no Track Order link
   assert.equal(count('next=orders'), 0);
-  assert.equal(count('href="/funnel/membership-pack/landing-page/"'), 0); // the footer no longer links the Membership Package
+  assert.equal(count('href="/funnel/membership-pack/"'), 0); // the footer no longer links the Membership Package
 });
 
 test("the owner's username is URL-encoded; a missing, empty or blank one falls back to the Philippines partner shop; nothing is hard-coded", () => {

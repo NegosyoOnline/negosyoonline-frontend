@@ -1,4 +1,4 @@
-/* The Membership Pack landing page, /funnel/membership-pack/landing-page/.
+/* The Membership Pack landing page, /funnel/membership-pack/.
 
    Transcribed from TWCinc's negosyoonline_sante_pack/landing.html with _cta.html, _faq_item.html and _icon.html
    (includes expanded). Markup, class names, text and order are the template's. Different from it, on purpose: the

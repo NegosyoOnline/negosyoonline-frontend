@@ -4,7 +4,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GET as homeGet } from "../src/app/route.ts";
-import { GET as landingGet } from "../src/app/funnel/membership-pack/landing-page/route.ts";
+import { GET as landingGet } from "../src/app/funnel/membership-pack/route.ts";
+import { GET as oldLandingGet, POST as oldLandingPost } from "../src/app/funnel/membership-pack/landing-page/route.ts";
+import { GET as legacyGet } from "../src/app/membership-pack/[[...tail]]/route.ts";
 import { GET as packCheckoutGet } from "../src/app/funnel/membership-pack/checkout/route.ts";
 import { GET as dashboardGet } from "../src/app/dashboard/route.ts";
 import { GET as purchasesGet } from "../src/app/dashboard/purchases/route.ts";
@@ -86,15 +88,15 @@ test("home: a host that is not served asks only the site and the pack, and answe
 
 test("membership-pack landing page: the site and the pack are asked together; a pack that is off is the neutral 404", async () => {
   await withApi({}, async (seen) => {
-    const r = await landingGet(get("/funnel/membership-pack/landing-page/"));
+    const r = await landingGet(get("/funnel/membership-pack/"));
     assert.equal(r.status, 200);
     assert.ok(overlap(seen, "site", "pack"));
   });
   await withApi({ pack: false }, async () => {
-    assert.equal((await landingGet(get("/funnel/membership-pack/landing-page/"))).status, 404);
+    assert.equal((await landingGet(get("/funnel/membership-pack/"))).status, 404);
   });
   await withApi({ served: false }, async () => {
-    assert.equal((await landingGet(get("/funnel/membership-pack/landing-page/"))).status, 404);
+    assert.equal((await landingGet(get("/funnel/membership-pack/"))).status, 404);
   });
 });
 
@@ -143,5 +145,26 @@ test("store policy page: the site and the policy are asked together", async () =
     const r = await policyGet(get("/privacy-policy/"));
     assert.equal(r.status, 200);
     assert.ok(overlap(seen, "site", "policies/privacy-policy"));
+  });
+});
+
+test("the old landing-page address redirects to /funnel/membership-pack/ with the query string kept (a ?ref= link survives)", async () => {
+  await withApi({}, async () => {
+    const r = await oldLandingGet(get("/funnel/membership-pack/landing-page/?ref=ana.reyes&utm_source=x"));
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.get("location"), "/funnel/membership-pack/?ref=ana.reyes&utm_source=x");
+    assert.equal(r.headers.get("cache-control"), "no-store");
+    assert.equal(r.headers.get("x-robots-tag"), "noindex");
+    const bare = await oldLandingGet(get("/funnel/membership-pack/landing-page/"));
+    assert.equal(bare.headers.get("location"), "/funnel/membership-pack/");
+    const post = await oldLandingPost(new Request("http://demo.test/funnel/membership-pack/landing-page/?ref=a", { method: "POST", headers: { host: "demo.test" } }));
+    assert.equal(post.status, 307);
+    assert.equal(post.headers.get("location"), "/funnel/membership-pack/?ref=a");
+    const legacy = await legacyGet(get("/membership-pack/?ref=ana"), { params: Promise.resolve({ tail: undefined }) });
+    assert.equal(legacy.status, 302);
+    assert.equal(legacy.headers.get("location"), "/funnel/membership-pack/?ref=ana");
+  });
+  await withApi({ served: false }, async () => {
+    assert.equal((await oldLandingGet(get("/funnel/membership-pack/landing-page/?ref=a"))).status, 404);
   });
 });

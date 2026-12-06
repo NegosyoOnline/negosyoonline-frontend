@@ -165,7 +165,7 @@ test("the sale page, ended (or an older backend): the ended words and the pack l
   for (const pack of [ENDED, BASE]) {
     const page = upgradeSaleContent(packContext(SITE, pack, NOW), pack, NOW).value;
     assert.ok(page.includes("The Santé Business Upgrade Sale has ended. Thank you!"));
-    assert.ok(page.includes('href="/funnel/membership-pack/landing-page/"') && page.includes("₱1,488.00"));
+    assert.ok(page.includes('href="/funnel/membership-pack/"') && page.includes("₱1,488.00"));
     assert.ok(!page.includes("package=sale") && !page.includes("data-us-buy") && !page.includes("data-us-ends"));
   }
 });
@@ -290,8 +290,8 @@ test("a sale checkout: the back link and the logo go to the Upgrade Sale; the re
   assert.match(sale, /<a href="\/funnel\/upgrade-sale\/" class="pp-brandlink/);
   assert.ok(!sale.includes("Back to the Santé Membership Package") && !sale.includes("Back to the Sant&eacute; Membership Package"));
   const regular = await text(await checkoutGet(flowOf(f, OPEN)));
-  assert.match(regular, /<a href="\/funnel\/membership-pack\/landing-page\/" class="pp-co-back/);
-  assert.match(regular, /<a href="\/funnel\/membership-pack\/landing-page\/" class="pp-brandlink/);
+  assert.match(regular, /<a href="\/funnel\/membership-pack\/" class="pp-co-back/);
+  assert.match(regular, /<a href="\/funnel\/membership-pack\/" class="pp-brandlink/);
   assert.ok(regular.includes("Back to the Sant&eacute; Membership Package"));
   const page = checkoutDocument(packContext(SITE, OPEN, NOW, A), checkoutModel({ accounts: [], package: A, sale_cards: [A, B] })).value;
   assert.ok(page.includes("Back to the Upgrade Sale"));

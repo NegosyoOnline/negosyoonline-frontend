@@ -10,7 +10,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const HQ_JS = path.join(HERE, "..", "..", "hq", "public", "assets", "js");
 export const DASH_PIM = path.join(HERE, "..", "public", "assets", "js", "pim");
 /* Every HQ pim-*.js except pim-fake.js (the development sample data adapter, never shipped to the dash). Load order is the HQ page's. */
-export const FILES = ["pim-wire.js", "pim-api.js", "pim-fields.js", "pim-kit.js", "pim-controls.js", "pim-editor.js", "pim-lists.js", "pim-screens.js",
+export const FILES = ["pim-wire.js", "pim-api.js", "pim-fields.js", "pim-kit.js", "pim-controls.js", "pim-editor.js", "pim-lists.js", "pim-screens.js", "pim-groups.js",
   "pim-lib-schema.js", "pim-lib-screens.js", "pim-lib-thumbs.js", "pim-lib-media.js", "pim-lib-links.js", "pim-review.js", "pim-preview.js", "pim-app.js"];
 
 /* 1. Every address the editor writes (a link, a route name) lives under /product-information/ in the dash, not /products/ (the HQ page). */

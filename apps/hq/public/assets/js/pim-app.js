@@ -10,6 +10,7 @@
   var SECTIONS = [
     { href: "/products/", label: "Products", screen: "variants" },
     { href: "/products/families/", label: "Families", screen: "families" },
+    { href: "/products/groups/", label: "Display groups", screen: "groups" },
     { href: "/products/categories/", label: "Categories", screen: "categories" }
   ];
   (pim.libs ? pim.libs.LIBS : []).forEach(function (lib) {

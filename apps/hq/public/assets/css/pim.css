@@ -241,3 +241,16 @@ body.dash-app .pv .pv-tabs.set-tabs button[aria-selected="true"] { background: v
 /* a locked field (a saved variant's SKU): dimmed, with a not-allowed pointer, and its note under it */
 .pim-locked input:disabled, .pim-locked textarea:disabled { opacity: .55; cursor: not-allowed; border-style: dashed; }
 .pim-lock-note { margin-top: 6px; }
+
+/* display groups (z8uq9mqc4e): option groups, their values and the member products */
+.pim-grp-card { margin-top: 16px; }
+.pim-grp-opt { padding: 12px; margin-bottom: 12px; }
+.pim-grp-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 8px; }
+.pim-grp-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.pim-grp-pair label, .pim-grp-vh { display: block; }
+.pim-grp-vals { margin: 6px 0 8px; }
+.pim-grp-val { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; }
+.pim-grp-bad td { background: var(--danger-bg, rgba(200, 40, 40, .08)); }
+.pim-grp-errrow td { padding-top: 0; }
+.pim-groupline { margin: 0 0 12px; }
+@media (max-width: 640px) { .pim-grp-val { grid-template-columns: 1fr 1fr; } }

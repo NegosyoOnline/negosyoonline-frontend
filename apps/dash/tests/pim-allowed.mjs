@@ -30,6 +30,24 @@ export const FILE_RULES = {
   ],
 };
 
+/* 3. pim-lib-media.js: "Add a video" (z8uq9mqbqk). The dash store owner uploads a video file (js/pim-video.js, dash only: the HQ staff route offers no
+   video upload); the HQ screen keeps its paste-a-link dialog. Without window.NOPimVideo the dash file behaves as the HQ one does. */
+FILE_RULES["pim-lib-media.js"] = [
+    ["For a video, use Add a Bunny video.", "For a video, use Add a video."],
+    ["title: \"Add a Bunny video\"", "title: \"Paste a Bunny Stream link\""],
+    [" A video file cannot be uploaded here.\";", "\";"],
+    ["b.appendChild(el(\"span\", \"small\", r.url)); td.appendChild(b);", "b.appendChild(el(\"span\", \"small\", r.url)); if (window.NOPimVideo) window.NOPimVideo.tag(r, b); td.appendChild(b);"],
+    ["\"no-btn no-btn-ghost\", \"Add a Bunny video\");", "\"no-btn no-btn-ghost\", \"Add a video\");"],
+    ["vb.addEventListener(\"click\", function () { videoDialog(function ()", "vb.addEventListener(\"click\", function () { (window.NOPimVideo ? window.NOPimVideo.dialog : videoDialog)(function ()"],
+];
+
+/* 4. pim-fields.js: the video help (z8uq9mqbqk). In the dash a video is added in the media library with Add a video; HQ keeps its paste text. */
+FILE_RULES["pim-fields.js"] = [
+  ["help: \"Pick a video from the media library. Add one there with its Bunny Stream embed link.\" }),", "help: \"Pick a video from the media library (add it there with Add a video).\" }),"],
+  ["help: \"Pick a video from the media library (added there with its Bunny Stream embed link).\" }),", "help: \"Pick a video from the media library (add it there with Add a video).\" }),"],
+  ["t(\"video\", \"Step video\", \"usage\", { type: \"media\", mediaKind: \"video\" })", "t(\"video\", \"Step video\", \"usage\", { type: \"media\", mediaKind: \"video\", help: \"Pick a video from the media library (add it there with Add a video).\" })"],
+];
+
 export function transform(file, text) {
   let out = text.split(PREFIX[0]).join(PREFIX[1]);
   for (const [from, to] of FILE_RULES[file] || []) {

@@ -83,12 +83,12 @@ test("media rows have key and kind; an image or PDF uploads with restricted; a v
   assert.deepEqual([v.status, v.data.kind, v.data.url], [201, "video", "https://iframe.mediadelivery.net/embed/123456/0a1b2c3d-0000-4000-8000-000000000001"]);
 });
 
-test("the media screen has a Restricted checkbox on upload, an Add a Bunny video button and a Preview column", async () => {
+test("the media screen has a Restricted checkbox on upload, an Add a video button and a Preview column", async () => {
   const p = pimOpen();
   const mount = p.doc.createElement("div"); p.doc.body.appendChild(mount);
   p.pim.screens.lib_media.list({ mount, go: () => {}, onDirty: () => {} });
   await settle();
-  assert.ok(button(mount, "Add a Bunny video"));
+  assert.ok(button(mount, "Add a video"));
   assert.ok(mount.all((n) => n.tagName === "TH" && n.textContent === "Preview").length);
   button(mount, "Upload file").click();
   const dlg = klass(p.doc.body, "pim-dialog")[0];

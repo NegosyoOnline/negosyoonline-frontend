@@ -53,13 +53,13 @@
     inh("videos", "Education videos", "media", "repeat", { max: 10, itemLabel: "Video",
       item: [t("video", "Video", "media", { type: "media", mediaKind: "video", required: true }), t("title", "Title", "media", { required: true, max: 120 }), t("description", "Description", "media", { type: "textarea", max: 500 }),
         t("poster", "Poster image", "media", { type: "media", mediaKind: "image" }), t("transcript", "Transcript", "media", { type: "textarea", max: 5000 })],
-      help: "Pick a video from the media library. Add one there with its Bunny Stream embed link." }),
+      help: "Pick a video from the media library (add it there with Add a video)." }),
     /* 3. Overview & Highlights (21.3) */
     inh("overview", "Overview", "overview", "blocks", { bundle: "about", help: "Long text as paragraphs, headings and lists. Plain text only." }),
     inh("highlights", "Highlights", "overview", "repeat", { max: 5, itemLabel: "Highlight",
       item: [t("text", "Highlight", "overview", { required: true, max: 120 }), t("icon", "Icon", "overview", { type: "select", options: "icons" })] }),
     inh("supporting_image", "Supporting image", "overview", "media", { bundle: "about" }),
-    inh("featured_video", "Featured video", "overview", "media", { mediaKind: "video", help: "Pick a video from the media library (added there with its Bunny Stream embed link)." }),
+    inh("featured_video", "Featured video", "overview", "media", { mediaKind: "video", help: "Pick a video from the media library (add it there with Add a video)." }),
     inh("quick_facts", "Product at a glance", "overview", "repeat", { max: 8, itemLabel: "Quick fact",
       item: [t("label", "Label", "overview", { required: true, max: 40 }), t("value", "Value", "overview", { required: true, max: 80 }), t("icon", "Icon", "overview", { type: "select", options: "icons" })] }),
     /* 4. Health & Wellness (21.4): the topic lives in the Health & Wellness Library and its reviewed link to a family on the Product links page (contract S v2: family level only) */
@@ -77,7 +77,7 @@
     inh("dietary", "Dietary notes", "ingredients", "repeat", { max: 8, itemLabel: "Note", item: [t("text", "Note", "ingredients", { required: true, max: 80 })] }),
     /* 6. Usage & Precautions */
     inh("usage_steps", "Usage steps", "usage", "repeat", { bundle: "usage", max: 10, itemLabel: "Step",
-      item: [t("title", "Title", "usage", { max: 120 }), t("text", "Instruction", "usage", { type: "textarea", required: true, max: 1000 }), t("image", "Step image", "usage", { type: "media" }), t("video", "Step video", "usage", { type: "media", mediaKind: "video" })] }),
+      item: [t("title", "Title", "usage", { max: 120 }), t("text", "Instruction", "usage", { type: "textarea", required: true, max: 1000 }), t("image", "Step image", "usage", { type: "media" }), t("video", "Step video", "usage", { type: "media", mediaKind: "video", help: "Pick a video from the media library (add it there with Add a video)." })] }),
     inh("usage_recommended", "Recommended use", "usage", "textarea", { bundle: "usage", max: 400 }),
     inh("usage_storage", "Storage", "usage", "textarea", { bundle: "usage", max: 400 }),
     inh("precautions", "Precautions", "usage", "repeat", { bundle: "usage", max: 10, itemLabel: "Precaution", item: [t("text", "Precaution", "usage", { type: "textarea", required: true, max: 400 })] }),

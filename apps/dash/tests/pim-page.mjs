@@ -13,8 +13,8 @@ export const BASE = "http://api.test/v1";
 export const SITE = "site_aaaaaaaaaaaaaaaaaaaa";
 export const SITE_BASE = BASE + "/sites/" + SITE + "/";
 /* The scripts the HQ page loads before pim-app.js (HQ tests/pim-page.mjs FILES), with pim-dash.js for hq.js and finance-common.js. */
-export const FILES = ["pim-dash.js", ...PIM_FILES.filter((f) => f !== "pim-app.js"), "pim-fake.js"];
-const where = (f) => (f === "pim-dash.js" ? DASH_JS : f === "pim-fake.js" ? HQ_JS : DASH_PIM);
+export const FILES = ["pim-dash.js", "pim-video.js", ...PIM_FILES.filter((f) => f !== "pim-app.js"), "pim-fake.js"];
+const where = (f) => (f === "pim-dash.js" || f === "pim-video.js" ? DASH_JS : f === "pim-fake.js" ? HQ_JS : DASH_PIM);
 
 /* answers(call) gives [status, body], or "offline" for a call that never gets an answer. globals: what a page needs that a bare context lacks. */
 export function open(files, { ids = [], pathname = "/product-information/", answers = () => "offline", globals = {}, config = {} } = {}) {

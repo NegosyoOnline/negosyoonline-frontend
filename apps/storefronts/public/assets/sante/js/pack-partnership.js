@@ -174,3 +174,28 @@
     b.addEventListener("click", function () { copy(b.getAttribute("data-phq-copy") || "", b.getAttribute("data-phq-msg") || "Copied."); });
   });
 })();
+
+/* The unread count bubble on the SMS Marketing menu item (PARTNERSHIP-UI item 4, ClickUp z8uq9mqbcd). The menu is drawn by the server on every Partnership page, but the bubble was
+   only ever drawn by the SMS page's own script (sms-inbox.js / store-inbox.js), so on Referral Links, Prospects, My Team, Academy, Media Library, Legacy Distributor and Settings it
+   was missing. Here it is read ONCE per page load from the same unread-count source the SMS page uses (GET inquiries/unread/?channel=sms: the owner's store proxy, or the
+   distributor's own SMS proxy), with no timer: the SMS page keeps its own 60 s refresh and draws its own bubble, so that page is skipped. The same .sec-count badge as
+   Academy and Media Library; no bubble at 0, on any failure, or when the member has no SMS item. */
+(function () {
+  var links = document.querySelectorAll('a[data-phq="store-sms-tab"], a[data-phq="sms-tab"]');
+  if (!links || !links.length) return;
+  Array.prototype.forEach.call(links, function (a) {
+    if (a.getAttribute("aria-current") === "page") return; /* the SMS page: its own script draws and refreshes it */
+    var owner = a.getAttribute("data-phq") === "store-sms-tab";
+    fetch((owner ? "/dashboard/store/api" : "/dashboard/sms/api") + "/inquiries/unread/?channel=sms", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var n = d && typeof d.count === "number" && isFinite(d.count) ? Math.floor(d.count) : 0;
+        if (n <= 0 || a.querySelector(".sec-count")) return;
+        var b = document.createElement("span");
+        b.className = "sec-count tnum"; b.textContent = n > 99 ? "99+" : String(n);
+        a.appendChild(document.createTextNode(" ")); a.appendChild(b);
+        a.setAttribute("aria-label", "SMS Marketing, " + n + " unread");
+      })
+      .catch(function () {});
+  });
+})();

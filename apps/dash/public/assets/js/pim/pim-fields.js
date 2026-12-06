@@ -59,7 +59,7 @@
     inh("highlights", "Highlights", "overview", "repeat", { max: 5, itemLabel: "Highlight",
       item: [t("text", "Highlight", "overview", { required: true, max: 120 }), t("icon", "Icon", "overview", { type: "select", options: "icons" })] }),
     inh("supporting_image", "Supporting image", "overview", "media", { bundle: "about" }),
-    inh("featured_video", "Featured video", "overview", "media", { mediaKind: "video", help: "Pick a video from the media library (add it there with Add a video)." }),
+    inh("featured_video", "Featured video", "overview", "media", { mediaKind: "video", help: "Pick a video from the media library (add it there with Add a video). It shows on the product page on its own; you don't need to add it under Education videos." }),
     inh("quick_facts", "Product at a glance", "overview", "repeat", { max: 8, itemLabel: "Quick fact",
       item: [t("label", "Label", "overview", { required: true, max: 40 }), t("value", "Value", "overview", { required: true, max: 80 }), t("icon", "Icon", "overview", { type: "select", options: "icons" })] }),
     /* 4. Health & Wellness (21.4): the topic lives in the Health & Wellness Library and its reviewed link to a family on the Product links page (contract S v2: family level only) */

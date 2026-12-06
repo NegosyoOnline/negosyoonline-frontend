@@ -874,7 +874,7 @@ test("Email onboarding link: hidden when onboarding is complete, the order is no
 });
 
 test("Email onboarding link: a confirmed mobile shows the API's sentence, not a button", async () => {
-  const message = "This buyer's mobile number is already confirmed, so the emailed link does not apply. She can sign in on the store with an SMS code to continue.";
+  const message = "This buyer's mobile number is already confirmed, so the emailed link does not apply. The buyer can sign in on the store with an SMS code to continue.";
   const t = await openPage({ orders: [order("o1", "SMP0001")], detail: ONB({ onboarding_link: { available: false, reason: "mobile_confirmed", message } }) });
   await openDetails(t);
   assert.equal(onbBtn(t), undefined);

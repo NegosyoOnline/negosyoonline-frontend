@@ -256,7 +256,7 @@
     var o = find(id), d = S.details[id], to = onbEmail(d); if (!o || !to) return;
     var st = { busy: false }, sx = shell(opener);
     sx.title("Email onboarding link, order " + o.order_number);
-    add(sx.dlg, h("p", "po-note-line", "Send the onboarding link to " + to + "?"), h("p", "po-sub", "She can continue with her delivery address and Santé registration details. The link works once and expires in 7 days. A new link replaces the previous one."));
+    add(sx.dlg, h("p", "po-note-line", "Send the onboarding link to " + to + "?"), h("p", "po-sub", "The buyer can continue with the delivery address and Santé registration details. The link works once and expires in 7 days. A new link replaces the previous one."));
     var go = btn("Send link", "no-btn-primary", function () {
       if (st.busy) return;
       st.busy = true; go.setAttribute("aria-busy", "true");

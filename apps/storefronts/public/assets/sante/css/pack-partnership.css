@@ -1,7 +1,7 @@
 /* Partner HQ (/dashboard/partnership/), after TWCinc app/static/dashboard/subscriber/css/partnership.css, in the Santé member theme:
    green var(--sante-green-dark,#03572d) / var(--sante-green,#007A3D) / #8CC63F in place of TWC navy and gold, light-blue focus (#6C8CFF, never gold), light and dark
    (html[data-theme="dark"]), a phone width with no sideways page scroll (only the tables scroll inside their own box). Loaded after pack-member-bar.css. */
-.phq { --g: var(--sante-green-dark,#03572d); --g2: var(--sante-green,#007A3D); --gl: #8CC63F; --tint: var(--sante-green-tint); --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; display: flex; flex-direction: column; gap: 16px; max-width: 100%; }
+.phq { --g: var(--sante-green-dark,#03572d); --g2: var(--sante-green,#007A3D); --tint: var(--sante-green-tint); --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; display: flex; flex-direction: column; gap: 16px; max-width: 100%; }
 .phq .tnum { font-variant-numeric: tabular-nums; }
 .phq .muted { color: var(--mut); }
 .phq button, .phq input { font-family: inherit; }
@@ -16,19 +16,19 @@
 .phq .rank-hero { background: var(--g); border: 0; color: #fff; padding: 30px 24px; overflow: hidden; }
 .phq .rank-div { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 0 0 22px; }
 .phq .rank-div::before, .phq .rank-div::after { content: ""; flex: 0 1 110px; min-width: 24px; height: 1px; background: rgba(255,255,255,.25); }
-.phq .rank-div span { color: var(--gl); font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
+.phq .rank-div span { color: var(--sante-green-on-dark); font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; }
 /* Rank Milestones: the connector line between the dots is ported from TWCinc app/static/dashboard/subscriber/css/partnership.css (.rr-step::before, the "rank rail"), with the template
    /Users/edgeronilla/Dev/twcinc/app/partnership/templates/partnership/partials/_rank_hero.html. Eight milestones in one row; on a phone the row wraps into two rows of four and the line runs per row. */
 .phq .rank-rail { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 22px 0; }
 .phq .rr-step { padding: 0 2px; position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 .phq .rr-step::before { content: ""; position: absolute; top: 15px; right: 50%; width: 100%; height: 3px; border-radius: 2px; background: rgba(255,255,255,.2); }
 .phq .rr-step:first-child::before { display: none; }
-.phq .rr-step.done + .rr-step.done::before, .phq .rr-step.done + .rr-step.current::before { background: var(--gl); }
+.phq .rr-step.done + .rr-step.done::before, .phq .rr-step.done + .rr-step.current::before { background: var(--sante-green); }
 .phq .rr-dot { position: relative; z-index: 1; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; background: var(--sante-green,#1F6F45); color: var(--sante-green-on-dark,#D6EBDD); border: 2px solid rgba(255,255,255,.25); }
-.phq .rr-step.done .rr-dot { background: var(--gl); color: var(--g); border-color: var(--gl); }
-.phq .rr-step.current .rr-dot { background: #fff; color: var(--g); border-color: #fff; box-shadow: 0 0 0 4px rgba(140,198,63,.4); }
+.phq .rr-step.done .rr-dot { background: var(--sante-green); color: #fff; border-color: var(--sante-green-on-dark); }
+.phq .rr-step.current .rr-dot { background: #fff; color: var(--g); border-color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--sante-green-on-dark) 40%, transparent); }
 .phq .rr-lbl { font-size: 14px; color: var(--sante-green-on-dark,#B9D8C3); font-weight: 700; text-align: center; line-height: 1.25; overflow-wrap: anywhere; }
-.phq .rr-you { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gl); min-height: 16px; line-height: 16px; }
+.phq .rr-you { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--sante-green-on-dark); min-height: 16px; line-height: 16px; }
 .phq .rr-step.future .rr-dot { background: var(--sante-green-dark,#094E26); color: var(--sante-green-on-dark,#9CC4AB); }
 .phq .rr-step.future .rr-lbl { opacity: .75; }
 @media (max-width: 767px) { .phq .rank-rail { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 0; } .phq .rr-step:nth-child(4n+1)::before { display: none; } .phq .rank-hero { padding: 24px 12px; } .phq .rank-div { margin-bottom: 20px; } .phq .rr-dot { width: 32px; height: 32px; font-size: 13px; } .phq .rr-step::before { top: 14px; } .phq .rr-lbl { font-size: 13px; } .phq .rr-you:empty { display: none; } }
@@ -64,12 +64,15 @@
 .phq .tbl-search input:focus-visible { outline: none; }
 @media (max-width: 560px) { .phq .tbl-search { margin-left: 0; flex-basis: 100%; } }
 .phq .chipscroll { min-width: 0; margin-bottom: 12px; }
-.phq .chipseg { display: flex; gap: 4px; background: var(--ice); border: 1px solid var(--line); border-radius: 10px; padding: 3px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.phq .chipseg { display: flex; gap: 0; background: var(--ice); border: 1px solid var(--line); border-radius: 10px; padding: 0; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
 .phq .chipseg::-webkit-scrollbar { display: none; }
-.phq .chipseg .chip { flex: 0 0 auto; appearance: none; border: 0; background: transparent; color: var(--mut); font-size: 14px; font-weight: 700; padding: 8px 12px; min-height: 36px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.phq .chipseg .chip { flex: 0 0 auto; appearance: none; border: 0; background: transparent; color: var(--mut); font-size: 14px; font-weight: 700; padding: 8px 12px; min-height: 36px; border-radius: 0; cursor: pointer; white-space: nowrap; }
+.phq .chipseg .chip:first-child { border-radius: 9px 0 0 9px; }
+.phq .chipseg .chip:last-child { border-radius: 0 9px 9px 0; }
+.phq .chipseg .chip:only-child { border-radius: 9px; }
 .phq .chipseg .chip:hover { color: var(--g); }
 .phq .chipseg .chip.on { background: var(--g); color: #fff; }
-.phq .chipseg .chip:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 1px; }
+.phq .chipseg .chip:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: -2px; }
 .phq .tbl-wrap { overflow-x: auto; max-width: 100%; }
 .phq table.tbl { width: 100%; border-collapse: collapse; min-width: 640px; }
 .phq .tbl th { text-align: left; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: #F4F8F5; color: #5B6B63; padding: 9px 10px; border-bottom: 1px solid var(--line); } /* the neutral grey table head, pinned (Coach Ed, 2026-12-06) */
@@ -146,8 +149,8 @@ html[data-theme="dark"] .phq-card, html[data-theme="dark"] .phq .course { backgr
 html[data-theme="dark"] .phq .course-t, html[data-theme="dark"] .phq .acad-sum-t { color: #E6EDE9; }
 html[data-theme="dark"] .phq .rank-hero { background: var(--sante-green-dark); border: 1px solid var(--sante-green-dark,#1f5a3a); }
 html[data-theme="dark"] .phq .rank-ring-in { background: var(--sante-green-dark,#0f3d24); }
-html[data-theme="dark"] .phq .rank-div span { color: var(--sante-green-on-dark,#a5da66); }
-html[data-theme="dark"] .phq .rr-step.done .rr-dot { background: #8CC63F; color: var(--sante-green-dark,#0f3d24); }
+html[data-theme="dark"] .phq .rank-div span { color: var(--sante-green-on-dark); }
+html[data-theme="dark"] .phq .rr-step.done .rr-dot { background: var(--sante-green); color: #fff; border-color: var(--sante-green-on-dark); }
 html[data-theme="dark"] .phq .rr-step.current .rr-dot { color: var(--sante-green-dark,#0f3d24); }
 html[data-theme="dark"] .phq .fn-head { background: var(--sante-green-dark,#0f3d24); }
 html[data-theme="dark"] .phq .chipseg .chip.on { background: var(--sante-green,#2e7d4f); color: #fff; }
@@ -252,7 +255,7 @@ html[data-theme="dark"] .phq .sms-app {
 .phq .ds-root .ds-input:focus, .phq .ds-root .ds-input:focus-visible { box-shadow: none; outline: none; }
 .phq .ds-root .ds-file:focus-visible + .ds-filebtn, .phq .ds-root #ds-file:focus-visible + .ds-filebtn { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .phq .ds-root .ds-sample:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
-.phq .sms-app .jr-root .jr-pr-chip:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.phq .sms-app .jr-root .jr-pr-chip:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: -2px; }
 .phq .sms-app .jr-root .jr-act:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .phq .sms-app .jr-root .jr-dlg-x:focus-visible { box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .phq .sms-app .jr-root .jr-dlg-msg:focus, .phq .sms-app .jr-root .jr-dlg-msg:focus-visible { box-shadow: none; outline: none; }

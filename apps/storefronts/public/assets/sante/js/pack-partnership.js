@@ -48,7 +48,79 @@
     window.addEventListener("hashchange", function () { show(location.hash.replace("#", "")); });
   } else toBody();
 
-  /* search + chips: each table filters its own rows */
+  /* The house dropdown for the member's funnel filter: the same box and keys as the owner's list (owner-dash.js combo(), itself from dash products.js),
+     which this page does not load. The native select stays in the page, hidden, as the source of truth. Opening it selects nothing. textContent only. */
+  function mk(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function combo(select, label) {
+    var wrap = mk("div", "ib-combo"), box = mk("div", "ib-combo-box"), panel = mk("div", "ib-combo-panel"), rows = [], active = -1;
+    var input = mk("input", "ib-combo-input");
+    input.type = "text"; input.setAttribute("role", "combobox"); input.setAttribute("autocomplete", "off"); input.setAttribute("spellcheck", "false"); input.setAttribute("aria-label", label);
+    input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-expanded", "false"); input.setAttribute("aria-controls", select.id + "-list");
+    panel.id = select.id + "-list"; panel.setAttribute("role", "listbox");
+    select.parentNode.insertBefore(wrap, select);
+    select.classList.add("ib-combo-native"); select.setAttribute("tabindex", "-1"); select.setAttribute("aria-hidden", "true");
+    wrap.appendChild(select); box.appendChild(input); box.appendChild(mk("span", "ib-combo-caret")); wrap.appendChild(box); wrap.appendChild(panel);
+    function opts() { return Array.prototype.slice.call(select.children); }
+    function chosen() {
+      var all = opts(), t = all.length ? all[0].textContent : "";
+      for (var i = 0; i < all.length; i++) if (all[i].value === select.value) { t = all[i].textContent; break; }
+      return t;
+    }
+    function isOpen() { return wrap.classList.contains("is-open"); }
+    function mark(i) {
+      active = i;
+      rows.forEach(function (r, n) { r.classList.toggle("is-active", n === i); });
+      if (i >= 0) input.setAttribute("aria-activedescendant", rows[i].id); else input.removeAttribute("aria-activedescendant");
+    }
+    function draw(q) {
+      panel.textContent = ""; rows = [];
+      opts().forEach(function (op) {
+        if (q && op.textContent.toLowerCase().indexOf(q) < 0) return;
+        var on = op.value === select.value, row = mk("div", "ib-combo-opt" + (on ? " is-selected" : ""), op.textContent);
+        row.id = select.id + "-opt-" + rows.length; row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(on));
+        row.addEventListener("click", function () { select.value = op.value; input.value = chosen(); select.dispatchEvent(new Event("change", { bubbles: true })); shut(); input.focus(); });
+        rows.push(row); panel.appendChild(row);
+      });
+      if (!rows.length) panel.appendChild(mk("div", "ib-combo-opt is-disabled", "No matches"));
+      mark(-1);
+    }
+    function place() {
+      var r = box.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 160 && r.top > below;
+      panel.style.left = r.left + "px"; panel.style.width = r.width + "px";
+      panel.style.maxHeight = Math.max(120, Math.min(320, (up ? r.top : below) - 16)) + "px";
+      panel.style.top = up ? "auto" : (r.bottom + 6) + "px";
+      panel.style.bottom = up ? (window.innerHeight - r.top + 6) + "px" : "auto";
+    }
+    function onScroll(e) { if (!panel.contains(e.target)) shut(); }
+    function onDoc(e) { if (!wrap.contains(e.target)) shut(); }
+    function show() {
+      if (isOpen()) return;
+      wrap.classList.add("is-open"); input.setAttribute("aria-expanded", "true");
+      draw(""); place();
+      window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
+    }
+    function shut() {
+      wrap.classList.remove("is-open"); input.setAttribute("aria-expanded", "false"); input.value = chosen(); mark(-1);
+      window.removeEventListener("resize", place); document.removeEventListener("scroll", onScroll, true); document.removeEventListener("click", onDoc);
+    }
+    box.addEventListener("click", function () { show(); input.focus(); });
+    select.addEventListener("change", function () { input.value = chosen(); });
+    input.addEventListener("input", function () { show(); draw(input.value.trim().toLowerCase()); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && input.value !== "" && input.value === chosen()) input.value = "";
+      if (e.key === "Tab") { shut(); return; }
+      if (e.key === "Escape" && isOpen()) { e.preventDefault(); e.stopPropagation(); shut(); return; }
+      if (e.key === "Enter") { e.preventDefault(); if (active >= 0) rows[active].click(); else show(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      if (!isOpen()) { show(); return; }
+      var d = e.key === "ArrowDown" ? 1 : -1, n = rows.length;
+      if (n) mark(active < 0 ? (d > 0 ? 0 : n - 1) : (active + d + n) % n);
+    });
+    input.value = chosen();
+  }
+
+  /* search + chips (+ the funnel on Prospects): each table filters its own rows */
   ["prospects", "team"].forEach(function (key) {
     var body = root.querySelector("[data-phq-body='" + key + "']");
     if (!body) return;
@@ -56,18 +128,23 @@
     var chips = root.querySelector("[data-phq-chips='" + key + "']");
     var none = root.querySelector("[data-phq-none='" + key + "']");
     var attr = key === "prospects" ? "data-stage" : "data-type";
-    var chip = "";
+    var chip = "", funnel = "";
+    var fsel = root.querySelector("[data-phq-funnel='" + key + "']");
     function apply() {
       var q = search ? search.value.trim().toLowerCase() : "";
       var shown = 0;
       body.querySelectorAll("[data-phq-row]").forEach(function (r) {
-        var ok = (!chip || r.getAttribute(attr) === chip) && (!q || (r.getAttribute("data-text") || "").indexOf(q) !== -1);
+        var ok = (!chip || r.getAttribute(attr) === chip) && (!funnel || r.getAttribute("data-funnel") === funnel) && (!q || (r.getAttribute("data-text") || "").indexOf(q) !== -1);
         r.hidden = !ok;
         if (ok) shown += 1;
       });
       if (none) none.hidden = shown !== 0;
     }
     if (search) search.addEventListener("input", apply);
+    if (fsel) {
+      combo(fsel, "Funnel");
+      fsel.addEventListener("change", function () { funnel = fsel.value; apply(); });
+    }
     if (chips) chips.querySelectorAll(".chip, .jr-pr-chip").forEach(function (c) {
       c.addEventListener("click", function () {
         chips.querySelectorAll(".chip, .jr-pr-chip").forEach(function (o) { o.classList.remove("on", "is-on"); o.setAttribute("aria-pressed", "false"); });

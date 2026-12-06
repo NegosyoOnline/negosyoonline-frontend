@@ -74,7 +74,7 @@ const toneOf = (name: string): number => { let n = 0; for (const ch of name) n =
 const MAG = "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z|M21 21l-4.3-4.3";
 
 function prospectRow(p: Prospect): Markup {
-  return html`<tr data-phq-row data-stage="${p.stage}" data-text="${`${p.name} ${sourceLabel(p.source)} ${p.mobile}`.toLowerCase()}">
+  return html`<tr data-phq-row data-stage="${p.stage}" data-funnel="${p.source === "upgrade_sale" ? "upgrade_sale" : "pack_page"}" data-text="${`${p.name} ${sourceLabel(p.source)} ${p.mobile}`.toLowerCase()}">
     <td class="jr-pr-c-who"><div class="jr-pr-who"><span class="jr-pr-av jr-pr-av-${toneOf(p.name)}" aria-hidden="true">${initials(p.name)}</span><span class="jr-pr-id"><span class="jr-pr-name">${p.name}</span><span class="jr-pr-sub">${sourceLabel(p.source)}</span></span></div></td>
     <td class="jr-pr-c-contact"><div class="jr-pr-contact">${p.mobile ? html`<span class="jr-pr-ct"><span class="jr-pr-ct-t tnum">${p.mobile}</span></span>` : html`<span class="jr-pr-none">–</span>`}</div></td>
     <td class="jr-pr-c-video"><span class="jr-pr-video"><span class="jr-pr-track"><span class="jr-pr-fill" style="width:${p.video_percent}%"></span></span><span class="jr-pr-pct">${p.video_percent}%</span></span></td>
@@ -93,9 +93,12 @@ function prospectsSection(hub: Hub, ownerList?: Markup): Markup {
     <div class="fn-head"><div class="card-title-wrap"><span class="card-chip">${SVG(I.target, 15)}</span><div><div class="card-title">Prospects</div><div class="card-sub">Everyone who opened your referral link and has not paid yet</div></div></div>
       <label class="jr-pr-tools jr-in-head">${SVG(I.search, 20)}<input class="jr-pr-q" type="search" placeholder="Search prospects…" aria-label="Search prospects" data-phq-search="prospects"></label></div>
     <div class="sms-app jr-page"><div class="jr-root"><section class="jr-card jr-pr-card"><div class="jr-pr-main">
+    <div class="jr-pr-bar">
     <div class="jr-pr-chips" role="group" aria-label="Filter prospects by stage" data-phq-chips="prospects">
       <button class="jr-pr-chip is-on on" type="button" aria-pressed="true" data-stage="">All</button>
       ${(Object.keys(STAGE_LABELS) as Stage[]).map((s) => html`<button class="jr-pr-chip" type="button" aria-pressed="false" data-stage="${s}">${STAGE_LABELS[s]}</button>`)}
+    </div>
+    <div class="jr-fsel"><select id="phq-funnel" data-phq-funnel="prospects" aria-label="Filter prospects by funnel"><option value="" selected>All funnels</option><option value="pack_page">Membership Pack page</option><option value="upgrade_sale">Upgrade Sale</option></select></div>
     </div>
     ${rows.length === 0
       ? html`<p class="jr-empty" data-phq="empty-prospects">${NO_PROSPECTS}</p>`

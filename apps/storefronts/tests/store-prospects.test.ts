@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { ownerApi } from "../src/lib/owner-flow.ts";
 import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
@@ -150,7 +151,7 @@ test("FIX-2: SMS, Email and Receipt open the right-side drawer (no popup); HEADE
   assert.match(js, /\/inquiries\/conversations\/" \+ encodeURIComponent\(thread\.ref\) \+ "\/reply\/"/); // the inbox's own reply route, no new one
   assert.doesNotMatch(js, /searchToHead|jr-in-head|jr-pr-toolbar|jr-pr-tools/); // the search no longer moves into the card head
   assert.match(js, /h\("label", "ct-qpill ct-search"\)/);
-  assert.match(js, /h\("div", "ct-bar ct-bar-fixed"\); add\(bar, search, chips\)/); // the search on the left, then the pills
+  assert.match(js, /h\("div", "ct-bar ct-bar-fixed ct-bar-funnel"\); add\(bar, search, chips, fsel\)/); // the search on the left, then the pills, then the funnel dropdown
   assert.match(js, /h\("div", "ct-seg ct-seg-scroll"\)/);
   assert.match(js, /"ct-seg-b" \+ \(on \? " is-on" : ""\)/);
   assert.match(js, /h\("span", "ct-chip-n tnum", count\(n\)\)/); // the stage counts the list already carries
@@ -160,7 +161,7 @@ test("FIX-2: SMS, Email and Receipt open the right-side drawer (no popup); HEADE
   assert.doesNotMatch(js, /"jr-pr-chip"|"jr-pr-chip" \+/);
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
   assert.match(css, /\.jr-dw \{ position: fixed; top: 0; right: 0; bottom: 0;/);
-  assert.match(css, /\.jr-pr-chip \{[^}]*border-radius: 999px/); // still the member's own Prospects table (pack-partnership.js)
+  assert.match(css, /\.jr-pr-chip \{[^}]*border-radius: 0;/); // the member's own Prospects bar (pack-partnership.js), segmented: square inner corners
   const cc = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
   assert.match(cc, /\.ct-seg\.ct-seg-scroll \{[^}]*overflow-x: auto/);
   assert.match(cc, /\.ct-seg-b\.is-on \{ background: var\(--sante-green-dark, #094E26\); color: #fff/); // the active pill is the dark green
@@ -210,4 +211,75 @@ test("the drawer texts through the store's SMS line: the proxy passes prospect_m
   assert.match(js, /\/inquiries\/sms\/compose\//);
   assert.match(js, /prospect_mobile: intl\(mobile\)/);
   assert.match(js, /mailHref\(to, siteName, text\)/); // Email Send with no conversation keeps mailto:
+});
+
+/* ---------- PARTNERSHIP-UI (ClickUp z8uq9mqbcd): the funnel filter, the Rank Milestones green, the segmented bars ---------- */
+
+test("the funnel filter: the proxy passes pack_page and upgrade_sale as a field, drops anything else, and All funnels sends nothing", () => {
+  assert.deepEqual(plan("GET", "pack/journey/prospects", { funnel: "pack_page" })?.payload, { funnel: "pack_page" });
+  assert.deepEqual(plan("GET", "pack/journey/prospects", { funnel: "upgrade_sale", stage: "purchased", q: "ana", page: "2" })?.payload, { stage: "purchased", q: "ana", page: 2, funnel: "upgrade_sale" });
+  assert.deepEqual(plan("GET", "pack/journey/prospects", { funnel: "" })?.payload, {});
+  assert.deepEqual(plan("GET", "pack/journey/prospects", { funnel: "all; drop" })?.payload, {});
+});
+
+test("the funnel filter, owner list: &funnel= joins the stage, search and page; the house dropdown starts at All funnels; a change goes back to page 1", () => {
+  const js = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
+  const sandbox: Record<string, unknown> = { window: { NOOwner: {} }, document: {} };
+  vm.runInNewContext(js, sandbox);
+  const util = (sandbox.window as { NOStoreProspects: { util: { prPath: (site: string, pr: Record<string, unknown>) => string } } }).NOStoreProspects.util;
+  assert.equal(util.prPath("7", { page: 1, stage: "", q: "", funnel: "" }), "/sites/7/pack/journey/prospects/?page=1");
+  assert.equal(util.prPath("7", { page: 3, stage: "purchased", q: "ana cruz", funnel: "upgrade_sale" }), "/sites/7/pack/journey/prospects/?page=3&stage=purchased&q=ana%20cruz&funnel=upgrade_sale");
+  assert.equal(util.prPath("7", { page: 1, stage: "", q: "", funnel: "pack_page" }), "/sites/7/pack/journey/prospects/?page=1&funnel=pack_page");
+  assert.match(js, /PR_FUNNELS = \[\["", "All funnels"\], \["pack_page", "Membership Pack page"\], \["upgrade_sale", "Upgrade Sale"\]\]/);
+  assert.match(js, /D\.combo\(sel, "Funnel"\)/); // the house dropdown (owner-dash.js), the native select hidden
+  assert.match(js, /pr\.funnel = sel\.value; pr\.page = 1; prRead\(\)/);
+  assert.match(js, /pr: \{ stage: "", q: "", funnel: "", page: 1/); // default: All funnels
+  assert.match(js, /pr\.q = v; pr\.page = 1; prRead\(\)/); // the search still resets to page 1 and keeps the funnel (prPath reads pr.funnel)
+});
+
+test("the funnel filter, member list: every row carries data-funnel from its source, the dropdown is in the filter row, and the script filters on it with the search and the stage chips", () => {
+  const prospect = (id: string, source: string) => ({ id, name: `P ${id}`, source, video_percent: 10, stage: "landing_page" as const, last_activity: "", mobile: "" });
+  const hub = { ...EMPTY_HUB, referral_username: "juan", prospects: [prospect("a", "upgrade_sale"), prospect("b", "pack_page"), prospect("c", ""), prospect("d", "Messenger")] };
+  const page = partnershipContent({ ...input(false), hub }).value;
+  const rows = page.slice(page.indexOf('data-phq-body="prospects"'), page.indexOf('id="phq-sec-team"'));
+  assert.equal((rows.match(/data-funnel="upgrade_sale"/g) ?? []).length, 1);
+  assert.equal((rows.match(/data-funnel="pack_page"/g) ?? []).length, 3); // pack_page, a blank source and an unknown one: the Membership Pack page, as the funnel line says
+  assert.match(page, /<select id="phq-funnel" data-phq-funnel="prospects" aria-label="Filter prospects by funnel"><option value="" selected>All funnels<\/option><option value="pack_page">Membership Pack page<\/option><option value="upgrade_sale">Upgrade Sale<\/option><\/select>/);
+  assert.ok(page.indexOf('data-phq-chips="prospects"') < page.indexOf('data-phq-funnel="prospects"')); // beside the stage bar, in one filter row (.jr-pr-bar)
+  assert.match(page, /<div class="jr-pr-bar">/);
+  const js = readFileSync(path.join(PUBLIC, "js", "pack-partnership.js"), "utf8");
+  assert.match(js, /\(!funnel \|\| r\.getAttribute\("data-funnel"\) === funnel\)/);
+  assert.match(js, /fsel\.addEventListener\("change", function \(\) \{ funnel = fsel\.value; apply\(\); \}\)/);
+  assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML/);
+  const own = partnershipContent({ ...input(true), ownerProspects: storeProspectsScreen("S") }).value;
+  assert.doesNotMatch(own, /data-phq-funnel/); // the owner's list has its own (js/store-prospects.js)
+});
+
+test("Rank Milestones: the lime is gone from the card; Santé green tokens only, dots and line --sante-green, text and icons on the dark card --sante-green-on-dark", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-partnership.css"), "utf8");
+  const rank = css.split("\n").filter((l) => /\.(rr-|rank-div)/.test(l)).join("\n");
+  assert.doesNotMatch(rank, /#8CC63F|--gl|140,\s*198,\s*63/i);
+  assert.doesNotMatch(css, /--gl\b/);
+  assert.match(css, /\.rr-step\.done \+ \.rr-step\.done::before[^}]*background: var\(--sante-green\)/);
+  assert.match(css, /\.rr-step\.done \.rr-dot \{ background: var\(--sante-green\)/);
+  assert.match(css, /\.rank-div span \{ color: var\(--sante-green-on-dark\)/);
+  assert.match(css, /\.rr-you \{[^}]*color: var\(--sante-green-on-dark\)/);
+  assert.match(css, /html\[data-theme="dark"\] \.phq \.rr-step\.done \.rr-dot \{ background: var\(--sante-green\)/);
+});
+
+test("segmented bars: the first segment has square right corners, the last square left corners, the middle none; the bar keeps its radius and the active segment fills it", () => {
+  const contacts = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
+  assert.match(contacts, /\.ct-seg \{[^}]*padding: 0; gap: 0; overflow: hidden/);
+  assert.match(contacts, /\.ct-seg-b \{[^}]*border-radius: 0;/);
+  assert.match(contacts, /\.ct-seg-b:first-child \{ border-radius: 999px 0 0 999px; \}/);
+  assert.match(contacts, /\.ct-seg-b:last-child \{ border-radius: 0 999px 999px 0; \}/);
+  const part = readFileSync(path.join(PUBLIC, "css", "pack-partnership.css"), "utf8");
+  assert.match(part, /\.chipseg \{[^}]*gap: 0;[^}]*border-radius: 10px; padding: 0/);
+  assert.match(part, /\.chipseg \.chip \{[^}]*border-radius: 0;/);
+  assert.match(part, /\.chipseg \.chip:first-child \{ border-radius: 9px 0 0 9px; \}/);
+  assert.match(part, /\.chipseg \.chip:last-child \{ border-radius: 0 9px 9px 0; \}/);
+  const pros = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");
+  assert.match(pros, /\.jr-pr-chips \{[^}]*gap: 0;[^}]*border-radius: 999px/);
+  assert.match(pros, /\.jr-pr-chip:first-child \{ border-radius: 999px 0 0 999px; \}/);
+  assert.match(pros, /\.jr-pr-chip:last-child \{ border-radius: 0 999px 999px 0; \}/);
 });

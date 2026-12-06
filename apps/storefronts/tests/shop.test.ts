@@ -283,8 +283,8 @@ test("the page uses the shared member container: no max-width of its own, and TW
   const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "shop.css"), "utf8");
   assert.match(css, /\.sh \{[^}]*max-width: none; margin: 0;/);
   assert.doesNotMatch(css, /max-width: 1120px/);
-  assert.match(css, /\.ob-grid \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 340px;/);
-  assert.match(css, /@media \(max-width: 1024px\) \{\s*\.ob-grid \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.match(css, /\.ob-grid \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 480px;/);
+  assert.match(css, /@media \(max-width: 1100px\) \{\s*\.ob-grid \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.doesNotMatch(css, /\.sh-bar|\.sh-layout|\.sh-card\b/); // the round-1 layout is gone
 });
 

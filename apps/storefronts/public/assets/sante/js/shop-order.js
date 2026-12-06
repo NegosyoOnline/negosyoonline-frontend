@@ -151,7 +151,14 @@
     li.appendChild(nm); li.appendChild(qb); li.appendChild(el("span", "lp", r.line));
     return li;
   }
-  function draw() { drawCart(); drawCount(); }
+  /* the side panel sticks only while it fits the screen; taller, it scrolls with the page (no inner scrollbar) */
+  var sideEl = byId("sh-cart");
+  function fitSide() { if (sideEl) sideEl.classList.toggle("is-tall", sideEl.offsetHeight > window.innerHeight - 100); }
+  if (sideEl) {
+    window.addEventListener("resize", fitSide);
+    if (window.ResizeObserver) new ResizeObserver(fitSide).observe(sideEl);
+  }
+  function draw() { drawCart(); drawCount(); fitSide(); }
   function drawCount() { var n = itemCount(); setText("sh-count", n + (n === 1 ? " item" : " items")); }
   function drawCart() {
     var box = clear(byId("sh-lines")), rows = cartRows(quote, info);

@@ -547,13 +547,13 @@ test("the popup markup: dialog, labelled title, equal buttons, policy link, chan
   assert.match(raw, /<h2 id="no-meta-title" style=/);
   assert.ok(!/<h2[^>]*tabindex/.test(raw), "the title is never focusable");
   assert.match(raw, /<div[^>]*>Cookies &amp; privacy<\/div>\s*<h2 id="no-meta-title"[^>]*>Let&#x27;s Make Your Santé Experience Better and Secure<\/h2>/, "eyebrow and title in the band");
-  assert.match(raw, /background:#03572d;color:#fff">\s*<div/, "green header band, white text");
+  assert.match(raw, /background:var\(--sante-green-dark,#03572d\);color:#fff">\s*<div/, "green header band, white text");
   assert.ok(raw.includes("We use cookies to keep our store <strong>secure</strong> and working. With your OK, we also use <strong>Meta tools</strong> to <strong>measure visits and orders</strong> and <strong>improve our ads</strong>. Nothing goes to Meta unless you accept."));
   assert.match(raw, /Review our <a href="\/privacy-policy\/"[^>]*>Privacy &amp; Cookies Policy<\/a>\./);
   assert.equal(NOTICE_POLICY_LABEL, "Privacy & Cookies Policy");
   assert.equal(NOTICE_CHANGE, "You can change this anytime in Cookie settings at the bottom of the page.");
   assert.equal(NOTICE_REMEMBER, "We'll remember your choice for 180 days.");
-  assert.match(raw, /background:#ecf6f0[^"]*">\s*<svg[\s\S]*?<\/svg>\s*<span>You can change this anytime in Cookie settings at the bottom of the page\.<\/span>/, "tinted note with icon");
+  assert.match(raw, /background:var\(--sante-green-tint,#ecf6f0\)[^"]*">\s*<svg[\s\S]*?<\/svg>\s*<span>You can change this anytime in Cookie settings at the bottom of the page\.<\/span>/, "tinted note with icon");
   assert.ok(raw.includes("We&#x27;ll remember your choice for 180 days."));
   assert.ok(!raw.includes(">Cookies Settings<"), "no Cookies Settings link in the popup");
   assert.equal(CONSENT_MAX_AGE, 180 * 24 * 3600);
@@ -564,7 +564,7 @@ test("the popup markup: dialog, labelled title, equal buttons, policy link, chan
   const size = (x: string) => x.split(";").filter((d) => /^(flex|min-height|box-sizing|padding|border-radius|font)/.test(d)).join(";");
   assert.equal(size(decline), size(accept), "equal size, height and radius");
   assert.match(decline, /background:#f3f4f6;border:1px solid #9ca3af;color:#1f2937/);
-  assert.match(accept, /background:#03572d;[^"]*color:#fff/);
+  assert.match(accept, /background:var\(--sante-green,#03572d\);[^"]*color:#fff/);
   assert.ok(!/close|&times;|×|aria-label="Close/i.test(raw), "no close control");
   assert.ok(!/gold|#c9a|#d4af|navy|#1e3a|#0a2/i.test(raw));
   assert.ok(!raw.includes("<style") && !/onclick=|onkeydown=/.test(raw), "no inline style element or handler (CSP)");

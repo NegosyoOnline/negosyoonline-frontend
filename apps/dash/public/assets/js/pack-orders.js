@@ -18,7 +18,6 @@
     ["reference_mismatch", "Reference number is missing or does not match."], ["wrong_account", "Payment was sent to the wrong account."], ["other", "Other, with a mandatory written explanation."]];
   var STALE = "This order changed. Reload it and try again.";
   var S, token = 0, urls = {}, closeDlg = null, regShown = false;
-  function MR() { return window.NOMemberRecovery || null; } /* member-recovery.js loads after this file (ClickUp z8uq9mek5y) */
   function REG() { return window.NORegistrations || null; } /* registrations.js (ClickUp z8uq9meyqj) */
 
   function fresh() { return { site: null, tab: "pack", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, price: {}, dlg: null, busy: false }; }
@@ -30,6 +29,8 @@
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
   function attr(n, o) { Object.keys(o).forEach(function (k) { n.setAttribute(k, o[k]); }); return n; }
   function btn(label, cls, fn) { var b = h("button", "no-btn " + cls, label); b.setAttribute("type", "button"); if (fn) b.addEventListener("click", function () { fn(b); }); return b; }
+  /* The X at the top right of every pop-up card (ORDERS-LOCAL-FEEDBACK-6): the only way to close besides Esc; no Close or Cancel button. */
+  function xBtn(fn) { var b = h("button", "po-x", ""); b.setAttribute("type", "button"); b.setAttribute("aria-label", "Close"); b.appendChild(icon("M6 6l12 12M18 6L6 18", "2.2")); b.addEventListener("click", function () { fn(); }); return b; }
   function icon(d, w) {
     var ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
     [["viewBox", "0 0 24 24"], ["fill", "none"], ["stroke", "currentColor"], ["stroke-width", w || "2"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"], ["aria-hidden", "true"], ["focusable", "false"]].forEach(function (a) { s.setAttribute(a[0], a[1]); });
@@ -91,7 +92,7 @@
 
   /* ---- load ---- */
   function show() { token++; S = fresh(); wanted = null; revokeAll(); tabsInit(); load(); }
-  function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); if (MR()) MR().reset(); if (REG()) REG().close(); }
+  function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); if (REG()) REG().close(); }
   function revokeAll() { Object.keys(urls).forEach(function (k) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* ignore */ } }); urls = {}; }
   function load() {
     var mine = ++token; S.listState = "loading"; render();
@@ -113,7 +114,6 @@
       S.rows = Array.isArray(r.data.orders) ? r.data.orders : [];
       S.listState = S.rows.length ? "ok" : "empty"; render();
       deepLink();
-      if (MR()) MR().load(S.site, S.rows);
     });
   }
   function loadDetail(id) {
@@ -291,7 +291,7 @@
     var sub = proofOf(id), g = h("div", "mc-grid"), left = h("div", "mc-col"), right = h("div", "mc-col"), kind = sub && sub.account_kind === "ewallet" ? "E-wallet" : "Bank";
     if (d.shipping_enabled === true && d.payment_status === "verified") add(left, shipmentCard(o, d));
     add(left, isXen(d.method ? d : o) ? paymentCard(d, o) : proofCard(id, d), historyCard(id, d));
-    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), deliveryCard(d), MR() ? MR().banner(o) : null);
+    add(right, add(card("Buyer"), facts([["Name", d.buyer_name], ["Mobile", d.mobile_masked]])), packageCard(d, o), deliveryCard(d));
     if (sub) {
       add(right, add(card("Paid to", "The account the buyer chose, as it was when they paid."), facts([["Account", sub.account_provider_name + " · " + kind], ["Account name", sub.account_name], ["Account number", "ending " + sub.account_number_last4]])));
       add(right, add(card("Payment details from the buyer"), facts([["Order total", peso(d.price_centavos)], ["Amount sent", peso(sub.amount_sent_centavos)], ["Reference number", sub.reference_number],
@@ -366,7 +366,7 @@
     w.setAttribute("role", "row"); w.setAttribute("id", "pk-row-" + o.id);
     add(first, h("span", "ol-no mc-order", o.order_number), h("span", "ol-dt", placedLong(o.created_at)), pill());
     rowActions(o).forEach(function (b) { act.appendChild(b); });
-    add(st, chipsOf(o), sl, MR() ? MR().holdChip(o) : null, MR() ? MR().helpButton(o) : null);
+    add(st, chipsOf(o), sl);
     add(r, first, h("div", "c-cus", o.buyer_name), payCell(o), add(h("div", "c-tot r num", amt), pkgChip(o, true)), st, act);
     add(w, r);
     if (S.open[o.id] && k !== "review") add(w, add(h("div", "mc-detail"), detailGrid(o)));
@@ -501,7 +501,7 @@
     }
     function paint(focusSel) {
       clear(dlg);
-      var title = h("h2", "", "Reject order " + o.order_number); title.setAttribute("id", "po-dh"); add(title, add(h("span", "mc-mpp"), pill())); dlg.appendChild(title);
+      var title = h("h2", "", "Reject order " + o.order_number); title.setAttribute("id", "po-dh"); add(title, add(h("span", "mc-mpp"), pill())); dlg.appendChild(add(h("div", "po-dhead"), xBtn(function () { close(true); }), title));
       if (st.step === 1) {
         var fs = h("fieldset", "po-reasons"); fs.appendChild(h("legend", "", "Reason for rejection"));
         if (st.err === "reason") fs.setAttribute("aria-describedby", "po-reason-err");
@@ -522,7 +522,7 @@
         }
         if (st.err === "text") { var e1 = h("p", "po-error", "Explain the reason."); e1.setAttribute("id", "po-other-err"); e1.setAttribute("role", "alert"); dlg.appendChild(e1); }
         if (st.err === "reason") { var e2 = h("p", "po-error", "Choose a reason."); e2.setAttribute("id", "po-reason-err"); e2.setAttribute("role", "alert"); dlg.appendChild(e2); }
-        add(dlg, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { close(true); }), btn("Continue", "no-btn-primary", function () {
+        add(dlg, add(h("div", "po-actions"), btn("Continue", "no-btn-primary", function () {
           if (!st.reason) st.err = "reason"; else if (st.reason === "other" && !st.text.trim()) st.err = "text"; else { st.err = ""; st.step = 2; }
           paint(st.step === 2 ? "back" : st.err === "text" ? "text" : "radio");
         })));
@@ -540,7 +540,7 @@
           /* Repaint on a failure too: the new Confirm button is not busy, and the error shows inside the dialog. */
           Promise.resolve(run).then(function () { if (closeDlg === close && (st.stale || st.fail)) paint(st.fail ? "confirm" : "back"); });
         });
-        add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { st.step = 1; st.stale = false; paint("radio"); }), go));
+        add(dlg, add(h("div", "po-actions"), go));
       }
       var f = focusSel === "back" ? dlg.querySelector("button")
         : focusSel === "confirm" ? Array.prototype.slice.call(dlg.querySelectorAll("button")).pop()
@@ -572,7 +572,7 @@
     }
     closeDlg = close; S.dlg = true;
     add(slot, add(overlay, dlg)); document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
-    return { dlg: dlg, close: close, title: function (text) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(t); } };
+    return { dlg: dlg, close: close, title: function (text) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(add(h("div", "po-dhead"), xBtn(function () { close(true); }), t)); } };
   }
   function field(label, node, id, err) {
     var w = h("div", "po-field"), l = h("label", "", label); l.setAttribute("for", id); node.setAttribute("id", id);
@@ -617,7 +617,7 @@
         var di = D.el("input", { type: "date" }); if (today()) di.setAttribute("max", today()); di.value = st.date; di.addEventListener("input", function () { st.date = di.value; });
         add(dlg, field("Shipped date", di, "po-shipped", st.errs.date));
         if (st.errs.form) { var ef = h("p", "po-error", st.errs.form); ef.setAttribute("role", "alert"); dlg.appendChild(ef); }
-        add(dlg, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { sx.close(true); }), btn("Continue", "no-btn-primary", function () {
+        add(dlg, add(h("div", "po-actions"), btn("Continue", "no-btn-primary", function () {
           st.errs = validate(); if (!Object.keys(st.errs).length) st.step = 2; paint();
         })));
       } else {
@@ -634,7 +634,7 @@
           });
           Promise.resolve(run).then(function () { if (closeDlg === sx.close && (st.stale || st.step === 1)) paint(); });
         });
-        add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { st.step = 1; st.stale = false; paint(); }), go));
+        add(dlg, add(h("div", "po-actions"), go));
       }
       /* After a failed Continue, focus the first field with an error; otherwise the first field. */
       var f = (st.step === 1 && dlg.querySelector("[aria-invalid]")) || dlg.querySelector("select") || dlg.querySelector("button"); if (f && f.focus) f.focus();
@@ -651,7 +651,7 @@
         add(dlg, facts(rows));
         var di = D.el("input", { type: "date" }); if (today()) di.setAttribute("max", today()); di.setAttribute("min", isoDate(sh.shipped_on)); di.value = st.date; di.addEventListener("input", function () { st.date = di.value; });
         var w = field("Delivered date", di, "po-delivered", st.err); w.style.marginTop = "14px"; dlg.appendChild(w);
-        add(dlg, add(h("div", "po-actions"), btn("Cancel", "no-btn-ghost", function () { dl.close(true); }), btn("Continue", "no-btn-primary", function () {
+        add(dlg, add(h("div", "po-actions"), btn("Continue", "no-btn-primary", function () {
           var min = isoDate(sh.shipped_on);
           st.err = !st.date || st.date < min || (today() && st.date > today()) ? "Enter a delivery date on or after the shipped date and not in the future." : "";
           if (!st.err) st.step = 2; paint();
@@ -665,16 +665,12 @@
           var run = decide(id, "delivery", { delivered_on: st.date }, function () { st.stale = true; }, function (r) { st.err = (r.data && r.data.fields && r.data.fields.delivered_on) || msg(r, "Check the delivered date."); st.step = 1; });
           Promise.resolve(run).then(function () { if (closeDlg === dl.close && (st.stale || st.step === 1)) paint(); });
         });
-        add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { st.step = 1; st.stale = false; paint(); }), go));
+        add(dlg, add(h("div", "po-actions"), go));
       }
       var f = dlg.querySelector("input") || dlg.querySelector("button"); if (f && f.focus) f.focus();
     }
     paint();
   }
 
-  if (MR()) {
-    MR().onChange(function () { render(); });
-    MR().onClose(function (keepOpen) { if (!keepOpen) S.open = {}; render(); });
-  }
   window.NOPackOrders = { show: show, hide: hide };
 })();

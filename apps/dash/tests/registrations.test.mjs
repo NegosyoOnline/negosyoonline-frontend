@@ -1,4 +1,4 @@
-/* Orders > Registrations (ClickUp z8uq9meyqj). Driven like member-recovery.test.mjs: the real app.js, pack-orders.js and registrations.js,
+/* Orders > Registrations (ClickUp z8uq9meyqj). Driven with the real app.js, pack-orders.js and registrations.js,
    a small stand-in document (dom.mjs) and a recorded fetch answering the owner API's registrations routes (backend apps/pack/api_owner.py). */
 import test from "node:test";
 import assert from "node:assert/strict";

@@ -10,7 +10,9 @@
      page for this member (the proxy answers the same 404 to everything that is not the owner).
    Every word from an answer reaches the page through textContent only. Plain ES5. */
 (function () {
-  var API = "/dashboard/store/api";
+  /* The Orders page of a member who is not the owner (member-sales.js) names its own proxy in data-owner-api; every owner page uses the store one. */
+  var mount = document.querySelector ? document.querySelector("[data-owner-api]") : null;
+  var API = (mount && mount.getAttribute("data-owner-api")) || "/dashboard/store/api";
   var SITE = "me";
   var DOWN = "We could not reach the server. Please check your connection and try again.";
 

@@ -1,36 +1,34 @@
 /* The store owner's pages inside the Santé Dashboard (ClickUp z8uq9mpr5g, S0 of the sales menus; z8uq9mptz0, S1: Orders). The page is a frame with the
-   same element ids as the dash Orders (view-pack-orders, orders-tabs, po-body, mr-root, reg-root, view-shop-orders, so-body): the screens are drawn by the
-   scripts ported from the approved dash UI (apps/dash pack-orders.js, shop-orders.js, member-recovery.js, registrations.js) into public/assets/sante/js/store-*.js,
+   same element ids as the dash Orders (view-pack-orders, po-body): the screens are drawn by the
+   scripts ported from the approved dash UI (apps/dash pack-orders.js, shop-orders.js, registrations.js) into public/assets/sante/js/store-*.js,
    and they reach Django only through the owner shim (owner-dash.js) and the proxy /dashboard/store/api/. No inline script. */
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
+import { ZIP_PATH } from "./address-picker.ts";
 import { EMPTY_FRAME, STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, STORE_SMS_PATH, partnershipFrame, storeCard, type Frame } from "./partnership.ts";
 export { STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, STORE_SMS_PATH };
 
 export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 /** The dash tokens and shared pieces under .sms-app first, then the Orders sheet. */
-export const OWNER_STYLES = ["css/pack-sms-base.css", "css/pack-store-orders.css"];
-/** The load order matters: the shim first, the recovery and registrations screens before the Package screen that asks for them, the boot script last. */
-export const OWNER_SCRIPTS = ["js/owner-dash.js", "js/store-recovery.js", "js/store-registrations.js", "js/store-pack-orders.js", "js/store-shop-orders.js", "js/store-boot.js"];
+export const OWNER_STYLES = ["css/pack-sms-base.css", "css/pack-picker.css", "css/pack-select.css", "css/pack-store-orders.css"];
+/** The load order matters: the shim first, the registration piece before the Package screen that asks for them, the boot script last.
+    ORDERS-PAGE-REWORK (z8uq9mq7zw): Product Orders (store-shop-orders.js) is no longer loaded here; the shop backend is untouched. */
+export const OWNER_SCRIPTS = ["js/owner-dash.js", "js/store-registrations.js", "js/pack-select.js", "js/pack-address.js", "js/order-address.js", "js/order-contact.js", "js/store-pack-orders.js", "js/store-boot.js"];
+
+/** The data files and ZIP route of the address picker (the buyer pages' own; /checkout/zip/ needs only the store host, so a signed-in dashboard page can reach it). Read by order-address.js from this
+    frame; it is not a data-pp-address element, so pack-address.js never starts on the frame itself. */
+export function addressPickerData(): Markup {
+  return html`data-ph-provinces="${asset("data/provinces.json")}" data-ph-cities="${asset("data/city-mun.json")}" data-ph-barangays="${asset("data/barangays.json")}" data-zip-url="${ZIP_PATH}"`;
+}
 
 export function storeOrdersContent(): Markup {
-  return html`<div class="sms-app so-orders" id="pp-dash-store-orders" data-owner-page="orders">
-<nav class="set-tabs" id="orders-tabs" aria-label="Orders"><a href="${STORE_ORDERS_PATH}" data-tab="pack" aria-current="page">Package Orders</a><a href="${STORE_ORDERS_PATH}?tab=product" data-tab="product">Product Orders</a><a href="${STORE_ORDERS_PATH}?tab=registrations" data-tab="registrations">Registrations</a></nav>
+  return html`<div class="sms-app so-orders" id="pp-dash-store-orders" data-owner-page="orders" ${addressPickerData()}>
 <section class="view" id="view-orders" data-md-page="store-orders">
   <div id="view-pack-orders" aria-live="polite">
     <header class="view-head"><p class="dash-eyebrow">Orders</p><h1 id="h-orders" tabindex="-1">Orders</h1><p class="view-sub" id="po-sub" hidden></p></header>
     <div id="po-body" aria-busy="true"><p class="sms-boot">Loading…</p></div>
   </div>
   <div id="po-dlg-slot"></div>
-  <div id="mr-root" hidden></div>
-  <div id="reg-root" hidden></div>
-</section>
-<section class="view" id="view-shop-orders" hidden>
-  <div id="view-product-orders" aria-live="polite">
-    <header class="view-head"><p class="dash-eyebrow">Orders</p><h1 id="h-shop-orders" tabindex="-1">Orders</h1><p class="view-sub" id="so-sub" hidden></p></header>
-    <div id="so-body" aria-busy="true"><p class="sms-boot">Loading…</p></div>
-  </div>
-  <div id="so-dlg-slot"></div>
 </section>
 <noscript><p class="sms-boot">Orders need JavaScript. Please turn it on to use this page.</p></noscript>
 </div>`;

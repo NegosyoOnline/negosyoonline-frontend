@@ -182,7 +182,7 @@ html.ic-dark .pk-date-foot{border-color:rgba(255,255,255,.08)}
 .pk-select-input:focus-visible{outline:none}
 .pk-select-label{display:none}
 .pk-select-box{border-radius:12px;padding:12px 40px 12px 14px;transition:border-color .15s,box-shadow .15s}
-.pk-select-box:focus-within{border-color:var(--color-primary-600);box-shadow:0 0 0 4px #21790026}
+.pk-select-box:focus-within{border-color:var(--color-primary-600);box-shadow:0 0 0 4px rgb(10 161 74 / .15)}
 .pk-select-input{color:var(--color-ink-900);background:0 0;border:0;padding:0;font-size:16px;line-height:24px}
 .pk-select-caret{color:var(--color-ink-500)}
 .pk-select-caret i{display:none}

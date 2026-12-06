@@ -327,9 +327,9 @@ function contactStep(c: PackCtx, m: CheckoutModel): Markup {
 <style>
 .pp-co-control{position:relative;display:block}
 .pp-co-phone{position:relative}
-.pp-co-check{display:none;position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#2e7d32;font-weight:700;pointer-events:none}
+.pp-co-check{display:none;position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--sante-green,#2e7d32);font-weight:700;pointer-events:none}
 .pp-co-ok .pp-co-check{display:block}
-.pp-co-control.pp-co-ok .pp-co-input,.pp-co-phone.pp-co-ok{border-color:#2e7d32}
+.pp-co-control.pp-co-ok .pp-co-input,.pp-co-phone.pp-co-ok{border-color:var(--sante-green,#2e7d32)}
 .pp-co-control.pp-co-ok .pp-co-input,.pp-co-phone.pp-co-ok .pp-co-phone-input{padding-right:40px}
 .pp-co-agree{display:flex;align-items:flex-start;gap:14px;padding-left:18px;font-size:.9375rem;line-height:1.5;cursor:pointer}
 #agree-msg{padding-left:50px}

@@ -132,11 +132,11 @@ test("the membership card headline is one constant, \"Member benefits, for life\
 
 /* ---- navigation ---------------------------------------------------------------------------------------------------- */
 
-test("the bar shows Home, Products and Partnership, no More menu; the Earn pages stay reachable by URL and from the Home", async () => {
+test("the bar shows Home, Products, Orders and Partnership, no More menu; the Earn pages stay reachable by URL and from the Home", async () => {
   const body = await home({});
   const nav = body.slice(body.indexOf('<ul class="pdn-links"'), body.indexOf("</nav>"));
   const labels = [...nav.matchAll(/<li><a href="([^"]+)"[^>]*>([^<]+)<\/a><\/li>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(labels, ["Home /dashboard/", "Products /dashboard/products/", "Partnership /dashboard/partnership/referral-links/"]);
+  assert.deepEqual(labels, ["Home /dashboard/", "Products /dashboard/products/", "Orders /dashboard/sales/", "Partnership /dashboard/partnership/referral-links/"]);
   assert.doesNotMatch(nav.slice(0, nav.indexOf('<div class="pdn-actions">')), /Membership|>Help<|Training|Media Library|Affiliate Hub|More/);
   assert.match(body.slice(body.indexOf("data-pdn-user-pop"), body.indexOf("</nav>")), /My Purchases/); // in the name dropdown, not the bar (2026-12-04)
   assert.match(nav, /aria-label="Notifications"/);
@@ -450,7 +450,7 @@ test("the Home uses the same container as Products, Orders and Partnership (no H
 test("the support strip and every Home link point at a real page", async () => {
   const body = await home({ cards: cardsOf(card({ steps: SHIPPED, courier: "LBC", tracking: "T1" })), catalog: ok({ products: [PRODUCT(1)] }) }, { appUrl: "https://apps.example.test/get" });
   assert.match(body, /href="\/dashboard\/help\/#contact">Contact your store/);
-  const known = [/^\/dashboard\/(purchases|help|media|training|affiliate|orders|account|products|partnership(\/referral-links)?)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
+  const known = [/^\/dashboard\/(purchases|help|media|training|affiliate|orders|sales|account|products|partnership(\/referral-links)?)?\/?(#[\w-]*)?$/, /^\/products\/([\w-]+\/|\?category=[\w-]+)?$/, /^https:\/\//, /^\/assets\//, /^\/$/, /^\/#/, /^\/(cart|business-seal|privacy|terms)/];
   const hrefs = [...main(body).matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
   assert.ok(hrefs.length > 8);
   for (const h of hrefs) assert.ok(h && h !== "#" && known.some((r) => r.test(h)), `dead or unexpected href: ${h}`);
@@ -573,13 +573,13 @@ const pageOf = async (fn: (d: Dash) => Promise<Response>, extra: Record<string, 
   return r.text();
 };
 
-test("the bottom navigation: Home, Products and Partnership, no More button; My Purchases, Membership and Help are not tabs", async () => {
+test("the bottom navigation: Home, Products, Orders and Partnership, no More button; My Purchases, Membership and Help are not tabs", async () => {
   const nav = bottomNavOf(await home({ cards: cardsOf(card()) }));
   const links = [...nav.matchAll(/<a class="mbn-item[^"]*" href="([^"]+)"[^>]*>[^]*?<span class="mbn-label">([^<]+)<\/span>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(links, ["Home /dashboard/", "Products /dashboard/products/", "Partnership /dashboard/partnership/referral-links/"]);
+  assert.deepEqual(links, ["Home /dashboard/", "Products /dashboard/products/", "Orders /dashboard/sales/", "Partnership /dashboard/partnership/referral-links/"]);
   assert.doesNotMatch(nav, /mbn-more|data-mbn-more|>More<|Training|Media Library|Affiliate Hub/);
   assert.doesNotMatch(nav, /\/dashboard\/orders\/|My Purchases/);
-  assert.equal(nav.split("<svg").length - 1, 3); // an outline icon above each of the three labels
+  assert.equal(nav.split("<svg").length - 1, 4); // an outline icon above each of the four labels
   assert.match(nav, /aria-label="Main"/);
 });
 
@@ -848,7 +848,7 @@ test("corrections 5: header border, bottom-nav active pill on every tab, inactiv
   assert.match(css, /\.mbn \{[^}]*background: var\(--mbn-bg\); border-top: 1px solid var\(--mbn-line\)/);
   assert.match(css, /\.e4-bn \.pdn \{ height: 56px; background: var\(--mbn-bg\); border-bottom: 1px solid var\(--mbn-line\); box-shadow: none; \}/); // the header: same height, border, no hamburger
   assert.match(css, /body\.mem \{ --mbn-h: 68px;[^}]*--mbn-gap: 16px; --mbn-launcher: 56px; \}/);
-  assert.match(css, /html\[data-theme="dark"\] body\.mem \{ --mbn-bg: #141c18;[^}]*--mbn-active: #8BE0B8;/);
+  assert.match(css, /html\[data-theme="dark"\] body\.mem \{ --mbn-bg: #141c18;[^}]*--mbn-active: var\(--sante-green-on-dark,#8be0b8\);/);
   assert.doesNotMatch(css.slice(css.indexOf("@media (max-width: 1024px) {\n  .e4-bn .pdn")), /72px \+|calc\(72px/); // nothing but the variable sets the nav height
   assert.doesNotMatch(page("home"), /data-pdn-toggle|pdn-hamburger/);
 });

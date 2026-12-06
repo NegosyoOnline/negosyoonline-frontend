@@ -64,12 +64,15 @@ export const SECTIONS: readonly Section[] = [
    It is not in SECTIONS, so the menu everyone else sees (and its HTML) is unchanged. */
 export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 const STORE_ORDERS: Section = { key: "store-orders", label: "Orders", path: STORE_ORDERS_PATH, built: true, menu: true };
-/** The bar's sections: the built menu ones, with Orders after Products for the owner. */
-export function menuSections(owner: boolean): Section[] {
+/* ORDERS-PAGE-REWORK R-F5 (z8uq9mq7zw): every other signed-in member gets an "Orders" item too, a read-only list of the sales they closed (/dashboard/sales/). */
+export const SALES_PATH = "/dashboard/sales/";
+const SALES_ORDERS: Section = { key: "sales", label: "Orders", path: SALES_PATH, built: true, menu: true };
+/** The bar's sections: the built menu ones, with Orders after Products for the owner (the store's Orders) and for any other signed-in member (their closed sales). */
+export function menuSections(owner: boolean, sales = false): Section[] {
   const base = SECTIONS.filter((s) => s.built && s.menu);
-  if (!owner) return base;
+  if (!owner && !sales) return base;
   const at = base.findIndex((s) => s.key === "products");
-  return at < 0 ? base : [...base.slice(0, at + 1), STORE_ORDERS, ...base.slice(at + 1)];
+  return at < 0 ? base : [...base.slice(0, at + 1), owner ? STORE_ORDERS : SALES_ORDERS, ...base.slice(at + 1)];
 }
 
 /** The first page of the More / Earn with Santé menu: where "Explore ways to earn" leads. */
@@ -97,6 +100,8 @@ export const EMAIL_HINT = "If you have verified your email, you can sign in with
 export type Chrome = {
   /** True only for the verified owner of this store (the member's /me says capabilities.store_owner): the bar and the phone bar then carry Orders. Absent for everyone else. */
   owner?: boolean;
+  /** True for a signed-in member who is not the owner: the bar and the phone bar then carry Orders, their closed sales (read-only). */
+  sales?: boolean;
   store_name: string;
   accent_color: string;
   free_shipping_banner: boolean;
@@ -113,7 +118,7 @@ export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member,
   const year = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", year: "numeric" }).format(now));
   const raw = site.business.contact_mobile;
   return {
-    ...(isStoreOwner(member) ? { owner: true } : {}),
+    ...(isStoreOwner(member) ? { owner: true } : member ? { sales: true } : {}),
     store_name: site.display_name,
     accent_color: /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "",
     free_shipping_banner: site.free_shipping_banner,
@@ -198,12 +203,13 @@ const BOTTOM_ALL: readonly { key: string; label: string; path: string; icon: str
   { key: "partnership", label: "Partnership", path: PARTNERSHIP_HOME, icon: NAV_ICONS.partnership },
 ];
 const BOTTOM_STORE_ORDERS = { key: "store-orders", label: "Orders", path: STORE_ORDERS_PATH, icon: NAV_ICONS.storeOrders };
-/** The bottom bar's items: 3, or 4 for the store owner (Orders after Products). */
-export const bottomItems = (owner = false) => {
+const BOTTOM_SALES = { key: "sales", label: "Orders", path: SALES_PATH, icon: NAV_ICONS.storeOrders };
+/** The bottom bar's items: 3, or 4 with Orders after Products (the owner's store Orders, or another member's closed sales). */
+export const bottomItems = (owner = false, sales = false) => {
   const base = BOTTOM_ALL.filter((n) => SECTIONS.some((s) => s.key === n.key && s.built && s.menu));
-  if (!owner) return base;
+  if (!owner && !sales) return base;
   const at = base.findIndex((n) => n.key === "products");
-  return at < 0 ? base : [...base.slice(0, at + 1), BOTTOM_STORE_ORDERS, ...base.slice(at + 1)];
+  return at < 0 ? base : [...base.slice(0, at + 1), owner ? BOTTOM_STORE_ORDERS : BOTTOM_SALES, ...base.slice(at + 1)];
 };
 export const BOTTOM_NAV = bottomItems();
 /** The pages behind More: the bottom bar's fifth destination is active on any of them. */
@@ -211,11 +217,11 @@ const MORE_KEYS = ["training", "media", "affiliate", "purchases", "account"];
 const here = (current: string, key: string): Markup => (current === key ? safe(' aria-current="page"') : html``);
 const sectionOf = (key: string): Section | undefined => SECTIONS.find((s) => s.key === key && s.built);
 
-function bottomNav(current: string, owner: boolean): Markup {
+function bottomNav(current: string, owner: boolean, sales = false): Markup {
   const more = MORE_KEYS.includes(current);
-  const five = bottomItems(owner).length >= 5; // the owner's bar: smaller labels so none clips (mbn-five)
+  const five = bottomItems(owner, sales).length >= 5; // the owner's bar: smaller labels so none clips (mbn-five)
   return html`<nav class="mbn${five ? " mbn-five" : ""}" id="mbn" aria-label="Main">
-  <ul class="mbn-list">${bottomItems(owner).map((n) => html`<li><a class="mbn-item${current === n.key ? " is-active" : ""}" href="${n.path}"${here(current, n.key)}>${navIcon(n.icon)}<span class="mbn-label">${n.label}</span></a></li>`)}
+  <ul class="mbn-list">${bottomItems(owner, sales).map((n) => html`<li><a class="mbn-item${current === n.key ? " is-active" : ""}" href="${n.path}"${here(current, n.key)}>${navIcon(n.icon)}<span class="mbn-label">${n.label}</span></a></li>`)}
     ${EARN_MENU_ENABLED ? html`<li><button type="button" class="mbn-item mbn-more${more ? " is-active" : ""}" aria-haspopup="dialog" aria-expanded="false" aria-controls="mbn-sheet" data-mbn-more>${navIcon(NAV_ICONS.more)}<span class="mbn-label">${MORE_LABEL}</span></button></li>` : ""}
   </ul>
 </nav>`;
@@ -321,7 +327,7 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
     </div>
     ` : ""}
     ${signedIn ? html`
-    <ul class="pdn-links" id="pdnLinks">${menuSections(v.owner === true).map((s) => html`
+    <ul class="pdn-links" id="pdnLinks">${menuSections(v.owner === true, v.sales === true).map((s) => html`
       <li><a href="${s.path}"${s.key === current ? safe(' aria-current="page"') : ""}>${s.label}</a></li>`)}
       ${EARN_MENU_ENABLED ? earnMenu(current) : ""}
     </ul>
@@ -351,6 +357,7 @@ export function memberDocument(
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="${asset("css/sante-tokens.css")}">
 <link rel="stylesheet" href="${asset("css/pack-landing.min.css")}">
 <link rel="stylesheet" href="${asset("css/pack-footer.min.css")}">
 <link rel="stylesheet" href="${asset("css/pack-registration.css")}">
@@ -358,6 +365,7 @@ export function memberDocument(
 <link rel="stylesheet" href="${asset("css/pack-dashboard.css")}">
 <link rel="stylesheet" href="${asset("css/pack-shop-orders.css")}">
 <link rel="stylesheet" href="${asset("css/pack-reviews.css")}">
+<link rel="stylesheet" href="${asset("css/sante-overrides.css")}">
 <link rel="stylesheet" href="${asset("css/pack-focus.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-bar.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-home.css")}">
@@ -372,7 +380,7 @@ ${bar(v, args.member, args.current)}
 <script src="${asset("js/pack-nav-toggle.js")}"></script>
 ${signedIn ? html`<div class="shell"><main class="main">${args.content}</main></div>` : html`<main class="wrap">${args.content}</main>`}
 ${signedIn ? desktopFooter(v) : footer(v)}
-${signedIn ? html`${bottomNav(args.current, v.owner === true)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
+${signedIn ? html`${bottomNav(args.current, v.owner === true, v.sales === true)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
 ${args.scripts.map((s) => html`<script src="${asset(s)}"></script>`)}
 </div>
 ${signedIn ? chatWidgetScript(v.store_name) : ""}

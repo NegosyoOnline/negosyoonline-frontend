@@ -22,6 +22,7 @@
   var PICK_ERROR = 'Choose your province, city and barangay.';
   var ZIP_SUGGESTED = 'This is the city ZIP code. Correct it if your barangay uses a different one.';
   var ZIP_MISSING = "We couldn't find the ZIP code for this barangay. Please type it.";
+  var ZIP_CHANGE = 'Type the 4-digit ZIP code for this address.';
   var ZIP_RE = /^\d{4}$/;
   var FIELD_LABEL = 'Province, City, Barangay';
 
@@ -266,6 +267,8 @@
       if (zipHint) zipHint.textContent = hint;
       if (zipBtn) zipBtn.textContent = st.kind === 'entered' ? 'Change' : 'Enter ZIP code';
       if (st.kind === 'authoritative' || st.kind === 'suggested' || st.kind === 'entered') zipClearError();
+      // A ZIP the lookup (or the buyer) just put in the box must never sit under an open "couldn't find it" pop-up: close it, the ZIP stays.
+      if (dlg && dlg.open && ZIP_RE.test(st.value || '')) { dlgConfirmed = true; dlg.close(); }
     }
     var IDLE = { kind: 'idle', value: '', readOnly: true, hint: '' };
     var zipSeq = 0;
@@ -335,7 +338,7 @@
       if (!useDlg || !zipInput) return;
       if (!dlg) buildDialog();
       if (dlg.open) return;
-      dlg._text.textContent = isSuggestion ? ZIP_SUGGESTED : ZIP_MISSING;
+      dlg._text.textContent = isSuggestion ? ZIP_SUGGESTED : (ZIP_RE.test(prefill || '') ? ZIP_CHANGE : ZIP_MISSING);
       dlgInput.value = prefill || '';
       dlgErr.hidden = true;
       dlgInput.classList.remove('is-bad');
@@ -353,8 +356,9 @@
       suggestion = '';
       if (!st.dialog || !useDlg) { applyZip(st); return; }
       suggestion = st.kind === 'suggested' ? st.value : '';
-      applyZip({ kind: 'missing', value: '', readOnly: false, hint: ZIP_MISSING });
-      if (auto) openDialog(suggestion, !!suggestion);
+      applyZip({ kind: 'missing', value: '', readOnly: false, hint: suggestion ? ZIP_SUGGESTED : ZIP_MISSING });
+      // Only a lookup that truly found nothing (or only the city ZIP) asks, and only for a form still on the page whose ZIP box is empty.
+      if (auto && !ZIP_RE.test(zipInput.value || '') && root.isConnected !== false) openDialog(suggestion, !!suggestion);
     }
     // keepTyped: true keeps the ZIP now in the box; a string keeps that ZIP (the one the server drew, on a re-render restore).
     function lookupZip(keepTyped, auto) {
@@ -609,6 +613,25 @@
       });
     }
 
+    // check() is the same rule as the submit check below, as a function: true when the address is complete and has a 4-digit ZIP; otherwise it shows the error
+    // (or the ZIP pop-up) and returns false. A pop-up that is not a <form> (the Orders "Add shipping details") calls it.
+    function check() {
+      if (!S.ready) return true;
+      if (!M.complete()) {
+        showPickError(PICK_ERROR);
+        btn.focus();
+        if (btn.scrollIntoView) btn.scrollIntoView({ block: 'center' });
+        return false;
+      }
+      if (!zipInput || ZIP_RE.test((zipInput.value || '').trim())) return true;
+      var kind = zipField ? zipField.getAttribute('data-zip-state') : '';
+      if (kind !== 'missing' && kind !== 'suggested') return false;  // the ZIP is still being looked up; try again in a moment
+      if (useDlg) { openDialog(suggestion, !!suggestion); return false; }
+      showZipError();
+      if (!zipInput.readOnly) zipInput.focus();
+      if (zipInput.scrollIntoView) zipInput.scrollIntoView({ block: 'center' });
+      return false;
+    }
     /* ---- the data, then put back what the server rendered ---- */
     var typedZip = zipInput ? zipInput.value : '';
     var saved = { province: provIn.value, city: cityIn.value, barangay: brgyIn.value };
@@ -632,7 +655,11 @@
       if (zipInput) { zipInput.readOnly = false; zipInput.value = typedZip; if (zipField) zipField.removeAttribute('data-zip-state'); }
       if (zipHint) zipHint.textContent = '';
     });
+    return { check: check };
   }
 
-  document.querySelectorAll('[data-pp-address]').forEach(init);
+  // For a form built by a script inside a pop-up (the store Orders' Add shipping details): init(root) gives back {check}.
+  /* bindPhone(input): the house +63 mobile box on any input (grouped 9XX XXX XXXX, at most 10 digits, a pasted +63 / 63 / 0 dropped, caret kept); order-contact.js uses it for New mobile. */
+  window.NOAddressPicker = { init: init, bindPhone: bindPhMobile };
+  document.querySelectorAll('[data-pp-address]').forEach(function (n) { init(n); });
 })();

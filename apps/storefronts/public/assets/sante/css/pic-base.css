@@ -1,9 +1,9 @@
 /* Product Information Center shared base (ClickUp z8uq9mq1uj, PIC FE-1; FE-2 imports it read-only). This storefront's own file.
-   Tokens are the member dashboard's (Reference 1): green #007A3D, dark green #005B2E, line #E2E8F0, ink #1F2933, muted #5B6B63, card radius 14px.
+   Tokens are the member dashboard's (Reference 1): green var(--sante-green,#007A3D), dark green var(--sante-green-hover,#005B2E), line #E2E8F0, ink #1F2933, muted #5B6B63, card radius 14px.
    Everything is scoped under .pic so nothing leaks into the member chrome. Focus (K6, Coach Ed 2026-12-04): never blue, no autofocus;
    keyboard focus-visible only, minimal, var(--pk-focus, #03572d). No price, cart or buy styling lives here. */
 .pic {
-  --pic-green: #007A3D; --pic-green-dark: #005B2E; --pic-green-deep: #0F3D2A; --pic-soft: #F2F7F4; --pic-tint: #E8F2EE;
+  --pic-green: var(--sante-green,#007A3D); --pic-green-dark: var(--sante-green-hover,#005B2E); --pic-green-deep: var(--sante-green-dark,#0f3d2a); --pic-soft: #F2F7F4; --pic-tint: var(--sante-green-tint,#e8f2ee);
   --pic-ink: #1F2933; --pic-muted: #5B6B63; --pic-line: #E2E8F0; --pic-card: #fff; --pic-radius: 14px;
   --pic-shadow: 0 1px 2px rgba(15,40,28,.05), 0 4px 14px rgba(15,40,28,.06);
   --pic-focus: var(--pk-focus, #03572d);
@@ -23,7 +23,7 @@ html[data-theme="dark"] .pic { --pic-card: #17201B; --pic-line: #2C3A33; --pic-i
 .pic-eyebrow { display: inline-block; margin: 0 0 8px; padding: 4px 12px; border-radius: 999px; background: #E9EEEB; color: var(--pic-ink); font-size: 14px; font-weight: 600; text-decoration: none; }
 html[data-theme="dark"] .pic-eyebrow { background: #22332B; }
 /* Page heading and subtitle: the member Home's (.mh-welcome in pack-member-home.css) */
-.pic-h1 { position: relative; margin: 0 0 4px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.15; letter-spacing: -.01em; font-weight: 800; color: #123524; overflow-wrap: anywhere; }
+.pic-h1 { position: relative; margin: 0 0 4px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.15; letter-spacing: -.01em; font-weight: 800; color: var(--sante-green-dark,#123524); overflow-wrap: anywhere; }
 html[data-theme="dark"] .pic-h1 { color: #E6EDE9; }
 .pic-sub { position: relative; margin: 0; color: #4B5B53; font-size: 17px; line-height: 1.5; max-width: 62ch; }
 html[data-theme="dark"] .pic-sub { color: var(--pic-muted); }

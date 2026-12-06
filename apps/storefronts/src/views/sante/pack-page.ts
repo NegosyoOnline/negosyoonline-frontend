@@ -66,7 +66,7 @@ export function topBar(home: string = LANDING_PATH): Markup {
   <a href="${home}" class="pp-brandlink flex shrink-0 items-center gap-3"><img src="${asset("img/sante-logo-white.webp")}" alt="Santé" width="402" height="96" class="h-6 w-auto shrink-0 tab:h-7 desk:h-8"></a>
   <ul class="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-semibold tab:gap-x-8 tab:text-sm desk:w-auto desk:flex-1 desk:justify-end desk:gap-x-10 desk:text-[0.9375rem]">
     <li class="inline-flex items-center gap-1.5 tab:gap-2.5"><svg viewBox="0 0 24 24" fill="${html`none`}" stroke="${html`currentColor`}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-4 w-4 shrink-0 tab:h-6 tab:w-6"><path d="M3 7h10v9H3zM13 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg>Free Shipping Nationwide</li>
-    <li class="inline-flex items-center gap-1.5 tab:gap-2.5"><svg viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4 shrink-0 tab:h-6 tab:w-6"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="#03572d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>One-Time Purchase</li>
+    <li class="inline-flex items-center gap-1.5 tab:gap-2.5"><svg viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4 shrink-0 tab:h-6 tab:w-6"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" style="stroke:var(--sante-green-dark,#03572d)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>One-Time Purchase</li>
     <li class="inline-flex items-center gap-1.5 tab:gap-2.5"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" class="h-4 w-4 shrink-0 tab:h-6 tab:w-6"><path d="M12 21s-8.5-5.1-8.5-11.4A4.9 4.9 0 0 1 12 6.7a4.9 4.9 0 0 1 8.5 2.9C20.5 15.9 12 21 12 21z"/></svg>Lifetime Membership</li>
   </ul>
 </div></div>
@@ -135,11 +135,13 @@ ${c.seo ?? html`<meta name="robots" content="noindex">`}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="${asset("css/sante-tokens.css")}">
 <link rel="stylesheet" href="${asset("css/pack-select.css")}">
 <link rel="stylesheet" href="${asset("css/pack-landing.min.css")}">
 <link rel="stylesheet" href="${asset("css/pack-footer.min.css")}">
 <link rel="stylesheet" href="${asset("css/pack-forms.css")}">
 <link rel="stylesheet" href="${asset("css/pack-registration.css")}">
+<link rel="stylesheet" href="${asset("css/sante-overrides.css")}">
 <link rel="stylesheet" href="${asset("css/pack-focus.css")}">
 ${args.head ?? ""}
 ${chatOn ? chatWidgetCss() : ""}

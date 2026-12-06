@@ -1,8 +1,8 @@
 /* This storefront's own file: the My Purchases receipt modal (ClickUp z8uq9mpxgr), after TWCinc's mp-rc / mp-modal rules in
-   app/static/dashboard/subscriber/css/purchases.css, in the Santé green (#007A3D, dark #005B2E, light #8CC63F). Dark theme is
+   app/static/dashboard/subscriber/css/purchases.css, in the Santé green (var(--sante-green,#007A3D), dark var(--sante-green-hover,#005B2E), light #8CC63F). Dark theme is
    html[data-theme="dark"]. Coach Ed's K6 (2026-12-04): no blue ring or border, no autofocus on load; the keyboard focus of the X and
    Print is one thin outline in the house dark green (--pk-focus), never blue, never gold. Phone: the modal is a full-screen sheet. */
-.mp-rcm { --rc-ink: #1F2933; --rc-muted: #657389; --rc-line: #E2E8F0; --rc-ice: #F3F8F4; --rc-green: #007A3D; --rc-dark: #005B2E; --rc-light: #8CC63F; --rc-paper: #fff; --rc-focus: var(--pk-focus, #03572d); }
+.mp-rcm { --rc-ink: #1F2933; --rc-muted: #657389; --rc-line: #E2E8F0; --rc-ice: #F3F8F4; --rc-green: var(--sante-green,#007A3D); --rc-dark: var(--sante-green-hover,#005B2E); --rc-light: #8CC63F; --rc-paper: #fff; --rc-focus: var(--pk-focus, #03572d); }
 html[data-theme="dark"] .mp-rcm { --rc-ink: #E8EEF0; --rc-muted: #9AA7B5; --rc-line: rgba(255,255,255,.14); --rc-ice: rgba(255,255,255,.06); --rc-paper: #1a211e; --rc-focus: var(--pk-focus, #8BE0B8); }
 .mp-rcm[hidden] { display: none; }
 .mp-rcm { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; font-family: 'Open Sans', system-ui, sans-serif; color: var(--rc-ink); }
@@ -20,14 +20,14 @@ body.mp-rcm-open { overflow: hidden; }
 .mp-receipt { background: var(--rc-paper); border: 1px solid var(--rc-line); border-radius: 14px; overflow: hidden; }
 .mp-rc-head { background: linear-gradient(150deg, var(--rc-dark), var(--rc-green)); color: #fff; padding: 22px 56px 22px 26px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .mp-rc-co b { display: block; font-size: 15.5px; }
-.mp-rc-co span { font-size: 10.5px; color: #d3ecd9; letter-spacing: .06em; }
+.mp-rc-co span { font-size: 10.5px; color: var(--sante-green-on-dark,#d3ecd9); letter-spacing: .06em; }
 .mp-rc-no { margin-left: auto; text-align: right; }
 .mp-rc-no span { display: block; font-size: 9.5px; letter-spacing: .18em; color: var(--rc-light); font-weight: 800; text-transform: uppercase; }
 .mp-rc-no b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
 .mp-rc-rule { height: 4px; background: linear-gradient(90deg, var(--rc-light), var(--rc-green)); }
 .mp-rc-body { padding: 26px; position: relative; }
-.mp-rc-stamp { position: absolute; top: 34px; right: 30px; transform: rotate(-11deg); border: 3px solid #2e7d32; color: #2e7d32; font-weight: 900; letter-spacing: .24em; font-size: 17px; padding: 6px 16px; border-radius: 8px; opacity: .5; pointer-events: none; }
-html[data-theme="dark"] .mp-rc-stamp { border-color: #7bc98a; color: #7bc98a; }
+.mp-rc-stamp { position: absolute; top: 34px; right: 30px; transform: rotate(-11deg); border: 3px solid var(--sante-green,#2e7d32); color: var(--sante-green,#2e7d32); font-weight: 900; letter-spacing: .24em; font-size: 17px; padding: 6px 16px; border-radius: 8px; opacity: .5; pointer-events: none; }
+html[data-theme="dark"] .mp-rc-stamp { border-color: var(--sante-green-on-dark,#7bc98a); color: var(--sante-green-on-dark,#7bc98a); }
 .mp-rc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 26px; margin-bottom: 20px; }
 .mp-rc-field { padding: 9px 0; border-bottom: 1px dashed var(--rc-line); min-width: 0; }
 .mp-rc-field span:not(.mp-pill) { display: block; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--rc-muted); font-weight: 800; }
@@ -35,14 +35,14 @@ html[data-theme="dark"] .mp-rc-stamp { border-color: #7bc98a; color: #7bc98a; }
 .mp-rc-field b { display: block; font-size: 13.5px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
 .mp-rc-ship { margin-top: 18px; display: grid; gap: 0; }
 .mp-pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; font-size: 11px; font-weight: 700; padding: 3px 10px; letter-spacing: .02em; }
-.mp-pill-ok { background: rgba(46,125,50,.12); color: #2e7d32; }
+.mp-pill-ok { background: rgb(10 161 74 / .12); color: var(--sante-green,#2e7d32); }
 .mp-pill-warn { background: rgba(230,150,20,.14); color: #8a5300; }
 .mp-pill-rej { background: rgba(192,57,43,.14); color: #a12b21; }
-.mp-pill-mut { background: rgba(0,122,61,.10); color: var(--rc-dark); }
-html[data-theme="dark"] .mp-pill-ok { background: rgba(90,180,110,.16); color: #7bc98a; }
+.mp-pill-mut { background: rgb(10 161 74 / .10); color: var(--rc-dark); }
+html[data-theme="dark"] .mp-pill-ok { background: rgb(10 161 74 / .16); color: var(--sante-green-on-dark,#7bc98a); }
 html[data-theme="dark"] .mp-pill-warn { background: rgba(230,170,80,.16); color: #e8b45a; }
 html[data-theme="dark"] .mp-pill-rej { background: rgba(240,104,92,.16); color: #f0685c; }
-html[data-theme="dark"] .mp-pill-mut { background: rgba(140,198,63,.14); color: #b5dc86; }
+html[data-theme="dark"] .mp-pill-mut { background: rgba(140,198,63,.14); color: var(--sante-green-on-dark,#b5dc86); }
 .mp-rc-item { display: flex; justify-content: space-between; align-items: center; background: var(--rc-ice); border: 1px solid var(--rc-line); border-radius: 11px; padding: 15px 18px; margin-bottom: 8px; gap: 12px; }
 .mp-rc-item b { display: block; font-size: 14px; }
 .mp-rc-item span { font-size: 11.5px; color: var(--rc-muted); }

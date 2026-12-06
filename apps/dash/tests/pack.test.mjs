@@ -701,7 +701,7 @@ test("Reject: a 500 on Confirm shows an announced error inside the open dialog, 
 test("Reject: a long note with no spaces wraps inside the dialog, which scrolls within the viewport", () => {
   const css = fs.readFileSync(path.join(PUBLIC, "assets", "css", "pack-orders.css"), "utf8");
   assert.match(css, /\.po-dialog\{overflow-wrap:anywhere\}/);
-  assert.match(css, /\.po-dialog\{[^}]*max-height:calc\(100vh - 48px\);overflow-y:auto/);
+  assert.match(css, /\.po-dialog\{[^}]*max-height:calc\(100vh - 32px\);max-height:calc\(100dvh - 32px[^}]*overflow-y:auto/);
   assert.match(css, /\.po-facts dd\{[^}]*overflow-wrap:anywhere\}/);
 });
 

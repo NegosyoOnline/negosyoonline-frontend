@@ -34,6 +34,10 @@
     family: BASE + "families/{id}/",
     familyStatus: BASE + "families/{id}/status/",
     familyNewVariant: BASE + "families/{id}/new-variant/",
+    /* PIC display groups (SANTE contract v1, z8uq9mqc44): one storefront page for several variants, chosen by option groups. Same workflow as a family. */
+    groups: BASE + "groups/",
+    group: BASE + "groups/{id}/",
+    groupStatus: BASE + "groups/{id}/status/",
     variants: BASE + "variants/",
     variant: BASE + "variants/{id}/",
     variantStatus: BASE + "variants/{id}/status/",
@@ -173,7 +177,7 @@
 
   /* The review queue's types: the records that have an editorial status. key = the ROUTES name. */
   var REVIEW_TYPES = [
-    { key: "categories", label: "Category" }, { key: "variants", label: "Product" }, { key: "families", label: "Product family" },
+    { key: "categories", label: "Category" }, { key: "variants", label: "Product" }, { key: "families", label: "Product family" }, { key: "groups", label: "Display group" },
     { key: "productTopics", label: "Health topic link" }, { key: "productResearch", label: "Research link" },
     { key: "topics", label: "Health topic" }, { key: "research", label: "Study" }, { key: "ingredients", label: "Ingredient" }, { key: "faqs", label: "FAQ" },
     { key: "distributor", label: "Distributor item" }, { key: "marketing", label: "Marketing resource" }, { key: "certifications", label: "Certification" }
@@ -204,7 +208,7 @@
     });
   }
 
-  var PLURAL = { category: "categories", family: "families", variant: "variants" };
+  var PLURAL = { category: "categories", family: "families", variant: "variants", group: "groups" };
 
   pim.api = {
     ROUTES: ROUTES, STATUS: STATUS, STATUS_WORDS: STATUS_WORDS, STATUS_CHIP: STATUS_CHIP, NEXT: NEXT, HIDDEN: HIDDEN, ICONS: ICONS, LIBRARIES: LIBRARIES,
@@ -248,7 +252,7 @@
         });
       }
     },
-    /* kind: "category" | "family" | "variant" */
+    /* kind: "category" | "family" | "variant" | "group" */
     get: function (kind, id) { return send("GET", route(kind, id)); },
     create: function (kind, body) { return send("POST", route(PLURAL[kind]), body); },
     save: function (kind, id, body) { return send("PATCH", route(kind, id), body); },

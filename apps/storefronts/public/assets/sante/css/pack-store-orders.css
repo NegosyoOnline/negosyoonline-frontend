@@ -526,3 +526,21 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 /* White on --sante-green is 3.4:1: every filled green button in the Orders pop-ups and tables is bold and 15px or larger. */
 .sms-app.so-orders .no-btn-primary,.sms-app .po-dialog .no-btn-primary,.sms-app .ol-ib.truck,.sms-app .ol-ib.pay{font-weight:700}
 .sms-app.so-orders .no-btn-primary,.sms-app .po-dialog .no-btn-primary{font-size:16px}
+
+/* Payment problems (ClickUp z8uq9mqbda): the notice above the Orders list and the panel of cards; the pop-up, fields, buttons and the dropdown are the page's own */
+.sms-app .pp-notice{align-items:center;justify-content:space-between;margin:0 0 16px;flex-wrap:wrap}
+.sms-app .pp-notice p{flex:1 1 260px}
+.sms-app .pp-notice .no-btn{flex:none}
+.sms-app .pp-dialog .pp-card{margin-top:14px;padding:16px;border:1px solid var(--card-line);border-radius:10px;background:var(--bg)}
+.sms-app .pp-card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:6px}
+.sms-app .pp-card-head h3{margin:0}
+.sms-app .pp-chip{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+.sms-app .pp-chip-warn{background:var(--bl-chip-warn-bg);color:var(--bl-chip-warn)}
+.sms-app .pp-chip-info{background:var(--chip-info-bg);color:var(--chip-info)}
+.sms-app .pp-dialog .pp-problem{margin:0 0 6px;color:var(--text);font-weight:600}
+.sms-app .pp-dialog .pp-flash{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:var(--bl-chip-warn-bg);color:var(--text)}
+.sms-app .pp-hist-btn{margin-top:12px;min-height:36px;padding:0 12px;font-size:14px}
+.sms-app .pp-actions{margin-top:12px}
+.sms-app .pp-dialog .po-hist{margin-top:12px}
+@media (max-width:480px){.sms-app .pp-dialog .pp-actions .no-btn{flex:1 1 100%}}
+.sms-app .pp-dialog>.po-facts{margin:8px 0 14px}

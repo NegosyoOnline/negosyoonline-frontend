@@ -64,6 +64,11 @@ test("every route the ported dash scripts call is on the allow-list, and goes to
     ["POST", "shop/orders/o_1/ship", "shop/orders/o_1/ship"],
     ["POST", "shop/orders/o_1/deliver", "shop/orders/o_1/deliver"],
     ["POST", "pack/orders/o_1/contact", "pack/orders/o_1/contact"],
+    ["GET", "pack/payment-problems", "pack/payment-problems"],
+    ["POST", "pack/payment-problems/o_1/recheck", "pack/payment-problems/o_1/recheck"],
+    ["POST", "pack/payment-problems/o_1/accept", "pack/payment-problems/o_1/accept"],
+    ["POST", "pack/payment-problems/o_1/contact", "pack/payment-problems/o_1/contact"],
+    ["POST", "pack/payment-problems/o_1/close", "pack/payment-problems/o_1/close"],
   ];
   for (const [method, p, to, query] of cases) {
     const got = plan(method, p, query ?? {});
@@ -75,6 +80,7 @@ test("every route the ported dash scripts call is on the allow-list, and goes to
   assert.equal(plan("GET", "pack/orders/o_1/proofs/p_2")?.file, true);
   assert.equal(plan("GET", "shop/orders/o_1/proofs/p_2")?.file, true);
   assert.equal(plan("GET", "pack/orders/o_1")?.file, undefined);
+  assert.deepEqual(plan("POST", "pack/payment-problems/o_1/close", {}, { state_version: 4, reason: "Refunded in Xendit.", outcome: "refunded", xendit_reference: "rf_1", event_id: 9 })?.payload, { state_version: 4, reason: "Refunded in Xendit.", outcome: "refunded", xendit_reference: "rf_1", event_id: 9 });
 });
 
 test("anything else is not on the allow-list: other areas, wrong methods, odd ids, extra segments", () => {
@@ -84,6 +90,7 @@ test("anything else is not on the allow-list: other areas, wrong methods, odd id
     ["POST", "pack/orders/o_1/refund"], ["POST", "pack/orders/o_1/shipment/delete"], ["POST", "shop/orders/o_1/approve"], ["POST", "shop/orders"],
     ["GET", "pack/orders/../x"], ["GET", "pack/orders/o 1"], ["GET", "pack/orders/o.1"], ["GET", "pack/orders/o_1/proofs"], ["GET", "pack/orders/o_1/proofs/p/x"],
     ["GET", "members/m_1"], ["POST", "members/m_1/recovery/save"], ["GET", "members/m_1/recovery/check"], ["GET", "members/by-order"], ["GET", "members/m_1/recovery"], ["POST", "members/m_1/recovery"], ["POST", "members/m_1/recovery/check"], ["POST", "pack/registrations/m_1/delete"],
+    ["POST", "pack/payment-problems"], ["GET", "pack/payment-problems/o_1"], ["POST", "pack/payment-problems/o_1/refund"], ["GET", "pack/payment-problems/o_1/close"], ["DELETE", "pack/payment-problems/o_1/close"], ["POST", "pack/payment-problems/o 1/close"],
     ["GET", "sites/me/pack/orders"], ["GET", "a/b/c/d/e/f/g/h/i"],
   ];
   for (const [m, p] of refused) assert.equal(plan(m, p), null, `${m} ${p}`);
@@ -202,7 +209,7 @@ test("the Orders page has its own policy that adds blob: to img-src and nothing 
 });
 
 test("the ported scripts: window.NOOwner only, no native select, no Django address, the house dropdown for the courier", () => {
-  const files = ["store-boot", "store-pack-orders", "store-shop-orders", "store-registrations", "order-contact"].map((n) => [n, readFileSync(path.join(PUBLIC, "js", `${n}.js`), "utf8")]);
+  const files = ["store-boot", "store-pack-orders", "store-shop-orders", "store-registrations", "order-contact", "store-payment-problems"].map((n) => [n, readFileSync(path.join(PUBLIC, "js", `${n}.js`), "utf8")]);
   for (const [name, src] of files) {
     assert.doesNotMatch(src, /NODash|apiBase\s*\+|api\.negosyo|\/v1\/sites/, `${name}`);
     assert.doesNotMatch(src, /innerHTML|insertAdjacentHTML|document\.write|eval\(/, `${name}`);

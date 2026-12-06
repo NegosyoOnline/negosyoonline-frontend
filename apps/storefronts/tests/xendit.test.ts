@@ -168,6 +168,8 @@ test("return page: waiting polls; expired and mismatch show their words; mismatc
   assert.ok(expired.includes('href="/funnel/membership-pack/checkout/">Try again'));
   const mismatch = await (await returnGet(obOf(fake({ "checkout/payment-status": [status("mismatch")] }))))!.text();
   assert.ok(mismatch.includes('<div data-state="mismatch">') && mismatch.includes("The payment we received does not match ₱1,488.00. The store is checking it and will contact you."));
+  const closed = await (await returnGet(obOf(fake({ "checkout/payment-status": [status("not_accepted")] }))))!.text();
+  assert.ok(closed.includes('data-poll="0"') && closed.includes('<div data-state="not_accepted">') && closed.includes("This payment was not accepted. Please contact the store."));
   const none = await (await returnGet(obOf(fake({ "checkout/payment-status": [status("none")] }))))!.text();
   assert.ok(none.includes('<div data-state="expired">'));
   const noInvoice = await (await returnGet(obOf(fake({ "checkout/payment-status": [status("no_invoice")] }))))!.text();
@@ -191,6 +193,7 @@ test("the poll answers JSON, never cached; no answer from the API is a 503 the p
   assert.equal(r.headers.get("cache-control"), "no-store");
   assert.deepEqual(await r.json(), { state: "waiting", pay_url: INVOICE });
   assert.deepEqual(await (await returnStatus(obOf(fake({ "checkout/payment-status": [status("expired")] })))).json(), { state: "expired", pay_url: "" });
+  assert.deepEqual(await (await returnStatus(obOf(fake({ "checkout/payment-status": [status("not_accepted")] })))).json(), { state: "not_accepted", pay_url: "" });
   assert.deepEqual(await (await returnStatus(obOf(fake({}), { token: "" }))).json(), { state: "none" });
   const down = await returnStatus(obOf(fake({ "checkout/payment-status": [{ status: 500, body: {} }] })));
   assert.equal(down.status, 503);
@@ -213,6 +216,8 @@ test("Home: awaiting Xendit with an invoice, without one, mismatch and expired",
   assert.ok(failed.includes("Payment is not available right now.") && failed.includes("Your order is saved. Try again in a moment.") && !failed.includes("<a ") && !failed.includes("Try again</"));
   const mismatch = PANEL({ payment_status: "xendit_mismatch", payment_label: "Under review", tone: "rev" });
   assert.ok(mismatch.includes("The payment we received does not match ₱1,488.00. The store is checking it and will contact you.") && !mismatch.includes("Continue to payment"));
+  const closed = PANEL({ payment_status: "xendit_closed", payment_label: "Not accepted", tone: "att" });
+  assert.ok(closed.includes("This payment was not accepted. Please contact the store.") && !closed.includes("Continue to payment") && !closed.includes("Try again"));
   const expired = PANEL({ payment_status: "xendit_expired", payment_label: "Payment not completed", tone: "no" });
   assert.ok(expired.includes("This order was not paid. Start a new order to turn on your membership benefits.") && expired.includes('href="/funnel/membership-pack/checkout/">Try again'));
 });

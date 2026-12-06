@@ -21,7 +21,7 @@ x.onload=function(){
 var b={};try{b=JSON.parse(x.responseText);}catch(e){}
 if(b.state==="paid"){show("paid",b);window.location.href=onboarding;return;}
 if(b.state==="under_review"||b.state==="needs_attention"){window.location.href=onboarding;return;}
-if(b.state==="expired"||b.state==="no_invoice"||b.state==="mismatch"){show(b.state,b);return;}
+if(b.state==="expired"||b.state==="no_invoice"||b.state==="mismatch"||b.state==="not_accepted"){show(b.state,b);return;}
 if(b.state==="none"){show("expired",b);return;}
 if(tries>=20){show("checking",b);return;}
 if(b.state==="waiting"&&tries>=5){show("checking",b);}

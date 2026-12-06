@@ -31,6 +31,7 @@ export function ownerQuery(search: URLSearchParams): Record<string, string> {
 
 const FILTER = /^[a-z_]{1,24}$/;
 const PACK_KINDS = ["approve", "reject", "shipment", "shipment/correct", "delivery", "return", "address", "contact"];
+const PROBLEM_KINDS = ["recheck", "accept", "contact", "close"];
 const SHOP_KINDS = ["confirm-receipt", "cancel", "ship", "deliver"];
 
 /** The contract call for a browser call, or null when the allow-list does not have it. `segments` are the path after /dashboard/store/api/.
@@ -51,6 +52,9 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (GET && m(`pack/orders/${ID}`)) return to(`pack/orders/${segments[2]}`);
   if (GET && m(`pack/orders/${ID}/proofs/${ID}`)) return to(`pack/orders/${segments[2]}/proofs/${segments[4]}`, {}, true);
   if (POST && m(`pack/orders/${ID}/(${PACK_KINDS.join("|")})`)) return to(rest, b);
+  // Payment problems (ClickUp z8uq9mqbda): the dash's GET list and its four POST actions
+  if (GET && rest === "pack/payment-problems") return to("pack/payment-problems");
+  if (POST && m(`pack/payment-problems/${ID}/(${PROBLEM_KINDS.join("|")})`)) return to(rest, b);
   if (GET && rest === "pack/registrations") return to("pack/registrations", filter());
   if (POST && m(`pack/registrations/${ID}/(start|registered)`)) return to(rest, b);
   // Product orders

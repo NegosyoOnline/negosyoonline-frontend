@@ -256,20 +256,21 @@ function downloadDialog(downloads: Download[]): Markup {
 </dialog>`;
 }
 
-/** The option controls of a display group (contract v1), drawn above the order button: one radio group per option group with two or more values,
-    a fixed fact for one value. Every choice is a plain link to its item's own page (so it works with no script and for a new tab); js/pic-detail.js
-    swaps the page in place. A value no item can give with the earlier choices kept is a disabled option with the reason as text. The selected one carries a check mark as well as the fill. */
+/** The option controls of a display group (contract v1), drawn above the order button: one native radio group per option group with two or more values
+    (fieldset + legend, a shared name, a round bullet and the label; never a button, so nothing looks like the order button), a fixed fact for one value.
+    js/pic-detail.js swaps the page in place when a radio changes (data-href is that item's own page, ?tab= kept). A value no item can give with the earlier
+    choices kept is a disabled radio with the reason as text (aria-describedby). The browser's own arrow-key handling moves between the enabled radios. */
 function variantControls(plan: VariantPlan, tab: TabId): Markup {
   const q = tab === "overview" ? "" : `?tab=${tab}`;
   return html`<div class="pic-variants" data-pic-variants>
-  ${plan.selectors.map((sel) => html`<div class="pic-vgroup">
-    <p class="pic-vlabel" id="pic-vg-${sel.group.key}">${sel.group.label}</p>
-    <div class="pic-vopts" role="radiogroup" aria-labelledby="pic-vg-${sel.group.key}" data-pic-vgroup>
+  ${plan.selectors.map((sel) => html`<fieldset class="pic-vgroup" data-pic-vgroup>
+    <legend class="pic-vlabel">${sel.group.label}</legend>
+    <div class="pic-vopts">
       ${sel.choices.map((c) => (c.target
-        ? html`<a class="pic-vopt${c.selected ? " is-on" : ""}" role="radio" aria-checked="${c.selected ? "true" : "false"}" href="${productHref(c.target)}${q}" data-pic-variant="${c.target}">${c.selected ? picIcon("check", 16) : ""}<span>${c.value.label}</span></a>`
-        : html`<span class="pic-vopt is-off" role="radio" aria-checked="false" aria-disabled="true" aria-describedby="pic-vr-${sel.group.key}-${c.value.key}"><span>${c.value.label}</span><small id="pic-vr-${sel.group.key}-${c.value.key}">${c.reason}</small></span>`))}
+        ? html`<label class="pic-vopt${c.selected ? " is-on" : ""}"><input class="pic-vradio" type="radio" name="pic-vg-${sel.group.key}" value="${c.target}"${c.selected ? html` checked` : ""} data-pic-variant="${c.target}" data-href="${productHref(c.target)}${q}"><span class="pic-vdot" aria-hidden="true"></span><span class="pic-vtext">${c.value.label}</span></label>`
+        : html`<label class="pic-vopt is-off"><input class="pic-vradio" type="radio" name="pic-vg-${sel.group.key}" value="" disabled aria-describedby="pic-vr-${sel.group.key}-${c.value.key}"><span class="pic-vdot" aria-hidden="true"></span><span class="pic-vtext">${c.value.label}<small id="pic-vr-${sel.group.key}-${c.value.key}">${c.reason}</small></span></label>`))}
     </div>
-  </div>`)}
+  </fieldset>`)}
   ${plan.fixed.length ? html`<ul class="pic-vfixed" aria-label="Fixed details">${plan.fixed.map((f) => html`<li><strong>${f.label}:</strong> ${f.value}</li>`)}</ul>` : ""}
 </div>`;
 }

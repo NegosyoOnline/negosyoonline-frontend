@@ -1,8 +1,8 @@
 /* The Product Information Center pages (ClickUp z8uq9mq1uk), this storefront's own file; the policy allows no inline script.
    The server draws every panel, so this only switches them: the tabs (and the links that name a tab), the URL's ?tab= and the browser's
    back and forward, the gallery's thumbnails (photos and videos), the video tiles' in-place player, Share, the Download Resources dialog and the Copy Response buttons.
-   Variant selectors (PIC display groups, ClickUp z8uq9mqc4d): each option is a plain link to that item's own page; a click fetches that page (same origin, same session),
-   swaps the hero and the panels for the fetched ones and pushes its address; Back and forward restore. A failed fetch just follows the link.
+   Variant selectors (PIC display groups, ClickUp z8uq9mqc4d): each option is a native radio (one per option group, data-href = that item's own page); choosing one fetches that page (same origin, same session),
+   swaps the hero and the panels for the fetched ones and pushes its address; Back and forward restore. A failed fetch loads that page the ordinary way.
    With no script the tabs are plain links to ?tab=<id>. No product text is ever written as HTML here: only attributes and textContent. */
 (function () {
   var page = document.querySelector("[data-md-page='pic-detail']");
@@ -214,13 +214,8 @@
     open.hidden = true;
   }
 
-  /* Variant selectors: one tab stop per group (the selected option), the other options reached with the arrow keys */
+  /* Variant selectors: native radios (the browser gives Tab into and out of a group and the arrow keys between enabled options) */
   bindCopy(page);
-  page.querySelectorAll("[data-pic-vgroup]").forEach(function (grp) {
-    var opts = Array.prototype.slice.call(grp.querySelectorAll("a[data-pic-variant]"));
-    var on = opts.filter(function (o) { return o.getAttribute("aria-checked") === "true"; })[0] || opts[0];
-    opts.forEach(function (o) { o.setAttribute("tabindex", o === on ? "0" : "-1"); });
-  });
   }
   bind();
 
@@ -251,7 +246,7 @@
       curPath = u.pathname;
       bind();
       var groups = page.querySelectorAll("[data-pic-vgroup]");
-      var on = groups[groupIndex] && groups[groupIndex].querySelector("a[aria-checked='true']");
+      var on = groups[groupIndex] && groups[groupIndex].querySelector("input[data-pic-variant]:checked");
       if (on) on.focus();
     }).catch(function () {
       if (my === token) window.location.assign(href);
@@ -259,30 +254,15 @@
       if (my === token) { page.classList.remove("is-swapping"); page.removeAttribute("aria-busy"); }
     });
   }
-  page.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest("a[data-pic-variant]");
-    if (!a || !page.contains(a)) return;
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return;
-    e.preventDefault();
-    if (a.getAttribute("aria-checked") === "true") return;
-    var grp = a.closest("[data-pic-vgroup]");
+  page.addEventListener("change", function (e) {
+    var r = e.target;
+    if (!r || !r.matches || !r.matches("input[type='radio'][data-pic-variant]") || !r.checked || !page.contains(r)) return;
+    var grp = r.closest("[data-pic-vgroup]");
     var idx = Array.prototype.indexOf.call(page.querySelectorAll("[data-pic-vgroup]"), grp);
-    var u = new URL(a.href, window.location.href);
+    var u = new URL(r.getAttribute("data-href") || "", window.location.href);
     var t = new URL(window.location.href).searchParams.get("tab");
     u.search = t ? "?tab=" + encodeURIComponent(t) : "";
     swapTo(u.pathname + u.search, true, idx);
-  });
-  page.addEventListener("keydown", function (e) {
-    var a = e.target.closest && e.target.closest("a[data-pic-variant]");
-    if (!a) return;
-    if (e.key === " ") { e.preventDefault(); a.click(); return; }
-    var step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    if (!step) return;
-    var opts = Array.prototype.slice.call(a.closest("[data-pic-vgroup]").querySelectorAll("a[data-pic-variant]"));
-    if (opts.length < 2) return;
-    e.preventDefault();
-    var to = opts[(opts.indexOf(a) + step + opts.length) % opts.length];
-    to.click(); /* a radio group selects as it moves; the swap puts the focus back on the newly selected option */
   });
   window.addEventListener("popstate", function () {
     var u = new URL(window.location.href);

@@ -482,6 +482,7 @@
       if (save.disabled) return;
       var payload = {}, n = 0;
       ["username", "first_name", "last_name", "sponsor_username", "diamond_username"].forEach(function (k) { var v = f[k].input.value.trim(); if (v !== start[k]) { payload[k] = v; n++; } });
+      if (("first_name" in payload) !== ("last_name" in payload)) { payload.first_name = f.first_name.input.value.trim(); payload.last_name = f.last_name.input.value.trim(); n = Object.keys(payload).length; } /* the backend treats the names as a pair: a part not sent counts as empty */
       if (rankSel.value !== start.rank) { payload.rank = rankSel.value; n++; }
       if (!claimed) { var m = window.NOPhone ? window.NOPhone.body(f.mobile.input.value) : f.mobile.input.value.trim(); if (m !== startMobile) { payload.mobile = m; n++; } }
       Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); general.textContent = "";

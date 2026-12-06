@@ -519,6 +519,15 @@ test("Legacy Distributor Edit (real script in a vm): a name change alone does no
   assert.equal(lists(), before + 1, "a 404 reloads the list");
 });
 
+test("Legacy Distributor Edit (real script in a vm): changing only the Last name sends both name keys", async () => {
+  const h = await legacyHarness([LEGACY_ROW], () => ({ ok: true, status: 200, body: LEGACY_ROW }));
+  h.editBtn("ana_t").fire("click"); await h.tick();
+  h.byId("ds-edit-last").value = "Santos";
+  h.submit(); await h.tick();
+  const c = h.calls.find((y) => y.url.endsWith("/members/distributors/inv_7/edit/"))!;
+  assert.deepEqual(c.body, { first_name: "Ana", last_name: "Santos" });
+});
+
 test("upload save label: a chosen group lets existing contacts be put in it (store-contacts.js and sms-contacts.js)", async () => {
   const vm = await import("node:vm");
   for (const file of ["store-contacts.js", "sms-contacts.js"]) {

@@ -42,7 +42,7 @@ export async function picDetailPage(d: Dash, slug: string): Promise<Response> {
   const r = await productDetail({ ...args(d), slug }, d.calls);
   if (r.state !== "ok") return ended(d, r);
   const tab = tabOf(r.product, new URL(d.call.request.url).searchParams.get("tab"));
-  return document(d, g.name, r.product.name, detailContent(r.product, tab));
+  return document(d, g.name, r.product.group ? r.product.group.title : r.product.name, detailContent(r.product, tab));
 }
 
 /** GET /dashboard/products/<slug>/wellness/<topic>/. */

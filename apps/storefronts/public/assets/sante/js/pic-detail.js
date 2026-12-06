@@ -1,6 +1,8 @@
 /* The Product Information Center pages (ClickUp z8uq9mq1uk), this storefront's own file; the policy allows no inline script.
    The server draws every panel, so this only switches them: the tabs (and the links that name a tab), the URL's ?tab= and the browser's
    back and forward, the gallery's thumbnails (photos and videos), the video tiles' in-place player, Share, the Download Resources dialog and the Copy Response buttons.
+   Variant selectors (PIC display groups, ClickUp z8uq9mqc4d): each option is a plain link to that item's own page; a click fetches that page (same origin, same session),
+   swaps the hero and the panels for the fetched ones and pushes its address; Back and forward restore. A failed fetch just follows the link.
    With no script the tabs are plain links to ?tab=<id>. No product text is ever written as HTML here: only attributes and textContent. */
 (function () {
   var page = document.querySelector("[data-md-page='pic-detail']");
@@ -19,7 +21,8 @@
   }
 
   /* Copy Response (the talking guide, Customer Q&A, marketing captions) */
-  document.querySelectorAll("[data-pic-copy]").forEach(function (btn) {
+  function bindCopy(root) {
+  root.querySelectorAll("[data-pic-copy]").forEach(function (btn) {
     var label = btn.lastChild && btn.lastChild.nodeType === 3 ? btn.lastChild : null;
     btn.addEventListener("click", function () {
       var box = btn.closest("li") || btn.parentNode;
@@ -30,8 +33,11 @@
       copyText(src.textContent || "").then(function () { say("Copied"); }, function () { say("Copy failed"); });
     });
   });
+  }
+  if (!page) { bindCopy(document); return; }
+  var ui = null, token = 0, curPath = window.location.pathname, cspHandler = null;
 
-  if (!page) return;
+  function bind() {
 
   /* Tabs */
   var tabs = Array.prototype.slice.call(page.querySelectorAll("[role='tab']"));
@@ -82,9 +88,7 @@
       go(order[(next + order.length) % order.length], true);
     });
   }
-  window.addEventListener("popstate", function () {
-    show(new URL(window.location.href).searchParams.get("tab") || "overview");
-  });
+  ui = { show: show };
   /* keep the selected tab in view in the scrolling bar */
   var sel = page.querySelector("[role='tab'][aria-selected='true']");
   if (sel && list) {
@@ -149,10 +153,12 @@
       if (mount(frame)) e.preventDefault();
     });
   });
-  document.addEventListener("securitypolicyviolation", function (e) {
+  if (cspHandler) document.removeEventListener("securitypolicyviolation", cspHandler);
+  cspHandler = function (e) {
     if (!/^(frame|child)-src/.test(e.violatedDirective || "")) return;
     page.querySelectorAll("[data-pic-vframe] iframe").forEach(function (f) { drop(f.parentNode); });
-  });
+  };
+  document.addEventListener("securitypolicyviolation", cspHandler);
 
   /* Gallery: photos swap the stage image; a video thumbnail shows that video's tile in the stage (and stops any playing one) */
   var g = page.querySelector("[data-pic-gallery]");
@@ -207,4 +213,80 @@
   } else if (open) {
     open.hidden = true;
   }
+
+  /* Variant selectors: one tab stop per group (the selected option), the other options reached with the arrow keys */
+  bindCopy(page);
+  page.querySelectorAll("[data-pic-vgroup]").forEach(function (grp) {
+    var opts = Array.prototype.slice.call(grp.querySelectorAll("a[data-pic-variant]"));
+    var on = opts.filter(function (o) { return o.getAttribute("aria-checked") === "true"; })[0] || opts[0];
+    opts.forEach(function (o) { o.setAttribute("tabindex", o === on ? "0" : "-1"); });
+  });
+  }
+  bind();
+
+  /* Swap the page for the fetched one: the hero (photo, Product at a Glance, middle column, order link) and every panel come from that item's own page, so they always agree. */
+  function swapTo(href, push, groupIndex) {
+    var my = ++token;
+    page.classList.add("is-swapping");
+    page.setAttribute("aria-busy", "true");
+    fetch(href, { credentials: "same-origin", headers: { Accept: "text/html" } }).then(function (r) {
+      if (!r.ok || !/text\/html/.test(r.headers.get("content-type") || "")) throw new Error("status");
+      return r.text();
+    }).then(function (text) {
+      if (my !== token) return;
+      var doc = new DOMParser().parseFromString(text, "text/html");
+      var next = doc.querySelector("[data-md-page='pic-detail']");
+      if (!next || !next.querySelector(".pic-hero")) throw new Error("page");
+      var nodes = Array.prototype.map.call(next.childNodes, function (n) { return document.importNode(n, true); });
+      page.replaceChildren.apply(page, nodes);
+      page.setAttribute("data-pic-slug", next.getAttribute("data-pic-slug") || "");
+      if (doc.title) document.title = doc.title;
+      var u = new URL(href, window.location.href);
+      var sel = next.querySelector("[role='tab'][aria-selected='true']");
+      var id = (sel && sel.getAttribute("data-pic-tab")) || "overview";
+      u.search = id === "overview" ? "" : "?tab=" + encodeURIComponent(id);
+      var final = u.pathname + u.search + u.hash;
+      if (push) { try { window.history.pushState({ slug: page.getAttribute("data-pic-slug") }, "", final); } catch { /* the address stays */ } }
+      else if (final !== window.location.pathname + window.location.search + window.location.hash) { try { window.history.replaceState(window.history.state, "", final); } catch { /* ignore */ } }
+      curPath = u.pathname;
+      bind();
+      var groups = page.querySelectorAll("[data-pic-vgroup]");
+      var on = groups[groupIndex] && groups[groupIndex].querySelector("a[aria-checked='true']");
+      if (on) on.focus();
+    }).catch(function () {
+      if (my === token) window.location.assign(href);
+    }).then(function () {
+      if (my === token) { page.classList.remove("is-swapping"); page.removeAttribute("aria-busy"); }
+    });
+  }
+  page.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-pic-variant]");
+    if (!a || !page.contains(a)) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return;
+    e.preventDefault();
+    if (a.getAttribute("aria-checked") === "true") return;
+    var grp = a.closest("[data-pic-vgroup]");
+    var idx = Array.prototype.indexOf.call(page.querySelectorAll("[data-pic-vgroup]"), grp);
+    var u = new URL(a.href, window.location.href);
+    var t = new URL(window.location.href).searchParams.get("tab");
+    u.search = t ? "?tab=" + encodeURIComponent(t) : "";
+    swapTo(u.pathname + u.search, true, idx);
+  });
+  page.addEventListener("keydown", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-pic-variant]");
+    if (!a) return;
+    if (e.key === " ") { e.preventDefault(); a.click(); return; }
+    var step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    var opts = Array.prototype.slice.call(a.closest("[data-pic-vgroup]").querySelectorAll("a[data-pic-variant]"));
+    if (opts.length < 2) return;
+    e.preventDefault();
+    var to = opts[(opts.indexOf(a) + step + opts.length) % opts.length];
+    to.click(); /* a radio group selects as it moves; the swap puts the focus back on the newly selected option */
+  });
+  window.addEventListener("popstate", function () {
+    var u = new URL(window.location.href);
+    if (u.pathname !== curPath) { swapTo(u.pathname + u.search, false, -1); return; }
+    if (ui) ui.show(u.searchParams.get("tab") || "overview");
+  });
 })();

@@ -74,6 +74,24 @@ html[data-theme="dark"] button.pic-order:disabled { background: #2C3A33; color: 
 .pic-page .pic-order-hint a { color: inherit; text-decoration: underline; }
 .pic-page .pic-order-note { margin: 8px 0 0; text-align: center; color: var(--pic-muted); font-size: 13.5px; }
 
+/* variant selectors (PIC display groups, ClickUp z8uq9mqc4d): radio-style options directly above the order button; long labels wrap, nothing scrolls sideways.
+   Selected = filled green plus a check mark (never colour alone); unavailable = dashed, muted, with its reason as text. Focus is the quiet pic-base outline (K6). */
+.pic-variants { display: grid; gap: 14px; margin: 0 0 16px; min-width: 0; }
+.pic-vgroup { min-width: 0; }
+.pic-page .pic-vlabel { margin: 0 0 6px; font-weight: 700; font-size: 14px; color: var(--pic-title); }
+.pic-vopts { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.pic-vopt { display: inline-flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 44px; max-width: 100%; padding: 8px 14px; border: 1.5px solid var(--pic-line); border-radius: 10px; background: var(--pic-card); color: var(--pic-ink); font: 600 14.5px/1.3 'Open Sans', system-ui, sans-serif; text-decoration: none; text-align: left; overflow-wrap: anywhere; box-sizing: border-box; }
+a.pic-vopt { flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
+a.pic-vopt:hover { background: var(--pic-soft); border-color: var(--pic-accent); }
+.pic-vopt.is-on { background: var(--pic-green); border-color: var(--pic-green); color: #fff; }
+a.pic-vopt.is-on:hover { background: var(--pic-green-dk); border-color: var(--pic-green-dk); }
+.pic-vopt svg { flex: none; }
+.pic-vopt.is-off { border-style: dashed; background: transparent; color: var(--pic-muted); cursor: not-allowed; }
+.pic-vopt small { font-weight: 400; font-size: 12.5px; color: var(--pic-muted); }
+.pic-vfixed { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 14.5px; }
+.pic-page.is-swapping .pic-hero { opacity: .55; }
+@media (prefers-reduced-motion: no-preference) { .pic-vopt, .pic-hero { transition: background-color .15s ease, border-color .15s ease, opacity .15s ease; } }
+
 /* Product at a Glance: the green panel (the Membership Benefits card's colours) with a white rows panel, as in Reference 3 */
 .pic-glance { position: relative; overflow: hidden; padding: 16px; border-radius: 16px; color: #fff; background: radial-gradient(120% 90% at 100% 0%, var(--sante-green,#0e7a45) 0%, rgb(10 161 74 / 0) 60%), linear-gradient(160deg, var(--sante-green-hover,#0a6b3b) 0%, var(--sante-green-hover,#00502a) 100%); }
 .pic-glance h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; color: #fff; font-size: 20px; line-height: 1.2; }

@@ -165,7 +165,7 @@
           vu.addEventListener("click", function () { if (move(g.values, vi, -1)) { touch(); renderOptions(); renderItems(); } });
           vd.addEventListener("click", function () { if (move(g.values, vi, 1)) { touch(); renderOptions(); renderItems(); } });
           vr.addEventListener("click", function () { st.items.forEach(function (it) { if (it.options[g.key] === v.key) it.options[g.key] = ""; }); g.values.splice(vi, 1); touch(); renderOptions(); renderItems(); });
-          vli.appendChild(vl1); vli.appendChild(vk); vli.appendChild(vu); vli.appendChild(vd); vli.appendChild(vr); vl.appendChild(vli);
+          var cl = el("label", "small", "Label"), ck = el("label", "small", "Key"); cl.appendChild(vl1); ck.appendChild(vk); vli.appendChild(cl); vli.appendChild(ck); vli.appendChild(vu); vli.appendChild(vd); vli.appendChild(vr); vl.appendChild(vli);
         });
         li.appendChild(vl);
         var addV = kit.btn("Add value", "pim-grp-addv");

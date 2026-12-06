@@ -249,8 +249,15 @@ body.dash-app .pv .pv-tabs.set-tabs button[aria-selected="true"] { background: v
 .pim-grp-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .pim-grp-pair label, .pim-grp-vh { display: block; }
 .pim-grp-vals { margin: 6px 0 8px; }
-.pim-grp-val { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; }
+.pim-grp-val { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto auto; gap: 6px; align-items: end; }
+.pim-grp-val label { display: block; min-width: 0; }
 .pim-grp-bad td { background: var(--danger-bg, rgba(200, 40, 40, .08)); }
 .pim-grp-errrow td { padding-top: 0; }
 .pim-groupline { margin: 0 0 12px; }
 @media (max-width: 640px) { .pim-grp-val { grid-template-columns: 1fr 1fr; } }
+/* stacked option cell: the label never clips; the control wraps below it when the row is narrow */
+@media (max-width: 1099.98px) {
+  .pim-table td { flex-wrap: wrap; }
+  .pim-table td::before { overflow-wrap: normal; white-space: nowrap; max-width: 100%; }
+  .pim-table td > .pim-select { flex: 1 1 160px; min-width: 0; }
+}

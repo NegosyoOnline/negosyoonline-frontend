@@ -10,7 +10,7 @@
   var screens = pim.screens = pim.screens || {};
   var KIND_CHOICES = [["", "All types"]].concat(libs.MEDIA_KINDS);
   var BUNNY_PREFIX = "https://iframe.mediadelivery.net/embed/";
-  var VIDEO_HINT = "Paste the Bunny Stream embed link of the video (iframe.mediadelivery.net/embed/…; a /play/ link is saved as /embed/). A video file cannot be uploaded here.";
+  var VIDEO_HINT = "Paste the Bunny Stream embed link of the video (iframe.mediadelivery.net/embed/…; a /play/ link is saved as /embed/).";
   var ACCEPT = "image/*,application/pdf";
 
   function sizeWords(n) {
@@ -29,7 +29,7 @@
     fileInput.setAttribute("type", "file"); fileInput.setAttribute("accept", ACCEPT); fileInput.setAttribute("id", kit.nextId("pim-file"));
     dlg = kit.dialog({ title: "Upload to the media library", build: function (body, foot, d) {
       var lab = el("label", "", "File *"), fld = el("div", "field pim-field");
-      lab.setAttribute("for", fileInput.id); fld.appendChild(lab); fld.appendChild(el("p", "hint", "An image or a PDF. For a video, use Add a Bunny video.")); fld.appendChild(fileInput); fld.appendChild(fileErr); body.appendChild(fld);
+      lab.setAttribute("for", fileInput.id); fld.appendChild(lab); fld.appendChild(el("p", "hint", "An image or a PDF. For a video, use Add a video.")); fld.appendChild(fileInput); fld.appendChild(fileErr); body.appendChild(fld);
       nameCtl = pim.controls.make({ key: "name", label: "Name", type: "text", max: 160 }, {});
       altCtl = pim.controls.make({ key: "alt", label: "Alt text", type: "text", max: 160 }, {});
       nameRow = kit.fieldRow("Name", nameCtl, { help: "Leave empty to use the file's name." });
@@ -66,7 +66,7 @@
 
   /* A dialog to add a video as a link: {kind: "video", url, name, alt}. done(record) after it is saved. */
   function videoDialog(done) {
-    return kit.dialog({ title: "Add a Bunny video", build: function (body, foot, d) {
+    return kit.dialog({ title: "Paste a Bunny Stream link", build: function (body, foot, d) {
       var errAll = el("p", "field-err");
       errAll.hidden = true; errAll.setAttribute("role", "alert");
       var form = pim.libForm.make({ fields: [{ key: "url", label: "Bunny Stream embed link", type: "url", required: true, max: 400 },
@@ -131,14 +131,14 @@
         load: function (p) { return api.list("media", { q: p.q, kind: p.kind }); },
         columns: [
           { label: "Preview", cell: function (r, td) { var tb = el("span", "pim-thumb"); td.appendChild(tb); pim.thumbs.page.into(tb, r); } },
-          { label: "Name", cell: function (r, td) { var b = el("div", ""); b.appendChild(el("strong", "", r.name || r.id)); if (r.kind === "video" && r.url) b.appendChild(el("span", "small", r.url)); td.appendChild(b); } },
+          { label: "Name", cell: function (r, td) { var b = el("div", ""); b.appendChild(el("strong", "", r.name || r.id)); if (r.kind === "video" && r.url) b.appendChild(el("span", "small", r.url)); if (window.NOPimVideo) window.NOPimVideo.tag(r, b); td.appendChild(b); } },
           { label: "Type", cell: function (r, td) { td.textContent = libs.wordsOf(libs.MEDIA_KINDS, r.kind) || "—"; } },
           { label: "Alt text", cell: function (r, td) { if (r.alt) td.textContent = r.alt; else if (isImage(r)) td.appendChild(el("span", "chip chip-warn", "Missing")); else td.textContent = "—"; } },
           { label: "Size", cell: function (r, td) { td.textContent = sizeWords(r.size); } },
           { label: "", cell: function (r, td) { td.appendChild(pim.lists.openButton(r.name || r.id, function () { editDialog(r, function () { l.reload(); kit.announce("Saved"); }); })); } }
         ] });
-      var vb = el("button", "no-btn no-btn-ghost", "Add a Bunny video"); vb.setAttribute("type", "button");
-      vb.addEventListener("click", function () { videoDialog(function () { l.reload(); kit.announce("Video added"); }); });
+      var vb = el("button", "no-btn no-btn-ghost", "Add a video"); vb.setAttribute("type", "button");
+      vb.addEventListener("click", function () { (window.NOPimVideo ? window.NOPimVideo.dialog : videoDialog)(function () { l.reload(); kit.announce("Video added"); }); });
       l.el.children[0].children[1].insertBefore(vb, l.el.children[0].children[1].firstChild);
       ctx.mount.appendChild(l.el); l.reload();
     },

@@ -30,6 +30,17 @@ export const FILE_RULES = {
   ],
 };
 
+/* 3. pim-lib-media.js: "Add a video" (z8uq9mqbqk). The dash store owner uploads a video file (js/pim-video.js, dash only: the HQ staff route offers no
+   video upload); the HQ screen keeps its paste-a-link dialog. Without window.NOPimVideo the dash file behaves as the HQ one does. */
+FILE_RULES["pim-lib-media.js"] = [
+    ["For a video, use Add a Bunny video.", "For a video, use Add a video."],
+    ["title: \"Add a Bunny video\"", "title: \"Paste a Bunny Stream link\""],
+    [" A video file cannot be uploaded here.\";", "\";"],
+    ["b.appendChild(el(\"span\", \"small\", r.url)); td.appendChild(b);", "b.appendChild(el(\"span\", \"small\", r.url)); if (window.NOPimVideo) window.NOPimVideo.tag(r, b); td.appendChild(b);"],
+    ["\"no-btn no-btn-ghost\", \"Add a Bunny video\");", "\"no-btn no-btn-ghost\", \"Add a video\");"],
+    ["vb.addEventListener(\"click\", function () { videoDialog(function ()", "vb.addEventListener(\"click\", function () { (window.NOPimVideo ? window.NOPimVideo.dialog : videoDialog)(function ()"],
+];
+
 export function transform(file, text) {
   let out = text.split(PREFIX[0]).join(PREFIX[1]);
   for (const [from, to] of FILE_RULES[file] || []) {

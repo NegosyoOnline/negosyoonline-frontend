@@ -13,6 +13,7 @@ import { picCatalogPage } from "../src/lib/pic-flow.ts";
 import { salesPage } from "../src/lib/sales-flow.ts";
 import { bottomItems, chrome, menuSections, memberDocument, SHOP_ORDERS_PATH, SHOP_PATH } from "../src/views/sante/member.ts";
 import { html } from "../src/lib/html.ts";
+import { exploreSection } from "../src/views/sante/member-home.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex");
@@ -69,19 +70,35 @@ test("a member's and an owner's menus are unchanged by the affiliate branch", ()
   assert.doesNotMatch(page, /dashboard\/shop\//);
 });
 
-test("an affiliate's Home: the welcome, an Affiliate label and the three links; none of the member reads is shown even though they were refused 403 affiliate_not_allowed", async () => {
+test("an affiliate's Home: the member hero, the upgrade promotion, Discover (links to the Shop), Need a hand; no button card; no member reads shown", async () => {
   const f = fake({ "member/me": [AFFILIATE] });
   const r = await homePage(dashOf(f, "http://www.santetest.com/dashboard/"));
   assert.equal(r.status, 200);
   const page = await r.text();
   assert.match(page, /<h1>Welcome, Joy<\/h1>/);
   assert.match(page, /data-membership-type="affiliate">Affiliate</);
-  assert.match(page, /data-affiliate-home[^]*href="\/dashboard\/shop\/"[^]*href="\/dashboard\/shop\/orders\/"[^]*href="\/dashboard\/account\/"/);
-  assert.doesNotMatch(page, /id="mh-order"|id="mh-member"|No renewal fees|Member benefits/);
+  assert.match(page, /<header class="mh-welcome">[^]*Your membership, products and order updates in one place\./);
+  /* the promotion: the two-card row, the funnel's own wording, a CTA to the membership pack funnel */
+  assert.match(page, /<div class="mh-top" data-affiliate-home>[^]*data-affiliate-upgrade[^]*Get 2 Boxes\. Unlock Your Lifetime Membership\.[^]*href="\/funnel\/membership-pack\/" data-affiliate-upgrade-cta>Become a Sant\u00e9 member<\/a>[^]*data-affiliate-benefits[^]*Member benefits, for life[^]*No renewal fees[^]*No monthly quotas[^]*No maintenance purchases/);
+  assert.doesNotMatch(page, /id="mh-order"|Your Membership Package|Your Sant&eacute; Membership|data-mh-state/);
+  /* Discover and the support strip as on the member Home; every link goes to the Shop */
+  assert.match(page, /Discover more from Sant&eacute;/);
+  assert.match(page, /Need a hand\? We're here to help\./);
+  assert.match(page, /href="\/dashboard\/help\/#contact">Contact your store/);
+  const explore = page.slice(page.indexOf('id="mh-explore"'), page.indexOf('id="mh-glist"'));
+  assert.equal((explore.match(/data-mh-category=/g) ?? []).length, 4);
+  assert.doesNotMatch(explore, /\/dashboard\/products\//);
+  assert.ok((explore.match(/href="\/dashboard\/shop\/"/g) ?? []).length >= 9, "4 cards x 3 links, plus View all");
+  /* the old button card is gone */
+  assert.doesNotMatch(page, /class="mh-actions"|Account Settings<\/a><\/div>|md-card|class="btn/);
   assert.doesNotMatch(page, /data-affiliate-note/);
-  /* the same page container and house pieces as the member Home: homeDocument's "pd mh" wrapper, the mh-top row, the mh-card, and normal mh-btn buttons in an mh-actions row (no md-card, no full-width .btn) */
-  assert.match(page, /<div class="pd mh" id="pp-dash-home">[^]*<header class="mh-welcome">[^]*<div class="mh-top"><section class="mh-card" data-affiliate-home>[^]*<div class="mh-actions"><a class="mh-btn mh-btn-primary" href="\/dashboard\/shop\/">Shop<\/a><a class="mh-btn" href="\/dashboard\/shop\/orders\/">Orders<\/a><a class="mh-btn" href="\/dashboard\/account\/">Account Settings<\/a>/);
-  assert.doesNotMatch(page, /md-card|class="btn/);
+  assert.match(page, /<div class="pd mh" id="pp-dash-home">/);
+});
+
+test("a member's Home is unchanged by the affiliate redesign: its Discover links still go to Products", () => {
+  const m = exploreSection();
+  assert.match(m.value, /href="\/dashboard\/products\/"/);
+  assert.doesNotMatch(m.value, /\/dashboard\/shop\//);
 });
 
 test("a member-only page sends an affiliate Home with one short line, not an error: Products, My Purchases, Orders (sales)", async () => {

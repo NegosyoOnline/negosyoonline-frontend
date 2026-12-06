@@ -30,6 +30,8 @@
 .pdn-badge[hidden] { display: none; }
 .pdn-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--green); color: #fff; display: inline-flex; align-items: center; justify-content: center; font: 700 13px 'Open Sans', system-ui, sans-serif; letter-spacing: .02em; flex: none; }
 .pdn-avatar-lg { width: 48px; height: 48px; font-size: 16px; }
+.pdn-avatar img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; } /* the member's photo fills the circle (Coach Ed, 2026-12-06, item 8) */
+.pdn-avatar:has(img) { overflow: hidden; background: var(--card, #fff); }
 .pdn-who { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pdn-caret { width: 14px; height: 14px; }
 @media (max-width: 1024px) { .pdn-who, .pdn-caret { display: none; } .pdn-actions { gap: 8px; } }

@@ -12,7 +12,7 @@ import type { AccountInfo, ContactKind } from "../../lib/pack-api.ts";
 import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
 import { PANEL_CSS, TERMS_CSS } from "./pack-member.ts";
 import { AGREEMENT_PDF_PATH, termsDialog } from "./pack-terms.ts";
-import { initials } from "./member.ts";
+import { AVATAR_PATH, initials } from "./member.ts";
 
 export const ACCOUNT_PATH = "/dashboard/account/";
 /** The retired step pages: they redirect here. */
@@ -25,7 +25,7 @@ export const ACCOUNT_USERNAME_PATH = "/dashboard/account/username/";
 export const USERNAME_HINT = "Your referral link uses your username.";
 export const USERNAME_LOCKED_LINE = "To change your username, contact your store owner.";
 export const SANTE_REF_HELP = "Find it in your Santé link after ref=, e.g. MjE5Njc0. Pasting the whole link works too.";
-export const AVATAR_PATH = "/dashboard/account/avatar/";
+export { AVATAR_PATH };
 export const ACCOUNT_ADDRESS_PATH = "/dashboard/account/address/";
 export const LEGAL_PATH = "/dashboard/account/legal/";
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -154,7 +154,7 @@ ${over.open === "profile" ? fieldMsg(over, "gender", "ac-gender") : ""}</div>
 </div>
 ${over.open === "profile" ? fieldMsg(over, "birth_date", "ac-dob") : ""}</fieldset>
 <div class="ac-pic"><span class="ac-pic-l">Profile picture</span>
-<div class="ac-pic-row"><div class="ac-av ac-av-sm" aria-hidden="true">${a.has_avatar ? html`<img src="${AVATAR_PATH}?v=${a.member_since || "1"}" alt="" width="56" height="56">` : html`<span>${initialsOf(a.member_name)}</span>`}</div>
+<div class="ac-pic-row"><div class="ac-av ac-av-sm" aria-hidden="true">${a.has_avatar ? html`<img src="${AVATAR_PATH}?v=${a.avatar_v || a.member_since || "1"}" alt="" width="56" height="56">` : html`<span>${initialsOf(a.member_name)}</span>`}</div>
 <div class="ac-pic-btns"><button type="button" class="btn sm inline ac-pic-up" data-ac-file>${ICON_CAMERA} ${a.has_avatar ? "Change photo" : "Upload photo"}</button>${a.has_avatar ? html`<button type="submit" form="ac-rm-form" class="link-btn ac-pic-rm">Remove photo</button>` : ""}</div></div>
 <p class="hint ac-pic-hint">JPEG, PNG or WebP, up to 5 MB.</p></div>
 </div>
@@ -306,7 +306,7 @@ ${over.error ? html`<div class="note bad" role="alert">${over.error}</div>` : ""
 <section class="pk-card ac-head" aria-label="Your account">
 <div class="ac-col ac-me">
 <div class="ac-av-wrap">
-<div class="ac-av" id="ac-av">${a.has_avatar ? html`<img src="${AVATAR_PATH}?v=${a.member_since || "1"}" alt="" width="88" height="88">` : html`<span aria-hidden="true">${initialsOf(a.member_name)}</span>`}</div>
+<div class="ac-av" id="ac-av">${a.has_avatar ? html`<img src="${AVATAR_PATH}?v=${a.avatar_v || a.member_since || "1"}" alt="" width="88" height="88">` : html`<span aria-hidden="true">${initialsOf(a.member_name)}</span>`}</div>
 <input type="file" id="ac-file" accept="image/jpeg,image/png,image/webp" hidden>
 </div>
 <div class="ac-id">

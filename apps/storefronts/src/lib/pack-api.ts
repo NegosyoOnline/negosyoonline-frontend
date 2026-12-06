@@ -691,7 +691,7 @@ export type AccountInfo = {
   default_channel: string; hold_banner: string;
   gender: "male" | "female" | "unspecified" | ""; birth_date: string;
   alt_email_masked: string; alt_email_verified: boolean;
-  has_avatar: boolean; membership_type: "member" | "distributor" | ""; member_since: string; sante_member_id: string; sante_ref_code: string; referral_username: string;
+  has_avatar: boolean; /** The photo's cache-buster when the backend sends it (else member_since is used). */ avatar_v?: string; membership_type: "member" | "distributor" | ""; member_since: string; sante_member_id: string; sante_ref_code: string; referral_username: string;
   /** True once a username is set (the member cannot change it; only the store owner can). */
   username_locked: boolean;
   setup: { mobile: boolean; email: boolean; agreements: boolean; percent: number };
@@ -731,6 +731,7 @@ export function parseAccount(b: unknown): AccountInfo | null {
     birth_date: /^\d{4}-\d{2}-\d{2}$/.test(str(b.birth_date)) ? str(b.birth_date) : "",
     alt_email_masked: str(b.alt_email_masked), alt_email_verified: b.alt_email_verified === true,
     has_avatar: b.has_avatar === true,
+    ...(str(b.avatar_v) ? { avatar_v: str(b.avatar_v) } : {}),
     membership_type: b.membership_type === "distributor" ? "distributor" : b.membership_type === "member" ? "member" : "",
     member_since: str(b.member_since), sante_member_id: str(b.sante_member_id), sante_ref_code: str(b.sante_ref_code).trim(), referral_username: str(b.referral_username).trim(),
     username_locked: typeof b.username_locked === "boolean" ? b.username_locked : str(b.referral_username).trim() !== "",

@@ -102,6 +102,8 @@ export type Chrome = {
   owner?: boolean;
   /** True for a signed-in member who is not the owner: the bar and the phone bar then carry Orders, their closed sales (read-only). */
   sales?: boolean;
+  /** Set only when the member has a profile photo: its cache-buster. The header then shows the photo (through AVATAR_PATH, never a storage URL) instead of the initials. */
+  avatar_v?: string;
   store_name: string;
   accent_color: string;
   free_shipping_banner: boolean;
@@ -114,11 +116,12 @@ export type Chrome = {
   biz: { registered_name: string; dti_business_number: string; contact_email: string; contact_mobile: string; contact_mobile_raw: string; has_seal: boolean };
 };
 
-export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member, "capabilities"> | null): Chrome {
+export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member, "capabilities" | "has_avatar" | "avatar_v"> | null): Chrome {
   const year = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", year: "numeric" }).format(now));
   const raw = site.business.contact_mobile;
   return {
     ...(isStoreOwner(member) ? { owner: true } : member ? { sales: true } : {}),
+    ...(member?.has_avatar === true ? { avatar_v: member.avatar_v || "1" } : {}),
     store_name: site.display_name,
     accent_color: /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "",
     free_shipping_banner: site.free_shipping_banner,
@@ -166,6 +169,14 @@ function footer(v: Chrome): Markup {
     </div>
   </div>
 </footer></div>`;
+}
+
+/** The proxy route that serves the member's own photo (the account page and the member bar both use it). */
+export const AVATAR_PATH = "/dashboard/account/avatar/";
+
+/** The avatar's inside: the photo when the member has one, else the initials. */
+function avatarFace(v: Chrome, name: string): Markup {
+  return v.avatar_v ? html`<img src="${AVATAR_PATH}?v=${v.avatar_v}" alt="">` : html`${initials(name)}`;
 }
 
 /** Two initials for the avatar (members have no picture data): the first letters of the first two words of the name. */
@@ -277,11 +288,11 @@ function userMenu(v: Chrome, name: string): Markup {
   const link = (href: string, label: string, icon: string) => html`<a href="${href}">${safe(`<svg ${STROKE}>${icon}</svg>`)}<span>${label}</span>${CHEV}</a>`;
   return html`<div class="pdn-user" data-pdn-user>
       <button type="button" class="pdn-user-btn" aria-haspopup="true" aria-expanded="false" data-pdn-user-btn>
-        <span class="pdn-avatar" aria-hidden="true">${initials(name)}</span><span class="pdn-who">${name}</span>
+        <span class="pdn-avatar" aria-hidden="true">${avatarFace(v, name)}</span><span class="pdn-who">${name}</span>
         <svg class="pdn-caret" ${safe(STROKE)}><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <div class="pdn-pop pdn-user-pop" data-pdn-user-pop hidden>
-        <div class="pdn-pop-profile"><span class="pdn-avatar pdn-avatar-lg" aria-hidden="true">${initials(name)}</span><strong>${name}</strong></div>
+        <div class="pdn-pop-profile"><span class="pdn-avatar pdn-avatar-lg" aria-hidden="true">${avatarFace(v, name)}</span><strong>${name}</strong></div>
         <div class="pdn-dd-list">
           ${link(PURCHASES_PATH, "My Purchases", '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>')}
           ${link("/dashboard/account/", "Account Settings", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}

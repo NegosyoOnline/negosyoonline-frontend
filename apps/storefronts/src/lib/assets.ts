@@ -169,7 +169,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-partnership.css": "1bac25b4", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
   "js/pack-partnership.js": "d0b0536c", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pic-base.css": "14c04545", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
-  "css/pic-shell.css": "14b7d72e", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)
+  "css/pic-shell.css": "6ffa6f83", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)
   "css/pic-catalog.css": "1b75ca48", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)
   "js/pic-catalog.js": "3415dd2d", // this storefront's own file: the catalog's sort dropdown submit and loading state (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/chat-widget.css": "dfbc96cc", // this storefront's own file: the website chat launcher and panel (G3 PR3)

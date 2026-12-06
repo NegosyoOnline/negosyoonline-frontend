@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { picCatalogPage } from "../src/lib/pic-flow.ts";
 import { catalogHref, parseQuery } from "../src/views/sante/pic-catalog.ts";
@@ -188,4 +189,10 @@ test("address helpers: catalogHref and parseQuery", () => {
   assert.deepEqual(parseQuery(new URLSearchParams("category=barley&q=%20x%20&sort=bad")), { category: "barley", q: "x", sort: "featured" });
   assert.equal(parseQuery(new URLSearchParams("category=Bad_Slug")), null);
   assert.equal(parseQuery(new URLSearchParams("category=x"), "barley")?.category, "barley"); // the path wins
+});
+
+test("the category hero's text container (title and description) is 40em wide at most", () => {
+  const css = readFileSync(new URL("../public/assets/sante/css/pic-shell.css", import.meta.url), "utf8");
+  assert.match(css, /\.pic-ps \.pic-hero-tx \{[^}]*max-width: 40em;/);
+  assert.doesNotMatch(css, /\.pic-hero-tx \{[^}]*max-width: 30em/);
 });

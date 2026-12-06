@@ -108,7 +108,11 @@ html[data-theme="dark"] .pdn-bell-item small, html[data-theme="dark"] .pdn-bell-
 html[data-theme="dark"] .e4 .pk-card, html[data-theme="dark"] .e4 .card, html[data-theme="dark"] .e4 .oc-card, html[data-theme="dark"] .e4 .md-card,
 html[data-theme="dark"] .e4 .sc-card { background: #17201B; border-color: #2C3A33; color: #E6EDE9; }
 /* The sign-in and claim cards: a 24px gap between the Send Verification Code button and the link below it (ClickUp z8uq9mqbb2, LOGIN-SPACING). */
-.sc-card .sc-claim { margin-top: 24px; }
+.sc-card .sc-claim { margin-top: 12px; }
+/* Muted, as the card's other secondary text (#686868, like .otp-resend; #98A8A0 in dark, like .pdn-dd-title): no underline at rest, underlined on hover and keyboard focus. */
+.sc-card .sc-claim .link-btn { font-size: 14px; font-weight: 600; color: #686868; text-decoration: none; }
+.sc-card .sc-claim .link-btn:hover, .sc-card .sc-claim .link-btn:focus-visible { text-decoration: underline; }
+html[data-theme="dark"] .e4 .sc-card .sc-claim .link-btn { color: #98A8A0; }
 html[data-theme="dark"] .e4 .inp, html[data-theme="dark"] .e4 input, html[data-theme="dark"] .e4 select, html[data-theme="dark"] .e4 textarea { background: #0f1512; color: #E6EDE9; border-color: #3A4A42; }
 html[data-theme="dark"] .e4 .btn.ghost { background: #17201B; }
 html[data-theme="dark"] .e4 .pd h1, html[data-theme="dark"] .e4 .pd h2, html[data-theme="dark"] .e4 .pd h3, html[data-theme="dark"] .e4 .pk-card h2 { color: inherit; }

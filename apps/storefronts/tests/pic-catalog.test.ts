@@ -220,3 +220,49 @@ test("no page root is capped narrower than the shared container: .mh (Home, Help
   assert.match(css, /^\.mh \{ position: relative; max-width: none; margin: 0 auto; \}/m);
   assert.doesNotMatch(css.replace(/\/\*[^]*?\*\//g, ""), /^\.mh \{[^}]*max-width: 1200px/m);
 });
+
+/* ---- PIC display groups (API contract v1, ClickUp z8uq9mqc4d): fixtures only, the backend branch does not exist yet ---- */
+const GROUP_CARD = (over: Record<string, unknown> = {}) => PROD("sante-barley-canister-200g-with-stevia", {
+  name: "Santé Barley Canisters", variant_label: "", packaging: "", short_description: "Two packs, two sweeteners.",
+  group: { slug: "barley-canisters", title: "Santé Barley Canisters", cue: "2 packs · 2 sweeteners", count: 4 }, ...over,
+});
+
+test("grouped card: the group's title, the representative photo, the option cue, a link to the representative variant; the count is the number of cards", async () => {
+  const sach = PROD("sachets-10", { name: "Santé Barley Powder Sachets", variant_label: "", packaging: "", group: { slug: "barley-sachets", title: "Santé Barley Powder Sachets", cue: "2 packs", count: 2 } });
+  const caps = PROD("capsules-60", { name: "Santé Barley Capsules" }); // ungrouped: today's card
+  const { body } = await page(ok(CATALOG({ selected: "barley", total: 3, products: [sach, GROUP_CARD(), caps] })));
+  assert.match(body, /Products in Santé Barley \(3\)/);
+  assert.equal((body.match(/class="pic-pcard pic-card"/g) ?? []).length, 3);
+  assert.match(body, /<a class="pic-pcard pic-card" href="\/dashboard\/products\/sante-barley-canister-200g-with-stevia\/" data-product="sante-barley-canister-200g-with-stevia" data-group="barley-canisters">/);
+  assert.match(body, /<h3 class="pic-pname">Santé Barley Canisters<\/h3>\s*<span class="pic-pvar pic-pcue" data-pic-cue>2 packs · 2 sweeteners<\/span>/);
+  assert.match(body, /<span class="pic-pvar pic-pcue" data-pic-cue>2 packs<\/span>/);
+  assert.ok(body.includes(`src="${BLOB}" alt="Photo of sante-barley-canister-200g-with-stevia"`));
+  assert.match(body, /Two packs, two sweeteners\./);
+  const card = body.slice(body.indexOf('data-group="barley-canisters"'), body.indexOf("</li>", body.indexOf('data-group="barley-canisters"')));
+  assert.doesNotMatch(card, /class="pic-pvar">/); // a grouped card does not name one pack
+});
+
+test("a grouped card without a cue shows no cue line; a malformed group is an ungrouped card", async () => {
+  const bare = GROUP_CARD({ group: { slug: "g", title: "G", cue: "", count: 1 } });
+  const bad = PROD("odd", { group: { slug: "", title: "" } });
+  const { body } = await page(ok(CATALOG({ total: 2, products: [bare, bad] })));
+  assert.doesNotMatch(body, /data-pic-cue/);
+  assert.equal((body.match(/data-group=/g) ?? []).length, 1);
+  assert.match(body, /<span class="pic-pvar">200g · With Stevia<\/span>/); // the malformed group's card is drawn as before
+});
+
+test("ungrouped products are unchanged: with group absent or null the markup is identical", async () => {
+  const plain = CATALOG();
+  const withNull = CATALOG({ products: plain.products.map((p) => ({ ...p, group: null })) });
+  const a = await page(ok(plain));
+  const b = await page(ok(withNull));
+  assert.equal(a.body, b.body);
+  assert.doesNotMatch(a.body, /data-group|data-pic-cue/);
+  assert.match(a.body, /<span class="pic-pvar">200g · With Stevia<\/span>/);
+});
+
+test("group text on a card is escaped", async () => {
+  const { body } = await page(ok(CATALOG({ total: 1, products: [GROUP_CARD({ name: "<i>T</i>", group: { slug: "g", title: "<i>T</i>", cue: "<b>2 packs</b>", count: 2 } })] })));
+  assert.doesNotMatch(body, /<i>T|<b>2 packs/);
+  assert.match(body, /&lt;b&gt;2 packs&lt;\/b&gt;/);
+});

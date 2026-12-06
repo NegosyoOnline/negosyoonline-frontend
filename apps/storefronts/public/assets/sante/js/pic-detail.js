@@ -7,6 +7,42 @@
 (function () {
   var page = document.querySelector("[data-md-page='pic-detail']");
 
+/* Copied verbatim from public/assets/sante/js/pack-landing.js (the membership pack funnel hero video), Coach Ed 2026-12-07 (PRODUCT-VIDEO-SAME-AS-PACK-FUNNEL). */
+/* Bunny player.js, shared by the hero video and the reels. Bunny's embed speaks the player.js postMessage protocol, so raw messages go to the
+   iframe (targetOrigin = the iframe's own origin, no library) and the "ready" reply is accepted only from that origin and that window.
+   restart() is the green play button: from 0:00, with sound, no loop. If the player has not announced "ready" yet the messages could be
+   dropped, so the fallback reloads the same URL with muted=false&autoplay=true&loop=false, which also starts at 0:00 with sound. */
+var bunny=function(fr){
+var origin="",ready=false;
+try{origin=new URL(fr.src).origin;}catch{return null;}
+var send=function(m,v){
+var o={context:"player.js",version:"0.0.11",method:m};
+if(v!==undefined){o.value=v;}
+try{fr.contentWindow.postMessage(JSON.stringify(o),origin);}catch{}
+};
+var onMsg=function(e){
+if(e.origin!==origin||e.source!==fr.contentWindow){return;}
+var d=e.data;
+if(typeof d==="string"){try{d=JSON.parse(d);}catch{return;}}
+if(d&&d.context==="player.js"&&d.event==="ready"){ready=true;}
+};
+window.addEventListener("message",onMsg);
+var listen=function(){send("addEventListener","ready");};
+fr.addEventListener("load",listen);
+listen();
+return{
+restart:function(){
+if(ready){
+send("setLoop",false);send("setCurrentTime",0);send("unmute");send("setVolume",100);send("play");
+}else{
+var u=new URL(fr.src);u.searchParams.set("muted","false");u.searchParams.set("autoplay","true");u.searchParams.set("loop","false");
+fr.src=u.toString();
+}
+},
+destroy:function(){window.removeEventListener("message",onMsg);}
+};
+};
+
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
     return new Promise(function (resolve, reject) {
@@ -35,9 +71,12 @@
   });
   }
   if (!page) { bindCopy(document); return; }
+  var players = [];
   var ui = null, token = 0, curPath = window.location.pathname, cspHandler = null;
 
   function bind() {
+  players.forEach(function (b) { b.destroy(); });
+  players = [];
 
   /* Tabs */
   var tabs = Array.prototype.slice.call(page.querySelectorAll("[role='tab']"));
@@ -53,7 +92,10 @@
       t.setAttribute("tabindex", on ? "0" : "-1");
       t.classList.toggle("active", on);
     });
-    Object.keys(panels).forEach(function (k) { panels[k].hidden = k !== id; });
+    Object.keys(panels).forEach(function (k) {
+      panels[k].hidden = k !== id;
+      if (k !== id) panels[k].querySelectorAll("[data-pic-vframe]:not([data-pic-auto])").forEach(unmount);
+    });
     return id;
   }
   function urlFor(id) {
@@ -99,12 +141,16 @@
     if (!embed || frame.querySelector("iframe")) return false;
     var f = document.createElement("iframe");
     f.className = "pic-video-iframe";
-    f.src = embed;
+    /* the funnel's query (pack-page.ts VIDEO_EMBED_URL) with sound: a click-to-play tile starts at 0:00, no loop, never muted */
+    try {
+      var eu = new URL(embed);
+      [["autoplay", "true"], ["loop", "false"], ["muted", "false"], ["preload", "true"], ["responsive", "true"], ["playsinline", "true"], ["disableIosPlayer", "true"]].forEach(function (kv) { eu.searchParams.set(kv[0], kv[1]); });
+      f.src = eu.toString();
+    } catch (e) { f.src = embed; }
     f.title = frame.getAttribute("data-title") || "Video";
-    f.setAttribute("allow", "fullscreen; picture-in-picture; encrypted-media");
-    f.setAttribute("allowfullscreen", "");
+    f.setAttribute("allow", "accelerometer;gyroscope;autoplay;encrypted-media;picture-in-picture;fullscreen;");
+    f.setAttribute("allowfullscreen", "true");
     f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-    f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");
     f.addEventListener("error", function () { drop(frame); });
     frame.appendChild(f);
     frame.classList.add("is-playing");
@@ -141,6 +187,16 @@
     }
     if (section && !section.querySelector(".pic-video")) section.remove();
   }
+  /* The Overview video autoplays muted (the iframe is in the page); the green button restarts it from 0:00 with sound, no loop, then goes, so Bunny's controls take over
+     (the funnel's hero handler, pack-landing.js). */
+  page.querySelectorAll("[data-pic-auto]").forEach(function (frame) {
+    var btn = frame.querySelector("[data-pic-restart]");
+    var fr = frame.querySelector("iframe");
+    var bn = btn && fr ? bunny(fr) : null;
+    if (!bn) return;
+    players.push(bn);
+    btn.addEventListener("click", function () { bn.restart(); btn.hidden = true; btn.remove(); });
+  });
   page.querySelectorAll("[data-pic-vframe]").forEach(function (frame) {
     var link = frame.querySelector("[data-pic-play]");
     if (!link) return;

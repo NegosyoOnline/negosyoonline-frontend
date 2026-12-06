@@ -151,15 +151,31 @@ export function orderVideos<T extends { featured: boolean }>(videos: T[]): { mai
   return { main: videos[at], rest: videos.filter((_, i) => i !== at) };
 }
 
-/** The play control: the poster (or a plain green tile) with one link on it. It carries data-embed and js/pic-detail.js loads the Bunny player in place on
-    click (nothing loads before a click and nothing autoplays); the link itself (the embed address, opened in a new tab) is what works without script.
-    A video with no valid Bunny address draws nothing. */
-function playFrame(v: { title: string; url: string; poster: Video["poster"] }): Markup {
+/** Query the membership pack funnel adds to its hero video (pack-page.ts VIDEO_EMBED_URL), Coach Ed 2026-12-07 (PRODUCT-VIDEO-SAME-AS-PACK-FUNNEL):
+    the autoplaying Overview video uses it as is (muted, no loop, inline); a click-to-play tile loads with sound (muted=false), still no loop. */
+const FUNNEL_QUERY = { autoplay: "true", loop: "false", muted: "true", preload: "true", responsive: "true", playsinline: "true", disableIosPlayer: "true" };
+function funnelUrl(embed: string, over: Record<string, string> = {}): string {
+  const u = new URL(embed);
+  for (const [k, v] of Object.entries({ ...FUNNEL_QUERY, ...over })) u.searchParams.set(k, v);
+  return u.toString();
+}
+/** The funnel's play icon (pack-landing.ts, .pp-reel-icon), the same SVG. */
+const FUNNEL_PLAY = html`<span class="pp-reel-icon"><svg viewBox="0 0 24 24" class="pp-reel-tri" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.2-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg></span>`;
+
+/** The video frame, in the membership pack funnel's look (green round play button over a 16:9 rounded frame).
+    autoplay: the Bunny iframe is in the page at load with the funnel's query (autoplays muted, no loop, no poster) and the button restarts it from 0:00 with sound
+    (js/pic-detail.js, the funnel's player.js helper). Otherwise a click-to-play tile: nothing loads before a click, nothing autoplays; the link (the embed address,
+    new tab) is what works without script and js/pic-detail.js loads the player in place with sound. A video with no valid Bunny address draws nothing. */
+function playFrame(v: { title: string; url: string; poster: Video["poster"] }, autoplay = false): Markup {
   const embed = embedUrl(v.url);
   if (!embed) return html``;
+  if (autoplay) {
+    return html`<div class="pic-video-frame" data-pic-vframe data-pic-auto data-embed="${embed}" data-title="${v.title}"><iframe class="pic-video-iframe" referrerpolicy="strict-origin-when-cross-origin" src="${funnelUrl(embed)}" allow="accelerometer;gyroscope;autoplay;encrypted-media;picture-in-picture;fullscreen;" allowfullscreen="true" title="${v.title}"></iframe>
+  <button type="button" data-pic-restart class="pp-reel-play pic-reel-btn" aria-label="Play video with sound">${FUNNEL_PLAY}</button></div>`;
+  }
   const poster = v.poster && safeImage(v.poster.url) ? imgTag(v.poster, "pic-video-poster") : "";
   return html`<div class="pic-video-frame" data-pic-vframe data-embed="${embed}" data-title="${v.title}">${poster}
-  <a class="pic-video-play" href="${embed}" target="_blank" rel="noopener noreferrer" data-pic-play><span class="pic-video-btn">${picIcon("play", 30)}</span><span class="pic-video-label">Play video</span><span class="pic-sr">: ${v.title}</span></a></div>`;
+  <a class="pp-reel-play pic-video-play" href="${embed}" target="_blank" rel="noopener noreferrer" data-pic-play>${FUNNEL_PLAY}<span class="pic-sr">Play video: ${v.title}</span></a></div>`;
 }
 
 /** The transcript or captions text, expandable; blank lines separate paragraphs. */
@@ -171,7 +187,7 @@ function transcript(text: string): Markup {
 
 /** One video: the player tile, the title and description, the transcript. `compact` is the row of the "More videos" list; `level` is the heading level of the
     title (4 inside a usage step and a list row). Nothing for a video without a valid Bunny address. */
-export function videoBlock(v: Video, opts: { compact?: boolean; level?: 3 | 4; hideTitle?: boolean } = {}): Markup {
+export function videoBlock(v: Video, opts: { compact?: boolean; level?: 3 | 4; hideTitle?: boolean; autoplay?: boolean } = {}): Markup {
   if (!embedUrl(v.url)) return html``;
   const compact = opts.compact === true;
   const title = (opts.level ?? 3) === 4 ? html`<h4 class="pic-video-title">${v.title}</h4>` : html`<h3 class="pic-video-title">${v.title}</h3>`;
@@ -180,7 +196,7 @@ export function videoBlock(v: Video, opts: { compact?: boolean; level?: 3 | 4; h
   const tx = html`${showTitle ? title : ""}${v.description ? html`<p>${v.description}</p>` : ""}${transcript(v.transcript)}`;
   const hasTx = showTitle || Boolean(v.description) || Boolean((v.transcript ?? "").trim());
   return html`<div class="pic-video${compact ? " pic-video-row" : ""}">
-  ${playFrame(v)}
+  ${playFrame(v, opts.autoplay === true)}
   ${hasTx ? html`<div class="pic-video-tx">${tx}</div>` : ""}
 </div>`;
 }
@@ -320,7 +336,7 @@ function topicCard(slug: string, t: Topic): Markup {
 
 function aboutCard(p: Detail): Markup {
   const o = orderVideos(p.videos.filter((v) => embedUrl(v.url)));
-  const video = o ? html`<div class="pic-about-video">${videoBlock(o.main, { hideTitle: true })}</div>` : "";
+  const video = o ? html`<div class="pic-about-video">${videoBlock(o.main, { hideTitle: true, autoplay: true })}</div>` : "";
   if (!p.about) return o ? html`<section class="pic-card pic-about has-video" aria-label="Product video">${video}</section>` : html``;
   // ruling PIC-VIDEO-RIGHT-OF-OVERVIEW: the featured video takes the supporting-image slot; with no video the image shows as before.
   const image = !o && p.about.image && safeImage(p.about.image.url) ? p.about.image : null;
@@ -470,11 +486,11 @@ function researchPanel(p: Detail): Markup {
 function mediaPanel(p: Detail): Markup {
   const seen = new Set<string>();
   const items: Markup[] = [];
-  const video = (url: string, title: string): void => {
+  const video = (url: string, title: string, poster: Video["poster"] = null): void => {
     const embed = embedUrl(url);
     if (!embed || seen.has(embed)) return;
     seen.add(embed);
-    items.push(html`<li class="pic-media-item pic-media-video">${playFrame({ title, url: embed, poster: null })}<p class="pic-media-cap">${title}</p></li>`);
+    items.push(html`<li class="pic-media-item pic-media-video">${playFrame({ title, url: embed, poster })}<p class="pic-media-cap">${title}</p></li>`);
   };
   for (const g of p.gallery) {
     if (g.kind === "video") { video(g.url, g.alt || p.name); continue; }
@@ -483,7 +499,7 @@ function mediaPanel(p: Detail): Markup {
     seen.add(url);
     items.push(html`<li class="pic-media-item"><a class="pic-media-photo" href="${url}" target="_blank" rel="noopener noreferrer"><img src="${url}" alt="${g.alt || p.name}" loading="lazy" decoding="async"><span class="pic-sr"> (opens the photo in a new tab)</span></a></li>`);
   }
-  for (const v of p.videos) video(v.url, v.title || p.name);
+  for (const v of p.videos) video(v.url, v.title || p.name, v.poster);
   return html`<section class="pic-card" aria-labelledby="pic-media-h"><h2 id="pic-media-h">Media Library</h2>
   ${items.length ? html`<ul class="pic-media-grid">${items}</ul>` : html`<p>No media yet.</p>`}</section>`;
 }

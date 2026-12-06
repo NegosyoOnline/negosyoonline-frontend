@@ -491,14 +491,14 @@ test("videos: a video on another host is dropped and the Bunny ones remain, neve
   const main = await pageOf({ videos: [VID(1, { url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", featured: true }), VID(2), VID(3, { url: "https://vimeo.com/123456789" })] });
   assert.match(main, /class="pic-about-video"/); // one left: it takes the About slot though the featured one was dropped
   assert.doesNotMatch(main, /pic-video-title/); // the About video shows no caption
-  assert.match(aboutOf(main), /<span class="pic-sr">: Sample video 2<\/span>/);
+  assert.match(aboutOf(main), /data-title="Sample video 2"/);
   assert.doesNotMatch(main, /youtube|vimeo|More videos/i);
 });
 
 test("videos: the featured one leads in the section, the others follow as a compact list in the API's order", async () => {
   const main = await pageOf({ videos: [VID(1), VID(2, { featured: true }), VID(3)] });
   assert.deepEqual([...main.matchAll(/class="pic-video-title">([^<]+)</g)].map((m) => m[1]), ["Sample video 1", "Sample video 3"]); // the featured one has no caption
-  assert.match(aboutOf(main), /<span class="pic-sr">: Sample video 2<\/span>/);
+  assert.match(aboutOf(main), /data-title="Sample video 2"/);
   assert.doesNotMatch(aboutOf(main), /pic-video-title/);
   assert.match(main, /<h2 id="pic-edu-h" class="pic-edu-more">More videos<\/h2>/);
   assert.equal([...main.matchAll(/pic-video pic-video-row/g)].length, 2);
@@ -510,7 +510,8 @@ test("videos: a single video is a singular heading; the poster is shown only fro
   const main = await pageOf({ videos: [VID(1, { poster: { url: BLOB, alt: "p" }, description: "<script>x</script>" })] });
   assert.match(main, /class="pic-about-video"/);
   assert.doesNotMatch(main, /More videos/);
-  assert.match(main, /<img class="pic-video-poster" src="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/a\.png"/);
+  assert.doesNotMatch(main.slice(0, main.indexOf('data-pic-panel="media"')), /pic-video-poster/); // the funnel's autoplaying frame has no poster
+  assert.match(main.slice(main.indexOf('data-pic-panel="media"')), /<img class="pic-video-poster" src="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/a\.png"/);
   assert.match(main, /&lt;script&gt;x&lt;\/script&gt;/);
   assert.doesNotMatch(main, /<script>x/);
   const off = await pageOf({ videos: [VID(1, { poster: { url: "https://evil.example.test/p.png", alt: "" } })] });
@@ -518,12 +519,29 @@ test("videos: a single video is a singular heading; the poster is shown only fro
   assert.match(off, /pic-video-frame/); // the tile is still there, with its play link
 });
 
-test("videos: a Bunny video is a click-to-play tile: the embed address is in data-embed, no iframe loads with the page, nothing autoplays", async () => {
-  const main = await pageOf({ videos: [VID(1, { title: "T <b>" })] });
-  assert.match(main, new RegExp(`<div class="pic-video-frame" data-pic-vframe data-embed="${BUNNY(1).replace(/[.]/g, "\\.")}" data-title="T &lt;b&gt;">`));
-  assert.match(main, new RegExp(`<a class="pic-video-play" href="${BUNNY(1).replace(/[.]/g, "\\.")}" target="_blank" rel="noopener noreferrer" data-pic-play>`));
-  assert.match(main, /Play video/);
-  assert.doesNotMatch(main, /<iframe|autoplay/i);
+test("videos: the Overview video is the funnel's autoplaying frame; the other Bunny videos are click-to-play tiles (no iframe at load, no autoplay)", async () => {
+  const main = await pageOf({ videos: [VID(1, { title: "T <b>" }), VID(2, { title: "Second" })] });
+  const ov = main.slice(0, main.indexOf('data-pic-panel="media"'));
+  // the featured video: iframe in the page at load with the funnel's query, no poster, the green button over it
+  assert.match(ov, /<div class="pic-video-frame" data-pic-vframe data-pic-auto data-embed="[^"]+"[^>]*><iframe class="pic-video-iframe" referrerpolicy="strict-origin-when-cross-origin" src="https:\/\/iframe\.mediadelivery\.net\/embed\/[^"?]+\?autoplay=true&amp;loop=false&amp;muted=true&amp;preload=true&amp;responsive=true&amp;playsinline=true&amp;disableIosPlayer=true"/);
+  assert.match(ov, /allow="accelerometer;gyroscope;autoplay;encrypted-media;picture-in-picture;fullscreen;" allowfullscreen="true"/);
+  assert.match(ov, /<button type="button" data-pic-restart class="pp-reel-play pic-reel-btn" aria-label="Play video with sound"><span class="pp-reel-icon"><svg viewBox="0 0 24 24" class="pp-reel-tri"/);
+  assert.doesNotMatch(ov.slice(ov.indexOf("data-pic-auto"), ov.indexOf("data-pic-restart")), /pic-video-poster/);
+  // the More videos tile: load-on-click
+  const more = ov.slice(ov.indexOf("More videos"));
+  assert.match(more, new RegExp(`<div class="pic-video-frame" data-pic-vframe data-embed="${BUNNY(2).replace(/[.]/g, "\\.")}" data-title="Second">`));
+  assert.match(more, new RegExp(`<a class="pp-reel-play pic-video-play" href="${BUNNY(2).replace(/[.]/g, "\\.")}" target="_blank" rel="noopener noreferrer" data-pic-play>`));
+  assert.doesNotMatch(more, /<iframe|autoplay/i);
+  // the Media Library: every video is a click-to-play tile, none autoplays
+  const media = main.slice(main.indexOf('data-pic-panel="media"'));
+  assert.match(media, /data-pic-play/);
+  assert.doesNotMatch(media, /<iframe|data-pic-auto|autoplay/i);
+  const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
+  assert.match(js, /Copied verbatim from public\/assets\/sante\/js\/pack-landing\.js/);
+  assert.match(js, /setLoop",false\);send\("setCurrentTime",0\);send\("unmute"\)/);
+  const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
+  assert.match(css, /\.pic-page \.pic-video-frame \{[^}]*border-radius: 20px; background: #0b3d1c;[^}]*0 0 0 5px #fff/);
+  assert.match(css, /\.pic-page \.pp-reel-icon \{[^}]*width: 5rem; height: 5rem;[^}]*background: #499e3c/);
 });
 
 test("videos: the embed address is the Academy's Bunny Stream rule only: https, iframe.mediadelivery.net, /embed or /play/<library>/<video>, no port, user or fragment", () => {
@@ -625,7 +643,7 @@ test("FE-4: with a video, it sits in the About card's right column in place of t
   const main = await pageOf({ about: { blocks: [{ type: "p", text: "Sample about text." }], image: IMG }, videos: [VID(1, { poster: { url: BLOB, alt: "p" } })] });
   const about = aboutOf(main);
   assert.match(about, /class="pic-card pic-about has-video"/);
-  assert.match(about, /<div class="pic-about-tx">[\s\S]*Sample about text\.[\s\S]*<\/div>\s*<div class="pic-about-video">[\s\S]*data-pic-vframe[\s\S]*<span class="pic-sr">: Sample video 1<\/span>/);
+  assert.match(about, /<div class="pic-about-tx">[\s\S]*Sample about text\.[\s\S]*<\/div>\s*<div class="pic-about-video">[\s\S]*data-pic-vframe[\s\S]*data-pic-restart/);
   assert.doesNotMatch(about, /pic-video-title/); // no visible caption under the featured video
   assert.doesNotMatch(about, /pic-about-img/);
   assert.doesNotMatch(main, /pic-edu|Product Education|More videos/);

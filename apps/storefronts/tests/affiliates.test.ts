@@ -188,7 +188,7 @@ test("Legacy Distributor: Add affiliate defaults the Type to Affiliate, hides th
   const rankFld = h.panel.all((n) => n.getAttribute("class") === "ds-fld" && n.all((x) => x === rankWrap).length > 0)[0];
   assert.equal(rankFld.hidden, true, "Rank is hidden for an affiliate");
   assert.deepEqual(h.byId("ds-add-type").all((n) => n.tagName === "OPTION").map((n) => n.textContent), ["Distributor", "Member", "Affiliate"]);
-  h.byId("ds-add-username").value = "joy_t"; h.byId("ds-add-mobile").value = "917 123 4567"; h.byId("ds-add-first").value = "Joy"; h.byId("ds-add-last").value = "Lim";
+  h.byId("ds-add-username").value = "joy_t"; h.byId("ds-add-mobile").value = " +971 50 123 4567 "; h.byId("ds-add-first").value = "Joy"; h.byId("ds-add-last").value = "Lim";
   h.byId("ds-add-rank").value = "director"; // a leftover rank is never sent for an affiliate
   h.panel.all((n) => n.tagName === "FORM" && n.all((x) => x.textContent === "Add distributor").length > 0)[0].fire("submit", { preventDefault() {} });
   await h.tick();
@@ -197,6 +197,19 @@ test("Legacy Distributor: Add affiliate defaults the Type to Affiliate, hides th
   assert.equal(post.body!.type, "affiliate");
   assert.equal(post.body!.rank, "");
   assert.equal(post.body!.username, "joy_t");
+  assert.equal(post.body!.mobile, "+971501234567", "an overseas number is sent as typed, in E.164 form, for any type");
+  assert.equal(h.panel.all((n) => n.getAttribute("class") === "po-phone").length, 0, "no +63 box on Add");
+});
+
+test("Legacy Distributor: Add takes a Philippine number too on the Distributors tab", async () => {
+  const h = await harness((url, _b, method) => (method === "POST" ? { ok: true, status: 200, body: { ...DIST_ROW } } : listAnswer(url)));
+  h.btn("Add distributor").fire("click"); await h.tick();
+  h.byId("ds-add-username").value = "ana_t"; h.byId("ds-add-mobile").value = " 09171234567 "; // the stand-in browser has no phone-box.js: a Philippine number goes as typed
+  h.panel.all((n) => n.tagName === "FORM" && n.all((x) => x.textContent === "Add distributor").length > 0)[0].fire("submit", { preventDefault() {} });
+  await h.tick();
+  const post = h.calls.find((c) => c.m === "POST")!;
+  assert.equal(post.body!.mobile, "09171234567");
+  assert.equal(post.body!.type, "distributor");
 });
 
 test("Legacy Distributor: Edit on an affiliate row has no Rank, keeps an overseas mobile as typed, and saves a changed type", async () => {

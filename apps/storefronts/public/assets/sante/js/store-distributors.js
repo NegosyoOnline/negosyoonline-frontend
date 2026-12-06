@@ -225,11 +225,11 @@
     add(body, h("p", "ds-dlg-lead", "Add one person to your list. Their username and mobile number are what they type to claim their account."));
     var f = {
       username: labelled("ds-add-username", "Username", textBox("ds-add-username", { max: 80 })),
-      mobile: labelled("ds-add-mobile", "Mobile number", textBox("ds-add-mobile", { type: "tel", mode: "tel", max: 20, ph: "9XX XXX XXXX" })),
+      mobile: labelled("ds-add-mobile", "Mobile number", textBox("ds-add-mobile", { type: "tel", mode: "tel", max: 20, ph: "09XX XXX XXXX or +CC number" }), "Philippine: 09... Overseas: + and the country code, kept as typed."),
       first_name: labelled("ds-add-first", "First name", textBox("ds-add-first", { max: 60 })),
       last_name: labelled("ds-add-last", "Last name", textBox("ds-add-last", { max: 60 }))
     };
-    phoneBox(f.mobile.input);
+    /* no +63 box here: the backend takes a Philippine or an overseas (+CC) number for every type, so the box stays plain and mobileBody() reads it */
     var typeSel = selectOf("ds-add-type", TYPE_OPTIONS, affTab ? "affiliate" : "distributor");
     var rankSel = selectOf("ds-add-rank", [["", "No rank"]].concat(list), "");
     var typeBox = labelled("ds-add-type-in", "Type", h("div", "ds-rank")), rankBox = labelled("ds-add-rank-in", "Rank", h("div", "ds-rank"));
@@ -248,7 +248,7 @@
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (save.disabled) return;
-      var payload = { username: f.username.input.value.trim(), mobile: window.NOPhone ? window.NOPhone.body(f.mobile.input.value) : f.mobile.input.value.trim(), first_name: f.first_name.input.value.trim(), last_name: f.last_name.input.value.trim(),
+      var payload = { username: f.username.input.value.trim(), mobile: mobileBody(f.mobile.input.value), first_name: f.first_name.input.value.trim(), last_name: f.last_name.input.value.trim(),
         type: typeSel.value, rank: typeSel.value === "affiliate" ? "" : rankSel.value, sponsor_username: f.sponsor_username.input.value.trim(), diamond_username: f.diamond_username.input.value.trim() };
       Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); general.textContent = "";
       save.disabled = true; save.textContent = "Adding…";

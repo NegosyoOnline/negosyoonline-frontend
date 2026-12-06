@@ -84,7 +84,8 @@ test("the contact and distributor scripts wrap their field in the house +63 box 
   const dist = read("store-distributors.js");
   assert.match(dist, /phoneBox\(f\.mobile\.input\)/);
   assert.match(dist, /h\("div", "po-phone"\)/);
-  assert.match(dist, /window\.NOPhone \? window\.NOPhone\.body\(f\.mobile\.input\.value\)/);
+  assert.match(dist, /mobileBody\(f\.mobile\.input\.value\)/); // Add and Edit read the box through mobileBody: +CC kept as typed, a Philippine number through NOPhone.body
+  assert.match(dist, /window\.NOPhone \? window\.NOPhone\.body\(raw\)/);
   assert.ok(CONTACTS_SCRIPTS.includes("js/phone-box.js") && SMS_SCRIPTS.includes("js/phone-box.js") && ACCOUNT_SCRIPTS.includes("js/phone-box.js"));
   for (const sheet of ["pack-store-contacts.css", "pack-contacts.css", "pack-store-distributors.css"]) assert.match(readFileSync(path.join(JS, "..", "css", sheet), "utf8"), /\.po-phone-prefix/, sheet);
 });

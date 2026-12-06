@@ -84,13 +84,19 @@ export function isSite(value: unknown): value is Omit<Site, "meta_pixel_id" | "c
   );
 }
 
-/** The Santé site served at this host right now, or null. */
-export async function fetchSite(
+export type SiteLookup = { site: Site } | { unavailable: true } | null;
+
+const UNAVAILABLE = { unavailable: true } as const;
+const UNAVAILABLE_STATUSES = [502, 503, 504];
+
+/** Like fetchSite, but tells "the API is unavailable" (network error, timeout, 502/503/504: a rollout, say) apart from
+    "not a served site" (null). Every other failure stays null, exactly as fetchSite always answered. */
+export async function fetchSiteLookup(
   host: string,
   env: Pick<StorefrontEnv, "apiBase" | "secret">,
   fetchImpl: Fetch = fetch,
   log: Log = logReason,
-): Promise<Site | null> {
+): Promise<SiteLookup> {
   if (!host) return null;
   if (env.secret.length < SECRET_MIN_LENGTH) {
     log("STOREFRONT_SERVER_SECRET is not set");
@@ -107,12 +113,12 @@ export async function fetchSite(
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
     log(name === "TimeoutError" || name === "AbortError" ? "the API did not answer in time" : "the API could not be reached");
-    return null;
+    return UNAVAILABLE;
   }
   if (response.status === 404) return null; // not served: the everyday answer, not logged
   if (response.status !== 200) {
     log(`the API answered ${response.status}`);
-    return null;
+    return UNAVAILABLE_STATUSES.includes(response.status) ? UNAVAILABLE : null;
   }
   let body: unknown;
   try {
@@ -125,7 +131,18 @@ export async function fetchSite(
     log("the API answer was not a Santé site");
     return null;
   }
-  return { ...body, meta_pixel_id: body.meta_pixel_id ?? "", custom_host: (body.custom_host ?? "").trim().toLowerCase(), owner_username: typeof body.owner_username === "string" ? body.owner_username.trim() : "" };
+  return { site: { ...body, meta_pixel_id: body.meta_pixel_id ?? "", custom_host: (body.custom_host ?? "").trim().toLowerCase(), owner_username: typeof body.owner_username === "string" ? body.owner_username.trim() : "" } };
+}
+
+/** The Santé site served at this host right now, or null (also null while the API is unavailable; see fetchSiteLookup). */
+export async function fetchSite(
+  host: string,
+  env: Pick<StorefrontEnv, "apiBase" | "secret">,
+  fetchImpl: Fetch = fetch,
+  log: Log = logReason,
+): Promise<Site | null> {
+  const found = await fetchSiteLookup(host, env, fetchImpl, log);
+  return found && "site" in found ? found.site : null;
 }
 
 const logProbe: Log = (reason) => console.error(`storefront: domain probe lookup failed: ${reason}`);

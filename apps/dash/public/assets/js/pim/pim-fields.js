@@ -29,7 +29,7 @@
 
   var FIELDS = [
     /* 1. Basic Information (21.1) */
-    t("name", "Name", "basic", { required: true, max: 120, where: "family" }),
+    t("name", "Name", "basic", { required: true, max: 120 }),
     t("slug", "Slug", "basic", { type: "slug", required: true, max: 80, help: "Lower case letters, numbers and hyphens. It is the product's address, so keep it stable." }),
     t("category_id", "Category", "basic", { type: "relationOne", kind: "categories", where: "family", required: true }),
     t("family_id", "Family", "basic", { type: "relationOne", kind: "families", where: "variant", required: true, help: "The family this packaging belongs to. Different formulations are separate families." }),

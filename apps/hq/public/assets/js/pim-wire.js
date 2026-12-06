@@ -161,7 +161,7 @@
   var KINDS = {
     categories: { same: ["slug", "name", "icon", "description", "order", "family_count"], media: { banner: "banner_key" } },
     families: { same: ["slug", "name", "tagline", "short_description", "order", "variant_count"], rel: { ingredient_ids: "ingredients", certification_ids: "certifications", marketing_resource_ids: "resources", faq_ids: "faqs", distributor_item_ids: "distributor_items" }, relWrite: ["ingredient_ids", "certification_ids", "marketing_resource_ids"], rel1: { category_id: "category" } },
-    variants: { same: ["slug", "variant_label", "packaging", "order_url", "featured", "is_new", "sku", "sachets", "servings"], renamed: { display_order: "order" }, rel1: { family_id: "family" } },
+    variants: { same: ["slug", "name", "variant_label", "packaging", "order_url", "featured", "is_new", "sku", "sachets", "servings"], renamed: { display_order: "order" }, rel1: { family_id: "family" } },
     ingredients: { same: ["slug", "name", "role"], renamed: { short_description: "short", description: "detail_blocks", sort_order: "order" }, media: { image: "image_key" }, texts: { precautions: "precautions" } },
     topics: { same: ["slug", "name", "icon", "short_description", "intro", "why_it_matters", "nutritional_concepts"], renamed: { sort_order: "order" }, media: { image: "image_key" }, texts: { precautions: "general_precautions" }, rel: { related_topic_ids: "related_topics", reference_ids: "reference_ids" } },
     research: { same: ["title", "authors", "year", "published_on", "population", "formulation_studied", "doi_url", "pubmed_url", "reviewer", "last_reviewed", "journal", "doi", "pubmed_id", "url", "study_type", "subject", "summary", "findings", "limitations"], renamed: { evidence_scope: "scope", sort_order: "order" },
@@ -282,7 +282,7 @@
   var READ_ONLY = ["doi_url", "pubmed_url", "reviewer", "last_reviewed", "variant_count", "family_count"];
   function writeBody(seg, body, creating) {
     var spec = KINDS[seg] || {}, out = {};
-    var skip = { id: 1, name: seg === "variants", meta: 1, status: 1 };
+    var skip = { id: 1, name: seg === "variants" && creating, meta: 1, status: 1 };
     copy(body, (spec.same || []).filter(function (k) { return !(skip[k]) && READ_ONLY.indexOf(k) < 0; }), out);
     Object.keys(spec.renamed || {}).forEach(function (fe) { if (has(body, fe)) out[spec.renamed[fe]] = body[fe]; });
     Object.keys(spec.media || {}).forEach(function (fe) { if (has(body, fe)) out[spec.media[fe]] = toKey(body[fe]); });
@@ -294,7 +294,7 @@
       if (be === "family" || be === "topic" || be === "research" || be === "category") { if (v !== "" && v !== null && v !== undefined) out[be] = num(v); }
     });
     (spec.rows || []).forEach(function (k) { if (has(body, k)) out[k] = arr(body[k]); });
-    /* names that BE-2 has no column for are dropped: a variant's name is its catalog product's, a link's names are its two records' */
+    /* a variant is created without a name (its catalog product has one) and a saved one sends it; a link has no names of its own */
     if (seg === "research") {
       if (has(body, "year")) out.year = body.year === null || body.year === "" ? null : Number(body.year);
     }

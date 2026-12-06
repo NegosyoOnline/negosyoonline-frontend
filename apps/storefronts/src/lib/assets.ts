@@ -182,6 +182,8 @@ const VERSIONS: Record<string, string> = {
   "css/pack-receipt.css": "62803d82", // this storefront's own file: the My Purchases receipt modal, after TWCinc purchases.css mp-rc (ClickUp z8uq9mpxgr)
   "js/pack-receipt.js": "69a87f1d", // this storefront's own file: the My Purchases receipt modal script, after TWCinc purchases.js (ClickUp z8uq9mpxgr)
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)
+  "js/shop-order.js": "7d610c61", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
+  "css/shop.css": "0d0e4bff", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
 };
 
 export const ASSET_BASE = "/assets/sante/";

@@ -1,0 +1,203 @@
+/* The Affiliate Shop (ruling LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B): the affiliate gate, the product cards (the SRP struck through only when the server's price is lower),
+   the cart panel, the transfer sheet seam, the confirm modal, My orders and the order, the proxy's allow-list and the page script's pure helpers. Django is faked at the
+   shapes of backend branch feat/affiliate-shop-be (apps/shop/api_affiliate.py). */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import type { Dash } from "../src/lib/dashboard-flow.ts";
+import { PASS, memberShop, planOf } from "../src/lib/member-shop.ts";
+import { drawableMethods } from "../src/lib/shop-payment.ts";
+import { isAffiliate, shopApi, shopOrderPage, shopOrdersPage, shopPage } from "../src/lib/shop-flow.ts";
+import { parseOrder, parseQuote } from "../src/lib/shop-types.ts";
+import { SHOP_SCRIPTS, SHOP_STYLES, priceMarkup } from "../src/views/sante/shop.ts";
+import { SITE } from "./site.ts";
+
+const secret = randomBytes(24).toString("hex");
+const env = { apiBase: "http://api.test", secret, hostAliases: "" } as unknown as import("../src/lib/env.ts").StorefrontEnv;
+const TOKEN = "M".repeat(43);
+type Reply = { status: number; body: unknown };
+
+function fake(replies: Record<string, Reply[]>) {
+  const calls: { path: string; body: Record<string, unknown> | FormData }[] = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    const route = url.replace("http://api.test/storefront/v1/", "").replace(/\/(\?.*)?$/, "");
+    calls.push({ path: route, body: init.body instanceof FormData ? init.body : JSON.parse(String(init.body ?? "{}")) });
+    const next = (replies[route] ?? []).shift();
+    if (!next) throw new Error(`unexpected call: ${route}`);
+    return Promise.resolve(Response.json(next.body, { status: next.status }));
+  };
+  return { calls, fetchImpl };
+}
+function dashOf(f: ReturnType<typeof fake>, url: string, init?: RequestInit, token = TOKEN): Dash {
+  const request = new Request(url, init);
+  return {
+    site: SITE, now: new Date("2026-12-07T00:00:00Z"), appUrl: "",
+    call: { request, host: "demo.negosyotest.com", visitor_ip: "", member_token: token, binding: "", env },
+    calls: { env, fetchImpl: f.fetchImpl, log: () => {} },
+  };
+}
+const member = (caps: Record<string, unknown>): Reply => ({ status: 200, body: { member: { id: "m1", full_name: "Ana Santos", email: "ana@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true, capabilities: caps } } });
+const AFFILIATE = member({ sms_marketing: false, store_owner: false, affiliate: true });
+const PLAIN = member({ sms_marketing: false, store_owner: false });
+
+const product = (id: string, over: Record<string, unknown> = {}) => ({ id, code: `C-${id}`, name: `Barley ${id}`, category: "Barley", short_description: "", image_url: null, variant_label: "30 sachets", packaging: "Box", srp_centavos: 100000, price_centavos: 80000, shipping_ready: true, ...over });
+const PRODUCTS: Reply = { status: 200, body: { products: [product("p1"), product("p2", { price_centavos: 100000 }), product("p3", { shipping_ready: false })], discount_pct: 20, currency: "PHP" } };
+const PAYMENT: Reply = { status: 200, body: { methods: [{ kind: "transfer", needs_proof: true }], accounts: [{ id: "a1", kind: "bank", provider_name: "BDO", account_name: "Sante Store", account_number: "0011 2233" }, { id: "a2", kind: "ewallet", provider_name: "GCash", account_name: "Sante Store", account_number: "0917 000 0000" }] } };
+const url = "http://www.santetest.com/dashboard/shop/";
+
+test("the Shop page is for an affiliate only: a plain member and a store owner get the neutral 404, signed out goes home", async () => {
+  assert.equal(isAffiliate({ capabilities: { affiliate: true } }), true);
+  assert.equal(isAffiliate({ capabilities: {} }), false);
+  assert.equal(isAffiliate(undefined), false);
+  const plain = await shopPage(dashOf(fake({ "member/me": [PLAIN] }), url));
+  assert.equal(plain.status, 404);
+  const out = await shopPage(dashOf(fake({}), url, undefined, ""));
+  assert.equal(out.headers.get("location"), "/");
+  const gone = await shopPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/products": [{ status: 404, body: { error: { code: "not_found", message: "Not found." } } }] }), url));
+  assert.equal(gone.status, 404);
+});
+
+test("the Shop page draws the product cards: the SRP struck through only when the server's price is lower; a product without shipping inputs cannot be ordered", async () => {
+  const f = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/payment": [PAYMENT] });
+  const res = await shopPage(dashOf(f, url));
+  assert.equal(res.status, 200);
+  const page = await res.text();
+  assert.match(page, /<title>Shop \|/);
+  assert.equal((page.match(/data-sh-card /g) ?? []).length, 3);
+  assert.match(page, /<s class="sh-srp"[^>]*>₱1,000\.00<\/s>/); // p1: ₱800.00 now, the SRP struck through
+  assert.equal((page.match(/<s class="sh-srp"/g) ?? []).length, 1); // p2 is at the SRP: no strike; the cards are the only place
+  assert.match(page, /data-product-id="p1" data-unit="₱800\.00" data-srp="₱1,000\.00"/);
+  assert.match(page, /data-product-id="p2" data-unit="₱1,000\.00" data-srp=""/);
+  assert.match(page, /Not available right now/); // p3
+  assert.equal((page.match(/data-sh-plus/g) ?? []).length, 2); // p1 and p2 only
+  assert.doesNotMatch(page, /Earn/);
+  assert.doesNotMatch(page, /SMS|text message/i); // notices are email only
+  assert.doesNotMatch(page, /<script>[^<]/); // no inline script
+  assert.deepEqual(f.calls.map((c) => c.path).sort(), ["member/me", "member/shop/payment", "member/shop/products"]);
+});
+
+test("the cart panel, the recipient, the transfer sheet and the confirm modal are in the page", async () => {
+  const f = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/payment": [PAYMENT] });
+  const page = await (await shopPage(dashOf(f, url))).text();
+  assert.match(page, /id="sh-lines"[^>]*><li class="sh-empty">Your cart is empty/);
+  for (const id of ["sh-subtotal", "sh-shipping", "sh-total", "sh-ship-label", "sh-ship-hint"]) assert.match(page, new RegExp(`id="${id}"`));
+  for (const name of ["receiver_name", "receiver_mobile", "contact_email", "line", "landmark", "reference_number", "amount_sent", "proof"]) assert.match(page, new RegExp(`name="${name}"`), name);
+  assert.match(page, /name="province"[^>]*>/); // the shared address picker's posted names
+  assert.match(page, /data-pp-address/);
+  assert.match(page, /value="Ana Santos"/); // the name and the email are filled in from the member
+  assert.match(page, /value="ana@example\.test"/);
+  assert.match(page, /<select id="sh-account"[^>]*data-pk-select/); // two accounts: the house dropdown, never a bare native select
+  assert.match(page, /<option value="a2">GCash/);
+  assert.match(page, /id="sh-confirm" role="dialog" aria-modal="true" aria-labelledby="sh-confirm-h" hidden/);
+  for (const id of ["sh-confirm-lines", "sh-c-subtotal", "sh-c-shipping", "sh-c-total", "sh-confirm-go", "sh-placed", "sh-placed-no"]) assert.match(page, new RegExp(`id="${id}"`));
+  assert.match(page, /data-idem="[A-Za-z0-9_-]{20,}"/); // one idempotency key per page load, the checkout's submit_key
+  for (const s of SHOP_SCRIPTS) assert.match(page, new RegExp(`${s.replace(/[./]/g, "\\$&")}\\?v=[0-9a-f]{8}`));
+  for (const s of SHOP_STYLES) assert.match(page, new RegExp(`${s.replace(/[./]/g, "\\$&")}\\?v=[0-9a-f]{8}`));
+  const again = await (await shopPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/payment": [PAYMENT] }), url))).text();
+  assert.notEqual(page.match(/data-idem="([^"]+)"/)?.[1], again.match(/data-idem="([^"]+)"/)?.[1]);
+});
+
+test("the payment seam: only a method the server lists and the page can draw is shown; no accounts means no sheet", async () => {
+  assert.deepEqual(drawableMethods({ methods: [{ kind: "transfer", needs_proof: true }, { kind: "xendit", needs_proof: false }], accounts: [] }).map((m) => m.kind), ["transfer"]);
+  assert.deepEqual(drawableMethods(null), []);
+  const none = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/payment": [{ status: 200, body: { methods: [], accounts: [] } }] });
+  const page = await (await shopPage(dashOf(none, url))).text();
+  assert.match(page, /Payment is not available right now/);
+  assert.doesNotMatch(page, /id="sh-transfer"/);
+});
+
+test("priceMarkup strikes the SRP only below it", () => {
+  assert.match(priceMarkup(80000, 100000).value, /<s class="sh-srp"/);
+  assert.doesNotMatch(priceMarkup(100000, 100000).value, /<s /);
+});
+
+const ROW = { id: "o1", order_number: "SO00007", status: "shipped", payment_status: "verified", subtotal_centavos: 80000, shipping_charged_centavos: 15000, total_centavos: 95000, currency: "PHP", created_at: "2026-12-07T03:04:00Z" };
+const DETAIL = { ...ROW, receiver_name: "Ana Santos", receiver_mobile: "+639171234567", delivery_address: { line: "1 Rizal St", barangay: "Poblacion", city: "Makati", province: "Metro Manila", zip: "1210", landmark: "Gate" }, courier: "J&T", tracking_no: "JT123", shipped_on: "2026-12-08", delivered_on: null, cancel_note: "", lines: [{ code: "C-p1", name: "Barley p1", quantity: 2, srp_centavos: 100000, line_srp_total_centavos: 200000, line_charged_centavos: 160000 }, { code: "C-p2", name: "Barley p2", quantity: 1, srp_centavos: 100000, line_srp_total_centavos: 100000, line_charged_centavos: 100000 }] };
+
+test("My orders lists the affiliate's own orders with status chips and links to the order", async () => {
+  const f = fake({ "member/me": [AFFILIATE], "member/shop/orders": [{ status: 200, body: { orders: [ROW, { ...ROW, id: "o2", order_number: "SO00006", status: "placed", payment_status: "pending_review" }] } }] });
+  const page = await (await shopOrdersPage(dashOf(f, `${url}orders/?placed=SO00006`))).text();
+  assert.match(page, /<title>My orders \|/);
+  assert.match(page, /href="\/dashboard\/shop\/orders\/o1\/"/);
+  assert.match(page, /SO00007/);
+  assert.match(page, /Payment under review/);
+  assert.match(page, /Shipped/);
+  assert.match(page, /₱950\.00/);
+  assert.match(page, /Order SO00006 is placed/); // the note after a placed order (only for a number in the list)
+  const none = await (await shopOrdersPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/orders": [{ status: 200, body: { orders: [] } }] }), `${url}orders/?placed=<b>x`))).text();
+  assert.match(none, /not placed a Shop order yet/);
+  assert.doesNotMatch(none, /<b>x/);
+  assert.equal((await shopOrdersPage(dashOf(fake({ "member/me": [PLAIN] }), `${url}orders/`))).status, 404);
+});
+
+test("an order shows its lines (the SRP struck through only when charged less), totals, courier and tracking", async () => {
+  const f = fake({ "member/me": [AFFILIATE], "member/shop/orders/o1": [{ status: 200, body: DETAIL }] });
+  const page = await (await shopOrderPage(dashOf(f, `${url}orders/o1/`), "o1")).text();
+  assert.match(page, /Order SO00007/);
+  assert.match(page, /Barley p1<small> &times; 2<\/small>/);
+  assert.match(page, /<s class="sh-srp"[^>]*>₱2,000\.00<\/s>/);
+  assert.equal((page.match(/<s class="sh-srp"/g) ?? []).length, 1);
+  assert.match(page, /1 Rizal St, Poblacion, Makati, Metro Manila, 1210/);
+  assert.match(page, /J&amp;T/);
+  assert.match(page, /JT123/);
+  assert.match(page, /8 Dec 2026/);
+  assert.doesNotMatch(page, /Not available yet/); // tracking is known
+  const missing = await shopOrderPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/orders/zz": [{ status: 404, body: {} }] }), `${url}orders/zz/`), "zz");
+  assert.equal(missing.status, 404);
+  assert.equal((await shopOrderPage(dashOf(fake({ "member/me": [AFFILIATE] }), `${url}orders/..`), "..")).status, 404);
+  assert.equal(parseOrder({ ...DETAIL, total_centavos: "x" }), null);
+});
+
+test("the quote answer is read as the backend gives it", () => {
+  const q = parseQuote({ ok: true, lines: [{ id: "p1", code: "c", name: "Barley", quantity: 2, available: true, error: "", unit_srp_centavos: 100000, line_total_centavos: 160000 }], subtotal_centavos: 160000, shipping: { charged_centavos: 15000, estimated: true, available: true, error: "", note: "" }, total_centavos: 175000, fingerprint: "f", errors: [] });
+  assert.equal(q?.total_centavos, 175000);
+  assert.equal(q?.shipping.estimated, true);
+  assert.equal(parseQuote({ lines: "x" }), null);
+});
+
+test("the proxy's allow-list: reads, the quote and the one order post; nothing else", () => {
+  assert.deepEqual(planOf("GET", ["products"]), { path: "shop/products", payload: {}, multipart: false });
+  assert.deepEqual(planOf("GET", ["orders", "o1"]), { path: "shop/orders/o1", payload: {}, multipart: false });
+  assert.deepEqual(planOf("POST", ["quote"], { lines: [{ id: "p1", qty: 1 }], address: { city: "Makati" }, evil: 1, price: 1 }), { path: "shop/quote", payload: { lines: [{ id: "p1", qty: 1 }], address: { city: "Makati" } }, multipart: false });
+  assert.deepEqual(planOf("POST", ["orders"]), { path: "shop/orders/place", payload: {}, multipart: true });
+  for (const [m, p] of [["GET", ["orders", "place"]], ["POST", ["orders", "o1"]], ["DELETE", ["orders", "o1"]], ["GET", ["owner", "ping"]], ["GET", []], ["GET", ["orders", ".."]], ["PUT", ["quote"]]] as const) assert.equal(planOf(m, p), null, `${m} ${p.join("/")}`);
+  assert.ok(PASS.has(409) && PASS.has(422) && !PASS.has(500));
+});
+
+test("the proxy sends the quote as JSON and the order as multipart with host and token added; a browser cannot set them", async () => {
+  const quote = { ok: true, lines: [], subtotal_centavos: 0, shipping: {}, total_centavos: 0 };
+  const f = fake({ "member/shop/quote": [{ status: 200, body: quote }], "member/shop/orders/place": [{ status: 200, body: { order_id: "o9", order_number: "SO00009", replay: false } }] });
+  const q = await shopApi(dashOf(f, "http://www.santetest.com/dashboard/shop/api/quote", { method: "POST", body: JSON.stringify({ lines: [{ id: "p1", qty: 2 }], token: "evil" }), headers: { "Content-Type": "application/json" } }), ["quote"]);
+  assert.equal(q.status, 200);
+  assert.deepEqual(f.calls[0].body, { lines: [{ id: "p1", qty: 2 }], host: "demo.negosyotest.com", token: TOKEN });
+  const fd = new FormData();
+  fd.append("lines", "[]"); fd.append("token", "evil"); fd.append("host", "evil.test"); fd.append("proof", new File(["x"], "p.png", { type: "image/png" }));
+  const placed = await shopApi(dashOf(f, "http://www.santetest.com/dashboard/shop/api/orders", { method: "POST", body: fd }), ["orders"]);
+  assert.equal(placed.status, 200);
+  assert.equal((await placed.json()).order_number, "SO00009");
+  const sent = f.calls[1].body as FormData;
+  assert.equal(sent.get("token"), TOKEN);
+  assert.equal(sent.get("host"), "demo.negosyotest.com");
+  assert.ok(sent.get("proof") instanceof File);
+  assert.equal((await shopApi(dashOf(f, "http://www.santetest.com/x"), ["admin"])).status, 404);
+  assert.equal((await shopApi(dashOf(f, "http://www.santetest.com/x", { method: "POST", body: "{}" }, ""), ["quote"])).status, 401);
+  const down = await memberShop({ host: "h", token: TOKEN, plan: { path: "shop/products", payload: {}, multipart: false } }, { env, fetchImpl: () => Promise.reject(new Error("down")), log: () => {} });
+  assert.equal(down.state, "failed");
+});
+
+test("the page script's helpers show the server's figures: pesos, the cart rows with the SRP struck through, the amount", () => {
+  const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "shop-order.js"), "utf8");
+  const window: Record<string, unknown> = {};
+  vm.runInNewContext(src, { window, document: { getElementById: () => null } });
+  const S = window.NOShop as { peso(c: number): string; plain(c: number): string; cartRows(q: unknown, i: unknown): { name: string; quantity: number; unit: string; srp: string; line: string }[] };
+  assert.equal(S.peso(123456), "₱1,234.56");
+  assert.equal(S.plain(95000), "950.00");
+  const rows = S.cartRows(
+    { lines: [{ id: "p1", name: "Barley p1", quantity: 2, available: true, line_total_centavos: 160000 }, { id: "p2", name: "", quantity: 1, available: true, line_total_centavos: 100000 }, { id: "gone", name: "", quantity: 1, available: false, line_total_centavos: 0 }] },
+    { p1: { name: "Barley p1", unit: "₱800.00", srp: "₱1,000.00" }, p2: { name: "Barley p2", unit: "₱1,000.00", srp: "" } },
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(rows.map((r) => [r.name, r.quantity, r.unit, r.srp, r.line]))), [["Barley p1", 2, "₱800.00", "₱1,000.00", "₱1,600.00"], ["Barley p2", 1, "₱1,000.00", "", "₱1,000.00"]]);
+});

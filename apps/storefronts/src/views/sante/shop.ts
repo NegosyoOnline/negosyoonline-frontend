@@ -29,27 +29,28 @@ export function priceMarkup(unit: number, srp: number | undefined): Markup {
 
 function image(p: ShopProduct): Markup {
   return p.image_url
-    ? html`<img src="${p.image_url}" alt="" loading="lazy" width="160" height="160">`
+    ? html`<img src="${p.image_url}" alt="" loading="lazy" width="200" height="200">`
     : html`<span class="sh-noimg" aria-hidden="true">${[...p.name][0] ?? ""}</span>`;
 }
 
+/** One product card, after TWCinc _product_cards.html: the square photo, the name, the price and "+ Add to cart" (no Earn pill, no ranking badges, no affiliate-link button: Santé only, the discount replaces the commission). */
 export function productCard(p: ShopProduct): Markup {
-  const sub = [p.variant_label, p.packaging].filter(Boolean).join(" \u00B7 ");
-  return html`<article class="sh-card${p.shipping_ready ? "" : " is-off"}" data-sh-card data-product-id="${p.id}" data-unit="${pesos(p.price_centavos)}" data-srp="${p.price_centavos < p.srp_centavos ? pesos(p.srp_centavos) : ""}">
-  <div class="sh-img">${image(p)}</div>
-  <h3 class="sh-name">${p.name}</h3>
-  ${sub ? html`<p class="sh-code">${sub}</p>` : p.code ? html`<p class="sh-code">${p.code}</p>` : ""}
-  ${p.shipping_ready ? html`<p class="sh-price" data-sh-price>${priceMarkup(p.price_centavos, p.srp_centavos)}</p>
-  <div class="sh-qty" role="group" aria-label="Quantity of ${p.name}">
-    <button type="button" class="sh-step" data-sh-minus aria-label="Remove one ${p.name}" disabled>&minus;</button>
-    <output class="sh-n" data-sh-qty aria-live="polite">0</output>
-    <button type="button" class="sh-step" data-sh-plus aria-label="Add one ${p.name}">+</button>
-  </div>` : html`<p class="sh-price sh-muted">Not available right now</p>`}
-</article>`;
+  const sub = [p.variant_label, p.packaging].filter(Boolean).join(" · ");
+  const find = `${p.name} ${p.code} ${p.variant_label} ${p.packaging} ${p.category}`.toLowerCase();
+  return html`<div class="ob-prod${p.shipping_ready ? "" : " is-off"}" data-sh-card data-product-id="${p.id}" data-unit="${pesos(p.price_centavos)}" data-srp="${p.price_centavos < p.srp_centavos ? pesos(p.srp_centavos) : ""}" data-price="${String(p.price_centavos)}" data-category="${p.category}" data-find="${find}">
+  <div class="ph">${image(p)}</div>
+  <div class="b">
+    <div class="nm">${p.name}</div>
+    ${sub ? html`<div class="sub">${sub}</div>` : p.code ? html`<div class="sub">${p.code}</div>` : ""}
+    ${p.shipping_ready ? html`<div class="pr" data-sh-price>${priceMarkup(p.price_centavos, p.srp_centavos)}</div>
+    <div class="ob-actions"><button type="button" class="ob-add" data-sh-add aria-label="Add ${p.name} to cart">+ Add to cart</button></div>`
+    : html`<div class="pr sh-muted">Not available right now</div>`}
+  </div>
+</div>`;
 }
 
-function field(id: string, label: string, name: string, extra: Markup = html``, hint = ""): Markup {
-  return html`<div class="fld"><label for="${id}">${label} *</label><input class="inp" id="${id}" name="${name}" ${extra}>${hint ? html`<p class="hint">${hint}</p>` : ""}<p class="err" data-sh-err="${name}" hidden></p></div>`;
+function field(id: string, label: string, name: string, extra: Markup = html``): Markup {
+  return html`<div class="fld"><label for="${id}">${label} *</label><input class="inp" id="${id}" name="${name}" ${extra}><p class="err" data-sh-err="${name}" hidden></p></div>`;
 }
 
 export type ShopPageInput = { products: ShopProduct[]; recipients: ShopRecipient[]; idempotency_key: string; name: string; mobile: string; email: string };
@@ -63,76 +64,110 @@ export function localMobile(raw: string): string {
   return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : d;
 }
 
-const recipientLine = (r: ShopRecipient): string => `${r.name} \u00B7 ${localMobile(r.mobile)} \u00B7 ${[r.address.barangay, r.address.city].filter(Boolean).join(", ")}`;
+const recipientLine = (r: ShopRecipient): string => `${r.name} · ${localMobile(r.mobile)} · ${[r.address.barangay, r.address.city].filter(Boolean).join(", ")}`;
 
-function savedRecipients(rs: ShopRecipient[]): Markup {
-  if (!rs.length) return html``;
-  return html`<div class="fld sh-saved" id="sh-saved-box"><label for="sh-saved">Saved recipients</label>
-    <select id="sh-saved" data-sh-saved><option value="">New recipient</option>${rs.map((r) => html`<option value="${r.id}">${recipientLine(r)}</option>`)}</select>
-    <p class="hint" id="sh-saved-addr" hidden></p>
-    <button type="button" class="sh-linkbtn" id="sh-saved-remove" hidden>Remove this saved recipient</button><p class="err" id="sh-saved-err" role="alert" hidden></p></div>`;
+/** The distinct categories of the catalog, in the order they first appear. */
+export function categoriesOf(products: ShopProduct[]): string[] {
+  return [...new Set(products.map((p) => p.category.trim()).filter(Boolean))];
 }
 
+const TRASH = html`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>`;
+
+/** The Shop page, one page like TWCinc's order builder (order_builder.html): the centre (banner, filter row, product grid) and ONE side panel (cart, recipient, totals, payment, Place order),
+    then the confirm and remove-recipient dialogs. */
 export function shopContent(i: ShopPageInput): Markup {
-  return html`<div class="sh" id="pp-dash-shop" data-owner-api="${SHOP_API}" data-idem="${i.idempotency_key}" data-max-qty="${String(MAX_QTY)}" data-orders="${SHOP_ORDERS_PATH}" data-recipients="${JSON.stringify(i.recipients)}" ${pickerData(ZIP_PATH)}>
-<header class="sh-head"><p class="sh-eyebrow">Shop</p><h1 id="sh-h" tabindex="-1">Order Santé products</h1><p class="sh-sub">Choose your products, tell us where to send them and pay. All on this page.</p></header>
+  const cats = categoriesOf(i.products);
+  return html`<div class="sh ob" id="pp-dash-shop" data-owner-api="${SHOP_API}" data-idem="${i.idempotency_key}" data-max-qty="${String(MAX_QTY)}" data-orders="${SHOP_ORDERS_PATH}" data-recipients="${JSON.stringify(i.recipients)}" ${pickerData(ZIP_PATH)}>
+<h1 class="sh-sr" id="sh-h" tabindex="-1">Shop</h1>
 <noscript><p class="sh-note">The Shop needs JavaScript. Please turn it on to use this page.</p></noscript>
 <div id="sh-live" class="sh-sr" aria-live="polite"></div>
-<div id="sh-form" class="sh-layout">
-  <section class="sh-products" aria-labelledby="sh-products-h">
-    <h2 id="sh-products-h">1. Choose products</h2>
-    ${i.products.length ? html`<div class="sh-cards" id="sh-cards">${i.products.map(productCard)}</div>` : html`<p class="sh-note">No products are open for ordering right now. Please check again soon.</p>`}
-  </section>
-  <div class="sh-side">
-  <aside class="sh-cart" id="sh-cart" aria-labelledby="sh-cart-h">
-    <h2 id="sh-cart-h">Your order</h2>
-    <ul class="sh-lines" id="sh-lines"><li class="sh-empty">${EMPTY_CART}</li></ul>
-    <dl class="sh-totals" id="sh-totals">
-      <div><dt>Subtotal</dt><dd id="sh-subtotal">&mdash;</dd></div>
-      <div><dt id="sh-ship-label">Shipping</dt><dd id="sh-shipping">&mdash;</dd></div>
-      <div class="sh-grand"><dt>Total</dt><dd id="sh-total">&mdash;</dd></div>
-    </dl>
-    <p class="sh-hint" id="sh-ship-hint" hidden>Shipping is an estimate until you choose your delivery address.</p>
-    <p class="err" id="sh-cart-err" role="alert" hidden></p>
-  </aside>
-  <section class="sh-recipient" id="sh-recipient" aria-labelledby="sh-rcp-h">
-    <h2 id="sh-rcp-h">2. Who receives it</h2>
-    ${savedRecipients(i.recipients)}
-    <div class="sh-grid2">
-      ${field("sh-name", "Recipient name", "receiver_name", html`maxlength="120" autocomplete="name" value="${i.name}"`)}
-      <div class="fld"><label for="sh-mobile">Mobile number *</label><div class="sh-phone"><span class="sh-cc" aria-hidden="true">+63</span><input class="inp" id="sh-mobile" name="receiver_mobile" maxlength="14" inputmode="tel" autocomplete="tel-national" placeholder="9XX XXX XXXX" value="${localMobile(i.mobile)}"></div><p class="err" data-sh-err="receiver_mobile" hidden></p></div>
-      <div class="fld sh-span2"><label for="sh-email">Email for order updates</label><input class="inp" id="sh-email" name="contact_email" type="email" maxlength="254" autocomplete="email" value="${i.email}"><p class="hint">We email you when your payment is confirmed and when your order ships.</p><p class="err" data-sh-err="contact_email" hidden></p></div>
+<div id="sh-form" class="ob-grid">
+  <div class="ob-center">
+    <div class="ob-banner"><div class="ob-banner-main"><span class="med" aria-hidden="true">S</span><div><h3>Sant&eacute;</h3><div class="loc">Ships via J&amp;T Express</div></div></div></div>
+    <div id="ob-catalog">
+      <div class="ob-controls">
+        <div class="ob-search">
+          <svg class="ob-search-ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input type="search" id="ob-search" placeholder="Search products&hellip;" autocomplete="off" aria-label="Search Sant&eacute; products">
+          <button type="button" class="ob-search-clear" id="ob-search-clear" aria-label="Clear search" hidden>&times;</button>
+        </div>
+        ${cats.length ? html`<label class="sh-sr" for="ob-cat">Filter by category</label>
+        <select id="ob-cat"><option value="">All categories</option>${cats.map((c) => html`<option value="${c}">${c.charAt(0).toUpperCase()}${c.slice(1)}</option>`)}</select>` : ""}
+        <label class="sh-sr" for="ob-sort">Sort products</label>
+        <select id="ob-sort"><option value="default">Sort: Default</option><option value="price_low">Price: Low to High</option><option value="price_high">Price: High to Low</option></select>
+      </div>
+      ${i.products.length ? html`<div class="ob-grid-products${i.products.length <= 3 ? " is-sparse" : ""}" id="sh-cards">${i.products.map(productCard)}</div>
+      <div class="ob-empty" id="sh-nomatch" hidden>No products match. <button type="button" class="sh-linkbtn" id="sh-nomatch-clear">Clear the search and filters</button></div>`
+      : html`<div class="ob-empty">No products are open for ordering right now. Please check again soon.</div>`}
     </div>
-    <div class="sh-addr" id="sh-addr">
-      ${addressPicker({ style: "ob", zipName: "zip", ids: { province: "sh-province", city: "sh-city", barangay: "sh-barangay", zip: "sh-zip" }, values: { province: "", city: "", barangay: "", zip: "" }, errors: {} })}
-      ${field("sh-line", "Street name, Building, House no.", "line", html`maxlength="200" autocomplete="address-line1"`)}
-      ${field("sh-landmark", "Landmark", "landmark", html`maxlength="200"`)}
-      <label class="sh-tick" id="sh-save-box"><input type="checkbox" id="sh-save" name="save_recipient"> Save this recipient for next time</label>
-    </div>
-  </section>
-  <section class="sh-payment" aria-labelledby="sh-pay-h">
-    <h2 id="sh-pay-h">3. Payment</h2>
-    <p class="sh-method"><strong>${SHOP_PAYMENT.label}</strong></p>
-    <p class="sh-hint">${SHOP_PAYMENT.note}</p>
-    <p class="err" id="sh-form-err" role="alert" hidden></p>
-    <button type="button" class="btn sh-place" id="sh-review" disabled>Review and pay</button>
-  </section>
   </div>
-  <div class="sh-bar" id="sh-bar" hidden>
-    <p class="sh-bar-t"><span class="sh-bar-n" id="sh-bar-n"></span><strong id="sh-bar-total"></strong></p>
-    <button type="button" class="btn sm" id="sh-bar-go">View order</button>
+  <aside class="ob-side" id="sh-cart" aria-label="Your order">
+    <div class="ob-side-h"><span class="med" aria-hidden="true">S</span><h2>Sant&eacute; cart</h2><span class="n" id="sh-count">0 items</span></div>
+    <div class="ob-side-sec" id="sh-cart-items"><div id="sh-lines"><div class="ob-cart-empty">Cart is empty.</div></div></div>
+    <div class="ob-side-sec" id="sh-recipient">
+      <div class="h">Recipient</div>
+      <div class="ob-rec-row" id="sh-rec-row">
+        <select id="sh-saved" data-sh-saved><option value="">Choose a saved recipient&hellip;</option>${i.recipients.map((r) => html`<option value="${r.id}">${recipientLine(r)}</option>`)}</select>
+        <button type="button" class="ob-rec-del" id="sh-rec-del" disabled aria-label="Remove the selected recipient" title="Remove this recipient">${TRASH}</button>
+      </div>
+      <p class="hint" id="sh-saved-addr" hidden></p>
+      <p class="err" id="sh-rec-err" role="alert" hidden></p>
+      <form class="ob-recipient-form" id="sh-rec-form" novalidate aria-label="New recipient">
+        <div class="ob-fields">
+          ${field("sh-name", "Receiver name", "receiver_name", html`maxlength="120" autocomplete="name"`)}
+          <div class="fld"><label for="sh-mobile">Mobile number *</label><div class="sh-phone"><span class="sh-cc" aria-hidden="true">+63</span><input class="inp" id="sh-mobile" name="receiver_mobile" maxlength="14" inputmode="tel" autocomplete="tel-national" placeholder="9XX XXX XXXX"></div><p class="err" data-sh-err="receiver_mobile" hidden></p></div>
+          ${addressPicker({ style: "ob", zipName: "zip", ids: { province: "sh-province", city: "sh-city", barangay: "sh-barangay", zip: "sh-zip" }, values: { province: "", city: "", barangay: "", zip: "" }, errors: {} })}
+          ${field("sh-line", "Street name, Building, House no.", "line", html`maxlength="200" autocomplete="address-line1"`)}
+          ${field("sh-landmark", "Landmark", "landmark", html`maxlength="200"`)}
+        </div>
+        <p class="err" id="sh-form-err" role="alert" hidden></p>
+      </form>
+      <button type="button" class="ob-addrec" id="sh-new-recipient">+ Register new recipient</button>
+      <button type="button" class="ob-cancel-recipient" id="sh-cancel-recipient" hidden>Cancel</button>
+      <div class="fld sh-email"><label for="sh-email">Email for order updates</label><input class="inp" id="sh-email" name="contact_email" type="email" maxlength="254" autocomplete="email" value="${i.email}"><p class="hint">We email you when your payment is confirmed and when your order ships.</p><p class="err" data-sh-err="contact_email" hidden></p></div>
+    </div>
+    <div class="ob-side-sec" id="sh-totals">
+      <div class="totrow"><span>Subtotal</span><span class="v" id="sh-subtotal">&mdash;</span></div>
+      <div class="totrow"><span id="sh-ship-label">Shipping</span><span class="v" id="sh-shipping">&mdash;</span></div>
+      <div class="totrow big"><span>Total</span><span class="v" id="sh-total">&mdash;</span></div>
+      <p class="hint" id="sh-ship-hint" hidden>Shipping is an estimate until you choose your delivery address.</p>
+      <p class="err" id="sh-cart-err" role="alert" hidden></p>
+      <div class="ob-paylabel">Payment method</div>
+      <div class="ob-payrow"><label class="ob-paybtn sel"><input type="radio" name="payment" value="${SHOP_PAYMENT.kind}" checked> ${SHOP_PAYMENT.label}</label></div>
+      <p class="hint">${SHOP_PAYMENT.note}</p>
+      <p class="err" id="sh-place-err" role="alert" hidden></p>
+      <button type="button" class="ob-place" id="sh-place" disabled><span class="ob-place-label">Place order</span></button>
+    </div>
+  </aside>
+</div>
+<div class="ob-modal-backdrop" id="sh-confirm" hidden>
+  <div class="ob-modal" role="dialog" aria-modal="true" aria-labelledby="sh-confirm-h">
+    <div class="ob-modal-head"><span class="ob-modal-title" id="sh-confirm-h">Confirm your order</span><button type="button" class="ob-modal-close" data-sh-close aria-label="Close">&times;</button></div>
+    <div class="ob-modal-body">
+      <p class="ob-cfm-lede">Please check that everything below is correct. Placing the order takes you to Xendit to pay.</p>
+      <div class="ob-cfm-sec"><div class="ob-cfm-h">Deliver to</div><div class="ob-cfm-name" id="sh-c-name"></div><div class="ob-cfm-sub" id="sh-c-mobile"></div><div class="ob-cfm-addr" id="sh-c-address"></div></div>
+      <div class="ob-cfm-sec"><div class="ob-cfm-h">Items</div><div id="sh-confirm-lines"></div></div>
+      <div class="ob-cfm-sec"><div class="ob-cfm-h">Payment</div>
+        <div class="totrow"><span>Subtotal</span><span class="v" id="sh-c-subtotal"></span></div>
+        <div class="totrow"><span>Shipping</span><span class="v" id="sh-c-shipping"></span></div>
+        <div class="totrow big"><span>Total</span><span class="v" id="sh-c-total"></span></div>
+        <div class="ob-cfm-pay">Paying via <b>${SHOP_PAYMENT.label}</b> (Xendit)</div>
+      </div>
+      <p class="err" id="sh-c-err" role="alert" hidden></p>
+    </div>
+    <div class="ob-modal-foot"><button type="button" class="ob-modal-btn ghost" data-sh-close>Go back</button><button type="button" class="ob-modal-btn go" id="sh-confirm-go"><span class="ob-place-label">Place order</span></button></div>
   </div>
 </div>
-<div class="sh-modal" id="sh-confirm" role="dialog" aria-modal="true" aria-labelledby="sh-confirm-h" hidden>
-  <div class="sh-modal-bg" data-sh-close></div>
-  <div class="sh-modal-card">
-    <h2 id="sh-confirm-h">Confirm your order</h2>
-    <ul class="sh-lines" id="sh-confirm-lines"></ul>
-    <dl class="sh-totals"><div><dt>Subtotal</dt><dd id="sh-c-subtotal"></dd></div><div><dt>Shipping</dt><dd id="sh-c-shipping"></dd></div><div class="sh-grand"><dt>Total</dt><dd id="sh-c-total"></dd></div></dl>
-    <p class="sh-c-who" id="sh-c-who"></p>
-    <p class="sh-hint">You will be taken to Xendit to pay. Your order ships once the payment is confirmed.</p>
-    <p class="err" id="sh-c-err" role="alert" hidden></p>
-    <div class="sh-actions"><button type="button" class="btn ghost sm" data-sh-close>Back</button><button type="button" class="btn sm" id="sh-confirm-go">Place order and pay</button></div>
+<div class="ob-modal-backdrop" id="sh-delrec" hidden>
+  <div class="ob-modal sm" role="dialog" aria-modal="true" aria-labelledby="sh-delrec-h">
+    <div class="ob-modal-head"><span class="ob-modal-title" id="sh-delrec-h">Remove recipient</span><button type="button" class="ob-modal-close" data-sh-close aria-label="Close">&times;</button></div>
+    <div class="ob-modal-body">
+      <p class="ob-cfm-lede">Remove this recipient from your saved list?</p>
+      <div class="ob-cfm-sec"><div class="ob-cfm-name" id="sh-del-name"></div><div class="ob-cfm-sub" id="sh-del-mobile"></div><div class="ob-cfm-addr" id="sh-del-address"></div></div>
+      <p class="ob-cfm-note">Orders already placed to this address are not affected.</p>
+      <p class="err" id="sh-del-err" role="alert" hidden></p>
+    </div>
+    <div class="ob-modal-foot"><button type="button" class="ob-modal-btn ghost" data-sh-close>Cancel</button><button type="button" class="ob-modal-btn danger" id="sh-del-go">Remove</button></div>
   </div>
 </div>
 <section class="sh-placed" id="sh-placed" hidden aria-labelledby="sh-placed-h">

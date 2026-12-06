@@ -73,7 +73,9 @@ test("the Shop page draws the product cards: the SRP struck through only when th
   assert.match(page, /data-product-id="p1" data-unit="₱800\.00" data-srp="₱1,000\.00"/);
   assert.match(page, /data-product-id="p2" data-unit="₱1,000\.00" data-srp=""/);
   assert.match(page, /Not available right now/); // p3
-  assert.equal((page.match(/data-sh-plus/g) ?? []).length, 2); // p1 and p2 only
+  assert.equal((page.match(/data-sh-add/g) ?? []).length, 2); // "+ Add to cart" on p1 and p2 only
+  assert.match(page, /<div class="ob-prod" data-sh-card data-product-id="p1"/); // TWCinc's ob-prod card
+  assert.match(page, /<div class="ob-grid-products is-sparse" id="sh-cards">/); // 3 products or fewer: 3 columns, as TWCinc
   assert.doesNotMatch(page, /Earn/);
   assert.doesNotMatch(page, /SMS|text message/i); // notices are email only
   assert.doesNotMatch(page, /<script>[^<]/); // no inline script
@@ -83,22 +85,36 @@ test("the Shop page draws the product cards: the SRP struck through only when th
 test("the cart panel, the recipient, the Xendit payment note and the confirm modal are in the page; the transfer and proof are gone", async () => {
   const f = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/recipients": [RECIPIENTS] });
   const page = await (await shopPage(dashOf(f, url))).text();
-  assert.match(page, /id="sh-lines"[^>]*><li class="sh-empty">Your cart is empty/);
-  for (const id of ["sh-subtotal", "sh-shipping", "sh-total", "sh-ship-label", "sh-ship-hint"]) assert.match(page, new RegExp(`id="${id}"`));
+  assert.match(page, /id="sh-lines"><div class="ob-cart-empty">Cart is empty\.<\/div>/);
+  for (const id of ["sh-subtotal", "sh-shipping", "sh-total", "sh-ship-label", "sh-ship-hint", "sh-count"]) assert.match(page, new RegExp(`id="${id}"`));
   for (const name of ["receiver_name", "receiver_mobile", "contact_email", "line", "landmark"]) assert.match(page, new RegExp(`name="${name}"`), name);
   assert.match(page, /name="province"[^>]*>/); // the shared address picker's posted names
   assert.match(page, /data-pp-address/);
-  assert.match(page, /value="Ana Santos"/); // the name and the email are filled in from the member
-  assert.match(page, /value="ana@example\.test"/);
+  assert.match(page, /value="ana@example\.test"/); // the email is filled in from the member
+  assert.doesNotMatch(page, /value="Ana Santos"/); // the recipient form starts empty: a recipient is chosen or registered, as TWCinc
   assert.match(page, /Xendit/);
   assert.doesNotMatch(page, /name="proof"|reference_number|amount_sent|account_id|type="file"|Upload the Payment Receipt/);
-  assert.equal((page.match(/<select/g) ?? []).length, 1); // only the saved-recipients dropdown, which the page script turns into the house combo
-  assert.match(page, /<select id="sh-saved"[^>]*><option value="">New recipient<\/option><option value="r1">Lola Nena &#183;|<option value="r1">Lola Nena · 918 123 4567 · Poblacion, Makati/);
+  assert.doesNotMatch(page, /You earn|Earn|affiliate link|ob-tabs/i); // no commission row, no link box, no merchant tabs
+  // ONE side panel, in TWCinc's order: cart header, items, Recipient, totals, Payment method, Place order; not numbered cards
+  assert.equal((page.match(/class="ob-side"/g) ?? []).length, 1);
+  assert.doesNotMatch(page, /1\. Choose products|2\. Who receives it|3\. Payment/);
+  const order = ["ob-side-h", "sh-cart-items", "sh-recipient", "sh-totals", "Payment method", "sh-place"].map((x) => page.indexOf(x));
+  assert.ok(order.every((n, i) => n > 0 && (i === 0 || n > order[i - 1])), order.join());
+  assert.match(page, /Ships via J&amp;T Express/);
+  assert.match(page, /<div class="ob-controls">/);
+  assert.match(page, /<select id="ob-cat"><option value="">All categories<\/option><option value="Barley">Barley<\/option><\/select>/);
+  assert.match(page, /<select id="ob-sort">/);
+  assert.equal((page.match(/<select/g) ?? []).length, 3); // category, sort and the saved recipient: each turned into the house combo by the page script, never left native
+  assert.match(page, /<select id="sh-saved" data-sh-saved><option value="">Choose a saved recipient&hellip;<\/option><option value="r1">Lola Nena &#183;|<option value="r1">Lola Nena · 918 123 4567 · Poblacion, Makati/);
   assert.match(page, /data-recipients="\[\{&quot;id&quot;:&quot;r1&quot;/);
-  assert.match(page, /<span class="sh-cc"[^>]*>\+63<\/span><input class="inp" id="sh-mobile" name="receiver_mobile"[^>]*value="917 123 4567"/); // the +63 box, the member's own number
-  assert.match(page, /id="sh-save" name="save_recipient"/);
-  assert.match(page, /id="sh-saved-remove"/);
-  assert.match(page, /id="sh-confirm" role="dialog" aria-modal="true" aria-labelledby="sh-confirm-h" hidden/);
+  assert.match(page, /<span class="sh-cc"[^>]*>\+63<\/span><input class="inp" id="sh-mobile" name="receiver_mobile"/); // the +63 box
+  assert.match(page, /id="sh-new-recipient">\+ Register new recipient<\/button>/);
+  assert.match(page, /id="sh-cancel-recipient" hidden>Cancel</);
+  assert.match(page, /id="sh-rec-del" disabled/);
+  assert.match(page, /id="sh-delrec"[^>]*hidden>[\s\S]*Remove this recipient from your saved list\?/); // TWCinc's remove-recipient dialog
+  assert.match(page, /<button type="button" class="ob-place" id="sh-place" disabled>/);
+  assert.match(page, /id="sh-confirm" hidden>\s*<div class="ob-modal" role="dialog" aria-modal="true" aria-labelledby="sh-confirm-h"/);
+  for (const w of ["Deliver to", "Items", "Paying via", "Go back", ">Place order<"]) assert.ok(page.includes(w), w); // TWCinc's confirm dialog
   for (const id of ["sh-confirm-lines", "sh-c-subtotal", "sh-c-shipping", "sh-c-total", "sh-confirm-go", "sh-placed", "sh-placed-no", "sh-placed-link"]) assert.match(page, new RegExp(`id="${id}"`));
   assert.match(page, /data-idem="[A-Za-z0-9_-]{20,}"/); // one idempotency key per page load, the checkout's submit_key
   for (const x of SHOP_SCRIPTS) assert.match(page, new RegExp(`${x.replace(/[./]/g, "\\$&")}\\?v=[0-9a-f]{8}`));
@@ -255,12 +271,27 @@ test("the owner's Shop settings: the proxy passes one whole-centavos field, the 
   assert.equal(S.pesosText(150050), "1500.50");
 });
 
-test("without saved recipients the picker is not drawn", async () => {
+test("without saved recipients the dropdown is still there with its placeholder, and a failed read still shows the page", async () => {
   const page = await (await shopPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/recipients": [NO_RECIPIENTS] }), url))).text();
-  assert.doesNotMatch(page, /id="sh-saved"/);
+  assert.match(page, /<select id="sh-saved" data-sh-saved><option value="">Choose a saved recipient&hellip;<\/option><\/select>/);
   const down = await (await shopPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/recipients": [{ status: 503, body: {} }] }), url))).text();
-  assert.doesNotMatch(down, /id="sh-saved"/); // the picker is a convenience: a failed read still shows the page
-  assert.match(down, /id="sh-form"/);
+  assert.match(down, /id="sh-form"/); // the picker is a convenience: a failed read still shows the page
+  assert.match(down, /id="sh-new-recipient"/);
+});
+
+test("the page uses the shared member container: no max-width of its own, and TWCinc's one-page structure in the stylesheet", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "shop.css"), "utf8");
+  assert.match(css, /\.sh \{[^}]*max-width: none; margin: 0;/);
+  assert.doesNotMatch(css, /max-width: 1120px/);
+  assert.match(css, /\.ob-grid \{ display: grid; grid-template-columns: minmax\(0, 1fr\) 340px;/);
+  assert.match(css, /@media \(max-width: 1024px\) \{\s*\.ob-grid \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  assert.doesNotMatch(css, /\.sh-bar|\.sh-layout|\.sh-card\b/); // the round-1 layout is gone
+});
+
+test("the page script's order builder: Add to cart, the filters, Register new recipient, remove, and the confirm are wired", () => {
+  const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "shop-order.js"), "utf8");
+  for (const w of ["data-sh-add", "ob-search", "ob-cat", "ob-sort", "price_low", "sh-new-recipient", "sh-cancel-recipient", "sh-rec-del", "/archive", "Choose or register a recipient first.", "sh-confirm-go", "ob-dec", "ob-inc"]) assert.ok(src.includes(w), w);
+  assert.doesNotMatch(src, /save_recipient|sh-save\b|sh-bar\b/);
 });
 
 test("Xendit's return address goes to the order page behind the same gate", async () => {

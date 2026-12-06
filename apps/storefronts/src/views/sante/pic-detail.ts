@@ -10,6 +10,7 @@ import { picIcon } from "./pic-detail-icons.ts";
 import { localMediaOrigin } from "../../lib/local-media.ts";
 import { safeImage } from "./format.ts";
 import { embedUrl as lessonEmbedUrl } from "./training.ts";
+import { variantPlan, type VariantPlan } from "../../lib/pic-variants.ts";
 
 export const PRODUCTS_PATH = "/dashboard/products/";
 export const PIC_SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
@@ -127,7 +128,7 @@ export function crumbs(items: { label: string; href?: string }[]): Markup {
 function detailCrumbs(p: Detail): Markup {
   const items: { label: string; href?: string }[] = [{ label: "Products", href: PRODUCTS_PATH }];
   if (p.category.name) items.push({ label: p.category.name, href: p.category.slug ? categoryHref(p.category.slug) : undefined });
-  items.push({ label: p.name });
+  items.push({ label: p.group ? p.group.title : p.name });
   return crumbs(items);
 }
 
@@ -259,21 +260,46 @@ function downloadDialog(downloads: Download[]): Markup {
 </dialog>`;
 }
 
-function hero(p: Detail): Markup {
-  const sub = [p.variant_label, p.packaging].filter(Boolean).join(" · ");
+/** The option controls of a display group (contract v1), drawn above the order button: one native radio group per option group with two or more values
+    (fieldset + legend, a shared name, a round bullet and the label; never a button, so nothing looks like the order button), a fixed fact for one value.
+    js/pic-detail.js swaps the page in place when a radio changes (data-href is that item's own page, ?tab= kept). A value no item can give with the earlier
+    choices kept is a disabled radio with the reason as text (aria-describedby). The browser's own arrow-key handling moves between the enabled radios. */
+function variantControls(plan: VariantPlan, tab: TabId): Markup {
+  const q = tab === "overview" ? "" : `?tab=${tab}`;
+  return html`<div class="pic-variants" data-pic-variants>
+  ${plan.selectors.map((sel) => html`<fieldset class="pic-vgroup" data-pic-vgroup>
+    <legend class="pic-vlabel">${sel.group.label}</legend>
+    <div class="pic-vopts">
+      ${sel.choices.map((c) => (c.target
+        ? html`<label class="pic-vopt${c.selected ? " is-on" : ""}"><input class="pic-vradio" type="radio" name="pic-vg-${sel.group.key}" value="${c.target}"${c.selected ? html` checked` : ""} data-pic-variant="${c.target}" data-href="${productHref(c.target)}${q}"><span class="pic-vdot" aria-hidden="true"></span><span class="pic-vtext">${c.value.label}</span></label>`
+        : html`<label class="pic-vopt is-off"><input class="pic-vradio" type="radio" name="pic-vg-${sel.group.key}" value="" disabled aria-describedby="pic-vr-${sel.group.key}-${c.value.key}"><span class="pic-vdot" aria-hidden="true"></span><span class="pic-vtext">${c.value.label}<small id="pic-vr-${sel.group.key}-${c.value.key}">${c.reason}</small></span></label>`))}
+    </div>
+  </fieldset>`)}
+  ${plan.fixed.length ? html`<ul class="pic-vfixed" aria-label="Fixed details">${plan.fixed.map((f) => html`<li><strong>${f.label}:</strong> ${f.value}</li>`)}</ul>` : ""}
+</div>`;
+}
+
+function hero(p: Detail, tab: TabId): Markup {
+  const g = p.group;
+  const plan = variantPlan(g);
+  // With a group the page shows its title and description in place of the variant's; the pack wording the selector conveys is not repeated under the title.
+  const sub = plan && plan.selectors.length ? "" : [p.variant_label, p.packaging].filter(Boolean).join(" · ");
+  const title = g ? g.title : p.name;
+  const desc = g && g.description ? g.description : p.short_description;
   return html`<div class="pic-hero">
   <div class="pic-h-crumbs">${detailCrumbs(p)}</div>
   <div class="pic-h-head">
     ${p.category.name ? html`<p class="pic-kicker">${p.category.name}</p>` : ""}
     ${p.is_sample ? html`<p class="pic-badge pic-badge-sample pic-sample" data-pic-sample>${SAMPLE_BADGE}</p>` : ""}
-    <h1 id="pic-title">${p.name}</h1>
+    <h1 id="pic-title">${title}</h1>
     ${sub ? html`<p class="pic-variant">${sub}</p>` : ""}
   </div>
   <div class="pic-h-gallery">${gallery(p)}</div>
   <div class="pic-h-rest">
     ${p.tagline ? html`<p class="pic-tagline">${p.tagline}</p>` : ""}
-    ${p.short_description ? html`<p class="pic-desc">${p.short_description}</p>` : ""}
+    ${desc ? html`<p class="pic-desc">${desc}</p>` : ""}
     ${p.highlights.length ? html`<ul class="pic-hl">${p.highlights.map((h) => html`<li><span class="pic-tick">${picIcon("check", 14)}</span>${h}</li>`)}</ul>` : ""}
+    ${plan ? variantControls(plan, tab) : ""}
     ${orderButton(p)}
   </div>
   <div class="pic-h-glance">${glance(p)}</div>
@@ -471,7 +497,7 @@ export function detailContent(p: Detail, active: TabId): Markup {
     research: researchPanel(p), faqs: faqPanel(p), distributor: cornerPanel(p),
   };
   return html`<div class="pd md-plain pic pic-page" data-md-page="pic-detail" data-pic-slug="${p.slug}">
-  ${hero(p)}
+  ${hero(p, active)}
   <div class="pic-tabbar"><div class="pic-tabs" role="tablist" aria-label="Product information" data-pic-tabs>${tabs.map((t) => html`<a class="pic-tab" role="tab" id="pic-tab-${t}" href="${t === "overview" ? "?" : `?tab=${t}`}" data-pic-tab="${t}" aria-controls="pic-panel-${t}" aria-selected="${t === active ? "true" : "false"}" tabindex="${t === active ? "0" : "-1"}">${TAB_LABELS[t]}</a>`)}</div></div>
   ${tabs.map((t) => html`<div class="pic-panel" role="tabpanel" id="pic-panel-${t}" aria-labelledby="pic-tab-${t}" data-pic-panel="${t}"${t === active ? "" : html` hidden`}>${panels[t]}</div>`)}
   ${downloadDialog(p.downloads)}

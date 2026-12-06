@@ -93,13 +93,14 @@ function menu(c: PicCatalog, query: CatalogQuery): Markup | null {
 function productCard(p: PicProduct): Markup {
   const img = imageOf(p.image);
   const sub = [p.packaging, p.variant_label].filter(Boolean);
-  return html`<li class="pic-li"><a class="pic-pcard pic-card" href="${productHref(p.slug)}" data-product="${p.slug}">
+  const g = p.group; // a display group (contract v1): the card is the group's, linking to its representative variant; the cue says what can be chosen inside
+  return html`<li class="pic-li"><a class="pic-pcard pic-card" href="${productHref(p.slug)}" data-product="${p.slug}"${g ? html` data-group="${g.slug}"` : ""}>
   <span class="pic-pimg">${img ? html`<img src="${img.src}" alt="${img.alt}" loading="lazy">` : html`<span class="pic-pimg-ph" aria-hidden="true">${icon("image")}</span>`}
     ${p.badge ? html`<span class="pic-badge pic-pbadge" data-badge="${p.badge}">${BADGE_LABELS[p.badge]}</span>` : ""}</span>
   <span class="pic-pbody">
     ${p.is_sample ? html`<span class="pic-badge pic-badge-sample" data-sample>${SAMPLE_BADGE}</span>` : ""}
     <h3 class="pic-pname">${p.name}</h3>
-    ${sub.length ? html`<span class="pic-pvar">${sub.join(" · ")}</span>` : ""}
+    ${g && g.cue ? html`<span class="pic-pvar pic-pcue" data-pic-cue>${g.cue}</span>` : sub.length ? html`<span class="pic-pvar">${sub.join(" · ")}</span>` : ""}
     ${p.short_description ? html`<span class="pic-pdesc">${p.short_description}</span>` : ""}
     <span class="pic-btn pic-pbtn">View Product Info ${ARROW}</span>
   </span>

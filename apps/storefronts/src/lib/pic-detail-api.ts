@@ -33,6 +33,12 @@ export type StoreArticle = { id: string; title: string; summary: string; cover_u
 export const DISTRIBUTOR_MODULES = ["qa", "guide", "research", "marketing", "claims"] as const;
 export type DistributorModule = (typeof DISTRIBUTOR_MODULES)[number];
 
+/** PIC display group of a variant (contract v1, ClickUp z8uq9mqc44). `items` are live members only and include `selected`; null when the variant is in no live group (or an older backend sends none). */
+export type GroupOption = { key: string; label: string };
+export type GroupOptionGroup = { key: string; label: string; values: GroupOption[] };
+export type GroupItem = { slug: string; options: Record<string, string> };
+export type Group = { slug: string; title: string; description: string; selected: string; default: string; option_groups: GroupOptionGroup[]; items: GroupItem[] };
+
 export type Detail = {
   slug: string; name: string; variant_label: string; packaging: string; tagline: string; short_description: string; is_sample: boolean;
   category: { slug: string; name: string };
@@ -53,6 +59,7 @@ export type Detail = {
   downloads: Download[];
   related: Related[];
   store_articles: StoreArticle[];
+  group: Group | null;
 };
 
 export type TopicDetail = {
@@ -150,6 +157,30 @@ function researchPage(b: unknown): ResearchPage | null {
   };
 }
 
+/** A group the page can draw: a slug, a title, the selected slug among the items, and every item naming one existing value of each option group. Anything else is dropped (the page then shows the variant alone). */
+function group(v: unknown): Group | null {
+  if (!record(v) || !str(v.slug) || !str(v.title)) return null;
+  const option_groups = list(v.option_groups).flatMap((g): GroupOptionGroup[] => {
+    if (!record(g) || !str(g.key) || !str(g.label)) return [];
+    const values = list(g.values).flatMap((o) => (record(o) && str(o.key) && str(o.label) ? [{ key: str(o.key), label: str(o.label) }] : []));
+    return values.length ? [{ key: str(g.key), label: str(g.label), values }] : [];
+  });
+  const items = list(v.items).flatMap((i): GroupItem[] => {
+    if (!record(i) || !str(i.slug)) return [];
+    const o = rec(i.options);
+    const options: Record<string, string> = {};
+    for (const og of option_groups) {
+      const val = str(o[og.key]);
+      if (!og.values.some((x) => x.key === val)) return [];
+      options[og.key] = val;
+    }
+    return [{ slug: str(i.slug), options }];
+  });
+  const selected = str(v.selected);
+  if (!items.some((i) => i.slug === selected)) return null;
+  return { slug: str(v.slug), title: str(v.title), description: str(v.description), selected, default: str(v.default), option_groups, items };
+}
+
 function detail(b: unknown): Detail | null {
   if (!record(b) || !str(b.slug) || !str(b.name)) return null;
   const cat = rec(b.category);
@@ -200,6 +231,7 @@ function detail(b: unknown): Detail | null {
     downloads: list(b.downloads).flatMap((d) => (record(d) && str(d.title) && str(d.url) ? [{ title: str(d.title), type: str(d.type), size_bytes: num(d.size_bytes), url: fileHref(str(d.url)) }] : [])),
     related: list(b.related).flatMap((r) => (record(r) && str(r.slug) && str(r.name) ? [{ slug: str(r.slug), name: str(r.name), variant_label: str(r.variant_label), packaging: str(r.packaging), image: img(r.image) }] : [])),
     store_articles: list(b.store_articles).flatMap((a) => (record(a) && str(a.id) && str(a.title) ? [{ id: str(a.id), title: str(a.title), summary: str(a.summary), cover_url: str(a.cover_url) }] : [])),
+    group: group(b.group),
   };
 }
 

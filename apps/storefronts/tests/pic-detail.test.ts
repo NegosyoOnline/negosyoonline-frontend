@@ -136,7 +136,7 @@ test("deep link: ?tab=benefits opens that panel; back to Overview hides it; a hi
     assert.equal(panelHidden(b, "benefits"), true, q);
   }
   // ARIA wiring: every tab controls a panel that is labelled by it
-  assert.match(deep, /role="tablist" aria-label="Product information"/);
+  assert.match(deep, /role="tablist" aria-orientation="vertical" aria-label="Product information"/);
   assert.match(deep, /id="pic-tab-benefits"[^>]*aria-controls="pic-panel-benefits"/);
   assert.match(deep, /role="tabpanel" id="pic-panel-benefits" aria-labelledby="pic-tab-benefits"/);
   // without script the tab is a link to ?tab=
@@ -673,6 +673,23 @@ test("grouped detail: two native radio groups above the order button, one bullet
   const vars = mid.slice(mid.indexOf("data-pic-variants"), mid.indexOf("data-pic-order"));
   assert.doesNotMatch(vars, /<button|<a |<svg|role="radio"|role="radiogroup"|aria-checked|pic-btn/); // not a button, not a link, no check mark: nothing like the order button
   assert.match(mid, /Order on Santé Official Website/);
+});
+
+test("vertical menu: the Partnership layout (menu card left, dark-green-headed content card right), same tabs and labels, active item marked, phone rule present", async () => {
+  const f = fake({ ...base(), [P]: [ok(PRODUCT())] });
+  const body = await (await picDetailPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/?tab=benefits"), "sample-canister")).text();
+  assert.match(body, /<div class="pic-vm">\s*<nav class="pic-vmenu" role="tablist" aria-orientation="vertical"/);
+  assert.doesNotMatch(body, /pic-tabbar|class="pic-tabs"|class="pic-tab"/);
+  assert.match(body, /class="pic-vtab active" role="tab" id="pic-tab-benefits"/);
+  assert.match(body, /class="pic-vtab" role="tab" id="pic-tab-overview"/);
+  assert.match(body, /id="pic-panel-benefits"[^>]*><div class="pic-vhead"><div class="pic-vtitle">Health &amp; Wellness Benefits<\/div>/);
+  assert.equal(tabIds(body)[0], "overview");
+  const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
+  assert.match(css, /\.pic-vtab\.active \{[^}]*border-left-color/);
+  assert.match(css, /@media \(max-width: 899px\) \{\s*\.pic-vm \{ grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /@media \(max-width: 899px\)[^@]*\.pic-vmenu \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
+  assert.match(js, /ArrowDown/);
 });
 
 test("the selected SKU stays in the address: each link is its own slug; ?tab= is kept", async () => {

@@ -50,6 +50,7 @@
       var on = t.getAttribute("data-pic-tab") === id;
       t.setAttribute("aria-selected", on ? "true" : "false");
       t.setAttribute("tabindex", on ? "0" : "-1");
+      t.classList.toggle("active", on);
     });
     Object.keys(panels).forEach(function (k) { panels[k].hidden = k !== id; });
     return id;
@@ -66,7 +67,7 @@
       try { window.history.pushState({ tab: id }, "", next); } catch (e) { /* the address stays; the tab still switches */ }
     }
     if (focus) { var t = page.querySelector("#pic-tab-" + id); if (t) t.focus(); }
-    var bar = page.querySelector(".pic-tabbar");
+    var bar = page.querySelector(".pic-vm");
     if (bar && !focus && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: "start" });
   }
   page.querySelectorAll("[data-pic-tab]").forEach(function (a) {
@@ -82,21 +83,13 @@
       var order = ids();
       var cur = order.indexOf(document.activeElement && document.activeElement.getAttribute("data-pic-tab"));
       if (cur < 0) return;
-      var next = e.key === "ArrowRight" ? cur + 1 : e.key === "ArrowLeft" ? cur - 1 : e.key === "Home" ? 0 : e.key === "End" ? order.length - 1 : -1;
+      var next = e.key === "ArrowDown" || e.key === "ArrowRight" ? cur + 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? cur - 1 : e.key === "Home" ? 0 : e.key === "End" ? order.length - 1 : -1;
       if (next < 0) return;
       e.preventDefault();
       go(order[(next + order.length) % order.length], true);
     });
   }
   ui = { show: show };
-  /* keep the selected tab in view in the scrolling bar */
-  var sel = page.querySelector("[role='tab'][aria-selected='true']");
-  if (sel && list) {
-    var lr = list.getBoundingClientRect(), sr = sel.getBoundingClientRect();
-    if (sr.right > lr.right || sr.left < lr.left) list.scrollLeft += sr.left - lr.left - 16;
-  }
-  if (sel && sel.scrollIntoView && list && list.scrollWidth > list.clientWidth) list.scrollLeft = Math.max(0, sel.offsetLeft - 16);
-
   /* Videos: every tile plays the Academy's Bunny Stream embed in place on click (the player loads only then, and never autoplays). A video that cannot
      be framed (the policy refuses it, or the frame errors) is dropped, never left as an empty box: its tile or row goes, then its thumbnail, and the
      whole education section when no video is left. */

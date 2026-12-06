@@ -4,9 +4,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { picDetailPage, picFilePage, picModulePage, picResearchPage, picTopicPage } from "../src/lib/pic-detail-flow.ts";
 import { SITE } from "./site.ts";
+import { resolve, variantPlan } from "../src/lib/pic-variants.ts";
+import { productDetail } from "../src/lib/pic-detail-api.ts";
 import { embedUrl, orderVideos, REF_SETTINGS_PATH, videoBlock } from "../src/views/sante/pic-detail.ts";
 import nextConfig from "../next.config.ts";
 import { createRequire } from "node:module";
@@ -622,4 +625,174 @@ test("FE-4: the referral hint shows only when the order is enabled and ref_appli
   assert.match(await pageOf({ order: { url, enabled: true, note: "", ref_applied: false } }), hint);
   assert.doesNotMatch(await pageOf({ order: { url, enabled: true, note: "", ref_applied: true } }), /pic-order-hint|referral code/);
   assert.doesNotMatch(await pageOf({ order: { url: null, enabled: false, note: "" } }), /pic-order-hint|referral code/);
+});
+
+/* ---- PIC display groups (API contract v1, ClickUp z8uq9mqc4d): fixtures only, the backend branch does not exist yet ---- */
+
+const PACK = { key: "pack", label: "Pack", values: [{ key: "200g", label: "200 g Santé Barley" }, { key: "maxnz100", label: "100 g Santé Barley Max NZ" }] };
+const SWEET = { key: "sweetener", label: "Sweetener", values: [{ key: "stevia", label: "With Stevia" }, { key: "none", label: "No Added Sweetener" }] };
+const it = (slug: string, pack: string, sweetener: string) => ({ slug, options: { pack, sweetener } });
+const FULL = [it("c200-stevia", "200g", "stevia"), it("c200-none", "200g", "none"), it("max-stevia", "maxnz100", "stevia"), it("max-none", "maxnz100", "none")];
+const GROUP = (selected: string, over: Record<string, unknown> = {}) => ({
+  slug: "barley-canisters", title: "Santé Barley Canisters", description: "Group description.", selected, default: "c200-stevia",
+  option_groups: [PACK, SWEET], items: FULL, ...over,
+});
+const groupPage = async (selected: string, over: Record<string, unknown> = {}, extra: Record<string, unknown> = {}, tab = ""): Promise<string> => {
+  const f = fake({ ...base(), "member/pic/products/c200-stevia": [ok(PRODUCT({ slug: selected, group: GROUP(selected, over), ...extra }))] });
+  const r = await picDetailPage(dashOf(f, `http://www.santetest.com/dashboard/products/c200-stevia/${tab}`), "c200-stevia");
+  assert.equal(r.status, 200);
+  return mainOf(await r.text());
+};
+const heroMiddle = (m: string): string => m.slice(m.indexOf('<div class="pic-h-rest">'), m.indexOf('<div class="pic-h-glance">'));
+
+test("grouped detail: the h1 and the crumb are the group title, the group description replaces the variant's, the pack wording is not repeated", async () => {
+  const m = await groupPage("c200-stevia");
+  assert.match(m, /<h1 id="pic-title">Santé Barley Canisters<\/h1>/);
+  assert.match(m, /<span aria-current="page">Santé Barley Canisters<\/span>/);
+  assert.match(heroMiddle(m), /<p class="pic-desc">Group description\.<\/p>/);
+  assert.doesNotMatch(m, /A sample description\./);
+  assert.doesNotMatch(m, /class="pic-variant"/); // "With Sample Sweetener · 200g Canister" is conveyed by the selectors
+  assert.doesNotMatch(m, /Sample Canister &lt;b&gt;/);
+});
+
+test("grouped detail: two native radio groups above the order button, one bullet per option, the selected one checked, no button look", async () => {
+  const m = await groupPage("c200-stevia");
+  const mid = heroMiddle(m);
+  assert.ok(mid.indexOf("data-pic-variants") < mid.indexOf("data-pic-order"), "the selectors sit directly above the order button");
+  assert.ok(mid.indexOf("data-pic-variants") > mid.indexOf('class="pic-desc"'));
+  assert.equal([...mid.matchAll(/<fieldset class="pic-vgroup" data-pic-vgroup>/g)].length, 2); // a real group: fieldset + legend
+  assert.match(mid, /<legend class="pic-vlabel">Pack<\/legend>/);
+  assert.match(mid, /<legend class="pic-vlabel">Sweetener<\/legend>/);
+  assert.match(mid, /<label class="pic-vopt is-on"><input class="pic-vradio" type="radio" name="pic-vg-pack" value="c200-stevia" checked data-pic-variant="c200-stevia" data-href="\/dashboard\/products\/c200-stevia\/"><span class="pic-vdot" aria-hidden="true"><\/span><span class="pic-vtext">200 g Santé Barley<\/span><\/label>/);
+  assert.match(mid, /<label class="pic-vopt"><input class="pic-vradio" type="radio" name="pic-vg-pack" value="max-stevia" data-pic-variant="max-stevia" data-href="\/dashboard\/products\/max-stevia\/">[\s\S]*?<span class="pic-vtext">100 g Santé Barley Max NZ<\/span><\/label>/); // changing the pack keeps the sweetener
+  assert.match(mid, /name="pic-vg-sweetener" value="c200-none" data-pic-variant="c200-none" data-href="\/dashboard\/products\/c200-none\/"/);
+  assert.equal([...mid.matchAll(/ checked /g)].length, 2); // one selected in each group
+  assert.equal([...mid.matchAll(/name="pic-vg-pack"/g)].length, 2); // one shared name per group: only one can be selected
+  assert.equal([...mid.matchAll(/name="pic-vg-sweetener"/g)].length, 2);
+  assert.doesNotMatch(mid, /is-off|pic-vfixed|disabled/);
+  const vars = mid.slice(mid.indexOf("data-pic-variants"), mid.indexOf("data-pic-order"));
+  assert.doesNotMatch(vars, /<button|<a |<svg|role="radio"|role="radiogroup"|aria-checked|pic-btn/); // not a button, not a link, no check mark: nothing like the order button
+  assert.match(mid, /Order on Santé Official Website/);
+});
+
+test("the selected SKU stays in the address: each link is its own slug; ?tab= is kept", async () => {
+  const m = await groupPage("max-none", {}, {}, "?tab=faqs");
+  assert.match(m, /value="max-none" checked data-pic-variant="max-none" data-href="\/dashboard\/products\/max-none\/"/);
+  const withTab = await (async () => {
+    const f = fake({ ...base(), "member/pic/products/c200-stevia": [ok(PRODUCT({ slug: "c200-stevia", group: GROUP("c200-stevia"), faqs: [{ q: "Q?", a_blocks: [{ type: "p", text: "A." }], category: "" }] }))] });
+    return mainOf(await (await picDetailPage(dashOf(f, "http://www.santetest.com/dashboard/products/c200-stevia/?tab=faqs"), "c200-stevia")).text());
+  })();
+  assert.match(withTab, /pic-tab-faqs"[^>]*aria-selected="true"/);
+  assert.match(withTab, /data-pic-variant="max-stevia" data-href="\/dashboard\/products\/max-stevia\/\?tab=faqs"/);
+});
+
+test("one option group with a single value is a fixed fact, not a selector (Sachets: pack selector, Stevia fixed)", async () => {
+  const pack = { key: "pack", label: "Pack", values: [{ key: "10", label: "10 sachets" }, { key: "30", label: "30 sachets" }] };
+  const only = { key: "sweetener", label: "Sweetener", values: [{ key: "stevia", label: "With Stevia" }] };
+  const m = await groupPage("s10", { option_groups: [pack, only], items: [{ slug: "s10", options: { pack: "10", sweetener: "stevia" } }, { slug: "s30", options: { pack: "30", sweetener: "stevia" } }], title: "Santé Barley Powder Sachets" });
+  assert.equal([...m.matchAll(/<fieldset class="pic-vgroup"/g)].length, 1);
+  assert.match(m, /<ul class="pic-vfixed" aria-label="Fixed details"><li><strong>Sweetener:<\/strong> With Stevia<\/li><\/ul>/);
+  assert.match(m, /data-pic-variant="s30"/);
+  assert.doesNotMatch(m, /class="pic-variant"/);
+});
+
+test("a group with one live item shows no selector and no fixed facts; its title and group description still lead, and the variant's pack line stays", async () => {
+  const m = await groupPage("only", { items: [it("only", "200g", "stevia")], title: "Santé Barley Capsules" });
+  assert.doesNotMatch(m, /data-pic-variants|<fieldset|type="radio"|pic-vfixed/);
+  assert.match(m, /<h1 id="pic-title">Santé Barley Capsules<\/h1>/);
+  assert.match(m, /<p class="pic-variant">With Sample Sweetener · 200g Canister<\/p>/);
+  assert.match(m, /Order on Santé Official Website/);
+});
+
+test("sparse combinations: a value with no item for the earlier choices is disabled with its reason; an unmatched later choice moves to the first valid value", async () => {
+  // Max NZ exists only with Stevia: no-sweetener cannot go with it
+  const items = [it("c200-stevia", "200g", "stevia"), it("c200-none", "200g", "none"), it("max-stevia", "maxnz100", "stevia")];
+  const m = await groupPage("max-stevia", { items });
+  assert.match(m, /<label class="pic-vopt is-off"><input class="pic-vradio" type="radio" name="pic-vg-sweetener" value="" disabled aria-describedby="pic-vr-sweetener-none"><span class="pic-vdot" aria-hidden="true"><\/span><span class="pic-vtext">No Added Sweetener<small id="pic-vr-sweetener-none">Not available with 100 g Santé Barley Max NZ<\/small><\/span><\/label>/);
+  assert.equal([...m.matchAll(/disabled/g)].length, 1); // only the impossible one is disabled
+  assert.match(m, /name="pic-vg-pack" value="c200-stevia" data-pic-variant="c200-stevia"/); // 200 g still reachable
+  // from 200 g + none, switching the pack to Max NZ keeps what it can: none is invalid, so the first valid value (With Stevia)
+  const g = { ...GROUP("c200-none"), items } as unknown as Parameters<typeof resolve>[0];
+  assert.equal(resolve(g, { pack: "200g", sweetener: "none" }, 0, "maxnz100"), "max-stevia");
+  assert.equal(resolve(g, { pack: "200g", sweetener: "none" }, 0, "200g"), "c200-none");
+  assert.equal(resolve(g, { pack: "maxnz100", sweetener: "stevia" }, 1, "none"), null);
+});
+
+test("the selection rule works for any option names (Flavor and Pack Size), with no product knowledge", async () => {
+  const flavor = { key: "flavor", label: "Flavor", values: [{ key: "mango", label: "Mango" }, { key: "berry", label: "Berry" }, { key: "plain", label: "Plain" }] };
+  const size = { key: "size", label: "Pack Size", values: [{ key: "s", label: "Small" }, { key: "l", label: "Large" }] };
+  const items = [{ slug: "mango-s", options: { flavor: "mango", size: "s" } }, { slug: "mango-l", options: { flavor: "mango", size: "l" } }, { slug: "berry-l", options: { flavor: "berry", size: "l" } }, { slug: "plain-s", options: { flavor: "plain", size: "s" } }];
+  const g = { slug: "g", title: "Test", description: "", selected: "mango-s", default: "mango-s", option_groups: [flavor, size], items };
+  const plan = variantPlan(g);
+  assert.deepEqual(plan?.selectors.map((s) => s.group.label), ["Flavor", "Pack Size"]);
+  const flavors = plan!.selectors[0].choices;
+  assert.deepEqual(flavors.map((c) => [c.value.key, c.target]), [["mango", "mango-s"], ["berry", "berry-l"], ["plain", "plain-s"]]); // Berry only comes in Large: the size moves with it
+  const sizes = plan!.selectors[1].choices;
+  assert.deepEqual(sizes.map((c) => [c.value.key, c.target]), [["s", "mango-s"], ["l", "mango-l"]]);
+  const lone = variantPlan({ ...g, selected: "plain-s" });
+  assert.equal(lone!.selectors[1].choices.find((c) => c.value.key === "l")?.target, null); // Plain has no Large
+  assert.equal(lone!.selectors[1].choices.find((c) => c.value.key === "l")?.reason, "Not available with Plain");
+  const m = await groupPage("plain-s", { option_groups: [flavor, size], items });
+  assert.match(m, /<legend class="pic-vlabel">Flavor<\/legend>/);
+  assert.match(m, /<small id="pic-vr-size-l">Not available with Plain<\/small>/);
+});
+
+test("old backend: group absent or null leaves today's page unchanged; a group whose selected item is missing is dropped", async () => {
+  const none = await groupPage("c200-stevia", {}, { group: null });
+  const absent = await (async () => {
+    const f = fake({ ...base(), [P]: [ok(PRODUCT())] });
+    return mainOf(await (await picDetailPage(dashOf(f), "sample-canister")).text());
+  })();
+  assert.match(absent, /<h1 id="pic-title">Sample Canister &lt;b&gt;<\/h1>/);
+  assert.match(absent, /With Sample Sweetener · 200g Canister/);
+  assert.match(absent, /A sample description\./);
+  assert.doesNotMatch(absent, /data-pic-variants/);
+  assert.doesNotMatch(none, /data-pic-variants/);
+  const broken = await groupPage("ghost", { items: FULL });
+  assert.doesNotMatch(broken, /data-pic-variants/);
+  assert.match(broken, /<h1 id="pic-title">Sample Canister &lt;b&gt;<\/h1>/);
+});
+
+test("the group parser keeps live items only with valid option values; text is escaped", async () => {
+  const bad = { ...GROUP("c200-stevia"), items: [...FULL, { slug: "x", options: { pack: "nope", sweetener: "stevia" } }, { slug: "", options: {} }], title: "<b>T</b>", description: "<i>D</i>" };
+  const f = fake({ ...base(), "member/pic/products/c200-stevia": [ok(PRODUCT({ slug: "c200-stevia", group: bad }))] });
+  const r = await productDetail({ host: "h", token: TOKEN, slug: "c200-stevia" }, { env, fetchImpl: f.fetchImpl, log: () => {} } as never);
+  assert.ok(r.state === "ok");
+  if (r.state === "ok") assert.deepEqual(r.product.group?.items.map((i) => i.slug), FULL.map((i) => i.slug));
+  const m = await groupPage("c200-stevia", { title: "<b>T</b>", description: "<i>D</i>" });
+  assert.doesNotMatch(m, /<b>T|<i>D/);
+  assert.match(m, /&lt;b&gt;T&lt;\/b&gt;/);
+});
+
+test("order destination and photo follow the selected item's own page; the page carries the client script for the in-place swap, no inline script", async () => {
+  const m = await groupPage("max-none", {}, { order: { url: "https://partner.mysante.com/p/storefront-spho04003?country=PH", enabled: true, note: "" }, gallery: [{ url: BLOB2, alt: "Max NZ front", kind: "packaging" }] });
+  assert.match(m, /href="https:\/\/partner\.mysante\.com\/p\/storefront-spho04003\?country=PH"/);
+  assert.match(m, /alt="Max NZ front"/);
+  assert.doesNotMatch(m, /<script/);
+  const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
+  assert.match(js, /data-pic-variant/);
+  assert.match(js, /DOMParser/);
+  assert.match(js, /pushState/);
+  assert.match(js, /popstate/);
+});
+
+test("the variant styles: a bullet, not a button (no filled green option, no check), unavailable muted, labels wrap, focus is a light-blue outline", () => {
+  const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
+  const v = css.slice(css.indexOf(".pic-variants {"), css.indexOf("/* Product at a Glance"));
+  assert.match(css, /\.pic-vradio:checked \+ \.pic-vdot::after \{[^}]*transform: scale\(1\)/); // the filled dot
+  assert.match(css, /\.pic-vdot \{[^}]*border-radius: 50%/);
+  assert.doesNotMatch(css, /\.pic-vopt\.is-on \{[^}]*background/); // no filled option
+  assert.doesNotMatch(css, /\.pic-vopt \{[^}]*(background|border-radius: 10px)/);
+  assert.match(css, /\.pic-vopt\.is-off \{[^}]*cursor: not-allowed/);
+  assert.match(css, /\.pic-vopts \{[^}]*flex-wrap: wrap/);
+  assert.match(css, /\.pic-vopt \{[^}]*overflow-wrap: anywhere/);
+  assert.match(css, /\.pic-vradio:focus-visible \+ \.pic-vdot \{[^}]*outline: 3px solid #8EC9F5/);
+  assert.doesNotMatch(v, /gold|#d4af37|#c9a227/i);
+});
+
+test("the client script handles radio changes (no link clicks, no custom arrow keys): one change, one swap", () => {
+  const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
+  assert.match(js, /addEventListener\("change"/);
+  assert.match(js, /input\[type='radio'\]\[data-pic-variant\]/);
+  assert.doesNotMatch(js, /a\[data-pic-variant\]|keydown.*pic-variant/);
 });

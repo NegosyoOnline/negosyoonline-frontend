@@ -15,9 +15,12 @@ export type PicIcon = (typeof PIC_ICONS)[number];
 export type PicImage = { url: string; alt: string };
 export type PicCategory = { slug: string; name: string; icon: PicIcon; count: number };
 export type PicBanner = { title: string; description: string; image: PicImage | null; icon: PicIcon };
+/** PIC display group on a catalog card (contract v1, ClickUp z8uq9mqc44): null for an ungrouped variant. The card's own slug is the representative variant. */
+export type PicCardGroup = { slug: string; title: string; cue: string; count: number };
 export type PicProduct = {
   slug: string; name: string; variant_label: string; packaging: string; short_description: string;
   image: PicImage | null; badge: "featured" | "new" | null; category: string; is_sample: boolean;
+  group: PicCardGroup | null;
 };
 export type PicCatalog = { categories: PicCategory[]; selected: string; banner: PicBanner | null; products: PicProduct[]; total: number };
 export type PicQuery = { category?: string; q?: string; sort?: PicSort };
@@ -34,12 +37,18 @@ function category(v: unknown): PicCategory | null {
   const count = typeof v.count === "number" && Number.isFinite(v.count) && v.count >= 0 ? Math.floor(v.count) : 0;
   return { slug: str(v.slug), name: str(v.name), icon: icon(v.icon), count };
 }
+/** A missing, null or malformed group (an older backend) is an ungrouped card. */
+function cardGroup(v: unknown): PicCardGroup | null {
+  if (!record(v) || !str(v.slug) || !str(v.title)) return null;
+  const count = typeof v.count === "number" && Number.isFinite(v.count) && v.count >= 0 ? Math.floor(v.count) : 0;
+  return { slug: str(v.slug), title: str(v.title), cue: str(v.cue), count };
+}
 function product(v: unknown): PicProduct | null {
   if (!record(v) || !str(v.slug) || !str(v.name)) return null;
   const badge = v.badge === "featured" || v.badge === "new" ? v.badge : null;
   return {
     slug: str(v.slug), name: str(v.name), variant_label: str(v.variant_label), packaging: str(v.packaging),
-    short_description: str(v.short_description), image: image(v.image), badge, category: str(v.category), is_sample: v.is_sample === true,
+    short_description: str(v.short_description), image: image(v.image), badge, category: str(v.category), is_sample: v.is_sample === true, group: cardGroup(v.group),
   };
 }
 

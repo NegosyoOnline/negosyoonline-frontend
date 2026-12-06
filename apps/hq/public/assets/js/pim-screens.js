@@ -240,6 +240,13 @@
         prev.addEventListener("click", function () { ctx.go("/products/preview/#" + rec.id); });
         ed.header.insertBefore(prev, ed.header.firstChild);
         ed.el.insertBefore(note, ed.el.children[2] || null);
+        /* PIC display groups: the group this variant is a member of, when the answer names one (read-only; the group's own editor changes it) */
+        if (rec.group && rec.group.id) {
+          var gp = el("p", "dash-copy pim-groupline"), ga = el("a", "", rec.group.title || "Display group");
+          ga.setAttribute("href", "/products/groups/#" + rec.group.id);
+          gp.appendChild(document.createTextNode("In display group: ")); gp.appendChild(ga);
+          ed.panel("basic").insertBefore(gp, ed.panel("basic").firstChild);
+        }
       });
     }
   };

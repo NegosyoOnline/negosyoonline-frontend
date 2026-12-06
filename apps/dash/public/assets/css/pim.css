@@ -426,3 +426,24 @@ body.modal-open { overflow: hidden; }
 
 :is(#view-pim, .modal) .pim-vid-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 :is(#view-pim, .modal) .pim-vid-file { min-width: 0; overflow-wrap: anywhere; color: var(--ink-soft); }
+
+/* display groups (z8uq9mqc4e): option groups, their values and the member products */
+:is(#view-pim, .modal) .pim-grp-card { margin-top: 16px; }
+:is(#view-pim, .modal) .pim-grp-opt { padding: 12px; margin-bottom: 12px; }
+:is(#view-pim, .modal) .pim-grp-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 8px; }
+:is(#view-pim, .modal) .pim-grp-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+:is(#view-pim, .modal) .pim-grp-pair label, :is(#view-pim, .modal) .pim-grp-vh { display: block; }
+:is(#view-pim, .modal) .pim-grp-vals { margin: 6px 0 8px; }
+:is(#view-pim, .modal) .pim-grp-val { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto auto; gap: 6px; align-items: end; }
+:is(#view-pim, .modal) .pim-grp-val label { display: block; min-width: 0; }
+:is(#view-pim, .modal) .pim-grp-bad td { background: rgba(200, 40, 40, .08); }
+:is(#view-pim, .modal) .pim-grp-errrow td { padding-top: 0; }
+:is(#view-pim, .modal) .pim-groupline { margin: 0 0 12px; }
+@media (max-width: 640px) { :is(#view-pim, .modal) .pim-grp-val { grid-template-columns: 1fr 1fr; } }
+/* stacked option cell: the label never clips; the control wraps below it when the row is narrow */
+@media (max-width: 1099.98px) {
+  :is(#view-pim, .modal) .pim-table td { flex-wrap: wrap; }
+  :is(#view-pim, .modal) .pim-table td::before { overflow-wrap: normal; white-space: nowrap; max-width: 100%; }
+  :is(#view-pim, .modal) .pim-table td > .pim-select { flex: 1 1 100%; min-width: 0; }
+  :is(#view-pim, .modal) .pim-table td:has(> .pim-select)::before { flex: 0 0 100%; }
+}

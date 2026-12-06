@@ -41,6 +41,7 @@
 .ds-root .ds-rank-edit { color: var(--text-2); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; } /* the neutral action text, not the page's bright green link */
 .ds-root .ds-rank-btn:hover .ds-rank-edit { text-decoration: underline; }
 .ds-root .ds-rank-btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 6px; }
+.ds-root .ds-edit-btn { margin-left: 16px; } /* Edit beside Change on an unclaimed row (LEGACY-DIST-EDIT, z8uq9mqbt3) */
 .ds-root .ds-combo { position: relative; }
 .ds-root .ds-combo .ds-combo-native { position: absolute; left: 0; top: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .ds-root .ds-combo-box { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0 36px 0 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); cursor: pointer; }

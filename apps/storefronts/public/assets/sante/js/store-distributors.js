@@ -148,7 +148,7 @@
   }
   /* One row's Rank cell: the rank chip ("-" when there is none) as a button that opens the Rank dialog (OWNER-RANK-EDIT, z8uq9mq7x3; Coach Ed, 2026-12-05).
      The owner changes the rank of a claimed or an unclaimed row; the chip and the label in the row follow the answer at once. */
-  function rankCell(r, list, onEdit) {
+  function rankCell(r, list, onEdit, onEditRow) {
     var td = h("td", "ds-c-rank"), lab = rankLabel(r, list), who = typeof r.username === "string" ? r.username : "";
     td.setAttribute("data-label", "Rank");
     var chip = lab ? h("span", "chip chip-neutral", lab) : h("span", "ds-none", "-");
@@ -157,6 +157,13 @@
     add(b, chip, h("span", "ds-rank-edit", "Change"));
     b.addEventListener("click", function () { onEdit(b); });
     add(td, b);
+    /* LEGACY-DIST-EDIT (z8uq9mqbt3): an UNCLAIMED row also has an Edit action beside Change (name and mobile); a claimed row never does */
+    if (onEditRow && !r.claimed_at) {
+      var eb = h("button", "ds-rank-btn ds-edit-btn"); eb.setAttribute("type", "button"); eb.setAttribute("aria-label", "Edit " + who);
+      add(eb, h("span", "ds-rank-edit", "Edit"));
+      eb.addEventListener("click", function () { onEditRow(eb); });
+      add(td, eb);
+    }
     return td;
   }
   /* The Rank dialog: the house dropdown over the site's ranks in ladder order (+ "No rank"), Save posts members/distributors/<invite_id>/rank/ {rank}. */
@@ -479,6 +486,59 @@
       add(box, b);
     });
   }
+  /* The Edit dialog of an unclaimed row (LEGACY-DIST-EDIT, z8uq9mqbt3; Coach Ed 2026-12-07): the Add form's First name, Last name and Mobile number. The list never has the full number, so Mobile starts
+     empty with the masked one as a hint; it is sent only when typed, so an empty box changes the name alone. Save posts members/distributors/<invite_id>/edit/ and the row is replaced by the answer. */
+  function splitName(name) {
+    var t = String(name || "").trim().replace(/\s+/g, " "), i = t.indexOf(" ");
+    return i < 0 ? [t, ""] : [t.slice(0, i), t.slice(i + 1)];
+  }
+  function fieldMsg(v) { return typeof v === "string" ? v : (Array.isArray(v) && typeof v[0] === "string" ? v[0] : ""); }
+  function editDialog(r, opener, done) {
+    if (!S || !S.site || typeof r.invite_id !== "string") return;
+    var site = S.site, view = openDialog("Edit distributor", opener), body = view.body, mine = token, nm = splitName(r.name);
+    var form = h("form", "ds-form"); form.setAttribute("novalidate", "novalidate");
+    add(body, h("p", "ds-dlg-lead", "Change the name or mobile number of " + (r.username || "this distributor") + ". Their username, rank, sponsor and Diamond stay as they are."));
+    var masked = typeof r.mobile_masked === "string" ? r.mobile_masked : "";
+    var f = {
+      mobile: labelled("ds-edit-mobile", "Mobile number", textBox("ds-edit-mobile", { type: "tel", mode: "tel", max: 20, ph: "9XX XXX XXXX" }), (masked ? "Now " + masked + ". " : "") + "Leave empty to keep it."),
+      first_name: labelled("ds-edit-first", "First name", textBox("ds-edit-first", { max: 60 })),
+      last_name: labelled("ds-edit-last", "Last name", textBox("ds-edit-last", { max: 60 }))
+    };
+    f.first_name.input.value = nm[0]; f.last_name.input.value = nm[1];
+    phoneBox(f.mobile.input);
+    var general = h("p", "ds-ferr"); general.setAttribute("role", "alert");
+    var save = h("button", "no-btn no-btn-primary", "Save changes"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
+    save.setAttribute("type", "submit"); cancel.setAttribute("type", "button");
+    cancel.addEventListener("click", function () { closeDialog(true); });
+    add(form, f.mobile.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), general, add(h("div", "ds-dlg-actions"), save, cancel));
+    add(body, form);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (save.disabled) return;
+      var typed = window.NOPhone ? window.NOPhone.body(f.mobile.input.value) : f.mobile.input.value.trim();
+      var payload = { first_name: f.first_name.input.value.trim(), last_name: f.last_name.input.value.trim() };
+      if (typed) payload.mobile = typed;
+      Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); general.textContent = "";
+      save.disabled = true; save.textContent = "Saving…";
+      D.call("POST", "/sites/" + site + "/members/distributors/" + encodeURIComponent(r.invite_id) + "/edit/", payload, true).then(function (res) {
+        if (mine !== token || res.status === 401 || !DLG) return;
+        save.disabled = false; save.textContent = "Save changes";
+        if (res.ok && res.data && typeof res.data === "object") { closeDialog(true); done(res.data); flash("Distributor saved"); say("Distributor saved"); return; }
+        if (res.status === 404) { closeDialog(false); flash("That distributor is no longer on your list", "error"); if (S) read(); return; }
+        var fields = res.data && res.data.fields || {}, shown = false, first = null;
+        Object.keys(fields).forEach(function (k) {
+          var m = fieldMsg(fields[k]);
+          if (f[k] && m) { showErr(f[k], m); shown = true; first = first || f[k]; }
+        });
+        if (!shown) general.textContent = msgOf(res, "We could not save this distributor. Please try again.");
+        else if (first) first.input.focus();
+        say(shown ? "Please check the highlighted boxes" : "The distributor was not saved");
+      });
+    });
+    /* nothing is selected on open: focus goes to the first box with the caret at the end, the text unselected */
+    f.first_name.input.focus();
+    try { var L = f.first_name.input.value.length; f.first_name.input.setSelectionRange(L, L); } catch (x) { /* not a text box here */ }
+  }
   function row(r, list) {
     var tr = h("tr"), name = typeof r.name === "string" ? r.name.trim() : "", user = typeof r.username === "string" ? r.username : "", claimed = !!r.claimed_at;
     var who = h("div", "ds-who"), av = h("span", "ds-av ds-av-" + tone(user), initials(name || user)); av.setAttribute("aria-hidden", "true");
@@ -495,6 +555,12 @@
         if (typeof nr.rank_label !== "undefined") r.rank_label = nr.rank_label;
         var fresh = row(r, list); if (tr.parentNode) { tr.parentNode.insertBefore(fresh, tr); tr.parentNode.removeChild(tr); }
         var nb = fresh.querySelector ? fresh.querySelector(".ds-rank-btn") : null; if (nb && nb.focus) nb.focus();
+      });
+    }, function (opener) {
+      editDialog(r, opener, function (nr) {
+        Object.keys(nr).forEach(function (k) { r[k] = nr[k]; });
+        var fresh = row(r, list); if (tr.parentNode) { tr.parentNode.insertBefore(fresh, tr); tr.parentNode.removeChild(tr); }
+        var nb = fresh.querySelector ? fresh.querySelector(".ds-edit-btn") : null; if (nb && nb.focus) nb.focus();
       });
     });
     var sp = person(r.sponsor_username, r.sponsor_name), di = person(r.diamond_username, r.diamond_name);

@@ -432,6 +432,87 @@ test("Legacy Distributor (real script in a vm): the Rank chip opens the Rank dia
   assert.ok(panel.all((n) => n.textContent === "Senior Director" && n.getAttribute("class") === "chip chip-neutral").length > 0, "the row's chip shows the new rank");
 });
 
+test("the Legacy Distributor edit route (LEGACY-DIST-EDIT): POST members/distributors/<id>/edit passes through like rank; other methods and odd ids are refused", () => {
+  const p = plan("POST", "members/distributors/inv_7/edit", {}, { first_name: "Ana", last_name: "T", mobile: "0917" });
+  assert.equal(p?.path, "members/distributors/inv_7/edit");
+  assert.deepEqual(p?.payload, { first_name: "Ana", last_name: "T", mobile: "0917" });
+  assert.equal(plan("GET", "members/distributors/inv_7/edit"), null);
+  assert.equal(plan("PATCH", "members/distributors/inv_7/edit", {}, {}), null);
+  assert.equal(plan("POST", "members/distributors/in v/edit", {}, {}), null);
+  assert.equal(plan("POST", "members/distributors/inv_7/edit/extra", {}, {}), null);
+});
+
+async function legacyHarness(rows: Record<string, unknown>[], answer: (url: string, body: Record<string, unknown> | null) => { ok: boolean; status: number; body: unknown }) {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; value: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; documentElement: object; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const panel = doc.createElement("div"); doc.body.appendChild(panel);
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false; doc.documentElement = { classList: { add() {}, remove() {} } };
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const calls: { m: string; url: string; body: Record<string, unknown> | null }[] = [];
+  const fetch = (url: string, opts: { method: string; body?: string }) => {
+    const body = opts.body ? JSON.parse(opts.body) : null;
+    calls.push({ m: opts.method, url, body });
+    const a = url.endsWith("/edit/") ? answer(url, body) : { ok: true, status: 200, body: { distributors: rows, ranks: [], counts: { invited: rows.length, claimed: 1, unclaimed: 1 }, page: 1, has_more: false } };
+    return Promise.resolve({ ok: a.ok, status: a.status, json: () => Promise.resolve(a.body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  (window as unknown as { NOStoreDistributors: { mount(p: N, c: object): void } }).NOStoreDistributors.mount(panel, { site: "me" });
+  const tick = async (n = 10) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
+  await tick();
+  const editBtn = (who: string) => panel.all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Edit " + who)[0];
+  const byId = (id: string) => panel.all((n) => n.getAttribute("id") === id)[0];
+  const submit = () => panel.all((n) => n.tagName === "FORM" && n.all((x) => x.textContent === "Save changes").length > 0)[0].fire("submit", { preventDefault() {} });
+  return { panel, calls, tick, editBtn, byId, submit };
+}
+const LEGACY_ROW = { invite_id: "inv_7", username: "ana_t", name: "Ana Dela Cruz", mobile_masked: "+63 917 *** 4567", membership_type: "distributor", claimed_at: null, member_id: null, rank: null, rank_label: null, sponsor_username: "", sponsor_name: null, diamond_username: "", diamond_name: null };
+const CLAIMED_ROW = { ...LEGACY_ROW, invite_id: "inv_8", username: "ben_c", name: "Ben C", claimed_at: "2026-12-01T00:00:00Z", member_id: "m1" };
+
+test("Legacy Distributor Edit (real script in a vm): Edit shows on unclaimed rows only; the drawer is prefilled, mobile empty with the masked hint", async () => {
+  const h = await legacyHarness([LEGACY_ROW, CLAIMED_ROW], () => ({ ok: true, status: 200, body: LEGACY_ROW }));
+  assert.ok(h.editBtn("ana_t"), "Edit on the unclaimed row");
+  assert.equal(h.editBtn("ben_c"), undefined, "no Edit on the claimed row");
+  h.editBtn("ana_t").fire("click");
+  await h.tick();
+  assert.equal(h.byId("ds-edit-first").value, "Ana");
+  assert.equal(h.byId("ds-edit-last").value, "Dela Cruz");
+  assert.equal(h.byId("ds-edit-mobile").value, "");
+  assert.ok(h.panel.all((n) => /Now \+63 917 \*\*\* 4567\./.test(n.textContent)).length > 0, "masked number shown as a hint");
+});
+
+test("Legacy Distributor Edit (real script in a vm): Save omits mobile when empty, sends it when typed, and the row follows the 200", async () => {
+  const h = await legacyHarness([LEGACY_ROW], (_u, b) => ({ ok: true, status: 200, body: { ...LEGACY_ROW, name: `${b?.first_name} ${b?.last_name}`.trim() } }));
+  h.editBtn("ana_t").fire("click"); await h.tick();
+  h.byId("ds-edit-first").value = "Anna"; h.byId("ds-edit-last").value = "Cruz";
+  h.submit(); await h.tick();
+  const c1 = h.calls.find((x) => x.url.endsWith("/members/distributors/inv_7/edit/"))!;
+  assert.deepEqual([c1.m, c1.body], ["POST", { first_name: "Anna", last_name: "Cruz" }]);
+  assert.ok(!("mobile" in (c1.body ?? {})), "mobile omitted when not typed");
+  assert.ok(h.panel.all((n) => n.textContent === "Anna Cruz").length > 0, "the row shows the new name");
+  h.editBtn("ana_t").fire("click"); await h.tick();
+  h.byId("ds-edit-mobile").value = "9171234567";
+  h.submit(); await h.tick();
+  const c2 = h.calls.filter((x) => x.url.endsWith("/edit/"))[1];
+  assert.equal(typeof c2.body?.mobile, "string");
+  assert.ok(String(c2.body?.mobile).endsWith("9171234567"));
+});
+
+test("Legacy Distributor Edit (real script in a vm): a 400 shows the field errors under their boxes; a claimed refusal shows its message", async () => {
+  let n = 0;
+  const h = await legacyHarness([LEGACY_ROW], () => (++n === 1
+    ? { ok: false, status: 400, body: { error: "invalid_request", fields: { mobile: ["This mobile number is already in your list."], first_name: ["Enter a first name."] } } }
+    : { ok: false, status: 409, body: { error: "already_claimed", message: "This distributor has already claimed the account; it cannot be edited." } }));
+  h.editBtn("ana_t").fire("click"); await h.tick();
+  h.submit(); await h.tick();
+  assert.equal(h.byId("ds-edit-mobile-err").textContent, "This mobile number is already in your list.");
+  assert.equal(h.byId("ds-edit-first-err").textContent, "Enter a first name.");
+  h.submit(); await h.tick();
+  assert.ok(h.panel.all((x) => x.textContent === "This distributor has already claimed the account; it cannot be edited.").length > 0);
+});
+
 test("upload save label: a chosen group lets existing contacts be put in it (store-contacts.js and sms-contacts.js)", async () => {
   const vm = await import("node:vm");
   for (const file of ["store-contacts.js", "sms-contacts.js"]) {

@@ -172,13 +172,17 @@ function transcript(text: string): Markup {
 
 /** One video: the player tile, the title and description, the transcript. `compact` is the row of the "More videos" list; `level` is the heading level of the
     title (4 inside a usage step and a list row). Nothing for a video without a valid Bunny address. */
-export function videoBlock(v: Video, opts: { compact?: boolean; level?: 3 | 4 } = {}): Markup {
+export function videoBlock(v: Video, opts: { compact?: boolean; level?: 3 | 4; hideTitle?: boolean } = {}): Markup {
   if (!embedUrl(v.url)) return html``;
   const compact = opts.compact === true;
   const title = (opts.level ?? 3) === 4 ? html`<h4 class="pic-video-title">${v.title}</h4>` : html`<h3 class="pic-video-title">${v.title}</h3>`;
+  // ruling FEATURED-VIDEO-NO-CAPTION: the About card's video shows no visible title (the play link keeps it as its accessible name).
+  const showTitle = opts.hideTitle !== true;
+  const tx = html`${showTitle ? title : ""}${v.description ? html`<p>${v.description}</p>` : ""}${transcript(v.transcript)}`;
+  const hasTx = showTitle || Boolean(v.description) || Boolean((v.transcript ?? "").trim());
   return html`<div class="pic-video${compact ? " pic-video-row" : ""}">
   ${playFrame(v)}
-  <div class="pic-video-tx">${title}${v.description ? html`<p>${v.description}</p>` : ""}${transcript(v.transcript)}</div>
+  ${hasTx ? html`<div class="pic-video-tx">${tx}</div>` : ""}
 </div>`;
 }
 
@@ -292,7 +296,7 @@ function topicCard(slug: string, t: Topic): Markup {
 
 function aboutCard(p: Detail): Markup {
   const o = orderVideos(p.videos.filter((v) => embedUrl(v.url)));
-  const video = o ? html`<div class="pic-about-video">${videoBlock(o.main)}</div>` : "";
+  const video = o ? html`<div class="pic-about-video">${videoBlock(o.main, { hideTitle: true })}</div>` : "";
   if (!p.about) return o ? html`<section class="pic-card pic-about has-video" aria-label="Product video">${video}</section>` : html``;
   // ruling PIC-VIDEO-RIGHT-OF-OVERVIEW: the featured video takes the supporting-image slot; with no video the image shows as before.
   const image = !o && p.about.image && safeImage(p.about.image.url) ? p.about.image : null;

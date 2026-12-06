@@ -1,17 +1,19 @@
-/* The Affiliate Shop's payment seam. The server lists the open methods (POST shop/payment/ -> {methods, accounts}); only bank or e-wallet transfer with a proof is open
-   now, because the final methods await Coach Ed (plan v1, Q1; the Supervisor accepted "transfer with a proof now, Xendit behind the seam"). This file holds what the page
-   can draw for each kind: add a kind here (and its sheet in views/sante/shop.ts) when the server opens it. A kind the page cannot draw is left out, never shown broken. */
-import type { ShopPayment } from "./shop-types.ts";
-
-export type ShopPaymentKind = "transfer";
-export const DRAWABLE: Record<ShopPaymentKind, { label: string }> = {
-  transfer: { label: "Bank or e-wallet transfer" },
-  /* xendit (GCash, Maya, card on the site's own key) joins here when Coach Ed switches it on for the shop. */
+/* The Affiliate Shop's payment seam. Payment is Xendit only for a legacy affiliate (Coach Ed, 2026-12-07; GCash, Maya, card or bank on the store's own Xendit key), the
+   Membership Pack's pattern: the order is placed, the buyer is sent to Xendit's invoice, and the order page is where Xendit sends them back. The bank or e-wallet transfer
+   with a proof was removed for the Shop. A new method is one more entry here and its panel in views/sante/shop.ts; the page reads nothing else about a method. */
+export type ShopPaymentKind = "xendit";
+export const SHOP_PAYMENT: { kind: ShopPaymentKind; label: string; note: string } = {
+  kind: "xendit",
+  label: "GCash, Maya, card or bank",
+  note: "After you place your order you are taken to Xendit, our secure payment page, to pay. Your order ships once the payment is confirmed.",
 };
 
-/** The methods to draw: the server's open ones that this page knows how to draw. */
-export function drawableMethods(p: ShopPayment | null): { kind: ShopPaymentKind; label: string }[] {
-  const out: { kind: ShopPaymentKind; label: string }[] = [];
-  for (const m of p?.methods ?? []) if (m.kind in DRAWABLE) out.push({ kind: m.kind as ShopPaymentKind, label: DRAWABLE[m.kind as ShopPaymentKind].label });
-  return out;
+/** The payment states an order page shows, from the server's payment_status; an unknown one reads as "waiting" only while an invoice is open. */
+export type PayPane = "waiting" | "paid" | "expired" | "cancelled" | "other";
+export function payPane(paymentStatus: string, hasInvoice: boolean): PayPane {
+  if (paymentStatus === "verified" || paymentStatus === "paid") return "paid";
+  if (paymentStatus === "expired") return "expired";
+  if (paymentStatus === "cancelled") return "cancelled";
+  if (paymentStatus === "awaiting_payment" || paymentStatus === "pending_payment" || paymentStatus === "awaiting_xendit" || (paymentStatus === "pending_review" && hasInvoice)) return "waiting";
+  return "other";
 }

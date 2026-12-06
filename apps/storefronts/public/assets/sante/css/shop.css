@@ -105,3 +105,12 @@ a.sh-tr:hover { background: var(--sh-soft); }
 @media (min-width: 900px) { .sh-detail { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; } }
 .sh-facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
 .sh-facts dt { color: var(--sh-mut); } .sh-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/* payment: Xendit only; the order page's payment state (after the Membership Pack's return page) */
+.sh-spin { width: 34px; height: 34px; border: 3px solid var(--sante-green-tint, #E1F4E9); border-top-color: var(--sante-green, #0AA14A); border-radius: 50%; margin: 0 auto 12px; animation: sh-spin 0.9s linear infinite; }
+@keyframes sh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sh-spin { animation: none; } }
+.sh-pay { background: var(--sh-card); border: 1px solid var(--sh-line); border-radius: 16px; padding: 18px; margin: 0 0 18px; text-align: center; }
+.sh-pay-paid { background: var(--sante-green-tint, #E1F4E9); color: var(--sante-green-ink, #055728); border-color: transparent; }
+.sh-pay-expired, .sh-pay-cancelled { border-color: #E6B8B3; }
+.sh-pay h2 { margin: 0 0 6px; }

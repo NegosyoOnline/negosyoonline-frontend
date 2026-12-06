@@ -6,6 +6,8 @@
    Prices: the server charges an affiliate the SRP less a configurable discount (`discount_pct`, 0 allowed). A product carries `srp_centavos` and `price_centavos`
    (what the affiliate pays); when price_centavos is below srp_centavos the SRP is shown small, muted and struck through. The client never computes a discount. */
 
+import { xenditPayUrl } from "./pack-api.ts";
+
 export type ShopProduct = {
   id: string;
   code: string;
@@ -23,32 +25,32 @@ export type ShopProduct = {
 };
 export type ShopProducts = { products: ShopProduct[]; discount_pct: number };
 
-/** POST payment/: the open methods (transfer with a proof only, for now) and the accounts the buyer sends the money to. */
-export type ShopAccount = { id: string; kind: string; provider_name: string; account_name: string; account_number: string };
-export type ShopPayment = { methods: { kind: string; needs_proof: boolean }[]; accounts: ShopAccount[] };
-
 /** POST quote/ {lines:[{id, qty}], address?} -> the priced cart. A line answers what the buyer pays (`line_total_centavos`) and its own problem (`available` false, `error`). */
 export type ShopQuoteLine = { id: string; code: string; name: string; quantity: number; available: boolean; error: string; unit_srp_centavos: number; line_total_centavos: number };
 export type ShopQuote = {
   ok: boolean;
   lines: ShopQuoteLine[];
   subtotal_centavos: number;
-  shipping: { charged_centavos: number; estimated: boolean; available: boolean; error: string; note: string };
+  shipping: {
+    charged_centavos: number; estimated: boolean; available: boolean; error: string; note: string;
+    /** Free shipping (ruling 2026-12-07): the server charges 0 when the order reaches the store owner's minimum. `more_for_free_centavos` is how much more the cart needs, as the server worked it out; null when there is no minimum or it is reached. */
+    more_for_free_centavos: number | null;
+  };
   total_centavos: number;
   /** "" while the cart cannot be ordered (`ok` false). Sent back with the order so a changed price is caught. */
   fingerprint: string;
   errors: string[];
 };
 
-/** POST orders/place/ (multipart) -> {order_id, order_number, replay}: `replay` is true when the same checkout was placed before. */
-export type ShopOrderPlaced = { order_id: string; order_number: string; replay: boolean };
+/** POST orders/place/ (multipart) -> {order_id, order_number, replay, invoice_url}: `replay` is true when the same checkout was placed before. Payment is Xendit only (Coach Ed, 2026-12-07): `invoice_url` is Xendit's own address, "" when there is none. */
+export type ShopOrderPlaced = { order_id: string; order_number: string; replay: boolean; invoice_url: string };
 
 export type ShopOrderRow = {
   id: string;
   order_number: string;
   /** The tracker step: placed, confirmed, shipped, delivered or cancelled. */
   status: string;
-  /** pending_review, verified or cancelled. */
+  /** The payment: awaiting_payment (waiting for Xendit), verified (paid), expired or cancelled; the server's own words. */
   payment_status: string;
   subtotal_centavos: number;
   shipping_charged_centavos: number;
@@ -66,6 +68,10 @@ export type ShopOrderDetail = ShopOrderRow & {
   shipped_on: string;
   delivered_on: string;
   cancel_note: string;
+  /** The open Xendit invoice while the order awaits payment, "" otherwise. */
+  invoice_url: string;
+  /** True when the server lets the buyer open a new invoice for an expired payment. */
+  can_pay_again: boolean;
   lines: ShopOrderLine[];
 };
 
@@ -90,14 +96,6 @@ export function parseProducts(body: unknown): ShopProducts | null {
   return { products, discount_pct: typeof body.discount_pct === "number" ? body.discount_pct : 0 };
 }
 
-export function parsePayment(body: unknown): ShopPayment | null {
-  if (!rec(body) || !Array.isArray(body.methods) || !Array.isArray(body.accounts)) return null;
-  const methods = body.methods.flatMap((m) => (rec(m) && typeof m.kind === "string" ? [{ kind: m.kind, needs_proof: m.needs_proof === true }] : []));
-  const accounts = body.accounts.flatMap((a): ShopAccount[] => (rec(a) && typeof a.id === "string"
-    ? [{ id: a.id, kind: str(a.kind), provider_name: str(a.provider_name), account_name: str(a.account_name), account_number: str(a.account_number) }] : []));
-  return { methods, accounts };
-}
-
 export function parseQuote(body: unknown): ShopQuote | null {
   if (!rec(body) || !Array.isArray(body.lines) || !rec(body.shipping)) return null;
   const lines: ShopQuoteLine[] = [];
@@ -111,14 +109,14 @@ export function parseQuote(body: unknown): ShopQuote | null {
   if (sub === null || total === null || charged === null) return null;
   return {
     ok: body.ok === true, lines, subtotal_centavos: sub, total_centavos: total, fingerprint: str(body.fingerprint),
-    shipping: { charged_centavos: charged, estimated: s.estimated === true, available: s.available !== false, error: str(s.error), note: str(s.note) },
+    shipping: { charged_centavos: charged, estimated: s.estimated === true, available: s.available !== false, error: str(s.error), note: str(s.note), more_for_free_centavos: int(s.more_for_free_centavos) },
     errors: Array.isArray(body.errors) ? body.errors.filter((e): e is string => typeof e === "string") : [],
   };
 }
 
 export function parsePlaced(body: unknown): ShopOrderPlaced | null {
   if (!rec(body) || typeof body.order_id !== "string" || typeof body.order_number !== "string") return null;
-  return { order_id: body.order_id, order_number: body.order_number, replay: body.replay === true };
+  return { order_id: body.order_id, order_number: body.order_number, replay: body.replay === true, invoice_url: xenditPayUrl(body.invoice_url) };
 }
 
 function parseRow(o: unknown): ShopOrderRow | null {
@@ -158,6 +156,6 @@ export function parseOrder(body: unknown): ShopOrderDetail | null {
   }
   return {
     ...row, receiver_name: str(body.receiver_name), receiver_mobile: str(body.receiver_mobile), delivery_address: addressLine(body.delivery_address),
-    courier: str(body.courier), tracking_no: str(body.tracking_no), shipped_on: str(body.shipped_on), delivered_on: str(body.delivered_on), cancel_note: str(body.cancel_note), lines,
+    courier: str(body.courier), tracking_no: str(body.tracking_no), shipped_on: str(body.shipped_on), delivered_on: str(body.delivered_on), cancel_note: str(body.cancel_note), invoice_url: xenditPayUrl(body.invoice_url), can_pay_again: body.can_pay_again === true, lines,
   };
 }

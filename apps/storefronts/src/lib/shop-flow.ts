@@ -6,7 +6,7 @@ import { session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import type { Member } from "./django.ts";
 import { htmlResponse } from "./html.ts";
 import { memberShop, planOf, SHOP_ROUTES } from "./member-shop.ts";
-import { parseOrder, parseOrders, parsePayment, parseProducts } from "./shop-types.ts";
+import { parseOrder, parseOrders, parseProducts } from "./shop-types.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
 import { ORDERS_STYLES, SHOP_SCRIPTS, SHOP_STYLES, orderContent, ordersContent, shopContent } from "../views/sante/shop.ts";
@@ -42,13 +42,11 @@ async function read(d: Dash, path: string): Promise<{ body: unknown } | { respon
 export async function shopPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
-  const [r, pay] = await Promise.all([read(d, SHOP_ROUTES.products), read(d, SHOP_ROUTES.payment)]);
+  const r = await read(d, SHOP_ROUTES.products);
   if ("response" in r) return r.response;
   const parsed = parseProducts(r.body);
   if (!parsed) return tryAgain();
-  /* the payment list is the seam: a failed read shows the order page with no payment method (the page says so) rather than no page */
-  const payment = "body" in pay ? parsePayment(pay.body) : null;
-  const content = shopContent({ products: parsed.products, payment, idempotency_key: randomBytes(18).toString("base64url"), name: g.member.full_name, mobile: g.member.mobile, email: g.member.email });
+  const content = shopContent({ products: parsed.products, idempotency_key: randomBytes(18).toString("base64url"), name: g.member.full_name, mobile: g.member.mobile, email: g.member.email });
   return doc(d, g, "Shop", content, SHOP_SCRIPTS, SHOP_STYLES);
 }
 
@@ -73,7 +71,7 @@ export async function shopOrderPage(d: Dash, id: string): Promise<Response> {
   if ("response" in r) return r.response;
   const order = parseOrder(r.body);
   if (!order) return tryAgain();
-  return doc(d, g, `Order ${order.order_number}`, orderContent(order), [], ORDERS_STYLES);
+  return doc(d, g, `Order ${order.order_number}`, orderContent(order), ["js/shop-return.js"], ORDERS_STYLES);
 }
 
 const json = (body: unknown, status: number): Response =>

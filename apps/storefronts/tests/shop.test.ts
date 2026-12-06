@@ -9,9 +9,9 @@ import path from "node:path";
 import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { PASS, memberShop, planOf } from "../src/lib/member-shop.ts";
-import { drawableMethods } from "../src/lib/shop-payment.ts";
+import { payPane } from "../src/lib/shop-payment.ts";
 import { isAffiliate, shopApi, shopOrderPage, shopOrdersPage, shopPage } from "../src/lib/shop-flow.ts";
-import { parseOrder, parseQuote } from "../src/lib/shop-types.ts";
+import { parseOrder, parsePlaced, parseQuote } from "../src/lib/shop-types.ts";
 import { SHOP_SCRIPTS, SHOP_STYLES, priceMarkup } from "../src/views/sante/shop.ts";
 import { SITE } from "./site.ts";
 
@@ -45,7 +45,6 @@ const PLAIN = member({ sms_marketing: false, store_owner: false });
 
 const product = (id: string, over: Record<string, unknown> = {}) => ({ id, code: `C-${id}`, name: `Barley ${id}`, category: "Barley", short_description: "", image_url: null, variant_label: "30 sachets", packaging: "Box", srp_centavos: 100000, price_centavos: 80000, shipping_ready: true, ...over });
 const PRODUCTS: Reply = { status: 200, body: { products: [product("p1"), product("p2", { price_centavos: 100000 }), product("p3", { shipping_ready: false })], discount_pct: 20, currency: "PHP" } };
-const PAYMENT: Reply = { status: 200, body: { methods: [{ kind: "transfer", needs_proof: true }], accounts: [{ id: "a1", kind: "bank", provider_name: "BDO", account_name: "Sante Store", account_number: "0011 2233" }, { id: "a2", kind: "ewallet", provider_name: "GCash", account_name: "Sante Store", account_number: "0917 000 0000" }] } };
 const url = "http://www.santetest.com/dashboard/shop/";
 
 test("the Shop page is for an affiliate only: a plain member and a store owner get the neutral 404, signed out goes home", async () => {
@@ -61,7 +60,7 @@ test("the Shop page is for an affiliate only: a plain member and a store owner g
 });
 
 test("the Shop page draws the product cards: the SRP struck through only when the server's price is lower; a product without shipping inputs cannot be ordered", async () => {
-  const f = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/payment": [PAYMENT] });
+  const f = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS] });
   const res = await shopPage(dashOf(f, url));
   assert.equal(res.status, 200);
   const page = await res.text();
@@ -76,37 +75,55 @@ test("the Shop page draws the product cards: the SRP struck through only when th
   assert.doesNotMatch(page, /Earn/);
   assert.doesNotMatch(page, /SMS|text message/i); // notices are email only
   assert.doesNotMatch(page, /<script>[^<]/); // no inline script
-  assert.deepEqual(f.calls.map((c) => c.path).sort(), ["member/me", "member/shop/payment", "member/shop/products"]);
+  assert.deepEqual(f.calls.map((c) => c.path).sort(), ["member/me", "member/shop/products"]);
 });
 
-test("the cart panel, the recipient, the transfer sheet and the confirm modal are in the page", async () => {
-  const f = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/payment": [PAYMENT] });
+test("the cart panel, the recipient, the Xendit payment note and the confirm modal are in the page; the transfer and proof are gone", async () => {
+  const f = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS] });
   const page = await (await shopPage(dashOf(f, url))).text();
   assert.match(page, /id="sh-lines"[^>]*><li class="sh-empty">Your cart is empty/);
   for (const id of ["sh-subtotal", "sh-shipping", "sh-total", "sh-ship-label", "sh-ship-hint"]) assert.match(page, new RegExp(`id="${id}"`));
-  for (const name of ["receiver_name", "receiver_mobile", "contact_email", "line", "landmark", "reference_number", "amount_sent", "proof"]) assert.match(page, new RegExp(`name="${name}"`), name);
+  for (const name of ["receiver_name", "receiver_mobile", "contact_email", "line", "landmark"]) assert.match(page, new RegExp(`name="${name}"`), name);
   assert.match(page, /name="province"[^>]*>/); // the shared address picker's posted names
   assert.match(page, /data-pp-address/);
   assert.match(page, /value="Ana Santos"/); // the name and the email are filled in from the member
   assert.match(page, /value="ana@example\.test"/);
-  assert.match(page, /<select id="sh-account"[^>]*data-pk-select/); // two accounts: the house dropdown, never a bare native select
-  assert.match(page, /<option value="a2">GCash/);
+  assert.match(page, /Xendit/);
+  assert.doesNotMatch(page, /name="proof"|reference_number|amount_sent|account_id|type="file"|Upload the Payment Receipt/);
+  assert.doesNotMatch(page, /<select/); // no native dropdown on the page
   assert.match(page, /id="sh-confirm" role="dialog" aria-modal="true" aria-labelledby="sh-confirm-h" hidden/);
-  for (const id of ["sh-confirm-lines", "sh-c-subtotal", "sh-c-shipping", "sh-c-total", "sh-confirm-go", "sh-placed", "sh-placed-no"]) assert.match(page, new RegExp(`id="${id}"`));
+  for (const id of ["sh-confirm-lines", "sh-c-subtotal", "sh-c-shipping", "sh-c-total", "sh-confirm-go", "sh-placed", "sh-placed-no", "sh-placed-link"]) assert.match(page, new RegExp(`id="${id}"`));
   assert.match(page, /data-idem="[A-Za-z0-9_-]{20,}"/); // one idempotency key per page load, the checkout's submit_key
-  for (const s of SHOP_SCRIPTS) assert.match(page, new RegExp(`${s.replace(/[./]/g, "\\$&")}\\?v=[0-9a-f]{8}`));
-  for (const s of SHOP_STYLES) assert.match(page, new RegExp(`${s.replace(/[./]/g, "\\$&")}\\?v=[0-9a-f]{8}`));
-  const again = await (await shopPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/payment": [PAYMENT] }), url))).text();
+  for (const x of SHOP_SCRIPTS) assert.match(page, new RegExp(`${x.replace(/[./]/g, "\\$&")}\\?v=[0-9a-f]{8}`));
+  for (const x of SHOP_STYLES) assert.match(page, new RegExp(`${x.replace(/[./]/g, "\\$&")}\\?v=[0-9a-f]{8}`));
+  const again = await (await shopPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS] }), url))).text();
   assert.notEqual(page.match(/data-idem="([^"]+)"/)?.[1], again.match(/data-idem="([^"]+)"/)?.[1]);
 });
 
-test("the payment seam: only a method the server lists and the page can draw is shown; no accounts means no sheet", async () => {
-  assert.deepEqual(drawableMethods({ methods: [{ kind: "transfer", needs_proof: true }, { kind: "xendit", needs_proof: false }], accounts: [] }).map((m) => m.kind), ["transfer"]);
-  assert.deepEqual(drawableMethods(null), []);
-  const none = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/payment": [{ status: 200, body: { methods: [], accounts: [] } }] });
-  const page = await (await shopPage(dashOf(none, url))).text();
-  assert.match(page, /Payment is not available right now/);
-  assert.doesNotMatch(page, /id="sh-transfer"/);
+test("the order page's payment state: awaiting payment polls and offers the invoice; paid; expired offers Pay again only when the server allows it", async () => {
+  const page = async (over: Record<string, unknown>) => (await shopOrderPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/orders/o1": [{ status: 200, body: { ...DETAIL, ...over } }] }), `${url}orders/o1/`), "o1")).text();
+  const waiting = await page({ payment_status: "awaiting_payment", status: "placed", invoice_url: "https://checkout.xendit.co/web/abc" });
+  assert.match(waiting, /id="sh-pay"[^>]*data-pane="waiting"[^>]*data-poll="1"/);
+  assert.match(waiting, /data-status-path="\/dashboard\/shop\/api\/orders\/o1"/);
+  assert.match(waiting, /href="https:\/\/checkout\.xendit\.co\/web\/abc"[^>]*>Continue to payment/);
+  assert.match(waiting, /js\/shop-return\.js\?v=[0-9a-f]{8}/);
+  const off = await page({ payment_status: "awaiting_payment", status: "placed", invoice_url: "https://evil.example/pay" });
+  assert.doesNotMatch(off, /evil\.example/); // only Xendit's own address is ever linked
+  const paid = await page({ payment_status: "verified" });
+  assert.match(paid, /data-pane="paid"[^>]*data-poll="0"/);
+  assert.match(paid, /Payment confirmed/);
+  const expired = await page({ payment_status: "expired", status: "placed", invoice_url: "https://checkout.xendit.co/web/new", can_pay_again: true });
+  assert.match(expired, />Pay again</);
+  const stuck = await page({ payment_status: "expired", status: "placed", invoice_url: "", can_pay_again: false });
+  assert.doesNotMatch(stuck, />Pay again</);
+  assert.match(stuck, /Your payment was not completed/);
+  assert.equal(payPane("weird", false), "other");
+});
+
+test("a placed order answer carries Xendit's invoice address, and nothing else is trusted as one", () => {
+  assert.equal(parsePlaced({ order_id: "o1", order_number: "SO1", replay: false, invoice_url: "https://checkout.xendit.co/web/x" })?.invoice_url, "https://checkout.xendit.co/web/x");
+  assert.equal(parsePlaced({ order_id: "o1", order_number: "SO1", replay: false, invoice_url: "https://evil.example/x" })?.invoice_url, "");
+  assert.equal(parsePlaced({ order_number: "SO1" }), null);
 });
 
 test("priceMarkup strikes the SRP only below it", () => {
@@ -118,12 +135,12 @@ const ROW = { id: "o1", order_number: "SO00007", status: "shipped", payment_stat
 const DETAIL = { ...ROW, receiver_name: "Ana Santos", receiver_mobile: "+639171234567", delivery_address: { line: "1 Rizal St", barangay: "Poblacion", city: "Makati", province: "Metro Manila", zip: "1210", landmark: "Gate" }, courier: "J&T", tracking_no: "JT123", shipped_on: "2026-12-08", delivered_on: null, cancel_note: "", lines: [{ code: "C-p1", name: "Barley p1", quantity: 2, srp_centavos: 100000, line_srp_total_centavos: 200000, line_charged_centavos: 160000 }, { code: "C-p2", name: "Barley p2", quantity: 1, srp_centavos: 100000, line_srp_total_centavos: 100000, line_charged_centavos: 100000 }] };
 
 test("My orders lists the affiliate's own orders with status chips and links to the order", async () => {
-  const f = fake({ "member/me": [AFFILIATE], "member/shop/orders": [{ status: 200, body: { orders: [ROW, { ...ROW, id: "o2", order_number: "SO00006", status: "placed", payment_status: "pending_review" }] } }] });
+  const f = fake({ "member/me": [AFFILIATE], "member/shop/orders": [{ status: 200, body: { orders: [ROW, { ...ROW, id: "o2", order_number: "SO00006", status: "placed", payment_status: "awaiting_payment" }] } }] });
   const page = await (await shopOrdersPage(dashOf(f, `${url}orders/?placed=SO00006`))).text();
   assert.match(page, /<title>My orders \|/);
   assert.match(page, /href="\/dashboard\/shop\/orders\/o1\/"/);
   assert.match(page, /SO00007/);
-  assert.match(page, /Payment under review/);
+  assert.match(page, /Awaiting payment/);
   assert.match(page, /Shipped/);
   assert.match(page, /₱950\.00/);
   assert.match(page, /Order SO00006 is placed/); // the note after a placed order (only for a number in the list)
@@ -152,9 +169,10 @@ test("an order shows its lines (the SRP struck through only when charged less), 
 });
 
 test("the quote answer is read as the backend gives it", () => {
-  const q = parseQuote({ ok: true, lines: [{ id: "p1", code: "c", name: "Barley", quantity: 2, available: true, error: "", unit_srp_centavos: 100000, line_total_centavos: 160000 }], subtotal_centavos: 160000, shipping: { charged_centavos: 15000, estimated: true, available: true, error: "", note: "" }, total_centavos: 175000, fingerprint: "f", errors: [] });
+  const q = parseQuote({ ok: true, lines: [{ id: "p1", code: "c", name: "Barley", quantity: 2, available: true, error: "", unit_srp_centavos: 100000, line_total_centavos: 160000 }], subtotal_centavos: 160000, shipping: { charged_centavos: 15000, estimated: true, available: true, error: "", note: "", more_for_free_centavos: 40000 }, total_centavos: 175000, fingerprint: "f", errors: [] });
   assert.equal(q?.total_centavos, 175000);
   assert.equal(q?.shipping.estimated, true);
+  assert.equal(q?.shipping.more_for_free_centavos, 40000);
   assert.equal(parseQuote({ lines: "x" }), null);
 });
 
@@ -163,25 +181,25 @@ test("the proxy's allow-list: reads, the quote and the one order post; nothing e
   assert.deepEqual(planOf("GET", ["orders", "o1"]), { path: "shop/orders/o1", payload: {}, multipart: false });
   assert.deepEqual(planOf("POST", ["quote"], { lines: [{ id: "p1", qty: 1 }], address: { city: "Makati" }, evil: 1, price: 1 }), { path: "shop/quote", payload: { lines: [{ id: "p1", qty: 1 }], address: { city: "Makati" } }, multipart: false });
   assert.deepEqual(planOf("POST", ["orders"]), { path: "shop/orders/place", payload: {}, multipart: true });
+  assert.equal(planOf("GET", ["payment"]), null);
   for (const [m, p] of [["GET", ["orders", "place"]], ["POST", ["orders", "o1"]], ["DELETE", ["orders", "o1"]], ["GET", ["owner", "ping"]], ["GET", []], ["GET", ["orders", ".."]], ["PUT", ["quote"]]] as const) assert.equal(planOf(m, p), null, `${m} ${p.join("/")}`);
   assert.ok(PASS.has(409) && PASS.has(422) && !PASS.has(500));
 });
 
 test("the proxy sends the quote as JSON and the order as multipart with host and token added; a browser cannot set them", async () => {
   const quote = { ok: true, lines: [], subtotal_centavos: 0, shipping: {}, total_centavos: 0 };
-  const f = fake({ "member/shop/quote": [{ status: 200, body: quote }], "member/shop/orders/place": [{ status: 200, body: { order_id: "o9", order_number: "SO00009", replay: false } }] });
+  const f = fake({ "member/shop/quote": [{ status: 200, body: quote }], "member/shop/orders/place": [{ status: 200, body: { order_id: "o9", order_number: "SO00009", replay: false, invoice_url: "https://checkout.xendit.co/web/9" } }] });
   const q = await shopApi(dashOf(f, "http://www.santetest.com/dashboard/shop/api/quote", { method: "POST", body: JSON.stringify({ lines: [{ id: "p1", qty: 2 }], token: "evil" }), headers: { "Content-Type": "application/json" } }), ["quote"]);
   assert.equal(q.status, 200);
   assert.deepEqual(f.calls[0].body, { lines: [{ id: "p1", qty: 2 }], host: "demo.negosyotest.com", token: TOKEN });
   const fd = new FormData();
-  fd.append("lines", "[]"); fd.append("token", "evil"); fd.append("host", "evil.test"); fd.append("proof", new File(["x"], "p.png", { type: "image/png" }));
+  fd.append("lines", "[]"); fd.append("token", "evil"); fd.append("host", "evil.test");
   const placed = await shopApi(dashOf(f, "http://www.santetest.com/dashboard/shop/api/orders", { method: "POST", body: fd }), ["orders"]);
   assert.equal(placed.status, 200);
   assert.equal((await placed.json()).order_number, "SO00009");
   const sent = f.calls[1].body as FormData;
   assert.equal(sent.get("token"), TOKEN);
   assert.equal(sent.get("host"), "demo.negosyotest.com");
-  assert.ok(sent.get("proof") instanceof File);
   assert.equal((await shopApi(dashOf(f, "http://www.santetest.com/x"), ["admin"])).status, 404);
   assert.equal((await shopApi(dashOf(f, "http://www.santetest.com/x", { method: "POST", body: "{}" }, ""), ["quote"])).status, 401);
   const down = await memberShop({ host: "h", token: TOKEN, plan: { path: "shop/products", payload: {}, multipart: false } }, { env, fetchImpl: () => Promise.reject(new Error("down")), log: () => {} });
@@ -192,12 +210,39 @@ test("the page script's helpers show the server's figures: pesos, the cart rows 
   const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "shop-order.js"), "utf8");
   const window: Record<string, unknown> = {};
   vm.runInNewContext(src, { window, document: { getElementById: () => null } });
-  const S = window.NOShop as { peso(c: number): string; plain(c: number): string; cartRows(q: unknown, i: unknown): { name: string; quantity: number; unit: string; srp: string; line: string }[] };
+  const S = window.NOShop as { peso(c: number): string; cartRows(q: unknown, i: unknown): { name: string; quantity: number; unit: string; srp: string; line: string }[] };
   assert.equal(S.peso(123456), "₱1,234.56");
-  assert.equal(S.plain(95000), "950.00");
   const rows = S.cartRows(
     { lines: [{ id: "p1", name: "Barley p1", quantity: 2, available: true, line_total_centavos: 160000 }, { id: "p2", name: "", quantity: 1, available: true, line_total_centavos: 100000 }, { id: "gone", name: "", quantity: 1, available: false, line_total_centavos: 0 }] },
     { p1: { name: "Barley p1", unit: "₱800.00", srp: "₱1,000.00" }, p2: { name: "Barley p2", unit: "₱1,000.00", srp: "" } },
   );
   assert.deepEqual(JSON.parse(JSON.stringify(rows.map((r) => [r.name, r.quantity, r.unit, r.srp, r.line]))), [["Barley p1", 2, "₱800.00", "₱1,000.00", "₱1,600.00"], ["Barley p2", 1, "₱1,000.00", "", "₱1,000.00"]]);
+});
+
+test("the cart panel says Free shipping at 0 and how much more is needed when the server says", () => {
+  const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "shop-order.js"), "utf8");
+  assert.match(src, /Free shipping/);
+  assert.match(src, /more_for_free_centavos/);
+  assert.match(src, /more for free shipping/);
+  assert.doesNotMatch(src, /proof|transfer|sender_/i);
+});
+
+test("the owner's Shop settings: the proxy passes one whole-centavos field, the card is on the Orders page", async () => {
+  const { planOf: ownerPlan, SHOP_SETTINGS_PATH } = await import("../src/lib/member-owner.ts");
+  assert.deepEqual(ownerPlan("GET", ["shop", "settings"], {}, {}), { path: SHOP_SETTINGS_PATH, payload: {}, adapt: ownerPlan("GET", ["shop", "settings"], {}, {})!.adapt });
+  const post = ownerPlan("POST", ["shop", "settings"], {}, { free_shipping_minimum_centavos: 150000, evil: 1 });
+  assert.deepEqual(post?.payload, { free_shipping_minimum_centavos: 150000 });
+  assert.deepEqual(ownerPlan("POST", ["shop", "settings"], {}, { free_shipping_minimum_centavos: -5 })?.payload, {});
+  assert.deepEqual(ownerPlan("POST", ["shop", "settings"], {}, { free_shipping_minimum_centavos: 1.5 })?.payload, {});
+  const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "store-shop-settings.js"), "utf8");
+  const window: Record<string, unknown> = { NOOwner: {} };
+  vm.runInNewContext(src, { window, document: { getElementById: () => null } });
+  const S = window.NOShopSettings as { centavosOf(t: string): number | null; pesosText(c: number): string };
+  assert.equal(S.centavosOf("1,500"), 150000);
+  assert.equal(S.centavosOf("0"), 0);
+  assert.equal(S.centavosOf("12.5"), 1250);
+  assert.equal(S.centavosOf("abc"), null);
+  assert.equal(S.centavosOf("-3"), null);
+  assert.equal(S.pesosText(150000), "1500");
+  assert.equal(S.pesosText(150050), "1500.50");
 });

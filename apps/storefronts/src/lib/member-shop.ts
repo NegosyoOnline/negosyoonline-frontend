@@ -8,7 +8,6 @@ import type { Calls } from "./pack-api.ts";
 
 export const SHOP_ROUTES = {
   products: "shop/products",
-  payment: "shop/payment",
   quote: "shop/quote",
   place: "shop/orders/place",
   orders: "shop/orders",
@@ -30,7 +29,6 @@ export function planOf(method: string, segments: readonly string[], body: unknow
   const rest = segments.join("/");
   const b = obj(body);
   if (method === "GET" && rest === "products") return { path: SHOP_ROUTES.products, payload: {}, multipart: false };
-  if (method === "GET" && rest === "payment") return { path: SHOP_ROUTES.payment, payload: {}, multipart: false };
   if (method === "GET" && rest === "orders") return { path: SHOP_ROUTES.orders, payload: {}, multipart: false };
   if (method === "GET" && segments.length === 2 && segments[0] === "orders" && ID.test(segments[1]) && segments[1] !== "place") return { path: SHOP_ROUTES.order(segments[1]), payload: {}, multipart: false };
   if (method === "POST" && rest === "quote") {

@@ -1,7 +1,7 @@
 /* The Affiliate Shop page (ruling LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B), /dashboard/shop/. Ported from TWCinc static/dashboard/subscriber/js/commerce.js
    (the Order Builder: quantity steps, the cart panel, the shipping quote, the confirm modal, one idempotency key per checkout), adapted to the Santé dashboard.
    The cart is kept in the page and repriced by the server on every change (POST /dashboard/shop/api/quote); the page never computes a price, a discount or a total,
-   it only shows what the server returned. The order is one multipart post (the transfer sheet and the proof file) to /dashboard/shop/api/orders. Every word from an
+   it only shows what the server returned. The order is one multipart post to /dashboard/shop/api/orders; payment is Xendit only: the answer carries the invoice address and the page goes there. Every word from an
    answer reaches the page through textContent only. Plain ES5, no inline script. window.NOShop holds the pure helpers (formatting, cart rows) for the tests. */
 (function () {
   "use strict";
@@ -12,9 +12,6 @@
     var s = (Math.abs(c) / 100).toFixed(2).split("."), whole = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     return (c < 0 ? "-" : "") + "₱" + whole + "." + s[1];
   }
-  /* centavos -> "1234.00", the Amount field of the transfer sheet */
-  function plain(c) { var s = (Math.abs(c) / 100).toFixed(2); return s; }
-
   /* The rows of the cart panel from a server quote. `info` is what the product cards carry: the name, the unit price the server gave and the SRP when it is higher
      (shown struck through). The line total is the server's own; nothing is added up here. A line the server could not price (not available) is left out. */
   function cartRows(quote, info) {
@@ -27,7 +24,7 @@
     return out;
   }
 
-  window.NOShop = { peso: peso, plain: plain, cartRows: cartRows };
+  window.NOShop = { peso: peso, cartRows: cartRows };
 
   var root = document.getElementById("pp-dash-shop");
   if (!root) return;
@@ -35,7 +32,6 @@
   var API = root.getAttribute("data-owner-api") || "/dashboard/shop/api";
   var IDEM = root.getAttribute("data-idem") || "";
   var MAXQ = parseInt(root.getAttribute("data-max-qty") || "99", 10);
-  var PROOF_MAX = parseInt(root.getAttribute("data-proof-max") || "4194304", 10);
   var ORDERS = root.getAttribute("data-orders") || "/dashboard/shop/orders/";
   var DOWN = "We could not reach the server. Please check your connection and try again.";
 
@@ -129,17 +125,18 @@
     rows.forEach(function (r) { ul.appendChild(lineItem(r, true)); });
     var sh = quote.shipping || {}, est = sh.estimated === true;
     setText("sh-subtotal", peso(quote.subtotal_centavos));
-    setText("sh-shipping", sh.available === false ? "\u2014" : peso(sh.charged_centavos));
+    setText("sh-shipping", sh.available === false ? "\u2014" : shipText(sh));
     setText("sh-total", peso(quote.total_centavos));
-    setText("sh-ship-label", est ? "Shipping (estimate)" : "Shipping");
-    var hint = byId("sh-ship-hint");
-    if (hint) { hint.textContent = sh.note || "Shipping is an estimate until you choose your delivery address."; hint.hidden = !(est || sh.note); }
-    var amt = byId("sh-amount"); if (amt) amt.value = plain(quote.total_centavos);
+    setText("sh-ship-label", est && sh.charged_centavos > 0 ? "Shipping (estimate)" : "Shipping");
+    var hint = byId("sh-ship-hint"), more = typeof sh.more_for_free_centavos === "number" && sh.more_for_free_centavos > 0 ? "Add " + peso(sh.more_for_free_centavos) + " more for free shipping." : "";
+    if (hint) { hint.textContent = more || sh.note || "Shipping is an estimate until you choose your delivery address."; hint.hidden = !(more || sh.note || (est && sh.charged_centavos > 0)); }
     var problems = (quote.errors || []).concat(quote.lines.filter(function (l) { return l.available === false && l.error; }).map(function (l) { return l.error; }));
     var ce = byId("sh-cart-err"); ce.textContent = problems.join(" "); ce.hidden = !problems.length;
     setReview(quote.ok === true && !!quote.fingerprint);
     if (quote.ok) say("Your order total is " + peso(quote.total_centavos));
   }
+  /* the shipping the server charged: "Free shipping" when it is 0 (the store owner's minimum is reached, or none is set) */
+  function shipText(sh) { return sh.charged_centavos === 0 ? "Free shipping" : peso(sh.charged_centavos); }
   function setReview(on) { var b = byId("sh-review"); if (b) b.disabled = !on || busy; }
 
   /* ---- the address: a new address reprices the shipping ---- */
@@ -179,14 +176,6 @@
     else if (!/^\d{4}$/.test(val("sh-zip"))) { formError("Enter the 4-digit ZIP code for this address."); bad.push("zip"); }
     need("line", "sh-line", "Enter your street name, building or house number.");
     need("landmark", "sh-landmark", "Enter a landmark near the address.");
-    if (byId("sh-transfer")) {
-      var acct = byId("sh-account");
-      if (acct && !acct.value) { errFor("account_id", "Choose the account you paid to."); bad.push("account_id"); }
-      need("reference_number", "sh-reference", "Enter the reference number.");
-      var f = byId("sh-proof").files && byId("sh-proof").files[0];
-      if (!f) { errFor("proof", "Upload your payment receipt."); bad.push("proof"); }
-      else if (f.size > PROOF_MAX) { errFor("proof", "The file is too large. The limit is " + Math.round(PROOF_MAX / 1048576) + " MB."); bad.push("proof"); }
-    }
     return bad;
   }
 
@@ -201,7 +190,7 @@
     var ul = clear(byId("sh-confirm-lines"));
     cartRows(quote, info).forEach(function (r) { ul.appendChild(lineItem(r, false)); });
     setText("sh-c-subtotal", peso(quote.subtotal_centavos));
-    setText("sh-c-shipping", peso(quote.shipping.charged_centavos) + (quote.shipping.estimated ? " (estimate)" : ""));
+    setText("sh-c-shipping", shipText(quote.shipping) + (quote.shipping.estimated && quote.shipping.charged_centavos > 0 ? " (estimate)" : ""));
     setText("sh-c-total", peso(quote.total_centavos));
     var a = address();
     setText("sh-c-who", val("sh-name") + ", " + val("sh-mobile") + " · " + val("sh-line") + ", " + (a ? a.barangay + ", " + a.city + ", " + a.province : "") + " " + val("sh-zip"));
@@ -234,18 +223,20 @@
     requote().then(function (q) { b.disabled = false; if (q) openModal(); else focusFirst(); });
   });
 
+  /* Placed: the page goes to Xendit's invoice (by navigation, as the Membership Pack's pay page does); the link is the fallback. With no invoice yet, the order page says so. */
   function placed(order) {
-    var total = quote ? quote.total_centavos : null;
     closeModal();
     show(byId("sh-form"), false);
-    setText("sh-placed-no", order.order_number); setText("sh-placed-total", total === null ? "" : peso(total));
-    var a = byId("sh-placed-link"); if (a) a.setAttribute("href", ORDERS + "?placed=" + encodeURIComponent(order.order_number));
+    setText("sh-placed-no", order.order_number);
+    var orderPage = ORDERS + encodeURIComponent(order.order_id) + "/", target = typeof order.invoice_url === "string" && /^https:\/\//.test(order.invoice_url) ? order.invoice_url : orderPage;
+    var a = byId("sh-placed-link"); if (a) a.setAttribute("href", target);
     var p = byId("sh-placed"); p.hidden = false;
     var h = byId("sh-placed-h"); if (h) h.focus();
     try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    setTimeout(function () { window.location.assign(target); }, 700);
   }
 
-  /* The post: the backend's own field names. The address is one JSON text, the lines another. The amount is the server's total, shown as pesos. */
+  /* The post: the backend's own field names. The address is one JSON text, the lines another. */
   function formData() {
     var fd = new FormData(), a = address();
     fd.append("submit_key", IDEM);
@@ -255,10 +246,6 @@
     fd.append("receiver_name", val("sh-name"));
     fd.append("receiver_mobile", val("sh-mobile"));
     fd.append("contact_email", val("sh-email"));
-    var acct = byId("sh-account"); fd.append("account_id", acct ? acct.value : "");
-    fd.append("reference_number", val("sh-reference"));
-    fd.append("amount_sent", plain(quote.total_centavos));
-    fd.append("proof", byId("sh-proof").files[0]);
     return fd;
   }
 
@@ -273,7 +260,7 @@
     if (shown) { closeModal(); focusFirst(); return; }
     if (status === 409) {
       e.textContent = msg || "Your order changed. Please review it and try again."; show(e, true);
-      requote().then(function (q) { if (q) { setText("sh-c-subtotal", peso(q.subtotal_centavos)); setText("sh-c-shipping", peso(q.shipping.charged_centavos)); setText("sh-c-total", peso(q.total_centavos)); } });
+      requote().then(function (q) { if (q) { setText("sh-c-subtotal", peso(q.subtotal_centavos)); setText("sh-c-shipping", shipText(q.shipping)); setText("sh-c-total", peso(q.total_centavos)); } });
       return;
     }
     e.textContent = msg || (status === 0 ? DOWN : "We could not place your order. Please try again.");
@@ -289,7 +276,7 @@
       .then(function (r) {
         busy = false; go.disabled = false; go.removeAttribute("aria-busy");
         if (r.status === 401) { location.replace("/"); return; }
-        if (r.ok && r.data && r.data.order_number) { placed(r.data); return; }
+        if (r.ok && r.data && r.data.order_number && r.data.order_id) { placed(r.data); return; }
         var e = r.data && r.data.error, flat = { message: e && e.message, fields: {} };
         if (e && e.fields) Object.keys(e.fields).forEach(function (k) { var v = e.fields[k]; flat.fields[k] = Array.isArray(v) ? v.join(" ") : String(v); });
         refused(r.status, flat);

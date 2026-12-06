@@ -32,6 +32,13 @@ export function ownerQuery(search: URLSearchParams): Record<string, string> {
 const FILTER = /^[a-z_]{1,24}$/;
 const PACK_KINDS = ["approve", "reject", "shipment", "shipment/correct", "delivery", "return", "address", "contact", "onboarding-link"];
 const PROBLEM_KINDS = ["recheck", "accept", "contact", "close"];
+/** The owner's Shop settings route (POST /storefront/v1/member/owner/<this>/): the free shipping minimum, in centavos (0 = every order ships free). Not final: awaiting the backend. */
+export const SHOP_SETTINGS_PATH = "shop/settings";
+/** Only the one field passes: a whole number of centavos from 0 to 10,000,000. */
+function settingsBody(b: Obj): Obj {
+  const v = b.free_shipping_minimum_centavos;
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 10_000_000 ? { free_shipping_minimum_centavos: v } : {};
+}
 const SHOP_KINDS = ["confirm-receipt", "cancel", "ship", "deliver"];
 
 /** The contract call for a browser call, or null when the allow-list does not have it. `segments` are the path after /dashboard/store/api/.
@@ -62,6 +69,9 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (GET && m(`shop/orders/${ID}`)) return to(`shop/orders/${segments[2]}`);
   if (GET && m(`shop/orders/${ID}/proofs/${ID}`)) return to(`shop/orders/${segments[2]}/proofs/${segments[4]}`, {}, true);
   if (POST && m(`shop/orders/${ID}/(${SHOP_KINDS.join("|")})`)) return to(rest, b);
+  // Shop settings (Affiliate Shop, free shipping minimum). TENTATIVE route names: the backend builder names them; change SHOP_SETTINGS_PATH when it does.
+  if (GET && rest === "shop/settings") return to(SHOP_SETTINGS_PATH);
+  if (POST && rest === "shop/settings") return to(`${SHOP_SETTINGS_PATH}/update`, settingsBody(b));
   // Store Contacts (S2, ClickUp z8uq9mpu7e): the dash's PATCH and DELETE are POST .../update/ and .../delete/, and the dash's create is .../add/ (CONTRACT-s2-store-contacts-routes)
   const CT = `(?!(?:status|groups|upload|add)$)${ID}`;
   const PATCH = method === "PATCH", DELETE = method === "DELETE";

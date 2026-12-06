@@ -444,5 +444,6 @@ body.modal-open { overflow: hidden; }
 @media (max-width: 1099.98px) {
   :is(#view-pim, .modal) .pim-table td { flex-wrap: wrap; }
   :is(#view-pim, .modal) .pim-table td::before { overflow-wrap: normal; white-space: nowrap; max-width: 100%; }
-  :is(#view-pim, .modal) .pim-table td > .pim-select { flex: 1 1 160px; min-width: 0; }
+  :is(#view-pim, .modal) .pim-table td > .pim-select { flex: 1 1 100%; min-width: 0; }
+  :is(#view-pim, .modal) .pim-table td:has(> .pim-select)::before { flex: 0 0 100%; }
 }

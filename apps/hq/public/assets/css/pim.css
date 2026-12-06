@@ -259,5 +259,6 @@ body.dash-app .pv .pv-tabs.set-tabs button[aria-selected="true"] { background: v
 @media (max-width: 1099.98px) {
   .pim-table td { flex-wrap: wrap; }
   .pim-table td::before { overflow-wrap: normal; white-space: nowrap; max-width: 100%; }
-  .pim-table td > .pim-select { flex: 1 1 160px; min-width: 0; }
+  .pim-table td > .pim-select { flex: 1 1 100%; min-width: 0; }
+  .pim-table td:has(> .pim-select)::before { flex: 0 0 100%; }
 }

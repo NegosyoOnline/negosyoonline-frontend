@@ -419,7 +419,7 @@ async function legacyHarness(rows: Record<string, unknown>[], answer: (url: stri
   const fetch = (url: string, opts: { method: string; body?: string }) => {
     const body = opts.body ? JSON.parse(opts.body) : null;
     calls.push({ m: opts.method, url, body });
-    const a = url.endsWith("/edit/") ? answer(url, body) : { ok: true, status: 200, body: { distributors: rows, ranks: [{ code: "director", label: "Director" }], counts: { invited: rows.length, claimed: 1, unclaimed: 1 }, page: 1, has_more: false } };
+    const a = url.endsWith("/edit/") ? answer(url, body) : { ok: true, status: 200, body: { distributors: structuredClone(rows), ranks: [{ code: "director", label: "Director" }], counts: { invited: rows.length, claimed: 1, unclaimed: 1 }, page: 1, has_more: false } };
     return Promise.resolve({ ok: a.ok, status: a.status, json: () => Promise.resolve(a.body) });
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
@@ -469,7 +469,7 @@ test("Legacy Distributor Edit (real script in a vm): Save sends only the changed
   h.panel.all((n) => n.getAttribute("id") === "ds-edit-rank")[0].value = "director";
   h.submit(); await h.tick();
   const c1 = h.calls.find((x) => x.url.endsWith("/members/distributors/inv_7/edit/"))!;
-  assert.deepEqual([c1.m, c1.body], ["POST", { first_name: "Anna", sponsor_username: "boss1", rank: "director" }]);
+  assert.deepEqual([c1.m, c1.body], ["POST", { first_name: "Anna", last_name: "Dela Cruz", sponsor_username: "boss1", rank: "director" }]); // a changed name part sends the pair
   assert.ok(h.panel.all((n) => n.textContent === "Anna Dela Cruz").length > 0, "the row shows the new name");
   h.editBtn("ana_t").fire("click"); await h.tick();
   h.byId("ds-edit-mobile").value = "9179998888";

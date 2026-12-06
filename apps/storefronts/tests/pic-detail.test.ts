@@ -106,53 +106,86 @@ test("a photo that is not from the media store is not printed; no photos shows t
 test("tabs: only those with content are drawn (Overview always); empty ones leave no tab and no panel", async () => {
   const f = fake({ ...base(), [P]: [ok(PRODUCT({ faqs: [{ q: "Sample question?", a_blocks: [{ type: "p", text: "Sample answer." }], category: "General" }] }))] });
   const body = await (await picDetailPage(dashOf(f), "sample-canister")).text();
-  assert.deepEqual(tabIds(body), ["overview", "benefits", "faqs"]);
-  assert.doesNotMatch(body, /pic-tab-ingredients|pic-panel-usage|pic-panel-quality|pic-panel-research|pic-panel-distributor/);
+  assert.deepEqual(tabIds(body), ["overview", "media", "faqs"]); // Media Library is always there
+  assert.doesNotMatch(body, /pic-tab-ingredients|pic-panel-usage|pic-panel-research|pic-tab-benefits|pic-tab-quality|pic-tab-distributor/);
   assert.match(body, /<summary>Sample question\?<\/summary>/);
 });
 
 test("a sparse product: only Overview, and no empty section cards (no health, research, related, articles)", async () => {
   const f = fake({ ...base(), [P]: [ok(PRODUCT({ health: null, about: null, quick_facts: [], highlights: [], gallery: [] }))] });
   const body = await (await picDetailPage(dashOf(f), "sample-canister")).text();
-  assert.deepEqual(tabIds(body), ["overview"]);
+  assert.deepEqual(tabIds(body), ["overview", "media"]);
   assert.doesNotMatch(body, /Product at a Glance|About the Product|Health &amp; Wellness|Related Products|Articles from your store|Science &amp; Research Highlights/);
 });
 
-test("deep link: ?tab=benefits opens that panel; back to Overview hides it; a hidden or unknown tab falls back to Overview", async () => {
+test("deep link: ?tab=media opens that panel; back to Overview hides it; a hidden or unknown tab falls back to Overview", async () => {
   const mk = async (query: string) => {
     const f = fake({ ...base(), [P]: [ok(PRODUCT())] });
     return (await picDetailPage(dashOf(f, `http://www.santetest.com/dashboard/products/sample-canister/${query}`), "sample-canister")).text();
   };
-  const deep = await mk("?tab=benefits");
-  assert.equal(panelHidden(deep, "benefits"), false);
+  const deep = await mk("?tab=media");
+  assert.equal(panelHidden(deep, "media"), false);
   assert.equal(panelHidden(deep, "overview"), true);
-  assert.equal(attr(deep, "pic-tab-benefits", "aria-selected"), "true");
+  assert.equal(attr(deep, "pic-tab-media", "aria-selected"), "true");
   assert.equal(attr(deep, "pic-tab-overview", "aria-selected"), "false");
-  assert.equal(attr(deep, "pic-tab-benefits", "tabindex"), "0");
+  assert.equal(attr(deep, "pic-tab-media", "tabindex"), "0");
   assert.equal(attr(deep, "pic-tab-overview", "tabindex"), "-1");
-  for (const q of ["", "?tab=overview", "?tab=faqs", "?tab=nonsense", "?tab=__proto__"]) {
+  for (const q of ["", "?tab=overview", "?tab=nonsense", "?tab=__proto__", "?tab=benefits", "?tab=quality", "?tab=distributor"]) {
     const b = await mk(q);
     assert.equal(panelHidden(b, "overview"), false, q);
-    assert.equal(panelHidden(b, "benefits"), true, q);
+    assert.equal(panelHidden(b, "media"), true, q);
   }
   // ARIA wiring: every tab controls a panel that is labelled by it
   assert.match(deep, /role="tablist" aria-orientation="vertical" aria-label="Product information"/);
-  assert.match(deep, /id="pic-tab-benefits"[^>]*aria-controls="pic-panel-benefits"/);
-  assert.match(deep, /role="tabpanel" id="pic-panel-benefits" aria-labelledby="pic-tab-benefits"/);
+  assert.match(deep, /id="pic-tab-media"[^>]*aria-controls="pic-panel-media"/);
+  assert.match(deep, /role="tabpanel" id="pic-panel-media" aria-labelledby="pic-tab-media"/);
   // without script the tab is a link to ?tab=
-  assert.match(deep, /href="\?tab=benefits"/);
+  assert.match(deep, /href="\?tab=media"/);
 });
 
-test("Health & Wellness: Overview shows the first six topics and View All; the tab shows all; Learn More opens the topic in the product's context", async () => {
+test("menu set: Overview, Nutrition Facts, How to Use, Science & Research, Media Library, FAQs; removed tabs gone; ?tab=nutrition is an alias", async () => {
+  const full = PRODUCT({
+    ingredients: { cards: [{ name: "Sample", role: "", short: "", detail: [], precautions: "", image: null }], full_list: "", nutrition: null, dietary: [] },
+    usage: { steps: [{ title: "Step", text: "Do it.", video: null }], recommended: "", storage: "", precautions: [] },
+    research: { summary: "Sample.", count: 0, publications: [] }, distributor: { tiles: ["qa"] },
+    quality: { blocks: [{ type: "p", text: "Sample quality." }], certifications: [] },
+    faqs: [{ q: "Q?", a_blocks: [{ type: "p", text: "A." }], category: "" }],
+  });
+  const mk = async (q: string) => (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(full)] }), `http://www.santetest.com/dashboard/products/sample-canister/${q}`), "sample-canister")).text();
+  const body = await mk("");
+  assert.deepEqual(tabIds(body), ["overview", "ingredients", "usage", "research", "media", "faqs"]);
+  assert.match(body, /id="pic-tab-ingredients"[^>]*><span class="pic-vlbl">Nutrition Facts</);
+  assert.match(body, /<span class="pic-vlbl">Media Library</);
+  assert.doesNotMatch(body, /Ingredients &amp; Nutrition|pic-panel-benefits|pic-panel-quality|pic-panel-distributor|pic-tab-quality/);
+  assert.match(body, /Distributor(&#x27;|')s Corner/); // still previewed in the Overview
+  for (const q of ["?tab=benefits", "?tab=quality", "?tab=distributor"]) assert.equal(panelHidden(await mk(q), "overview"), false, q);
+  const alias = await mk("?tab=nutrition");
+  assert.equal(panelHidden(alias, "ingredients"), false);
+  assert.equal(panelHidden(alias, "overview"), true);
+});
+
+test("Health & Wellness: Overview shows the first six topics, no View All button (the Benefits tab is gone); Learn More opens the topic", async () => {
   const f = fake({ ...base(), [P]: [ok(PRODUCT())] });
   const body = await (await picDetailPage(dashOf(f), "sample-canister")).text();
-  const overview = body.slice(body.indexOf('data-pic-panel="overview"'), body.indexOf('data-pic-panel="benefits"'));
-  const tab = body.slice(body.indexOf('data-pic-panel="benefits"'));
+  const overview = body.slice(body.indexOf('data-pic-panel="overview"'));
   assert.equal([...overview.matchAll(/class="pic-topic"/g)].length, 6);
-  assert.match(overview, /View All Health Topics/);
-  assert.equal([...tab.matchAll(/class="pic-topic"/g)].length, 7);
+  assert.doesNotMatch(body, /View All Health Topics|tab=benefits/);
   assert.match(overview, /href="\/dashboard\/products\/sample-canister\/wellness\/topic-a\/"/);
   assert.match(overview, /Explore the nutritional properties of this product/); // the default supporting text
+});
+
+test("Media Library: the gallery photos (open in a new tab) and Bunny videos in a grid; a non-Bunny video is dropped; empty says so", async () => {
+  const BUNNY = "https://iframe.mediadelivery.net/embed/12345/abcdef-1";
+  const f = fake({ ...base(), [P]: [ok(PRODUCT({ videos: [{ title: "Sample clip", description: "", url: BUNNY, transcript: "", poster: null, featured: false }, { title: "Elsewhere", description: "", url: "https://www.youtube.com/watch?v=x", transcript: "", poster: null, featured: false }] }))] });
+  const body = await (await picDetailPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/?tab=media"), "sample-canister")).text();
+  const panel = body.slice(body.indexOf('data-pic-panel="media"'));
+  assert.equal([...panel.matchAll(/class="pic-media-photo"/g)].length, 2);
+  assert.match(panel, new RegExp(`class="pic-media-photo" href="${BLOB.replace(/[.]/g, "\\.")}" target="_blank" rel="noopener noreferrer"`));
+  assert.match(panel, /data-pic-vframe data-embed="https:\/\/iframe\.mediadelivery\.net\/embed\/12345\/abcdef-1"/);
+  assert.doesNotMatch(panel, /youtube/);
+  assert.doesNotMatch(panel, /No media yet/);
+  const e = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ gallery: [], videos: [] }))] }), "http://www.santetest.com/dashboard/products/sample-canister/?tab=media"), "sample-canister")).text();
+  assert.match(e, /No media yet\./);
 });
 
 test("the official order button: enabled opens the official site safely in a new tab", async () => {
@@ -225,11 +258,10 @@ test("Distributor's Corner is hidden from a member (the answer has none): no tab
   assert.doesNotMatch(b2, /pic-tab-distributor|pic-tile/);
 });
 
-test("Distributor's Corner for a distributor: a tab and the Overview preview with a tile for each module the answer lists", async () => {
+test("Distributor's Corner for a distributor: the Overview preview with a tile for each module the answer lists (no tab of its own)", async () => {
   const f = fake({ ...base(), [P]: [ok(PRODUCT({ distributor: { tiles: ["qa", "claims"] } }))] });
-  const body = await (await picDetailPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/?tab=distributor"), "sample-canister")).text();
-  assert.ok(tabIds(body).includes("distributor"));
-  assert.equal(panelHidden(body, "distributor"), false);
+  const body = await (await picDetailPage(dashOf(f), "sample-canister")).text();
+  assert.ok(!tabIds(body).includes("distributor"));
   assert.match(body, /href="\/dashboard\/products\/sample-canister\/distributor\/qa\/"[^>]*>[^]*?Customer Q&amp;A/);
   assert.match(body, /href="\/dashboard\/products\/sample-canister\/distributor\/claims\/"/);
   assert.doesNotMatch(body, /distributor\/guide\/|distributor\/marketing\//);
@@ -597,7 +629,8 @@ test("FE-4: with a video, it sits in the About card's right column in place of t
   assert.doesNotMatch(about, /pic-video-title/); // no visible caption under the featured video
   assert.doesNotMatch(about, /pic-about-img/);
   assert.doesNotMatch(main, /pic-edu|Product Education|More videos/);
-  assert.equal([...main.matchAll(/data-pic-vframe/g)].length, 1);
+  const ov = main.slice(0, main.indexOf('data-pic-panel="media"'));
+  assert.equal([...ov.matchAll(/data-pic-vframe/g)].length, 1); // the Overview; the Media Library tab lists it again
 });
 
 test("FE-4: without a video, the supporting image shows as before and no video markup is drawn", async () => {
@@ -677,12 +710,12 @@ test("grouped detail: two native radio groups above the order button, one bullet
 
 test("vertical menu: the Partnership layout (menu card left, no card or header around the right-column content), same tabs and labels, active item marked, phone rule present", async () => {
   const f = fake({ ...base(), [P]: [ok(PRODUCT())] });
-  const body = await (await picDetailPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/?tab=benefits"), "sample-canister")).text();
+  const body = await (await picDetailPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/?tab=media"), "sample-canister")).text();
   assert.match(body, /<div class="pic-vm">\s*<nav class="pic-vmenu" role="tablist" aria-orientation="vertical"/);
   assert.doesNotMatch(body, /pic-tabbar|class="pic-tabs"|class="pic-tab"/);
-  assert.match(body, /class="pic-vtab active" role="tab" id="pic-tab-benefits"/);
+  assert.match(body, /class="pic-vtab active" role="tab" id="pic-tab-media"/);
   assert.match(body, /class="pic-vtab" role="tab" id="pic-tab-overview"/);
-  assert.match(body, /<section class="pic-panel" role="tabpanel" id="pic-panel-benefits" aria-labelledby="pic-tab-benefits" data-pic-panel="benefits"><div class="pic-vcontent">/);
+  assert.match(body, /<section class="pic-panel" role="tabpanel" id="pic-panel-media" aria-labelledby="pic-tab-media" data-pic-panel="media"><div class="pic-vcontent">/);
   assert.doesNotMatch(body, /pic-vcard|pic-vhead|pic-vtitle/);
   assert.equal(tabIds(body)[0], "overview");
   const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");

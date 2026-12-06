@@ -45,6 +45,7 @@
   page.querySelectorAll("[data-pic-panel]").forEach(function (p) { panels[p.getAttribute("data-pic-panel")] = p; });
   function ids() { return tabs.map(function (t) { return t.getAttribute("data-pic-tab"); }); }
   function show(id) {
+    if (id === "nutrition") id = "ingredients";
     if (ids().indexOf(id) < 0) id = "overview";
     tabs.forEach(function (t) {
       var on = t.getAttribute("data-pic-tab") === id;
@@ -115,6 +116,8 @@
     if (f) { f.remove(); frame.classList.remove("is-playing"); }
   }
   function drop(frame) {
+    var media = frame.closest(".pic-media-item");
+    if (media) { media.remove(); return; }
     var stage = frame.closest("[data-pic-svideo]");
     if (stage) {
       var idx = stage.getAttribute("data-pic-svideo");

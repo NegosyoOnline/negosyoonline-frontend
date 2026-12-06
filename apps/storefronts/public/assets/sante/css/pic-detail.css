@@ -136,6 +136,13 @@ html[data-theme="dark"] .pic-vtab.active { color: #E6EDE9; }
   .pic-vtab { height: auto; }
 }
 @media (max-width: 339px) { .pic-vmenu { grid-template-columns: minmax(0, 1fr); } }
+.pic-media-grid { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.pic-media-item { min-width: 0; }
+.pic-media-photo { display: block; border: 1px solid var(--pic-vline); border-radius: 12px; overflow: hidden; background: var(--pic-ice); }
+.pic-media-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.pic-media-video .pic-video-frame { border-radius: 12px; overflow: hidden; }
+.pic-media-cap { margin: 6px 0 0; font-size: 13px; color: var(--pic-vmut); overflow-wrap: anywhere; }
+@media (max-width: 899px) { .pic-media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pic-panel { min-width: 0; }
 .pic-panel[hidden] { display: none; }
 

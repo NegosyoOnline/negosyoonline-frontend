@@ -5,7 +5,7 @@
    No price, basket, stock or internal order control: the one order action is the official-website button (disabled when the backend
    gives no allowed address). Owner text goes through the html helper (escaped); a long text is blocks, never HTML. */
 import { html, type Markup } from "../../lib/html.ts";
-import type { Certification, Detail, Download, Ingredient, NutritionRow, ResearchCard, Step, Topic, TextBlock, Video } from "../../lib/pic-detail-api.ts";
+import type { Detail, Download, Ingredient, NutritionRow, ResearchCard, Step, Topic, TextBlock, Video } from "../../lib/pic-detail-api.ts";
 import { picIcon } from "./pic-detail-icons.ts";
 import { localMediaOrigin } from "../../lib/local-media.ts";
 import { safeImage } from "./format.ts";
@@ -76,12 +76,11 @@ function citeLinks(l: ResearchCard["links"]): { label: string; href: string }[] 
   return out;
 }
 
-export type TabId = "overview" | "benefits" | "ingredients" | "usage" | "quality" | "research" | "faqs" | "distributor";
+export type TabId = "overview" | "ingredients" | "usage" | "research" | "media" | "faqs";
 const TAB_LABELS: Record<TabId, string> = {
-  overview: "Overview", benefits: "Health & Wellness Benefits", ingredients: "Ingredients & Nutrition", usage: "How to Use",
-  quality: "Product Quality", research: "Science & Research", faqs: "FAQs", distributor: "Distributor's Corner",
+  overview: "Overview", ingredients: "Nutrition Facts", usage: "How to Use", research: "Science & Research", media: "Media Library", faqs: "FAQs",
 };
-const TAB_ORDER: TabId[] = ["overview", "benefits", "ingredients", "usage", "quality", "research", "faqs", "distributor"];
+const TAB_ORDER: TabId[] = ["overview", "ingredients", "usage", "research", "media", "faqs"];
 
 /** The steps that have something to draw: text, or a video with a valid Bunny address (a step whose only content is another host's video is dropped). */
 function usageSteps(steps: Step[]): Step[] {
@@ -92,20 +91,19 @@ function usageSteps(steps: Step[]): Step[] {
 export function visibleTabs(p: Detail): TabId[] {
   const has: Record<TabId, boolean> = {
     overview: true,
-    benefits: !!p.health && p.health.topics.length > 0,
     ingredients: !!p.ingredients && (p.ingredients.cards.length > 0 || !!p.ingredients.full_list || !!p.ingredients.nutrition || p.ingredients.dietary.length > 0),
     usage: !!p.usage && (usageSteps(p.usage.steps).length > 0 || !!p.usage.recommended || !!p.usage.storage || p.usage.precautions.length > 0),
-    quality: !!p.quality && (p.quality.blocks.length > 0 || p.quality.certifications.length > 0),
     research: !!p.research && (p.research.publications.length > 0 || !!p.research.summary || p.research.count > 0),
+    media: true,
     faqs: p.faqs.length > 0,
-    distributor: !!p.distributor && p.distributor.tiles.length > 0,
   };
   return TAB_ORDER.filter((t) => has[t]);
 }
 /** The tab of ?tab=: only a visible one, else Overview (a hidden or unknown tab never leaves an empty page). */
 export function tabOf(p: Detail, value: string | null): TabId {
   const tabs = visibleTabs(p);
-  return tabs.find((t) => t === value) ?? "overview";
+  const v = value === "nutrition" ? "ingredients" : value; // ?tab=nutrition is an alias of the Nutrition Facts tab
+  return tabs.find((t) => t === v) ?? "overview";
 }
 
 /* ---- shared small parts ----------------------------------------------------------------------------------------- */
@@ -332,13 +330,12 @@ function aboutCard(p: Detail): Markup {
 </section>`;
 }
 
-function healthSection(p: Detail, all: boolean): Markup {
+function healthSection(p: Detail): Markup {
   if (!p.health || p.health.topics.length === 0) return html``;
-  const topics = all ? p.health.topics : p.health.topics.slice(0, 6);
-  return html`<section class="pic-health" aria-labelledby="pic-health-h${all ? "-all" : ""}">
-  <div class="pic-health-hd"><span class="pic-health-ic">${picIcon("leaf", 34)}</span><div><h2 id="pic-health-h${all ? "-all" : ""}">Health &amp; Wellness Benefits</h2><p>${p.health.intro || HEALTH_INTRO}</p></div></div>
+  const topics = p.health.topics.slice(0, 6);
+  return html`<section class="pic-health" aria-labelledby="pic-health-h">
+  <div class="pic-health-hd"><span class="pic-health-ic">${picIcon("leaf", 34)}</span><div><h2 id="pic-health-h">Health &amp; Wellness Benefits</h2><p>${p.health.intro || HEALTH_INTRO}</p></div></div>
   <div class="pic-topics">${topics.map((t) => topicCard(p.slug, t))}</div>
-  ${!all && p.health.topics.length > 6 ? html`<p class="pic-viewall"><a class="pic-btn" href="?tab=benefits" data-pic-tab="benefits">View All Health Topics${picIcon("arrow", 16)}</a></p>` : ""}
 </section>`;
 }
 
@@ -387,7 +384,7 @@ function overview(p: Detail): Markup {
   const rs = researchHighlights(p);
   const dc = cornerPanel(p);
   const both = rs.value !== "" && dc.value !== "";
-  return html`${aboutCard(p)}${healthSection(p, false)}
+  return html`${aboutCard(p)}${healthSection(p)}
   ${rs.value || dc.value ? html`<div class="pic-duo${both ? " is-both" : ""}">${rs}${dc}</div>` : ""}
   ${moreVideos(p)}${related(p)}${storeArticles(p)}`;
 }
@@ -419,19 +416,6 @@ function usagePanel(p: Detail): Markup {
   ${u.recommended ? html`<section class="pic-card"><h2>Recommended Use</h2><p>${u.recommended}</p></section>` : ""}
   ${u.storage ? html`<section class="pic-card"><h2>Storage</h2><p>${u.storage}</p></section>` : ""}
   ${u.precautions.length ? html`<section class="pic-card"><h2>Precautions</h2><ul>${u.precautions.map((x) => html`<li>${x}</li>`)}</ul></section>` : ""}`;
-}
-
-function certCard(c: Certification): Markup {
-  const verify = safeLink(c.verify_url);
-  return html`<article class="pic-cert">${imgTag(c.logo, "pic-cert-logo")}<div><h3>${c.name}</h3><p class="pic-role">${c.scope === "facility" ? "Company or facility certification" : "Product certification"}</p>
-  <dl>${c.issuer ? html`<div><dt>Issued by</dt><dd>${c.issuer}</dd></div>` : ""}${c.number ? html`<div><dt>Certificate number</dt><dd>${c.number}</dd></div>` : ""}${c.issued ? html`<div><dt>Issued</dt><dd>${c.issued}</dd></div>` : ""}${c.expires ? html`<div><dt>Expires</dt><dd>${c.expires}</dd></div>` : ""}</dl>
-  ${verify ? html`<a class="pic-more" href="${verify}" target="_blank" rel="noopener noreferrer">Verify certificate${picIcon("external", 16)}<span class="pic-sr"> (opens in a new tab)</span></a>` : ""}</div></article>`;
-}
-function qualityPanel(p: Detail): Markup {
-  const q = p.quality;
-  if (!q) return html``;
-  return html`${q.blocks.length ? html`<section class="pic-card"><h2>Product Quality</h2>${blocksMarkup(q.blocks)}</section>` : ""}
-  ${q.certifications.length ? html`<section aria-labelledby="pic-cert-h"><h2 id="pic-cert-h" class="pic-h2">Certifications</h2><div class="pic-cert-grid">${q.certifications.map(certCard)}</div></section>` : ""}`;
 }
 
 /** A stored token ("narrative_review") as plain words ("Narrative review"); the API sends the token, not a label. */
@@ -482,6 +466,28 @@ function researchPanel(p: Detail): Markup {
   ${r.count > r.publications.length ? html`<p class="pic-viewall"><a class="pic-btn" href="${researchHref(p.slug)}">View all ${r.count} references${picIcon("arrow", 16)}</a></p>` : ""}`;
 }
 
+/** Media Library: the product's own photos and Bunny videos already in the answer (gallery and videos). Photos open full size in a new tab; a video plays in place on click. */
+function mediaPanel(p: Detail): Markup {
+  const seen = new Set<string>();
+  const items: Markup[] = [];
+  const video = (url: string, title: string): void => {
+    const embed = embedUrl(url);
+    if (!embed || seen.has(embed)) return;
+    seen.add(embed);
+    items.push(html`<li class="pic-media-item pic-media-video">${playFrame({ title, url: embed, poster: null })}<p class="pic-media-cap">${title}</p></li>`);
+  };
+  for (const g of p.gallery) {
+    if (g.kind === "video") { video(g.url, g.alt || p.name); continue; }
+    const url = safeImage(g.url);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    items.push(html`<li class="pic-media-item"><a class="pic-media-photo" href="${url}" target="_blank" rel="noopener noreferrer"><img src="${url}" alt="${g.alt || p.name}" loading="lazy" decoding="async"><span class="pic-sr"> (opens the photo in a new tab)</span></a></li>`);
+  }
+  for (const v of p.videos) video(v.url, v.title || p.name);
+  return html`<section class="pic-card" aria-labelledby="pic-media-h"><h2 id="pic-media-h">Media Library</h2>
+  ${items.length ? html`<ul class="pic-media-grid">${items}</ul>` : html`<p>No media yet.</p>`}</section>`;
+}
+
 function faqPanel(p: Detail): Markup {
   return html`<section class="pic-card" aria-labelledby="pic-faq-h"><h2 id="pic-faq-h">Frequently Asked Questions</h2>
   <div class="pic-faq">${p.faqs.map((f) => html`<details><summary>${f.q}</summary><div class="pic-faq-a">${blocksMarkup(f.a)}${f.category ? html`<p class="pic-res-meta">${f.category}</p>` : ""}</div></details>`)}</div></section>`;
@@ -493,8 +499,7 @@ function faqPanel(p: Detail): Markup {
 export function detailContent(p: Detail, active: TabId): Markup {
   const tabs = visibleTabs(p);
   const panels: Record<TabId, Markup> = {
-    overview: overview(p), benefits: healthSection(p, true), ingredients: ingredientsPanel(p), usage: usagePanel(p), quality: qualityPanel(p),
-    research: researchPanel(p), faqs: faqPanel(p), distributor: cornerPanel(p),
+    overview: overview(p), ingredients: ingredientsPanel(p), usage: usagePanel(p), research: researchPanel(p), media: mediaPanel(p), faqs: faqPanel(p),
   };
   return html`<div class="pd md-plain pic pic-page" data-md-page="pic-detail" data-pic-slug="${p.slug}">
   ${hero(p, active)}

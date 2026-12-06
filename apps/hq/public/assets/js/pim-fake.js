@@ -21,7 +21,7 @@
   function libRows(prefix, rows) {
     return rows.map(function (r, i) { return Object.assign({ id: prefix + "_" + (i + 1), status: i === 0 ? "published" : "draft", sort_order: i + 1, meta: meta(), is_sample: true }, r); });
   }
-  var INHERITABLE = ["tagline", "short_description", "videos", "overview", "highlights", "supporting_image", "featured_video", "quick_facts", "health_intro", "benefits",
+  var INHERITABLE = ["tagline", "short_description", "videos", "overview", "highlights", "advantages", "supporting_image", "featured_video", "quick_facts", "health_intro", "benefits",
     "ingredient_ids", "full_list", "nutrition_serving", "nutrition_servings", "nutrition_rows", "dietary", "usage_steps", "usage_recommended", "usage_storage",
     "precautions", "quality", "certification_ids", "research_summary", "faq_ids", "distributor_item_ids", "marketing_resource_ids", "customer_questions",
     "talking_points", "related_ids"];
@@ -126,7 +126,7 @@
   function empty() {
     var out = {};
     INHERITABLE.forEach(function (k) {
-      out[k] = /_ids$|^videos$|highlights|quick_facts|benefits|nutrition_rows|dietary|usage_steps|precautions|customer_questions|talking_points|overview|quality/.test(k) ? [] : "";
+      out[k] = /_ids$|^videos$|highlights|advantages|quick_facts|benefits|nutrition_rows|dietary|usage_steps|precautions|customer_questions|talking_points|overview|quality/.test(k) ? [] : "";
     });
     out.supporting_image = null;
     return out;
@@ -183,6 +183,7 @@
       category: { slug: slugOf(cat), name: cat.name || "" },
       gallery: (v.gallery && v.gallery.length ? v.gallery : (v.primary_image ? [v.primary_image] : [])).map(function (g) { return { id: g.id, key: g.key, url: null, alt: g.name || "DEV SAMPLE photo", kind: "image" }; }).concat(v.id === "var_1" ? [mediaImg(0, "DEV SAMPLE canister photo"), mediaImg(1, "DEV SAMPLE box photo")] : []),
       highlights: on(val("highlights")).map(function (h) { return h.text; }).slice(0, 5),
+      advantages: on(val("advantages")).map(function (h) { return h.text; }).slice(0, 12),
       quick_facts: on(val("quick_facts")).map(function (q) { return { label: q.label, value: q.value, icon: q.icon || "info" }; }),
       order: { url: url, enabled: true, note: "Orders are processed through the official Santé website." },
       about: about && about.length ? { blocks: clone(about), image: null } : null,

@@ -93,6 +93,7 @@
       to: function (v) { v = v || {}; return { overview: arr(v.blocks), supporting_image: fromKey(v.image_key) }; },
       from: function (o) { var out = { blocks: arr(o.overview) }; out.image_key = toKey(o.supporting_image); return out; } },
     highlights: { keys: ["highlights"], to: function (v) { return { highlights: arr(v) }; }, from: function (o) { return arr(o.highlights).map(function (r) { return { text: r.text, icon: r.icon || "", enabled: r.enabled !== false }; }); } },
+    advantages: { keys: ["advantages"], to: function (v) { return { advantages: arr(v) }; }, from: function (o) { return arr(o.advantages).map(function (r) { return { text: r.text, enabled: r.enabled !== false }; }); } },
     quick_facts: { keys: ["quick_facts"], to: function (v) { return { quick_facts: arr(v) }; }, from: function (o) { return arr(o.quick_facts).map(function (r) { return { label: r.label, value: r.value, icon: r.icon || "", enabled: r.enabled !== false }; }); } },
     nutrition: { keys: ["nutrition_serving", "nutrition_servings", "nutrition_rows", "nutrition_image"],
       to: function (v) { v = v || {}; return { nutrition_serving: v.serving_size || "", nutrition_servings: v.servings || "", nutrition_rows: arr(v.rows), nutrition_image: fromKey(v.label_image_key) }; },

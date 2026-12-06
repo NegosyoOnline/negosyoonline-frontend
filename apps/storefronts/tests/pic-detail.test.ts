@@ -59,6 +59,7 @@ const PRODUCT = (over: Record<string, unknown> = {}) => ({
   breadcrumbs: [{ label: "Products", href_slug: "" }, { label: "Sample Line", href_slug: "sample-line" }, { label: "Sample Canister", href_slug: "sample-canister" }],
   gallery: [{ url: BLOB, alt: "Front", kind: "packaging" }, { url: BLOB2, alt: "Label", kind: "label" }],
   highlights: ["Sample highlight one", "Sample highlight two"],
+  advantages: ["Sample advantage one", "Sample advantage two"],
   quick_facts: [{ label: "Category", value: "Sample Line", icon: "calendar" }, { label: "Packaging", value: "200g Canister", icon: "layers" }],
   order: { url: "https://partner.mysante.com/p/storefront-sphn01005?country=PH", enabled: true, note: "Orders are processed through the official Santé website." },
   about: { blocks: [{ type: "p", text: "Sample about text." }], image: null },
@@ -83,7 +84,7 @@ test("the product page: breadcrumbs, hero, gallery, highlights, Product at a Gla
   assert.match(main, /data-pic-gallery/);
   assert.equal([...main.matchAll(/class="pic-thumb"/g)].length, 2);
   assert.match(main, /aria-label="Show photo 1 of 2" aria-pressed="true"/);
-  assert.equal([...main.matchAll(/class="pic-tick"/g)].length, 4); // the hero list and the Overview "Why it stands out" block, both from the same highlights
+  assert.equal([...main.matchAll(/class="pic-tick"/g)].length, 4); // the hero list (highlights) and the Overview "Why it stands out" block (advantages)
   assert.match(main, /Product at a Glance/);
   assert.match(main, /<span>Packaging:<\/span><\/dt><dd>200g Canister<\/dd>/);
   assert.match(main, /About the Product/);
@@ -180,7 +181,7 @@ test("Health & Wellness: Overview lists ALL topics; Learn More opens the popup (
   assert.doesNotMatch(none, /pic-topic-dialog/);
 });
 
-test("Overview rework: no Distributor's Corner tiles even for a distributor; \"Why it stands out\" lists the product's highlights; a 16:9 picture that is not the hero's first photo; each hidden when empty", async () => {
+test("Overview rework: no Distributor's Corner tiles even for a distributor; \"Why it stands out\" lists the product's advantages (not its highlights); a 16:9 picture that is not the hero's first photo; each hidden when empty", async () => {
   const mk = async (over: Record<string, unknown>) => {
     const b = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ distributor: { tiles: ["qa", "claims"] }, ...over }))] })), "sample-canister")).text();
     return b.slice(b.indexOf('data-pic-panel="overview"'), b.indexOf('data-pic-panel="ingredients"') > 0 ? b.indexOf('data-pic-panel="ingredients"') : b.indexOf('data-pic-panel="media"'));
@@ -195,8 +196,12 @@ test("Overview rework: no Distributor's Corner tiles even for a distributor; \"W
   assert.match(lifestyle, /class="pic-ovimg"><img src="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/c\.png"/);
   const one = await mk({ gallery: [{ url: BLOB, alt: "A", kind: "packaging" }], about: null });
   assert.doesNotMatch(one, /pic-ovimg/);
-  const none = await mk({ highlights: [] });
+  assert.match(ov, /Sample advantage one/);
+  assert.doesNotMatch(ov, /Sample highlight/); // highlights no longer drive the block (PRODUCT-ADVANTAGES-FIELD)
+  const none = await mk({ advantages: [] });
   assert.doesNotMatch(none, /Why it stands out|pic-adv/);
+  const absent = await mk({ advantages: undefined, highlights: ["Only a highlight"] });
+  assert.doesNotMatch(absent, /Why it stands out|pic-adv|Only a highlight/);
 });
 
 test("Media Library: the gallery photos (open in a new tab) and Bunny videos in a grid; a non-Bunny video is dropped; empty says so", async () => {

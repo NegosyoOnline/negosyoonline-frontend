@@ -46,6 +46,7 @@ export type Detail = {
   gallery: { url: string; alt: string; kind: string }[];
   videos: (Video & { featured: boolean })[];
   highlights: string[];
+  advantages: string[];
   quick_facts: { label: string; value: string; icon: string }[];
   order: Order;
   about: { blocks: TextBlock[]; image: Img | null } | null;
@@ -201,6 +202,7 @@ function detail(b: unknown): Detail | null {
     gallery: list(b.gallery).flatMap((g) => { const i = img(g); return i ? [{ ...i, kind: str(rec(g).kind) }] : []; }),
     videos: list(b.videos).flatMap((x) => { const vd = video(x); return vd ? [{ ...vd, featured: rec(x).featured === true }] : []; }),
     highlights: strings(b.highlights).slice(0, 5),
+    advantages: strings(b.advantages).slice(0, 12),
     quick_facts: list(b.quick_facts).flatMap((q) => (record(q) && str(q.label) && str(q.value) ? [{ label: str(q.label), value: str(q.value), icon: str(q.icon) }] : [])),
     order: order(b.order),
     about: about && (about.blocks.length || about.image) ? about : null,

@@ -370,11 +370,11 @@ const TILES: Record<string, { label: string; icon: string }> = {
 };
 export const tileLabel = (m: string): string => TILES[m]?.label ?? m;
 
-/** "Why it stands out": the product's own highlights from the answer (PIM family/variant "highlights"); nothing when it has none. Ruling PRODUCT-OVERVIEW-REWORK. */
+/** "Why it stands out": the owner-encoded advantages from the answer (PIM "advantages", inherited by variants); nothing when there are none. Rulings PRODUCT-OVERVIEW-REWORK, PRODUCT-ADVANTAGES-FIELD. */
 function advantages(p: Detail): Markup {
-  if (p.highlights.length === 0) return html``;
+  if (p.advantages.length === 0) return html``;
   return html`<section class="pic-card pic-adv" aria-labelledby="pic-adv-h"><h2 id="pic-adv-h">Why it stands out</h2>
-  <ul class="pic-adv-list">${p.highlights.map((h) => html`<li><span class="pic-tick">${picIcon("check", 14)}</span><span>${h}</span></li>`)}</ul></section>`;
+  <ul class="pic-adv-list">${p.advantages.map((h) => html`<li><span class="pic-tick">${picIcon("check", 14)}</span><span>${h}</span></li>`)}</ul></section>`;
 }
 
 /** The Overview picture beside the advantages: a lifestyle photo from the gallery first, else another gallery photo, else the About image when the About card shows a video

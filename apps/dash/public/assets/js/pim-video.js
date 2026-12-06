@@ -14,8 +14,15 @@
   function el(tag, cls, text) { return pim().kit.el ? pim().kit.el(tag, cls, text) : window.NOFin.el(tag, cls, text); }
   function call(method, path, body) { return window.NOHq.call(method, path, body); }
   function mediaPath() { return pim().api.ROUTES.media; }
+  /* As training.js: https, or plain http on this computer's own preview names (localhost, *.negosyotest.com); never a login in the address. The CSP still decides. */
+  function hostOk(url) {
+    var m = /^(https?):\/\/([^\s\/?#@]+)(?:[\/?#]|$)/i.exec(String(url || ""));
+    if (!m) return false;
+    var host = m[2].toLowerCase().replace(/:\d+$/, "");
+    return m[1].toLowerCase() === "https" || host === "localhost" || host === "127.0.0.1" || /\.negosyotest\.com$/.test(host);
+  }
   function uploadOk(u) {
-    return !!u && typeof u === "object" && typeof u.endpoint === "string" && /^https:\/\//i.test(u.endpoint) && u.video_id != null && String(u.video_id) !== ""
+    return !!u && typeof u === "object" && hostOk(u.endpoint) && u.video_id != null && String(u.video_id) !== ""
       && u.library_id != null && String(u.library_id) !== "" && typeof u.signature === "string" && u.signature !== "" && u.expires != null && String(u.expires) !== "";
   }
   function baseName(n) { return String(n || "").replace(/\.[^.\/\\]*$/, "").trim(); }

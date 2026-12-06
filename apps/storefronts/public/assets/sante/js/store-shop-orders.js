@@ -9,16 +9,23 @@
    D.el only. No per-order billing figure. */
 (function () {
   var D = window.NOOwner;
-  var STAGES = [["review", "Under review"], ["ship", "To ship"], ["shipped", "Shipped"]];
-  var STAGE_OF = { placed: "review", confirmed: "ship", shipped: "shipped", delivered: "shipped", cancelled: "cancelled" };
+  /* To ship is the main tab (an affiliate pays through Xendit, so an order arrives already paid): Awaiting payment holds the orders Xendit has not confirmed (and a transfer order under review). */
+  var STAGES = [["ship", "To ship"], ["shipped", "Shipped"], ["review", "Awaiting payment"], ["returned", "Returned"]];
+  var STAGE_OF = { placed: "review", confirmed: "ship", shipped: "shipped", delivered: "shipped", returned: "returned", cancelled: "cancelled" };
+  /* the shared courier list (the Package orders' Add shipment dialog uses the same one; backend apps/pack/constants.py COURIERS) */
+  var COURIERS = [["lbc", "LBC"], ["jnt", "J&T Express"], ["flash", "Flash Express"], ["ninjavan", "Ninja Van"], ["2go", "2GO"], ["grab", "Grab"], ["lalamove", "Lalamove"], ["other", "Other"]];
+  function courierLabel(code, other) { var c = COURIERS.filter(function (x) { return x[0] === code; })[0]; return code === "other" && other ? other : c ? c[1] : (code || ""); }
+  function viaXendit(o) { return o.payment_method === "xendit"; }
   var SHIP_MODE = { guest: "Address entered at checkout", home: "Member's saved address", different: "Another address" };
   var EVENT_LABEL = { placed: "Order placed", verified: "Payment confirmed", cancelled: "Order cancelled", shipped: "Marked shipped", delivered: "Marked delivered" };
   var STALE = "This order changed. Reload it and try again.";
-  var PAYMENT = "Bank or e-wallet transfer";
+  var PAYMENT = "Bank or e-wallet transfer", PAYMENT_XENDIT = "Xendit (GCash, Maya, card, bank)";
+  function payLabel(o) { return viaXendit(o) ? PAYMENT_XENDIT : PAYMENT; }
   var S, token = 0, urls = {}, closeDlg = null;
 
   function fresh() { return { site: null, tab: "products", filter: null, rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofErr: {}, busy: false }; }
   S = fresh();
+  var firstLoad = true;
 
   function byId(id) { return document.getElementById(id); }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
@@ -70,13 +77,13 @@
   function find(id) { return S.rows.filter(function (r) { return r.id === id; })[0] || null; }
   function chipOf(o) {
     var s = o.status;
-    return s === "placed" ? h("span", "chip chip-warn", "Under review") : s === "confirmed" ? h("span", "chip chip-info", "To ship") : s === "shipped" ? h("span", "chip chip-info", "Shipped")
+    return s === "placed" ? h("span", "chip chip-warn", viaXendit(o) ? "Awaiting payment" : "Under review") : s === "returned" ? h("span", "chip chip-danger", "Returned to sender") : s === "confirmed" ? h("span", "chip chip-info", "To ship") : s === "shipped" ? h("span", "chip chip-info", "Shipped")
       : s === "delivered" ? h("span", "chip chip-ok", "Delivered") : s === "cancelled" ? h("span", "chip chip-danger", "Cancelled") : null;
   }
-  function shipLine(o) { return (o.buyer_kind === "member" ? "Member" : "Guest") + " · " + (SHIP_MODE[o.ship_mode] || "Delivery address"); }
+  function shipLine(o) { return (o.buyer_kind === "member" && !viaXendit(o) ? "Member" : o.buyer_kind === "member" ? "Affiliate" : "Guest") + " · " + (SHIP_MODE[o.ship_mode] || "Delivery address"); }
 
   /* ---- load ---- */
-  function show() { token++; S = fresh(); revokeAll(); tabsInit(); load(); }
+  function show() { token++; S = fresh(); firstLoad = true; revokeAll(); tabsInit(); load(); }
   function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); }
   function revokeAll() { Object.keys(urls).forEach(function (k) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* ignore */ } }); urls = {}; }
   function load() {
@@ -96,6 +103,7 @@
       if (r.status === 404) { S.rows = []; S.listState = "empty"; render(); return; } /* not a Santé site, or the shop is off: nothing to review */
       if (!r.ok) { if (!quiet) { S.listState = "error"; S.listMsg = r.status === 403 ? msg(r, "") : ""; render(); } return; } /* 403 billing_only: the API's own sentence */
       S.rows = Array.isArray(r.data.orders) ? r.data.orders : [];
+      if (firstLoad) { firstLoad = false; if (S.rows.some(function (o) { return stageOf(o) === "ship"; })) S.filter = "ship"; } /* open on To ship */
       S.listState = S.rows.length ? "ok" : "empty"; render();
     });
   }
@@ -136,7 +144,7 @@
   }
 
   /* ---- actions: every one carries the order's state_version; an old one answers 409 and reloads ---- */
-  var DONE = { "confirm-receipt": "Payment confirmed", cancel: "Order cancelled", ship: "Order marked as shipped", deliver: "Order marked as delivered" };
+  var DONE = { "confirm-receipt": "Payment confirmed", cancel: "Order cancelled", ship: "Shipment added", "shipment/correct": "Shipment updated", deliver: "Order marked as delivered", "return": "Order returned to sender" };
   function decide(id, kind, body, hooks) {
     var o = find(id); if (!o || S.busy) return Promise.resolve(null);
     S.busy = true; hooks = hooks || {};
@@ -161,7 +169,7 @@
   }
 
   /* ---- render ---- */
-  function counts() { var c = { review: 0, ship: 0, shipped: 0, all: S.rows.length }; S.rows.forEach(function (o) { if (c[stageOf(o)] !== undefined) c[stageOf(o)]++; }); return c; }
+  function counts() { var c = { review: 0, ship: 0, shipped: 0, returned: 0, all: S.rows.length }; S.rows.forEach(function (o) { if (c[stageOf(o)] !== undefined) c[stageOf(o)]++; }); return c; }
   function shown() { return S.rows.filter(function (o) { return !S.filter || stageOf(o) === S.filter; }); }
   function fact(dl, k, v) { add(dl, h("dt", "", k), h("dd", "", v)); }
   function facts(rows) { var dl = h("dl", "po-facts"); rows.forEach(function (r) { if (r[1] !== "" && r[1] != null) fact(dl, r[0], r[1]); }); return dl; }
@@ -220,8 +228,8 @@
       ["Address", addressText(a)], ["Landmark", typeof a.landmark === "string" ? a.landmark : ""]]));
   }
   function fulfilmentCard(d) {
-    if (!d.shipped_on && !d.delivered_on && !d.cancel_note) return null;
-    var rows = d.cancel_note ? [["Cancel note", d.cancel_note]] : [["Courier", d.courier], ["Tracking number", d.tracking_no], ["Shipped on", day(d.shipped_on)], ["Delivered on", day(d.delivered_on)]];
+    if (!d.shipped_on && !d.delivered_on && !d.cancel_note && !d.returned_at) return null;
+    var rows = d.cancel_note ? [["Cancel note", d.cancel_note]] : [["Courier", courierLabel(d.courier, d.courier_other_name)], ["Tracking number", d.tracking_no], ["Shipped on", day(d.shipped_on)], ["Delivered on", day(d.delivered_on)], ["Returned to sender", d.returned_at ? when(d.returned_at) : ""]];
     return add(card(d.cancel_note ? "Cancellation" : "Shipment"), facts(rows));
   }
   function paymentCard(d) {
@@ -242,10 +250,14 @@
   function actions(o) {
     var s = o.status, box = [];
     if (s === "placed") {
-      box.push(btn("Confirm payment received", "no-btn-primary", function () { decide(o.id, "confirm-receipt"); }));
+      if (!viaXendit(o)) box.push(btn("Confirm payment received", "no-btn-primary", function () { decide(o.id, "confirm-receipt"); }));
       box.push(btn("Cancel order…", "no-btn-ghost po-btn-danger", function (b) { formDialog(o.id, "cancel", b); }));
-    } else if (s === "confirmed") box.push(btn("Mark shipped…", "no-btn-primary", function (b) { formDialog(o.id, "ship", b); }));
-    else if (s === "shipped") box.push(btn("Mark delivered…", "no-btn-primary", function (b) { formDialog(o.id, "deliver", b); }));
+    } else if (s === "confirmed") box.push(btn("Add shipment…", "no-btn-primary", function (b) { shipDialog(o.id, "add", b); }));
+    else if (s === "shipped") {
+      box.push(btn("Mark delivered…", "no-btn-primary", function (b) { formDialog(o.id, "deliver", b); }));
+      box.push(btn("Edit shipment…", "no-btn-ghost", function (b) { shipDialog(o.id, "edit", b); }));
+      box.push(btn("Return to sender…", "no-btn-ghost po-btn-danger", function (b) { formDialog(o.id, "return", b); }));
+    }
     return box;
   }
   function toggler(o) {
@@ -256,7 +268,7 @@
     return b;
   }
   function ticket(o) {
-    var t = h("div", "mc-ticket"), stub = h("div", "mc-stub"), body = h("div", "mc-body"), meta = h("div", "mc-meta"), acts = h("div", "mc-actions"), pay = h("span", "", PAYMENT);
+    var t = h("div", "mc-ticket"), stub = h("div", "mc-stub"), body = h("div", "mc-body"), meta = h("div", "mc-meta"), acts = h("div", "mc-actions"), pay = h("span", "", payLabel(o));
     add(stub, h("div", "mc-order", o.order_number));
     add(pay, document.createTextNode(" · "), h("b", "", peso(o.total_centavos)));
     add(meta, pay, h("span", "", "Placed " + placed(o.created_at)));
@@ -270,13 +282,16 @@
     var w = h("div", "mc-rowwrap"), r = h("div", "mc-row"), first = h("span"), act = h("span", "c mc-act"), s = o.status;
     w.setAttribute("role", "row");
     add(first, h("span", "mc-order", o.order_number), h("span", "mc-date", when(o.created_at).replace(", ", " ")));
-    if (s === "placed") add(act, h("span", "mc-pointer", "↥ In the review queue"));
+    if (inQueue(o)) add(act, h("span", "mc-pointer", "↥ In the review queue"));
+    else if (s === "placed") add(act, h("span", "mc-pointer", "Waiting for Xendit"), toggler(o));
     else { actions(o).forEach(function (b) { act.appendChild(b); }); act.appendChild(toggler(o)); }
-    add(r, first, h("span", "", o.receiver_name), h("span", "mc-pay", PAYMENT), h("span", "r num", peso(o.total_centavos)), add(h("span", "c"), chipOf(o)), act);
+    add(r, first, h("span", "", o.receiver_name), h("span", "mc-pay", payLabel(o)), h("span", "r num", peso(o.total_centavos)), add(h("span", "c"), chipOf(o)), act);
     add(w, r);
     if (S.open[o.id] && s !== "placed") add(w, add(h("div", "mc-detail"), detailGrid(o)));
     return w;
   }
+  /* the review queue holds a transfer order that needs the owner's check; a Xendit order waits for Xendit, not for the owner */
+  function inQueue(o) { return o.status === "placed" && !viaXendit(o); }
   function listView(root) {
     var c = counts(), rows = shown(), sub = byId("so-sub");
     sub.hidden = false;
@@ -296,7 +311,7 @@
     }
     if (S.listState === "loading") { root.appendChild(skel(3, 4)); return; }
     if (S.listState === "error") { root.appendChild(errBox("We could not load your orders", S.listMsg || "Check your connection, then try again.", load)); return; }
-    var queue = S.listState === "ok" ? S.rows.filter(function (o) { return o.status === "placed"; }) : [];
+    var queue = S.listState === "ok" ? S.rows.filter(inQueue) : [];
     if (queue.length) {
       root.appendChild(add(h("div", "mc-queue-head"), h("span", "mc-queue-title", "To review"), h("span", "mc-queue-sub", "confirm the payment or cancel the order")));
       queue.forEach(function (o) { root.appendChild(ticket(o)); });
@@ -324,9 +339,7 @@
   var FORMS = {
     cancel: { title: "Cancel order", go: "Confirm cancel", danger: true, text: "The buyer is emailed that the order was cancelled, with your note. A cancelled order cannot be reopened.",
       fields: [{ key: "note", label: "Note to the buyer (required)", type: "textarea", max: 500, required: "Write a note of 1 to 500 characters." }] },
-    ship: { title: "Mark order shipped", go: "Mark shipped", text: "The buyer is emailed that the order is on its way.",
-      fields: [{ key: "courier", label: "Courier (required)", type: "text", max: 60, required: "Enter the courier." }, { key: "tracking_no", label: "Tracking number (optional)", type: "text", max: 64 },
-        { key: "shipped_on", label: "Shipped on", type: "date" }] },
+    "return": { title: "Return to sender", go: "Confirm return", danger: true, text: "This is final. The order moves to Returned and cannot be marked delivered afterwards.", fields: [] },
     deliver: { title: "Mark order delivered", go: "Mark delivered", text: "The buyer is emailed that the order was delivered.",
       fields: [{ key: "delivered_on", label: "Delivered on", type: "date" }] }
   };
@@ -392,5 +405,73 @@
     var f0 = dlg.querySelector("input, textarea"); if (f0 && f0.focus) f0.focus();
   }
 
-  window.NOShopOrders = { show: show, hide: hide };
+  /* ---- Add shipment / Edit shipment: the Package orders' dialog (store-pack-orders.js shipDialog), for a Product order. The courier is a code of the shared list in the house
+     dropdown (never the native select), "Other" asks for the name, the tracking number is required, the shipped date is the house date picker. Add posts ship/, Edit posts
+     shipment/correct/ (the backend's names: courier, courier_other_name, tracking_no, shipped_on). ---- */
+  function isoDay(v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : ""; }
+  function shipDialog(id, mode, opener) {
+    var o = find(id), d = S.details[id]; if (!o) return;
+    if (closeDlg) closeDlg(false);
+    var known = d && COURIERS.some(function (c) { return c[0] === d.courier; });
+    var st = { courier: mode === "edit" && d ? (known ? d.courier : d.courier ? "other" : "") : "", other: mode === "edit" && d && d.courier && !known ? d.courier : "", tracking: mode === "edit" && d ? d.tracking_no || "" : "", date: mode === "edit" && d && isoDay(d.shipped_on) ? isoDay(d.shipped_on) : manilaToday(), errs: {}, go: null };
+    var slot = byId("so-dlg-slot"), overlay = h("div", "po-overlay"), dlg = h("div", "po-dialog");
+    dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-labelledby", "so-dh");
+    function close(returnFocus) {
+      if (closeDlg !== close) return;
+      closeDlg = null; document.removeEventListener("keydown", onKey); clear(slot); document.body.style.overflow = "";
+      if (returnFocus && opener && opener.focus) opener.focus();
+    }
+    function onKey(e) { if (e.key === "Escape") { e.preventDefault(); close(true); } }
+    function field(label, node, id2, err) {
+      var w = h("div", "so-field"), l = h("label", "", label); l.setAttribute("for", id2); node.setAttribute("id", id2);
+      add(w, l, node);
+      if (err) { var e = h("p", "po-error", err); e.setAttribute("id", id2 + "-err"); e.setAttribute("role", "alert"); node.setAttribute("aria-invalid", "true"); node.setAttribute("aria-describedby", id2 + "-err"); w.appendChild(e); }
+      return w;
+    }
+    function validate() {
+      var e = {}, today = manilaToday();
+      if (!st.courier) e.courier = "Choose the courier.";
+      if (st.courier === "other" && !st.other.trim()) e.other = "Enter the courier name.";
+      if (!st.tracking.trim()) e.tracking = "Enter the tracking number.";
+      if (!st.date || (today && st.date > today)) e.date = "Enter a shipped date that is not in the future.";
+      return e;
+    }
+    function paint() {
+      clear(dlg);
+      var title = h("h2", "", (mode === "edit" ? "Edit shipment for order " : "Add shipment for order ") + o.order_number); title.setAttribute("id", "so-dh"); dlg.appendChild(title);
+      var wrap = h("div"), sel = D.el("select", {});
+      add(sel, D.el("option", { value: "" }, "Choose the courier"));
+      COURIERS.forEach(function (c) { var op = D.el("option", { value: c[0] }, c[1]); if (st.courier === c[0]) op.setAttribute("selected", "selected"); sel.appendChild(op); });
+      sel.value = st.courier; sel.addEventListener("change", function () { st.courier = sel.value; st.errs = {}; paint(); });
+      add(wrap, field("Courier", sel, "so-courier", st.errs.courier)); dlg.appendChild(wrap);
+      D.combo(sel, "Courier", { blankEmpty: true }); /* the house dropdown, never the native select */
+      if (st.courier === "other") { var oi = D.el("input", { type: "text", maxlength: "60", "class": "so-input" }); oi.value = st.other; oi.addEventListener("input", function () { st.other = oi.value; }); dlg.appendChild(field("Courier name", oi, "so-courier-other", st.errs.other)); }
+      var ti = D.el("input", { type: "text", maxlength: "64", autocomplete: "off", "class": "so-input" }); ti.value = st.tracking; ti.addEventListener("input", function () { st.tracking = ti.value; });
+      dlg.appendChild(field("Tracking number", ti, "so-tracking", st.errs.tracking));
+      var di = D.el("input", { type: "date", "data-pk-date": "", "aria-label": "Shipped date", tabindex: "-1", "class": "so-input" });
+      if (manilaToday()) di.setAttribute("max", manilaToday());
+      di.value = st.date; di.addEventListener("input", function () { st.date = di.value; }); di.addEventListener("change", function () { st.date = di.value; });
+      dlg.appendChild(field("Shipped date", di, "so-shipped", st.errs.date));
+      if (window.PKDate && window.PKDate.init) { try { window.PKDate.init(dlg); } catch (e) { /* the plain date input stays */ } }
+      dlg.appendChild(h("p", "po-sub", mode === "edit" ? "The buyer is not emailed about a correction." : "The buyer is emailed that order " + o.order_number + " has shipped, with the courier and tracking number."));
+      if (st.errs.form) { var ef = h("p", "po-error", st.errs.form); ef.setAttribute("role", "alert"); dlg.appendChild(ef); }
+      var go = btn(mode === "edit" ? "Save changes" : "Confirm shipment", "no-btn-primary", function () {
+        st.errs = validate();
+        if (Object.keys(st.errs).length) { paint(); var bad = dlg.querySelector("[aria-invalid]"); if (bad && bad.focus) bad.focus(); return; }
+        var body = { courier: st.courier, tracking_no: st.tracking.trim(), shipped_on: st.date };
+        if (st.courier === "other") body.courier_other_name = st.other.trim();
+        go.setAttribute("aria-busy", "true"); go.disabled = true;
+        Promise.resolve(decide(id, mode === "edit" ? "shipment/correct" : "ship", body, { onError: function (text, r) {
+          var f = (r && r.data && r.data.fields) || {};
+          st.errs = { courier: f.courier, other: f.courier_other_name, tracking: f.tracking_no, date: f.shipped_on, form: text }; paint();
+        } })).then(function () { go.removeAttribute("aria-busy"); go.disabled = false; });
+      });
+      add(dlg, add(h("div", "po-actions"), btn("Back", "no-btn-ghost", function () { close(true); }), go));
+    }
+    closeDlg = close; paint();
+    add(slot, add(overlay, dlg)); document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
+    var f0 = dlg.querySelector("input, button"); if (f0 && f0.focus) f0.focus();
+  }
+
+  window.NOShopOrders = { show: show, hide: hide, courierLabel: courierLabel };
 })();

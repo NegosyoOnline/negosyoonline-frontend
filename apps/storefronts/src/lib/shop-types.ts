@@ -50,8 +50,10 @@ export type ShopOrderRow = {
   order_number: string;
   /** The tracker step: placed, confirmed, shipped, delivered or cancelled. */
   status: string;
-  /** The payment: awaiting_payment (waiting for Xendit), verified (paid), expired or cancelled; the server's own words. */
+  /** The raw payment status (the server's own words). Read `payment_state` instead. */
   payment_status: string;
+  /** The four values the page reads: awaiting_payment, verified, expired or cancelled. */
+  payment_state: string;
   subtotal_centavos: number;
   shipping_charged_centavos: number;
   total_centavos: number;
@@ -70,6 +72,8 @@ export type ShopOrderDetail = ShopOrderRow & {
   cancel_note: string;
   /** The open Xendit invoice while the order awaits payment, "" otherwise. */
   invoice_url: string;
+  /** True once the order is marked returned to sender (final). */
+  returned: boolean;
   /** True when the server lets the buyer open a new invoice for an expired payment. */
   can_pay_again: boolean;
   lines: ShopOrderLine[];
@@ -123,7 +127,7 @@ function parseRow(o: unknown): ShopOrderRow | null {
   if (!rec(o) || typeof o.id !== "string" || typeof o.order_number !== "string") return null;
   const sub = int(o.subtotal_centavos), ship = int(o.shipping_charged_centavos), total = int(o.total_centavos);
   if (sub === null || ship === null || total === null) return null;
-  return { id: o.id, order_number: o.order_number, status: str(o.status), payment_status: str(o.payment_status), subtotal_centavos: sub, shipping_charged_centavos: ship, total_centavos: total, created_at: str(o.created_at) };
+  return { id: o.id, order_number: o.order_number, status: str(o.status), payment_status: str(o.payment_status), payment_state: str(o.payment_state, "awaiting_payment"), subtotal_centavos: sub, shipping_charged_centavos: ship, total_centavos: total, created_at: str(o.created_at) };
 }
 
 export function parseOrders(body: unknown): ShopOrderRow[] | null {
@@ -156,6 +160,25 @@ export function parseOrder(body: unknown): ShopOrderDetail | null {
   }
   return {
     ...row, receiver_name: str(body.receiver_name), receiver_mobile: str(body.receiver_mobile), delivery_address: addressLine(body.delivery_address),
-    courier: str(body.courier), tracking_no: str(body.tracking_no), shipped_on: str(body.shipped_on), delivered_on: str(body.delivered_on), cancel_note: str(body.cancel_note), invoice_url: xenditPayUrl(body.invoice_url), can_pay_again: body.can_pay_again === true, lines,
+    courier: str(body.courier), tracking_no: str(body.tracking_no), shipped_on: str(body.shipped_on), delivered_on: str(body.delivered_on), cancel_note: str(body.cancel_note), invoice_url: xenditPayUrl(body.invoice_url), can_pay_again: body.can_pay_again === true, returned: body.returned === true, lines,
   };
+}
+
+/** A saved recipient (TWCinc's recipient book): the affiliate's own, this site only. POST recipients/ -> {recipients}; recipients/add/ {name, mobile, address} -> the row; recipients/<id>/archive/ -> {archived}. */
+export type ShopRecipient = { id: string; name: string; mobile: string; address: { line: string; barangay: string; city: string; province: string; zip: string; landmark: string } };
+
+export function parseRecipient(r: unknown): ShopRecipient | null {
+  if (!rec(r) || typeof r.id !== "string" || typeof r.name !== "string" || !rec(r.address)) return null;
+  const a = r.address;
+  return { id: r.id, name: r.name, mobile: str(r.mobile), address: { line: str(a.line), barangay: str(a.barangay), city: str(a.city), province: str(a.province), zip: str(a.zip), landmark: str(a.landmark) } };
+}
+
+export function parseRecipients(body: unknown): ShopRecipient[] | null {
+  if (!rec(body) || !Array.isArray(body.recipients)) return null;
+  return body.recipients.flatMap((r) => { const x = parseRecipient(r); return x ? [x] : []; });
+}
+
+/** The invoice a Pay again call answers: Xendit's own address, "" when there is none. */
+export function parsePayAgain(body: unknown): string {
+  return rec(body) ? xenditPayUrl(body.invoice_url) : "";
 }

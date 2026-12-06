@@ -85,7 +85,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-boot.js": "70aeb4aa", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
   "js/store-payment-problems.js": "1e95552b", // this storefront's own file: the owner's Payment problems notice and panel on the Orders page (ClickUp z8uq9mqbda)
   "js/store-pack-orders.js": "7cc30bba", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
-  "js/store-shop-orders.js": "fa1888fc", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
+  "js/store-shop-orders.js": "7363c882", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
   "css/pack-store-contacts.css": "28e2b65d", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
   "js/store-contacts.js": "f82467aa", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-contacts-boot.js": "3ad72177", // this storefront's own file: starts Store Contacts (ClickUp z8uq9mpu7e)
@@ -182,10 +182,10 @@ const VERSIONS: Record<string, string> = {
   "css/pack-receipt.css": "62803d82", // this storefront's own file: the My Purchases receipt modal, after TWCinc purchases.css mp-rc (ClickUp z8uq9mpxgr)
   "js/pack-receipt.js": "69a87f1d", // this storefront's own file: the My Purchases receipt modal script, after TWCinc purchases.js (ClickUp z8uq9mpxgr)
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)
-  "js/store-shop-settings.js": "045f9f32", // this storefront's own file: the owner's Shop settings card, free shipping minimum (Affiliate Shop)
-  "js/shop-return.js": "d7630928", // this storefront's own file: the Shop order page's payment state poll (after pack-return.js)
-  "js/shop-order.js": "dfce42e6", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
-  "css/shop.css": "d82bcacb", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
+  "js/store-shop-settings.js": "7894db04", // this storefront's own file: the owner's Shop settings card, free shipping minimum (Affiliate Shop)
+  "js/shop-return.js": "af2f28eb", // this storefront's own file: the Shop order page's payment state poll (after pack-return.js)
+  "js/shop-order.js": "b564a085", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
+  "css/shop.css": "d06f5dd3", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
 };
 
 export const ASSET_BASE = "/assets/sante/";

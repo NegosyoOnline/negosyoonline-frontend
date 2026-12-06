@@ -46,6 +46,8 @@ const PLAIN = member({ sms_marketing: false, store_owner: false });
 const product = (id: string, over: Record<string, unknown> = {}) => ({ id, code: `C-${id}`, name: `Barley ${id}`, category: "Barley", short_description: "", image_url: null, variant_label: "30 sachets", packaging: "Box", srp_centavos: 100000, price_centavos: 80000, shipping_ready: true, ...over });
 const PRODUCTS: Reply = { status: 200, body: { products: [product("p1"), product("p2", { price_centavos: 100000 }), product("p3", { shipping_ready: false })], discount_pct: 20, currency: "PHP" } };
 const url = "http://www.santetest.com/dashboard/shop/";
+const RECIPIENTS: Reply = { status: 200, body: { recipients: [{ id: "r1", name: "Lola Nena", mobile: "+639181234567", address: { line: "5 Mabini St", barangay: "Poblacion", city: "Makati", province: "Metro Manila", zip: "1210", landmark: "Blue gate" } }] } };
+const NO_RECIPIENTS: Reply = { status: 200, body: { recipients: [] } };
 
 test("the Shop page is for an affiliate only: a plain member and a store owner get the neutral 404, signed out goes home", async () => {
   assert.equal(isAffiliate({ capabilities: { affiliate: true } }), true);
@@ -60,7 +62,7 @@ test("the Shop page is for an affiliate only: a plain member and a store owner g
 });
 
 test("the Shop page draws the product cards: the SRP struck through only when the server's price is lower; a product without shipping inputs cannot be ordered", async () => {
-  const f = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS] });
+  const f = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/recipients": [RECIPIENTS] });
   const res = await shopPage(dashOf(f, url));
   assert.equal(res.status, 200);
   const page = await res.text();
@@ -75,11 +77,11 @@ test("the Shop page draws the product cards: the SRP struck through only when th
   assert.doesNotMatch(page, /Earn/);
   assert.doesNotMatch(page, /SMS|text message/i); // notices are email only
   assert.doesNotMatch(page, /<script>[^<]/); // no inline script
-  assert.deepEqual(f.calls.map((c) => c.path).sort(), ["member/me", "member/shop/products"]);
+  assert.deepEqual(f.calls.map((c) => c.path).sort(), ["member/me", "member/shop/products", "member/shop/recipients"]);
 });
 
 test("the cart panel, the recipient, the Xendit payment note and the confirm modal are in the page; the transfer and proof are gone", async () => {
-  const f = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS] });
+  const f = fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/recipients": [RECIPIENTS] });
   const page = await (await shopPage(dashOf(f, url))).text();
   assert.match(page, /id="sh-lines"[^>]*><li class="sh-empty">Your cart is empty/);
   for (const id of ["sh-subtotal", "sh-shipping", "sh-total", "sh-ship-label", "sh-ship-hint"]) assert.match(page, new RegExp(`id="${id}"`));
@@ -90,34 +92,40 @@ test("the cart panel, the recipient, the Xendit payment note and the confirm mod
   assert.match(page, /value="ana@example\.test"/);
   assert.match(page, /Xendit/);
   assert.doesNotMatch(page, /name="proof"|reference_number|amount_sent|account_id|type="file"|Upload the Payment Receipt/);
-  assert.doesNotMatch(page, /<select/); // no native dropdown on the page
+  assert.equal((page.match(/<select/g) ?? []).length, 1); // only the saved-recipients dropdown, which the page script turns into the house combo
+  assert.match(page, /<select id="sh-saved"[^>]*><option value="">New recipient<\/option><option value="r1">Lola Nena &#183;|<option value="r1">Lola Nena · 918 123 4567 · Poblacion, Makati/);
+  assert.match(page, /data-recipients="\[\{&quot;id&quot;:&quot;r1&quot;/);
+  assert.match(page, /<span class="sh-cc"[^>]*>\+63<\/span><input class="inp" id="sh-mobile" name="receiver_mobile"[^>]*value="917 123 4567"/); // the +63 box, the member's own number
+  assert.match(page, /id="sh-save" name="save_recipient"/);
+  assert.match(page, /id="sh-saved-remove"/);
   assert.match(page, /id="sh-confirm" role="dialog" aria-modal="true" aria-labelledby="sh-confirm-h" hidden/);
   for (const id of ["sh-confirm-lines", "sh-c-subtotal", "sh-c-shipping", "sh-c-total", "sh-confirm-go", "sh-placed", "sh-placed-no", "sh-placed-link"]) assert.match(page, new RegExp(`id="${id}"`));
   assert.match(page, /data-idem="[A-Za-z0-9_-]{20,}"/); // one idempotency key per page load, the checkout's submit_key
   for (const x of SHOP_SCRIPTS) assert.match(page, new RegExp(`${x.replace(/[./]/g, "\\$&")}\\?v=[0-9a-f]{8}`));
   for (const x of SHOP_STYLES) assert.match(page, new RegExp(`${x.replace(/[./]/g, "\\$&")}\\?v=[0-9a-f]{8}`));
-  const again = await (await shopPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS] }), url))).text();
+  const again = await (await shopPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/recipients": [RECIPIENTS] }), url))).text();
   assert.notEqual(page.match(/data-idem="([^"]+)"/)?.[1], again.match(/data-idem="([^"]+)"/)?.[1]);
 });
 
 test("the order page's payment state: awaiting payment polls and offers the invoice; paid; expired offers Pay again only when the server allows it", async () => {
   const page = async (over: Record<string, unknown>) => (await shopOrderPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/orders/o1": [{ status: 200, body: { ...DETAIL, ...over } }] }), `${url}orders/o1/`), "o1")).text();
-  const waiting = await page({ payment_status: "awaiting_payment", status: "placed", invoice_url: "https://checkout.xendit.co/web/abc" });
+  const waiting = await page({ payment_state: "awaiting_payment", status: "placed", invoice_url: "https://checkout.xendit.co/web/abc" });
   assert.match(waiting, /id="sh-pay"[^>]*data-pane="waiting"[^>]*data-poll="1"/);
   assert.match(waiting, /data-status-path="\/dashboard\/shop\/api\/orders\/o1"/);
   assert.match(waiting, /href="https:\/\/checkout\.xendit\.co\/web\/abc"[^>]*>Continue to payment/);
+  assert.match(waiting, /data-pay-path="\/dashboard\/shop\/api\/orders\/o1\/pay"/);
   assert.match(waiting, /js\/shop-return\.js\?v=[0-9a-f]{8}/);
-  const off = await page({ payment_status: "awaiting_payment", status: "placed", invoice_url: "https://evil.example/pay" });
+  const off = await page({ payment_state: "awaiting_payment", status: "placed", invoice_url: "https://evil.example/pay" });
   assert.doesNotMatch(off, /evil\.example/); // only Xendit's own address is ever linked
-  const paid = await page({ payment_status: "verified" });
+  const paid = await page({ payment_state: "verified" });
   assert.match(paid, /data-pane="paid"[^>]*data-poll="0"/);
   assert.match(paid, /Payment confirmed/);
-  const expired = await page({ payment_status: "expired", status: "placed", invoice_url: "https://checkout.xendit.co/web/new", can_pay_again: true });
-  assert.match(expired, />Pay again</);
-  const stuck = await page({ payment_status: "expired", status: "placed", invoice_url: "", can_pay_again: false });
+  const expired = await page({ payment_state: "expired", status: "placed", invoice_url: "", can_pay_again: true });
+  assert.match(expired, /<button type="button" class="btn sm" data-sh-pay>Pay again<\/button>/); // the server opens the new invoice (POST orders/<id>/pay)
+  const stuck = await page({ payment_state: "expired", status: "placed", invoice_url: "", can_pay_again: false });
   assert.doesNotMatch(stuck, />Pay again</);
   assert.match(stuck, /Your payment was not completed/);
-  assert.equal(payPane("weird", false), "other");
+  assert.equal(payPane("weird"), "other");
 });
 
 test("a placed order answer carries Xendit's invoice address, and nothing else is trusted as one", () => {
@@ -131,11 +139,11 @@ test("priceMarkup strikes the SRP only below it", () => {
   assert.doesNotMatch(priceMarkup(100000, 100000).value, /<s /);
 });
 
-const ROW = { id: "o1", order_number: "SO00007", status: "shipped", payment_status: "verified", subtotal_centavos: 80000, shipping_charged_centavos: 15000, total_centavos: 95000, currency: "PHP", created_at: "2026-12-07T03:04:00Z" };
-const DETAIL = { ...ROW, receiver_name: "Ana Santos", receiver_mobile: "+639171234567", delivery_address: { line: "1 Rizal St", barangay: "Poblacion", city: "Makati", province: "Metro Manila", zip: "1210", landmark: "Gate" }, courier: "J&T", tracking_no: "JT123", shipped_on: "2026-12-08", delivered_on: null, cancel_note: "", lines: [{ code: "C-p1", name: "Barley p1", quantity: 2, srp_centavos: 100000, line_srp_total_centavos: 200000, line_charged_centavos: 160000 }, { code: "C-p2", name: "Barley p2", quantity: 1, srp_centavos: 100000, line_srp_total_centavos: 100000, line_charged_centavos: 100000 }] };
+const ROW = { id: "o1", order_number: "SO00007", status: "shipped", payment_status: "verified", payment_state: "verified", subtotal_centavos: 80000, shipping_charged_centavos: 15000, total_centavos: 95000, currency: "PHP", created_at: "2026-12-07T03:04:00Z" };
+const DETAIL = { ...ROW, returned: false, receiver_name: "Ana Santos", receiver_mobile: "+639171234567", delivery_address: { line: "1 Rizal St", barangay: "Poblacion", city: "Makati", province: "Metro Manila", zip: "1210", landmark: "Gate" }, courier: "J&T", tracking_no: "JT123", shipped_on: "2026-12-08", delivered_on: null, cancel_note: "", lines: [{ code: "C-p1", name: "Barley p1", quantity: 2, srp_centavos: 100000, line_srp_total_centavos: 200000, line_charged_centavos: 160000 }, { code: "C-p2", name: "Barley p2", quantity: 1, srp_centavos: 100000, line_srp_total_centavos: 100000, line_charged_centavos: 100000 }] };
 
 test("My orders lists the affiliate's own orders with status chips and links to the order", async () => {
-  const f = fake({ "member/me": [AFFILIATE], "member/shop/orders": [{ status: 200, body: { orders: [ROW, { ...ROW, id: "o2", order_number: "SO00006", status: "placed", payment_status: "awaiting_payment" }] } }] });
+  const f = fake({ "member/me": [AFFILIATE], "member/shop/orders": [{ status: 200, body: { orders: [ROW, { ...ROW, id: "o2", order_number: "SO00006", status: "placed", payment_status: "awaiting_xendit", payment_state: "awaiting_payment" }] } }] });
   const page = await (await shopOrdersPage(dashOf(f, `${url}orders/?placed=SO00006`))).text();
   assert.match(page, /<title>My orders \|/);
   assert.match(page, /href="\/dashboard\/shop\/orders\/o1\/"/);
@@ -245,4 +253,62 @@ test("the owner's Shop settings: the proxy passes one whole-centavos field, the 
   assert.equal(S.centavosOf("-3"), null);
   assert.equal(S.pesosText(150000), "1500");
   assert.equal(S.pesosText(150050), "1500.50");
+});
+
+test("without saved recipients the picker is not drawn", async () => {
+  const page = await (await shopPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/recipients": [NO_RECIPIENTS] }), url))).text();
+  assert.doesNotMatch(page, /id="sh-saved"/);
+  const down = await (await shopPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/products": [PRODUCTS], "member/shop/recipients": [{ status: 503, body: {} }] }), url))).text();
+  assert.doesNotMatch(down, /id="sh-saved"/); // the picker is a convenience: a failed read still shows the page
+  assert.match(down, /id="sh-form"/);
+});
+
+test("Xendit's return address goes to the order page behind the same gate", async () => {
+  const { shopReturnPage } = await import("../src/lib/shop-flow.ts");
+  const r = await shopReturnPage(dashOf(fake({ "member/me": [AFFILIATE] }), `${url}return/?order=o_12`));
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), "/dashboard/shop/orders/o_12/");
+  const bad = await shopReturnPage(dashOf(fake({ "member/me": [AFFILIATE] }), `${url}return/?order=../x`));
+  assert.equal(bad.headers.get("location"), "/dashboard/shop/orders/");
+  assert.equal((await shopReturnPage(dashOf(fake({ "member/me": [PLAIN] }), `${url}return/?order=o1`))).status, 404);
+  assert.equal((await shopReturnPage(dashOf(fake({}), `${url}return/?order=o1`, undefined, ""))).headers.get("location"), "/");
+});
+
+test("the proxy carries Pay again and the saved recipients", async () => {
+  assert.deepEqual(planOf("POST", ["orders", "o1", "pay"]), { path: "shop/orders/o1/pay", payload: {}, multipart: false });
+  assert.equal(planOf("POST", ["orders", "place", "pay"]), null);
+  assert.deepEqual(planOf("GET", ["recipients"]), { path: "shop/recipients", payload: {}, multipart: false });
+  assert.deepEqual(planOf("POST", ["recipients"], { name: "Ana", mobile: "+639171234567", address: { city: "Makati" }, evil: 1 }), { path: "shop/recipients/add", payload: { name: "Ana", mobile: "+639171234567", address: { city: "Makati" } }, multipart: false });
+  assert.deepEqual(planOf("POST", ["recipients", "r1", "archive"]), { path: "shop/recipients/r1/archive", payload: {}, multipart: false });
+  assert.equal(planOf("DELETE", ["recipients", "r1"]), null);
+  const f = fake({ "member/shop/orders/o1/pay": [{ status: 200, body: { invoice_url: "https://checkout.xendit.co/web/n" } }], "member/shop/recipients/r1/archive": [{ status: 200, body: { archived: true } }] });
+  const pay = await shopApi(dashOf(f, "http://www.santetest.com/dashboard/shop/api/orders/o1/pay", { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } }), ["orders", "o1", "pay"]);
+  assert.equal((await pay.json()).invoice_url, "https://checkout.xendit.co/web/n");
+  const arch = await shopApi(dashOf(f, "http://www.santetest.com/dashboard/shop/api/recipients/r1/archive", { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } }), ["recipients", "r1", "archive"]);
+  assert.equal(arch.status, 200);
+});
+
+test("the +63 box: any way of typing the number reads the same, and only a full mobile passes", () => {
+  const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "shop-order.js"), "utf8");
+  const window: Record<string, unknown> = {};
+  vm.runInNewContext(src, { window, document: { getElementById: () => null } });
+  const S = window.NOShop as { mobileOf(t: string): string };
+  for (const t of ["917 123 4567", "09171234567", "+63 917 123 4567", "639171234567"]) assert.equal(S.mobileOf(t), "+639171234567", t);
+  for (const t of ["", "817 123 4567", "917 123 456", "abc"]) assert.equal(S.mobileOf(t), "", t);
+});
+
+test("owner Product orders: ship takes the courier code, Edit shipment and Return to sender are on the allow-list, the settings routes are the backend's", async () => {
+  const { planOf: ownerPlan, SHOP_SETTINGS_PATH } = await import("../src/lib/member-owner.ts");
+  assert.equal(SHOP_SETTINGS_PATH, "shop/settings");
+  for (const kind of ["ship", "shipment/correct", "deliver", "return", "cancel", "confirm-receipt"]) assert.equal(ownerPlan("POST", ["shop", "orders", "o1", ...kind.split("/")], {}, { state_version: 1 })?.path, `shop/orders/o1/${kind}`, kind);
+  assert.equal(ownerPlan("POST", ["shop", "orders", "o1", "approve"], {}, {}), null);
+  assert.deepEqual(ownerPlan("POST", ["shop", "settings"], {}, { free_shipping_minimum_centavos: 100_000_000 })?.payload, { free_shipping_minimum_centavos: 100_000_000 });
+  assert.deepEqual(ownerPlan("POST", ["shop", "settings"], {}, { free_shipping_minimum_centavos: 100_000_001 })?.payload, {});
+  assert.equal(ownerPlan("POST", ["shop", "settings"], {}, {})?.path, "shop/settings/update");
+  assert.equal(ownerPlan("GET", ["shop", "settings"], {}, {})?.path, "shop/settings");
+  /* the screen: the courier list and the buttons are in the script */
+  const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "store-shop-orders.js"), "utf8");
+  for (const word of ["Add shipment", "Edit shipment", "Mark delivered", "Return to sender", "courier_other_name", "tracking_no", "shipment/correct", "To ship"]) assert.ok(src.includes(word), word);
+  assert.match(src, /D\.combo\(sel, "Courier"/); // the house dropdown, never the native select
+  assert.match(src, /\["lbc", "LBC"\].*\["other", "Other"\]/);
 });

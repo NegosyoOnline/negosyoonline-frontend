@@ -10,6 +10,10 @@ export const SHOP_ROUTES = {
   products: "shop/products",
   quote: "shop/quote",
   place: "shop/orders/place",
+  pay: (id: string) => `shop/orders/${id}/pay`,
+  recipients: "shop/recipients",
+  recipientAdd: "shop/recipients/add",
+  recipientArchive: (id: string) => `shop/recipients/${id}/archive`,
   orders: "shop/orders",
   order: (id: string) => `shop/orders/${id}`,
 } as const;
@@ -24,7 +28,7 @@ const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.
 const QUOTE_KEYS = ["lines", "address"];
 
 /** The contract call for a browser call, or null when the allow-list does not have it. `segments` are the path after /dashboard/shop/api/.
-    Reads: products, orders, orders/<id>. Writes: quote (JSON) and orders (the place call, multipart with the proof file). */
+    Reads: products, orders, orders/<id>, recipients. Writes: quote, recipients (add), recipients/<id>/archive, orders/<id>/pay (Pay again) and orders (the place call, multipart). */
 export function planOf(method: string, segments: readonly string[], body: unknown = null): Plan | null {
   const rest = segments.join("/");
   const b = obj(body);
@@ -36,6 +40,15 @@ export function planOf(method: string, segments: readonly string[], body: unknow
     for (const k of QUOTE_KEYS) if (b[k] !== undefined) payload[k] = b[k];
     return { path: SHOP_ROUTES.quote, payload, multipart: false };
   }
+  if (method === "GET" && rest === "recipients") return { path: SHOP_ROUTES.recipients, payload: {}, multipart: false };
+  if (method === "POST" && rest === "recipients") {
+    const payload: Obj = {};
+    for (const k of ["name", "mobile"]) if (typeof b[k] === "string") payload[k] = (b[k] as string).slice(0, 120);
+    if (b.address && typeof b.address === "object" && !Array.isArray(b.address)) payload.address = b.address;
+    return { path: SHOP_ROUTES.recipientAdd, payload, multipart: false };
+  }
+  if (method === "POST" && segments.length === 3 && segments[0] === "recipients" && ID.test(segments[1]) && segments[2] === "archive") return { path: SHOP_ROUTES.recipientArchive(segments[1]), payload: {}, multipart: false };
+  if (method === "POST" && segments.length === 3 && segments[0] === "orders" && ID.test(segments[1]) && segments[1] !== "place" && segments[2] === "pay") return { path: SHOP_ROUTES.pay(segments[1]), payload: {}, multipart: false };
   if (method === "POST" && rest === "orders") return { path: SHOP_ROUTES.place, payload: b, multipart: true };
   return null;
 }

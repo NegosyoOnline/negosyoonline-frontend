@@ -24,7 +24,14 @@
     return out;
   }
 
-  window.NOShop = { peso: peso, cartRows: cartRows };
+  /* The +63 box: the digits after +63 (a pasted 0917..., 63917... or +63917... all read the same). "" until there are 10 starting with 9. */
+  function mobileOf(text) {
+    var d = String(text || "").replace(/\D/g, "");
+    if (d.indexOf("63") === 0) d = d.slice(2); else if (d.indexOf("0") === 0) d = d.slice(1);
+    return /^9\d{9}$/.test(d) ? "+63" + d : "";
+  }
+
+  window.NOShop = { peso: peso, cartRows: cartRows, mobileOf: mobileOf };
 
   var root = document.getElementById("pp-dash-shop");
   if (!root) return;
@@ -35,6 +42,8 @@
   var ORDERS = root.getAttribute("data-orders") || "/dashboard/shop/orders/";
   var DOWN = "We could not reach the server. Please check your connection and try again.";
 
+  var saved = null, recipients = [];
+  try { recipients = JSON.parse(root.getAttribute("data-recipients") || "[]"); } catch (e) { recipients = []; }
   var qty = {}, info = {}, quote = null, seq = 0, timer = null, busy = false, lastFocus = null;
 
   function byId(id) { return document.getElementById(id); }
@@ -72,10 +81,16 @@
   function setText2(n, t) { if (n) n.textContent = t; }
   function chosenLines() { return Object.keys(qty).map(function (id) { return { id: id, qty: qty[id] }; }); }
 
-  /* The address, once complete, goes with the quote so the shipping stops being an estimate. */
+  /* The address, once complete: a saved recipient's, or the one typed in the picker. With the address, the quote stops being an estimate. */
   function address() {
+    if (saved) { var r = saved.address; return r.province && r.city && r.barangay ? { province: r.province, city: r.city, barangay: r.barangay, zip: r.zip } : null; }
     var a = { province: val("sh-province"), city: val("sh-city"), barangay: val("sh-barangay"), zip: val("sh-zip") };
     return a.province && a.city && a.barangay ? a : null;
+  }
+  function addressFull() {
+    var a = address(); if (!a) return null;
+    return saved ? { line: saved.address.line, barangay: a.barangay, city: a.city, province: a.province, zip: a.zip, landmark: saved.address.landmark }
+      : { line: val("sh-line"), barangay: a.barangay, city: a.city, province: a.province, zip: a.zip, landmark: val("sh-landmark") };
   }
 
   function queueQuote() {
@@ -139,6 +154,43 @@
   function shipText(sh) { return sh.charged_centavos === 0 ? "Free shipping" : peso(sh.charged_centavos); }
   function setReview(on) { var b = byId("sh-review"); if (b) b.disabled = !on || busy; }
 
+  /* ---- saved recipients (TWCinc's recipient dropdown): the house dropdown; a saved one fills the name and mobile and brings its own address ---- */
+  var sel = byId("sh-saved");
+  function localMobile(m) { var d = String(m || "").replace(/\D/g, ""); if (d.indexOf("63") === 0) d = d.slice(2); else if (d.indexOf("0") === 0) d = d.slice(1); return d.length === 10 ? d.slice(0, 3) + " " + d.slice(3, 6) + " " + d.slice(6) : d; }
+  function pick(id) {
+    saved = recipients.filter(function (r) { return r.id === id; })[0] || null;
+    var addr = byId("sh-addr"), note = byId("sh-saved-addr"), rm = byId("sh-saved-remove");
+    if (addr) addr.hidden = !!saved;
+    if (saved) {
+      byId("sh-name").value = saved.name; byId("sh-mobile").value = localMobile(saved.mobile);
+      var a = saved.address;
+      note.textContent = [a.line, a.barangay, a.city, a.province, a.zip].filter(Boolean).join(", ") + (a.landmark ? " (" + a.landmark + ")" : "");
+    }
+    if (note) note.hidden = !saved;
+    if (rm) rm.hidden = !saved;
+    clearErrors();
+    if (chosenLines().length) queueQuote();
+  }
+  if (sel && D && D.combo) {
+    D.combo(sel, "Saved recipients");
+    sel.addEventListener("change", function () { pick(sel.value); });
+    var rmBtn = byId("sh-saved-remove");
+    if (rmBtn) rmBtn.addEventListener("click", function () {
+      if (!saved) return;
+      var id = saved.id, e = byId("sh-saved-err"); rmBtn.disabled = true; e.hidden = true;
+      D.call("POST", "/recipients/" + encodeURIComponent(id) + "/archive", {}).then(function (r) {
+        rmBtn.disabled = false;
+        if (!r.ok) { e.textContent = (r.data && r.data.message) || "We could not remove this recipient. Please try again."; e.hidden = false; return; }
+        recipients = recipients.filter(function (x) { return x.id !== id; });
+        Array.prototype.slice.call(sel.children).forEach(function (o) { if (o.value === id) sel.removeChild(o); });
+        sel.value = ""; if (sel.ibSync) sel.ibSync();
+        pick("");
+        if (!recipients.length) { var box = byId("sh-saved-box"); if (box) box.hidden = true; }
+        D.toast("Recipient removed");
+      });
+    });
+  }
+
   /* ---- the address: a new address reprices the shipping ---- */
   ["sh-province", "sh-city", "sh-barangay"].forEach(function (id) {
     var n = byId(id); if (n) { n.addEventListener("change", function () { if (chosenLines().length) queueQuote(); }); }
@@ -167,15 +219,16 @@
     var bad = [];
     function need(name, id, text) { if (!val(id)) { errFor(name, text); bad.push(name); } }
     need("receiver_name", "sh-name", "Enter the recipient's name.");
-    var digits = val("sh-mobile").replace(/\D/g, "");
-    if (digits.length < 10 || digits.length > 13) { errFor("receiver_mobile", "Enter a mobile number, for example 09171234567."); bad.push("receiver_mobile"); }
+    if (!mobileOf(val("sh-mobile"))) { errFor("receiver_mobile", "Enter a mobile number, for example 917 123 4567."); bad.push("receiver_mobile"); }
     var email = val("sh-email");
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { errFor("contact_email", "Enter a valid email address."); bad.push("contact_email"); }
-    var a = address();
-    if (!a) { formError("Choose your province, city and barangay."); bad.push("province"); }
-    else if (!/^\d{4}$/.test(val("sh-zip"))) { formError("Enter the 4-digit ZIP code for this address."); bad.push("zip"); }
-    need("line", "sh-line", "Enter your street name, building or house number.");
-    need("landmark", "sh-landmark", "Enter a landmark near the address.");
+    if (!saved) {
+      var a = address();
+      if (!a) { formError("Choose your province, city and barangay."); bad.push("province"); }
+      else if (!/^\d{4}$/.test(val("sh-zip"))) { formError("Enter the 4-digit ZIP code for this address."); bad.push("zip"); }
+      need("line", "sh-line", "Enter your street name, building or house number.");
+      need("landmark", "sh-landmark", "Enter a landmark near the address.");
+    } else if (!address()) { formError("This saved recipient has no complete address. Choose New recipient and enter one."); bad.push("province"); }
     return bad;
   }
 
@@ -192,8 +245,8 @@
     setText("sh-c-subtotal", peso(quote.subtotal_centavos));
     setText("sh-c-shipping", shipText(quote.shipping) + (quote.shipping.estimated && quote.shipping.charged_centavos > 0 ? " (estimate)" : ""));
     setText("sh-c-total", peso(quote.total_centavos));
-    var a = address();
-    setText("sh-c-who", val("sh-name") + ", " + val("sh-mobile") + " · " + val("sh-line") + ", " + (a ? a.barangay + ", " + a.city + ", " + a.province : "") + " " + val("sh-zip"));
+    var f = addressFull() || {};
+    setText("sh-c-who", val("sh-name") + ", +63 " + val("sh-mobile") + " \u00B7 " + [f.line, f.barangay, f.city, f.province].filter(Boolean).join(", ") + " " + (f.zip || ""));
     lastFocus = document.activeElement;
     modal.hidden = false; document.body.style.overflow = "hidden";
     var go = byId("sh-confirm-go"); if (go) { go.disabled = false; go.focus(); }
@@ -233,18 +286,25 @@
     var p = byId("sh-placed"); p.hidden = false;
     var h = byId("sh-placed-h"); if (h) h.focus();
     try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
-    setTimeout(function () { window.location.assign(target); }, 700);
+    var done = false;
+    function once() { if (!done) { done = true; window.location.assign(target); } }
+    var tick = byId("sh-save");
+    if (!saved && tick && tick.checked && D && D.call) {
+      /* Save this recipient: best effort, never blocks the payment */
+      setTimeout(once, 1800);
+      D.call("POST", "/recipients", { name: val("sh-name"), mobile: mobileOf(val("sh-mobile")), address: addressFull() }).then(once, once);
+    } else setTimeout(once, 700);
   }
 
   /* The post: the backend's own field names. The address is one JSON text, the lines another. */
   function formData() {
-    var fd = new FormData(), a = address();
+    var fd = new FormData();
     fd.append("submit_key", IDEM);
     fd.append("fingerprint", quote.fingerprint || "");
     fd.append("lines", JSON.stringify(chosenLines()));
-    fd.append("address", JSON.stringify({ line: val("sh-line"), barangay: a.barangay, city: a.city, province: a.province, zip: val("sh-zip"), landmark: val("sh-landmark") }));
+    fd.append("address", JSON.stringify(addressFull()));
     fd.append("receiver_name", val("sh-name"));
-    fd.append("receiver_mobile", val("sh-mobile"));
+    fd.append("receiver_mobile", mobileOf(val("sh-mobile")));
     fd.append("contact_email", val("sh-email"));
     return fd;
   }

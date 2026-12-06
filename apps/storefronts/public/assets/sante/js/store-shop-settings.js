@@ -1,6 +1,6 @@
 /* The owner's Shop settings card on the Orders page (Affiliate Shop, ruling 2026-12-07): "Free shipping minimum order (PHP)". 0 means every order ships free. An affiliate's order
    whose total reaches this amount is charged no shipping; the server decides, this only saves the number. Reads and writes GET and POST /shop/settings through the owner shim
-   (window.NOOwner) and the proxy /dashboard/store/api/ (the route name is the backend's; see SHOP_SETTINGS_PATH in src/lib/member-owner.ts). Pesos are typed, centavos are sent.
+   (window.NOOwner) and the proxy /dashboard/store/api/ (see SHOP_SETTINGS_PATH in src/lib/member-owner.ts). Pesos are typed, centavos are sent.
    Every word from an answer reaches the page through textContent only. Plain ES5. */
 (function () {
   var D = window.NOOwner;
@@ -14,7 +14,8 @@
   function centavosOf(text) {
     var t = String(text || "").replace(/[,\s₱]/g, "");
     if (!/^\d{1,7}(\.\d{1,2})?$/.test(t)) return null;
-    return Math.round(parseFloat(t) * 100);
+    var c = Math.round(parseFloat(t) * 100);
+    return c <= 100000000 ? c : null;
   }
 
   function draw(msg) {

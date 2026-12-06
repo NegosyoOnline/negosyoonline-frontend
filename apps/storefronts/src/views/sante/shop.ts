@@ -5,7 +5,7 @@
    through the same-origin proxy /dashboard/shop/api/. The server reprices everything: no total here is the client's. Plain markup, no inline script. */
 import { html, type Markup } from "../../lib/html.ts";
 import { SHOP_PAYMENT, payPane } from "../../lib/shop-payment.ts";
-import type { ShopOrderDetail, ShopOrderRow, ShopProduct } from "../../lib/shop-types.ts";
+import type { ShopOrderDetail, ShopOrderRow, ShopProduct, ShopRecipient } from "../../lib/shop-types.ts";
 import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
 import { pesos } from "./pack-page.ts";
 
@@ -52,10 +52,29 @@ function field(id: string, label: string, name: string, extra: Markup = html``, 
   return html`<div class="fld"><label for="${id}">${label} *</label><input class="inp" id="${id}" name="${name}" ${extra}>${hint ? html`<p class="hint">${hint}</p>` : ""}<p class="err" data-sh-err="${name}" hidden></p></div>`;
 }
 
-export type ShopPageInput = { products: ShopProduct[]; idempotency_key: string; name: string; mobile: string; email: string };
+export type ShopPageInput = { products: ShopProduct[]; recipients: ShopRecipient[]; idempotency_key: string; name: string; mobile: string; email: string };
+
+/** A mobile as the +63 box shows it: the 10 digits after the +63 (the stored +639171234567 or 09171234567 both read 917 123 4567). */
+export function localMobile(raw: string): string {
+  let d = raw.replace(/\D/g, "");
+  if (d.startsWith("63")) d = d.slice(2);
+  else if (d.startsWith("0")) d = d.slice(1);
+  d = d.slice(0, 10);
+  return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : d;
+}
+
+const recipientLine = (r: ShopRecipient): string => `${r.name} \u00B7 ${localMobile(r.mobile)} \u00B7 ${[r.address.barangay, r.address.city].filter(Boolean).join(", ")}`;
+
+function savedRecipients(rs: ShopRecipient[]): Markup {
+  if (!rs.length) return html``;
+  return html`<div class="fld sh-saved" id="sh-saved-box"><label for="sh-saved">Saved recipients</label>
+    <select id="sh-saved" data-sh-saved><option value="">New recipient</option>${rs.map((r) => html`<option value="${r.id}">${recipientLine(r)}</option>`)}</select>
+    <p class="hint" id="sh-saved-addr" hidden></p>
+    <button type="button" class="sh-linkbtn" id="sh-saved-remove" hidden>Remove this saved recipient</button><p class="err" id="sh-saved-err" role="alert" hidden></p></div>`;
+}
 
 export function shopContent(i: ShopPageInput): Markup {
-  return html`<div class="sh" id="pp-dash-shop" data-owner-api="${SHOP_API}" data-idem="${i.idempotency_key}" data-max-qty="${String(MAX_QTY)}" data-orders="${SHOP_ORDERS_PATH}" ${pickerData(ZIP_PATH)}>
+  return html`<div class="sh" id="pp-dash-shop" data-owner-api="${SHOP_API}" data-idem="${i.idempotency_key}" data-max-qty="${String(MAX_QTY)}" data-orders="${SHOP_ORDERS_PATH}" data-recipients="${JSON.stringify(i.recipients)}" ${pickerData(ZIP_PATH)}>
 <header class="sh-head"><p class="sh-eyebrow">Shop</p><h1 id="sh-h" tabindex="-1">Order Santé products</h1><p class="sh-sub">Choose your products, tell us where to send them and pay. All on this page.</p></header>
 <noscript><p class="sh-note">The Shop needs JavaScript. Please turn it on to use this page.</p></noscript>
 <div id="sh-live" class="sh-sr" aria-live="polite"></div>
@@ -77,15 +96,17 @@ export function shopContent(i: ShopPageInput): Markup {
   </aside>
   <section class="sh-recipient" aria-labelledby="sh-rcp-h">
     <h2 id="sh-rcp-h">2. Who receives it</h2>
+    ${savedRecipients(i.recipients)}
     <div class="sh-grid2">
       ${field("sh-name", "Recipient name", "receiver_name", html`maxlength="120" autocomplete="name" value="${i.name}"`)}
-      ${field("sh-mobile", "Mobile number", "receiver_mobile", html`maxlength="20" inputmode="tel" autocomplete="tel" placeholder="09XXXXXXXXX" value="${i.mobile}"`)}
+      <div class="fld"><label for="sh-mobile">Mobile number *</label><div class="sh-phone"><span class="sh-cc" aria-hidden="true">+63</span><input class="inp" id="sh-mobile" name="receiver_mobile" maxlength="14" inputmode="tel" autocomplete="tel-national" placeholder="9XX XXX XXXX" value="${localMobile(i.mobile)}"></div><p class="err" data-sh-err="receiver_mobile" hidden></p></div>
       <div class="fld sh-span2"><label for="sh-email">Email for order updates</label><input class="inp" id="sh-email" name="contact_email" type="email" maxlength="254" autocomplete="email" value="${i.email}"><p class="hint">We email you when your payment is confirmed and when your order ships.</p><p class="err" data-sh-err="contact_email" hidden></p></div>
     </div>
     <div class="sh-addr" id="sh-addr">
       ${addressPicker({ style: "ob", zipName: "zip", ids: { province: "sh-province", city: "sh-city", barangay: "sh-barangay", zip: "sh-zip" }, values: { province: "", city: "", barangay: "", zip: "" }, errors: {} })}
       ${field("sh-line", "Street name, Building, House no.", "line", html`maxlength="200" autocomplete="address-line1"`)}
       ${field("sh-landmark", "Landmark", "landmark", html`maxlength="200"`)}
+      <label class="sh-tick" id="sh-save-box"><input type="checkbox" id="sh-save" name="save_recipient"> Save this recipient for next time</label>
     </div>
   </section>
   <section class="sh-payment" aria-labelledby="sh-pay-h">
@@ -119,8 +140,8 @@ export function shopContent(i: ShopPageInput): Markup {
 
 /* ---- My orders ---- */
 
-const PAYMENT: Record<string, string> = { awaiting_payment: "Awaiting payment", pending_payment: "Awaiting payment", awaiting_xendit: "Awaiting payment", pending_review: "Payment under review", verified: "Paid", paid: "Paid", expired: "Payment expired", cancelled: "Cancelled" };
-const SHIPMENT: Record<string, string> = { placed: "Waiting for payment", confirmed: "Preparing to ship", shipped: "Shipped", delivered: "Delivered", cancelled: "Cancelled" };
+const PAYMENT: Record<string, string> = { awaiting_payment: "Awaiting payment", verified: "Paid", expired: "Payment expired", cancelled: "Cancelled" };
+const SHIPMENT: Record<string, string> = { placed: "Waiting for payment", confirmed: "Preparing to ship", shipped: "Shipped", delivered: "Delivered", returned: "Returned to sender", cancelled: "Cancelled" };
 const words = (s: string): string => (s ? s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : "");
 export const paymentLabel = (s: string): string => PAYMENT[s] ?? words(s);
 export const shipmentLabel = (s: string): string => SHIPMENT[s] ?? words(s);
@@ -140,8 +161,8 @@ export function dayOf(s: string): string {
 }
 
 const chip = (kind: string, text: string): Markup => html`<span class="sh-chip sh-chip-${kind}">${text}</span>`;
-const payTone = (s: string): string => (s === "verified" || s === "paid" ? "ok" : s === "cancelled" || s === "expired" ? "bad" : "warn");
-const shipTone = (s: string): string => (s === "delivered" ? "ok" : s === "cancelled" ? "bad" : s === "shipped" ? "info" : "warn");
+const payTone = (s: string): string => (s === "verified" ? "ok" : s === "cancelled" || s === "expired" ? "bad" : "warn");
+const shipTone = (s: string): string => (s === "delivered" ? "ok" : s === "cancelled" || s === "returned" ? "bad" : s === "shipped" ? "info" : "warn");
 
 export function ordersContent(rows: ShopOrderRow[], placed = ""): Markup {
   return html`<div class="sh" id="pp-dash-shop-orders">
@@ -150,19 +171,19 @@ export function ordersContent(rows: ShopOrderRow[], placed = ""): Markup {
 ${placed ? html`<p class="sh-note sh-ok" role="status">Order ${placed} is placed.</p>` : ""}
 ${rows.length ? html`<div class="sh-table" role="table" aria-label="My orders">
   <div class="sh-tr sh-th" role="row"><span role="columnheader">Order</span><span role="columnheader">Placed</span><span role="columnheader">Payment</span><span role="columnheader">Shipment</span><span role="columnheader" class="sh-r">Total</span></div>
-  ${rows.map((r) => html`<a class="sh-tr" role="row" href="${SHOP_ORDERS_PATH}${r.id}/"><span role="cell" data-l="Order"><strong>${r.order_number}</strong></span><span role="cell" data-l="Placed">${manilaWhen(r.created_at)}</span><span role="cell" data-l="Payment">${chip(payTone(r.payment_status), paymentLabel(r.payment_status))}</span><span role="cell" data-l="Shipment">${chip(shipTone(r.status), shipmentLabel(r.status))}</span><span role="cell" class="sh-r" data-l="Total">${pesos(r.total_centavos)}</span></a>`)}
+  ${rows.map((r) => html`<a class="sh-tr" role="row" href="${SHOP_ORDERS_PATH}${r.id}/"><span role="cell" data-l="Order"><strong>${r.order_number}</strong></span><span role="cell" data-l="Placed">${manilaWhen(r.created_at)}</span><span role="cell" data-l="Payment">${chip(payTone(r.payment_state), paymentLabel(r.payment_state))}</span><span role="cell" data-l="Shipment">${chip(shipTone(r.status), shipmentLabel(r.status))}</span><span role="cell" class="sh-r" data-l="Total">${pesos(r.total_centavos)}</span></a>`)}
 </div>` : html`<div class="sh-empty-box"><p>You have not placed a Shop order yet.</p><p><a class="btn sm sh-link" href="${SHOP_PATH}">Start an order</a></p></div>`}
 </div>`;
 }
 
 /** The payment state of one order, the Membership Pack's return page pattern: awaiting payment (the page polls and updates by itself), paid, or expired with Pay again when the server allows it. */
 function payPanel(o: ShopOrderDetail): Markup {
-  const pane = payPane(o.payment_status, !!o.invoice_url);
-  return html`<section class="sh-pay sh-pay-${pane}" id="sh-pay" data-pane="${pane}" data-status-path="${SHOP_API}/orders/${o.id}" data-status="${o.payment_status}" data-poll="${pane === "waiting" ? "1" : "0"}" aria-live="polite">
+  const pane = payPane(o.payment_state);
+  return html`<section class="sh-pay sh-pay-${pane}" id="sh-pay" data-pane="${pane}" data-status-path="${SHOP_API}/orders/${o.id}" data-status="${o.payment_state}" data-pay-path="${SHOP_API}/orders/${o.id}/pay" data-poll="${pane === "waiting" ? "1" : "0"}" aria-live="polite">
 ${pane === "waiting" ? html`<div class="sh-spin" aria-hidden="true"></div><h2>Confirming your payment</h2><p>This page updates by itself once Xendit confirms your payment. If you have not paid yet, you can continue to the payment page.</p>
-${o.invoice_url ? html`<p><a class="btn sm sh-link" href="${o.invoice_url}" rel="noopener">Continue to payment</a></p>` : ""}`
+<p>${o.invoice_url ? html`<a class="btn sm sh-link" href="${o.invoice_url}" rel="noopener">Continue to payment</a>` : html`<button type="button" class="btn sm" data-sh-pay>Continue to payment</button>`}</p><p class="err" data-sh-pay-err role="alert" hidden></p>`
   : pane === "paid" ? html`<h2>Payment confirmed</h2><p>Thank you. The store will prepare your order for shipping.</p>`
-  : pane === "expired" ? html`<h2>Your payment was not completed</h2><p>The payment page expired before payment.</p>${o.can_pay_again && o.invoice_url ? html`<p><a class="btn sm sh-link" href="${o.invoice_url}" rel="noopener">Pay again</a></p>` : html`<p class="sh-muted">Please place a new order from the <a href="${SHOP_PATH}">Shop</a>.</p>`}`
+  : pane === "expired" ? html`<h2>Your payment was not completed</h2><p>The payment page expired before payment.</p>${o.can_pay_again ? html`<p><button type="button" class="btn sm" data-sh-pay>Pay again</button></p><p class="err" data-sh-pay-err role="alert" hidden></p>` : html`<p class="sh-muted">Please place a new order from the <a href="${SHOP_PATH}">Shop</a>.</p>`}`
   : pane === "cancelled" ? html`<h2>This order was cancelled</h2>${o.cancel_note ? html`<p>${o.cancel_note}</p>` : ""}` : ""}
 </section>`;
 }
@@ -171,7 +192,7 @@ export function orderContent(o: ShopOrderDetail): Markup {
   return html`<div class="sh" id="pp-dash-shop-order">
 <header class="sh-head"><p class="sh-eyebrow"><a href="${SHOP_ORDERS_PATH}">&larr; My orders</a></p><h1>Order ${o.order_number}</h1>
 <p class="sh-sub">Placed ${manilaWhen(o.created_at)}</p>
-<p>${chip(payTone(o.payment_status), paymentLabel(o.payment_status))} ${chip(shipTone(o.status), shipmentLabel(o.status))}</p></header>
+<p>${chip(payTone(o.payment_state), paymentLabel(o.payment_state))} ${chip(shipTone(o.status), shipmentLabel(o.status))}</p></header>
 ${payPanel(o)}
 <div class="sh-detail">
   <section class="sh-box"><h2>Items</h2>

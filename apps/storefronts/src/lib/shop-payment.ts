@@ -8,12 +8,12 @@ export const SHOP_PAYMENT: { kind: ShopPaymentKind; label: string; note: string 
   note: "After you place your order you are taken to Xendit, our secure payment page, to pay. Your order ships once the payment is confirmed.",
 };
 
-/** The payment states an order page shows, from the server's payment_status; an unknown one reads as "waiting" only while an invoice is open. */
+/** The payment states an order page shows, from the server's payment_state (awaiting_payment, verified, expired, cancelled). */
 export type PayPane = "waiting" | "paid" | "expired" | "cancelled" | "other";
-export function payPane(paymentStatus: string, hasInvoice: boolean): PayPane {
-  if (paymentStatus === "verified" || paymentStatus === "paid") return "paid";
-  if (paymentStatus === "expired") return "expired";
-  if (paymentStatus === "cancelled") return "cancelled";
-  if (paymentStatus === "awaiting_payment" || paymentStatus === "pending_payment" || paymentStatus === "awaiting_xendit" || (paymentStatus === "pending_review" && hasInvoice)) return "waiting";
+export function payPane(paymentState: string): PayPane {
+  if (paymentState === "verified") return "paid";
+  if (paymentState === "expired") return "expired";
+  if (paymentState === "cancelled") return "cancelled";
+  if (paymentState === "awaiting_payment") return "waiting";
   return "other";
 }

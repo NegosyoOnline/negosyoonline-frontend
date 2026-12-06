@@ -114,3 +114,13 @@ a.sh-tr:hover { background: var(--sh-soft); }
 .sh-pay-paid { background: var(--sante-green-tint, #E1F4E9); color: var(--sante-green-ink, #055728); border-color: transparent; }
 .sh-pay-expired, .sh-pay-cancelled { border-color: #E6B8B3; }
 .sh-pay h2 { margin: 0 0 6px; }
+
+/* saved recipients, the +63 mobile box, the Save tick */
+.sh-phone { display: flex; align-items: stretch; }
+.sh-phone .inp { border-top-left-radius: 0; border-bottom-left-radius: 0; flex: 1; min-width: 0; }
+.sh-cc { display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid #8A9791; border-right: 0; border-radius: 8px 0 0 8px; background: var(--sh-soft); font-weight: 700; }
+.sh-saved .ib-combo { width: 100%; }
+.sh-linkbtn { border: 0; background: none; color: var(--sante-green-hover, #08863E); text-decoration: underline; cursor: pointer; padding: 4px 0; font-size: 13px; }
+html[data-theme="dark"] .sh-linkbtn { color: var(--sante-green-on-dark, #7FDDA4); }
+.sh-tick { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 4px 0 0; }
+.sh-tick input { width: 18px; height: 18px; accent-color: var(--sante-green, #0AA14A); }

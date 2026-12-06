@@ -2,14 +2,15 @@
    session clears the cookie and goes to the store home. The pages are for a legacy affiliate only: a member whose /me does not say capabilities.affiliate (SANTE adds it),
    and a store owner, get the neutral 404, as if the route did not exist. Django enforces the same on every shop route. */
 import { randomBytes } from "node:crypto";
+import { redirect } from "./member.ts";
 import { session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import type { Member } from "./django.ts";
 import { htmlResponse } from "./html.ts";
 import { memberShop, planOf, SHOP_ROUTES } from "./member-shop.ts";
-import { parseOrder, parseOrders, parseProducts } from "./shop-types.ts";
+import { parseOrder, parseOrders, parseProducts, parseRecipients } from "./shop-types.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { ORDERS_STYLES, SHOP_SCRIPTS, SHOP_STYLES, orderContent, ordersContent, shopContent } from "../views/sante/shop.ts";
+import { ORDERS_STYLES, SHOP_ORDERS_PATH, SHOP_SCRIPTS, SHOP_STYLES, orderContent, ordersContent, shopContent } from "../views/sante/shop.ts";
 
 /** Whether the member is a legacy affiliate: true only when the backend says so (capabilities.affiliate); a missing field is false. */
 export function isAffiliate(member: { capabilities?: object } | null | undefined): boolean {
@@ -42,12 +43,22 @@ async function read(d: Dash, path: string): Promise<{ body: unknown } | { respon
 export async function shopPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
-  const r = await read(d, SHOP_ROUTES.products);
+  const [r, rcp] = await Promise.all([read(d, SHOP_ROUTES.products), read(d, SHOP_ROUTES.recipients)]);
   if ("response" in r) return r.response;
   const parsed = parseProducts(r.body);
   if (!parsed) return tryAgain();
-  const content = shopContent({ products: parsed.products, idempotency_key: randomBytes(18).toString("base64url"), name: g.member.full_name, mobile: g.member.mobile, email: g.member.email });
+  /* the saved recipients are a convenience: a failed read shows the page without the picker */
+  const recipients = "body" in rcp ? parseRecipients(rcp.body) ?? [] : [];
+  const content = shopContent({ products: parsed.products, recipients, idempotency_key: randomBytes(18).toString("base64url"), name: g.member.full_name, mobile: g.member.mobile, email: g.member.email });
   return doc(d, g, "Shop", content, SHOP_SCRIPTS, SHOP_STYLES);
+}
+
+/** GET /dashboard/shop/return/?order=<id>: where Xendit sends the buyer back. It goes to the order page, behind the same gate. */
+export async function shopReturnPage(d: Dash): Promise<Response> {
+  const g = await gate(d);
+  if ("response" in g) return g.response;
+  const id = new URL(d.call.request.url).searchParams.get("order") ?? "";
+  return redirect(/^[A-Za-z0-9_-]{1,64}$/.test(id) ? `${SHOP_ORDERS_PATH}${id}/` : SHOP_ORDERS_PATH);
 }
 
 /** GET /dashboard/shop/orders/: the affiliate's own orders. `?placed=<number>` is the note after a placed order (the number only, never trusted as data: shape-checked). */

@@ -688,6 +688,7 @@ test("vertical menu: the Partnership layout (menu card left, dark-green-headed c
   assert.match(css, /\.pic-vtab\.active \{[^}]*border-left-color/);
   assert.match(css, /@media \(max-width: 899px\) \{\s*\.pic-vm \{ grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(css, /@media \(max-width: 899px\)[^@]*\.pic-vmenu \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.doesNotMatch(css, /\.pic-vlbl \{[^}]*(nowrap|ellipsis)/);
   const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
   assert.match(js, /ArrowDown/);
 });

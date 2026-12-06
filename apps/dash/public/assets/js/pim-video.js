@@ -41,7 +41,7 @@
     j.phase = phase; j.error = error || ""; j.abort = null;
     if (j.timer) { clearTimeout(j.timer); j.timer = 0; }
     paint(j);
-    if (phase === "ready" && pim().wire && pim().wire.loadMedia) pim().wire.loadMedia(true);
+    if (phase === "ready") { if (pim().wire && pim().wire.loadMedia) pim().wire.loadMedia(true); if (j.refresh) j.refresh(); } /* the list reloads, so Size fills in */
   }
   function poll(j) {
     j.timer = setTimeout(function () {
@@ -85,11 +85,14 @@
     var prog = el("div", "pim-vid-prog"), bar = el("div", "pim-vid-bar"), fill = el("span", "pim-vid-fill"), note = el("p", "dash-copy pim-vid-note");
     errAll.hidden = true; errAll.setAttribute("role", "alert"); fileErr.hidden = true; fileErr.setAttribute("role", "alert");
     fileInput.setAttribute("type", "file"); fileInput.setAttribute("accept", "video/*"); fileInput.setAttribute("id", kit.nextId("pim-vfile"));
+    fileInput.hidden = true; fileInput.setAttribute("tabindex", "-1"); fileInput.setAttribute("aria-hidden", "true");
+    var chooseBtn = kit.btn("Choose a video", ""), fileName = el("span", "pim-vid-file", "No video chosen");
+    chooseBtn.setAttribute("type", "button"); chooseBtn.setAttribute("aria-describedby", fileInput.id + "-name"); fileName.setAttribute("id", fileInput.id + "-name"); fileName.setAttribute("aria-live", "polite");
     go.setAttribute("type", "button"); paste.setAttribute("type", "button");
     bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", "Upload progress"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.setAttribute("aria-valuenow", "0");
     bar.appendChild(fill); prog.appendChild(bar); prog.appendChild(note); note.setAttribute("role", "status"); prog.hidden = true;
 
-    function busy(on) { fileInput.disabled = on; nameCtl.input.disabled = on; altCtl.input.disabled = on; go.disabled = on; paste.disabled = on; }
+    function busy(on) { fileInput.disabled = on; chooseBtn.disabled = on; nameCtl.input.disabled = on; altCtl.input.disabled = on; go.disabled = on; paste.disabled = on; }
     function show(j) {
       var pct = Math.max(0, Math.min(100, Math.round((j.pct || 0) * 100)));
       prog.hidden = false;
@@ -104,10 +107,11 @@
     function onClose() { if (job) { job.on = null; if (job.phase === "uploading" && job.abort) job.abort(); } }
 
     d = kit.dialog({ title: "Add a video", onClose: onClose, build: function (body, foot) {
-      var lab = el("label", "", "Video file *"), fld = el("div", "field pim-field");
-      lab.setAttribute("for", fileInput.id);
+      var lab = el("p", "pim-lab", "Video file *"), fld = el("div", "field pim-field"), pickRow = el("div", "pim-vid-pick");
+      pickRow.appendChild(chooseBtn); pickRow.appendChild(fileName); pickRow.appendChild(fileInput);
+      chooseBtn.addEventListener("click", function () { fileInput.click(); });
       body.appendChild(el("p", "dash-copy", "Upload a video file from your computer. It is kept in your own video library, ready for your products and pages."));
-      fld.appendChild(lab); fld.appendChild(fileInput); fld.appendChild(fileErr); body.appendChild(fld);
+      fld.appendChild(lab); fld.appendChild(pickRow); fld.appendChild(fileErr); body.appendChild(fld);
       nameCtl = P.controls.make({ key: "name", label: "Name", type: "text", max: 160 }, {});
       altCtl = P.controls.make({ key: "alt", label: "Description", type: "text", max: 160 }, {});
       nameRow = kit.fieldRow("Name", nameCtl, { help: "Leave empty to use the file's name." });
@@ -115,6 +119,7 @@
       nameCtl.input.addEventListener("input", function () { nameTouched = true; });
       fileInput.addEventListener("change", function () {
         var f = fileInput.files && fileInput.files[0]; fileErr.hidden = true;
+        fileName.textContent = f ? f.name : "No video chosen";
         if (f && (!nameTouched || !nameCtl.get().trim())) { nameCtl.set(baseName(f.name).slice(0, 160)); nameTouched = false; }
       });
       body.appendChild(nameRow.el); body.appendChild(altRow.el); body.appendChild(prog); body.appendChild(errAll);
@@ -149,7 +154,7 @@
           }
           var m = res.data && res.data.media, up = res.data && res.data.upload;
           if (!m || m.id == null || !uploadOk(up)) { busy(false); prog.hidden = true; errAll.textContent = RETRY; errAll.hidden = false; return; }
-          job = jobs[m.id] = { id: m.id, phase: "uploading", pct: 0, error: "", abort: null, timer: 0, tags: [], on: show, misses: 0, polls: 0 };
+          job = jobs[m.id] = { id: m.id, phase: "uploading", pct: 0, error: "", abort: null, timer: 0, tags: [], on: show, misses: 0, polls: 0, refresh: function () { if (done) done(m); } };
           cancel.textContent = "Cancel"; show(job);
           if (P.wire && P.wire.loadMedia) P.wire.loadMedia(true);
           if (done) done(m); /* the row is in the library list now */
@@ -158,6 +163,7 @@
       });
       foot.appendChild(cancel); foot.appendChild(go);
     } });
+    if (document.activeElement && document.activeElement.blur && d.el.contains(document.activeElement)) document.activeElement.blur(); /* nothing is focused on open */
     return d;
   }
 

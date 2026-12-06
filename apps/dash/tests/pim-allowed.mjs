@@ -41,6 +41,13 @@ FILE_RULES["pim-lib-media.js"] = [
     ["vb.addEventListener(\"click\", function () { videoDialog(function ()", "vb.addEventListener(\"click\", function () { (window.NOPimVideo ? window.NOPimVideo.dialog : videoDialog)(function ()"],
 ];
 
+/* 4. pim-fields.js: the video help (z8uq9mqbqk). In the dash a video is added in the media library with Add a video; HQ keeps its paste text. */
+FILE_RULES["pim-fields.js"] = [
+  ["help: \"Pick a video from the media library. Add one there with its Bunny Stream embed link.\" }),", "help: \"Pick a video from the media library (add it there with Add a video).\" }),"],
+  ["help: \"Pick a video from the media library (added there with its Bunny Stream embed link).\" }),", "help: \"Pick a video from the media library (add it there with Add a video).\" }),"],
+  ["t(\"video\", \"Step video\", \"usage\", { type: \"media\", mediaKind: \"video\" })", "t(\"video\", \"Step video\", \"usage\", { type: \"media\", mediaKind: \"video\", help: \"Pick a video from the media library (add it there with Add a video).\" })"],
+];
+
 export function transform(file, text) {
   let out = text.split(PREFIX[0]).join(PREFIX[1]);
   for (const [from, to] of FILE_RULES[file] || []) {

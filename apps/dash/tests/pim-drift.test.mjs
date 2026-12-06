@@ -20,9 +20,9 @@ test("the dash has the HQ pim files and no others (never the development sample 
   assert.ok(!fs.existsSync(path.join(DASH_PIM, "pim-fake.js")));
 });
 
-test("the allowed list is small and explicit: the address prefix, six lines of the page shell and six of the media library", () => {
+test("the allowed list is small and explicit: the address prefix, six lines of the page shell and six of the media library and three of the video help", () => {
   assert.deepEqual(PREFIX, ['"/products/', '"/product-information/']);
-  assert.deepEqual(Object.keys(FILE_RULES), ["pim-app.js", "pim-lib-media.js"]);
+  assert.deepEqual(Object.keys(FILE_RULES), ["pim-app.js", "pim-lib-media.js", "pim-fields.js"]);
   assert.equal(FILE_RULES["pim-app.js"].length, 6);
   /* pim-api.js is byte for byte the HQ file except the address prefix (it has none): the API base is applied by pim-dash.js. */
   assert.equal(dashText("pim-api.js"), hqText("pim-api.js"));

@@ -423,3 +423,6 @@ body.modal-open { overflow: hidden; }
 :is(#view-pim, .modal) .pim-vid-alt .hint { margin: 0; }
 :is(#view-pim, .modal) .pim-vid-tag { margin-left: 8px; min-height: 22px; font-size: 13px; padding: 0 10px; vertical-align: middle; }
 @media (prefers-reduced-motion: reduce) { :is(#view-pim, .modal) .pim-vid-fill { transition: none; } }
+
+:is(#view-pim, .modal) .pim-vid-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+:is(#view-pim, .modal) .pim-vid-file { min-width: 0; overflow-wrap: anywhere; color: var(--ink-soft); }

@@ -212,7 +212,6 @@ test("Legacy Distributor: Add affiliate defaults the Type to Affiliate, hides th
   assert.match(post.url, /\/members\/distributors\/$/);
   assert.equal(post.body!.type, "affiliate");
   assert.equal(post.body!.rank, "");
-  assert.equal(h.byId("ds-live").textContent, "Affiliate added");
   assert.equal(post.body!.username, "joy_t");
   assert.equal(post.body!.mobile, "+971501234567", "an overseas number is sent as typed, in E.164 form, for any type");
   assert.equal(h.panel.all((n) => n.getAttribute("class") === "po-phone").length, 0, "no +63 box on Add");

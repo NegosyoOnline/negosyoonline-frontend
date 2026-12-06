@@ -279,13 +279,13 @@ html[data-theme="dark"] .phq .sms-app {
 .phq .rl-none { font-family: inherit; font-size: 14px; color: var(--mut); border-radius: 8px; }
 /* the input group: the link box with Copy and Open attached to its right end (shared border, inner corners square, outer corners round) */
 .phq .rl-group { display: flex; align-items: stretch; min-width: 0; }
-.phq .rl-group .phq-btn.rl-icon { box-sizing: border-box; width: 44px; height: 40px; min-height: 40px; padding: 0; margin-left: -1px; border-radius: 0; }
+.phq .rl-group .phq-btn.rl-icon { box-sizing: border-box; flex: 0 0 auto; width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; margin-left: -1px; border-radius: 0; }
 .phq .rl-group .phq-btn.rl-icon:last-child { border-radius: 0 8px 8px 0; }
 .phq .phq-btn-ghost { background: transparent; color: var(--g2); border: 1px solid var(--g2); }
 .phq .phq-btn-ghost:hover { background: var(--tint); color: var(--g); }
 /* Above a phone every row shares the list's two columns (subgrid): the description gets about 55-60%, the link group about 40-45%, so the groups line up. */
 @media (min-width: 901px) { .phq .rl-list { display: grid; grid-template-columns: minmax(0, 11fr) minmax(280px, 9fr); column-gap: 24px; } .phq .rl-row { grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 24px; } .phq .rl-none { grid-column: 2; } }
-@media (max-width: 900px) { .phq .rl-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } .phq .rl-info { display: contents; } .phq .rl-desc { margin: 0; } .phq .rl-group .phq-btn.rl-icon { height: 44px; min-height: 44px; } .phq .rl-link { height: 44px; line-height: 42px; } }
+@media (max-width: 900px) { .phq .rl-row { grid-template-columns: minmax(0, 1fr); gap: 6px; } .phq .rl-info { display: contents; } .phq .rl-desc { margin: 0; } .phq .rl-group .phq-btn.rl-icon { width: 44px; min-width: 44px; height: 44px; min-height: 44px; } .phq .rl-link { height: 44px; line-height: 42px; } }
 html[data-theme="dark"] .phq .rl-name { color: #E6EDE9; }
 html[data-theme="dark"] .phq .rl-link { background: #121B17; border-color: #2C3A33; color: #E6EDE9; }
 html[data-theme="dark"] .phq .phq-btn-ghost { color: var(--sante-green-on-dark,#7FD6A0); border-color: var(--sante-green-on-dark,#5BBE82); background: transparent; }

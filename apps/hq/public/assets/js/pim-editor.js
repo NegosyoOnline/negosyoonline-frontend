@@ -17,7 +17,7 @@
   function labelKey(key) { return key.replace(/_id$/, "") + "_name"; }
 
   function open(o) {
-    var scope = o.scope, rec = kit.clone(o.record) || {}, isNew = !rec.id, list = fields.forScope(scope), slots = {}, tabs, panels = {}, dirty = false, saving = false;
+    var scope = o.scope, rec = kit.clone(o.record) || {}, isNew = !rec.id, list = fields.forScope(scope).filter(function (f) { return !(f.key === "name" && scope === "variant" && isNew); }), slots = {}, tabs, panels = {}, dirty = false, saving = false;
     var root = el("div", "pim-editor view"), slugTouched = !isNew, bar = null;
     var noun = scope === "family" ? "family" : "variant";
 
@@ -146,12 +146,7 @@
       ro.appendChild(strong); ro.appendChild(document.createTextNode(rec.category_name ? rec.category_name + " (set on the family)" : "set on the family"));
       panels.basic.insertBefore(ro, panels.basic.children[1] || null);
     }
-    /* a variant's name is its catalog product's: shown, never edited */
-    if (scope === "variant" && panels.basic) {
-      var nm = el("p", "dash-copy pim-derived"), nms = el("strong", "", "Name: ");
-      nm.appendChild(nms); nm.appendChild(document.createTextNode(rec.name ? rec.name + " (from the catalog product)" : "from the catalog product with this SKU"));
-      panels.basic.insertBefore(nm, panels.basic.children[1] || null);
-    }
+    /* a saved variant's name is its catalog product's, edited here (the slug stays: it is the product's address) */
     /* a saved variant stays in its family */
     if (scope === "variant" && !isNew && slots.family_id) slots.family_id.control.setReadOnly(true);
     /* BE-2: the SKU links the catalog product and cannot change (409 sku_locked) */

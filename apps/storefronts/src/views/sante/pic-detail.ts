@@ -43,7 +43,7 @@ export const ORDER_HOST = "partner.mysante.com";
 export const ORDER_REF = /^[A-Za-z0-9_=-]{1,64}$/;
 /** The official order address (ruling PIC-ORDER-DOMAIN): https, host exactly partner.mysante.com, no userinfo, no port, no cart= parameter.
     The backend adds the member's own Santé referral code as ref=<code> (ruling SANTE-REF-PER-MEMBER), so exactly one ref=<code> is allowed,
-    where the code is 1 to 64 of letters, digits, _ = - (the backend's own rule). A repeated, empty or malformed ref, or any other-case
+    where the code is 1 to 64 of letters, digits, _ = - (the backend's own rule; "=" may be sent as %3D). A repeated, empty or malformed ref, or any other-case
     spelling of the key (REF=, Ref=), is refused, as is cart= in any case. Anything else is "". */
 export function orderUrl(raw: string): string {
   let u: URL;
@@ -55,7 +55,9 @@ export function orderUrl(raw: string): string {
     const key = (eq < 0 ? part : part.slice(0, eq)).toLowerCase();
     if (key === "cart") return "";
     if (key !== "ref") continue;
-    if (eq < 0 || part.slice(0, eq) !== "ref" || !ORDER_REF.test(part.slice(eq + 1))) return "";
+    if (eq < 0 || part.slice(0, eq) !== "ref") return "";
+    const val = part.slice(eq + 1); // the backend percent-encodes the code, so "=" arrives as %3D; every other escape is refused
+    if (!/^(?:[A-Za-z0-9_=-]|%3[Dd])+$/.test(val) || !ORDER_REF.test(decodeURIComponent(val))) return "";
     if (++refs > 1) return "";
   }
   return /^[^\s"'<>]+$/.test(raw) ? u.toString() : "";

@@ -186,7 +186,7 @@ test("the order address is accepted only on https partner.mysante.com without us
 });
 
 test("the official order button: the member's own ref (as the backend adds it) and no ref both keep the button enabled", async () => {
-  for (const url of ["https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=ABC123", "https://partner.mysante.com/p/storefront-sphb01001?ref=a_b-c=&country=PH", "https://partner.mysante.com/p/storefront-sphb01001?ref=" + "a".repeat(64) + "&country=PH", "https://partner.mysante.com/p/storefront-sphb01001?country=PH"]) {
+  for (const url of ["https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=ABC123", "https://partner.mysante.com/p/storefront-sphb01001?ref=a_b-c=&country=PH", "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=AB%3DC", "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=AB=C", "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=AB%3dC", "https://partner.mysante.com/p/storefront-sphb01001?ref=" + "a".repeat(64) + "&country=PH", "https://partner.mysante.com/p/storefront-sphb01001?country=PH"]) {
     const body = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url, enabled: true, note: "" } }))] })), "sample-canister")).text());
     assert.match(body, /<a class="pic-order" href="https:\/\/partner\.mysante\.com\/p\/storefront-sphb01001\?/, url);
     assert.doesNotMatch(body, /disabled/, url);

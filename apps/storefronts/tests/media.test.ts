@@ -65,6 +65,7 @@ test("the page lists the assets with Copy caption and Download, the filter rail 
   const body = await text(r);
   assert.doesNotMatch(body, /Promotion materials|Ready-to-post photos|ml-head|ml-eyebrow|ml-rail|ml-layout|data-ml-filters|ml-scrim/); // G6: no heading block, no filter column
   assert.match(body, /data-md-page="partnership"/);
+  assert.match(body, /<div class="card-title">Media Library<\/div><div class="card-sub">Photos and videos you can share\.<\/div>/); // one line under the card title
   assert.match(body, /<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" hidden>\s*<section class="phq-card phq-store">[^]*?<div class="ml-page" data-ml-page>/);
   assert.doesNotMatch(body, /media-strip|media-tile|Open the Media Library/);
   assert.doesNotMatch(body, /\/dashboard\/media\//);

@@ -85,7 +85,7 @@ function prospectRow(p: Prospect): Markup {
 function prospectsSection(hub: Hub, ownerList?: Markup): Markup {
   if (ownerList) {
     return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects">
-  <section class="phq-card phq-store">${cardHead(I.target, "Prospects", "Everyone who visited your store and where they are in the journey")}${ownerList}</section></div>`;
+  <section class="phq-card phq-store">${cardHead(I.target, "Prospects", "Everyone who visited your store, by stage")}${ownerList}</section></div>`;
   }
   const rows = hub.prospects.slice(0, 200);
   return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects">
@@ -107,13 +107,13 @@ function prospectsSection(hub: Hub, ownerList?: Markup): Markup {
 
 function teamRow(m: TeamMember): Markup {
   return html`<tr data-phq-row data-type="${m.type}" data-text="${m.name.toLowerCase()}"><td class="tbl-who">${who(m.name, "")}</td>
-    <td data-label="Type"><span class="badge ${m.type === "distributor" ? "b-member" : "b-lead"}">${m.type === "distributor" ? "Distributor" : "Member"}</span></td><td class="muted" data-label="Joined">${dateText(m.joined) || "—"}</td></tr>`;
+    <td data-label="Type"><span class="badge b-lead">${m.type === "distributor" ? "Distributor" : "Member"}</span></td><td class="muted" data-label="Joined">${dateText(m.joined) || "—"}</td></tr>`;
 }
 
 function teamSection(hub: Hub, ownerTeam?: Markup): Markup {
   if (ownerTeam) {
     return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
-  <section class="phq-card phq-store">${cardHead(I.users, "My Team", "Your store's contacts, distributors and imports")}${ownerTeam}</section></div>`;
+  <section class="phq-card phq-store">${cardHead(I.users, "My Team", "Your store's contacts and distributors")}${ownerTeam}</section></div>`;
   }
   const rows = hub.team.slice(0, 200);
   return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
@@ -184,7 +184,7 @@ export type MediaData = { state: "ok"; total: number; f: Filters; list: MediaLis
    the filter pills and the grid; no heading block and no filter column, so the page is two columns, the vertical menu and this card (PARTNER-UI-UPDATE-1-FIX-2 G6). */
 function mediaSection(m: MediaData): Markup {
   return html`<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" hidden>
-  <section class="phq-card phq-store">${cardHead(I.photo, "Media Library", "")}
+  <section class="phq-card phq-store">${cardHead(I.photo, "Media Library", "Photos and videos you can share.")}
   ${m.state === "failed"
     ? html`<p class="phq-empty" data-phq="media-failed">The Media Library could not load right now. Please try again shortly.</p>`
     : mediaLibrary(m.f, m.list, m.items, m.items.length)}
@@ -195,7 +195,7 @@ function mediaSection(m: MediaData): Markup {
    Distributor screen as the former My Team tab, drawn by js/store-distributors.js into the panel when the item opens (js/pack-partnership.js); its script and sheet load only when this section is drawn. */
 function legacySection(): Markup {
   return html`<div id="phq-sec-legacy" class="phq-sec" data-phq-sec="legacy" hidden>
-  <section class="phq-card phq-store">${cardHead(I.users, "Legacy Distributor", "")}
+  <section class="phq-card phq-store">${cardHead(I.users, "Legacy Distributor", "A legacy TWC list, not the official distributor list")}
   <div class="sms-app so-legacy" id="pp-dash-legacy" data-dist-sample="${asset("data/distributors-sample.csv")}"><div id="phq-legacy-panel"></div></div>
   </section></div>`;
 }
@@ -212,7 +212,7 @@ function settingsSection(hub: Hub, rank: unknown, distributor: boolean): Markup 
       <div><dt>Referral link</dt><dd>${hub.referral_link
         ? html`<span class="set-link tnum" title="${hub.referral_link}">${hub.referral_link}</span> <button class="phq-btn phq-btn-sm" type="button" data-phq-copy="${hub.referral_link}" data-phq-msg="Referral link copied.">Copy</button>`
         : html`<span class="muted">${NO_LINK}</span>`}</dd></div>
-      <div><dt>Membership</dt><dd><span class="badge b-member">${distributor ? "Distributor" : "Member"}</span></dd></div>
+      <div><dt>Membership</dt><dd><span class="badge b-lead">${distributor ? "Distributor" : "Member"}</span></dd></div>
       <div><dt>Current rank</dt><dd data-phq="settings-rank">${r.label}</dd></div>
     </dl>
     <p class="card-sub">Share your referral link. Everyone who joins through it becomes part of your team, and you can follow them under My Team.</p>

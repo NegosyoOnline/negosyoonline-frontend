@@ -205,3 +205,18 @@ test("Products cards: the photo fills the box (cover, no side bands) and a 1px l
   assert.match(css, /html\[data-theme="dark"\] \.pic-ps \{[^}]*--pic-line: #2C3A33/); // the line token has a dark value
   assert.match(css, /@media \(max-width: 479px\) \{[^]*?\.pic-pimg \{[^}]*border: 1px solid var\(--pic-line\); border-radius: 10px;/);
 });
+
+test("the product pages use the shared member page container: pic-base.css sets no container, bar or shell box of its own", () => {
+  const base = readFileSync(new URL("../public/assets/sante/css/pic-base.css", import.meta.url), "utf8");
+  const rules = base.replace(/\/\*[^]*?\*\//g, "");
+  assert.doesNotMatch(rules, /\.e4|\.shell|\.pdn|1240px/);
+  const bar = readFileSync(new URL("../public/assets/sante/css/pack-member-bar.css", import.meta.url), "utf8");
+  assert.match(bar, /^\.e4 \.shell \{ max-width: min\(1600px, calc\(50vw \+ 620px\)\); padding: 24px 15px 40px; \}$/m); // the one container every page shares
+  for (const f of ["pic-detail.css", "pic-catalog.css", "pic-shell.css"]) assert.doesNotMatch(readFileSync(new URL(`../public/assets/sante/css/${f}`, import.meta.url), "utf8").replace(/\/\*[^]*?\*\//g, ""), /\.(?:shell|pdn-inner)\b/, f);
+});
+
+test("no page root is capped narrower than the shared container: .mh (Home, Help Center) has no max-width", () => {
+  const css = readFileSync(new URL("../public/assets/sante/css/pack-member-home.css", import.meta.url), "utf8");
+  assert.match(css, /^\.mh \{ position: relative; max-width: none; margin: 0 auto; \}/m);
+  assert.doesNotMatch(css.replace(/\/\*[^]*?\*\//g, ""), /^\.mh \{[^}]*max-width: 1200px/m);
+});

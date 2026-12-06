@@ -62,15 +62,16 @@ test("a Member and a Distributor each see both pages with their own username lin
       const end = row.indexOf("</li>");
       const r = row.slice(0, end);
       assert.ok(r.includes(`data-phq-copy="${link}"`) && r.includes(`href="${link}" target="_blank"`), p.key);
-      assert.ok(r.includes(`class="rl-link tnum" title="${link}"`), p.key); // the full URL in the title, the box is one line
+      assert.ok(r.includes(`class="rl-link tnum" title="${link}">${link}</div>`), p.key); // the full URL with https://, one line by CSS
+      assert.match(r, /class="rl-group"><div class="rl-link[\s\S]*rl-icon[\s\S]*rl-icon[\s\S]*<\/div>\s*$/); // box, Copy and Open are one input group
       assert.match(r, /aria-label="Copy link" title="Copy link"[\s\S]*aria-label="Open page" title="Open page"/);
       assert.doesNotMatch(r, />Copy<|>Share<|>Open<|data-phq-share|rl-hint|rl-purpose/); // icon-only buttons, no Share
       assert.ok(r.includes(`<p class="rl-desc" title="${p.description}">${p.description}</p>`), p.key);
     }
     assert.doesNotMatch(h.slice(h.indexOf("phq-cols")), /funnel(?!\/)/i); // path segments only, never shown wording
     assert.doesNotMatch(h, /Your referral link<|rank-eyebrow|ref-bar/);
-    assert.match(h, /For new members, who join your team\./);
-    assert.match(h, /For TWC affiliates\. Limited time only\./);
+    assert.match(h, /For anyone new to Santé\. They get 2 boxes of Santé Barley and unlock a lifetime membership, and they join your team\./);
+    assert.match(h, /For TWC affiliates who are not yet Santé Members\. They can upgrade to a Santé membership during the limited-time Upgrade Sale\./);
     assert.ok(h.includes('href="https://www.santetest.com/funnel/membership-pack/?ref=ana.reyes"') && !h.includes("landing-page"));
   }
 });
@@ -96,7 +97,8 @@ test("the script has no Share wiring; the sheet keeps the link and the descripti
   const css = readFileSync(path.join(root, "css/pack-partnership.css"), "utf8");
   assert.match(css, /\.phq \.rl-row/);
   assert.match(css, /\.phq \.rl-link \{[^}]*white-space: nowrap; overflow: hidden; text-overflow: ellipsis;/);
-  assert.match(css, /\.phq \.rl-desc \{[^}]*white-space: nowrap; overflow: hidden; text-overflow: ellipsis;/);
+  assert.doesNotMatch(css, /\.phq \.rl-desc \{[^}]*(nowrap|ellipsis)/); // the description may wrap
+  assert.match(css, /\.phq \.rl-group/);
   assert.match(css, /html\[data-theme="dark"\] \.phq \.rl-link/);
 });
 

@@ -2,24 +2,39 @@
    another site, or from nowhere, is refused before anything is read. */
 import type { Dash } from "./dashboard-flow.ts";
 import { callFor, forbidden, postIsSameOrigin } from "./member.ts";
-import { siteFor } from "./site.ts";
-import { neutralNotFound } from "../views/neutral.ts";
+import { siteLookup } from "./site.ts";
+import { neutralNotFound, siteUnavailable } from "../views/neutral.ts";
 
-export async function dashFor(request: Request): Promise<Dash | null> {
-  const site = await siteFor(request);
-  if (!site) return null;
+/** The page to answer instead of the dashboard: the 503 try-again page while the API is down (GET retries the same path and
+    query; a POST can only retry its path), the neutral 404 for a site that is not served. */
+export function noDash(request: Request, down: boolean): Response {
+  if (!down) return neutralNotFound();
+  const url = new URL(request.url);
+  return siteUnavailable(request.method === "GET" ? url.pathname + url.search : url.pathname);
+}
+
+async function dashLookup(request: Request): Promise<{ d: Dash } | { down: boolean }> {
+  const found = await siteLookup(request);
+  if (!found || !("site" in found)) return { down: found !== null };
   const call = callFor(request);
-  return { site, call, calls: { env: call.env } };
+  return { d: { site: found.site, call, calls: { env: call.env } } };
+}
+
+/** The other dashboard routes (the proxies, the bell) keep this: any lookup failure is the neutral 404. */
+export async function dashFor(request: Request): Promise<Dash | null> {
+  const found = await dashLookup(request);
+  return "d" in found ? found.d : null;
 }
 
 export async function dashGet(request: Request, run: (d: Dash) => Promise<Response>): Promise<Response> {
-  const d = await dashFor(request);
-  return d ? run(d) : neutralNotFound();
+  const found = await dashLookup(request);
+  return "d" in found ? run(found.d) : noDash(request, found.down);
 }
 
 export async function dashPost(request: Request, run: (d: Dash, form: FormData) => Promise<Response>): Promise<Response> {
-  const d = await dashFor(request);
-  if (!d) return neutralNotFound();
+  const found = await dashLookup(request);
+  if (!("d" in found)) return noDash(request, found.down);
+  const d = found.d;
   if (!postIsSameOrigin(request)) return forbidden();
   let form: FormData;
   try {

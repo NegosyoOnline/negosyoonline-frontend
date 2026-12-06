@@ -83,7 +83,7 @@ test("the product page: breadcrumbs, hero, gallery, highlights, Product at a Gla
   assert.match(main, /data-pic-gallery/);
   assert.equal([...main.matchAll(/class="pic-thumb"/g)].length, 2);
   assert.match(main, /aria-label="Show photo 1 of 2" aria-pressed="true"/);
-  assert.equal([...main.matchAll(/class="pic-tick"/g)].length, 2);
+  assert.equal([...main.matchAll(/class="pic-tick"/g)].length, 4); // the hero list and the Overview "Why it stands out" block, both from the same highlights
   assert.match(main, /Product at a Glance/);
   assert.match(main, /<span>Packaging:<\/span><\/dt><dd>200g Canister<\/dd>/);
   assert.match(main, /About the Product/);
@@ -157,21 +157,46 @@ test("menu set: Overview, Nutrition Facts, How to Use, Science & Research, Media
   assert.match(body, /id="pic-tab-ingredients"[^>]*><span class="pic-vlbl">Nutrition Facts</);
   assert.match(body, /<span class="pic-vlbl">Media Library</);
   assert.doesNotMatch(body, /Ingredients &amp; Nutrition|pic-panel-benefits|pic-panel-quality|pic-panel-distributor|pic-tab-quality/);
-  assert.match(body, /Distributor(&#x27;|')s Corner/); // still previewed in the Overview
+  assert.doesNotMatch(body, /Distributor(&#x27;|')s Corner|pic-tile|distributor\//); // the Overview preview is gone
   for (const q of ["?tab=benefits", "?tab=quality", "?tab=distributor"]) assert.equal(panelHidden(await mk(q), "overview"), false, q);
   const alias = await mk("?tab=nutrition");
   assert.equal(panelHidden(alias, "ingredients"), false);
   assert.equal(panelHidden(alias, "overview"), true);
 });
 
-test("Health & Wellness: Overview shows the first six topics, no View All button (the Benefits tab is gone); Learn More opens the topic", async () => {
+test("Health & Wellness: Overview lists ALL topics; Learn More opens the popup (a link with data-pic-topic, a dialog), the link still works without script", async () => {
   const f = fake({ ...base(), [P]: [ok(PRODUCT())] });
   const body = await (await picDetailPage(dashOf(f), "sample-canister")).text();
   const overview = body.slice(body.indexOf('data-pic-panel="overview"'));
-  assert.equal([...overview.matchAll(/class="pic-topic"/g)].length, 6);
+  assert.equal([...overview.matchAll(/class="pic-topic"/g)].length, 7);
   assert.doesNotMatch(body, /View All Health Topics|tab=benefits/);
-  assert.match(overview, /href="\/dashboard\/products\/sample-canister\/wellness\/topic-a\/"/);
+  assert.match(overview, /href="\/dashboard\/products\/sample-canister\/wellness\/topic-a\/" data-pic-topic="topic-a"/);
+  assert.match(body, /<dialog class="pic-dialog pic-topic-dialog" data-pic-topic-dialog aria-labelledby="pic-topic-dlg-h">[\s\S]*data-pic-topic-close[\s\S]*data-pic-topic-body/);
   assert.match(overview, /Explore the nutritional properties of this product/); // the default supporting text
+  const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
+  assert.match(js, /showModal\(\)/);
+  assert.match(js, /\[data-md-page='pic-topic'\] section\.pic-card/); // the popup shows the topic page's own sections
+  const none = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ health: null }))] })), "sample-canister")).text();
+  assert.doesNotMatch(none, /pic-topic-dialog/);
+});
+
+test("Overview rework: no Distributor's Corner tiles even for a distributor; \"Why it stands out\" lists the product's highlights; a 16:9 picture that is not the hero's first photo; each hidden when empty", async () => {
+  const mk = async (over: Record<string, unknown>) => {
+    const b = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ distributor: { tiles: ["qa", "claims"] }, ...over }))] })), "sample-canister")).text();
+    return b.slice(b.indexOf('data-pic-panel="overview"'), b.indexOf('data-pic-panel="ingredients"') > 0 ? b.indexOf('data-pic-panel="ingredients"') : b.indexOf('data-pic-panel="media"'));
+  };
+  const ov = await mk({});
+  assert.doesNotMatch(ov, /pic-tile|pic-corner|distributor\//);
+  assert.match(ov, /<h2 id="pic-adv-h">Why it stands out<\/h2>/);
+  assert.equal([...ov.slice(ov.indexOf("pic-adv-list")).matchAll(/class="pic-tick"/g)].length >= 2, true);
+  assert.match(ov, new RegExp(`<figure class="pic-ovimg"><img src="${BLOB2.replace(/[.]/g, "\\.")}"`)); // the second gallery photo; the first is the hero's
+  assert.doesNotMatch(ov, new RegExp(`class="pic-ovimg"><img src="${BLOB.replace(/[.]/g, "\\.")}"`));
+  const lifestyle = await mk({ gallery: [{ url: BLOB, alt: "A", kind: "packaging" }, { url: BLOB2, alt: "B", kind: "label" }, { url: "https://abc123.public.blob.vercel-storage.com/pic/c.png", alt: "C", kind: "lifestyle" }] });
+  assert.match(lifestyle, /class="pic-ovimg"><img src="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/c\.png"/);
+  const one = await mk({ gallery: [{ url: BLOB, alt: "A", kind: "packaging" }], about: null });
+  assert.doesNotMatch(one, /pic-ovimg/);
+  const none = await mk({ highlights: [] });
+  assert.doesNotMatch(none, /Why it stands out|pic-adv/);
 });
 
 test("Media Library: the gallery photos (open in a new tab) and Bunny videos in a grid; a non-Bunny video is dropped; empty says so", async () => {
@@ -258,20 +283,11 @@ test("Distributor's Corner is hidden from a member (the answer has none): no tab
   assert.doesNotMatch(b2, /pic-tab-distributor|pic-tile/);
 });
 
-test("Distributor's Corner for a distributor: the Overview preview with a tile for each module the answer lists (no tab of its own)", async () => {
-  const f = fake({ ...base(), [P]: [ok(PRODUCT({ distributor: { tiles: ["qa", "claims"] } }))] });
-  const body = await (await picDetailPage(dashOf(f), "sample-canister")).text();
-  assert.ok(!tabIds(body).includes("distributor"));
-  assert.match(body, /href="\/dashboard\/products\/sample-canister\/distributor\/qa\/"[^>]*>[^]*?Customer Q&amp;A/);
-  assert.match(body, /href="\/dashboard\/products\/sample-canister\/distributor\/claims\/"/);
-  assert.doesNotMatch(body, /distributor\/guide\/|distributor\/marketing\//);
-});
-
 test("Science & Research and Related Products and store articles appear in Overview only when present; the research tab marks the evidence scope", async () => {
   const research = { summary: "Sample summary of records.", count: 12, publications: [{ id: "r1", title: "Sample study", year: "2020", authors: "A. Author", journal: "Sample Journal", study_type: "RCT", scope: "ingredient", subject: "an ingredient", topics: ["Sample Topic A"], summary: "Sample plain summary", findings: "Sample findings", limitations: "Sample limits", links: { doi: "10.1000/sample", pubmed: "123456", url: "javascript:1", document: "" } }] };
   const f = fake({ ...base(), [P]: [ok(PRODUCT({ research, related: [{ slug: "sample-10s", name: "Sample 10's", variant_label: "With Sample", packaging: "10 sachets", image: null }], store_articles: [{ id: "part_1", title: "Store piece", summary: "", cover_url: "" }] }))] });
   const body = await (await picDetailPage(dashOf(f), "sample-canister")).text();
-  assert.match(body, /Science &amp; Research Highlights/);
+  assert.doesNotMatch(body.slice(0, body.indexOf('data-pic-panel="ingredients"') > 0 ? body.indexOf('data-pic-panel="ingredients"') : body.indexOf('data-pic-panel="research"')), /Science &amp; Research Highlights/); // replaced in the Overview by "Why it stands out"
   assert.match(body, /12 reviewed references/);
   assert.match(body, /href="\/dashboard\/products\/sample-10s\/"/);
   assert.match(body, /Articles from your store/);

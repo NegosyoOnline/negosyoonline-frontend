@@ -278,6 +278,15 @@ function downloadDialog(downloads: Download[]): Markup {
     (fieldset + legend, a shared name, a round bullet and the label; never a button, so nothing looks like the order button), a fixed fact for one value.
     js/pic-detail.js swaps the page in place when a radio changes (data-href is that item's own page, ?tab= kept). A value no item can give with the earlier
     choices kept is a disabled radio with the reason as text (aria-describedby). The browser's own arrow-key handling moves between the enabled radios. */
+/** The health topic popup: js/pic-detail.js fills it with that topic's own page (the same sections the topic page shows) when Learn More is clicked; without script the link goes to that page. */
+function topicDialog(p: Detail): Markup {
+  if (!p.health || p.health.topics.length === 0) return html``;
+  return html`<dialog class="pic-dialog pic-topic-dialog" data-pic-topic-dialog aria-labelledby="pic-topic-dlg-h">
+  <div class="pic-dialog-hd"><h2 id="pic-topic-dlg-h" data-pic-topic-title></h2><button type="button" class="pic-x" data-pic-topic-close aria-label="Close">${picIcon("close", 20)}</button></div>
+  <div class="pic-topic-dlg-body" data-pic-topic-body></div>
+</dialog>`;
+}
+
 function variantControls(plan: VariantPlan, tab: TabId): Markup {
   const q = tab === "overview" ? "" : `?tab=${tab}`;
   return html`<div class="pic-variants" data-pic-variants>
@@ -329,7 +338,7 @@ function topicCard(slug: string, t: Topic): Markup {
   <div class="pic-topic-bd">
     <h3>${t.name}</h3>
     ${t.summary ? html`<p>${t.summary}</p>` : ""}
-    <a class="pic-more" href="${topicHref(slug, t.slug)}">Learn More${picIcon("arrow", 16)}<span class="pic-sr"> about ${t.name}</span></a>
+    <a class="pic-more" href="${topicHref(slug, t.slug)}" data-pic-topic="${t.slug}">Learn More${picIcon("arrow", 16)}<span class="pic-sr"> about ${t.name}</span></a>
   </div>
 </article>`;
 }
@@ -348,7 +357,7 @@ function aboutCard(p: Detail): Markup {
 
 function healthSection(p: Detail): Markup {
   if (!p.health || p.health.topics.length === 0) return html``;
-  const topics = p.health.topics.slice(0, 6);
+  const topics = p.health.topics;
   return html`<section class="pic-health" aria-labelledby="pic-health-h">
   <div class="pic-health-hd"><span class="pic-health-ic">${picIcon("leaf", 34)}</span><div><h2 id="pic-health-h">Health &amp; Wellness Benefits</h2><p>${p.health.intro || HEALTH_INTRO}</p></div></div>
   <div class="pic-topics">${topics.map((t) => topicCard(p.slug, t))}</div>
@@ -361,23 +370,24 @@ const TILES: Record<string, { label: string; icon: string }> = {
 };
 export const tileLabel = (m: string): string => TILES[m]?.label ?? m;
 
-function cornerPanel(p: Detail): Markup {
-  if (!p.distributor) return html``;
-  return html`<section class="pic-corner" aria-labelledby="pic-corner-h">
-  <div class="pic-corner-hd"><span class="pic-corner-ic">${picIcon("sparkle", 30)}</span><div><h2 id="pic-corner-h">Distributor's Corner</h2><p>${CORNER_INTRO}</p></div></div>
-  <ul class="pic-tiles">${p.distributor.tiles.map((m) => html`<li><a class="pic-tile" href="${moduleHref(p.slug, m)}">${picIcon(TILES[m].icon, 30)}<span>${TILES[m].label}</span></a></li>`)}</ul>
-</section>`;
+/** "Why it stands out": the product's own highlights from the answer (PIM family/variant "highlights"); nothing when it has none. Ruling PRODUCT-OVERVIEW-REWORK. */
+function advantages(p: Detail): Markup {
+  if (p.highlights.length === 0) return html``;
+  return html`<section class="pic-card pic-adv" aria-labelledby="pic-adv-h"><h2 id="pic-adv-h">Why it stands out</h2>
+  <ul class="pic-adv-list">${p.highlights.map((h) => html`<li><span class="pic-tick">${picIcon("check", 14)}</span><span>${h}</span></li>`)}</ul></section>`;
 }
 
-function researchHighlights(p: Detail): Markup {
-  const r = p.research;
-  if (!r || (!r.summary && r.count === 0 && r.publications.length === 0)) return html``;
-  return html`<section class="pic-card pic-rs" aria-labelledby="pic-rs-h">
-  <div class="pic-rs-hd"><span class="pic-rs-ic">${picIcon("microscope", 34)}</span><div><h2 id="pic-rs-h">Science &amp; Research Highlights</h2><p>${RESEARCH_INTRO}</p></div></div>
-  ${r.count > 0 ? html`<p class="pic-rs-count">${r.count} reviewed ${r.count === 1 ? "reference" : "references"}</p>` : ""}
-  ${r.summary ? html`<p class="pic-rs-sum">${r.summary}</p>` : ""}
-  <a class="pic-btn" href="?tab=research" data-pic-tab="research">View Research &amp; References${picIcon("arrow", 16)}</a>
-</section>`;
+/** The Overview picture beside the advantages: a lifestyle photo from the gallery first, else another gallery photo, else the About image when the About card shows a video
+    instead of it; never the photo the hero opens on. Nothing when there is none. */
+function overviewImage(p: Detail): Markup {
+  const photos = p.gallery.filter((g) => g.kind !== "video" && safeImage(g.url));
+  const first = photos[0]?.url ?? "";
+  const rest = photos.slice(1).filter((g) => g.url !== first);
+  const hasVideo = p.videos.some((v) => embedUrl(v.url));
+  const about = hasVideo && p.about?.image && safeImage(p.about.image.url) && p.about.image.url !== first ? p.about.image : null;
+  const pick = rest.find((g) => /lifestyle/i.test(g.kind)) ?? rest[0] ?? about;
+  if (!pick) return html``;
+  return html`<figure class="pic-ovimg"><img src="${safeImage(pick.url)}" alt="${pick.alt || p.name}" loading="lazy" decoding="async"></figure>`;
 }
 
 function related(p: Detail): Markup {
@@ -397,11 +407,11 @@ function storeArticles(p: Detail): Markup {
 }
 
 function overview(p: Detail): Markup {
-  const rs = researchHighlights(p);
-  const dc = cornerPanel(p);
-  const both = rs.value !== "" && dc.value !== "";
+  const ad = advantages(p);
+  const im = overviewImage(p);
+  const both = ad.value !== "" && im.value !== "";
   return html`${aboutCard(p)}${healthSection(p)}
-  ${rs.value || dc.value ? html`<div class="pic-duo${both ? " is-both" : ""}">${rs}${dc}</div>` : ""}
+  ${ad.value || im.value ? html`<div class="pic-duo${both ? " is-both" : ""}">${ad}${im}</div>` : ""}
   ${moreVideos(p)}${related(p)}${storeArticles(p)}`;
 }
 
@@ -524,6 +534,7 @@ export function detailContent(p: Detail, active: TabId): Markup {
     <div class="pic-vbody">${tabs.map((t) => html`<section class="pic-panel" role="tabpanel" id="pic-panel-${t}" aria-labelledby="pic-tab-${t}" data-pic-panel="${t}"${t === active ? "" : html` hidden`}><div class="pic-vcontent">${panels[t]}</div></section>`)}</div>
   </div>
   ${downloadDialog(p.downloads)}
+  ${topicDialog(p)}
 </div>`;
 }
 

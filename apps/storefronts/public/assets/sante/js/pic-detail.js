@@ -259,6 +259,53 @@ destroy:function(){window.removeEventListener("message",onMsg);}
     });
   }
 
+  /* Health topic popup: Learn More loads that topic's own page (same origin, same session) and shows its sections in the dialog; the nodes are imported, never
+     written as HTML. A topic page with no sections (or one that cannot be loaded) shows the topic's summary only. Without script the link opens that page. */
+  var tdlg = page.querySelector("[data-pic-topic-dialog]");
+  if (tdlg && typeof tdlg.showModal === "function") {
+    var tbody = tdlg.querySelector("[data-pic-topic-body]");
+    var ttitle = tdlg.querySelector("[data-pic-topic-title]");
+    var tcache = {};
+    var tlast = null;
+    var fill = function (nodes, summary) {
+      tbody.replaceChildren();
+      if (nodes.length) { nodes.forEach(function (n) { tbody.appendChild(n); }); bindCopy(tbody); }
+      else { var sp = document.createElement("p"); sp.textContent = summary; tbody.appendChild(sp); }
+    };
+    page.querySelectorAll("[data-pic-topic]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return;
+        e.preventDefault();
+        tlast = a;
+        var card = a.closest(".pic-topic");
+        var name = card && card.querySelector("h3") ? card.querySelector("h3").textContent : "";
+        var sum = card && card.querySelector(".pic-topic-bd p") ? card.querySelector(".pic-topic-bd p").textContent : "";
+        var href = a.getAttribute("href");
+        ttitle.textContent = name;
+        tbody.replaceChildren();
+        var wait = document.createElement("p"); wait.textContent = "Loading..."; tbody.appendChild(wait);
+        tdlg.showModal();
+        if (!tcache[href]) {
+          tcache[href] = fetch(href, { credentials: "same-origin", headers: { Accept: "text/html" } }).then(function (r) {
+            if (!r.ok || !/text\/html/.test(r.headers.get("content-type") || "")) throw new Error("status");
+            return r.text();
+          }).then(function (text) {
+            var doc = new DOMParser().parseFromString(text, "text/html");
+            return Array.prototype.slice.call(doc.querySelectorAll("[data-md-page='pic-topic'] section.pic-card"));
+          }).catch(function () { return []; });
+        }
+        tcache[href].then(function (secs) {
+          if (!tdlg.open || ttitle.textContent !== name) return;
+          fill(secs.map(function (n) { return document.importNode(n, true); }), sum);
+        });
+      });
+    });
+    var tclose = tdlg.querySelector("[data-pic-topic-close]");
+    if (tclose) tclose.addEventListener("click", function () { tdlg.close(); });
+    tdlg.addEventListener("click", function (e) { if (e.target === tdlg) tdlg.close(); });
+    tdlg.addEventListener("close", function () { if (tlast) tlast.focus(); });
+  }
+
   /* Download Resources dialog */
   var dlg = page.querySelector("[data-pic-dialog]");
   var open = page.querySelector("[data-pic-dl]");

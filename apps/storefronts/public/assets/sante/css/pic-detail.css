@@ -294,7 +294,7 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 .pic-copytext { padding: 8px 10px; border-radius: 8px; background: var(--pic-chip); }
 
 /* Download Resources dialog */
-.pic-dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--pic-line); border-radius: 14px; background: var(--pic-card); color: var(--pic-ink); }
+.pic-dialog { margin: auto; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--pic-line); border-radius: 14px; background: var(--pic-card); color: var(--pic-ink); }
 .pic-dialog::backdrop { background: rgba(15,30,22,.5); }
 .pic-dialog-hd { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--pic-line); }
 .pic-dialog-hd h2 { margin: 0; font-size: 20px; }

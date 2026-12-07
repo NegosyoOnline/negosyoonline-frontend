@@ -176,9 +176,12 @@ test("the Orders page: one list with no tab bar, the dash's element ids, the sty
   assert.equal(res.status, 200);
   const page = await res.text();
   for (const id of ["view-pack-orders", "po-body", "po-dlg-slot"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  for (const gone of ["orders-tabs", "view-shop-orders", "so-body", "reg-root"]) assert.doesNotMatch(page, new RegExp(`id="${gone}"`), gone);
-  assert.doesNotMatch(page, /Product Orders|>Registrations</);
-  assert.ok(!OWNER_SCRIPTS.includes("js/store-shop-orders.js"), "Product Orders script is not loaded");
+  for (const gone of ["orders-tabs", "reg-root"]) assert.doesNotMatch(page, new RegExp(`id="${gone}"`), gone);
+  assert.doesNotMatch(page, />Registrations</);
+  /* the Affiliate Shop (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B) puts Product orders back as a section under the Package list, with the Shop settings card */
+  for (const id of ["view-shop-orders", "so-body", "so-sub", "so-dlg-slot", "so-settings-body"]) assert.match(page, new RegExp(`id="${id}"`), id);
+  assert.match(page, /Free shipping minimum|Shop settings/);
+  assert.ok(OWNER_SCRIPTS.includes("js/store-shop-orders.js") && OWNER_SCRIPTS.indexOf("js/store-shop-orders.js") < OWNER_SCRIPTS.indexOf("js/store-boot.js"), "Product orders script loads before the boot");
   const scripts = [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
   assert.deepEqual(scripts.filter((s) => OWNER_SCRIPTS.includes(s)), OWNER_SCRIPTS);
   assert.ok(!OWNER_SCRIPTS.includes("js/store-recovery.js") && !page.includes("store-recovery"), "Help this member sign in is gone");

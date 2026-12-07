@@ -74,8 +74,8 @@ const VERSIONS: Record<string, string> = {
   "css/pack-sms.css": "6d5b6d2e", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
   "css/pack-contacts.css": "0dc5bac1", // this storefront's own file: the ported dash Contacts look (contacts.css)
   "js/sms-dash.js": "a5a0d3f1", // this storefront's own file: the NODash the ported scripts call (proxy, toast)
-  "js/sms-compose.js": "a7995740", // ported from apps/dash inbox-sms.js: New SMS to a contact
-  "js/sms-bulk.js": "bf1a330f", // ported from apps/dash inbox-bulk.js
+  "js/sms-compose.js": "3e3faeae", // ported from apps/dash inbox-sms.js: New SMS to a contact
+  "js/sms-bulk.js": "baca350d", // ported from apps/dash inbox-bulk.js
   "js/sms-schedule.js": "0eea93db", // ported from apps/dash inbox-schedule.js
   "js/sms-contacts.js": "e8e05cb9", // ported from apps/dash contacts.js
   "js/sms-inbox.js": "0f97c6d9", // ported from apps/dash inbox.js, SMS Marketing mode only
@@ -102,7 +102,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-sms-schedule.js": "316bb282", // ported from apps/dash inbox-schedule.js: the Schedule SMS screen of the store owner's Store SMS (ClickUp z8uq9mpued)
   "js/store-sms-bulk.js": "0b2d9455", // ported from apps/dash inbox-bulk.js: the Bulk SMS screen of the store owner's Store SMS (ClickUp z8uq9mpued)
   "js/store-sms-text.js": "3417e755", // ported from apps/dash inbox-sms.js: the Text (SMS) pieces and the New SMS screen of the store owner's SMS Marketing (ClickUp z8uq9mpxgr, FIX-2 G4)
-  "js/sms-settings.js": "254eaed5", // this storefront's own file: the distributor's SMS Marketing Settings tab, their own phone card (ClickUp z8uq9mqqqe, DIST-OWN-PHONE)
+  "js/sms-settings.js": "1f38a875", // this storefront's own file: the distributor's SMS Marketing Settings tab, their own phone card (ClickUp z8uq9mqqqe, DIST-OWN-PHONE)
   "css/pack-store-sms.css": "c5e873a3", // this storefront's own file: the room for the Partnership tab strip above Store SMS and its SMS Settings line (ClickUp z8uq9mpued, S4 of the sales menus)
   "css/pack-store-prospects.css": "03713754", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
   "js/store-prospects.js": "28d272af", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)

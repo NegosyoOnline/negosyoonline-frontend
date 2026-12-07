@@ -1,10 +1,10 @@
 /* The distributor's SMS Marketing > Settings tab (ClickUp z8uq9mqqqe, DIST-OWN-PHONE; Coach Ed 2026-12-08, DISTRIBUTOR-OWN-PHONE-AND-GROUPS: "distributors must setup its own phone for its sms marketing").
    A distributor's texts and replies go only through THEIR OWN Android phone and SIM; nothing falls back to the Santé store's phone, so without a connected phone they cannot send.
    This is the owner's phone card (store-sms.js phoneCard/appCard, which is NOT edited) adapted to the distributor's own routes, through the shim (sms-dash.js):
-     GET  sms/gateway/           -> { server_address, device | null { connection, last_poll_at, battery, charging, app_version, enabled }, step_up { channels, email_masked, mobile_masked } }
+     GET  sms/gateway/           -> { server_address, device | null { name, enabled, forwards_incoming, last_poll_at, app_version, battery, charging, connection }, step_up { channel, masked_destination } }
      POST sms/gateway/register/  -> { server_address, device, token }   (the token is shown once; only a one-way hash is kept)
-     POST sms/gateway/step-up/   { channel, purpose: "sms_line_rotate" }
-     POST sms/gateway/rotate/    { step_up_code } -> { server_address, device, token }
+     POST sms/gateway/step-up/   (no body) -> { channel, masked_destination, resend_after_seconds, no_code_needed, sent }
+     POST sms/gateway/rotate/    { step_up_code } (none when no code is needed) -> { server_address, device, token }
      POST sms/gateway/disable/
    The token is held in memory only while its screen is open, never stored, never in an address. A 404 is "not available". Every word that came from the API reaches the page through
    textContent only. Plain ES5. NOSmsSettings.util holds the pure helpers (tests/sms.test.ts). */
@@ -22,8 +22,10 @@
     disabled: ["neutral", "Disabled", "This phone is switched off. Set up your phone again to send texts."]
   };
   var REFUSED = {
-    phone_exists: "You already have a phone. Use Replace phone to change it.", phone_disabled: "This phone is switched off. Set up your phone again.", no_phone: "No phone is connected yet.",
-    rate_limited: "Too many tries. Wait a little and try again.", step_up_required: "Enter the 6-digit code we sent you.", step_up_channel_unavailable: "That way of sending the code is not available. Choose another."
+    phone_exists: "You already have a phone. Use Replace phone to change it.", no_phone: "No phone is connected yet.", phone_disabled: "This phone is switched off. Set up your phone again.",
+    step_up_required: "Enter the 6-digit code we sent you.", reauth_required: "Sign out and sign in again, then replace the phone within 10 minutes.",
+    wrong_code: "That code did not work. Please try again.", code_expired: "This code has expired. Send a new code.", code_burned: "Too many wrong codes. Send a new code.",
+    rate_limited: "Too many tries. Wait a little and try again."
   };
   var BEFORE = [
     "An Android phone, Android 8.0 or later, that stays with you.",
@@ -146,39 +148,48 @@
         add(dlg, err, go, btn("Cancel", "ghost", close));
       });
     }
-    /* Replace phone: the step-up code first, then a new address and code (the old one stops working). */
+    /* Replace phone: a one-time code to the masked destination first (step_up.channel), then a new address and code (the old one stops working).
+       With no verified destination only a sign-in by code in the last 10 minutes counts, and no code is typed. A step-up answer with no_code_needed also needs none. */
     function replace(step, again) {
       dialog("Replace your phone?", function (dlg, close) {
-        var channels = step && Array.isArray(step.channels) ? step.channels.filter(function (c) { return c === "email" || c === "mobile"; }) : [];
-        var err = errBox();
-        if (!channels.length) { dlg.appendChild(h("p", "ss-lead", "Replacing the phone needs a verified email or mobile number for a code. It is not available for this account yet.")); add(dlg, btn("Close", "ghost", close)); return; }
-        var channel = channels[0], group = h("div", "ss-radios"); group.setAttribute("role", "radiogroup"); group.setAttribute("aria-label", "Send the code to");
-        channels.forEach(function (c, i) {
-          var row = h("label", "ss-radio"), r = D.el("input", { type: "radio", name: "ss-channel", value: c }); if (i === 0) r.setAttribute("checked", "checked");
-          r.addEventListener("change", function () { channel = c; });
-          add(row, r, h("span", "", c === "mobile" ? (step.mobile_masked || "your mobile") : (step.email_masked || "your email"))); group.appendChild(row);
-        });
-        var code = D.el("input", { id: "ss-code", "class": "ss-input", type: "text", inputmode: "numeric", maxlength: "6", autocomplete: "one-time-code" }), clab = h("label", "ss-label", "6-digit code"); clab.setAttribute("for", "ss-code");
-        var send = btn("Send code", "ghost", null), go = btn("Replace phone", "primary", null);
-        send.addEventListener("click", function () {
-          showErr(err, ""); busy(send, true);
-          D.call("POST", "/sites/" + SITE + "/sms/gateway/step-up/", { channel: channel, purpose: "sms_line_rotate" }).then(function (res) {
-            busy(send, false);
-            if (res.ok) { showErr(err, ""); say("Code sent."); code.focus(); return; }
-            showErr(err, refusedText(res, "We could not send the code. Please try again."));
+        var channel = step && (step.channel === "email" || step.channel === "sms") ? step.channel : "", masked = step && typeof step.masked_destination === "string" ? step.masked_destination : "";
+        var err = errBox(), noCode = !channel, code = null, send = null, timer = 0, left = 0;
+        var go = btn("Replace phone", "primary", null);
+        add(dlg, h("p", "ss-lead", "The old phone stops working. Switch the gateway off in the app, then sign in with the new address and code."));
+        if (!channel) add(dlg, h("p", "ss-meta", "Sign out and sign in again, then replace the phone within 10 minutes."));
+        else {
+          add(dlg, h("p", "ss-meta", "We'll send a code to " + masked));
+          var clab = h("label", "ss-label", "6-digit code"); clab.setAttribute("for", "ss-code");
+          code = D.el("input", { id: "ss-code", "class": "ss-input", type: "text", inputmode: "numeric", maxlength: "6", autocomplete: "one-time-code" });
+          send = btn("Send code", "ghost", null);
+          var label = function () { send.textContent = left > 0 ? "Send code again in " + left + "s" : "Send code"; send.disabled = left > 0; };
+          var tick = function () { left = Math.max(0, left - 1); label(); if (left > 0) timer = setTimeout(tick, 1000); };
+          send.addEventListener("click", function () {
+            showErr(err, ""); busy(send, true);
+            D.call("POST", "/sites/" + SITE + "/sms/gateway/step-up/", null).then(function (res) {
+              busy(send, false);
+              if (res.ok && res.data) {
+                var w = typeof res.data.resend_after_seconds === "number" && res.data.resend_after_seconds > 0 ? Math.floor(res.data.resend_after_seconds) : 0;
+                if (res.data.no_code_needed === true) { noCode = true; code.hidden = true; clab.hidden = true; send.hidden = true; say("No code is needed. Press Replace phone."); return; }
+                if (w) { left = w; label(); timer = setTimeout(tick, 1000); }
+                say("Code sent."); code.focus(); return;
+              }
+              showErr(err, refusedText(res, "We could not send the code. Please try again."));
+            });
           });
-        });
+          add(dlg, send, clab, code);
+        }
         go.addEventListener("click", function () {
-          var v = String(code.value).trim();
-          if (!/^\d{6}$/.test(v)) { showErr(err, "Enter the 6-digit code."); return; }
+          var v = code ? String(code.value).trim() : "";
+          if (!noCode && !/^\d{6}$/.test(v)) { showErr(err, "Enter the 6-digit code."); return; }
           showErr(err, ""); busy(go, true);
-          D.call("POST", "/sites/" + SITE + "/sms/gateway/rotate/", { step_up_code: v }).then(function (res) {
+          D.call("POST", "/sites/" + SITE + "/sms/gateway/rotate/", noCode ? {} : { step_up_code: v }).then(function (res) {
             busy(go, false);
-            if (res.ok && res.data && typeof res.data.token === "string") { close(); codeScreen(res.data, again); return; }
+            if (res.ok && res.data && typeof res.data.token === "string") { clearTimeout(timer); close(); codeScreen(res.data, again); return; }
             showErr(err, refusedText(res, "We could not replace the phone. Please try again."));
           });
         });
-        add(dlg, h("p", "ss-lead", "The old phone stops working. Switch the gateway off in the app, then sign in with the new address and code."), h("p", "ss-label", "Send the code to"), group, send, clab, code, err, go, btn("Cancel", "ghost", close));
+        add(dlg, err, go, btn("Cancel", "ghost", function () { clearTimeout(timer); close(); }));
       });
     }
 

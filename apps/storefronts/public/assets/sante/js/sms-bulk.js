@@ -156,6 +156,7 @@
   /* The words for a call that did not go: the server's message, a field message, or a plain fallback; never an error code. */
   function refusal(res, fallback) {
     var d = res && res.data, f = d && d.fields, first = f ? f[Object.keys(f)[0]] : null;
+    if (d && d.code === "no_line") return NO_LINE;
     if (d && typeof d.message === "string" && d.message) return d.message;
     if (typeof first === "string" && first) return first;
     if (Array.isArray(first) && typeof first[0] === "string" && first[0]) return first[0];
@@ -700,7 +701,7 @@
         if (res.status === 404) { gone(); return; }
         var tb = document.getElementById("ib-bk-test");
         if (tb) ui.busy(tb, false);
-        if (res.ok) { toast("A test text is on its way to your phone.", "It goes to your own verified mobile and counts as one of today's texts."); ui.say("Test text is on its way."); return; }
+        if (res.ok) { toast("A test text is on its way to your phone.", "It goes to your own verified mobile."); ui.say("Test text is on its way."); return; }
         toast(refusal(res, "The test text could not be sent."), "", "error");
       });
     }

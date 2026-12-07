@@ -286,6 +286,8 @@ test("Settings of a distributor (DIST-OWN-PHONE): their own phone card, the stat
   assert.equal(u.address({ server_address: "https://api.example.com" }), "https://api.example.com");
   assert.equal(u.address({ server_address: "javascript:alert(1)" }), "");
   assert.equal(u.refusedText({ status: 409, data: { code: "phone_exists" } }, "x"), "You already have a phone. Use Replace phone to change it.");
+  for (const c of ["no_phone", "phone_disabled", "step_up_required", "reauth_required", "wrong_code", "code_expired", "code_burned", "rate_limited"]) assert.notEqual(u.refusedText({ status: 403, data: { code: c } }, "FALLBACK"), "FALLBACK", c);
+  assert.equal(u.refusedText({ status: 403, data: { code: "step_up_channel_unavailable" } }, "FALLBACK"), "FALLBACK");
   assert.equal(u.refusedText({ status: 429, data: {} }, "x"), "Too many tries. Wait a little and try again.");
   assert.equal(u.ago(new Date(Date.now() - 5 * 60000).toISOString()), "5 minutes ago");
   const src = readFileSync(path.join(JS, "sms-settings.js"), "utf8");
@@ -310,6 +312,9 @@ test("no own phone (no_line): New SMS, Bulk and Schedule say Connect your phone 
   assert.equal(w.NOInboxBulk.util.blockedText({ blocked: "no_line" }), "Connect your phone in Settings to send.");
   assert.equal(w.NOInboxBulk.util.blockedText({ no_line: true }), "Connect your phone in Settings to send.");
   assert.equal(w.NOInboxBulk.util.blockedText({}), "");
+  assert.equal(u.roomText({ you: { daily_limit: null, used_today: 3, left_today: null }, site: { daily_limit: null, used_today: null, left_today: null }, left_today: null }), ""); // no cap on an own phone: no "null" or "NaN"
+  assert.equal(u.refusal({ status: 409, data: { code: "no_line", message: "x" } }), "Connect your phone in Settings to send.");
+  assert.equal(w.NOInboxBulk.util.refusal({ status: 409, data: { code: "no_line" } }, "f"), "Connect your phone in Settings to send.");
   assert.equal(u.roomText({ you: { left_today: 5, daily_limit: 10 }, site: { left_today: 1, daily_limit: 2 } }), "You can send 5 more texts today (limit 10).");
   for (const f of ["sms-compose.js", "sms-bulk.js", "sms-schedule.js"]) assert.doesNotMatch(readFileSync(path.join(JS, f), "utf8"), /Santé (SMS )?line/, f);
 });
@@ -318,12 +323,15 @@ test("the proxy has the distributor's own-phone routes, with one place that read
   const j = (x: unknown) => JSON.parse(JSON.stringify(x));
   const status = planOf("GET", ["sms", "gateway"], {}, null);
   assert.equal(status?.path, "gateway");
-  assert.deepEqual(j(status?.adapt({ server_address: "https://x.test", device: { connection: "connected", last_poll_at: "t", battery: 80, charging: true, app_version: "0.2.0", enabled: true, token: "SECRET", token_hash: "h" }, step_up: { channels: ["email", "sms"], email_masked: "a***@x", mobile_masked: "09***" }, extra: 1 })),
-    { server_address: "https://x.test", device: { connection: "connected", last_poll_at: "t", battery: 80, charging: true, app_version: "0.2.0", enabled: true }, step_up: { channels: ["email"], email_masked: "a***@x", mobile_masked: "09***" } });
+  assert.deepEqual(j(status?.adapt({ server_address: "https://x.test", device: { name: "line-m-1", connection: "connected", last_poll_at: "t", battery: 80, charging: true, app_version: "0.2.0", enabled: true, forwards_incoming: true, token: "SECRET", token_hash: "h" }, step_up: { channel: "email", masked_destination: "a***@x" }, extra: 1 })),
+    { server_address: "https://x.test", device: { name: "line-m-1", connection: "connected", last_poll_at: "t", battery: 80, charging: true, app_version: "0.2.0", enabled: true, forwards_incoming: true }, step_up: { channel: "email", masked_destination: "a***@x" } });
+  assert.deepEqual(j(status?.adapt({ server_address: "https://x.test", device: null, step_up: { channel: "", masked_destination: "" } })).step_up, { channel: "", masked_destination: "" });
   assert.equal(j(status?.adapt({ server_address: "https://x.test", device: null })).device, null);
   assert.deepEqual(j(planOf("POST", ["sms", "gateway", "register"], {}, { junk: 1 })), { path: "gateway/register", payload: {} });
   assert.deepEqual(j(planOf("POST", ["sms", "gateway", "disable"], {}, {})), { path: "gateway/disable", payload: {} });
-  assert.deepEqual(j(planOf("POST", ["sms", "gateway", "step-up"], {}, { channel: "email", purpose: "sms_line_rotate", junk: 1 })), { path: "gateway/step-up", payload: { channel: "email", purpose: "sms_line_rotate" } });
+  const step = planOf("POST", ["sms", "gateway", "step-up"], {}, { channel: "email", purpose: "sms_line_rotate", junk: 1 });
+  assert.deepEqual(j({ path: step?.path, payload: step?.payload }), { path: "gateway/step-up", payload: {} }); // no body: any extra key is a 422
+  assert.deepEqual(j(step?.adapt({ kind: "x", step: 1, channel: "sms", masked_destination: "09***", resend_after_seconds: 45, no_code_needed: false, sent: true, extra: 1 })), { channel: "sms", masked_destination: "09***", resend_after_seconds: 45, no_code_needed: false, sent: true });
   assert.deepEqual(j(planOf("POST", ["sms", "gateway", "rotate"], {}, { step_up_code: "123456", junk: 1 })), { path: "gateway/rotate", payload: { step_up_code: "123456" } });
   for (const [m, p] of [["POST", ["sms", "gateway"]], ["GET", ["sms", "gateway", "register"]], ["DELETE", ["sms", "gateway"]], ["POST", ["sms", "gateway", "other"]]] as const) assert.equal(planOf(m, p, {}, {}), null, `${m} ${p.join("/")}`);
 });

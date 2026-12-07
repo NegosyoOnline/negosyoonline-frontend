@@ -37,7 +37,7 @@ const today = (v: unknown): number => (typeof v === "number" && Number.isFinite(
 const channels = (b: unknown): unknown => ({ sms_available: obj(b).available === true, sms_enabled: obj(b).available === true });
 const unread = (b: unknown): unknown => ({ count: today(obj(b).unread_total) });
 const smsStatus = (b: unknown): unknown => ({ ...obj(b), enabled: obj(b).available === true, incoming_ready: obj(b).incoming_ready === true });
-const bulkStatus = (b: unknown): unknown => ({ ...obj(b), daily_limit: today(obj(obj(b).you).daily_limit) });
+const bulkStatus = (b: unknown): unknown => ({ ...obj(b), daily_limit: typeof obj(obj(b).you).daily_limit === "number" ? obj(obj(b).you).daily_limit : null }); // null: no cap on an own phone
 const conversations = (b: unknown): unknown => {
   const o = obj(b);
   return { items: list(o.items), stored_next_cursor: o.next_cursor ?? null, unread_total: today(o.unread_total) };
@@ -46,8 +46,8 @@ const thread = same; // the contract's thread has no channel or status: the scre
 const groupsList = (b: unknown): unknown => ({ results: list(obj(b).groups) });
 
 /** The distributor's own phone (ClickUp z8uq9mqqqe; backend apps/inquiries/api_member_sms.py, mirroring apps/members/api_owner_gateway.py). The ONE place the
-    status answer's fields are read: server_address; device (null or { connection, last_poll_at (or last_contact_at), battery, charging, app_version, enabled });
-    step_up { channels, email_masked, mobile_masked }. The browser gets this fixed shape, and never anything else (a token is never in a status). */
+    status answer's fields are read: server_address; device (null or { name, enabled, forwards_incoming, last_poll_at, app_version, battery, charging, connection });
+    step_up { channel ("email", "sms" or ""), masked_destination }. The browser gets this fixed shape, and never anything else (a token is never in a status). */
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const gatewayRead = (b: unknown): unknown => {
   const o = obj(b), d = obj(o.device), s = obj(o.step_up), has = o.device !== null && typeof o.device === "object" && !Array.isArray(o.device);
@@ -55,15 +55,28 @@ const gatewayRead = (b: unknown): unknown => {
     server_address: str(o.server_address),
     device: has
       ? {
+          name: str(d.name),
           connection: str(d.connection),
-          last_poll_at: str(d.last_poll_at) || str(d.last_contact_at),
+          last_poll_at: str(d.last_poll_at),
           battery: typeof d.battery === "number" && Number.isFinite(d.battery) ? d.battery : null,
           charging: d.charging === true,
           app_version: str(d.app_version),
           enabled: d.enabled !== false,
+          forwards_incoming: d.forwards_incoming === true,
         }
       : null,
-    step_up: { channels: list(s.channels).filter((c) => c === "email" || c === "mobile"), email_masked: str(s.email_masked), mobile_masked: str(s.mobile_masked) },
+    step_up: { channel: s.channel === "email" || s.channel === "sms" ? s.channel : "", masked_destination: str(s.masked_destination) },
+  };
+};
+/** The step-up send's answer: { channel, masked_destination, resend_after_seconds, no_code_needed, sent }; nothing else reaches the browser. */
+const stepUpRead = (b: unknown): unknown => {
+  const o = obj(b), wait = o.resend_after_seconds;
+  return {
+    channel: o.channel === "email" || o.channel === "sms" ? o.channel : "",
+    masked_destination: str(o.masked_destination),
+    resend_after_seconds: typeof wait === "number" && Number.isFinite(wait) && wait > 0 ? Math.min(Math.floor(wait), 3600) : 0,
+    no_code_needed: o.no_code_needed === true,
+    sent: o.sent === true,
   };
 };
 
@@ -103,7 +116,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   // The distributor's own phone: status, pairing (the token comes back once), the step-up code, rotate and disable
   if (GET && rest === "sms/gateway") return to("gateway", {}, gatewayRead);
   if (POST && rest === "sms/gateway/register") return to("gateway/register");
-  if (POST && rest === "sms/gateway/step-up") return to("gateway/step-up", keep({ channel: b.channel, purpose: b.purpose }));
+  if (POST && rest === "sms/gateway/step-up") return to("gateway/step-up", {}, stepUpRead); // no body: any extra key is a 422
   if (POST && rest === "sms/gateway/rotate") return to("gateway/rotate", keep({ step_up_code: b.step_up_code }));
   if (POST && rest === "sms/gateway/disable") return to("gateway/disable");
   // Contacts and groups, and the two-step CSV upload

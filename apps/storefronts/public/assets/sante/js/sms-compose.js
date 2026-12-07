@@ -91,6 +91,7 @@
   /* The words for a compose or reply answer that did not go. res: the call's answer. */
   function refusal(res) {
     var d = res && res.data, f = d && d.fields, first = f ? f[Object.keys(f)[0]] : null;
+    if (d && d.code === "no_line") return NO_PHONE;
     if (d && typeof d.message === "string" && d.message) return d.message;
     if (Array.isArray(first) && typeof first[0] === "string" && first[0]) return first[0];
     if (res && res.status === 0) return "We could not confirm it was sent. Press Try again: it will not be sent twice.";
@@ -277,6 +278,7 @@
         if (!res.ok) {
           if (res.status !== 0) st.key = null; /* a text the API never saw can use a new key; a lost answer keeps it so nothing goes twice */
           st.err = refusal(res);
+          if (res.status === 409 && res.data && res.data.code === "no_line") { st.err = ""; readStatus(); return; } /* no own phone: the status read draws the note with the Settings link */
           /* One 404 means a person who cannot be texted or a feature that went away, and the page must not tell them apart: read the status again, which 404s when the feature is gone. */
           if (res.status === 404) { readStatus(); return; }
           draw(); return;

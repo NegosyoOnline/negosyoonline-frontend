@@ -198,6 +198,8 @@
     });
     /* a library form draws a one-record relation from {id, label} */
     if ((seg === "faqs" || seg === "distributor-items") && isObj(r.family)) o.family_id = ref(r.family);
+    /* PIC display groups: the group a variant belongs to, when the answer names one ({id, title}); read-only, shown as a link */
+    if (seg === "variants" && full) o.group = isObj(r.group) ? { id: idStr(r.group.id), title: r.group.title || r.group.label || "" } : null;
     if (seg === "variants") { o.category_name = r.category_name || (r.category && r.category.label) || ""; o.family_name = r.family && r.family.label; o.product_name = o.name; o.product = r.product; }
     if (seg === "families") { o.category_name = r.category && r.category.label; if (has(r, "keywords")) o.keywords = arr(r.keywords).join(", "); }
     if (seg === "product-topics" || seg === "product-research") { o.product_name = r.family && r.family.label; }
@@ -240,6 +242,38 @@
     o.overrides = ov; o.fields = fields; o.inherited = inh; o.hidden_sections = hiddenSections;
   }
 
+  /* ---------------- display groups (SANTE contract v1, kind `groups`) ----------------
+     The contract shape is already the screens' shape; this only makes ids strings (so the screens compare them), adds `meta`, and turns the screens'
+     empty values into what the API takes. sku, name and variant_label of an item are read-only echoes and are never sent. */
+  function idStr(v) { return v === null || v === undefined || v === "" ? "" : String(isObj(v) ? v.id : v); }
+  function groupRow(r) {
+    return { id: idStr(r.id), slug: r.slug || "", title: r.title || "", name: r.title || "", status: r.status, item_count: r.item_count == null ? 0 : r.item_count,
+      category_id: idStr(r.category_id), category_name: r.category_name || (isObj(r.category) ? r.category.label : "") || "", updated_at: r.updated_at,
+      has_unpublished_changes: !!r.has_unpublished_changes, meta: metaOf(r) };
+  }
+  function groupRec(r) {
+    var o = groupRow(r);
+    o.description = r.description || ""; o.order = r.order == null ? "" : r.order;
+    o.option_groups = arr(r.option_groups).map(function (g) { return { key: g.key || "", label: g.label || "", values: arr(g.values).map(function (v) { return { key: v.key || "", label: v.label || "" }; }) }; });
+    o.items = arr(r.items).map(function (it) { return { variant_id: idStr(it.variant_id), sku: it.sku || "", name: it.name || "", variant_label: it.variant_label || "", options: Object.assign({}, it.options || {}), order: it.order == null ? null : it.order }; });
+    o.default_variant_id = idStr(r.default_variant_id);
+    return o;
+  }
+  function groupsIn(p, method, data) {
+    if (p.id === undefined && method === "GET") return { rows: arr(data.rows).map(groupRow), next: data.next || null };
+    return groupRec(data);
+  }
+  function groupOut(body) {
+    var out = {};
+    copy(body, ["slug", "title", "description"], out);
+    if (has(body, "category_id")) out.category_id = body.category_id === "" || body.category_id === null ? null : num(body.category_id);
+    if (has(body, "order") && body.order !== "" && body.order !== null) out.order = Number(body.order);
+    if (has(body, "option_groups")) out.option_groups = arr(body.option_groups).map(function (g) { return { key: g.key, label: g.label, values: arr(g.values).map(function (v) { return { key: v.key, label: v.label }; }) }; });
+    if (has(body, "items")) out.items = arr(body.items).map(function (it, i) { return { variant_id: num(it.variant_id), options: Object.assign({}, it.options || {}), order: it.order == null ? i + 1 : it.order }; });
+    if (has(body, "default_variant_id")) out.default_variant_id = body.default_variant_id === "" || body.default_variant_id === null ? null : num(body.default_variant_id);
+    return out;
+  }
+
   /* ---------------- reading ---------------- */
   var NEEDS_MEDIA = { categories: 1, families: 1, variants: 1, ingredients: 1, topics: 1, research: 1, "marketing-resources": 1, certifications: 1 };
   function parse(path) {
@@ -250,6 +284,7 @@
     var p = parse(path);
     if (p.seg === "me" || p.seg === "bulk-assign") return Promise.resolve(data);
     if (p.seg === "media") return Promise.resolve(p.action === "file" ? data : data);
+    if (p.seg === "groups") return Promise.resolve(groupsIn(p, method, data));
     if (p.id === undefined) {
       /* a list: {rows, next}; a create (POST) answers one row */
       if (method === "GET") return Promise.resolve({ rows: arr(data.rows).map(function (r) { return rowIn(p.seg, r, false); }), next: data.next || null });
@@ -374,6 +409,7 @@
     if (p.seg === "bulk-assign") return Promise.resolve(Object.assign({}, body, { ids: nums(body.ids), values: nums(body.values) }));
     if (p.seg === "media" || body === undefined || body === null) return Promise.resolve(body);
     if (p.action === "status") return Promise.resolve(body);
+    if (p.seg === "groups") return Promise.resolve(groupOut(body));
     if (p.action === "new-variant") { var nb = Object.assign({}, body); delete nb.name; return Promise.resolve(nb); }
     if (p.action === "duplicate") return Promise.resolve(body);
     var creating = method === "POST" && p.id === undefined;
@@ -388,6 +424,7 @@
     number: "certificate_number", issued: "issued_on", expires: "expires_on", general_precautions: "precautions", intro: "intro", ingredients: "ingredient_ids", topics: "topic_ids", families: "family_ids" };
   function fields(path, map) {
     var p = parse(path), out = {};
+    if (p.seg === "groups") return Object.assign({}, map);
     Object.keys(map || {}).forEach(function (k) {
       var key = k, m = /^(content|overrides)\.([a-z_]+)/.exec(k);
       if (m) { var sec = SECTIONS[m[2]]; key = sec ? sec.keys[0] : m[2]; }

@@ -33,6 +33,7 @@
     if (type === "productResearch") title = labelOf(row.research) + (row.product_name ? " on " + row.product_name : "");
     if (type === "variants") href = "/product-information/#" + row.id;
     else if (type === "families") href = "/product-information/families/#" + row.id;
+    else if (type === "groups") href = "/product-information/groups/#" + row.id;
     else if (type === "categories") href = "/product-information/categories/#" + row.id;
     else if (type === "productTopics" || type === "productResearch") href = "/product-information/libraries/links/#family:" + row.family_id;
     else href = "/product-information/libraries/" + (pim.libs && pim.libs.BY_KEY[type] ? pim.libs.BY_KEY[type].path : type) + "/#" + row.id;

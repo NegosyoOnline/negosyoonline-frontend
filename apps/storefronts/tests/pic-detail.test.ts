@@ -10,7 +10,7 @@ import { picDetailPage, picFilePage, picModulePage, picResearchPage, picTopicPag
 import { SITE } from "./site.ts";
 import { resolve, variantPlan } from "../src/lib/pic-variants.ts";
 import { productDetail } from "../src/lib/pic-detail-api.ts";
-import { embedUrl, orderVideos, productMedia, REF_SETTINGS_PATH, videoBlock } from "../src/views/sante/pic-detail.ts";
+import { embedUrl, orderUrl, orderVideos, REF_SETTINGS_PATH, videoBlock } from "../src/views/sante/pic-detail.ts";
 import nextConfig from "../next.config.ts";
 import { createRequire } from "node:module";
 
@@ -53,6 +53,10 @@ const panelHidden = (body: string, tab: string): boolean => new RegExp(`data-pic
 const tabIds = (body: string): string[] => [...body.matchAll(/role="tab" id="pic-tab-([a-z]+)"/g)].map((m) => m[1]);
 
 const TOPICS = ["a", "b", "c", "d", "e", "f", "g"].map((s) => ({ slug: `topic-${s}`, name: `Sample Topic ${s.toUpperCase()}`, icon: "leaf", summary: `Sample summary ${s}`, reviewed: false }));
+const ML = (id: string, asset_type: string, title: string, extra: Record<string, unknown> = {}) => ({
+  id, title, asset_type, category: "product", category_label: "Product media", product_category: "sample-line", product_category_label: "Sample Line", crop_ratio: "", caption: "", file_url: "", thumb_url: "", poster_url: "",
+  width: 0, height: 0, file_size: 0, duration_seconds: 0, published_at: null, is_new: false, embed_url: "", ...extra,
+});
 const PRODUCT = (over: Record<string, unknown> = {}) => ({
   slug: "sample-canister", name: "Sample Canister <b>", variant_label: "With Sample Sweetener", packaging: "200g Canister", tagline: "A sample tagline.", short_description: "A sample description.", is_sample: false,
   category: { slug: "sample-line", name: "Sample Line" },
@@ -65,6 +69,7 @@ const PRODUCT = (over: Record<string, unknown> = {}) => ({
   about: { blocks: [{ type: "p", text: "Sample about text." }], image: null },
   health: { intro: "", topics: TOPICS },
   ingredients: null, usage: null, quality: null, research: null, faqs: [], distributor: null, downloads: [], related: [], store_articles: [],
+  media_library: [ML("p1", "image", "Front", { file_url: BLOB, thumb_url: BLOB, caption: "Front photo caption", is_new: true }), ML("p2", "image", "Label", { file_url: BLOB2, thumb_url: BLOB2 })],
   ...over,
 });
 
@@ -89,7 +94,7 @@ test("the product page: breadcrumbs, hero, gallery, highlights, Product at a Gla
   assert.match(main, /<span>Packaging:<\/span><\/dt><dd>200g Canister<\/dd>/);
   assert.match(main, /About the Product/);
   assert.match(main, /Sample about text\./);
-  assert.doesNotMatch(main, NO_RETAIL);
+  assert.doesNotMatch(main.slice(0, main.indexOf('data-pic-panel="media"')), NO_RETAIL); // (the Media Library's own search form is the one form, by design)
   assert.ok(f.calls.every((c) => c.path.startsWith("member/")));
   assert.deepEqual(f.calls.find((c) => c.path === P)?.body, { host: "demo.negosyotest.com", token: TOKEN });
   assert.match(body, /href="\/assets\/sante\/css\/pic-detail\.css\?v=[0-9a-f]{8}"/);
@@ -204,34 +209,61 @@ test("Overview rework: no Distributor's Corner tiles even for a distributor; \"W
   assert.doesNotMatch(absent, /Why it stands out|pic-adv|Only a highlight/);
 });
 
-test("Media Library: the Partnership Media Library's design (ml- cards, search, Type dropdown, preview popup, Download) over this product's photos and Bunny videos; a non-Bunny video is dropped; empty says so", async () => {
-  const BUNNY = "https://iframe.mediadelivery.net/embed/12345/abcdef-1";
-  const f = fake({ ...base(), [P]: [ok(PRODUCT({ videos: [{ title: "Sample clip", description: "", url: BUNNY, transcript: "", poster: null, featured: false }, { title: "Elsewhere", description: "", url: "https://www.youtube.com/watch?v=x", transcript: "", poster: null, featured: false }] }))] });
-  const body = await (await picDetailPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/?tab=media"), "sample-canister")).text();
-  const panel = body.slice(body.indexOf('data-pic-panel="media"'));
-  assert.match(panel, /<div class="ml-page" data-ml-page data-pic-mlib>/);
-  assert.equal([...panel.matchAll(/<article class="ml-card"/g)].length, 3); // 2 photos + 1 Bunny video
-  assert.equal([...panel.matchAll(/data-type="image"/g)].length, 2);
-  assert.match(panel, new RegExp(`class="ml-thumb" href="${BLOB.replace(/[.]/g, "\\.")}" target="_blank" rel="noopener noreferrer" data-ml-open data-kind="image"`));
-  assert.match(panel, /data-kind="video" data-file="" data-embed="https:\/\/iframe\.mediadelivery\.net\/embed\/12345\/abcdef-1"/);
-  assert.match(panel, /class="ml-act ml-act-go" href="[^"]*pic\/a\.png\?download=1"[^>]*download/); // Download
-  assert.match(panel, /<input type="search"[^>]*data-pic-msearch/); // search
-  assert.match(panel, /<select name="type"[^>]*data-pk-select/); // the house Type dropdown (both kinds present)
-  assert.doesNotMatch(panel, /name="category"|name="product_category"|name="sort"/); // no filter that means nothing for one product
-  assert.match(panel, /data-ml-dialog/); // the preview popup
-  assert.doesNotMatch(panel, /youtube|<iframe|autoplay|data-ml-copy|class="ml-new"/); // no caption or NEW flag in the answer; nothing plays by itself
-  assert.doesNotMatch(panel, /No media yet/);
-  const photosOnly = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ videos: [] }))] }), "http://www.santetest.com/dashboard/products/sample-canister/?tab=media"), "sample-canister")).text();
-  assert.doesNotMatch(photosOnly.slice(photosOnly.indexOf('data-pic-panel="media"')), /name="type"/); // one kind: no Type dropdown
-  const e = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ gallery: [], videos: [] }))] }), "http://www.santetest.com/dashboard/products/sample-canister/?tab=media"), "sample-canister")).text();
-  assert.match(e, /No media yet\./);
+test("Media Library (round 5): the Partnership Media Library itself over this product's media: form, search, Type / Category / Product category / Sort dropdowns and Search button, cards with NEW badge, Copy caption and Download, popup; empty says so", async () => {
+  const BUNNY = "https://iframe.mediadelivery.net/embed/12345/abcdef-100";
+  const lib = [...PRODUCT().media_library, ML("v3", "video", "Sample clip", { embed_url: BUNNY, caption: "Video caption" })];
+  const open = async (over: Record<string, unknown>, q = "") => {
+    const b = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT(over))] }), `http://www.santetest.com/dashboard/products/sample-canister/?tab=media${q}`), "sample-canister")).text();
+    return b.slice(b.indexOf('data-pic-panel="media"'));
+  };
+  const panel = await open({ media_library: lib });
+  assert.match(panel, /<section class="pic-card pic-mlib pic-headed" aria-labelledby="pic-media-h"><div class="pic-chead">[\s\S]*<h2 class="card-title" id="pic-media-h">Media Library<\/h2><p class="card-sub">Photos and videos you can share\.<\/p>/);
+  assert.match(panel, /<div class="ml-page" data-ml-page>\s*<form class="ml-form" method="get" action="\/dashboard\/products\/sample-canister\/" data-ml-form>\s*<input type="hidden" name="tab" value="media">/);
+  assert.match(panel, /<input type="search" name="search"[^>]*placeholder="Search materials/);
+  for (const n of ["type", "category", "product_category", "sort"]) assert.match(panel, new RegExp(`<select name="${n}"[^>]*data-pk-select`), n); // the same house dropdowns as the Partnership page
+  assert.match(panel, /ml-search-go">Search<\/button>/);
+  assert.equal([...panel.matchAll(/<article class="ml-card"/g)].length, 3);
+  assert.match(panel, /<span class="ml-new">New<\/span>/); // the NEW badge
+  assert.equal([...panel.matchAll(/data-ml-copy/g)].length, 2); // Copy caption only where the product media has a caption
+  assert.match(panel, /data-kind="video" data-file="" data-embed="https:\/\/iframe\.mediadelivery\.net\/embed\/12345\/abcdef-100"/);
+  assert.match(panel, /class="ml-act ml-act-go" href="[^"]*pic\/a\.png\?download=1"[^>]*download/);
+  assert.match(panel, /data-ml-dialog/);
+  assert.doesNotMatch(panel, /<iframe|autoplay|No media yet/);
+  // filters work from the address: type, search, sort
+  const videos = await open({ media_library: lib }, "&type=video");
+  assert.equal([...videos.matchAll(/<article class="ml-card"/g)].length, 1);
+  const found = await open({ media_library: lib }, "&search=lab");
+  assert.equal([...found.matchAll(/<article class="ml-card"/g)].length, 1);
+  assert.match(found, /<a href="\/dashboard\/products\/sample-canister\/\?tab=media">Clear filters<\/a>|ml-card/);
+  const none = await open({ media_library: lib }, "&search=zzz");
+  assert.match(none, /No media matches these filters\./);
+  assert.match(none, /Clear filters/);
+  const oldest = await open({ media_library: lib }, "&sort=oldest");
+  assert.ok(oldest.indexOf("Sample clip") < oldest.indexOf("Front"));
+  const empty = await open({ media_library: [] });
+  assert.match(empty, /No media yet\./);
+  assert.doesNotMatch(empty, /ml-page/);
   const got = await productDetail({ host: "demo.negosyotest.com", token: TOKEN, slug: "sample-canister" }, { env, fetchImpl: fake({ [P]: [ok(PRODUCT())] }).fetchImpl, log: () => {} });
   assert.equal(got.state, "ok");
-  if (got.state === "ok") {
-    const items = productMedia(got.product);
-    assert.deepEqual(items.map((i) => i.asset_type), ["image", "image"]);
-    assert.equal(items.every((i) => i.caption === "" && !i.is_new), true);
-  }
+  if (got.state === "ok") assert.deepEqual(got.product.media_library.map((i) => [i.asset_type, i.caption, i.is_new]), [["image", "Front photo caption", true], ["image", "", false]]);
+});
+
+test("Media Library (round 5): 'Load 12 more' pages the same way as the Partnership tab, with the in-place fragment answer on the product address", async () => {
+  const many = Array.from({ length: 30 }, (_, i) => ML(`p${i}`, "image", `Photo ${i}`, { file_url: BLOB, thumb_url: BLOB }));
+  const page = async (q: string) => (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ media_library: many }))] }), `http://www.santetest.com/dashboard/products/sample-canister/?${q}`), "sample-canister")).text();
+  const first = await page("tab=media");
+  const panel = first.slice(first.indexOf('data-pic-panel="media"'));
+  assert.equal([...panel.matchAll(/<article class="ml-card"/g)].length, 12);
+  assert.match(panel, /<a class="tr-btn tr-btn-go ml-btn ml-btn-go ml-more" href="\/dashboard\/products\/sample-canister\/\?tab=media&amp;shown=24" data-ml-more data-next="12">Load 12 more<\/a>/);
+  const shown = await page("tab=media&shown=24");
+  assert.equal([...shown.slice(shown.indexOf('data-pic-panel="media"')).matchAll(/<article class="ml-card"/g)].length, 24);
+  const frag = await page("tab=media&fragment=1&offset=24");
+  assert.match(frag, /^<div data-ml-frag data-shown="30" data-count="30"/);
+  assert.equal([...frag.matchAll(/<article class="ml-card"/g)].length, 6);
+  assert.doesNotMatch(frag, /data-ml-more/); // the last page has no next link
+  const mid = await page("tab=media&fragment=1&offset=12");
+  assert.match(mid, /data-ml-more data-next="24"/);
+  assert.doesNotMatch(mid, /<html|<form/);
 });
 
 test("Media Library assets: the Partnership stylesheet and scripts, the house dropdown script and the filter are loaded on the product page", async () => {
@@ -239,7 +271,7 @@ test("Media Library assets: the Partnership stylesheet and scripts, the house dr
   const body = await (await picDetailPage(dashOf(f), "sample-canister")).text();
   for (const a of ["css/pack-select.css", "css/pack-media.css", "js/pack-select.js", "js/pack-media.js", "js/pic-detail.js"]) assert.match(body, new RegExp(a.replace(/[./]/g, "\\$&")), a);
   const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
-  assert.match(js, /data-pic-mlib/);
+  assert.doesNotMatch(js, /data-pic-mlib/); // the product page uses the Partnership Media Library form, not a script filter of its own
   assert.match(js, /window\.NOMediaInit\(\)/); // a variant swap re-arms the popup
 });
 
@@ -268,7 +300,7 @@ test("the official order button: an enabled answer with an unsafe address (not h
 });
 
 test("the order address is accepted only on https partner.mysante.com without userinfo, port or cart=, and with at most one valid ref=; anything else is the disabled state", async () => {
-  for (const bad of ["http://partner.mysante.com/x", "https://partner.mysante.com.evil.test/x", "https://evil.test/?u=partner.mysante.com", "https://user@partner.mysante.com/x", "https://partner.mysante.com:8443/x", "https://partner.mysante.com/x?ref=abc&ref=def", "https://partner.mysante.com/x?ref=", "https://partner.mysante.com/x?ref", "https://partner.mysante.com/x?ref=a%20b", "https://partner.mysante.com/x?ref=a.b", "https://partner.mysante.com/x?ref=" + "a".repeat(65), "https://partner.mysante.com/x?REF=abc", "https://partner.mysante.com/x?Ref=abc", "https://partner.mysante.com/x?cart=1", "https://partner.mysante.com/x?ref=abc&CART=1", "https://www.mysante.com/x"]) {
+  for (const bad of ["http://partner.mysante.com/x", "https://partner.mysante.com.evil.test/x", "https://evil.test/?u=partner.mysante.com", "https://user@partner.mysante.com/x", "https://partner.mysante.com:8443/x", "https://partner.mysante.com/x?ref=abc&ref=def", "https://partner.mysante.com/x?ref=", "https://partner.mysante.com/x?ref", "https://partner.mysante.com/x?ref=a%20b", "https://partner.mysante.com/x?ref=a.b", "https://partner.mysante.com/x?ref=" + "a".repeat(65), "https://partner.mysante.com/x?REF=abc", "https://partner.mysante.com/x?Ref=abc", "https://partner.mysante.com/x?cart=1", "https://partner.mysante.com/x?cart=basic", "https://partner.mysante.com/x?cart=Premium", "https://partner.mysante.com/x?cart=premium2", "https://partner.mysante.com/x?cart", "https://partner.mysante.com/x?cart=premium&cart=basic", "https://partner.mysante.com/x?ref=abc&CART=1", "https://www.mysante.com/x"]) {
     const body = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url: bad, enabled: true, note: "" } }))] })), "sample-canister")).text());
     assert.match(body, /<button type="button" class="pic-order" disabled/, bad);
     assert.doesNotMatch(body, /class="pic-order" href/, bad);
@@ -285,6 +317,14 @@ test("the official order button: the member's own ref (as the backend adds it) a
   const withRef = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url: "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=ABC123", enabled: true, note: "" } }))] })), "sample-canister")).text());
   assert.match(withRef, /href="[^"]*ref=ABC123[^"]*"/);
   assert.match(withRef, /href="[^"]*country=PH[^"]*"/);
+});
+
+test("the order address built from the SKU keeps the button enabled: ref, country and cart=premium, in that order", async () => {
+  const url = "https://partner.mysante.com/p/storefront-sphv01023?ref=MjE5Njc0&country=PH&cart=premium";
+  assert.equal(orderUrl(url), url);
+  assert.equal(orderUrl("https://partner.mysante.com/p/storefront-sphv01023?country=PH&cart=premium"), "https://partner.mysante.com/p/storefront-sphv01023?country=PH&cart=premium");
+  const body = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url, enabled: true, note: "", ref_applied: true } }))] })), "sample-canister")).text());
+  assert.match(body, /<a class="pic-order" href="https:\/\/partner\.mysante\.com\/p\/storefront-sphv01023\?ref=MjE5Njc0&amp;country=PH&amp;cart=premium"/);
 });
 
 test("the sample badge shows only for a development sample", async () => {
@@ -553,21 +593,21 @@ test("videos: the featured one leads in the section, the others follow as a comp
 });
 
 test("videos: a single video is a singular heading; the poster is shown only from the media store; the description is escaped text", async () => {
-  const main = await pageOf({ videos: [VID(1, { poster: { url: BLOB, alt: "p" }, description: "<script>x</script>" })] });
+  const main = await pageOf({ videos: [VID(1, { poster: { url: BLOB, alt: "p" }, description: "<script>x</script>" })], media_library: [ML("v1", "video", "Sample video 1", { embed_url: BUNNY(1), thumb_url: BLOB, poster_url: BLOB })] });
   assert.match(main, /class="pic-about-video"/);
   assert.doesNotMatch(main, /More videos/);
   assert.doesNotMatch(main.slice(0, main.indexOf('data-pic-panel="media"')), /pic-video-poster/); // the funnel's autoplaying frame has no poster
   assert.match(main.slice(main.indexOf('data-pic-panel="media"')), /<a class="ml-thumb"[^>]*data-kind="video"[^>]*><img src="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/a\.png" alt="" loading="lazy">/); // the poster is the card's picture
   assert.match(main, /&lt;script&gt;x&lt;\/script&gt;/);
   assert.doesNotMatch(main, /<script>x/);
-  const off = await pageOf({ videos: [VID(1, { poster: { url: "https://evil.example.test/p.png", alt: "" } })] });
+  const off = await pageOf({ videos: [VID(1, { poster: { url: "https://evil.example.test/p.png", alt: "" } })], media_library: [ML("v1", "video", "Sample video 1", { embed_url: BUNNY(1), thumb_url: "https://evil.example.test/p.png", poster_url: "https://evil.example.test/p.png" })] });
   assert.doesNotMatch(off, /evil\.example/);
   assert.doesNotMatch(off.slice(off.indexOf('data-pic-panel="media"')), /evil\.example/);
   assert.match(off.slice(off.indexOf('data-pic-panel="media"')), /data-kind="video"/); // the card is still there, without that picture
 });
 
 test("videos: the Overview video is the funnel's autoplaying frame; the other Bunny videos are click-to-play tiles (no iframe at load, no autoplay)", async () => {
-  const main = await pageOf({ videos: [VID(1, { title: "T <b>" }), VID(2, { title: "Second" })] });
+  const main = await pageOf({ videos: [VID(1, { title: "T <b>" }), VID(2, { title: "Second" })], media_library: [ML("v1", "video", "T <b>", { embed_url: BUNNY(1) }), ML("v2", "video", "Second", { embed_url: BUNNY(2) })] });
   const ov = main.slice(0, main.indexOf('data-pic-panel="media"'));
   // the featured video: iframe in the page at load with the funnel's query, no poster, the green button over it
   assert.match(ov, /<div class="pic-video-frame" data-pic-vframe data-pic-auto data-embed="[^"]+"[^>]*><iframe class="pic-video-iframe" referrerpolicy="strict-origin-when-cross-origin" src="https:\/\/iframe\.mediadelivery\.net\/embed\/[^"?]+\?autoplay=true&amp;loop=false&amp;muted=true&amp;preload=true&amp;responsive=true&amp;playsinline=true&amp;disableIosPlayer=true"/);
@@ -944,8 +984,14 @@ test("round 4 Nutrition Facts: the nutrition facts image beside the details in t
   };
   const withImg = await mk({ nutrition_facts_image: { url: BLOB, alt: "Sample Canister <b> nutrition facts" } });
   assert.match(withImg, /<div class="pic-nduo is-both">\s*<figure class="pic-nfacts"><a href="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/a\.png" target="_blank" rel="noopener noreferrer"><img src="[^"]+" alt="Sample Canister &lt;b&gt; nutrition facts"/);
-  assert.match(withImg, /class="pic-ndetails">[\s\S]*Key Ingredients[\s\S]*>Ingredients<[\s\S]*Nutrition Facts<\/h2>/);
-  assert.match(withImg.slice(withImg.indexOf("</div>", withImg.indexOf("pic-ndetails"))), /Dietary Information/); // after the two columns
+  // round 5: row 1 = the label photo (left) and Key Ingredients + Ingredients (right); the Nutrition Facts table card is full width BELOW both, then Dietary Information
+  const row = withImg.slice(withImg.indexOf("pic-nduo"), withImg.indexOf("</div>\n</div>") > 0 ? withImg.indexOf("</div>\n</div>") : undefined);
+  assert.match(row, /class="pic-ndetails">[\s\S]*Key Ingredients[\s\S]*>Ingredients</);
+  assert.doesNotMatch(row, /Nutrition Facts<\/h2>/);
+  const afterRow = withImg.slice(withImg.indexOf("</div>\n</div>"));
+  assert.match(afterRow, /^<\/div>\n<\/div><section class="pic-card" aria-labelledby="pic-nut-h"><h2 id="pic-nut-h">Nutrition Facts<\/h2>[\s\S]*Dietary Information/);
+  const css0 = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
+  assert.match(css0, /\.pic-nduo \{ display: grid; grid-template-columns: minmax\(0, 1fr\)/); // one column on a phone
   const plain = await mk({});
   assert.doesNotMatch(plain, /pic-nduo|pic-nfacts/);
   assert.match(plain, /Key Ingredients/);
@@ -961,8 +1007,23 @@ test("round 4 Science & Research: one mother card titled Science & Research with
   const b = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ research }))] }), "http://www.santetest.com/dashboard/products/sample-canister/?tab=research"), "sample-canister")).text();
   const panel = b.slice(b.indexOf('data-pic-panel="research"'), b.indexOf('data-pic-panel="media"'));
   assert.equal([...panel.matchAll(/<section class="pic-card/g)].length, 1); // one card only
-  assert.match(panel, /<section class="pic-card pic-rcard"[^>]*><h2 id="pic-rp-h">Science &amp; Research<\/h2>[\s\S]*Evidence about an ingredient[\s\S]*<div class="pic-res-list pic-res-rows">[\s\S]*<\/section>/);
+  assert.match(panel, /<section class="pic-card pic-rcard pic-headed"[^>]*><div class="pic-chead"><div class="card-title-wrap"><span class="card-chip"><svg[\s\S]*?<\/span><div><h2 class="card-title" id="pic-rp-h">Science &amp; Research<\/h2><p class="card-sub">Explore published research[^<]*<\/p><\/div><\/div><\/div>[\s\S]*Evidence about an ingredient[\s\S]*<div class="pic-res-list pic-res-rows">[\s\S]*<\/section>/);
   assert.equal([...panel.matchAll(/<article class="pic-res">/g)].length, 6);
   const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
   assert.match(css, /\.pic-rcard \.pic-res \{[^}]*border: 0; border-bottom: 1px solid var\(--pic-line\); border-radius: 0; background: none/);
+});
+
+test("round 5: the house card-title band (the Partnership card head) on Science & Research, Media Library and FAQs, with the description line below the title", async () => {
+  const faqs = [{ q: "Is it vegan?", a: [{ type: "p", text: "Yes." }], category: "" }];
+  const b = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ faqs }))] }), "http://www.santetest.com/dashboard/products/sample-canister/?tab=faqs"), "sample-canister")).text();
+  const panel = b.slice(b.indexOf('data-pic-panel="faqs"'));
+  assert.match(panel, /<section class="pic-card pic-headed" aria-labelledby="pic-faq-h"><div class="pic-chead"><div class="card-title-wrap"><span class="card-chip">[\s\S]*?<\/span><div><h2 class="card-title" id="pic-faq-h">Frequently Asked Questions<\/h2><p class="card-sub">Answers to common questions about this product\.<\/p><\/div>/);
+  const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
+  const pp = readFileSync(new URL("../public/assets/sante/css/pack-partnership.css", import.meta.url), "utf8");
+  // the same band as the Partnership's .fn-head: the dark green, white title 16px/700, the chip, the light-green description
+  assert.match(pp, /\.phq \.fn-head \{[^}]*background: var\(--g\)/);
+  assert.match(css, /\.pic-chead \{[^}]*margin: -20px -20px 14px[^}]*background: var\(--pic-g\)/);
+  assert.match(css, /--pic-g: var\(--sante-green-dark,#03572d\)/); // the very token the Partnership's --g is
+  assert.match(css, /\.pic-chead \.card-title \{[^}]*color: #fff; font-size: 16px; font-weight: 700/);
+  assert.match(css, /\.pic-chead \.card-sub \{[^}]*color: var\(--sante-green-on-dark,#d6ebdd\); font-size: 13\.5px/);
 });

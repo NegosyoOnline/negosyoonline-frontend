@@ -11,8 +11,8 @@ import { localMediaOrigin } from "../../lib/local-media.ts";
 import { safeImage } from "./format.ts";
 import { embedUrl as lessonEmbedUrl } from "./training.ts";
 import { variantPlan, type VariantPlan } from "../../lib/pic-variants.ts";
-import { card as mediaCard, dropdown as mediaDropdown, I as MEDIA_ICON, SVG as mediaSvg, previewDialog } from "./media.ts";
-import { embedOf, type MediaAsset } from "../../lib/media-api.ts";
+import { mediaLibrary, PAGE_SIZE as MEDIA_PAGE_SIZE, type Filters as MediaFilters, type MediaWhere } from "./media.ts";
+import { productMediaView } from "../../lib/pic-media.ts";
 
 export const PRODUCTS_PATH = "/dashboard/products/";
 export const PIC_SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
@@ -47,7 +47,7 @@ export const ORDER_REF = /^[A-Za-z0-9_=-]{1,64}$/;
 /** The official order address (ruling PIC-ORDER-DOMAIN): https, host exactly partner.mysante.com, no userinfo, no port, no cart= parameter.
     The backend adds the member's own Santé referral code as ref=<code> (ruling SANTE-REF-PER-MEMBER), so exactly one ref=<code> is allowed,
     where the code is 1 to 64 of letters, digits, _ = - (the backend's own rule; "=" may be sent as %3D). A repeated, empty or malformed ref, or any other-case
-    spelling of the key (REF=, Ref=), is refused, as is cart= in any case. Anything else is "". */
+    spelling of the key (REF=, Ref=), is refused, as is cart= in any case unless it is exactly cart=premium (ruling ORDER-LINK-FROM-SKU). Anything else is "". */
 export function orderUrl(raw: string): string {
   let u: URL;
   try { u = new URL(raw); } catch { return ""; }
@@ -56,7 +56,7 @@ export function orderUrl(raw: string): string {
   for (const part of u.search.slice(1).split("&")) {
     const eq = part.indexOf("=");
     const key = (eq < 0 ? part : part.slice(0, eq)).toLowerCase();
-    if (key === "cart") return "";
+    if (key === "cart" && part !== "cart=premium") return "";
     if (key !== "ref") continue;
     if (eq < 0 || part.slice(0, eq) !== "ref") return "";
     const val = part.slice(eq + 1); // the backend percent-encodes the code, so "=" arrives as %3D; every other escape is refused
@@ -429,22 +429,23 @@ function nutritionTable(n: NonNullable<NonNullable<Detail["ingredients"]>["nutri
   <tbody>${n.rows.map((r) => html`<tr><th scope="row">${r.label}</th><td>${[r.amount, r.unit].filter(Boolean).join(" ")}</td>${dv ? html`<td>${r.dv}</td>` : ""}</tr>`)}</tbody></table></div>` : ""}
   ${n.label_image ? html`<figure class="pic-label-img">${imgTag(n.label_image)}<figcaption>Official nutrition label</figcaption></figure>` : ""}</section>`;
 }
+/** The Nutrition Facts tab (ruling VM-ROUND5-FEEDBACK): row 1 is the nutrition facts photo (left) beside Key Ingredients and Ingredients (right); the Nutrition Facts table card
+    is full width below both; Dietary Information last. A phone stacks everything. Without the photo the details run full width as before. */
 function ingredientsPanel(p: Detail): Markup {
   const g = p.ingredients;
   const facts = p.nutrition_facts_image && safeImage(p.nutrition_facts_image.url) ? p.nutrition_facts_image : null;
   if (!g && !facts) return html``;
-  const details = g ? html`${g.cards.length ? html`<section aria-labelledby="pic-ingc-h"><h2 id="pic-ingc-h" class="pic-h2">Key Ingredients</h2><div class="pic-ing-grid">${g.cards.map(ingredientCard)}</div></section>` : ""}
-  ${g.full_list ? html`<section class="pic-card" aria-labelledby="pic-ingl-h"><h2 id="pic-ingl-h">Ingredients</h2><p>${g.full_list}</p></section>` : ""}
-  ${g.nutrition ? nutritionTable(g.nutrition) : ""}` : html``;
+  const top = g ? html`${g.cards.length ? html`<section aria-labelledby="pic-ingc-h"><h2 id="pic-ingc-h" class="pic-h2">Key Ingredients</h2><div class="pic-ing-grid">${g.cards.map(ingredientCard)}</div></section>` : ""}
+  ${g.full_list ? html`<section class="pic-card" aria-labelledby="pic-ingl-h"><h2 id="pic-ingl-h">Ingredients</h2><p>${g.full_list}</p></section>` : ""}` : html``;
+  const table = g && g.nutrition ? nutritionTable(g.nutrition) : "";
   const dietary = g && g.dietary.length ? html`<section class="pic-card" aria-labelledby="pic-diet-h"><h2 id="pic-diet-h">Dietary Information</h2><ul class="pic-chips">${g.dietary.map((d) => html`<li>${d}</li>`)}</ul></section>` : "";
-  if (!facts) return html`${details}${dietary}`;
-  // ruling VM-ROUND3-FEEDBACK: the top is two columns, the actual nutrition facts photo beside the details; the photo opens full size in a new tab to read it.
+  if (!facts) return html`${top}${table}${dietary}`;
   const url = safeImage(facts.url);
   const alt = facts.alt || `${p.name} nutrition facts`;
-  return html`<div class="pic-nduo${details.value ? " is-both" : ""}">
+  return html`<div class="pic-nduo${top.value ? " is-both" : ""}">
   <figure class="pic-nfacts"><a href="${url}" target="_blank" rel="noopener noreferrer"><img src="${url}" alt="${alt}" decoding="async"><span class="pic-sr"> (opens the nutrition facts photo in a new tab)</span></a></figure>
-  ${details.value ? html`<div class="pic-ndetails">${details}</div>` : ""}
-</div>${dietary}`;
+  ${top.value ? html`<div class="pic-ndetails">${top}</div>` : ""}
+</div>${table}${dietary}`;
 }
 
 function usagePanel(p: Detail): Markup {
@@ -492,12 +493,15 @@ export function researchCardMarkup(r: ResearchCard): Markup {
   ${links.length ? html`<p class="pic-res-links">${links.map((l) => html`<a class="pic-more" href="${l.href}" target="_blank" rel="noopener noreferrer">${l.label}${picIcon("external", 14)}<span class="pic-sr"> (opens in a new tab)</span></a>`)}</p>` : ""}
 </article>`;
 }
+/** The house card-title band (the Partnership pages' card head: .fn-head, .card-chip, .card-title, .card-sub; here .pic-chead in css/pic-detail.css): a green band across the top of the card with the title in white and a line below it. */
+function cardHead(id: string, icon: string, title: string, sub: string): Markup {
+  return html`<div class="pic-chead"><div class="card-title-wrap"><span class="card-chip">${picIcon(icon, 18)}</span><div><h2 class="card-title" id="${id}">${title}</h2>${sub ? html`<p class="card-sub">${sub}</p>` : ""}</div></div></div>`;
+}
 function researchPanel(p: Detail): Markup {
   const r = p.research;
   if (!r) return html``;
   // ruling VM-ROUND3-FEEDBACK: one mother card titled Science & Research; the references are rows inside it (dividers), never cards in a card.
-  return html`<section class="pic-card pic-rcard" aria-labelledby="pic-rp-h"><h2 id="pic-rp-h">Science &amp; Research</h2>
-  <p>${RESEARCH_INTRO}</p>
+  return html`<section class="pic-card pic-rcard pic-headed" aria-labelledby="pic-rp-h">${cardHead("pic-rp-h", "microscope", "Science & Research", RESEARCH_INTRO)}
   ${r.count > 0 ? html`<p class="pic-rs-count">${r.count} reviewed ${r.count === 1 ? "reference" : "references"}</p>` : ""}
   ${r.summary ? html`<p class="pic-rs-sum">${r.summary}</p>` : ""}
   <p class="pic-note">Evidence about an ingredient is not clinical proof for the finished product. Each record shows what was studied.</p>
@@ -505,58 +509,41 @@ function researchPanel(p: Detail): Markup {
   ${r.count > r.publications.length ? html`<p class="pic-viewall"><a class="pic-btn" href="${researchHref(p.slug)}">View all ${r.count} references${picIcon("arrow", 16)}</a></p>` : ""}</section>`;
 }
 
-/** Media Library, in the Partnership Media Library's design (ruling VM-ROUND3-FEEDBACK; the same cards, search and Type dropdown, preview popup, Download as views/sante/media.ts
-    and js/pack-media.js), scoped to this product: its own photos and Bunny videos already in the answer (gallery and videos). The Category, Product and Sort filters of the
-    Partnership page do not apply to one product's few files (no categories, no dates), so they are not drawn; Copy caption and the NEW badge appear on a card only when the
-    answer gives a caption or a new flag (it does not yet). A video opens in the preview popup and never starts by itself. The search and Type filters work in js/pic-detail.js. */
-export function productMedia(p: Detail): MediaAsset[] {
-  const seen = new Set<string>();
-  const items: MediaAsset[] = [];
-  const base = { category: "", category_label: "", product_category: "", product_category_label: "", crop_ratio: "", caption: "", width: 0, height: 0, file_size: 0, duration_seconds: 0, published_at: "", is_new: false };
-  const video = (url: string, title: string, poster: Video["poster"]): void => {
-    const embed = embedOf(embedUrl(url));
-    if (!embed || seen.has(embed)) return;
-    seen.add(embed);
-    const thumb = poster ? safeImage(poster.url) : "";
-    items.push({ ...base, id: `v${items.length}`, title, asset_type: "video", file_url: "", thumb_url: thumb, poster_url: thumb, embed_url: embed });
+/** The Media Library tab: the Partnership Media Library itself (views/sante/media.ts mediaLibrary, the same form, search, Type / Category / Product category / Sort dropdowns,
+    cards with Copy caption, NEW badge, Download and the preview popup, and "Load 12 more"), over this product's media (the answer's `media_library`). The filters are a GET form back to
+    this page with tab=media; lib/pic-media.ts does the filtering and paging. */
+function mediaWhere(slug: string): MediaWhere {
+  const href = (f: MediaFilters, shown = 0): string => {
+    const q = new URLSearchParams({ tab: "media" });
+    if (f.type) q.set("type", f.type);
+    if (f.category) q.set("category", f.category);
+    if (f.product_category) q.set("product_category", f.product_category);
+    if (f.search) q.set("search", f.search);
+    if (f.sort && f.sort !== "newest") q.set("sort", f.sort);
+    if (shown > MEDIA_PAGE_SIZE) q.set("shown", String(shown));
+    return `${productHref(slug)}?${q.toString()}`;
   };
-  for (const g of p.gallery) {
-    if (g.kind === "video") { video(g.url, g.alt || p.name, null); continue; }
-    const url = safeImage(g.url);
-    if (!url || seen.has(url)) continue;
-    seen.add(url);
-    items.push({ ...base, id: `p${items.length}`, title: g.alt || p.name, asset_type: "image", file_url: url, thumb_url: url, poster_url: "", embed_url: "" });
-  }
-  for (const v of p.videos) video(v.url, v.title || p.name, v.poster);
-  return items;
+  return { action: productHref(slug), hidden: { tab: "media" }, clear: href({ type: "", category: "", product_category: "", search: "", sort: "newest" }), href };
 }
-function mediaPanel(p: Detail): Markup {
-  const items = productMedia(p);
-  const types = new Set(items.map((i) => i.asset_type));
-  const opts = [{ value: "image", label: "Image", count: items.filter((i) => i.asset_type === "image").length }, { value: "video", label: "Video", count: items.filter((i) => i.asset_type === "video").length }];
-  return html`<section class="pic-card pic-mlib" aria-labelledby="pic-media-h"><h2 id="pic-media-h">Media Library</h2>
-  ${items.length ? html`<div class="ml-page" data-ml-page data-pic-mlib>
-    <div class="ml-tools" data-pic-mtools hidden>
-      <label class="ml-search">${mediaSvg(MEDIA_ICON.search, 16)}<span class="pic-sr">Search media</span><input type="search" maxlength="100" placeholder="Search materials&hellip;" autocomplete="off" data-pic-msearch></label>
-      ${types.size > 1 ? mediaDropdown("type", "Type", MEDIA_ICON.image, "All types", opts, "", true) : ""}
-    </div>
-    <section class="ml-main" aria-label="Media"><div class="ml-grid" data-ml-grid>${items.map(mediaCard)}</div>
-      <p class="pic-mnone" data-pic-mnone hidden>No media matches these filters.</p></section>
-    ${previewDialog()}</div>` : html`<p>No media yet.</p>`}</section>`;
+function mediaPanel(p: Detail, params: URLSearchParams): Markup {
+  const v = productMediaView(p.media_library, params);
+  return html`<section class="pic-card pic-mlib pic-headed" aria-labelledby="pic-media-h">${cardHead("pic-media-h", "image", "Media Library", "Photos and videos you can share.")}
+  ${p.media_library.length ? mediaLibrary(v.f, v.list, v.items, v.shown, mediaWhere(p.slug)) : html`<p>No media yet.</p>`}</section>`;
 }
+export { mediaWhere };
 
 function faqPanel(p: Detail): Markup {
-  return html`<section class="pic-card" aria-labelledby="pic-faq-h"><h2 id="pic-faq-h">Frequently Asked Questions</h2>
+  return html`<section class="pic-card pic-headed" aria-labelledby="pic-faq-h">${cardHead("pic-faq-h", "chat", "Frequently Asked Questions", "Answers to common questions about this product.")}
   <div class="pic-faq">${p.faqs.map((f) => html`<details><summary>${f.q}</summary><div class="pic-faq-a">${blocksMarkup(f.a)}${f.category ? html`<p class="pic-res-meta">${f.category}</p>` : ""}</div></details>`)}</div></section>`;
 }
 
 /* ---- the page --------------------------------------------------------------------------------------------------- */
 
 /** /dashboard/products/<slug>/. `active` is the tab named by ?tab= (tabOf). */
-export function detailContent(p: Detail, active: TabId): Markup {
+export function detailContent(p: Detail, active: TabId, params: URLSearchParams = new URLSearchParams()): Markup {
   const tabs = visibleTabs(p);
   const panels: Record<TabId, Markup> = {
-    overview: overview(p), ingredients: ingredientsPanel(p), usage: usagePanel(p), research: researchPanel(p), media: mediaPanel(p), faqs: faqPanel(p),
+    overview: overview(p), ingredients: ingredientsPanel(p), usage: usagePanel(p), research: researchPanel(p), media: mediaPanel(p, params), faqs: faqPanel(p),
   };
   return html`<div class="pd md-plain pic pic-page" data-md-page="pic-detail" data-pic-slug="${p.slug}">
   ${hero(p, active)}

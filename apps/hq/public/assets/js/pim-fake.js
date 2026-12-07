@@ -70,7 +70,7 @@
         { name: "Sample category banner" + SAMPLE, sub: "Image", kind: "image", alt: "DEV SAMPLE banner", size: 512000 }, { name: "Sample leaf icon photo" + SAMPLE, sub: "Image", kind: "image", alt: "DEV SAMPLE leaf", size: 61440 },
         { name: "Sample flyer file" + SAMPLE, sub: "Document", kind: "document", alt: "", size: 1310720 }]),
       productTopics: [], productResearch: [],
-      families: [], variants: []
+      families: [], variants: [], groups: []
     };
     var barley = Object.assign({ id: "fam_1", name: "Barley with stevia" + SAMPLE, slug: "barley-with-stevia", category_id: "cat_1", status: "published", meta: meta() }, {
       tagline: "DEV SAMPLE tagline, not a claim", short_description: "DEV SAMPLE short description. Placeholder text for the editor.",
@@ -101,6 +101,11 @@
       precautions: [{ text: "DEV SAMPLE precaution.", enabled: true }], featured: true, sort_order: 1, status: "draft", meta: meta() })];
     db.productResearch = [{ id: "pr_1", family_id: "fam_1", research: ref("res_1"), interpretation: [{ type: "p", text: "DEV SAMPLE interpretation for this product. Not reviewed." }], evidence_scope: "ingredient", limitations: "DEV SAMPLE limitation.",
       featured: false, sort_order: 1, status: "draft", meta: meta() }];
+    /* DEV SAMPLE display group: one option group (pack) over two variants of the barley family */
+    db.groups = [{ id: "grp_1", slug: "sample-barley-packs", title: "Sample barley packs" + SAMPLE, description: "DEV SAMPLE group description.", category_id: "cat_1", order: 1, status: "draft", meta: meta(),
+      has_unpublished_changes: false, default_variant_id: "var_1",
+      option_groups: [{ key: "pack", label: "Pack", values: [{ key: "10", label: "10 sachets" }, { key: "30", label: "30 sachets" }] }],
+      items: [{ variant_id: "var_1", options: { pack: "10" }, order: 1 }, { variant_id: "var_2", options: { pack: "30" }, order: 2 }] }];
     seedReview();
     db.variants[1].overrides = { nutrition_serving: "1 sachet (3 g), 30-pack label", usage_storage: { "$hidden": true } };
     db.variants[2].overrides = { nutrition_rows: [{ label: "Sample canister nutrient", amount: "1", unit: "g", dv: "", enabled: true }] };
@@ -213,6 +218,78 @@
       category_name: (catOf(f.category_id) || {}).name || "", sku: x.sku, packaging: x.packaging, variant_label: x.variant_label, status: x.status, featured: x.featured, updated_at: x.meta.updated_at }; }
     return x;
   }
+  /* ---- display groups (SANTE contract v1, kind `groups`): the checks the real API makes, keyed by field ---- */
+  function groupOf(vid) { return db.groups.filter(function (g) { return g.items.some(function (it) { return it.variant_id === vid; }); })[0]; }
+  function groupOut(g) {
+    var c = clone(g);
+    c.category_name = (catOf(g.category_id) || {}).name || "";
+    c.items = g.items.map(function (it, i) { var v = find(db.variants, it.variant_id) || {}; return { variant_id: it.variant_id, sku: v.sku || "", name: v.name || "", variant_label: v.variant_label || "", options: clone(it.options), order: it.order == null ? i + 1 : it.order }; });
+    return c;
+  }
+  function groupRow(g) { return { id: g.id, slug: g.slug, title: g.title, status: g.status, item_count: g.items.length, category_id: g.category_id, category_name: (catOf(g.category_id) || {}).name || "", updated_at: g.meta.updated_at, has_unpublished_changes: !!g.has_unpublished_changes }; }
+  function checkGroup(m, selfId) {
+    var f = {}, og = m.option_groups || [], seen = {}, first = "", keys = {};
+    if (!String(m.title || "").trim()) f.title = "Enter a title.";
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(m.slug || ""))) f.slug = "Use lower case letters, numbers and hyphens.";
+    else if (db.groups.some(function (g) { return g.slug === m.slug && g.id !== selfId; })) f.slug = "That slug is already used.";
+    og.forEach(function (g) { if (!g.key || keys[g.key] || !String(g.label || "").trim() || !(g.values || []).length) first = first || "Each option group needs a unique key, a label and at least one value."; keys[g.key] = true; });
+    if (first) f.option_groups = first;
+    var members = {};
+    (m.items || []).forEach(function (it, i) {
+      var v = find(db.variants, it.variant_id), msg = "";
+      if (!v) msg = "That product does not exist.";
+      else if (members[it.variant_id]) msg = "That product is listed twice.";
+      else { var other = groupOf(it.variant_id); if (other && other.id !== selfId) msg = "That product is already in the group " + other.title + "."; }
+      og.forEach(function (g) {
+        var val = (it.options || {})[g.key];
+        if (!msg && !val) msg = "A value is missing for " + g.label + ".";
+        else if (!msg && !(g.values || []).some(function (x) { return x.key === val; })) msg = "That is not a value of " + g.label + ".";
+      });
+      if (!msg) { var k = og.map(function (g) { return g.key + "=" + it.options[g.key]; }).join("|"); if (seen[k]) msg = "That combination is used by another product."; seen[k] = true; }
+      members[it.variant_id] = true;
+      if (msg && !f.items) f.items = "Row " + (i + 1) + ": " + msg;
+    });
+    if (m.default_variant_id && !members[m.default_variant_id]) f.default_variant_id = "The default product must be one of the members.";
+    return Object.keys(f).length ? f : null;
+  }
+  function groupCall(method, rid, act, q, body) {
+    if (!rid) {
+      if (method === "GET") {
+        var rows = db.groups.filter(function (g) {
+          if (q.q && g.title.toLowerCase().indexOf(q.q.toLowerCase()) < 0 && g.slug.indexOf(q.q.toLowerCase()) < 0) return false;
+          if (q.status && g.status !== q.status) return false;
+          if (q.category && g.category_id !== q.category) return false;
+          return true;
+        }).map(groupRow);
+        return reply(200, { rows: rows, next: null });
+      }
+      if (method === "POST") {
+        var bad = checkGroup(body, null);
+        if (bad) return refuse(422, "validation_error", "Check the highlighted fields.", bad);
+        var g = Object.assign({ id: id("grp"), description: "", category_id: "", order: db.groups.length + 1, option_groups: [], items: [], default_variant_id: "", status: "draft", meta: meta(), has_unpublished_changes: false }, clone(body));
+        if (g.order === "" || g.order === null) g.order = db.groups.length + 1;
+        db.groups.push(g); return reply(201, groupOut(g));
+      }
+      return refuse(405, "method_not_allowed", "Not allowed.");
+    }
+    var cur = find(db.groups, rid);
+    if (!cur) return refuse(404, "not_found", "That record does not exist.");
+    if (!act && method === "GET") return reply(200, groupOut(cur));
+    if (!act && method === "PATCH") {
+      var merged = Object.assign({}, cur, clone(body)), bad2 = checkGroup(merged, rid);
+      if (bad2) return refuse(422, "validation_error", "Check the highlighted fields.", bad2);
+      ["slug", "title", "description", "category_id", "order", "option_groups", "items", "default_variant_id"].forEach(function (k) { if (k in body) cur[k] = clone(body[k]); });
+      stamp(cur); return reply(200, groupOut(cur));
+    }
+    if (act === "status" && method === "POST") {
+      if ((MOVES[cur.status] || []).indexOf(body.status) < 0) return refuse(409, "invalid_transition", "That status change is not allowed.");
+      cur.status = body.status; stamp(cur);
+      if (body.status === "approved") { cur.meta.reviewed_at = cur.meta.updated_at; cur.meta.reviewed_by = "sample.staff"; }
+      if (body.status === "published") { cur.meta.published_at = cur.meta.updated_at; cur.meta.published_by = "sample.staff"; }
+      return reply(200, groupOut(cur));
+    }
+    return refuse(404, "not_found", "No such route.");
+  }
   function parse(path) {
     var q = {}, i = path.indexOf("?"), p = i < 0 ? path : path.slice(0, i);
     if (i >= 0) path.slice(i + 1).split("&").forEach(function (kv) { var a = kv.split("="); q[decodeURIComponent(a[0])] = decodeURIComponent(a[1] || ""); });
@@ -232,7 +309,7 @@
       if (!m) fields.order_url = "The order link must be a secure (https) address.";
       else if (m[1].toLowerCase() !== host) fields.order_url = "That host is not allowed for order links. Use " + host + ".";
       else if (/[?&]ref(=|&|$)/i.test(m[2])) fields.order_url = "Leave out ref=. Each member's own referral code is added automatically.";
-      else if (/[?&]cart(=|&|$)/i.test(m[2])) fields.order_url = "The product link may not carry a cart parameter.";
+      else if (/[?&]cart(=|&|$)/i.test(m[2].replace(/([?&])cart=premium(?=&|#|$)/g, "$1"))) fields.order_url = "The product link may not carry a cart parameter other than cart=premium.";
     }
     return Object.keys(fields).length ? fields : null;
   }
@@ -380,6 +457,7 @@
     if (parts[0] !== "pim") return refuse(404, "not_found", "No such route.");
     var seg = parts[1], rid = parts[2], act = parts[3];
     body = method === "UPLOAD" ? body : (body || {});
+    if (seg === "groups") return groupCall(method, rid, act, q, body);
     if (LIBSEG[seg]) return libCall(LIBSEG[seg], method, rid, act, q, body);
     var libs = { categories: "categories", families: "families", variants: "variants", ingredients: "ingredients", topics: "topics", research: "research", faqs: "faqs",
       "distributor-items": "distributor", "marketing-resources": "marketing", certifications: "certifications", media: "media" };
@@ -442,7 +520,7 @@
     if (!single) return refuse(404, "not_found", "No such route.");
     var cur2 = find(db[kind], rid);
     if (!cur2) return refuse(404, "not_found", "That record does not exist.");
-    var out = function (r) { if (single === "variant") return resolved(r); var c = clone(r); if (single === "family") c.category_name = (catOf(r.category_id) || {}).name || ""; return c; };
+    var out = function (r) { if (single === "variant") { var rv = resolved(r), gg = groupOf(r.id); rv.group = gg ? { id: gg.id, title: gg.title } : null; return rv; } var c = clone(r); if (single === "family") c.category_name = (catOf(r.category_id) || {}).name || ""; return c; };
     if (!act) {
       if (method === "GET") return reply(200, out(cur2));
       if (method === "PATCH") {

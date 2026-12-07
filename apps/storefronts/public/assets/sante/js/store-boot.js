@@ -4,4 +4,9 @@
 (function () {
   var P = window.NOPackOrders;
   if (P) P.show();
+  /* the Product orders section (the Affiliate Shop) under the Package list, when its script is on the page */
+  var Sh = window.NOShopOrders;
+  if (Sh) Sh.show();
+  var St = window.NOShopSettings;
+  if (St) St.show();
 })();

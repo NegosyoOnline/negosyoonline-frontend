@@ -19,14 +19,14 @@ type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N
 
 const order = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, order_number: n, buyer_name: `Buyer ${n}`, payment_status: "verified", method: "bank", state_version: 3, price_centavos: 148800, created_at: "2026-12-04T02:00:00Z", package: "regular", ...over });
 
-async function openPage(o: { orders: Record<string, unknown>[]; onb?: { status: number; body: unknown }; contact?: { status: number; body: unknown }; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; address?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown } }) {
+async function openPage(o: { shop?: Record<string, unknown>[]; shopDetail?: Record<string, Record<string, unknown>>; orders: Record<string, unknown>[]; onb?: { status: number; body: unknown }; contact?: { status: number; body: unknown }; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; address?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown } }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders"); doc.body.appendChild(app);
   const sec = doc.createElement("section"); sec.setAttribute("id", "view-orders"); app.appendChild(sec);
   const vw = doc.createElement("div"); vw.setAttribute("id", "view-pack-orders"); sec.appendChild(vw);
   const head = doc.createElement("header"); head.setAttribute("class", "view-head"); vw.appendChild(head);
   for (const [tag, id] of [["h1", "h-orders"], ["p", "po-sub"], ["div", "po-body"]] as const) { const n = doc.createElement(tag); n.setAttribute("id", id); (id === "po-body" ? vw : head).appendChild(n); }
-  for (const id of ["po-dlg-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); sec.appendChild(n); }
+  for (const id of ["po-dlg-slot", "so-dlg-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); sec.appendChild(n); }
   doc.querySelectorAll = () => []; doc.querySelector = () => null;
   const calls: string[] = [];
   const detail = { ...order("o1", "SMP0001"), submissions: [], events: [], ...(o.detail ?? {}) };
@@ -34,7 +34,10 @@ async function openPage(o: { orders: Record<string, unknown>[]; onb?: { status: 
     calls.push(`${init.method} ${url}${init.body ? " " + init.body : ""}`);
     const u = url.replace(/\?.*/, "");
     let ans: { status: number; body: unknown } = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
-    if (u === "/dashboard/store/api/pack/orders/") ans = { status: 200, body: { orders: o.orders } };
+    if (u === "/dashboard/store/api/shop/orders/") ans = o.shop ? { status: 200, body: { orders: o.shop } } : { status: 404, body: {} };
+    else if (/\/dashboard\/store\/api\/shop\/orders\/[^/]+\/$/.test(u)) ans = { status: 200, body: (o.shopDetail ?? {})[u.split("/").slice(-2)[0]] ?? {} };
+    else if (init.method === "POST" && /\/shop\/orders\/[^/]+\/(confirm-receipt|cancel|ship|deliver|return|shipment\/correct)\/$/.test(u)) ans = { status: 200, body: { ok: true } };
+    else if (u === "/dashboard/store/api/pack/orders/") ans = { status: 200, body: { orders: o.orders } };
     else if (u === "/dashboard/store/api/pack/registrations/") ans = { status: 200, body: { registrations: (o.toReg ?? []).map((n) => ({ id: "m-" + n, order_number: n, status: "ready_to_register" })) } };
     else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/onboarding-link\/$/.test(u)) ans = o.onb ?? { status: 200, body: { sent: true, sent_to: "ana@example.test" } };
     else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/contact\/$/.test(u)) ans = o.contact ?? { status: 200, body: { email: "new@example.test", mobile: "09171234567", saved_message: "Saved. The new email is on file." } };
@@ -51,7 +54,7 @@ async function openPage(o: { orders: Record<string, unknown>[]; onb?: { status: 
     console, URLSearchParams, Promise, Intl, Uint8Array, Date, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} }, Event: class { type: string; constructor(t: string) { this.type = t; } },
     setTimeout, clearTimeout, requestAnimationFrame() {}, fetch,
   });
-  for (const f of ["sante-toast.js", "owner-dash.js", "store-registrations.js", "order-address.js", "order-contact.js", "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["sante-toast.js", "owner-dash.js", "store-registrations.js", "order-address.js", "order-contact.js", ...(o.shop ? ["store-shop-orders.js"] : []), "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const $ = (id: string) => doc.getElementById(id)!;
   const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));
@@ -888,4 +891,68 @@ test("Email onboarding link: a 429 shows the API's sentence and sends nothing tw
   dlgBtns(t).filter((b) => b.textContent === "Send link")[0].fire("click"); await t.settle();
   assert.match(t.doc.body.textContent, /already sent 3 times in the last hour/);
   assert.doesNotMatch(t.doc.body.textContent, /Onboarding link sent to/);
+});
+
+/* ONE-ORDERS-LIST (ClickUp z8uq9mqquh, Coach Ed 2026-12-08): the Affiliate Shop's product orders are rows of the one table. */
+const shopOrder = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, order_number: n, receiver_name: `Receiver ${n}`, status: "confirmed", payment_status: "verified", payment_method: "bank", buyer_kind: "member", ship_mode: "home", total_centavos: 250000, created_at: "2026-12-06T02:00:00Z", state_version: 2, ...over });
+const shopDetail = (id: string, n: string, over: Record<string, unknown> = {}) => ({ ...shopOrder(id, n), lines: [{ code: "p1", name: "Barley Green", quantity: 2, srp_centavos: 100000, line_charged_centavos: 200000 }, { code: "p2", name: "Moringa", quantity: 1, srp_centavos: 50000, line_charged_centavos: 50000 }], events: [], proof: null, ...over });
+const lab = (n: N) => n.all((x) => x.classList.contains("l"))[0].textContent;
+const num = (n: N) => n.all((x) => x.classList.contains("n"))[0].textContent;
+
+test("shop orders and package orders are one table: merged by date, counted by the same cards, no separate shop section", async () => {
+  const shop = [shopOrder("s1", "SHP1"), shopOrder("s2", "SHP2", { status: "placed", payment_status: "pending_review", created_at: "2026-12-05T02:00:00Z" }), shopOrder("s3", "SHP3", { status: "placed", payment_method: "xendit", created_at: "2026-12-03T02:00:00Z" }),
+    shopOrder("s4", "SHP4", { status: "shipped" }), shopOrder("s5", "SHP5", { status: "delivered" }), shopOrder("s6", "SHP6", { status: "returned" }), shopOrder("s7", "SHP7", { status: "cancelled", payment_status: "cancelled" })];
+  const t = await openPage({ orders: [order("o1", "SMP0001", { created_at: "2026-12-07T02:00:00Z" }), order("o2", "SMP0002", { payment_status: "pending_review", created_at: "2026-12-02T02:00:00Z" })], shop, shopDetail: { s1: shopDetail("s1", "SHP1") } });
+  assert.equal(t.doc.getElementById("view-shop-orders"), null);
+  assert.equal(t.doc.getElementById("so-settings-body"), null);
+  const nos = () => t.rows().map((r) => t.cell(r, "ol-no").textContent);
+  assert.deepEqual(nos(), ["SMP0001", "SHP1", "SHP4", "SHP5", "SHP6", "SHP7", "SHP2", "SHP3", "SMP0002"]);
+  const tiles = () => t.$("po-body").all((n) => n.classList.contains("ol-tile"));
+  /* status mapping: transfer + Xendit placed -> Under review; confirmed -> Ready to ship; shipped; delivered; returned + cancelled -> Rejected / RTS */
+  assert.deepEqual(tiles().map((n) => [lab(n), num(n)]), [["Under review", "3"], ["Needs attention", "0"], ["Ready to ship", "1"], ["Shipped", "1"], ["Delivered", "1"], ["Rejected / RTS", "2"]]);
+  const expect: Record<string, string[]> = { "Under review": ["SHP2", "SHP3", "SMP0002"], "Ready to ship": ["SHP1"], Shipped: ["SHP4"], Delivered: ["SHP5"], "Rejected / RTS": ["SHP6", "SHP7"] };
+  for (let i = 0; i < 6; i++) {
+    const name = lab(tiles()[i]); if (!expect[name]) continue;
+    tiles()[i].fire("click"); await t.settle();
+    assert.deepEqual(nos().sort(), expect[name], name);
+    tiles()[i].fire("click"); await t.settle();
+  }
+  assert.equal(nos().length, 9);
+  /* the Item column: the product names from the order's detail ("Product order" until it is read); the Payment column says bank or Xendit */
+  const row = (no: string) => t.rows().filter((r) => t.cell(r, "ol-no").textContent === no)[0];
+  assert.equal(t.cell(row("SHP1"), "c-pkg").textContent, "Barley Green × 2 + 1 more");
+  assert.equal(t.cell(row("SHP1"), "c-pkg").getAttribute("title"), "Barley Green × 2, Moringa × 1");
+  assert.equal(t.cell(row("SHP2"), "c-pkg").textContent, "Product order");
+  assert.equal(t.cell(row("SHP1"), "c-pay").textContent, "Bank transfer");
+  assert.equal(t.cell(row("SHP3"), "c-pay").textContent, "Card / GCash / Maya");
+  assert.equal(t.cell(row("SHP1"), "c-tot").textContent, "₱2,500.00");
+  /* search covers both kinds: order number, receiver and the product name */
+  const q = t.$("po-q");
+  for (const [text, want] of [["SHP2", ["SHP2"]], ["receiver shp4", ["SHP4"]], ["moringa", ["SHP1"]], ["SMP0002", ["SMP0002"]]] as const) { q.value = text; q.fire("input"); q.fire("keydown", { key: "Enter" }); await t.settle(); assert.deepEqual(nos(), want, text); }
+  /* hero: orders and Needs action count both kinds (the transfer order SHP2 and the package order SMP0002 are the two payments to review) */
+  const stat = (label: string) => t.$("po-body").all((n) => n.classList.contains("ol-stat")).filter((n) => n.all((x) => x.tagName === "B")[0].textContent === label)[0].all((x) => x.tagName === "STRONG")[0].textContent;
+  assert.equal(stat("Needs action"), "2");
+});
+
+test("a shop row keeps its own actions: Review payment opens the details with Confirm payment received and Cancel order, and Add shipment posts ship", async () => {
+  const shop = [shopOrder("s2", "SHP2", { status: "placed", payment_status: "pending_review" }), shopOrder("s1", "SHP1", { created_at: "2026-12-05T02:00:00Z" })];
+  const t = await openPage({ orders: [], shop, shopDetail: { s2: shopDetail("s2", "SHP2", { status: "placed" }), s1: shopDetail("s1", "SHP1") } });
+  const slot1 = (no: string) => t.btns(t.cell(t.rows().filter((r) => t.cell(r, "ol-no").textContent === no)[0], "ol-act"))[0];
+  assert.equal(slot1("SHP2").getAttribute("aria-label"), "Review payment");
+  assert.equal(slot1("SHP1").getAttribute("aria-label"), "Add shipment");
+  slot1("SHP2").fire("click"); await t.settle();
+  const text = () => t.$("po-body").textContent;
+  assert.match(text(), /Confirm payment received/);
+  assert.match(text(), /Cancel order/);
+  const confirm = t.btns(t.$("po-body")).filter((b) => b.textContent === "Confirm payment received")[0];
+  confirm.fire("click"); await t.settle();
+  assert.ok(t.calls.some((c) => c.startsWith("POST /dashboard/store/api/shop/orders/s2/confirm-receipt/") && c.includes('"state_version":2')), "confirm-receipt carries the order's state_version");
+  assert.ok(t.calls.filter((c) => c === "GET /dashboard/store/api/shop/orders/?filter=all").length >= 2, "the list reloads after the action");
+});
+
+test("no shop orders (an empty or a switched-off shop) leaves the package orders and the empty state as before", async () => {
+  const t = await openPage({ orders: [order("o1", "SMP0001")], shop: [] });
+  assert.equal(t.rows().length, 1);
+  const none = await openPage({ orders: [] });
+  assert.equal(none.$("po-body").textContent.includes("No orders yet"), true);
 });

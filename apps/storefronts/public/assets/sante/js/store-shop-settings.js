@@ -1,4 +1,4 @@
-/* The owner's Shop settings card on the Orders page (Affiliate Shop, ruling 2026-12-07): "Free shipping minimum order (PHP)". 0 means every order ships free. An affiliate's order
+/* The owner's Shop settings card, in the owner's Settings (Partnership > Settings; ONE-ORDERS-LIST, ClickUp z8uq9mqquh, Coach Ed 2026-12-08: moved off the Orders page; the one store-wide value for every distributor's and affiliate's shop order) (Affiliate Shop, ruling 2026-12-07): "Free shipping minimum order (PHP)". 0 means every order ships free. An affiliate's order
    whose total reaches this amount is charged no shipping; the server decides, this only saves the number. Reads and writes GET and POST /shop/settings through the owner shim
    (window.NOOwner) and the proxy /dashboard/store/api/ (see SHOP_SETTINGS_PATH in src/lib/member-owner.ts). Pesos are typed, centavos are sent.
    Every word from an answer reaches the page through textContent only. Plain ES5. */
@@ -52,4 +52,6 @@
   }
 
   window.NOShopSettings = { show: show, centavosOf: centavosOf, pesosText: pesosText };
+  /* starts itself: the card exists only on the verified owner's Settings (the shim, owner-dash.js, loads before this file) */
+  if (D && byId("so-settings-body")) show();
 })();

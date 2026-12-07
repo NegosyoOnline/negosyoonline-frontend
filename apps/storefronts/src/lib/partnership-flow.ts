@@ -15,7 +15,7 @@ import { EMPTY_HUB, referralLink, type Hub } from "../views/sante/partnership-co
 import { servedHost } from "./seo.ts";
 import { redirect } from "./member.ts";
 import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts";
-import { CONTACTS_SCRIPTS, CONTACTS_STYLES, LEGACY_SCRIPTS, LEGACY_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, storeContactsScreen, storeProspectsScreen } from "../views/sante/owner.ts";
+import { CONTACTS_SCRIPTS, CONTACTS_STYLES, LEGACY_SCRIPTS, LEGACY_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, SHOP_SETTINGS_SCRIPTS, SHOP_SETTINGS_STYLES, storeContactsScreen, storeProspectsScreen } from "../views/sante/owner.ts";
 import { cleanHost } from "./host.ts";
 import { memberPartnership } from "./partnership-api.ts";
 import { academyCount, partnershipContent, EMPTY_FRAME, PARTNERSHIP_PATH, type AcademyCourse, type AcademyData, type Frame, type MediaData } from "../views/sante/partnership.ts";
@@ -97,9 +97,9 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   /* the store-wide list only for the verified owner (the same /me capability and server-side ping as the store pages); anyone else sees their own referral prospects */
   const storeList = ping !== null && ping.state === "ok";
   const legacy = storeList && canLegacyDistributor(s.member);
-  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, legacy, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : {}) });
+  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, legacy, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen(), shopSettings: true } : {}) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...(legacy ? LEGACY_SCRIPTS : []), ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES, ...(legacy ? LEGACY_STYLES : [])] : STYLES,
+    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...(legacy ? LEGACY_SCRIPTS : []), ...SHOP_SETTINGS_SCRIPTS, ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES, ...(legacy ? LEGACY_STYLES : []), ...SHOP_SETTINGS_STYLES] : STYLES,
   }));
 }
 

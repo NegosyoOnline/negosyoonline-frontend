@@ -205,7 +205,7 @@ function legacySection(): Markup {
 
 /* Settings: the partner's own details, all read from what the page already has (the hub and the member): the referral username and link, the membership and the current rank, and how the link works.
    No Botcake, Pancake or token fields (parent z8uq9mn1uq). PARTNER-UI-UPDATE-1-FIX-2 G7: populated for a fully onboarded distributor. */
-function settingsSection(hub: Hub, rank: unknown, distributor: boolean): Markup {
+function settingsSection(hub: Hub, rank: unknown, distributor: boolean, shopSettings = false): Markup {
   const r = rankState(rank);
   return html`<div id="phq-sec-settings" class="phq-sec" data-phq-sec="settings" hidden>
   <section class="phq-card">
@@ -219,10 +219,19 @@ function settingsSection(hub: Hub, rank: unknown, distributor: boolean): Markup 
       <div><dt>Current rank</dt><dd data-phq="settings-rank">${r.label}</dd></div>
     </dl>
     <p class="card-sub">Share your referral link. Everyone who joins through it becomes part of your team, and you can follow them under My Team.</p>
-  </section></div>`;
+  </section>${shopSettings ? shopSettingsCard() : ""}</div>`;
 }
 
-export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean; legacy?: boolean; ownerProspects?: Markup; ownerTeam?: Markup };
+/* The store owner's Shop settings (ONE-ORDERS-LIST, ClickUp z8uq9mqquh; moved here from the Orders page): the one store-wide Free shipping minimum that applies to every distributor's and affiliate's shop order.
+   Drawn into #so-settings-body by js/store-shop-settings.js through the owner shim; only the verified store owner's page has the script, so nobody else gets this card. */
+function shopSettingsCard(): Markup {
+  return html`<section class="phq-card" id="so-settings" aria-labelledby="so-settings-h" data-phq="shop-settings">
+    ${cardHead(I.sliders, "Shop settings", "Applies to every distributor's and affiliate's shop order")}
+    <div class="sms-app so-shopset"><div id="so-settings-body"><p class="sms-boot">Loading…</p></div></div>
+  </section>`;
+}
+
+export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean; legacy?: boolean; ownerProspects?: Markup; ownerTeam?: Markup; shopSettings?: boolean };
 
 /** What the shell (hero and menu) needs from the member: the hub (referral link, Prospects and My Team counts), the rank, the Academy and Media Library counts.
     `storeList` and `storeTeam` are true when the Prospects / My Team body is the store-wide one (the owner), whose count the menu does not show. */
@@ -301,6 +310,6 @@ export function partnershipContent(v: PartnershipInput): Markup {
   const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, storeList: v.ownerProspects !== undefined, storeTeam: v.ownerTeam !== undefined, legacy: v.legacy === true && v.ownerTeam !== undefined };
   return partnershipFrame(frame, {
     page: "partnership", active: "prospects", linked: false,
-    body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub, v.ownerTeam)}${academySection(v.academy)}${mediaSection(v.media)}${frame.legacy ? legacySection() : ""}${settingsSection(v.hub, v.rank, v.sms)}`,
+    body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub, v.ownerTeam)}${academySection(v.academy)}${mediaSection(v.media)}${frame.legacy ? legacySection() : ""}${settingsSection(v.hub, v.rank, v.sms, v.shopSettings === true)}`,
   });
 }

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { accountPage } from "../src/lib/account-flow.ts";
-import { homePage, purchasesPage } from "../src/lib/dashboard-flow.ts";
+import { homePage, purchasesPage, resubmitPost } from "../src/lib/dashboard-flow.ts";
 import { picCatalogPage } from "../src/lib/pic-flow.ts";
 import { salesPage } from "../src/lib/sales-flow.ts";
 import { bottomItems, chrome, menuSections, memberDocument, SHOP_ORDERS_PATH, SHOP_PATH } from "../src/views/sante/member.ts";
@@ -169,6 +169,43 @@ test("after a bank-transfer upgrade the very next Home read is the member Home w
   assert.match(page, /data-membership-type="member"/);
   assert.doesNotMatch(page, /data-affiliate-upgrade|data-affiliate-home|Become a Sant/);
   assert.ok(!after.calls.includes("pack"), "a member's Home asks no public pack read for the promo");
+});
+
+/* ---- a rejected upgrade payment: the account is an affiliate again, member/pack/ and member/pack/resubmit/ are open to it ---- */
+
+const LOCKED_PACK: Reply = { status: 200, body: { pack: { order_number: "SP-7", payment_status: "rejected", payment_label: "Rejected", method_label: "Bank transfer", price_centavos: 148800, tone: "bad", benefits_off: true, proofs: [], lock: { reason_label: "Amount does not match", other_text: "", resubmitted: false, accounts: [{ id: "a1", provider_name: "BDO", account_name: "Sant\u00e9 Store" }] } }, registration: null } };
+
+test("an affiliate with a rejected upgrade order: Home goes to the rejected payment card (the member's own My Purchases), not the promo; the card and Resubmit form are the member's", async () => {
+  const home = await homePage(dashOf(fake({ "member/me": [AFFILIATE], "member/pack": [LOCKED_PACK] }), "http://www.santetest.com/dashboard/"));
+  assert.equal(home.status, 303);
+  assert.equal(home.headers.get("location"), "/dashboard/purchases/");
+  const page = await purchasesPage(dashOf(fake({ "member/me": [AFFILIATE], "member/pack": [LOCKED_PACK] }), "http://www.santetest.com/dashboard/purchases/"));
+  assert.equal(page.status, 200);
+  const body = await page.text();
+  assert.match(body, /Amount does not match/);
+  assert.match(body, /action="\/dashboard\/pack\/resubmit\/"/);
+  assert.doesNotMatch(body, /data-affiliate-upgrade/);
+});
+
+test("an affiliate with no order keeps the promo; My Purchases still sends them Home with the short line", async () => {
+  const f = fake({ "member/me": [AFFILIATE, AFFILIATE], "member/pack": [{ status: 200, body: { pack: null, registration: null } }, { status: 200, body: { pack: null, registration: null } }] });
+  const page = await (await homePage(dashOf(f, "http://www.santetest.com/dashboard/"))).text();
+  assert.match(page, /data-affiliate-upgrade/);
+  const p = await purchasesPage(dashOf(f, "http://www.santetest.com/dashboard/purchases/"));
+  assert.equal(p.headers.get("location"), "/dashboard/?notice=not-allowed");
+  const refused = await purchasesPage(dashOf(fake({ "member/me": [AFFILIATE] }), "http://www.santetest.com/dashboard/purchases/")); // member/pack answers 403
+  assert.equal(refused.headers.get("location"), "/dashboard/?notice=not-allowed");
+});
+
+test("an affiliate's resubmit posts to member/pack/resubmit with their session and goes to My Purchases", async () => {
+  const f = fake({ "member/me": [AFFILIATE], "member/pack/resubmit": [{ status: 200, body: { pack: null, registration: null } }] });
+  const form = new FormData();
+  for (const [k, v] of Object.entries({ submit_key: "K1", account_id: "a1", sender_bank: "BDO", reference_number: "R1", sender_name: "Joy", sender_account_number: "123", amount_sent: "1488.00", transferred_at: "2026-12-07T10:00" })) form.append(k, v);
+  form.append("proof", new File(["x"], "p.png", { type: "image/png" }));
+  const r = await resubmitPost(dashOf(f, "http://www.santetest.com/dashboard/pack/resubmit/"), form);
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), "/dashboard/purchases/");
+  assert.ok(f.calls.includes("member/pack/resubmit"));
 });
 
 /* ---- the owner's Legacy Subscribers screen: the real script in a stand-in browser ---- */

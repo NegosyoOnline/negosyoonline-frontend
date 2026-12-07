@@ -112,6 +112,9 @@ export async function homePage(d: Dash): Promise<Response> {
   if (hold) return hold;
   /* A legacy affiliate has no package, orders list or notices: their Home is the three-link page (those member reads were refused 403 affiliate_not_allowed; nothing of them is shown). */
   if (isAffiliate(s.member)) {
+    /* An affiliate whose upgrade payment the owner rejected (the account went back to affiliate) has a locked pack: the same rejected card and Resubmit as a member's, on My Purchases.
+       Any other member/pack answer for an affiliate (403, no order) leaves the promotion as it is. */
+    if (p.state === "ok" && p.pack?.lock) return redirect(PURCHASES_PATH);
     const url = new URL(d.call.request.url);
     /* The promotion's link follows the Upgrade Sale: open now, it goes to the sale page; otherwise to the Membership Pack. A failed pack read means the Membership Pack. */
     const pack = await fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log);
@@ -155,7 +158,7 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
      They are checked in the same order as before (the session, the pack, the registration, the orders). */
   if (!d.call.member_token) return redirect("/"); // what session() answers with no cookie, before anything is asked
   const [s, p, o] = await Promise.all([
-    session(d), memberPack(args(d), d.calls),
+    session(d, { affiliateOk: true }), memberPack(args(d), d.calls),
     // The Shipment line is the same member/orders card the app shows for this order; if that read fails the card keeps its plain text.
     memberOrders(args(d), d.calls),
   ]);
@@ -164,6 +167,8 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
   if (hold) return hold;
   if (p.state === "refused" && p.status === 401) return signedOut(d);
   if (p.state === "unavailable") return neutralNotFound();
+  /* An affiliate sees this page only for a rejected upgrade payment (member/pack/ answers it, and 403 otherwise): else their own Home. */
+  if (isAffiliate(s.member) && !(p.state === "ok" && p.pack?.lock)) return redirect(`${HOME_PATH}?notice=not-allowed`);
   if (p.state !== "ok") return tryAgain();
   /* The registration card's mobile check and the terms version are independent reads (the first only while the registration form is open,
      the second only while the terms tick shows, which is the popup's active version): asked together. */
@@ -226,7 +231,7 @@ function errorsOf(r: PackRefusal): PanelErrors {
 
 /** POST /dashboard/pack/resubmit/: the new proof of a rejected order. */
 export async function resubmitPost(d: Dash, form: FormData): Promise<Response> {
-  const s = await session(d);
+  const s = await session(d, { affiliateOk: true }); // a rejected upgrade's affiliate may resubmit (member/pack/resubmit/); Django refuses any other affiliate
   if ("response" in s) return s.response;
   const text: Record<string, string> = {};
   let proof: File | null = null;

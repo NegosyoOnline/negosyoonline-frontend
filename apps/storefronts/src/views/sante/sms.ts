@@ -8,9 +8,10 @@ import { html, type Markup } from "../../lib/html.ts";
 export const SMS_PATH = "/dashboard/partnership/sms/";
 export const SMS_BULK_PATH = "/dashboard/partnership/sms/?tab=bulk";
 export const SMS_SCHEDULE_PATH = "/dashboard/partnership/sms/?tab=schedule";
+export const SMS_CONTACTS_PATH = "/dashboard/partnership/sms/?tab=contacts"; /* a tab of this page, never a page of its own (CONTACTS-REMOVE) */
 export const SMS_OLD_PATH = "/dashboard/sms/";
 
-export type SmsTab = "" | "bulk" | "schedule" | "settings";
+export type SmsTab = "" | "bulk" | "schedule" | "contacts" | "settings";
 
 export const SMS_STYLES = ["css/pack-sms-base.css", "css/pack-sms.css", "css/pack-contacts.css"];
 /** The Partnership frame's sheet first, as the owner's SMS Marketing page has it, then the same screens' sheets. */
@@ -18,9 +19,9 @@ export const SMS_PARTNERSHIP_STYLES = ["css/pack-partnership.css", "css/pack-sms
 /** The load order matters: the helpers first, the Inbox screen after the screens it mounts, the boot script last. */
 export const SMS_SCRIPTS = ["js/sms-dash.js", "js/phone-box.js", "js/sms-compose.js", "js/sms-bulk.js", "js/sms-schedule.js", "js/sms-contacts.js", "js/sms-settings.js", "js/sms-inbox.js", "js/sms-boot.js"];
 
-export const SMS_TITLES: Record<SmsTab, string> = { "": "SMS Marketing", bulk: "Bulk SMS", schedule: "Schedule SMS", settings: "SMS Settings" };
+export const SMS_TITLES: Record<SmsTab, string> = { "": "SMS Marketing", bulk: "Bulk SMS", schedule: "Schedule SMS", contacts: "SMS Contacts", settings: "SMS Settings" };
 
-/** The Inbox, Bulk SMS, Schedule SMS and Settings pages: one frame, the tab named in data-tab. */
+/** The Inbox, Bulk SMS, Schedule SMS, Contacts and Settings pages: one frame, the tab named in data-tab. */
 export function smsContent(tab: SmsTab): Markup {
   return html`<div class="sms-app so-sms">
 <section class="view" id="view-inbox" aria-labelledby="h-inbox" data-tab="${tab}">

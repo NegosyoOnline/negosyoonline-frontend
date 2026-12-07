@@ -45,6 +45,28 @@ const conversations = (b: unknown): unknown => {
 const thread = same; // the contract's thread has no channel or status: the screens read the channel from the sm_ ref
 const groupsList = (b: unknown): unknown => ({ results: list(obj(b).groups) });
 
+/** The distributor's own phone (ClickUp z8uq9mqqqe; backend apps/inquiries/api_member_sms.py, mirroring apps/members/api_owner_gateway.py). The ONE place the
+    status answer's fields are read: server_address; device (null or { connection, last_poll_at (or last_contact_at), battery, charging, app_version, enabled });
+    step_up { channels, email_masked, mobile_masked }. The browser gets this fixed shape, and never anything else (a token is never in a status). */
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+const gatewayRead = (b: unknown): unknown => {
+  const o = obj(b), d = obj(o.device), s = obj(o.step_up), has = o.device !== null && typeof o.device === "object" && !Array.isArray(o.device);
+  return {
+    server_address: str(o.server_address),
+    device: has
+      ? {
+          connection: str(d.connection),
+          last_poll_at: str(d.last_poll_at) || str(d.last_contact_at),
+          battery: typeof d.battery === "number" && Number.isFinite(d.battery) ? d.battery : null,
+          charging: d.charging === true,
+          app_version: str(d.app_version),
+          enabled: d.enabled !== false,
+        }
+      : null,
+    step_up: { channels: list(s.channels).filter((c) => c === "email" || c === "mobile"), email_masked: str(s.email_masked), mobile_masked: str(s.mobile_masked) },
+  };
+};
+
 /** The contract call for a browser call, or null when the allow-list does not have it. `segments` are the path after /dashboard/sms/api/. */
 export function planOf(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
   if (segments.length === 0 || segments.length > 8) return null;
@@ -78,6 +100,12 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (GET && m(id("inquiries/sms/bulk/scheduled/:id"))) return to(`bulk/scheduled/${segments[4]}`);
   if (PATCH && m(id("inquiries/sms/bulk/scheduled/:id"))) return to(`bulk/scheduled/${segments[4]}/update`, b);
   if (POST && m(id("inquiries/sms/bulk/scheduled/:id/cancel"))) return to(`bulk/scheduled/${segments[4]}/cancel`);
+  // The distributor's own phone: status, pairing (the token comes back once), the step-up code, rotate and disable
+  if (GET && rest === "sms/gateway") return to("gateway", {}, gatewayRead);
+  if (POST && rest === "sms/gateway/register") return to("gateway/register");
+  if (POST && rest === "sms/gateway/step-up") return to("gateway/step-up", keep({ channel: b.channel, purpose: b.purpose }));
+  if (POST && rest === "sms/gateway/rotate") return to("gateway/rotate", keep({ step_up_code: b.step_up_code }));
+  if (POST && rest === "sms/gateway/disable") return to("gateway/disable");
   // Contacts and groups, and the two-step CSV upload
   if (GET && rest === "contacts/status") return to("contacts", {}, (r) => ({ contacts: true, count: today(obj(r).count) }));
   if (GET && rest === "contacts") return to("contacts", keep({ q: query.q, group: query.group, cursor: query.cursor, limit: whole(query.limit) }));

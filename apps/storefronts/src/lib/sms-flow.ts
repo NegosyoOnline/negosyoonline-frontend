@@ -24,15 +24,15 @@ async function gate(d: Dash): Promise<{ response: Response } | { name: string; m
   return { name: s.member.full_name, member: s.member };
 }
 
-/** GET /dashboard/partnership/sms/ (?tab=bulk, schedule or settings): a distributor's SMS Marketing inside the Partnership frame (the rank hero, the vertical menu, the green card), as the
+/** GET /dashboard/partnership/sms/ (?tab=bulk, schedule, contacts or settings): a distributor's SMS Marketing inside the Partnership frame (the rank hero, the vertical menu, the green card), as the
     store owner's page is (PARTNER-UI-UPDATE-1-FIX-1). The store owner has their own (store-sms) and goes there. */
 export async function smsPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   if (isStoreOwner(g.member)) return redirect(STORE_SMS_PATH, 308);
   const q = new URL(d.call.request.url).searchParams.get("tab");
-  const tab: SmsTab = q === "bulk" || q === "schedule" || q === "settings" ? q : "";
-  const content = partnershipFrame(await partnershipFrameData(d, g.member), { page: "partnership-sms", active: "sms", linked: true, body: storeCard("chat", "SMS Marketing", "Read replies, send Bulk SMS, schedule texts to your contacts and see your texting line", smsContent(tab)) });
+  const tab: SmsTab = q === "bulk" || q === "schedule" || q === "contacts" || q === "settings" ? q : "";
+  const content = partnershipFrame(await partnershipFrameData(d, g.member), { page: "partnership-sms", active: "sms", linked: true, body: storeCard("chat", "SMS Marketing", "Read replies, send Bulk SMS, schedule texts, keep your contacts and groups, and connect your own phone", smsContent(tab)) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: SMS_TITLES[tab], member: g.name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT, ...SMS_SCRIPTS], styles: SMS_PARTNERSHIP_STYLES,
   }));

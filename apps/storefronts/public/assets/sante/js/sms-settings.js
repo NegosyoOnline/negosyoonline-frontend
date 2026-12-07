@@ -5,7 +5,8 @@
      POST sms/gateway/register/  -> { server_address, device, token }   (the token is shown once; only a one-way hash is kept)
      POST sms/gateway/step-up/   (no body) -> { channel, masked_destination, resend_after_seconds, no_code_needed, sent }
      POST sms/gateway/rotate/    { step_up_code } (none when no code is needed) -> { server_address, device, token }
-     POST sms/gateway/disable/
+     POST sms/gateway/disable/  { step_up_code } (always needs the step-up)
+     POST sms/gateway/register/ takes { step_up_code } too when the member had an earlier phone (403 step_up_required)
    The token is held in memory only while its screen is open, never stored, never in an address. A 404 is "not available". Every word that came from the API reaches the page through
    textContent only. Plain ES5. NOSmsSettings.util holds the pure helpers (tests/sms.test.ts). */
 (function () {
@@ -117,7 +118,7 @@
         say("Your phone's address and code are on screen. They are shown once.");
       });
     }
-    function setUp(again) {
+    function setUp(step, again) {
       dialog("Set up your phone?", function (dlg, close) {
         var err = errBox(), go = btn("Set up my phone", "primary", null);
         dlg.appendChild(h("p", "ss-lead", "This makes a one-time code for your own Android phone. The server address and the code are shown once."));
@@ -127,35 +128,28 @@
             busy(go, false);
             if (res.ok && res.data && typeof res.data.token === "string") { close(); codeScreen(res.data, again); return; }
             if (res.status === 404) { close(); again(); return; }
+            /* an earlier phone: a one-time code first, then the same call again with it */
+            if (res.status === 403 && res.data && (res.data.code === "step_up_required" || res.data.code === "reauth_required")) { close(); stepDialog(step, { title: "Set up your phone", lead: "Because you had a phone before, we first check it is you. Then your new address and code are shown once.", label: "Set up my phone", path: "register", token: true, fail: "We could not set up the phone. Please try again." }, again); return; }
             showErr(err, refusedText(res, "We could not set up the phone. Please try again."));
           });
         });
         add(dlg, err, go, btn("Cancel", "ghost", close));
       });
     }
-    function disable(again) {
-      dialog("Disable this phone?", function (dlg, close) {
-        var err = errBox(), go = btn("Disable phone", "primary", null);
-        dlg.appendChild(h("p", "ss-lead", "You cannot send texts until you set up your phone again, and replies to your texts stop arriving."));
-        go.addEventListener("click", function () {
-          showErr(err, ""); busy(go, true);
-          D.call("POST", "/sites/" + SITE + "/sms/gateway/disable/", {}).then(function (res) {
-            busy(go, false);
-            if (res.ok || res.status === 404) { close(); again(); return; }
-            showErr(err, refusedText(res, "We could not disable the phone. Please try again."));
-          });
-        });
-        add(dlg, err, go, btn("Cancel", "ghost", close));
-      });
+    function disable(step, again) {
+      stepDialog(step, { title: "Disable this phone?", lead: "You cannot send texts until you set up your phone again, and replies to your texts stop arriving. We first check it is you.", label: "Disable phone", path: "disable", token: false, fail: "We could not disable the phone. Please try again." }, again);
     }
     /* Replace phone: a one-time code to the masked destination first (step_up.channel), then a new address and code (the old one stops working).
        With no verified destination only a sign-in by code in the last 10 minutes counts, and no code is typed. A step-up answer with no_code_needed also needs none. */
     function replace(step, again) {
-      dialog("Replace your phone?", function (dlg, close) {
+      stepDialog(step, { title: "Replace your phone?", lead: "The old phone stops working. Switch the gateway off in the app, then sign in with the new address and code.", label: "Replace phone", path: "rotate", token: true, fail: "We could not replace the phone. Please try again." }, again);
+    }
+    function stepDialog(step, cfg, again) {
+      dialog(cfg.title, function (dlg, close) {
         var channel = step && (step.channel === "email" || step.channel === "sms") ? step.channel : "", masked = step && typeof step.masked_destination === "string" ? step.masked_destination : "";
         var err = errBox(), noCode = !channel, code = null, send = null, timer = 0, left = 0;
-        var go = btn("Replace phone", "primary", null);
-        add(dlg, h("p", "ss-lead", "The old phone stops working. Switch the gateway off in the app, then sign in with the new address and code."));
+        var go = btn(cfg.label, "primary", null);
+        add(dlg, h("p", "ss-lead", cfg.lead));
         if (!channel) add(dlg, h("p", "ss-meta", "Sign out and sign in again, then replace the phone within 10 minutes."));
         else {
           add(dlg, h("p", "ss-meta", "We'll send a code to " + masked));
@@ -183,10 +177,11 @@
           var v = code ? String(code.value).trim() : "";
           if (!noCode && !/^\d{6}$/.test(v)) { showErr(err, "Enter the 6-digit code."); return; }
           showErr(err, ""); busy(go, true);
-          D.call("POST", "/sites/" + SITE + "/sms/gateway/rotate/", noCode ? {} : { step_up_code: v }).then(function (res) {
+          D.call("POST", "/sites/" + SITE + "/sms/gateway/" + cfg.path + "/", noCode ? {} : { step_up_code: v }).then(function (res) {
             busy(go, false);
-            if (res.ok && res.data && typeof res.data.token === "string") { clearTimeout(timer); close(); codeScreen(res.data, again); return; }
-            showErr(err, refusedText(res, "We could not replace the phone. Please try again."));
+            if (cfg.token && res.ok && res.data && typeof res.data.token === "string") { clearTimeout(timer); close(); codeScreen(res.data, again); return; }
+            if (!cfg.token && (res.ok || res.status === 404)) { clearTimeout(timer); close(); again(); return; }
+            showErr(err, refusedText(res, cfg.fail));
           });
         });
         add(dlg, err, go, btn("Cancel", "ghost", function () { clearTimeout(timer); close(); }));
@@ -225,10 +220,10 @@
           }
           if (dl.firstChild) body.appendChild(dl);
           var acts = h("div", "ss-actions");
-          if (key === "no_phone" || key === "disabled") { var go = btn("Set up your phone", "primary", function () { setUp(load); }); go.setAttribute("id", "ss-setup"); acts.appendChild(go); }
+          if (key === "no_phone" || key === "disabled") { var go = btn("Set up your phone", "primary", function () { setUp(d.step_up, load); }); go.setAttribute("id", "ss-setup"); acts.appendChild(go); }
           else {
             var rep = btn("Replace phone", "ghost", function () { replace(d.step_up, load); }); rep.setAttribute("id", "ss-replace");
-            var dis = btn("Disable phone", "ghost", function () { disable(load); }); dis.setAttribute("id", "ss-disable");
+            var dis = btn("Disable phone", "ghost", function () { disable(d.step_up, load); }); dis.setAttribute("id", "ss-disable");
             add(acts, rep, dis);
           }
           acts.appendChild(btn("Refresh", "ghost", function (b) { busy(b, true); load(); }));

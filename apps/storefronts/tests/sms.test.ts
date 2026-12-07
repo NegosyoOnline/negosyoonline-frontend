@@ -328,7 +328,8 @@ test("the proxy has the distributor's own-phone routes, with one place that read
   assert.deepEqual(j(status?.adapt({ server_address: "https://x.test", device: null, step_up: { channel: "", masked_destination: "" } })).step_up, { channel: "", masked_destination: "" });
   assert.equal(j(status?.adapt({ server_address: "https://x.test", device: null })).device, null);
   assert.deepEqual(j(planOf("POST", ["sms", "gateway", "register"], {}, { junk: 1 })), { path: "gateway/register", payload: {} });
-  assert.deepEqual(j(planOf("POST", ["sms", "gateway", "disable"], {}, {})), { path: "gateway/disable", payload: {} });
+  assert.deepEqual(j(planOf("POST", ["sms", "gateway", "register"], {}, { step_up_code: "123456", junk: 1 })), { path: "gateway/register", payload: { step_up_code: "123456" } });
+  assert.deepEqual(j(planOf("POST", ["sms", "gateway", "disable"], {}, { step_up_code: "123456", junk: 1 })), { path: "gateway/disable", payload: { step_up_code: "123456" } });
   const step = planOf("POST", ["sms", "gateway", "step-up"], {}, { channel: "email", purpose: "sms_line_rotate", junk: 1 });
   assert.deepEqual(j({ path: step?.path, payload: step?.payload }), { path: "gateway/step-up", payload: {} }); // no body: any extra key is a 422
   assert.deepEqual(j(step?.adapt({ kind: "x", step: 1, channel: "sms", masked_destination: "09***", resend_after_seconds: 45, no_code_needed: false, sent: true, extra: 1 })), { channel: "sms", masked_destination: "09***", resend_after_seconds: 45, no_code_needed: false, sent: true });

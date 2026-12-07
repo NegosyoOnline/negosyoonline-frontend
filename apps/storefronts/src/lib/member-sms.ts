@@ -115,10 +115,10 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (POST && m(id("inquiries/sms/bulk/scheduled/:id/cancel"))) return to(`bulk/scheduled/${segments[4]}/cancel`);
   // The distributor's own phone: status, pairing (the token comes back once), the step-up code, rotate and disable
   if (GET && rest === "sms/gateway") return to("gateway", {}, gatewayRead);
-  if (POST && rest === "sms/gateway/register") return to("gateway/register");
+  if (POST && rest === "sms/gateway/register") return to("gateway/register", keep({ step_up_code: b.step_up_code }));
   if (POST && rest === "sms/gateway/step-up") return to("gateway/step-up", {}, stepUpRead); // no body: any extra key is a 422
   if (POST && rest === "sms/gateway/rotate") return to("gateway/rotate", keep({ step_up_code: b.step_up_code }));
-  if (POST && rest === "sms/gateway/disable") return to("gateway/disable");
+  if (POST && rest === "sms/gateway/disable") return to("gateway/disable", keep({ step_up_code: b.step_up_code }));
   // Contacts and groups, and the two-step CSV upload
   if (GET && rest === "contacts/status") return to("contacts", {}, (r) => ({ contacts: true, count: today(obj(r).count) }));
   if (GET && rest === "contacts") return to("contacts", keep({ q: query.q, group: query.group, cursor: query.cursor, limit: whole(query.limit) }));

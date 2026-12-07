@@ -25,7 +25,7 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 export const embedOf = (v: unknown): string => (typeof v === "string" && /^https:\/\/iframe\.mediadelivery\.net\/embed\/\d{1,12}\/[A-Za-z0-9-]{8,64}$/.test(v) ? v : "");
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.trunc(v) : 0);
 
-function asset(v: unknown): MediaAsset[] {
+export function asset(v: unknown): MediaAsset[] {
   if (!record(v) || !str(v.id) || !str(v.title) || (v.asset_type !== "image" && v.asset_type !== "video")) return [];
   return [{
     id: str(v.id), title: str(v.title), asset_type: v.asset_type, category: str(v.category), category_label: str(v.category_label),

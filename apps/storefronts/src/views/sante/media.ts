@@ -142,18 +142,18 @@ export function card(a: MediaAsset): Markup {
 export const cards = (items: MediaAsset[]): Markup => html`${items.map(card)}`;
 
 /** The "Load 12 more" link: the next page of the same filters, or nothing when all are shown. */
-export function moreLink(f: Filters, shown: number, count: number, nextOffset: number | null): Markup {
+export function moreLink(f: Filters, shown: number, count: number, nextOffset: number | null, href: (f: Filters, shown: number) => string = hrefFor): Markup {
   if (nextOffset === null || shown >= count || shown >= MAX_SHOWN) return html``;
   const left = Math.min(PAGE_SIZE, count - shown);
-  return html`<p class="ml-more-row" data-ml-more-row><a class="tr-btn tr-btn-go ml-btn ml-btn-go ml-more" href="${hrefFor(f, shown + PAGE_SIZE)}" data-ml-more data-next="${nextOffset}">Load ${left === PAGE_SIZE ? PAGE_SIZE : left} more</a></p>`;
+  return html`<p class="ml-more-row" data-ml-more-row><a class="tr-btn tr-btn-go ml-btn ml-btn-go ml-more" href="${href(f, shown + PAGE_SIZE)}" data-ml-more data-next="${nextOffset}">Load ${left === PAGE_SIZE ? PAGE_SIZE : left} more</a></p>`;
 }
 
 export const countText = (shown: number, count: number): string =>
   count === 0 ? "No items" : shown >= count ? `${count} ${count === 1 ? "item" : "items"}` : `Showing ${shown} of ${count} items`;
 
 /** The in-place answer of "Load 12 more": the next cards and the next link, in one wrapper the script reads. */
-export function fragment(f: Filters, items: MediaAsset[], shown: number, count: number, nextOffset: number | null): Markup {
-  return html`<div data-ml-frag data-shown="${shown}" data-count="${count}" data-text="${countText(shown, count)}">${cards(items)}${moreLink(f, shown, count, nextOffset)}</div>`;
+export function fragment(f: Filters, items: MediaAsset[], shown: number, count: number, nextOffset: number | null, href: (f: Filters, shown: number) => string = hrefFor): Markup {
+  return html`<div data-ml-frag data-shown="${shown}" data-count="${count}" data-text="${countText(shown, count)}">${cards(items)}${moreLink(f, shown, count, nextOffset, href)}</div>`;
 }
 
 /** One filter dropdown, in the house style of the sort (the pk-select pill): an "All ..." choice, then the options the backend lists. Choosing one submits the form (js/pack-media.js). */
@@ -184,11 +184,16 @@ export function previewDialog(): Markup {
 
 /** The Media Library inside its card (Partnership frame, PARTNER-UI-UPDATE-1-FIX-2 G6): no heading block and no left filter column; one line of search, the Type, Category and Product category dropdowns and the sort (PARTNER-UI-UPDATE-1-FIX-3 H9: no count, no pill rows), then the grid.
     `items` are every card shown so far (the first `shown`). */
-export function mediaLibrary(f: Filters, list: MediaList, items: MediaAsset[], shown: number): Markup {
+export type MediaWhere = { action: string; hidden: Record<string, string>; clear: string; href: (f: Filters, shown: number) => string };
+const PARTNERSHIP: MediaWhere = { action: MEDIA_PATH, hidden: {}, clear: MEDIA_PATH, href: hrefFor };
+
+/** `where` is the page the library sits on: the Partnership tab by default; a product page's Media Library tab gives its own address (the same form, cards, dropdowns and popup). */
+export function mediaLibrary(f: Filters, list: MediaList, items: MediaAsset[], shown: number, where: MediaWhere = PARTNERSHIP): Markup {
   const empty = items.length === 0;
   const total = list.options.type.reduce((n, o) => n + o.count, 0);
   return html`<div class="ml-page" data-ml-page>
-  <form class="ml-form" method="get" action="${MEDIA_PATH}" data-ml-form>
+  <form class="ml-form" method="get" action="${where.action}" data-ml-form>
+    ${Object.entries(where.hidden).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
     <div class="ml-tools">
       <label class="ml-search">${SVG(I.search, 16)}<span class="sr-only">Search media</span><input type="search" name="search" value="${f.search}" maxlength="100" placeholder="Search materials&hellip;" autocomplete="off"></label>
       ${dropdown("type", "Type", I.image, "All types", list.options.type, f.type, true)}${dropdown("category", "Category", I.all, "All categories", list.options.category, f.category)}${dropdown("product_category", "Product category", I.filter, "All products", list.options.product_category, f.product_category)}
@@ -197,9 +202,9 @@ export function mediaLibrary(f: Filters, list: MediaList, items: MediaAsset[], s
     </div>
     <section class="ml-main" aria-label="Media">
       ${empty
-        ? html`<section class="md-card" data-ml="empty"><p>${total === 0 && !hasFilter(f) ? NO_MEDIA : NO_MATCH}</p>${hasFilter(f) ? html`<p><a href="${MEDIA_PATH}">Clear filters</a></p>` : ""}</section>`
+        ? html`<section class="md-card" data-ml="empty"><p>${total === 0 && !hasFilter(f) ? NO_MEDIA : NO_MATCH}</p>${hasFilter(f) ? html`<p><a href="${where.clear}">Clear filters</a></p>` : ""}</section>`
         : html`<div class="ml-grid" data-ml-grid>${cards(items)}</div>`}
-      <div data-ml-more-slot>${moreLink(f, shown, list.count, list.next_offset)}</div>
+      <div data-ml-more-slot>${moreLink(f, shown, list.count, list.next_offset, where.href)}</div>
       <p class="sr-only" role="status" aria-live="polite" data-ml-live></p>
     </section>
   </form>

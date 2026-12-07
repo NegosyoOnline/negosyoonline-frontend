@@ -407,7 +407,13 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 .pic-rcard .pic-res-rows { gap: 0; margin-top: 12px; border-top: 1px solid var(--pic-line); }
 .pic-rcard .pic-res { padding: 16px 0; border: 0; border-bottom: 1px solid var(--pic-line); border-radius: 0; background: none; }
 .pic-rcard .pic-res-rows > .pic-res:last-child { border-bottom: 0; padding-bottom: 4px; }
-/* Media Library: the Partnership Media Library's own css (css/pack-media.css) draws the cards; only the hidden state and the empty line are this page's */
-.pic-mlib .ml-card[hidden], .pic-mlib .ml-tools[hidden], .pic-mlib [data-pic-mnone][hidden] { display: none; }
-.pic-mlib .pic-mnone { margin: 14px 0 0; color: var(--pic-muted); }
+/* The house card-title band (values copied from css/pack-partnership.css: .fn-head, .card-title-wrap, .card-chip, .card-title, .card-sub and the dark rule), for the cards that carry one:
+   Science & Research, Media Library, FAQs. The card keeps its own 20px padding, so the band runs to the card's edges with -20px. */
+.pic-headed { overflow: hidden; }
+.pic-chead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -20px -20px 14px; padding: 12px 18px; background: var(--pic-g); border-radius: 13px 13px 0 0; flex-wrap: wrap; }
+.pic-chead .card-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pic-chead .card-chip { width: 30px; height: 30px; border-radius: 9px; background: rgba(255,255,255,.16); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.pic-chead .card-title { margin: 0; color: #fff; font-size: 16px; font-weight: 700; line-height: 1.3; letter-spacing: 0; }
+.pic-chead .card-sub { margin: 1px 0 0; color: var(--sante-green-on-dark,#d6ebdd); font-size: 13.5px; line-height: 1.4; }
+html[data-theme="dark"] .pic-chead { background: var(--sante-green-dark,#0f3d24); }
 .pic-mlib .ml-page { min-width: 0; }

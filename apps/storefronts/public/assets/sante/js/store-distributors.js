@@ -1,9 +1,10 @@
 /* Store-owner port (ClickUp z8uq9mpu7e, S2): the Legacy Distributor tab of Store Contacts, from apps/dash distributors.js through the owner shim (window.NOOwner).
    Mounted by js/pack-partnership.js as window.NOStoreDistributors, into the Legacy Distributor item of the Partnership menu (after Media Library; only for the account capabilities.legacy_distributor allows, ClickUp z8uq9mq99c); the calls go to /dashboard/store/api/members/distributors/... (the shim drops the site). The sample CSV is the
    page's data-dist-sample address (any element carrying it). Original header follows.
-/* LEGACY-AFFILIATES-AND-AFFILIATE-SHOP (Coach Ed, 2026-12-07; AFFILIATES-BATCH-1-ANSWERS): the same screen has two pills above the filter row, "Distributors" and "Legacy Affiliates" (the list API's
-   ?type=distributor|affiliate and its `tabs` totals). An affiliate is not a member: no rank (the Rank column, the Rank box and the Rank in Edit are hidden), and "Add affiliate" and Upload list work on the same
-   POSTs with type "affiliate". A claimed affiliate row whose claimant already was a member or distributor says so (`already_member`). An overseas mobile (+CC...) is shown and kept as typed.
+/* LEGACY-SUBSCRIBERS-ONE-PAGE (Coach Ed, 2026-12-07): the page is "Legacy Subscribers", ONE list and one table with a Rank column. Affiliate is a value of Rank (the list's `ranks` ends with
+   {code: "affiliate", label: "Affiliate"}; an affiliate row arrives as rank "affiliate", rank_label "Affiliate"); the Add and Edit forms have no Type box, the Rank box carries it, and the POST / PATCH send
+   rank "affiliate" for an affiliate. A claimed row keeps its kind (its Rank box offers only its own side). A claimed affiliate row whose claimant already was a member or distributor says so (`already_member`).
+   An overseas mobile (+CC...) is shown and kept as typed. (Formerly: Distributors | Legacy Affiliates pills and a Type box.)
    Legacy Distributor (ClickUp z8uq9mn1t8, parent z8uq9mn1qg; rank subtask z8uq9mn6nz). A legacy TWC list: people on it claim a login without buying the pack. It is NOT the official
    distributor list. It is a module mounted into a panel of the Contacts page (the "Legacy Distributor" tab, /contacts/?tab=legacy; here its own menu item); it has no page, route, view or sidebar link of its own.
    window.NOStoreDistributors = { mount(panelEl, ctx), unmount(), available(ctx) }.
@@ -21,9 +22,7 @@
   var D = window.NOOwner;
   var token = 0, S = null, rootEl = null;
   var STATES = [["all", "All", "invited"], ["claimed", "Claimed", "claimed"], ["unclaimed", "Not yet claimed", "unclaimed"]];
-  var RANKS = [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"]]; /* fallback; the API's `ranks` wins */
-  var KINDS = [["distributor", "Distributors"], ["affiliate", "Legacy Affiliates"]];
-  var TYPE_OPTIONS = [["distributor", "Distributor"], ["member", "Member"], ["affiliate", "Affiliate"]];
+  var RANKS = [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"], ["affiliate", "Affiliate"]]; /* fallback; the API's `ranks` wins */
   var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5", plus: "M12 5v14M5 12h14", up: "M12 16V4M7 9l5-5 5 5M4 20h16" };
 
   function byId(id) { return document.getElementById(id); }
@@ -52,7 +51,7 @@
   }
   function tone(name) { var n = 0, t = String(name || ""); for (var i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 5; return n; }
   function dsPath(site, s) {
-    var q = "?state=" + encodeURIComponent(s.state || "all") + "&page=" + (s.page || 1) + (s.q ? "&q=" + encodeURIComponent(s.q) : "") + (s.type === "affiliate" ? "&type=affiliate" : "");
+    var q = "?state=" + encodeURIComponent(s.state || "all") + "&page=" + (s.page || 1) + (s.q ? "&q=" + encodeURIComponent(s.q) : "");
     return "/sites/" + site + "/members/distributors/" + q;
   }
   /* A sponsor or diamond cell: "username - Name" when the list knows the name, else the username, else "-". */
@@ -146,6 +145,7 @@
     var list = d && Array.isArray(d.ranks) ? d.ranks.filter(function (x) { return x && typeof x.code === "string" && typeof x.label === "string"; }).map(function (x) { return [x.code, x.label]; }) : [];
     return list.length ? list : RANKS;
   }
+  function isAff(r) { return !!r && r.rank === "affiliate"; }
   function rankLabel(r, list) {
     if (typeof r.rank_label === "string" && r.rank_label) return r.rank_label;
     for (var i = 0; i < list.length; i++) if (list[i][0] === r.rank) return list[i][1];
@@ -218,11 +218,9 @@
   /* An overseas number (+CC..., not +63) is kept as typed in E.164 form; a Philippine one goes through the +63 box as before. */
   function overseas(v) { var t = String(v || "").trim(); return t.charAt(0) === "+" && !/^\+\s*63/.test(t); }
   function mobileBody(raw) { return overseas(raw) ? "+" + String(raw).replace(/\D/g, "") : (window.NOPhone ? window.NOPhone.body(raw) : String(raw || "").trim()); }
-  /* The Add dialog's words follow the chosen Type: Distributor, Member or Affiliate. */
-  function kindWord(t) { return t === "affiliate" ? "affiliate" : t === "member" ? "member" : "distributor"; }
   function addDialog(opener) {
     if (!S || !S.site) return;
-    var site = S.site, list = rankList(S.data), affTab = S.type === "affiliate", view = openDialog(affTab ? "Add affiliate" : "Add distributor", opener), body = view.body;
+    var site = S.site, list = rankList(S.data), view = openDialog("Add subscriber", opener), body = view.body;
     var form = h("form", "ds-form"); form.setAttribute("novalidate", "novalidate");
     add(body, h("p", "ds-dlg-lead", "Add one person to your list. Their username and mobile number are what they type to claim their account."));
     var f = {
@@ -232,46 +230,38 @@
       last_name: labelled("ds-add-last", "Last name", textBox("ds-add-last", { max: 60 }))
     };
     /* no +63 box here: the backend takes a Philippine or an overseas (+CC) number for every type, so the box stays plain and mobileBody() reads it */
-    var typeSel = selectOf("ds-add-type", TYPE_OPTIONS, affTab ? "affiliate" : "distributor");
     var rankSel = selectOf("ds-add-rank", [["", "No rank"]].concat(list), "");
-    var typeBox = labelled("ds-add-type-in", "Type", h("div", "ds-rank")), rankBox = labelled("ds-add-rank-in", "Rank", h("div", "ds-rank"));
-    typeBox.input.appendChild(typeSel); rankBox.input.appendChild(rankSel);
+    var rankBox = labelled("ds-add-rank-in", "Rank", h("div", "ds-rank"));
+    rankBox.input.appendChild(rankSel);
     f.sponsor_username = labelled("ds-add-sponsor", "Sponsor username", textBox("ds-add-sponsor", { max: 80 }), "Optional. The username of the person who sponsored them.");
     f.diamond_username = labelled("ds-add-diamond", "Diamond username", textBox("ds-add-diamond", { max: 80 }), "Optional. The username of their assigned Diamond.");
     var general = h("p", "ds-ferr"); general.setAttribute("role", "alert");
-    var save = h("button", "no-btn no-btn-primary", "Add " + kindWord(affTab ? "affiliate" : "distributor")), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
+    var save = h("button", "no-btn no-btn-primary", "Add subscriber"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
     save.setAttribute("type", "submit"); cancel.setAttribute("type", "button");
     cancel.addEventListener("click", function () { closeDialog(true); });
-    add(form, f.username.wrap, f.mobile.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), add(h("div", "ds-two"), typeBox.wrap, rankBox.wrap), f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
+    add(form, f.username.wrap, f.mobile.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), rankBox.wrap, f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
     add(body, form);
-    var ttl = byId("ds-dlg-title");
-    function rankOn() {
-      rankBox.wrap.hidden = typeSel.value === "affiliate"; /* an affiliate has no rank */
-      save.textContent = "Add " + kindWord(typeSel.value); if (ttl) ttl.textContent = "Add " + kindWord(typeSel.value);
-    }
-    combo(typeSel, "Type", rankOn); combo(rankSel, "Rank", null); rankOn();
+    combo(rankSel, "Rank", null);
     var mine = token;
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (save.disabled) return;
       var payload = { username: f.username.input.value.trim(), mobile: mobileBody(f.mobile.input.value), first_name: f.first_name.input.value.trim(), last_name: f.last_name.input.value.trim(),
-        type: typeSel.value, rank: typeSel.value === "affiliate" ? "" : rankSel.value, sponsor_username: f.sponsor_username.input.value.trim(), diamond_username: f.diamond_username.input.value.trim() };
+        rank: rankSel.value, sponsor_username: f.sponsor_username.input.value.trim(), diamond_username: f.diamond_username.input.value.trim() };
       Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); general.textContent = "";
       save.disabled = true; save.textContent = "Adding…";
       D.call("POST", "/sites/" + site + "/members/distributors/", payload, true).then(function (res) {
         if (mine !== token || res.status === 401 || !DLG) return;
-        save.disabled = false; save.textContent = "Add " + kindWord(typeSel.value);
-        if (res.ok) { closeDialog(true); flash("Added"); say(kindWord(typeSel.value).charAt(0).toUpperCase() + kindWord(typeSel.value).slice(1) + " added"); if (S) { S.page = 1; read(); } return; }
+        save.disabled = false; save.textContent = "Add subscriber";
+        if (res.ok) { closeDialog(true); flash("Added"); say("Subscriber added"); if (S) { S.page = 1; read(); } return; }
         var fields = res.data && res.data.fields || {}, shown = false, first = null;
         Object.keys(fields).forEach(function (k) {
-          var key = k === "type" ? null : k;
-          if (key && f[key] && typeof fields[k] === "string") { showErr(f[key], fields[k]); shown = true; first = first || f[key]; }
-          else if (k === "type" && typeof fields[k] === "string") { showErr(typeBox, fields[k]); shown = true; }
+          if (f[k] && typeof fields[k] === "string") { showErr(f[k], fields[k]); shown = true; first = first || f[k]; }
           else if (k === "rank" && typeof fields[k] === "string") { showErr(rankBox, fields[k]); shown = true; }
         });
-        if (!shown) general.textContent = msgOf(res, "We could not add this " + kindWord(typeSel.value) + ". Please try again.");
+        if (!shown) general.textContent = msgOf(res, "We could not add this subscriber. Please try again.");
         else if (first) first.input.focus();
-        say(shown ? "Please check the highlighted boxes" : "The " + kindWord(typeSel.value) + " was not added");
+        say(shown ? "Please check the highlighted boxes" : "The subscriber was not added");
       });
     });
     f.username.input.focus();
@@ -280,7 +270,7 @@
   function uploadDialog(opener) {
     if (!S || !S.site) return;
     var site = S.site, view = openDialog("Upload list", opener), body = view.body, text = "", mine = token;
-    add(body, h("p", "ds-dlg-lead", "Upload a CSV file with one distributor on each line: username, mobile, first name, last name, type (Member, Distributor or Affiliate; an affiliate has no rank; an overseas mobile starts with + and the country code), rank, sponsor username and diamond username. The first line is a header row. Up to 1 MB. A username already in your list is updated, not doubled; a mobile already used by someone else is refused. Someone who has already claimed is left as they are."));
+    add(body, h("p", "ds-dlg-lead", "Upload a CSV file with one subscriber on each line: username, mobile, first name, last name, type (leave it blank), rank, sponsor username and diamond username. Rank is Director, Senior Director, Executive Director, Gold ED, Platinum ED, Diamond ED or Affiliate; an affiliate takes sponsor and diamond like everyone else (an overseas mobile starts with + and the country code). Example: affiliate1,09171234567,Ana,Cruz,,Affiliate,sponsor1,diamond1. The first line is a header row. Up to 1 MB. A username already in your list is updated, not doubled; a mobile already used by someone else is refused. Someone who has already claimed is left as they are."));
     var file = D.el("input", { id: "ds-file", "class": "ds-sr", type: "file", accept: ".csv,text/csv,text/plain" });
     var pick = h("div", "ds-filepick"), pickBtn = h("label", "no-btn no-btn-ghost ds-filebtn", "Choose file"), pickName = h("span", "ds-meta ds-filename", "No file chosen");
     pickBtn.setAttribute("for", "ds-file");
@@ -342,7 +332,7 @@
   }
   function start(ctx) {
     var mine = ++token, r = clear(root()); dropHeadActs();
-    S = { site: null, type: "distributor", state: "all", q: "", page: 1, data: null, status: "loading", req: 0, timer: null };
+    S = { site: null, state: "all", q: "", page: 1, data: null, status: "loading", req: 0, timer: null };
     r.setAttribute("aria-busy", "true");
     add(r, h("p", "ds-meta", "Loading…"));
     siteOf(ctx, function (site, bad) {
@@ -387,13 +377,13 @@
     if (retry) { var b = h("button", "no-btn no-btn-ghost", "Try again"); b.setAttribute("type", "button"); b.addEventListener("click", function () { start(); }); add(c, b); }
     add(r, c); say(title);
   }
-  function unavailable() { plain("Legacy Distributor is not available yet", "It shows for Santé stores once the member accounts are on. There is nothing to set up here for now."); }
-  function failed(m) { plain("We could not load the legacy distributors", m || "Please check your connection and try again.", true); }
+  function unavailable() { plain("Legacy Subscribers is not available yet", "It shows for Santé stores once the member accounts are on. There is nothing to set up here for now."); }
+  function failed(m) { plain("We could not load the legacy subscribers", m || "Please check your connection and try again.", true); }
 
   /* ---------- the card ---------- */
 
-  /* Legacy Distributor wears the My Team layout (HEADER-FILTER-UNIFORM, Coach Ed, 2026-12-06): no inner card. The title and one-line description are the card head of the Partnership frame;
-     Add distributor and Upload list sit in that head like New group / Upload CSV / Add contact; the search and the All | Claimed | Not yet claimed pills are one filter row under it. */
+  /* Legacy Subscribers (was Legacy Distributor) wears the My Team layout (HEADER-FILTER-UNIFORM, Coach Ed, 2026-12-06): no inner card. The title and one-line description are the card head of the Partnership frame;
+     Add subscriber and Upload list sit in that head like New group / Upload CSV / Add contact; the search and the All | Claimed | Not yet claimed pills are one filter row under it. */
   var headActs = null;
   function dropHeadActs() { if (headActs && headActs.parentNode) headActs.parentNode.removeChild(headActs); headActs = null; }
   function headBtn(label, kind, iconName, fn) {
@@ -403,33 +393,15 @@
     b.addEventListener("click", function () { fn(b); });
     return b;
   }
-  /* Add and Upload sit in the card head; the Add button follows the tab ("Add distributor" / "Add affiliate"). */
+  /* Add and Upload sit in the card head. */
   function fillActs(acts) {
     clear(acts);
-    var aff = S && S.type === "affiliate";
-    add(acts, headBtn("Upload list", "ghost", "up", function (b) { uploadDialog(b); }), aff ? headBtn("Add affiliate", "primary", "plus", function (b) { addDialog(b); }) : headBtn("Add distributor", "primary", "plus", function (b) { addDialog(b); }));
-  }
-  function drawKinds() {
-    var box = byId("ds-kinds"); if (!box || !S) return;
-    var t = S.data && S.data.tabs || null;
-    clear(box);
-    KINDS.forEach(function (k) {
-      var on = S.type === k[0], b = h("button", "ct-seg-b" + (on ? " is-on" : ""));
-      b.setAttribute("type", "button"); b.setAttribute("aria-pressed", String(on));
-      add(b, h("span", "ct-chip-name", k[1]));
-      if (t) add(b, h("span", "ct-chip-n tnum", count(t[k[0]])));
-      b.addEventListener("click", function () {
-        if (!S || S.type === k[0]) return;
-        S.type = k[0]; S.state = "all"; S.page = 1; S.data = null; S.q = ""; var qi = byId("ds-q"); if (qi) qi.value = "";
-        fillActs(byId("ds-actions")); drawKinds(); drawChips(); read();
-      });
-      add(box, b);
-    });
+    add(acts, headBtn("Upload list", "ghost", "up", function (b) { uploadDialog(b); }), headBtn("Add subscriber", "primary", "plus", function (b) { addDialog(b); }));
   }
   function card() {
     dropHeadActs();
     var jr = h("div", "jr-root ds-jr"), c = h("section", "jr-card jr-pr-card"), main = h("div", "jr-pr-main");
-    c.setAttribute("aria-label", "Legacy Distributor");
+    c.setAttribute("aria-label", "Legacy Subscribers");
     var search = h("label", "ct-qpill ct-search"), lab = D.el("span", { "class": "ds-sr" }, "Search members\u2026");
     var inp = D.el("input", { id: "ds-q", type: "search", "class": "ct-qinput", placeholder: "Search members\u2026", autocomplete: "off", maxlength: "120" });
     inp.addEventListener("input", function () {
@@ -438,16 +410,15 @@
       S.timer = setTimeout(function () { if (!S) return; S.timer = null; var v = inp.value.trim(); if (v !== S.q) { S.q = v; S.page = 1; read(); } }, 300);
     });
     add(search, icon("search", 16), lab, inp);
-    var seg = h("div", "ct-seg"); seg.setAttribute("id", "ds-chips"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Filter distributors");
+    var seg = h("div", "ct-seg"); seg.setAttribute("id", "ds-chips"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Filter subscribers");
     var bar = h("div", "ct-bar ct-bar-fixed"); add(bar, search, seg);
     var body = h("div", "ds-body"); body.setAttribute("id", "ds-body");
     var acts = h("div", "ct-acts ct-acts-head"); acts.setAttribute("id", "ds-actions");
     fillActs(acts);
     var rt = root(), card = rt && rt.closest ? rt.closest(".phq-card") : null, head = card && card.querySelector ? card.querySelector(".fn-head") : null;
     if (head) { head.appendChild(acts); headActs = acts; } else add(main, acts);
-    var kinds = h("div", "ct-seg ds-kinds"); kinds.setAttribute("id", "ds-kinds"); kinds.setAttribute("role", "group"); kinds.setAttribute("aria-label", "Distributors or legacy affiliates");
-    add(main, kinds, bar, body); add(c, main); add(jr, c);
-    drawKinds(); drawChips(); drawBody();
+    add(main, bar, body); add(c, main); add(jr, c);
+    drawChips(); drawBody();
     return jr;
   }
   function read() {
@@ -459,7 +430,7 @@
       if (!res.ok) { s.status = "error"; s.err = msgOf(res, ""); drawBody(); return; }
       s.data = res.data || {}; s.status = "ok";
       if (typeof s.data.page === "number" && s.data.page !== s.page) s.page = s.data.page;
-      drawKinds(); drawChips(); drawBody(); say("Distributors updated");
+      drawChips(); drawBody(); say("Subscribers updated");
     });
   }
   function drawChips() {
@@ -483,11 +454,11 @@
     return i < 0 ? [t, ""] : [t.slice(0, i), t.slice(i + 1)];
   }
   function fieldMsg(v) { return typeof v === "string" ? v : (Array.isArray(v) && typeof v[0] === "string" ? v[0] : ""); }
-  function editDialog(r, list, opener, aff, done) {
+  function editDialog(r, list, opener, done) {
     if (!S || !S.site || typeof r.invite_id !== "string") return;
-    var site = S.site, view = openDialog(aff ? "Edit affiliate" : "Edit distributor", opener), body = view.body, mine = token, nm = splitName(r.name), claimed = !!r.claimed_at;
+    var site = S.site, view = openDialog("Edit subscriber", opener), body = view.body, mine = token, nm = splitName(r.name), claimed = !!r.claimed_at, aff = isAff(r);
     var form = h("form", "ds-form"); form.setAttribute("novalidate", "novalidate");
-    add(body, h("p", "ds-dlg-lead", "Change the details of " + (r.username || "this distributor") + (r.name ? " (" + r.name + ")" : "") + "."));
+    add(body, h("p", "ds-dlg-lead", "Change the details of " + (r.username || "this subscriber") + (r.name ? " (" + r.name + ")" : "") + "."));
     var f = {
       username: labelled("ds-edit-username", "Username", textBox("ds-edit-username", { max: 80 }), claimed ? "Changing it also changes their referral links; their old links stop working." : ""),
       mobile: labelled("ds-edit-mobile", "Mobile number", textBox("ds-edit-mobile", { type: "tel", mode: "tel", max: 20, ph: "9XX XXX XXXX" }), claimed ? "The member changes this number in their own Account." : ""),
@@ -504,17 +475,11 @@
     if (!abroad) phoneBox(f.mobile.input); /* binds the +63 box and formats the prefilled number */
     var startMobile = mobileBody(fullMobile);
     if (claimed) f.mobile.input.disabled = true;
-    var rankSel = selectOf("ds-edit-rank", [["", "Distributor"]].concat(list), start.rank), rankBox = labelled("ds-edit-rank-in", "Rank", h("div", "ds-rank"));
+    /* Rank carries the kind: an unclaimed row can move between Affiliate and a rank; a claimed row keeps its kind, so its box offers only its own side. */
+    var ranks = !claimed ? list : list.filter(function (x) { return aff ? x[0] === "affiliate" : x[0] !== "affiliate"; });
+    var rankSel = selectOf("ds-edit-rank", (aff && claimed ? [] : [["", "Distributor"]]).concat(ranks), start.rank), rankBox = labelled("ds-edit-rank-in", "Rank", h("div", "ds-rank"));
     rankBox.input.appendChild(rankSel);
     f.rank = rankBox;
-    /* Type: an unclaimed row can still change kind; a claimed row keeps the type it has. An affiliate has no rank. */
-    var curType = aff ? "affiliate" : TYPE_OPTIONS.filter(function (o) { return o[0] === r.membership_type; }).length ? r.membership_type : "distributor";
-    var typeSel = null, typeBox = null;
-    if (!claimed) {
-      typeSel = selectOf("ds-edit-type", TYPE_OPTIONS, curType);
-      typeBox = labelled("ds-edit-type-in", "Type", h("div", "ds-rank")); typeBox.input.appendChild(typeSel); f.type = typeBox;
-    }
-    function rankOn() { rankBox.wrap.hidden = typeSel ? typeSel.value === "affiliate" : aff; }
     f.sponsor_username = labelled("ds-edit-sponsor", "Sponsor username", textBox("ds-edit-sponsor", { max: 80 }), "Optional. The username of the person who sponsored them.");
     f.diamond_username = labelled("ds-edit-diamond", "Diamond username", textBox("ds-edit-diamond", { max: 80 }), "Optional. The username of their assigned Diamond.");
     f.sponsor_username.input.value = start.sponsor_username; f.diamond_username.input.value = start.diamond_username;
@@ -522,20 +487,16 @@
     var save = h("button", "no-btn no-btn-primary", "Save changes"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
     save.setAttribute("type", "submit"); cancel.setAttribute("type", "button");
     cancel.addEventListener("click", function () { closeDialog(true); });
-    add(form, f.username.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), f.mobile.wrap, typeBox ? typeBox.wrap : null, rankBox.wrap, f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
+    add(form, f.username.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), f.mobile.wrap, rankBox.wrap, f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
     add(body, form);
-    if (typeSel) combo(typeSel, "Type", rankOn);
-    combo(rankSel, "Rank", null); rankOn();
+    combo(rankSel, "Rank", null);
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (save.disabled) return;
       var payload = {}, n = 0;
       ["username", "first_name", "last_name", "sponsor_username", "diamond_username"].forEach(function (k) { var v = f[k].input.value.trim(); if (v !== start[k]) { payload[k] = v; n++; } });
       if (("first_name" in payload) !== ("last_name" in payload)) { payload.first_name = f.first_name.input.value.trim(); payload.last_name = f.last_name.input.value.trim(); n = Object.keys(payload).length; } /* the backend treats the names as a pair: a part not sent counts as empty */
-      var nowAff = typeSel ? typeSel.value === "affiliate" : aff;
-      if (typeSel && typeSel.value !== (curType)) { payload.type = typeSel.value; n++; }
-      if (nowAff) { if (start.rank) { payload.rank = ""; n++; } } /* an affiliate has no rank: a leftover one is cleared */
-      else if (rankSel.value !== start.rank) { payload.rank = rankSel.value; n++; }
+      if (rankSel.value !== start.rank) { payload.rank = rankSel.value; n++; } /* "affiliate" moves an unclaimed row to Affiliate; any other value (or none) to a distributor */
       if (!claimed) { var m = mobileBody(f.mobile.input.value); if (m !== startMobile) { payload.mobile = m; n++; } }
       Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); general.textContent = "";
       if (!n) { closeDialog(true); return; } /* nothing changed: nothing to send */
@@ -543,24 +504,24 @@
       D.call("POST", "/sites/" + site + "/members/distributors/" + encodeURIComponent(r.invite_id) + "/edit/", payload, true).then(function (res) {
         if (mine !== token || res.status === 401 || !DLG) return;
         save.disabled = false; save.textContent = "Save changes";
-        if (res.ok && res.data && typeof res.data === "object") { closeDialog(true); done(res.data, typeof payload.username !== "undefined"); flash("Distributor saved"); say("Distributor saved"); return; }
-        if (res.status === 404) { closeDialog(false); flash("That distributor is no longer on your list", "error"); if (S) read(); return; }
+        if (res.ok && res.data && typeof res.data === "object") { closeDialog(true); done(res.data, typeof payload.username !== "undefined"); flash("Subscriber saved"); say("Subscriber saved"); return; }
+        if (res.status === 404) { closeDialog(false); flash("That subscriber is no longer on your list", "error"); if (S) read(); return; }
         var fields = res.data && res.data.fields || {}, shown = false, first = null;
         Object.keys(fields).forEach(function (k) {
           var m2 = fieldMsg(fields[k]);
           if (f[k] && m2) { showErr(f[k], m2); shown = true; first = first || f[k]; }
         });
-        if (!shown) general.textContent = msgOf(res, "We could not save this distributor. Please try again.");
+        if (!shown) general.textContent = msgOf(res, "We could not save this subscriber. Please try again.");
         else if (first && first.input.focus) first.input.focus();
-        say(shown ? "Please check the highlighted boxes" : "The distributor was not saved");
+        say(shown ? "Please check the highlighted boxes" : "The subscriber was not saved");
       });
     });
     /* nothing is selected on open: focus goes to the first box with the caret at the end, the text unselected */
     f.username.input.focus();
     try { var L = f.username.input.value.length; f.username.input.setSelectionRange(L, L); } catch { /* not a text box here */ }
   }
-  function row(r, list, aff) {
-    var tr = h("tr"), name = typeof r.name === "string" ? r.name.trim() : "", user = typeof r.username === "string" ? r.username : "", claimed = !!r.claimed_at;
+  function row(r, list) {
+    var tr = h("tr"), name = typeof r.name === "string" ? r.name.trim() : "", user = typeof r.username === "string" ? r.username : "", claimed = !!r.claimed_at, aff = isAff(r);
     var who = h("div", "ds-who"), av = h("span", "ds-av ds-av-" + tone(user), initials(name || user)); av.setAttribute("aria-hidden", "true");
     var id = h("span", "ds-id");
     add(id, h("span", "ds-name" + (name ? "" : " is-blank"), name || "No name"), h("span", "ds-user", user)); /* the name in bold on top, the username muted below */
@@ -568,7 +529,7 @@
     var st = h("span", "ds-statuscell");
     add(st, claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed"), claimed ? h("span", "ds-when-inline", day(r.claimed_at)) : null, aff && r.already_member ? h("span", "ds-none", "Already a member") : null); /* on a desktop the date sits under the chip; the phone card has its own "Claimed on" line */
     var when = claimed ? h("span", "", day(r.claimed_at)) : h("span", "ds-none", "–");
-    var lab = aff ? "" : rankLabel(r, list) || "Distributor"; /* no rank is a plain Distributor; an affiliate has none */
+    var lab = rankLabel(r, list) || "Distributor"; /* no rank is a plain Distributor; an affiliate row says Affiliate */
     var sp = person(r.sponsor_username, r.sponsor_name), di = person(r.diamond_username, r.diamond_name);
     var sd = h("div", "ds-sd");
     add(sd, add(h("div", "ds-sd-line" + (sp === "-" ? " ds-none" : "")), D.el("span", { "class": "ds-sr" }, "Sponsor: "), document.createTextNode(sp)), add(h("div", "ds-sd-line" + (di === "-" ? " ds-none" : "")), D.el("span", { "class": "ds-sr" }, "Diamond: "), document.createTextNode(di)));
@@ -577,15 +538,15 @@
       act = h("button", "ds-rank-btn ds-edit-btn"); act.setAttribute("type", "button"); act.setAttribute("aria-label", "Edit " + user);
       add(act, h("span", "ds-rank-edit", "Edit"));
       act.addEventListener("click", function () {
-        editDialog(r, list, act, aff, function (nr, renamed) {
+        editDialog(r, list, act, function (nr, renamed) {
           Object.keys(nr).forEach(function (k) { r[k] = nr[k]; });
           if (renamed && S) { read(); return; } /* a new username changes other rows' sponsor and Diamond */
-          var fresh = row(r, list, aff); if (tr.parentNode) { tr.parentNode.insertBefore(fresh, tr); tr.parentNode.removeChild(tr); }
+          var fresh = row(r, list); if (tr.parentNode) { tr.parentNode.insertBefore(fresh, tr); tr.parentNode.removeChild(tr); }
           var nb = fresh.querySelector ? fresh.querySelector(".ds-edit-btn") : null; if (nb && nb.focus) nb.focus();
         });
       });
     }
-    [["ds-c-who", "", who]].concat(aff ? [] : [["ds-c-rank", "Rank", h("span", "chip chip-neutral", lab)]]).concat([["ds-c-sd", "Sponsor / Diamond", sd], ["ds-c-mobile", "Mobile", h("span", "ds-mobile", typeof r.mobile === "string" ? r.mobile : "")],
+    [["ds-c-who", "", who], ["ds-c-rank", "Rank", h("span", "chip chip-neutral", lab)]].concat([["ds-c-sd", "Sponsor / Diamond", sd], ["ds-c-mobile", "Mobile", h("span", "ds-mobile", typeof r.mobile === "string" ? r.mobile : "")],
       ["ds-c-state", "Status", st], ["ds-c-when", "Claimed on", when], ["ds-c-act", "", act]]).forEach(function (x) {
       var td = h("td", x[0]); td.setAttribute("data-label", x[1]);
       add(tr, add(td, x[2]));
@@ -598,20 +559,20 @@
     if (s.status === "loading" && !d) { add(box, h("p", "ds-meta", "Loading…")); return; }
     if (s.status === "error") {
       var b = h("button", "no-btn no-btn-ghost", "Try again"); b.setAttribute("type", "button"); b.addEventListener("click", function () { read(); });
-      add(box, h("p", "ds-state", "We could not load the legacy distributors."), h("p", "ds-hint", s.err || "Please check your connection and try again."), b); return;
+      add(box, h("p", "ds-state", "We could not load the legacy subscribers."), h("p", "ds-hint", s.err || "Please check your connection and try again."), b); return;
     }
     var rows = d && Array.isArray(d.distributors) ? d.distributors.filter(function (r) { return r && typeof r === "object"; }) : [];
     box.setAttribute("aria-busy", s.status === "loading" ? "true" : "false");
     if (!rows.length) {
       var any = d && d.counts && num(d.counts.invited) > 0;
-      add(box, h("p", "ds-empty", any ? "No one matches this search or filter." : s.type === "affiliate" ? "No affiliates have been invited yet." : "No distributors have been invited yet.")); return;
+      add(box, h("p", "ds-empty", any ? "No one matches this search or filter." : "No subscribers have been invited yet.")); return;
     }
     var t = h("table", "ds-table"), hd = h("thead"), tr = h("tr"), tbd = h("tbody");
-    (s.type === "affiliate" ? ["Affiliate", "Sponsor / Diamond", "Mobile", "Status", "Action"] : ["Distributor", "Rank", "Sponsor / Diamond", "Mobile", "Status", "Action"]).forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
-    var list = rankList(d); rows.forEach(function (r) { add(tbd, row(r, list, s.type === "affiliate")); });
+    ["Subscriber", "Rank", "Sponsor / Diamond", "Mobile", "Status", "Action"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
+    var list = rankList(d); rows.forEach(function (r) { add(tbd, row(r, list)); });
     add(t, add(hd, tr), tbd); add(box, add(h("div", "ds-scroll"), t));
     var page = num(d.page) || 1, foot = h("div", "ds-foot");
-    add(foot, h("span", "ds-count", "Showing " + count(rows.length) + (rows.length === 1 ? " distributor" : " distributors")));
+    add(foot, h("span", "ds-count", "Showing " + count(rows.length) + (rows.length === 1 ? " subscriber" : " subscribers")));
     if (page > 1 || d.has_more) {
       var nav = h("div", "ds-pager"), prev = h("button", "no-btn no-btn-ghost", "Previous"), next = h("button", "no-btn no-btn-ghost", "Next");
       prev.setAttribute("type", "button"); next.setAttribute("type", "button");

@@ -85,13 +85,12 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (PATCH && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/update`, b);
   if (DELETE && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/delete`);
   if (GET && m(`contacts/${CT}/main-group`)) return to(rest);
-  // The Legacy Distributor tab of Store Contacts (the dash's members/distributors list, add and import); the dash's list and add share one path, so add is .../add/
+  // The Legacy Subscribers page (was Legacy Distributor; ONE list, no type filter: LEGACY-SUBSCRIBERS-ONE-PAGE) (the dash's members/distributors list, add and import); the dash's list and add share one path, so add is .../add/
   if (GET && rest === "members/distributors") {
     const p: Obj = {};
     if (query.state !== undefined && /^(all|claimed|unclaimed)$/.test(query.state)) p.state = query.state;
     if (query.q !== undefined) p.q = query.q;
     if (/^[0-9]{1,5}$/.test(query.page ?? "") && Number(query.page) > 0) p.page = Number(query.page);
-    if (query.type === "distributor" || query.type === "affiliate") p.type = query.type; // LEGACY-AFFILIATES: the Distributors | Legacy Affiliates pills; anything else is dropped (the backend defaults to distributor)
     return to("members/distributors", p);
   }
   if (POST && rest === "members/distributors") return to("members/distributors/add", b);

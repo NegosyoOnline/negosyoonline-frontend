@@ -81,11 +81,9 @@ test("the list query: group, q, cursor and a plain limit become fields; anything
 test("the Legacy Distributor list query: a known state, a search and a plain page become fields; anything else is dropped", () => {
   assert.deepEqual(plan("GET", "members/distributors", { state: "claimed", q: "ana", page: "2", x: "1" })?.payload, { state: "claimed", q: "ana", page: 2 });
   assert.deepEqual(plan("GET", "members/distributors", { state: "drop;", page: "0" })?.payload, {});
-  assert.deepEqual(plan("GET", "members/distributors", { state: "all", type: "affiliate", page: "1" })?.payload, { state: "all", page: 1, type: "affiliate" }); // LEGACY-AFFILIATES: the tab's type is forwarded
-  assert.deepEqual(plan("GET", "members/distributors", { type: "distributor" })?.payload, { type: "distributor" });
-  assert.deepEqual(plan("GET", "members/distributors", { type: "member" })?.payload, {}); // anything but distributor or affiliate is dropped
-  assert.deepEqual(plan("GET", "members/distributors", { type: "affiliate;x" })?.payload, {});
-  assert.deepEqual(plan("POST", "members/distributors", {}, { username: "joy", type: "affiliate", rank: "" })?.payload, { username: "joy", type: "affiliate", rank: "" }); // add passes the whole body
+  assert.deepEqual(plan("GET", "members/distributors", { state: "all", type: "affiliate", page: "1" })?.payload, { state: "all", page: 1 }); // LEGACY-SUBSCRIBERS-ONE-PAGE: one list, no type filter is forwarded
+  assert.deepEqual(plan("GET", "members/distributors", { type: "distributor" })?.payload, {});
+  assert.deepEqual(plan("POST", "members/distributors", {}, { username: "joy", rank: "affiliate" })?.payload, { username: "joy", rank: "affiliate" }); // add passes the whole body
   assert.deepEqual(plan("POST", "members/distributors/inv_7/edit", {}, { type: "member" })?.payload, { type: "member" });
   assert.deepEqual(plan("POST", "members/distributors", {}, { username: "u", mobile: "0917", rank: "director" })?.payload, { username: "u", mobile: "0917", rank: "director" });
 });
@@ -442,10 +440,10 @@ async function legacyHarness(rows: Record<string, unknown>[], answer: (url: stri
 const LEGACY_ROW = { invite_id: "inv_7", username: "ana_t", name: "Ana Dela Cruz", mobile: "+639171234567", mobile_masked: "+63 917 *** 4567", membership_type: "distributor", claimed_at: null, member_id: null, rank: null, rank_label: null, sponsor_username: "", sponsor_name: null, diamond_username: "", diamond_name: null };
 const CLAIMED_ROW = { ...LEGACY_ROW, invite_id: "inv_8", username: "ben_c", name: "Ben C", mobile: "+639181112222", claimed_at: "2026-12-01T00:00:00Z", member_id: "m1", rank: "director", rank_label: "Director", sponsor_username: "ana_t", sponsor_name: "Ana Dela Cruz" };
 
-test("Legacy Distributor table (real script in a vm): name bold over a muted username, no Type column, rank only, one Sponsor / Diamond column, full mobile, Action with Edit on every row", async () => {
+test("Legacy Subscribers table (real script in a vm): name bold over a muted username, no Type column, rank only, one Sponsor / Diamond column, full mobile, Action with Edit on every row", async () => {
   const h = await legacyHarness([LEGACY_ROW, CLAIMED_ROW], () => ({ ok: true, status: 200, body: LEGACY_ROW }));
   const heads = h.panel.all((n) => n.tagName === "TH").map((n) => n.textContent);
-  assert.deepEqual(heads, ["Distributor", "Rank", "Sponsor / Diamond", "Mobile", "Status", "Action"]);
+  assert.deepEqual(heads, ["Subscriber", "Rank", "Sponsor / Diamond", "Mobile", "Status", "Action"]);
   assert.ok(h.editBtn("ana_t") && h.editBtn("ben_c"), "Edit on every row, claimed or not");
   const ids = h.panel.all((n) => n.getAttribute("class") === "ds-id");
   assert.deepEqual(ids[0].all((n) => n.tagName === "SPAN").map((n) => [n.getAttribute("class"), n.textContent]), [["ds-name", "Ana Dela Cruz"], ["ds-user", "ana_t"]]);
@@ -456,7 +454,7 @@ test("Legacy Distributor table (real script in a vm): name bold over a muted use
   assert.ok(h.panel.all((n) => n.getAttribute("class") === "ds-sd-line" && /ana_t - Ana Dela Cruz/.test(n.textContent)).length > 0, "sponsor line with username - name");
 });
 
-test("Legacy Distributor Edit (real script in a vm): the drawer is prefilled from the row, mobile in full, rank Distributor; Esc-style close and Cancel send nothing", async () => {
+test("Legacy Subscribers Edit (real script in a vm): the drawer is prefilled from the row, mobile in full, rank Distributor; Esc-style close and Cancel send nothing", async () => {
   const h = await legacyHarness([LEGACY_ROW], () => ({ ok: true, status: 200, body: LEGACY_ROW }));
   h.editBtn("ana_t").fire("click"); await h.tick();
   assert.equal(h.byId("ds-edit-username").value, "ana_t");
@@ -468,7 +466,7 @@ test("Legacy Distributor Edit (real script in a vm): the drawer is prefilled fro
   assert.equal(h.calls.filter((x) => x.url.endsWith("/edit/")).length, 0, "no change sends nothing");
 });
 
-test("Legacy Distributor Edit (real script in a vm): Save sends only the changed fields and the row follows the 200", async () => {
+test("Legacy Subscribers Edit (real script in a vm): Save sends only the changed fields and the row follows the 200", async () => {
   const h = await legacyHarness([LEGACY_ROW], (_u, b) => ({ ok: true, status: 200, body: { ...LEGACY_ROW, name: `${b?.first_name ?? "Ana"} Dela Cruz`, rank: "director", rank_label: "Director" } }));
   h.editBtn("ana_t").fire("click"); await h.tick();
   h.byId("ds-edit-first").value = "Anna"; h.byId("ds-edit-sponsor").value = "boss1";
@@ -485,7 +483,7 @@ test("Legacy Distributor Edit (real script in a vm): Save sends only the changed
   assert.ok(String(c2.body?.mobile).endsWith("9179998888"));
 });
 
-test("Legacy Distributor Edit (real script in a vm): a claimed row keeps Username editable with the referral-links note and Mobile read-only with its hint; a username change reloads the list", async () => {
+test("Legacy Subscribers Edit (real script in a vm): a claimed row keeps Username editable with the referral-links note and Mobile read-only with its hint; a username change reloads the list", async () => {
   const h = await legacyHarness([LEGACY_ROW, CLAIMED_ROW], (_u, b) => ({ ok: true, status: 200, body: { ...CLAIMED_ROW, username: String(b?.username) } }));
   h.editBtn("ben_c").fire("click"); await h.tick();
   assert.ok(!h.byId("ds-edit-username").disabled, "username editable on a claimed row");
@@ -502,7 +500,7 @@ test("Legacy Distributor Edit (real script in a vm): a claimed row keeps Usernam
   assert.equal(lists(), before + 1, "the list is read again after a username change");
 });
 
-test("Legacy Distributor Edit (real script in a vm): a name change alone does not reload the list; a 400 shows field errors under their boxes; a 404 reloads", async () => {
+test("Legacy Subscribers Edit (real script in a vm): a name change alone does not reload the list; a 400 shows field errors under their boxes; a 404 reloads", async () => {
   let n = 0;
   const h = await legacyHarness([LEGACY_ROW], (_u, b) => (++n === 1
     ? { ok: false, status: 400, body: { error: "invalid_request", fields: { mobile: ["This mobile number is already in your list."], username: ["That username is taken."], rank: ["Pick a rank."] } } }
@@ -525,7 +523,7 @@ test("Legacy Distributor Edit (real script in a vm): a name change alone does no
   assert.equal(lists(), before + 1, "a 404 reloads the list");
 });
 
-test("Legacy Distributor Edit (real script in a vm): changing only the Last name sends both name keys", async () => {
+test("Legacy Subscribers Edit (real script in a vm): changing only the Last name sends both name keys", async () => {
   const h = await legacyHarness([LEGACY_ROW], () => ({ ok: true, status: 200, body: LEGACY_ROW }));
   h.editBtn("ana_t").fire("click"); await h.tick();
   h.byId("ds-edit-last").value = "Santos";
@@ -559,7 +557,7 @@ test("HEADER-FILTER-UNIFORM: Legacy Distributor has no card of its own; its butt
   assert.doesNotMatch(dist, /ds-main-card|"ds-head"|ds-headtxt|ds-title|ds-sub"|ds-tools|ds-act-add|ds-act-up|"ds-chip"|"ds-chip is-on"/);
   assert.doesNotMatch(css, /\.ds-main-card|\.ds-head|\.ds-tools|\.ds-chip|\.ds-act\b|\.ds-title|\.ds-sub\b/);
   assert.match(dist, /headBtn\("Upload list", "ghost"/);
-  assert.match(dist, /headBtn\("Add distributor", "primary"/);
+  assert.match(dist, /headBtn\("Add subscriber", "primary"/);
   assert.match(dist, /querySelector\("\.fn-head"\)/); // the buttons go into the Partnership card head, like My Team's
   assert.match(dist, /"ct-acts ct-acts-head"/);
   assert.match(dist, /h\("label", "ct-qpill ct-search"\)|h\("div", "ct-bar"\)/);

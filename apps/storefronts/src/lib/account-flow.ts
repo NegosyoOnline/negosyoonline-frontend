@@ -35,7 +35,7 @@ type Gate = { name: string } | { response: Response };
 
 /** The signed-in member of an Account page, or the answer that ends the request (sign-in, lock, neutral). */
 async function gate(d: Dash): Promise<Gate> {
-  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const gate0 = startGate(d, { affiliateOk: true }); // an affiliate keeps Account; the session and the lock reads start together (src/lib/dashboard-flow.ts)
   const s = await gate0.session;
   if ("response" in s) return { response: s.response };
   const locked = await gate0.lock;

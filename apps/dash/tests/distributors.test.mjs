@@ -144,9 +144,9 @@ test("empty states: none invited yet, and nothing matching a filter", async () =
 
 test("a 404 says Legacy Distributor is not available; an error offers Try again", async () => {
   let d = boot({ list: () => ({ status: 404, body: {} }) }); await d.open();
-  assert.ok(d.text().includes("Legacy Distributor is not available yet"));
+  assert.ok(d.text().includes("Legacy Subscribers is not available yet"));
   d = boot({ list: () => ({ status: 500, body: { error: { code: "x", message: "Boom." } } }) }); await d.open();
-  assert.ok(d.text().includes("We could not load the legacy distributors.") && d.text().includes("Boom."));
+  assert.ok(d.text().includes("We could not load the legacy subscribers.") && d.text().includes("Boom."));
 });
 
 test("available(ctx) is true only on a 200, with or without ctx.site", async () => {
@@ -288,7 +288,7 @@ test("the sample CSV has the eight headers and three fake rows; assets are versi
   const csv = fs.readFileSync(path.join(JS, "..", "samples", "distributors-sample.csv"), "utf8").trim().split("\n");
   assert.equal(csv[0], "username,mobile,first_name,last_name,type,rank,sponsor_username,diamond_username");
   assert.equal(csv.length, 4);
-  assert.ok(HTML.includes("distributors.css?v=20261202ds6") && HTML.includes("distributors.js?v=20261202ds4"));
+  assert.ok(HTML.includes("distributors.css?v=20261202ds6") && HTML.includes("distributors.js?v=20261207ds5"));
 });
 
 test("stylesheet: the header actions are full-width 44 px buttons on a phone, and the Sponsor and Diamond cells follow the rank in the card", () => {

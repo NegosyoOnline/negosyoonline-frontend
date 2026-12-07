@@ -7,7 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { PROOF_TOO_LARGE } from "./checkout-flow.ts";
-import { fetchPack, memberMe, membershipType, needsUsernameStep } from "./django.ts";
+import { fetchPack, isAffiliate, memberMe, membershipType, needsUsernameStep, saleOpen } from "./django.ts";
 import { mobileAppsFor } from "./env.ts";
 import type { AppLinkInput } from "../views/sante/app-links.ts";
 import type { Member } from "./django.ts";
@@ -20,7 +20,10 @@ import {
 } from "./pack-api.ts";
 import { memberNotices } from "./notices-api.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
-import { PURCHASES_PATH, USERNAME_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
+import { HOME_PATH, PURCHASES_PATH, USERNAME_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
+import { KEPT_LINE, affiliateHomeBody } from "../views/sante/affiliate-home.ts";
+
+const keptNote = () => html`<div class="note" role="status" data-claim-note="kept">${KEPT_LINE}</div>`;
 import { NO_PURCHASE_LINE, appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
 import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
 import { helpContent } from "../views/sante/member-pages.ts";
@@ -55,11 +58,14 @@ export function signedOut(d: Dash): Response {
 type Session = { member: Member } | { response: Response };
 
 /** The member of this session, or the answer that ends the request. */
-export async function session(d: Dash): Promise<Session> {
+export async function session(d: Dash, opts: { affiliateOk?: boolean } = {}): Promise<Session> {
   if (!d.call.member_token) return { response: redirect("/") };
   const me = await memberMe({ host: d.call.host, token: d.call.member_token }, d.calls);
   if (me.state === "ok") {
     d.member = me.member;
+    /* A legacy affiliate on a member-only page goes to their own Home with a short line (the backend would answer 403 affiliate_not_allowed): never a broken page.
+       Home, the Account pages and the username pass affiliateOk (what an affiliate keeps). */
+    if (!opts.affiliateOk && isAffiliate(me.member)) return { response: redirect(`${HOME_PATH}?notice=not-allowed`) };
     return { member: me.member };
   }
   if (me.state === "refused" && me.status === 401) return { response: signedOut(d) };
@@ -85,7 +91,7 @@ function render(
   const locked = !!pack?.lock;
   const scripts = ["js/pack-dashboard.js", ...(locked ? ["js/pack-select.js", ...HOME_SCRIPTS] : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : []), ...(mobile.pending && !mobile.locked ? ["js/phone-box.js"] : [])]; // phone-box.js: the +63 box of the mobile check
   const ch = chrome(d.site, d.now, d.member);
-  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member), store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE });
+  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE });
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}</div>`;
   return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...scripts, "js/pack-receipt.js"], styles: [...(locked ? ["css/pack-select.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css"] }), status);
 }
@@ -98,12 +104,24 @@ export async function homePage(d: Dash): Promise<Response> {
      request makes the rest unused. The order update is critical (a failure is said plainly), the rest only hide their own section. */
   if (!d.call.member_token) return redirect("/"); // what session() answers with no cookie, before anything is asked
   const [s, p, o, n] = await Promise.all([
-    session(d), memberPack(args(d), d.calls), memberOrders(args(d), d.calls),
+    session(d, { affiliateOk: true }), memberPack(args(d), d.calls), memberOrders(args(d), d.calls),
     memberNotices({ host: d.call.host, token: d.call.member_token }, d.calls),
   ]);
   if ("response" in s) return s.response;
   const hold = stepRedirect(s.member);
   if (hold) return hold;
+  /* A legacy affiliate has no package, orders list or notices: their Home is the three-link page (those member reads were refused 403 affiliate_not_allowed; nothing of them is shown). */
+  if (isAffiliate(s.member)) {
+    /* An affiliate whose upgrade payment the owner rejected (the account went back to affiliate) has a locked pack: the same rejected card and Resubmit as a member's, on My Purchases.
+       Any other member/pack answer for an affiliate (403, no order) leaves the promotion as it is. */
+    if (p.state === "ok" && p.pack?.lock) return redirect(PURCHASES_PATH);
+    const url = new URL(d.call.request.url);
+    /* The promotion's link follows the Upgrade Sale: open now, it goes to the sale page; otherwise to the Membership Pack. A failed pack read means the Membership Pack. */
+    const pack = await fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log);
+    return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, affiliateHomeBody({
+      saleOpen: pack !== null && saleOpen(pack), first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "", notAllowed: url.searchParams.get("notice") === "not-allowed",
+    })));
+  }
   if (p.state === "refused" && p.status === 401) return signedOut(d);
   if (p.state === "unavailable") return neutralNotFound();
   if (p.state === "ok" && p.pack?.lock) return redirect(PURCHASES_PATH);
@@ -112,10 +130,10 @@ export async function homePage(d: Dash): Promise<Response> {
   const cards = o.state === "ok" ? o.cards : [];
   const input: HomeInput = {
     first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "",
-    membership_type: membershipType(s.member),
+    membership_type: membershipType(s.member) === "distributor" ? "distributor" : "member", // an affiliate never reaches this body
     orders: o.state === "ok" ? { state: "ok", cards } : { state: "failed" },
     registration: registrationOf(p),
-    notices: n.state === "ok" ? noticesPanel(n.notices) : html``,
+    notices: html`${new URL(d.call.request.url).searchParams.get("claimed") === "kept" ? keptNote() : ""}${n.state === "ok" ? noticesPanel(n.notices) : html``}`, // after claiming an affiliate invite as an existing member or distributor
   };
   return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input)));
 }
@@ -140,7 +158,7 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
      They are checked in the same order as before (the session, the pack, the registration, the orders). */
   if (!d.call.member_token) return redirect("/"); // what session() answers with no cookie, before anything is asked
   const [s, p, o] = await Promise.all([
-    session(d), memberPack(args(d), d.calls),
+    session(d, { affiliateOk: true }), memberPack(args(d), d.calls),
     // The Shipment line is the same member/orders card the app shows for this order; if that read fails the card keeps its plain text.
     memberOrders(args(d), d.calls),
   ]);
@@ -149,6 +167,8 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
   if (hold) return hold;
   if (p.state === "refused" && p.status === 401) return signedOut(d);
   if (p.state === "unavailable") return neutralNotFound();
+  /* An affiliate sees this page only for a rejected upgrade payment (member/pack/ answers it, and 403 otherwise): else their own Home. */
+  if (isAffiliate(s.member) && !(p.state === "ok" && p.pack?.lock)) return redirect(`${HOME_PATH}?notice=not-allowed`);
   if (p.state !== "ok") return tryAgain();
   /* The registration card's mobile check and the terms version are independent reads (the first only while the registration form is open,
      the second only while the terms tick shows, which is the popup's active version): asked together. */
@@ -192,8 +212,8 @@ export async function lockedHome(d: Dash): Promise<Response | null> {
     Both are reads with the member's token, and the page checks them in the same order as before (the session first, then the lock), so
     the answer is the same; the lock read is unused when the session ends the request. With no member cookie only the session runs
     (it answers the redirect to the store home), so nothing is asked. */
-export function startGate(d: Dash): { session: Promise<Session>; lock: Promise<Response | null> } {
-  const session_ = session(d).then((s): Session => {
+export function startGate(d: Dash, opts: { affiliateOk?: boolean } = {}): { session: Promise<Session>; lock: Promise<Response | null> } {
+  const session_ = session(d, opts).then((s): Session => {
     const hold = "member" in s ? stepRedirect(s.member) : null;
     return hold ? { response: hold } : s;
   });
@@ -211,7 +231,7 @@ function errorsOf(r: PackRefusal): PanelErrors {
 
 /** POST /dashboard/pack/resubmit/: the new proof of a rejected order. */
 export async function resubmitPost(d: Dash, form: FormData): Promise<Response> {
-  const s = await session(d);
+  const s = await session(d, { affiliateOk: true }); // a rejected upgrade's affiliate may resubmit (member/pack/resubmit/); Django refuses any other affiliate
   if ("response" in s) return s.response;
   const text: Record<string, string> = {};
   let proof: File | null = null;

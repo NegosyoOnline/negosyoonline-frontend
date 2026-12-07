@@ -121,8 +121,11 @@ if(first.id!=="tt_date"&&first.focus){try{first.focus({preventScroll:true});}cat
 (function(){
 var f=document.getElementById("contact-form"),b=document.getElementById("contact-btn"),m=document.getElementById("mobile"),e=document.getElementById("email"),agree=document.getElementById("agree"),agreeMsg=document.getElementById("agree-msg"),enroll=document.getElementById("enrollment_authorized"),enrollMsg=document.getElementById("enrollment-msg"),checks=0,wait,malformed=f?(f.dataset.emailError||""):"";
 if(!f){return;}
+/* A signed-in affiliate (AFF-UPGRADE-SAME-ACCOUNT): the server printed their own contacts read-only; they are never reformatted or checked here. */
+var locked=f.dataset.locked==="1";
 /* 9XX XXX XXXX as the buyer types or pastes: ten digits at most, a leading 0 or 63 dropped, the caret kept in place. The server strips the spaces. */
 function formatMobile(){
+if(locked)return;
 var left=m.value.slice(0,m.selectionStart||0).replace(/\D/g,"").length,d=m.value.replace(/\D/g,"").replace(/^0/,"");
 if(d.length>10)d=d.replace(/^63/,"");
 d=d.slice(0,10);
@@ -133,12 +136,13 @@ m.addEventListener("input",formatMobile);
 formatMobile();
 /* Green border and check once a field is correct, as on the shop checkout (storefront.js setFieldOk). */
 function isGood(el){
+if(locked&&(el===m||el===e))return true;
 if(el===m)return /^9\d{9}$/.test(el.value.replace(/\D/g,""));
 if(el.name==="amount_sent"){var n=el.value.trim().replace(/,/g,"");return /^\d+(\.\d{1,2})?$/.test(n)&&parseFloat(n)>0;}  /* the transfer sheet's Amount */
 return !!el.value.trim()&&el.validity.valid;
 }
 function setOk(el){
-var fld=el.closest(".pp-co-field"),box=el.parentNode,ok=isGood(el)&&(!isContact(el)||el.dataset.cleared===el.value)&&!el.dataset.taken&&!(fld&&fld.querySelector(".pp-co-error"));
+var fld=el.closest(".pp-co-field"),box=el.parentNode,ok=isGood(el)&&(!isContact(el)||locked||el.dataset.cleared===el.value)&&!el.dataset.taken&&!(fld&&fld.querySelector(".pp-co-error"));
 box.classList.toggle("pp-co-ok",ok);
 if(ok){el.classList.remove("is-invalid");box.classList.remove("is-invalid");}
 }
@@ -162,6 +166,7 @@ el.dataset.taken="1";
 (el===m?el.parentNode:el).classList.add("is-invalid");
 }
 function check(){
+if(locked)return;
 var sent={mobile:isGood(m)&&!m.dataset.refused?m.value:"",email:isGood(e)&&!e.dataset.refused?e.value:""},run=++checks;
 if(!sent.mobile&&!sent.email)return;
 var body=new URLSearchParams({mobile:sent.mobile,email:sent.email});

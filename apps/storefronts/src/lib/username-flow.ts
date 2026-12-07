@@ -14,7 +14,7 @@ const page = (d: Dash, name: string, value: string, error: string, status = 200)
   htmlResponse(usernameDocument(chrome(d.site, d.now, d.member), { value, error }, name), status);
 
 export async function usernameGet(d: Dash): Promise<Response> {
-  const s = await session(d);
+  const s = await session(d, { affiliateOk: true });
   if ("response" in s) return s.response;
   if (!needsUsernameStep(s.member)) return redirect(HOME_PATH);
   const a = await memberAccount({ host: d.call.host, visitor_ip: d.call.visitor_ip, token: d.call.member_token }, d.calls);
@@ -22,7 +22,7 @@ export async function usernameGet(d: Dash): Promise<Response> {
 }
 
 export async function usernamePost(d: Dash, text: Record<string, string>): Promise<Response> {
-  const s = await session(d);
+  const s = await session(d, { affiliateOk: true });
   if ("response" in s) return s.response;
   if (!needsUsernameStep(s.member)) return redirect(HOME_PATH);
   const value = (text.username ?? "").trim();

@@ -766,16 +766,16 @@ test("builtin groups: pure helpers, the phone layout (44px taps, no sideways scr
 const legacyMod = (ok = true) => { const m = { mounts: [], unmounts: 0, ctx: null, mount(el, ctx) { m.mounts.push(el); m.ctx = ctx; el.appendChild(el.ownerDocument ? el.ownerDocument.createElement("p") : { }); }, unmount() { m.unmounts++; }, available: (ctx) => { m.availCtx = ctx; return Promise.resolve(ok); } }; return m; };
 const tabNames = (d) => d.root().children[0].children[0].children.map((b) => b.textContent);
 
-test("tabs: Contacts, Legacy Distributor, Upload CSV in that order when the module says it is available", async () => {
+test("tabs: Contacts, Legacy Subscribers, Upload CSV in that order when the module says it is available", async () => {
   const mod = legacyMod(true);
   const d = boot({ legacy: mod });
   await d.open();
-  assert.deepEqual(tabNames(d), ["Contacts", "Legacy Distributor", "Upload CSV"]);
+  assert.deepEqual(tabNames(d), ["Contacts", "Legacy Subscribers", "Upload CSV"]);
   assert.equal(mod.availCtx.site, SITE);
   assert.ok(mod.availCtx.D);
 });
 
-test("tabs: no Legacy Distributor tab when the module is absent or not available, and ?tab=legacy falls back to the list", async () => {
+test("tabs: no Legacy Subscribers tab when the module is absent or not available, and ?tab=legacy falls back to the list", async () => {
   for (const legacy of [null, legacyMod(false), { mount() {}, unmount() {} }, { available() { throw new Error("x"); }, mount() {} }, { available: () => Promise.reject(new Error("x")), mount() {} }]) {
     const d = boot({ legacy, search: "?tab=legacy" });
     await d.open();

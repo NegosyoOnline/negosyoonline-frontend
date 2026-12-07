@@ -382,7 +382,7 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 .pic-ovimg img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; }
 /* Centred modal on desktop and phone. The shared stylesheet's reset (`*, ::backdrop { margin: 0 }`) removes the dialog's own `margin: auto`, which is what centres a
    modal, so it sat at the top left like a side drawer; the margin is set back here. The header stays; the body scrolls; the page behind does not. */
-.pic-topic-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; overflow: hidden; }
+.pic-topic-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; overflow: clip; }
 .pic-topic-dialog[open] { display: flex; flex-direction: column; }
 .pic-topic-dialog .pic-dialog-hd { flex: none; }
 .pic-topic-dlg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 18px; display: grid; gap: 14px; min-width: 0; }

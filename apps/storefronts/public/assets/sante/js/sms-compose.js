@@ -10,7 +10,9 @@
 (function () {
   /* ---------- pure helpers ---------- */
 
-  var OFFLINE = "The Santé SMS line is offline. Texts can't be sent right now.";
+  var OFFLINE = "Your phone is offline. Texts can't be sent right now.";
+  var NO_PHONE = "Connect your phone in Settings to send."; /* no own phone (no_line): a distributor's texts never go out on the store's or the platform's phone (DIST-OWN-PHONE) */
+  var SETTINGS_PATH = "/dashboard/partnership/sms/?tab=settings";
   var NOT_NOW = "Texts can't be sent right now.";
   var OPTED_OUT = "This contact asked not to get texts.";
   var OFF_TEXT = "SMS Marketing is not available right now.";
@@ -52,15 +54,25 @@
     return "";
   }
   /* The status says the phone is offline (only a clear false counts), or that customers' answers cannot arrive. */
-  /* Today's room, from the status of the API: the distributor's own share and the Santé site's. "" when the status does not carry them. */
+  /* True when the status says the distributor has no own connected phone to send with: no_line / own_phone false, or a blocked "no_line" (the bulk status). */
+  function noLine(st) { return !!st && (st.no_line === true || st.own_phone === false || st.blocked === "no_line"); }
+  /* Fills a span with "Connect your phone in <Settings link> to send." (textContent only). */
+  function noPhoneInto(span) {
+    while (span.firstChild) span.removeChild(span.firstChild);
+    var a = document.createElement("a"); a.setAttribute("href", SETTINGS_PATH); a.textContent = "Settings";
+    span.appendChild(document.createTextNode("Connect your phone in ")); span.appendChild(a); span.appendChild(document.createTextNode(" to send."));
+    return span;
+  }
+  /* A note node (the span is its last child) that is the no-phone words become the linked ones. */
+  function linkNoPhone(note) { if (note && note.lastChild && note.lastChild.tagName === "SPAN") noPhoneInto(note.lastChild); return note; }
+  /* Today's room, from the status of the API: the distributor's own share. "" when the status does not carry it. Their own phone has no store or platform line to count. */
   function whole(n) { try { return Number(n).toLocaleString("en-PH"); } catch (e) { return String(n); } }
   function roomOf(x) { return x && typeof x === "object" && typeof x.left_today === "number" && typeof x.daily_limit === "number" ? x : null; }
   function roomText(st) {
-    var you = roomOf(st && st.you), site = roomOf(st && st.site);
-    if (!you && !site) return "";
+    var you = roomOf(st && st.you);
+    if (!you) return "";
     var parts = [];
     if (you) parts.push("You can send " + whole(Math.max(0, you.left_today)) + " more " + (you.left_today === 1 ? "text" : "texts") + " today (limit " + whole(you.daily_limit) + ").");
-    if (site) parts.push("The Santé line has " + whole(Math.max(0, site.left_today)) + " left today (limit " + whole(site.daily_limit) + ").");
     return parts.join(" ");
   }
   function phoneOffline(st) { return !!st && st.phone_online === false; }
@@ -181,6 +193,10 @@
         body.appendChild(note(OFF_TEXT, true));
         return;
       }
+      if (noLine(s)) {
+        body.appendChild(linkNoPhone(note(NO_PHONE, true)));
+        return;
+      }
       if (phoneOffline(s)) body.appendChild(note(OFFLINE, true));
       else if (notReady(s)) body.appendChild(note(NOT_NOW, true));
       if (roomText(s)) body.appendChild(note(roomText(s), false));
@@ -279,5 +295,5 @@
 
   window.NOInboxSms = { compose: compose,
     util: { available: available, enabled: enabled, isRef: isRef, maxOf: maxOf, problem: problem, chip: chip, offText: offText,
-      phoneOffline: phoneOffline, roomText: roomText, notReady: notReady, pickable: pickable, memberItems: memberItems, contactItems: contactItems, composeBody: composeBody, refusal: refusal, OFFLINE: OFFLINE, OPTED_OUT: OPTED_OUT } };
+      phoneOffline: phoneOffline, noLine: noLine, noPhoneInto: noPhoneInto, linkNoPhone: linkNoPhone, NO_PHONE: NO_PHONE, SETTINGS_PATH: SETTINGS_PATH, roomText: roomText, notReady: notReady, pickable: pickable, memberItems: memberItems, contactItems: contactItems, composeBody: composeBody, refusal: refusal, OFFLINE: OFFLINE, OPTED_OUT: OPTED_OUT } };
 })();

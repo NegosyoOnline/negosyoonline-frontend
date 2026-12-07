@@ -17,7 +17,7 @@
   var CHIP = { scheduled: "waiting", waiting: "sending", sending: "sending", finished: "finished", cancelled: "stopped", ended: "ended", stopped: "ended" };
   var REASONS = { batch_running: "Another batch was still sending at the start time.", empty_audience: "There was nobody to send to at the start time.",
     outside_window: "The start time came after texts may go out (06:00 to 22:00 Manila time).", daily_cap: "The daily text limit was reached at the start time.",
-    phone_offline: "The Santé SMS line was offline at the start time." };
+    phone_offline: "Your phone was offline at the start time." };
   /* The plain words for a refusal when the server sends none, by code. */
   var FALLBACK = {
     too_soon: "Choose a time at least 10 minutes from now.",
@@ -371,7 +371,7 @@
     function drawForm(body) {
       var s = st.status, cols = h("div", "ib-bk-cols"), main = h("div", "ib-bk-colmain"), aside = h("div", "ib-bk-aside");
       var blocked = s ? BU.blockedText(s) : "";
-      if (blocked) { var bn = h("p", "ib-note"); bn.setAttribute("role", "status"); bn.appendChild(h("span", "", blocked)); main.appendChild(bn); }
+      if (blocked) { var bn = h("p", "ib-note"); bn.setAttribute("role", "status"); bn.appendChild(h("span", "", blocked)); if (window.NOInboxSms && window.NOInboxSms.util.noLine(s)) window.NOInboxSms.util.linkNoPhone(bn); main.appendChild(bn); }
       var title = st.edit ? "Edit scheduled text" : "Schedule a text: write it, choose who gets it and when";
       var card = h("section", "dash-card ib-bk-dc ib-bk-formcard"); card.setAttribute("aria-labelledby", "ib-sc-h-new");
       var t = h("h2", "", title); t.setAttribute("id", "ib-sc-h-new"); card.appendChild(add(h("div", "ib-bk-dh"), t));

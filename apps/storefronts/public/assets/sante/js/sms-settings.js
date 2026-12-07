@@ -1,62 +1,259 @@
-/* The distributor's SMS Marketing > Settings tab (ClickUp z8uq9mpxgr, PARTNER-UI-UPDATE-1-FIX-2 G4). The dash's Settings tab has the store's text switch and the store's own
-   Android phone; a distributor has neither: their texts go out on the Santé store's line and only the Santé store's owner switches texts on or off. So this tab shows only what the
-   distributor's route says, read-only: GET inquiries/sms/status/ (through the shim, as sms-inbox.js reads it): whether the line is ready and its phone online, whether
-   customers' answers can arrive, the distributor's own room and the line's room for today, the sending window and whether the member's own mobile number is verified.
-   Same card look as the owner's Settings (pack-store-sms.css). Plain ES5. Every word that came from the API reaches the page through textContent only. */
+/* The distributor's SMS Marketing > Settings tab (ClickUp z8uq9mqqqe, DIST-OWN-PHONE; Coach Ed 2026-12-08, DISTRIBUTOR-OWN-PHONE-AND-GROUPS: "distributors must setup its own phone for its sms marketing").
+   A distributor's texts and replies go only through THEIR OWN Android phone and SIM; nothing falls back to the Santé store's phone, so without a connected phone they cannot send.
+   This is the owner's phone card (store-sms.js phoneCard/appCard, which is NOT edited) adapted to the distributor's own routes, through the shim (sms-dash.js):
+     GET  sms/gateway/           -> { server_address, device | null { connection, last_poll_at, battery, charging, app_version, enabled }, step_up { channels, email_masked, mobile_masked } }
+     POST sms/gateway/register/  -> { server_address, device, token }   (the token is shown once; only a one-way hash is kept)
+     POST sms/gateway/step-up/   { channel, purpose: "sms_line_rotate" }
+     POST sms/gateway/rotate/    { step_up_code } -> { server_address, device, token }
+     POST sms/gateway/disable/
+   The token is held in memory only while its screen is open, never stored, never in an address. A 404 is "not available". Every word that came from the API reaches the page through
+   textContent only. Plain ES5. NOSmsSettings.util holds the pure helpers (tests/sms.test.ts). */
 (function () {
-  var run = 0;
+  var run = 0, token = "";
 
-  function whole(n) { try { return Number(n).toLocaleString("en-PH"); } catch (e) { return String(n); } }
+  /* The download address of the Android app: the SAME file as the store owner's card (store-sms.js GATEWAY_APP_URL; Coach Ed, GATEWAY-APP-LIVE, 2026-12-05). */
+  var GATEWAY_APP_URL = "https://qwas8x6ypjvemymt.public.blob.vercel-storage.com/negosyoonline-sms-gateway-0.2.0.apk";
+
+  var STATES = {
+    no_phone: ["neutral", "No phone", "No phone is connected yet. Without a connected phone you cannot send texts."],
+    waiting: ["info", "Waiting", "Enter the server address and the code in the Android app. This turns to Connected after its first check-in."],
+    connected: ["ok", "Connected", ""],
+    offline: ["warn", "Offline", ""],
+    disabled: ["neutral", "Disabled", "This phone is switched off. Set up your phone again to send texts."]
+  };
+  var REFUSED = {
+    phone_exists: "You already have a phone. Use Replace phone to change it.", phone_disabled: "This phone is switched off. Set up your phone again.", no_phone: "No phone is connected yet.",
+    rate_limited: "Too many tries. Wait a little and try again.", step_up_required: "Enter the 6-digit code we sent you.", step_up_channel_unavailable: "That way of sending the code is not available. Choose another."
+  };
+  var BEFORE = [
+    "An Android phone, Android 8.0 or later, that stays with you.",
+    "Your own SIM, on a plan with texts to all networks, and no SIM PIN, so it works by itself after a restart.",
+    "Keep the phone switched on, online and on its charger."
+  ];
+  var STEPS = [
+    ["Download the app", "Download the NegosyoOnline SMS Gateway app on the phone.", "download"],
+    ["Install it", "Open the downloaded file and tap Install. If Android asks you to allow installs from this source, allow it for this one app."],
+    ["Get your server address and code", "Tap Set up your phone on this page. It shows the Server address and a one-time Code. They are shown once, so keep them until the app says Connected."],
+    ["Open the app and sign in", "The first screen is Sign in. Type the Server address (it starts with https:// and has nothing after it) and the Code in the Token box. Tap Log in. It moves on only when it says Connected."],
+    ["Turn the gateway on", "On the Gateway screen, switch Gateway on. When the phone asks, allow the permission to send text messages and the permission to show notifications."],
+    ["Let it run in the background", "In the phone's settings, set the app's battery use to Unrestricted, and keep the phone on its charger."],
+    ["Check that it works", "Come back here. The status turns Connected within a minute."]
+  ];
+
   function num(x) { return typeof x === "number" && isFinite(x) ? x : null; }
-  function roomOf(x) { return x && typeof x === "object" && num(x.left_today) !== null && num(x.daily_limit) !== null ? x : null; }
-  function roomLine(r) { return whole(Math.max(0, r.left_today)) + " of " + whole(r.daily_limit) + " left today"; }
-  /* The state the card shows, [colour, words]: the status of the line for this distributor. */
-  function stateOf(st) {
-    if (!st || typeof st !== "object") return ["neutral", "Not known"];
-    if (st.line_ready === false) return ["warn", "Not ready"];
-    if (st.phone_online === false) return ["warn", "Offline"];
-    if (st.line_ready === true) return ["ok", "Ready"];
-    return ["neutral", "Not known"];
+  function stateKey(device) {
+    var c = device && device.connection;
+    if (c && Object.prototype.hasOwnProperty.call(STATES, c)) return c;
+    return device && device.enabled === false ? "disabled" : device ? "waiting" : "no_phone";
   }
-  /* The facts to list, [[label, value]]; a fact the answer does not carry is left out. */
-  function facts(st) {
-    var out = [], you = roomOf(st && st.you), site = roomOf(st && st.site), w = st && st.window;
-    if (st && st.line_ready === false) out.push(["Why texts are held", typeof st.blocked_message === "string" && st.blocked_message ? st.blocked_message : "Texts can't be sent right now."]);
-    if (st && typeof st.phone_online === "boolean") out.push(["Santé line phone", st.phone_online ? "Online" : "Offline"]);
-    if (st && typeof st.incoming_ready === "boolean") out.push(["Replies arriving", st.incoming_ready ? "On" : "Off"]);
-    if (you) out.push(["Your texts", roomLine(you)]);
-    if (site) out.push(["Santé line", roomLine(site)]);
-    if (w && typeof w.start === "string" && typeof w.end === "string") out.push(["Sending window", w.start + " to " + w.end + " Manila time" + (st.in_window === true ? " (open now)" : st.in_window === false ? " (closed now)" : "")]);
-    if (st && typeof st.mobile_verified === "boolean") out.push(["Your mobile number", st.mobile_verified ? "Verified" : "Not verified"]);
-    return out;
+  function ago(iso) {
+    var t = iso ? new Date(iso).getTime() : NaN; if (isNaN(t)) return "";
+    var sec = Math.max(0, Math.round((Date.now() - t) / 1000)), m = Math.floor(sec / 60), hr = Math.floor(m / 60);
+    return sec < 60 ? "just now" : m < 60 ? m + (m === 1 ? " minute ago" : " minutes ago") : hr < 48 ? hr + (hr === 1 ? " hour ago" : " hours ago") : Math.floor(hr / 24) + " days ago";
   }
+  function address(d) { var a = d && typeof d.server_address === "string" ? d.server_address.trim() : ""; return /^https?:\/\/[^\s]+$/.test(a) ? a : ""; }
+  function refusedText(res, fallback) {
+    var c = res && res.data && res.data.code;
+    if (c && Object.prototype.hasOwnProperty.call(REFUSED, c)) return REFUSED[c];
+    return res && res.status === 429 ? REFUSED.rate_limited : fallback;
+  }
+  function downloadUrl() { return /^https:\/\/[^\s]+$/.test(GATEWAY_APP_URL) ? GATEWAY_APP_URL : ""; }
 
   function show(host, ui) {
-    var mine = ++run, D = ui.D, h = ui.h, add = ui.add;
+    var mine = ++run, D = ui.D, h = ui.h, add = ui.add, clear = ui.clear, btn = ui.btn, busy = ui.busy;
+    var SITE = ui.site;
+    function say(t) { if (ui.say) ui.say(t); }
     ui.clear(host);
-    var card = h("section", "ss-card"); card.setAttribute("aria-label", "Your texting line");
-    var head = h("div", "ss-head"); head.appendChild(h("h2", "ss-h2", "Your texting line"));
-    var chip = h("span", "chip chip-neutral", "Loading"); head.appendChild(chip); card.appendChild(head);
-    card.appendChild(h("p", "ss-lead", "Your texts go out on the Santé store's line, so there is no phone or app to set up here. The store decides whether texts are on."));
-    var body = h("div", "ss-facts-host"); card.appendChild(body); host.appendChild(card);
-    D.call("GET", "/sites/" + ui.site + "/inquiries/sms/status/", null, true).then(function (res) {
-      if (mine !== run || res.status === 401) return;
-      ui.clear(body);
-      if (res.status === 404) { chip.className = "chip chip-neutral"; chip.textContent = "Not available"; body.appendChild(h("p", "ss-meta", "SMS Marketing is not open for you right now. Nothing is wrong with your account.")); return; }
-      if (!res.ok || !res.data || typeof res.data !== "object") {
-        chip.className = "chip chip-neutral"; chip.textContent = "Not known";
-        body.appendChild(h("p", "ss-meta", "We could not read your texting line. Please try again."));
-        body.appendChild(ui.btn("Try again", "ghost", function () { show(host, ui); }));
-        return;
-      }
-      var s = stateOf(res.data); chip.className = "chip chip-" + s[0]; chip.textContent = s[1];
-      var dl = h("dl", "ss-facts");
-      facts(res.data).forEach(function (f) { add(dl, add(h("div", "ss-fact"), h("dt", "", f[0]), h("dd", "", f[1]))); });
-      if (dl.firstChild) body.appendChild(dl);
-      var acts = h("div", "ss-actions"); acts.appendChild(ui.btn("Refresh", "ghost", function (b) { ui.busy(b, true); show(host, ui); })); body.appendChild(acts);
-    });
-  }
-  function hide(host) { run++; if (host) { while (host.firstChild) host.removeChild(host.firstChild); } }
 
-  window.NOSmsSettings = { show: show, hide: hide, util: { stateOf: stateOf, facts: facts, roomLine: roomLine } };
+    function card(title, chipText) {
+      var c = h("section", "ss-card"); c.setAttribute("aria-label", title);
+      var head = h("div", "ss-head"); head.appendChild(h("h2", "ss-h2", title));
+      var chip = null;
+      if (chipText) { chip = h("span", "chip chip-" + chipText[0], chipText[1]); head.appendChild(chip); }
+      c.appendChild(head);
+      return { card: c, chip: chip };
+    }
+    function dialog(titleText, fill) {
+      var slot = document.getElementById("ss-dialog");
+      if (!slot) { slot = h("div"); slot.setAttribute("id", "ss-dialog"); (document.getElementById("view-inbox") || document.body).appendChild(slot); }
+      clear(slot);
+      var overlay = h("div", "ss-overlay"), dlg = h("div", "ss-dialog");
+      dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-label", titleText);
+      function close() { token = ""; clear(slot); document.removeEventListener("keydown", onKey); }
+      function onKey(e) { if (e.key === "Escape" && !dlg.getAttribute("data-modal")) { e.preventDefault(); close(); } }
+      dlg.appendChild(h("h2", "ss-h2", titleText)); fill(dlg, close); overlay.appendChild(dlg); slot.appendChild(overlay);
+      document.addEventListener("keydown", onKey);
+      var first = dlg.querySelector("button, input"); if (first && first.focus) first.focus();
+      return close;
+    }
+    function errBox() { var e = h("p", "ss-error"); e.setAttribute("role", "alert"); e.hidden = true; return e; }
+    function showErr(e, text) { e.textContent = text; e.hidden = !text; }
+    function copy(text, b) {
+      function ok() { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 2500); }
+      if (typeof navigator !== "undefined" && navigator.clipboard) navigator.clipboard.writeText(text).then(ok, function () {});
+    }
+
+    /* The server address and the one-time code, shown once. */
+    function codeScreen(data, again) {
+      token = typeof data.token === "string" ? data.token : "";
+      var addr = address(data);
+      dialog("Your phone's address and code", function (dlg, close) {
+        dlg.setAttribute("data-modal", "1");
+        var warn = h("p", "ss-lead ss-warn", "Shown once, and not shown again. We keep only a one-way hash. If you lose the code, use Replace phone to make a new one.");
+        warn.setAttribute("role", "alert"); dlg.appendChild(warn);
+        var alab = h("label", "ss-label", "Server address"); alab.setAttribute("for", "ss-addr");
+        var ain = D.el("input", { id: "ss-addr", "class": "ss-input ss-mono", type: "text", readonly: "readonly", autocomplete: "off", spellcheck: "false" }); ain.value = addr;
+        add(dlg, alab, ain);
+        if (addr) dlg.appendChild(btn("Copy", "ghost", function (b) { copy(addr, b); })); else dlg.appendChild(h("p", "ss-meta", "The server address is not set. Do not enter the code yet."));
+        var lab = h("label", "ss-label", "One-time code"); lab.setAttribute("for", "ss-token");
+        var input = D.el("input", { id: "ss-token", "class": "ss-input ss-mono", type: "text", readonly: "readonly", autocomplete: "off", spellcheck: "false" }); input.value = token;
+        add(dlg, lab, input, btn("Copy", "ghost", function (b) { copy(token, b); }));
+        var ol = h("ol", "ss-list");
+        add(ol, h("li", "", "Open the NegosyoOnline SMS Gateway app. On the Sign in screen type the server address and the code (in the Token box)."), h("li", "", "Tap Log in. It moves on when it says Connected."), h("li", "", "Switch Gateway on."), h("li", "", "Come back here. The status turns Connected within a minute."));
+        dlg.appendChild(ol);
+        dlg.appendChild(btn("Done", "primary", function () { input.value = ""; ain.value = ""; close(); again(); }));
+        say("Your phone's address and code are on screen. They are shown once.");
+      });
+    }
+    function setUp(again) {
+      dialog("Set up your phone?", function (dlg, close) {
+        var err = errBox(), go = btn("Set up my phone", "primary", null);
+        dlg.appendChild(h("p", "ss-lead", "This makes a one-time code for your own Android phone. The server address and the code are shown once."));
+        go.addEventListener("click", function () {
+          showErr(err, ""); busy(go, true);
+          D.call("POST", "/sites/" + SITE + "/sms/gateway/register/", {}).then(function (res) {
+            busy(go, false);
+            if (res.ok && res.data && typeof res.data.token === "string") { close(); codeScreen(res.data, again); return; }
+            if (res.status === 404) { close(); again(); return; }
+            showErr(err, refusedText(res, "We could not set up the phone. Please try again."));
+          });
+        });
+        add(dlg, err, go, btn("Cancel", "ghost", close));
+      });
+    }
+    function disable(again) {
+      dialog("Disable this phone?", function (dlg, close) {
+        var err = errBox(), go = btn("Disable phone", "primary", null);
+        dlg.appendChild(h("p", "ss-lead", "You cannot send texts until you set up your phone again, and replies to your texts stop arriving."));
+        go.addEventListener("click", function () {
+          showErr(err, ""); busy(go, true);
+          D.call("POST", "/sites/" + SITE + "/sms/gateway/disable/", {}).then(function (res) {
+            busy(go, false);
+            if (res.ok || res.status === 404) { close(); again(); return; }
+            showErr(err, refusedText(res, "We could not disable the phone. Please try again."));
+          });
+        });
+        add(dlg, err, go, btn("Cancel", "ghost", close));
+      });
+    }
+    /* Replace phone: the step-up code first, then a new address and code (the old one stops working). */
+    function replace(step, again) {
+      dialog("Replace your phone?", function (dlg, close) {
+        var channels = step && Array.isArray(step.channels) ? step.channels.filter(function (c) { return c === "email" || c === "mobile"; }) : [];
+        var err = errBox();
+        if (!channels.length) { dlg.appendChild(h("p", "ss-lead", "Replacing the phone needs a verified email or mobile number for a code. It is not available for this account yet.")); add(dlg, btn("Close", "ghost", close)); return; }
+        var channel = channels[0], group = h("div", "ss-radios"); group.setAttribute("role", "radiogroup"); group.setAttribute("aria-label", "Send the code to");
+        channels.forEach(function (c, i) {
+          var row = h("label", "ss-radio"), r = D.el("input", { type: "radio", name: "ss-channel", value: c }); if (i === 0) r.setAttribute("checked", "checked");
+          r.addEventListener("change", function () { channel = c; });
+          add(row, r, h("span", "", c === "mobile" ? (step.mobile_masked || "your mobile") : (step.email_masked || "your email"))); group.appendChild(row);
+        });
+        var code = D.el("input", { id: "ss-code", "class": "ss-input", type: "text", inputmode: "numeric", maxlength: "6", autocomplete: "one-time-code" }), clab = h("label", "ss-label", "6-digit code"); clab.setAttribute("for", "ss-code");
+        var send = btn("Send code", "ghost", null), go = btn("Replace phone", "primary", null);
+        send.addEventListener("click", function () {
+          showErr(err, ""); busy(send, true);
+          D.call("POST", "/sites/" + SITE + "/sms/gateway/step-up/", { channel: channel, purpose: "sms_line_rotate" }).then(function (res) {
+            busy(send, false);
+            if (res.ok) { showErr(err, ""); say("Code sent."); code.focus(); return; }
+            showErr(err, refusedText(res, "We could not send the code. Please try again."));
+          });
+        });
+        go.addEventListener("click", function () {
+          var v = String(code.value).trim();
+          if (!/^\d{6}$/.test(v)) { showErr(err, "Enter the 6-digit code."); return; }
+          showErr(err, ""); busy(go, true);
+          D.call("POST", "/sites/" + SITE + "/sms/gateway/rotate/", { step_up_code: v }).then(function (res) {
+            busy(go, false);
+            if (res.ok && res.data && typeof res.data.token === "string") { close(); codeScreen(res.data, again); return; }
+            showErr(err, refusedText(res, "We could not replace the phone. Please try again."));
+          });
+        });
+        add(dlg, h("p", "ss-lead", "The old phone stops working. Switch the gateway off in the app, then sign in with the new address and code."), h("p", "ss-label", "Send the code to"), group, send, clab, code, err, go, btn("Cancel", "ghost", close));
+      });
+    }
+
+    function phoneCard() {
+      var t = card("Your phone", ["neutral", "Loading"]), c = t.card, body = h("div", "ss-phone-body");
+      c.appendChild(body);
+      function setChip(kind, text) { if (t.chip) { t.chip.className = "chip chip-" + kind; t.chip.textContent = text; } }
+      function load() {
+        clear(body); setChip("neutral", "Loading"); body.appendChild(h("p", "ss-meta", "Loading your phone…"));
+        D.call("GET", "/sites/" + SITE + "/sms/gateway/", null, true).then(function (res) {
+          if (mine !== run || res.status === 401) return;
+          clear(body);
+          if (res.status === 404) { setChip("neutral", "Not available"); body.appendChild(h("p", "ss-meta", "SMS Marketing is not open for you right now. Nothing is wrong with your account.")); return; }
+          if (!res.ok || !res.data || typeof res.data !== "object") {
+            setChip("neutral", "Not available");
+            body.appendChild(h("p", "ss-meta", "We could not load your phone. Nothing was changed."));
+            body.appendChild(btn("Try again", "ghost", load));
+            return;
+          }
+          var d = res.data, device = d.device && typeof d.device === "object" ? d.device : null, key = stateKey(device), st = STATES[key], when = device ? ago(device.last_poll_at) : "";
+          setChip(st[0], st[1]);
+          body.appendChild(h("p", "ss-lead", "Your texts and the replies to them go only through your own Android phone and SIM. Install the NegosyoOnline SMS Gateway app (the steps are below), set up your phone here, and keep it on and online."));
+          body.appendChild(h("p", "ss-meta", "Texts use your own SIM and load, so they are at your own cost. Without a connected phone you cannot send texts."));
+          if (key === "connected") body.appendChild(h("p", "ss-meta", "Last seen " + (when || "just now") + "."));
+          else if (key === "offline") body.appendChild(h("p", "ss-meta", (when ? "Last seen " + when + ". " : "") + "You cannot send texts until your phone is back online."));
+          else if (st[2]) body.appendChild(h("p", "ss-meta", st[2]));
+          var dl = h("dl", "ss-facts");
+          function fact(l, v) { if (v) dl.appendChild(add(h("div", "ss-fact"), h("dt", "", l), h("dd", "", v))); }
+          if (device && key !== "no_phone" && key !== "disabled") {
+            fact("Last seen", key === "waiting" ? "" : when);
+            fact("Battery", num(device.battery) !== null ? device.battery + "%" + (device.charging === true ? ", charging" : "") : "");
+            fact("App version", typeof device.app_version === "string" ? device.app_version : "");
+          }
+          if (dl.firstChild) body.appendChild(dl);
+          var acts = h("div", "ss-actions");
+          if (key === "no_phone" || key === "disabled") { var go = btn("Set up your phone", "primary", function () { setUp(load); }); go.setAttribute("id", "ss-setup"); acts.appendChild(go); }
+          else {
+            var rep = btn("Replace phone", "ghost", function () { replace(d.step_up, load); }); rep.setAttribute("id", "ss-replace");
+            var dis = btn("Disable phone", "ghost", function () { disable(load); }); dis.setAttribute("id", "ss-disable");
+            add(acts, rep, dis);
+          }
+          acts.appendChild(btn("Refresh", "ghost", function (b) { busy(b, true); load(); }));
+          body.appendChild(acts);
+        });
+      }
+      load();
+      return c;
+    }
+    function downloadLine() {
+      var url = downloadUrl();
+      if (!url) { var p = h("p", "ss-download ss-soon", "Download link coming soon."); p.setAttribute("id", "ss-download"); return p; }
+      var a = h("a", "no-btn no-btn-primary", "Download"); a.setAttribute("href", url); a.setAttribute("rel", "noopener noreferrer"); a.setAttribute("id", "ss-download");
+      return a;
+    }
+    function appCard() {
+      var t = card("Set up the SMS Gateway app"), c = t.card;
+      c.setAttribute("id", "ss-app");
+      c.appendChild(h("p", "ss-lead", "Follow these steps once, on the phone you will use to send and receive your texts."));
+      c.appendChild(h("h3", "ss-h3", "Before you start"));
+      var ul = h("ul", "ss-list"); BEFORE.forEach(function (x) { ul.appendChild(h("li", "", x)); }); c.appendChild(ul);
+      c.appendChild(h("h3", "ss-h3", "Steps"));
+      var ol = h("ol", "ss-steps");
+      STEPS.forEach(function (st) {
+        var li = h("li", "ss-step"); li.appendChild(h("strong", "", st[0])); li.appendChild(h("span", "", st[1]));
+        if (st[2] === "download") li.appendChild(downloadLine());
+        ol.appendChild(li);
+      });
+      c.appendChild(ol);
+      c.appendChild(h("p", "ss-meta", "To sign out or change the server, switch Gateway off in the app first; signing out forgets the code on that phone."));
+      return c;
+    }
+    host.appendChild(phoneCard());
+    host.appendChild(appCard());
+  }
+  function hide(host) { run++; token = ""; if (host) { while (host.firstChild) host.removeChild(host.firstChild); } var s = document.getElementById("ss-dialog"); if (s) { while (s.firstChild) s.removeChild(s.firstChild); } }
+
+  window.NOSmsSettings = { show: show, hide: hide, util: { stateKey: stateKey, ago: ago, address: address, refusedText: refusedText, downloadUrl: downloadUrl, GATEWAY_APP_URL: GATEWAY_APP_URL } };
 })();

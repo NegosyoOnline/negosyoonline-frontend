@@ -8,7 +8,7 @@ const privacy = read("privacy.html"), terms = read("terms.html");
 const has = (text, s) => assert.ok(text.includes(s), `missing: ${s}`);
 
 test("Privacy carries November 26, 2026 and Terms November 26, 2026", () => {
-  has(privacy, "Effective Date: December 6, 2026<br>");
+  has(privacy, "Effective Date: December 8, 2026<br>");
   has(terms, "Effective Date: November 26, 2026<br>");
 });
 
@@ -16,11 +16,16 @@ test("Privacy covers store texts, the paired-phone carrier, retention and STOP",
   has(privacy, "A reply to a store’s text is kept in that store’s Inbox, not ours (section 5).");
   has(privacy, "security notices, and texts a Subscriber writes to its own customers from its store’s Inbox.");
   has(privacy, "it can text its own members from its Inbox. The texts");
-  has(privacy, "The texts come from NegosyoOnline’s mobile number, or from the store’s own paired phone. Texts a store sends from its own paired phone travel through that store’s mobile carrier.");
+  has(privacy, "The texts come from NegosyoOnline’s mobile number, or from the store’s own paired phone or a distributor’s own paired phone. Texts a store sends from its own paired phone travel through that store’s mobile carrier.");
   has(privacy, "If you reply STOP, that store can no longer text you. Sign-in codes you ask for still arrive.");
   has(privacy, "(sign-in codes, order-status texts, and texts a store sends its customers from its Inbox)");
   has(privacy, "a STOP sent to a store stops that store’s texts.");
-  has(privacy, "Text-message (SMS) conversations in a store’s Inbox: 180 days after the conversation’s last message, then deleted.");
+  has(privacy, "Text-message (SMS) conversations in a store’s or distributor’s Inbox: 180 days after the conversation’s last message, then deleted.");
+});
+
+test("Privacy covers a distributor's own paired phone (DIST-PRIVACY-MIN, 2026-12-08)", () => {
+  has(privacy, "a text to a store’s own phone is kept in that store’s or distributor’s Inbox.");
+  has(privacy, "including texts a store or distributor sends its customers from its Inbox, and the texts sent to us.");
 });
 
 test("Terms puts the paired phone and SIM on the Subscriber", () => {

@@ -102,7 +102,7 @@ const I = {
 export const icons = { ICON, I };
 
 /* The package picture of an order: Coach Ed's brown parcel (transparent WebP), contained, never cropped. */
-const PACKAGE_ART = html`<img class="mh-pkg-art" src="${asset("img/dash-parcel-brown-box.webp")}" alt="" width="400" height="400" decoding="async">`;
+export const PACKAGE_ART = html`<img class="mh-pkg-art" src="${asset("img/dash-parcel-brown-box.webp")}" alt="" width="400" height="400" decoding="async">`;
 
 /* ---- the order card: state, headline, pill, tracker --------------------------------------------------------- */
 
@@ -258,7 +258,7 @@ function orderNone(): Markup {
 
 /* ---- the membership card ------------------------------------------------------------------------------------ */
 
-const LEAF_ART = html`<svg class="mh-leaf" viewBox="0 0 120 220" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+export const LEAF_ART = html`<svg class="mh-leaf" viewBox="0 0 120 220" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
   <path d="M96 214C92 150 98 70 112 8"/>
   <path d="M97 176C70 176 48 160 42 134 70 134 92 150 97 176z"/><path d="M97 176C80 166 62 152 48 138"/>
   <path d="M95 140C68 136 52 118 50 94 76 98 92 116 95 140z"/><path d="M95 140C80 128 66 112 56 98"/>
@@ -267,7 +267,7 @@ const LEAF_ART = html`<svg class="mh-leaf" viewBox="0 0 120 220" fill="none" str
   <path d="M105 96C122 88 130 72 126 54 110 60 104 76 105 96z"/>
 </svg>`;
 
-const BENEFIT_ICONS = [I.checkCircle, I.calendar, I.layers];
+export const BENEFIT_ICONS = [I.checkCircle, I.calendar, I.layers];
 
 export function membershipCard(reg: RegistrationInfo | null, hasOrder: boolean, quiet = false): Markup {
   const pill = reg
@@ -298,8 +298,7 @@ export const DISCOVER_CARDS: readonly DiscoverCard[] = [
 ];
 export const DISCOVER_HREF = "/dashboard/products/";
 
-export function categoryCard(c: DiscoverCard): Markup {
-  const href = DISCOVER_HREF;
+export function categoryCard(c: DiscoverCard, href: string = DISCOVER_HREF): Markup {
   return html`<article class="mh-cat" data-mh-category="${c.key}">
     <a class="mh-cat-img" href="${href}" tabindex="-1" aria-hidden="true"><img src="${asset(c.image)}" alt="" width="800" height="534" loading="lazy" decoding="async"></a>
     <div class="mh-cat-body">
@@ -310,10 +309,10 @@ export function categoryCard(c: DiscoverCard): Markup {
   </article>`;
 }
 
-export function exploreSection(): Markup {
+export function exploreSection(href: string = DISCOVER_HREF): Markup {
   return html`<section class="mh-sect" id="mh-explore" aria-labelledby="mh-explore-h">
-  <div class="mh-sect-head"><h2 id="mh-explore-h"><span class="mh-d">Discover more from Sant&eacute;</span><span class="mh-m">Discover Sant&eacute;</span></h2><a class="mh-link mh-all" href="/dashboard/products/"><span class="mh-d">View all products</span><span class="mh-m">View all</span> &rarr;</a></div>
-  <div class="mh-cats">${DISCOVER_CARDS.map(categoryCard)}</div>
+  <div class="mh-sect-head"><h2 id="mh-explore-h"><span class="mh-d">Discover more from Sant&eacute;</span><span class="mh-m">Discover Sant&eacute;</span></h2><a class="mh-link mh-all" href="${href}"><span class="mh-d">View all products</span><span class="mh-m">View all</span> &rarr;</a></div>
+  <div class="mh-cats">${DISCOVER_CARDS.map((c) => categoryCard(c, href))}</div>
 </section>`;
 }
 

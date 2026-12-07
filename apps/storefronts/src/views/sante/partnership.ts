@@ -198,7 +198,7 @@ function mediaSection(m: MediaData): Markup {
    Distributor screen as the former My Team tab, drawn by js/store-distributors.js into the panel when the item opens (js/pack-partnership.js); its script and sheet load only when this section is drawn. */
 function legacySection(): Markup {
   return html`<div id="phq-sec-legacy" class="phq-sec" data-phq-sec="legacy" hidden>
-  <section class="phq-card phq-store">${cardHead(I.users, "Legacy Distributor", "A legacy TWC list, not the official distributor list")}
+  <section class="phq-card phq-store">${cardHead(I.users, "Legacy Subscribers", "A legacy TWC list, not the official distributor list")}
   <div class="sms-app so-legacy" id="pp-dash-legacy" data-dist-sample="${asset("data/distributors-sample.csv")}"><div id="phq-legacy-panel"></div></div>
   </section></div>`;
 }
@@ -252,7 +252,7 @@ export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Mar
       : html`<a class="sec-tab" href="${STORE_SMS_PATH}" data-phq="store-sms-tab">${body(I.chat, "SMS Marketing", null)}</a>`)
     : f.sms ? html`<a class="sec-tab${active === "sms" ? " active" : ""}" href="${SMS_PATH}"${active === "sms" ? html` aria-current="page"` : ""} data-phq="sms-tab">${body(I.chat, "SMS Marketing", null)}</a>` : "";
   return html`<div class="sec-tabs" aria-label="Partnership sections"${linked ? "" : html` role="tablist" aria-orientation="vertical" data-phq-tabs`}>
-    ${links}${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "My Team", f.storeTeam ? null : f.hub.team.length)}${sms}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${f.legacy ? own("legacy", I.users, "Legacy Distributor", null) : ""}${own("settings", I.sliders, "Settings", null)}
+    ${links}${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "My Team", f.storeTeam ? null : f.hub.team.length)}${sms}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${f.legacy ? own("legacy", I.users, "Legacy Subscribers", null) : ""}${own("settings", I.sliders, "Settings", null)}
   </div>`;
 }
 

@@ -370,13 +370,13 @@
     if (retry) { var b = h("button", "no-btn no-btn-ghost", "Try again"); b.setAttribute("type", "button"); b.addEventListener("click", function () { start(); }); add(c, b); }
     add(r, c); say(title);
   }
-  function unavailable() { plain("Legacy Distributor is not available yet", "It shows for Santé stores once the member accounts are on. There is nothing to set up here for now."); }
-  function failed(m) { plain("We could not load the legacy distributors", m || "Please check your connection and try again.", true); }
+  function unavailable() { plain("Legacy Subscribers is not available yet", "It shows for Santé stores once the member accounts are on. There is nothing to set up here for now."); }
+  function failed(m) { plain("We could not load the legacy subscribers", m || "Please check your connection and try again.", true); }
 
   /* ---------- the card ---------- */
 
   function card() {
-    var c = h("section", "ds-card ds-main-card"), head = h("div", "ds-head"), txt = h("div", "ds-headtxt"), t = h("h2", "ds-title", "Legacy Distributor"), main = h("div", "ds-main");
+    var c = h("section", "ds-card ds-main-card"), head = h("div", "ds-head"), txt = h("div", "ds-headtxt"), t = h("h2", "ds-title", "Legacy Subscribers"), main = h("div", "ds-main");
     c.setAttribute("aria-labelledby", "ds-h-title"); t.setAttribute("id", "ds-h-title");
     add(txt, t, h("p", "ds-sub", "A legacy TWC list. People on it claim a login without buying the pack. It is not the official distributor list."));
     var tools = h("div", "ds-tools"), lab = D.el("label", { "for": "ds-q", "class": "ds-sr" }, "Search by username or name");
@@ -457,7 +457,7 @@
     if (s.status === "loading" && !d) { add(box, h("p", "ds-meta", "Loading…")); return; }
     if (s.status === "error") {
       var b = h("button", "no-btn no-btn-ghost", "Try again"); b.setAttribute("type", "button"); b.addEventListener("click", function () { read(); });
-      add(box, h("p", "ds-state", "We could not load the legacy distributors."), h("p", "ds-hint", s.err || "Please check your connection and try again."), b); return;
+      add(box, h("p", "ds-state", "We could not load the legacy subscribers."), h("p", "ds-hint", s.err || "Please check your connection and try again."), b); return;
     }
     var rows = d && Array.isArray(d.distributors) ? d.distributors.filter(function (r) { return r && typeof r === "object"; }) : [];
     box.setAttribute("aria-busy", s.status === "loading" ? "true" : "false");

@@ -277,6 +277,7 @@ html[data-theme="dark"] .mh-track { color: #E6EDE9; }
 html[data-theme="dark"] .mh-eyebrow-ic, html[data-theme="dark"] .mh-support-ic, html[data-theme="dark"] .mh-strip-ic { color: var(--sante-green-on-dark,#8be0b8); }
 html[data-theme="dark"] .mh-member .mh-eyebrow-ic { color: #fff; }
 html[data-theme="dark"] .mh-order-body { border-color: #2C3A33; }
+html[data-theme="dark"] .mh-card .mh-order-meta, html[data-theme="dark"] .mh-strip-text { color: #E6EDE9; }
 html[data-theme="dark"] .mh-order-art-photo { background: #1B2620; }
 html[data-theme="dark"] .mh-strip { background: #1B2B23; }
 html[data-theme="dark"] .mh-strip-lead { border-color: var(--sante-green-dark,#35503f); }

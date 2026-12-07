@@ -85,7 +85,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (PATCH && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/update`, b);
   if (DELETE && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/delete`);
   if (GET && m(`contacts/${CT}/main-group`)) return to(rest);
-  // The Legacy Distributor tab of Store Contacts (the dash's members/distributors list, add and import); the dash's list and add share one path, so add is .../add/
+  // The Legacy Subscribers page (was Legacy Distributor; ONE list, no type filter: LEGACY-SUBSCRIBERS-ONE-PAGE) (the dash's members/distributors list, add and import); the dash's list and add share one path, so add is .../add/
   if (GET && rest === "members/distributors") {
     const p: Obj = {};
     if (query.state !== undefined && /^(all|claimed|unclaimed)$/.test(query.state)) p.state = query.state;

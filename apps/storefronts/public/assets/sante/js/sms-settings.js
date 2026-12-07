@@ -16,7 +16,7 @@
   var GATEWAY_APP_URL = "https://qwas8x6ypjvemymt.public.blob.vercel-storage.com/negosyoonline-sms-gateway-0.2.0.apk";
 
   var STATES = {
-    no_phone: ["neutral", "No phone", "No phone is connected yet. Without a connected phone you cannot send texts."],
+    no_phone: ["neutral", "No phone", "No phone is connected yet."],
     waiting: ["info", "Waiting", "Enter the server address and the code in the Android app. This turns to Connected after its first check-in."],
     connected: ["ok", "Connected", ""],
     offline: ["warn", "Offline", ""],

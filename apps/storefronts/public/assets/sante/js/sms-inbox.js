@@ -1186,7 +1186,9 @@
     var bp = pane("Bulk SMS", "ib-bulkpane"); bp.setAttribute("id", "ib-bulkpane");
     var sp = pane("Schedule SMS", "ib-bulkpane ib-schedpane"); sp.setAttribute("id", "ib-schedpane");
     var cp = pane("Contacts", "ib-bulkpane ib-ctpane"); cp.setAttribute("id", "ib-ctpane");
-    var ctRoot = h("div", "ct-root"); ctRoot.setAttribute("id", "ct-root"); var ctLive = h("div", "bl-sr"); ctLive.setAttribute("id", "ct-live"); ctLive.setAttribute("aria-live", "polite"); add(cp, ctRoot, ctLive);
+    var ctRoot = h("div", "ct-root"); ctRoot.setAttribute("id", "ct-root"); var ctLive = h("div", "bl-sr"); ctLive.setAttribute("id", "ct-live"); ctLive.setAttribute("aria-live", "polite"); var ctView = h("div", ""); ctView.setAttribute("id", "view-contacts"); /* the Contacts look (pack-contacts.css) is scoped to #view-contacts, as on the owner page; the sample file address comes from the frame */
+    var vi = byId("view-inbox"), smp = vi && vi.getAttribute("data-sample"); if (smp) ctView.setAttribute("data-sample", smp);
+    add(ctView, ctRoot, ctLive); add(cp, ctView);
     add(wrap, thost, host, split, bp, sp, cp);
     var sn = settingsNode(); if (sn) wrap.appendChild(sn);
     syncPanels();

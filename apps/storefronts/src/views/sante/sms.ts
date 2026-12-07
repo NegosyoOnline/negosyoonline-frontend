@@ -3,6 +3,7 @@
    approved dash UI (apps/dash inbox.js, inbox-sms.js, inbox-bulk.js, inbox-schedule.js), loaded from public/assets/sante/js.
    No inline script: the tab the page opens is read from the frame's own data-tab attribute (js/sms-boot.js). */
 import { html, type Markup } from "../../lib/html.ts";
+import { asset } from "../../lib/assets.ts";
 
 /* The distributor's SMS Marketing is a page of the Partnership frame (PARTNER-UI-UPDATE-1-FIX-1); the old /dashboard/sms/, /bulk/ and /schedule/ addresses redirect to it. */
 export const SMS_PATH = "/dashboard/partnership/sms/";
@@ -24,7 +25,7 @@ export const SMS_TITLES: Record<SmsTab, string> = { "": "SMS Marketing", bulk: "
 /** The Inbox, Bulk SMS, Schedule SMS, Contacts and Settings pages: one frame, the tab named in data-tab. */
 export function smsContent(tab: SmsTab): Markup {
   return html`<div class="sms-app so-sms">
-<section class="view" id="view-inbox" aria-labelledby="h-inbox" data-tab="${tab}">
+<section class="view" id="view-inbox" aria-labelledby="h-inbox" data-tab="${tab}" data-sample="${asset("data/contacts-sample.csv")}">
   <h1 class="bl-sr" id="h-inbox" tabindex="-1">${SMS_TITLES[tab]}</h1>
   <div id="ib-root"><p class="sms-boot">Loading…</p></div>
   <div class="ib-settings" id="ib-settings" hidden><div class="ss-root" id="ds-root"></div></div>

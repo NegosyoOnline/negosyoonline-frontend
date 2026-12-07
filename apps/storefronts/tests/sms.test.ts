@@ -352,6 +352,15 @@ test("?tab=contacts opens the Contacts tab of the same page, with the contacts s
   assert.match(smsContent("contacts").value, /data-tab="contacts"/);
   assert.equal(SMS_TITLES.contacts, "SMS Contacts");
   const js = readFileSync(path.join(JS, "sms-inbox.js"), "utf8");
+  // the Contacts look is scoped to #view-contacts and the sample file link reads its address: the pane sits inside one, with the frame's data-sample (once on the page)
+  assert.match(smsContent("contacts").value, /id="view-inbox"[^>]*data-sample="[^"]*contacts-sample\.csv/);
+  assert.doesNotMatch(smsContent("contacts").value, /id="view-contacts"/);
+  assert.match(js, /ctView\.setAttribute\("id", "view-contacts"\)/);
+  assert.match(js, /add\(ctView, ctRoot, ctLive\); add\(cp, ctView\)/);
+  assert.match(js, /ctView\.setAttribute\("data-sample", smp\)/);
+  assert.match(readFileSync(path.join(JS, "sms-contacts.js"), "utf8"), /href: sampleHref\(\)/);
+  const st = readFileSync(path.join(JS, "sms-settings.js"), "utf8");
+  assert.equal(st.split("Without a connected phone you cannot send texts.").length - 1, 1, "that sentence shows once, in the cost line");
   assert.match(js, /id="?ct-root|setAttribute\("id", "ct-root"\)/);
 });
 

@@ -370,7 +370,7 @@
   }
 
   var TABS = [["list", "Contacts"], ["upload", "Upload CSV"]];
-  var SAMPLE = (function () { var r = document.getElementById("view-contacts"); return (r && r.getAttribute("data-sample")) || ""; })(); /* the page prints the sample file's own address (with its version) */
+  function sampleHref() { var r = document.getElementById("view-contacts"); return (r && r.getAttribute("data-sample")) || ""; } /* the page prints the sample file's own address (with its version) */
   /* The page's tabs: the dash Settings menu (.set-tabs) with buttons for links, in a host at the top of the page beside the top-bar icons, the
      same markup and spacing as the Inbox and SMS Marketing tabs (inbox.js tabBar, #ib-tabs-host). The page has no visible title; its h1 is
      screen-reader only (index.html). Groups no longer have a tab: they are the left column of the Contacts tab. */
@@ -736,7 +736,7 @@
     var fFile = field("CSV file", file); /* field() puts the input in its box; it moves into the picker below, directly before its label */
     var pick = h("div", "ct-filepick"), pickBtn = h("label", "no-btn no-btn-ghost ct-filebtn", "Choose file"), pickName = h("span", "ct-meta ct-filename", "No file chosen");
     pickBtn.setAttribute("for", "ct-file");
-    var sample = D.el("a", { "class": "ct-sample", href: SAMPLE, download: "contacts-sample.csv" }, "Download sample CSV");
+    var sample = D.el("a", { "class": "ct-sample", href: sampleHref(), download: "contacts-sample.csv" }, "Download sample CSV");
     add(pick, file, pickBtn, pickName, sample);
     fFile.insertBefore(pick, fFile.err);
     var area = D.el("textarea", { id: "ct-paste", "class": "ct-input ct-area", rows: "6", spellcheck: "false", placeholder: "Maria,Santos,0917 123 4567" });

@@ -4,7 +4,7 @@
 import { randomBytes } from "node:crypto";
 import { redirect } from "./member.ts";
 import { session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
-import type { Member } from "./django.ts";
+import { isAffiliate, type Member } from "./django.ts";
 import { htmlResponse } from "./html.ts";
 import { memberShop, planOf, SHOP_ROUTES } from "./member-shop.ts";
 import { parseOrder, parseOrders, parseProducts, parseRecipients } from "./shop-types.ts";
@@ -12,14 +12,11 @@ import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
 import { ORDERS_STYLES, SHOP_ORDERS_PATH, SHOP_SCRIPTS, SHOP_STYLES, orderContent, ordersContent, shopContent } from "../views/sante/shop.ts";
 
-/** Whether the member is a legacy affiliate: true only when the backend says so (capabilities.affiliate); a missing field is false. */
-export function isAffiliate(member: { capabilities?: object } | null | undefined): boolean {
-  return (member?.capabilities as Record<string, unknown> | undefined)?.affiliate === true;
-}
+export { isAffiliate };
 
 type Gate = { member: Member } | { response: Response };
 async function gate(d: Dash): Promise<Gate> {
-  const s = await session(d);
+  const s = await session(d, { affiliateOk: true });
   if ("response" in s) return s;
   if (!isAffiliate(s.member)) return { response: neutralNotFound() };
   return s;

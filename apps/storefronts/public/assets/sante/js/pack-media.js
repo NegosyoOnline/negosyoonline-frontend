@@ -3,8 +3,10 @@
    the next cards load by themselves as the end of the grid nears (the link is the fallback). It reads text from the page and puts it in with textContent and setAttribute only;
    the next cards come from this site's own address and are adopted as nodes, never written as HTML text. */
 (function () {
+  /* init() is run again by js/pic-detail.js after it swaps a product page's content (a variant choice), whose Media Library is a new element. */
+  function init() {
   var page = document.querySelector("[data-ml-page]");
-  if (!page) return;
+  if (!page || page.classList.contains("ml-js")) return;
   page.classList.add("ml-js");
   var form = page.querySelector("[data-ml-form]");
   var live = page.querySelector("[data-ml-live]");
@@ -232,4 +234,7 @@
       if (more(el)) e.preventDefault();
     }
   });
+  }
+  init();
+  window.NOMediaInit = init;
 })();

@@ -135,3 +135,17 @@ test("a saved variant sends its name to the variant PATCH, a new one does not, a
   await p.pim.api.save("variant", undefined, { name: "Ignored", slug: "s", sku: "X-1", family_id: { id: "3", label: "F" } });
   assert.equal("name" in plain(sent[2].body), false);
 });
+
+test("VM round 5: a video row carries the Media Library caption and new flag both ways; blank ones are not sent", async () => {
+  const sent = [];
+  const fam = { ...BE_FAMILY, content: { ...BE_FAMILY.content, videos: [{ key: "video/x1", title: "V", description: "", poster_key: "", transcript: "", caption: "Watch", new: true, enabled: true }, { key: "video/x2", title: "W", enabled: true }] } };
+  const p = pimOpen({ fake: false, answers: (c) => { if (c.method !== "GET") sent.push(c); return [200, fam]; } });
+  const rec = (await p.pim.api.get("family", "3")).data;
+  assert.equal(rec.videos[0].caption, "Watch"); assert.equal(rec.videos[0].new, true);
+  assert.equal(rec.videos[1].caption, ""); assert.equal(rec.videos[1].new, false);
+  await p.pim.api.save("family", "3", { name: "F", category_id: { id: "1", label: "Cat" }, videos: rec.videos });
+  await settle();
+  const v = plain(sent[0].body).content.videos;
+  assert.equal(v[0].caption, "Watch"); assert.equal(v[0].new, true);
+  assert.equal("caption" in v[1], false); assert.equal("new" in v[1], false);
+});

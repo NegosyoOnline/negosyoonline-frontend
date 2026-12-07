@@ -69,9 +69,9 @@ test("the order URL rule is the ruled one: https, partner.mysante.com only, no r
   const { pim } = pimOpen();
   const api = pim.api;
   assert.equal(api.ORDER_HOST, "partner.mysante.com");
-  assert.match(api.ORDER_HINT, /\/p\/storefront-<code in lower case>\?country=PH/);
-  assert.match(api.ORDER_HINT, /referral code is added automatically/);
-  assert.match(api.ORDER_HINT, /partner\.mysante\.com\/\?country=PH/);
+  assert.equal(api.ORDER_HINT, "Leave blank: the link is built from the SKU automatically");
+  assert.equal(api.checkOrderUrl("https://partner.mysante.com/p/storefront-a?country=PH&cart=premium"), "");
+  for (const bad of ["cart=basic", "cart=Premium", "cart", "cart=premium&cart=basic", "cart=premium2"]) assert.match(api.checkOrderUrl("https://partner.mysante.com/p/storefront-a?country=PH&" + bad), /cart parameter/, bad);
   const good = ["", "https://partner.mysante.com/p/storefront-abc123?country=PH", "https://PARTNER.mysante.com/?country=PH", "https://partner.mysante.com/p/storefront-abc?country=PH&utm=1"];
   for (const u of good) { assert.equal(api.checkOrderUrl(u), "", u); assert.equal((await api.save("variant", "var_1", { order_url: u })).ok, true, u); }
   const bad = [["http://partner.mysante.com/x", /secure/], ["https://shop.example/x", /must be on partner\.mysante\.com/], ["https://partner.mysante.com.evil.test/x", /must be on/],

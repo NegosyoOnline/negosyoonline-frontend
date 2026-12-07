@@ -270,13 +270,13 @@
     me: function () { return send("GET", "me/"); }
   };
 
-  /* The official order URL (ruling PIC-ORDER-DOMAIN, Coach Ed, 2026-12-04): https, the one host below, and no ref= or cart=
-     parameter (no referral links yet). The backend validates too and its refusal is shown as it comes; this is the light check
+  /* The official order URL (ruling PIC-ORDER-DOMAIN, Coach Ed, 2026-12-04): https, the one host below, and no ref= and no cart= other than cart=premium
+     parameter (ruling ORDER-LINK-FROM-SKU, 2026-12-07). The backend validates too and its refusal is shown as it comes; this is the light check
      on the page. The host is named here and nowhere else (the fake adapter reads ORDER_HOST from this file). "" is allowed. */
   var ORDER_HOST = "partner.mysante.com";
   /* Ruling SANTE-REF-PER-MEMBER (Coach Ed, 2026-12-04): each member has their own Santé referral code and the order button adds ref=<their code>,
      so this is the product's BASE address, with no ref at all. */
-  var ORDER_HINT = "Use https://" + ORDER_HOST + "/p/storefront-<code in lower case>?country=PH (country=PH is allowed). If a product has no code, the global link https://" + ORDER_HOST + "/?country=PH is used. Leave out ref= and cart=: each member's own referral code is added automatically.";
+  var ORDER_HINT = "Leave blank: the link is built from the SKU automatically";
   var REF_REFUSED = "Leave out ref=. Each member's own referral code is added automatically.";
   function checkOrderUrl(v) {
     var s = String(v || "").trim(), m;
@@ -286,7 +286,7 @@
     if (m[1].toLowerCase() !== ORDER_HOST) return "The order link must be on " + ORDER_HOST + ".";
     var query = (m[2].split("#")[0].split("?")[1] || "").split("&").map(function (p) { var k = p.split("=")[0], d; try { d = decodeURIComponent(k); } catch (e) { d = k; } return d.trim().toLowerCase(); });
     if (query.indexOf("ref") >= 0) return REF_REFUSED;
-    if (query.indexOf("cart") >= 0) return "The product link may not carry a cart parameter.";
+    if (query.indexOf("cart") >= 0 && (m[2].split("#")[0].split("?")[1] || "").split("&").some(function (p) { return /^cart(=|$)/i.test(p) && p !== "cart=premium"; })) return "The product link may not carry a cart parameter other than cart=premium.";
     return "";
   }
   /* The ruled order address of a catalog code ("" = the global link); the fake adapter uses this, so the host is named only here. */

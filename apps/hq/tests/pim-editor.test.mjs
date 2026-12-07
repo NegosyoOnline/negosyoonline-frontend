@@ -113,7 +113,7 @@ test("Save sends the own fields and the whole overrides map, and the answer is s
 test("the order URL: the page refuses another host, http and ref or cart before saving; the ruled host saves; a server refusal shows on the field", async () => {
   const p = pimOpen();
   const { ed, saved } = await variantEditor(p);
-  assert.match(klass(ed.slots.order_url.row.el, "hint")[0].textContent, /partner\.mysante\.com\/p\/storefront-/);
+  assert.match(klass(ed.slots.order_url.row.el, "hint")[0].textContent, /^Leave blank: the link is built from the SKU automatically$/);
   assert.match(ed.slots.order_url.f.label, /^Official product URL \(each member's own referral code is added automatically\)$/);
   for (const [u, re] of [["http://partner.mysante.com/x", /secure/], ["https://shop.example/x", /must be on partner/], ["https://partner.mysante.com/p/storefront-a?ref=1", /Leave out ref=/], ["https://partner.mysante.com/p/storefront-a?REF=", /Leave out ref=/]]) {
     ed.slots.order_url.control.set(u);

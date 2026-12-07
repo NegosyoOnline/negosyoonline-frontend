@@ -49,8 +49,13 @@ export type CheckoutAccount = {
 
 export type CheckoutStep = "contact" | "code" | "payment";
 
+/** A signed-in affiliate's own contacts (AFF-UPGRADE-SAME-ACCOUNT): shown locked, never typed; Django reads the session, not these. */
+export type LockedContact = { first_name: string; last_name: string; mobile: string; email: string };
+
 export type CheckoutModel = {
   step: CheckoutStep;
+  /** Set for a signed-in affiliate: the contact boxes show their own details, read-only. null for everyone else. */
+  locked: LockedContact | null;
   submit_key: string;
   error_code: string;
   error_message: string;
@@ -74,7 +79,7 @@ export type CheckoutModel = {
 
 export function checkoutModel(over: Partial<CheckoutModel> & { accounts: CheckoutAccount[] }): CheckoutModel {
   return {
-    step: "contact", submit_key: "", error_code: "", error_message: "", field_errors: {}, posted: {},
+    step: "contact", locked: null, submit_key: "", error_code: "", error_message: "", field_errors: {}, posted: {},
     first_name: "", last_name: "", email: "", mobile: "",
     enrollment_held: false, methods: { direct: true, xendit: false },
     package: null, sale_cards: [], sale_ended: "",
@@ -261,13 +266,40 @@ export function transferProof(c: PackCtx, m: CheckoutModel, hidePanel: boolean):
 `;
 }
 
+/** The four contact boxes of a signed-in affiliate: the same layout, read-only, with no +63 prefix (an overseas number is shown whole). The script leaves locked
+    contacts alone (public/assets/sante/js/pack-checkout.js, form[data-locked]): no format, no availability check. */
+function lockedFields(l: LockedContact): Markup {
+  return html`
+            <div class="pp-co-field">
+              <label class="pp-co-label" for="first_name">First Name</label>
+              <input class="pp-co-input" type="text" id="first_name" name="first_name" value="${l.first_name}" readonly aria-readonly="true" required>
+            </div>
+            <div class="pp-co-field">
+              <label class="pp-co-label" for="last_name">Last Name</label>
+              <input class="pp-co-input" type="text" id="last_name" name="last_name" value="${l.last_name}" readonly aria-readonly="true" required>
+            </div>
+            <div class="pp-co-field">
+              <label class="pp-co-label" for="mobile">Mobile Number</label>
+              <div class="pp-co-phone">
+                <input class="pp-co-phone-input" type="tel" id="mobile" name="mobile" value="${l.mobile}" readonly aria-readonly="true" required>
+              </div>
+              <p class="pp-co-hint">For delivery updates.</p>
+            </div>
+            <div class="pp-co-field">
+              <label class="pp-co-label" for="email">Email Address</label>
+              <input class="pp-co-input" type="email" id="email" name="email" value="${l.email}" readonly aria-readonly="true" required>
+              <p class="pp-co-hint">For order confirmation and membership link.</p>
+            </div>
+`;
+}
+
 function contactStep(c: PackCtx, m: CheckoutModel): Markup {
   const fe = m.field_errors;
   const mobileValue = tenDigits(m.posted.mobile || m.mobile);
   const termsPath = c.policy_links.find((l) => l.path === `/${TERMS_SLUG}/`)?.path ?? "";
   const privacyPath = c.policy_links.find((l) => l.path === PRIVACY_PATH)?.path ?? "";
   return html`
-        <form method="post" action="${CHECKOUT_PATH}" enctype="multipart/form-data" id="contact-form" class="space-y-5" data-check-path="${CHECK_PATH}" data-email-error="${EMAIL_ERROR}" novalidate>
+        <form method="post" action="${CHECKOUT_PATH}" enctype="multipart/form-data" id="contact-form" class="space-y-5"${m.locked ? html` data-locked="1"` : html``} data-check-path="${CHECK_PATH}" data-email-error="${EMAIL_ERROR}" novalidate>
         <input type="hidden" name="action" value="contact">
         <input type="hidden" name="submit_key" value="${m.submit_key}">
         ${saleHidden(m)}
@@ -275,7 +307,7 @@ function contactStep(c: PackCtx, m: CheckoutModel): Markup {
         <div class="pp-co-card"><fieldset class="pp-co-block min-w-0">
           <legend class="pp-co-legend">Customer Information</legend>
           <div class="grid gap-4 tab:grid-cols-2">
-            <div class="pp-co-field">
+${m.locked ? lockedFields(m.locked) : html`            <div class="pp-co-field">
               <label class="pp-co-label" for="first_name">First Name *</label>
               <input class="pp-co-input${invalid(!!fe.full_name)}" type="text" id="first_name" name="first_name" autocomplete="given-name" placeholder="Juan" value="${m.posted.first_name || m.first_name}" required>
               ${fe.full_name ? html`<p class="pp-co-error">${fe.full_name}</p>` : ""}
@@ -300,6 +332,7 @@ function contactStep(c: PackCtx, m: CheckoutModel): Markup {
               <p class="pp-co-hint">For order confirmation and membership link.</p>
               ${fe.email ? html`<p class="pp-co-error">${fe.email}</p>` : ""}
             </div>
+`}
           </div>
         </fieldset></div>
 

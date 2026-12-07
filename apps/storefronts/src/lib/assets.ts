@@ -62,7 +62,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-select.js": "31a2768f",
   "js/pack-pay.js": "90cd387b", // the pay page opens the Xendit invoice (ClickUp z8uq9mgkp1)
   "js/pack-return.js": "b1cddd1e", // the return page polls the payment (ClickUp z8uq9mgkp1)
-  "js/pack-checkout.js": "498d44e9", // this storefront's own file: the checkout's inline scripts, moved out (the policy allows none)
+  "js/pack-checkout.js": "c384c267", // this storefront's own file: the checkout's inline scripts, moved out (the policy allows none)
   "css/pack-verify.css": "010f10a2",
   "js/pack-address.js": "28c01e06",
   "js/pack-details-gate.js": "e52d9e8d",

@@ -12,8 +12,8 @@
    would block a post answered with a redirect off this host.
    Every refusal renders the same page with TWCinc's own words, never a status page. A 429 keeps its status. */
 import { randomBytes } from "node:crypto";
-import { CHECKOUT, CHECKOUT_MAX_AGE, clearCookie, setCookie } from "./cookies.ts";
-import { packMethods, salePackage, salePackages, SALE_CODES, type Pack, type PackPackage, type Site } from "./django.ts";
+import { CHECKOUT, CHECKOUT_MAX_AGE, MEMBER, clearCookie, readMemberCookie, setCookie } from "./cookies.ts";
+import { isAffiliate, memberMe, packMethods, salePackage, salePackages, SALE_CODES, type Pack, type PackPackage, type Site } from "./django.ts";
 import { htmlResponse, type Markup } from "./html.ts";
 import { redirect } from "./member.ts";
 import { placeFields } from "./meta.ts";
@@ -41,6 +41,29 @@ const TRANSFER_NAMES = new Set<string>([...TRANSFER_FIELDS, "proof"]);
 export const PROOF_TOO_LARGE = `The file is too large. The limit is ${PROOF_MAX_BYTES / (1024 * 1024)} MB.`;
 const TRY_AGAIN = "Please try again shortly.";
 
+/** A signed-in affiliate opening the checkout (AFF-UPGRADE-SAME-ACCOUNT, Coach Ed, 2026-12-07): the purchase is tied to THEIR account, so the member session
+    travels with the contact and place calls and Django upgrades that same account when the payment is confirmed. The contacts are theirs, shown locked. */
+export type Affiliate = { member_token: string; full_name: string; mobile: string; email: string };
+
+/** The affiliate of this request's member session, or null: no cookie, a dead session, a member or a distributor (they keep the anonymous checkout), or any failure. */
+export async function affiliateOf(request: Request, host: string, calls: Calls): Promise<Affiliate | null> {
+  const token = readMemberCookie(request, MEMBER);
+  if (!token) return null;
+  try {
+    const me = await memberMe({ host, token }, { ...calls, log: calls.log ?? (() => {}) });
+    if (me.state !== "ok" || !isAffiliate(me.member)) return null;
+    return { member_token: token, full_name: me.member.full_name, mobile: me.member.mobile, email: me.member.email };
+  } catch {
+    return null;
+  }
+}
+
+/** The name boxes of a locked contact: the first word, then the rest. */
+function nameBoxes(full: string): { first_name: string; last_name: string } {
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  return { first_name: parts[0] ?? "", last_name: parts.slice(1).join(" ") };
+}
+
 export type Flow = {
   site: Site;
   pack: Pack;
@@ -56,6 +79,8 @@ export type Flow = {
   /** The Upgrade Sale package this checkout is for, or null for the regular Membership Pack. Set by checkoutGet (from "?package=") and
       checkoutPost (from the posted "package"), and only ever a package the API lists while the sale is open. */
   chosen?: PackPackage | null;
+  /** Set (by the route, from the member session) for a signed-in affiliate: the checkout is bound to their account. */
+  affiliate?: Affiliate | null;
   /** The words shown when the buyer asked for a sale package that is no longer on sale. */
   sale_ended?: string;
 };
@@ -107,6 +132,7 @@ function model(flow: Flow, step: CheckoutStep, over: Partial<CheckoutModel> = {}
     enrollment_held: posted.enrollment_authorized === "1",
     package: flow.chosen ?? null, sale_cards: flow.chosen ? salePackages(flow.pack) : [],
     sale_ended: flow.sale_ended ?? "",
+    locked: flow.affiliate ? { ...nameBoxes(flow.affiliate.full_name), mobile: flow.affiliate.mobile, email: flow.affiliate.email } : null,
     ...over,
   });
 }
@@ -191,6 +217,7 @@ function placeForm(flow: Flow, token: string, text: Record<string, string>, proo
   form.append("visitor_ip", flow.visitor_ip);
   form.append("token", token);
   form.append("submit_key", key);
+  if (flow.affiliate) form.append("member_token", flow.affiliate.member_token); // the session that binds this order to the affiliate's own account
   /* An Upgrade Sale order carries its package; the regular pack sends none, as before the sale. */
   if (flow.chosen) form.append("package", flow.chosen.code);
   form.append("visitor_ref", (text.visitor_ref ?? "").slice(0, 32)); // the visit this buyer came from (src/app/funnel/membership-pack/visit/route.ts); Django links it to the order
@@ -256,11 +283,14 @@ async function contactPost(flow: Flow, text: Record<string, string>, proof: File
   if (!text.agree) {
     return show({ error_code: "agreement_required", error_message: AGREE_ERROR, field_errors: { agree: AGREE_ERROR } });
   }
+  /* A signed-in affiliate sends their own contacts and their session, never what the form posted (it is locked, and Django reads the session). */
+  const own = flow.affiliate;
   const contact = await checkoutContact({
     ...base, token: flow.token,
-    full_name: fullName(text.first_name ?? "", text.last_name ?? ""),
-    mobile: localMobile(text.mobile ?? ""), email: (text.email ?? "").trim(),
+    full_name: own ? own.full_name : fullName(text.first_name ?? "", text.last_name ?? ""),
+    mobile: own ? own.mobile : localMobile(text.mobile ?? ""), email: own ? own.email : (text.email ?? "").trim(),
     enrollment_authorized: text.enrollment_authorized ?? "",
+    ...(own ? { member_token: own.member_token } : {}),
   }, flow.calls);
   if (contact.state === "unavailable") return unavailable(flow);
   if (contact.state === "failed") return show({ error_code: "unavailable", error_message: TRY_AGAIN }, 503);

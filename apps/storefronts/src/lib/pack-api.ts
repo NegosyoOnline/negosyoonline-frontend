@@ -110,6 +110,8 @@ export type ContactArgs = Base & {
   mobile: string;
   email: string;
   enrollment_authorized: string;
+  /** AFF-UPGRADE-SAME-ACCOUNT: the signed-in affiliate's member session. Django then uses THEIR name, mobile and email, whatever else is sent. */
+  member_token?: string;
 };
 
 /** `token` is the raw checkout token on the first call, "" afterwards; `expires_at` slides the cookie. */

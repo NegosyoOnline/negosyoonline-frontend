@@ -2,7 +2,7 @@
    not a served Santé site, or whose pack is switched off, gets the neutral 404. Never cached, never indexed. A post
    from another site, or from nowhere, is refused before anything is read. */
 import { CHECKOUT, readMemberCookie } from "../../../../lib/cookies.ts";
-import { checkoutGet, checkoutPost, readPost, type Flow } from "../../../../lib/checkout-flow.ts";
+import { affiliateOf, checkoutGet, checkoutPost, readPost, type Flow } from "../../../../lib/checkout-flow.ts";
 import { salePackage } from "../../../../lib/django.ts";
 import { storefrontEnv } from "../../../../lib/env.ts";
 import { forbidden, postIsSameOrigin } from "../../../../lib/member.ts";
@@ -20,9 +20,11 @@ async function flowFor(request: Request): Promise<Flow | null> {
   const { site, pack } = served;
   const env = storefrontEnv();
   const host = requestHost(request);
+  const calls = { env };
   return {
-    site, pack, host, request, visitor_ip: visitorIp(request.headers), calls: { env },
+    site, pack, host, request, visitor_ip: visitorIp(request.headers), calls,
     token: readMemberCookie(request, CHECKOUT),
+    affiliate: await affiliateOf(request, host, calls), // a signed-in affiliate buys on their own account (AFF-UPGRADE-SAME-ACCOUNT)
   };
 }
 

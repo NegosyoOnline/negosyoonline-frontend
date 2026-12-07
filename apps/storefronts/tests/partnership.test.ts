@@ -470,9 +470,9 @@ test("the hero: a distributor with no rank is at Distributor (Member checked, Di
 /* Legacy Distributor menu item (ClickUp z8uq9mq99c; Coach Ed, 2026-12-06): after Media Library, only when /me says capabilities.legacy_distributor (the Santé Barley store's owner) */
 const LEGACY_OWNER = (legacy: unknown) => ({ ...base({ capabilities: { store_owner: true, legacy_distributor: legacy } }), "member/partnership": [ok({ referral_username: "juan", prospects: [], team: [] })], "member/owner/ping": [ok({ ok: true })] });
 
-test("Legacy Distributor: the menu item sits right after Media Library, with its section, script and sheet, only when capabilities.legacy_distributor is true", async () => {
+test("Legacy Subscribers: the menu item sits right after Media Library, with its section, script and sheet, only when capabilities.legacy_distributor is true", async () => {
   const h = await text(await partnershipPage(dashOf(fake(LEGACY_OWNER(true)))));
-  assert.match(h, /data-phq-tab="media"[^]*?Media Library[^]*?<\/button><button[^>]*data-phq-tab="legacy"[^>]*>[^]*?Legacy Distributor<\/span><\/button><button[^>]*data-phq-tab="settings"/);
+  assert.match(h, /data-phq-tab="media"[^]*?Media Library[^]*?<\/button><button[^>]*data-phq-tab="legacy"[^>]*>[^]*?Legacy Subscribers<\/span><\/button><button[^>]*data-phq-tab="settings"/);
   assert.match(h, /id="phq-sec-legacy"[^]*?id="phq-legacy-panel"/);
   assert.match(h, /data-dist-sample="\/assets\/sante\/data\/distributors-sample\.csv\?v=[0-9a-f]{8}"/);
   assert.match(h, /<script src="\/assets\/sante\/js\/store-distributors\.js/);
@@ -481,10 +481,10 @@ test("Legacy Distributor: the menu item sits right after Media Library, with its
   assert.doesNotMatch(h, /\?tab=legacy/);
 });
 
-test("Legacy Distributor: a missing or false capability (and any non-owner) gets no item, no section, no script and no sheet", async () => {
+test("Legacy Subscribers: a missing or false capability (and any non-owner) gets no item, no section, no script and no sheet", async () => {
   for (const cap of [false, undefined]) {
     const h = await text(await partnershipPage(dashOf(fake(LEGACY_OWNER(cap)))));
-    assert.doesNotMatch(h, /Legacy Distributor|data-phq-tab="legacy"|phq-sec-legacy|store-distributors\.js|pack-store-distributors\.css|data-dist-sample/);
+    assert.doesNotMatch(h, /Legacy Subscribers|Legacy Distributor|data-phq-tab="legacy"|phq-sec-legacy|store-distributors\.js|pack-store-distributors\.css|data-dist-sample/);
   }
   for (const extra of [{}, { capabilities: { legacy_distributor: true } }]) { // a plain member, and a (never real) legacy flag without the store owner link: no owner list, so no item
     const h = await text(await partnershipPage(dashOf(fake({ ...base(extra), "member/partnership": [ok({ referral_username: "juan", prospects: [], team: [] })] }))));
@@ -496,15 +496,15 @@ test("Legacy Distributor: a missing or false capability (and any non-owner) gets
   assert.equal(canLegacyDistributor(null), false);
 });
 
-test("Legacy Distributor: the menu function adds the item only with frame.legacy, right after Media Library; the page frame for the store pages links to #legacy", () => {
+test("Legacy Subscribers: the menu function adds the item only with frame.legacy, right after Media Library; the page frame for the store pages links to #legacy", () => {
   const frame = { ...EMPTY_FRAME, legacy: true };
   const on = partnershipMenu(frame, "prospects", false).value;
-  assert.ok(on.indexOf("Media Library") < on.indexOf("Legacy Distributor") && on.indexOf("Legacy Distributor") < on.indexOf("Settings"));
+  assert.ok(on.indexOf("Media Library") < on.indexOf("Legacy Subscribers") && on.indexOf("Legacy Subscribers") < on.indexOf("Settings"));
   assert.match(partnershipMenu(frame, "sms", true).value, /<a class="sec-tab" href="\/dashboard\/partnership\/#legacy">/);
-  assert.doesNotMatch(partnershipMenu(EMPTY_FRAME, "prospects", false).value, /Legacy Distributor/);
+  assert.doesNotMatch(partnershipMenu(EMPTY_FRAME, "prospects", false).value, /Legacy Subscribers/);
 });
 
-test("Legacy Distributor: the old My Team ?tab=legacy address goes to #legacy when allowed and to the plain page otherwise", async () => {
+test("Legacy Subscribers: the old My Team ?tab=legacy address goes to #legacy when allowed and to the plain page otherwise", async () => {
   const at = (f: ReturnType<typeof fake>): Dash => ({ ...dashOf(f), call: { ...dashOf(f).call, request: new Request("http://www.santetest.com/dashboard/partnership/?tab=legacy") } });
   const allowed = await partnershipPage(at(fake(base({ capabilities: { store_owner: true, legacy_distributor: true } }))));
   assert.equal(allowed.status, 308);
@@ -514,7 +514,7 @@ test("Legacy Distributor: the old My Team ?tab=legacy address goes to #legacy wh
   assert.equal(other.headers.get("location"), "/dashboard/partnership/");
 });
 
-test("Legacy Distributor: pack-partnership.js ignores #legacy without the section, and mounts store-distributors.js only when the item opens", () => {
+test("Legacy Subscribers: pack-partnership.js ignores #legacy without the section, and mounts store-distributors.js only when the item opens", () => {
   const src = readFileSync(path.join(process.cwd(), "public", "assets", "sante", "js", "pack-partnership.js"), "utf8");
   assert.match(src, /"media", "legacy", "settings"/);
   assert.match(src, /!root\.querySelector\('\[data-phq-sec="' \+ name \+ '"\]'\)\) name = "prospects"/);

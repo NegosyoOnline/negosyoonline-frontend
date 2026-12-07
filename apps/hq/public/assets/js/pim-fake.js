@@ -307,7 +307,7 @@
       if (!m) fields.order_url = "The order link must be a secure (https) address.";
       else if (m[1].toLowerCase() !== host) fields.order_url = "That host is not allowed for order links. Use " + host + ".";
       else if (/[?&]ref(=|&|$)/i.test(m[2])) fields.order_url = "Leave out ref=. Each member's own referral code is added automatically.";
-      else if (/[?&]cart(=|&|$)/i.test(m[2])) fields.order_url = "The product link may not carry a cart parameter.";
+      else if (/[?&]cart(=|&|$)/i.test(m[2].replace(/([?&])cart=premium(?=&|#|$)/g, "$1"))) fields.order_url = "The product link may not carry a cart parameter other than cart=premium.";
     }
     return Object.keys(fields).length ? fields : null;
   }

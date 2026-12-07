@@ -1,4 +1,4 @@
 username,mobile,first_name,last_name,type,rank,sponsor_username,diamond_username
-juan.delacruz,09171234567,Juan,Dela Cruz,Distributor,Director,maria.santos,ana.reyes
-maria.santos,09181234567,Maria,Santos,Distributor,Gold ED,ana.reyes,ana.reyes
-pedro.lim,09191234567,Pedro,Lim,Member,,juan.delacruz,ana.reyes
+juan.delacruz,09171234567,Juan,Dela Cruz,,Director,maria.santos,ana.reyes
+maria.santos,09181234567,Maria,Santos,,Gold ED,ana.reyes,ana.reyes
+pedro.lim,09191234567,Pedro,Lim,,Affiliate,juan.delacruz,ana.reyes

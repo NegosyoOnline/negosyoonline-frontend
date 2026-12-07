@@ -46,6 +46,11 @@ export function postIsSameOrigin(request: Request): boolean {
 export function contactOf(raw: string): string {
   const value = raw.trim();
   if (value.includes("@")) return value;
+  /* An overseas number typed with its country code (+CC...) is sent as E.164 as it is (LEGACY-AFFILIATES: sign-in and the claim accept it); +63 and local numbers are the Philippine ones below. */
+  if (value.startsWith("+") && !/^\+\s*63/.test(value)) {
+    const overseas = value.replace(/\D/g, "");
+    return overseas ? `+${overseas}` : "";
+  }
   let digits = value.replace(/\D/g, "");
   if (digits.startsWith("639")) digits = digits.slice(2);
   else if (digits.startsWith("0")) digits = digits.slice(1);

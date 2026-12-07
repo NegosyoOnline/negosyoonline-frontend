@@ -390,7 +390,7 @@
     D.call("GET", base() + "status/", null, true).then(function (res) { if (mine === run && S && res.ok) { S.status = res.data || S.status; paintHead(); } });
   }
 
-  var TABS = [["list", "Contacts"], ["legacy", "Legacy Distributor"], ["upload", "Upload CSV"]];
+  var TABS = [["list", "Contacts"], ["legacy", "Legacy Subscribers"], ["upload", "Upload CSV"]];
   /* The Legacy Distributor tab (another team's NODistributors module): shown only while the module exists AND available(ctx) resolves true.
      Everything is guarded, so the page works with no module loaded. */
   function legacyCtx() { return { site: S.site, D: window.NODash }; }

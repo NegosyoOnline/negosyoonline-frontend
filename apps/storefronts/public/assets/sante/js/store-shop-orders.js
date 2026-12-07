@@ -95,7 +95,7 @@
   function find(id) { return S.rows.filter(function (r) { return r.id === id; })[0] || null; }
   function chipOf(o) {
     var s = o.status;
-    return s === "placed" ? h("span", "chip chip-warn", viaXendit(o) ? "Awaiting payment" : "Under review") : s === "returned" ? h("span", "chip chip-danger", "Returned to sender") : s === "confirmed" ? h("span", "chip chip-info", "To ship") : s === "shipped" ? h("span", "chip chip-info", "Shipped")
+    return s === "placed" ? h("span", "chip chip-warn", viaXendit(o) ? "Awaiting payment" : "Under review") : s === "returned" ? h("span", "chip chip-danger", "Returned to sender") : s === "confirmed" ? h("span", "chip chip-info", "Ready to ship") : s === "shipped" ? h("span", "chip chip-info", "Shipped")
       : s === "delivered" ? h("span", "chip chip-ok", "Delivered") : s === "cancelled" ? h("span", "chip chip-danger", "Cancelled") : null;
   }
   function shipLine(o) { return (o.buyer_kind === "member" && !viaXendit(o) ? "Member" : o.buyer_kind === "member" ? "Affiliate" : "Guest") + " · " + (SHIP_MODE[o.ship_mode] || "Delivery address"); }

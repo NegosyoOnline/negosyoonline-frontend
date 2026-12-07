@@ -352,7 +352,7 @@ test("owner Product orders: ship takes the courier code, Edit shipment and Retur
   assert.equal(ownerPlan("GET", ["shop", "settings"], {}, {})?.path, "shop/settings");
   /* the screen: the courier list and the buttons are in the script */
   const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "store-shop-orders.js"), "utf8");
-  for (const word of ["Add shipment", "Edit shipment", "Mark delivered", "Return to sender", "courier_other_name", "tracking_no", "shipment/correct", "To ship"]) assert.ok(src.includes(word), word);
+  for (const word of ["Add shipment", "Edit shipment", "Mark delivered", "Return to sender", "courier_other_name", "tracking_no", "shipment/correct", "Ready to ship"]) assert.ok(src.includes(word), word);
   assert.match(src, /D\.combo\(sel, "Courier"/); // the house dropdown, never the native select
   assert.match(src, /\["lbc", "LBC"\].*\["other", "Other"\]/);
 });

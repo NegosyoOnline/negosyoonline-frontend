@@ -85,7 +85,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-boot.js": "d45f8cc7", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
   "js/store-payment-problems.js": "1e95552b", // this storefront's own file: the owner's Payment problems notice and panel on the Orders page (ClickUp z8uq9mqbda)
   "js/store-pack-orders.js": "9ecee9cc", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
-  "js/store-shop-orders.js": "0d310d59", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
+  "js/store-shop-orders.js": "a746244d", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
   "css/pack-store-contacts.css": "28e2b65d", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
   "js/store-contacts.js": "f82467aa", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-contacts-boot.js": "3ad72177", // this storefront's own file: starts Store Contacts (ClickUp z8uq9mpu7e)

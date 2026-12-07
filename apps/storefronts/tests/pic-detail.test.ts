@@ -10,7 +10,7 @@ import { picDetailPage, picFilePage, picModulePage, picResearchPage, picTopicPag
 import { SITE } from "./site.ts";
 import { resolve, variantPlan } from "../src/lib/pic-variants.ts";
 import { productDetail } from "../src/lib/pic-detail-api.ts";
-import { embedUrl, orderVideos, REF_SETTINGS_PATH, videoBlock } from "../src/views/sante/pic-detail.ts";
+import { embedUrl, orderUrl, orderVideos, REF_SETTINGS_PATH, videoBlock } from "../src/views/sante/pic-detail.ts";
 import nextConfig from "../next.config.ts";
 import { createRequire } from "node:module";
 
@@ -180,7 +180,7 @@ test("the official order button: an enabled answer with an unsafe address (not h
 });
 
 test("the order address is accepted only on https partner.mysante.com without userinfo, port or cart=, and with at most one valid ref=; anything else is the disabled state", async () => {
-  for (const bad of ["http://partner.mysante.com/x", "https://partner.mysante.com.evil.test/x", "https://evil.test/?u=partner.mysante.com", "https://user@partner.mysante.com/x", "https://partner.mysante.com:8443/x", "https://partner.mysante.com/x?ref=abc&ref=def", "https://partner.mysante.com/x?ref=", "https://partner.mysante.com/x?ref", "https://partner.mysante.com/x?ref=a%20b", "https://partner.mysante.com/x?ref=a.b", "https://partner.mysante.com/x?ref=" + "a".repeat(65), "https://partner.mysante.com/x?REF=abc", "https://partner.mysante.com/x?Ref=abc", "https://partner.mysante.com/x?cart=1", "https://partner.mysante.com/x?ref=abc&CART=1", "https://www.mysante.com/x"]) {
+  for (const bad of ["http://partner.mysante.com/x", "https://partner.mysante.com.evil.test/x", "https://evil.test/?u=partner.mysante.com", "https://user@partner.mysante.com/x", "https://partner.mysante.com:8443/x", "https://partner.mysante.com/x?ref=abc&ref=def", "https://partner.mysante.com/x?ref=", "https://partner.mysante.com/x?ref", "https://partner.mysante.com/x?ref=a%20b", "https://partner.mysante.com/x?ref=a.b", "https://partner.mysante.com/x?ref=" + "a".repeat(65), "https://partner.mysante.com/x?REF=abc", "https://partner.mysante.com/x?Ref=abc", "https://partner.mysante.com/x?cart=1", "https://partner.mysante.com/x?cart=basic", "https://partner.mysante.com/x?cart=Premium", "https://partner.mysante.com/x?cart=premium2", "https://partner.mysante.com/x?cart", "https://partner.mysante.com/x?cart=premium&cart=basic", "https://partner.mysante.com/x?ref=abc&CART=1", "https://www.mysante.com/x"]) {
     const body = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url: bad, enabled: true, note: "" } }))] })), "sample-canister")).text());
     assert.match(body, /<button type="button" class="pic-order" disabled/, bad);
     assert.doesNotMatch(body, /class="pic-order" href/, bad);
@@ -197,6 +197,14 @@ test("the official order button: the member's own ref (as the backend adds it) a
   const withRef = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url: "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=ABC123", enabled: true, note: "" } }))] })), "sample-canister")).text());
   assert.match(withRef, /href="[^"]*ref=ABC123[^"]*"/);
   assert.match(withRef, /href="[^"]*country=PH[^"]*"/);
+});
+
+test("the order address built from the SKU keeps the button enabled: ref, country and cart=premium, in that order", async () => {
+  const url = "https://partner.mysante.com/p/storefront-sphv01023?ref=MjE5Njc0&country=PH&cart=premium";
+  assert.equal(orderUrl(url), url);
+  assert.equal(orderUrl("https://partner.mysante.com/p/storefront-sphv01023?country=PH&cart=premium"), "https://partner.mysante.com/p/storefront-sphv01023?country=PH&cart=premium");
+  const body = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url, enabled: true, note: "", ref_applied: true } }))] })), "sample-canister")).text());
+  assert.match(body, /<a class="pic-order" href="https:\/\/partner\.mysante\.com\/p\/storefront-sphv01023\?ref=MjE5Njc0&amp;country=PH&amp;cart=premium"/);
 });
 
 test("the sample badge shows only for a development sample", async () => {

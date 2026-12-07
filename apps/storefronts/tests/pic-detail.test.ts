@@ -403,13 +403,13 @@ test("the health topic page: sections as present, breadcrumbs through the produc
   assert.doesNotMatch(body, NO_RETAIL);
 });
 
-test("the health topic page: a distributor sees the talking guide with Copy Response and the claims to avoid", async () => {
+test("the health topic page: a distributor sees the talking guide with Copy Response, and the claims to avoid are never shown", async () => {
   const f = fake({ ...base(), [`${P}/topics/topic-a`]: [ok(TOPIC({ talking_guide: [{ q: "Sample question?", a: "Sample approved response." }], claims_to_avoid: ["Sample claim to avoid"] }))] });
   const body = mainOf(await (await picTopicPage(dashOf(f), "sample-canister", "topic-a")).text());
   assert.match(body, /Distributor&#x27;s talking guide/);
   assert.match(body, /data-pic-copy-src>Sample approved response\.<\/p>/);
   assert.match(body, /data-pic-copy>/);
-  assert.match(body, /Claims to avoid/);
+  assert.doesNotMatch(body, /Claims to avoid|Sample claim to avoid/);
 });
 
 test("the health topic page: a topic whose relation is not published (the API's 404) and a bad topic slug are the neutral 404", async () => {

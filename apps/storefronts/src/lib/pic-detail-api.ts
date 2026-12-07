@@ -6,6 +6,7 @@
    and the page hides it. Text is plain text (no HTML is ever read); long text is blocks {type: p|h|list}. No price, stock or cart is read. */
 import { packPost, type Calls, type PackResult } from "./pack-api.ts";
 import { SECRET_MIN_LENGTH } from "./django.ts";
+import { asset as mediaAsset, type MediaAsset } from "./media-api.ts";
 
 type Args = { host: string; token: string };
 
@@ -46,6 +47,9 @@ export type Detail = {
   gallery: { url: string; alt: string; kind: string }[];
   videos: (Video & { featured: boolean })[];
   highlights: string[];
+  advantages: string[];
+  /** The photo of the actual nutrition facts label (PIM "nutrition_facts_image", inherited by variants; the backend names its alt "<product> nutrition facts"); null when there is none. */
+  nutrition_facts_image: Img | null;
   quick_facts: { label: string; value: string; icon: string }[];
   order: Order;
   about: { blocks: TextBlock[]; image: Img | null } | null;
@@ -60,6 +64,8 @@ export type Detail = {
   related: Related[];
   store_articles: StoreArticle[];
   group: Group | null;
+  /** The product's Media Library (backend `media_library`): the member Media Library's asset shape, one per photo or video, with the editor's caption and new flag. */
+  media_library: MediaAsset[];
 };
 
 export type TopicDetail = {
@@ -199,8 +205,11 @@ function detail(b: unknown): Detail | null {
     category: { slug: str(cat.slug), name: str(cat.name) },
     breadcrumbs: list(b.breadcrumbs).map((c) => str(rec(c).label)).filter(Boolean),
     gallery: list(b.gallery).flatMap((g) => { const i = img(g); return i ? [{ ...i, kind: str(rec(g).kind) }] : []; }),
+    media_library: list(b.media_library).flatMap(mediaAsset),
     videos: list(b.videos).flatMap((x) => { const vd = video(x); return vd ? [{ ...vd, featured: rec(x).featured === true }] : []; }),
     highlights: strings(b.highlights).slice(0, 5),
+    advantages: strings(b.advantages).slice(0, 12),
+    nutrition_facts_image: img(b.nutrition_facts_image),
     quick_facts: list(b.quick_facts).flatMap((q) => (record(q) && str(q.label) && str(q.value) ? [{ label: str(q.label), value: str(q.value), icon: str(q.icon) }] : [])),
     order: order(b.order),
     about: about && (about.blocks.length || about.image) ? about : null,

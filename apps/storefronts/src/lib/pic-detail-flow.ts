@@ -9,7 +9,9 @@ import type { PackResult } from "./pack-api.ts";
 import { DISTRIBUTOR_MODULES, distributorModule, picFile, productDetail, productResearch, productTopic, type DistributorModule, type ResearchQuery } from "./pic-detail-api.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { PIC_SCRIPTS, PIC_STYLES, PIC_SLUG, detailContent, tabOf } from "../views/sante/pic-detail.ts";
+import { productMediaPage } from "./pic-media.ts";
+import { fragment } from "../views/sante/media.ts";
+import { PIC_SCRIPTS, PIC_STYLES, PIC_SLUG, detailContent, mediaWhere, tabOf } from "../views/sante/pic-detail.ts";
 import { fileNoticeContent, moduleContent, noAccessContent, researchContent, topicContent } from "../views/sante/pic-detail-pages.ts";
 
 const args = (d: Dash) => ({ host: d.call.host, token: d.call.member_token });
@@ -41,8 +43,13 @@ export async function picDetailPage(d: Dash, slug: string): Promise<Response> {
   if ("response" in g) return g.response;
   const r = await productDetail({ ...args(d), slug }, d.calls);
   if (r.state !== "ok") return ended(d, r);
-  const tab = tabOf(r.product, new URL(d.call.request.url).searchParams.get("tab"));
-  return document(d, g.name, r.product.group ? r.product.group.title : r.product.name, detailContent(r.product, tab));
+  const params = new URL(d.call.request.url).searchParams;
+  if (params.get("fragment") === "1") { // the Media Library's in-place "Load 12 more" (js/pack-media.js), the same answer as the Partnership tab's
+    const page = productMediaPage(r.product.media_library, params);
+    return htmlResponse(fragment(page.f, page.list.items, page.offset + page.list.items.length, page.list.count, page.list.next_offset, mediaWhere(r.product.slug).href));
+  }
+  const tab = tabOf(r.product, params.get("tab"));
+  return document(d, g.name, r.product.group ? r.product.group.title : r.product.name, detailContent(r.product, tab, params));
 }
 
 /** GET /dashboard/products/<slug>/wellness/<topic>/. */

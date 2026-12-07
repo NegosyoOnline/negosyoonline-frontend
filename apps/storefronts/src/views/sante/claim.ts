@@ -151,7 +151,7 @@ ${notice(m, !!(f.full_name || f.email))}
 <input type="hidden" name="proof" value="${m.proof}">
 ${ustepField(m)}
 ${field("full_name", "Full name", f.full_name, html`<div class="sc-phone${f.full_name ? " bad" : ""}"><input id="full_name" class="sc-phone-input" type="text" name="full_name" value="${m.full_name}" autocomplete="name" required${invalid("full_name", f.full_name)}></div>`)}
-${field("email", "Email", f.email, html`<div class="sc-phone${f.email ? " bad" : ""}"><input id="email" class="sc-phone-input" type="email" name="email" value="${m.email}" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${m.proof === "verified" ? html` readonly` : html``}${invalid("email", f.email)}></div>`)}
+${field("email", "Email", f.email, html`<div class="sc-phone${f.email ? " bad" : ""}"><input id="email" class="sc-phone-input" type="email" name="email" value="${m.email}" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${m.proof === "verified" ? html` disabled aria-disabled="true"` : html``}${invalid("email", f.email)}></div>`)}${m.proof === "verified" ? html`<input type="hidden" name="email" value="${m.email}">` : html``}
 <button class="btn" type="submit" data-pp-busy-label="Activating&hellip;">Activate my account</button>
 </form>`;
 }

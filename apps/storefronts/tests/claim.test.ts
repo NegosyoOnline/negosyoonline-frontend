@@ -282,7 +282,8 @@ test("an overseas verify (email_proof_required) goes to the email step; send -> 
     assert.match(verified, /name="proof" value="verified"/);
     const fin = await (await claimPost(post("/dashboard/claim/", { action: "username", ticket: "tkt_9", email: "joy@x.test", full_name: "Joy Lim", final_username: "joy_twc", proof: "verified" }, cookie))).text();
     assert.match(fin, /<h1>Almost done<\/h1>/);
-    assert.match(fin, /name="email"[^>]* readonly/); // the verified email cannot be edited
+    assert.match(fin, /<input id="email"[^>]* disabled/); // the verified email is disabled, not editable
+    assert.match(fin, /<input type="hidden" name="email" value="joy@x\.test">/); // and still travels to finish
     assert.match(fin, /Your verified email is where we send your sign-in codes/);
     const done = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "tkt_9", email: "joy@x.test", full_name: "Joy Lim", final_username: "joy_twc", proof: "verified" }, cookie));
     assert.equal(done.status, 303);

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { checkoutCheck } from "../src/lib/pack-api.ts";
 import { affiliateOf, checkoutGet, checkoutPost, type Flow } from "../src/lib/checkout-flow.ts";
 import type { Pack } from "../src/lib/django.ts";
 import { SITE } from "./site.ts";
@@ -148,4 +149,40 @@ test("the checkout script leaves a locked form alone, and its address in assets.
   const js = readFileSync(path.join(import.meta.dirname, "..", "public/assets/sante/js/pack-checkout.js"), "utf8");
   assert.ok(js.includes('var locked=f.dataset.locked==="1";'));
   assert.ok(js.includes("if(locked)return;"));
+});
+
+test("Upgrade Sale -> checkout: a signed-in affiliate gets the same locked, bound checkout for a sale package (own contacts, session on contact and place, sale price)", async () => {
+  const SALE_PACK: Pack = { ...PACK, packages: [
+    { code: "regular", item: "Membership", price_centavos: 148800, retail_centavos: null },
+    { code: "sale_a", item: "Package A", price_centavos: 138800, retail_centavos: 222000 },
+    { code: "sale_b", item: "Package B", price_centavos: 168800, retail_centavos: 280000 },
+  ], sale: { open: true, ends_at: "2026-12-10T15:59:59Z" } };
+  const url = "http://www.santetest.com/funnel/membership-pack/checkout/?package=sale_a";
+  const f = fake({
+    "checkout/contact": [ok({ token: TOKEN, expires_at: "x" })],
+    "checkout/state": [ok({ needs_code: false, mobile: "+6591234567", verified: false, expires_at: "x" })],
+    "checkout/place": [ok({ order_number: "SMP00004", replay: false })],
+  });
+  const flow = flowOf(f, { affiliate: OWN, pack: SALE_PACK, request: new Request(url, { headers: { cookie: MEMBER_COOKIE } }) });
+  const page = await (await checkoutGet(flow)).text();
+  assert.ok(page.includes('data-locked="1"'));
+  assert.match(page, /id="mobile"[^>]*value="\+6591234567"[^>]*readonly/);
+  assert.match(page, /id="email"[^>]*value="ana@legacy\.test"[^>]*readonly/);
+  assert.ok(page.includes("1,388.00"), "the sale package's price");
+  const r = await checkoutPost({ ...flow, chosen: SALE_PACK.packages![1] }, { ...POSTED, package: "sale_a" }, PROOF());
+  assert.equal(r?.status, 303);
+  const [contact, , place] = f.calls;
+  assert.equal((contact.body as Record<string, unknown>).member_token, SESSION);
+  assert.equal((contact.body as Record<string, unknown>).mobile, "+6591234567");
+  assert.equal((place.body as FormData).get("member_token"), SESSION);
+});
+
+test("signed-out live check: the backend's error for a claimed affiliate's mobile and email comes through as field errors; the script prints them under the box, never a green tick", async () => {
+  const msg = { mobile: ["This mobile number is already registered. Sign in to continue."], email: ["This email is already registered. Sign in to continue."] };
+  const f = fake({ "checkout/check": [ok({ errors: msg })] });
+  const r = await checkoutCheck({ host: "h", visitor_ip: "", mobile: "09171230011", email: "aff@x.test" }, { env, fetchImpl: f.fetchImpl, log: () => {} });
+  assert.deepEqual(r, { state: "ok", errors: { mobile: msg.mobile[0], email: msg.email[0] } });
+  const js = readFileSync(path.join(import.meta.dirname, "..", "public/assets/sante/js/pack-checkout.js"), "utf8");
+  assert.ok(js.includes("if(data.errors[name]){showTaken(el,data.errors[name]);}"), "an answered error is shown as the field's own error");
+  assert.ok(js.includes("!el.dataset.taken&&!(fld&&fld.querySelector(\".pp-co-error\"))"), "a field with an error never gets the green tick");
 });

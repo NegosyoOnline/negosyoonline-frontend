@@ -138,6 +138,39 @@ test("a member's Home after claiming an affiliate invite shows the one neutral l
   assert.match(page, /data-claim-note="kept"[^>]*>Your account was already active, so it keeps its current membership type\./);
 });
 
+/* ---- AFF-MORNING-ROUND1-FEEDBACK: the Home's CTA follows the Upgrade Sale; a bank-transfer upgrade shows the member Home at once ---- */
+
+const PACK_BASE = { price_centavos: 148800, currency: "PHP", available: true, agreement: { id: 7, label: "v1.0", effective_date: "2026-11-03" }, payment_accounts: [] };
+const REG = { code: "regular", item: "Membership", price_centavos: 148800, retail_centavos: null };
+const SA = { code: "sale_a", item: "A", price_centavos: 138800, retail_centavos: 222000 };
+const SB = { code: "sale_b", item: "B", price_centavos: 168800, retail_centavos: 280000 };
+const SALE_OPEN: Reply = { status: 200, body: { ...PACK_BASE, packages: [REG, SA, SB], sale: { open: true, ends_at: "2026-12-10T15:59:59Z" } } };
+const SALE_ENDED: Reply = { status: 200, body: { ...PACK_BASE, packages: [REG], sale: { open: false, ends_at: "2026-12-10T15:59:59Z" } } };
+const ctaOf = (page: string) => /<a class="mh-btn mh-btn-primary" href="([^"]+)" data-affiliate-upgrade-cta>/.exec(page)?.[1];
+
+test("the affiliate Home's Become a Sant\u00e9 member goes to the Upgrade Sale while it is open, else to the Membership Pack (also when the pack read fails)", async () => {
+  const open = await (await homePage(dashOf(fake({ "member/me": [AFFILIATE], pack: [SALE_OPEN] }), "http://www.santetest.com/dashboard/"))).text();
+  assert.equal(ctaOf(open), "/funnel/upgrade-sale/");
+  const ended = await (await homePage(dashOf(fake({ "member/me": [AFFILIATE], pack: [SALE_ENDED] }), "http://www.santetest.com/dashboard/"))).text();
+  assert.equal(ctaOf(ended), "/funnel/membership-pack/");
+  const none = await (await homePage(dashOf(fake({ "member/me": [AFFILIATE] }), "http://www.santetest.com/dashboard/"))).text(); // the pack answers 403 here: no sale known
+  assert.equal(ctaOf(none), "/funnel/membership-pack/");
+});
+
+test("after a bank-transfer upgrade the very next Home read is the member Home with the package card, not the affiliate promo (no stale type)", async () => {
+  const before = await (await homePage(dashOf(fake({ "member/me": [AFFILIATE], pack: [SALE_OPEN] }), "http://www.santetest.com/dashboard/"))).text();
+  assert.match(before, /data-affiliate-upgrade/);
+  const card = { order_number: "SP-9", created_at: "2026-12-07T02:00:00Z", total_text: "1,488.00", total_centavos: 148800, payment_status: "pending", payment_label: "Bank transfer", chip_label: "Under review", chip_class: "", problem: false, problem_line: "", awaiting_payment: false, under_review: true,
+    steps: [1, 2, 3, 4].map((n) => ({ num: n, label: "s", state: n === 1 ? "current" : "todo", date: "" })), courier: "", tracking: "", note: "", shipping_label: "FREE", headline: "Pack", item_count: 1, item_lines: [{ qty: 1, name: "Membership Package" }],
+    address: "", receiver_name: "", receiver_mobile: "", membership: { label: "", line: "", tone: "", registered: false, sante_member_id: "", act: false } };
+  const after = fake({ "member/me": [PLAIN], "member/pack": [{ status: 200, body: { pack: null, registration: null } }], "member/orders": [{ status: 200, body: { orders: [card] } }], "member/notices": [{ status: 200, body: { notices: [] } }] });
+  const page = await (await homePage(dashOf(after, "http://www.santetest.com/dashboard/"))).text();
+  assert.match(page, /id="mh-order"/);
+  assert.match(page, /data-membership-type="member"/);
+  assert.doesNotMatch(page, /data-affiliate-upgrade|data-affiliate-home|Become a Sant/);
+  assert.ok(!after.calls.includes("pack"), "a member's Home asks no public pack read for the promo");
+});
+
 /* ---- the owner's Legacy Subscribers screen: the real script in a stand-in browser ---- */
 
 const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
@@ -273,4 +306,18 @@ test("Legacy Subscribers: the sample CSV and the upload text show an Affiliate r
   assert.equal(aff.length, 1);
   assert.ok(aff[0][6] && aff[0][7], "the affiliate example carries a sponsor and a diamond");
   assert.match(readFileSync(path.join(PUBLIC, "js", "store-distributors.js"), "utf8"), /Example: affiliate1,09171234567,Ana,Cruz,,Affiliate,sponsor1,diamond1/);
+});
+
+test("Legacy Subscribers: Edit is a pencil icon button named by its aria-label, no Edit text; the Action header and the cell are centred", async () => {
+  const h = await harness((url) => (url.includes("/distributors") ? listAnswer() : { ok: true, status: 200, body: {} }));
+  const edit = h.btn("Edit ana_t");
+  assert.ok(edit, "an Edit button per row, by label");
+  assert.equal(edit.textContent, "", "no Edit text inside it");
+  assert.ok(edit.all((n) => n.tagName.toLowerCase() === "svg").length === 1, "the pencil icon");
+  assert.match(edit.getAttribute("class") ?? "", /ds-edit-ic/);
+  const head = h.panel.all((n) => n.tagName === "TH" && n.textContent === "Action")[0];
+  assert.match(head.getAttribute("class") ?? "", /ds-th-act/);
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-distributors.css"), "utf8");
+  assert.match(css, /\.ds-th-act, \.ds-root \.ds-table \.ds-c-act \{ text-align: center; \}/);
+  assert.doesNotMatch(css.split("\n").find((l) => l.startsWith(".ds-root .ds-edit-ic")) ?? "", /--sante-highlight|gold|#[Ff][Cc]/);
 });

@@ -78,11 +78,13 @@ export async function POST(request: Request): Promise<Response> {
         return page(site, model, status);
       }
       /* An overseas mobile (the backend says email_proof_required) proves an email first; a +63 mobile goes straight to the username as before. */
-      if (r.email_proof_required) return page(site, claimModel({ step: "email", ticket: r.ticket, full_name: r.full_name, email: r.email, final_username: r.username, proof: "1" }));
-      return page(site, claimModel({ step: "username", ticket: r.ticket, full_name: r.full_name, email: r.email, final_username: r.username }));
+      const carried = { ticket: r.ticket, full_name: r.full_name, email: r.email, final_username: r.username, username_step: r.username_step };
+      if (r.email_proof_required) return page(site, claimModel({ step: "email", ...carried, proof: "1" }));
+      /* An affiliate invite has no username step (the backend says username_step false): straight to the name and email. */
+      return page(site, claimModel({ step: r.username_step ? "username" : "finish", ...carried }));
     }
     const proof = posted.get("proof") === "verified" ? "verified" : posted.get("proof") === "1" ? "1" : "";
-    const typed = { ticket: posted.get("ticket") ?? "", full_name: (posted.get("full_name") ?? "").trim(), email: (posted.get("email") ?? "").trim(), final_username: (posted.get("final_username") ?? "").trim(), proof } as const;
+    const typed = { ticket: posted.get("ticket") ?? "", full_name: (posted.get("full_name") ?? "").trim(), email: (posted.get("email") ?? "").trim(), final_username: (posted.get("final_username") ?? "").trim(), username_step: posted.get("ustep") !== "0", proof } as const;
     if (action === "email_change") return page(site, claimModel({ step: "email", ...typed, proof: "1" }));
     if (action === "email_send") {
       const r = await memberClaimEmailSend({ ...base, binding: call.binding, ticket: typed.ticket, email: typed.email }, c);
@@ -102,18 +104,18 @@ export async function POST(request: Request): Promise<Response> {
         const { model, status } = refused(r, { step: "email_code", ...typed, proof: "1" });
         return page(site, model, status);
       }
-      return page(site, claimModel({ step: "username", ...typed, proof: "verified" }));
+      return page(site, claimModel({ step: typed.username_step ? "username" : "finish", ...typed, proof: "verified" }));
     }
     if (action === "username") {
       /* The username step only checks that something is there; the backend decides the rest (clean, taken) at finish and its answer comes back here. */
       if (!typed.final_username) return page(site, claimModel({ step: "username", ...typed, field_errors: { final_username: "Enter your username." } }));
       return page(site, claimModel({ step: "finish", ...typed }));
     }
-    const r = await memberClaimFinish({ ...base, binding: call.binding, ticket: typed.ticket, full_name: typed.full_name, email: typed.email, username: typed.final_username }, c);
+    const r = await memberClaimFinish({ ...base, binding: call.binding, ticket: typed.ticket, full_name: typed.full_name, email: typed.email, username: typed.username_step ? typed.final_username : "" }, c);
     if (r.state === "unavailable") return neutralNotFound();
     if (r.state === "failed") return page(site, failedModel({ step: "finish", ...typed }));
     if (r.state === "refused") {
-      const { model, status } = refused(r, { step: r.fields.username ? "username" : "finish", ...typed });
+      const { model, status } = refused(r, { step: r.fields.username && typed.username_step ? "username" : "finish", ...typed });
       return page(site, model, status);
     }
     const response = redirect(r.kept_type ? `${HOME_PATH}?claimed=kept` : HOME_PATH);

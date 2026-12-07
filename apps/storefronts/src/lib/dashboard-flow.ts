@@ -7,7 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { PROOF_TOO_LARGE } from "./checkout-flow.ts";
-import { fetchPack, isAffiliate, memberMe, membershipType, needsUsernameStep } from "./django.ts";
+import { fetchPack, isAffiliate, memberMe, membershipType, needsUsernameStep, saleOpen } from "./django.ts";
 import { mobileAppsFor } from "./env.ts";
 import type { AppLinkInput } from "../views/sante/app-links.ts";
 import type { Member } from "./django.ts";
@@ -113,8 +113,10 @@ export async function homePage(d: Dash): Promise<Response> {
   /* A legacy affiliate has no package, orders list or notices: their Home is the three-link page (those member reads were refused 403 affiliate_not_allowed; nothing of them is shown). */
   if (isAffiliate(s.member)) {
     const url = new URL(d.call.request.url);
+    /* The promotion's link follows the Upgrade Sale: open now, it goes to the sale page; otherwise to the Membership Pack. A failed pack read means the Membership Pack. */
+    const pack = await fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log);
     return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, affiliateHomeBody({
-      first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "", notAllowed: url.searchParams.get("notice") === "not-allowed",
+      saleOpen: pack !== null && saleOpen(pack), first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "", notAllowed: url.searchParams.get("notice") === "not-allowed",
     })));
   }
   if (p.state === "refused" && p.status === 401) return signedOut(d);

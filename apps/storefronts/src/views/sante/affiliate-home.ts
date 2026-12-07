@@ -7,6 +7,7 @@
 import { html, safe, type Markup } from "../../lib/html.ts";
 import { asset } from "../../lib/assets.ts";
 import { LANDING_PATH } from "../../lib/seo.ts";
+import { UPGRADE_SALE_PATH } from "./upgrade-sale.ts";
 import { SHOP_PATH } from "./member.ts";
 import { BENEFIT_ICONS, BENEFIT_LINES, BENEFIT_SHORT_LINE, LEAF_ART, MEMBERSHIP_HEADLINE, exploreSection, groupedList, icons, supportStrip, welcomeText } from "./member-home.ts";
 
@@ -24,17 +25,19 @@ export const PROMO_HEADLINE = "Get 2 Boxes. Unlock Your Lifetime Membership.";
 export const PROMO_LEDE = "Get 2 boxes of Santé Barley Powder.";
 export const PROMO_STRIP = "One-Time Payment · Lifetime Membership";
 export const PROMO_CTA = "Become a Santé member";
+/* The CTA goes to the Upgrade Sale while it is open (the same saleOpen the sale page itself uses, from the pack read), else to the Membership Pack (AFF-MORNING-ROUND1-FEEDBACK). */
 export const PROMO_HREF = LANDING_PATH;
+export const PROMO_SALE_HREF = UPGRADE_SALE_PATH;
 export const MEMBERSHIP_EYEBROW = "Santé Membership";
 
 const PACKAGE_ART = html`<img class="mh-pkg-art" src="${asset("img/dash-parcel-brown-box.webp")}" alt="" width="400" height="400" decoding="async">`;
 
-function promoCard(): Markup {
+function promoCard(saleOpen: boolean): Markup {
   return html`<section class="mh-card mh-order" id="mh-upgrade" data-affiliate-upgrade aria-labelledby="mh-upgrade-h">
   <div class="mh-order-top"><p class="mh-eyebrow"><span class="mh-eyebrow-ic" aria-hidden="true">${ICON(I.box, 22)}</span><span>${PROMO_EYEBROW}</span></p></div>
   <div class="mh-order-main"><div class="mh-order-art">${PACKAGE_ART}</div><div class="mh-order-body"><h2 id="mh-upgrade-h">${PROMO_HEADLINE}</h2><p class="mh-order-meta">${PROMO_LEDE}</p></div></div>
   <div class="mh-strip"><span class="mh-strip-ic" aria-hidden="true">${ICON(I.shield, 24)}</span><span class="mh-strip-text">${PROMO_STRIP}</span>
-    <span class="mh-strip-actions"><a class="mh-btn mh-btn-primary" href="${PROMO_HREF}" data-affiliate-upgrade-cta>${PROMO_CTA}</a></span></div>
+    <span class="mh-strip-actions"><a class="mh-btn mh-btn-primary" href="${saleOpen ? PROMO_SALE_HREF : PROMO_HREF}" data-affiliate-upgrade-cta>${PROMO_CTA}</a></span></div>
 </section>`;
 }
 
@@ -56,11 +59,11 @@ const DECO = html`<svg class="mh-deco" viewBox="0 0 260 150" fill="none" aria-hi
   <path d="M252 30c-8 10-10 26-4 40 10-8 12-26 4-40z" fill="#B7DC96" opacity=".5"/>
 </svg>`;
 
-export type AffiliateHomeInput = { first_name: string; notAllowed?: boolean };
+export type AffiliateHomeInput = { first_name: string; notAllowed?: boolean; saleOpen?: boolean };
 
 export function affiliateHomeBody(i: AffiliateHomeInput): Markup {
   return html`<header class="mh-welcome">${DECO}<p class="mh-type" style="margin:0 0 8px"><span class="mh-pill mh-pill-plain" data-membership-type="affiliate">Affiliate</span></p><h1>${welcomeText(i.first_name)}</h1><p><span class="mh-d">${AFFILIATE_LEAD}</span><span class="mh-m">${AFFILIATE_LEAD_SHORT}</span></p></header>
-<div class="mh-top" data-affiliate-home>${promoCard()}${benefitsCard()}</div>
+<div class="mh-top" data-affiliate-home>${promoCard(i.saleOpen === true)}${benefitsCard()}</div>
 ${i.notAllowed ? html`<div class="note" role="status" data-affiliate-note="not-allowed">${NOT_ALLOWED_LINE}</div>` : ""}
 ${exploreSection(SHOP_PATH)}
 ${groupedList()}

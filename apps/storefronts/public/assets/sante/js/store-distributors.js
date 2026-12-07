@@ -23,7 +23,7 @@
   var token = 0, S = null, rootEl = null;
   var STATES = [["all", "All", "invited"], ["claimed", "Claimed", "claimed"], ["unclaimed", "Not yet claimed", "unclaimed"]];
   var RANKS = [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"], ["affiliate", "Affiliate"]]; /* fallback; the API's `ranks` wins */
-  var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5", plus: "M12 5v14M5 12h14", up: "M12 16V4M7 9l5-5 5 5M4 20h16" };
+  var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5", plus: "M12 5v14M5 12h14", up: "M12 16V4M7 9l5-5 5 5M4 20h16", edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" };
 
   function byId(id) { return document.getElementById(id); }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
@@ -535,8 +535,8 @@
     add(sd, add(h("div", "ds-sd-line" + (sp === "-" ? " ds-none" : "")), D.el("span", { "class": "ds-sr" }, "Sponsor: "), document.createTextNode(sp)), add(h("div", "ds-sd-line" + (di === "-" ? " ds-none" : "")), D.el("span", { "class": "ds-sr" }, "Diamond: "), document.createTextNode(di)));
     var act = null;
     if (typeof r.invite_id === "string" && r.invite_id) {
-      act = h("button", "ds-rank-btn ds-edit-btn"); act.setAttribute("type", "button"); act.setAttribute("aria-label", "Edit " + user);
-      add(act, h("span", "ds-rank-edit", "Edit"));
+      act = h("button", "ds-rank-btn ds-edit-btn ds-edit-ic"); /* the pencil icon, named by its aria-label (Coach Ed, 2026-12-07) */ act.setAttribute("type", "button"); act.setAttribute("aria-label", "Edit " + user);
+      add(act, icon("edit", 18));
       act.addEventListener("click", function () {
         editDialog(r, list, act, function (nr, renamed) {
           Object.keys(nr).forEach(function (k) { r[k] = nr[k]; });
@@ -568,7 +568,7 @@
       add(box, h("p", "ds-empty", any ? "No one matches this search or filter." : "No subscribers have been invited yet.")); return;
     }
     var t = h("table", "ds-table"), hd = h("thead"), tr = h("tr"), tbd = h("tbody");
-    ["Subscriber", "Rank", "Sponsor / Diamond", "Mobile", "Status", "Action"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
+    ["Subscriber", "Rank", "Sponsor / Diamond", "Mobile", "Status", "Action"].forEach(function (x) { var th = h("th", x === "Action" ? "ds-th-act" : "", x); th.setAttribute("scope", "col"); add(tr, th); });
     var list = rankList(d); rows.forEach(function (r) { add(tbd, row(r, list)); });
     add(t, add(hd, tr), tbd); add(box, add(h("div", "ds-scroll"), t));
     var page = num(d.page) || 1, foot = h("div", "ds-foot");

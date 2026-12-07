@@ -468,8 +468,8 @@ export function memberSignInVerify(args: SignInStep & { code: string }, c: Calls
    the name on the invited row and an email to prefill); finish(ticket, full_name, email) returns {token, member} like
    signin/verify. A 404 means the claim switch (DISTRIBUTOR_CLAIM_ENABLED) is off. */
 
-/** `username` is the prefill for the final-username step: "" when the backend has no usable one. */
-export type ClaimVerified = { ticket: string; full_name: string; email: string; username: string; email_proof_required: boolean };
+/** `username` is the prefill for the final-username step: "" when the backend has no usable one. `username_step` is false for an affiliate invite (no Santé account): no username step, finish sends none. */
+export type ClaimVerified = { ticket: string; full_name: string; email: string; username: string; username_step: boolean; email_proof_required: boolean };
 
 /** The claim's own answer: `step` and `message` only. BE-1 sends no `offer_email` (that is sign-in's), so it is optional here. */
 export type ClaimAnswer = { step: string; message: string; offer_email: boolean };
@@ -492,7 +492,7 @@ export function memberClaimVerify(args: SignInStep & { code: string }, c: Calls)
     "claim/verify",
     args,
     (body): ClaimVerified | null => (record(body) && typeof body.ticket === "string" && body.ticket
-      ? { ticket: body.ticket, full_name: typeof body.full_name === "string" ? body.full_name : "", email: typeof body.email === "string" ? body.email : "", username: typeof body.username === "string" ? body.username : "", email_proof_required: body.email_proof_required === true }
+      ? { ticket: body.ticket, full_name: typeof body.full_name === "string" ? body.full_name : "", email: typeof body.email === "string" ? body.email : "", username: typeof body.username === "string" ? body.username : "", username_step: body.username_step !== false, email_proof_required: body.email_proof_required === true }
       : null),
     c.env, c.fetchImpl ?? fetch, c.log ?? logMember,
   );

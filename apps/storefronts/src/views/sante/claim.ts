@@ -21,6 +21,8 @@ export type ClaimModel = {
   email: string;
   /* The final Santé username (USERNAME-FINAL-AT-ONBOARDING): prefilled from the verify answer, kept or replaced, sent with finish. */
   final_username: string;
+  /* False for an affiliate invite (the backend's verify answer, `username_step`): affiliates have no Santé account, so there is no username step and finish is sent no username. Carried in the hidden `ustep` field when "0". */
+  username_step: boolean;
   resend_in: number;
   /* An overseas (not +63) mobile: the claim also proves an email by its own code (AFFILIATES-BATCH-1-ANSWERS). `proof` rides in the hidden fields of every later step
      ("1" while the email still has to be proved, "verified" once it is); the backend enforces it at finish whatever this field says. */
@@ -28,12 +30,15 @@ export type ClaimModel = {
 };
 
 export function claimModel(over: Partial<ClaimModel> = {}): ClaimModel {
-  return { step: "details", message: "", error_code: "", error_message: "", field_errors: {}, username: "", mobile: "", ticket: "", full_name: "", email: "", final_username: "", resend_in: 0, proof: "", ...over };
+  return { step: "details", message: "", error_code: "", error_message: "", field_errors: {}, username: "", mobile: "", ticket: "", full_name: "", email: "", final_username: "", username_step: true, resend_in: 0, proof: "", ...over };
 }
 
 const ICON = html`<div class="sc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg></div>`;
 
-const carry = (m: ClaimModel): Markup => html`<input type="hidden" name="ticket" value="${m.ticket}"><input type="hidden" name="full_name" value="${m.full_name}"><input type="hidden" name="email" value="${m.email}"><input type="hidden" name="final_username" value="${m.final_username}"><input type="hidden" name="proof" value="${m.proof}">`;
+/* Only an affiliate claim carries the flag ("0"); its absence means the username step applies. */
+const ustepField = (m: ClaimModel): Markup => (m.username_step ? html`` : html`<input type="hidden" name="ustep" value="0">`);
+
+const carry = (m: ClaimModel): Markup => html`<input type="hidden" name="ticket" value="${m.ticket}"><input type="hidden" name="full_name" value="${m.full_name}"><input type="hidden" name="email" value="${m.email}"><input type="hidden" name="final_username" value="${m.final_username}"><input type="hidden" name="proof" value="${m.proof}">${ustepField(m)}`;
 
 const field = (id: string, label: string, error: string | undefined, input: Markup): Markup =>
   html`<div class="fld"><label for="${id}">${label}</label>${input}${error ? html`<p class="err" id="${id}-msg" role="alert">${error}</p>` : ""}</div>`;
@@ -48,7 +53,7 @@ ${notice(m, !!(f.username || f.mobile))}
 <form method="post" data-pp-busy-msg="Sending your code&hellip;">
 <input type="hidden" name="action" value="request">
 ${field("username", "TWC username", f.username, html`<div class="sc-phone${f.username ? " bad" : ""}"><input id="username" class="sc-phone-input" type="text" name="username" value="${m.username}" autocomplete="username" autocapitalize="none" spellcheck="false" required${invalid("username", f.username)}></div>`)}
-${field("mobile", "Mobile number", f.mobile, html`<div class="sc-phone${f.mobile ? " bad" : ""}"><input id="mobile" class="sc-phone-input" type="tel" name="mobile" value="${m.mobile}" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX or +CC number" required${invalid("mobile", f.mobile)}></div>`)}
+${field("mobile", "Mobile number", f.mobile, html`<div class="sc-phone${f.mobile ? " bad" : ""}"><input id="mobile" class="sc-phone-input" type="tel" name="mobile" value="${m.mobile}" inputmode="tel" autocomplete="tel" required${invalid("mobile", f.mobile)}></div>`)}
 <p class="sc-lead" style="font-size:13px">Philippine number: 09XX XXX XXXX. Overseas: start with + and your country code, for example +1 or +971.</p>
 <button class="btn" type="submit" data-pp-busy-label="Sending OTP&hellip;">Send Verification Code</button>
 </form>
@@ -88,6 +93,7 @@ ${notice(m, !!f.email)}
 <input type="hidden" name="full_name" value="${m.full_name}">
 <input type="hidden" name="final_username" value="${m.final_username}">
 <input type="hidden" name="proof" value="1">
+${ustepField(m)}
 ${field("email", "Email", f.email, html`<div class="sc-phone${f.email ? " bad" : ""}"><input id="email" class="sc-phone-input" type="email" name="email" value="${m.email}" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${invalid("email", f.email)}></div>`)}
 <button class="btn" type="submit" data-pp-busy-label="Sending code&hellip;">Send Verification Code</button>
 </form>`;
@@ -116,12 +122,12 @@ ${carry(m)}
 <form method="post" class="sc-center sc-back">${carry(m)}<button class="link-btn" type="submit" name="action" value="email_change">&larr; Use a different email</button></form>`;
 }
 
-/* After the code: the one place the member picks their final Santé username. It is the name in their referral link, and only the store owner can change it afterwards. */
+/* After the code, for a distributor only (an affiliate has no Santé account, so no such step): the distributor enters their Santé username, the name in their referral link; only the store owner can change it afterwards. */
 function usernameStep(m: ClaimModel): Markup {
   const f = m.field_errors;
-  return html`<h1>Your final Sant&eacute; username</h1>
+  return html`<h1>Your Sant&eacute; User</h1>
 ${notice(m, !!f.final_username)}
-<p class="sc-lead">This is the username in your referral link. Keep the one shown or type a new one. Later, only your store owner can change it.</p>
+<p class="sc-lead">This is your Sant&eacute; username. Enter your Sant&eacute; username here.</p>
 <form method="post" data-pp-busy-msg="Saving&hellip;">
 <input type="hidden" name="action" value="username">
 <input type="hidden" name="ticket" value="${m.ticket}">
@@ -143,6 +149,7 @@ ${notice(m, !!(f.full_name || f.email))}
 <input type="hidden" name="ticket" value="${m.ticket}">
 <input type="hidden" name="final_username" value="${m.final_username}">
 <input type="hidden" name="proof" value="${m.proof}">
+${ustepField(m)}
 ${field("full_name", "Full name", f.full_name, html`<div class="sc-phone${f.full_name ? " bad" : ""}"><input id="full_name" class="sc-phone-input" type="text" name="full_name" value="${m.full_name}" autocomplete="name" required${invalid("full_name", f.full_name)}></div>`)}
 ${field("email", "Email", f.email, html`<div class="sc-phone${f.email ? " bad" : ""}"><input id="email" class="sc-phone-input" type="email" name="email" value="${m.email}" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${m.proof === "verified" ? html` readonly` : html``}${invalid("email", f.email)}></div>`)}
 <button class="btn" type="submit" data-pp-busy-label="Activating&hellip;">Activate my account</button>

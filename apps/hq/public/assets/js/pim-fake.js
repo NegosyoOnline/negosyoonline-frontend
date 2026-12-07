@@ -22,7 +22,7 @@
     return rows.map(function (r, i) { return Object.assign({ id: prefix + "_" + (i + 1), status: i === 0 ? "published" : "draft", sort_order: i + 1, meta: meta(), is_sample: true }, r); });
   }
   var INHERITABLE = ["tagline", "short_description", "videos", "overview", "highlights", "advantages", "supporting_image", "featured_video", "quick_facts", "health_intro", "benefits",
-    "ingredient_ids", "full_list", "nutrition_serving", "nutrition_servings", "nutrition_rows", "dietary", "usage_steps", "usage_recommended", "usage_storage",
+    "ingredient_ids", "full_list", "nutrition_serving", "nutrition_servings", "nutrition_facts_image", "nutrition_rows", "dietary", "usage_steps", "usage_recommended", "usage_storage",
     "precautions", "quality", "certification_ids", "research_summary", "faq_ids", "distributor_item_ids", "marketing_resource_ids", "customer_questions",
     "talking_points", "related_ids"];
 
@@ -129,6 +129,7 @@
       out[k] = /_ids$|^videos$|highlights|advantages|quick_facts|benefits|nutrition_rows|dietary|usage_steps|precautions|customer_questions|talking_points|overview|quality/.test(k) ? [] : "";
     });
     out.supporting_image = null;
+    out.nutrition_facts_image = null;
     return out;
   }
   function variant(vid, fam, name, slug, label, packaging, servings, sku, status, featured, order) {

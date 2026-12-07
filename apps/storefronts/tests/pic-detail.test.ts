@@ -10,7 +10,7 @@ import { picDetailPage, picFilePage, picModulePage, picResearchPage, picTopicPag
 import { SITE } from "./site.ts";
 import { resolve, variantPlan } from "../src/lib/pic-variants.ts";
 import { productDetail } from "../src/lib/pic-detail-api.ts";
-import { embedUrl, orderVideos, REF_SETTINGS_PATH, videoBlock } from "../src/views/sante/pic-detail.ts";
+import { embedUrl, orderVideos, productMedia, REF_SETTINGS_PATH, videoBlock } from "../src/views/sante/pic-detail.ts";
 import nextConfig from "../next.config.ts";
 import { createRequire } from "node:module";
 
@@ -204,18 +204,43 @@ test("Overview rework: no Distributor's Corner tiles even for a distributor; \"W
   assert.doesNotMatch(absent, /Why it stands out|pic-adv|Only a highlight/);
 });
 
-test("Media Library: the gallery photos (open in a new tab) and Bunny videos in a grid; a non-Bunny video is dropped; empty says so", async () => {
+test("Media Library: the Partnership Media Library's design (ml- cards, search, Type dropdown, preview popup, Download) over this product's photos and Bunny videos; a non-Bunny video is dropped; empty says so", async () => {
   const BUNNY = "https://iframe.mediadelivery.net/embed/12345/abcdef-1";
   const f = fake({ ...base(), [P]: [ok(PRODUCT({ videos: [{ title: "Sample clip", description: "", url: BUNNY, transcript: "", poster: null, featured: false }, { title: "Elsewhere", description: "", url: "https://www.youtube.com/watch?v=x", transcript: "", poster: null, featured: false }] }))] });
   const body = await (await picDetailPage(dashOf(f, "http://www.santetest.com/dashboard/products/sample-canister/?tab=media"), "sample-canister")).text();
   const panel = body.slice(body.indexOf('data-pic-panel="media"'));
-  assert.equal([...panel.matchAll(/class="pic-media-photo"/g)].length, 2);
-  assert.match(panel, new RegExp(`class="pic-media-photo" href="${BLOB.replace(/[.]/g, "\\.")}" target="_blank" rel="noopener noreferrer"`));
-  assert.match(panel, /data-pic-vframe data-embed="https:\/\/iframe\.mediadelivery\.net\/embed\/12345\/abcdef-1"/);
-  assert.doesNotMatch(panel, /youtube/);
+  assert.match(panel, /<div class="ml-page" data-ml-page data-pic-mlib>/);
+  assert.equal([...panel.matchAll(/<article class="ml-card"/g)].length, 3); // 2 photos + 1 Bunny video
+  assert.equal([...panel.matchAll(/data-type="image"/g)].length, 2);
+  assert.match(panel, new RegExp(`class="ml-thumb" href="${BLOB.replace(/[.]/g, "\\.")}" target="_blank" rel="noopener noreferrer" data-ml-open data-kind="image"`));
+  assert.match(panel, /data-kind="video" data-file="" data-embed="https:\/\/iframe\.mediadelivery\.net\/embed\/12345\/abcdef-1"/);
+  assert.match(panel, /class="ml-act ml-act-go" href="[^"]*pic\/a\.png\?download=1"[^>]*download/); // Download
+  assert.match(panel, /<input type="search"[^>]*data-pic-msearch/); // search
+  assert.match(panel, /<select name="type"[^>]*data-pk-select/); // the house Type dropdown (both kinds present)
+  assert.doesNotMatch(panel, /name="category"|name="product_category"|name="sort"/); // no filter that means nothing for one product
+  assert.match(panel, /data-ml-dialog/); // the preview popup
+  assert.doesNotMatch(panel, /youtube|<iframe|autoplay|data-ml-copy|class="ml-new"/); // no caption or NEW flag in the answer; nothing plays by itself
   assert.doesNotMatch(panel, /No media yet/);
+  const photosOnly = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ videos: [] }))] }), "http://www.santetest.com/dashboard/products/sample-canister/?tab=media"), "sample-canister")).text();
+  assert.doesNotMatch(photosOnly.slice(photosOnly.indexOf('data-pic-panel="media"')), /name="type"/); // one kind: no Type dropdown
   const e = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ gallery: [], videos: [] }))] }), "http://www.santetest.com/dashboard/products/sample-canister/?tab=media"), "sample-canister")).text();
   assert.match(e, /No media yet\./);
+  const got = await productDetail({ host: "demo.negosyotest.com", token: TOKEN, slug: "sample-canister" }, { env, fetchImpl: fake({ [P]: [ok(PRODUCT())] }).fetchImpl, log: () => {} });
+  assert.equal(got.state, "ok");
+  if (got.state === "ok") {
+    const items = productMedia(got.product);
+    assert.deepEqual(items.map((i) => i.asset_type), ["image", "image"]);
+    assert.equal(items.every((i) => i.caption === "" && !i.is_new), true);
+  }
+});
+
+test("Media Library assets: the Partnership stylesheet and scripts, the house dropdown script and the filter are loaded on the product page", async () => {
+  const f = fake({ ...base(), [P]: [ok(PRODUCT())] });
+  const body = await (await picDetailPage(dashOf(f), "sample-canister")).text();
+  for (const a of ["css/pack-select.css", "css/pack-media.css", "js/pack-select.js", "js/pack-media.js", "js/pic-detail.js"]) assert.match(body, new RegExp(a.replace(/[./]/g, "\\$&")), a);
+  const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
+  assert.match(js, /data-pic-mlib/);
+  assert.match(js, /window\.NOMediaInit\(\)/); // a variant swap re-arms the popup
 });
 
 test("the official order button: enabled opens the official site safely in a new tab", async () => {
@@ -532,12 +557,13 @@ test("videos: a single video is a singular heading; the poster is shown only fro
   assert.match(main, /class="pic-about-video"/);
   assert.doesNotMatch(main, /More videos/);
   assert.doesNotMatch(main.slice(0, main.indexOf('data-pic-panel="media"')), /pic-video-poster/); // the funnel's autoplaying frame has no poster
-  assert.match(main.slice(main.indexOf('data-pic-panel="media"')), /<img class="pic-video-poster" src="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/a\.png"/);
+  assert.match(main.slice(main.indexOf('data-pic-panel="media"')), /<a class="ml-thumb"[^>]*data-kind="video"[^>]*><img src="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/a\.png" alt="" loading="lazy">/); // the poster is the card's picture
   assert.match(main, /&lt;script&gt;x&lt;\/script&gt;/);
   assert.doesNotMatch(main, /<script>x/);
   const off = await pageOf({ videos: [VID(1, { poster: { url: "https://evil.example.test/p.png", alt: "" } })] });
   assert.doesNotMatch(off, /evil\.example/);
-  assert.match(off, /pic-video-frame/); // the tile is still there, with its play link
+  assert.doesNotMatch(off.slice(off.indexOf('data-pic-panel="media"')), /evil\.example/);
+  assert.match(off.slice(off.indexOf('data-pic-panel="media"')), /data-kind="video"/); // the card is still there, without that picture
 });
 
 test("videos: the Overview video is the funnel's autoplaying frame; the other Bunny videos are click-to-play tiles (no iframe at load, no autoplay)", async () => {
@@ -553,9 +579,9 @@ test("videos: the Overview video is the funnel's autoplaying frame; the other Bu
   assert.match(more, new RegExp(`<div class="pic-video-frame" data-pic-vframe data-embed="${BUNNY(2).replace(/[.]/g, "\\.")}" data-title="Second">`));
   assert.match(more, new RegExp(`<a class="pp-reel-play pic-video-play" href="${BUNNY(2).replace(/[.]/g, "\\.")}" target="_blank" rel="noopener noreferrer" data-pic-play>`));
   assert.doesNotMatch(more, /<iframe|autoplay/i);
-  // the Media Library: every video is a click-to-play tile, none autoplays
+  // the Media Library: every video is a card that opens the preview popup on a click; no player is in the page, none autoplays
   const media = main.slice(main.indexOf('data-pic-panel="media"'));
-  assert.match(media, /data-pic-play/);
+  assert.match(media, /data-ml-open data-kind="video"/);
   assert.doesNotMatch(media, /<iframe|data-pic-auto|autoplay/i);
   const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
   assert.match(js, /Copied verbatim from public\/assets\/sante\/js\/pack-landing\.js/);
@@ -675,11 +701,11 @@ test("FE-4: with a video, it sits in the About card's right column in place of t
   assert.equal([...ov.matchAll(/data-pic-vframe/g)].length, 1); // the Overview; the Media Library tab lists it again
 });
 
-test("FE-4: without a video, the supporting image shows as before and no video markup is drawn", async () => {
-  const main = await pageOf({ about: { blocks: [{ type: "p", text: "Sample about text." }], image: IMG }, videos: [] });
+test("FE-4 (round 4): without a video, the supporting image moves to the Why it stands out column (once) and no video markup is drawn", async () => {
+  const main = await pageOf({ about: { blocks: [{ type: "p", text: "Sample about text." }], image: { url: BLOB2, alt: "Supporting" } }, videos: [] });
   const about = aboutOf(main);
-  assert.match(about, /pic-about has-img/);
-  assert.match(about, /<div class="pic-about-img"><img/);
+  assert.doesNotMatch(about, /pic-about-img|has-img/);
+  assert.equal([...main.matchAll(new RegExp(`<figure class="pic-ovimg"><img src="${BLOB2.replace(/[.]/g, "\\.")}"`, "g"))].length, 1);
   assert.doesNotMatch(main, /pic-about-video|pic-video|pic-edu/);
 });
 
@@ -889,4 +915,54 @@ test("the client script handles radio changes (no link clicks, no custom arrow k
   assert.match(js, /addEventListener\("change"/);
   assert.match(js, /input\[type='radio'\]\[data-pic-variant\]/);
   assert.doesNotMatch(js, /a\[data-pic-variant\]|keydown.*pic-variant/);
+});
+
+
+test("round 4 Overview: the picture is the left column and the advantages the right (stacked on a phone); no picture: the text alone; the About image is never shown twice in a row", async () => {
+  const mk = async (over: Record<string, unknown>) => {
+    const b = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT(over))] })), "sample-canister")).text();
+    return b.slice(b.indexOf('data-pic-panel="overview"'), b.indexOf('data-pic-panel="ingredients"') > 0 ? b.indexOf('data-pic-panel="ingredients"') : b.indexOf('data-pic-panel="media"'));
+  };
+  const both = await mk({});
+  assert.match(both, /<div class="pic-duo is-both"><figure class="pic-ovimg">[\s\S]*<\/figure><section class="pic-card pic-adv"/); // image first = left, then the text
+  const noPhoto = await mk({ gallery: [{ url: BLOB, alt: "A", kind: "packaging" }], about: null });
+  assert.match(noPhoto, /<div class="pic-duo"><section class="pic-card pic-adv"/); // text only: full width (no is-both, no empty box)
+  assert.doesNotMatch(noPhoto, /pic-ovimg/);
+  // the editor-chosen supporting image (about.image) is the column picture and the About card does not draw it again
+  const about = await mk({ about: { blocks: [{ type: "p", text: "About text" }], image: { url: BLOB2, alt: "About" } }, videos: [] });
+  assert.doesNotMatch(about, /pic-about-img/);
+  assert.match(about, new RegExp(`pic-ovimg"><img src="${BLOB2.replace(/[.]/g, "\\.")}" alt="About"`));
+  const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
+  assert.match(css, /@media \(min-width: 640px\) \{\s*\.pic-duo\.is-both \{ grid-template-columns: 42fr 58fr; \}/);
+});
+
+test("round 4 Nutrition Facts: the nutrition facts image beside the details in two columns (stacked on a phone); the alt is '<product> nutrition facts'; no image: today's layout", async () => {
+  const ING = { cards: [{ slug: "k", name: "Key one", image: null, short: "s", detail: [], role: "", precautions: "" }], full_list: "Sample list", nutrition: { serving_size: "10 g", servings: "20", rows: [{ label: "Energy", amount: "10", unit: "kcal", dv: "" }], label_image: null }, dietary: ["Vegan"] };
+  const mk = async (over: Record<string, unknown>) => {
+    const b = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ ingredients: ING, ...over }))] }), "http://www.santetest.com/dashboard/products/sample-canister/?tab=nutrition"), "sample-canister")).text();
+    return b.slice(b.indexOf('data-pic-panel="ingredients"'), b.indexOf('data-pic-panel="media"'));
+  };
+  const withImg = await mk({ nutrition_facts_image: { url: BLOB, alt: "Sample Canister <b> nutrition facts" } });
+  assert.match(withImg, /<div class="pic-nduo is-both">\s*<figure class="pic-nfacts"><a href="https:\/\/abc123\.public\.blob\.vercel-storage\.com\/pic\/a\.png" target="_blank" rel="noopener noreferrer"><img src="[^"]+" alt="Sample Canister &lt;b&gt; nutrition facts"/);
+  assert.match(withImg, /class="pic-ndetails">[\s\S]*Key Ingredients[\s\S]*>Ingredients<[\s\S]*Nutrition Facts<\/h2>/);
+  assert.match(withImg.slice(withImg.indexOf("</div>", withImg.indexOf("pic-ndetails"))), /Dietary Information/); // after the two columns
+  const plain = await mk({});
+  assert.doesNotMatch(plain, /pic-nduo|pic-nfacts/);
+  assert.match(plain, /Key Ingredients/);
+  const imgOnly = await mk({ ingredients: null, nutrition_facts_image: { url: BLOB, alt: "" } });
+  assert.match(imgOnly, /pic-nduo">\s*<figure class="pic-nfacts">[\s\S]*alt="Sample Canister &lt;b&gt; nutrition facts"/); // the tab shows with only the image; alt falls back to the product name
+  const off = await mk({ nutrition_facts_image: { url: "https://evil.example.test/a.png", alt: "x" } });
+  assert.doesNotMatch(off, /evil\.example|pic-nduo/);
+});
+
+test("round 4 Science & Research: one mother card titled Science & Research with the intro and disclaimer, the references as rows inside it", async () => {
+  const pub = (n: number) => ({ id: `r${n}`, title: `Sample study ${n}`, year: "2020", authors: "A", journal: "J", study_type: "", scope: "", subject: "", topics: [], summary: "S", findings: "", limitations: "", links: { doi: "", pubmed: "", url: "", document: "" } });
+  const research = { summary: "", count: 6, publications: [1, 2, 3, 4, 5, 6].map(pub) };
+  const b = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ research }))] }), "http://www.santetest.com/dashboard/products/sample-canister/?tab=research"), "sample-canister")).text();
+  const panel = b.slice(b.indexOf('data-pic-panel="research"'), b.indexOf('data-pic-panel="media"'));
+  assert.equal([...panel.matchAll(/<section class="pic-card/g)].length, 1); // one card only
+  assert.match(panel, /<section class="pic-card pic-rcard"[^>]*><h2 id="pic-rp-h">Science &amp; Research<\/h2>[\s\S]*Evidence about an ingredient[\s\S]*<div class="pic-res-list pic-res-rows">[\s\S]*<\/section>/);
+  assert.equal([...panel.matchAll(/<article class="pic-res">/g)].length, 6);
+  const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
+  assert.match(css, /\.pic-rcard \.pic-res \{[^}]*border: 0; border-bottom: 1px solid var\(--pic-line\); border-radius: 0; background: none/);
 });

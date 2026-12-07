@@ -47,6 +47,8 @@ export type Detail = {
   videos: (Video & { featured: boolean })[];
   highlights: string[];
   advantages: string[];
+  /** The photo of the actual nutrition facts label (PIM "nutrition_facts_image", inherited by variants; the backend names its alt "<product> nutrition facts"); null when there is none. */
+  nutrition_facts_image: Img | null;
   quick_facts: { label: string; value: string; icon: string }[];
   order: Order;
   about: { blocks: TextBlock[]; image: Img | null } | null;
@@ -203,6 +205,7 @@ function detail(b: unknown): Detail | null {
     videos: list(b.videos).flatMap((x) => { const vd = video(x); return vd ? [{ ...vd, featured: rec(x).featured === true }] : []; }),
     highlights: strings(b.highlights).slice(0, 5),
     advantages: strings(b.advantages).slice(0, 12),
+    nutrition_facts_image: img(b.nutrition_facts_image),
     quick_facts: list(b.quick_facts).flatMap((q) => (record(q) && str(q.label) && str(q.value) ? [{ label: str(q.label), value: str(q.value), icon: str(q.icon) }] : [])),
     order: order(b.order),
     about: about && (about.blocks.length || about.image) ? about : null,

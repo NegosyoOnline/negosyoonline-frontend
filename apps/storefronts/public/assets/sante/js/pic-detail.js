@@ -319,6 +319,31 @@ destroy:function(){window.removeEventListener("message",onMsg);}
     open.hidden = true;
   }
 
+  /* The Media Library's search and Type filter (the Partnership Media Library's design, scoped to this product; the cards are all drawn, this only hides the ones that do not match) */
+  var mlib = page.querySelector("[data-pic-mlib]");
+  if (mlib) {
+    var mtools = mlib.querySelector("[data-pic-mtools]");
+    var msearch = mlib.querySelector("[data-pic-msearch]");
+    var mnone = mlib.querySelector("[data-pic-mnone]");
+    var mtype = mlib.querySelector("select[name='type']");
+    var mcards = Array.prototype.slice.call(mlib.querySelectorAll(".ml-card"));
+    var applyMedia = function () {
+      var q = (msearch ? msearch.value : "").trim().toLowerCase();
+      var t = mtype ? mtype.value : "";
+      var shown = 0;
+      mcards.forEach(function (c) {
+        var name = (c.querySelector(".ml-name") || { textContent: "" }).textContent.toLowerCase();
+        var ok = (!q || name.indexOf(q) >= 0) && (!t || c.getAttribute("data-type") === t);
+        c.hidden = !ok;
+        if (ok) shown++;
+      });
+      if (mnone) mnone.hidden = shown > 0;
+    };
+    if (mtools) mtools.hidden = false;
+    if (msearch) { msearch.addEventListener("input", applyMedia); msearch.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); }); }
+    if (mtype) mtype.addEventListener("change", applyMedia);
+  }
+
   /* Variant selectors: native radios (the browser gives Tab into and out of a group and the arrow keys between enabled options) */
   bindCopy(page);
   }
@@ -350,6 +375,8 @@ destroy:function(){window.removeEventListener("message",onMsg);}
       else if (final !== window.location.pathname + window.location.search + window.location.hash) { try { window.history.replaceState(window.history.state, "", final); } catch { /* ignore */ } }
       curPath = u.pathname;
       bind();
+      if (window.PKSelect) window.PKSelect.init(page); /* the new panels' dropdowns */
+      if (window.NOMediaInit) window.NOMediaInit(); /* and the new Media Library's popup and Copy */
       var groups = page.querySelectorAll("[data-pic-vgroup]");
       var on = groups[groupIndex] && groups[groupIndex].querySelector("input[data-pic-variant]:checked");
       if (on) on.focus();

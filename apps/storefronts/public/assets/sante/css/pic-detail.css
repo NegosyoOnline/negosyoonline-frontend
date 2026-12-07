@@ -331,7 +331,6 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
   .pic-glance { height: 100%; min-height: 300px; display: flex; flex-direction: column; }
   .pic-glance .pic-facts { margin-bottom: 70px; }
   .pic-topics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .pic-duo.is-both { grid-template-columns: 42fr 58fr; }
   .pic-h-head h1 { font-size: 34px; }
   .pic-card.pic-about { padding: 24px; }
 }
@@ -388,3 +387,27 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 @media (max-width: 899px) {
   .pic-topic-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; border-width: 0; }
 }
+
+/* Round 4 (ruling VM-ROUND3-FEEDBACK) */
+/* Overview "Why it stands out": the picture on the left, the advantages on the right; stacked (picture first) on a phone; no picture: the text takes the full width */
+@media (min-width: 640px) {
+  .pic-duo.is-both { grid-template-columns: 42fr 58fr; }
+  .pic-duo.is-both .pic-ovimg { display: flex; }
+  .pic-duo.is-both .pic-ovimg img { height: 100%; min-height: 220px; aspect-ratio: auto; }
+}
+/* Nutrition Facts: the photo of the actual label beside the details */
+.pic-nduo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
+.pic-nfacts { margin: 0; min-width: 0; }
+.pic-nfacts a { display: block; }
+.pic-nfacts img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--pic-line); background: #fff; }
+.pic-ndetails { display: grid; gap: 16px; min-width: 0; }
+.pic-ndetails .pic-ing-grid { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .pic-nduo.is-both { grid-template-columns: 42fr 58fr; } }
+/* Science & Research: one mother card, the references are rows with dividers */
+.pic-rcard .pic-res-rows { gap: 0; margin-top: 12px; border-top: 1px solid var(--pic-line); }
+.pic-rcard .pic-res { padding: 16px 0; border: 0; border-bottom: 1px solid var(--pic-line); border-radius: 0; background: none; }
+.pic-rcard .pic-res-rows > .pic-res:last-child { border-bottom: 0; padding-bottom: 4px; }
+/* Media Library: the Partnership Media Library's own css (css/pack-media.css) draws the cards; only the hidden state and the empty line are this page's */
+.pic-mlib .ml-card[hidden], .pic-mlib .ml-tools[hidden], .pic-mlib [data-pic-mnone][hidden] { display: none; }
+.pic-mlib .pic-mnone { margin: 14px 0 0; color: var(--pic-muted); }
+.pic-mlib .ml-page { min-width: 0; }

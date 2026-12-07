@@ -58,10 +58,10 @@ const downloadOf = (url: string): string => {
   return safe ? `${safe}${safe.includes("?") ? "&" : "?"}download=1` : "";
 };
 
-const SVG = (d: string, size = 16): Markup => html`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+export const SVG = (d: string, size = 16): Markup => html`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
 const ICON = (path: string): Markup => SVG(path, 18);
 /* Inline SVG stand-ins for the Font Awesome icons of TWCinc's Media Library (we do not load Font Awesome). */
-const I = {
+export const I = {
   all: "M12 2l10 5-10 5L2 7z M2 17l10 5 10-5 M2 12l10 5 10-5",
   image: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z M21 15l-5-5L5 21",
   video: "M3 4h18v16H3z M7 4v16 M17 4v16 M3 12h18 M3 8h4 M3 16h4 M17 8h4 M17 16h4",
@@ -114,7 +114,7 @@ export const dimsText = (a: MediaAsset): string =>
 /** The Copy caption label: all three words sit in one grid cell, so the button keeps one width and height in every state. */
 const COPY_LABEL: Markup = html`<span class="ml-act-t"><span class="ml-t-copy">Copy caption</span><span class="ml-t-ok" aria-hidden="true">Copied</span><span class="ml-t-fail" aria-hidden="true">Copy failed</span></span>`;
 
-function card(a: MediaAsset): Markup {
+export function card(a: MediaAsset): Markup {
   const file = fileOf(a.file_url);
   const thumb = fileOf(a.thumb_url) || fileOf(a.poster_url) || (a.asset_type === "image" ? file : "");
   const download = downloadOf(a.file_url);
@@ -157,11 +157,30 @@ export function fragment(f: Filters, items: MediaAsset[], shown: number, count: 
 }
 
 /** One filter dropdown, in the house style of the sort (the pk-select pill): an "All ..." choice, then the options the backend lists. Choosing one submits the form (js/pack-media.js). */
-function dropdown(name: string, label: string, icon: string, all: string, options: MediaOption[], value: string, plural = false): Markup {
+export function dropdown(name: string, label: string, icon: string, all: string, options: MediaOption[], value: string, plural = false): Markup {
   return html`<div class="ml-sort ml-dd ml-dd-${name}">${SVG(icon, 15)}<select name="${name}" aria-label="${label}" data-pk-select data-pk-select-nofilter data-keep-blank data-placeholder="${all}"><option value=""${value ? "" : html` selected`}>${all}</option>${options.map((o) => html`<option value="${o.value}"${value === o.value ? html` selected` : ""}>${plural ? `${o.label}s` : o.label}</option>`)}</select></div>`;
 }
 
 export const hasFilter = (f: Filters): boolean => Boolean(f.type || f.category || f.product_category || f.search);
+
+/** The preview popup of a card (js/pack-media.js fills it): the same dialog on the Partnership tab and on a product page's Media Library. */
+export function previewDialog(): Markup {
+  return html`<dialog class="ml-dialog" data-ml-dialog aria-labelledby="ml-dialog-title">
+    <div class="ml-m-media" data-ml-stage></div>
+    <div class="ml-m-rail">
+      <p class="ml-m-cat" data-ml-dialog-cat></p>
+      <h2 class="ml-m-title" id="ml-dialog-title" data-ml-dialog-title></h2>
+      <p class="ml-m-pub" data-ml-dialog-pub></p>
+      <div class="ml-m-meta" data-ml-dialog-meta></div>
+      <div class="ml-m-cap" data-ml-dialog-capbox><p class="ml-m-k">Ready-made caption</p><div class="ml-m-txt" data-ml-dialog-cap tabindex="0" role="region" aria-label="Ready-made caption"></div></div>
+      <div class="ml-m-acts">
+        <button type="button" class="ml-act" data-ml-dialog-copy>${SVG(I.copy, 14)}${COPY_LABEL}</button>
+        <a class="ml-act ml-act-go" data-ml-dialog-dl href="#" rel="noopener noreferrer" download>${SVG(I.download, 14)}<span class="ml-act-t" data-ml-dialog-dl-t>Download original</span></a>
+      </div>
+    </div>
+    <button type="button" class="ml-m-close" data-ml-dialog-close aria-label="Close preview">${ICON("M6 6l12 12M18 6L6 18")}</button>
+  </dialog>`;
+}
 
 /** The Media Library inside its card (Partnership frame, PARTNER-UI-UPDATE-1-FIX-2 G6): no heading block and no left filter column; one line of search, the Type, Category and Product category dropdowns and the sort (PARTNER-UI-UPDATE-1-FIX-3 H9: no count, no pill rows), then the grid.
     `items` are every card shown so far (the first `shown`). */
@@ -184,20 +203,6 @@ export function mediaLibrary(f: Filters, list: MediaList, items: MediaAsset[], s
       <p class="sr-only" role="status" aria-live="polite" data-ml-live></p>
     </section>
   </form>
-  <dialog class="ml-dialog" data-ml-dialog aria-labelledby="ml-dialog-title">
-    <div class="ml-m-media" data-ml-stage></div>
-    <div class="ml-m-rail">
-      <p class="ml-m-cat" data-ml-dialog-cat></p>
-      <h2 class="ml-m-title" id="ml-dialog-title" data-ml-dialog-title></h2>
-      <p class="ml-m-pub" data-ml-dialog-pub></p>
-      <div class="ml-m-meta" data-ml-dialog-meta></div>
-      <div class="ml-m-cap" data-ml-dialog-capbox><p class="ml-m-k">Ready-made caption</p><div class="ml-m-txt" data-ml-dialog-cap tabindex="0" role="region" aria-label="Ready-made caption"></div></div>
-      <div class="ml-m-acts">
-        <button type="button" class="ml-act" data-ml-dialog-copy>${SVG(I.copy, 14)}${COPY_LABEL}</button>
-        <a class="ml-act ml-act-go" data-ml-dialog-dl href="#" rel="noopener noreferrer" download>${SVG(I.download, 14)}<span class="ml-act-t" data-ml-dialog-dl-t>Download original</span></a>
-      </div>
-    </div>
-    <button type="button" class="ml-m-close" data-ml-dialog-close aria-label="Close preview">${ICON("M6 6l12 12M18 6L6 18")}</button>
-  </dialog>
+  ${previewDialog()}
 </div>`;
 }

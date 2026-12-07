@@ -128,6 +128,7 @@
       to: function (v) { return { videos: arr(v).map(function (x) { return { video: vIn(x.key), title: x.title || "", description: x.description || "", poster: fromKey(x.poster_key), transcript: x.transcript || "", enabled: x.enabled !== false }; }) }; },
       from: function (o) { return arr(o.videos).map(function (x) { return { key: vOut(x.video), title: x.title || "", description: x.description || "", poster_key: toKey(x.poster), transcript: x.transcript || "", enabled: x.enabled !== false }; }).filter(function (x) { return x.key; }); } },
     featured_video: { keys: ["featured_video"], to: function (v) { return { featured_video: vIn(v) }; }, from: function (o) { return vOut(o.featured_video); } },
+    nutrition_facts_image: { keys: ["nutrition_facts_image"], to: function (v) { return { nutrition_facts_image: fromKey(v) }; }, from: function (o) { return toKey(o.nutrition_facts_image); } },
     primary_image: { keys: ["primary_image"], to: function (v) { return { primary_image: fromKey(v) }; }, from: function (o) { return toKey(o.primary_image); } },
     seo: { keys: ["seo_title", "seo_description"], to: function (v) { v = v || {}; return { seo_title: v.title || "", seo_description: v.description || "" }; },
       from: function (o) { return { title: o.seo_title || "", description: o.seo_description || "" }; } },

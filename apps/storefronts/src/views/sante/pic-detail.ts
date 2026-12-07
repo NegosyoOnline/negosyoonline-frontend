@@ -11,6 +11,8 @@ import { localMediaOrigin } from "../../lib/local-media.ts";
 import { safeImage } from "./format.ts";
 import { embedUrl as lessonEmbedUrl } from "./training.ts";
 import { variantPlan, type VariantPlan } from "../../lib/pic-variants.ts";
+import { card as mediaCard, dropdown as mediaDropdown, I as MEDIA_ICON, SVG as mediaSvg, previewDialog } from "./media.ts";
+import { embedOf, type MediaAsset } from "../../lib/media-api.ts";
 
 export const PRODUCTS_PATH = "/dashboard/products/";
 export const PIC_SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
@@ -91,7 +93,7 @@ function usageSteps(steps: Step[]): Step[] {
 export function visibleTabs(p: Detail): TabId[] {
   const has: Record<TabId, boolean> = {
     overview: true,
-    ingredients: !!p.ingredients && (p.ingredients.cards.length > 0 || !!p.ingredients.full_list || !!p.ingredients.nutrition || p.ingredients.dietary.length > 0),
+    ingredients: !!p.nutrition_facts_image || !!p.ingredients && (p.ingredients.cards.length > 0 || !!p.ingredients.full_list || !!p.ingredients.nutrition || p.ingredients.dietary.length > 0),
     usage: !!p.usage && (usageSteps(p.usage.steps).length > 0 || !!p.usage.recommended || !!p.usage.storage || p.usage.precautions.length > 0),
     research: !!p.research && (p.research.publications.length > 0 || !!p.research.summary || p.research.count > 0),
     media: true,
@@ -347,11 +349,10 @@ function aboutCard(p: Detail): Markup {
   const o = orderVideos(p.videos.filter((v) => embedUrl(v.url)));
   const video = o ? html`<div class="pic-about-video">${videoBlock(o.main, { hideTitle: true, autoplay: true })}</div>` : "";
   if (!p.about) return o ? html`<section class="pic-card pic-about has-video" aria-label="Product video">${video}</section>` : html``;
-  // ruling PIC-VIDEO-RIGHT-OF-OVERVIEW: the featured video takes the supporting-image slot; with no video the image shows as before.
-  const image = !o && p.about.image && safeImage(p.about.image.url) ? p.about.image : null;
-  return html`<section class="pic-card pic-about${o ? " has-video" : image ? " has-img" : ""}" aria-labelledby="pic-about-h">
+  // ruling PIC-VIDEO-RIGHT-OF-OVERVIEW: the featured video sits beside the text. The supporting image now shows in "Why it stands out" (overviewImage), never twice.
+  return html`<section class="pic-card pic-about${o ? " has-video" : ""}" aria-labelledby="pic-about-h">
   <div class="pic-about-tx"><h2 id="pic-about-h">About the Product</h2>${blocksMarkup(p.about.blocks)}</div>
-  ${o ? video : image ? html`<div class="pic-about-img">${imgTag(image)}</div>` : ""}
+  ${o ? video : ""}
 </section>`;
 }
 
@@ -377,16 +378,18 @@ function advantages(p: Detail): Markup {
   <ul class="pic-adv-list">${p.advantages.map((h) => html`<li><span class="pic-tick">${picIcon("check", 14)}</span><span>${h}</span></li>`)}</ul></section>`;
 }
 
-/** The Overview picture beside the advantages: a lifestyle photo from the gallery first, else another gallery photo, else the About image when the About card shows a video
-    instead of it; never the photo the hero opens on. Nothing when there is none. */
+/** The Overview picture beside the advantages (ruling VM-ROUND3-FEEDBACK: image left, text right): the product's second photo, a lifestyle photo first, else another
+    gallery photo, else the About image when the About card shows a video instead of it; never the photo the hero opens on, and never the About image the card above
+    already shows (no photo twice in a row). Nothing when there is none. */
 function overviewImage(p: Detail): Markup {
   const photos = p.gallery.filter((g) => g.kind !== "video" && safeImage(g.url));
   const first = photos[0]?.url ?? "";
+  // The editor-chosen slot is the Overview "supporting image" (detail.about.image); the About card no longer draws it, so it shows once, here.
+  const slot = p.about?.image && safeImage(p.about.image.url) && p.about.image.url !== first ? p.about.image : null;
   const rest = photos.slice(1).filter((g) => g.url !== first);
-  const hasVideo = p.videos.some((v) => embedUrl(v.url));
-  const about = hasVideo && p.about?.image && safeImage(p.about.image.url) && p.about.image.url !== first ? p.about.image : null;
-  const pick = rest.find((g) => /lifestyle/i.test(g.kind)) ?? rest[0] ?? about;
+  const pick = slot ?? rest.find((g) => /lifestyle/i.test(g.kind)) ?? rest[0];
   if (!pick) return html``;
+  // The API sends one full-size photo (no thumbnail variant, 2 MB cap), so css holds it to the column's width; it is decoded lazily.
   return html`<figure class="pic-ovimg"><img src="${safeImage(pick.url)}" alt="${pick.alt || p.name}" loading="lazy" decoding="async"></figure>`;
 }
 
@@ -411,7 +414,7 @@ function overview(p: Detail): Markup {
   const im = overviewImage(p);
   const both = ad.value !== "" && im.value !== "";
   return html`${aboutCard(p)}${healthSection(p)}
-  ${ad.value || im.value ? html`<div class="pic-duo${both ? " is-both" : ""}">${ad}${im}</div>` : ""}
+  ${ad.value || im.value ? html`<div class="pic-duo${both ? " is-both" : ""}">${im}${ad}</div>` : ""}
   ${moreVideos(p)}${related(p)}${storeArticles(p)}`;
 }
 
@@ -428,11 +431,20 @@ function nutritionTable(n: NonNullable<NonNullable<Detail["ingredients"]>["nutri
 }
 function ingredientsPanel(p: Detail): Markup {
   const g = p.ingredients;
-  if (!g) return html``;
-  return html`${g.cards.length ? html`<section aria-labelledby="pic-ingc-h"><h2 id="pic-ingc-h" class="pic-h2">Key Ingredients</h2><div class="pic-ing-grid">${g.cards.map(ingredientCard)}</div></section>` : ""}
+  const facts = p.nutrition_facts_image && safeImage(p.nutrition_facts_image.url) ? p.nutrition_facts_image : null;
+  if (!g && !facts) return html``;
+  const details = g ? html`${g.cards.length ? html`<section aria-labelledby="pic-ingc-h"><h2 id="pic-ingc-h" class="pic-h2">Key Ingredients</h2><div class="pic-ing-grid">${g.cards.map(ingredientCard)}</div></section>` : ""}
   ${g.full_list ? html`<section class="pic-card" aria-labelledby="pic-ingl-h"><h2 id="pic-ingl-h">Ingredients</h2><p>${g.full_list}</p></section>` : ""}
-  ${g.nutrition ? nutritionTable(g.nutrition) : ""}
-  ${g.dietary.length ? html`<section class="pic-card" aria-labelledby="pic-diet-h"><h2 id="pic-diet-h">Dietary Information</h2><ul class="pic-chips">${g.dietary.map((d) => html`<li>${d}</li>`)}</ul></section>` : ""}`;
+  ${g.nutrition ? nutritionTable(g.nutrition) : ""}` : html``;
+  const dietary = g && g.dietary.length ? html`<section class="pic-card" aria-labelledby="pic-diet-h"><h2 id="pic-diet-h">Dietary Information</h2><ul class="pic-chips">${g.dietary.map((d) => html`<li>${d}</li>`)}</ul></section>` : "";
+  if (!facts) return html`${details}${dietary}`;
+  // ruling VM-ROUND3-FEEDBACK: the top is two columns, the actual nutrition facts photo beside the details; the photo opens full size in a new tab to read it.
+  const url = safeImage(facts.url);
+  const alt = facts.alt || `${p.name} nutrition facts`;
+  return html`<div class="pic-nduo${details.value ? " is-both" : ""}">
+  <figure class="pic-nfacts"><a href="${url}" target="_blank" rel="noopener noreferrer"><img src="${url}" alt="${alt}" decoding="async"><span class="pic-sr"> (opens the nutrition facts photo in a new tab)</span></a></figure>
+  ${details.value ? html`<div class="pic-ndetails">${details}</div>` : ""}
+</div>${dietary}`;
 }
 
 function usagePanel(p: Detail): Markup {
@@ -483,35 +495,54 @@ export function researchCardMarkup(r: ResearchCard): Markup {
 function researchPanel(p: Detail): Markup {
   const r = p.research;
   if (!r) return html``;
-  return html`<section class="pic-card" aria-labelledby="pic-rp-h"><h2 id="pic-rp-h">Science &amp; Research</h2>
+  // ruling VM-ROUND3-FEEDBACK: one mother card titled Science & Research; the references are rows inside it (dividers), never cards in a card.
+  return html`<section class="pic-card pic-rcard" aria-labelledby="pic-rp-h"><h2 id="pic-rp-h">Science &amp; Research</h2>
   <p>${RESEARCH_INTRO}</p>
   ${r.count > 0 ? html`<p class="pic-rs-count">${r.count} reviewed ${r.count === 1 ? "reference" : "references"}</p>` : ""}
   ${r.summary ? html`<p class="pic-rs-sum">${r.summary}</p>` : ""}
-  <p class="pic-note">Evidence about an ingredient is not clinical proof for the finished product. Each record shows what was studied.</p></section>
-  ${r.publications.length ? html`<div class="pic-res-list">${r.publications.map(researchCardMarkup)}</div>` : ""}
-  ${r.count > r.publications.length ? html`<p class="pic-viewall"><a class="pic-btn" href="${researchHref(p.slug)}">View all ${r.count} references${picIcon("arrow", 16)}</a></p>` : ""}`;
+  <p class="pic-note">Evidence about an ingredient is not clinical proof for the finished product. Each record shows what was studied.</p>
+  ${r.publications.length ? html`<div class="pic-res-list pic-res-rows">${r.publications.map(researchCardMarkup)}</div>` : ""}
+  ${r.count > r.publications.length ? html`<p class="pic-viewall"><a class="pic-btn" href="${researchHref(p.slug)}">View all ${r.count} references${picIcon("arrow", 16)}</a></p>` : ""}</section>`;
 }
 
-/** Media Library: the product's own photos and Bunny videos already in the answer (gallery and videos). Photos open full size in a new tab; a video plays in place on click. */
-function mediaPanel(p: Detail): Markup {
+/** Media Library, in the Partnership Media Library's design (ruling VM-ROUND3-FEEDBACK; the same cards, search and Type dropdown, preview popup, Download as views/sante/media.ts
+    and js/pack-media.js), scoped to this product: its own photos and Bunny videos already in the answer (gallery and videos). The Category, Product and Sort filters of the
+    Partnership page do not apply to one product's few files (no categories, no dates), so they are not drawn; Copy caption and the NEW badge appear on a card only when the
+    answer gives a caption or a new flag (it does not yet). A video opens in the preview popup and never starts by itself. The search and Type filters work in js/pic-detail.js. */
+export function productMedia(p: Detail): MediaAsset[] {
   const seen = new Set<string>();
-  const items: Markup[] = [];
-  const video = (url: string, title: string, poster: Video["poster"] = null): void => {
-    const embed = embedUrl(url);
+  const items: MediaAsset[] = [];
+  const base = { category: "", category_label: "", product_category: "", product_category_label: "", crop_ratio: "", caption: "", width: 0, height: 0, file_size: 0, duration_seconds: 0, published_at: "", is_new: false };
+  const video = (url: string, title: string, poster: Video["poster"]): void => {
+    const embed = embedOf(embedUrl(url));
     if (!embed || seen.has(embed)) return;
     seen.add(embed);
-    items.push(html`<li class="pic-media-item pic-media-video">${playFrame({ title, url: embed, poster })}<p class="pic-media-cap">${title}</p></li>`);
+    const thumb = poster ? safeImage(poster.url) : "";
+    items.push({ ...base, id: `v${items.length}`, title, asset_type: "video", file_url: "", thumb_url: thumb, poster_url: thumb, embed_url: embed });
   };
   for (const g of p.gallery) {
-    if (g.kind === "video") { video(g.url, g.alt || p.name); continue; }
+    if (g.kind === "video") { video(g.url, g.alt || p.name, null); continue; }
     const url = safeImage(g.url);
     if (!url || seen.has(url)) continue;
     seen.add(url);
-    items.push(html`<li class="pic-media-item"><a class="pic-media-photo" href="${url}" target="_blank" rel="noopener noreferrer"><img src="${url}" alt="${g.alt || p.name}" loading="lazy" decoding="async"><span class="pic-sr"> (opens the photo in a new tab)</span></a></li>`);
+    items.push({ ...base, id: `p${items.length}`, title: g.alt || p.name, asset_type: "image", file_url: url, thumb_url: url, poster_url: "", embed_url: "" });
   }
   for (const v of p.videos) video(v.url, v.title || p.name, v.poster);
-  return html`<section class="pic-card" aria-labelledby="pic-media-h"><h2 id="pic-media-h">Media Library</h2>
-  ${items.length ? html`<ul class="pic-media-grid">${items}</ul>` : html`<p>No media yet.</p>`}</section>`;
+  return items;
+}
+function mediaPanel(p: Detail): Markup {
+  const items = productMedia(p);
+  const types = new Set(items.map((i) => i.asset_type));
+  const opts = [{ value: "image", label: "Image", count: items.filter((i) => i.asset_type === "image").length }, { value: "video", label: "Video", count: items.filter((i) => i.asset_type === "video").length }];
+  return html`<section class="pic-card pic-mlib" aria-labelledby="pic-media-h"><h2 id="pic-media-h">Media Library</h2>
+  ${items.length ? html`<div class="ml-page" data-ml-page data-pic-mlib>
+    <div class="ml-tools" data-pic-mtools hidden>
+      <label class="ml-search">${mediaSvg(MEDIA_ICON.search, 16)}<span class="pic-sr">Search media</span><input type="search" maxlength="100" placeholder="Search materials&hellip;" autocomplete="off" data-pic-msearch></label>
+      ${types.size > 1 ? mediaDropdown("type", "Type", MEDIA_ICON.image, "All types", opts, "", true) : ""}
+    </div>
+    <section class="ml-main" aria-label="Media"><div class="ml-grid" data-ml-grid>${items.map(mediaCard)}</div>
+      <p class="pic-mnone" data-pic-mnone hidden>No media matches these filters.</p></section>
+    ${previewDialog()}</div>` : html`<p>No media yet.</p>`}</section>`;
 }
 
 function faqPanel(p: Detail): Markup {
@@ -538,5 +569,5 @@ export function detailContent(p: Detail, active: TabId): Markup {
 </div>`;
 }
 
-export const PIC_STYLES = ["css/pic-base.css", "css/pic-detail.css"];
-export const PIC_SCRIPTS = ["js/pic-detail.js"];
+export const PIC_STYLES = ["css/pack-select.css", "css/pack-media.css", "css/pic-base.css", "css/pic-detail.css"];
+export const PIC_SCRIPTS = ["js/pack-select.js", "js/pack-media.js", "js/pic-detail.js"];

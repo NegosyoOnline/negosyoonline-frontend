@@ -75,6 +75,7 @@
     inh("nutrition_serving", "Serving size", "ingredients", "text", { bundle: "nutrition", max: 60 }),
     inh("nutrition_servings", "Servings per pack", "ingredients", "text", { bundle: "nutrition", max: 40 }),
     inh("nutrition_image", "Nutrition label image", "ingredients", "media", { bundle: "nutrition" }),
+    inh("nutrition_facts_image", "Nutrition facts image", "ingredients", "media", { mediaKind: "image", help: "A photo of the product's actual nutrition facts label. It shows beside the ingredient details on the Nutrition Facts tab. Leave empty to keep the page as it is." }),
     inh("nutrition_rows", "Nutrition facts rows", "ingredients", "repeat", { bundle: "nutrition", max: 30, itemLabel: "Row",
       item: [t("label", "Nutrient", "ingredients", { required: true, max: 60 }), t("amount", "Amount", "ingredients", { max: 20 }), t("unit", "Unit", "ingredients", { max: 12 }), t("dv", "% daily value", "ingredients", { max: 12 })] }),
     inh("dietary", "Dietary notes", "ingredients", "repeat", { max: 8, itemLabel: "Note", item: [t("text", "Note", "ingredients", { required: true, max: 80 })] }),

@@ -1,7 +1,7 @@
 /* Ported to the Santé Dashboard (ClickUp z8uq9mptz0, S1 of the sales menus) from apps/dash/public/assets/js/pack-orders.js: the store owner's Orders. The calls keep the dash's own paths
    ("/sites/<id>/..."); window.NOOwner (owner-dash.js) drops the site part and the proxy /dashboard/store/api/ passes them on. Same rules as the dash file below. */
 /* ONE-ORDERS-LIST (ClickUp z8uq9mqquh, Coach Ed 2026-12-08): the Affiliate Shop's product orders (store-shop-orders.js, a data and dialogs module without a section of its own) are rows of this one table, merged by date with the
-   package orders and counted by the same hero, status cards and search. A shop row is the API's row with _shop = true; its Item column is the product names (read from each order's detail for the rows on show), its status
+   package orders and counted by the same hero, status cards and search. A shop row is the API's row with _shop = true; its Item column is the product names (the list row's lines), its status
    card is the mapping at the top of store-shop-orders.js, and its buttons (confirm payment, cancel, ship, deliver, edit shipment, return) are in the opened row (the first Action icon is the next step).
    ORDERS-PAGE-REWORK (ClickUp z8uq9mq7zw): one list of orders, no tabs. Columns: Order # | Member | Membership package | Payment | Total | Status | Action.
    Show details (the down arrow) holds the order's details, the payment proof, the Registration card (the detail's "registration" block, drawn by store-registrations.js)
@@ -537,7 +537,7 @@
     return [s1, d];
   }
   function payCell(o) { var c = h("div", "c-pay ol-pay", payLabel(o)); if (payTitle(o)) c.setAttribute("title", payTitle(o)); return c; }
-  /* A shop order's row (ONE-ORDERS-LIST): the same seven columns. Item = the product names (read from the detail; "Product order" until then). Action = the next step's icon, then Show details;
+  /* A shop order's row (ONE-ORDERS-LIST): the same seven columns. Item = the product names (the list row's lines; "Product order" when a row has none). Action = the next step's icon, then Show details;
      the order's buttons are at the top of the opened row. */
   function shopItemCell(o) {
     var t = SH().itemText(o), c = h("div", "c-pkg ol-pkg", t || "Product order");
@@ -580,7 +580,7 @@
   function stats() {
     var now = today(), ym = now.slice(0, 7), r = { sales: 0, orders: 0, delivered: 0, action: 0, label: now ? MONTHS_LONG[+now.slice(5, 7) - 1] + " " + now.slice(0, 4) : "" };
     all().forEach(function (o) {
-      if (o._shop) { /* a shop order: Sales is its total once the payment is confirmed (not cancelled); Delivered by its delivery day once the detail is read */
+      if (o._shop) { /* a shop order: Sales is its total once the payment is confirmed (not cancelled); Delivered by its delivery day */
         var sm = ymd(o.created_at).slice(0, 7) === ym;
         if (sm) { r.orders++; if (o.payment_status === "verified" && o.status !== "cancelled" && typeof o.total_centavos === "number") r.sales += o.total_centavos; }
         if (o.status === "delivered" && SH().deliveredOn(o).slice(0, 7) === ym) r.delivered++;
@@ -670,7 +670,6 @@
     [["Order #", ""], ["Member", ""], ["Item", ""], ["Payment", ""], ["Total", "r"], ["Status", ""], ["Action", "c"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
     var onPage = rows.slice((S.page - 1) * PAGE, S.page * PAGE);
     onPage.forEach(function (o) { body.appendChild(tableRow(o)); });
-    if (SH()) SH().want((S.q ? rows.slice(0, 50) : onPage).filter(function (o) { return o._shop; }).map(function (o) { return o.id; })); /* the product names for the Item column (and the search) */
     add(tb, th, body); root.appendChild(tb);
     add(root, pager(rows.length));
   }

@@ -39,7 +39,7 @@
   function payLabel(o) { return viaXendit(o) ? PAYMENT_XENDIT : PAYMENT; }
   var S, token = 0, urls = {}, closeDlg = null;
 
-  function fresh() { return { site: null, rows: [], open: {}, details: {}, asking: {}, failed: {}, proofErr: {}, busy: false }; }
+  function fresh() { return { site: null, rows: [], open: {}, details: {}, proofErr: {}, busy: false }; }
   S = fresh();
   var redrawFn = function () {};
   var changedFn = function () { return Promise.resolve(); };
@@ -125,20 +125,6 @@
       if (mine !== token || r.status === 401) return;
       if (!r.ok) { S.details[id] = { error: msg(r, "We could not load this order. Try again.") }; render(); return; }
       S.details[id] = r.data; render();
-    });
-  }
-  /* The Item column needs the product names, which only the detail has: the rows of the page on show are read quietly, once each (a failed read is not retried). */
-  function want(ids) {
-    ids.forEach(function (id) {
-      if (S.details[id] || S.asking[id] || S.failed[id] || !find(id)) return;
-      var mine = token; S.asking[id] = true;
-      D.call("GET", base() + encodeURIComponent(id) + "/", null, true).then(function (r) {
-        if (mine !== token) return;
-        delete S.asking[id];
-        if (r.status === 401) return;
-        if (r.ok) { if (!S.details[id]) S.details[id] = r.data; } else S.failed[id] = true;
-        render();
-      });
     });
   }
   function detailOf(id) { var d = S.details[id]; return d && !d.error ? d : null; }
@@ -296,30 +282,22 @@
   function card_(o) { return cardOf(o); }
   /* needs the owner's action: only a transfer order whose payment is still to be confirmed */
   function needsAction(o) { return o.status === "placed" && !viaXendit(o); }
-  /* the Item column: the product names of the lines ("Name × 2", and "+ n more"); "" until the order's detail is read */
+  /* the Item column: the product names of the list row's lines ("Name × 2", and "+ n more"). The list row carries them (backend apps/shop/api_owner.py list_row), no read of each order. */
+  function linesOf(o) { return Array.isArray(o.lines) ? o.lines : []; }
   function itemText(o) {
-    var d = detailOf(o.id), ls = d && Array.isArray(d.lines) ? d.lines : [];
-    if (!ls.length) return "";
+    var ls = linesOf(o); if (!ls.length) return "";
     var first = String(ls[0].name || "") + (ls[0].quantity > 1 ? " × " + ls[0].quantity : "");
     return ls.length > 1 ? first + " + " + (ls.length - 1) + " more" : first;
   }
-  function itemTitle(o) {
-    var d = detailOf(o.id), ls = d && Array.isArray(d.lines) ? d.lines : [];
-    return ls.map(function (l) { return String(l.name || "") + " × " + l.quantity; }).join(", ");
-  }
-  /* what the search looks in besides the order number and the receiver: the tracking number and the product names (from the detail, once read) */
-  function searchText(o) {
-    var d = detailOf(o.id), t = [];
-    if (d) { if (d.tracking_no) t.push(d.tracking_no); (d.lines || []).forEach(function (l) { if (l.name) t.push(l.name); }); }
-    return t;
-  }
-  /* "Delivered on" for the hero's Delivered count: the detail's date when read, else the row's own day is not known (the list has no delivery date) */
-  function deliveredOn(o) { var d = detailOf(o.id); return d && typeof d.delivered_on === "string" ? d.delivered_on : ""; }
-  /* the second line of the status cell: courier and ship day / delivery day, once the detail is read */
+  function itemTitle(o) { return linesOf(o).map(function (l) { return String(l.name || "") + " × " + l.quantity; }).join(", "); }
+  /* what the search looks in besides the order number and the receiver: the tracking number and the product names */
+  function searchText(o) { var t = []; if (o.tracking_no) t.push(o.tracking_no); linesOf(o).forEach(function (l) { if (l.name) t.push(l.name); }); return t; }
+  /* "Delivered on" for the hero's Delivered count: the list row's delivery day */
+  function deliveredOn(o) { return typeof o.delivered_on === "string" ? o.delivered_on : ""; }
+  /* the second line of the status cell: courier and ship day / delivery day */
   function subline(o) {
-    var d = detailOf(o.id); if (!d) return "";
-    if (o.status === "shipped") return [courierLabel(d.courier, d.courier_other_name), d.shipped_on ? day(d.shipped_on) : ""].filter(Boolean).join(" · ");
-    if (o.status === "delivered") return "Delivered" + (d.delivered_on ? " · " + day(d.delivered_on) : "");
+    if (o.status === "shipped") return [typeof o.courier_label === "string" ? o.courier_label : "", o.shipped_on ? day(o.shipped_on) : ""].filter(Boolean).join(" · ");
+    if (o.status === "delivered") return "Delivered" + (o.delivered_on ? " · " + day(o.delivered_on) : "");
     return "";
   }
   /* The row's first Action slot: the order's next step as one icon, or null. A transfer order's step (confirm or cancel) lives in the opened details, so its icon opens them. */
@@ -477,6 +455,6 @@
     var f0 = dlg.querySelector("input, button"); if (f0 && f0.focus) f0.focus();
   }
 
-  window.NOShopOrders = { reset: reset, hide: hide, reload: reload, rows: rows, find: find, want: want, isOpen: isOpen, closeAll: closeAll, toggle: toggle, chip: chip, card: card_, needsAction: needsAction, payShort: payShort,
+  window.NOShopOrders = { reset: reset, hide: hide, reload: reload, rows: rows, find: find, isOpen: isOpen, closeAll: closeAll, toggle: toggle, chip: chip, card: card_, needsAction: needsAction, payShort: payShort,
     itemText: itemText, itemTitle: itemTitle, searchText: searchText, deliveredOn: deliveredOn, subline: subline, quick: quick, actionsBar: actionsBar, detailGrid: detailGrid, courierLabel: courierLabel };
 })();

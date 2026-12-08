@@ -97,9 +97,11 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   /* the store-wide list only for the verified owner (the same /me capability and server-side ping as the store pages); anyone else sees their own referral prospects */
   const storeList = ping !== null && ping.state === "ok";
   const legacy = storeList && canLegacyDistributor(s.member);
-  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, legacy, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : {}) });
+  /* a distributor (not the owner): their own contacts, groups and CSV upload are the top of My Team, the referral sign-ups stay under them (DIST-CONTACTS-IN-MY-TEAM, ClickUp z8uq9mqqqe) */
+  const ownContacts = !storeList && canSmsMarketing(s.member);
+  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, legacy, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : ownContacts ? { ownTeam: storeContactsScreen(true) } : {}) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...(legacy ? LEGACY_SCRIPTS : []), ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES, ...(legacy ? LEGACY_STYLES : [])] : STYLES,
+    title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...(legacy ? LEGACY_SCRIPTS : []), ...SCRIPTS] : ownContacts ? [...CONTACTS_SCRIPTS, ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES, ...(legacy ? LEGACY_STYLES : [])] : ownContacts ? [...STYLES, ...OWNER_STYLES] : STYLES,
   }));
 }
 
@@ -113,5 +115,5 @@ export async function partnershipFrameData(d: Dash, member: Parameters<typeof is
   const hub: Hub = hubRead.state === "ok"
     ? { referral_username: hubRead.referral_username, referral_link: referralLink(linkHost(d.call.request), hubRead.referral_username), prospects: hubRead.prospects, team: hubRead.team }
     : EMPTY_HUB;
-  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), storeList: isStoreOwner(member), storeTeam: isStoreOwner(member), legacy: isStoreOwner(member) && canLegacyDistributor(member) };
+  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), storeList: isStoreOwner(member), storeTeam: isStoreOwner(member) || canSmsMarketing(member), legacy: isStoreOwner(member) && canLegacyDistributor(member) };
 }

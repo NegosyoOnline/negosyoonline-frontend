@@ -185,6 +185,35 @@ test("My Team for the store owner is the Store Contacts screen: the dash's eleme
   assert.equal(STORE_CONTACTS_PATH, "/dashboard/partnership/store-contacts/");
 });
 
+test("My Team for a distributor (DIST-MY-TEAM-EXACT-COPY): the owner's screen and card unchanged, only the subtitle and the SMS proxy differ; no distributor-only branch in the script", () => {
+  const screen = storeContactsScreen(true).value;
+  for (const id of ["view-contacts", "ct-root", "ct-live", "ct-dialog-slot"]) assert.match(screen, new RegExp(`id="${id}"`), id);
+  assert.match(screen, /data-owner-api="\/dashboard\/sms\/api"/);
+  assert.doesNotMatch(screen, /data-ct-own/);
+  assert.match(screen, /data-sample="\/assets\/sante\/data\/contacts-sample\.csv\?v=[0-9a-f]{8}"/);
+  assert.doesNotMatch(screen, /<script/);
+  const owner = storeContactsScreen().value;
+  assert.doesNotMatch(owner, /data-owner-api|data-ct-own/); // the owner's screen is as before
+  assert.equal(screen.replace(/ data-owner-api="[^"]*"/, ""), owner); // the same markup, byte for byte
+  const hub = { ...EMPTY_HUB, team: [{ id: "t1", name: "Cara Lim", type: "distributor" as const, joined: "2026-11-20T00:00:00Z" }] };
+  const page = partnershipContent({ ...input(false), hub, sms: true, ownTeam: storeContactsScreen(true) }).value;
+  const section = (html: string) => html.slice(html.indexOf('id="phq-sec-team"'), html.indexOf('id="phq-sec-academy"'));
+  const team = section(page);
+  assert.match(team, /id="ct-root"/);
+  assert.equal((team.match(/<section class="phq-card/g) ?? []).length, 1); // one card, not two
+  assert.doesNotMatch(team, /data-phq-chips="team"|data-phq-body="team"|data-phq-search="team"|Cara Lim/);
+  assert.match(team, /Your contacts and distributors/);
+  const ownerPage = partnershipContent({ ...input(true), ownerTeam: storeContactsScreen() }).value;
+  assert.match(section(ownerPage), /Your store(&#x27;|')s contacts and distributors/);
+  // the same card markup: only the subtitle text differs
+  assert.equal(team.replace(/ data-owner-api="[^"]*"/, "").replace("Your contacts and distributors", "X"), section(ownerPage).replace("Your store&#x27;s contacts and distributors", "X"));
+  assert.doesNotMatch(page, /My Team<\/span> <span class="sec-count/); // the menu count is dropped, as the owner's is
+  assert.doesNotMatch(ownerPage, /My Team<\/span> <span class="sec-count/); // the owner keeps no count
+  const own = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
+  assert.doesNotMatch(own, /ownMode|data-ct-own|ct-ref-tag|Referral"/);
+  assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8"), /ct-ref-tag/);
+});
+
 test("one My Team item: no Store Contacts menu item for anyone, no count on My Team for the owner's store-wide screen; a member sees their own referrals as before", () => {
   for (const h of [partnershipContent(input(true)).value, partnershipContent({ ...input(true), ownerTeam: storeContactsScreen() }).value, partnershipContent(input(false)).value]) {
     assert.doesNotMatch(h, /Store Contacts|store-contacts-tab/);
@@ -242,7 +271,7 @@ test("My referrals (PARTNER-UI-UPDATE-1-FIX-1 F4): referrals=1 or true is sent a
 });
 
 /* ---- the real script in a vm: on a phone the Groups button opens the groups pane, which lists My referrals; picking it asks for referrals=1 ---- */
-test("My Team filter bar (real script in a vm): the segmented control is All | Member | Distributor; Distributor reads contacts with kind=distributor and is the pressed segment", async () => {
+test("My Team filter bar (real script in a vm): the segmented control is All | Affiliates | Members | Distributors; Distributors read contacts with kind=distributor and is the pressed segment", async () => {
   const { makeDocument } = await import("./dom.mjs");
   const vm = await import("node:vm");
   type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; classList: { contains(c: string): boolean }; tagName: string };
@@ -255,7 +284,7 @@ test("My Team filter bar (real script in a vm): the segmented control is All | M
   const fetch = (url: string, opts: { method: string }) => {
     calls.push(`${opts.method} ${url}`);
     const u = url.replace(/\?.*/, "");
-    const body: unknown = u.endsWith("/contacts/status/") ? { contacts: true, count: 5, max: 100, referrals: 2 } : u.endsWith("/contacts/groups/") ? { results: [] } : u.endsWith("/contacts/") ? { results: [], count: 0, next_cursor: null } : {};
+    const body: unknown = u.endsWith("/contacts/status/") ? { contacts: true, count: 5, max: 100, referrals: 2 } : u.endsWith("/contacts/groups/") ? { results: [{ id: "g1", name: "Members", count: 3, builtin: true }, { id: "g2", name: "Distributors", count: 2, builtin: true }, { id: "g3", name: "Executive Directors", count: 1, builtin: true }, { id: "g4", name: "Diamond EDs", count: 0, builtin: true }, { id: "g5", name: "Affiliates", count: 4, builtin: true }] } : u.endsWith("/contacts/") ? { results: [], count: 0, next_cursor: null } : {};
     const ok = u.endsWith("/status/") || u.endsWith("/groups/") || u.endsWith("/contacts/");
     return Promise.resolve({ ok, status: ok ? 200 : 404, json: () => Promise.resolve(body) });
   };
@@ -265,14 +294,20 @@ test("My Team filter bar (real script in a vm): the segmented control is All | M
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const $ = (id: string) => doc.getElementById(id)!;
   const side = () => $("ct-side").all((n) => n.tagName === "BUTTON");
-  assert.deepEqual(side().map((b) => b.textContent), ["All5", "Member", "Distributor"]); // the segmented control (CONTACTS-FILTER-BAR-2); no counts until the groups load
+  // All | Affiliates | Members | Distributors, each counter exclusive (CONTACTS-FILTER-BAR-2, MY-TEAM-AFFILIATE-FILTER): Distributors are every built-in group but Members and Affiliates
+  assert.deepEqual(side().map((b) => b.textContent), ["All5", "Affiliates4", "Members3", "Distributors3"]);
   assert.equal(side()[0].getAttribute("aria-pressed"), "true");
   assert.equal($("ct-app").getAttribute("data-pane"), null); // no three-pane layout any more
-  side()[2].fire("click");
+  side()[3].fire("click");
   for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
   assert.ok(calls.some((c) => /^GET \/dashboard\/store\/api\/contacts\/\?kind=distributor&limit=10$/.test(c)), calls.join("\n"));
-  assert.equal(side()[2].getAttribute("aria-pressed"), "true");
+  assert.equal(side()[3].getAttribute("aria-pressed"), "true");
   assert.equal(side()[0].getAttribute("aria-pressed"), "false");
+  side()[1].fire("click");
+  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
+  assert.ok(calls.some((c) => /^GET \/dashboard\/store\/api\/contacts\/\?kind=affiliate&limit=10$/.test(c)), calls.join("\n"));
+  assert.equal(side()[1].getAttribute("aria-pressed"), "true");
+  assert.equal(side()[3].getAttribute("aria-pressed"), "false");
 });
 
 test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actual rank when the row has one, else the type (Member / Distributor)", async () => {
@@ -308,6 +343,36 @@ test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actu
   assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor"]); // rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor)
 });
 
+test("My Team Action cell (real script in a vm): a read_only row has no Edit or Delete button, a normal row keeps both", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
+  for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const ROWS = [
+    { id: "r1", first_name: "Rae", last_name: "", mobile: "+639170000011", groups: [], read_only: true },
+    { id: "c1", first_name: "Own", last_name: "", mobile: "+639170000012", groups: [] },
+  ];
+  const fetch = (url: string) => {
+    const u = url.replace(/\?.*/, "");
+    const body: unknown = u.endsWith("/contacts/status/") ? { contacts: true, count: 2, max: 100, referrals: 0 } : u.endsWith("/contacts/groups/") ? { results: [] } : u.endsWith("/contacts/") ? { results: ROWS, count: 2, next_cursor: null } : {};
+    const ok = u.endsWith("/status/") || u.endsWith("/groups/") || u.endsWith("/contacts/");
+    return Promise.resolve({ ok, status: ok ? 200 : 404, json: () => Promise.resolve(body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
+  const rows = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null);
+  assert.equal(rows.length, 2);
+  const btns = (r: N) => r.all((n) => n.tagName === "BUTTON").map((n) => n.getAttribute("aria-label"));
+  assert.deepEqual(btns(rows[0]), [], "a read_only row has no Edit or Delete");
+  assert.deepEqual(btns(rows[1]), ["Edit Own", "Delete Own"], "a normal row keeps both");
+});
+
 test("My Team table: Ranks and Mobile columns, full mobile with the masked one as fallback, no Texts column or masked line (MY-TEAM-CONTACTS-COLUMNS)", () => {
   const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
   assert.match(src, /\["Member", "Mobile", "Ranks", "Groups", "Action"\]/);
@@ -322,12 +387,19 @@ test("My Team table: Ranks and Mobile columns, full mobile with the masked one a
 
 test("My Team filter bar: a segmented All | Member | Distributor, Rank and My Group house dropdowns, four visible actions and no More menu (CONTACTS-FILTER-BAR-2)", () => {
   const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
-  assert.match(src, /\[\["", "All"\], \["member", "Member"\], \["distributor", "Distributor"\]\]/);
+  assert.match(src, /\[\["", "All"\], \["affiliate", "Affiliates"\], \["member", "Members"\], \["distributor", "Distributors"\]\]/);
   assert.match(src, /dropdown\("ct-rank", "Rank"/);
   assert.match(src, /\["all", "All ranks"\]/);
   assert.match(src, /dropdown\("ct-mygroup", "My Group"/);
   assert.match(src, /\[\["all", "All groups"\], \[REFS, "My referrals"\]\]/); // My referrals is the first option after the default
   for (const r of ["Member", "Distributor", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]) assert.ok(src.includes(`"${r}"]`), r);
+  // DIST-OWN-PHONE-LOCAL-OK-RANKS-DIRECTOR-UP: the Rank dropdown is All ranks + Director..Diamond ED only (no Member / Distributor); the row chip still uses the full RANKS list
+  assert.match(src, /var ro = \[\["all", "All ranks"\]\]\.concat\(RANKS\.slice\(2\)\);/);
+  assert.match(src, /var RANKS = \[\["member", "Member"\], \["distributor", "Distributor"\], \["director", "Director"\]/); // full list kept for rankOf
+  assert.match(src, /if \(S\.rank && !ro\.some\(function \(o\) \{ return o\[0\] === S\.rank; \}\)\) S\.rank = ""/); // a stale member / distributor rank falls back to All ranks
+  const ranksList = /var RANKS = (\[\[.*?\]\]);/.exec(src)![1];
+  const ladder = (JSON.parse(ranksList) as string[][]).slice(2).map((r) => r[1]);
+  assert.deepEqual(["All ranks", ...ladder], ["All ranks", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]);
   assert.match(src, /btn\("New group"/);
   assert.doesNotMatch(src, /btn\("Legacy Distributor"/);
   assert.match(src, /btn\("Upload CSV"/);

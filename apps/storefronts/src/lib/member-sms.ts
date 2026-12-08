@@ -37,13 +37,48 @@ const today = (v: unknown): number => (typeof v === "number" && Number.isFinite(
 const channels = (b: unknown): unknown => ({ sms_available: obj(b).available === true, sms_enabled: obj(b).available === true });
 const unread = (b: unknown): unknown => ({ count: today(obj(b).unread_total) });
 const smsStatus = (b: unknown): unknown => ({ ...obj(b), enabled: obj(b).available === true, incoming_ready: obj(b).incoming_ready === true });
-const bulkStatus = (b: unknown): unknown => ({ ...obj(b), daily_limit: today(obj(obj(b).you).daily_limit) });
+const bulkStatus = (b: unknown): unknown => ({ ...obj(b), daily_limit: typeof obj(obj(b).you).daily_limit === "number" ? obj(obj(b).you).daily_limit : null }); // null: no cap on an own phone
 const conversations = (b: unknown): unknown => {
   const o = obj(b);
   return { items: list(o.items), stored_next_cursor: o.next_cursor ?? null, unread_total: today(o.unread_total) };
 };
 const thread = same; // the contract's thread has no channel or status: the screens read the channel from the sm_ ref
 const groupsList = (b: unknown): unknown => ({ results: list(obj(b).groups) });
+
+/** The distributor's own phone (ClickUp z8uq9mqqqe; backend apps/inquiries/api_member_sms.py, mirroring apps/members/api_owner_gateway.py). The ONE place the
+    status answer's fields are read: server_address; device (null or { name, enabled, forwards_incoming, last_poll_at, app_version, battery, charging, connection });
+    step_up { channel ("email", "sms" or ""), masked_destination }. The browser gets this fixed shape, and never anything else (a token is never in a status). */
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+const gatewayRead = (b: unknown): unknown => {
+  const o = obj(b), d = obj(o.device), s = obj(o.step_up), has = o.device !== null && typeof o.device === "object" && !Array.isArray(o.device);
+  return {
+    server_address: str(o.server_address),
+    device: has
+      ? {
+          name: str(d.name),
+          connection: str(d.connection),
+          last_poll_at: str(d.last_poll_at),
+          battery: typeof d.battery === "number" && Number.isFinite(d.battery) ? d.battery : null,
+          charging: d.charging === true,
+          app_version: str(d.app_version),
+          enabled: d.enabled !== false,
+          forwards_incoming: d.forwards_incoming === true,
+        }
+      : null,
+    step_up: { channel: s.channel === "email" || s.channel === "sms" ? s.channel : "", masked_destination: str(s.masked_destination) },
+  };
+};
+/** The step-up send's answer: { channel, masked_destination, resend_after_seconds, no_code_needed, sent }; nothing else reaches the browser. */
+const stepUpRead = (b: unknown): unknown => {
+  const o = obj(b), wait = o.resend_after_seconds;
+  return {
+    channel: o.channel === "email" || o.channel === "sms" ? o.channel : "",
+    masked_destination: str(o.masked_destination),
+    resend_after_seconds: typeof wait === "number" && Number.isFinite(wait) && wait > 0 ? Math.min(Math.floor(wait), 3600) : 0,
+    no_code_needed: o.no_code_needed === true,
+    sent: o.sent === true,
+  };
+};
 
 /** The contract call for a browser call, or null when the allow-list does not have it. `segments` are the path after /dashboard/sms/api/. */
 export function planOf(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
@@ -78,15 +113,27 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (GET && m(id("inquiries/sms/bulk/scheduled/:id"))) return to(`bulk/scheduled/${segments[4]}`);
   if (PATCH && m(id("inquiries/sms/bulk/scheduled/:id"))) return to(`bulk/scheduled/${segments[4]}/update`, b);
   if (POST && m(id("inquiries/sms/bulk/scheduled/:id/cancel"))) return to(`bulk/scheduled/${segments[4]}/cancel`);
+  // The distributor's own phone: status, pairing (the token comes back once), the step-up code, rotate and disable
+  if (GET && rest === "sms/gateway") return to("gateway", {}, gatewayRead);
+  if (POST && rest === "sms/gateway/register") return to("gateway/register", keep({ step_up_code: b.step_up_code }));
+  if (POST && rest === "sms/gateway/step-up") return to("gateway/step-up", {}, stepUpRead); // no body: any extra key is a 422
+  if (POST && rest === "sms/gateway/rotate") return to("gateway/rotate", keep({ step_up_code: b.step_up_code }));
+  if (POST && rest === "sms/gateway/disable") return to("gateway/disable", keep({ step_up_code: b.step_up_code }));
   // Contacts and groups, and the two-step CSV upload
-  if (GET && rest === "contacts/status") return to("contacts", {}, (r) => ({ contacts: true, count: today(obj(r).count) }));
-  if (GET && rest === "contacts") return to("contacts", keep({ q: query.q, group: query.group, cursor: query.cursor, limit: whole(query.limit) }));
+  // My Team is the store owner's screen with her own data (DIST-MY-TEAM-EXACT-COPY): every query the owner screen sends goes through
+  if (GET && rest === "contacts/status") return to("contacts/status");
+  if (GET && rest === "contacts") {
+    const rank = /^(member|distributor|director|senior_director|executive_director|gold_ed|platinum_ed|diamond_ed)$/.test(query.rank ?? "") ? query.rank : undefined;
+    const kind = /^(member|distributor|affiliate)$/.test(query.kind ?? "") ? query.kind : undefined;
+    return to("contacts", keep({ q: query.q, group: query.group, cursor: query.cursor, limit: whole(query.limit), referrals: query.referrals === "1" || query.referrals === "true" ? true : undefined, kind, rank }));
+  }
   if (POST && rest === "contacts") return to("contacts/create", b);
   if (GET && rest === "contacts/groups") return to("groups", {}, groupsList);
   if (POST && rest === "contacts/groups") return to("groups/create", b);
   if (PATCH && m(id("contacts/groups/:id"))) return to(`groups/${segments[2]}/update`, b);
   if (DELETE && m(id("contacts/groups/:id"))) return to(`groups/${segments[2]}/delete`);
   if (POST && /^contacts\/upload\/(check|save)$/.test(rest)) return to(`contacts/upload/${segments[2]}`, b);
+  if (GET && m(new RegExp(`^contacts/${ID}/main-group$`)) && segments[1] !== "groups") return to(`contacts/${segments[1]}/main-group`);
   if (GET && m(id("contacts/:id")) && segments[1] !== "groups" && segments[1] !== "status") return to(`contacts/${segments[1]}`);
   if (PATCH && m(id("contacts/:id")) && segments[1] !== "groups") return to(`contacts/${segments[1]}/update`, b);
   if (DELETE && m(id("contacts/:id")) && segments[1] !== "groups") return to(`contacts/${segments[1]}/delete`);

@@ -115,5 +115,6 @@ test("Business Settings holds the card slot, loads the script before business.js
   const dashCss = fs.readFileSync(path.join(ROOT, "assets", "css", "dash.css"), "utf8");
   assert.match(dashCss, /acct-grid:has\(> #ss-shop:not\(\[hidden\]\)\) > \[aria-labelledby="bs-h-web"\] \{ grid-column: 1; grid-row: 2; \}/);
   assert.match(dashCss, /> #ss-shop \{ grid-column: 1; grid-row: 3;/);
+  assert.match(dashCss, /acct-grid:has\(> #ss-shop:not\(\[hidden\]\)\) \{ grid-template-rows: auto auto 1fr; \}/);
   assert.match(dashCss, /> \[aria-labelledby="bs-h-legal"\] \{ grid-column: 2; grid-row: 2 \/ span 2; \}/);
 });

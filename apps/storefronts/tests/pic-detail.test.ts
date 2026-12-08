@@ -182,6 +182,9 @@ test("Health & Wellness: Overview lists ALL topics; Learn More opens the popup (
   const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
   assert.match(js, /showModal\(\)/);
   assert.match(js, /\[data-md-page='pic-topic'\] section\.pic-card/); // the popup shows the topic page's own sections
+  const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
+  assert.match(css, /\.pic-topic-dialog \{[^}]*width: min\(1100px, calc\(100vw - 32px\)\);[^}]*max-height: 80dvh;[^}]*overflow: clip;/); // landscape, 80% high, the box itself never scrolls
+  assert.match(css, /\.pic-topic-dlg-body section\.pic-card \{[^}]*padding: 0; border: 0;[^}]*background: none; box-shadow: none;/); // no card around each section
   const none = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ health: null }))] })), "sample-canister")).text();
   assert.doesNotMatch(none, /pic-topic-dialog/);
 });

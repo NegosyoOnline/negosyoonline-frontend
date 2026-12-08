@@ -1,7 +1,7 @@
-/* The 12.12 Mega Sale block of the member Home (ClickUp z8uq9mr0fk). One campaign column of about 1040px: Coach Ed's supplied hero banner as a single image, the countdown joined to its foot, a toolbar, three bundle cards, the reassurance strip and the closing banner (visual correction, 2026-12-08).
+/* The 12.12 Mega Sale block of the member Home (ClickUp z8uq9mr0fk). One campaign column that fills the full width of the Home body container (.mh, no fixed cap; the banner scales at its 1040:600 ratio): Coach Ed's supplied hero banner as a single image, the countdown joined to its foot, a toolbar, three bundle cards, the reassurance strip and the closing banner (visual correction, 2026-12-08).
    Prices and stock come from the server; this sheet only draws. Mobile first. The cart drawer is the sf-drawer of TWCinc's Sante merchant site (storefront.css), ported and renamed s12-drawer. Focus rings are the house light blue (never gold). */
 .s12 { --s12-dk: #00572D; --s12-dd: #003D21; --s12-gr: #008F25; --s12-br: #16B83E; --s12-head: #003D21; --s12-y: #FFD000; --s12-yh: #FFBF00; --s12-red: #E50914; --s12-sv: #FDE2E2; --s12-lg: #F0F8ED; --s12-body: #26352C; --s12-mut: #64748B; --s12-line: #DCE8DC;
-  width: 100%; max-width: 1040px; margin: 0 auto 22px; background: transparent; color: var(--s12-body); font-family: "Open Sans", system-ui, sans-serif; line-height: 1.45; }
+  width: 100%; max-width: none; margin: 0 0 22px; background: transparent; color: var(--s12-body); font-family: "Open Sans", system-ui, sans-serif; line-height: 1.45; }
 .s12 *, .s12 *::before, .s12 *::after { box-sizing: border-box; }
 .s12 button { font: inherit; cursor: pointer; }
 .s12 :focus-visible { outline: 3px solid #6C8CFF; outline-offset: 2px; }
@@ -12,7 +12,7 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12-ico { width: 22px; height: 22px; flex: none; } .s12-ico-sm { width: 18px; height: 18px; vertical-align: -3px; }
 .s12-sr { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-/* hero: the supplied banner, one image at its own 1040:600 ratio */
+/* hero: the supplied banner, one image scaling with the container width at its own 1040:600 ratio */
 .s12-hero { position: relative; line-height: 0; }
 .s12-hero-img { display: block; width: 100%; height: auto; border-radius: 22px 22px 0 0; }
 

@@ -68,6 +68,14 @@ test("parseState keeps the contract's shape and drops an unsafe photo address", 
   assert.equal(state({ reason: "affiliate", eligible: false }).reason, "affiliate");
 });
 
+test("the campaign block fills the Home body container: no fixed 1040px cap, banner scales at its ratio", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/css/sale-1212.css"), "utf8");
+  const root = css.match(/\n\.s12 \{[^}]*\}/)?.[0] ?? "";
+  assert.match(root, /width: 100%/); assert.doesNotMatch(root, /margin: 0 auto/);
+  assert.doesNotMatch(css, /max-width: *1040px/);
+  assert.match(css, /\.s12-hero-img \{[^}]*width: 100%; height: auto/);
+});
+
 test("the Home block: during, with the three bundles, countdown blocks, View details closed, the exact copy", () => {
   const out = saleSection(state(), new Date("2026-12-12T02:00:00Z"), "idem").value;
   assert.match(out, /<img class="s12-hero-img" src="\/assets\/sante\/img\/12-12-mega-sale-hero-1040x600\.webp\?v=[0-9a-f]{8}" alt="Santé 12\.12 Mega Sale, 70% OFF on select bundles\." width="1040" height="600" fetchpriority="high"/);

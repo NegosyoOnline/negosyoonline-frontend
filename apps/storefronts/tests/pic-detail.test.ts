@@ -315,6 +315,8 @@ test("ORDER-BUTTON-TO-MOBILE-APP: a desktop visitor with the fallback unset sees
   assert.equal([...both.matchAll(/class="pic-order"/g)].length, 2);
   assert.match(both, /href="https:\/\/apps\.apple\.com[^"]*"[^>]*>Order in the Santé Mobile App \(App Store\)/);
   assert.match(both, /href="intent:[^"]*"[^>]*>Order in the Santé Mobile App \(Google Play\)/);
+  const gapCss = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
+  assert.match(gapCss, /a\.pic-order \+ a\.pic-order \{ margin-top: 8px; \}/); // two stacked buttons keep a gap
   const one = orderBox(await orderPage({ ios: IOS, android: AND, fallback: "https://fallback.example.test/app" }, UA_DESK));
   assert.equal([...one.matchAll(/class="pic-order"/g)].length, 1);
   assert.match(one, /href="https:\/\/fallback\.example\.test\/app"/);

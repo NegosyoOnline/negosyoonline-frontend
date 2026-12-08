@@ -746,7 +746,7 @@ test("Mark registered opens its own pop-up (X, no Cancel, one Continue) on the s
   assert.equal(dlgBtns(t).length, 0, "closed after the save");
 });
 
-test("the Registration card shows Diamond and Sponsor lines, or No Diamond on record when the API sent none (ORDER-REG-SHOW-DIAMOND)", async () => {
+test("the Registration card shows the Diamond line, or No Diamond on record when the API sent none (ORDER-REG-SHOW-DIAMOND)", async () => {
   const base = { id: "m1", name: "Ana Santos", status: "in_registration", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" } };
   const open = async (extra: Record<string, unknown>) => {
     const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, can_book: false })], detail: { registration: { ...base, ...extra }, buyer_name: "Buyer SMP1" } });
@@ -754,13 +754,32 @@ test("the Registration card shows Diamond and Sponsor lines, or No Diamond on re
     return dlgText(t);
   };
   const full = await open({ diamond_username: "TopDiamond", diamond_name: "Top Diamond", sponsor_username: "spons1", sponsor_name: "Spon Sor" });
-  assert.match(full, /Diamond: TopDiamond - Top Diamond/); assert.match(full, /Sponsor: spons1 - Spon Sor/); assert.doesNotMatch(full, /No Diamond on record/);
+  assert.match(full, /Diamond: TopDiamond - Top Diamond/); assert.doesNotMatch(full, /Sponsor:/); assert.doesNotMatch(full, /No Diamond on record/);
   const nameless = await open({ diamond_username: "ghost", diamond_name: null, sponsor_username: "spons1", sponsor_name: "Spon Sor" });
   assert.match(nameless, /Diamond: ghost(?! -)/);
   const none = await open({ diamond_username: null, diamond_name: null, sponsor_username: null, sponsor_name: null });
   assert.match(none, /No Diamond on record/); assert.doesNotMatch(none, /Sponsor:/);
   const older = await open({});
   assert.match(older, /No Diamond on record/);
+});
+
+test("the Registration card starts with Full name, Distributor username, Email address and Source, in that order, then the Diamond (ORDER-REG-NAME-DIST-EMAIL, ORDER-REG-SHOW-SOURCE)", async () => {
+  const base = { id: "m1", name: "Ana Santos", status: "in_registration", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" }, first_name: "Ana", last_name: "Santos" };
+  const open = async (extra: Record<string, unknown>) => {
+    const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, can_book: false })], detail: { registration: { ...base, ...extra }, buyer_name: "Buyer SMP1" } });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    return dlgText(t);
+  };
+  const full = await open({ sponsor_username: "Distro", sponsor_name: "Dis Tro", diamond_username: "TopDiamond", diamond_name: "Top Diamond", buyer_email: "ana@example.test", source: { kind: "funnel_link", label: "Funnel (link of Distro - Dis Tro), Membership Pack page", funnel: "Membership Pack page" } });
+  const at = (s: string) => full.indexOf(s);
+  assert.ok(at("Full name") >= 0 && at("Full name") < at("Distributor username") && at("Distributor username") < at("Email address") && at("Email address") < at("Source") && at("Source") < at("Diamond: TopDiamond"), full);
+  assert.match(full, /Full name\s*Ana Santos/); assert.match(full, /Distributor username\s*Distro - Dis Tro/); assert.match(full, /ana@example\.test/);
+  assert.match(full, /Funnel \(link of Distro - Dis Tro\), Membership Pack page/); assert.doesNotMatch(full, /Sponsor:/);
+  assert.ok(at("Source") < at("First name") && at("Diamond: TopDiamond") < at("First name"), "the existing rows follow, unchanged in order");
+  const none = await open({ sponsor_username: null, sponsor_name: null, buyer_email: "ana@example.test", source: { kind: "funnel_store", label: "Funnel (store link)", funnel: "" } });
+  assert.match(none, /Distributor username\s*No distributor on record/); assert.match(none, /Funnel \(store link\)/);
+  const unknown = await open({ source: { kind: "not_recorded", label: "Source not recorded", funnel: "" } });
+  assert.match(unknown, /Source not recorded/);
 });
 
 type Pg = Awaited<ReturnType<typeof openPage>>;

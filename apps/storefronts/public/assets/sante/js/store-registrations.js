@@ -149,19 +149,29 @@
     if (row.status === "in_registration") { var m = btn("Mark registered", "no-btn-primary", function (b) { openDialog(row, "registered", b); }); m.setAttribute("id", "rg-open"); return m; }
     return null;
   }
-  /* The Diamond this member's account goes under, and the Sponsor it came from (ClickUp z8uq9mqwt1, ORDER-REG-SHOW-DIAMOND); owner-only, display only. Names the API did not find stay out; nothing is guessed. */
+  /* The Diamond this member's account goes under (ClickUp z8uq9mqwt1, ORDER-REG-SHOW-DIAMOND); owner-only, display only. Names the API did not find stay out; nothing is guessed. */
   function who(u, n) { return [u, n].filter(function (v) { return typeof v === "string" && v.trim(); }).join(" - "); }
   function diamondBlock(row) {
     var dia = who(row.diamond_username, row.diamond_name), spo = who(row.sponsor_username, row.sponsor_name), b = h("div", "rg-diamond");
     add(b, h("p", dia ? "rg-diamond-line" : "rg-diamond-line rg-none", dia ? "Diamond: " + dia : "No Diamond on record"));
-    if (spo) add(b, h("p", "rg-hint", "Sponsor: " + spo));
     return b;
+  }
+  /* The top of the card (ORDER-REG-NAME-DIST-EMAIL, ORDER-REG-SHOW-SOURCE): Full name, Distributor username (the sponsor the API chose: the funnel's for a funnel order), Email address, Source. Nothing is guessed: the API words the source. */
+  function topFacts(row) {
+    var dl = h("dl", "rg-facts"), spo = who(row.sponsor_username, row.sponsor_name);
+    function line(k, v, none) { add(dl, h("dt", "", k), h("dd", v ? "" : "rg-none", v || none)); }
+    line("Full name", typeof row.name === "string" ? row.name.trim() : "", "Not given");
+    line("Distributor username", spo, "No distributor on record");
+    if (typeof row.buyer_email === "string" || row.buyer_email === null) line("Email address", row.buyer_email || "", "Not given");
+    if (row.source && typeof row.source.label === "string" && row.source.label) line("Source", row.source.label, "Source not recorded");
+    return dl;
   }
   function card(row, noActions) {
     var c = h("article", "rg-card"), head = h("div", "rg-head"), chip = CHIPS[row.status];
     c.setAttribute("aria-label", "Registration, " + row.name + ", order " + row.order_number);
     add(head, add(h("div", "rg-who"), h("h3", "", "Registration"), h("p", "rg-sub", "Santé account set-up for " + row.name)), (R.chips[row.id] = chip ? h("span", chip[0], chip[1]) : null));
     c.appendChild(head);
+    c.appendChild(topFacts(row));
     c.appendChild(diamondBlock(row));
     if (typeof row.first_name === "string") { var nm = h("dl", "rg-facts"); fact(nm, "First name", row.first_name); fact(nm, "Last name", row.last_name); c.appendChild(nm); }
     if (row.status === "registered") {

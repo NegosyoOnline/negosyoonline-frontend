@@ -105,12 +105,19 @@ function addButton(b: SaleBundle, s: SaleState): Markup {
   return html`<button type="button" class="s12-add" data-s12-add="${b.id}">${icon("cart", "s12-ico s12-ico-btn")}<span>Add to Cart</span></button>`;
 }
 
+/** The scalloped red badge shape, one SVG shared by the three cards (16 scallops, white outline). */
+const BADGE = safe((() => {
+  const pts: string[] = [];
+  for (let i = 0; i < 32; i++) { const r = i % 2 ? 41 : 49; const a = (i * Math.PI) / 16; pts.push(`${(50 + r * Math.cos(a)).toFixed(1)},${(50 + r * Math.sin(a)).toFixed(1)}`); }
+  return `<svg class="s12-badge-bg" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><polygon points="${pts.join(" ")}" fill="#E50914" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`;
+})());
+
 function card(b: SaleBundle, s: SaleState): Markup {
   const pct = b.retail_centavos > 0 ? Math.round((b.savings_centavos / b.retail_centavos) * 100) : 0;
   return html`<article class="s12-card${b.sold_out ? " is-out" : ""}" data-s12-card="${b.id}" aria-labelledby="s12-n-${b.id}">
   <header class="s12-card-h"><span class="s12-label">${b.label}</span><h3 id="s12-n-${b.id}">${b.name}</h3></header>
   <div class="s12-card-b">
-    <div class="s12-pic-wrap">${composition(b)}${pct > 0 ? html`<span class="s12-badge" aria-label="${String(pct)} percent off"><b>${String(pct)}%</b><i>OFF</i></span>` : ""}</div>
+    <div class="s12-pic-wrap">${composition(b)}${pct > 0 ? html`<span class="s12-badge" role="img" aria-label="${String(pct)} percent off">${BADGE}<b>${String(pct)}%</b><i>OFF</i></span>` : ""}</div>
     <p class="s12-desc">${b.description}</p>
     <p class="s12-prices"><s aria-label="Retail value ${peso(b.retail_centavos)}">${peso(b.retail_centavos)}</s><strong>${peso(b.price_centavos)}</strong></p>
     <p class="s12-save">SAVE ${peso(b.savings_centavos)}</p>
@@ -119,31 +126,12 @@ function card(b: SaleBundle, s: SaleState): Markup {
 </article>`;
 }
 
-const LEAF = '<path d="M4 58C8 30 30 8 58 4c0 28-22 50-54 54z" fill="#1c9a2e"/><path d="M6 56 54 8" stroke="#0b6a20" stroke-width="2" fill="none"/>';
-function leaves(cls: string): Markup {
-  return html`<svg class="${cls}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${safe(LEAF)}</svg>`;
-}
+export const HERO = { file: "img/12-12-mega-sale-hero-1040x600.webp", width: 1040, height: 600, alt: "Santé 12.12 Mega Sale, 70% OFF on select bundles." };
 
-function hero(s: SaleState): Markup {
-  const can = photoOf(s.bundles, CANISTER);
-  const box = photoOf(s.bundles, BOX);
-  return html`<div class="s12-hero">
-  <div class="s12-hero-bg" aria-hidden="true"></div>
-  <div class="s12-hero-in">
-    <div class="s12-hero-copy">
-      <p class="s12-kicker">Our 12.12 Mega Sale!</p>
-      <h2 id="s12-h" class="s12-h1"><span class="s12-1212">12.12</span><span class="s12-ribbon"><span>MEGA SALE</span></span></h2>
-      <div class="s12-off"><strong>70% OFF</strong><span>ON SELECT BUNDLES</span></div>
-    </div>
-    <div class="s12-hero-pic">
-      ${leaves("s12-leaf s12-leaf-l")}${leaves("s12-leaf s12-leaf-r")}
-      <div class="s12-hero-stage" role="img" aria-label="Santé Barley Powder 10's box beside a Santé Barley canister with Stevia, 200g">
-        ${img(box, "s12-hbox")}${img(can, "s12-hcan")}
-      </div>
-      <div class="s12-pedestal"></div>
-    </div>
-  </div>
-</div>`;
+/** The hero: Coach Ed's supplied 1040x600 banner as one image (2026-12-08 visual correction), never overlaid, cropped or redrawn. The page heading is visually hidden so the banner's own headline is not repeated. */
+function hero(): Markup {
+  return html`<div class="s12-hero"><h2 id="s12-h" class="s12-sr">12.12 Mega Sale: 70% off select Santé bundles, December 11 to 15, 2026</h2>
+  <img class="s12-hero-img" src="${asset(HERO.file)}" alt="${HERO.alt}" width="${String(HERO.width)}" height="${String(HERO.height)}" fetchpriority="high" decoding="async" draggable="false"></div>`;
 }
 
 function blocks(s: SaleState, now: Date): Markup {
@@ -157,7 +145,7 @@ function countdown(s: SaleState, now: Date): Markup {
   return html`<div class="s12-count">
   <div class="s12-count-l">${icon("calendar", "s12-ico s12-ico-cal")}<div><h3 id="s12-count-h">12.12 Mega Sale</h3><p>December 11–15, 2026 Only!</p></div></div>
   <div class="s12-count-r">
-    <p class="s12-count-label" data-s12-label>${s.state === "before" ? "SALE STARTS IN" : "SALE ENDS IN"}</p>
+    <p class="s12-count-label" data-s12-label>${s.state === "before" ? "SALE STARTS IN:" : "SALE ENDS IN:"}</p>
     <div class="s12-blocks" role="timer" aria-live="off" aria-label="${s.state === "before" ? "Time until the sale starts" : "Time left in the sale"}" data-s12-count>${blocks(s, now)}</div>
   </div>
 </div>`;
@@ -222,10 +210,11 @@ export function saleSection(s: SaleState, now: Date, idem: string): Markup {
   if (s.state === "after") return html`<section class="s12 s12-over" id="s12" aria-label="12.12 Mega Sale"><p role="status">${ENDED_TEXT}</p></section>`;
   const data = { phase: s.state, starts_at: s.starts_at, ends_at: s.ends_at, server_now: s.server_now, eligible: s.eligible, reason: s.reason, bundles: s.bundles.map((b) => ({ ...b, packshot: Object.hasOwn(BUNDLE_PACKSHOTS, b.id) ? asset(BUNDLE_PACKSHOTS[b.id].file) : "" })), api: SALE_API, max: MAX_QTY, orders: SALE_ORDERS_PATH };
   return html`<section class="s12" id="s12" aria-labelledby="s12-h">
-${hero(s)}
+${hero()}
 ${countdown(s, now)}
-<div class="s12-more"><button type="button" class="s12-viewbtn" id="s12-view" aria-expanded="false" aria-controls="s12-details">View details</button><button type="button" class="s12-cartbtn" data-s12-open aria-label="Shopping cart, 0 bundles">${icon("cart", "s12-ico s12-ico-sm")} Cart <span data-s12-count-badge>(0)</span></button><a class="s12-orders" href="${SALE_ORDERS_PATH}">Your 12.12 orders</a></div>
+<div class="s12-more"><button type="button" class="s12-viewbtn" id="s12-view" aria-expanded="false" aria-controls="s12-details">View details</button></div>
 <div class="s12-details" id="s12-details" hidden>
+  <div class="s12-bar"><h3 class="s12-bar-t">Shop Our 12.12 Exclusive Bundles</h3><div class="s12-bar-r"><a class="s12-orders" href="${SALE_ORDERS_PATH}">Your 12.12 Orders</a><button type="button" class="s12-cartbtn" data-s12-open aria-label="Shopping cart, 0 bundles">${icon("cart", "s12-ico s12-ico-sm")} <span>Cart <span data-s12-count-badge>(0)</span></span></button></div></div>
   <div class="s12-bundles" id="s12-bundles">
     ${s.eligible ? "" : html`<p class="s12-note s12-note-no" role="status">${INELIGIBLE_TEXT}</p>`}
     <div class="s12-cards">${s.bundles.map((b) => card(b, s))}</div>
@@ -233,8 +222,7 @@ ${countdown(s, now)}
   <ul class="s12-trust">${TRUST.map(([i, t]) => html`<li>${icon(i, "s12-ico s12-ico-trust")}<span>${t}</span></li>`)}</ul>
   <div class="s12-final"><div class="s12-final-in">
     <h3>${icon("cart", "s12-ico s12-ico-final")}<span>Stock Up. Save More. Live Healthier!</span></h3>
-    <p>December 11–15, 2026 Only · Until Supplies Last</p><p>Prepaid Transactions Only · Free Shipping Nationwide</p>
-    <a class="s12-shopnow" href="#s12-bundles" data-s12-scroll>SHOP THE 12.12 MEGA SALE</a>
+    <p>December 11–15, 2026 Only · Until Supplies Last</p><p>Prepaid Only · Free Shipping Nationwide</p>
   </div></div>
 </div>
 ${drawer(idem)}

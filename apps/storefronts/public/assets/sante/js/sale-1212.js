@@ -241,7 +241,7 @@
   if (viewBtn && details) viewBtn.addEventListener("click", function () {
     var open = viewBtn.getAttribute("aria-expanded") !== "true";
     viewBtn.setAttribute("aria-expanded", open ? "true" : "false"); viewBtn.textContent = open ? "Hide details" : "View details"; details.hidden = !open;
-    if (open) { var t = q("#s12-bundles"); if (t && t.scrollIntoView) t.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "start" }); }
+    if (open) { var t = q("#s12-details"); if (t && t.scrollIntoView) t.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "start" }); }
   });
   qa("[data-s12-scroll]").forEach(function (a) { a.addEventListener("click", function (e) { var t = document.getElementById("s12-bundles"); if (t && t.scrollIntoView) { e.preventDefault(); t.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); } }); });
 

@@ -70,9 +70,16 @@ test("parseState keeps the contract's shape and drops an unsafe photo address", 
 
 test("the Home block: during, with the three bundles, countdown blocks, View details closed, the exact copy", () => {
   const out = saleSection(state(), new Date("2026-12-12T02:00:00Z"), "idem").value;
-  assert.match(out, /Our 12\.12 Mega Sale!/);
-  assert.doesNotMatch(out, /Biggest Sale/);
-  assert.match(out, /70% OFF Exclusive Bundles/);
+  assert.match(out, /<img class="s12-hero-img" src="\/assets\/sante\/img\/12-12-mega-sale-hero-1040x600\.webp\?v=[0-9a-f]{8}" alt="Santé 12\.12 Mega Sale, 70% OFF on select bundles\." width="1040" height="600" fetchpriority="high"/);
+  assert.match(out, /<h2 id="s12-h" class="s12-sr">/);
+  assert.doesNotMatch(out, /s12-1212|s12-ribbon|s12-off|s12-hcan|s12-hbox|s12-pedestal|s12-leaf|s12-hero-bg|Our 12\.12 Mega Sale!|Biggest Sale/);
+  assert.match(out, /Shop Our 12\.12 Exclusive Bundles/); assert.match(out, />Your 12\.12 Orders</);
+  assert.equal((out.match(/<li><svg class="s12-ico s12-ico-trust"/g) ?? []).length, 4);
+  for (const t of ["70% OFF Exclusive Bundles", "Free Shipping Nationwide", "Secure Checkout", "Exclusive for Members &amp; Distributors"]) assert.ok(out.includes(`<span>${t}</span>`), t);
+  assert.doesNotMatch(out, /40% Member Discount/);
+  assert.match(out, /Stock Up\. Save More\. Live Healthier!/); assert.match(out, /Prepaid Only · Free Shipping Nationwide/);
+  assert.equal((out.match(/class="s12-badge"/g) ?? []).length, 3); assert.equal((out.match(/<b>70%<\/b><i>OFF<\/i>/g) ?? []).length, 3);
+  for (const t of ["Canister Duo Pack", "SB 10&#x27;s Value Pack", "Canister + SB 10&#x27;s Pack", "₱5,600", "₱1,680", "SAVE ₱3,920", "₱5,920", "₱1,776", "SAVE ₱4,144", "₱5,760", "₱1,728", "SAVE ₱4,032", "2 Canisters (200g each)", "8 Boxes of SB 10&#x27;s", "1 Canister + 4 Boxes of SB 10&#x27;s"]) assert.ok(out.includes(t), t);
   assert.match(out, /id="s12-view" aria-expanded="false" aria-controls="s12-details">View details/);
   assert.match(out, /id="s12-details" hidden/);
   assert.match(out, /SALE ENDS IN/);

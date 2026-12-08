@@ -60,6 +60,18 @@ test("a distributor with SMS Marketing gets every page, with the member chrome a
   }
 });
 
+test("the old ?tab=contacts address of SMS Marketing goes to Partnership > My Team; the Add contact dialog New SMS uses stays", async () => {
+  const f = fake({ "member/me": [DIST], "member/pack": [NOPACK] });
+  const res = await smsPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/sms/?tab=contacts"));
+  assert.equal(res.status, 308);
+  assert.equal(res.headers.get("location"), "/dashboard/partnership/#team");
+  const inbox = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "sms-inbox.js"), "utf8");
+  assert.doesNotMatch(inbox, /ib-ctpane|mountContacts|view-contacts|tab=contacts/);
+  const page = await (await smsPage(dashOf(fake({ "member/me": [DIST], "member/pack": [NOPACK] }), "http://www.santetest.com/dashboard/partnership/sms/"))).text();
+  assert.match(page, /id="ct-dialog-slot"/);
+  assert.doesNotMatch(page, /data-sample=/);
+});
+
 test("a member without sms_marketing goes to Home from every page, and nothing else is read", async () => {
   for (const kind of ["sms", "bulk", "schedule"]) {
     const f = fake({ "member/me": [PLAIN] });
@@ -162,9 +174,15 @@ test("the proxy sends only the fields the contract lists, and reads the contract
   assert.equal(b.daily_limit, 200);
   assert.equal(b.left_today, 150);
   assert.deepEqual(plan("GET", "contacts/groups")!.adapt({ groups: [{ id: "g1", name: "A", count: 2 }] }), { results: [{ id: "g1", name: "A", count: 2 }] });
-  assert.deepEqual(plan("GET", "contacts/status")!.payload, {}); // count is the total of every match: no limit trick
-  assert.deepEqual(plan("GET", "contacts/status")!.adapt({ results: [{ id: "c1", first_name: "A", last_name: "", mobile_masked: "0917***4567", groups: [{ id: "g1", name: "A" }], opted_out: false }], next: "c1", count: 7 }), { contacts: true, count: 7 });
+  assert.equal(plan("GET", "contacts/status")!.path, "contacts/status"); // the owner's status answer: {contacts, count, max, referrals}
+  assert.deepEqual(plan("GET", "contacts/status")!.payload, {});
+  assert.deepEqual(plan("GET", "contacts/status")!.adapt({ contacts: true, count: 7, max: null, referrals: 2 }), { contacts: true, count: 7, max: null, referrals: 2 });
+  assert.equal(plan("GET", "contacts/cont_1/main-group")!.path, "contacts/cont_1/main-group"); // read when a contact is opened for edit: null for her
   assert.deepEqual(plan("GET", "contacts", { q: "an", group: "g1", cursor: "c", limit: "50", zzz: "1" })!.payload, { q: "an", group: "g1", cursor: "c", limit: 50 });
+  // every query the owner's My Team sends (DIST-MY-TEAM-EXACT-COPY, MY-TEAM-AFFILIATE-FILTER)
+  assert.deepEqual(plan("GET", "contacts", { referrals: "1", kind: "distributor", rank: "director" })!.payload, { referrals: true, kind: "distributor", rank: "director" });
+  for (const kind of ["member", "distributor", "affiliate"]) assert.equal(plan("GET", "contacts", { kind })!.payload.kind, kind, kind);
+  assert.deepEqual(plan("GET", "contacts", { referrals: "0", kind: "boss", rank: "king" })!.payload, {});
   assert.deepEqual(queryOf(new URLSearchParams("q=ann&channel=sms&Bad=1&long=" + "x".repeat(201))), { q: "ann", channel: "sms" });
   assert.ok(PASS.has(422) && !PASS.has(500));
 });
@@ -225,7 +243,7 @@ test("the New SMS helpers: 160 characters, plain text, no links, contacts only",
   assert.equal(u.problem("Hello Ana!", 160), "");
   assert.equal(u.problem("", 160), "");
   assert.match(u.problem("x".repeat(161), 160), /over 160 characters/);
-  assert.match(u.roomText({ you: { left_today: 150, daily_limit: 200 }, site: { left_today: 1800, daily_limit: 2000 } }), /You can send 150 more texts today \(limit 200\)\. The Santé line has 1,800 left today \(limit 2,000\)\./);
+  assert.match(u.roomText({ you: { left_today: 150, daily_limit: 200 }, site: { left_today: 1800, daily_limit: 2000 } }), /^You can send 150 more texts today \(limit 200\)\.$/);
   assert.equal(u.roomText({}), "");
   assert.match(u.problem("see https://example.com", 160), /web link/);
   assert.match(u.problem("see example.ph now", 160), /web link/);
@@ -249,10 +267,12 @@ test("the shim: the dash's site paths go to this storefront's proxy; a member ha
   assert.equal((await d.call("GET", "/elsewhere/")).status, 404);
 });
 
-test("the page tabs are Inbox, Bulk SMS, Schedule SMS and Settings (the line's status, FIX-2 G4), at the Partnership frame's paths", () => {
+test("the page tabs are Inbox, Bulk SMS, Schedule SMS and Settings (their own phone, DIST-OWN-PHONE), at the Partnership frame's paths; Contacts moved into My Team (DIST-CONTACTS-IN-MY-TEAM)", () => {
   const w = load(["sms-dash.js", "sms-compose.js", "sms-bulk.js", "sms-schedule.js", "sms-contacts.js", "sms-inbox.js"]);
   const u = w.NOInbox.util;
   assert.deepEqual(JSON.parse(JSON.stringify(u.pageTabs("sms"))), [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"], ["settings", "Settings"]]);
+  assert.equal(u.normTab("sms", "contacts"), ""); // an old ?tab=contacts opens the Inbox
+  assert.equal(u.pathOf("sms", "contacts"), "/dashboard/partnership/sms/");
   assert.equal(u.normTab("sms", "settings"), "settings");
   assert.equal(u.normTab("inbox", "settings"), "");
   assert.equal(u.pathOf("sms", "settings"), "/dashboard/partnership/sms/?tab=settings");
@@ -271,21 +291,67 @@ test("the old SMS Marketing addresses redirect into the Partnership frame (308),
   }
 });
 
-test("Settings of a distributor (FIX-2 G4): the line's status, read-only, from what the status route says; no store switch, no phone, no app steps", () => {
+test("Settings of a distributor (DIST-OWN-PHONE): their own phone card, the status words, the one APK URL, no store line", () => {
   const w = load(["sms-settings.js"]);
   const u = w.NOSmsSettings.util;
-  const j = (x: unknown) => JSON.parse(JSON.stringify(x));
-  assert.deepEqual(j(u.stateOf({ line_ready: true, phone_online: true })), ["ok", "Ready"]);
-  assert.deepEqual(j(u.stateOf({ line_ready: true, phone_online: false })), ["warn", "Offline"]);
-  assert.deepEqual(j(u.stateOf({ line_ready: false, phone_online: true })), ["warn", "Not ready"]);
-  assert.deepEqual(j(u.stateOf(null)), ["neutral", "Not known"]);
-  assert.equal(u.roomLine({ left_today: 150, daily_limit: 200 }), "150 of 200 left today");
-  const facts = j(u.facts({ line_ready: true, phone_online: true, incoming_ready: false, you: { left_today: 150, daily_limit: 200 }, site: { left_today: 1800, daily_limit: 2000 }, window: { start: "06:00", end: "22:00" }, in_window: true, mobile_verified: true }));
-  assert.deepEqual(facts, [["Santé line phone", "Online"], ["Replies arriving", "Off"], ["Your texts", "150 of 200 left today"], ["Santé line", "1,800 of 2,000 left today"], ["Sending window", "06:00 to 22:00 Manila time (open now)"], ["Your mobile number", "Verified"]]);
-  assert.deepEqual(j(u.facts({ line_ready: false, blocked_message: "SMS Marketing is not available right now." }))[0], ["Why texts are held", "SMS Marketing is not available right now."]);
-  assert.deepEqual(j(u.facts({})), []);
+  assert.equal(u.stateKey(null), "no_phone");
+  assert.equal(u.stateKey({ connection: "connected" }), "connected");
+  assert.equal(u.stateKey({ connection: "offline" }), "offline");
+  assert.equal(u.stateKey({ connection: "waiting" }), "waiting");
+  assert.equal(u.stateKey({ enabled: false }), "disabled");
+  assert.equal(u.stateKey({ connection: "disabled" }), "disabled");
+  assert.equal(u.address({ server_address: "https://api.example.com" }), "https://api.example.com");
+  assert.equal(u.address({ server_address: "javascript:alert(1)" }), "");
+  assert.equal(u.refusedText({ status: 409, data: { code: "phone_exists" } }, "x"), "You already have a phone. Use Replace phone to change it.");
+  for (const c of ["no_phone", "phone_disabled", "step_up_required", "reauth_required", "wrong_code", "code_expired", "code_burned", "rate_limited"]) assert.notEqual(u.refusedText({ status: 403, data: { code: c } }, "FALLBACK"), "FALLBACK", c);
+  assert.equal(u.refusedText({ status: 403, data: { code: "step_up_channel_unavailable" } }, "FALLBACK"), "FALLBACK");
+  assert.equal(u.refusedText({ status: 429, data: {} }, "x"), "Too many tries. Wait a little and try again.");
+  assert.equal(u.ago(new Date(Date.now() - 5 * 60000).toISOString()), "5 minutes ago");
   const src = readFileSync(path.join(JS, "sms-settings.js"), "utf8");
-  assert.doesNotMatch(src, /sms_enabled|sms-gateway|\.call\("(POST|PATCH|PUT|DELETE)"/);
+  assert.equal(u.GATEWAY_APP_URL, "https://qwas8x6ypjvemymt.public.blob.vercel-storage.com/negosyoonline-sms-gateway-0.2.0.apk"); // the same file as the store owner's card
+  const owner = readFileSync(path.join(JS, "store-sms.js"), "utf8");
+  assert.ok(owner.includes(`GATEWAY_APP_URL = "${u.GATEWAY_APP_URL}"`), "same APK URL as store-sms.js");
+  assert.doesNotMatch(src, /Santé store's line|Santé line|innerHTML|localStorage|sessionStorage/);
+  for (const route of ["sms/gateway/", "sms/gateway/register/", "sms/gateway/step-up/", "sms/gateway/rotate/", "sms/gateway/disable/"]) assert.ok(src.includes(route), route);
+  for (const words of ["not shown again", "own SIM and load", "cannot send texts", "only through your own Android phone and SIM", "Replace phone", "Disable phone", "Set up your phone", "Download"]) assert.ok(src.includes(words), words);
+});
+
+test("no own phone (no_line): New SMS, Bulk and Schedule say Connect your phone in Settings to send, and the Santé line count is gone", () => {
+  const w = load(["sms-dash.js", "sms-compose.js", "sms-bulk.js"]);
+  const u = w.NOInboxSms.util;
+  assert.equal(u.noLine({ no_line: true }), true);
+  assert.equal(u.noLine({ own_phone: false }), true);
+  assert.equal(u.noLine({ blocked: "no_line" }), true);
+  assert.equal(u.noLine({ own_phone: true, no_line: false }), false);
+  assert.equal(u.noLine(null), false);
+  assert.equal(u.NO_PHONE, "Connect your phone in Settings to send.");
+  assert.equal(u.SETTINGS_PATH, "/dashboard/partnership/sms/?tab=settings");
+  assert.equal(w.NOInboxBulk.util.blockedText({ blocked: "no_line" }), "Connect your phone in Settings to send.");
+  assert.equal(w.NOInboxBulk.util.blockedText({ no_line: true }), "Connect your phone in Settings to send.");
+  assert.equal(w.NOInboxBulk.util.blockedText({}), "");
+  assert.equal(u.roomText({ you: { daily_limit: null, used_today: 3, left_today: null }, site: { daily_limit: null, used_today: null, left_today: null }, left_today: null }), ""); // no cap on an own phone: no "null" or "NaN"
+  assert.equal(u.refusal({ status: 409, data: { code: "no_line", message: "x" } }), "Connect your phone in Settings to send.");
+  assert.equal(w.NOInboxBulk.util.refusal({ status: 409, data: { code: "no_line" } }, "f"), "Connect your phone in Settings to send.");
+  assert.equal(u.roomText({ you: { left_today: 5, daily_limit: 10 }, site: { left_today: 1, daily_limit: 2 } }), "You can send 5 more texts today (limit 10).");
+  for (const f of ["sms-compose.js", "sms-bulk.js", "sms-schedule.js"]) assert.doesNotMatch(readFileSync(path.join(JS, f), "utf8"), /Santé (SMS )?line/, f);
+});
+
+test("the proxy has the distributor's own-phone routes, with one place that reads the status", () => {
+  const j = (x: unknown) => JSON.parse(JSON.stringify(x));
+  const status = planOf("GET", ["sms", "gateway"], {}, null);
+  assert.equal(status?.path, "gateway");
+  assert.deepEqual(j(status?.adapt({ server_address: "https://x.test", device: { name: "line-m-1", connection: "connected", last_poll_at: "t", battery: 80, charging: true, app_version: "0.2.0", enabled: true, forwards_incoming: true, token: "SECRET", token_hash: "h" }, step_up: { channel: "email", masked_destination: "a***@x" }, extra: 1 })),
+    { server_address: "https://x.test", device: { name: "line-m-1", connection: "connected", last_poll_at: "t", battery: 80, charging: true, app_version: "0.2.0", enabled: true, forwards_incoming: true }, step_up: { channel: "email", masked_destination: "a***@x" } });
+  assert.deepEqual(j(status?.adapt({ server_address: "https://x.test", device: null, step_up: { channel: "", masked_destination: "" } })).step_up, { channel: "", masked_destination: "" });
+  assert.equal(j(status?.adapt({ server_address: "https://x.test", device: null })).device, null);
+  assert.deepEqual(j(planOf("POST", ["sms", "gateway", "register"], {}, { junk: 1 })), { path: "gateway/register", payload: {} });
+  assert.deepEqual(j(planOf("POST", ["sms", "gateway", "register"], {}, { step_up_code: "123456", junk: 1 })), { path: "gateway/register", payload: { step_up_code: "123456" } });
+  assert.deepEqual(j(planOf("POST", ["sms", "gateway", "disable"], {}, { step_up_code: "123456", junk: 1 })), { path: "gateway/disable", payload: { step_up_code: "123456" } });
+  const step = planOf("POST", ["sms", "gateway", "step-up"], {}, { channel: "email", purpose: "sms_line_rotate", junk: 1 });
+  assert.deepEqual(j({ path: step?.path, payload: step?.payload }), { path: "gateway/step-up", payload: {} }); // no body: any extra key is a 422
+  assert.deepEqual(j(step?.adapt({ kind: "x", step: 1, channel: "sms", masked_destination: "09***", resend_after_seconds: 45, no_code_needed: false, sent: true, extra: 1 })), { channel: "sms", masked_destination: "09***", resend_after_seconds: 45, no_code_needed: false, sent: true });
+  assert.deepEqual(j(planOf("POST", ["sms", "gateway", "rotate"], {}, { step_up_code: "123456", junk: 1 })), { path: "gateway/rotate", payload: { step_up_code: "123456" } });
+  for (const [m, p] of [["POST", ["sms", "gateway"]], ["GET", ["sms", "gateway", "register"]], ["DELETE", ["sms", "gateway"]], ["POST", ["sms", "gateway", "other"]]] as const) assert.equal(planOf(m, p, {}, {}), null, `${m} ${p.join("/")}`);
 });
 
 test("the distributor's SMS page carries the Settings holder and its script before the Inbox, and ?tab=settings opens it", async () => {
@@ -295,6 +361,15 @@ test("the distributor's SMS page carries the Settings holder and its script befo
   assert.match(page, /id="ib-settings" hidden/);
   assert.match(page, /id="ds-root"/);
   assert.match(page, /data-tab="settings"/);
+});
+
+test("SMS Marketing has no Contacts tab (DIST-CONTACTS-IN-MY-TEAM): the contacts script still loads before the Inbox for the Add contact dialog", async () => {
+  const { smsContent, SMS_SCRIPTS, SMS_TITLES } = await import("../src/views/sante/sms.ts");
+  assert.ok(SMS_SCRIPTS.indexOf("js/sms-contacts.js") > -1 && SMS_SCRIPTS.indexOf("js/sms-contacts.js") < SMS_SCRIPTS.indexOf("js/sms-inbox.js"));
+  assert.equal("contacts" in SMS_TITLES, false);
+  assert.doesNotMatch(smsContent("").value, /view-contacts|data-sample/);
+  const st = readFileSync(path.join(JS, "sms-settings.js"), "utf8");
+  assert.equal(st.split("Without a connected phone you cannot send texts.").length - 1, 1, "that sentence shows once, in the cost line");
 });
 
 test("the Inbox card is sized from its real top so the composer is on screen without scrolling (ClickUp z8uq9mq8a4)", () => {

@@ -20,9 +20,10 @@
   var PAUSES = {
     outside_window: "Paused: it is outside sending hours (6:00 am to 10:00 pm, Manila time). It goes on at 6:00 am.",
     daily_cap: "Paused: today's limit is reached. It goes on tomorrow morning.",
-    phone_offline: "Paused: the Santé SMS line is offline. It goes on when the line is back."
+    phone_offline: "Paused: your phone is offline. It goes on when your phone is back."
   };
-  var NO_LINE = "SMS Marketing is not available right now.";
+  var NO_LINE = "Connect your phone in Settings to send."; /* no own phone (no_line) */
+  function noLinked(node, st) { var u = window.NOInboxSms && window.NOInboxSms.util; return u && u.noLine(st) ? u.linkNoPhone(node) : node; }
   var PAGE = 5; /* recipients per View step: the first 5, then 5 more at a time (the server pages with ?limit= and next) */
 
   function available(st) { return !!st && typeof st === "object" && st.available === true; }
@@ -146,6 +147,8 @@
   }
   /* The words for a 'blocked' status: the server's message, with a safe fallback. */
   function blockedText(st) {
+    var su = window.NOInboxSms && window.NOInboxSms.util;
+    if (st && su && su.noLine(st)) return NO_LINE; /* no own phone: never a store or platform fallback (DIST-OWN-PHONE) */
     if (!st || !st.blocked) return "";
     if (typeof st.blocked_message === "string" && st.blocked_message) return st.blocked_message;
     return st.blocked === "no_line" ? NO_LINE : "SMS Marketing is not available right now.";
@@ -153,6 +156,7 @@
   /* The words for a call that did not go: the server's message, a field message, or a plain fallback; never an error code. */
   function refusal(res, fallback) {
     var d = res && res.data, f = d && d.fields, first = f ? f[Object.keys(f)[0]] : null;
+    if (d && d.code === "no_line") return NO_LINE;
     if (d && typeof d.message === "string" && d.message) return d.message;
     if (typeof first === "string" && first) return first;
     if (Array.isArray(first) && typeof first[0] === "string" && first[0]) return first[0];
@@ -184,7 +188,7 @@
   function continueWhy(b) { return typeof b.continue_blocked_message === "string" && b.continue_blocked_message ? b.continue_blocked_message : CONTINUE_NOT_NOW; }
   function continueQuestion(b) {
     var n = num(b && b.continue_count);
-    return n > 0 ? "Continue sending " + plural(n, "text", "texts") + " from the Santé SMS line?" : "Continue sending the texts that were not sent, from the Santé SMS line?";
+    return n > 0 ? "Continue sending " + plural(n, "text", "texts") + " from your phone?" : "Continue sending the texts that were not sent, from your phone?";
   }
   /* The ids of a pick (groups or contacts), for the audience and batch bodies. */
   function idsOf(list) { return list.map(function (x) { return x.id; }); }
@@ -445,7 +449,7 @@
       if (st.note) body.appendChild(note(st.note, false));
       var blocked = blockedText(s);
       if (blocked) {
-        body.appendChild(note(blocked, true));
+        body.appendChild(noLinked(note(blocked, true), s));
       }
       if (running) { body.appendChild(progressCard(s.active_batch)); body.appendChild(costLine(s)); }
       /* the History card; its Send Bulk SMS button is hidden while a batch is sending (and while the line is blocked) */
@@ -514,11 +518,11 @@
       var main = h("div", "ib-bk-colmain"), aside = h("div", "ib-bk-aside");
       var blocked = blockedText(s);
       if (blocked) {
-        main.appendChild(note(blocked, true));
+        main.appendChild(noLinked(note(blocked, true), s));
         main.appendChild(ui.btn("Back to history", "ghost", function () { closeForm(); }));
         cols.appendChild(main); body.appendChild(cols); return;
       }
-      if (s.phone_online === false) main.appendChild(note("The Santé SMS line is offline. Texts wait until it is back.", true));
+      if (s.phone_online === false) main.appendChild(note("Your phone is offline. Texts wait until it is back.", true));
       var card = dcard("ib-bk-h-new", "New batch: write the text and choose who gets it"); card.classList.add("ib-bk-formcard");
       card.appendChild(form(s));
       main.appendChild(card);
@@ -620,7 +624,7 @@
     function openDialog() {
       if (st.sending || !readyCount() || !textOk() || !st.preview || document.getElementById("ib-bk-dlg")) return;
       var n = num(st.aud.will_send);
-      showDialog("Start sending?", "Send to " + (st.audience === "pick" ? plural(n, "recipient", "recipients") : plural(n, "contact", "contacts")) + " from the Santé SMS line?", "Yes, send", "ib-bk-go",
+      showDialog("Start sending?", "Send to " + (st.audience === "pick" ? plural(n, "recipient", "recipients") : plural(n, "contact", "contacts")) + " from your phone?", "Yes, send", "ib-bk-go",
         function (x) { confirmSend(x, n); });
     }
     /* The one confirm dialog (Back and the yes button): Start sending and Continue sending both use it. retId is the button focus goes back to on Back. */
@@ -680,7 +684,7 @@
           draw(); return;
         }
         var n = num(b.continue_count);
-        toast("Sending continued.", n > 0 ? plural(n, "text goes", "texts go") + " out from the Santé SMS line." : "Your texts go out from the Santé SMS line."); ui.say("Sending continued.");
+        toast("Sending continued.", n > 0 ? plural(n, "text goes", "texts go") + " out from your phone." : "Your texts go out from your phone."); ui.say("Sending continued.");
         st.aud = null; refreshAll();
       });
     }
@@ -697,7 +701,7 @@
         if (res.status === 404) { gone(); return; }
         var tb = document.getElementById("ib-bk-test");
         if (tb) ui.busy(tb, false);
-        if (res.ok) { toast("A test text is on its way to your phone.", "It goes to your own verified mobile and counts as one of today's texts."); ui.say("Test text is on its way."); return; }
+        if (res.ok) { toast("A test text is on its way to your phone.", "It goes to your own verified mobile."); ui.say("Test text is on its way."); return; }
         toast(refusal(res, "The test text could not be sent."), "", "error");
       });
     }
@@ -720,7 +724,7 @@
         }
         st.key = null; st.text = ""; st.preview = null; st.prevErr = ""; st.testNote = ""; st.note = ""; st.aud = null;
         st.status.active_batch = res.data; st.view = "main";
-        toast("Sending started.", "Your texts go out from the Santé SMS line."); ui.say("Sending started.");
+        toast("Sending started.", "Your texts go out from your phone."); ui.say("Sending started.");
         draw(); schedulePoll(); loadHistory(null, true);
       });
     }

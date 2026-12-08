@@ -527,15 +527,16 @@
      dropdown (My referrals first, then the owner's own groups), all house dropdowns (never native). The three combine with AND, together with the search. */
   var RANKS = [["member", "Member"], ["distributor", "Distributor"], ["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"]];
   function kindCounts() {
-    var all = S.status ? num(S.status.count) : 0, m = null, d = null;
-    (S.groups || []).forEach(function (g) { if (!builtin(g)) return; var n = num(g.count); if (String(g.name) === "Members") m = (m || 0) + n; else d = (d || 0) + n; });
-    return { "": all, member: m, distributor: d };
+    var all = S.status ? num(S.status.count) : 0, m = null, d = null, a = null;
+    /* each counter is one set of built-in groups and never overlaps another (MY-TEAM-AFFILIATE-FILTER): Members, Affiliates, and every other built-in group is a Distributor */
+    (S.groups || []).forEach(function (g) { if (!builtin(g)) return; var n = num(g.count); if (String(g.name) === "Members") m = (m || 0) + n; else if (String(g.name) === "Affiliates") a = (a || 0) + n; else d = (d || 0) + n; });
+    return { "": all, affiliate: a, member: m, distributor: d };
   }
   function paintSeg() {
     var box = byId("ct-side"); if (!box || !S) return;
     clear(box);
     var counts = kindCounts();
-    [["", "All"], ["member", "Member"], ["distributor", "Distributor"]].forEach(function (k) {
+    [["", "All"], ["affiliate", "Affiliates"], ["member", "Members"], ["distributor", "Distributors"]].forEach(function (k) {
       var on = S.kind === k[0], b = h("button", "ct-seg-b" + (on ? " is-on" : ""));
       b.setAttribute("type", "button"); b.setAttribute("data-kind", k[0] || "all"); b.setAttribute("aria-pressed", on ? "true" : "false");
       add(b, h("span", "ct-chip-name", k[1]));
@@ -549,7 +550,9 @@
     paintSeg();
     clear(rb); clear(gbx);
     rb.appendChild(icon(IC.crown, 16)); gbx.appendChild(icon(IC.users, 16));
-    var ro = [["all", "All ranks"]].concat(RANKS);
+    /* DIST-OWN-PHONE-LOCAL-OK-RANKS-DIRECTOR-UP (Coach Ed, 2026-12-08): the Member / Distributor split is already the All | Member | Distributor filter, so this list starts at Director and runs up to Diamond ED */
+    var ro = [["all", "All ranks"]].concat(RANKS.slice(2));
+    if (S.rank && !ro.some(function (o) { return o[0] === S.rank; })) S.rank = ""; /* a stale member / distributor rank falls back to All ranks */
     add(rb, dropdown("ct-rank", "Rank", ro, S.rank || "all", function (v) { S.rank = v === "all" ? "" : v; resetPaging(); loadList(); }).wrap);
     var go = [["all", "All groups"], [REFS, "My referrals"]];
     S.groups.forEach(function (g) { if (!builtin(g)) go.push([String(g.id), String(g.name)]); });
@@ -603,7 +606,7 @@
     var label = typeof c.rank_label === "string" && c.rank_label ? c.rank_label : "";
     if (!label && typeof c.rank === "string" && c.rank) RANKS.forEach(function (r) { if (r[0] === c.rank) label = r[1]; });
     if (label) return { label: label, known: true };
-    var t = type === "Members" ? "Member" : type ? "Distributor" : "";
+    var t = type === "Members" ? "Member" : type === "Affiliates" ? "Affiliate" : type ? "Distributor" : "";
     return { label: t, known: false };
   }
   function typeOf(c) { var g = groupsOf(c).filter(isBuiltinRef)[0]; return g ? String(g.name) : ""; }
@@ -655,6 +658,8 @@
     var mob = typeof c.mobile === "string" && c.mobile ? c.mobile : (typeof c.mobile_masked === "string" ? c.mobile_masked : "");
     if (mob) add(st, h("span", "tnum", mob)); else { st.className = "ct-none"; add(st, h("span", "jr-pr-none", "\u2014")); }
     var ac = h("td", "jr-pr-c-act"), box2 = h("div", "jr-acts");
+    /* a row the server marks read_only (not a contact: its id has no detail, update or delete) gets no Edit or Delete, only an empty Action cell */
+    if (c.read_only === true) { add(tr, who, st, mt, gt, ac); S.rowNodes[c.id] = tr; return tr; }
     var edit = h("button", "jr-act"), del = h("button", "jr-act ct-danger");
     edit.setAttribute("type", "button"); edit.setAttribute("aria-label", "Edit " + name); edit.setAttribute("title", "Edit"); edit.appendChild(icon(IC.edit, 20));
     del.setAttribute("type", "button"); del.setAttribute("aria-label", "Delete " + name); del.setAttribute("title", "Delete"); del.appendChild(icon(IC.trash, 20));

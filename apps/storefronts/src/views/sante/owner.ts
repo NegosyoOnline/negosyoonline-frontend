@@ -48,8 +48,11 @@ export const CONTACTS_SCRIPTS = ["js/owner-dash.js", "js/phone-box.js", "js/stor
 /** The Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mq99c): its sheet and script load only for the account the backend allows (capabilities.legacy_distributor); the shim is already on the page. */
 export const LEGACY_STYLES = ["css/pack-store-distributors.css"];
 export const LEGACY_SCRIPTS = ["js/store-distributors.js"];
-export function storeContactsScreen(): Markup {
-  return html`<div class="sms-app so-contacts" id="pp-dash-store-contacts" data-owner-page="contacts">
+/** A distributor's My Team (DIST-MY-TEAM-EXACT-COPY, ClickUp z8uq9mqqqe): the owner's screen, unchanged: only its calls differ, going to the SMS proxy
+    (her own contacts and paid referrals) through the shim's data-owner-api. */
+export const OWN_CONTACTS_API = "/dashboard/sms/api";
+export function storeContactsScreen(own = false): Markup {
+  return html`<div class="sms-app so-contacts" id="pp-dash-store-contacts" data-owner-page="contacts"${own ? html` data-owner-api="${OWN_CONTACTS_API}"` : ""}>
 <section class="view" id="view-contacts" aria-labelledby="h-contacts" data-sample="${asset("data/contacts-sample.csv")}">
   <h1 class="bl-sr" id="h-contacts" tabindex="-1">My Team</h1>
   <div id="ct-root" aria-busy="true"><p class="sms-boot">Loading…</p></div>

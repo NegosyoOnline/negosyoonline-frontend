@@ -113,15 +113,11 @@ function teamRow(m: TeamMember): Markup {
     <td data-label="Type"><span class="badge b-lead">${m.type === "distributor" ? "Distributor" : "Member"}</span></td><td class="muted" data-label="Joined">${dateText(m.joined) || "—"}</td></tr>`;
 }
 
-function teamSection(hub: Hub, ownerTeam?: Markup): Markup {
-  if (ownerTeam) {
-    return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
-  <section class="phq-card phq-store">${cardHead(I.users, "My Team", "Your store's contacts and distributors")}${ownerTeam}</section></div>`;
-  }
+/** The referral sign-ups table: the members who joined through the member's link (chips, search, Member / Type / Joined). */
+function referralsCard(hub: Hub, title: string, sub: string): Markup {
   const rows = hub.team.slice(0, 200);
-  return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
-  <section class="phq-card">
-    ${cardHead(I.users, "My Team", "The members who joined through your referral link")}
+  return html`<section class="phq-card">
+    ${cardHead(I.users, title, sub)}
     <div class="tbl-toolbar">
       <div class="chipseg" role="group" aria-label="Filter team by type" data-phq-chips="team"><button class="chip on" type="button" data-stage="">All</button><button class="chip" type="button" data-stage="member">Members</button><button class="chip" type="button" data-stage="distributor">Distributors</button></div>
       <label class="tbl-search">${SVG(I.search, 14)}<input type="search" placeholder="Search members…" aria-label="Search members" data-phq-search="team"></label>
@@ -130,7 +126,19 @@ function teamSection(hub: Hub, ownerTeam?: Markup): Markup {
       ? html`<p class="phq-empty" data-phq="empty-team">${NO_TEAM}</p>`
       : html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Member</th><th>Type</th><th>Joined</th></tr></thead><tbody data-phq-body="team">${rows.map(teamRow)}</tbody></table></div>
     <p class="phq-empty" data-phq-none="team" hidden>No team members match.</p>`}
-  </section></div>`;
+  </section>`;
+}
+
+/** My Team. The store owner: the store's contacts screen. A distributor (`ownTeam`): the SAME screen and card (DIST-MY-TEAM-EXACT-COPY, ClickUp z8uq9mqqqe), her own contacts and paid
+    referrals behind it; only the subtitle differs. Anyone else: the referral sign-ups only. */
+function teamSection(hub: Hub, ownerTeam?: Markup, ownTeam?: Markup): Markup {
+  const screen = ownerTeam ?? ownTeam;
+  if (screen) {
+    return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
+  <section class="phq-card phq-store">${cardHead(I.users, "My Team", ownerTeam ? "Your store's contacts and distributors" : "Your contacts and distributors")}${screen}</section></div>`;
+  }
+  return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
+  ${referralsCard(hub, "My Team", "The members who joined through your referral link")}</div>`;
 }
 
 /** A course with the lessons its card goes to (from the member's course detail): `resume` is the first unfinished lesson, `first` the first lesson. */
@@ -222,7 +230,7 @@ function settingsSection(hub: Hub, rank: unknown, distributor: boolean): Markup 
   </section></div>`;
 }
 
-export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean; legacy?: boolean; ownerProspects?: Markup; ownerTeam?: Markup };
+export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean; legacy?: boolean; ownerProspects?: Markup; ownerTeam?: Markup; ownTeam?: Markup };
 
 /** What the shell (hero and menu) needs from the member: the hub (referral link, Prospects and My Team counts), the rank, the Academy and Media Library counts.
     `storeList` and `storeTeam` are true when the Prospects / My Team body is the store-wide one (the owner), whose count the menu does not show. */
@@ -298,9 +306,9 @@ export function storeCard(icon: "users" | "chat" | "target", title: string, sub:
 /** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing item. `rank` is the member's rank slug (anything else is no rank). */
 export function partnershipContent(v: PartnershipInput): Markup {
   const n = v.academy.state === "ok" ? academyCount(v.academy.courses) : { done: 0, total: 0 };
-  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, storeList: v.ownerProspects !== undefined, storeTeam: v.ownerTeam !== undefined, legacy: v.legacy === true && v.ownerTeam !== undefined };
+  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, storeList: v.ownerProspects !== undefined, storeTeam: v.ownerTeam !== undefined || v.ownTeam !== undefined, legacy: v.legacy === true && v.ownerTeam !== undefined };
   return partnershipFrame(frame, {
     page: "partnership", active: "prospects", linked: false,
-    body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub, v.ownerTeam)}${academySection(v.academy)}${mediaSection(v.media)}${frame.legacy ? legacySection() : ""}${settingsSection(v.hub, v.rank, v.sms)}`,
+    body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub, v.ownerTeam, v.ownTeam)}${academySection(v.academy)}${mediaSection(v.media)}${frame.legacy ? legacySection() : ""}${settingsSection(v.hub, v.rank, v.sms)}`,
   });
 }

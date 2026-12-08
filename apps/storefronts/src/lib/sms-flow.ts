@@ -9,7 +9,7 @@ import { PARTNERSHIP_SCRIPT, partnershipFrameData } from "./partnership-flow.ts"
 import { memberSms, planOf, queryOf } from "./member-sms.ts";
 import { redirect } from "./member.ts";
 import { chrome, HOME_PATH, memberDocument } from "../views/sante/member.ts";
-import { STORE_SMS_PATH, partnershipFrame, storeCard } from "../views/sante/partnership.ts";
+import { PARTNERSHIP_PATH, STORE_SMS_PATH, partnershipFrame, storeCard } from "../views/sante/partnership.ts";
 import { SMS_BULK_PATH, SMS_PARTNERSHIP_STYLES, SMS_PATH, SMS_SCHEDULE_PATH, SMS_SCRIPTS, SMS_TITLES, smsContent, type SmsTab } from "../views/sante/sms.ts";
 
 const BODY_MAX = 1_500_000; // a CSV is at most 1 MB of text (the script checks); a Vercel Function body is capped at 4.5 MB
@@ -24,15 +24,16 @@ async function gate(d: Dash): Promise<{ response: Response } | { name: string; m
   return { name: s.member.full_name, member: s.member };
 }
 
-/** GET /dashboard/partnership/sms/ (?tab=bulk, schedule or settings): a distributor's SMS Marketing inside the Partnership frame (the rank hero, the vertical menu, the green card), as the
+/** GET /dashboard/partnership/sms/ (?tab=bulk, schedule or settings; the old ?tab=contacts goes to Partnership > My Team): a distributor's SMS Marketing inside the Partnership frame (the rank hero, the vertical menu, the green card), as the
     store owner's page is (PARTNER-UI-UPDATE-1-FIX-1). The store owner has their own (store-sms) and goes there. */
 export async function smsPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   if (isStoreOwner(g.member)) return redirect(STORE_SMS_PATH, 308);
   const q = new URL(d.call.request.url).searchParams.get("tab");
+  if (q === "contacts") return redirect(`${PARTNERSHIP_PATH}#team`, 308); // the own contacts and groups moved into My Team (DIST-CONTACTS-IN-MY-TEAM)
   const tab: SmsTab = q === "bulk" || q === "schedule" || q === "settings" ? q : "";
-  const content = partnershipFrame(await partnershipFrameData(d, g.member), { page: "partnership-sms", active: "sms", linked: true, body: storeCard("chat", "SMS Marketing", "Read replies, send Bulk SMS, schedule texts to your contacts and see your texting line", smsContent(tab)) });
+  const content = partnershipFrame(await partnershipFrameData(d, g.member), { page: "partnership-sms", active: "sms", linked: true, body: storeCard("chat", "SMS Marketing", "Read replies, send Bulk SMS, schedule texts, and connect your own phone", smsContent(tab)) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: SMS_TITLES[tab], member: g.name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT, ...SMS_SCRIPTS], styles: SMS_PARTNERSHIP_STYLES,
   }));

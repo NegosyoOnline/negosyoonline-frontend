@@ -615,13 +615,13 @@
   }
 
   /* The page's own tabs (Coach Ed 2026-11-24, INBOX-FIX-6). Inbox page: the channel tabs, then Settings ("" is the list, "settings" the Inbox settings card).
-     SMS Marketing page: Inbox | Bulk SMS | Schedule SMS | Settings ("" the texts, "bulk" the Bulk SMS sends, "schedule" the Schedule SMS list, "settings" the SMS Gateway card). Each tab has its own address. */
+     SMS Marketing page: Inbox | Bulk SMS | Schedule SMS | Settings ("" the texts, "bulk" the Bulk SMS sends, "schedule" the Schedule SMS list, "settings" the own phone card). Each tab has its own address. */
   var PAGE_PATHS = { inbox: { "": "/dashboard/partnership/sms/" }, sms: { "": "/dashboard/partnership/sms/", bulk: "/dashboard/partnership/sms/?tab=bulk", schedule: "/dashboard/partnership/sms/?tab=schedule", settings: "/dashboard/partnership/sms/?tab=settings" } }; /* a page of the Partnership frame (PARTNER-UI-UPDATE-1-FIX-1) */
   function normTab(mode, tab) { return (tab === "bulk" || tab === "schedule" || tab === "settings") && mode === "sms" ? tab : ""; }
   function pathOf(mode, tab) { return PAGE_PATHS[mode === "sms" ? "sms" : "inbox"][normTab(mode, tab)]; }
   /* The tab list of a page: [key, label]; "" is the main tab. */
   function pageTabs(mode) {
-    return mode === "sms" ? [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"], ["settings", "Settings"]] : TABS; /* Settings (FIX-2 G4): the distributor's line status, read-only (sms-settings.js); no store switch, no phone */
+    return mode === "sms" ? [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"], ["settings", "Settings"]] : TABS; /* Settings: the distributor's own phone (sms-settings.js). The own contacts and groups are in Partnership > My Team (DIST-CONTACTS-IN-MY-TEAM). */
   }
   function show(mode, tab) {
     MODE = mode === "sms" ? "sms" : "inbox";
@@ -647,8 +647,8 @@
     var n = settingsNode(), host = byId("ds-root"), SS = window.NOSmsSettings;
     if (!n || !host || !SS || !S.site) return; /* the site is read first (load() calls this again once it is known) */
     n.hidden = false; S.setOn = want;
-    /* SMS Marketing Settings of a distributor: the line's status, read-only (sms-settings.js) */
-    SS.show(host, { D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, site: S.site });
+    /* SMS Marketing Settings of a distributor: their own phone (sms-settings.js) */
+    SS.show(host, { D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, site: S.site, say: say });
   }
   function stopSettings() {
     var was = S && S.setOn, n = settingsNode();
@@ -1870,6 +1870,7 @@
   function smsInfoOf(t) {
     var u = SMS.util, max = u.maxOf(t), reason = t.reply && t.reply.open === false && typeof t.reply.reason === "string" ? t.reply.reason : "";
     var off = t.status === "closed" ? "" : reason && reason !== "closed" ? u.offText(reason) || "Texts can't be sent right now." : max === null && t.status !== "closed" ? "Texts can't be sent right now." : "";
+    if (u.noLine(S.smsStatus) && t.status !== "closed") off = u.NO_PHONE;
     return { max: max, off: off, offline: u.phoneOffline(S.smsStatus), room: u.roomText(S.smsStatus) };
   }
   /* The line under the name: an email thread's address; a chat visitor's email and mobile number, as far as they left them (the chat's contact ask). */

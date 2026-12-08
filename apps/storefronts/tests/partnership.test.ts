@@ -284,7 +284,8 @@ test("the route and its assets exist, the script writes no HTML, and the CSS has
 });
 
 test("Member and Distributor see the same page; the Distributor adds only the SMS Marketing tab", async () => {
-  const strip = (h: string) => h.replace(/<a class="sec-tab" href="\/dashboard\/partnership\/sms\/"[\s\S]*?<\/a>/, "").replace(/<section class="phq-card rank-hero"[\s\S]*?<\/section>/, "").replace(/<div><dt>Membership<\/dt>[\s\S]*?<\/div>\s*<div><dt>Current rank<\/dt>[\s\S]*?<\/div>/, ""); // the hero differs by design: a distributor is at the Distributor milestone
+  /* and, since DIST-CONTACTS-IN-MY-TEAM, their own contacts screen is their whole My Team (one card, its sheet and its scripts, DIST-MY-TEAM-ONE-TABLE), so the My Team body and its menu count are left out of the comparison */
+  const strip = (h: string) => h.replace(/<div id="phq-sec-team"[\s\S]*?(?=<div id="phq-sec-academy")/, "").replace(/(My Team<\/span>) <span class="sec-count tnum">\d+<\/span>/, "$1").replace(/<(?:script|link)[^>]*(?:owner-dash|phone-box|store-contacts|pack-sms-base)[^>]*>(?:<\/script>)?/g, "").replace(/<a class="sec-tab" href="\/dashboard\/partnership\/sms\/"[\s\S]*?<\/a>/, "").replace(/<section class="phq-card rank-hero"[\s\S]*?<\/section>/, "").replace(/<div><dt>Membership<\/dt>[\s\S]*?<\/div>\s*<div><dt>Current rank<\/dt>[\s\S]*?<\/div>/, ""); // the hero differs by design: a distributor is at the Distributor milestone
   const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
   const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor", capabilities: { sms_marketing: true } })))));
   assert.equal(strip(m).replace(/\s+/g, " "), strip(d).replace(/\s+/g, " "));
@@ -541,4 +542,17 @@ test("LEGACY-TABLE-COLOR: the Legacy table head is the neutral grey of My Team, 
   const edit = css.split("\n").find((l) => l.startsWith(".ds-root .ds-rank-edit")) ?? "";
   assert.match(edit, /color: var\(--text-2\)/);
   assert.doesNotMatch(edit, /--link/);
+});
+
+test("My Team for a Distributor: their own contacts screen and its scripts as the one My Team card; a Member sees the referral table only (DIST-CONTACTS-IN-MY-TEAM)", async () => {
+  const dist = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor", capabilities: { sms_marketing: true } })))));
+  const team = dist.slice(dist.indexOf('id="phq-sec-team"'), dist.indexOf('id="phq-sec-academy"'));
+  assert.match(team, /id="ct-root"/);
+  assert.doesNotMatch(team, /data-phq-chips="team"|Your referrals/); // one card: the referrals are rows of the contacts table
+  assert.match(dist, /data-owner-api="\/dashboard\/sms\/api"/);
+  assert.ok(dist.indexOf("owner-dash.js") < dist.indexOf("store-contacts.js") && dist.indexOf("store-contacts.js") < dist.indexOf("store-contacts-boot.js") && dist.indexOf("store-contacts-boot.js") < dist.indexOf("pack-partnership.js"));
+  assert.match(dist, /pack-store-contacts\.css/);
+  const member = await text(await partnershipPage(dashOf(fake(base()))));
+  assert.doesNotMatch(member, /ct-root|owner-dash\.js|store-contacts/);
+  assert.match(member, /data-phq-chips="team"/);
 });

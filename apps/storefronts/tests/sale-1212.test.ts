@@ -23,7 +23,7 @@ const A = { id: "SALE1212-A", label: "Bundle A", name: "Canister Duo Pack", desc
 const B = { id: "SALE1212-B", label: "Bundle B", name: "SB 10's Value Pack", description: "8 Boxes of SB 10's", components: [{ ...BOX, qty: 8 }], retail_centavos: 592000, price_centavos: 177600, savings_centavos: 414400, sold_out: false };
 const C = { id: "SALE1212-C", label: "Bundle C", name: "Canister + SB 10's Pack", description: "1 Canister + 4 Boxes of SB 10's", components: [{ ...CAN, qty: 1 }, { ...BOX, qty: 4 }], retail_centavos: 576000, price_centavos: 172800, savings_centavos: 403200, sold_out: false };
 const BODY = (over: Record<string, unknown> = {}) => ({
-  state: "during", starts_at: "2026-12-11T00:00:00+08:00", ends_at: "2026-12-16T00:00:00+08:00", server_now: "2026-12-12T10:00:00+08:00", eligible: true, reason: null, bundles: [A, B, C], payment_methods: ["xendit"], ...over,
+  state: "during", starts_at: "2026-12-10T00:00:00+08:00", ends_at: "2026-12-16T00:00:00+08:00", server_now: "2026-12-12T10:00:00+08:00", eligible: true, reason: null, bundles: [A, B, C], payment_methods: ["xendit"], ...over,
 });
 const state = (over: Record<string, unknown> = {}): SaleState => parseState(BODY(over)) as SaleState;
 
@@ -55,7 +55,7 @@ test("countdown: parts from the server clock, never below zero; the target follo
   const p = countdownParts("2026-12-16T00:00:00+08:00", Date.parse("2026-12-12T10:00:00+08:00"));
   assert.deepEqual([p.d, p.h, p.m, p.s], [3, 14, 0, 0]);
   assert.equal(countdownParts("2026-12-16T00:00:00+08:00", Date.parse("2026-12-17T00:00:00+08:00")).left, 0);
-  assert.equal(countdownTarget(state({ state: "before" })), "2026-12-11T00:00:00+08:00");
+  assert.equal(countdownTarget(state({ state: "before" })), "2026-12-10T00:00:00+08:00");
   assert.equal(countdownTarget(state()), "2026-12-16T00:00:00+08:00");
   assert.equal(countdownTarget(state({ state: "after" })), "");
 });
@@ -147,14 +147,14 @@ test("Add to Cart opens the cart slider (TWCinc flow) and there is no toast anyw
   assert.doesNotMatch(css, /toast/);
 });
 
-test("the Home block: before the sale the buttons are disabled 'Available December 11' and the label says SALE STARTS IN", () => {
-  const out = saleSection(state({ state: "before", server_now: "2026-12-10T10:00:00+08:00" }), new Date("2026-12-10T02:00:00Z"), "i").value;
+test("the Home block: before the sale the buttons are disabled 'Available December 10' and the label says SALE STARTS IN", () => {
+  const out = saleSection(state({ state: "before", server_now: "2026-12-09T10:00:00+08:00" }), new Date("2026-12-09T02:00:00Z"), "i").value;
   assert.match(out, /SALE STARTS IN/);
   assert.match(out, /aria-controls="s12-details"><svg[^>]*s12-cta-cart[\s\S]*?s12-cta-open">VIEW 70% OFF DEALS<\/span>/);
   assert.doesNotMatch(out, /SHOP NOW|View details|SALE ENDS IN/);
   assert.match(out, /3 Exclusive Bundles · Free Shipping Nationwide/);
-  assert.equal((out.match(/disabled data-s12-add="[^"]+">Available December 11/g) ?? []).length, 3);
-  assert.equal(startDay("2026-12-11T00:00:00+08:00"), "December 11");
+  assert.equal((out.match(/disabled data-s12-add="[^"]+">Available December 10/g) ?? []).length, 3);
+  assert.equal(startDay("2026-12-10T00:00:00+08:00"), "December 10");
 });
 
 test("the Home block: after the sale is one compact ended strip, no prices", () => {

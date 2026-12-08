@@ -33,7 +33,7 @@ export function peso(centavos: number): string {
   return `₱${whole.toLocaleString("en-US")}${c ? `.${String(c).padStart(2, "0")}` : ""}`;
 }
 
-/** "December 11" in Manila time from the sale's start instant ("" when it is not a date). */
+/** "December 10" in Manila time from the sale's start instant ("" when it is not a date). */
 export function startDay(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "long", day: "numeric" }).format(d);
@@ -144,7 +144,7 @@ export function hero(desktop: HeroImage = HERO_DESKTOP, phone: HeroImage | null 
   const m = phone ?? desktop; // phone frame: the phone file's own size, else the desktop image's OWN size (never a `frame` override), so a wide desktop file fills the phone width with no bars
   const vars = `--s12-ar: ${String(d.width)} / ${String(d.height)}; --s12-ar-m: ${String(m.width)} / ${String(m.height)};`;
   const src = phone ? html`<source media="(max-width: 767px)" srcset="${asset(phone.file)}" width="${String(phone.width)}" height="${String(phone.height)}">` : "";
-  return html`<div class="s12-hero" style="${vars}"><h2 id="s12-h" class="s12-sr">12.12 Mega Sale: 70% off select Santé bundles, December 11 to 15, 2026</h2>
+  return html`<div class="s12-hero" style="${vars}"><h2 id="s12-h" class="s12-sr">12.12 Mega Sale: 70% off select Santé bundles, December 10 to 15, 2026</h2>
   <picture class="s12-hero-pic">${src}<img class="s12-hero-img" src="${asset(desktop.file)}" alt="${HERO_ALT}" width="${String(desktop.width)}" height="${String(desktop.height)}" fetchpriority="high" decoding="async" draggable="false"></picture></div>`;
 }
 
@@ -167,7 +167,7 @@ export function ctaText(state: SaleState["state"]): string {
 
 function countdown(s: SaleState, now: Date): Markup {
   return html`<div class="s12-count">
-  <div class="s12-count-l">${icon("calendar", "s12-ico s12-ico-cal")}<div><h3 id="s12-count-h">12.12 Mega Sale</h3><p>December 11–15, 2026 Only!</p></div></div>
+  <div class="s12-count-l">${icon("calendar", "s12-ico s12-ico-cal")}<div><h3 id="s12-count-h">12.12 Mega Sale</h3><p>December 10–15, 2026 Only!</p></div></div>
   <div class="s12-count-r">
     <p class="s12-count-label" data-s12-label>${countdownLabel(s.state)}</p>
     <div class="s12-blocks" role="timer" aria-live="off" aria-label="${s.state === "before" ? "Time until the sale starts" : "Time left in the sale"}" data-s12-count>${blocks(s, now)}</div>
@@ -243,7 +243,7 @@ ${countdown(s, now)}
   <ul class="s12-trust">${TRUST.map(([i, t]) => html`<li>${icon(i, "s12-ico s12-ico-trust")}<span>${t}</span></li>`)}</ul>
   <div class="s12-final"><div class="s12-final-in">
     <h3>${icon("cart", "s12-ico s12-ico-final")}<span>Stock Up. Save More. Live Healthier!</span></h3>
-    <p>December 11–15, 2026 Only · Until Supplies Last</p><p>Prepaid Only · Free Shipping Nationwide</p>
+    <p>December 10–15, 2026 Only · Until Supplies Last</p><p>Prepaid Only · Free Shipping Nationwide</p>
   </div></div>
 </div>
 ${drawer(idem)}

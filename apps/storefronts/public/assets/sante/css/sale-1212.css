@@ -146,7 +146,7 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12-line-sub { grid-column: 2 / 4; display: flex; justify-content: space-between; align-items: center; color: var(--s12-dk); font-weight: 600; font-size: 14px; }
 .s12-rm { background: none; border: 0; color: #6b7870; font-size: 13px; text-decoration: underline; min-height: 44px; padding: 0 4px; }
 .s12-sum { margin: 14px 0 0; padding: 12px 2px 0; font-size: 15px; border-top: 1.5px dashed #e6ebe8; }
-.s12-sum[hidden], .s12-req[hidden], .s12-lines:empty { display: none; }
+.s12-sum[hidden], .s12-lines:empty { display: none; }
 .s12-sum > div { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; }
 .s12-sum dt { color: #5b6b63; } .s12-sum dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
 .s12-strike { text-decoration: line-through; color: #5b6b63; } .s12-red { color: var(--s12-red); font-weight: 700 !important; } .s12-free { color: #138a2b; font-weight: 800 !important; }
@@ -154,8 +154,6 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12-proceed { width: 100%; min-height: 54px; border: 0; border-radius: 999px; background: var(--s12-y); color: #3a2d00; font-weight: 800; font-size: 16px; letter-spacing: .02em; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .s12-proceed:hover:not(:disabled) { background: var(--s12-yh); } .s12-proceed:disabled { opacity: .5; cursor: not-allowed; } .s12-proceed.is-busy { opacity: .7; }
 .s12-err { margin: 8px 0; color: #b00610; font-size: 14px; font-weight: 600; } .s12-err[hidden] { display: none; }
-.s12-req { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e6ebe8; font-size: 14px; color: #5b6b63; }
-.s12-req p { margin: 0 0 6px; } .s12-req dl { margin: 0; } .s12-req dl > div { display: flex; justify-content: space-between; color: #1c2b24; padding: 3px 0; } .s12-req dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* the checkout form (the Affiliate Shop's fields) */
 .s12-co[hidden], [data-s12-view][hidden], .s12-placed[hidden], .s12-sticky[hidden] { display: none; }
 .s12-co h3 { margin: 6px 0 10px; color: var(--s12-dk); }

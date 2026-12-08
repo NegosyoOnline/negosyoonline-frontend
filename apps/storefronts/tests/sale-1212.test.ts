@@ -329,3 +329,15 @@ test("the Xendit return goes to the order page; the proxy allow-list has the ord
   assert.equal(planOf("POST", ["orders"])?.path, "orders");
   assert.equal(planOf("POST", ["orders", "ord_1"])?.path, "orders/ord_1");
 });
+
+test("V5 fixes: no inventory breakdown in the cart, no lock icon on the checkout buttons, no email field in delivery details", () => {
+  const dir = path.join(import.meta.dirname, "../public/assets/sante");
+  const js = readFileSync(path.join(dir, "js/sale-1212.js"), "utf8");
+  const css = readFileSync(path.join(dir, "css/sale-1212.css"), "utf8");
+  const out = saleSection(state(), new Date("2026-12-12T02:00:00Z"), "i").value;
+  assert.doesNotMatch(out, /Underlying inventory|s12-req/); assert.doesNotMatch(js, /s12-req|nameOfCode/); assert.doesNotMatch(css, /s12-req/);
+  assert.match(out, /data-s12-proceed><span>PROCEED TO CHECKOUT<\/span>/); assert.match(out, /data-s12-place><span>PLACE ORDER AND PAY<\/span>/);
+  assert.match(out, /Total retail value/); assert.match(out, /12\.12 Discount/); assert.match(out, /Shipping/);
+  assert.doesNotMatch(out, /s12-email|Email for order updates|contact_email|data-s12-err="email"/);
+  assert.doesNotMatch(js, /s12-email|contact_email/);
+});

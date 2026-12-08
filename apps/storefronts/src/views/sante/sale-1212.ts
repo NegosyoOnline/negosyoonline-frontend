@@ -46,7 +46,6 @@ const ICONS: Record<string, string> = {
   truck: '<path d="M3 7h10v9H3zM13 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>',
   shield: '<path d="M12 3 5 6v5.5c0 4.2 2.9 7.6 7 9.5 4.1-1.9 7-5.3 7-9.5V6z"/><path d="m8.8 12.2 2.3 2.3 4.3-4.6"/>',
   users: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.6-3.2 2.7-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16 14.2c2.6-.3 4.4 1.2 5 4.3"/>',
-  lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
 };
@@ -186,7 +185,6 @@ function drawer(idem: string): Markup {
         <div><dt>12.12 Discount (70%)</dt><dd class="s12-red" data-s12-discount></dd></div>
         <div><dt>Shipping</dt><dd class="s12-free">FREE</dd></div>
       </dl>
-      <div class="s12-req" data-s12-req><p>Underlying inventory required for this order</p><dl data-s12-req-list></dl></div>
     </div>
     <form class="s12-co" data-s12-view="checkout" data-idem="${idem}" novalidate hidden>
       <button type="button" class="s12-back" data-s12-back>&larr; Back to cart</button>
@@ -196,10 +194,9 @@ function drawer(idem: string): Markup {
       ${addressPicker({ style: "ob", zipName: "zip", ids: { province: "s12-province", city: "s12-city", barangay: "s12-barangay", zip: "s12-zip" }, values: { province: "", city: "", barangay: "", zip: "" }, errors: {} })}
       <div class="fld"><label for="s12-line">Street name, Building, House no. *</label><input class="inp" id="s12-line" name="line" maxlength="200" autocomplete="address-line1"><p class="err" data-s12-err="line" hidden></p></div>
       <div class="fld"><label for="s12-landmark">Landmark *</label><input class="inp" id="s12-landmark" name="landmark" maxlength="200"><p class="err" data-s12-err="landmark" hidden></p></div>
-      <div class="fld"><label for="s12-email">Email for order updates</label><input class="inp" id="s12-email" name="contact_email" type="email" maxlength="254" autocomplete="email"><p class="err" data-s12-err="email" hidden></p></div>
       <p class="s12-pay">Pay with GCash, Maya, card or bank on Xendit, our secure payment page. Prepaid only, no cash on delivery.</p>
       <p class="s12-err" data-s12-co-err role="alert" hidden></p>
-      <button type="submit" class="s12-proceed" data-s12-place>${icon("lock", "s12-ico s12-ico-btn")}<span>PLACE ORDER AND PAY</span></button>
+      <button type="submit" class="s12-proceed" data-s12-place><span>PLACE ORDER AND PAY</span></button>
     </form>
     <section class="s12-placed" data-s12-placed hidden aria-live="polite"><h3>Your order is placed. Taking you to payment…</h3><p>Order <strong data-s12-placed-no></strong></p><p><a class="s12-link" data-s12-placed-link href="${SALE_ORDERS_PATH}">Continue to payment</a></p></section>
   </div>
@@ -207,7 +204,7 @@ function drawer(idem: string): Markup {
     <div class="s12-drawer-total"><span>Total to pay</span><strong data-s12-total></strong></div>
     <p class="s12-yousave" data-s12-save></p>
     <p class="s12-err" data-s12-msg role="alert" hidden></p>
-    <button type="button" class="s12-proceed" data-s12-proceed>${icon("lock", "s12-ico s12-ico-btn")}<span>PROCEED TO CHECKOUT</span></button>
+    <button type="button" class="s12-proceed" data-s12-proceed><span>PROCEED TO CHECKOUT</span></button>
     <p class="s12-drawer-note">Secure Checkout · Prepaid Only · Free Shipping Nationwide</p>
   </footer>
 </aside>

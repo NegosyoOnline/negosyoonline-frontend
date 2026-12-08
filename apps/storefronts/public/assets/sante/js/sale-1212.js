@@ -109,10 +109,6 @@
     if (quote && quoteKey === cartKey()) return { retail: quote.retail_total_centavos, discount: quote.discount_centavos, total: quote.total_centavos, required: quote.components_required || local.required, local: false };
     return { retail: local.retail, discount: local.discount, total: local.total, required: local.required, local: true };
   }
-  function nameOfCode(code) {
-    for (var i = 0; i < D.bundles.length; i++) for (var j = 0; j < D.bundles[i].components.length; j++) if (D.bundles[i].components[j].code === code) return D.bundles[i].components[j].name;
-    return code;
-  }
   function lineNode(l) {
     var b = bundleOf(D.bundles, l.id), li = el("div", "s12-line"), pic = el("span", "s12-line-pic");
     var photo = b.packshot || (b.components.length && b.components[0].image_url);
@@ -142,11 +138,9 @@
     set("[data-s12-sticky-n]", n + (n === 1 ? " Bundle" : " Bundles") + " in Cart"); set("[data-s12-sticky-total]", peso(f.total));
     var lines = clear(q("[data-s12-lines]"));
     cart.forEach(function (l) { lines.appendChild(lineNode(l)); });
-    show(q("[data-s12-empty]"), empty); show(q("[data-s12-sum]"), !empty); show(q("[data-s12-req]"), !empty); 
+    show(q("[data-s12-empty]"), empty); show(q("[data-s12-sum]"), !empty);
     set("[data-s12-retail]", peso(f.retail)); set("[data-s12-discount]", "-" + peso(f.discount)); set("[data-s12-total]", peso(f.total)); set("[data-s12-co-total]", peso(f.total)); set("[data-s12-co-items]", n + (n === 1 ? " bundle" : " bundles"));
     var save = q("[data-s12-save]"); save.textContent = !empty && f.discount > 0 ? "YOU SAVE " + peso(f.discount) + "!" : "";
-    var list = clear(q("[data-s12-req-list]"));
-    Object.keys(f.required).forEach(function (code) { var row = el("div"); row.appendChild(el("dt", "", nameOfCode(code))); row.appendChild(el("dd", "", f.required[code] + (f.required[code] === 1 ? " pc" : " pcs"))); list.appendChild(row); });
     var blocked = !D.eligible;
     var needsQuote = D.eligible && phase === "during";
     proceed.disabled = empty || phase !== "during" || blocked || (needsQuote && !(quote && quoteKey === cartKey() && quote.fingerprint)) || busy;
@@ -252,21 +246,20 @@
     e.preventDefault();
     if (busy || !quote || quoteKey !== cartKey()) return;
     clearErrors();
-    var bad = 0, a = { province: val("s12-province"), city: val("s12-city"), barangay: val("s12-barangay"), zip: val("s12-zip") }, email = val("s12-email");
+    var bad = 0, a = { province: val("s12-province"), city: val("s12-city"), barangay: val("s12-barangay"), zip: val("s12-zip") };
     if (!val("s12-name")) { errFor("receiver_name", "Enter the recipient's name."); bad++; }
     if (!mobileOf(val("s12-mobile"))) { errFor("receiver_mobile", "Enter a mobile number, for example 917 123 4567."); bad++; }
     if (!a.province || !a.city || !a.barangay) { formError("Choose your province, city and barangay."); bad++; }
     else if (!/^\d{4}$/.test(a.zip)) { formError("Enter the 4-digit ZIP code for this address."); bad++; }
     if (!val("s12-line")) { errFor("line", "Enter your street name, building or house number."); bad++; }
     if (!val("s12-landmark")) { errFor("landmark", "Enter a landmark near the address."); bad++; }
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { errFor("contact_email", "Enter a valid email address."); bad++; }
     if (bad) { var first = q("[data-s12-err]:not([hidden]), [data-s12-co-err]:not([hidden])", form); if (first && first.scrollIntoView) first.scrollIntoView({ block: "center" }); return; }
     var fd = new FormData();
     fd.append("submit_key", form.getAttribute("data-idem") || "");
     fd.append("fingerprint", quote.fingerprint || "");
     fd.append("lines", JSON.stringify(cart.map(function (l) { return { id: l.id, qty: l.qty }; })));
     fd.append("address", JSON.stringify({ line: val("s12-line"), barangay: a.barangay, city: a.city, province: a.province, zip: a.zip, landmark: val("s12-landmark") }));
-    fd.append("receiver_name", val("s12-name")); fd.append("receiver_mobile", mobileOf(val("s12-mobile"))); fd.append("contact_email", email);
+    fd.append("receiver_name", val("s12-name")); fd.append("receiver_mobile", mobileOf(val("s12-mobile")));
     var go = q("[data-s12-place]", form); busy = true; go.disabled = true; go.classList.add("is-busy"); go.setAttribute("aria-busy", "true");
     post("/orders/place", fd).then(function (r) {
       busy = false; go.disabled = false; go.classList.remove("is-busy"); go.removeAttribute("aria-busy");

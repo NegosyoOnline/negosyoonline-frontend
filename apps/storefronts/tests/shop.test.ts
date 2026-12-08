@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
@@ -251,37 +251,16 @@ test("the cart panel says Free shipping at 0 and how much more is needed when th
   assert.doesNotMatch(src, /proof|transfer|sender_/i);
 });
 
-test("the owner's Shop settings: the proxy passes one whole-centavos field, the card is in the owner's Settings (Partnership > Settings), not on the Orders page", async () => {
-  const { planOf: ownerPlan, SHOP_SETTINGS_PATH } = await import("../src/lib/member-owner.ts");
-  assert.deepEqual(ownerPlan("GET", ["shop", "settings"], {}, {}), { path: SHOP_SETTINGS_PATH, payload: {}, adapt: ownerPlan("GET", ["shop", "settings"], {}, {})!.adapt });
-  const post = ownerPlan("POST", ["shop", "settings"], {}, { free_shipping_minimum_centavos: 150000, evil: 1 });
-  assert.deepEqual(post?.payload, { free_shipping_minimum_centavos: 150000 });
-  assert.deepEqual(ownerPlan("POST", ["shop", "settings"], {}, { free_shipping_minimum_centavos: -5 })?.payload, {});
-  assert.deepEqual(ownerPlan("POST", ["shop", "settings"], {}, { free_shipping_minimum_centavos: 1.5 })?.payload, {});
-  const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "store-shop-settings.js"), "utf8");
-  const window: Record<string, unknown> = { NOOwner: {} };
-  vm.runInNewContext(src, { window, document: { getElementById: () => null } });
-  const S = window.NOShopSettings as { centavosOf(t: string): number | null; pesosText(c: number): string };
-  assert.equal(S.centavosOf("1,500"), 150000);
-  assert.equal(S.centavosOf("0"), 0);
-  assert.equal(S.centavosOf("12.5"), 1250);
-  assert.equal(S.centavosOf("abc"), null);
-  assert.equal(S.centavosOf("-3"), null);
-  assert.equal(S.pesosText(150000), "1500");
-  assert.equal(S.pesosText(150050), "1500.50");
-});
-
-test("the Shop settings card is in the verified owner's Partnership > Settings, with its script and sheet; a Member or Distributor does not get it", async () => {
-  const { SHOP_SETTINGS_SCRIPTS, SHOP_SETTINGS_STYLES } = await import("../src/views/sante/owner.ts");
+test("no Shop settings anywhere in the storefront dashboard: they are the store owner's, in the NegosyoOnline dashboard", async () => {
   const { partnershipContent } = await import("../src/views/sante/partnership.ts");
+  const ownerMod = await import("../src/views/sante/owner.ts");
+  const { planOf: ownerPlan } = await import("../src/lib/member-owner.ts");
   const input = { hub: { referral_username: "juan", referral_link: "", prospects: [], team: [] }, rank: null, academy: { state: "failed" }, media: { state: "failed" }, sms: false } as unknown as Parameters<typeof partnershipContent>[0];
-  const owner = partnershipContent({ ...input, owner: true, shopSettings: true }).value;
-  assert.match(owner, /id="so-settings-body"/);
-  assert.match(owner, /Shop settings/);
-  assert.match(owner.slice(owner.indexOf('data-phq-sec="settings"')), /id="so-settings-body"/, "the card is inside the Settings section");
-  assert.doesNotMatch(partnershipContent(input).value, /so-settings|Shop settings/);
-  assert.deepEqual(SHOP_SETTINGS_SCRIPTS, ["js/store-shop-settings.js"]);
-  assert.deepEqual(SHOP_SETTINGS_STYLES, ["css/pack-store-shop-settings.css"]);
+  for (const owner of [true, false]) assert.doesNotMatch(partnershipContent({ ...input, owner }).value, /so-settings|Shop settings|shop-settings/);
+  assert.equal("SHOP_SETTINGS_SCRIPTS" in ownerMod, false);
+  assert.equal(ownerPlan("GET", ["shop", "settings"], {}, {}), null);
+  assert.equal(ownerPlan("POST", ["shop", "settings"], {}, { free_shipping_minimum_centavos: 150000 }), null);
+  assert.equal(existsSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "store-shop-settings.js")), false);
 });
 
 test("without saved recipients the dropdown is still there with its placeholder, and a failed read still shows the page", async () => {
@@ -341,15 +320,10 @@ test("the +63 box: any way of typing the number reads the same, and only a full 
   for (const t of ["", "817 123 4567", "917 123 456", "abc"]) assert.equal(S.mobileOf(t), "", t);
 });
 
-test("owner Product orders: ship takes the courier code, Edit shipment and Return to sender are on the allow-list, the settings routes are the backend's", async () => {
-  const { planOf: ownerPlan, SHOP_SETTINGS_PATH } = await import("../src/lib/member-owner.ts");
-  assert.equal(SHOP_SETTINGS_PATH, "shop/settings");
+test("owner Product orders: ship takes the courier code, Edit shipment and Return to sender are on the allow-list, ", async () => {
+  const { planOf: ownerPlan } = await import("../src/lib/member-owner.ts");
   for (const kind of ["ship", "shipment/correct", "deliver", "return", "cancel", "confirm-receipt"]) assert.equal(ownerPlan("POST", ["shop", "orders", "o1", ...kind.split("/")], {}, { state_version: 1 })?.path, `shop/orders/o1/${kind}`, kind);
   assert.equal(ownerPlan("POST", ["shop", "orders", "o1", "approve"], {}, {}), null);
-  assert.deepEqual(ownerPlan("POST", ["shop", "settings"], {}, { free_shipping_minimum_centavos: 100_000_000 })?.payload, { free_shipping_minimum_centavos: 100_000_000 });
-  assert.deepEqual(ownerPlan("POST", ["shop", "settings"], {}, { free_shipping_minimum_centavos: 100_000_001 })?.payload, {});
-  assert.equal(ownerPlan("POST", ["shop", "settings"], {}, {})?.path, "shop/settings/update");
-  assert.equal(ownerPlan("GET", ["shop", "settings"], {}, {})?.path, "shop/settings");
   /* the screen: the courier list and the buttons are in the script */
   const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "store-shop-orders.js"), "utf8");
   for (const word of ["Add shipment", "Edit shipment", "Mark delivered", "Return to sender", "courier_other_name", "tracking_no", "shipment/correct", "Ready to ship"]) assert.ok(src.includes(word), word);

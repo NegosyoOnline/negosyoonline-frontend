@@ -82,7 +82,7 @@ const VERSIONS: Record<string, string> = {
   "js/sms-boot.js": "027d485f", // this storefront's own file: opens the screen the page carries
   "css/pack-education.css": "f135d7db", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
   "css/pack-store-orders.css": "13258544", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
-  "js/store-boot.js": "d45f8cc7", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
+  "js/store-boot.js": "70fcebfd", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
   "js/store-payment-problems.js": "1e95552b", // this storefront's own file: the owner's Payment problems notice and panel on the Orders page (ClickUp z8uq9mqbda)
   "js/store-pack-orders.js": "73cec8e0", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "6425c1d1", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
@@ -182,8 +182,6 @@ const VERSIONS: Record<string, string> = {
   "css/pack-receipt.css": "62803d82", // this storefront's own file: the My Purchases receipt modal, after TWCinc purchases.css mp-rc (ClickUp z8uq9mpxgr)
   "js/pack-receipt.js": "69a87f1d", // this storefront's own file: the My Purchases receipt modal script, after TWCinc purchases.js (ClickUp z8uq9mpxgr)
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)
-  "css/pack-store-shop-settings.css": "f6bdb077", // this storefront's own file: the owner's Shop settings card in Partnership > Settings (ONE-ORDERS-LIST, ClickUp z8uq9mqquh)
-  "js/store-shop-settings.js": "d9ea31af", // this storefront's own file: the owner's Shop settings card, free shipping minimum (Affiliate Shop)
   "js/shop-return.js": "af2f28eb", // this storefront's own file: the Shop order page's payment state poll (after pack-return.js)
   "js/shop-order.js": "d7408b16", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
   "css/shop.css": "13d2bc7e", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)

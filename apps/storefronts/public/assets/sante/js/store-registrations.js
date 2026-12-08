@@ -48,7 +48,7 @@
     return D.call("POST", base() + encodeURIComponent(row.id) + "/" + kind + "/", payload, true).then(function (r) {
       R.busy = false;
       if (r.status === 401) return;
-      if (r.ok) { R.form = null; if (ui.done) ui.done(); D.toast(kind === "start" ? "Registration started" : "Marked as registered", kind === "start" ? "" : "The member is being emailed."); return reload(); }
+      if (r.ok) { R.form = null; if (ui.done) ui.done(); D.toast(kind === "start" ? "Registration started" : "Marked as registered", kind === "start" ? "" : "The member is being emailed."); if (ui.ok) { ui.ok(r); return; } return reload(); }
       if (r.status === 409) { /* "stale" = an old state_version; any other 409 code is a different conflict, so show the server's own message */
         R.form = null; if (ui.done) ui.done();
         if (r.data && r.data.code === "stale") D.toast(STALE, "", "error"); else D.toast("That did not work", msg(r, "That cannot be done now. Reload and try again."), "error");
@@ -125,18 +125,45 @@
     paint();
   }
   /* The button that opens the registration pop-up for this row (null when the row has nothing to do). */
+  /* Start registration (ClickUp z8uq9mqwt1, ORDER-REG-NAMES-AND-START-LINK): the click opens the Diamond's Santé partner page in a new tab, straight from the click handler (never after an await, or a pop-up
+     blocker stops it), and starts the registration. With no Diamond on record it opens the partner site's home. About 5 seconds later the button turns into Mark registered in place, with no reload. */
+  var PARTNER = "https://partner.mysante.com/", SWITCH_MS = 5000;
+  function startUrl(row) { var u = typeof row.diamond_username === "string" ? row.diamond_username.trim() : ""; return PARTNER + (u ? encodeURIComponent(u) : ""); }
+  function startNow(row, b) {
+    if (R.busy) return;
+    try { window.open(startUrl(row), "_blank", "noopener"); } catch (e) { /* the status step still runs */ }
+    b.setAttribute("aria-busy", "true");
+    write(row, "start", null, null, {
+      again: function () { b.removeAttribute("aria-busy"); },
+      ok: function (r) {
+        var v = r && r.data && typeof r.data.state_version === "number" ? r.data.state_version : row.state_version + 1;
+        row.status = "in_registration"; row.state_version = v;
+        setTimeout(function () { var m = openBtn(row); if (m && b.parentNode) { b.parentNode.insertBefore(m, b); b.parentNode.removeChild(b); } }, SWITCH_MS);
+      }
+    });
+  }
   function openBtn(row, hooks) {
     if (!row || typeof row !== "object") return null;
     R.hooks = hooks || R.hooks;
-    if (row.status === "ready_to_register") return btn("Start registration", "no-btn-primary", function (b) { openDialog(row, "start", b); });
+    if (row.status === "ready_to_register") return btn("Start registration", "no-btn-primary", function (b) { startNow(row, b); });
     if (row.status === "in_registration") { var m = btn("Mark registered", "no-btn-primary", function (b) { openDialog(row, "registered", b); }); m.setAttribute("id", "rg-open"); return m; }
     return null;
+  }
+  /* The Diamond this member's account goes under, and the Sponsor it came from (ClickUp z8uq9mqwt1, ORDER-REG-SHOW-DIAMOND); owner-only, display only. Names the API did not find stay out; nothing is guessed. */
+  function who(u, n) { return [u, n].filter(function (v) { return typeof v === "string" && v.trim(); }).join(" - "); }
+  function diamondBlock(row) {
+    var dia = who(row.diamond_username, row.diamond_name), spo = who(row.sponsor_username, row.sponsor_name), b = h("div", "rg-diamond");
+    add(b, h("p", dia ? "rg-diamond-line" : "rg-diamond-line rg-none", dia ? "Diamond: " + dia : "No Diamond on record"));
+    if (spo) add(b, h("p", "rg-hint", "Sponsor: " + spo));
+    return b;
   }
   function card(row, noActions) {
     var c = h("article", "rg-card"), head = h("div", "rg-head"), chip = CHIPS[row.status];
     c.setAttribute("aria-label", "Registration, " + row.name + ", order " + row.order_number);
     add(head, add(h("div", "rg-who"), h("h3", "", "Registration"), h("p", "rg-sub", "Santé account set-up for " + row.name)), chip ? h("span", chip[0], chip[1]) : null);
     c.appendChild(head);
+    c.appendChild(diamondBlock(row));
+    if (typeof row.first_name === "string") { var nm = h("dl", "rg-facts"); fact(nm, "First name", row.first_name); fact(nm, "Last name", row.last_name); c.appendChild(nm); }
     if (row.status === "registered") {
       var dl = h("dl", "rg-facts");
       add(dl, h("dt", "", "Santé member ID"), h("dd", "", row.sante_member_id), h("dt", "", "Registered"), h("dd", "", stamp(row.registered_at)));

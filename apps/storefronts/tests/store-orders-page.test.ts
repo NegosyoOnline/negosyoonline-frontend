@@ -19,7 +19,7 @@ type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N
 
 const order = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, order_number: n, buyer_name: `Buyer ${n}`, payment_status: "verified", method: "bank", state_version: 3, price_centavos: 148800, created_at: "2026-12-04T02:00:00Z", package: "regular", ...over });
 
-async function openPage(o: { shop?: Record<string, unknown>[]; shopDetail?: Record<string, Record<string, unknown>>; orders: Record<string, unknown>[]; onb?: { status: number; body: unknown }; contact?: { status: number; body: unknown }; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; address?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown } }) {
+async function openPage(o: { shop?: Record<string, unknown>[]; shopDetail?: Record<string, Record<string, unknown>>; orders: Record<string, unknown>[]; onb?: { status: number; body: unknown }; contact?: { status: number; body: unknown }; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; address?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown }; timers?: { setTimeout: (fn: () => void, ms?: number) => unknown } }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders"); doc.body.appendChild(app);
   const sec = doc.createElement("section"); sec.setAttribute("id", "view-orders"); app.appendChild(sec);
@@ -52,7 +52,7 @@ async function openPage(o: { shop?: Record<string, unknown>[]; shopDetail?: Reco
   const context = vm.createContext({
     window, document: doc, location: { search: o.search ?? "", pathname: "/dashboard/store-orders/", replace() {} }, history: { replaceState() {} },
     console, URLSearchParams, Promise, Intl, Uint8Array, Date, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} }, Event: class { type: string; constructor(t: string) { this.type = t; } },
-    setTimeout, clearTimeout, requestAnimationFrame() {}, fetch,
+    setTimeout: o.timers?.setTimeout ?? setTimeout, clearTimeout, requestAnimationFrame() {}, fetch,
   });
   for (const f of ["sante-toast.js", "owner-dash.js", "store-registrations.js", "order-address.js", "order-contact.js", ...(o.shop ? ["store-shop-orders.js"] : []), "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
@@ -289,7 +289,6 @@ test("Needs attention with a registration pending mounts the Registration card f
   assert.match(dlgText(t), /ana1/);
   assert.doesNotMatch(dlgText(t), /hasn't given a delivery address/);
   dlgBtns(t).filter((b) => b.textContent === "Start registration")[0].fire("click"); await t.settle();
-  assert.match(dlgText(t), /Start registration, order SMP1/); assert.ok(!dlgBtns(t).some((b) => b.textContent === "Cancel")); dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   assert.deepEqual(started, [{ state_version: 7 }]);
 });
 
@@ -300,7 +299,6 @@ test("Start registration with a non-stale 409 toasts the server's message, not t
     const t = await openPage({ orders: [ord], detail: { registration }, regAnswer: { status: 409, body: { error: { code, message } } } });
     slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
     dlgBtns(t).filter((b) => b.textContent === "Start registration")[0].fire("click"); await t.settle();
-    assert.match(dlgText(t), /Start registration, order SMP1/); assert.ok(!dlgBtns(t).some((b) => b.textContent === "Cancel")); dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
     const all = t.doc.body.textContent;
     if (stale) { assert.ok(!all.includes("That registration cannot be started now."), all); assert.ok(/changed/.test(all), all); }
     else { assert.ok(all.includes(message), all); assert.ok(!/This registration changed/.test(all), all); }
@@ -509,7 +507,7 @@ test("owner Action: Review payment and an icon-only Book to courier; there is no
   assert.match(t.rows()[2].parentNode!.textContent, /Registration/);
 });
 
-test("Show details carries the Registration card: Start posts the row's state_version, then the order is read again", async () => {
+test("Show details carries the Registration card: Start posts the row's state_version and the card switches in place (no reload)", async () => {
   const started: unknown[] = [];
   const registration = { id: "m1", name: "Ana Santos", status: "ready_to_register", order_number: "SMP0001", state_version: 7, status_entered_at: "2026-12-04T03:00:00Z", sante_member_id: null, registered_at: null, email: null,
     details: { date_of_birth: "1990-02-03", desired_username: "ana1", alternate_username: "ana2", mobile: "+639171234567", delivery_address: { receiver_name: "Ana", line: "1 Rd", city: "Pasig" } } };
@@ -522,10 +520,9 @@ test("Show details carries the Registration card: Start posts the row's state_ve
   assert.match(detail.textContent, /ana1/);
   const before = t.calls.filter((c) => /GET .*pack\/orders\/o1\//.test(c)).length;
   t.btns(detail).filter((b) => b.textContent === "Start registration")[0].fire("click"); await t.settle();
-  assert.match(dlgText(t), /Start registration, order SMP0001/); assert.ok(!dlgBtns(t).some((b) => b.textContent === "Cancel")); dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   assert.deepEqual(started, [{ state_version: 7 }]);
   assert.ok(t.calls.some((c) => /^POST .*pack\/registrations\/m1\/start\//.test(c)));
-  assert.equal(t.calls.filter((c) => /GET .*pack\/orders\/o1\//.test(c)).length, before + 1, "the detail is reloaded");
+  assert.equal(t.calls.filter((c) => /GET .*pack\/orders\/o1\//.test(c)).length, before, "no reload: the button switches in place");
 });
 
 test("an older API (no registration, no has_signed_in) shows no Registration card and no help action", async () => {
@@ -747,6 +744,58 @@ test("Mark registered opens its own pop-up (X, no Cancel, one Continue) on the s
   dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   assert.ok(t.calls.some((c) => /\/registrations\/m1\/registered\/ .*SANTE-123/.test(c)), t.calls.join("\n"));
   assert.equal(dlgBtns(t).length, 0, "closed after the save");
+});
+
+test("the Registration card shows Diamond and Sponsor lines, or No Diamond on record when the API sent none (ORDER-REG-SHOW-DIAMOND)", async () => {
+  const base = { id: "m1", name: "Ana Santos", status: "in_registration", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" } };
+  const open = async (extra: Record<string, unknown>) => {
+    const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, can_book: false })], detail: { registration: { ...base, ...extra }, buyer_name: "Buyer SMP1" } });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    return dlgText(t);
+  };
+  const full = await open({ diamond_username: "TopDiamond", diamond_name: "Top Diamond", sponsor_username: "spons1", sponsor_name: "Spon Sor" });
+  assert.match(full, /Diamond: TopDiamond - Top Diamond/); assert.match(full, /Sponsor: spons1 - Spon Sor/); assert.doesNotMatch(full, /No Diamond on record/);
+  const nameless = await open({ diamond_username: "ghost", diamond_name: null, sponsor_username: "spons1", sponsor_name: "Spon Sor" });
+  assert.match(nameless, /Diamond: ghost(?! -)/);
+  const none = await open({ diamond_username: null, diamond_name: null, sponsor_username: null, sponsor_name: null });
+  assert.match(none, /No Diamond on record/); assert.doesNotMatch(none, /Sponsor:/);
+  const older = await open({});
+  assert.match(older, /No Diamond on record/);
+});
+
+type Pg = Awaited<ReturnType<typeof openPage>>;
+async function startPage(extra: Record<string, unknown>, started: unknown[] = []) {
+  const timers: { fn: () => void; ms?: number }[] = [];
+  const opened: unknown[][] = [];
+  const registration = { id: "m1", name: "Ana Santos", status: "ready_to_register", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" }, ...extra };
+  const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, can_book: false })], detail: { registration, buyer_name: "Buyer SMP1" }, started, regAnswer: { status: 200, body: { status: "in_registration", state_version: 8 } }, timers: { setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } } });
+  (t.window as Record<string, unknown>).open = (...a: unknown[]) => { opened.push(a); return null; };
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  return { t: t as Pg, timers, opened, started };
+}
+
+test("Start registration opens the Diamond's partner page in a new tab from the click itself, encoded, then starts; ~5s later the button becomes Mark registered in place (ORDER-REG-NAMES-AND-START-LINK)", async () => {
+  const { t, timers, opened, started } = await startPage({ diamond_username: "Top Dia/mond", diamond_name: "Top", first_name: "Ana", last_name: "Santos" });
+  assert.match(dlgText(t), /First name/); assert.match(dlgText(t), /Last name/);
+  const start = dlgBtns(t).filter((b) => b.textContent === "Start registration")[0];
+  start.fire("click"); /* no await: the tab is opened synchronously inside the click handler */
+  assert.deepEqual(opened, [["https://partner.mysante.com/Top%20Dia%2Fmond", "_blank", "noopener"]]);
+  await t.settle();
+  assert.deepEqual(started, [{ state_version: 7 }]);
+  assert.ok(!dlgBtns(t).some((b) => b.textContent === "Mark registered"), "not before the 5s");
+  const sw = timers.filter((x) => x.ms === 5000); assert.equal(sw.length, 1);
+  sw[0].fn();
+  assert.ok(dlgBtns(t).some((b) => b.textContent === "Mark registered"), "switched in place");
+  assert.ok(!dlgBtns(t).some((b) => b.textContent === "Start registration"));
+  assert.equal(t.calls.filter((c) => /GET .*pack\/orders\/a\//.test(c)).length, 1, "no reload for the switch");
+});
+
+test("Start registration with no Diamond on record opens the partner home page and keeps the No Diamond note", async () => {
+  const { t, opened } = await startPage({ diamond_username: null, diamond_name: null });
+  assert.match(dlgText(t), /No Diamond on record/);
+  dlgBtns(t).filter((b) => b.textContent === "Start registration")[0].fire("click"); await t.settle();
+  assert.deepEqual(opened, [["https://partner.mysante.com/", "_blank", "noopener"]]);
+  assert.match(dlgText(t), /No Diamond on record/);
 });
 
 test("the X shows no ring for a mouse or tap (:focus) and a thin house-green outline for the keyboard only (:focus-visible), never blue or gold", () => {

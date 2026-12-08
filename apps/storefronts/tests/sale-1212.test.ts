@@ -79,24 +79,29 @@ test("the hero frame takes its aspect from the image's own size, contains it, an
   const css = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/css/sale-1212.css"), "utf8");
   assert.match(css, /\.s12-hero \{[^}]*aspect-ratio: var\(--s12-ar-m/);
   assert.match(css, /\.s12-hero \{ aspect-ratio: var\(--s12-ar,/);
-  assert.doesNotMatch(css, /aspect-ratio: *2620/);
+  assert.doesNotMatch(css, /aspect-ratio: *2620/); assert.doesNotMatch(css, /2000 *\/ *667/);
   assert.match(css, /\.s12-hero-img \{[^}]*object-fit: contain/);
+  assert.match(css, /\.s12-count \{[^}]*margin: -2% 12px 0;/);
+  assert.match(css, /\.s12-count \{[^}]*margin: -2% 3\.5% 0;/);
+  assert.doesNotMatch(css, /--s12-ph:/);
+  assert.deepEqual(HERO_DESKTOP, { file: "img/12-12-mega-sale-hero-2000x667.webp", width: 2000, height: 667 });
   assert.equal(HERO_PHONE, null);
-  const interim = hero().value;
-  assert.match(interim, /<picture class="s12-hero-pic"><img class="s12-hero-img"/);
-  assert.doesNotMatch(interim, /<source/);
-  assert.match(interim, /style="--s12-ar: 2620 \/ 720; --s12-ar-m: 1040 \/ 600;"/);
-  const wide = hero({ file: HERO_DESKTOP.file, width: 2620, height: 720 }, null).value;
-  assert.match(wide, /--s12-ar: 2620 \/ 720; --s12-ar-m: 2620 \/ 720;/);
+  const cur = hero().value;
+  assert.match(cur, /<picture class="s12-hero-pic"><img class="s12-hero-img"/);
+  assert.doesNotMatch(cur, /<source/);
+  assert.match(cur, /style="--s12-ar: 2000 \/ 667; --s12-ar-m: 2000 \/ 667;"/);
+  assert.match(cur, /src="\/assets\/sante\/img\/12-12-mega-sale-hero-2000x667\.webp\?v=[0-9a-f]{8}"/);
+  const framed = hero({ file: HERO_DESKTOP.file, width: 1040, height: 600, frame: { width: 2620, height: 720 } }, null).value;
+  assert.match(framed, /--s12-ar: 2620 \/ 720; --s12-ar-m: 1040 \/ 600;/);
   const own = hero({ file: HERO_DESKTOP.file, width: 2620, height: 960 }, { file: HERO_DESKTOP.file, width: 1080, height: 720 }).value;
   assert.match(own, /--s12-ar: 2620 \/ 960; --s12-ar-m: 1080 \/ 720;/);
-  assert.match(own, /<source media="\(max-width: 767px\)" srcset="\/assets\/sante\/img\/12-12-mega-sale-hero-1040x600\.webp\?v=[0-9a-f]{8}" width="1080" height="720"><img/);
+  assert.match(own, /<source media="\(max-width: 767px\)" srcset="\/assets\/sante\/img\/12-12-mega-sale-hero-2000x667\.webp\?v=[0-9a-f]{8}" width="1080" height="720"><img/);
   assert.match(own, /width="2620" height="960" fetchpriority="high"/);
 });
 
 test("the Home block: during, with the three bundles, countdown blocks, View details closed, the exact copy", () => {
   const out = saleSection(state(), new Date("2026-12-12T02:00:00Z"), "idem").value;
-  assert.match(out, /<img class="s12-hero-img" src="\/assets\/sante\/img\/12-12-mega-sale-hero-1040x600\.webp\?v=[0-9a-f]{8}" alt="Santé 12\.12 Mega Sale, 70% OFF on select bundles\." width="1040" height="600" fetchpriority="high"/);
+  assert.match(out, /<img class="s12-hero-img" src="\/assets\/sante\/img\/12-12-mega-sale-hero-2000x667\.webp\?v=[0-9a-f]{8}" alt="Santé 12\.12 Mega Sale, 70% OFF on select bundles\." width="2000" height="667" fetchpriority="high"/);
   assert.match(out, /<h2 id="s12-h" class="s12-sr">/);
   assert.doesNotMatch(out, /s12-1212|s12-ribbon|s12-off|s12-hcan|s12-hbox|s12-pedestal|s12-leaf|s12-hero-bg|Our 12\.12 Mega Sale!|Biggest Sale/);
   assert.match(out, /Shop Our 12\.12 Exclusive Bundles/); assert.match(out, />Your 12\.12 Orders</);

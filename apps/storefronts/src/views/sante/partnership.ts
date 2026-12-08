@@ -129,16 +129,13 @@ function referralsCard(hub: Hub, title: string, sub: string): Markup {
   </section>`;
 }
 
-/** My Team. The store owner: the store's contacts screen. A distributor (`ownTeam`): their own contacts screen (the same screen, ClickUp z8uq9mqqqe) as the ONE card: their referral sign-ups are rows of that table, read-only (DIST-MY-TEAM-ONE-TABLE).
-    Anyone else: the referral sign-ups only. */
+/** My Team. The store owner: the store's contacts screen. A distributor (`ownTeam`): the SAME screen and card (DIST-MY-TEAM-EXACT-COPY, ClickUp z8uq9mqqqe), her own contacts and paid
+    referrals behind it; only the subtitle differs. Anyone else: the referral sign-ups only. */
 function teamSection(hub: Hub, ownerTeam?: Markup, ownTeam?: Markup): Markup {
-  if (ownerTeam) {
+  const screen = ownerTeam ?? ownTeam;
+  if (screen) {
     return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
-  <section class="phq-card phq-store">${cardHead(I.users, "My Team", "Your store's contacts and distributors")}${ownerTeam}</section></div>`;
-  }
-  if (ownTeam) {
-    return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
-  <section class="phq-card phq-store" data-phq="own-contacts">${cardHead(I.users, "My Team", "Referrals, contacts and groups")}${ownTeam}</section></div>`;
+  <section class="phq-card phq-store">${cardHead(I.users, "My Team", ownerTeam ? "Your store's contacts and distributors" : "Your contacts and distributors")}${screen}</section></div>`;
   }
   return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
   ${referralsCard(hub, "My Team", "The members who joined through your referral link")}</div>`;

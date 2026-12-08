@@ -174,11 +174,15 @@ test("the proxy sends only the fields the contract lists, and reads the contract
   assert.equal(b.daily_limit, 200);
   assert.equal(b.left_today, 150);
   assert.deepEqual(plan("GET", "contacts/groups")!.adapt({ groups: [{ id: "g1", name: "A", count: 2 }] }), { results: [{ id: "g1", name: "A", count: 2 }] });
-  assert.deepEqual(plan("GET", "contacts/status")!.payload, {}); // count is the total of every match: no limit trick
-  assert.deepEqual(plan("GET", "contacts/status")!.adapt({ results: [{ id: "c1", first_name: "A", last_name: "", mobile_masked: "0917***4567", groups: [{ id: "g1", name: "A" }], opted_out: false }], next: "c1", count: 7 }), { contacts: true, count: 7 });
+  assert.equal(plan("GET", "contacts/status")!.path, "contacts/status"); // the owner's status answer: {contacts, count, max, referrals}
+  assert.deepEqual(plan("GET", "contacts/status")!.payload, {});
+  assert.deepEqual(plan("GET", "contacts/status")!.adapt({ contacts: true, count: 7, max: null, referrals: 2 }), { contacts: true, count: 7, max: null, referrals: 2 });
+  assert.equal(plan("GET", "contacts/cont_1/main-group")!.path, "contacts/cont_1/main-group"); // read when a contact is opened for edit: null for her
   assert.deepEqual(plan("GET", "contacts", { q: "an", group: "g1", cursor: "c", limit: "50", zzz: "1" })!.payload, { q: "an", group: "g1", cursor: "c", limit: 50 });
-  assert.deepEqual(plan("GET", "contacts", { referrals: "1", kind: "distributor" })!.payload, { referrals: true, kind: "distributor" }); // DIST-MY-TEAM-ONE-TABLE
-  assert.deepEqual(plan("GET", "contacts", { referrals: "0", kind: "rank" })!.payload, {});
+  // every query the owner's My Team sends (DIST-MY-TEAM-EXACT-COPY, MY-TEAM-AFFILIATE-FILTER)
+  assert.deepEqual(plan("GET", "contacts", { referrals: "1", kind: "distributor", rank: "director" })!.payload, { referrals: true, kind: "distributor", rank: "director" });
+  for (const kind of ["member", "distributor", "affiliate"]) assert.equal(plan("GET", "contacts", { kind })!.payload.kind, kind, kind);
+  assert.deepEqual(plan("GET", "contacts", { referrals: "0", kind: "boss", rank: "king" })!.payload, {});
   assert.deepEqual(queryOf(new URLSearchParams("q=ann&channel=sms&Bad=1&long=" + "x".repeat(201))), { q: "ann", channel: "sms" });
   assert.ok(PASS.has(422) && !PASS.has(500));
 });

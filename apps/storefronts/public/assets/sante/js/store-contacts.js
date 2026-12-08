@@ -40,9 +40,6 @@
     if (!q) return { mode: "all", q: "" };
     return q.length < MIN_Q ? { mode: "short", q: q } : { mode: "search", q: q };
   }
-  /* A distributor's own contacts (DIST-CONTACTS-IN-MY-TEAM, ClickUp z8uq9mqqqe): the same screen with data-ct-own="1" on #view-contacts, through the SMS proxy (the page's data-owner-api names it,
-     owner-dash.js reads it). The distributor's contacts have no Member / Distributor type, rank or referrals filter and no built-in groups, so those controls and the Ranks column are not drawn. */
-  function ownMode() { var r = byId("view-contacts"); return !!(r && r.getAttribute("data-ct-own") === "1"); }
   var REFS = "my-referrals"; /* the sidebar filter's id: never a group id, and never sent as one */
   function listPath(site, o) {
     o = o || {};
@@ -497,7 +494,7 @@
     var app = h("div", "ct-team"); app.setAttribute("id", "ct-app");
     /* MY-TEAM-LAYOUT-REDO (Coach Ed, 2026-12-04): the four actions sit in the green card head (right), like the Media Library head; the search is the first pill of one filter row. */
     var search = h("label", "ct-qpill ct-search"), lab = D.el("span", { "class": "ct-sr" }, "Find a contact by name or number");
-    var q = D.el("input", { id: "ct-q", type: "search", "class": "ct-qinput", autocomplete: "off", placeholder: ownMode() ? "Search contacts\u2026" : "Search members\u2026", maxlength: "120" });
+    var q = D.el("input", { id: "ct-q", type: "search", "class": "ct-qinput", autocomplete: "off", placeholder: "Search members\u2026", maxlength: "120" });
     q.value = S.q;
     add(search, icon(IC.search, 16), lab, q);
     var rt = byId("ct-root"), card = rt && rt.closest ? rt.closest(".phq-card") : null, head = card && card.querySelector ? card.querySelector(".fn-head") : null;
@@ -513,7 +510,7 @@
     rankBox.setAttribute("id", "ct-rankbox"); groupBox.setAttribute("id", "ct-groupbox"); tools.setAttribute("id", "ct-grouptools"); tools.hidden = true;
     var results = h("div", "jr-scroll ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "My Team");
     var foot = h("div", "jr-pr-foot ct-foot"); foot.setAttribute("id", "ct-foot");
-    var bar = h("div", "ct-bar"); if (ownMode()) add(bar, search, seg, groupBox, tools); else add(bar, search, seg, rankBox, groupBox, tools); /* ONE filter row: search, All | Member | Distributor, Rank, My Group */
+    var bar = h("div", "ct-bar"); add(bar, search, seg, rankBox, groupBox, tools); /* ONE filter row: search, All | Member | Distributor, Rank, My Group */
     if (head) { acts.classList.add("ct-acts-head"); head.appendChild(acts); headTools = acts; add(app, bar, results, foot); }
     else add(app, acts, bar, results, foot);
     add(panel, app);
@@ -530,16 +527,16 @@
      dropdown (My referrals first, then the owner's own groups), all house dropdowns (never native). The three combine with AND, together with the search. */
   var RANKS = [["member", "Member"], ["distributor", "Distributor"], ["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"]];
   function kindCounts() {
-    if (ownMode()) return { "": null, member: null, distributor: null }; /* her table mixes contacts and referrals: no counts on the segment */
-    var all = S.status ? num(S.status.count) : 0, m = null, d = null;
-    (S.groups || []).forEach(function (g) { if (!builtin(g)) return; var n = num(g.count); if (String(g.name) === "Members") m = (m || 0) + n; else d = (d || 0) + n; });
-    return { "": all, member: m, distributor: d };
+    var all = S.status ? num(S.status.count) : 0, m = null, d = null, a = null;
+    /* each counter is one set of built-in groups and never overlaps another (MY-TEAM-AFFILIATE-FILTER): Members, Affiliates, and every other built-in group is a Distributor */
+    (S.groups || []).forEach(function (g) { if (!builtin(g)) return; var n = num(g.count); if (String(g.name) === "Members") m = (m || 0) + n; else if (String(g.name) === "Affiliates") a = (a || 0) + n; else d = (d || 0) + n; });
+    return { "": all, affiliate: a, member: m, distributor: d };
   }
   function paintSeg() {
     var box = byId("ct-side"); if (!box || !S) return;
     clear(box);
     var counts = kindCounts();
-    [["", "All"], ["member", "Member"], ["distributor", "Distributor"]].forEach(function (k) {
+    [["", "All"], ["affiliate", "Affiliates"], ["member", "Members"], ["distributor", "Distributors"]].forEach(function (k) {
       var on = S.kind === k[0], b = h("button", "ct-seg-b" + (on ? " is-on" : ""));
       b.setAttribute("type", "button"); b.setAttribute("data-kind", k[0] || "all"); b.setAttribute("aria-pressed", on ? "true" : "false");
       add(b, h("span", "ct-chip-name", k[1]));
@@ -549,15 +546,13 @@
     });
   }
   function paintSide() {
-    var rb = byId("ct-rankbox"), gbx = byId("ct-groupbox"); if ((!rb && !ownMode()) || !gbx || !S) return;
+    var rb = byId("ct-rankbox"), gbx = byId("ct-groupbox"); if (!rb || !gbx || !S) return;
     paintSeg();
-    clear(gbx); gbx.appendChild(icon(IC.users, 16));
-    if (rb) {
-      clear(rb); rb.appendChild(icon(IC.crown, 16));
-      var ro = [["all", "All ranks"]].concat(RANKS);
-      add(rb, dropdown("ct-rank", "Rank", ro, S.rank || "all", function (v) { S.rank = v === "all" ? "" : v; resetPaging(); loadList(); }).wrap);
-    }
-    var go = [["all", "All groups"], [REFS, "My referrals"]]; /* a distributor's My Team too (DIST-MY-TEAM-ONE-TABLE): her referrals are rows of the one table */
+    clear(rb); clear(gbx);
+    rb.appendChild(icon(IC.crown, 16)); gbx.appendChild(icon(IC.users, 16));
+    var ro = [["all", "All ranks"]].concat(RANKS);
+    add(rb, dropdown("ct-rank", "Rank", ro, S.rank || "all", function (v) { S.rank = v === "all" ? "" : v; resetPaging(); loadList(); }).wrap);
+    var go = [["all", "All groups"], [REFS, "My referrals"]];
     S.groups.forEach(function (g) { if (!builtin(g)) go.push([String(g.id), String(g.name)]); });
     if (S.group && !go.some(function (o) { return o[0] === S.group; })) S.group = "";
     add(gbx, dropdown("ct-mygroup", "My Group", go, S.group || "all", function (v) { S.group = v === "all" ? "" : v; resetPaging(); paintGroupTools(); loadList(); }).wrap);
@@ -609,7 +604,7 @@
     var label = typeof c.rank_label === "string" && c.rank_label ? c.rank_label : "";
     if (!label && typeof c.rank === "string" && c.rank) RANKS.forEach(function (r) { if (r[0] === c.rank) label = r[1]; });
     if (label) return { label: label, known: true };
-    var t = type === "Members" ? "Member" : type ? "Distributor" : "";
+    var t = type === "Members" ? "Member" : type === "Affiliates" ? "Affiliate" : type ? "Distributor" : "";
     return { label: t, known: false };
   }
   function typeOf(c) { var g = groupsOf(c).filter(isBuiltinRef)[0]; return g ? String(g.name) : ""; }
@@ -620,13 +615,13 @@
     if (o.error) { var e = h("p", "ct-note ct-error", o.error); e.setAttribute("role", "alert"); add(box, e, btn("Try again", "ghost", function () { loadList(); })); return; }
     var rows = S.rows || [];
     if (!rows.length) {
-      add(box, h("p", "phq-empty ct-empty", filtered() ? "No contacts match." : ownMode() ? "No contacts yet. Add a contact, or upload a CSV file." : "No team members yet. Add a contact, or upload a CSV file."));
+      add(box, h("p", "phq-empty ct-empty", filtered() ? "No contacts match." : "No team members yet. Add a contact, or upload a CSV file."));
       add(foot, h("span", "ct-count", "Showing 0 contacts"), savedNode());
       say("No contacts");
       return;
     }
     var table = h("table", "jr-table jr-pr-table ct-tbl"), head = h("thead", ""), hr = h("tr", ""), body = h("tbody", "");
-    (ownMode() ? ["Member", "Mobile", "Type", "Groups", "Action"] : ["Member", "Mobile", "Ranks", "Groups", "Action"]).forEach(function (t, i, all) { var th = h("th", i === all.length - 1 ? "jr-pr-th-act ct-th-act" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th); });
+    ["Member", "Mobile", "Ranks", "Groups", "Action"].forEach(function (t, i) { var th = h("th", i === 4 ? "jr-pr-th-act ct-th-act" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th); });
     add(head, hr);
     rows.forEach(function (c) { body.appendChild(rowOf(c)); });
     add(table, head, body);
@@ -649,14 +644,10 @@
     av.setAttribute("aria-hidden", "true");
     var tx = h("span", "jr-pr-id"), nm = h("span", "jr-pr-name" + (name === "No name" ? " is-blank" : ""), name);
     add(tx, nm);
-    if (c.referral === true) add(tx, h("span", "chip chip-neutral ct-ref-tag", "Referral")); /* a distributor's referral (DIST-MY-TEAM-ONE-TABLE) */
     add(box, av, tx); add(who, box);
     var mt = h("td", "jr-pr-c-stage"); mt.setAttribute("data-label", "Ranks");
     var rk = rankOf(c, type);
-    if (ownMode()) { /* her own contacts have no type; a referral shows Member or Distributor, as the owner's table does */
-      var kind = c.type === "distributor" ? "Distributor" : c.type === "member" ? "Member" : "";
-      mt.setAttribute("data-label", "Type"); add(mt, h("span", "chip " + (kind === "Distributor" ? "chip-ok" : "chip-neutral"), kind || "Contact"));
-    } else add(mt, h("span", "chip " + (rk.known || (type && type !== "Members") ? "chip-ok" : "chip-neutral"), rk.label || "Contact"));
+    add(mt, h("span", "chip " + (rk.known || (type && type !== "Members") ? "chip-ok" : "chip-neutral"), rk.label || "Contact"));
     var gt = h("td", ""); gt.setAttribute("data-label", "Groups");
     var own = groupsOf(c).filter(function (g) { return !isBuiltinRef(g); });
     if (own.length) { var chips = h("span", "ct-chips-row"); own.forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); }); add(gt, chips); } else { gt.className = "ct-none"; add(gt, h("span", "jr-pr-none", "\u2014")); }
@@ -671,8 +662,7 @@
     edit.addEventListener("click", function () { startEdit(c, edit); });
     del.addEventListener("click", function () { confirmDelete(c, del); });
     function slot(btn_) { return add(h("span", "jr-act-slot"), btn_); }
-    if (c.read_only === true) add(ac, h("span", "jr-pr-none", "\u2014")); /* a referral is read-only: no edit, no delete */
-    else { add(box2, slot(edit), slot(del)); add(ac, box2); }
+    add(box2, slot(edit), slot(del)); add(ac, box2);
     add(tr, who, st, mt, gt, ac); /* MY-TEAM-MOBILE-RIGHT-OF-NAME (Coach Ed, 2026-12-04): Member, Mobile, Ranks, Groups, Action; a phone card follows the same order */
     S.rowNodes[c.id] = tr;
     return tr;

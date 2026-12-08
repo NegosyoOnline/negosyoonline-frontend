@@ -120,14 +120,20 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (POST && rest === "sms/gateway/rotate") return to("gateway/rotate", keep({ step_up_code: b.step_up_code }));
   if (POST && rest === "sms/gateway/disable") return to("gateway/disable", keep({ step_up_code: b.step_up_code }));
   // Contacts and groups, and the two-step CSV upload
-  if (GET && rest === "contacts/status") return to("contacts", {}, (r) => ({ contacts: true, count: today(obj(r).count) }));
-  if (GET && rest === "contacts") return to("contacts", keep({ q: query.q, group: query.group, cursor: query.cursor, limit: whole(query.limit), referrals: query.referrals === "1" || query.referrals === "true" ? true : undefined, kind: query.kind === "member" || query.kind === "distributor" ? query.kind : undefined })); // DIST-MY-TEAM-ONE-TABLE: My referrals and Member | Distributor
+  // My Team is the store owner's screen with her own data (DIST-MY-TEAM-EXACT-COPY): every query the owner screen sends goes through
+  if (GET && rest === "contacts/status") return to("contacts/status");
+  if (GET && rest === "contacts") {
+    const rank = /^(member|distributor|director|senior_director|executive_director|gold_ed|platinum_ed|diamond_ed)$/.test(query.rank ?? "") ? query.rank : undefined;
+    const kind = /^(member|distributor|affiliate)$/.test(query.kind ?? "") ? query.kind : undefined;
+    return to("contacts", keep({ q: query.q, group: query.group, cursor: query.cursor, limit: whole(query.limit), referrals: query.referrals === "1" || query.referrals === "true" ? true : undefined, kind, rank }));
+  }
   if (POST && rest === "contacts") return to("contacts/create", b);
   if (GET && rest === "contacts/groups") return to("groups", {}, groupsList);
   if (POST && rest === "contacts/groups") return to("groups/create", b);
   if (PATCH && m(id("contacts/groups/:id"))) return to(`groups/${segments[2]}/update`, b);
   if (DELETE && m(id("contacts/groups/:id"))) return to(`groups/${segments[2]}/delete`);
   if (POST && /^contacts\/upload\/(check|save)$/.test(rest)) return to(`contacts/upload/${segments[2]}`, b);
+  if (GET && m(new RegExp(`^contacts/${ID}/main-group$`)) && segments[1] !== "groups") return to(`contacts/${segments[1]}/main-group`);
   if (GET && m(id("contacts/:id")) && segments[1] !== "groups" && segments[1] !== "status") return to(`contacts/${segments[1]}`);
   if (PATCH && m(id("contacts/:id")) && segments[1] !== "groups") return to(`contacts/${segments[1]}/update`, b);
   if (DELETE && m(id("contacts/:id")) && segments[1] !== "groups") return to(`contacts/${segments[1]}/delete`);

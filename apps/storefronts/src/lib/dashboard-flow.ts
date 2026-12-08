@@ -25,6 +25,8 @@ import { KEPT_LINE, affiliateHomeBody } from "../views/sante/affiliate-home.ts";
 
 const keptNote = () => html`<div class="note" role="status" data-claim-note="kept">${KEPT_LINE}</div>`;
 import { NO_PURCHASE_LINE, appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
+import { parseState, saleCall, type SaleState } from "./sale-1212.ts";
+import { SALE_SCRIPTS, SALE_STYLES, saleSection } from "../views/sante/sale-1212.ts";
 import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
 import { helpContent } from "../views/sante/member-pages.ts";
 import { purchasesTimeline } from "../views/sante/pack-purchases.ts";
@@ -103,9 +105,10 @@ export async function homePage(d: Dash): Promise<Response> {
      They are checked in the same order as before: the session, the pack, then the order update and the notices; an answer that ends the
      request makes the rest unused. The order update is critical (a failure is said plainly), the rest only hide their own section. */
   if (!d.call.member_token) return redirect("/"); // what session() answers with no cookie, before anything is asked
-  const [s, p, o, n] = await Promise.all([
+  const [s, p, o, n, sale] = await Promise.all([
     session(d, { affiliateOk: true }), memberPack(args(d), d.calls), memberOrders(args(d), d.calls),
     memberNotices({ host: d.call.host, token: d.call.member_token }, d.calls),
+    saleRead(d), // the 12.12 Mega Sale block (ClickUp z8uq9mr0fk): a failed or switched-off read only hides the block
   ]);
   if ("response" in s) return s.response;
   const hold = stepRedirect(s.member);
@@ -135,7 +138,14 @@ export async function homePage(d: Dash): Promise<Response> {
     registration: registrationOf(p),
     notices: html`${new URL(d.call.request.url).searchParams.get("claimed") === "kept" ? keptNote() : ""}${n.state === "ok" ? noticesPanel(n.notices) : html``}`, // after claiming an affiliate invite as an existing member or distributor
   };
-  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input)));
+  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input, sale ? saleSection(sale, new Date(Date.parse(sale.server_now)), randomBytes(18).toString("base64url")) : html``), sale && sale.state !== "after" ? SALE_SCRIPTS : [], sale && sale.state !== "after" ? SALE_STYLES : sale ? ["css/sale-1212.css"] : []));
+}
+
+/** The 12.12 Mega Sale state for this member, or null (the site is not enabled for it, the read failed, or the answer is not the contract's shape): the Home then has no sale block. */
+async function saleRead(d: Dash): Promise<SaleState | null> {
+  if (!d.call.member_token) return null;
+  const a = await saleCall({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan: { path: "state", payload: {}, multipart: false } }, d.calls);
+  return a.state === "ok" && a.status === 200 ? parseState(a.body) : null;
 }
 
 /** The registration of the member pack read, in the Home's shape; null while benefits are off or the read failed. */

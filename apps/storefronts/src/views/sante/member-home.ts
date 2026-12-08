@@ -358,7 +358,7 @@ export const typeLabel = (t: "member" | "distributor"): Markup => html`<p class=
 export const welcomeText = (first: string): string => (first.trim() ? `Welcome, ${first.trim()}` : "Welcome");
 
 /** The Home body. */
-export function homeBody(i: HomeInput): Markup {
+export function homeBody(i: HomeInput, sale: Markup = html``): Markup {
   const picked = i.orders.state === "ok" ? pickOrder(i.orders.cards) : null;
   const others = i.orders.state === "ok" ? Math.max(0, i.orders.cards.length - 1) : 0;
   const card = picked?.card ?? null;
@@ -366,7 +366,7 @@ export function homeBody(i: HomeInput): Markup {
   const alone = i.membership_type === "distributor" && i.orders.state === "ok" && !picked && !registrationOf(i, card);
   const a = alone ? "" : i.orders.state === "failed" ? orderError() : !picked ? orderNone() : orderCard(picked.card, picked.state, others);
   const b = membershipCard(registrationOf(i, card), !!card, alone);
-  return html`<header class="mh-welcome">${DECO}${i.membership_type ? typeLabel(i.membership_type) : ""}<h1>${welcomeText(i.first_name)}</h1><p><span class="mh-d">Your membership, products and order updates in one place.</span><span class="mh-m">Your membership at a glance.</span></p></header>
+  return html`${sale}<header class="mh-welcome">${DECO}${i.membership_type ? typeLabel(i.membership_type) : ""}<h1>${welcomeText(i.first_name)}</h1><p><span class="mh-d">Your membership, products and order updates in one place.</span><span class="mh-m">Your membership at a glance.</span></p></header>
 <div class="mh-top"${alone ? safe(' style="grid-template-columns:minmax(0,1fr)"') : ""}>${a}${b}</div>
 ${i.notices}
 ${exploreSection()}

@@ -172,6 +172,12 @@
     load(id);
   }
   function root() { return $("bs-root"); }
+  /* The Shop settings card (#ss-shop) lives in the Web address column of the grid while the page is drawn; before the page body is
+     cleared it goes back to its slot under #bs-root, so a redraw never loses it. */
+  function parkShop() {
+    var shop = $("ss-shop"), body = root();
+    if (shop && body && body.parentNode && shop.parentNode !== body.parentNode) body.parentNode.insertBefore(shop, body.nextSibling);
+  }
   function load(want, again) {
     var body = root();
     if (!body) return;
@@ -208,6 +214,7 @@
     load(null, true);
   }
   function skeleton(body) {
+    parkShop();
     body.textContent = "";
     var sk = D.el("div", { "class": "skel", "aria-busy": "true" });
     sk.appendChild(D.el("span", { "class": "sr-only" }, "Loading this site’s settings"));
@@ -220,6 +227,7 @@
     S.notice = "";
   }
   function drawError(body) {
+    parkShop();
     body.textContent = "";
     S.notice = "";
     var box = D.el("div", { "class": "err-box", role: "alert" });
@@ -231,6 +239,7 @@
     body.appendChild(box);
   }
   function drawGone(body) {
+    parkShop();
     body.textContent = "";
     S.notice = "";
     var box = D.el("div", { "class": "err-box", role: "alert" });
@@ -241,6 +250,7 @@
     body.appendChild(box);
   }
   function drawNoSite(body) {
+    parkShop();
     body.textContent = "";
     var wrap = D.el("div", { "class": "stack" });
     takeNotice(wrap);
@@ -256,13 +266,15 @@
     var body = root(), site = S.site, profile = S.profile;
     if (!body || !site || !profile) return;
     head(site, S.sites);
+    parkShop();
     body.textContent = "";
     var wrap = D.el("div", { "class": "stack bs-page" }), grid = D.el("div", { "class": "acct-grid" });
     takeNotice(wrap);
     wrap.appendChild(legendLine());
     wrap.appendChild(readyCard(site, profile));
     /* Reading order is the DOM order, so the stacked phone page and the Tab order match the wide grid. */
-    [identityCard(site, profile), contactCard(site, profile), webCard(site), legalCard(profile), deliveryCard(profile)].forEach(function (n) { grid.appendChild(n); });
+    var shop = $("ss-shop");
+    [identityCard(site, profile), contactCard(site, profile), webCard(site), shop, legalCard(profile), deliveryCard(profile)].forEach(function (n) { if (n) grid.appendChild(n); }); /* Shop settings sits right under Web address (Coach Ed, 2026-12-08) */
     wrap.appendChild(grid);
     body.appendChild(wrap);
     if (window.NOSante) window.NOSante.mount(site, $("bs-row-type")); /* a Santé site: its Sponsor ID row takes the Site type row's place */

@@ -36,4 +36,5 @@ body.dash-app #view-settings-general .ss-error[hidden], body.dash-app #view-sett
 body.dash-app #view-settings-general .ss-ok { margin: 0; font-size: 14px; color: var(--text-2); }
 body.dash-app #view-settings-general .ss-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 body.dash-app #view-settings-general .ss-shop { max-width: 640px; }
+body.dash-app #view-settings-general .acct-grid > .ss-shop { margin-top: 0; max-width: none; min-width: 0; }
 @media (max-width: 640px) { body.dash-app #view-settings-general .ss-actions .no-btn { width: 100%; } }

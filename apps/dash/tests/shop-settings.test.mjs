@@ -109,4 +109,11 @@ test("Business Settings holds the card slot, loads the script before business.js
   const biz = read("business.js");
   assert.ok(biz.includes("NOShopSettings.show(id)") && biz.includes("NOShopSettings.hide()"));
   assert.ok(!read("storefront-settings.js").includes("NOShopSettings"));
+  /* The card is placed in the grid right after the Web address card (Coach Ed, 2026-12-08): DOM order web, shop, legal; parked back under #bs-root before a redraw. */
+  assert.match(biz, /webCard\(site\), shop, legalCard\(profile\)/);
+  assert.ok(biz.includes("function parkShop()") && /parkShop\(\);\s*body\.textContent = ""/.test(biz));
+  const dashCss = fs.readFileSync(path.join(ROOT, "assets", "css", "dash.css"), "utf8");
+  assert.match(dashCss, /acct-grid:has\(> #ss-shop:not\(\[hidden\]\)\) > \[aria-labelledby="bs-h-web"\] \{ grid-column: 1; grid-row: 2; \}/);
+  assert.match(dashCss, /> #ss-shop \{ grid-column: 1; grid-row: 3;/);
+  assert.match(dashCss, /> \[aria-labelledby="bs-h-legal"\] \{ grid-column: 2; grid-row: 2 \/ span 2; \}/);
 });

@@ -139,7 +139,8 @@ export const HERO_ALT = "Santé 12.12 Mega Sale, 70% OFF on select bundles.";
 /** The hero: Coach Ed's supplied banner as one image inside a frame of the image's own ratio (never stretched, cropped or redrawn); the countdown panel overlaps its plain green foot. The page heading is visually hidden so the banner's own headline is not repeated. */
 export function hero(desktop: HeroImage = HERO_DESKTOP, phone: HeroImage | null = HERO_PHONE): Markup {
   const d = desktop.frame ?? desktop;
-  const vars = `--s12-ar: ${String(d.width)} / ${String(d.height)};${phone ? ` --s12-ar-m: ${String(phone.width)} / ${String(phone.height)};` : ""}`;
+  const m = phone ?? desktop; // phone frame: the phone file's own size, else the desktop image's OWN size (never the interim `frame`), so a wide desktop file fills the phone width with no bars
+  const vars = `--s12-ar: ${String(d.width)} / ${String(d.height)}; --s12-ar-m: ${String(m.width)} / ${String(m.height)};`;
   const src = phone ? html`<source media="(max-width: 767px)" srcset="${asset(phone.file)}" width="${String(phone.width)}" height="${String(phone.height)}">` : "";
   return html`<div class="s12-hero" style="${vars}"><h2 id="s12-h" class="s12-sr">12.12 Mega Sale: 70% off select Santé bundles, December 11 to 15, 2026</h2>
   <picture class="s12-hero-pic">${src}<img class="s12-hero-img" src="${asset(desktop.file)}" alt="${HERO_ALT}" width="${String(desktop.width)}" height="${String(desktop.height)}" fetchpriority="high" decoding="async" draggable="false"></picture></div>`;

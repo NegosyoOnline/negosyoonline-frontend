@@ -85,7 +85,9 @@ test("the hero frame takes its aspect from the image's own size, contains it, an
   const interim = hero().value;
   assert.match(interim, /<picture class="s12-hero-pic"><img class="s12-hero-img"/);
   assert.doesNotMatch(interim, /<source/);
-  assert.match(interim, /style="--s12-ar: 2620 \/ 720;"/);
+  assert.match(interim, /style="--s12-ar: 2620 \/ 720; --s12-ar-m: 1040 \/ 600;"/);
+  const wide = hero({ file: HERO_DESKTOP.file, width: 2620, height: 720 }, null).value;
+  assert.match(wide, /--s12-ar: 2620 \/ 720; --s12-ar-m: 2620 \/ 720;/);
   const own = hero({ file: HERO_DESKTOP.file, width: 2620, height: 960 }, { file: HERO_DESKTOP.file, width: 1080, height: 720 }).value;
   assert.match(own, /--s12-ar: 2620 \/ 960; --s12-ar-m: 1080 \/ 720;/);
   assert.match(own, /<source media="\(max-width: 767px\)" srcset="\/assets\/sante\/img\/12-12-mega-sale-hero-1040x600\.webp\?v=[0-9a-f]{8}" width="1080" height="720"><img/);

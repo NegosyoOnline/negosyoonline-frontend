@@ -1,0 +1,303 @@
+/* The 12.12 Mega Sale script (ClickUp z8uq9mr0fk), for the block at the top of the member Home (/dashboard/). The cart drawer is the slide-in basket of TWCinc's Sante merchant site (storefront.js, cart drawer section), adapted. Plain ES5, no inline code. The page's JSON block #s12-data holds what the server read from state/: the phase, the
+   clock (server_now), eligibility and the three bundles with their prices. This script only draws it, ticks the countdown from the server's clock (an offset, so a refresh never resets it),
+   keeps the sale-only cart in localStorage, asks the server for the quote through the same-origin proxy (/12-12-mega-sale/api/quote) and places the order the same way (the Affiliate Shop's
+   flow, one multipart post), then goes to Xendit's invoice. Every word from an answer reaches the page through textContent only. window.NOSale1212 holds the pure helpers for the tests. */
+(function () {
+  "use strict";
+
+  /* centavos -> "₱1,680" (a display of a number, not a calculation) */
+  function peso(c) {
+    if (typeof c !== "number" || !isFinite(c)) return "";
+    var whole = Math.floor(Math.abs(c) / 100), cents = Math.abs(c) % 100;
+    return (c < 0 ? "-" : "") + "₱" + String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (cents ? "." + (cents < 10 ? "0" : "") + cents : "");
+  }
+  function bundleOf(bundles, id) { for (var i = 0; i < bundles.length; i++) if (bundles[i].id === id) return bundles[i]; return null; }
+  /* What the cart shows before the server's quote answers: sums of the server's own bundle prices. */
+  function cartTotals(bundles, lines) {
+    var retail = 0, price = 0, count = 0, required = {};
+    for (var i = 0; i < lines.length; i++) {
+      var b = bundleOf(bundles, lines[i].id), q = lines[i].qty;
+      if (!b || !(q >= 1)) continue;
+      retail += b.retail_centavos * q; price += b.price_centavos * q; count += q;
+      for (var j = 0; j < b.components.length; j++) { var c = b.components[j]; required[c.code] = (required[c.code] || 0) + c.qty * q; }
+    }
+    return { retail: retail, discount: retail - price, subtotal: price, shipping: 0, total: price, required: required, count: count };
+  }
+  function countdownParts(targetIso, nowMs) {
+    var left = Math.max(0, Math.floor((Date.parse(targetIso) - nowMs) / 1000));
+    return { d: Math.floor(left / 86400), h: Math.floor((left % 86400) / 3600), m: Math.floor((left % 3600) / 60), s: left % 60, left: left };
+  }
+  /* The saved cart text -> the lines still valid: known bundles only, whole quantities 1..max. A bad text is an empty cart. */
+  function readCart(raw, bundles, max) {
+    var out = [], o = null;
+    try { o = JSON.parse(raw || "{}"); } catch (e) { o = null; }
+    if (!o || typeof o !== "object" || o instanceof Array) return out;
+    for (var i = 0; i < bundles.length; i++) {
+      var n = Math.floor(Number(o[bundles[i].id]));
+      if (n >= 1) out.push({ id: bundles[i].id, qty: Math.min(max, n) });
+    }
+    return out;
+  }
+  function mobileOf(text) {
+    var d = String(text || "").replace(/\D/g, "");
+    if (d.indexOf("63") === 0) d = d.slice(2); else if (d.indexOf("0") === 0) d = d.slice(1);
+    return /^9\d{9}$/.test(d) ? "+63" + d : "";
+  }
+  window.NOSale1212 = { peso: peso, cartTotals: cartTotals, countdownParts: countdownParts, readCart: readCart, mobileOf: mobileOf };
+
+  if (typeof document === "undefined") return;
+  var dataEl = document.getElementById("s12-data");
+  if (!dataEl) return;
+  var D;
+  try { D = JSON.parse(dataEl.textContent || ""); } catch (e) { return; }
+  if (!D || !(D.bundles instanceof Array)) return;
+
+  var KEY = "no_sale1212_cart_v1", MAX = D.max || 99, API = D.api || "/dashboard/sale-1212/api";
+  var phase = D.phase, offset = Date.parse(D.server_now) - Date.now();
+  var canBuy = phase === "during" && D.eligible;
+  var cart = []; /* [{id, qty}] */
+  try { cart = readCart(window.localStorage.getItem(KEY), D.bundles, MAX); } catch (e) { cart = []; }
+  var quote = null, quoteKey = "", pending = false, seq = 0, timer = null, busy = false, drawerOpen = false, lastFocus = null, locked = {};
+
+  function q(sel, root) { return (root || document).querySelector(sel); }
+  function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); return n; }
+  function set(sel, text) { qa(sel).forEach(function (n) { n.textContent = text; }); }
+  function show(n, on) { if (n) n.hidden = !on; }
+  function save() { try { window.localStorage.setItem(KEY, JSON.stringify(cart.reduce(function (o, l) { o[l.id] = l.qty; return o; }, {}))); } catch (e) { /* storage may be blocked: the cart then lasts for this page only */ } }
+  function qtyOf(id) { for (var i = 0; i < cart.length; i++) if (cart[i].id === id) return cart[i].qty; return 0; }
+  function setQty(id, n) {
+    n = Math.max(0, Math.min(MAX, n));
+    cart = cart.filter(function (l) { return l.id !== id; });
+    if (n) cart.push({ id: id, qty: n });
+    cart.sort(function (a, b) { return D.bundles.indexOf(bundleOf(D.bundles, a.id)) - D.bundles.indexOf(bundleOf(D.bundles, b.id)); });
+    save(); invalidate(); render();
+  }
+  function count() { return cart.reduce(function (n, l) { return n + l.qty; }, 0); }
+  function cartKey() { return JSON.stringify(cart); }
+
+  /* ---- Meta Pixel: only when the visitor accepted (window.fbq exists then); never anything else is sent from here ---- */
+  function rid(p) { var s = ""; for (var i = 0; i < 16; i++) s += Math.floor(Math.random() * 16).toString(16); return p + "_" + s; }
+  function track(name, data, pre) { try { if (window.fbq) window.fbq("track", name, data, { eventID: rid(pre) }); } catch (e) { /* tracking never breaks the page */ } }
+
+  /* ---- the countdown, from the server's clock ---- */
+  var cells = { d: q("[data-s12-d]"), h: q("[data-s12-h]"), m: q("[data-s12-m]"), s: q("[data-s12-s]") };
+  var target = phase === "before" ? D.starts_at : phase === "during" ? D.ends_at : "";
+  function two(n) { return n < 10 ? "0" + n : String(n); }
+  function tick() {
+    if (!target || !cells.s) return;
+    var p = countdownParts(target, Date.now() + offset);
+    cells.d.textContent = two(p.d); cells.h.textContent = two(p.h); cells.m.textContent = two(p.m); cells.s.textContent = two(p.s);
+    if (p.left <= 0) {
+      /* the phase changes at this instant: load the page again (at most once in 15 seconds) so the server says what is true now */
+      var last = 0;
+      try { last = Number(window.sessionStorage.getItem("no_s12_reload") || 0); window.sessionStorage.setItem("no_s12_reload", String(Date.now())); } catch (e) { last = 0; }
+      target = "";
+      if (Date.now() - last > 15000) setTimeout(function () { window.location.reload(); }, 1200);
+    }
+  }
+  var labelEl = q("[data-s12-label]");
+  if (labelEl) labelEl.textContent = phase === "before" ? "SALE STARTS IN:" : phase === "during" ? "SALE ENDS IN:" : "PROMOTION HAS ENDED";
+  if (target) { tick(); setInterval(tick, 1000); document.addEventListener("visibilitychange", tick); }
+
+  /* ---- cart: header count, sticky bar, drawer ---- */
+  var drawer = q("#s12-drawer"), scrim = q("#s12-overlay"), sticky = q("[data-s12-sticky]");
+  var views = { cart: q('[data-s12-view="cart"]'), checkout: q('[data-s12-view="checkout"]'), placed: q("[data-s12-placed]") };
+  var msg = q("[data-s12-msg]"), proceed = q("[data-s12-proceed]");
+
+  function figures() {
+    var local = cartTotals(D.bundles, cart);
+    if (quote && quoteKey === cartKey()) return { retail: quote.retail_total_centavos, discount: quote.discount_centavos, total: quote.total_centavos, required: quote.components_required || local.required, local: false };
+    return { retail: local.retail, discount: local.discount, total: local.total, required: local.required, local: true };
+  }
+  function lineNode(l) {
+    var b = bundleOf(D.bundles, l.id), li = el("div", "s12-line"), pic = el("span", "s12-line-pic");
+    var photo = b.packshot || (b.components.length && b.components[0].image_url);
+    if (photo) { var im = el("img"); im.src = photo; im.alt = ""; im.width = 60; im.height = 40; pic.appendChild(im); }
+    li.appendChild(pic);
+    var info = el("div"); info.appendChild(el("div", "s12-line-name", b.name)); info.appendChild(el("div", "s12-line-desc", b.description)); info.appendChild(el("div", "s12-line-unit", peso(b.price_centavos)));
+    li.appendChild(info);
+    var qty = el("div", "s12-qty"), dec = el("button", "", "−"), inc = el("button", "", "+");
+    dec.type = inc.type = "button"; dec.setAttribute("aria-label", "Remove one " + b.name); inc.setAttribute("aria-label", "Add one " + b.name);
+    dec.addEventListener("click", function () { setQty(l.id, l.qty - 1); });
+    inc.addEventListener("click", function () { setQty(l.id, l.qty + 1); });
+    inc.disabled = l.qty >= MAX || b.sold_out;
+    var n = el("b", "", String(l.qty)); n.setAttribute("aria-live", "off");
+    qty.appendChild(dec); qty.appendChild(n); qty.appendChild(inc); li.appendChild(qty);
+    var sub = el("div", "s12-line-sub"), rm = el("button", "s12-rm", "Remove"), st = el("span", "", "Subtotal: " + peso(b.price_centavos * l.qty));
+    rm.type = "button"; rm.setAttribute("aria-label", "Remove " + b.name + " from the cart"); rm.addEventListener("click", function () { setQty(l.id, 0); });
+    sub.appendChild(rm); sub.appendChild(st); li.appendChild(sub);
+    return li;
+  }
+  function render() {
+    var n = count(), empty = n === 0, f = figures();
+    set("[data-s12-count-badge]", "(" + n + ")");
+    qa(".s12-cartbtn").forEach(function (b) { b.setAttribute("aria-label", "Shopping cart, " + n + (n === 1 ? " bundle" : " bundles")); });
+    var label = n + (n === 1 ? " item" : " items");
+    set("[data-s12-meta]", label); set("[data-s12-pill]", label);
+    show(sticky, n > 0 && !drawerOpen && phase === "during");
+    set("[data-s12-sticky-n]", n + (n === 1 ? " Bundle" : " Bundles") + " in Cart"); set("[data-s12-sticky-total]", peso(f.total));
+    var lines = clear(q("[data-s12-lines]"));
+    cart.forEach(function (l) { lines.appendChild(lineNode(l)); });
+    show(q("[data-s12-empty]"), empty); show(q("[data-s12-sum]"), !empty);
+    set("[data-s12-retail]", peso(f.retail)); set("[data-s12-discount]", "-" + peso(f.discount)); set("[data-s12-total]", peso(f.total)); set("[data-s12-co-total]", peso(f.total)); set("[data-s12-co-items]", n + (n === 1 ? " bundle" : " bundles"));
+    var save = q("[data-s12-save]"); save.textContent = !empty && f.discount > 0 ? "YOU SAVE " + peso(f.discount) + "!" : "";
+    var blocked = !D.eligible;
+    var needsQuote = D.eligible && phase === "during";
+    proceed.disabled = empty || phase !== "during" || blocked || (needsQuote && !(quote && quoteKey === cartKey() && quote.fingerprint)) || busy;
+    if (blocked && !empty) say("This promotion is exclusive to eligible Santé members and distributors.");
+    else if (phase !== "during" && !empty) say(phase === "before" ? "The sale has not started yet." : "The 12.12 Mega Sale has ended.");
+  }
+  function say(text) { if (!msg) return; msg.textContent = text || ""; msg.hidden = !text; }
+
+  /* ---- the quote: the server's figures and the fingerprint the order is placed with ---- */
+  function invalidate() { quote = null; quoteKey = ""; say(""); if (timer) clearTimeout(timer); if (!cart.length || !D.eligible || phase !== "during") return; pending = true; var mine = ++seq; timer = setTimeout(function () { requote(mine); }, 250); }
+  /* The server names the bundles that ran out (error.fields.bundles): they show Sold Out from now on, without a reload. */
+  function markSoldOut(e) {
+    var ids = e && e.fields && e.fields.bundles; if (!(ids instanceof Array)) return;
+    ids.forEach(function (id) {
+      var b = bundleOf(D.bundles, id); if (b) b.sold_out = true;
+      var btn = q('[data-s12-add="' + id + '"]'); if (btn) { btn.disabled = true; btn.textContent = "Sold Out"; }
+    });
+  }
+  function errOf(r) { var e = r && r.data && r.data.error; return e || {}; }
+  function requote(mine) {
+    var lines = cart.map(function (l) { return { id: l.id, qty: l.qty }; }), key = cartKey();
+    return post("/quote", { lines: lines }).then(function (r) {
+      if (mine !== undefined && mine !== seq) return null;
+      pending = false;
+      if (r.status === 401) { window.location.assign("/"); return null; }
+      if (r.ok && r.data && typeof r.data.total_centavos === "number") { quote = r.data; quoteKey = key; say(""); render(); return quote; }
+      var e = errOf(r); markSoldOut(e);
+      say(e.message || (e.code === "sold_out" ? "Some bundles are no longer available in the quantity you chose." : "We could not price your cart. Please try again.")); render();
+      return null;
+    });
+  }
+  function post(path, body) {
+    var opts = { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" } };
+    if (body instanceof FormData) opts.body = body; else { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+    return fetch(API + path, opts).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, ok: r.ok, data: d }; }); }).catch(function () { return { status: 0, ok: false, data: {} }; });
+  }
+
+  /* ---- add to cart: one bundle, debounced against rapid clicks, never a redirect ---- */
+  qa("[data-s12-add]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var id = btn.getAttribute("data-s12-add"), b = bundleOf(D.bundles, id);
+      if (!canBuy || !b || b.sold_out || locked[id]) return;
+      locked[id] = true; setTimeout(function () { locked[id] = false; }, 500);
+      setQty(id, qtyOf(id) + 1);
+      track("AddToCart", { content_type: "product", content_ids: [id], content_name: b.name, quantity: 1, value: b.price_centavos / 100, currency: "PHP" }, "atc");
+      openDrawer(); /* TWCinc's Sante merchant flow: every Add to Cart opens the slide-in basket at once, showing the line just added */
+    });
+  });
+
+  /* ---- the drawer: focus stays inside, Escape closes, focus returns to what opened it ---- */
+  function view(name) {
+    show(views.cart, name === "cart"); show(views.checkout, name === "checkout"); show(views.placed, name === "placed");
+    show(q("[data-s12-foot]"), name === "cart");
+    set("[data-s12-title]", name === "checkout" ? "Checkout" : name === "placed" ? "Order placed" : "Continue Shopping");
+  }
+  function openDrawer() {
+    lastFocus = document.activeElement; drawerOpen = true;
+    scrim.hidden = false; drawer.classList.add("open"); drawer.setAttribute("aria-hidden", "false"); document.documentElement.classList.add("s12-lock");
+    view("cart"); render();
+    if (D.eligible && phase === "during" && cart.length && !(quote && quoteKey === cartKey())) invalidate();
+    var f = q("[data-s12-close]", drawer); if (f) f.focus();
+  }
+  function closeDrawer() {
+    drawerOpen = false; drawer.classList.remove("open"); drawer.setAttribute("aria-hidden", "true"); scrim.hidden = true; document.documentElement.classList.remove("s12-lock"); render();
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  var clearBtn = q("[data-s12-clear]"); if (clearBtn) clearBtn.addEventListener("click", function () { cart = []; save(); invalidate(); render(); });
+  qa("[data-s12-open]").forEach(function (b) { b.addEventListener("click", openDrawer); });
+  qa("[data-s12-close]").forEach(function (b) { b.addEventListener("click", closeDrawer); });
+  if (scrim) scrim.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { if (drawerOpen && !busy) { e.preventDefault(); closeDrawer(); } return; }
+    if (e.key !== "Tab" || !drawerOpen) return;
+    var items = qa("button, input, a[href], select, textarea, [tabindex]:not([tabindex='-1'])", drawer).filter(function (n) { return !n.disabled && n.offsetParent !== null; });
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === drawer)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  var viewBtn = q("#s12-view"), details = q("#s12-details");
+  var reduce = function () { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; };
+  /* The sticky app header's height, measured (the member shell's bar is position: sticky): the scroll lands just below it. */
+  function stickyOffset() {
+    var h = 0;
+    qa("header, nav, .pdn").forEach(function (n) {
+      var cs = window.getComputedStyle(n);
+      if (cs.position !== "sticky" && cs.position !== "fixed") return;
+      var r = n.getBoundingClientRect();
+      if (r.top <= 1 && r.bottom > h) h = r.bottom;
+    });
+    return h;
+  }
+  if (viewBtn && details) viewBtn.addEventListener("click", function () {
+    var open = viewBtn.getAttribute("aria-expanded") !== "true";
+    viewBtn.setAttribute("aria-expanded", open ? "true" : "false"); details.hidden = !open;
+    if (!open) return;
+    window.requestAnimationFrame(function () {
+      var top = details.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0) - stickyOffset() - 8;
+      window.scrollTo({ top: Math.max(0, top), behavior: reduce() ? "auto" : "smooth" });
+    });
+  });
+  qa("[data-s12-scroll]").forEach(function (a) { a.addEventListener("click", function (e) { var t = document.getElementById("s12-bundles"); if (t && t.scrollIntoView) { e.preventDefault(); t.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); } }); });
+
+  /* ---- checkout: signed out goes to the sign-in and comes back here with the cart kept ---- */
+  proceed.addEventListener("click", function () {
+    if (!cart.length || busy) return;
+    if (!D.eligible || !quote || quoteKey !== cartKey()) return;
+    track("InitiateCheckout", { content_type: "product", content_ids: cart.map(function (l) { return l.id; }), num_items: count(), value: quote.total_centavos / 100, currency: "PHP" }, "ic");
+    view("checkout"); var nm = q("#s12-name"); if (nm) nm.focus();
+  });
+  var back = q("[data-s12-back]"); if (back) back.addEventListener("click", function () { view("cart"); });
+  var form = views.checkout;
+  function val(id) { var n = document.getElementById(id); return n ? String(n.value || "").trim() : ""; }
+  function errFor(name, text) { var n = q('[data-s12-err="' + name + '"]', form); if (n) { n.textContent = text || ""; n.hidden = !text; } }
+  function clearErrors() { qa("[data-s12-err]", form).forEach(function (n) { n.textContent = ""; n.hidden = true; }); var c = q("[data-s12-co-err]", form); c.textContent = ""; c.hidden = true; }
+  function formError(text) { var c = q("[data-s12-co-err]", form); c.textContent = text; c.hidden = false; }
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (busy || !quote || quoteKey !== cartKey()) return;
+    clearErrors();
+    var bad = 0, a = { province: val("s12-province"), city: val("s12-city"), barangay: val("s12-barangay"), zip: val("s12-zip") };
+    if (!val("s12-name")) { errFor("receiver_name", "Enter the recipient's name."); bad++; }
+    if (!mobileOf(val("s12-mobile"))) { errFor("receiver_mobile", "Enter a mobile number, for example 917 123 4567."); bad++; }
+    if (!a.province || !a.city || !a.barangay) { formError("Choose your province, city and barangay."); bad++; }
+    else if (!/^\d{4}$/.test(a.zip)) { formError("Enter the 4-digit ZIP code for this address."); bad++; }
+    if (!val("s12-line")) { errFor("line", "Enter your street name, building or house number."); bad++; }
+    if (!val("s12-landmark")) { errFor("landmark", "Enter a landmark near the address."); bad++; }
+    if (bad) { var first = q("[data-s12-err]:not([hidden]), [data-s12-co-err]:not([hidden])", form); if (first && first.scrollIntoView) first.scrollIntoView({ block: "center" }); return; }
+    var fd = new FormData();
+    fd.append("submit_key", form.getAttribute("data-idem") || "");
+    fd.append("fingerprint", quote.fingerprint || "");
+    fd.append("lines", JSON.stringify(cart.map(function (l) { return { id: l.id, qty: l.qty }; })));
+    fd.append("address", JSON.stringify({ line: val("s12-line"), barangay: a.barangay, city: a.city, province: a.province, zip: a.zip, landmark: val("s12-landmark") }));
+    fd.append("receiver_name", val("s12-name")); fd.append("receiver_mobile", mobileOf(val("s12-mobile")));
+    var go = q("[data-s12-place]", form); busy = true; go.disabled = true; go.classList.add("is-busy"); go.setAttribute("aria-busy", "true");
+    post("/orders/place", fd).then(function (r) {
+      busy = false; go.disabled = false; go.classList.remove("is-busy"); go.removeAttribute("aria-busy");
+      if (r.status === 401) { save(); window.location.assign("/"); return; }
+      var d = r.data || {};
+      if (r.ok && d.order_id && d.order_number) { placed(d); return; }
+      var e = errOf(r), fields = e.fields || {}, shown = 0; markSoldOut(e);
+      Object.keys(fields).forEach(function (k) { var v = fields[k]; errFor(k, v instanceof Array ? v.join(" ") : String(v)); shown++; });
+      if (e.code === "prices_changed") { formError(e.message || "The prices changed. Please review your order and try again."); requote(); view("cart"); return; }
+      if (e.code === "sold_out" || e.code === "sale_ended" || e.code === "not_eligible" || e.code === "sale_not_started") { say(e.message || "This order can no longer be placed."); view("cart"); invalidate(); return; }
+      if (!shown) formError(e.message || (r.status === 0 ? "We could not reach the server. Please check your connection and try again." : "We could not place your order. Please try again."));
+    });
+  });
+  function placed(o) {
+    cart = []; save(); quote = null; quoteKey = ""; render();
+    view("placed"); set("[data-s12-placed-no]", String(o.order_number));
+    var target = typeof o.invoice_url === "string" && /^https:\/\//.test(o.invoice_url) ? o.invoice_url : (D.orders || "/dashboard/sale-1212/orders/");
+    var a = q("[data-s12-placed-link]"); if (a) a.setAttribute("href", target);
+    setTimeout(function () { window.location.assign(target); }, 700);
+  }
+
+  render();
+  if (D.eligible && phase === "during" && cart.length) invalidate();
+})();

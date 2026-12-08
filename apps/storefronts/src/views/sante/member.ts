@@ -548,9 +548,9 @@ export function signInDocument(v: Chrome, m: SignInModel): Markup {
 /* ---- the dashboard home ------------------------------------------------------------------------ */
 
 /** The Home: the customer-first sections in `body` (src/views/sante/member-home.ts). There is no hero: the welcome line is the first thing in `body`. */
-export function homeDocument(v: Chrome, memberName: string, body: Markup = html``, scripts: string[] = []): Markup {
+export function homeDocument(v: Chrome, memberName: string, body: Markup = html``, scripts: string[] = [], styles: string[] = []): Markup {
   const content = html`<div class="pd mh" id="pp-dash-home">
 ${body}
 </div>`;
-  return memberDocument(v, { title: "Home", member: memberName, current: "home", content, scripts: ["js/pack-member-home.js", ...scripts] });
+  return memberDocument(v, { title: "Home", member: memberName, current: "home", content, scripts: ["js/pack-member-home.js", ...scripts], ...(styles.length ? { styles } : {}) });
 }

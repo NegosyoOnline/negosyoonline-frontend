@@ -126,12 +126,23 @@ function card(b: SaleBundle, s: SaleState): Markup {
 </article>`;
 }
 
-export const HERO = { file: "img/12-12-mega-sale-hero-1040x600.webp", width: 1040, height: 600, alt: "Santé 12.12 Mega Sale, 70% OFF on select bundles." };
+/* HERO IMAGES. The frame's aspect ratio is the image's own width/height, never a literal in the CSS, so whatever ratio Coach Ed sends fits with no crop and no stretch. To swap in his banners (drop the files into public/assets/sante/img/ first):
+   1. Desktop: set HERO_DESKTOP to { file: "img/<new-file>.webp", width: <its pixel width>, height: <its pixel height> } and DELETE the `frame` property (the interim override below).
+   2. Phone (optional): set HERO_PHONE from null to { file: "img/<new-phone-file>.webp", width: 1080, height: 720 } (its real pixel size); the <source media="(max-width: 767px)"> and the phone frame ratio then follow it.
+   3. Add each new file to VERSIONS in src/lib/assets.ts (8-hex cache-buster, e.g. the first 8 hex of its sha256).
+   `frame` is used only while the interim 1040x600 file is in place: it sets the frame ratio (2620x720, the size of the banner to come) and the interim image sits contained inside it on the banner's own green. */
+export interface HeroImage { file: string; width: number; height: number; frame?: { width: number; height: number } }
+export const HERO_DESKTOP: HeroImage = { file: "img/12-12-mega-sale-hero-1040x600.webp", width: 1040, height: 600, frame: { width: 2620, height: 720 } };
+export const HERO_PHONE: HeroImage | null = null;
+export const HERO_ALT = "Santé 12.12 Mega Sale, 70% OFF on select bundles.";
 
-/** The hero: Coach Ed's supplied 1040x600 banner as one image (2026-12-08 visual correction), never overlaid, cropped or redrawn. The page heading is visually hidden so the banner's own headline is not repeated. */
-function hero(): Markup {
-  return html`<div class="s12-hero"><h2 id="s12-h" class="s12-sr">12.12 Mega Sale: 70% off select Santé bundles, December 11 to 15, 2026</h2>
-  <img class="s12-hero-img" src="${asset(HERO.file)}" alt="${HERO.alt}" width="${String(HERO.width)}" height="${String(HERO.height)}" fetchpriority="high" decoding="async" draggable="false"></div>`;
+/** The hero: Coach Ed's supplied banner as one image inside a frame of the image's own ratio (never stretched, cropped or redrawn); the countdown panel overlaps its plain green foot. The page heading is visually hidden so the banner's own headline is not repeated. */
+export function hero(desktop: HeroImage = HERO_DESKTOP, phone: HeroImage | null = HERO_PHONE): Markup {
+  const d = desktop.frame ?? desktop;
+  const vars = `--s12-ar: ${String(d.width)} / ${String(d.height)};${phone ? ` --s12-ar-m: ${String(phone.width)} / ${String(phone.height)};` : ""}`;
+  const src = phone ? html`<source media="(max-width: 767px)" srcset="${asset(phone.file)}" width="${String(phone.width)}" height="${String(phone.height)}">` : "";
+  return html`<div class="s12-hero" style="${vars}"><h2 id="s12-h" class="s12-sr">12.12 Mega Sale: 70% off select Santé bundles, December 11 to 15, 2026</h2>
+  <picture class="s12-hero-pic">${src}<img class="s12-hero-img" src="${asset(desktop.file)}" alt="${HERO_ALT}" width="${String(desktop.width)}" height="${String(desktop.height)}" fetchpriority="high" decoding="async" draggable="false"></picture></div>`;
 }
 
 function blocks(s: SaleState, now: Date): Markup {

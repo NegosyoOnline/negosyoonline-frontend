@@ -1,4 +1,4 @@
-/* The 12.12 Mega Sale block of the member Home (ClickUp z8uq9mr0fk). One campaign column that fills the full width of the Home body container (.mh, no fixed cap; the banner scales at its 1040:600 ratio): Coach Ed's supplied hero banner as a single image, the countdown joined to its foot, a toolbar, three bundle cards, the reassurance strip and the closing banner (visual correction, 2026-12-08).
+/* The 12.12 Mega Sale block of the member Home (ClickUp z8uq9mr0fk). One campaign column that fills the full width of the Home body container (.mh, no fixed cap; the banner frame scales at its image's own ratio): Coach Ed's supplied hero banner as a single image, the countdown joined to its foot, a toolbar, three bundle cards, the reassurance strip and the closing banner (visual correction, 2026-12-08).
    Prices and stock come from the server; this sheet only draws. Mobile first. The cart drawer is the sf-drawer of TWCinc's Sante merchant site (storefront.css), ported and renamed s12-drawer. Focus rings are the house light blue (never gold). */
 .s12 { --s12-dk: #00572D; --s12-dd: #003D21; --s12-gr: #008F25; --s12-br: #16B83E; --s12-head: #003D21; --s12-y: #FFD000; --s12-yh: #FFBF00; --s12-red: #E50914; --s12-sv: #FDE2E2; --s12-lg: #F0F8ED; --s12-body: #26352C; --s12-mut: #64748B; --s12-line: #DCE8DC;
   width: 100%; max-width: none; margin: 0 0 22px; background: transparent; color: var(--s12-body); font-family: "Open Sans", system-ui, sans-serif; line-height: 1.45; }
@@ -12,12 +12,14 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12-ico { width: 22px; height: 22px; flex: none; } .s12-ico-sm { width: 18px; height: 18px; vertical-align: -3px; }
 .s12-sr { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-/* hero: the supplied banner, one image scaling with the container width at its own 1040:600 ratio */
-.s12-hero { position: relative; line-height: 0; }
-.s12-hero-img { display: block; width: 100%; height: auto; border-radius: 22px 22px 0 0; }
+/* hero: a frame whose ratio is the image's own width/height, set inline by the view as --s12-ar (desktop) and --s12-ar-m (phone, when a phone file exists; else 3:2) on the banner's own green; the image is contained, never stretched or cropped, so an exact-ratio file fills it. The bottom ~22% (about 160 of 720 px) of the new banner is a plain green fade that the countdown panel overlaps. */
+.s12-hero { position: relative; line-height: 0; aspect-ratio: var(--s12-ar-m, 3 / 2); overflow: hidden; border-radius: 22px 22px 0 0; background: linear-gradient(180deg, var(--s12-dk), var(--s12-dd)); }
+.s12-hero-pic { display: block; width: 100%; height: 100%; }
+.s12-hero-img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
+@media (min-width: 768px) { .s12-hero { aspect-ratio: var(--s12-ar, 16 / 9); } }
 
-/* countdown: joined to the foot of the banner (about 4% of the width, over the banner's empty foot, never over the pedestal or the artwork) */
-.s12-count { position: relative; z-index: 2; margin: -4% 12px 0; display: grid; gap: 10px; justify-items: center; text-align: center; padding: 14px 14px 16px; background: linear-gradient(#fff, var(--s12-lg)); border: 1px solid var(--s12-line); border-radius: 22px; box-shadow: 0 6px 18px rgba(8, 43, 25, .12); }
+/* countdown: a rounded panel centred and inset from the banner edges, about half its height over the banner's green foot (phone: 4% of the width). --s12-ph is the panel's own height at each width (measured), so the overlap stays half of it. */
+.s12-count { --s12-ph: 220px; position: relative; z-index: 2; margin: -4% 12px 0; display: grid; gap: 10px; justify-items: center; text-align: center; padding: 14px 14px 16px; background: linear-gradient(#fff, var(--s12-lg)); border: 1px solid var(--s12-line); border-radius: 22px; box-shadow: 0 6px 18px rgba(8, 43, 25, .12); }
 .s12-count-l { display: flex; align-items: center; gap: 12px; text-align: left; }
 .s12-ico-cal { width: 44px; height: 44px; color: var(--s12-dk); }
 .s12-count-l h3 { margin: 0; font-size: 24px; font-weight: 800; color: var(--s12-dd); line-height: 1.15; }
@@ -30,7 +32,7 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12-cell span { font-size: 11px; font-weight: 600; opacity: .95; }
 .s12-ended { margin: 0; font-weight: 800; color: var(--s12-red); font-size: 20px; }
 @media (min-width: 900px) {
-  .s12-count { grid-template-columns: 1fr auto; justify-items: stretch; text-align: left; align-items: center; padding: 16px 32px; margin: -4% 20px 0; gap: 0; }
+  .s12-count { grid-template-columns: 1fr auto; justify-items: stretch; text-align: left; align-items: center; padding: 16px 32px; margin: calc(var(--s12-ph) / -2) 3.5% 0; gap: 0; --s12-ph: 104px; }
   .s12-count-l { padding-right: 28px; }
   .s12-count-r { flex-direction: row; justify-content: flex-end; gap: 18px; width: auto; padding-left: 28px; border-left: 1.5px solid var(--s12-line); }
   .s12-count-label { font-size: 17px; white-space: nowrap; }

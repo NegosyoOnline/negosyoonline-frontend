@@ -6,7 +6,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { randomBytes } from "node:crypto";
 import { cartTotals, countdownParts, countdownTarget, parseState, planOf, saleApi, saleCall, type SaleState } from "../src/lib/sale-1212.ts";
-import { ENDED_TEXT, INELIGIBLE_TEXT, composition, peso, saleSection, startDay } from "../src/views/sante/sale-1212.ts";
+import { ENDED_TEXT, HERO_DESKTOP, HERO_PHONE, INELIGIBLE_TEXT, composition, hero, peso, saleSection, startDay } from "../src/views/sante/sale-1212.ts";
 import { saleOrderPage, saleOrdersPage, saleReturnPage } from "../src/lib/sale-orders-flow.ts";
 import { homePage } from "../src/lib/dashboard-flow.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
@@ -73,7 +73,23 @@ test("the campaign block fills the Home body container: no fixed 1040px cap, ban
   const root = css.match(/\n\.s12 \{[^}]*\}/)?.[0] ?? "";
   assert.match(root, /width: 100%/); assert.doesNotMatch(root, /margin: 0 auto/);
   assert.doesNotMatch(css, /max-width: *1040px/);
-  assert.match(css, /\.s12-hero-img \{[^}]*width: 100%; height: auto/);
+});
+
+test("the hero frame takes its aspect from the image's own size, contains it, and the phone <source> appears only with a phone file", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/css/sale-1212.css"), "utf8");
+  assert.match(css, /\.s12-hero \{[^}]*aspect-ratio: var\(--s12-ar-m/);
+  assert.match(css, /\.s12-hero \{ aspect-ratio: var\(--s12-ar,/);
+  assert.doesNotMatch(css, /aspect-ratio: *2620/);
+  assert.match(css, /\.s12-hero-img \{[^}]*object-fit: contain/);
+  assert.equal(HERO_PHONE, null);
+  const interim = hero().value;
+  assert.match(interim, /<picture class="s12-hero-pic"><img class="s12-hero-img"/);
+  assert.doesNotMatch(interim, /<source/);
+  assert.match(interim, /style="--s12-ar: 2620 \/ 720;"/);
+  const own = hero({ file: HERO_DESKTOP.file, width: 2620, height: 960 }, { file: HERO_DESKTOP.file, width: 1080, height: 720 }).value;
+  assert.match(own, /--s12-ar: 2620 \/ 960; --s12-ar-m: 1080 \/ 720;/);
+  assert.match(own, /<source media="\(max-width: 767px\)" srcset="\/assets\/sante\/img\/12-12-mega-sale-hero-1040x600\.webp\?v=[0-9a-f]{8}" width="1080" height="720"><img/);
+  assert.match(own, /width="2620" height="960" fetchpriority="high"/);
 });
 
 test("the Home block: during, with the three bundles, countdown blocks, View details closed, the exact copy", () => {

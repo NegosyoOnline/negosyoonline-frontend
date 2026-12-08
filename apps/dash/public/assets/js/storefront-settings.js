@@ -86,7 +86,6 @@
   /* The Shipping section for one site. siteId is the id of a site the Subscriber owns. */
   function render(container, siteId) {
     var mine = ++token;
-    if (window.NOShopSettings) window.NOShopSettings.show(siteId); /* the store owner's Shop settings card (shop-settings.js), hidden where the API says no */
     clear(container).appendChild(h("p", "ss-meta", "Loading your shipping setting…"));
     D.call("GET", "/sites/" + siteId + "/storefront-settings/", null, true).then(function (res) {
       if (mine !== token || res.status === 401) return;
@@ -142,5 +141,5 @@
     });
   }
 
-  window.NOStorefrontSettings = { render: render, show: function () { pick(root()); }, hide: function () { token++; say(""); if (window.NOShopSettings) window.NOShopSettings.hide(); } };
+  window.NOStorefrontSettings = { render: render, show: function () { pick(root()); }, hide: function () { token++; say(""); } };
 })();

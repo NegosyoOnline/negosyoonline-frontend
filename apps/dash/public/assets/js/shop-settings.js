@@ -1,7 +1,7 @@
 /* Shop settings (Settings > Shipping, ClickUp z8uq9mqquh, Coach Ed 2026-12-08 SHOP-SETTINGS-IN-NEGOSYO-DASH-1500): the store owner's one
    Free shipping minimum order, for every distributor's and affiliate's shop orders. Reads and writes GET and PATCH /sites/{id}/shop-settings/
    with {free_shipping_minimum_centavos}. The card shows only where the API answers (a Santé site with the Shop on); any other answer leaves
-   it hidden. NOShopSettings.show(siteId) is called by storefront-settings.js for the site it shows. Plain ES5; API strings reach the page
+   it hidden. NOShopSettings.show(siteId) is called by business.js for the site Business Settings shows (host #ss-shop in view-settings-general). Plain ES5; API strings reach the page
    through textContent only; no storage key. */
 (function () {
   var D = window.NODash;

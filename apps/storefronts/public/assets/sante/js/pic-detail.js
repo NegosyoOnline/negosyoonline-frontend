@@ -284,7 +284,7 @@ destroy:function(){window.removeEventListener("message",onMsg);}
         ttitle.textContent = name;
         tbody.replaceChildren();
         var wait = document.createElement("p"); wait.textContent = "Loading..."; tbody.appendChild(wait);
-        tdlg.showModal();
+        tdlg.showModal(); tdlg.focus();
         if (!tcache[href]) {
           tcache[href] = fetch(href, { credentials: "same-origin", headers: { Accept: "text/html" } }).then(function (r) {
             if (!r.ok || !/text\/html/.test(r.headers.get("content-type") || "")) throw new Error("status");
@@ -310,7 +310,7 @@ destroy:function(){window.removeEventListener("message",onMsg);}
   var dlg = page.querySelector("[data-pic-dialog]");
   var open = page.querySelector("[data-pic-dl]");
   if (dlg && open && typeof dlg.showModal === "function") {
-    open.addEventListener("click", function () { dlg.showModal(); });
+    open.addEventListener("click", function () { dlg.showModal(); dlg.focus(); });
     var close = dlg.querySelector("[data-pic-dl-close]");
     if (close) close.addEventListener("click", function () { dlg.close(); });
     dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });

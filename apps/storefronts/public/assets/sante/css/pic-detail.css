@@ -296,9 +296,14 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 /* Download Resources dialog */
 .pic-dialog { margin: auto; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--pic-line); border-radius: 14px; background: var(--pic-card); color: var(--pic-ink); }
 .pic-dialog::backdrop { background: rgba(15,30,22,.5); }
-.pic-dialog-hd { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--pic-line); }
-.pic-dialog-hd h2 { margin: 0; font-size: 20px; }
-.pic-x { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: var(--pic-ink); cursor: pointer; }
+/* Header bar of every product-page dialog (Download Resources and the health topic popup): the house dark green, white title and X (ruling LEARN-MORE-REFS-NO-CARDS-GREEN-HEADER). */
+.pic-dialog-hd { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 20px; border-radius: 13px 13px 0 0; background: var(--sante-green-dark,#03572d); color: #fff; }
+.pic-dialog .pic-dialog-hd h2 { margin: 0; font-size: 20px; color: #fff; }
+.pic-x { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: #fff; cursor: pointer; }
+.pic-x:hover { background: rgb(255 255 255 / .14); }
+.pic-dialog .pic-x:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+/* The dialog itself takes focus on open (tabindex -1 + autofocus), never the X, so no ring or border shows on open; Esc and Tab still work. */
+.pic-dialog:focus, .pic-dialog:focus-visible { outline: none; }
 .pic-dl-list { margin: 0; padding: 8px 16px 16px; list-style: none; display: grid; }
 .pic-dl-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--pic-line); }
 .pic-dl-list li:last-child { border-bottom: 0; }
@@ -387,6 +392,10 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 .pic-topic-dialog .pic-dialog-hd { flex: none; }
 .pic-topic-dlg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 20px 22px; display: grid; gap: 28px; min-width: 0; }
 /* No card around each section: a plain heading and paragraphs, spaced by the grid gap only (ruling LEARN-MORE-MODAL-SIZE-NO-CARDS) */
+.pic-topic-dlg-body .pic-res-list { gap: 0; }
+.pic-topic-dlg-body .pic-res { padding: 18px 0; border: 0; border-bottom: 1px solid var(--pic-line); border-radius: 0; background: none; box-shadow: none; }
+.pic-topic-dlg-body .pic-res:first-child { padding-top: 6px; }
+.pic-topic-dlg-body .pic-res:last-child { border-bottom: 0; padding-bottom: 0; }
 .pic-topic-dlg-body section.pic-card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 html:has(.pic-topic-dialog[open]) { overflow: hidden; }
 

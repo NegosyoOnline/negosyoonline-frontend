@@ -270,7 +270,7 @@ function actions(p: Detail): Markup {
 function downloadDialog(downloads: Download[]): Markup {
   const rows = downloads.filter((d) => safeLink(d.url));
   if (rows.length === 0) return html``;
-  return html`<dialog class="pic-dialog" data-pic-dialog aria-labelledby="pic-dl-h">
+  return html`<dialog class="pic-dialog" data-pic-dialog aria-labelledby="pic-dl-h" tabindex="-1" autofocus>
   <div class="pic-dialog-hd"><h2 id="pic-dl-h">Download Resources</h2><button type="button" class="pic-x" data-pic-dl-close aria-label="Close">${picIcon("close", 20)}</button></div>
   <ul class="pic-dl-list">${rows.map((d) => html`<li><span class="pic-dl-ic">${picIcon("doc", 22)}</span><span class="pic-dl-tx"><strong>${d.title}</strong><small>${[d.type, sizeText(d.size_bytes)].filter(Boolean).join(" · ")}</small></span><a class="pic-btn pic-btn-solid pic-btn-sm" href="${safeLink(d.url)}" target="_blank" rel="noopener noreferrer">Download<span class="pic-sr"> ${d.title}</span></a></li>`)}</ul>
 </dialog>`;
@@ -283,7 +283,7 @@ function downloadDialog(downloads: Download[]): Markup {
 /** The health topic popup: js/pic-detail.js fills it with that topic's own page (the same sections the topic page shows) when Learn More is clicked; without script the link goes to that page. */
 function topicDialog(p: Detail): Markup {
   if (!p.health || p.health.topics.length === 0) return html``;
-  return html`<dialog class="pic-dialog pic-topic-dialog" data-pic-topic-dialog aria-labelledby="pic-topic-dlg-h">
+  return html`<dialog class="pic-dialog pic-topic-dialog" data-pic-topic-dialog aria-labelledby="pic-topic-dlg-h" tabindex="-1" autofocus>
   <div class="pic-dialog-hd"><h2 id="pic-topic-dlg-h" data-pic-topic-title></h2><button type="button" class="pic-x" data-pic-topic-close aria-label="Close">${picIcon("close", 20)}</button></div>
   <div class="pic-topic-dlg-body" data-pic-topic-body></div>
 </dialog>`;

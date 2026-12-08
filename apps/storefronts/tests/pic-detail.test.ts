@@ -177,13 +177,17 @@ test("Health & Wellness: Overview lists ALL topics; Learn More opens the popup (
   assert.equal([...overview.matchAll(/class="pic-topic"/g)].length, 7);
   assert.doesNotMatch(body, /View All Health Topics|tab=benefits/);
   assert.match(overview, /href="\/dashboard\/products\/sample-canister\/wellness\/topic-a\/" data-pic-topic="topic-a"/);
-  assert.match(body, /<dialog class="pic-dialog pic-topic-dialog" data-pic-topic-dialog aria-labelledby="pic-topic-dlg-h">[\s\S]*data-pic-topic-close[\s\S]*data-pic-topic-body/);
+  assert.match(body, /<dialog class="pic-dialog pic-topic-dialog" data-pic-topic-dialog aria-labelledby="pic-topic-dlg-h" tabindex="-1" autofocus>[\s\S]*data-pic-topic-close[\s\S]*data-pic-topic-body/);
   assert.match(overview, /Explore the nutritional properties of this product/); // the default supporting text
   const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
   assert.match(js, /showModal\(\)/);
   assert.match(js, /\[data-md-page='pic-topic'\] section\.pic-card/); // the popup shows the topic page's own sections
   const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
   assert.match(css, /\.pic-topic-dialog \{[^}]*width: min\(1100px, calc\(100vw - 32px\)\);[^}]*max-height: 80dvh;[^}]*overflow: clip;/); // landscape, 80% high, the box itself never scrolls
+  assert.match(css, /\.pic-dialog-hd \{[^}]*border-radius: 13px 13px 0 0; background: var\(--sante-green-dark,#03572d\); color: #fff;/); // dark green header on every product-page dialog
+  assert.match(css, /\.pic-x \{[^}]*color: #fff;/);
+  assert.match(css, /\.pic-topic-dlg-body \.pic-res \{[^}]*border: 0; border-bottom: 1px solid var\(--pic-line\);[^}]*background: none; box-shadow: none;/); // references: no card, a thin divider
+  assert.match(js, /tdlg\.showModal\(\); tdlg\.focus\(\);/); // the dialog takes focus, not the X
   assert.match(css, /\.pic-topic-dlg-body section\.pic-card \{[^}]*padding: 0; border: 0;[^}]*background: none; box-shadow: none;/); // no card around each section
   const none = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ health: null }))] })), "sample-canister")).text();
   assert.doesNotMatch(none, /pic-topic-dialog/);
@@ -342,7 +346,7 @@ test("Download Resources: the button and dialog exist only when there are downlo
   assert.doesNotMatch(none, /Download Resources|data-pic-dialog/);
   const some = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ downloads: [{ title: "Sample sheet", type: "PDF", size_bytes: 2048, url: "https://abc123.public.blob.vercel-storage.com/pic/s.pdf" }, { title: "Bad", type: "PDF", size_bytes: 1, url: "javascript:1" }] }))] })), "sample-canister")).text();
   assert.match(some, /data-pic-dl aria-haspopup="dialog"/);
-  assert.match(some, /<dialog class="pic-dialog" data-pic-dialog/);
+  assert.match(some, /<dialog class="pic-dialog" data-pic-dialog aria-labelledby="pic-dl-h" tabindex="-1" autofocus>/);
   assert.match(some, /Sample sheet/);
   assert.match(some, /PDF · 2 KB/);
   assert.doesNotMatch(some, /javascript:/);

@@ -22,6 +22,8 @@ html[data-theme="dark"] .pic-page .pic-actions .pic-btn { color: var(--pic-title
 .pic-actions .pic-btn:hover { background: var(--pic-soft); border-color: var(--pic-accent); }
 .pic-more { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--pic-accent); font-weight: 700; font-size: 14px; text-decoration: none; }
 .pic-more:hover { text-decoration: underline; }
+/* No box after a click or after the popup closes; a keyboard ring only on :focus-visible (Coach Ed 2026-12-08, LEARN-MORE-LINK-NO-FOCUS-BOX). */
+.pic-page .pic-more:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 .pic-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--pic-accent); font-weight: 700; text-decoration: none; }
 .pic-back svg { transform: rotate(180deg); }
 .pic-page .pic-viewall { position: relative; z-index: 1; margin: 18px 0 0; text-align: center; }
@@ -67,6 +69,7 @@ html[data-theme="dark"] .pic-stage-empty { background: linear-gradient(160deg, #
 
 /* official order button */
 .pic-order { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--pic-green); color: #fff; font: 700 17px 'Open Sans', system-ui, sans-serif; text-decoration: none; cursor: pointer; text-align: center; }
+.pic-page a.pic-order + a.pic-order { margin-top: 8px; }
 a.pic-order:hover { background: var(--pic-green-dk); }
 button.pic-order:disabled { background: #C5D0CA; color: #3A4640; cursor: not-allowed; }
 html[data-theme="dark"] button.pic-order:disabled { background: #2C3A33; color: #A9B8B0; }
@@ -294,11 +297,16 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 .pic-copytext { padding: 8px 10px; border-radius: 8px; background: var(--pic-chip); }
 
 /* Download Resources dialog */
-.pic-dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--pic-line); border-radius: 14px; background: var(--pic-card); color: var(--pic-ink); }
+.pic-dialog { margin: auto; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--pic-line); border-radius: 14px; background: var(--pic-card); color: var(--pic-ink); }
 .pic-dialog::backdrop { background: rgba(15,30,22,.5); }
-.pic-dialog-hd { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--pic-line); }
-.pic-dialog-hd h2 { margin: 0; font-size: 20px; }
-.pic-x { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: var(--pic-ink); cursor: pointer; }
+/* Header bar of every product-page dialog (Download Resources and the health topic popup): the house dark green, white title and X (ruling LEARN-MORE-REFS-NO-CARDS-GREEN-HEADER). */
+.pic-dialog-hd { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 20px; border-radius: 13px 13px 0 0; background: var(--sante-green-dark,#03572d); color: #fff; }
+.pic-dialog .pic-dialog-hd h2 { margin: 0; font-size: 20px; color: #fff; }
+.pic-x { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: #fff; cursor: pointer; }
+.pic-x:hover { background: rgb(255 255 255 / .14); }
+.pic-dialog .pic-x:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+/* The dialog itself takes focus on open (tabindex -1 + autofocus), never the X, so no ring or border shows on open; Esc and Tab still work. */
+.pic-dialog:focus, .pic-dialog:focus-visible { outline: none; }
 .pic-dl-list { margin: 0; padding: 8px 16px 16px; list-style: none; display: grid; }
 .pic-dl-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--pic-line); }
 .pic-dl-list li:last-child { border-bottom: 0; }
@@ -380,13 +388,19 @@ html[data-theme="dark"] .pic-chips li { color: #CFEBDD; }
 .pic-adv-list .pic-tick { flex: 0 0 auto; margin-top: 1px; }
 .pic-ovimg { margin: 0; min-width: 0; }
 .pic-ovimg img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; }
-.pic-topic-dialog { width: min(760px, calc(100vw - 32px)); }
+/* Centred modal on desktop and phone. The shared stylesheet's reset (`*, ::backdrop { margin: 0 }`) removes the dialog's own `margin: auto`, which is what centres a
+   modal, so it sat at the top left like a side drawer; the margin is set back here. The header stays; the body scrolls; the page behind does not. */
+.pic-topic-dialog { width: min(1100px, calc(100vw - 32px)); max-height: 80vh; max-height: 80dvh; margin: auto; overflow: clip; }
 .pic-topic-dialog[open] { display: flex; flex-direction: column; }
-.pic-topic-dlg-body { overflow-y: auto; padding: 14px 16px 18px; display: grid; gap: 14px; min-width: 0; }
-.pic-topic-dlg-body .pic-card { box-shadow: none; }
-@media (max-width: 899px) {
-  .pic-topic-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; border-width: 0; }
-}
+.pic-topic-dialog .pic-dialog-hd { flex: none; }
+.pic-topic-dlg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 20px 22px; display: grid; gap: 28px; min-width: 0; }
+/* No card around each section: a plain heading and paragraphs, spaced by the grid gap only (ruling LEARN-MORE-MODAL-SIZE-NO-CARDS) */
+.pic-topic-dlg-body .pic-res-list { gap: 0; }
+.pic-topic-dlg-body .pic-res { padding: 18px 0; border: 0; border-bottom: 1px solid var(--pic-line); border-radius: 0; background: none; box-shadow: none; }
+.pic-topic-dlg-body .pic-res:first-child { padding-top: 6px; }
+.pic-topic-dlg-body .pic-res:last-child { border-bottom: 0; padding-bottom: 0; }
+.pic-topic-dlg-body section.pic-card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html:has(.pic-topic-dialog[open]) { overflow: hidden; }
 
 /* Round 4 (ruling VM-ROUND3-FEEDBACK) */
 /* Overview "Why it stands out": the picture on the left, the advantages on the right; stacked (picture first) on a phone; no picture: the text takes the full width */

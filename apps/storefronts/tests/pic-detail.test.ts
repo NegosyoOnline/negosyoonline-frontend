@@ -30,10 +30,11 @@ function fake(replies: Record<string, Reply[]>) {
   };
   return { calls, fetchImpl };
 }
-function dashOf(f: ReturnType<typeof fake>, url = "http://www.santetest.com/dashboard/products/sample-canister/"): Dash {
-  const request = new Request(url);
+const APP = "https://app.example.test/santé";
+function dashOf(f: ReturnType<typeof fake>, url = "http://www.santetest.com/dashboard/products/sample-canister/", apps: Dash["appUrl"] = { ios: "", android: "", fallback: APP }, ua = ""): Dash {
+  const request = new Request(url, ua ? { headers: { "user-agent": ua } } : undefined);
   return {
-    site: SITE, now: new Date("2026-12-04T00:00:00Z"), appUrl: { ios: "", android: "", fallback: "" },
+    site: SITE, now: new Date("2026-12-04T00:00:00Z"), appUrl: apps,
     call: { request, host: "demo.negosyotest.com", visitor_ip: "", member_token: TOKEN, binding: "", env },
     calls: { env, fetchImpl: f.fetchImpl, log: () => {} },
   };
@@ -177,11 +178,23 @@ test("Health & Wellness: Overview lists ALL topics; Learn More opens the popup (
   assert.equal([...overview.matchAll(/class="pic-topic"/g)].length, 7);
   assert.doesNotMatch(body, /View All Health Topics|tab=benefits/);
   assert.match(overview, /href="\/dashboard\/products\/sample-canister\/wellness\/topic-a\/" data-pic-topic="topic-a"/);
-  assert.match(body, /<dialog class="pic-dialog pic-topic-dialog" data-pic-topic-dialog aria-labelledby="pic-topic-dlg-h">[\s\S]*data-pic-topic-close[\s\S]*data-pic-topic-body/);
+  assert.match(body, /<dialog class="pic-dialog pic-topic-dialog" data-pic-topic-dialog aria-labelledby="pic-topic-dlg-h" tabindex="-1" autofocus>[\s\S]*data-pic-topic-close[\s\S]*data-pic-topic-body/);
   assert.match(overview, /Explore the nutritional properties of this product/); // the default supporting text
   const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");
   assert.match(js, /showModal\(\)/);
   assert.match(js, /\[data-md-page='pic-topic'\] section\.pic-card/); // the popup shows the topic page's own sections
+  const css = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
+  assert.match(css, /\.pic-topic-dialog \{[^}]*width: min\(1100px, calc\(100vw - 32px\)\);[^}]*max-height: 80dvh;[^}]*overflow: clip;/); // landscape, 80% high, the box itself never scrolls
+  assert.match(css, /\.pic-dialog-hd \{[^}]*border-radius: 13px 13px 0 0; background: var\(--sante-green-dark,#03572d\); color: #fff;/); // dark green header on every product-page dialog
+  assert.match(css, /\.pic-x \{[^}]*color: #fff;/);
+  assert.match(css, /\.pic-topic-dlg-body \.pic-res \{[^}]*border: 0; border-bottom: 1px solid var\(--pic-line\);[^}]*background: none; box-shadow: none;/); // references: no card, a thin divider
+  assert.match(js, /tdlg\.showModal\(\); tdlg\.focus\(\);/); // the dialog takes focus, not the X
+  // LEARN-MORE-LINK-NO-FOCUS-BOX: a pointer close restores focus without a ring; only a keyboard-opened popup returns a visible ring to the link
+  assert.match(js, /tkey = e\.detail === 0;/);
+  assert.match(js, /if \(tkey\) tlast\.focus\(\);\s*else \{ try \{ tlast\.focus\(\{ focusVisible: false \}\); \}/);
+  assert.match(css, /\.pic-page \.pic-more:focus:not\(:focus-visible\) \{ outline: none; box-shadow: none; \}/);
+  assert.doesNotMatch(css, /\.pic-more:focus(?!-visible|:not)[^{]*\{[^}]*outline: [^n]/); // no outline on plain :focus
+  assert.match(css, /\.pic-topic-dlg-body section\.pic-card \{[^}]*padding: 0; border: 0;[^}]*background: none; box-shadow: none;/); // no card around each section
   const none = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ health: null }))] })), "sample-canister")).text();
   assert.doesNotMatch(none, /pic-topic-dialog/);
 });
@@ -275,56 +288,52 @@ test("Media Library assets: the Partnership stylesheet and scripts, the house dr
   assert.match(js, /window\.NOMediaInit\(\)/); // a variant swap re-arms the popup
 });
 
-test("the official order button: enabled opens the official site safely in a new tab", async () => {
+const IOS = "https://apps.apple.com/ph/app/sante/id1";
+const AND = "intent://#Intent;package=ph.sante;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dph.sante;end";
+const UA_AND = "Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile";
+const UA_IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile";
+const UA_DESK = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/120";
+async function orderPage(apps: Dash["appUrl"], ua: string): Promise<string> {
   const f = fake({ ...base(), [P]: [ok(PRODUCT())] });
-  const body = mainOf(await (await picDetailPage(dashOf(f), "sample-canister")).text());
-  assert.match(body, /<a class="pic-order" href="https:\/\/partner\.mysante\.com\/p\/storefront-sphn01005\?country=PH" target="_blank" rel="noopener noreferrer">Order on Santé Official Website/);
-  assert.match(body, /Orders are processed through the official Santé website\./);
-  assert.doesNotMatch(body, /disabled/);
+  return mainOf(await (await picDetailPage(dashOf(f, undefined, apps, ua), "sample-canister")).text());
+}
+const orderBox = (body: string) => body.slice(body.indexOf("data-pic-order"), body.indexOf("</div>", body.indexOf("data-pic-order")));
+
+test("ORDER-BUTTON-TO-MOBILE-APP: Android gets the intent link, iPhone the App Store link, never the website order link", async () => {
+  const apps = { ios: IOS, android: AND, fallback: "" };
+  const a = orderBox(await orderPage(apps, UA_AND));
+  assert.match(a, /<a class="pic-order" href="intent:\/\/#Intent;package=ph\.sante;S\.browser_fallback_url=[^"]*" target="_blank" rel="noopener">Order in the Santé Mobile App/);
+  assert.doesNotMatch(a, /apps\.apple\.com/);
+  const i = orderBox(await orderPage(apps, UA_IOS));
+  assert.match(i, /<a class="pic-order" href="https:\/\/apps\.apple\.com\/ph\/app\/sante\/id1" target="_blank" rel="noopener">Order in the Santé Mobile App/);
+  assert.match(i, /Orders are placed in the Santé Mobile App\./);
+  assert.doesNotMatch(i + a, /partner\.mysante\.com|Official Website|processed through/);
 });
 
-test("the official order button: disabled (no allowed address) is a disabled button with the contract's note and no link", async () => {
-  const f = fake({ ...base(), [P]: [ok(PRODUCT({ order: { url: null, enabled: false, note: "Ordering link coming soon. Orders are processed through the official Santé website." } }))] });
-  const body = mainOf(await (await picDetailPage(dashOf(f), "sample-canister")).text());
-  assert.match(body, /<button type="button" class="pic-order" disabled aria-disabled="true">Order on Santé Official Website/);
-  assert.match(body, /<p class="pic-order-note">Ordering link coming soon\. Orders are processed through the official Santé website\.<\/p>/);
-  assert.doesNotMatch(body, /class="pic-order" href/);
+test("ORDER-BUTTON-TO-MOBILE-APP: a desktop visitor with the fallback unset sees both store links; with the fallback set, that one link", async () => {
+  const both = orderBox(await orderPage({ ios: IOS, android: AND, fallback: "" }, UA_DESK));
+  assert.equal([...both.matchAll(/class="pic-order"/g)].length, 2);
+  assert.match(both, /href="https:\/\/apps\.apple\.com[^"]*"[^>]*>Order in the Santé Mobile App \(App Store\)/);
+  assert.match(both, /href="intent:[^"]*"[^>]*>Order in the Santé Mobile App \(Google Play\)/);
+  const gapCss = readFileSync(new URL("../public/assets/sante/css/pic-detail.css", import.meta.url), "utf8");
+  assert.match(gapCss, /a\.pic-order \+ a\.pic-order \{ margin-top: 8px; \}/); // two stacked buttons keep a gap
+  const one = orderBox(await orderPage({ ios: IOS, android: AND, fallback: "https://fallback.example.test/app" }, UA_DESK));
+  assert.equal([...one.matchAll(/class="pic-order"/g)].length, 1);
+  assert.match(one, /href="https:\/\/fallback\.example\.test\/app"/);
 });
 
-test("the official order button: an enabled answer with an unsafe address (not https) is shown disabled, never as a link", async () => {
-  const f = fake({ ...base(), [P]: [ok(PRODUCT({ order: { url: "javascript:alert(1)", enabled: true, note: "" } }))] });
-  const body = mainOf(await (await picDetailPage(dashOf(f), "sample-canister")).text());
-  assert.match(body, /<button type="button" class="pic-order" disabled/);
-  assert.doesNotMatch(body, /javascript:/);
-  assert.match(body, /Ordering link coming soon/);
+test("ORDER-BUTTON-TO-MOBILE-APP: with no app link set there is only the helper line, no button and no referral hint", async () => {
+  const none = orderBox(await orderPage({ ios: "", android: "", fallback: "" }, UA_AND));
+  assert.doesNotMatch(none, /<a |<button/);
+  assert.match(none, /Orders are placed in the Santé Mobile App\./);
 });
 
-test("the order address is accepted only on https partner.mysante.com without userinfo, port or cart=, and with at most one valid ref=; anything else is the disabled state", async () => {
-  for (const bad of ["http://partner.mysante.com/x", "https://partner.mysante.com.evil.test/x", "https://evil.test/?u=partner.mysante.com", "https://user@partner.mysante.com/x", "https://partner.mysante.com:8443/x", "https://partner.mysante.com/x?ref=abc&ref=def", "https://partner.mysante.com/x?ref=", "https://partner.mysante.com/x?ref", "https://partner.mysante.com/x?ref=a%20b", "https://partner.mysante.com/x?ref=a.b", "https://partner.mysante.com/x?ref=" + "a".repeat(65), "https://partner.mysante.com/x?REF=abc", "https://partner.mysante.com/x?Ref=abc", "https://partner.mysante.com/x?cart=1", "https://partner.mysante.com/x?cart=basic", "https://partner.mysante.com/x?cart=Premium", "https://partner.mysante.com/x?cart=premium2", "https://partner.mysante.com/x?cart", "https://partner.mysante.com/x?cart=premium&cart=basic", "https://partner.mysante.com/x?ref=abc&CART=1", "https://www.mysante.com/x"]) {
-    const body = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url: bad, enabled: true, note: "" } }))] })), "sample-canister")).text());
-    assert.match(body, /<button type="button" class="pic-order" disabled/, bad);
-    assert.doesNotMatch(body, /class="pic-order" href/, bad);
-    assert.match(body, /Ordering link coming soon/, bad);
-  }
-});
-
-test("the official order button: the member's own ref (as the backend adds it) and no ref both keep the button enabled", async () => {
-  for (const url of ["https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=ABC123", "https://partner.mysante.com/p/storefront-sphb01001?ref=a_b-c=&country=PH", "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=AB%3DC", "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=AB=C", "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=AB%3dC", "https://partner.mysante.com/p/storefront-sphb01001?ref=" + "a".repeat(64) + "&country=PH", "https://partner.mysante.com/p/storefront-sphb01001?country=PH"]) {
-    const body = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url, enabled: true, note: "" } }))] })), "sample-canister")).text());
-    assert.match(body, /<a class="pic-order" href="https:\/\/partner\.mysante\.com\/p\/storefront-sphb01001\?/, url);
-    assert.doesNotMatch(body, /disabled/, url);
-  }
-  const withRef = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url: "https://partner.mysante.com/p/storefront-sphb01001?country=PH&ref=ABC123", enabled: true, note: "" } }))] })), "sample-canister")).text());
-  assert.match(withRef, /href="[^"]*ref=ABC123[^"]*"/);
-  assert.match(withRef, /href="[^"]*country=PH[^"]*"/);
-});
-
-test("the order address built from the SKU keeps the button enabled: ref, country and cart=premium, in that order", async () => {
-  const url = "https://partner.mysante.com/p/storefront-sphv01023?ref=MjE5Njc0&country=PH&cart=premium";
-  assert.equal(orderUrl(url), url);
-  assert.equal(orderUrl("https://partner.mysante.com/p/storefront-sphv01023?country=PH&cart=premium"), "https://partner.mysante.com/p/storefront-sphv01023?country=PH&cart=premium");
-  const body = mainOf(await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ order: { url, enabled: true, note: "", ref_applied: true } }))] })), "sample-canister")).text());
-  assert.match(body, /<a class="pic-order" href="https:\/\/partner\.mysante\.com\/p\/storefront-sphv01023\?ref=MjE5Njc0&amp;country=PH&amp;cart=premium"/);
+test("ORDER-BUTTON-TO-MOBILE-APP: the Santé referral code line is gone from the product page; the website order code stays, unused", async () => {
+  const body = await orderPage({ ios: IOS, android: AND, fallback: APP }, UA_DESK);
+  assert.doesNotMatch(body, /pic-order-hint|referral code|#sante-ref/);
+  assert.equal(orderUrl("https://partner.mysante.com/p/storefront-sphv01023?ref=MjE5Njc0&country=PH&cart=premium"), "https://partner.mysante.com/p/storefront-sphv01023?ref=MjE5Njc0&country=PH&cart=premium");
+  assert.equal(orderUrl("https://evil.test/x"), "");
+  assert.equal(REF_SETTINGS_PATH, "/dashboard/account/#sante-ref");
 });
 
 test("the sample badge shows only for a development sample", async () => {
@@ -339,7 +348,7 @@ test("Download Resources: the button and dialog exist only when there are downlo
   assert.doesNotMatch(none, /Download Resources|data-pic-dialog/);
   const some = await (await picDetailPage(dashOf(fake({ ...base(), [P]: [ok(PRODUCT({ downloads: [{ title: "Sample sheet", type: "PDF", size_bytes: 2048, url: "https://abc123.public.blob.vercel-storage.com/pic/s.pdf" }, { title: "Bad", type: "PDF", size_bytes: 1, url: "javascript:1" }] }))] })), "sample-canister")).text();
   assert.match(some, /data-pic-dl aria-haspopup="dialog"/);
-  assert.match(some, /<dialog class="pic-dialog" data-pic-dialog/);
+  assert.match(some, /<dialog class="pic-dialog" data-pic-dialog aria-labelledby="pic-dl-h" tabindex="-1" autofocus>/);
   assert.match(some, /Sample sheet/);
   assert.match(some, /PDF · 2 KB/);
   assert.doesNotMatch(some, /javascript:/);
@@ -403,13 +412,13 @@ test("the health topic page: sections as present, breadcrumbs through the produc
   assert.doesNotMatch(body, NO_RETAIL);
 });
 
-test("the health topic page: a distributor sees the talking guide with Copy Response and the claims to avoid", async () => {
+test("the health topic page: a distributor sees the talking guide with Copy Response, and the claims to avoid are never shown", async () => {
   const f = fake({ ...base(), [`${P}/topics/topic-a`]: [ok(TOPIC({ talking_guide: [{ q: "Sample question?", a: "Sample approved response." }], claims_to_avoid: ["Sample claim to avoid"] }))] });
   const body = mainOf(await (await picTopicPage(dashOf(f), "sample-canister", "topic-a")).text());
   assert.match(body, /Distributor&#x27;s talking guide/);
   assert.match(body, /data-pic-copy-src>Sample approved response\.<\/p>/);
   assert.match(body, /data-pic-copy>/);
-  assert.match(body, /Claims to avoid/);
+  assert.doesNotMatch(body, /Claims to avoid|Sample claim to avoid/);
 });
 
 test("the health topic page: a topic whose relation is not published (the API's 404) and a bad topic slug are the neutral 404", async () => {
@@ -759,15 +768,6 @@ test("FE-4: extra videos make a More videos list under the overview; one video m
   assert.doesNotMatch(await pageOf({ videos: [VID(1)] }), /More videos|pic-edu/);
 });
 
-test("FE-4: the referral hint shows only when the order is enabled and ref_applied is not true (a missing key counts as false)", async () => {
-  const url = "https://partner.mysante.com/p/storefront-sphn01005?country=PH";
-  const hint = new RegExp(`<p class="pic-order-hint"><a href="${REF_SETTINGS_PATH.replace(/[#/]/g, "\\$&")}">Add your Santé referral code in Account settings</a></p>`);
-  assert.match(await pageOf({ order: { url, enabled: true, note: "" } }), hint); // key missing
-  assert.match(await pageOf({ order: { url, enabled: true, note: "", ref_applied: false } }), hint);
-  assert.doesNotMatch(await pageOf({ order: { url, enabled: true, note: "", ref_applied: true } }), /pic-order-hint|referral code/);
-  assert.doesNotMatch(await pageOf({ order: { url: null, enabled: false, note: "" } }), /pic-order-hint|referral code/);
-});
-
 /* ---- PIC display groups (API contract v1, ClickUp z8uq9mqc4d): fixtures only, the backend branch does not exist yet ---- */
 
 const PACK = { key: "pack", label: "Pack", values: [{ key: "200g", label: "200 g Santé Barley" }, { key: "maxnz100", label: "100 g Santé Barley Max NZ" }] };
@@ -813,7 +813,7 @@ test("grouped detail: two native radio groups above the order button, one bullet
   assert.doesNotMatch(mid, /is-off|pic-vfixed|disabled/);
   const vars = mid.slice(mid.indexOf("data-pic-variants"), mid.indexOf("data-pic-order"));
   assert.doesNotMatch(vars, /<button|<a |<svg|role="radio"|role="radiogroup"|aria-checked|pic-btn/); // not a button, not a link, no check mark: nothing like the order button
-  assert.match(mid, /Order on Santé Official Website/);
+  assert.match(mid, /Order in the Santé Mobile App/);
 });
 
 test("vertical menu: the Partnership layout (menu card left, no card or header around the right-column content), same tabs and labels, active item marked, phone rule present", async () => {
@@ -861,7 +861,7 @@ test("a group with one live item shows no selector and no fixed facts; its title
   assert.doesNotMatch(m, /data-pic-variants|<fieldset|type="radio"|pic-vfixed/);
   assert.match(m, /<h1 id="pic-title">Santé Barley Capsules<\/h1>/);
   assert.match(m, /<p class="pic-variant">With Sample Sweetener · 200g Canister<\/p>/);
-  assert.match(m, /Order on Santé Official Website/);
+  assert.match(m, /Order in the Santé Mobile App/);
 });
 
 test("sparse combinations: a value with no item for the earlier choices is disabled with its reason; an unmatched later choice moves to the first valid value", async () => {
@@ -924,9 +924,10 @@ test("the group parser keeps live items only with valid option values; text is e
   assert.match(m, /&lt;b&gt;T&lt;\/b&gt;/);
 });
 
-test("order destination and photo follow the selected item's own page; the page carries the client script for the in-place swap, no inline script", async () => {
+test("the order button opens the app and the photo follows the selected item's own page; the page carries the client script for the in-place swap, no inline script", async () => {
   const m = await groupPage("max-none", {}, { order: { url: "https://partner.mysante.com/p/storefront-spho04003?country=PH", enabled: true, note: "" }, gallery: [{ url: BLOB2, alt: "Max NZ front", kind: "packaging" }] });
-  assert.match(m, /href="https:\/\/partner\.mysante\.com\/p\/storefront-spho04003\?country=PH"/);
+  assert.doesNotMatch(m, /partner\.mysante\.com/); // ORDER-BUTTON-TO-MOBILE-APP: no website order link, the order button opens the app
+  assert.match(m, /<a class="pic-order" href="https:\/\/app\.example\.test\/sant/);
   assert.match(m, /alt="Max NZ front"/);
   assert.doesNotMatch(m, /<script/);
   const js = readFileSync(new URL("../public/assets/sante/js/pic-detail.js", import.meta.url), "utf8");

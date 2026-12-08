@@ -19,7 +19,6 @@ const paragraphs = (text: string): Markup => html`${text.split(/\n{2,}/).map((p)
 /** /dashboard/products/<slug>/wellness/<topic>/. Lettering follows the spec: A to K, each only when the answer has it. */
 export function topicContent(slug: string, t: TopicDetail): Markup {
   const talk = t.talking_guide && t.talking_guide.length ? t.talking_guide : null;
-  const avoid = t.claims_to_avoid && t.claims_to_avoid.length ? t.claims_to_avoid : null;
   return wrap("pic-topic", html`
   ${crumbs([{ label: "Products", href: PRODUCTS_PATH }, ...(t.product.category ? [{ label: t.product.category.name, href: categoryHref(t.product.category.slug) }] : []), { label: t.product.name, href: productHref(slug) }, { label: t.topic.name }])}
   <header class="pic-topic-head"><span class="pic-topic-ic">${picIcon(t.topic.icon, 40)}</span><div><p class="pic-kicker">${t.product.name}</p><h1>${t.topic.name}</h1>
@@ -36,7 +35,6 @@ export function topicContent(slug: string, t: TopicDetail): Markup {
   ${t.practical.length ? section("pic-t-f", "Practical wellness education", blocksMarkup(t.practical)) : ""}
   ${talk ? section("pic-t-g", "Distributor's talking guide", html`<ul class="pic-qa">${talk.map((g) => html`<li class="pic-qa-item"><h3>${g.q}</h3><p data-pic-copy-src>${g.a}</p><button type="button" class="pic-btn pic-btn-solid pic-btn-sm" data-pic-copy>${picIcon("copy", 16)}Copy Response</button></li>`)}</ul>`) : ""}
   ${t.precautions.length ? section("pic-t-h", "Important precautions", html`<p>Talk to a healthcare professional first if you have a medical condition, take medicine, are pregnant or breastfeeding.</p>${bullets(t.precautions)}`) : ""}
-  ${avoid ? section("pic-t-i", "Claims to avoid", bullets(avoid)) : ""}
   ${t.references.length ? section("pic-t-j", "Scientific references", html`<div class="pic-res-list">${t.references.map(researchCardMarkup)}</div>`) : ""}
   ${t.related_topics.length ? section("pic-t-k", "Related topics", html`<ul class="pic-chips pic-chips-link">${t.related_topics.map((r) => html`<li><a href="${topicHref(slug, r.slug)}">${picIcon(r.icon, 16)}${r.name}</a></li>`)}</ul>`) : ""}
   `);

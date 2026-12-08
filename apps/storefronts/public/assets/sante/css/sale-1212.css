@@ -40,12 +40,26 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
   .s12-cell { padding: 8px 4px 7px; } .s12-cell b { font-size: 30px; } .s12-cell span { font-size: 12px; }
 }
 
-/* View details (low emphasis once the details are open) */
-.s12-more { display: flex; justify-content: center; padding: 14px 16px 6px; }
-.s12 .s12-viewbtn { min-height: 46px; padding: 0 28px; border-radius: 999px; border: 2px solid var(--s12-dk); background: var(--s12-dk); color: #fff; font-weight: 800; font-size: 16px; }
-.s12 .s12-viewbtn:hover { background: var(--s12-dd); border-color: var(--s12-dd); }
-.s12 .s12-viewbtn[aria-expanded="true"] { background: transparent; border-color: transparent; color: var(--s12-mut); font-weight: 600; font-size: 14px; text-decoration: underline; min-height: 44px; padding: 0 14px; }
-.s12 .s12-viewbtn[aria-expanded="true"]:hover { color: var(--s12-dk); background: transparent; border-color: transparent; }
+/* Primary CTA (SALE-1212-CTA-SPEC): the yellow pill like the bundle cards' Add to Cart; once the bundles are open it is a compact text control. */
+.s12-more { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 22px 16px 6px; }
+.s12 .s12-viewbtn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; max-width: 360px; min-height: 56px; padding: 0 22px; border: 0; border-radius: 999px; background: linear-gradient(#FFDC00, #FFC400); color: var(--s12-dd); font-weight: 900; font-size: 17px; letter-spacing: .01em; box-shadow: 0 3px 0 #c99f00, 0 8px 18px rgba(201, 159, 0, .38); transition: transform .15s ease, background .15s ease, box-shadow .15s ease; }
+.s12 .s12-viewbtn .s12-cta-cart { width: 24px; height: 24px; }
+.s12 .s12-viewbtn .s12-chev { width: 20px; height: 20px; transition: transform .2s ease; }
+.s12 .s12-viewbtn .s12-chev-up, .s12 .s12-viewbtn .s12-cta-close { display: none; }
+.s12 .s12-viewbtn:hover { transform: translateY(-2px); background: linear-gradient(#FFCF00, #FFB800); box-shadow: 0 5px 0 #c99f00, 0 12px 22px rgba(201, 159, 0, .42); }
+.s12 .s12-viewbtn:hover .s12-chev-dn { transform: translateY(3px); }
+.s12 .s12-viewbtn:active { transform: translateY(1px); box-shadow: 0 1px 0 #c99f00; }
+.s12 .s12-viewbtn:focus-visible { outline: 3px solid var(--s12-dd); outline-offset: 3px; }
+.s12-cta-note { margin: 0; font-size: 14px; font-weight: 600; color: var(--s12-dd); text-align: center; }
+.s12 .s12-viewbtn[aria-expanded="true"] { width: auto; max-width: none; min-height: 44px; padding: 0 14px; gap: 6px; background: transparent; box-shadow: none; color: var(--s12-mut); font-weight: 600; font-size: 14px; letter-spacing: 0; text-decoration: underline; }
+.s12 .s12-viewbtn[aria-expanded="true"]:hover { transform: none; color: var(--s12-dk); background: transparent; box-shadow: none; }
+.s12 .s12-viewbtn[aria-expanded="true"] .s12-cta-cart, .s12 .s12-viewbtn[aria-expanded="true"] .s12-cta-open, .s12 .s12-viewbtn[aria-expanded="true"] .s12-chev-dn { display: none; }
+.s12 .s12-viewbtn[aria-expanded="true"] .s12-cta-close { display: inline; }
+.s12 .s12-viewbtn[aria-expanded="true"] .s12-chev-up { display: block; width: 18px; height: 18px; }
+.s12 .s12-viewbtn[aria-expanded="true"] + .s12-cta-note { display: none; }
+@media (min-width: 768px) { .s12 .s12-viewbtn { width: 360px; font-size: 20px; } .s12-more { padding-top: 24px; } }
+@media (max-width: 380px) { .s12-cta-note { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .s12 .s12-viewbtn:hover { transform: none; } .s12 .s12-viewbtn:hover .s12-chev-dn { transform: none; } }
 
 /* toolbar */
 /* the sticky site header is about 72px (desktop) and 83px (phone): a scrolled-to block stops just below it */

@@ -111,7 +111,10 @@ test("the Home block: during, with the three bundles, countdown blocks, View det
   assert.match(out, /Stock Up\. Save More\. Live Healthier!/); assert.match(out, /Prepaid Only · Free Shipping Nationwide/);
   assert.equal((out.match(/class="s12-badge"/g) ?? []).length, 3); assert.equal((out.match(/<b>70%<\/b><i>OFF<\/i>/g) ?? []).length, 3);
   for (const t of ["Canister Duo Pack", "SB 10&#x27;s Value Pack", "Canister + SB 10&#x27;s Pack", "₱5,600", "₱1,680", "SAVE ₱3,920", "₱5,920", "₱1,776", "SAVE ₱4,144", "₱5,760", "₱1,728", "SAVE ₱4,032", "2 Canisters (200g each)", "8 Boxes of SB 10&#x27;s", "1 Canister + 4 Boxes of SB 10&#x27;s"]) assert.ok(out.includes(t), t);
-  assert.match(out, /id="s12-view" aria-expanded="false" aria-controls="s12-details">View details/);
+  assert.match(out, /id="s12-view" aria-expanded="false" aria-controls="s12-details">/);
+  assert.match(out, /<span class="s12-cta-t s12-cta-open">SHOP NOW – 70% OFF<\/span><span class="s12-cta-t s12-cta-close">Hide Promo Bundles<\/span>/);
+  assert.match(out, /<p class="s12-cta-note">3 Exclusive Bundles · Free Shipping Nationwide<\/p>/);
+  assert.doesNotMatch(out, /View details|VIEW 70% OFF DEALS/);
   assert.match(out, /id="s12-details" hidden/);
   assert.match(out, /SALE ENDS IN/);
   assert.match(out, /data-s12-d>03<\/b>/);
@@ -128,7 +131,7 @@ test("scroll targets clear the sticky site header (desktop and phone)", () => {
   const css = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/css/sale-1212.css"), "utf8");
   assert.match(css, /\.s12-details, \.s12-bundles \{ scroll-margin-top: 100px; \}/);
   assert.match(css, /max-width: 767px\) \{ \.s12-details, \.s12-bundles \{ scroll-margin-top: 112px; \}/);
-  assert.match(readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/sale-1212.js"), "utf8"), /q\("#s12-details"\); if \(t && t\.scrollIntoView\)/);
+  assert.match(readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/sale-1212.js"), "utf8"), /getBoundingClientRect\(\)\.top[^;]*stickyOffset\(\)/);
 });
 
 test("Add to Cart opens the cart slider (TWCinc flow) and there is no toast anywhere", () => {
@@ -147,6 +150,9 @@ test("Add to Cart opens the cart slider (TWCinc flow) and there is no toast anyw
 test("the Home block: before the sale the buttons are disabled 'Available December 11' and the label says SALE STARTS IN", () => {
   const out = saleSection(state({ state: "before", server_now: "2026-12-10T10:00:00+08:00" }), new Date("2026-12-10T02:00:00Z"), "i").value;
   assert.match(out, /SALE STARTS IN/);
+  assert.match(out, /aria-controls="s12-details"><svg[^>]*s12-cta-cart[\s\S]*?s12-cta-open">VIEW 70% OFF DEALS<\/span>/);
+  assert.doesNotMatch(out, /SHOP NOW|View details|SALE ENDS IN/);
+  assert.match(out, /3 Exclusive Bundles · Free Shipping Nationwide/);
   assert.equal((out.match(/disabled data-s12-add="[^"]+">Available December 11/g) ?? []).length, 3);
   assert.equal(startDay("2026-12-11T00:00:00+08:00"), "December 11");
 });
@@ -154,6 +160,8 @@ test("the Home block: before the sale the buttons are disabled 'Available Decemb
 test("the Home block: after the sale is one compact ended strip, no prices", () => {
   const out = saleSection(state({ state: "after" }), new Date(), "i").value;
   assert.match(out, new RegExp(ENDED_TEXT));
+  assert.equal(ENDED_TEXT, "PROMOTION HAS ENDED");
+  assert.doesNotMatch(out, /s12-view|s12-cta|data-s12-d|SALE ENDS IN|SALE STARTS IN/);
   assert.doesNotMatch(out, /₱1,680|s12-hero|data-s12-add/);
   assert.match(out, /class="s12 s12-over"/); assert.match(out, /role="status"/);
 });
@@ -274,7 +282,7 @@ test("Home: a site the sale is off for (404), a dead API or a bad answer shows t
   const page = await (await homePage(homeDash(fake(noCall)))).text();
   assert.doesNotMatch(page, /id="s12"/);
   const ended = await (await homePage(homeDash(fake(homeReplies([{ status: 200, body: BODY({ state: "after" }) }]))))).text();
-  assert.match(ended, /12\.12 MEGA SALE HAS ENDED/);
+  assert.match(ended, /PROMOTION HAS ENDED/);
   assert.doesNotMatch(ended, /js\/sale-1212\.js/);
   assert.match(ended, /css\/sale-1212\.css\?v=[0-9a-f]{8}/); assert.match(ended, /class="s12 s12-over"/);
 });
@@ -340,4 +348,13 @@ test("V5 fixes: no inventory breakdown in the cart, no lock icon on the checkout
   assert.match(out, /Total retail value/); assert.match(out, /12\.12 Discount/); assert.match(out, /Shipping/);
   assert.doesNotMatch(out, /s12-email|Email for order updates|contact_email|data-s12-err="email"/);
   assert.doesNotMatch(js, /s12-email|contact_email/);
+});
+
+test("the CTA script: Hide Promo Bundles control, measured sticky offset, requestAnimationFrame, reduced motion, phase label", async () => {
+  const { readFileSync } = await import("node:fs");
+  const js = readFileSync(new URL("../public/assets/sante/js/sale-1212.js", import.meta.url), "utf8");
+  assert.match(js, /requestAnimationFrame/); assert.match(js, /getComputedStyle/); assert.match(js, /window\.scrollTo/);
+  assert.match(js, /prefers-reduced-motion/); assert.match(js, /PROMOTION HAS ENDED/);
+  assert.doesNotMatch(js, /View details/);
+  assert.match(saleSection(state(), new Date("2026-12-12T02:00:00Z"), "i").value, /Hide Promo Bundles/);
 });

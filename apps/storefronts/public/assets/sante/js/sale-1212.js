@@ -97,6 +97,8 @@
       if (Date.now() - last > 15000) setTimeout(function () { window.location.reload(); }, 1200);
     }
   }
+  var labelEl = q("[data-s12-label]");
+  if (labelEl) labelEl.textContent = phase === "before" ? "SALE STARTS IN:" : phase === "during" ? "SALE ENDS IN:" : "PROMOTION HAS ENDED";
   if (target) { tick(); setInterval(tick, 1000); document.addEventListener("visibilitychange", tick); }
 
   /* ---- cart: header count, sticky bar, drawer ---- */
@@ -222,10 +224,25 @@
   });
   var viewBtn = q("#s12-view"), details = q("#s12-details");
   var reduce = function () { return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; };
+  /* The sticky app header's height, measured (the member shell's bar is position: sticky): the scroll lands just below it. */
+  function stickyOffset() {
+    var h = 0;
+    qa("header, nav, .pdn").forEach(function (n) {
+      var cs = window.getComputedStyle(n);
+      if (cs.position !== "sticky" && cs.position !== "fixed") return;
+      var r = n.getBoundingClientRect();
+      if (r.top <= 1 && r.bottom > h) h = r.bottom;
+    });
+    return h;
+  }
   if (viewBtn && details) viewBtn.addEventListener("click", function () {
     var open = viewBtn.getAttribute("aria-expanded") !== "true";
-    viewBtn.setAttribute("aria-expanded", open ? "true" : "false"); viewBtn.textContent = open ? "Hide details" : "View details"; details.hidden = !open;
-    if (open) { var t = q("#s12-details"); if (t && t.scrollIntoView) t.scrollIntoView({ behavior: reduce() ? "auto" : "smooth", block: "start" }); }
+    viewBtn.setAttribute("aria-expanded", open ? "true" : "false"); details.hidden = !open;
+    if (!open) return;
+    window.requestAnimationFrame(function () {
+      var top = details.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop || 0) - stickyOffset() - 8;
+      window.scrollTo({ top: Math.max(0, top), behavior: reduce() ? "auto" : "smooth" });
+    });
   });
   qa("[data-s12-scroll]").forEach(function (a) { a.addEventListener("click", function (e) { var t = document.getElementById("s12-bundles"); if (t && t.scrollIntoView) { e.preventDefault(); t.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); } }); });
 

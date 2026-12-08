@@ -18,7 +18,7 @@ export const SALE_STYLES = ["css/pack-picker.css", "css/sale-1212.css"];
 export const SALE_SCRIPTS = ["js/pack-address.js", "js/sale-1212.js"];
 export const CANISTER = "SPHN01005";
 export const BOX = "SPHN01001";
-export const ENDED_TEXT = "12.12 MEGA SALE HAS ENDED";
+export const ENDED_TEXT = "PROMOTION HAS ENDED";
 export const INELIGIBLE_TEXT = "This promotion is exclusive to eligible Santé members and distributors.";
 
 /** Where a component's photo comes from: the catalog photo the API sent (state/ component image_url). The one place to point at Coach Ed's own front packshots when they arrive. */
@@ -48,6 +48,8 @@ const ICONS: Record<string, string> = {
   users: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.6-3.2 2.7-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16 14.2c2.6-.3 4.4 1.2 5 4.3"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
+  chevdown: '<path d="m6 9 6 6 6-6"/>',
+  chevup: '<path d="m6 15 6-6 6 6"/>',
 };
 /** A JSON data block for the page script ("<", ">", "&" escaped, so no value can end the tag). */
 export function jsonBlock(id: string, data: unknown): Markup {
@@ -153,11 +155,21 @@ function blocks(s: SaleState, now: Date): Markup {
   return html`${cell("d", p.d, "Days")}${cell("h", p.h, "Hours")}${cell("m", p.m, "Minutes")}${cell("s", p.s, "Seconds")}`;
 }
 
+/** The countdown label for the server's phase (never the browser clock). */
+export function countdownLabel(state: SaleState["state"]): string {
+  return state === "before" ? "SALE STARTS IN:" : state === "during" ? "SALE ENDS IN:" : ENDED_TEXT;
+}
+
+/** The primary CTA's copy for the server's phase (an en dash, Coach Ed's SALE-1212-CTA-SPEC). */
+export function ctaText(state: SaleState["state"]): string {
+  return state === "before" ? "VIEW 70% OFF DEALS" : "SHOP NOW – 70% OFF";
+}
+
 function countdown(s: SaleState, now: Date): Markup {
   return html`<div class="s12-count">
   <div class="s12-count-l">${icon("calendar", "s12-ico s12-ico-cal")}<div><h3 id="s12-count-h">12.12 Mega Sale</h3><p>December 11–15, 2026 Only!</p></div></div>
   <div class="s12-count-r">
-    <p class="s12-count-label" data-s12-label>${s.state === "before" ? "SALE STARTS IN:" : "SALE ENDS IN:"}</p>
+    <p class="s12-count-label" data-s12-label>${countdownLabel(s.state)}</p>
     <div class="s12-blocks" role="timer" aria-live="off" aria-label="${s.state === "before" ? "Time until the sale starts" : "Time left in the sale"}" data-s12-count>${blocks(s, now)}</div>
   </div>
 </div>`;
@@ -218,7 +230,10 @@ export function saleSection(s: SaleState, now: Date, idem: string): Markup {
   return html`<section class="s12" id="s12" aria-labelledby="s12-h">
 ${hero()}
 ${countdown(s, now)}
-<div class="s12-more"><button type="button" class="s12-viewbtn" id="s12-view" aria-expanded="false" aria-controls="s12-details">View details</button></div>
+<div class="s12-more">
+  <button type="button" class="s12-viewbtn" id="s12-view" aria-expanded="false" aria-controls="s12-details">${icon("cart", "s12-ico s12-cta-cart")}<span class="s12-cta-t s12-cta-open">${ctaText(s.state)}</span><span class="s12-cta-t s12-cta-close">Hide Promo Bundles</span>${icon("chevdown", "s12-ico s12-chev s12-chev-dn")}${icon("chevup", "s12-ico s12-chev s12-chev-up")}</button>
+  <p class="s12-cta-note">3 Exclusive Bundles · Free Shipping Nationwide</p>
+</div>
 <div class="s12-details" id="s12-details" hidden>
   <div class="s12-bar"><h3 class="s12-bar-t">Shop Our 12.12 Exclusive Bundles</h3><div class="s12-bar-r"><a class="s12-orders" href="${SALE_ORDERS_PATH}">Your 12.12 Orders</a><button type="button" class="s12-cartbtn" data-s12-open aria-label="Shopping cart, 0 bundles">${icon("cart", "s12-ico s12-ico-sm")} <span>Cart <span data-s12-count-badge>(0)</span></span></button></div></div>
   <div class="s12-bundles" id="s12-bundles">

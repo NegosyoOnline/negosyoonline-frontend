@@ -12,8 +12,9 @@ export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 /** The dash tokens and shared pieces under .sms-app first, then the Orders sheet. */
 export const OWNER_STYLES = ["css/pack-sms-base.css", "css/pack-picker.css", "css/pack-select.css", "css/pack-store-orders.css"];
 /** The load order matters: the shim first, the registration piece before the Package screen that asks for them, the boot script last.
-    ORDERS-PAGE-REWORK (z8uq9mq7zw) took Product Orders (store-shop-orders.js) off this page; the Affiliate Shop (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B) puts it back as the "Product orders" section under the Package list, with the Shop settings card. */
-export const OWNER_SCRIPTS = ["js/owner-dash.js", "js/store-registrations.js", "js/pack-select.js", "js/pack-address.js", "js/order-address.js", "js/order-contact.js", "js/store-payment-problems.js", "js/store-pack-orders.js", "js/store-shop-orders.js", "js/store-shop-settings.js", "js/store-boot.js"];
+    ORDERS-PAGE-REWORK (z8uq9mq7zw) took Product Orders (store-shop-orders.js) off this page; the Affiliate Shop (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B) put it back as a section of its own. ONE-ORDERS-LIST (z8uq9mqquh, Coach Ed 2026-12-08):
+    the section and the Shop settings card are gone from this page; store-shop-orders.js only feeds its rows and dialogs to store-pack-orders.js (one table). The Shop settings are the store owner's, in the NegosyoOnline dashboard (not in this app). */
+export const OWNER_SCRIPTS = ["js/owner-dash.js", "js/store-registrations.js", "js/pack-select.js", "js/pack-address.js", "js/order-address.js", "js/order-contact.js", "js/store-payment-problems.js", "js/store-pack-orders.js", "js/store-shop-orders.js", "js/store-boot.js"]
 
 /** The data files and ZIP route of the address picker (the buyer pages' own; /checkout/zip/ needs only the store host, so a signed-in dashboard page can reach it). Read by order-address.js from this
     frame; it is not a data-pp-address element, so pack-address.js never starts on the frame itself. */
@@ -30,12 +31,7 @@ export function storeOrdersContent(): Markup {
   </div>
   <div id="po-dlg-slot"></div>
 </section>
-<section class="view so-shop" id="view-shop-orders" aria-labelledby="h-shop-orders">
-  <header class="view-head"><p class="dash-eyebrow">Affiliate Shop</p><h2 id="h-shop-orders">Product orders</h2><p class="view-sub" id="so-sub" hidden></p></header>
-  <div class="po-card so-settings" id="so-settings" aria-labelledby="so-settings-h"><h3 id="so-settings-h">Shop settings</h3><div id="so-settings-body"><p class="sms-boot">Loading…</p></div></div>
-  <div id="so-body" aria-busy="true"><p class="sms-boot">Loading…</p></div>
-  <div id="so-dlg-slot"></div>
-</section>
+<div id="so-dlg-slot"></div>
 <noscript><p class="sms-boot">Orders need JavaScript. Please turn it on to use this page.</p></noscript>
 </div>`;
 }

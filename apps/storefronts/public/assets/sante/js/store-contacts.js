@@ -656,6 +656,8 @@
     var mob = typeof c.mobile === "string" && c.mobile ? c.mobile : (typeof c.mobile_masked === "string" ? c.mobile_masked : "");
     if (mob) add(st, h("span", "tnum", mob)); else { st.className = "ct-none"; add(st, h("span", "jr-pr-none", "\u2014")); }
     var ac = h("td", "jr-pr-c-act"), box2 = h("div", "jr-acts");
+    /* a row the server marks read_only (not a contact: its id has no detail, update or delete) gets no Edit or Delete, only an empty Action cell */
+    if (c.read_only === true) { add(tr, who, st, mt, gt, ac); S.rowNodes[c.id] = tr; return tr; }
     var edit = h("button", "jr-act"), del = h("button", "jr-act ct-danger");
     edit.setAttribute("type", "button"); edit.setAttribute("aria-label", "Edit " + name); edit.setAttribute("title", "Edit"); edit.appendChild(icon(IC.edit, 20));
     del.setAttribute("type", "button"); del.setAttribute("aria-label", "Delete " + name); del.setAttribute("title", "Delete"); del.appendChild(icon(IC.trash, 20));

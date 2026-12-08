@@ -210,7 +210,7 @@ test("My Team for a distributor (DIST-MY-TEAM-EXACT-COPY): the owner's screen an
   assert.doesNotMatch(page, /My Team<\/span> <span class="sec-count/); // the menu count is dropped, as the owner's is
   assert.doesNotMatch(ownerPage, /My Team<\/span> <span class="sec-count/); // the owner keeps no count
   const own = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
-  assert.doesNotMatch(own, /ownMode|data-ct-own|ct-ref-tag|read_only|Referral"/);
+  assert.doesNotMatch(own, /ownMode|data-ct-own|ct-ref-tag|Referral"/);
   assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8"), /ct-ref-tag/);
 });
 
@@ -341,6 +341,36 @@ test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actu
   const order = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null)[0].all((n) => n.tagName === "TD").map((n) => n.getAttribute("data-label"));
   assert.deepEqual(order, [null, "Mobile", "Ranks", "Groups", null]); // name, then Mobile, Ranks, Groups, then the actions (MY-TEAM-MOBILE-RIGHT-OF-NAME)
   assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor"]); // rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor)
+});
+
+test("My Team Action cell (real script in a vm): a read_only row has no Edit or Delete button, a normal row keeps both", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
+  for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const ROWS = [
+    { id: "r1", first_name: "Rae", last_name: "", mobile: "+639170000011", groups: [], read_only: true },
+    { id: "c1", first_name: "Own", last_name: "", mobile: "+639170000012", groups: [] },
+  ];
+  const fetch = (url: string) => {
+    const u = url.replace(/\?.*/, "");
+    const body: unknown = u.endsWith("/contacts/status/") ? { contacts: true, count: 2, max: 100, referrals: 0 } : u.endsWith("/contacts/groups/") ? { results: [] } : u.endsWith("/contacts/") ? { results: ROWS, count: 2, next_cursor: null } : {};
+    const ok = u.endsWith("/status/") || u.endsWith("/groups/") || u.endsWith("/contacts/");
+    return Promise.resolve({ ok, status: ok ? 200 : 404, json: () => Promise.resolve(body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
+  const rows = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null);
+  assert.equal(rows.length, 2);
+  const btns = (r: N) => r.all((n) => n.tagName === "BUTTON").map((n) => n.getAttribute("aria-label"));
+  assert.deepEqual(btns(rows[0]), [], "a read_only row has no Edit or Delete");
+  assert.deepEqual(btns(rows[1]), ["Edit Own", "Delete Own"], "a normal row keeps both");
 });
 
 test("My Team table: Ranks and Mobile columns, full mobile with the masked one as fallback, no Texts column or masked line (MY-TEAM-CONTACTS-COLUMNS)", () => {

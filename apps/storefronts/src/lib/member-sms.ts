@@ -121,7 +121,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (POST && rest === "sms/gateway/disable") return to("gateway/disable", keep({ step_up_code: b.step_up_code }));
   // Contacts and groups, and the two-step CSV upload
   if (GET && rest === "contacts/status") return to("contacts", {}, (r) => ({ contacts: true, count: today(obj(r).count) }));
-  if (GET && rest === "contacts") return to("contacts", keep({ q: query.q, group: query.group, cursor: query.cursor, limit: whole(query.limit) }));
+  if (GET && rest === "contacts") return to("contacts", keep({ q: query.q, group: query.group, cursor: query.cursor, limit: whole(query.limit), referrals: query.referrals === "1" || query.referrals === "true" ? true : undefined, kind: query.kind === "member" || query.kind === "distributor" ? query.kind : undefined })); // DIST-MY-TEAM-ONE-TABLE: My referrals and Member | Distributor
   if (POST && rest === "contacts") return to("contacts/create", b);
   if (GET && rest === "contacts/groups") return to("groups", {}, groupsList);
   if (POST && rest === "contacts/groups") return to("groups/create", b);

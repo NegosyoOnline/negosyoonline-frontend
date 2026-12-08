@@ -115,5 +115,5 @@ export async function partnershipFrameData(d: Dash, member: Parameters<typeof is
   const hub: Hub = hubRead.state === "ok"
     ? { referral_username: hubRead.referral_username, referral_link: referralLink(linkHost(d.call.request), hubRead.referral_username), prospects: hubRead.prospects, team: hubRead.team }
     : EMPTY_HUB;
-  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), storeList: isStoreOwner(member), storeTeam: isStoreOwner(member), legacy: isStoreOwner(member) && canLegacyDistributor(member) };
+  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), storeList: isStoreOwner(member), storeTeam: isStoreOwner(member) || canSmsMarketing(member), legacy: isStoreOwner(member) && canLegacyDistributor(member) };
 }

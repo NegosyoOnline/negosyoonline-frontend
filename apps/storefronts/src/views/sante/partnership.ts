@@ -129,7 +129,7 @@ function referralsCard(hub: Hub, title: string, sub: string): Markup {
   </section>`;
 }
 
-/** My Team. The store owner: the store's contacts screen. A distributor (`ownTeam`): their own contacts screen (the same screen, ClickUp z8uq9mqqqe), then their referral sign-ups as a section under it.
+/** My Team. The store owner: the store's contacts screen. A distributor (`ownTeam`): their own contacts screen (the same screen, ClickUp z8uq9mqqqe) as the ONE card: their referral sign-ups are rows of that table, read-only (DIST-MY-TEAM-ONE-TABLE).
     Anyone else: the referral sign-ups only. */
 function teamSection(hub: Hub, ownerTeam?: Markup, ownTeam?: Markup): Markup {
   if (ownerTeam) {
@@ -138,8 +138,7 @@ function teamSection(hub: Hub, ownerTeam?: Markup, ownTeam?: Markup): Markup {
   }
   if (ownTeam) {
     return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
-  <section class="phq-card phq-store" data-phq="own-contacts">${cardHead(I.users, "My Team", "Your contacts and groups")}${ownTeam}</section>
-  ${referralsCard(hub, "Your referrals", "The members who joined through your referral link")}</div>`;
+  <section class="phq-card phq-store" data-phq="own-contacts">${cardHead(I.users, "My Team", "Referrals, contacts and groups")}${ownTeam}</section></div>`;
   }
   return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
   ${referralsCard(hub, "My Team", "The members who joined through your referral link")}</div>`;
@@ -310,7 +309,7 @@ export function storeCard(icon: "users" | "chat" | "target", title: string, sub:
 /** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing item. `rank` is the member's rank slug (anything else is no rank). */
 export function partnershipContent(v: PartnershipInput): Markup {
   const n = v.academy.state === "ok" ? academyCount(v.academy.courses) : { done: 0, total: 0 };
-  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, storeList: v.ownerProspects !== undefined, storeTeam: v.ownerTeam !== undefined, legacy: v.legacy === true && v.ownerTeam !== undefined };
+  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, storeList: v.ownerProspects !== undefined, storeTeam: v.ownerTeam !== undefined || v.ownTeam !== undefined, legacy: v.legacy === true && v.ownerTeam !== undefined };
   return partnershipFrame(frame, {
     page: "partnership", active: "prospects", linked: false,
     body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub, v.ownerTeam, v.ownTeam)}${academySection(v.academy)}${mediaSection(v.media)}${frame.legacy ? legacySection() : ""}${settingsSection(v.hub, v.rank, v.sms)}`,

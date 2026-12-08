@@ -177,6 +177,8 @@ test("the proxy sends only the fields the contract lists, and reads the contract
   assert.deepEqual(plan("GET", "contacts/status")!.payload, {}); // count is the total of every match: no limit trick
   assert.deepEqual(plan("GET", "contacts/status")!.adapt({ results: [{ id: "c1", first_name: "A", last_name: "", mobile_masked: "0917***4567", groups: [{ id: "g1", name: "A" }], opted_out: false }], next: "c1", count: 7 }), { contacts: true, count: 7 });
   assert.deepEqual(plan("GET", "contacts", { q: "an", group: "g1", cursor: "c", limit: "50", zzz: "1" })!.payload, { q: "an", group: "g1", cursor: "c", limit: 50 });
+  assert.deepEqual(plan("GET", "contacts", { referrals: "1", kind: "distributor" })!.payload, { referrals: true, kind: "distributor" }); // DIST-MY-TEAM-ONE-TABLE
+  assert.deepEqual(plan("GET", "contacts", { referrals: "0", kind: "rank" })!.payload, {});
   assert.deepEqual(queryOf(new URLSearchParams("q=ann&channel=sms&Bad=1&long=" + "x".repeat(201))), { q: "ann", channel: "sms" });
   assert.ok(PASS.has(422) && !PASS.has(500));
 });

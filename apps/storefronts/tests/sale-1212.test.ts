@@ -131,6 +131,19 @@ test("scroll targets clear the sticky site header (desktop and phone)", () => {
   assert.match(readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/sale-1212.js"), "utf8"), /q\("#s12-details"\); if \(t && t\.scrollIntoView\)/);
 });
 
+test("Add to Cart opens the cart slider (TWCinc flow) and there is no toast anywhere", () => {
+  const dir = path.join(import.meta.dirname, "../public/assets/sante");
+  const js = readFileSync(path.join(dir, "js/sale-1212.js"), "utf8");
+  const css = readFileSync(path.join(dir, "css/sale-1212.css"), "utf8");
+  const out = saleSection(state(), new Date("2026-12-12T02:00:00Z"), "i").value;
+  const handler = js.slice(js.indexOf('qa("[data-s12-add]")'), js.indexOf("the drawer: focus stays inside"));
+  assert.match(handler, /setQty\(id, qtyOf\(id\) \+ 1\);\s*track\("AddToCart"[^\n]*\n\s*openDrawer\(\);/);
+  assert.doesNotMatch(handler, /Toast/);
+  assert.doesNotMatch(out, /s12-toast/);
+  assert.doesNotMatch(js, /toast|Toast/);
+  assert.doesNotMatch(css, /toast/);
+});
+
 test("the Home block: before the sale the buttons are disabled 'Available December 11' and the label says SALE STARTS IN", () => {
   const out = saleSection(state({ state: "before", server_now: "2026-12-10T10:00:00+08:00" }), new Date("2026-12-10T02:00:00Z"), "i").value;
   assert.match(out, /SALE STARTS IN/);

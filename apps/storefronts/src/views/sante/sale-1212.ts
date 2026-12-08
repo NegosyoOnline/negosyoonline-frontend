@@ -211,10 +211,6 @@ function drawer(idem: string): Markup {
     <p class="s12-drawer-note">Secure Checkout · Prepaid Only · Free Shipping Nationwide</p>
   </footer>
 </aside>
-<div class="s12-toast" data-s12-toast role="status" aria-live="polite" hidden>
-  <p data-s12-toast-text></p>
-  <div><button type="button" data-s12-toast-continue>Continue Shopping</button><button type="button" class="is-primary" data-s12-toast-view>View Cart</button></div>
-</div>
 <div class="s12-sticky" data-s12-sticky hidden><div><span><b data-s12-sticky-n>0 Bundles in Cart</b><i data-s12-sticky-total></i></span><button type="button" data-s12-open>VIEW CART</button></div></div>`;
 }
 

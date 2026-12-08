@@ -57,7 +57,7 @@
   var canBuy = phase === "during" && D.eligible;
   var cart = []; /* [{id, qty}] */
   try { cart = readCart(window.localStorage.getItem(KEY), D.bundles, MAX); } catch (e) { cart = []; }
-  var quote = null, quoteKey = "", pending = false, seq = 0, timer = null, busy = false, drawerOpen = false, lastFocus = null, toastTimer = null, locked = {};
+  var quote = null, quoteKey = "", pending = false, seq = 0, timer = null, busy = false, drawerOpen = false, lastFocus = null, locked = {};
 
   function q(sel, root) { return (root || document).querySelector(sel); }
   function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -100,7 +100,7 @@
   if (target) { tick(); setInterval(tick, 1000); document.addEventListener("visibilitychange", tick); }
 
   /* ---- cart: header count, sticky bar, drawer ---- */
-  var drawer = q("#s12-drawer"), scrim = q("#s12-overlay"), toast = q("[data-s12-toast]"), sticky = q("[data-s12-sticky]");
+  var drawer = q("#s12-drawer"), scrim = q("#s12-overlay"), sticky = q("[data-s12-sticky]");
   var views = { cart: q('[data-s12-view="cart"]'), checkout: q('[data-s12-view="checkout"]'), placed: q("[data-s12-placed]") };
   var msg = q("[data-s12-msg]"), proceed = q("[data-s12-proceed]");
 
@@ -192,19 +192,9 @@
       locked[id] = true; setTimeout(function () { locked[id] = false; }, 500);
       setQty(id, qtyOf(id) + 1);
       track("AddToCart", { content_type: "product", content_ids: [id], content_name: b.name, quantity: 1, value: b.price_centavos / 100, currency: "PHP" }, "atc");
-      showToast(b.name + " added to your cart.");
+      openDrawer(); /* TWCinc's Sante merchant flow: every Add to Cart opens the slide-in basket at once, showing the line just added */
     });
   });
-  function showToast(text) {
-    if (!toast || drawerOpen) return;
-    set("[data-s12-toast-text]", text); toast.hidden = false;
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, 6000);
-  }
-  function hideToast() { if (toast) toast.hidden = true; }
-  var tc = q("[data-s12-toast-continue]"), tv = q("[data-s12-toast-view]");
-  if (tc) tc.addEventListener("click", hideToast);
-  if (tv) tv.addEventListener("click", function () { hideToast(); openDrawer(); });
 
   /* ---- the drawer: focus stays inside, Escape closes, focus returns to what opened it ---- */
   function view(name) {
@@ -213,7 +203,7 @@
     set("[data-s12-title]", name === "checkout" ? "Checkout" : name === "placed" ? "Order placed" : "Continue Shopping");
   }
   function openDrawer() {
-    hideToast(); lastFocus = document.activeElement; drawerOpen = true;
+    lastFocus = document.activeElement; drawerOpen = true;
     scrim.hidden = false; drawer.classList.add("open"); drawer.setAttribute("aria-hidden", "false"); document.documentElement.classList.add("s12-lock");
     view("cart"); render();
     if (D.eligible && phase === "during" && cart.length && !(quote && quoteKey === cartKey())) invalidate();
@@ -228,7 +218,7 @@
   qa("[data-s12-close]").forEach(function (b) { b.addEventListener("click", closeDrawer); });
   if (scrim) scrim.addEventListener("click", closeDrawer);
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { if (drawerOpen && !busy) { e.preventDefault(); closeDrawer(); } else hideToast(); return; }
+    if (e.key === "Escape") { if (drawerOpen && !busy) { e.preventDefault(); closeDrawer(); } return; }
     if (e.key !== "Tab" || !drawerOpen) return;
     var items = qa("button, input, a[href], select, textarea, [tabindex]:not([tabindex='-1'])", drawer).filter(function (n) { return !n.disabled && n.offsetParent !== null; });
     if (!items.length) return;

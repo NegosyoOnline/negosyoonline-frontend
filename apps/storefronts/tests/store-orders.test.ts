@@ -178,10 +178,12 @@ test("the Orders page: one list with no tab bar, the dash's element ids, the sty
   for (const id of ["view-pack-orders", "po-body", "po-dlg-slot"]) assert.match(page, new RegExp(`id="${id}"`), id);
   for (const gone of ["orders-tabs", "reg-root"]) assert.doesNotMatch(page, new RegExp(`id="${gone}"`), gone);
   assert.doesNotMatch(page, />Registrations</);
-  /* the Affiliate Shop (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B) puts Product orders back as a section under the Package list, with the Shop settings card */
-  for (const id of ["view-shop-orders", "so-body", "so-sub", "so-dlg-slot", "so-settings-body"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  assert.match(page, /Free shipping minimum|Shop settings/);
-  assert.ok(OWNER_SCRIPTS.includes("js/store-shop-orders.js") && OWNER_SCRIPTS.indexOf("js/store-shop-orders.js") < OWNER_SCRIPTS.indexOf("js/store-boot.js"), "Product orders script loads before the boot");
+  /* ONE-ORDERS-LIST (ClickUp z8uq9mqquh): no separate Product orders section and no Shop settings card on this page; the shop's dialog slot stays, its script feeds the one table */
+  for (const gone of ["view-shop-orders", "so-body", "so-sub", "so-settings-body", "so-settings"]) assert.doesNotMatch(page, new RegExp(`id="${gone}"`), gone);
+  assert.doesNotMatch(page, /Free shipping minimum|Shop settings|Affiliate Shop/);
+  assert.match(page, /id="so-dlg-slot"/);
+  assert.ok(OWNER_SCRIPTS.includes("js/store-shop-orders.js") && OWNER_SCRIPTS.indexOf("js/store-shop-orders.js") < OWNER_SCRIPTS.indexOf("js/store-boot.js"), "the shop rows module loads before the boot script (the table script reaches it only when it starts)");
+  assert.ok(!OWNER_SCRIPTS.includes("js/store-shop-settings.js") && !page.includes("store-shop-settings"), "the Shop settings script is not on the Orders page");
   const scripts = [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
   assert.deepEqual(scripts.filter((s) => OWNER_SCRIPTS.includes(s)), OWNER_SCRIPTS);
   assert.ok(!OWNER_SCRIPTS.includes("js/store-recovery.js") && !page.includes("store-recovery"), "Help this member sign in is gone");

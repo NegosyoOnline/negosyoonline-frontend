@@ -9,9 +9,18 @@
    D.el only. No per-order billing figure. */
 (function () {
   var D = window.NOOwner;
-  /* To ship is the main tab (an affiliate pays through Xendit, so an order arrives already paid): Awaiting payment holds the orders Xendit has not confirmed (and a transfer order under review). */
-  var STAGES = [["ship", "To ship"], ["shipped", "Shipped"], ["review", "Awaiting payment"], ["returned", "Returned"]];
-  var STAGE_OF = { placed: "review", confirmed: "ship", shipped: "shipped", delivered: "shipped", returned: "returned", cancelled: "cancelled" };
+  /* ONE-ORDERS-LIST (ClickUp z8uq9mqquh, Coach Ed 2026-12-08): this file no longer draws a section of its own. store-pack-orders.js merges these rows into its one Orders table and calls the API at the
+     bottom (reload, chip, card, quick, actionsBar, detailGrid, ...); the order dialogs below (cancel, deliver, return, add / edit shipment) still open in #so-dlg-slot.
+     Shop status -> the main status card (the one rule store-pack-orders.js counts and filters with):
+       placed, bank / e-wallet transfer (the owner must confirm the payment)  -> review          (Under review; counts in "Needs action")
+       placed, Xendit (waiting for Xendit, nothing for the owner to do)        -> review          (chip "Awaiting payment"; not in "Needs action")
+       confirmed (paid, not shipped)                                           -> ready           (Ready to ship)
+       shipped                                                                 -> shipped
+       delivered                                                               -> delivered
+       returned (to sender)                                                    -> rejected_rts    (Rejected / RTS)
+       cancelled (by the owner)                                                -> rejected_rts    (chip "Cancelled")
+     A shop order is never in Needs attention (that card is the pack's registration / delivery address). */
+  var CARD_OF = { placed: "review", confirmed: "ready", shipped: "shipped", delivered: "delivered", returned: "rejected_rts", cancelled: "rejected_rts" };
   /* the shared courier list (the Package orders' Add shipment dialog uses the same one; backend apps/pack/constants.py COURIERS) */
   var COURIERS = [["lbc", "LBC"], ["jnt", "J&T Express"], ["flash", "Flash Express"], ["ninjavan", "Ninja Van"], ["2go", "2GO"], ["grab", "Grab"], ["lalamove", "Lalamove"], ["other", "Other"]];
   /* the stored courier as the dialog needs it: a code of the list, or a stored label ("LBC", "J&T Express") mapped to its code, else Other with the text as the name */
@@ -30,9 +39,11 @@
   function payLabel(o) { return viaXendit(o) ? PAYMENT_XENDIT : PAYMENT; }
   var S, token = 0, urls = {}, closeDlg = null;
 
-  function fresh() { return { site: null, tab: "products", filter: null, rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofErr: {}, busy: false }; }
+  function fresh() { return { site: null, rows: [], open: {}, details: {}, proofErr: {}, busy: false }; }
   S = fresh();
-  var firstLoad = true;
+  var redrawFn = function () {};
+  var changedFn = function () { return Promise.resolve(); };
+  function render() { redrawFn(); }
 
   function byId(id) { return document.getElementById(id); }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
@@ -77,41 +88,34 @@
   }
   function msg(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
   function fieldMsg(res, name) { var f = res && res.data && res.data.fields; return f && typeof f[name] === "string" ? f[name] : ""; }
-  function stageOf(o) { return STAGE_OF[o.status] || ""; }
+  function cardOf(o) { return CARD_OF[o.status] || ""; }
 
   /* ---- paths ---- */
   function base() { return "/sites/" + S.site + "/shop/orders/"; }
   function find(id) { return S.rows.filter(function (r) { return r.id === id; })[0] || null; }
   function chipOf(o) {
     var s = o.status;
-    return s === "placed" ? h("span", "chip chip-warn", viaXendit(o) ? "Awaiting payment" : "Under review") : s === "returned" ? h("span", "chip chip-danger", "Returned to sender") : s === "confirmed" ? h("span", "chip chip-info", "To ship") : s === "shipped" ? h("span", "chip chip-info", "Shipped")
+    return s === "placed" ? h("span", "chip chip-warn", viaXendit(o) ? "Awaiting payment" : "Under review") : s === "returned" ? h("span", "chip chip-danger", "Returned to sender") : s === "confirmed" ? h("span", "chip chip-info", "Ready to ship") : s === "shipped" ? h("span", "chip chip-info", "Shipped")
       : s === "delivered" ? h("span", "chip chip-ok", "Delivered") : s === "cancelled" ? h("span", "chip chip-danger", "Cancelled") : null;
   }
   function shipLine(o) { return (o.buyer_kind === "member" && !viaXendit(o) ? "Member" : o.buyer_kind === "member" ? "Affiliate" : "Guest") + " · " + (SHIP_MODE[o.ship_mode] || "Delivery address"); }
 
   /* ---- load ---- */
-  function show() { token++; S = fresh(); firstLoad = true; revokeAll(); tabsInit(); load(); }
+  /* The owner page hands over its redraw; the site comes from its own /sites/ read. */
+  function reset(redraw, changed) { token++; S = fresh(); redrawFn = typeof redraw === "function" ? redraw : function () {}; changedFn = typeof changed === "function" ? changed : function () { return Promise.resolve(); }; if (closeDlg) closeDlg(false); revokeAll(); }
   function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); }
   function revokeAll() { Object.keys(urls).forEach(function (k) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* ignore */ } }); urls = {}; }
-  function load() {
-    var mine = ++token; S.listState = "loading"; render();
-    D.call("GET", "/sites/", null, true).then(function (res) {
-      if (mine !== token || res.status === 401) return;
-      if (!res.ok) { S.listState = "error"; render(); return; }
-      var sites = D.sitesOf(res);
-      if (!sites.length) { S.rows = []; S.listState = "empty"; render(); return; }
-      S.site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
-      reloadList(mine, false);
-    });
-  }
-  function reloadList(mine, quiet) {
+  /* Reads every shop order of the site: resolves {ok, message}. 404 (not a Santé site, or the shop is off) is "ok, nothing"; any other failure leaves the rows as they were and says why. */
+  function reload(site) {
+    var mine = token; S.site = site;
     return D.call("GET", base() + "?filter=all", null, true).then(function (r) {
-      if (mine !== token || r.status === 401) return;
-      if (r.status === 404) { S.rows = []; S.listState = "empty"; render(); return; } /* not a Santé site, or the shop is off: nothing to review */
-      if (!r.ok) { if (!quiet) { S.listState = "error"; S.listMsg = r.status === 403 ? msg(r, "") : ""; render(); } return; } /* 403 billing_only: the API's own sentence */
+      if (mine !== token) return { ok: true, stale: true };
+      if (r.status === 401) return { ok: true, stale: true };
+      if (r.status === 404) { S.rows = []; return { ok: true }; }
+      if (!r.ok) return { ok: false, message: r.status === 403 ? msg(r, "") : "" };
       S.rows = Array.isArray(r.data.orders) ? r.data.orders : [];
-      if (firstLoad) { firstLoad = false; if (S.rows.some(function (o) { return stageOf(o) === "ship"; })) S.filter = "ship"; } /* open on To ship */
-      S.listState = S.rows.length ? "ok" : "empty"; render();
+      S.rows.forEach(function (o) { o._shop = true; });
+      return { ok: true };
     });
   }
   function loadDetail(id) {
@@ -123,10 +127,13 @@
       S.details[id] = r.data; render();
     });
   }
+  function detailOf(id) { var d = S.details[id]; return d && !d.error ? d : null; }
+  function isOpen(id) { return !!S.open[id]; }
+  function closeAll() { S.open = {}; }
   function toggle(id) {
-    if (S.open[id]) { delete S.open[id]; render(); return; }
-    S.open[id] = true; delete S.proofErr[id];
-    loadDetail(id).then(function () { loadProof(id); });
+    if (S.open[id]) { delete S.open[id]; render(); return Promise.resolve(); }
+    S.open = {}; S.open[id] = true; delete S.proofErr[id];
+    return loadDetail(id).then(function () { return loadProof(id); });
   }
 
   /* ---- proof: the stream is fetched with the session cookie and shown from a blob ---- */
@@ -163,11 +170,11 @@
         if (closeDlg) closeDlg(false);
         D.toast(DONE[kind]);
         delete S.details[id]; delete S.proofErr[id];
-        return reloadList(token, true).then(function () { if (S.open[id]) return loadDetail(id).then(function () { return loadProof(id); }); }).then(function () { return r; });
+        return changedFn().then(function () { if (S.open[id]) return loadDetail(id).then(function () { return loadProof(id); }); }).then(function () { return r; });
       }
       if (r.status === 409) { /* an old state_version, or the status moved: reload and say so */
         if (hooks.onError) hooks.onError(r.data && r.data.code === "stale" ? STALE : msg(r, STALE)); else D.toast(r.data && r.data.code === "stale" ? STALE : msg(r, STALE), "", "error");
-        return reloadList(token, true).then(function () { if (S.open[id]) return loadDetail(id); }).then(function () { return r; });
+        return changedFn().then(function () { if (S.open[id]) return loadDetail(id); }).then(function () { return r; });
       }
       if (hooks.onError) hooks.onError(msg(r, "We could not save this. Please try again."), r);
       else D.toast("That did not work", msg(r, "We could not save this. Please try again."), "error");
@@ -176,8 +183,6 @@
   }
 
   /* ---- render ---- */
-  function counts() { var c = { review: 0, ship: 0, shipped: 0, returned: 0, all: S.rows.length }; S.rows.forEach(function (o) { if (c[stageOf(o)] !== undefined) c[stageOf(o)]++; }); return c; }
-  function shown() { return S.rows.filter(function (o) { return !S.filter || stageOf(o) === S.filter; }); }
   function fact(dl, k, v) { add(dl, h("dt", "", k), h("dd", "", v)); }
   function facts(rows) { var dl = h("dl", "po-facts"); rows.forEach(function (r) { if (r[1] !== "" && r[1] != null) fact(dl, r[0], r[1]); }); return dl; }
   function card(title, sub) { var c = h("div", "po-card"); add(c, h("h3", "", title), sub ? h("p", "po-sub", sub) : null); return c; }
@@ -267,80 +272,48 @@
     }
     return box;
   }
-  function toggler(o) {
-    var on = !!S.open[o.id], b = btn("", "no-btn-ghost mc-toggle", function () { toggle(o.id); });
-    b.setAttribute("aria-expanded", on ? "true" : "false"); b.setAttribute("aria-label", "Toggle order details");
-    var arrow = h("span", "", on ? "▴" : "▾"); arrow.setAttribute("aria-hidden", "true");
-    add(b, document.createTextNode("Details "), arrow);
-    return b;
+  /* ---- what the one Orders table asks of this file ---- */
+  function rows() { return S.rows; }
+  /* the Payment column, short like the package rows' */
+  function payShort(o) { return viaXendit(o) ? "Card / GCash / Maya" : "Bank transfer"; }
+  /* the status chip; a Xendit order that has not been paid yet is "Awaiting payment", a transfer order under the owner's review is "Under review" */
+  function chip(o) { return chipOf(o); }
+  /* the main status card this order is counted and filtered under (the table at the top of this file) */
+  function card_(o) { return cardOf(o); }
+  /* needs the owner's action: only a transfer order whose payment is still to be confirmed */
+  function needsAction(o) { return o.status === "placed" && !viaXendit(o); }
+  /* the Item column: the product names of the list row's lines ("Name × 2", and "+ n more"). The list row carries them (backend apps/shop/api_owner.py list_row), no read of each order. */
+  function linesOf(o) { return Array.isArray(o.lines) ? o.lines : []; }
+  function itemText(o) {
+    var ls = linesOf(o); if (!ls.length) return "";
+    var first = String(ls[0].name || "") + (ls[0].quantity > 1 ? " × " + ls[0].quantity : "");
+    return ls.length > 1 ? first + " + " + (ls.length - 1) + " more" : first;
   }
-  function ticket(o) {
-    var t = h("div", "mc-ticket"), stub = h("div", "mc-stub"), body = h("div", "mc-body"), meta = h("div", "mc-meta"), acts = h("div", "mc-actions"), pay = h("span", "", payLabel(o));
-    add(stub, h("div", "mc-order", o.order_number));
-    add(pay, document.createTextNode(" · "), h("b", "", peso(o.total_centavos)));
-    add(meta, pay, h("span", "", "Placed " + placed(o.created_at)));
-    add(body, h("div", "mc-cust", o.receiver_name), h("div", "mc-items", shipLine(o)), meta);
-    actions(o).forEach(function (b) { acts.appendChild(b); }); acts.appendChild(toggler(o));
-    add(t, stub, body, acts);
-    if (S.open[o.id]) add(t, add(h("div", "mc-detail"), detailGrid(o)));
-    return t;
+  function itemTitle(o) { return linesOf(o).map(function (l) { return String(l.name || "") + " × " + l.quantity; }).join(", "); }
+  /* what the search looks in besides the order number and the receiver: the tracking number and the product names */
+  function searchText(o) { var t = []; if (o.tracking_no) t.push(o.tracking_no); linesOf(o).forEach(function (l) { if (l.name) t.push(l.name); }); return t; }
+  /* "Delivered on" for the hero's Delivered count: the list row's delivery day */
+  function deliveredOn(o) { return typeof o.delivered_on === "string" ? o.delivered_on : ""; }
+  /* the second line of the status cell: courier and ship day / delivery day */
+  function subline(o) {
+    if (o.status === "shipped") return [typeof o.courier_label === "string" ? o.courier_label : "", o.shipped_on ? day(o.shipped_on) : ""].filter(Boolean).join(" · ");
+    if (o.status === "delivered") return "Delivered" + (o.delivered_on ? " · " + day(o.delivered_on) : "");
+    return "";
   }
-  function tableRow(o) {
-    var w = h("div", "mc-rowwrap"), r = h("div", "mc-row"), first = h("span"), act = h("span", "c mc-act"), s = o.status;
-    w.setAttribute("role", "row");
-    add(first, h("span", "mc-order", o.order_number), h("span", "mc-date", when(o.created_at).replace(", ", " ")));
-    if (inQueue(o)) add(act, h("span", "mc-pointer", "↥ In the review queue"));
-    else if (s === "placed") add(act, h("span", "mc-pointer", "Waiting for Xendit"), toggler(o));
-    else { actions(o).forEach(function (b) { act.appendChild(b); }); act.appendChild(toggler(o)); }
-    add(r, first, h("span", "", o.receiver_name), h("span", "mc-pay", payLabel(o)), h("span", "r num", peso(o.total_centavos)), add(h("span", "c"), chipOf(o)), act);
-    add(w, r);
-    if (S.open[o.id] && s !== "placed") add(w, add(h("div", "mc-detail"), detailGrid(o)));
-    return w;
+  /* The row's first Action slot: the order's next step as one icon, or null. A transfer order's step (confirm or cancel) lives in the opened details, so its icon opens them. */
+  function quick(o) {
+    if (o.status === "placed" && !viaXendit(o)) return { icon: "pay", label: "Review payment", run: function () { if (!S.open[o.id]) toggle(o.id); } };
+    if (o.status === "confirmed") return { icon: "truck", label: "Add shipment", run: function (b) { shipDialog(o.id, "add", b); } };
+    if (o.status === "shipped") return { icon: "deliver", label: "Mark delivered", run: function (b) { formDialog(o.id, "deliver", b); } };
+    return null;
   }
-  /* the review queue holds a transfer order that needs the owner's check; a Xendit order waits for Xendit, not for the owner */
-  function inQueue(o) { return o.status === "placed" && !viaXendit(o); }
-  function listView(root) {
-    var c = counts(), rows = shown(), sub = byId("so-sub");
-    sub.hidden = false;
-    sub.textContent = "Track every product order from payment to delivery · " + (S.listState === "ok" ? rows.length : 0) + " under current filters";
-    var pipe = h("div", "mc-pipe");
-    STAGES.forEach(function (st) {
-      var b = h("button", "mc-stage" + (S.filter === st[0] ? " active" : ""));
-      b.setAttribute("type", "button"); b.setAttribute("aria-pressed", S.filter === st[0] ? "true" : "false");
-      add(b, h("span", "mc-count", S.listState === "ok" ? String(c[st[0]]) : "—"), h("span", "mc-label", st[1]));
-      b.addEventListener("click", function () { S.filter = S.filter === st[0] ? null : st[0]; render(); });
-      pipe.appendChild(b);
-    });
-    root.appendChild(pipe);
-    if (S.filter) {
-      var cl = h("div", "mc-clear"), cb = h("button", "", "× Clear status filter — show all " + c.all + " orders"); cb.setAttribute("type", "button");
-      cb.addEventListener("click", function () { S.filter = null; render(); }); root.appendChild(add(cl, cb));
-    }
-    if (S.listState === "loading") { root.appendChild(skel(3, 4)); return; }
-    if (S.listState === "error") { root.appendChild(errBox("We could not load your orders", S.listMsg || "Check your connection, then try again.", load)); return; }
-    var queue = S.listState === "ok" ? S.rows.filter(inQueue) : [];
-    if (queue.length) {
-      root.appendChild(add(h("div", "mc-queue-head"), h("span", "mc-queue-title", "To review"), h("span", "mc-queue-sub", "confirm the payment or cancel the order")));
-      queue.forEach(function (o) { root.appendChild(ticket(o)); });
-    }
-    if (!rows.length) {
-      var e = h("section", "dash-card ph-card po-empty"), t = h("span", "icon-tile"); e.setAttribute("aria-labelledby", "so-empty-h"); t.setAttribute("aria-hidden", "true"); t.appendChild(icon(ICON.bag));
-      var hh = h("h2", "", S.listState === "empty" ? "No product orders yet" : "No orders match this filter"); hh.setAttribute("id", "so-empty-h");
-      root.appendChild(add(e, t, hh, h("p", "", S.listState === "empty" ? "Orders show here when someone buys a product from your store." : "Clear the status filter to see every order.")));
-      return;
-    }
-    var tb = h("div", "mc-table"), th = h("div", "mc-th");
-    tb.setAttribute("role", "table"); tb.setAttribute("aria-label", "Product orders"); th.setAttribute("role", "row");
-    [["Order #", ""], ["Customer", ""], ["Payment", ""], ["Total", "r"], ["Status", "c"], ["Action", "c"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
-    add(tb, th); rows.forEach(function (o) { tb.appendChild(tableRow(o)); });
-    root.appendChild(tb);
+  /* the opened row: its buttons (confirm, cancel, ship, deliver, edit, return) above the details */
+  function actionsBar(o) {
+    var box = actions(o), bar = h("div", "po-actions so-bar");
+    if (o.status === "placed" && viaXendit(o)) add(bar, h("span", "mc-pointer", "Waiting for Xendit"));
+    box.forEach(function (b) { bar.appendChild(b); });
+    return bar.childNodes.length ? bar : null;
   }
-  function render() {
-    var root = byId("so-body"); if (!root) return;
-    clear(root); root.removeAttribute("aria-busy");
-    listView(root);
-  }
-  function tabsInit() { /* the tab bar belongs to the page (store-boot.js) */ }
 
   /* ---- the action dialogs: cancel (note required), ship (courier, tracking, date), deliver (date) ---- */
   var FORMS = {
@@ -482,5 +455,6 @@
     var f0 = dlg.querySelector("input, button"); if (f0 && f0.focus) f0.focus();
   }
 
-  window.NOShopOrders = { show: show, hide: hide, courierLabel: courierLabel };
+  window.NOShopOrders = { reset: reset, hide: hide, reload: reload, rows: rows, find: find, isOpen: isOpen, closeAll: closeAll, toggle: toggle, chip: chip, card: card_, needsAction: needsAction, payShort: payShort,
+    itemText: itemText, itemTitle: itemTitle, searchText: searchText, deliveredOn: deliveredOn, subline: subline, quick: quick, actionsBar: actionsBar, detailGrid: detailGrid, courierLabel: courierLabel };
 })();

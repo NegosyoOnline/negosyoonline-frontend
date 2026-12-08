@@ -1,6 +1,9 @@
 /* Ported to the Santé Dashboard (ClickUp z8uq9mptz0, S1 of the sales menus) from apps/dash/public/assets/js/pack-orders.js: the store owner's Orders. The calls keep the dash's own paths
    ("/sites/<id>/..."); window.NOOwner (owner-dash.js) drops the site part and the proxy /dashboard/store/api/ passes them on. Same rules as the dash file below. */
-/* ORDERS-PAGE-REWORK (ClickUp z8uq9mq7zw): one list of orders, no tabs. Columns: Order # | Member | Membership package | Payment | Total | Status | Action.
+/* ONE-ORDERS-LIST (ClickUp z8uq9mqquh, Coach Ed 2026-12-08): the Affiliate Shop's product orders (store-shop-orders.js, a data and dialogs module without a section of its own) are rows of this one table, merged by date with the
+   package orders and counted by the same hero, status cards and search. A shop row is the API's row with _shop = true; its Item column is the product names (the list row's lines), its status
+   card is the mapping at the top of store-shop-orders.js, and its buttons (confirm payment, cancel, ship, deliver, edit shipment, return) are in the opened row (the first Action icon is the next step).
+   ORDERS-PAGE-REWORK (ClickUp z8uq9mq7zw): one list of orders, no tabs. Columns: Order # | Member | Membership package | Payment | Total | Status | Action.
    Show details (the down arrow) holds the order's details, the payment proof, the Registration card (the detail's "registration" block, drawn by store-registrations.js)
    and the buyer's contact with its Update action (ORDERS-LOCAL-FEEDBACK-5). The status cards filter the table; there is no payment review queue. This page is the
    store owner's. ORDERS-LOCAL-FEEDBACK-5 (ClickUp z8uq9m92fv): Action is exactly two slots, centred: slot 1 is the order's current-stage icon (Review payment, Needs attention, Book to courier, Mark delivered; an empty placeholder when there is none) and slot 2 the Show details arrow. Review payment opens a pop-up with the payment details and Approve / Reject…; Needs attention opens a pop-up with what is missing (the Registration card and / or the buyer's contact for the missing address). The table shows 10 orders a page.
@@ -14,8 +17,8 @@
    .../delivery/. The dash never decides the rules: every button comes from shipping_enabled and shipment_status. */
 (function () {
   var D = window.NOOwner;
-  var STAGES3 = [["review", "Under review", "t-review", "Action needed"], ["needs_attention", "Needs attention", "t-attn", "Registration or address"], ["verified", "Verified", "t-done", "Payment approved"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
-  var STAGES5 = [["review", "Under review", "t-review", "Action needed"], ["needs_attention", "Needs attention", "t-attn", "Registration or address"], ["ready", "Ready to ship", "t-ready", "Add the tracking number"], ["shipped", "Shipped", "t-ship", "In transit"], ["delivered", "Delivered", "t-done", "Final"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected payment or returned"]];
+  var STAGES3 = [["review", "Under review", "t-review", "Action needed"], ["needs_attention", "Needs attention", "t-attn", "Registration or address"], ["verified", "Verified", "t-done", "Payment approved"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected, cancelled or returned"]];
+  var STAGES5 = [["review", "Under review", "t-review", "Action needed"], ["needs_attention", "Needs attention", "t-attn", "Registration or address"], ["ready", "Ready to ship", "t-ready", "Add the tracking number"], ["shipped", "Shipped", "t-ship", "In transit"], ["delivered", "Delivered", "t-done", "Final"], ["rejected_rts", "Rejected / RTS", "t-attn", "Rejected, cancelled or returned"]];
   var MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var COURIERS = [["lbc", "LBC"], ["jnt", "J&T Express"], ["flash", "Flash Express"], ["ninjavan", "Ninja Van"], ["2go", "2GO"], ["grab", "Grab"], ["lalamove", "Lalamove"], ["other", "Other"]];
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -24,6 +27,7 @@
     ["reference_mismatch", "Reference number is missing or does not match."], ["wrong_account", "Payment was sent to the wrong account."], ["other", "Other, with a mandatory written explanation."]];
   var STALE = "This order changed. Reload it and try again.";
   var S, token = 0, urls = {}, closeDlg = null, PP = null;
+  function SH() { return window.NOShopOrders || null; } /* store-shop-orders.js: the Affiliate Shop's product orders, merged into this table */
   function REG() { return window.NORegistrations || null; } /* registrations.js: the Registration card of the order detail (ORDERS-PAGE-REWORK, ClickUp z8uq9mq7zw) */
 
   function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, addr: {}, contact: {}, price: {}, dlg: null, modal: null, page: 1, busy: false }; }
@@ -70,7 +74,13 @@
     if (k === "verified" && o.shipping_enabled === true) return o.shipment_status === "returned" ? "returned" : o.shipment_status === "shipped" ? "shipped" : o.shipment_status === "delivered" ? "delivered" : "ready";
     return k;
   }
-  function shipOn() { return S.rows.some(function (r) { return r.shipping_enabled === true; }); }
+  /* every order of the table: the package orders and the shop's, newest first */
+  function shopRows() { return SH() ? SH().rows() : []; }
+  function all() {
+    var sr = shopRows(); if (!sr.length) return S.rows;
+    return S.rows.concat(sr).sort(function (a, b) { return Date.parse(b.created_at) - Date.parse(a.created_at) || 0; });
+  }
+  function shipOn() { return shopRows().length > 0 || S.rows.some(function (r) { return r.shipping_enabled === true; }); }
   function stages() { return shipOn() ? STAGES5 : STAGES3; }
   function today() { try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); } catch (e) { return ""; } }
   function isoDate(v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : ""; }
@@ -104,8 +114,8 @@
     return window.NOPaymentProblems ? window.NOPaymentProblems.create({ D: D, shell: shell, site: function () { return S.site; }, redraw: function () { render(); }, isOpen: function (c) { return closeDlg === c; },
       changed: function () { return reloadList(token, true); } }) : null;
   }
-  function show() { token++; S = fresh(); wanted = null; PP = problems(); revokeAll(); load(); }
-  function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); if (REG()) REG().reset(); }
+  function show() { token++; S = fresh(); wanted = null; PP = problems(); revokeAll(); if (SH()) SH().reset(function () { render(); }, function () { return reloadList(token, true); }); load(); }
+  function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); if (SH()) SH().hide(); if (REG()) REG().reset(); }
   function revokeAll() { Object.keys(urls).forEach(function (k) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* ignore */ } }); urls = {}; }
   function load() {
     var mine = ++token; S.listState = "loading"; render();
@@ -120,12 +130,15 @@
     });
   }
   function reloadList(mine, quiet) {
-    return D.call("GET", base() + "?filter=all", null, true).then(function (r) {
-      if (mine !== token || r.status === 401) return;
-      if (r.status === 404) { S.rows = []; S.listState = "empty"; render(); return; } /* not a Santé site, or the package is off: nothing to review */
-      if (!r.ok) { if (!quiet) { S.listState = "error"; S.listMsg = r.status === 403 ? msg(r, "") : ""; render(); } return; } /* 403 billing_only: the API's own sentence */
-      S.rows = Array.isArray(r.data.orders) ? r.data.orders : [];
-      S.listState = S.rows.length ? "ok" : "empty"; render();
+    var sh = SH() ? SH().reload(S.site) : Promise.resolve({ ok: true });
+    return Promise.all([D.call("GET", base() + "?filter=all", null, true), sh]).then(function (a) {
+      var r = a[0], shop = a[1];
+      if (mine !== token || r.status === 401 || (shop && shop.stale)) return;
+      if (r.status === 404) S.rows = []; /* not a Santé site, or the package is off: no package orders (the shop's rows may still be there) */
+      else if (!r.ok) { if (!quiet) { S.listState = "error"; S.listMsg = r.status === 403 ? msg(r, "") : ""; render(); } return; } /* 403 billing_only: the API's own sentence */
+      else S.rows = Array.isArray(r.data.orders) ? r.data.orders : [];
+      if (shop && !shop.ok && !quiet) D.toast("Product orders did not load", shop.message || "Reload the page to try again.", "error");
+      S.listState = all().length ? "ok" : "empty"; render();
       deepLink();
     });
   }
@@ -146,7 +159,7 @@
     if (wanted === null) { var m = /[?&]order=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(location.search || ""); wanted = m ? m[1] : ""; }
     var id = wanted; wanted = "";
     if (!id || !find(id)) return;
-    var at = shown().map(function (r) { return r.id; }).indexOf(id); if (at >= 0) S.page = Math.floor(at / PAGE) + 1;
+    var at = shown().map(function (r) { return r._shop ? "" : r.id; }).indexOf(id); if (at >= 0) S.page = Math.floor(at / PAGE) + 1;
     if (S.open[id]) reveal(id); else toggle(id).then(function () { reveal(id); });
   }
   /* Scroll the linked order into view and put focus on its Details button (the page re-renders while the order loads, so this runs last). */
@@ -158,7 +171,7 @@
   }
   function toggle(id) {
     if (S.open[id]) { delete S.open[id]; render(); return Promise.resolve(); }
-    S.open = {}; S.open[id] = true; /* one open at a time */ delete S.proofErr[id];
+    if (SH()) SH().closeAll(); S.open = {}; S.open[id] = true; /* one open at a time */ delete S.proofErr[id];
     return loadDetail(id).then(function () { return loadProof(id); });
   }
 
@@ -318,13 +331,14 @@
   /* Which cards an order is in. Cards are filters, not a partition: Needs attention (the member's Santé registration is still pending, or the unshipped order has no delivery address) can overlap Ready to ship, Shipped and Delivered,
      because shipping and registration are two separate jobs; Rejected / RTS holds rejected payments and orders returned to sender. The counts and the table use this one rule. */
   function inCard(o, k) {
+    if (o._shop) return k !== "needs_attention" && SH().card(o) === k;
     if (k === "needs_attention") return o.needs_attention === true;
     if (k === "rejected_rts") return o.payment_status === "rejected" || o.shipment_status === "returned";
     if (k === "review") return keyOf(o) === "review";
     if (k === "ready") return keyOf(o) === "ready" && o.can_book !== false; /* Ready to ship: registered and with a delivery address; the rest wait under Needs attention */
     return keyOf(o) === k;
   }
-  function counts() { var c = { all: S.rows.length }; stages().forEach(function (st) { c[st[0]] = S.rows.filter(function (o) { return inCard(o, st[0]); }).length; }); return c; }
+  function counts() { var rs = all(), c = { all: rs.length }; stages().forEach(function (st) { c[st[0]] = rs.filter(function (o) { return inCard(o, st[0]); }).length; }); return c; }
   function fact(dl, k, v, bad) { add(dl, h("dt", "", k), h("dd", bad ? "is-bad" : "", v)); }
   function facts(rows) { var dl = h("dl", "po-facts"); rows.forEach(function (r) { fact(dl, r[0], r[1]); }); return dl; }
   function card(title, sub) { var c = h("div", "po-card"); add(c, h("h3", "", title), sub ? h("p", "po-sub", sub) : null); return c; }
@@ -523,7 +537,31 @@
     return [s1, d];
   }
   function payCell(o) { var c = h("div", "c-pay ol-pay", payLabel(o)); if (payTitle(o)) c.setAttribute("title", payTitle(o)); return c; }
+  /* A shop order's row (ONE-ORDERS-LIST): the same seven columns. Item = the product names (the list row's lines; "Product order" when a row has none). Action = the next step's icon, then Show details;
+     the order's buttons are at the top of the opened row. */
+  function shopItemCell(o) {
+    var t = SH().itemText(o), c = h("div", "c-pkg ol-pkg", t || "Product order");
+    var full = SH().itemTitle(o); if (full) { c.setAttribute("title", full); c.setAttribute("aria-label", full); }
+    return c;
+  }
+  function shopRow(o) {
+    var on = SH().isOpen(o.id), w = h("div", "mc-rowwrap" + (on ? " is-open" : "")), r = h("div", "ol-row"), first = h("div", "c-ord"), act = h("div", "c-act ol-act"), st = h("div", "c-sta ol-st");
+    var q = SH().quick(o), s1, sub = SH().subline(o);
+    w.setAttribute("role", "row"); w.setAttribute("id", "sh-row-" + o.id);
+    if (q) s1 = ib(q.icon, q.label, ICON[q.icon], function (b) { S.open = {}; q.run(b); });
+    else { s1 = h("span", "ol-ph"); s1.setAttribute("aria-hidden", "true"); }
+    var d = ib("chev" + (on ? " is-open" : ""), on ? "Hide details" : "Show details", ICON.chev, function () { if (S.open) S.open = {}; SH().toggle(o.id); });
+    d.setAttribute("aria-expanded", on ? "true" : "false");
+    add(act, s1, d);
+    add(first, h("span", "ol-no mc-order", o.order_number), h("span", "ol-dt", placedLong(o.created_at)));
+    add(st, SH().chip(o), sub ? h("div", "mc-sub", sub) : null);
+    add(r, first, h("div", "c-cus", o.receiver_name), shopItemCell(o), h("div", "c-pay ol-pay", SH().payShort(o)), h("div", "c-tot r num", peso(o.total_centavos)), st, act);
+    add(w, r);
+    if (on) add(w, add(h("div", "mc-detail"), SH().actionsBar(o), SH().detailGrid(o)));
+    return w;
+  }
   function tableRow(o) {
+    if (o._shop) return shopRow(o);
     var w = h("div", "mc-rowwrap" + (S.open[o.id] ? " is-open" : "")), r = h("div", "ol-row"), first = h("div", "c-ord"), act = h("div", "c-act ol-act"), amt = amountLine(o), st = h("div", "c-sta ol-st"), sl = subline(o);
     w.setAttribute("role", "row"); w.setAttribute("id", "pk-row-" + o.id);
     add(first, h("span", "ol-no mc-order", o.order_number), h("span", "ol-dt", placedLong(o.created_at)));
@@ -541,7 +579,14 @@
   }
   function stats() {
     var now = today(), ym = now.slice(0, 7), r = { sales: 0, orders: 0, delivered: 0, action: 0, label: now ? MONTHS_LONG[+now.slice(5, 7) - 1] + " " + now.slice(0, 4) : "" };
-    S.rows.forEach(function (o) {
+    all().forEach(function (o) {
+      if (o._shop) { /* a shop order: Sales is its total once the payment is confirmed (not cancelled); Delivered by its delivery day */
+        var sm = ymd(o.created_at).slice(0, 7) === ym;
+        if (sm) { r.orders++; if (o.payment_status === "verified" && o.status !== "cancelled" && typeof o.total_centavos === "number") r.sales += o.total_centavos; }
+        if (o.status === "delivered" && SH().deliveredOn(o).slice(0, 7) === ym) r.delivered++;
+        if (SH().needsAction(o)) r.action++;
+        return;
+      }
       var k = keyOf(o), mine = ymd(o.created_at).slice(0, 7) === ym;
       if (mine) { r.orders++; if (o.payment_status === "verified") { var p = priceOf(o); if (p !== null) r.sales += p; } }
       if (k === "delivered" && isoDate(o.delivered_on).slice(0, 7) === ym) r.delivered++;
@@ -556,14 +601,15 @@
     add(box, h("span", "ol-eyebrow", "Store owner · Santé"), h("p", "ol-title", "Orders"), h("p", "ol-subtitle", "Track every order from approval to delivery · " + (ok ? rows.length : 0) + " under current filters"));
     add(l, av, box);
     add(ss, heroStat("sales", "Sales this month", ok ? peso(st.sales) : "—", st.label + " · verified payments"), heroStat("", "Orders", ok ? String(st.orders) : "—", "Placed this month"),
-      heroStat("", "Delivered", ok ? String(st.delivered) : "—", "This month"), heroStat("", "Needs action", ok ? String(st.action) : "—", "Proofs to review"));
+      heroStat("", "Delivered", ok ? String(st.delivered) : "—", "This month"), heroStat("", "Needs action", ok ? String(st.action) : "—", "Payments to review"));
     return add(sec, l, ss);
   }
   function matches(o, q) {
     var n = String(q || "").trim().toLowerCase(); if (!n) return true;
-    return [o.order_number, o.tracking_number, o.buyer_name].some(function (v) { return typeof v === "string" && v.toLowerCase().indexOf(n) >= 0; });
+    var hay = o._shop ? [o.order_number, o.receiver_name].concat(SH().searchText(o)) : [o.order_number, o.tracking_number, o.buyer_name];
+    return hay.some(function (v) { return typeof v === "string" && v.toLowerCase().indexOf(n) >= 0; });
   }
-  function shown() { return S.rows.filter(function (o) { return (!S.filter || inCard(o, S.filter)) && matches(o, S.q); }); }
+  function shown() { return all().filter(function (o) { return (!S.filter || inCard(o, S.filter)) && matches(o, S.q); }); }
   function pages(n) { return Math.max(1, Math.ceil(n / PAGE)); }
   /* 10 orders a page, paged here over the list the API sent (it sends the newest 200 in one read). The pager is the same markup as the member's Sales page. */
   function pager(n) {
@@ -574,10 +620,10 @@
     var t = h("span", "ol-pg", "Page " + S.page + " of " + total); t.setAttribute("aria-live", "polite");
     return add(nav, prev, t, next);
   }
-  function goPage(p) { S.page = p; S.open = {}; render(); }
-  function resetPage() { S.page = 1; S.open = {}; }
+  function goPage(p) { S.page = p; S.open = {}; if (SH()) SH().closeAll(); render(); }
+  function resetPage() { S.page = 1; S.open = {}; if (SH()) SH().closeAll(); }
   function tools() {
-    var box = h("div", "ol-tools"), wrap = h("div", "ol-search"), lab = h("label", "sr-only", "Search orders"), inp = D.el("input", { id: "po-q", type: "search", placeholder: "Search order #, tracking #, or member name", autocomplete: "off" }), go = btn("Search", "no-btn-primary");
+    var box = h("div", "ol-tools"), wrap = h("div", "ol-search"), lab = h("label", "sr-only", "Search orders"), inp = D.el("input", { id: "po-q", type: "search", placeholder: "Search order #, tracking #, member, or product", autocomplete: "off" }), go = btn("Search", "no-btn-primary");
     lab.setAttribute("for", "po-q"); inp.value = S.draft;
     function run() { S.draft = inp.value; S.q = inp.value.trim(); resetPage(); render(); var n = byId("po-q"); if (n && n.focus) n.focus(); }
     inp.addEventListener("input", function () { S.draft = inp.value; if (!inp.value && S.q) run(); });
@@ -615,14 +661,15 @@
     if (!rows.length) {
       var e = h("section", "dash-card ph-card po-empty"), t = h("span", "icon-tile"); e.setAttribute("aria-labelledby", "po-empty-h"); t.setAttribute("aria-hidden", "true"); t.appendChild(icon(ICON.receipt));
       var hh = h("h2", "", S.listState === "empty" ? "No orders yet" : S.q ? "No orders match this search" : "No orders match this filter"); hh.setAttribute("id", "po-empty-h");
-      root.appendChild(add(e, t, hh, h("p", "", S.listState === "empty" ? "Orders show here when someone buys the Membership Pack from your store." : "Clear the status filter or the search to see every order.")));
+      root.appendChild(add(e, t, hh, h("p", "", S.listState === "empty" ? "Orders show here when someone buys the Membership Pack or a product from your store." : "Clear the status filter or the search to see every order.")));
       return;
     }
     if (S.page > pages(rows.length)) S.page = pages(rows.length);
     var tb = h("div", "ol-table"), th = h("div", "ol-th"), body = h("div", "ol-rows");
     tb.setAttribute("role", "table"); tb.setAttribute("aria-label", "Orders"); th.setAttribute("role", "row");
     [["Order #", ""], ["Member", ""], ["Item", ""], ["Payment", ""], ["Total", "r"], ["Status", ""], ["Action", "c"]].forEach(function (x) { th.appendChild(h("span", x[1], x[0])); });
-    rows.slice((S.page - 1) * PAGE, S.page * PAGE).forEach(function (o) { body.appendChild(tableRow(o)); });
+    var onPage = rows.slice((S.page - 1) * PAGE, S.page * PAGE);
+    onPage.forEach(function (o) { body.appendChild(tableRow(o)); });
     add(tb, th, body); root.appendChild(tb);
     add(root, pager(rows.length));
   }

@@ -97,6 +97,7 @@ test("the Home block: after the sale is one compact ended strip, no prices", () 
   const out = saleSection(state({ state: "after" }), new Date(), "i").value;
   assert.match(out, new RegExp(ENDED_TEXT));
   assert.doesNotMatch(out, /₱1,680|s12-hero|data-s12-add/);
+  assert.match(out, /class="s12 s12-over"/); assert.match(out, /role="status"/);
 });
 
 test("the Home block: ineligible shows the message and disabled buttons, sold out shows Sold Out", () => {
@@ -217,6 +218,7 @@ test("Home: a site the sale is off for (404), a dead API or a bad answer shows t
   const ended = await (await homePage(homeDash(fake(homeReplies([{ status: 200, body: BODY({ state: "after" }) }]))))).text();
   assert.match(ended, /12\.12 MEGA SALE HAS ENDED/);
   assert.doesNotMatch(ended, /js\/sale-1212\.js/);
+  assert.match(ended, /css\/sale-1212\.css\?v=[0-9a-f]{8}/); assert.match(ended, /class="s12 s12-over"/);
 });
 
 /* ---- the page script's pure helpers (the same sums the server's quote gives) ---- */

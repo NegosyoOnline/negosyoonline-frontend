@@ -6,7 +6,7 @@
 .s12 button { font: inherit; cursor: pointer; }
 .s12 :focus-visible { outline: 3px solid #6C8CFF; outline-offset: 2px; }
 .s12 h2, .s12 h3 { font-family: inherit; }
-.s12-over { padding: 14px 18px; text-align: center; background: var(--s12-lg); } .s12-over p { margin: 0; font-weight: 800; color: var(--s12-red); font-size: 18px; }
+.s12-over { display: flex; align-items: center; justify-content: center; min-height: 60px; padding: 14px 18px; text-align: center; background: linear-gradient(120deg, #003d1f, #00572D 60%, #006a30); border-color: #00572D; } .s12-over p { margin: 0; font-weight: 800; color: #fff; font-size: 18px; letter-spacing: .02em; }
 @media (prefers-reduced-motion: reduce) { .s12 *, .s12 *::before, .s12 *::after { animation: none !important; transition: none !important; } }
 html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12-ico { width: 22px; height: 22px; flex: none; } .s12-ico-sm { width: 18px; height: 18px; vertical-align: -3px; }

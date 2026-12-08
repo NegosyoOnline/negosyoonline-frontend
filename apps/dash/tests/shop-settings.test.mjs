@@ -1,4 +1,4 @@
-/* The store owner's Shop settings card (ClickUp z8uq9mqquh, Coach Ed 2026-12-08), shop-settings.js in Settings > Shipping.
+/* The store owner's Shop settings card (ClickUp z8uq9mqquh, Coach Ed 2026-12-08), shop-settings.js on Settings > Business Settings.
    The real scripts run in a vm with the stand-in document from dom.mjs and a recorded fetch that plays GET and PATCH /sites/{id}/shop-settings/. Fake data only. */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -100,8 +100,13 @@ test("helpers: pesos text and centavos", () => {
   assert.equal(S.pesosText(150000), "1500"); assert.equal(S.pesosText(150050), "1500.50"); assert.equal(S.pesosText(150005), "1500.05");
 });
 
-test("Settings > Shipping holds the card slot, loads the script before storefront-settings.js, and shipping calls it", () => {
-  assert.match(HTML, /id="view-settings-shipping"[\s\S]*id="ss-shop"[\s\S]*<\/section>/);
-  assert.ok(HTML.indexOf("shop-settings.js") > 0 && HTML.indexOf("shop-settings.js") < HTML.indexOf("storefront-settings.js"));
-  assert.ok(read("storefront-settings.js").includes("NOShopSettings.show(siteId)"));
+test("Business Settings holds the card slot, loads the script before business.js is used, and business.js wires it; Shipping no longer does", () => {
+  const general = HTML.slice(HTML.indexOf('id="view-settings-general"'), HTML.indexOf('id="view-settings-plans"'));
+  const shipping = HTML.slice(HTML.indexOf('id="view-settings-shipping"'));
+  assert.ok(general.includes('id="ss-shop"') && general.indexOf('id="bs-root"') < general.indexOf('id="ss-shop"'));
+  assert.ok(!shipping.slice(0, shipping.indexOf("</section>")).includes('id="ss-shop"'));
+  assert.ok(HTML.includes("shop-settings.js"));
+  const biz = read("business.js");
+  assert.ok(biz.includes("NOShopSettings.show(id)") && biz.includes("NOShopSettings.hide()"));
+  assert.ok(!read("storefront-settings.js").includes("NOShopSettings"));
 });

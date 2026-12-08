@@ -179,6 +179,7 @@
     closeDialog();
     santeReset();
     S.site = null; S.profile = null; S.sites = []; sealUrlDrop(); S.sealMsg = ""; /* nothing from the site shown before outlives a new read */
+    if (window.NOShopSettings) window.NOShopSettings.hide();
     head(null);
     skeleton(body);
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -196,6 +197,7 @@
         S.site = sites[ids.indexOf(id)];
         S.profile = r.data;
         draw();
+        if (window.NOShopSettings) window.NOShopSettings.show(id); /* the Shop settings card (shop-settings.js, z8uq9mqquh), hidden where the API says no */
       });
     });
   }
@@ -588,7 +590,7 @@
 
   window.NOBusiness = {
     show: function () { load(); },
-    hide: function () { S.seq++; sealUrlDrop(); S.sealMsg = ""; closeDialog(); santeReset(); S.site = null; S.profile = null; S.sites = []; S.notice = ""; say(""); },
+    hide: function () { if (window.NOShopSettings) window.NOShopSettings.hide(); S.seq++; sealUrlDrop(); S.sealMsg = ""; closeDialog(); santeReset(); S.site = null; S.profile = null; S.sites = []; S.notice = ""; say(""); },
     util: { sealProblem: sealProblem, fieldMessage: fieldMessage, mobileShown: mobileShown, readiness: readiness, specs: specs, siteLabel: siteLabel, hostOf: hostOf },
     /* The dialog and its field, for sante.js (ClickUp z8uq9m92ez). One dialog is open at a time, whichever page opened it. */
     ui: { openDialog: openDialog, closeDialog: closeDialog, cancelDialog: cancelDialog, dialogBody: function () { return S.dlg ? S.dlg.body : null; },

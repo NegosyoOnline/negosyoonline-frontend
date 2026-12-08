@@ -185,6 +185,30 @@ test("My Team for the store owner is the Store Contacts screen: the dash's eleme
   assert.equal(STORE_CONTACTS_PATH, "/dashboard/partnership/store-contacts/");
 });
 
+test("My Team for a distributor (DIST-CONTACTS-IN-MY-TEAM): their own contacts screen on the SMS proxy, then their referral sign-ups under it; the owner's My Team is unchanged", () => {
+  const screen = storeContactsScreen(true).value;
+  for (const id of ["view-contacts", "ct-root", "ct-live", "ct-dialog-slot"]) assert.match(screen, new RegExp(`id="${id}"`), id);
+  assert.match(screen, /data-owner-api="\/dashboard\/sms\/api"/);
+  assert.match(screen, /data-ct-own="1"/);
+  assert.match(screen, /data-sample="\/assets\/sante\/data\/contacts-sample\.csv\?v=[0-9a-f]{8}"/);
+  assert.doesNotMatch(screen, /<script/);
+  const owner = storeContactsScreen().value;
+  assert.doesNotMatch(owner, /data-owner-api|data-ct-own/); // the owner's screen is as before
+  const hub = { ...EMPTY_HUB, team: [{ id: "t1", name: "Cara Lim", type: "distributor" as const, joined: "2026-11-20T00:00:00Z" }, { id: "t2", name: "Dan Ong", type: "member" as const, joined: "2026-11-21T00:00:00Z" }] };
+  const page = partnershipContent({ ...input(false), hub, sms: true, ownTeam: storeContactsScreen(true) }).value;
+  const team = page.slice(page.indexOf('id="phq-sec-team"'), page.indexOf('id="phq-sec-academy"'));
+  assert.match(team, /id="ct-root"[^]*Your referrals[^]*data-phq-chips="team"[^]*data-phq-search="team"[^]*data-phq-body="team"[^]*Cara Lim[^]*Dan Ong/); // contacts first, the referral table under it, nothing dropped
+  assert.match(team, /data-stage="member">Members<[^]*data-stage="distributor">Distributors</);
+  assert.match(team, /<th>Member<\/th><th>Type<\/th><th>Joined<\/th>/);
+  assert.match(page, /My Team<\/span> <span class="sec-count tnum">2<\/span>/); // the menu count stays the referral count
+  const ownerPage = partnershipContent({ ...input(true), ownerTeam: storeContactsScreen() }).value;
+  assert.doesNotMatch(ownerPage, /Your referrals|data-ct-own/);
+  assert.doesNotMatch(ownerPage, /My Team<\/span> <span class="sec-count/); // the owner keeps no count
+  const own = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
+  assert.match(own, /data-ct-own/);
+  assert.ok(own.includes('var go = ownMode() ? [["all", "All groups"]] : [["all", "All groups"], [REFS, "My referrals"]];')); // no My referrals for a distributor
+});
+
 test("one My Team item: no Store Contacts menu item for anyone, no count on My Team for the owner's store-wide screen; a member sees their own referrals as before", () => {
   for (const h of [partnershipContent(input(true)).value, partnershipContent({ ...input(true), ownerTeam: storeContactsScreen() }).value, partnershipContent(input(false)).value]) {
     assert.doesNotMatch(h, /Store Contacts|store-contacts-tab/);

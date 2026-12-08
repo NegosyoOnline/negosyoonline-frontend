@@ -78,7 +78,7 @@ const VERSIONS: Record<string, string> = {
   "js/sms-bulk.js": "baca350d", // ported from apps/dash inbox-bulk.js
   "js/sms-schedule.js": "0eea93db", // ported from apps/dash inbox-schedule.js
   "js/sms-contacts.js": "dbcec6d4", // ported from apps/dash contacts.js
-  "js/sms-inbox.js": "c540b45f", // ported from apps/dash inbox.js, SMS Marketing mode only
+  "js/sms-inbox.js": "bfbbc908", // ported from apps/dash inbox.js, SMS Marketing mode only
   "js/sms-boot.js": "027d485f", // this storefront's own file: opens the screen the page carries
   "css/pack-education.css": "f135d7db", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
   "css/pack-store-orders.css": "13258544", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
@@ -87,7 +87,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-pack-orders.js": "b61844bf", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "d3dfb71b", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
   "css/pack-store-contacts.css": "28e2b65d", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
-  "js/store-contacts.js": "f82467aa", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
+  "js/store-contacts.js": "b8a5d637", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-contacts-boot.js": "3ad72177", // this storefront's own file: starts Store Contacts (ClickUp z8uq9mpu7e)
   "css/pack-store-distributors.css": "67590dbe", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-distributors.js": "8c848e21", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)

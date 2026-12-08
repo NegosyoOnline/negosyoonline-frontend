@@ -615,13 +615,13 @@
   }
 
   /* The page's own tabs (Coach Ed 2026-11-24, INBOX-FIX-6). Inbox page: the channel tabs, then Settings ("" is the list, "settings" the Inbox settings card).
-     SMS Marketing page: Inbox | Bulk SMS | Schedule SMS | Contacts | Settings ("" the texts, "bulk" the Bulk SMS sends, "schedule" the Schedule SMS list, "contacts" the own contacts and groups, "settings" the own phone card). Each tab has its own address. */
-  var PAGE_PATHS = { inbox: { "": "/dashboard/partnership/sms/" }, sms: { "": "/dashboard/partnership/sms/", bulk: "/dashboard/partnership/sms/?tab=bulk", schedule: "/dashboard/partnership/sms/?tab=schedule", contacts: "/dashboard/partnership/sms/?tab=contacts", settings: "/dashboard/partnership/sms/?tab=settings" } }; /* a page of the Partnership frame (PARTNER-UI-UPDATE-1-FIX-1) */
-  function normTab(mode, tab) { return (tab === "bulk" || tab === "schedule" || tab === "contacts" || tab === "settings") && mode === "sms" ? tab : ""; }
+     SMS Marketing page: Inbox | Bulk SMS | Schedule SMS | Settings ("" the texts, "bulk" the Bulk SMS sends, "schedule" the Schedule SMS list, "settings" the own phone card). Each tab has its own address. */
+  var PAGE_PATHS = { inbox: { "": "/dashboard/partnership/sms/" }, sms: { "": "/dashboard/partnership/sms/", bulk: "/dashboard/partnership/sms/?tab=bulk", schedule: "/dashboard/partnership/sms/?tab=schedule", settings: "/dashboard/partnership/sms/?tab=settings" } }; /* a page of the Partnership frame (PARTNER-UI-UPDATE-1-FIX-1) */
+  function normTab(mode, tab) { return (tab === "bulk" || tab === "schedule" || tab === "settings") && mode === "sms" ? tab : ""; }
   function pathOf(mode, tab) { return PAGE_PATHS[mode === "sms" ? "sms" : "inbox"][normTab(mode, tab)]; }
   /* The tab list of a page: [key, label]; "" is the main tab. */
   function pageTabs(mode) {
-    return mode === "sms" ? [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"], ["contacts", "Contacts"], ["settings", "Settings"]] : TABS; /* Contacts: the distributor's own contacts and groups (sms-contacts.js, DIST-OWN-PHONE); Settings: the distributor's own phone (sms-settings.js) */
+    return mode === "sms" ? [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"], ["settings", "Settings"]] : TABS; /* Settings: the distributor's own phone (sms-settings.js). The own contacts and groups are in Partnership > My Team (DIST-CONTACTS-IN-MY-TEAM). */
   }
   function show(mode, tab) {
     MODE = mode === "sms" ? "sms" : "inbox";
@@ -650,12 +650,6 @@
     /* SMS Marketing Settings of a distributor: their own phone (sms-settings.js) */
     SS.show(host, { D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, site: S.site, say: say });
   }
-  /* The Contacts tab: the own contacts and groups of sms-contacts.js (NOContacts) in the tab's own pane, which carries #ct-root and #ct-live. */
-  function mountContacts() {
-    if (!S || S.tab !== "contacts" || !window.NOContacts || !byId("ct-root")) return;
-    window.NOContacts.show();
-  }
-  function stopContacts() { if (window.NOContacts) window.NOContacts.hide(); }
   function stopSettings() {
     var was = S && S.setOn, n = settingsNode();
     if (S) S.setOn = "";
@@ -668,7 +662,7 @@
     var next = normTab(S.mode, tab);
     if (next === S.tab) return;
     S.tab = next;
-    closeCompose(); if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; } if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; } stopContacts();
+    closeCompose(); if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; } if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
     if (S.sel) { S.sel = null; S.thread = null; S.tstate = ""; tload++; if (window.NOInboxComments) window.NOInboxComments.deselect(); }
     if (next !== "settings") stopSettings();
     fixedSync();
@@ -682,7 +676,7 @@
     if (D.go) D.go(path); else setTab(to);
   }
   function hide() {
-    stopSettings(); stashSettings(); stopContacts(); if (S && S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; } if (S && S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
+    stopSettings(); stashSettings(); if (S && S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; } if (S && S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
     closeCompose(); streamClose(); pollStop(); token++; tload++; S = null; say("");
     if (window.NOInboxComments) window.NOInboxComments.stop();
     if (APP().classList) { APP().classList.remove("ib-fixed"); APP().classList.remove("ib-thread"); }
@@ -969,7 +963,6 @@
         var keep = listKeep();
         if (keep === null) { S.pool = wasPool; S.stNext = wasSt; S.cmNext = wasCm; rebuild(); done("skip"); return; } /* the Channel filter is in use: apply it on the next read */
         S.lsig = sig; S.state = stateFor(S.items); S.fail = null;
-        if (S.tab === "contacts") { done("ok"); return; } /* the Contacts pane is not drawn again under the person typing in it; the Inbox tab draws the list when it opens */
         redraw(); listRestore(keep);
         if (S.sel && S.tstate === "ready") markRead(S.sel);
       }
@@ -1168,7 +1161,7 @@
 
   function drawBody() {
     var wrap = byId("ib-wrap"); if (!wrap || !S) return;
-    stashSettings(); if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; } if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; } stopContacts();
+    stashSettings(); if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; } if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
     clear(wrap);
     var f = S.fail;
     if (singlePane()) {
@@ -1185,21 +1178,17 @@
     add(split, listPane(), threadPane(), contactPane());
     var bp = pane("Bulk SMS", "ib-bulkpane"); bp.setAttribute("id", "ib-bulkpane");
     var sp = pane("Schedule SMS", "ib-bulkpane ib-schedpane"); sp.setAttribute("id", "ib-schedpane");
-    var cp = pane("Contacts", "ib-bulkpane ib-ctpane"); cp.setAttribute("id", "ib-ctpane");
-    var ctRoot = h("div", "ct-root"); ctRoot.setAttribute("id", "ct-root"); var ctLive = h("div", "bl-sr"); ctLive.setAttribute("id", "ct-live"); ctLive.setAttribute("aria-live", "polite"); var ctView = h("div", ""); ctView.setAttribute("id", "view-contacts"); /* the Contacts look (pack-contacts.css) is scoped to #view-contacts, as on the owner page; the sample file address comes from the frame */
-    var vi = byId("view-inbox"), smp = vi && vi.getAttribute("data-sample"); if (smp) ctView.setAttribute("data-sample", smp);
-    add(ctView, ctRoot, ctLive); add(cp, ctView);
-    add(wrap, thost, host, split, bp, sp, cp);
+    add(wrap, thost, host, split, bp, sp);
     var sn = settingsNode(); if (sn) wrap.appendChild(sn);
     syncPanels();
     syncTools();
     if (S.sel) { drawContact(); drawThread(); } else if (S.composing) { smsCompose(true); }
-    if (S.tab === "settings") startSettings(); else if (S.tab === "bulk" && S.site) mountBulk(); else if (S.tab === "schedule" && S.site) mountSchedule(); else if (S.tab === "contacts") mountContacts();
+    if (S.tab === "settings") startSettings(); else if (S.tab === "bulk" && S.site) mountBulk(); else if (S.tab === "schedule" && S.site) mountSchedule();
   }
   /* Only the panel of the chosen tab is visible: the list and thread (main), the Bulk SMS sends, or the settings card. */
   function syncPanels() {
     var main = !S || S.tab === "";
-    [["ib-split", main], ["ib-tools-host", main], ["ib-bulkpane", !!S && S.tab === "bulk"], ["ib-schedpane", !!S && S.tab === "schedule"], ["ib-ctpane", !!S && S.tab === "contacts"], ["ib-settings", !!S && S.tab === "settings"]].forEach(function (p) { var n = byId(p[0]); if (n) n.hidden = !p[1]; });
+    [["ib-split", main], ["ib-tools-host", main], ["ib-bulkpane", !!S && S.tab === "bulk"], ["ib-schedpane", !!S && S.tab === "schedule"], ["ib-settings", !!S && S.tab === "settings"]].forEach(function (p) { var n = byId(p[0]); if (n) n.hidden = !p[1]; });
   }
   /* The Bulk SMS tab: the screen of inbox-bulk.js in the tab's own pane: the progress card while a batch is sending, the History table, and the Send Bulk SMS button
      that opens the composer inside the same pane (INBOX-FIX-7). */

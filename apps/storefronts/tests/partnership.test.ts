@@ -284,7 +284,8 @@ test("the route and its assets exist, the script writes no HTML, and the CSS has
 });
 
 test("Member and Distributor see the same page; the Distributor adds only the SMS Marketing tab", async () => {
-  const strip = (h: string) => h.replace(/<a class="sec-tab" href="\/dashboard\/partnership\/sms\/"[\s\S]*?<\/a>/, "").replace(/<section class="phq-card rank-hero"[\s\S]*?<\/section>/, "").replace(/<div><dt>Membership<\/dt>[\s\S]*?<\/div>\s*<div><dt>Current rank<\/dt>[\s\S]*?<\/div>/, ""); // the hero differs by design: a distributor is at the Distributor milestone
+  /* and, since DIST-CONTACTS-IN-MY-TEAM, their own contacts screen at the top of My Team (its card, its sheet and its scripts); the referral table is the same */
+  const strip = (h: string) => h.replace(/<section class="phq-card phq-store" data-phq="own-contacts">[\s\S]*?(?=<section class="phq-card">)/, "").replace("Your referrals", "My Team").replace(/<(?:script|link)[^>]*(?:owner-dash|phone-box|store-contacts|pack-sms-base)[^>]*>(?:<\/script>)?/g, "").replace(/<a class="sec-tab" href="\/dashboard\/partnership\/sms\/"[\s\S]*?<\/a>/, "").replace(/<section class="phq-card rank-hero"[\s\S]*?<\/section>/, "").replace(/<div><dt>Membership<\/dt>[\s\S]*?<\/div>\s*<div><dt>Current rank<\/dt>[\s\S]*?<\/div>/, ""); // the hero differs by design: a distributor is at the Distributor milestone
   const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
   const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor", capabilities: { sms_marketing: true } })))));
   assert.equal(strip(m).replace(/\s+/g, " "), strip(d).replace(/\s+/g, " "));
@@ -541,4 +542,15 @@ test("LEGACY-TABLE-COLOR: the Legacy table head is the neutral grey of My Team, 
   const edit = css.split("\n").find((l) => l.startsWith(".ds-root .ds-rank-edit")) ?? "";
   assert.match(edit, /color: var\(--text-2\)/);
   assert.doesNotMatch(edit, /--link/);
+});
+
+test("My Team for a Distributor: their own contacts screen and its scripts, the referral table still there; a Member sees the referral table only (DIST-CONTACTS-IN-MY-TEAM)", async () => {
+  const dist = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor", capabilities: { sms_marketing: true } })))));
+  assert.match(dist, /id="phq-sec-team"[^]*id="ct-root"[^]*data-phq-chips="team"/);
+  assert.match(dist, /data-owner-api="\/dashboard\/sms\/api"/);
+  assert.ok(dist.indexOf("owner-dash.js") < dist.indexOf("store-contacts.js") && dist.indexOf("store-contacts.js") < dist.indexOf("store-contacts-boot.js") && dist.indexOf("store-contacts-boot.js") < dist.indexOf("pack-partnership.js"));
+  assert.match(dist, /pack-store-contacts\.css/);
+  const member = await text(await partnershipPage(dashOf(fake(base()))));
+  assert.doesNotMatch(member, /ct-root|owner-dash\.js|store-contacts/);
+  assert.match(member, /data-phq-chips="team"/);
 });

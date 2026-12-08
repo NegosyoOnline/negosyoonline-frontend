@@ -40,6 +40,9 @@
     if (!q) return { mode: "all", q: "" };
     return q.length < MIN_Q ? { mode: "short", q: q } : { mode: "search", q: q };
   }
+  /* A distributor's own contacts (DIST-CONTACTS-IN-MY-TEAM, ClickUp z8uq9mqqqe): the same screen with data-ct-own="1" on #view-contacts, through the SMS proxy (the page's data-owner-api names it,
+     owner-dash.js reads it). The distributor's contacts have no Member / Distributor type, rank or referrals filter and no built-in groups, so those controls and the Ranks column are not drawn. */
+  function ownMode() { var r = byId("view-contacts"); return !!(r && r.getAttribute("data-ct-own") === "1"); }
   var REFS = "my-referrals"; /* the sidebar filter's id: never a group id, and never sent as one */
   function listPath(site, o) {
     o = o || {};
@@ -494,7 +497,7 @@
     var app = h("div", "ct-team"); app.setAttribute("id", "ct-app");
     /* MY-TEAM-LAYOUT-REDO (Coach Ed, 2026-12-04): the four actions sit in the green card head (right), like the Media Library head; the search is the first pill of one filter row. */
     var search = h("label", "ct-qpill ct-search"), lab = D.el("span", { "class": "ct-sr" }, "Find a contact by name or number");
-    var q = D.el("input", { id: "ct-q", type: "search", "class": "ct-qinput", autocomplete: "off", placeholder: "Search members\u2026", maxlength: "120" });
+    var q = D.el("input", { id: "ct-q", type: "search", "class": "ct-qinput", autocomplete: "off", placeholder: ownMode() ? "Search contacts\u2026" : "Search members\u2026", maxlength: "120" });
     q.value = S.q;
     add(search, icon(IC.search, 16), lab, q);
     var rt = byId("ct-root"), card = rt && rt.closest ? rt.closest(".phq-card") : null, head = card && card.querySelector ? card.querySelector(".fn-head") : null;
@@ -510,7 +513,7 @@
     rankBox.setAttribute("id", "ct-rankbox"); groupBox.setAttribute("id", "ct-groupbox"); tools.setAttribute("id", "ct-grouptools"); tools.hidden = true;
     var results = h("div", "jr-scroll ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "My Team");
     var foot = h("div", "jr-pr-foot ct-foot"); foot.setAttribute("id", "ct-foot");
-    var bar = h("div", "ct-bar"); add(bar, search, seg, rankBox, groupBox, tools); /* ONE filter row: search, All | Member | Distributor, Rank, My Group */
+    var bar = h("div", "ct-bar"); if (ownMode()) add(bar, search, groupBox, tools); else add(bar, search, seg, rankBox, groupBox, tools); /* ONE filter row: search, All | Member | Distributor, Rank, My Group */
     if (head) { acts.classList.add("ct-acts-head"); head.appendChild(acts); headTools = acts; add(app, bar, results, foot); }
     else add(app, acts, bar, results, foot);
     add(panel, app);
@@ -545,13 +548,15 @@
     });
   }
   function paintSide() {
-    var rb = byId("ct-rankbox"), gbx = byId("ct-groupbox"); if (!rb || !gbx || !S) return;
+    var rb = byId("ct-rankbox"), gbx = byId("ct-groupbox"); if ((!rb && !ownMode()) || !gbx || !S) return;
     paintSeg();
-    clear(rb); clear(gbx);
-    rb.appendChild(icon(IC.crown, 16)); gbx.appendChild(icon(IC.users, 16));
-    var ro = [["all", "All ranks"]].concat(RANKS);
-    add(rb, dropdown("ct-rank", "Rank", ro, S.rank || "all", function (v) { S.rank = v === "all" ? "" : v; resetPaging(); loadList(); }).wrap);
-    var go = [["all", "All groups"], [REFS, "My referrals"]];
+    clear(gbx); gbx.appendChild(icon(IC.users, 16));
+    if (rb) {
+      clear(rb); rb.appendChild(icon(IC.crown, 16));
+      var ro = [["all", "All ranks"]].concat(RANKS);
+      add(rb, dropdown("ct-rank", "Rank", ro, S.rank || "all", function (v) { S.rank = v === "all" ? "" : v; resetPaging(); loadList(); }).wrap);
+    }
+    var go = ownMode() ? [["all", "All groups"]] : [["all", "All groups"], [REFS, "My referrals"]];
     S.groups.forEach(function (g) { if (!builtin(g)) go.push([String(g.id), String(g.name)]); });
     if (S.group && !go.some(function (o) { return o[0] === S.group; })) S.group = "";
     add(gbx, dropdown("ct-mygroup", "My Group", go, S.group || "all", function (v) { S.group = v === "all" ? "" : v; resetPaging(); paintGroupTools(); loadList(); }).wrap);
@@ -614,13 +619,13 @@
     if (o.error) { var e = h("p", "ct-note ct-error", o.error); e.setAttribute("role", "alert"); add(box, e, btn("Try again", "ghost", function () { loadList(); })); return; }
     var rows = S.rows || [];
     if (!rows.length) {
-      add(box, h("p", "phq-empty ct-empty", filtered() ? "No contacts match." : "No team members yet. Add a contact, or upload a CSV file."));
+      add(box, h("p", "phq-empty ct-empty", filtered() ? "No contacts match." : ownMode() ? "No contacts yet. Add a contact, or upload a CSV file." : "No team members yet. Add a contact, or upload a CSV file."));
       add(foot, h("span", "ct-count", "Showing 0 contacts"), savedNode());
       say("No contacts");
       return;
     }
     var table = h("table", "jr-table jr-pr-table ct-tbl"), head = h("thead", ""), hr = h("tr", ""), body = h("tbody", "");
-    ["Member", "Mobile", "Ranks", "Groups", "Action"].forEach(function (t, i) { var th = h("th", i === 4 ? "jr-pr-th-act ct-th-act" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th); });
+    (ownMode() ? ["Member", "Mobile", "Groups", "Action"] : ["Member", "Mobile", "Ranks", "Groups", "Action"]).forEach(function (t, i, all) { var th = h("th", i === all.length - 1 ? "jr-pr-th-act ct-th-act" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th); });
     add(head, hr);
     rows.forEach(function (c) { body.appendChild(rowOf(c)); });
     add(table, head, body);
@@ -662,7 +667,7 @@
     del.addEventListener("click", function () { confirmDelete(c, del); });
     function slot(btn_) { return add(h("span", "jr-act-slot"), btn_); }
     add(box2, slot(edit), slot(del)); add(ac, box2);
-    add(tr, who, st, mt, gt, ac); /* MY-TEAM-MOBILE-RIGHT-OF-NAME (Coach Ed, 2026-12-04): Member, Mobile, Ranks, Groups, Action; a phone card follows the same order */
+    if (ownMode()) add(tr, who, st, gt, ac); else add(tr, who, st, mt, gt, ac); /* MY-TEAM-MOBILE-RIGHT-OF-NAME (Coach Ed, 2026-12-04): Member, Mobile, Ranks, Groups, Action; a phone card follows the same order */
     S.rowNodes[c.id] = tr;
     return tr;
   }

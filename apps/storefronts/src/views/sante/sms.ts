@@ -3,16 +3,14 @@
    approved dash UI (apps/dash inbox.js, inbox-sms.js, inbox-bulk.js, inbox-schedule.js), loaded from public/assets/sante/js.
    No inline script: the tab the page opens is read from the frame's own data-tab attribute (js/sms-boot.js). */
 import { html, type Markup } from "../../lib/html.ts";
-import { asset } from "../../lib/assets.ts";
 
 /* The distributor's SMS Marketing is a page of the Partnership frame (PARTNER-UI-UPDATE-1-FIX-1); the old /dashboard/sms/, /bulk/ and /schedule/ addresses redirect to it. */
 export const SMS_PATH = "/dashboard/partnership/sms/";
 export const SMS_BULK_PATH = "/dashboard/partnership/sms/?tab=bulk";
 export const SMS_SCHEDULE_PATH = "/dashboard/partnership/sms/?tab=schedule";
-export const SMS_CONTACTS_PATH = "/dashboard/partnership/sms/?tab=contacts"; /* a tab of this page, never a page of its own (CONTACTS-REMOVE) */
 export const SMS_OLD_PATH = "/dashboard/sms/";
 
-export type SmsTab = "" | "bulk" | "schedule" | "contacts" | "settings";
+export type SmsTab = "" | "bulk" | "schedule" | "settings";
 
 export const SMS_STYLES = ["css/pack-sms-base.css", "css/pack-sms.css", "css/pack-contacts.css"];
 /** The Partnership frame's sheet first, as the owner's SMS Marketing page has it, then the same screens' sheets. */
@@ -20,12 +18,12 @@ export const SMS_PARTNERSHIP_STYLES = ["css/pack-partnership.css", "css/pack-sms
 /** The load order matters: the helpers first, the Inbox screen after the screens it mounts, the boot script last. */
 export const SMS_SCRIPTS = ["js/sms-dash.js", "js/phone-box.js", "js/sms-compose.js", "js/sms-bulk.js", "js/sms-schedule.js", "js/sms-contacts.js", "js/sms-settings.js", "js/sms-inbox.js", "js/sms-boot.js"];
 
-export const SMS_TITLES: Record<SmsTab, string> = { "": "SMS Marketing", bulk: "Bulk SMS", schedule: "Schedule SMS", contacts: "SMS Contacts", settings: "SMS Settings" };
+export const SMS_TITLES: Record<SmsTab, string> = { "": "SMS Marketing", bulk: "Bulk SMS", schedule: "Schedule SMS", settings: "SMS Settings" };
 
-/** The Inbox, Bulk SMS, Schedule SMS, Contacts and Settings pages: one frame, the tab named in data-tab. */
+/** The Inbox, Bulk SMS, Schedule SMS and Settings pages: one frame, the tab named in data-tab. */
 export function smsContent(tab: SmsTab): Markup {
   return html`<div class="sms-app so-sms">
-<section class="view" id="view-inbox" aria-labelledby="h-inbox" data-tab="${tab}" data-sample="${asset("data/contacts-sample.csv")}">
+<section class="view" id="view-inbox" aria-labelledby="h-inbox" data-tab="${tab}">
   <h1 class="bl-sr" id="h-inbox" tabindex="-1">${SMS_TITLES[tab]}</h1>
   <div id="ib-root"><p class="sms-boot">Loading…</p></div>
   <div class="ib-settings" id="ib-settings" hidden><div class="ss-root" id="ds-root"></div></div>

@@ -60,6 +60,18 @@ test("a distributor with SMS Marketing gets every page, with the member chrome a
   }
 });
 
+test("the old ?tab=contacts address of SMS Marketing goes to Partnership > My Team; the Add contact dialog New SMS uses stays", async () => {
+  const f = fake({ "member/me": [DIST], "member/pack": [NOPACK] });
+  const res = await smsPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/sms/?tab=contacts"));
+  assert.equal(res.status, 308);
+  assert.equal(res.headers.get("location"), "/dashboard/partnership/#team");
+  const inbox = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "sms-inbox.js"), "utf8");
+  assert.doesNotMatch(inbox, /ib-ctpane|mountContacts|view-contacts|tab=contacts/);
+  const page = await (await smsPage(dashOf(fake({ "member/me": [DIST], "member/pack": [NOPACK] }), "http://www.santetest.com/dashboard/partnership/sms/"))).text();
+  assert.match(page, /id="ct-dialog-slot"/);
+  assert.doesNotMatch(page, /data-sample=/);
+});
+
 test("a member without sms_marketing goes to Home from every page, and nothing else is read", async () => {
   for (const kind of ["sms", "bulk", "schedule"]) {
     const f = fake({ "member/me": [PLAIN] });
@@ -249,13 +261,12 @@ test("the shim: the dash's site paths go to this storefront's proxy; a member ha
   assert.equal((await d.call("GET", "/elsewhere/")).status, 404);
 });
 
-test("the page tabs are Inbox, Bulk SMS, Schedule SMS, Contacts and Settings (their own phone, DIST-OWN-PHONE), at the Partnership frame's paths", () => {
+test("the page tabs are Inbox, Bulk SMS, Schedule SMS and Settings (their own phone, DIST-OWN-PHONE), at the Partnership frame's paths; Contacts moved into My Team (DIST-CONTACTS-IN-MY-TEAM)", () => {
   const w = load(["sms-dash.js", "sms-compose.js", "sms-bulk.js", "sms-schedule.js", "sms-contacts.js", "sms-inbox.js"]);
   const u = w.NOInbox.util;
-  assert.deepEqual(JSON.parse(JSON.stringify(u.pageTabs("sms"))), [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"], ["contacts", "Contacts"], ["settings", "Settings"]]);
-  assert.equal(u.normTab("sms", "contacts"), "contacts");
-  assert.equal(u.normTab("inbox", "contacts"), "");
-  assert.equal(u.pathOf("sms", "contacts"), "/dashboard/partnership/sms/?tab=contacts"); // a tab of this page: there is still no /dashboard/contacts/ route (CONTACTS-REMOVE)
+  assert.deepEqual(JSON.parse(JSON.stringify(u.pageTabs("sms"))), [["", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"], ["settings", "Settings"]]);
+  assert.equal(u.normTab("sms", "contacts"), ""); // an old ?tab=contacts opens the Inbox
+  assert.equal(u.pathOf("sms", "contacts"), "/dashboard/partnership/sms/");
   assert.equal(u.normTab("sms", "settings"), "settings");
   assert.equal(u.normTab("inbox", "settings"), "");
   assert.equal(u.pathOf("sms", "settings"), "/dashboard/partnership/sms/?tab=settings");
@@ -346,22 +357,13 @@ test("the distributor's SMS page carries the Settings holder and its script befo
   assert.match(page, /data-tab="settings"/);
 });
 
-test("?tab=contacts opens the Contacts tab of the same page, with the contacts script loaded before the Inbox", async () => {
+test("SMS Marketing has no Contacts tab (DIST-CONTACTS-IN-MY-TEAM): the contacts script still loads before the Inbox for the Add contact dialog", async () => {
   const { smsContent, SMS_SCRIPTS, SMS_TITLES } = await import("../src/views/sante/sms.ts");
   assert.ok(SMS_SCRIPTS.indexOf("js/sms-contacts.js") > -1 && SMS_SCRIPTS.indexOf("js/sms-contacts.js") < SMS_SCRIPTS.indexOf("js/sms-inbox.js"));
-  assert.match(smsContent("contacts").value, /data-tab="contacts"/);
-  assert.equal(SMS_TITLES.contacts, "SMS Contacts");
-  const js = readFileSync(path.join(JS, "sms-inbox.js"), "utf8");
-  // the Contacts look is scoped to #view-contacts and the sample file link reads its address: the pane sits inside one, with the frame's data-sample (once on the page)
-  assert.match(smsContent("contacts").value, /id="view-inbox"[^>]*data-sample="[^"]*contacts-sample\.csv/);
-  assert.doesNotMatch(smsContent("contacts").value, /id="view-contacts"/);
-  assert.match(js, /ctView\.setAttribute\("id", "view-contacts"\)/);
-  assert.match(js, /add\(ctView, ctRoot, ctLive\); add\(cp, ctView\)/);
-  assert.match(js, /ctView\.setAttribute\("data-sample", smp\)/);
-  assert.match(readFileSync(path.join(JS, "sms-contacts.js"), "utf8"), /href: sampleHref\(\)/);
+  assert.equal("contacts" in SMS_TITLES, false);
+  assert.doesNotMatch(smsContent("").value, /view-contacts|data-sample/);
   const st = readFileSync(path.join(JS, "sms-settings.js"), "utf8");
   assert.equal(st.split("Without a connected phone you cannot send texts.").length - 1, 1, "that sentence shows once, in the cost line");
-  assert.match(js, /id="?ct-root|setAttribute\("id", "ct-root"\)/);
 });
 
 test("the Inbox card is sized from its real top so the composer is on screen without scrolling (ClickUp z8uq9mq8a4)", () => {

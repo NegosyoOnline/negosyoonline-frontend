@@ -22,6 +22,8 @@ html[data-theme="dark"] .pic-page .pic-actions .pic-btn { color: var(--pic-title
 .pic-actions .pic-btn:hover { background: var(--pic-soft); border-color: var(--pic-accent); }
 .pic-more { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--pic-accent); font-weight: 700; font-size: 14px; text-decoration: none; }
 .pic-more:hover { text-decoration: underline; }
+/* No box after a click or after the popup closes; a keyboard ring only on :focus-visible (Coach Ed 2026-12-08, LEARN-MORE-LINK-NO-FOCUS-BOX). */
+.pic-page .pic-more:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 .pic-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--pic-accent); font-weight: 700; text-decoration: none; }
 .pic-back svg { transform: rotate(180deg); }
 .pic-page .pic-viewall { position: relative; z-index: 1; margin: 18px 0 0; text-align: center; }

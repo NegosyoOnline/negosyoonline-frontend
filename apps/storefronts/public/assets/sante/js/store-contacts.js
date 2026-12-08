@@ -550,7 +550,9 @@
     paintSeg();
     clear(rb); clear(gbx);
     rb.appendChild(icon(IC.crown, 16)); gbx.appendChild(icon(IC.users, 16));
-    var ro = [["all", "All ranks"]].concat(RANKS);
+    /* DIST-OWN-PHONE-LOCAL-OK-RANKS-DIRECTOR-UP (Coach Ed, 2026-12-08): the Member / Distributor split is already the All | Member | Distributor filter, so this list starts at Director and runs up to Diamond ED */
+    var ro = [["all", "All ranks"]].concat(RANKS.slice(2));
+    if (S.rank && !ro.some(function (o) { return o[0] === S.rank; })) S.rank = ""; /* a stale member / distributor rank falls back to All ranks */
     add(rb, dropdown("ct-rank", "Rank", ro, S.rank || "all", function (v) { S.rank = v === "all" ? "" : v; resetPaging(); loadList(); }).wrap);
     var go = [["all", "All groups"], [REFS, "My referrals"]];
     S.groups.forEach(function (g) { if (!builtin(g)) go.push([String(g.id), String(g.name)]); });

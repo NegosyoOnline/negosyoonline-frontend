@@ -393,6 +393,13 @@ test("My Team filter bar: a segmented All | Member | Distributor, Rank and My Gr
   assert.match(src, /dropdown\("ct-mygroup", "My Group"/);
   assert.match(src, /\[\["all", "All groups"\], \[REFS, "My referrals"\]\]/); // My referrals is the first option after the default
   for (const r of ["Member", "Distributor", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]) assert.ok(src.includes(`"${r}"]`), r);
+  // DIST-OWN-PHONE-LOCAL-OK-RANKS-DIRECTOR-UP: the Rank dropdown is All ranks + Director..Diamond ED only (no Member / Distributor); the row chip still uses the full RANKS list
+  assert.match(src, /var ro = \[\["all", "All ranks"\]\]\.concat\(RANKS\.slice\(2\)\);/);
+  assert.match(src, /var RANKS = \[\["member", "Member"\], \["distributor", "Distributor"\], \["director", "Director"\]/); // full list kept for rankOf
+  assert.match(src, /if \(S\.rank && !ro\.some\(function \(o\) \{ return o\[0\] === S\.rank; \}\)\) S\.rank = ""/); // a stale member / distributor rank falls back to All ranks
+  const ranksList = /var RANKS = (\[\[.*?\]\]);/.exec(src)![1];
+  const ladder = (JSON.parse(ranksList) as string[][]).slice(2).map((r) => r[1]);
+  assert.deepEqual(["All ranks", ...ladder], ["All ranks", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]);
   assert.match(src, /btn\("New group"/);
   assert.doesNotMatch(src, /btn\("Legacy Distributor"/);
   assert.match(src, /btn\("Upload CSV"/);

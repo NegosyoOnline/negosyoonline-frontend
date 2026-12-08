@@ -1792,6 +1792,8 @@ body.dash-app #view-settings-general .acct-grid { align-items: start; }
 body.dash-app #view-settings-general .acct-grid > :is([aria-labelledby="bs-h-id"], [aria-labelledby="bs-h-contact"]) { align-self: stretch; }
 /* Shop settings sits under Web address in the left column, beside the Legal page details card, which takes both rows (Coach Ed, 2026-12-08, z8uq9mqquh). Hidden, the grid is as before. */
 @media (min-width: 761px) {
+  /* The taller Legal card spans rows 2-3; row 3 (1fr) takes its extra height so Shop sits the normal 16px gap under Web address. */
+  body.dash-app #view-settings-general .acct-grid:has(> #ss-shop:not([hidden])) { grid-template-rows: auto auto 1fr; }
   body.dash-app #view-settings-general .acct-grid:has(> #ss-shop:not([hidden])) > [aria-labelledby="bs-h-web"] { grid-column: 1; grid-row: 2; }
   body.dash-app #view-settings-general .acct-grid:has(> #ss-shop:not([hidden])) > #ss-shop { grid-column: 1; grid-row: 3; margin-top: 0; max-width: none; }
   body.dash-app #view-settings-general .acct-grid:has(> #ss-shop:not([hidden])) > [aria-labelledby="bs-h-legal"] { grid-column: 2; grid-row: 2 / span 2; }

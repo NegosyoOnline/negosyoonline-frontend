@@ -152,8 +152,8 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12-drawer-total span { font-size: 14px; font-weight: 800; color: #1c2b24; } .s12-drawer-total strong { font-size: 32px; line-height: 1.1; font-weight: 800; color: var(--s12-dk); font-variant-numeric: tabular-nums; }
 .s12-drawer-note { margin: 8px 0 0; text-align: center; font-size: 12px; color: #6b7870; }
 .s12-empty { color: #5b6b63; padding: 40px 10px; text-align: center; } .s12-empty[hidden] { display: none; }
-.s12-line { display: grid; grid-template-columns: 56px 1fr auto; gap: 4px 12px; padding: 12px; border: 1px solid #e6ebe8; border-radius: 14px; margin-bottom: 10px; align-items: center; }
-.s12-line-pic { grid-row: span 2; width: 56px; height: 56px; border-radius: 10px; background: #f7faf8; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.s12-line { display: grid; grid-template-columns: 72px 1fr auto; gap: 4px 12px; padding: 12px; border: 1px solid #e6ebe8; border-radius: 14px; margin-bottom: 10px; align-items: center; }
+.s12-line-pic { grid-row: span 2; width: 72px; height: 48px; border-radius: 10px; background: #f7faf8; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .s12-line-pic img { width: 100%; height: 100%; object-fit: contain; }
 .s12-line-name { font-size: 14px; font-weight: 700; color: #1c2b24; } .s12-line-desc { color: #5b6b63; font-size: 13px; } .s12-line-unit { color: var(--s12-dk); font-weight: 800; font-size: 14px; }
 .s12-qty { display: inline-flex; align-items: center; border: 1.5px solid #e6ebe8; border-radius: 10px; overflow: hidden; background: #fff; justify-self: end; }

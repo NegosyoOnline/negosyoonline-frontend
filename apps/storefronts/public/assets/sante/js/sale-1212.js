@@ -115,8 +115,8 @@
   }
   function lineNode(l) {
     var b = bundleOf(D.bundles, l.id), li = el("div", "s12-line"), pic = el("span", "s12-line-pic");
-    var photo = b.components.length && b.components[0].image_url;
-    if (photo) { var im = el("img"); im.src = photo; im.alt = ""; im.width = 46; im.height = 46; pic.appendChild(im); }
+    var photo = b.packshot || (b.components.length && b.components[0].image_url);
+    if (photo) { var im = el("img"); im.src = photo; im.alt = ""; im.width = 60; im.height = 40; pic.appendChild(im); }
     li.appendChild(pic);
     var info = el("div"); info.appendChild(el("div", "s12-line-name", b.name)); info.appendChild(el("div", "s12-line-desc", b.description)); info.appendChild(el("div", "s12-line-unit", peso(b.price_centavos)));
     li.appendChild(info);

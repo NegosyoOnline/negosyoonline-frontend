@@ -114,6 +114,9 @@ test("bundle cards show Coach Ed's composed packshot as is (3:2, fixed size, con
   assert.match(a, /bundle-a-canister-duo\.webp\?v=[0-9a-f]{8}" alt="2 Canisters \(200g each\)" width="1200" height="800"/);
   assert.match(b, /bundle-b-8x-sb10\.webp.*width="1536" height="1024"/);
   assert.match(c, /bundle-c-canister-plus-4-sb10\.webp.*width="1536" height="1024"/);
+  const data = JSON.parse(saleSection(state(), new Date("2026-12-10T02:00:00Z"), "i").value.match(/id="s12-data">([^]*?)<\/script>/)![1]) as { bundles: { id: string; packshot: string }[] };
+  assert.match(data.bundles.find((x) => x.id === "SALE1212-A")!.packshot, /bundle-a-canister-duo\.webp\?v=[0-9a-f]{8}$/);
+  assert.match(data.bundles.find((x) => x.id === "SALE1212-C")!.packshot, /bundle-c-canister-plus-4-sb10\.webp/);
   const other = composition({ ...C, id: "SALE1212-X" } as never).value;
   assert.equal((other.match(/class="s12-can"/g) ?? []).length, 1); assert.equal((other.match(/class="s12-box"/g) ?? []).length, 4);
   const two = composition({ ...A, id: "SALE1212-Y" } as never).value;

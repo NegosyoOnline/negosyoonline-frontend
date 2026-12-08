@@ -220,7 +220,7 @@ function drawer(idem: string): Markup {
 /** The block for the top of the member Home. `idem` is one idempotency key per page view (the order's submit_key). */
 export function saleSection(s: SaleState, now: Date, idem: string): Markup {
   if (s.state === "after") return html`<section class="s12 s12-over" id="s12" aria-label="12.12 Mega Sale"><p role="status">${ENDED_TEXT}</p></section>`;
-  const data = { phase: s.state, starts_at: s.starts_at, ends_at: s.ends_at, server_now: s.server_now, eligible: s.eligible, reason: s.reason, bundles: s.bundles, api: SALE_API, max: MAX_QTY, orders: SALE_ORDERS_PATH };
+  const data = { phase: s.state, starts_at: s.starts_at, ends_at: s.ends_at, server_now: s.server_now, eligible: s.eligible, reason: s.reason, bundles: s.bundles.map((b) => ({ ...b, packshot: Object.hasOwn(BUNDLE_PACKSHOTS, b.id) ? asset(BUNDLE_PACKSHOTS[b.id].file) : "" })), api: SALE_API, max: MAX_QTY, orders: SALE_ORDERS_PATH };
   return html`<section class="s12" id="s12" aria-labelledby="s12-h">
 ${hero(s)}
 ${countdown(s, now)}

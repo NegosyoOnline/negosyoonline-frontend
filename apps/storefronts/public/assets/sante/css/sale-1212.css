@@ -46,6 +46,8 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12 .s12-viewbtn[aria-expanded="true"]:hover { color: var(--s12-dk); background: transparent; border-color: transparent; }
 
 /* toolbar */
+/* the sticky site header is about 72px (desktop) and 83px (phone): a scrolled-to block stops just below it */
+.s12-details, .s12-bundles { scroll-margin-top: 100px; } @media (max-width: 767px) { .s12-details, .s12-bundles { scroll-margin-top: 112px; } }
 .s12-details[hidden] { display: none; }
 .s12-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: 8px 0 14px; padding: 0 4px; }
 .s12-bar-t { margin: 0; font-size: 20px; font-weight: 800; color: var(--s12-dd); line-height: 1.2; }
@@ -57,7 +59,7 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 @media (max-width: 559px) { .s12-bar { flex-direction: column; align-items: stretch; margin-top: 4px; } .s12-bar-t { text-align: center; font-size: 19px; } .s12-bar-r { margin: 0; justify-content: center; } .s12 .s12-orders, .s12 .s12-cartbtn { flex: 1; justify-content: center; padding: 0 10px; } }
 
 /* bundle cards */
-.s12-bundles { padding: 0 0 8px; scroll-margin-top: 80px; }
+.s12-bundles { padding: 0 0 8px; }
 .s12-note { margin: 0 0 14px; background: var(--s12-lg); border: 1px solid var(--s12-line); border-radius: 12px; padding: 12px 16px; font-weight: 600; }
 .s12-note a { color: var(--s12-dk); font-weight: 800; }
 .s12-note-no { background: var(--s12-sv); border-color: #f4b6b6; color: #7a0a10; }

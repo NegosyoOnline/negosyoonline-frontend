@@ -93,6 +93,13 @@ test("the Home block: during, with the three bundles, countdown blocks, View det
   assert.match(out, /id="s12-data"/);
 });
 
+test("scroll targets clear the sticky site header (desktop and phone)", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/css/sale-1212.css"), "utf8");
+  assert.match(css, /\.s12-details, \.s12-bundles \{ scroll-margin-top: 100px; \}/);
+  assert.match(css, /max-width: 767px\) \{ \.s12-details, \.s12-bundles \{ scroll-margin-top: 112px; \}/);
+  assert.match(readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/sale-1212.js"), "utf8"), /q\("#s12-details"\); if \(t && t\.scrollIntoView\)/);
+});
+
 test("the Home block: before the sale the buttons are disabled 'Available December 11' and the label says SALE STARTS IN", () => {
   const out = saleSection(state({ state: "before", server_now: "2026-12-10T10:00:00+08:00" }), new Date("2026-12-10T02:00:00Z"), "i").value;
   assert.match(out, /SALE STARTS IN/);

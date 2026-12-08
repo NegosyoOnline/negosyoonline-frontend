@@ -11,6 +11,8 @@ import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
 import { productMediaPage } from "./pic-media.ts";
 import { fragment } from "../views/sante/media.ts";
+import { appLinks } from "../views/sante/app-links.ts";
+import { mobileAppsFor } from "./env.ts";
 import { PIC_SCRIPTS, PIC_STYLES, PIC_SLUG, detailContent, mediaWhere, tabOf } from "../views/sante/pic-detail.ts";
 import { fileNoticeContent, moduleContent, noAccessContent, researchContent, topicContent } from "../views/sante/pic-detail-pages.ts";
 
@@ -49,7 +51,7 @@ export async function picDetailPage(d: Dash, slug: string): Promise<Response> {
     return htmlResponse(fragment(page.f, page.list.items, page.offset + page.list.items.length, page.list.count, page.list.next_offset, mediaWhere(r.product.slug).href));
   }
   const tab = tabOf(r.product, params.get("tab"));
-  return document(d, g.name, r.product.group ? r.product.group.title : r.product.name, detailContent(r.product, tab, params));
+  return document(d, g.name, r.product.group ? r.product.group.title : r.product.name, detailContent(r.product, tab, params, appLinks(d.appUrl ?? mobileAppsFor(d.call.request)), d.call.request.headers.get("user-agent") ?? ""));
 }
 
 /** GET /dashboard/products/<slug>/wellness/<topic>/. */

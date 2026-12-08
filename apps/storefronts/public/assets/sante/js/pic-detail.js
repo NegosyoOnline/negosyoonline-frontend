@@ -267,6 +267,7 @@ destroy:function(){window.removeEventListener("message",onMsg);}
     var ttitle = tdlg.querySelector("[data-pic-topic-title]");
     var tcache = {};
     var tlast = null;
+    var tkey = false;
     var fill = function (nodes, summary) {
       tbody.replaceChildren();
       if (nodes.length) { nodes.forEach(function (n) { tbody.appendChild(n); }); bindCopy(tbody); }
@@ -277,6 +278,7 @@ destroy:function(){window.removeEventListener("message",onMsg);}
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0) return;
         e.preventDefault();
         tlast = a;
+        tkey = e.detail === 0; /* a keyboard-made click: focus goes back to the link with its ring; a mouse or touch click gets no ring */
         var card = a.closest(".pic-topic");
         var name = card && card.querySelector("h3") ? card.querySelector("h3").textContent : "";
         var sum = card && card.querySelector(".pic-topic-bd p") ? card.querySelector(".pic-topic-bd p").textContent : "";
@@ -284,7 +286,7 @@ destroy:function(){window.removeEventListener("message",onMsg);}
         ttitle.textContent = name;
         tbody.replaceChildren();
         var wait = document.createElement("p"); wait.textContent = "Loading..."; tbody.appendChild(wait);
-        tdlg.showModal();
+        tdlg.showModal(); tdlg.focus();
         if (!tcache[href]) {
           tcache[href] = fetch(href, { credentials: "same-origin", headers: { Accept: "text/html" } }).then(function (r) {
             if (!r.ok || !/text\/html/.test(r.headers.get("content-type") || "")) throw new Error("status");
@@ -303,14 +305,18 @@ destroy:function(){window.removeEventListener("message",onMsg);}
     var tclose = tdlg.querySelector("[data-pic-topic-close]");
     if (tclose) tclose.addEventListener("click", function () { tdlg.close(); });
     tdlg.addEventListener("click", function (e) { if (e.target === tdlg) tdlg.close(); });
-    tdlg.addEventListener("close", function () { if (tlast) tlast.focus(); });
+    tdlg.addEventListener("close", function () {
+      if (!tlast) return;
+      if (tkey) tlast.focus();
+      else { try { tlast.focus({ focusVisible: false }); } catch (e) { tlast.focus(); } if (typeof tlast.blur === "function") tlast.blur(); }
+    });
   }
 
   /* Download Resources dialog */
   var dlg = page.querySelector("[data-pic-dialog]");
   var open = page.querySelector("[data-pic-dl]");
   if (dlg && open && typeof dlg.showModal === "function") {
-    open.addEventListener("click", function () { dlg.showModal(); });
+    open.addEventListener("click", function () { dlg.showModal(); dlg.focus(); });
     var close = dlg.querySelector("[data-pic-dl-close]");
     if (close) close.addEventListener("click", function () { dlg.close(); });
     dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });

@@ -6,6 +6,7 @@
    gives no allowed address). Owner text goes through the html helper (escaped); a long text is blocks, never HTML. */
 import { html, type Markup } from "../../lib/html.ts";
 import type { Detail, Download, Ingredient, NutritionRow, ResearchCard, Step, Topic, TextBlock, Video } from "../../lib/pic-detail-api.ts";
+import { NO_APP_LINKS, type AppLinks } from "./app-links.ts";
 import { picIcon } from "./pic-detail-icons.ts";
 import { localMediaOrigin } from "../../lib/local-media.ts";
 import { safeImage } from "./format.ts";
@@ -16,7 +17,10 @@ import { productMediaView } from "../../lib/pic-media.ts";
 
 export const PRODUCTS_PATH = "/dashboard/products/";
 export const PIC_SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
-export const ORDER_LABEL = "Order on Santé Official Website";
+export const ORDER_LABEL = "Order in the Santé Mobile App";
+/** The website-order wording kept with the ORDER-LINK-FROM-SKU code below, unused since ORDER-BUTTON-TO-MOBILE-APP (Coach Ed 2026-12-08). */
+export const ORDER_LABEL_WEB = "Order on Santé Official Website";
+export const ORDER_NOTE_APP = "Orders are placed in the Santé Mobile App.";
 export const ORDER_NOTE_ON = "Orders are processed through the official Santé website.";
 /** Where a member adds their own Santé referral code: the Account settings page, card id "sante-ref" (ruling SANTE-REF-IN-ACCOUNT-SETTINGS, confirmed by the SANTE Supervisor). */
 export const REF_SETTINGS_PATH = "/dashboard/account/#sante-ref";
@@ -237,15 +241,22 @@ function gallery(p: Detail): Markup {
 </div>`;
 }
 
-export function orderButton(p: Detail): Markup {
-  const url = p.order.enabled && p.order.url ? orderUrl(p.order.url) : "";
-  const note = url ? (p.order.note || ORDER_NOTE_ON) : (p.order.enabled ? ORDER_NOTE_OFF : (p.order.note || ORDER_NOTE_OFF));
+/** The member order button (ORDER-BUTTON-TO-MOBILE-APP): every order is placed in the Santé Mobile App. Android visitor: the intent:// link that opens the
+    installed app (Play fallback); iPhone/iPad: the App Store link; anyone else: the single fallback link when set, else both store links. A platform
+    link that is not set falls back to the single fallback, then to the store links; with no link at all only the helper line shows (no dead button). */
+export function orderLinks(apps: AppLinks, userAgent: string): { href: string; label: string }[] {
+  const one = (href: string) => (href ? [{ href, label: ORDER_LABEL }] : []);
+  if (/Android/i.test(userAgent) && apps.android) return one(apps.android);
+  if (/iPhone|iPad|iPod/i.test(userAgent) && apps.ios) return one(apps.ios);
+  if (apps.fallback) return one(apps.fallback);
+  return [...(apps.ios ? [{ href: apps.ios, label: `${ORDER_LABEL} (App Store)` }] : []), ...(apps.android ? [{ href: apps.android, label: `${ORDER_LABEL} (Google Play)` }] : [])];
+}
+
+export function orderButton(_p: Detail, apps: AppLinks = NO_APP_LINKS, userAgent = ""): Markup {
+  const links = orderLinks(apps, userAgent);
   return html`<div class="pic-order-wrap" data-pic-order>
-  ${url
-    ? html`<a class="pic-order" href="${url}" target="_blank" rel="noopener noreferrer">${ORDER_LABEL}${picIcon("external", 20)}<span class="pic-sr"> (opens the official Santé website in a new tab)</span></a>`
-    : html`<button type="button" class="pic-order" disabled aria-disabled="true">${ORDER_LABEL}${picIcon("external", 20)}</button>`}
-  <p class="pic-order-note">${note}</p>
-  ${url && !p.order.ref_applied ? html`<p class="pic-order-hint"><a href="${REF_SETTINGS_PATH}">${REF_HINT}</a></p>` : ""}
+  ${links.map((l) => html`<a class="pic-order" href="${l.href}" target="_blank" rel="noopener">${l.label}${picIcon("external", 20)}</a>`)}
+  <p class="pic-order-note">${ORDER_NOTE_APP}</p>
 </div>`;
 }
 
@@ -270,7 +281,7 @@ function actions(p: Detail): Markup {
 function downloadDialog(downloads: Download[]): Markup {
   const rows = downloads.filter((d) => safeLink(d.url));
   if (rows.length === 0) return html``;
-  return html`<dialog class="pic-dialog" data-pic-dialog aria-labelledby="pic-dl-h">
+  return html`<dialog class="pic-dialog" data-pic-dialog aria-labelledby="pic-dl-h" tabindex="-1" autofocus>
   <div class="pic-dialog-hd"><h2 id="pic-dl-h">Download Resources</h2><button type="button" class="pic-x" data-pic-dl-close aria-label="Close">${picIcon("close", 20)}</button></div>
   <ul class="pic-dl-list">${rows.map((d) => html`<li><span class="pic-dl-ic">${picIcon("doc", 22)}</span><span class="pic-dl-tx"><strong>${d.title}</strong><small>${[d.type, sizeText(d.size_bytes)].filter(Boolean).join(" · ")}</small></span><a class="pic-btn pic-btn-solid pic-btn-sm" href="${safeLink(d.url)}" target="_blank" rel="noopener noreferrer">Download<span class="pic-sr"> ${d.title}</span></a></li>`)}</ul>
 </dialog>`;
@@ -283,7 +294,7 @@ function downloadDialog(downloads: Download[]): Markup {
 /** The health topic popup: js/pic-detail.js fills it with that topic's own page (the same sections the topic page shows) when Learn More is clicked; without script the link goes to that page. */
 function topicDialog(p: Detail): Markup {
   if (!p.health || p.health.topics.length === 0) return html``;
-  return html`<dialog class="pic-dialog pic-topic-dialog" data-pic-topic-dialog aria-labelledby="pic-topic-dlg-h">
+  return html`<dialog class="pic-dialog pic-topic-dialog" data-pic-topic-dialog aria-labelledby="pic-topic-dlg-h" tabindex="-1" autofocus>
   <div class="pic-dialog-hd"><h2 id="pic-topic-dlg-h" data-pic-topic-title></h2><button type="button" class="pic-x" data-pic-topic-close aria-label="Close">${picIcon("close", 20)}</button></div>
   <div class="pic-topic-dlg-body" data-pic-topic-body></div>
 </dialog>`;
@@ -304,7 +315,7 @@ function variantControls(plan: VariantPlan, tab: TabId): Markup {
 </div>`;
 }
 
-function hero(p: Detail, tab: TabId): Markup {
+function hero(p: Detail, tab: TabId, apps: AppLinks, userAgent: string): Markup {
   const g = p.group;
   const plan = variantPlan(g);
   // With a group the page shows its title and description in place of the variant's; the pack wording the selector conveys is not repeated under the title.
@@ -325,7 +336,7 @@ function hero(p: Detail, tab: TabId): Markup {
     ${desc ? html`<p class="pic-desc">${desc}</p>` : ""}
     ${p.highlights.length ? html`<ul class="pic-hl">${p.highlights.map((h) => html`<li><span class="pic-tick">${picIcon("check", 14)}</span>${h}</li>`)}</ul>` : ""}
     ${plan ? variantControls(plan, tab) : ""}
-    ${orderButton(p)}
+    ${orderButton(p, apps, userAgent)}
   </div>
   <div class="pic-h-glance">${glance(p)}</div>
   <div class="pic-h-actions">${actions(p)}</div>
@@ -540,13 +551,13 @@ function faqPanel(p: Detail): Markup {
 /* ---- the page --------------------------------------------------------------------------------------------------- */
 
 /** /dashboard/products/<slug>/. `active` is the tab named by ?tab= (tabOf). */
-export function detailContent(p: Detail, active: TabId, params: URLSearchParams = new URLSearchParams()): Markup {
+export function detailContent(p: Detail, active: TabId, params: URLSearchParams = new URLSearchParams(), apps: AppLinks = NO_APP_LINKS, userAgent = ""): Markup {
   const tabs = visibleTabs(p);
   const panels: Record<TabId, Markup> = {
     overview: overview(p), ingredients: ingredientsPanel(p), usage: usagePanel(p), research: researchPanel(p), media: mediaPanel(p, params), faqs: faqPanel(p),
   };
   return html`<div class="pd md-plain pic pic-page" data-md-page="pic-detail" data-pic-slug="${p.slug}">
-  ${hero(p, active)}
+  ${hero(p, active, apps, userAgent)}
   <div class="pic-vm">
     <nav class="pic-vmenu" role="tablist" aria-orientation="vertical" aria-label="Product information" data-pic-tabs>${tabs.map((t) => html`<a class="pic-vtab${t === active ? " active" : ""}" role="tab" id="pic-tab-${t}" href="${t === "overview" ? "?" : `?tab=${t}`}" data-pic-tab="${t}" aria-controls="pic-panel-${t}" aria-selected="${t === active ? "true" : "false"}" tabindex="${t === active ? "0" : "-1"}"><span class="pic-vlbl">${TAB_LABELS[t]}</span></a>`)}</nav>
     <div class="pic-vbody">${tabs.map((t) => html`<section class="pic-panel" role="tabpanel" id="pic-panel-${t}" aria-labelledby="pic-tab-${t}" data-pic-panel="${t}"${t === active ? "" : html` hidden`}><div class="pic-vcontent">${panels[t]}</div></section>`)}</div>

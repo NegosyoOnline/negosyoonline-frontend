@@ -10,7 +10,7 @@
    API strings reach the page through textContent or D.el only. pack-orders.js asks this file to open and close. */
 (function () {
   var D = window.NOOwner;
-  var R = { busy: false, form: null, hooks: null };
+  var R = { busy: false, form: null, hooks: null, chips: {} };
   var STALE = "This registration changed. It was reloaded, try again.";
   var CHIPS = { ready_to_register: ["chip chip-info", "Ready to register"], in_registration: ["chip chip-warn", "In registration"], registered: ["chip chip-ok", "Registered"] };
   var ERR_TEXT = { no_verified_email: "The member's email is not verified.", email_not_sent: "The email service did not accept it.", site_closed: "The store is closed.", bad_sender: "The store's sender address is not valid.", error: "Something went wrong." };
@@ -138,7 +138,7 @@
       ok: function (r) {
         var v = r && r.data && typeof r.data.state_version === "number" ? r.data.state_version : row.state_version + 1;
         row.status = "in_registration"; row.state_version = v;
-        setTimeout(function () { var m = openBtn(row); if (m && b.parentNode) { b.parentNode.insertBefore(m, b); b.parentNode.removeChild(b); } }, SWITCH_MS);
+        setTimeout(function () { var cs = R.chips[row.id], ch = CHIPS.in_registration; if (cs) { cs.setAttribute("class", ch[0]); cs.textContent = ch[1]; } var m = openBtn(row); if (m && b.parentNode) { b.parentNode.insertBefore(m, b); b.parentNode.removeChild(b); } }, SWITCH_MS);
       }
     });
   }
@@ -160,7 +160,7 @@
   function card(row, noActions) {
     var c = h("article", "rg-card"), head = h("div", "rg-head"), chip = CHIPS[row.status];
     c.setAttribute("aria-label", "Registration, " + row.name + ", order " + row.order_number);
-    add(head, add(h("div", "rg-who"), h("h3", "", "Registration"), h("p", "rg-sub", "Santé account set-up for " + row.name)), chip ? h("span", chip[0], chip[1]) : null);
+    add(head, add(h("div", "rg-who"), h("h3", "", "Registration"), h("p", "rg-sub", "Santé account set-up for " + row.name)), (R.chips[row.id] = chip ? h("span", chip[0], chip[1]) : null));
     c.appendChild(head);
     c.appendChild(diamondBlock(row));
     if (typeof row.first_name === "string") { var nm = h("dl", "rg-facts"); fact(nm, "First name", row.first_name); fact(nm, "Last name", row.last_name); c.appendChild(nm); }

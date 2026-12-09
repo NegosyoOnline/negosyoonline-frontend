@@ -31,6 +31,7 @@
 .mp-detail { color: var(--mut); font-size: 12px; overflow-wrap: anywhere; }
 .mp-flex { flex: 1; }
 .mp-rcpt { font: inherit; font-size: 12px; font-weight: 700; color: var(--g2); background: none; border: 0; padding: 6px 0; cursor: pointer; white-space: nowrap; }
+a.mp-rcpt { text-decoration: none; display: inline-block; }
 .mp-rcpt:hover { text-decoration: underline; }
 .mp-link { color: var(--g2); font-weight: 700; }
 .mp-empty { padding: 26px; text-align: center; color: var(--mut); background: #fff; border: 1px solid var(--line); border-radius: 14px; }

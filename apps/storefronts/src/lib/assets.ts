@@ -11,7 +11,7 @@ const VERSIONS: Record<string, string> = {
   "img/sale-1212/bundle-b-8x-sb10.webp": "2d18b811", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
   "img/sale-1212/bundle-a-canister-duo.webp": "637518a0", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
   "img/12-12-mega-sale-hero-2000x667.webp": "24084386", // Coach Ed's supplied 2000x667 hero banner, 12.12 Mega Sale (ClickUp z8uq9mr0fk), shown as is
-  "js/sale-1212.js": "5b3e8643", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
+  "js/sale-1212.js": "190625e6", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
   "css/sale-1212.css": "94ee71b2", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
   "css/sante-toast.css": "dd621741", // this storefront's own file: the one dashboard toast, a card at the top right (ClickUp z8uq9m92fv, TOAST-MATCH-DASH)
   "js/sante-toast.js": "1d48dd1e", // this storefront's own file: window.NOToast(title, sub, kind), the dash toast in Santé green
@@ -181,7 +181,7 @@ const VERSIONS: Record<string, string> = {
   "js/pic-catalog.js": "3415dd2d", // this storefront's own file: the catalog's sort dropdown submit and loading state (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/chat-widget.css": "dfbc96cc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
-  "css/pack-purchases.css": "0a68e940", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
+  "css/pack-purchases.css": "70accfb5", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
   "css/pack-account.css": "bfe46856", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
   "js/pack-contact.js": "af962ae1", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
   "js/pack-account.js": "a503b09b", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)

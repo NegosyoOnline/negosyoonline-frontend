@@ -13,6 +13,17 @@ import { PURCHASES_LIST_ERROR } from "./member-pages.ts";
 import { HELP_PATH, PURCHASES_PATH } from "./member.ts";
 import { REGISTERED_LINE, shortDate } from "./pack-orders.ts";
 import { receiptModal } from "./pack-receipt.ts";
+import type { ShopOrderRow } from "../../lib/shop-types.ts";
+import { shipmentLabel } from "./shop.ts";
+
+/* SALE-1212-MY-PURCHASES (Coach Ed, 2026-12-09): "all personal purchases must be recored in My Purchases Page". The member's own 12.12 sale orders
+   (backend sale-1212/orders/ rows) are cards in the same timeline, linked to their own order page; no receipt for them. */
+const SALE_ORDERS_PATH = "/dashboard/sale-1212/orders/";
+/* The member's own Affiliate Shop orders (backend shop/orders/, same row shape) are cards too, linked to /dashboard/shop/orders/<id>/ (manager addition, same ruling, 2026-12-09). */
+const SHOP_ORDERS_PATH = "/dashboard/shop/orders/";
+type PersonalKind = { headline: string; label: string; path: string; expired: string };
+const SALE_KIND: PersonalKind = { headline: "12.12 Mega Sale order", label: "12.12 Mega Sale", path: SALE_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order from the 12.12 Mega Sale." };
+const SHOP_KIND: PersonalKind = { headline: "Affiliate Shop order", label: "Affiliate Shop", path: SHOP_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order in the Affiliate Shop." };
 
 export const NO_PURCHASES_LINE = "No purchases yet.";
 
@@ -92,7 +103,41 @@ function event(c: OrderCard): Markup {
 </article>`;
 }
 
-export type PurchasesArgs = { cards: OrderCard[] | null; name: string; tier: MembershipType; store: string; noPurchaseLine: string };
+/** The payment pill of a sale order, from the backend row's payment_state (awaiting_payment, verified, expired, cancelled). */
+export function salePillOf(r: ShopOrderRow): Pill {
+  switch (r.payment_state) {
+    case "verified": return { cls: "ok", label: "Paid" };
+    case "expired": return { cls: "mut", label: "Payment not completed" };
+    case "cancelled": return { cls: "mut", label: "Cancelled" };
+    default: return { cls: "warn", label: "Waiting for payment" };
+  }
+}
+const saleIsPaid = (r: ShopOrderRow) => r.payment_state === "verified";
+
+function personalEvent(r: ShopOrderRow, k: PersonalKind): Markup {
+  const p = salePillOf(r);
+  const paid = saleIsPaid(r);
+  const note = r.payment_state === "awaiting_payment" ? html`<p class="mp-note">This purchase will start processing once payment is completed.</p>`
+    : r.payment_state === "expired" ? html`<p class="mp-note">${k.expired}</p>` : "";
+  return html`<article class="mp-event" id="order-${r.order_number}">
+  <div class="mp-event-top">
+    <b>${k.headline}</b>
+    <span class="mp-pill mp-pill-${p.cls}">${p.label}</span>
+    <span class="mp-event-date">${shortDate(r.created_at)}</span>
+  </div>
+  <div class="mp-event-mid">${r.order_number} &middot; ${k.label}</div>
+  ${note}
+  <div class="mp-event-bot">
+    <span class="mp-amt">&#8369;${pesoText(r.total_centavos)}</span>
+    ${paid ? html`<span class="mp-detail">${shipmentLabel(r.status)}</span>` : ""}
+    <span class="mp-flex"></span>
+    <a class="mp-rcpt" href="${k.path}${r.id}/">View order</a>
+  </div>
+</article>`;
+}
+
+export type PurchasesArgs = { cards: OrderCard[] | null; name: string; tier: MembershipType; store: string; noPurchaseLine: string; sales?: ShopOrderRow[]; shop?: ShopOrderRow[] };
+type Entry = { at: number; iso: string; view: Markup };
 
 /** The one JSON block the receipt modal reads (contract with pack-receipt.ts): per order number, only fields this page already has. */
 function receiptsData(paid: OrderCard[], a: PurchasesArgs): Markup {
@@ -117,29 +162,37 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
     return html`<section class="mp-empty" data-mh-list="error" role="alert">${PURCHASES_LIST_ERROR} <a class="mp-link" href="${PURCHASES_PATH}">Try again</a> or <a class="mp-link" href="${HELP_PATH}#order">get help</a>.</section>`;
   }
   const sorted = [...a.cards].sort((x, y) => (Date.parse(y.created_at) || 0) - (Date.parse(x.created_at) || 0));
+  const sales = a.sales ?? [];
+  const shop = a.shop ?? [];
   const paid = sorted.filter(isPaid);
-  const total = paid.reduce((n, c) => n + centavos(c.total), 0);
+  const paidSales = [...sales, ...shop].filter(saleIsPaid);
+  const total = paid.reduce((n, c) => n + centavos(c.total), 0) + paidSales.reduce((n, r) => n + r.total_centavos, 0);
   const since = [...paid].reverse()[0];
   const reg = sorted.find((c) => c.membership?.registered && c.membership.sante_member_id)?.membership;
+  const entries: Entry[] = [
+    ...sorted.map((c) => ({ at: Date.parse(c.created_at) || 0, iso: c.created_at, view: event(c) })),
+    ...sales.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, SALE_KIND) })),
+    ...shop.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, SHOP_KIND) })),
+  ].sort((x, y) => y.at - x.at); // stable: the pack orders stay ahead of a sale order of the same instant
   const card = html`<aside class="mp-card" aria-label="Membership card">
     <div class="mp-card-kicker">${a.store} Membership</div>
     <div class="mp-card-name">${a.name}</div>
     <div class="mp-card-tier">${a.tier === "distributor" ? "Distributor" : "Member"}${reg ? html` &middot; ${reg.sante_member_id}` : ""}</div>
     <div class="mp-card-row"><span>Member since</span><b>${since ? shortDate(since.created_at) : "-"}</b></div>
     <div class="mp-card-row"><span>Total Payment</span><b>&#8369;${pesoText(total)}</b></div>
-    <div class="mp-card-row"><span>Purchases</span><b>${sorted.length}</b></div>
+    <div class="mp-card-row"><span>Purchases</span><b>${sorted.length + paidSales.length}</b></div>
   </aside>`;
   let last = "";
-  const rows = sorted.map((c) => {
-    const y = yearOf(c.created_at);
+  const rows = entries.map((e) => {
+    const y = yearOf(e.iso);
     const head = y !== last ? html`<div class="mp-year">${y}</div>` : "";
     last = y;
-    return html`${head}${event(c)}`;
+    return html`${head}${e.view}`;
   });
   return html`<div class="mp-page" id="pp-dash-orders" data-mh-list="orders">
   <div class="mp-grid">
     ${card}
-    <section class="mp-timeline" aria-label="Purchase timeline">${sorted.length ? rows : html`<div class="mp-empty">${a.cards.length === 0 ? a.noPurchaseLine : NO_PURCHASES_LINE}</div>`}</section>
+    <section class="mp-timeline" aria-label="Purchase timeline">${entries.length ? rows : html`<div class="mp-empty">${a.cards.length === 0 ? a.noPurchaseLine : NO_PURCHASES_LINE}</div>`}</section>
   </div>
   ${receiptsData(sorted.filter(isPaid), a)}
   ${safe(receiptModal())}

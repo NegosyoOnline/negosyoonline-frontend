@@ -293,7 +293,7 @@
   function placed(o) {
     cart = []; save(); quote = null; quoteKey = ""; render();
     view("placed"); set("[data-s12-placed-no]", String(o.order_number));
-    var target = typeof o.invoice_url === "string" && /^https:\/\//.test(o.invoice_url) ? o.invoice_url : (D.orders || "/dashboard/sale-1212/orders/");
+    var target = typeof o.invoice_url === "string" && /^https:\/\//.test(o.invoice_url) ? o.invoice_url : (D.orders || "/dashboard/purchases/");
     var a = q("[data-s12-placed-link]"); if (a) a.setAttribute("href", target);
     setTimeout(function () { window.location.assign(target); }, 700);
   }

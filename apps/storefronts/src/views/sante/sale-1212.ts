@@ -6,6 +6,7 @@
    ported: TWCinc app/business_sites/templates/business_sites/sante_barley/main_site/base.html (Cart drawer), .../static/business_sites/sante_barley/main_site/js/storefront.js (cart drawer section) and
    .../css/storefront.css (sf-drawer rules), filled per Coach Ed's cart preview. After the sale ended the block is one compact "HAS ENDED" strip (the cleaner choice: no hero or prices that cannot be bought). */
 import { html, safe, type Markup } from "../../lib/html.ts";
+import { PURCHASES_PATH } from "./member.ts";
 import { SALE_API, SALE_ORDERS_PATH, MAX_QTY, countdownParts, countdownTarget, type SaleBundle, type SaleComponent, type SaleState } from "../../lib/sale-1212.ts";
 import { asset } from "../../lib/assets.ts";
 import type { ShopOrderDetail, ShopOrderRow } from "../../lib/shop-types.ts";
@@ -210,7 +211,7 @@ function drawer(idem: string): Markup {
       <p class="s12-err" data-s12-co-err role="alert" hidden></p>
       <button type="submit" class="s12-proceed" data-s12-place><span>PLACE ORDER AND PAY</span></button>
     </form>
-    <section class="s12-placed" data-s12-placed hidden aria-live="polite"><h3>Your order is placed. Taking you to payment…</h3><p>Order <strong data-s12-placed-no></strong></p><p><a class="s12-link" data-s12-placed-link href="${SALE_ORDERS_PATH}">Continue to payment</a></p></section>
+    <section class="s12-placed" data-s12-placed hidden aria-live="polite"><h3>Your order is placed. Taking you to payment…</h3><p>Order <strong data-s12-placed-no></strong></p><p><a class="s12-link" data-s12-placed-link href="${PURCHASES_PATH}">Continue to payment</a></p></section>
   </div>
   <footer class="s12-drawer-foot" data-s12-foot>
     <div class="s12-drawer-total"><span>Total to pay</span><strong data-s12-total></strong></div>
@@ -235,7 +236,7 @@ ${countdown(s, now)}
   <p class="s12-cta-note">3 Exclusive Bundles · Free Shipping Nationwide</p>
 </div>
 <div class="s12-details" id="s12-details" hidden>
-  <div class="s12-bar"><h3 class="s12-bar-t">Shop Our 12.12 Exclusive Bundles</h3><div class="s12-bar-r"><a class="s12-orders" href="${SALE_ORDERS_PATH}">Your 12.12 Orders</a><button type="button" class="s12-cartbtn" data-s12-open aria-label="Shopping cart, 0 bundles">${icon("cart", "s12-ico s12-ico-sm")} <span>Cart <span data-s12-count-badge>(0)</span></span></button></div></div>
+  <div class="s12-bar"><h3 class="s12-bar-t">Shop Our 12.12 Exclusive Bundles</h3><div class="s12-bar-r"><a class="s12-orders" href="${PURCHASES_PATH}">My Purchases</a><button type="button" class="s12-cartbtn" data-s12-open aria-label="Shopping cart, 0 bundles">${icon("cart", "s12-ico s12-ico-sm")} <span>Cart <span data-s12-count-badge>(0)</span></span></button></div></div>
   <div class="s12-bundles" id="s12-bundles">
     ${s.eligible ? "" : html`<p class="s12-note s12-note-no" role="status">${INELIGIBLE_TEXT}</p>`}
     <div class="s12-cards">${s.bundles.map((b) => card(b, s))}</div>
@@ -259,16 +260,6 @@ const chip = (kind: string, text: string): Markup => html`<span class="sh-chip s
 const payTone = (s: string): string => (s === "verified" ? "ok" : s === "cancelled" || s === "expired" ? "bad" : "warn");
 const shipTone = (s: string): string => (s === "delivered" ? "ok" : s === "cancelled" || s === "returned" ? "bad" : s === "shipped" ? "info" : "warn");
 
-export function saleOrdersContent(rows: ShopOrderRow[]): Markup {
-  return html`<div class="sh" id="pp-dash-sale-orders">
-<header class="sh-head"><p class="sh-eyebrow"><a href="/dashboard/">&larr; Home</a></p><h1>Your 12.12 orders</h1><p class="sh-sub">Your 12.12 Mega Sale orders and where they are.</p></header>
-${rows.length ? html`<div class="sh-table" role="table" aria-label="Your 12.12 orders">
-  <div class="sh-tr sh-th" role="row"><span role="columnheader">Order</span><span role="columnheader">Placed</span><span role="columnheader">Payment</span><span role="columnheader">Shipment</span><span role="columnheader" class="sh-r">Total</span></div>
-  ${rows.map((r) => html`<a class="sh-tr" role="row" href="${SALE_ORDERS_PATH}${r.id}/"><span role="cell" data-l="Order"><strong>${r.order_number}</strong></span><span role="cell" data-l="Placed">${manilaWhen(r.created_at)}</span><span role="cell" data-l="Payment">${chip(payTone(r.payment_state), paymentLabel(r.payment_state))}</span><span role="cell" data-l="Shipment">${chip(shipTone(r.status), shipmentLabel(r.status))}</span><span role="cell" class="sh-r" data-l="Total">${pesos(r.total_centavos)}</span></a>`)}
-</div>` : html`<div class="sh-empty-box"><p>You have not placed a 12.12 order yet.</p><p><a class="btn sm sh-link" href="/dashboard/#s12">Shop the 12.12 Mega Sale</a></p></div>`}
-</div>`;
-}
-
 /** One order. An expired payment cannot be paid again (the buyer places a new order); an order awaiting payment links to its open Xendit invoice. */
 export function saleOrderContent(o: ShopOrderDetail): Markup {
   const pane = payPane(o.payment_state);
@@ -277,7 +268,7 @@ export function saleOrderContent(o: ShopOrderDetail): Markup {
     : pane === "expired" ? html`<section class="sh-pay sh-pay-expired"><h2>Your payment was not completed</h2><p>The payment page expired before payment.</p><p><a class="btn sm sh-link" href="/dashboard/#s12">Place a new order</a></p></section>`
     : pane === "cancelled" ? html`<section class="sh-pay sh-pay-cancelled"><h2>This order was cancelled</h2>${o.cancel_note ? html`<p>${o.cancel_note}</p>` : ""}</section>` : html``;
   return html`<div class="sh" id="pp-dash-sale-order">
-<header class="sh-head"><p class="sh-eyebrow"><a href="${SALE_ORDERS_PATH}">&larr; Your 12.12 orders</a></p><h1>Order ${o.order_number}</h1><p class="sh-sub">Placed ${manilaWhen(o.created_at)}</p>
+<header class="sh-head"><p class="sh-eyebrow"><a href="${PURCHASES_PATH}">&larr; Back to My Purchases</a></p><h1>Order ${o.order_number}</h1><p class="sh-sub">Placed ${manilaWhen(o.created_at)}</p>
 <p>${chip(payTone(o.payment_state), paymentLabel(o.payment_state))} ${chip(shipTone(o.status), shipmentLabel(o.status))}</p></header>
 ${panel}
 <div class="sh-detail">

@@ -1,4 +1,4 @@
-/* Your 12.12 orders, /dashboard/sale-1212/orders/ (ClickUp z8uq9mr0fk). */
+/* /dashboard/sale-1212/orders/ redirects to My Purchases (ClickUp z8uq9mr0fk; SALE-1212-ORDERS-PAGE-REMOVE). */
 import { dashGet } from "../../../../lib/dashboard-route.ts";
 import { saleOrdersPage } from "../../../../lib/sale-orders-flow.ts";
 import { neutralNotFound } from "../../../../views/neutral.ts";

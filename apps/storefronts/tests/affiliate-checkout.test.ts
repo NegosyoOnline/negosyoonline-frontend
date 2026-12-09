@@ -156,7 +156,7 @@ test("Upgrade Sale -> checkout: a signed-in affiliate gets the same locked, boun
     { code: "regular", item: "Membership", price_centavos: 148800, retail_centavos: null },
     { code: "sale_a", item: "Package A", price_centavos: 138800, retail_centavos: 222000 },
     { code: "sale_b", item: "Package B", price_centavos: 168800, retail_centavos: 280000 },
-  ], sale: { open: true, ends_at: "2026-12-10T15:59:59Z" } };
+  ], sale: { open: true, ends_at: "2026-12-15T15:59:59Z" } };
   const url = "http://www.santetest.com/funnel/membership-pack/checkout/?package=sale_a";
   const f = fake({
     "checkout/contact": [ok({ token: TOKEN, expires_at: "x" })],

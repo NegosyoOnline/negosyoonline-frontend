@@ -9,7 +9,7 @@ import { html, safe, type Markup } from "../../lib/html.ts";
 import { PURCHASES_PATH } from "./member.ts";
 import { SALE_API, SALE_ORDERS_PATH, MAX_QTY, countdownParts, countdownTarget, type SaleBundle, type SaleComponent, type SaleState } from "../../lib/sale-1212.ts";
 import { asset } from "../../lib/assets.ts";
-import type { ShopOrderDetail, ShopOrderRow } from "../../lib/shop-types.ts";
+import type { ShopOrderDetail } from "../../lib/shop-types.ts";
 import { payPane } from "../../lib/shop-payment.ts";
 import { dayOf, manilaWhen, paymentLabel, shipmentLabel } from "./shop.ts";
 import { pesos } from "./pack-page.ts";

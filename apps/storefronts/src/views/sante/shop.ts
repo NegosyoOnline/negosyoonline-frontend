@@ -8,7 +8,6 @@ import { SHOP_PAYMENT, payPane } from "../../lib/shop-payment.ts";
 import type { ShopOrderDetail, ShopOrderRow, ShopProduct, ShopRecipient } from "../../lib/shop-types.ts";
 import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
 import { pesos } from "./pack-page.ts";
-import { PURCHASES_PATH } from "./member.ts";
 
 export const SHOP_PATH = "/dashboard/shop/";
 export const SHOP_ORDERS_PATH = "/dashboard/shop/orders/";
@@ -232,7 +231,7 @@ ${pane === "waiting" ? html`<div class="sh-spin" aria-hidden="true"></div><h2>Co
 
 export function orderContent(o: ShopOrderDetail): Markup {
   return html`<div class="sh" id="pp-dash-shop-order">
-<header class="sh-head"><p class="sh-eyebrow"><a href="${PURCHASES_PATH}">&larr; Back to My Purchases</a></p><h1>Order ${o.order_number}</h1>
+<header class="sh-head"><p class="sh-eyebrow"><a href="${SHOP_ORDERS_PATH}">&larr; My orders</a></p><h1>Order ${o.order_number}</h1>
 <p class="sh-sub">Placed ${manilaWhen(o.created_at)}</p>
 <p>${chip(payTone(o.payment_state), paymentLabel(o.payment_state))} ${chip(shipTone(o.status), shipmentLabel(o.status))}</p></header>
 ${payPanel(o)}

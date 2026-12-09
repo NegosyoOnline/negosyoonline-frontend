@@ -4,7 +4,7 @@ import { redirect } from "./member.ts";
 import { session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import { htmlResponse } from "./html.ts";
 import { SALE_ORDERS_PATH, saleCall } from "./sale-1212.ts";
-import { parseOrder, parseOrders } from "./shop-types.ts";
+import { parseOrder } from "./shop-types.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
 import { PURCHASES_PATH } from "../views/sante/member.ts";

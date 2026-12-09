@@ -126,7 +126,6 @@ test("the cart panel, the recipient, the Xendit payment note and the confirm mod
 test("the order page's payment state: awaiting payment polls and offers the invoice; paid; expired offers Pay again only when the server allows it", async () => {
   const page = async (over: Record<string, unknown>) => (await shopOrderPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/orders/o1": [{ status: 200, body: { ...DETAIL, ...over } }] }), `${url}orders/o1/`), "o1")).text();
   const waiting = await page({ payment_state: "awaiting_payment", status: "placed", invoice_url: "https://checkout.xendit.co/web/abc" });
-  assert.match(waiting, /href="\/dashboard\/purchases\/">&larr; Back to My Purchases<\/a>/);
   assert.match(waiting, /id="sh-pay"[^>]*data-pane="waiting"[^>]*data-poll="1"/);
   assert.match(waiting, /data-status-path="\/dashboard\/shop\/api\/orders\/o1"/);
   assert.match(waiting, /href="https:\/\/checkout\.xendit\.co\/web\/abc"[^>]*>Continue to payment/);

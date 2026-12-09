@@ -59,10 +59,10 @@ const DECO = html`<svg class="mh-deco" viewBox="0 0 260 150" fill="none" aria-hi
   <path d="M252 30c-8 10-10 26-4 40 10-8 12-26 4-40z" fill="#B7DC96" opacity=".5"/>
 </svg>`;
 
-export type AffiliateHomeInput = { first_name: string; notAllowed?: boolean; saleOpen?: boolean };
+export type AffiliateHomeInput = { first_name: string; notAllowed?: boolean; saleOpen?: boolean; upgradePromo?: Markup };
 
 export function affiliateHomeBody(i: AffiliateHomeInput): Markup {
-  return html`<header class="mh-welcome">${DECO}<p class="mh-type" style="margin:0 0 8px"><span class="mh-pill mh-pill-plain" data-membership-type="affiliate">Affiliate</span></p><h1>${welcomeText(i.first_name)}</h1><p><span class="mh-d">${AFFILIATE_LEAD}</span><span class="mh-m">${AFFILIATE_LEAD_SHORT}</span></p></header>
+  return html`${i.upgradePromo ?? ""}<header class="mh-welcome">${DECO}<p class="mh-type" style="margin:0 0 8px"><span class="mh-pill mh-pill-plain" data-membership-type="affiliate">Affiliate</span></p><h1>${welcomeText(i.first_name)}</h1><p><span class="mh-d">${AFFILIATE_LEAD}</span><span class="mh-m">${AFFILIATE_LEAD_SHORT}</span></p></header>
 <div class="mh-top" data-affiliate-home>${promoCard(i.saleOpen === true)}${benefitsCard()}</div>
 ${i.notAllowed ? html`<div class="note" role="status" data-affiliate-note="not-allowed">${NOT_ALLOWED_LINE}</div>` : ""}
 ${exploreSection(SHOP_PATH)}

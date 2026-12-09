@@ -29,6 +29,8 @@ import { parseState, saleCall, type SaleState } from "./sale-1212.ts";
 import { memberShop, SHOP_ROUTES } from "./member-shop.ts";
 import { parseOrders, type ShopOrderRow } from "./shop-types.ts";
 import { SALE_SCRIPTS, SALE_STYLES, saleSection } from "../views/sante/sale-1212.ts";
+import { upgradeVisible } from "./membership-upgrade-1212.ts";
+import { UPGRADE_SCRIPTS, UPGRADE_STYLES, upgradePromo } from "../views/sante/upgrade-promo-1212.ts";
 import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
 import { helpContent } from "../views/sante/member-pages.ts";
 import { purchasesTimeline } from "../views/sante/pack-purchases.ts";
@@ -123,9 +125,12 @@ export async function homePage(d: Dash): Promise<Response> {
     const url = new URL(d.call.request.url);
     /* The promotion's link follows the Upgrade Sale: open now, it goes to the sale page; otherwise to the Membership Pack. A failed pack read means the Membership Pack. */
     const pack = await fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log);
+    /* The 12.12 Membership Upgrade promo (ClickUp z8uq9mrcv8), at the very top: only inside its window by the server clock (or the dev preview), else nothing at all. */
+    const up = upgradeVisible(d.now ?? new Date());
     return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, affiliateHomeBody({
       saleOpen: pack !== null && saleOpen(pack), first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "", notAllowed: url.searchParams.get("notice") === "not-allowed",
-    })));
+      upgradePromo: up ? upgradePromo(up.phase, up.now) : undefined,
+    }), up ? UPGRADE_SCRIPTS : [], up ? UPGRADE_STYLES : []));
   }
   if (p.state === "refused" && p.status === 401) return signedOut(d);
   if (p.state === "unavailable") return neutralNotFound();

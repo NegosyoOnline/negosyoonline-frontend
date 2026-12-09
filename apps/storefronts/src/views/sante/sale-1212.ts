@@ -51,6 +51,8 @@ const ICONS: Record<string, string> = {
   trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
   chevdown: '<path d="m6 9 6 6 6-6"/>',
   chevup: '<path d="m6 15 6-6 6 6"/>',
+  userplus: '<circle cx="9.5" cy="8" r="3.4"/><path d="M3 20c.5-3.6 3-5.6 6.5-5.6s6 2 6.5 5.6"/><path d="M19 8v6M16 11h6"/>',
+  arrowright: '<path d="M5 12h14M13 6l6 6-6 6"/>',
 };
 /** A JSON data block for the page script ("<", ">", "&" escaped, so no value can end the tag). */
 export function jsonBlock(id: string, data: unknown): Markup {
@@ -58,7 +60,7 @@ export function jsonBlock(id: string, data: unknown): Markup {
   return safe(`<script type="application/json" id="${id}">${text}</script>`);
 }
 
-function icon(name: string, cls = "s12-ico"): Markup {
+export function icon(name: string, cls = "s12-ico"): Markup {
   return html`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${safe(ICONS[name] ?? "")}</svg>`;
 }
 
@@ -140,13 +142,13 @@ export const HERO_PHONE: HeroImage | null = null;
 export const HERO_ALT = "Santé 12.12 Mega Sale, 70% OFF on select bundles.";
 
 /** The hero: Coach Ed's supplied banner as one image inside a frame of the image's own ratio (never stretched, cropped or redrawn); the countdown panel overlaps its plain green foot. The page heading is visually hidden so the banner's own headline is not repeated. */
-export function hero(desktop: HeroImage = HERO_DESKTOP, phone: HeroImage | null = HERO_PHONE): Markup {
+export function hero(desktop: HeroImage = HERO_DESKTOP, phone: HeroImage | null = HERO_PHONE, text: { alt: string; heading: string; id: string } = { alt: HERO_ALT, heading: "12.12 Mega Sale: 70% off select Santé bundles, December 10 to 15, 2026", id: "s12-h" }): Markup {
   const d = desktop.frame ?? desktop;
   const m = phone ?? desktop; // phone frame: the phone file's own size, else the desktop image's OWN size (never a `frame` override), so a wide desktop file fills the phone width with no bars
   const vars = `--s12-ar: ${String(d.width)} / ${String(d.height)}; --s12-ar-m: ${String(m.width)} / ${String(m.height)};`;
   const src = phone ? html`<source media="(max-width: 767px)" srcset="${asset(phone.file)}" width="${String(phone.width)}" height="${String(phone.height)}">` : "";
-  return html`<div class="s12-hero" style="${vars}"><h2 id="s12-h" class="s12-sr">12.12 Mega Sale: 70% off select Santé bundles, December 10 to 15, 2026</h2>
-  <picture class="s12-hero-pic">${src}<img class="s12-hero-img" src="${asset(desktop.file)}" alt="${HERO_ALT}" width="${String(desktop.width)}" height="${String(desktop.height)}" fetchpriority="high" decoding="async" draggable="false"></picture></div>`;
+  return html`<div class="s12-hero" style="${vars}"><h2 id="${text.id}" class="s12-sr">${text.heading}</h2>
+  <picture class="s12-hero-pic">${src}<img class="s12-hero-img" src="${asset(desktop.file)}" alt="${text.alt}" width="${String(desktop.width)}" height="${String(desktop.height)}" fetchpriority="high" decoding="async" draggable="false"></picture></div>`;
 }
 
 function blocks(s: SaleState, now: Date): Markup {

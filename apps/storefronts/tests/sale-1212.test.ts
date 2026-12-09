@@ -152,7 +152,16 @@ test("the Home block: before the sale the buttons are disabled 'Available Decemb
   assert.match(out, /SALE STARTS IN/);
   assert.match(out, /aria-controls="s12-details"><svg[^>]*s12-cta-cart[\s\S]*?s12-cta-open">VIEW 70% OFF DEALS<\/span>/);
   assert.doesNotMatch(out, /SHOP NOW|View details|SALE ENDS IN/);
-  assert.match(out, /3 Exclusive Bundles · Free Shipping Nationwide/);
+  assert.match(out, /<button type="button" class="s12-viewbtn" disabled aria-disabled="true" id="s12-view"/);
+  assert.match(out, /<p class="s12-cta-note">Opens Dec 10, 12:00 AM<\/p>/);
+  assert.doesNotMatch(out, /3 Exclusive Bundles/);
+  assert.match(out, /id="s12-details" hidden>/);
+  const during = saleSection(state({ state: "during" }), new Date("2026-12-12T02:00:00Z"), "i").value;
+  assert.doesNotMatch(during.match(/<button[^>]*id="s12-view"[^>]*>/)![0], /disabled/);
+  assert.match(during, /3 Exclusive Bundles · Free Shipping Nationwide/);
+  assert.doesNotMatch(during, /Opens Dec 10/);
+  const js = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/sale-1212.js"), "utf8");
+  assert.match(js, /viewBtn\.addEventListener\("click", function \(\) \{\s*if \(viewBtn\.disabled \|\| phase !== "during"\) return;/);
   assert.equal((out.match(/disabled data-s12-add="[^"]+">Available December 10/g) ?? []).length, 3);
   assert.equal(startDay("2026-12-10T00:00:00+08:00"), "December 10");
 });

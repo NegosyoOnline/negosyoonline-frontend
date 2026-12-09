@@ -50,6 +50,9 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12 .s12-viewbtn:hover .s12-chev-dn { transform: translateY(3px); }
 .s12 .s12-viewbtn:active { transform: translateY(1px); box-shadow: 0 1px 0 #c99f00; }
 .s12 .s12-viewbtn:focus-visible { outline: 3px solid var(--s12-dd); outline-offset: 3px; }
+.s12 .s12-viewbtn:disabled { background: #e3e0d6; color: #5f5b50; box-shadow: none; cursor: not-allowed; transform: none; }
+.s12 .s12-viewbtn:disabled:hover { transform: none; background: #e3e0d6; box-shadow: none; }
+.s12 .s12-viewbtn:disabled .s12-chev-dn { display: none; }
 .s12-cta-note { margin: 0; font-size: 14px; font-weight: 600; color: var(--s12-dd); text-align: center; }
 .s12 .s12-viewbtn[aria-expanded="true"] { width: auto; max-width: none; min-height: 44px; padding: 0 14px; gap: 6px; background: transparent; box-shadow: none; color: var(--s12-mut); font-weight: 600; font-size: 14px; letter-spacing: 0; text-decoration: underline; }
 .s12 .s12-viewbtn[aria-expanded="true"]:hover { transform: none; color: var(--s12-dk); background: transparent; box-shadow: none; }

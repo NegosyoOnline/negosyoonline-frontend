@@ -232,8 +232,8 @@ export function saleSection(s: SaleState, now: Date, idem: string): Markup {
 ${hero()}
 ${countdown(s, now)}
 <div class="s12-more">
-  <button type="button" class="s12-viewbtn" id="s12-view" aria-expanded="false" aria-controls="s12-details">${icon("cart", "s12-ico s12-cta-cart")}<span class="s12-cta-t s12-cta-open">${ctaText(s.state)}</span><span class="s12-cta-t s12-cta-close">Hide Promo Bundles</span>${icon("chevdown", "s12-ico s12-chev s12-chev-dn")}${icon("chevup", "s12-ico s12-chev s12-chev-up")}</button>
-  <p class="s12-cta-note">3 Exclusive Bundles · Free Shipping Nationwide</p>
+  <button type="button" class="s12-viewbtn"${s.state === "before" ? html` disabled aria-disabled="true"` : ""} id="s12-view" aria-expanded="false" aria-controls="s12-details">${icon("cart", "s12-ico s12-cta-cart")}<span class="s12-cta-t s12-cta-open">${ctaText(s.state)}</span><span class="s12-cta-t s12-cta-close">Hide Promo Bundles</span>${icon("chevdown", "s12-ico s12-chev s12-chev-dn")}${icon("chevup", "s12-ico s12-chev s12-chev-up")}</button>
+  <p class="s12-cta-note">${s.state === "before" ? "Opens Dec 10, 12:00 AM" : "3 Exclusive Bundles · Free Shipping Nationwide"}</p>
 </div>
 <div class="s12-details" id="s12-details" hidden>
   <div class="s12-bar"><h3 class="s12-bar-t">Shop Our 12.12 Exclusive Bundles</h3><div class="s12-bar-r"><a class="s12-orders" href="${PURCHASES_PATH}">My Purchases</a><button type="button" class="s12-cartbtn" data-s12-open aria-label="Shopping cart, 0 bundles">${icon("cart", "s12-ico s12-ico-sm")} <span>Cart <span data-s12-count-badge>(0)</span></span></button></div></div>

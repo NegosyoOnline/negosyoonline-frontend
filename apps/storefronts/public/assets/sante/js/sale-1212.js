@@ -236,6 +236,7 @@
     return h;
   }
   if (viewBtn && details) viewBtn.addEventListener("click", function () {
+    if (viewBtn.disabled || phase !== "during") return;
     var open = viewBtn.getAttribute("aria-expanded") !== "true";
     viewBtn.setAttribute("aria-expanded", open ? "true" : "false"); details.hidden = !open;
     if (!open) return;

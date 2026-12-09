@@ -26,6 +26,8 @@ import { KEPT_LINE, affiliateHomeBody } from "../views/sante/affiliate-home.ts";
 const keptNote = () => html`<div class="note" role="status" data-claim-note="kept">${KEPT_LINE}</div>`;
 import { NO_PURCHASE_LINE, appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
 import { parseState, saleCall, type SaleState } from "./sale-1212.ts";
+import { memberShop, SHOP_ROUTES } from "./member-shop.ts";
+import { parseOrders, type ShopOrderRow } from "./shop-types.ts";
 import { SALE_SCRIPTS, SALE_STYLES, saleSection } from "../views/sante/sale-1212.ts";
 import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
 import { helpContent } from "../views/sante/member-pages.ts";
@@ -86,14 +88,14 @@ type Over = { pack_errors?: PanelErrors; reg_errors?: PanelErrors; posted?: Reco
 
 function render(
   d: Dash, member: Member, pack: MemberPack | null, reg: RegistrationCard | null, mobile: MobileCheck, over: Over, status = 200,
-  terms: TermsVersion | null = null, order: OrderCard | null = null, all: OrderCard[] | null = [],
+  terms: TermsVersion | null = null, order: OrderCard | null = null, all: OrderCard[] | null = [], sales: ShopOrderRow[] = [], shop: ShopOrderRow[] = [],
 ): Response {
   const posted = { ...(over.posted ?? {}), submit_key: randomBytes(12).toString("base64url") };
   const panels = homePanels({ pack, registration: reg, mobile, pack_errors: over.pack_errors, reg_errors: over.reg_errors, posted, terms, order, timeline: !!all && !!pack && all.some((c) => c.order_number === pack.order_number) });
   const locked = !!pack?.lock;
   const scripts = ["js/pack-dashboard.js", ...(locked ? ["js/pack-select.js", ...HOME_SCRIPTS] : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : []), ...(mobile.pending && !mobile.locked ? ["js/phone-box.js"] : [])]; // phone-box.js: the +63 box of the mobile check
   const ch = chrome(d.site, d.now, d.member);
-  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE });
+  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, shop });
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}</div>`;
   return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...scripts, "js/pack-receipt.js"], styles: [...(locked ? ["css/pack-select.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css"] }), status);
 }
@@ -148,6 +150,20 @@ async function saleRead(d: Dash): Promise<SaleState | null> {
   return a.state === "ok" && a.status === 200 ? parseState(a.body) : null;
 }
 
+/** The member's own 12.12 sale orders (backend sale-1212/orders/), [] when the read fails, the sale is not enabled for the site (404) or the shape is wrong: My Purchases then shows the pack orders alone. */
+async function saleOrdersRead(d: Dash): Promise<ShopOrderRow[]> {
+  if (!d.call.member_token) return [];
+  const a = await saleCall({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan: { path: "orders", payload: {}, multipart: false } }, d.calls);
+  return a.state === "ok" && a.status === 200 ? parseOrders(a.body) ?? [] : [];
+}
+
+/** The member's own Affiliate Shop orders (backend member/shop/orders/), [] on any refusal, failure or wrong shape. */
+async function shopOrdersRead(d: Dash): Promise<ShopOrderRow[]> {
+  if (!d.call.member_token) return [];
+  const a = await memberShop({ ...args(d), plan: { path: SHOP_ROUTES.orders, payload: {}, multipart: false } }, d.calls);
+  return a.state === "ok" && a.status === 200 ? parseOrders(a.body) ?? [] : [];
+}
+
 /** The registration of the member pack read, in the Home's shape; null while benefits are off or the read failed. */
 function registrationOf(p: Awaited<ReturnType<typeof memberPack>>): RegistrationInfo | null {
   const r = p.state === "ok" ? p.registration : null;
@@ -167,10 +183,12 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
   /* The session, the pack and the order cards are independent reads with the member's token: they start together (no cookie, no read).
      They are checked in the same order as before (the session, the pack, the registration, the orders). */
   if (!d.call.member_token) return redirect("/"); // what session() answers with no cookie, before anything is asked
-  const [s, p, o] = await Promise.all([
+  const [s, p, o, sales, shop] = await Promise.all([
     session(d, { affiliateOk: true }), memberPack(args(d), d.calls),
     // The Shipment line is the same member/orders card the app shows for this order; if that read fails the card keeps its plain text.
     memberOrders(args(d), d.calls),
+    saleOrdersRead(d), // the member's own 12.12 sale orders (SALE-1212-MY-PURCHASES): a failed or switched-off read only leaves them out
+    shopOrdersRead(d), // the member's own Affiliate Shop orders (same ruling): a refused (403, not an affiliate) or failed read only leaves them out
   ]);
   if ("response" in s) return s.response;
   const hold = stepRedirect(s.member);
@@ -194,7 +212,7 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
   let order: OrderCard | null = null;
   if (o.state === "refused" && o.status === 401) return signedOut(d);
   if (p.pack && p.pack.payment_status === "verified" && o.state === "ok") order = o.cards.find((c) => c.order_number === p.pack!.order_number) ?? null;
-  return render(d, s.member, p.pack, p.registration, mobile, over, status, terms, order, o.state === "ok" ? o.cards : null);
+  return render(d, s.member, p.pack, p.registration, mobile, over, status, terms, order, o.state === "ok" ? o.cards : null, sales, shop);
 }
 
 /** A page with no data of its own (Affiliate Hub, Orders): the signed-in member, the lock rule, the content. */

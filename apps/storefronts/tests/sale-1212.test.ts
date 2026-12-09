@@ -104,7 +104,7 @@ test("the Home block: during, with the three bundles, countdown blocks, View det
   assert.match(out, /<img class="s12-hero-img" src="\/assets\/sante\/img\/12-12-mega-sale-hero-2000x667\.webp\?v=[0-9a-f]{8}" alt="Santé 12\.12 Mega Sale, 70% OFF on select bundles\." width="2000" height="667" fetchpriority="high"/);
   assert.match(out, /<h2 id="s12-h" class="s12-sr">/);
   assert.doesNotMatch(out, /s12-1212|s12-ribbon|s12-off|s12-hcan|s12-hbox|s12-pedestal|s12-leaf|s12-hero-bg|Our 12\.12 Mega Sale!|Biggest Sale/);
-  assert.match(out, /Shop Our 12\.12 Exclusive Bundles/); assert.match(out, />Your 12\.12 Orders</);
+  assert.match(out, /Shop Our 12\.12 Exclusive Bundles/); assert.match(out, />My Purchases</);
   assert.equal((out.match(/<li><svg class="s12-ico s12-ico-trust"/g) ?? []).length, 4);
   for (const t of ["70% OFF Exclusive Bundles", "Free Shipping Nationwide", "Secure Checkout", "Exclusive for Members &amp; Distributors"]) assert.ok(out.includes(`<span>${t}</span>`), t);
   assert.doesNotMatch(out, /40% Member Discount/);
@@ -317,23 +317,26 @@ const ROW = { id: "ord_1", order_number: "S12-0001", status: "placed", payment_s
 const DETAIL = { ...ROW, receiver_name: "Juan", receiver_mobile: "+639171234567", delivery_address: "1 Main St", courier: "", tracking_no: "", shipped_on: "", delivered_on: "", cancel_note: "", invoice_url: "https://checkout.xendit.co/web/abc", returned: false, can_pay_again: false,
   lines: [{ code: "SALE1212-A", name: "Canister Duo Pack", quantity: 1, srp_centavos: 560000, line_srp_total_centavos: 560000, line_charged_centavos: 168000 }] };
 
-test("Your 12.12 orders: the list, an order awaiting payment, a paid one, and an expired one with Place a new order (never Pay again)", async () => {
-  const list = await (await saleOrdersPage(dashOf(fake({ "member/me": [ME], "sale-1212/orders": [{ status: 200, body: { orders: [ROW] } }] }), new Request("http://www.santetest.com/dashboard/sale-1212/orders/")))).text();
-  assert.match(list, /Your 12\.12 orders/); assert.match(list, /S12-0001/); assert.match(list, /\/dashboard\/sale-1212\/orders\/ord_1\//); assert.match(list, /₱5,184\.00/);
+test("Your 12.12 orders: the list redirects to My Purchases, an order awaiting payment, a paid one, and an expired one with Place a new order (never Pay again)", async () => {
+  const list = await saleOrdersPage(dashOf(fake({ "member/me": [ME] }), new Request("http://www.santetest.com/dashboard/sale-1212/orders/")));
+  assert.equal(list.status, 303); assert.equal(list.headers.get("location"), "/dashboard/purchases/"); // the separate list is gone (SALE-1212-ORDERS-PAGE-REMOVE)
+  const dead = await saleOrdersPage(dashOf(fake({ "member/me": [{ status: 401, body: {} }] }), new Request("http://www.santetest.com/")));
+  assert.notEqual(dead.headers.get("location"), "/dashboard/purchases/"); // signed out: the usual member gate
   const open = (over: Record<string, unknown>) => saleOrderPage(dashOf(fake({ "member/me": [ME], "sale-1212/orders/ord_1": [{ status: 200, body: { ...DETAIL, ...over } }] }), new Request("http://www.santetest.com/")), "ord_1").then((r) => r.text());
   const waiting = await open({});
+  assert.match(waiting, /href="\/dashboard\/purchases\/">&larr; Back to My Purchases<\/a>/); assert.doesNotMatch(waiting, /Your 12\.12 orders/);
   assert.match(waiting, /Awaiting your payment/); assert.match(waiting, /https:\/\/checkout\.xendit\.co\/web\/abc/); assert.match(waiting, /Canister Duo Pack/);
   assert.match(await open({ payment_state: "verified", status: "confirmed" }), /Payment confirmed/);
   const expired = await open({ payment_state: "expired", invoice_url: "", can_pay_again: false });
   assert.match(expired, /Place a new order/); assert.doesNotMatch(expired, /Pay again/);
-  const r404 = await saleOrdersPage(dashOf(fake({ "member/me": [ME], "sale-1212/orders": [{ status: 404, body: {} }] }), new Request("http://www.santetest.com/")));
+  const r404 = await saleOrderPage(dashOf(fake({ "member/me": [ME], "sale-1212/orders/ord_1": [{ status: 404, body: {} }] }), new Request("http://www.santetest.com/")), "ord_1");
   assert.equal(r404.status, 404);
 });
 
 test("the Xendit return goes to the order page; the proxy allow-list has the order reads", () => {
   const to = (u: string) => saleReturnPage(dashOf(fake({}), new Request(u))).headers.get("location");
   assert.equal(to("http://www.santetest.com/dashboard/sale-1212/return/?order=ord_1"), "/dashboard/sale-1212/orders/ord_1/");
-  assert.equal(to("http://www.santetest.com/dashboard/sale-1212/return/?order=../x"), "/dashboard/sale-1212/orders/");
+  assert.equal(to("http://www.santetest.com/dashboard/sale-1212/return/?order=../x"), "/dashboard/purchases/");
   assert.equal(planOf("POST", ["orders"])?.path, "orders");
   assert.equal(planOf("POST", ["orders", "ord_1"])?.path, "orders/ord_1");
 });

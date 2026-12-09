@@ -4,10 +4,11 @@ import { redirect } from "./member.ts";
 import { session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import { htmlResponse } from "./html.ts";
 import { SALE_ORDERS_PATH, saleCall } from "./sale-1212.ts";
-import { parseOrder, parseOrders } from "./shop-types.ts";
+import { parseOrder } from "./shop-types.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { SALE_ORDERS_STYLES, saleOrderContent, saleOrdersContent } from "../views/sante/sale-1212.ts";
+import { PURCHASES_PATH } from "../views/sante/member.ts";
+import { SALE_ORDERS_STYLES, saleOrderContent } from "../views/sante/sale-1212.ts";
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -20,18 +21,14 @@ async function read(d: Dash, path: string): Promise<{ body: unknown } | { respon
   return { body: a.body };
 }
 
-const doc = (d: Dash, member: string, title: string, content: ReturnType<typeof saleOrdersContent>) =>
+const doc = (d: Dash, member: string, title: string, content: ReturnType<typeof saleOrderContent>) =>
   htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member, current: "home", content, scripts: [], styles: SALE_ORDERS_STYLES }));
 
-/** GET /dashboard/sale-1212/orders/ */
+/** GET /dashboard/sale-1212/orders/: the separate list is gone (Coach Ed, SALE-1212-ORDERS-PAGE-REMOVE, 2026-12-09); My Purchases lists these orders now. Old links go there, behind the usual member gate. */
 export async function saleOrdersPage(d: Dash): Promise<Response> {
   const s = await session(d);
   if ("response" in s) return s.response;
-  const r = await read(d, "orders");
-  if ("response" in r) return r.response;
-  const rows = parseOrders(r.body);
-  if (!rows) return tryAgain();
-  return doc(d, s.member.full_name, "Your 12.12 orders", saleOrdersContent(rows));
+  return redirect(PURCHASES_PATH);
 }
 
 /** GET /dashboard/sale-1212/orders/<id>/ */
@@ -49,5 +46,5 @@ export async function saleOrderPage(d: Dash, id: string): Promise<Response> {
 /** GET /dashboard/sale-1212/return/?order=<id>: where Xendit sends the buyer back: the order's page. */
 export function saleReturnPage(d: Dash): Response {
   const id = new URL(d.call.request.url).searchParams.get("order") ?? "";
-  return redirect(ID.test(id) ? `${SALE_ORDERS_PATH}${id}/` : SALE_ORDERS_PATH);
+  return redirect(ID.test(id) ? `${SALE_ORDERS_PATH}${id}/` : PURCHASES_PATH);
 }

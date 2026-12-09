@@ -119,7 +119,7 @@ function countdown(endsAt: string, now: Date): Markup {
         <div class="us-count-cell"><b data-us-m>${two(r.m)}</b><span>Min</span></div>
         <div class="us-count-cell"><b data-us-s>${two(r.s)}</b><span>Sec</span></div>
       </div>
-      <p class="us-count-label">December 10, 2026, 11:59 PM Philippine Time</p>
+      <p class="us-count-label">December 15, 2026, 11:59 PM Philippine Time</p>
     </div>`;
 }
 
@@ -270,7 +270,7 @@ export const FAQ: [string, string][] = [
   ["Can I purchase this if I am already a Santé Member?", "This membership upgrade campaign is intended for TWC affiliates who are not yet Santé Members."],
   ["Is Santé membership the same as TWC Pro?", "No. Santé membership provides Santé member pricing and benefits. TWC Pro is a separate subscription with its own benefits and exclusive promotions."],
   ["Is shipping really free?", "Yes. Free nationwide shipping is included for both promotional membership packages."],
-  ["When does the promotion end?", "December 10, 2026, at 11:59 PM Philippine Time, or earlier if promotional stocks run out."],
+  ["When does the promotion end?", "December 15, 2026, at 11:59 PM Philippine Time, or earlier if promotional stocks run out."],
 ];
 
 function faq(): Markup {
@@ -303,7 +303,7 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
 <div id="us-page" data-us-state="open"><div class="us-wrap">
   <header class="us-hero">
     <div class="us-hero-copy">
-      <p class="us-pre">FOR TWC AFFILIATES &middot; <span class="us-nowrap">DEC 1&ndash;10 ONLY</span></p>
+      <p class="us-pre">FOR TWC AFFILIATES &middot; <span class="us-nowrap">DEC 1&ndash;15 ONLY</span></p>
       <p class="us-campaign">Santé Business Upgrade Sale</p>
       <h1 class="us-h1"><span class="us-h1-top">Same Products. Same Customers.</span> <span class="us-h1-big">DOUBLE YOUR RETAIL PROFIT!<svg class="us-brush" viewBox="0 0 320 24" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M4 15C42 6 96 4 150 8c58 4 112 1 166-3-40 5-88 9-142 11-56 2-110 2-166 6 30-3 72-5 108-6" fill="#ffc400"/></svg></span></h1>
       <p class="us-sub">Why settle for 20% when you can unlock a 40% gross retail margin by becoming a Santé Member?</p>
@@ -359,7 +359,7 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
       <p class="us-final-sub">One-Time Purchase &middot; Lifetime Membership</p>
       ${buy ? html`<a class="us-btn" ${goPackages} data-us-watch>${SALE_CTA}${icon("arrow", "us-ico us-btn-arrow")}</a>` : ""}
     </div>
-    <p class="us-final-ends">${icon("calendar")}<span>SPECIAL OFFER ENDS</span><strong>DECEMBER 10</strong><b>11:59 PM Philippine Time</b></p>
+    <p class="us-final-ends">${icon("calendar")}<span>SPECIAL OFFER ENDS</span><strong>DECEMBER 15</strong><b>11:59 PM Philippine Time</b></p>
     <p class="us-final-re">Free Shipping Nationwide &middot; No Renewal Fees &middot; No Monthly Quotas</p>
   </section>
 </div>

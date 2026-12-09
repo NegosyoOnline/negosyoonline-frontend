@@ -33,9 +33,9 @@ function pack() {
     methods: { direct: true, xendit: false },
   };
   const regular = { code: "regular", item: "Santé Membership Package · 2 Boxes With Stevia, 20 Sachets", price_centavos: 148800, retail_centavos: null };
-  if (state === "ended") return { ...base, packages: [regular], sale: { open: false, ends_at: "2026-12-10T15:59:59Z" } };
+  if (state === "ended") return { ...base, packages: [regular], sale: { open: false, ends_at: "2026-12-16T00:00:00+08:00" } };
   /* Open: the real end instant is fixed; for a countdown that moves, END_IN_SECONDS sets a near one. */
-  const ends = process.env.END_IN_SECONDS ? new Date(Date.now() + Number(process.env.END_IN_SECONDS) * 1000).toISOString() : "2026-12-10T15:59:59Z";
+  const ends = process.env.END_IN_SECONDS ? new Date(Date.now() + Number(process.env.END_IN_SECONDS) * 1000).toISOString() : "2026-12-16T00:00:00+08:00";
   return {
     ...base,
     packages: [regular,
@@ -65,7 +65,7 @@ http.createServer(async (req, res) => {
     const form = await new Response(raw, { headers: { "content-type": req.headers["content-type"] || "" } }).formData();
     last = {}; for (const [k, v] of form.entries()) last[k] = typeof v === "string" ? v : "(file)";
     const sale = last.package === "sale_a" || last.package === "sale_b";
-    if (sale && state === "ended") return json(res, 409, { error: { code: "sale_ended", message: "The Upgrade Sale ended on December 10. The Membership Pack is ₱1,488." } });
+    if (sale && state === "ended") return json(res, 409, { error: { code: "sale_ended", message: "The Upgrade Sale ended on December 15. The Membership Pack is ₱1,488." } });
     return json(res, 200, { order_number: "MOCK-0001", replay: false, pay_url: "" });
   }
   return json(res, 404, {});

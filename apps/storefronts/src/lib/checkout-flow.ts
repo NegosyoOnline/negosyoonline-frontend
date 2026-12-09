@@ -87,7 +87,7 @@ export type Flow = {
 
 /** The Upgrade Sale is over for the buyer: the server's own words from a 409 sale_ended, else this line. */
 export function saleEndedLine(pack: Pack): string {
-  return `The Upgrade Sale ended on December 10. The Membership Pack is ${pesos(pack.price_centavos)}.`;
+  return `The Upgrade Sale ended on December 15. The Membership Pack is ${pesos(pack.price_centavos)}.`;
 }
 
 /** The package a request asks for: the sale package while the sale is open, else null with `ended` set when a sale package was asked for. */

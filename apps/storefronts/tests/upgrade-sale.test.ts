@@ -17,7 +17,7 @@ import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
 const env = { apiBase: "http://api.test", secret };
-const NOW = new Date("2026-12-05T04:00:00Z");
+const NOW = new Date("2026-12-10T04:00:00Z");
 
 const REGULAR = { code: "regular", item: "Santé Membership Package · 2 Boxes With Stevia, 20 Sachets", price_centavos: 148800, retail_centavos: null };
 const A = { code: "sale_a", item: "Package A · 3 Boxes Santé Barley 10's", price_centavos: 138800, retail_centavos: 222000 };
@@ -26,8 +26,8 @@ const BASE: Pack = {
   price_centavos: 148800, currency: "PHP", available: true, agreement: { id: 7, label: "v1.0", effective_date: "2026-11-03" },
   payment_accounts: [{ id: "acct_1", kind: "bank", account_type: "savings", provider_name: "BDO", account_name: "Demo", account_number: "0012", has_qr: false }],
 };
-const OPEN: Pack = { ...BASE, packages: [REGULAR, A, B], sale: { open: true, ends_at: "2026-12-10T15:59:59Z" } };
-const ENDED: Pack = { ...BASE, packages: [REGULAR], sale: { open: false, ends_at: "2026-12-10T15:59:59Z" } };
+const OPEN: Pack = { ...BASE, packages: [REGULAR, A, B], sale: { open: true, ends_at: "2026-12-15T15:59:59Z" } };
+const ENDED: Pack = { ...BASE, packages: [REGULAR], sale: { open: false, ends_at: "2026-12-15T15:59:59Z" } };
 
 type Reply = { status: number; body: unknown };
 function fake(replies: Record<string, Reply[]>) {
@@ -84,10 +84,10 @@ test("the sale page, open: Coach Ed's CRO spec, sections in his order, both pack
   const page = raw.replace(/&#0?39;|&#x27;/g, "'");
   const order = ["FOR TWC AFFILIATES", "Santé Business Upgrade Sale", "Same Products. Same Customers.", "DOUBLE YOUR RETAIL PROFIT!",
     "Why settle for 20% when you can unlock a 40% gross retail margin by becoming a Santé Member?", "BECOME A SANTÉ MEMBER NOW", "Starting at <strong>₱1,388</strong>",
-    "OFFER ENDS IN", "December 10, 2026, 11:59 PM Philippine Time",
+    "OFFER ENDS IN", "December 15, 2026, 11:59 PM Philippine Time",
     "Same Effort. Same Sale. Bigger Retail Profit.", "Choose Your Santé Membership Package", "One-Time Purchase. Lifetime Benefits.",
     "How Much More Could You Earn?", "Become a Santé Member in 3 Easy Steps", "Frequently Asked Questions",
-    "Why Continue Earning 20% When You Can Earn More?", "SPECIAL OFFER ENDS", "DECEMBER 10"];
+    "Why Continue Earning 20% When You Can Earn More?", "SPECIAL OFFER ENDS", "DECEMBER 15"];
   let at = -1;
   for (const piece of order) {
     const i = page.indexOf(piece, at + 1);
@@ -99,7 +99,7 @@ test("the sale page, open: Coach Ed's CRO spec, sections in his order, both pack
     "UPGRADE MY MEMBERSHIP", "UPGRADE NOW", "Starting at <strong>₱1,388</strong>", "Start for as low as ₱1,388!"]) assert.ok(page.includes(t), t);
   assert.equal(page.split("BEST VALUE").length - 1, 1, "one BEST VALUE badge");
   assert.ok(page.includes('href="/funnel/membership-pack/checkout/?package=sale_a"') && page.includes('href="/funnel/membership-pack/checkout/?package=sale_b"'));
-  assert.ok(page.includes('data-us-ends="2026-12-10T15:59:59Z"'), "the countdown counts to sale.ends_at only");
+  assert.ok(page.includes('data-us-ends="2026-12-15T15:59:59Z"'), "the countdown counts to sale.ends_at only");
   assert.ok(page.includes('href="#membership-packages"'), "the scroll CTAs");
   assert.equal(page.split("BECOME A SANTÉ MEMBER NOW").length - 1, 2, "hero and final CTA");
   assert.ok(!/P\.S\./.test(page), "no P.S.");
@@ -171,8 +171,8 @@ test("the sale page, ended (or an older backend): the ended words and the pack l
 });
 
 test("the countdown arithmetic", () => {
-  assert.deepEqual(remaining("2026-12-10T15:59:59Z", new Date("2026-12-10T15:58:58Z")), { d: 0, h: 0, m: 1, s: 1 });
-  assert.deepEqual(remaining("2026-12-10T15:59:59Z", new Date("2026-12-11T00:00:00Z")), { d: 0, h: 0, m: 0, s: 0 });
+  assert.deepEqual(remaining("2026-12-15T15:59:59Z", new Date("2026-12-15T15:58:58Z")), { d: 0, h: 0, m: 1, s: 1 });
+  assert.deepEqual(remaining("2026-12-15T15:59:59Z", new Date("2026-12-15T16:00:00Z")), { d: 0, h: 0, m: 0, s: 0 });
 });
 
 /* ---- the checkout ---- */
@@ -240,7 +240,7 @@ test("the package survives the code step: hidden in the code forms, then sent fr
 });
 
 test("the sale ended: the 409 sale_ended shows the server's message with a pack link and stores nothing here", async () => {
-  const words = "The Upgrade Sale ended on December 10. The Membership Pack is ₱1,488.";
+  const words = "The Upgrade Sale ended on December 15. The Membership Pack is ₱1,488.";
   const f = fake({
     "checkout/contact": [ok({ token: TOKEN, expires_at: "x" })], "checkout/state": [ok({ needs_code: false, mobile: "0917", verified: false, expires_at: "x" })],
     "checkout/place": [{ status: 409, body: { error: { code: "sale_ended", message: words } } }],
@@ -255,7 +255,7 @@ test("sale closed before the post (this server's own read): nothing is placed at
   const r = await checkoutPost(flowOf(f, ENDED), { ...POSTED, package: "sale_a" }, PROOF());
   const page = await text(r!);
   assert.equal(f.calls.length, 0, "no call to Django");
-  assert.ok(page.includes("data-sale-ended") && page.includes("The Upgrade Sale ended on December 10. The Membership Pack is ₱1,488.00."));
+  assert.ok(page.includes("data-sale-ended") && page.includes("The Upgrade Sale ended on December 15. The Membership Pack is ₱1,488.00."));
   const get = await text(await checkoutGet(flowOf(f, ENDED, "?package=sale_b")));
   assert.ok(get.includes("data-sale-ended") && !get.includes("us-pick-card"));
   const old = await text(await checkoutGet(flowOf(f, BASE, "?package=sale_a")));
@@ -332,7 +332,7 @@ test("the completed page of a sale order shows its package; without the fields i
 
 test("light redesign: the badge, the countdown inside the hero, Ed's hero photograph, the aligned package cards", () => {
   const page = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, NOW).value.replace(/&#0?39;|&#x27;/g, "'");
-  assert.ok(page.includes("FOR TWC AFFILIATES &middot; <span class=\"us-nowrap\">DEC 1&ndash;10 ONLY</span>") && !page.includes("EXCLUSIVE"));
+  assert.ok(page.includes("FOR TWC AFFILIATES &middot; <span class=\"us-nowrap\">DEC 1&ndash;15 ONLY</span>") && !page.includes("EXCLUSIVE"));
   const heroEnd = page.indexOf("</header>");
   const count = page.indexOf('data-us-ends=');
   assert.ok(count > 0 && count < heroEnd, "the countdown sits inside the hero");
@@ -382,9 +382,9 @@ test("round 9: the floating countdown pill, two-digit days, the hero support lin
   assert.ok(page.includes('aria-labelledby="us-h-count"') && !page.includes("us-count-title") && !page.includes("<h2 class=\"us-count"), "no internal heading, the pill names the group");
   const days = /<b data-us-d>(\d+)<\/b>/.exec(page)?.[1] ?? "";
   assert.equal(days, "05", "NOW is five days out: two digits");
-  const later = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, new Date("2026-12-10T00:00:00Z")).value;
+  const later = upgradeSaleContent(packContext(SITE, OPEN, NOW), OPEN, new Date("2026-12-15T00:00:00Z")).value;
   assert.ok(/<b data-us-d>00<\/b>/.test(later));
-  assert.ok(page.includes("December 10, 2026, 11:59 PM Philippine Time"));
+  assert.ok(page.includes("December 15, 2026, 11:59 PM Philippine Time"));
   const js = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "upgrade-sale.js"), "utf8");
   assert.ok(js.includes("cells.d.textContent=pad("), "the tick pads the days too");
   const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "upgrade-sale.css"), "utf8");

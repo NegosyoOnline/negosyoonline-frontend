@@ -1,0 +1,4 @@
+/* The 12.12 Membership Upgrade block (ClickUp z8uq9mrcv8): the Mega Sale sheet (sale-1212.css) draws everything; this only makes the yellow pill work as a link and sizes the note's price. */
+.s12 a.s12-viewbtn { text-decoration: none; box-sizing: border-box; }
+.s12 a.s12-viewbtn:visited { color: var(--s12-dd); }
+.up12 .s12-cta-note strong { font-weight: 800; }

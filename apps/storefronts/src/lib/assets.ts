@@ -10,6 +10,9 @@ const VERSIONS: Record<string, string> = {
   "img/sale-1212/bundle-c-canister-plus-4-sb10.webp": "7a135fae", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
   "img/sale-1212/bundle-b-8x-sb10.webp": "2d18b811", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
   "img/sale-1212/bundle-a-canister-duo.webp": "637518a0", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
+  "img/12-12-membership-upgrade-hero-2000x667.webp": "38c7b4fa", // Coach Ed's approved 2000x667 banner, 12.12 Membership Upgrade (ClickUp z8uq9mrcv8), shown as is
+  "css/upgrade-1212.css": "516d24b4", // this storefront's own file: the 12.12 Membership Upgrade link tweaks (ClickUp z8uq9mrcv8)
+  "js/upgrade-1212.js": "a3041f02", // this storefront's own file: the 12.12 Membership Upgrade countdown (ClickUp z8uq9mrcv8)
   "img/12-12-mega-sale-hero-2000x667.webp": "24084386", // Coach Ed's supplied 2000x667 hero banner, 12.12 Mega Sale (ClickUp z8uq9mr0fk), shown as is
   "js/sale-1212.js": "9e3c4f70", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
   "css/sale-1212.css": "a693087b", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)

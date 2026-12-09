@@ -144,8 +144,8 @@ const PACK_BASE = { price_centavos: 148800, currency: "PHP", available: true, ag
 const REG = { code: "regular", item: "Membership", price_centavos: 148800, retail_centavos: null };
 const SA = { code: "sale_a", item: "A", price_centavos: 138800, retail_centavos: 222000 };
 const SB = { code: "sale_b", item: "B", price_centavos: 168800, retail_centavos: 280000 };
-const SALE_OPEN: Reply = { status: 200, body: { ...PACK_BASE, packages: [REG, SA, SB], sale: { open: true, ends_at: "2026-12-10T15:59:59Z" } } };
-const SALE_ENDED: Reply = { status: 200, body: { ...PACK_BASE, packages: [REG], sale: { open: false, ends_at: "2026-12-10T15:59:59Z" } } };
+const SALE_OPEN: Reply = { status: 200, body: { ...PACK_BASE, packages: [REG, SA, SB], sale: { open: true, ends_at: "2026-12-15T15:59:59Z" } } };
+const SALE_ENDED: Reply = { status: 200, body: { ...PACK_BASE, packages: [REG], sale: { open: false, ends_at: "2026-12-15T15:59:59Z" } } };
 const ctaOf = (page: string) => /<a class="mh-btn mh-btn-primary" href="([^"]+)" data-affiliate-upgrade-cta>/.exec(page)?.[1];
 
 test("the affiliate Home's Become a Sant\u00e9 member goes to the Upgrade Sale while it is open, else to the Membership Pack (also when the pack read fails)", async () => {

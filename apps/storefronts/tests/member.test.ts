@@ -793,3 +793,18 @@ test("the store owner signs in through the same form: a small link swaps in the 
     assert.equal(contactOfCall(seen), "owner@store.test");
   });
 });
+
+test("next sms_down with offer_email is the old SMS-outage email-only offer; a missing next does the same; code_sent keeps the code boxes", async () => {
+  for (const next of ["sms_down", undefined]) {
+    await withDjango({ "signin/request": json(200, { step: "code", message: "We can email your code instead.", offer_email: true, ...(next ? { next } : {}) }) }, async () => {
+      const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", country: "PH", contact: "917 123 4567" }))).text();
+      assert.match(page, />Email me a code</);
+      assert.doesNotMatch(page, /otp-box|Send to my email|Resend by SMS/);
+    });
+  }
+  await withDjango({ "signin/request": json(200, { ...sentSms, offer_email: true }) }, async () => {
+    const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", country: "PH", contact: "917 123 4567" }))).text();
+    assert.match(page, /otp-box/);
+    assert.doesNotMatch(page, />Email me a code</);
+  });
+});

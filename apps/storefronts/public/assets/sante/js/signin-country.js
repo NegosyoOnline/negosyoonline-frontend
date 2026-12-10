@@ -39,6 +39,17 @@
     panel.style.width = w + "px";
     panel.style.left = Math.max(8, Math.min(left, vw - w - 8)) + "px";
   }
+  /* Opening the list empties its search box (caret at the start), so the first letter typed filters the list; pack-select's own close() puts the closed label
+     back, and picking a country re-syncs it, so closing without a pick keeps the selection. */
+  var wasOpen = false;
+  function blankOnOpen() {
+    var open = !!wrap && wrap.classList.contains("is-open");
+    if (open && !wasOpen) {
+      var field = wrap.querySelector(".pk-select-input");
+      if (field) { field.value = ""; try { field.setSelectionRange(0, 0); } catch (e) { /* not selectable */ } }
+    }
+    wasOpen = open;
+  }
   function setup() {
     if (window.PKSelect) window.PKSelect.init(document);
     wrap = sel.closest(".pk-select");
@@ -48,7 +59,7 @@
       code.className = "sc-cc-code";
       code.setAttribute("aria-hidden", "true");
       box.insertBefore(code, box.firstChild);
-      new MutationObserver(fit).observe(wrap, { attributes: true, attributeFilter: ["class"] });
+      new MutationObserver(function () { blankOnOpen(); fit(); }).observe(wrap, { attributes: true, attributeFilter: ["class"] });
       window.addEventListener("resize", function () { setTimeout(fit, 0); });
     }
     apply();

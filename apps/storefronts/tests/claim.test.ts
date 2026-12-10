@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { type Member, canSmsMarketing, isAffiliate, memberClaimEmailSend, memberClaimEmailVerify, isMember, membershipType, memberClaimAvailable, memberClaimFinish, memberClaimRequest, memberClaimResend, memberClaimVerify } from "../src/lib/django.ts";
-import { GET as claimGet, POST as claimPost } from "../src/app/dashboard/claim/route.ts";
-import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
+import { type Member, canSmsMarketing, isAffiliate, memberClaimEmailSend, memberClaimEmailVerify, isMember, membershipType, memberClaimAvailable, memberClaimFinish, memberClaimResend, memberClaimVerify } from "../src/lib/django.ts";
+import { GET as claimGet, POST as claimRedirectPost } from "../src/app/dashboard/claim/[[...rest]]/route.ts";
+import { GET as signInGet, POST as claimPost } from "../src/app/dashboard/sign-in/route.ts";
 import { chrome, homeDocument, memberDocument } from "../src/views/sante/member.ts";
 import { homeBody } from "../src/views/sante/member-home.ts";
 import { accountContent } from "../src/views/sante/pack-account.ts";
@@ -80,20 +80,26 @@ test("the sign-in page no longer carries the activate link, whatever the claim s
   });
 });
 
-test("the old claim page and its first steps go to sign-in with a 303; the old restart also clears the binding", async () => {
+test("CLAIM-LINK-REDIRECT: /dashboard/claim/, any subpath and any query string, GET or POST, is a 303 to sign-in and never a 404; Django is not asked", async () => {
   await withDjango({ me: unauth, "claim/status": on }, async (seen) => {
-    const g = await claimGet(get("/dashboard/claim/"));
-    assert.equal(g.status, 303);
-    assert.equal(g.headers.get("location"), "/dashboard/sign-in/");
-    const req = await claimPost(post("/dashboard/claim/", { action: "request", username: "a", mobile: "b" }));
-    assert.equal(req.status, 303);
-    assert.equal(req.headers.get("location"), "/dashboard/sign-in/");
-    const res = await claimPost(post("/dashboard/claim/", { action: "restart" }, `no_member_pre=${BINDING}`));
-    assert.equal(res.status, 303);
-    assert.equal(res.headers.get("location"), "/dashboard/sign-in/");
-    assert.ok(res.headers.getSetCookie().some((c) => c.startsWith("no_member_pre=") && /Max-Age=0|expires/i.test(c)));
-    assert.equal(seen.some((x) => x.route.startsWith("claim/request")), false); // Django is not asked
+    for (const path of ["/dashboard/claim/", "/dashboard/claim", "/dashboard/claim/x", "/dashboard/claim/?a=1", "/dashboard/claim/x/y/?utm=z"]) {
+      const g = await claimGet(get(path));
+      assert.equal(g.status, 303, path);
+      assert.equal(g.headers.get("location"), "/dashboard/sign-in/", path);
+    }
+    for (const action of ["request", "restart", "verify", "finish"]) {
+      const r = await claimRedirectPost(post("/dashboard/claim/", { action, username: "a", mobile: "b" }, `no_member_pre=${BINDING}`));
+      assert.equal(r.status, 303, action);
+      assert.equal(r.headers.get("location"), "/dashboard/sign-in/", action);
+    }
+    assert.equal(seen.length, 0);
   });
+});
+
+test("no source file posts to or links /dashboard/claim/ except the redirect route", async () => {
+  const { execSync } = await import("node:child_process");
+  const hits = execSync("grep -rlE 'action=\"[^\"]*dashboard/claim|CLAIM_PATH|href=\"[^\"]*dashboard/claim' src public || true", { cwd: new URL("..", import.meta.url).pathname }).toString().trim().split("\n").filter(Boolean);
+  assert.deepEqual(hits.filter((f) => !f.includes("src/app/dashboard/claim/")), []);
 });
 
 test("verify moves to the final-username step, prefilled; Continue goes to the one finish screen; finish sends the username, signs in and goes home", async () => {
@@ -101,23 +107,23 @@ test("verify moves to the final-username step, prefilled; Continue goes to the o
     "claim/verify": () => Response.json({ ticket: "tkt_1", full_name: "Ana Reyes", email: "ana@x.test", username: "ana_twc" }),
     "claim/finish": () => Response.json({ token: TOKEN, member: DIST }),
   }, async (seen) => {
-    const v = await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, `no_member_pre=${BINDING}`));
+    const v = await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "verify", code: "123456" }, `no_member_pre=${BINDING}`));
     const step = await v.text();
     assert.match(step, /<h1>Your Sant&eacute; User<\/h1>/);
     assert.match(step, /name="final_username" value="ana_twc"/);
     assert.match(step, /name="ticket" value="tkt_1"/);
     assert.match(step, /name="full_name" value="Ana Reyes"/); // carried to the next screen
     assert.doesNotMatch(step, /checkbox/);
-    const c = await claimPost(post("/dashboard/claim/", { action: "username", ticket: "tkt_1", full_name: "Ana Reyes", email: "ana@x.test", final_username: " ana_new " }, `no_member_pre=${BINDING}`));
+    const c = await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "username", ticket: "tkt_1", full_name: "Ana Reyes", email: "ana@x.test", final_username: " ana_new " }, `no_member_pre=${BINDING}`));
     const page = await c.text();
     assert.match(page, /name="full_name" value="Ana Reyes"/);
     assert.match(page, /name="email"[^>]*value="ana@x\.test"|value="ana@x\.test"[^>]*name="email"/);
     assert.match(page, /name="ticket" value="tkt_1"/);
     assert.match(page, /name="final_username" value="ana_new"/);
-    assert.equal((page.match(/<input /g) ?? []).length, 6); // action, ticket, username, name, email, proof: no consent box
+    assert.equal((page.match(/<input /g) ?? []).length, 7); // flow, action, ticket, username, name, email, proof: no consent box
     assert.doesNotMatch(page, /checkbox/);
     assert.equal(seen.some((s) => s.route === "claim/finish"), false); // Continue calls nothing
-    const f = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "tkt_1", full_name: " Ana R ", email: "ana@x.test", final_username: "ana_new" }, `no_member_pre=${BINDING}`));
+    const f = await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "finish", ticket: "tkt_1", full_name: " Ana R ", email: "ana@x.test", final_username: "ana_new" }, `no_member_pre=${BINDING}`));
     assert.equal(f.status, 303);
     assert.equal(f.headers.get("location"), "/dashboard/");
     const body = seen.find((s) => s.route === "claim/finish")!.body;
@@ -130,10 +136,10 @@ test("verify moves to the final-username step, prefilled; Continue goes to the o
 
 test("the username step: a blank name stays on the step; a username refusal from finish comes back under the username box, other refusals stay on finish", async () => {
   await withDjango({ "claim/finish": () => Response.json({ error: { code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: ["This username is already taken."] } } }, { status: 400 }) }, async () => {
-    const blank = await (await claimPost(post("/dashboard/claim/", { action: "username", ticket: "t", full_name: "A", email: "a@x.test", final_username: "  " }, `no_member_pre=${BINDING}`))).text();
+    const blank = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "username", ticket: "t", full_name: "A", email: "a@x.test", final_username: "  " }, `no_member_pre=${BINDING}`))).text();
     assert.match(blank, /Enter your username\./);
     assert.match(blank, /<h1>Your Sant&eacute; User<\/h1>/);
-    const taken = await (await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "t", full_name: "A", email: "a@x.test", final_username: "dup" }, `no_member_pre=${BINDING}`))).text();
+    const taken = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "finish", ticket: "t", full_name: "A", email: "a@x.test", final_username: "dup" }, `no_member_pre=${BINDING}`))).text();
     assert.match(taken, /<h1>Your Sant&eacute; User<\/h1>/);
     assert.match(taken, /id="final_username-msg" role="alert">This username is already taken\./);
     assert.match(taken, /name="final_username" value="dup"/);
@@ -143,9 +149,9 @@ test("the username step: a blank name stays on the step; a username refusal from
 
 test("verify without a binding says the code expired; a wrong code stays on the code step; finish refusal stays on finish", async () => {
   await withDjango({ "claim/verify": refusal, "claim/finish": refusal }, async () => {
-    assert.match(await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }))).text(), /no longer valid/);
-    assert.match(await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "000000" }, `no_member_pre=${BINDING}`))).text(), new RegExp(NEUTRAL));
-    const f = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "t", full_name: "A", email: "bad" }, `no_member_pre=${BINDING}`));
+    assert.match(await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "verify", code: "123456" }))).text(), /no longer valid/);
+    assert.match(await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "verify", code: "000000" }, `no_member_pre=${BINDING}`))).text(), new RegExp(NEUTRAL));
+    const f = await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "finish", ticket: "t", full_name: "A", email: "bad" }, `no_member_pre=${BINDING}`));
     const page = await f.text();
     assert.match(page, new RegExp(NEUTRAL));
     assert.match(page, /name="ticket" value="t"/);
@@ -153,7 +159,7 @@ test("verify without a binding says the code expired; a wrong code stays on the 
 });
 
 test("a foreign-origin post is forbidden and the claim calls hit their own routes", async () => {
-  const r = await claimPost(new Request(`http://${HOST}/dashboard/claim/`, { method: "POST", body: "action=request", headers: { host: HOST, "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "cross-site" } }));
+  const r = await claimPost(new Request(`http://${HOST}/dashboard/sign-in/`, { method: "POST", body: "flow=claim&action=verify", headers: { host: HOST, "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "cross-site" } }));
   assert.equal(r.status === 403 || r.status === 404, true);
   const seenUrls: string[] = [];
   const fetchImpl = (url: string) => { seenUrls.push(url); return Promise.resolve(Response.json({ ticket: "t" })); };
@@ -168,18 +174,14 @@ test("a foreign-origin post is forbidden and the claim calls hit their own route
   assert.equal(await avail(() => Response.json({ error: { code: "x" } }, { status: 503 })), false);
 });
 
-test("the real BE-1 bodies parse: request and resend carry no offer_email; a 422 claim_refused is the neutral refusal", async () => {
+test("the real BE-1 bodies parse: resend carries no offer_email; a 422 claim_refused is the neutral refusal", async () => {
   const env = { apiBase: "http://api.test", secret };
   const real = { step: "code", message: "If these details match an invited distributor, we sent a code to the mobile number." };
   const f = (res: () => Response) => ({ env, fetchImpl: (() => Promise.resolve(res())) as never });
   const a = { host: "h", visitor_ip: "", binding: BINDING };
-  assert.deepEqual(await memberClaimRequest({ ...a, username: "ana", mobile: "+639171234567" }, f(() => Response.json(real))), { state: "ok", ...real, offer_email: false });
   assert.deepEqual(await memberClaimResend(a, f(() => Response.json(real))), { state: "ok", ...real, offer_email: false });
-  assert.equal((await memberClaimRequest({ ...a, username: "ana", mobile: "x" }, f(() => Response.json({ step: "code" })))).state, "failed");
   const refused = { error: { code: "claim_refused", message: NEUTRAL, fields: {} } };
   assert.deepEqual(await memberClaimFinish({ ...a, ticket: "t", full_name: "A", email: "a@x.test", username: "ana" }, f(() => Response.json(refused, { status: 422 }))), { state: "refused", status: 422, code: "claim_refused", message: NEUTRAL, fields: {} });
-  const bad = { error: { code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: ["Enter your username."] } } };
-  assert.deepEqual(await memberClaimRequest({ ...a, username: "", mobile: "" }, f(() => Response.json(bad, { status: 400 }))), { state: "refused", status: 400, code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: "Enter your username." } });
   assert.deepEqual(await memberClaimVerify({ ...a, code: "1" }, f(() => Response.json({ ticket: "t", full_name: "Ana", email: "" }))), { state: "ok", ticket: "t", full_name: "Ana", email: "", username: "", username_step: true, email_proof_required: false, email_verified: false });
 });
 
@@ -214,12 +216,12 @@ test("an overseas verify (email_proof_required) goes to the email step; send -> 
     "claim/finish": () => Response.json({ token: TOKEN, member: AFF, kept_type: false }),
   }, async (seen) => {
     const cookie = `no_member_pre=${BINDING}`;
-    const v = await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, cookie))).text();
+    const v = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "verify", code: "123456" }, cookie))).text();
     assert.match(v, /<h1>Verify your email<\/h1>/);
     assert.match(v, /name="action" value="email_send"/);
     assert.match(v, /value="joy@x\.test"/);
     assert.doesNotMatch(v, /Your final Sant/);
-    const sendPage = await (await claimPost(post("/dashboard/claim/", { action: "email_send", ticket: "tkt_9", email: " joy@x.test ", full_name: "Joy Lim", final_username: "joy_twc", proof: "1" }, cookie))).text();
+    const sendPage = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "email_send", ticket: "tkt_9", email: " joy@x.test ", full_name: "Joy Lim", final_username: "joy_twc", proof: "1" }, cookie))).text();
     const sent1 = seen.find((x) => x.route === "claim/email/send")!.body;
     assert.deepEqual([sent1.ticket, sent1.email, sent1.binding], ["tkt_9", "joy@x.test", BINDING]);
     assert.match(sendPage, /<h1>Enter the code from your email<\/h1>/);
@@ -227,16 +229,16 @@ test("an overseas verify (email_proof_required) goes to the email step; send -> 
     assert.match(sendPage, /data-pp-count="60"/); // the resend countdown, as the SMS step
     assert.match(sendPage, /name="action" value="email_verify"/);
     assert.match(sendPage, /If this email can be used, we sent a code to it\./);
-    const verified = await (await claimPost(post("/dashboard/claim/", { action: "email_verify", code: "654321", ticket: "tkt_9", email: "joy@x.test", full_name: "Joy Lim", final_username: "joy_twc", proof: "1" }, cookie))).text();
+    const verified = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "email_verify", code: "654321", ticket: "tkt_9", email: "joy@x.test", full_name: "Joy Lim", final_username: "joy_twc", proof: "1" }, cookie))).text();
     assert.equal(seen.find((x) => x.route === "claim/email/verify")!.body.code, "654321");
     assert.match(verified, /<h1>Your Sant&eacute; User<\/h1>/);
     assert.match(verified, /name="proof" value="verified"/);
-    const fin = await (await claimPost(post("/dashboard/claim/", { action: "username", ticket: "tkt_9", email: "joy@x.test", full_name: "Joy Lim", final_username: "joy_twc", proof: "verified" }, cookie))).text();
+    const fin = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "username", ticket: "tkt_9", email: "joy@x.test", full_name: "Joy Lim", final_username: "joy_twc", proof: "verified" }, cookie))).text();
     assert.match(fin, /<h1>Almost done<\/h1>/);
     assert.match(fin, /<input id="email"[^>]* disabled/); // the verified email is disabled, not editable
     assert.match(fin, /<input type="hidden" name="email" value="joy@x\.test">/); // and still travels to finish
     assert.match(fin, /Your verified email is where we send your sign-in codes/);
-    const done = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "tkt_9", email: "joy@x.test", full_name: "Joy Lim", final_username: "joy_twc", proof: "verified" }, cookie));
+    const done = await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "finish", ticket: "tkt_9", email: "joy@x.test", full_name: "Joy Lim", final_username: "joy_twc", proof: "verified" }, cookie));
     assert.equal(done.status, 303);
     assert.equal(done.headers.get("location"), "/dashboard/");
   });
@@ -244,25 +246,25 @@ test("an overseas verify (email_proof_required) goes to the email step; send -> 
 
 test("a +63 verify skips the email proof; an email refusal or a wrong email code stays on its step with the neutral words; resend and Use a different email work", async () => {
   await withDjango({ "claim/verify": () => Response.json({ ticket: "t", full_name: "A", email: "", username: "a" }) }, async () => {
-    assert.match(await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, `no_member_pre=${BINDING}`))).text(), /Your Sant&eacute; User/);
+    assert.match(await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "verify", code: "123456" }, `no_member_pre=${BINDING}`))).text(), /Your Sant&eacute; User/);
   });
   await withDjango({ "claim/email/send": refusal, "claim/email/verify": () => Response.json({ error: { code: "code_invalid", message: "That code is not right.", fields: {} } }, { status: 400 }) }, async () => {
     const cookie = `no_member_pre=${BINDING}`;
-    const bad = await (await claimPost(post("/dashboard/claim/", { action: "email_send", ticket: "t", email: "x@x.test", proof: "1" }, cookie))).text();
+    const bad = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "email_send", ticket: "t", email: "x@x.test", proof: "1" }, cookie))).text();
     assert.match(bad, new RegExp(NEUTRAL));
     assert.match(bad, /<h1>Verify your email<\/h1>/);
-    const wrong = await (await claimPost(post("/dashboard/claim/", { action: "email_verify", code: "000000", ticket: "t", email: "x@x.test", proof: "1" }, cookie))).text();
+    const wrong = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "email_verify", code: "000000", ticket: "t", email: "x@x.test", proof: "1" }, cookie))).text();
     assert.match(wrong, /That code is not right\./);
     assert.match(wrong, /name="ticket" value="t"/);
-    const back = await (await claimPost(post("/dashboard/claim/", { action: "email_change", ticket: "t", email: "x@x.test", proof: "1" }, cookie))).text();
+    const back = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "email_change", ticket: "t", email: "x@x.test", proof: "1" }, cookie))).text();
     assert.match(back, /<h1>Verify your email<\/h1>/);
   });
-  await withDjango({}, async () => assert.match(await (await claimPost(post("/dashboard/claim/", { action: "email_verify", code: "1", ticket: "t" }))).text(), /no longer valid/)); // no binding
+  await withDjango({}, async () => assert.match(await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "email_verify", code: "1", ticket: "t" }))).text(), /no longer valid/)); // no binding
 });
 
 test("finish with kept_type sends the person Home with the one neutral line; the client reads email/send, email/verify and kept_type", async () => {
   await withDjango({ "claim/finish": () => Response.json({ token: TOKEN, member: DIST, kept_type: true }), me: () => Response.json({ member: DIST }), "member/pack": unauth }, async () => {
-    const f = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "t", full_name: "A", email: "a@x.test", final_username: "ana" }, `no_member_pre=${BINDING}`));
+    const f = await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "finish", ticket: "t", full_name: "A", email: "a@x.test", final_username: "ana" }, `no_member_pre=${BINDING}`));
     assert.equal(f.headers.get("location"), "/dashboard/?claimed=kept");
   });
   const env = { apiBase: "http://api.test", secret };
@@ -295,12 +297,12 @@ test("sign-in accepts a +CC number: an overseas mobile is sent as E.164, a Phili
 
 test("the distributor's step is Your Santé User and says to enter their Santé username; the field, its validation and errors are as before", async () => {
   await withDjango({ "claim/verify": () => Response.json({ ticket: "t1", full_name: "Ana", email: "a@x.test", username: "ana_twc", username_step: true }) }, async () => {
-    const page = await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, `no_member_pre=${BINDING}`))).text();
+    const page = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "verify", code: "123456" }, `no_member_pre=${BINDING}`))).text();
     assert.match(page, /<h1>Your Sant&eacute; User<\/h1>/);
     assert.match(page, /This is your Sant&eacute; username\. Enter your Sant&eacute; username here\./);
     assert.match(page, /id="final_username"[^>]*value="ana_twc"[^>]*required/);
     assert.doesNotMatch(page, /Your final Sant/);
-    const blank = await (await claimPost(post("/dashboard/claim/", { action: "username", ticket: "t1", full_name: "Ana", email: "a@x.test", final_username: " " }, `no_member_pre=${BINDING}`))).text();
+    const blank = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "username", ticket: "t1", full_name: "Ana", email: "a@x.test", final_username: " " }, `no_member_pre=${BINDING}`))).text();
     assert.match(blank, /Enter your username\./);
   });
 });
@@ -311,11 +313,11 @@ test("an affiliate (PH) verify skips the username step: straight to the finish s
     "claim/finish": () => Response.json({ token: TOKEN, member: AFF, kept_type: false }),
   }, async (seen) => {
     const cookie = `no_member_pre=${BINDING}`;
-    const step = await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, cookie))).text();
+    const step = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "verify", code: "123456" }, cookie))).text();
     assert.match(step, /<h1>Almost done<\/h1>/);
     assert.doesNotMatch(step, /Sant&eacute; User|Sant\u00e9 User|final_username" value="[^"]/);
     assert.match(step, /name="ustep" value="0"/);
-    const done = await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "t2", full_name: "Aida", email: "aida@x.test", final_username: "", ustep: "0" }, cookie));
+    const done = await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "finish", ticket: "t2", full_name: "Aida", email: "aida@x.test", final_username: "", ustep: "0" }, cookie));
     assert.equal(done.status, 303);
     assert.equal(seen.find((x) => x.route === "claim/finish")!.body.username, "");
   });
@@ -329,22 +331,22 @@ test("an overseas affiliate: verify -> email -> code -> verified goes to finish,
     "claim/finish": () => Response.json({ token: TOKEN, member: AFF, kept_type: false }),
   }, async (seen) => {
     const cookie = `no_member_pre=${BINDING}`;
-    const v = await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, cookie))).text();
+    const v = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "verify", code: "123456" }, cookie))).text();
     assert.match(v, /<h1>Verify your email<\/h1>/);
     assert.match(v, /name="ustep" value="0"/);
-    const sendPage = await (await claimPost(post("/dashboard/claim/", { action: "email_send", ticket: "t3", email: "joy@x.test", full_name: "Joy", ustep: "0", proof: "1" }, cookie))).text();
+    const sendPage = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "email_send", ticket: "t3", email: "joy@x.test", full_name: "Joy", ustep: "0", proof: "1" }, cookie))).text();
     assert.match(sendPage, /name="ustep" value="0"/);
-    const verified = await (await claimPost(post("/dashboard/claim/", { action: "email_verify", code: "654321", ticket: "t3", email: "joy@x.test", full_name: "Joy", ustep: "0", proof: "1" }, cookie))).text();
+    const verified = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "email_verify", code: "654321", ticket: "t3", email: "joy@x.test", full_name: "Joy", ustep: "0", proof: "1" }, cookie))).text();
     assert.match(verified, /<h1>Almost done<\/h1>/);
     assert.doesNotMatch(verified, /Sant&eacute; User/);
-    await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "t3", email: "joy@x.test", full_name: "Joy", final_username: "typed_by_attacker", ustep: "0", proof: "verified" }, cookie));
+    await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "finish", ticket: "t3", email: "joy@x.test", full_name: "Joy", final_username: "typed_by_attacker", ustep: "0", proof: "verified" }, cookie));
     assert.equal(seen.find((x) => x.route === "claim/finish")!.body.username, "");
   });
 });
 
 test("an affiliate finish refused with a username field error stays on the finish screen (no username step to go back to)", async () => {
   await withDjango({ "claim/finish": () => Response.json({ error: { code: "invalid_request", message: "Some values are missing or invalid.", fields: { username: ["Taken."] } } }, { status: 400 }) }, async () => {
-    const page = await (await claimPost(post("/dashboard/claim/", { action: "finish", ticket: "t", full_name: "A", email: "a@x.test", ustep: "0" }, `no_member_pre=${BINDING}`))).text();
+    const page = await (await claimPost(post("/dashboard/sign-in/", { flow: "claim", action: "finish", ticket: "t", full_name: "A", email: "a@x.test", ustep: "0" }, `no_member_pre=${BINDING}`))).text();
     assert.match(page, /<h1>Almost done<\/h1>/);
   });
 });

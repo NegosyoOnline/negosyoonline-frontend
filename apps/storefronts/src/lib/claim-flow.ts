@@ -1,29 +1,26 @@
-/* LEGACY-CLAIM-VIA-SIGNIN (z8uq9mrr6p): the claim now starts on the sign-in page, so the old page (GET) and its first steps (request, restart) send the visitor to
-   /dashboard/sign-in/ with a 303. The later steps (code, email proof, username, finish) are still posted here by the forms the sign-in page renders.
-   Before: the distributor claim page, /dashboard/claim/ (ClickUp z8uq9mn1rc): TWC username + mobile, a code by text, then the
-   name and an email, and the person is signed in. Django decides every answer and its words (one neutral message for
-   every no); this page shows them. While Django answers 404 (DISTRIBUTOR_CLAIM_ENABLED off) the page is the neutral
-   not-found. The attempt's binding lives in the same 10-minute cookie as sign-in's; a good finish puts the session in
-   this host's own cookie. Never cached, never indexed. */
-import { CHECKOUT, MEMBER, MEMBER_MAX_AGE, MEMBER_PRE, MEMBER_PRE_MAX_AGE, clearCookie, newToken, setCookie } from "../../../lib/cookies.ts";
+/* The claim steps after the TWC username (code, email proof, final username, finish), now posted to the sign-in page, /dashboard/sign-in/, with the hidden
+   field flow=claim (LEGACY-CLAIM-VIA-SIGNIN, ClickUp z8uq9mrr6p). Django decides every answer and its words (one neutral message for every no); this shows them.
+   While Django answers 404 (DISTRIBUTOR_CLAIM_ENABLED off) the page is the neutral not-found. The attempt's binding lives in the same 10-minute cookie as sign-in's;
+   a good finish puts the session in this host's own cookie. */
+import { CHECKOUT, MEMBER, MEMBER_MAX_AGE, MEMBER_PRE, MEMBER_PRE_MAX_AGE, clearCookie, newToken, setCookie } from "./cookies.ts";
 import {
   memberClaimEmailSend, memberClaimEmailVerify, memberClaimFinish, memberClaimResend, memberClaimVerify, type MemberRefusal,
-} from "../../../lib/django.ts";
-import { postedForm } from "../../../lib/form.ts";
-import { htmlResponse } from "../../../lib/html.ts";
-import { callFor, forbidden, postIsSameOrigin, redirect } from "../../../lib/member.ts";
-import { siteFor } from "../../../lib/site.ts";
-import { neutralNotFound } from "../../../views/neutral.ts";
-import { claimDocument, claimModel, type ClaimModel } from "../../../views/sante/claim.ts";
-import { HOME_PATH, SIGN_IN_PATH, chrome } from "../../../views/sante/member.ts";
+} from "./django.ts";
+import { htmlResponse } from "./html.ts";
+import { callFor, redirect } from "./member.ts";
+import { siteFor } from "./site.ts";
+import { neutralNotFound } from "../views/neutral.ts";
+import { claimDocument, claimModel, type ClaimModel } from "../views/sante/claim.ts";
+import { HOME_PATH, chrome } from "../views/sante/member.ts";
 
-export const dynamic = "force-dynamic";
+/** The actions a flow=claim post can carry. */
+export const CLAIM_ACTIONS = ["verify", "resend", "username", "email_send", "email_verify", "email_change", "finish"];
 
 const COUNTDOWN = 60; // a code sent just now can be asked for again in a minute
 const TRY_AGAIN = "Please try again shortly.";
 const EXPIRED = "This code has expired. Request a new one.";
 
-type SiteOf = NonNullable<Awaited<ReturnType<typeof siteFor>>>;
+export type SiteOf = NonNullable<Awaited<ReturnType<typeof siteFor>>>;
 const page = (site: SiteOf, model: ClaimModel, status = 200): Response => htmlResponse(claimDocument(chrome(site), model), status);
 
 const refused = (r: MemberRefusal, over: Partial<ClaimModel>): { model: ClaimModel; status: number } => {
@@ -35,27 +32,11 @@ const refused = (r: MemberRefusal, over: Partial<ClaimModel>): { model: ClaimMod
 
 const failedModel = (over: Partial<ClaimModel>): ClaimModel => claimModel({ ...over, error_code: "unavailable", error_message: TRY_AGAIN });
 
-export async function GET(request: Request): Promise<Response> {
-  const site = await siteFor(request);
-  if (!site) return neutralNotFound();
-  return redirect(SIGN_IN_PATH);
-}
-
-export async function POST(request: Request): Promise<Response> {
-  const site = await siteFor(request);
-  if (!site) return neutralNotFound();
-  if (!postIsSameOrigin(request)) return forbidden();
+export async function claimStep(request: Request, site: SiteOf, posted: URLSearchParams): Promise<Response> {
   const call = callFor(request);
-  const posted = await postedForm(request);
-  const action = posted.get("action") ?? "request";
+  const action = posted.get("action") ?? "";
   const base = { host: call.host, visitor_ip: call.visitor_ip };
   const c = { env: call.env };
-
-  if (action === "restart" || action === "request") {
-    const response = redirect(SIGN_IN_PATH);
-    clearCookie(response, request, MEMBER_PRE);
-    return response;
-  }
 
   if (action === "verify" || action === "finish" || action === "username" || action === "email_send" || action === "email_verify" || action === "email_change") {
     if (!call.binding) return page(site, claimModel({ step: "code", error_code: "code_expired", error_message: EXPIRED, field_errors: { code: EXPIRED } }));
@@ -134,4 +115,4 @@ export async function POST(request: Request): Promise<Response> {
   return response;
 }
 
-export { neutralNotFound as PUT, neutralNotFound as PATCH, neutralNotFound as DELETE, neutralNotFound as OPTIONS };
+

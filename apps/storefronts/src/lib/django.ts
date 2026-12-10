@@ -493,9 +493,6 @@ function claimAnswer(body: unknown): ClaimAnswer | null {
     : null;
 }
 
-export function memberClaimRequest(args: SignInStep & { username: string; mobile: string }, c: Calls) {
-  return memberPost("claim/request", args, claimAnswer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
-}
 
 export function memberClaimResend(args: SignInStep, c: Calls) {
   return memberPost("claim/resend", args, claimAnswer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);

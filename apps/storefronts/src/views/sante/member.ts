@@ -23,7 +23,6 @@ import { footerBottom } from "./footer-business.ts";
 import { partnerShopUrl } from "./partner-shop.ts";
 
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
-export const CLAIM_PATH = "/dashboard/claim/";
 export const HOME_PATH = "/dashboard/";
 export const USERNAME_PATH = "/dashboard/username/"; // the one-time "Your final Santé username" step (USERNAME-FINAL-AT-ONBOARDING)
 export const PURCHASES_PATH = "/dashboard/purchases/";
@@ -444,8 +443,6 @@ export type SignInModel = {
   /* The username step: the typed username kept after a mismatch, and "no_email" / "claimed" when Django says nothing was sent (a banner and no form). */
   username: string;
   username_state: "" | "no_email" | "claimed";
-  /* SIGNIN-MOBILE-ONLY-EMAIL-FALLBACK: the contact box is a mobile (a country picker and the number) or, for the store owner alone, "email". */
-  mode: "" | "email";
   /* The ISO code of the picked country of the mobile box; Philippines (+63) unless the visitor picked another. */
   country: string;
   /* A PH code went by SMS and an email is on file: "Send to my email" sits beside "Resend by SMS" (both wait out the same countdown). Carried in a hidden field. */
@@ -457,7 +454,7 @@ export const CYRA_FACEBOOK_URL = "https://www.facebook.com/contactcyra";
 export const CYRA_LINK_LABEL = "Message Cyra on Facebook";
 
 export function signInModel(over: Partial<SignInModel> = {}): SignInModel {
-  return { step: "contact", next: "", message: "", sent_to: "", sent_via: "", intl: false, offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, contact: "", username: "", username_state: "", mode: "", country: "PH", email_after: false, ...over };
+  return { step: "contact", next: "", message: "", sent_to: "", sent_via: "", intl: false, offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, contact: "", username: "", username_state: "", country: "PH", email_after: false, ...over };
 }
 
 const nextField = (next: string) => (next ? html`<input type="hidden" name="next" value="${next}">` : "");
@@ -541,12 +538,12 @@ ${icon}
 <h1>Activate your account</h1>
 ${m.username_state ? html`<div class="note bad" role="alert">${m.error_message}</div>${m.username_state === "no_email" ? html`<p class="sc-center"><a class="btn ghost" href="${CYRA_FACEBOOK_URL}" target="_blank" rel="noopener noreferrer">${CYRA_LINK_LABEL}</a></p>` : ""}`
   : m.error_message && !f ? html`<div class="note bad" role="alert">${m.error_message}</div>` : ""}
-${m.username_state ? "" : html`<p class="sc-lead">We found your invitation. Enter your Sant&eacute; username to continue.</p>
+${m.username_state ? "" : html`<p class="sc-lead">We found your invitation. Enter your TWC username to continue.</p>
 <form method="post" data-pp-busy-msg="Sending your code&hellip;">
 <input type="hidden" name="action" value="username">
 ${nextField(m.next)}
 <div class="fld">
-<label for="username">Sant&eacute; username</label>
+<label for="username">TWC username</label>
 <div class="sc-phone${f ? " bad" : ""}"><input id="username" class="sc-phone-input" type="text" name="username" value="${m.username}" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" required${f ? safe(' aria-invalid="true" aria-describedby="username-msg"') : ""}></div>
 ${f ? html`<p class="err" id="username-msg" role="alert">${f}</p>` : ""}
 </div>
@@ -558,15 +555,10 @@ ${nextField(m.next)}
 </form>
 </div>`;
   }
-  const mode = m.mode;
   const cc = countryOf(m.country);
   const fe = m.field_errors.contact;
   const attrs = fe ? safe(' autofocus aria-invalid="true" aria-describedby="contact-msg"') : "";
-  const q = (v: string) => `${SIGN_IN_PATH}?${new URLSearchParams({ ...(m.next ? { next: m.next } : {}), ...(v ? { mode: v } : {}) }).toString()}`.replace(/\?$/, "");
-  const input = mode === "email"
-    ? html`<label for="contact">Email</label>
-<div class="sc-phone${fe ? " bad" : ""}"><input id="contact" class="sc-phone-input" type="text" name="contact" value="${m.contact}" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${attrs}></div>`
-    : html`<label for="contact">Mobile number</label>
+  const input = html`<label for="contact">Mobile number</label>
 <div class="sc-phone${fe ? " bad" : ""}"><div class="sc-cc"><select name="country" data-pk-select aria-label="Country">${COUNTRIES.map((c) => html`<option value="${c.iso}" data-dial="${c.dial}" data-min="${String(c.min)}" data-max="${String(c.max)}" data-ph="${c.iso === "PH" ? "9XX XXX XXXX" : "X".repeat(c.max)}"${c.iso === cc.iso ? html` selected` : ""}>${c.name} (+${c.dial})</option>`)}</select></div><input id="contact" class="sc-phone-input" type="tel" name="contact" value="${m.contact}" inputmode="tel" autocomplete="tel-national" placeholder="${cc.iso === "PH" ? "9XX XXX XXXX" : "X".repeat(cc.max)}" maxlength="${String(cc.max + 2)}" required${attrs}></div>`;
   const noEmail = m.username_state === "no_email";
   return html`<div class="sc-card">
@@ -575,10 +567,9 @@ ${icon}
 ${smsPaused ? html`<div class="note warn" role="alert"><b>${m.error_message}</b>${m.hint ? html`<br>${m.hint}` : ""}</div>`
   : noEmail ? html`<div class="note bad" role="alert">${m.error_message}</div><p class="sc-center"><a class="btn ghost" href="${CYRA_FACEBOOK_URL}" target="_blank" rel="noopener noreferrer">${CYRA_LINK_LABEL}</a></p>`
   : m.error_message && noFieldErrors ? html`<div class="note bad" role="alert">${m.error_message}</div>`
-  : html`<p class="sc-lead">${mode === "email" ? html`<strong>Store owners only.</strong> Enter the email of your store owner account. We&rsquo;ll send a one-time code to it.` : html`<strong>For Sant&eacute; members only.</strong> Enter the mobile number you registered with to log in to your member dashboard. We&rsquo;ll send a one-time code to it &mdash; no password needed.`}</p>`}
+  : html`<p class="sc-lead"><strong>For Sant&eacute; members only.</strong> Enter the mobile number you registered with to log in to your member dashboard. We&rsquo;ll send a one-time code to it &mdash; no password needed.</p>`}
 <form method="post" data-pp-busy-msg="Sending your code&hellip;">
 <input type="hidden" name="action" value="request">
-${mode ? html`<input type="hidden" name="mode" value="${mode}">` : ""}
 ${nextField(m.next)}
 <div class="fld">
 ${input}
@@ -586,14 +577,13 @@ ${fe ? html`<p class="err" id="contact-msg" role="alert">${fe}</p>` : ""}
 </div>
 <button class="btn" type="submit" data-pp-busy-label="Sending OTP&hellip;">Send Verification Code</button>
 </form>
-<p class="sc-center sc-claim">${mode ? html`<a class="link-btn" href="${q("")}">&larr; Use a mobile number</a>` : orders ? "" : html`<a class="link-btn" href="${q("email")}">Store owner? Sign in with email</a>`}</p>
 </div>`;
 }
 
 export const SIGN_IN_SCRIPTS = ["js/pack-otp.js", "js/pack-busy.js", "js/pack-code-timer.js"];
 
 export function signInDocument(v: Chrome, m: SignInModel): Markup {
-  const picker = m.step === "contact" && !m.mode;
+  const picker = m.step === "contact";
   return memberDocument(v, {
     title: m.next === "orders" ? "Track Your Orders" : "Member Login",
     member: null,

@@ -12,7 +12,6 @@ import { GET as homeGet } from "../src/app/dashboard/route.ts";
 import { POST as signOutPost, GET as signOutGet } from "../src/app/dashboard/sign-out/route.ts";
 import { assetVersions } from "../src/lib/assets.ts";
 import { chrome, homeDocument, nextKey, nextTarget, signInDocument, signInModel, SECTIONS, TEXT_ME_ENABLED } from "../src/views/sante/member.ts";
-import { POST as claimPost } from "../src/app/dashboard/claim/route.ts";
 import { CYRA_FACEBOOK_URL } from "../src/views/sante/member.ts";
 import { FILLED, SITE } from "./site.ts";
 
@@ -605,7 +604,7 @@ test("an answer without next is today's code step; next=not_found and next=claim
   }
 });
 
-test("next=username shows the username step; posting it sends only the username, and a sent code is the claim code step posting to /dashboard/claim/", async () => {
+test("next=username shows the username step; posting it sends only the username, and a sent code is the claim code step posting back to sign-in with flow=claim", async () => {
   await withDjango({
     "signin/request": reqAnswer("username", "Enter your Santé username to activate your account."),
     "signin/username": json(200, { next: "code_sent", channel: "sms", sent_to: "", message: "We sent a code by text to the mobile number on your invitation." }),
@@ -613,8 +612,8 @@ test("next=username shows the username step; posting it sends only the username,
     const step = await signInPost(post("/dashboard/sign-in/", { action: "request", contact: "917 123 4567" }));
     const page = await step.text();
     assert.match(page, /<h1>Activate your account<\/h1>/);
-    assert.match(page, /We found your invitation\. Enter your Sant&eacute; username to continue\./);
-    assert.match(page, /<label for="username">Sant&eacute; username<\/label>/);
+    assert.match(page, /We found your invitation\. Enter your TWC username to continue\./);
+    assert.match(page, /<label for="username">TWC username<\/label>/);
     assert.match(page, />Send Verification Code</);
     assert.match(page, /&larr; Use a different number/);
     assert.ok(setCookies(step).some((c) => c.startsWith("no_member_pre=")));
@@ -626,7 +625,9 @@ test("next=username shows the username step; posting it sends only the username,
     const code = await r.text();
     assert.equal((code.match(/class="otp-box[ "]/g) ?? []).length, 6);
     assert.match(code, /We sent a code by text to the mobile number on your invitation\./);
-    assert.match(code, /<form method="post" action="\/dashboard\/claim\/" class="sc-otp"/);
+    assert.match(code, /<form method="post" action="\/dashboard\/sign-in\/" class="sc-otp"/);
+    assert.match(code, /<input type="hidden" name="flow" value="claim">/);
+    assert.doesNotMatch(code, /dashboard\/claim/);
     assert.doesNotMatch(code, /<form method="post">/); // every claim form names its action
     assert.ok(setCookies(r).some((c) => c.startsWith(`no_member_pre=${BINDING}`)));
   });
@@ -673,17 +674,12 @@ test("username step: a lost binding goes back to the number box, a 429 stays on 
   });
 });
 
-test("claim verify with email_verified skips the email proof; the old claim request post goes to sign-in", async () => {
+test("claim verify with email_verified skips the email proof, posted to sign-in with flow=claim; a flow-less verify is the sign-in verify", async () => {
   await withDjango({ "claim/verify": json(200, { ticket: "t1", full_name: "Ana", email: "a@x.test", username: "ana", username_step: true, email_proof_required: false, email_verified: true }) }, async () => {
-    const page = await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, {}, `no_member_pre=${BINDING}`))).text();
+    const page = await (await signInPost(post("/dashboard/sign-in/", { flow: "claim", action: "verify", code: "123456" }, {}, `no_member_pre=${BINDING}`))).text();
     assert.match(page, /<h1>Your Sant&eacute; User<\/h1>/);
     assert.match(page, /name="proof" value="verified"/);
     assert.doesNotMatch(page, /Verify your email/);
-  });
-  await withDjango({}, async () => {
-    const r = await claimPost(post("/dashboard/claim/", { action: "request", username: "a", mobile: "b" }));
-    assert.equal(r.status, 303);
-    assert.equal(r.headers.get("location"), "/dashboard/sign-in/");
   });
 });
 
@@ -782,17 +778,24 @@ test("an overseas member with no email: the Cyra message and link, no code step,
   });
 });
 
-test("the store owner signs in through the same form: a small link swaps in the email box, which posts the address as typed, with no country picker", async () => {
-  await withDjango({ me: unauth, "signin/request": json(200, sentSms) }, async (seen) => {
-    const phone = await (await signInGet(get("/dashboard/sign-in/"))).text();
-    assert.match(phone, /<a class="link-btn" href="\/dashboard\/sign-in\/\?mode=email">Store owner\? Sign in with email<\/a>/);
-    const page = await (await signInGet(get("/dashboard/sign-in/?mode=email"))).text();
-    assert.match(page, /<label for="contact">Email<\/label>/);
-    assert.match(page, /name="mode" value="email"/);
-    assert.doesNotMatch(page, /name="country"|signin-country/);
-    await signInPost(post("/dashboard/sign-in/", { action: "request", mode: "email", contact: " owner@store.test " }));
-    assert.equal(contactOfCall(seen), "owner@store.test");
+test("no store-owner email link or email mode: the sign-in page is the mobile box only, and ?mode=email changes nothing", async () => {
+  await withDjango({ me: unauth }, async () => {
+    for (const url of ["/dashboard/sign-in/", "/dashboard/sign-in/?mode=email"]) {
+      const page = await (await signInGet(get(url))).text();
+      assert.doesNotMatch(page, /Store owner|Sign in with email|name="mode"|mode=email/);
+      assert.match(page, /<label for="contact">Mobile number<\/label>/);
+      assert.match(page, /name="country"/);
+      assert.match(page, /signin-country\.js/);
+    }
   });
+});
+
+test("the country picker opens blank: signin-country.js empties the search box on open and leaves pack-select's own close to restore the label", async () => {
+  const { readFileSync } = await import("node:fs");
+  const js = readFileSync(new URL("../public/assets/sante/js/signin-country.js", import.meta.url), "utf8");
+  assert.match(js, /blankOnOpen/);
+  assert.match(js, /field\.value = ""/);
+  assert.match(js, /setSelectionRange\(0, 0\)/);
 });
 
 test("next sms_down with offer_email is the old SMS-outage email-only offer; a missing next does the same; code_sent keeps the code boxes", async () => {

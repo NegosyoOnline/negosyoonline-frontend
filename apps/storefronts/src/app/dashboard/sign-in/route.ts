@@ -16,6 +16,7 @@ import { htmlResponse } from "../../../lib/html.ts";
 import { callFor, forbidden, maskEmail, postIsSameOrigin, redirect } from "../../../lib/member.ts";
 import { countryIso, e164Of } from "../../../views/sante/countries.ts";
 import { siteFor } from "../../../lib/site.ts";
+import { CLAIM_ACTIONS, claimStep } from "../../../lib/claim-flow.ts";
 import { claimDocument, claimModel } from "../../../views/sante/claim.ts";
 import { neutralNotFound } from "../../../views/neutral.ts";
 import {
@@ -31,7 +32,7 @@ const EXPIRED = "This code has expired. Request a new one.";
 type SiteOf = NonNullable<Awaited<ReturnType<typeof siteFor>>>;
 const page = async (_request: Request, site: SiteOf, model: SignInModel, status = 200): Promise<Response> => htmlResponse(signInDocument(chrome(site), model), status);
 
-/* LEGACY-CLAIM-VIA-SIGNIN: a legacy invite's claim code step is the claim page's code step, whose forms post to /dashboard/claim/. */
+/* LEGACY-CLAIM-VIA-SIGNIN: a legacy invite's claim code step is the claim code step, whose forms post back to this route with flow=claim (src/lib/claim-flow.ts). */
 const claimCodePage = (site: SiteOf, message: string): Response => htmlResponse(claimDocument(chrome(site), claimModel({ step: "code", message, resend_in: COUNTDOWN })));
 
 /** The refusal a person sees: TWCinc's _errors(exc) and _status(exc). */
@@ -48,9 +49,6 @@ function failedModel(over: Partial<SignInModel>): SignInModel {
   return signInModel({ ...over, error_code: "unavailable", error_message: TRY_AGAIN });
 }
 
-/* The contact box: the mobile box with its country picker (""), or, for the store owner alone, an email ("email"). */
-const modeOf = (v: string | null | undefined): SignInModel["mode"] => (v === "email" ? v : "");
-
 export async function GET(request: Request): Promise<Response> {
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
@@ -60,7 +58,7 @@ export async function GET(request: Request): Promise<Response> {
   if (me.state === "ok") return redirect(HOME_PATH);
   if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
   const key = nextKey(new URL(request.url).searchParams.get("next"));
-  const response = await page(request, site, signInModel({ next: key, mode: modeOf(new URL(request.url).searchParams.get("mode")) }));
+  const response = await page(request, site, signInModel({ next: key }));
   if (call.member_token) clearCookie(response, request, MEMBER); // a session Django no longer knows
   if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the number box
   return response;
@@ -84,16 +82,18 @@ export async function POST(request: Request): Promise<Response> {
   const key = nextKey(posted.get("next"));
   const action = posted.get("action") ?? "request";
   const carried = action === "request" ? maskEmail(posted.get("contact") ?? "") : sentTo(posted);
-  const mode = modeOf(posted.get("mode"));
   const country = countryIso(posted.get("country"));
-  /* A mobile is joined to its country's code here (E.164); the store owner's email goes as typed. */
-  const contactValue = (raw: string): string => (mode === "email" || raw.includes("@") ? raw.trim() : e164Of(country, raw));
+  /* A mobile is joined to its country's code here (E.164). */
+  const contactValue = (raw: string): string => (raw.includes("@") ? raw.trim() : e164Of(country, raw));
   /* An overseas (not +63) mobile: Django emails its code, so the code step is an email send and stays one through resend and verify (the hidden "intl" field carries it). */
-  const intl = action === "request" ? mode !== "email" && !(posted.get("contact") ?? "").includes("@") && !contactValue(posted.get("contact") ?? "").startsWith("+63") : posted.get("intl") === "1";
+  const intl = action === "request" ? !(posted.get("contact") ?? "").includes("@") && !contactValue(posted.get("contact") ?? "").startsWith("+63") : posted.get("intl") === "1";
   const via = intl && action !== "request" ? "email" : sentVia(posted, action);
   const emailOk = posted.get("email_ok") === "1" && via === ""; // the email fallback of a PH code, carried from the page that offered it
   const base = { host: call.host, visitor_ip: call.visitor_ip };
   const c = { env: call.env };
+
+  /* The claim steps after the TWC username step post here with flow=claim (the claim page is gone; /dashboard/claim/ only redirects here). */
+  if (posted.get("flow") === "claim" && CLAIM_ACTIONS.includes(action)) return claimStep(request, site, posted);
 
   if (action === "restart") {
     const response = await page(request, site, signInModel({ next: key }));
@@ -153,10 +153,10 @@ export async function POST(request: Request): Promise<Response> {
     const answer: SignInAnswer = result;
     /* Nothing was sent: the overseas member with no email (and an invite with none) gets the Cyra message and link. */
     if (action === "request" && answer.next === "no_email") {
-      response = await page(request, site, signInModel({ step: "contact", next: key, mode, country, contact: posted.get("contact") ?? "", username_state: "no_email", error_message: answer.message }));
+      response = await page(request, site, signInModel({ step: "contact", next: key, country, contact: posted.get("contact") ?? "", username_state: "no_email", error_message: answer.message }));
     } else if (action === "request" && (answer.next === "not_found" || answer.next === "claimed")) {
       /* Nothing was sent: the message sits under the box and the typed value stays. */
-      response = await page(request, site, signInModel({ step: "contact", next: key, mode, country, contact: posted.get("contact") ?? "", error_message: answer.message, field_errors: { contact: answer.message } }));
+      response = await page(request, site, signInModel({ step: "contact", next: key, country, contact: posted.get("contact") ?? "", error_message: answer.message, field_errors: { contact: answer.message } }));
     } else if (action === "request" && answer.next === "username") {
       response = await page(request, site, signInModel({ step: "username", next: key, message: answer.message }));
     } else response = await page(request, site, signInModel({
@@ -167,10 +167,10 @@ export async function POST(request: Request): Promise<Response> {
       sms_in: 0, email_in: COUNTDOWN,
     }));
   } else if (result.state === "refused") {
-    const { model, status } = refused(result, { step, next: key, sent_to: carried, sent_via: via, email_after: step === "code" && emailOk, ...(step === "contact" ? { mode, country, contact: posted.get("contact") ?? "" } : {}) });
+    const { model, status } = refused(result, { step, next: key, sent_to: carried, sent_via: via, email_after: step === "code" && emailOk, ...(step === "contact" ? { country, contact: posted.get("contact") ?? "" } : {}) });
     response = await page(request, site, model, status);
   } else {
-    response = await page(request, site, failedModel({ step, next: key, email_after: step === "code" && emailOk, ...(step === "contact" ? { mode, country, contact: posted.get("contact") ?? "" } : {}) }));
+    response = await page(request, site, failedModel({ step, next: key, email_after: step === "code" && emailOk, ...(step === "contact" ? { country, contact: posted.get("contact") ?? "" } : {}) }));
   }
   setCookie(response, request, MEMBER_PRE, binding, MEMBER_PRE_MAX_AGE);
   return response;

@@ -15,6 +15,7 @@ import { postedForm } from "../../../lib/form.ts";
 import { htmlResponse } from "../../../lib/html.ts";
 import { callFor, forbidden, maskEmail, postIsSameOrigin, redirect } from "../../../lib/member.ts";
 import { countryIso, e164Of } from "../../../views/sante/countries.ts";
+import { memberRedirect } from "../../../lib/member-host.ts";
 import { siteFor } from "../../../lib/site.ts";
 import { CLAIM_ACTIONS, claimStep } from "../../../lib/claim-flow.ts";
 import { claimDocument, claimModel } from "../../../views/sante/claim.ts";
@@ -52,6 +53,8 @@ function failedModel(over: Partial<SignInModel>): SignInModel {
 export async function GET(request: Request): Promise<Response> {
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
+  const moved = await memberRedirect(request, site);
+  if (moved) return moved;
   const call = callFor(request);
   /* An empty token is asked about too: Django answers 404 while members are switched off and 401 otherwise. */
   const me = await memberMe({ host: call.host, token: call.member_token }, { env: call.env });
@@ -78,6 +81,8 @@ const sentVia = (posted: URLSearchParams | FormData, action: string): "" | "emai
 export async function POST(request: Request): Promise<Response> {
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
+  const moved = await memberRedirect(request, site);
+  if (moved) return moved;
   if (!postIsSameOrigin(request)) return forbidden();
   const call = callFor(request);
   const posted = await postedForm(request);

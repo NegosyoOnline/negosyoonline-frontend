@@ -1,0 +1,54 @@
+/* The store owner's Email Marketing and Inbox pages (ClickUp z8uq9mrxen, EMAIL-MARKETING-MENU and EMAIL-MARKETING-DECISIONS): the look is the SMS Marketing page's (pack-sms.css, pack-store-inbox.css and
+   pack-store-sms.css, the dash inbox.css under .sms-app); this sheet only adds what email has that texts do not: the subject over a message, the From line, the Setting form, the link to Setting,
+   and the tab strip of the Email Marketing and Inbox pages (it stays on one line on a phone, as SMS Marketing's does). Tokens only; light and dark follow the page; focus is the house light blue /
+   outline, never gold; buttons and icon buttons keep the 44 px size. */
+.sms-app.so-email #ib-wrap { display: flex; flex-direction: column; gap: 12px; }
+.sms-app.so-email #view-inbox .ib-tabs-host { padding-right: 0; margin-bottom: 12px; }
+.sms-app.so-email .ib-bk-form .no-btn, .sms-app.so-email .ib-bk-dh .no-btn, .sms-app.so-email .ib-bk-acts .no-btn, .sms-app.so-email .ss-actions .no-btn { min-height: 44px; }
+.sms-app.so-email .no-btn:disabled { opacity: .55; cursor: not-allowed; }
+/* the subject of an email above its text in a thread bubble: plain text, bold, its own line */
+.sms-app #view-inbox .ib-bub .ib-subj { display: block; margin: 0 0 4px; font-weight: 700; overflow-wrap: anywhere; }
+/* the sender line of Bulk and Schedule, and the link to Setting */
+.sms-app .ib-em-from { margin: 0 0 12px; font-size: 15px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
+.sms-app .ib-em-subj { margin: 0 0 10px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.sms-app .ib-em-link { color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.sms-app .ib-em-link:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; border-radius: 4px; }
+.sms-app .ib-em-form .pm-field { margin-bottom: 14px; }
+.sms-app .ib-em-form .ib-input, .sms-app .ib-em-form .pm-input { width: 100%; box-sizing: border-box; }
+.sms-app .ib-em-form .ib-input:focus, .sms-app .ib-em-form .ib-input:focus-visible, .sms-app .ib-em-form .pm-input:focus, .sms-app .ib-em-form .pm-input:focus-visible,
+.sms-app .ib-em-new .ib-input:focus, .sms-app .ib-em-new .pm-input:focus, .sms-app .ib-em-set .pm-input:focus, .sms-app .ib-em-set .ib-input:focus-visible { outline: none; box-shadow: none; border-color: #6C8CFF; } /* light blue, never gold */
+.sms-app .ib-em-form .ib-count.is-over { color: var(--err-h); }
+.sms-app .ib-em-new { padding: 14px 16px; }
+.sms-app .ib-em-new .pm-field { margin-bottom: 14px; }
+.sms-app .ib-em-new .ib-input, .sms-app .ib-em-new .pm-input { width: 100%; box-sizing: border-box; }
+/* Setting */
+.sms-app .ib-em-set { flex-direction: column; align-items: stretch; gap: 14px; }
+.sms-app .ib-em-set .pm-input { width: 100%; box-sizing: border-box; min-height: 44px; }
+.sms-app .ib-em-incoming { min-width: 0; }
+.sms-app .ib-em-bccrow { padding: 0; align-items: center; }
+.sms-app .ib-em-set .ss-switch { min-height: 26px; }
+.sms-app .ib-em-set .ss-actions { margin-top: 0; }
+/* the Email Marketing and Inbox pages' tabs stay on one line on a phone: tighter buttons, and the strip scrolls sideways if a very narrow screen still cannot hold them */
+@media (max-width: 640px) {
+  .sms-app.so-email #view-inbox .ib-tabs, .sms-app.so-inbox #view-inbox .ib-tabs { display: flex; flex-wrap: nowrap; width: 100%; overflow-x: auto; }
+  .sms-app.so-email #view-inbox .ib-tabs button, .sms-app.so-inbox #view-inbox .ib-tabs button { padding: 12px 7px; font-size: 13px; }
+  .sms-app.so-email .ib-bk-btns { flex-direction: column-reverse; align-items: stretch; }
+  .sms-app.so-email .ib-bk-btns .no-btn { width: 100%; }
+  .sms-app.so-email .ib-bk-tbox { overflow-x: auto; }
+}
+.sms-app.so-inbox #ss-tabs { margin-bottom: 12px; }
+
+/* Round 2 (z8uq9mrxen). F1: the text inputs wear the SMS bordered field (pack-sms.css .ib-sms-new .pm-input.ib-input), tokens only, light blue focus. */
+.sms-app .ib-em-form input.pm-input.ib-input, .sms-app .ib-em-new input.pm-input.ib-input, .sms-app .ib-em-set input.pm-input.ib-input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; }
+.sms-app .ib-em-form input.pm-input.ib-input:focus, .sms-app .ib-em-form input.pm-input.ib-input:focus-visible, .sms-app .ib-em-new input.pm-input.ib-input:focus, .sms-app .ib-em-new input.pm-input.ib-input:focus-visible,
+.sms-app .ib-em-set input.pm-input.ib-input:focus, .sms-app .ib-em-set input.pm-input.ib-input:focus-visible { outline: none; box-shadow: none; border-color: #6C8CFF; }
+/* F2: the notes under the history and the scheduled list are the small muted hint */
+.sms-app #view-inbox .ib-bk-page > .ib-bk-will.ib-fn-hint, .sms-app #view-inbox .ib-bk-histsec .ib-bk-will.ib-fn-hint, .sms-app #view-inbox .ib-bk-page .ib-bk-will.ib-fn-hint { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--meta); }
+/* F4: the Schedule and History tables fit tablet and desktop widths; only a phone (640px and under) scrolls sideways */
+@media (width > 640px) {
+  .sms-app.so-email #view-inbox .ib-bk-table { min-width: 0; table-layout: auto; }
+  .sms-app.so-email #view-inbox .ib-bk-table td.ib-bk-when { white-space: normal; }
+  .sms-app.so-email #view-inbox .ib-bk-table td.ib-bk-rtext { width: 30%; max-width: 0; }
+  .sms-app.so-email #view-inbox .ib-bk-table td.ib-bk-act { width: auto; }
+  .sms-app.so-email #view-inbox .ib-bk-acts { flex-wrap: wrap; }
+}

@@ -10,6 +10,7 @@ export const maxDuration = 30;
 
 async function run(request: Request, context: { params: Promise<{ path: string[] }> }): Promise<Response> {
   const d = await dashFor(request);
+  if (d instanceof Response) return d;
   if (!d) return neutralNotFound();
   if (!postIsSameOrigin(request)) return forbidden();
   const { path } = await context.params;

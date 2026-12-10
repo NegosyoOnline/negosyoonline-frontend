@@ -3,6 +3,7 @@
 import { CHECKOUT, MEMBER, MEMBER_PRE, clearCookie } from "../../../lib/cookies.ts";
 import { memberSignOut } from "../../../lib/django.ts";
 import { callFor, forbidden, postIsSameOrigin, redirect } from "../../../lib/member.ts";
+import { memberRedirect } from "../../../lib/member-host.ts";
 import { siteFor } from "../../../lib/site.ts";
 import { neutralNotFound } from "../../../views/neutral.ts";
 
@@ -11,6 +12,8 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request): Promise<Response> {
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
+  const moved = await memberRedirect(request, site);
+  if (moved) return moved;
   if (!postIsSameOrigin(request)) return forbidden();
   const call = callFor(request);
   if (call.member_token) await memberSignOut({ host: call.host, token: call.member_token }, { env: call.env });

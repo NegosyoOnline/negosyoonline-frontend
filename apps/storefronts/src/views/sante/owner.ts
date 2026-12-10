@@ -5,8 +5,8 @@
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
 import { ZIP_PATH } from "./address-picker.ts";
-import { EMPTY_FRAME, STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, STORE_SMS_PATH, partnershipFrame, storeCard, type Frame } from "./partnership.ts";
-export { STORE_CONTACTS_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, STORE_SMS_PATH };
+import { EMPTY_FRAME, STORE_CONTACTS_PATH, STORE_EMAIL_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, STORE_SMS_PATH, partnershipFrame, storeCard, type Frame } from "./partnership.ts";
+export { STORE_CONTACTS_PATH, STORE_EMAIL_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, STORE_SMS_PATH };
 
 export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 /** The dash tokens and shared pieces under .sms-app first, then the Orders sheet. */
@@ -62,18 +62,22 @@ export function storeContactsScreen(own = false): Markup {
 /* Store Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus): a tab of the Partnership page at /dashboard/partnership/store-inbox/, owner only. The screens are drawn by
    public/assets/sante/js/store-inbox.js and store-inbox-comments.js (ported from apps/dash inbox.js and inbox-comments.js), through the same shim and proxy; the page
    has the dash's ids (view-inbox, ib-root, ib-live). The sheets are the Inbox look the Store SMS page already carries (pack-sms.css) and a small one of its own. */
-export const INBOX_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-inbox.css"];
-/** The load order matters: the shim first, the Inbox before the comment detail that asks for it, the boot script last. */
-export const INBOX_SCRIPTS = ["js/owner-dash.js", "js/store-inbox.js", "js/store-inbox-comments.js", "js/store-inbox-boot.js"];
+/* EMAIL-MARKETING-DECISIONS (ClickUp z8uq9mrxen, Coach Ed 2026-12-11): this is now the owner's Inbox, Partnership > Inbox: ONE inbox with a tab per platform, SMS | Email (store-inbox-hub.js starts
+   store-inbox.js in its "sms" or "email" mode behind the tabs; each tab shows only while its platform is open). The old website chat and Facebook comments of this page stay in store-inbox.js and
+   store-inbox-comments.js but this page no longer loads or reaches them. The sheets are the SMS Marketing page's (the Inbox look and the select-and-close bar) and the email sheet's. */
+export const INBOX_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-inbox.css", "css/pack-store-sms.css", "css/pack-store-email.css"];
+/** The load order matters: the shim first, the SMS and email pieces before the Inbox that reads them, the hub that starts it after it, the boot script last. */
+export const INBOX_SCRIPTS = ["js/owner-dash.js", "js/store-sms-text.js", "js/store-email-compose.js", "js/store-inbox.js", "js/store-inbox-hub.js", "js/store-inbox-boot.js"];
 
 export function storeInboxContent(frame: Frame = EMPTY_FRAME): Markup {
-  return partnershipFrame(frame, { page: "store-inbox", active: "inbox", linked: true, body: storeCard("chat", "Store Inbox", "Messages and comments from your store's customers", html`<div class="sms-app so-inbox" id="pp-dash-store-inbox" data-owner-page="inbox">
+  return partnershipFrame(frame, { page: "store-inbox", active: "inbox", linked: true, body: storeCard("chat", "Inbox", "Texts and emails from your members, in one place", html`<div class="sms-app so-inbox" id="pp-dash-store-inbox" data-owner-page="inbox">
 <section class="view" id="view-inbox" aria-labelledby="h-inbox">
-  <h1 class="bl-sr" id="h-inbox" tabindex="-1">Store Inbox</h1>
+  <h1 class="bl-sr" id="h-inbox" tabindex="-1">Inbox</h1>
+  <div id="ss-tabs"></div>
   <div id="ib-root"><p class="sms-boot">Loading…</p></div>
   <div class="bl-sr" id="ib-live" aria-live="polite"></div>
 </section>
-<noscript><p class="sms-boot">Store Inbox needs JavaScript. Please turn it on to use this page.</p></noscript>
+<noscript><p class="sms-boot">Inbox needs JavaScript. Please turn it on to use this page.</p></noscript>
 </div>`) });
 }
 
@@ -81,11 +85,28 @@ export function storeInboxContent(frame: Frame = EMPTY_FRAME): Markup {
    The Inbox, Bulk SMS, Schedule SMS and Settings screens are drawn by public/assets/sante/js/store-sms.js with store-inbox.js and store-sms-text.js (ported from apps/dash inbox.js and inbox-sms.js),
    store-sms-bulk.js and store-sms-schedule.js (from inbox-bulk.js and inbox-schedule.js), through the same shim and proxy; the page has the dash's ids (view-inbox, ib-root, ib-live). */
 export const SMS_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-inbox.css", "css/pack-store-sms.css"];
-/** The load order matters: the shim first, the Text (SMS) pieces before the Inbox that reads them, the Bulk SMS helpers before the Schedule SMS screen that asks for them, both before the page shell, the boot script last. */
-export const SMS_SCRIPTS = ["js/owner-dash.js", "js/store-sms-text.js", "js/store-inbox.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"];
+/** The load order matters: the shim first, the Bulk SMS helpers before the Schedule SMS screen that asks for them, both before the page shell, the boot script last. The texts' Inbox moved to Partnership > Inbox (EMAIL-MARKETING-DECISIONS). */
+export const SMS_SCRIPTS = ["js/owner-dash.js", "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-sms-boot.js"];
+
+/* Email Marketing (ClickUp z8uq9mrxen, EMAIL-MARKETING-MENU): a tab of the Partnership page at /dashboard/partnership/store-email/, owner only, the shape of SMS Marketing: Bulk (the default), Schedule, Setting.
+   store-email.js draws the tabs and the Setting card around store-email-bulk.js and store-email-schedule.js, through the same shim and proxy (the house dropdown is the one store-inbox.js exports); the page has the dash's ids. */
+export const EMAIL_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-inbox.css", "css/pack-store-sms.css", "css/pack-store-email.css"];
+export const EMAIL_SCRIPTS = ["js/owner-dash.js", "js/store-inbox.js", "js/store-email-bulk.js", "js/store-email-schedule.js", "js/store-email.js", "js/store-email-boot.js"];
+
+export function storeEmailContent(frame: Frame = EMPTY_FRAME): Markup {
+  return partnershipFrame(frame, { page: "store-email", active: "email", linked: true, body: storeCard("mail", "Email Marketing", "Send bulk email, schedule emails and set up your store's sender", html`<div class="sms-app so-email" id="pp-dash-store-email" data-owner-page="email">
+<section class="view" id="view-inbox" aria-labelledby="h-inbox">
+  <h1 class="bl-sr" id="h-inbox" tabindex="-1">Email Marketing</h1>
+  <div id="ss-tabs"></div>
+  <div id="ib-root"><p class="sms-boot">Loading…</p></div>
+  <div class="bl-sr" id="ib-live" aria-live="polite"></div>
+</section>
+<noscript><p class="sms-boot">Email Marketing needs JavaScript. Please turn it on to use this page.</p></noscript>
+</div>`) });
+}
 
 export function storeSmsContent(frame: Frame = EMPTY_FRAME): Markup {
-  return partnershipFrame(frame, { page: "store-sms", active: "sms", linked: true, body: storeCard("chat", "SMS Marketing", "Read and answer texts, send Bulk SMS, schedule texts and set up your store's texting", html`<div class="sms-app so-sms" id="pp-dash-store-sms" data-owner-page="sms">
+  return partnershipFrame(frame, { page: "store-sms", active: "sms", linked: true, body: storeCard("chat", "SMS Marketing", "Send Bulk SMS, schedule texts and set up your store's texting", html`<div class="sms-app so-sms" id="pp-dash-store-sms" data-owner-page="sms">
 <section class="view" id="view-inbox" aria-labelledby="h-inbox">
   <h1 class="bl-sr" id="h-inbox" tabindex="-1">SMS Marketing</h1>
   <div id="ss-tabs"></div>

@@ -8,13 +8,14 @@ import {
   CHECKOUT, MEMBER, MEMBER_MAX_AGE, MEMBER_PRE, MEMBER_PRE_MAX_AGE, clearCookie, newToken, setCookie,
 } from "../../../lib/cookies.ts";
 import {
-  memberClaimAvailable, memberMe, memberSignInAcceptEmail, memberSignInRequest, memberSignInResend, memberSignInText, memberSignInVerify,
+  memberMe, memberSignInAcceptEmail, memberSignInRequest, memberSignInResend, memberSignInText, memberSignInUsername, memberSignInVerify,
   type MemberRefusal, type SignInAnswer,
 } from "../../../lib/django.ts";
 import { postedForm } from "../../../lib/form.ts";
 import { htmlResponse } from "../../../lib/html.ts";
 import { callFor, contactOf, forbidden, maskEmail, postIsSameOrigin, redirect } from "../../../lib/member.ts";
 import { siteFor } from "../../../lib/site.ts";
+import { claimDocument, claimModel } from "../../../views/sante/claim.ts";
 import { neutralNotFound } from "../../../views/neutral.ts";
 import {
   HOME_PATH, TEXT_ME_ENABLED, EMAIL_HINT, chrome, nextKey, nextTarget, signInDocument, signInModel, type SignInModel,
@@ -26,17 +27,16 @@ const COUNTDOWN = 60; // RESEND_SECONDS of TWCinc's otp.py: a code sent just now
 const TRY_AGAIN = "Please try again shortly."; // TWCinc's own line for a service that is not answering
 const EXPIRED = "This code has expired. Request a new one.";
 
-/* The contact step carries the claim link while the claim switch answers (a 404 from Django hides it). */
-async function page(request: Request, site: NonNullable<Awaited<ReturnType<typeof siteFor>>>, model: SignInModel, status = 200, claimRead?: Promise<boolean>): Promise<Response> {
-  const call = callFor(request);
-  const claim_link = model.step === "contact" && await (claimRead ?? memberClaimAvailable({ host: call.host, visitor_ip: call.visitor_ip }, { env: call.env }));
-  return htmlResponse(signInDocument(chrome(site), { ...model, claim_link }), status);
-}
+type SiteOf = NonNullable<Awaited<ReturnType<typeof siteFor>>>;
+const page = async (_request: Request, site: SiteOf, model: SignInModel, status = 200): Promise<Response> => htmlResponse(signInDocument(chrome(site), model), status);
+
+/* LEGACY-CLAIM-VIA-SIGNIN: a legacy invite's claim code step is the claim page's code step, whose forms post to /dashboard/claim/. */
+const claimCodePage = (site: SiteOf, message: string): Response => htmlResponse(claimDocument(chrome(site), claimModel({ step: "code", message, resend_in: COUNTDOWN })));
 
 /** The refusal a person sees: TWCinc's _errors(exc) and _status(exc). */
 function refused(r: MemberRefusal, over: Partial<SignInModel>): { model: SignInModel; status: number } {
   const smsDown = r.code === "sms_paused" || r.code === "sms_unavailable";
-  const fieldErrors = { ...(r.fields.contact ? { contact: r.fields.contact } : {}), ...(r.fields.code ? { code: r.fields.code } : {}) };
+  const fieldErrors = { ...(r.fields.contact ? { contact: r.fields.contact } : {}), ...(r.fields.code ? { code: r.fields.code } : {}), ...(r.fields.username ? { username: r.fields.username } : {}) };
   return {
     model: signInModel({ ...over, error_code: r.code, error_message: r.message, field_errors: fieldErrors, hint: smsDown ? EMAIL_HINT : "" }),
     status: r.status === 429 ? 429 : 200,
@@ -52,13 +52,11 @@ export async function GET(request: Request): Promise<Response> {
   if (!site) return neutralNotFound();
   const call = callFor(request);
   /* An empty token is asked about too: Django answers 404 while members are switched off and 401 otherwise. */
-  /* The claim switch read (it sends no code and counts toward no limit) does not depend on the session read: asked together; unused when the visitor is signed in. */
-  const claimRead = memberClaimAvailable({ host: call.host, visitor_ip: call.visitor_ip }, { env: call.env });
   const me = await memberMe({ host: call.host, token: call.member_token }, { env: call.env });
   if (me.state === "ok") return redirect(HOME_PATH);
   if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
   const key = nextKey(new URL(request.url).searchParams.get("next"));
-  const response = await page(request, site, signInModel({ next: key }), 200, claimRead);
+  const response = await page(request, site, signInModel({ next: key }));
   if (call.member_token) clearCookie(response, request, MEMBER); // a session Django no longer knows
   if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the number box
   return response;
@@ -108,6 +106,24 @@ export async function POST(request: Request): Promise<Response> {
     return response;
   }
 
+  if (action === "username") {
+    const typed = (posted.get("username") ?? "").trim();
+    if (!call.binding) return page(request, site, signInModel({ step: "contact", next: key, error_code: "code_expired", error_message: EXPIRED, field_errors: { contact: EXPIRED } }));
+    const result = await memberSignInUsername({ ...base, binding: call.binding, username: typed }, c);
+    if (result.state === "unavailable") return neutralNotFound();
+    if (result.state === "failed") return page(request, site, failedModel({ step: "username", next: key, username: typed }));
+    if (result.state === "refused") {
+      if (result.code === "code_expired") return page(request, site, signInModel({ step: "contact", next: key, error_code: result.code, error_message: result.message || EXPIRED, field_errors: { contact: result.message || EXPIRED } }));
+      const { model, status } = refused(result, { step: "username", next: key, username: typed });
+      return page(request, site, model, status);
+    }
+    if (result.next === "username_mismatch") return page(request, site, signInModel({ step: "username", next: key, username: typed, field_errors: { username: result.message } }));
+    if (result.next === "no_email" || result.next === "claimed") return page(request, site, signInModel({ step: "username", next: key, username_state: result.next, error_message: result.message }));
+    const response = claimCodePage(site, result.message);
+    setCookie(response, request, MEMBER_PRE, call.binding, MEMBER_PRE_MAX_AGE);
+    return response;
+  }
+
   if (action === "text" && !TEXT_ME_ENABLED) return neutralNotFound();
   if (!["request", "resend", "email", "text"].includes(action)) return neutralNotFound();
 
@@ -124,7 +140,12 @@ export async function POST(request: Request): Promise<Response> {
   let response: Response;
   if (result.state === "ok") {
     const answer: SignInAnswer = result;
-    response = await page(request, site, signInModel({
+    if (action === "request" && (answer.next === "not_found" || answer.next === "claimed")) {
+      /* Nothing was sent: the message sits under the box and the typed value stays. */
+      response = await page(request, site, signInModel({ step: "contact", next: key, contact: posted.get("contact") ?? "", error_message: answer.message, field_errors: { contact: answer.message } }));
+    } else if (action === "request" && answer.next === "username") {
+      response = await page(request, site, signInModel({ step: "username", next: key, message: answer.message }));
+    } else response = await page(request, site, signInModel({
       step: "code", next: key, message: answer.message, sent_to: carried, sent_via: via, offer_email: answer.offer_email,
       sms_in: 0, email_in: COUNTDOWN,
     }));

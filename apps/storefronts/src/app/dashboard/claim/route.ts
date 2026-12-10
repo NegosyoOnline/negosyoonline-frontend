@@ -1,11 +1,13 @@
-/* The distributor claim page, /dashboard/claim/ (ClickUp z8uq9mn1rc): TWC username + mobile, a code by text, then the
+/* LEGACY-CLAIM-VIA-SIGNIN (z8uq9mrr6p): the claim now starts on the sign-in page, so the old page (GET) and its first steps (request, restart) send the visitor to
+   /dashboard/sign-in/ with a 303. The later steps (code, email proof, username, finish) are still posted here by the forms the sign-in page renders.
+   Before: the distributor claim page, /dashboard/claim/ (ClickUp z8uq9mn1rc): TWC username + mobile, a code by text, then the
    name and an email, and the person is signed in. Django decides every answer and its words (one neutral message for
    every no); this page shows them. While Django answers 404 (DISTRIBUTOR_CLAIM_ENABLED off) the page is the neutral
    not-found. The attempt's binding lives in the same 10-minute cookie as sign-in's; a good finish puts the session in
    this host's own cookie. Never cached, never indexed. */
 import { CHECKOUT, MEMBER, MEMBER_MAX_AGE, MEMBER_PRE, MEMBER_PRE_MAX_AGE, clearCookie, newToken, setCookie } from "../../../lib/cookies.ts";
 import {
-  memberClaimAvailable, memberClaimEmailSend, memberClaimEmailVerify, memberClaimFinish, memberClaimRequest, memberClaimResend, memberClaimVerify, memberMe, type MemberRefusal,
+  memberClaimEmailSend, memberClaimEmailVerify, memberClaimFinish, memberClaimResend, memberClaimVerify, memberMe, type MemberRefusal,
 } from "../../../lib/django.ts";
 import { postedForm } from "../../../lib/form.ts";
 import { htmlResponse } from "../../../lib/html.ts";
@@ -13,7 +15,7 @@ import { callFor, contactOf, forbidden, postIsSameOrigin, redirect } from "../..
 import { siteFor } from "../../../lib/site.ts";
 import { neutralNotFound } from "../../../views/neutral.ts";
 import { claimDocument, claimModel, type ClaimModel } from "../../../views/sante/claim.ts";
-import { HOME_PATH, chrome } from "../../../views/sante/member.ts";
+import { HOME_PATH, SIGN_IN_PATH, chrome } from "../../../views/sante/member.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -36,19 +38,7 @@ const failedModel = (over: Partial<ClaimModel>): ClaimModel => claimModel({ ...o
 export async function GET(request: Request): Promise<Response> {
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
-  const call = callFor(request);
-  /* The claim switch read (it sends no code and counts toward no limit) does not depend on the session read: asked together; unused when the visitor is signed in. */
-  const [me, available] = await Promise.all([
-    memberMe({ host: call.host, token: call.member_token }, { env: call.env }),
-    memberClaimAvailable({ host: call.host, visitor_ip: call.visitor_ip }, { env: call.env }),
-  ]);
-  if (me.state === "ok") return redirect(HOME_PATH);
-  if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
-  if (!available) return neutralNotFound();
-  const response = page(site, claimModel());
-  if (call.member_token) clearCookie(response, request, MEMBER);
-  if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the first step
-  return response;
+  return redirect(SIGN_IN_PATH);
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -61,8 +51,8 @@ export async function POST(request: Request): Promise<Response> {
   const base = { host: call.host, visitor_ip: call.visitor_ip };
   const c = { env: call.env };
 
-  if (action === "restart") {
-    const response = page(site, claimModel());
+  if (action === "restart" || action === "request") {
+    const response = redirect(SIGN_IN_PATH);
     clearCookie(response, request, MEMBER_PRE);
     return response;
   }
@@ -79,6 +69,8 @@ export async function POST(request: Request): Promise<Response> {
       }
       /* An overseas mobile (the backend says email_proof_required) proves an email first; a +63 mobile goes straight to the username as before. */
       const carried = { ticket: r.ticket, full_name: r.full_name, email: r.email, final_username: r.username, username_step: r.username_step };
+      /* A claim code that went to the invitation's email already proved it (email_verified): no email step. */
+      if (r.email_verified) return page(site, claimModel({ step: r.username_step ? "username" : "finish", ...carried, proof: "verified" }));
       if (r.email_proof_required) return page(site, claimModel({ step: "email", ...carried, proof: "1" }));
       /* An affiliate invite has no username step (the backend says username_step false): straight to the name and email. */
       return page(site, claimModel({ step: r.username_step ? "username" : "finish", ...carried }));
@@ -125,24 +117,18 @@ export async function POST(request: Request): Promise<Response> {
     return response;
   }
 
-  if (action !== "request" && action !== "resend") return neutralNotFound();
+  if (action !== "resend") return neutralNotFound();
   const binding = call.binding || newToken();
-  const username = (posted.get("username") ?? "").trim();
-  const mobileRaw = posted.get("mobile") ?? "";
-  const withBinding = { ...base, binding };
-  const result = action === "request"
-    ? await memberClaimRequest({ ...withBinding, username, mobile: contactOf(mobileRaw) }, c)
-    : await memberClaimResend(withBinding, c);
+  const result = await memberClaimResend({ ...base, binding }, c);
   if (result.state === "unavailable") return neutralNotFound();
-  const step = action === "request" ? "details" : "code";
   let response: Response;
   if (result.state === "ok") {
     response = page(site, claimModel({ step: "code", message: result.message, resend_in: COUNTDOWN }));
   } else if (result.state === "refused") {
-    const { model, status } = refused(result, { step, username, mobile: mobileRaw });
+    const { model, status } = refused(result, { step: "code" });
     response = page(site, model, status);
   } else {
-    response = page(site, failedModel({ step, username, mobile: mobileRaw }));
+    response = page(site, failedModel({ step: "code" }));
   }
   setCookie(response, request, MEMBER_PRE, binding, MEMBER_PRE_MAX_AGE);
   return response;

@@ -423,7 +423,7 @@ ${signedIn ? chatWidgetScript(v.store_name) : ""}
 /* ---- the sign-in page -------------------------------------------------------------------------- */
 
 export type SignInModel = {
-  step: "contact" | "code";
+  step: "contact" | "username" | "code";
   next: string;
   message: string;
   /* The typed address with all but its first letter hidden, when the visitor typed an email: it rides in a hidden field so every code-step page can say where the code went. */
@@ -433,16 +433,23 @@ export type SignInModel = {
   offer_email: boolean;
   error_code: string;
   error_message: string;
-  field_errors: { contact?: string; code?: string };
+  field_errors: { contact?: string; code?: string; username?: string };
   hint: string;
   sms_in: number;
   email_in: number;
-  /* The "Existing TWC distributor? Activate your account" link: only while the claim switch answers. */
-  claim_link: boolean;
+  /* The email or mobile the visitor typed, kept in the box when Django says it is not found or already activated. */
+  contact: string;
+  /* The username step: the typed username kept after a mismatch, and "no_email" / "claimed" when Django says nothing was sent (a banner and no form). */
+  username: string;
+  username_state: "" | "no_email" | "claimed";
 };
 
+/* LEGACY-CLAIM-NO-EMAIL-CYRA (Coach Ed): an overseas legacy number with no email on file is sent to Cyra on Facebook. A plain outbound link: the page policy has no navigate-to, so it is not blocked. */
+export const CYRA_FACEBOOK_URL = "https://www.facebook.com/contactcyra";
+export const CYRA_LINK_LABEL = "Message Cyra on Facebook";
+
 export function signInModel(over: Partial<SignInModel> = {}): SignInModel {
-  return { step: "contact", next: "", message: "", sent_to: "", sent_via: "", offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, claim_link: false, ...over };
+  return { step: "contact", next: "", message: "", sent_to: "", sent_via: "", offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, contact: "", username: "", username_state: "", ...over };
 }
 
 const nextField = (next: string) => (next ? html`<input type="hidden" name="next" value="${next}">` : "");
@@ -513,6 +520,30 @@ ${nextField(m.next)}
 </form>
 </div>`;
   }
+  if (m.step === "username") {
+    const f = m.field_errors.username;
+    return html`<div class="sc-card">
+${icon}
+<h1>Activate your account</h1>
+${m.username_state ? html`<div class="note bad" role="alert">${m.error_message}</div>${m.username_state === "no_email" ? html`<p class="sc-center"><a class="btn ghost" href="${CYRA_FACEBOOK_URL}" target="_blank" rel="noopener noreferrer">${CYRA_LINK_LABEL}</a></p>` : ""}`
+  : m.error_message && !f ? html`<div class="note bad" role="alert">${m.error_message}</div>` : ""}
+${m.username_state ? "" : html`<p class="sc-lead">We found your invitation. Enter your Sant&eacute; username to continue.</p>
+<form method="post" data-pp-busy-msg="Sending your code&hellip;">
+<input type="hidden" name="action" value="username">
+${nextField(m.next)}
+<div class="fld">
+<label for="username">Sant&eacute; username</label>
+<div class="sc-phone${f ? " bad" : ""}"><input id="username" class="sc-phone-input" type="text" name="username" value="${m.username}" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" required${f ? safe(' aria-invalid="true" aria-describedby="username-msg"') : ""}></div>
+${f ? html`<p class="err" id="username-msg" role="alert">${f}</p>` : ""}
+</div>
+<button class="btn" type="submit" data-pp-busy-label="Sending OTP&hellip;">Send Verification Code</button>
+</form>`}
+<form method="post" class="sc-center sc-back">
+${nextField(m.next)}
+<button class="link-btn" type="submit" name="action" value="restart">&larr; Use a different email or number</button>
+</form>
+</div>`;
+  }
   return html`<div class="sc-card">
 ${icon}
 <h1>${orders ? "Track Your Orders" : "Member Login"}</h1>
@@ -524,12 +555,11 @@ ${smsPaused ? html`<div class="note warn" role="alert"><b>${m.error_message}</b>
 ${nextField(m.next)}
 <div class="fld">
 <label for="contact">Email or mobile number</label>
-<div class="sc-phone${m.field_errors.contact ? " bad" : ""}"><input id="contact" class="sc-phone-input" type="text" name="contact" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${m.field_errors.contact ? safe(' autofocus aria-invalid="true" aria-describedby="contact-msg"') : ""}></div>
+<div class="sc-phone${m.field_errors.contact ? " bad" : ""}"><input id="contact" class="sc-phone-input" type="text" name="contact" value="${m.contact}" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${m.field_errors.contact ? safe(' autofocus aria-invalid="true" aria-describedby="contact-msg"') : ""}></div>
 ${m.field_errors.contact ? html`<p class="err" id="contact-msg" role="alert">${m.field_errors.contact}</p>` : ""}
 </div>
 <button class="btn" type="submit" data-pp-busy-label="Sending OTP&hellip;">Send Verification Code</button>
 </form>
-${m.claim_link ? html`<p class="sc-center sc-claim"><a class="link-btn" href="${CLAIM_PATH}">Existing TWC distributor? Activate your account</a></p>` : ""}
 </div>`;
 }
 

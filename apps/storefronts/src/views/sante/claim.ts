@@ -50,7 +50,7 @@ function detailsStep(m: ClaimModel): Markup {
   return html`<h1>Activate your account</h1>
 ${notice(m, !!(f.username || f.mobile))}
 <p class="sc-lead"><strong>For existing TWC distributors and affiliates.</strong> Enter your TWC username and the mobile number on your TWC account. We&rsquo;ll text you a one-time code.</p>
-<form method="post" data-pp-busy-msg="Sending your code&hellip;">
+<form method="post" action="${CLAIM_PATH}" data-pp-busy-msg="Sending your code&hellip;">
 <input type="hidden" name="action" value="request">
 ${field("username", "TWC username", f.username, html`<div class="sc-phone${f.username ? " bad" : ""}"><input id="username" class="sc-phone-input" type="text" name="username" value="${m.username}" autocomplete="username" autocapitalize="none" spellcheck="false" required${invalid("username", f.username)}></div>`)}
 ${field("mobile", "Mobile number", f.mobile, html`<div class="sc-phone${f.mobile ? " bad" : ""}"><input id="mobile" class="sc-phone-input" type="tel" name="mobile" value="${m.mobile}" inputmode="tel" autocomplete="tel" required${invalid("mobile", f.mobile)}></div>`)}
@@ -66,7 +66,7 @@ function codeStep(m: ClaimModel): Markup {
   return html`<h1>Enter your OTP</h1>
 ${expired ? html`<div class="note bad" role="alert">This code is no longer valid. Ask for a new code.</div>` : notice(m, !!f.code)}
 ${m.message && !m.error_message ? html`<p class="sc-lead" style="text-align:center">${m.message}</p>` : ""}
-${expired ? "" : html`<form method="post" class="sc-otp" data-pp-otp data-pp-busy-msg="Verifying your code&hellip;" novalidate>
+${expired ? "" : html`<form method="post" action="${CLAIM_PATH}" class="sc-otp" data-pp-otp data-pp-busy-msg="Verifying your code&hellip;" novalidate>
 <input type="hidden" name="action" value="verify">
 <input type="hidden" name="code" value="">
 <div class="otp-boxes">${[1, 2, 3, 4, 5, 6].map((i) => html`<input class="otp-box${f.code ? " is-invalid" : ""}" id="cl-code-${i}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="${i === 1 ? "one-time-code" : "off"}" aria-label="Digit ${i} of 6">`)}</div>
@@ -74,11 +74,11 @@ ${f.code ? html`<p class="pp-mb-error" role="alert">${f.code}</p>` : ""}
 <button class="btn" type="submit" data-pp-busy-label="Verifying&hellip;">Verify</button>
 </form>`}
 <div class="sc-alts"><p class="sc-alts-h">Didn&rsquo;t receive the OTP?</p><div class="sc-alts-row">
-<form method="post">
+<form method="post" action="${CLAIM_PATH}">
 <button class="btn ghost sc-alt" type="submit" name="action" value="resend"${m.resend_in ? html` disabled data-pp-count="${m.resend_in}"` : ""}><span>Send a new code<b data-pp-count-label>${m.resend_in ? ` (${m.resend_in}s)` : ""}</b></span></button>
 </form>
 </div></div>
-<form method="post" class="sc-center sc-back"><button class="link-btn" type="submit" name="action" value="restart">&larr; Use a different username or number</button></form>`;
+<form method="post" action="${CLAIM_PATH}" class="sc-center sc-back"><button class="link-btn" type="submit" name="action" value="restart">&larr; Use a different email or number</button></form>`;
 }
 
 /* An overseas mobile: the email is proved by its own code before anything else (send, enter the code, verified), the same code boxes and resend countdown as the mobile code. */
@@ -87,7 +87,7 @@ function emailStep(m: ClaimModel): Markup {
   return html`<h1>Verify your email</h1>
 ${notice(m, !!f.email)}
 <p class="sc-lead">Your mobile number is outside the Philippines, so we need a verified email. From now on your sign-in codes will be sent to this email.</p>
-<form method="post" data-pp-busy-msg="Sending your code&hellip;">
+<form method="post" action="${CLAIM_PATH}" data-pp-busy-msg="Sending your code&hellip;">
 <input type="hidden" name="action" value="email_send">
 <input type="hidden" name="ticket" value="${m.ticket}">
 <input type="hidden" name="full_name" value="${m.full_name}">
@@ -105,7 +105,7 @@ function emailCodeStep(m: ClaimModel): Markup {
   return html`<h1>Enter the code from your email</h1>
 ${expired ? html`<div class="note bad" role="alert">This code is no longer valid. Ask for a new code.</div>` : notice(m, !!f.code)}
 ${m.message && !m.error_message ? html`<p class="sc-lead" style="text-align:center">${m.message}</p>` : ""}
-${expired ? "" : html`<form method="post" class="sc-otp" data-pp-otp data-pp-busy-msg="Verifying your code&hellip;" novalidate>
+${expired ? "" : html`<form method="post" action="${CLAIM_PATH}" class="sc-otp" data-pp-otp data-pp-busy-msg="Verifying your code&hellip;" novalidate>
 <input type="hidden" name="action" value="email_verify">
 <input type="hidden" name="code" value="">
 ${carry(m)}
@@ -114,12 +114,12 @@ ${f.code ? html`<p class="pp-mb-error" role="alert">${f.code}</p>` : ""}
 <button class="btn" type="submit" data-pp-busy-label="Verifying&hellip;">Verify</button>
 </form>`}
 <div class="sc-alts"><p class="sc-alts-h">Didn&rsquo;t receive the code?</p><div class="sc-alts-row">
-<form method="post">
+<form method="post" action="${CLAIM_PATH}">
 ${carry(m)}
 <button class="btn ghost sc-alt" type="submit" name="action" value="email_send"${m.resend_in ? html` disabled data-pp-count="${m.resend_in}"` : ""}><span>Send a new code<b data-pp-count-label>${m.resend_in ? ` (${m.resend_in}s)` : ""}</b></span></button>
 </form>
 </div></div>
-<form method="post" class="sc-center sc-back">${carry(m)}<button class="link-btn" type="submit" name="action" value="email_change">&larr; Use a different email</button></form>`;
+<form method="post" action="${CLAIM_PATH}" class="sc-center sc-back">${carry(m)}<button class="link-btn" type="submit" name="action" value="email_change">&larr; Use a different email</button></form>`;
 }
 
 /* After the code, for a distributor only (an affiliate has no Santé account, so no such step): the distributor enters their Santé username, the name in their referral link; only the store owner can change it afterwards. */
@@ -128,7 +128,7 @@ function usernameStep(m: ClaimModel): Markup {
   return html`<h1>Your Sant&eacute; User</h1>
 ${notice(m, !!f.final_username)}
 <p class="sc-lead">This is your Sant&eacute; username. Enter your Sant&eacute; username here.</p>
-<form method="post" data-pp-busy-msg="Saving&hellip;">
+<form method="post" action="${CLAIM_PATH}" data-pp-busy-msg="Saving&hellip;">
 <input type="hidden" name="action" value="username">
 <input type="hidden" name="ticket" value="${m.ticket}">
 <input type="hidden" name="full_name" value="${m.full_name}">
@@ -144,7 +144,7 @@ function finishStep(m: ClaimModel): Markup {
   return html`<h1>Almost done</h1>
 ${notice(m, !!(f.full_name || f.email))}
 <p class="sc-lead">${m.proof === "verified" ? "Confirm your name. Your verified email is where we send your sign-in codes." : "Confirm your name and give us your email. We\u2019ll send your sign-in codes there."}</p>
-<form method="post" data-pp-busy-msg="Activating your account&hellip;">
+<form method="post" action="${CLAIM_PATH}" data-pp-busy-msg="Activating your account&hellip;">
 <input type="hidden" name="action" value="finish">
 <input type="hidden" name="ticket" value="${m.ticket}">
 <input type="hidden" name="final_username" value="${m.final_username}">

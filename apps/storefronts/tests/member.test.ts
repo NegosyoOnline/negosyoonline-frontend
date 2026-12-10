@@ -12,6 +12,8 @@ import { GET as homeGet } from "../src/app/dashboard/route.ts";
 import { POST as signOutPost, GET as signOutGet } from "../src/app/dashboard/sign-out/route.ts";
 import { assetVersions } from "../src/lib/assets.ts";
 import { chrome, homeDocument, nextKey, nextTarget, signInDocument, signInModel, SECTIONS, TEXT_ME_ENABLED } from "../src/views/sante/member.ts";
+import { POST as claimPost } from "../src/app/dashboard/claim/route.ts";
+import { CYRA_FACEBOOK_URL } from "../src/views/sante/member.ts";
 import { FILLED, SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
@@ -576,4 +578,111 @@ test("sign-in lead: neither the member nor the Track Order lead promises a text"
     assert.doesNotMatch(lead, /text/i);
     assert.doesNotMatch(lead, /\(or /);
   }
+});
+
+/* --- LEGACY-CLAIM-VIA-SIGNIN (z8uq9mrr6p) ---------------------------------------------------- */
+
+const reqAnswer = (next: string, message: string) => json(200, { step: "contact", message, offer_email: false, next });
+const NOT_FOUND = "This email address is not found in our system.";
+const CLAIMED = "This account has already been activated. Sign in with the mobile number or email on that account, or contact the store.";
+const NO_EMAIL = "We can't send a code to an overseas number without an email address on file. Please message our page Cyra with your email address so we can add it.";
+const bodyOf = (seen: { url: string; init: RequestInit }[], route: string) => JSON.parse(seen.find((s) => s.url.endsWith(`${route}/`))!.init.body as string);
+
+test("an answer without next is today's code step; next=not_found and next=claimed show the message under the box, keep the typed value, set no code step", async () => {
+  await withDjango({ "signin/request": json(200, answer) }, async () => {
+    const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", contact: "917 123 4567" }))).text();
+    assert.equal((page.match(/class="otp-box[ "]/g) ?? []).length, 6);
+  });
+  for (const [next, msg] of [["not_found", NOT_FOUND], ["claimed", CLAIMED]]) {
+    await withDjango({ "signin/request": reqAnswer(next, msg) }, async () => {
+      const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", contact: "who@example.test" }))).text();
+      assert.match(page, /id="contact-msg" role="alert">/);
+      assert.ok(page.includes(msg.replace(/'/g, "&#39;")) || page.includes(msg));
+      assert.match(page, /value="who@example\.test"/);
+      assert.doesNotMatch(page, /otp-box/);
+      assert.doesNotMatch(page, /Existing TWC distributor|Activate your account/);
+    });
+  }
+});
+
+test("next=username shows the username step; posting it sends only the username, and a sent code is the claim code step posting to /dashboard/claim/", async () => {
+  await withDjango({
+    "signin/request": reqAnswer("username", "Enter your Santé username to activate your account."),
+    "signin/username": json(200, { next: "code_sent", channel: "sms", sent_to: "", message: "We sent a code by text to the mobile number on your invitation." }),
+  }, async (seen) => {
+    const step = await signInPost(post("/dashboard/sign-in/", { action: "request", contact: "917 123 4567" }));
+    const page = await step.text();
+    assert.match(page, /<h1>Activate your account<\/h1>/);
+    assert.match(page, /We found your invitation\. Enter your Sant&eacute; username to continue\./);
+    assert.match(page, /<label for="username">Sant&eacute; username<\/label>/);
+    assert.match(page, />Send Verification Code</);
+    assert.match(page, /&larr; Use a different email or number/);
+    assert.ok(setCookies(step).some((c) => c.startsWith("no_member_pre=")));
+    const r = await signInPost(post("/dashboard/sign-in/", { action: "username", username: " ana_t " }, {}, `no_member_pre=${BINDING}`));
+    const body = bodyOf(seen, "signin/username");
+    assert.equal(body.username, "ana_t");
+    assert.equal(body.binding, BINDING);
+    assert.equal("contact" in body, false); // the contact is never sent back
+    const code = await r.text();
+    assert.equal((code.match(/class="otp-box[ "]/g) ?? []).length, 6);
+    assert.match(code, /We sent a code by text to the mobile number on your invitation\./);
+    assert.match(code, /<form method="post" action="\/dashboard\/claim\/" class="sc-otp"/);
+    assert.doesNotMatch(code, /<form method="post">/); // every claim form names its action
+    assert.ok(setCookies(r).some((c) => c.startsWith(`no_member_pre=${BINDING}`)));
+  });
+});
+
+test("username outcomes: mismatch under the field with the typed name kept; claimed and no_email are a banner and no form; no_email carries the Cyra link", async () => {
+  const MISMATCH = "This username does not match our records. Please check it and try again.";
+  const post1 = () => signInPost(post("/dashboard/sign-in/", { action: "username", username: "wrong" }, {}, `no_member_pre=${BINDING}`));
+  await withDjango({ "signin/username": json(200, { next: "username_mismatch", channel: "", sent_to: "", message: MISMATCH }) }, async () => {
+    const page = await (await post1()).text();
+    assert.match(page, /id="username-msg" role="alert">This username does not match our records\. Please check it and try again\./);
+    assert.match(page, /name="username" value="wrong"/);
+  });
+  await withDjango({ "signin/username": json(200, { next: "claimed", channel: "", sent_to: "", message: CLAIMED }) }, async () => {
+    const page = await (await post1()).text();
+    assert.match(page, /class="note bad" role="alert">This account has already been activated\./);
+    assert.doesNotMatch(page, /name="username"|Cyra/);
+  });
+  await withDjango({ "signin/username": json(200, { next: "no_email", channel: "", sent_to: "", message: NO_EMAIL }) }, async () => {
+    const page = await (await post1()).text();
+    assert.match(page, /Please message our page Cyra with your email address so we can add it\./);
+    assert.doesNotMatch(page, /name="username"/);
+    assert.equal(CYRA_FACEBOOK_URL, "https://www.facebook.com/contactcyra");
+    assert.match(page, /<a class="btn ghost" href="https:\/\/www\.facebook\.com\/contactcyra" target="_blank" rel="noopener noreferrer">Message Cyra on Facebook<\/a>/);
+    assert.match(page, /&larr; Use a different email or number/);
+  });
+});
+
+test("username step: a lost binding goes back to the number box, a 429 stays on the step, a code sent by email still shows the claim code step; Django's message is HTML-escaped", async () => {
+  await withDjango({}, async () => {
+    const page = await (await signInPost(post("/dashboard/sign-in/", { action: "username", username: "a" }))).text();
+    assert.match(page, /id="contact"/);
+    assert.match(page, /This code has expired/);
+  });
+  await withDjango({ "signin/username": json(429, { error: { code: "rate_limited", message: "Too many tries.", fields: {} } }) }, async () => {
+    const r = await signInPost(post("/dashboard/sign-in/", { action: "username", username: "a" }, {}, `no_member_pre=${BINDING}`));
+    assert.equal(r.status, 429);
+    assert.match(await r.text(), /Too many tries\./);
+  });
+  await withDjango({ "signin/username": json(200, { next: "code_sent", channel: "email", sent_to: "a***@x.test", message: "We sent a code to the email on your invitation, a***@x.test <b>" }) }, async () => {
+    const page = await (await signInPost(post("/dashboard/sign-in/", { action: "username", username: "a" }, {}, `no_member_pre=${BINDING}`))).text();
+    assert.match(page, /a\*\*\*@x\.test &lt;b&gt;/);
+    assert.doesNotMatch(page, /<b>/);
+  });
+});
+
+test("claim verify with email_verified skips the email proof; the old claim request post goes to sign-in", async () => {
+  await withDjango({ "claim/verify": json(200, { ticket: "t1", full_name: "Ana", email: "a@x.test", username: "ana", username_step: true, email_proof_required: false, email_verified: true }) }, async () => {
+    const page = await (await claimPost(post("/dashboard/claim/", { action: "verify", code: "123456" }, {}, `no_member_pre=${BINDING}`))).text();
+    assert.match(page, /<h1>Your Sant&eacute; User<\/h1>/);
+    assert.match(page, /name="proof" value="verified"/);
+    assert.doesNotMatch(page, /Verify your email/);
+  });
+  await withDjango({}, async () => {
+    const r = await claimPost(post("/dashboard/claim/", { action: "request", username: "a", mobile: "b" }));
+    assert.equal(r.status, 303);
+    assert.equal(r.headers.get("location"), "/dashboard/sign-in/");
+  });
 });

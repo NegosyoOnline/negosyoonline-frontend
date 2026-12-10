@@ -206,8 +206,8 @@
     var dl = h("dl", "rg-facts rg-form-facts"), pw = d && typeof d.temp_password === "string" ? d.temp_password : "";
     copyRow(dl, "First Name", typeof row.first_name === "string" ? row.first_name.trim() : "", "Not given");
     copyRow(dl, "Last Name", typeof row.last_name === "string" ? row.last_name.trim() : "", "Not given");
+    if (!d) return dl; /* a registered row: names only; the API sends the email and the other details only while the row is ready_to_register or in_registration (data minimisation) */
     copyRow(dl, "Email Address", typeof row.buyer_email === "string" ? row.buyer_email.trim() : "", "Not given");
-    if (!d) return dl; /* a registered row: names and email only, no Phone, usernames, Password or Date of Birth (data minimisation) */
     copyRow(dl, "Phone Number", phone(d.mobile));
     copyRow(dl, "Desired Username", typeof d.desired_username === "string" ? d.desired_username : "");
     copyRow(dl, "Second choice", typeof d.alternate_username === "string" ? d.alternate_username : "");

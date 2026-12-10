@@ -804,15 +804,15 @@ test("the Registration card shows Not given / Not available / Erased style when 
   assert.doesNotMatch(dlgText(none), /First Name|Password|Date of Birth/); assert.equal(none.$("po-dlg-slot").all((n) => n.tagName === "HR").length, 0);
 });
 
-test("a registered row keeps First Name, Last Name and Email Address (copyable) above the divider and shows no Phone, usernames, Password or Date of Birth", async () => {
+test("a registered row keeps First Name and Last Name (copyable) above the divider and shows no Email Address, Phone, usernames, Password or Date of Birth", async () => {
   const registration = { id: "m1", name: "Ana Santos", status: "registered", order_number: "SMP1", state_version: 9, sante_member_id: "SANTE-9", registered_at: "2026-12-01T02:00:00Z", email: null, first_name: "Ana", last_name: "Santos", buyer_email: "ana@example.test", sponsor_username: "Distro", sponsor_name: "Dis Tro" };
   const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, can_book: false })], detail: { registration, buyer_name: "Buyer SMP1" } });
   slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
   const txt = dlgText(t);
-  assert.match(txt, /First Name\s*Ana/); assert.match(txt, /Last Name\s*Santos/); assert.match(txt, /Email Address\s*ana@example\.test/); assert.match(txt, /Santé member ID\s*SANTE-9/);
-  assert.doesNotMatch(txt, /Full name|Phone Number|Password|Date of Birth|Desired Username|Second choice/);
-  assert.ok(txt.indexOf("Email Address") < txt.indexOf("Distributor username"));
-  assert.deepEqual(t.$("po-dlg-slot").all((n) => n.tagName === "BUTTON" && /^Copy /.test(n.getAttribute("aria-label") || "")).map((b) => b.getAttribute("aria-label")), ["Copy First Name", "Copy Last Name", "Copy Email Address"]);
+  assert.match(txt, /First Name\s*Ana/); assert.match(txt, /Last Name\s*Santos/); assert.match(txt, /Santé member ID\s*SANTE-9/);
+  assert.doesNotMatch(txt, /Full name|Email Address|Not given|Phone Number|Password|Date of Birth|Desired Username|Second choice/);
+  assert.ok(txt.indexOf("Last Name") < txt.indexOf("Distributor username"));
+  assert.deepEqual(t.$("po-dlg-slot").all((n) => n.tagName === "BUTTON" && /^Copy /.test(n.getAttribute("aria-label") || "")).map((b) => b.getAttribute("aria-label")), ["Copy First Name", "Copy Last Name"]);
 });
 
 type Pg = Awaited<ReturnType<typeof openPage>>;

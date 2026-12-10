@@ -1221,6 +1221,7 @@
   }
   function fillList(body) {
     clear(body);
+    body.classList.toggle("ib-picking", !!S.pick && pickAllowed()); /* SMS-BULK-CLOSE: room under the list for the bar on a phone */
     syncTools();
     if (S.state === "loading") { body.appendChild(h("p", "pm-meta ib-loading", "Loading your conversations…")); return; }
     if (S.state === "empty" && S.mode === "sms") { body.appendChild(stateBox(ICON.sms, "No messages yet", "When a customer replies to your text, the conversation will show up here. Press Refresh to check again.")); return; }

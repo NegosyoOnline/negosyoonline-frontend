@@ -76,6 +76,9 @@
 .sms-app .ss-radio { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; min-height: 36px; } .sms-app .ss-radio input { width: 20px; height: 20px; accent-color: var(--link); } .sms-app .ss-radios { margin: 0 0 12px; }
 /* Select and close many (ClickUp z8uq9mrkhp, SMS-BULK-CLOSE): the owner's SMS Marketing > Inbox only. The sixth square button needs a little more room in the filter row. Tokens only; focus is the house outline. */
 .sms-app #view-inbox .ib-frow.ib-has-select { max-width: 360px; }
+.sms-app #view-inbox .ib-has-select .ib-fbtn { flex: 0 1 44px; min-width: 28px; width: auto; aspect-ratio: auto; } /* the six buttons shrink to the column instead of being cut off (phone, 320 to 375 px) */
+.sms-app #view-inbox .ib-has-select .ib-fbtn svg { width: 20px; height: 20px; }
+@media (max-width: 479px) { .sms-app #view-inbox .ib-frow.ib-has-select { gap: 4px; } }
 .sms-app #view-inbox .ib-pickall { display: flex; flex: none; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--card-line); font-size: 14px; font-weight: 500; color: var(--text-2); cursor: pointer; }
 .sms-app #view-inbox .ib-pickbox { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--link); cursor: pointer; }
 .sms-app #view-inbox .ib-pickbox:disabled { cursor: not-allowed; opacity: .45; }
@@ -90,3 +93,8 @@
 .sms-app #view-inbox .ib-picknote[hidden] { display: none; }
 .sms-app #view-inbox .ib-pickbar .no-btn { min-height: 44px; }
 .sms-app #view-inbox .ib-pickbar .no-btn:disabled { opacity: .5; cursor: not-allowed; }
+/* On a phone the page scrolls, so the bar is pinned to the screen just above the bottom tab bar while select mode is on, and the list keeps room under its last row. */
+@media (max-width: 899px) {
+  .sms-app #view-inbox .ib-pickbar { position: fixed; left: 0; right: 0; bottom: calc(var(--mbn-h, 76px) + env(safe-area-inset-bottom, 0px)); z-index: 40; padding: 10px 16px; box-shadow: 0 -6px 16px rgb(0 0 0 / .14); }
+  .sms-app #view-inbox .ib-listbody.ib-picking .ib-list { padding-bottom: 96px; }
+}

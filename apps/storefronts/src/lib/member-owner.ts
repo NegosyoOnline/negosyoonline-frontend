@@ -50,6 +50,8 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   // Package orders and Registrations
   // J&T bulk file (ClickUp z8uq9mrmka): one POST, the .xls of every Ready-to-ship order of the store (Django answers 422 when there is none)
   if (POST && rest === "jnt-export") return to("jnt-export", {}, true);
+  // J&T tracking upload (ClickUp z8uq9mrmrc): a multipart POST the proxy sends on itself (ownerApi), never through the JSON body path
+  if (POST && rest === "jnt-tracking") return to("jnt-tracking");
   if (GET && rest === "pack/orders") return to("pack/orders", filter());
   if (GET && m(`pack/orders/${ID}`)) return to(`pack/orders/${segments[2]}`);
   if (GET && m(`pack/orders/${ID}/proofs/${ID}`)) return to(`pack/orders/${segments[2]}/proofs/${segments[4]}`, {}, true);
@@ -254,4 +256,49 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
   }
   if (response.status === 404) return { state: "ok", status: 404, body: { error: { code: "not_found", message: "Not found." } } };
   return { state: "ok", status: response.status, body: response.status === 200 || response.status === 201 ? a.plan.adapt(body) : body };
+}
+
+/** The most the proxy takes for the J&T tracking file. The exported .xls is about 4 MB (the Addressing guide sheet is most of it) and a Vercel function
+    takes at most 4.5 MB of request body, so the cap sits just under that; Django's own limit is 8 MB. */
+export const UPLOAD_MAX_BYTES = 4_400_000;
+
+/** One multipart call to Django for the browser (the J&T tracking file): host, token, visitor_ip and the file field `file`. Django answers JSON. Never logs a token. */
+export async function memberOwnerUpload(a: { host: string; token: string; visitor_ip?: string; path: string; file: File }, c: Calls & { env: Env }): Promise<OwnerAnswer> {
+  const log = c.log ?? ((reason: string) => console.error(`storefront: owner call failed: ${reason}`));
+  if (c.env.secret.length < SECRET_MIN_LENGTH) {
+    log("STOREFRONT_SERVER_SECRET is not set");
+    return { state: "failed" };
+  }
+  const form = new FormData();
+  form.set("host", a.host);
+  form.set("token", a.token);
+  if (a.visitor_ip) form.set("visitor_ip", a.visitor_ip);
+  form.set("file", a.file, a.file.name || "jnt.xls");
+  let response: Response;
+  try {
+    response = await (c.fetchImpl ?? fetch)(`${c.env.apiBase}/storefront/v1/member/owner/${a.path}/`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${c.env.secret}`, Accept: "application/json" },
+      body: form,
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(CSV_WRITE_TIMEOUT_MS),
+    });
+  } catch {
+    log("the API could not be reached for an upload");
+    return { state: "failed" };
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    log(`the API answered ${response.status} without JSON`);
+    return { state: "failed" };
+  }
+  if (!PASS.has(response.status)) {
+    log(`the API answered ${response.status}`);
+    return { state: "failed" };
+  }
+  if (response.status === 404) return { state: "ok", status: 404, body: { error: { code: "not_found", message: "Not found." } } };
+  return { state: "ok", status: response.status, body };
 }

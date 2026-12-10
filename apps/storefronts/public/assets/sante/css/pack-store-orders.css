@@ -545,3 +545,5 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 .sms-app .pp-dialog .po-hist{margin-top:12px}
 @media (max-width:480px){.sms-app .pp-dialog .pp-actions .no-btn{flex:1 1 100%}}
 .sms-app .pp-dialog>.po-facts{margin:8px 0 14px}
+
+.sms-app .po-jnt-list{margin:8px 0 0;padding:0 0 0 18px;max-height:min(50vh,320px);overflow:auto;font-size:14px;line-height:1.5;overflow-wrap:anywhere}

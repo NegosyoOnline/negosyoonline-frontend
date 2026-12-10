@@ -186,11 +186,46 @@ test("J&T bulk file (z8uq9mrmka): one POST on the allow-list, passed through as 
   assert.equal(((await none.json()) as { error: { code: string } }).error.code, "no_ready_orders");
 });
 
+test("J&T tracking upload (z8uq9mrmrc): the proxy sends the one multipart file to Django and passes the JSON answer back; a too-large or missing file never reaches Django", async () => {
+  assert.equal(plan("POST", "jnt-tracking")?.path, "jnt-tracking");
+  assert.equal(plan("GET", "jnt-tracking"), null);
+  const answer = { updated: [{ order: "SMP00001", tracking: "T1" }], skipped: [{ row: 10, order: "SO00002", reason: "Already shipped." }] };
+  const seen: { path: string; form: FormData | null }[] = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    seen.push({ path: url.replace("http://api.test/storefront/v1/", ""), form: init.body instanceof FormData ? init.body : null });
+    return Promise.resolve(Response.json(answer, { status: 200 }));
+  };
+  const send = (fd: FormData) => {
+    const f = fake({});
+    const d = dashOf(f, "http://www.santetest.com/dashboard/store/api/jnt-tracking", { method: "POST", body: fd });
+    return ownerApi({ ...d, calls: { env, fetchImpl: fetchImpl as never, log: () => {} } }, ["jnt-tracking"]);
+  };
+  const ok = new FormData();
+  ok.set("file", new File([new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1])], "jnt.xls"));
+  const res = await send(ok);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), answer);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].path, "member/owner/jnt-tracking/");
+  assert.equal(seen[0].form?.get("token"), TOKEN);
+  assert.equal(seen[0].form?.get("host"), "demo.negosyotest.com");
+  assert.ok(seen[0].form?.get("file") instanceof File);
+  const none = await send(new FormData());
+  assert.equal(none.status, 422);
+  const big = new FormData();
+  big.set("file", new File([new Uint8Array(4_400_001)], "big.xls"));
+  assert.equal((await send(big)).status, 413);
+  assert.equal(seen.length, 1, "nothing else reached Django");
+});
+
 test("the Orders script has the Download J&T file button, wired to the proxy, with a message instead of an empty file", () => {
   const pack = readFileSync(path.join(PUBLIC, "js", "store-pack-orders.js"), "utf8");
   assert.match(pack, /btn\("Download J&T file", "no-btn-ghost", downloadJnt\)/);
   assert.match(pack, /D\.url\("\/jnt-export\/"\)/);
   assert.match(pack, /no_ready_orders/);
+  assert.match(pack, /btn\("Upload J&T tracking", "no-btn-ghost", uploadJnt\)/);
+  assert.match(pack, /D\.url\("\/jnt-tracking\/"\)/);
+  assert.match(pack, /btn\("Close", "no-btn-primary"/);
 });
 
 test("the Orders page: one list with no tab bar, the dash's element ids, the styles and scripts in order, and no inline script", async () => {

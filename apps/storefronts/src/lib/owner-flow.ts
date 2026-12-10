@@ -5,7 +5,7 @@
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { isStoreOwner, memberOwnerPing } from "./django.ts";
-import { memberOwner, ownerQuery, planOf } from "./member-owner.ts";
+import { memberOwner, memberOwnerUpload, ownerQuery, planOf, UPLOAD_MAX_BYTES } from "./member-owner.ts";
 import { PARTNERSHIP_SCRIPT, partnershipFrameData } from "./partnership-flow.ts";
 import { redirect } from "./member.ts";
 import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
@@ -75,6 +75,23 @@ const json = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 const refusal = (status: number, code: string, message: string): Response => json({ error: { code, message } }, status);
 
+/** The J&T tracking upload (ClickUp z8uq9mrmrc): the browser posts the one file as multipart; it is size-checked here and handed to Django as multipart. */
+async function jntTrackingUpload(d: Dash): Promise<Response> {
+  const declared = Number(d.call.request.headers.get("content-length") ?? "0");
+  if (declared > UPLOAD_MAX_BYTES + 4096) return refusal(413, "too_large", "That file is too large to upload.");
+  let file: FormDataEntryValue | null;
+  try {
+    file = (await d.call.request.formData()).get("file");
+  } catch {
+    return refusal(400, "bad_request", "The request could not be read.");
+  }
+  if (!(file instanceof File) || file.size === 0) return refusal(422, "invalid_file", "Choose the J&T file with your tracking numbers.");
+  if (file.size > UPLOAD_MAX_BYTES) return refusal(413, "too_large", "That file is too large to upload.");
+  const answer = await memberOwnerUpload({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, path: "jnt-tracking", file }, d.calls);
+  if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
+  return json(answer.body, answer.status);
+}
+
 /** /dashboard/store/api/<rest>: the owner scripts' calls, passed to Django when the allow-list has them. The cookie is the session; the browser sees
     only Django's own JSON. A signed-out browser is a 401 (the script then goes to the store home). */
 export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Response> {
@@ -82,6 +99,7 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   const query = ownerQuery(new URL(d.call.request.url).searchParams);
   if (planOf(method, segments, query, {}) === null) return refusal(404, "not_found", "Not found.");
   if (!d.call.member_token) return refusal(401, "signed_out", "Please sign in again.");
+  if (method === "POST" && segments.join("/") === "jnt-tracking") return jntTrackingUpload(d);
   let body: unknown = null;
   if (method === "POST" || method === "PATCH") {
     try {

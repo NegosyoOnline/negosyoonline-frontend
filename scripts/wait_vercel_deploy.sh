@@ -4,6 +4,10 @@
 # projects report a commit status for the new head. Reads GitHub only. Changes nothing.
 # Exit 0: all four Vercel statuses are success. Exit 2: any is failure/error.
 # Exit 3: not finished at the cap (~20 min). Prints "<STATE> <head-sha-12> <summary>".
+# Exit 4: at the cap main's head could not be read at all (git ls-remote and gh both failed);
+# prints "LOOKUP_FAILED could not read origin main". Exit 1: bad before-sha.
+# <before-main-sha> may be full or short. Main counts as moved when its head differs from it
+# and does not start with it. Optional env overrides: WAIT_VERCEL_ATTEMPTS (80), WAIT_VERCEL_DELAY (15).
 set -uo pipefail
 
 before="${1:-}"
@@ -11,12 +15,16 @@ case "$before" in ""|*"<"*|*">"*) echo "EMPTY_BEFORE: pass the pre-merge main sh
 
 repo="NegosyoOnline/negosyoonline-frontend"
 cd "$(dirname "$0")/.." || exit 1
-attempts=80
-delay=15
+attempts="${WAIT_VERCEL_ATTEMPTS:-80}"
+delay="${WAIT_VERCEL_DELAY:-15}"
 
 for i in $(seq 1 "$attempts"); do
   head="$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1)"
-  if [ -n "$head" ] && [ "$head" != "$before" ]; then
+  if [ -z "$head" ]; then
+    head="$(gh api "repos/$repo/commits/main" --jq .sha 2>/dev/null)"
+  fi
+  case "$head" in [0-9a-f]*) ;; *) head="";; esac
+  if [ -n "$head" ] && [ "$head" != "$before" ] && [ "${head#"$before"}" = "$head" ]; then
     result="$(gh api "repos/$repo/commits/$head/status" 2>/dev/null | python3 -c '
 import json, sys
 want = ["negosyoonline-site-staging", "negosyoonline-dash-staging", "negosyoonline-storefronts", "negosyoonline-hq-staging"]
@@ -46,5 +54,9 @@ else:
   sleep "$delay"
 done
 
+if [ -z "$head" ]; then
+  echo "LOOKUP_FAILED could not read origin main"
+  exit 4
+fi
 echo "STILL_WAITING ${head:0:12} ${result:-main has not moved}"
 exit 3

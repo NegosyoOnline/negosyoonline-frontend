@@ -203,10 +203,11 @@
   }
   /* The Santé form block (ClickUp z8uq9mrmcz): First Name, Last Name, Email Address, Phone Number, Desired Username with the Second choice under it, Password (the temporary one the API sends), Date of Birth. Every value has a Copy button. */
   function formFacts(row, d) {
-    var dl = h("dl", "rg-facts rg-form-facts"), pw = typeof d.temp_password === "string" ? d.temp_password : "";
+    var dl = h("dl", "rg-facts rg-form-facts"), pw = d && typeof d.temp_password === "string" ? d.temp_password : "";
     copyRow(dl, "First Name", typeof row.first_name === "string" ? row.first_name.trim() : "", "Not given");
     copyRow(dl, "Last Name", typeof row.last_name === "string" ? row.last_name.trim() : "", "Not given");
     copyRow(dl, "Email Address", typeof row.buyer_email === "string" ? row.buyer_email.trim() : "", "Not given");
+    if (!d) return dl; /* a registered row: names and email only, no Phone, usernames, Password or Date of Birth (data minimisation) */
     copyRow(dl, "Phone Number", phone(d.mobile));
     copyRow(dl, "Desired Username", typeof d.desired_username === "string" ? d.desired_username : "");
     copyRow(dl, "Second choice", typeof d.alternate_username === "string" ? d.alternate_username : "");
@@ -233,7 +234,7 @@
     add(head, add(h("div", "rg-who"), h("h3", "", "Registration"), h("p", "rg-sub", "Santé account set-up for " + row.name)), (R.chips[row.id] = chip ? h("span", chip[0], chip[1]) : null));
     c.appendChild(head);
     var d = row.status === "registered" ? null : row.details; /* sent only while the row is ready_to_register or in_registration */
-    if (d) { c.appendChild(formFacts(row, d)); c.appendChild(h("hr", "rg-rule")); }
+    if (d || row.status === "registered") { c.appendChild(formFacts(row, d)); c.appendChild(h("hr", "rg-rule")); }
     c.appendChild(restFacts(row, d));
     if (row.status === "registered") {
       var dl = h("dl", "rg-facts");

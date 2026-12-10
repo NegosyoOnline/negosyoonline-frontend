@@ -431,6 +431,7 @@ export type SignInModel = {
   sent_to: string;
   /* How the code went to a typed mobile: "email" once the visitor took the email fallback, else "" (text). Rides in a hidden field, allow-listed. */
   sent_via: "" | "email";
+  intl: boolean; // an overseas (not +63) mobile: its code goes by email, so the page stays in email mode through resend and verify
   offer_email: boolean;
   error_code: string;
   error_message: string;
@@ -456,11 +457,11 @@ export const CYRA_FACEBOOK_URL = "https://www.facebook.com/contactcyra";
 export const CYRA_LINK_LABEL = "Message Cyra on Facebook";
 
 export function signInModel(over: Partial<SignInModel> = {}): SignInModel {
-  return { step: "contact", next: "", message: "", sent_to: "", sent_via: "", offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, contact: "", username: "", username_state: "", mode: "", country: "PH", email_after: false, ...over };
+  return { step: "contact", next: "", message: "", sent_to: "", sent_via: "", intl: false, offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, contact: "", username: "", username_state: "", mode: "", country: "PH", email_after: false, ...over };
 }
 
 const nextField = (next: string) => (next ? html`<input type="hidden" name="next" value="${next}">` : "");
-const sentField = (m: SignInModel) => html`${m.email_after ? html`<input type="hidden" name="email_ok" value="1">` : ""}${m.sent_to ? html`<input type="hidden" name="sent_to" value="${m.sent_to}">` : ""}${m.sent_via === "email" ? html`<input type="hidden" name="sent_via" value="email">` : ""}`;
+const sentField = (m: SignInModel) => html`${m.email_after ? html`<input type="hidden" name="email_ok" value="1">` : ""}${m.sent_to ? html`<input type="hidden" name="sent_to" value="${m.sent_to}">` : ""}${m.sent_via === "email" ? html`<input type="hidden" name="sent_via" value="email">` : ""}${m.intl ? html`<input type="hidden" name="intl" value="1">` : ""}`;
 
 /* Where the code went, said outright (Coach Ed, 2026-11-12; typed-mobile wording approved 2026-11-13). A typed email gets its masked address.
    A typed mobile gets three levels, never an address: the page does not confirm a member, because the server answers alike for everyone. */

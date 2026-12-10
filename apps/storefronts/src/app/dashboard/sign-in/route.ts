@@ -84,11 +84,13 @@ export async function POST(request: Request): Promise<Response> {
   const key = nextKey(posted.get("next"));
   const action = posted.get("action") ?? "request";
   const carried = action === "request" ? maskEmail(posted.get("contact") ?? "") : sentTo(posted);
-  const via = sentVia(posted, action);
   const mode = modeOf(posted.get("mode"));
   const country = countryIso(posted.get("country"));
   /* A mobile is joined to its country's code here (E.164); the store owner's email goes as typed. */
   const contactValue = (raw: string): string => (mode === "email" || raw.includes("@") ? raw.trim() : e164Of(country, raw));
+  /* An overseas (not +63) mobile: Django emails its code, so the code step is an email send and stays one through resend and verify (the hidden "intl" field carries it). */
+  const intl = action === "request" ? mode !== "email" && !(posted.get("contact") ?? "").includes("@") && !contactValue(posted.get("contact") ?? "").startsWith("+63") : posted.get("intl") === "1";
+  const via = intl && action !== "request" ? "email" : sentVia(posted, action);
   const emailOk = posted.get("email_ok") === "1" && via === ""; // the email fallback of a PH code, carried from the page that offered it
   const base = { host: call.host, visitor_ip: call.visitor_ip };
   const c = { env: call.env };
@@ -158,7 +160,7 @@ export async function POST(request: Request): Promise<Response> {
     } else if (action === "request" && answer.next === "username") {
       response = await page(request, site, signInModel({ step: "username", next: key, message: answer.message }));
     } else response = await page(request, site, signInModel({
-      step: "code", next: key, message: answer.message, sent_to: carried, sent_via: via,
+      step: "code", next: key, message: answer.message, sent_to: carried, sent_via: intl && answer.next === "code_sent" ? "email" : via, intl: intl && (answer.next === "code_sent" || action !== "request"),
       /* A code sent (next code_sent) with an email on file (offer_email): the email choice waits out the countdown beside "Resend by SMS". Otherwise offer_email is the old offer, shown instead of the code boxes. A resend that sends nothing new keeps what the page carried. */
       offer_email: answer.offer_email && answer.next !== "code_sent",
       email_after: action === "email" ? false : (answer.offer_email && answer.next === "code_sent") || (action === "resend" && emailOk),

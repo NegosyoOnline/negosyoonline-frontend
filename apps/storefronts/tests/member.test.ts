@@ -809,3 +809,24 @@ test("next sms_down with offer_email is the old SMS-outage email-only offer; a m
     assert.doesNotMatch(page, />Email me a code</);
   });
 });
+
+test("an overseas mobile's code step is an email send: email wording, Send a new code, no Send to my email; resend and verify stay email; PH is unchanged", async () => {
+  const sent = { ...answer, next: "code_sent", offer_email: true };
+  await withDjango({ "signin/request": json(200, sent), "signin/resend": json(200, { ...answer, next: "code_sent" }) }, async () => {
+    const sg = await (await signInPost(post("/dashboard/sign-in/", { action: "request", country: "SG", contact: "9123 4501" }))).text();
+    assert.match(sg, EMAIL_HEAD);
+    assert.match(sg, EMAIL_BODY);
+    assert.match(sg, /name="sent_via" value="email"/);
+    assert.match(sg, /name="intl" value="1"/);
+    assert.match(sg, /<span>Send a new code/);
+    assert.doesNotMatch(sg, /Resend by SMS|Send to my email|sent by text|Check your phone/);
+    const again = await (await signInPost(post("/dashboard/sign-in/", { action: "resend", sent_via: "email", intl: "1" }, {}, BIND))).text();
+    assert.match(again, EMAIL_HEAD);
+    assert.match(again, /name="intl" value="1"/);
+    assert.doesNotMatch(again, /Resend by SMS|Send to my email|Check your phone/);
+    const ph = await (await signInPost(post("/dashboard/sign-in/", { action: "request", country: "PH", contact: "917 123 4567" }))).text();
+    assert.match(ph, />Check your phone<\/h2>/);
+    assert.match(ph, /Resend by SMS/);
+    assert.doesNotMatch(ph, /name="intl"|name="sent_via"/);
+  });
+});

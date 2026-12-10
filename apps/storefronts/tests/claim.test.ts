@@ -44,8 +44,6 @@ const post = (p: string, fields: Record<string, string>, cookie = "") => new Req
   headers: { host: HOST, "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "same-origin", ...(cookie ? { cookie } : {}) } });
 const unauth: Handler = () => Response.json({ error: { code: "member_session_invalid", message: "Not signed in." } }, { status: 401 });
 const refusal: Handler = () => Response.json({ error: { code: "claim_refused", message: NEUTRAL, fields: {} } }, { status: 422 });
-// The exact BE-1 bodies (a992a75): no offer_email on request/resend; status answers {enabled: true}.
-const sent: Handler = () => Response.json({ step: "code", message: "If these details match an invited distributor, we sent a code to the mobile number." });
 const on: Handler = () => Response.json({ enabled: true });
 
 test("the member type and the SMS capability default to member and false when the backend sends neither", () => {

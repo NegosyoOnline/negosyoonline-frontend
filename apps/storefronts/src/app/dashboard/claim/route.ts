@@ -7,11 +7,11 @@
    this host's own cookie. Never cached, never indexed. */
 import { CHECKOUT, MEMBER, MEMBER_MAX_AGE, MEMBER_PRE, MEMBER_PRE_MAX_AGE, clearCookie, newToken, setCookie } from "../../../lib/cookies.ts";
 import {
-  memberClaimEmailSend, memberClaimEmailVerify, memberClaimFinish, memberClaimResend, memberClaimVerify, memberMe, type MemberRefusal,
+  memberClaimEmailSend, memberClaimEmailVerify, memberClaimFinish, memberClaimResend, memberClaimVerify, type MemberRefusal,
 } from "../../../lib/django.ts";
 import { postedForm } from "../../../lib/form.ts";
 import { htmlResponse } from "../../../lib/html.ts";
-import { callFor, contactOf, forbidden, postIsSameOrigin, redirect } from "../../../lib/member.ts";
+import { callFor, forbidden, postIsSameOrigin, redirect } from "../../../lib/member.ts";
 import { siteFor } from "../../../lib/site.ts";
 import { neutralNotFound } from "../../../views/neutral.ts";
 import { claimDocument, claimModel, type ClaimModel } from "../../../views/sante/claim.ts";

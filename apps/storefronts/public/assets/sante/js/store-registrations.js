@@ -38,11 +38,11 @@
 
   /* Santé registration form formats (ClickUp z8uq9mrmcz, REG-POPUP-MATCH-SANTE-FORM). */
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  /* Phone Number as Santé shows it: digits only, no +, 63XXXXXXXXXX for a Philippine number; an overseas number stays digits only. */
+  /* Phone Number in the Philippine 09 format, as the backend's registered_notice.format_mobile: +639XXXXXXXXX, 639XXXXXXXXX, 9XXXXXXXXX or 09XXXXXXXXX all show as 09XXXXXXXXX (11 digits, no +); an overseas number stays digits only. */
   function phone(v) {
     var d = typeof v === "string" ? v.replace(/\D/g, "") : "";
-    if (/^09\d{9}$/.test(d)) return "63" + d.slice(1);
-    if (/^9\d{9}$/.test(d)) return "63" + d;
+    if (/^639\d{9}$/.test(d)) return "0" + d.slice(2);
+    if (/^9\d{9}$/.test(d)) return "0" + d;
     return d;
   }
   /* Date of Birth as Month | Day | Year, in Santé's dropdown terms (November | 23 | 1982). */

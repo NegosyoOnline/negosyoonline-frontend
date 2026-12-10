@@ -777,7 +777,7 @@ test("the Registration card follows the Santé form order with Copy buttons, a d
   const order_ = ["First Name", "Last Name", "Email Address", "Phone Number", "Desired Username", "Second choice", "Password", "Date of Birth", "Distributor username", "Diamond: TopDiamond", "Source", "Delivery address", "Receiver"].map(at);
   assert.ok(order_.every((n, i) => n >= 0 && (i === 0 || n > order_[i - 1])), full);
   assert.doesNotMatch(full, /Full name/); assert.equal(full.split("First Name").length, 2); assert.doesNotMatch(full, /First name|Last name/);
-  assert.match(full, /First Name\s*Ana/); assert.match(full, /Last Name\s*dela Cruz/); assert.match(full, /Phone Number\s*639955687166/); assert.doesNotMatch(full, /\+63/);
+  assert.match(full, /First Name\s*Ana/); assert.match(full, /Last Name\s*dela Cruz/); assert.match(full, /Phone Number\s*09955687166/); assert.doesNotMatch(full, /\+63/);
   assert.match(full, /Password\s*09955687166/); assert.match(full, /November\s*Copy\s*23\s*Copy\s*1982/); assert.match(full, /Receiver\s*Ana R/);
   const copies = t.$("po-dlg-slot").all((n) => n.tagName === "BUTTON" && /^Copy /.test(n.getAttribute("aria-label") || "")).map((b) => b.getAttribute("aria-label"));
   assert.deepEqual(copies, ["Copy First Name", "Copy Last Name", "Copy Email Address", "Copy Phone Number", "Copy Desired Username", "Copy Second choice", "Copy Password", "Copy Date of Birth Month", "Copy Date of Birth Day", "Copy Date of Birth Year"]);
@@ -798,7 +798,7 @@ test("the Registration card shows Not given / Not available / Erased style when 
   };
   const t = await mk({ details: { desired_username: "ana1", mobile: "09171234567" }, first_name: "", last_name: "", buyer_email: null });
   assert.match(dlgText(t), /First Name\s*Not given/); assert.match(dlgText(t), /Last Name\s*Not given/); assert.match(dlgText(t), /Password\s*Not available/);
-  assert.match(dlgText(t), /Phone Number\s*639171234567/); assert.match(dlgText(t), /Date of Birth\s*Erased or not given/);
+  assert.match(dlgText(t), /Phone Number\s*09171234567/); assert.match(dlgText(t), /Date of Birth\s*Erased or not given/);
   assert.deepEqual(t.$("po-dlg-slot").all((n) => n.tagName === "BUTTON" && /^Copy /.test(n.getAttribute("aria-label") || "")).map((b) => b.getAttribute("aria-label")), ["Copy Phone Number", "Copy Desired Username"]);
   const none = await mk({});
   assert.doesNotMatch(dlgText(none), /First Name|Password|Date of Birth/); assert.equal(none.$("po-dlg-slot").all((n) => n.tagName === "HR").length, 0);
@@ -813,6 +813,17 @@ test("a registered row keeps First Name and Last Name (copyable) above the divid
   assert.doesNotMatch(txt, /Full name|Email Address|Not given|Phone Number|Password|Date of Birth|Desired Username|Second choice/);
   assert.ok(txt.indexOf("Last Name") < txt.indexOf("Distributor username"));
   assert.deepEqual(t.$("po-dlg-slot").all((n) => n.tagName === "BUTTON" && /^Copy /.test(n.getAttribute("aria-label") || "")).map((b) => b.getAttribute("aria-label")), ["Copy First Name", "Copy Last Name"]);
+});
+
+test("the Phone Number row shows the PH 09 format for every Philippine form and copies the same value; an overseas number stays digits only", async () => {
+  for (const [mobile, shown] of [["+639175550324", "09175550324"], ["639175550324", "09175550324"], ["9175550324", "09175550324"], ["09175550324", "09175550324"], ["+1 415 555 0100", "14155550100"]]) {
+    const written: string[] = [];
+    const t = await openPage({ navigator: { clipboard: { writeText: (x: string) => { written.push(x); return Promise.resolve(); } } }, orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, can_book: false })], detail: { registration: { id: "m1", name: "Ana", status: "in_registration", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, first_name: "Ana", last_name: "Cruz", details: { desired_username: "ana1", mobile, temp_password: "pw1" } }, buyer_name: "Buyer SMP1" } });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    assert.match(dlgText(t), new RegExp("Phone Number\\s*" + shown + "(?!\\d)"), mobile); assert.doesNotMatch(dlgText(t), /\+/);
+    const btn = t.$("po-dlg-slot").all((n) => n.getAttribute("aria-label") === "Copy Phone Number")[0];
+    btn.fire("click"); await t.settle(); assert.deepEqual(written, [shown], mobile);
+  }
 });
 
 type Pg = Awaited<ReturnType<typeof openPage>>;

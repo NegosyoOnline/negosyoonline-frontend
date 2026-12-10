@@ -334,7 +334,7 @@ export function canLegacyDistributor(member: Pick<Member, "capabilities"> | null
 }
 
 /* `next` says what the page shows after a request: "code_sent" (missing means the same), "username" (an unclaimed legacy invite matched), "claimed" or "not_found" (LEGACY-CLAIM-VIA-SIGNIN). */
-export type SignInAnswer = { step: string; message: string; offer_email: boolean; next?: string };
+export type SignInAnswer = { step: string; message: string; offer_email: boolean; next?: string; sent_to?: string };
 
 /** What Django refused with: its status, error code and message, and the first message of each field. */
 export type MemberRefusal = { state: "refused"; status: number; code: string; message: string; fields: Record<string, string> };

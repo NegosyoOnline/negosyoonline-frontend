@@ -465,16 +465,16 @@ const sentField = (m: SignInModel) => html`${m.email_after ? html`<input type="h
 export const SENT_RULE_HEAD = "Check your phone";
 export const SENT_RULE_BODY = "Your code was sent by text to the number you typed.";
 export const SENT_RULE_FOOT = "No text? Wait a minute, or tap Resend by SMS.";
-/* The email fallback for a typed mobile (SIGNIN-EMAIL-COPY-BUG): names no address, so the page still does not reveal whether an email is on file. */
+/* An email send (a typed email, the overseas auto-email, the PH "Send to my email" fallback, the SMS-outage email): Django answers the masked address of the account email (Coach Ed, 2026-12-10), shown as the hint of where the code went. Without one (no address came back) the body names none. */
 export const SENT_EMAIL_HEAD = "Check your email";
 export const SENT_EMAIL_BODY = "Your code was sent to the email on file for this number.";
 export const SENT_EMAIL_FOOT = "No email? Check Spam, or tap Send a new code.";
 function whereSent(m: SignInModel): Markup {
-  return m.sent_to
-    ? html`<p class="sc-lead">We emailed a code to <strong>${m.sent_to}</strong></p>`
-    : html`<h2 class="sc-sent-head" style="margin:0 0 8px;font-size:28px;line-height:1.2;font-weight:800;text-align:center">${m.sent_via === "email" ? SENT_EMAIL_HEAD : SENT_RULE_HEAD}</h2><p class="sc-lead" style="text-align:center">${m.sent_via === "email" ? SENT_EMAIL_BODY : SENT_RULE_BODY}</p>`;
+  const email = !!m.sent_to || m.sent_via === "email";
+  const body = m.sent_to ? html`Your code was sent to <strong>${m.sent_to}</strong>.` : m.sent_via === "email" ? SENT_EMAIL_BODY : SENT_RULE_BODY;
+  return html`<h2 class="sc-sent-head" style="margin:0 0 8px;font-size:28px;line-height:1.2;font-weight:800;text-align:center">${email ? SENT_EMAIL_HEAD : SENT_RULE_HEAD}</h2><p class="sc-lead" style="text-align:center">${body}</p>`;
 }
-const sentFoot = (m: SignInModel): Markup => (!m.sent_to && !m.error_message && !m.offer_email ? html`<p class="sc-sent-foot" style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#888;text-align:center">${m.sent_via === "email" ? SENT_EMAIL_FOOT : SENT_RULE_FOOT}</p>` : html``);
+const sentFoot = (m: SignInModel): Markup => (!m.error_message && !m.offer_email ? html`<p class="sc-sent-foot" style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#888;text-align:center">${m.sent_to || m.sent_via === "email" ? SENT_EMAIL_FOOT : SENT_RULE_FOOT}</p>` : html``);
 
 function signInBody(m: SignInModel): Markup {
   const noFieldErrors = !m.field_errors.contact && !m.field_errors.code;

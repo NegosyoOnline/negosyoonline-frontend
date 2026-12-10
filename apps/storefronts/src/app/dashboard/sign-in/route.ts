@@ -71,6 +71,8 @@ const sentTo = (posted: URLSearchParams | FormData): string => {
   return MASKED.test(v) ? v : "";
 };
 /* The delivery channel a code-step page carries: only the exact value "email" is taken back; the email fallback sets it and a wrong or expired code keeps it; a resend asks Django to try the typed number again (SMS first), so it clears it, as do a fresh request and "Text me instead". */
+/* The address an answer names: only a masked one is taken; "" (a text send, a resend by SMS) clears it; an answer with no sent_to at all keeps what the page carried, and so does a first request for a typed email (carried is its own masked address). */
+const answerSentTo = (answer: { sent_to?: string }, carried: string, first: boolean): string => (typeof answer.sent_to !== "string" ? carried : MASKED.test(answer.sent_to) ? answer.sent_to : first ? carried : "");
 const sentVia = (posted: URLSearchParams | FormData, action: string): "" | "email" => (action === "email" || (action === "verify" && posted.get("sent_via") === "email") ? "email" : "");
 
 export async function POST(request: Request): Promise<Response> {
@@ -160,7 +162,7 @@ export async function POST(request: Request): Promise<Response> {
     } else if (action === "request" && answer.next === "username") {
       response = await page(request, site, signInModel({ step: "username", next: key, message: answer.message }));
     } else response = await page(request, site, signInModel({
-      step: "code", next: key, message: answer.message, sent_to: carried, sent_via: intl && answer.next === "code_sent" ? "email" : via, intl: intl && (answer.next === "code_sent" || action !== "request"),
+      step: "code", next: key, message: answer.message, sent_to: action === "text" ? "" : answerSentTo(answer, carried, action === "request"), sent_via: intl && answer.next === "code_sent" ? "email" : via, intl: intl && (answer.next === "code_sent" || action !== "request"),
       /* A code sent (next code_sent) with an email on file (offer_email): the email choice waits out the countdown beside "Resend by SMS". Otherwise offer_email is the old offer, shown instead of the code boxes. A resend that sends nothing new keeps what the page carried. */
       offer_email: answer.offer_email && answer.next !== "code_sent",
       email_after: action === "email" ? false : (answer.offer_email && answer.next === "code_sent") || (action === "resend" && emailOk),

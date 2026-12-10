@@ -1,7 +1,7 @@
 /* The store owner's Email Marketing page in the Santé Dashboard (ClickUp z8uq9mrxen, EMAIL-MARKETING-MENU; Partnership > Email Marketing). The same shape as SMS Marketing: the tabs Bulk
    (the default), Schedule and Setting above one screen. Bulk and Schedule are store-email-bulk.js and store-email-schedule.js; the Inbox (read, reply, new email) is the Inbox page's. This file
    is the shell around them: the tabs, the probe of GET inquiries/email/status/ (a 404 or available false is "not available yet", and the menu item stays hidden), the sender (read from
-   GET inquiries/email/settings/, shown as the From line, and when the backend says sender_ready false or email_not_set_up the send buttons are off with a link to Setting), and the Setting tab:
+   GET inquiries/email/settings/, shown as the From line, and when the backend says ready false or email_not_set_up the send buttons are off with a link to Setting), and the Setting tab:
    the sender name and address (POST inquiries/email/settings/update/ {from_address, from_name, bcc_sender}; the address is also the receiving address, so one read-only line says replies arrive in the
    Inbox and there is no separate incoming field), and the "Send me a copy (BCC)" switch, off by default.
    It asks window.NOOwner (owner-dash.js), so every call goes to this storefront's own proxy /dashboard/store/api/ and never to Django. The house dropdown is the one of store-inbox.js
@@ -64,11 +64,11 @@
     if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; }
     if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
   }
-  /* The sender, from the settings read: { name, address, ready }. ready is false when the backend says sender_ready false (settings or status), true when it says true or the address is there,
+  /* The sender, from the settings read: { name, address, ready }. ready is false when the backend says ready false (settings read) or reply_ready false (inbox email status), true when it says true or the address is there,
      null when nothing is known (nothing is blocked then: the server refuses with email_not_set_up if it must). */
   function senderOf(settings, status) {
     var s = settings && typeof settings === "object" ? settings : {}, name = typeof s.from_name === "string" ? s.from_name.trim() : "", address = typeof s.from_address === "string" ? s.from_address.trim() : "";
-    var ready = s.sender_ready === false || (status && status.sender_ready === false) ? false : s.sender_ready === true || (status && status.sender_ready === true) ? true : null;
+    var ready = s.ready === false || (status && status.reply_ready === false) ? false : s.ready === true || (status && status.reply_ready === true) ? true : null;
     return { name: name, address: address, ready: ready };
   }
   function ui() {

@@ -5,7 +5,7 @@
    or an address typed into it; the subject and the body are plain text only, no HTML, no attachment. The server's own `message` is what a refusal shows (never the error code).
    Every word from the API reaches the page through textContent only. Plain ES5. */
 (function () {
-  var SUBJECT_MAX = 200, BODY_MAX = 5000;
+  var SUBJECT_MAX = 150, BODY_MAX = 2000;
   var ADDRESS = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[A-Za-z]{2,}$/;
 
   /* The feature exists only while GET .../email/status/ says so. */

@@ -2,22 +2,23 @@
    (store-email-schedule.js) uses too. The look is the Bulk SMS tab's (the same ib-bk-* sheet in pack-sms.css): a progress card while a batch is sending, the History table, a primary
    "Send bulk email" button, and the compose form (From line, Send to, Subject, Message, the count of who gets it, the unsubscribe note). It asks window.NOOwner (owner-dash.js), so every
    call goes to this storefront's own proxy /dashboard/store/api/ and never to Django. Routes (the contract, owner API), all under /sites/{id}/email/bulk/: GET (list), POST preview/ {audience},
-   POST create/ {subject, text, audience, scheduled_at?, idempotency_key}, GET {id}/, POST {id}/update/ (a scheduled batch only), POST {id}/cancel/. A batch: id, state (waiting, sending, done,
-   cancelled, scheduled), subject, size, sent, failed, left_out, scheduled_at, created_at. The audience is All members (Coach Ed, NEVER-RESTRICT-SUBSCRIBER-AUDIENCE); every bulk email carries an
+   POST create/ {subject, text, audience, scheduled_at?, idempotency_key}, GET {id}/, POST {id}/update/ (a scheduled batch only), POST {id}/cancel/. A batch: id, state (waiting, sending, finished,
+   stopped, ended, cancelled, scheduled), end_message (plain text, when stopped or ended), subject, size, sent, failed, left_out, scheduled_at, created_at. The audience is All members (Coach Ed, NEVER-RESTRICT-SUBSCRIBER-AUDIENCE); every bulk email carries an
    unsubscribe link, and the page says so. Subject and body are plain text: every word that came from the API reaches the page through textContent only. Plain ES5.
    Exposes window.NOStoreEmailBulk { screen(host, ui), composer(host, ui, o), util }. ui: { D, h, add, clear, btn, busy, icon, combo, newKey, site, say, gone(), sender(), settingsPath, blocked(why) }. */
 (function (root) {
   "use strict";
 
-  var SUBJECT_MAX = 200, BODY_MAX = 5000, POLL = 5000;
-  var STATES = { waiting: "Waiting to start", sending: "Sending", done: "Sent", cancelled: "Cancelled", scheduled: "Scheduled", failed: "Failed" };
-  var CHIP = { waiting: "waiting", sending: "sending", done: "finished", cancelled: "stopped", scheduled: "waiting", failed: "ended" };
+  var SUBJECT_MAX = 150, BODY_MAX = 5000, POLL = 5000;
+  var STATES = { waiting: "Waiting to start", sending: "Sending", finished: "Sent", stopped: "Stopped", ended: "Ended", cancelled: "Cancelled", scheduled: "Scheduled" };
+  var CHIP = { waiting: "waiting", sending: "sending", finished: "finished", stopped: "stopped", ended: "ended", cancelled: "stopped", scheduled: "waiting" };
   var NOT_SET_UP = "Set up your sender in Setting before you send email.";
   var FALLBACK = {
     email_not_set_up: NOT_SET_UP, sender_not_ready: NOT_SET_UP, empty_audience: "There is nobody to send to.", daily_cap: "Today's limit of bulk emails for your store is reached. Try again tomorrow.",
     batch_running: "Another bulk email is still sending. Wait until it is done.", already_started: "That email has already started or was cancelled, so it cannot be changed.",
     too_soon: "Choose a time at least 10 minutes from now.", too_far: "Choose a time within the next 30 days.", invalid: "Choose a date and time."
   };
+  FALLBACK.not_running = FALLBACK.already_started;
   var NO_SENDER = { email_not_set_up: 1, sender_not_ready: 1 };
 
   function num(n) { return typeof n === "number" && isFinite(n) ? Math.max(0, Math.floor(n)) : 0; }
@@ -242,7 +243,7 @@
           ui.busy(b, false);
           var code = codeOf(res);
           if (NO_SENDER[code] && ui.blocked) { ui.blocked(refusal(res, NOT_SET_UP)); sender = ui.sender ? ui.sender() : sender; draw(); drawCount(); return; }
-          if (res.status === 409 && code === "already_started") { toast(refusal(res, FALLBACK.already_started), "", "error"); stop(); o.done(null); return; }
+          if (res.status === 409 && (code === "already_started" || code === "not_running")) { toast(refusal(res, FALLBACK.already_started), "", "error"); stop(); o.done(null); return; }
           st.err = refusal(res, "The email could not be sent. Please try again."); fieldErr(); sync();
           return;
         }
@@ -337,7 +338,9 @@
       items.forEach(function (b) {
         var tr = h("tr", "ib-bk-tr");
         tr.appendChild(h("td", "ib-bk-when", when(b.created_at)));
-        tr.appendChild(h("td", "ib-bk-rtext", String(b.subject || "")));
+        var subjTd = h("td", "ib-bk-rtext", String(b.subject || ""));
+        if (typeof b.end_message === "string" && b.end_message) subjTd.appendChild(h("div", "ib-bk-est", b.end_message));
+        tr.appendChild(subjTd);
         tr.appendChild(h("td", "ib-bk-nums", num(b.sent) + " / " + num(b.failed) + " / " + leftN(b.left_out)));
         var sc = h("td", ""); sc.appendChild(h("span", "ib-bk-chip is-" + chipOf(b.state), stateText(b.state))); tr.appendChild(sc);
         tb.appendChild(tr);

@@ -17,20 +17,25 @@
     function aliveRes(res) { return !st.dead && !(res && res.status === 401); }
     function toast(title, sub, kind) { if (D.toast) D.toast(title, sub || "", kind); }
     function blocked() { var s = ui.sender ? ui.sender() : null; return !!s && s.ready === false; }
+    /* The list holds scheduled and past batches together, so read pages (100 at a time) and follow next_cursor until it ends or 20 scheduled emails are found (the most a store can have). */
     function load(cursor, reset) {
       if (reset) { st.loading = true; st.failed = false; }
-      D.call("GET", b0 + (cursor ? "?cursor=" + encodeURIComponent(cursor) : "?limit=50"), null, true).then(function (res) {
-        if (!aliveRes(res)) return;
-        if (res.status === 404) { stop(); ui.gone(); return; }
-        st.loading = false;
-        if (!res.ok) { st.failed = true; if (st.view === "list") draw(); return; }
-        st.failed = false;
-        var got = BU.itemsOf(res.data).filter(function (b) { return b.state === "scheduled"; });
-        got.sort(function (a, c) { return String(a.scheduled_at || "") < String(c.scheduled_at || "") ? -1 : 1; });
-        st.items = cursor ? st.items.concat(got) : got;
-        st.next = res.data && typeof res.data.next === "string" && res.data.next ? res.data.next : res.data && typeof res.data.next_cursor === "string" && res.data.next_cursor ? res.data.next_cursor : null;
-        if (st.view === "list") draw();
-      });
+      var found = [], pages = 0;
+      function page(cur) {
+        D.call("GET", b0 + (cur ? "?limit=100&cursor=" + encodeURIComponent(cur) : "?limit=100"), null, true).then(function (res) {
+          if (!aliveRes(res)) return;
+          if (res.status === 404) { stop(); ui.gone(); return; }
+          if (!res.ok) { st.loading = false; st.failed = true; if (st.view === "list") draw(); return; }
+          pages++;
+          found = found.concat(BU.itemsOf(res.data).filter(function (b) { return b.state === "scheduled"; }));
+          var nx = res.data && typeof res.data.next === "string" && res.data.next ? res.data.next : res.data && typeof res.data.next_cursor === "string" && res.data.next_cursor ? res.data.next_cursor : null;
+          if (nx && found.length < 20 && pages < 50) { page(nx); return; }
+          found.sort(function (a, c) { return String(a.scheduled_at || "") < String(c.scheduled_at || "") ? -1 : 1; });
+          st.loading = false; st.failed = false; st.items = found; st.next = null;
+          if (st.view === "list") draw();
+        });
+      }
+      page(cursor || null);
     }
     function draw() {
       if (st.dead || st.view !== "list") return;
@@ -91,7 +96,7 @@
         if (!aliveRes(res)) return;
         st.confirm = null; if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
         if (res.status === 404) { stop(); ui.gone(); return; }
-        if (res.ok || (res.status === 409 && BU.codeOf(res) === "already_started")) {
+        if (res.ok || (res.status === 409 && (BU.codeOf(res) === "already_started" || BU.codeOf(res) === "not_running"))) {
           st.note = res.ok ? "" : BU.refusal(res, BU.FALLBACK.already_started);
           if (res.ok) { toast("The scheduled email was cancelled."); ui.say("Scheduled email cancelled."); }
           load(null, true); draw(); return;

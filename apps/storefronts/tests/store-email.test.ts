@@ -165,7 +165,7 @@ function browser(ids: string[], appClass: string, search: string, s: Script) {
   return { doc, window, run, $, toasts, history };
 }
 
-const SENDER = { from_name: "Santé Barley", from_address: "support@inbox.santebarleyph.com", bcc_sender: false, sender_ready: true };
+const SENDER = { from_name: "Santé Barley", from_address: "support@inbox.santebarleyph.com", bcc_sender: false, ready: true };
 function emailApi(over: { status?: Answer; settings?: Answer; bulk?: Answer[]; create?: Answer; cancel?: Answer; preview?: Answer; update?: Answer; saved?: Answer } = {}) {
   const s: Script = {
     calls: [], bodies: [],
@@ -174,7 +174,7 @@ function emailApi(over: { status?: Answer; settings?: Answer; bulk?: Answer[]; c
       if (u === "inquiries/email/status/") return over.status ?? { status: 200, body: { available: true } };
       if (u === "inquiries/email/settings/") return over.settings ?? { status: 200, body: SENDER };
       if (u === "inquiries/email/settings/update/") return over.saved ?? { status: 200, body: { ...SENDER, ...body } };
-      if (u === "email/bulk/" && method === "GET") return over.bulk ? over.bulk[0] : { status: 200, body: { items: [], next: null } };
+      if (u === "email/bulk/" && method === "GET") return over.bulk ? (over.bulk.length > 1 ? over.bulk.shift()! : over.bulk[0]) : { status: 200, body: { items: [], next: null } };
       if (u === "email/bulk/preview/") return over.preview ?? { status: 200, body: { size: 3, left_out: 1 } };
       if (u === "email/bulk/create/") return over.create ?? { status: 201, body: { id: BATCH, state: "waiting", subject: body.subject, size: 3 } };
       if (u === `email/bulk/${SCHED}/cancel/`) return over.cancel ?? { status: 200, body: { id: SCHED, state: "cancelled" } };
@@ -234,9 +234,9 @@ test("a switch that is off (404) or a status that is not available: the page say
   assert.match(down.text(), /We could not open Bulk email/);
 });
 
-test("when the sender is not ready (sender_ready false) the send buttons are off and a link goes to Setting, on Bulk and on Schedule", async () => {
+test("when the sender is not ready (ready false) the send buttons are off and a link goes to Setting, on Bulk and on Schedule", async () => {
   for (const tab of ["", "?tab=schedule"]) {
-    const t = await openEmail(tab, { settings: { status: 200, body: { ...SENDER, sender_ready: false } } });
+    const t = await openEmail(tab, { settings: { status: 200, body: { ...SENDER, ready: false } } });
     const btn = t.find(tab ? "ib-em-newsched" : "ib-em-new")!;
     assert.equal(btn.disabled, true);
     const link = t.$("ib-root")!.all((n) => n.tagName === "A" && n.classList.contains("ib-em-link"))[0];
@@ -291,7 +291,7 @@ test("a refusal of the send keeps the text and shows the server's words; email_n
 });
 
 test("the progress card shows sent, failed and left out while a batch is sending, and the History row too", async () => {
-  const t = await openEmail("", { bulk: [{ status: 200, body: { items: [{ id: BATCH, state: "sending", subject: "Promo", size: 10, sent: 4, failed: 1, left_out: 2, created_at: "2026-12-11T01:00:00Z" }, { id: "eb_dddddddddddddddddddddddd", state: "done", subject: "Old", size: 5, sent: 5, failed: 0, left_out: 0, created_at: "2026-12-10T01:00:00Z" }], next: null } }] });
+  const t = await openEmail("", { bulk: [{ status: 200, body: { items: [{ id: BATCH, state: "sending", subject: "Promo", size: 10, sent: 4, failed: 1, left_out: 2, created_at: "2026-12-11T01:00:00Z" }, { id: "eb_dddddddddddddddddddddddd", state: "finished", subject: "Old", end_message: "", size: 5, sent: 5, failed: 0, left_out: 0, created_at: "2026-12-10T01:00:00Z" }], next: null } }] });
   assert.match(t.find("ib-em-progress")!.textContent, /Sending now/);
   assert.match(t.find("ib-em-progress")!.textContent, /Sent 4 of 10/);
   assert.match(t.find("ib-em-progress")!.textContent, /Failed 1\. Left out 2\./);
@@ -300,7 +300,7 @@ test("the progress card shows sent, failed and left out while a batch is sending
 });
 
 test("Schedule: lists only scheduled emails (Manila time), Schedule email opens the form with a date and a time (house dropdowns), and Cancel asks first, then posts cancel", async () => {
-  const t = await openEmail("?tab=schedule", { bulk: [{ status: 200, body: { items: [{ id: SCHED, state: "scheduled", subject: "Later", scheduled_at: "2026-12-20T02:00:00Z" }, { id: BATCH, state: "done", subject: "Past", sent: 1 }], next: null } }] });
+  const t = await openEmail("?tab=schedule", { bulk: [{ status: 200, body: { items: [{ id: SCHED, state: "scheduled", subject: "Later", scheduled_at: "2026-12-20T02:00:00Z" }, { id: BATCH, state: "finished", subject: "Past", sent: 1 }], next: null } }] });
   assert.match(t.find("ib-em-sched")!.textContent, /Later/);
   assert.doesNotMatch(t.find("ib-em-sched")!.textContent, /Past/);
   assert.match(t.find("ib-em-sched")!.textContent, /\(Manila\)/);
@@ -367,7 +367,7 @@ test("Setting: the sender name and address, one read-only line that replies arri
 });
 
 test("Setting: the server's field error is shown under the form; and a ready sender after Save unlocks Bulk", async () => {
-  const t = await openEmail("?tab=settings", { settings: { status: 200, body: { from_name: "", from_address: "", bcc_sender: false, sender_ready: false } }, saved: { status: 422, body: { error: { code: "invalid", message: "Check the form.", fields: { from_address: ["That address is not on a verified domain."] } } } } });
+  const t = await openEmail("?tab=settings", { settings: { status: 200, body: { from_name: "", from_address: "", bcc_sender: false, ready: false } }, saved: { status: 422, body: { error: { code: "invalid", message: "Check the form.", fields: { from_address: ["That address is not on a verified domain."] } } } } });
   t.find("ib-em-fname")!.value = "Shop"; t.find("ib-em-fname")!.fire("input");
   t.find("ib-em-faddr")!.value = "x@other.test"; t.find("ib-em-faddr")!.fire("input");
   t.find("ib-em-save")!.fire("click"); await settle();
@@ -473,4 +473,61 @@ test("the email pieces: no innerHTML, no native select made from words, no Djang
   assert.deepEqual(plain(u.memberItems([{ id: "m1", full_name: "Ana", email: "ana@x.test" }, { id: "m2", full_name: "No mail" }, { id: "m3", full_name: "Closed", email: "c@x.test", closed: true }])).map((x: { key: string }) => x.key), ["m:m1"]);
   assert.equal((u.typedItem("who@x.test") as { email: string }).email, "who@x.test");
   assert.equal(u.typedItem("who"), null);
+});
+
+test("when the inbox email status says reply_ready false the send buttons are off; the settings key is ready, never sender_ready", async () => {
+  const t = await openEmail("", { status: { status: 200, body: { available: true, reply_ready: false, max_length: 2000 } } });
+  assert.equal(t.find("ib-em-new")!.disabled, true);
+  const u = await openEmail("", { settings: { status: 200, body: { ...SENDER, ready: undefined, sender_ready: false } } });
+  assert.equal(u.find("ib-em-new")!.disabled, false, "sender_ready is not a key these endpoints return");
+});
+
+test("batch states from the backend: finished is Sent, stopped is Stopped, ended is Ended with its end_message as plain text; done and failed are gone", async () => {
+  const t = await openEmail("", { bulk: [{ status: 200, body: { items: [
+    { id: "eb_1", state: "finished", subject: "A", size: 1, sent: 1, created_at: "2026-12-10T01:00:00Z" },
+    { id: "eb_2", state: "stopped", subject: "B", created_at: "2026-12-09T01:00:00Z" },
+    { id: "eb_3", state: "ended", subject: "C", end_message: "<b>Your sender was turned off.</b>", created_at: "2026-12-08T01:00:00Z" },
+  ], next: null } }] });
+  const h = t.find("ib-em-hist")!.textContent;
+  assert.match(h, /A[^]*Sent/); assert.match(h, /B[^]*Stopped/); assert.match(h, /C[^]*Ended/);
+  assert.ok(h.includes("<b>Your sender was turned off.</b>"), "shown as text");
+  const src = readFileSync(path.join(PUBLIC, "js", "store-email-bulk.js"), "utf8");
+  assert.doesNotMatch(src, /\bdone: "Sent"|failed: "Failed"|failed: "ended"|done: "finished"/);
+});
+
+test("caps: the subject is 150 everywhere, a compose body 2000, a bulk body 5000", () => {
+  const load = (name: string) => { const win: Record<string, unknown> = {}; vm.runInContext(readFileSync(path.join(PUBLIC, "js", `${name}.js`), "utf8"), vm.createContext({ window: win })); return win; };
+  const c = (load("store-email-compose").NOStoreInboxEmail as { util: Record<string, number> }).util;
+  const b = (load("store-email-bulk").NOStoreEmailBulk as { util: Record<string, number> }).util;
+  assert.equal(c.SUBJECT_MAX, 150); assert.equal(b.SUBJECT_MAX, 150);
+  assert.equal(c.BODY_MAX, 2000); assert.equal(b.BODY_MAX, 5000);
+});
+
+test("Schedule: a cancel the backend answers 409 not_running is treated as already started: a calm note, the list is read again", async () => {
+  const t = await openEmail("?tab=schedule", { bulk: [{ status: 200, body: { items: [{ id: SCHED, state: "scheduled", subject: "Later", scheduled_at: "2026-12-20T02:00:00Z" }], next: null } }], cancel: { status: 409, body: { error: { code: "not_running", message: "" } } } });
+  t.$("ib-root")!.all((n) => n.classList.contains("ib-em-cancel"))[0].fire("click"); await settle();
+  const before = t.s.calls.filter((c) => c.startsWith(`GET ${API}email/bulk/`)).length;
+  t.find("ib-em-dlg-go")!.fire("click"); await settle();
+  assert.equal(t.toasts.filter((x) => x.startsWith("error")).length, 0, "no error toast");
+  assert.match(t.text(), /already started/);
+  assert.ok(t.s.calls.filter((c) => c.startsWith(`GET ${API}email/bulk/`)).length > before, "list refreshed");
+});
+
+test("Schedule: follows next_cursor across pages until it ends, collecting the scheduled emails", async () => {
+  const sch = (id: string, subject: string) => ({ id, state: "scheduled", subject, scheduled_at: "2026-12-20T02:00:00Z" });
+  const t = await openEmail("?tab=schedule", { bulk: [
+    { status: 200, body: { items: [{ id: BATCH, state: "finished", subject: "Past1" }], next_cursor: "c1" } },
+    { status: 200, body: { items: [sch(SCHED, "FoundOnPage2"), { id: BATCH, state: "finished", subject: "Past2" }], next_cursor: "c2" } },
+    { status: 200, body: { items: [sch("eb_cccccccccccccccccccccccc", "FoundOnPage3")], next_cursor: null } },
+  ] });
+  const lists = t.s.calls.filter((c) => c.startsWith(`GET ${API}email/bulk/?`));
+  assert.equal(lists.length, 3);
+  assert.match(lists[1], /cursor=c1/); assert.match(lists[2], /cursor=c2/);
+  assert.match(t.find("ib-em-sched")!.textContent, /FoundOnPage2[^]*FoundOnPage3/);
+});
+
+test("Schedule: stops following pages once 20 scheduled emails are found", async () => {
+  const page = (n: number, cur: string | null) => ({ status: 200, body: { items: Array.from({ length: 10 }, (_, i) => ({ id: `eb_${n}_${i}`, state: "scheduled", subject: `S${n}-${i}`, scheduled_at: "2026-12-20T02:00:00Z" })), next_cursor: cur } });
+  const t = await openEmail("?tab=schedule", { bulk: [page(1, "c1"), page(2, "c2"), page(3, "c3")] });
+  assert.equal(t.s.calls.filter((c) => c.startsWith(`GET ${API}email/bulk/?`)).length, 2);
 });

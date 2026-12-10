@@ -89,7 +89,7 @@ const VERSIONS: Record<string, string> = {
   "js/sms-bulk.js": "baca350d", // ported from apps/dash inbox-bulk.js
   "js/sms-schedule.js": "0eea93db", // ported from apps/dash inbox-schedule.js
   "js/sms-contacts.js": "dbcec6d4", // ported from apps/dash contacts.js
-  "js/sms-inbox.js": "bfbbc908", // ported from apps/dash inbox.js, SMS Marketing mode only
+  "js/sms-inbox.js": "43451978", // ported from apps/dash inbox.js, SMS Marketing mode only
   "js/sms-boot.js": "027d485f", // this storefront's own file: opens the screen the page carries
   "css/pack-education.css": "f135d7db", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
   "css/pack-store-orders.css": "50aa5c9b", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
@@ -105,7 +105,7 @@ const VERSIONS: Record<string, string> = {
   "data/distributors-sample.csv": "98454dcb", // the sample CSV of the Legacy Distributor upload (apps/dash samples/distributors-sample.csv)
   "js/store-registrations.js": "0af4d360", // ported from apps/dash registrations.js: Registrations (ClickUp z8uq9mptz0)
   "css/pack-store-inbox.css": "779b8881", // this storefront's own file: the room for the Partnership tab strip above the Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus)
-  "js/store-inbox.js": "8598da01", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f); + the "email" mode of Email Marketing (ClickUp z8uq9mrxen)
+  "js/store-inbox.js": "981b7b5d", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f); + the "email" mode of Email Marketing (ClickUp z8uq9mrxen)
   "js/store-inbox-comments.js": "7d801c1f", // ported from apps/dash inbox-comments.js: the Facebook comment detail of the Store Inbox (ClickUp z8uq9mpu7f)
   "js/store-inbox-boot.js": "edd0ea1e", // this storefront's own file: starts the Inbox, through the platform tabs of store-inbox-hub.js (ClickUp z8uq9mpu7f, z8uq9mrxen)
   "js/store-inbox-hub.js": "9a0927f1", // this storefront's own file: the owner's Inbox, the platform tabs SMS | Email over store-inbox.js (ClickUp z8uq9mrxen, EMAIL-MARKETING-DECISIONS)

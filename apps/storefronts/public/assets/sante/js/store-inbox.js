@@ -2112,7 +2112,7 @@
   /* The note under a stored thread's head: no email given (chat), or the contact-form address nobody confirmed (email). A note only (P1). */
   function noteFor(channel, t) {
     if (channel === "webchat" && !t.contact_email) return noteBox(NOTE_NO_EMAIL, true);
-    if (channel === "email" && t.auth_flag !== "") return noteBox(NOTE_UNVERIFIED, false);
+    if (channel === "email" && t.auth_flag === "unverified_sender") return noteBox(NOTE_UNVERIFIED, false);
     return null;
   }
   function noteBox(text, info) {

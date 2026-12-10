@@ -532,14 +532,18 @@ test("Schedule: stops following pages once 20 scheduled emails are found", async
   assert.equal(t.s.calls.filter((c) => c.startsWith(`GET ${API}email/bulk/?`)).length, 2);
 });
 
-test("an incoming email thread with an auth_flag says the sender is not confirmed (not the contact-form wording); a confirmed one shows no note", async () => {
-  const t = await openInbox("?tab=email", { sms: false, email: true, items: [EMAIL_ROW], thread: { ...THREAD, auth_flag: "spf_fail" } });
+test("an incoming email thread flagged unverified_sender says the sender is not confirmed (not the contact-form wording); a confirmed one shows no note", async () => {
+  const t = await openInbox("?tab=email", { sms: false, email: true, items: [EMAIL_ROW], thread: { ...THREAD, auth_flag: "unverified_sender" } });
   t.root().all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item"))[0].fire("click"); await settle();
   assert.match(t.root().textContent, /The sender of this email is not confirmed\. Check before you share order or account details\./);
   assert.doesNotMatch(t.root().textContent, /contact form/);
   const ok = await openInbox("?tab=email", { sms: false, email: true, items: [EMAIL_ROW], thread: THREAD });
   ok.root().all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item"))[0].fire("click"); await settle();
   assert.doesNotMatch(ok.root().textContent, /not confirmed/);
+  const noFlag: Record<string, unknown> = { ...THREAD }; delete noFlag.auth_flag; // an API that sends no auth_flag at all is no warning either
+  const none = await openInbox("?tab=email", { sms: false, email: true, items: [EMAIL_ROW], thread: noFlag });
+  none.root().all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item"))[0].fire("click"); await settle();
+  assert.doesNotMatch(none.root().textContent, /not confirmed/);
 });
 
 test("the email sheet: bordered text inputs from the SMS tokens, a small muted hint under the lists, and a table that fits above 640px", () => {

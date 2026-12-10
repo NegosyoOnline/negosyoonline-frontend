@@ -175,7 +175,7 @@ test("POST request: +63 number goes to Django with a new binding; the code step 
     assert.doesNotMatch(page, /Enter your OTP/); // the old title above "Check your phone" is gone
     assert.match(page, />Check your phone<\/h2>/);
     assert.match(page, /Your code was sent by text to the number you typed\./);
-    assert.match(page, /No text\? Wait a minute, or tap Send a new code\./);
+    assert.match(page, /No text\? Wait a minute, or tap Resend by SMS\./);
     assert.doesNotMatch(page, /If this matches a member/);
     assert.equal((page.match(/class="otp-box[ "]/g) ?? []).length, 6);
     const cookie = setCookies(r).find((c) => c.startsWith("no_member_pre="))!;
@@ -203,7 +203,7 @@ test("POST request with a typed email: the page says where the code went, masked
     const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", contact: "917 123 4567" }))).text();
     assert.match(page, />Check your phone<\/h2>/);
     assert.match(page, /Your code was sent by text to the number you typed\./);
-    assert.match(page, /No text\? Wait a minute, or tap Send a new code\./);
+    assert.match(page, /No text\? Wait a minute, or tap Resend by SMS\./);
     const card = page.slice(page.indexOf('<div class="sc-card">'), page.indexOf('</main>') > 0 ? page.indexOf('</main>') : undefined);
     assert.doesNotMatch(card, /We emailed a code|@|If this matches a member|sent_to/);
   });
@@ -820,6 +820,8 @@ test("an overseas mobile's code step is an email send: email wording, Send a new
     assert.match(sg, /name="intl" value="1"/);
     assert.match(sg, /<span>Send a new code/);
     assert.doesNotMatch(sg, /Resend by SMS|Send to my email|sent by text|Check your phone/);
+    assert.match(sg, EMAIL_FOOT); // email send: button and hint both say Send a new code
+    assert.doesNotMatch(sg, /No text\?/);
     const again = await (await signInPost(post("/dashboard/sign-in/", { action: "resend", sent_via: "email", intl: "1" }, {}, BIND))).text();
     assert.match(again, EMAIL_HEAD);
     assert.match(again, /name="intl" value="1"/);
@@ -827,6 +829,8 @@ test("an overseas mobile's code step is an email send: email wording, Send a new
     const ph = await (await signInPost(post("/dashboard/sign-in/", { action: "request", country: "PH", contact: "917 123 4567" }))).text();
     assert.match(ph, />Check your phone<\/h2>/);
     assert.match(ph, /Resend by SMS/);
+    assert.match(ph, /No text\? Wait a minute, or tap Resend by SMS\./); // hint names the button shown beside it
+    assert.doesNotMatch(ph, /tap Send a new code/);
     assert.doesNotMatch(ph, /name="intl"|name="sent_via"/);
   });
 });

@@ -467,7 +467,7 @@ const sentField = (m: SignInModel) => html`${m.email_after ? html`<input type="h
    A typed mobile gets three levels, never an address: the page does not confirm a member, because the server answers alike for everyone. */
 export const SENT_RULE_HEAD = "Check your phone";
 export const SENT_RULE_BODY = "Your code was sent by text to the number you typed.";
-export const SENT_RULE_FOOT = "No text? Wait a minute, or tap Send a new code.";
+export const SENT_RULE_FOOT = "No text? Wait a minute, or tap Resend by SMS.";
 /* The email fallback for a typed mobile (SIGNIN-EMAIL-COPY-BUG): names no address, so the page still does not reveal whether an email is on file. */
 export const SENT_EMAIL_HEAD = "Check your email";
 export const SENT_EMAIL_BODY = "Your code was sent to the email on file for this number.";

@@ -50,6 +50,8 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   // Package orders and Registrations
   // J&T bulk file (ClickUp z8uq9mrmka): one POST, the .xls of every Ready-to-ship order of the store (Django answers 422 when there is none)
   if (POST && rest === "jnt-export") return to("jnt-export", {}, true);
+  // J&T area check (ClickUp z8uq9mrxxn): the orders whose province, city or barangay J&T will not recognise, JSON, asked before the download
+  if (POST && rest === "jnt-export-check") return to("jnt-export-check");
   // J&T tracking upload (ClickUp z8uq9mrmrc): a multipart POST the proxy sends on itself (ownerApi), never through the JSON body path
   if (POST && rest === "jnt-tracking") return to("jnt-tracking");
   if (GET && rest === "pack/orders") return to("pack/orders", filter());

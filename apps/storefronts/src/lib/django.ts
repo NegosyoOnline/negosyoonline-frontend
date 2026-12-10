@@ -89,49 +89,128 @@ export type SiteLookup = { site: Site } | { unavailable: true } | null;
 const UNAVAILABLE = { unavailable: true } as const;
 const UNAVAILABLE_STATUSES = [502, 503, 504];
 
-/** Like fetchSite, but tells "the API is unavailable" (network error, timeout, 502/503/504: a rollout, say) apart from
-    "not a served site" (null). Every other failure stays null, exactly as fetchSite always answered. */
-export async function fetchSiteLookup(
+/* Retry and last-good fallback (a transient edge blip must never show "Page not found"). One retry after RETRY_DELAY_MS on a
+   network error, a timeout or any 5xx, inside an overall LOOKUP_BUDGET_MS; the retry is skipped when under RETRY_MIN_MS would remain. */
+const RETRY_DELAY_MS = 250;
+const LOOKUP_BUDGET_MS = 8000;
+const RETRY_MIN_MS = 1000;
+const LAST_GOOD_TTL_MS = 60_000;
+const LAST_GOOD_MAX = 500;
+
+type LastGood = { site: Site; at: number };
+/* Per host (the exact looked-up string), insertion-ordered so the oldest is dropped first. Only a valid 200 site is stored. */
+const lastGood = new Map<string, LastGood>();
+
+export type LookupClock = { now: () => number; sleep: (ms: number) => Promise<void> };
+const realClock: LookupClock = { now: () => Date.now(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) };
+
+/** For tests: empty the last-good record. */
+export function resetSiteLookupCache(): void {
+  lastGood.clear();
+}
+
+function remember(host: string, site: Site, at: number): void {
+  lastGood.delete(host);
+  lastGood.set(host, { site, at });
+  while (lastGood.size > LAST_GOOD_MAX) {
+    const oldest = lastGood.keys().next().value;
+    if (oldest === undefined) break;
+    lastGood.delete(oldest);
+  }
+}
+
+type Attempt =
+  | { kind: "site"; site: Site }
+  | { kind: "notserved" } // 404
+  | { kind: "final" } // any other answer that is a final null (4xx, bad JSON, wrong shape)
+  | { kind: "down"; result: SiteLookup }; // network error, timeout, 5xx: retryable
+
+async function attemptLookup(
   host: string,
   env: Pick<StorefrontEnv, "apiBase" | "secret">,
-  fetchImpl: Fetch = fetch,
-  log: Log = logReason,
-): Promise<SiteLookup> {
-  if (!host) return null;
-  if (env.secret.length < SECRET_MIN_LENGTH) {
-    log("STOREFRONT_SERVER_SECRET is not set");
-    return null;
-  }
+  fetchImpl: Fetch,
+  log: Log,
+  timeoutMs: number,
+): Promise<Attempt> {
   let response: Response;
   try {
     response = await fetchImpl(`${env.apiBase}/storefront/v1/site/?host=${encodeURIComponent(host)}`, {
       headers: { Authorization: `Bearer ${env.secret}`, Accept: "application/json" },
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
     log(name === "TimeoutError" || name === "AbortError" ? "the API did not answer in time" : "the API could not be reached");
-    return UNAVAILABLE;
+    return { kind: "down", result: UNAVAILABLE };
   }
-  if (response.status === 404) return null; // not served: the everyday answer, not logged
+  if (response.status === 404) return { kind: "notserved" }; // not served: the everyday answer, not logged
   if (response.status !== 200) {
     log(`the API answered ${response.status}`);
-    return UNAVAILABLE_STATUSES.includes(response.status) ? UNAVAILABLE : null;
+    if (response.status >= 500 && response.status <= 599) {
+      return { kind: "down", result: UNAVAILABLE_STATUSES.includes(response.status) ? UNAVAILABLE : null };
+    }
+    return { kind: "final" };
   }
   let body: unknown;
   try {
     body = await response.json();
   } catch {
     log("the API answer was not JSON");
-    return null;
+    return { kind: "final" };
   }
   if (!isSite(body)) {
     log("the API answer was not a Santé site");
+    return { kind: "final" };
+  }
+  return { kind: "site", site: { ...body, meta_pixel_id: body.meta_pixel_id ?? "", custom_host: (body.custom_host ?? "").trim().toLowerCase(), owner_username: typeof body.owner_username === "string" ? body.owner_username.trim() : "" } };
+}
+
+/** Like fetchSite, but tells "the API is unavailable" (network error, timeout, 502/503/504: a rollout, say) apart from
+    "not a served site" (null). Every other failure stays null, exactly as fetchSite always answered.
+    A network error, timeout or 5xx is tried once more (see the constants above); if both attempts are unavailable, a last good
+    answer for this exact host younger than 60 s is served. A 404 is null and drops that host's last-good entry. */
+export async function fetchSiteLookup(
+  host: string,
+  env: Pick<StorefrontEnv, "apiBase" | "secret">,
+  fetchImpl: Fetch = fetch,
+  log: Log = logReason,
+  clock: LookupClock = realClock,
+): Promise<SiteLookup> {
+  if (!host) return null;
+  if (env.secret.length < SECRET_MIN_LENGTH) {
+    log("STOREFRONT_SERVER_SECRET is not set");
     return null;
   }
-  return { site: { ...body, meta_pixel_id: body.meta_pixel_id ?? "", custom_host: (body.custom_host ?? "").trim().toLowerCase(), owner_username: typeof body.owner_username === "string" ? body.owner_username.trim() : "" } };
+  const started = clock.now();
+  let attempt = await attemptLookup(host, env, fetchImpl, log, TIMEOUT_MS);
+  if (attempt.kind === "down") {
+    const remaining = LOOKUP_BUDGET_MS - (clock.now() - started) - RETRY_DELAY_MS;
+    if (remaining >= RETRY_MIN_MS) {
+      await clock.sleep(RETRY_DELAY_MS);
+      attempt = await attemptLookup(host, env, fetchImpl, log, Math.min(TIMEOUT_MS, remaining));
+    }
+  }
+  switch (attempt.kind) {
+    case "site":
+      remember(host, attempt.site, clock.now());
+      return { site: attempt.site };
+    case "notserved":
+      lastGood.delete(host);
+      return null;
+    case "final":
+      return null;
+    case "down": {
+      const kept = lastGood.get(host);
+      if (kept && clock.now() - kept.at < LAST_GOOD_TTL_MS) {
+        log("served the last good answer");
+        return { site: kept.site };
+      }
+      if (kept) lastGood.delete(host);
+      return attempt.result;
+    }
+  }
 }
 
 /** The Santé site served at this host right now, or null (also null while the API is unavailable; see fetchSiteLookup). */

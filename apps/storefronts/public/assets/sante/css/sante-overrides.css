@@ -25,3 +25,6 @@
 .group-hover\:bg-\[\#3f8a34\]:is(:where(.group):hover *) { background-color: var(--sante-green-hover); }
 .shadow-\[0_12px_24px_-12px_rgba\(33\,121\,0\,0\.7\)\] { --tw-shadow: 0 12px 24px -12px rgb(10 161 74 / .7); }
 #pp-checkout .twc-select-box:focus-within { border-color: var(--sante-green); box-shadow: 0 0 0 4px rgb(10 161 74 / .15); }
+
+/* Every clickable item of the top menu shows the pointer, links and the buttons that open a submenu, and the whole item (EMAIL-MARKETING-LOCAL-FEEDBACK-2, Coach Ed 2026-12-11). Cursor only, no colour, so light and dark are the same. The TWCinc shell sheets stay as they were. */
+.pdn-links > li, .pdn-links a, .pdn-links a *, .pdn-links button, .pdn-links button *, .pdn-earn-btn, .pdn-earn-btn *, .pdn-user-btn, .pdn-user-btn *, .pdn-bell-btn, .pdn-bell-btn *, .pdn-logo { cursor: pointer; }

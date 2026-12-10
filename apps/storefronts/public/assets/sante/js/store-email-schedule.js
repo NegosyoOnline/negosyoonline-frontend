@@ -57,13 +57,14 @@
       if (!st.items.length) { sec.appendChild(h("p", "pm-meta", "Nothing is scheduled.")); }
       else {
         var box = h("div", "ib-bk-tbox"), tbl = h("table", "ib-bk-table"), head = h("tr", "");
-        ["Date and time", "Subject", "Status", ""].forEach(function (c, i) { var th = h("th", i === 3 ? "ib-bk-th-act" : "", c); th.setAttribute("scope", "col"); if (i === 3) th.appendChild(h("span", "bl-sr", "Actions")); head.appendChild(th); });
+        ["Date and time", "Subject", "Audience", "Status", ""].forEach(function (c, i) { var th = h("th", i === 4 ? "ib-bk-th-act" : "", c); th.setAttribute("scope", "col"); if (i === 4) th.appendChild(h("span", "bl-sr", "Actions")); head.appendChild(th); });
         tbl.appendChild(add(h("thead", ""), head));
         var tb = h("tbody", "");
         st.items.forEach(function (b) {
           var tr = h("tr", "ib-bk-tr");
           tr.appendChild(h("td", "ib-bk-when", BU.when(b.scheduled_at) + " (Manila)"));
           tr.appendChild(h("td", "ib-bk-rtext", String(b.subject || "")));
+          tr.appendChild(BU.audienceCell(h, b));
           var sc = h("td", ""); sc.appendChild(h("span", "ib-bk-chip is-" + BU.chipOf(b.state), BU.stateText(b.state))); tr.appendChild(sc);
           var ac = h("td", "ib-bk-act"), acts = h("span", "ib-bk-acts");
           var e = ui.btn("Edit", "ghost", function () { startEdit(b, e); }); e.classList.add("ib-bk-view"); e.classList.add("ib-em-edit"); e.setAttribute("data-sched", b.id);
@@ -111,7 +112,10 @@
         ui.busy(x, false);
         if (res.status === 404) { st.note = "That scheduled email is no longer there."; load(null, true); draw(); return; }
         var d = res.ok && res.data ? BU.batchOf(res.data) : null;
-        openForm(d && typeof d === "object" ? { id: b.id, subject: d.subject !== undefined ? d.subject : b.subject, text: typeof d.text === "string" ? d.text : "", scheduled_at: d.scheduled_at || b.scheduled_at } : b);
+        if (!d || typeof d !== "object") { openForm(b); return; }
+        var src = d.audience !== undefined ? d : b; /* the audience and its picks come from the detail, else from the list row */
+        openForm({ id: b.id, subject: d.subject !== undefined ? d.subject : b.subject, text: typeof d.text === "string" ? d.text : "", scheduled_at: d.scheduled_at || b.scheduled_at,
+          audience: src.audience, groups: src.groups, group_names: src.group_names, contacts: src.contacts });
       });
     }
     function openForm(edit) {

@@ -25,13 +25,27 @@
   function labelOf(t) { for (var i = 0; i < PLATFORMS.length; i++) if (PLATFORMS[i][0] === t) return PLATFORMS[i][1]; return ""; }
   function openList(avail) { return PLATFORMS.filter(function (p) { return avail && avail[p[0]] === true; }).map(function (p) { return p[0]; }); }
 
+  /* The unread bubble of each tab (EMAIL-MARKETING-LOCAL-FEEDBACK-1, Coach Ed 2026-12-11): the same .sec-count bubble as the menu, the open conversations of that platform that are unread. The counts are
+     pack-partnership.js's (window.NOPartnerUnread), the one source of the menu bubble too, so the two always agree; it announces each change as "no-unread". No bubble at 0; 99+ above 99. */
+  function countOf(key) { var p = window.NOPartnerUnread; var c = p && p.get ? p.get() : null; var n = c ? c[key] : 0; return typeof n === "number" && isFinite(n) && n > 0 ? Math.floor(n) : 0; }
+  function paintTab(b) {
+    var key = b.getAttribute("data-ch"), n = countOf(key), c = b.querySelector ? b.querySelector(".sec-count") : null;
+    if (n <= 0) { if (c && c.parentNode) c.parentNode.removeChild(c); b.removeAttribute("aria-label"); return; }
+    if (!c) { c = h("span", "sec-count tnum ib-tabn"); c.setAttribute("aria-hidden", "true"); b.appendChild(c); }
+    c.textContent = n > 99 ? "99+" : String(n);
+    b.setAttribute("aria-label", labelOf(key) + ", " + n + " unread");
+  }
+  var BTNS = []; /* the tab buttons on the page now */
+  function paintTabs() { BTNS.forEach(paintTab); }
+  if (document.addEventListener) document.addEventListener("no-unread", paintTabs);
+
   function drawTabs() {
     var host = byId("ss-tabs"); if (!host) return;
-    clear(host);
+    clear(host); BTNS = [];
     var list = S.open;
     if (list.length < 2) return; /* one platform: no tab strip, the screen is the page */
     var bar = h("div", "set-tabs ib-tabs"); bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "Inbox");
-    var btns = [];
+    var btns = []; BTNS = btns;
     list.forEach(function (key) {
       var b = h("button", "ib-tab", labelOf(key)); b.setAttribute("type", "button"); b.setAttribute("role", "tab"); b.setAttribute("data-ch", key); b.setAttribute("id", "ib-tab-" + key);
       b.setAttribute("aria-selected", key === S.tab ? "true" : "false"); b.setAttribute("tabindex", key === S.tab ? "0" : "-1"); b.classList.toggle("is-on", key === S.tab);
@@ -43,7 +57,7 @@
         e.preventDefault();
         var to = btns[(i + d + btns.length) % btns.length]; if (to) { to.focus(); setTab(to.getAttribute("data-ch"), true); }
       });
-      btns.push(b); bar.appendChild(b);
+      btns.push(b); bar.appendChild(b); paintTab(b);
     });
     host.appendChild(bar);
   }
@@ -87,5 +101,5 @@
   }
   function hide() { if (window.NOStoreInbox) window.NOStoreInbox.hide(); S = null; var th = byId("ss-tabs"); if (th) clear(th); }
 
-  window.NOStoreInboxHub = { show: show, hide: hide, setTab: function (t) { setTab(t, false); }, util: { normTab: normTab, tabPath: tabPath, openList: openList, PLATFORMS: PLATFORMS } };
+  window.NOStoreInboxHub = { show: show, hide: hide, setTab: function (t) { setTab(t, false); }, util: { countOf: countOf, normTab: normTab, tabPath: tabPath, openList: openList, PLATFORMS: PLATFORMS } };
 })();

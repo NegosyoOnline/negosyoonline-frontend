@@ -131,7 +131,7 @@ test("the Email Marketing page: the owner gets it with its ids, styles and scrip
 
 /* ---------- the page scripts, run in a vm ---------- */
 
-type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): { prevented: boolean }; classList: { contains(c: string): boolean }; tagName: string; hidden: boolean; value: string; disabled: boolean; checked: boolean };
+type N = { querySelector(sel: string): N | null; setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): { prevented: boolean }; classList: { contains(c: string): boolean }; tagName: string; hidden: boolean; value: string; disabled: boolean; checked: boolean };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
 type Answer = { status: number; body: unknown };
@@ -392,9 +392,10 @@ function inboxApi(opts: { sms?: boolean; email?: boolean; items?: unknown[]; thr
   };
   return s;
 }
-async function openInbox(search: string, opts: Parameters<typeof inboxApi>[0]) {
+async function openInbox(search: string, opts: Parameters<typeof inboxApi>[0], pre: (w: Record<string, unknown>) => void = () => {}) {
   const s = inboxApi(opts);
   const b = browser(["h-inbox", "ss-tabs", "ib-root", "ib-live"], "sms-app so-inbox", search, s);
+  pre(b.window);
   b.run(["owner-dash.js", "store-sms-text.js", "store-email-compose.js", "store-inbox.js", "store-inbox-hub.js", "store-inbox-boot.js"]);
   (b.window.NOStoreInboxHub as { show(t: string): void }).show(new URLSearchParams(search).get("tab") || "");
   await settle();
@@ -551,4 +552,148 @@ test("the email sheet: bordered text inputs from the SMS tokens, a small muted h
   assert.match(css, /input\.pm-input\.ib-input[^{]*\{[^}]*border: 1px solid var\(--bl-select-line\)[^}]*var\(--bl-select-bg\)[^}]*var\(--bl-select-text\)/);
   assert.match(css, /\.ib-bk-will\.ib-fn-hint[^{]*\{[^}]*font-size: 14px; font-weight: 500; line-height: 1\.4; color: var\(--meta\)/);
   assert.match(css, /@media \(width > 640px\)[^}]*\{[^}]*ib-bk-table \{ min-width: 0/);
+});
+
+/* ---------- EMAIL-MARKETING-LOCAL-FEEDBACK-1: the unread bubbles on the Inbox tabs, and the audience picker of Bulk and Schedule ---------- */
+
+test("the Inbox tabs each carry their own unread bubble (.sec-count, 99+ cap, aria-label, none at 0) and follow the no-unread event", async () => {
+  let counts = { sms: 3, email: 120 };
+  const t = await openInbox("", { sms: true, email: true }, (w) => { w.NOPartnerUnread = { get: () => counts, set() {}, refresh() {} }; });
+  const [sms, email] = t.tabs();
+  assert.equal(sms.querySelector(".sec-count")!.textContent, "3");
+  assert.equal(sms.getAttribute("aria-label"), "SMS, 3 unread");
+  assert.equal(email.querySelector(".sec-count")!.textContent, "99+");
+  assert.equal(email.getAttribute("aria-label"), "Email, 120 unread");
+  assert.ok(sms.querySelector(".sec-count")!.classList.contains("tnum"));
+  counts = { sms: 0, email: 1 };
+  (t.doc as unknown as { fire(t: string): void }).fire("no-unread");
+  assert.equal(sms.querySelector(".sec-count"), null, "no bubble at 0");
+  assert.equal(sms.getAttribute("aria-label"), null);
+  assert.equal(email.querySelector(".sec-count")!.textContent, "1");
+  const plain = await openInbox("", { sms: true, email: true });
+  assert.deepEqual(plain.tabs().map((n) => n.textContent), ["SMS", "Email"], "without the menu script there is no bubble");
+});
+
+const GROUPS = { results: [{ id: "g_affiliates", name: "Affiliates", count: 4 }, { id: "g_members", name: "Members", count: 9 }, { id: "g_mine", name: "VIPs", count: 2 }] };
+function pickerApi(extra: Parameters<typeof emailApi>[0] = {}) {
+  const base = emailApi(extra), was = base.answers;
+  base.answers = (m, u, b) => {
+    const p = u.replace(API, "");
+    if (p === "contacts/status/") return { status: 200, body: { contacts: true } };
+    if (p === "contacts/groups/") return { status: 200, body: GROUPS };
+    if (p === "contacts/") return { status: 200, body: { results: [{ id: "c_1", first_name: "Ana", last_name: "Cruz", mobile_masked: "+63917***4567" }] } };
+    return was(m, u, b);
+  };
+  return base;
+}
+async function openPicker(search: string, over: Parameters<typeof emailApi>[0] = {}) {
+  const s = pickerApi(over);
+  const b = browser(["h-inbox", "ss-tabs", "ib-root", "ib-live"], "sms-app so-email", search, s);
+  b.run(["owner-dash.js", "store-inbox.js", "store-email-bulk.js", "store-email-schedule.js", "store-email.js", "store-email-boot.js"]);
+  await settle();
+  return { ...b, s, find: (id: string) => b.doc.getElementById(id), text: () => b.$("ib-root")!.textContent };
+}
+
+test("Bulk Send to: All members is first and the default; the groups of My Team are offered; picking one previews and sends audience pick with the group ids", async () => {
+  const t = await openPicker("");
+  t.find("ib-em-new")!.fire("click"); await settle();
+  const sel = t.find("ib-em-to")!;
+  const values = sel.all((n) => n.tagName === "OPTION").map((n) => n.getAttribute("value"));
+  assert.deepEqual(values, ["", "all", "g:g_affiliates", "g:g_members", "g:g_mine"], "All members first, then the groups");
+  assert.match(t.find("ib-em-chips")!.textContent, /All members/);
+  assert.deepEqual(t.s.bodies[t.s.calls.indexOf(`POST ${API}email/bulk/preview/`)], { audience: "all" });
+  assert.ok(t.s.calls.some((c) => c.includes("contacts/groups/")), "the same groups API as Bulk SMS");
+  sel.value = "g:g_mine"; sel.fire("change"); await settle();
+  const last = t.s.calls.lastIndexOf(`POST ${API}email/bulk/preview/`);
+  assert.deepEqual(t.s.bodies[last], { audience: "pick", groups: ["g_mine"], contacts: [] });
+  assert.match(t.find("ib-em-chips")!.textContent, /VIPs/);
+  t.find("ib-em-subject")!.value = "Hi"; t.find("ib-em-subject")!.fire("input");
+  t.find("ib-em-body")!.value = "Body"; t.find("ib-em-body")!.fire("input");
+  t.find("ib-em-go")!.fire("click"); await settle();
+  const sent = t.s.bodies[t.s.calls.indexOf(`POST ${API}email/bulk/create/`)] as Record<string, unknown>;
+  assert.equal(sent.audience, "pick");
+  assert.deepEqual(sent.groups, ["g_mine"]);
+  assert.deepEqual(sent.contacts, []);
+});
+
+test("Bulk Send to: the count shows Will send to N members, each left-out count in words, and the no-email note", async () => {
+  const t = await openPicker("", { preview: { status: 200, body: { size: 5, left_out: { unsubscribed: 2, invalid: 1, repeat: 0, no_email: 3 }, sender_ready: true } } });
+  t.find("ib-em-new")!.fire("click"); await settle();
+  const c = t.find("ib-em-count")!.textContent;
+  assert.match(c, /Will send to 5 members\./);
+  assert.match(c, /Left out: 2 unsubscribed, 1 invalid address, 3 no email on file\./);
+  assert.match(c, /Contacts without an email on file are left out\./);
+  assert.doesNotMatch(c, /repeated/);
+  assert.match(t.text(), /unsubscribe link/, "the unsubscribe note stays");
+  const sel = t.find("ib-em-to")!;
+  sel.value = "g:g_members"; sel.fire("change"); await settle();
+  assert.match(t.find("ib-em-count")!.textContent, /Contacts without an email on file are left out\./, "always said for a picked audience");
+});
+
+test("Bulk Send to: removing the All members chip asks to choose, and Send stays off until a group is picked; a preview that says sender_ready false blocks Send", async () => {
+  const t = await openPicker("");
+  t.find("ib-em-new")!.fire("click"); await settle();
+  t.find("ib-em-subject")!.value = "Hi"; t.find("ib-em-subject")!.fire("input");
+  t.find("ib-em-body")!.value = "Body"; t.find("ib-em-body")!.fire("input");
+  assert.equal(t.find("ib-em-go")!.disabled, false);
+  t.find("ib-em-chips")!.all((n) => n.classList.contains("ib-bk-pchip-x"))[0].fire("click"); await settle();
+  assert.match(t.find("ib-em-count")!.textContent, /Choose who gets it/);
+  assert.equal(t.find("ib-em-go")!.disabled, true);
+  const sel = t.find("ib-em-to")!;
+  sel.value = "all"; sel.fire("change"); await settle();
+  assert.equal(t.find("ib-em-go")!.disabled, false, "All members again");
+  const nr = await openPicker("", { preview: { status: 200, body: { size: 5, left_out: {}, sender_ready: false } } });
+  nr.find("ib-em-new")!.fire("click"); await settle();
+  nr.find("ib-em-subject")!.value = "Hi"; nr.find("ib-em-subject")!.fire("input");
+  nr.find("ib-em-body")!.value = "Body"; nr.find("ib-em-body")!.fire("input");
+  assert.equal(nr.find("ib-em-go")!.disabled, true);
+});
+
+test("Schedule: the same picker; a scheduled email of a picked audience keeps it when only the subject is edited, and sends the new picks when the audience is changed", async () => {
+  const item = { id: SCHED, state: "scheduled", subject: "Later", audience: "pick", groups: ["Affiliates"], contacts: [], scheduled_at: new Date(Date.now() + 5 * 86400000).toISOString() };
+  const t = await openPicker("?tab=schedule", { bulk: [{ status: 200, body: { items: [item], next: null } }] });
+  assert.match(t.$("ib-root")!.textContent, /Affiliates/, "the Audience column names the groups");
+  t.$("ib-root")!.all((n) => n.classList.contains("ib-em-edit"))[0].fire("click"); await settle();
+  assert.match(t.find("ib-em-chips")!.textContent, /Affiliates/, "the saved pick is kept");
+  const p = t.s.bodies[t.s.calls.lastIndexOf(`POST ${API}email/bulk/preview/`)];
+  assert.deepEqual(p, { audience: "pick", groups: ["g_affiliates"], contacts: [] }, "the saved group name found its id");
+  t.find("ib-em-subject")!.value = "Later 2"; t.find("ib-em-subject")!.fire("input");
+  t.find("ib-em-go")!.fire("click"); await settle();
+  const u = t.s.bodies[t.s.calls.indexOf(`POST ${API}email/bulk/${SCHED}/update/`)];
+  assert.deepEqual(u, { subject: "Later 2", text: "Body later" }, "an untouched audience is not sent");
+  const e = await openPicker("?tab=schedule", { bulk: [{ status: 200, body: { items: [item], next: null } }] });
+  e.$("ib-root")!.all((n) => n.classList.contains("ib-em-edit"))[0].fire("click"); await settle();
+  const sel = e.find("ib-em-to")!;
+  sel.value = "g:g_members"; sel.fire("change"); await settle();
+  e.find("ib-em-go")!.fire("click"); await settle();
+  const u2 = e.s.bodies[e.s.calls.indexOf(`POST ${API}email/bulk/${SCHED}/update/`)] as Record<string, unknown>;
+  assert.equal(u2.audience, "pick");
+  assert.deepEqual(u2.groups, ["g_affiliates", "g_members"]);
+});
+
+test("the audience words of a batch row: All members, or the picked names; contact search offers contacts by name", async () => {
+  const U = (await openPicker("")).window.NOStoreEmailBulk as { util: { audienceText(b: unknown): string } };
+  assert.equal(U.util.audienceText({ audience: "all" }), "All members");
+  assert.equal(U.util.audienceText({ audience: "pick", groups: [{ name: "Members" }, "VIPs"], contacts: [{ first_name: "Ana", last_name: "Cruz" }] }), "Members, VIPs, Ana Cruz");
+  assert.equal(U.util.audienceText({ audience: "pick" }), "Chosen groups and contacts");
+});
+
+test("EMAIL-MARKETING-LOCAL-FEEDBACK-2: the top menu and the Partnership vertical menu show the pointer on every item, light and dark alike (cursor only)", () => {
+  const over = readFileSync(path.join(PUBLIC, "css", "sante-overrides.css"), "utf8");
+  const top = over.match(/\.pdn-links > li, ([^{]*)\{ cursor: pointer; \}/);
+  assert.ok(top, "one cursor-only rule for the top menu");
+  for (const sel of [".pdn-links a", ".pdn-links button", ".pdn-earn-btn", ".pdn-user-btn", ".pdn-bell-btn"]) assert.ok(top![1].includes(sel), sel);
+  const phq = readFileSync(path.join(PUBLIC, "css", "pack-partnership.css"), "utf8");
+  assert.match(phq, /\.phq \.sec-tab, \.phq \.sec-tab \* \{ cursor: pointer; \}/);
+  assert.doesNotMatch(phq, /\[data-theme="dark"\][^{]*\.sec-tab[^{]*\{[^}]*cursor: (?!pointer)/);
+});
+
+test("the Inbox lists feed the one count source (set per channel), and opening an unread row, closing many and reading again ask it to refresh", async () => {
+  const sets: string[] = []; let refreshes = 0;
+  const t = await openInbox("?tab=email", { sms: true, email: true, items: [{ ...EMAIL_ROW, unread: true }], thread: THREAD }, (w) => { w.NOPartnerUnread = { get: () => ({ sms: 5, email: 2 }), set: (c: string, n: number) => sets.push(`${c}=${n}`), refresh: () => { refreshes++; return Promise.resolve(); } }; });
+  assert.ok(sets.includes("email=2"), "the email list's unread_total");
+  const row = t.root().all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item"))[0];
+  row.fire("click"); await settle();
+  assert.ok(sets.includes("email=1"), "opening an unread email drops the count at once");
+  assert.ok(refreshes >= 1, "and the server's own count settles it");
 });

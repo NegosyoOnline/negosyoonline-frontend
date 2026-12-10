@@ -538,7 +538,7 @@
     n = Math.floor(n); NB.sms = n;
     /* the Santé frame's menu item: a distributor's SMS Marketing (data-phq sms-tab) carries the text count; the owner's Inbox (store-inbox-tab) the sum of the platforms it holds (EMAIL-MARKETING-DECISIONS) */
     Array.prototype.forEach.call(document.querySelectorAll('a[data-phq="sms-tab"]'), function (a) { paintCount(a, n, "SMS Marketing"); });
-    inboxBadge();
+    var p = PU(); if (p) p.set("sms", n);
   }
   function paintCount(a, n, name) {
     var b = a.querySelector ? a.querySelector(".sec-count") : null;
@@ -546,34 +546,21 @@
     b.hidden = n <= 0; b.textContent = n > 99 ? "99+" : String(n);
     if (n > 0) a.setAttribute("aria-label", name + ", " + n + " unread"); else a.removeAttribute("aria-label");
   }
-  /* The owner's Inbox menu item: the count of texts and emails together, the same bubble the other items carry. */
-  function inboxBadge() {
-    var n = (NB.sms || 0) + (NB.email || 0);
-    Array.prototype.forEach.call(document.querySelectorAll('a[data-phq="store-inbox-tab"]'), function (a) { paintCount(a, n, "Inbox"); });
-  }
+  /* The owner's Inbox menu item and the Inbox page's SMS | Email tab bubbles: the counts live in pack-partnership.js (window.NOPartnerUnread), which paints the menu bubble (texts plus emails)
+     on every Partnership page and announces a change to the tabs. This file only feeds it what a list read or an action shows, and asks it to re-read. */
+  function PU() { return window.NOPartnerUnread || null; }
+  function unreadNow(ch) { var p = PU(); return p ? p.get()[ch] : NB[ch] || 0; }
+  function unreadSync() { var p = PU(); if (p && p.refresh) p.refresh(); }
   /* The email list's unread_total feeds the email part of the Inbox count. */
   function setEmailBadge(n) {
     if (typeof n !== "number" || !isFinite(n) || n < 0) return;
     n = Math.floor(n); NB.email = n;
-    inboxBadge();
+    var p = PU(); if (p) p.set("email", n);
   }
   function smsStop() { NB.sseq++; if (NB.st !== null) { clearTimeout(NB.st); NB.st = null; } }
   function smsOnNow() { return false; }
-  function smsArm() {
-    if (NB.st !== null) { clearTimeout(NB.st); NB.st = null; }
-    if (!smsOnNow()) return;
-    NB.st = setTimeout(function () { NB.st = null; smsRead(); }, 60000);
-  }
-  function smsRead() {
-    if (!smsOnNow()) return;
-    var seq = ++NB.sseq;
-    D.call("GET", "/sites/" + NB.site + "/inquiries/unread/?channel=sms", null, true).then(function (res) {
-      if (seq !== NB.sseq || res.status === 401) return;
-      if (res.ok && res.data && typeof res.data.count === "number") setSmsBadge(Math.max(0, Math.floor(res.data.count)));
-      else if (res.status === 404) setSmsBadge(0);
-      smsArm();
-    });
-  }
+  function smsArm() { if (NB.st !== null) { clearTimeout(NB.st); NB.st = null; } } /* the 60 s read is pack-partnership.js's (window.NOPartnerUnread), the same for the menu and the tabs */
+  function smsRead() { unreadSync(); }
   function badgeStop() { NB.seq++; if (NB.t !== null) { clearTimeout(NB.t); NB.t = null; } }
   function badgeOn() { return false; } /* no dash menu here, so no unread count to keep */
   function badgeArm() {
@@ -910,8 +897,8 @@
       return;
     }
     if (!isStored(item)) return;
-    item.unread = false; if (!isMkt(S.mode)) { NB.cn = Math.max(0, NB.cn - 1); badgeSum(); } if (channelOf(item) === "sms") setSmsBadge(Math.max(0, NB.sms - 1)); if (S.mode === "email") setEmailBadge(Math.max(0, NB.email - 1)); drawList(); /* a text is not in the Inbox count */
-    D.call("POST", base() + "conversations/" + encodeURIComponent(ref) + "/read/", null, true);
+    item.unread = false; if (!isMkt(S.mode)) { NB.cn = Math.max(0, NB.cn - 1); badgeSum(); } if (channelOf(item) === "sms") setSmsBadge(Math.max(0, unreadNow("sms") - 1)); if (S.mode === "email") setEmailBadge(Math.max(0, unreadNow("email") - 1)); drawList();
+    D.call("POST", base() + "conversations/" + encodeURIComponent(ref) + "/read/", null, true).then(unreadSync, unreadSync); /* the server's own count settles the bubbles */
   }
   function fetchThread(silent) {
     var mine = ++tload, ref = S.sel;
@@ -1856,6 +1843,7 @@
         return;
       }
       var status = res.data && res.data.status === "closed" ? "closed" : "open";
+      unreadSync(); /* the counts are of open conversations only: a close lowers them, a reopen raises them */
       S.pool.forEach(function (i) { if (i.ref === ref) i.status = status; });
       if (gone) { S.pool = S.pool.filter(function (i) { return i.ref !== ref; }); holdLater([ref]); rebuild(); }
       if (mine !== tload || S.sel !== ref) { drawList(); return; }
@@ -1973,7 +1961,7 @@
       var d = res.data && typeof res.data === "object" ? res.data : {};
       var closed = typeof d.closed === "number" ? Math.max(0, Math.floor(d.closed)) : 0, skipped = typeof d.skipped === "number" ? Math.max(0, Math.floor(d.skipped)) : 0;
       var line = closed + " closed" + (skipped ? " (" + skipped + " skipped)" : "");
-      D.toast(line, "", "success"); say(line + ".");
+      D.toast(line, "", "success"); say(line + "."); unreadSync();
       holdLater(refs); /* kept out until the re-read below has landed: the closed ones are gone from it, a skipped one comes back */
       load(true);
       if (openRef && S.sel === openRef) fetchThread(true);

@@ -1,9 +1,9 @@
 /* store-email-bulk.js: the Bulk tab of the store owner's Email Marketing page in the Santé Dashboard (ClickUp z8uq9mrxen, EMAIL-MARKETING-MENU), and the one composer the Schedule tab
    (store-email-schedule.js) uses too. The look is the Bulk SMS tab's (the same ib-bk-* sheet in pack-sms.css): a progress card while a batch is sending, the History table, a primary
    "Send bulk email" button, and the compose form (From line, Send to, Subject, Message, the count of who gets it, the unsubscribe note). It asks window.NOOwner (owner-dash.js), so every
-   call goes to this storefront's own proxy /dashboard/store/api/ and never to Django. Routes (the contract, owner API), all under /sites/{id}/email/bulk/: GET (list), POST preview/ {audience},
-   POST create/ {subject, text, audience, scheduled_at?, idempotency_key}, GET {id}/, POST {id}/update/ (a scheduled batch only), POST {id}/cancel/. A batch: id, state (waiting, sending, finished,
-   stopped, ended, cancelled, scheduled), end_message (plain text, when stopped or ended), subject, size, sent, failed, left_out, scheduled_at, created_at. The audience is All members (Coach Ed, NEVER-RESTRICT-SUBSCRIBER-AUDIENCE); every bulk email carries an
+   call goes to this storefront's own proxy /dashboard/store/api/ and never to Django. Routes (the contract, owner API), all under /sites/{id}/email/bulk/: GET (list), POST preview/ {audience, groups, contacts},
+   POST create/ {subject, text, audience, groups, contacts, scheduled_at?, idempotency_key}, GET {id}/, POST {id}/update/ (a scheduled batch only), POST {id}/cancel/. A batch: id, state (waiting, sending, finished,
+   stopped, ended, cancelled, scheduled), end_message (plain text, when stopped or ended), subject, size, sent, failed, left_out, scheduled_at, created_at. The audience is All members first and by default (Coach Ed, NEVER-RESTRICT-SUBSCRIBER-AUDIENCE) or a pick of My Team groups and contacts, the Bulk SMS picker (EMAIL-MARKETING-LOCAL-FEEDBACK-1): audience "all" | "pick", groups [group id], contacts [contact id]; the preview answers {size, left_out {unsubscribed, invalid, repeat, no_email}, sender_ready}; a batch carries audience and the picked group names; every bulk email carries an
    unsubscribe link, and the page says so. Subject and body are plain text: every word that came from the API reaches the page through textContent only. Plain ES5.
    Exposes window.NOStoreEmailBulk { screen(host, ui), composer(host, ui, o), util }. ui: { D, h, add, clear, btn, busy, icon, combo, newKey, site, say, gone(), sender(), settingsPath, blocked(why) }. */
 (function (root) {
@@ -31,6 +31,63 @@
     if (typeof lo === "number") return num(lo);
     if (!lo || typeof lo !== "object") return 0;
     return Object.keys(lo).reduce(function (a, k) { return a + num(lo[k]); }, 0);
+  }
+  /* The plain labels for what is left out of a count, in the order the API counts them. */
+  var LEFT_OUT = [["unsubscribed", "unsubscribed"], ["invalid", "invalid address"], ["repeat", "repeated address"], ["no_email", "no email on file"]];
+  var NO_EMAIL_NOTE = "Contacts without an email on file are left out.";
+  function leftOutParts(lo) {
+    var out = [];
+    if (!lo || typeof lo !== "object") return out;
+    LEFT_OUT.forEach(function (p) { var n = num(lo[p[0]]); if (n > 0) out.push(n + " " + p[1]); });
+    return out;
+  }
+  function maskMobile(m) {
+    var t = typeof m === "string" ? m : "";
+    if (!t) return "";
+    if (t.indexOf("*") >= 0) return t;
+    var d = t.replace(/[^0-9+]/g, "");
+    return d.length > 8 ? d.slice(0, 6) + "***" + d.slice(-4) : "***";
+  }
+  /* The ids of a pick, for the preview, create and update bodies. */
+  function idsOf(list) { return list.filter(function (x) { return x.id !== null && x.id !== undefined && x.id !== ""; }).map(function (x) { return x.id; }); }
+  /* The contacts the picker offers (GET contacts/?q= results): { id, name, label (name and the MASKED mobile or email), optedOut }. A full number or address is never shown. */
+  function contactItems(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (c) {
+      if (!c || (typeof c.id !== "string" && typeof c.id !== "number") || c.id === "") return;
+      var name = [c.first_name, c.last_name].map(function (x) { return typeof x === "string" ? x.trim() : ""; }).filter(Boolean).join(" ") || "Contact";
+      var mail = typeof c.email_masked === "string" ? c.email_masked : "", mob = mail || maskMobile(c.mobile_masked);
+      out.push({ id: c.id, name: name, label: mob ? name + " \u00B7 " + mob : name, optedOut: false });
+    });
+    return out;
+  }
+  /* The groups the picker offers (GET contacts/groups/): { id, name, label (name and its count) }. */
+  function groupItems(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (g) {
+      if (!g || (typeof g.id !== "string" && typeof g.id !== "number") || g.id === "" || typeof g.name !== "string" || !g.name) return;
+      out.push({ id: g.id, name: g.name, label: typeof g.count === "number" ? g.name + " (" + num(g.count) + ")" : g.name });
+    });
+    return out;
+  }
+  /* The Audience words of a batch row: "All members", or the picked group names then contact names, comma-separated. */
+  function audienceText(b) {
+    var a = b && b.audience;
+    if (a !== "pick") return "All members";
+    var out = [];
+    function nameOf(x) {
+      if (typeof x === "string") return x.trim();
+      if (!x || typeof x !== "object") return "";
+      if (typeof x.name === "string" && x.name.trim()) return x.name.trim();
+      return [x.first_name, x.last_name].map(function (v) { return typeof v === "string" ? v.trim() : ""; }).filter(Boolean).join(" ");
+    }
+    [b.groups, b.group_names, b.contacts].forEach(function (l) { (Array.isArray(l) ? l : []).forEach(function (x) { var n = nameOf(x); if (n && out.indexOf(n) < 0) out.push(n); }); });
+    return out.length ? out.join(", ") : "Chosen groups and contacts";
+  }
+  function audienceCell(h, b) {
+    var t = audienceText(b), td = h("td", "ib-bk-aud", t);
+    if (b && b.audience === "pick") td.setAttribute("title", t);
+    return td;
   }
   /* The batches of a list answer: an array, or an object with items / batches / results. */
   function itemsOf(d) {
@@ -113,22 +170,138 @@
   function composer(host, ui, o) {
     var D = ui.D, h = ui.h, add = ui.add, b0 = base(ui.site);
     var ed = o.edit || null;
-    var st = { subject: ed ? String(ed.subject || "") : "", text: ed && typeof ed.text === "string" ? ed.text : "", preview: null, prevErr: "", prevLoading: true, key: null, saving: false, dead: false, err: "", date: "", time: "", origDate: "", origTime: "", stimer: null };
+    var st = { audience: "all", needPick: false, pickG: [], pickC: [], groups: null, found: [], q: "", csrun: 0, ctimer: null, searching: false, searchErr: false, contactsOn: false, touched: false, pvrun: 0, subject: ed ? String(ed.subject || "") : "", text: ed && typeof ed.text === "string" ? ed.text : "", preview: null, prevErr: "", prevLoading: true, key: null, saving: false, dead: false, err: "", date: "", time: "", origDate: "", origTime: "", stimer: null };
+    if (ed && ed.audience === "pick") {
+      /* the saved picks come back as names; they get their ids when the groups list is in (resolveEdit), and they are sent again only if the owner touches the picker */
+      st.audience = "pick";
+      (Array.isArray(ed.groups) ? ed.groups : Array.isArray(ed.group_names) ? ed.group_names : []).forEach(function (g) {
+        var name = typeof g === "string" ? g : g && typeof g.name === "string" ? g.name : ""; if (!name) return;
+        st.pickG.push({ id: g && g.id !== undefined && g.id !== null ? g.id : null, name: name, label: name });
+      });
+      (Array.isArray(ed.contacts) ? ed.contacts : []).forEach(function (c) {
+        var name = typeof c === "string" ? c : c ? [c.first_name, c.last_name].map(function (x) { return typeof x === "string" ? x.trim() : ""; }).filter(Boolean).join(" ") || (typeof c.name === "string" ? c.name : "") : ""; if (!name) return;
+        st.pickC.push({ id: c && c.id !== undefined && c.id !== null ? c.id : null, name: name, label: name });
+      });
+    }
     if (ed) { var sl = slotOfIso(ed.scheduled_at); st.date = sl.date; st.time = sl.time; st.origDate = sl.date; st.origTime = sl.time; }
     function stop() { st.dead = true; if (st.stimer) { clearTimeout(st.stimer); st.stimer = null; } }
     function el(id) { return document.getElementById(id); }
     function toast(title, sub, kind) { if (D.toast) D.toast(title, sub || "", kind); }
     var sender = ui.sender ? ui.sender() : null;
-    function blocked() { return !!sender && sender.ready === false; }
+    function blocked() { return (!!sender && sender.ready === false) || !!(st.preview && st.preview.sender_ready === false); }
+
+    /* ---------- the audience picker: the Bulk SMS one (store-sms-bulk.js), with All members first and by default ---------- */
+    function picked() { return st.pickG.length + st.pickC.length > 0; }
+    /* All members, or the chosen groups and contacts (ids only). */
+    function audBody() { return st.audience === "pick" ? { audience: "pick", groups: idsOf(st.pickG), contacts: idsOf(st.pickC) } : { audience: "all" }; }
+    function readContacts() {
+      D.call("GET", "/sites/" + ui.site + "/contacts/status/", null, true).then(function (res) {
+        if (st.dead || !(res && res.ok && res.data && res.data.contacts === true)) return;
+        st.contactsOn = true; readGroups();
+      });
+    }
+    function readGroups() {
+      if (st.groups) return;
+      st.groups = { list: [], loading: true, failed: false };
+      var g0 = st.groups;
+      D.call("GET", "/sites/" + ui.site + "/contacts/groups/", null, true).then(function (res) {
+        if (st.dead || st.groups !== g0) return;
+        g0.loading = false;
+        if (res && res.ok && res.data) g0.list = groupItems(Array.isArray(res.data) ? res.data : res.data.results || res.data.items); else g0.failed = true;
+        resolveEdit();
+        var sel = el("ib-em-to"); if (sel) { fillSend(sel); if (sel.ibRedraw) sel.ibRedraw(); }
+        drawChips();
+      });
+    }
+    /* A scheduled email being edited holds its picked groups by name: they get their ids from the groups list (the contacts keep theirs when the API sent them). */
+    function resolveEdit() {
+      var any = false;
+      st.pickG.forEach(function (g) {
+        if (g.id !== null) return;
+        var m = ((st.groups && st.groups.list) || []).filter(function (x) { return x.name === g.name; })[0];
+        if (m) { g.id = m.id; g.label = m.label; any = true; }
+      });
+      if (any) readPreview();
+    }
+    function searchContacts(raw) {
+      if (st.ctimer) clearTimeout(st.ctimer);
+      var q = String(raw || "").trim(), run = ++st.csrun, sel = el("ib-em-to");
+      st.searchErr = false;
+      if (q.length < 2) { st.found = []; st.searching = false; if (sel) { fillSend(sel); sel.ibRedraw(); } return; }
+      st.searching = true; st.found = [];
+      if (sel) { fillSend(sel); sel.ibRedraw(); }
+      st.ctimer = setTimeout(function () {
+        st.ctimer = null;
+        D.call("GET", "/sites/" + ui.site + "/contacts/?q=" + encodeURIComponent(q), null, true).then(function (res) {
+          if (st.dead || run !== st.csrun || (res && res.status === 401)) return;
+          st.searching = false; st.searchErr = !(res && res.ok && res.data);
+          st.found = st.searchErr ? [] : contactItems(res.data.results);
+          var s2 = el("ib-em-to"); if (s2) { fillSend(s2); s2.ibRedraw(); }
+        });
+      }, 300);
+    }
+    function emptyText(q) {
+      if (!st.contactsOn) return "No groups or contacts found.";
+      if (String(q || "").trim().length < 2) return "Type at least 2 letters of a name or number";
+      if (st.searching) return "Searching\u2026";
+      return st.searchErr ? "We could not search just now. Please try again." : "No groups or contacts found.";
+    }
+    /* ONE dropdown: All members first, then the groups, then the contacts found by the search. Values: "all", "g:<id>", "c:<id>". */
+    function fillSend(sel) {
+      while (sel.firstChild) sel.removeChild(sel.firstChild);
+      var q = String(st.q || "").trim().toLowerCase();
+      sel.appendChild(D.el("option", { value: "" }, st.needPick ? "Choose who gets it" : "Add a group or contact"));
+      if (!q || "all members".indexOf(q) >= 0) sel.appendChild(D.el("option", { value: "all" }, "All members"));
+      ((st.groups && st.groups.list) || []).forEach(function (g) {
+        if (st.pickG.some(function (x) { return x.id === g.id; })) return;
+        if (q && g.label.toLowerCase().indexOf(q) < 0) return;
+        sel.appendChild(D.el("option", { value: "g:" + g.id, "data-tag": "Group" }, g.label));
+      });
+      st.found.forEach(function (c) {
+        if (st.pickC.some(function (x) { return x.id === c.id; })) return;
+        sel.appendChild(D.el("option", { value: "c:" + c.id, "data-tag": "Contact" }, c.label));
+      });
+      sel.value = "";
+    }
+    function pickChanged(explicitAll) {
+      st.touched = true; st.audience = picked() ? "pick" : "all"; st.needPick = !picked() && explicitAll !== true; st.q = ""; st.key = null; st.err = "";
+      var sel = el("ib-em-to"); if (sel) { fillSend(sel); if (sel.ibSync) sel.ibSync(); }
+      drawChips(); readPreview(); sync();
+    }
+    function allChosen() { return !st.needPick && !picked(); }
+    function chip(label, onRemove, name) {
+      var c = h("span", "ib-bk-pchip"); c.appendChild(h("span", "", label));
+      if (onRemove) {
+        var x = h("button", "ib-bk-pchip-x", "\u00D7"); x.setAttribute("type", "button"); x.setAttribute("aria-label", "Remove " + name);
+        x.addEventListener("click", onRemove); c.appendChild(x);
+      }
+      return c;
+    }
+    function drawChips() {
+      var box = el("ib-em-chips"); if (!box) return;
+      ui.clear(box);
+      if (allChosen()) {
+        var n = st.preview && typeof st.preview.size === "number" ? " (" + num(st.preview.size) + ")" : "";
+        box.appendChild(chip("All members" + n, function () { pickChanged(); }, "All members"));
+        return;
+      }
+      st.pickG.map(function (it) { return [it, st.pickG, "group"]; }).concat(st.pickC.map(function (it) { return [it, st.pickC, "contact"]; })).forEach(function (t) {
+        var it = t[0];
+        box.appendChild(chip(it.label || it.name, function () { var arr = t[1]; arr.splice(arr.indexOf(it), 1); pickChanged(); }, it.name || "this " + t[2]));
+      });
+    }
 
     function readPreview() {
-      D.call("POST", b0 + "preview/", { audience: "all" }, true).then(function (res) {
-        if (st.dead || (res && res.status === 401)) return;
+      var run = ++st.pvrun;
+      if (st.needPick || (st.audience === "pick" && !idsOf(st.pickG).length && !idsOf(st.pickC).length)) { st.preview = null; st.prevErr = ""; st.prevLoading = false; drawCount(); sync(); return; }
+      st.prevLoading = true; drawCount();
+      D.call("POST", b0 + "preview/", audBody(), true).then(function (res) {
+        if (st.dead || run !== st.pvrun || (res && res.status === 401)) return;
         if (res.status === 404) { stop(); ui.gone(); return; }
         st.prevLoading = false;
         if (res.ok && res.data && typeof res.data === "object") { st.preview = res.data; st.prevErr = ""; }
         else { st.preview = null; st.prevErr = refusal(res, "We could not count your members just now."); }
-        drawCount(); sync();
+        drawCount(); drawChips(); sync();
       });
     }
     function drawCount() {
@@ -136,13 +309,19 @@
       ui.clear(box);
       if (st.prevLoading) { box.appendChild(document.createTextNode("Counting your members…")); return; }
       if (st.prevErr) { box.appendChild(document.createTextNode(st.prevErr)); return; }
-      var p = st.preview, n = num(p && p.size), lo = leftN(p && p.left_out);
-      box.appendChild(document.createTextNode("Will send to " + plural(n, "member", "members") + "." + (lo ? " " + plural(lo, "address is", "addresses are") + " left out (unsubscribed, invalid or bounced)." : "")));
+      if (st.needPick || !st.preview) { box.appendChild(document.createTextNode("Choose who gets it.")); return; }
+      var p = st.preview, n = num(p && p.size), parts = leftOutParts(p && p.left_out), lo = leftN(p && p.left_out);
+      var line = "Will send to " + plural(n, "member", "members") + ".";
+      if (parts.length) line += " Left out: " + parts.join(", ") + ".";
+      else if (lo) line += " " + plural(lo, "address is", "addresses are") + " left out (unsubscribed, invalid or bounced).";
+      if (p && p.sender_ready === false) line += " " + NOT_SET_UP;
+      if (st.audience === "pick" || num(p && p.left_out && p.left_out.no_email) > 0) line += " " + NO_EMAIL_NOTE;
+      box.appendChild(document.createTextNode(line));
     }
     function slotOk() { return !o.schedule || (!!st.date && !!st.time && ((ed && st.date === st.origDate && st.time === st.origTime) || !slotProblem(st.date, st.time, Date.now()))); }
     function ready() {
       var pr = problem(st.subject, st.text);
-      return !pr && !!st.subject.trim() && !!st.text.trim() && !blocked() && !!st.preview && num(st.preview.size) > 0 && slotOk() && !st.saving;
+      return !pr && !!st.subject.trim() && !!st.text.trim() && !blocked() && !st.needPick && (!!st.preview && num(st.preview.size) > 0 || (!!ed && !st.touched && st.audience === "pick")) && slotOk() && !st.saving;
     }
     function fieldErr() {
       var e = el("ib-em-err"); if (!e) return;
@@ -190,9 +369,19 @@
         var sp = h("span", "", NOT_SET_UP + " "), a = h("a", "ib-em-link", "Open Setting"); a.setAttribute("href", ui.settingsPath || "?tab=settings"); sp.appendChild(a); n.appendChild(sp); card.appendChild(n);
       }
       var fl = sender ? fromLine(sender) : ""; if (fl) { var f0 = h("p", "ib-em-from", fl); f0.setAttribute("id", "ib-em-from"); card.appendChild(f0); }
-      /* who: the one house dropdown, with the one audience there is */
-      var sel = D.el("select", { "class": "ib-input", id: "ib-em-to" }); sel.appendChild(D.el("option", { value: "all" }, "All members")); sel.value = "all";
-      var fs = field("Send to", sel, "ib-em-to"); wrap.appendChild(fs);
+      /* who: the Bulk SMS picker, All members first and by default; the picks show as chips */
+      var fs = h("div", "pm-field ib-bk-sendto"), l1 = h("label", "pm-label", "Send to"); l1.setAttribute("for", "ib-em-to"); fs.appendChild(l1);
+      var sel = D.el("select", { "class": "ib-input", id: "ib-em-to" }); fillSend(sel); fs.appendChild(sel);
+      var ch = h("div", "ib-bk-chips"); ch.setAttribute("id", "ib-em-chips"); fs.appendChild(ch);
+      wrap.appendChild(fs);
+      sel.addEventListener("change", function () {
+        var v = sel.value; if (!v) return;
+        if (v === "all") { st.pickG = []; st.pickC = []; pickChanged(true); return; }
+        var id = v.slice(2), g;
+        if (v.indexOf("g:") === 0) { g = ((st.groups && st.groups.list) || []).filter(function (x) { return String(x.id) === id; })[0]; if (g) st.pickG.push(g); }
+        else { g = st.found.filter(function (x) { return String(x.id) === id; })[0]; if (g) st.pickC.push(g); }
+        if (g) pickChanged();
+      });
       var subj = D.el("input", { "class": "pm-input ib-input", id: "ib-em-subject", type: "text", autocomplete: "off", maxlength: String(SUBJECT_MAX + 40) }); subj.value = st.subject;
       wrap.appendChild(field("Subject", subj, "ib-em-subject"));
       var ta = h("textarea", "pm-input ib-ta"); ta.setAttribute("id", "ib-em-body"); ta.setAttribute("rows", "8"); ta.setAttribute("maxlength", String(BODY_MAX + 40)); ta.setAttribute("aria-describedby", "ib-em-bc ib-em-err"); ta.value = st.text;
@@ -211,7 +400,17 @@
         ["focusin", "mousedown", "touchstart"].forEach(function (ev) { row.addEventListener(ev, function () { refreshSlot(false); }); });
         tickSlot();
       }
-      ui.combo(sel, "Send to", {});
+      ui.combo(sel, "Send to", { blankEmpty: true, remote: function (q) { st.q = String(q || ""); fillSend(sel); sel.ibRedraw(); if (st.contactsOn) searchContacts(q); }, emptyText: emptyText });
+      var inEl = sel.parentNode && sel.parentNode.querySelector ? sel.parentNode.querySelector("input") : null;
+      function resetQ() { if (!st.q) return; st.q = ""; fillSend(sel); if (sel.ibSync) sel.ibSync(); }
+      if (inEl) inEl.addEventListener("keydown", function (e) { if (e.key === "Escape" || e.key === "Tab") resetQ(); });
+      function onOut(e) {
+        if (!el("ib-em-to")) { document.removeEventListener("click", onOut); return; }
+        if (sel.parentNode && sel.parentNode.contains && sel.parentNode.contains(e.target)) return;
+        resetQ();
+      }
+      document.addEventListener("click", onOut);
+      drawChips();
       var cnt = h("p", "ib-bk-will ib-fn-hint"); cnt.setAttribute("id", "ib-em-count"); cnt.setAttribute("aria-live", "polite"); wrap.appendChild(cnt);
       wrap.appendChild(h("p", "ib-bk-will ib-fn-hint", "Every bulk email carries an unsubscribe link. Plain text only."));
       var err = h("p", "field-err", ""); err.setAttribute("id", "ib-em-err"); err.setAttribute("role", "alert"); err.hidden = true; wrap.appendChild(err);
@@ -231,8 +430,11 @@
         if (hint) { st.err = hint.text; fieldErr(); return; }
         if (!(ed && st.date === st.origDate && st.time === st.origTime)) body.scheduled_at = isoOf(st.date, st.time); /* the server checks the time only when it is sent */
       }
-      if (ed) path = b0 + encodeURIComponent(ed.id) + "/update/";
-      else { body.audience = "all"; st.key = st.key || ui.newKey(); body.idempotency_key = st.key; path = b0 + "create/"; }
+      if (ed) {
+        path = b0 + encodeURIComponent(ed.id) + "/update/";
+        if (st.touched) { var ub = audBody(); body.audience = ub.audience; if (ub.groups) { body.groups = ub.groups; body.contacts = ub.contacts; } } /* an untouched audience is left as it was saved */
+      }
+      else { var ab = audBody(); body.audience = ab.audience; if (ab.groups) { body.groups = ab.groups; body.contacts = ab.contacts; } st.key = st.key || ui.newKey(); body.idempotency_key = st.key; path = b0 + "create/"; }
       st.saving = true; st.err = ""; ui.busy(b, true);
       D.call("POST", path, body, true).then(function (res) {
         st.saving = false;
@@ -253,7 +455,7 @@
         o.done(batchOf(res.data));
       });
     }
-    draw(); readPreview();
+    draw(); readPreview(); readContacts();
     return { stop: stop };
   }
 
@@ -332,7 +534,7 @@
       if (st.loading && !st.items.length) { card.appendChild(h("p", "pm-meta ib-loading", "Loading…")); return; }
       if (!items.length) { card.appendChild(h("p", "pm-meta", "No bulk emails yet.")); return; }
       var box = h("div", "ib-bk-tbox"), tbl = h("table", "ib-bk-table"), head = h("tr", "");
-      ["Date", "Subject", "Sent / Failed / Left out", "Status"].forEach(function (t) { var th = h("th", "", t); th.setAttribute("scope", "col"); head.appendChild(th); });
+      ["Date", "Subject", "Audience", "Sent / Failed / Left out", "Status"].forEach(function (t) { var th = h("th", "", t); th.setAttribute("scope", "col"); head.appendChild(th); });
       tbl.appendChild(add(h("thead", ""), head));
       var tb = h("tbody", "");
       items.forEach(function (b) {
@@ -341,6 +543,7 @@
         var subjTd = h("td", "ib-bk-rtext", String(b.subject || ""));
         if (typeof b.end_message === "string" && b.end_message) subjTd.appendChild(h("div", "ib-bk-est", b.end_message));
         tr.appendChild(subjTd);
+        tr.appendChild(audienceCell(h, b));
         tr.appendChild(h("td", "ib-bk-nums", num(b.sent) + " / " + num(b.failed) + " / " + leftN(b.left_out)));
         var sc = h("td", ""); sc.appendChild(h("span", "ib-bk-chip is-" + chipOf(b.state), stateText(b.state))); tr.appendChild(sc);
         tb.appendChild(tr);
@@ -361,7 +564,7 @@
   }
 
   root.NOStoreEmailBulk = { screen: screen, composer: composer,
-    util: { num: num, leftN: leftN, itemsOf: itemsOf, batchOf: batchOf, stateText: stateText, chipOf: chipOf, active: active, when: when, fromLine: fromLine, refusal: refusal, codeOf: codeOf, problem: problem,
+    util: { audienceCell: audienceCell, audienceText: audienceText, leftOutParts: leftOutParts, groupItems: groupItems, contactItems: contactItems, idsOf: idsOf, NO_EMAIL_NOTE: NO_EMAIL_NOTE, num: num, leftN: leftN, itemsOf: itemsOf, batchOf: batchOf, stateText: stateText, chipOf: chipOf, active: active, when: when, fromLine: fromLine, refusal: refusal, codeOf: codeOf, problem: problem,
       slotProblem: slotProblem, slotMs: slotMs, isoOf: isoOf, slotOfIso: slotOfIso, dateOptions: dateOptions, timeOptions: timeOptions, dateLabel: dateLabel, timeLabel: timeLabel,
       STATES: STATES, FALLBACK: FALLBACK, NOT_SET_UP: NOT_SET_UP, SUBJECT_MAX: SUBJECT_MAX, BODY_MAX: BODY_MAX } };
 })(typeof window !== "undefined" ? window : globalThis);

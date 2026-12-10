@@ -401,6 +401,14 @@ html:not([data-theme="dark"]) .sms-app .t-attn{--tc:#C9503D}
 .sms-app .rg-facts dt{color:var(--text-2)}
 .sms-app .rg-facts dd{margin:0;text-align:right;font-weight:600;color:var(--text);overflow-wrap:anywhere}
 .sms-app .rg-facts dd.rg-none{color:var(--meta);font-weight:400}
+.sms-app .rg-facts dd.rg-val{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.sms-app .rg-facts dd.rg-val.rg-none{display:block}
+.sms-app .rg-v{min-width:0;overflow-wrap:anywhere}
+.sms-app .rg-dob{gap:8px 14px}.sms-app .rg-dobp{display:inline-flex;align-items:center;gap:6px}
+.sms-app .rg-copy{min-height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--card-line);background:var(--card);color:var(--link);font:inherit;font-size:13px;font-weight:600;cursor:pointer;flex:none}
+.sms-app .rg-copy:hover{border-color:var(--link)}
+.sms-app .rg-copy:focus-visible{ box-shadow: none; outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.sms-app .rg-rule{border:0;border-top:1px solid var(--card-line);margin:16px 0 0}
 .sms-app .rg-email{margin:14px 0 0;color:var(--text-2);font-size:14px}
 .sms-app .rg-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
 .sms-app .rg-form{display:grid;gap:6px;margin-top:14px}
@@ -422,6 +430,7 @@ html:not([data-theme="dark"]) .sms-app .t-attn{--tc:#C9503D}
 @media (max-width:559.98px){
   .sms-app .rg-facts{grid-template-columns:1fr}
   .sms-app .rg-facts dd{text-align:left;margin-bottom:6px}
+  .sms-app .rg-facts dd.rg-val{justify-content:flex-start}
   .sms-app .rg-actions .no-btn{flex:1 1 100%}
 }
 @media (max-width: 419.98px) { .sms-app #orders-tabs { gap: 0; } .sms-app #orders-tabs a { padding: 12px 7px; } } /* three tabs, all in view at 375 px */

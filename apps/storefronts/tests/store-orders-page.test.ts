@@ -19,7 +19,7 @@ type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N
 
 const order = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, order_number: n, buyer_name: `Buyer ${n}`, payment_status: "verified", method: "bank", state_version: 3, price_centavos: 148800, created_at: "2026-12-04T02:00:00Z", package: "regular", ...over });
 
-async function openPage(o: { shop?: Record<string, unknown>[]; shopDetail?: Record<string, Record<string, unknown>>; orders: Record<string, unknown>[]; onb?: { status: number; body: unknown }; contact?: { status: number; body: unknown }; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; address?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown }; timers?: { setTimeout: (fn: () => void, ms?: number) => unknown } }) {
+async function openPage(o: { shop?: Record<string, unknown>[]; shopDetail?: Record<string, Record<string, unknown>>; orders: Record<string, unknown>[]; onb?: { status: number; body: unknown }; contact?: { status: number; body: unknown }; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; address?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown }; navigator?: unknown; timers?: { setTimeout: (fn: () => void, ms?: number) => unknown } }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders"); doc.body.appendChild(app);
   const sec = doc.createElement("section"); sec.setAttribute("id", "view-orders"); app.appendChild(sec);
@@ -52,7 +52,7 @@ async function openPage(o: { shop?: Record<string, unknown>[]; shopDetail?: Reco
   const context = vm.createContext({
     window, document: doc, location: { search: o.search ?? "", pathname: "/dashboard/store-orders/", replace() {} }, history: { replaceState() {} },
     console, URLSearchParams, Promise, Intl, Uint8Array, Date, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} }, Event: class { type: string; constructor(t: string) { this.type = t; } },
-    setTimeout: o.timers?.setTimeout ?? setTimeout, clearTimeout, requestAnimationFrame() {}, fetch,
+    setTimeout: o.timers?.setTimeout ?? setTimeout, clearTimeout, requestAnimationFrame() {}, fetch, navigator: o.navigator,
   });
   for (const f of ["sante-toast.js", "owner-dash.js", "store-registrations.js", "order-address.js", "order-contact.js", ...(o.shop ? ["store-shop-orders.js"] : []), "store-pack-orders.js", "store-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
@@ -763,23 +763,45 @@ test("the Registration card shows the Diamond line, or No Diamond on record when
   assert.match(older, /No Diamond on record/);
 });
 
-test("the Registration card starts with Full name, Distributor username, Email address and Source, in that order, then the Diamond (ORDER-REG-NAME-DIST-EMAIL, ORDER-REG-SHOW-SOURCE)", async () => {
-  const base = { id: "m1", name: "Ana Santos", status: "in_registration", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" }, first_name: "Ana", last_name: "Santos" };
+test("the Registration card follows the Santé form order with Copy buttons, a divider, then Distributor username, Diamond, Source, Delivery address, Receiver; no Full name row (REG-POPUP-MATCH-SANTE-FORM)", async () => {
+  const details = { desired_username: "ana1", alternate_username: "ana2", mobile: "+63 995 568 7166", temp_password: "09955687166", date_of_birth: "1982-11-23", delivery_address: { line: "1 Rizal St", city: "Manila", receiver_name: "Ana R" } };
+  const base = { id: "m1", name: "Ana Santos", status: "in_registration", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details, first_name: "Ana", last_name: "dela Cruz" };
+  const written: string[] = [];
   const open = async (extra: Record<string, unknown>) => {
-    const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, can_book: false })], detail: { registration: { ...base, ...extra }, buyer_name: "Buyer SMP1" } });
+    const t = await openPage({ navigator: { clipboard: { writeText: (x: string) => { written.push(x); return Promise.resolve(); } } }, orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, can_book: false })], detail: { registration: { ...base, ...extra }, buyer_name: "Buyer SMP1" } });
     slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
-    return dlgText(t);
+    return t;
   };
-  const full = await open({ sponsor_username: "Distro", sponsor_name: "Dis Tro", diamond_username: "TopDiamond", diamond_name: "Top Diamond", buyer_email: "ana@example.test", source: { kind: "funnel_link", label: "Funnel (link of Distro - Dis Tro), Membership Pack page", funnel: "Membership Pack page" } });
-  const at = (s: string) => full.indexOf(s);
-  assert.ok(at("Full name") >= 0 && at("Full name") < at("Distributor username") && at("Distributor username") < at("Email address") && at("Email address") < at("Source") && at("Source") < at("Diamond: TopDiamond"), full);
-  assert.match(full, /Full name\s*Ana Santos/); assert.match(full, /Distributor username\s*Distro - Dis Tro/); assert.match(full, /ana@example\.test/);
-  assert.match(full, /Funnel \(link of Distro - Dis Tro\), Membership Pack page/); assert.doesNotMatch(full, /Sponsor:/);
-  assert.ok(at("Source") < at("First name") && at("Diamond: TopDiamond") < at("First name"), "the existing rows follow, unchanged in order");
-  const none = await open({ sponsor_username: null, sponsor_name: null, buyer_email: "ana@example.test", source: { kind: "funnel_store", label: "Funnel (store link)", funnel: "" } });
-  assert.match(none, /Distributor username\s*No distributor on record/); assert.match(none, /Funnel \(store link\)/);
-  const unknown = await open({ source: { kind: "not_recorded", label: "Source not recorded", funnel: "" } });
-  assert.match(unknown, /Source not recorded/);
+  const t = await open({ sponsor_username: "Distro", sponsor_name: "Dis Tro", diamond_username: "TopDiamond", diamond_name: "Top Diamond", buyer_email: "ana@example.test", source: { kind: "funnel_link", label: "Funnel (link of Distro - Dis Tro), Membership Pack page", funnel: "Membership Pack page" } });
+  const full = dlgText(t), at = (x: string) => full.indexOf(x);
+  const order_ = ["First Name", "Last Name", "Email Address", "Phone Number", "Desired Username", "Second choice", "Password", "Date of Birth", "Distributor username", "Diamond: TopDiamond", "Source", "Delivery address", "Receiver"].map(at);
+  assert.ok(order_.every((n, i) => n >= 0 && (i === 0 || n > order_[i - 1])), full);
+  assert.doesNotMatch(full, /Full name/); assert.equal(full.split("First Name").length, 2); assert.doesNotMatch(full, /First name|Last name/);
+  assert.match(full, /First Name\s*Ana/); assert.match(full, /Last Name\s*dela Cruz/); assert.match(full, /Phone Number\s*639955687166/); assert.doesNotMatch(full, /\+63/);
+  assert.match(full, /Password\s*09955687166/); assert.match(full, /November\s*Copy\s*23\s*Copy\s*1982/); assert.match(full, /Receiver\s*Ana R/);
+  const copies = t.$("po-dlg-slot").all((n) => n.tagName === "BUTTON" && /^Copy /.test(n.getAttribute("aria-label") || "")).map((b) => b.getAttribute("aria-label"));
+  assert.deepEqual(copies, ["Copy First Name", "Copy Last Name", "Copy Email Address", "Copy Phone Number", "Copy Desired Username", "Copy Second choice", "Copy Password", "Copy Date of Birth Month", "Copy Date of Birth Day", "Copy Date of Birth Year"]);
+  assert.equal(t.$("po-dlg-slot").all((n) => n.tagName === "HR").length, 1, "one divider, before Distributor username");
+  assert.ok(at("Date of Birth") < at("Distributor username"));
+  assert.ok(dlgBtns(t).some((b) => b.textContent === "Mark registered"));
+  /* Copy writes the value and shows Copied */
+  const pwBtn = t.$("po-dlg-slot").all((n) => n.getAttribute("aria-label") === "Copy Password")[0];
+  pwBtn.fire("click"); await t.settle();
+  assert.deepEqual(written, ["09955687166"]); assert.equal(pwBtn.textContent, "Copied");
+});
+
+test("the Registration card shows Not given / Not available / Erased style when values are missing, with no Copy button on them; with no details the personal block and divider are not drawn", async () => {
+  const mk = async (reg: Record<string, unknown>) => {
+    const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, can_book: false })], detail: { registration: { id: "m1", name: "Ana", status: "in_registration", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, ...reg }, buyer_name: "Buyer SMP1" } });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    return t;
+  };
+  const t = await mk({ details: { desired_username: "ana1", mobile: "09171234567" }, first_name: "", last_name: "", buyer_email: null });
+  assert.match(dlgText(t), /First Name\s*Not given/); assert.match(dlgText(t), /Last Name\s*Not given/); assert.match(dlgText(t), /Password\s*Not available/);
+  assert.match(dlgText(t), /Phone Number\s*639171234567/); assert.match(dlgText(t), /Date of Birth\s*Erased or not given/);
+  assert.deepEqual(t.$("po-dlg-slot").all((n) => n.tagName === "BUTTON" && /^Copy /.test(n.getAttribute("aria-label") || "")).map((b) => b.getAttribute("aria-label")), ["Copy Phone Number", "Copy Desired Username"]);
+  const none = await mk({});
+  assert.doesNotMatch(dlgText(none), /First Name|Password|Date of Birth/); assert.equal(none.$("po-dlg-slot").all((n) => n.tagName === "HR").length, 0);
 });
 
 type Pg = Awaited<ReturnType<typeof openPage>>;
@@ -795,7 +817,7 @@ async function startPage(extra: Record<string, unknown>, started: unknown[] = []
 
 test("Start registration opens the Diamond's partner page in a new tab from the click itself, encoded, then starts; ~5s later the button becomes Mark registered in place (ORDER-REG-NAMES-AND-START-LINK)", async () => {
   const { t, timers, opened, started } = await startPage({ diamond_username: "Top Dia/mond", diamond_name: "Top", first_name: "Ana", last_name: "Santos" });
-  assert.match(dlgText(t), /First name/); assert.match(dlgText(t), /Last name/);
+  assert.match(dlgText(t), /Distributor username/);
   const start = dlgBtns(t).filter((b) => b.textContent === "Start registration")[0];
   start.fire("click"); /* no await: the tab is opened synchronously inside the click handler */
   assert.deepEqual(opened, [["https://partner.mysante.com/Top%20Dia%2Fmond", "_blank", "noopener"]]);

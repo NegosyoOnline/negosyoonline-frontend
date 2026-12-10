@@ -658,7 +658,7 @@
   }
   function jntResult(data, opener) {
     var sx = shell(opener), n = data.updated.length, skipped = Array.isArray(data.skipped) ? data.skipped : [];
-    sx.title("J&T tracking upload");
+    sx.title("J&T tracking upload", true); /* no package chip: this pop-up is about the file, not one package order */
     add(sx.dlg, h("p", "po-note-line", n + (n === 1 ? " order marked Shipped" : " orders marked Shipped") + (skipped.length ? ", " + skipped.length + " skipped." : ".")));
     if (skipped.length) {
       var ul = h("ul", "po-jnt-list");
@@ -834,7 +834,7 @@
     }
     closeDlg = close; S.dlg = true;
     add(slot, add(overlay, dlg)); document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
-    return { dlg: dlg, close: close, wide: function () { dlg.classList.add("po-wide"); return this; }, title: function (text) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(add(h("div", "po-dhead"), xBtn(function () { close(true); }), t)); } };
+    return { dlg: dlg, close: close, wide: function () { dlg.classList.add("po-wide"); return this; }, title: function (text, noChip) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); if (!noChip) add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(add(h("div", "po-dhead"), xBtn(function () { close(true); }), t)); } };
   }
   function field(label, node, id, err) {
     var w = h("div", "po-field"), l = h("label", "", label); l.setAttribute("for", id); node.setAttribute("id", id);

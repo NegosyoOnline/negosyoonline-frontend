@@ -226,6 +226,8 @@ test("the Orders script has the Download J&T file button, wired to the proxy, wi
   assert.match(pack, /btn\("Upload J&T tracking", "no-btn-ghost", uploadJnt\)/);
   assert.match(pack, /D\.url\("\/jnt-tracking\/"\)/);
   assert.match(pack, /btn\("Close", "no-btn-primary"/);
+  assert.match(pack, /sx\.title\("J&T tracking upload", true\)/); // no package chip on this pop-up; the others keep it
+  assert.match(pack, /if \(!noChip\) add\(t, add\(h\("span", "mc-mpp"\), pill\(\)\)\)/);
 });
 
 test("the Orders page: one list with no tab bar, the dash's element ids, the styles and scripts in order, and no inline script", async () => {

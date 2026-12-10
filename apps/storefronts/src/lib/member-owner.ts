@@ -133,6 +133,7 @@ export function inboxPlan(method: string, segments: readonly string[], query: Re
   if (GET && rest === "inquiries/conversations") return to("inquiries/conversations", pick(INBOX_KEYS));
   if (GET && m(`inquiries/conversations/${REF}`)) return to(rest);
   if (POST && m(`inquiries/conversations/${REF}/(reply|close|reopen|read)`)) return to(rest, b);
+  if (POST && rest === "inquiries/bulk-close") return to("inquiries/bulk-close", b); // SMS Marketing Inbox: close many texts at once, {refs: [1..100]} -> {closed, skipped} (ClickUp z8uq9mrkhp)
   if (GET && rest === "inquiries/comments") return to("inquiries/comments", pick(COMMENT_KEYS));
   if (GET && m(`inquiries/comments/${REF}`)) return to(rest);
   if (POST && m(`inquiries/comments/${REF}/(read|reply|private-reply|hide)`)) return to(rest, b);

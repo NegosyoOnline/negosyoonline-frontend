@@ -74,3 +74,31 @@
 .sms-app .ss-error[hidden] { display: none; }
 .sms-app .ss-dialog .ss-list li { margin-bottom: 6px; overflow-wrap: anywhere; }
 .sms-app .ss-radio { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; min-height: 36px; } .sms-app .ss-radio input { width: 20px; height: 20px; accent-color: var(--link); } .sms-app .ss-radios { margin: 0 0 12px; }
+/* Select and close many (ClickUp z8uq9mrkhp, SMS-BULK-CLOSE): the owner's SMS Marketing > Inbox only. The sixth square button needs a little more room in the filter row. Tokens only; focus is the house outline. */
+.sms-app #view-inbox .ib-frow.ib-has-select { max-width: none; } /* six buttons of the usual size (44px, 8px gap, 22px icon): the row just allows them; no button shrinks */
+@media (max-width: 479px) {
+  /* too narrow for six: this one row scrolls sideways (no scrollbar); the first button's auto margin keeps the row right-aligned while it fits */
+  .sms-app #view-inbox .ib-frow.ib-has-select { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .sms-app #view-inbox .ib-frow.ib-has-select::-webkit-scrollbar { display: none; }
+  .sms-app #view-inbox .ib-frow.ib-has-select > .ib-fbtn { flex: 0 0 auto; }
+  .sms-app #view-inbox .ib-frow.ib-has-select > .ib-fbtn:first-child { margin-left: auto; }
+}
+.sms-app #view-inbox .ib-pickall { display: flex; flex: none; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--card-line); font-size: 14px; font-weight: 500; color: var(--text-2); cursor: pointer; }
+.sms-app #view-inbox .ib-pickbox { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--link); cursor: pointer; }
+.sms-app #view-inbox .ib-pickbox:disabled { cursor: not-allowed; opacity: .45; }
+.sms-app #view-inbox .ib-pickbox:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.sms-app #view-inbox .ib-pickitem { align-items: center; }
+.sms-app #view-inbox .ib-pickitem.is-picked { background: color-mix(in srgb, var(--link) 12%, transparent); }
+.sms-app #view-inbox .ib-pickitem.is-nopick { cursor: not-allowed; opacity: .6; }
+.sms-app #view-inbox .ib-pickitem.is-nopick:hover { background: transparent; }
+.sms-app #view-inbox .ib-pickbar { position: sticky; bottom: 0; z-index: 2; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 10px; box-sizing: border-box; padding: 10px 14px; border-top: 1px solid var(--card-line); background: var(--card); }
+.sms-app #view-inbox .ib-pickn { font-size: 14px; font-weight: 600; color: var(--text); margin-right: auto; }
+.sms-app #view-inbox .ib-picknote { flex: 1 1 100%; order: 3; font-size: 13px; color: var(--meta); }
+.sms-app #view-inbox .ib-picknote[hidden] { display: none; }
+.sms-app #view-inbox .ib-pickbar .no-btn { min-height: 44px; }
+.sms-app #view-inbox .ib-pickbar .no-btn:disabled { opacity: .5; cursor: not-allowed; }
+/* On a phone the page scrolls, so the bar is pinned to the screen just above the bottom tab bar while select mode is on, and the list keeps room under its last row. */
+@media (max-width: 899px) {
+  .sms-app #view-inbox .ib-pickbar { position: fixed; left: 0; right: 0; bottom: calc(var(--mbn-h, 76px) + env(safe-area-inset-bottom, 0px)); z-index: 40; padding: 10px 16px; box-shadow: 0 -6px 16px rgb(0 0 0 / .14); }
+  .sms-app #view-inbox .ib-listbody.ib-picking .ib-list { padding-bottom: 96px; }
+}

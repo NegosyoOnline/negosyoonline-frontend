@@ -105,7 +105,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
   if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
   if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});
-  return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body); // Store Inbox (S3) and Store SMS (S4), each its own block below
+  return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body); // Store Inbox (S3), Store SMS (S4) and Email Marketing, each its own block below
 }
 
 /* Store Inbox (S3, ClickUp z8uq9mpu7f; CONTRACT-s3-store-inbox-routes): the dash's own paths without the site, as POSTs with the query as body fields. Only the
@@ -173,6 +173,33 @@ export function smsPlan(method: string, segments: readonly string[], query: Reco
   if (GET && m(`${B}/scheduled/${BATCH}`)) return to(rest);
   if (PATCH && m(`${B}/scheduled/${BATCH}`)) return to(`${rest}/update`, b);
   if (POST && m(`${B}/scheduled/${BATCH}/cancel`)) return to(rest, b);
+  return null;
+}
+
+/* Email Marketing (ClickUp z8uq9mrxen, EMAIL-MARKETING-MENU and EMAIL-MARKETING-DECISIONS): the same dash-shaped paths without the site, as POSTs with the query as body fields. The inbox routes
+   of the email channel are the Inbox's own (inquiries/conversations/ with channel "email", unread/, bulk-close/, members/ above); these are the email-only ones: the status (is it open for this store),
+   the sender's settings (read, and update as a POST .../update/), compose (a new email to a member or an address), and bulk email: list, preview, create, one batch, update (a scheduled batch only)
+   and cancel. The static words (preview, create, update) are never read as a batch id. Exactly the routes store-email*.js and store-inbox.js call, and nothing else. */
+export function emailPlan(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
+  const rest = segments.join("/");
+  const b = obj(body);
+  const GET = method === "GET", POST = method === "POST";
+  const to = (path: string, payload: Obj = {}): Plan => ({ path, payload, adapt: same });
+  const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
+  if (GET && rest === "inquiries/email/status") return to(rest);
+  if (GET && rest === "inquiries/email/settings") return to(rest);
+  if (POST && rest === "inquiries/email/settings/update") return to(rest, b);
+  if (POST && rest === "inquiries/email/compose") return to(rest, b);
+  if (GET && rest === "email/bulk") {
+    const out: Obj = {};
+    if (query.cursor !== undefined) out.cursor = query.cursor;
+    if (/^[0-9]{1,3}$/.test(query.limit ?? "") && Number(query.limit) > 0) out.limit = Number(query.limit);
+    return to(rest, out);
+  }
+  if (POST && m("email/bulk/(preview|create)")) return to(rest, b);
+  const ID_ = "(?!(?:preview|create|update)$)[A-Za-z0-9_-]{1,64}";
+  if (GET && m(`email/bulk/${ID_}`)) return to(rest);
+  if (POST && m(`email/bulk/${ID_}/(update|cancel)`)) return to(rest, b);
   return null;
 }
 

@@ -293,3 +293,7 @@ html[data-theme="dark"] .phq .rl-name { color: #E6EDE9; }
 html[data-theme="dark"] .phq .rl-link { background: #121B17; border-color: #2C3A33; color: #E6EDE9; }
 html[data-theme="dark"] .phq .phq-btn-ghost { color: var(--sante-green-on-dark,#7FD6A0); border-color: var(--sante-green-on-dark,#5BBE82); background: transparent; }
 html[data-theme="dark"] .phq .phq-btn-ghost:hover { background: #22302A; }
+/* The unread bubble on the Inbox page's SMS | Email tabs (EMAIL-MARKETING-LOCAL-FEEDBACK-1): the menu's .sec-count bubble, set inline beside the tab word (store-inbox-hub.js). Light and dark follow .sec-count above. */
+.phq .ib-tabs button .sec-count { display: inline-block; margin-left: 8px; line-height: 1.35; vertical-align: 1px; }
+/* The Partnership vertical menu: the pointer on every item, link or button, and on what is inside it (EMAIL-MARKETING-LOCAL-FEEDBACK-2). Cursor only, so light and dark are the same. */
+.phq .sec-tab, .phq .sec-tab * { cursor: pointer; }

@@ -311,14 +311,35 @@ async function runBubble(links: StubNode[], answer: { ok: boolean; body?: unknow
 }
 const bubbleOf = (a: StubNode) => a.querySelector(".sec-count");
 
-test("the SMS bubble on a non-SMS page: the owner's link reads the store's unread count once and draws the .sec-count badge", async () => {
-  const a = stubNode({ "data-phq": "store-sms-tab" });
-  const calls = await runBubble([a], { ok: true, body: { count: 3 } });
-  assert.deepEqual(calls, ["/dashboard/store/api/inquiries/unread/?channel=sms"]); // one read, no timer in the sandbox to poll with
-  const b = bubbleOf(a);
-  assert.equal(b?.textContent, "3");
+test("the Inbox bubble on any Partnership page: the owner's Inbox item carries texts plus emails; the owner's SMS Marketing item carries none", async () => {
+  const inbox = stubNode({ "data-phq": "store-inbox-tab" }), sms = stubNode({ "data-phq": "store-sms-tab" });
+  const calls = await runBubble([inbox, sms], { ok: true, body: { count: 3 } });
+  assert.deepEqual(calls.sort(), ["/dashboard/store/api/inquiries/unread/?channel=email", "/dashboard/store/api/inquiries/unread/?channel=sms"]); // one read each, no timer off the Inbox page
+  const b = bubbleOf(inbox);
+  assert.equal(b?.textContent, "6"); // 3 + 3
   assert.equal(b?.className, "sec-count tnum"); // the badge Academy and Media Library carry
-  assert.equal(a.getAttribute("aria-label"), "SMS Marketing, 3 unread");
+  assert.equal(inbox.getAttribute("aria-label"), "Inbox, 6 unread");
+  assert.equal(bubbleOf(sms), null);
+});
+
+test("the Inbox bubble: the email count refused (4xx) counts as 0 and the text count still shows; 99+ above 99; 0 draws nothing", async () => {
+  const mk = (map: Record<string, { ok: boolean; status: number; body?: unknown }>) => async (links: StubNode[]) => {
+    const sandbox: Record<string, unknown> = {
+      window: {}, location: { hash: "", search: "" },
+      document: { querySelector: () => null, querySelectorAll: () => links, createElement: () => stubNode(), createTextNode: () => stubNode() },
+      fetch: (url: string) => { const m = map[url.split("channel=")[1]]; return Promise.resolve({ ok: m.ok, status: m.status, json: () => Promise.resolve(m.body) }); }, console,
+    };
+    vm.runInNewContext(readFileSync(path.join(PUBLIC, "js", "pack-partnership.js"), "utf8"), sandbox);
+    await new Promise((r) => setTimeout(r, 5));
+    return sandbox.window as { NOPartnerUnread: { get(): { sms: number; email: number } } };
+  };
+  const a = stubNode({ "data-phq": "store-inbox-tab" });
+  const w = await mk({ sms: { ok: true, status: 200, body: { count: 120 } }, email: { ok: false, status: 404 } })([a]);
+  assert.equal(bubbleOf(a)?.textContent, "99+");
+  assert.equal(JSON.stringify(w.NOPartnerUnread.get()), JSON.stringify({ sms: 120, email: 0 }));
+  const z = stubNode({ "data-phq": "store-inbox-tab" });
+  await mk({ sms: { ok: true, status: 200, body: { count: 0 } }, email: { ok: false, status: 404 } })([z]);
+  assert.equal(bubbleOf(z), null);
 });
 
 test("the SMS bubble: a distributor's link reads the member's own SMS proxy; 99+ above 99", async () => {
@@ -330,11 +351,11 @@ test("the SMS bubble: a distributor's link reads the member's own SMS proxy; 99+
 
 test("the SMS bubble is hidden at 0, on a refused or failed read, on a bad answer, on the SMS page itself, and when the menu has no SMS item", async () => {
   for (const answer of [{ ok: true, body: { count: 0 } }, { ok: false, body: { count: 5 } }, { ok: true, body: {} }, { ok: true, body: { count: "5" } }, { ok: true, body: { count: -2 } }, "fail"] as const) {
-    const a = stubNode({ "data-phq": "store-sms-tab" });
+    const a = stubNode({ "data-phq": "sms-tab" });
     await runBubble([a], answer);
     assert.equal(bubbleOf(a), null, JSON.stringify(answer));
   }
-  const here = stubNode({ "data-phq": "store-sms-tab", "aria-current": "page" }); // the SMS page: sms-inbox.js / store-inbox.js draw and refresh it
+  const here = stubNode({ "data-phq": "sms-tab", "aria-current": "page" }); // the SMS page: sms-inbox.js draws and refreshes it
   assert.deepEqual(await runBubble([here], { ok: true, body: { count: 4 } }), []);
   assert.equal(bubbleOf(here), null);
   assert.deepEqual(await runBubble([], { ok: true, body: { count: 4 } }), []); // a member without SMS has no SMS item
@@ -349,7 +370,10 @@ test("the SMS item is in the menu of every Partnership page for the owner and fo
   }
   assert.match(partnershipMenu(frame({ sms: false, owner: true }), "sms", true).value, /data-phq="store-sms-tab"[^>]*>|aria-current="page" data-phq="store-sms-tab"/); // on the SMS page the link is current
   const js = readFileSync(path.join(PUBLIC, "js", "pack-partnership.js"), "utf8");
-  assert.doesNotMatch(js.slice(js.indexOf("The unread count bubble")), /setInterval|setTimeout/); // no polling
+  const tail = js.slice(js.indexOf("The unread count bubbles"));
+  assert.doesNotMatch(tail, /setInterval/);
+  assert.equal((tail.match(/setTimeout\(/g) || []).length, 1); // the one 60 s re-read, armed only on the Inbox page (live)
+  assert.match(tail, /function arm\(\) \{\s*if \(!live \|\|/);
 });
 
 test("Partnership UI #3: from 1200px the search, the stage bar and the funnel dropdown share one 44px line (nowrap, flexible search, 168px dropdown with a wider open list); the phone and tablet stacking stays", () => {

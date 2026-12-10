@@ -178,27 +178,85 @@
   });
 })();
 
-/* The unread count bubble on the SMS Marketing menu item (PARTNERSHIP-UI item 4, ClickUp z8uq9mqbcd). The menu is drawn by the server on every Partnership page, but the bubble was
-   only ever drawn by the SMS page's own script (sms-inbox.js / store-inbox.js), so on Referral Links, Prospects, My Team, Academy, Media Library, Legacy Distributor and Settings it
-   was missing. Here it is read ONCE per page load from the same unread-count source the SMS page uses (GET inquiries/unread/?channel=sms: the owner's store proxy, or the
-   distributor's own SMS proxy), with no timer: the SMS page keeps its own 60 s refresh and draws its own bubble, so that page is skipped. The same .sec-count badge as
-   Academy and Media Library; no bubble at 0, on any failure, or when the member has no SMS item. */
+/* The unread count bubbles of the Partnership menu (PARTNERSHIP-UI item 4, ClickUp z8uq9mqbcd; EMAIL-MARKETING-LOCAL-FEEDBACK-1, Coach Ed 2026-12-11). The menu is drawn by the server on every
+   Partnership page, so the counts are read here, once per page load (and then every 60 s while the tab is visible, on the Inbox page only), from the unread-count source: GET inquiries/unread/?channel=sms|email.
+   - The owner's Inbox item (data-phq store-inbox-tab) carries the TOTAL: texts plus emails, on every Partnership page. The owner's SMS Marketing item carries NO bubble: the text inbox lives
+     under Inbox. A refused read (the email count may answer 4xx until the backend has it, or the email switch is off) counts as 0; a failed one (offline, 5xx) keeps the last count.
+   - A distributor's own SMS Marketing item (data-phq sms-tab) keeps its text count, read once from the member's own SMS proxy; the SMS page itself is skipped (its script draws and refreshes it).
+   - window.NOPartnerUnread { get, set(channel, n), refresh } is the one place the counts live: the Inbox page (store-inbox.js, store-inbox-hub.js) reads and feeds it, so the menu bubble and
+     the SMS | Email tab bubbles always agree; a change is announced as the "no-unread" event on the document. The same .sec-count badge as Academy and Media Library; no bubble at 0; 99+ above 99. */
 (function () {
-  var links = document.querySelectorAll('a[data-phq="store-sms-tab"], a[data-phq="sms-tab"]');
-  if (!links || !links.length) return;
-  Array.prototype.forEach.call(links, function (a) {
-    if (a.getAttribute("aria-current") === "page") return; /* the SMS page: its own script draws and refreshes it */
-    var owner = a.getAttribute("data-phq") === "store-sms-tab";
-    fetch((owner ? "/dashboard/store/api" : "/dashboard/sms/api") + "/inquiries/unread/?channel=sms", { credentials: "same-origin", headers: { Accept: "application/json" } })
+  function cap(n) { return n > 99 ? "99+" : String(n); }
+  function paint(a, n, name) {
+    var b = a.querySelector(".sec-count");
+    if (n <= 0) { if (b) b.hidden = true; a.removeAttribute && a.removeAttribute("aria-label"); return; }
+    if (!b) {
+      b = document.createElement("span"); b.className = "sec-count tnum";
+      a.appendChild(document.createTextNode(" ")); a.appendChild(b);
+    }
+    b.hidden = false; b.textContent = cap(n);
+    a.setAttribute("aria-label", name + ", " + n + " unread");
+  }
+  function pick(sel, val) {
+    var all = document.querySelectorAll(sel) || [];
+    return Array.prototype.filter.call(all, function (a) { return a.getAttribute("data-phq") === val; });
+  }
+
+  /* the distributor's own SMS Marketing item */
+  Array.prototype.forEach.call(pick('a[data-phq="sms-tab"]', "sms-tab"), function (a) {
+    if (a.getAttribute("aria-current") === "page") return;
+    fetch("/dashboard/sms/api/inquiries/unread/?channel=sms", { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         var n = d && typeof d.count === "number" && isFinite(d.count) ? Math.floor(d.count) : 0;
-        if (n <= 0 || a.querySelector(".sec-count")) return;
-        var b = document.createElement("span");
-        b.className = "sec-count tnum"; b.textContent = n > 99 ? "99+" : String(n);
-        a.appendChild(document.createTextNode(" ")); a.appendChild(b);
-        a.setAttribute("aria-label", "SMS Marketing, " + n + " unread");
+        if (n > 0) paint(a, n, "SMS Marketing");
       })
       .catch(function () {});
   });
+
+  /* the owner's Inbox item: texts plus emails */
+  var inbox = pick('a[data-phq="store-inbox-tab"]', "store-inbox-tab");
+  if (!inbox.length) return;
+  var counts = { sms: 0, email: 0 }, seq = 0, timer = null;
+  function announce() {
+    inbox.forEach(function (a) { paint(a, counts.sms + counts.email, "Inbox"); });
+    try { if (typeof CustomEvent === "function" && document.dispatchEvent) document.dispatchEvent(new CustomEvent("no-unread", { detail: { sms: counts.sms, email: counts.email } })); } catch (e) { /* a listener's own failure never breaks the menu */ }
+  }
+  function clean(n) { return typeof n === "number" && isFinite(n) ? Math.max(0, Math.floor(n)) : 0; }
+  function read(channel) {
+    return fetch("/dashboard/store/api/inquiries/unread/?channel=" + channel, { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) {
+        if (r.ok) return r.json().then(function (d) { return clean(d && d.count); }, function () { return null; });
+        return r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 429 ? 0 : null; /* refused: 0; anything else: keep the last count */
+      })
+      .catch(function () { return null; });
+  }
+  function refresh() {
+    var mine = ++seq;
+    return Promise.all([read("sms"), read("email")]).then(function (r) {
+      if (mine !== seq) return;
+      if (r[0] !== null) counts.sms = r[0];
+      if (r[1] !== null) counts.email = r[1];
+      announce();
+    });
+  }
+  function hidden() { return typeof document.hidden === "boolean" && document.hidden; }
+  /* the 60 s re-read runs only on the Inbox page (where the tab bubbles are); every other page reads once, as before */
+  var live = inbox.some(function (a) { return a.getAttribute("aria-current") === "page"; });
+  function arm() {
+    if (!live || typeof setTimeout !== "function") return;
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(function () { timer = null; if (hidden()) return; refresh().then(arm, arm); }, 60000);
+  }
+  window.NOPartnerUnread = {
+    get: function () { return { sms: counts.sms, email: counts.email }; },
+    set: function (channel, n) {
+      if (channel !== "sms" && channel !== "email") return;
+      seq++; /* a read still on its way is older than this */
+      counts[channel] = clean(n); announce();
+    },
+    refresh: refresh
+  };
+  refresh().then(arm, arm);
+  if (document.addEventListener) document.addEventListener("visibilitychange", function () { if (hidden()) { if (timer !== null) { clearTimeout(timer); timer = null; } } else refresh().then(arm, arm); });
 })();

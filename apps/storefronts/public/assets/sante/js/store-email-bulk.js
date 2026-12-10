@@ -3,7 +3,7 @@
    "Send bulk email" button, and the compose form (From line, Send to, Subject, Message, the count of who gets it, the unsubscribe note). It asks window.NOOwner (owner-dash.js), so every
    call goes to this storefront's own proxy /dashboard/store/api/ and never to Django. Routes (the contract, owner API), all under /sites/{id}/email/bulk/: GET (list), POST preview/ {audience, groups, contacts},
    POST create/ {subject, text, audience, groups, contacts, scheduled_at?, idempotency_key}, GET {id}/, POST {id}/update/ (a scheduled batch only), POST {id}/cancel/. A batch: id, state (waiting, sending, finished,
-   stopped, ended, cancelled, scheduled), end_message (plain text, when stopped or ended), subject, size, sent, failed, left_out, scheduled_at, created_at. The audience is All members first and by default (Coach Ed, NEVER-RESTRICT-SUBSCRIBER-AUDIENCE) or a pick of My Team groups and contacts, the Bulk SMS picker (EMAIL-MARKETING-LOCAL-FEEDBACK-1): audience "all" | "pick", groups [group id], contacts [contact id]; the preview answers {size, left_out {unsubscribed, invalid, repeat, no_email}, sender_ready}; a batch carries audience and the picked group names; every bulk email carries an
+   stopped, ended, cancelled, scheduled), end_message (plain text, when stopped or ended), subject, size, sent, failed, left_out, scheduled_at, created_at. The audience is All members first and by default (Coach Ed, NEVER-RESTRICT-SUBSCRIBER-AUDIENCE) or a pick of My Team groups and contacts, the Bulk SMS picker (EMAIL-MARKETING-LOCAL-FEEDBACK-1): audience "all" | "pick", groups [group id], contacts [contact id]; the preview answers {size, left_out {unsubscribed, invalid, bounced, complained, repeat, no_email}, sender_ready}; a batch carries audience and the picked group names; every bulk email carries an
    unsubscribe link, and the page says so. Subject and body are plain text: every word that came from the API reaches the page through textContent only. Plain ES5.
    Exposes window.NOStoreEmailBulk { screen(host, ui), composer(host, ui, o), util }. ui: { D, h, add, clear, btn, busy, icon, combo, newKey, site, say, gone(), sender(), settingsPath, blocked(why) }. */
 (function (root) {
@@ -33,7 +33,7 @@
     return Object.keys(lo).reduce(function (a, k) { return a + num(lo[k]); }, 0);
   }
   /* The plain labels for what is left out of a count, in the order the API counts them. */
-  var LEFT_OUT = [["unsubscribed", "unsubscribed"], ["invalid", "invalid address"], ["repeat", "repeated address"], ["no_email", "no email on file"]];
+  var LEFT_OUT = [["unsubscribed", "unsubscribed"], ["invalid", "invalid address"], ["bounced", "bounced address"], ["complained", "marked as spam"], ["repeat", "repeated address"], ["no_email", "no email on file"]];
   var NO_EMAIL_NOTE = "Contacts without an email on file are left out.";
   function leftOutParts(lo) {
     var out = [];

@@ -110,7 +110,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-inbox-boot.js": "edd0ea1e", // this storefront's own file: starts the Inbox, through the platform tabs of store-inbox-hub.js (ClickUp z8uq9mpu7f, z8uq9mrxen)
   "js/store-inbox-hub.js": "0135b5b4", // this storefront's own file: the owner's Inbox, the platform tabs SMS | Email over store-inbox.js (ClickUp z8uq9mrxen, EMAIL-MARKETING-DECISIONS)
   "js/store-email-compose.js": "d42607a6", // this storefront's own file: the New email screen of the email Inbox (ClickUp z8uq9mrxen)
-  "js/store-email-bulk.js": "7f61721e", // this storefront's own file: the Bulk tab of Email Marketing and the compose form it shares with Schedule (ClickUp z8uq9mrxen)
+  "js/store-email-bulk.js": "0ae4bf47", // this storefront's own file: the Bulk tab of Email Marketing and the compose form it shares with Schedule (ClickUp z8uq9mrxen)
   "js/store-email-schedule.js": "c3c8e614", // this storefront's own file: the Schedule tab of Email Marketing (ClickUp z8uq9mrxen)
   "js/store-email.js": "c4b3f247", // this storefront's own file: the Email Marketing page shell (tabs, probe, sender, Setting) (ClickUp z8uq9mrxen)
   "js/store-email-boot.js": "3d82679a", // this storefront's own file: starts Email Marketing (ClickUp z8uq9mrxen)

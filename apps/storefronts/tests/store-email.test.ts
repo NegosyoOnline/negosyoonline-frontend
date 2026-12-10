@@ -678,6 +678,13 @@ test("the audience words of a batch row: All members, or the picked names; conta
   assert.equal(U.util.audienceText({ audience: "pick" }), "Chosen groups and contacts");
 });
 
+test("left-out words: bounced and complained are named, in the backend order, and add up with the rest", async () => {
+  const U = (await openPicker("")).window.NOStoreEmailBulk as { util: { leftOutParts(lo: unknown): string[]; leftN(lo: unknown): number } };
+  const lo = { no_email: 1, repeat: 2, complained: 3, bounced: 4, invalid: 5, unsubscribed: 6 };
+  assert.deepEqual([...U.util.leftOutParts(lo)], ["6 unsubscribed", "5 invalid address", "4 bounced address", "3 marked as spam", "2 repeated address", "1 no email on file"]);
+  assert.equal(U.util.leftOutParts(lo).reduce((a, p) => a + Number(p.split(" ")[0]), 0), U.util.leftN(lo));
+});
+
 test("EMAIL-MARKETING-LOCAL-FEEDBACK-2: the top menu and the Partnership vertical menu show the pointer on every item, light and dark alike (cursor only)", () => {
   const over = readFileSync(path.join(PUBLIC, "css", "sante-overrides.css"), "utf8");
   const top = over.match(/\.pdn-links > li, ([^{]*)\{ cursor: pointer; \}/);

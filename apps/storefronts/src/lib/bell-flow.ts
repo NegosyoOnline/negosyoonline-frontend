@@ -25,6 +25,7 @@ function ended(r: Exclude<PackResult<unknown>, { state: "ok" }>): Response {
 
 async function member(request: Request, post: boolean): Promise<Dash | Response> {
   const d = await dashFor(request);
+  if (d instanceof Response) return d;
   if (!d) return neutralNotFound();
   if (post && !postIsSameOrigin(request)) return forbidden();
   if (!d.call.member_token) return json({ error: "signed_out" }, 401);

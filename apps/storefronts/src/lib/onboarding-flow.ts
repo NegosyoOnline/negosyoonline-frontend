@@ -15,6 +15,7 @@ import type { Pack, Site } from "./django.ts";
 import { htmlResponse, type Markup } from "./html.ts";
 import { localMobile } from "./checkout-flow.ts";
 import { redirect } from "./member.ts";
+import { memberSignInRedirect } from "./member-host.ts";
 import { onboardingPurchase } from "./meta.ts";
 import {
   accessRead, accessRedeem, accessRenew, addressZip, onboardingAddress, onboardingCompleted, onboardingDetails,
@@ -221,8 +222,9 @@ export async function completedPost(f: ObFlow): Promise<Response | null> {
   if (r.state === "refused") return closedFunnel(r, f) ?? redirect(SIGN_IN_PATH);
   if (r.result === "open") return slide(redirect(ONBOARDING_PATH), f);
   if (r.result === "stale") return contactsReplaced(f);
-  const response = redirect(HOME_PATH);
-  if (r.result === "issued" && r.session_token) setCookie(response, f.request, MEMBER, r.session_token, MEMBER_MAX_AGE);
+  const away = await memberSignInRedirect(f.request, f.site); // an alias host of the member site: no session cookie here, sign in on the member host
+  const response = away ?? redirect(HOME_PATH);
+  if (!away && r.result === "issued" && r.session_token) setCookie(response, f.request, MEMBER, r.session_token, MEMBER_MAX_AGE);
   clearCookie(response, f.request, CHECKOUT); // "issued" and "spent" both go to the dashboard, which asks for the session itself
   return response;
 }

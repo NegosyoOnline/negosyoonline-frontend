@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
   const { id } = await context.params;
   const d = await dashFor(request);
+  if (d instanceof Response) return d;
   if (!d) return neutralNotFound();
   if (!postIsSameOrigin(request)) return forbidden();
   return lessonWatchPost(d, id);

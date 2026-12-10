@@ -47,6 +47,8 @@ const VERSIONS: Record<string, string> = {
   "css/pack-member-home.css": "41ee70a7", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
   "js/pack-member-home.js": "fcaf50cc", // this storefront's own file: the Home's Copy button for the tracking number
   "js/pack-phone.js": "8f9f894d",
+  "js/signin-country.js": "0282e01f", // the sign-in mobile box's country picker (SIGNIN-COUNTRY-DROPDOWN, ClickUp z8uq9mrr6p)
+  "css/signin-country.css": "2b40d780", // its colours and layout
   "js/phone-box.js": "6c8d9e3e", // this storefront's own file: the +63 mobile box for forms a script builds (window.NOPhone) and for input[data-pp-phone] (ClickUp z8uq9mqb9a, MOBILE-INPUTS); pack-phone.js stays the TWCinc copy
   "js/pack-otp.js": "08e878d8",
   "js/pack-busy.js": "cd6351f6",

@@ -637,10 +637,11 @@
   var JNT_MAX = 4400000;
   function uploadJnt(b) {
     if (b.disabled) return;
-    var pick = D.el("input", { type: "file", accept: ".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", hidden: "hidden", "aria-hidden": "true", tabindex: "-1" });
+    var pick = D.el("input", { type: "file", hidden: "hidden", "aria-hidden": "true", tabindex: "-1" });
     pick.addEventListener("change", function () {
       var f = pick.files && pick.files[0]; if (pick.parentNode) pick.parentNode.removeChild(pick);
       if (!f) return;
+      if (!/\.xlsx?$/i.test(f.name || "")) { D.toast("That is not the J&T file", "Choose the J&T file you downloaded (.xls or .xlsx), with the tracking column added.", "error"); return; }
       if (f.size > JNT_MAX) { D.toast("That file is too large", "Upload the J&T file you downloaded, with the tracking column added.", "error"); return; }
       b.disabled = true; b.setAttribute("aria-busy", "true");
       var fd = new FormData(); fd.append("file", f, f.name);

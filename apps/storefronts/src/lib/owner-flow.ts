@@ -11,7 +11,7 @@ import { redirect } from "./member.ts";
 import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
+import { EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
 
 /** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
 async function gate(d: Dash): Promise<{ response: Response } | { name: string; member: Parameters<typeof isStoreOwner>[0] }> {
@@ -40,25 +40,38 @@ export async function storeProspectsPage(_d: Dash): Promise<Response> {
   return redirect(`${PARTNERSHIP_PATH}#prospects`, 308);
 }
 
-/** Store Inbox is hidden: set to true to show the route again (its menu item is in views/sante/partnership.ts). */
-export const STORE_INBOX_ENABLED = false;
+/** The Inbox is shown again (EMAIL-MARKETING-DECISIONS, Coach Ed 2026-12-11): set to false to hide the route (it then answers the neutral 404; its menu item is in views/sante/partnership.ts). */
+export const STORE_INBOX_ENABLED = true;
 
-/** GET /dashboard/partnership/store-inbox/: the owner's Store Inbox, a tab of the Partnership page; the screens are drawn by the ported scripts. */
+/** GET /dashboard/partnership/store-inbox/: the owner's Inbox, a page of the Partnership frame: the platform tabs SMS | Email over the Inbox screen of store-inbox.js. */
 export async function storeInboxPage(d: Dash): Promise<Response> {
-  if (!STORE_INBOX_ENABLED) return neutralNotFound(); // hidden for now (PARTNER-UI-UPDATE-1-FIX-1): the menu item is gone and the route answers the neutral 404; the screens, scripts and styles stay in place
+  if (!STORE_INBOX_ENABLED) return neutralNotFound();
   const g = await gate(d);
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Store Inbox", member: g.name, current: "partnership", content: storeInboxContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...INBOX_SCRIPTS], styles: INBOX_STYLES,
+    title: "Inbox", member: g.name, current: "partnership", content: storeInboxContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...INBOX_SCRIPTS], styles: INBOX_STYLES,
   }));
 }
 
 /** GET /dashboard/partnership/store-sms/: the owner's Store SMS (Bulk SMS, Schedule SMS), a tab of the Partnership page; the screens are drawn by the ported scripts. */
 export async function storeSmsPage(d: Dash): Promise<Response> {
+  /* the texts' Inbox moved to Partnership > Inbox (EMAIL-MARKETING-DECISIONS): an old Inbox address (?tab=inbox) goes there, on its SMS tab (the old #inbox hash is sent on by store-sms-boot.js) */
+  if (new URL(d.call.request.url).searchParams.get("tab") === "inbox") return redirect(`${STORE_INBOX_PATH}?tab=sms`, 308);
   const g = await gate(d);
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "SMS Marketing", member: g.name, current: "partnership", content: storeSmsContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...SMS_SCRIPTS], styles: SMS_STYLES,
+  }));
+}
+
+/** GET /dashboard/partnership/store-email/: the owner's Email Marketing (Bulk, Schedule, Setting), a page of the Partnership frame; the screens are drawn by the scripts. The page is the neutral 404 for anyone who is
+    not the verified owner; while the backend's email switch is off the menu item is hidden and the page itself says "not available yet" (its own probe of inquiries/email/status/). */
+export async function storeEmailPage(d: Dash): Promise<Response> {
+  const g = await gate(d);
+  if ("response" in g) return g.response;
+  const frame = await partnershipFrameData(d, g.member);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+    title: "Email Marketing", member: g.name, current: "partnership", content: storeEmailContent(frame), scripts: [PARTNERSHIP_SCRIPT, ...EMAIL_SCRIPTS], styles: EMAIL_STYLES,
   }));
 }
 

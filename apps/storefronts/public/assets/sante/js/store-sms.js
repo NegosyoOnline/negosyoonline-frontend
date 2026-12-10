@@ -1,4 +1,6 @@
-/* The store owner's SMS Marketing page in the Santé Dashboard (ClickUp z8uq9mpued S4, PARTNER-UI-UPDATE-1-FIX-1 F5 and FIX-2 G4; Partnership > SMS Marketing). The same tabs, layout and functions
+/* EMAIL-MARKETING-DECISIONS (ClickUp z8uq9mrxen, Coach Ed 2026-12-11): the Inbox tab moved out to Partnership > Inbox (SMS tab); the tabs here are Bulk (the default), Schedule and Setting, and
+   an old Inbox address (?tab=inbox, #inbox) goes to the Inbox page (see store-sms-boot.js). The paragraph below is the page's history.
+   The store owner's SMS Marketing page in the Santé Dashboard (ClickUp z8uq9mpued S4, PARTNER-UI-UPDATE-1-FIX-1 F5 and FIX-2 G4; Partnership > SMS Marketing). The same tabs, layout and functions
    as the dash's SMS Marketing (apps/dash inbox.js): Inbox (the text conversations: list, thread, reply, Send New SMS, close and reopen, read and unread, store-inbox.js with store-sms-text.js,
    from inbox.js and inbox-sms.js), Bulk SMS (store-sms-bulk.js, from inbox-bulk.js), Schedule SMS (store-sms-schedule.js, from inbox-schedule.js) and Settings. This file is the shell the dash
    Inbox's SMS Marketing page was around them (inbox.js: the tabs, the panes, the probe of GET inquiries/sms/bulk/status/, the helpers the screens ask of it: h, add, clear, btn, busy, icon,
@@ -12,7 +14,8 @@
   var SCHED = window.NOStoreSmsSchedule; /* store-sms-schedule.js loads before this file too */
   var SITE = "me"; /* the store's own site: the shim drops it from every path */
   var PATH = "/dashboard/partnership/store-sms/";
-  var TABS = [["inbox", "Inbox"], ["bulk", "Bulk SMS"], ["schedule", "Schedule SMS"], ["settings", "Settings"]];
+  var INBOX_PATH = "/dashboard/partnership/store-inbox/?tab=sms"; /* the texts moved out to the owner's Inbox (EMAIL-MARKETING-DECISIONS, 2026-12-11): the old Inbox tab address goes there */
+  var TABS = [["bulk", "Bulk"], ["schedule", "Schedule"], ["settings", "Setting"]];
   var S = null;
 
 
@@ -154,9 +157,13 @@
   /* ---------- the page ---------- */
 
   /* SMS Marketing (PARTNER-UI-UPDATE-1-FIX-1 F5): Inbox (texts only, store-inbox.js in "sms" mode), Bulk SMS, Schedule SMS, Settings (the store's text on/off switch). */
-  function normTab(tab) { return tab === "bulk" || tab === "schedule" || tab === "settings" ? tab : "inbox"; }
-  function tabPath(tab) { var t = normTab(tab); return PATH + (t === "inbox" ? "" : "?tab=" + t); }
-  function labelOf(t) { for (var i = 0; i < TABS.length; i++) if (TABS[i][0] === t) return TABS[i][1]; return ""; }
+  function normTab(tab) { return tab === "schedule" || tab === "settings" ? tab : "bulk"; }
+  function tabPath(tab) { var t = normTab(tab); return PATH + (t === "bulk" ? "" : "?tab=" + t); }
+  /* An old Inbox address (?tab=inbox or #inbox) is the Inbox page with its SMS tab. */
+  function goesToInbox(tab, hash) { return tab === "inbox" || hash === "#inbox"; }
+  /* the words for a screen in the "is not available yet" and live-region lines (the tab itself says only Bulk, Schedule, Setting) */
+  var NAMES = { bulk: "Bulk SMS", schedule: "Schedule SMS", settings: "SMS Setting" };
+  function labelOf(t) { return Object.prototype.hasOwnProperty.call(NAMES, t) ? NAMES[t] : ""; }
   function stateBox(title, text, err) {
     var box = h("div", "ib-state" + (err ? " ib-err" : "")); if (err) box.setAttribute("role", "alert");
     var tile = h("span", err ? "ib-tile ib-tile-err" : "icon-tile ib-tile"); tile.setAttribute("aria-hidden", "true"); tile.appendChild(icon(err ? ICON.warn : ICON.sms));
@@ -167,7 +174,6 @@
     if (!S) return;
     if (S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; }
     if (S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
-    if (window.NOStoreInbox) window.NOStoreInbox.hide();
   }
   function ui(host) {
     return { D: D, h: h, add: add, clear: clear, btn: btn, busy: busy, icon: icon, combo: combo, newKey: newKey, site: SITE, say: say, schedulePath: tabPath("schedule"),
@@ -221,7 +227,6 @@
     var root = byId("ib-root"); if (!root || !S) return;
     stopScreens(); clear(root); drawTabs();
     var hh = byId("h-inbox"); if (hh) hh.textContent = "SMS Marketing";
-    if (S.tab === "inbox") { if (window.NOStoreInbox) window.NOStoreInbox.show("sms", ""); if (hh) hh.textContent = "SMS Marketing"; return; }
     if (S.tab === "settings") { drawSettings(root); return; }
     /* Bulk SMS and Schedule SMS ask the bulk probe first (GET inquiries/sms/bulk/status/: a 404 is "not open") */
     if (S.probe === undefined) { wrapIn(root).appendChild(h("p", "sms-boot", "Loading…")); probe(); return; }
@@ -490,5 +495,5 @@
   }
   function hide() { stopScreens(); S = null; var root = byId("ib-root"); if (root) clear(root); var th = byId("ss-tabs"); if (th) clear(th); say(""); }
 
-  window.NOStoreSms = { show: show, hide: hide, setTab: function (t) { setTab(t, false); }, util: { normTab: normTab, tabPath: tabPath, appUrl: function () { return GATEWAY_APP_URL; } } };
+  window.NOStoreSms = { show: show, hide: hide, setTab: function (t) { setTab(t, false); }, util: { normTab: normTab, tabPath: tabPath, goesToInbox: goesToInbox, inboxPath: function () { return INBOX_PATH; }, appUrl: function () { return GATEWAY_APP_URL; } } };
 })();

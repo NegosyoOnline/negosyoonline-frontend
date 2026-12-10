@@ -3,7 +3,12 @@
    above the keyboard; the reply box with its Send button sits below the field. Plain ES5. */
 (function () {
   var inbox = document.getElementById("view-inbox");
-  if (inbox && window.NOStoreInbox) window.NOStoreInbox.show("inbox", "");
+  /* The Inbox page is the platform tabs SMS | Email (store-inbox-hub.js, ClickUp z8uq9mrxen); the tab is the address's ?tab=. Without the hub script the old Store Inbox screen opens. */
+  if (inbox && window.NOStoreInboxHub) {
+    var tab = "";
+    try { tab = new URLSearchParams(location.search).get("tab") || ""; } catch (e) { tab = ""; }
+    window.NOStoreInboxHub.show(tab);
+  } else if (inbox && window.NOStoreInbox) window.NOStoreInbox.show("inbox", "");
 
   var app = document.querySelector(".sms-app");
   if (!app) return;

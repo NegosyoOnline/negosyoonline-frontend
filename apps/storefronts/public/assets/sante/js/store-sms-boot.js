@@ -4,8 +4,10 @@
 (function () {
   var page = document.getElementById("view-inbox");
   if (page && window.NOStoreSms) {
-    var tab = "";
-    try { tab = new URLSearchParams(location.search).get("tab") || ""; } catch (e) { tab = ""; }
+    var tab = "", hash = "";
+    try { tab = new URLSearchParams(location.search).get("tab") || ""; hash = location.hash || ""; } catch (e) { tab = ""; }
+    /* the texts moved to Partnership > Inbox (EMAIL-MARKETING-DECISIONS): an old Inbox address goes there, on its SMS tab */
+    if (window.NOStoreSms.util.goesToInbox(tab, hash)) { try { location.replace(window.NOStoreSms.util.inboxPath()); return; } catch (e2) { /* stay on this page */ } }
     window.NOStoreSms.show(tab);
   }
 

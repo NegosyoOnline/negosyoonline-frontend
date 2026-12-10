@@ -165,30 +165,41 @@ test("the non-owner answer is the one neutral 404; a call off the list never rea
 
 const SCRIPTS = (page: string) => [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
 
-test("Store Inbox is hidden (PARTNER-UI-UPDATE-1-FIX-1): its route answers the neutral 404 for everyone, the owner included, and calls nothing; its screens, scripts and styles stay in place", async () => {
-  for (const [replies, token] of [[{ "member/me": [OWNER], "member/owner/ping": [{ status: 200, body: { ok: true } }] }, TOKEN], [{ "member/me": [PLAIN] }, TOKEN], [{}, ""]] as const) {
+test("the Inbox is shown again (EMAIL-MARKETING-DECISIONS): the owner gets the page with the platform tabs' host and the Inbox scripts in order; a non-owner, a dead ping and a signed-out visitor get the neutral 404 or the sign-in redirect", async () => {
+  const owner = fake({ "member/me": [OWNER], "member/owner/ping": [{ status: 200, body: { ok: true } }], "member/pack": [{ status: 200, body: { pack: null, registration: null } }] });
+  const res = await storeInboxPage(dashOf(owner, "http://www.santetest.com/dashboard/partnership/store-inbox/"));
+  assert.equal(res.status, 200);
+  const page = await res.text();
+  for (const id of ["view-inbox", "ib-root", "ib-live", "ss-tabs", "pp-dash-store-inbox"]) assert.match(page, new RegExp(`id="${id}"`), id);
+  assert.match(page, /<title>[^<]*Inbox/);
+  assert.doesNotMatch(page, /<select|Store Inbox/);
+  assert.deepEqual(SCRIPTS(page).filter((s) => INBOX_SCRIPTS.includes(s)), INBOX_SCRIPTS);
+  assert.match(page, /aria-current="page" data-phq="store-inbox-tab">[^]*Inbox<\/span>/, "the Inbox item of the menu is the current one");
+  for (const [replies, token] of [[{ "member/me": [PLAIN] }, TOKEN], [{ "member/me": [OWNER], "member/owner/ping": [NOT_FOUND] }, TOKEN]] as const) {
     const f = fake(replies as unknown as Record<string, Reply[]>);
-    const res = await storeInboxPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/store-inbox/", {}, token));
-    assert.equal(res.status, 404);
-    assert.doesNotMatch(await res.text(), /view-inbox/);
-    assert.deepEqual(f.calls, []);
+    const r = await storeInboxPage(dashOf(f, "http://www.santetest.com/dashboard/partnership/store-inbox/", {}, token));
+    assert.equal(r.status, 404);
+    assert.doesNotMatch(await r.text(), /view-inbox/);
   }
-  // the screen is still built (switch STORE_INBOX_ENABLED back on to show it): the dash's ids, the script order, no native select
-  const page = storeInboxContent().value;
-  for (const id of ["view-inbox", "ib-root", "ib-live", "pp-dash-store-inbox"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  assert.doesNotMatch(page, /<select/);
-  assert.ok(INBOX_SCRIPTS.indexOf("js/owner-dash.js") < INBOX_SCRIPTS.indexOf("js/store-inbox.js") && INBOX_SCRIPTS.indexOf("js/store-inbox.js") < INBOX_SCRIPTS.indexOf("js/store-inbox-comments.js"));
-  assert.equal(INBOX_SCRIPTS[INBOX_SCRIPTS.length - 1], "js/store-inbox-boot.js");
-  assert.ok(INBOX_STYLES.includes("css/pack-store-inbox.css"));
+  assert.equal((await storeInboxPage(dashOf(fake({}), "http://www.santetest.com/dashboard/partnership/store-inbox/", {}, ""))).headers.get("location"), "/");
+  // the script order: the shim first, the SMS and email pieces before the Inbox that reads them, the hub after it, the boot script last; the old website chat and Facebook comments are not loaded
+  assert.deepEqual(INBOX_SCRIPTS, ["js/owner-dash.js", "js/store-sms-text.js", "js/store-email-compose.js", "js/store-inbox.js", "js/store-inbox-hub.js", "js/store-inbox-boot.js"]);
+  assert.ok(!INBOX_SCRIPTS.includes("js/store-inbox-comments.js"));
+  assert.ok(INBOX_STYLES.includes("css/pack-store-inbox.css") && INBOX_STYLES.includes("css/pack-store-email.css"));
 });
 
 const input = (owner: boolean | undefined) => ({ hub: EMPTY_HUB, rank: null, academy: { state: "ok" as const, courses: [] }, media: { state: "ok" as const, total: 0, f: NO_FILTERS, list: { items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } }, items: [] }, sms: false, ...(owner === undefined ? {} : { owner }) });
 
-test("the Partnership menu has no Store Inbox item for anyone, and the own items stay (Media Library included)", () => {
+test("the Partnership menu has an Inbox item for the owner only (below My Team), the own items stay (Media Library included), and Email Marketing shows only when the backend says it is open", () => {
   const owner = partnershipContent(input(true)).value;
   for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(owner, new RegExp(`data-phq-tab="${key}"`), key);
   assert.match(owner, /Media Library/);
-  for (const any of [owner, partnershipContent(input(false)).value, partnershipContent(input(undefined)).value]) assert.doesNotMatch(any, /Store Inbox|store-inbox/);
+  assert.match(owner, /<a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/" data-phq="store-inbox-tab">[^]*<span class="sec-lbl">Inbox<\/span><\/a>/);
+  assert.doesNotMatch(owner, /Store Inbox|Email Marketing|store-email-tab/, "email is closed by default: fail closed");
+  for (const any of [partnershipContent(input(false)).value, partnershipContent(input(undefined)).value]) assert.doesNotMatch(any, /Store Inbox|store-inbox|Email Marketing/);
+  const open = partnershipContent({ ...input(true), email: true }).value;
+  assert.match(open, /data-phq="store-inbox-tab">[^]*<\/a>\s*<a class="sec-tab" href="\/dashboard\/partnership\/store-email\/" data-phq="store-email-tab">[^]*<span class="sec-lbl">Email Marketing<\/span>/);
+  assert.doesNotMatch(partnershipContent({ ...input(false), email: true }).value, /Email Marketing/, "never for a non-owner");
 });
 
 test("the Store Inbox page has no policy of its own: the default one, no blob:, no facebook, no widening", async () => {

@@ -15,6 +15,7 @@ import { EMPTY_HUB, referralLink, type Hub } from "../views/sante/partnership-co
 import { servedHost } from "./seo.ts";
 import { redirect } from "./member.ts";
 import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts";
+import { memberOwner } from "./member-owner.ts";
 import { CONTACTS_SCRIPTS, CONTACTS_STYLES, LEGACY_SCRIPTS, LEGACY_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, storeContactsScreen, storeProspectsScreen } from "../views/sante/owner.ts";
 import { cleanHost } from "./host.ts";
 import { memberPartnership } from "./partnership-api.ts";
@@ -32,6 +33,15 @@ const STYLES = ["css/pack-select.css", "css/pack-media.css", PARTNERSHIP_STYLE, 
 /* The store owner's My Team tab is the Store Contacts screen (groups, add, import, Legacy Distributor): its own sheets and scripts load for the verified owner only. */
 const OWNER_STYLES = CONTACTS_STYLES.filter((c) => !STYLES.includes(c));
 const OWNER_SCRIPTS = [...new Set([...CONTACTS_SCRIPTS.slice(0, -1), ...PROSPECTS_SCRIPTS.slice(0, -1), CONTACTS_SCRIPTS[CONTACTS_SCRIPTS.length - 1], PROSPECTS_SCRIPTS[PROSPECTS_SCRIPTS.length - 1]])]; // the shim once, the screens, then both boot scripts
+
+/** Email Marketing (ClickUp z8uq9mrxen): the owner's menu item shows only while the backend says it is open, GET inquiries/email/status/ -> {available: true} (a server-side read, as for the page's own gate).
+    Anything else (a 404, a failure, available not true, no owner) is closed: the item stays hidden. */
+export async function emailOpen(d: Dash, owner: boolean): Promise<boolean> {
+  if (!owner) return false;
+  const answer = await memberOwner({ host: d.call.host, token: d.call.member_token, plan: { path: "inquiries/email/status", payload: {}, adapt: (b) => b } }, d.calls);
+  const body = answer.state === "ok" && answer.status === 200 && typeof answer.body === "object" && answer.body !== null ? (answer.body as { available?: unknown }) : null;
+  return body?.available === true;
+}
 
 /** True only for a member whose /me answer carries capabilities.sms_marketing === true. Anything else is a Member. */
 export function canSmsMarketing(member: unknown): boolean {
@@ -79,8 +89,8 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   const a = { host: d.call.host, token: d.call.member_token };
   /* The verified owner's ping (the store-wide list) is independent of these reads too: asked together. */
   const owner = isStoreOwner(s.member);
-  const [courses, library, hubRead, ping] = await Promise.all([
-    memberCourses(a, d.calls), readMedia(d, params), memberPartnership(a, d.calls), owner ? memberOwnerPing(a, d.calls) : null,
+  const [courses, library, hubRead, ping, email] = await Promise.all([
+    memberCourses(a, d.calls), readMedia(d, params), memberPartnership(a, d.calls), owner ? memberOwnerPing(a, d.calls) : null, emailOpen(d, owner),
   ]);
   /* the tab's count is the whole library, whatever the filters; with filters in the address it is read on its own */
   const filtered = hasFilter(library.f);
@@ -99,7 +109,7 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   const legacy = storeList && canLegacyDistributor(s.member);
   /* a distributor (not the owner): their own contacts, groups and CSV upload are the top of My Team, the referral sign-ups stay under them (DIST-CONTACTS-IN-MY-TEAM, ClickUp z8uq9mqqqe) */
   const ownContacts = !storeList && canSmsMarketing(s.member);
-  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, legacy, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : ownContacts ? { ownTeam: storeContactsScreen(true) } : {}) });
+  const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, email: email && ping !== null && ping.state === "ok", legacy, ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : ownContacts ? { ownTeam: storeContactsScreen(true) } : {}) });
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...(legacy ? LEGACY_SCRIPTS : []), ...SCRIPTS] : ownContacts ? [...CONTACTS_SCRIPTS, ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES, ...(legacy ? LEGACY_STYLES : [])] : ownContacts ? [...STYLES, ...OWNER_STYLES] : STYLES,
   }));
@@ -109,11 +119,11 @@ export async function partnershipPage(d: Dash): Promise<Response> {
     Media Library counts. Three plain reads with the member's token; a read that fails only leaves its count at 0 (EMPTY_HUB for the hub), never an error page. */
 export async function partnershipFrameData(d: Dash, member: Parameters<typeof isStoreOwner>[0]): Promise<Frame> {
   const a = { host: d.call.host, token: d.call.member_token };
-  const [hubRead, courses, media] = await Promise.all([
-    memberPartnership(a, d.calls), memberCourses(a, d.calls), memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls),
+  const [hubRead, courses, media, email] = await Promise.all([
+    memberPartnership(a, d.calls), memberCourses(a, d.calls), memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls), emailOpen(d, isStoreOwner(member)),
   ]);
   const hub: Hub = hubRead.state === "ok"
     ? { referral_username: hubRead.referral_username, referral_link: referralLink(linkHost(d.call.request), hubRead.referral_username), prospects: hubRead.prospects, team: hubRead.team }
     : EMPTY_HUB;
-  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), storeList: isStoreOwner(member), storeTeam: isStoreOwner(member) || canSmsMarketing(member), legacy: isStoreOwner(member) && canLegacyDistributor(member) };
+  return { ...EMPTY_FRAME, hub, rank: memberRank(member), academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 }, media: media.state === "ok" ? media.count : 0, sms: canSmsMarketing(member), owner: isStoreOwner(member), email, storeList: isStoreOwner(member), storeTeam: isStoreOwner(member) || canSmsMarketing(member), legacy: isStoreOwner(member) && canLegacyDistributor(member) };
 }

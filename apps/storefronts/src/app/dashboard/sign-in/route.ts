@@ -13,7 +13,8 @@ import {
 } from "../../../lib/django.ts";
 import { postedForm } from "../../../lib/form.ts";
 import { htmlResponse } from "../../../lib/html.ts";
-import { callFor, contactOf, forbidden, maskEmail, postIsSameOrigin, redirect } from "../../../lib/member.ts";
+import { callFor, forbidden, maskEmail, postIsSameOrigin, redirect } from "../../../lib/member.ts";
+import { countryIso, e164Of } from "../../../views/sante/countries.ts";
 import { siteFor } from "../../../lib/site.ts";
 import { claimDocument, claimModel } from "../../../views/sante/claim.ts";
 import { neutralNotFound } from "../../../views/neutral.ts";
@@ -47,6 +48,9 @@ function failedModel(over: Partial<SignInModel>): SignInModel {
   return signInModel({ ...over, error_code: "unavailable", error_message: TRY_AGAIN });
 }
 
+/* The contact box: the mobile box with its country picker (""), or, for the store owner alone, an email ("email"). */
+const modeOf = (v: string | null | undefined): SignInModel["mode"] => (v === "email" ? v : "");
+
 export async function GET(request: Request): Promise<Response> {
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
@@ -56,7 +60,7 @@ export async function GET(request: Request): Promise<Response> {
   if (me.state === "ok") return redirect(HOME_PATH);
   if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
   const key = nextKey(new URL(request.url).searchParams.get("next"));
-  const response = await page(request, site, signInModel({ next: key }));
+  const response = await page(request, site, signInModel({ next: key, mode: modeOf(new URL(request.url).searchParams.get("mode")) }));
   if (call.member_token) clearCookie(response, request, MEMBER); // a session Django no longer knows
   if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the number box
   return response;
@@ -81,6 +85,11 @@ export async function POST(request: Request): Promise<Response> {
   const action = posted.get("action") ?? "request";
   const carried = action === "request" ? maskEmail(posted.get("contact") ?? "") : sentTo(posted);
   const via = sentVia(posted, action);
+  const mode = modeOf(posted.get("mode"));
+  const country = countryIso(posted.get("country"));
+  /* A mobile is joined to its country's code here (E.164); the store owner's email goes as typed. */
+  const contactValue = (raw: string): string => (mode === "email" || raw.includes("@") ? raw.trim() : e164Of(country, raw));
+  const emailOk = posted.get("email_ok") === "1" && via === ""; // the email fallback of a PH code, carried from the page that offered it
   const base = { host: call.host, visitor_ip: call.visitor_ip };
   const c = { env: call.env };
 
@@ -91,12 +100,12 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (action === "verify") {
-    if (!call.binding) return page(request, site, signInModel({ step: "code", next: key, sent_to: carried, sent_via: via, error_code: "code_expired", error_message: EXPIRED, field_errors: { code: EXPIRED } }));
+    if (!call.binding) return page(request, site, signInModel({ step: "code", next: key, sent_to: carried, sent_via: via, email_after: emailOk, error_code: "code_expired", error_message: EXPIRED, field_errors: { code: EXPIRED } }));
     const result = await memberSignInVerify({ ...base, binding: call.binding, code: posted.get("code") ?? "" }, c);
     if (result.state === "unavailable") return neutralNotFound();
-    if (result.state === "failed") return page(request, site, failedModel({ step: "code", next: key, sent_to: carried, sent_via: via }));
+    if (result.state === "failed") return page(request, site, failedModel({ step: "code", next: key, sent_to: carried, sent_via: via, email_after: emailOk }));
     if (result.state === "refused") {
-      const { model, status } = refused(result, { step: "code", next: key, sent_to: carried, sent_via: via });
+      const { model, status } = refused(result, { step: "code", next: key, sent_to: carried, sent_via: via, email_after: emailOk });
       return page(request, site, model, status);
     }
     const response = redirect(nextTarget(key));
@@ -131,7 +140,7 @@ export async function POST(request: Request): Promise<Response> {
   const step = action === "request" ? "contact" : "code";
   const withBinding = { ...base, binding };
   let result;
-  if (action === "request") result = await memberSignInRequest({ ...withBinding, contact: contactOf(posted.get("contact") ?? "") }, c);
+  if (action === "request") result = await memberSignInRequest({ ...withBinding, contact: contactValue(posted.get("contact") ?? "") }, c);
   else if (action === "resend") result = await memberSignInResend(withBinding, c);
   else if (action === "text") result = await memberSignInText(withBinding, c);
   else result = await memberSignInAcceptEmail(withBinding, c);
@@ -140,20 +149,26 @@ export async function POST(request: Request): Promise<Response> {
   let response: Response;
   if (result.state === "ok") {
     const answer: SignInAnswer = result;
-    if (action === "request" && (answer.next === "not_found" || answer.next === "claimed")) {
+    /* Nothing was sent: the overseas member with no email (and an invite with none) gets the Cyra message and link. */
+    if (action === "request" && answer.next === "no_email") {
+      response = await page(request, site, signInModel({ step: "contact", next: key, mode, country, contact: posted.get("contact") ?? "", username_state: "no_email", error_message: answer.message }));
+    } else if (action === "request" && (answer.next === "not_found" || answer.next === "claimed")) {
       /* Nothing was sent: the message sits under the box and the typed value stays. */
-      response = await page(request, site, signInModel({ step: "contact", next: key, contact: posted.get("contact") ?? "", error_message: answer.message, field_errors: { contact: answer.message } }));
+      response = await page(request, site, signInModel({ step: "contact", next: key, mode, country, contact: posted.get("contact") ?? "", error_message: answer.message, field_errors: { contact: answer.message } }));
     } else if (action === "request" && answer.next === "username") {
       response = await page(request, site, signInModel({ step: "username", next: key, message: answer.message }));
     } else response = await page(request, site, signInModel({
-      step: "code", next: key, message: answer.message, sent_to: carried, sent_via: via, offer_email: answer.offer_email,
+      step: "code", next: key, message: answer.message, sent_to: carried, sent_via: via,
+      /* A code sent (next code_sent) with an email on file (offer_email): the email choice waits out the countdown beside "Resend by SMS". Otherwise offer_email is the old offer, shown instead of the code boxes. A resend that sends nothing new keeps what the page carried. */
+      offer_email: answer.offer_email && answer.next !== "code_sent",
+      email_after: action === "email" ? false : (answer.offer_email && answer.next === "code_sent") || (action === "resend" && emailOk),
       sms_in: 0, email_in: COUNTDOWN,
     }));
   } else if (result.state === "refused") {
-    const { model, status } = refused(result, { step, next: key, sent_to: carried, sent_via: via });
+    const { model, status } = refused(result, { step, next: key, sent_to: carried, sent_via: via, email_after: step === "code" && emailOk, ...(step === "contact" ? { mode, country, contact: posted.get("contact") ?? "" } : {}) });
     response = await page(request, site, model, status);
   } else {
-    response = await page(request, site, failedModel({ step, next: key }));
+    response = await page(request, site, failedModel({ step, next: key, email_after: step === "code" && emailOk, ...(step === "contact" ? { mode, country, contact: posted.get("contact") ?? "" } : {}) }));
   }
   setCookie(response, request, MEMBER_PRE, binding, MEMBER_PRE_MAX_AGE);
   return response;

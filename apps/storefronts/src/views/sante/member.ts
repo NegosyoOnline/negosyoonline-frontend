@@ -15,6 +15,7 @@ import { asset } from "../../lib/assets.ts";
 import { html, safe, type Markup } from "../../lib/html.ts";
 import { isAffiliate, isStoreOwner, type Member, type Site } from "../../lib/django.ts";
 import { COOKIE_SETTINGS_LABEL, COOKIE_SETTINGS_PATH, cookieSettingsItem, hasPixel } from "../../lib/meta.ts";
+import { COUNTRIES, countryOf } from "./countries.ts";
 import { formatMobile } from "./model.ts";
 import { MEMBER_BASE_CSS } from "./member-base-css.ts";
 import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
@@ -442,6 +443,12 @@ export type SignInModel = {
   /* The username step: the typed username kept after a mismatch, and "no_email" / "claimed" when Django says nothing was sent (a banner and no form). */
   username: string;
   username_state: "" | "no_email" | "claimed";
+  /* SIGNIN-MOBILE-ONLY-EMAIL-FALLBACK: the contact box is a mobile (a country picker and the number) or, for the store owner alone, "email". */
+  mode: "" | "email";
+  /* The ISO code of the picked country of the mobile box; Philippines (+63) unless the visitor picked another. */
+  country: string;
+  /* A PH code went by SMS and an email is on file: "Send to my email" sits beside "Resend by SMS" (both wait out the same countdown). Carried in a hidden field. */
+  email_after: boolean;
 };
 
 /* LEGACY-CLAIM-NO-EMAIL-CYRA (Coach Ed): an overseas legacy number with no email on file is sent to Cyra on Facebook. A plain outbound link: the page policy has no navigate-to, so it is not blocked. */
@@ -449,11 +456,11 @@ export const CYRA_FACEBOOK_URL = "https://www.facebook.com/contactcyra";
 export const CYRA_LINK_LABEL = "Message Cyra on Facebook";
 
 export function signInModel(over: Partial<SignInModel> = {}): SignInModel {
-  return { step: "contact", next: "", message: "", sent_to: "", sent_via: "", offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, contact: "", username: "", username_state: "", ...over };
+  return { step: "contact", next: "", message: "", sent_to: "", sent_via: "", offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, contact: "", username: "", username_state: "", mode: "", country: "PH", email_after: false, ...over };
 }
 
 const nextField = (next: string) => (next ? html`<input type="hidden" name="next" value="${next}">` : "");
-const sentField = (m: SignInModel) => html`${m.sent_to ? html`<input type="hidden" name="sent_to" value="${m.sent_to}">` : ""}${m.sent_via === "email" ? html`<input type="hidden" name="sent_via" value="email">` : ""}`;
+const sentField = (m: SignInModel) => html`${m.email_after ? html`<input type="hidden" name="email_ok" value="1">` : ""}${m.sent_to ? html`<input type="hidden" name="sent_to" value="${m.sent_to}">` : ""}${m.sent_via === "email" ? html`<input type="hidden" name="sent_via" value="email">` : ""}`;
 
 /* Where the code went, said outright (Coach Ed, 2026-11-12; typed-mobile wording approved 2026-11-13). A typed email gets its masked address.
    A typed mobile gets three levels, never an address: the page does not confirm a member, because the server answers alike for everyone. */
@@ -475,6 +482,7 @@ function signInBody(m: SignInModel): Markup {
   const noFieldErrors = !m.field_errors.contact && !m.field_errors.code;
   const smsPaused = m.error_code === "sms_paused" || m.error_code === "sms_unavailable";
   const expired = m.error_code === "code_expired" || m.error_code === "code_burned";
+  const smsCode = !m.sent_to && !m.sent_via; // a typed mobile whose code went by text
   const orders = m.next === "orders"; // the closed-store portal's sign-in (src/views/sante/portal.ts) alone sets it
   const icon = html`<div class="sc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg></div>`;
   if (m.step === "code") {
@@ -510,8 +518,13 @@ ${!m.offer_email && !expired ? html`
 <form method="post">
 ${nextField(m.next)}
 ${sentField(m)}
-<button class="btn ghost sc-alt" type="submit" name="action" value="resend"${m.email_in ? html` disabled data-pp-count="${m.email_in}"` : ""}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Send a new code<b data-pp-count-label>${m.email_in ? ` (${m.email_in}s)` : ""}</b></span></button>
+<button class="btn ghost sc-alt" type="submit" name="action" value="resend"${m.email_in ? html` disabled data-pp-count="${m.email_in}"` : ""}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>${smsCode ? "Resend by SMS" : "Send a new code"}<b data-pp-count-label>${m.email_in ? ` (${m.email_in}s)` : ""}</b></span></button>
 </form>
+${m.email_after && !m.sent_via ? html`<form method="post">
+${nextField(m.next)}
+${sentField(m)}
+<button class="btn ghost sc-alt" type="submit" name="action" value="email"${m.email_in ? html` disabled data-pp-count="${m.email_in}"` : ""}><span>Send to my email<b data-pp-count-label>${m.email_in ? ` (${m.email_in}s)` : ""}</b></span></button>
+</form>` : ""}
 </div></div>` : ""}
 ${!expired ? sentFoot(m) : ""}
 <form method="post" class="sc-center sc-back">
@@ -544,34 +557,50 @@ ${nextField(m.next)}
 </form>
 </div>`;
   }
+  const mode = m.mode;
+  const cc = countryOf(m.country);
+  const fe = m.field_errors.contact;
+  const attrs = fe ? safe(' autofocus aria-invalid="true" aria-describedby="contact-msg"') : "";
+  const q = (v: string) => `${SIGN_IN_PATH}?${new URLSearchParams({ ...(m.next ? { next: m.next } : {}), ...(v ? { mode: v } : {}) }).toString()}`.replace(/\?$/, "");
+  const input = mode === "email"
+    ? html`<label for="contact">Email</label>
+<div class="sc-phone${fe ? " bad" : ""}"><input id="contact" class="sc-phone-input" type="text" name="contact" value="${m.contact}" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${attrs}></div>`
+    : html`<label for="contact">Mobile number</label>
+<div class="sc-cc"><select name="country" data-pk-select aria-label="Country">${COUNTRIES.map((c) => html`<option value="${c.iso}" data-dial="${c.dial}" data-min="${String(c.min)}" data-max="${String(c.max)}" data-ph="${c.iso === "PH" ? "9XX XXX XXXX" : "X".repeat(c.max)}"${c.iso === cc.iso ? html` selected` : ""}>${c.name} (+${c.dial})</option>`)}</select></div>
+<div class="sc-phone${fe ? " bad" : ""}"><span class="sc-phone-prefix" data-cc-prefix>+${cc.dial}</span><input id="contact" class="sc-phone-input" type="tel" name="contact" value="${m.contact}" inputmode="tel" autocomplete="tel-national" placeholder="${cc.iso === "PH" ? "9XX XXX XXXX" : "X".repeat(cc.max)}" maxlength="${String(cc.max + 2)}" required${attrs}></div>`;
+  const noEmail = m.username_state === "no_email";
   return html`<div class="sc-card">
 ${icon}
 <h1>${orders ? "Track Your Orders" : "Member Login"}</h1>
 ${smsPaused ? html`<div class="note warn" role="alert"><b>${m.error_message}</b>${m.hint ? html`<br>${m.hint}` : ""}</div>`
+  : noEmail ? html`<div class="note bad" role="alert">${m.error_message}</div><p class="sc-center"><a class="btn ghost" href="${CYRA_FACEBOOK_URL}" target="_blank" rel="noopener noreferrer">${CYRA_LINK_LABEL}</a></p>`
   : m.error_message && noFieldErrors ? html`<div class="note bad" role="alert">${m.error_message}</div>`
-  : html`<p class="sc-lead">${orders ? html`Enter your email or mobile number. You&rsquo;ll confirm it with one quick code sent to it &mdash; no password, no account to create.` : html`<strong>For Sant&eacute; members only.</strong> Enter the email or mobile number you registered with to log in to your member dashboard. We&rsquo;ll send a one-time code to it &mdash; no password needed.`}</p>`}
+  : html`<p class="sc-lead">${mode === "email" ? html`<strong>Store owners only.</strong> Enter the email of your store owner account. We&rsquo;ll send a one-time code to it.` : html`<strong>For Sant&eacute; members only.</strong> Enter the mobile number you registered with to log in to your member dashboard. We&rsquo;ll send a one-time code to it &mdash; no password needed.`}</p>`}
 <form method="post" data-pp-busy-msg="Sending your code&hellip;">
 <input type="hidden" name="action" value="request">
+${mode ? html`<input type="hidden" name="mode" value="${mode}">` : ""}
 ${nextField(m.next)}
 <div class="fld">
-<label for="contact">Email or mobile number</label>
-<div class="sc-phone${m.field_errors.contact ? " bad" : ""}"><input id="contact" class="sc-phone-input" type="text" name="contact" value="${m.contact}" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${m.field_errors.contact ? safe(' autofocus aria-invalid="true" aria-describedby="contact-msg"') : ""}></div>
-${m.field_errors.contact ? html`<p class="err" id="contact-msg" role="alert">${m.field_errors.contact}</p>` : ""}
+${input}
+${fe ? html`<p class="err" id="contact-msg" role="alert">${fe}</p>` : ""}
 </div>
 <button class="btn" type="submit" data-pp-busy-label="Sending OTP&hellip;">Send Verification Code</button>
 </form>
+<p class="sc-center sc-claim">${mode ? html`<a class="link-btn" href="${q("")}">&larr; Use a mobile number</a>` : orders ? "" : html`<a class="link-btn" href="${q("email")}">Store owner? Sign in with email</a>`}</p>
 </div>`;
 }
 
 export const SIGN_IN_SCRIPTS = ["js/pack-otp.js", "js/pack-busy.js", "js/pack-code-timer.js"];
 
 export function signInDocument(v: Chrome, m: SignInModel): Markup {
+  const picker = m.step === "contact" && !m.mode;
   return memberDocument(v, {
     title: m.next === "orders" ? "Track Your Orders" : "Member Login",
     member: null,
     current: "",
     content: signInBody(m),
-    scripts: SIGN_IN_SCRIPTS,
+    scripts: picker ? [...SIGN_IN_SCRIPTS, "js/phone-box.js", "js/pack-select.js", "js/signin-country.js"] : SIGN_IN_SCRIPTS, // the country picker (the house dropdown) and the mobile box
+    ...(picker ? { styles: ["css/pack-select.css", "css/signin-country.css"] } : {}),
   });
 }
 

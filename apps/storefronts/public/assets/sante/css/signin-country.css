@@ -1,0 +1,5 @@
+/* The sign-in country picker (SIGNIN-COUNTRY-DROPDOWN): the house dropdown (pack-select.css) set to the sign-in card's colours, full width above the number box. */
+.sc-cc { --pk-tint: #E2E2E2; --pk-content-blue: #007A3D; --pk-ice: #F2F8EF; --pk-charcoal: #1F2933; --pk-muted: #757575; margin: 0 0 10px; }
+.sc-cc .pk-select-box { min-height: 54px; padding-top: 0; padding-bottom: 0; border-width: 2px; border-radius: 10px; }
+.sc-cc .pk-select-input { font-size: 17px; width: 100%; }
+@media (max-width: 400px) { .sc-phone-prefix { padding: 0 12px; font-size: 16px; } }

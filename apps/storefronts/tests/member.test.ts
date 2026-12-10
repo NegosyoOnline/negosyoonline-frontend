@@ -459,7 +459,7 @@ test("the shell links the TWCinc stylesheets and scripts by their approved files
 test("the sign-in page keeps TWCinc's wording and its hooks", () => {
   const v = chrome(SITE);
   const code = signInDocument(v, signInModel({ step: "code", message: "If this matches a member of this store, we sent a code." })).value;
-  for (const text of ["Didn&rsquo;t receive the OTP?", "Send a new code", "&larr; Use a different email or number", "Log in to My Account",
+  for (const text of ["Didn&rsquo;t receive the OTP?", "Resend by SMS", "&larr; Use a different email or number", "Log in to My Account",
     'data-pp-otp', 'autocomplete="one-time-code"', 'aria-label="Digit 6 of 6"']) assert.ok(code.includes(text), text);
   assert.doesNotMatch(code, /Text me the code/);
   const offer = signInDocument(v, signInModel({ step: "code", offer_email: true })).value;
@@ -469,9 +469,9 @@ test("the sign-in page keeps TWCinc's wording and its hooks", () => {
   const paused = signInDocument(v, signInModel({ error_code: "sms_paused", error_message: "Please try again shortly.", hint: "If you have verified your email, you can sign in with it instead." })).value;
   assert.match(paused, /<b>Please try again shortly\.<\/b><br>If you have verified your email/);
   const contact = signInDocument(v, signInModel()).value;
-  for (const text of ["Email or mobile number", "you@example.com", "Send Verification Code", "We&rsquo;ll send a one-time code to it"]) assert.ok(contact.includes(text), text);
-  assert.ok(contact.indexOf("Email or mobile number") > 0 && !/Mobile Number<|\+63|9XX XXX XXXX|data-pp-phone|text you|We&rsquo;ll text/.test(contact), "email first; no SMS wording");
-  assert.match(contact, /<input id="contact"[^>]*type="text"[^>]*name="contact"/);
+  for (const text of ["Mobile number", "9XX XXX XXXX", "Send Verification Code", "We&rsquo;ll send a one-time code to it"]) assert.ok(contact.includes(text), text);
+  assert.ok(!/you@example\.com|Email or mobile number/.test(contact), "mobile only: no email wording");
+  assert.match(contact, /<input id="contact"[^>]*type="tel"[^>]*name="contact"/);
 });
 
 test("the menu shows only the built sections, and the footer follows TWCinc's pack footer", () => {
@@ -684,5 +684,112 @@ test("claim verify with email_verified skips the email proof; the old claim requ
     const r = await claimPost(post("/dashboard/claim/", { action: "request", username: "a", mobile: "b" }));
     assert.equal(r.status, 303);
     assert.equal(r.headers.get("location"), "/dashboard/sign-in/");
+  });
+});
+
+/* --- SIGNIN-MOBILE-ONLY-EMAIL-FALLBACK and SIGNIN-COUNTRY-DROPDOWN (z8uq9mrr6p) ------------- */
+
+const sentSms = { step: "code", message: "If this matches a member of this store, we sent a code.", offer_email: false, next: "code_sent" };
+const contactOfCall = (seen: { url: string; init: RequestInit }[], route = "signin/request") => bodyOf(seen, route).contact;
+
+test("the country picker: Philippines +63 is the default, the house dropdown and its two assets load, the box is bounded", async () => {
+  await withDjango({ me: unauth }, async () => {
+    const page = await (await signInGet(get("/dashboard/sign-in/"))).text();
+    assert.match(page, /<select name="country" data-pk-select aria-label="Country">/);
+    assert.match(page, /<option value="PH" data-dial="63"[^>]*selected>Philippines \(\+63\)<\/option>/);
+    assert.equal((page.match(/ selected>/g) ?? []).length, 1);
+    assert.match(page, /<span class="sc-phone-prefix" data-cc-prefix>\+63<\/span>/);
+    assert.match(page, /placeholder="9XX XXX XXXX" maxlength="12"/);
+    assert.doesNotMatch(page, /you@example\.com/);
+    for (const f of ["js/phone-box.js", "js/pack-select.js", "js/signin-country.js", "css/pack-select.css", "css/signin-country.css"]) assert.ok(page.includes(f.split("/")[1].replace(/\.(js|css)$/, "")), f);
+    assert.match(page, /signin-country\.js/);
+  });
+});
+
+test("switching the country changes the posted E.164 value, and back to Philippines restores +63", async () => {
+  await withDjango({ "signin/request": json(200, sentSms) }, async (seen) => {
+    await signInPost(post("/dashboard/sign-in/", { action: "request", country: "PH", contact: "917 123 4567" }));
+    await signInPost(post("/dashboard/sign-in/", { action: "request", country: "AE", contact: "50 123 4567" }));
+    await signInPost(post("/dashboard/sign-in/", { action: "request", country: "US", contact: "(415) 555-0100" }));
+    await signInPost(post("/dashboard/sign-in/", { action: "request", country: "PH", contact: "0917 123 4567" }));
+    await signInPost(post("/dashboard/sign-in/", { action: "request", country: "XX", contact: "917 123 4567" })); // an unknown country is the default
+    const sent = seen.filter((s) => s.url.endsWith("signin/request/")).map((s) => JSON.parse(s.init.body as string).contact);
+    assert.deepEqual(sent, ["+639171234567", "+971501234567", "+14155550100", "+639171234567", "+639171234567"]);
+  });
+});
+
+test("an email typed in the mobile box is refused by Django and the message shows under the box, with the picked country kept", async () => {
+  await withDjango({ "signin/request": json(400, { error: { code: "invalid_request", message: "Some values are missing or invalid.", fields: { contact: ["Enter your mobile number."] } } }) }, async (seen) => {
+    const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", country: "AE", contact: "ben@example.test" }))).text();
+    assert.equal(contactOfCall(seen), "ben@example.test"); // an address goes as typed so Django refuses it
+    assert.match(page, /id="contact-msg" role="alert">Enter your mobile number\./);
+    assert.match(page, /<option value="AE"[^>]*selected>/);
+    assert.match(page, /value="ben@example\.test"/);
+  });
+});
+
+test("an unregistered mobile: Django's message under the box, the typed number kept, no code step", async () => {
+  await withDjango({ "signin/request": reqAnswer("not_found", "This mobile number is not registered in our system.") }, async () => {
+    const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", country: "PH", contact: "917 123 4567" }))).text();
+    assert.match(page, /id="contact-msg" role="alert">This mobile number is not registered in our system\./);
+    assert.match(page, /value="917 123 4567"/);
+    assert.doesNotMatch(page, /otp-box/);
+  });
+});
+
+test("PH member with an email on file: SMS first, then after the countdown Resend by SMS and Send to my email; the email choice is one code at a time and then shows the email wording", async () => {
+  await withDjango({ "signin/request": json(200, { ...sentSms, offer_email: true }), "signin/accept-email": json(200, sentSms), "signin/resend": json(200, sentSms) }, async (seen) => {
+    const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", country: "PH", contact: "917 123 4567" }))).text();
+    assert.equal((page.match(/class="otp-box[ "]/g) ?? []).length, 6); // the code boxes, not the old email-only offer
+    assert.match(page, /name="action" value="resend" disabled data-pp-count="60"><[^]*?Resend by SMS/);
+    assert.match(page, /name="action" value="email" disabled data-pp-count="60"><span>Send to my email/);
+    assert.match(page, /name="email_ok" value="1"/);
+    const emailed = await (await signInPost(post("/dashboard/sign-in/", { action: "email", email_ok: "1" }, {}, `no_member_pre=${BINDING}`))).text();
+    assert.ok(seen.some((s) => s.url.endsWith("signin/accept-email/")));
+    assert.match(emailed, /Check your email/);
+    assert.doesNotMatch(emailed, /Send to my email/); // one code at a time: the email code is not offered a second email
+    const again = await (await signInPost(post("/dashboard/sign-in/", { action: "resend", email_ok: "1" }, {}, `no_member_pre=${BINDING}`))).text();
+    assert.match(again, /Resend by SMS/);
+    assert.match(again, /Send to my email/); // a resend by SMS keeps the choice
+  });
+});
+
+test("PH member with no email on file: Resend by SMS only", async () => {
+  await withDjango({ "signin/request": json(200, sentSms) }, async () => {
+    const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", country: "PH", contact: "917 123 4567" }))).text();
+    assert.match(page, /Resend by SMS/);
+    assert.doesNotMatch(page, /Send to my email/);
+  });
+});
+
+test("an overseas member with an email gets the email code (masked address); the typed number goes as E.164", async () => {
+  await withDjango({ "signin/request": json(200, { step: "code", message: "We emailed a code.", offer_email: false, next: "code_sent" }) }, async (seen) => {
+    const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", country: "AE", contact: "50 123 4567" }))).text();
+    assert.equal(contactOfCall(seen), "+971501234567");
+    assert.equal((page.match(/class="otp-box[ "]/g) ?? []).length, 6);
+  });
+});
+
+test("an overseas member with no email: the Cyra message and link, no code step, the country kept", async () => {
+  await withDjango({ "signin/request": reqAnswer("no_email", NO_EMAIL) }, async () => {
+    const page = await (await signInPost(post("/dashboard/sign-in/", { action: "request", country: "AE", contact: "50 123 4567" }))).text();
+    assert.match(page, /Please message our page Cyra with your email address so we can add it\./);
+    assert.doesNotMatch(page, /invitation/);
+    assert.match(page, /<a class="btn ghost" href="https:\/\/www\.facebook\.com\/contactcyra" target="_blank" rel="noopener noreferrer">Message Cyra on Facebook<\/a>/);
+    assert.doesNotMatch(page, /otp-box/);
+    assert.match(page, /<option value="AE"[^>]*selected>/);
+  });
+});
+
+test("the store owner signs in through the same form: a small link swaps in the email box, which posts the address as typed, with no country picker", async () => {
+  await withDjango({ me: unauth, "signin/request": json(200, sentSms) }, async (seen) => {
+    const phone = await (await signInGet(get("/dashboard/sign-in/"))).text();
+    assert.match(phone, /<a class="link-btn" href="\/dashboard\/sign-in\/\?mode=email">Store owner\? Sign in with email<\/a>/);
+    const page = await (await signInGet(get("/dashboard/sign-in/?mode=email"))).text();
+    assert.match(page, /<label for="contact">Email<\/label>/);
+    assert.match(page, /name="mode" value="email"/);
+    assert.doesNotMatch(page, /name="country"|signin-country/);
+    await signInPost(post("/dashboard/sign-in/", { action: "request", mode: "email", contact: " owner@store.test " }));
+    assert.equal(contactOfCall(seen), "owner@store.test");
   });
 });

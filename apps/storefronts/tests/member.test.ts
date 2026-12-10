@@ -853,6 +853,7 @@ test("every email path shows the masked address Django answered; an SMS send sho
     assert.match(emailed, LMASK);
     assert.match(emailed, EMAIL_FOOT);
     assert.match(emailed, /name="sent_to" value="l\*\*\*@example\.test"/);
+    assert.doesNotMatch(emailed, /Enter your OTP/);
     // a wrong or expired code keeps it
     const wrong = json(400, { error: { code: "wrong_code", message: "That code did not work. Please try again.", fields: { code: ["That code did not work. Please try again."] } } });
     await withDjango({ "signin/verify": wrong }, async () => {
@@ -879,6 +880,7 @@ test("every email path shows the masked address Django answered; an SMS send sho
     assert.match(page, LMASK);
     assert.match(page, EMAIL_FOOT);
     assert.doesNotMatch(page, /Check your phone|sent by text/);
+    assert.doesNotMatch(page, /<h1>Enter your OTP<\/h1>/);
   });
   // an unmasked or full address, or markup, is never rendered
   for (const bad of ["lee@example.test", "<script>x</script>", "***@example.test"]) {

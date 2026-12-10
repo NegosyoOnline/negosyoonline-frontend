@@ -69,7 +69,8 @@ test("unmatched orders are listed in a notice above the buttons, and the file st
     { order_number: "SO0012", province: "Rizal", city: "Atlantis", barangay: "Z", reason: "city_not_found" },
     { order_number: "SMP0009", province: "Rizal", city: "Antipolo City", barangay: "Nowhere", reason: "barangay_not_found" },
   ] } });
-  assert.equal(t.notice(), undefined, "no notice before the owner asks for the file");
+  assert.ok(t.notice(), "the notice is already there when the page opens, before any download");
+  assert.deepEqual(t.calls.filter((c) => c.includes("jnt-")), ["POST /dashboard/store/api/jnt-export-check/"], "checked on open, nothing downloaded yet");
   await t.download();
   const note = t.notice();
   assert.ok(note, "the notice");
@@ -78,12 +79,13 @@ test("unmatched orders are listed in a notice above the buttons, and the file st
   assert.match(note.textContent, /SMP0007 · province: Narnia/);
   assert.match(note.textContent, /SO0012 · city: Atlantis/);
   assert.match(note.textContent, /SMP0009 · barangay: Nowhere/);
-  assert.deepEqual(t.calls.filter((c) => c.includes("jnt-")), ["POST /dashboard/store/api/jnt-export-check/", "POST /dashboard/store/api/jnt-export/"]);
+  assert.deepEqual(t.calls.filter((c) => c.includes("jnt-")), ["POST /dashboard/store/api/jnt-export-check/", "POST /dashboard/store/api/jnt-export-check/", "POST /dashboard/store/api/jnt-export/"], "re-checked on click, then the file");
   assert.ok(t.toasts.some((x) => x[0] === "J&T file downloaded"), "the download was not blocked");
 });
 
 test("nothing unmatched: no notice, and the page is as before", async () => {
   const t = await openPage({ status: 200, body: { count: 2, unmatched: [] } });
+  assert.equal(t.notice(), undefined, "nothing on first render");
   await t.download();
   assert.equal(t.notice(), undefined);
   assert.ok(t.toasts.some((x) => x[0] === "J&T file downloaded"));
@@ -91,6 +93,7 @@ test("nothing unmatched: no notice, and the page is as before", async () => {
 
 test("a failed check never blocks the download and shows no notice", async () => {
   const t = await openPage({ status: 500, body: {} });
+  assert.equal(t.notice(), undefined);
   await t.download();
   assert.equal(t.notice(), undefined);
   assert.ok(t.toasts.some((x) => x[0] === "J&T file downloaded"));

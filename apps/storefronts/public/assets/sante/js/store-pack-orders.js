@@ -114,7 +114,7 @@
     return window.NOPaymentProblems ? window.NOPaymentProblems.create({ D: D, shell: shell, site: function () { return S.site; }, redraw: function () { render(); }, isOpen: function (c) { return closeDlg === c; },
       changed: function () { return reloadList(token, true); } }) : null;
   }
-  function show() { token++; S = fresh(); wanted = null; PP = problems(); revokeAll(); if (SH()) SH().reset(function () { render(); }, function () { return reloadList(token, true); }); load(); }
+  function show() { token++; S = fresh(); jntBad = []; wanted = null; PP = problems(); revokeAll(); if (SH()) SH().reset(function () { render(); }, function () { return reloadList(token, true); }); load(); }
   function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); if (SH()) SH().hide(); if (REG()) REG().reset(); }
   function revokeAll() { Object.keys(urls).forEach(function (k) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* ignore */ } }); urls = {}; }
   function load() {
@@ -139,6 +139,7 @@
       else S.rows = Array.isArray(r.data.orders) ? r.data.orders : [];
       if (shop && !shop.ok && !quiet) D.toast("Product orders did not load", shop.message || "Reload the page to try again.", "error");
       S.listState = all().length ? "ok" : "empty"; render();
+      checkJnt(); /* J&T area check (z8uq9mrxxn): flag unrecognised addresses as the page opens and after every reload (status change, upload, address fix), not only on download */
       deepLink();
     });
   }

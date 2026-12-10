@@ -58,6 +58,7 @@ test("every route the ported Inbox scripts call is on the allow-list, and goes t
     ["GET", `inquiries/conversations/${WC}`, `inquiries/conversations/${WC}`],
     ["POST", `inquiries/conversations/${WC}/reply`, `inquiries/conversations/${WC}/reply`],
     ["POST", `inquiries/conversations/${FM}/close`, `inquiries/conversations/${FM}/close`],
+    ["POST", "inquiries/bulk-close", "inquiries/bulk-close"],
     ["POST", `inquiries/conversations/${FM}/reopen`, `inquiries/conversations/${FM}/reopen`],
     ["POST", `inquiries/conversations/${WC}/read`, `inquiries/conversations/${WC}/read`],
     ["GET", "inquiries/comments", "inquiries/comments"],
@@ -70,6 +71,16 @@ test("every route the ported Inbox scripts call is on the allow-list, and goes t
   for (const [m, p, want] of cases) assert.equal(plan(m, p)?.path, want, `${m} ${p}`);
   assert.deepEqual(plan("POST", `inquiries/conversations/${WC}/reply`, {}, { text: "Hello", idempotency_key: "k1k1k1k1k1" })?.payload, { text: "Hello", idempotency_key: "k1k1k1k1k1" });
   assert.deepEqual(plan("POST", `inquiries/comments/${CM}/hide`)?.payload, {});
+});
+
+test("SMS-BULK-CLOSE (z8uq9mrkhp): bulk-close is a POST with the body passed on; a GET, a PATCH or a sub-path is not mapped", () => {
+  const refs = [WC, FM];
+  assert.deepEqual(plan("POST", "inquiries/bulk-close", {}, { refs })?.payload, { refs });
+  assert.equal(plan("POST", "inquiries/bulk-close")?.path, "inquiries/bulk-close");
+  assert.equal(plan("GET", "inquiries/bulk-close"), null);
+  assert.equal(plan("PATCH", "inquiries/bulk-close"), null);
+  assert.equal(plan("POST", "inquiries/bulk-close/extra"), null);
+  assert.equal(plan("POST", "inquiries/bulk-reopen"), null);
 });
 
 test("the list calls carry the dash's query as body fields, the known keys only", () => {
@@ -126,6 +137,19 @@ test("a reply: the text and key go on, and the site and token cannot be set from
   assert.equal(f.calls[0].body.text, "Hello");
   assert.equal((await api(`inquiries/conversations/${WC}/reply`, { method: "POST", body: send })(f)).status, 409);
   assert.equal((await api(`inquiries/conversations/${WC}/reply`, { method: "POST", body: send })(f)).status, 422);
+});
+
+test("SMS-BULK-CLOSE: the refs go to member/owner/inquiries/bulk-close with the host and token from the session, never the browser; Django's answer and 422 reach the script", async () => {
+  const f = fake({ "member/owner/inquiries/bulk-close": [{ status: 200, body: { closed: 2, skipped: 1 } }, { status: 422, body: { error: { code: "invalid", message: "m" } } }] });
+  const send = JSON.stringify({ refs: [WC, FM], host: "evil.test", token: "x" });
+  const ok = await api("inquiries/bulk-close", { method: "POST", body: send })(f);
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { closed: 2, skipped: 1 });
+  assert.equal(f.calls[0].body.host, "demo.negosyotest.com");
+  assert.equal(f.calls[0].body.token, TOKEN);
+  assert.deepEqual(f.calls[0].body.refs, [WC, FM]);
+  assert.equal((await api("inquiries/bulk-close", { method: "POST", body: JSON.stringify({ refs: [] }) })(f)).status, 422);
+  assert.equal(f.calls.length, 2);
 });
 
 test("the non-owner answer is the one neutral 404; a call off the list never reaches Django; signed out is a 401; Django down is a 503", async () => {

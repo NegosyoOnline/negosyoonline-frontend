@@ -74,3 +74,19 @@
 .sms-app .ss-error[hidden] { display: none; }
 .sms-app .ss-dialog .ss-list li { margin-bottom: 6px; overflow-wrap: anywhere; }
 .sms-app .ss-radio { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; min-height: 36px; } .sms-app .ss-radio input { width: 20px; height: 20px; accent-color: var(--link); } .sms-app .ss-radios { margin: 0 0 12px; }
+/* Select and close many (ClickUp z8uq9mrkhp, SMS-BULK-CLOSE): the owner's SMS Marketing > Inbox only. The sixth square button needs a little more room in the filter row. Tokens only; focus is the house outline. */
+.sms-app #view-inbox .ib-frow.ib-has-select { max-width: 360px; }
+.sms-app #view-inbox .ib-pickall { display: flex; flex: none; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--card-line); font-size: 14px; font-weight: 500; color: var(--text-2); cursor: pointer; }
+.sms-app #view-inbox .ib-pickbox { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--link); cursor: pointer; }
+.sms-app #view-inbox .ib-pickbox:disabled { cursor: not-allowed; opacity: .45; }
+.sms-app #view-inbox .ib-pickbox:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
+.sms-app #view-inbox .ib-pickitem { align-items: center; }
+.sms-app #view-inbox .ib-pickitem.is-picked { background: color-mix(in srgb, var(--link) 12%, transparent); }
+.sms-app #view-inbox .ib-pickitem.is-nopick { cursor: not-allowed; opacity: .6; }
+.sms-app #view-inbox .ib-pickitem.is-nopick:hover { background: transparent; }
+.sms-app #view-inbox .ib-pickbar { position: sticky; bottom: 0; z-index: 2; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 10px; box-sizing: border-box; padding: 10px 14px; border-top: 1px solid var(--card-line); background: var(--card); }
+.sms-app #view-inbox .ib-pickn { font-size: 14px; font-weight: 600; color: var(--text); margin-right: auto; }
+.sms-app #view-inbox .ib-picknote { flex: 1 1 100%; order: 3; font-size: 13px; color: var(--meta); }
+.sms-app #view-inbox .ib-picknote[hidden] { display: none; }
+.sms-app #view-inbox .ib-pickbar .no-btn { min-height: 44px; }
+.sms-app #view-inbox .ib-pickbar .no-btn:disabled { opacity: .5; cursor: not-allowed; }

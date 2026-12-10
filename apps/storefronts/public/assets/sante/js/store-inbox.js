@@ -59,6 +59,7 @@
     lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
     unlock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.7-1.4",
     folder: "M3 6h6l2 2h10v11H3z",
+    select: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 12l3 3 5-6",
     users: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14a6.5 6.5 0 0 1 3 6"
   };
   function btn(label, kind, fn, iconPath) {
@@ -575,7 +576,7 @@
 
   function fresh() {
     return { site: null, state: "loading", fail: null, items: [], filter: "all", stNext: null, chat: null,
-      closing: false, sel: null, selName: "", thread: null, tstate: "", tfail: null, drafts: {}, notice: null, key: null, sending: false,
+      closing: false, pick: null, sel: null, selName: "", thread: null, tstate: "", tfail: null, drafts: {}, notice: null, key: null, sending: false,
       mode: MODE, tab: "", setOn: "", bulkTab: null, schedTab: null, q: "", qText: "", qTimer: null, status: "open", unread: "", answered: "", pool: [], cmNext: null, more: { conv: false, cm: false }, ex: { conv: false, cm: false } };
   }
   function reveal(on) {
@@ -981,7 +982,7 @@
     var ul = body.querySelector ? body.querySelector(".ib-list") : null;
     if (ul && keep.top) ul.scrollTop = keep.top;
     var target = null;
-    if (keep.ref) { var rows = body.querySelectorAll ? body.querySelectorAll("button") : []; for (var i = 0; i < rows.length; i++) { if (rows[i].getAttribute("data-ref") === keep.ref) target = rows[i]; } }
+    if (keep.ref) { var rows = body.querySelectorAll ? body.querySelectorAll("button, input") : []; for (var i = 0; i < rows.length; i++) { if (rows[i].getAttribute("data-ref") === keep.ref) target = rows[i]; } }
     else if (keep.more) target = body.querySelector(".ib-more");
     if (target && target.focus) { try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); } }
   }
@@ -1054,6 +1055,7 @@
   function refreshAll(b) {
     busy(b, true);
     var st = S;
+    st.pick = null; /* SMS-BULK-CLOSE (ClickUp z8uq9mrkhp): Refresh leaves select mode */
     if (st.qTimer !== null) { clearTimeout(st.qTimer); st.qTimer = null; }
     closeCompose();
     if (st.sel || st.thread) { st.sel = null; st.selName = ""; st.thread = null; st.tstate = ""; tload++; if (window.NOInboxComments) window.NOInboxComments.deselect(); }
@@ -1232,18 +1234,24 @@
     var banners = bannerBox(); if (banners) body.appendChild(banners);
     var shown = filterItems(S.items, S.filter), canMore = !!nextSource(S.pool, S.more);
     if (!shown.length) {
+      if (S.pick) { S.pick = null; pickPaint(); } /* nothing left to select */
       var none = h("p", "ib-empty-filter", S.q ? "No conversations match \u201C" + S.q + "\u201D." : S.status === "closed" || S.unread || S.answered ? "No conversations match." : S.filter === "fbcomment" ? "No comments yet." : "No conversations in this channel yet."); none.setAttribute("role", "status");
       body.appendChild(none);
       if (canMore) { var moreEmpty = btn("Show more conversations", "ghost", loadMore); moreEmpty.classList.add("ib-more"); body.appendChild(moreEmpty); }
       return;
     }
+    var picking = !!S.pick && pickAllowed();
+    if (picking) { pickPrune(); body.appendChild(pickHead()); }
     var ul = h("ul", "ib-list"); ul.setAttribute("id", "ib-list");
     /* The list's scroll is remembered as it moves (a hidden phone list reads 0, so it is not trusted then); drawList() gives it back. */
     ul.addEventListener("scroll", function () { if (ul.clientHeight === 0) return; if (S) S.listTop = ul.scrollTop || 0; });
     var now = new Date();
     shown.forEach(function (it) {
-      var li = h("li", ""), sel = S.sel === it.ref, unread = it.unread === true;
-      var b = h("button", "ib-item" + (sel ? " is-sel" : "") + (unread ? " ib-unread" : "")); b.setAttribute("type", "button");
+      var li = h("li", ""), sel = !picking && S.sel === it.ref, unread = it.unread === true;
+      var can = picking && pickable(it), on = can && !!S.pick.refs[it.ref];
+      /* select mode (SMS-BULK-CLOSE): the row is a label around a real checkbox, so a click anywhere on it toggles it and nothing opens the thread */
+      var b = h(picking ? "label" : "button", "ib-item" + (sel ? " is-sel" : "") + (unread ? " ib-unread" : "") + (picking ? " ib-pickitem" + (on ? " is-picked" : "") + (can ? "" : " is-nopick") : ""));
+      if (!picking) b.setAttribute("type", "button");
       if (sel) b.setAttribute("aria-current", "true");
       /* a Facebook comment is one row like the others; its post line and chips come from inbox-comments.js */
       var cmRow = isComment(it) && window.NOInboxComments ? window.NOInboxComments.row(it) : null;
@@ -1265,13 +1273,21 @@
       if (cmRow) cmRow.chips.forEach(function (c) { badges.appendChild(c); extra = true; });
       if (it.status === "closed") { badges.appendChild(h("span", "chip chip-neutral ib-mini", "Closed")); extra = true; }
       add(text, top, h("span", "ib-snip", cmRow ? it.text || "" : it.snippet || ""), cmRow ? cmRow.line : null, extra ? badges : null);
-      add(b, avw, text, side);
-      b.setAttribute("data-ref", it.ref);
-      b.addEventListener("click", function () { openThread(it.ref, rowName); });
+      if (picking) {
+        var cb = document.createElement("input"); cb.type = "checkbox"; cb.className = "ib-pickbox"; cb.checked = on; cb.disabled = !can;
+        cb.setAttribute("data-ref", it.ref); cb.setAttribute("aria-label", can ? "Select " + rowName : rowName + " is closed and cannot be selected");
+        cb.addEventListener("change", function () { pickToggle(it.ref, cb); });
+        add(b, cb, avw, text, side);
+      } else {
+        add(b, avw, text, side);
+        b.setAttribute("data-ref", it.ref);
+        b.addEventListener("click", function () { openThread(it.ref, rowName); });
+      }
       li.appendChild(b); ul.appendChild(li);
     });
     body.appendChild(ul);
     if (canMore) { var more = btn("Show more conversations", "ghost", loadMore); more.classList.add("ib-more"); body.appendChild(more); }
+    if (picking) { body.appendChild(pickBar()); pickSync(); }
   }
   /* A neutral outlined pill with an icon and words, so the channel never depends on colour (P2). */
   function channelBadge(channel) {
@@ -1527,6 +1543,7 @@
     var sb = h("button", "ib-fbtn"); sb.setAttribute("type", "button"); sb.setAttribute("id", "ib-b-search"); sb.setAttribute("aria-expanded", "false"); sb.appendChild(icon(ICON.search));
     paintSearchBtn(sb); row.appendChild(sb); attachTip(sb, row);
     CYCLES.forEach(function (c) { var b = cycleButton(c); row.appendChild(b); attachTip(b, row); });
+    if (pickAllowed()) { row.classList.add("ib-has-select"); var kb = selectButton(); row.appendChild(kb); attachTip(kb, row); } /* SMS-BULK-CLOSE */
     var rb = refreshButton(); row.appendChild(rb); attachTip(rb, row);
     var field = h("div", "ib-search"), lab = h("label", "pm-label sr-only", "Search"); lab.setAttribute("for", "ib-q");
     var box = h("div", "ib-sbox ib-qs"), mag = icon(ICON.search, "ib-si"); /* the Products search box: the magnifier inside */
@@ -1584,6 +1601,7 @@
         syncFilters(); syncTabs();
         return;
       }
+      S.pick = null; /* SMS-BULK-CLOSE: a new filter or search leaves select mode */
       S.listTop = 0; S.q = next.q; S.status = next.status; S.unread = next.unread; S.answered = next.answered || ""; S.filter = next.filter;
       ingest(r, false); S.lsig = sigNow();
       S.state = stateFor(S.items); S.fail = null;
@@ -1753,6 +1771,115 @@
     b.addEventListener("click", function () { setStatus(b, closed ? "open" : "closed"); });
     return b;
   }
+
+  /* ---------- select and close many (ClickUp z8uq9mrkhp, SMS-BULK-CLOSE) ----------
+     Only on the owner's SMS Marketing > Inbox tab (this file is the owner's; the distributor's sms-inbox.js has none of it). A square Select button in the list head turns the
+     rows into checkboxes; a bar at the bottom of the list reads "N selected", Close, Cancel. Close sends the chosen refs (at most 100) to POST .../inquiries/bulk-close/ {refs}
+     -> {closed, skipped}. Closed conversations cannot be chosen. No bulk reopen and no delete. Refresh, a new filter or search, Cancel and Esc all leave select mode. */
+  var PICK_MAX = 100;
+  function pickAllowed() { return !!S && S.mode === "sms" && S.tab === "" && !!SMS; }
+  function pickable(it) { return !!it && channelOf(it) === "sms" && !isComment(it) && it.status !== "closed"; }
+  function pickShown() { return filterItems(S.items, S.filter).filter(pickable); }
+  function pickRefs() { return S && S.pick ? Object.keys(S.pick.refs) : []; }
+  /* a background read may have closed or removed what was chosen */
+  function pickPrune() { var ok = {}; pickShown().forEach(function (i) { ok[i.ref] = true; }); Object.keys(S.pick.refs).forEach(function (r) { if (!ok[r]) delete S.pick.refs[r]; }); }
+  function selectButton() {
+    var b = h("button", "ib-fbtn ib-selbtn"); b.setAttribute("type", "button"); b.setAttribute("id", "ib-b-select");
+    b.setAttribute("aria-label", "Select"); b.appendChild(icon(ICON.select));
+    b.setAttribute("aria-pressed", S.pick ? "true" : "false"); b.classList.toggle("is-on", !!S.pick);
+    b.addEventListener("click", function () { if (S && S.pick) pickEnd(true); else pickStart(); });
+    return b;
+  }
+  function pickPaint() { var b = byId("ib-b-select"); if (b) { b.setAttribute("aria-pressed", S && S.pick ? "true" : "false"); b.classList.toggle("is-on", !!(S && S.pick)); } }
+  function pickStart() {
+    if (!S || S.pick || !pickAllowed()) return;
+    S.pick = { refs: {}, busy: false, note: "" };
+    drawList(); pickPaint();
+    var a = byId("ib-pick-all"); if (a && a.focus && !a.disabled) { try { a.focus({ preventScroll: true }); } catch (e) { a.focus(); } }
+    say("Select mode. Choose the conversations to close.");
+  }
+  function pickEnd(focusBtn) {
+    if (!S || !S.pick || S.pick.busy) return;
+    S.pick = null; drawList(); pickPaint();
+    if (focusBtn) { var b = byId("ib-b-select"); if (b && b.focus) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } } }
+    say("Select mode closed.");
+  }
+  /* "Select all shown": every loaded row that is not closed (up to 100) */
+  function pickHead() {
+    var wrap = h("label", "ib-pickall"), cb = document.createElement("input");
+    cb.type = "checkbox"; cb.className = "ib-pickbox"; cb.setAttribute("id", "ib-pick-all");
+    cb.addEventListener("change", function () { pickAll(cb.checked); });
+    add(wrap, cb, h("span", "", "Select all shown"));
+    return wrap;
+  }
+  function pickBar() {
+    var bar = h("div", "ib-pickbar"); bar.setAttribute("id", "ib-pickbar"); bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Close the selected conversations");
+    var n = h("span", "ib-pickn", "0 selected"); n.setAttribute("id", "ib-pick-n");
+    var note = h("span", "ib-picknote"); note.setAttribute("id", "ib-pick-note"); note.setAttribute("role", "status");
+    var go = btn("Close", "primary", pickClose); go.setAttribute("id", "ib-pick-close"); go.classList.add("ib-pickgo");
+    var no = btn("Cancel", "ghost", function () { pickEnd(true); }); no.setAttribute("id", "ib-pick-cancel");
+    add(bar, n, note, go, no);
+    return bar;
+  }
+  /* The counts, the bar and the boxes, from S.pick, without drawing the list again (keeps the scroll and the focus). */
+  function pickSync() {
+    if (!S || !S.pick) return;
+    var refs = pickRefs(), n = refs.length, shown = pickShown(), body = byId("ib-listbody"), pk = S.pick;
+    var nEl = byId("ib-pick-n"); if (nEl) nEl.textContent = pk.busy ? "Closing " + n + "\u2026" : n + " selected";
+    var note = byId("ib-pick-note"); if (note) { note.textContent = pk.note || ""; note.hidden = !pk.note; }
+    var go = byId("ib-pick-close"); if (go) { go.disabled = pk.busy || n === 0; if (pk.busy) go.setAttribute("aria-busy", "true"); else go.removeAttribute("aria-busy"); }
+    var no = byId("ib-pick-cancel"); if (no) no.disabled = pk.busy;
+    var all = byId("ib-pick-all");
+    if (all) {
+      var every = shown.length > 0 && shown.every(function (i) { return !!pk.refs[i.ref]; });
+      all.checked = every; all.indeterminate = n > 0 && !every; all.disabled = pk.busy || !shown.length;
+    }
+    if (body && body.querySelectorAll) Array.prototype.forEach.call(body.querySelectorAll("input.ib-pickbox[data-ref]"), function (cb) {
+      var r = cb.getAttribute("data-ref"), on = !!pk.refs[r]; cb.checked = on; if (pk.busy) cb.disabled = true;
+      if (cb.parentNode && cb.parentNode.classList) cb.parentNode.classList.toggle("is-picked", on);
+    });
+  }
+  function pickToggle(ref, cb) {
+    var pk = S && S.pick; if (!pk || pk.busy) return;
+    if (cb.checked) {
+      if (pickRefs().length >= PICK_MAX) { cb.checked = false; pk.note = "Up to " + PICK_MAX + " at a time."; pickSync(); say(pk.note); return; }
+      pk.refs[ref] = true; pk.note = "";
+    } else { delete pk.refs[ref]; pk.note = ""; }
+    pickSync();
+  }
+  function pickAll(on) {
+    var pk = S && S.pick; if (!pk || pk.busy) return;
+    var shown = pickShown(); pk.note = "";
+    if (on) {
+      shown.forEach(function (i) { if (!pk.refs[i.ref] && pickRefs().length < PICK_MAX) pk.refs[i.ref] = true; });
+      if (shown.some(function (i) { return !pk.refs[i.ref]; })) { pk.note = "Only " + PICK_MAX + " at a time. Close these, then select more."; say(pk.note); }
+    } else shown.forEach(function (i) { delete pk.refs[i.ref]; });
+    pickSync();
+  }
+  function pickClose() {
+    var pk = S && S.pick; if (!pk || pk.busy) return;
+    var refs = pickRefs().slice(0, PICK_MAX); if (!refs.length) return;
+    var st = S, openRef = S.sel && refs.indexOf(S.sel) >= 0 ? S.sel : "";
+    pk.busy = true; pk.note = ""; pickSync();
+    D.call("POST", base() + "bulk-close/", { refs: refs }, true).then(function (res) {
+      if (res.status === 401) return;
+      if (S !== st) return;
+      pk.busy = false;
+      if (!res.ok) { if (S.pick === pk) pickSync(); D.toast("That did not work", msgOf(res, "We could not close those conversations. Please try again."), "error"); return; }
+      var d = res.data && typeof res.data === "object" ? res.data : {};
+      var closed = typeof d.closed === "number" ? Math.max(0, Math.floor(d.closed)) : 0, skipped = typeof d.skipped === "number" ? Math.max(0, Math.floor(d.skipped)) : 0;
+      var line = closed + " closed" + (skipped ? " (" + skipped + " skipped)" : "");
+      if (S.pick === pk) { S.pick = null; drawList(); pickPaint(); }
+      D.toast(line, "", "success"); say(line + ".");
+      load(true); /* read the list again with the filters as they are: the closed ones leave the Open filter */
+      if (openRef && S.sel === openRef) fetchThread(true); /* the open conversation shows its real state, Closed or still open if it was skipped */
+    });
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !S || !S.pick || S.pick.busy) return;
+    var ae = document.activeElement; if (ae && ae.id === "ib-q") return; /* the search box has its own Esc */
+    e.preventDefault(); pickEnd(true);
+  });
 
   /* z8uq9mq8a4 (reopened): the card is sized from where it really starts on the page (the rank card and the Partnership strip above it vary), so its bottom, with the
      reply box in it, is inside the visible screen with the page at the top and no scrolling. --ib-top is the card's distance from the top of the page; the stylesheet turns it into the height.

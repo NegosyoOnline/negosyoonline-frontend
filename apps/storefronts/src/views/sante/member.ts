@@ -529,7 +529,7 @@ ${sentField(m)}
 ${!expired ? sentFoot(m) : ""}
 <form method="post" class="sc-center sc-back">
 ${nextField(m.next)}
-<button class="link-btn" type="submit" name="action" value="restart">&larr; Use a different email or number</button>
+<button class="link-btn" type="submit" name="action" value="restart">&larr; Use a different number</button>
 </form>
 </div>`;
   }
@@ -553,7 +553,7 @@ ${f ? html`<p class="err" id="username-msg" role="alert">${f}</p>` : ""}
 </form>`}
 <form method="post" class="sc-center sc-back">
 ${nextField(m.next)}
-<button class="link-btn" type="submit" name="action" value="restart">&larr; Use a different email or number</button>
+<button class="link-btn" type="submit" name="action" value="restart">&larr; Use a different number</button>
 </form>
 </div>`;
   }
@@ -566,8 +566,7 @@ ${nextField(m.next)}
     ? html`<label for="contact">Email</label>
 <div class="sc-phone${fe ? " bad" : ""}"><input id="contact" class="sc-phone-input" type="text" name="contact" value="${m.contact}" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@example.com" required${attrs}></div>`
     : html`<label for="contact">Mobile number</label>
-<div class="sc-cc"><select name="country" data-pk-select aria-label="Country">${COUNTRIES.map((c) => html`<option value="${c.iso}" data-dial="${c.dial}" data-min="${String(c.min)}" data-max="${String(c.max)}" data-ph="${c.iso === "PH" ? "9XX XXX XXXX" : "X".repeat(c.max)}"${c.iso === cc.iso ? html` selected` : ""}>${c.name} (+${c.dial})</option>`)}</select></div>
-<div class="sc-phone${fe ? " bad" : ""}"><span class="sc-phone-prefix" data-cc-prefix>+${cc.dial}</span><input id="contact" class="sc-phone-input" type="tel" name="contact" value="${m.contact}" inputmode="tel" autocomplete="tel-national" placeholder="${cc.iso === "PH" ? "9XX XXX XXXX" : "X".repeat(cc.max)}" maxlength="${String(cc.max + 2)}" required${attrs}></div>`;
+<div class="sc-phone${fe ? " bad" : ""}"><div class="sc-cc"><select name="country" data-pk-select aria-label="Country">${COUNTRIES.map((c) => html`<option value="${c.iso}" data-dial="${c.dial}" data-min="${String(c.min)}" data-max="${String(c.max)}" data-ph="${c.iso === "PH" ? "9XX XXX XXXX" : "X".repeat(c.max)}"${c.iso === cc.iso ? html` selected` : ""}>${c.name} (+${c.dial})</option>`)}</select></div><input id="contact" class="sc-phone-input" type="tel" name="contact" value="${m.contact}" inputmode="tel" autocomplete="tel-national" placeholder="${cc.iso === "PH" ? "9XX XXX XXXX" : "X".repeat(cc.max)}" maxlength="${String(cc.max + 2)}" required${attrs}></div>`;
   const noEmail = m.username_state === "no_email";
   return html`<div class="sc-card">
 ${icon}

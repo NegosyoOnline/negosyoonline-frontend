@@ -78,7 +78,7 @@ ${f.code ? html`<p class="pp-mb-error" role="alert">${f.code}</p>` : ""}
 <button class="btn ghost sc-alt" type="submit" name="action" value="resend"${m.resend_in ? html` disabled data-pp-count="${m.resend_in}"` : ""}><span>Send a new code<b data-pp-count-label>${m.resend_in ? ` (${m.resend_in}s)` : ""}</b></span></button>
 </form>
 </div></div>
-<form method="post" action="${CLAIM_PATH}" class="sc-center sc-back"><button class="link-btn" type="submit" name="action" value="restart">&larr; Use a different email or number</button></form>`;
+<form method="post" action="${CLAIM_PATH}" class="sc-center sc-back"><button class="link-btn" type="submit" name="action" value="restart">&larr; Use a different number</button></form>`;
 }
 
 /* An overseas mobile: the email is proved by its own code before anything else (send, enter the code, verified), the same code boxes and resend countdown as the mobile code. */

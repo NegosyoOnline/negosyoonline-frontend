@@ -459,7 +459,7 @@ test("the shell links the TWCinc stylesheets and scripts by their approved files
 test("the sign-in page keeps TWCinc's wording and its hooks", () => {
   const v = chrome(SITE);
   const code = signInDocument(v, signInModel({ step: "code", message: "If this matches a member of this store, we sent a code." })).value;
-  for (const text of ["Didn&rsquo;t receive the OTP?", "Resend by SMS", "&larr; Use a different email or number", "Log in to My Account",
+  for (const text of ["Didn&rsquo;t receive the OTP?", "Resend by SMS", "&larr; Use a different number", "Log in to My Account",
     'data-pp-otp', 'autocomplete="one-time-code"', 'aria-label="Digit 6 of 6"']) assert.ok(code.includes(text), text);
   assert.doesNotMatch(code, /Text me the code/);
   const offer = signInDocument(v, signInModel({ step: "code", offer_email: true })).value;
@@ -616,7 +616,7 @@ test("next=username shows the username step; posting it sends only the username,
     assert.match(page, /We found your invitation\. Enter your Sant&eacute; username to continue\./);
     assert.match(page, /<label for="username">Sant&eacute; username<\/label>/);
     assert.match(page, />Send Verification Code</);
-    assert.match(page, /&larr; Use a different email or number/);
+    assert.match(page, /&larr; Use a different number/);
     assert.ok(setCookies(step).some((c) => c.startsWith("no_member_pre=")));
     const r = await signInPost(post("/dashboard/sign-in/", { action: "username", username: " ana_t " }, {}, `no_member_pre=${BINDING}`));
     const body = bodyOf(seen, "signin/username");
@@ -651,7 +651,7 @@ test("username outcomes: mismatch under the field with the typed name kept; clai
     assert.doesNotMatch(page, /name="username"/);
     assert.equal(CYRA_FACEBOOK_URL, "https://www.facebook.com/contactcyra");
     assert.match(page, /<a class="btn ghost" href="https:\/\/www\.facebook\.com\/contactcyra" target="_blank" rel="noopener noreferrer">Message Cyra on Facebook<\/a>/);
-    assert.match(page, /&larr; Use a different email or number/);
+    assert.match(page, /&larr; Use a different number/);
   });
 });
 
@@ -698,7 +698,8 @@ test("the country picker: Philippines +63 is the default, the house dropdown and
     assert.match(page, /<select name="country" data-pk-select aria-label="Country">/);
     assert.match(page, /<option value="PH" data-dial="63"[^>]*selected>Philippines \(\+63\)<\/option>/);
     assert.equal((page.match(/ selected>/g) ?? []).length, 1);
-    assert.match(page, /<span class="sc-phone-prefix" data-cc-prefix>\+63<\/span>/);
+    assert.match(page, /<div class="sc-phone"><div class="sc-cc"><select name="country"/);
+    assert.doesNotMatch(page, /sc-phone-prefix|data-cc-prefix/);
     assert.match(page, /placeholder="9XX XXX XXXX" maxlength="12"/);
     assert.doesNotMatch(page, /you@example\.com/);
     for (const f of ["js/phone-box.js", "js/pack-select.js", "js/signin-country.js", "css/pack-select.css", "css/signin-country.css"]) assert.ok(page.includes(f.split("/")[1].replace(/\.(js|css)$/, "")), f);

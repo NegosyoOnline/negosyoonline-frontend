@@ -1,13 +1,14 @@
-/* The sign-in mobile box's country picker (SIGNIN-COUNTRY-DROPDOWN). The dropdown itself is the house one (pack-select.js enhances
-   select[data-pk-select]); this script only follows its native <select>: the +dial label, the placeholder and the length bound change
+/* The sign-in mobile box's country picker (SIGNIN-COUNTRY-DROPDOWN). The "+63" slot of the box IS the house dropdown (pack-select.js enhances
+   select[data-pk-select]); this script follows its native <select>: the closed label ("PH +63", drawn over the dropdown's text field), the
+   wider list that stays on screen, the placeholder and the length bound change
    with the country, and the typed number is cleaned to digits (the Philippines keep phone-box.js's 9XX XXX XXXX grouping). The server
    joins +dial and the digits into the E.164 number, so the page works without this script too. */
 (function () {
   "use strict";
   var sel = document.querySelector("select[name=country]");
   var input = document.getElementById("contact");
-  var prefix = document.querySelector("[data-cc-prefix]");
   if (!sel || !input) return;
+  var code = null, wrap = null;
   function opt() { return sel.options[sel.selectedIndex]; }
   function digits(raw, max) { return (raw || "").replace(/\D/g, "").slice(0, max); }
   function clean() {
@@ -25,12 +26,35 @@
   }
   function apply() {
     var o = opt();
-    if (prefix) prefix.textContent = "+" + o.getAttribute("data-dial");
+    if (code) code.textContent = sel.value + " +" + o.getAttribute("data-dial");
     input.placeholder = o.getAttribute("data-ph") || "";
     input.maxLength = (parseInt(o.getAttribute("data-max"), 10) || 15) + 2;
     clean();
   }
+  /* The list opens under the narrow slot but is wider than it; keep it fully on screen (pack-select sets its left/width from the slot). */
+  function fit() {
+    var panel = wrap && wrap.querySelector(".pk-select-panel");
+    if (!panel || !wrap.classList.contains("is-open")) return;
+    var vw = document.documentElement.clientWidth, w = Math.min(340, vw - 16), left = panel.getBoundingClientRect().left;
+    panel.style.width = w + "px";
+    panel.style.left = Math.max(8, Math.min(left, vw - w - 8)) + "px";
+  }
+  function setup() {
+    if (window.PKSelect) window.PKSelect.init(document);
+    wrap = sel.closest(".pk-select");
+    var box = wrap && wrap.querySelector(".pk-select-box");
+    if (box) {
+      code = document.createElement("span");
+      code.className = "sc-cc-code";
+      code.setAttribute("aria-hidden", "true");
+      box.insertBefore(code, box.firstChild);
+      new MutationObserver(fit).observe(wrap, { attributes: true, attributeFilter: ["class"] });
+      window.addEventListener("resize", function () { setTimeout(fit, 0); });
+    }
+    apply();
+  }
   sel.addEventListener("change", apply);
   input.addEventListener("input", clean);
   apply();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup); else setup();
 })();

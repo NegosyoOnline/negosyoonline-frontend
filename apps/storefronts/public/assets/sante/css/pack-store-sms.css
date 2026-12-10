@@ -75,10 +75,14 @@
 .sms-app .ss-dialog .ss-list li { margin-bottom: 6px; overflow-wrap: anywhere; }
 .sms-app .ss-radio { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; min-height: 36px; } .sms-app .ss-radio input { width: 20px; height: 20px; accent-color: var(--link); } .sms-app .ss-radios { margin: 0 0 12px; }
 /* Select and close many (ClickUp z8uq9mrkhp, SMS-BULK-CLOSE): the owner's SMS Marketing > Inbox only. The sixth square button needs a little more room in the filter row. Tokens only; focus is the house outline. */
-.sms-app #view-inbox .ib-frow.ib-has-select { max-width: 360px; }
-.sms-app #view-inbox .ib-has-select .ib-fbtn { flex: 0 1 44px; min-width: 28px; width: auto; aspect-ratio: auto; } /* the six buttons shrink to the column instead of being cut off (phone, 320 to 375 px) */
-.sms-app #view-inbox .ib-has-select .ib-fbtn svg { width: 20px; height: 20px; }
-@media (max-width: 479px) { .sms-app #view-inbox .ib-frow.ib-has-select { gap: 4px; } }
+.sms-app #view-inbox .ib-frow.ib-has-select { max-width: none; } /* six buttons of the usual size (44px, 8px gap, 22px icon): the row just allows them; no button shrinks */
+@media (max-width: 479px) {
+  /* too narrow for six: this one row scrolls sideways (no scrollbar); the first button's auto margin keeps the row right-aligned while it fits */
+  .sms-app #view-inbox .ib-frow.ib-has-select { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .sms-app #view-inbox .ib-frow.ib-has-select::-webkit-scrollbar { display: none; }
+  .sms-app #view-inbox .ib-frow.ib-has-select > .ib-fbtn { flex: 0 0 auto; }
+  .sms-app #view-inbox .ib-frow.ib-has-select > .ib-fbtn:first-child { margin-left: auto; }
+}
 .sms-app #view-inbox .ib-pickall { display: flex; flex: none; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--card-line); font-size: 14px; font-weight: 500; color: var(--text-2); cursor: pointer; }
 .sms-app #view-inbox .ib-pickbox { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--link); cursor: pointer; }
 .sms-app #view-inbox .ib-pickbox:disabled { cursor: not-allowed; opacity: .45; }

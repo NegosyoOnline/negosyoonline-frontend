@@ -1,7 +1,9 @@
 /* MEMBER-HOST-REDIRECT (ClickUp z8uq9mrxth, Option B). The member dashboard is served only on STOREFRONT_MEMBER_HOST (the official
    Santé site's own host); the other hosts mapped to that same site (aliases, custom domains) serve funnels only. So a member route
    asked on such a host answers a redirect to the member host, same path and query. Every other site is left alone.
-   Fails open: the setting unset, or the member host's own lookup failing, means no redirect (today's behaviour). */
+   Fails open: the setting unset, or the member host's own lookup failing, means no redirect (today's behaviour).
+   Intended (Supervisor, with the Manager): while the API is down, a member-host answer that is still fresh (the 5 min memo here, or
+   fetchSiteLookup's 60 s last-good answer) is a known-good mapping, so alias hosts of the member site keep redirecting meanwhile. */
 import { fetchSiteLookup, type Site } from "./django.ts";
 import { memberHost, storefrontEnv } from "./env.ts";
 import { redirect } from "./member.ts";

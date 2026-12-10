@@ -12,7 +12,7 @@ import { GET as landingGet } from "../src/app/funnel/membership-pack/landing-pag
 import { memberHost } from "../src/lib/env.ts";
 import { completedPost, type ObFlow } from "../src/lib/onboarding-flow.ts";
 import { resetMemberHostMemo } from "../src/lib/member-host.ts";
-import type { Pack } from "../src/lib/django.ts";
+import { resetSiteLookupCache, type Pack } from "../src/lib/django.ts";
 import { SITE } from "./site.ts";
 
 /* MEMBER-HOST-REDIRECT (z8uq9mrxth): with STOREFRONT_MEMBER_HOST set, the member routes of the member site answer a redirect to the member host
@@ -27,6 +27,7 @@ const ELSEWHERE = { ...SITE, id: "site_other" };
 type Hosts = Record<string, "down" | "missing" | typeof SITE>;
 async function withApi(hosts: Hosts, memberSetting: string | undefined, run: (lookups: string[]) => Promise<void>): Promise<void> {
   resetMemberHostMemo();
+  resetSiteLookupCache();
   const names = ["STOREFRONT_API_BASE", "STOREFRONT_SERVER_SECRET", "STOREFRONT_HOST_ALIASES", "STOREFRONT_MEMBER_HOST", "VERCEL"];
   const before = { fetch: globalThis.fetch, error: console.error, env: names.map((n) => process.env[n]) };
   const lookups: string[] = [];
@@ -50,6 +51,7 @@ async function withApi(hosts: Hosts, memberSetting: string | undefined, run: (lo
     console.error = before.error;
     names.forEach((n, i) => { if (before.env[i] === undefined) delete process.env[n]; else process.env[n] = before.env[i]; });
     resetMemberHostMemo();
+    resetSiteLookupCache();
   }
 }
 
@@ -136,6 +138,18 @@ test("member-host lookup unavailable or not served: no redirect", async () => {
       stays(r);
     });
   }
+});
+
+test("member host known-good, then down: alias hosts still redirect while the answer is fresh; once it is stale they do not", async () => {
+  const state: Hosts = { ...hosts };
+  await withApi(state, MEMBER, async () => {
+    moved(await accountGet(req(ALIAS, "/dashboard/account/")), 308, `https://${MEMBER}/dashboard/account/`);
+    state[MEMBER] = "down";
+    for (let i = 0; i < 2; i++) moved(await accountGet(req(ALIAS, "/dashboard/account/")), 308, `https://${MEMBER}/dashboard/account/`); // within 60 s
+    const realNow = Date.now;
+    Date.now = () => realNow() + 6 * 60 * 1000; // past the memo (5 min) and the last-good answer (60 s)
+    try { stays(await accountGet(req(ALIAS, "/dashboard/account/"))); } finally { Date.now = realNow; }
+  });
 });
 
 test("the member site id is remembered for a while: one lookup of the member host for many requests", async () => {

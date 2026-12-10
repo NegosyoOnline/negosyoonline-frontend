@@ -98,7 +98,7 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (plan === null) return refusal(404, "not_found", "Not found.");
   const answer = await memberOwner({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan }, d.calls);
   if (answer.state === "file") {
-    return new Response(answer.bytes, { status: 200, headers: { "Content-Type": answer.type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Content-Disposition": "attachment" } });
+    return new Response(answer.bytes, { status: 200, headers: { "Content-Type": answer.type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Content-Disposition": answer.type === "application/vnd.ms-excel" ? 'attachment; filename="jnt-bulk-orders.xls"' : "attachment" } });
   }
   if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
   return json(answer.body, answer.status);

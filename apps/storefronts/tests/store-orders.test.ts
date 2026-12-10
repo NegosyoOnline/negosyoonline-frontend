@@ -169,6 +169,30 @@ test("a proof file passes through as bytes with its content type, never cached, 
   assert.equal(empty.status, 503);
 });
 
+test("J&T bulk file (z8uq9mrmka): one POST on the allow-list, passed through as a named .xls download; nothing ready is Django's 422 as JSON", async () => {
+  assert.equal(plan("POST", "jnt-export")?.path, "jnt-export");
+  assert.equal(plan("POST", "jnt-export")?.file, true);
+  for (const [m, p] of [["GET", "jnt-export"], ["DELETE", "jnt-export"], ["POST", "jnt-export/x"]] as const) assert.equal(plan(m, p), null, `${m} ${p}`);
+  const bytes = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1, 2, 3]);
+  const f = fake({ "member/owner/jnt-export": [{ status: 200, bytes, type: "application/vnd.ms-excel" }, { status: 422, body: { error: { code: "no_ready_orders", message: "There are no Ready-to-ship orders to export." } } }] });
+  const ok = await api("jnt-export", { method: "POST" })(f);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("content-type"), "application/vnd.ms-excel");
+  assert.match(ok.headers.get("content-disposition") ?? "", /attachment; filename="jnt-bulk-orders\.xls"/);
+  assert.equal(ok.headers.get("cache-control"), "no-store");
+  assert.deepEqual(new Uint8Array(await ok.arrayBuffer()), bytes);
+  const none = await api("jnt-export", { method: "POST" })(f);
+  assert.equal(none.status, 422);
+  assert.equal(((await none.json()) as { error: { code: string } }).error.code, "no_ready_orders");
+});
+
+test("the Orders script has the Download J&T file button, wired to the proxy, with a message instead of an empty file", () => {
+  const pack = readFileSync(path.join(PUBLIC, "js", "store-pack-orders.js"), "utf8");
+  assert.match(pack, /btn\("Download J&T file", "no-btn-ghost", downloadJnt\)/);
+  assert.match(pack, /D\.url\("\/jnt-export\/"\)/);
+  assert.match(pack, /no_ready_orders/);
+});
+
 test("the Orders page: one list with no tab bar, the dash's element ids, the styles and scripts in order, and no inline script", async () => {
   const me = { status: 200, body: { member: { id: "m1", full_name: "Ana Santos", email: "a@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true, capabilities: { sms_marketing: false, store_owner: true } } } };
   const f = fake({ "member/me": [me], "member/owner/ping": [{ status: 200, body: { ok: true } }], "member/pack": [{ status: 200, body: { pack: null, registration: null } }] });

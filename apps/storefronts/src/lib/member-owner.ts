@@ -48,6 +48,8 @@ export function planOf(method: string, segments: readonly string[], query: Recor
 
   if (GET && rest === "ping") return to("ping");
   // Package orders and Registrations
+  // J&T bulk file (ClickUp z8uq9mrmka): one POST, the .xls of every Ready-to-ship order of the store (Django answers 422 when there is none)
+  if (POST && rest === "jnt-export") return to("jnt-export", {}, true);
   if (GET && rest === "pack/orders") return to("pack/orders", filter());
   if (GET && m(`pack/orders/${ID}`)) return to(`pack/orders/${segments[2]}`);
   if (GET && m(`pack/orders/${ID}/proofs/${ID}`)) return to(`pack/orders/${segments[2]}/proofs/${segments[4]}`, {}, true);
@@ -186,7 +188,7 @@ function prospectFilters(query: Record<string, string>): Obj {
 export const PASS = new Set([200, 201, 204, 400, 403, 404, 409, 413, 422, 429, 503]);
 
 /** A payment proof: the image types the backend stores, and a PDF. Any other type is sent as an opaque download. */
-const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"]);
+const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf", "application/vnd.ms-excel"]);
 const FILE_MAX = 12_000_000;
 
 const TIMEOUT_MS = 10000;

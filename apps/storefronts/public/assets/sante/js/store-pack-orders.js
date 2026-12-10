@@ -629,7 +629,24 @@
     inp.addEventListener("input", function () { S.draft = inp.value; if (!inp.value && S.q) run(); });
     inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
     go.addEventListener("click", run);
-    return add(box, add(wrap, lab, attr(icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"), { "class": "ol-si" }), inp), go);
+    return add(box, add(wrap, lab, attr(icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"), { "class": "ol-si" }), inp), go, btn("Download J&T file", "no-btn-ghost", downloadJnt));
+  }
+  /* The J&T bulk file (ClickUp z8uq9mrmka): the .xls of every Ready-to-ship order, to upload in the J&T dashboard. Nothing ready answers 422 with a message, shown as a toast, never an empty file. */
+  function downloadJnt(b) {
+    if (b.disabled) return; b.disabled = true;
+    fetch(D.url("/jnt-export/"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" }).then(function (r) {
+      if (r.ok && (r.headers.get("content-type") || "").indexOf("json") < 0) {
+        return r.blob().then(function (f) {
+          var u = URL.createObjectURL(f), a = D.el("a", { href: u, download: "jnt-bulk-orders.xls" });
+          document.body.appendChild(a); a.click(); a.parentNode.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
+          D.toast("J&T file downloaded", "Upload it in the J&T dashboard.");
+        });
+      }
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        var e = data && data.error, none = r.status === 422 && e && e.code === "no_ready_orders";
+        D.toast(none ? "Nothing to export" : "That did not work", none ? "There are no Ready-to-ship orders to put in a J&T file." : "We could not make the J&T file. Please try again.", "error");
+      });
+    }).catch(function () { D.toast("That did not work", "We could not reach the server. Please check your connection and try again.", "error"); }).then(function () { b.disabled = false; });
   }
   function listView(root) {
     var c = counts(), rows = shown(), ok = S.listState === "ok", sub = byId("po-sub");

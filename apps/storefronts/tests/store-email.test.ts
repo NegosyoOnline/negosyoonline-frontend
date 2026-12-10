@@ -531,3 +531,20 @@ test("Schedule: stops following pages once 20 scheduled emails are found", async
   const t = await openEmail("?tab=schedule", { bulk: [page(1, "c1"), page(2, "c2"), page(3, "c3")] });
   assert.equal(t.s.calls.filter((c) => c.startsWith(`GET ${API}email/bulk/?`)).length, 2);
 });
+
+test("an incoming email thread with an auth_flag says the sender is not confirmed (not the contact-form wording); a confirmed one shows no note", async () => {
+  const t = await openInbox("?tab=email", { sms: false, email: true, items: [EMAIL_ROW], thread: { ...THREAD, auth_flag: "spf_fail" } });
+  t.root().all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item"))[0].fire("click"); await settle();
+  assert.match(t.root().textContent, /The sender of this email is not confirmed\. Check before you share order or account details\./);
+  assert.doesNotMatch(t.root().textContent, /contact form/);
+  const ok = await openInbox("?tab=email", { sms: false, email: true, items: [EMAIL_ROW], thread: THREAD });
+  ok.root().all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item"))[0].fire("click"); await settle();
+  assert.doesNotMatch(ok.root().textContent, /not confirmed/);
+});
+
+test("the email sheet: bordered text inputs from the SMS tokens, a small muted hint under the lists, and a table that fits above 640px", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-email.css"), "utf8");
+  assert.match(css, /input\.pm-input\.ib-input[^{]*\{[^}]*border: 1px solid var\(--bl-select-line\)[^}]*var\(--bl-select-bg\)[^}]*var\(--bl-select-text\)/);
+  assert.match(css, /\.ib-bk-will\.ib-fn-hint[^{]*\{[^}]*font-size: 14px; font-weight: 500; line-height: 1\.4; color: var\(--meta\)/);
+  assert.match(css, /@media \(width > 640px\)[^}]*\{[^}]*ib-bk-table \{ min-width: 0/);
+});

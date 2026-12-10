@@ -37,3 +37,18 @@
   .sms-app.so-email .ib-bk-tbox { overflow-x: auto; }
 }
 .sms-app.so-inbox #ss-tabs { margin-bottom: 12px; }
+
+/* Round 2 (z8uq9mrxen). F1: the text inputs wear the SMS bordered field (pack-sms.css .ib-sms-new .pm-input.ib-input), tokens only, light blue focus. */
+.sms-app .ib-em-form input.pm-input.ib-input, .sms-app .ib-em-new input.pm-input.ib-input, .sms-app .ib-em-set input.pm-input.ib-input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; }
+.sms-app .ib-em-form input.pm-input.ib-input:focus, .sms-app .ib-em-form input.pm-input.ib-input:focus-visible, .sms-app .ib-em-new input.pm-input.ib-input:focus, .sms-app .ib-em-new input.pm-input.ib-input:focus-visible,
+.sms-app .ib-em-set input.pm-input.ib-input:focus, .sms-app .ib-em-set input.pm-input.ib-input:focus-visible { outline: none; box-shadow: none; border-color: #6C8CFF; }
+/* F2: the notes under the history and the scheduled list are the small muted hint */
+.sms-app #view-inbox .ib-bk-page > .ib-bk-will.ib-fn-hint, .sms-app #view-inbox .ib-bk-histsec .ib-bk-will.ib-fn-hint, .sms-app #view-inbox .ib-bk-page .ib-bk-will.ib-fn-hint { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--meta); }
+/* F4: the Schedule and History tables fit tablet and desktop widths; only a phone (640px and under) scrolls sideways */
+@media (width > 640px) {
+  .sms-app.so-email #view-inbox .ib-bk-table { min-width: 0; table-layout: auto; }
+  .sms-app.so-email #view-inbox .ib-bk-table td.ib-bk-when { white-space: normal; }
+  .sms-app.so-email #view-inbox .ib-bk-table td.ib-bk-rtext { width: 30%; max-width: 0; }
+  .sms-app.so-email #view-inbox .ib-bk-table td.ib-bk-act { width: auto; }
+  .sms-app.so-email #view-inbox .ib-bk-acts { flex-wrap: wrap; }
+}

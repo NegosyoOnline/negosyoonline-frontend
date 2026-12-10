@@ -333,7 +333,7 @@
   }
   var CHIP_CHAT = "Delivered to chat when the visitor is online", CHIP_MAIL = "Sent to the mail server";
   var NOTE_NO_EMAIL = "No email address was given. Your reply shows in the chat only while the visitor's browser keeps it.";
-  var NOTE_UNVERIFIED = "This address was typed into your contact form and has not been confirmed.";
+  var NOTE_UNVERIFIED = "The sender of this email is not confirmed. Check before you share order or account details.";
   var BANNER_LIMIT = ["Today's chat limit was reached.", " Visitors see that chat is not available. Website chat opens again tomorrow."];
   /* The delivery chip of an owner message in a stored thread: [colour, text] or null. `code` is the failure code paired to it. */
   function chipFor(channel, m, code, latestSeen) {

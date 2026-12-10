@@ -36,6 +36,51 @@
     return [a.line, a.barangay, a.city, a.province, a.zip].filter(function (x) { return typeof x === "string" && x; }).join(", ");
   }
 
+  /* Santé registration form formats (ClickUp z8uq9mrmcz, REG-POPUP-MATCH-SANTE-FORM). */
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  /* Phone Number in the Philippine 09 format, as the backend's registered_notice.format_mobile: +639XXXXXXXXX, 639XXXXXXXXX, 9XXXXXXXXX or 09XXXXXXXXX all show as 09XXXXXXXXX (11 digits, no +); an overseas number stays digits only. */
+  function phone(v) {
+    var d = typeof v === "string" ? v.replace(/\D/g, "") : "";
+    if (/^639\d{9}$/.test(d)) return "0" + d.slice(2);
+    if (/^9\d{9}$/.test(d)) return "0" + d;
+    return d;
+  }
+  /* Date of Birth as Month | Day | Year, in Santé's dropdown terms (November | 23 | 1982). */
+  function dobParts(v) {
+    var m = typeof v === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(v) : null;
+    return m && MONTHS[+m[2] - 1] ? [MONTHS[+m[2] - 1], String(+m[3]), m[1]] : null;
+  }
+  function legacyCopy(text) {
+    var ta = document.createElement("textarea"), ok = false;
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copyBtn(label, text) {
+    var b = btn("Copy", "rg-copy", null), t = 0;
+    b.setAttribute("aria-label", "Copy " + label);
+    function done(ok) { b.textContent = ok ? "Copied" : "Copy failed"; if (t) clearTimeout(t); t = setTimeout(function () { b.textContent = "Copy"; t = 0; }, 1800); }
+    b.addEventListener("click", function () {
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(legacyCopy(text)); });
+      else done(legacyCopy(text));
+    });
+    return b;
+  }
+  /* One Santé form row: label, value and a Copy button on the value. A missing value shows the none text and no button. */
+  function copyRow(dl, k, v, none) {
+    var dd = h("dd", "rg-val" + (v ? "" : " rg-none"));
+    if (v) add(dd, h("span", "rg-v", v), copyBtn(k, v)); else dd.textContent = none || "Erased or not given";
+    add(dl, h("dt", "", k), dd);
+  }
+  function dobRow(dl, iso) {
+    var p = dobParts(iso), dd = h("dd", "rg-val rg-dob" + (p ? "" : " rg-none"));
+    if (p) ["Month", "Day", "Year"].forEach(function (n, i) { add(dd, add(h("span", "rg-dobp"), h("span", "rg-v", p[i]), copyBtn("Date of Birth " + n, p[i]))); });
+    else dd.textContent = "Erased or not given";
+    add(dl, h("dt", "", "Date of Birth"), dd);
+  }
+
   function reload() { return R.hooks && R.hooks.reload ? R.hooks.reload() : undefined; }
   function redraw() { if (R.hooks && R.hooks.redraw) R.hooks.redraw(); }
 
@@ -156,37 +201,46 @@
     add(b, h("p", dia ? "rg-diamond-line" : "rg-diamond-line rg-none", dia ? "Diamond: " + dia : "No Diamond on record"));
     return b;
   }
-  /* The top of the card (ORDER-REG-NAME-DIST-EMAIL, ORDER-REG-SHOW-SOURCE): Full name, Distributor username (the sponsor the API chose: the funnel's for a funnel order), Email address, Source. Nothing is guessed: the API words the source. */
-  function topFacts(row) {
-    var dl = h("dl", "rg-facts"), spo = who(row.sponsor_username, row.sponsor_name);
-    function line(k, v, none) { add(dl, h("dt", "", k), h("dd", v ? "" : "rg-none", v || none)); }
-    line("Full name", typeof row.name === "string" ? row.name.trim() : "", "Not given");
-    line("Distributor username", spo, "No distributor on record");
-    if (typeof row.buyer_email === "string" || row.buyer_email === null) line("Email address", row.buyer_email || "", "Not given");
-    if (row.source && typeof row.source.label === "string" && row.source.label) line("Source", row.source.label, "Source not recorded");
+  /* The Santé form block (ClickUp z8uq9mrmcz): First Name, Last Name, Email Address, Phone Number, Desired Username with the Second choice under it, Password (the temporary one the API sends), Date of Birth. Every value has a Copy button. */
+  function formFacts(row, d) {
+    var dl = h("dl", "rg-facts rg-form-facts"), pw = d && typeof d.temp_password === "string" ? d.temp_password : "";
+    copyRow(dl, "First Name", typeof row.first_name === "string" ? row.first_name.trim() : "", "Not given");
+    copyRow(dl, "Last Name", typeof row.last_name === "string" ? row.last_name.trim() : "", "Not given");
+    if (!d) return dl; /* a registered row: names only; the API sends the email and the other details only while the row is ready_to_register or in_registration (data minimisation) */
+    copyRow(dl, "Email Address", typeof row.buyer_email === "string" ? row.buyer_email.trim() : "", "Not given");
+    copyRow(dl, "Phone Number", phone(d.mobile));
+    copyRow(dl, "Desired Username", typeof d.desired_username === "string" ? d.desired_username : "");
+    copyRow(dl, "Second choice", typeof d.alternate_username === "string" ? d.alternate_username : "");
+    copyRow(dl, "Password", pw, "Not available");
+    dobRow(dl, d.date_of_birth);
     return dl;
+  }
+  /* Below the divider, unchanged (ORDER-REG-NAME-DIST-EMAIL, ORDER-REG-SHOW-SOURCE): Distributor username (the sponsor the API chose), the Diamond, Source, Delivery address, Receiver. Nothing is guessed: the API words the source. */
+  function restFacts(row, d) {
+    var box = h("div", "rg-rest"), top = h("dl", "rg-facts"), low = h("dl", "rg-facts"), spo = who(row.sponsor_username, row.sponsor_name);
+    add(top, h("dt", "", "Distributor username"), h("dd", spo ? "" : "rg-none", spo || "No distributor on record"));
+    add(box, top, diamondBlock(row));
+    if (row.source && typeof row.source.label === "string" && row.source.label) add(low, h("dt", "", "Source"), h("dd", "", row.source.label));
+    if (d) {
+      fact(low, "Delivery address", place(d.delivery_address));
+      if (d.delivery_address && d.delivery_address.receiver_name) fact(low, "Receiver", d.delivery_address.receiver_name);
+    }
+    if (low.childNodes.length) box.appendChild(low);
+    return box;
   }
   function card(row, noActions) {
     var c = h("article", "rg-card"), head = h("div", "rg-head"), chip = CHIPS[row.status];
     c.setAttribute("aria-label", "Registration, " + row.name + ", order " + row.order_number);
     add(head, add(h("div", "rg-who"), h("h3", "", "Registration"), h("p", "rg-sub", "Santé account set-up for " + row.name)), (R.chips[row.id] = chip ? h("span", chip[0], chip[1]) : null));
     c.appendChild(head);
-    c.appendChild(topFacts(row));
-    c.appendChild(diamondBlock(row));
-    if (typeof row.first_name === "string") { var nm = h("dl", "rg-facts"); fact(nm, "First name", row.first_name); fact(nm, "Last name", row.last_name); c.appendChild(nm); }
+    var d = row.status === "registered" ? null : row.details; /* sent only while the row is ready_to_register or in_registration */
+    if (d || row.status === "registered") { c.appendChild(formFacts(row, d)); c.appendChild(h("hr", "rg-rule")); }
+    c.appendChild(restFacts(row, d));
     if (row.status === "registered") {
       var dl = h("dl", "rg-facts");
       add(dl, h("dt", "", "Santé member ID"), h("dd", "", row.sante_member_id), h("dt", "", "Registered"), h("dd", "", stamp(row.registered_at)));
       add(c, dl, emailLine(row));
       return c;
-    }
-    var d = row.details; /* sent only while the row is ready_to_register or in_registration */
-    if (d) {
-      var f = h("dl", "rg-facts");
-      fact(f, "Date of birth", dob(d.date_of_birth)); fact(f, "First choice username", d.desired_username); fact(f, "Second choice username", d.alternate_username);
-      fact(f, "Mobile", d.mobile); fact(f, "Delivery address", place(d.delivery_address));
-      if (d.delivery_address && d.delivery_address.receiver_name) fact(f, "Receiver", d.delivery_address.receiver_name);
-      c.appendChild(f);
     }
     if (!noActions) { var ob = openBtn(row), acts = h("div", "rg-actions po-pair"); if (ob) c.appendChild(add(acts, ob)); }
     return c;

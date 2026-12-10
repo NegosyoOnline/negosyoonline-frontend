@@ -629,7 +629,62 @@
     inp.addEventListener("input", function () { S.draft = inp.value; if (!inp.value && S.q) run(); });
     inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
     go.addEventListener("click", run);
-    return add(box, add(wrap, lab, attr(icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"), { "class": "ol-si" }), inp), go);
+    return add(box, add(wrap, lab, attr(icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"), { "class": "ol-si" }), inp), go, btn("Download J&T file", "no-btn-ghost", downloadJnt), btn("Upload J&T tracking", "no-btn-ghost", uploadJnt));
+  }
+  /* The J&T bulk file (ClickUp z8uq9mrmka): the .xls of every Ready-to-ship order, to upload in the J&T dashboard. Nothing ready answers 422 with a message, shown as a toast, never an empty file. */
+  /* Upload J&T tracking (ClickUp z8uq9mrmrc): the exported file with a tracking column added, as multipart to the proxy (the one place the browser sends a file here).
+     The answer {updated, skipped} is shown in a pop-up: how many are now Shipped, and each skipped row with its reason; the list is reloaded behind it. */
+  var JNT_MAX = 4400000;
+  function uploadJnt(b) {
+    if (b.disabled) return;
+    var pick = D.el("input", { type: "file", hidden: "hidden", "aria-hidden": "true", tabindex: "-1" });
+    pick.addEventListener("change", function () {
+      var f = pick.files && pick.files[0]; if (pick.parentNode) pick.parentNode.removeChild(pick);
+      if (!f) return;
+      if (!/\.xlsx?$/i.test(f.name || "")) { D.toast("That is not the J&T file", "Choose the J&T file you downloaded (.xls or .xlsx), with the tracking column added.", "error"); return; }
+      if (f.size > JNT_MAX) { D.toast("That file is too large", "Upload the J&T file you downloaded, with the tracking column added.", "error"); return; }
+      b.disabled = true; b.setAttribute("aria-busy", "true");
+      var fd = new FormData(); fd.append("file", f, f.name);
+      fetch(D.url("/jnt-tracking/"), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: fd }).then(function (r) {
+        if (r.status === 401) { location.replace("/"); return; }
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (r.ok && data && Array.isArray(data.updated)) { jntResult(data, b); reloadList(token, true); return; }
+          var e = data && data.error;
+          D.toast("That did not work", e && typeof e.message === "string" && e.message ? e.message : "We could not read that file. Please try again.", "error");
+        });
+      }).catch(function () { D.toast("That did not work", "We could not reach the server. Please check your connection and try again.", "error"); })
+        .then(function () { b.disabled = false; b.removeAttribute("aria-busy"); });
+    });
+    document.body.appendChild(pick); pick.click();
+  }
+  function jntResult(data, opener) {
+    var sx = shell(opener), n = data.updated.length, skipped = Array.isArray(data.skipped) ? data.skipped : [];
+    sx.title("J&T tracking upload", true); /* no package chip: this pop-up is about the file, not one package order */
+    add(sx.dlg, h("p", "po-note-line", n + (n === 1 ? " order marked Shipped" : " orders marked Shipped") + (skipped.length ? ", " + skipped.length + " skipped." : ".")));
+    if (skipped.length) {
+      var ul = h("ul", "po-jnt-list");
+      skipped.forEach(function (x) { ul.appendChild(h("li", "", "Row " + x.row + (x.order ? " · " + x.order : "") + ": " + x.reason)); });
+      add(sx.dlg, h("p", "po-sub", "These rows were not changed:"), ul);
+    }
+    var done = btn("Close", "no-btn-primary", function () { sx.close(true); });
+    add(sx.dlg, add(h("div", "po-actions"), done));
+    if (done.focus) done.focus();
+  }
+  function downloadJnt(b) {
+    if (b.disabled) return; b.disabled = true;
+    fetch(D.url("/jnt-export/"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" }).then(function (r) {
+      if (r.ok && (r.headers.get("content-type") || "").indexOf("json") < 0) {
+        return r.blob().then(function (f) {
+          var u = URL.createObjectURL(f), a = D.el("a", { href: u, download: "jnt-bulk-orders.xls" });
+          document.body.appendChild(a); a.click(); a.parentNode.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
+          D.toast("J&T file downloaded", "Upload it in the J&T dashboard.");
+        });
+      }
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        var e = data && data.error, none = r.status === 422 && e && e.code === "no_ready_orders";
+        D.toast(none ? "Nothing to export" : "That did not work", none ? "There are no Ready-to-ship orders to put in a J&T file." : "We could not make the J&T file. Please try again.", "error");
+      });
+    }).catch(function () { D.toast("That did not work", "We could not reach the server. Please check your connection and try again.", "error"); }).then(function () { b.disabled = false; });
   }
   function listView(root) {
     var c = counts(), rows = shown(), ok = S.listState === "ok", sub = byId("po-sub");
@@ -780,7 +835,7 @@
     }
     closeDlg = close; S.dlg = true;
     add(slot, add(overlay, dlg)); document.addEventListener("keydown", onKey); document.body.style.overflow = "hidden";
-    return { dlg: dlg, close: close, wide: function () { dlg.classList.add("po-wide"); return this; }, title: function (text) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(add(h("div", "po-dhead"), xBtn(function () { close(true); }), t)); } };
+    return { dlg: dlg, close: close, wide: function () { dlg.classList.add("po-wide"); return this; }, title: function (text, noChip) { clear(dlg); var t = h("h2", "", text); t.setAttribute("id", "po-dh"); if (!noChip) add(t, add(h("span", "mc-mpp"), pill())); dlg.appendChild(add(h("div", "po-dhead"), xBtn(function () { close(true); }), t)); } };
   }
   function field(label, node, id, err) {
     var w = h("div", "po-field"), l = h("label", "", label); l.setAttribute("for", id); node.setAttribute("id", id);

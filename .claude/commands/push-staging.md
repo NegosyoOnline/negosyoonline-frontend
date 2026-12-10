@@ -33,7 +33,6 @@ Skip to "Verify and report" using the most recent merged frontend PR (`gh pr lis
 
 - Exit 0 `SUCCESS`: go to "Verify and report".
 - Exit 2 `FAILED`: report which Vercel project failed. Look up the deployment with the Vercel tools (read-only, list deployments for that project and commit) and give the inspector URL. Do not redeploy.
-- Exit 4 `LOOKUP_FAILED`: the script could not read origin main (both `git ls-remote` and `gh api` failed). Report that the lookup failed, check `gh auth status` and network, and run `/push-staging check`. Do not say main has not moved.
 - Exit 3 (about 20 minutes): read the PR state once and report honestly that it is still in progress: CI stuck or GitHub Actions down (see githubstatus.com), merge pending, or Vercel still building or skipped the build. Tell Coach Ed to run `/push-staging check` later. Never claim a verdict you do not have.
 
 ## Verify and report

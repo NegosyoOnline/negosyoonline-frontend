@@ -1,27 +1,26 @@
-/* The distributor claim page, /dashboard/claim/ (ClickUp z8uq9mn1rc): TWC username + mobile, a code by text, then the
-   name and an email, and the person is signed in. Django decides every answer and its words (one neutral message for
-   every no); this page shows them. While Django answers 404 (DISTRIBUTOR_CLAIM_ENABLED off) the page is the neutral
-   not-found. The attempt's binding lives in the same 10-minute cookie as sign-in's; a good finish puts the session in
-   this host's own cookie. Never cached, never indexed. */
-import { CHECKOUT, MEMBER, MEMBER_MAX_AGE, MEMBER_PRE, MEMBER_PRE_MAX_AGE, clearCookie, newToken, setCookie } from "../../../lib/cookies.ts";
+/* The claim steps after the TWC username (code, email proof, final username, finish), now posted to the sign-in page, /dashboard/sign-in/, with the hidden
+   field flow=claim (LEGACY-CLAIM-VIA-SIGNIN, ClickUp z8uq9mrr6p). Django decides every answer and its words (one neutral message for every no); this shows them.
+   While Django answers 404 (DISTRIBUTOR_CLAIM_ENABLED off) the page is the neutral not-found. The attempt's binding lives in the same 10-minute cookie as sign-in's;
+   a good finish puts the session in this host's own cookie. */
+import { CHECKOUT, MEMBER, MEMBER_MAX_AGE, MEMBER_PRE, MEMBER_PRE_MAX_AGE, clearCookie, newToken, setCookie } from "./cookies.ts";
 import {
-  memberClaimAvailable, memberClaimEmailSend, memberClaimEmailVerify, memberClaimFinish, memberClaimRequest, memberClaimResend, memberClaimVerify, memberMe, type MemberRefusal,
-} from "../../../lib/django.ts";
-import { postedForm } from "../../../lib/form.ts";
-import { htmlResponse } from "../../../lib/html.ts";
-import { callFor, contactOf, forbidden, postIsSameOrigin, redirect } from "../../../lib/member.ts";
-import { siteFor } from "../../../lib/site.ts";
-import { neutralNotFound } from "../../../views/neutral.ts";
-import { claimDocument, claimModel, type ClaimModel } from "../../../views/sante/claim.ts";
-import { HOME_PATH, chrome } from "../../../views/sante/member.ts";
+  memberClaimEmailSend, memberClaimEmailVerify, memberClaimFinish, memberClaimResend, memberClaimVerify, type MemberRefusal,
+} from "./django.ts";
+import { htmlResponse } from "./html.ts";
+import { callFor, redirect } from "./member.ts";
+import { siteFor } from "./site.ts";
+import { neutralNotFound } from "../views/neutral.ts";
+import { claimDocument, claimModel, type ClaimModel } from "../views/sante/claim.ts";
+import { HOME_PATH, chrome } from "../views/sante/member.ts";
 
-export const dynamic = "force-dynamic";
+/** The actions a flow=claim post can carry. */
+export const CLAIM_ACTIONS = ["verify", "resend", "username", "email_send", "email_verify", "email_change", "finish"];
 
 const COUNTDOWN = 60; // a code sent just now can be asked for again in a minute
 const TRY_AGAIN = "Please try again shortly.";
 const EXPIRED = "This code has expired. Request a new one.";
 
-type SiteOf = NonNullable<Awaited<ReturnType<typeof siteFor>>>;
+export type SiteOf = NonNullable<Awaited<ReturnType<typeof siteFor>>>;
 const page = (site: SiteOf, model: ClaimModel, status = 200): Response => htmlResponse(claimDocument(chrome(site), model), status);
 
 const refused = (r: MemberRefusal, over: Partial<ClaimModel>): { model: ClaimModel; status: number } => {
@@ -33,39 +32,11 @@ const refused = (r: MemberRefusal, over: Partial<ClaimModel>): { model: ClaimMod
 
 const failedModel = (over: Partial<ClaimModel>): ClaimModel => claimModel({ ...over, error_code: "unavailable", error_message: TRY_AGAIN });
 
-export async function GET(request: Request): Promise<Response> {
-  const site = await siteFor(request);
-  if (!site) return neutralNotFound();
+export async function claimStep(request: Request, site: SiteOf, posted: URLSearchParams): Promise<Response> {
   const call = callFor(request);
-  /* The claim switch read (it sends no code and counts toward no limit) does not depend on the session read: asked together; unused when the visitor is signed in. */
-  const [me, available] = await Promise.all([
-    memberMe({ host: call.host, token: call.member_token }, { env: call.env }),
-    memberClaimAvailable({ host: call.host, visitor_ip: call.visitor_ip }, { env: call.env }),
-  ]);
-  if (me.state === "ok") return redirect(HOME_PATH);
-  if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
-  if (!available) return neutralNotFound();
-  const response = page(site, claimModel());
-  if (call.member_token) clearCookie(response, request, MEMBER);
-  if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the first step
-  return response;
-}
-
-export async function POST(request: Request): Promise<Response> {
-  const site = await siteFor(request);
-  if (!site) return neutralNotFound();
-  if (!postIsSameOrigin(request)) return forbidden();
-  const call = callFor(request);
-  const posted = await postedForm(request);
-  const action = posted.get("action") ?? "request";
+  const action = posted.get("action") ?? "";
   const base = { host: call.host, visitor_ip: call.visitor_ip };
   const c = { env: call.env };
-
-  if (action === "restart") {
-    const response = page(site, claimModel());
-    clearCookie(response, request, MEMBER_PRE);
-    return response;
-  }
 
   if (action === "verify" || action === "finish" || action === "username" || action === "email_send" || action === "email_verify" || action === "email_change") {
     if (!call.binding) return page(site, claimModel({ step: "code", error_code: "code_expired", error_message: EXPIRED, field_errors: { code: EXPIRED } }));
@@ -79,6 +50,8 @@ export async function POST(request: Request): Promise<Response> {
       }
       /* An overseas mobile (the backend says email_proof_required) proves an email first; a +63 mobile goes straight to the username as before. */
       const carried = { ticket: r.ticket, full_name: r.full_name, email: r.email, final_username: r.username, username_step: r.username_step };
+      /* A claim code that went to the invitation's email already proved it (email_verified): no email step. */
+      if (r.email_verified) return page(site, claimModel({ step: r.username_step ? "username" : "finish", ...carried, proof: "verified" }));
       if (r.email_proof_required) return page(site, claimModel({ step: "email", ...carried, proof: "1" }));
       /* An affiliate invite has no username step (the backend says username_step false): straight to the name and email. */
       return page(site, claimModel({ step: r.username_step ? "username" : "finish", ...carried }));
@@ -125,27 +98,21 @@ export async function POST(request: Request): Promise<Response> {
     return response;
   }
 
-  if (action !== "request" && action !== "resend") return neutralNotFound();
+  if (action !== "resend") return neutralNotFound();
   const binding = call.binding || newToken();
-  const username = (posted.get("username") ?? "").trim();
-  const mobileRaw = posted.get("mobile") ?? "";
-  const withBinding = { ...base, binding };
-  const result = action === "request"
-    ? await memberClaimRequest({ ...withBinding, username, mobile: contactOf(mobileRaw) }, c)
-    : await memberClaimResend(withBinding, c);
+  const result = await memberClaimResend({ ...base, binding }, c);
   if (result.state === "unavailable") return neutralNotFound();
-  const step = action === "request" ? "details" : "code";
   let response: Response;
   if (result.state === "ok") {
     response = page(site, claimModel({ step: "code", message: result.message, resend_in: COUNTDOWN }));
   } else if (result.state === "refused") {
-    const { model, status } = refused(result, { step, username, mobile: mobileRaw });
+    const { model, status } = refused(result, { step: "code" });
     response = page(site, model, status);
   } else {
-    response = page(site, failedModel({ step, username, mobile: mobileRaw }));
+    response = page(site, failedModel({ step: "code" }));
   }
   setCookie(response, request, MEMBER_PRE, binding, MEMBER_PRE_MAX_AGE);
   return response;
 }
 
-export { neutralNotFound as PUT, neutralNotFound as PATCH, neutralNotFound as DELETE, neutralNotFound as OPTIONS };
+

@@ -333,7 +333,8 @@ export function canLegacyDistributor(member: Pick<Member, "capabilities"> | null
   return member?.capabilities?.legacy_distributor === true;
 }
 
-export type SignInAnswer = { step: string; message: string; offer_email: boolean };
+/* `next` says what the page shows after a request: "code_sent" (missing means the same), "username" (an unclaimed legacy invite matched), "claimed" or "not_found" (LEGACY-CLAIM-VIA-SIGNIN). */
+export type SignInAnswer = { step: string; message: string; offer_email: boolean; next?: string; sent_to?: string };
 
 /** What Django refused with: its status, error code and message, and the first message of each field. */
 export type MemberRefusal = { state: "refused"; status: number; code: string; message: string; fields: Record<string, string> };
@@ -446,6 +447,19 @@ export function memberSignInRequest(args: SignInStep & { contact: string }, c: C
   return memberPost("signin/request", args, answer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
 }
 
+/** The legacy claim's username step: the contact is the one the sign-in request stored (Django never takes it from the browser). `next` is "code_sent", or "username_mismatch", "claimed" or "no_email" (a message, nothing sent). */
+export type SignInUsernameAnswer = { next: string; message: string; channel: string; sent_to: string };
+export function memberSignInUsername(args: SignInStep & { username: string }, c: Calls) {
+  return memberPost(
+    "signin/username",
+    args,
+    (body): SignInUsernameAnswer | null => (record(body) && typeof body.message === "string"
+      ? { next: typeof body.next === "string" ? body.next : "code_sent", message: body.message, channel: typeof body.channel === "string" ? body.channel : "", sent_to: typeof body.sent_to === "string" ? body.sent_to : "" }
+      : null),
+    c.env, c.fetchImpl ?? fetch, c.log ?? logMember,
+  );
+}
+
 export function memberSignInResend(args: SignInStep, c: Calls) {
   return memberPost("signin/resend", args, answer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
 }
@@ -469,7 +483,7 @@ export function memberSignInVerify(args: SignInStep & { code: string }, c: Calls
    signin/verify. A 404 means the claim switch (DISTRIBUTOR_CLAIM_ENABLED) is off. */
 
 /** `username` is the prefill for the final-username step: "" when the backend has no usable one. `username_step` is false for an affiliate invite (no Santé account): no username step, finish sends none. */
-export type ClaimVerified = { ticket: string; full_name: string; email: string; username: string; username_step: boolean; email_proof_required: boolean };
+export type ClaimVerified = { ticket: string; full_name: string; email: string; username: string; username_step: boolean; email_proof_required: boolean; email_verified: boolean };
 
 /** The claim's own answer: `step` and `message` only. BE-1 sends no `offer_email` (that is sign-in's), so it is optional here. */
 export type ClaimAnswer = { step: string; message: string; offer_email: boolean };
@@ -479,9 +493,6 @@ function claimAnswer(body: unknown): ClaimAnswer | null {
     : null;
 }
 
-export function memberClaimRequest(args: SignInStep & { username: string; mobile: string }, c: Calls) {
-  return memberPost("claim/request", args, claimAnswer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
-}
 
 export function memberClaimResend(args: SignInStep, c: Calls) {
   return memberPost("claim/resend", args, claimAnswer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
@@ -492,7 +503,7 @@ export function memberClaimVerify(args: SignInStep & { code: string }, c: Calls)
     "claim/verify",
     args,
     (body): ClaimVerified | null => (record(body) && typeof body.ticket === "string" && body.ticket
-      ? { ticket: body.ticket, full_name: typeof body.full_name === "string" ? body.full_name : "", email: typeof body.email === "string" ? body.email : "", username: typeof body.username === "string" ? body.username : "", username_step: body.username_step !== false, email_proof_required: body.email_proof_required === true }
+      ? { ticket: body.ticket, full_name: typeof body.full_name === "string" ? body.full_name : "", email: typeof body.email === "string" ? body.email : "", username: typeof body.username === "string" ? body.username : "", username_step: body.username_step !== false, email_proof_required: body.email_proof_required === true, email_verified: body.email_verified === true }
       : null),
     c.env, c.fetchImpl ?? fetch, c.log ?? logMember,
   );

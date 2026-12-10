@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { GET as homeGet, POST as homePost } from "../src/app/dashboard/route.ts";
 import { dashGet, dashPost } from "../src/lib/dashboard-route.ts";
 import { siteUnavailable } from "../src/views/neutral.ts";
+import { resetSiteLookupCache } from "../src/lib/django.ts";
 import { SITE } from "./site.ts";
 
 /* While the API is down (a rollout), a dashboard page says "We're updating the site." with a 503; an unknown site keeps the neutral 404. */
@@ -12,6 +13,7 @@ const HOST = "demo-store.negosyotest.com";
 
 async function withApi(answer: () => Response, run: () => Promise<void>): Promise<void> {
   const names = ["STOREFRONT_API_BASE", "STOREFRONT_SERVER_SECRET", "STOREFRONT_HOST_ALIASES", "VERCEL"];
+  resetSiteLookupCache(); // the last-good record is per process; each case starts empty
   const before = { fetch: globalThis.fetch, error: console.error, env: names.map((n) => process.env[n]) };
   globalThis.fetch = (async () => answer()) as typeof fetch;
   console.error = () => {};

@@ -240,7 +240,7 @@ function makeClock() {
   };
 }
 
-async function openPage(extra: Record<string, unknown> = {}) {
+async function openPage(extra: Record<string, unknown> = {}, hook?: { items?: unknown[]; onFetch?: (method: string, url: string) => Promise<unknown> | undefined }) {
   const clock = makeClock();
   type Node = { setAttribute(k: string, v: string): void; appendChild(n: Node): void; querySelector(s: string): Node | null; textContent: string };
   const doc = makeDocument() as unknown as { body: Node; createElement(t: string): Node; fire(t: string): void; getElementById(id: string): Node | null; hidden: boolean; querySelectorAll: () => unknown[]; querySelector: (s: string) => Node | null };
@@ -252,9 +252,10 @@ async function openPage(extra: Record<string, unknown> = {}) {
   doc.hidden = false;
   const calls: string[] = [];
   const streams: string[] = [];
-  const conversation = { items: [{ ref: WC, display_name: "Maria Santos", snippet: "Hi po", updated_at: "2026-12-03T23:00:00Z", channel: "webchat", source: "stored", status: "open", unread: false }], stored_next_cursor: null, unread_total: 0 };
+  const conversation = { items: hook?.items ?? [{ ref: WC, display_name: "Maria Santos", snippet: "Hi po", updated_at: "2026-12-03T23:00:00Z", channel: "webchat", source: "stored", status: "open", unread: false }], stored_next_cursor: null, unread_total: 0 };
   const fetch = (url: string, opts: { method: string }) => {
     calls.push(`${opts.method} ${url}`);
+    const custom = hook?.onFetch?.(opts.method, url); if (custom) return custom;
     const found = /\/dashboard\/store\/api\/inquiries\/conversations\/\?/.test(url);
     const answer = found ? { status: 200, body: conversation } : { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
     return Promise.resolve({ ok: answer.status === 200, status: answer.status, json: () => Promise.resolve(answer.body) });
@@ -272,7 +273,7 @@ async function openPage(extra: Record<string, unknown> = {}) {
   inbox.show("inbox", "");
   await clock.settle();
   const lists = () => calls.filter((c) => /conversations\/\?/.test(c)).length;
-  return { clock, doc, calls, streams, inbox, lists, winListeners };
+  return { clock, doc, calls, streams, inbox, lists, winListeners, window };
 }
 
 test("the page reads through the proxy only (never Django, no site in the path) and opens no live stream", async () => {
@@ -323,4 +324,63 @@ test("polling: leaving the page stops it", async () => {
   const n = t.calls.length;
   await t.clock.advance(120000);
   assert.equal(t.calls.length, n);
+});
+
+test("instant hide on close (z8uq9mrkhp): the pure helpers", async () => {
+  const t = await openPage();
+  const util = (t.window.NOStoreInbox as { util: { withoutHeld(i: { ref: string }[], h: Record<string, boolean>): { ref: string }[]; leavesList(f: string, to: string): boolean } }).util;
+  const items = [{ ref: "a" }, { ref: "b" }, { ref: "c" }];
+  assert.deepEqual(util.withoutHeld(items, { b: true }).map((i) => i.ref), ["a", "c"]);
+  assert.equal(util.withoutHeld(items, {}).length, 3);
+  assert.equal(util.leavesList("open", "closed"), true);
+  assert.equal(util.leavesList("closed", "open"), true);
+  assert.equal(util.leavesList("open", "open"), false);
+  assert.equal(util.leavesList("closed", "closed"), false);
+});
+
+async function closeFlow(closeAnswer: { status: number; body: unknown }) {
+  const iso = "2026-12-03T23:00:00Z";
+  const two = [
+    { ref: WC, display_name: "Maria Santos", snippet: "Hi po", updated_at: iso, channel: "webchat", source: "stored", status: "open", unread: false },
+    { ref: FM, display_name: "Jose Reyes", snippet: "Hello", updated_at: "2026-12-03T22:00:00Z", channel: "messenger", source: "stored", status: "open", unread: false },
+  ];
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => { release = r; });
+  const t = await openPage({}, {
+    items: two,
+    onFetch: (method, url) => {
+      if (method === "POST" && url.includes(`/conversations/${WC}/close/`)) return gate.then(() => ({ ok: closeAnswer.status < 400, status: closeAnswer.status, json: () => Promise.resolve(closeAnswer.body) }));
+      if (method === "GET" && url.includes(`/conversations/${WC}/`) && !url.includes("?")) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ref: WC, channel: "webchat", status: "open", display_name: "Maria Santos", messages: [], reply: { open: true } }) });
+      return undefined;
+    },
+  });
+  type N = { tagName: string; classList: { contains(c: string): boolean }; getAttribute(k: string): string | null; fire(t: string): void; all(f: (n: N) => boolean): N[] };
+  const root = t.doc.getElementById("ib-root") as unknown as N;
+  const rows = () => root.all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item")).map((n) => n.getAttribute("data-ref"));
+  const wcRow = () => root.all((n) => n.tagName === "BUTTON" && n.getAttribute("data-ref") === WC)[0];
+  assert.deepEqual(rows().sort(), [FM, WC].sort());
+  wcRow().fire("click"); await t.clock.settle();
+  const closeBtn = () => root.all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-open"))[0];
+  assert.ok(closeBtn(), "the thread is open with its Close button");
+  return { t, rows, closeBtn, release, root };
+}
+
+test("closing one conversation hides its row at once (Open filter), before the server answers, and a poll in flight does not bring it back", async () => {
+  const f = await closeFlow({ status: 200, body: { ref: WC, status: "closed" } });
+  f.closeBtn().fire("click"); await f.t.clock.settle();
+  assert.deepEqual(f.rows(), [FM], "gone before the POST has answered");
+  await f.t.clock.advance(15000); /* a list poll lands while the close is still running */
+  assert.deepEqual(f.rows(), [FM], "the poll does not flash it back");
+  f.release(); await f.t.clock.settle();
+  assert.deepEqual(f.rows(), [FM], "still gone after the server answered");
+  await f.t.clock.advance(15000);
+  assert.deepEqual(f.rows(), [FM]);
+});
+
+test("a failed close puts the row back", async () => {
+  const f = await closeFlow({ status: 500, body: { error: { code: "x", message: "m" } } });
+  f.closeBtn().fire("click"); await f.t.clock.settle();
+  assert.deepEqual(f.rows(), [FM]);
+  f.release(); await f.t.clock.settle();
+  assert.deepEqual(f.rows().sort(), [FM, WC].sort(), "back where it was");
 });

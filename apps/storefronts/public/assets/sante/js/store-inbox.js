@@ -279,6 +279,10 @@
   /* A Messenger thread's 24-hour reply window (reply_window.open); only a Messenger thread can have it closed. */
   var NOTE_WINDOW = "You can reply within 24 hours of the customer's last message.";
   function windowClosed(channel, t) { return channel === "messenger" && !!t && !!t.reply_window && t.reply_window.open === false; }
+  /* Instant hide on close (ClickUp z8uq9mrkhp): a ref in `hold` is a conversation whose close (or reopen) request is still running. The list leaves it out at once, and a background
+     read that lands meanwhile cannot bring it back (rebuild() applies this). leavesList: does the change take the row out of the list the status filter shows? */
+  function withoutHeld(items, hold) { return hold ? items.filter(function (i) { return !has(hold, i.ref); }) : items; }
+  function leavesList(filterStatus, to) { return (filterStatus === "open" && to === "closed") || (filterStatus === "closed" && to === "open"); }
   function filterItems(items, filter) {
     return filter && filter !== "all" ? items.filter(function (i) { return channelOf(i) === filter; }) : items;
   }
@@ -576,7 +580,7 @@
 
   function fresh() {
     return { site: null, state: "loading", fail: null, items: [], filter: "all", stNext: null, chat: null,
-      closing: false, pick: null, sel: null, selName: "", thread: null, tstate: "", tfail: null, drafts: {}, notice: null, key: null, sending: false,
+      closing: false, pick: null, hold: {}, settle: [], sel: null, selName: "", thread: null, tstate: "", tfail: null, drafts: {}, notice: null, key: null, sending: false,
       mode: MODE, tab: "", setOn: "", bulkTab: null, schedTab: null, q: "", qText: "", qTimer: null, status: "open", unread: "", answered: "", pool: [], cmNext: null, more: { conv: false, cm: false }, ex: { conv: false, cm: false } };
   }
   function reveal(on) {
@@ -738,7 +742,7 @@
   /* S.items is what the list shows: the pool, newest first, without what is held back. */
   function rebuild() {
     S.more = { conv: !!S.stNext, cm: !!S.cmNext };
-    S.items = visibleOf(S.pool, S.more);
+    S.items = withoutHeld(visibleOf(S.pool, S.more), S.hold);
   }
   function load(refresh) {
     var mine = ++token;
@@ -767,7 +771,7 @@
     readFirst(sourcesFor(S.filter, S.status, MODE)).then(function (r) {
       if (mine !== token || !S || r.unauth) return;
       if (!r.ok) { reveal404(r.fail); S.state = "failed"; S.fail = failure(r.fail); redraw(); return; }
-      ingest(r, false); S.lsig = sigNow();
+      ingest(r, false); holdFlush(); S.lsig = sigNow();
       S.state = stateFor(S.items); S.fail = null;
       if (r.conv) { takeUnread(r.conv); takeSmsUnread(r.conv); }
       reveal(true);
@@ -1742,21 +1746,45 @@
   }
   /* ---------- close and reopen ---------- */
 
+  /* Refs held out of the list while their request runs (see withoutHeld). holdLater keeps them out until the next full list read has settled (or 20 s), so a read that began before the
+     server answered cannot bring them back; holdFlush ends that. */
+  function holdAdd(refs) { refs.forEach(function (r) { S.hold[r] = true; }); rebuild(); }
+  function holdDrop(refs) { refs.forEach(function (r) { delete S.hold[r]; }); rebuild(); }
+  function holdLater(refs) {
+    var st = S; refs.forEach(function (r) { st.settle.push(r); });
+    setTimeout(function () { if (S === st) { holdFlush(); if (byId("ib-listbody")) drawList(); } }, 20000);
+  }
+  function holdFlush() { if (!S || !S.settle.length) return; var refs = S.settle; S.settle = []; holdDrop(refs); }
   function setStatus(b, to) {
     if (S.closing || !S.sel) return;
-    var mine = tload, ref = S.sel, st = S;
+    var mine = tload, ref = S.sel, st = S, gone = leavesList(S.status, to);
+    var was = S.thread ? { status: S.thread.status, reply: S.thread.reply } : null, wasNotice = S.notice;
     S.closing = true; busy(b, true);
+    /* at once, before the server answers: the row leaves the list and the thread shows its new state; both are put back if the request fails */
+    if (gone) holdAdd([ref]);
+    if (S.thread) { S.thread.status = to; S.thread.reply = { open: to === "open", reason: to === "open" ? "" : "closed" }; }
+    S.notice = null;
+    drawList(); drawThread(to === "open");
+    var nb = byId("ib-threadpane") && byId("ib-threadpane").querySelector ? byId("ib-threadpane").querySelector(".ib-open") : null; busy(nb, true);
+    function undo() {
+      if (gone) holdDrop([ref]);
+      if (S.thread && was) { S.thread.status = was.status; S.thread.reply = was.reply; }
+      S.notice = wasNotice; drawList(); drawThread(to !== "open");
+    }
     D.call("POST", base() + "conversations/" + encodeURIComponent(ref) + "/" + (to === "closed" ? "close" : "reopen") + "/", null, true).then(function (res) {
       st.closing = false;
       if (res.status === 401) return;
-      if (S !== st || mine !== tload || S.sel !== ref) return;
-      busy(b, false);
+      if (S !== st) return;
       if (!res.ok) {
+        if (mine === tload && S.sel === ref) undo(); else if (gone) { holdDrop([ref]); drawList(); }
         D.toast("That did not work", res.status === 409 ? msgOf(res, "That visitor already has another open conversation.") : msgOf(res, "We could not change this conversation. Please try again."), "error");
         return;
       }
       var status = res.data && res.data.status === "closed" ? "closed" : "open";
-      S.items.forEach(function (i) { if (i.ref === ref) i.status = status; });
+      S.pool.forEach(function (i) { if (i.ref === ref) i.status = status; });
+      if (gone) { S.pool = S.pool.filter(function (i) { return i.ref !== ref; }); holdLater([ref]); rebuild(); }
+      if (mine !== tload || S.sel !== ref) { drawList(); return; }
+      busy(b, false);
       if (S.thread) { S.thread.status = status; S.thread.reply = { open: status === "open", reason: status === "open" ? "" : "closed" }; }
       S.notice = null;
       drawList(); drawThread(status === "open");
@@ -1861,19 +1889,19 @@
     var pk = S && S.pick; if (!pk || pk.busy) return;
     var refs = pickRefs().slice(0, PICK_MAX); if (!refs.length) return;
     var st = S, openRef = S.sel && refs.indexOf(S.sel) >= 0 ? S.sel : "";
-    pk.busy = true; pk.note = ""; pickSync();
+    /* at once: the chosen rows leave the list and select mode ends; they come back if the request fails */
+    S.pick = null; holdAdd(refs); drawList(); pickPaint();
     D.call("POST", base() + "bulk-close/", { refs: refs }, true).then(function (res) {
       if (res.status === 401) return;
       if (S !== st) return;
-      pk.busy = false;
-      if (!res.ok) { if (S.pick === pk) pickSync(); D.toast("That did not work", msgOf(res, "We could not close those conversations. Please try again."), "error"); return; }
+      if (!res.ok) { holdDrop(refs); drawList(); D.toast("That did not work", msgOf(res, "We could not close those conversations. Please try again."), "error"); return; }
       var d = res.data && typeof res.data === "object" ? res.data : {};
       var closed = typeof d.closed === "number" ? Math.max(0, Math.floor(d.closed)) : 0, skipped = typeof d.skipped === "number" ? Math.max(0, Math.floor(d.skipped)) : 0;
       var line = closed + " closed" + (skipped ? " (" + skipped + " skipped)" : "");
-      if (S.pick === pk) { S.pick = null; drawList(); pickPaint(); }
       D.toast(line, "", "success"); say(line + ".");
-      load(true); /* read the list again with the filters as they are: the closed ones leave the Open filter */
-      if (openRef && S.sel === openRef) fetchThread(true); /* the open conversation shows its real state, Closed or still open if it was skipped */
+      holdLater(refs); /* kept out until the re-read below has landed: the closed ones are gone from it, a skipped one comes back */
+      load(true);
+      if (openRef && S.sel === openRef) fetchThread(true);
     });
   }
   document.addEventListener("keydown", function (e) {
@@ -2083,7 +2111,7 @@
 
   window.NOStoreInbox = { show: show, hide: hide, probe: probe, setTab: setTab,
     util: { dayKey: dayKey, listTime: listTime, dayLabel: dayLabel, whenText: whenText, initialsOf: initialsOf, ordered: ordered, bubbleText: bubbleText,
-      newKey: newKey, failure: failure, channelOf: channelOf, filterItems: filterItems, chipFor: chipFor,
+      newKey: newKey, failure: failure, channelOf: channelOf, filterItems: filterItems, withoutHeld: withoutHeld, leavesList: leavesList, chipFor: chipFor,
       failCodes: failCodes, failTextOf: failTextOf, chatBanner: chatBanner, windowClosed: windowClosed,
       grouped: grouped, windowNotice: windowNotice, badgeText: badgeText,
       timeOf: timeOf, sortNewest: sortNewest, horizonOf: horizonOf, visibleOf: visibleOf, nextSource: nextSource, mergeSource: mergeSource,

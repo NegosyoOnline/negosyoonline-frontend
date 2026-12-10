@@ -6,7 +6,10 @@
    STOREFRONT_API_BASE       the API origin. Defaults to staging, so a deploy with no
                              variables set never talks to production.
    STOREFRONT_HOST_ALIASES   local use only: "www.santetest.com=demo-store.negosyotest.com",
-                             comma-separated. Unset on Vercel. */
+                             comma-separated. Unset on Vercel.
+   STOREFRONT_MEMBER_HOST    the one host that serves the member dashboard (e.g. "santebarleyph.com"). Set, the member routes
+                             (/dashboard/**) of the site served at that host answer a redirect to it on every other host mapped
+                             to the same site (src/lib/member-host.ts). Unset or empty: no redirect anywhere (local, staging, tests). */
 
 export type StorefrontEnv = {
   apiBase: string;
@@ -22,6 +25,14 @@ export function storefrontEnv(source: Record<string, string | undefined> = proce
     secret: (source.STOREFRONT_SERVER_SECRET || "").trim(),
     hostAliases: source.STOREFRONT_HOST_ALIASES || "",
   };
+}
+
+/** STOREFRONT_MEMBER_HOST, normalised: lowercase, no scheme, no path, no port, no trailing dot. "" (not set, or not a plain host name)
+    means the member routes are served on every host, exactly as before. */
+export function memberHost(source: Record<string, string | undefined> = process.env): string {
+  const raw = (source.STOREFRONT_MEMBER_HOST || "").trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
+  const host = raw.split(/[/?#]/)[0].replace(/:\d*$/, "").replace(/\.+$/, "");
+  return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/.test(host) ? host : "";
 }
 
 /** STOREFRONT_MOBILE_APP_URL: where the Santé Mobile App can be opened or installed (a store link), shown to a signed-in member in place

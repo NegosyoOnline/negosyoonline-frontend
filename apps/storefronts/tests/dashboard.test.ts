@@ -491,3 +491,9 @@ test("the +63 mobile box and the text inputs of the card form and the lock dialo
   assert.match(css, /\.mp-reg \.fld \.inp, \.mp-reg \.fld \.sc-phone, \.pk-who \.fld \.inp, \.pk-who \.fld \.sc-phone \{ box-sizing: border-box; height: 48px;/);
   assert.doesNotMatch(css, /^\.sc-phone \{/m);
 });
+
+test("the card form's Month, Day and Year dropdown boxes are 48px like the text inputs, scoped to .mp-reg", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-purchases.css"), "utf8");
+  assert.match(css, /\.mp-reg \.mp-dob-row \.pk-select-box \{ box-sizing: border-box; height: 48px;/);
+  assert.match(css, /grid-column: 1 \/ -1;/, "the phone wrap stays");
+});

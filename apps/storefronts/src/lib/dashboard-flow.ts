@@ -96,13 +96,13 @@ function render(
   const inTimeline = !!all && !!pack && all.some((c) => c.order_number === pack.order_number);
   const locked = !!pack?.lock;
   /* DELIVERY-ADDRESS-EXPLICIT (ClickUp z8uq9mt5z9): while the details form is open (and the card is not locked) it is drawn inside this order's purchase card in the timeline, not as a second card. */
-  const inline = !!reg && reg.details_form && !locked && inTimeline;
+  const inline = !!reg && !locked && inTimeline; // every state: the Membership row of the order is the one place the registration shows
   const panels = homePanels({ pack, registration: reg, mobile, pack_errors: over.pack_errors, reg_errors: over.reg_errors, posted, terms, order, timeline: inTimeline, inline_registration: inline });
-  const selectOpen = locked || (inline && !mobile.pending); // the house dropdown: the lock dialog's and the details form's date of birth
+  const selectOpen = locked || (inline && !!reg?.details_form && !mobile.pending); // the house dropdown: the lock dialog's and the details form's date of birth
   const addressOpen = !!reg?.needs_address && reg.details_form && !mobile.pending; // the details form carries the delivery block (and its picker)
   const scripts = ["js/pack-dashboard.js", ...(selectOpen ? ["js/pack-select.js"] : []), ...(locked ? HOME_SCRIPTS : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : []), ...((mobile.pending && !mobile.locked) || addressOpen ? ["js/phone-box.js"] : []), ...(addressOpen ? ["js/pack-address.js"] : [])]; // phone-box.js: the +63 box of the mobile check and of the delivery block; pack-address.js: the delivery block's picker
   const ch = chrome(d.site, d.now, d.member);
-  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, shop, registration: inline && pack && reg ? { order_number: pack.order_number, form: registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) } : undefined });
+  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, shop, registration: inline && pack && reg ? { order_number: pack.order_number, form: reg.details_form ? registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) : null, label: reg.label, line: reg.line, registered: reg.status === "registered" } : undefined });
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}</div>`;
   return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...scripts, "js/pack-receipt.js"], styles: [...(selectOpen ? ["css/pack-select.css"] : []), ...(addressOpen ? ["css/pack-picker.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css"] }), status);
 }
@@ -309,7 +309,7 @@ export async function registrationPost(d: Dash, kind: Kind, text: Record<string,
     kind === "mobile_send" ? await registrationMobileSend({ ...a, mobile: (text.mobile ?? "").trim() || undefined }, d.calls)
     : kind === "mobile_verify" ? await registrationMobileVerify({ ...a, code: (text.code ?? "").trim() }, d.calls)
     : await registrationDetails({ ...a, date_of_birth: (text.date_of_birth ?? "").trim(), ...dobParts(text), desired_username: text.desired_username ?? "", alternate_username: text.alternate_username ?? "", ...termsOf(text), ...addressOf(text) }, d.calls);
-  if (r.state === "ok") return redirect(PURCHASES_PATH);
+  if (r.state === "ok") return redirect(`${PURCHASES_PATH}#pp-dash-orders`); // the order cards (the registration card is gone once saved)
   if (r.state === "unavailable") return neutralNotFound();
   if (r.state === "failed") return tryAgain();
   if (r.status === 401) return signedOut(d);

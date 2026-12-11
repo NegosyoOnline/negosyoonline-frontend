@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { addressOf, purchasesPage, proofGet, registrationPost, resubmitPost, type Dash } from "../src/lib/dashboard-flow.ts";
 import { pesos } from "../src/views/sante/pack-member.ts";
@@ -216,7 +218,7 @@ test("the details post sends the one date as is, the usernames and the address b
   });
   const f = fake({ "member/me": [ME], "member/registration/details": [ok({ registration: REG, mobile: MOBILE })] });
   const r = await registrationPost(dashOf(f), "details", { date_of_birth: "1990-03-07", desired_username: "juan12345", alternate_username: "juan54321" });
-  assert.equal(r.headers.get("location"), "/dashboard/purchases/");
+  assert.equal(r.headers.get("location"), "/dashboard/purchases/#pp-dash-orders");
   assert.deepEqual(f.calls.find((c) => c.path === "member/registration/details")!.body, {
     host: "demo.negosyotest.com", visitor_ip: "", token: "M".repeat(43), date_of_birth: "1990-03-07",
     desired_username: "juan12345", alternate_username: "juan54321",
@@ -442,4 +444,34 @@ test("a registered card keeps the separate-card path off: no form, the timeline 
   const body = await (await purchasesPage(dashOf(inCard(reg)))).text();
   assert.doesNotMatch(body, /class="mp-reg"/);
   assert.doesNotMatch(body, /<details class="mp-fold" open>/);
+});
+
+test("every non-form state shows in the order's Membership row only, never as a separate card; the row carries the registration's label and line", async () => {
+  const states = [
+    { ...REG, status: "details_received", label: "Details received", line: "We have your details and will register you.", details_form: false },
+    { ...REG, status: "waiting", label: "Waiting for payment", line: "We register you once payment is verified.", details_form: false },
+    { ...REG, status: "details_erased", label: "Details needed", line: "Your details were removed. Add them again.", details_form: false },
+    { ...REG, status: "cancelled", label: "Cancelled", line: "This registration was cancelled.", details_form: false },
+  ];
+  for (const reg of states) {
+    const body = await (await purchasesPage(dashOf(inCard(reg)))).text();
+    assert.doesNotMatch(body, /<section class="pk-card" id="registration"/, reg.status);
+    assert.doesNotMatch(body, /Santé membership registration/, reg.status);
+    assert.doesNotMatch(body, /class="mp-reg"/, reg.status);
+    assert.match(body, new RegExp(`<dt>Membership</dt><dd><b>${reg.label}</b><br>${reg.line.replace(/\./g, "\\.")}`), reg.status);
+  }
+  const done = { ...REG, status: "registered", label: "Registered", line: "Registered.", details_form: false, sante_member_id: "SM-1" };
+  const body = await (await purchasesPage(dashOf(inCard(done)))).text();
+  assert.doesNotMatch(body, /<section class="pk-card" id="registration"/);
+});
+
+test("when the order is not in the timeline the separate card stays, as the fallback", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack(), registration: { ...REG, details_form: false, label: "Details received" } })], "member/orders": [err(500, "x", "x")] });
+  assert.match(await (await purchasesPage(dashOf(f))).text(), /<section class="pk-card" id="registration"/);
+});
+
+test("the date of birth row wraps Month over Day and Year below 520px, so the three read in full at 375px", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-purchases.css"), "utf8");
+  assert.match(css, /@media \(max-width: 520px\) \{ \.mp-reg \.mp-dob-row \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
+  assert.match(css, /\.mp-reg \.mp-dob-row > :first-child \{ grid-column: 1 \/ -1; \}/);
 });

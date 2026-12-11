@@ -64,7 +64,8 @@ function shipmentLine(c: OrderCard): string {
   return "Preparing your order";
 }
 
-function event(c: OrderCard, regForm: Markup | null = null): Markup {
+function event(c: OrderCard, reg: PurchasesArgs["registration"] = undefined): Markup {
+  const regForm = reg?.form ?? null;
   const p = pillOf(c);
   const paid = isPaid(c);
   const cls = p.cls === "rej" ? " mp-event-rej" : "";
@@ -89,7 +90,7 @@ function event(c: OrderCard, regForm: Markup | null = null): Markup {
       <div><dt>Shipping fee</dt><dd>${c.shipping_label}</dd></div>
       ${c.courier || c.tracking ? html`<div><dt>Waybill</dt><dd>${c.courier}${c.courier && c.tracking ? " · " : ""}${c.tracking}</dd></div>` : ""}
       ${c.address ? html`<div><dt>Deliver to</dt><dd>${c.receiver_name}${c.receiver_mobile ? html` &middot; ${c.receiver_mobile}` : ""}<br>${c.address}</dd></div>` : ""}
-      ${m ? html`<div><dt>Membership</dt><dd><b>${m.label}</b><br>${m.registered ? REGISTERED_LINE : m.line}${m.registered && m.sante_member_id ? html`<br>Member / Reference ID ${m.sante_member_id}` : ""}</dd></div>` : ""}
+      ${m ? html`<div><dt>Membership</dt><dd><b>${!m.registered && reg ? reg.label || m.label : m.label}</b><br>${m.registered ? REGISTERED_LINE : reg && reg.line ? reg.line : m.line}${m.registered && m.sante_member_id ? html`<br>Member / Reference ID ${m.sante_member_id}` : ""}</dd></div>` : ""}
     </dl>
     ${regForm ?? ""}
   </details>`;
@@ -139,7 +140,7 @@ function personalEvent(r: ShopOrderRow, k: PersonalKind): Markup {
 
 export type PurchasesArgs = { cards: OrderCard[] | null; name: string; tier: MembershipType; store: string; noPurchaseLine: string; sales?: ShopOrderRow[]; shop?: ShopOrderRow[];
   /** The registration details form (ClickUp z8uq9mt5z9), drawn inside the purchase card of this order, whose fold then starts open. */
-  registration?: { order_number: string; form: Markup } };
+  registration?: { order_number: string; form: Markup | null; label: string; line: string; registered: boolean } };
 type Entry = { at: number; iso: string; view: Markup };
 
 /** The one JSON block the receipt modal reads (contract with pack-receipt.ts): per order number, only fields this page already has. */
@@ -173,7 +174,7 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
   const since = [...paid].reverse()[0];
   const reg = sorted.find((c) => c.membership?.registered && c.membership.sante_member_id)?.membership;
   const entries: Entry[] = [
-    ...sorted.map((c) => ({ at: Date.parse(c.created_at) || 0, iso: c.created_at, view: event(c, a.registration && a.registration.order_number === c.order_number ? a.registration.form : null) })),
+    ...sorted.map((c) => ({ at: Date.parse(c.created_at) || 0, iso: c.created_at, view: event(c, a.registration && a.registration.order_number === c.order_number ? a.registration : undefined) })),
     ...sales.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, SALE_KIND) })),
     ...shop.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, SHOP_KIND) })),
   ].sort((x, y) => y.at - x.at); // stable: the pack orders stay ahead of a sale order of the same instant

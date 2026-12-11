@@ -94,4 +94,4 @@ html[data-theme="dark"] .mp-event-rej { background: rgba(240,104,92,.07); border
 .mp-reg .mp-dob-row { display: grid; grid-template-columns: 1.4fr 1fr 1.1fr; gap: 8px; }
 .mp-reg .mp-dob-row > * { min-width: 0; }
 .mp-reg .btn { margin-top: 4px; }
-@media (max-width: 520px) { .mp-reg .mp-dob-row { grid-template-columns: 1fr 1fr 1fr; gap: 6px; } }
+@media (max-width: 520px) { .mp-reg .mp-dob-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; } .mp-reg .mp-dob-row > :first-child { grid-column: 1 / -1; } }

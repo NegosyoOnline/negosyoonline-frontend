@@ -212,6 +212,7 @@
   function addrDialog(id, opener) {
     var o = find(id); if (!o || !OA()) return;
     delete S.addr[id]; var st = addrState(id), sx = shell(opener);
+    OA().prefill(st.v, (S.details[id] || o).address_prefill); /* the buyer's name and mobile and any address on the account, for the owner to check (z8uq9mt5z9) */
     function paint() {
       var dlg = sx.dlg; sx.title("Add shipping details, order " + o.order_number);
       add(dlg, h("p", "po-note-line", "Enter the delivery address the member gave you. The order stays as it is until you add the shipment."));

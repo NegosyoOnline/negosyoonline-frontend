@@ -12,6 +12,8 @@
      delivery address block (the backend's member/registration/details takes date_of_birth and delivery_address). */
 import { html, safe, type Markup } from "../../lib/html.ts";
 import type { MemberPack, MobileCheck, OrderCard, RegistrationCard } from "../../lib/pack-api.ts";
+import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
+import { mobileDisplay } from "./pack-onboarding.ts";
 import { shortDate } from "./pack-orders.ts";
 import { CHECKOUT_PATH } from "./pack-page.ts";
 import { MSG_NOT_AVAILABLE_NOW } from "./pack-pay.ts";
@@ -148,6 +150,34 @@ ${mobile.code_sent_to ? html`
 /** The active agreement version the terms popup shows (null: none published); only passed while the card needs the terms. */
 export type TermsVersion = { version: number | null };
 
+/** The delivery block of the details form (ClickUp z8uq9mt5z9): who receives the Membership Pack and where. It is pre-filled from the card's
+    address_prefill and drawn with the funnel's picker (address-picker.ts); the picker's plain text inputs underneath keep it posting without a script. */
+function deliveryBlock(idp: string, reg: RegistrationCard, fe: FieldErrors, posted: Record<string, string>): Markup {
+  const pre = reg.address_prefill;
+  const val = (k: string): string => (k in posted ? posted[k] ?? "" : pre[k] ?? "");
+  const text = (name: string, label: string, auto: string, ph: string): Markup => html`<div class="fld"><label for="${idp}-${name}">${label} *</label>
+<input id="${idp}-${name}" class="inp${bad(fe, name)}" type="text" name="${name}" maxlength="200" autocomplete="${auto}" placeholder="${ph}" value="${val(name)}"${aria(fe, name, `${idp}-${name}`)}>
+${fe[name] ? html`<p class="err" id="${idp}-${name}-msg">${fe[name]}</p>` : ""}</div>`;
+  const mobile = "receiver_mobile" in posted ? posted.receiver_mobile ?? "" : mobileDisplay(pre.receiver_mobile ?? "");
+  return html`
+<div class="pp-addr" ${pickerData(ZIP_PATH)}>
+<p class="hint" style="margin:6px 0 12px"><b>Delivery details</b>: who receives your Membership Pack and where.</p>
+${fe.delivery_address ? html`<p class="err" role="alert" style="margin:0 0 10px">${fe.delivery_address}</p>` : ""}
+${text("receiver_name", "Receiver Name", "name", "")}
+<div class="fld"><label for="${idp}-receiver_mobile">Receiver Mobile *</label>
+<div class="sc-phone${bad(fe, "receiver_mobile")}" style="max-width:260px"><span class="sc-phone-prefix">+63</span><input id="${idp}-receiver_mobile" class="sc-phone-input" type="tel" name="receiver_mobile" autocomplete="tel-national" inputmode="numeric" placeholder="9XX XXX XXXX" data-pp-phone value="${mobile}"${aria(fe, "receiver_mobile", `${idp}-receiver_mobile`)}></div>
+${fe.receiver_mobile ? html`<p class="err" id="${idp}-receiver_mobile-msg">${fe.receiver_mobile}</p>` : ""}</div>
+${addressPicker({
+  style: "ob", zipName: "zip",
+  ids: { province: `${idp}-province`, city: `${idp}-city`, barangay: `${idp}-barangay`, zip: `${idp}-zip` },
+  values: { province: val("province"), city: val("city"), barangay: val("barangay"), zip: val("zip") },
+  errors: fe,
+})}
+${text("line", "Street name, Building, House no.", "address-line1", "e.g. 12 Mabini St, Unit 3B")}
+${text("landmark", "Landmark", "off", "e.g. Near the barangay hall")}
+</div>`;
+}
+
 export function detailsForm(idp: string, reg: RegistrationCard, mobile: MobileCheck, e: PanelErrors, posted: Record<string, string> = {}, terms: TermsVersion | null = null): Markup {
   if (mobile.pending) return mobileConfirm(idp, mobile, e);
   const fe = e.field_errors;
@@ -165,19 +195,7 @@ ${fe.desired_username ? html`<p class="err" id="${idp}-u1-msg">${fe.desired_user
 <div class="fld"><label for="${idp}-u2">Secondary Santé Username</label>
 <input id="${idp}-u2" class="inp${bad(fe, "alternate_username")}" type="text" name="alternate_username" maxlength="20" autocomplete="off" autocapitalize="none" value="${posted.alternate_username ?? ""}"${aria(fe, "alternate_username", `${idp}-u2`)}>
 ${fe.alternate_username ? html`<p class="err" id="${idp}-u2-msg">${fe.alternate_username}</p>` : html`<p class="hint">Used if your first choice is taken.</p>`}</div>
-${reg.needs_address ? html`
-<p class="hint" style="margin:6px 0 12px"><b>Delivery address</b>: where we ship your Membership Pack.</p>
-${fe.delivery_address ? html`<p class="err" role="alert" style="margin:0 0 10px">${fe.delivery_address}</p>` : ""}
-<div class="fld"><label for="${idp}-line">House number and street</label>
-<input id="${idp}-line" class="inp${fe.delivery_address ? " bad" : ""}" type="text" name="line" autocomplete="address-line1" value="${posted.line ?? ""}"></div>
-<div class="fld"><label for="${idp}-barangay">Barangay</label><input id="${idp}-barangay" class="inp" type="text" name="barangay" value="${posted.barangay ?? ""}"></div>
-<div class="fld"><label for="${idp}-city">City or municipality</label>
-<input id="${idp}-city" class="inp${fe.delivery_address ? " bad" : ""}" type="text" name="city" autocomplete="address-level2" value="${posted.city ?? ""}"></div>
-<div class="fld"><label for="${idp}-province">Province</label>
-<input id="${idp}-province" class="inp${fe.delivery_address || fe.province ? " bad" : ""}" type="text" name="province" autocomplete="address-level1" value="${posted.province ?? ""}"${fe.province ? html` aria-invalid="true" aria-describedby="${idp}-province-msg"` : ""}>
-${fe.province ? html`<p class="err" id="${idp}-province-msg">${fe.province}</p>` : ""}</div>
-<div class="fld"><label for="${idp}-zip">ZIP code</label><input id="${idp}-zip" class="inp${fe.zip ? " bad" : ""}" type="text" name="zip" inputmode="numeric" autocomplete="postal-code" value="${posted.zip ?? ""}"${fe.zip ? html` aria-invalid="true" aria-describedby="${idp}-zip-msg"` : ""}>
-${fe.zip ? html`<p class="err" id="${idp}-zip-msg">${fe.zip}</p>` : ""}</div>` : ""}
+${reg.needs_address ? deliveryBlock(idp, reg, fe, posted) : ""}
 ${reg.terms_required && terms ? termsField(terms.version, posted, fe) : ""}
 <button class="btn inline" type="submit">Save details</button>
 </form>

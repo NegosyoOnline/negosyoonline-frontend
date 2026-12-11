@@ -211,7 +211,7 @@ test("resubmit on an order that is not rejected goes to My Purchases", async () 
 test("the details post sends the one date as is, the usernames and the address block only when typed", async () => {
   assert.deepEqual(addressOf({}), {});
   assert.deepEqual(addressOf({ line: " 1 Rizal St ", city: "Quezon City", province: "Metro Manila", zip: "1100" }), {
-    delivery_address: { line: "1 Rizal St", barangay: "", city: "Quezon City", province: "Metro Manila", zip: "1100" },
+    delivery_address: { receiver_name: "", receiver_mobile: "", line: "1 Rizal St", barangay: "", city: "Quezon City", province: "Metro Manila", landmark: "", zip: "1100" },
   });
   const f = fake({ "member/me": [ME], "member/registration/details": [ok({ registration: REG, mobile: MOBILE })] });
   const r = await registrationPost(dashOf(f), "details", { date_of_birth: "1990-03-07", desired_username: "juan12345", alternate_username: "juan54321" });
@@ -329,4 +329,69 @@ test("a submit without the tick shows the terms error; a changed version clears 
     "member/pack": [ok({ pack: pack(), registration: REG_TERMS })], "member/registration": [ok({ registration: REG_TERMS, mobile: MOBILE })], pack: [ok(PACK_READ)],
   });
   assert.match(await (await registrationPost(dashOf(none), "details", { ...text, terms: "1" })).text(), /pp-ob-terms-err">Please review and agree/);
+});
+
+/* ---- DELIVERY-ADDRESS-EXPLICIT (ClickUp z8uq9mt5z9): the card's delivery block, pre-filled, posted with the new keys ---- */
+const PREFILL = { receiver_name: "Juan Dela Cruz", receiver_mobile: "+639171234567", line: "12 Mabini St", barangay: "SAN ROQUE", city: "ANTIPOLO", province: "RIZAL", landmark: "Gate 2", zip: "1870" };
+const REG_ADDR = { ...REG, needs_address: true, address_prefill: PREFILL };
+
+test("the card draws the delivery block with the picker and the pre-filled values while needs_address is true, and loads the picker's script and sheet", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack(), registration: REG_ADDR })], "member/registration": [ok({ registration: REG_ADDR, mobile: MOBILE })] });
+  const body = await (await purchasesPage(dashOf(f))).text();
+  assert.match(body, /<b>Delivery details<\/b>: who receives your Membership Pack and where\./);
+  assert.match(body, /name="receiver_name"[^>]*value="Juan Dela Cruz"/);
+  assert.match(body, /name="receiver_mobile"[^>]*value="917 123 4567"/);
+  assert.match(body, /name="province"[^>]*value="RIZAL"/);
+  assert.match(body, /name="city"[^>]*value="ANTIPOLO"/);
+  assert.match(body, /name="barangay"[^>]*value="SAN ROQUE"/);
+  assert.match(body, /name="line"[^>]*value="12 Mabini St"/);
+  assert.match(body, /name="landmark"[^>]*value="Gate 2"/);
+  assert.match(body, /name="zip"[^>]*value="1870"/);
+  assert.match(body, /data-pp-pick-mount/);
+  assert.match(body, /data-ph-provinces=/);
+  assert.match(body, /js\/pack-address\.js\?v=/);
+  assert.match(body, /css\/pack-picker\.css\?v=/);
+});
+
+test("no delivery block, picker script or sheet while needs_address is false", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack(), registration: { ...REG, needs_address: false, address_prefill: PREFILL } })], "member/registration": [ok({ registration: REG, mobile: MOBILE })] });
+  const body = await (await purchasesPage(dashOf(f))).text();
+  assert.match(body, /name="desired_username"/);
+  assert.doesNotMatch(body, /Delivery details/);
+  assert.doesNotMatch(body, /name="receiver_name"|name="landmark"|data-pp-pick-mount/);
+  assert.doesNotMatch(body, /js\/pack-address\.js|css\/pack-picker\.css/);
+});
+
+test("the details post sends the delivery block with the new keys and a 09 mobile", async () => {
+  const f = fake({ "member/me": [ME], "member/registration/details": [ok({ registration: REG, mobile: MOBILE })] });
+  await registrationPost(dashOf(f), "details", {
+    date_of_birth: "1990-03-07", desired_username: "juan12345", alternate_username: "juan54321",
+    receiver_name: " Ana Reyes ", receiver_mobile: "917 555 0705", line: "1 Rizal St", province: "RIZAL", city: "ANTIPOLO", barangay: "SAN ROQUE", landmark: "Gate", zip: "1870",
+  });
+  assert.deepEqual((f.calls.find((c) => c.path === "member/registration/details")!.body as Record<string, unknown>).delivery_address, {
+    receiver_name: "Ana Reyes", receiver_mobile: "09175550705", line: "1 Rizal St", barangay: "SAN ROQUE", city: "ANTIPOLO", province: "RIZAL", landmark: "Gate", zip: "1870",
+  });
+  assert.equal(addressOf({ receiver_mobile: "+63 917 555 0705" }).delivery_address!.receiver_mobile, "09175550705");
+  assert.equal(addressOf({ receiver_mobile: "12345" }).delivery_address!.receiver_mobile, "12345", "a number that is not one is left for the server to refuse");
+});
+
+test("a 422 invalid_address shows each field's message and keeps the typed values over the pre-fill", async () => {
+  const fields = { receiver_name: ["Enter the receiver name."], receiver_mobile: ["Enter a valid mobile number."], barangay: ["Choose your barangay."], landmark: ["Enter a landmark."], zip: ["Enter the 4-digit ZIP code."] };
+  const f = fake({
+    "member/me": [ME, ME], "member/registration/details": [err(422, "invalid_address", "Check the highlighted fields.", fields)],
+    "member/pack": [ok({ pack: pack(), registration: REG_ADDR })], "member/registration": [ok({ registration: REG_ADDR, mobile: MOBILE })], pack: [ok(PACK_READ)],
+  });
+  const r = await registrationPost(dashOf(f), "details", { date_of_birth: "1990-03-07", desired_username: "juan12345", alternate_username: "juan54321", receiver_name: "", receiver_mobile: "12", line: "Typed St", province: "RIZAL", city: "ANTIPOLO", barangay: "", landmark: "", zip: "" });
+  assert.equal(r.status, 200);
+  const body = await r.text();
+  for (const m of ["Enter the receiver name.", "Enter a valid mobile number.", "Choose your barangay.", "Enter a landmark.", "Enter the 4-digit ZIP code."]) assert.match(body, new RegExp(m.replace(/\./g, "\\.")));
+  assert.match(body, /name="line"[^>]*value="Typed St"/);
+  assert.match(body, /name="receiver_name"[^>]*value=""/);
+  assert.match(body, /name="receiver_mobile"[^>]*value="12"/);
+});
+
+test("the registration read keeps address_prefill only while needs_address, as strings", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack(), registration: { ...REG, needs_address: true, address_prefill: { receiver_name: "A", bad: 5 } } })], "member/registration": [ok({ registration: REG_ADDR, mobile: MOBILE })] });
+  const body = await (await purchasesPage(dashOf(f))).text();
+  assert.match(body, /name="receiver_name"[^>]*value="A"/);
 });

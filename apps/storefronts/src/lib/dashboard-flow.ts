@@ -16,7 +16,7 @@ import { redirect, type Call } from "./member.ts";
 import {
   PROOF_MAX_BYTES, fetchOwnProof, memberOrders, memberPack, memberPackResubmit, memberRegistration, registrationDetails,
   registrationMobileSend, registrationMobileVerify,
-  type Calls, type MemberPack, type MobileCheck, type OrderCard, type PackRefusal, type RegistrationCard,
+  type Calls, type DeliveryAddress, type MemberPack, type MobileCheck, type OrderCard, type PackRefusal, type RegistrationCard,
 } from "./pack-api.ts";
 import { memberNotices } from "./notices-api.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
@@ -95,11 +95,12 @@ function render(
   const posted = { ...(over.posted ?? {}), submit_key: randomBytes(12).toString("base64url") };
   const panels = homePanels({ pack, registration: reg, mobile, pack_errors: over.pack_errors, reg_errors: over.reg_errors, posted, terms, order, timeline: !!all && !!pack && all.some((c) => c.order_number === pack.order_number) });
   const locked = !!pack?.lock;
-  const scripts = ["js/pack-dashboard.js", ...(locked ? ["js/pack-select.js", ...HOME_SCRIPTS] : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : []), ...(mobile.pending && !mobile.locked ? ["js/phone-box.js"] : [])]; // phone-box.js: the +63 box of the mobile check
+  const addressOpen = !!reg?.needs_address && reg.details_form && !mobile.pending; // the details form carries the delivery block (and its picker)
+  const scripts = ["js/pack-dashboard.js", ...(locked ? ["js/pack-select.js", ...HOME_SCRIPTS] : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : []), ...((mobile.pending && !mobile.locked) || addressOpen ? ["js/phone-box.js"] : []), ...(addressOpen ? ["js/pack-address.js"] : [])]; // phone-box.js: the +63 box of the mobile check and of the delivery block; pack-address.js: the delivery block's picker
   const ch = chrome(d.site, d.now, d.member);
   const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, shop });
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}</div>`;
-  return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...scripts, "js/pack-receipt.js"], styles: [...(locked ? ["css/pack-select.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css"] }), status);
+  return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...scripts, "js/pack-receipt.js"], styles: [...(locked ? ["css/pack-select.css"] : []), ...(addressOpen ? ["css/pack-picker.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css"] }), status);
 }
 
 /** The Home: the hero, the Announcements & promos panel (nothing when there are none) and the slots M3 fills. A member whose order
@@ -321,11 +322,20 @@ export function termsOf(text: Record<string, string>): { terms?: boolean; agreem
   return { terms: !!text.terms, agreement_version_id: /^[0-9]{1,9}$/.test(text.agreement_version_id ?? "") ? text.agreement_version_id : "" };
 }
 
-const ADDRESS_FIELDS = ["line", "barangay", "city", "province", "zip"] as const;
+const ADDRESS_FIELDS = ["receiver_name", "receiver_mobile", "line", "barangay", "city", "province", "landmark", "zip"] as const;
 
-/** The delivery address block of TWCinc's dashboard form (shown while the member has none); omitted when nothing was typed. */
-export function addressOf(text: Record<string, string>): { delivery_address?: { line: string; barangay: string; city: string; province: string; zip: string } } {
-  const a = Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, (text[k] ?? "").trim()])) as Record<(typeof ADDRESS_FIELDS)[number], string>;
+/** The +63 box posts the ten local digits (9XX XXX XXXX); the API takes 09... or +63.... Anything else goes on as typed, for the server to refuse. */
+function mobileBody(raw: string): string {
+  const d = raw.replace(/\D/g, "");
+  if (/^9\d{9}$/.test(d)) return `0${d}`;
+  if (/^639\d{9}$/.test(d)) return `0${d.slice(2)}`;
+  return raw.trim();
+}
+
+/** The delivery block of the details form (ClickUp z8uq9mt5z9): receiver, place, landmark and ZIP. The ZIP the server derives from the barangay; omitted when nothing was typed. */
+export function addressOf(text: Record<string, string>): { delivery_address?: DeliveryAddress } {
+  const a = Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, (text[k] ?? "").trim()])) as DeliveryAddress;
+  if (a.receiver_mobile) a.receiver_mobile = mobileBody(a.receiver_mobile);
   return ADDRESS_FIELDS.some((k) => a[k]) ? { delivery_address: a } : {};
 }
 

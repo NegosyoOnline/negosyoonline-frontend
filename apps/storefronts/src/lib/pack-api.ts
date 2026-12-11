@@ -503,6 +503,8 @@ export type RegistrationCard = {
   state_version: string;
   sante_member_id: string;
   needs_address: boolean;
+  /** The delivery details to pre-fill (receiver_name, receiver_mobile, line, barangay, city, province, landmark, zip); {} unless needs_address. */
+  address_prefill: Record<string, string>;
   /** True while the order has no Membership Terms acceptance: the details form then carries the terms tick. */
   terms_required: boolean;
 };
@@ -540,12 +542,17 @@ function parsePack(v: unknown): MemberPack | null {
   };
 }
 
+/** An object of strings (anything else dropped): the address_prefill of the registration card and of the owner's order detail. */
+export function strMap(v: unknown): Record<string, string> {
+  return record(v) ? (Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === "string")) as Record<string, string>) : {};
+}
+
 function parseRegistration(v: unknown): RegistrationCard | null {
   if (!record(v) || typeof v.status !== "string") return null;
   return {
     status: v.status, label: str(v.label), line: str(v.line), tone: str(v.tone), details_form: v.details_form === true,
     details_erased: v.details_erased === true, state_version: str(v.state_version), sante_member_id: str(v.sante_member_id),
-    needs_address: v.needs_address === true, terms_required: v.terms_required === true,
+    needs_address: v.needs_address === true, address_prefill: v.needs_address === true ? strMap(v.address_prefill) : {}, terms_required: v.terms_required === true,
   };
 }
 
@@ -588,8 +595,10 @@ export const registrationMobileSend = (args: Member & { mobile?: string }, c: Ca
   packPost("member/registration/mobile/send", args, parseRegAnswer, c);
 export const registrationMobileVerify = (args: Member & { code: string }, c: Calls) =>
   packPost("member/registration/mobile/verify", args, parseRegAnswer, c);
+/** The delivery details the details post carries while the card needs them (ClickUp z8uq9mt5z9). */
+export type DeliveryAddress = { receiver_name: string; receiver_mobile: string; line: string; barangay: string; city: string; province: string; landmark: string; zip: string };
 export const registrationDetails = (
-  args: Member & { date_of_birth: string; desired_username: string; alternate_username: string; terms?: boolean; agreement_version_id?: string; delivery_address?: { line: string; barangay: string; city: string; province: string; zip: string } },
+  args: Member & { date_of_birth: string; desired_username: string; alternate_username: string; terms?: boolean; agreement_version_id?: string; delivery_address?: DeliveryAddress },
   c: Calls,
 ) => packPost("member/registration/details", args, parseRegAnswer, c);
 

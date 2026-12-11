@@ -193,7 +193,7 @@ const VERSIONS: Record<string, string> = {
   "js/pic-catalog.js": "3415dd2d", // this storefront's own file: the catalog's sort dropdown submit and loading state (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/chat-widget.css": "dfbc96cc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
-  "css/pack-purchases.css": "70accfb5", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
+  "css/pack-purchases.css": "40223daf", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
   "css/pack-account.css": "bfe46856", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
   "js/pack-contact.js": "af962ae1", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
   "js/pack-account.js": "a503b09b", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)

@@ -116,7 +116,8 @@ test("the registration card lists the details form, with the mobile check when i
   assert.match(form, /Santé membership registration/);
   assert.match(form, /action="\/dashboard\/registration\/details\/#registration"/);
   assert.match(form, /<section class="pk-card" id="registration"/); // a refused post re-renders at the card, not the page top
-  assert.match(form, /name="date_of_birth"/);
+  assert.match(form, /name="dob_month"/);
+  assert.doesNotMatch(form, /type="date"/);
   const mobile = await (await purchasesPage(dashOf(f))).text();
   assert.match(mobile, /Confirm your mobile number/);
   assert.match(mobile, /action="\/dashboard\/registration\/mobile\/send\/#registration"/);
@@ -394,4 +395,51 @@ test("the registration read keeps address_prefill only while needs_address, as s
   const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack(), registration: { ...REG, needs_address: true, address_prefill: { receiver_name: "A", bad: 5 } } })], "member/registration": [ok({ registration: REG_ADDR, mobile: MOBILE })] });
   const body = await (await purchasesPage(dashOf(f))).text();
   assert.match(body, /name="receiver_name"[^>]*value="A"/);
+});
+
+/* ---- the details form inside the order's purchase card (ClickUp z8uq9mt5z9, Coach Ed's walk) ---- */
+const inCard = (reg: Record<string, unknown>, extra: Record<string, unknown> = {}) => fake({
+  "member/me": [ME, ME], "member/pack": [ok({ pack: pack({ order_number: "SP-1001" }), registration: reg }), ok({ pack: pack({ order_number: "SP-1001" }), registration: reg })],
+  "member/registration": [ok({ registration: reg, mobile: MOBILE })], "member/orders": [ok({ cards: [{ ...CARD, order_number: "SP-1001", membership: { label: "Details needed", line: "Add your details so the store can register your membership with Santé.", registered: false, sante_member_id: "", act: true } }] }), ok({ cards: [{ ...CARD, order_number: "SP-1001" }] })],
+  pack: [ok(PACK_READ)], ...extra,
+});
+
+test("the details form is inside the order's purchase card, its fold open, with no separate registration section and no date input", async () => {
+  const body = await (await purchasesPage(dashOf(inCard(REG_ADDR)))).text();
+  const art = body.slice(body.indexOf('<article class="mp-event"'), body.indexOf("</article>"));
+  assert.match(art, /<details class="mp-fold" open>/);
+  assert.match(art, /<div class="mp-reg" id="registration">/);
+  assert.match(art, /action="\/dashboard\/registration\/details\/#registration"/);
+  assert.match(art, /name="dob_month"[\s\S]*name="dob_day"[\s\S]*name="dob_year"/);
+  assert.match(art, /name="receiver_name"[^>]*value="Juan Dela Cruz"/);
+  assert.doesNotMatch(body, /<section class="pk-card" id="registration"/);
+  assert.doesNotMatch(body, /Santé membership registration/);
+  assert.doesNotMatch(body, /type="date"/);
+  assert.match(body, /js\/pack-select\.js\?v=/);
+  assert.match(body, /css\/pack-select\.css\?v=/);
+});
+
+test("a refused details post shows its errors inside the purchase card", async () => {
+  const f = inCard(REG_ADDR, { "member/registration/details": [err(422, "invalid_details", "Check the highlighted fields.", { date_of_birth: ["Enter your date of birth."], desired_username: ["Too short."] })] });
+  const r = await registrationPost(dashOf(f), "details", { desired_username: "x" });
+  const body = await r.text();
+  const art = body.slice(body.indexOf('<article class="mp-event"'), body.indexOf("</article>"));
+  assert.match(art, /Enter your date of birth\./);
+  assert.match(art, /Too short\./);
+  assert.match(art, /<details class="mp-fold" open>/);
+});
+
+test("the details post carries the Month / Day / Year parts when they are chosen", async () => {
+  const f = fake({ "member/me": [ME], "member/registration/details": [ok({ registration: REG, mobile: MOBILE })] });
+  await registrationPost(dashOf(f), "details", { dob_month: "3", dob_day: "7", dob_year: "1990", desired_username: "juan12345", alternate_username: "juan54321" });
+  const b = f.calls.find((c) => c.path === "member/registration/details")!.body as Record<string, unknown>;
+  assert.equal(b.date_of_birth, "");
+  assert.deepEqual([b.dob_month, b.dob_day, b.dob_year], ["3", "7", "1990"]);
+});
+
+test("a registered card keeps the separate-card path off: no form, the timeline Membership row stays", async () => {
+  const reg = { ...REG, status: "registered", details_form: false, sante_member_id: "SM-1" };
+  const body = await (await purchasesPage(dashOf(inCard(reg)))).text();
+  assert.doesNotMatch(body, /class="mp-reg"/);
+  assert.doesNotMatch(body, /<details class="mp-fold" open>/);
 });

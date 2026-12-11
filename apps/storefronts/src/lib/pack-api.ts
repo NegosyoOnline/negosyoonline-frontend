@@ -598,7 +598,7 @@ export const registrationMobileVerify = (args: Member & { code: string }, c: Cal
 /** The delivery details the details post carries while the card needs them (ClickUp z8uq9mt5z9). */
 export type DeliveryAddress = { receiver_name: string; receiver_mobile: string; line: string; barangay: string; city: string; province: string; landmark: string; zip: string };
 export const registrationDetails = (
-  args: Member & { date_of_birth: string; desired_username: string; alternate_username: string; terms?: boolean; agreement_version_id?: string; delivery_address?: DeliveryAddress },
+  args: Member & { date_of_birth: string; dob_year?: string; dob_month?: string; dob_day?: string; desired_username: string; alternate_username: string; terms?: boolean; agreement_version_id?: string; delivery_address?: DeliveryAddress },
   c: Calls,
 ) => packPost("member/registration/details", args, parseRegAnswer, c);
 

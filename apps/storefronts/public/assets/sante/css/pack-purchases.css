@@ -82,3 +82,16 @@ html[data-theme="dark"] .mp-pill-warn { background: rgba(230,170,80,.16); color:
 html[data-theme="dark"] .mp-pill-rej, html[data-theme="dark"] .mp-reject-head { background: transparent; color: #f0685c; }
 html[data-theme="dark"] .mp-pill-rej { background: rgba(240,104,92,.16); }
 html[data-theme="dark"] .mp-event-rej { background: rgba(240,104,92,.07); border-color: rgba(240,104,92,.45); }
+
+/* the registration details form inside the order's card (ClickUp z8uq9mt5z9): the card's own look, not a second card */
+.mp-reg { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.mp-reg-h { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: var(--g2); }
+.mp-reg .fld { margin: 0 0 12px; }
+.mp-reg .fld label, .mp-reg .mp-dob legend { font-size: 12.5px; font-weight: 700; color: var(--mut); padding: 0; margin: 0 0 4px; }
+.mp-reg .hint { font-size: 12px; color: var(--mut); margin: 4px 0 0; }
+.mp-reg .err { font-size: 12px; margin: 4px 0 0; }
+.mp-reg .mp-dob { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
+.mp-reg .mp-dob-row { display: grid; grid-template-columns: 1.4fr 1fr 1.1fr; gap: 8px; }
+.mp-reg .mp-dob-row > * { min-width: 0; }
+.mp-reg .btn { margin-top: 4px; }
+@media (max-width: 520px) { .mp-reg .mp-dob-row { grid-template-columns: 1fr 1fr 1fr; gap: 6px; } }

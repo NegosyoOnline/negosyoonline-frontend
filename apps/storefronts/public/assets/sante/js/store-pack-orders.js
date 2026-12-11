@@ -631,7 +631,7 @@
     inp.addEventListener("input", function () { S.draft = inp.value; if (!inp.value && S.q) run(); });
     inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
     go.addEventListener("click", run);
-    return add(box, add(wrap, lab, attr(icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"), { "class": "ol-si" }), inp), go, btn("Download J&T file", "no-btn-ghost", downloadJnt), btn("Upload J&T tracking", "no-btn-ghost", uploadJnt));
+    return add.apply(null, [box, add(wrap, lab, attr(icon("M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5"), { "class": "ol-si" }), inp), go].concat(S.filter === "shipped" ? [btn("Download shipped orders", "no-btn-ghost", downloadStatus), btn("Upload delivery status", "no-btn-ghost", uploadStatus)] : [btn("Download J&T file", "no-btn-ghost", downloadJnt), btn("Upload J&T tracking", "no-btn-ghost", uploadJnt)]));
   }
   /* The J&T bulk file (ClickUp z8uq9mrmka): the .xls of every Ready-to-ship order, to upload in the J&T dashboard. Nothing ready answers 422 with a message, shown as a toast, never an empty file. */
   /* Upload J&T tracking (ClickUp z8uq9mrmrc): the exported file with a tracking column added, as multipart to the proxy (the one place the browser sends a file here).
@@ -671,6 +671,88 @@
     var done = btn("Close", "no-btn-primary", function () { sx.close(true); });
     add(sx.dlg, add(h("div", "po-actions"), done));
     if (done.focus) done.focus();
+  }
+  /* Delivery status file (ClickUp z8uq9mt6n0), only while the Shipped card is the filter: download the Shipped orders as one .xlsx, fill "New status" (Delivered or RTS) and upload it back.
+     The upload is a preview first (apply=false, writes nothing), then Apply posts the same file with apply=true. Same proxy and file picker as the J&T tracking upload. */
+  function downloadStatus(b) {
+    if (b.disabled) return; b.disabled = true;
+    fetch(D.url("/jnt-status-export/"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" }).then(function (r) {
+      if (r.status === 401) { location.replace("/"); return; }
+      if (r.ok && (r.headers.get("content-type") || "").indexOf("json") < 0) {
+        var m = /filename="?([^";\r\n]+)"?/i.exec(r.headers.get("content-disposition") || ""), name = m && /^[\w.\- ]{1,200}$/.test(m[1]) ? m[1] : "shipped-orders.xlsx";
+        return r.blob().then(function (f) {
+          var u = URL.createObjectURL(f), a = D.el("a", { href: u, download: name });
+          document.body.appendChild(a); a.click(); a.parentNode.removeChild(a); setTimeout(function () { URL.revokeObjectURL(u); }, 1000);
+          D.toast("Shipped orders downloaded", "Fill in the New status column (Delivered or RTS), then upload it with Upload delivery status.");
+        });
+      }
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        var e = data && data.error, none = r.status === 422 && e && typeof e.message === "string" && e.message;
+        D.toast(none ? "Nothing to export" : "That did not work", none ? e.message : "We could not make the shipped orders file. Please try again.", "error");
+      });
+    }).catch(function () { D.toast("That did not work", "We could not reach the server. Please check your connection and try again.", "error"); }).then(function () { b.disabled = false; });
+  }
+  function postStatus(f, apply) {
+    var fd = new FormData(); fd.append("file", f, f.name); fd.append("apply", apply ? "true" : "false");
+    return fetch(D.url("/jnt-status-upload/"), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: fd }).then(function (r) {
+      if (r.status === 401) { location.replace("/"); return null; }
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (r.ok && data && Array.isArray(data.delivered) && Array.isArray(data.returned)) return data;
+        var e = data && data.error;
+        D.toast("That did not work", e && typeof e.message === "string" && e.message ? e.message : "We could not read that file. Please try again.", "error");
+        return null;
+      });
+    }).catch(function () { D.toast("That did not work", "We could not reach the server. Please check your connection and try again.", "error"); return null; });
+  }
+  function uploadStatus(b) {
+    if (b.disabled) return;
+    var pick = D.el("input", { type: "file", hidden: "hidden", "aria-hidden": "true", tabindex: "-1" });
+    pick.addEventListener("change", function () {
+      var f = pick.files && pick.files[0]; if (pick.parentNode) pick.parentNode.removeChild(pick);
+      if (!f) return;
+      if (!/\.xlsx?$/i.test(f.name || "")) { D.toast("That is not the shipped orders file", "Choose the shipped orders file you downloaded (.xlsx), with the New status column filled in.", "error"); return; }
+      if (f.size > JNT_MAX) { D.toast("That file is too large", "Upload the shipped orders file you downloaded.", "error"); return; }
+      b.disabled = true; b.setAttribute("aria-busy", "true");
+      postStatus(f, false).then(function (data) { if (data) statusDialog(data, f, b, false); }).then(function () { b.disabled = false; b.removeAttribute("aria-busy"); });
+    });
+    document.body.appendChild(pick); pick.click();
+  }
+  function statusDialog(data, file, opener, applied) {
+    var sx = shell(opener), n = { d: data.delivered.length, r: data.returned.length, u: Array.isArray(data.unchanged) ? data.unchanged.length : 0 }, skipped = Array.isArray(data.skipped) ? data.skipped : [];
+    function paint(applied2) {
+      var busy = false;
+      sx.title(applied2 ? "Delivery status applied" : "Check the delivery status file", true);
+      var line = applied2
+        ? n.d + " marked Delivered, " + n.r + " marked RTS, " + n.u + " unchanged, " + skipped.length + " skipped."
+        : n.d + " to mark Delivered, " + n.r + " to mark RTS, " + n.u + " unchanged, " + skipped.length + " skipped.";
+      add(sx.dlg, h("p", "po-note-line", line));
+      if (!applied2) add(sx.dlg, h("p", "po-sub", "Nothing has changed yet. Apply to update these orders."));
+      if (skipped.length) {
+        var ul = h("ul", "po-jnt-list");
+        skipped.forEach(function (x) { ul.appendChild(h("li", "", "Row " + x.row + (x.order ? " · " + x.order : "") + ": " + x.reason)); });
+        add(sx.dlg, h("p", "po-sub", applied2 ? "These rows were not changed:" : "These rows will be skipped:"), ul);
+      }
+      if (applied2) {
+        var done = btn("Close", "no-btn-primary", function () { sx.close(true); });
+        add(sx.dlg, add(h("div", "po-actions"), done));
+        if (done.focus) done.focus();
+        return;
+      }
+      var cancel = btn("Cancel", "no-btn-ghost", function () { if (!busy) sx.close(true); });
+      var apply = btn("Apply", "no-btn-primary", function () {
+        if (busy || apply.disabled) return; busy = true; apply.disabled = true; apply.setAttribute("aria-busy", "true");
+        postStatus(file, true).then(function (res2) {
+          busy = false;
+          if (!res2) { apply.disabled = false; apply.removeAttribute("aria-busy"); return; }
+          data = res2; n = { d: res2.delivered.length, r: res2.returned.length, u: Array.isArray(res2.unchanged) ? res2.unchanged.length : 0 }; skipped = Array.isArray(res2.skipped) ? res2.skipped : [];
+          paint(true); reloadList(token, true);
+        });
+      });
+      if (!n.d && !n.r) { apply.disabled = true; add(sx.dlg, h("p", "po-sub", "There is nothing to apply. Fill in the New status column (Delivered or RTS) and upload the file again.")); }
+      add(sx.dlg, add(h("div", "po-actions"), cancel, apply));
+      var first = apply.disabled ? cancel : apply; if (first.focus) first.focus();
+    }
+    paint(applied);
   }
   /* J&T area check (ClickUp z8uq9mrxxn): before the file is made, ask which Ready-to-ship orders have a province, city or barangay J&T will not recognise.
      They are listed in a notice above the buttons so the owner fixes those addresses; the download is never blocked and those rows carry the address as typed. Nothing unmatched: no notice. */

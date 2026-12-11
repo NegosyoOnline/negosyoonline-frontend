@@ -19,7 +19,7 @@ const env = { apiBase: "http://api.test", secret, hostAliases: "" } as unknown a
 const TOKEN = "M".repeat(43);
 const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
 
-type Reply = { status: number; body?: unknown; bytes?: Uint8Array; type?: string };
+type Reply = { status: number; body?: unknown; bytes?: Uint8Array; type?: string; disposition?: string };
 function fake(replies: Record<string, Reply[]>) {
   const calls: { path: string; body: Record<string, unknown> }[] = [];
   const fetchImpl = (url: string, init: RequestInit) => {
@@ -27,7 +27,7 @@ function fake(replies: Record<string, Reply[]>) {
     calls.push({ path: route, body: init.body === undefined ? {} : JSON.parse(String(init.body)) });
     const next = (replies[route] ?? []).shift();
     if (!next) throw new Error(`unexpected call: ${route}`);
-    if (next.bytes) return Promise.resolve(new Response(next.bytes as BodyInit, { status: next.status, headers: { "Content-Type": next.type ?? "application/octet-stream" } }));
+    if (next.bytes) return Promise.resolve(new Response(next.bytes as BodyInit, { status: next.status, headers: { "Content-Type": next.type ?? "application/octet-stream", ...(next.disposition ? { "Content-Disposition": next.disposition } : {}) } }));
     return Promise.resolve(Response.json(next.body, { status: next.status }));
   };
   return { calls, fetchImpl };
@@ -289,4 +289,75 @@ test("the ported scripts: window.NOOwner only, no native select, no Django addre
   const shim = readFileSync(path.join(PUBLIC, "js", "owner-dash.js"), "utf8");
   assert.match(shim, /\/dashboard\/store\/api/);
   assert.match(shim, /\^\\\/sites\\\/\[\^\/\?#\]\+/); // "/sites/<id>/..." loses its site part
+});
+
+test("delivery status file (z8uq9mt6n0): the download is a named .xlsx passed through, a bad name falls back, 422 stays JSON; the upload sends file and apply to Django", async () => {
+  const X = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  assert.equal(plan("POST", "jnt-status-export")?.path, "jnt-status-export");
+  assert.equal(plan("POST", "jnt-status-export")?.file, true);
+  assert.equal(plan("POST", "jnt-status-upload")?.path, "jnt-status-upload");
+  for (const [m, p] of [["GET", "jnt-status-export"], ["GET", "jnt-status-upload"], ["POST", "jnt-status-export/x"]] as const) assert.equal(plan(m, p), null, `${m} ${p}`);
+  const bytes = new Uint8Array([0x50, 0x4b, 3, 4, 9]);
+  const f = fake({ "member/owner/jnt-status-export": [
+    { status: 200, bytes, type: X, disposition: 'attachment; filename="shipped-orders-2026-12-12.xlsx"' },
+    { status: 200, bytes, type: X, disposition: 'attachment; filename="../evil.xlsx"' },
+    { status: 422, body: { error: { code: "no_shipped_orders", message: "There are no Shipped orders to download." } } },
+  ] });
+  const ok = await api("jnt-status-export", { method: "POST" })(f);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("content-type"), X);
+  assert.equal(ok.headers.get("content-disposition"), 'attachment; filename="shipped-orders-2026-12-12.xlsx"');
+  assert.deepEqual(new Uint8Array(await ok.arrayBuffer()), bytes);
+  const odd = await api("jnt-status-export", { method: "POST" })(f);
+  assert.equal(odd.headers.get("content-disposition"), 'attachment; filename="shipped-orders.xlsx"');
+  const none = await api("jnt-status-export", { method: "POST" })(f);
+  assert.equal(none.status, 422);
+  assert.equal(((await none.json()) as { error: { message: string } }).error.message, "There are no Shipped orders to download.");
+
+  const answer = { delivered: [{ order: "SMP00001" }], returned: [], unchanged: [], skipped: [{ row: 3, order: "SO1", reason: "Tracking number changed since the download." }] };
+  const seen: { path: string; form: FormData | null }[] = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    seen.push({ path: url.replace("http://api.test/storefront/v1/", ""), form: init.body instanceof FormData ? init.body : null });
+    return Promise.resolve(Response.json(answer, { status: 200 }));
+  };
+  const send = (fd: FormData, seg = "jnt-status-upload") => {
+    const d = dashOf(fake({}), `http://www.santetest.com/dashboard/store/api/${seg}`, { method: "POST", body: fd });
+    return ownerApi({ ...d, calls: { env, fetchImpl: fetchImpl as never, log: () => {} } }, [seg]);
+  };
+  for (const [sent, want] of [["false", "false"], ["true", "true"], [null, "false"]] as const) {
+    const fd = new FormData();
+    fd.set("file", new File([new Uint8Array([0x50, 0x4b, 3, 4])], "shipped.xlsx"));
+    if (sent !== null) fd.set("apply", sent);
+    const res = await send(fd);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), answer);
+    const last = seen[seen.length - 1];
+    assert.equal(last.path, "member/owner/jnt-status-upload/");
+    assert.equal(last.form?.get("apply"), want);
+    assert.equal(last.form?.get("token"), TOKEN);
+    assert.ok(last.form?.get("file") instanceof File);
+  }
+  assert.equal((await send(new FormData())).status, 422);
+  const big = new FormData();
+  big.set("file", new File([new Uint8Array(4_400_001)], "big.xlsx"));
+  assert.equal((await send(big)).status, 413);
+  assert.equal(seen.length, 3, "nothing else reached Django");
+  const tr = new FormData();
+  tr.set("file", new File([new Uint8Array([1])], "a.xls")); tr.set("apply", "true");
+  await send(tr, "jnt-tracking");
+  assert.equal(seen[3].form?.get("apply"), null, "the tracking upload never forwards apply");
+});
+
+test("the Orders script swaps the toolbar on the Shipped filter only, with a preview then Apply flow", () => {
+  const pack = readFileSync(path.join(PUBLIC, "js", "store-pack-orders.js"), "utf8");
+  assert.match(pack, /S\.filter === "shipped" \? \[btn\("Download shipped orders", "no-btn-ghost", downloadStatus\), btn\("Upload delivery status", "no-btn-ghost", uploadStatus\)\] : \[btn\("Download J&T file", "no-btn-ghost", downloadJnt\), btn\("Upload J&T tracking", "no-btn-ghost", uploadJnt\)\]/);
+  assert.match(pack, /D\.url\("\/jnt-status-export\/"\)/);
+  assert.match(pack, /D\.url\("\/jnt-status-upload\/"\)/);
+  assert.match(pack, /fd\.append\("apply", apply \? "true" : "false"\)/);
+  assert.match(pack, /postStatus\(f, false\)/);
+  assert.match(pack, /postStatus\(file, true\)/);
+  assert.match(pack, /shipped-orders\.xlsx/);
+  assert.match(pack, /btn\("Apply", "no-btn-primary"/);
+  assert.match(pack, /btn\("Cancel", "no-btn-ghost"/);
+  assert.match(pack, /to mark Delivered, /);
 });

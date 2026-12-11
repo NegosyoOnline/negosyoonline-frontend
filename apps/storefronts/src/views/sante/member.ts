@@ -567,7 +567,7 @@ ${icon}
 ${smsPaused ? html`<div class="note warn" role="alert"><b>${m.error_message}</b>${m.hint ? html`<br>${m.hint}` : ""}</div>`
   : noEmail ? html`<div class="note bad" role="alert">${m.error_message}</div><p class="sc-center"><a class="btn ghost" href="${CYRA_FACEBOOK_URL}" target="_blank" rel="noopener noreferrer">${CYRA_LINK_LABEL}</a></p>`
   : m.error_message && noFieldErrors ? html`<div class="note bad" role="alert">${m.error_message}</div>`
-  : html`<p class="sc-lead"><strong>For Sant&eacute; members only.</strong> Enter the mobile number you registered with to log in to your member dashboard. We&rsquo;ll send a one-time code to it &mdash; no password needed.</p>`}
+  : html`<p class="sc-lead">Enter the mobile number you registered with to log in to your member dashboard. We&rsquo;ll send a one-time code to it &mdash; no password needed.</p>`}
 <form method="post" data-pp-busy-msg="Sending your code&hellip;">
 <input type="hidden" name="action" value="request">
 ${nextField(m.next)}

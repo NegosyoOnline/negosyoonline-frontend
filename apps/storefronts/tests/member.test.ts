@@ -134,7 +134,8 @@ test("GET sign-in: a signed-out visitor gets the number box, no-store, no script
     assert.equal(r.headers.get("cache-control"), "no-store");
     const page = await r.text();
     assert.match(page, /<h1>Member Login<\/h1>/);
-    assert.match(page, /For Sant&eacute; members only\./);
+    assert.doesNotMatch(page, /members only/i);
+    assert.match(page, /Enter the mobile number you registered with/);
     assert.match(page, /name="action" value="request"/);
     assert.ok(setCookies(r).some((c) => c.startsWith("no_member_pre=; ") && c.includes("Max-Age=0")));
     assert.equal(seen.filter((s) => s.url.endsWith("/me/")).length, 1);

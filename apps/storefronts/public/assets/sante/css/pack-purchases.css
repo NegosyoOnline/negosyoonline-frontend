@@ -95,3 +95,9 @@ html[data-theme="dark"] .mp-event-rej { background: rgba(240,104,92,.07); border
 .mp-reg .mp-dob-row > * { min-width: 0; }
 .mp-reg .btn { margin-top: 4px; }
 @media (max-width: 520px) { .mp-reg .mp-dob-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; } .mp-reg .mp-dob-row > :first-child { grid-column: 1 / -1; } }
+
+/* Receiver Name and Receiver Mobile on one row (ClickUp z8uq9mt5z9, Coach Ed): the name wider, the +63 box never below a readable "917 555 0995"; stacked at the DOB row's breakpoint */
+.pk-who { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(200px, 1fr); gap: 10px; align-items: start; }
+.pk-who > .fld { min-width: 0; }
+.pk-who .sc-phone { width: 100%; min-width: 200px; }
+@media (max-width: 520px) { .pk-who { grid-template-columns: minmax(0, 1fr); gap: 0; } .pk-who .sc-phone { min-width: 0; } }

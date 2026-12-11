@@ -167,10 +167,12 @@ ${fe[name] ? html`<p class="err" id="${idp}-${name}-msg">${fe[name]}</p>` : ""}<
 <div class="pp-addr" ${pickerData(ZIP_PATH)}>
 <p class="hint" style="margin:6px 0 12px"><b>Delivery details</b>: who receives your Membership Pack and where.</p>
 ${fe.delivery_address ? html`<p class="err" role="alert" style="margin:0 0 10px">${fe.delivery_address}</p>` : ""}
+<div class="pk-who">
 ${text("receiver_name", "Receiver Name", "name", "")}
 <div class="fld"><label for="${idp}-receiver_mobile">Receiver Mobile *</label>
-<div class="sc-phone${bad(fe, "receiver_mobile")}" style="max-width:260px"><span class="sc-phone-prefix">+63</span><input id="${idp}-receiver_mobile" class="sc-phone-input" type="tel" name="receiver_mobile" autocomplete="tel-national" inputmode="numeric" placeholder="9XX XXX XXXX" data-pp-phone value="${mobile}"${aria(fe, "receiver_mobile", `${idp}-receiver_mobile`)}></div>
+<div class="sc-phone${bad(fe, "receiver_mobile")}"><span class="sc-phone-prefix">+63</span><input id="${idp}-receiver_mobile" class="sc-phone-input" type="tel" name="receiver_mobile" autocomplete="tel-national" inputmode="numeric" placeholder="9XX XXX XXXX" data-pp-phone value="${mobile}"${aria(fe, "receiver_mobile", `${idp}-receiver_mobile`)}></div>
 ${fe.receiver_mobile ? html`<p class="err" id="${idp}-receiver_mobile-msg">${fe.receiver_mobile}</p>` : ""}</div>
+</div>
 ${addressPicker({
   style: "ob", zipName: "zip",
   ids: { province: `${idp}-province`, city: `${idp}-city`, barangay: `${idp}-barangay`, zip: `${idp}-zip` },

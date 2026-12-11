@@ -475,3 +475,13 @@ test("the date of birth row wraps Month over Day and Year below 520px, so the th
   assert.match(css, /@media \(max-width: 520px\) \{ \.mp-reg \.mp-dob-row \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
   assert.match(css, /\.mp-reg \.mp-dob-row > :first-child \{ grid-column: 1 \/ -1; \}/);
 });
+
+test("Receiver Name and Receiver Mobile share one row, each with its own error, stacked below 520px; the lock dialog uses the same block", async () => {
+  const body = await (await purchasesPage(dashOf(inCard(REG_ADDR)))).text();
+  assert.match(body, /<div class="pk-who">\s*<div class="fld"><label for="reg-receiver_name">[\s\S]*?<\/div>\s*<div class="fld"><label for="reg-receiver_mobile">[\s\S]*?<\/div>\s*<\/div>\s*<div class="pp-pick-row">/);
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-purchases.css"), "utf8");
+  assert.match(css, /\.pk-who \{ display: grid; grid-template-columns: minmax\(0, 1\.6fr\) minmax\(200px, 1fr\);/);
+  assert.match(css, /@media \(max-width: 520px\) \{ \.pk-who \{ grid-template-columns: minmax\(0, 1fr\);/);
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack({ payment_status: "rejected", tone: "att", lock: LOCK }), registration: REG_ADDR })], "member/registration": [ok({ registration: REG_ADDR, mobile: MOBILE })] });
+  assert.match(await (await purchasesPage(dashOf(f))).text(), /<dialog class="pk-dlg"[\s\S]*<div class="pk-who">[\s\S]*dlg-receiver_mobile/);
+});

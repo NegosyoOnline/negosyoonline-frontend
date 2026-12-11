@@ -54,6 +54,9 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (POST && rest === "jnt-export-check") return to("jnt-export-check");
   // J&T tracking upload (ClickUp z8uq9mrmrc): a multipart POST the proxy sends on itself (ownerApi), never through the JSON body path
   if (POST && rest === "jnt-tracking") return to("jnt-tracking");
+  // Delivery status file (ClickUp z8uq9mt6n0): the Shipped orders as one .xlsx (a file download like jnt-export), and the file back as a multipart POST (preview, then apply) the proxy sends on itself
+  if (POST && rest === "jnt-status-export") return to("jnt-status-export", {}, true);
+  if (POST && rest === "jnt-status-upload") return to("jnt-status-upload");
   if (GET && rest === "pack/orders") return to("pack/orders", filter());
   if (GET && m(`pack/orders/${ID}`)) return to(`pack/orders/${segments[2]}`);
   if (GET && m(`pack/orders/${ID}/proofs/${ID}`)) return to(`pack/orders/${segments[2]}/proofs/${segments[4]}`, {}, true);
@@ -219,7 +222,8 @@ function prospectFilters(query: Record<string, string>): Obj {
 export const PASS = new Set([200, 201, 204, 400, 403, 404, 409, 413, 422, 429, 503]);
 
 /** A payment proof: the image types the backend stores, and a PDF. Any other type is sent as an opaque download. */
-const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf", "application/vnd.ms-excel"]);
+export const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const FILE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf", "application/vnd.ms-excel", XLSX]);
 const FILE_MAX = 12_000_000;
 
 const TIMEOUT_MS = 10000;
@@ -230,7 +234,7 @@ const CSV_WRITES = new Set(["members/distributors/import", "contacts/upload/save
 export const timeoutFor = (path: string): number => (CSV_WRITES.has(path) ? CSV_WRITE_TIMEOUT_MS : TIMEOUT_MS);
 
 export type OwnerArgs = { host: string; token: string; visitor_ip?: string; plan: Plan };
-export type OwnerAnswer = { state: "ok"; status: number; body: unknown } | { state: "file"; type: string; bytes: ArrayBuffer } | { state: "failed" };
+export type OwnerAnswer = { state: "ok"; status: number; body: unknown } | { state: "file"; type: string; bytes: ArrayBuffer; disposition?: string } | { state: "failed" };
 
 type Env = Pick<StorefrontEnv, "apiBase" | "secret">;
 
@@ -265,7 +269,8 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
         log("the proof file was empty or too large");
         return { state: "failed" };
       }
-      return { state: "file", type: FILE_TYPES.has(type) ? type : "application/octet-stream", bytes };
+      const disposition = (response.headers.get("content-disposition") ?? "").trim();
+      return { state: "file", type: FILE_TYPES.has(type) ? type : "application/octet-stream", bytes, ...(disposition ? { disposition } : {}) };
     } catch {
       log("the proof file could not be read");
       return { state: "failed" };
@@ -292,7 +297,7 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
 export const UPLOAD_MAX_BYTES = 4_400_000;
 
 /** One multipart call to Django for the browser (the J&T tracking file): host, token, visitor_ip and the file field `file`. Django answers JSON. Never logs a token. */
-export async function memberOwnerUpload(a: { host: string; token: string; visitor_ip?: string; path: string; file: File }, c: Calls & { env: Env }): Promise<OwnerAnswer> {
+export async function memberOwnerUpload(a: { host: string; token: string; visitor_ip?: string; path: string; file: File; apply?: boolean }, c: Calls & { env: Env }): Promise<OwnerAnswer> {
   const log = c.log ?? ((reason: string) => console.error(`storefront: owner call failed: ${reason}`));
   if (c.env.secret.length < SECRET_MIN_LENGTH) {
     log("STOREFRONT_SERVER_SECRET is not set");
@@ -303,6 +308,7 @@ export async function memberOwnerUpload(a: { host: string; token: string; visito
   form.set("token", a.token);
   if (a.visitor_ip) form.set("visitor_ip", a.visitor_ip);
   form.set("file", a.file, a.file.name || "jnt.xls");
+  if (a.apply !== undefined) form.set("apply", a.apply ? "true" : "false");
   let response: Response;
   try {
     response = await (c.fetchImpl ?? fetch)(`${c.env.apiBase}/storefront/v1/member/owner/${a.path}/`, {

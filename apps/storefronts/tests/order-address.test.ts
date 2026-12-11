@@ -72,3 +72,26 @@ test("the Orders / Sales forms keep the ZIP row hidden for a found (authoritativ
   assert.match(rule, /\{display:none\}/);
   assert.ok(!rule.includes('data-zip-state="missing"') && !/data-zip-state="suggested"\]\s*,/.test(rule.replace(/\.pp-zip-note-mode\[data-zip-state="suggested"\]/, "")), "missing and a plain suggestion still show");
 });
+
+test("prefill puts the detail's address_prefill into the typed values: the receiver, the local mobile and the place for the picker, never over what is typed", () => {
+  const { OA } = load({ init: () => ({ check: () => true }) });
+  const api = OA as unknown as { prefill(v: Record<string, string>, pre: unknown): Record<string, string> };
+  const pre = { receiver_name: "Ana Reyes", receiver_mobile: "+639175550705", line: "1 Rizal St", province: "RIZAL", city: "ANTIPOLO", barangay: "SAN ROQUE", landmark: "Gate", zip: "1870", extra: "x", n: 5 };
+  const v = api.prefill({}, pre);
+  assert.deepEqual({ ...v }, { receiver_name: "Ana Reyes", receiver_mobile: "917 555 0705", line: "1 Rizal St", province: "RIZAL", city: "ANTIPOLO", barangay: "SAN ROQUE", landmark: "Gate", zip: "1870" });
+  assert.equal(api.prefill({}, { receiver_mobile: "09175550705" }).receiver_mobile, "917 555 0705");
+  assert.equal(api.prefill({ receiver_name: "Typed" }, pre).receiver_name, "Typed");
+  assert.deepEqual({ ...api.prefill({}, {}) }, {});
+  assert.deepEqual({ ...api.prefill({}, null) }, {});
+  const b = OA.build({ v, errs: {}, idFor: (k: string) => `x-${k}` });
+  const val = (k: string) => b.node.all((n) => (n as N).getAttribute("id") === `x-${k}`)[0].value;
+  assert.equal(val("receiver_name"), "Ana Reyes");
+  assert.equal(val("receiver_mobile"), "917 555 0705");
+  assert.equal(val("province"), "RIZAL");
+  assert.equal(val("barangay"), "SAN ROQUE");
+  assert.deepEqual({ ...b.body() }, { receiver_name: "Ana Reyes", receiver_mobile: "09175550705", line: "1 Rizal St", province: "RIZAL", city: "ANTIPOLO", barangay: "SAN ROQUE", landmark: "Gate", zip: "1870" });
+});
+
+test("both callers seed the opening form from the detail's address_prefill", () => {
+  for (const f of ["store-pack-orders.js", "member-sales.js"]) assert.match(readFileSync(path.join(PUBLIC, "js", f), "utf8"), /OA\(\)\.prefill\(st\.v, .*address_prefill\)/, f);
+});

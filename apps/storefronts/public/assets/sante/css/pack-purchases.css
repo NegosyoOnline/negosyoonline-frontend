@@ -82,3 +82,30 @@ html[data-theme="dark"] .mp-pill-warn { background: rgba(230,170,80,.16); color:
 html[data-theme="dark"] .mp-pill-rej, html[data-theme="dark"] .mp-reject-head { background: transparent; color: #f0685c; }
 html[data-theme="dark"] .mp-pill-rej { background: rgba(240,104,92,.16); }
 html[data-theme="dark"] .mp-event-rej { background: rgba(240,104,92,.07); border-color: rgba(240,104,92,.45); }
+
+/* the registration details form inside the order's card (ClickUp z8uq9mt5z9): the card's own look, not a second card */
+.mp-reg { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.mp-reg-h { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: var(--g2); }
+.mp-reg .fld { margin: 0 0 12px; }
+.mp-reg .fld label, .mp-reg .mp-dob legend { font-size: 12.5px; font-weight: 700; color: var(--mut); padding: 0; margin: 0 0 4px; }
+.mp-reg .hint { font-size: 12px; color: var(--mut); margin: 4px 0 0; }
+.mp-reg .err { font-size: 12px; margin: 4px 0 0; }
+.mp-reg .mp-dob { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
+.mp-reg .mp-dob-row { display: grid; grid-template-columns: 1.4fr 1fr 1.1fr; gap: 8px; }
+.mp-reg .mp-dob-row > * { min-width: 0; }
+.mp-reg .btn { margin-top: 4px; }
+@media (max-width: 520px) { .mp-reg .mp-dob-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; } .mp-reg .mp-dob-row > :first-child { grid-column: 1 / -1; } }
+
+/* Receiver Name and Receiver Mobile on one row (ClickUp z8uq9mt5z9, Coach Ed): the name wider, the +63 box never below a readable "917 555 0995"; stacked at the DOB row's breakpoint */
+.pk-who { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(200px, 1fr); gap: 10px; align-items: start; }
+.pk-who > .fld { min-width: 0; }
+.pk-who .sc-phone { width: 100%; min-width: 200px; }
+@media (max-width: 520px) { .pk-who { grid-template-columns: minmax(0, 1fr); gap: 0; } .pk-who .sc-phone { min-width: 0; } }
+
+/* One height for every text box of the delivery block and the details form (Coach Ed, 2026-12-12): the +63 mobile box is the same height, border and radius as Receiver Name; its prefix cannot make it taller. Scoped to the card form and the lock dialog's delivery block, so the other sc-phone boxes keep their look. */
+.mp-reg .fld .inp, .mp-reg .fld .sc-phone, .pk-who .fld .inp, .pk-who .fld .sc-phone { box-sizing: border-box; height: 48px; min-height: 0; border: 1.5px solid #E2E2E2; border-radius: 12px; font-size: 16px; line-height: 1.5; }
+.mp-reg .fld .inp, .pk-who .fld .inp { padding: 0 14px; }
+.pk-who .fld .sc-phone, .mp-reg .fld .sc-phone { max-width: none; overflow: hidden; }
+.pk-who .sc-phone-prefix, .mp-reg .sc-phone-prefix { padding: 0 12px; font-size: 16px; font-weight: 700; line-height: 1; border-right: 1.5px solid #E2E2E2; }
+.pk-who .sc-phone-input, .mp-reg .sc-phone-input { height: 100%; padding: 0 12px; font-size: 16px; line-height: 1.5; }
+.pk-who .fld .sc-phone.bad, .mp-reg .fld .sc-phone.bad, .mp-reg .fld .inp.bad, .pk-who .fld .inp.bad { border-color: #B3261E; }

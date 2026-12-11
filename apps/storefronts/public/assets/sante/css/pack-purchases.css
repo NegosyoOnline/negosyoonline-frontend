@@ -109,3 +109,8 @@ html[data-theme="dark"] .mp-event-rej { background: rgba(240,104,92,.07); border
 .pk-who .sc-phone-prefix, .mp-reg .sc-phone-prefix { padding: 0 12px; font-size: 16px; font-weight: 700; line-height: 1; border-right: 1.5px solid #E2E2E2; }
 .pk-who .sc-phone-input, .mp-reg .sc-phone-input { height: 100%; padding: 0 12px; font-size: 16px; line-height: 1.5; }
 .pk-who .fld .sc-phone.bad, .mp-reg .fld .sc-phone.bad, .mp-reg .fld .inp.bad, .pk-who .fld .inp.bad { border-color: #B3261E; }
+
+/* The Month / Day / Year house dropdowns of the card form are the same 48px box as the text inputs (Coach Ed, 2026-12-12); scoped to .mp-reg so the funnel and the account page keep theirs. */
+.mp-reg .mp-dob-row .pk-select-box { box-sizing: border-box; height: 48px; min-height: 0; padding: 0 40px 0 14px; border: 1.5px solid #E2E2E2; border-radius: 12px; font-size: 16px; line-height: 1.5; }
+.mp-reg .mp-dob-row .pk-select-input { font-size: 16px; line-height: 1.5; }
+.mp-reg .mp-dob-row .pk-select.is-open .pk-select-box { border-color: var(--pk-content-blue, #007A3D); }

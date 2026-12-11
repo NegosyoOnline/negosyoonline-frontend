@@ -5,7 +5,7 @@
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { isStoreOwner, memberOwnerPing } from "./django.ts";
-import { memberOwner, memberOwnerUpload, ownerQuery, planOf, UPLOAD_MAX_BYTES } from "./member-owner.ts";
+import { memberOwner, memberOwnerUpload, ownerQuery, planOf, UPLOAD_MAX_BYTES, XLSX } from "./member-owner.ts";
 import { PARTNERSHIP_SCRIPT, partnershipFrameData } from "./partnership-flow.ts";
 import { redirect } from "./member.ts";
 import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
@@ -88,19 +88,30 @@ const json = (body: unknown, status: number): Response =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 const refusal = (status: number, code: string, message: string): Response => json({ error: { code, message } }, status);
 
+/** The download name: the J&T bulk file keeps its fixed name; the status file takes Django's own (shipped-orders-YYYY-MM-DD.xlsx) when it is a plain safe name. */
+const SAFE_DISPOSITION = /^attachment; filename="[\w.-]{1,120}\.xlsx"$/;
+function disposition(a: { type: string; disposition?: string }): string {
+  if (a.type === "application/vnd.ms-excel") return 'attachment; filename="jnt-bulk-orders.xls"';
+  if (a.type === XLSX) return a.disposition !== undefined && SAFE_DISPOSITION.test(a.disposition) ? a.disposition : 'attachment; filename="shipped-orders.xlsx"';
+  return "attachment";
+}
+
 /** The J&T tracking upload (ClickUp z8uq9mrmrc): the browser posts the one file as multipart; it is size-checked here and handed to Django as multipart. */
-async function jntTrackingUpload(d: Dash): Promise<Response> {
+async function jntTrackingUpload(d: Dash, path = "jnt-tracking"): Promise<Response> {
   const declared = Number(d.call.request.headers.get("content-length") ?? "0");
   if (declared > UPLOAD_MAX_BYTES + 4096) return refusal(413, "too_large", "That file is too large to upload.");
   let file: FormDataEntryValue | null;
+  let apply: FormDataEntryValue | null = null;
   try {
-    file = (await d.call.request.formData()).get("file");
+    const form = await d.call.request.formData();
+    file = form.get("file");
+    apply = form.get("apply");
   } catch {
     return refusal(400, "bad_request", "The request could not be read.");
   }
   if (!(file instanceof File) || file.size === 0) return refusal(422, "invalid_file", "Choose the J&T file with your tracking numbers.");
   if (file.size > UPLOAD_MAX_BYTES) return refusal(413, "too_large", "That file is too large to upload.");
-  const answer = await memberOwnerUpload({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, path: "jnt-tracking", file }, d.calls);
+  const answer = await memberOwnerUpload({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, path, file, ...(path === "jnt-status-upload" ? { apply: apply === "true" } : {}) }, d.calls);
   if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
   return json(answer.body, answer.status);
 }
@@ -113,6 +124,7 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (planOf(method, segments, query, {}) === null) return refusal(404, "not_found", "Not found.");
   if (!d.call.member_token) return refusal(401, "signed_out", "Please sign in again.");
   if (method === "POST" && segments.join("/") === "jnt-tracking") return jntTrackingUpload(d);
+  if (method === "POST" && segments.join("/") === "jnt-status-upload") return jntTrackingUpload(d, "jnt-status-upload");
   let body: unknown = null;
   if (method === "POST" || method === "PATCH") {
     try {
@@ -129,7 +141,7 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (plan === null) return refusal(404, "not_found", "Not found.");
   const answer = await memberOwner({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan }, d.calls);
   if (answer.state === "file") {
-    return new Response(answer.bytes, { status: 200, headers: { "Content-Type": answer.type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Content-Disposition": answer.type === "application/vnd.ms-excel" ? 'attachment; filename="jnt-bulk-orders.xls"' : "attachment" } });
+    return new Response(answer.bytes, { status: 200, headers: { "Content-Type": answer.type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex", "Content-Disposition": disposition(answer) } });
   }
   if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
   return json(answer.body, answer.status);

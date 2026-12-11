@@ -17,7 +17,7 @@ type N = { textContent: string; classList: { contains(c: string): boolean }; all
 type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null };
 type Check = { status: number; body: unknown };
 
-async function openPage(check: Check) {
+async function openPage(check: Check, shipping = false) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders"); doc.body.appendChild(app);
   const sec = doc.createElement("section"); sec.setAttribute("id", "view-orders"); app.appendChild(sec);
@@ -36,7 +36,7 @@ async function openPage(check: Check) {
   const fetch = (url: string, init: { method: string }) => {
     const u = url.replace(/\?.*/, "");
     calls.push(`${init.method} ${u}`);
-    if (u === "/dashboard/store/api/pack/orders/") return reply(200, { orders: [{ id: "o1", order_number: "SMP0001", buyer_name: "B", payment_status: "verified", method: "bank", state_version: 3, price_centavos: 148800, created_at: "2026-12-04T02:00:00Z" }] });
+    if (u === "/dashboard/store/api/pack/orders/") return reply(200, { orders: [{ id: "o1", order_number: "SMP0001", buyer_name: "B", payment_status: "verified", method: "bank", state_version: 3, ...(shipping ? { shipping_enabled: true } : {}), price_centavos: 148800, created_at: "2026-12-04T02:00:00Z" }] });
     if (u === "/dashboard/store/api/pack/payment-problems/") return reply(200, { count: 0, cards: [] });
     if (u === "/dashboard/store/api/jnt-export-check/") return reply(check.status, check.body);
     if (u === "/dashboard/store/api/jnt-export/") return reply(200, {}, "application/vnd.ms-excel");
@@ -53,7 +53,9 @@ async function openPage(check: Check) {
   const body = () => doc.getElementById("po-body")!;
   const notice = () => body().all((n) => n.classList.contains("jnt-notice"))[0];
   const download = async () => { body().all((n) => n.tagName === "BUTTON" && n.textContent === "Download J&T file")[0].fire("click"); await settle(); };
-  return { calls, toasts, notice, download };
+  const tile = (label: string) => body().all((n) => n.tagName === "BUTTON" && n.classList.contains("ol-tile") && n.textContent.includes(label))[0];
+  const click = async (label: string) => { tile(label).fire("click"); await settle(); };
+  return { calls, toasts, notice, download, click };
 }
 
 test("the check is on the owner proxy's allow-list: one POST, JSON", () => {
@@ -97,4 +99,20 @@ test("a failed check never blocks the download and shows no notice", async () =>
   await t.download();
   assert.equal(t.notice(), undefined);
   assert.ok(t.toasts.some((x) => x[0] === "J&T file downloaded"));
+});
+
+test("the Shipped card hides the notice, and every other filter brings it back without a new check (ClickUp z8uq9mt6n0)", async () => {
+  const t = await openPage({ status: 200, body: { count: 1, unmatched: [{ order_number: "SMP0007", province: "Narnia", city: "X", barangay: "Y", reason: "province_not_found" }] } }, true);
+  assert.ok(t.notice(), "shown with no filter");
+  await t.click("Shipped");
+  assert.equal(t.notice(), undefined, "hidden while Shipped is the active filter");
+  await t.click("Shipped");
+  assert.ok(t.notice(), "back when the Shipped filter is cleared");
+  await t.click("Ready to ship");
+  assert.ok(t.notice(), "shown on Ready to ship");
+  await t.click("Shipped");
+  assert.equal(t.notice(), undefined, "hidden again on Shipped");
+  await t.click("Under review");
+  assert.match(t.notice().textContent, /SMP0007 · province: Narnia/, "shown on Under review");
+  assert.equal(t.calls.filter((c) => c.includes("jnt-export-check")).length, 1, "kept, not fetched again");
 });

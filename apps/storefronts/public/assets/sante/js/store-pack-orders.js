@@ -762,6 +762,7 @@
   function paintJntNotice(slot) {
     slot = slot || byId("po-jnt-notice"); if (!slot) return;
     clear(slot);
+    if (S.filter === "shipped") return; /* the Shipped card offers the delivery-status file instead of the J&T booking file: the notice does not apply (ClickUp z8uq9mt6n0); jntBad is kept for the other filters */
     if (!jntBad.length) return;
     var box = h("section", "po-banner is-warn pp-notice jnt-notice"), txt = h("p", ""), ul = h("ul", "po-jnt-list");
     box.setAttribute("aria-label", "J&T address check");

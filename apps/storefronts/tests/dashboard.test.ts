@@ -485,3 +485,9 @@ test("Receiver Name and Receiver Mobile share one row, each with its own error, 
   const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack({ payment_status: "rejected", tone: "att", lock: LOCK }), registration: REG_ADDR })], "member/registration": [ok({ registration: REG_ADDR, mobile: MOBILE })] });
   assert.match(await (await purchasesPage(dashOf(f))).text(), /<dialog class="pk-dlg"[\s\S]*<div class="pk-who">[\s\S]*dlg-receiver_mobile/);
 });
+
+test("the +63 mobile box and the text inputs of the card form and the lock dialog's delivery block are one height (48px), scoped so other sc-phone boxes keep their look", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-purchases.css"), "utf8");
+  assert.match(css, /\.mp-reg \.fld \.inp, \.mp-reg \.fld \.sc-phone, \.pk-who \.fld \.inp, \.pk-who \.fld \.sc-phone \{ box-sizing: border-box; height: 48px;/);
+  assert.doesNotMatch(css, /^\.sc-phone \{/m);
+});

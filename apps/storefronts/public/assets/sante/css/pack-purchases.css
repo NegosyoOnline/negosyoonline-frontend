@@ -101,3 +101,11 @@ html[data-theme="dark"] .mp-event-rej { background: rgba(240,104,92,.07); border
 .pk-who > .fld { min-width: 0; }
 .pk-who .sc-phone { width: 100%; min-width: 200px; }
 @media (max-width: 520px) { .pk-who { grid-template-columns: minmax(0, 1fr); gap: 0; } .pk-who .sc-phone { min-width: 0; } }
+
+/* One height for every text box of the delivery block and the details form (Coach Ed, 2026-12-12): the +63 mobile box is the same height, border and radius as Receiver Name; its prefix cannot make it taller. Scoped to the card form and the lock dialog's delivery block, so the other sc-phone boxes keep their look. */
+.mp-reg .fld .inp, .mp-reg .fld .sc-phone, .pk-who .fld .inp, .pk-who .fld .sc-phone { box-sizing: border-box; height: 48px; min-height: 0; border: 1.5px solid #E2E2E2; border-radius: 12px; font-size: 16px; line-height: 1.5; }
+.mp-reg .fld .inp, .pk-who .fld .inp { padding: 0 14px; }
+.pk-who .fld .sc-phone, .mp-reg .fld .sc-phone { max-width: none; overflow: hidden; }
+.pk-who .sc-phone-prefix, .mp-reg .sc-phone-prefix { padding: 0 12px; font-size: 16px; font-weight: 700; line-height: 1; border-right: 1.5px solid #E2E2E2; }
+.pk-who .sc-phone-input, .mp-reg .sc-phone-input { height: 100%; padding: 0 12px; font-size: 16px; line-height: 1.5; }
+.pk-who .fld .sc-phone.bad, .mp-reg .fld .sc-phone.bad, .mp-reg .fld .inp.bad, .pk-who .fld .inp.bad { border-color: #B3261E; }

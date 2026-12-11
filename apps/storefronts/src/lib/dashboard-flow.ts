@@ -16,7 +16,7 @@ import { redirect, type Call } from "./member.ts";
 import {
   PROOF_MAX_BYTES, fetchOwnProof, memberOrders, memberPack, memberPackResubmit, memberRegistration, registrationDetails,
   registrationMobileSend, registrationMobileVerify,
-  type Calls, type MemberPack, type MobileCheck, type OrderCard, type PackRefusal, type RegistrationCard,
+  type Calls, type DeliveryAddress, type MemberPack, type MobileCheck, type OrderCard, type PackRefusal, type RegistrationCard,
 } from "./pack-api.ts";
 import { memberNotices } from "./notices-api.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
@@ -34,7 +34,7 @@ import { UPGRADE_SCRIPTS, UPGRADE_STYLES, upgradePromo } from "../views/sante/up
 import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
 import { helpContent } from "../views/sante/member-pages.ts";
 import { purchasesTimeline } from "../views/sante/pack-purchases.ts";
-import { NO_ERRORS, homePanels, type PanelErrors, type TermsVersion } from "../views/sante/pack-member.ts";
+import { NO_ERRORS, homePanels, registrationInline, type PanelErrors, type TermsVersion } from "../views/sante/pack-member.ts";
 import type { Site } from "../lib/django.ts";
 import type { Markup } from "./html.ts";
 
@@ -93,13 +93,18 @@ function render(
   terms: TermsVersion | null = null, order: OrderCard | null = null, all: OrderCard[] | null = [], sales: ShopOrderRow[] = [], shop: ShopOrderRow[] = [],
 ): Response {
   const posted = { ...(over.posted ?? {}), submit_key: randomBytes(12).toString("base64url") };
-  const panels = homePanels({ pack, registration: reg, mobile, pack_errors: over.pack_errors, reg_errors: over.reg_errors, posted, terms, order, timeline: !!all && !!pack && all.some((c) => c.order_number === pack.order_number) });
+  const inTimeline = !!all && !!pack && all.some((c) => c.order_number === pack.order_number);
   const locked = !!pack?.lock;
-  const scripts = ["js/pack-dashboard.js", ...(locked ? ["js/pack-select.js", ...HOME_SCRIPTS] : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : []), ...(mobile.pending && !mobile.locked ? ["js/phone-box.js"] : [])]; // phone-box.js: the +63 box of the mobile check
+  /* DELIVERY-ADDRESS-EXPLICIT (ClickUp z8uq9mt5z9): while the details form is open (and the card is not locked) it is drawn inside this order's purchase card in the timeline, not as a second card. */
+  const inline = !!reg && !locked && inTimeline; // every state: the Membership row of the order is the one place the registration shows
+  const panels = homePanels({ pack, registration: reg, mobile, pack_errors: over.pack_errors, reg_errors: over.reg_errors, posted, terms, order, timeline: inTimeline, inline_registration: inline });
+  const selectOpen = locked || (inline && !!reg?.details_form && !mobile.pending); // the house dropdown: the lock dialog's and the details form's date of birth
+  const addressOpen = !!reg?.needs_address && reg.details_form && !mobile.pending; // the details form carries the delivery block (and its picker)
+  const scripts = ["js/pack-dashboard.js", ...(selectOpen ? ["js/pack-select.js"] : []), ...(locked ? HOME_SCRIPTS : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : []), ...((mobile.pending && !mobile.locked) || addressOpen ? ["js/phone-box.js"] : []), ...(addressOpen ? ["js/pack-address.js"] : [])]; // phone-box.js: the +63 box of the mobile check and of the delivery block; pack-address.js: the delivery block's picker
   const ch = chrome(d.site, d.now, d.member);
-  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, shop });
+  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, shop, registration: inline && pack && reg ? { order_number: pack.order_number, form: reg.details_form ? registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) : null, label: reg.label, line: reg.line, registered: reg.status === "registered" } : undefined });
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}</div>`;
-  return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...scripts, "js/pack-receipt.js"], styles: [...(locked ? ["css/pack-select.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css"] }), status);
+  return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...scripts, "js/pack-receipt.js"], styles: [...(selectOpen ? ["css/pack-select.css"] : []), ...(addressOpen ? ["css/pack-picker.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css"] }), status);
 }
 
 /** The Home: the hero, the Announcements & promos panel (nothing when there are none) and the slots M3 fills. A member whose order
@@ -303,8 +308,8 @@ export async function registrationPost(d: Dash, kind: Kind, text: Record<string,
   const r =
     kind === "mobile_send" ? await registrationMobileSend({ ...a, mobile: (text.mobile ?? "").trim() || undefined }, d.calls)
     : kind === "mobile_verify" ? await registrationMobileVerify({ ...a, code: (text.code ?? "").trim() }, d.calls)
-    : await registrationDetails({ ...a, date_of_birth: (text.date_of_birth ?? "").trim(), desired_username: text.desired_username ?? "", alternate_username: text.alternate_username ?? "", ...termsOf(text), ...addressOf(text) }, d.calls);
-  if (r.state === "ok") return redirect(PURCHASES_PATH);
+    : await registrationDetails({ ...a, date_of_birth: (text.date_of_birth ?? "").trim(), ...dobParts(text), desired_username: text.desired_username ?? "", alternate_username: text.alternate_username ?? "", ...termsOf(text), ...addressOf(text) }, d.calls);
+  if (r.state === "ok") return redirect(`${PURCHASES_PATH}#pp-dash-orders`); // the order cards (the registration card is gone once saved)
   if (r.state === "unavailable") return neutralNotFound();
   if (r.state === "failed") return tryAgain();
   if (r.status === 401) return signedOut(d);
@@ -321,11 +326,27 @@ export function termsOf(text: Record<string, string>): { terms?: boolean; agreem
   return { terms: !!text.terms, agreement_version_id: /^[0-9]{1,9}$/.test(text.agreement_version_id ?? "") ? text.agreement_version_id : "" };
 }
 
-const ADDRESS_FIELDS = ["line", "barangay", "city", "province", "zip"] as const;
+/** The Month / Day / Year selects of the details form; the backend reads them when date_of_birth is empty. Digits only, nothing else goes on. */
+export function dobParts(text: Record<string, string>): { dob_year?: string; dob_month?: string; dob_day?: string } {
+  if (!("dob_year" in text || "dob_month" in text || "dob_day" in text)) return {};
+  const n = (v: string | undefined): string => (v !== undefined && /^[0-9]{1,4}$/.test(v) ? v : "");
+  return { dob_year: n(text.dob_year), dob_month: n(text.dob_month), dob_day: n(text.dob_day) };
+}
 
-/** The delivery address block of TWCinc's dashboard form (shown while the member has none); omitted when nothing was typed. */
-export function addressOf(text: Record<string, string>): { delivery_address?: { line: string; barangay: string; city: string; province: string; zip: string } } {
-  const a = Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, (text[k] ?? "").trim()])) as Record<(typeof ADDRESS_FIELDS)[number], string>;
+const ADDRESS_FIELDS = ["receiver_name", "receiver_mobile", "line", "barangay", "city", "province", "landmark", "zip"] as const;
+
+/** The +63 box posts the ten local digits (9XX XXX XXXX); the API takes 09... or +63.... Anything else goes on as typed, for the server to refuse. */
+function mobileBody(raw: string): string {
+  const d = raw.replace(/\D/g, "");
+  if (/^9\d{9}$/.test(d)) return `0${d}`;
+  if (/^639\d{9}$/.test(d)) return `0${d.slice(2)}`;
+  return raw.trim();
+}
+
+/** The delivery block of the details form (ClickUp z8uq9mt5z9): receiver, place, landmark and ZIP. The ZIP the server derives from the barangay; omitted when nothing was typed. */
+export function addressOf(text: Record<string, string>): { delivery_address?: DeliveryAddress } {
+  const a = Object.fromEntries(ADDRESS_FIELDS.map((k) => [k, (text[k] ?? "").trim()])) as DeliveryAddress;
+  if (a.receiver_mobile) a.receiver_mobile = mobileBody(a.receiver_mobile);
   return ADDRESS_FIELDS.some((k) => a[k]) ? { delivery_address: a } : {};
 }
 

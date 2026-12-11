@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { addressOf, purchasesPage, proofGet, registrationPost, resubmitPost, type Dash } from "../src/lib/dashboard-flow.ts";
 import { pesos } from "../src/views/sante/pack-member.ts";
@@ -116,7 +118,8 @@ test("the registration card lists the details form, with the mobile check when i
   assert.match(form, /Santé membership registration/);
   assert.match(form, /action="\/dashboard\/registration\/details\/#registration"/);
   assert.match(form, /<section class="pk-card" id="registration"/); // a refused post re-renders at the card, not the page top
-  assert.match(form, /name="date_of_birth"/);
+  assert.match(form, /name="dob_month"/);
+  assert.doesNotMatch(form, /type="date"/);
   const mobile = await (await purchasesPage(dashOf(f))).text();
   assert.match(mobile, /Confirm your mobile number/);
   assert.match(mobile, /action="\/dashboard\/registration\/mobile\/send\/#registration"/);
@@ -211,11 +214,11 @@ test("resubmit on an order that is not rejected goes to My Purchases", async () 
 test("the details post sends the one date as is, the usernames and the address block only when typed", async () => {
   assert.deepEqual(addressOf({}), {});
   assert.deepEqual(addressOf({ line: " 1 Rizal St ", city: "Quezon City", province: "Metro Manila", zip: "1100" }), {
-    delivery_address: { line: "1 Rizal St", barangay: "", city: "Quezon City", province: "Metro Manila", zip: "1100" },
+    delivery_address: { receiver_name: "", receiver_mobile: "", line: "1 Rizal St", barangay: "", city: "Quezon City", province: "Metro Manila", landmark: "", zip: "1100" },
   });
   const f = fake({ "member/me": [ME], "member/registration/details": [ok({ registration: REG, mobile: MOBILE })] });
   const r = await registrationPost(dashOf(f), "details", { date_of_birth: "1990-03-07", desired_username: "juan12345", alternate_username: "juan54321" });
-  assert.equal(r.headers.get("location"), "/dashboard/purchases/");
+  assert.equal(r.headers.get("location"), "/dashboard/purchases/#pp-dash-orders");
   assert.deepEqual(f.calls.find((c) => c.path === "member/registration/details")!.body, {
     host: "demo.negosyotest.com", visitor_ip: "", token: "M".repeat(43), date_of_birth: "1990-03-07",
     desired_username: "juan12345", alternate_username: "juan54321",
@@ -329,4 +332,162 @@ test("a submit without the tick shows the terms error; a changed version clears 
     "member/pack": [ok({ pack: pack(), registration: REG_TERMS })], "member/registration": [ok({ registration: REG_TERMS, mobile: MOBILE })], pack: [ok(PACK_READ)],
   });
   assert.match(await (await registrationPost(dashOf(none), "details", { ...text, terms: "1" })).text(), /pp-ob-terms-err">Please review and agree/);
+});
+
+/* ---- DELIVERY-ADDRESS-EXPLICIT (ClickUp z8uq9mt5z9): the card's delivery block, pre-filled, posted with the new keys ---- */
+const PREFILL = { receiver_name: "Juan Dela Cruz", receiver_mobile: "+639171234567", line: "12 Mabini St", barangay: "SAN ROQUE", city: "ANTIPOLO", province: "RIZAL", landmark: "Gate 2", zip: "1870" };
+const REG_ADDR = { ...REG, needs_address: true, address_prefill: PREFILL };
+
+test("the card draws the delivery block with the picker and the pre-filled values while needs_address is true, and loads the picker's script and sheet", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack(), registration: REG_ADDR })], "member/registration": [ok({ registration: REG_ADDR, mobile: MOBILE })] });
+  const body = await (await purchasesPage(dashOf(f))).text();
+  assert.match(body, /<b>Delivery details<\/b>: who receives your Membership Pack and where\./);
+  assert.match(body, /name="receiver_name"[^>]*value="Juan Dela Cruz"/);
+  assert.match(body, /name="receiver_mobile"[^>]*value="917 123 4567"/);
+  assert.match(body, /name="province"[^>]*value="RIZAL"/);
+  assert.match(body, /name="city"[^>]*value="ANTIPOLO"/);
+  assert.match(body, /name="barangay"[^>]*value="SAN ROQUE"/);
+  assert.match(body, /name="line"[^>]*value="12 Mabini St"/);
+  assert.match(body, /name="landmark"[^>]*value="Gate 2"/);
+  assert.match(body, /name="zip"[^>]*value="1870"/);
+  assert.match(body, /data-pp-pick-mount/);
+  assert.match(body, /data-ph-provinces=/);
+  assert.match(body, /js\/pack-address\.js\?v=/);
+  assert.match(body, /css\/pack-picker\.css\?v=/);
+});
+
+test("no delivery block, picker script or sheet while needs_address is false", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack(), registration: { ...REG, needs_address: false, address_prefill: PREFILL } })], "member/registration": [ok({ registration: REG, mobile: MOBILE })] });
+  const body = await (await purchasesPage(dashOf(f))).text();
+  assert.match(body, /name="desired_username"/);
+  assert.doesNotMatch(body, /Delivery details/);
+  assert.doesNotMatch(body, /name="receiver_name"|name="landmark"|data-pp-pick-mount/);
+  assert.doesNotMatch(body, /js\/pack-address\.js|css\/pack-picker\.css/);
+});
+
+test("the details post sends the delivery block with the new keys and a 09 mobile", async () => {
+  const f = fake({ "member/me": [ME], "member/registration/details": [ok({ registration: REG, mobile: MOBILE })] });
+  await registrationPost(dashOf(f), "details", {
+    date_of_birth: "1990-03-07", desired_username: "juan12345", alternate_username: "juan54321",
+    receiver_name: " Ana Reyes ", receiver_mobile: "917 555 0705", line: "1 Rizal St", province: "RIZAL", city: "ANTIPOLO", barangay: "SAN ROQUE", landmark: "Gate", zip: "1870",
+  });
+  assert.deepEqual((f.calls.find((c) => c.path === "member/registration/details")!.body as Record<string, unknown>).delivery_address, {
+    receiver_name: "Ana Reyes", receiver_mobile: "09175550705", line: "1 Rizal St", barangay: "SAN ROQUE", city: "ANTIPOLO", province: "RIZAL", landmark: "Gate", zip: "1870",
+  });
+  assert.equal(addressOf({ receiver_mobile: "+63 917 555 0705" }).delivery_address!.receiver_mobile, "09175550705");
+  assert.equal(addressOf({ receiver_mobile: "12345" }).delivery_address!.receiver_mobile, "12345", "a number that is not one is left for the server to refuse");
+});
+
+test("a 422 invalid_address shows each field's message and keeps the typed values over the pre-fill", async () => {
+  const fields = { receiver_name: ["Enter the receiver name."], receiver_mobile: ["Enter a valid mobile number."], barangay: ["Choose your barangay."], landmark: ["Enter a landmark."], zip: ["Enter the 4-digit ZIP code."] };
+  const f = fake({
+    "member/me": [ME, ME], "member/registration/details": [err(422, "invalid_address", "Check the highlighted fields.", fields)],
+    "member/pack": [ok({ pack: pack(), registration: REG_ADDR })], "member/registration": [ok({ registration: REG_ADDR, mobile: MOBILE })], pack: [ok(PACK_READ)],
+  });
+  const r = await registrationPost(dashOf(f), "details", { date_of_birth: "1990-03-07", desired_username: "juan12345", alternate_username: "juan54321", receiver_name: "", receiver_mobile: "12", line: "Typed St", province: "RIZAL", city: "ANTIPOLO", barangay: "", landmark: "", zip: "" });
+  assert.equal(r.status, 200);
+  const body = await r.text();
+  for (const m of ["Enter the receiver name.", "Enter a valid mobile number.", "Choose your barangay.", "Enter a landmark.", "Enter the 4-digit ZIP code."]) assert.match(body, new RegExp(m.replace(/\./g, "\\.")));
+  assert.match(body, /name="line"[^>]*value="Typed St"/);
+  assert.match(body, /name="receiver_name"[^>]*value=""/);
+  assert.match(body, /name="receiver_mobile"[^>]*value="12"/);
+});
+
+test("the registration read keeps address_prefill only while needs_address, as strings", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack(), registration: { ...REG, needs_address: true, address_prefill: { receiver_name: "A", bad: 5 } } })], "member/registration": [ok({ registration: REG_ADDR, mobile: MOBILE })] });
+  const body = await (await purchasesPage(dashOf(f))).text();
+  assert.match(body, /name="receiver_name"[^>]*value="A"/);
+});
+
+/* ---- the details form inside the order's purchase card (ClickUp z8uq9mt5z9, Coach Ed's walk) ---- */
+const inCard = (reg: Record<string, unknown>, extra: Record<string, unknown> = {}) => fake({
+  "member/me": [ME, ME], "member/pack": [ok({ pack: pack({ order_number: "SP-1001" }), registration: reg }), ok({ pack: pack({ order_number: "SP-1001" }), registration: reg })],
+  "member/registration": [ok({ registration: reg, mobile: MOBILE })], "member/orders": [ok({ cards: [{ ...CARD, order_number: "SP-1001", membership: { label: "Details needed", line: "Add your details so the store can register your membership with Santé.", registered: false, sante_member_id: "", act: true } }] }), ok({ cards: [{ ...CARD, order_number: "SP-1001" }] })],
+  pack: [ok(PACK_READ)], ...extra,
+});
+
+test("the details form is inside the order's purchase card, its fold open, with no separate registration section and no date input", async () => {
+  const body = await (await purchasesPage(dashOf(inCard(REG_ADDR)))).text();
+  const art = body.slice(body.indexOf('<article class="mp-event"'), body.indexOf("</article>"));
+  assert.match(art, /<details class="mp-fold" open>/);
+  assert.match(art, /<div class="mp-reg" id="registration">/);
+  assert.match(art, /action="\/dashboard\/registration\/details\/#registration"/);
+  assert.match(art, /name="dob_month"[\s\S]*name="dob_day"[\s\S]*name="dob_year"/);
+  assert.match(art, /name="receiver_name"[^>]*value="Juan Dela Cruz"/);
+  assert.doesNotMatch(body, /<section class="pk-card" id="registration"/);
+  assert.doesNotMatch(body, /Santé membership registration/);
+  assert.doesNotMatch(body, /type="date"/);
+  assert.match(body, /js\/pack-select\.js\?v=/);
+  assert.match(body, /css\/pack-select\.css\?v=/);
+});
+
+test("a refused details post shows its errors inside the purchase card", async () => {
+  const f = inCard(REG_ADDR, { "member/registration/details": [err(422, "invalid_details", "Check the highlighted fields.", { date_of_birth: ["Enter your date of birth."], desired_username: ["Too short."] })] });
+  const r = await registrationPost(dashOf(f), "details", { desired_username: "x" });
+  const body = await r.text();
+  const art = body.slice(body.indexOf('<article class="mp-event"'), body.indexOf("</article>"));
+  assert.match(art, /Enter your date of birth\./);
+  assert.match(art, /Too short\./);
+  assert.match(art, /<details class="mp-fold" open>/);
+});
+
+test("the details post carries the Month / Day / Year parts when they are chosen", async () => {
+  const f = fake({ "member/me": [ME], "member/registration/details": [ok({ registration: REG, mobile: MOBILE })] });
+  await registrationPost(dashOf(f), "details", { dob_month: "3", dob_day: "7", dob_year: "1990", desired_username: "juan12345", alternate_username: "juan54321" });
+  const b = f.calls.find((c) => c.path === "member/registration/details")!.body as Record<string, unknown>;
+  assert.equal(b.date_of_birth, "");
+  assert.deepEqual([b.dob_month, b.dob_day, b.dob_year], ["3", "7", "1990"]);
+});
+
+test("a registered card keeps the separate-card path off: no form, the timeline Membership row stays", async () => {
+  const reg = { ...REG, status: "registered", details_form: false, sante_member_id: "SM-1" };
+  const body = await (await purchasesPage(dashOf(inCard(reg)))).text();
+  assert.doesNotMatch(body, /class="mp-reg"/);
+  assert.doesNotMatch(body, /<details class="mp-fold" open>/);
+});
+
+test("every non-form state shows in the order's Membership row only, never as a separate card; the row carries the registration's label and line", async () => {
+  const states = [
+    { ...REG, status: "details_received", label: "Details received", line: "We have your details and will register you.", details_form: false },
+    { ...REG, status: "waiting", label: "Waiting for payment", line: "We register you once payment is verified.", details_form: false },
+    { ...REG, status: "details_erased", label: "Details needed", line: "Your details were removed. Add them again.", details_form: false },
+    { ...REG, status: "cancelled", label: "Cancelled", line: "This registration was cancelled.", details_form: false },
+  ];
+  for (const reg of states) {
+    const body = await (await purchasesPage(dashOf(inCard(reg)))).text();
+    assert.doesNotMatch(body, /<section class="pk-card" id="registration"/, reg.status);
+    assert.doesNotMatch(body, /Santé membership registration/, reg.status);
+    assert.doesNotMatch(body, /class="mp-reg"/, reg.status);
+    assert.match(body, new RegExp(`<dt>Membership</dt><dd><b>${reg.label}</b><br>${reg.line.replace(/\./g, "\\.")}`), reg.status);
+  }
+  const done = { ...REG, status: "registered", label: "Registered", line: "Registered.", details_form: false, sante_member_id: "SM-1" };
+  const body = await (await purchasesPage(dashOf(inCard(done)))).text();
+  assert.doesNotMatch(body, /<section class="pk-card" id="registration"/);
+});
+
+test("when the order is not in the timeline the separate card stays, as the fallback", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack(), registration: { ...REG, details_form: false, label: "Details received" } })], "member/orders": [err(500, "x", "x")] });
+  assert.match(await (await purchasesPage(dashOf(f))).text(), /<section class="pk-card" id="registration"/);
+});
+
+test("the date of birth row wraps Month over Day and Year below 520px, so the three read in full at 375px", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-purchases.css"), "utf8");
+  assert.match(css, /@media \(max-width: 520px\) \{ \.mp-reg \.mp-dob-row \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
+  assert.match(css, /\.mp-reg \.mp-dob-row > :first-child \{ grid-column: 1 \/ -1; \}/);
+});
+
+test("Receiver Name and Receiver Mobile share one row, each with its own error, stacked below 520px; the lock dialog uses the same block", async () => {
+  const body = await (await purchasesPage(dashOf(inCard(REG_ADDR)))).text();
+  assert.match(body, /<div class="pk-who">\s*<div class="fld"><label for="reg-receiver_name">[\s\S]*?<\/div>\s*<div class="fld"><label for="reg-receiver_mobile">[\s\S]*?<\/div>\s*<\/div>\s*<div class="pp-pick-row">/);
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-purchases.css"), "utf8");
+  assert.match(css, /\.pk-who \{ display: grid; grid-template-columns: minmax\(0, 1\.6fr\) minmax\(200px, 1fr\);/);
+  assert.match(css, /@media \(max-width: 520px\) \{ \.pk-who \{ grid-template-columns: minmax\(0, 1fr\);/);
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: pack({ payment_status: "rejected", tone: "att", lock: LOCK }), registration: REG_ADDR })], "member/registration": [ok({ registration: REG_ADDR, mobile: MOBILE })] });
+  assert.match(await (await purchasesPage(dashOf(f))).text(), /<dialog class="pk-dlg"[\s\S]*<div class="pk-who">[\s\S]*dlg-receiver_mobile/);
+});
+
+test("the +63 mobile box and the text inputs of the card form and the lock dialog's delivery block are one height (48px), scoped so other sc-phone boxes keep their look", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-purchases.css"), "utf8");
+  assert.match(css, /\.mp-reg \.fld \.inp, \.mp-reg \.fld \.sc-phone, \.pk-who \.fld \.inp, \.pk-who \.fld \.sc-phone \{ box-sizing: border-box; height: 48px;/);
+  assert.doesNotMatch(css, /^\.sc-phone \{/m);
 });

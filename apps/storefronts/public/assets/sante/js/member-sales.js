@@ -152,6 +152,7 @@
   function addrDialog(o, opener) {
     if (!OA()) return;
     var d = S.details[o.id] || o; delete S.addr[o.id]; var st = addrState(o.id), px = popup(opener);
+    OA().prefill(st.v, d.address_prefill); /* the buyer's name and mobile and any address on the account, for the owner to check (z8uq9mt5z9) */
     function paint() {
       var dlg = px.dlg; px.title("Add shipping details, order " + (d.number || o.number || ""));
       add(dlg, h("p", "po-note-line", "Enter the delivery address the member gave you."));

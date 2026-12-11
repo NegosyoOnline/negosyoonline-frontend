@@ -79,5 +79,21 @@
       }
     };
   }
-  window.NOOrderAddress = { build: build, FIELDS: ORDER, LABEL: LABEL };
+  /* prefill(v, pre): puts the detail's address_prefill (ClickUp z8uq9mt5z9: receiver name and mobile, street, landmark, province, city, barangay, ZIP) into the typed values v of a form
+     that is opening, for the owner to check and save. Only empty values are filled, and only strings are taken. The mobile is shown as the local part after the +63 box (9XX XXX XXXX). */
+  function prefill(v, pre) {
+    if (!pre || typeof pre !== "object") return v;
+    ORDER.forEach(function (k) {
+      var x = pre[k];
+      if (typeof x !== "string" || !x.trim() || (v[k] || "").trim()) return;
+      if (k === "receiver_mobile") {
+        var d = x.replace(/\D/g, "");
+        if (d.slice(0, 2) === "63") d = d.slice(2); else if (d.charAt(0) === "0") d = d.slice(1);
+        d = d.slice(0, 10); x = [d.slice(0, 3), d.slice(3, 6), d.slice(6, 10)].filter(Boolean).join(" ");
+      }
+      v[k] = x.trim();
+    });
+    return v;
+  }
+  window.NOOrderAddress = { build: build, prefill: prefill, FIELDS: ORDER, LABEL: LABEL };
 })();

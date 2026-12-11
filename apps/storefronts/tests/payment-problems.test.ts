@@ -65,7 +65,7 @@ async function openPage(o: { cards: Record<string, unknown>[]; answers?: Record<
   const $ = (id: string) => doc.getElementById(id)!;
   const btn = (root: N, label: string) => root.all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
   const dlg = () => $("po-dlg-slot").all((n) => n.classList.contains("po-dialog"))[0];
-  const posts = () => calls.filter((c) => c.method === "POST");
+  const posts = () => calls.filter((c) => c.method === "POST" && !c.url.includes("jnt-export-check")); // the J&T area check (z8uq9mrxxn) runs on every list load; it is not a payment-problem call
   const type = (n: N, v: string) => { n.value = v; n.fire("input"); };
   const field = (id: string) => doc.getElementById(id)!;
   const setCards = (c: Record<string, unknown>[]) => { cards = c; };

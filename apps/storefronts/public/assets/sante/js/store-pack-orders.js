@@ -114,7 +114,7 @@
     return window.NOPaymentProblems ? window.NOPaymentProblems.create({ D: D, shell: shell, site: function () { return S.site; }, redraw: function () { render(); }, isOpen: function (c) { return closeDlg === c; },
       changed: function () { return reloadList(token, true); } }) : null;
   }
-  function show() { token++; S = fresh(); wanted = null; PP = problems(); revokeAll(); if (SH()) SH().reset(function () { render(); }, function () { return reloadList(token, true); }); load(); }
+  function show() { token++; S = fresh(); jntBad = []; wanted = null; PP = problems(); revokeAll(); if (SH()) SH().reset(function () { render(); }, function () { return reloadList(token, true); }); load(); }
   function hide() { token++; if (closeDlg) closeDlg(false); revokeAll(); if (SH()) SH().hide(); if (REG()) REG().reset(); }
   function revokeAll() { Object.keys(urls).forEach(function (k) { try { URL.revokeObjectURL(urls[k]); } catch (e) { /* ignore */ } }); urls = {}; }
   function load() {
@@ -139,6 +139,7 @@
       else S.rows = Array.isArray(r.data.orders) ? r.data.orders : [];
       if (shop && !shop.ok && !quiet) D.toast("Product orders did not load", shop.message || "Reload the page to try again.", "error");
       S.listState = all().length ? "ok" : "empty"; render();
+      checkJnt(); /* J&T area check (z8uq9mrxxn): flag unrecognised addresses as the page opens and after every reload (status change, upload, address fix), not only on download */
       deepLink();
     });
   }
@@ -670,9 +671,40 @@
     add(sx.dlg, add(h("div", "po-actions"), done));
     if (done.focus) done.focus();
   }
+  /* J&T area check (ClickUp z8uq9mrxxn): before the file is made, ask which Ready-to-ship orders have a province, city or barangay J&T will not recognise.
+     They are listed in a notice above the buttons so the owner fixes those addresses; the download is never blocked and those rows carry the address as typed. Nothing unmatched: no notice. */
+  var JNT_FIELD = { province_not_found: "province", city_not_found: "city", barangay_not_found: "barangay" };
+  var jntBad = [];
+  function jntNoticeSlot() { var slot = h("div", ""); slot.setAttribute("id", "po-jnt-notice"); paintJntNotice(slot); return slot; }
+  function paintJntNotice(slot) {
+    slot = slot || byId("po-jnt-notice"); if (!slot) return;
+    clear(slot);
+    if (!jntBad.length) return;
+    var box = h("section", "po-banner is-warn pp-notice jnt-notice"), txt = h("p", ""), ul = h("ul", "po-jnt-list");
+    box.setAttribute("aria-label", "J&T address check");
+    add(txt, h("strong", "", "J&T will not recognise " + (jntBad.length === 1 ? "this order's address" : "these " + jntBad.length + " orders' addresses")), document.createTextNode("Fix the address of each order below, then download the J&T file again."));
+    jntBad.forEach(function (x) {
+      var f = JNT_FIELD[x.reason] || "address", val = x[f] || "";
+      ul.appendChild(h("li", "", x.order_number + " · " + f + (val ? ": " + val : " is missing")));
+    });
+    add(box, add(txt, ul));
+    slot.appendChild(box);
+  }
+  function checkJnt() {
+    return fetch(D.url("/jnt-export-check/"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" }).then(function (r) {
+      if (!r.ok) return null;
+      return r.json().catch(function () { return null; });
+    }).then(function (data) {
+      jntBad = data && Array.isArray(data.unmatched) ? data.unmatched : [];
+      paintJntNotice();
+    }).catch(function () { /* the check never blocks the download */ });
+  }
   function downloadJnt(b) {
     if (b.disabled) return; b.disabled = true;
-    fetch(D.url("/jnt-export/"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" }).then(function (r) {
+    checkJnt().then(function () { return exportJnt(b); });
+  }
+  function exportJnt(b) {
+    return fetch(D.url("/jnt-export/"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: "{}" }).then(function (r) {
       if (r.ok && (r.headers.get("content-type") || "").indexOf("json") < 0) {
         return r.blob().then(function (f) {
           var u = URL.createObjectURL(f), a = D.el("a", { href: u, download: "jnt-bulk-orders.xls" });
@@ -702,6 +734,7 @@
       pipe.appendChild(b);
     });
     root.appendChild(pipe);
+    root.appendChild(jntNoticeSlot());
     root.appendChild(tools());
     if (S.filter) {
       var cl = h("div", "ol-clear"), cb = h("button", "", "× Clear status filter — show all " + c.all + " orders"); cb.setAttribute("type", "button");

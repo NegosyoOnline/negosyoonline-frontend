@@ -5,7 +5,7 @@
    data; it holds no session. Every call slides the token two hours, so each page that reads the state sets the cookie again.
      no cookie, a token with no placed order, an old token   -> the sign-in page (the cookie is cleared)
      a token from before a recovery or contact change        -> the "contacts replaced" access page (cookie cleared)
-     verify -> address -> details -> Completed               -> a step whose earlier step is open goes back to it
+     address -> details -> verify -> Completed               -> a step whose earlier step is open goes back to it
    Completed is the only page whose POST issues the member session: __Host-no_member, 30 days fixed. Every refusal re-renders
    the same page with TWCinc's own words, never a status page. A 429 keeps its status. A null answer is the neutral 404. */
 import {
@@ -119,9 +119,10 @@ export async function onboardingPage(f: ObFlow, sub: Sub): Promise<Response | nu
   if ("response" in loaded) return loaded.response;
   const sent = gate(loaded.state, sub, f);
   if (sent) return sent;
-  /* The one Meta event outside the home, landing and checkout pages: Purchase on the verify page's GET (src/lib/meta.ts).
+  /* The one Meta event outside the home, landing and checkout pages: Purchase on the address page's GET, the first page after
+     payment (src/lib/meta.ts).
      No other step, and no POST re-render, carries anything of Meta's. */
-  const tracking = sub === "verify"
+  const tracking = sub === "address"
     ? await onboardingPurchase({
         request: f.request, site: f.site, host: f.host, token: f.token, visitorIp: f.visitor_ip, env: f.calls.env,
         fetchImpl: f.calls.fetchImpl, log: f.calls.log,

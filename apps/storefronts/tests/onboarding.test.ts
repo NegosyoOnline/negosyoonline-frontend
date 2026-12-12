@@ -41,7 +41,7 @@ const err = (status: number, code: string, message: string, fields?: Record<stri
 
 function state(over: Record<string, unknown> = {}) {
   return {
-    step: "verify", order_number: "SP-1001", buyer_first_name: "Juan", mobile_masked: "+63 917 *** 4567",
+    step: "address", order_number: "SP-1001", buyer_first_name: "Juan", mobile_masked: "+63 917 *** 4567",
     mobile: { pending: true, code_sent_to: "", resend_in: 0, attempts_left: 5 },
     email: { verified: false, email: "j@example.test", masked: "j***@example.test", code_sent: false, resend_in: 0, attempts_left: 5 },
     address: { country: "Philippines", receiver_name: "Juan Dela Cruz", receiver_mobile: "+639171234567" },
@@ -72,15 +72,17 @@ test("a closed or old token clears the cookie and goes to sign-in; a stale one s
 });
 
 test("a step whose earlier step is open goes back to it; a finished onboarding goes to Completed", async () => {
-  const f = fake({ "onboarding/state": [ok(state()), ok(state({ step: "done" }))] });
+  const f = fake({ "onboarding/state": [ok(state()), ok(state({ step: "details" })), ok(state({ step: "done" }))] });
   const early = await onboardingPage(flowOf(f), "details");
-  assert.equal(early?.headers.get("location"), "/funnel/membership-pack/onboarding/verify/");
+  assert.equal(early?.headers.get("location"), "/funnel/membership-pack/onboarding/address/");
+  const late = await onboardingPage(flowOf(f), "verify");
+  assert.equal(late?.headers.get("location"), "/funnel/membership-pack/onboarding/details/");
   const done = await onboardingPage(flowOf(f), "verify");
   assert.equal(done?.headers.get("location"), "/funnel/membership-pack/completed/");
 });
 
 test("the verify page: Send Code first, then the six boxes, and the cookie slides", async () => {
-  const f = fake({ "onboarding/state": [ok(state()), ok(state({ mobile: { pending: true, code_sent_to: "+639171234567", resend_in: 42, attempts_left: 5 } }))] });
+  const f = fake({ "onboarding/state": [ok(state({ step: "verify" })), ok(state({ step: "verify", mobile: { pending: true, code_sent_to: "+639171234567", resend_in: 42, attempts_left: 5 } }))] });
   const first = await onboardingPage(flowOf(f), "verify");
   const a = await text(first!);
   assert.match(a, /Verify Your Mobile Number/);
@@ -96,7 +98,7 @@ test("the verify page: Send Code first, then the six boxes, and the cookie slide
 });
 
 test("the email code step shows after the mobile is verified", async () => {
-  const f = fake({ "onboarding/state": [ok(state({ mobile: { pending: false, code_sent_to: "", resend_in: 0, attempts_left: 5 } }))] });
+  const f = fake({ "onboarding/state": [ok(state({ step: "verify", mobile: { pending: false, code_sent_to: "", resend_in: 0, attempts_left: 5 } }))] });
   const body = await text((await onboardingPage(flowOf(f), "verify"))!);
   assert.match(body, /Verify Your Email/);
   assert.match(body, /Mobile number verified/);
@@ -128,22 +130,22 @@ test("five wrong codes lock the boxes", async () => {
 
 test("a step that worked goes on to the next page; a 429 keeps its status", async () => {
   const f = fake({
-    "onboarding/mobile/send": [ok(state()), err(429, "rate_limited", "Too many requests.")],
-    "onboarding/state": [ok(state())],
-    "onboarding/email/verify": [ok(state({ step: "address", mobile: { pending: false }, email: { verified: true } }))],
+    "onboarding/mobile/send": [ok(state({ step: "verify" })), err(429, "rate_limited", "Too many requests.")],
+    "onboarding/state": [ok(state({ step: "verify" }))],
+    "onboarding/email/verify": [ok(state({ step: "done", mobile: { pending: false }, email: { verified: true } }))],
   });
   const same = await mobileSend(flowOf(f), {});
   assert.equal(same?.headers.get("location"), "/funnel/membership-pack/onboarding/verify/");
   const limited = await mobileSend(flowOf(f), {});
   assert.equal(limited?.status, 429);
   const next = await emailVerify(flowOf(f), { code: "654321" });
-  assert.equal(next?.headers.get("location"), "/funnel/membership-pack/onboarding/address/");
+  assert.equal(next?.headers.get("location"), "/funnel/membership-pack/completed/");
 });
 
 test("the address page carries the cascade, the data files and its words; no inline script", async () => {
   const f = fake({ "onboarding/state": [ok(state({ step: "address", mobile: { pending: false }, email: { verified: true } }))] });
   const body = await text((await onboardingPage(flowOf(f), "address"))!);
-  for (const word of ["Step 2 of 3", "Delivery address", "Tell us who receives your Membership Pack and where to deliver it.", "Receiver Name *", "Receiver Mobile *", "City / Municipality *", "Landmark *", "Save and continue", "Street name, Building, House no. *", "ZIP Code *"]) assert.ok(body.includes(word), word);
+  for (const word of ["Step 1 of 3", "Delivery address", "Tell us who receives your Membership Pack and where to deliver it.", "Receiver Name *", "Receiver Mobile *", "City / Municipality *", "Landmark *", "Save and continue", "Street name, Building, House no. *", "ZIP Code *"]) assert.ok(body.includes(word), word);
   assert.match(body, /data-pp-pick-mount/);
   assert.match(body, /name="postal_code"/);
   assert.match(body, /<input type="hidden" name="barangay_code" value="">/);
@@ -172,7 +174,7 @@ test("an address post sends the names the service takes, the mobile as 09...; a 
 test("the details page asks only for the date of birth, the names and the terms, with the gate's rules in JSON", async () => {
   const f = fake({ "onboarding/state": [ok(state({ step: "details", mobile: { pending: false }, email: { verified: true } }))] });
   const body = await text((await onboardingPage(flowOf(f), "details"))!);
-  for (const word of ["Step 3 of 3", "Your Santé account details", "Preferred Santé username", "Secondary Santé Username", "Submit my details", "8 to 20 letters or numbers. No spaces or symbols."]) assert.ok(body.includes(word), word);
+  for (const word of ["Step 2 of 3", "Your Santé account details", "Preferred Santé username", "Secondary Santé Username", "Submit my details", "8 to 20 letters or numbers. No spaces or symbols."]) assert.ok(body.includes(word), word);
   assert.match(body, /<script type="application\/json" id="pp-details-gate">\{[^<]*"reserved":\["admin"/);
   assert.match(body, /<option value="2008">2008<\/option>/);
   assert.doesNotMatch(body, /<option value="2009">/);
@@ -245,13 +247,13 @@ test("the Order Summary payment line follows payment_method_label on Onboarding 
     ],
   });
   const seen: (string | undefined)[] = [];
-  seen.push((await text((await onboardingPage(flowOf(f), "verify"))!)).match(pay)?.[1]);
+  seen.push((await text((await onboardingPage(flowOf(f), "address"))!)).match(pay)?.[1]);
   seen.push((await text((await completedGet(flowOf(f)))!)).match(pay)?.[1]);
-  seen.push((await text((await onboardingPage(flowOf(f), "verify"))!)).match(pay)?.[1]);
+  seen.push((await text((await onboardingPage(flowOf(f), "address"))!)).match(pay)?.[1]);
   seen.push((await text((await completedGet(flowOf(f)))!)).match(pay)?.[1]);
-  seen.push((await text((await onboardingPage(flowOf(f), "verify"))!)).match(pay)?.[1]);
+  seen.push((await text((await onboardingPage(flowOf(f), "address"))!)).match(pay)?.[1]);
   seen.push((await text((await completedGet(flowOf(f)))!)).match(pay)?.[1]);
-  seen.push((await text((await onboardingPage(flowOf(f), "verify"))!)).match(pay)?.[1]);
+  seen.push((await text((await onboardingPage(flowOf(f), "address"))!)).match(pay)?.[1]);
   const x = "Credit / Debit Card / GCash / Maya", t = "Bank or e-wallet transfer";
   assert.deepEqual(seen, [x, x, t, t, undefined, undefined, undefined]);
 });
@@ -300,7 +302,7 @@ test("the ZIP lookup answers the shape pack-address.js reads", async () => {
 });
 
 test("help shows the store's own contact, never TWC's", async () => {
-  const f = fake({ "onboarding/state": [ok(state())] });
+  const f = fake({ "onboarding/state": [ok(state({ step: "verify" }))] });
   const body = await text((await onboardingPage(flowOf(f, { site: FILLED }), "verify"))!);
   assert.match(body, /hello@demo-store\.example\.test/);
   assert.match(body, /include your order number <strong>SP-1001<\/strong>/);

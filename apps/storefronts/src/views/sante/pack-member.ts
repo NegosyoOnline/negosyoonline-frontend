@@ -130,7 +130,7 @@ const aria = (fe: FieldErrors, name: string, id: string): Markup =>
 export function mobileConfirm(idp: string, mobile: MobileCheck, e: PanelErrors): Markup {
   const fe = e.field_errors;
   return html`${e.error_message ? html`<div class="note bad" role="alert">${e.error_message}</div>` : ""}
-<p class="hint" style="margin:6px 0 12px"><b>Confirm your mobile number</b>: we'll text you a code, then you can add your delivery address.</p>
+<p class="hint" style="margin:6px 0 12px"><b>Confirm your mobile number</b>: we'll text you a code to confirm it.</p>
 <form method="post" action="${REG_MOBILE_SEND_PATH}${REG_ANCHOR}" novalidate>
 ${mobile.locked ? html`
 <p class="hint">We'll text the code to ${mobile.mobile}. If that is not your number, contact the store and include your order number.</p>` : html`

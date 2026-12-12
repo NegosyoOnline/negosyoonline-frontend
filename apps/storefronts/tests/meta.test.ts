@@ -484,7 +484,7 @@ test("the policy: the four Pixel pages widen script, img and connect by name; ev
   ];
   const wide = (p: string[]) => p.join("; ");
   for (const path of ["/", "/funnel/membership-pack/checkout/", "/funnel/membership-pack/checkout",
-    "/funnel/membership-pack/onboarding/verify/", "/funnel/membership-pack/onboarding/verify"]) {
+    "/funnel/membership-pack/onboarding/address/", "/funnel/membership-pack/onboarding/address"]) {
     assert.deepEqual(policyFor(path), [wide(pixel)], path);
   }
   for (const path of ["/funnel/membership-pack/", "/funnel/membership-pack"]) {
@@ -492,8 +492,8 @@ test("the policy: the four Pixel pages widen script, img and connect by name; ev
   }
   for (const path of [
     "/funnel/membership-pack/access/abc123", "/funnel/membership-pack/landing-page/", "/funnel/membership-pack/landing-page", "/funnel/membership-pack/visit/", "/funnel/membership-pack/onboarding/", "/funnel/membership-pack/completed",
-    "/funnel/membership-pack/onboarding/address/", "/funnel/membership-pack/onboarding/details/",
-    "/funnel/membership-pack/onboarding/completed/", "/funnel/membership-pack/access/abc/", "/funnel/membership-pack/onboarding/verify/x",
+    "/funnel/membership-pack/onboarding/verify/", "/funnel/membership-pack/onboarding/details/",
+    "/funnel/membership-pack/onboarding/completed/", "/funnel/membership-pack/access/abc/", "/funnel/membership-pack/onboarding/address/x",
     "/funnel/membership-pack/checkout/check", "/funnel/membership-pack/checkout/qr/5", "/dashboard/",
     "/checkout", "/cart", "/products/", "/contact/", "/privacy-policy/", "/portal/",
   ]) {

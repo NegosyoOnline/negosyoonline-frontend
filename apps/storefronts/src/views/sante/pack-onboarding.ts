@@ -1,4 +1,4 @@
-/* The Membership Pack onboarding (verify, address, details), the Completed page and the order-access page.
+/* The Membership Pack onboarding (address, details, verify), the Completed page and the order-access page.
 
    Transcribed from TWCinc's negosyoonline_sante_pack/onboarding.html, _ob_verify.html, _ob_code.html, _ob_help.html,
    _ob_address.html, _ob_details.html, completed.html, access.html, _paid_summary.html and _checkout_steps.html (includes
@@ -31,9 +31,9 @@ export const COMPLETED_PATH = "/funnel/membership-pack/completed/";
 export const ACCESS_PATH = "/funnel/membership-pack/access/";
 
 export const STEP_PATHS: Record<OnboardingState["step"], string> = {
-  verify: VERIFY_PATH, address: ADDRESS_PATH, details: DETAILS_PATH, done: COMPLETED_PATH,
+  address: ADDRESS_PATH, details: DETAILS_PATH, verify: VERIFY_PATH, done: COMPLETED_PATH,
 };
-export const STEP_ORDER = ["verify", "address", "details", "done"] as const;
+export const STEP_ORDER = ["address", "details", "verify", "done"] as const;
 
 export { MEMBERSHIP_TERMS_LABEL, MEMBERSHIP_TERMS_URL } from "./pack-terms.ts";
 
@@ -79,7 +79,7 @@ export function mobileDisplay(value: string): string {
 /** The first onboarding steps done before `current`, as TWCinc's sub_steps. */
 function subSteps(current: OnboardingState["step"]): { key: string; label: string; done: boolean }[] {
   const at = STEP_ORDER.indexOf(current);
-  return [["verify", "Verify"], ["address", "Delivery"], ["details", "Santé details"]].map(([key, label]) => ({
+  return [["address", "Delivery"], ["details", "Santé details"], ["verify", "Verify"]].map(([key, label]) => ({
     key, label, done: STEP_ORDER.indexOf(key as (typeof STEP_ORDER)[number]) < at,
   }));
 }
@@ -208,7 +208,7 @@ function verifyStep(c: PackCtx, v: ObView): Markup {
   if (s.mobile.pending) {
     return html`
 <div class="vf vf-center">
-  <span class="pp-next-eyebrow">Step 1 of 3 &middot; Mobile number</span>
+  <span class="pp-next-eyebrow">Step 3 of 3 &middot; Mobile number</span>
   <h1>Verify Your Mobile Number</h1>
   ${s.mobile.code_sent_to ? codeCard(v, {
     masked: s.mobile_masked, verify: MOBILE_VERIFY_PATH, send: MOBILE_SEND_PATH, resend_in: s.mobile.resend_in,
@@ -227,7 +227,7 @@ function verifyStep(c: PackCtx, v: ObView): Markup {
   if (!s.email.verified) {
     return html`
 <div class="vf vf-center">
-  <span class="pp-next-eyebrow">Step 1 of 3 &middot; Email</span>
+  <span class="pp-next-eyebrow">Step 3 of 3 &middot; Email</span>
   <h1>Verify Your Email</h1>
   <p class="pp-ob-done">${icon("check", "h-4 w-4")}Mobile number verified</p>
   ${s.email.code_sent ? codeCard(v, {
@@ -245,11 +245,11 @@ function verifyStep(c: PackCtx, v: ObView): Markup {
 `;
   }
   return html`
-<span class="pp-next-eyebrow">Step 1 of 3</span>
+<span class="pp-next-eyebrow">Step 3 of 3</span>
 <h1>Mobile and email verified</h1>
 <p class="pp-ob-done">${icon("check", "h-4 w-4")}Mobile number verified</p>
 <p class="pp-ob-done">${icon("check", "h-4 w-4")}Email verified</p>
-<a class="btn" href="${ADDRESS_PATH}">Continue</a>
+<a class="btn" href="${COMPLETED_PATH}">Continue</a>
 `;
 }
 
@@ -265,7 +265,7 @@ function addressStep(v: ObView): Markup {
       <input id="${id}" class="inp${invalid(!!fe[name])}" type="text" name="${name}" ${attrs} value="${value}">
       ${fe[name] ? html`<p class="err">${fe[name]}</p>` : hint}</div>`;
   return html`
-<span class="pp-next-eyebrow">Step 2 of 3</span>
+<span class="pp-next-eyebrow">Step 1 of 3</span>
 <h1>Delivery address</h1>
 <p class="pp-next-lede">Tell us who receives your Membership Pack and where to deliver it.</p>
 <form method="post" action="${ADDRESS_PATH}" novalidate data-pp-busy-msg="Saving your delivery address…">
@@ -304,7 +304,7 @@ function detailsStep(v: ObView, termsVersion: number | null): Markup {
   <input id="${id}" class="inp${invalid(!!fe[name])}" type="text" name="${name}" maxlength="20" autocomplete="off" autocapitalize="none" value="${p[name] ?? ""}">
   ${fe[name] ? html`<p class="err">${fe[name]}</p>` : html`<p class="hint">${hint}</p>`}</div>`;
   return html`
-<span class="pp-next-eyebrow">Step 3 of 3</span>
+<span class="pp-next-eyebrow">Step 2 of 3</span>
 <h1>Your Santé account details</h1>
 <p class="pp-next-lede">Our authorised Santé team uses these to register your membership account.</p>
 ${v.state.details_erased ? html`<p class="pp-next-lede" role="status">Your details were removed after 90 days to protect your privacy. Please enter them again to finish your registration.</p>` : ""}

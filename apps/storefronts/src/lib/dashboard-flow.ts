@@ -18,11 +18,13 @@ import {
   registrationMobileSend, registrationMobileVerify,
   type Calls, type DeliveryAddress, type MemberPack, type MobileCheck, type OrderCard, type PackRefusal, type RegistrationCard,
 } from "./pack-api.ts";
+import { memberEmail, memberEmailSend, memberEmailVerify } from "./pack-api.ts";
 import { memberNotices } from "./notices-api.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
 import { HOME_PATH, PURCHASES_PATH, USERNAME_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
 import { KEPT_LINE, affiliateHomeBody } from "../views/sante/affiliate-home.ts";
 
+const emailDoneNote = () => html`<div class="note" role="status" data-email-note="verified">Your email is confirmed.</div>`;
 const keptNote = () => html`<div class="note" role="status" data-claim-note="kept">${KEPT_LINE}</div>`;
 import { NO_PURCHASE_LINE, appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
 import { parseState, saleCall, type SaleState } from "./sale-1212.ts";
@@ -34,7 +36,7 @@ import { UPGRADE_SCRIPTS, UPGRADE_STYLES, upgradePromo } from "../views/sante/up
 import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
 import { helpContent } from "../views/sante/member-pages.ts";
 import { purchasesTimeline } from "../views/sante/pack-purchases.ts";
-import { NO_ERRORS, homePanels, registrationInline, type PanelErrors, type TermsVersion } from "../views/sante/pack-member.ts";
+import { NO_ERRORS, emailCard, homePanels, registrationInline, type PanelErrors, type TermsVersion } from "../views/sante/pack-member.ts";
 import type { Site } from "../lib/django.ts";
 import type { Markup } from "./html.ts";
 
@@ -98,9 +100,9 @@ function render(
   /* DELIVERY-ADDRESS-EXPLICIT (ClickUp z8uq9mt5z9): while the details form is open (and the card is not locked) it is drawn inside this order's purchase card in the timeline, not as a second card. */
   const inline = !!reg && !locked && inTimeline; // every state: the Membership row of the order is the one place the registration shows
   const panels = homePanels({ pack, registration: reg, mobile, pack_errors: over.pack_errors, reg_errors: over.reg_errors, posted, terms, order, timeline: inTimeline, inline_registration: inline });
-  const selectOpen = locked || (inline && !!reg?.details_form && !mobile.pending); // the house dropdown: the lock dialog's and the details form's date of birth
-  const addressOpen = !!reg?.needs_address && reg.details_form && !mobile.pending; // the details form carries the delivery block (and its picker)
-  const scripts = ["js/pack-dashboard.js", ...(selectOpen ? ["js/pack-select.js"] : []), ...(locked ? HOME_SCRIPTS : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : []), ...((mobile.pending && !mobile.locked) || addressOpen ? ["js/phone-box.js"] : []), ...(addressOpen ? ["js/pack-address.js"] : [])]; // phone-box.js: the +63 box of the mobile check and of the delivery block; pack-address.js: the delivery block's picker
+  const selectOpen = locked || (inline && !!reg?.details_form); // the house dropdown: the lock dialog's and the details form's date of birth
+  const addressOpen = !!reg?.needs_address && reg.details_form; // the details form carries the delivery block (and its picker)
+  const scripts = ["js/pack-dashboard.js", ...(selectOpen ? ["js/pack-select.js"] : []), ...(locked ? HOME_SCRIPTS : []), ...(terms && reg?.terms_required && reg.details_form ? [TERMS_SCRIPT] : []), ...((mobile.pending && !mobile.locked) || addressOpen ? ["js/phone-box.js"] : []), ...(addressOpen ? ["js/pack-address.js"] : [])]; // phone-box.js: the +63 box of the mobile check and of the delivery block; pack-address.js: the delivery block's picker
   const ch = chrome(d.site, d.now, d.member);
   const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, shop, registration: inline && pack && reg ? { order_number: pack.order_number, form: reg.details_form ? registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) : null, label: reg.label, line: reg.line, registered: reg.status === "registered" } : undefined });
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}</div>`;
@@ -109,7 +111,7 @@ function render(
 
 /** The Home: the hero, the Announcements & promos panel (nothing when there are none) and the slots M3 fills. A member whose order
     is rejected goes to My Purchases, where the lock dialog is. */
-export async function homePage(d: Dash): Promise<Response> {
+export async function homePage(d: Dash, emailOver: PanelErrors = NO_ERRORS): Promise<Response> {
   /* Every read here is independent of the others' answers, so they start together (with the member's cookie only: no cookie, no read).
      They are checked in the same order as before: the session, the pack, then the order update and the notices; an answer that ends the
      request makes the rest unused. The order update is critical (a failure is said plainly), the rest only hide their own section. */
@@ -143,14 +145,22 @@ export async function homePage(d: Dash): Promise<Response> {
   const dead = (r: { state: string; status?: number }) => r.state === "refused" && r.status === 401;
   if (dead(o) || dead(n)) return signedOut(d);
   const cards = o.state === "ok" ? o.cards : [];
+  /* ClickUp z8uq9mt8kh: the email is verified from the dashboard. The card shows while the account says it is not; the read sends nothing. A failed read hides the card only. */
+  let emailBlock: Markup = html``;
+  let emailTimer = false;
+  if (s.member.email_verified === false) {
+    const e = await memberEmail(args(d), d.calls);
+    if (e.state === "refused" && e.status === 401) return signedOut(d);
+    if (e.state === "ok" && !e.verified) { emailBlock = emailCard(e, emailOver); emailTimer = e.code_sent && e.resend_in > 0; }
+  }
   const input: HomeInput = {
     first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "",
     membership_type: membershipType(s.member) === "distributor" ? "distributor" : "member", // an affiliate never reaches this body
     orders: o.state === "ok" ? { state: "ok", cards } : { state: "failed" },
     registration: registrationOf(p),
-    notices: html`${new URL(d.call.request.url).searchParams.get("claimed") === "kept" ? keptNote() : ""}${n.state === "ok" ? noticesPanel(n.notices) : html``}`, // after claiming an affiliate invite as an existing member or distributor
+    notices: html`${emailBlock}${new URL(d.call.request.url).searchParams.get("email") === "verified" ? emailDoneNote() : ""}${new URL(d.call.request.url).searchParams.get("claimed") === "kept" ? keptNote() : ""}${n.state === "ok" ? noticesPanel(n.notices) : html``}`, // after claiming an affiliate invite as an existing member or distributor
   };
-  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input, sale ? saleSection(sale, new Date(Date.parse(sale.server_now)), randomBytes(18).toString("base64url")) : html``), sale && sale.state !== "after" ? SALE_SCRIPTS : [], sale && sale.state !== "after" ? SALE_STYLES : sale ? ["css/sale-1212.css"] : []));
+  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input, sale ? saleSection(sale, new Date(Date.parse(sale.server_now)), randomBytes(18).toString("base64url")) : html``), [...(emailTimer ? ["js/pack-code-timer.js"] : []), ...(sale && sale.state !== "after" ? SALE_SCRIPTS : [])], sale && sale.state !== "after" ? SALE_STYLES : sale ? ["css/sale-1212.css"] : []));
 }
 
 /** The 12.12 Mega Sale state for this member, or null (the site is not enabled for it, the read failed, or the answer is not the contract's shape): the Home then has no sale block. */
@@ -296,6 +306,20 @@ export async function resubmitPost(d: Dash, form: FormData): Promise<Response> {
   if (r.code === "not_rejected") return redirect(PURCHASES_PATH); // nothing to resubmit: My Purchases shows where the order stands
   const posted = { ...text };
   return purchasesPage(d, { pack_errors: errorsOf(r), posted }, statusOf(r));
+}
+
+/** POST /dashboard/email/send/ and /dashboard/email/verify/: the "Confirm your email" card. Sent or verified, the Home shows where it stands; a refusal shows on the card. */
+export async function emailPost(d: Dash, kind: "send" | "verify", text: Record<string, string>): Promise<Response> {
+  const s = await session(d);
+  if ("response" in s) return s.response;
+  const r = kind === "send" ? await memberEmailSend(args(d), d.calls) : await memberEmailVerify({ ...args(d), code: (text.code ?? "").trim() }, d.calls);
+  if (r.state === "unavailable") return neutralNotFound();
+  if (r.state === "failed") return tryAgain();
+  if (r.state === "refused") {
+    if (r.status === 401) return signedOut(d);
+    return homePage(d, errorsOf(r));
+  }
+  return redirect(r.verified ? `${HOME_PATH}?email=verified` : `${HOME_PATH}#email-confirm`);
 }
 
 type Kind = "mobile_send" | "mobile_verify" | "details";

@@ -311,6 +311,26 @@ test("POST verify: a good code sets the session cookie (30 days), clears the bin
   });
 });
 
+test("POST verify: the date of birth is offered on the code step, sent only when all three are picked, and kept after a wrong code", async () => {
+  const wrong = json(400, { error: { code: "wrong_code", message: "That code did not work. Please try again.", fields: { code: ["That code did not work. Please try again."] } } });
+  await withDjango({ "signin/verify": wrong }, async (seen) => {
+    const bodyOf = () => JSON.parse(seen.filter((x) => x.url.endsWith("signin/verify/")).pop()!.init.body as string);
+    const page = await (await signInPost(post("/dashboard/sign-in/", { action: "verify", code: "1", dob_month: "2", dob_day: "29", dob_year: "1990" }, {}, `no_member_pre=${BINDING}`))).text();
+    assert.match(page, /First time signing in\? Enter your date of birth\./);
+    assert.match(page, /name="dob_month"/);
+    assert.equal(bodyOf().birth_date, undefined, "29 February 1990 is not a date");
+    const kept = await (await signInPost(post("/dashboard/sign-in/", { action: "verify", code: "1", dob_month: "3", dob_day: "9", dob_year: "1990" }, {}, `no_member_pre=${BINDING}`))).text();
+    assert.equal(bodyOf().birth_date, "1990-03-09");
+    assert.match(kept, /<option value="3" selected>/);
+    assert.match(kept, /<option value="9" selected>/);
+    assert.match(kept, /<option value="1990" selected>/);
+    await signInPost(post("/dashboard/sign-in/", { action: "verify", code: "1", dob_month: "3", dob_day: "", dob_year: "1990" }, {}, `no_member_pre=${BINDING}`));
+    assert.equal(bodyOf().birth_date, undefined, "a partial date is never sent");
+    await signInPost(post("/dashboard/sign-in/", { action: "verify", code: "1" }, {}, `no_member_pre=${BINDING}`));
+    assert.equal(bodyOf().birth_date, undefined);
+  });
+});
+
 test("POST verify with next=orders: lands on the Home", async () => {
   await withDjango({ "signin/verify": json(200, { token: TOKEN, member: MEMBER }) }, async () => {
     const r = await signInPost(post("/dashboard/sign-in/", { action: "verify", code: "123456", next: "orders" }, {}, `no_member_pre=${BINDING}`));

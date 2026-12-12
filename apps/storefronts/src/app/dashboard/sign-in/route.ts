@@ -50,6 +50,19 @@ function failedModel(over: Partial<SignInModel>): SignInModel {
   return signInModel({ ...over, error_code: "unavailable", error_message: TRY_AGAIN });
 }
 
+/** One part of the date of birth: digits only, 1 to its largest value, else "". */
+function dobPart(v: FormDataEntryValue | null, max: number): string {
+  const s = typeof v === "string" ? v : "";
+  return /^[0-9]{1,4}$/.test(s) && Number(s) >= 1 && Number(s) <= max ? String(Number(s)) : "";
+}
+/** "YYYY-MM-DD" when the three parts are all picked and form a real calendar date, else "". */
+function birthDate(d: { month: string; day: string; year: string }): string {
+  if (!d.month || !d.day || !d.year) return "";
+  const y = Number(d.year), m = Number(d.month), day = Number(d.day), t = new Date(Date.UTC(y, m - 1, day));
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== day) return "";
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 export async function GET(request: Request): Promise<Response> {
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
@@ -109,12 +122,15 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (action === "verify") {
-    if (!call.binding) return page(request, site, signInModel({ step: "code", next: key, sent_to: carried, sent_via: via, email_after: emailOk, error_code: "code_expired", error_message: EXPIRED, field_errors: { code: EXPIRED } }));
-    const result = await memberSignInVerify({ ...base, binding: call.binding, code: posted.get("code") ?? "" }, c);
+    /* The optional date of birth: kept for a re-render, and sent only when all three are picked and make a real date. */
+    const dob = { month: dobPart(posted.get("dob_month"), 12), day: dobPart(posted.get("dob_day"), 31), year: dobPart(posted.get("dob_year"), 9999) };
+    const birth = birthDate(dob);
+    if (!call.binding) return page(request, site, signInModel({ step: "code", next: key, sent_to: carried, sent_via: via, email_after: emailOk, dob, error_code: "code_expired", error_message: EXPIRED, field_errors: { code: EXPIRED } }));
+    const result = await memberSignInVerify({ ...base, binding: call.binding, code: posted.get("code") ?? "", ...(birth ? { birth_date: birth } : {}) }, c);
     if (result.state === "unavailable") return neutralNotFound();
-    if (result.state === "failed") return page(request, site, failedModel({ step: "code", next: key, sent_to: carried, sent_via: via, email_after: emailOk }));
+    if (result.state === "failed") return page(request, site, failedModel({ step: "code", next: key, sent_to: carried, sent_via: via, email_after: emailOk, dob }));
     if (result.state === "refused") {
-      const { model, status } = refused(result, { step: "code", next: key, sent_to: carried, sent_via: via, email_after: emailOk });
+      const { model, status } = refused(result, { step: "code", next: key, sent_to: carried, sent_via: via, email_after: emailOk, dob });
       return page(request, site, model, status);
     }
     const response = redirect(nextTarget(key));

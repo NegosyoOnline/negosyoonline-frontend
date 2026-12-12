@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { addressOf, purchasesPage, proofGet, registrationPost, resubmitPost, type Dash } from "../src/lib/dashboard-flow.ts";
+import { addressOf, emailPost, homePage, purchasesPage, proofGet, registrationPost, resubmitPost, type Dash } from "../src/lib/dashboard-flow.ts";
 import { pesos } from "../src/views/sante/pack-member.ts";
 import { PROOF_MAX_BYTES } from "../src/lib/pack-api.ts";
 import { SITE } from "./site.ts";
@@ -25,8 +25,8 @@ function fake(replies: Record<string, Reply[]>) {
   };
   return { calls, fetchImpl };
 }
-function dashOf(f: ReturnType<typeof fake>, token = "M".repeat(43)): Dash {
-  const request = new Request("http://www.santetest.com/dashboard/");
+function dashOf(f: ReturnType<typeof fake>, token = "M".repeat(43), url = "http://www.santetest.com/dashboard/"): Dash {
+  const request = new Request(url);
   return {
     site: SITE, now: new Date("2026-11-12T00:00:00Z"),
     call: { request, host: "demo.negosyotest.com", visitor_ip: "", member_token: token, binding: "", env },
@@ -497,4 +497,59 @@ test("the card form's Month, Day and Year dropdown boxes are 48px like the text 
   const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-purchases.css"), "utf8");
   assert.match(css, /\.mp-reg \.mp-dob-row \.pk-select-box \{ box-sizing: border-box; height: 48px;/);
   assert.match(css, /grid-column: 1 \/ -1;/, "the phone wrap stays");
+});
+
+const ME_UNVERIFIED = ok({ member: { id: "m1", full_name: "Juan Dela Cruz", email: "j@example.test", mobile: "+639171234567", email_verified: false, mobile_verified: true } });
+const EMAIL = { email: "j***@example.test", verified: false, code_sent: false, resend_in: 0, attempts_left: 5 };
+
+test("the Confirm your email card shows on the Home while the email is not verified, and is gone once it is", async () => {
+  const f = fake({ "member/me": [ME_UNVERIFIED, ME], "member/pack": [ok({ pack: null, registration: null }), ok({ pack: null, registration: null })], "member/email": [ok(EMAIL)] });
+  const body = await (await homePage(dashOf(f))).text();
+  assert.match(body, /Confirm your email/);
+  assert.match(body, /We'll send a 6-digit code to <b>j\*\*\*@example\.test<\/b>\./);
+  assert.match(body, /action="\/dashboard\/email\/send\/#email-confirm"/);
+  assert.match(body, />Send code</);
+  assert.doesNotMatch(body, /name="code"/, "no code field before a code is sent");
+  assert.equal(f.calls.filter((c) => c.path === "member/email").length, 1);
+  const verified = await (await homePage(dashOf(f))).text();
+  assert.doesNotMatch(verified, /Confirm your email/);
+  assert.equal(f.calls.filter((c) => c.path === "member/email").length, 1, "no email read for a verified email");
+});
+
+test("after a code is sent the card shows the code field, the countdown and the attempts left", async () => {
+  const f = fake({ "member/me": [ME_UNVERIFIED], "member/pack": [ok({ pack: null, registration: null })], "member/email": [ok({ ...EMAIL, code_sent: true, resend_in: 42, attempts_left: 3 })] });
+  const body = await (await homePage(dashOf(f))).text();
+  assert.match(body, /action="\/dashboard\/email\/verify\/#email-confirm"/);
+  assert.match(body, /name="code"/);
+  assert.match(body, /You have 3 attempts left\./);
+  assert.match(body, /data-pp-count="42"/);
+  assert.match(body, /Send a new code/);
+});
+
+test("the email card's posts: send goes back to the card, a good code to the Home with a note, a wrong code shows on the card", async () => {
+  const sent = fake({ "member/me": [ME_UNVERIFIED], "member/email/send": [ok({ ...EMAIL, code_sent: true, resend_in: 60 })] });
+  const a = await emailPost(dashOf(sent), "send", {});
+  assert.equal(a.headers.get("location"), "/dashboard/#email-confirm");
+  const good = fake({ "member/me": [ME_UNVERIFIED], "member/email/verify": [ok({ ...EMAIL, verified: true })] });
+  const b = await emailPost(dashOf(good), "verify", { code: " 123456 " });
+  assert.equal(b.headers.get("location"), "/dashboard/?email=verified");
+  assert.equal(good.calls.find((c) => c.path === "member/email/verify")!.body.code, "123456");
+  const bad = fake({
+    "member/me": [ME_UNVERIFIED, ME_UNVERIFIED], "member/pack": [ok({ pack: null, registration: null })],
+    "member/email/verify": [err(422, "invalid_code", "That code is not right.", { code: ["That code is not right."] })],
+    "member/email": [ok({ ...EMAIL, code_sent: true, attempts_left: 2 })],
+  });
+  const c = await emailPost(dashOf(bad), "verify", { code: "000000" });
+  const body = await c.text();
+  assert.match(body, /That code is not right\./);
+  assert.doesNotMatch(body, /value="000000"/);
+  assert.match(body, /You have 2 attempts left\./);
+  const dead = fake({ "member/me": [ME_UNVERIFIED], "member/email/send": [err(401, "member_session_invalid", "Sign in again.")] });
+  assert.equal((await emailPost(dashOf(dead), "send", {})).headers.get("location"), "/");
+});
+
+test("the Home says the email is confirmed once, after a good code", async () => {
+  const f = fake({ "member/me": [ME], "member/pack": [ok({ pack: null, registration: null })] });
+  const body = await (await homePage(dashOf(f, "M".repeat(43), "http://www.santetest.com/dashboard/?email=verified"))).text();
+  assert.match(body, /Your email is confirmed\./);
 });

@@ -383,6 +383,8 @@ export type Member = {
   has_avatar?: boolean;
   /** "" without a photo, else 12 hex characters that change on every upload: the photo's ?v= cache-buster. Absent in an older answer. */
   avatar_v?: string;
+  /** SIGNIN-FORM-BEFORE-EMAIL (ClickUp z8uq9mt9yx): true while the member has a paid Membership Pack order whose Santé registration form is not done; absent in an older answer (read as false). */
+  registration_required?: boolean;
 };
 
 export type MembershipType = "member" | "distributor" | "affiliate";
@@ -395,6 +397,11 @@ export function membershipType(member: Pick<Member, "membership_type"> | null | 
 /** Whether this member is a legacy TWC affiliate (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP): the backend's capabilities.affiliate, or its membership_type. Affiliates keep sign-in, Account and their orders; the member-only pages answer them 403 affiliate_not_allowed. */
 export function isAffiliate(member: Pick<Member, "capabilities" | "membership_type"> | null | undefined): boolean {
   return member?.capabilities?.affiliate === true || member?.membership_type === "affiliate";
+}
+
+/** Whether this member is held at the required Santé form (/dashboard/membership-form/) before the email step: the backend's registration_required, never for an affiliate. */
+export function needsRegistrationForm(member: Pick<Member, "registration_required" | "capabilities" | "membership_type"> | null | undefined): boolean {
+  return member?.registration_required === true && !isAffiliate(member);
 }
 
 /** Whether the member may use SMS Marketing; false unless the backend says so. The backend enforces it too. */
@@ -433,6 +440,7 @@ export function isMember(value: unknown): value is Member {
   if ("username_step" in value && typeof value.username_step !== "boolean") return false;
   if ("has_avatar" in value && typeof value.has_avatar !== "boolean") return false;
   if ("avatar_v" in value && typeof value.avatar_v !== "string") return false;
+  if ("registration_required" in value && typeof value.registration_required !== "boolean") return false;
   if ("capabilities" in value && !(record(value.capabilities)
     && (!("sms_marketing" in value.capabilities) || typeof value.capabilities.sms_marketing === "boolean")
     && (!("store_owner" in value.capabilities) || typeof value.capabilities.store_owner === "boolean")

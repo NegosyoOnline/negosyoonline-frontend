@@ -184,7 +184,7 @@ ${text("landmark", "Landmark", "off", "e.g. Near the barangay hall")}
 </div>`;
 }
 
-export function detailsForm(idp: string, reg: RegistrationCard, mobile: MobileCheck, e: PanelErrors, posted: Record<string, string> = {}, terms: TermsVersion | null = null): Markup {
+export function detailsForm(idp: string, reg: RegistrationCard, mobile: MobileCheck, e: PanelErrors, posted: Record<string, string> = {}, terms: TermsVersion | null = null, action: string = `${REG_DETAILS_PATH}${REG_ANCHOR}`): Markup {
   /* A pending mobile no longer holds the form back (z8uq9mt8kh): the confirmation block shows above it, and carries the card's
      message, so the form does not repeat it. */
   const fe = e.field_errors;
@@ -192,7 +192,7 @@ export function detailsForm(idp: string, reg: RegistrationCard, mobile: MobileCh
   return html`
 ${mobile.pending ? mobileConfirm(idp, mobile, e) : ""}
 ${reg.details_erased ? html`<div class="note" role="status">Your details were removed after 90 days to protect your privacy. Please enter them again to finish your registration.</div>` : ""}
-<form method="post" action="${REG_DETAILS_PATH}${REG_ANCHOR}" novalidate>
+<form method="post" action="${action}" novalidate>
 ${e.error_message && !Object.keys(fe).length && !mobile.pending ? html`<div class="note bad" role="alert">${e.error_message}</div>` : ""}
 <fieldset class="mp-dob${dob ? " bad" : ""}"><legend>Date of birth</legend>
 <div class="mp-dob-row">
@@ -351,8 +351,8 @@ export type HomePanels = {
 };
 
 /** The details form for the purchase card's Membership block (My Purchases timeline): the same form, in the card's own wrapper and anchor. */
-export function registrationInline(reg: RegistrationCard, mobile: MobileCheck, e: PanelErrors, posted: Record<string, string>, terms: TermsVersion | null): Markup {
-  return html`<div class="mp-reg" id="registration"><h3 class="mp-reg-h">Your details</h3>${detailsForm("reg", reg, mobile, e, posted, terms)}</div>`;
+export function registrationInline(reg: RegistrationCard, mobile: MobileCheck, e: PanelErrors, posted: Record<string, string>, terms: TermsVersion | null, action?: string): Markup {
+  return html`<div class="mp-reg" id="registration"><h3 class="mp-reg-h">Your details</h3>${detailsForm("reg", reg, mobile, e, posted, terms, action)}</div>`;
 }
 
 /** The panels the home shows, in TWCinc's order: the payment card, the registration card (the lock dialog when rejected). */

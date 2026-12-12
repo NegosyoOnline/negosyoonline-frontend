@@ -467,7 +467,7 @@ const DOB_MONTHS = ["January", "February", "March", "April", "May", "June", "Jul
 function dobBlock(m: SignInModel): Markup {
   const year = new Date().getUTCFullYear() - 18;
   const d = m.dob;
-  return html`<style>.sc-dob{margin:18px 0 14px;text-align:center}.sc-dob-h{margin:0 0 8px;font-size:13px;line-height:1.5;color:#888}.sc-dob-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:8px;text-align:left}.sc-dob-row .pk-select{min-width:0}.sc-dob-row .pk-select-box{padding-right:30px}</style>
+  return html`<style>.sc-dob{margin:18px 0 14px;text-align:center}.sc-dob-h{margin:0 0 8px;font-size:13px;line-height:1.5;color:#888}.sc-dob-row{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,.8fr) minmax(0,1fr);gap:8px;text-align:left}.sc-dob-row .pk-select{min-width:0}.sc-dob-row .pk-select-box{padding:14px 26px 14px 10px;gap:0}.sc-dob-row .pk-select-caret{right:9px}</style>
 <div class="sc-dob" role="group" aria-labelledby="sc-dob-h"><p class="sc-dob-h" id="sc-dob-h">First time signing in? Enter your date of birth.</p>
 <div class="sc-dob-row">
 <select name="dob_month" data-pk-select data-placeholder="Month" aria-label="Month of birth"><option value="">Month</option>${DOB_MONTHS.map((n, i) => html`<option value="${i + 1}"${d.month === String(i + 1) ? html` selected` : ""}>${n}</option>`)}</select>

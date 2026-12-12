@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import nextConfig from "../next.config.ts";
 
-/* The Meta Pixel pages (home, landing, checkout, onboarding verify) and the Media Library each widen the policy on their own path;
+/* The Meta Pixel pages (home, landing, checkout, onboarding address) and the Media Library each widen the policy on their own path;
    neither widening leaks onto the other, and neither path falls through to the default rule. */
 type Rule = { source: string; headers: { key: string; value: string }[] };
 const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as { pathToRegexp: (s: string) => RegExp };
-const VERIFY = "/funnel/membership-pack/onboarding/verify";
+const VERIFY = "/funnel/membership-pack/onboarding/address";
 
 async function matching(path: string) {
   const rules = (await nextConfig.headers!()) as Rule[];
@@ -15,7 +15,7 @@ async function matching(path: string) {
 }
 const cspOf = (r: Rule) => r.headers.find((h) => h.key === "Content-Security-Policy")!.value;
 
-test("the onboarding verify page gets the Pixel policy (Pixel hosts, no media-src) and misses the default rule", async () => {
+test("the onboarding address page gets the Pixel policy (Pixel hosts, no media-src) and misses the default rule", async () => {
   for (const path of [`${VERIFY}/`, VERIFY]) {
     const hit = await matching(path);
     assert.equal(hit.length, 1, `${path}: one policy only`);
@@ -40,7 +40,7 @@ test("the Partnership page (it holds the Media Library) gets the media policy (m
   }
 });
 
-test("the default rule excludes the verify page and the Partnership page but still covers their neighbours", async () => {
+test("the default rule excludes the address page and the Partnership page but still covers their neighbours", async () => {
   const rules = (await nextConfig.headers!()) as Rule[];
   const def = rules.find((r) => r.source.startsWith("/:path("))!;
   const re = pathToRegexp(def.source);

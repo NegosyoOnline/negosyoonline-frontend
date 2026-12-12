@@ -333,7 +333,7 @@ export async function fetchPolicy(slug: string, host: string, c: Calls): Promise
 
 /* ---- onboarding after payment, the Completed step, the order-access link and the ZIP lookup ---------------------- */
 
-export type OnboardingStep = "verify" | "address" | "details" | "done";
+export type OnboardingStep = "address" | "details" | "done";
 
 export type OnboardingState = {
   step: OnboardingStep;
@@ -355,7 +355,7 @@ export type OnboardingState = {
   price_centavos: number | null;
 };
 
-const STEPS = new Set(["verify", "address", "details", "done"]);
+const STEPS = new Set(["address", "details", "done"]);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const num = (v: unknown, fallback: number): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
@@ -404,18 +404,6 @@ type Token = Base & { token: string };
 export function onboardingState(args: Token, c: Calls) {
   return packPost("onboarding/state", args, parseState, c);
 }
-export function onboardingMobileSend(args: Token & { mobile?: string }, c: Calls) {
-  return packPost("onboarding/mobile/send", args, parseState, c);
-}
-export function onboardingMobileVerify(args: Token & { code: string }, c: Calls) {
-  return packPost("onboarding/mobile/verify", args, parseState, c);
-}
-export function onboardingEmailSend(args: Token, c: Calls) {
-  return packPost("onboarding/email/send", args, parseState, c);
-}
-export function onboardingEmailVerify(args: Token & { code: string }, c: Calls) {
-  return packPost("onboarding/email/verify", args, parseState, c);
-}
 export function onboardingAddress(
   args: Token & { receiver_name: string; receiver_mobile: string; line: string; province: string; city: string; barangay: string; landmark: string; postal_code: string },
   c: Calls,
@@ -427,19 +415,6 @@ export function onboardingDetails(
   c: Calls,
 ) {
   return packPost("onboarding/details", args, parseState, c);
-}
-
-export type CompletedResult = "issued" | "open" | "stale" | "spent";
-export function onboardingCompleted(args: Token, c: Calls) {
-  return packPost(
-    "onboarding/completed",
-    args,
-    (b) => {
-      if (!record(b) || typeof b.result !== "string" || !["issued", "open", "stale", "spent"].includes(b.result)) return null;
-      return { result: b.result as CompletedResult, session_token: str(b.session_token) };
-    },
-    c,
-  );
 }
 
 export function addressZip(args: Base & { province: string; city: string; barangay: string }, c: Calls) {
@@ -589,6 +564,21 @@ const parseRegAnswer = (b: unknown) => {
   const registration = record(b.registration) ? parseRegistration(b.registration) : null;
   return { registration, mobile: parseMobile(b.mobile) };
 };
+
+/** member/email/, member/email/send/, member/email/verify/ (ClickUp z8uq9mt8kh): the required "Confirm your email" step. The first sends nothing; a bad session is 401.
+    `required`: the email is not verified (the dashboard is held until it is). `can_change`: the member may type another address (their mobile is already confirmed).
+    `pending_email`: the masked address a change code went to ("" when none). Send takes an optional `new_email`; Django saves it only when its code verifies. */
+export type EmailCheck = { email: string; verified: boolean; required: boolean; can_change: boolean; pending_email: string; code_sent: boolean; resend_in: number; attempts_left: number };
+const parseEmail = (b: unknown): EmailCheck | null => {
+  if (!record(b) || typeof b.verified !== "boolean") return null;
+  return {
+    email: str(b.email), verified: b.verified, required: b.required === true, can_change: b.can_change === true, pending_email: str(b.pending_email),
+    code_sent: b.code_sent === true, resend_in: num(b.resend_in, 0), attempts_left: num(b.attempts_left, 5),
+  };
+};
+export const memberEmail = (args: Member, c: Calls) => packPost("member/email", args, parseEmail, c);
+export const memberEmailSend = (args: Member & { new_email?: string }, c: Calls) => packPost("member/email/send", args, parseEmail, c);
+export const memberEmailVerify = (args: Member & { code: string }, c: Calls) => packPost("member/email/verify", args, parseEmail, c);
 
 export const memberRegistration = (args: Member, c: Calls) => packPost("member/registration", args, parseRegAnswer, c);
 export const registrationMobileSend = (args: Member & { mobile?: string }, c: Calls) =>

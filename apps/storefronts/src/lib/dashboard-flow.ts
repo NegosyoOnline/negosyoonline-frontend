@@ -18,11 +18,14 @@ import {
   registrationMobileSend, registrationMobileVerify,
   type Calls, type DeliveryAddress, type MemberPack, type MobileCheck, type OrderCard, type PackRefusal, type RegistrationCard,
 } from "./pack-api.ts";
+import { memberEmail } from "./pack-api.ts";
+import { confirmEmailRedirect } from "./email-confirm-flow.ts";
 import { memberNotices } from "./notices-api.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
 import { HOME_PATH, PURCHASES_PATH, USERNAME_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
 import { KEPT_LINE, affiliateHomeBody } from "../views/sante/affiliate-home.ts";
 
+const emailDoneNote = () => html`<div class="note" role="status" data-email-note="verified">Your email is confirmed.</div>`;
 const keptNote = () => html`<div class="note" role="status" data-claim-note="kept">${KEPT_LINE}</div>`;
 import { NO_PURCHASE_LINE, appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
 import { parseState, saleCall, type SaleState } from "./sale-1212.ts";
@@ -64,7 +67,7 @@ export function signedOut(d: Dash): Response {
 type Session = { member: Member } | { response: Response };
 
 /** The member of this session, or the answer that ends the request. */
-export async function session(d: Dash, opts: { affiliateOk?: boolean } = {}): Promise<Session> {
+export async function session(d: Dash, opts: { affiliateOk?: boolean; emailGate?: boolean } = {}): Promise<Session> {
   if (!d.call.member_token) return { response: redirect("/") };
   const me = await memberMe({ host: d.call.host, token: d.call.member_token }, d.calls);
   if (me.state === "ok") {
@@ -72,6 +75,13 @@ export async function session(d: Dash, opts: { affiliateOk?: boolean } = {}): Pr
     /* A legacy affiliate on a member-only page goes to their own Home with a short line (the backend would answer 403 affiliate_not_allowed): never a broken page.
        Home, the Account pages and the username pass affiliateOk (what an affiliate keeps). */
     if (!opts.affiliateOk && isAffiliate(me.member)) return { response: redirect(`${HOME_PATH}?notice=not-allowed`) };
+    /* ClickUp z8uq9mt8kh: a member whose email is not verified is held at /dashboard/confirm-email/ from every member page until Django says it is no longer
+       `required`. Only a member whose /me says unverified costs the extra read; the confirm page and its posts pass emailGate: false. A failed read does not hold anyone. */
+    if (opts.emailGate !== false && me.member.email_verified === false && !isAffiliate(me.member)) {
+      const e = await memberEmail({ host: d.call.host, visitor_ip: d.call.visitor_ip, token: d.call.member_token }, d.calls);
+      if (e.state === "refused" && e.status === 401) return { response: signedOut(d) };
+      if (e.state === "ok" && e.required) return { response: confirmEmailRedirect(d.call.request) };
+    }
     return { member: me.member };
   }
   if (me.state === "refused" && me.status === 401) return { response: signedOut(d) };
@@ -98,9 +108,9 @@ function render(
   /* DELIVERY-ADDRESS-EXPLICIT (ClickUp z8uq9mt5z9): while the details form is open (and the card is not locked) it is drawn inside this order's purchase card in the timeline, not as a second card. */
   const inline = !!reg && !locked && inTimeline; // every state: the Membership row of the order is the one place the registration shows
   const panels = homePanels({ pack, registration: reg, mobile, pack_errors: over.pack_errors, reg_errors: over.reg_errors, posted, terms, order, timeline: inTimeline, inline_registration: inline });
-  const selectOpen = locked || (inline && !!reg?.details_form && !mobile.pending); // the house dropdown: the lock dialog's and the details form's date of birth
-  const addressOpen = !!reg?.needs_address && reg.details_form && !mobile.pending; // the details form carries the delivery block (and its picker)
-  const scripts = ["js/pack-dashboard.js", ...(selectOpen ? ["js/pack-select.js"] : []), ...(locked ? HOME_SCRIPTS : []), ...(terms && reg?.terms_required && reg.details_form && !mobile.pending ? [TERMS_SCRIPT] : []), ...((mobile.pending && !mobile.locked) || addressOpen ? ["js/phone-box.js"] : []), ...(addressOpen ? ["js/pack-address.js"] : [])]; // phone-box.js: the +63 box of the mobile check and of the delivery block; pack-address.js: the delivery block's picker
+  const selectOpen = locked || (inline && !!reg?.details_form); // the house dropdown: the lock dialog's and the details form's date of birth
+  const addressOpen = !!reg?.needs_address && reg.details_form; // the details form carries the delivery block (and its picker)
+  const scripts = ["js/pack-dashboard.js", ...(selectOpen ? ["js/pack-select.js"] : []), ...(locked ? HOME_SCRIPTS : []), ...(terms && reg?.terms_required && reg.details_form ? [TERMS_SCRIPT] : []), ...((mobile.pending && !mobile.locked) || addressOpen ? ["js/phone-box.js"] : []), ...(addressOpen ? ["js/pack-address.js"] : [])]; // phone-box.js: the +63 box of the mobile check and of the delivery block; pack-address.js: the delivery block's picker
   const ch = chrome(d.site, d.now, d.member);
   const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, shop, registration: inline && pack && reg ? { order_number: pack.order_number, form: reg.details_form ? registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) : null, label: reg.label, line: reg.line, registered: reg.status === "registered" } : undefined });
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}</div>`;
@@ -148,9 +158,9 @@ export async function homePage(d: Dash): Promise<Response> {
     membership_type: membershipType(s.member) === "distributor" ? "distributor" : "member", // an affiliate never reaches this body
     orders: o.state === "ok" ? { state: "ok", cards } : { state: "failed" },
     registration: registrationOf(p),
-    notices: html`${new URL(d.call.request.url).searchParams.get("claimed") === "kept" ? keptNote() : ""}${n.state === "ok" ? noticesPanel(n.notices) : html``}`, // after claiming an affiliate invite as an existing member or distributor
+    notices: html`${new URL(d.call.request.url).searchParams.get("email") === "verified" ? emailDoneNote() : ""}${new URL(d.call.request.url).searchParams.get("claimed") === "kept" ? keptNote() : ""}${n.state === "ok" ? noticesPanel(n.notices) : html``}`, // after claiming an affiliate invite as an existing member or distributor
   };
-  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input, sale ? saleSection(sale, new Date(Date.parse(sale.server_now)), randomBytes(18).toString("base64url")) : html``), sale && sale.state !== "after" ? SALE_SCRIPTS : [], sale && sale.state !== "after" ? SALE_STYLES : sale ? ["css/sale-1212.css"] : []));
+  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input, sale ? saleSection(sale, new Date(Date.parse(sale.server_now)), randomBytes(18).toString("base64url")) : html``), [...(sale && sale.state !== "after" ? SALE_SCRIPTS : [])], sale && sale.state !== "after" ? SALE_STYLES : sale ? ["css/sale-1212.css"] : []));
 }
 
 /** The 12.12 Mega Sale state for this member, or null (the site is not enabled for it, the read failed, or the answer is not the contract's shape): the Home then has no sale block. */

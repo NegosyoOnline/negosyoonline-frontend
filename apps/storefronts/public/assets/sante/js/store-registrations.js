@@ -119,6 +119,14 @@
   }
   /* Start registration and Mark registered each open their own pop-up (ORDERS-LOCAL-FEEDBACK-6): the pop-up shell comes from the caller (hooks.shell, store-pack-orders.js), which closes the
      pop-up that was open. X top right, no Cancel, one Continue; on success it closes, toasts and the order is read again. */
+  /* ONBOARD-QUEUE-UNVERIFIED-A (display only): "Email not verified" / "Mobile not verified" chips on a row whose buyer has not
+     verified, only when the API says false; an absent field (an older API) shows nothing. Start stays allowed. */
+  function unverified(row) {
+    var w = h("p", "rg-unverified");
+    if (row.email_verified === false) add(w, h("span", "chip chip-warn", "Email not verified"), document.createTextNode(" "));
+    if (row.mobile_verified === false) add(w, h("span", "chip chip-warn", "Mobile not verified"));
+    return w.childNodes.length ? w : null;
+  }
   function openDialog(row, kind, opener) {
     var shell = R.hooks && R.hooks.shell;
     if (!shell) { if (kind === "start") write(row, "start"); return; }
@@ -129,6 +137,7 @@
       sx.title((kind === "start" ? "Start registration, order " : "Mark registered, order ") + row.order_number);
       if (kind === "start") {
         add(dlg, h("p", "rg-hint", "Start the Santé registration of " + row.name + ". Then register the member in Santé and come back to mark it done."));
+        var uv = unverified(row); if (uv) add(dlg, uv);
         var go0 = btn("Continue", "no-btn-primary", function () { if (busy) return; busy = true; go0.setAttribute("aria-busy", "true"); write(row, "start", null, null, ui); });
         add(dlg, add(h("div", "rg-actions"), go0)); return;
       }
@@ -233,6 +242,7 @@
     c.setAttribute("aria-label", "Registration, " + row.name + ", order " + row.order_number);
     add(head, add(h("div", "rg-who"), h("h3", "", "Registration"), h("p", "rg-sub", "Santé account set-up for " + row.name)), (R.chips[row.id] = chip ? h("span", chip[0], chip[1]) : null));
     c.appendChild(head);
+    if (row.status !== "registered") { var uv = unverified(row); if (uv) c.appendChild(uv); }
     var d = row.status === "registered" ? null : row.details; /* sent only while the row is ready_to_register or in_registration */
     if (d || row.status === "registered") { c.appendChild(formFacts(row, d)); c.appendChild(h("hr", "rg-rule")); }
     c.appendChild(restFacts(row, d));

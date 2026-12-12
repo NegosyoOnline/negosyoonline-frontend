@@ -5,7 +5,7 @@ import { localMediaOrigin } from "./src/lib/local-media.ts";
    JS and images served from /public. No page carries an inline script, so script-src stays
    'self'. Later slices widen this policy by name when a page needs it. */
 
-/* The Meta Pixel (ClickUp z8uq9md3n5) widens three directives by host name, on the home, landing, checkout and onboarding verify pages
+/* The Meta Pixel (ClickUp z8uq9md3n5) widens three directives by host name, on the home, landing, checkout and onboarding address pages
    only. A site with no Pixel renders no Meta tag, so the wider allowance loads nothing there. Never *, 'unsafe-inline'
    or 'unsafe-eval'. */
 const META_SCRIPT = "https://connect.facebook.net";
@@ -62,10 +62,10 @@ const storeOrdersCsp = policy([], false, false, true);
 const PRODUCTS = "dashboard/products";
 const productsCsp = policy(["https://iframe.mediadelivery.net"]);
 
-/* The other Pixel pages: the home page, the checkout page (not its /check, /qr/ or post-placement paths) and the onboarding verify
+/* The other Pixel pages: the home page, the checkout page (not its /check, /qr/ or post-placement paths) and the onboarding address
    page (the Purchase fires there; no other onboarding path, no access link, no completed page). */
 const CHECKOUT = "funnel/membership-pack/checkout";
-const VERIFY = "funnel/membership-pack/onboarding/verify";
+const VERIFY = "funnel/membership-pack/onboarding/address"; // the first page after payment: the Purchase fires on its GET
 const UPGRADE = "funnel/upgrade-sale"; // the Upgrade Sale page (ClickUp z8uq9mnkt3): the Pixel, like the landing page, but no frames
 const metaCsp = policy([], true);
 
@@ -92,7 +92,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        /* Every path but the Pixel pages (the empty path, the landing, checkout and onboarding verify pages), the lesson player, the Media Library and the product pages. */
+        /* Every path but the Pixel pages (the empty path, the landing, checkout and onboarding address pages), the lesson player, the Media Library and the product pages. */
         source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$)(?!${PRODUCTS}(?:/|$)).*)`,
         headers: securityHeaders(csp),
       },

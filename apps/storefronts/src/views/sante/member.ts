@@ -467,12 +467,13 @@ const DOB_MONTHS = ["January", "February", "March", "April", "May", "June", "Jul
 function dobBlock(m: SignInModel): Markup {
   const year = new Date().getUTCFullYear() - 18;
   const d = m.dob;
-  return html`<fieldset class="sc-dob" style="border:0;margin:14px 0 0;padding:0;text-align:center"><legend style="font-size:13px;line-height:1.5;color:#888;padding:0 0 6px;margin:0 auto">First time signing in? Enter your date of birth.</legend>
-<div class="sc-dob-row" style="display:flex;gap:8px;justify-content:center">
+  return html`<style>.sc-dob{margin:18px 0 14px;text-align:center}.sc-dob-h{margin:0 0 8px;font-size:13px;line-height:1.5;color:#888}.sc-dob-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:8px;text-align:left}.sc-dob-row .pk-select{min-width:0}.sc-dob-row .pk-select-box{padding-right:30px}</style>
+<div class="sc-dob" role="group" aria-labelledby="sc-dob-h"><p class="sc-dob-h" id="sc-dob-h">First time signing in? Enter your date of birth.</p>
+<div class="sc-dob-row">
 <select name="dob_month" data-pk-select data-placeholder="Month" aria-label="Month of birth"><option value="">Month</option>${DOB_MONTHS.map((n, i) => html`<option value="${i + 1}"${d.month === String(i + 1) ? html` selected` : ""}>${n}</option>`)}</select>
 <select name="dob_day" data-pk-select data-placeholder="Day" aria-label="Day of birth"><option value="">Day</option>${Array.from({ length: 31 }, (_, i) => i + 1).map((n) => html`<option value="${n}"${d.day === String(n) ? html` selected` : ""}>${n}</option>`)}</select>
 <select name="dob_year" data-pk-select data-placeholder="Year" aria-label="Year of birth"><option value="">Year</option>${Array.from({ length: 82 }, (_, i) => year - i).map((n) => html`<option value="${n}"${d.year === String(n) ? html` selected` : ""}>${n}</option>`)}</select>
-</div></fieldset>`;
+</div></div>`;
 }
 
 /* Where the code went, said outright (Coach Ed, 2026-11-12; typed-mobile wording approved 2026-11-13). A typed email gets its masked address.

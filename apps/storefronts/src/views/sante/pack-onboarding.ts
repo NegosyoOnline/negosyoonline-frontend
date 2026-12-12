@@ -410,7 +410,7 @@ export function accessDocument(c: PackCtx, v: AccessView): Markup {
 <h1>Check your email</h1>
 <p style="margin-top:12px">Check your email for a new secure link.</p>` : v.link_open ? html`
 <h1>Continue your order</h1>
-<p style="margin-top:12px">Tap the button to confirm your mobile number and continue your order.</p>
+<p style="margin-top:12px">Tap the button to continue your order.</p>
 <form method="post" novalidate style="margin-top:16px">
 <input type="hidden" name="action" value="continue">
 <button class="btn" type="submit">Continue</button>

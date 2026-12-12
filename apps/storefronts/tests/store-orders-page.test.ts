@@ -292,6 +292,19 @@ test("Needs attention with a registration pending mounts the Registration card f
   assert.deepEqual(started, [{ state_version: 7 }]);
 });
 
+test("the Registration card says Email not verified / Mobile not verified only when the API says false; Start stays", async () => {
+  const base = { id: "m1", name: "Ana Santos", status: "ready_to_register", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" } };
+  const seen: string[] = [];
+  for (const extra of [{ email_verified: false, mobile_verified: false }, { email_verified: false, mobile_verified: true }, { email_verified: true, mobile_verified: true }, {}]) {
+    const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, missing_address: false, can_book: false })], detail: { registration: { ...base, ...extra } } });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    const txt = dlgText(t);
+    seen.push([/Email not verified/.test(txt) ? "E" : "", /Mobile not verified/.test(txt) ? "M" : ""].join(""));
+    assert.ok(dlgBtns(t).some((b) => b.textContent === "Start registration"), "Start stays allowed");
+  }
+  assert.deepEqual(seen, ["EM", "E", "", ""]);
+});
+
 test("Start registration with a non-stale 409 toasts the server's message, not the stale text, and reads the order again; a stale 409 keeps the stale text", async () => {
   const registration = { id: "m1", name: "Ana Santos", status: "ready_to_register", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" } };
   const ord = order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, missing_address: false, can_book: false });

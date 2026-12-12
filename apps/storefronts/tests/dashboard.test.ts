@@ -123,7 +123,8 @@ test("the registration card lists the details form, with the mobile check when i
   const mobile = await (await purchasesPage(dashOf(f))).text();
   assert.match(mobile, /Confirm your mobile number/);
   assert.match(mobile, /action="\/dashboard\/registration\/mobile\/send\/#registration"/);
-  assert.doesNotMatch(mobile, /name="desired_username"/);
+  assert.match(mobile, /name="desired_username"/); // the pending mobile no longer holds the form back
+  assert.ok(mobile.indexOf("Confirm your mobile number") < mobile.indexOf('name="desired_username"'), "the confirmation shows above the form");
 });
 
 test("a rejected order opens the dialog with the reason, the accounts and the resubmit form", async () => {

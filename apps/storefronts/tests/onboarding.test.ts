@@ -278,7 +278,7 @@ test("the access page: open, spent, renewable, and the redeem POST starts a fres
     "access/renew": [ok({ sent: true, link_open: false, renewable: true })],
   });
   const open = await accessGet(flowOf(f), "link12345");
-  assert.match(await text(open!), /Tap the button to confirm your mobile number and continue your order\./);
+  assert.match(await text(open!), /Tap the button to continue your order\./);
   assert.equal(open?.headers.get("referrer-policy"), "no-referrer");
   assert.match(await text((await accessGet(flowOf(f), "link12345"))!), /Each link works once and lasts 7 days\. We can email you a new one\./);
   assert.match(await text((await accessGet(flowOf(f), "link12345"))!), /This link is no longer needed/);

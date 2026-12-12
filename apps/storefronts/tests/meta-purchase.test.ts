@@ -129,10 +129,9 @@ test("onboardingPurchase needs the server secret and a checkout cookie", async (
 });
 
 test("no other onboarding step, access page or completed page asks Django or carries anything of Meta's", async () => {
-  const verifyState = { ...state(), step: "verify" };
+  const verifyState = { ...state(), step: "details" };
   const f = fake({ status: 200, body: FIRST }, verifyState);
   const pages: (Response | null)[] = [
-    await onboardingPage(flowOf(f, ACCEPT, PIXEL_SITE, "https://www.santetest.com/funnel/membership-pack/onboarding/verify/"), "verify"),
     await onboardingPage(flowOf(f, ACCEPT, PIXEL_SITE, "https://www.santetest.com/funnel/membership-pack/onboarding/details/"), "details"),
     await onboardingGo(flowOf(f, ACCEPT)),
     await completedGet(flowOf(f, ACCEPT, PIXEL_SITE, "https://www.santetest.com/funnel/membership-pack/onboarding/completed/")),

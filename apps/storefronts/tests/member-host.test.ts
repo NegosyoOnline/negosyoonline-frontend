@@ -10,9 +10,8 @@ import { GET as shopApiGet } from "../src/app/dashboard/shop/api/[...path]/route
 import { GET as homeGet } from "../src/app/route.ts";
 import { GET as landingGet } from "../src/app/funnel/membership-pack/landing-page/route.ts";
 import { memberHost } from "../src/lib/env.ts";
-import { completedPost, type ObFlow } from "../src/lib/onboarding-flow.ts";
 import { resetMemberHostMemo } from "../src/lib/member-host.ts";
-import { resetSiteLookupCache, type Pack } from "../src/lib/django.ts";
+import { resetSiteLookupCache } from "../src/lib/django.ts";
 import { SITE } from "./site.ts";
 
 /* MEMBER-HOST-REDIRECT (z8uq9mrxth): with STOREFRONT_MEMBER_HOST set, the member routes of the member site answer a redirect to the member host
@@ -160,32 +159,3 @@ test("the member site id is remembered for a while: one lookup of the member hos
   });
 });
 
-const PACK: Pack = { price_centavos: 148800, currency: "PHP", available: true, agreement: { id: 7, label: "v1.0", effective_date: "2026-11-03" }, payment_accounts: [] };
-function completion(host: string, site: typeof SITE): ObFlow {
-  const fetchImpl = () => Promise.resolve(Response.json({ result: "issued", session_token: "S".repeat(43) }));
-  return {
-    site, pack: PACK, host, visitor_ip: "", token: "T".repeat(43), request: req(host, "/funnel/membership-pack/completed/", "POST"),
-    calls: { env: { apiBase: "http://api.test", secret }, fetchImpl: fetchImpl as never, log: () => {} },
-  };
-}
-
-test("onboarding completion on an alias host: no session cookie, checkout cookie cleared, 303 to the member host sign-in", async () => {
-  await withApi(hosts, MEMBER, async () => {
-    const r = (await completedPost(completion(ALIAS, OFFICIAL)))!;
-    moved(r, 303, `https://${MEMBER}/dashboard/sign-in/`);
-    const cookies = r.headers.getSetCookie().join("\n");
-    assert.doesNotMatch(cookies, /no_member=S/);
-    assert.match(cookies, /no_checkout=; .*Max-Age=0/);
-  });
-});
-
-test("onboarding completion keeps today's behaviour on the member host, for another site, and with the setting unset", async () => {
-  const cases: [string | undefined, string, typeof SITE][] = [[MEMBER, MEMBER, OFFICIAL], [MEMBER, OTHER, ELSEWHERE], [undefined, ALIAS, OFFICIAL]];
-  for (const [setting, host, site] of cases) {
-    await withApi(hosts, setting, async () => {
-      const r = (await completedPost(completion(host, site)))!;
-      assert.equal(r.headers.get("location"), "/dashboard/");
-      assert.match(r.headers.getSetCookie().join("\n"), /no_member=S{43}/);
-    });
-  }
-});

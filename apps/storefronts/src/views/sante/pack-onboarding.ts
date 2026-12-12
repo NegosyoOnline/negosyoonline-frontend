@@ -1,4 +1,4 @@
-/* The Membership Pack onboarding (address, details, verify), the Completed page and the order-access page.
+/* The Membership Pack onboarding (address, details), the Completed page and the order-access page.
 
    Transcribed from TWCinc's negosyoonline_sante_pack/onboarding.html, _ob_verify.html, _ob_code.html, _ob_help.html,
    _ob_address.html, _ob_details.html, completed.html, access.html, _paid_summary.html and _checkout_steps.html (includes
@@ -14,26 +14,22 @@ import { html, safe, type Markup } from "../../lib/html.ts";
 import type { OnboardingState } from "../../lib/pack-api.ts";
 import { addressPicker, pickerData } from "./address-picker.ts";
 import { icon } from "./icons.ts";
+import { SIGN_IN_PATH } from "./member.ts";
 import { packDocument, pesos, type PackCtx } from "./pack-page.ts";
 import { packagePicture } from "./upgrade-sale.ts";
 import { TERMS_ERROR, termsDialog, termsField } from "./pack-terms.ts";
 
 export const ONBOARDING_PATH = "/funnel/membership-pack/onboarding/";
-export const VERIFY_PATH = ONBOARDING_PATH + "verify/";
 export const ADDRESS_PATH = ONBOARDING_PATH + "address/";
 export const DETAILS_PATH = ONBOARDING_PATH + "details/";
 export const ZIP_PATH = ONBOARDING_PATH + "zip/";
-export const MOBILE_SEND_PATH = ONBOARDING_PATH + "mobile/send/";
-export const MOBILE_VERIFY_PATH = ONBOARDING_PATH + "mobile/verify/";
-export const EMAIL_SEND_PATH = ONBOARDING_PATH + "email/send/";
-export const EMAIL_VERIFY_PATH = ONBOARDING_PATH + "email/verify/";
 export const COMPLETED_PATH = "/funnel/membership-pack/completed/";
 export const ACCESS_PATH = "/funnel/membership-pack/access/";
 
 export const STEP_PATHS: Record<OnboardingState["step"], string> = {
-  address: ADDRESS_PATH, details: DETAILS_PATH, verify: VERIFY_PATH, done: COMPLETED_PATH,
+  address: ADDRESS_PATH, details: DETAILS_PATH, done: COMPLETED_PATH,
 };
-export const STEP_ORDER = ["address", "details", "verify", "done"] as const;
+export const STEP_ORDER = ["address", "details", "done"] as const;
 
 export { MEMBERSHIP_TERMS_LABEL, MEMBERSHIP_TERMS_URL } from "./pack-terms.ts";
 
@@ -58,7 +54,7 @@ const DETAILS_GATE = {
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export type ObView = {
-  sub: "verify" | "address" | "details";
+  sub: "address" | "details";
   state: OnboardingState;
   error_message: string;
   field_errors: Record<string, string>;
@@ -79,7 +75,7 @@ export function mobileDisplay(value: string): string {
 /** The first onboarding steps done before `current`, as TWCinc's sub_steps. */
 function subSteps(current: OnboardingState["step"]): { key: string; label: string; done: boolean }[] {
   const at = STEP_ORDER.indexOf(current);
-  return [["address", "Delivery"], ["details", "Santé details"], ["verify", "Verify"]].map(([key, label]) => ({
+  return [["address", "Delivery"], ["details", "Santé details"]].map(([key, label]) => ({
     key, label, done: STEP_ORDER.indexOf(key as (typeof STEP_ORDER)[number]) < at,
   }));
 }
@@ -163,96 +159,6 @@ function frame(c: PackCtx, step: "onboarding" | "completed", card: Markup, payme
 `;
 }
 
-/* ---- verify ---------------------------------------------------------------------------------------------------- */
-
-function codeCard(v: ObView, a: { masked: string; verify: string; send: string; resend_in: number; attempts_left: number; uid: string }): Markup {
-  const fe = v.field_errors;
-  const spent = a.attempts_left < 1;
-  return html`
-<p class="pp-ob-sent">Enter the 6-digit code sent to <strong>${a.masked}</strong>.</p>
-<form method="post" action="${a.verify}" novalidate data-pp-otp data-pp-busy-msg="Verifying your code…">
-  <input type="hidden" name="code" value="">
-  <div class="otp-boxes">${["1", "2", "3", "4", "5", "6"].map((i) => html`<input class="otp-box${fe.code ? " is-invalid" : ""}" id="${a.uid}-${i}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="${i === "1" ? "one-time-code" : "off"}" aria-label="Digit ${i} of 6"${spent ? html` disabled` : ""}>`)}</div>
-  ${spent ? html`<p class="pp-mb-error" role="alert">Too many attempts. Send a new code.</p>`
-    : fe.code ? html`<p class="pp-mb-error" role="alert">Incorrect code. ${a.attempts_left === 1 ? "You have 1 attempt left." : `You have ${a.attempts_left} attempts left.`}</p>` : ""}
-  <button class="btn" type="submit"${spent ? html` disabled` : ""}>Verify Code</button>
-</form>
-<form method="post" action="${a.send}" class="otp-resend" novalidate data-pp-resend="${a.resend_in}" data-pp-busy-msg="Sending a new code…">
-  <span>Didn&rsquo;t receive the OTP?</span>
-  <button class="otp-resend-btn" type="submit"${a.resend_in ? html` disabled` : ""}>Resend OTP <span data-pp-resend-timer>${a.resend_in ? `(${a.resend_in}s)` : ""}</span></button>
-</form>
-`;
-}
-
-function help(c: PackCtx, what: string, orderNumber: string): Markup {
-  const biz = c.biz;
-  const cap = what.charAt(0).toUpperCase() + what.slice(1);
-  return html`
-<details class="vf-help">
-  <summary>${cap} incorrect? ${icon("chevDown", "ic ic-sm vf-chev")}</summary>
-  <div class="vf-help-body">
-    <p>We can only verify this ${what}, and it cannot be changed on this page. If it is not yours, contact us and include your order number <strong>${orderNumber}</strong>.</p>
-    ${(biz.contact_email || biz.contact_mobile) ? html`<dl class="vf-contact">
-      ${biz.contact_email ? html`<div><dt>${icon("mail", "ic ic-sm")} Email</dt><dd class="vf-sel"><a href="mailto:${biz.contact_email}">${biz.contact_email}</a></dd></div>` : ""}
-      ${biz.contact_mobile ? html`<div><dt>${icon("phone", "ic ic-sm")} Phone</dt><dd class="vf-sel"><a href="tel:${biz.contact_mobile_raw}">${biz.contact_mobile}</a></dd></div>` : ""}
-    </dl>` : ""}
-    <p class="vf-fine">The team will check your order and help you continue.</p>
-  </div>
-</details>
-`;
-}
-
-function verifyStep(c: PackCtx, v: ObView): Markup {
-  const s = v.state;
-  const fe = v.field_errors;
-  if (s.mobile.pending) {
-    return html`
-<div class="vf vf-center">
-  <span class="pp-next-eyebrow">Step 3 of 3 &middot; Mobile number</span>
-  <h1>Verify Your Mobile Number</h1>
-  ${s.mobile.code_sent_to ? codeCard(v, {
-    masked: s.mobile_masked, verify: MOBILE_VERIFY_PATH, send: MOBILE_SEND_PATH, resend_in: s.mobile.resend_in,
-    attempts_left: s.mobile.attempts_left, uid: "ob-code",
-  }) : html`
-  <p class="pp-ob-sent">We will text a 6-digit code to <strong>${s.mobile_masked}</strong>.</p>
-  ${fe.mobile ? html`<p class="pp-mb-error" role="alert">${fe.mobile}</p>` : ""}
-  <form method="post" action="${MOBILE_SEND_PATH}" novalidate data-pp-busy-msg="Sending your code…">
-    <button class="btn" type="submit">Send Code</button>
-  </form>
-  `}
-  ${help(c, "mobile number", s.order_number)}
-</div>
-`;
-  }
-  if (!s.email.verified) {
-    return html`
-<div class="vf vf-center">
-  <span class="pp-next-eyebrow">Step 3 of 3 &middot; Email</span>
-  <h1>Verify Your Email</h1>
-  <p class="pp-ob-done">${icon("check", "h-4 w-4")}Mobile number verified</p>
-  ${s.email.code_sent ? codeCard(v, {
-    masked: s.email.masked, verify: EMAIL_VERIFY_PATH, send: EMAIL_SEND_PATH, resend_in: s.email.resend_in,
-    attempts_left: s.email.attempts_left, uid: "ob-ecode",
-  }) : html`
-  <p class="pp-ob-sent">We will email a 6-digit code to <strong>${s.email.masked}</strong>.</p>
-  ${fe.email ? html`<p class="pp-mb-error" role="alert">${fe.email}</p>` : ""}
-  <form method="post" action="${EMAIL_SEND_PATH}" novalidate data-pp-busy-msg="Sending your code…">
-    <button class="btn" type="submit">Send Code</button>
-  </form>
-  `}
-  ${help(c, "email", s.order_number)}
-</div>
-`;
-  }
-  return html`
-<span class="pp-next-eyebrow">Step 3 of 3</span>
-<h1>Mobile and email verified</h1>
-<p class="pp-ob-done">${icon("check", "h-4 w-4")}Mobile number verified</p>
-<p class="pp-ob-done">${icon("check", "h-4 w-4")}Email verified</p>
-<a class="btn" href="${COMPLETED_PATH}">Continue</a>
-`;
-}
-
 /* ---- address --------------------------------------------------------------------------------------------------- */
 
 function addressStep(v: ObView): Markup {
@@ -265,7 +171,7 @@ function addressStep(v: ObView): Markup {
       <input id="${id}" class="inp${invalid(!!fe[name])}" type="text" name="${name}" ${attrs} value="${value}">
       ${fe[name] ? html`<p class="err">${fe[name]}</p>` : hint}</div>`;
   return html`
-<span class="pp-next-eyebrow">Step 1 of 3</span>
+<span class="pp-next-eyebrow">Step 1 of 2</span>
 <h1>Delivery address</h1>
 <p class="pp-next-lede">Tell us who receives your Membership Pack and where to deliver it.</p>
 <form method="post" action="${ADDRESS_PATH}" novalidate data-pp-busy-msg="Saving your delivery address…">
@@ -304,7 +210,7 @@ function detailsStep(v: ObView, termsVersion: number | null): Markup {
   <input id="${id}" class="inp${invalid(!!fe[name])}" type="text" name="${name}" maxlength="20" autocomplete="off" autocapitalize="none" value="${p[name] ?? ""}">
   ${fe[name] ? html`<p class="err">${fe[name]}</p>` : html`<p class="hint">${hint}</p>`}</div>`;
   return html`
-<span class="pp-next-eyebrow">Step 2 of 3</span>
+<span class="pp-next-eyebrow">Step 2 of 2</span>
 <h1>Your Santé account details</h1>
 <p class="pp-next-lede">Our authorised Santé team uses these to register your membership account.</p>
 ${v.state.details_erased ? html`<p class="pp-next-lede" role="status">Your details were removed after 90 days to protect your privacy. Please enter them again to finish your registration.</p>` : ""}
@@ -332,7 +238,7 @@ ${termsDialog(termsVersion)}
 export function onboardingDocument(c: PackCtx, v: ObView, termsVersion: number | null): Markup {
   const fe = v.field_errors;
   const sub = v.sub;
-  const showNote = !!v.error_message && (Object.keys(fe).length === 0 || (sub === "verify" && !fe.mobile && !fe.code));
+  const showNote = !!v.error_message && Object.keys(fe).length === 0;
   const tabs = subSteps(v.state.step);
   const card = html`
         <section class="pp-co-card pp-next">
@@ -340,9 +246,9 @@ export function onboardingDocument(c: PackCtx, v: ObView, termsVersion: number |
             ${tabs.map((t) => html`<li class="${t.key === sub ? "is-current" : t.done ? "is-done" : ""}"${t.key === sub ? html` aria-current="step"` : ""}><span class="pp-ob-n">${t.done && t.key !== sub ? icon("check", "h-3.5 w-3.5") : String(tabs.indexOf(t) + 1)}</span>${t.label}</li>`)}
           </ol>
           ${showNote ? html`<div class="note bad" role="alert">${v.error_message}</div>` : ""}
-          ${sub === "verify" ? verifyStep(c, v) : sub === "address" ? addressStep(v) : detailsStep(v, termsVersion)}
+          ${sub === "address" ? addressStep(v) : detailsStep(v, termsVersion)}
         </section>`;
-  const scripts = ["js/pack-otp.js"];
+  const scripts: string[] = [];
   if (sub === "address") scripts.push("js/pack-address.js");
   if (sub === "details") scripts.push("js/pack-details-gate.js", "js/pack-terms-popup.js");
   scripts.push("js/pack-busy.js");
@@ -370,7 +276,7 @@ export function completedDocument(c: PackCtx, s: OnboardingState): Markup {
             <span class="pp-paid-icon" aria-hidden="true">${held ? (held.label === "Cancelled" ? icon("close", "h-5 w-5") : icon("clock", "h-5 w-5")) : icon("check", "h-5 w-5")}</span>
             <h1>${held ? held.label : "Your onboarding is complete"}</h1>
           </div>
-          ${held ? html`<p class="pp-next-lede">${held.line}</p>` : html`<p class="pp-next-lede">Your details are with the store, and your Santé membership registration is being processed.</p>`}
+          ${held ? html`<p class="pp-next-lede">${held.line}</p>` : html`<p class="pp-next-lede">We received your order and your details. Your Santé membership registration is being processed.</p>`}
           <p class="pp-done-order"><span>Order number</span><strong>${s.order_number}</strong></p>
           ${held ? "" : html`<h2 class="pp-done-h">What happens next</h2>
           <ol class="pp-done-steps">
@@ -387,9 +293,10 @@ export function completedDocument(c: PackCtx, s: OnboardingState): Markup {
               <div><h3>Membership Package Delivery</h3><p>${s.payment_verified ? html`It ships once your membership is registered${where}.` : html`It ships once your membership is registered and your payment is verified${where}.`}</p></div>
             </li>
           </ol>`}
-          <form method="post" action="${COMPLETED_PATH}" data-pp-busy-msg="Taking you to your dashboard…"><button class="btn inline pp-done-cta" type="submit" data-pp-busy-label="Taking you to your dashboard&hellip;">Go to my dashboard<span class="pp-ob-cta-arrow" aria-hidden="true">&rarr;</span></button></form>
+          ${held ? "" : html`<p class="pp-next-lede">You will sign in with a code we send to your mobile number.</p>`}
+          <a class="btn inline pp-done-cta" href="${SIGN_IN_PATH}">Log in to your dashboard<span class="pp-ob-cta-arrow" aria-hidden="true">&rarr;</span></a>
         </section>`;
-  return packDocument(c, { title: "Completed", content: frame(c, "completed", card, s.payment_method_label, saleOf(s)), scripts: ["js/pack-busy.js"] });
+  return packDocument(c, { title: "Completed", content: frame(c, "completed", card, s.payment_method_label, saleOf(s)), scripts: [] });
 }
 
 /* ---- the secure order-access link ------------------------------------------------------------------------------ */

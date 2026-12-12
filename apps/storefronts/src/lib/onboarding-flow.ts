@@ -5,25 +5,25 @@
    data; it holds no session. Every call slides the token two hours, so each page that reads the state sets the cookie again.
      no cookie, a token with no placed order, an old token   -> the sign-in page (the cookie is cleared)
      a token from before a recovery or contact change        -> the "contacts replaced" access page (cookie cleared)
-     address -> details -> verify -> Completed               -> a step whose earlier step is open goes back to it
-   Completed is the only page whose POST issues the member session: __Host-no_member, 30 days fixed. Every refusal re-renders
+     address -> details -> Completed                         -> a step whose earlier step is open goes back to it
+   There is no code step: the buyer signs in on the dashboard, where the mobile is verified (ClickUp z8uq9mt8kh). Completed issues
+   no member session and sets no session cookie; it links to the member sign-in. /onboarding/verify/ is gone and redirects like
+   any page. Every refusal re-renders
    the same page with TWCinc's own words, never a status page. A 429 keeps its status. A null answer is the neutral 404. */
 import {
-  CHECKOUT, CHECKOUT_MAX_AGE, MEMBER, MEMBER_MAX_AGE, clearCookie, setCookie,
+  CHECKOUT, CHECKOUT_MAX_AGE, clearCookie, setCookie,
 } from "./cookies.ts";
 import type { Pack, Site } from "./django.ts";
 import { htmlResponse, type Markup } from "./html.ts";
 import { localMobile } from "./checkout-flow.ts";
 import { redirect } from "./member.ts";
-import { memberSignInRedirect } from "./member-host.ts";
 import { onboardingPurchase } from "./meta.ts";
 import {
-  accessRead, accessRedeem, accessRenew, addressZip, onboardingAddress, onboardingCompleted, onboardingDetails,
-  onboardingEmailSend, onboardingEmailVerify, onboardingMobileSend, onboardingMobileVerify, onboardingState,
+  accessRead, accessRedeem, accessRenew, addressZip, onboardingAddress, onboardingDetails, onboardingState,
   type Calls, type OnboardingState, type PackRefusal, type PackResult,
 } from "./pack-api.ts";
 import { neutralDocument } from "../views/neutral.ts";
-import { SIGN_IN_PATH, HOME_PATH } from "../views/sante/member.ts";
+import { SIGN_IN_PATH } from "../views/sante/member.ts";
 import {
   COMPLETED_PATH, ONBOARDING_PATH, STEP_ORDER, STEP_PATHS,
   accessDocument, completedDocument, onboardingDocument, type AccessView, type ObView,
@@ -100,7 +100,7 @@ function render(
 
 /* ---- GET ---------------------------------------------------------------------------------------------------- */
 
-/** /onboarding/: on to whichever of the three pages is next. */
+/** /onboarding/ and the old /onboarding/verify/: on to whichever page is next (address, details or Completed). */
 export async function onboardingGo(f: ObFlow): Promise<Response | null> {
   const loaded = await load(f);
   if ("response" in loaded) return loaded.response;
@@ -160,18 +160,6 @@ async function step(
   return render(f, sub, loaded.state, { error_message: r.message, field_errors: r.fields, posted }, r.status === 429 ? 429 : 200);
 }
 
-export const mobileSend = (f: ObFlow, text: Record<string, string>) =>
-  step(f, "verify", text, (token) => onboardingMobileSend({ ...base(f), token }, f.calls));
-
-export const mobileVerify = (f: ObFlow, text: Record<string, string>) =>
-  step(f, "verify", text, (token) => onboardingMobileVerify({ ...base(f), token, code: (text.code ?? "").trim() }, f.calls));
-
-export const emailSend = (f: ObFlow, text: Record<string, string>) =>
-  step(f, "verify", text, (token) => onboardingEmailSend({ ...base(f), token }, f.calls));
-
-export const emailVerify = (f: ObFlow, text: Record<string, string>) =>
-  step(f, "verify", text, (token) => onboardingEmailVerify({ ...base(f), token, code: (text.code ?? "").trim() }, f.calls));
-
 export const addressPost = (f: ObFlow, text: Record<string, string>) =>
   step(f, "address", text, (token) => onboardingAddress({
     ...base(f), token,
@@ -212,22 +200,6 @@ export async function completedGet(f: ObFlow): Promise<Response | null> {
   if ("response" in loaded) return loaded.response;
   if (loaded.state.step !== "done") return slide(redirect(ONBOARDING_PATH), f);
   return slide(htmlResponse(completedDocument(ctx(f), loaded.state)), f);
-}
-
-/** The button's POST alone issues the session, once per checkout token (G-SESSION). */
-export async function completedPost(f: ObFlow): Promise<Response | null> {
-  if (!f.token) return redirect(SIGN_IN_PATH);
-  const r = await onboardingCompleted({ ...base(f), token: f.token }, f.calls);
-  if (r.state === "unavailable") return null;
-  if (r.state === "failed") return tryAgain();
-  if (r.state === "refused") return closedFunnel(r, f) ?? redirect(SIGN_IN_PATH);
-  if (r.result === "open") return slide(redirect(ONBOARDING_PATH), f);
-  if (r.result === "stale") return contactsReplaced(f);
-  const away = await memberSignInRedirect(f.request, f.site); // an alias host of the member site: no session cookie here, sign in on the member host
-  const response = away ?? redirect(HOME_PATH);
-  if (!away && r.result === "issued" && r.session_token) setCookie(response, f.request, MEMBER, r.session_token, MEMBER_MAX_AGE);
-  clearCookie(response, f.request, CHECKOUT); // "issued" and "spent" both go to the dashboard, which asks for the session itself
-  return response;
 }
 
 /* ---- the secure order-access link -------------------------------------------------------------------------------- */

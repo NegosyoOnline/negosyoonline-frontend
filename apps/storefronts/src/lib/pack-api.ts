@@ -333,7 +333,7 @@ export async function fetchPolicy(slug: string, host: string, c: Calls): Promise
 
 /* ---- onboarding after payment, the Completed step, the order-access link and the ZIP lookup ---------------------- */
 
-export type OnboardingStep = "address" | "details" | "verify" | "done";
+export type OnboardingStep = "address" | "details" | "done";
 
 export type OnboardingState = {
   step: OnboardingStep;
@@ -355,7 +355,7 @@ export type OnboardingState = {
   price_centavos: number | null;
 };
 
-const STEPS = new Set(["address", "details", "verify", "done"]);
+const STEPS = new Set(["address", "details", "done"]);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const num = (v: unknown, fallback: number): number => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 

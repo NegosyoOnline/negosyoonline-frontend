@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import {
-  accessGet, accessPost, addressPost, completedGet, completedPost, detailsPost, emailVerify, mobileSend, mobileVerify,
+  accessGet, accessPost, addressPost, completedGet, detailsPost,
   onboardingGo, onboardingPage, zipLookup, type ObFlow,
 } from "../src/lib/onboarding-flow.ts";
 import type { Pack } from "../src/lib/django.ts";
@@ -61,10 +61,10 @@ test("no checkout cookie goes to sign-in", async () => {
 
 test("a closed or old token clears the cookie and goes to sign-in; a stale one shows the contacts-replaced page", async () => {
   const f = fake({ "onboarding/state": [err(409, "checkout_closed", "Not signed in."), err(409, "checkout_stale", "This checkout has expired. Please start again.")] });
-  const closed = await onboardingPage(flowOf(f), "verify");
+  const closed = await onboardingPage(flowOf(f), "address");
   assert.equal(closed?.headers.get("location"), "/dashboard/sign-in/");
   assert.match(cookies(closed!), /no_checkout=; .*Max-Age=0/);
-  const stale = await onboardingPage(flowOf(f), "verify");
+  const stale = await onboardingPage(flowOf(f), "address");
   assert.equal(stale?.status, 200);
   const body = await text(stale!);
   assert.match(body, /The store updated your contact details, so this page has closed\./);
@@ -72,80 +72,36 @@ test("a closed or old token clears the cookie and goes to sign-in; a stale one s
 });
 
 test("a step whose earlier step is open goes back to it; a finished onboarding goes to Completed", async () => {
-  const f = fake({ "onboarding/state": [ok(state()), ok(state({ step: "details" })), ok(state({ step: "done" }))] });
+  const f = fake({ "onboarding/state": [ok(state()), ok(state({ step: "done" }))] });
   const early = await onboardingPage(flowOf(f), "details");
   assert.equal(early?.headers.get("location"), "/funnel/membership-pack/onboarding/address/");
-  const late = await onboardingPage(flowOf(f), "verify");
-  assert.equal(late?.headers.get("location"), "/funnel/membership-pack/onboarding/details/");
-  const done = await onboardingPage(flowOf(f), "verify");
+  const done = await onboardingPage(flowOf(f), "address");
   assert.equal(done?.headers.get("location"), "/funnel/membership-pack/completed/");
 });
 
-test("the verify page: Send Code first, then the six boxes, and the cookie slides", async () => {
-  const f = fake({ "onboarding/state": [ok(state({ step: "verify" })), ok(state({ step: "verify", mobile: { pending: true, code_sent_to: "+639171234567", resend_in: 42, attempts_left: 5 } }))] });
-  const first = await onboardingPage(flowOf(f), "verify");
-  const a = await text(first!);
-  assert.match(a, /Verify Your Mobile Number/);
-  assert.match(a, /We will text a 6-digit code to <strong>\+63 917 \*\*\* 4567<\/strong>\./);
-  assert.match(a, /Send Code/);
-  assert.match(a, /Mobile number incorrect\?/);
-  assert.match(cookies(first!), /no_checkout=T{43}; Path=\/; Max-Age=7200; HttpOnly; SameSite=Lax/);
-  const second = await text((await onboardingPage(flowOf(f), "verify"))!);
-  assert.match(second, /Enter the 6-digit code sent to/);
-  assert.equal((second.match(/class="otp-box[ "]/g) ?? []).length, 6);
-  assert.match(second, /data-pp-resend="42"/);
-  assert.match(second, /Resend OTP <span data-pp-resend-timer>\(42s\)<\/span>/);
+test("there is no verify step: /onboarding/verify/ goes to the first open step, or to Completed", async () => {
+  const f = fake({ "onboarding/state": [ok(state()), ok(state({ step: "details" })), ok(state({ step: "done" }))] });
+  assert.equal((await onboardingGo(flowOf(f)))?.headers.get("location"), "/funnel/membership-pack/onboarding/address/");
+  assert.equal((await onboardingGo(flowOf(f)))?.headers.get("location"), "/funnel/membership-pack/onboarding/details/");
+  assert.equal((await onboardingGo(flowOf(f)))?.headers.get("location"), "/funnel/membership-pack/completed/");
 });
 
-test("the email code step shows after the mobile is verified", async () => {
-  const f = fake({ "onboarding/state": [ok(state({ step: "verify", mobile: { pending: false, code_sent_to: "", resend_in: 0, attempts_left: 5 } }))] });
-  const body = await text((await onboardingPage(flowOf(f), "verify"))!);
-  assert.match(body, /Verify Your Email/);
-  assert.match(body, /Mobile number verified/);
-  assert.match(body, /We will email a 6-digit code to <strong>j\*\*\*@example.test<\/strong>\./);
-});
-
-test("a wrong code puts the page back with the attempts left; the code is never echoed", async () => {
-  const f = fake({
-    "onboarding/mobile/verify": [err(422, "invalid_code", "Incorrect code.", { code: ["Incorrect code."] })],
-    "onboarding/state": [ok(state({ mobile: { pending: true, code_sent_to: "+639171234567", resend_in: 0, attempts_left: 1 } }))],
-  });
-  const r = await mobileVerify(flowOf(f), { code: "123456" });
-  assert.equal(r?.status, 200);
-  const body = await text(r!);
-  assert.match(body, /Incorrect code\. You have 1 attempt left\./);
-  assert.doesNotMatch(body, /123456/);
-  assert.equal(f.calls[0].body.code, "123456");
-});
-
-test("five wrong codes lock the boxes", async () => {
-  const f = fake({
-    "onboarding/mobile/verify": [err(422, "code_burned", "Too many attempts.", { code: ["Too many attempts."] })],
-    "onboarding/state": [ok(state({ mobile: { pending: true, code_sent_to: "+639171234567", resend_in: 0, attempts_left: 0 } }))],
-  });
-  const body = await text((await mobileVerify(flowOf(f), { code: "000000" }))!);
-  assert.match(body, /Too many attempts\. Send a new code\./);
-  assert.match(body, /otp-box[^>]* disabled/);
-});
-
-test("a step that worked goes on to the next page; a 429 keeps its status", async () => {
-  const f = fake({
-    "onboarding/mobile/send": [ok(state({ step: "verify" })), err(429, "rate_limited", "Too many requests.")],
-    "onboarding/state": [ok(state({ step: "verify" }))],
-    "onboarding/email/verify": [ok(state({ step: "done", mobile: { pending: false }, email: { verified: true } }))],
-  });
-  const same = await mobileSend(flowOf(f), {});
-  assert.equal(same?.headers.get("location"), "/funnel/membership-pack/onboarding/verify/");
-  const limited = await mobileSend(flowOf(f), {});
-  assert.equal(limited?.status, 429);
-  const next = await emailVerify(flowOf(f), { code: "654321" });
-  assert.equal(next?.headers.get("location"), "/funnel/membership-pack/completed/");
+test("the step bar has two steps, Delivery and Santé details, and no code step is offered", async () => {
+  const f = fake({ "onboarding/state": [ok(state()), ok(state({ step: "details" }))] });
+  const a = await text((await onboardingPage(flowOf(f), "address"))!);
+  const d = await text((await onboardingPage(flowOf(f), "details"))!);
+  for (const body of [a, d]) {
+    assert.match(body, /Delivery/);
+    assert.match(body, /Santé details/);
+    assert.doesNotMatch(body, /Verify|6-digit|otp-box|pack-otp/);
+  }
+  assert.ok(a.includes("Step 1 of 2") && d.includes("Step 2 of 2"));
 });
 
 test("the address page carries the cascade, the data files and its words; no inline script", async () => {
   const f = fake({ "onboarding/state": [ok(state({ step: "address", mobile: { pending: false }, email: { verified: true } }))] });
   const body = await text((await onboardingPage(flowOf(f), "address"))!);
-  for (const word of ["Step 1 of 3", "Delivery address", "Tell us who receives your Membership Pack and where to deliver it.", "Receiver Name *", "Receiver Mobile *", "City / Municipality *", "Landmark *", "Save and continue", "Street name, Building, House no. *", "ZIP Code *"]) assert.ok(body.includes(word), word);
+  for (const word of ["Step 1 of 2", "Delivery address", "Tell us who receives your Membership Pack and where to deliver it.", "Receiver Name *", "Receiver Mobile *", "City / Municipality *", "Landmark *", "Save and continue", "Street name, Building, House no. *", "ZIP Code *"]) assert.ok(body.includes(word), word);
   assert.match(body, /data-pp-pick-mount/);
   assert.match(body, /name="postal_code"/);
   assert.match(body, /<input type="hidden" name="barangay_code" value="">/);
@@ -174,7 +130,7 @@ test("an address post sends the names the service takes, the mobile as 09...; a 
 test("the details page asks only for the date of birth, the names and the terms, with the gate's rules in JSON", async () => {
   const f = fake({ "onboarding/state": [ok(state({ step: "details", mobile: { pending: false }, email: { verified: true } }))] });
   const body = await text((await onboardingPage(flowOf(f), "details"))!);
-  for (const word of ["Step 2 of 3", "Your Santé account details", "Preferred Santé username", "Secondary Santé Username", "Submit my details", "8 to 20 letters or numbers. No spaces or symbols."]) assert.ok(body.includes(word), word);
+  for (const word of ["Step 2 of 2", "Your Santé account details", "Preferred Santé username", "Secondary Santé Username", "Submit my details", "8 to 20 letters or numbers. No spaces or symbols."]) assert.ok(body.includes(word), word);
   assert.match(body, /<script type="application\/json" id="pp-details-gate">\{[^<]*"reserved":\["admin"/);
   assert.match(body, /<option value="2008">2008<\/option>/);
   assert.doesNotMatch(body, /<option value="2009">/);
@@ -201,26 +157,17 @@ test("a details post sends digits only and the terms as a boolean", async () => 
   assert.deepEqual([sent.dob_year, sent.dob_month, sent.dob_day, sent.terms, sent.agreement_version_id], ["1990", "2", "", true, "7"]);
 });
 
-test("Completed: the page signs nobody in; only the POST sets the member cookie and clears the checkout cookie", async () => {
-  const f = fake({
-    "onboarding/state": [ok(state({ step: "done" })), ok(state({ step: "verify" }))],
-    "onboarding/completed": [ok({ result: "issued", session_token: "S".repeat(43) }), ok({ result: "spent", session_token: "" }), ok({ result: "open", session_token: "" }), ok({ result: "stale", session_token: "" })],
-  });
+test("Completed: shows Done with a sign-in button, sets no session cookie and has no POST that issues one; an open onboarding goes back", async () => {
+  const f = fake({ "onboarding/state": [ok(state({ step: "done" })), ok(state({ step: "details" }))] });
   const page = await completedGet(flowOf(f));
   const body = await text(page!);
   assert.match(body, /Your onboarding is complete/);
-  assert.match(body, /Go to my dashboard/);
+  assert.match(body, /We received your order and your details/);
+  assert.match(body, /<a class="btn inline pp-done-cta" href="\/dashboard\/sign-in\/">Log in to your dashboard/);
+  assert.match(body, /You will sign in with a code we send to your mobile number\./);
+  assert.doesNotMatch(body, /Go to my dashboard|<form method="post" action="\/funnel\/membership-pack\/completed/);
   assert.doesNotMatch(cookies(page!), /no_member/);
   assert.equal((await completedGet(flowOf(f)))?.headers.get("location"), "/funnel/membership-pack/onboarding/");
-  const issued = await completedPost(flowOf(f));
-  assert.equal(issued?.headers.get("location"), "/dashboard/");
-  assert.match(cookies(issued!), /no_member=S{43}; Path=\/; Max-Age=2592000; HttpOnly; SameSite=Lax/);
-  assert.match(cookies(issued!), /no_checkout=; .*Max-Age=0/);
-  const spent = await completedPost(flowOf(f));
-  assert.equal(spent?.headers.get("location"), "/dashboard/");
-  assert.doesNotMatch(cookies(spent!), /no_member=S/);
-  assert.equal((await completedPost(flowOf(f)))?.headers.get("location"), "/funnel/membership-pack/onboarding/");
-  assert.match(await text((await completedPost(flowOf(f)))!), /The store updated your contact details/);
 });
 
 test("Completed with a held registration shows its label and line, and the Order Summary omits the payment row", async () => {
@@ -299,13 +246,6 @@ test("the ZIP lookup answers the shape pack-address.js reads", async () => {
   const r = await zipLookup(flowOf(f), new URLSearchParams("province=A&city=B&barangay=C"));
   assert.deepEqual(await r.json(), { success: true, zip: "1100", zip_precision: "barangay" });
   assert.equal((await zipLookup(flowOf(f), new URLSearchParams("province=A"))).status, 400);
-});
-
-test("help shows the store's own contact, never TWC's", async () => {
-  const f = fake({ "onboarding/state": [ok(state({ step: "verify" }))] });
-  const body = await text((await onboardingPage(flowOf(f, { site: FILLED }), "verify"))!);
-  assert.match(body, /hello@demo-store\.example\.test/);
-  assert.match(body, /include your order number <strong>SP-1001<\/strong>/);
 });
 
 test("the mobile box shows the ten digits after +63", () => {

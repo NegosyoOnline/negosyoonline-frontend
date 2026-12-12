@@ -556,3 +556,6 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 .sms-app .pp-dialog>.po-facts{margin:8px 0 14px}
 
 .sms-app .po-jnt-list{margin:8px 0 0;padding:0 0 0 18px;max-height:min(50vh,320px);overflow:auto;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.sms-app .po-reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sms-app .po-reasons .po-reason{white-space:nowrap}
+.sms-app .po-dialog .po-reason-h{margin:14px 0 8px;font-size:15px;font-weight:700}

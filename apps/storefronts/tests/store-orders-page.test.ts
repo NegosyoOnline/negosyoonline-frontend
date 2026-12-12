@@ -172,7 +172,7 @@ test("Action is exactly two slots on every row: the current-stage icon (or an em
     order("c", "SMP3", { ...ship, shipment_status: "not_shipped", needs_attention: true, can_book: false, registration_pending: true }), // 2 Needs attention
     order("d", "SMP4", { ...ship, shipment_status: "not_shipped" }),                           // 3 Book to courier
     order("e", "SMP5", { ...ship, shipment_status: "shipped" }),                               // 4 Mark delivered
-    order("f", "SMP6", { ...ship, shipment_status: "shipped", needs_attention: true, registration_pending: true }), // 5 shipped wins over attention: Mark delivered
+    order("f", "SMP6", { ...ship, shipment_status: "shipped", needs_attention: true, registration_pending: true }), // 5 shipped and not registered: Needs attention (NEEDS-ATTENTION-DEF)
     order("g", "SMP7", { ...ship, shipment_status: "delivered" }),                             // 6 empty
     order("h", "SMP8", { ...ship, shipment_status: "returned" }),                              // 7 empty
     order("i", "SMP9"),                                                                        // 8 verified, no shipping: empty
@@ -181,7 +181,7 @@ test("Action is exactly two slots on every row: the current-stage icon (or an em
   const t = await openPage({ orders: rows });
   assert.equal(t.rows().length, 10);
   for (let i = 0; i < 10; i++) { const s = slotsOf(t, i); assert.equal(s.length, 2, `row ${i}: two slots`); assert.equal(s[1].l, "Show details"); }
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => slotsOf(t, i)[0].l), ["Review payment", "Review payment", "Needs attention", "Book to courier", "Mark delivered", "Mark delivered"]);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => slotsOf(t, i)[0].l), ["Review payment", "Review payment", "Needs attention", "Book to courier", "Mark delivered", "Needs attention"]);
   for (const i of [6, 7, 8, 9]) { const s = slotsOf(t, i)[0]; assert.equal(s.tag, "SPAN"); assert.match(s.cls, /ol-ph/); }
   // the four icons are distinct shapes: the delivered icon is not the truck
   const d = (i: number) => t.cell(t.rows()[i], "ol-act").all((n) => n.tagName === "PATH")[0].getAttribute("d");
@@ -1084,4 +1084,36 @@ test("no shop orders (an empty or a switched-off shop) leaves the package orders
   assert.equal(t.rows().length, 1);
   const none = await openPage({ orders: [] });
   assert.equal(none.$("po-body").textContent.includes("No orders yet"), true);
+});
+
+/* NEEDS-ATTENTION-DEF (Coach Ed, 2026-12-12): the API's attention_reasons show as chips under the status; a shipped, unregistered order is listed under Needs attention. */
+const REG_R = { code: "registration", label: "For user registration" }, ADDR_R = { code: "address", label: "No delivery address" };
+const reasonChipsOf = (t: Awaited<ReturnType<typeof openPage>>, i: number) => t.cell(t.rows()[i], "ol-st").all((n) => n.classList.contains("po-reason")).map((n) => n.textContent);
+test("attention_reasons: one chip per reason under the status, none when the list is empty", async () => {
+  const ship = { shipping_enabled: true, shipment_status: "not_shipped", can_book: false, needs_attention: true };
+  const t = await openPage({ orders: [
+    order("a", "SMP1", { ...ship, registration_pending: true, attention_reasons: [REG_R] }),
+    order("b", "SMP2", { ...ship, missing_address: true, attention_reasons: [ADDR_R] }),
+    order("c", "SMP3", { ...ship, registration_pending: true, missing_address: true, attention_reasons: [REG_R, ADDR_R] }),
+    order("d", "SMP4", { shipping_enabled: true, shipment_status: "not_shipped", can_book: true, attention_reasons: [] }),
+    order("e", "SMP5"),
+  ] });
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => reasonChipsOf(t, i)), [["For user registration"], ["No delivery address"], ["For user registration", "No delivery address"], [], []]);
+});
+test("a shipped order whose registration is not done: Shipped chip, a reason chip, the Needs attention icon, and a Needs attention card hit", async () => {
+  const t = await openPage({ orders: [
+    order("a", "SMP1", { shipping_enabled: true, shipment_status: "shipped", needs_attention: true, registration_pending: true, attention_reasons: [REG_R] }),
+    order("b", "SMP2", { shipping_enabled: true, shipment_status: "shipped" }),
+  ] });
+  const st = t.cell(t.rows()[0], "ol-st");
+  assert.match(st.textContent, /Shipped/); assert.match(st.textContent, /For user registration/);
+  assert.equal(slotsOf(t, 0)[0].l, "Needs attention"); assert.equal(slotsOf(t, 1)[0].l, "Mark delivered");
+  const card = t.$("po-body").all((n) => n.tagName === "BUTTON" && /Needs attention/.test(n.textContent) && /1/.test(n.textContent) && !n.classList.contains("ol-ib"))[0];
+  assert.ok(card, "Needs attention card counts 1");
+});
+test("the Needs attention pop-up uses the reason labels as headings", async () => {
+  const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, missing_address: true, can_book: false, attention_reasons: [REG_R, ADDR_R] })], detail: { registration: { id: "m1", name: "Ana", status: "ready_to_register", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null }, buyer_name: "Buyer SMP1" } });
+  t.cell(t.rows()[0], "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
+  const hs = t.$("po-dlg-slot").all((n) => n.classList.contains("po-reason-h")).map((n) => n.textContent);
+  assert.deepEqual(hs, ["For user registration", "No delivery address"]);
 });

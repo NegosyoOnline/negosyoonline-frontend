@@ -107,6 +107,15 @@
       : k === "ready" ? (o.can_book === false ? h("span", "chip chip-ok", "Verified") : h("span", "chip chip-info", "Ready to ship")) : k === "shipped" ? h("span", "chip chip-teal", "Shipped") : k === "delivered" ? h("span", "chip chip-ok", "Delivered") : null;
   }
 
+  /* Needs attention reasons: the API's attention_reasons, [{code, label}], in its order; [] (or none) = the order is not Needs attention. */
+  function reasonsOf(o) { return Array.isArray(o.attention_reasons) ? o.attention_reasons.filter(function (r) { return r && r.label; }) : []; }
+  function reasonLabel(o, code, fallback) { var r = reasonsOf(o).filter(function (x) { return x.code === code; })[0]; return r ? r.label : fallback; }
+  function reasonChips(o) {
+    var rs = reasonsOf(o); if (!rs.length) return null;
+    var w = h("div", "po-reasons"); rs.forEach(function (r) { var c = h("span", "chip chip-warn po-reason", r.label); c.setAttribute("data-reason", r.code); w.appendChild(c); });
+    return w;
+  }
+
   /* ---- load ---- */
   /* Payment problems (ClickUp z8uq9mqbda): Xendit payments that need the owner's decision, drawn by store-payment-problems.js. The notice shows above the list only while there are some;
      an accepted order joins the list through changed(). */
@@ -520,12 +529,12 @@
     var b = ib(cls, label + ": " + why, d, function () {}); b.setAttribute("data-tip", why); b.disabled = true; b.setAttribute("aria-disabled", "true"); b.classList.add("is-off"); return b;
   }
   /* Exactly two slots on every row (ORDERS-LOCAL-FEEDBACK-5): slot 1 is the order's current-stage icon, slot 2 the Show details arrow.
-     Under review (and a rejected payment the owner may still approve) = Review payment; Shipped = Mark delivered; Needs attention (not shipped) = Needs attention;
+     Under review (and a rejected payment the owner may still approve) = Review payment; Needs attention (shipped or not) = Needs attention, and a shipped order's Mark delivered is then in Show details; Shipped = Mark delivered;
      Ready to ship = Book to courier (greyed with the reason only if some other state keeps it from booking); Delivered, Returned and anything else = an empty placeholder. */
   function stageIcon(o) {
     var k = keyOf(o);
     if (k === "review" || k === "rejected") return ib("pay", "Review payment", ICON.pay, function (b) { payDialog(o.id, b); });
-    if (k === "shipped") return ib("deliver", "Mark delivered", ICON.deliver, function (b) { var dd = S.details[o.id]; if (dd && dd.shipment) deliverDialog(o.id, b); else loadDetail(o.id).then(function () { deliverDialog(o.id, b); }); });
+    if (k === "shipped" && o.needs_attention !== true) return ib("deliver", "Mark delivered", ICON.deliver, function (b) { var dd = S.details[o.id]; if (dd && dd.shipment) deliverDialog(o.id, b); else loadDetail(o.id).then(function () { deliverDialog(o.id, b); }); });
     if (k === "delivered" || k === "returned") return null;
     if (o.needs_attention === true) return ib("attn", "Needs attention", ICON.attn, function (b) { attnDialog(o.id, b); });
     if (k === "ready") return o.can_book === false ? ibOff("truck", "Book to courier", ICON.truck, bookWhy(o) || "Not ready to book yet") : ib("truck", "Book to courier", ICON.truck, function (b) { shipDialog(o.id, "add", b); });
@@ -568,7 +577,7 @@
     w.setAttribute("role", "row"); w.setAttribute("id", "pk-row-" + o.id);
     add(first, h("span", "ol-no mc-order", o.order_number), h("span", "ol-dt", placedLong(o.created_at)));
     rowActions(o).forEach(function (b) { act.appendChild(b); });
-    add(st, chipsOf(o), sl);
+    add(st, chipsOf(o), reasonChips(o), sl);
     add(r, first, h("div", "c-cus", o.buyer_name), itemCell(o), payCell(o), h("div", "c-tot r num", amt), st, act);
     add(w, r);
     if (S.open[o.id]) add(w, add(h("div", "mc-detail"), detailGrid(o)));
@@ -1106,13 +1115,13 @@
       else {
         var any = false, two = [];
         if (o.registration_pending === true) {
-          any = true;
+          any = true; add(dlg, h("h3", "po-reason-h", reasonLabel(o, "registration", "For user registration")));
           var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell }, true) : null;
           if (rg) { var rw = h("div", "pk-reg"); add(dlg, add(rw, rg)); var rb = REG().button(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell }); if (rb) two.push(rb); }
           else add(dlg, add(card("Registration", "This member is not registered in Santé yet."), h("p", "po-sub", "The registration form is not available for this order.")));
         }
         if (o.missing_address === true) {
-          any = true;
+          any = true; add(dlg, h("h3", "po-reason-h", reasonLabel(o, "address", "No delivery address")));
           var ac = add(card("Delivery address", "The buyer hasn't given a delivery address yet."), contactBlock(o, d, "a", true));
           if (hasMember(d) && OC() && canUpdateContact(o, d)) two.push(contactOpenBtn(o, "a"));
           if (canAddAddress(o) && OA()) two.push(addrOpenBtn(o, "a"));

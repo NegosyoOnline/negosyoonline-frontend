@@ -1,4 +1,4 @@
-/* Purchase on the onboarding verify page (ClickUp z8uq9mfh12): one event, only on the first answer, with consent and a Pixel. */
+/* Purchase on the onboarding address page, the first page after payment (ClickUp z8uq9mfh12, z8uq9mt8kh): one event, only on the first answer, with consent and a Pixel. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -19,7 +19,7 @@ const PACK: Pack = {
   agreement: { id: 7, label: "v1.0", effective_date: "2026-11-03" }, payment_accounts: [],
 };
 const TOKEN = "T".repeat(43);
-const VERIFY = "https://www.santetest.com/funnel/membership-pack/onboarding/verify/";
+const VERIFY = "https://www.santetest.com/funnel/membership-pack/onboarding/address/";
 const ACCEPT = "__Host-no_meta_consent=1";
 const DECLINE = "__Host-no_meta_consent=0";
 const FIRST = {
@@ -27,7 +27,7 @@ const FIRST = {
 };
 
 const state = () => ({
-  step: "verify", order_number: "SP-1001", buyer_first_name: "Juan", mobile_masked: "+63 917 *** 4567",
+  step: "address", order_number: "SP-1001", buyer_first_name: "Juan", mobile_masked: "+63 917 *** 4567",
   mobile: { pending: true, code_sent_to: "", resend_in: 0, attempts_left: 5 },
   email: { verified: false, email: "j@example.test", masked: "j***@example.test", code_sent: false, resend_in: 0, attempts_left: 5 },
   address: { country: "Philippines", receiver_name: "Juan Dela Cruz", receiver_mobile: "+639171234567" },
@@ -41,6 +41,7 @@ function fake(purchase: Answer, st: Record<string, unknown> = state()) {
     const path = url.replace("http://api.test/storefront/v1/", "").replace(/\/$/, "");
     calls.push({ path, body: JSON.parse(String(init.body)), init });
     if (path === "onboarding/state") return Promise.resolve(Response.json(st));
+    if (path === "onboarding/address") return Promise.resolve(Response.json({ error: { code: "invalid_address", message: "Check the address.", fields: { line: ["Enter the house number and street."] } } }, { status: 422 }));
     if (path === "meta/purchase") {
       if (purchase === "throw") return Promise.reject(new Error("down"));
       if (purchase === "slow") return Promise.reject(Object.assign(new Error("t"), { name: "TimeoutError" }));
@@ -60,9 +61,9 @@ function flowOf(f: ReturnType<typeof fake>, cookie: string, site = PIXEL_SITE, u
 const page = async (r: Response | null) => (await r!.text());
 const purchaseCalls = (f: ReturnType<typeof fake>) => f.calls.filter((c) => c.path === "meta/purchase");
 
-test("the first answer puts one Purchase on the verify page, with Django's id and the order's value", async () => {
+test("the first answer puts one Purchase on the address page, with Django's id and the order's value", async () => {
   const f = fake({ status: 200, body: FIRST });
-  const html = await page(await onboardingPage(flowOf(f, ACCEPT), "verify"));
+  const html = await page(await onboardingPage(flowOf(f, ACCEPT), "address"));
   assert.equal(purchaseCalls(f).length, 1);
   const call = purchaseCalls(f)[0];
   assert.deepEqual(call.body, { host: "demo.negosyotest.com", visitor_ip: "203.0.113.9", token: TOKEN, consent: true });
@@ -81,14 +82,14 @@ test("the first answer puts one Purchase on the verify page, with Django's id an
 
 test("a repeat visit (first: false) carries nothing of Meta's", async () => {
   const f = fake({ status: 200, body: { ...FIRST, first: false, status: "ignored" } });
-  const html = await page(await onboardingPage(flowOf(f, ACCEPT), "verify"));
+  const html = await page(await onboardingPage(flowOf(f, ACCEPT), "address"));
   assert.ok(!html.includes("no-meta") && !html.includes("meta-pixel.js"));
 });
 
 test("without Accept, or after Decline, or with no Pixel, Django is not even asked and the page is clean", async () => {
   for (const [cookie, site] of [["", PIXEL_SITE], [DECLINE, PIXEL_SITE], ["__Host-no_meta_consent=2", PIXEL_SITE], [ACCEPT, SITE]] as const) {
     const f = fake({ status: 200, body: FIRST });
-    const html = await page(await onboardingPage(flowOf(f, cookie, site), "verify"));
+    const html = await page(await onboardingPage(flowOf(f, cookie, site), "address"));
     assert.equal(purchaseCalls(f).length, 0, `${cookie} ${site.meta_pixel_id}`);
     assert.ok(!html.includes("no-meta") && !html.includes("meta-pixel.js") && !html.includes("facebook"));
   }
@@ -110,10 +111,10 @@ test("a refused, failed, slow, odd or 404 answer leaves the page whole and clean
   ];
   for (const answer of answers) {
     const f = fake(answer);
-    const r = await onboardingPage(flowOf(f, ACCEPT), "verify");
+    const r = await onboardingPage(flowOf(f, ACCEPT), "address");
     assert.equal(r!.status, 200, JSON.stringify(answer));
     const html = await page(r);
-    assert.match(html, /Verify Your Mobile Number/);
+    assert.match(html, /Delivery address/);
     assert.ok(!html.includes("no-meta") && !html.includes("meta-pixel.js"), JSON.stringify(answer));
   }
 });
@@ -128,10 +129,9 @@ test("onboardingPurchase needs the server secret and a checkout cookie", async (
 });
 
 test("no other onboarding step, access page or completed page asks Django or carries anything of Meta's", async () => {
-  const addressState = { ...state(), step: "address", mobile: { pending: false, code_sent_to: "", resend_in: 0, attempts_left: 5 }, email: { verified: true, email: "j@example.test", masked: "j***", code_sent: false, resend_in: 0, attempts_left: 5 } };
-  const f = fake({ status: 200, body: FIRST }, addressState);
+  const verifyState = { ...state(), step: "details" };
+  const f = fake({ status: 200, body: FIRST }, verifyState);
   const pages: (Response | null)[] = [
-    await onboardingPage(flowOf(f, ACCEPT, PIXEL_SITE, "https://www.santetest.com/funnel/membership-pack/onboarding/address/"), "address"),
     await onboardingPage(flowOf(f, ACCEPT, PIXEL_SITE, "https://www.santetest.com/funnel/membership-pack/onboarding/details/"), "details"),
     await onboardingGo(flowOf(f, ACCEPT)),
     await completedGet(flowOf(f, ACCEPT, PIXEL_SITE, "https://www.santetest.com/funnel/membership-pack/onboarding/completed/")),
@@ -144,7 +144,7 @@ test("no other onboarding step, access page or completed page asks Django or car
   assert.equal(purchaseCalls(f).length, 0);
 });
 
-test("a step's post that re-renders the verify page never carries Meta", async () => {
+test("a step's post that re-renders the address page never carries Meta", async () => {
   const f = fake({ status: 200, body: FIRST });
   const r = await addressPost(flowOf(f, ACCEPT), { receiver_name: "" });
   const html = r ? await r.text() : "";

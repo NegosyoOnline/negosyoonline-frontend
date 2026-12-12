@@ -4,8 +4,9 @@
    one-time access link (/funnel/membership-pack/access/*), the member pages, the onboarding steps or the completed page:
    Meta's script sends the page address, and some of those addresses are secrets.
 
-   The one exception (ClickUp z8uq9mfh12, Coach Ed 2026-11-15, "Fire at onboarding"): the onboarding verify page
-   (GET /funnel/membership-pack/onboarding/verify/) carries one Purchase event, once per order, and only when the
+   The one exception (ClickUp z8uq9mfh12, Coach Ed 2026-11-15, "Fire at onboarding"; moved with the new step order,
+   z8uq9mt8kh): the onboarding address page, the first page after payment
+   (GET /funnel/membership-pack/onboarding/address/) carries one Purchase event, once per order, and only when the
    consent cookie is already "1". Its address is a fixed path (the buyer's state is in the checkout cookie, not the URL),
    so no secret goes to Meta. It never shows the notice, and the other onboarding steps, the access link and the
    completed page stay free of Meta. See onboardingPurchase below.
@@ -375,7 +376,7 @@ export async function sendEvents(
   }
 }
 
-/* ---- Purchase on the onboarding verify page (ClickUp z8uq9mfh12) ---------------------------------------------------- */
+/* ---- Purchase on the onboarding address page (ClickUp z8uq9mfh12) ---------------------------------------------------- */
 
 const PURCHASE_ID = /^pur_[A-Za-z0-9_-]{1,60}$/; // backend events.ORDER_EVENTS["Purchase"] + "_" + the order's public id
 const CURRENCY = /^[A-Z]{3}$/;
@@ -393,7 +394,7 @@ export type PurchaseArgs = {
   log?: (reason: string) => void;
 };
 
-/** What the verify page adds just before </body>: the data block and the script with one Purchase, only when the site has
+/** What the address page adds just before </body>: the data block and the script with one Purchase, only when the site has
     a Pixel, the consent cookie is "1" on this visit and Django answers that this was the first Purchase for the order.
     Otherwise nothing, and never the notice. It waits for Django at most 2 seconds and swallows every failure, so the page
     is never broken or held longer. The browser event carries Django's event id, so Meta pairs it with the server's. */

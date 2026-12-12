@@ -34,7 +34,7 @@ export function confirmEmailBody(m: ConfirmEmailModel): Markup {
   const spent = c.attempts_left < 1;
   const note = m.error_message && !fe.code && !fe.new_email ? html`<div class="note bad" role="alert">${m.error_message}</div>` : html``;
   const wait = c.code_sent && c.resend_in > 0;
-  const sendButton = (label: string) => html`<button class="btn" type="submit"${wait ? html` disabled data-pp-count="${c.resend_in}"` : ""}>${label}<b data-pp-count-label>${wait ? ` (${c.resend_in}s)` : ""}</b></button>`;
+  const sendButton = (label: string) => html`<button class="btn ghost sc-alt" type="submit"${wait ? html` disabled data-pp-count="${c.resend_in}"` : ""}><span>${label}<b data-pp-count-label>${wait ? ` (${c.resend_in}s)` : ""}</b></span></button>`;
   if (m.change) {
     return html`<div style="display:flex;justify-content:center"><div class="sc-card" id="email-confirm">
 ${ICON}

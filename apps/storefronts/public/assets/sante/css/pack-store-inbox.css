@@ -2,3 +2,8 @@
    sets the height of the Inbox inside the Partnership frame (hero above, menu beside it). Focus stays the light blue (--link) of that sheet, never gold. */
 .sms-app.so-inbox.ib-fixed #ib-root { height: max(480px, calc(100dvh - var(--ib-top, 200px) - 12px)); }
 @media (max-width: 899px) { .sms-app.so-inbox.ib-fixed #ib-root { height: max(380px, calc(100dvh - var(--ib-head, 56px) - 4px - var(--mbn-h, 68px) - env(safe-area-inset-bottom, 0px) - 12px)); } }
+
+/* EM-INBOX-HEADER-2LINE (z8uq9mt8b6): the email thread head's address shares the row with the state chip; the address gives way (ellipsis), the chip never does. */
+#view-inbox .ib-thead .ib-chrow.ib-chrow-em { flex-wrap: nowrap; min-width: 0; max-width: 100%; }
+#view-inbox .ib-thead .ib-chrow .ib-hemail { flex: 0 1 auto; }
+#view-inbox .ib-thead .ib-chrow-em .chip { flex: none; }

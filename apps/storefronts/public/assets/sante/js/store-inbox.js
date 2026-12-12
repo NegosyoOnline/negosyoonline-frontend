@@ -1790,7 +1790,9 @@
     if (o.channel) {
       var row = h("div", "ib-chrow");
       /* STORE-INBOX-MASKED-NUMBER (z8uq9mknf6): a text thread's head says the contact's server-masked mobile where the channel chip would be (nothing when the API gave none). */
-      if (o.channel === "sms") { if (o.mobile) row.appendChild(h("span", "ib-hmobile", o.mobile)); } else add(row, channelBadge(o.channel));
+      if (o.channel === "sms") { if (o.mobile) row.appendChild(h("span", "ib-hmobile", o.mobile)); }
+      /* EM-INBOX-HEADER-2LINE (z8uq9mt8b6): an email thread's head is two lines, the name, then the address and the state chip on one row (no channel chip, no third line). */
+      else if (o.channel === "email") { row.classList.add("ib-chrow-em"); if (o.email) { var em = h("span", "ib-hmobile ib-hemail", o.email); em.setAttribute("title", o.email); row.appendChild(em); } } else add(row, channelBadge(o.channel));
       if (o.status) row.appendChild(h("span", "chip ib-mini " + (o.status === "closed" ? "chip-neutral" : "chip-ok"), o.status === "closed" ? "Closed" : "Open"));
       if (o.chip) row.appendChild(o.chip);
       (o.chips || []).forEach(function (c) { row.appendChild(c); });
@@ -2037,7 +2039,7 @@
     var name = nameOf(t.display_name || S.selName), now = new Date();
     var channel = channelOf(t.channel ? t : { ref: S.sel });
     var closed = t.status === "closed";
-    p.appendChild(threadHead(name, { channel: channel, status: closed ? "closed" : "open", sub: subOf(channel, t), mobile: contactOf(channel, t).mobile, action: statusButton(closed), avatar: typeof t.avatar_url === "string" ? t.avatar_url : avatarOfRef(S.sel) }));
+    p.appendChild(threadHead(name, { channel: channel, status: closed ? "closed" : "open", sub: subOf(channel, t), mobile: contactOf(channel, t).mobile, email: contactOf(channel, t).email, action: statusButton(closed), avatar: typeof t.avatar_url === "string" ? t.avatar_url : avatarOfRef(S.sel) }));
     var note = noteFor(channel, t);
     if (note) p.appendChild(note);
     /* messages */
@@ -2091,6 +2093,7 @@
   }
   /* The line under the name: an email thread's address; a chat visitor's email and mobile number, as far as they left them (the chat's contact ask). */
   function subOf(channel, t) {
+    if (channel === "email") return ""; /* EM-INBOX-HEADER-2LINE (z8uq9mt8b6): the address sits on the head's second line, beside the state chip */
     if (channel === "sms") return ""; /* INBOX-FIX-8: a text thread's head shows no mobile (the Contact panel keeps it), so its line aligns with the list's */
     var c = contactOf(channel, t), parts = [];
     if (c.email) parts.push(c.email);

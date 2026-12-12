@@ -704,3 +704,25 @@ test("the Inbox lists feed the one count source (set per channel), and opening a
   assert.ok(sets.includes("email=1"), "opening an unread email drops the count at once");
   assert.ok(refreshes >= 1, "and the server's own count settles it");
 });
+
+test("the email thread head is two lines: the name, then the address and the state chip on one row; no channel chip, no third line (ClickUp z8uq9mt8b6)", async () => {
+  const long = "a.very.long.address.for.a.contact.who.writes.in@a-long-subdomain.example.test";
+  for (const [thread, address] of [[THREAD, "maria@example.test"], [{ ...THREAD, contact_email: long }, long]] as const) {
+    const t = await openInbox("?tab=email", { sms: false, email: true, items: [EMAIL_ROW], thread });
+    t.root().all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item"))[0].fire("click"); await settle();
+    const head = t.root().all((n) => n.classList.contains("ib-thead"))[0];
+    const name = head.all((n) => n.classList.contains("ib-tname"))[0];
+    assert.equal(name.all((n) => n.tagName === "H2")[0].textContent, "Maria Santos", "line 1: the name");
+    const row = name.all((n) => n.classList.contains("ib-chrow"))[0];
+    const addr = row.all((n) => n.classList.contains("ib-hemail"))[0];
+    assert.equal(addr.textContent, address, "line 2: the address");
+    assert.equal(addr.getAttribute("title"), address, "the full address in its title");
+    assert.ok(row.all((n) => n.classList.contains("chip") && n.textContent === "Open").length === 1, "the state chip is on the same row");
+    assert.equal(row.all((n) => n.classList.contains("ib-ch")).length, 0, "no Email channel chip");
+    assert.ok(!/\bEmail\b/.test(row.textContent), "no Email word on the row");
+    assert.equal(name.all((n) => n.classList.contains("ib-sub")).length, 0, "no third line");
+  }
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-inbox.css"), "utf8");
+  assert.match(css, /\.ib-chrow\.ib-chrow-em \{ flex-wrap: nowrap;/, "one row, the address gives way, the chip stays");
+  assert.match(readFileSync(path.join(PUBLIC, "css", "pack-sms.css"), "utf8"), /\.ib-hmobile \{ min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;/);
+});

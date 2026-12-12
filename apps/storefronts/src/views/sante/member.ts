@@ -447,8 +447,6 @@ export type SignInModel = {
   country: string;
   /* A PH code went by SMS and an email is on file: "Send to my email" sits beside "Resend by SMS" (both wait out the same countdown). Carried in a hidden field. */
   email_after: boolean;
-  /* The optional date of birth of the code step ("First time signing in?"): the three picks, kept across a failed verify. */
-  dob: { month: string; day: string; year: string };
 };
 
 /* LEGACY-CLAIM-NO-EMAIL-CYRA (Coach Ed): an overseas legacy number with no email on file is sent to Cyra on Facebook. A plain outbound link: the page policy has no navigate-to, so it is not blocked. */
@@ -456,25 +454,11 @@ export const CYRA_FACEBOOK_URL = "https://www.facebook.com/contactcyra";
 export const CYRA_LINK_LABEL = "Message Cyra on Facebook";
 
 export function signInModel(over: Partial<SignInModel> = {}): SignInModel {
-  return { step: "contact", next: "", message: "", sent_to: "", sent_via: "", intl: false, offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, contact: "", username: "", username_state: "", country: "PH", email_after: false, dob: { month: "", day: "", year: "" }, ...over };
+  return { step: "contact", next: "", message: "", sent_to: "", sent_via: "", intl: false, offer_email: false, error_code: "", error_message: "", field_errors: {}, hint: "", sms_in: 0, email_in: 0, contact: "", username: "", username_state: "", country: "PH", email_after: false, ...over };
 }
 
 const nextField = (next: string) => (next ? html`<input type="hidden" name="next" value="${next}">` : "");
 const sentField = (m: SignInModel) => html`${m.email_after ? html`<input type="hidden" name="email_ok" value="1">` : ""}${m.sent_to ? html`<input type="hidden" name="sent_to" value="${m.sent_to}">` : ""}${m.sent_via === "email" ? html`<input type="hidden" name="sent_via" value="email">` : ""}${m.intl ? html`<input type="hidden" name="intl" value="1">` : ""}`;
-
-const DOB_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** The sign-in date of birth block: optional, secondary text, only ever sent when all three are picked (src/app/dashboard/sign-in/route.ts). */
-function dobBlock(m: SignInModel): Markup {
-  const year = new Date().getUTCFullYear() - 18;
-  const d = m.dob;
-  return html`<style>.sc-dob{margin:18px 0 14px;text-align:center}.sc-dob-h{margin:0 0 8px;font-size:13px;line-height:1.5;color:#888}.sc-dob-row{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,.8fr) minmax(0,1fr);gap:8px;text-align:left}.sc-dob-row .pk-select{min-width:0}.sc-dob-row .pk-select-box{padding:14px 26px 14px 10px;gap:0}.sc-dob-row .pk-select-caret{right:9px}</style>
-<div class="sc-dob" role="group" aria-labelledby="sc-dob-h"><p class="sc-dob-h" id="sc-dob-h">First time signing in? Enter your date of birth.</p>
-<div class="sc-dob-row">
-<select name="dob_month" data-pk-select data-placeholder="Month" aria-label="Month of birth"><option value="">Month</option>${DOB_MONTHS.map((n, i) => html`<option value="${i + 1}"${d.month === String(i + 1) ? html` selected` : ""}>${n}</option>`)}</select>
-<select name="dob_day" data-pk-select data-placeholder="Day" aria-label="Day of birth"><option value="">Day</option>${Array.from({ length: 31 }, (_, i) => i + 1).map((n) => html`<option value="${n}"${d.day === String(n) ? html` selected` : ""}>${n}</option>`)}</select>
-<select name="dob_year" data-pk-select data-placeholder="Year" aria-label="Year of birth"><option value="">Year</option>${Array.from({ length: 82 }, (_, i) => year - i).map((n) => html`<option value="${n}"${d.year === String(n) ? html` selected` : ""}>${n}</option>`)}</select>
-</div></div>`;
-}
 
 /* Where the code went, said outright (Coach Ed, 2026-11-12; typed-mobile wording approved 2026-11-13). A typed email gets its masked address.
    A typed mobile gets three levels, never an address: the page does not confirm a member, because the server answers alike for everyone. */
@@ -525,7 +509,6 @@ ${sentField(m)}
 <input type="hidden" name="code" value="">
 <div class="otp-boxes">${[1, 2, 3, 4, 5, 6].map((i) => html`<input class="otp-box${m.field_errors.code ? " is-invalid" : ""}" id="si-code-${i}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="${i === 1 ? "one-time-code" : "off"}" aria-label="Digit ${i} of 6">`)}</div>
 ${m.field_errors.code ? html`<p class="pp-mb-error" role="alert">${m.field_errors.code}</p>` : ""}
-${dobBlock(m)}
 <button class="btn" type="submit" data-pp-busy-label="Verifying&hellip;">${orders ? "Track My Orders" : "Log in to My Account"}</button>
 </form>`}
 ${!m.offer_email && !expired ? html`
@@ -601,14 +584,13 @@ export const SIGN_IN_SCRIPTS = ["js/pack-otp.js", "js/pack-busy.js", "js/pack-co
 
 export function signInDocument(v: Chrome, m: SignInModel): Markup {
   const picker = m.step === "contact";
-  const dobPicker = m.step === "code"; // the date of birth selects are the house dropdown too
   return memberDocument(v, {
     title: m.next === "orders" ? "Track Your Orders" : "Member Login",
     member: null,
     current: "",
     content: signInBody(m),
-    scripts: picker ? [...SIGN_IN_SCRIPTS, "js/phone-box.js", "js/pack-select.js", "js/signin-country.js"] : dobPicker ? [...SIGN_IN_SCRIPTS, "js/pack-select.js"] : SIGN_IN_SCRIPTS, // the country picker (the house dropdown) and the mobile box
-    ...(picker ? { styles: ["css/pack-select.css", "css/signin-country.css"] } : dobPicker ? { styles: ["css/pack-select.css"] } : {}),
+    scripts: picker ? [...SIGN_IN_SCRIPTS, "js/phone-box.js", "js/pack-select.js", "js/signin-country.js"] : SIGN_IN_SCRIPTS, // the country picker (the house dropdown) and the mobile box
+    ...(picker ? { styles: ["css/pack-select.css", "css/signin-country.css"] } : {}),
   });
 }
 

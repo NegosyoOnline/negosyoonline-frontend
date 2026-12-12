@@ -547,8 +547,7 @@ export function memberSignInAcceptEmail(args: SignInStep, c: Calls) {
   return memberPost("signin/accept-email", args, answer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
 }
 
-/** `birth_date` ("YYYY-MM-DD") is optional: the backend never says who needs it, so the page always offers it and sends it only when complete. */
-export function memberSignInVerify(args: SignInStep & { code: string; birth_date?: string }, c: Calls) {
+export function memberSignInVerify(args: SignInStep & { code: string }, c: Calls) {
   return memberPost(
     "signin/verify",
     args,

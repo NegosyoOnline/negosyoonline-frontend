@@ -565,14 +565,19 @@ const parseRegAnswer = (b: unknown) => {
   return { registration, mobile: parseMobile(b.mobile) };
 };
 
-/** member/email/, member/email/send/, member/email/verify/ (ClickUp z8uq9mt8kh): the "Confirm your email" card. The first sends nothing; a bad session is 401. */
-export type EmailCheck = { email: string; verified: boolean; code_sent: boolean; resend_in: number; attempts_left: number };
+/** member/email/, member/email/send/, member/email/verify/ (ClickUp z8uq9mt8kh): the required "Confirm your email" step. The first sends nothing; a bad session is 401.
+    `required`: the email is not verified (the dashboard is held until it is). `can_change`: the member may type another address (their mobile is already confirmed).
+    `pending_email`: the masked address a change code went to ("" when none). Send takes an optional `new_email`; Django saves it only when its code verifies. */
+export type EmailCheck = { email: string; verified: boolean; required: boolean; can_change: boolean; pending_email: string; code_sent: boolean; resend_in: number; attempts_left: number };
 const parseEmail = (b: unknown): EmailCheck | null => {
   if (!record(b) || typeof b.verified !== "boolean") return null;
-  return { email: str(b.email), verified: b.verified, code_sent: b.code_sent === true, resend_in: num(b.resend_in, 0), attempts_left: num(b.attempts_left, 5) };
+  return {
+    email: str(b.email), verified: b.verified, required: b.required === true, can_change: b.can_change === true, pending_email: str(b.pending_email),
+    code_sent: b.code_sent === true, resend_in: num(b.resend_in, 0), attempts_left: num(b.attempts_left, 5),
+  };
 };
 export const memberEmail = (args: Member, c: Calls) => packPost("member/email", args, parseEmail, c);
-export const memberEmailSend = (args: Member, c: Calls) => packPost("member/email/send", args, parseEmail, c);
+export const memberEmailSend = (args: Member & { new_email?: string }, c: Calls) => packPost("member/email/send", args, parseEmail, c);
 export const memberEmailVerify = (args: Member & { code: string }, c: Calls) => packPost("member/email/verify", args, parseEmail, c);
 
 export const memberRegistration = (args: Member, c: Calls) => packPost("member/registration", args, parseRegAnswer, c);

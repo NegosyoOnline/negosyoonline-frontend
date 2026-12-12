@@ -18,7 +18,8 @@ import {
   registrationMobileSend, registrationMobileVerify,
   type Calls, type DeliveryAddress, type MemberPack, type MobileCheck, type OrderCard, type PackRefusal, type RegistrationCard,
 } from "./pack-api.ts";
-import { memberEmail, memberEmailSend, memberEmailVerify } from "./pack-api.ts";
+import { memberEmail } from "./pack-api.ts";
+import { confirmEmailRedirect } from "./email-confirm-flow.ts";
 import { memberNotices } from "./notices-api.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
 import { HOME_PATH, PURCHASES_PATH, USERNAME_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
@@ -36,7 +37,7 @@ import { UPGRADE_SCRIPTS, UPGRADE_STYLES, upgradePromo } from "../views/sante/up
 import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
 import { helpContent } from "../views/sante/member-pages.ts";
 import { purchasesTimeline } from "../views/sante/pack-purchases.ts";
-import { NO_ERRORS, emailCard, homePanels, registrationInline, type PanelErrors, type TermsVersion } from "../views/sante/pack-member.ts";
+import { NO_ERRORS, homePanels, registrationInline, type PanelErrors, type TermsVersion } from "../views/sante/pack-member.ts";
 import type { Site } from "../lib/django.ts";
 import type { Markup } from "./html.ts";
 
@@ -66,7 +67,7 @@ export function signedOut(d: Dash): Response {
 type Session = { member: Member } | { response: Response };
 
 /** The member of this session, or the answer that ends the request. */
-export async function session(d: Dash, opts: { affiliateOk?: boolean } = {}): Promise<Session> {
+export async function session(d: Dash, opts: { affiliateOk?: boolean; emailGate?: boolean } = {}): Promise<Session> {
   if (!d.call.member_token) return { response: redirect("/") };
   const me = await memberMe({ host: d.call.host, token: d.call.member_token }, d.calls);
   if (me.state === "ok") {
@@ -74,6 +75,13 @@ export async function session(d: Dash, opts: { affiliateOk?: boolean } = {}): Pr
     /* A legacy affiliate on a member-only page goes to their own Home with a short line (the backend would answer 403 affiliate_not_allowed): never a broken page.
        Home, the Account pages and the username pass affiliateOk (what an affiliate keeps). */
     if (!opts.affiliateOk && isAffiliate(me.member)) return { response: redirect(`${HOME_PATH}?notice=not-allowed`) };
+    /* ClickUp z8uq9mt8kh: a member whose email is not verified is held at /dashboard/confirm-email/ from every member page until Django says it is no longer
+       `required`. Only a member whose /me says unverified costs the extra read; the confirm page and its posts pass emailGate: false. A failed read does not hold anyone. */
+    if (opts.emailGate !== false && me.member.email_verified === false && !isAffiliate(me.member)) {
+      const e = await memberEmail({ host: d.call.host, visitor_ip: d.call.visitor_ip, token: d.call.member_token }, d.calls);
+      if (e.state === "refused" && e.status === 401) return { response: signedOut(d) };
+      if (e.state === "ok" && e.required) return { response: confirmEmailRedirect(d.call.request) };
+    }
     return { member: me.member };
   }
   if (me.state === "refused" && me.status === 401) return { response: signedOut(d) };
@@ -111,7 +119,7 @@ function render(
 
 /** The Home: the hero, the Announcements & promos panel (nothing when there are none) and the slots M3 fills. A member whose order
     is rejected goes to My Purchases, where the lock dialog is. */
-export async function homePage(d: Dash, emailOver: PanelErrors = NO_ERRORS): Promise<Response> {
+export async function homePage(d: Dash): Promise<Response> {
   /* Every read here is independent of the others' answers, so they start together (with the member's cookie only: no cookie, no read).
      They are checked in the same order as before: the session, the pack, then the order update and the notices; an answer that ends the
      request makes the rest unused. The order update is critical (a failure is said plainly), the rest only hide their own section. */
@@ -145,22 +153,14 @@ export async function homePage(d: Dash, emailOver: PanelErrors = NO_ERRORS): Pro
   const dead = (r: { state: string; status?: number }) => r.state === "refused" && r.status === 401;
   if (dead(o) || dead(n)) return signedOut(d);
   const cards = o.state === "ok" ? o.cards : [];
-  /* ClickUp z8uq9mt8kh: the email is verified from the dashboard. The card shows while the account says it is not; the read sends nothing. A failed read hides the card only. */
-  let emailBlock: Markup = html``;
-  let emailTimer = false;
-  if (s.member.email_verified === false) {
-    const e = await memberEmail(args(d), d.calls);
-    if (e.state === "refused" && e.status === 401) return signedOut(d);
-    if (e.state === "ok" && !e.verified) { emailBlock = emailCard(e, emailOver); emailTimer = e.code_sent && e.resend_in > 0; }
-  }
   const input: HomeInput = {
     first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "",
     membership_type: membershipType(s.member) === "distributor" ? "distributor" : "member", // an affiliate never reaches this body
     orders: o.state === "ok" ? { state: "ok", cards } : { state: "failed" },
     registration: registrationOf(p),
-    notices: html`${emailBlock}${new URL(d.call.request.url).searchParams.get("email") === "verified" ? emailDoneNote() : ""}${new URL(d.call.request.url).searchParams.get("claimed") === "kept" ? keptNote() : ""}${n.state === "ok" ? noticesPanel(n.notices) : html``}`, // after claiming an affiliate invite as an existing member or distributor
+    notices: html`${new URL(d.call.request.url).searchParams.get("email") === "verified" ? emailDoneNote() : ""}${new URL(d.call.request.url).searchParams.get("claimed") === "kept" ? keptNote() : ""}${n.state === "ok" ? noticesPanel(n.notices) : html``}`, // after claiming an affiliate invite as an existing member or distributor
   };
-  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input, sale ? saleSection(sale, new Date(Date.parse(sale.server_now)), randomBytes(18).toString("base64url")) : html``), [...(emailTimer ? ["js/pack-code-timer.js"] : []), ...(sale && sale.state !== "after" ? SALE_SCRIPTS : [])], sale && sale.state !== "after" ? SALE_STYLES : sale ? ["css/sale-1212.css"] : []));
+  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input, sale ? saleSection(sale, new Date(Date.parse(sale.server_now)), randomBytes(18).toString("base64url")) : html``), [...(sale && sale.state !== "after" ? SALE_SCRIPTS : [])], sale && sale.state !== "after" ? SALE_STYLES : sale ? ["css/sale-1212.css"] : []));
 }
 
 /** The 12.12 Mega Sale state for this member, or null (the site is not enabled for it, the read failed, or the answer is not the contract's shape): the Home then has no sale block. */
@@ -306,20 +306,6 @@ export async function resubmitPost(d: Dash, form: FormData): Promise<Response> {
   if (r.code === "not_rejected") return redirect(PURCHASES_PATH); // nothing to resubmit: My Purchases shows where the order stands
   const posted = { ...text };
   return purchasesPage(d, { pack_errors: errorsOf(r), posted }, statusOf(r));
-}
-
-/** POST /dashboard/email/send/ and /dashboard/email/verify/: the "Confirm your email" card. Sent or verified, the Home shows where it stands; a refusal shows on the card. */
-export async function emailPost(d: Dash, kind: "send" | "verify", text: Record<string, string>): Promise<Response> {
-  const s = await session(d);
-  if ("response" in s) return s.response;
-  const r = kind === "send" ? await memberEmailSend(args(d), d.calls) : await memberEmailVerify({ ...args(d), code: (text.code ?? "").trim() }, d.calls);
-  if (r.state === "unavailable") return neutralNotFound();
-  if (r.state === "failed") return tryAgain();
-  if (r.state === "refused") {
-    if (r.status === 401) return signedOut(d);
-    return homePage(d, errorsOf(r));
-  }
-  return redirect(r.verified ? `${HOME_PATH}?email=verified` : `${HOME_PATH}#email-confirm`);
 }
 
 type Kind = "mobile_send" | "mobile_verify" | "details";

@@ -1,4 +1,4 @@
-import { emailPost } from "../../../../lib/dashboard-flow.ts";
+import { emailPost } from "../../../../lib/email-confirm-flow.ts";
 import { dashPost, textOf } from "../../../../lib/dashboard-route.ts";
 import { neutralNotFound } from "../../../../views/neutral.ts";
 

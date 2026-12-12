@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { addressOf, emailPost, homePage, purchasesPage, proofGet, registrationPost, resubmitPost, type Dash } from "../src/lib/dashboard-flow.ts";
+import { addressOf, homePage, purchasesPage, proofGet, registrationPost, resubmitPost, type Dash } from "../src/lib/dashboard-flow.ts";
+import { confirmEmailGet, emailPost, safeNext } from "../src/lib/email-confirm-flow.ts";
 import { pesos } from "../src/views/sante/pack-member.ts";
 import { PROOF_MAX_BYTES } from "../src/lib/pack-api.ts";
 import { SITE } from "./site.ts";
@@ -500,52 +501,136 @@ test("the card form's Month, Day and Year dropdown boxes are 48px like the text 
 });
 
 const ME_UNVERIFIED = ok({ member: { id: "m1", full_name: "Juan Dela Cruz", email: "j@example.test", mobile: "+639171234567", email_verified: false, mobile_verified: true } });
-const EMAIL = { email: "j***@example.test", verified: false, code_sent: false, resend_in: 0, attempts_left: 5 };
+const EMAIL = { email: "j***@example.test", verified: false, required: true, can_change: true, pending_email: "", code_sent: false, resend_in: 0, attempts_left: 5 };
+const NO_PACK = ok({ pack: null, registration: null });
+const PURCHASES_URL = "http://www.santetest.com/dashboard/purchases/";
+const CONFIRM_URL = "http://www.santetest.com/dashboard/confirm-email/";
 
-test("the Confirm your email card shows on the Home while the email is not verified, and is gone once it is", async () => {
-  const f = fake({ "member/me": [ME_UNVERIFIED, ME], "member/pack": [ok({ pack: null, registration: null }), ok({ pack: null, registration: null })], "member/email": [ok(EMAIL)] });
-  const body = await (await homePage(dashOf(f))).text();
-  assert.match(body, /Confirm your email/);
-  assert.match(body, /We'll send a 6-digit code to <b>j\*\*\*@example\.test<\/b>\./);
-  assert.match(body, /action="\/dashboard\/email\/send\/#email-confirm"/);
-  assert.match(body, />Send code</);
-  assert.doesNotMatch(body, /name="code"/, "no code field before a code is sent");
-  assert.equal(f.calls.filter((c) => c.path === "member/email").length, 1);
-  const verified = await (await homePage(dashOf(f))).text();
-  assert.doesNotMatch(verified, /Confirm your email/);
-  assert.equal(f.calls.filter((c) => c.path === "member/email").length, 1, "no email read for a verified email");
+test("the gate: an unverified email that Django requires sends every member page to /dashboard/confirm-email/, carrying where they were heading", async () => {
+  const home = fake({ "member/me": [ME_UNVERIFIED], "member/pack": [NO_PACK], "member/orders": [ok({ cards: [] })], "member/notices": [ok({ notices: [] })], "member/email": [ok(EMAIL)] });
+  const a = await homePage(dashOf(home));
+  assert.equal(a.status, 303);
+  assert.equal(a.headers.get("location"), "/dashboard/confirm-email/");
+  const buys = fake({ "member/me": [ME_UNVERIFIED], "member/pack": [NO_PACK], "member/email": [ok(EMAIL)] });
+  const b = await purchasesPage(dashOf(buys, "M".repeat(43), PURCHASES_URL));
+  assert.equal(b.headers.get("location"), "/dashboard/confirm-email/?next=%2Fdashboard%2Fpurchases%2F");
 });
 
-test("after a code is sent the card shows the code field, the countdown and the attempts left", async () => {
-  const f = fake({ "member/me": [ME_UNVERIFIED], "member/pack": [ok({ pack: null, registration: null })], "member/email": [ok({ ...EMAIL, code_sent: true, resend_in: 42, attempts_left: 3 })] });
-  const body = await (await homePage(dashOf(f))).text();
-  assert.match(body, /action="\/dashboard\/email\/verify\/#email-confirm"/);
-  assert.match(body, /name="code"/);
-  assert.match(body, /You have 3 attempts left\./);
-  assert.match(body, /data-pp-count="42"/);
-  assert.match(body, /Send a new code/);
+test("the gate: required false, or a verified email, is not redirected (and a verified member costs no email read)", async () => {
+  const notRequired = fake({ "member/me": [ME_UNVERIFIED], "member/pack": [NO_PACK], "member/email": [ok({ ...EMAIL, required: false })] });
+  assert.equal((await purchasesPage(dashOf(notRequired, "M".repeat(43), PURCHASES_URL))).status, 200);
+  const verified = fake({ "member/me": [ME], "member/pack": [NO_PACK] });
+  assert.equal((await purchasesPage(dashOf(verified, "M".repeat(43), PURCHASES_URL))).status, 200);
+  assert.equal(verified.calls.filter((c) => c.path === "member/email").length, 0);
 });
 
-test("the email card's posts: send goes back to the card, a good code to the Home with a note, a wrong code shows on the card", async () => {
-  const sent = fake({ "member/me": [ME_UNVERIFIED], "member/email/send": [ok({ ...EMAIL, code_sent: true, resend_in: 60 })] });
-  const a = await emailPost(dashOf(sent), "send", {});
-  assert.equal(a.headers.get("location"), "/dashboard/#email-confirm");
-  const good = fake({ "member/me": [ME_UNVERIFIED], "member/email/verify": [ok({ ...EMAIL, verified: true })] });
+test("the gate: a failed email read holds nobody, a dead session signs out", async () => {
+  const failed = fake({ "member/me": [ME_UNVERIFIED], "member/pack": [NO_PACK], "member/email": [{ status: 500, body: {} }] });
+  assert.equal((await purchasesPage(dashOf(failed, "M".repeat(43), PURCHASES_URL))).status, 200);
+  const dead = fake({ "member/me": [ME_UNVERIFIED], "member/pack": [NO_PACK], "member/email": [err(401, "member_session_invalid", "Sign in again.")] });
+  assert.equal((await purchasesPage(dashOf(dead, "M".repeat(43), PURCHASES_URL))).headers.get("location"), "/");
+});
+
+test("the gate does not hold the confirm page, its posts or sign-out", async () => {
+  const get = fake({ "member/me": [ME_UNVERIFIED], "member/email": [ok(EMAIL)] });
+  const r = await confirmEmailGet(dashOf(get, "M".repeat(43), CONFIRM_URL));
+  assert.equal(r.status, 200);
+  assert.equal(get.calls.filter((c) => c.path === "member/email").length, 1, "only the page's own read");
+  const post = fake({ "member/me": [ME_UNVERIFIED], "member/email/send": [ok({ ...EMAIL, code_sent: true, resend_in: 60 })] });
+  assert.equal((await emailPost(dashOf(post), "send", {})).status, 303);
+  assert.equal(post.calls.filter((c) => c.path === "member/email").length, 0);
+  const signOut = readFileSync(path.join(import.meta.dirname, "..", "src", "app", "dashboard", "sign-out", "route.ts"), "utf8");
+  assert.doesNotMatch(signOut, /session\(/, "sign-out never reads the gate");
+});
+
+test("the confirm page: Send code first; after a send the six boxes, the countdown, the attempts left and the address the code went to", async () => {
+  const before = await (await confirmEmailGet(dashOf(fake({ "member/me": [ME_UNVERIFIED], "member/email": [ok(EMAIL)] }), "M".repeat(43), CONFIRM_URL))).text();
+  assert.match(before, /<h1>Confirm your email<\/h1>/);
+  assert.match(before, /We'll send a 6-digit code to <b>j\*\*\*@example\.test<\/b>\./);
+  assert.match(before, /action="\/dashboard\/email\/send\/"/);
+  assert.doesNotMatch(before, /otp-box/, "no code boxes before a code is sent");
+  const after = await (await confirmEmailGet(dashOf(fake({ "member/me": [ME_UNVERIFIED], "member/email": [ok({ ...EMAIL, code_sent: true, resend_in: 42, attempts_left: 3 })] }), "M".repeat(43), CONFIRM_URL))).text();
+  assert.equal((after.match(/class="otp-box"/g) ?? []).length, 6);
+  assert.match(after, /action="\/dashboard\/email\/verify\/"/);
+  assert.match(after, /Your code was sent to <b>j\*\*\*@example\.test<\/b>/);
+  assert.match(after, /You have 3 attempts left\./);
+  assert.match(after, /data-pp-count="42"/);
+  assert.match(after, /Send a new code/);
+  assert.match(after, /js\/pack-otp\.js/);
+});
+
+test("the confirm page: a change code's boxes say it went to pending_email", async () => {
+  const body = await (await confirmEmailGet(dashOf(fake({ "member/me": [ME_UNVERIFIED], "member/email": [ok({ ...EMAIL, code_sent: true, pending_email: "n***@new.test" })] }), "M".repeat(43), CONFIRM_URL))).text();
+  assert.match(body, /Your code was sent to <b>n\*\*\*@new\.test<\/b>/);
+  assert.doesNotMatch(body, /sent to <b>j\*\*\*@example/);
+});
+
+test("Wrong email? Change it shows only when can_change; ?change=1 opens one email box with Cancel back to the address view", async () => {
+  const no = await (await confirmEmailGet(dashOf(fake({ "member/me": [ME_UNVERIFIED], "member/email": [ok({ ...EMAIL, can_change: false })] }), "M".repeat(43), CONFIRM_URL))).text();
+  assert.doesNotMatch(no, /Change it/);
+  const yes = await (await confirmEmailGet(dashOf(fake({ "member/me": [ME_UNVERIFIED], "member/email": [ok(EMAIL)] }), "M".repeat(43), CONFIRM_URL))).text();
+  assert.match(yes, /Wrong email\? <a class="link-btn" href="\/dashboard\/confirm-email\/\?change=1">Change it<\/a>/);
+  const form = await (await confirmEmailGet(dashOf(fake({ "member/me": [ME_UNVERIFIED], "member/email": [ok(EMAIL)] }), "M".repeat(43), `${CONFIRM_URL}?change=1&next=%2Fdashboard%2Fpurchases%2F`))).text();
+  assert.match(form, /name="new_email"/);
+  assert.match(form, /action="\/dashboard\/email\/send\/"/);
+  assert.match(form, />Send code</);
+  assert.match(form, /name="next" value="\/dashboard\/purchases\/"/);
+  assert.match(form, /<a class="link-btn" href="\/dashboard\/confirm-email\/\?next=%2Fdashboard%2Fpurchases%2F">Cancel<\/a>/);
+  const refusedOpen = await (await confirmEmailGet(dashOf(fake({ "member/me": [ME_UNVERIFIED], "member/email": [ok({ ...EMAIL, can_change: false })] }), "M".repeat(43), `${CONFIRM_URL}?change=1`))).text();
+  assert.doesNotMatch(refusedOpen, /name="new_email"/, "no change form when Django does not allow it");
+});
+
+test("the confirm page goes on when nothing is required any more", async () => {
+  const r = await confirmEmailGet(dashOf(fake({ "member/me": [ME_UNVERIFIED], "member/email": [ok({ ...EMAIL, required: false })] }), "M".repeat(43), `${CONFIRM_URL}?next=%2Fdashboard%2Fpurchases%2F`));
+  assert.equal(r.headers.get("location"), "/dashboard/purchases/");
+});
+
+test("send posts new_email only from the change form; a plain send posts none", async () => {
+  const change = fake({ "member/me": [ME_UNVERIFIED], "member/email/send": [ok({ ...EMAIL, code_sent: true, resend_in: 60, pending_email: "n***@new.test" })] });
+  const a = await emailPost(dashOf(change), "send", { new_email: " New@Example.test " });
+  assert.equal(a.headers.get("location"), "/dashboard/confirm-email/");
+  assert.equal(change.calls.find((c) => c.path === "member/email/send")!.body.new_email, "New@Example.test");
+  const plain = fake({ "member/me": [ME_UNVERIFIED], "member/email/send": [ok({ ...EMAIL, code_sent: true, resend_in: 60 })] });
+  await emailPost(dashOf(plain), "send", { next: "/dashboard/purchases/" });
+  assert.equal("new_email" in plain.calls.find((c) => c.path === "member/email/send")!.body, false);
+});
+
+test("a refused change shows its message on the form and keeps what was typed", async () => {
+  const f = fake({
+    "member/me": [ME_UNVERIFIED], "member/email": [ok(EMAIL)],
+    "member/email/send": [err(422, "invalid_email", "Enter a valid email.", { new_email: ["Enter a valid email."] })],
+  });
+  const r = await emailPost(dashOf(f), "send", { new_email: "nope" });
+  const body = await r.text();
+  assert.match(body, /Enter a valid email\./);
+  assert.match(body, /value="nope"/);
+  assert.match(body, /Change your email/);
+});
+
+test("the verify post: a good code goes to the page they were heading to (or the Home with the note), a wrong code shows on the page, a dead session signs out", async () => {
+  const good = fake({ "member/me": [ME_UNVERIFIED], "member/email/verify": [ok({ ...EMAIL, verified: true, required: false })] });
   const b = await emailPost(dashOf(good), "verify", { code: " 123456 " });
   assert.equal(b.headers.get("location"), "/dashboard/?email=verified");
   assert.equal(good.calls.find((c) => c.path === "member/email/verify")!.body.code, "123456");
+  const heading = fake({ "member/me": [ME_UNVERIFIED], "member/email/verify": [ok({ ...EMAIL, verified: true, required: false })] });
+  assert.equal((await emailPost(dashOf(heading), "verify", { code: "123456", next: "/dashboard/purchases/" })).headers.get("location"), "/dashboard/purchases/");
+  const offsite = fake({ "member/me": [ME_UNVERIFIED], "member/email/verify": [ok({ ...EMAIL, verified: true, required: false })] });
+  assert.equal((await emailPost(dashOf(offsite), "verify", { code: "123456", next: "//evil.test/" })).headers.get("location"), "/dashboard/?email=verified");
   const bad = fake({
-    "member/me": [ME_UNVERIFIED, ME_UNVERIFIED], "member/pack": [ok({ pack: null, registration: null })],
+    "member/me": [ME_UNVERIFIED],
     "member/email/verify": [err(422, "invalid_code", "That code is not right.", { code: ["That code is not right."] })],
     "member/email": [ok({ ...EMAIL, code_sent: true, attempts_left: 2 })],
   });
-  const c = await emailPost(dashOf(bad), "verify", { code: "000000" });
-  const body = await c.text();
+  const body = await (await emailPost(dashOf(bad), "verify", { code: "000000" })).text();
   assert.match(body, /That code is not right\./);
-  assert.doesNotMatch(body, /value="000000"/);
   assert.match(body, /You have 2 attempts left\./);
   const dead = fake({ "member/me": [ME_UNVERIFIED], "member/email/send": [err(401, "member_session_invalid", "Sign in again.")] });
   assert.equal((await emailPost(dashOf(dead), "send", {})).headers.get("location"), "/");
+});
+
+test("safeNext keeps only plain /dashboard/ paths that are not the gate's own", () => {
+  assert.equal(safeNext("/dashboard/purchases/"), "/dashboard/purchases/");
+  for (const bad of ["", null, "/dashboard/", "//evil.test/", "https://evil.test/", "/dashboard/../x", "/dashboard/confirm-email/", "/dashboard/email/send/", "/dashboard/sign-out/", "/other/"]) assert.equal(safeNext(bad), "");
 });
 
 test("the Home says the email is confirmed once, after a good code", async () => {

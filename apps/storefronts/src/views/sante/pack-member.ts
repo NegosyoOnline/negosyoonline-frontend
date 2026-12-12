@@ -11,7 +11,7 @@
    - the details form is TWCinc's own: one date field, the two usernames and, while the member has no address, the
      delivery address block (the backend's member/registration/details takes date_of_birth and delivery_address). */
 import { html, safe, type Markup } from "../../lib/html.ts";
-import type { EmailCheck, MemberPack, MobileCheck, OrderCard, RegistrationCard } from "../../lib/pack-api.ts";
+import type { MemberPack, MobileCheck, OrderCard, RegistrationCard } from "../../lib/pack-api.ts";
 import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
 import { mobileDisplay } from "./pack-onboarding.ts";
 import { shortDate } from "./pack-orders.ts";
@@ -24,8 +24,6 @@ export const REG_DETAILS_PATH = "/dashboard/registration/details/";
 /** A refused post re-renders the page; the fragment lands it on the registration card, not the top (a phone shows the error). */
 export const REG_ANCHOR = "#registration";
 export const REG_MOBILE_SEND_PATH = "/dashboard/registration/mobile/send/";
-export const EMAIL_SEND_PATH = "/dashboard/email/send/";
-export const EMAIL_VERIFY_PATH = "/dashboard/email/verify/";
 export const REG_MOBILE_VERIFY_PATH = "/dashboard/registration/mobile/verify/";
 
 export type FieldErrors = Record<string, string>;
@@ -128,29 +126,6 @@ const aria = (fe: FieldErrors, name: string, id: string): Markup =>
   fe[name] ? html` aria-invalid="true" aria-describedby="${id}-msg"` : html``;
 
 /* ---- the mobile confirmation and the details form (the registration card's, and the dialog's) ----------------------- */
-
-/** The "Confirm your email" card of the Home (ClickUp z8uq9mt8kh): shown while the email is not verified. Send code, then the six-digit code and Confirm,
-    with the resend countdown (pack-code-timer.js) and the attempts left, as the mobile check does. */
-export function emailCard(c: EmailCheck, e: PanelErrors): Markup {
-  const fe = e.field_errors;
-  const spent = c.attempts_left < 1;
-  return html`<style>${safe(PANEL_CSS)}</style><section class="pk-card" id="email-confirm" aria-labelledby="pk-email-title">
-<div class="pk-top"><h2 id="pk-email-title">Confirm your email</h2></div>
-${e.error_message ? html`<div class="note bad" role="alert">${e.error_message}</div>` : ""}
-<p>We'll send a 6-digit code to <b>${c.email}</b>.</p>
-<form method="post" action="${EMAIL_SEND_PATH}#email-confirm" novalidate>
-<button class="btn inline" type="submit"${c.code_sent && c.resend_in ? html` disabled data-pp-count="${c.resend_in}"` : ""}>${c.code_sent ? "Send a new code" : "Send code"}<b data-pp-count-label>${c.code_sent && c.resend_in ? ` (${c.resend_in}s)` : ""}</b></button>
-</form>
-${c.code_sent ? html`
-<form method="post" action="${EMAIL_VERIFY_PATH}#email-confirm" novalidate style="margin-top:16px">
-<div class="fld"><label for="em-code">6-digit code sent to ${c.email}</label>
-<input id="em-code" class="inp${bad(fe, "code")}" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="max-width:260px"${spent ? html` disabled` : ""}>
-${fe.code ? html`<p class="err">${fe.code}</p>` : ""}</div>
-<p class="hint">${spent ? "Too many attempts. Send a new code." : c.attempts_left === 1 ? "You have 1 attempt left." : `You have ${c.attempts_left} attempts left.`}</p>
-<button class="btn inline" type="submit"${spent ? html` disabled` : ""}>Confirm</button>
-</form>` : ""}
-</section>`;
-}
 
 export function mobileConfirm(idp: string, mobile: MobileCheck, e: PanelErrors): Markup {
   const fe = e.field_errors;

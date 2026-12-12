@@ -7,7 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { PROOF_TOO_LARGE } from "./checkout-flow.ts";
-import { fetchPack, isAffiliate, memberMe, membershipType, needsUsernameStep, saleOpen } from "./django.ts";
+import { fetchPack, isAffiliate, memberMe, membershipType, needsRegistrationForm, needsUsernameStep, saleOpen } from "./django.ts";
 import { mobileAppsFor } from "./env.ts";
 import type { AppLinkInput } from "../views/sante/app-links.ts";
 import type { Member } from "./django.ts";
@@ -23,6 +23,7 @@ import { confirmEmailRedirect } from "./email-confirm-flow.ts";
 import { memberNotices } from "./notices-api.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
 import { HOME_PATH, PURCHASES_PATH, USERNAME_PATH, chrome, homeDocument, memberDocument } from "../views/sante/member.ts";
+import { MEMBERSHIP_FORM_PATH } from "../views/sante/membership-form.ts";
 import { KEPT_LINE, affiliateHomeBody } from "../views/sante/affiliate-home.ts";
 
 const emailDoneNote = () => html`<div class="note" role="status" data-email-note="verified">Your email is confirmed.</div>`;
@@ -67,7 +68,7 @@ export function signedOut(d: Dash): Response {
 type Session = { member: Member } | { response: Response };
 
 /** The member of this session, or the answer that ends the request. */
-export async function session(d: Dash, opts: { affiliateOk?: boolean; emailGate?: boolean } = {}): Promise<Session> {
+export async function session(d: Dash, opts: { affiliateOk?: boolean; emailGate?: boolean; formGate?: boolean } = {}): Promise<Session> {
   if (!d.call.member_token) return { response: redirect("/") };
   const me = await memberMe({ host: d.call.host, token: d.call.member_token }, d.calls);
   if (me.state === "ok") {
@@ -75,6 +76,10 @@ export async function session(d: Dash, opts: { affiliateOk?: boolean; emailGate?
     /* A legacy affiliate on a member-only page goes to their own Home with a short line (the backend would answer 403 affiliate_not_allowed): never a broken page.
        Home, the Account pages and the username pass affiliateOk (what an affiliate keeps). */
     if (!opts.affiliateOk && isAffiliate(me.member)) return { response: redirect(`${HOME_PATH}?notice=not-allowed`) };
+    /* ClickUp z8uq9mt9yx (SIGNIN-FORM-BEFORE-EMAIL): right after the SMS sign-in a member whose paid Membership Pack order has no finished Santé registration is held at
+       /dashboard/membership-form/ from every member page, BEFORE the email gate below. Django says so in /me (registration_required, no extra read); an affiliate is never held.
+       The form page and its post pass formGate: false (and emailGate: false, the form comes first); the confirm-email page and its posts keep this gate, so they send the member to the form first. */
+    if (opts.formGate !== false && needsRegistrationForm(me.member)) return { response: redirect(MEMBERSHIP_FORM_PATH) };
     /* ClickUp z8uq9mt8kh: a member whose email is not verified is held at /dashboard/confirm-email/ from every member page until Django says it is no longer
        `required`. Only a member whose /me says unverified costs the extra read; the confirm page and its posts pass emailGate: false. A failed read does not hold anyone. */
     if (opts.emailGate !== false && me.member.email_verified === false && !isAffiliate(me.member)) {

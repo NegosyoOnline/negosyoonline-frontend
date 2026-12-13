@@ -369,8 +369,8 @@ ${cardHead("Legal & Agreements", "Review and manage your agreements.", ICON.doc)
 <ul class="ac-lgs">
 ${legalRow("Terms of Use", "/terms-and-conditions/", "terms", a.terms)}
 ${legalRow("Privacy Policy", "/privacy-policy/", "privacy", a.privacy)}
-<li class="ac-lg"><span class="ac-lg-ico">${ICON.doc}</span><div><b>Membership Agreement</b>${a.membership_agreement.version ? html`<small>Version ${a.membership_agreement.version}</small>` : ""}${agreementHref ? html`<a class="lnk" href="${agreementHref}" target="_blank" rel="noopener" data-terms-popup>View</a>` : ""}</div>
-${a.membership_agreement.accepted ? html`<span class="badge ok">Accepted</span>` : html`<span class="badge pend">Pending</span>${a.membership_agreement.available && a.membership_agreement.current_version ? html`<form method="post" action="${LEGAL_PATH}" class="ac-accept" data-ac-accept><input type="hidden" name="document" value="membership_agreement"><input type="hidden" name="version" value="${a.membership_agreement.current_version}"><button class="btn sm" type="submit" data-ac-busy>Accept</button></form>` : ""}`}</li>
+<li class="ac-lg"><span class="ac-lg-ico">${ICON.doc}</span><div><b>Membership Agreement</b>${a.membership_agreement.version ? html`<small>Version ${a.membership_agreement.version}</small>` : ""}${agreementHref ? html`<a class="lnk" href="${agreementHref}" target="_blank" rel="noopener" data-terms-popup>View</a>` : ""}${a.membership_agreement.accepted ? "" : html`<span class="badge pend">Pending</span>`}</div>
+${a.membership_agreement.accepted ? html`<span class="badge ok">Accepted</span>` : html`${a.membership_agreement.available && a.membership_agreement.current_version ? html`<form method="post" action="${LEGAL_PATH}" class="ac-accept" data-ac-accept><input type="hidden" name="document" value="membership_agreement"><input type="hidden" name="version" value="${a.membership_agreement.current_version}"><button class="btn sm" type="submit" data-ac-busy>Accept</button></form>` : ""}`}</li>
 </ul>
 </section>
 </div>

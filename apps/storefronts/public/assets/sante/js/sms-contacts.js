@@ -320,7 +320,8 @@
     function open(groups) {
       dialog("contact", o.opener, function (dlg, close) {
         var first = textInput("ct-first", ""), last = textInput("ct-last", ""), mobile = textInput("ct-mobile", "", { inputmode: "tel" });
-        var fFirst = field("First name", first, null, true), fLast = field("Last name", last), fMobile = field("Contact number", mobile, "A Philippine mobile number. One contact per number.", true); phoneBox(mobile);
+        var fFirst = field("First name", first, null, true), fLast = field("Last name", last), fMobile = field("Contact number", mobile, "One contact per number.", true);
+        var mb = window.NOContactEditor.mobileBox(D, mobile, ""); /* the sign-in page's country picker, as in the contact editor (CONTACT-UPDATE-FIXES-2) */
         var gd = dropdown("ct-agroup", "Group", groupOptions("No group", groups), "", null);
         var fGroup = h("div", "ct-field"), gl = h("span", "ct-label", "Group"); gl.setAttribute("aria-hidden", "true");
         add(fGroup, gl, gd.wrap); gd.wrap.style.margin = "0";
@@ -329,12 +330,13 @@
           showErr(err, ""); [[first, fFirst], [last, fLast], [mobile, fMobile]].forEach(function (p) { bad(p[1], "", p[0]); });
           var gid = gd.sel.value, g = groups.filter(function (x) { return String(x.id) === gid; })[0];
           var v = { first: first.value, last: last.value, mobile: mobile.value, groups: gid ? [g ? g.id : gid] : [] };
-          var fe = firstError(v), me = mobileError(v);
+          var fe = firstError(v), me = mb.error(true);
           if (fe) bad(fFirst, fe, first);
           if (me) bad(fMobile, me, mobile);
           if (fe || me) { (fe ? first : mobile).focus(); return; }
           busy(save, true);
-          D.call("POST", path, contactBody(v), true).then(function (res) {
+          var send = contactBody(v); send.mobile = mb.body(); /* "09..." in the Philippines, "+CC..." elsewhere */
+          D.call("POST", path, send, true).then(function (res) {
             if (res.status === 401) return;
             busy(save, false);
             if (res.ok) { close(true); if (o.done) o.done(res.data || {}); return; }
@@ -586,7 +588,7 @@
     var edit = btn("Edit", "primary", function (b) { startEdit(c, b); });
     edit.setAttribute("aria-label", "Edit " + nameOf(c));
     var del = btn("Delete", "danger", function (b) { confirmDelete(c, b); }); del.setAttribute("aria-label", "Delete " + nameOf(c));
-    add(box, back, top, fields, add(h("div", "ct-actions"), edit, del));
+    add(box, back, top, fields, add(h("div", "ct-actions"), edit, c.can_delete !== false ? del : null));
   }
   /* The full mobile comes only from the detail read, and only when the owner opens this one contact to edit it. */
   function startEdit(c, opener) {
@@ -653,6 +655,7 @@
       D.call("DELETE", base() + encodeURIComponent(c.id) + "/", null, true).then(function (res) {
         if (res.status === 401 || mine !== run || !S) return;
         if (res.ok || res.status === 404) { close(false); S.sel = null; S.editing = false; setPane("list"); refreshAfterChange("Contact deleted."); return; }
+        if (res.status === 403) { close(false); D.toast(msgOf(res, DOWN), "", "error"); refreshAfterChange(""); return; }
         fail(msgOf(res, DOWN));
       });
     });

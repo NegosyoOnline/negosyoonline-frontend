@@ -23,16 +23,18 @@
   function available(ch) { return !!ch && ch.sms_available === true; }
   function enabled(ch) { return available(ch) && ch.sms_enabled === true; }
   function isRef(ref) { return typeof ref === "string" && ref.indexOf("sm_") === 0; }
-  /* The room for a text: always 160, counting only what the owner types (no store-name prefix, even if old data still carries a prefix key
-     or a shorter max_length); null when the payload gives no usable max_length. */
-  var SMS_MAX = 160;
-  function maxOf(x) { return x && typeof x.max_length === "number" && isFinite(x.max_length) && x.max_length > 0 ? SMS_MAX : null; }
+  /* The room for an Inbox text is the server's max_length (INBOX-SMS-306-APP-UPDATE): 306 for the store owner's Inbox, where a text over 160
+     goes as 2, and 160 elsewhere; null when the payload gives no usable one. Only what the owner types is counted (no store-name prefix, even
+     if old data still carries a prefix key). SMS Marketing, Bulk and Schedule have their own modules. */
+  function maxOf(x) { return x && typeof x.max_length === "number" && isFinite(x.max_length) && x.max_length > 0 ? Math.floor(x.max_length) : null; }
+  /* The words beside the counter when a text goes as two, or "". */
+  function partsNote(length, max) { return length > 160 && length <= max ? "sent as 2 texts" : ""; }
   /* What is wrong with a text before it is sent, or "" (empty is not an error: Send stays off). The server decides in the end. */
   function problem(text, max) {
     var t = String(text || "");
     if (!t.trim()) return "";
     if (max !== null && max !== undefined && t.length > max) return "The message is over " + max + " characters. Shorten it to send.";
-    for (var i = 0; i < t.length; i++) if (PLAIN.indexOf(t.charAt(i)) < 0) return P_PLAIN;
+    for (var i = 0; i < t.length; i++) if (PLAIN.indexOf(t.charAt(i)) < 0) return max > 160 ? "The text must use plain characters only, up to " + max + "." : P_PLAIN;
     if (LINK.test(t)) return P_LINK;
     return "";
   }
@@ -223,7 +225,7 @@
       body.appendChild(f1);
       ui.combo(sel, st.contacts ? "Member or contact" : "Member", { blankEmpty: true, remote: function (q) { search(formatBox(sel, q)); }, emptyText: emptyText });
       selNode = sel;
-      /* 2. the text: no default words, no prefix; the counter starts at 0 / 160 */
+      /* 2. the text: no default words, no prefix; the counter starts at 0 / max */
       var max = maxOf(s);
       var f3 = h("div", "pm-field");
       var l3 = h("label", "pm-label", "Text"); l3.setAttribute("for", "ib-sms-t");
@@ -245,6 +247,7 @@
       function ready() {
         var p = problem(ta.value, max), off = max === null || phoneOffline(s) || notReady(s);
         count.textContent = max === null ? "" : ta.value.length + " / " + max;
+        if (max !== null && partsNote(ta.value.length, max)) count.appendChild(h("span", "ib-parts", partsNote(ta.value.length, max)));
         err.textContent = st.err || p; err.hidden = !(st.err || p);
         go.disabled = off || !!p || !ta.value.trim() || !st.pick || st.sending;
       }
@@ -347,6 +350,6 @@
   }
 
   window.NOStoreInboxSms = { compose: compose,
-    util: { available: available, enabled: enabled, isRef: isRef, maxOf: maxOf, problem: problem, chip: chip, offText: offText,
+    util: { available: available, enabled: enabled, isRef: isRef, maxOf: maxOf, partsNote: partsNote, problem: problem, chip: chip, offText: offText,
       phoneOffline: phoneOffline, notReady: notReady, pickable: pickable, memberItems: memberItems, contactItems: contactItems, numberItem: numberItem, numberLike: numberLike, phMask: phMask, composeBody: composeBody, refusal: refusal, OFFLINE: OFFLINE, OPTED_OUT: OPTED_OUT } };
 })();

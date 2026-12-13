@@ -290,7 +290,7 @@ test("My Team filter bar (real script in a vm): the segmented control is All | A
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
   const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
-  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const $ = (id: string) => doc.getElementById(id)!;
   const side = () => $("ct-side").all((n) => n.tagName === "BUTTON");
@@ -324,6 +324,10 @@ test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actu
     { id: "c2", first_name: "Eli", last_name: "", mobile: "+639170000002", groups: [{ id: "g2", name: "Executive Directors", builtin: true }], rank: "executive_director" },
     { id: "c3", first_name: "Mia", last_name: "", mobile: "+639170000003", groups: [{ id: "g3", name: "Members", builtin: true }] },
     { id: "c4", first_name: "Dan", last_name: "", mobile: "+639170000004", groups: [{ id: "g1", name: "Distributors", builtin: true }] },
+    { id: "c5", first_name: "Pia", last_name: "", mobile: "+639170000005", groups: [{ id: "g4", name: "Suki", builtin: false }], kind: "prospect" },
+    { id: "c6", first_name: "Karl", last_name: "", mobile: "+639175550321", groups: [], main_group_label: "Distributor" },
+    { id: "c7", first_name: "Rae", last_name: "", mobile: "+639170000007", groups: [], main_group_label: "Distributor", rank_label: "Director" },
+    { id: "c8", first_name: "Sol", last_name: "", mobile: "+639170000008", groups: [], main_group_label: "Prospect" },
   ];
   const calls: string[] = [];
   const fetch = (url: string, opts: { method: string }) => {
@@ -335,12 +339,12 @@ test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actu
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
   const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
-  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const chips = section.all((n) => n.getAttribute("data-label") === "Ranks").map((n) => n.textContent);
   const order = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null)[0].all((n) => n.tagName === "TD").map((n) => n.getAttribute("data-label"));
   assert.deepEqual(order, [null, "Mobile", "Ranks", "Groups", null]); // name, then Mobile, Ranks, Groups, then the actions (MY-TEAM-MOBILE-RIGHT-OF-NAME)
-  assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor"]); // rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor)
+  assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor", "Prospect", "Distributor", "Director", "Prospect"]); // main_group_label where there is no rank (z8uq9mtbwh); rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor), no type -> Prospect (CONTACT-UPDATE-FIXES-1)
 });
 
 test("My Team Action cell (real script in a vm): a read_only row has no Edit or Delete button, a normal row keeps both", async () => {
@@ -364,7 +368,7 @@ test("My Team Action cell (real script in a vm): a read_only row has no Edit or 
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
   const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
-  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const rows = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null);
   assert.equal(rows.length, 2);
@@ -429,7 +433,7 @@ test("My Team Edit contact (real script in a vm): Rank and Username show for a c
   doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
   (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
   const choices = [{ group: "Members", options: [{ code: "member", label: "Member" }] }, { group: "Distributors", options: [{ code: "distributor", label: "Distributor" }, { code: "director", label: "Director" }, { code: "senior_director", label: "Senior Director" }] }];
-  const mg = { editable: true, choice: "distributor", choice_label: "Distributor", group: "Distributors", choices, pending_claim: false, invite_id: "inv_1", member_id: "mem_1", username: "ana" };
+  const mg = { editable: true, kind: "distributor", kind_label: "Distributor", kinds: [{ code: "affiliate", label: "Affiliate" }, { code: "member", label: "Member" }, { code: "distributor", label: "Distributor" }], choice: "distributor", choice_label: "Distributor", group: "Distributors", choices, pending_claim: false, invite_id: "inv_1", member_id: "mem_1", username: "ana" };
   const ROW = { id: "c1", first_name: "Ana", last_name: "", mobile: "+639170000001", groups: [{ id: "g1", name: "Distributors", builtin: true }] };
   const calls: { m: string; url: string; body: unknown }[] = [];
   const fetch = (url: string, opts: { method: string; body?: string }) => {
@@ -446,31 +450,186 @@ test("My Team Edit contact (real script in a vm): Rank and Username show for a c
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
   const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
-  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   const tick = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
   await tick(12);
   section.all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Edit Ana")[0].fire("click");
   await tick();
-  const slot = doc.getElementById("ct-dialog-slot")!;
-  const inSlot = (label: string) => slot.all((n) => n.tagName === "BUTTON" && n.textContent === label);
-  assert.equal(inSlot("Save rank").length, 1);
-  assert.equal(inSlot("Save username").length, 1);
-  const rankOptions = slot.all((n) => n.tagName === "OPTION" && n.getAttribute("value") !== null).map((n) => n.textContent);
-  assert.deepEqual(rankOptions.filter((t) => /Director|No rank/.test(t)).slice(-3), ["No rank", "Director", "Senior Director"]); // ladder order, no Member / Distributor
-  const rankSel = slot.all((n) => n.getAttribute("id") === "ct-rank-edit")[0];
-  rankSel.value = "director";
-  inSlot("Save rank")[0].fire("click");
+  const sheet = doc.body.all((n) => n.getAttribute("role") === "dialog")[0];
+  const input = (name: string) => sheet.all((n) => n.tagName === "INPUT" && (n.getAttribute("id") ?? "").endsWith(`-${name}`))[0];
+  assert.deepEqual(sheet.all((n) => n.tagName === "BUTTON" && n.textContent.startsWith("Save")).map((n) => n.textContent), ["Save contact"], "one Save, no button of its own for rank or username");
+  assert.equal(sheet.all((n) => n.tagName === "SELECT").length, 0, "house dropdowns only");
+  const box = input("rank") as unknown as { parentNode: N & { parentNode: N } };
+  box.parentNode.fire("click");
+  const ranks = box.parentNode.parentNode.all((n) => n.getAttribute("role") === "option");
+  assert.deepEqual(ranks.map((n) => n.textContent), ["No rank", "Director", "Senior Director"]); // ladder order, no Member / Distributor
+  ranks[1].fire("click");
+  input("username").value = " ana_new ";
+  sheet.all((n) => n.tagName === "BUTTON" && n.textContent === "Save contact")[0].fire("click");
   await tick();
-  const rankCall = calls.find((c) => c.url.endsWith("/members/distributors/inv_1/rank/"))!;
-  assert.deepEqual([rankCall.m, rankCall.body], ["POST", { rank: "director" }]);
-  assert.ok(section.all((n) => n.getAttribute("data-label") === "Ranks").some((n) => n.textContent === "Director"), "the row chip follows in place");
-  const nameBox = slot.all((n) => n.getAttribute("id") === "ct-username")[0];
-  nameBox.value = " ana_new ";
-  inSlot("Save username")[0].fire("click");
+  const writes = calls.filter((c) => c.m !== "GET").map((c) => [c.m, c.url.replace(/.*(?=\/(contacts|members)\/)/, ""), c.body]);
+  assert.deepEqual(writes, [["PATCH", "/contacts/c1/", { username: "ana_new" }], ["POST", "/members/distributors/inv_1/rank/", { rank: "director" }]]);
+  assert.equal(doc.body.all((n) => n.getAttribute("role") === "dialog").length, 0, "the sheet closes");
+});
+
+test("the owner shim passes contacts/upline and contacts/upline/candidates (POST only); the word is never a contact id (OWNER-TRANSFER-SPONSOR-DIAMOND)", () => {
+  const b = { member_id: "mem_1", field: "sponsor", username: "joy", reason: "moved" };
+  assert.deepEqual([plan("POST", "contacts/upline", {}, b)?.path, plan("POST", "contacts/upline", {}, b)?.payload], ["contacts/upline", b]);
+  assert.equal(plan("POST", "contacts/upline/candidates", {}, { invite_id: "inv_1", field: "diamond", q: "jo" })?.path, "contacts/upline/candidates");
+  for (const [m, p] of [["GET", "contacts/upline"], ["PATCH", "contacts/upline"], ["DELETE", "contacts/upline"], ["GET", "contacts/upline/candidates"], ["POST", "contacts/upline/x"]]) assert.equal(plan(m, p, {}, {}), null, `${m} ${p}`);
+});
+
+async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (url: string, body: Record<string, unknown> | null) => { ok: boolean; status: number; body: unknown }, o: { button?: string; api?: string; rowGroups?: unknown[]; mobile?: string; row?: Record<string, unknown>; del?: { ok: boolean; status: number; body: unknown }; post?: { ok: boolean; status: number; body: unknown } } = {}) {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; value: string; hidden: boolean; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
+  for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  if (o.api) (doc as unknown as { querySelector: (s: string) => unknown }).querySelector = (s) => (s === "[data-owner-api]" ? { getAttribute: () => o.api } : null);
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const ROW = { id: "c1", first_name: "Ana", last_name: "", mobile: o.mobile ?? "+639170000001", groups: o.rowGroups ?? [{ id: "g1", name: "Distributors", builtin: true }], ...o.row };
+  const mg = mgExtra && { editable: false, kind: "distributor", kind_label: "Distributor", choice: "distributor", choice_label: "Distributor", group: "Distributors", ...mgExtra };
+  const calls: { m: string; url: string; body: Record<string, unknown> | null }[] = [];
+  const fetch = (url: string, opts: { method: string; body?: string }) => {
+    const body = opts.body ? JSON.parse(opts.body) : null;
+    calls.push({ m: opts.method, url, body });
+    const u = url.replace(/\?.*/, "");
+    let out: { ok: boolean; status: number; body: unknown } = { ok: true, status: 200, body: {} };
+    if (u.endsWith("/contacts/status/")) out.body = { contacts: true, count: 1, max: 100, referrals: 0 };
+    else if (u.endsWith("/contacts/groups/")) out.body = { results: [{ id: "g1", name: "Distributors", builtin: true }] };
+    else if (opts.method === "DELETE" && o.del) out = o.del;
+    else if (opts.method === "POST" && o.post && /\/members\/[^/]+\/(inactive|reactivate)\/$/.test(u)) out = o.post;
+    else if (u.endsWith("/contacts/c1/")) out.body = { ...ROW, ...(mg ? { main_group: mg } : {}) };
+    else if (u.endsWith("/contacts/")) out.body = { results: [ROW], count: 1, next_cursor: null };
+    else if (u.includes("/contacts/upline/")) out = answer(u, body);
+    return Promise.resolve({ ok: out.ok, status: out.status, json: () => Promise.resolve(out.body) });
+  };
+  const toasts: unknown[][] = [];
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {}, NOToast: (...a: unknown[]) => toasts.push(a) };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  const tick = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
+  await tick(12);
+  const rowButtons = () => section.all((n) => n.tagName === "BUTTON" && /Ana( as inactive)?$/.test(n.getAttribute("aria-label") ?? "")).map((n) => n.getAttribute("aria-label"));
+  section.all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === (o.button ?? "Edit Ana"))[0]?.fire("click");
   await tick();
-  const nameCall = calls.find((c) => c.url.endsWith("/members/mem_1/username/"))!;
-  assert.deepEqual([nameCall.m, nameCall.body], ["POST", { username: "ana_new" }]);
-  assert.ok(slot.all((n) => /Username saved\. Links with your old username will stop working\./.test(n.textContent)).length > 0);
+  const slot = doc.body.all((n) => n.getAttribute("role") === "dialog")[0];
+  const byId = (name: string) => slot.all((n) => n.tagName === "INPUT" && (n.getAttribute("id") ?? "").endsWith(`-${name}`))[0];
+  const options = (name: string) => (byId(name) as unknown as { parentNode: { parentNode: N } }).parentNode.parentNode.all((n) => n.getAttribute("role") === "option");
+  const type = async (name: string, q: string) => { const i = byId(name); i.value = q; i.fire("input"); await new Promise((r) => setTimeout(r, 350)); await tick(); };
+  const open = (name: string) => (byId(name) as unknown as { parentNode: N }).parentNode.fire("click");
+  const hiddenField = (name: string) => (byId(name) as unknown as { parentNode: { parentNode: { parentNode: N } } }).parentNode.parentNode.parentNode.hidden;
+  const save = async () => { slot.all((n) => n.tagName === "BUTTON" && n.textContent.startsWith("Save"))[0].fire("click"); await tick(); };
+  const names = () => slot.all((n) => n.tagName === "INPUT").map((n) => (n.getAttribute("id") ?? "").replace(/^ce-\d+-/, ""));
+  return { slot, calls, tick, byId, options, type, save, open, hiddenField, names, rowButtons, section, body: doc.body, toasts };
+}
+const UPLINE = { sponsor_username: "joy", sponsor_name: "Joy Reyes", diamond_username: "", diamond_name: "" };
+
+const FOUND = { ok: true, status: 200, body: { results: [{ username: "ben", name: "Ben Cruz", rank_label: "Diamond ED" }, { username: "cy", name: "Cy Lim", rank_label: null }] } };
+
+const UPLINE_SHEET = { button: "Update upline of Ana" };
+
+test("Update upline: its own sheet with Sponsor and Diamond only, no reason; search as the owner types; No sponsor clears (CONTACT-UPDATE-FIXES-1)", async () => {
+  const h = await uplineHarness({ invite_id: "inv_1", member_id: "mem_1", username: "ana", upline: UPLINE }, () => FOUND, UPLINE_SHEET);
+  assert.equal(h.slot.all((n) => n.textContent === "Update upline")[0].tagName, "H2");
+  assert.deepEqual(h.names(), ["sponsor_username", "diamond_username"]);
+  assert.ok(h.slot.all((n) => n.textContent === "Now: Joy Reyes (@joy)").length === 1, "the current sponsor is shown");
+  assert.ok(h.slot.all((n) => n.textContent === "Now: None").length === 1, "no diamond shows None");
+  await h.type("sponsor_username", "be");
+  const cand = h.calls.find((c) => c.url.endsWith("/contacts/upline/candidates/"))!;
+  assert.deepEqual([cand.m, cand.body], ["POST", { invite_id: "inv_1", field: "sponsor", q: "be" }]);
+  const texts = h.options("sponsor_username").map((n) => n.textContent);
+  assert.ok(texts.includes("Ben Cruz @ben - Diamond ED") && texts.includes("Cy Lim @cy") && texts.includes("No sponsor"), texts.join("|"));
+  h.options("sponsor_username").find((n) => n.textContent === "Ben Cruz @ben - Diamond ED")!.fire("click");
+  await h.save();
+  assert.deepEqual(h.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ sponsor_username: "ben" }]);
+
+  const clear = await uplineHarness({ invite_id: "inv_1", upline: UPLINE }, () => FOUND, UPLINE_SHEET);
+  await clear.type("sponsor_username", "x");
+  clear.options("sponsor_username").find((n) => n.textContent === "No sponsor")!.fire("click");
+  await clear.save();
+  assert.deepEqual(clear.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ sponsor_username: "" }]);
+});
+
+test("Update upline: an unchanged sheet sends nothing; a member without an invite searches by member_id", async () => {
+  const h = await uplineHarness({ member_id: "mem_1", username: "ana", upline: UPLINE }, () => FOUND, UPLINE_SHEET);
+  await h.type("diamond_username", "cy");
+  assert.deepEqual(h.calls.find((c) => c.url.endsWith("/contacts/upline/candidates/"))!.body, { member_id: "mem_1", field: "diamond", q: "cy" });
+  await h.save();
+  assert.equal(h.calls.filter((c) => c.m === "PATCH").length, 0);
+});
+
+test("Main group of a plain contact is a read-only Prospect with the server's note; nothing of it is saved (CONTACT-UPDATE-FIXES-1)", async () => {
+  const note = "No account yet.";
+  const h = await uplineHarness({ editable: false, kind: "prospect", kind_label: "Prospect", choice: "", choice_label: "", group: "", note, kinds: KINDS, rank: null, invite_id: null, member_id: null, username: "" }, () => FOUND);
+  assert.deepEqual(h.names(), ["first_name", "last_name", "country", "mobile", "groups"]);
+  assert.deepEqual(h.slot.all((n) => n.getAttribute("data-locked") === "main").map((n) => n.textContent), ["Prospect"]);
+  assert.equal(h.slot.all((n) => n.textContent === note).length, 1);
+  h.byId("first_name").value = "Anna";
+  await h.save();
+  assert.deepEqual(h.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ first_name: "Anna" }]);
+});
+
+test("Username shows for an unclaimed Legacy person (invite, no member yet) and its change is saved", async () => {
+  const h = await uplineHarness({ editable: true, kind: "distributor", choice: "distributor", kinds: KINDS, invite_id: "inv_1", member_id: null, username: "ana" }, () => FOUND);
+  assert.equal(h.byId("username").value, "ana");
+  h.byId("username").value = "ana_new";
+  await h.save();
+  assert.deepEqual(h.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ username: "ana_new" }]);
+});
+
+test("Rank is preselected from the main group block's rank", async () => {
+  const choices = [{ options: [{ code: "director", label: "Director" }, { code: "gold_ed", label: "Gold ED" }] }];
+  const h = await uplineHarness({ editable: true, kind: "distributor", choice: "distributor", rank: "gold_ed", kinds: KINDS, choices, invite_id: "inv_1" }, () => FOUND);
+  assert.equal(h.byId("rank").value, "Gold ED");
+});
+
+test("Update contact has no upline and no reason; the row action is the owner's, for a contact with a type only", async () => {
+  const h = await uplineHarness({ invite_id: "inv_1", member_id: "mem_1", username: "ana", upline: UPLINE }, () => FOUND);
+  for (const gone of ["sponsor_username", "diamond_username", "reason"]) assert.ok(!h.names().includes(gone), gone);
+  assert.deepEqual(h.rowButtons(), ["Edit Ana", "Update upline of Ana", "Delete Ana"]);
+  for (const o of [{ rowGroups: [] }, { api: "/dashboard/sms/api" }]) assert.deepEqual((await uplineHarness(null, () => FOUND, o)).rowButtons(), ["Edit Ana", "Delete Ana"]);
+});
+
+const KINDS = [{ code: "affiliate", label: "Affiliate" }, { code: "member", label: "Member" }, { code: "distributor", label: "Distributor" }, { code: "prospect", label: "Prospect" }];
+const CHOICES = [{ options: [{ code: "director", label: "Director" }] }];
+
+test("Main group: Prospect, Affiliate, Member, Distributor; no type reads Prospect; Rank only on Distributor, live (CONTACT-UPDATE-FIXES-1)", async () => {
+  const h = await uplineHarness({ editable: true, kind: "", kind_label: "", choice: "", kinds: KINDS, choices: CHOICES, invite_id: "inv_1" }, () => FOUND);
+  assert.equal(h.byId("main_group").value, "Prospect");
+  assert.equal(h.hiddenField("rank"), true);
+  const pick = (label: string) => { h.open("main_group"); h.options("main_group").find((n) => n.textContent === label)!.fire("click"); };
+  h.open("main_group");
+  assert.deepEqual(h.options("main_group").map((n) => n.textContent), ["Prospect", "Affiliate", "Member", "Distributor"]);
+  for (const [label, hidden] of [["Distributor", false], ["Affiliate", true], ["Distributor", false], ["Member", true], ["Prospect", true]] as const) {
+    pick(label);
+    assert.equal(h.hiddenField("rank"), hidden, label);
+  }
+  await h.save();
+  assert.equal(h.calls.filter((c) => c.m !== "GET").length, 0, "Prospect again is no change");
+});
+
+test("Main group: a disabled Prospect is shown but cannot be picked", async () => {
+  const note = "This person already has an account.";
+  const kinds = KINDS.map((k) => (k.code === "prospect" ? { ...k, disabled: true, disabled_note: note } : { ...k, disabled: false }));
+  const h = await uplineHarness({ editable: true, kind: "member", kinds }, () => FOUND);
+  h.open("main_group");
+  const prospect = h.options("main_group")[0];
+  assert.deepEqual([prospect.textContent, prospect.getAttribute("aria-disabled")], [`Prospect${note}`, "true"]);
+  assert.deepEqual(prospect.all((n) => n.getAttribute("class") === "ce-opt-note").map((n) => n.textContent), [note], "the server's note sits under the option");
+  prospect.fire("click");
+  assert.equal(h.byId("main_group").value, "Member");
+  await h.save();
+  assert.equal(h.calls.filter((c) => c.m === "PATCH").length, 0);
+});
+
+test("Edit contact: a contact with no main_group (a distributor's, or a plain one) is name, mobile and groups only", async () => {
+  const h = await uplineHarness(null, () => FOUND);
+  const names = h.slot.all((n) => n.tagName === "INPUT").map((n) => (n.getAttribute("id") ?? "").replace(/^ce-\d+-/, ""));
+  assert.deepEqual(names, ["first_name", "last_name", "country", "mobile", "groups"]);
+  assert.doesNotMatch(readFileSync(path.join(PUBLIC, "js", "contact-editor.js"), "utf8"), /innerHTML|insertAdjacentHTML|document\.write|autofocus/);
 });
 
 test("the Legacy Distributor edit route (LEGACY-DIST-EDIT): POST members/distributors/<id>/edit passes through like rank; other methods and odd ids are refused", () => {
@@ -649,4 +808,173 @@ test("HEADER-FILTER-UNIFORM: the descriptions are one short line each, and My Te
     assert.ok(ts.includes(`"${line}"`), line);
     assert.ok(line.length <= 55, line);
   }
+});
+
+test("the rank filter is off and back on All ranks on the Affiliates and Members tabs, and on again on All and Distributors (CONTACTS-RANK-FILTER-DISABLE)", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; value: string; disabled: boolean; classList: { contains(c: string): boolean }; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
+  for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const lists: string[] = [];
+  const fetch = (url: string) => {
+    const u = url.replace(/\?.*/, "");
+    let body: unknown = {};
+    if (u.endsWith("/contacts/status/")) body = { contacts: true, count: 1, max: 100, referrals: 0 };
+    else if (u.endsWith("/contacts/groups/")) body = { results: [] };
+    else if (u.endsWith("/contacts/")) { lists.push(url); body = { results: [], count: 0, next_cursor: null }; }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  const tick = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0)); };
+  await tick();
+  const box = () => doc.getElementById("ct-rankbox")!;
+  const input = () => box().all((n) => n.tagName === "INPUT")[0];
+  const tab = async (label: string) => { section.all((n) => n.tagName === "BUTTON" && n.classList.contains("ct-seg-b") && n.textContent.startsWith(label))[0].fire("click"); await tick(); };
+  const pickRank = async () => {
+    input().value = "";
+    box().all((n) => n.classList.contains("ct-combo-box"))[0].fire("click");
+    box().all((n) => n.getAttribute("role") === "option" && n.textContent === "Director")[0].fire("click");
+    await tick();
+  };
+  for (const [off, on] of [["Affiliates", "All"], ["Members", "Distributors"]]) {
+    await pickRank();
+    assert.match(lists.at(-1)!, /rank=director/);
+    await tab(off);
+    assert.equal(input().disabled, true, off);
+    assert.equal(input().value, "All ranks");
+    assert.ok(box().classList.contains("is-disabled"));
+    assert.doesNotMatch(lists.at(-1)!, /rank=/, `${off} reloads with no rank`);
+    box().all((n) => n.classList.contains("ct-combo-box"))[0].fire("click");
+    assert.equal(box().all((n) => n.getAttribute("role") === "option").length, 0, "a disabled filter does not open");
+    await tab(on);
+    assert.equal(input().disabled, false, on);
+    assert.ok(!box().classList.contains("is-disabled"));
+    assert.doesNotMatch(lists.at(-1)!, /rank=/, "the rank stays reset");
+  }
+});
+
+/* ---- The mobile box's country picker (CONTACT-UPDATE-FIXES-2 item 2): the sign-in page's countries in the shared editor ---- */
+const patches = (h: { calls: { m: string; body: unknown }[] }) => h.calls.filter((c) => c.m === "PATCH").map((c) => c.body);
+
+test("the editor's countries are the sign-in page's", async () => {
+  const { COUNTRIES } = await import("../src/views/sante/countries.ts");
+  const window: { NOContactEditor?: { countries: string[][] } } = {};
+  (await import("node:vm")).runInNewContext(readFileSync(path.join(PUBLIC, "js", "contact-editor.js"), "utf8"), { window });
+  assert.deepEqual(JSON.parse(JSON.stringify(window.NOContactEditor!.countries)), COUNTRIES.map((c) => [c.iso, c.name, c.dial, c.min, c.max]));
+});
+
+test("mobile: PH is the default, grouped; an overseas contact opens on its country and an unchanged number is not sent", async () => {
+  const ph = await uplineHarness(null, () => FOUND);
+  assert.deepEqual([ph.byId("country").value, ph.byId("mobile").value], ["PH +63", "917 000 0001"]);
+  const ae = await uplineHarness(null, () => FOUND, { mobile: "+971501234567" });
+  assert.deepEqual([ae.byId("country").value, ae.byId("mobile").value], ["AE +971", "501234567"]);
+  await ae.save();
+  assert.deepEqual(patches(ae), []);
+  ae.byId("mobile").value = "050 765 4321"; ae.byId("mobile").fire("input");
+  await ae.save();
+  assert.deepEqual(patches(ae), [{ mobile: "+971507654321" }]);
+});
+
+test("mobile: picking a country sends +CC and the digits; a short number is refused; PH accepts 09.. and a typed +CC moves to its country", async () => {
+  const h = await uplineHarness(null, () => FOUND);
+  h.open("country");
+  h.options("country").find((n) => n.textContent === "Singapore (+65)")!.fire("click");
+  assert.equal(h.byId("country").value, "SG +65");
+  h.byId("mobile").value = "8123"; h.byId("mobile").fire("input");
+  await h.save();
+  assert.equal(h.slot.all((n) => n.textContent === "Enter a complete mobile number.").length, 1);
+  h.byId("mobile").value = "8123 4567"; h.byId("mobile").fire("input");
+  await h.save();
+  assert.deepEqual(patches(h), [{ mobile: "+6581234567" }]);
+
+  const typed = await uplineHarness(null, () => FOUND);
+  typed.byId("mobile").value = "+44 7911 123456"; typed.byId("mobile").fire("input");
+  assert.deepEqual([typed.byId("country").value, typed.byId("mobile").value], ["GB +44", "7911123456"]);
+  const local = await uplineHarness(null, () => FOUND);
+  local.byId("mobile").value = "0918 222 3333"; local.byId("mobile").fire("input");
+  await local.save();
+  assert.deepEqual(patches(local), [{ mobile: "09182223333" }]);
+});
+
+/* ---- PROSPECT-CONTACT-OWNER-AND-DELETE: a distributor or member deletes only Prospect contacts ---- */
+const OWN_API = "/dashboard/sms/api";
+
+test("delete bin: hidden for a distributor's row the server says she cannot delete, its slot kept; an older API keeps it, the owner hides it too", async () => {
+  const none = () => FOUND;
+  const no = await uplineHarness(null, none, { api: OWN_API, row: { can_delete: false } });
+  assert.deepEqual(no.rowButtons(), ["Edit Ana"]);
+  assert.equal(no.section.all((n) => (n.getAttribute("class") ?? "") === "jr-act-slot is-empty").length, 1, "Edit stays in its column");
+  for (const o of [{ api: OWN_API }, { api: OWN_API, row: { can_delete: true } }]) assert.deepEqual((await uplineHarness(null, none, o)).rowButtons(), ["Edit Ana", "Delete Ana"]);
+  assert.deepEqual((await uplineHarness(null, none, { row: { can_delete: false }, rowGroups: [] })).rowButtons(), ["Edit Ana"]);
+});
+
+test("delete refused with 403: the server's message is toasted and the list is read again", async () => {
+  const message = "Only Prospect contacts can be deleted.";
+  const h = await uplineHarness(null, () => FOUND, { api: OWN_API, button: "Delete Ana", del: { ok: false, status: 403, body: { error: { code: "forbidden", message } } } });
+  const reads = () => h.calls.filter((c) => c.m === "GET" && /\/contacts\/(\?|$)/.test(c.url)).length;
+  const before = reads();
+  h.body.all((n) => n.tagName === "BUTTON" && n.textContent === "Delete contact")[0].fire("click");
+  await h.tick();
+  assert.deepEqual(h.toasts.map((t) => [t[0], t[2]]), [[message, "error"]]);
+  assert.equal(reads(), before + 1);
+});
+
+test("+ Add contact has the country picker: PH goes as 09..., another country as +CC (CONTACT-UPDATE-FIXES-2)", async () => {
+  for (const [country, typed, sent] of [["", "917 123 4567", "09171234567"], ["Singapore (+65)", "9123 4567", "+6591234567"]]) {
+    const h = await uplineHarness(null, () => FOUND, { button: "Add contact" });
+    if (country) { (h.byId("country") as unknown as { parentNode: N0 }).parentNode.fire("click"); h.options("country").filter((o) => (o as unknown as { textContent: string }).textContent === country)[0].fire("click"); }
+    h.byId("first").value = "Lito";
+    h.byId("mobile").value = typed; h.byId("mobile").fire("input");
+    h.slot.all((n) => n.tagName === "BUTTON" && n.textContent === "Add contact")[0].fire("click");
+    await h.tick();
+    assert.equal(h.calls.find((c) => c.m === "POST" && /\/contacts\/(add\/)?$/.test(c.url))?.body?.mobile, sent);
+  }
+});
+type N0 = { fire(t: string): unknown };
+
+test("the owner shim passes members/{id}/inactive and reactivate (POST only) (OWNER-REMOVE-ANSWERS)", () => {
+  for (const a of ["inactive", "reactivate"]) {
+    assert.equal(plan("POST", `members/mem_1/${a}`, {}, {})?.path, `members/mem_1/${a}`);
+    for (const m of ["GET", "PATCH", "DELETE"]) assert.equal(plan(m, `members/mem_1/${a}`, {}, {}), null, `${m} ${a}`);
+  }
+});
+
+test("owner My Team: Set inactive in place of Delete by person_id; dialog, POST, toast (OWNER-REMOVE-ANSWERS)", async () => {
+  const none = () => ({ ok: true, status: 200, body: {} });
+  const h = await uplineHarness(null, none, { row: { can_delete: false, person_id: "mem_1", is_inactive: false, can_deactivate: true }, button: "Set Ana as inactive" });
+  assert.ok(h.rowButtons().includes("Set Ana as inactive") && !h.rowButtons().includes("Delete Ana"));
+  const text = h.slot.textContent;
+  assert.ok(text.includes("Set Ana as inactive?") && text.includes("They can no longer sign in to the dashboard. Their referral link keeps crediting them. You can reactivate them anytime."), text);
+  h.slot.all((n) => n.tagName === "BUTTON" && n.textContent === "Set inactive")[0].fire("click");
+  await h.tick();
+  assert.deepEqual(h.calls.filter((c) => c.m === "POST").map((c) => [c.url, c.body]), [["/dashboard/store/api/members/mem_1/inactive/", {}]]);
+  assert.deepEqual(h.toasts.map((t) => t[0]), ["Ana is now inactive."]);
+});
+
+test("owner My Team: an inactive person, read_only rows too, has the Inactive chip and Reactivate; errors toast the server message", async () => {
+  const none = () => ({ ok: true, status: 200, body: {} });
+  const h = await uplineHarness(null, none, { row: { read_only: true, can_delete: false, person_id: "inv_9", is_inactive: true, can_deactivate: true }, button: "Reactivate Ana", post: { ok: false, status: 404, body: { message: "That person was not found." } } });
+  assert.deepEqual(h.rowButtons(), ["Reactivate Ana"]);
+  assert.equal(h.section.all((n) => n.textContent === "Inactive").length, 1);
+  h.slot.all((n) => n.tagName === "BUTTON" && n.textContent === "Reactivate")[0].fire("click");
+  await h.tick();
+  assert.equal(h.calls.find((c) => c.m === "POST")!.url, "/dashboard/store/api/members/inv_9/reactivate/");
+  assert.deepEqual(h.toasts.map((t) => [t[0], t[2]]), [["That person was not found.", "error"]]);
+});
+
+test("a distributor or member never sees Set inactive; a row without person_id keeps Delete", async () => {
+  const none = () => ({ ok: true, status: 200, body: {} });
+  const member = await uplineHarness(null, none, { api: "/dashboard/contacts/api", row: { can_delete: false, person_id: "mem_1", is_inactive: true } });
+  assert.deepEqual(member.rowButtons(), ["Edit Ana"]);
+  const plain = await uplineHarness(null, none, { row: { person_id: null }, rowGroups: [] });
+  assert.deepEqual(plain.rowButtons(), ["Edit Ana", "Delete Ana"]);
+  // only where the server says can_deactivate (z8uq9mtbwh): otherwise the bin stays
+  const owner = await uplineHarness(null, none, { row: { person_id: "mem_1", is_inactive: false, can_deactivate: false }, rowGroups: [] });
+  assert.deepEqual(owner.rowButtons(), ["Edit Ana", "Delete Ana"]);
 });

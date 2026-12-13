@@ -289,7 +289,8 @@
   /* ---------- the icon beside a text box ---------- */
 
   /* o: { ta, foot, path, call(method, path, body), firstName() -> the recipient's name (or ""), onChange() }. Call it before the page adds its own
-     keydown handler to `ta`. The icon goes first in `foot` and shows once the list answers. */
+     keydown handler to `ta`. Call it once `foot` holds its counter and Send: the icon goes directly left of Send
+     (the last child) and shows once the list answers. */
   function attach(o) {
     if (!o || !o.ta || !o.foot || !o.call) return;
     o.id = o.ta.getAttribute("id") || "nq";
@@ -297,7 +298,7 @@
     var btn = button("", "nq-btn", function () { load(o, function () { popup(o); }); });
     btn.setAttribute("aria-label", "Quick replies"); btn.setAttribute("title", "Quick replies"); btn.appendChild(svg(BOLT));
     btn.hidden = true;
-    o.foot.insertBefore(btn, o.foot.firstChild);
+    o.foot.insertBefore(btn, o.foot.childNodes[o.foot.childNodes.length - 1] || null);
     var sug = suggestions(o);
     on(o.ta, "keydown", sug.key);
     on(o.ta, "input", function () { if (!btn.hidden) sug.refresh(); });

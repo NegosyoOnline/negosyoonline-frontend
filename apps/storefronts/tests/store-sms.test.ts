@@ -453,17 +453,21 @@ test("the steps' download address is written once, in store-sms.js, and is the l
   assert.match(src, /\^https:/); // only an https:// address becomes a link
 });
 
-test("the Text (SMS) pieces of the owner's Inbox (store-sms-text.js): 160 characters, plain text, no links, members and contacts; the words point at SMS Marketing > Settings, not the dash", () => {
+test("the Text (SMS) pieces of the owner's Inbox (store-sms-text.js): 306 characters (INBOX-SMS-306), plain text, no links, members and contacts; the words point at SMS Marketing > Settings, not the dash", () => {
   const window: Record<string, unknown> = { addEventListener() {} };
   const context = vm.createContext({ window, document: { getElementById: () => null, createElement: () => ({ setAttribute() {}, appendChild() {} }) }, console, Promise, setTimeout, clearTimeout, Intl, URLSearchParams });
   vm.runInContext(readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8"), context, { filename: "store-sms-text.js" });
   const u = (window.NOStoreInboxSms as { util: Record<string, (...a: unknown[]) => Record<string, unknown>> }).util;
   const j = (x: unknown) => JSON.parse(JSON.stringify(x));
-  assert.equal(u.maxOf({ max_length: 70 }), 160);
-  assert.equal(u.problem("Hello Ana!", 160), "");
-  assert.match(String(u.problem("x".repeat(161), 160)), /over 160 characters/);
-  assert.match(String(u.problem("see https://example.com", 160)), /web link/);
-  assert.match(String(u.problem("Hello 😀", 160)), /160 plain characters/);
+  assert.equal(u.maxOf({ max_length: 306 }), 306);
+  assert.equal(u.maxOf({ max_length: 160 }), 160);
+  assert.equal(u.problem("Hello Ana!", 306), "");
+  assert.equal(u.problem("x".repeat(306), 306), "");
+  assert.match(String(u.problem("x".repeat(307), 306)), /over 306 characters/);
+  assert.match(String(u.problem("see https://example.com", 306)), /web link/);
+  assert.match(String(u.problem("Hello 😀", 306)), /plain characters only, up to 306/);
+  assert.equal(u.partsNote(160, 306), "");
+  assert.equal(u.partsNote(161, 306), "sent as 2 texts");
   assert.equal(u.available({ sms_available: true }), true);
   assert.equal(u.available({ sms_available: false }), false);
   assert.deepEqual(j(u.chip({ direction: "out", delivery_state: "sent" })), ["ok", "Sent"]);

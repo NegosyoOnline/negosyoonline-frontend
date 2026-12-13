@@ -39,8 +39,8 @@ export function storeOrdersContent(): Markup {
 /* Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus). Since PARTNER-UI-UPDATE-1-FIX-1 (F4) it is the store owner's My Team tab of the Partnership page (one My Team item);
    /dashboard/partnership/store-contacts/ redirects to /dashboard/partnership/#team. The screens are drawn by public/assets/sante/js/store-contacts.js, ported from apps/dash
    contacts.js, through the same shim and proxy. */
-export const CONTACTS_STYLES = ["css/pack-sms-base.css", "css/pack-store-contacts.css"];
-export const CONTACTS_SCRIPTS = ["js/owner-dash.js", "js/phone-box.js", "js/store-contacts.js", "js/store-contacts-boot.js"];
+export const CONTACTS_STYLES = ["css/pack-sms-base.css", "css/pack-store-contacts.css", "css/contact-editor.css"];
+export const CONTACTS_SCRIPTS = ["js/owner-dash.js", "js/phone-box.js", "js/contact-editor.js", "js/store-contacts.js", "js/store-contacts-boot.js"];
 /** The Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mq99c): its sheet and script load only for the account the backend allows (capabilities.legacy_distributor); the shim is already on the page. */
 export const LEGACY_STYLES = ["css/pack-store-distributors.css"];
 export const LEGACY_SCRIPTS = ["js/store-distributors.js"];
@@ -65,9 +65,9 @@ export function storeContactsScreen(own = false): Markup {
 /* EMAIL-MARKETING-DECISIONS (ClickUp z8uq9mrxen, Coach Ed 2026-12-11): this is now the owner's Inbox, Partnership > Inbox: ONE inbox with a tab per platform, SMS | Email (store-inbox-hub.js starts
    store-inbox.js in its "sms" or "email" mode behind the tabs; each tab shows only while its platform is open). The old website chat and Facebook comments of this page stay in store-inbox.js and
    store-inbox-comments.js but this page no longer loads or reaches them. The sheets are the SMS Marketing page's (the Inbox look and the select-and-close bar) and the email sheet's. */
-export const INBOX_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-inbox.css", "css/pack-store-sms.css", "css/pack-store-email.css"];
+export const INBOX_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-inbox.css", "css/pack-store-sms.css", "css/pack-store-email.css", "css/contact-editor.css"];
 /** The load order matters: the shim first, the SMS and email pieces before the Inbox that reads them, the hub that starts it after it, the boot script last. */
-export const INBOX_SCRIPTS = ["js/owner-dash.js", "js/store-sms-text.js", "js/store-email-compose.js", "js/store-inbox.js", "js/store-inbox-hub.js", "js/store-inbox-boot.js"];
+export const INBOX_SCRIPTS = ["js/owner-dash.js", "js/store-sms-text.js", "js/store-email-compose.js", "js/phone-box.js", "js/contact-editor.js", "js/store-inbox.js", "js/store-inbox-hub.js", "js/store-inbox-boot.js"];
 
 export function storeInboxContent(frame: Frame = EMPTY_FRAME): Markup {
   return partnershipFrame(frame, { page: "store-inbox", active: "inbox", linked: true, body: storeCard("chat", "Inbox", "Texts and emails from your members, in one place", html`<div class="sms-app so-inbox" id="pp-dash-store-inbox" data-owner-page="inbox">

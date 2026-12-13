@@ -290,7 +290,7 @@ test("My Team filter bar (real script in a vm): the segmented control is All | A
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
   const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
-  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const $ = (id: string) => doc.getElementById(id)!;
   const side = () => $("ct-side").all((n) => n.tagName === "BUTTON");
@@ -335,7 +335,7 @@ test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actu
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
   const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
-  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const chips = section.all((n) => n.getAttribute("data-label") === "Ranks").map((n) => n.textContent);
   const order = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null)[0].all((n) => n.tagName === "TD").map((n) => n.getAttribute("data-label"));
@@ -364,7 +364,7 @@ test("My Team Action cell (real script in a vm): a read_only row has no Edit or 
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
   const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
-  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const rows = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null);
   assert.equal(rows.length, 2);
@@ -429,7 +429,7 @@ test("My Team Edit contact (real script in a vm): Rank and Username show for a c
   doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
   (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
   const choices = [{ group: "Members", options: [{ code: "member", label: "Member" }] }, { group: "Distributors", options: [{ code: "distributor", label: "Distributor" }, { code: "director", label: "Director" }, { code: "senior_director", label: "Senior Director" }] }];
-  const mg = { editable: true, choice: "distributor", choice_label: "Distributor", group: "Distributors", choices, pending_claim: false, invite_id: "inv_1", member_id: "mem_1", username: "ana" };
+  const mg = { editable: true, kind: "distributor", kind_label: "Distributor", kinds: [{ code: "affiliate", label: "Affiliate" }, { code: "member", label: "Member" }, { code: "distributor", label: "Distributor" }], choice: "distributor", choice_label: "Distributor", group: "Distributors", choices, pending_claim: false, invite_id: "inv_1", member_id: "mem_1", username: "ana" };
   const ROW = { id: "c1", first_name: "Ana", last_name: "", mobile: "+639170000001", groups: [{ id: "g1", name: "Distributors", builtin: true }] };
   const calls: { m: string; url: string; body: unknown }[] = [];
   const fetch = (url: string, opts: { method: string; body?: string }) => {
@@ -446,31 +446,26 @@ test("My Team Edit contact (real script in a vm): Rank and Username show for a c
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
   const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
-  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   const tick = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
   await tick(12);
   section.all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Edit Ana")[0].fire("click");
   await tick();
-  const slot = doc.getElementById("ct-dialog-slot")!;
-  const inSlot = (label: string) => slot.all((n) => n.tagName === "BUTTON" && n.textContent === label);
-  assert.equal(inSlot("Save rank").length, 1);
-  assert.equal(inSlot("Save username").length, 1);
-  const rankOptions = slot.all((n) => n.tagName === "OPTION" && n.getAttribute("value") !== null).map((n) => n.textContent);
-  assert.deepEqual(rankOptions.filter((t) => /Director|No rank/.test(t)).slice(-3), ["No rank", "Director", "Senior Director"]); // ladder order, no Member / Distributor
-  const rankSel = slot.all((n) => n.getAttribute("id") === "ct-rank-edit")[0];
-  rankSel.value = "director";
-  inSlot("Save rank")[0].fire("click");
+  const sheet = doc.body.all((n) => n.getAttribute("role") === "dialog")[0];
+  const input = (name: string) => sheet.all((n) => n.tagName === "INPUT" && (n.getAttribute("id") ?? "").endsWith(`-${name}`))[0];
+  assert.deepEqual(sheet.all((n) => n.tagName === "BUTTON" && n.textContent.startsWith("Save")).map((n) => n.textContent), ["Save contact"], "one Save, no button of its own for rank or username");
+  assert.equal(sheet.all((n) => n.tagName === "SELECT").length, 0, "house dropdowns only");
+  const box = input("rank") as unknown as { parentNode: N & { parentNode: N } };
+  box.parentNode.fire("click");
+  const ranks = box.parentNode.parentNode.all((n) => n.getAttribute("role") === "option");
+  assert.deepEqual(ranks.map((n) => n.textContent), ["No rank", "Director", "Senior Director"]); // ladder order, no Member / Distributor
+  ranks[1].fire("click");
+  input("username").value = " ana_new ";
+  sheet.all((n) => n.tagName === "BUTTON" && n.textContent === "Save contact")[0].fire("click");
   await tick();
-  const rankCall = calls.find((c) => c.url.endsWith("/members/distributors/inv_1/rank/"))!;
-  assert.deepEqual([rankCall.m, rankCall.body], ["POST", { rank: "director" }]);
-  assert.ok(section.all((n) => n.getAttribute("data-label") === "Ranks").some((n) => n.textContent === "Director"), "the row chip follows in place");
-  const nameBox = slot.all((n) => n.getAttribute("id") === "ct-username")[0];
-  nameBox.value = " ana_new ";
-  inSlot("Save username")[0].fire("click");
-  await tick();
-  const nameCall = calls.find((c) => c.url.endsWith("/members/mem_1/username/"))!;
-  assert.deepEqual([nameCall.m, nameCall.body], ["POST", { username: "ana_new" }]);
-  assert.ok(slot.all((n) => /Username saved\. Links with your old username will stop working\./.test(n.textContent)).length > 0);
+  const writes = calls.filter((c) => c.m !== "GET").map((c) => [c.m, c.url.replace(/.*(?=\/(contacts|members)\/)/, ""), c.body]);
+  assert.deepEqual(writes, [["PATCH", "/contacts/c1/", { username: "ana_new" }], ["POST", "/members/distributors/inv_1/rank/", { rank: "director" }]]);
+  assert.equal(doc.body.all((n) => n.getAttribute("role") === "dialog").length, 0, "the sheet closes");
 });
 
 test("the owner shim passes contacts/upline and contacts/upline/candidates (POST only); the word is never a contact id (OWNER-TRANSFER-SPONSOR-DIAMOND)", () => {
@@ -490,7 +485,7 @@ async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (u
   doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
   (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
   const ROW = { id: "c1", first_name: "Ana", last_name: "", mobile: "+639170000001", groups: [{ id: "g1", name: "Distributors", builtin: true }] };
-  const mg = mgExtra && { editable: false, choice: "distributor", choice_label: "Distributor", group: "Distributors", ...mgExtra };
+  const mg = mgExtra && { editable: false, kind: "distributor", kind_label: "Distributor", choice: "distributor", choice_label: "Distributor", group: "Distributors", ...mgExtra };
   const calls: { m: string; url: string; body: Record<string, unknown> | null }[] = [];
   const fetch = (url: string, opts: { method: string; body?: string }) => {
     const body = opts.body ? JSON.parse(opts.body) : null;
@@ -506,78 +501,57 @@ async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (u
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
   const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
-  for (const f of ["owner-dash.js", "store-distributors.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   const tick = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
   await tick(12);
   section.all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Edit Ana")[0].fire("click");
   await tick();
-  const slot = doc.getElementById("ct-dialog-slot")!;
-  return { slot, calls, tick, inSlot: (label: string) => slot.all((n) => n.tagName === "BUTTON" && n.textContent === label), byId: (id: string) => slot.all((n) => n.getAttribute("id") === id)[0] };
+  const slot = doc.body.all((n) => n.getAttribute("role") === "dialog")[0];
+  const byId = (name: string) => slot.all((n) => n.tagName === "INPUT" && (n.getAttribute("id") ?? "").endsWith(`-${name}`))[0];
+  const options = (name: string) => (byId(name) as unknown as { parentNode: { parentNode: N } }).parentNode.parentNode.all((n) => n.getAttribute("role") === "option");
+  const type = async (name: string, q: string) => { const i = byId(name); i.value = q; i.fire("input"); await new Promise((r) => setTimeout(r, 350)); await tick(); };
+  const save = async () => { slot.all((n) => n.tagName === "BUTTON" && n.textContent === "Save contact")[0].fire("click"); await tick(); };
+  return { slot, calls, tick, byId, options, type, save };
 }
 const UPLINE = { sponsor_username: "joy", sponsor_name: "Joy Reyes", diamond_username: "", diamond_name: "" };
 
-test("Edit contact: Sponsor and Diamond show for a member or Legacy person, search as the owner types, save through contacts/upline/, and clear (OWNER-TRANSFER-SPONSOR-DIAMOND)", async () => {
-  const h = await uplineHarness({ invite_id: "inv_1", member_id: "mem_1", username: "ana", upline: UPLINE }, (u, body) => {
-    if (u.endsWith("/candidates/")) return { ok: true, status: 200, body: { results: [{ username: "ben", name: "Ben Cruz", rank_label: "Diamond ED" }, { username: "cy", name: "Cy Lim", rank_label: null }] } };
-    return { ok: true, status: 200, body: { sponsor_username: body!.field === "sponsor" ? (body!.username as string) : "joy", sponsor_name: "Ben Cruz", diamond_username: body!.field === "diamond" ? (body!.username as string) : "", diamond_name: "" } };
-  });
-  assert.equal(h.inSlot("Save sponsor").length, 1);
-  assert.equal(h.inSlot("Save diamond").length, 1);
+const FOUND = { ok: true, status: 200, body: { results: [{ username: "ben", name: "Ben Cruz", rank_label: "Diamond ED" }, { username: "cy", name: "Cy Lim", rank_label: null }] } };
+
+test("Edit contact: Sponsor and Diamond show for a member or Legacy person, search as the owner types and save with the one Save; No sponsor clears (OWNER-TRANSFER-SPONSOR-DIAMOND)", async () => {
+  const h = await uplineHarness({ invite_id: "inv_1", member_id: "mem_1", username: "ana", upline: UPLINE }, () => FOUND);
   assert.ok(h.slot.all((n) => n.textContent === "Now: Joy Reyes (@joy)").length === 1, "the current sponsor is shown");
   assert.ok(h.slot.all((n) => n.textContent === "Now: None").length === 1, "no diamond shows None");
-  assert.equal(h.byId("ct-upline-reason").getAttribute("maxlength"), "200");
-  assert.equal(h.slot.all((n) => n.tagName === "INPUT" && n.getAttribute("autofocus") !== null).length, 0);
-  // type into the Sponsor combo: the candidates call goes out after the debounce, with the invite id, the field and the text
-  const typing = h.slot.all((n) => n.tagName === "INPUT" && n.getAttribute("role") === "combobox" && n.getAttribute("aria-label") === "Sponsor")[0];
-  typing.value = "be"; typing.fire("input");
-  await new Promise((r) => setTimeout(r, 350)); await h.tick();
+  assert.equal(h.byId("reason").getAttribute("maxlength"), "200");
+  await h.type("sponsor_username", "be");
   const cand = h.calls.find((c) => c.url.endsWith("/contacts/upline/candidates/"))!;
   assert.deepEqual([cand.m, cand.body], ["POST", { invite_id: "inv_1", field: "sponsor", q: "be" }]);
-  const opts = h.slot.all((n) => n.getAttribute("role") === "option").map((n) => n.textContent);
-  assert.ok(opts.includes("Ben Cruz @ben - Diamond ED") && opts.includes("Cy Lim @cy") && opts.includes("No sponsor"), opts.join("|"));
-  h.slot.all((n) => n.getAttribute("role") === "option" && n.textContent === "Ben Cruz @ben - Diamond ED")[0].fire("click");
-  h.byId("ct-upline-reason").value = " fixing the tree ";
-  h.inSlot("Save sponsor")[0].fire("click");
-  await h.tick();
-  const save = h.calls.find((c) => c.url.endsWith("/contacts/upline/") && c.m === "POST")!;
-  assert.deepEqual(save.body, { invite_id: "inv_1", field: "sponsor", username: "ben", reason: "fixing the tree" });
-  assert.ok(h.slot.all((n) => n.textContent === "Sponsor changed.").length === 1);
-  assert.ok(h.slot.all((n) => n.textContent === "Now: Ben Cruz (@ben)").length === 1, "the sheet shows the new sponsor");
-  assert.equal(h.byId("ct-upline-reason").value, "");
-  assert.ok(h.calls.filter((c) => c.url.includes("/contacts/?")).length >= 1 || h.calls.filter((c) => c.m === "GET" && /\/contacts\/(\?.*)?$/.test(c.url)).length >= 2, "the list is read again");
-  // Clear the sponsor: "No sponsor" saves username ""
-  h.slot.all((n) => n.getAttribute("role") === "option" && n.textContent === "No sponsor")[0]?.fire("click");
-  const sel = h.byId("ct-sponsor"); sel.value = "__none";
-  h.inSlot("Save sponsor")[0].fire("click");
-  await h.tick();
-  const cleared = h.calls.filter((c) => c.url.endsWith("/contacts/upline/") && c.m === "POST")[1];
-  assert.deepEqual(cleared.body, { invite_id: "inv_1", field: "sponsor", username: "" });
+  const texts = h.options("sponsor_username").map((n) => n.textContent);
+  assert.ok(texts.includes("Ben Cruz @ben - Diamond ED") && texts.includes("Cy Lim @cy") && texts.includes("No sponsor"), texts.join("|"));
+  h.options("sponsor_username").find((n) => n.textContent === "Ben Cruz @ben - Diamond ED")!.fire("click");
+  h.byId("reason").value = " fixing the tree ";
+  await h.save();
+  assert.deepEqual(h.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ sponsor_username: "ben", reason: "fixing the tree" }]);
+
+  const clear = await uplineHarness({ invite_id: "inv_1", upline: UPLINE }, () => FOUND);
+  await clear.type("sponsor_username", "x");
+  clear.options("sponsor_username").find((n) => n.textContent === "No sponsor")!.fire("click");
+  await clear.save();
+  assert.deepEqual(clear.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ sponsor_username: "" }]);
 });
 
-test("Edit contact: an unchanged pick says so without a call, an API refusal shows inline, a member without an invite sends member_id (OWNER-TRANSFER-SPONSOR-DIAMOND)", async () => {
-  const h = await uplineHarness({ member_id: "mem_1", username: "ana", upline: UPLINE }, () => ({ ok: false, status: 400, body: { error: { code: "invalid_request", message: "That person would end up above themself.", fields: { username: ["That person would end up above themself."] } } } }));
-  h.inSlot("Save sponsor")[0].fire("click");
-  await h.tick();
-  assert.ok(h.slot.all((n) => n.textContent === "Nothing was changed.").length === 1);
-  assert.equal(h.calls.filter((c) => c.url.endsWith("/contacts/upline/")).length, 0);
-  h.byId("ct-diamond").value = "__none";
-  const dsel = h.byId("ct-diamond");
-  dsel.value = "zed";
-  h.inSlot("Save diamond")[0].fire("click");
-  await h.tick();
-  const call = h.calls.find((c) => c.url.endsWith("/contacts/upline/"))!;
-  assert.deepEqual(call.body, { member_id: "mem_1", field: "diamond", username: "zed" });
-  assert.ok(h.slot.all((n) => n.textContent === "That person would end up above themself." && n.hidden === false).length >= 1, "the refusal shows inline");
-  assert.equal(h.slot.all((n) => n.textContent === "Diamond changed.").length, 0);
+test("Edit contact: an unchanged sheet sends nothing; a member without an invite searches by member_id (OWNER-TRANSFER-SPONSOR-DIAMOND)", async () => {
+  const h = await uplineHarness({ member_id: "mem_1", username: "ana", upline: UPLINE }, () => FOUND);
+  await h.type("diamond_username", "cy");
+  assert.deepEqual(h.calls.find((c) => c.url.endsWith("/contacts/upline/candidates/"))!.body, { member_id: "mem_1", field: "diamond", q: "cy" });
+  await h.save();
+  assert.equal(h.calls.filter((c) => c.m === "PATCH").length, 0);
 });
 
-test("Edit contact: a plain contact (no member_id or invite_id) shows no Sponsor or Diamond; the editor never writes API text as HTML (OWNER-TRANSFER-SPONSOR-DIAMOND)", async () => {
-  const h = await uplineHarness(null, () => ({ ok: true, status: 200, body: {} }));
-  assert.equal(h.inSlot("Save sponsor").length + h.inSlot("Save diamond").length, 0);
-  assert.equal(h.slot.all((n) => n.getAttribute("id") === "ct-sponsor").length, 0);
-  const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
-  const part = src.slice(src.indexOf("var NONE ="), src.indexOf("The full mobile comes only from the detail read"));
-  assert.doesNotMatch(part, /innerHTML|insertAdjacentHTML|document\.write|autofocus/);
+test("Edit contact: a contact with no main_group (a distributor's, or a plain one) is name, mobile and groups only", async () => {
+  const h = await uplineHarness(null, () => FOUND);
+  const names = h.slot.all((n) => n.tagName === "INPUT").map((n) => (n.getAttribute("id") ?? "").replace(/^ce-\d+-/, ""));
+  assert.deepEqual(names, ["first_name", "last_name", "mobile", "groups"]);
+  assert.doesNotMatch(readFileSync(path.join(PUBLIC, "js", "contact-editor.js"), "utf8"), /innerHTML|insertAdjacentHTML|document\.write|autofocus/);
 });
 
 test("the Legacy Distributor edit route (LEGACY-DIST-EDIT): POST members/distributors/<id>/edit passes through like rank; other methods and odd ids are refused", () => {

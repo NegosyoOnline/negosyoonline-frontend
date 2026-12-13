@@ -10,7 +10,7 @@
    file is read into memory, sent as text and dropped. Every API string reaches the page through textContent or D.el only. The Legacy Distributor screen is no longer a tab here: it is its own item of the Partnership menu (js/pack-partnership.js mounts store-distributors.js). Not ported: the nav probe and the hook the dash New SMS screen used. Plain ES5. */
 (function () {
   var D = window.NOOwner;
-  var run = 0, S = null, closeDialog = null, searchTimer = null, req = 0;
+  var run = 0, S = null, closeDialog = null, closeEditor = null, searchTimer = null, req = 0;
   var PAGE = 10, headTools = null, MIN_Q = 2, MAX_FILE = 1048576, SHOW_REFUSED = 50;
   var DOWN = "We could not reach your contacts. Please try again.";
 
@@ -71,14 +71,6 @@
   }
   /* The API wants a first name on create and on every edit (Coach Ed, 2026-11-25). Contacts imported earlier without a name may still exist,
      and they need a name when next edited. */
-  /* The edit body: only what changed. A blank first name that was blank before is never sent (the API refuses a blank one). */
-  function changedBody(c, v) {
-    var full = contactBody(v), was = { first_name: String(c.first_name || "").trim(), last_name: String(c.last_name || "").trim(), mobile: String(c.mobile || "").trim() }, out = {};
-    ["first_name", "last_name", "mobile"].forEach(function (k) { if (k === "mobile" ? !sameMobile(full[k], was[k]) : full[k] !== was[k]) out[k] = full[k]; });
-    var a = groupIds(c).map(String).sort().join("\u0001"), b = full.groups.map(String).sort().join("\u0001");
-    if (a !== b) out.groups = full.groups;
-    return out;
-  }
   function firstError(v) { return !String(v.first || "").trim() ? "Enter a first name" : ""; }
   function mobileError(v) { return mobileBody(v.mobile) ? "" : "Enter a mobile number."; }
   function contactError(v) { return firstError(v) || mobileError(v); }
@@ -322,6 +314,7 @@
     run++; S = null; say("");
     if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
     if (closeDialog) closeDialog(false);
+    if (closeEditor) { closeEditor(false); closeEditor = null; }
     var r = byId("ct-root"); if (r) clear(r);
   }
   function failedPanel() {
@@ -680,255 +673,16 @@
     var group = String(m.group || ""), label = String(m.choice_label || "");
     return label && group && label !== "Member" && label !== "Diamond ED" ? group + " \u00b7 " + label : (group || label);
   }
-  /* the eight choices as dropdown options, each group's heading before its options */
-  function mainOptions(m) {
-    var out = [];
-    (m.choices || []).forEach(function (g) {
-      out.push([null, String(g.group)]);
-      (g.options || []).forEach(function (o) { out.push([String(o.code), String(o.label)]); });
-    });
-    return out;
-  }
-  /* Rank and Username in the Edit contact sheet (OWNER-RANK-EDIT and REFLINK-IS-USERNAME, z8uq9mq7x3; Coach Ed, 2026-12-05). main_group carries invite_id (a Legacy
-     invite: the Rank control shows), member_id (a member account: the Username field shows) and the member's username. Each saves on its own button, and the
-     list row follows in place. Ranks come in ladder order from main_group.choices (every choice but Member and Distributor). */
-  function ladderRanks(mg) {
-    var out = [];
-    (mg.choices || []).forEach(function (g) { (g.options || []).forEach(function (o) { if (o.code !== "member" && o.code !== "distributor") out.push([String(o.code), String(o.label)]); }); });
-    return out;
-  }
-  function rankInPlace(id, rank, label) {
-    if (!S) return;
-    (S.rows || []).forEach(function (r) {
-      if (String(r.id) !== String(id)) return;
-      r.rank = rank; r.rank_label = label;
-      var old = S.rowNodes[r.id]; if (old && old.parentNode) { var up = rowOf(r); old.parentNode.insertBefore(up, old); old.parentNode.removeChild(old); }
-    });
-  }
-  function rankEditor(c, mg, mainDd) {
-    var ranks = ladderRanks(mg); if (!ranks.length) return null;
-    var now = typeof c.rank === "string" && ranks.some(function (o) { return o[0] === c.rank; }) ? c.rank : (ranks.some(function (o) { return o[0] === mg.choice; }) ? mg.choice : "");
-    var dd = dropdown("ct-rank-edit", "Rank", [["", "No rank"]].concat(ranks), now, null);
-    var box = h("div", "ct-main-edit"), err = errBox(), ok = h("p", "ct-meta ct-main-note"); ok.setAttribute("role", "status");
-    var save = btn("Save rank", "ghost", function () {
-      showErr(err, ""); ok.textContent = "";
-      busy(save, true);
-      var mine = run, v = dd.sel.value;
-      D.call("POST", "/sites/" + S.site + "/members/distributors/" + encodeURIComponent(mg.invite_id) + "/rank/", { rank: v }, true).then(function (res) {
-        if (res.status === 401 || mine !== run || !S) return;
-        busy(save, false);
-        if (res.ok && res.data && typeof res.data === "object") {
-          var rank = typeof res.data.rank === "string" ? res.data.rank : "", label = typeof res.data.rank_label === "string" ? res.data.rank_label : "";
-          dd.sel.value = rank; dd.sync();
-          if (mainDd && mg.choice !== "member") { mg.choice = rank || "distributor"; mainDd.sel.value = mg.choice; mainDd.sync(); } /* the main group follows the rank: the answer is the invite's new rank */
-          c.rank = rank; c.rank_label = label;
-          rankInPlace(c.id, rank, label);
-          ok.textContent = "Rank saved."; say("Rank saved");
-          return;
-        }
-        if (res.status === 404) { showErr(err, "That distributor is no longer on your list."); return; }
-        showErr(err, fieldMessage(res, "rank") || msgOf(res, DOWN));
-      });
-    });
-    add(box, h("span", "ct-label", "Rank"), dd.wrap, add(h("div", "ct-actions"), save), ok, err);
-    return box;
-  }
-  function usernameEditor(c, mg) {
-    var input = textInput("ct-username", typeof mg.username === "string" ? mg.username : "", { maxlength: "80", autocapitalize: "none", spellcheck: "false" });
-    var f = field("Username", input, "Their referral link uses this username."), ok = h("p", "ct-meta ct-main-note"); ok.setAttribute("role", "status");
-    var save = btn("Save username", "ghost", function () {
-      bad(f, "", input); ok.textContent = "";
-      var v = input.value.trim(), was = typeof mg.username === "string" ? mg.username : "";
-      if (!v) { bad(f, "Enter a username.", input); input.focus(); return; }
-      busy(save, true);
-      var mine = run;
-      D.call("POST", "/sites/" + S.site + "/members/" + encodeURIComponent(mg.member_id) + "/username/", { username: v }, true).then(function (res) {
-        if (res.status === 401 || mine !== run || !S) return;
-        busy(save, false);
-        if (res.ok && res.data && typeof res.data.username === "string") {
-          mg.username = res.data.username; input.value = res.data.username;
-          ok.textContent = "Username saved." + (was && was.toLowerCase() !== res.data.username.toLowerCase() ? " Links with your old username will stop working." : ""); say("Username saved");
-          return;
-        }
-        if (res.status === 404) { bad(f, "That member is no longer available.", input); return; }
-        bad(f, fieldMessage(res, "referral_username") || fieldMessage(res, "username") || msgOf(res, DOWN), input);
-      });
-    });
-    var box = h("div", "ct-main-edit"); add(box, f, add(h("div", "ct-actions"), save), ok);
-    return box;
-  }
-  /* Sponsor and Diamond in the Edit contact sheet (OWNER-TRANSFER-SPONSOR-DIAMOND, z8uq9mtbrq; Coach Ed, 2026-12-13). Only for a member or Legacy person (main_group carries
-     member_id or invite_id): each row shows who it is now and a house dropdown that searches the store's people as the owner types (POST contacts/upline/candidates/),
-     with its own Save (POST contacts/upline/ {field, username}); "No sponsor" / "No diamond" clears it. One optional reason (200) is sent with either save. */
-  var NONE = "__none";
-  function uplineLine(name, user) {
-    if (!user) return "None";
-    return (name ? name + " " : "") + "(@" + user + ")";
-  }
-  function uplineOwner(mg) {
-    return typeof mg.invite_id === "string" && mg.invite_id ? { invite_id: mg.invite_id } : { member_id: mg.member_id };
-  }
-  function candidateText(r) { return (r.name ? r.name + " " : "") + "@" + r.username + (r.rank_label ? " - " + r.rank_label : ""); }
-  function uplineRow(c, mg, kind, reason, onSaved) {
-    var Cap = kind === "sponsor" ? "Sponsor" : "Diamond", id = "ct-" + kind, userKey = kind + "_username", nameKey = kind + "_name";
-    var up = mg.upline;
-    var cur = { user: typeof up[userKey] === "string" ? up[userKey] : "", name: typeof up[nameKey] === "string" ? up[nameKey] : "" };
-    var info = h("p", "ct-meta ct-upline-now"), seq = 0, timer = null, dd;
-    function fill(list) {
-      /* the options: No sponsor, the one now picked, then the server's matches */
-      var sel = dd.sel, keep = sel.value, keepText = "", i;
-      for (i = 0; i < sel.children.length; i++) if (sel.children[i].value === keep) keepText = sel.children[i].textContent;
-      clear(sel);
-      var seen = {};
-      function opt(v, t) { if (seen[v]) return; seen[v] = 1; sel.appendChild(D.el("option", { value: v }, t)); }
-      opt(NONE, "No " + kind);
-      if (keep && keep !== NONE) opt(keep, keepText);
-      list.forEach(function (r) { if (r && typeof r.username === "string" && r.username) opt(r.username, candidateText(r)); });
-      sel.value = keep || NONE;
-    }
-    function search(q) {
-      var mine = ++seq;
-      if (timer) clearTimeout(timer);
-      if (!q) { fill([]); dd.redraw(); return; }
-      timer = setTimeout(function () {
-        var body = uplineOwner(mg); body.field = kind; body.q = q;
-        D.call("POST", "/sites/" + S.site + "/contacts/upline/candidates/", body, true).then(function (res) {
-          if (mine !== seq || !S || res.status === 401) return;
-          fill(res.ok && res.data && Array.isArray(res.data.results) ? res.data.results : []);
-          dd.redraw();
-        });
-      }, 250);
-    }
-    var startVal = cur.user || NONE;
-    dd = dropdown(id, Cap, [[NONE, "No " + kind]].concat(cur.user ? [[cur.user, uplineLine(cur.name, cur.user)]] : []), startVal, null, search);
-    var err = errBox(), ok = h("p", "ct-meta ct-main-note"); ok.setAttribute("role", "status");
-    function paint() { info.textContent = "Now: " + uplineLine(cur.name, cur.user); }
-    paint();
-    var save = btn("Save " + kind, "ghost", function () {
-      showErr(err, ""); ok.textContent = "";
-      var v = dd.sel.value === NONE ? "" : dd.sel.value;
-      if (v === cur.user) { showErr(err, "Nothing was changed."); return; }
-      var body = uplineOwner(mg); body.field = kind; body.username = v;
-      var why = reason.value.trim(); if (why) body.reason = why;
-      busy(save, true);
-      var mine = run;
-      D.call("POST", "/sites/" + S.site + "/contacts/upline/", body, true).then(function (res) {
-        if (res.status === 401 || mine !== run || !S) return;
-        busy(save, false);
-        if (res.ok && res.data && typeof res.data === "object") {
-          onSaved(res.data);
-          ok.textContent = Cap + " changed."; say(Cap + " changed");
-          return;
-        }
-        if (res.status === 404) { showErr(err, "That person is no longer available."); return; }
-        showErr(err, fieldMessage(res, "username") || msgOf(res, DOWN)); /* the owner client keeps the API's message (400 invalid_request, field username) */
-      });
-    });
-    function set(user, name) {
-      cur.user = typeof user === "string" ? user : ""; cur.name = typeof name === "string" ? name : "";
-      fill(cur.user ? [{ username: cur.user, name: cur.name }] : []);
-      dd.sel.value = cur.user || NONE;
-      for (var i = 0; i < dd.sel.children.length; i++) if (dd.sel.children[i].value === cur.user && cur.user) dd.sel.children[i].textContent = uplineLine(cur.name, cur.user);
-      dd.sync(); paint();
-    }
-    var box = h("div", "ct-main-edit");
-    add(box, h("span", "ct-label", Cap), info, dd.wrap, add(h("div", "ct-actions"), save), ok, err);
-    return { box: box, set: set };
-  }
-  function uplineEditor(c, mg) {
-    if (!mg || !((typeof mg.invite_id === "string" && mg.invite_id) || (typeof mg.member_id === "string" && mg.member_id))) return null;
-    if (!mg.upline || typeof mg.upline !== "object") mg.upline = {};
-    var reason = textInput("ct-upline-reason", "", { maxlength: "200", autocapitalize: "sentences" });
-    var fr = field("Reason (optional)", reason, "Kept with the change in your records.");
-    var rows = {};
-    function saved(d) {
-      mg.upline = { sponsor_username: d.sponsor_username || "", sponsor_name: d.sponsor_name || "", diamond_username: d.diamond_username || "", diamond_name: d.diamond_name || "" };
-      rows.sponsor.set(mg.upline.sponsor_username, mg.upline.sponsor_name);
-      rows.diamond.set(mg.upline.diamond_username, mg.upline.diamond_name);
-      reason.value = "";
-      resetPaging(); loadList(); /* the list row follows */
-    }
-    var s = rows.sponsor = uplineRow(c, mg, "sponsor", reason, saved), d = rows.diamond = uplineRow(c, mg, "diamond", reason, saved);
-    var box = h("div", "ct-upline"); add(box, s.box, d.box, fr);
-    return box;
-  }
-  /* The full mobile comes only from the detail read, and only when the owner opens this one contact to edit it. */
+  /* Edit contact is the one shared editor (contact-editor.js): rank, username, main group, Sponsor and Diamond save with its one Save. The full mobile is
+     read only when the owner opens this one contact. */
   function startEdit(c, opener) {
     var mine = run;
-    opener.disabled = true;
-    D.call("GET", base() + encodeURIComponent(c.id) + "/", null, true).then(function (res) {
-      opener.disabled = false;
-      if (mine !== run || !S || res.status === 401) return;
-      if (res.status === 404) { say("That contact is no longer available."); resetPaging(); loadList(); return; }
-      if (!res.ok) { say(msgOf(res, DOWN)); return; }
-      editDialog(res.data || c, opener);
+    function live() { return mine === run && S; }
+    closeEditor = window.NOContactEditor.open({
+      D: D, base: base(), site: S.site, contactId: c.id, groups: S.groups, opener: opener, upline: true, rank: true, rankNow: c.rank,
+      onSaved: function (row, message) { if (live()) refreshAfterChange(message); },
+      onGone: function () { if (!live()) return; say("That contact is no longer available."); refreshAfterChange(""); }
     });
-  }
-  /* Edit contact: a sheet over the table (the full mobile is in it, so it is read only now). */
-  function editDialog(c, opener) {
-    dialog("edit", opener, function (dlg, close) { editForm(dlg, close, c); });
-  }
-  function editForm(box, close, c) {
-    var first = textInput("ct-first", c.first_name), last = textInput("ct-last", c.last_name), mobile = textInput("ct-mobile", c.mobile, { inputmode: "tel" });
-    var fFirst = field("First name", first, null, true), fLast = field("Last name", last), fMobile = field("Contact number", mobile, "A Philippine mobile number. One contact per number."); phoneBox(mobile);
-    var mg = c.main_group && typeof c.main_group === "object" && isMain(c.main_group) ? c.main_group : null, mainBox = null, mainDd = null;
-    if (mg && mg.editable === true && Array.isArray(mg.choices)) {
-      /* An unclaimed Legacy row (pending_claim true): the edit only sets the Legacy row, so say so. Absent keys = the plain field. */
-      var pending = mg.pending_claim === true, mainLabel = pending ? "Main group (Legacy list)" : "Main group";
-      mainDd = dropdown("ct-main", mainLabel, mainOptions(mg), mg.choice, null);
-      mainBox = h("div", "ct-main-edit"); add(mainBox, h("span", "ct-label", mainLabel), mainDd.wrap);
-      if (pending && typeof mg.note === "string" && mg.note) add(mainBox, h("p", "ct-meta ct-main-note", mg.note));
-    } else if (mg) {
-      var lc = h("span", "chip chip-neutral ct-chip", String(mg.group || mg.choice_label || "Members")); lc.setAttribute("data-locked", "main");
-      mainBox = h("div", "ct-main-edit ct-locked"); add(mainBox, h("span", "ct-label", "Main group"), lc);
-      if (mg.note) add(mainBox, h("p", "ct-meta ct-main-note", String(mg.note)));
-    }
-    var rankBox = mg && typeof mg.invite_id === "string" && mg.invite_id ? rankEditor(c, mg, mainDd) : null;
-    var userBox = mg && typeof mg.member_id === "string" && mg.member_id ? usernameEditor(c, mg) : null;
-    var uplineBox = uplineEditor(c, mg);
-    var fs = h("fieldset", "ct-checks"), lg = h("legend", "ct-label", "Groups"), have = groupIds(c).map(String), boxes = [], locked = [];
-    add(fs, lg);
-    if (!S.groups.length) add(fs, h("p", "ct-meta", "No groups yet. Add one with New group."));
-    S.groups.forEach(function (g, i) {
-      if (builtin(g)) {
-        /* a built-in group is the main group, shown once below; no checkbox, and the save body keeps it, so nothing is taken out by hand */
-        if (have.indexOf(String(g.id)) >= 0) locked.push(g.id);
-        return;
-      }
-      var id = "ct-g-" + i, row = h("div", "ct-check"), cb = D.el("input", { type: "checkbox", id: id, value: String(g.id) });
-      cb.checked = have.indexOf(String(g.id)) >= 0; boxes.push(cb);
-      var lab = h("label", "ct-label", String(g.name)); lab.setAttribute("for", id);
-      add(row, cb, lab); fs.appendChild(row);
-    });
-    var gerr = errBox(), err = errBox();
-    var save = btn("Save contact", "primary", null), cancel = btn("Cancel", "ghost", function () { close(true); });
-    save.addEventListener("click", function () {
-      showErr(err, ""); showErr(gerr, ""); [[first, fFirst], [last, fLast], [mobile, fMobile]].forEach(function (p) { bad(p[1], "", p[0]); });
-      var v = { first: first.value, last: last.value, mobile: mobile.value, groups: boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; }) };
-      var fe = firstError(v), me = mobileError(v);
-      if (fe) bad(fFirst, fe, first);
-      if (me) bad(fMobile, me, mobile);
-      if (fe || me) { (fe ? first : mobile).focus(); return; }
-      v.groups = v.groups.map(function (id) { var g = S.groups.filter(function (x) { return String(x.id) === id; })[0]; return g ? g.id : id; }).concat(locked);
-      var body = changedBody(c, v);
-      if (mainDd && mainDd.sel.value && mainDd.sel.value !== mg.choice) body.main_group = mainDd.sel.value;
-      if (!Object.keys(body).length) { close(true); return; }
-      busy(save, true);
-      var mine = run;
-      D.call("PATCH", base() + encodeURIComponent(c.id) + "/", body, true).then(function (res) {
-        if (res.status === 401 || mine !== run || !S) return;
-        busy(save, false);
-        if (res.ok) { close(false); refreshAfterChange("Contact saved."); return; }
-        if (res.status === 404) { close(false); say("That contact is no longer available."); refreshAfterChange(""); return; }
-        var shown = false;
-        [["first_name", first, fFirst], ["last_name", last, fLast], ["mobile", mobile, fMobile]].forEach(function (p) { var t = fieldMessage(res, p[0]); if (t) { bad(p[2], t, p[1]); shown = true; } });
-        var gm = fieldMessage(res, "groups"); if (gm) { showErr(gerr, gm); shown = true; }
-        if (autoCode(res) === "auto_group") { showErr(gerr, msgOf(res, DOWN)); return; }
-        if (codeOf(res) === "already_exists") { bad(fMobile, "That number is already a contact.", mobile); mobile.focus(); return; }
-        if (!shown) showErr(err, msgOf(res, DOWN));
-      });
-    });
-    add(box, title("Edit contact", "edit"), fFirst, fLast, fMobile, mainBox, rankBox, userBox, uplineBox, fs, gerr, err, add(h("div", "ct-actions"), save, cancel));
   }
 
   /* ----- add a contact (+) ----- */
@@ -1113,5 +867,5 @@
 
   window.NOStoreContacts = { show: show, hide: hide,
     util: { nameOf: nameOf, queryMode: queryMode, listPath: listPath, groupsOf: groupsOf, groupIds: groupIds, fieldMessage: fieldMessage, contactBody: contactBody,
-      changedBody: changedBody, mainLine: mainLine, builtin: builtin, builtinKnown: builtinKnown, ordered: ordered, autoCode: autoCode, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, saveLabel: saveLabel, statusOn: statusOn } };
+      mainLine: mainLine, builtin: builtin, builtinKnown: builtinKnown, ordered: ordered, autoCode: autoCode, letterOf: letterOf, sections: sections, contactError: contactError, firstError: firstError, mobileError: mobileError, groupNameError: groupNameError, fileError: fileError, uploadBody: uploadBody, checkSummary: checkSummary, countText: countText, saveLabel: saveLabel, statusOn: statusOn } };
 })();

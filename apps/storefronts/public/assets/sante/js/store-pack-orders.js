@@ -263,8 +263,14 @@
       var sel = D.el("select", {}); sel.setAttribute("id", "re-dob-" + name); sel.setAttribute("aria-label", label + " of birth");
       add(sel, D.el("option", { value: "" }, label));
       list.forEach(function (it) { var op = D.el("option", { value: it[0] }, it[1]); if (cur === it[0]) op.setAttribute("selected", "selected"); sel.appendChild(op); });
-      sel.value = cur; sel.addEventListener("change", function () { st[name === "month" ? "m" : name === "day" ? "d" : "y"] = sel.value; delete st.errs.date_of_birth; });
+      sel.value = cur; sel.addEventListener("change", function () { st[name === "month" ? "m" : name === "day" ? "d" : "y"] = sel.value; if (st.m && st.d && st.y) clearDob(); });
       return sel;
+    }
+    /* the date message goes as soon as Month, Day and Year are all picked, as the username messages go while typing */
+    function clearDob() {
+      delete st.errs.date_of_birth;
+      var e = byId("re-dob-err"); if (e && e.parentNode) e.parentNode.removeChild(e);
+      var r = byId("re-dob-row"); if (r) r.classList.remove("is-bad");
     }
     function text(key, label, hint) {
       var i = D.el("input", { type: "text", maxlength: "20", autocomplete: "off", autocapitalize: "none" }); i.value = st[key === "desired_username" ? "u1" : "u2"];
@@ -276,8 +282,8 @@
       add(dlg, h("p", "po-note-line", "Enter the details this member sent you. They are saved as if the member had filled in the form."));
       if (!termsOk) { var tn = h("p", "po-error", TERMS_MISSING); tn.setAttribute("role", "alert"); tn.setAttribute("id", "re-terms"); add(dlg, tn); }
       if (st.note) { var nn = h("p", "po-error", st.note); nn.setAttribute("role", "alert"); nn.setAttribute("id", "re-note"); add(dlg, nn); }
-      var dw = h("div", "po-field re-dob"), dl = h("label", "", "Date of birth *"); dl.setAttribute("for", "re-dob-month"); add(dw, dl);
-      var row = h("div", "re-dob-row"); add(dw, row);
+      var dw = h("div", "po-field re-dob"), dl = h("label", "", "Date of birth"); dl.setAttribute("for", "re-dob-month"); add(dw, dl);
+      var row = h("div", "re-dob-row"); row.setAttribute("id", "re-dob-row"); add(dw, row);
       var years = []; for (var y = new Date().getUTCFullYear() - 18, n = 0; n < 82; n++, y--) years.push([String(y), String(y)]);
       var days = []; for (var k = 1; k <= 31; k++) days.push([String(k), String(k)]);
       var sm = selectOf("month", "Month", DOB_MONTHS.map(function (t, i) { return [String(i + 1), t]; }), st.m), sd = selectOf("day", "Day", days, st.d), sy = selectOf("year", "Year", years, st.y);

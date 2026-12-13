@@ -1162,7 +1162,13 @@ test("Fill in registration: a changed birth date posts as typed; an impossible o
   slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
   dlgBtns(t).filter((b) => b.textContent === "Fill in registration")[0].fire("click"); await t.settle();
   saveBtn(t).fire("click"); await t.settle(); assert.match(dlgText(t), /Enter the date of birth\./);
-  pick(t, "re-dob-month", "2"); pick(t, "re-dob-day", "31"); pick(t, "re-dob-year", "1985"); fill(t, "re-desired_username", "anasantos1"); fill(t, "re-alternate_username", "anasantos2");
+  assert.doesNotMatch(dlgText(t), /Date of birth \*/, "no asterisk, as on the member form");
+  pick(t, "re-dob-month", "2"); pick(t, "re-dob-day", "9");
+  assert.match(dlgText(t), /Enter the date of birth\./, "still shown until all three are picked");
+  pick(t, "re-dob-year", "1985");
+  assert.doesNotMatch(dlgText(t), /Enter the date of birth\./, "gone once Month, Day and Year are all picked");
+  pick(t, "re-dob-day", "31");
+  fill(t, "re-desired_username", "anasantos1"); fill(t, "re-alternate_username", "anasantos2");
   saveBtn(t).fire("click"); await t.settle(); assert.match(dlgText(t), /Enter a real date of birth\./); assert.equal(entryCalls(t).length, 0);
   pick(t, "re-dob-day", "9");
   saveBtn(t).fire("click"); await t.settle();

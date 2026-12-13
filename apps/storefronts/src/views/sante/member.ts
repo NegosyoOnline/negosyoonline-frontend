@@ -419,8 +419,8 @@ ${bar(v, args.member, args.current)}
 ${signedIn ? html`<div class="shell"><main class="main">${args.current === "home" ? pwaCard(v.pwa) : ""}${args.content}</main></div>` : html`<main class="wrap">${args.content}</main>`}
 ${signedIn ? desktopFooter(v) : footer(v)}
 ${signedIn ? html`${bottomNav(args.current, v.owner === true, v.sales === true, v.affiliate === true)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
-${[...args.scripts, ...(signedIn ? pwaScripts(v.pwa) : [])].map((s) => html`<script src="${asset(s)}"></script>`)}
 ${signedIn ? pwaRoot(v.pwa) : ""}${signedIn ? pwaNotice(v.pwa) : ""}
+${[...args.scripts, ...(signedIn ? pwaScripts(v.pwa) : [])].map((s) => html`<script src="${asset(s)}"></script>`)}
 </div>
 ${signedIn ? chatWidgetScript(v.store_name) : ""}
 </body>

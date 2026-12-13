@@ -216,6 +216,16 @@ test("dashboard pages: signed in on the installable site they carry the head tag
   assert.doesNotMatch(off, /rel="manifest"|data-pwa|pwa\.(js|css)|theme-color|apple-mobile/);
 });
 
+test("dashboard pages: the root, notice, card and install item come before js/pwa.js, which runs at once", () => {
+  const body = homeDocument(chrome({ ...SANTE, pwa: true }), "Juan", html`<p>hi</p>`).value;
+  const script = body.indexOf("js/pwa.js");
+  assert.ok(script > 0);
+  for (const marker of ["data-pwa-root", "data-pwa-update", "data-pwa-card", "data-pwa-install-item"]) {
+    const at = body.indexOf(marker);
+    assert.ok(at > 0 && at < script, marker + " must precede the pwa.js script tag");
+  }
+});
+
 test("the install prompt flag hides the card and the menu item, and nothing else", () => {
   assert.equal(INSTALL_PROMPT_ENABLED, true);
   const meta = { name: "TWC", color: "#02124e" };

@@ -8,6 +8,8 @@ import { afterResponse, metaPage } from "../lib/meta.ts";
 import { homePayMethods } from "../lib/home-pay.ts";
 import { servedHost } from "../lib/seo.ts";
 import { requestHost, siteFor } from "../lib/site.ts";
+import { twcPage } from "../lib/twc-route.ts";
+import { isTwcSite } from "../lib/twc.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { homeDocument, homeSeo } from "../views/sante/home.ts";
 import { emptyContactForm, homeModel, sentContactForm } from "../views/sante/model.ts";
@@ -20,6 +22,8 @@ export async function GET(request: Request): Promise<Response> {
   const methods = homePayMethods(requestHost(request));
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
+  /* The Santé site is shown as the TWC team site (ClickUp z8uq9mte7t); every other store keeps this home. */
+  if (await isTwcSite(site)) return twcPage(request, site, "home");
   const sent = new URL(request.url).searchParams.get("contact") === "sent";
   const [signedIn, pay_methods] = await Promise.all([isSignedIn(request), methods]);
   const model = { ...homeModel(site, sent ? sentContactForm() : emptyContactForm(), undefined, signedIn), pay_methods };

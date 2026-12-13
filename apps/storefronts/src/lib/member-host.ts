@@ -26,6 +26,15 @@ async function memberSiteId(host: string, now: number): Promise<string | null> {
   return found.site.id;
 }
 
+/** True when `site` is the member site: the one the STOREFRONT_MEMBER_HOST setting names (the official Santé site). The check is by the site's
+    id, not by the host of this request, so it holds on every host mapped to that site, before and after its custom host moves. Unset setting,
+    member host not served or the API unavailable: false (the plain Santé look). The TWC team look is gated on it (src/lib/twc.ts). */
+export async function isMemberSite(site: Pick<Site, "id">, now = Date.now()): Promise<boolean> {
+  const target = memberHost();
+  if (!target) return false;
+  return (await memberSiteId(target, now)) === site.id;
+}
+
 /** The member host to send this request to, or "" when it is to be served here: the setting is unset, the request already
     is on the member host, the member site cannot be found, or `site` is another site than the member site. */
 export async function memberHostFor(request: Request, site: Pick<Site, "id">, now = Date.now()): Promise<string> {

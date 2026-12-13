@@ -1,0 +1,131 @@
+/* The TWC team site (ClickUp z8uq9mte7t): this storefront's own file, drawn from the approved mockup. It is the only stylesheet of the team pages;
+   no Santé sheet is loaded with it. The --sante-* names at the top re-colour the Meta notice (src/lib/meta.ts), which reads them with Santé green
+   fallbacks. The .sf-modal and .sf-otp-* rules are the contact form popup of js/contact-form.js, in the team's colours. */
+:root{--navy:#02124e;--blue:#0535d6;--gold:#e2c240;--gold2:#b78900;--ink:#141a33;--mut:#5b6280;--line:#e4e7f2;--bg:#f6f7fc;--border:#e4e7f2;
+  --sante-green:#0535d6;--sante-green-dark:#02124e;--sante-green-ink:#0535d6;--sante-green-tint:#eef1fc}
+.twc *{box-sizing:border-box}
+.twc{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#fff}
+.twc a{color:var(--blue);text-decoration:none}
+.twc img{max-width:100%;display:block;height:auto}
+.twc-skip{position:absolute;left:8px;top:-100px;z-index:10000;background:#fff;color:#111;padding:10px 16px;border-radius:6px;font-weight:600}
+.twc-skip:focus{top:8px}
+.twc :focus-visible{outline:2px solid #6aa8ff;outline-offset:2px}
+.twc main:focus{outline:none}
+.twc-wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+.twc-header{border-bottom:1px solid var(--line);background:#fff;position:relative;z-index:20}
+.twc-header-row{display:flex;align-items:center;gap:20px;min-height:72px}
+.twc-brand{display:flex;align-items:center;gap:10px}
+.twc-brand img{height:34px;width:auto}
+.twc-brand b{color:var(--navy);font-size:12px;line-height:1.2;letter-spacing:.02em}
+.twc-nav{display:flex;gap:16px;margin-left:auto;font-size:14px}
+.twc-nav a{color:var(--ink);white-space:nowrap;padding:4px 0}
+.twc-nav a.on{color:var(--blue);box-shadow:0 2px 0 var(--gold)}
+.twc-login{border:1.5px solid var(--blue);border-radius:999px;padding:7px 16px;font-size:14px;font-weight:600;white-space:nowrap}
+.twc .twc-login{color:var(--blue)}
+.twc-burger{display:none;margin-left:8px;width:44px;height:44px;background:none;border:0;cursor:pointer;padding:10px;flex-direction:column;justify-content:center;gap:5px}
+.twc-burger span{display:block;height:2px;background:var(--navy);border-radius:2px}
+.twc-hero{background-color:var(--navy);background-image:linear-gradient(90deg,rgba(2,18,78,.93) 0%,rgba(2,18,78,.72) 48%,rgba(2,18,78,.12) 100%),url("../img/hero-nz-clean-1400.webp");background-size:cover;background-position:center;color:#fff;padding:96px 0}
+.twc-hero h1{font-size:52px;line-height:1.08;margin:6px 0 14px;max-width:600px}
+.twc-lead{max-width:520px;font-size:18px}
+.twc-eyebrow{color:var(--gold);text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:700;margin:0}
+.twc-btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.twc .twc-btn{display:inline-block;border-radius:999px;padding:12px 24px;font-weight:700;font-size:15px;border:0;cursor:pointer;font-family:inherit;line-height:1.4}
+.twc .twc-btn.gold{background:var(--gold);color:var(--navy)}
+.twc .twc-btn.blue{background:var(--blue);color:#fff}
+.twc .twc-btn.line{border:1.5px solid #fff;color:#fff;padding:10.5px 22.5px}
+.twc section{padding:56px 0}
+.twc-alt{background:var(--bg)}
+.twc h2{color:var(--navy);font-size:26px;margin:0 0 20px;line-height:1.25}
+.twc h3{margin:8px 0 4px;font-size:17px;color:var(--navy)}
+.twc p{margin:0 0 12px}
+.twc-grid{display:grid;gap:18px;margin-bottom:20px}
+.twc-three{grid-template-columns:repeat(3,1fr)}
+.twc-four{grid-template-columns:repeat(4,1fr)}
+.twc-split{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.twc-card{border:1px solid var(--line);border-radius:14px;padding:20px;background:#fff;color:var(--ink);display:block}
+.twc-cat{padding:0;overflow:hidden}
+.twc-cat img{aspect-ratio:1;object-fit:cover;width:100%}
+.twc-cat h3,.twc-cat span{display:block;padding:0 14px}
+.twc-cat h3{margin-top:12px}
+.twc-cat span{font-size:13px;color:var(--blue);padding-bottom:14px}
+.twc-n{color:var(--gold2);font-size:22px}
+.twc-ev{display:flex;gap:18px;align-items:center}
+.twc-date{background:var(--navy);color:#fff;border-radius:10px;padding:10px 16px;text-align:center;font-size:12px;flex:none}
+.twc-date b{display:block;color:var(--gold);font-size:22px}
+.twc-quote{font-size:17px;font-style:italic}
+.twc-by{color:var(--mut);font-size:13px;margin:0}
+.twc-photo{border-radius:14px;width:100%}
+.twc-cta{background:var(--navy);color:#fff;text-align:center}
+.twc .twc-cta h2{color:#fff}
+.twc-phead{background:var(--navy);color:#fff;padding:44px 0;border-bottom:4px solid var(--gold)}
+.twc-phead h1{margin:0 0 6px;font-size:34px;line-height:1.2}
+.twc-phead p{margin:0;opacity:.85}
+.twc-note{color:var(--mut);font-size:13px}
+.twc details{margin-bottom:12px}
+.twc summary{font-weight:700;cursor:pointer;color:var(--navy)}
+.twc details p{margin:10px 0 0}
+.twc-field{margin-bottom:12px}
+.twc-field label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.twc-field input,.twc-field textarea{display:block;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);font:inherit;font-size:16px;color:var(--ink)}
+.twc-field input.bad,.twc-field textarea.bad{border-color:#d33d44}
+.twc-trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.sf-contact-error{color:#d33d44;font-size:13px;margin-top:4px}
+.sf-contact-status{margin:12px 0 0;font-size:14px}
+.twc-ok{color:#0a7d3c}
+.twc-bad{color:#d33d44}
+.twc-dist{display:flex;gap:14px;align-items:center;margin:12px 0}
+.twc-avatar{width:48px;height:48px;border-radius:50%;background:var(--navy);color:var(--gold);display:grid;place-items:center;font-weight:800;flex:none}
+.twc-label{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.twc-dist-name{font-weight:700;color:var(--navy)}
+.twc-social{display:flex;gap:16px;flex-wrap:wrap}
+.twc-footer{background:var(--bg);border-top:1px solid var(--line);padding:40px 0 24px;font-size:14px}
+.twc-footer-cols{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:28px}
+.twc-footer-logo{width:180px;height:auto;margin-bottom:12px}
+.twc-footer a{display:block;color:var(--ink);margin-bottom:6px}
+.twc-footer b{display:block;color:var(--navy);margin-bottom:6px}
+.twc-reg{list-style:none;margin:24px 0 0;padding:16px 0 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 32px}
+.twc-reg span{display:block;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.twc-reg a{margin:0}
+.twc-seal img{width:auto;max-height:84px}
+.twc-legal{border-top:1px solid var(--line);margin-top:24px;padding-top:16px;color:var(--mut);font-size:12px}
+/* the store policy pages, drawn inside the team chrome */
+.twc-policy .pp-co-wrap{max-width:820px;margin:0 auto;padding:40px 24px}
+.twc-policy h1{color:var(--navy);font-size:30px;margin:0 0 6px}
+.twc-policy h2{font-size:20px;margin:28px 0 10px}
+.twc-policy p,.twc-policy li{font-size:16px;overflow-wrap:anywhere}
+.twc-policy .pp-policy-meta{color:var(--mut);font-size:13px;margin:0 0 4px}
+.twc-policy ul,.twc-policy ol{padding-left:22px;margin:0 0 12px}
+.twc-policy .pp-policy-nav{border-top:1px solid var(--line);margin-top:32px;padding-top:12px}
+.twc-policy table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto}
+.twc-policy th,.twc-policy td{border:1px solid var(--line);padding:6px 10px;text-align:left}
+/* the contact form popup (js/contact-form.js) */
+.sf-modal{position:fixed;inset:0;background:rgba(2,18,78,.55);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px}
+.sf-modal[hidden]{display:none}
+.sf-modal-card{position:relative;background:#fff;border-radius:16px;max-width:420px;width:100%;padding:32px;box-shadow:0 12px 40px rgba(2,18,78,.25);text-align:center}
+.sf-modal-card p{font-size:15px;margin-bottom:18px}
+.sf-modal-close{position:absolute;top:8px;right:8px;width:44px;height:44px;border:none;background:none;font-size:16px;color:var(--mut);cursor:pointer}
+.sf-modal-card .btn-cart{background:var(--blue);color:#fff;border:0;border-radius:999px;padding:12px 28px;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit}
+.sf-otp-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px 0;text-align:center}
+.sf-otp-loading[hidden]{display:none}
+.sf-otp-pacman{position:relative;width:110px;height:34px}
+.sf-otp-pacman-mouth{position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--gold);clip-path:polygon(100% 74%,44% 48%,100% 21%,100% 0%,0% 0%,0% 100%,100% 100%);animation:sf-otp-pacman-chomp .4s linear infinite alternate;z-index:1}
+.sf-otp-pacman-dot{position:absolute;top:13px;left:96px;width:6px;height:6px;border-radius:50%;background:var(--blue);animation:sf-otp-pacman-dot 1.2s linear infinite}
+.sf-otp-loading-text{margin:0;font-size:14px;color:var(--mut);line-height:1.5}
+@keyframes sf-otp-pacman-chomp{0%{clip-path:polygon(100% 74%,44% 48%,100% 21%,100% 0%,0% 0%,0% 100%,100% 100%)}100%{clip-path:polygon(100% 50%,100% 50%,100% 50%,100% 0%,0% 0%,0% 100%,100% 100%)}}
+@keyframes sf-otp-pacman-dot{0%{transform:translateX(0);opacity:.85}70%{opacity:.85}85%{opacity:0}100%{transform:translateX(-96px);opacity:0}}
+@media(max-width:860px){
+  .twc-header-row{gap:8px;padding:0 16px}
+  .twc-nav{display:none;position:absolute;left:0;right:0;top:100%;background:#fff;flex-direction:column;gap:0;padding:8px 24px 16px;border-bottom:1px solid var(--line);margin:0}
+  .twc-nav.open{display:flex}
+  .twc-nav a{padding:12px 0;font-size:16px}
+  .twc-burger{display:flex}
+  .twc-login{margin-left:auto;padding:9px 14px;font-size:13px}
+  .twc-three,.twc-split,.twc-footer-cols{grid-template-columns:1fr}
+  .twc-four{grid-template-columns:1fr 1fr}
+  .twc-hero{padding:56px 0}
+  .twc-hero h1{font-size:36px}
+  .twc .twc-btn{padding:13px 24px}
+  .twc section{padding:40px 0}
+  .twc-ev{flex-direction:column;align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){.sf-otp-pacman-mouth,.sf-otp-pacman-dot{animation:none}}

@@ -29,6 +29,8 @@ const searchOf = (q: string | undefined): string | undefined => {
   const t = (q ?? "").replace(/\s+/g, " ").trim();
   return t.length >= 2 && t.length <= 80 ? t : undefined;
 };
+/** A template body: only shortcut and message, an empty string kept so the server names the field. */
+const tpl = (b: Obj): Obj => Object.fromEntries(Object.entries(b).filter(([k, v]) => (k === "shortcut" || k === "message") && typeof v === "string"));
 const keep = (o: Obj): Obj => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ""));
 const whole = (v: string | undefined): number | undefined => (v !== undefined && /^\d{1,3}$/.test(v) ? Number(v) : undefined);
 const today = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -101,6 +103,11 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (POST && (x = m(new RegExp(`^inquiries/conversations/${ID}/(reply|read)$`)))) return to(`conversations/${segments[2]}/${segments[3]}`, segments[3] === "reply" ? b : {});
   if (POST && (x = m(new RegExp(`^inquiries/conversations/${ID}/(close|reopen)$`)))) return to(`conversations/${segments[2]}/${segments[3]}`, {}); // FIX-2 F6.1
   if (POST && rest === "inquiries/sms/compose") return to("compose", b);
+  // Quick reply templates (QUICK-REPLY-TEMPLATES, ClickUp z8uq9mtbu8): the distributor's own, private; the dash's GET/POST .../sms/templates/ and PATCH/DELETE .../sms/templates/{id}/
+  if (GET && rest === "inquiries/sms/templates") return to("templates");
+  if (POST && rest === "inquiries/sms/templates") return to("templates/add", tpl(b));
+  if (PATCH && m(id("inquiries/sms/templates/:id"))) return to(`templates/${segments[3]}/update`, tpl(b));
+  if (DELETE && m(id("inquiries/sms/templates/:id"))) return to(`templates/${segments[3]}/delete`);
   // Bulk SMS and Schedule SMS
   if (GET && rest === "inquiries/sms/bulk/status") return to("status", {}, bulkStatus);
   if (POST && /^inquiries\/sms\/bulk\/(audience|preview|test)$/.test(rest)) return to(`bulk/${segments[3]}`, b);

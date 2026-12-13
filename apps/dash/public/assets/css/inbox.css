@@ -706,6 +706,42 @@ body.dash-app .ib-combo-tag { flex: none; padding: 1px 8px; border-radius: 999px
 #view-inbox .ib-fn-row { margin-bottom: 8px; }
 #view-inbox .ib-bk-cost.ib-fn-hint { margin: 8px 0 0; font-size: 14px; font-weight: 500; color: var(--meta); }
 
+/* Quick replies (QUICK-REPLY-TEMPLATES, ClickUp z8uq9mtbu8): the icon beside a text box, the "/" list above it and the popup. No focus rings (K6). */
+#view-inbox .nq-btn, #view-inbox .nq-ib { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; border: 1px solid var(--bl-select-line); border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer; }
+#view-inbox .nq-btn[hidden], #view-inbox .nq-card .field-err[hidden] { display: none; }
+#view-inbox .nq-btn svg, #view-inbox .nq-ib svg { width: 18px; height: 18px; }
+#view-inbox .ib-rfoot .nq-btn + .ib-count { margin-right: auto; }
+#view-inbox .nq-sug { display: flex; flex-direction: column; max-height: 216px; overflow-y: auto; padding: 4px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); box-shadow: var(--card-shadow), 0 8px 24px rgba(0,0,0,.18); }
+#view-inbox .nq-opt { display: flex; gap: 12px; align-items: baseline; flex: none; min-height: 40px; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+#view-inbox .nq-opt:hover, #view-inbox .nq-opt.is-active { background: color-mix(in srgb, var(--link) 12%, transparent); }
+#view-inbox .nq-opt .nq-msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--meta); }
+#view-inbox .nq-ov { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(5,10,30,.55); }
+#view-inbox .nq-card { display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: 100%; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow), 0 16px 48px rgba(0,0,0,.28); color: var(--text); text-align: left; }
+#view-inbox .nq-head { display: flex; align-items: center; gap: 8px; flex: none; padding: 14px 16px; border-bottom: 1px solid var(--card-line); }
+#view-inbox .nq-title { flex: 1; min-width: 0; margin: 0; font-size: 18px; line-height: 1.3; }
+#view-inbox .nq-pencil.is-on { border-color: var(--link); background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); }
+#view-inbox .nq-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; padding: 14px 16px 16px; }
+#view-inbox .nq-input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; }
+#view-inbox textarea.nq-input { padding: 10px 12px; line-height: 1.45; resize: vertical; }
+#view-inbox .nq-add { align-self: flex-start; }
+#view-inbox .nq-thead, #view-inbox .nq-row .nq-pick { display: grid; grid-template-columns: minmax(80px, 30%) minmax(0, 1fr); gap: 12px; align-items: baseline; }
+#view-inbox .nq-thead { padding: 0 8px 6px; border-bottom: 1px solid var(--card-line); font-size: 13px; font-weight: 700; color: var(--meta); }
+#view-inbox .nq-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-bottom: 1px solid var(--card-line); }
+#view-inbox .nq-row:last-child { border-bottom: 0; }
+#view-inbox .nq-row .nq-pick { flex: 1 1 240px; min-width: 0; min-height: 44px; padding: 10px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; text-align: left; }
+#view-inbox button.nq-pick { cursor: pointer; }
+#view-inbox button.nq-pick:hover { background: color-mix(in srgb, var(--link) 12%, transparent); }
+#view-inbox .nq-short { font-weight: 600; overflow-wrap: anywhere; }
+#view-inbox .nq-row .nq-msg { white-space: pre-wrap; overflow-wrap: anywhere; }
+#view-inbox .nq-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; padding-bottom: 6px; }
+#view-inbox .nq-ask { font-size: 14px; font-weight: 600; }
+#view-inbox .nq-form { display: flex; flex-direction: column; gap: 8px; }
+#view-inbox .nq-form .pm-label, #view-inbox .nq-card .field-err { margin: 0; }
+#view-inbox .nq-count, #view-inbox .nq-hint, #view-inbox .nq-empty { margin: 0; color: var(--meta); font-size: 14px; }
+#view-inbox .nq-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+#view-inbox .nq-btn:focus, #view-inbox .nq-ib:focus, #view-inbox .nq-card button:focus, #view-inbox .nq-input:focus, #view-inbox .nq-btn:focus-visible, #view-inbox .nq-ib:focus-visible, #view-inbox .nq-card button:focus-visible, #view-inbox .nq-input:focus-visible { outline: none; box-shadow: none; }
+#view-inbox .nq-btn:focus-visible, #view-inbox .nq-ib:focus-visible, #view-inbox button.nq-pick:focus-visible { background: color-mix(in srgb, var(--link) 16%, transparent); }
+
 /* BULK-HISTORY-SCROLL + STORE-BULK-CONTINUE (z8uq9mknpv, Coach Ed 2026-11-27): the Bulk SMS history card never scrolls on its own. The table box clips instead of
    scrolling (a scrolling x-axis box also made an inner vertical scroll box), the table is never wider than the card (no 680px floor), the Audience and Message cells
    take what is left and truncate with an ellipsis, and the opened batch flows with the page. Scoped to #ib-bk-hist so the Schedule SMS table is untouched. */

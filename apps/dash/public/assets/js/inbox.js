@@ -1918,10 +1918,13 @@
     }
     ta.setAttribute("maxlength", String(sms ? MAXL + 40 : MAX)); /* a text may run a little over so the counter and the words can say so */
     ta.value = draftOf();
+    /* the user's own quick replies (QUICK-REPLY-TEMPLATES), in a text reply only; attached before Enter-to-send so the "/" list takes Enter first */
+    if (sms && window.NOQuickReply) window.NOQuickReply.attach({ ta: ta, foot: foot, path: base() + "sms/templates/", call: D.call,
+      firstName: function () { return name; }, onChange: sync });
     var go = btn(S.notice ? "Try again" : "Send", "primary", function (b) { send(b, ta); });
     /* U4: Enter sends, Shift+Enter is a new line, never while an IME is composing; on a phone Enter is a new line and Send is the button */
     ta.addEventListener("keydown", function (e) {
-      if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229 || coarse()) return;
+      if (e.ibTaken || e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229 || coarse()) return;
       e.preventDefault();
       if (!go.disabled) send(go, ta);
     });

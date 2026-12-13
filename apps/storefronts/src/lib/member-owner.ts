@@ -124,7 +124,7 @@ const COMMENT_KEYS = ["scope", "answered", "unread", "q", "cursor"];
 export function inboxPlan(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
   const rest = segments.join("/");
   const b = obj(body);
-  const GET = method === "GET", POST = method === "POST", PATCH = method === "PATCH";
+  const GET = method === "GET", POST = method === "POST", PATCH = method === "PATCH", DELETE = method === "DELETE";
   const to = (path: string, payload: Obj = {}): Plan => ({ path, payload, adapt: same });
   const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
   const pick = (keys: readonly string[]): Obj => {
@@ -140,6 +140,13 @@ export function inboxPlan(method: string, segments: readonly string[], query: Re
   if (POST && m("sms-gateway/(register|rotate|disable|step-up)")) return to(rest, b);
   if (GET && rest === "inquiries/sms/status") return to("inquiries/sms/status"); // SMS Marketing: the text composer's status (PARTNER-UI-UPDATE-1-FIX-2 G4)
   if (POST && rest === "inquiries/sms/compose") return to("inquiries/sms/compose", b); // SMS Marketing: start a new text, {member_id | contact_id | prospect_mobile, text, idempotency_key} (G4; prospect_mobile: the Prospects drawer, z8uq9mq80f)
+  // SMS quick reply templates (QUICK-REPLY-TEMPLATES, ClickUp z8uq9mtbu8): the dash's GET/POST .../sms/templates/ and PATCH/DELETE .../sms/templates/{id}/ are the proxy's POST sub-paths
+  // inquiries/sms/templates/, .../templates/add/, .../templates/{id}/update/ and .../templates/{id}/delete/ (the dash's PATCH and DELETE answers are the update and delete answers)
+  const TID = "[A-Za-z0-9_-]{1,64}";
+  if (GET && rest === "inquiries/sms/templates") return to("inquiries/sms/templates");
+  if (POST && rest === "inquiries/sms/templates") return to("inquiries/sms/templates/add", b);
+  if (PATCH && m(`inquiries/sms/templates/${TID}`)) return to(`inquiries/sms/templates/${segments[3]}/update`, b);
+  if (DELETE && m(`inquiries/sms/templates/${TID}`)) return to(`inquiries/sms/templates/${segments[3]}/delete`);
   if (GET && rest === "members") return to("members", pick(["q"])); // the plain member search of the New SMS picker (G4)
   if (GET && rest === "inquiries/conversations") return to("inquiries/conversations", pick(INBOX_KEYS));
   if (GET && m(`inquiries/conversations/${REF}`)) return to(rest);

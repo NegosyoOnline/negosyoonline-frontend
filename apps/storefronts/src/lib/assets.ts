@@ -161,9 +161,10 @@ const VERSIONS: Record<string, string> = {
   "img/live4more-share-1200x630.jpg": "6bbeb550", // this storefront's own file: Coach Ed's own share image for the Live4More stores only (ClickUp z8uq9mhbcq, ruling 1100430000604741)
   "img/upgrade-sale-share-1200x630.jpg": "d3fda744", // this storefront's own file: Coach Ed's Upgrade Sale banner padded to 1.91:1 with its own edge colours, the share image of /funnel/upgrade-sale/ on every host (ClickUp z8uq9mpjx8)
   "img/sante-apple-touch-icon-180.png": "b7f52c18", // this storefront's own file: the apple-touch-icon, the Santé S on white
-  "img/sante-pwa-icon-192.png": "40a2f730", // this storefront's own file: the installable app icon 192, the Santé S enlarged from the 180 art (ClickUp z8uq9mte70)
-  "img/sante-pwa-icon-512.png": "9a96e37b", // this storefront's own file: the installable app icon 512, enlarged from the 180 art (ClickUp z8uq9mte70)
-  "img/sante-pwa-maskable-512.png": "d9cc486d", // this storefront's own file: the maskable 512, the art at 80% on white inside the safe zone (ClickUp z8uq9mte70)
+  "img/app-icon-192.png": "e3f71ce1", // this storefront's own file: the installable app icon 192, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
+  "img/app-icon-512.png": "a2408237", // this storefront's own file: the installable app icon 512, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
+  "img/app-icon-maskable-512.png": "482e6e37", // this storefront's own file: the maskable app icon, art inside the 80% safe zone on white, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
+  "img/app-icon-180.png": "ba8507d5", // this storefront's own file: the app's apple-touch icon, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
   "css/pwa-offline.css": "150dfebd", // this storefront's own file: the offline page (ClickUp z8uq9mte70)
   "css/pwa.css": "310abeb3", // this storefront's own file: the install card, menu item and update notice (ClickUp z8uq9mte70)
   "js/pwa.js": "489bf72d", // this storefront's own file: worker registration, update notice, install prompt (ClickUp z8uq9mte70)

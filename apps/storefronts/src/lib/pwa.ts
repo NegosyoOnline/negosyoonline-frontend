@@ -60,10 +60,10 @@ export function pwaMeta(site: Pick<Site, "display_name" | "accent_color" | "pwa"
   return site.pwa === true ? { name: appName(site), color: themeColor(site) } : undefined;
 }
 
-export const ICON_192 = "img/sante-pwa-icon-192.png";
-export const ICON_512 = "img/sante-pwa-icon-512.png";
-export const ICON_MASKABLE = "img/sante-pwa-maskable-512.png";
-export const ICON_APPLE = "img/sante-apple-touch-icon-180.png";
+export const ICON_192 = "img/app-icon-192.png";
+export const ICON_512 = "img/app-icon-512.png";
+export const ICON_MASKABLE = "img/app-icon-maskable-512.png";
+export const ICON_APPLE = "img/app-icon-180.png";
 export const OFFLINE_STYLE = "css/pwa-offline.css";
 
 /** The web app manifest of the installable site. start_url is the dashboard, scope the whole site (the worker itself only covers /dashboard/). */

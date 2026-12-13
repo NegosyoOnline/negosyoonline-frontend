@@ -71,7 +71,7 @@ test("manifest: the member host gets the Santé app, with relative values only",
   assert.equal(m.display, "standalone");
   assert.equal(m.theme_color, "#0aa14a");
   assert.deepEqual(m.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes} ${i.purpose}`), ["192x192 any", "512x512 any", "512x512 maskable"]);
-  for (const icon of m.icons) assert.match(icon.src, /^\/assets\/sante\/img\/sante-pwa-[a-z0-9-]+\.png\?v=[0-9a-f]{8}$/);
+  for (const icon of m.icons) assert.match(icon.src, /^\/assets\/sante\/img\/app-icon-[a-z0-9-]+\.png\?v=[0-9a-f]{8}$/);
   assert.doesNotMatch(JSON.stringify(m), /https?:|example\.test/);
 });
 

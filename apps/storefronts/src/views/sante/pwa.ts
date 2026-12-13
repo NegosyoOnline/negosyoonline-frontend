@@ -38,7 +38,7 @@ export function pwaInstallItem(meta: PwaMeta | undefined, tag: "a" | "li" = "a",
 export function pwaCard(meta: PwaMeta | undefined, enabled = INSTALL_PROMPT_ENABLED): Markup {
   if (!meta || !enabled) return html``;
   return html`<section class="pwa-card" data-pwa-card hidden aria-label="Install the app">
-  <img class="pwa-card-icon" src="${asset("img/sante-pwa-icon-192.png")}" alt="" width="48" height="48">
+  <img class="pwa-card-icon" src="${asset(ICON_192)}" alt="" width="48" height="48">
   <div class="pwa-card-body">
     <p class="pwa-card-title">Install ${meta.name}</p>
     <p class="pwa-card-text" data-pwa-text-android hidden>Open your dashboard from your home screen, like an app.</p>

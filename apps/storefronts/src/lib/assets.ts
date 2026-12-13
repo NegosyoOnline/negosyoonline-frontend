@@ -169,6 +169,24 @@ const VERSIONS: Record<string, string> = {
   "img/live4more-share-1200x630.jpg": "6bbeb550", // this storefront's own file: Coach Ed's own share image for the Live4More stores only (ClickUp z8uq9mhbcq, ruling 1100430000604741)
   "img/upgrade-sale-share-1200x630.jpg": "d3fda744", // this storefront's own file: Coach Ed's Upgrade Sale banner padded to 1.91:1 with its own edge colours, the share image of /funnel/upgrade-sale/ on every host (ClickUp z8uq9mpjx8)
   "img/sante-apple-touch-icon-180.png": "b7f52c18", // this storefront's own file: the apple-touch-icon, the Santé S on white
+  "img/app-icon-192.png": "e3f71ce1", // this storefront's own file: the installable app icon 192, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
+  "img/app-icon-512.png": "a2408237", // this storefront's own file: the installable app icon 512, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
+  "img/app-icon-maskable-512.png": "482e6e37", // this storefront's own file: the maskable app icon, art inside the 80% safe zone on white, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
+  "img/app-icon-180.png": "ba8507d5", // this storefront's own file: the app's apple-touch icon, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
+  "css/pwa-offline.css": "7a1207e0", // this storefront's own file: the offline page (ClickUp z8uq9mte70)
+  "css/pwa.css": "390e5c64", // this storefront's own file: the install card, menu item and update notice (ClickUp z8uq9mte70)
+  "js/pwa.js": "489bf72d", // this storefront's own file: worker registration, update notice, install prompt (ClickUp z8uq9mte70)
+  "img/app-launch-1125x2436.png": "3f30a266", // this storefront's own file: the iPhone launch image, the app icon centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1170x2532.png": "68433118", // this storefront's own file: the iPhone launch image, the app icon centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1179x2556.png": "e15e9aaa", // this storefront's own file: the iPhone launch image, the app icon centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1206x2622.png": "933cee22", // this storefront's own file: the iPhone launch image, the app icon centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1242x2688.png": "b69e538a", // this storefront's own file: the iPhone launch image, the app icon centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1284x2778.png": "951fa5d7", // this storefront's own file: the iPhone launch image, the app icon centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1290x2796.png": "cf4c2184", // this storefront's own file: the iPhone launch image, the app icon centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1320x2868.png": "45ba983a", // this storefront's own file: the iPhone launch image, the app icon centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-750x1334.png": "54095792", // this storefront's own file: the iPhone launch image, the app icon centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-828x1792.png": "5c40fc42", // this storefront's own file: the iPhone launch image, the app icon centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "js/app-loader.js": "3b4fb400", // this storefront's own file: the installed app's loading screen (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
   "img/sante-favicon-32.png": "c417ab3c", // this storefront's own file: the favicon, the Santé S on white
   "img/fda-philippines.png": "ee97c331",
   "img/category_barley.png": "595b18ab",

@@ -196,7 +196,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-purchases.css": "59e85bb9", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
   "css/pack-account.css": "bfe46856", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
   "js/pack-contact.js": "af962ae1", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
-  "js/pack-account.js": "a503b09b", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)
+  "js/pack-account.js": "bca7aa31", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)
   "css/pack-receipt.css": "62803d82", // this storefront's own file: the My Purchases receipt modal, after TWCinc purchases.css mp-rc (ClickUp z8uq9mpxgr)
   "js/pack-receipt.js": "69a87f1d", // this storefront's own file: the My Purchases receipt modal script, after TWCinc purchases.js (ClickUp z8uq9mpxgr)
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)

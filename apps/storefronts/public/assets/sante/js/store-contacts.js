@@ -128,7 +128,7 @@
 
   /* ---------- the house dropdown (products.js combo, scoped to this view) ---------- */
 
-  function combo(select, label, onPick) {
+  function combo(select, label, onPick, onType) {
     var wrap = h("div", "ct-combo"), box = h("div", "ct-combo-box"), panel = h("div", "ct-combo-panel"), rows = [], active = -1;
     var input = D.el("input", { "class": "ct-combo-input", type: "text", role: "combobox", autocomplete: "off", spellcheck: "false", "aria-label": label, "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": select.id + "-list" });
     panel.setAttribute("id", select.id + "-list"); panel.setAttribute("role", "listbox");
@@ -156,7 +156,7 @@
           if (!q) { var hd = h("div", "ct-combo-head", op.textContent); hd.setAttribute("role", "presentation"); panel.appendChild(hd); }
           return;
         }
-        if (q && op.textContent.toLowerCase().indexOf(q) < 0) return;
+        if (q && !onType && op.textContent.toLowerCase().indexOf(q) < 0) return; /* a searching dropdown (onType) is filtered by the server */
         var on = op.value === select.value;
         var row = h("div", "ct-combo-opt" + (on ? " is-selected" : ""), op.textContent);
         row.setAttribute("id", select.id + "-opt-" + rows.length); row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(on));
@@ -187,7 +187,7 @@
       window.removeEventListener("resize", place); document.removeEventListener("scroll", onScroll, true); document.removeEventListener("click", onDoc);
     }
     box.addEventListener("click", function () { show(); input.focus(); });
-    input.addEventListener("input", function () { show(); draw(input.value.trim().toLowerCase()); });
+    input.addEventListener("input", function () { show(); draw(input.value.trim().toLowerCase()); if (onType) onType(input.value.trim()); });
     input.addEventListener("keydown", function (e) {
       if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && input.value !== "" && input.value === chosen()) input.value = "";
       if (e.key === "Tab") { shut(); return; }
@@ -201,10 +201,10 @@
     });
     if (select.firstChild && select.firstChild.value === "" && !(select.firstChild.getAttribute && select.firstChild.getAttribute("data-heading"))) input.setAttribute("placeholder", select.firstChild.textContent);
     input.value = chosen();
-    return { sync: function () { input.value = chosen(); } };
+    return { sync: function () { input.value = chosen(); }, redraw: function () { if (isOpen()) draw(input.value.trim().toLowerCase()); } };
   }
-  /* A labelled house dropdown. options: [[value, text], ...]. */
-  function dropdown(id, label, options, value, onChange) {
+  /* A labelled house dropdown. options: [[value, text], ...]. onType(q) makes it a searching one: the owner's typing is sent on, the list is the server's. */
+  function dropdown(id, label, options, value, onChange, onType) {
     var wrap = h("div", "ct-field ct-tool");
     var lab = D.el("label", { "for": id, "class": "ct-sr" }, label);
     var sel = D.el("select", { id: id, "class": "ct-input" });
@@ -215,8 +215,8 @@
     });
     sel.value = value;
     add(wrap, lab, sel);
-    var c = combo(sel, label, onChange);
-    return { wrap: wrap, sel: sel, sync: c.sync };
+    var c = combo(sel, label, onChange, onType);
+    return { wrap: wrap, sel: sel, sync: c.sync, redraw: c.redraw };
   }
   function groupOptions(first, list) {
     var o = [["", first]];
@@ -757,6 +757,101 @@
     var box = h("div", "ct-main-edit"); add(box, f, add(h("div", "ct-actions"), save), ok);
     return box;
   }
+  /* Sponsor and Diamond in the Edit contact sheet (OWNER-TRANSFER-SPONSOR-DIAMOND, z8uq9mtbrq; Coach Ed, 2026-12-13). Only for a member or Legacy person (main_group carries
+     member_id or invite_id): each row shows who it is now and a house dropdown that searches the store's people as the owner types (POST contacts/upline/candidates/),
+     with its own Save (POST contacts/upline/ {field, username}); "No sponsor" / "No diamond" clears it. One optional reason (200) is sent with either save. */
+  var NONE = "__none";
+  function uplineLine(name, user) {
+    if (!user) return "None";
+    return (name ? name + " " : "") + "(@" + user + ")";
+  }
+  function uplineOwner(mg) {
+    return typeof mg.invite_id === "string" && mg.invite_id ? { invite_id: mg.invite_id } : { member_id: mg.member_id };
+  }
+  function candidateText(r) { return (r.name ? r.name + " " : "") + "@" + r.username + (r.rank_label ? " - " + r.rank_label : ""); }
+  function uplineRow(c, mg, kind, reason, onSaved) {
+    var Cap = kind === "sponsor" ? "Sponsor" : "Diamond", id = "ct-" + kind, userKey = kind + "_username", nameKey = kind + "_name";
+    var up = mg.upline;
+    var cur = { user: typeof up[userKey] === "string" ? up[userKey] : "", name: typeof up[nameKey] === "string" ? up[nameKey] : "" };
+    var info = h("p", "ct-meta ct-upline-now"), seq = 0, timer = null, dd;
+    function fill(list) {
+      /* the options: No sponsor, the one now picked, then the server's matches */
+      var sel = dd.sel, keep = sel.value, keepText = "", i;
+      for (i = 0; i < sel.children.length; i++) if (sel.children[i].value === keep) keepText = sel.children[i].textContent;
+      clear(sel);
+      var seen = {};
+      function opt(v, t) { if (seen[v]) return; seen[v] = 1; sel.appendChild(D.el("option", { value: v }, t)); }
+      opt(NONE, "No " + kind);
+      if (keep && keep !== NONE) opt(keep, keepText);
+      list.forEach(function (r) { if (r && typeof r.username === "string" && r.username) opt(r.username, candidateText(r)); });
+      sel.value = keep || NONE;
+    }
+    function search(q) {
+      var mine = ++seq;
+      if (timer) clearTimeout(timer);
+      if (!q) { fill([]); dd.redraw(); return; }
+      timer = setTimeout(function () {
+        var body = uplineOwner(mg); body.field = kind; body.q = q;
+        D.call("POST", "/sites/" + S.site + "/contacts/upline/candidates/", body, true).then(function (res) {
+          if (mine !== seq || !S || res.status === 401) return;
+          fill(res.ok && res.data && Array.isArray(res.data.results) ? res.data.results : []);
+          dd.redraw();
+        });
+      }, 250);
+    }
+    var startVal = cur.user || NONE;
+    dd = dropdown(id, Cap, [[NONE, "No " + kind]].concat(cur.user ? [[cur.user, uplineLine(cur.name, cur.user)]] : []), startVal, null, search);
+    var err = errBox(), ok = h("p", "ct-meta ct-main-note"); ok.setAttribute("role", "status");
+    function paint() { info.textContent = "Now: " + uplineLine(cur.name, cur.user); }
+    paint();
+    var save = btn("Save " + kind, "ghost", function () {
+      showErr(err, ""); ok.textContent = "";
+      var v = dd.sel.value === NONE ? "" : dd.sel.value;
+      if (v === cur.user) { showErr(err, "Nothing was changed."); return; }
+      var body = uplineOwner(mg); body.field = kind; body.username = v;
+      var why = reason.value.trim(); if (why) body.reason = why;
+      busy(save, true);
+      var mine = run;
+      D.call("POST", "/sites/" + S.site + "/contacts/upline/", body, true).then(function (res) {
+        if (res.status === 401 || mine !== run || !S) return;
+        busy(save, false);
+        if (res.ok && res.data && typeof res.data === "object") {
+          onSaved(res.data);
+          ok.textContent = Cap + " changed."; say(Cap + " changed");
+          return;
+        }
+        if (res.status === 404) { showErr(err, "That person is no longer available."); return; }
+        showErr(err, fieldMessage(res, "username") || msgOf(res, DOWN)); /* the owner client keeps the API's message (400 invalid_request, field username) */
+      });
+    });
+    function set(user, name) {
+      cur.user = typeof user === "string" ? user : ""; cur.name = typeof name === "string" ? name : "";
+      fill(cur.user ? [{ username: cur.user, name: cur.name }] : []);
+      dd.sel.value = cur.user || NONE;
+      for (var i = 0; i < dd.sel.children.length; i++) if (dd.sel.children[i].value === cur.user && cur.user) dd.sel.children[i].textContent = uplineLine(cur.name, cur.user);
+      dd.sync(); paint();
+    }
+    var box = h("div", "ct-main-edit");
+    add(box, h("span", "ct-label", Cap), info, dd.wrap, add(h("div", "ct-actions"), save), ok, err);
+    return { box: box, set: set };
+  }
+  function uplineEditor(c, mg) {
+    if (!mg || !((typeof mg.invite_id === "string" && mg.invite_id) || (typeof mg.member_id === "string" && mg.member_id))) return null;
+    if (!mg.upline || typeof mg.upline !== "object") mg.upline = {};
+    var reason = textInput("ct-upline-reason", "", { maxlength: "200", autocapitalize: "sentences" });
+    var fr = field("Reason (optional)", reason, "Kept with the change in your records.");
+    var rows = {};
+    function saved(d) {
+      mg.upline = { sponsor_username: d.sponsor_username || "", sponsor_name: d.sponsor_name || "", diamond_username: d.diamond_username || "", diamond_name: d.diamond_name || "" };
+      rows.sponsor.set(mg.upline.sponsor_username, mg.upline.sponsor_name);
+      rows.diamond.set(mg.upline.diamond_username, mg.upline.diamond_name);
+      reason.value = "";
+      resetPaging(); loadList(); /* the list row follows */
+    }
+    var s = rows.sponsor = uplineRow(c, mg, "sponsor", reason, saved), d = rows.diamond = uplineRow(c, mg, "diamond", reason, saved);
+    var box = h("div", "ct-upline"); add(box, s.box, d.box, fr);
+    return box;
+  }
   /* The full mobile comes only from the detail read, and only when the owner opens this one contact to edit it. */
   function startEdit(c, opener) {
     var mine = run;
@@ -790,6 +885,7 @@
     }
     var rankBox = mg && typeof mg.invite_id === "string" && mg.invite_id ? rankEditor(c, mg, mainDd) : null;
     var userBox = mg && typeof mg.member_id === "string" && mg.member_id ? usernameEditor(c, mg) : null;
+    var uplineBox = uplineEditor(c, mg);
     var fs = h("fieldset", "ct-checks"), lg = h("legend", "ct-label", "Groups"), have = groupIds(c).map(String), boxes = [], locked = [];
     add(fs, lg);
     if (!S.groups.length) add(fs, h("p", "ct-meta", "No groups yet. Add one with New group."));
@@ -832,7 +928,7 @@
         if (!shown) showErr(err, msgOf(res, DOWN));
       });
     });
-    add(box, title("Edit contact", "edit"), fFirst, fLast, fMobile, mainBox, rankBox, userBox, fs, gerr, err, add(h("div", "ct-actions"), save, cancel));
+    add(box, title("Edit contact", "edit"), fFirst, fLast, fMobile, mainBox, rankBox, userBox, uplineBox, fs, gerr, err, add(h("div", "ct-actions"), save, cancel));
   }
 
   /* ----- add a contact (+) ----- */

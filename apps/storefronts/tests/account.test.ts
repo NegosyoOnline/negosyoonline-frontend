@@ -384,6 +384,8 @@ test("z8uq9mtbr3: Membership Agreement row: Pending with its own Accept (members
   assert.match(row, /<span class="badge pend">Pending<\/span>/);
   assert.match(row, /<form method="post" action="\/dashboard\/account\/legal\/" class="ac-accept" data-ac-accept><input type="hidden" name="document" value="membership_agreement"><input type="hidden" name="version" value="7"><button class="btn sm" type="submit" data-ac-busy>Accept<\/button><\/form>/);
   assert.doesNotMatch(row, /Not accepted|badge ok/);
+  assert.match(row, /<div><b>Membership Agreement<\/b>[\s\S]*<span class="badge pend">Pending<\/span><\/div>/, "Pending sits in the text block, under the title");
+  assert.doesNotMatch(row.slice(row.indexOf("</div>")), /badge pend/, "the right side holds only Accept");
 });
 
 test("z8uq9mtbr3: Membership Agreement row: Accepted shows the version and View, no Accept", () => {

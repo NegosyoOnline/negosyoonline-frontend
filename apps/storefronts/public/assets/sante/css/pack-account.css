@@ -66,6 +66,7 @@
 .ac-lg-rev{background:#fff;border:1px solid var(--line)}
 @media (max-width:359px){.ac-lg{flex-wrap:wrap}.ac-lg>div{flex:1 1 calc(100% - 28px)}.ac-lg>.badge{margin-left:28px}}
 .ac-lg>.badge{flex:none;white-space:nowrap}
+.ac-lg>div>.badge{align-self:flex-start;white-space:nowrap;margin-top:4px}
 .ac-lg>div{overflow-wrap:normal;word-break:normal}
 .ac-dlg{max-width:520px}
 .ac-dlg form.ac-form{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}

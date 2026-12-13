@@ -67,7 +67,7 @@ export function storeContactsScreen(own = false): Markup {
    store-inbox-comments.js but this page no longer loads or reaches them. The sheets are the SMS Marketing page's (the Inbox look and the select-and-close bar) and the email sheet's. */
 export const INBOX_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-inbox.css", "css/pack-store-sms.css", "css/pack-store-email.css"];
 /** The load order matters: the shim first, the SMS and email pieces before the Inbox that reads them, the hub that starts it after it, the boot script last. */
-export const INBOX_SCRIPTS = ["js/owner-dash.js", "js/store-sms-text.js", "js/store-email-compose.js", "js/store-inbox.js", "js/store-inbox-hub.js", "js/store-inbox-boot.js"];
+export const INBOX_SCRIPTS = ["js/owner-dash.js", "js/quick-reply.js", "js/store-sms-text.js", "js/store-email-compose.js", "js/store-inbox.js", "js/store-inbox-hub.js", "js/store-inbox-boot.js"];
 
 export function storeInboxContent(frame: Frame = EMPTY_FRAME): Markup {
   return partnershipFrame(frame, { page: "store-inbox", active: "inbox", linked: true, body: storeCard("chat", "Inbox", "Texts and emails from your members, in one place", html`<div class="sms-app so-inbox" id="pp-dash-store-inbox" data-owner-page="inbox">

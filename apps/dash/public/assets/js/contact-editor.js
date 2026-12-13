@@ -102,14 +102,146 @@
     return c;
   }
 
+  function maker(D) { return function (tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }; }
+  function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
+
+  /* ---------- house dropdown: a text box with its own list, never a native select ----------
+     c = { id, label, options() -> [[value, text]], value() -> current value ("" for none), pick(value), placeholder, onType(q) } */
+  function comboBox(D, c) {
+    var h = maker(D);
+    var wrap = h("div", "ce-combo"), box = h("div", "ce-combo-box"), panel = h("div", "ce-combo-panel"), rows = [], active = -1, typed = "";
+    var input = D.el("input", { id: c.id, "class": "ce-combo-input", type: "text", role: "combobox", autocomplete: "off", spellcheck: "false", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": c.id + "-list" });
+    if (c.label) input.setAttribute("aria-label", c.label);
+    if (c.placeholder) input.setAttribute("placeholder", c.placeholder);
+    panel.setAttribute("id", c.id + "-list"); panel.setAttribute("role", "listbox"); panel.hidden = true;
+    add(box, input, h("span", "ce-caret")); add(wrap, box, panel);
+    function chosen() {
+      var v = c.value(), hit = c.options().filter(function (op) { return op[0] === v; })[0];
+      if (c.closed) return c.closed(v);
+      return hit && v !== "" ? hit[1] : "";
+    }
+    function isOpen() { return !panel.hidden; }
+    function mark(i) {
+      active = i;
+      rows.forEach(function (r, k) { r.node.classList.toggle("is-active", k === i); });
+      if (i >= 0) input.setAttribute("aria-activedescendant", rows[i].node.id); else input.removeAttribute("aria-activedescendant");
+    }
+    function draw() {
+      clear(panel); rows = [];
+      var count = 0;
+      c.options().forEach(function (op) {
+        if (typed && !c.onType && op[1].toLowerCase().indexOf(typed) < 0) return;
+        var on = op[0] === c.value();
+        var row = h("div", "ce-opt" + (on ? " is-selected" : ""), op[1]);
+        row.setAttribute("id", c.id + "-opt-" + count++); row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(on));
+        if (op[2]) {
+          row.classList.add("is-disabled"); row.setAttribute("aria-disabled", "true");
+          if (op[3]) row.appendChild(h("span", "ce-opt-note", op[3]));
+          panel.appendChild(row); return;
+        }
+        function choose() { c.pick(op[0]); shut(); input.focus(); }
+        row.addEventListener("click", choose);
+        rows.push({ node: row, choose: choose }); panel.appendChild(row);
+      });
+      if (!rows.length) panel.appendChild(h("div", "ce-opt is-none", "No matches"));
+      mark(-1);
+    }
+    function place() {
+      if (!box.getBoundingClientRect || !panel.style) return;
+      var r = box.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 200 && r.top > below;
+      var width = c.wide ? Math.min(c.wide, window.innerWidth - 16) : r.width;
+      panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + "px"; panel.style.width = width + "px";
+      panel.style.maxHeight = Math.max(120, Math.min(280, (up ? r.top : below) - 16)) + "px";
+      panel.style.top = up ? "auto" : (r.bottom + 6) + "px";
+      panel.style.bottom = up ? (window.innerHeight - r.top + 6) + "px" : "auto";
+    }
+    function onScroll(e) { if (!panel.contains || !panel.contains(e.target)) shut(); }
+    function onDoc(e) { if (!wrap.contains || !wrap.contains(e.target)) shut(); }
+    function show() {
+      if (isOpen()) return;
+      panel.hidden = false; wrap.classList.add("is-open"); input.setAttribute("aria-expanded", "true");
+      if (c.search) { input.value = ""; input.setAttribute("placeholder", "Search"); }
+      draw(); place();
+      window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
+    }
+    function shut() {
+      panel.hidden = true; wrap.classList.remove("is-open"); input.setAttribute("aria-expanded", "false"); typed = ""; input.value = chosen(); mark(-1);
+      window.removeEventListener("resize", place); document.removeEventListener("scroll", onScroll, true); document.removeEventListener("click", onDoc);
+    }
+    box.addEventListener("click", function () { show(); input.focus(); });
+    input.addEventListener("input", function () {
+      typed = input.value.trim().toLowerCase(); show(); draw();
+      if (c.onType) c.onType(input.value.trim());
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && input.value !== "" && input.value === chosen()) input.value = "";
+      if (e.key === "Tab") { shut(); return; }
+      if (e.key === "Escape" && isOpen()) { e.preventDefault(); e.stopPropagation(); shut(); return; }
+      if (e.key === "Enter") { e.preventDefault(); if (isOpen() && active >= 0) rows[active].choose(); else show(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      if (!isOpen()) { show(); return; }
+      var d = e.key === "ArrowDown" ? 1 : -1, len = rows.length;
+      if (len) mark(active < 0 ? (d > 0 ? 0 : len - 1) : (active + d + len) % len);
+    });
+    input.value = chosen();
+    var api = { wrap: wrap, input: input, shut: shut, sync: function () { input.value = chosen(); }, redraw: function () { if (isOpen()) draw(); } };
+    return api;
+  }
+
+  /* The mobile box: the country picker and the number input, shared by the editor and the Contacts "+ Add contact" popup (CONTACT-UPDATE-FIXES-2).
+     input may already sit in the page; raw is the stored number. body() is what the API takes; error(changed) is the line to show, "" when fine. */
+  function mobileBox(D, input, raw) {
+    var h = maker(D), id = input.getAttribute("id").replace(/mobile$/, "country");
+    var moved = splitPlus(raw), iso = moved ? moved.iso : "PH";
+    /* a number of no listed country stays as written, with its "+" */
+    input.value = moved ? shownMobile(iso, moved.rest) : (str(raw).trim().charAt(0) === "+" ? str(raw).trim() : shownMobile(iso, raw));
+    input.classList.add("ce-input");
+    var control = h("div", "ce-phone");
+    function placeholder() { input.setAttribute("placeholder", iso === "PH" ? "9XX XXX XXXX" : new Array(countryOf(iso)[4] + 1).join("X")); }
+    var cc = comboBox(D, {
+      id: id, label: "Country", search: true, wide: 340,
+      options: function () { return COUNTRIES.map(function (k) { return [k[0], k[1] + " (+" + k[2] + ")"]; }); },
+      value: function () { return iso; },
+      closed: function (v) { return v + " +" + countryOf(v)[2]; },
+      pick: function (v) { iso = v; cc.sync(); placeholder(); input.value = shownMobile(iso, input.value); }
+    });
+    cc.wrap.classList.add("ce-cc");
+    if (input.parentNode) input.parentNode.insertBefore(control, input);
+    add(control, cc.wrap, input);
+    placeholder();
+    input.addEventListener("input", function () {
+      var typed = input.value, plus = splitPlus(typed);
+      if (plus) { iso = plus.iso; cc.sync(); placeholder(); typed = plus.rest; }
+      else if (typed.trim().charAt(0) === "+") return;
+      var next = shownMobile(iso, typed);
+      if (next === input.value) return;
+      var at = input.selectionStart == null ? input.value.length : input.selectionStart, after = onlyDigits(input.value.slice(at)).length;
+      input.value = next;
+      if (document.activeElement !== input || !input.setSelectionRange) return;
+      var pos = next.length;
+      while (pos > 0 && after > 0) { pos--; if (/\d/.test(next.charAt(pos))) after--; }
+      input.setSelectionRange(pos, pos);
+    });
+    function body() { return mobileBody(iso, input.value); }
+    return {
+      control: control, country: cc, body: body,
+      key: function () { return mobileKey(iso, input.value); },
+      error: function (changed) {
+        if (!body()) return "Enter a mobile number.";
+        if (changed && iso !== "PH" && input.value.trim().charAt(0) !== "+" && national(iso, input.value).length < countryOf(iso)[3]) return "Enter a complete mobile number.";
+        return "";
+      }
+    };
+  }
+
   function open(o) {
     if (current) current(false);
     var D = o.D, opener = o.opener || null, closed = false, combos = [], n = ++uid;
     var creating = o.contactId == null || o.contactId === "";
 
-    function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
-    function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
-    function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
+    var h = maker(D);
     function btn(label, kind) { var b = h("button", "no-btn " + (kind === "primary" ? "no-btn-primary" : "no-btn-ghost"), label); b.setAttribute("type", "button"); return b; }
     function busy(b, on) { if (on) { b.setAttribute("aria-busy", "true"); b.disabled = true; } else { b.removeAttribute("aria-busy"); b.disabled = false; } }
 
@@ -149,89 +281,7 @@
 
     function formError(text) { live.textContent = text; live.hidden = !text; }
 
-    /* ---------- house dropdown: a text box with its own list, never a native select ----------
-       c = { id, label, options() -> [[value, text]], value() -> current value ("" for none), pick(value), placeholder, onType(q) } */
-    function combo(c) {
-      var wrap = h("div", "ce-combo"), box = h("div", "ce-combo-box"), panel = h("div", "ce-combo-panel"), rows = [], active = -1, typed = "";
-      var input = D.el("input", { id: c.id, "class": "ce-combo-input", type: "text", role: "combobox", autocomplete: "off", spellcheck: "false", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": c.id + "-list" });
-      if (c.label) input.setAttribute("aria-label", c.label);
-      if (c.placeholder) input.setAttribute("placeholder", c.placeholder);
-      panel.setAttribute("id", c.id + "-list"); panel.setAttribute("role", "listbox"); panel.hidden = true;
-      add(box, input, h("span", "ce-caret")); add(wrap, box, panel);
-      function chosen() {
-        var v = c.value(), hit = c.options().filter(function (op) { return op[0] === v; })[0];
-        if (c.closed) return c.closed(v);
-        return hit && v !== "" ? hit[1] : "";
-      }
-      function isOpen() { return !panel.hidden; }
-      function mark(i) {
-        active = i;
-        rows.forEach(function (r, k) { r.node.classList.toggle("is-active", k === i); });
-        if (i >= 0) input.setAttribute("aria-activedescendant", rows[i].node.id); else input.removeAttribute("aria-activedescendant");
-      }
-      function draw() {
-        clear(panel); rows = [];
-        var count = 0;
-        c.options().forEach(function (op) {
-          if (typed && !c.onType && op[1].toLowerCase().indexOf(typed) < 0) return;
-          var on = op[0] === c.value();
-          var row = h("div", "ce-opt" + (on ? " is-selected" : ""), op[1]);
-          row.setAttribute("id", c.id + "-opt-" + count++); row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(on));
-          if (op[2]) {
-            row.classList.add("is-disabled"); row.setAttribute("aria-disabled", "true");
-            if (op[3]) row.appendChild(h("span", "ce-opt-note", op[3]));
-            panel.appendChild(row); return;
-          }
-          function choose() { c.pick(op[0]); shut(); input.focus(); }
-          row.addEventListener("click", choose);
-          rows.push({ node: row, choose: choose }); panel.appendChild(row);
-        });
-        if (!rows.length) panel.appendChild(h("div", "ce-opt is-none", "No matches"));
-        mark(-1);
-      }
-      function place() {
-        if (!box.getBoundingClientRect || !panel.style) return;
-        var r = box.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 200 && r.top > below;
-        var width = c.wide ? Math.min(c.wide, window.innerWidth - 16) : r.width;
-        panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + "px"; panel.style.width = width + "px";
-        panel.style.maxHeight = Math.max(120, Math.min(280, (up ? r.top : below) - 16)) + "px";
-        panel.style.top = up ? "auto" : (r.bottom + 6) + "px";
-        panel.style.bottom = up ? (window.innerHeight - r.top + 6) + "px" : "auto";
-      }
-      function onScroll(e) { if (!panel.contains || !panel.contains(e.target)) shut(); }
-      function onDoc(e) { if (!wrap.contains || !wrap.contains(e.target)) shut(); }
-      function show() {
-        if (isOpen()) return;
-        panel.hidden = false; wrap.classList.add("is-open"); input.setAttribute("aria-expanded", "true");
-        if (c.search) { input.value = ""; input.setAttribute("placeholder", "Search"); }
-        draw(); place();
-        window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
-      }
-      function shut() {
-        panel.hidden = true; wrap.classList.remove("is-open"); input.setAttribute("aria-expanded", "false"); typed = ""; input.value = chosen(); mark(-1);
-        window.removeEventListener("resize", place); document.removeEventListener("scroll", onScroll, true); document.removeEventListener("click", onDoc);
-      }
-      box.addEventListener("click", function () { show(); input.focus(); });
-      input.addEventListener("input", function () {
-        typed = input.value.trim().toLowerCase(); show(); draw();
-        if (c.onType) c.onType(input.value.trim());
-      });
-      input.addEventListener("keydown", function (e) {
-        if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && input.value !== "" && input.value === chosen()) input.value = "";
-        if (e.key === "Tab") { shut(); return; }
-        if (e.key === "Escape" && isOpen()) { e.preventDefault(); e.stopPropagation(); shut(); return; }
-        if (e.key === "Enter") { e.preventDefault(); if (isOpen() && active >= 0) rows[active].choose(); else show(); return; }
-        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-        e.preventDefault();
-        if (!isOpen()) { show(); return; }
-        var d = e.key === "ArrowDown" ? 1 : -1, len = rows.length;
-        if (len) mark(active < 0 ? (d > 0 ? 0 : len - 1) : (active + d + len) % len);
-      });
-      input.value = chosen();
-      var api = { wrap: wrap, input: input, shut: shut, sync: function () { input.value = chosen(); }, redraw: function () { if (isOpen()) draw(); } };
-      combos.push(api);
-      return api;
-    }
+    function combo(c) { var api = comboBox(D, c); combos.push(api); return api; }
 
     /* ---------- fields ---------- */
     var fields = {}; /* API field name -> { err, input } for inline errors */
@@ -344,43 +394,17 @@
     /* ---------- the form ---------- */
     function form(c, groups) {
       var mg = isMain(c.main_group) ? c.main_group : null;
-      var moved = splitPlus(c.mobile), iso = moved ? moved.iso : "PH";
-      /* a number of no listed country stays as written, with its "+" */
-      var shown = moved ? shownMobile(iso, moved.rest) : (str(c.mobile).trim().charAt(0) === "+" ? str(c.mobile).trim() : shownMobile(iso, c.mobile));
-      var orig = { first_name: str(c.first_name).trim(), last_name: str(c.last_name).trim(), mobile: mobileKey(iso, shown) };
+      var mobile = textInput("mobile", "", { inputmode: "tel" }), mb = mobileBox(D, mobile, c.mobile);
+      combos.push(mb.country);
+      var orig = { first_name: str(c.first_name).trim(), last_name: str(c.last_name).trim(), mobile: mb.key() };
       var have = (Array.isArray(c.groups) ? c.groups : []).map(function (g) { return g && typeof g === "object" ? g.id : g; }).filter(function (id) { return id != null; });
       var origGroups = idsKey(have);
 
       var first = textInput("first_name", orig.first_name), last = textInput("last_name", orig.last_name);
-      var mobile = textInput("mobile", shown, { inputmode: "tel" }), mobileControl = h("div", "ce-phone");
-      function placeholder() { mobile.setAttribute("placeholder", iso === "PH" ? "9XX XXX XXXX" : new Array(countryOf(iso)[4] + 1).join("X")); }
-      var cc = combo({
-        id: "ce-" + n + "-country", label: "Country", search: true, wide: 340,
-        options: function () { return COUNTRIES.map(function (k) { return [k[0], k[1] + " (+" + k[2] + ")"]; }); },
-        value: function () { return iso; },
-        closed: function (v) { return v + " +" + countryOf(v)[2]; },
-        pick: function (v) { iso = v; cc.sync(); placeholder(); mobile.value = shownMobile(iso, mobile.value); }
-      });
-      cc.wrap.classList.add("ce-cc");
-      add(mobileControl, cc.wrap, mobile);
-      placeholder();
-      mobile.addEventListener("input", function () {
-        var typed = mobile.value, plus = splitPlus(typed);
-        if (plus) { iso = plus.iso; cc.sync(); placeholder(); typed = plus.rest; }
-        else if (typed.trim().charAt(0) === "+") return;
-        var next = shownMobile(iso, typed);
-        if (next === mobile.value) return;
-        var at = mobile.selectionStart == null ? mobile.value.length : mobile.selectionStart, after = onlyDigits(mobile.value.slice(at)).length;
-        mobile.value = next;
-        if (document.activeElement !== mobile || !mobile.setSelectionRange) return;
-        var pos = next.length;
-        while (pos > 0 && after > 0) { pos--; if (/\d/.test(next.charAt(pos))) after--; }
-        mobile.setSelectionRange(pos, pos);
-      });
       var who = section("");
       var names = h("div", "ce-two");
       add(names, field("first_name", "First name", first, first, null, true), field("last_name", "Last name", last, last));
-      add(who, names, field("mobile", "Mobile number", mobileControl, mobile, "One contact per number.", true));
+      add(who, names, field("mobile", "Mobile number", mb.control, mobile, "One contact per number.", true));
 
       /* username, main group, rank */
       var account = null, username = null, origUser = mg ? str(mg.username) : "", kind = mg ? str(mg.kind) : "";
@@ -459,7 +483,7 @@
       add(body, who, account, gsec);
 
       function changes() {
-        var now = { first_name: first.value.trim(), last_name: last.value.trim(), mobile: mobileBody(iso, mobile.value) };
+        var now = { first_name: first.value.trim(), last_name: last.value.trim(), mobile: mb.body() };
         var groupsNow = picked.concat(kept);
         var out = {};
         if (creating) {
@@ -470,7 +494,7 @@
         }
         if (now.first_name !== orig.first_name) out.first_name = now.first_name;
         if (now.last_name !== orig.last_name) out.last_name = now.last_name;
-        if (mobileKey(iso, mobile.value) !== orig.mobile) out.mobile = now.mobile;
+        if (mb.key() !== orig.mobile) out.mobile = now.mobile;
         if (idsKey(groupsNow) !== origGroups) out.groups = groupsNow;
         if (kind && kind !== origKind) out.main_group = kind;
         if (username && username.value.trim() !== origUser) out.username = username.value.trim();
@@ -496,9 +520,7 @@
         formError(""); for (var name in fields) showErr(fields[name], "");
         var sent = changes(), ok = true;
         if (!first.value.trim()) { fail("first_name", "Enter a first name"); ok = false; }
-        var bad = "";
-        if (!mobileBody(iso, mobile.value)) bad = "Enter a mobile number.";
-        else if ((creating || mobileKey(iso, mobile.value) !== orig.mobile) && iso !== "PH" && mobile.value.trim().charAt(0) !== "+" && national(iso, mobile.value).length < countryOf(iso)[3]) bad = "Enter a complete mobile number.";
+        var bad = mb.error(creating || mb.key() !== orig.mobile);
         if (bad) { fail("mobile", bad); ok = false; }
         if (username && origUser && !username.value.trim()) { fail("username", "Enter a username."); ok = false; }
         if (!ok) { (!first.value.trim() ? first : (bad ? mobile : username)).focus(); return; }
@@ -513,7 +535,7 @@
             var data = res.data || {};
             if (!ranked) { busy(save, false); done(data, message); return; }
             /* what is saved is the new starting point, so a second try sends only the rank */
-            orig = { first_name: first.value.trim(), last_name: last.value.trim(), mobile: mobileKey(iso, mobile.value) };
+            orig = { first_name: first.value.trim(), last_name: last.value.trim(), mobile: mb.key() };
             origGroups = idsKey(picked.concat(kept)); origKind = kind;
             if (username) origUser = username.value.trim();
             if (creating) { creating = false; o.contactId = data.id; } /* a second try must not add the contact again */
@@ -551,5 +573,5 @@
     return close;
   }
 
-  window.NOContactEditor = { open: open, countries: COUNTRIES };
+  window.NOContactEditor = { open: open, countries: COUNTRIES, mobileBox: mobileBox };
 })();

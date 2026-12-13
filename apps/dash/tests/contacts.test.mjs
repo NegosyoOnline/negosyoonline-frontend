@@ -289,7 +289,7 @@ test("add a contact: mobile is required; the body carries names, mobile and grou
   d.$("ct-agroup").value = "g2";
   await d.click(d.press(dlg, "Add contact"));
   const post = d.calls.find((c) => c.method === "POST" && c.path === BASE);
-  assert.deepEqual(post.body, { first_name: "Lito", last_name: "", mobile: "0917 111 2222", groups: ["g2"] });
+  assert.deepEqual(post.body, { first_name: "Lito", last_name: "", mobile: "09171112222", groups: ["g2"] });
   assert.equal(d.slot().children.length, 0, "dialog closed");
   assert.equal(d.list().filter((c) => c === "GET " + BASE).length, 2, "list read again");
 });
@@ -981,4 +981,21 @@ test("delete: no Delete button where the server says can_delete false; a 403 say
   await d.click(del(d));
   await d.click(d.press(d.slot(), "Delete contact"));
   assert.deepEqual(toasts, [["Only Prospect contacts can be deleted.", "error"]]);
+});
+
+test("add a contact: the mobile box has the country picker; PH goes as 09..., another country as +CC (CONTACT-UPDATE-FIXES-2)", async () => {
+  const d = boot();
+  await d.open();
+  await d.click(d.root().all((n) => n.classList.contains("ct-plus"))[0]);
+  const dlg = d.slot(), country = d.$("ct-country");
+  assert.equal(country.value, "PH +63");
+  country.parentNode.fire("click");
+  country.parentNode.parentNode.all((n) => n.classList.contains("ce-opt") && n.textContent === "Singapore (+65)")[0].fire("click");
+  assert.equal(country.value, "SG +65");
+  d.$("ct-first").value = "Lito"; d.input(d.$("ct-mobile"), "9123");
+  await d.click(d.press(dlg, "Add contact"));
+  assert.ok(dlg.textContent.includes("Enter a complete mobile number."));
+  d.input(d.$("ct-mobile"), "9123 4567");
+  await d.click(d.press(dlg, "Add contact"));
+  assert.equal(d.calls.find((c) => c.method === "POST" && c.path === BASE).body.mobile, "+6591234567");
 });

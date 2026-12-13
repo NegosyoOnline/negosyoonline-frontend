@@ -20,6 +20,9 @@
 .ce-phone .ce-cc .ce-combo-box { min-height: 42px; border: 0; background: transparent; }
 .ce-phone .ce-cc .ce-combo-input { width: 100%; }
 .ce-phone .ce-input { flex: 1; min-width: 0; min-height: 42px; padding-left: 8px; border: 0; background: transparent; }
+.ce-phone:has(.ce-input[aria-invalid="true"]) { border-color: var(--err-line); }
+/* in the "+ Add contact" popup the input also carries that popup's .ct-input, whose id rule would draw a second box */
+#ct-dialog-slot .ce-phone .ce-input { flex: 1; width: auto; min-width: 0; min-height: 42px; padding-left: 8px; border: 0; background: transparent; box-shadow: none; }
 .ce-hint { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--meta); overflow-wrap: anywhere; }
 .ce-error, .ce-formerr { margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: var(--err-h); }
 .ce-formerr { padding: 0 24px 8px; }

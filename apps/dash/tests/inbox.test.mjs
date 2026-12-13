@@ -2528,7 +2528,7 @@ test("sms New text: Add contact at the right of the title opens the popup (first
   d.$("ct-first").value = " Lito "; d.$("ct-mobile").value = "0917 111 2222"; d.$("ct-agroup").value = "g2";
   await d.click(d.press(slot, "Add contact")); await settle();
   const post = d.calls.find((c) => c.method === "POST" && c.path === "/sites/" + A + "/contacts/");
-  assert.deepEqual(post.body, { first_name: "Lito", last_name: "", mobile: "0917 111 2222", groups: ["g2"] });
+  assert.deepEqual(post.body, { first_name: "Lito", last_name: "", mobile: "09171112222", groups: ["g2"] });
   assert.equal(slot.children.length, 0, "popup closed");
   assert.equal(d.$("ib-sms-pick").value, "c:c9", "the new contact is selected in the picker");
   assert.equal(comboInput(d, "ib-sms-pick").value, "Lito · 0917 *** 2222");

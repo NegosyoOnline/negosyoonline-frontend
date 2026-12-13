@@ -77,9 +77,10 @@ for (const file of ["store-contacts.js", "sms-contacts.js"]) {
 }
 
 test("the contact and distributor scripts wrap their field in the house +63 box and the pages load phone-box.js", () => {
-  for (const file of ["store-contacts.js", "sms-contacts.js"]) {
-    const src = read(file);
-    assert.equal((src.match(/phoneBox\(mobile\)/g) ?? []).length, file === "sms-contacts.js" ? 2 : 1, file); // Add contact, and the edit form where the script has its own
+  for (const file of ["store-contacts.js", "sms-contacts.js"]) assert.match(read(file), /window\.NOContactEditor\.mobileBox\(D, mobile, ""\)/, file); // "+ Add contact" has the country picker (CONTACT-UPDATE-FIXES-2)
+  { // the SMS script's own edit form keeps the +63 box; the store owner's edit is the shared contact editor
+    const src = read("sms-contacts.js");
+    assert.equal((src.match(/phoneBox\(mobile\)/g) ?? []).length, 1);
     assert.match(src, /h\("div", "po-phone"\)/);
     assert.match(src, /h\("span", "po-phone-prefix", "\+63"\)/);
   }

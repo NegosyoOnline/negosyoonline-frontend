@@ -920,3 +920,16 @@ test("delete refused with 403: the server's message is toasted and the list is r
   assert.deepEqual(h.toasts.map((t) => [t[0], t[2]]), [[message, "error"]]);
   assert.equal(reads(), before + 1);
 });
+
+test("+ Add contact has the country picker: PH goes as 09..., another country as +CC (CONTACT-UPDATE-FIXES-2)", async () => {
+  for (const [country, typed, sent] of [["", "917 123 4567", "09171234567"], ["Singapore (+65)", "9123 4567", "+6591234567"]]) {
+    const h = await uplineHarness(null, () => FOUND, { button: "Add contact" });
+    if (country) { (h.byId("country") as unknown as { parentNode: N0 }).parentNode.fire("click"); h.options("country").filter((o) => (o as unknown as { textContent: string }).textContent === country)[0].fire("click"); }
+    h.byId("first").value = "Lito";
+    h.byId("mobile").value = typed; h.byId("mobile").fire("input");
+    h.slot.all((n) => n.tagName === "BUTTON" && n.textContent === "Add contact")[0].fire("click");
+    await h.tick();
+    assert.equal(h.calls.find((c) => c.m === "POST" && /\/contacts\/(add\/)?$/.test(c.url))?.body?.mobile, sent);
+  }
+});
+type N0 = { fire(t: string): unknown };

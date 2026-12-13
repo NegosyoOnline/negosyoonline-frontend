@@ -162,12 +162,24 @@ test("memberOwnerPing sends the secret and {host, token}, and only {ok: true} is
 const plan = (method: string, path: string): Plan | null => planOf(method, path.split("/"), {}, {});
 
 test("the owner proxy relays every pack order action, onboarding-link included (z8uq9mqc4b), as a POST with the body as it is", () => {
-  for (const kind of ["approve", "reject", "shipment", "shipment/correct", "delivery", "return", "address", "contact", "onboarding-link"]) {
+  for (const kind of ["approve", "reject", "shipment", "shipment/correct", "delivery", "return", "address", "contact", "onboarding-link", "registration-entry"]) {
     assert.deepEqual(planOf("POST", ["pack", "orders", "o1", ...kind.split("/")], {}, {}), { path: `pack/orders/o1/${kind}`, payload: {}, adapt: planOf("POST", ["pack", "orders", "o1", ...kind.split("/")], {}, {})!.adapt }, kind);
   }
   assert.equal(plan("GET", "pack/orders/o1/onboarding-link"), null, "a GET is not relayed");
   assert.equal(plan("POST", "pack/orders/o1/onboarding-link/x"), null);
   assert.equal(plan("POST", "pack/orders/o1/onboarding"), null);
+});
+
+test("registration-entry (OWNER-REG-ENTRY, z8uq9mtbpw): a POST is planned with its body untouched and goes to the owner route with host and token; a GET and a look-alike are not", async () => {
+  const body = { date_of_birth: "1990-05-17", desired_username: "anasantos1", alternate_username: "anasantos2", delivery_address: { receiver_name: "Ana" }, state_version: 4 };
+  const p = planOf("POST", ["pack", "orders", "o1", "registration-entry"], {}, body)!;
+  assert.equal(p.path, "pack/orders/o1/registration-entry"); assert.deepEqual(p.payload, body);
+  assert.equal(plan("GET", "pack/orders/o1/registration-entry"), null);
+  assert.equal(plan("POST", "pack/orders/o1/registration-entry/x"), null);
+  assert.equal(plan("POST", "pack/orders/o1/registration"), null);
+  const f = fake({ "member/owner/pack/orders/o1/registration-entry": [OK] });
+  await memberOwner({ host: "demo.negosyotest.com", token: TOKEN, visitor_ip: "1.2.3.4", plan: p }, { env, fetchImpl: f.fetchImpl, log: () => {} });
+  assert.deepEqual(f.calls[0].body, { ...body, host: "demo.negosyotest.com", token: TOKEN, visitor_ip: "1.2.3.4" });
 });
 
 test("the owner proxy's allow-list has ping (S0), the Orders routes (S1) and the Store Inbox routes (S3), and refuses everything else", () => {

@@ -13,12 +13,12 @@ test("contact-editor.js and contact-editor.css are byte for byte the dash's", ()
   for (const f of ["js/contact-editor.js", "css/contact-editor.css"]) assert.equal(read(path.join(OWN, f)), read(path.join(DASH, f)), f);
 });
 
-test("both storefront inboxes draw the full number and the contact button as the dash does; only the store owner passes upline and rank", () => {
+test("both storefront inboxes draw the full number and the contact button as the dash does; only the store owner passes rank", () => {
   const part = (src: string) => src.slice(src.indexOf("function contactButton(person)"), src.indexOf("\n  }\n", src.indexOf("function contactButton(person)")));
   const dash = part(read(path.join(DASH, "js", "inbox.js")));
   assert.ok(dash.includes("Save as contact") && dash.includes("Update contact"));
   const owner = read(path.join(OWN, "js", "store-inbox.js")), member = read(path.join(OWN, "js", "sms-inbox.js"));
-  assert.equal(part(owner), dash.replace("opener: b,", "opener: b, upline: true, rank: true,"));
+  assert.equal(part(owner), dash.replace("opener: b,", "opener: b, rank: true,"));
   assert.equal(part(member), dash);
   for (const src of [owner, member]) assert.ok(src.includes('line("Mobile", d.person ? phoneText(d.mobile) : d.mobile)') && src.includes("mobile: headMobile(channel, t)"));
 });

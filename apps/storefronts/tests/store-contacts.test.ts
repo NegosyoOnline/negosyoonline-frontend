@@ -475,7 +475,7 @@ test("the owner shim passes contacts/upline and contacts/upline/candidates (POST
   for (const [m, p] of [["GET", "contacts/upline"], ["PATCH", "contacts/upline"], ["DELETE", "contacts/upline"], ["GET", "contacts/upline/candidates"], ["POST", "contacts/upline/x"]]) assert.equal(plan(m, p, {}, {}), null, `${m} ${p}`);
 });
 
-async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (url: string, body: Record<string, unknown> | null) => { ok: boolean; status: number; body: unknown }) {
+async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (url: string, body: Record<string, unknown> | null) => { ok: boolean; status: number; body: unknown }, o: { button?: string; api?: string; rowGroups?: unknown[] } = {}) {
   const { makeDocument } = await import("./dom.mjs");
   const vm = await import("node:vm");
   type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; value: string; hidden: boolean; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; tagName: string };
@@ -483,8 +483,9 @@ async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (u
   const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
   for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
   doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  if (o.api) (doc as unknown as { querySelector: (s: string) => unknown }).querySelector = (s) => (s === "[data-owner-api]" ? { getAttribute: () => o.api } : null);
   (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
-  const ROW = { id: "c1", first_name: "Ana", last_name: "", mobile: "+639170000001", groups: [{ id: "g1", name: "Distributors", builtin: true }] };
+  const ROW = { id: "c1", first_name: "Ana", last_name: "", mobile: "+639170000001", groups: o.rowGroups ?? [{ id: "g1", name: "Distributors", builtin: true }] };
   const mg = mgExtra && { editable: false, kind: "distributor", kind_label: "Distributor", choice: "distributor", choice_label: "Distributor", group: "Distributors", ...mgExtra };
   const calls: { m: string; url: string; body: Record<string, unknown> | null }[] = [];
   const fetch = (url: string, opts: { method: string; body?: string }) => {
@@ -504,45 +505,88 @@ async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (u
   for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   const tick = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
   await tick(12);
-  section.all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Edit Ana")[0].fire("click");
+  const rowButtons = () => section.all((n) => n.tagName === "BUTTON" && (n.getAttribute("aria-label") ?? "").endsWith("Ana")).map((n) => n.getAttribute("aria-label"));
+  section.all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === (o.button ?? "Edit Ana"))[0]?.fire("click");
   await tick();
   const slot = doc.body.all((n) => n.getAttribute("role") === "dialog")[0];
   const byId = (name: string) => slot.all((n) => n.tagName === "INPUT" && (n.getAttribute("id") ?? "").endsWith(`-${name}`))[0];
   const options = (name: string) => (byId(name) as unknown as { parentNode: { parentNode: N } }).parentNode.parentNode.all((n) => n.getAttribute("role") === "option");
   const type = async (name: string, q: string) => { const i = byId(name); i.value = q; i.fire("input"); await new Promise((r) => setTimeout(r, 350)); await tick(); };
-  const save = async () => { slot.all((n) => n.tagName === "BUTTON" && n.textContent === "Save contact")[0].fire("click"); await tick(); };
-  return { slot, calls, tick, byId, options, type, save };
+  const open = (name: string) => (byId(name) as unknown as { parentNode: N }).parentNode.fire("click");
+  const hiddenField = (name: string) => (byId(name) as unknown as { parentNode: { parentNode: { parentNode: N } } }).parentNode.parentNode.parentNode.hidden;
+  const save = async () => { slot.all((n) => n.tagName === "BUTTON" && n.textContent.startsWith("Save"))[0].fire("click"); await tick(); };
+  const names = () => slot.all((n) => n.tagName === "INPUT").map((n) => (n.getAttribute("id") ?? "").replace(/^ce-\d+-/, ""));
+  return { slot, calls, tick, byId, options, type, save, open, hiddenField, names, rowButtons };
 }
 const UPLINE = { sponsor_username: "joy", sponsor_name: "Joy Reyes", diamond_username: "", diamond_name: "" };
 
 const FOUND = { ok: true, status: 200, body: { results: [{ username: "ben", name: "Ben Cruz", rank_label: "Diamond ED" }, { username: "cy", name: "Cy Lim", rank_label: null }] } };
 
-test("Edit contact: Sponsor and Diamond show for a member or Legacy person, search as the owner types and save with the one Save; No sponsor clears (OWNER-TRANSFER-SPONSOR-DIAMOND)", async () => {
-  const h = await uplineHarness({ invite_id: "inv_1", member_id: "mem_1", username: "ana", upline: UPLINE }, () => FOUND);
+const UPLINE_SHEET = { button: "Update upline of Ana" };
+
+test("Update upline: its own sheet with Sponsor and Diamond only, no reason; search as the owner types; No sponsor clears (CONTACT-UPDATE-FIXES-1)", async () => {
+  const h = await uplineHarness({ invite_id: "inv_1", member_id: "mem_1", username: "ana", upline: UPLINE }, () => FOUND, UPLINE_SHEET);
+  assert.equal(h.slot.all((n) => n.textContent === "Update upline")[0].tagName, "H2");
+  assert.deepEqual(h.names(), ["sponsor_username", "diamond_username"]);
   assert.ok(h.slot.all((n) => n.textContent === "Now: Joy Reyes (@joy)").length === 1, "the current sponsor is shown");
   assert.ok(h.slot.all((n) => n.textContent === "Now: None").length === 1, "no diamond shows None");
-  assert.equal(h.byId("reason").getAttribute("maxlength"), "200");
   await h.type("sponsor_username", "be");
   const cand = h.calls.find((c) => c.url.endsWith("/contacts/upline/candidates/"))!;
   assert.deepEqual([cand.m, cand.body], ["POST", { invite_id: "inv_1", field: "sponsor", q: "be" }]);
   const texts = h.options("sponsor_username").map((n) => n.textContent);
   assert.ok(texts.includes("Ben Cruz @ben - Diamond ED") && texts.includes("Cy Lim @cy") && texts.includes("No sponsor"), texts.join("|"));
   h.options("sponsor_username").find((n) => n.textContent === "Ben Cruz @ben - Diamond ED")!.fire("click");
-  h.byId("reason").value = " fixing the tree ";
   await h.save();
-  assert.deepEqual(h.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ sponsor_username: "ben", reason: "fixing the tree" }]);
+  assert.deepEqual(h.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ sponsor_username: "ben" }]);
 
-  const clear = await uplineHarness({ invite_id: "inv_1", upline: UPLINE }, () => FOUND);
+  const clear = await uplineHarness({ invite_id: "inv_1", upline: UPLINE }, () => FOUND, UPLINE_SHEET);
   await clear.type("sponsor_username", "x");
   clear.options("sponsor_username").find((n) => n.textContent === "No sponsor")!.fire("click");
   await clear.save();
   assert.deepEqual(clear.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ sponsor_username: "" }]);
 });
 
-test("Edit contact: an unchanged sheet sends nothing; a member without an invite searches by member_id (OWNER-TRANSFER-SPONSOR-DIAMOND)", async () => {
-  const h = await uplineHarness({ member_id: "mem_1", username: "ana", upline: UPLINE }, () => FOUND);
+test("Update upline: an unchanged sheet sends nothing; a member without an invite searches by member_id", async () => {
+  const h = await uplineHarness({ member_id: "mem_1", username: "ana", upline: UPLINE }, () => FOUND, UPLINE_SHEET);
   await h.type("diamond_username", "cy");
   assert.deepEqual(h.calls.find((c) => c.url.endsWith("/contacts/upline/candidates/"))!.body, { member_id: "mem_1", field: "diamond", q: "cy" });
+  await h.save();
+  assert.equal(h.calls.filter((c) => c.m === "PATCH").length, 0);
+});
+
+test("Update contact has no upline and no reason; the row action is the owner's, for a contact with a type only", async () => {
+  const h = await uplineHarness({ invite_id: "inv_1", member_id: "mem_1", username: "ana", upline: UPLINE }, () => FOUND);
+  for (const gone of ["sponsor_username", "diamond_username", "reason"]) assert.ok(!h.names().includes(gone), gone);
+  assert.deepEqual(h.rowButtons(), ["Edit Ana", "Update upline of Ana", "Delete Ana"]);
+  for (const o of [{ rowGroups: [] }, { api: "/dashboard/sms/api" }]) assert.deepEqual((await uplineHarness(null, () => FOUND, o)).rowButtons(), ["Edit Ana", "Delete Ana"]);
+});
+
+const KINDS = [{ code: "affiliate", label: "Affiliate" }, { code: "member", label: "Member" }, { code: "distributor", label: "Distributor" }, { code: "prospect", label: "Prospect" }];
+const CHOICES = [{ options: [{ code: "director", label: "Director" }] }];
+
+test("Main group: Prospect, Affiliate, Member, Distributor; no type reads Prospect; Rank only on Distributor, live (CONTACT-UPDATE-FIXES-1)", async () => {
+  const h = await uplineHarness({ editable: true, kind: "", kind_label: "", choice: "", kinds: KINDS, choices: CHOICES, invite_id: "inv_1" }, () => FOUND);
+  assert.equal(h.byId("main_group").value, "Prospect");
+  assert.equal(h.hiddenField("rank"), true);
+  const pick = (label: string) => { h.open("main_group"); h.options("main_group").find((n) => n.textContent === label)!.fire("click"); };
+  h.open("main_group");
+  assert.deepEqual(h.options("main_group").map((n) => n.textContent), ["Prospect", "Affiliate", "Member", "Distributor"]);
+  for (const [label, hidden] of [["Distributor", false], ["Affiliate", true], ["Distributor", false], ["Member", true], ["Prospect", true]] as const) {
+    pick(label);
+    assert.equal(h.hiddenField("rank"), hidden, label);
+  }
+  await h.save();
+  assert.equal(h.calls.filter((c) => c.m !== "GET").length, 0, "Prospect again is no change");
+});
+
+test("Main group: a disabled Prospect is shown but cannot be picked", async () => {
+  const kinds = KINDS.map((k) => (k.code === "prospect" ? { ...k, disabled: true } : k));
+  const h = await uplineHarness({ editable: true, kind: "member", kinds }, () => FOUND);
+  h.open("main_group");
+  const prospect = h.options("main_group")[0];
+  assert.deepEqual([prospect.textContent, prospect.getAttribute("aria-disabled")], ["Prospect", "true"]);
+  prospect.fire("click");
+  assert.equal(h.byId("main_group").value, "Member");
   await h.save();
   assert.equal(h.calls.filter((c) => c.m === "PATCH").length, 0);
 });

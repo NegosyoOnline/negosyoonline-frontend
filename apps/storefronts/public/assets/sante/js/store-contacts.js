@@ -664,7 +664,13 @@
     edit.addEventListener("click", function () { startEdit(c, edit); });
     del.addEventListener("click", function () { confirmDelete(c, del); });
     function slot(btn_) { return add(h("span", "jr-act-slot"), btn_); }
-    add(box2, slot(edit), slot(del)); add(ac, box2);
+    var up = null;
+    /* "Update upline" is the store owner's (the member's page names its own proxy), for a person who has a type */
+    if (type && !/^prospects?$/i.test(type) && !(document.querySelector && document.querySelector("[data-owner-api]"))) {
+      up = h("button", "jr-act"); up.setAttribute("type", "button"); up.setAttribute("aria-label", "Update upline of " + name); up.setAttribute("title", "Update upline"); up.appendChild(icon(IC.users, 20));
+      up.addEventListener("click", function () { startEdit(c, up, true); });
+    }
+    add(box2, slot(edit), up ? slot(up) : null, slot(del)); add(ac, box2);
     add(tr, who, st, mt, gt, ac); /* MY-TEAM-MOBILE-RIGHT-OF-NAME (Coach Ed, 2026-12-04): Member, Mobile, Ranks, Groups, Action; a phone card follows the same order */
     S.rowNodes[c.id] = tr;
     return tr;
@@ -678,13 +684,13 @@
     var group = String(m.group || ""), label = String(m.choice_label || "");
     return label && group && label !== "Member" && label !== "Diamond ED" ? group + " \u00b7 " + label : (group || label);
   }
-  /* Edit contact is the one shared editor (contact-editor.js): rank, username, main group, Sponsor and Diamond save with its one Save. The full mobile is
-     read only when the owner opens this one contact. */
-  function startEdit(c, opener) {
+  /* Edit contact is the one shared editor (contact-editor.js): rank, username and main group save with its one Save; Sponsor and Diamond are the row's own
+     "Update upline" sheet (CONTACT-UPDATE-FIXES-1). The full mobile is read only when the owner opens this one contact. */
+  function startEdit(c, opener, uplineOnly) {
     var mine = run;
     function live() { return mine === run && S; }
     closeEditor = window.NOContactEditor.open({
-      D: D, base: base(), site: S.site, contactId: c.id, groups: S.groups, opener: opener, upline: true, rank: true, rankNow: c.rank,
+      D: D, base: base(), site: S.site, contactId: c.id, groups: S.groups, opener: opener, uplineOnly: uplineOnly === true, rank: true, rankNow: c.rank,
       onSaved: function (row, message) { if (live()) refreshAfterChange(message); },
       onGone: function () { if (!live()) return; say("That contact is no longer available."); refreshAfterChange(""); }
     });

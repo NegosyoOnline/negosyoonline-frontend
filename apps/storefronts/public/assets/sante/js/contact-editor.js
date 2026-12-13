@@ -10,7 +10,7 @@
      displayName  the conversation's name: it fills First and Last of a new contact that has no first_name
      groups     the groups list when the caller has it; read from base + "groups/" otherwise
      opener     the button that opened the sheet: focus returns to it, and the sheet is mounted beside its page
-     upline     true where the Sponsor and Diamond search exists (the Santé store owner)
+     uplineOnly true for the store owner's "Update upline" action: the sheet is Sponsor and Diamond and nothing else
      rank       true where the owner sets a distributor's rank (the Santé store owner); rankNow is the rank the list shows
      onSaved    (contact, message) after a save; the contact is the API's answer, with rank and rank_label when the rank was saved
      onGone     the contact is no longer there
@@ -33,7 +33,12 @@
   function sameMobile(a, b) { return window.NOPhone ? window.NOPhone.digits(a) === window.NOPhone.digits(b) : a.trim() === b.trim(); }
   function idsKey(list) { return list.map(String).sort().join("\u0001"); }
   function isMain(m) { return !!(m && typeof m === "object" && (Array.isArray(m.kinds) || m.kind || m.kind_label)); }
-  function kindOptions(mg) { return (mg.kinds || []).map(function (k) { return [str(k.code), str(k.label)]; }).filter(function (o) { return o[0]; }); }
+  /* Prospect, Affiliate, Member, Distributor (CONTACT-UPDATE-FIXES-1); an option the server marks disabled is shown and cannot be picked */
+  var KIND_ORDER = ["prospect", "affiliate", "member", "distributor"];
+  function kindOptions(mg) {
+    function at(o) { var i = KIND_ORDER.indexOf(o[0]); return i < 0 ? KIND_ORDER.length : i; }
+    return (mg.kinds || []).map(function (k) { return [str(k.code), str(k.label), k.disabled === true]; }).filter(function (o) { return o[0]; }).sort(function (a, b) { return at(a) - at(b); });
+  }
   /* Ranks in ladder order: every choice but Member and Distributor. */
   function ladderRanks(mg) {
     var out = [];
@@ -72,11 +77,11 @@
     /* ---------- the sheet ---------- */
     var host = (opener && opener.closest && opener.closest(".sms-app")) || (document.querySelector && document.querySelector(".sms-app")) || document.body;
     var overlay = h("div", "ce-overlay"), sheet = h("div", "ce-sheet"), titleId = "ce-title-" + n;
-    var heading = h("h2", "ce-title", creating ? "Save as contact" : "Update contact"), body = h("div", "ce-body"), foot = h("div", "ce-foot");
+    var heading = h("h2", "ce-title", o.uplineOnly ? "Update upline" : (creating ? "Save as contact" : "Update contact")), body = h("div", "ce-body"), foot = h("div", "ce-foot");
     var live = h("p", "ce-formerr"); live.setAttribute("role", "alert"); live.hidden = true;
     heading.setAttribute("id", titleId);
     sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true"); sheet.setAttribute("aria-labelledby", titleId); sheet.setAttribute("tabindex", "-1");
-    var cancel = btn("Cancel"), save = btn("Save contact", "primary");
+    var cancel = btn("Cancel"), save = btn(o.uplineOnly ? "Save upline" : "Save contact", "primary");
     cancel.addEventListener("click", function () { close(true); });
     save.disabled = true;
     add(foot, cancel, save); add(sheet, heading, body, live, foot); add(overlay, sheet);
@@ -126,11 +131,13 @@
       }
       function draw() {
         clear(panel); rows = [];
+        var count = 0;
         c.options().forEach(function (op) {
           if (typed && !c.onType && op[1].toLowerCase().indexOf(typed) < 0) return;
           var on = op[0] === c.value();
           var row = h("div", "ce-opt" + (on ? " is-selected" : ""), op[1]);
-          row.setAttribute("id", c.id + "-opt-" + rows.length); row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(on));
+          row.setAttribute("id", c.id + "-opt-" + count++); row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(on));
+          if (op[2]) { row.classList.add("is-disabled"); row.setAttribute("aria-disabled", "true"); panel.appendChild(row); return; }
           function choose() { c.pick(op[0]); shut(); input.focus(); }
           row.addEventListener("click", choose);
           rows.push({ node: row, choose: choose }); panel.appendChild(row);
@@ -205,9 +212,92 @@
     }
     function section(title) { var s = h("section", "ce-section"); if (title) s.appendChild(h("h3", "ce-h3", title)); return s; }
 
+    function fail(name, text) {
+      var f = fields[name];
+      if (!f) return false;
+      showErr(f, text);
+      return true;
+    }
+    function answered(res) {
+      var shown = false;
+      ["first_name", "last_name", "mobile", "username", "main_group", "groups", "sponsor_username", "diamond_username"].forEach(function (name) {
+        var t = fieldOf(res, name) || (name === "username" ? fieldOf(res, "referral_username") : "");
+        if (t && fail(name, t)) shown = true;
+      });
+      if (codeOf(res) === "auto_group") { fail("groups", msgOf(res)); return; }
+      if (codeOf(res) === "already_exists") { fail("mobile", "That number is already a contact."); shown = true; }
+      if (!shown) formError(msgOf(res));
+      var bad = sheet.querySelector && sheet.querySelector('[aria-invalid="true"]');
+      if (bad && bad.focus) bad.focus();
+    }
+    function done(data, message) { close(true); if (o.onSaved) o.onSaved(data, message); }
+    /* ---------- "Update upline": Sponsor and Diamond (OWNER-TRANSFER-SPONSOR-DIAMOND; its own sheet, CONTACT-UPDATE-FIXES-1) ---------- */
+    function uplineForm(c) {
+      var mg = isMain(c.main_group) ? c.main_group : null;
+      var owner = mg && typeof mg.invite_id === "string" && mg.invite_id ? { invite_id: mg.invite_id } : (mg && mg.member_id ? { member_id: mg.member_id } : null);
+      clear(body);
+      if (!owner) { formError("This contact has no upline to set."); return; }
+      /* the server searches the store's people as the owner types */
+      var upline = [], up = mg.upline && typeof mg.upline === "object" ? mg.upline : {}, usec = section("");
+      var name = (str(c.first_name) + " " + str(c.last_name)).trim();
+      if (name) usec.appendChild(h("p", "ce-hint", name));
+      ["sponsor", "diamond"].forEach(function (k) {
+        var Cap = k === "sponsor" ? "Sponsor" : "Diamond";
+        var row = { kind: k, orig: str(up[k + "_username"]), value: str(up[k + "_username"]), name: str(up[k + "_name"]), found: [] };
+        var seq = 0, timer = null, dd, labels = {};
+        if (row.orig) labels[row.orig] = uplineLine(row.name, row.orig);
+        function options() {
+          var out = [["", "No " + k]], seen = { "": 1 };
+          function opt(v) { if (v && !seen[v]) { seen[v] = 1; out.push([v, labels[v]]); } }
+          opt(row.value); opt(row.orig);
+          row.found.forEach(opt);
+          return out;
+        }
+        dd = combo({
+          id: "ce-" + n + "-" + k + "_username", placeholder: "No " + k, options: options,
+          value: function () { return row.value; },
+          pick: function (v) { row.value = v; dd.sync(); },
+          onType: function (q) {
+            var mine = ++seq;
+            if (timer) clearTimeout(timer);
+            if (!q) { row.found = []; dd.redraw(); return; }
+            timer = setTimeout(function () {
+              if (closed) return;
+              var b = { field: k, q: q }; for (var key in owner) b[key] = owner[key];
+              D.call("POST", o.base + "upline/candidates/", b, true).then(function (res) {
+                if (closed || mine !== seq || res.status === 401) return;
+                row.found = [];
+                (res.ok ? listOf(res) : []).forEach(function (r) { if (r && str(r.username)) { labels[r.username] = candidateText(r); row.found.push(r.username); } });
+                dd.redraw();
+              });
+            }, 250);
+          }
+        });
+        add(usec, field(k + "_username", Cap, dd.wrap, dd.input, "Now: " + uplineLine(row.name, row.orig)));
+        upline.push(row);
+      });
+      body.appendChild(usec);
+
+      save.disabled = false;
+      save.addEventListener("click", function () {
+        formError(""); for (var key in fields) showErr(fields[key], "");
+        var sent = {};
+        upline.forEach(function (r) { if (r.value !== r.orig) sent[r.kind + "_username"] = r.value; });
+        if (!Object.keys(sent).length) { close(true); return; }
+        busy(save, true);
+        D.call("PATCH", o.base + encodeURIComponent(o.contactId) + "/", sent, true).then(function (res) {
+          if (closed || res.status === 401) return;
+          busy(save, false);
+          if (res.ok) { done(res.data || {}, "Upline saved."); return; }
+          if (res.status === 404) { close(false); if (o.onGone) o.onGone(); return; }
+          answered(res);
+        });
+      });
+    }
+
     /* ---------- the form ---------- */
     function form(c, groups) {
-      var mg = !creating && isMain(c.main_group) ? c.main_group : null;
+      var mg = isMain(c.main_group) ? c.main_group : null;
       var orig = { first_name: str(c.first_name).trim(), last_name: str(c.last_name).trim(), mobile: str(c.mobile).trim() };
       var have = (Array.isArray(c.groups) ? c.groups : []).map(function (g) { return g && typeof g === "object" ? g.id : g; }).filter(function (id) { return id != null; });
       var origGroups = idsKey(have);
@@ -226,7 +316,10 @@
       add(who, names, field("mobile", "Mobile number", mobileControl, mobile, "One contact per number.", true));
 
       /* username, main group, rank */
-      var account = null, username = null, origUser = mg ? str(mg.username) : "", kind = mg ? str(mg.kind) : "", origKind = kind;
+      var account = null, username = null, origUser = mg ? str(mg.username) : "", kind = mg ? str(mg.kind) : "";
+      /* no Affiliate, Member or Distributor type reads Prospect */
+      if (mg && !kind && (mg.kinds || []).some(function (k) { return k.code === "prospect"; })) kind = "prospect";
+      var origKind = kind;
       var rank = null, origRank = "", rankValue = "", rankBox = null;
       if (mg) {
         account = section("Account");
@@ -295,89 +388,28 @@
       var gsec = section("");
       add(gsec, field("groups", "Groups", gbox, adder.input, choosable.length ? null : "No groups yet. Add one with New group."));
 
-      /* Sponsor and Diamond (OWNER-TRANSFER-SPONSOR-DIAMOND, z8uq9mtbrq): the server searches the store's people as the owner types */
-      var upline = [], usec = null, reason = null;
-      var owner = mg && typeof mg.invite_id === "string" && mg.invite_id ? { invite_id: mg.invite_id } : (mg && mg.member_id ? { member_id: mg.member_id } : null);
-      if (o.upline && owner) {
-        var up = mg.upline && typeof mg.upline === "object" ? mg.upline : {};
-        usec = section("Upline");
-        ["sponsor", "diamond"].forEach(function (k) {
-          var Cap = k === "sponsor" ? "Sponsor" : "Diamond";
-          var row = { kind: k, orig: str(up[k + "_username"]), value: str(up[k + "_username"]), name: str(up[k + "_name"]), found: [] };
-          var seq = 0, timer = null, dd, labels = {};
-          if (row.orig) labels[row.orig] = uplineLine(row.name, row.orig);
-          function options() {
-            var out = [["", "No " + k]], seen = { "": 1 };
-            function opt(v) { if (v && !seen[v]) { seen[v] = 1; out.push([v, labels[v]]); } }
-            opt(row.value); opt(row.orig);
-            row.found.forEach(opt);
-            return out;
-          }
-          dd = combo({
-            id: "ce-" + n + "-" + k + "_username", placeholder: "No " + k, options: options,
-            value: function () { return row.value; },
-            pick: function (v) { row.value = v; dd.sync(); },
-            onType: function (q) {
-              var mine = ++seq;
-              if (timer) clearTimeout(timer);
-              if (!q) { row.found = []; dd.redraw(); return; }
-              timer = setTimeout(function () {
-                if (closed) return;
-                var b = { field: k, q: q }; for (var key in owner) b[key] = owner[key];
-                D.call("POST", o.base + "upline/candidates/", b, true).then(function (res) {
-                  if (closed || mine !== seq || res.status === 401) return;
-                  row.found = [];
-                  (res.ok ? listOf(res) : []).forEach(function (r) { if (r && str(r.username)) { labels[r.username] = candidateText(r); row.found.push(r.username); } });
-                  dd.redraw();
-                });
-              }, 250);
-            }
-          });
-          add(usec, field(k + "_username", Cap, dd.wrap, dd.input, "Now: " + uplineLine(row.name, row.orig)));
-          upline.push(row);
-        });
-        reason = textInput("reason", "", { maxlength: "200", autocapitalize: "sentences" });
-        add(usec, field("reason", "Reason (optional)", reason, reason, "Kept with the change in your records."));
-      }
-
       clear(body);
-      add(body, who, account, gsec, usec);
+      add(body, who, account, gsec);
 
       function changes() {
         var now = { first_name: first.value.trim(), last_name: last.value.trim(), mobile: mobileBody(mobile.value) };
         var groupsNow = picked.concat(kept);
-        if (creating) return { first_name: now.first_name, last_name: now.last_name, mobile: now.mobile, groups: groupsNow };
         var out = {};
+        if (creating) {
+          out = { first_name: now.first_name, last_name: now.last_name, mobile: now.mobile, groups: groupsNow };
+          if (kind && kind !== "prospect") out.main_group = kind;
+          if (username && username.value.trim() !== origUser) out.username = username.value.trim();
+          return out;
+        }
         if (now.first_name !== orig.first_name) out.first_name = now.first_name;
         if (now.last_name !== orig.last_name) out.last_name = now.last_name;
         if (!sameMobile(now.mobile, orig.mobile)) out.mobile = now.mobile;
         if (idsKey(groupsNow) !== origGroups) out.groups = groupsNow;
         if (kind && kind !== origKind) out.main_group = kind;
         if (username && username.value.trim() !== origUser) out.username = username.value.trim();
-        upline.forEach(function (r) { if (r.value !== r.orig) out[r.kind + "_username"] = r.value; });
-        if (reason && reason.value.trim() && ("sponsor_username" in out || "diamond_username" in out)) out.reason = reason.value.trim();
         return out;
       }
       function rankChanged() { return !!(rank && kind === "distributor" && rankValue !== origRank); }
-      function fail(name, text) {
-        var f = fields[name];
-        if (!f) return false;
-        showErr(f, text);
-        return true;
-      }
-      function answered(res) {
-        var shown = false;
-        ["first_name", "last_name", "mobile", "username", "main_group", "groups", "sponsor_username", "diamond_username", "reason"].forEach(function (name) {
-          var t = fieldOf(res, name) || (name === "username" ? fieldOf(res, "referral_username") : "");
-          if (t && fail(name, t)) shown = true;
-        });
-        if (codeOf(res) === "auto_group") { fail("groups", msgOf(res)); return; }
-        if (codeOf(res) === "already_exists") { fail("mobile", "That number is already a contact."); shown = true; }
-        if (!shown) formError(msgOf(res));
-        var bad = sheet.querySelector && sheet.querySelector('[aria-invalid="true"]');
-        if (bad && bad.focus) bad.focus();
-      }
-      function done(data, message) { close(true); if (o.onSaved) o.onSaved(data, message); }
       function saveRank(data, message) {
         D.call("POST", "/sites/" + o.site + "/members/distributors/" + encodeURIComponent(mg.invite_id) + "/rank/", { rank: rankValue }, true).then(function (res) {
           if (closed || res.status === 401) return;
@@ -414,7 +446,7 @@
             orig = { first_name: first.value.trim(), last_name: last.value.trim(), mobile: mobileBody(mobile.value) };
             origGroups = idsKey(picked.concat(kept)); origKind = kind;
             if (username) origUser = username.value.trim();
-            upline.forEach(function (r) { r.orig = r.value; });
+            if (creating) { creating = false; o.contactId = data.id; } /* a second try must not add the contact again */
             saveRank(data, message);
             return;
           }
@@ -428,6 +460,7 @@
     /* ---------- reads ---------- */
     body.appendChild(h("p", "ce-hint", "Loading..."));
     function loadGroups() {
+      if (o.uplineOnly) return Promise.resolve([]);
       if (Array.isArray(o.groups)) return Promise.resolve(o.groups);
       /* groups are optional: when they cannot be read the sheet still opens */
       return D.call("GET", o.base + "groups/", null, true).then(function (res) { return res.ok ? listOf(res) : []; });
@@ -442,7 +475,7 @@
       if (res.status === 401) return;
       if (res.status === 404) { close(false); if (o.onGone) o.onGone(); return; }
       if (!res.ok) { clear(body); formError(msgOf(res)); return; }
-      form(res.data || {}, got[1]);
+      if (o.uplineOnly) uplineForm(res.data || {}); else form(res.data || {}, got[1]);
     });
 
     return close;

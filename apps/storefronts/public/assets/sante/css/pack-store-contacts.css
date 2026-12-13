@@ -116,7 +116,7 @@
 .phq .ct-acts .no-btn { min-height: 40px; display: inline-flex; align-items: center; gap: 7px; padding: 0 14px; font-size: 14px; }
 .phq .ct-acts .no-btn[hidden] { display: none; }
 .sms-app .jr-root .ct-results { min-width: 0; }
-.sms-app .jr-root .ct-tbl thead th.ct-th-act, .sms-app .jr-root .ct-tbl td.jr-pr-c-act { width: 116px; }
+.sms-app .jr-root .ct-tbl thead th.ct-th-act, .sms-app .jr-root .ct-tbl td.jr-pr-c-act { width: 164px; }
 .sms-app .jr-root .ct-tbl .jr-pr-sub, .sms-app .jr-root .ct-tbl td.ct-c-mob { white-space: nowrap; }
 .sms-app .jr-root .ct-tbl td.ct-c-mob { font-variant-numeric: tabular-nums; }
 .sms-app .jr-root .ct-chips-row { display: inline-flex; flex-wrap: wrap; gap: 6px; }

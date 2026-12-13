@@ -19,6 +19,7 @@
 
   var ZIP_AUTHORITATIVE = ['barangay', 'learned', 'city_unique'];
   var ZIP_ERROR = 'Enter the 4-digit ZIP code for this address.';
+  var BRGY_FAILED = "We couldn't load the barangays. Choose the city again to retry.";
   var PICK_ERROR = 'Choose your province, city and barangay.';
   var ZIP_SUGGESTED = 'This is the city ZIP code. Correct it if your barangay uses a different one.';
   var ZIP_MISSING = "We couldn't find the ZIP code for this barangay. Please type it.";
@@ -97,11 +98,17 @@
 
   // The picker's choices, apart from the page: the path (region, province, city, barangay), what each tab lists, what a pick keeps or
   // resets below it, the clear, and putting back the values the server drew. The page code below only draws it.
+  // A city's barangays come from its own file (slugOf names it), so the model also takes them one city at a time: setBarangays(mun, list)
+  // after the first pick of that city, and needsBarangays() says whether the chosen city still waits for its list.
+  function slugOf(mun) { return String(mun).replace(/[^A-Za-z0-9]+/g, '_'); }
   function createModel(provinces, cities, brgys) {
     var byProv = {}, byMun = {};
     cities.forEach(function (c) { (byProv[c.prov_code] = byProv[c.prov_code] || []).push(c); });
     brgys.forEach(function (b) { (byMun[b.mun_code] = byMun[b.mun_code] || []).push(b); });
     var m = { region: null, prov: null, city: null, brgy: null };
+    m.setBarangays = function (mun, list) { byMun[mun] = list; };
+    m.hasBarangays = function (mun) { return !!byMun[mun]; };
+    m.needsBarangays = function () { return !!(m.city && !byMun[m.city.mun_code]); };
     m.items = function (level) {
       if (level === 'region') return REGIONS.filter(function (r) { return provincesOf(r, provinces).length; }).map(function (r) { return { name: r.name, key: r.key }; });
       if (level === 'province') return provincesOf(m.region, provinces);
@@ -167,7 +174,7 @@
   }
 
   // The pure parts, for tests/address-picker.test.ts.
-  window.PPAddress = { REGIONS: REGIONS, regionOf: regionOf, provincesOf: provincesOf, titleCase: titleCase, norm: norm, findByName: findByName, filterItems: filterItems, pathText: pathText, zipState: zipState, createModel: createModel };
+  window.PPAddress = { REGIONS: REGIONS, regionOf: regionOf, provincesOf: provincesOf, titleCase: titleCase, norm: norm, findByName: findByName, filterItems: filterItems, pathText: pathText, zipState: zipState, createModel: createModel, slugOf: slugOf };
 
   // Receiver Mobile is the local part after a fixed +63 prefix: digits only, at most 10, shown 9XX XXX XXXX.
   // A pasted +63 / 63 prefix or a leading 0 is dropped; nothing else is thrown away while typing, so the box
@@ -229,9 +236,11 @@
     var zipUrl = root.getAttribute('data-zip-url') || '';
     // The page names the pack's own copies of the data; with none, the text inputs stay and the server rejects a bad form.
     if (phUrls.indexOf('') !== -1) return;
+    var brgyUrl = phUrls[2];  // a template with {code}: one file per city, fetched only once a city is chosen
 
     var M = createModel([], [], []);
-    var S = { tab: 'region', query: '', active: 0, view: [], open: false, ready: false };
+    var S = { tab: 'region', query: '', active: 0, view: [], open: false, ready: false, brgyFailed: false };
+    var brgyLoads = {};  // mun_code -> the pending fetch of that city's barangays
     var uid = 'ppk' + (++uidCount);
 
     /* ---- ZIP ---- */
@@ -485,7 +494,7 @@
         list.appendChild(li);
       });
       empty.hidden = S.view.length > 0;
-      empty.textContent = S.view.length ? '' : (S.query ? 'No ' + LEVEL_LABEL[level].toLowerCase() + ' matches “' + S.query.trim() + '”.' : 'Nothing to choose here.');
+      empty.textContent = S.view.length ? '' : level === 'barangay' && M.needsBarangays() ? (S.brgyFailed ? BRGY_FAILED : 'Loading barangays…') : (S.query ? 'No ' + LEVEL_LABEL[level].toLowerCase() + ' matches “' + S.query.trim() + '”.' : 'Nothing to choose here.');
       setActive(keepQuery && S.query.trim() ? 0 : chosenAt, true);
     }
     function renderTabs() {
@@ -498,11 +507,33 @@
         t.classList.toggle('is-done', ok && lv !== S.tab && M.done(lv));
       });
     }
+    // The chosen city's barangays: one small file, fetched once. Resolves true when the model holds them.
+    function loadBarangays(city) {
+      var mun = city.mun_code;
+      if (M.hasBarangays(mun)) return Promise.resolve(true);
+      if (!brgyLoads[mun]) {
+        brgyLoads[mun] = fetch(brgyUrl.replace('{code}', slugOf(mun))).then(function (r) {
+          if (!r.ok) throw new Error('barangays ' + r.status);
+          return r.json();
+        }).then(function (list) { M.setBarangays(mun, list); return true; }).catch(function () { delete brgyLoads[mun]; return false; });
+      }
+      return brgyLoads[mun];
+    }
     function go(level, focusList) {
       S.tab = level;
       renderTabs();
       renderList(false);
       if (focusList) focusTarget().focus();
+      if (level === 'barangay' && M.needsBarangays()) {
+        var city = M.city;
+        S.brgyFailed = false;
+        renderList(false);
+        loadBarangays(city).then(function (ok) {
+          if (M.city !== city) return;
+          S.brgyFailed = !ok;
+          if (S.tab === 'barangay') renderList(false);
+        });
+      }
     }
     function openPanel() {
       if (!S.ready || S.open) return;
@@ -638,9 +669,14 @@
     syncInputs();  // empties the three inputs until the data answers; `saved` holds what the server drew
     setReady(false);
     if (zipInput) applyZip(IDLE);
-    Promise.all(phUrls.map(function (u) { return fetch(u).then(function (r) { return r.json(); }); })).then(function (res) {
-      M = createModel(res[0], res[1], res[2]);
+    // Only the provinces and the cities load when the page opens. A city the server already drew (a form shown again) loads its own
+    // barangays before the picker is ready, so the saved barangay is put back as before.
+    Promise.all(phUrls.slice(0, 2).map(function (u) { return fetch(u).then(function (r) { return r.json(); }); })).then(function (res) {
+      M = createModel(res[0], res[1], []);
       M.restore(saved);
+      if (!M.city) return true;
+      return loadBarangays(M.city).then(function (ok) { if (!ok) throw new Error('barangays'); M.restore(saved); return true; });
+    }).then(function () {
       syncInputs();
       setReady(true);
       syncInputs();

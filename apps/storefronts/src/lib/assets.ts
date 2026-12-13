@@ -28,7 +28,7 @@ const VERSIONS: Record<string, string> = {
   "img/upgrade-package-a-960.webp": "8363aebf", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/upgrade-package-b-640.webp": "e5519e39", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/upgrade-package-b-960.webp": "1addaa8b", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
-  "css/pack-home.css": "0b1d2a81",
+  "css/pack-home.css": "b9c80a11",
   "css/pack-storefront.css": "9ba83caa",
   "js/pack-home.js": "db367a6b",
   "js/contact-form.js": "e1bebee9", // this storefront's own file, not one of the approved TWCinc files
@@ -58,7 +58,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-dashboard.js": "582e7cca",
   "js/pack-lock.js": "ca426504", // this storefront's own file: the rejection dialog's script, inline in TWCinc
   "js/pack-nav-toggle.js": "8178357d", // this storefront's own file: the menu button the TWCinc shell wrote as an inline script
-  "css/pack-forms.css": "fe0a33b9",
+  "css/pack-forms.css": "49e61aa4",
   "css/pack-select.css": "1a6e420f",
   "css/pack-picker.css": "9a8315ab", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
   "img/bg-package.avif": "50416d1b",
@@ -77,7 +77,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-return.js": "b1cddd1e", // the return page polls the payment (ClickUp z8uq9mgkp1)
   "js/pack-checkout.js": "c384c267", // this storefront's own file: the checkout's inline scripts, moved out (the policy allows none)
   "css/pack-verify.css": "010f10a2",
-  "js/pack-address.js": "28c01e06",
+  "js/pack-address.js": "fb806365",
   "js/pack-details-gate.js": "e52d9e8d",
   "js/pack-terms-popup.js": "7484a35f", // this storefront's own file: the TWCinc terms popup framed the PDF; this one draws it with PDF.js
   "data/provinces.json": "1926a7f7",
@@ -154,7 +154,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-visit.js": "88a1f790", // this storefront's own file: the landing page visitor ref and the video marks (ClickUp z8uq9mfw14)
   "js/lesson-watch.js": "c40c4465", // this storefront's own file: the member lesson page's watch progress and live completion (ClickUp z8uq9mhbhd, CP-1 R2)
   "js/player.min.js": "48c4f991", // Player.js v0.0.11 (embedly, MIT), the copy TWCinc ships, self-hosted so script-src stays 'self'
-  "js/pack-landing.js": "f2d7f4cd", // this storefront's own file: the landing page's inline script, moved out (the policy allows none)
+  "js/pack-landing.js": "623386c8", // this storefront's own file: the landing page's inline script, moved out (the policy allows none)
   "js/pack-policy-popup.js": "9d957133",
   "img/navbar-logo.webp": "c9c6702a",
   "img/sante-share-1200x630.jpg": "d576a824", // this storefront's own file: the share image (og:image, twitter:image) of the home and the landing page (ClickUp z8uq9mh8n9)
@@ -205,13 +205,20 @@ const VERSIONS: Record<string, string> = {
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)
   "js/shop-return.js": "af2f28eb", // this storefront's own file: the Shop order page's payment state poll (after pack-return.js)
   "js/shop-order.js": "d7408b16", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
-  "css/shop.css": "13d2bc7e", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
+  "css/shop.css": "9a277052", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
 };
 
 export const ASSET_BASE = "/assets/sante/";
 
 export function assetVersions(): Readonly<Record<string, string>> {
   return VERSIONS;
+}
+
+/** The address picker's barangay address: one small file per city, "/assets/sante/data/barangays/{code}.json?v=...". The script swaps {code}
+    for the city's slug (its mun_code with every run of other characters as "_"). The files are cut from data/barangays.json by
+    scripts/split-barangays.mjs before dev, test and build, and the version is that source file's, so a data change busts them all. */
+export function barangaysUrl(): string {
+  return asset("data/barangays.json").replace("data/barangays.json?v=", "data/barangays/{code}.json?v=");
 }
 
 /** "/assets/sante/css/pack-home.css?v=1a2b3c4d". An unlisted path is a programming error. */

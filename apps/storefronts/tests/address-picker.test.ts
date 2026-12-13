@@ -291,7 +291,7 @@ test("the server's errors stay on the page, by field, for the script and for no 
 
 test("the holder carries the data files and the ZIP route", () => {
   const out = pickerData("/checkout/zip/").value;
-  assert.match(out, /^data-pp-address data-ph-provinces="\/assets\/sante\/data\/provinces\.json\?v=[0-9a-f]{8}" data-ph-cities="[^"]*city-mun\.json[^"]*" data-ph-barangays="[^"]*barangays\.json[^"]*" data-zip-url="\/checkout\/zip\/"$/);
+  assert.match(out, /^data-pp-address data-ph-provinces="\/assets\/sante\/data\/provinces\.json\?v=[0-9a-f]{8}" data-ph-cities="[^"]*city-mun\.json[^"]*" data-ph-barangays="[^"]*barangays\/\{code\}\.json[^"]*" data-zip-url="\/checkout\/zip\/"$/);
 });
 
 test("a long place name cannot widen the page: grid/flex/fieldset ancestors can shrink, and Continue wears the page's primary button colours", () => {
@@ -315,4 +315,43 @@ test("ORDERS-ZIP-POPUP-FIX: the \"couldn't find the ZIP\" pop-up opens only for 
   assert.match(js, /ZIP_RE\.test\(prefill \|\| ''\) \? ZIP_CHANGE : ZIP_MISSING/, "Change on a filled ZIP never says it could not find one");
   assert.equal(PP.zipState({ success: true, zip: "1006", zip_precision: "barangay" }, "").dialog, false);
   assert.equal(PP.zipState({ success: true, zip: null }, "1006").dialog, false, "a ZIP already in the box is kept, no dialog");
+});
+
+/* ---- the barangays load one city at a time (ClickUp z8uq9mte72, gap 3) ---- */
+
+test("the picker holds no barangays at first and takes a city's list when it arrives; the choices and posted values are the same as with the whole file", () => {
+  const m = PP.createModel(PROVINCES, CITIES, []);
+  m.pick("province", find(PROVINCES, "DAVAO DEL SUR"));
+  m.pick("city", m.items("city").find((c: City) => c.name === "DAVAO CITY"));
+  assert.equal(m.needsBarangays(), true);
+  assert.deepEqual(plain(m.items("barangay")), []);
+  const mun = m.city.mun_code;
+  m.setBarangays(mun, BRGYS.filter((b) => b.mun_code === mun));
+  assert.equal(m.needsBarangays(), false);
+  const eager = model();
+  eager.pick("province", find(PROVINCES, "DAVAO DEL SUR"));
+  eager.pick("city", eager.items("city").find((c: City) => c.name === "DAVAO CITY"));
+  assert.deepEqual(plain(m.items("barangay")), plain(eager.items("barangay")));
+  m.restore({ province: "DAVAO DEL SUR", city: "DAVAO CITY", barangay: "AGDAO" });
+  assert.equal(m.values().barangay, "AGDAO");
+});
+
+test("the per-city files cut from barangays.json hold every record, in order, under the script's own file name", () => {
+  const dir = path.join(SANTE, "data", "barangays");
+  const muns = [...new Set(BRGYS.map((b) => b.mun_code))];
+  assert.ok(muns.length > 1000);
+  for (const mun of [muns[0], muns[500], muns[muns.length - 1], "P51:LA PAZ"].filter((x) => muns.includes(x))) {
+    const slug = PP.slugOf(mun);
+    assert.match(slug, /^[A-Za-z0-9_]+$/);
+    assert.deepEqual(JSON.parse(readFileSync(path.join(dir, `${slug}.json`), "utf8")), BRGYS.filter((b) => b.mun_code === mun));
+  }
+  assert.equal(new Set(muns.map((m) => PP.slugOf(m))).size, muns.length, "no two cities share a file");
+});
+
+test("opening the page fetches only the provinces and the cities; the barangays file is fetched per city, after a city is chosen", () => {
+  const js = readFileSync(path.join(SANTE, "js", "pack-address.js"), "utf8");
+  assert.match(js, /Promise\.all\(phUrls\.slice\(0, 2\)\.map/);
+  assert.match(js, /brgyUrl\.replace\('\{code\}', slugOf\(mun\)\)/);
+  assert.doesNotMatch(js, /phUrls\[2\]\)|phUrls\.map\(function \(u\) \{ return fetch/);
+  assert.match(js, /if \(level === 'barangay' && M\.needsBarangays\(\)\)/);
 });

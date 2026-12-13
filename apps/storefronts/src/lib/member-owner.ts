@@ -72,7 +72,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (GET && m(`shop/orders/${ID}/proofs/${ID}`)) return to(`shop/orders/${segments[2]}/proofs/${segments[4]}`, {}, true);
   if (POST && m(`shop/orders/${ID}/(${SHOP_KINDS.join("|")})`)) return to(rest, b);
   // Store Contacts (S2, ClickUp z8uq9mpu7e): the dash's PATCH and DELETE are POST .../update/ and .../delete/, and the dash's create is .../add/ (CONTRACT-s2-store-contacts-routes)
-  const CT = `(?!(?:status|groups|upload|add)$)${ID}`;
+  const CT = `(?!(?:status|groups|upload|add|upline)$)${ID}`;
   const PATCH = method === "PATCH", DELETE = method === "DELETE";
   if (GET && rest === "contacts/status") return to("contacts/status");
   if (GET && rest === "contacts/groups") return to("contacts/groups");
@@ -90,6 +90,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
     return to("contacts", p);
   }
   if (POST && rest === "contacts") return to("contacts/add", b);
+  if (POST && (rest === "contacts/upline" || rest === "contacts/upline/candidates")) return to(rest, b); // OWNER-TRANSFER-SPONSOR-DIAMOND (z8uq9mtbrq): {member_id | invite_id, field, username} and the picker search {field, q}
   if (GET && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}`);
   if (PATCH && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/update`, b);
   if (DELETE && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/delete`);
@@ -107,6 +108,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (POST && m(`members/distributors/${ID}/rank`)) return to(rest, b); // OWNER-RANK-EDIT (z8uq9mq7x3): {rank: a code | "" | null} -> the updated row
   if (POST && m(`members/distributors/${ID}/edit`)) return to(rest, b); // LEGACY-DIST-EDIT (z8uq9mqbt3): {first_name, last_name, mobile?} -> the updated row (an unclaimed row only)
   if (POST && m(`members/${ID}/username`)) return to(rest, b); // REFLINK-IS-USERNAME (z8uq9mq7x3): {username} -> {member_id, username}
+  if (POST && m(`members/${ID}/(inactive|reactivate)`)) return to(rest, b); // OWNER-REMOVE-ANSWERS (z8uq9mtbwh): {} -> {id, inactive, deactivated_at}
   // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
   if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
   if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});

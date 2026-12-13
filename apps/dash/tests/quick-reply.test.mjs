@@ -20,13 +20,15 @@ function boot({ name = "Kit1 Affiliate", list = { ok: true, status: 200, data: {
   const box = view.appendChild(doc.createElement("div"));
   const ta = box.appendChild(doc.createElement("textarea")); ta.setAttribute("id", "ta");
   const foot = box.appendChild(doc.createElement("div"));
+  const count = foot.appendChild(doc.createElement("span")), send = foot.appendChild(doc.createElement("button"));
   const call = (method, p, body) => { calls.push({ method, path: p, body }); return Promise.resolve(method === "GET" ? list : save || { ok: true, status: method === "DELETE" ? 204 : 200, data: method === "DELETE" ? {} : { id: "sqr_new", ...body } }); };
   window.NOQuickReply.attach({ ta, foot, path: BASE, call, firstName: () => name, onChange: () => changes.push(ta.value) });
   const byClass = (c) => view.all((n) => n.classList.contains(c));
   const press = (label) => view.all((n) => n.tagName === "BUTTON").find((b) => b.textContent === label || b.getAttribute("aria-label") === label);
   const click = async (n) => { n.fire("click"); await settle(); };
-  const open = async () => { await settle(); await click(foot.firstChild); };
-  return { doc, window, view, ta, foot, calls, changes, byClass, press, click, open, util: window.NOQuickReply.util };
+  const open = async () => { await settle(); await click(icon()); };
+  const icon = () => foot.childNodes.find((n) => n.classList.contains("nq-btn"));
+  return { doc, window, view, ta, foot, count, send, icon, calls, changes, byClass, press, click, open, util: window.NOQuickReply.util };
 }
 
 test("helpers: the first name, the placeholder filled or dropped with one space, the \"/\" word, the filter", () => {
@@ -48,7 +50,19 @@ test("the icon stays hidden when the list cannot be read (403, 404)", async () =
   for (const status of [403, 404]) {
     const d = boot({ list: { ok: false, status, data: {} } });
     await settle();
-    assert.equal(d.foot.firstChild.hidden, true);
+    assert.equal(d.icon().hidden, true);
+  }
+});
+
+test("the icon sits directly left of Send, and its bolt is gold", async () => {
+  const d = boot();
+  await settle();
+  assert.deepEqual(d.foot.childNodes, [d.count, d.icon(), d.send]);
+  /* Santé takes its own gold: there --ov-gold is light green on the Partnership frame. */
+  for (const [gold, ...f] of [["var\\(--ov-gold\\)", "dash", "public", "assets", "css", "inbox.css"], ["var\\(--gold, #C9A646\\)", "storefronts", "public", "assets", "sante", "css", "pack-sms.css"]]) {
+    const css = fs.readFileSync(path.join(import.meta.dirname, "..", "..", ...f), "utf8");
+    assert.match(css, new RegExp(`#view-inbox \\.nq-btn svg \\{ color: ${gold}; \\}`), f.at(-1));
+    assert.match(css, /#view-inbox \.ib-rfoot \.nq-btn \{ margin-left: auto; \}/, f.at(-1));
   }
 });
 
@@ -114,4 +128,10 @@ test("the Santé copy is the same file, and every SMS composer attaches it", () 
   assert.equal(fs.readFileSync(path.join(sante, "quick-reply.js"), "utf8"), SRC);
   for (const f of ["inbox.js", "inbox-sms.js"]) assert.match(fs.readFileSync(path.join(JS, f), "utf8"), /NOQuickReply\.attach\(/, f);
   for (const f of ["store-inbox.js", "store-sms-text.js", "sms-inbox.js", "sms-compose.js"]) assert.match(fs.readFileSync(path.join(sante, f), "utf8"), /NOQuickReply\.attach\(/, f);
+});
+
+test("QUICK-REPLY-ICON-GOLD: the dash --ov-gold the bolt takes is a gold in both themes", () => {
+  const css = fs.readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "css", "dash.css"), "utf8");
+  const golds = [...css.matchAll(/--ov-gold: (#[0-9A-Fa-f]{6})/g)].map((m) => m[1].toUpperCase());
+  assert.deepEqual([...new Set(golds)].sort(), ["#D9A21B", "#F2C055"]);
 });

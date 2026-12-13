@@ -202,6 +202,7 @@ export async function memberSms(a: SmsArgs, c: Calls & { env: Env }): Promise<Sm
     log(`the API answered ${response.status}`);
     return { state: "failed" };
   }
-  if (response.status === 403) return { state: "ok", status: 404, body: { error: { code: "not_found", message: "SMS Marketing is not available right now." } } };
+  /* a refused contact delete keeps its 403 and the server's message (PROSPECT-CONTACT-OWNER-AND-DELETE) */
+  if (response.status === 403 && !/^contacts\/[^/]+\/delete$/.test(a.plan.path)) return { state: "ok", status: 404, body: { error: { code: "not_found", message: "SMS Marketing is not available right now." } } };
   return { state: "ok", status: response.status, body: response.status === 200 || response.status === 201 ? a.plan.adapt(body) : body };
 }

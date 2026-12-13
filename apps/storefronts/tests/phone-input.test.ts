@@ -64,20 +64,23 @@ for (const file of ["store-contacts.js", "sms-contacts.js"]) {
     const { phone } = binders();
     const win: Record<string, any> = { NOPhone: phone, addEventListener() {} }; // eslint-disable-line @typescript-eslint/no-explicit-any
     vm.runInNewContext(read(file), { window: win, document: { getElementById: () => null, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] } });
-    const u = (Object.values(win) as { util?: Record<string, (...a: unknown[]) => any> }[]).find((v) => v && typeof v === "object" && v.util && v.util.changedBody)!.util!; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const u = (Object.values(win) as { util?: Record<string, (...a: unknown[]) => any> }[]).find((v) => v && typeof v === "object" && v.util && v.util.contactBody)!.util!; // eslint-disable-line @typescript-eslint/no-explicit-any
     assert.deepEqual(JSON.parse(JSON.stringify(u.contactBody({ first: " Ana ", last: "", mobile: "917 123 4567", groups: ["g1"] }))), { first_name: "Ana", last_name: "", mobile: "09171234567", groups: ["g1"] });
+    if (file === "sms-contacts.js") { // the store contacts edit is the shared contact editor (z8uq9mtbwh)
     const c = { first_name: "Ana", last_name: "", mobile: "+639171234567", groups: [] };
     assert.deepEqual(JSON.parse(JSON.stringify(u.changedBody(c, { first: "Ana", last: "", mobile: "917 123 4567", groups: [] }))), {}, "the stored +63 form and the box's digits are the same number");
     assert.deepEqual(JSON.parse(JSON.stringify(u.changedBody(c, { first: "Ana", last: "", mobile: "918 123 4567", groups: [] }))), { mobile: "09181234567" });
+    }
     assert.equal(u.mobileError({ mobile: "" }), "Enter a mobile number.");
     assert.equal(u.mobileError({ mobile: "917 123 4567" }), "");
   });
 }
 
 test("the contact and distributor scripts wrap their field in the house +63 box and the pages load phone-box.js", () => {
-  for (const file of ["store-contacts.js", "sms-contacts.js"]) {
-    const src = read(file);
-    assert.equal((src.match(/phoneBox\(mobile\)/g) ?? []).length, 2, file); // Add contact and the edit form
+  for (const file of ["store-contacts.js", "sms-contacts.js"]) assert.match(read(file), /window\.NOContactEditor\.mobileBox\(D, mobile, ""\)/, file); // "+ Add contact" has the country picker (CONTACT-UPDATE-FIXES-2)
+  { // the SMS script's own edit form keeps the +63 box; the store owner's edit is the shared contact editor
+    const src = read("sms-contacts.js");
+    assert.equal((src.match(/phoneBox\(mobile\)/g) ?? []).length, 1);
     assert.match(src, /h\("div", "po-phone"\)/);
     assert.match(src, /h\("span", "po-phone-prefix", "\+63"\)/);
   }

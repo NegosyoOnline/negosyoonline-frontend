@@ -578,7 +578,7 @@ test("schedule: the form has exactly two buttons (Send Test SMS, Schedule); the 
 
 test("schedule: no gold focus, light blue only; no horizontal page scroll on a phone (the table scrolls inside its box); both themes use the app variables", () => {
   const CSS = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
-  const mine = CSS.slice(CSS.indexOf("/* INBOX-FIX-9"));
+  const mine = CSS.slice(CSS.indexOf("/* INBOX-FIX-9"), CSS.indexOf("/* Quick replies (")); /* the Schedule rules only: the quick reply bolt after them is gold by ruling */
   assert.ok(mine.length > 200);
   assert.doesNotMatch(mine.replace(/\/\*[\s\S]*?\*\//g, ""), /gold|#C9A646|#D9B93F|#[0-9a-fA-F]{6}\b/, "no gold and no fixed colour: the theme variables only");
   assert.ok(/\.ib-sc-when \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/.test(mine));

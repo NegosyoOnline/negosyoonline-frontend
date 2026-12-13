@@ -131,7 +131,8 @@
     });
     box.scrollTop = box.scrollHeight;
   }
-  /* The room for a reply: a text is 160 characters like the owner Inbox SMS reply (one plain SMS, no prefix); the other channels keep 900. */
+  /* The room for a reply: a text takes the server's max_length from the stored conversation (306 for the store owner, no prefix), and 160 until one is read (a new one is
+     composed before any answer gives a limit); the other channels keep 900. */
   var SMS_MAX = 160, MSG_MAX = 900;
   /* kind: "sms", "email" or "order". The three switches under the name (SMS, Email, Receipt) move between the views inside the open drawer; a switch is disabled when the person has
      no mobile, no email or no order (PARTNER-UI-UPDATE-1-FIX-3 H5). Focus is kept in the drawer, Esc, the arrow and the backdrop close it, focus goes back to the button that opened it. */
@@ -202,12 +203,13 @@
       add(foot, ta, errBox, add(h("div", "jr-dw-frow"), cnt, send));
       add(body, h("p", "jr-meta", "Loading…"));
       function fail(t) { errBox.textContent = t; errBox.hidden = !t; }
-      function sync() { var n = ta.value.length; cnt.textContent = n + " / " + MAXL; send.disabled = thread.busy || !ta.value.trim(); }
+      function sync() { var n = ta.value.length; cnt.textContent = n + " / " + MAXL + (sms && n > SMS_MAX && n <= MAXL ? " \u00b7 sent as 2 texts" : ""); send.disabled = thread.busy || !ta.value.trim() || n > MAXL; }
+      function room(data) { if (!sms || !data || typeof data.max_length !== "number" || !isFinite(data.max_length) || data.max_length <= 0) return; MAXL = Math.floor(data.max_length); ta.setAttribute("maxlength", String(MAXL)); sync(); }
       ta.addEventListener("input", function () { fail(""); sync(); });
       function readThread(ref) {
         D.call("GET", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
           if (!alive(vt) || res.status === 401) return;
-          if (res.ok && res.data && typeof res.data === "object") drawThread(body, res.data.messages);
+          if (res.ok && res.data && typeof res.data === "object") { room(res.data); drawThread(body, res.data.messages); }
         });
       }
       /* Find this person's stored conversation: the list is asked for exactly this mobile (texts) or email (the other channels), so the server matches the contact and at most
@@ -226,6 +228,7 @@
           if (!items.length) { found(null); return; }
           D.call("GET", "/sites/" + S.site + "/inquiries/conversations/" + encodeURIComponent(items[0].ref) + "/", null, true).then(function (t) {
             if (!alive(vt)) return;
+            if (t && t.ok) room(t.data);
             found(t && t.ok && t.data && Array.isArray(t.data.messages) ? { ref: items[0].ref, messages: t.data.messages } : null);
           });
         });

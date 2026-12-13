@@ -146,3 +146,6 @@ body.dash-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible
 :is(#view-contacts, #ct-dialog-slot) .ct-main-edit { display: grid; gap: 6px; margin: 0 0 14px; min-width: 0; }
 :is(#view-contacts, #ct-dialog-slot) .ct-main-note { margin: 0; font-size: 13px; }
 :is(#view-contacts, #ct-dialog-slot) .ct-main-line { overflow-wrap: anywhere; }
+
+/* the Inactive chip hugs its text inside a column (OWNER-REMOVE-ANSWERS) */
+:is(#view-contacts, #ct-dialog-slot) .ct-row-btn .ct-chip { justify-self: start; }

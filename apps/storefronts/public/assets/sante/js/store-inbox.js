@@ -12,7 +12,7 @@
   var SCHED = null; /* no "Schedule SMS" tab */
   var BULK = null; /* no "Bulk SMS" button */
   var TZ = "Asia/Manila", MAX = 2000;
-  var token = 0, tload = 0;
+  var token = 0, tload = 0, closeEditor = null;
   var S = null; /* the screen's state; null while the page is not open */
   /* One module, two pages (Coach Ed 2026-11-24, SMS-MENU): "inbox" (/inbox/: website chat, email, FB Messenger, FB Comments) and "sms" (/sms/, "SMS Marketing":
      New SMS, Bulk SMS and the text conversations). The mode is set by show(mode); it picks the channel param, the client-side safety filter and the toolbar. */
@@ -215,6 +215,9 @@
     if (channel === "webchat") return { email: email, mobile: mobile };
     return { email: "", mobile: "" };
   }
+  /* The head of a text conversation keeps the masked number (STORE-INBOX-MASKED-NUMBER), even where the thread now carries the full one for its owner. */
+  function headMobile(channel, t) { var masked = t && typeof t.contact_mobile_masked === "string" ? t.contact_mobile_masked : ""; return channel === "sms" && masked ? masked : contactOf(channel, t).mobile; }
+  function phoneText(m) { var x = /^(?:\+?63|0)(9\d{9})$/.exec(String(m).replace(/[\s-]/g, "")); return x ? "+63 " + x[1].slice(0, 3) + " " + x[1].slice(3, 6) + " " + x[1].slice(6) : m; }
   /* A row's channel: what the API says, else what its ref says (cm_ is a Facebook comment); "" when neither names one. */
   function channelOf(x) {
     var c = x && x.channel;
@@ -698,7 +701,7 @@
   }
   function hide() {
     stopSettings(); stashSettings(); if (S && S.bulkTab) { S.bulkTab.stop(); S.bulkTab = null; } if (S && S.schedTab) { S.schedTab.stop(); S.schedTab = null; }
-    closeCompose(); streamClose(); pollStop(); token++; tload++; S = null; say("");
+    closeCompose(); streamClose(); pollStop(); if (closeEditor) { closeEditor(false); closeEditor = null; } token++; tload++; S = null; say("");
     if (window.NOInboxComments) window.NOInboxComments.stop();
     if (APP().classList) { APP().classList.remove("ib-fixed"); APP().classList.remove("ib-thread"); }
     var root = byId("ib-root"); if (root) clear(root);
@@ -1753,7 +1756,22 @@
     var channel = channelOf(t && t.channel ? t : it || { ref: S.sel }), c = contactOf(channel, t);
     var status = t ? t.status : it && typeof it.status === "string" ? it.status : "";
     return { name: nameOf((t && t.display_name) || S.selName || (it && it.display_name)), channel: channel, status: status === "closed" || status === "open" ? status : "", email: c.email, mobile: c.mobile,
-      avatar: t && typeof t.avatar_url === "string" ? t.avatar_url : avatarOfRef(S.sel) };
+      avatar: t && typeof t.avatar_url === "string" ? t.avatar_url : avatarOfRef(S.sel), person: channel === "sms" && t && t.contact && t.contact.contacts_available === true ? t.contact : null };
+  }
+  /* "Update contact" / "Save as contact" (CONTACT-PANEL-EDIT, z8uq9mtbwh): only where the API says this conversation's contacts are the signed-in user's own.
+     The shared editor opens over the Inbox; the conversation is read again afterwards, so the panel shows what was saved. */
+  function contactButton(person) {
+    var known = person.contact_id != null && person.contact_id !== "";
+    return btn(known ? "Update contact" : "Save as contact", "primary", function (b) {
+      var mine = S, ref = S.sel, mobile = S.thread && typeof S.thread.contact_mobile === "string" ? S.thread.contact_mobile : "";
+      function again(message) { if (S !== mine || S.sel !== ref) return; if (message) say(message); fetchThread(true); }
+      closeEditor = window.NOContactEditor.open({
+        D: D, base: "/sites/" + S.site + "/contacts/", site: S.site, contactId: known ? person.contact_id : null, opener: b, rank: true,
+        prefill: { first_name: person.first_name, last_name: person.last_name, mobile: mobile, main_group: person.main_group }, displayName: S.thread && S.thread.display_name,
+        onSaved: function (row, message) { again(message); },
+        onGone: function () { again("That contact is no longer available."); }
+      });
+    });
   }
   function drawContact() {
     var p = byId("ib-cpane"); if (!p || !S) return;
@@ -1772,9 +1790,9 @@
     who.appendChild(row);
     var dl = h("dl", "ib-cdl");
     function line(label, value) { if (value) add(dl, h("dt", "", label), h("dd", "", value)); }
-    line("Email", d.email); line("Mobile", d.mobile);
+    line("Email", d.email); line("Mobile", d.person ? phoneText(d.mobile) : d.mobile);
     var ch = CHANNEL[d.channel]; line("Channel", ch ? ch.full || ch.label : "");
-    add(p, head, who, dl.firstChild ? dl : null);
+    add(p, head, who, dl.firstChild ? dl : null, d.person && window.NOContactEditor ? contactButton(d.person) : null);
   }
 
   /* The thread's head: back (phone), avatar, name with its channel badge and state chip, an optional address, and the actions as icon
@@ -2039,7 +2057,7 @@
     var name = nameOf(t.display_name || S.selName), now = new Date();
     var channel = channelOf(t.channel ? t : { ref: S.sel });
     var closed = t.status === "closed";
-    p.appendChild(threadHead(name, { channel: channel, status: closed ? "closed" : "open", sub: subOf(channel, t), mobile: contactOf(channel, t).mobile, email: contactOf(channel, t).email, action: statusButton(closed), avatar: typeof t.avatar_url === "string" ? t.avatar_url : avatarOfRef(S.sel) }));
+    p.appendChild(threadHead(name, { channel: channel, status: closed ? "closed" : "open", sub: subOf(channel, t), mobile: headMobile(channel, t), email: contactOf(channel, t).email, action: statusButton(closed), avatar: typeof t.avatar_url === "string" ? t.avatar_url : avatarOfRef(S.sel) }));
     var note = noteFor(channel, t);
     if (note) p.appendChild(note);
     /* messages */
@@ -2084,7 +2102,7 @@
       }
     }
   }
-  /* What a text conversation's reply box needs: the room for the text (160, no prefix), the words when
+  /* What a text conversation's reply box needs: the room for the text (the server's max_length, no prefix), the words when
      the box is off (opted out, switch off, answers cannot arrive, no usable prefix) and the phone line. */
   function smsInfoOf(t) {
     var u = SMS.util, max = u.maxOf(t), reason = t.reply && t.reply.open === false && typeof t.reply.reason === "string" ? t.reply.reason : "";
@@ -2111,7 +2129,7 @@
     return n;
   }
   function replyBox(name, open, focusBox, windowOff, winNote, sms, channel) {
-    var MAXL = sms && sms.max ? sms.max : MAX; /* a text's room is the server's: 160, no prefix */
+    var MAXL = sms && sms.max ? sms.max : MAX; /* a text's room is the server's max_length (SMS.util), no prefix */
     var wrap = h("div", "ib-reply" + (open ? "" : " is-closed"));
     var lab = h("label", "pm-label sr-only", open ? "Reply to " + name : "Reply"); lab.setAttribute("for", "ib-rb");
     var ta = h("textarea", "pm-input ib-ta"); ta.setAttribute("id", "ib-rb"); ta.setAttribute("rows", open ? "3" : "2"); ta.setAttribute("aria-describedby", "ib-rc"); ta.setAttribute("placeholder", placeholderFor(channel));
@@ -2148,10 +2166,11 @@
     }
     ta.setAttribute("maxlength", String(sms ? MAXL + 40 : MAX)); /* a text may run a little over so the counter and the words can say so */
     ta.value = draftOf();
+    var go = btn(S.notice ? "Try again" : "Send", "primary", function (b) { send(b, ta); });
+    add(foot, count, go);
     /* the user's own quick replies (QUICK-REPLY-TEMPLATES), in a text reply only; attached before Enter-to-send so the "/" list takes Enter first */
     if (sms && window.NOQuickReply) window.NOQuickReply.attach({ ta: ta, foot: foot, path: base() + "sms/templates/", call: D.call,
       firstName: function () { return name; }, onChange: sync });
-    var go = btn(S.notice ? "Try again" : "Send", "primary", function (b) { send(b, ta); });
     /* U4: Enter sends, Shift+Enter is a new line, never while an IME is composing; on a phone Enter is a new line and Send is the button */
     ta.addEventListener("keydown", function (e) {
       if (e.ibTaken || e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229 || coarse()) return;
@@ -2161,14 +2180,15 @@
     function sync() {
       S.drafts[S.sel] = ta.value;
       count.textContent = ta.value.length + " / " + MAXL;
+      if (sms && SMS.util.partsNote(ta.value.length, MAXL)) count.appendChild(h("span", "ib-parts", SMS.util.partsNote(ta.value.length, MAXL)));
       var bad = sms ? SMS.util.problem(ta.value, MAXL) : "";
       if (sms) { var ep = byId("ib-rp"); if (ep) { ep.textContent = bad; ep.hidden = !bad; } }
       go.disabled = !ta.value.trim() || S.sending || !!bad || (!!sms && !!sms.offline);
     }
     ta.addEventListener("input", sync);
     if (winNote) { var wn = h("p", "ib-note ib-note-info ib-wnote"); wn.setAttribute("role", "status"); wn.appendChild(icon(ICON.chat)); wn.appendChild(h("span", "", winNote)); wrap.insertBefore ? wrap.insertBefore(wn, wrap.firstChild) : wrap.appendChild(wn); }
-    if (sms) { var pe = h("p", "field-err", ""); pe.setAttribute("id", "ib-rp"); pe.setAttribute("role", "alert"); pe.hidden = true; add(wrap, lab, ta, pe, add(foot, count, go)); }
-    else add(wrap, lab, ta, add(foot, count, go));
+    if (sms) { var pe = h("p", "field-err", ""); pe.setAttribute("id", "ib-rp"); pe.setAttribute("role", "alert"); pe.hidden = true; add(wrap, lab, ta, pe, foot); }
+    else add(wrap, lab, ta, foot);
     sync();
     if (focusBox) setTimeout(function () { ta.focus(); }, 0);
     return wrap;

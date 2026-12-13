@@ -187,3 +187,10 @@ html.ds-lock { overflow: hidden; }
   .ds-root .ds-table .ds-c-mobile { order: 6; } .ds-root .ds-table .ds-c-when { order: 7; }
   .ds-root .ds-table .ds-c-sponsor, .ds-root .ds-table .ds-c-diamond { min-width: 0; }
 }
+
+/* OWNER-REMOVE-ANSWERS (ClickUp z8uq9mtbwh): the Inactive chip, in the existing warn tokens. */
+.ds-root .chip-warn { background: var(--bl-chip-warn-bg); color: var(--bl-chip-warn); }
+@media (max-width: 640px) { .ds-root .ds-table .ds-c-act { order: 8; } }
+
+/* the Inactive chip hugs its text inside a column (OWNER-REMOVE-ANSWERS) */
+.ds-root .ds-id .chip { align-self: flex-start; }

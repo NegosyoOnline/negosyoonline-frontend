@@ -124,6 +124,7 @@ function boot({ contacts = false, listing = list(), reading = thread(), reply = 
   vm.runInContext(read("app.js"), context, { filename: "app.js" });
   vm.runInContext(read("inbox-sms-quick.js"), context, { filename: "inbox-sms-quick.js" });
   vm.runInContext(read("inbox-sms.js"), context, { filename: "inbox-sms.js" });
+  vm.runInContext(read("contact-editor.js"), context, { filename: "contact-editor.js" });
   vm.runInContext(read("inbox.js"), context, { filename: "inbox.js" });
   if (withComments) vm.runInContext(read("inbox-comments.js"), context, { filename: "inbox-comments.js" });
   vm.runInContext(read("inbox-settings.js"), context, { filename: "inbox-settings.js" });
@@ -845,10 +846,10 @@ test("the page and its two scripts: no inline handler, the combo is the house dr
   const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
   assert.match(css, /\.ib-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
   assert.doesNotMatch(css.slice(css.indexOf("G3 PR3")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/var\(--ov-gold\)/g, ""), /gold|#C9A646|#D9B93F/i); /* the Bulk SMS progress card borrows the Site readiness card edge (INBOX-FIX-7); focus borders stay light blue */
-  assert.match(HTML, /inbox\.js\?v=20261213qr1/);
-  assert.match(HTML, /inbox-sms\.js\?v=20261213qr1/);
+  assert.match(HTML, /inbox\.js\?v=20261214qg5/);
+  assert.match(HTML, /inbox-sms\.js\?v=20261214qg5/);
   assert.match(HTML, /inbox-settings\.js\?v=20261124ml12/);
-  assert.match(HTML, /inbox\.css\?v=20261213qr1/);
+  assert.match(HTML, /inbox\.css\?v=20261214qg3/);
   assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/);
   assert.match(HTML, /inbox-comments\.js\?v=20261124ml1/);
 });
@@ -2162,13 +2163,13 @@ test("combo (r12): a sync does not highlight the text either", async () => {
 /* ---------- Text (SMS) channel (SMS-OWNER FE-1, z8uq9mhk1h): fake store, made-up members and numbers only ---------- */
 
 const CH_SMS = { ...CHANNELS_ON, sms_available: true, sms_enabled: true };
-const SMS_STATUS = { phone_online: true, daily_limit: 50, left_today: 37, hourly_limit: 20, left_this_hour: 20, enabled: true, prefix: "Test Store: ", max_length: 148, incoming_ready: true };
+const SMS_STATUS = { phone_online: true, daily_limit: 50, left_today: 37, hourly_limit: 20, left_this_hour: 20, enabled: true, prefix: "Test Store: ", max_length: 306, incoming_ready: true };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function smsList() {
   return { items: [{ ref: SM, display_name: "Ana Reyes", snippet: "Salamat po", updated_at: iso(5), channel: "sms", status: "open", unread: false }, ...list().items], stored_next_cursor: null };
 }
 function smsThread(over = {}) {
-  return { ref: SM, display_name: "Ana Reyes", channel: "sms", source: "stored", status: "open", unread: false, contact_mobile: "+63 9** *** 1234", prefix: "Test Store: ", max_length: 148,
+  return { ref: SM, display_name: "Ana Reyes", channel: "sms", source: "stored", status: "open", unread: false, contact_mobile: "+63 9** *** 1234", prefix: "Test Store: ", max_length: 306,
     opted_out: false, reply: { open: true, reason: "" }, replies: [],
     messages: [
       { id: "s1", direction: "out", sender_kind: "owner", text: "Your order shipped", attachments: [], at: iso(4), delivery_state: "sent" },
@@ -2260,7 +2261,7 @@ test("sms inbox: with the feature on the SMS Marketing page lists only texts wit
   assert.equal(u.channelOf({ provider: "sms" }), "sms");
 });
 
-test("sms thread: masked mobile under the name (z8uq9mknf6, replaces INBOX-FIX-8), delivery chips (Sending, Sent, Not sent with the server's words), no prefix and no quota line, the counter 0 / 160", async () => {
+test("sms thread: masked mobile under the name (z8uq9mknf6, replaces INBOX-FIX-8), delivery chips (Sending, Sent, Not sent with the server's words), no prefix and no quota line, the counter 0 / 306", async () => {
   const d = boot({ listing: smsList(), reading: smsThread(), channels: CH_SMS });
   d.s.smsStatus = SMS_STATUS;
   await smsOpen(d);
@@ -2270,7 +2271,7 @@ test("sms thread: masked mobile under the name (z8uq9mknf6, replaces INBOX-FIX-8
   assert.deepEqual(d.all(pane, "chip").map((n) => n.textContent).filter((t) => /Sent|Sending|Not sent/.test(t)), ["Sent", "Sending", "Not sent: The SMS phone is offline. Nothing was sent."]);
   assert.ok(!pane.textContent.includes("Every text starts with"), "no prefix line even though the thread still carries a prefix key");
   assert.ok(!pane.textContent.includes("Texts left today") && !pane.textContent.includes("This hour"), "no quota line");
-  assert.equal(d.text("ib-rc"), "0 / 160", "the counter counts only the typed text against 160");
+  assert.equal(d.text("ib-rc"), "0 / 306", "the counter counts only the typed text against 306");
   assert.ok(!pane.textContent.includes("gateway_offline"), "never a code");
   assert.equal(d.calls.filter((c) => c.path === BASE + "sms/status/").length, 1);
 });
@@ -2283,11 +2284,15 @@ test("sms thread: a link or a non-plain character is refused before sending with
   box.value = "see example.com"; box.fire("input");
   assert.equal(go.disabled, true); assert.equal(d.text("ib-rp"), "The text must not contain a web link.");
   box.value = "hello \u{1F600}"; box.fire("input");
-  assert.equal(go.disabled, true); assert.equal(d.text("ib-rp"), "The text must fit one SMS: at most 160 plain characters.");
-  box.value = "a".repeat(161); box.fire("input");
-  assert.equal(go.disabled, true); assert.equal(d.text("ib-rp"), "The message is over 160 characters. Shorten it to send.");
+  assert.equal(go.disabled, true); assert.equal(d.text("ib-rp"), "The text must use plain characters only, up to 306.");
   box.value = "a".repeat(160); box.fire("input");
-  assert.equal(go.disabled, false);
+  assert.equal(go.disabled, false); assert.equal(d.text("ib-rc"), "160 / 306", "one text: no note");
+  box.value = "a".repeat(161); box.fire("input");
+  assert.equal(go.disabled, false); assert.equal(d.text("ib-rc"), "161 / 306sent as 2 texts");
+  box.value = "a".repeat(306); box.fire("input");
+  assert.equal(go.disabled, false); assert.equal(d.text("ib-rc"), "306 / 306sent as 2 texts");
+  box.value = "a".repeat(307); box.fire("input");
+  assert.equal(go.disabled, true); assert.equal(d.text("ib-rp"), "The message is over 306 characters. Shorten it to send.");
 });
 
 test("sms reply: posts text and key only, shows Sending (never Sent at once), clears the box; a failed 200 shows the server's message and keeps the text", async () => {
@@ -2368,18 +2373,20 @@ async function newSms(o = {}) {
 async function typePick(d, q) { const inp = comboInput(d, "ib-sms-pick"); inp.value = q; inp.fire("input"); await sleep(350); await settle(); }
 const clickRow = (d, starts) => pickRows(d).find((n) => n.textContent.startsWith(starts)).fire("click");
 
-test("sms New text: no prefix line, no quota line, no default words, counter 0 / 160 even when the status still carries a prefix and 148", async () => {
+test("sms New text: no prefix line, no quota line, no default words, counter 0 / 306 even when the status still carries a prefix", async () => {
   const d = await newSms();
   const pane = d.$("ib-threadpane");
   assert.ok(pane.textContent.includes("For orders and member service only. No promotions."));
   assert.ok(!pane.textContent.includes("Every text starts with"), "no prefix line");
   assert.ok(!pane.textContent.includes("Texts left today") && !pane.textContent.includes("This hour"), "no quota line");
   assert.equal(d.$("ib-sms-t").value, "", "nothing is typed for the owner");
-  assert.equal(d.text("ib-sms-c"), "0 / 160");
+  assert.equal(d.text("ib-sms-c"), "0 / 306");
   d.$("ib-sms-t").value = "Hello"; d.$("ib-sms-t").fire("input");
-  assert.equal(d.text("ib-sms-c"), "5 / 160", "only the typed text is counted");
+  assert.equal(d.text("ib-sms-c"), "5 / 306", "only the typed text is counted");
   d.$("ib-sms-t").value = "a".repeat(161); d.$("ib-sms-t").fire("input");
-  assert.equal(d.text("ib-sms-e"), "The message is over 160 characters. Shorten it to send.");
+  assert.equal(d.text("ib-sms-c"), "161 / 306sent as 2 texts"); assert.equal(d.$("ib-sms-e").hidden, true);
+  d.$("ib-sms-t").value = "a".repeat(307); d.$("ib-sms-t").fire("input");
+  assert.equal(d.text("ib-sms-e"), "The message is over 306 characters. Shorten it to send.");
 });
 
 test("sms New text: the picker is ONE house dropdown (no separate search box); opening it selects nothing; members and contacts are tagged; short queries ask nothing", async () => {
@@ -2517,7 +2524,7 @@ test("QUICK-REPLY-TEMPLATES (SMS reply): \"/\" after a space fills the thread's 
   ta.value = "Ok /hel"; ta.fire("input");
   ta.fire("keydown", { key: "Enter" }); await settle();
   assert.equal(ta.value, "Ok Hello Ana, salamat po!");
-  assert.equal(d.text("ib-rc"), ta.value.length + " / 160");
+  assert.equal(d.text("ib-rc"), ta.value.length + " / 306");
   assert.equal(d.calls.filter((c) => c.method === "POST" && c.path.endsWith("/reply/")).length, 0);
 });
 
@@ -2562,7 +2569,7 @@ test("sms New text: Add contact at the right of the title opens the popup (first
   d.$("ct-first").value = " Lito "; d.$("ct-mobile").value = "0917 111 2222"; d.$("ct-agroup").value = "g2";
   await d.click(d.press(slot, "Add contact")); await settle();
   const post = d.calls.find((c) => c.method === "POST" && c.path === "/sites/" + A + "/contacts/");
-  assert.deepEqual(post.body, { first_name: "Lito", last_name: "", mobile: "0917 111 2222", groups: ["g2"] });
+  assert.deepEqual(post.body, { first_name: "Lito", last_name: "", mobile: "09171112222", groups: ["g2"] });
   assert.equal(slot.children.length, 0, "popup closed");
   assert.equal(d.$("ib-sms-pick").value, "c:c9", "the new contact is selected in the picker");
   assert.equal(comboInput(d, "ib-sms-pick").value, "Lito · 0917 *** 2222");
@@ -2597,7 +2604,7 @@ test("sms New text: a refused text (200 failed, any code) shows the server's wor
   assert.equal(sw.$("ib-sms-pick"), null);
 });
 
-test("sms util: problem, pickable, items, composeBody, 160 whatever the old data says, chip, offText, available", () => {
+test("sms util: problem, pickable, items, composeBody, the server's room, chip, offText, available", () => {
   const d = boot({});
   const u = d.window.NOInboxSms.util;
   assert.equal(u.problem("", 100), ""); assert.equal(u.problem("hello there", 100), "");
@@ -2613,7 +2620,8 @@ test("sms util: problem, pickable, items, composeBody, 160 whatever the old data
   assert.equal(u.chip({ direction: "in" }), null);
   assert.deepEqual([...u.chip({ direction: "out", delivery_state: "" })], ["info", "Sending"]);
   assert.equal(u.available({ sms_available: true }), true); assert.equal(u.available({}), false); assert.equal(u.available(null), false);
-  assert.equal(u.maxOf({ max_length: null }), null); assert.equal(u.maxOf({ max_length: 128, prefix: "Store: " }), 160); assert.equal(u.maxOf({ max_length: 160, prefix: "" }), 160);
+  assert.equal(u.maxOf({ max_length: null }), null); assert.equal(u.maxOf({ max_length: 306, prefix: "Store: " }), 306); assert.equal(u.maxOf({ max_length: 160, prefix: "" }), 160);
+  assert.equal(u.partsNote(160, 306), ""); assert.equal(u.partsNote(161, 306), "sent as 2 texts"); assert.equal(u.partsNote(307, 306), ""); assert.equal(u.partsNote(161, 160), "");
 });
 
 test("INBOX-FIX-8 look: the New SMS head and the thread head share the left divider's 69px at desktop; the body box has a border; the thread head has no mobile line", () => {
@@ -2737,7 +2745,7 @@ test("SMS-MENU: the nav item, the More sheet tile and the route are in index.htm
   assert.match(sheet, /<a class="sheet-tile" href="\/sms\/" data-sheet-close data-sms-nav hidden>/, "the phone bottom bar is full: SMS Marketing is in the More sheet");
   assert.ok(!/<nav class="tabs[\s\S]*?<\/nav>/.exec(HTML)[0].includes("/sms/"), "not in the bottom bar");
   assert.ok(read("dashboard.js").includes('"/sms/": { view: "inbox", page: "sms"'));
-  assert.match(HTML, /inbox\.js\?v=20261213qr1/); assert.match(HTML, /inbox-sms\.js\?v=20261213qr1/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261213qr1/);
+  assert.match(HTML, /inbox\.js\?v=20261214qg5/); assert.match(HTML, /inbox-sms\.js\?v=20261214qg5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261214qg3/);
 });
 
 test("the reply box says where the reply goes: Messenger, email, website chat, text, per thread", async () => {
@@ -3198,7 +3206,7 @@ test("INBOX-FIX-6 router: the old Inbox and SMS Gateway addresses redirect to th
   assert.ok(!/id="view-settings-(inbox|sms-gateway)"/.test(HTML));
   assert.ok(!/data-sms-gateway-nav|href="\/settings\/(inbox|sms-gateway)\/"/.test(HTML), "no Settings tab, More tile or link points at the old addresses");
   assert.match(HTML, /<div class="pm-root" id="ibs-sms-root" hidden><\/div>/); assert.match(HTML, /<div class="sg-root" id="sg-root" hidden><\/div>/); assert.match(HTML, /<div class="pm-root" id="ibs-root" hidden><\/div>/);
-  assert.match(HTML, /inbox\.js\?v=20261213qr1/); assert.match(HTML, /dashboard\.js\?v=20261205pim1/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
+  assert.match(HTML, /inbox\.js\?v=20261214qg5/); assert.match(HTML, /dashboard\.js\?v=20261205pim1/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
   const css = cssText(), sg = fs.readFileSync(path.join(JS, "..", "css", "sms-gateway-settings.css"), "utf8");
   assert.ok(!/view-settings-(inbox|sms-gateway)/.test(css + sg), "the card styles follow the card to #ib-settings");
 });
@@ -3520,5 +3528,94 @@ test("SMS nav badge: the More-sheet SMS tile gets the same bubble and aria-label
   const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
   assert.match(css, /body\.dash-app \.sheet-tile \{ position: relative; \}/);
   assert.match(css, /body\.dash-app \.sheet-tile \.ib-nb \{ position: absolute; top: 6px; right: 6px;/);
-  assert.match(HTML, /inbox\.css\?v=20261213qr1/);
+  assert.match(HTML, /inbox\.css\?v=20261214qg3/);
+});
+
+/* ---- The Contact panel's full number and "Update contact" / "Save as contact" (CONTACT-PANEL-EDIT, z8uq9mtbwh) ---- */
+const textRow = () => ({ items: [{ ref: SM, provider: "sms", channel: "sms", display_name: "0917 *** 4567", status: "open", unread: false, last_message_at: iso(5), preview: "Hi" }], next_cursor: null });
+const textThread = (contact, over = {}) => sthread({ ref: SM, channel: "sms", provider: "sms", display_name: "0917 *** 4567", contact_mobile: "+639171234567", contact_mobile_masked: "0917 *** 4567", contact, ...over });
+const openText = async (reading) => {
+  const d = boot({ listing: textRow(), reading, channels: CH_SMS });
+  await d.openSms();
+  await d.click(rowsOf(d)[0]);
+  return d;
+};
+
+test("contact panel: the owner of the number sees it in full with Update contact; the head of the conversation stays masked", async () => {
+  const d = await openText(textThread({ contacts_available: true, contact_id: "c1", first_name: "Ana", last_name: "Reyes" }));
+  const panel = d.$("ib-cpane");
+  assert.ok(panel.textContent.includes("+63 917 123 4567"));
+  assert.equal(d.all(d.$("ib-threadpane"), "ib-hmobile")[0].textContent, "0917 *** 4567");
+  assert.ok(d.press(panel, "Update contact") && !d.press(panel, "Save as contact"));
+});
+
+test("contact panel: a number-only conversation reads Save as contact, adds it with the number filled in and reads the conversation again", async () => {
+  const d = await openText(textThread({ contacts_available: true, contact_id: null, first_name: "", last_name: "" }));
+  const before = d.list().filter((c) => c === "GET " + BASE + "conversations/" + SM + "/").length;
+  await d.click(d.press(d.$("ib-cpane"), "Save as contact"));
+  const sheet = d.doc.body.all((n) => n.classList.contains("ce-sheet"))[0];
+  const input = (name) => sheet.all((n) => n.tagName === "INPUT" && n.id.endsWith("-" + name))[0];
+  assert.equal(input("mobile").value, "917 123 4567");
+  input("first_name").value = "Ana";
+  await d.click(d.press(sheet, "Save contact"));
+  const post = d.calls.find((c) => c.method === "POST" && c.path === `/sites/${A}/contacts/`);
+  assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "09171234567", groups: [] });
+  assert.equal(d.list().filter((c) => c === "GET " + BASE + "conversations/" + SM + "/").length, before + 1, "the conversation is read again");
+});
+
+/* The names the "Save as contact" sheet starts with, for a conversation named `display` whose contact block is `contact` */
+const sheetNames = async (display, contact = {}) => {
+  const d = await openText(textThread({ contacts_available: true, contact_id: null, first_name: "", last_name: "", ...contact }, { display_name: display }));
+  await d.click(d.press(d.$("ib-cpane"), "Save as contact"));
+  const sheet = d.doc.body.all((n) => n.classList.contains("ce-sheet"))[0];
+  return ["first_name", "last_name"].map((name) => sheet.all((n) => n.tagName === "INPUT" && n.id.endsWith("-" + name))[0].value);
+};
+
+test("save as contact: with no first name the conversation's name is split on its last space", async () => {
+  assert.deepEqual(await sheetNames("Lara Santos"), ["Lara", "Santos"]);
+  assert.deepEqual(await sheetNames("  Maria Clara   Dela Cruz "), ["Maria Clara Dela", "Cruz"]);
+  assert.deepEqual(await sheetNames("Lara"), ["Lara", ""]);
+});
+
+test("save as contact: an empty name, \"Customer\" or a phone number fills nothing", async () => {
+  for (const display of ["", "Customer", " cUSTOMER ", "0917 *** 4567", "+63 917 123 4567", "(0917) 123-4567"]) assert.deepEqual(await sheetNames(display), ["", ""], display);
+});
+
+test("save as contact: a first name the contact already has is kept", async () => {
+  assert.deepEqual(await sheetNames("Lara Santos", { first_name: "Ana" }), ["Ana", ""]);
+});
+
+test("save as contact: with a main_group from the server the sheet offers it; Prospect is the default and is not sent", async () => {
+  const main_group = { editable: true, kind: "prospect", kinds: [{ code: "member", label: "Member" }, { code: "prospect", label: "Prospect" }] };
+  for (const [pick, sent] of [["", {}], ["Member", { main_group: "member" }]]) {
+    const d = await openText(textThread({ contacts_available: true, contact_id: null, first_name: "Ana", last_name: "", main_group }));
+    await d.click(d.press(d.$("ib-cpane"), "Save as contact"));
+    const sheet = d.doc.body.all((n) => n.classList.contains("ce-sheet"))[0];
+    const box = sheet.all((n) => n.tagName === "INPUT" && n.id.endsWith("-main_group"))[0];
+    assert.equal(box.value, "Prospect");
+    if (pick) { await d.click(box.parentNode); await d.click(sheet.all((n) => n.getAttribute("role") === "option" && n.textContent === pick)[0]); }
+    await d.click(d.press(sheet, "Save contact"));
+    const post = d.calls.find((c) => c.method === "POST" && c.path === `/sites/${A}/contacts/`);
+    assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "09171234567", groups: [], ...sent });
+  }
+});
+
+test("save as contact: a person the store already knows keeps their main group without sending it", async () => {
+  const main_group = { editable: true, kind: "member", kind_label: "Member", kinds: [{ code: "prospect", label: "Prospect", disabled: true }, { code: "member", label: "Member", disabled: false }] };
+  const d = await openText(textThread({ contacts_available: true, contact_id: null, first_name: "Ana", last_name: "", main_group }));
+  await d.click(d.press(d.$("ib-cpane"), "Save as contact"));
+  const sheet = d.doc.body.all((n) => n.classList.contains("ce-sheet"))[0];
+  assert.equal(sheet.all((n) => n.tagName === "INPUT" && n.id.endsWith("-main_group"))[0].value, "Member");
+  await d.click(d.press(sheet, "Save contact"));
+  const post = d.calls.find((c) => c.method === "POST" && c.path === `/sites/${A}/contacts/`);
+  assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "09171234567", groups: [] });
+});
+
+test("contact panel: without contacts_available there is no button and the number stays as the server sent it", async () => {
+  for (const contact of [undefined, { contacts_available: false, contact_id: "c1" }]) {
+    const d = await openText(textThread(contact, { contact_mobile: "0917 *** 4567" }));
+    const panel = d.$("ib-cpane");
+    assert.ok(panel.textContent.includes("0917 *** 4567"));
+    assert.ok(!d.press(panel, "Update contact") && !d.press(panel, "Save as contact"));
+  }
 });

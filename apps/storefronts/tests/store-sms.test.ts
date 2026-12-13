@@ -495,17 +495,40 @@ test("the owner gateway routes are on the allow-list and the prospects drawer lo
   assert.deepEqual(plan("GET", "inquiries/conversations", { channel: "nosms", contact_email: "a@b.test" })?.payload, { channel: "nosms", contact_email: "a@b.test" });
 });
 
-test("SMS-NEW-ANY-NUMBER (store-sms-text.js, real script in a vm): a valid PH mobile becomes the Text option with an n:+63 key; +63900, short and foreign numbers get none; the body is mobile only", () => {
+test("SMS-NEW-ANY-NUMBER (store-sms-text.js, real script in a vm): a valid PH mobile becomes the number option with an n:+63 key; +63900, short and foreign numbers get none; the body is mobile only", () => {
   const window: Record<string, unknown> = { NOOwner: {} };
   const context = vm.createContext({ window, document: {}, console });
   vm.runInContext(readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8"), context, { filename: "store-sms-text.js" });
   const u = (window.NOStoreInboxSms as { util: Record<string, (...a: unknown[]) => Record<string, unknown>> }).util;
-  const want = { key: "n:+639641896268", kind: "number", id: "+639641896268", name: "0964 189 6268", label: "Text 0964 189 6268" };
-  for (const q of ["09641896268", "9641896268", "639641896268", "+639641896268", "0964 189 6268", "+63 964-189-6268"]) assert.deepEqual({ ...u.numberItem(q) }, want, q);
-  for (const q of ["", "Ana", "0964189626", "096418962688", "+63900 123 4567", "09001234567", "+14155550123"]) assert.equal(u.numberItem(q), null, q);
-  assert.deepEqual({ ...u.composeBody(u.numberItem("09641896268"), "Hi", "k") }, { mobile: "+639641896268", text: "Hi", idempotency_key: "k" });
+  const want = { key: "n:+639821321311", kind: "number", id: "+639821321311", name: "+63 982 132 1311", label: "+63 982 132 1311" };
+  for (const q of ["09821321311", "9821321311", "639821321311", "+639821321311", "0982 132 1311", "+63 982-132-1311", "+63 982 132 1311"]) assert.deepEqual({ ...u.numberItem(q) }, want, q);
+  for (const q of ["", "Ana", "0982132131", "098213213112", "+63900 123 4567", "09001234567", "+14155550123", "+63 982 132 131", "+63 9"]) assert.equal(u.numberItem(q), null, q);
+  assert.deepEqual({ ...u.composeBody(u.numberItem("09821321311"), "Hi", "k") }, { mobile: "+639821321311", text: "Hi", idempotency_key: "k" });
   assert.deepEqual({ ...u.composeBody({ kind: "member", id: "m1" }, "Hi", "k") }, { member_id: "m1", text: "Hi", idempotency_key: "k" });
   const src = readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8");
   assert.match(src, /Type a full mobile number, like 0917 123 4567, to text it\./);
   assert.doesNotMatch(src, /Only members with a verified mobile number can be texted/);
+});
+
+test("SMS-NUMBER-FORMAT (store-sms-text.js, real script in a vm): 09, 9, 63 and +63 become +63 9XX XXX XXXX, at most 10 digits after +63, letters are left to the name search", () => {
+  const window: Record<string, unknown> = { NOOwner: {} };
+  const context = vm.createContext({ window, document: {}, console });
+  vm.runInContext(readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8"), context, { filename: "store-sms-text.js" });
+  const u = (window.NOStoreInboxSms as { util: Record<string, (...a: unknown[]) => Record<string, unknown>> }).util;
+  const m = (q: string, c: number | null = null) => ({ ...u.phMask(q, c) });
+  for (const q of ["09821321311", "9821321311", "639821321311", "+639821321311", "0982 132 1311", "+63 982-132-1311", "+63 09821321311", "09a82b1321311"]) assert.equal(m(q).value, "+63 982 132 1311", q);
+  assert.deepEqual(["0", "09", "9", "98", "9821", "982132", "9821321"].map((q) => m(q).value), ["+63 ", "+63 9", "+63 9", "+63 98", "+63 982 1", "+63 982 132", "+63 982 132 1"]);
+  assert.equal(m("9".repeat(30)).value, "+63 999 999 9999");
+  assert.equal(m("+63 982 132 1311 5555").value, "+63 982 132 1311");
+  assert.equal(m("+63 982 132 13115").value, "+63 982 132 1311");
+  assert.deepEqual(["+", "+6", "+63", "+63 ", "6", "63", "+639"].map((q) => m(q).value), ["+", "+6", "+63", "+63", "6", "63", "+63 9"]);
+  assert.equal(m("+63 982 ").value, "+63 982");
+  assert.equal(m("+63 9821 32", 8).caret, 9); assert.equal(m("09821321311", 2).caret, 5); assert.equal(m("09821321311").caret, 16);
+  for (const q of ["Ana", "ana 09", "Lito Cruz", "a09821321311"]) { assert.equal(m(q).number, false, q); assert.equal(m(q).value, q, q); }
+  assert.equal(u.numberLike("  9"), true); assert.equal(u.numberLike("+63"), true); assert.equal(u.numberLike("Ana"), false);
+  const src = readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8");
+  assert.match(src, /Type the full mobile number, like \+63 917 123 4567, to text it\./);
+  assert.match(src, /"0" \+ nat/, "a number searches members and contacts by 0 + its national digits, never the +63 display");
+  assert.doesNotMatch(src, /encodeURIComponent\(q\)/);
+  assert.match(src, /remote: function \(q\) \{ search\(formatBox\(sel, q\)\); \}/, "the combo's typing runs through the mask before the search");
 });

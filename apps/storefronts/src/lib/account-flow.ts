@@ -123,6 +123,7 @@ export async function accountAddressPost(d: Dash, text: Record<string, string>):
   return accountPage(d, { ...again, fields: r.fields, message: r.code === "invalid_address" ? MSG_CHECK_FIELDS : r.message || MSG_ADDRESS_NOT_SAVED }, r.status === 429 ? 429 : 400);
 }
 
+export const LEGAL_UNAVAILABLE = "The Membership Agreement is not ready to accept yet. It becomes available once you have an order.";
 export const LEGAL_STALE = "This agreement was updated. Read it again, then accept.";
 
 /** A call from this page's own script asks for JSON (a header only a script sets); a plain form post gets the redirect. */
@@ -147,16 +148,18 @@ export async function legalPost(d: Dash, text: Record<string, string>): Promise<
   if ("response" in g) return asJson ? gateJson(g.response) : g.response;
   const document = text.document;
   const version = (text.version ?? "").trim();
-  if ((document !== "terms" && document !== "privacy") || !version || version.length > 40) return asJson ? json({ ok: false, code: "invalid_request" }, 404) : neutralNotFound();
+  if ((document !== "terms" && document !== "privacy" && document !== "membership_agreement") || !version || version.length > 40) return asJson ? json({ ok: false, code: "invalid_request" }, 404) : neutralNotFound();
   const r = await memberLegalAccept({ ...args(d), document, version }, d.calls);
   if (r.state === "ok") return asJson ? json({ ok: true, document }) : saved("legal");
-  const stale = r.state === "refused" && (r.code === "version_mismatch" || r.status === 409);
+  const unavailable = r.state === "refused" && r.code === "not_available";
+  const stale = r.state === "refused" && !unavailable && (r.code === "version_mismatch" || r.status === 409);
   if (asJson) {
     if (r.state === "refused" && r.status === 401) return json({ ok: false, signed_out: true, redirect: "/" }, 401, signedOut(d));
-    return json({ ok: false, code: stale ? "version_mismatch" : r.state === "refused" ? r.code : "unavailable", stale, message: stale ? LEGAL_STALE : TRY_AGAIN }, stale ? 409 : r.state === "refused" ? statusOf(r) : 503);
+    return json({ ok: false, code: stale ? "version_mismatch" : r.state === "refused" ? r.code : "unavailable", stale, message: stale ? LEGAL_STALE : unavailable ? LEGAL_UNAVAILABLE : TRY_AGAIN }, stale || unavailable ? 409 : r.state === "refused" ? statusOf(r) : 503);
   }
   // A stale version: the page is built again from the backend's answer, so the row now carries the current version to accept.
   if (stale) return accountPage(d, { error: LEGAL_STALE }, 409);
+  if (unavailable) return accountPage(d, { error: LEGAL_UNAVAILABLE }, 409);
   return refused(d, r, { error: TRY_AGAIN });
 }
 

@@ -244,9 +244,8 @@
 
 
   /* ---- Fill in registration (OWNER-REG-ENTRY, ClickUp z8uq9mtbpw): the owner types the Santé registration details a member sent them directly. The same fields and labels as the member's
-     form (date of birth, preferred and secondary username, and the delivery address only while the API asks for it), never the Terms tick: the server refuses the save when the member has not accepted them. ---- */
+     form (date of birth, preferred and secondary username, and the delivery address only while the API asks for it); the owner records no Membership Agreement consent (the member accepts it in Account settings, ClickUp z8uq9mtbr3). ---- */
   var REG_ENTRY_PATH = "registration-entry/";
-  var TERMS_MISSING = "This member has not accepted the Membership Terms yet. Ask them to sign in and fill in the form.";
   var DOB_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function regEntryOf(d) { var e = d && d.registration_entry; return e && typeof e === "object" ? e : null; }
   function regEntryBtn(id) { var b = btn("Fill in registration", "no-btn-primary", function (x) { regEntryDialog(id, x); }); b.setAttribute("id", "re-open-" + id); return b; }
@@ -278,9 +277,8 @@
       var w = field(label, i, "re-" + key, st.errs[key]); if (!st.errs[key]) add(w, h("p", "po-sub", hint)); return w;
     }
     function paint() {
-      var dlg = sx.dlg, termsOk = re.terms_on_record === true; sx.title("Fill in registration, order " + o.order_number);
+      var dlg = sx.dlg; sx.title("Fill in registration, order " + o.order_number);
       add(dlg, h("p", "po-note-line", "Enter the details this member sent you. They are saved as if the member had filled in the form."));
-      if (!termsOk) { var tn = h("p", "po-error", TERMS_MISSING); tn.setAttribute("role", "alert"); tn.setAttribute("id", "re-terms"); add(dlg, tn); }
       if (st.note) { var nn = h("p", "po-error", st.note); nn.setAttribute("role", "alert"); nn.setAttribute("id", "re-note"); add(dlg, nn); }
       var dw = h("div", "po-field re-dob"), dl = h("label", "", "Date of birth"); dl.setAttribute("for", "re-dob-month"); add(dw, dl);
       var row = h("div", "re-dob-row"); row.setAttribute("id", "re-dob-row"); add(dw, row);
@@ -299,11 +297,11 @@
         if (st.errs.delivery_address) { var ae = h("p", "po-error", st.errs.delivery_address); ae.setAttribute("role", "alert"); add(dlg, ae); }
         F = OA().build({ v: st.addr, errs: st.errs, idFor: function (kk) { return "re-dlg-" + kk + "-" + o.id; } }); dlg.appendChild(F.node);
       }
-      var go = btn("Save details", "no-btn-primary", function () { save(go); }); if (!termsOk) { go.disabled = true; go.setAttribute("aria-disabled", "true"); }
+      var go = btn("Save details", "no-btn-primary", function () { save(go); });
       add(dlg, add(h("div", "po-actions"), go));
     }
     function save(go) {
-      if (st.busy || re.terms_on_record !== true) return;
+      if (st.busy) return;
       var e = {}, mm = +st.m, dd = +st.d, yy = +st.y;
       if (!st.m || !st.d || !st.y) e.date_of_birth = "Enter the date of birth."; else if (!realDate(yy, mm, dd)) e.date_of_birth = "Enter a real date of birth.";
       if (!st.u1.trim()) e.desired_username = "Enter the preferred username.";
@@ -327,8 +325,7 @@
           st.errs = m; if (!Object.keys(m).length) st.note = msg(r, "Check the highlighted fields.");
         } else if (r.status === 409) {
           var dt = r.data && (r.data.detail || r.data.message);
-          st.note = code === "terms_missing" ? TERMS_MISSING : code === "stale" ? "This registration changed. It was reloaded, try again." : (typeof dt === "string" && dt ? dt : "That cannot be done now. Reload the order and try again.");
-          if (code === "terms_missing") re.terms_on_record = false;
+          st.note = code === "stale" ? "This registration changed. It was reloaded, try again." : (typeof dt === "string" && dt ? dt : "That cannot be done now. Reload the order and try again.");
           reloadList(token, true); loadDetail(id).then(function () { var ne = regEntryOf(S.details[id]); if (ne) ver = ne.state_version; });
         } else st.note = r.status === 429 ? "Too many tries. Wait a little and try again." : msg(r, "We could not save the details. Try again.");
         if (closeDlg === sx.close) { paint(); focusFirst(st.errs); }

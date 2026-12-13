@@ -18,7 +18,7 @@ const acct = {
   email_masked: "j***@example.test", email_state: "verified", default_channel: "sms", hold_banner: "", alt_email_masked: "", alt_email_verified: false,
   has_avatar: false, membership_type: "distributor", member_since: "2026-07-03T02:00:00Z", sante_member_id: "SB-12345", member_name: "Juan Dela Cruz",
   setup: { mobile: true, email: true, agreements: true, percent: 100 },
-  legal: { terms: { accepted: true, version: "2", accepted_at: "2026-11-01T00:00:00Z", current_version: "2" }, privacy: { accepted: true, version: "2", accepted_at: "2026-11-01T00:00:00Z", current_version: "2" }, membership_agreement: { accepted: true, version: "v2" } },
+  legal: { terms: { accepted: true, version: "2", accepted_at: "2026-11-01T00:00:00Z", current_version: "2" }, privacy: { accepted: true, version: "2", accepted_at: "2026-11-01T00:00:00Z", current_version: "2" }, membership_agreement: { accepted: true, version: "v2", accepted_at: "2026-11-01T00:00:00Z", current_version: "7", available: true } },
   address: { home_address: { line: "B22 L12 Residencia del Rio", barangay: "Catalunan Pequeno", city: "Davao City", province: "Davao del Sur", zip: "8000", landmark: "" }, home_address_locked: false },
 };
 let photo: Buffer | null = null;

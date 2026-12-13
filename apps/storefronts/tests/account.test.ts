@@ -43,7 +43,7 @@ const FULL = {
   legal: {
     terms: { accepted: true, version: "2", accepted_at: "2026-11-01T00:00:00Z", current_version: "2" },
     privacy: { accepted: true, version: "2", accepted_at: "2026-11-01T00:00:00Z", current_version: "2" },
-    membership_agreement: { accepted: true, version: "v2" }, // a LABEL, never an id
+    membership_agreement: { accepted: true, version: "v2", accepted_at: "2026-11-01T00:00:00Z", current_version: "7", available: true }, // version is a LABEL, never an id; current_version is the active id
   },
   address: { home_address: { line: "B22 L12 Residencia del Rio", barangay: "Catalunan Pequeno", city: "Davao City", province: "Davao del Sur", zip: "8000", landmark: "Near the gym" }, home_address_locked: false },
 };
@@ -136,7 +136,8 @@ test("gap 3 the parser reads the backend answer exactly: full_name, alt_email_ma
   assert.equal(a.address?.zip, "8000");
   assert.equal(a.address_locked, true);
   assert.equal(a.terms.current_version, "2");
-  assert.deepEqual(a.membership_agreement, { accepted: true, version: "v2" });
+  assert.deepEqual(a.membership_agreement, { accepted: true, version: "v2", accepted_at: "2026-11-01T00:00:00Z", current_version: "7", available: true });
+  assert.deepEqual(parseAccount({ ...FULL, legal: { ...FULL.legal, membership_agreement: { accepted: false, version: "", accepted_at: null, current_version: "", available: false } } })!.membership_agreement, { accepted: false, version: "", accepted_at: "", current_version: "", available: false });
   assert.equal(parseAccount({ ...FULL, setup: { mobile: true, email: false, agreements: false, percent: 250 } })!.setup.percent, 100);
   assert.equal(parseAccount({ ...FULL, address: { home_address: {}, home_address_locked: false } })!.address, null); // none saved: {}
   assert.equal(parseAccount({ ...FULL, address: HOME })!.address, null); // the old flat guess is not read
@@ -369,6 +370,55 @@ test("plan C: a script's Accept gets JSON (ok), the row's own post sends that do
   const out = await legalPost(d, { document: "terms", version: "3" });
   assert.equal(out.status, 401);
   assert.equal(((await out.json()) as { signed_out: boolean }).signed_out, true);
+});
+
+const maRow = (ma: Record<string, unknown>) => {
+  const html = accountContent(parseAccount({ ...FULL, legal: { ...FULL.legal, membership_agreement: ma } })!, { termsVersion: 7 }).value;
+  const card = html.slice(html.indexOf('id="legal"'), html.indexOf("</section>", html.indexOf('id="legal"')));
+  return card.split("<li ")[3];
+};
+
+test("z8uq9mtbr3: Membership Agreement row: Pending with its own Accept (membership_agreement, current_version) when available and not accepted", () => {
+  const row = maRow({ accepted: false, version: "", accepted_at: null, current_version: "7", available: true });
+  assert.match(row, /Membership Agreement/);
+  assert.match(row, /<span class="badge pend">Pending<\/span>/);
+  assert.match(row, /<form method="post" action="\/dashboard\/account\/legal\/" class="ac-accept" data-ac-accept><input type="hidden" name="document" value="membership_agreement"><input type="hidden" name="version" value="7"><button class="btn sm" type="submit" data-ac-busy>Accept<\/button><\/form>/);
+  assert.doesNotMatch(row, /Not accepted|badge ok/);
+});
+
+test("z8uq9mtbr3: Membership Agreement row: Accepted shows the version and View, no Accept", () => {
+  const row = maRow({ accepted: true, version: "v1", accepted_at: "2026-12-13T00:00:00Z", current_version: "7", available: true });
+  assert.match(row, /<small>Version v1<\/small>/);
+  assert.match(row, />View<\/a>/);
+  assert.match(row, /<span class="badge ok">Accepted<\/span>/);
+  assert.doesNotMatch(row, /data-ac-accept|Pending/);
+});
+
+test("z8uq9mtbr3: Membership Agreement row: not available (no qualifying order) shows Pending and no Accept; no id means no Accept either", () => {
+  for (const ma of [{ accepted: false, version: "", accepted_at: null, current_version: "", available: false }, { accepted: false, version: "", accepted_at: null, current_version: "", available: true }, { accepted: false, version: "", accepted_at: null, current_version: "7", available: false }]) {
+    const row = maRow(ma);
+    assert.match(row, /<span class="badge pend">Pending<\/span>/);
+    assert.doesNotMatch(row, /data-ac-accept|<form/);
+  }
+});
+
+test("z8uq9mtbr3: the legal route passes membership_agreement through with the version, and not_available is a plain message (JSON and page)", async () => {
+  const f = fake({ "member/me": many(ME), "member/pack": many(NOT_LOCKED), "member/account": many(ok(FULL)), pack: many(PACK_AGREEMENT),
+    "member/account/legal/accept": [ok({ legal: FULL.legal, setup: FULL.setup }), err(409, "not_available", "No order."), err(422, "version_mismatch", "This version is out of date."), err(409, "not_available", "No order.")] });
+  const d = dashOf(f);
+  const yes = await legalPost(d, { document: "membership_agreement", version: "7" });
+  assert.equal(yes.headers.get("location"), "/dashboard/account/?saved=legal");
+  assert.deepEqual(f.calls.find((c) => c.path === "member/account/legal/accept")!.body, { host: "demo.negosyotest.com", visitor_ip: "", token: "M".repeat(43), document: "membership_agreement", version: "7" });
+  const page = await legalPost(d, { document: "membership_agreement", version: "7" });
+  assert.equal(page.status, 409);
+  const text = await page.text();
+  assert.match(text, /Membership Agreement is not ready to accept yet/);
+  assert.doesNotMatch(text, /This agreement was updated/);
+  const stale = await legalPost(asScript(d), { document: "membership_agreement", version: "6" });
+  assert.equal(((await stale.json()) as { stale: boolean }).stale, true);
+  const na = await legalPost(asScript(d), { document: "membership_agreement", version: "7" });
+  const nb = await na.json() as { ok: boolean; stale: boolean; code: string; message: string };
+  assert.equal(na.status, 409); assert.equal(nb.ok, false); assert.equal(nb.stale, false); assert.equal(nb.code, "not_available"); assert.match(nb.message, /not ready to accept yet/);
 });
 
 /* ---- Contact & Security (z8uq9mpqx9): the modals and the JSON steps behind them ---- */

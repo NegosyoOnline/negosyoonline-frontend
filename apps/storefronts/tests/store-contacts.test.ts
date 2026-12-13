@@ -731,3 +731,52 @@ test("HEADER-FILTER-UNIFORM: the descriptions are one short line each, and My Te
     assert.ok(line.length <= 55, line);
   }
 });
+
+test("the rank filter is off and back on All ranks on the Affiliates and Members tabs, and on again on All and Distributors (CONTACTS-RANK-FILTER-DISABLE)", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; value: string; disabled: boolean; classList: { contains(c: string): boolean }; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
+  for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const lists: string[] = [];
+  const fetch = (url: string) => {
+    const u = url.replace(/\?.*/, "");
+    let body: unknown = {};
+    if (u.endsWith("/contacts/status/")) body = { contacts: true, count: 1, max: 100, referrals: 0 };
+    else if (u.endsWith("/contacts/groups/")) body = { results: [] };
+    else if (u.endsWith("/contacts/")) { lists.push(url); body = { results: [], count: 0, next_cursor: null }; }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  const tick = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0)); };
+  await tick();
+  const box = () => doc.getElementById("ct-rankbox")!;
+  const input = () => box().all((n) => n.tagName === "INPUT")[0];
+  const tab = async (label: string) => { section.all((n) => n.tagName === "BUTTON" && n.classList.contains("ct-seg-b") && n.textContent.startsWith(label))[0].fire("click"); await tick(); };
+  const pickRank = async () => {
+    input().value = "";
+    box().all((n) => n.classList.contains("ct-combo-box"))[0].fire("click");
+    box().all((n) => n.getAttribute("role") === "option" && n.textContent === "Director")[0].fire("click");
+    await tick();
+  };
+  for (const [off, on] of [["Affiliates", "All"], ["Members", "Distributors"]]) {
+    await pickRank();
+    assert.match(lists.at(-1)!, /rank=director/);
+    await tab(off);
+    assert.equal(input().disabled, true, off);
+    assert.equal(input().value, "All ranks");
+    assert.ok(box().classList.contains("is-disabled"));
+    assert.doesNotMatch(lists.at(-1)!, /rank=/, `${off} reloads with no rank`);
+    box().all((n) => n.classList.contains("ct-combo-box"))[0].fire("click");
+    assert.equal(box().all((n) => n.getAttribute("role") === "option").length, 0, "a disabled filter does not open");
+    await tab(on);
+    assert.equal(input().disabled, false, on);
+    assert.ok(!box().classList.contains("is-disabled"));
+    assert.doesNotMatch(lists.at(-1)!, /rank=/, "the rank stays reset");
+  }
+});

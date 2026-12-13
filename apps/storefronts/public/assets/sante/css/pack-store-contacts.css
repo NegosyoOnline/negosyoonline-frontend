@@ -63,6 +63,8 @@
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-input:focus { outline: none; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-caret { position: absolute; top: 50%; right: 15px; width: 7px; height: 7px; border-right: 2px solid var(--meta); border-bottom: 2px solid var(--meta); transform: translateY(-70%) rotate(45deg); transition: transform .15s ease; pointer-events: none; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo.is-open .ct-combo-caret { transform: translateY(-30%) rotate(225deg); }
+:is(#view-contacts, #ct-dialog-slot) .ct-combo.is-disabled .ct-combo-box, :is(#view-contacts, #ct-dialog-slot) .ct-combo.is-disabled .ct-combo-input { cursor: default; }
+:is(#view-contacts, #ct-dialog-slot) .is-disabled > .ct-field, :is(#view-contacts, #ct-dialog-slot) .is-disabled > svg { opacity: .5; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-panel { display: none; position: fixed; z-index: 70; box-sizing: border-box; padding: 6px; overflow-y: auto; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); box-shadow: var(--card-shadow); }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo.is-open .ct-combo-panel { display: block; }
 :is(#view-contacts, #ct-dialog-slot) .ct-combo-opt { padding: 10px 12px; border-radius: 8px; color: var(--text); font-size: 15px; cursor: pointer; }

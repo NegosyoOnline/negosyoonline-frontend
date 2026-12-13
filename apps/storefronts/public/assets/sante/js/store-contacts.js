@@ -169,7 +169,7 @@
     function onScroll(e) { if (!panel.contains || !panel.contains(e.target)) place(); } /* fixed panel: it follows its box when the page moves (focusing the box can scroll a phone page) */
     function onDoc(e) { if (!wrap.contains || !wrap.contains(e.target)) shut(); }
     function show() {
-      if (isOpen()) return;
+      if (isOpen() || select.disabled) return;
       wrap.classList.add("is-open"); input.setAttribute("aria-expanded", "true");
       draw(""); place();
       window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
@@ -193,10 +193,11 @@
     });
     if (select.firstChild && select.firstChild.value === "" && !(select.firstChild.getAttribute && select.firstChild.getAttribute("data-heading"))) input.setAttribute("placeholder", select.firstChild.textContent);
     input.value = chosen();
+    if (select.disabled) { wrap.classList.add("is-disabled"); input.disabled = true; input.setAttribute("aria-disabled", "true"); }
     return { sync: function () { input.value = chosen(); }, redraw: function () { if (isOpen()) draw(input.value.trim().toLowerCase()); } };
   }
   /* A labelled house dropdown. options: [[value, text], ...]. onType(q) makes it a searching one: the owner's typing is sent on, the list is the server's. */
-  function dropdown(id, label, options, value, onChange, onType) {
+  function dropdown(id, label, options, value, onChange, onType, disabled) {
     var wrap = h("div", "ct-field ct-tool");
     var lab = D.el("label", { "for": id, "class": "ct-sr" }, label);
     var sel = D.el("select", { id: id, "class": "ct-input" });
@@ -207,6 +208,7 @@
     });
     sel.value = value;
     add(wrap, lab, sel);
+    if (disabled) sel.disabled = true;
     var c = combo(sel, label, onChange, onType);
     return { wrap: wrap, sel: sel, sync: c.sync, redraw: c.redraw };
   }
@@ -534,10 +536,12 @@
       b.setAttribute("type", "button"); b.setAttribute("data-kind", k[0] || "all"); b.setAttribute("aria-pressed", on ? "true" : "false");
       add(b, h("span", "ct-chip-name", k[1]));
       if (counts[k[0]] !== null && counts[k[0]] !== undefined) add(b, h("span", "ct-chip-n tnum", whole(counts[k[0]])));
-      b.addEventListener("click", function () { if (S.kind !== k[0]) { S.kind = k[0]; resetPaging(); paintSeg(); loadList(); } });
+      b.addEventListener("click", function () { if (S.kind !== k[0]) { S.kind = k[0]; if (rankless()) S.rank = ""; resetPaging(); paintSide(); loadList(); } });
       box.appendChild(b);
     });
   }
+  /* CONTACTS-RANK-FILTER-DISABLE (Coach Ed, 2026-12-13): affiliates and members have no rank, so the rank filter is off and back on "All ranks" on their tabs */
+  function rankless() { return S.kind === "affiliate" || S.kind === "member"; }
   function paintSide() {
     var rb = byId("ct-rankbox"), gbx = byId("ct-groupbox"); if (!rb || !gbx || !S) return;
     paintSeg();
@@ -546,7 +550,8 @@
     /* DIST-OWN-PHONE-LOCAL-OK-RANKS-DIRECTOR-UP (Coach Ed, 2026-12-08): the Member / Distributor split is already the All | Member | Distributor filter, so this list starts at Director and runs up to Diamond ED */
     var ro = [["all", "All ranks"]].concat(RANKS.slice(2));
     if (S.rank && !ro.some(function (o) { return o[0] === S.rank; })) S.rank = ""; /* a stale member / distributor rank falls back to All ranks */
-    add(rb, dropdown("ct-rank", "Rank", ro, S.rank || "all", function (v) { S.rank = v === "all" ? "" : v; resetPaging(); loadList(); }).wrap);
+    add(rb, dropdown("ct-rank", "Rank", ro, S.rank || "all", function (v) { S.rank = v === "all" ? "" : v; resetPaging(); loadList(); }, null, rankless()).wrap);
+    rb.classList.toggle("is-disabled", rankless());
     var go = [["all", "All groups"], [REFS, "My referrals"]];
     S.groups.forEach(function (g) { if (!builtin(g)) go.push([String(g.id), String(g.name)]); });
     if (S.group && !go.some(function (o) { return o[0] === S.group; })) S.group = "";

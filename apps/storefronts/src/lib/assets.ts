@@ -44,7 +44,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-focus.css": "ed3a124a", // this storefront's own file: Coach Ed's light-blue focus rule, over the TWCinc sheets
   "css/pack-member-bar.css": "d9c8d2d6", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
   "js/pack-member-bar.js": "0d57ea50", // this storefront's own file: the member bar's dropdowns (user, bell, Earn with Santé), theme switch and bell (loaded in the head)
-  "css/pack-member-home.css": "41ee70a7", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
+  "css/pack-member-home.css": "50ee9a51", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
   "js/pack-member-home.js": "fcaf50cc", // this storefront's own file: the Home's Copy button for the tracking number
   "js/pack-phone.js": "8f9f894d",
   "js/signin-country.js": "0282e01f", // the sign-in mobile box's country picker (SIGNIN-COUNTRY-DROPDOWN, ClickUp z8uq9mrr6p)

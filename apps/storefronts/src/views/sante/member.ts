@@ -590,7 +590,7 @@ export function signInDocument(v: Chrome, m: SignInModel): Markup {
     current: "",
     content: signInBody(m),
     scripts: picker ? [...SIGN_IN_SCRIPTS, "js/phone-box.js", "js/pack-select.js", "js/signin-country.js"] : SIGN_IN_SCRIPTS, // the country picker (the house dropdown) and the mobile box
-    ...(picker ? { styles: ["css/pack-select.css", "css/signin-country.css"] } : {}),
+    styles: picker ? ["css/pack-select.css", "css/signin-country.css"] : ["css/signin-country.css"], // the code and username steps too: the K6 focus look of the boxes
   });
 }
 

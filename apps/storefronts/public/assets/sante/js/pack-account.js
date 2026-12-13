@@ -207,6 +207,7 @@
         if (r.body && r.body.ok) {
           var chip = document.createElement("span");
           chip.className = "badge ok"; chip.textContent = "Accepted";
+          var row = form.closest("li"), pend = row && row.querySelector(".badge.pend"); if (pend) pend.parentNode.removeChild(pend); // the Membership Agreement row carries a Pending badge
           form.parentNode.replaceChild(chip, form);
           var link = li && li.querySelector("[data-ac-lg-link]"); if (link) link.textContent = "View";
           if (!document.querySelector("form[data-ac-accept]")) setTimeout(function () { window.location.reload(); }, 700); // the last one: the setup progress catches up

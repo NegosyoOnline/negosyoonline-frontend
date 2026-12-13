@@ -165,3 +165,6 @@ html[data-theme="dark"] .ds-root .ds-table thead th { background: #121B17; color
 
 /* OWNER-REMOVE-ANSWERS (ClickUp z8uq9mtbwh): the Inactive chip, in the existing warn tokens. */
 .ds-root .chip-warn { background: var(--bl-chip-warn-bg); color: var(--bl-chip-warn); }
+
+/* the Inactive chip hugs its text inside a column (OWNER-REMOVE-ANSWERS) */
+.ds-root .ds-id .chip { align-self: flex-start; }

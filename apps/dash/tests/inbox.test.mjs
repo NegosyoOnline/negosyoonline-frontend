@@ -122,6 +122,7 @@ function boot({ contacts = false, listing = list(), reading = thread(), reply = 
     setTimeout: clock ? clock.setTimeout : inert, clearTimeout: clock ? clock.clearTimeout : inertClear, localStorage: storage, sessionStorage: storage, requestAnimationFrame() {}, fetch, ...(EventSource ? { EventSource } : {}) });
   vm.runInContext(read("app.js"), context, { filename: "app.js" });
   vm.runInContext(read("inbox-sms.js"), context, { filename: "inbox-sms.js" });
+  vm.runInContext(read("contact-editor.js"), context, { filename: "contact-editor.js" });
   vm.runInContext(read("inbox.js"), context, { filename: "inbox.js" });
   if (withComments) vm.runInContext(read("inbox-comments.js"), context, { filename: "inbox-comments.js" });
   vm.runInContext(read("inbox-settings.js"), context, { filename: "inbox-settings.js" });
@@ -843,7 +844,7 @@ test("the page and its two scripts: no inline handler, the combo is the house dr
   const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
   assert.match(css, /\.ib-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
   assert.doesNotMatch(css.slice(css.indexOf("G3 PR3")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/var\(--ov-gold\)/g, ""), /gold|#C9A646|#D9B93F/i); /* the Bulk SMS progress card borrows the Site readiness card edge (INBOX-FIX-7); focus borders stay light blue */
-  assert.match(HTML, /inbox\.js\?v=20261204sm1/);
+  assert.match(HTML, /inbox\.js\?v=20261213ce1/);
   assert.match(HTML, /inbox-sms\.js\?v=20261213an5/);
   assert.match(HTML, /inbox-settings\.js\?v=20261124ml12/);
   assert.match(HTML, /inbox\.css\?v=20261213an4/);
@@ -2702,7 +2703,7 @@ test("SMS-MENU: the nav item, the More sheet tile and the route are in index.htm
   assert.match(sheet, /<a class="sheet-tile" href="\/sms\/" data-sheet-close data-sms-nav hidden>/, "the phone bottom bar is full: SMS Marketing is in the More sheet");
   assert.ok(!/<nav class="tabs[\s\S]*?<\/nav>/.exec(HTML)[0].includes("/sms/"), "not in the bottom bar");
   assert.ok(read("dashboard.js").includes('"/sms/": { view: "inbox", page: "sms"'));
-  assert.match(HTML, /inbox\.js\?v=20261204sm1/); assert.match(HTML, /inbox-sms\.js\?v=20261213an5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261213an4/);
+  assert.match(HTML, /inbox\.js\?v=20261213ce1/); assert.match(HTML, /inbox-sms\.js\?v=20261213an5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261213an4/);
 });
 
 test("the reply box says where the reply goes: Messenger, email, website chat, text, per thread", async () => {
@@ -3163,7 +3164,7 @@ test("INBOX-FIX-6 router: the old Inbox and SMS Gateway addresses redirect to th
   assert.ok(!/id="view-settings-(inbox|sms-gateway)"/.test(HTML));
   assert.ok(!/data-sms-gateway-nav|href="\/settings\/(inbox|sms-gateway)\/"/.test(HTML), "no Settings tab, More tile or link points at the old addresses");
   assert.match(HTML, /<div class="pm-root" id="ibs-sms-root" hidden><\/div>/); assert.match(HTML, /<div class="sg-root" id="sg-root" hidden><\/div>/); assert.match(HTML, /<div class="pm-root" id="ibs-root" hidden><\/div>/);
-  assert.match(HTML, /inbox\.js\?v=20261204sm1/); assert.match(HTML, /dashboard\.js\?v=20261205pim1/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
+  assert.match(HTML, /inbox\.js\?v=20261213ce1/); assert.match(HTML, /dashboard\.js\?v=20261205pim1/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
   const css = cssText(), sg = fs.readFileSync(path.join(JS, "..", "css", "sms-gateway-settings.css"), "utf8");
   assert.ok(!/view-settings-(inbox|sms-gateway)/.test(css + sg), "the card styles follow the card to #ib-settings");
 });
@@ -3486,4 +3487,45 @@ test("SMS nav badge: the More-sheet SMS tile gets the same bubble and aria-label
   assert.match(css, /body\.dash-app \.sheet-tile \{ position: relative; \}/);
   assert.match(css, /body\.dash-app \.sheet-tile \.ib-nb \{ position: absolute; top: 6px; right: 6px;/);
   assert.match(HTML, /inbox\.css\?v=20261213an4/);
+});
+
+/* ---- The Contact panel's full number and "Update contact" / "Save as contact" (CONTACT-PANEL-EDIT, z8uq9mtbwh) ---- */
+const textRow = () => ({ items: [{ ref: SM, provider: "sms", channel: "sms", display_name: "0917 *** 4567", status: "open", unread: false, last_message_at: iso(5), preview: "Hi" }], next_cursor: null });
+const textThread = (contact, over = {}) => sthread({ ref: SM, channel: "sms", provider: "sms", display_name: "0917 *** 4567", contact_mobile: "+639171234567", contact_mobile_masked: "0917 *** 4567", contact, ...over });
+const openText = async (reading) => {
+  const d = boot({ listing: textRow(), reading, channels: CH_SMS });
+  await d.openSms();
+  await d.click(rowsOf(d)[0]);
+  return d;
+};
+
+test("contact panel: the owner of the number sees it in full with Update contact; the head of the conversation stays masked", async () => {
+  const d = await openText(textThread({ contacts_available: true, contact_id: "c1", first_name: "Ana", last_name: "Reyes" }));
+  const panel = d.$("ib-cpane");
+  assert.ok(panel.textContent.includes("+63 917 123 4567"));
+  assert.equal(d.all(d.$("ib-threadpane"), "ib-hmobile")[0].textContent, "0917 *** 4567");
+  assert.ok(d.press(panel, "Update contact") && !d.press(panel, "Save as contact"));
+});
+
+test("contact panel: a number-only conversation reads Save as contact, adds it with the number filled in and reads the conversation again", async () => {
+  const d = await openText(textThread({ contacts_available: true, contact_id: null, first_name: "", last_name: "" }));
+  const before = d.list().filter((c) => c === "GET " + BASE + "conversations/" + SM + "/").length;
+  await d.click(d.press(d.$("ib-cpane"), "Save as contact"));
+  const sheet = d.doc.body.all((n) => n.classList.contains("ce-sheet"))[0];
+  const input = (name) => sheet.all((n) => n.tagName === "INPUT" && n.id.endsWith("-" + name))[0];
+  assert.equal(input("mobile").value, "+639171234567");
+  input("first_name").value = "Ana";
+  await d.click(d.press(sheet, "Save contact"));
+  const post = d.calls.find((c) => c.method === "POST" && c.path === `/sites/${A}/contacts/`);
+  assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "+639171234567", groups: [] });
+  assert.equal(d.list().filter((c) => c === "GET " + BASE + "conversations/" + SM + "/").length, before + 1, "the conversation is read again");
+});
+
+test("contact panel: without contacts_available there is no button and the number stays as the server sent it", async () => {
+  for (const contact of [undefined, { contacts_available: false, contact_id: "c1" }]) {
+    const d = await openText(textThread(contact, { contact_mobile: "0917 *** 4567" }));
+    const panel = d.$("ib-cpane");
+    assert.ok(panel.textContent.includes("0917 *** 4567"));
+    assert.ok(!d.press(panel, "Update contact") && !d.press(panel, "Save as contact"));
+  }
 });

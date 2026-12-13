@@ -3558,6 +3558,17 @@ test("save as contact: with a main_group from the server the sheet offers it; Pr
   }
 });
 
+test("save as contact: a person the store already knows keeps their main group without sending it", async () => {
+  const main_group = { editable: true, kind: "member", kind_label: "Member", kinds: [{ code: "prospect", label: "Prospect", disabled: true }, { code: "member", label: "Member", disabled: false }] };
+  const d = await openText(textThread({ contacts_available: true, contact_id: null, first_name: "Ana", last_name: "", main_group }));
+  await d.click(d.press(d.$("ib-cpane"), "Save as contact"));
+  const sheet = d.doc.body.all((n) => n.classList.contains("ce-sheet"))[0];
+  assert.equal(sheet.all((n) => n.tagName === "INPUT" && n.id.endsWith("-main_group"))[0].value, "Member");
+  await d.click(d.press(sheet, "Save contact"));
+  const post = d.calls.find((c) => c.method === "POST" && c.path === `/sites/${A}/contacts/`);
+  assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "+639171234567", groups: [] });
+});
+
 test("contact panel: without contacts_available there is no button and the number stays as the server sent it", async () => {
   for (const contact of [undefined, { contacts_available: false, contact_id: "c1" }]) {
     const d = await openText(textThread(contact, { contact_mobile: "0917 *** 4567" }));

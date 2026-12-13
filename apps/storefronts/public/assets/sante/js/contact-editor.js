@@ -37,7 +37,7 @@
   var KIND_ORDER = ["prospect", "affiliate", "member", "distributor"];
   function kindOptions(mg) {
     function at(o) { var i = KIND_ORDER.indexOf(o[0]); return i < 0 ? KIND_ORDER.length : i; }
-    return (mg.kinds || []).map(function (k) { return [str(k.code), str(k.label), k.disabled === true]; }).filter(function (o) { return o[0]; }).sort(function (a, b) { return at(a) - at(b); });
+    return (mg.kinds || []).map(function (k) { return [str(k.code), str(k.label), k.disabled === true, str(k.disabled_note)]; }).filter(function (o) { return o[0]; }).sort(function (a, b) { return at(a) - at(b); });
   }
   /* Ranks in ladder order: every choice but Member and Distributor. */
   function ladderRanks(mg) {
@@ -137,7 +137,11 @@
           var on = op[0] === c.value();
           var row = h("div", "ce-opt" + (on ? " is-selected" : ""), op[1]);
           row.setAttribute("id", c.id + "-opt-" + count++); row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(on));
-          if (op[2]) { row.classList.add("is-disabled"); row.setAttribute("aria-disabled", "true"); panel.appendChild(row); return; }
+          if (op[2]) {
+            row.classList.add("is-disabled"); row.setAttribute("aria-disabled", "true");
+            if (op[3]) row.appendChild(h("span", "ce-opt-note", op[3]));
+            panel.appendChild(row); return;
+          }
           function choose() { c.pick(op[0]); shut(); input.focus(); }
           row.addEventListener("click", choose);
           rows.push({ node: row, choose: choose }); panel.appendChild(row);
@@ -339,7 +343,7 @@
         var ranks = o.rank && typeof mg.invite_id === "string" && mg.invite_id ? ladderRanks(mg) : [];
         if (ranks.length) {
           var known = function (v) { return ranks.some(function (r) { return r[0] === v; }); };
-          origRank = rankValue = known(o.rankNow) ? o.rankNow : (known(mg.choice) ? mg.choice : "");
+          origRank = rankValue = known(mg.rank) ? mg.rank : (known(o.rankNow) ? o.rankNow : (known(mg.choice) ? mg.choice : ""));
           rank = combo({ id: "ce-" + n + "-rank", options: function () { return [["", "No rank"]].concat(ranks); }, value: function () { return rankValue; }, pick: function (v) { rankValue = v; rank.sync(); } });
           rank.input.setAttribute("placeholder", "No rank");
           rankBox = field("rank", "Rank", rank.wrap, rank.input);
@@ -397,7 +401,7 @@
         var out = {};
         if (creating) {
           out = { first_name: now.first_name, last_name: now.last_name, mobile: now.mobile, groups: groupsNow };
-          if (kind && kind !== "prospect") out.main_group = kind;
+          if (kind && kind !== origKind) out.main_group = kind;
           if (username && username.value.trim() !== origUser) out.username = username.value.trim();
           return out;
         }

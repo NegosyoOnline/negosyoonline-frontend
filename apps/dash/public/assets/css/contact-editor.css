@@ -30,6 +30,7 @@
 .ce-opt:hover, .ce-opt.is-active, .ce-opt.is-selected { background: var(--card-line); }
 .ce-opt.is-none, .ce-opt.is-disabled, .ce-opt.is-disabled:hover { color: var(--meta); cursor: default; }
 .ce-opt.is-disabled:hover { background: transparent; }
+.ce-opt-note { display: block; font-size: 13px; }
 .ce-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
 .ce-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; max-width: 100%; padding: 2px 6px 2px 12px; border: 1px solid var(--card-line); border-radius: 999px; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
 .ce-chip.ce-locked { padding-right: 12px; }

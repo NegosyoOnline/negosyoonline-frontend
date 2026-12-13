@@ -555,6 +555,23 @@ test("Update upline: an unchanged sheet sends nothing; a member without an invit
   assert.equal(h.calls.filter((c) => c.m === "PATCH").length, 0);
 });
 
+test("Main group of a plain contact is a read-only Prospect with the server's note; nothing of it is saved (CONTACT-UPDATE-FIXES-1)", async () => {
+  const note = "No account yet.";
+  const h = await uplineHarness({ editable: false, kind: "prospect", kind_label: "Prospect", choice: "", choice_label: "", group: "", note, kinds: KINDS, rank: null, invite_id: null, member_id: null, username: "" }, () => FOUND);
+  assert.deepEqual(h.names(), ["first_name", "last_name", "mobile", "groups"]);
+  assert.deepEqual(h.slot.all((n) => n.getAttribute("data-locked") === "main").map((n) => n.textContent), ["Prospect"]);
+  assert.equal(h.slot.all((n) => n.textContent === note).length, 1);
+  h.byId("first_name").value = "Anna";
+  await h.save();
+  assert.deepEqual(h.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ first_name: "Anna" }]);
+});
+
+test("Rank is preselected from the main group block's rank", async () => {
+  const choices = [{ options: [{ code: "director", label: "Director" }, { code: "gold_ed", label: "Gold ED" }] }];
+  const h = await uplineHarness({ editable: true, kind: "distributor", choice: "distributor", rank: "gold_ed", kinds: KINDS, choices, invite_id: "inv_1" }, () => FOUND);
+  assert.equal(h.byId("rank").value, "Gold ED");
+});
+
 test("Update contact has no upline and no reason; the row action is the owner's, for a contact with a type only", async () => {
   const h = await uplineHarness({ invite_id: "inv_1", member_id: "mem_1", username: "ana", upline: UPLINE }, () => FOUND);
   for (const gone of ["sponsor_username", "diamond_username", "reason"]) assert.ok(!h.names().includes(gone), gone);
@@ -581,11 +598,13 @@ test("Main group: Prospect, Affiliate, Member, Distributor; no type reads Prospe
 });
 
 test("Main group: a disabled Prospect is shown but cannot be picked", async () => {
-  const kinds = KINDS.map((k) => (k.code === "prospect" ? { ...k, disabled: true } : k));
+  const note = "This person already has an account.";
+  const kinds = KINDS.map((k) => (k.code === "prospect" ? { ...k, disabled: true, disabled_note: note } : { ...k, disabled: false }));
   const h = await uplineHarness({ editable: true, kind: "member", kinds }, () => FOUND);
   h.open("main_group");
   const prospect = h.options("main_group")[0];
-  assert.deepEqual([prospect.textContent, prospect.getAttribute("aria-disabled")], ["Prospect", "true"]);
+  assert.deepEqual([prospect.textContent, prospect.getAttribute("aria-disabled")], [`Prospect${note}`, "true"]);
+  assert.deepEqual(prospect.all((n) => n.getAttribute("class") === "ce-opt-note").map((n) => n.textContent), [note], "the server's note sits under the option");
   prospect.fire("click");
   assert.equal(h.byId("main_group").value, "Member");
   await h.save();

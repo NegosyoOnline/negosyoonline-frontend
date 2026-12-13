@@ -90,7 +90,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
     return to("contacts", p);
   }
   if (POST && rest === "contacts") return to("contacts/add", b);
-  if (POST && (rest === "contacts/upline" || rest === "contacts/upline/candidates")) return to(rest, b); // OWNER-TRANSFER-SPONSOR-DIAMOND (z8uq9mtbrq): {member_id | invite_id, field, username, reason?} and the picker search {field, q}
+  if (POST && (rest === "contacts/upline" || rest === "contacts/upline/candidates")) return to(rest, b); // OWNER-TRANSFER-SPONSOR-DIAMOND (z8uq9mtbrq): {member_id | invite_id, field, username} and the picker search {field, q}
   if (GET && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}`);
   if (PATCH && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/update`, b);
   if (DELETE && m(`contacts/${CT}`)) return to(`contacts/${segments[1]}/delete`);

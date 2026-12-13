@@ -99,12 +99,12 @@
     var n = t.slice(-10);
     return n.slice(0, 3) === "900" ? "" : n;
   }
-  /* The picker's extra first option for a complete, valid typed number: { key: "n:+639...", kind: "number", id: "+639...", name, label: "Text +63 982 132 1311" }, or null. */
+  /* The picker's extra first option for a complete, valid typed number: { key: "n:+639...", kind: "number", id: "+639...", name, label: "+63 982 132 1311" }, or null. */
   function numberItem(raw) {
     var n = phNational(raw);
     if (!n) return null;
     var f = "+63 " + n.slice(0, 3) + " " + n.slice(3, 6) + " " + n.slice(6);
-    return { key: "n:+63" + n, kind: "number", id: "+63" + n, name: f, label: "Text " + f };
+    return { key: "n:+63" + n, kind: "number", id: "+63" + n, name: f, label: f };
   }
   /* SMS-NUMBER-FORMAT: text whose first non-space character is a digit or "+" is a mobile number (a letter keeps the name search). */
   function numberLike(raw) { return /^\s*[0-9+]/.test(String(raw || "")); }

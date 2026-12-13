@@ -495,12 +495,12 @@ test("the owner gateway routes are on the allow-list and the prospects drawer lo
   assert.deepEqual(plan("GET", "inquiries/conversations", { channel: "nosms", contact_email: "a@b.test" })?.payload, { channel: "nosms", contact_email: "a@b.test" });
 });
 
-test("SMS-NEW-ANY-NUMBER (store-sms-text.js, real script in a vm): a valid PH mobile becomes the Text option with an n:+63 key; +63900, short and foreign numbers get none; the body is mobile only", () => {
+test("SMS-NEW-ANY-NUMBER (store-sms-text.js, real script in a vm): a valid PH mobile becomes the number option with an n:+63 key; +63900, short and foreign numbers get none; the body is mobile only", () => {
   const window: Record<string, unknown> = { NOOwner: {} };
   const context = vm.createContext({ window, document: {}, console });
   vm.runInContext(readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8"), context, { filename: "store-sms-text.js" });
   const u = (window.NOStoreInboxSms as { util: Record<string, (...a: unknown[]) => Record<string, unknown>> }).util;
-  const want = { key: "n:+639821321311", kind: "number", id: "+639821321311", name: "+63 982 132 1311", label: "Text +63 982 132 1311" };
+  const want = { key: "n:+639821321311", kind: "number", id: "+639821321311", name: "+63 982 132 1311", label: "+63 982 132 1311" };
   for (const q of ["09821321311", "9821321311", "639821321311", "+639821321311", "0982 132 1311", "+63 982-132-1311", "+63 982 132 1311"]) assert.deepEqual({ ...u.numberItem(q) }, want, q);
   for (const q of ["", "Ana", "0982132131", "098213213112", "+63900 123 4567", "09001234567", "+14155550123", "+63 982 132 131", "+63 9"]) assert.equal(u.numberItem(q), null, q);
   assert.deepEqual({ ...u.composeBody(u.numberItem("09821321311"), "Hi", "k") }, { mobile: "+639821321311", text: "Hi", idempotency_key: "k" });

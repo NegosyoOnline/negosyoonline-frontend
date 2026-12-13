@@ -146,6 +146,16 @@ test("the proxy turns the dash's calls into the contract's routes, and refuses e
   }
 });
 
+test("QUICK-REPLY-TEMPLATES: a distributor's own templates go to their POST sub-paths, with only shortcut and message", () => {
+  const body = { shortcut: "hello", message: "", member_id: "m_2" };
+  assert.equal(plan("GET", "inquiries/sms/templates")?.path, "templates");
+  assert.deepEqual(plan("POST", "inquiries/sms/templates", {}, body)?.payload, { shortcut: "hello", message: "" });
+  assert.equal(plan("POST", "inquiries/sms/templates", {}, body)?.path, "templates/add");
+  assert.equal(plan("PATCH", "inquiries/sms/templates/sqr_1", {}, body)?.path, "templates/sqr_1/update");
+  assert.equal(plan("DELETE", "inquiries/sms/templates/sqr_1")?.path, "templates/sqr_1/delete");
+  for (const [m, p] of [["GET", "inquiries/sms/templates/sqr_1"], ["DELETE", "inquiries/sms/templates"], ["PATCH", "inquiries/sms/templates/.."]]) assert.equal(plan(m, p), null, `${m} ${p}`);
+});
+
 test("the proxy sends only the fields the contract lists, and reads the contract's answers in the dash's shapes", () => {
   const list = plan("GET", "inquiries/conversations", { channel: "sms", status: "open", answered: "answered", stored_cursor: "cur1", q: "ana", unread: "1" })!;
   assert.deepEqual(list.payload, { q: "ana", unread: "1", cursor: "cur1" }); // no channel, status or answered: an unknown key is a 422

@@ -224,7 +224,12 @@
       var err = h("p", "field-err", ""); err.setAttribute("id", "ib-sms-e"); err.setAttribute("role", "alert");
       var go = ui.btn("Send text", "primary", function (b) { send(b); }); go.setAttribute("id", "ib-sms-go");
       body.appendChild(err);
-      body.appendChild(add(h("div", "ib-rfoot"), count, go));
+      var foot = add(h("div", "ib-rfoot"), count, go);
+      body.appendChild(foot);
+      /* the distributor's own quick replies (quick-reply.js): a template fills #{FIRST_NAME} from the chosen contact */
+      if (window.NOQuickReply) window.NOQuickReply.attach({ ta: ta, foot: foot, path: base + "templates/", call: D.call,
+        firstName: function () { return st.pick ? st.pick.name : ""; },
+        onChange: function () { st.text = ta.value; st.err = ""; ready(); } });
       function ready() {
         var p = problem(ta.value, max), off = max === null || phoneOffline(s) || notReady(s);
         count.textContent = max === null ? "" : ta.value.length + " / " + max;

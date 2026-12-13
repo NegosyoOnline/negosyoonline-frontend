@@ -102,6 +102,15 @@ test("SMS Marketing (PARTNER-UI-UPDATE-1-FIX-1 F5): the SMS-only unread count pa
   assert.deepEqual(sw?.payload, { sms_enabled: true });
 });
 
+test("QUICK-REPLY-TEMPLATES: the owner's templates go to their POST sub-paths", () => {
+  const p = (m: string, r: string) => planOf(m, r.split("/"), {}, { shortcut: "hello", message: "Hi" })?.path;
+  assert.equal(p("GET", "inquiries/sms/templates"), "inquiries/sms/templates");
+  assert.equal(p("POST", "inquiries/sms/templates"), "inquiries/sms/templates/add");
+  assert.equal(p("PATCH", "inquiries/sms/templates/sqr_1"), "inquiries/sms/templates/sqr_1/update");
+  assert.equal(p("DELETE", "inquiries/sms/templates/sqr_1"), "inquiries/sms/templates/sqr_1/delete");
+  assert.equal(p("GET", "inquiries/sms/templates/sqr_1"), undefined);
+});
+
 test("anything else is not on the allow-list: texts, settings, rules, the stream, other methods, odd refs, extra segments", () => {
   const refused: [string, string][] = [
     ["POST", "inquiries/unread"], ["GET", "inquiries/comments/status"], ["POST", "inquiries/sms/status"], ["GET", "inquiries/sms/compose"], ["POST", "members"], ["GET", "members/m_1"], ["GET", "inquiries/sms/gateway"], ["POST", "sms-gateway"], ["POST", "sms-gateway/x"],
@@ -183,7 +192,7 @@ test("the Inbox is shown again (EMAIL-MARKETING-DECISIONS): the owner gets the p
   }
   assert.equal((await storeInboxPage(dashOf(fake({}), "http://www.santetest.com/dashboard/partnership/store-inbox/", {}, ""))).headers.get("location"), "/");
   // the script order: the shim first, the SMS and email pieces before the Inbox that reads them, the hub after it, the boot script last; the old website chat and Facebook comments are not loaded
-  assert.deepEqual(INBOX_SCRIPTS, ["js/owner-dash.js", "js/store-sms-text.js", "js/store-email-compose.js", "js/store-inbox.js", "js/store-inbox-hub.js", "js/store-inbox-boot.js"]);
+  assert.deepEqual(INBOX_SCRIPTS, ["js/owner-dash.js", "js/quick-reply.js", "js/store-sms-text.js", "js/store-email-compose.js", "js/store-inbox.js", "js/store-inbox-hub.js", "js/store-inbox-boot.js"]);
   assert.ok(!INBOX_SCRIPTS.includes("js/store-inbox-comments.js"));
   assert.ok(INBOX_STYLES.includes("css/pack-store-inbox.css") && INBOX_STYLES.includes("css/pack-store-email.css"));
 });

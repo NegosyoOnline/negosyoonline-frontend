@@ -93,6 +93,7 @@ function boot({ contacts = false, listing = list(), reading = thread(), reply = 
       a = s.statusAnswer || { status: 200, body: { ref, status: kind === "close" ? "closed" : "open", unread: kind === "read" ? false : false } };
     }
     else if (p === BASE + "sms/status/" && opts.method === "GET") a = s.smsStatus ? { status: 200, body: s.smsStatus } : err(404, "not_found", "Not found.");
+    else if (p === BASE + "sms/templates/" && opts.method === "GET") a = s.templates ? { status: 200, body: { templates: s.templates, max: 100 } } : err(404, "not_found", "Not found.");
     else if (p === BASE + "sms/compose/" && opts.method === "POST") a = s.composeAnswer || { status: 200, body: { ref: SM, new_conversation: true, state: "sending", error_code: "", created_at: iso(0) } };
     else if (/^\/sites\/[^/]+\/members\/\?q=/.test(p) && opts.method === "GET") a = { status: 200, body: { members: s.members || [] } };
     else if (p === BASE + "unread/?channel=sms" && opts.method === "GET") a = s.smsUnreadAnswer || { status: 200, body: { count: s.smsUnread === undefined ? 0 : s.smsUnread } };
@@ -121,6 +122,7 @@ function boot({ contacts = false, listing = list(), reading = thread(), reply = 
   const context = vm.createContext({ window, document: doc, Event: class { constructor(type) { this.type = type; } }, location, console, URLSearchParams, Promise, Intl, Uint8Array, Date,
     setTimeout: clock ? clock.setTimeout : inert, clearTimeout: clock ? clock.clearTimeout : inertClear, localStorage: storage, sessionStorage: storage, requestAnimationFrame() {}, fetch, ...(EventSource ? { EventSource } : {}) });
   vm.runInContext(read("app.js"), context, { filename: "app.js" });
+  vm.runInContext(read("inbox-sms-quick.js"), context, { filename: "inbox-sms-quick.js" });
   vm.runInContext(read("inbox-sms.js"), context, { filename: "inbox-sms.js" });
   vm.runInContext(read("inbox.js"), context, { filename: "inbox.js" });
   if (withComments) vm.runInContext(read("inbox-comments.js"), context, { filename: "inbox-comments.js" });
@@ -843,10 +845,10 @@ test("the page and its two scripts: no inline handler, the combo is the house dr
   const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
   assert.match(css, /\.ib-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
   assert.doesNotMatch(css.slice(css.indexOf("G3 PR3")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/var\(--ov-gold\)/g, ""), /gold|#C9A646|#D9B93F/i); /* the Bulk SMS progress card borrows the Site readiness card edge (INBOX-FIX-7); focus borders stay light blue */
-  assert.match(HTML, /inbox\.js\?v=20261204sm1/);
-  assert.match(HTML, /inbox-sms\.js\?v=20261213an5/);
+  assert.match(HTML, /inbox\.js\?v=20261213qr1/);
+  assert.match(HTML, /inbox-sms\.js\?v=20261213qr1/);
   assert.match(HTML, /inbox-settings\.js\?v=20261124ml12/);
-  assert.match(HTML, /inbox\.css\?v=20261213an4/);
+  assert.match(HTML, /inbox\.css\?v=20261213qr1/);
   assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/);
   assert.match(HTML, /inbox-comments\.js\?v=20261124ml1/);
 });
@@ -2359,7 +2361,7 @@ const pickCombo = (d) => d.$("ib-sms-pick").parentNode;
 const pickRows = (d) => pickCombo(d).all((n) => n.classList.contains("ib-combo-opt"));
 async function newSms(o = {}) {
   const d = boot({ listing: smsList(), reading: smsThread(), channels: CH_SMS, ...o });
-  d.s.smsStatus = SMS_STATUS; d.s.members = MEMBERS; d.s.contactRows = CONTACT_ROWS;
+  d.s.smsStatus = SMS_STATUS; d.s.members = MEMBERS; d.s.contactRows = CONTACT_ROWS; d.s.templates = o.templates;
   await d.openSms(); await d.click(d.$("ib-newtext-btn")); await settle();
   return d;
 }
@@ -2490,6 +2492,39 @@ test("SMS-NUMBER-FORMAT: text that starts with a letter still searches members a
   assert.ok(d.list().includes("GET /sites/" + A + "/members/?q=Ana"));
   assert.ok(d.list().includes("GET /sites/" + A + "/contacts/?q=Ana"));
   assert.ok(!d.$("ib-sms-pick").children.some((o) => o.getAttribute("data-tag") === "Number"));
+});
+
+const QUICK = [{ id: "sqr_1", shortcut: "hello", message: "Hello #{FIRST_NAME}, salamat po!" }];
+
+test("QUICK-REPLY-TEMPLATES (New SMS): the icon shows once the list answers; \"/hel\" filters and Enter inserts, the typed number dropping the placeholder; nothing is sent", async () => {
+  const e = await newSms({ contacts: true, templates: QUICK });
+  await typePick(e, "09821321311"); clickRow(e, "+63 982 132 1311");
+  const pane = e.$("ib-threadpane"), icon = e.press(pane, "Quick replies");
+  assert.equal(icon.hidden, false);
+  const ta = e.$("ib-sms-t"); ta.value = "/hel"; ta.fire("input");
+  assert.equal(e.all(pane, "nq-opt").length, 1);
+  ta.fire("keydown", { key: "Enter" }); await settle();
+  assert.equal(ta.value, "Hello, salamat po!");
+  assert.equal(e.calls.filter((c) => c.method === "POST").length, 0, "nothing is sent");
+});
+
+test("QUICK-REPLY-TEMPLATES (SMS reply): \"/\" after a space fills the thread's first name; Enter takes the template and does not send", async () => {
+  const d = boot({ listing: smsList(), reading: smsThread(), channels: CH_SMS });
+  d.s.smsStatus = SMS_STATUS; d.s.templates = QUICK;
+  await smsOpen(d);
+  const pane = d.$("ib-threadpane"), ta = d.$("ib-rb");
+  assert.equal(d.press(pane, "Quick replies").hidden, false);
+  ta.value = "Ok /hel"; ta.fire("input");
+  ta.fire("keydown", { key: "Enter" }); await settle();
+  assert.equal(ta.value, "Ok Hello Ana, salamat po!");
+  assert.equal(d.text("ib-rc"), ta.value.length + " / 160");
+  assert.equal(d.calls.filter((c) => c.method === "POST" && c.path.endsWith("/reply/")).length, 0);
+});
+
+test("QUICK-REPLY-TEMPLATES: no icon when the routes answer 404 (no right, or the feature is off)", async () => {
+  const d = await newSms({ contacts: true });
+  assert.equal(d.press(d.$("ib-threadpane"), "Quick replies").hidden, true);
+  assert.ok(d.list().includes("GET " + BASE + "sms/templates/"));
 });
 
 test("SMS-NEW-ANY-NUMBER: an invalid or +63900 number gets no number option, and a name with no match says to type the full number", async () => {
@@ -2702,7 +2737,7 @@ test("SMS-MENU: the nav item, the More sheet tile and the route are in index.htm
   assert.match(sheet, /<a class="sheet-tile" href="\/sms\/" data-sheet-close data-sms-nav hidden>/, "the phone bottom bar is full: SMS Marketing is in the More sheet");
   assert.ok(!/<nav class="tabs[\s\S]*?<\/nav>/.exec(HTML)[0].includes("/sms/"), "not in the bottom bar");
   assert.ok(read("dashboard.js").includes('"/sms/": { view: "inbox", page: "sms"'));
-  assert.match(HTML, /inbox\.js\?v=20261204sm1/); assert.match(HTML, /inbox-sms\.js\?v=20261213an5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261213an4/);
+  assert.match(HTML, /inbox\.js\?v=20261213qr1/); assert.match(HTML, /inbox-sms\.js\?v=20261213qr1/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261213qr1/);
 });
 
 test("the reply box says where the reply goes: Messenger, email, website chat, text, per thread", async () => {
@@ -3163,7 +3198,7 @@ test("INBOX-FIX-6 router: the old Inbox and SMS Gateway addresses redirect to th
   assert.ok(!/id="view-settings-(inbox|sms-gateway)"/.test(HTML));
   assert.ok(!/data-sms-gateway-nav|href="\/settings\/(inbox|sms-gateway)\/"/.test(HTML), "no Settings tab, More tile or link points at the old addresses");
   assert.match(HTML, /<div class="pm-root" id="ibs-sms-root" hidden><\/div>/); assert.match(HTML, /<div class="sg-root" id="sg-root" hidden><\/div>/); assert.match(HTML, /<div class="pm-root" id="ibs-root" hidden><\/div>/);
-  assert.match(HTML, /inbox\.js\?v=20261204sm1/); assert.match(HTML, /dashboard\.js\?v=20261205pim1/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
+  assert.match(HTML, /inbox\.js\?v=20261213qr1/); assert.match(HTML, /dashboard\.js\?v=20261205pim1/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
   const css = cssText(), sg = fs.readFileSync(path.join(JS, "..", "css", "sms-gateway-settings.css"), "utf8");
   assert.ok(!/view-settings-(inbox|sms-gateway)/.test(css + sg), "the card styles follow the card to #ib-settings");
 });
@@ -3485,5 +3520,5 @@ test("SMS nav badge: the More-sheet SMS tile gets the same bubble and aria-label
   const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
   assert.match(css, /body\.dash-app \.sheet-tile \{ position: relative; \}/);
   assert.match(css, /body\.dash-app \.sheet-tile \.ib-nb \{ position: absolute; top: 6px; right: 6px;/);
-  assert.match(HTML, /inbox\.css\?v=20261213an4/);
+  assert.match(HTML, /inbox\.css\?v=20261213qr1/);
 });

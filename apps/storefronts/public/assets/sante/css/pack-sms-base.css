@@ -40,3 +40,16 @@ html[data-theme="dark"] .sms-app {
 .sms-app .icon-tile { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; background: var(--tile); color: var(--tile-ink); }
 .sms-app .icon-tile svg { width: 22px; height: 22px; }
 
+
+/* ---- A4 phone layout (ClickUp z8uq9mtedw): the one contact editor (contact-editor.css is byte for byte the dash's, so its phone rules live here, in the sheet every
+   page that opens it already loads). Under 900px only: the overlay is the real screen height and the sheet scrolls inside itself, the phone box and the chip's remove button have
+   44px touch areas, and while a field has the keyboard the sheet sits at the top so Cancel and Save stay above it. The look is unchanged. "html" outranks contact-editor.css, which loads after this file. ---- */
+@media (max-width: 899px) {
+  html .ce-overlay { height: 100dvh; }
+  html .ce-body { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  html .ce-chip-x { position: relative; }
+  html .ce-chip-x::before { content: ""; position: absolute; inset: -8px; }
+  html .ce-phone .ce-input, html .ce-phone .ce-cc .ce-combo-box, html #ct-dialog-slot .ce-phone .ce-input { min-height: 44px; margin-top: -1px; margin-bottom: -1px; }
+  html .ce-overlay:has(input:focus, textarea:focus) { align-items: flex-start; }
+  html .ce-overlay:has(input:focus, textarea:focus) .ce-sheet { max-height: min(100%, 460px); border-radius: 16px; }
+}

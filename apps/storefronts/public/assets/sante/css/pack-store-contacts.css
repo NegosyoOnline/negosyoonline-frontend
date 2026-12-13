@@ -227,3 +227,17 @@ html[data-theme="dark"] .phq .ct-qpill .ct-qinput::placeholder { color: #A9B8B0;
 
 /* the Inactive chip hugs its text inside a column (OWNER-REMOVE-ANSWERS) */
 .sms-app .jr-root .jr-pr-id .ct-chip { align-self: flex-start; }
+
+/* ---- A4 phone layout (ClickUp z8uq9mtedw): touch areas only, under 900px. The look is unchanged. ---- */
+@media (max-width: 899px) {
+  /* the All / Affiliates / Members / Distributors pill and the Rank / My Group pills are 44px tall with a 1px border, so their buttons were 42px. The border becomes an
+     overlay ring in the same place, so the buttons fill the full 44px. (The scrolling variant on Prospects is left as it is.) */
+  .sms-app .jr-root .ct-seg:not(.ct-seg-scroll), .phq .ct-fsel { position: relative; border-width: 0; }
+  .sms-app .jr-root .ct-seg:not(.ct-seg-scroll)::after, .phq .ct-fsel::after { content: ""; position: absolute; inset: 0; border: 1px solid; border-color: inherit; border-radius: inherit; pointer-events: none; }
+  /* the bottom bar does not float over the search box while it is being typed in */
+  body.mem:has(.ct-qinput:focus, .ct-overlay :is(input, textarea):focus) .mbn { display: none; }
+  /* the Add contact popup: it fits the real screen height and scrolls inside itself; while a field has the keyboard it sits at the top, under the 56px page header, so its fields and buttons stay above the keyboard */
+  :is(#view-contacts, #ct-dialog-slot) .ct-dialog { max-height: calc(100dvh - 48px); overscroll-behavior: contain; }
+  :is(#view-contacts, #ct-dialog-slot) .ct-overlay:has(input:focus, textarea:focus) { place-items: start center; padding-top: 64px; }
+  :is(#view-contacts, #ct-dialog-slot) .ct-overlay:has(input:focus, textarea:focus) .ct-dialog, :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet:has(input:focus, textarea:focus) .ct-dialog { max-height: min(calc(100dvh - 80px), 400px); border-radius: 16px; border-bottom: 1px solid var(--card-line); }
+}

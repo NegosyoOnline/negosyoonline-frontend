@@ -102,3 +102,9 @@
   .sms-app #view-inbox .ib-pickbar { position: fixed; left: 0; right: 0; bottom: calc(var(--mbn-h, 76px) + env(safe-area-inset-bottom, 0px)); z-index: 40; padding: 10px 16px; box-shadow: 0 -6px 16px rgb(0 0 0 / .14); }
   .sms-app #view-inbox .ib-listbody.ib-picking .ib-list { padding-bottom: 96px; }
 }
+
+/* ---- A4 phone layout (ClickUp z8uq9mtedw): touch areas only, under 900px. The look is unchanged. ---- */
+@media (max-width: 899px) {
+  .sms-app .ss-switch::before { content: ""; position: absolute; inset: -10px 0; } /* the 46 x 26 switch gets a 46 x 44 touch area (the offset is from the padding box, inside the 1px border) */
+  .sms-app .ib-tabs .ib-tab { min-width: 44px; min-height: 44px; }
+}

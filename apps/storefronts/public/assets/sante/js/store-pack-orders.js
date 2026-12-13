@@ -243,6 +243,100 @@
   }
 
 
+  /* ---- Fill in registration (OWNER-REG-ENTRY, ClickUp z8uq9mtbpw): the owner types the Santé registration details a member sent them directly. The same fields and labels as the member's
+     form (date of birth, preferred and secondary username, and the delivery address only while the API asks for it), never the Terms tick: the server refuses the save when the member has not accepted them. ---- */
+  var REG_ENTRY_PATH = "registration-entry/";
+  var TERMS_MISSING = "This member has not accepted the Membership Terms yet. Ask them to sign in and fill in the form.";
+  var DOB_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function regEntryOf(d) { var e = d && d.registration_entry; return e && typeof e === "object" ? e : null; }
+  function regEntryBtn(id) { var b = btn("Fill in registration", "no-btn-primary", function (x) { regEntryDialog(id, x); }); b.setAttribute("id", "re-open-" + id); return b; }
+  function dobParts(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(typeof s === "string" ? s : ""); return m ? { y: String(+m[1]), m: String(+m[2]), d: String(+m[3]) } : { y: "", m: "", d: "" }; }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function realDate(y, m, d) { var dt = new Date(Date.UTC(y, m - 1, d)); return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d; }
+  function errText(r, key) { var f = (r && r.data && (r.data.fields || r.data.errors)) || {}, t = f[key]; return Array.isArray(t) ? t.join(" ") : typeof t === "string" ? t : ""; }
+  function regEntryDialog(id, opener) {
+    var o = find(id), re = regEntryOf(S.details[id]); if (!o || !re) return;
+    var sx = shell(opener), pre = re.prefill || {}, dob = dobParts(pre.date_of_birth), needs = re.needs_address === true && !!OA(), F = null, ver = re.state_version;
+    var st = { m: dob.m, d: dob.d, y: dob.y, u1: "", u2: "", addr: {}, errs: {}, note: "", busy: false };
+    if (needs) OA().prefill(st.addr, pre.delivery_address);
+    function selectOf(name, label, list, cur) {
+      var sel = D.el("select", {}); sel.setAttribute("id", "re-dob-" + name); sel.setAttribute("aria-label", label + " of birth");
+      add(sel, D.el("option", { value: "" }, label));
+      list.forEach(function (it) { var op = D.el("option", { value: it[0] }, it[1]); if (cur === it[0]) op.setAttribute("selected", "selected"); sel.appendChild(op); });
+      sel.value = cur; sel.addEventListener("change", function () { st[name === "month" ? "m" : name === "day" ? "d" : "y"] = sel.value; delete st.errs.date_of_birth; });
+      return sel;
+    }
+    function text(key, label, hint) {
+      var i = D.el("input", { type: "text", maxlength: "20", autocomplete: "off", autocapitalize: "none" }); i.value = st[key === "desired_username" ? "u1" : "u2"];
+      i.addEventListener("input", function () { st[key === "desired_username" ? "u1" : "u2"] = i.value; delete st.errs[key]; });
+      var w = field(label, i, "re-" + key, st.errs[key]); if (!st.errs[key]) add(w, h("p", "po-sub", hint)); return w;
+    }
+    function paint() {
+      var dlg = sx.dlg, termsOk = re.terms_on_record === true; sx.title("Fill in registration, order " + o.order_number);
+      add(dlg, h("p", "po-note-line", "Enter the details this member sent you. They are saved as if the member had filled in the form."));
+      if (!termsOk) { var tn = h("p", "po-error", TERMS_MISSING); tn.setAttribute("role", "alert"); tn.setAttribute("id", "re-terms"); add(dlg, tn); }
+      if (st.note) { var nn = h("p", "po-error", st.note); nn.setAttribute("role", "alert"); nn.setAttribute("id", "re-note"); add(dlg, nn); }
+      var dw = h("div", "po-field re-dob"), dl = h("label", "", "Date of birth *"); dl.setAttribute("for", "re-dob-month"); add(dw, dl);
+      var row = h("div", "re-dob-row"); add(dw, row);
+      var years = []; for (var y = new Date().getUTCFullYear() - 18, n = 0; n < 82; n++, y--) years.push([String(y), String(y)]);
+      var days = []; for (var k = 1; k <= 31; k++) days.push([String(k), String(k)]);
+      var sm = selectOf("month", "Month", DOB_MONTHS.map(function (t, i) { return [String(i + 1), t]; }), st.m), sd = selectOf("day", "Day", days, st.d), sy = selectOf("year", "Year", years, st.y);
+      [sm, sd, sy].forEach(function (s2) { add(row, s2); });
+      if (st.errs.date_of_birth) { var de = h("p", "po-error", st.errs.date_of_birth); de.setAttribute("id", "re-dob-err"); de.setAttribute("role", "alert"); add(dw, de); row.classList.add("is-bad"); }
+      add(dlg, dw);
+      D.combo(sm, "Month of birth"); D.combo(sd, "Day of birth"); D.combo(sy, "Year of birth"); /* the house dropdown, never the native select */
+      add(dlg, text("desired_username", "Preferred Santé username", "8 to 20 letters or numbers."));
+      add(dlg, text("alternate_username", "Secondary Santé Username", "Used if the first choice is taken."));
+      F = null;
+      if (needs) {
+        add(dlg, h("p", "po-note-line", "Delivery details: who receives the Membership Pack and where."));
+        if (st.errs.delivery_address) { var ae = h("p", "po-error", st.errs.delivery_address); ae.setAttribute("role", "alert"); add(dlg, ae); }
+        F = OA().build({ v: st.addr, errs: st.errs, idFor: function (kk) { return "re-dlg-" + kk + "-" + o.id; } }); dlg.appendChild(F.node);
+      }
+      var go = btn("Save details", "no-btn-primary", function () { save(go); }); if (!termsOk) { go.disabled = true; go.setAttribute("aria-disabled", "true"); }
+      add(dlg, add(h("div", "po-actions"), go));
+    }
+    function save(go) {
+      if (st.busy || re.terms_on_record !== true) return;
+      var e = {}, mm = +st.m, dd = +st.d, yy = +st.y;
+      if (!st.m || !st.d || !st.y) e.date_of_birth = "Enter the date of birth."; else if (!realDate(yy, mm, dd)) e.date_of_birth = "Enter a real date of birth.";
+      if (!st.u1.trim()) e.desired_username = "Enter the preferred username.";
+      if (!st.u2.trim()) e.alternate_username = "Enter the secondary username.";
+      if (F) { var ae2 = F.check(); Object.keys(ae2).forEach(function (kk) { e[kk] = ae2[kk]; }); }
+      st.errs = e; st.note = "";
+      if (Object.keys(e).length) { paint(); focusFirst(e); return; }
+      if (F && !F.pickerOk()) return; /* the picker shows its own error or the ZIP pop-up */
+      var body = { date_of_birth: yy + "-" + pad2(mm) + "-" + pad2(dd), desired_username: st.u1.trim(), alternate_username: st.u2.trim(), };
+      if (typeof ver === "number") body.state_version = ver;
+      if (F) { body.delivery_address = F.body(); delete body.delivery_address.zip; } /* the contract takes the seven keys of the member form; the server derives the ZIP */
+      st.busy = true; go.setAttribute("aria-busy", "true");
+      var mine = token;
+      D.call("POST", base() + encodeURIComponent(id) + "/" + REG_ENTRY_PATH, body, true).then(function (r) {
+        st.busy = false;
+        if (mine !== token || r.status === 401) return;
+        if (r.ok) { D.toast("Registration details saved"); S.details[id] = r.data; reloadList(token, true).then(function () { attnDialog(id, opener); }); return; } /* the Needs attention modal again, now with Start registration */
+        var code = r.data && r.data.code;
+        if (r.status === 422) {
+          var m = {}; ["date_of_birth", "desired_username", "alternate_username", "delivery_address"].concat(OA() ? OA().FIELDS : []).forEach(function (kk) { var t = errText(r, kk) || (kk === "date_of_birth" ? errText(r, "dob") : "") || (kk === "zip" ? errText(r, "postal_code") : ""); if (t) m[kk] = t; });
+          st.errs = m; if (!Object.keys(m).length) st.note = msg(r, "Check the highlighted fields.");
+        } else if (r.status === 409) {
+          var dt = r.data && (r.data.detail || r.data.message);
+          st.note = code === "terms_missing" ? TERMS_MISSING : code === "stale" ? "This registration changed. It was reloaded, try again." : (typeof dt === "string" && dt ? dt : "That cannot be done now. Reload the order and try again.");
+          if (code === "terms_missing") re.terms_on_record = false;
+          reloadList(token, true); loadDetail(id).then(function () { var ne = regEntryOf(S.details[id]); if (ne) ver = ne.state_version; });
+        } else st.note = r.status === 429 ? "Too many tries. Wait a little and try again." : msg(r, "We could not save the details. Try again.");
+        if (closeDlg === sx.close) { paint(); focusFirst(st.errs); }
+      });
+    }
+    function focusFirst(e) {
+      if (F && OA().FIELDS.some(function (kk) { return e[kk]; }) && !e.date_of_birth && !e.desired_username && !e.alternate_username) { F.focusBad(e); return; }
+      var first = e.date_of_birth ? "re-dob-month" : e.desired_username ? "re-desired_username" : e.alternate_username ? "re-alternate_username" : "";
+      var n = first ? byId(first) : null; if (n && n.focus) { var vis = n.parentNode && n.parentNode.querySelector ? n.parentNode.querySelector(".ib-combo-input") : null; (vis || n).focus(); }
+    }
+    paint();
+  }
+
+
   /* ---- the buyer's contact, with its Update action (ORDERS-LOCAL-FEEDBACK-5, ClickUp z8uq9m92fv): Name, Mobile and the full Email; Update opens a small form (New email, New mobile, at least one) that helps a new member sign in. ---- */
   function OC() { return window.NOOrderContact || null; } /* order-contact.js: the form and its checks */
   /* The detail's member_contact ({name, email, mobile, email_state, mobile_state, has_signed_in}) is null when the order has no member; its mobile is the one on file now (contact_mobile is what was typed on the order and can go stale after an Update). */
@@ -1117,7 +1211,9 @@
         if (o.registration_pending === true) {
           any = true; add(dlg, h("h3", "po-reason-h", reasonLabel(o, "registration", "For user registration")));
           var rg = REG() && d.registration ? REG().section(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell }, true) : null;
-          if (rg) { var rw = h("div", "pk-reg"); add(dlg, add(rw, rg)); var rb = REG().button(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell }); if (rb) two.push(rb); }
+          var ent = regEntryOf(d); /* OWNER-REG-ENTRY (z8uq9mtbpw): the API says when the owner may fill in the member's registration */
+          if (rg) { var rw = h("div", "pk-reg"); add(dlg, add(rw, rg)); var rb = REG().button(d.registration, { reload: function () { return loadDetail(id).then(function () { return reloadList(token, true); }); }, redraw: render, shell: shell }); if (rb) two.push(rb); if (ent) two.push(regEntryBtn(id)); }
+          else if (ent) { add(dlg, card("Registration", "This member is not registered in Santé yet.")); two.push(regEntryBtn(id)); }
           else add(dlg, add(card("Registration", "This member is not registered in Santé yet."), h("p", "po-sub", "The registration form is not available for this order.")));
         }
         if (o.missing_address === true) {

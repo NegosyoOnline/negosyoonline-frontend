@@ -19,7 +19,7 @@ type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N
 
 const order = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, order_number: n, buyer_name: `Buyer ${n}`, payment_status: "verified", method: "bank", state_version: 3, price_centavos: 148800, created_at: "2026-12-04T02:00:00Z", package: "regular", ...over });
 
-async function openPage(o: { shop?: Record<string, unknown>[]; shopDetail?: Record<string, Record<string, unknown>>; orders: Record<string, unknown>[]; onb?: { status: number; body: unknown }; contact?: { status: number; body: unknown }; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; address?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown }; navigator?: unknown; timers?: { setTimeout: (fn: () => void, ms?: number) => unknown } }) {
+async function openPage(o: { shop?: Record<string, unknown>[]; shopDetail?: Record<string, Record<string, unknown>>; orders: Record<string, unknown>[]; onb?: { status: number; body: unknown }; contact?: { status: number; body: unknown }; members?: Record<string, unknown>; toReg?: string[]; detail?: Record<string, unknown>; search?: string; started?: unknown[]; decision?: { status: number; body: unknown }; address?: { status: number; body: unknown }; regAnswer?: { status: number; body: unknown }; entry?: { status: number; body: unknown }; navigator?: unknown; timers?: { setTimeout: (fn: () => void, ms?: number) => unknown } }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders"); doc.body.appendChild(app);
   const sec = doc.createElement("section"); sec.setAttribute("id", "view-orders"); app.appendChild(sec);
@@ -42,6 +42,7 @@ async function openPage(o: { shop?: Record<string, unknown>[]; shopDetail?: Reco
     else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/onboarding-link\/$/.test(u)) ans = o.onb ?? { status: 200, body: { sent: true, sent_to: "ana@example.test" } };
     else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/contact\/$/.test(u)) ans = o.contact ?? { status: 200, body: { email: "new@example.test", mobile: "09171234567", saved_message: "Saved. The new email is on file." } };
     else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/address\/$/.test(u)) ans = o.address ?? { status: 200, body: { ok: true } };
+    else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/registration-entry\/$/.test(u)) ans = o.entry ?? { status: 200, body: { ok: true } };
     else if (init.method === "POST" && /\/pack\/orders\/[^/]+\/(approve|reject)\/$/.test(u)) ans = o.decision ?? { status: 200, body: { ok: true } };
     else if (/\/pack\/orders\/[^/]+\/proofs\/[^/]+\/$/.test(u)) ans = { status: 200, body: {} };
     else if (/\/pack\/orders\/[^/]+\/$/.test(u)) ans = { status: 200, body: detail };
@@ -1116,4 +1117,93 @@ test("the Needs attention pop-up uses the reason labels as headings", async () =
   t.cell(t.rows()[0], "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
   const hs = t.$("po-dlg-slot").all((n) => n.classList.contains("po-reason-h")).map((n) => n.textContent);
   assert.deepEqual(hs, ["For user registration", "No delivery address"]);
+});
+
+/* OWNER-REG-ENTRY (ClickUp z8uq9mtbpw): Fill in registration in the Needs attention modal. */
+const REG_ORDER = () => order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, missing_address: false, can_book: false });
+const ENTRY = (over: Record<string, unknown> = {}) => ({ terms_on_record: true, needs_address: false, state_version: null, prefill: { date_of_birth: "1990-03-07", delivery_address: null }, ...over });
+const pick = (t: Awaited<ReturnType<typeof openPage>>, id: string, v: string) => { const sel = t.$("po-dlg-slot").all((n) => n.getAttribute("id") === id)[0]; sel.value = v; sel.fire("change"); };
+const fill = (t: Awaited<ReturnType<typeof openPage>>, id: string, v: string) => { const i = t.$("po-dlg-slot").all((n) => n.getAttribute("id") === id)[0]; i.value = v; i.fire("input"); };
+const saveBtn = (t: Awaited<ReturnType<typeof openPage>>) => dlgBtns(t).filter((b) => b.textContent === "Save details")[0];
+const entryCalls = (t: Awaited<ReturnType<typeof openPage>>) => t.calls.filter((c) => /^POST .*registration-entry\//.test(c));
+
+test("Fill in registration: without registration_entry the old line stays and there is no button", async () => {
+  const t = await openPage({ orders: [REG_ORDER()], detail: {} });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  assert.match(dlgText(t), /This member is not registered in Santé yet\./); assert.match(dlgText(t), /The registration form is not available for this order\./);
+  assert.ok(!dlgBtns(t).some((b) => b.textContent === "Fill in registration"));
+});
+
+test("Fill in registration: the button replaces the line, the form prefills the birth date, checks the fields, posts and the modal shows the registration section", async () => {
+  const t = await openPage({ orders: [REG_ORDER()], detail: { registration_entry: ENTRY() } });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  assert.match(dlgText(t), /This member is not registered in Santé yet\./); assert.doesNotMatch(dlgText(t), /form is not available/);
+  dlgBtns(t).filter((b) => b.textContent === "Fill in registration")[0].fire("click"); await t.settle();
+  const txt = dlgText(t);
+  for (const w of ["Fill in registration, order SMP1", "Date of birth", "Preferred Santé username", "Secondary Santé Username", "8 to 20 letters or numbers."]) assert.ok(txt.includes(w), w);
+  assert.doesNotMatch(txt, /Receiver Name|Terms/, "no address block, no Terms tick");
+  assert.equal(t.$("po-dlg-slot").all((n) => n.getAttribute("id") === "re-dob-month")[0].value, "3", "prefilled from the member's birth date");
+  assert.equal(dlgBtns(t).filter((b) => b.getAttribute("aria-label") === "Close").length, 1, "the X at the top right");
+  saveBtn(t).fire("click"); await t.settle();
+  assert.match(dlgText(t), /Enter the preferred username\./); assert.match(dlgText(t), /Enter the secondary username\./);
+  assert.equal(entryCalls(t).length, 0, "client checks block the post");
+  fill(t, "re-desired_username", " anasantos1 "); fill(t, "re-alternate_username", "anasantos2");
+  const before = t.calls.length;
+  saveBtn(t).fire("click"); await t.settle();
+  const post = entryCalls(t); assert.equal(post.length, 1, t.calls.join("\n"));
+  assert.match(post[0], /\/sites\/[^/]*\/pack\/orders\/a\/registration-entry\/ |\/pack\/orders\/a\/registration-entry\/ /);
+  assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { date_of_birth: "1990-03-07", desired_username: "anasantos1", alternate_username: "anasantos2", });
+  assert.ok(t.calls.slice(before).some((c) => /^GET .*pack\/orders\/a\/$/.test(c)), "the order is read again");
+  assert.match(dlgText(t), /Needs attention, order SMP1/, "the Needs attention modal is back");
+});
+
+test("Fill in registration: a changed birth date posts as typed; an impossible one is refused before any post", async () => {
+  const t = await openPage({ orders: [REG_ORDER()], detail: { registration_entry: ENTRY({ prefill: { date_of_birth: "", delivery_address: null }, state_version: 5 }) } });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Fill in registration")[0].fire("click"); await t.settle();
+  saveBtn(t).fire("click"); await t.settle(); assert.match(dlgText(t), /Enter the date of birth\./);
+  pick(t, "re-dob-month", "2"); pick(t, "re-dob-day", "31"); pick(t, "re-dob-year", "1985"); fill(t, "re-desired_username", "anasantos1"); fill(t, "re-alternate_username", "anasantos2");
+  saveBtn(t).fire("click"); await t.settle(); assert.match(dlgText(t), /Enter a real date of birth\./); assert.equal(entryCalls(t).length, 0);
+  pick(t, "re-dob-day", "9");
+  saveBtn(t).fire("click"); await t.settle();
+  assert.deepEqual(JSON.parse(entryCalls(t)[0].replace(/^POST \S+ /, "")), { date_of_birth: "1985-02-09", desired_username: "anasantos1", alternate_username: "anasantos2", state_version: 5 });
+});
+
+test("Fill in registration: with no Terms on record the line shows up front and Save is off, no post", async () => {
+  const t = await openPage({ orders: [REG_ORDER()], detail: { registration_entry: ENTRY({ terms_on_record: false }) } });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  assert.ok(dlgBtns(t).some((b) => b.textContent === "Fill in registration"), "the button still shows");
+  dlgBtns(t).filter((b) => b.textContent === "Fill in registration")[0].fire("click"); await t.settle();
+  assert.match(dlgText(t), /This member has not accepted the Membership Terms yet\. Ask them to sign in and fill in the form\./);
+  assert.equal(saveBtn(t).getAttribute("aria-disabled"), "true"); saveBtn(t).fire("click"); await t.settle(); assert.equal(entryCalls(t).length, 0);
+});
+
+test("Fill in registration: 422 field errors show under their fields; 409 shows the server's detail and the form stays", async () => {
+  for (const [entry, want] of [
+    [{ status: 422, body: { error: { code: "invalid_details", message: "Check the details.", fields: { desired_username: ["That username is taken."], date_of_birth: ["You must be at least 18."] } } } }, [/That username is taken\./, /at least 18/]],
+    [{ status: 409, body: { error: { code: "wrong_status", message: "This order is already registered." } } }, [/This order is already registered\./]],
+    [{ status: 409, body: { error: { code: "terms_missing", message: "x" } } }, [/has not accepted the Membership Terms yet/]],
+  ] as const) {
+    const t = await openPage({ orders: [REG_ORDER()], detail: { registration_entry: ENTRY() }, entry });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    dlgBtns(t).filter((b) => b.textContent === "Fill in registration")[0].fire("click"); await t.settle();
+    fill(t, "re-desired_username", "anasantos1"); fill(t, "re-alternate_username", "anasantos2");
+    saveBtn(t).fire("click"); await t.settle();
+    for (const w of want) assert.match(dlgText(t), w);
+    assert.match(dlgText(t), /Fill in registration, order SMP1/, "the form stays open");
+    assert.ok(dlgText(t).includes("Preferred Santé username"));
+  }
+});
+
+test("Fill in registration: needs_address adds the delivery block, prefilled, and posts delivery_address", async () => {
+  const addr = { receiver_name: "Ana Santos", receiver_mobile: "09171234567", line: "12 Mabini St", landmark: "Near the hall", province: "Camarines Sur", city: "Naga City", barangay: "Triangulo", zip: "4400" };
+  const t = await openPage({ orders: [REG_ORDER()], detail: { registration_entry: ENTRY({ needs_address: true, prefill: { date_of_birth: "1990-03-07", delivery_address: addr } }) } });
+  slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+  dlgBtns(t).filter((b) => b.textContent === "Fill in registration")[0].fire("click"); await t.settle();
+  assert.match(dlgText(t), /Receiver Name/); assert.match(dlgText(t), /Street name, Building, House no\./);
+  const rn = t.$("po-dlg-slot").all((n) => n.getAttribute("name") === "receiver_name")[0]; assert.equal(rn.value, "Ana Santos");
+  fill(t, "re-desired_username", "anasantos1"); fill(t, "re-alternate_username", "anasantos2");
+  saveBtn(t).fire("click"); await t.settle();
+  const body = JSON.parse(entryCalls(t)[0].replace(/^POST \S+ /, ""));
+  assert.equal(body.delivery_address.receiver_name, "Ana Santos"); assert.equal(body.delivery_address.receiver_mobile, "09171234567"); assert.equal(body.delivery_address.line, "12 Mabini St"); assert.ok(!("zip" in body.delivery_address), "no zip key"); assert.ok(!("state_version" in body), "null state_version is left out");
 });

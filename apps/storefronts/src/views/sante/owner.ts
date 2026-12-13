@@ -50,12 +50,12 @@ export const OWN_CONTACTS_API = "/dashboard/sms/api";
 export function storeContactsScreen(own = false): Markup {
   return html`<div class="sms-app so-contacts" id="pp-dash-store-contacts" data-owner-page="contacts"${own ? html` data-owner-api="${OWN_CONTACTS_API}"` : ""}>
 <section class="view" id="view-contacts" aria-labelledby="h-contacts" data-sample="${asset("data/contacts-sample.csv")}">
-  <h1 class="bl-sr" id="h-contacts" tabindex="-1">My Team</h1>
+  <h1 class="bl-sr" id="h-contacts" tabindex="-1">Contacts</h1>
   <div id="ct-root" aria-busy="true"><p class="sms-boot">Loading…</p></div>
   <div class="bl-sr" id="ct-live" aria-live="polite"></div>
 </section>
 <div id="ct-dialog-slot"></div>
-<noscript><p class="sms-boot">My Team needs JavaScript. Please turn it on to use this page.</p></noscript>
+<noscript><p class="sms-boot">Contacts needs JavaScript. Please turn it on to use this page.</p></noscript>
 </div>`;
 }
 

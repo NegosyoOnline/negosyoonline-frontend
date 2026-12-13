@@ -127,6 +127,23 @@ const answer = { step: "code", message: "If this matches a member of this store,
 const unauth = json(401, { error: { code: "member_session_invalid", message: "Not signed in." } });
 const setCookies = (r: Response) => r.headers.getSetCookie();
 
+test("SIGNIN-AUTOFOCUS-MOBILE: the mobile number input has autofocus on load, with no error state; the other steps are untouched", async () => {
+  await withDjango({ me: unauth }, async () => {
+    const page = await (await signInGet(get("/dashboard/sign-in/"))).text();
+    assert.match(page, /<input id="contact"[^>]* required autofocus>/);
+    assert.equal((page.match(/autofocus/g) ?? []).length, 1);
+    assert.doesNotMatch(page, /aria-invalid/);
+  });
+});
+
+test("SIGNIN-AUTOFOCUS-MOBILE: the number step's sheet shows no ring or border change on the focused mobile box (only the caret)", () => {
+  const css = readFileSync(new URL("../public/assets/sante/css/signin-country.css", import.meta.url), "utf8");
+  assert.match(css, /\.sc-card \.sc-phone:focus-within \{ box-shadow: none !important; \}/);
+  assert.match(css, /\.sc-card \.sc-phone:not\(\.bad\):focus-within \{ border-color: #E2E2E2 !important; \}/);
+  assert.match(css, /\.sc-card \.otp-box:focus, \.sc-card \.otp-box:focus-visible \{ box-shadow: none !important; outline: none !important; \}/);
+  assert.match(css, /\.sc-card \.otp-box:not\(\.is-invalid\):focus, \.sc-card \.otp-box:not\(\.is-invalid\):focus-visible \{ border-color: #dee2e6 !important; \}/);
+});
+
 test("GET sign-in: a signed-out visitor gets the number box, no-store, no script of its own, and any old binding is cleared", async () => {
   await withDjango({ me: unauth }, async (seen) => {
     const r = await signInGet(get("/dashboard/sign-in/", `no_member_pre=${BINDING}`));

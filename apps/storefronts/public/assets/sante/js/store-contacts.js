@@ -410,7 +410,7 @@
   /* The page is the My Team list; Upload CSV opens in its place with a Back button (S.tab). */
   function backBar() {
     var bar = h("div", "ct-back-bar");
-    var a = h("button", "ct-back-link", "\u2190 Back to My Team"); a.setAttribute("type", "button"); a.addEventListener("click", function () { switchTab("list"); }); /* text-only link (Coach Ed, 2026-12-05) */
+    var a = h("button", "ct-back-link", "\u2190 Back to Contacts"); a.setAttribute("type", "button"); a.addEventListener("click", function () { switchTab("list"); }); /* text-only link (Coach Ed, 2026-12-05) */
     add(bar, a);
     return bar;
   }
@@ -505,10 +505,10 @@
     var upload = withIcon(btn("Upload CSV", "ghost", function () { switchTab("upload"); }), IC.up); upload.setAttribute("id", "ct-upload");
     add(acts, addG);
     add(acts, upload, plus);
-    var seg = h("div", "ct-seg"); seg.setAttribute("id", "ct-side"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Filter My Team");
+    var seg = h("div", "ct-seg"); seg.setAttribute("id", "ct-side"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Filter Contacts");
     var rankBox = h("div", "ct-fsel ct-fsel-rank"), groupBox = h("div", "ct-fsel ct-fsel-group"), tools = h("div", "ct-gtools");
     rankBox.setAttribute("id", "ct-rankbox"); groupBox.setAttribute("id", "ct-groupbox"); tools.setAttribute("id", "ct-grouptools"); tools.hidden = true;
-    var results = h("div", "jr-scroll ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "My Team");
+    var results = h("div", "jr-scroll ct-results"); results.setAttribute("id", "ct-results"); results.setAttribute("aria-label", "Contacts");
     var foot = h("div", "jr-pr-foot ct-foot"); foot.setAttribute("id", "ct-foot");
     var bar = h("div", "ct-bar"); add(bar, search, seg, rankBox, groupBox, tools); /* ONE filter row: search, All | Member | Distributor, Rank, My Group */
     if (head) { acts.classList.add("ct-acts-head"); head.appendChild(acts); headTools = acts; add(app, bar, results, foot); }

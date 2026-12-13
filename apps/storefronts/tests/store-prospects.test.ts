@@ -169,13 +169,15 @@ test("FIX-2: SMS, Email and Receipt open the right-side drawer (no popup); HEADE
 });
 
 
-test("FIX-2 round 2: a text reply is 160 characters like the owner Inbox (counter 0 / 160), the other channels keep 900", () => {
+test("FIX-2 round 2: a text reply is 160 characters until the conversation gives the server's max_length, the other channels keep 900", () => {
   const js = readFileSync(path.join(PUBLIC, "js", "store-prospects.js"), "utf8");
   assert.match(js, /var SMS_MAX = 160, MSG_MAX = 900;/);
   assert.match(js, /MAXL = sms \? SMS_MAX : MSG_MAX/);
   assert.match(js, /"0 \/ " \+ MAXL/);
   assert.match(js, /maxlength: String\(MAXL\)/);
   assert.match(js, /n \+ " \/ " \+ MAXL/);
+  assert.match(js, /MAXL = Math\.floor\(data\.max_length\)/); // INBOX-SMS-306: the stored conversation's limit
+  assert.equal((js.match(/room\((t|res)\.data\)/g) ?? []).length, 2);
   assert.doesNotMatch(js, /"0 \/ 900"|" \/ 900"|maxlength: "900"/);
 });
 

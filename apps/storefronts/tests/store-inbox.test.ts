@@ -299,7 +299,7 @@ async function openPage(extra: Record<string, unknown> = {}, hook?: { items?: un
 test("INBOX-SMS-306: the owner's text reply counts to 306, says \"sent as 2 texts\" over 160 and refuses 307", async () => {
   const SM = "sm_1";
   const answer = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
-  const thread = { ref: SM, channel: "sms", status: "open", display_name: "Ana", contact_mobile: "0917***4567", unread: false, messages: [], max_length: 160, reply: { open: true, reason: "" } };
+  const thread = { ref: SM, channel: "sms", status: "open", display_name: "Ana", contact_mobile: "0917***4567", unread: false, messages: [], max_length: 306, reply: { open: true, reason: "" } };
   const t = await openPage({}, {
     mode: "sms", scripts: ["owner-dash.js", "store-sms-text.js", "store-inbox.js"],
     items: [{ ref: SM, display_name: "Ana", snippet: "Hi", updated_at: "2026-12-03T23:00:00Z", channel: "sms", source: "stored", status: "open", unread: false }],

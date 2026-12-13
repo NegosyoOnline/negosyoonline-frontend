@@ -459,14 +459,15 @@ test("the Text (SMS) pieces of the owner's Inbox (store-sms-text.js): 306 charac
   vm.runInContext(readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8"), context, { filename: "store-sms-text.js" });
   const u = (window.NOStoreInboxSms as { util: Record<string, (...a: unknown[]) => Record<string, unknown>> }).util;
   const j = (x: unknown) => JSON.parse(JSON.stringify(x));
-  assert.equal(u.maxOf({ max_length: 70 }), 306);
+  assert.equal(u.maxOf({ max_length: 306 }), 306);
+  assert.equal(u.maxOf({ max_length: 160 }), 160);
   assert.equal(u.problem("Hello Ana!", 306), "");
   assert.equal(u.problem("x".repeat(306), 306), "");
   assert.match(String(u.problem("x".repeat(307), 306)), /over 306 characters/);
   assert.match(String(u.problem("see https://example.com", 306)), /web link/);
   assert.match(String(u.problem("Hello 😀", 306)), /plain characters only, up to 306/);
-  assert.equal(u.partsNote(160), "");
-  assert.equal(u.partsNote(161), "sent as 2 texts");
+  assert.equal(u.partsNote(160, 306), "");
+  assert.equal(u.partsNote(161, 306), "sent as 2 texts");
   assert.equal(u.available({ sms_available: true }), true);
   assert.equal(u.available({ sms_available: false }), false);
   assert.deepEqual(j(u.chip({ direction: "out", delivery_state: "sent" })), ["ok", "Sent"]);

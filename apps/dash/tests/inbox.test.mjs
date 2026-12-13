@@ -846,8 +846,8 @@ test("the page and its two scripts: no inline handler, the combo is the house dr
   const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
   assert.match(css, /\.ib-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
   assert.doesNotMatch(css.slice(css.indexOf("G3 PR3")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/var\(--ov-gold\)/g, ""), /gold|#C9A646|#D9B93F/i); /* the Bulk SMS progress card borrows the Site readiness card edge (INBOX-FIX-7); focus borders stay light blue */
-  assert.match(HTML, /inbox\.js\?v=20261214qg3/);
-  assert.match(HTML, /inbox-sms\.js\?v=20261214qg3/);
+  assert.match(HTML, /inbox\.js\?v=20261214qg5/);
+  assert.match(HTML, /inbox-sms\.js\?v=20261214qg5/);
   assert.match(HTML, /inbox-settings\.js\?v=20261124ml12/);
   assert.match(HTML, /inbox\.css\?v=20261214qg3/);
   assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/);
@@ -2163,13 +2163,13 @@ test("combo (r12): a sync does not highlight the text either", async () => {
 /* ---------- Text (SMS) channel (SMS-OWNER FE-1, z8uq9mhk1h): fake store, made-up members and numbers only ---------- */
 
 const CH_SMS = { ...CHANNELS_ON, sms_available: true, sms_enabled: true };
-const SMS_STATUS = { phone_online: true, daily_limit: 50, left_today: 37, hourly_limit: 20, left_this_hour: 20, enabled: true, prefix: "Test Store: ", max_length: 148, incoming_ready: true };
+const SMS_STATUS = { phone_online: true, daily_limit: 50, left_today: 37, hourly_limit: 20, left_this_hour: 20, enabled: true, prefix: "Test Store: ", max_length: 306, incoming_ready: true };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function smsList() {
   return { items: [{ ref: SM, display_name: "Ana Reyes", snippet: "Salamat po", updated_at: iso(5), channel: "sms", status: "open", unread: false }, ...list().items], stored_next_cursor: null };
 }
 function smsThread(over = {}) {
-  return { ref: SM, display_name: "Ana Reyes", channel: "sms", source: "stored", status: "open", unread: false, contact_mobile: "+63 9** *** 1234", prefix: "Test Store: ", max_length: 148,
+  return { ref: SM, display_name: "Ana Reyes", channel: "sms", source: "stored", status: "open", unread: false, contact_mobile: "+63 9** *** 1234", prefix: "Test Store: ", max_length: 306,
     opted_out: false, reply: { open: true, reason: "" }, replies: [],
     messages: [
       { id: "s1", direction: "out", sender_kind: "owner", text: "Your order shipped", attachments: [], at: iso(4), delivery_state: "sent" },
@@ -2373,7 +2373,7 @@ async function newSms(o = {}) {
 async function typePick(d, q) { const inp = comboInput(d, "ib-sms-pick"); inp.value = q; inp.fire("input"); await sleep(350); await settle(); }
 const clickRow = (d, starts) => pickRows(d).find((n) => n.textContent.startsWith(starts)).fire("click");
 
-test("sms New text: no prefix line, no quota line, no default words, counter 0 / 306 even when the status still carries a prefix and 148", async () => {
+test("sms New text: no prefix line, no quota line, no default words, counter 0 / 306 even when the status still carries a prefix", async () => {
   const d = await newSms();
   const pane = d.$("ib-threadpane");
   assert.ok(pane.textContent.includes("For orders and member service only. No promotions."));
@@ -2604,7 +2604,7 @@ test("sms New text: a refused text (200 failed, any code) shows the server's wor
   assert.equal(sw.$("ib-sms-pick"), null);
 });
 
-test("sms util: problem, pickable, items, composeBody, 306 whatever the old data says, chip, offText, available", () => {
+test("sms util: problem, pickable, items, composeBody, the server's room, chip, offText, available", () => {
   const d = boot({});
   const u = d.window.NOInboxSms.util;
   assert.equal(u.problem("", 100), ""); assert.equal(u.problem("hello there", 100), "");
@@ -2620,8 +2620,8 @@ test("sms util: problem, pickable, items, composeBody, 306 whatever the old data
   assert.equal(u.chip({ direction: "in" }), null);
   assert.deepEqual([...u.chip({ direction: "out", delivery_state: "" })], ["info", "Sending"]);
   assert.equal(u.available({ sms_available: true }), true); assert.equal(u.available({}), false); assert.equal(u.available(null), false);
-  assert.equal(u.maxOf({ max_length: null }), null); assert.equal(u.maxOf({ max_length: 128, prefix: "Store: " }), 306); assert.equal(u.maxOf({ max_length: 160, prefix: "" }), 306);
-  assert.equal(u.partsNote(160), ""); assert.equal(u.partsNote(161), "sent as 2 texts"); assert.equal(u.partsNote(307), "");
+  assert.equal(u.maxOf({ max_length: null }), null); assert.equal(u.maxOf({ max_length: 306, prefix: "Store: " }), 306); assert.equal(u.maxOf({ max_length: 160, prefix: "" }), 160);
+  assert.equal(u.partsNote(160, 306), ""); assert.equal(u.partsNote(161, 306), "sent as 2 texts"); assert.equal(u.partsNote(307, 306), ""); assert.equal(u.partsNote(161, 160), "");
 });
 
 test("INBOX-FIX-8 look: the New SMS head and the thread head share the left divider's 69px at desktop; the body box has a border; the thread head has no mobile line", () => {
@@ -2745,7 +2745,7 @@ test("SMS-MENU: the nav item, the More sheet tile and the route are in index.htm
   assert.match(sheet, /<a class="sheet-tile" href="\/sms\/" data-sheet-close data-sms-nav hidden>/, "the phone bottom bar is full: SMS Marketing is in the More sheet");
   assert.ok(!/<nav class="tabs[\s\S]*?<\/nav>/.exec(HTML)[0].includes("/sms/"), "not in the bottom bar");
   assert.ok(read("dashboard.js").includes('"/sms/": { view: "inbox", page: "sms"'));
-  assert.match(HTML, /inbox\.js\?v=20261214qg3/); assert.match(HTML, /inbox-sms\.js\?v=20261214qg3/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261214qg3/);
+  assert.match(HTML, /inbox\.js\?v=20261214qg5/); assert.match(HTML, /inbox-sms\.js\?v=20261214qg5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261214qg3/);
 });
 
 test("the reply box says where the reply goes: Messenger, email, website chat, text, per thread", async () => {
@@ -3206,7 +3206,7 @@ test("INBOX-FIX-6 router: the old Inbox and SMS Gateway addresses redirect to th
   assert.ok(!/id="view-settings-(inbox|sms-gateway)"/.test(HTML));
   assert.ok(!/data-sms-gateway-nav|href="\/settings\/(inbox|sms-gateway)\/"/.test(HTML), "no Settings tab, More tile or link points at the old addresses");
   assert.match(HTML, /<div class="pm-root" id="ibs-sms-root" hidden><\/div>/); assert.match(HTML, /<div class="sg-root" id="sg-root" hidden><\/div>/); assert.match(HTML, /<div class="pm-root" id="ibs-root" hidden><\/div>/);
-  assert.match(HTML, /inbox\.js\?v=20261214qg3/); assert.match(HTML, /dashboard\.js\?v=20261205pim1/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
+  assert.match(HTML, /inbox\.js\?v=20261214qg5/); assert.match(HTML, /dashboard\.js\?v=20261205pim1/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
   const css = cssText(), sg = fs.readFileSync(path.join(JS, "..", "css", "sms-gateway-settings.css"), "utf8");
   assert.ok(!/view-settings-(inbox|sms-gateway)/.test(css + sg), "the card styles follow the card to #ib-settings");
 });

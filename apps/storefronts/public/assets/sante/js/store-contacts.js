@@ -647,7 +647,7 @@
     add(box, av, tx); add(who, box);
     var mt = h("td", "jr-pr-c-stage"); mt.setAttribute("data-label", "Ranks");
     var rk = rankOf(c, type);
-    add(mt, h("span", "chip " + (rk.known || (type && type !== "Members") ? "chip-ok" : "chip-neutral"), rk.label || "Contact"));
+    add(mt, h("span", "chip " + (rk.known || (type && type !== "Members") ? "chip-ok" : "chip-neutral"), rk.label || "Prospect"));
     var gt = h("td", ""); gt.setAttribute("data-label", "Groups");
     var own = groupsOf(c).filter(function (g) { return !isBuiltinRef(g); });
     if (own.length) { var chips = h("span", "ct-chips-row"); own.forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); }); add(gt, chips); } else { gt.className = "ct-none"; add(gt, h("span", "jr-pr-none", "\u2014")); }

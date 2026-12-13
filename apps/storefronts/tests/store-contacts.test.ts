@@ -324,6 +324,7 @@ test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actu
     { id: "c2", first_name: "Eli", last_name: "", mobile: "+639170000002", groups: [{ id: "g2", name: "Executive Directors", builtin: true }], rank: "executive_director" },
     { id: "c3", first_name: "Mia", last_name: "", mobile: "+639170000003", groups: [{ id: "g3", name: "Members", builtin: true }] },
     { id: "c4", first_name: "Dan", last_name: "", mobile: "+639170000004", groups: [{ id: "g1", name: "Distributors", builtin: true }] },
+    { id: "c5", first_name: "Pia", last_name: "", mobile: "+639170000005", groups: [{ id: "g4", name: "Suki", builtin: false }], kind: "prospect" },
   ];
   const calls: string[] = [];
   const fetch = (url: string, opts: { method: string }) => {
@@ -340,7 +341,7 @@ test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actu
   const chips = section.all((n) => n.getAttribute("data-label") === "Ranks").map((n) => n.textContent);
   const order = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null)[0].all((n) => n.tagName === "TD").map((n) => n.getAttribute("data-label"));
   assert.deepEqual(order, [null, "Mobile", "Ranks", "Groups", null]); // name, then Mobile, Ranks, Groups, then the actions (MY-TEAM-MOBILE-RIGHT-OF-NAME)
-  assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor"]); // rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor)
+  assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor", "Prospect"]); // rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor), no type -> Prospect (CONTACT-UPDATE-FIXES-1)
 });
 
 test("My Team Action cell (real script in a vm): a read_only row has no Edit or Delete button, a normal row keeps both", async () => {

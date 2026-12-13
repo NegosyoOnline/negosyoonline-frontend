@@ -170,6 +170,7 @@ test("the copy rules: independent Santé distributors, never TWC Inc. or a Sant�
       const text = await answer.text();
       if (p === "/about/") assert.equal(answer.status, 200);
       const visible = text.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ");
+      assert.doesNotMatch(visible, /lesson|course|academy/i, p); // the member Academy is gone (ruling 2026-12-01)
       assert.doesNotMatch(visible, /TWC Inc|TWCinc|Official Distributor|Barley Authority|2 to 4 weeks|salesPopup|Maria D\.|Rico M\.|Jen B\./i, p);
       assert.doesNotMatch(text, /salesPopup|sales-popup|tcard/, p);
       assert.doesNotMatch(visible, /income|\bearn|passive|guarantee|profit|commission|₱\s?\d|\bPHP\b/i, p);

@@ -82,7 +82,7 @@ export function homeBody(v: HomeModel, c: TwcContent): Markup {
 <section><div class="twc-wrap">
   <h2>What you get with the team</h2>
   <div class="twc-grid twc-three">
-    <div class="twc-card"><b class="twc-n">01</b><h3>Training</h3><p>Product lessons and step by step guides inside the member dashboard.</p></div>
+    <div class="twc-card"><b class="twc-n">01</b><h3>Training</h3><p>Product know-how and step by step help from people on the team.</p></div>
     <div class="twc-card"><b class="twc-n">02</b><h3>Support</h3><p>Ask questions and get help from people who do the same work.</p></div>
     <div class="twc-card"><b class="twc-n">03</b><h3>Tools</h3><p>Your own links, contacts, order tracking and messages in one place.</p></div>
   </div>
@@ -137,7 +137,7 @@ ${pageHead("Join the team", "Training and support for Santé distributors.")}
   <div class="twc-grid twc-three">
     <div class="twc-card"><b class="twc-n">1</b><h3>Say hello</h3><p>Send us your name and mobile number.</p></div>
     <div class="twc-card"><b class="twc-n">2</b><h3>Get to know us</h3><p>A team member explains the training and answers your questions.</p></div>
-    <div class="twc-card"><b class="twc-n">3</b><h3>Start learning</h3><p>Use the lessons and tools in the member dashboard.</p></div>
+    <div class="twc-card"><b class="twc-n">3</b><h3>Get started</h3><p>Use the tools in the member dashboard.</p></div>
   </div>
   <p><a class="twc-btn blue" href="${PAGE_PATH.contact}">Send us a message</a></p>
   <p class="twc-note">Already a member? ${v.signed_in ? html`<a href="/dashboard/">Open your dashboard</a>` : html`<a href="/dashboard/sign-in/">Member login</a>`}</p>

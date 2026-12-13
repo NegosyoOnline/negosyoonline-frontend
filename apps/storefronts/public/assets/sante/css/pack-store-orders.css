@@ -234,6 +234,13 @@ html[data-theme="dark"] .sms-app .md-pp{background:var(--chip-info-bg)}
 .sms-app .po-field input:focus,.sms-app .po-field select:focus{ outline:none; box-shadow: none; }
 .sms-app .po-field .is-bad{border-color:var(--err-line)}
 .sms-app .po-field .po-error{margin:0}
+/* Fill in registration (OWNER-REG-ENTRY, z8uq9mtbpw): Month / Day / Year on one line on wider screens; at 520px and below Month takes the full row and Day and Year share the second (as the member's registration form). Combo input padding 0 so the dialog's .po-field input padding cannot squeeze the narrow Day / Year boxes. */
+.sms-app .re-dob-row{display:flex;gap:8px;align-items:flex-start}
+.sms-app .re-dob-row .ib-combo{flex:1 1 0;min-width:0}
+.sms-app .re-dob-row .ib-combo:first-child{flex:1.7 1 0}
+.sms-app .re-dob-row.is-bad .ib-combo-box{border-color:var(--err-line)}
+.sms-app .re-dob-row .ib-combo-input,.sms-app .re-dob-row .ib-combo-input:focus,.sms-app .re-dob-row .ib-combo-input:focus-visible{padding:0}
+@media (max-width:520px){.sms-app .re-dob-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.sms-app .re-dob-row .ib-combo:first-child{grid-column:1 / -1}}
 /* The house date picker (PK Date, pack-select.js; its sheet is pack-select.css) in the Book to courier and Mark delivered pop-ups: the dialog's own label stays above, the box's floating label stays hidden
    (as on the buyer's transfer sheet), the box wears the pop-up's field look, and the calendar panel takes the app's colours in light and dark. ORDERS-LOCAL-FEEDBACK-5. */
 .sms-app .po-dialog .pk-date{--pk-tint:var(--bl-select-line);--pk-content-blue:var(--primary);--pk-charcoal:var(--text);--pk-muted:var(--text-2);--pk-ice:var(--tile,#F2F8EF);--shadow-card:0 10px 28px rgba(15,18,38,.22)}

@@ -207,8 +207,8 @@ test("My Team for a distributor (DIST-MY-TEAM-EXACT-COPY): the owner's screen an
   assert.match(section(ownerPage), /Your store(&#x27;|')s contacts and distributors/);
   // the same card markup: only the subtitle text differs
   assert.equal(team.replace(/ data-owner-api="[^"]*"/, "").replace("Your contacts and distributors", "X"), section(ownerPage).replace("Your store&#x27;s contacts and distributors", "X"));
-  assert.doesNotMatch(page, /My Team<\/span> <span class="sec-count/); // the menu count is dropped, as the owner's is
-  assert.doesNotMatch(ownerPage, /My Team<\/span> <span class="sec-count/); // the owner keeps no count
+  assert.doesNotMatch(page, /Contacts<\/span> <span class="sec-count/); // the menu count is dropped, as the owner's is
+  assert.doesNotMatch(ownerPage, /Contacts<\/span> <span class="sec-count/); // the owner keeps no count
   const own = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
   assert.doesNotMatch(own, /ownMode|data-ct-own|ct-ref-tag|Referral"/);
   assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8"), /ct-ref-tag/);
@@ -219,7 +219,7 @@ test("one My Team item: no Store Contacts menu item for anyone, no count on My T
     assert.doesNotMatch(h, /Store Contacts|store-contacts-tab/);
     assert.match(h, /data-phq-tab="media"/);
   }
-  assert.match(partnershipContent(input(false)).value, /My Team<\/span> <span class="sec-count tnum">0<\/span>/);
+  assert.match(partnershipContent(input(false)).value, /Contacts<\/span> <span class="sec-count tnum">0<\/span>/);
   assert.match(partnershipContent(input(false)).value, /data-phq-body="team"|data-phq="empty-team"/);
 });
 
@@ -245,8 +245,8 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   assert.match(dist, /\["all", "All", "invited"\], \["claimed", "Claimed", "claimed"\], \["unclaimed", "Not yet claimed", "unclaimed"\]/);
   assert.match(dist, /h\("span", "ct-chip-n tnum", count\(c\[st\[2\]\]\)\)/); // HEADER-FILTER-UNIFORM: the counts are My Team's pill counts, not "All (N)" text
   // MYTEAM-BACK-TEXT-LINK: a text-only link, not a button
-  assert.match(src, /"\\u2190 Back to My Team"/);
-  assert.doesNotMatch(src, /btn\("Back to My Team"/);
+  assert.match(src, /"\\u2190 Back to Contacts"/);
+  assert.doesNotMatch(src, /btn\("Back to Contacts"/);
   assert.match(src, /window\.NOStoreContacts = /);
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-contacts.css"), "utf8");
   assert.doesNotMatch(css, /body\.dash-app/);

@@ -136,10 +136,10 @@ function teamSection(hub: Hub, ownerTeam?: Markup, ownTeam?: Markup): Markup {
   const screen = ownerTeam ?? ownTeam;
   if (screen) {
     return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
-  <section class="phq-card phq-store">${cardHead(I.users, "My Team", ownerTeam ? "Your store's contacts and distributors" : "Your contacts and distributors")}${screen}</section></div>`;
+  <section class="phq-card phq-store">${cardHead(I.users, "Contacts", ownerTeam ? "Your store's contacts and distributors" : "Your contacts and distributors")}${screen}</section></div>`;
   }
   return html`<div id="phq-sec-team" class="phq-sec" data-phq-sec="team" hidden>
-  ${referralsCard(hub, "My Team", "The members who joined through your referral link")}</div>`;
+  ${referralsCard(hub, "Contacts", "The members who joined through your referral link")}</div>`;
 }
 
 /** A course with the lessons its card goes to (from the member's course detail): `resume` is the first unfinished lesson, `first` the first lesson. */
@@ -227,7 +227,7 @@ function settingsSection(hub: Hub, rank: unknown, distributor: boolean): Markup 
       <div><dt>Membership</dt><dd><span class="badge b-lead">${distributor ? "Distributor" : "Member"}</span></dd></div>
       <div><dt>Current rank</dt><dd data-phq="settings-rank">${r.label}</dd></div>
     </dl>
-    <p class="card-sub">Share your referral link. Everyone who joins through it becomes part of your team, and you can follow them under My Team.</p>
+    <p class="card-sub">Share your referral link. Everyone who joins through it becomes part of your team, and you can follow them under Contacts.</p>
   </section></div>`;
 }
 
@@ -268,7 +268,7 @@ export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Mar
     ? html`<a class="sec-tab${active === "email" ? " active" : ""}" href="${STORE_EMAIL_PATH}"${active === "email" ? html` aria-current="page"` : ""} data-phq="store-email-tab">${body(I.mail, "Email Marketing", null)}</a>`
     : "";
   return html`<div class="sec-tabs" aria-label="Partnership sections"${linked ? "" : html` role="tablist" aria-orientation="vertical" data-phq-tabs`}>
-    ${links}${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "My Team", f.storeTeam ? null : f.hub.team.length)}${inbox}${sms}${email}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${f.legacy ? own("legacy", I.users, "Legacy Subscribers", null) : ""}${own("settings", I.sliders, "Settings", null)}
+    ${links}${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "Contacts", f.storeTeam ? null : f.hub.team.length)}${inbox}${sms}${email}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${f.legacy ? own("legacy", I.users, "Legacy Subscribers", null) : ""}${own("settings", I.sliders, "Settings", null)}
   </div>`;
 }
 

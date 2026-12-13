@@ -557,7 +557,7 @@ ${nextField(m.next)}
   }
   const cc = countryOf(m.country);
   const fe = m.field_errors.contact;
-  const attrs = fe ? safe(' autofocus aria-invalid="true" aria-describedby="contact-msg"') : "";
+  const attrs = fe ? safe(' autofocus aria-invalid="true" aria-describedby="contact-msg"') : safe(" autofocus"); /* SIGNIN-AUTOFOCUS-MOBILE (Coach Ed, 2026-12-13): the mobile box takes focus on load, the one page exempt from K6; the ring look is the page's own */
   const input = html`<label for="contact">Mobile number</label>
 <div class="sc-phone${fe ? " bad" : ""}"><div class="sc-cc"><select name="country" data-pk-select aria-label="Country">${COUNTRIES.map((c) => html`<option value="${c.iso}" data-dial="${c.dial}" data-min="${String(c.min)}" data-max="${String(c.max)}" data-ph="${c.iso === "PH" ? "9XX XXX XXXX" : "X".repeat(c.max)}"${c.iso === cc.iso ? html` selected` : ""}>${c.name} (+${c.dial})</option>`)}</select></div><input id="contact" class="sc-phone-input" type="tel" name="contact" value="${m.contact}" inputmode="tel" autocomplete="tel-national" placeholder="${cc.iso === "PH" ? "9XX XXX XXXX" : "X".repeat(cc.max)}" maxlength="${String(cc.max + 2)}" required${attrs}></div>`;
   const noEmail = m.username_state === "no_email";
@@ -590,7 +590,7 @@ export function signInDocument(v: Chrome, m: SignInModel): Markup {
     current: "",
     content: signInBody(m),
     scripts: picker ? [...SIGN_IN_SCRIPTS, "js/phone-box.js", "js/pack-select.js", "js/signin-country.js"] : SIGN_IN_SCRIPTS, // the country picker (the house dropdown) and the mobile box
-    ...(picker ? { styles: ["css/pack-select.css", "css/signin-country.css"] } : {}),
+    styles: picker ? ["css/pack-select.css", "css/signin-country.css"] : ["css/signin-country.css"], // the code and username steps too: the K6 focus look of the boxes
   });
 }
 

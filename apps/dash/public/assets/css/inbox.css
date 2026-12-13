@@ -586,6 +586,8 @@ html:not([data-theme="light"]) body.dash-app .ib-ftip.is-below::after { border-b
   #view-inbox .ib-thead .ib-chrow { flex-wrap: nowrap; }
   #view-inbox .ib-thead-new .ib-tname { gap: 0; }
   #view-inbox .ib-thead .ib-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+  /* The New SMS head's purpose line always shows in full (SMS-NEW-ANY-NUMBER): it wraps to a second line instead of ellipsizing, in the same 69px head (title 23 + 2 x 16 = 55). Conversation heads keep one line. */
+  #view-inbox .ib-thead-new .ib-sub { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; line-height: 16px; }
 }
 #view-inbox .ib-thead-new .ib-hacts .no-btn { min-height: 44px; white-space: nowrap; }
 /* Round 9 check fix F5: the conversation head stays 69px (its bottom line is level with the list's) but its three lines (name, chips, email) now fit

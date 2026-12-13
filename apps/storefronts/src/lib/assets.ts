@@ -161,6 +161,12 @@ const VERSIONS: Record<string, string> = {
   "img/live4more-share-1200x630.jpg": "6bbeb550", // this storefront's own file: Coach Ed's own share image for the Live4More stores only (ClickUp z8uq9mhbcq, ruling 1100430000604741)
   "img/upgrade-sale-share-1200x630.jpg": "d3fda744", // this storefront's own file: Coach Ed's Upgrade Sale banner padded to 1.91:1 with its own edge colours, the share image of /funnel/upgrade-sale/ on every host (ClickUp z8uq9mpjx8)
   "img/sante-apple-touch-icon-180.png": "b7f52c18", // this storefront's own file: the apple-touch-icon, the Santé S on white
+  "img/sante-pwa-icon-192.png": "40a2f730", // this storefront's own file: the installable app icon 192, the Santé S enlarged from the 180 art (ClickUp z8uq9mte70)
+  "img/sante-pwa-icon-512.png": "9a96e37b", // this storefront's own file: the installable app icon 512, enlarged from the 180 art (ClickUp z8uq9mte70)
+  "img/sante-pwa-maskable-512.png": "d9cc486d", // this storefront's own file: the maskable 512, the art at 80% on white inside the safe zone (ClickUp z8uq9mte70)
+  "css/pwa-offline.css": "150dfebd", // this storefront's own file: the offline page (ClickUp z8uq9mte70)
+  "css/pwa.css": "310abeb3", // this storefront's own file: the install card, menu item and update notice (ClickUp z8uq9mte70)
+  "js/pwa.js": "489bf72d", // this storefront's own file: worker registration, update notice, install prompt (ClickUp z8uq9mte70)
   "img/sante-favicon-32.png": "c417ab3c", // this storefront's own file: the favicon, the Santé S on white
   "img/fda-philippines.png": "ee97c331",
   "img/category_barley.png": "595b18ab",

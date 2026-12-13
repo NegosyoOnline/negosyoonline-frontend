@@ -1,6 +1,7 @@
 /* What the Santé home shows, built from the storefront surface's answer. The names follow the
    approved template's own variables, so home.ts reads like the template. */
 import type { Site } from "../../lib/django.ts";
+import { pwaMeta, type PwaMeta } from "../../lib/pwa.ts";
 import { partnerShopUrl } from "./partner-shop.ts";
 import type { Markup } from "../../lib/html.ts";
 import { hasPixel } from "../../lib/meta.ts";
@@ -20,6 +21,8 @@ export type HomeModel = {
   /* The payment methods the site offers at checkout, from the pack read (src/lib/home-pay.ts). Absent or null when that read
      failed or did not say: the home then names no method. */
   pay_methods?: { direct: boolean; xendit: boolean } | null;
+  /* Set only on the installable host (src/lib/pwa.ts): the head then carries the app's manifest and Apple tags. */
+  pwa?: PwaMeta;
   store_name: string;
   /* A signed-in member sees "Dashboard" in the header CTA where a visitor sees "Login" (Coach Ed, 2026-11-12). */
   signed_in: boolean;
@@ -131,6 +134,7 @@ function year(now: Date): number {
 export function homeModel(site: Site, cf: ContactForm = emptyContactForm(), now: Date = new Date(), signedIn = false): HomeModel {
   const phone = formatMobile(site.distributor.mobile);
   return {
+    ...(pwaMeta(site) ? { pwa: pwaMeta(site) } : {}),
     store_name: site.display_name,
     signed_in: signedIn,
     free_shipping_banner: site.free_shipping_banner,

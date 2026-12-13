@@ -844,7 +844,7 @@ test("the page and its two scripts: no inline handler, the combo is the house dr
   assert.match(css, /\.ib-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
   assert.doesNotMatch(css.slice(css.indexOf("G3 PR3")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/var\(--ov-gold\)/g, ""), /gold|#C9A646|#D9B93F/i); /* the Bulk SMS progress card borrows the Site readiness card edge (INBOX-FIX-7); focus borders stay light blue */
   assert.match(HTML, /inbox\.js\?v=20261204sm1/);
-  assert.match(HTML, /inbox-sms\.js\?v=20261213an4/);
+  assert.match(HTML, /inbox-sms\.js\?v=20261213an5/);
   assert.match(HTML, /inbox-settings\.js\?v=20261124ml12/);
   assert.match(HTML, /inbox\.css\?v=20261213an4/);
   assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/);
@@ -2421,10 +2421,10 @@ test("sms New text: sending to a member posts member_id only; to a contact posts
   assert.equal(post[0].body.contact_id, "c1");
 });
 
-test("SMS-NEW-ANY-NUMBER util: a complete valid PH mobile becomes the Text +63 9XX XXX XXXX option (+63 key), +63900, incomplete and foreign numbers get none, the body is mobile only", () => {
+test("SMS-NEW-ANY-NUMBER util: a complete valid PH mobile becomes the +63 9XX XXX XXXX option (+63 key), +63900, incomplete and foreign numbers get none, the body is mobile only", () => {
   const u = boot({}).window.NOInboxSms.util;
   const item = (q) => JSON.parse(JSON.stringify(u.numberItem(q)));
-  const want = { key: "n:+639821321311", kind: "number", id: "+639821321311", name: "+63 982 132 1311", label: "Text +63 982 132 1311" };
+  const want = { key: "n:+639821321311", kind: "number", id: "+639821321311", name: "+63 982 132 1311", label: "+63 982 132 1311" };
   for (const q of ["09821321311", "9821321311", "639821321311", "+639821321311", "0982 132 1311", "+63 982-132-1311", "+63 982 132 1311", " 982 132 1311 "]) assert.deepEqual(item(q), want, q);
   for (const q of ["", "Ana", "0982132131", "098213213112", "+63900 123 4567", "09001234567", "0864189626", "+14155550123", "+6398213", "+63 982 132 131", "+63 9"]) assert.equal(u.numberItem(q), null, q);
   assert.deepEqual(JSON.parse(JSON.stringify(u.composeBody(u.numberItem("09821321311"), "Hi", "k"))), { mobile: "+639821321311", text: "Hi", idempotency_key: "k" });
@@ -2448,17 +2448,18 @@ test("SMS-NUMBER-FORMAT util: 09, 9, 63 and +63 forms all become +63 9XX XXX XXX
   for (const q of ["Ana", "ana 09", "Lito Cruz", "a09821321311"]) { assert.equal(m(q).number, false, q); assert.equal(m(q).value, q, q); }
 });
 
-test("SMS-NUMBER-FORMAT: typing a number formats the box as +63 9XX XXX XXXX and offers Text +63 9XX XXX XXXX once it is complete and valid, with the Number tag", async () => {
+test("SMS-NUMBER-FORMAT: typing a number formats the box as +63 9XX XXX XXXX and offers +63 9XX XXX XXXX once it is complete and valid, with the Number tag", async () => {
   const d = await newSms({ contacts: true });
   const inp = comboInput(d, "ib-sms-pick");
   await typePick(d, "09821321311");
   assert.equal(inp.value, "+63 982 132 1311");
   const sel = d.$("ib-sms-pick");
-  assert.equal(sel.children[1].textContent, "Text +63 982 132 1311");
+  assert.equal(sel.children[1].textContent, "+63 982 132 1311");
   assert.equal(sel.children[1].getAttribute("data-tag"), "Number");
   assert.ok(d.list().includes("GET /sites/" + A + "/members/?q=09821321311") && d.list().includes("GET /sites/" + A + "/contacts/?q=09821321311"), "a number still searches members and contacts, by its digits");
   assert.ok(!d.list().some((c) => c.includes("%2B63") || c.includes("+63")), "never the +63 display string");
-  clickRow(d, "Text +63 982 132 1311");
+  clickRow(d, "+63 982 132 1311");
+  assert.equal(inp.value, "+63 982 132 1311", "the chosen value is only the number, no Text prefix");
   d.$("ib-sms-t").value = "Hello"; d.$("ib-sms-t").fire("input");
   await d.click(d.press(d.$("ib-threadpane"), "Send text"));
   const post = d.calls.filter((c) => c.method === "POST" && c.path === BASE + "sms/compose/");
@@ -2473,8 +2474,8 @@ test("SMS-NUMBER-FORMAT: an incomplete number gets no option, a pasted 30-digit 
   for (const [q, shown] of [["0982", "+63 982"], ["+63 982 132 131", "+63 982 132 131"], ["9".repeat(30), "+63 999 999 9999"], ["+63 900 123 4567", "+63 900 123 4567"]]) {
     await typePick(d, q);
     assert.equal(inp.value, shown, q);
-    if (q.startsWith("9")) assert.equal(sel.children[1].textContent, "Text +63 999 999 9999", "the capped paste is a full valid number");
-    else assert.ok(!sel.children.some((o) => o.textContent.startsWith("Text ")), q);
+    if (q.startsWith("9")) assert.equal(sel.children[1].textContent, "+63 999 999 9999", "the capped paste is a full valid number");
+    else assert.ok(!sel.children.some((o) => o.getAttribute("data-tag") === "Number"), q);
   }
   d.s.members = []; d.s.contactRows = [];
   await typePick(d, "0982");
@@ -2488,14 +2489,14 @@ test("SMS-NUMBER-FORMAT: text that starts with a letter still searches members a
   assert.equal(comboInput(d, "ib-sms-pick").value, "Ana");
   assert.ok(d.list().includes("GET /sites/" + A + "/members/?q=Ana"));
   assert.ok(d.list().includes("GET /sites/" + A + "/contacts/?q=Ana"));
-  assert.ok(!d.$("ib-sms-pick").children.some((o) => o.textContent.startsWith("Text ")));
+  assert.ok(!d.$("ib-sms-pick").children.some((o) => o.getAttribute("data-tag") === "Number"));
 });
 
-test("SMS-NEW-ANY-NUMBER: an invalid or +63900 number gets no Text option, and a name with no match says to type the full number", async () => {
+test("SMS-NEW-ANY-NUMBER: an invalid or +63900 number gets no number option, and a name with no match says to type the full number", async () => {
   const d = await newSms();
   d.s.members = [];
   await typePick(d, "+63 900 123 4567");
-  assert.ok(!d.$("ib-sms-pick").children.some((o) => o.textContent.startsWith("Text ")));
+  assert.ok(!d.$("ib-sms-pick").children.some((o) => o.getAttribute("data-tag") === "Number"));
   await typePick(d, "Zed");
   assert.ok(pickCombo(d).textContent.includes("No members or contacts found. Type a full mobile number, like 0917 123 4567, to text it."));
 });
@@ -2701,7 +2702,7 @@ test("SMS-MENU: the nav item, the More sheet tile and the route are in index.htm
   assert.match(sheet, /<a class="sheet-tile" href="\/sms\/" data-sheet-close data-sms-nav hidden>/, "the phone bottom bar is full: SMS Marketing is in the More sheet");
   assert.ok(!/<nav class="tabs[\s\S]*?<\/nav>/.exec(HTML)[0].includes("/sms/"), "not in the bottom bar");
   assert.ok(read("dashboard.js").includes('"/sms/": { view: "inbox", page: "sms"'));
-  assert.match(HTML, /inbox\.js\?v=20261204sm1/); assert.match(HTML, /inbox-sms\.js\?v=20261213an4/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261213an4/);
+  assert.match(HTML, /inbox\.js\?v=20261204sm1/); assert.match(HTML, /inbox-sms\.js\?v=20261213an5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261213an4/);
 });
 
 test("the reply box says where the reply goes: Messenger, email, website chat, text, per thread", async () => {

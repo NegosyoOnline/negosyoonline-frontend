@@ -6,6 +6,7 @@ import { html, type Markup } from "../../lib/html.ts";
 import { COOKIE_SETTINGS_LABEL, COOKIE_SETTINGS_PATH } from "../../lib/meta.ts";
 import { chatWidgetCss, chatWidgetScript } from "../sante/chat-widget.ts";
 import type { HomeModel } from "../sante/model.ts";
+import { pwaHead } from "../sante/pwa.ts";
 import { PAGE_LABEL, PAGE_PATH, visiblePages, type TwcContent, type TwcPage } from "./content.ts";
 
 /** The team's name on every TWC page, title and copyright line. It is the team's, not the site record's display name (which names the installed app). */
@@ -96,6 +97,7 @@ export function twcDocument(a: TwcDocArgs): Markup {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  ${a.page === "home" ? pwaHead(v.pwa, false) : ""}
   ${v.seo ?? html`<meta name="robots" content="noindex">
   <link rel="icon" type="image/png" sizes="32x32" href="${asset(TWC_BRAND.favicon)}">
   <link rel="apple-touch-icon" sizes="180x180" href="${asset(TWC_BRAND.touch)}">`}

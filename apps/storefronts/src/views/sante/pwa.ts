@@ -6,7 +6,8 @@ import { html, type Markup } from "../../lib/html.ts";
 import { ICON_192, ICON_APPLE, INSTALL_PROMPT_ENABLED, LAUNCH_BACKGROUND, LAUNCH_IMAGES, LOADER_SCRIPT, MANIFEST_PATH, OFFLINE_STYLE, START_PATH, WORKER_PATH, WORKER_SCOPE, launchImage, type PwaMeta } from "../../lib/pwa.ts";
 
 /** The head tags: the manifest link, the theme colour, the Apple home-screen tags, the iPhone launch images and the in-app loading screen script. One call, nothing else needed in the page. */
-export function pwaHead(meta: PwaMeta | undefined): Markup {
+/** `touchIcon` false leaves out the apple-touch-icon tag, for a page whose own head already writes one (the TWC team pages: one tag, never two). */
+export function pwaHead(meta: PwaMeta | undefined, touchIcon = true): Markup {
   if (!meta) return html``;
   return html`<link rel="manifest" href="${MANIFEST_PATH}">
 <meta name="theme-color" content="${meta.color}">
@@ -14,8 +15,8 @@ export function pwaHead(meta: PwaMeta | undefined): Markup {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="${meta.name}">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="apple-touch-icon" sizes="180x180" href="${asset(ICON_APPLE)}">
-${launchTags()}
+${touchIcon ? html`<link rel="apple-touch-icon" sizes="180x180" href="${asset(ICON_APPLE)}">
+` : ""}${launchTags()}
 <script src="${asset(LOADER_SCRIPT)}" data-icon="${asset(ICON_192)}" data-color="${LAUNCH_BACKGROUND}" async></script>`;
 }
 

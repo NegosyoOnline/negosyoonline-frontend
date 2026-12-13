@@ -290,3 +290,22 @@ test("the Membership Terms link has no fixed host: the terms file of the shown v
     assert.doesNotMatch(readFileSync(path.join(import.meta.dirname, "..", "src", file), "utf8"), /santebarleyph/i);
   }
 });
+
+test("PWA-INSTALL: the TWC home on the member host carries the manifest link and the app-loader script, once; a non-member host, another store and the other team pages carry none", async () => {
+  await withApi(MEMBER, async () => {
+    const page = await (await homeGet(get(MEMBER, "/"))).text();
+    assert.match(page, /<body class="twc">/);
+    assert.match(page, /<link rel="manifest" href="\/manifest\.webmanifest">/);
+    assert.match(page, /<script src="\/assets\/sante\/js\/app-loader\.js\?v=[0-9a-f]{8}"[^>]*async><\/script>/);
+    assert.match(page, /<meta name="theme-color"/);
+    assert.match(page, /rel="apple-touch-startup-image"/);
+    assert.equal(page.match(/rel="apple-touch-icon"/g)?.length, 1); // the layout's own tag, not a second one
+    assert.match(page, /rel="apple-touch-icon"[^>]*twc-touch-180/);
+    const about = await (await aboutGet(get(MEMBER, "/about/"))).text();
+    assert.doesNotMatch(about, /rel="manifest"|app-loader/); // the home page and the dashboard only
+    for (const host of [TWC_HOST, OTHER_HOST]) {
+      const other = await (await homeGet(get(host, "/"))).text();
+      assert.doesNotMatch(other, /rel="manifest"|app-loader|apple-mobile-web-app|theme-color/, host);
+    }
+  });
+});

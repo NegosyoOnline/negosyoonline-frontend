@@ -58,9 +58,10 @@ test("the icon sits directly left of Send, and its bolt is gold", async () => {
   const d = boot();
   await settle();
   assert.deepEqual(d.foot.childNodes, [d.count, d.icon(), d.send]);
-  for (const f of [["dash", "public", "assets", "css", "inbox.css"], ["storefronts", "public", "assets", "sante", "css", "pack-sms.css"]]) {
+  /* Santé takes its own gold: there --ov-gold is light green on the Partnership frame. */
+  for (const [gold, ...f] of [["var\\(--ov-gold\\)", "dash", "public", "assets", "css", "inbox.css"], ["var\\(--gold, #C9A646\\)", "storefronts", "public", "assets", "sante", "css", "pack-sms.css"]]) {
     const css = fs.readFileSync(path.join(import.meta.dirname, "..", "..", ...f), "utf8");
-    assert.match(css, /#view-inbox \.nq-btn svg \{ color: var\(--ov-gold\); \}/, f.at(-1));
+    assert.match(css, new RegExp(`#view-inbox \\.nq-btn svg \\{ color: ${gold}; \\}`), f.at(-1));
     assert.match(css, /#view-inbox \.ib-rfoot \.nq-btn \{ margin-left: auto; \}/, f.at(-1));
   }
 });
@@ -127,4 +128,10 @@ test("the Santé copy is the same file, and every SMS composer attaches it", () 
   assert.equal(fs.readFileSync(path.join(sante, "quick-reply.js"), "utf8"), SRC);
   for (const f of ["inbox.js", "inbox-sms.js"]) assert.match(fs.readFileSync(path.join(JS, f), "utf8"), /NOQuickReply\.attach\(/, f);
   for (const f of ["store-inbox.js", "store-sms-text.js", "sms-inbox.js", "sms-compose.js"]) assert.match(fs.readFileSync(path.join(sante, f), "utf8"), /NOQuickReply\.attach\(/, f);
+});
+
+test("QUICK-REPLY-ICON-GOLD: the dash --ov-gold the bolt takes is a gold in both themes", () => {
+  const css = fs.readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "css", "dash.css"), "utf8");
+  const golds = [...css.matchAll(/--ov-gold: (#[0-9A-Fa-f]{6})/g)].map((m) => m[1].toUpperCase());
+  assert.deepEqual([...new Set(golds)].sort(), ["#D9A21B", "#F2C055"]);
 });

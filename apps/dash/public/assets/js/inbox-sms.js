@@ -99,12 +99,34 @@
     var n = t.slice(-10);
     return n.slice(0, 3) === "900" ? "" : n;
   }
-  /* The picker's extra first option for a typed number: { key: "n:+639...", kind: "number", id: "+639...", name, label: "Text 0964 189 6268" }, or null. */
+  /* The picker's extra first option for a complete, valid typed number: { key: "n:+639...", kind: "number", id: "+639...", name, label: "Text +63 982 132 1311" }, or null. */
   function numberItem(raw) {
     var n = phNational(raw);
     if (!n) return null;
-    var f = "0" + n.slice(0, 3) + " " + n.slice(3, 6) + " " + n.slice(6);
+    var f = "+63 " + n.slice(0, 3) + " " + n.slice(3, 6) + " " + n.slice(6);
     return { key: "n:+63" + n, kind: "number", id: "+63" + n, name: f, label: "Text " + f };
+  }
+  /* SMS-NUMBER-FORMAT: text whose first non-space character is a digit or "+" is a mobile number (a letter keeps the name search). */
+  function numberLike(raw) { return /^\s*[0-9+]/.test(String(raw || "")); }
+  /* The mask for the "Member or contact" box while a number is typed: "+63 9XX XXX XXXX". Takes 09..., 9..., 63... and +63... (spaces, dashes and
+     letters dropped), keeps at most 10 digits after +63 (so a longer typing or paste is cut), and puts the caret after the same digit it was after.
+     "+", "+6", "+63" and "6", "63" stay as typed until a digit follows (so "+639..." typed by hand, and backspace, both work). Not number-like text is
+     returned untouched. caret: the box's selectionStart, or null for the end. Returns { number, value, caret }. */
+  function phMask(raw, caret) {
+    var s = String(raw || ""), t = s.replace(/^\s+/, "");
+    if (!numberLike(s)) return { number: false, value: s, caret: caret };
+    var all = t.replace(/\D/g, ""), plus = t.charAt(0) === "+", cut = 0;
+    if (all.slice(0, 2) === "63") cut = 2; else if (!plus && all.charAt(0) === "0") cut = 1;
+    var rest = all.slice(cut), cut0 = 0;
+    if (cut === 2 && rest.charAt(0) === "0") { rest = rest.slice(1); cut0 = 1; } /* +63 09... */
+    if (all === "6") { rest = ""; } /* the start of 63 */
+    if (!rest && !cut) { var bare = (plus ? "+" : "") + all; return { number: true, value: bare, caret: bare.length }; }
+    if (!rest && cut === 2) return { number: true, value: plus ? "+63" : "63", caret: plus ? 3 : 2 };
+    var d = rest.slice(0, 10), v = "+63 " + d.slice(0, 3) + (d.length > 3 ? " " + d.slice(3, 6) : "") + (d.length > 6 ? " " + d.slice(6) : "");
+    if (typeof caret !== "number" || caret >= s.length) return { number: true, value: v, caret: v.length };
+    var before = s.slice(0, caret).replace(/\D/g, "").length - cut - cut0, nd = Math.max(0, Math.min(before, d.length)), pos = 4, c = 0;
+    while (c < nd && pos < v.length) { if (/\d/.test(v.charAt(pos))) c++; pos++; }
+    return { number: true, value: v, caret: pos };
   }
   /* The compose body: exactly one of member_id, contact_id or mobile. */
   function composeBody(item, text, key) {
@@ -201,7 +223,7 @@
       sel.addEventListener("change", function () { st.pick = itemOf(sel.value); if (readyFn) readyFn(); });
       add(f1, l1, sel);
       body.appendChild(f1);
-      ui.combo(sel, st.contacts ? "Member or contact" : "Member", { blankEmpty: true, remote: function (q) { search(q); }, emptyText: emptyText });
+      ui.combo(sel, st.contacts ? "Member or contact" : "Member", { blankEmpty: true, remote: function (q) { search(formatBox(sel, q)); }, emptyText: emptyText });
       selNode = sel;
       /* 2. the text: no default words, no prefix; the counter starts at 0 / 160 */
       var max = maxOf(s);
@@ -228,8 +250,29 @@
       ready();
     }
     function emptyText(q) {
+      if (numberLike(q)) return "Type the full mobile number, like +63 917 123 4567, to text it.";
       if (String(q || "").trim().length < 2) return "Type at least 2 letters of a name or number";
       return st.searching ? "Searching…" : "No members or contacts found. Type a full mobile number, like 0917 123 4567, to text it.";
+    }
+    /* SMS-NUMBER-FORMAT: the combo's own text box (the only input in the dropdown), found without querySelector. */
+    function boxOf(n) {
+      var kids = n && n.children ? n.children : [];
+      for (var i = 0; i < kids.length; i++) {
+        if (kids[i].classList && kids[i].classList.contains("ib-combo-input")) return kids[i];
+        var r = boxOf(kids[i]); if (r) return r;
+      }
+      return null;
+    }
+    /* Typing a number: the box is rewritten as "+63 9XX XXX XXXX" (the caret kept on its digit); typing a name leaves it alone. Returns the box text. */
+    function formatBox(sel, q) {
+      var box = boxOf(sel.parentNode);
+      if (!box) return q;
+      var m = phMask(box.value, typeof box.selectionStart === "number" ? box.selectionStart : null);
+      if (m.number && m.value !== box.value) {
+        box.value = m.value;
+        if (box.setSelectionRange) { try { box.setSelectionRange(m.caret, m.caret); } catch (e) { /* not selectable */ } }
+      }
+      return String(box.value || "").trim();
     }
     /* The search: at least two characters, 300 ms after the last key; members and (while contacts are on) contacts; only the newest answer is used. */
     function search(raw) {
@@ -237,9 +280,9 @@
       var q = String(raw || "").trim(), run = ++st.srun;
       if (q.length < 2) { st.q = q; st.searching = false; st.found = []; if (selNode) { fillSelect(selNode); selNode.ibRedraw(); } return; }
       var num = numberItem(q);
-      /* a valid number is offered at once, first, whatever else the members and contacts search finds */
-      st.found = (num ? [num] : []).concat(st.found.filter(function (m) { return m.kind !== "number"; }));
-      if (num && selNode) { fillSelect(selNode); selNode.ibRedraw(); }
+      /* a number is not a name: no member or contact search; the complete, valid one is the only option, an unfinished one gets none */
+      if (numberLike(q)) { st.q = q; st.searching = false; st.found = num ? [num] : []; if (selNode) { fillSelect(selNode); selNode.ibRedraw(); } return; }
+      st.found = st.found.filter(function (m) { return m.kind !== "number"; });
       st.searching = true;
       st.timer = setTimeout(function () {
         st.timer = null;
@@ -250,7 +293,7 @@
           if (r.some(function (x) { return x.status === 401; })) return;
           var a = r[0] && r[0].ok && r[0].data ? memberItems(r[0].data.members) : [];
           var b = r[1] && r[1].ok && r[1].data ? contactItems(r[1].data.results) : [];
-          st.found = (num ? [num] : []).concat(a, b); st.searching = false; st.q = q;
+          st.found = a.concat(b); st.searching = false; st.q = q;
           if (selNode) { fillSelect(selNode); selNode.ibRedraw(); }
         });
       }, 300);
@@ -295,5 +338,5 @@
 
   window.NOInboxSms = { compose: compose,
     util: { available: available, enabled: enabled, isRef: isRef, maxOf: maxOf, problem: problem, chip: chip, offText: offText,
-      phoneOffline: phoneOffline, notReady: notReady, pickable: pickable, memberItems: memberItems, contactItems: contactItems, numberItem: numberItem, composeBody: composeBody, refusal: refusal, OFFLINE: OFFLINE, OPTED_OUT: OPTED_OUT } };
+      phoneOffline: phoneOffline, notReady: notReady, pickable: pickable, memberItems: memberItems, contactItems: contactItems, numberItem: numberItem, numberLike: numberLike, phMask: phMask, composeBody: composeBody, refusal: refusal, OFFLINE: OFFLINE, OPTED_OUT: OPTED_OUT } };
 })();

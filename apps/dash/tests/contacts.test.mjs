@@ -965,3 +965,20 @@ test("main group: the helper line and the phone rules (44px combo, headings mute
   assert.ok(/\.ct-combo-head \{[^}]*var\(--meta\)/.test(CSS) && /\.ct-combo-box \{[^}]*min-height: 44px/.test(CSS));
   assert.ok(/\.ct-main-line \{[^}]*overflow-wrap: anywhere/.test(CSS));
 });
+
+test("delete: no Delete button where the server says can_delete false; a 403 says the server's message (PROSPECT-CONTACT-OWNER-AND-DELETE)", async () => {
+  const del = (d) => d.buttons(d.$("ct-detail")).find((b) => b.getAttribute("aria-label") === "Delete Ana Reyes");
+  const no = boot({ groups: BG, rows: [{ ...BROWS[0], can_delete: false }] });
+  await no.open();
+  await no.click(openBtn(no, "Ana Reyes"));
+  assert.ok(!del(no));
+  const d = boot({ groups: BG, rows: [{ ...BROWS[0], can_delete: true }] });
+  d.s.del = { status: 403, body: { error: "forbidden", message: "Only Prospect contacts can be deleted." } };
+  await d.open();
+  const toasts = [];
+  d.window.NODash.toast = (title, sub, kind) => toasts.push([title, kind]);
+  await d.click(openBtn(d, "Ana Reyes"));
+  await d.click(del(d));
+  await d.click(d.press(d.slot(), "Delete contact"));
+  assert.deepEqual(toasts, [["Only Prospect contacts can be deleted.", "error"]]);
+});

@@ -396,3 +396,11 @@ test("the Inbox card is sized from its real top so the composer is on screen wit
   assert.match(css, /#view-inbox \.ib-reply \{ flex: none;/, "the reply box keeps its height; the messages give way");
   assert.match(css, /#view-inbox \.ib-msgs \{ flex: 1; min-height: 0; overflow-y: auto;/, "the messages scroll inside the thread");
 });
+
+test("a refused contact delete (403) reaches the page with the server's message; the member SMS contacts hide Delete when can_delete is false", async () => {
+  const f = fake({ "member/sms/contacts/c1/delete": [{ status: 403, body: { error: { code: "forbidden", message: "Only Prospect contacts can be deleted." } } }] });
+  const res = await smsApi(dashOf(f, "http://www.santetest.com/dashboard/sms/api/contacts/c1", { method: "DELETE", headers: { Origin: "http://www.santetest.com" } }), ["contacts", "c1"]);
+  assert.equal(res.status, 403);
+  assert.equal(((await res.json()) as { error: { message: string } }).error.message, "Only Prospect contacts can be deleted.");
+  assert.match(readFileSync(path.join(JS, "sms-contacts.js"), "utf8"), /can_delete !== false/);
+});

@@ -664,13 +664,15 @@
     edit.addEventListener("click", function () { startEdit(c, edit); });
     del.addEventListener("click", function () { confirmDelete(c, del); });
     function slot(btn_) { return add(h("span", "jr-act-slot"), btn_); }
+    var member = !!(document.querySelector && document.querySelector("[data-owner-api]"));
     var up = null;
     /* "Update upline" is the store owner's (the member's page names its own proxy), for a person who has a type */
-    if (type && !/^prospects?$/i.test(type) && !(document.querySelector && document.querySelector("[data-owner-api]"))) {
+    if (type && !/^prospects?$/i.test(type) && !member) {
       up = h("button", "jr-act"); up.setAttribute("type", "button"); up.setAttribute("aria-label", "Update upline of " + name); up.setAttribute("title", "Update upline"); up.appendChild(icon(IC.users, 20));
       up.addEventListener("click", function () { startEdit(c, up, true); });
     }
-    add(box2, slot(edit), up ? slot(up) : null, slot(del)); add(ac, box2);
+    /* a distributor or member deletes only Prospect contacts (PROSPECT-CONTACT-OWNER-AND-DELETE): the slot stays, so Edit keeps its column */
+    add(box2, slot(edit), up ? slot(up) : null, member && c.can_delete === false ? h("span", "jr-act-slot is-empty") : slot(del)); add(ac, box2);
     add(tr, who, st, mt, gt, ac); /* MY-TEAM-MOBILE-RIGHT-OF-NAME (Coach Ed, 2026-12-04): Member, Mobile, Ranks, Groups, Action; a phone card follows the same order */
     S.rowNodes[c.id] = tr;
     return tr;
@@ -707,6 +709,7 @@
       D.call("DELETE", base() + encodeURIComponent(c.id) + "/", null, true).then(function (res) {
         if (res.status === 401 || mine !== run || !S) return;
         if (res.ok || res.status === 404) { close(false); refreshAfterChange("Contact deleted."); return; }
+        if (res.status === 403) { close(false); D.toast(msgOf(res, DOWN), "", "error"); refreshAfterChange(""); return; }
         fail(msgOf(res, DOWN));
       });
     });

@@ -586,7 +586,7 @@
     var edit = btn("Edit", "primary", function (b) { startEdit(c, b); });
     edit.setAttribute("aria-label", "Edit " + nameOf(c));
     var del = btn("Delete", "danger", function (b) { confirmDelete(c, b); }); del.setAttribute("aria-label", "Delete " + nameOf(c));
-    add(box, back, top, fields, add(h("div", "ct-actions"), edit, del));
+    add(box, back, top, fields, add(h("div", "ct-actions"), edit, c.can_delete !== false ? del : null));
   }
   /* The full mobile comes only from the detail read, and only when the owner opens this one contact to edit it. */
   function startEdit(c, opener) {
@@ -653,6 +653,7 @@
       D.call("DELETE", base() + encodeURIComponent(c.id) + "/", null, true).then(function (res) {
         if (res.status === 401 || mine !== run || !S) return;
         if (res.ok || res.status === 404) { close(false); S.sel = null; S.editing = false; setPane("list"); refreshAfterChange("Contact deleted."); return; }
+        if (res.status === 403) { close(false); D.toast(msgOf(res, DOWN), "", "error"); refreshAfterChange(""); return; }
         fail(msgOf(res, DOWN));
       });
     });

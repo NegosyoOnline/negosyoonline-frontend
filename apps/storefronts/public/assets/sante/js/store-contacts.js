@@ -593,11 +593,12 @@
     for (var i = 0; i < all.length; i++) if (String(all[i].id) === String(g.id)) return builtin(all[i]);
     return false;
   }
-  /* RANKS-CHIP-ACTUAL-RANK (Coach Ed, 2026-12-04): the chip shows the person's actual Sant\u00e9 rank (the row's rank_label, or its rank code); with none, their type (Member / Distributor). */
+  /* RANKS-CHIP-ACTUAL-RANK (Coach Ed, 2026-12-04): the chip shows the person's actual Sant\u00e9 rank (the row's rank_label, or its rank code); with none, the store row's main_group_label (the server's one answer, so a distributor with no invite is not shown as Prospect), and on an older answer or a member's list their type (Member / Distributor). */
   function rankOf(c, type) {
     var label = typeof c.rank_label === "string" && c.rank_label ? c.rank_label : "";
     if (!label && typeof c.rank === "string" && c.rank) RANKS.forEach(function (r) { if (r[0] === c.rank) label = r[1]; });
     if (label) return { label: label, known: true };
+    if (typeof c.main_group_label === "string" && c.main_group_label) return { label: c.main_group_label, known: false };
     var t = type === "Members" ? "Member" : type === "Affiliates" ? "Affiliate" : type ? "Distributor" : "";
     return { label: t, known: false };
   }
@@ -644,7 +645,7 @@
     add(box, av, tx); add(who, box);
     var mt = h("td", "jr-pr-c-stage"); mt.setAttribute("data-label", "Ranks");
     var rk = rankOf(c, type);
-    add(mt, h("span", "chip " + (rk.known || (type && type !== "Members") ? "chip-ok" : "chip-neutral"), rk.label || "Prospect"));
+    add(mt, h("span", "chip " + (rk.known || (c.main_group_label ? /^(affiliate|distributor)$/i.test(c.main_group_label) : type && type !== "Members") ? "chip-ok" : "chip-neutral"), rk.label || "Prospect"));
     var gt = h("td", ""); gt.setAttribute("data-label", "Groups");
     var own = groupsOf(c).filter(function (g) { return !isBuiltinRef(g); });
     if (own.length) { var chips = h("span", "ct-chips-row"); own.forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); }); add(gt, chips); } else { gt.className = "ct-none"; add(gt, h("span", "jr-pr-none", "\u2014")); }
@@ -655,7 +656,7 @@
     var ac = h("td", "jr-pr-c-act"), box2 = h("div", "jr-acts");
     function slot(btn_) { return add(h("span", "jr-act-slot"), btn_); }
     var toggle = null;
-    if (person) {
+    if (person && c.can_deactivate === true) {
       var label = c.is_inactive ? "Reactivate " + name : "Set " + name + " as inactive";
       toggle = h("button", "jr-act" + (c.is_inactive ? "" : " ct-danger"));
       toggle.setAttribute("type", "button"); toggle.setAttribute("aria-label", label); toggle.setAttribute("title", c.is_inactive ? "Reactivate" : "Set inactive"); toggle.appendChild(icon(c.is_inactive ? IC.back : IC.ban, 20));

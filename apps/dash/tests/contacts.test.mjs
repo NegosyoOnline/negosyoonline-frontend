@@ -1005,7 +1005,7 @@ const BODY_OFF = "They can no longer sign in to the dashboard. Their referral li
 const lab = (d, label) => d.buttons(d.$("ct-detail")).find((b) => b.getAttribute("aria-label") === label);
 
 test("Set inactive: a person with a person_id gets it in place of Delete; the app's dialog, then POST members/{id}/inactive/ and a toast (OWNER-REMOVE-ANSWERS)", async () => {
-  const d = boot({ groups: BG, rows: [{ ...BROWS[0], can_delete: true, person_id: "mem_1", is_inactive: false }] });
+  const d = boot({ groups: BG, rows: [{ ...BROWS[0], can_delete: true, person_id: "mem_1", is_inactive: false, can_deactivate: true }] });
   await d.open();
   const toasts = [];
   d.window.NODash.toast = (title, sub, kind) => toasts.push([title, kind]);
@@ -1021,7 +1021,7 @@ test("Set inactive: a person with a person_id gets it in place of Delete; the ap
 });
 
 test("Reactivate: an inactive person has a chip on the row and Reactivate; an error toasts the server's message", async () => {
-  const d = boot({ groups: BG, rows: [{ ...BROWS[0], can_delete: false, person_id: "mem_1", is_inactive: true }] });
+  const d = boot({ groups: BG, rows: [{ ...BROWS[0], can_delete: false, person_id: "mem_1", is_inactive: true, can_deactivate: true }] });
   await d.open();
   const toasts = [];
   d.window.NODash.toast = (title, sub, kind) => toasts.push([title, kind]);
@@ -1036,7 +1036,7 @@ test("Reactivate: an inactive person has a chip on the row and Reactivate; an er
 });
 
 test("Set inactive fails: the server's message is toasted; without a person_id there is no action", async () => {
-  const d = boot({ groups: BG, rows: [{ ...BROWS[0], person_id: "mem_1", is_inactive: false }] });
+  const d = boot({ groups: BG, rows: [{ ...BROWS[0], person_id: "mem_1", is_inactive: false, can_deactivate: true }] });
   d.s.post = { status: 404, body: { error: { code: "not_found", message: "That person was not found." } } };
   await d.open();
   const toasts = [];
@@ -1052,4 +1052,27 @@ test("no person_id: Delete as before, no inactive actions", async () => {
   await d.open();
   await d.click(openBtn(d, "Ana Reyes"));
   assert.ok(lab(d, "Delete Ana Reyes") && !lab(d, "Set Ana Reyes as inactive"));
+});
+
+test("Set inactive only where can_deactivate is true: a person_id without it keeps Delete (z8uq9mtbwh)", async () => {
+  for (const can_deactivate of [false, undefined]) {
+    const d = boot({ groups: BG, rows: [{ ...BROWS[0], can_delete: true, person_id: "mem_1", is_inactive: false, can_deactivate }] });
+    await d.open();
+    await d.click(openBtn(d, "Ana Reyes"));
+    assert.ok(lab(d, "Delete Ana Reyes") && !lab(d, "Set Ana Reyes as inactive"));
+  }
+});
+
+test("Main group is the row's main_group_label pill, with a rank still after it; without the label, the main-group line as before (z8uq9mtbwh)", async () => {
+  const shown = async (label, main_group) => {
+    const d = boot({ groups: BG, rows: [{ ...BROWS[0], ...(label ? { main_group_label: label } : {}) }] });
+    d.s.detail = { ...BROWS[0], mobile: "09171234567", main_group };
+    await d.open(); await d.click(openBtn(d, "Ana Reyes"));
+    const box = d.$("ct-d-main");
+    return { text: box.hidden ? "" : box.textContent, pills: box.all((n) => n.classList.contains("chip")).map((n) => n.textContent) };
+  };
+  assert.deepEqual(await shown("Distributor", null), { text: "Main groupDistributor", pills: ["Distributor"] });
+  assert.deepEqual(await shown("Distributor", mainBlock("director")), { text: "Main groupDistributor \u00b7 Director", pills: ["Distributor"] });
+  assert.deepEqual(await shown("Member", mainBlock("member")), { text: "Main groupMember", pills: ["Member"] });
+  assert.deepEqual(await shown("", mainBlock("director")), { text: "Main groupDistributors \u00b7 Director", pills: [] });
 });

@@ -565,7 +565,7 @@
         });
       });
     }
-    if (r.person_id) {
+    if (r.person_id && r.can_deactivate === true) {
       var who_ = name || user, toggle = h("button", "ds-rank-btn ds-edit-ic"); toggle.setAttribute("type", "button");
       toggle.setAttribute("aria-label", r.is_inactive ? "Reactivate " + who_ : "Set " + who_ + " as inactive");
       toggle.setAttribute("title", r.is_inactive ? "Reactivate" : "Set inactive"); add(toggle, icon(r.is_inactive ? "back" : "ban", 18));

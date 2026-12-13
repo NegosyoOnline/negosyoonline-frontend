@@ -656,7 +656,7 @@
     edit.setAttribute("aria-label", "Edit " + nameOf(c));
     var del = btn("Delete", "danger", function (b) { confirmDelete(c, b); }); del.setAttribute("aria-label", "Delete " + nameOf(c));
     var last = c.can_delete !== false ? del : null;
-    if (personOf(c)) {
+    if (personOf(c) && c.can_deactivate === true) {
       last = btn(c.is_inactive ? "Reactivate" : "Set inactive", c.is_inactive ? "ghost" : "danger", function (b) { confirmActive(c, b); });
       last.setAttribute("aria-label", c.is_inactive ? "Reactivate " + nameOf(c) : "Set " + nameOf(c) + " as inactive");
     }
@@ -682,9 +682,16 @@
     var box = byId("ct-d-main"), m = mainOf(c);
     if (!box) return;
     clear(box);
-    if (!m) { box.hidden = true; return; }
+    var label = typeof c.main_group_label === "string" ? c.main_group_label : "";
+    if (!label && !m) { box.hidden = true; return; }
     box.hidden = false;
-    add(box, h("dt", "", "Main group"), h("dd", "ct-main-line", mainLine(m)));
+    var dd = h("dd", "ct-main-line", label ? "" : mainLine(m));
+    if (label) {
+      /* the store row's main_group_label (the server's one answer for list, search and delete) is the pill; a rank still shows after it */
+      add(dd, h("span", "chip " + (/^(affiliate|distributor)$/i.test(label) ? "chip-ok" : "chip-neutral") + " ct-chip", label));
+      if (m && mainLine(m).indexOf(" \u00b7 ") >= 0) add(dd, h("span", "", " \u00b7 " + m.choice_label));
+    }
+    add(box, h("dt", "", "Main group"), dd);
   }
   /* "Members", "Distributors · Director", "Executive Directors · Gold ED", "Diamond EDs" */
   function mainLine(m) {

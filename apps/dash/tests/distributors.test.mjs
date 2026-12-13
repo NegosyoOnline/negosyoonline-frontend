@@ -288,7 +288,7 @@ test("the sample CSV has the eight headers and three fake rows; assets are versi
   const csv = fs.readFileSync(path.join(JS, "..", "samples", "distributors-sample.csv"), "utf8").trim().split("\n");
   assert.equal(csv[0], "username,mobile,first_name,last_name,type,rank,sponsor_username,diamond_username");
   assert.equal(csv.length, 4);
-  assert.ok(HTML.includes("distributors.css?v=20261213ds8") && HTML.includes("distributors.js?v=20261213ds6"));
+  assert.ok(HTML.includes("distributors.css?v=20261213ds8") && HTML.includes("distributors.js?v=20261214ds7"));
 });
 
 test("stylesheet: the header actions are full-width 44 px buttons on a phone, and the Sponsor and Diamond cells follow the rank in the card", () => {
@@ -298,9 +298,9 @@ test("stylesheet: the header actions are full-width 44 px buttons on a phone, an
 });
 
 const people = () => body({ distributors: [
-  { ...body().distributors[0], person_id: "mem_1", is_inactive: false },
-  { ...body().distributors[2], person_id: "dsi_3", is_inactive: true },
-  { ...body().distributors[3], person_id: null },
+  { ...body().distributors[0], person_id: "mem_1", is_inactive: false, can_deactivate: true },
+  { ...body().distributors[2], person_id: "dsi_3", is_inactive: true, can_deactivate: true },
+  { ...body().distributors[3], person_id: null, can_deactivate: false },
 ] });
 const named = (d, label) => buttons(d.root()).find((b) => b.getAttribute("aria-label") === label);
 

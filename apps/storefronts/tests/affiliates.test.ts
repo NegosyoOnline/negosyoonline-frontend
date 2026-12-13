@@ -360,7 +360,7 @@ test("Legacy Subscribers: Edit is a pencil icon button named by its aria-label, 
 });
 
 test("Legacy Subscribers: Set inactive / Reactivate by person_id, an Inactive chip, POST members/{id}/..., a re-read; no person_id, no action (OWNER-REMOVE-ANSWERS)", async () => {
-  const rows = [{ ...DIST_ROW, person_id: "inv_1", is_inactive: false }, { ...AFF_ROW, person_id: "inv_a1", is_inactive: true }, AFF_KEPT];
+  const rows = [{ ...DIST_ROW, person_id: "inv_1", is_inactive: false, can_deactivate: true }, { ...AFF_ROW, person_id: "inv_a1", is_inactive: true, can_deactivate: true }, { ...AFF_KEPT, person_id: "inv_x", can_deactivate: false }];
   const h = await harness((_url, _body, method) => (method === "POST" ? { ok: true, status: 200, body: {} } : { ok: true, status: 200, body: { ...listAnswer().body, distributors: rows } }));
   assert.ok(h.btn("Set Ana Dela Cruz as inactive") && h.btn("Reactivate Joy Lim"));
   assert.ok(!h.btn("Set Ben Tan as inactive") && !h.btn("Reactivate Ben Tan"));

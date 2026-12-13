@@ -325,6 +325,9 @@ test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actu
     { id: "c3", first_name: "Mia", last_name: "", mobile: "+639170000003", groups: [{ id: "g3", name: "Members", builtin: true }] },
     { id: "c4", first_name: "Dan", last_name: "", mobile: "+639170000004", groups: [{ id: "g1", name: "Distributors", builtin: true }] },
     { id: "c5", first_name: "Pia", last_name: "", mobile: "+639170000005", groups: [{ id: "g4", name: "Suki", builtin: false }], kind: "prospect" },
+    { id: "c6", first_name: "Karl", last_name: "", mobile: "+639175550321", groups: [], main_group_label: "Distributor" },
+    { id: "c7", first_name: "Rae", last_name: "", mobile: "+639170000007", groups: [], main_group_label: "Distributor", rank_label: "Director" },
+    { id: "c8", first_name: "Sol", last_name: "", mobile: "+639170000008", groups: [], main_group_label: "Prospect" },
   ];
   const calls: string[] = [];
   const fetch = (url: string, opts: { method: string }) => {
@@ -341,7 +344,7 @@ test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actu
   const chips = section.all((n) => n.getAttribute("data-label") === "Ranks").map((n) => n.textContent);
   const order = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null)[0].all((n) => n.tagName === "TD").map((n) => n.getAttribute("data-label"));
   assert.deepEqual(order, [null, "Mobile", "Ranks", "Groups", null]); // name, then Mobile, Ranks, Groups, then the actions (MY-TEAM-MOBILE-RIGHT-OF-NAME)
-  assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor", "Prospect"]); // rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor), no type -> Prospect (CONTACT-UPDATE-FIXES-1)
+  assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor", "Prospect", "Distributor", "Director", "Prospect"]); // main_group_label where there is no rank (z8uq9mtbwh); rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor), no type -> Prospect (CONTACT-UPDATE-FIXES-1)
 });
 
 test("My Team Action cell (real script in a vm): a read_only row has no Edit or Delete button, a normal row keeps both", async () => {
@@ -944,7 +947,7 @@ test("the owner shim passes members/{id}/inactive and reactivate (POST only) (OW
 
 test("owner My Team: Set inactive in place of Delete by person_id; dialog, POST, toast (OWNER-REMOVE-ANSWERS)", async () => {
   const none = () => ({ ok: true, status: 200, body: {} });
-  const h = await uplineHarness(null, none, { row: { can_delete: false, person_id: "mem_1", is_inactive: false }, button: "Set Ana as inactive" });
+  const h = await uplineHarness(null, none, { row: { can_delete: false, person_id: "mem_1", is_inactive: false, can_deactivate: true }, button: "Set Ana as inactive" });
   assert.ok(h.rowButtons().includes("Set Ana as inactive") && !h.rowButtons().includes("Delete Ana"));
   const text = h.slot.textContent;
   assert.ok(text.includes("Set Ana as inactive?") && text.includes("They can no longer sign in to the dashboard. Their referral link keeps crediting them. You can reactivate them anytime."), text);
@@ -956,7 +959,7 @@ test("owner My Team: Set inactive in place of Delete by person_id; dialog, POST,
 
 test("owner My Team: an inactive person, read_only rows too, has the Inactive chip and Reactivate; errors toast the server message", async () => {
   const none = () => ({ ok: true, status: 200, body: {} });
-  const h = await uplineHarness(null, none, { row: { read_only: true, can_delete: false, person_id: "inv_9", is_inactive: true }, button: "Reactivate Ana", post: { ok: false, status: 404, body: { message: "That person was not found." } } });
+  const h = await uplineHarness(null, none, { row: { read_only: true, can_delete: false, person_id: "inv_9", is_inactive: true, can_deactivate: true }, button: "Reactivate Ana", post: { ok: false, status: 404, body: { message: "That person was not found." } } });
   assert.deepEqual(h.rowButtons(), ["Reactivate Ana"]);
   assert.equal(h.section.all((n) => n.textContent === "Inactive").length, 1);
   h.slot.all((n) => n.tagName === "BUTTON" && n.textContent === "Reactivate")[0].fire("click");
@@ -971,4 +974,7 @@ test("a distributor or member never sees Set inactive; a row without person_id k
   assert.deepEqual(member.rowButtons(), ["Edit Ana"]);
   const plain = await uplineHarness(null, none, { row: { person_id: null }, rowGroups: [] });
   assert.deepEqual(plain.rowButtons(), ["Edit Ana", "Delete Ana"]);
+  // only where the server says can_deactivate (z8uq9mtbwh): otherwise the bin stays
+  const owner = await uplineHarness(null, none, { row: { person_id: "mem_1", is_inactive: false, can_deactivate: false }, rowGroups: [] });
+  assert.deepEqual(owner.rowButtons(), ["Edit Ana", "Delete Ana"]);
 });

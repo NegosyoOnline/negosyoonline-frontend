@@ -470,7 +470,7 @@
     });
     if (withAct) {
       var act = null;
-      if (r.person_id) {
+      if (r.person_id && r.can_deactivate === true) {
         act = h("button", "no-btn no-btn-ghost", r.is_inactive ? "Reactivate" : "Set inactive"); act.setAttribute("type", "button");
         act.setAttribute("aria-label", r.is_inactive ? "Reactivate " + (name || user) : "Set " + (name || user) + " as inactive");
         act.addEventListener("click", function () { confirmActive(r, act); });

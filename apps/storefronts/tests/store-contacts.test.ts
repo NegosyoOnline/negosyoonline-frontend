@@ -476,7 +476,7 @@ test("the owner shim passes contacts/upline and contacts/upline/candidates (POST
   for (const [m, p] of [["GET", "contacts/upline"], ["PATCH", "contacts/upline"], ["DELETE", "contacts/upline"], ["GET", "contacts/upline/candidates"], ["POST", "contacts/upline/x"]]) assert.equal(plan(m, p, {}, {}), null, `${m} ${p}`);
 });
 
-async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (url: string, body: Record<string, unknown> | null) => { ok: boolean; status: number; body: unknown }, o: { button?: string; api?: string; rowGroups?: unknown[] } = {}) {
+async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (url: string, body: Record<string, unknown> | null) => { ok: boolean; status: number; body: unknown }, o: { button?: string; api?: string; rowGroups?: unknown[]; mobile?: string } = {}) {
   const { makeDocument } = await import("./dom.mjs");
   const vm = await import("node:vm");
   type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; value: string; hidden: boolean; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; tagName: string };
@@ -486,7 +486,7 @@ async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (u
   doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
   if (o.api) (doc as unknown as { querySelector: (s: string) => unknown }).querySelector = (s) => (s === "[data-owner-api]" ? { getAttribute: () => o.api } : null);
   (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
-  const ROW = { id: "c1", first_name: "Ana", last_name: "", mobile: "+639170000001", groups: o.rowGroups ?? [{ id: "g1", name: "Distributors", builtin: true }] };
+  const ROW = { id: "c1", first_name: "Ana", last_name: "", mobile: o.mobile ?? "+639170000001", groups: o.rowGroups ?? [{ id: "g1", name: "Distributors", builtin: true }] };
   const mg = mgExtra && { editable: false, kind: "distributor", kind_label: "Distributor", choice: "distributor", choice_label: "Distributor", group: "Distributors", ...mgExtra };
   const calls: { m: string; url: string; body: Record<string, unknown> | null }[] = [];
   const fetch = (url: string, opts: { method: string; body?: string }) => {
@@ -558,7 +558,7 @@ test("Update upline: an unchanged sheet sends nothing; a member without an invit
 test("Main group of a plain contact is a read-only Prospect with the server's note; nothing of it is saved (CONTACT-UPDATE-FIXES-1)", async () => {
   const note = "No account yet.";
   const h = await uplineHarness({ editable: false, kind: "prospect", kind_label: "Prospect", choice: "", choice_label: "", group: "", note, kinds: KINDS, rank: null, invite_id: null, member_id: null, username: "" }, () => FOUND);
-  assert.deepEqual(h.names(), ["first_name", "last_name", "mobile", "groups"]);
+  assert.deepEqual(h.names(), ["first_name", "last_name", "country", "mobile", "groups"]);
   assert.deepEqual(h.slot.all((n) => n.getAttribute("data-locked") === "main").map((n) => n.textContent), ["Prospect"]);
   assert.equal(h.slot.all((n) => n.textContent === note).length, 1);
   h.byId("first_name").value = "Anna";
@@ -622,7 +622,7 @@ test("Main group: a disabled Prospect is shown but cannot be picked", async () =
 test("Edit contact: a contact with no main_group (a distributor's, or a plain one) is name, mobile and groups only", async () => {
   const h = await uplineHarness(null, () => FOUND);
   const names = h.slot.all((n) => n.tagName === "INPUT").map((n) => (n.getAttribute("id") ?? "").replace(/^ce-\d+-/, ""));
-  assert.deepEqual(names, ["first_name", "last_name", "mobile", "groups"]);
+  assert.deepEqual(names, ["first_name", "last_name", "country", "mobile", "groups"]);
   assert.doesNotMatch(readFileSync(path.join(PUBLIC, "js", "contact-editor.js"), "utf8"), /innerHTML|insertAdjacentHTML|document\.write|autofocus/);
 });
 
@@ -851,4 +851,47 @@ test("the rank filter is off and back on All ranks on the Affiliates and Members
     assert.ok(!box().classList.contains("is-disabled"));
     assert.doesNotMatch(lists.at(-1)!, /rank=/, "the rank stays reset");
   }
+});
+
+/* ---- The mobile box's country picker (CONTACT-UPDATE-FIXES-2 item 2): the sign-in page's countries in the shared editor ---- */
+const patches = (h: { calls: { m: string; body: unknown }[] }) => h.calls.filter((c) => c.m === "PATCH").map((c) => c.body);
+
+test("the editor's countries are the sign-in page's", async () => {
+  const { COUNTRIES } = await import("../src/views/sante/countries.ts");
+  const window: { NOContactEditor?: { countries: string[][] } } = {};
+  (await import("node:vm")).runInNewContext(readFileSync(path.join(PUBLIC, "js", "contact-editor.js"), "utf8"), { window });
+  assert.deepEqual(JSON.parse(JSON.stringify(window.NOContactEditor!.countries)), COUNTRIES.map((c) => [c.iso, c.name, c.dial, c.min, c.max]));
+});
+
+test("mobile: PH is the default, grouped; an overseas contact opens on its country and an unchanged number is not sent", async () => {
+  const ph = await uplineHarness(null, () => FOUND);
+  assert.deepEqual([ph.byId("country").value, ph.byId("mobile").value], ["PH +63", "917 000 0001"]);
+  const ae = await uplineHarness(null, () => FOUND, { mobile: "+971501234567" });
+  assert.deepEqual([ae.byId("country").value, ae.byId("mobile").value], ["AE +971", "501234567"]);
+  await ae.save();
+  assert.deepEqual(patches(ae), []);
+  ae.byId("mobile").value = "050 765 4321"; ae.byId("mobile").fire("input");
+  await ae.save();
+  assert.deepEqual(patches(ae), [{ mobile: "+971507654321" }]);
+});
+
+test("mobile: picking a country sends +CC and the digits; a short number is refused; PH accepts 09.. and a typed +CC moves to its country", async () => {
+  const h = await uplineHarness(null, () => FOUND);
+  h.open("country");
+  h.options("country").find((n) => n.textContent === "Singapore (+65)")!.fire("click");
+  assert.equal(h.byId("country").value, "SG +65");
+  h.byId("mobile").value = "8123"; h.byId("mobile").fire("input");
+  await h.save();
+  assert.equal(h.slot.all((n) => n.textContent === "Enter a complete mobile number.").length, 1);
+  h.byId("mobile").value = "8123 4567"; h.byId("mobile").fire("input");
+  await h.save();
+  assert.deepEqual(patches(h), [{ mobile: "+6581234567" }]);
+
+  const typed = await uplineHarness(null, () => FOUND);
+  typed.byId("mobile").value = "+44 7911 123456"; typed.byId("mobile").fire("input");
+  assert.deepEqual([typed.byId("country").value, typed.byId("mobile").value], ["GB +44", "7911123456"]);
+  const local = await uplineHarness(null, () => FOUND);
+  local.byId("mobile").value = "0918 222 3333"; local.byId("mobile").fire("input");
+  await local.save();
+  assert.deepEqual(patches(local), [{ mobile: "09182223333" }]);
 });

@@ -3513,11 +3513,11 @@ test("contact panel: a number-only conversation reads Save as contact, adds it w
   await d.click(d.press(d.$("ib-cpane"), "Save as contact"));
   const sheet = d.doc.body.all((n) => n.classList.contains("ce-sheet"))[0];
   const input = (name) => sheet.all((n) => n.tagName === "INPUT" && n.id.endsWith("-" + name))[0];
-  assert.equal(input("mobile").value, "+639171234567");
+  assert.equal(input("mobile").value, "917 123 4567");
   input("first_name").value = "Ana";
   await d.click(d.press(sheet, "Save contact"));
   const post = d.calls.find((c) => c.method === "POST" && c.path === `/sites/${A}/contacts/`);
-  assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "+639171234567", groups: [] });
+  assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "09171234567", groups: [] });
   assert.equal(d.list().filter((c) => c === "GET " + BASE + "conversations/" + SM + "/").length, before + 1, "the conversation is read again");
 });
 
@@ -3554,7 +3554,7 @@ test("save as contact: with a main_group from the server the sheet offers it; Pr
     if (pick) { await d.click(box.parentNode); await d.click(sheet.all((n) => n.getAttribute("role") === "option" && n.textContent === pick)[0]); }
     await d.click(d.press(sheet, "Save contact"));
     const post = d.calls.find((c) => c.method === "POST" && c.path === `/sites/${A}/contacts/`);
-    assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "+639171234567", groups: [], ...sent });
+    assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "09171234567", groups: [], ...sent });
   }
 });
 
@@ -3566,7 +3566,7 @@ test("save as contact: a person the store already knows keeps their main group w
   assert.equal(sheet.all((n) => n.tagName === "INPUT" && n.id.endsWith("-main_group"))[0].value, "Member");
   await d.click(d.press(sheet, "Save contact"));
   const post = d.calls.find((c) => c.method === "POST" && c.path === `/sites/${A}/contacts/`);
-  assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "+639171234567", groups: [] });
+  assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "09171234567", groups: [] });
 });
 
 test("contact panel: without contacts_available there is no button and the number stays as the server sent it", async () => {

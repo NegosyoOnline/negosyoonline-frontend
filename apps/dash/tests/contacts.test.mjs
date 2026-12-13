@@ -226,7 +226,7 @@ test("detail: choosing a contact shows it from the list row with no extra read; 
   assert.equal(byClass(d, "ct-app")[0].getAttribute("data-pane"), "detail");
   await d.click(d.press(det, "Edit"));
   assert.equal(d.list().filter((c) => c === "GET " + BASE + "c1/").length, 1);
-  assert.equal(d.box("mobile").value, "09171234567");
+  assert.equal(d.box("mobile").value, "917 123 4567");
   assert.equal(d.sheet().getAttribute("aria-modal"), "true");
   assert.equal(d.doc.activeElement, d.sheet(), "no field takes the focus on open");
   assert.deepEqual(d.sheet().all((n) => n.tagName === "SELECT" || n.getAttribute("type") === "checkbox"), [], "house dropdowns only");

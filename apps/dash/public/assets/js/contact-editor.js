@@ -29,8 +29,47 @@
     return str(v);
   }
   function listOf(res) { var d = res && res.data; return Array.isArray(d) ? d : (d && Array.isArray(d.results) ? d.results : []); }
-  function mobileBody(raw) { return window.NOPhone ? window.NOPhone.body(raw) : str(raw).trim(); }
-  function sameMobile(a, b) { return window.NOPhone ? window.NOPhone.digits(a) === window.NOPhone.digits(b) : a.trim() === b.trim(); }
+  /* The mobile box's countries (CONTACT-UPDATE-FIXES-2): the sign-in page's list, [iso, name, dial, min, max]; the storefront test holds it to
+     src/views/sante/countries.ts. The Philippines is the default and groups as 9XX XXX XXXX. */
+  var COUNTRIES = [
+    ["PH", "Philippines", "63", 10, 10], ["US", "United States", "1", 10, 10], ["CA", "Canada", "1", 10, 10], ["GB", "United Kingdom", "44", 9, 10],
+    ["AE", "United Arab Emirates", "971", 8, 9], ["SA", "Saudi Arabia", "966", 9, 9], ["QA", "Qatar", "974", 8, 8], ["KW", "Kuwait", "965", 8, 8],
+    ["BH", "Bahrain", "973", 8, 8], ["OM", "Oman", "968", 8, 8], ["SG", "Singapore", "65", 8, 8], ["HK", "Hong Kong", "852", 8, 8],
+    ["MO", "Macau", "853", 8, 8], ["TW", "Taiwan", "886", 9, 9], ["JP", "Japan", "81", 9, 10], ["KR", "South Korea", "82", 9, 10],
+    ["CN", "China", "86", 11, 11], ["IN", "India", "91", 10, 10], ["AU", "Australia", "61", 9, 9], ["NZ", "New Zealand", "64", 8, 10],
+    ["MY", "Malaysia", "60", 9, 10], ["ID", "Indonesia", "62", 9, 12], ["TH", "Thailand", "66", 9, 9], ["VN", "Vietnam", "84", 9, 10],
+    ["BN", "Brunei", "673", 7, 7], ["IT", "Italy", "39", 9, 10], ["ES", "Spain", "34", 9, 9], ["DE", "Germany", "49", 10, 11],
+    ["FR", "France", "33", 9, 9], ["IE", "Ireland", "353", 9, 9], ["NL", "Netherlands", "31", 9, 9], ["CH", "Switzerland", "41", 9, 9],
+    ["SE", "Sweden", "46", 7, 10], ["NO", "Norway", "47", 8, 8], ["IL", "Israel", "972", 8, 9], ["JO", "Jordan", "962", 8, 9],
+    ["CY", "Cyprus", "357", 8, 8], ["MX", "Mexico", "52", 10, 10], ["BR", "Brazil", "55", 10, 11]
+  ];
+  function countryOf(iso) { return COUNTRIES.filter(function (c) { return c[0] === iso; })[0] || COUNTRIES[0]; }
+  function onlyDigits(raw) { return str(raw).replace(/\D/g, ""); }
+  /* the national number: no country code, no leading 0 */
+  function national(iso, raw) {
+    var c = countryOf(iso), d = onlyDigits(raw);
+    if (c[0] === "PH") { if (d.slice(0, 3) === "639") d = d.slice(2); else if (d.charAt(0) === "0") d = d.slice(1); return d.slice(0, 10); }
+    if (d.indexOf(c[2]) === 0 && d.length > c[4]) d = d.slice(c[2].length);
+    if (d.charAt(0) === "0") d = d.slice(1);
+    return d.slice(0, c[4]);
+  }
+  function shownMobile(iso, raw) {
+    var d = national(iso, raw);
+    return iso === "PH" ? [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join(" ") : d;
+  }
+  /* "+CC..." as the country it belongs to and the rest (country codes are prefix-free); null when no listed country matches */
+  function splitPlus(raw) {
+    if (str(raw).trim().charAt(0) !== "+") return null;
+    var d = onlyDigits(raw), hit = COUNTRIES.filter(function (c) { return d.indexOf(c[2]) === 0; })[0];
+    return hit ? { iso: hit[0], rest: d.slice(hit[2].length) } : null;
+  }
+  /* what the API takes: "0" + ten digits in the Philippines (as before), +CC and the digits elsewhere, "" when there are none */
+  function mobileBody(iso, raw) {
+    if (str(raw).trim().charAt(0) === "+") return onlyDigits(raw) ? "+" + onlyDigits(raw) : "";
+    var d = national(iso, raw);
+    return d ? (iso === "PH" ? "0" + d : "+" + countryOf(iso)[2] + d) : "";
+  }
+  function mobileKey(iso, raw) { return mobileBody(iso, raw).replace(/^0/, "+63"); }
   function idsKey(list) { return list.map(String).sort().join("\u0001"); }
   function isMain(m) { return !!(m && typeof m === "object" && (Array.isArray(m.kinds) || m.kind || m.kind_label)); }
   /* Prospect, Affiliate, Member, Distributor (CONTACT-UPDATE-FIXES-1); an option the server marks disabled is shown and cannot be picked */
@@ -121,6 +160,7 @@
       add(box, input, h("span", "ce-caret")); add(wrap, box, panel);
       function chosen() {
         var v = c.value(), hit = c.options().filter(function (op) { return op[0] === v; })[0];
+        if (c.closed) return c.closed(v);
         return hit && v !== "" ? hit[1] : "";
       }
       function isOpen() { return !panel.hidden; }
@@ -152,7 +192,8 @@
       function place() {
         if (!box.getBoundingClientRect || !panel.style) return;
         var r = box.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 200 && r.top > below;
-        panel.style.left = r.left + "px"; panel.style.width = r.width + "px";
+        var width = c.wide ? Math.min(c.wide, window.innerWidth - 16) : r.width;
+        panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + "px"; panel.style.width = width + "px";
         panel.style.maxHeight = Math.max(120, Math.min(280, (up ? r.top : below) - 16)) + "px";
         panel.style.top = up ? "auto" : (r.bottom + 6) + "px";
         panel.style.bottom = up ? (window.innerHeight - r.top + 6) + "px" : "auto";
@@ -162,6 +203,7 @@
       function show() {
         if (isOpen()) return;
         panel.hidden = false; wrap.classList.add("is-open"); input.setAttribute("aria-expanded", "true");
+        if (c.search) { input.value = ""; input.setAttribute("placeholder", "Search"); }
         draw(); place();
         window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
       }
@@ -302,18 +344,39 @@
     /* ---------- the form ---------- */
     function form(c, groups) {
       var mg = isMain(c.main_group) ? c.main_group : null;
-      var orig = { first_name: str(c.first_name).trim(), last_name: str(c.last_name).trim(), mobile: str(c.mobile).trim() };
+      var moved = splitPlus(c.mobile), iso = moved ? moved.iso : "PH";
+      /* a number of no listed country stays as written, with its "+" */
+      var shown = moved ? shownMobile(iso, moved.rest) : (str(c.mobile).trim().charAt(0) === "+" ? str(c.mobile).trim() : shownMobile(iso, c.mobile));
+      var orig = { first_name: str(c.first_name).trim(), last_name: str(c.last_name).trim(), mobile: mobileKey(iso, shown) };
       var have = (Array.isArray(c.groups) ? c.groups : []).map(function (g) { return g && typeof g === "object" ? g.id : g; }).filter(function (id) { return id != null; });
       var origGroups = idsKey(have);
 
       var first = textInput("first_name", orig.first_name), last = textInput("last_name", orig.last_name);
-      var mobile = textInput("mobile", orig.mobile, { inputmode: "tel" }), mobileControl = mobile;
-      if (window.NOPhone) {
-        mobileControl = h("div", "ce-phone");
-        add(mobileControl, h("span", "ce-phone-prefix", "+63"), mobile);
-        mobile.setAttribute("placeholder", "9XX XXX XXXX");
-        window.NOPhone.bind(mobile);
-      }
+      var mobile = textInput("mobile", shown, { inputmode: "tel" }), mobileControl = h("div", "ce-phone");
+      function placeholder() { mobile.setAttribute("placeholder", iso === "PH" ? "9XX XXX XXXX" : new Array(countryOf(iso)[4] + 1).join("X")); }
+      var cc = combo({
+        id: "ce-" + n + "-country", label: "Country", search: true, wide: 340,
+        options: function () { return COUNTRIES.map(function (k) { return [k[0], k[1] + " (+" + k[2] + ")"]; }); },
+        value: function () { return iso; },
+        closed: function (v) { return v + " +" + countryOf(v)[2]; },
+        pick: function (v) { iso = v; cc.sync(); placeholder(); mobile.value = shownMobile(iso, mobile.value); }
+      });
+      cc.wrap.classList.add("ce-cc");
+      add(mobileControl, cc.wrap, mobile);
+      placeholder();
+      mobile.addEventListener("input", function () {
+        var typed = mobile.value, plus = splitPlus(typed);
+        if (plus) { iso = plus.iso; cc.sync(); placeholder(); typed = plus.rest; }
+        else if (typed.trim().charAt(0) === "+") return;
+        var next = shownMobile(iso, typed);
+        if (next === mobile.value) return;
+        var at = mobile.selectionStart == null ? mobile.value.length : mobile.selectionStart, after = onlyDigits(mobile.value.slice(at)).length;
+        mobile.value = next;
+        if (document.activeElement !== mobile || !mobile.setSelectionRange) return;
+        var pos = next.length;
+        while (pos > 0 && after > 0) { pos--; if (/\d/.test(next.charAt(pos))) after--; }
+        mobile.setSelectionRange(pos, pos);
+      });
       var who = section("");
       var names = h("div", "ce-two");
       add(names, field("first_name", "First name", first, first, null, true), field("last_name", "Last name", last, last));
@@ -396,7 +459,7 @@
       add(body, who, account, gsec);
 
       function changes() {
-        var now = { first_name: first.value.trim(), last_name: last.value.trim(), mobile: mobileBody(mobile.value) };
+        var now = { first_name: first.value.trim(), last_name: last.value.trim(), mobile: mobileBody(iso, mobile.value) };
         var groupsNow = picked.concat(kept);
         var out = {};
         if (creating) {
@@ -407,7 +470,7 @@
         }
         if (now.first_name !== orig.first_name) out.first_name = now.first_name;
         if (now.last_name !== orig.last_name) out.last_name = now.last_name;
-        if (!sameMobile(now.mobile, orig.mobile)) out.mobile = now.mobile;
+        if (mobileKey(iso, mobile.value) !== orig.mobile) out.mobile = now.mobile;
         if (idsKey(groupsNow) !== origGroups) out.groups = groupsNow;
         if (kind && kind !== origKind) out.main_group = kind;
         if (username && username.value.trim() !== origUser) out.username = username.value.trim();
@@ -433,9 +496,12 @@
         formError(""); for (var name in fields) showErr(fields[name], "");
         var sent = changes(), ok = true;
         if (!first.value.trim()) { fail("first_name", "Enter a first name"); ok = false; }
-        if (!mobileBody(mobile.value)) { fail("mobile", "Enter a mobile number."); ok = false; }
+        var bad = "";
+        if (!mobileBody(iso, mobile.value)) bad = "Enter a mobile number.";
+        else if ((creating || mobileKey(iso, mobile.value) !== orig.mobile) && iso !== "PH" && mobile.value.trim().charAt(0) !== "+" && national(iso, mobile.value).length < countryOf(iso)[3]) bad = "Enter a complete mobile number.";
+        if (bad) { fail("mobile", bad); ok = false; }
         if (username && origUser && !username.value.trim()) { fail("username", "Enter a username."); ok = false; }
-        if (!ok) { (!first.value.trim() ? first : (!mobileBody(mobile.value) ? mobile : username)).focus(); return; }
+        if (!ok) { (!first.value.trim() ? first : (bad ? mobile : username)).focus(); return; }
         var patch = Object.keys(sent).length > 0, ranked = rankChanged(), message = creating ? "Contact added." : "Contact saved.";
         if (!patch && !ranked) { close(true); return; }
         busy(save, true);
@@ -447,7 +513,7 @@
             var data = res.data || {};
             if (!ranked) { busy(save, false); done(data, message); return; }
             /* what is saved is the new starting point, so a second try sends only the rank */
-            orig = { first_name: first.value.trim(), last_name: last.value.trim(), mobile: mobileBody(mobile.value) };
+            orig = { first_name: first.value.trim(), last_name: last.value.trim(), mobile: mobileKey(iso, mobile.value) };
             origGroups = idsKey(picked.concat(kept)); origKind = kind;
             if (username) origUser = username.value.trim();
             if (creating) { creating = false; o.contactId = data.id; } /* a second try must not add the contact again */
@@ -485,5 +551,5 @@
     return close;
   }
 
-  window.NOContactEditor = { open: open };
+  window.NOContactEditor = { open: open, countries: COUNTRIES };
 })();

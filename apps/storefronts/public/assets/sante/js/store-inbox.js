@@ -2102,7 +2102,7 @@
       }
     }
   }
-  /* What a text conversation's reply box needs: the room for the text (160, no prefix), the words when
+  /* What a text conversation's reply box needs: the room for the text (306, no prefix), the words when
      the box is off (opted out, switch off, answers cannot arrive, no usable prefix) and the phone line. */
   function smsInfoOf(t) {
     var u = SMS.util, max = u.maxOf(t), reason = t.reply && t.reply.open === false && typeof t.reply.reason === "string" ? t.reply.reason : "";
@@ -2129,7 +2129,7 @@
     return n;
   }
   function replyBox(name, open, focusBox, windowOff, winNote, sms, channel) {
-    var MAXL = sms && sms.max ? sms.max : MAX; /* a text's room is the server's: 160, no prefix */
+    var MAXL = sms && sms.max ? sms.max : MAX; /* a text's room is the server's: 306 (SMS.util), no prefix */
     var wrap = h("div", "ib-reply" + (open ? "" : " is-closed"));
     var lab = h("label", "pm-label sr-only", open ? "Reply to " + name : "Reply"); lab.setAttribute("for", "ib-rb");
     var ta = h("textarea", "pm-input ib-ta"); ta.setAttribute("id", "ib-rb"); ta.setAttribute("rows", open ? "3" : "2"); ta.setAttribute("aria-describedby", "ib-rc"); ta.setAttribute("placeholder", placeholderFor(channel));
@@ -2180,6 +2180,7 @@
     function sync() {
       S.drafts[S.sel] = ta.value;
       count.textContent = ta.value.length + " / " + MAXL;
+      if (sms && SMS.util.partsNote(ta.value.length)) count.appendChild(h("span", "ib-parts", SMS.util.partsNote(ta.value.length)));
       var bad = sms ? SMS.util.problem(ta.value, MAXL) : "";
       if (sms) { var ep = byId("ib-rp"); if (ep) { ep.textContent = bad; ep.hidden = !bad; } }
       go.disabled = !ta.value.trim() || S.sending || !!bad || (!!sms && !!sms.offline);

@@ -260,7 +260,7 @@ function makeClock() {
   };
 }
 
-async function openPage(extra: Record<string, unknown> = {}, hook?: { items?: unknown[]; onFetch?: (method: string, url: string) => Promise<unknown> | undefined }) {
+async function openPage(extra: Record<string, unknown> = {}, hook?: { items?: unknown[]; scripts?: string[]; mode?: string; onFetch?: (method: string, url: string) => Promise<unknown> | undefined }) {
   const clock = makeClock();
   type Node = { setAttribute(k: string, v: string): void; appendChild(n: Node): void; querySelector(s: string): Node | null; textContent: string };
   const doc = makeDocument() as unknown as { body: Node; createElement(t: string): Node; fire(t: string): void; getElementById(id: string): Node | null; hidden: boolean; querySelectorAll: () => unknown[]; querySelector: (s: string) => Node | null };
@@ -288,13 +288,34 @@ async function openPage(extra: Record<string, unknown> = {}, hook?: { items?: un
     setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, requestAnimationFrame() {}, fetch,
     EventSource: class { constructor(u: string) { streams.push(u); } close() {} addEventListener() {} },
   });
-  for (const f of ["owner-dash.js", "store-inbox.js", "store-inbox-comments.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (const f of hook?.scripts ?? ["owner-dash.js", "store-inbox.js", "store-inbox-comments.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   const inbox = window.NOStoreInbox as { show(mode: string, tab: string): void; hide(): void };
-  inbox.show("inbox", "");
+  inbox.show(hook?.mode ?? "inbox", "");
   await clock.settle();
   const lists = () => calls.filter((c) => /conversations\/\?/.test(c)).length;
   return { clock, doc, calls, streams, inbox, lists, winListeners, window };
 }
+
+test("INBOX-SMS-306: the owner's text reply counts to 306, says \"sent as 2 texts\" over 160 and refuses 307", async () => {
+  const SM = "sm_1";
+  const answer = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+  const thread = { ref: SM, channel: "sms", status: "open", display_name: "Ana", contact_mobile: "0917***4567", unread: false, messages: [], max_length: 160, reply: { open: true, reason: "" } };
+  const t = await openPage({}, {
+    mode: "sms", scripts: ["owner-dash.js", "store-sms-text.js", "store-inbox.js"],
+    items: [{ ref: SM, display_name: "Ana", snippet: "Hi", updated_at: "2026-12-03T23:00:00Z", channel: "sms", source: "stored", status: "open", unread: false }],
+    onFetch: (_m, url) => (url.includes(`conversations/${SM}/`) ? answer(thread) : url.includes("channels") ? answer({ sms_available: true, sms_enabled: true }) : undefined),
+  });
+  type N = { textContent: string; value: string; disabled: boolean; fire(t: string): void; classList: { contains(c: string): boolean }; all(f: (n: N) => boolean): N[] };
+  const body = t.doc.body as unknown as N;
+  body.all((n) => n.classList.contains("ib-item"))[0].fire("click");
+  await t.clock.settle();
+  const by = (id: string) => t.doc.getElementById(id) as unknown as N;
+  const type = (n: number) => { by("ib-rb").value = "a".repeat(n); by("ib-rb").fire("input"); };
+  assert.equal(by("ib-rc").textContent, "0 / 306");
+  type(160); assert.equal(by("ib-rc").textContent, "160 / 306");
+  type(161); assert.equal(by("ib-rc").textContent, "161 / 306sent as 2 texts");
+  type(307); assert.equal(by("ib-rp").textContent, "The message is over 306 characters. Shorten it to send.");
+});
 
 test("the page reads through the proxy only (never Django, no site in the path) and opens no live stream", async () => {
   const t = await openPage();

@@ -108,6 +108,7 @@ body.dash-app #view-inbox .ib-tabs button:focus-visible { outline: 2px solid var
 #view-inbox .pm-input.ib-ta:disabled { opacity: .55; cursor: not-allowed; min-height: 56px; }
 #view-inbox .ib-rfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #view-inbox .ib-count { color: var(--meta); font-size: 14px; font-variant-numeric: tabular-nums; }
+#view-inbox .ib-parts { display: block; font-size: 13px; } /* INBOX-SMS-306: "sent as 2 texts" under the counter */
 #view-inbox .ib-count.is-over { color: var(--bl-chip-danger); }
 #view-inbox .ib-fail { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--err-line); border-radius: 12px; background: var(--err-bg); color: var(--err-text); font-size: 15px; line-height: 1.45; }
 #view-inbox .ib-fail svg { width: 20px; height: 20px; flex: none; margin-top: 2px; color: var(--err-h); }

@@ -1,4 +1,4 @@
-/* PWA-INSTALL (ClickUp z8uq9mte70, plan A1 to A3): the installable "Santé Barley PH" app. Everything here is dormant unless STOREFRONT_MEMBER_HOST is set and
+/* PWA-INSTALL (ClickUp z8uq9mte70, plan A1 to A3): the installable "TWC" app. Everything here is dormant unless STOREFRONT_MEMBER_HOST is set and
    the request is for exactly that host: the member host is the one place the app is offered (never a funnel, a checkout, a store's custom domain or an unknown
    host, which stay as they are). Unset (local, staging, tests): nothing is offered anywhere, so no env or switch changes with this task.
 
@@ -18,9 +18,11 @@ export const START_PATH = "/dashboard/";
     A2 (offline page, update notice) stay on. Code constant, no env var. */
 export const INSTALL_PROMPT_ENABLED = true;
 /** The ONE place the literal app name is written: used only when a site has no display_name. Everything else reads the site record. */
-export const NAME_FALLBACK = "Santé Barley PH";
+export const NAME_FALLBACK = "TWC"; // Coach Ed, TWC-APP-NAME: "name the app TWC"
 export const COLOR_FALLBACK = "#0aa14a"; // the Santé logo green (css/sante-tokens.css --sante-green)
-const BACKGROUND = "#ffffff";
+/** The launch colour (Android splash via the manifest background_color, iPhone launch images, the in-app loader). White, because the TWC team icon is dark blue and gold art
+    on its own opaque white square: on the TWC brand navy (#02124e, twc-team-site mockup --navy) the T and the C would disappear. One constant to change (and the launch PNGs). */
+export const LAUNCH_BACKGROUND = "#ffffff";
 
 /** What the head tags and the install UI need: the app name and the theme colour. Only a page on an installable host carries one. */
 export type PwaMeta = { name: string; color: string };
@@ -32,7 +34,7 @@ export function onInstallHost(request: Request, source: Record<string, string | 
   return cleanHost(request.headers.get("host")).replace(/:\d+$/, "") === target;
 }
 
-/** The app name: the site's display name, "Santé Barley PH" when it has none. */
+/** The app name: the site's display name, "TWC" when it has none. */
 export function appName(site: Pick<Site, "display_name">): string {
   return site.display_name.trim() || NAME_FALLBACK;
 }
@@ -65,6 +67,22 @@ export const ICON_512 = "img/app-icon-512.png";
 export const ICON_MASKABLE = "img/app-icon-maskable-512.png";
 export const ICON_APPLE = "img/app-icon-180.png";
 export const OFFLINE_STYLE = "css/pwa-offline.css";
+export const LOADER_SCRIPT = "js/app-loader.js";
+
+/** iPhone launch images (portrait only): [pixel width, pixel height, device width pt, device height pt, pixel ratio]. The PNG of each is img/app-launch-<w>x<h>.png. */
+export const LAUNCH_IMAGES: readonly (readonly [number, number, number, number, number])[] = [
+  [1320, 2868, 440, 956, 3], // 16 Pro Max
+  [1290, 2796, 430, 932, 3], // 14/15 Pro Max, 15/16 Plus
+  [1206, 2622, 402, 874, 3], // 16 Pro
+  [1179, 2556, 393, 852, 3], // 14 Pro, 15, 15 Pro, 16
+  [1284, 2778, 428, 926, 3], // 12/13/14 Plus and Pro Max
+  [1170, 2532, 390, 844, 3], // 12/13/14
+  [1125, 2436, 375, 812, 3], // X, XS, 11 Pro, 12/13 mini
+  [1242, 2688, 414, 896, 3], // XS Max, 11 Pro Max
+  [828, 1792, 414, 896, 2], // XR, 11
+  [750, 1334, 375, 667, 2], // SE, 8
+];
+export const launchImage = (w: number, h: number): string => `img/app-launch-${w}x${h}.png`;
 
 /** The web app manifest of the installable site. start_url is the dashboard, scope the whole site (the worker itself only covers /dashboard/). */
 export function manifestFor(site: Pick<Site, "display_name" | "accent_color">): Record<string, unknown> {
@@ -80,7 +98,7 @@ export function manifestFor(site: Pick<Site, "display_name" | "accent_color">): 
     display: "standalone",
     orientation: "portrait",
     theme_color: color,
-    background_color: BACKGROUND,
+    background_color: LAUNCH_BACKGROUND,
     lang: "en",
     icons: [
       { src: asset(ICON_192), sizes: "192x192", type: "image/png", purpose: "any" },

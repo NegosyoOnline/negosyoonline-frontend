@@ -3,9 +3,9 @@
    (meta undefined), so funnels, checkout, custom domains and unknown hosts carry none of it. All addresses are relative: no hostname is written anywhere. */
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
-import { ICON_192, ICON_APPLE, INSTALL_PROMPT_ENABLED, MANIFEST_PATH, OFFLINE_STYLE, START_PATH, WORKER_PATH, WORKER_SCOPE, type PwaMeta } from "../../lib/pwa.ts";
+import { ICON_192, ICON_APPLE, INSTALL_PROMPT_ENABLED, LAUNCH_BACKGROUND, LAUNCH_IMAGES, LOADER_SCRIPT, MANIFEST_PATH, OFFLINE_STYLE, START_PATH, WORKER_PATH, WORKER_SCOPE, launchImage, type PwaMeta } from "../../lib/pwa.ts";
 
-/** The head tags: the manifest link, the theme colour and the Apple home-screen tags. One call, nothing else needed in the page. */
+/** The head tags: the manifest link, the theme colour, the Apple home-screen tags, the iPhone launch images and the in-app loading screen script. One call, nothing else needed in the page. */
 export function pwaHead(meta: PwaMeta | undefined): Markup {
   if (!meta) return html``;
   return html`<link rel="manifest" href="${MANIFEST_PATH}">
@@ -14,7 +14,14 @@ export function pwaHead(meta: PwaMeta | undefined): Markup {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="${meta.name}">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="apple-touch-icon" sizes="180x180" href="${asset(ICON_APPLE)}">`;
+<link rel="apple-touch-icon" sizes="180x180" href="${asset(ICON_APPLE)}">
+${launchTags()}
+<script src="${asset(LOADER_SCRIPT)}" data-icon="${asset(ICON_192)}" data-color="${LAUNCH_BACKGROUND}" async></script>`;
+}
+
+function launchTags(): Markup {
+  return html`${LAUNCH_IMAGES.map(([w, h, dw, dh, ratio]) => html`<link rel="apple-touch-startup-image" media="(device-width: ${dw}px) and (device-height: ${dh}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)" href="${asset(launchImage(w, h))}">
+`)}`;
 }
 
 /** Styles and script of the install UI, for memberDocument's lists; empty off the installable host. */

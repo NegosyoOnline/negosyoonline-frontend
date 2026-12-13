@@ -14,7 +14,7 @@ import { GET as landingGet } from "../src/app/funnel/membership-pack/route.ts";
 import { GET as checkoutGet } from "../src/app/funnel/membership-pack/checkout/route.ts";
 import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
 import { resetSiteLookupCache } from "../src/lib/django.ts";
-import { activeWorkerScript, killWorkerScript, manifestFor, onInstallHost, precacheList, shortName, workerScript, INSTALL_PROMPT_ENABLED } from "../src/lib/pwa.ts";
+import { LAUNCH_IMAGES, activeWorkerScript, killWorkerScript, manifestFor, onInstallHost, precacheList, shortName, workerScript, INSTALL_PROMPT_ENABLED } from "../src/lib/pwa.ts";
 import { chrome, homeDocument } from "../src/views/sante/member.ts";
 import { pwaCard, pwaHead, pwaInstallItem } from "../src/views/sante/pwa.ts";
 import { html } from "../src/lib/html.ts";
@@ -81,9 +81,11 @@ test("manifest: two different hosts mapped to the same Santé site give the same
   assert.equal(one, two);
 });
 
-test("manifest: name falls back to Santé Barley PH, colour to the Santé green", async () => {
+test("manifest: name falls back to TWC, colour to the Santé green", async () => {
   const m = await (await call(manifestGet, A, "/manifest.webmanifest", A, { [A]: { ...SANTE, display_name: " ", accent_color: "red;" } })).json();
-  assert.equal(m.name, "Santé Barley PH");
+  assert.equal(m.name, "TWC");
+  assert.equal(m.short_name, "TWC");
+  assert.equal(m.background_color, "#ffffff");
   assert.equal(m.theme_color, "#0aa14a");
 });
 
@@ -124,6 +126,69 @@ test("head tags: the home and the sign-in page carry them on the member host onl
   }
 });
 
+test("launch images and the loader script: on the home and the dashboard pages of the member host only", async () => {
+  const startup = /<link rel="apple-touch-startup-image" media="\(device-width: 430px\) and \(device-height: 932px\) and \(-webkit-device-pixel-ratio: 3\) and \(orientation: portrait\)" href="\/assets\/sante\/img\/app-launch-1290x2796\.png\?v=[0-9a-f]{8}">/;
+  const loader = /<script src="\/assets\/sante\/js\/app-loader\.js\?v=[0-9a-f]{8}" data-icon="\/assets\/sante\/img\/app-icon-192\.png\?v=[0-9a-f]{8}" data-color="#ffffff" async><\/script>/;
+  const any = /apple-touch-startup-image|app-loader\.js|app-launch-/;
+  for (const [name, handler, urlPath] of [["home", homeGet, "/"], ["sign-in", signInGet, "/dashboard/sign-in/"]] as const) {
+    const body = await (await call(handler, A, urlPath, A, { [A]: SANTE })).text();
+    assert.match(body, startup, name);
+    assert.match(body, loader, name);
+    assert.equal(body.match(/rel="apple-touch-startup-image"/g)?.length, LAUNCH_IMAGES.length, name);
+    assert.doesNotMatch(body, /orientation: landscape/);
+    assert.doesNotMatch(await (await call(handler, "second.example.test", urlPath, A, { [A]: SANTE, "second.example.test": SECOND })).text(), any, `${name} on a second store`);
+    assert.doesNotMatch(await (await call(handler, A, urlPath, undefined, { [A]: SANTE })).text(), any, `${name} with no member host`);
+    assert.doesNotMatch(await (await call(handler, "nobody.example.test", urlPath, "nobody.example.test", {})).text(), any, `${name} unknown host`);
+  }
+  const dash = homeDocument(chrome({ ...SANTE, pwa: true }), "Juan", html`<p>hi</p>`).value;
+  assert.match(dash, startup);
+  assert.match(dash, loader);
+  assert.doesNotMatch(homeDocument(chrome(SANTE), "Juan", html`<p>hi</p>`).value, any);
+  for (const [w, h] of LAUNCH_IMAGES) assert.ok(readFileSync(path.join(import.meta.dirname, "../public/assets/sante/img", `app-launch-${w}x${h}.png`)).length > 1000);
+});
+
+test("the loader script: standalone only, after 300 ms, never on a fast load, removed when the page is interactive", () => {
+  const source = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/app-loader.js"), "utf8");
+  type Timer = { fn: () => void; ms: number; live: boolean };
+  function run(opts: { standalone: boolean; ready?: string; stored?: boolean }) {
+    const timers: Timer[] = [];
+    const listeners: Record<string, () => void> = {};
+    type El = { style: { cssText: string; opacity?: string }; children: unknown[]; attrs: Record<string, string>; setAttribute: (k: string, v: string) => void; appendChild: (c: unknown) => void; parentNode: { removeChild: (n: unknown) => void } | null };
+    const appended: El[] = [];
+    const removed: unknown[] = [];
+    const store: Record<string, string> = opts.stored ? { "app-loader-shown": "1" } : {};
+    const mk = (): El => {
+      const el: El = { style: { cssText: "" }, children: [], attrs: {}, setAttribute(k: string, v: string) { el.attrs[k] = v; }, appendChild(c: unknown) { el.children.push(c); }, parentNode: null };
+      return el;
+    };
+    const body = { appendChild(el: El) { el.parentNode = { removeChild: (n: unknown) => removed.push(n) }; appended.push(el); } };
+    const document = { readyState: opts.ready ?? "loading", body, documentElement: body, currentScript: { getAttribute: (k: string) => ({ "data-icon": "/i.png", "data-color": "#ffffff" })[k] ?? null }, createElement: mk, addEventListener: (t: string, fn: () => void) => { listeners[t] = fn; } };
+    const window = {
+      navigator: { standalone: false }, matchMedia: () => ({ matches: opts.standalone }),
+      sessionStorage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } },
+      setTimeout: (fn: () => void, ms: number) => { timers.push({ fn, ms, live: true }); return timers.length - 1; },
+      clearTimeout: (id: number) => { if (timers[id]) timers[id].live = false; },
+    };
+    vm.runInNewContext(source, { window, document }, { filename: "app-loader.js" });
+    return { timers, listeners, appended, removed };
+  }
+  assert.equal(run({ standalone: false }).timers.length, 0); // a normal browser tab: nothing at all
+  assert.equal(run({ standalone: true, ready: "interactive" }).timers.length, 0); // already interactive: nothing
+  assert.equal(run({ standalone: true, stored: true }).timers.length, 0); // not the first load of the app session
+  const fast = run({ standalone: true });
+  assert.equal(fast.timers[0].ms, 300);
+  fast.listeners.DOMContentLoaded(); // the page was interactive before 300 ms
+  assert.equal(fast.timers[0].live, false);
+  assert.equal(fast.appended.length, 0);
+  const slow = run({ standalone: true });
+  slow.timers[0].fn(); // still loading after 300 ms
+  assert.equal(slow.appended.length, 1);
+  assert.match(slow.appended[0].style.cssText, /pointer-events:none[\s\S]*background:#ffffff/);
+  slow.listeners.DOMContentLoaded(); // interactive: it goes
+  slow.timers[slow.timers.length - 1].fn();
+  assert.equal(slow.removed.length, 1);
+});
+
 test("no manifest link, theme colour or worker registration on the funnel, the checkout or a custom domain", async () => {
   const custom = { ...FILLED, id: "site_custom", custom_host: "shop.example.test" };
   const pages: [string, (r: Request) => Promise<Response>, string, string, Sites][] = [
@@ -155,7 +220,7 @@ test("dashboard pages: signed in on the installable site they carry the head tag
 
 test("the install prompt flag hides the card and the menu item, and nothing else", () => {
   assert.equal(INSTALL_PROMPT_ENABLED, true);
-  const meta = { name: "Santé Barley PH", color: "#0aa14a" };
+  const meta = { name: "TWC", color: "#0aa14a" };
   assert.match(pwaCard(meta, true).value, /data-pwa-card/);
   assert.equal(pwaCard(meta, false).value, "");
   assert.match(pwaInstallItem(meta, "a", true).value, /Install app/);

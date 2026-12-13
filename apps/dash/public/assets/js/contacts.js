@@ -255,9 +255,9 @@
   function bad(f, text, input) { showErr(f.err, text); if (text) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid"); }
 
   /* Confirm a delete. */
-  function confirmDialog(opener, id, titleText, body, label, run_) {
+  function confirmDialog(opener, id, titleText, body, label, run_, kind) {
     dialog(id, opener, function (dlg, close) {
-      var err = errBox(), go = btn(label, "danger", null), cancel = btn("Cancel", "ghost", function () { close(true); });
+      var err = errBox(), go = btn(label, kind || "danger", null), cancel = btn("Cancel", "ghost", function () { close(true); });
       go.addEventListener("click", function () {
         showErr(err, ""); busy(go, true);
         run_(function (msg) { busy(go, false); showErr(err, msg); }, close);
@@ -622,7 +622,7 @@
     b.setAttribute("type", "button"); b.setAttribute("data-id", String(c.id));
     if (S.sel === c.id) b.setAttribute("aria-current", "true");
     b.setAttribute("aria-label", "Open " + nameOf(c));
-    add(b, h("span", "ct-name" + (nameOf(c) === "No name" ? " is-none" : ""), nameOf(c)), h("span", "ct-mobile ct-mono", typeof c.mobile_masked === "string" ? c.mobile_masked : ""));
+    add(b, h("span", "ct-name" + (nameOf(c) === "No name" ? " is-none" : ""), nameOf(c)), h("span", "ct-mobile ct-mono", typeof c.mobile_masked === "string" ? c.mobile_masked : ""), personOf(c) && c.is_inactive ? h("span", "chip chip-warn ct-chip", "Inactive") : null);
     b.addEventListener("click", function () { selectContact(c); });
     add(li, b); S.rowNodes[c.id] = b;
     return li;
@@ -655,7 +655,12 @@
     var edit = btn("Edit", "primary", function (b) { startEdit(c, b); });
     edit.setAttribute("aria-label", "Edit " + nameOf(c));
     var del = btn("Delete", "danger", function (b) { confirmDelete(c, b); }); del.setAttribute("aria-label", "Delete " + nameOf(c));
-    add(box, back, top, fields, add(h("div", "ct-actions"), edit, c.can_delete !== false ? del : null));
+    var last = c.can_delete !== false ? del : null;
+    if (personOf(c)) {
+      last = btn(c.is_inactive ? "Reactivate" : "Set inactive", c.is_inactive ? "ghost" : "danger", function (b) { confirmActive(c, b); });
+      last.setAttribute("aria-label", c.is_inactive ? "Reactivate " + nameOf(c) : "Set " + nameOf(c) + " as inactive");
+    }
+    add(box, back, top, fields, add(h("div", "ct-actions"), edit, last));
   }
   /* Main group (MAIN-GROUP-IN-EDIT, z8uq9mn888): which of the four built-in groups a Legacy person is in. The detail read carries main_group
      ({editable, choice, choice_label, group, choices | note}) or null. GET {id}/main-group/ writes no audit entry (the full detail read does), so
@@ -712,6 +717,20 @@
         fail(msgOf(res, DOWN));
       });
     });
+  }
+  /* OWNER-REMOVE-ANSWERS: the store owner sets a person (person_id) inactive instead of deleting them, and can reactivate. */
+  function personOf(c) { return c && typeof c.person_id === "string" ? c.person_id : ""; }
+  function confirmActive(c, opener) {
+    var off = !c.is_inactive, name = nameOf(c);
+    confirmDialog(opener, "active", off ? "Set " + name + " as inactive?" : "Reactivate " + name + "?", off ? "They can no longer sign in to the dashboard. Their referral link keeps crediting them. You can reactivate them anytime." : "They can sign in to the dashboard again.", off ? "Set inactive" : "Reactivate", function (fail, close) {
+      var mine = run;
+      D.call("POST", "/sites/" + S.site + "/members/" + encodeURIComponent(personOf(c)) + (off ? "/inactive/" : "/reactivate/"), {}, true).then(function (res) {
+        if (res.status === 401 || mine !== run || !S) return;
+        close(false);
+        if (res.ok) D.toast(name + (off ? " is now inactive." : " was reactivated."), ""); else D.toast(msgOf(res, DOWN), "", "error");
+        refreshAfterChange("");
+      });
+    }, off ? "danger" : "primary");
   }
   function refreshAfterChange(message) {
     if (!S) return;

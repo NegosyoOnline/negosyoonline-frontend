@@ -358,3 +358,16 @@ test("Legacy Subscribers: Edit is a pencil icon button named by its aria-label, 
   assert.match(css, /\.ds-th-act, \.ds-root \.ds-table \.ds-c-act \{ text-align: center; \}/);
   assert.doesNotMatch(css.split("\n").find((l) => l.startsWith(".ds-root .ds-edit-ic")) ?? "", /--sante-highlight|gold|#[Ff][Cc]/);
 });
+
+test("Legacy Subscribers: Set inactive / Reactivate by person_id, an Inactive chip, POST members/{id}/..., a re-read; no person_id, no action (OWNER-REMOVE-ANSWERS)", async () => {
+  const rows = [{ ...DIST_ROW, person_id: "inv_1", is_inactive: false }, { ...AFF_ROW, person_id: "inv_a1", is_inactive: true }, AFF_KEPT];
+  const h = await harness((_url, _body, method) => (method === "POST" ? { ok: true, status: 200, body: {} } : { ok: true, status: 200, body: { ...listAnswer().body, distributors: rows } }));
+  assert.ok(h.btn("Set Ana Dela Cruz as inactive") && h.btn("Reactivate Joy Lim"));
+  assert.ok(!h.btn("Set Ben Tan as inactive") && !h.btn("Reactivate Ben Tan"));
+  assert.equal(h.panel.all((n) => n.textContent === "Inactive").length, 1);
+  h.btn("Set Ana Dela Cruz as inactive").fire("click"); await h.tick();
+  assert.ok(h.panel.all((n) => n.textContent === "Set Ana Dela Cruz as inactive?").length > 0);
+  h.btn("Set inactive").fire("click"); await h.tick();
+  assert.deepEqual(h.calls.filter((c) => c.m === "POST").map((c) => [c.url, c.body]), [["/dashboard/store/api/members/inv_1/inactive/", {}]]);
+  assert.equal(h.calls.filter((c) => c.m === "GET").length, 2);
+});

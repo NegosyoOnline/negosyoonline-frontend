@@ -268,9 +268,9 @@
   function bad(f, text, input) { showErr(f.err, text); if (text) input.setAttribute("aria-invalid", "true"); else input.removeAttribute("aria-invalid"); }
 
   /* Confirm a delete. */
-  function confirmDialog(opener, id, titleText, body, label, run_) {
+  function confirmDialog(opener, id, titleText, body, label, run_, kind) {
     dialog(id, opener, function (dlg, close) {
-      var err = errBox(), go = btn(label, "danger", null), cancel = btn("Cancel", "ghost", function () { close(true); });
+      var err = errBox(), go = btn(label, kind || "danger", null), cancel = btn("Cancel", "ghost", function () { close(true); });
       go.addEventListener("click", function () {
         showErr(err, ""); busy(go, true);
         run_(function (msg) { busy(go, false); showErr(err, msg); }, close);
@@ -472,7 +472,7 @@
     paths.split("|").forEach(function (d) { var p = document.createElementNS(NS, "path"); p.setAttribute("d", d); svg.appendChild(p); });
     return svg;
   }
-  var IC = { search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z|M21 21l-4.3-4.3", edit: "M4 20h4L19 9l-4-4L4 16z|M13.5 6.5l4 4", trash: "M4 7h16|M10 11v6|M14 11v6|M6 7l1 13h10l1-13|M9 7V4h6v3", plus: "M12 5v14|M5 12h14", crown: "M3 8l4 4 5-7 5 7 4-4-2 11H5z", up: "M12 16V4|M7 9l5-5 5 5|M4 20h16", users: "M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2|M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z|M22 20v-2a4 4 0 0 0-3-3.9|M16 3.1a4 4 0 0 1 0 7.8" };
+  var IC = { search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z|M21 21l-4.3-4.3", edit: "M4 20h4L19 9l-4-4L4 16z|M13.5 6.5l4 4", trash: "M4 7h16|M10 11v6|M14 11v6|M6 7l1 13h10l1-13|M9 7V4h6v3", plus: "M12 5v14|M5 12h14", ban: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z|M5.6 5.6l12.8 12.8", back: "M3 12a9 9 0 1 0 3-6.7L3 8|M3 3v5h5", crown: "M3 8l4 4 5-7 5 7 4-4-2 11H5z", up: "M12 16V4|M7 9l5-5 5 5|M4 20h16", users: "M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2|M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z|M22 20v-2a4 4 0 0 0-3-3.9|M16 3.1a4 4 0 0 1 0 7.8" };
   function withIcon(b, paths) {
     var t = b.textContent || ""; b.setAttribute("aria-label", t); b.setAttribute("title", t);
     clear(b); b.appendChild(icon(paths, 16)); b.appendChild(h("span", "ct-bl", t)); return b; /* the label sits in its own span so a phone can show the icon alone */
@@ -637,7 +637,10 @@
     var who = h("td", "jr-pr-c-who"), box = h("div", "jr-pr-who"), av = h("span", "jr-pr-av jr-pr-av-" + tone(name), initials(c));
     av.setAttribute("aria-hidden", "true");
     var tx = h("span", "jr-pr-id"), nm = h("span", "jr-pr-name" + (name === "No name" ? " is-blank" : ""), name);
-    add(tx, nm);
+    /* the store owner only: the member's page names its own proxy */
+    var member = !!(document.querySelector && document.querySelector("[data-owner-api]"));
+    var person = member ? "" : personOf(c);
+    add(tx, nm, person && c.is_inactive ? h("span", "chip chip-warn ct-chip", "Inactive") : null);
     add(box, av, tx); add(who, box);
     var mt = h("td", "jr-pr-c-stage"); mt.setAttribute("data-label", "Ranks");
     var rk = rankOf(c, type);
@@ -650,23 +653,32 @@
     var mob = typeof c.mobile === "string" && c.mobile ? c.mobile : (typeof c.mobile_masked === "string" ? c.mobile_masked : "");
     if (mob) add(st, h("span", "tnum", mob)); else { st.className = "ct-none"; add(st, h("span", "jr-pr-none", "\u2014")); }
     var ac = h("td", "jr-pr-c-act"), box2 = h("div", "jr-acts");
-    /* a row the server marks read_only (not a contact: its id has no detail, update or delete) gets no Edit or Delete, only an empty Action cell */
-    if (c.read_only === true) { add(tr, who, st, mt, gt, ac); S.rowNodes[c.id] = tr; return tr; }
+    function slot(btn_) { return add(h("span", "jr-act-slot"), btn_); }
+    var toggle = null;
+    if (person) {
+      var label = c.is_inactive ? "Reactivate " + name : "Set " + name + " as inactive";
+      toggle = h("button", "jr-act" + (c.is_inactive ? "" : " ct-danger"));
+      toggle.setAttribute("type", "button"); toggle.setAttribute("aria-label", label); toggle.setAttribute("title", c.is_inactive ? "Reactivate" : "Set inactive"); toggle.appendChild(icon(c.is_inactive ? IC.back : IC.ban, 20));
+      toggle.addEventListener("click", function () { confirmActive(c, toggle); });
+    }
+    /* a row the server marks read_only (not a contact: its id has no detail, update or delete) gets no Edit or Delete; a person there can still be set inactive */
+    if (c.read_only === true) {
+      if (toggle) { add(box2, h("span", "jr-act-slot is-empty"), slot(toggle)); add(ac, box2); }
+      add(tr, who, st, mt, gt, ac); S.rowNodes[c.id] = tr; return tr;
+    }
     var edit = h("button", "jr-act"), del = h("button", "jr-act ct-danger");
     edit.setAttribute("type", "button"); edit.setAttribute("aria-label", "Edit " + name); edit.setAttribute("title", "Edit"); edit.appendChild(icon(IC.edit, 20));
     del.setAttribute("type", "button"); del.setAttribute("aria-label", "Delete " + name); del.setAttribute("title", "Delete"); del.appendChild(icon(IC.trash, 20));
     edit.addEventListener("click", function () { startEdit(c, edit); });
     del.addEventListener("click", function () { confirmDelete(c, del); });
-    function slot(btn_) { return add(h("span", "jr-act-slot"), btn_); }
-    var member = !!(document.querySelector && document.querySelector("[data-owner-api]"));
     var up = null;
     /* "Update upline" is the store owner's (the member's page names its own proxy), for a person who has a type */
     if (type && !/^prospects?$/i.test(type) && !member) {
       up = h("button", "jr-act"); up.setAttribute("type", "button"); up.setAttribute("aria-label", "Update upline of " + name); up.setAttribute("title", "Update upline"); up.appendChild(icon(IC.users, 20));
       up.addEventListener("click", function () { startEdit(c, up, true); });
     }
-    /* a distributor or member deletes only Prospect contacts (PROSPECT-CONTACT-OWNER-AND-DELETE): the slot stays, so Edit keeps its column */
-    add(box2, slot(edit), up ? slot(up) : null, member && c.can_delete === false ? h("span", "jr-act-slot is-empty") : slot(del)); add(ac, box2);
+    /* no bin where the server says can_delete false (PROSPECT-CONTACT-OWNER-AND-DELETE, OWNER-REMOVE-ANSWERS): the slot stays, so Edit keeps its column */
+    add(box2, slot(edit), up ? slot(up) : null, toggle ? slot(toggle) : c.can_delete === false ? h("span", "jr-act-slot is-empty") : slot(del)); add(ac, box2);
     add(tr, who, st, mt, gt, ac); /* MY-TEAM-MOBILE-RIGHT-OF-NAME (Coach Ed, 2026-12-04): Member, Mobile, Ranks, Groups, Action; a phone card follows the same order */
     S.rowNodes[c.id] = tr;
     return tr;
@@ -707,6 +719,20 @@
         fail(msgOf(res, DOWN));
       });
     });
+  }
+  /* OWNER-REMOVE-ANSWERS: the store owner sets a person (person_id) inactive instead of deleting them, and can reactivate. */
+  function personOf(c) { return c && typeof c.person_id === "string" ? c.person_id : ""; }
+  function confirmActive(c, opener) {
+    var off = !c.is_inactive, name = nameOf(c);
+    confirmDialog(opener, "active", off ? "Set " + name + " as inactive?" : "Reactivate " + name + "?", off ? "They can no longer sign in to the dashboard. Their referral link keeps crediting them. You can reactivate them anytime." : "They can sign in to the dashboard again.", off ? "Set inactive" : "Reactivate", function (fail, close) {
+      var mine = run;
+      D.call("POST", "/sites/" + S.site + "/members/" + encodeURIComponent(personOf(c)) + (off ? "/inactive/" : "/reactivate/"), {}, true).then(function (res) {
+        if (res.status === 401 || mine !== run || !S) return;
+        close(false);
+        if (res.ok) D.toast(name + (off ? " is now inactive." : " was reactivated."), ""); else D.toast(msgOf(res, DOWN), "", "error");
+        refreshAfterChange("");
+      });
+    }, off ? "danger" : "primary");
   }
   function refreshAfterChange(message) {
     if (!S) return;

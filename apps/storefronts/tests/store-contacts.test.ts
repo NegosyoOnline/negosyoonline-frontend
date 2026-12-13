@@ -476,7 +476,7 @@ test("the owner shim passes contacts/upline and contacts/upline/candidates (POST
   for (const [m, p] of [["GET", "contacts/upline"], ["PATCH", "contacts/upline"], ["DELETE", "contacts/upline"], ["GET", "contacts/upline/candidates"], ["POST", "contacts/upline/x"]]) assert.equal(plan(m, p, {}, {}), null, `${m} ${p}`);
 });
 
-async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (url: string, body: Record<string, unknown> | null) => { ok: boolean; status: number; body: unknown }, o: { button?: string; api?: string; rowGroups?: unknown[]; mobile?: string; row?: Record<string, unknown>; del?: { ok: boolean; status: number; body: unknown } } = {}) {
+async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (url: string, body: Record<string, unknown> | null) => { ok: boolean; status: number; body: unknown }, o: { button?: string; api?: string; rowGroups?: unknown[]; mobile?: string; row?: Record<string, unknown>; del?: { ok: boolean; status: number; body: unknown }; post?: { ok: boolean; status: number; body: unknown } } = {}) {
   const { makeDocument } = await import("./dom.mjs");
   const vm = await import("node:vm");
   type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; value: string; hidden: boolean; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; tagName: string };
@@ -497,6 +497,7 @@ async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (u
     if (u.endsWith("/contacts/status/")) out.body = { contacts: true, count: 1, max: 100, referrals: 0 };
     else if (u.endsWith("/contacts/groups/")) out.body = { results: [{ id: "g1", name: "Distributors", builtin: true }] };
     else if (opts.method === "DELETE" && o.del) out = o.del;
+    else if (opts.method === "POST" && o.post && /\/members\/[^/]+\/(inactive|reactivate)\/$/.test(u)) out = o.post;
     else if (u.endsWith("/contacts/c1/")) out.body = { ...ROW, ...(mg ? { main_group: mg } : {}) };
     else if (u.endsWith("/contacts/")) out.body = { results: [ROW], count: 1, next_cursor: null };
     else if (u.includes("/contacts/upline/")) out = answer(u, body);
@@ -508,7 +509,7 @@ async function uplineHarness(mgExtra: Record<string, unknown> | null, answer: (u
   for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   const tick = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
   await tick(12);
-  const rowButtons = () => section.all((n) => n.tagName === "BUTTON" && (n.getAttribute("aria-label") ?? "").endsWith("Ana")).map((n) => n.getAttribute("aria-label"));
+  const rowButtons = () => section.all((n) => n.tagName === "BUTTON" && /Ana( as inactive)?$/.test(n.getAttribute("aria-label") ?? "")).map((n) => n.getAttribute("aria-label"));
   section.all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === (o.button ?? "Edit Ana"))[0]?.fire("click");
   await tick();
   const slot = doc.body.all((n) => n.getAttribute("role") === "dialog")[0];
@@ -901,13 +902,13 @@ test("mobile: picking a country sends +CC and the digits; a short number is refu
 /* ---- PROSPECT-CONTACT-OWNER-AND-DELETE: a distributor or member deletes only Prospect contacts ---- */
 const OWN_API = "/dashboard/sms/api";
 
-test("delete bin: hidden for a distributor's row the server says she cannot delete, its slot kept; an older API and the owner keep it", async () => {
+test("delete bin: hidden for a distributor's row the server says she cannot delete, its slot kept; an older API keeps it, the owner hides it too", async () => {
   const none = () => FOUND;
   const no = await uplineHarness(null, none, { api: OWN_API, row: { can_delete: false } });
   assert.deepEqual(no.rowButtons(), ["Edit Ana"]);
   assert.equal(no.section.all((n) => (n.getAttribute("class") ?? "") === "jr-act-slot is-empty").length, 1, "Edit stays in its column");
   for (const o of [{ api: OWN_API }, { api: OWN_API, row: { can_delete: true } }]) assert.deepEqual((await uplineHarness(null, none, o)).rowButtons(), ["Edit Ana", "Delete Ana"]);
-  assert.deepEqual((await uplineHarness(null, none, { row: { can_delete: false }, rowGroups: [] })).rowButtons(), ["Edit Ana", "Delete Ana"]);
+  assert.deepEqual((await uplineHarness(null, none, { row: { can_delete: false }, rowGroups: [] })).rowButtons(), ["Edit Ana"]);
 });
 
 test("delete refused with 403: the server's message is toasted and the list is read again", async () => {
@@ -933,3 +934,41 @@ test("+ Add contact has the country picker: PH goes as 09..., another country as
   }
 });
 type N0 = { fire(t: string): unknown };
+
+test("the owner shim passes members/{id}/inactive and reactivate (POST only) (OWNER-REMOVE-ANSWERS)", () => {
+  for (const a of ["inactive", "reactivate"]) {
+    assert.equal(plan("POST", `members/mem_1/${a}`, {}, {})?.path, `members/mem_1/${a}`);
+    for (const m of ["GET", "PATCH", "DELETE"]) assert.equal(plan(m, `members/mem_1/${a}`, {}, {}), null, `${m} ${a}`);
+  }
+});
+
+test("owner My Team: Set inactive in place of Delete by person_id; dialog, POST, toast (OWNER-REMOVE-ANSWERS)", async () => {
+  const none = () => ({ ok: true, status: 200, body: {} });
+  const h = await uplineHarness(null, none, { row: { can_delete: false, person_id: "mem_1", is_inactive: false }, button: "Set Ana as inactive" });
+  assert.ok(h.rowButtons().includes("Set Ana as inactive") && !h.rowButtons().includes("Delete Ana"));
+  const text = h.slot.textContent;
+  assert.ok(text.includes("Set Ana as inactive?") && text.includes("They can no longer sign in to the dashboard. Their referral link keeps crediting them. You can reactivate them anytime."), text);
+  h.slot.all((n) => n.tagName === "BUTTON" && n.textContent === "Set inactive")[0].fire("click");
+  await h.tick();
+  assert.deepEqual(h.calls.filter((c) => c.m === "POST").map((c) => [c.url, c.body]), [["/dashboard/store/api/members/mem_1/inactive/", {}]]);
+  assert.deepEqual(h.toasts.map((t) => t[0]), ["Ana is now inactive."]);
+});
+
+test("owner My Team: an inactive person, read_only rows too, has the Inactive chip and Reactivate; errors toast the server message", async () => {
+  const none = () => ({ ok: true, status: 200, body: {} });
+  const h = await uplineHarness(null, none, { row: { read_only: true, can_delete: false, person_id: "inv_9", is_inactive: true }, button: "Reactivate Ana", post: { ok: false, status: 404, body: { message: "That person was not found." } } });
+  assert.deepEqual(h.rowButtons(), ["Reactivate Ana"]);
+  assert.equal(h.section.all((n) => n.textContent === "Inactive").length, 1);
+  h.slot.all((n) => n.tagName === "BUTTON" && n.textContent === "Reactivate")[0].fire("click");
+  await h.tick();
+  assert.equal(h.calls.find((c) => c.m === "POST")!.url, "/dashboard/store/api/members/inv_9/reactivate/");
+  assert.deepEqual(h.toasts.map((t) => [t[0], t[2]]), [["That person was not found.", "error"]]);
+});
+
+test("a distributor or member never sees Set inactive; a row without person_id keeps Delete", async () => {
+  const none = () => ({ ok: true, status: 200, body: {} });
+  const member = await uplineHarness(null, none, { api: "/dashboard/contacts/api", row: { can_delete: false, person_id: "mem_1", is_inactive: true } });
+  assert.deepEqual(member.rowButtons(), ["Edit Ana"]);
+  const plain = await uplineHarness(null, none, { row: { person_id: null }, rowGroups: [] });
+  assert.deepEqual(plain.rowButtons(), ["Edit Ana", "Delete Ana"]);
+});

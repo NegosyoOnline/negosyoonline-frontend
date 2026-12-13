@@ -23,7 +23,7 @@
   var token = 0, S = null, rootEl = null;
   var STATES = [["all", "All", "invited"], ["claimed", "Claimed", "claimed"], ["unclaimed", "Not yet claimed", "unclaimed"]];
   var RANKS = [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"], ["affiliate", "Affiliate"]]; /* fallback; the API's `ranks` wins */
-  var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5", plus: "M12 5v14M5 12h14", up: "M12 16V4M7 9l5-5 5 5M4 20h16", edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" };
+  var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5", plus: "M12 5v14M5 12h14", ban: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8", back: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5", up: "M12 16V4M7 9l5-5 5 5M4 20h16", edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" };
 
   function byId(id) { return document.getElementById(id); }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
@@ -520,11 +520,30 @@
     f.username.input.focus();
     try { var L = f.username.input.value.length; f.username.input.setSelectionRange(L, L); } catch { /* not a text box here */ }
   }
+  /* OWNER-REMOVE-ANSWERS: the store owner sets a person (person_id) inactive instead of deleting them, and can reactivate. */
+  function confirmActive(r, opener) {
+    if (!S || !S.site) return;
+    var off = !r.is_inactive, name = r.name || r.username, site = S.site, mine = token;
+    var view = openDialog(off ? "Set " + name + " as inactive?" : "Reactivate " + name + "?", opener), go = h("button", "no-btn no-btn-primary", off ? "Set inactive" : "Reactivate"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
+    go.setAttribute("type", "button"); cancel.setAttribute("type", "button");
+    cancel.addEventListener("click", function () { closeDialog(true); });
+    go.addEventListener("click", function () {
+      go.disabled = true;
+      D.call("POST", "/sites/" + site + "/members/" + encodeURIComponent(r.person_id) + (off ? "/inactive/" : "/reactivate/"), {}, true).then(function (res) {
+        if (mine !== token || !S || res.status === 401) return;
+        closeDialog(false);
+        if (res.ok) flash(name + (off ? " is now inactive." : " was reactivated.")); else flash(msgOf(res, "Something went wrong. Please try again."), "error");
+        read();
+      });
+    });
+    add(view.body, h("p", "ds-dlg-lead", off ? "They can no longer sign in to the dashboard. Their referral link keeps crediting them. You can reactivate them anytime." : "They can sign in to the dashboard again."), add(h("div", "ds-dlg-actions"), go, cancel));
+    cancel.focus();
+  }
   function row(r, list) {
     var tr = h("tr"), name = typeof r.name === "string" ? r.name.trim() : "", user = typeof r.username === "string" ? r.username : "", claimed = !!r.claimed_at, aff = isAff(r);
     var who = h("div", "ds-who"), av = h("span", "ds-av ds-av-" + tone(user), initials(name || user)); av.setAttribute("aria-hidden", "true");
     var id = h("span", "ds-id");
-    add(id, h("span", "ds-name" + (name ? "" : " is-blank"), name || "No name"), h("span", "ds-user", user)); /* the name in bold on top, the username muted below */
+    add(id, h("span", "ds-name" + (name ? "" : " is-blank"), name || "No name"), h("span", "ds-user", user), r.person_id && r.is_inactive ? h("span", "chip chip-warn", "Inactive") : null); /* the name in bold on top, the username muted below */
     add(who, av, id);
     var st = h("span", "ds-statuscell");
     add(st, claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed"), claimed ? h("span", "ds-when-inline", day(r.claimed_at)) : null, aff && r.already_member ? h("span", "ds-none", "Already a member") : null); /* on a desktop the date sits under the chip; the phone card has its own "Claimed on" line */
@@ -545,6 +564,13 @@
           var nb = fresh.querySelector ? fresh.querySelector(".ds-edit-btn") : null; if (nb && nb.focus) nb.focus();
         });
       });
+    }
+    if (r.person_id) {
+      var who_ = name || user, toggle = h("button", "ds-rank-btn ds-edit-ic"); toggle.setAttribute("type", "button");
+      toggle.setAttribute("aria-label", r.is_inactive ? "Reactivate " + who_ : "Set " + who_ + " as inactive");
+      toggle.setAttribute("title", r.is_inactive ? "Reactivate" : "Set inactive"); add(toggle, icon(r.is_inactive ? "back" : "ban", 18));
+      toggle.addEventListener("click", function () { confirmActive(r, toggle); });
+      act = act ? add(h("span", ""), act, toggle) : toggle;
     }
     [["ds-c-who", "", who], ["ds-c-rank", "Rank", h("span", "chip chip-neutral", lab)]].concat([["ds-c-sd", "Sponsor / Diamond", sd], ["ds-c-mobile", "Mobile", h("span", "ds-mobile", typeof r.mobile === "string" ? r.mobile : "")],
       ["ds-c-state", "Status", st], ["ds-c-when", "Claimed on", when], ["ds-c-act", "", act]]).forEach(function (x) {

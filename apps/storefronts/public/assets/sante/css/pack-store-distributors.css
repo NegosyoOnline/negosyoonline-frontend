@@ -162,3 +162,6 @@ html[data-theme="dark"] .ds-root .ds-table thead th { background: #121B17; color
 .ds-root .po-phone:has(.ds-input:disabled) .ds-input:disabled { background: transparent; }
 .ds-root .po-phone:has(.ds-input:disabled) .po-phone-prefix { color: var(--meta); cursor: not-allowed; }
 .ds-root .ds-input:disabled { -webkit-text-fill-color: var(--meta); opacity: 1; }
+
+/* OWNER-REMOVE-ANSWERS (ClickUp z8uq9mtbwh): the Inactive chip, in the existing warn tokens. */
+.ds-root .chip-warn { background: var(--bl-chip-warn-bg); color: var(--bl-chip-warn); }

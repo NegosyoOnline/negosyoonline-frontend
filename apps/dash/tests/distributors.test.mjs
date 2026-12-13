@@ -288,11 +288,48 @@ test("the sample CSV has the eight headers and three fake rows; assets are versi
   const csv = fs.readFileSync(path.join(JS, "..", "samples", "distributors-sample.csv"), "utf8").trim().split("\n");
   assert.equal(csv[0], "username,mobile,first_name,last_name,type,rank,sponsor_username,diamond_username");
   assert.equal(csv.length, 4);
-  assert.ok(HTML.includes("distributors.css?v=20261202ds6") && HTML.includes("distributors.js?v=20261207ds5"));
+  assert.ok(HTML.includes("distributors.css?v=20261213ds7") && HTML.includes("distributors.js?v=20261213ds6"));
 });
 
 test("stylesheet: the header actions are full-width 44 px buttons on a phone, and the Sponsor and Diamond cells follow the rank in the card", () => {
   assert.match(CSS, /\.ds-act \{ width: 100%; min-height: 44px; \}/);
   assert.match(CSS, /\.ds-c-sponsor \{ order: 4; \}/);
   assert.match(CSS, /\.ds-act:focus-visible \{[^}]*var\(--link\)/);
+});
+
+const people = () => body({ distributors: [
+  { ...body().distributors[0], person_id: "mem_1", is_inactive: false },
+  { ...body().distributors[2], person_id: "dsi_3", is_inactive: true },
+  { ...body().distributors[3], person_id: null },
+] });
+const named = (d, label) => buttons(d.root()).find((b) => b.getAttribute("aria-label") === label);
+
+test("Legacy list: Set inactive / Reactivate by person_id, an Inactive chip, the app's dialog, POST members/{id}/..., a toast and a re-read; never a delete (OWNER-REMOVE-ANSWERS)", async () => {
+  const d = boot({ list: () => ({ status: 200, body: people() }), post: () => ({ status: 200, body: { id: "x", inactive: true, deactivated_at: null } }) });
+  await d.open();
+  const toasts = [];
+  d.window.NODash.toast = (title, sub, kind) => toasts.push([title, kind]);
+  assert.ok(named(d, "Set Ana Reyes as inactive") && named(d, "Reactivate Cora Cruz"));
+  assert.ok(!named(d, "Set Dino Dee as inactive") && !named(d, "Reactivate Dino Dee"));
+  assert.equal(d.root().all((n) => n.textContent === "Inactive" && n.classList.contains("chip")).length, 1);
+  assert.ok(!buttons(d.root()).some((b) => /delete/i.test(b.textContent + (b.getAttribute("aria-label") || ""))));
+  named(d, "Set Ana Reyes as inactive").fire("click"); await settle();
+  assert.ok(d.root().textContent.includes("Set Ana Reyes as inactive?") && d.root().textContent.includes("Their referral link keeps crediting them."));
+  buttons(d.root()).find((b) => b.textContent === "Set inactive" && !b.getAttribute("aria-label")).fire("click"); await settle();
+  assert.deepEqual(d.calls.filter((c) => c.method === "POST").map((c) => [c.p, c.body]), [[`/sites/${A}/members/mem_1/inactive/`, {}]]);
+  assert.deepEqual(toasts, [["Ana Reyes is now inactive.", undefined]]);
+  assert.equal(d.gets().length, 2);
+});
+
+test("Legacy list: Reactivate fails with the server's message; a list without person_id has no Action column", async () => {
+  const d = boot({ list: () => ({ status: 200, body: people() }), post: () => ({ status: 404, body: { error: { code: "not_found", message: "That person was not found." } } }) });
+  await d.open();
+  const toasts = [];
+  d.window.NODash.toast = (title, sub, kind) => toasts.push([title, kind]);
+  named(d, "Reactivate Cora Cruz").fire("click"); await settle();
+  buttons(d.root()).find((b) => b.textContent === "Reactivate" && !b.getAttribute("aria-label")).fire("click"); await settle();
+  assert.equal(d.calls.find((c) => c.method === "POST").p, `/sites/${A}/members/dsi_3/reactivate/`);
+  assert.deepEqual(toasts, [["That person was not found.", "error"]]);
+  const old = boot(); await old.open();
+  assert.ok(!old.root().all((n) => n.tagName === "TH").some((n) => n.textContent === "Action"));
 });

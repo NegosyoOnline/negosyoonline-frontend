@@ -431,11 +431,30 @@
       add(box, b);
     });
   }
-  function row(r, list) {
+  /* OWNER-REMOVE-ANSWERS: the store owner sets a person (person_id) inactive instead of deleting them, and can reactivate. */
+  function confirmActive(r, opener) {
+    if (!S || !S.site) return;
+    var off = !r.is_inactive, name = r.name || r.username, site = S.site, mine = token;
+    var view = openDialog(off ? "Set " + name + " as inactive?" : "Reactivate " + name + "?", opener), go = h("button", "no-btn no-btn-primary", off ? "Set inactive" : "Reactivate"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
+    go.setAttribute("type", "button"); cancel.setAttribute("type", "button");
+    cancel.addEventListener("click", function () { closeDialog(true); });
+    go.addEventListener("click", function () {
+      go.disabled = true;
+      D.call("POST", "/sites/" + site + "/members/" + encodeURIComponent(r.person_id) + (off ? "/inactive/" : "/reactivate/"), {}, true).then(function (res) {
+        if (mine !== token || !S || res.status === 401) return;
+        closeDialog(false);
+        if (res.ok) D.toast(name + (off ? " is now inactive." : " was reactivated."), ""); else D.toast(msgOf(res, "Something went wrong. Please try again."), "", "error");
+        read();
+      });
+    });
+    add(view.body, h("p", "ds-dlg-lead", off ? "They can no longer sign in to the dashboard. Their referral link keeps crediting them. You can reactivate them anytime." : "They can sign in to the dashboard again."), add(h("div", "ds-dlg-actions"), go, cancel));
+    cancel.focus();
+  }
+  function row(r, list, withAct) {
     var tr = h("tr"), name = typeof r.name === "string" ? r.name.trim() : "", user = typeof r.username === "string" ? r.username : "", claimed = !!r.claimed_at;
     var who = h("div", "ds-who"), av = h("span", "ds-av ds-av-" + tone(user), initials(name || user)); av.setAttribute("aria-hidden", "true");
     var id = h("span", "ds-id");
-    add(id, h("span", "ds-user", user), h("span", "ds-name" + (name ? "" : " is-blank"), name || "No name"));
+    add(id, h("span", "ds-user", user), h("span", "ds-name" + (name ? "" : " is-blank"), name || "No name"), r.person_id && r.is_inactive ? h("span", "chip chip-warn", "Inactive") : null);
     add(who, av, id);
     var st = h("span", "ds-statuscell");
     add(st, claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed"), claimed ? h("span", "ds-when-inline", day(r.claimed_at)) : null); /* on a desktop the date sits under the chip; the phone card has its own "Claimed on" line */
@@ -449,6 +468,16 @@
       var td = h("td", x[0]); td.setAttribute("data-label", LABELS[x[0]]);
       add(tr, add(td, x[1]));
     });
+    if (withAct) {
+      var act = null;
+      if (r.person_id) {
+        act = h("button", "no-btn no-btn-ghost", r.is_inactive ? "Reactivate" : "Set inactive"); act.setAttribute("type", "button");
+        act.setAttribute("aria-label", r.is_inactive ? "Reactivate " + (name || user) : "Set " + (name || user) + " as inactive");
+        act.addEventListener("click", function () { confirmActive(r, act); });
+      }
+      var actTd = h("td", "ds-c-act"); actTd.setAttribute("data-label", "");
+      add(tr, add(actTd, act));
+    }
     return tr;
   }
   function drawBody() {
@@ -466,8 +495,9 @@
       add(box, h("p", "ds-empty", any ? "No one matches this search or filter." : "No distributors have been invited yet.")); return;
     }
     var t = h("table", "ds-table"), hd = h("thead"), tr = h("tr"), tbd = h("tbody");
-    ["Distributor", "Type", "Rank", "Sponsor", "Diamond", "Mobile", "Status"].forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
-    var list = rankList(d); rows.forEach(function (r) { add(tbd, row(r, list)); });
+    var withAct = rows.some(function (r) { return !!r.person_id; }); /* a list without person_id has no actions */
+    ["Distributor", "Type", "Rank", "Sponsor", "Diamond", "Mobile", "Status"].concat(withAct ? ["Action"] : []).forEach(function (x) { var th = h("th", "", x); th.setAttribute("scope", "col"); add(tr, th); });
+    var list = rankList(d); rows.forEach(function (r) { add(tbd, row(r, list, withAct)); });
     add(t, add(hd, tr), tbd); add(box, add(h("div", "ds-scroll"), t));
     var page = num(d.page) || 1, foot = h("div", "ds-foot");
     add(foot, h("span", "ds-count", "Showing " + count(rows.length) + (rows.length === 1 ? " distributor" : " distributors")));

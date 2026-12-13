@@ -108,6 +108,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (POST && m(`members/distributors/${ID}/rank`)) return to(rest, b); // OWNER-RANK-EDIT (z8uq9mq7x3): {rank: a code | "" | null} -> the updated row
   if (POST && m(`members/distributors/${ID}/edit`)) return to(rest, b); // LEGACY-DIST-EDIT (z8uq9mqbt3): {first_name, last_name, mobile?} -> the updated row (an unclaimed row only)
   if (POST && m(`members/${ID}/username`)) return to(rest, b); // REFLINK-IS-USERNAME (z8uq9mq7x3): {username} -> {member_id, username}
+  if (POST && m(`members/${ID}/(inactive|reactivate)`)) return to(rest, b); // OWNER-REMOVE-ANSWERS (z8uq9mtbwh): {} -> {id, inactive, deactivated_at}
   // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
   if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
   if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});

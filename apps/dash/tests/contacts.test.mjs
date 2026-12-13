@@ -53,6 +53,7 @@ function boot({ off = null, contacts = true, rows = ROWS, groups = GROUPS, statu
     else if (m === "DELETE" && pathOnly.startsWith(BASE + "groups/")) a = { status: 204, body: undefined };
     else if (m === "GET" && pathOnly === BASE && s.listErr) a = s.listErr;
     else if (m === "GET" && pathOnly === BASE) a = { status: 200, body: { results: s.rows, count: s.rows.length, next: s.next } };
+    else if (m === "POST" && /\/members\/[^/]+\/(inactive|reactivate)\/$/.test(pathOnly)) a = s.post || { status: 200, body: { id: "mem_1", inactive: true, deactivated_at: null } };
     else if (m === "POST" && pathOnly === BASE) a = s.post || { status: 201, body: { id: "c9" } };
     else if (m === "POST" && pathOnly === BASE + "upload/check/") a = s.check || { status: 200, body: { new: 2, already: 1, refused: [{ line: 4, reason: "Not a Philippine mobile <b>x</b>" }] } };
     else if (m === "POST" && pathOnly === BASE + "upload/save/") a = s.save || { status: 200, body: { added: 2 } };
@@ -998,4 +999,57 @@ test("add a contact: the mobile box has the country picker; PH goes as 09..., an
   d.input(d.$("ct-mobile"), "9123 4567");
   await d.click(d.press(dlg, "Add contact"));
   assert.equal(d.calls.find((c) => c.method === "POST" && c.path === BASE).body.mobile, "+6591234567");
+});
+
+const BODY_OFF = "They can no longer sign in to the dashboard. Their referral link keeps crediting them. You can reactivate them anytime.";
+const lab = (d, label) => d.buttons(d.$("ct-detail")).find((b) => b.getAttribute("aria-label") === label);
+
+test("Set inactive: a person with a person_id gets it in place of Delete; the app's dialog, then POST members/{id}/inactive/ and a toast (OWNER-REMOVE-ANSWERS)", async () => {
+  const d = boot({ groups: BG, rows: [{ ...BROWS[0], can_delete: true, person_id: "mem_1", is_inactive: false }] });
+  await d.open();
+  const toasts = [];
+  d.window.NODash.toast = (title, sub, kind) => toasts.push([title, kind]);
+  await d.click(openBtn(d, "Ana Reyes"));
+  assert.ok(!lab(d, "Delete Ana Reyes") && !lab(d, "Reactivate Ana Reyes"));
+  await d.click(lab(d, "Set Ana Reyes as inactive"));
+  assert.ok(d.slot().textContent.includes("Set Ana Reyes as inactive?") && d.slot().textContent.includes(BODY_OFF));
+  assert.ok(d.press(d.slot(), "Cancel"));
+  await d.click(d.press(d.slot(), "Set inactive"));
+  assert.deepEqual(d.calls.filter((c) => c.method === "POST").map((c) => [c.path, c.body]), [[`/sites/${SITE}/members/mem_1/inactive/`, {}]]);
+  assert.deepEqual(toasts, [["Ana Reyes is now inactive.", undefined]]);
+  assert.ok(d.calls.filter((c) => c.method === "GET" && c.path === BASE).length >= 2, "the list is read again");
+});
+
+test("Reactivate: an inactive person has a chip on the row and Reactivate; an error toasts the server's message", async () => {
+  const d = boot({ groups: BG, rows: [{ ...BROWS[0], can_delete: false, person_id: "mem_1", is_inactive: true }] });
+  await d.open();
+  const toasts = [];
+  d.window.NODash.toast = (title, sub, kind) => toasts.push([title, kind]);
+  assert.ok(openBtn(d, "Ana Reyes").all((n) => n.textContent === "Inactive").length, "chip on the row");
+  await d.click(openBtn(d, "Ana Reyes"));
+  assert.ok(!lab(d, "Set Ana Reyes as inactive") && !lab(d, "Delete Ana Reyes"));
+  await d.click(lab(d, "Reactivate Ana Reyes"));
+  assert.ok(d.slot().textContent.includes("Reactivate Ana Reyes?"));
+  await d.click(d.press(d.slot(), "Reactivate"));
+  assert.equal(d.calls.find((c) => c.method === "POST").path, `/sites/${SITE}/members/mem_1/reactivate/`);
+  assert.deepEqual(toasts, [["Ana Reyes was reactivated.", undefined]]);
+});
+
+test("Set inactive fails: the server's message is toasted; without a person_id there is no action", async () => {
+  const d = boot({ groups: BG, rows: [{ ...BROWS[0], person_id: "mem_1", is_inactive: false }] });
+  d.s.post = { status: 404, body: { error: { code: "not_found", message: "That person was not found." } } };
+  await d.open();
+  const toasts = [];
+  d.window.NODash.toast = (title, sub, kind) => toasts.push([title, kind]);
+  await d.click(openBtn(d, "Ana Reyes"));
+  await d.click(lab(d, "Set Ana Reyes as inactive"));
+  await d.click(d.press(d.slot(), "Set inactive"));
+  assert.deepEqual(toasts, [["That person was not found.", "error"]]);
+});
+
+test("no person_id: Delete as before, no inactive actions", async () => {
+  const d = boot({ groups: BG, rows: [{ ...BROWS[0], can_delete: true, person_id: null, is_inactive: false }] });
+  await d.open();
+  await d.click(openBtn(d, "Ana Reyes"));
+  assert.ok(lab(d, "Delete Ana Reyes") && !lab(d, "Set Ana Reyes as inactive"));
 });

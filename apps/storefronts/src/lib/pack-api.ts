@@ -696,7 +696,7 @@ export type AccountInfo = {
   /** True once a username is set (the member cannot change it; only the store owner can). */
   username_locked: boolean;
   setup: { mobile: boolean; email: boolean; agreements: boolean; percent: number };
-  terms: LegalDoc; privacy: LegalDoc; membership_agreement: { accepted: boolean; version: string };
+  terms: LegalDoc; privacy: LegalDoc; /** version is a LABEL (e.g. "v1"); current_version is the active agreement id to post ("" when none); available says an acceptance is on record or the member has a qualifying order. */ membership_agreement: { accepted: boolean; version: string; accepted_at: string; current_version: string; available: boolean };
   address: AccountAddress | null; address_locked: boolean;
 };
 
@@ -739,7 +739,7 @@ export function parseAccount(b: unknown): AccountInfo | null {
     setup: { mobile: s.mobile === true, email: s.email === true, agreements: s.agreements === true, percent },
     terms: parseLegalDoc(legal.terms), privacy: parseLegalDoc(legal.privacy),
     /* `version` is the agreement's LABEL, never an id: the viewer takes the active agreement's id from the pack call. */
-    membership_agreement: { accepted: ma.accepted === true, version: str(ma.version) },
+    membership_agreement: { accepted: ma.accepted === true, version: str(ma.version), accepted_at: str(ma.accepted_at), current_version: str(ma.current_version), available: ma.available === true },
     address: addr.address, address_locked: addr.locked,
   };
 }
@@ -770,7 +770,7 @@ export function memberAvatarSave(args: Member & { image: File }, c: Calls) {
   return packPost(ACCOUNT_API.avatar, form, accepted, c, PLACE_TIMEOUT_MS);
 }
 export const memberAvatarDelete = (args: Member, c: Calls) => packPost(ACCOUNT_API.avatarDelete, args, accepted, c);
-export const memberLegalAccept = (args: Member & { document: "terms" | "privacy"; version: string }, c: Calls) => packPost(ACCOUNT_API.legal, args, accepted, c);
+export const memberLegalAccept = (args: Member & { document: "terms" | "privacy" | "membership_agreement"; version: string }, c: Calls) => packPost(ACCOUNT_API.legal, args, accepted, c);
 
 export type PackStream = { body: ReadableStream<Uint8Array>; contentType: string };
 

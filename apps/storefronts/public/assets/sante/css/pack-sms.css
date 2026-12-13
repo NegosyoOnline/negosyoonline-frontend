@@ -601,7 +601,9 @@ html:not([data-theme="light"]) .sms-app .ib-ftip.is-below::after { border-bottom
 #view-inbox .nq-btn, #view-inbox .nq-ib { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; border: 1px solid var(--bl-select-line); border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer; }
 #view-inbox .nq-btn[hidden], #view-inbox .nq-card .field-err[hidden] { display: none; }
 #view-inbox .nq-btn svg, #view-inbox .nq-ib svg { width: 18px; height: 18px; }
-#view-inbox .ib-rfoot .nq-btn + .ib-count { margin-right: auto; }
+/* QUICK-REPLY-ICON-BESIDE-SEND: the icon sits directly left of Send; QUICK-REPLY-ICON-GOLD: the bolt is gold */
+#view-inbox .ib-rfoot .nq-btn { margin-left: auto; }
+#view-inbox .nq-btn svg { color: var(--ov-gold); }
 #view-inbox .nq-sug { display: flex; flex-direction: column; max-height: 216px; overflow-y: auto; padding: 4px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); box-shadow: var(--card-shadow), 0 8px 24px rgba(0,0,0,.18); }
 #view-inbox .nq-opt { display: flex; gap: 12px; align-items: baseline; flex: none; min-height: 40px; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
 #view-inbox .nq-opt:hover, #view-inbox .nq-opt.is-active { background: color-mix(in srgb, var(--link) 12%, transparent); }

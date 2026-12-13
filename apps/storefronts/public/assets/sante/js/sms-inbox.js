@@ -1948,10 +1948,11 @@
     }
     ta.setAttribute("maxlength", String(sms ? MAXL + 40 : MAX)); /* a text may run a little over so the counter and the words can say so */
     ta.value = draftOf();
+    var go = btn(S.notice ? "Try again" : "Send", "primary", function (b) { send(b, ta); });
+    add(foot, count, go);
     /* the user's own quick replies (QUICK-REPLY-TEMPLATES), in a text reply only; attached before Enter-to-send so the "/" list takes Enter first */
     if (sms && window.NOQuickReply) window.NOQuickReply.attach({ ta: ta, foot: foot, path: base() + "sms/templates/", call: D.call,
       firstName: function () { return name; }, onChange: sync });
-    var go = btn(S.notice ? "Try again" : "Send", "primary", function (b) { send(b, ta); });
     /* U4: Enter sends, Shift+Enter is a new line, never while an IME is composing; on a phone Enter is a new line and Send is the button */
     ta.addEventListener("keydown", function (e) {
       if (e.ibTaken || e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229 || coarse()) return;
@@ -1967,8 +1968,8 @@
     }
     ta.addEventListener("input", sync);
     if (winNote) { var wn = h("p", "ib-note ib-note-info ib-wnote"); wn.setAttribute("role", "status"); wn.appendChild(icon(ICON.chat)); wn.appendChild(h("span", "", winNote)); wrap.insertBefore ? wrap.insertBefore(wn, wrap.firstChild) : wrap.appendChild(wn); }
-    if (sms) { var pe = h("p", "field-err", ""); pe.setAttribute("id", "ib-rp"); pe.setAttribute("role", "alert"); pe.hidden = true; add(wrap, lab, ta, pe, add(foot, count, go)); }
-    else add(wrap, lab, ta, add(foot, count, go));
+    if (sms) { var pe = h("p", "field-err", ""); pe.setAttribute("id", "ib-rp"); pe.setAttribute("role", "alert"); pe.hidden = true; add(wrap, lab, ta, pe, foot); }
+    else add(wrap, lab, ta, foot);
     sync();
     if (focusBox) setTimeout(function () { ta.focus(); }, 0);
     return wrap;

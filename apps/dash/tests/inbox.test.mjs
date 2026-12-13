@@ -844,9 +844,9 @@ test("the page and its two scripts: no inline handler, the combo is the house dr
   assert.match(css, /\.ib-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
   assert.doesNotMatch(css.slice(css.indexOf("G3 PR3")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/var\(--ov-gold\)/g, ""), /gold|#C9A646|#D9B93F/i); /* the Bulk SMS progress card borrows the Site readiness card edge (INBOX-FIX-7); focus borders stay light blue */
   assert.match(HTML, /inbox\.js\?v=20261204sm1/);
-  assert.match(HTML, /inbox-sms\.js\?v=20261213an3/);
+  assert.match(HTML, /inbox-sms\.js\?v=20261213an4/);
   assert.match(HTML, /inbox-settings\.js\?v=20261124ml12/);
-  assert.match(HTML, /inbox\.css\?v=20261213an3/);
+  assert.match(HTML, /inbox\.css\?v=20261213an4/);
   assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/);
   assert.match(HTML, /inbox-comments\.js\?v=20261124ml1/);
 });
@@ -2456,7 +2456,8 @@ test("SMS-NUMBER-FORMAT: typing a number formats the box as +63 9XX XXX XXXX and
   const sel = d.$("ib-sms-pick");
   assert.equal(sel.children[1].textContent, "Text +63 982 132 1311");
   assert.equal(sel.children[1].getAttribute("data-tag"), "Number");
-  assert.ok(!d.list().some((c) => c.includes("/members/?q=") || c.includes("/contacts/?q=")), "a number is not a name search");
+  assert.ok(d.list().includes("GET /sites/" + A + "/members/?q=09821321311") && d.list().includes("GET /sites/" + A + "/contacts/?q=09821321311"), "a number still searches members and contacts, by its digits");
+  assert.ok(!d.list().some((c) => c.includes("%2B63") || c.includes("+63")), "never the +63 display string");
   clickRow(d, "Text +63 982 132 1311");
   d.$("ib-sms-t").value = "Hello"; d.$("ib-sms-t").fire("input");
   await d.click(d.press(d.$("ib-threadpane"), "Send text"));
@@ -2475,7 +2476,9 @@ test("SMS-NUMBER-FORMAT: an incomplete number gets no option, a pasted 30-digit 
     if (q.startsWith("9")) assert.equal(sel.children[1].textContent, "Text +63 999 999 9999", "the capped paste is a full valid number");
     else assert.ok(!sel.children.some((o) => o.textContent.startsWith("Text ")), q);
   }
+  d.s.members = []; d.s.contactRows = [];
   await typePick(d, "0982");
+  assert.ok(d.list().includes("GET /sites/" + A + "/members/?q=0982") && d.list().includes("GET /sites/" + A + "/contacts/?q=0982"), "a partial number searches by its digits too");
   assert.ok(pickCombo(d).textContent.includes("Type the full mobile number, like +63 917 123 4567, to text it."));
 });
 
@@ -2698,7 +2701,7 @@ test("SMS-MENU: the nav item, the More sheet tile and the route are in index.htm
   assert.match(sheet, /<a class="sheet-tile" href="\/sms\/" data-sheet-close data-sms-nav hidden>/, "the phone bottom bar is full: SMS Marketing is in the More sheet");
   assert.ok(!/<nav class="tabs[\s\S]*?<\/nav>/.exec(HTML)[0].includes("/sms/"), "not in the bottom bar");
   assert.ok(read("dashboard.js").includes('"/sms/": { view: "inbox", page: "sms"'));
-  assert.match(HTML, /inbox\.js\?v=20261204sm1/); assert.match(HTML, /inbox-sms\.js\?v=20261213an3/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261213an3/);
+  assert.match(HTML, /inbox\.js\?v=20261204sm1/); assert.match(HTML, /inbox-sms\.js\?v=20261213an4/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261213an4/);
 });
 
 test("the reply box says where the reply goes: Messenger, email, website chat, text, per thread", async () => {
@@ -3481,5 +3484,5 @@ test("SMS nav badge: the More-sheet SMS tile gets the same bubble and aria-label
   const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
   assert.match(css, /body\.dash-app \.sheet-tile \{ position: relative; \}/);
   assert.match(css, /body\.dash-app \.sheet-tile \.ib-nb \{ position: absolute; top: 6px; right: 6px;/);
-  assert.match(HTML, /inbox\.css\?v=20261213an3/);
+  assert.match(HTML, /inbox\.css\?v=20261213an4/);
 });

@@ -280,20 +280,27 @@
       var q = String(raw || "").trim(), run = ++st.srun;
       if (q.length < 2) { st.q = q; st.searching = false; st.found = []; if (selNode) { fillSelect(selNode); selNode.ibRedraw(); } return; }
       var num = numberItem(q);
-      /* a number is not a name: no member or contact search; the complete, valid one is the only option, an unfinished one gets none */
-      if (numberLike(q)) { st.q = q; st.searching = false; st.found = num ? [num] : []; if (selNode) { fillSelect(selNode); selNode.ibRedraw(); } return; }
-      st.found = st.found.filter(function (m) { return m.kind !== "number"; });
+      /* a number: the complete, valid one is offered at once, first; an unfinished one gets no option. The members and contacts are still searched, by the
+         digits (09XXXXXXXXX, the form the server's number match reads), never by the "+63 9XX" display. */
+      var qs = q;
+      if (numberLike(q)) {
+        var nat = String(phMask(q, null).value).replace(/\D/g, "").slice(2);
+        qs = nat.length >= 2 ? "0" + nat : "";
+        if (!qs) { st.q = q; st.searching = false; st.found = []; if (selNode) { fillSelect(selNode); selNode.ibRedraw(); } return; }
+      }
+      st.found = (num ? [num] : []).concat(st.found.filter(function (m) { return m.kind !== "number"; }));
+      if (num && selNode) { fillSelect(selNode); selNode.ibRedraw(); }
       st.searching = true;
       st.timer = setTimeout(function () {
         st.timer = null;
-        var calls = [D.call("GET", "/sites/" + ui.site + "/members/?q=" + encodeURIComponent(q), null, true)];
-        if (st.contacts) calls.push(D.call("GET", "/sites/" + ui.site + "/contacts/?q=" + encodeURIComponent(q), null, true));
+        var calls = [D.call("GET", "/sites/" + ui.site + "/members/?q=" + encodeURIComponent(qs), null, true)];
+        if (st.contacts) calls.push(D.call("GET", "/sites/" + ui.site + "/contacts/?q=" + encodeURIComponent(qs), null, true));
         Promise.all(calls).then(function (r) {
           if (st.dead || run !== st.srun) return;
           if (r.some(function (x) { return x.status === 401; })) return;
           var a = r[0] && r[0].ok && r[0].data ? memberItems(r[0].data.members) : [];
           var b = r[1] && r[1].ok && r[1].data ? contactItems(r[1].data.results) : [];
-          st.found = a.concat(b); st.searching = false; st.q = q;
+          st.found = (num ? [num] : []).concat(a, b); st.searching = false; st.q = q;
           if (selNode) { fillSelect(selNode); selNode.ibRedraw(); }
         });
       }, 300);

@@ -528,5 +528,7 @@ test("SMS-NUMBER-FORMAT (store-sms-text.js, real script in a vm): 09, 9, 63 and 
   assert.equal(u.numberLike("  9"), true); assert.equal(u.numberLike("+63"), true); assert.equal(u.numberLike("Ana"), false);
   const src = readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8");
   assert.match(src, /Type the full mobile number, like \+63 917 123 4567, to text it\./);
+  assert.match(src, /"0" \+ nat/, "a number searches members and contacts by 0 + its national digits, never the +63 display");
+  assert.doesNotMatch(src, /encodeURIComponent\(q\)/);
   assert.match(src, /remote: function \(q\) \{ search\(formatBox\(sel, q\)\); \}/, "the combo's typing runs through the mask before the search");
 });

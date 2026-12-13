@@ -7,6 +7,7 @@
      site       the site id (used for the rank route)
      contactId  the contact to update; null or absent adds one ("Save as contact")
      prefill    { first_name, last_name, mobile } for a new contact
+     displayName  the conversation's name: it fills First and Last of a new contact that has no first_name
      groups     the groups list when the caller has it; read from base + "groups/" otherwise
      opener     the button that opened the sheet: focus returns to it, and the sheet is mounted beside its page
      upline     true where the Sponsor and Diamond search exists (the Santé store owner)
@@ -41,6 +42,21 @@
   }
   function uplineLine(name, user) { return user ? (name ? name + " " : "") + "(@" + user + ")" : "None"; }
   function candidateText(r) { return (r.name ? r.name + " " : "") + "@" + r.username + (r.rank_label ? " - " + r.rank_label : ""); }
+
+  /* A conversation's name as First and Last: the last word is Last. "Customer" and a phone number (masked or not) are not names. */
+  function namesFrom(display) {
+    var words = str(display).trim().split(/\s+/), all = words.join(" ");
+    if (all.toLowerCase() === "customer" || /^(?=.*\d)[\d\s+().*•·xX-]+$/.test(all)) return ["", ""];
+    var last = words.length > 1 ? words.pop() : "";
+    return [words.join(" "), last];
+  }
+  function newContact(o) {
+    var c = Object.assign({}, o.prefill);
+    if (str(c.first_name).trim()) return c;
+    var names = namesFrom(o.displayName);
+    if (names[0]) { c.first_name = names[0]; c.last_name = names[1] || c.last_name; }
+    return c;
+  }
 
   function open(o) {
     if (current) current(false);
@@ -417,7 +433,7 @@
       return D.call("GET", o.base + "groups/", null, true).then(function (res) { return res.ok ? listOf(res) : []; });
     }
     function loadContact() {
-      if (creating) return Promise.resolve({ ok: true, data: o.prefill || {} });
+      if (creating) return Promise.resolve({ ok: true, data: newContact(o) });
       return D.call("GET", o.base + encodeURIComponent(o.contactId) + "/", null, true);
     }
     Promise.all([loadContact(), loadGroups()]).then(function (got) {

@@ -1767,7 +1767,7 @@
       function again(message) { if (S !== mine || S.sel !== ref) return; if (message) say(message); fetchThread(true); }
       closeEditor = window.NOContactEditor.open({
         D: D, base: "/sites/" + S.site + "/contacts/", site: S.site, contactId: known ? person.contact_id : null, opener: b, upline: true, rank: true,
-        prefill: { first_name: person.first_name, last_name: person.last_name, mobile: mobile },
+        prefill: { first_name: person.first_name, last_name: person.last_name, mobile: mobile }, displayName: S.thread && S.thread.display_name,
         onSaved: function (row, message) { again(message); },
         onGone: function () { again("That contact is no longer available."); }
       });

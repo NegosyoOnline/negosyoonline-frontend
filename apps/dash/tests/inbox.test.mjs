@@ -844,7 +844,7 @@ test("the page and its two scripts: no inline handler, the combo is the house dr
   const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
   assert.match(css, /\.ib-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
   assert.doesNotMatch(css.slice(css.indexOf("G3 PR3")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/var\(--ov-gold\)/g, ""), /gold|#C9A646|#D9B93F/i); /* the Bulk SMS progress card borrows the Site readiness card edge (INBOX-FIX-7); focus borders stay light blue */
-  assert.match(HTML, /inbox\.js\?v=20261213ce1/);
+  assert.match(HTML, /inbox\.js\?v=20261213ce2/);
   assert.match(HTML, /inbox-sms\.js\?v=20261213an5/);
   assert.match(HTML, /inbox-settings\.js\?v=20261124ml12/);
   assert.match(HTML, /inbox\.css\?v=20261213an4/);
@@ -2703,7 +2703,7 @@ test("SMS-MENU: the nav item, the More sheet tile and the route are in index.htm
   assert.match(sheet, /<a class="sheet-tile" href="\/sms\/" data-sheet-close data-sms-nav hidden>/, "the phone bottom bar is full: SMS Marketing is in the More sheet");
   assert.ok(!/<nav class="tabs[\s\S]*?<\/nav>/.exec(HTML)[0].includes("/sms/"), "not in the bottom bar");
   assert.ok(read("dashboard.js").includes('"/sms/": { view: "inbox", page: "sms"'));
-  assert.match(HTML, /inbox\.js\?v=20261213ce1/); assert.match(HTML, /inbox-sms\.js\?v=20261213an5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261213an4/);
+  assert.match(HTML, /inbox\.js\?v=20261213ce2/); assert.match(HTML, /inbox-sms\.js\?v=20261213an5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261213an4/);
 });
 
 test("the reply box says where the reply goes: Messenger, email, website chat, text, per thread", async () => {
@@ -3164,7 +3164,7 @@ test("INBOX-FIX-6 router: the old Inbox and SMS Gateway addresses redirect to th
   assert.ok(!/id="view-settings-(inbox|sms-gateway)"/.test(HTML));
   assert.ok(!/data-sms-gateway-nav|href="\/settings\/(inbox|sms-gateway)\/"/.test(HTML), "no Settings tab, More tile or link points at the old addresses");
   assert.match(HTML, /<div class="pm-root" id="ibs-sms-root" hidden><\/div>/); assert.match(HTML, /<div class="sg-root" id="sg-root" hidden><\/div>/); assert.match(HTML, /<div class="pm-root" id="ibs-root" hidden><\/div>/);
-  assert.match(HTML, /inbox\.js\?v=20261213ce1/); assert.match(HTML, /dashboard\.js\?v=20261205pim1/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
+  assert.match(HTML, /inbox\.js\?v=20261213ce2/); assert.match(HTML, /dashboard\.js\?v=20261205pim1/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
   const css = cssText(), sg = fs.readFileSync(path.join(JS, "..", "css", "sms-gateway-settings.css"), "utf8");
   assert.ok(!/view-settings-(inbox|sms-gateway)/.test(css + sg), "the card styles follow the card to #ib-settings");
 });
@@ -3519,6 +3519,28 @@ test("contact panel: a number-only conversation reads Save as contact, adds it w
   const post = d.calls.find((c) => c.method === "POST" && c.path === `/sites/${A}/contacts/`);
   assert.deepEqual(post.body, { first_name: "Ana", last_name: "", mobile: "+639171234567", groups: [] });
   assert.equal(d.list().filter((c) => c === "GET " + BASE + "conversations/" + SM + "/").length, before + 1, "the conversation is read again");
+});
+
+/* The names the "Save as contact" sheet starts with, for a conversation named `display` whose contact block is `contact` */
+const sheetNames = async (display, contact = {}) => {
+  const d = await openText(textThread({ contacts_available: true, contact_id: null, first_name: "", last_name: "", ...contact }, { display_name: display }));
+  await d.click(d.press(d.$("ib-cpane"), "Save as contact"));
+  const sheet = d.doc.body.all((n) => n.classList.contains("ce-sheet"))[0];
+  return ["first_name", "last_name"].map((name) => sheet.all((n) => n.tagName === "INPUT" && n.id.endsWith("-" + name))[0].value);
+};
+
+test("save as contact: with no first name the conversation's name is split on its last space", async () => {
+  assert.deepEqual(await sheetNames("Lara Santos"), ["Lara", "Santos"]);
+  assert.deepEqual(await sheetNames("  Maria Clara   Dela Cruz "), ["Maria Clara Dela", "Cruz"]);
+  assert.deepEqual(await sheetNames("Lara"), ["Lara", ""]);
+});
+
+test("save as contact: an empty name, \"Customer\" or a phone number fills nothing", async () => {
+  for (const display of ["", "Customer", " cUSTOMER ", "0917 *** 4567", "+63 917 123 4567", "(0917) 123-4567"]) assert.deepEqual(await sheetNames(display), ["", ""], display);
+});
+
+test("save as contact: a first name the contact already has is kept", async () => {
+  assert.deepEqual(await sheetNames("Lara Santos", { first_name: "Ana" }), ["Ana", ""]);
 });
 
 test("contact panel: without contacts_available there is no button and the number stays as the server sent it", async () => {

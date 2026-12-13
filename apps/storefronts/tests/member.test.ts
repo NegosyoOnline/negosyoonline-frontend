@@ -127,6 +127,15 @@ const answer = { step: "code", message: "If this matches a member of this store,
 const unauth = json(401, { error: { code: "member_session_invalid", message: "Not signed in." } });
 const setCookies = (r: Response) => r.headers.getSetCookie();
 
+test("SIGNIN-AUTOFOCUS-MOBILE: the mobile number input has autofocus on load, with no error state; the other steps are untouched", async () => {
+  await withDjango({ me: unauth }, async () => {
+    const page = await (await signInGet(get("/dashboard/sign-in/"))).text();
+    assert.match(page, /<input id="contact"[^>]* required autofocus>/);
+    assert.equal((page.match(/autofocus/g) ?? []).length, 1);
+    assert.doesNotMatch(page, /aria-invalid/);
+  });
+});
+
 test("GET sign-in: a signed-out visitor gets the number box, no-store, no script of its own, and any old binding is cleared", async () => {
   await withDjango({ me: unauth }, async (seen) => {
     const r = await signInGet(get("/dashboard/sign-in/", `no_member_pre=${BINDING}`));

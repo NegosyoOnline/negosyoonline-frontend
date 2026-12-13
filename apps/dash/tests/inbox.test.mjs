@@ -844,7 +844,7 @@ test("the page and its two scripts: no inline handler, the combo is the house dr
   assert.match(css, /\.ib-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
   assert.doesNotMatch(css.slice(css.indexOf("G3 PR3")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/var\(--ov-gold\)/g, ""), /gold|#C9A646|#D9B93F/i); /* the Bulk SMS progress card borrows the Site readiness card edge (INBOX-FIX-7); focus borders stay light blue */
   assert.match(HTML, /inbox\.js\?v=20261204sm1/);
-  assert.match(HTML, /inbox-sms\.js\?v=20261124ml13/);
+  assert.match(HTML, /inbox-sms\.js\?v=20261213an1/);
   assert.match(HTML, /inbox-settings\.js\?v=20261124ml12/);
   assert.match(HTML, /inbox\.css\?v=20261201b44/);
   assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/);
@@ -2421,6 +2421,38 @@ test("sms New text: sending to a member posts member_id only; to a contact posts
   assert.equal(post[0].body.contact_id, "c1");
 });
 
+test("SMS-NEW-ANY-NUMBER util: a valid PH mobile becomes the Text option (formatted, +63 key), +63900 and short or foreign numbers get none, the body is mobile only", () => {
+  const u = boot({}).window.NOInboxSms.util;
+  const item = (q) => JSON.parse(JSON.stringify(u.numberItem(q)));
+  const want = { key: "n:+639641896268", kind: "number", id: "+639641896268", name: "0964 189 6268", label: "Text 0964 189 6268" };
+  for (const q of ["09641896268", "9641896268", "639641896268", "+639641896268", "0964 189 6268", "+63 964-189-6268", " 964 189 6268 "]) assert.deepEqual(item(q), want, q);
+  for (const q of ["", "Ana", "0964189626", "096418962688", "+63900 123 4567", "09001234567", "0864189626", "+14155550123", "+6396418962"]) assert.equal(u.numberItem(q), null, q);
+  assert.deepEqual(JSON.parse(JSON.stringify(u.composeBody(u.numberItem("09641896268"), "Hi", "k"))), { mobile: "+639641896268", text: "Hi", idempotency_key: "k" });
+});
+
+test("SMS-NEW-ANY-NUMBER: a typed valid number is the first option, shown even when a member also matches; sending posts mobile only and opens the conversation", async () => {
+  const d = await newSms({ contacts: true });
+  await typePick(d, "09641896268");
+  const sel = d.$("ib-sms-pick");
+  assert.equal(sel.children[1].textContent, "Text 0964 189 6268");
+  assert.equal(sel.children[1].getAttribute("data-tag"), "Number");
+  clickRow(d, "Text 0964 189 6268");
+  d.$("ib-sms-t").value = "Hello"; d.$("ib-sms-t").fire("input");
+  await d.click(d.press(d.$("ib-threadpane"), "Send text"));
+  const post = d.calls.filter((c) => c.method === "POST" && c.path === BASE + "sms/compose/");
+  assert.deepEqual(Object.keys(post[0].body).sort(), ["idempotency_key", "mobile", "text"]);
+  assert.equal(post[0].body.mobile, "+639641896268");
+  assert.ok(d.list().includes("GET " + BASE + `conversations/${SM}/`), "the new conversation is opened");
+});
+
+test("SMS-NEW-ANY-NUMBER: an invalid or +63900 number gets no Text option, and the empty state says to type a full number", async () => {
+  const d = await newSms();
+  d.s.members = [];
+  await typePick(d, "+63 900 123 4567");
+  assert.ok(!d.$("ib-sms-pick").children.some((o) => o.textContent.startsWith("Text ")));
+  assert.ok(pickCombo(d).textContent.includes("No members or contacts found. Type a full mobile number, like 0917 123 4567, to text it."));
+});
+
 test("sms New text: contacts are not searched and there is no Add contact button while the contacts status is off", async () => {
   const d = await newSms();
   assert.equal(d.$("ib-addc"), null);
@@ -2622,7 +2654,7 @@ test("SMS-MENU: the nav item, the More sheet tile and the route are in index.htm
   assert.match(sheet, /<a class="sheet-tile" href="\/sms\/" data-sheet-close data-sms-nav hidden>/, "the phone bottom bar is full: SMS Marketing is in the More sheet");
   assert.ok(!/<nav class="tabs[\s\S]*?<\/nav>/.exec(HTML)[0].includes("/sms/"), "not in the bottom bar");
   assert.ok(read("dashboard.js").includes('"/sms/": { view: "inbox", page: "sms"'));
-  assert.match(HTML, /inbox\.js\?v=20261204sm1/); assert.match(HTML, /inbox-sms\.js\?v=20261124ml13/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261201b44/);
+  assert.match(HTML, /inbox\.js\?v=20261204sm1/); assert.match(HTML, /inbox-sms\.js\?v=20261213an1/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261201b44/);
 });
 
 test("the reply box says where the reply goes: Messenger, email, website chat, text, per thread", async () => {

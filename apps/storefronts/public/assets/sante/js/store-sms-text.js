@@ -91,9 +91,26 @@
   function memberItems(list) {
     return pickable(list).map(function (m) { return { key: "m:" + m.id, kind: "member", id: m.id, name: m.name, label: m.label }; });
   }
-  /* The compose body: exactly one of member_id or contact_id. */
+  /* A typed Philippine mobile (SMS-NEW-ANY-NUMBER): 09XXXXXXXXX, 9XXXXXXXXX, 639XXXXXXXXX or +639XXXXXXXXX, spaces and dashes allowed; +63900 test numbers are refused.
+     Returns the 10 digits after +63 (9XXXXXXXXX), or "". */
+  function phNational(raw) {
+    var t = String(raw || "").replace(/[\s-]/g, "");
+    if (!/^(\+63|63|0)?9\d{9}$/.test(t)) return "";
+    var n = t.slice(-10);
+    return n.slice(0, 3) === "900" ? "" : n;
+  }
+  /* The picker's extra first option for a typed number: { key: "n:+639...", kind: "number", id: "+639...", name, label: "Text 0964 189 6268" }, or null. */
+  function numberItem(raw) {
+    var n = phNational(raw);
+    if (!n) return null;
+    var f = "0" + n.slice(0, 3) + " " + n.slice(3, 6) + " " + n.slice(6);
+    return { key: "n:+63" + n, kind: "number", id: "+63" + n, name: f, label: "Text " + f };
+  }
+  /* The compose body: exactly one of member_id, contact_id or mobile. */
   function composeBody(item, text, key) {
-    var b = {}; b[item.kind === "contact" ? "contact_id" : "member_id"] = item.id; b.text = text; b.idempotency_key = key;
+    var b = {};
+    if (item.kind === "number") b.mobile = item.id; else b[item.kind === "contact" ? "contact_id" : "member_id"] = item.id;
+    b.text = text; b.idempotency_key = key;
     return b;
   }
 
@@ -148,7 +165,7 @@
       sel.appendChild(D.el("option", { value: "" }, "Choose a member or contact"));
       var list = st.found.slice();
       if (st.pick && !list.some(function (m) { return m.key === st.pick.key; })) list.unshift(st.pick);
-      list.forEach(function (m) { sel.appendChild(D.el("option", { value: m.key, "data-tag": m.kind === "contact" ? "Contact" : "Member" }, m.label)); });
+      list.forEach(function (m) { sel.appendChild(D.el("option", { value: m.key, "data-tag": m.kind === "contact" ? "Contact" : m.kind === "number" ? "Number" : "Member" }, m.label)); });
       sel.value = st.pick ? st.pick.key : "";
     }
     var selNode = null, readyFn = null;
@@ -210,13 +227,17 @@
     }
     function emptyText(q) {
       if (String(q || "").trim().length < 2) return "Type at least 2 letters of a name or number";
-      return st.searching ? "Searching…" : "No members or contacts found. Only members with a verified mobile number can be texted.";
+      return st.searching ? "Searching…" : "No members or contacts found. Type a full mobile number, like 0917 123 4567, to text it.";
     }
     /* The search: at least two characters, 300 ms after the last key; members and (while contacts are on) contacts; only the newest answer is used. */
     function search(raw) {
       if (st.timer) clearTimeout(st.timer);
       var q = String(raw || "").trim(), run = ++st.srun;
       if (q.length < 2) { st.q = q; st.searching = false; st.found = []; if (selNode) { fillSelect(selNode); selNode.ibRedraw(); } return; }
+      var num = numberItem(q);
+      /* a valid number is offered at once, first, whatever else the members and contacts search finds */
+      st.found = (num ? [num] : []).concat(st.found.filter(function (m) { return m.kind !== "number"; }));
+      if (num && selNode) { fillSelect(selNode); selNode.ibRedraw(); }
       st.searching = true;
       st.timer = setTimeout(function () {
         st.timer = null;
@@ -227,7 +248,7 @@
           if (r.some(function (x) { return x.status === 401; })) return;
           var a = r[0] && r[0].ok && r[0].data ? memberItems(r[0].data.members) : [];
           var b = r[1] && r[1].ok && r[1].data ? contactItems(r[1].data.results) : [];
-          st.found = a.concat(b); st.searching = false; st.q = q;
+          st.found = (num ? [num] : []).concat(a, b); st.searching = false; st.q = q;
           if (selNode) { fillSelect(selNode); selNode.ibRedraw(); }
         });
       }, 300);
@@ -272,5 +293,5 @@
 
   window.NOStoreInboxSms = { compose: compose,
     util: { available: available, enabled: enabled, isRef: isRef, maxOf: maxOf, problem: problem, chip: chip, offText: offText,
-      phoneOffline: phoneOffline, notReady: notReady, pickable: pickable, memberItems: memberItems, contactItems: contactItems, composeBody: composeBody, refusal: refusal, OFFLINE: OFFLINE, OPTED_OUT: OPTED_OUT } };
+      phoneOffline: phoneOffline, notReady: notReady, pickable: pickable, memberItems: memberItems, contactItems: contactItems, numberItem: numberItem, composeBody: composeBody, refusal: refusal, OFFLINE: OFFLINE, OPTED_OUT: OPTED_OUT } };
 })();

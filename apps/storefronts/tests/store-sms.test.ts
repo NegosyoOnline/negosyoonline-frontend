@@ -160,7 +160,7 @@ test("the SMS Marketing page (store): the Partnership menu with SMS Marketing on
   const page = await res.text();
   for (const id of ["view-inbox", "ib-root", "ib-live", "pp-dash-store-sms"]) assert.match(page, new RegExp(`id="${id}"`), id);
   // the menu: Prospects, My Team, Inbox (EMAIL-MARKETING-DECISIONS), SMS Marketing (current, directly below Inbox), Academy, Media Library, Settings; no Email Marketing while the email switch is off (fail closed)
-  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/span>[^]*My Team<\/span>[^]*<a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/" data-phq="store-inbox-tab">[^]*Inbox<\/span><\/a>\s*<a class="sec-tab active" href="\/dashboard\/partnership\/store-sms\/" aria-current="page" data-phq="store-sms-tab">[^]*SMS Marketing<\/span><\/a>[^]*Academy<\/span>[^]*Media Library<\/span>[^]*Settings<\/span>/);
+  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/span>[^]*Contacts<\/span>[^]*<a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/" data-phq="store-inbox-tab">[^]*Inbox<\/span><\/a>\s*<a class="sec-tab active" href="\/dashboard\/partnership\/store-sms\/" aria-current="page" data-phq="store-sms-tab">[^]*SMS Marketing<\/span><\/a>[^]*Academy<\/span>[^]*Media Library<\/span>[^]*Settings<\/span>/);
   assert.doesNotMatch(page, /Store Contacts|store-contacts/);
   assert.doesNotMatch(page, /Store Inbox|Store Prospect List|store-prospects|Store SMS|Email Marketing|store-email-tab/);
   assert.match(page, /<title>[^<]*SMS Marketing/);
@@ -457,7 +457,7 @@ test("the Text (SMS) pieces of the owner's Inbox (store-sms-text.js): 160 charac
   const window: Record<string, unknown> = { addEventListener() {} };
   const context = vm.createContext({ window, document: { getElementById: () => null, createElement: () => ({ setAttribute() {}, appendChild() {} }) }, console, Promise, setTimeout, clearTimeout, Intl, URLSearchParams });
   vm.runInContext(readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8"), context, { filename: "store-sms-text.js" });
-  const u = (window.NOStoreInboxSms as { util: Record<string, (...a: unknown[]) => unknown> }).util;
+  const u = (window.NOStoreInboxSms as { util: Record<string, (...a: unknown[]) => Record<string, unknown>> }).util;
   const j = (x: unknown) => JSON.parse(JSON.stringify(x));
   assert.equal(u.maxOf({ max_length: 70 }), 160);
   assert.equal(u.problem("Hello Ana!", 160), "");
@@ -493,4 +493,19 @@ test("the owner gateway routes are on the allow-list and the prospects drawer lo
   for (const k of ["register", "rotate", "disable", "step-up"]) assert.equal(plan("POST", `sms-gateway/${k}`, {}, { a: 1 })?.path, `sms-gateway/${k}`);
   assert.deepEqual(plan("GET", "inquiries/conversations", { channel: "sms", contact_mobile: "+639175550001", evil: "x" })?.payload, { channel: "sms", contact_mobile: "+639175550001" });
   assert.deepEqual(plan("GET", "inquiries/conversations", { channel: "nosms", contact_email: "a@b.test" })?.payload, { channel: "nosms", contact_email: "a@b.test" });
+});
+
+test("SMS-NEW-ANY-NUMBER (store-sms-text.js, real script in a vm): a valid PH mobile becomes the Text option with an n:+63 key; +63900, short and foreign numbers get none; the body is mobile only", () => {
+  const window: Record<string, unknown> = { NOOwner: {} };
+  const context = vm.createContext({ window, document: {}, console });
+  vm.runInContext(readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8"), context, { filename: "store-sms-text.js" });
+  const u = (window.NOStoreInboxSms as { util: Record<string, (...a: unknown[]) => Record<string, unknown>> }).util;
+  const want = { key: "n:+639641896268", kind: "number", id: "+639641896268", name: "0964 189 6268", label: "Text 0964 189 6268" };
+  for (const q of ["09641896268", "9641896268", "639641896268", "+639641896268", "0964 189 6268", "+63 964-189-6268"]) assert.deepEqual({ ...u.numberItem(q) }, want, q);
+  for (const q of ["", "Ana", "0964189626", "096418962688", "+63900 123 4567", "09001234567", "+14155550123"]) assert.equal(u.numberItem(q), null, q);
+  assert.deepEqual({ ...u.composeBody(u.numberItem("09641896268"), "Hi", "k") }, { mobile: "+639641896268", text: "Hi", idempotency_key: "k" });
+  assert.deepEqual({ ...u.composeBody({ kind: "member", id: "m1" }, "Hi", "k") }, { member_id: "m1", text: "Hi", idempotency_key: "k" });
+  const src = readFileSync(path.join(PUBLIC, "js", "store-sms-text.js"), "utf8");
+  assert.match(src, /Type a full mobile number, like 0917 123 4567, to text it\./);
+  assert.doesNotMatch(src, /Only members with a verified mobile number can be texted/);
 });

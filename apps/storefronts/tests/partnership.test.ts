@@ -133,7 +133,7 @@ test("no hub answer (404 from the backend): the page renders the zero and empty 
 test("the empty states render from EMPTY_HUB: Prospects and My Team with count 0, stage chips and search kept", () => {
   const h = LABELLED(EMPTY_HUB);
   assert.match(h, /Prospects<\/span> <span class="sec-count tnum">0<\/span>/);
-  assert.match(h, /My Team<\/span> <span class="sec-count tnum">0<\/span>/);
+  assert.match(h, /Contacts<\/span> <span class="sec-count tnum">0<\/span>/);
   assert.match(h, /No prospects yet/);
   assert.match(h, /No team members yet/);
   assert.match(h, /data-phq-search="prospects"/);
@@ -143,7 +143,7 @@ test("the empty states render from EMPTY_HUB: Prospects and My Team with count 0
 
 test("the five tabs show their counts, and Media Library the count from the member's own media", async () => {
   const h = await text(await partnershipPage(dashOf(fake(base()))));
-  for (const label of ["Prospects", "My Team", "Academy", "Media Library", "Settings"]) assert.match(h, new RegExp(`data-phq-tab="[a-z]+"[^>]*>[\\s\\S]*?${label}`));
+  for (const label of ["Prospects", "Contacts", "Academy", "Media Library", "Settings"]) assert.match(h, new RegExp(`data-phq-tab="[a-z]+"[^>]*>[\\s\\S]*?${label}`));
   assert.match(h, /Academy<\/span> <span class="sec-count tnum">1\/3<\/span>/);
   assert.match(h, /Media Library<\/span> <span class="sec-count tnum">7<\/span>/);
 });
@@ -285,7 +285,7 @@ test("the route and its assets exist, the script writes no HTML, and the CSS has
 
 test("Member and Distributor see the same page; the Distributor adds only the SMS Marketing tab", async () => {
   /* and, since DIST-CONTACTS-IN-MY-TEAM, their own contacts screen is their whole My Team (one card, its sheet and its scripts, DIST-MY-TEAM-ONE-TABLE), so the My Team body and its menu count are left out of the comparison */
-  const strip = (h: string) => h.replace(/<div id="phq-sec-team"[\s\S]*?(?=<div id="phq-sec-academy")/, "").replace(/(My Team<\/span>) <span class="sec-count tnum">\d+<\/span>/, "$1").replace(/<(?:script|link)[^>]*(?:owner-dash|phone-box|store-contacts|pack-sms-base)[^>]*>(?:<\/script>)?/g, "").replace(/<a class="sec-tab" href="\/dashboard\/partnership\/sms\/"[\s\S]*?<\/a>/, "").replace(/<section class="phq-card rank-hero"[\s\S]*?<\/section>/, "").replace(/<div><dt>Membership<\/dt>[\s\S]*?<\/div>\s*<div><dt>Current rank<\/dt>[\s\S]*?<\/div>/, ""); // the hero differs by design: a distributor is at the Distributor milestone
+  const strip = (h: string) => h.replace(/<div id="phq-sec-team"[\s\S]*?(?=<div id="phq-sec-academy")/, "").replace(/(Contacts<\/span>) <span class="sec-count tnum">\d+<\/span>/, "$1").replace(/<(?:script|link)[^>]*(?:owner-dash|phone-box|store-contacts|pack-sms-base)[^>]*>(?:<\/script>)?/g, "").replace(/<a class="sec-tab" href="\/dashboard\/partnership\/sms\/"[\s\S]*?<\/a>/, "").replace(/<section class="phq-card rank-hero"[\s\S]*?<\/section>/, "").replace(/<div><dt>Membership<\/dt>[\s\S]*?<\/div>\s*<div><dt>Current rank<\/dt>[\s\S]*?<\/div>/, ""); // the hero differs by design: a distributor is at the Distributor milestone
   const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
   const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor", capabilities: { sms_marketing: true } })))));
   assert.equal(strip(m).replace(/\s+/g, " "), strip(d).replace(/\s+/g, " "));
@@ -408,7 +408,7 @@ test("My Team shows name, Member or Distributor, and the joined date; escaped", 
   assert.match(team, />Distributor</);
   assert.match(team, /Nov 2[12], 2026|2[12] Nov/);
   assert.doesNotMatch(team, /no id/);
-  assert.match(h, /My Team<\/span> <span class="sec-count tnum">2<\/span>/);
+  assert.match(h, /Contacts<\/span> <span class="sec-count tnum">2<\/span>/);
 });
 
 test("the phone layout has no sideways scroll: the tables become stacked cards under 640px", () => {

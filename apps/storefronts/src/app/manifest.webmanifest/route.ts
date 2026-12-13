@@ -11,7 +11,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!onInstallHost(request)) return neutralNotFound();
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
-  return new Response(JSON.stringify(manifestFor(site)), {
+  return new Response(JSON.stringify(manifestFor()), {
     headers: {
       "Content-Type": "application/manifest+json; charset=utf-8",
       "Cache-Control": "private, no-cache",

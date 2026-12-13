@@ -1,22 +1,22 @@
-/* The app's install card, "Install app" menu item and "New version" notice on the member dashboard (ClickUp z8uq9mte70). Santé green, 44px touch targets. */
-.pwa-card { display: flex; gap: 14px; align-items: flex-start; box-sizing: border-box; margin: 0 0 16px; padding: 14px 16px; border-radius: 14px; background: var(--sante-green-tint, #eaf7ee); border: 1px solid rgb(10 161 74 / .25); color: #1b2b22; }
+/* The app's install card, "Install app" menu item and "New version" notice on the member dashboard (ClickUp z8uq9mte70). TWC navy and blue, 44px touch targets. */
+.pwa-card { display: flex; gap: 14px; align-items: flex-start; box-sizing: border-box; margin: 0 0 16px; padding: 14px 16px; border-radius: 14px; background: #eef1fb; border: 1px solid rgb(5 53 214 / .25); color: #141a33; }
 .pwa-card[hidden], .pwa-card [hidden], .pwa-update[hidden], .pwa-item[hidden] { display: none !important; }
 .pwa-card-icon { flex: none; width: 48px; height: 48px; border-radius: 12px; }
 .pwa-card-body { flex: 1; min-width: 0; }
 .pwa-card-title { margin: 0; font-weight: 800; font-size: 16px; }
-.pwa-card-text { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: #3b4c43; }
+.pwa-card-text { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: #4a5170; }
 .pwa-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.pwa-btn { min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--sante-green-dark, #03572d); color: #fff; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
-.pwa-btn-quiet { background: transparent; color: var(--sante-green-dark, #03572d); }
-.pwa-btn:focus-visible, .pwa-item:focus-visible, .pwa-update-btn:focus-visible { outline: 3px solid var(--sante-green, #0aa14a); outline-offset: 2px; }
+.pwa-btn { min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #02124e; color: #fff; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+.pwa-btn-quiet { background: transparent; color: #02124e; }
+.pwa-btn:focus-visible, .pwa-item:focus-visible, .pwa-update-btn:focus-visible { outline: 3px solid #0535d6; outline-offset: 2px; }
 .pwa-item { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 11px 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 600; font-size: 14px; text-align: left; cursor: pointer; }
-.pwa-item:hover { background: rgb(10 161 74 / .08); }
+.pwa-item:hover { background: rgb(5 53 214 / .08); }
 .pwa-item-li { list-style: none; }
 .pwa-update { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 450; display: flex; justify-content: center; }
-.pwa-update-btn { min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: #17201b; color: #fff; font: inherit; font-weight: 700; font-size: 15px; box-shadow: 0 10px 28px rgb(0 0 0 / .3); cursor: pointer; }
-html[data-theme="dark"] .pwa-card { background: #12301e; color: #e6ede9; border-color: #2c3a33; }
+.pwa-update-btn { min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: #141a33; color: #fff; font: inherit; font-weight: 700; font-size: 15px; box-shadow: 0 10px 28px rgb(0 0 0 / .3); cursor: pointer; }
+html[data-theme="dark"] .pwa-card { background: #0b1a4a; color: #e6ede9; border-color: #2a3566; }
 html[data-theme="dark"] .pwa-card-text { color: #a9b8b0; }
-html[data-theme="dark"] .pwa-btn { background: var(--sante-green, #0aa14a); color: #04180d; }
-html[data-theme="dark"] .pwa-btn-quiet { background: transparent; color: #8fe0ae; }
+html[data-theme="dark"] .pwa-btn { background: #0535d6; color: #fff; }
+html[data-theme="dark"] .pwa-btn-quiet { background: transparent; color: #9db4ff; }
 html[data-theme="dark"] .pwa-update-btn { background: #e6ede9; color: #121a15; }
 @media (min-width: 1025px) { .pwa-update { bottom: 24px; } }

@@ -17,9 +17,10 @@ export const START_PATH = "/dashboard/";
 /** A3, the install prompt (the dashboard's "Install app" menu item and card, the iPhone steps, the in-app-browser note). false hides all of it while A1 (installable) and
     A2 (offline page, update notice) stay on. Code constant, no env var. */
 export const INSTALL_PROMPT_ENABLED = true;
-/** The ONE place the literal app name is written: used only when a site has no display_name. Everything else reads the site record. */
-export const NAME_FALLBACK = "TWC"; // Coach Ed, TWC-APP-NAME: "name the app TWC"
-export const COLOR_FALLBACK = "#0aa14a"; // the Santé logo green (css/sante-tokens.css --sante-green)
+/** The app's name, fixed: the app exists only on the member host, which is the TWC site (Coach Ed, TWC-APP-NAME: "name the app TWC"). Not read from the site record. */
+export const APP_NAME = "TWC";
+/** The app's theme colour, fixed: TWC navy (the TWC-SITE mockup's --navy). Not read from the site record. */
+export const THEME_COLOR = "#02124e";
 /** The launch colour (Android splash via the manifest background_color, iPhone launch images, the in-app loader). White, because the TWC team icon is dark blue and gold art
     on its own opaque white square: on the TWC brand navy (#02124e, twc-team-site mockup --navy) the T and the C would disappear. One constant to change (and the launch PNGs). */
 export const LAUNCH_BACKGROUND = "#ffffff";
@@ -34,32 +35,9 @@ export function onInstallHost(request: Request, source: Record<string, string | 
   return cleanHost(request.headers.get("host")).replace(/:\d+$/, "") === target;
 }
 
-/** The app name: the site's display name, "TWC" when it has none. */
-export function appName(site: Pick<Site, "display_name">): string {
-  return site.display_name.trim() || NAME_FALLBACK;
-}
-
-/** The theme colour: the site's accent colour when it is a plain #rgb or #rrggbb, else the Santé green. */
-export function themeColor(site: Pick<Site, "accent_color">): string {
-  const color = site.accent_color.trim();
-  return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(color) ? color.toLowerCase() : COLOR_FALLBACK;
-}
-
-/** The short name under the home-screen icon: the name itself when it fits in 12 characters, else its leading words that do. */
-export function shortName(name: string): string {
-  if (name.length <= 12) return name;
-  let out = "";
-  for (const word of name.split(/\s+/)) {
-    const next = out ? `${out} ${word}` : word;
-    if (next.length > 12) break;
-    out = next;
-  }
-  return out || name.slice(0, 12);
-}
-
 /** The page-facing meta for a site stamped installable (site.pwa), or undefined. */
-export function pwaMeta(site: Pick<Site, "display_name" | "accent_color" | "pwa">): PwaMeta | undefined {
-  return site.pwa === true ? { name: appName(site), color: themeColor(site) } : undefined;
+export function pwaMeta(site: Pick<Site, "pwa">): PwaMeta | undefined {
+  return site.pwa === true ? { name: APP_NAME, color: THEME_COLOR } : undefined;
 }
 
 export const ICON_192 = "img/app-icon-192.png";
@@ -85,14 +63,14 @@ export const LAUNCH_IMAGES: readonly (readonly [number, number, number, number, 
 export const launchImage = (w: number, h: number): string => `img/app-launch-${w}x${h}.png`;
 
 /** The web app manifest of the installable site. start_url is the dashboard, scope the whole site (the worker itself only covers /dashboard/). */
-export function manifestFor(site: Pick<Site, "display_name" | "accent_color">): Record<string, unknown> {
-  const name = appName(site);
-  const color = themeColor(site);
+export function manifestFor(): Record<string, unknown> {
+  const name = APP_NAME;
+  const color = THEME_COLOR;
   return {
     id: START_PATH, // a relative path, so the identity follows whichever host serves the app (no hostname is written anywhere)
     name,
-    short_name: shortName(name),
-    description: `${name}: your member dashboard.`,
+    short_name: name,
+    description: `${name} member dashboard`,
     start_url: START_PATH,
     scope: "/",
     display: "standalone",

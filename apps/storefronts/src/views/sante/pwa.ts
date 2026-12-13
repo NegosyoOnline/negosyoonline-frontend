@@ -66,7 +66,7 @@ export function pwaNotice(meta: PwaMeta | undefined): Markup {
 }
 
 /** The offline page: the icon, one line, and a link back to the dashboard. No script, no member data. */
-export function offlineDocument(storeName: string, color = ""): Markup {
+export function offlineDocument(storeName: string): Markup {
   return html`<!doctype html>
 <html lang="en">
 <head>
@@ -76,7 +76,7 @@ export function offlineDocument(storeName: string, color = ""): Markup {
 <title>You are offline | ${storeName}</title>
 <link rel="stylesheet" href="${asset(OFFLINE_STYLE)}">
 </head>
-<body${color ? html` style="--off-accent:${color}"` : ""}>
+<body>
 <main class="off">
 <img class="off-icon" src="${asset(ICON_192)}" alt="" width="96" height="96">
 <h1>You are offline</h1>

@@ -14,7 +14,7 @@ import { GET as landingGet } from "../src/app/funnel/membership-pack/route.ts";
 import { GET as checkoutGet } from "../src/app/funnel/membership-pack/checkout/route.ts";
 import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
 import { resetSiteLookupCache } from "../src/lib/django.ts";
-import { LAUNCH_IMAGES, activeWorkerScript, killWorkerScript, manifestFor, onInstallHost, precacheList, shortName, workerScript, INSTALL_PROMPT_ENABLED } from "../src/lib/pwa.ts";
+import { LAUNCH_IMAGES, activeWorkerScript, killWorkerScript, manifestFor, onInstallHost, precacheList, workerScript, INSTALL_PROMPT_ENABLED } from "../src/lib/pwa.ts";
 import { chrome, homeDocument } from "../src/views/sante/member.ts";
 import { pwaCard, pwaHead, pwaInstallItem } from "../src/views/sante/pwa.ts";
 import { html } from "../src/lib/html.ts";
@@ -63,13 +63,14 @@ test("manifest: the member host gets the Santé app, with relative values only",
   assert.match(r.headers.get("cache-control") ?? "", /^private\b/);
   assert.equal(r.headers.get("vary"), "Host");
   const m = await r.json();
-  assert.equal(m.name, "Santé Barley PH");
-  assert.equal(m.short_name, "Santé Barley");
+  assert.equal(m.name, "TWC");
+  assert.equal(m.short_name, "TWC");
+  assert.equal(m.description, "TWC member dashboard");
   assert.equal(m.start_url, "/dashboard/");
   assert.equal(m.id, "/dashboard/");
   assert.equal(m.scope, "/");
   assert.equal(m.display, "standalone");
-  assert.equal(m.theme_color, "#0aa14a");
+  assert.equal(m.theme_color, "#02124e");
   assert.deepEqual(m.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes} ${i.purpose}`), ["192x192 any", "512x512 any", "512x512 maskable"]);
   for (const icon of m.icons) assert.match(icon.src, /^\/assets\/sante\/img\/app-icon-[a-z0-9-]+\.png\?v=[0-9a-f]{8}$/);
   assert.doesNotMatch(JSON.stringify(m), /https?:|example\.test/);
@@ -81,12 +82,15 @@ test("manifest: two different hosts mapped to the same Santé site give the same
   assert.equal(one, two);
 });
 
-test("manifest: name falls back to TWC, colour to the Santé green", async () => {
-  const m = await (await call(manifestGet, A, "/manifest.webmanifest", A, { [A]: { ...SANTE, display_name: " ", accent_color: "red;" } })).json();
-  assert.equal(m.name, "TWC");
-  assert.equal(m.short_name, "TWC");
-  assert.equal(m.background_color, "#ffffff");
-  assert.equal(m.theme_color, "#0aa14a");
+test("manifest: name and colour are fixed (TWC, TWC navy) whatever the site record says", async () => {
+  for (const site of [SANTE, { ...SANTE, display_name: " ", accent_color: "red;" }, { ...SANTE, display_name: "Santé Claim Test Store", accent_color: "#ff0000" }]) {
+    const m = await (await call(manifestGet, A, "/manifest.webmanifest", A, { [A]: site })).json();
+    assert.equal(m.name, "TWC");
+    assert.equal(m.short_name, "TWC");
+    assert.equal(m.theme_color, "#02124e");
+    assert.equal(m.background_color, "#ffffff");
+    assert.doesNotMatch(JSON.stringify({ ...m, icons: [] }), /Sant|Barley|0aa14a/i);
+  }
 });
 
 test("manifest: a second store, an unknown host, an unset member host and any other method get the neutral 404", async () => {
@@ -105,14 +109,8 @@ test("onInstallHost compares the Host header to STOREFRONT_MEMBER_HOST without a
   assert.equal(onInstallHost(at("app-one.example.test"), {}), false);
 });
 
-test("shortName keeps a name that fits and trims at a word otherwise", () => {
-  assert.equal(shortName("Santé PH"), "Santé PH");
-  assert.equal(shortName("Santé Barley PH"), "Santé Barley");
-  assert.equal(shortName("Supercalifragilistic"), "Supercalifra");
-});
-
 test("head tags: the home and the sign-in page carry them on the member host only", async () => {
-  const tags = /<link rel="manifest" href="\/manifest\.webmanifest">[\s\S]*<meta name="theme-color" content="#0aa14a">[\s\S]*apple-mobile-web-app-capable[\s\S]*rel="apple-touch-icon"/;
+  const tags = /<link rel="manifest" href="\/manifest\.webmanifest">[\s\S]*<meta name="theme-color" content="#02124e">[\s\S]*apple-mobile-web-app-capable[\s\S]*apple-mobile-web-app-title" content="TWC">[\s\S]*rel="apple-touch-icon"/;
   const home = await (await call(homeGet, A, "/", A, { [A]: SANTE })).text();
   assert.match(home, tags);
   const signIn = await (await call(signInGet, A, "/dashboard/sign-in/", A, { [A]: SANTE })).text();
@@ -220,7 +218,7 @@ test("dashboard pages: signed in on the installable site they carry the head tag
 
 test("the install prompt flag hides the card and the menu item, and nothing else", () => {
   assert.equal(INSTALL_PROMPT_ENABLED, true);
-  const meta = { name: "TWC", color: "#0aa14a" };
+  const meta = { name: "TWC", color: "#02124e" };
   assert.match(pwaCard(meta, true).value, /data-pwa-card/);
   assert.equal(pwaCard(meta, false).value, "");
   assert.match(pwaInstallItem(meta, "a", true).value, /Install app/);
@@ -239,6 +237,8 @@ test("the worker route and the offline page: the member host only", async () => 
   assert.equal(o.status, 200);
   const page = await o.text();
   assert.match(page, /You are offline/);
+  assert.match(page, /<title>You are offline \| TWC<\/title>/);
+  assert.doesNotMatch(page, /Sant|0aa14a|off-accent/);
   assert.doesNotMatch(page, /<script/);
   for (const handler of [workerGet, offlineGet]) {
     assert.equal((await call(handler, "second.example.test", "/x", A, { [A]: SANTE, "second.example.test": SECOND })).status, 404);
@@ -497,6 +497,15 @@ test("page script: installed (standalone) hides everything; a dismissed iPhone c
 });
 
 test("manifest values come only from the request's site: no hostname in the generator", () => {
-  const m = JSON.stringify(manifestFor(SANTE));
+  const m = JSON.stringify(manifestFor());
   assert.doesNotMatch(m, /https?:\/\/|\.com|\.test/);
+});
+
+test("the install card and offline page sheets use TWC navy and blue, never the Santé green", () => {
+  for (const file of ["css/pwa.css", "css/pwa-offline.css"]) {
+    const css = readFileSync(path.join(import.meta.dirname, "../public/assets/sante", file), "utf8");
+    assert.match(css, /#02124e/, file);
+    assert.match(css, /#0535d6/, file);
+    assert.doesNotMatch(css, /0aa14a|10 161 74|sante-green|03572d|eaf7ee/, file);
+  }
 });

@@ -691,7 +691,8 @@ test("photo fetch path: a dead session answers JSON signed_out; the script and t
   assert.doesNotMatch(js, /\n\s+form\.submit\(\);\n\s+\}, "image\/jpeg"/); // the crop save no longer navigates the page
 });
 
-test("z8uq9mtbr3: an in-place Accept removes the row's own Pending badge before the Accepted chip goes in", () => {
+test("z8uq9mtbr3: an in-place Accept removes the row's own Pending badge before the Accepted chip goes in", async () => {
+  const { readFileSync } = await import("node:fs");
   const js = readFileSync(new URL("../public/assets/sante/js/pack-account.js", import.meta.url), "utf8");
   const at = js.indexOf('form.closest("li")');
   assert.ok(at > 0 && js.indexOf('.badge.pend', at) > at, "the form's own li is searched for .badge.pend");

@@ -6,9 +6,14 @@ import { html, type Markup } from "../../lib/html.ts";
 
 export const AGREEMENT_PDF_PATH = "/funnel/membership-pack/membership-terms.pdf";
 /* TWCinc constants.py and registration.py: the words of these pages. */
-export const MEMBERSHIP_TERMS_URL = "https://www.santebarleyph.com/";
 export const MEMBERSHIP_TERMS_LABEL = "Membership Terms";
 export const TERMS_ERROR = "Please agree to the Santé Membership Terms to continue.";
+
+/** Where the terms link goes when the popup script does not run: the terms PDF of the shown version on the page's own host (the host is the one
+    the visitor is on, never a fixed address), or the site's home when no version is published. */
+export function termsHref(version: number | null): string {
+  return version !== null ? `${AGREEMENT_PDF_PATH}?v=${version}` : "/";
+}
 
 /** The hidden version field, the tick and its error line. */
 export function termsField(version: number | null, posted: Record<string, string>, fieldErrors: Record<string, string>): Markup {
@@ -16,7 +21,7 @@ export function termsField(version: number | null, posted: Record<string, string
   <input type="hidden" name="agreement_version_id" value="${version ?? ""}">
   <label class="pp-co-agree pp-ob-terms" for="dt-terms">
     <input type="checkbox" id="dt-terms" name="terms" value="1"${posted.terms ? html` checked` : ""}>
-    <span>I have read and agree to the <a class="lnk" href="${MEMBERSHIP_TERMS_URL}" target="_blank" rel="noopener noreferrer" data-terms-popup>Sant&eacute; ${MEMBERSHIP_TERMS_LABEL}&nbsp;&#8599;</a>.</span>
+    <span>I have read and agree to the <a class="lnk" href="${termsHref(version)}" target="_blank" rel="noopener noreferrer" data-terms-popup>Sant&eacute; ${MEMBERSHIP_TERMS_LABEL}&nbsp;&#8599;</a>.</span>
   </label>
   ${fieldErrors.terms ? html`<p class="err pp-ob-terms-err">${fieldErrors.terms}</p>` : ""}`;
 }

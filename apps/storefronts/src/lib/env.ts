@@ -7,7 +7,7 @@
                              variables set never talks to production.
    STOREFRONT_HOST_ALIASES   local use only: "www.santetest.com=demo-store.negosyotest.com",
                              comma-separated. Unset on Vercel.
-   STOREFRONT_MEMBER_HOST    the one host that serves the member dashboard (e.g. "santebarleyph.com"). Set, the member routes
+   STOREFRONT_MEMBER_HOST    the one host that serves the member dashboard (the official Santé site's host). Set, the member routes
                              (/dashboard/**) of the site served at that host answer a redirect to it on every other host mapped
                              to the same site (src/lib/member-host.ts). Unset or empty: no redirect anywhere (local, staging, tests). */
 

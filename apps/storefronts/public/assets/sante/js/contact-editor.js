@@ -327,7 +327,7 @@
       var rank = null, origRank = "", rankValue = "", rankBox = null;
       if (mg) {
         account = section("Account");
-        if (typeof mg.member_id === "string" && mg.member_id) {
+        if ((typeof mg.member_id === "string" && mg.member_id) || (typeof mg.invite_id === "string" && mg.invite_id)) {
           username = textInput("username", origUser, { maxlength: "80", autocapitalize: "none", spellcheck: "false" });
           add(account, field("username", "Username", username, username, "Their referral link uses this username. Changing it stops old links."));
         }

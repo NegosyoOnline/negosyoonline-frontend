@@ -50,7 +50,7 @@ const VERSIONS: Record<string, string> = {
   "js/signin-country.js": "0282e01f", // the sign-in mobile box's country picker (SIGNIN-COUNTRY-DROPDOWN, ClickUp z8uq9mrr6p)
   "css/signin-country.css": "1f6a6a48", // its colours and layout
   "css/contact-editor.css": "3755c2ef", // the one contact editor's look, the same file as the dash's (CONTACT-PANEL-EDIT, ClickUp z8uq9mtbwh)
-  "js/contact-editor.js": "1f753c8f", // the one contact editor, the same file as the dash's (ClickUp z8uq9mtbwh)
+  "js/contact-editor.js": "e86153e1", // the one contact editor, the same file as the dash's (ClickUp z8uq9mtbwh)
   "js/phone-box.js": "6c8d9e3e", // this storefront's own file: the +63 mobile box for forms a script builds (window.NOPhone) and for input[data-pp-phone] (ClickUp z8uq9mqb9a, MOBILE-INPUTS); pack-phone.js stays the TWCinc copy
   "js/pack-otp.js": "08e878d8",
   "js/pack-busy.js": "cd6351f6",

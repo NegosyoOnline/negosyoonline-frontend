@@ -566,6 +566,14 @@ test("Main group of a plain contact is a read-only Prospect with the server's no
   assert.deepEqual(h.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ first_name: "Anna" }]);
 });
 
+test("Username shows for an unclaimed Legacy person (invite, no member yet) and its change is saved", async () => {
+  const h = await uplineHarness({ editable: true, kind: "distributor", choice: "distributor", kinds: KINDS, invite_id: "inv_1", member_id: null, username: "ana" }, () => FOUND);
+  assert.equal(h.byId("username").value, "ana");
+  h.byId("username").value = "ana_new";
+  await h.save();
+  assert.deepEqual(h.calls.filter((c) => c.m === "PATCH").map((c) => c.body), [{ username: "ana_new" }]);
+});
+
 test("Rank is preselected from the main group block's rank", async () => {
   const choices = [{ options: [{ code: "director", label: "Director" }, { code: "gold_ed", label: "Gold ED" }] }];
   const h = await uplineHarness({ editable: true, kind: "distributor", choice: "distributor", rank: "gold_ed", kinds: KINDS, choices, invite_id: "inv_1" }, () => FOUND);

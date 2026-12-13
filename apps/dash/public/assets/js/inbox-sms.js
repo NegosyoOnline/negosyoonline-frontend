@@ -143,7 +143,7 @@
       back.appendChild(ui.icon("M15 6l-6 6 6 6")); back.appendChild(h("span", "", ui.home || "Inbox"));
       back.addEventListener("click", function () { stop(); ui.back(); });
       var nm = h("div", "ib-tname"); nm.appendChild(h("h2", "", "New SMS"));
-      nm.appendChild(h("p", "ib-sub", "Text one of your members. For orders and member service only. No promotions."));
+      nm.appendChild(h("p", "ib-sub", "Text a member, a contact or any mobile number. For orders and member service only. No promotions."));
       add(row, back, nm);
       if (st.contacts) {
         var acts = h("div", "ib-hacts");

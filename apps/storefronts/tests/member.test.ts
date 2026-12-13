@@ -136,6 +136,12 @@ test("SIGNIN-AUTOFOCUS-MOBILE: the mobile number input has autofocus on load, wi
   });
 });
 
+test("SIGNIN-AUTOFOCUS-MOBILE: the number step's sheet shows no ring or border change on the focused mobile box (only the caret)", () => {
+  const css = readFileSync(new URL("../public/assets/sante/css/signin-country.css", import.meta.url), "utf8");
+  assert.match(css, /\.sc-card \.sc-phone:focus-within \{ box-shadow: none !important; \}/);
+  assert.match(css, /\.sc-card \.sc-phone:not\(\.bad\):focus-within \{ border-color: #E2E2E2 !important; \}/);
+});
+
 test("GET sign-in: a signed-out visitor gets the number box, no-store, no script of its own, and any old binding is cleared", async () => {
   await withDjango({ me: unauth }, async (seen) => {
     const r = await signInGet(get("/dashboard/sign-in/", `no_member_pre=${BINDING}`));

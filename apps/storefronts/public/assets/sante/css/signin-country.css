@@ -12,3 +12,6 @@
 .sc-cc .pk-select > select { display: block; }
 @media (max-width: 400px) { .sc-cc { width: 104px; } .sc-cc .pk-select-box { padding-left: 10px; } .sc-cc-code { left: 10px; } }
 html[data-theme="dark"] .e4 .sc-cc .pk-select-box { background: transparent; }
+/* SIGNIN-AUTOFOCUS-MOBILE (Coach Ed, 2026-12-13): the mobile box takes focus on load and keeps K6's look, no ring and no border change, only the caret. This sheet loads on the sign-in number step only. */
+.sc-card .sc-phone:focus-within { box-shadow: none !important; }
+.sc-card .sc-phone:not(.bad):focus-within { border-color: #E2E2E2 !important; }

@@ -938,6 +938,22 @@ test("+ Add contact has the country picker: PH goes as 09..., another country as
 });
 type N0 = { fire(t: string): unknown };
 
+test("Update contact, Update upline and Add contact close with an X at the top right: aria-label Close, a real button, no Cancel, Save alone in the foot (POPUP-CLOSE-X)", async () => {
+  for (const [button, save] of [["Edit Ana", "Save contact"], [UPLINE_SHEET.button, "Save upline"], ["Add contact", "Add contact"]] as const) {
+    const h = await uplineHarness(button === UPLINE_SHEET.button ? { invite_id: "inv_1", member_id: "mem_1", username: "ana", upline: UPLINE } : null, () => FOUND, { button });
+    const all = h.slot.all((n) => n.tagName === "BUTTON");
+    assert.ok(!all.some((n) => n.textContent === "Cancel"), `${button}: no Cancel button`);
+    const x = all.filter((n) => n.getAttribute("aria-label") === "Close");
+    assert.equal(x.length, 1, `${button}: one Close X`);
+    assert.equal(x[0].getAttribute("type"), "button");
+    assert.ok(all.some((n) => n.textContent === save), `${button}: ${save} is there`);
+    assert.equal(h.body.all((n) => n.getAttribute("role") === "dialog").length, 1);
+    x[0].fire("click");
+    await h.tick();
+    assert.equal(h.body.all((n) => n.getAttribute("role") === "dialog").length, 0, `${button}: the X closes the popup`);
+  }
+});
+
 test("the owner shim passes members/{id}/inactive and reactivate (POST only) (OWNER-REMOVE-ANSWERS)", () => {
   for (const a of ["inactive", "reactivate"]) {
     assert.equal(plan("POST", `members/mem_1/${a}`, {}, {})?.path, `members/mem_1/${a}`);

@@ -414,3 +414,24 @@ test("a refused contact delete (403) reaches the page with the server's message;
   assert.equal(((await res.json()) as { error: { message: string } }).error.message, "Only Prospect contacts can be deleted.");
   assert.match(readFileSync(path.join(JS, "sms-contacts.js"), "utf8"), /can_delete !== false/);
 });
+
+test("New SMS Add contact popup: one Close X, no Cancel, and the X closes it (POPUP-CLOSE-X)", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null };
+  const slot = doc.createElement("div"); slot.setAttribute("id", "ct-dialog-slot"); doc.body.appendChild(slot);
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const window: Record<string, any> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/sms/" }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout });
+  for (const f of ["sms-dash.js", "phone-box.js", "contact-editor.js", "sms-contacts.js"]) vm.runInContext(readFileSync(path.join(JS, f), "utf8"), context, { filename: f });
+  window.NOContacts.addDialog({ site: "me", groups: [], opener: null });
+  const buttons = () => slot.all((n) => n.tagName === "BUTTON");
+  assert.ok(!buttons().some((n) => n.textContent === "Cancel"));
+  assert.ok(buttons().some((n) => n.textContent === "Add contact"));
+  const x = buttons().filter((n) => n.getAttribute("aria-label") === "Close");
+  assert.equal(x.length, 1);
+  assert.equal(x[0].getAttribute("type"), "button");
+  assert.equal(slot.all((n) => n.getAttribute("role") === "dialog").length, 1);
+  x[0].fire("click");
+  assert.equal(slot.all((n) => n.getAttribute("role") === "dialog").length, 0);
+});

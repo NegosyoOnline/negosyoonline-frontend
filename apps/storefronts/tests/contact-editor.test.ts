@@ -9,8 +9,12 @@ const OWN = path.join(import.meta.dirname, "..", "public", "assets", "sante");
 const DASH = path.join(import.meta.dirname, "..", "..", "dash", "public", "assets");
 const read = (f: string) => readFileSync(f, "utf8");
 
-test("contact-editor.js and contact-editor.css are byte for byte the dash's", () => {
-  for (const f of ["js/contact-editor.js", "css/contact-editor.css"]) assert.equal(read(path.join(OWN, f)), read(path.join(DASH, f)), f);
+test("contact-editor.js and contact-editor.css: the storefront copy has the close X and no Cancel (A4 fix 4, POPUP-CLOSE-X); the dash copy is untouched and still exists", () => {
+  for (const f of ["js/contact-editor.js", "css/contact-editor.css"]) assert.ok(read(path.join(DASH, f)).length > 0, f);
+  const js = read(path.join(OWN, "js", "contact-editor.js")), css = read(path.join(OWN, "css", "contact-editor.css"));
+  assert.ok(js.includes('x.setAttribute("aria-label", "Close")') && js.includes('x.setAttribute("type", "button")') && !js.includes('btn("Cancel")'));
+  assert.match(css, /\.ce-x \{[^}]*width: 44px; height: 44px/);
+  assert.match(css, /\.ce-foot \{ display: flex; justify-content: center;/);
 });
 
 test("both storefront inboxes draw the full number and the contact button as the dash does; only the store owner passes rank", () => {

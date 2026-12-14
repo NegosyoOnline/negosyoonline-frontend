@@ -336,7 +336,10 @@
         var gd = dropdown("ct-agroup", "Group", groupOptions("No group", groups), "", null);
         var fGroup = h("div", "ct-field"), gl = h("span", "ct-label", "Group"); gl.setAttribute("aria-hidden", "true");
         add(fGroup, gl, gd.wrap); gd.wrap.style.margin = "0";
-        var err = errBox(), save = btn("Add contact", "primary", null), cancel = btn("Cancel", "ghost", function () { close(true); });
+        var err = errBox(), save = btn("Add contact", "primary", null);
+        /* A4 fix 4 (POPUP-CLOSE-X): no Cancel; the X at the top right closes it (same close(true)), and Add contact sits centred */
+        var x = h("button", "ct-x", "\u00d7"), head = h("div", "ct-head");
+        x.setAttribute("type", "button"); x.setAttribute("aria-label", "Close"); x.addEventListener("click", function () { close(true); });
         save.addEventListener("click", function () {
           showErr(err, ""); [[first, fFirst], [last, fLast], [mobile, fMobile]].forEach(function (p) { bad(p[1], "", p[0]); });
           var gid = gd.sel.value, g = groups.filter(function (x) { return String(x.id) === gid; })[0];
@@ -359,9 +362,10 @@
             if (!shown) showErr(err, msgOf(res, DOWN));
           });
         });
-        add(dlg, title("Add contact", "contact"), fFirst, fLast, fMobile, fGroup, err, add(h("div", "ct-actions"), save, cancel));
+        add(head, title("Add contact", "contact"), x);
+        add(dlg, head, fFirst, fLast, fMobile, fGroup, err, add(h("div", "ct-actions"), save));
         first.focus();
-      });
+      }, "ct-add");
     }
     if (Array.isArray(o.groups)) { open(o.groups); return; }
     /* groups are optional: when they cannot be read the popup still opens, with no groups to pick */

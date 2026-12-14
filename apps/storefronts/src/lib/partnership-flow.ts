@@ -18,6 +18,7 @@ import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts
 import { memberOwner } from "./member-owner.ts";
 import { CONTACTS_SCRIPTS, CONTACTS_STYLES, LEGACY_SCRIPTS, LEGACY_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, storeContactsScreen, storeProspectsScreen } from "../views/sante/owner.ts";
 import { cleanHost } from "./host.ts";
+import { memberHost, memberSiteHost } from "./env.ts";
 import { memberPartnership } from "./partnership-api.ts";
 import { academyCount, partnershipContent, EMPTY_FRAME, PARTNERSHIP_PATH, type AcademyCourse, type AcademyData, type Frame, type MediaData } from "../views/sante/partnership.ts";
 import { resumeLesson } from "../views/sante/training.ts";
@@ -56,10 +57,13 @@ export function memberRank(member: unknown) {
 }
 
 /** The host the member is on, for the referral link: the Host header (as every other page address), else the request address. */
-export function linkHost(request: Request): string {
-  const h = servedHost(request);
-  if (h) return h;
-  try { return cleanHost(new URL(request.url).host); } catch { return ""; }
+export function linkHost(request: Request, source: Record<string, string | undefined> = process.env): string {
+  const h = servedHost(request) || (() => { try { return cleanHost(new URL(request.url).host); } catch { return ""; } })();
+  /* PACK-LINK-WWW (ClickUp z8uq9mtv8m): on the member host the link is the public site host (the funnel lives there), port dropped; every other host keeps its own. */
+  const member = memberHost(source);
+  const site = memberSiteHost(source);
+  if (member && site && h.replace(/:\d+$/, "") === member) return site;
+  return h;
 }
 
 const dead = (r: PackResult<unknown>): boolean => r.state === "refused" && r.status === 401;

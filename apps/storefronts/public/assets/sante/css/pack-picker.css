@@ -87,12 +87,12 @@ html[data-theme="dark"] .pp-pick, html[data-theme="dark"] .pp-pick-zip {
 .pp-pick .pp-pick-empty { margin: 0; padding: 18px 14px 20px; color: var(--pp-muted); font-size: 14px; text-align: center; }
 .pp-pick .pp-pick-backdrop { display: none; }
 
-/* Phone (PHONE-POPUPS-TOP, a width query only): the panel opens at the TOP of the screen, the whole width. The tabs with the close button and the
+/* Phone (PHONE-POPUPS-MIDDLE, a width query only): the panel is CENTRED in the screen (PHONE-POPUPS-MIDDLE). The tabs with the close button and the
    search box stay in view (they sit outside the list); only the list scrolls inside the panel. */
 @media (max-width: 640px) {
   .pp-pick .pp-pick-backdrop { display: block; position: fixed; inset: 0; z-index: 1059; background: rgba(0,0,0,.45); }
   .pp-pick .pp-pick-backdrop[hidden] { display: none; }
-  .pp-pick .pp-pick-panel { position: fixed; top: 0; left: 0; right: 0; bottom: auto; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); border-width: 0 0 1px; border-radius: 0 0 16px 16px; padding-top: env(safe-area-inset-top); }
+  .pp-pick .pp-pick-panel { position: fixed; top: 50%; left: 8px; right: 8px; bottom: auto; transform: translateY(-50%); max-height: calc(100vh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-width: 1px; border-radius: 16px; }
   .pp-pick .pp-pick-list { max-height: none; }
   .pp-pick .pp-pick-close { display: block; }
   .pp-pick .pp-pick-tab { font-size: 13px; }

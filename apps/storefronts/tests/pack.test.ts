@@ -90,7 +90,7 @@ test("the landing hero holds the video, the From Nature card is gone, the button
   const doc = page(PACK);
   const iframes = doc.match(/<iframe\b[^>]*>/g) ?? [];
   assert.equal(iframes.length, 1);
-  assert.equal(iframes[0], `<iframe class="absolute inset-0 h-full w-full" style="border:0" referrerpolicy="strict-origin-when-cross-origin" src="${VIDEO_EMBED_URL.replaceAll("&", "&amp;")}" allow="accelerometer;gyroscope;autoplay;encrypted-media;picture-in-picture;fullscreen;" allowfullscreen="true" title="Santé Membership Pack video">`);
+  assert.equal(iframes[0], `<iframe class="absolute inset-0 h-full w-full" style="border:0" referrerpolicy="strict-origin-when-cross-origin" src="${VIDEO_EMBED_URL.replaceAll("&", "&amp;")}" loading="lazy" allow="accelerometer;gyroscope;autoplay;encrypted-media;picture-in-picture;fullscreen;" allowfullscreen="true" title="Santé Membership Pack video">`);
   const hero = doc.slice(doc.indexOf('<section class="pp-hero'), doc.indexOf("</section>", doc.indexOf('<section class="pp-hero')));
   assert.ok(hero.includes(iframes[0]));
   assert.ok(hero.indexOf("pp-hero-video") > hero.indexOf("data-pp-hero-cta") && hero.indexOf("pp-hero-video") < hero.indexOf("pp-hero-photo")); // phone: text and button, video, photo
@@ -284,10 +284,11 @@ test("r10: the highlight reel autoplays muted once the stage is seen, the button
   assert.ok(doc.indexOf("<iframe") < doc.indexOf('<section id="reels"')); // the hero iframe stays the first mediadelivery iframe
   assert.match(VIDEO_EMBED_URL, /autoplay=true/);
   assert.match(VIDEO_EMBED_URL, /muted=true/);
+  assert.match(VIDEO_EMBED_URL, /preload=false/); // nothing is fetched ahead of the play (ClickUp z8uq9mte72)
   assert.match(VIDEO_EMBED_URL, /loop=false/);
   const js = readFileSync("public/assets/sante/js/pack-landing.js", "utf8");
   assert.match(js, /new IntersectionObserver\(/); // lazy: nothing mounted before the stage is on screen
-  assert.match(js, /var rauto=function\(\)\{\s*if\(rvis&&!rcalm&&rn\)\{rmount\(rcards\[ractive\],true\);\}/);
+  assert.match(js, /var rauto=function\(\)\{\s*if\(rvis&&!rcalm&&!rphone&&rn\)\{rmount\(rcards\[ractive\],true\);\}/);
   assert.match(js, /rcalm=window\.matchMedia&&window\.matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
   assert.match(js, /if\(!rcalm&&"IntersectionObserver" in window\)/); // reduced motion: no autoplay
   for (const [k, v] of [["autoplay", "true"], ["preload", "true"], ["loop", "false"], ["playsinline", "true"]]) assert.ok(js.includes(`u.searchParams.set("${k}","${v}")`), k);

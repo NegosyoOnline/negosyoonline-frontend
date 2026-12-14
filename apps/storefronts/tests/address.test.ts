@@ -56,7 +56,7 @@ test("the page shows the saved address in the member shell with Account current,
   // the one picker (ClickUp z8uq9mkmwb): its mount, the data files and the checkout's ZIP route, the script and sheet, no dropdowns
   assert.match(b, /data-pp-pick-mount/);
   assert.match(b, /data-zip-url="\/checkout\/zip\/"/);
-  assert.match(b, /data-ph-barangays="\/assets\/sante\/data\/barangays\.json\?v=[0-9a-f]{8}"/);
+  assert.match(b, /data-ph-barangays="\/assets\/sante\/data\/barangays\/\{code\}\.json\?v=[0-9a-f]{8}"/);
   assert.match(b, /<script src="\/assets\/sante\/js\/pack-address\.js\?v=[0-9a-f]{8}">/);
   assert.match(b, /<link rel="stylesheet" href="\/assets\/sante\/css\/pack-picker\.css\?v=[0-9a-f]{8}">/);
   assert.doesNotMatch(b, /<select/);

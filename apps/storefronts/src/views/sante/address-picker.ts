@@ -6,7 +6,7 @@
    no-JS browser still posts and the server still validates), the ZIP input, and the server's own error lines. public/assets/
    sante/js/pack-address.js builds the picker into [data-pp-pick-mount], hides the three text inputs and drives them, so the
    posted names and values are exactly what the three dropdowns posted. The region is only a filter and is never posted. */
-import { asset } from "../../lib/assets.ts";
+import { asset, barangaysUrl } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
 
 /** The barangay ZIP lookup of the member address forms (the /checkout/zip/ route; it needs only the host, no order). */
@@ -31,7 +31,7 @@ export type PickerArgs = {
 
 /** The data-* attributes of the element that holds the picker (the same three files and ZIP route the cascade read). */
 export function pickerData(zipUrl: string): Markup {
-  return html`data-pp-address data-ph-provinces="${asset("data/provinces.json")}" data-ph-cities="${asset("data/city-mun.json")}" data-ph-barangays="${asset("data/barangays.json")}" data-zip-url="${zipUrl}"`;
+  return html`data-pp-address data-ph-provinces="${asset("data/provinces.json")}" data-ph-cities="${asset("data/city-mun.json")}" data-ph-barangays="${barangaysUrl()}" data-zip-url="${zipUrl}"`;
 }
 
 const PARTS = [

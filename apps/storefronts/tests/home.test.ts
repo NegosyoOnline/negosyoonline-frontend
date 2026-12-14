@@ -149,7 +149,7 @@ test("policy links: none now; listed when the answer has them, local paths only"
 
 test("the contact form as first shown: posts to /contact/ and returns to its own card, empty, no note", () => {
   const page = render();
-  assert.match(page, /<form method="post" action="\/contact\/#contact-form" novalidate /);
+  assert.match(page, /<form class="cf-form" method="post" action="\/contact\/#contact-form" novalidate /);
   assert.equal(page.split('id="contact-form"').length - 1, 1); // the place the answer scrolls to, once on the page
   assert.match(page, /<div class="contact-form-wrap" id="contact-form" style="/);
   assert.match(page, /<input type="text" name="name" value="" placeholder="Your Name"/);

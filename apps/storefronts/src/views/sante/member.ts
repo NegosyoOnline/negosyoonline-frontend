@@ -11,6 +11,8 @@
    - the home is the hero without its four tiles, the payment and registration panels, Order Monitoring and
      "View all orders": those come with the dashboard slice (PK11);
    - "Text me the code" shows only when TEXT_ME_ENABLED is true, which waits for the member SMS slice (PK2b). */
+import { pwaMeta, type PwaMeta } from "../../lib/pwa.ts";
+import { pwaCard, pwaHead, pwaInstallItem, pwaNotice, pwaRoot, pwaScripts, pwaStyles } from "./pwa.ts";
 import { asset } from "../../lib/assets.ts";
 import { html, safe, type Markup } from "../../lib/html.ts";
 import { isAffiliate, isStoreOwner, type Member, type Site } from "../../lib/django.ts";
@@ -20,6 +22,7 @@ import { formatMobile } from "./model.ts";
 import { MEMBER_BASE_CSS } from "./member-base-css.ts";
 import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
 import { footerBottom } from "./footer-business.ts";
+import { TWC_MEMBER_BRAND } from "../twc/brand.ts";
 import { partnerShopUrl } from "./partner-shop.ts";
 
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
@@ -117,6 +120,10 @@ export type Chrome = {
   sales?: boolean;
   /** Set only when the member has a profile photo: its cache-buster. The header then shows the photo (through AVATAR_PATH, never a storage URL) instead of the initials. */
   avatar_v?: string;
+  /** Set only on the installable host (src/lib/pwa.ts): the member pages then carry the app's head tags and, signed in, the install UI. */
+  pwa?: PwaMeta;
+  /** "twc" on the member site's own host (STOREFRONT_MEMBER_HOST): the bar, title and colours carry the TWC brand instead of Santé's. */
+  brand?: "twc";
   store_name: string;
   accent_color: string;
   free_shipping_banner: boolean;
@@ -135,8 +142,10 @@ export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member,
   return {
     ...(isAffiliate(member) ? { affiliate: true } : isStoreOwner(member) ? { owner: true } : member ? { sales: true } : {}),
     ...(member?.has_avatar === true ? { avatar_v: member.avatar_v || "1" } : {}),
-    store_name: site.display_name,
-    accent_color: /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "",
+    ...(pwaMeta(site) ? { pwa: pwaMeta(site) } : {}),
+    ...(site.member_site === true ? { brand: "twc" as const } : {}),
+    store_name: site.member_site === true ? TWC_MEMBER_BRAND.name : site.display_name,
+    accent_color: site.member_site === true ? TWC_MEMBER_BRAND.color : /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "",
     free_shipping_banner: site.free_shipping_banner,
     shop_url: partnerShopUrl(site.owner_username),
     year,
@@ -280,7 +289,7 @@ function moreSheet(v: Chrome, current: string): Markup {
   <div class="mbn-panel">
     <div class="mbn-head"><h2 id="mbn-sheet-h">${MORE_LABEL}</h2><button type="button" class="mbn-close" aria-label="Close menu" data-mbn-close>${safe(`<svg ${STROKE} width="22" height="22"><path d="M6 6l12 12M18 6 6 18"/></svg>`)}</button></div>
     ${earn.length ? html`<p class="mbn-group" id="mbn-earn-h">${EARN_LABEL}</p><ul class="mbn-links" aria-labelledby="mbn-earn-h">${earn.map((s) => link(s))}</ul>` : ""}
-    <ul class="mbn-links mbn-links-sep">${link(sectionOf("purchases"))}${link(sectionOf("account"))}</ul>
+    <ul class="mbn-links mbn-links-sep">${link(sectionOf("purchases"))}${link(sectionOf("account"))}${pwaInstallItem(v.pwa, "li")}</ul>
     <form method="post" action="/dashboard/sign-out/" class="mbn-out"><button type="submit" class="mbn-logout">Log out</button></form>
     ${legalLinks(v).length ? html`<ul class="mbn-links mbn-legal" aria-label="Legal">${legalLinks(v).map((l) => html`<li><a href="${l.path}"${l.cookie ? safe(' class="footer-cookie-settings"') : ""}>${l.label}</a></li>`)}</ul>` : ""}
   </div>
@@ -318,6 +327,7 @@ function userMenu(v: Chrome, name: string): Markup {
           ${link("/dashboard/account/", "Account Settings", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}
           ${affiliate ? "" : link(HELP_PATH, "Help Center", '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5"/><path d="M12 17.5h.01"/>')}
         </div>
+        ${pwaInstallItem(v.pwa) ? html`<div class="pdn-dd-list pwa-dd">${pwaInstallItem(v.pwa)}</div>` : ""}
         <div class="pdn-dd-display">
           <div class="pdn-dd-title">Display Options</div>
           <div class="pdn-dd-row"><span class="pdn-dd-label">${safe(`<svg ${STROKE}><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`)}Theme</span>
@@ -343,7 +353,7 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
   const signedIn = member !== null;
   return html`${!signedIn && v.free_shipping_banner ? html`<div class="pdn-announce">&#128666; <strong>FREE SHIPPING</strong> on all orders — for a limited time!</div>` : ""}<nav class="pdn" id="pdn"${signedIn ? safe(' aria-label="Dashboard"') : ""}>
   <div class="pdn-inner">
-    <a href="${signedIn ? "/dashboard/" : "/"}" class="pdn-logo"><img src="${asset("img/navbar-logo.webp")}" alt="Santé International"></a>
+    <a href="${signedIn ? "/dashboard/" : "/"}" class="pdn-logo">${v.brand === "twc" ? html`<img src="${asset(TWC_MEMBER_BRAND.logo)}" alt="${TWC_MEMBER_BRAND.name}" width="173" height="33">` : html`<img src="${asset("img/navbar-logo.webp")}" alt="Santé International">`}</a>
     ${!signedIn ? html`
     <ul class="pdn-links pdn-links-home" id="pdnLinks">
       <li><a href="/">Home</a></li>
@@ -383,6 +393,7 @@ export function memberDocument(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1${signedIn ? ", viewport-fit=cover" : ""}">
 <meta name="robots" content="noindex">
+${pwaHead(v.pwa)}
 <title>${args.title} | ${v.store_name}</title>
 <style>${safe(MEMBER_BASE_CSS)}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -397,22 +408,24 @@ export function memberDocument(
 <link rel="stylesheet" href="${asset("css/pack-shop-orders.css")}">
 <link rel="stylesheet" href="${asset("css/pack-reviews.css")}">
 <link rel="stylesheet" href="${asset("css/sante-overrides.css")}">
-<link rel="stylesheet" href="${asset("css/pack-focus.css")}">
+${v.brand === "twc" ? html`<link rel="stylesheet" href="${asset("css/member-twc.css")}">
+` : ""}<link rel="stylesheet" href="${asset("css/pack-focus.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-bar.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-home.css")}">
 ${signedIn ? html`<link rel="stylesheet" href="${asset("css/sante-toast.css")}">` : ""}
-${(args.styles ?? []).map((s) => html`<link rel="stylesheet" href="${asset(s)}">`)}
+${[...(args.styles ?? []), ...(signedIn ? pwaStyles(v.pwa) : [])].map((s) => html`<link rel="stylesheet" href="${asset(s)}">`)}
 ${signedIn ? chatWidgetCss() : ""}
 ${signedIn ? html`<script src="${asset("js/pack-member-bar.js")}"></script><script src="${asset("js/sante-toast.js")}"></script>` : ""}
 </head>
-<body${signedIn ? html` class="mem"` : ""}>
+<body${signedIn || v.brand === "twc" ? html` class="${[signedIn ? "mem" : "", v.brand === "twc" ? "twc-brand" : ""].filter(Boolean).join(" ")}"` : ""}>
 <div class="e4${signedIn ? " e4-bn" : ""}${signedIn && args.current === "home" ? " e4-home" : ""}"${v.accent_color ? html` style="--accent:${v.accent_color}"` : ""}>
 ${bar(v, args.member, args.current)}
 <script src="${asset("js/pack-nav-toggle.js")}"></script>
-${signedIn ? html`<div class="shell"><main class="main">${args.content}</main></div>` : html`<main class="wrap">${args.content}</main>`}
+${signedIn ? html`<div class="shell"><main class="main">${args.current === "home" ? pwaCard(v.pwa) : ""}${args.content}</main></div>` : html`<main class="wrap">${args.content}</main>`}
 ${signedIn ? desktopFooter(v) : footer(v)}
 ${signedIn ? html`${bottomNav(args.current, v.owner === true, v.sales === true, v.affiliate === true)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
-${args.scripts.map((s) => html`<script src="${asset(s)}"></script>`)}
+${signedIn ? pwaRoot(v.pwa) : ""}${signedIn ? pwaNotice(v.pwa) : ""}
+${[...args.scripts, ...(signedIn ? pwaScripts(v.pwa) : [])].map((s) => html`<script src="${asset(s)}"></script>`)}
 </div>
 ${signedIn ? chatWidgetScript(v.store_name) : ""}
 </body>

@@ -12,6 +12,7 @@ import { mobileAppsFor } from "./env.ts";
 import type { AppLinkInput } from "../views/sante/app-links.ts";
 import type { Member } from "./django.ts";
 import { html, htmlResponse } from "./html.ts";
+import { signedOutPath } from "./member-host.ts";
 import { redirect, type Call } from "./member.ts";
 import {
   PROOF_MAX_BYTES, fetchOwnProof, memberOrders, memberPack, memberPackResubmit, memberRegistration, registrationDetails,
@@ -60,7 +61,7 @@ export function tryAgain(): Response {
 }
 
 export function signedOut(d: Dash): Response {
-  const response = redirect("/");
+  const response = redirect(signedOutPath(d.call.request));
   clearCookie(response, d.call.request, MEMBER);
   return response;
 }
@@ -69,7 +70,7 @@ type Session = { member: Member } | { response: Response };
 
 /** The member of this session, or the answer that ends the request. */
 export async function session(d: Dash, opts: { affiliateOk?: boolean; emailGate?: boolean; formGate?: boolean } = {}): Promise<Session> {
-  if (!d.call.member_token) return { response: redirect("/") };
+  if (!d.call.member_token) return { response: redirect(signedOutPath(d.call.request)) };
   const me = await memberMe({ host: d.call.host, token: d.call.member_token }, d.calls);
   if (me.state === "ok") {
     d.member = me.member;
@@ -128,7 +129,7 @@ export async function homePage(d: Dash): Promise<Response> {
   /* Every read here is independent of the others' answers, so they start together (with the member's cookie only: no cookie, no read).
      They are checked in the same order as before: the session, the pack, then the order update and the notices; an answer that ends the
      request makes the rest unused. The order update is critical (a failure is said plainly), the rest only hide their own section. */
-  if (!d.call.member_token) return redirect("/"); // what session() answers with no cookie, before anything is asked
+  if (!d.call.member_token) return redirect(signedOutPath(d.call.request)); // what session() answers with no cookie, before anything is asked
   const [s, p, o, n, sale] = await Promise.all([
     session(d, { affiliateOk: true }), memberPack(args(d), d.calls), memberOrders(args(d), d.calls),
     memberNotices({ host: d.call.host, token: d.call.member_token }, d.calls),
@@ -207,7 +208,7 @@ export const helpPage = (d: Dash) => plainPage(d, "help", "Help", (url) => helpC
 export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Promise<Response> {
   /* The session, the pack and the order cards are independent reads with the member's token: they start together (no cookie, no read).
      They are checked in the same order as before (the session, the pack, the registration, the orders). */
-  if (!d.call.member_token) return redirect("/"); // what session() answers with no cookie, before anything is asked
+  if (!d.call.member_token) return redirect(signedOutPath(d.call.request)); // what session() answers with no cookie, before anything is asked
   const [s, p, o, sales, shop] = await Promise.all([
     session(d, { affiliateOk: true }), memberPack(args(d), d.calls),
     // The Shipment line is the same member/orders card the app shows for this order; if that read fails the card keeps its plain text.

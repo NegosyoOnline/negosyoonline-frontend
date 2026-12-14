@@ -7,6 +7,11 @@ import { requestHost, siteFor } from "./site.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { policyDocument } from "../views/sante/pack-policies.ts";
 import { packContext } from "../views/sante/pack-page.ts";
+import { isSignedIn } from "./member.ts";
+import { isTwcSite, twcOffer } from "./twc.ts";
+import { homeModel } from "../views/sante/model.ts";
+import { twcPolicyDocument } from "../views/twc/layout.ts";
+import { policyContent } from "../views/sante/pack-policies.ts";
 
 export function policyRoute(slug: string): (request: Request) => Promise<Response> {
   return async (request) => {
@@ -14,6 +19,12 @@ export function policyRoute(slug: string): (request: Request) => Promise<Respons
     const [site, policy] = await Promise.all([siteFor(request), fetchPolicy(slug, requestHost(request), { env: storefrontEnv() })]);
     if (!site) return neutralNotFound();
     if (!policy) return neutralNotFound();
+    if (await isTwcSite(site)) {
+      /* The TWC team site: the same policy text inside the team's own chrome (ClickUp z8uq9mte7t). */
+      const body = policyContent(packContext(site, { price_centavos: 0, currency: "PHP", available: false, agreement: null, payment_accounts: [] }), policy);
+      if (!body) return neutralNotFound();
+      return htmlResponse(twcPolicyDocument(homeModel(site, undefined, undefined, await isSignedIn(request)), await twcOffer(requestHost(request)), policy.title, body));
+    }
     // The page prints no price: the pack stand-in only completes the page context (its chrome and footer links are the site's).
     const doc = policyDocument(packContext(site, { price_centavos: 0, currency: "PHP", available: false, agreement: null, payment_accounts: [] }), policy);
     return doc ? htmlResponse(doc) : neutralNotFound();

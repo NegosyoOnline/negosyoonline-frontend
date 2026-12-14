@@ -1,0 +1,211 @@
+/* TWC-DASH-SUBDOMAIN (ClickUp z8uq9mte7t, round 2): STOREFRONT_MEMBER_SITE_HOST names the member site's own public host, because the API cannot
+   resolve the member host (dash.twcako.com). A request on the member host is looked up as that host; the member routes of the front site go to the
+   member host (http locally, https when secure); the member host's "/" is the dashboard; the front site's Login links are absolute; the app's
+   manifest and worker are offered on the member host only; the member site's sign-in and dashboard carry the TWC brand. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { GET as homeGet } from "../src/app/route.ts";
+import { GET as aboutGet } from "../src/app/about/route.ts";
+import { GET as dashGet } from "../src/app/dashboard/route.ts";
+import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
+import { POST as signOutPost } from "../src/app/dashboard/sign-out/route.ts";
+import { GET as manifestGet } from "../src/app/manifest.webmanifest/route.ts";
+import { memberHost, memberSiteHost } from "../src/lib/env.ts";
+import { resetMemberHostMemo } from "../src/lib/member-host.ts";
+import { resetSiteLookupCache } from "../src/lib/django.ts";
+import { chrome, homeDocument } from "../src/views/sante/member.ts";
+import { html } from "../src/lib/html.ts";
+import { SITE } from "./site.ts";
+
+const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
+const DASH = "dash.twcako.com";
+const FRONT = "twcako.com";
+const WWW = "www.twcako.com";
+const OTHER = "other-store.example.test";
+const TWC = { ...SITE, id: "site_twc", display_name: "Santé Barley PH", accent_color: "#0aa14a", custom_host: FRONT };
+const ELSE = { ...SITE, id: "site_else", display_name: "Else Store", accent_color: "#112233" };
+const PACK = { price_centavos: 148800, currency: "PHP", available: true, agreement: { id: 1, label: "v1.0", effective_date: "2026-11-01" }, payment_accounts: [] };
+const SITES: Record<string, typeof SITE> = { [FRONT]: TWC, [WWW]: TWC, [OTHER]: ELSE };
+const NAMES = ["STOREFRONT_API_BASE", "STOREFRONT_SERVER_SECRET", "STOREFRONT_HOST_ALIASES", "STOREFRONT_MEMBER_HOST", "STOREFRONT_MEMBER_SITE_HOST", "VERCEL"];
+
+async function withEnv<T>(env: { member?: string; siteHost?: string; aliases?: string }, run: (lookups: string[]) => Promise<T>): Promise<T> {
+  resetMemberHostMemo();
+  resetSiteLookupCache();
+  const before = { fetch: globalThis.fetch, error: console.error, env: NAMES.map((n) => process.env[n]) };
+  const lookups: string[] = [];
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/storefront/v1/site/")) {
+      const host = url.searchParams.get("host") ?? "";
+      lookups.push(host);
+      const site = SITES[host];
+      return site ? Response.json(site) : Response.json({ error: {} }, { status: 404 }); // dash.twcako.com is not resolved by the API
+    }
+    if (url.pathname.endsWith("/storefront/v1/pack/")) return Response.json(PACK);
+    if (url.pathname.endsWith("/storefront/v1/member/me/")) return Response.json({ error: { code: "unauthenticated", message: "x" } }, { status: 401 });
+    return Response.json({ error: {} }, { status: 404 });
+  }) as typeof fetch;
+  console.error = () => {};
+  Object.assign(process.env, { STOREFRONT_API_BASE: "http://api.test", STOREFRONT_SERVER_SECRET: secret, STOREFRONT_HOST_ALIASES: env.aliases ?? "", VERCEL: "" });
+  for (const [name, value] of [["STOREFRONT_MEMBER_HOST", env.member], ["STOREFRONT_MEMBER_SITE_HOST", env.siteHost]] as const) {
+    if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  }
+  try { return await run(lookups); } finally {
+    globalThis.fetch = before.fetch;
+    console.error = before.error;
+    NAMES.forEach((n, i) => { if (before.env[i] === undefined) delete process.env[n]; else process.env[n] = before.env[i]; });
+    resetMemberHostMemo();
+    resetSiteLookupCache();
+  }
+}
+
+const SET = { member: DASH, siteHost: FRONT };
+const req = (host: string, p: string, opts: { proto?: "http" | "https"; method?: string } = {}) =>
+  new Request(`${opts.proto ?? "https"}://${host}${p}`, { method: opts.method ?? "GET", headers: { host, ...(opts.method === "POST" ? { "sec-fetch-site": "same-origin", "content-type": "application/x-www-form-urlencoded" } : {}) }, ...(opts.method === "POST" ? { body: "" } : {}) });
+
+test("memberSiteHost normalises like the member host", () => {
+  assert.equal(memberSiteHost({}), "");
+  assert.equal(memberSiteHost({ STOREFRONT_MEMBER_SITE_HOST: " HTTPS://TWCako.com:443/x " }), "twcako.com");
+  assert.equal(memberSiteHost({ STOREFRONT_MEMBER_SITE_HOST: "not a host" }), "");
+  assert.equal(memberHost({ STOREFRONT_MEMBER_HOST: "dash.twcako.com" }), "dash.twcako.com");
+});
+
+test("(1) a request on the member host is looked up as STOREFRONT_MEMBER_SITE_HOST; the member site is that site", async () => {
+  await withEnv(SET, async (lookups) => {
+    const res = await signInGet(req(DASH, "/dashboard/sign-in/"));
+    assert.equal(res.status, 200);
+    assert.ok(lookups.includes(FRONT) && !lookups.includes(DASH), lookups.join());
+    assert.match(await res.text(), /Member Login/);
+  });
+});
+
+test("(1) with the site host unset the member host is looked up as itself, exactly as before", async () => {
+  await withEnv({ member: DASH }, async (lookups) => {
+    const res = await signInGet(req(DASH, "/dashboard/sign-in/"));
+    assert.equal(res.status, 404); // the API cannot resolve it: nothing is served
+    assert.deepEqual(lookups, [DASH]);
+  });
+  await withEnv({}, async (lookups) => {
+    await signInGet(req(WWW, "/dashboard/sign-in/"));
+    assert.deepEqual(lookups, [WWW]);
+  });
+});
+
+test("(1) STOREFRONT_HOST_ALIASES keep working next to it, for another host and for the site host", async () => {
+  await withEnv({ ...SET, aliases: `local.twctest.test=${OTHER}` }, async (lookups) => {
+    assert.equal((await aboutGet(req("local.twctest.test", "/about/"))).status, 404); // an other store, aliased: not the TWC site
+    assert.ok(lookups.includes(OTHER));
+  });
+  await withEnv({ member: DASH, siteHost: "www.twctest.com", aliases: `www.twctest.com=${FRONT}` }, async (lookups) => {
+    assert.equal((await signInGet(req(DASH, "/dashboard/sign-in/"))).status, 200);
+    assert.ok(lookups.includes(FRONT));
+  });
+});
+
+test("(2) member routes on the front hosts go to the member host: https when the request is secure, http locally, with the local port", async () => {
+  await withEnv(SET, async () => {
+    for (const host of [FRONT, WWW]) {
+      const r = await signInGet(req(host, "/dashboard/sign-in/?next=a"));
+      assert.equal(r.status, 308);
+      assert.equal(r.headers.get("location"), `https://${DASH}/dashboard/sign-in/?next=a`);
+    }
+    const local = await dashGet(req("www.twctest.com:3466", "/dashboard/", { proto: "http" }));
+    assert.equal(local.status, 404); // not a served host in this test
+  });
+  await withEnv({ member: "dash.twctest.com", siteHost: "www.twctest.com", aliases: `www.twctest.com=${FRONT}` }, async () => {
+    const r = await dashGet(req("www.twctest.com:3466", "/dashboard/", { proto: "http" }));
+    assert.equal(r.status, 308);
+    assert.equal(r.headers.get("location"), "http://dash.twctest.com:3466/dashboard/");
+    const post = await signOutPost(req("www.twctest.com:3466", "/dashboard/sign-out/", { proto: "http", method: "POST" }));
+    assert.equal(post.status, 303);
+    assert.equal(post.headers.get("location"), "http://dash.twctest.com:3466/dashboard/sign-out/");
+    const behindProxy = new Request("http://www.twctest.com:3466/dashboard/", { headers: { host: "www.twctest.com:3466", "x-forwarded-proto": "https" } });
+    assert.equal((await dashGet(behindProxy)).headers.get("location"), "https://dash.twctest.com:3466/dashboard/");
+  });
+});
+
+test("(3) the member host's \"/\" is the dashboard (308); no other host, no other site, no setting: the home as before", async () => {
+  await withEnv(SET, async () => {
+    const r = await homeGet(req(DASH, "/"));
+    assert.equal(r.status, 308);
+    assert.equal(r.headers.get("location"), "/dashboard/");
+    assert.equal((await homeGet(req(WWW, "/"))).status, 200);
+    assert.equal((await homeGet(req(FRONT, "/"))).status, 200);
+    assert.equal((await homeGet(req(OTHER, "/"))).status, 200);
+  });
+  await withEnv({}, async () => assert.equal((await homeGet(req(WWW, "/"))).status, 200));
+  /* a signed-out visitor of /dashboard/ on the member host goes to the sign-in page, not back to "/" (which would loop) */
+  await withEnv(SET, async () => {
+    const dash = await dashGet(req(DASH, "/dashboard/"));
+    assert.equal(dash.headers.get("location"), "/dashboard/sign-in/");
+  });
+  await withEnv({ member: DASH }, async () => assert.notEqual((await dashGet(req(WWW, "/dashboard/"))).headers.get("location"), "/dashboard/sign-in/"));
+});
+
+test("(4) the front site's Login link is absolute to the member host; relative when the page is on the member host (with no member host set there is no TWC page at all)", async () => {
+  await withEnv(SET, async () => {
+    for (const host of [WWW, FRONT]) {
+      const page = await (await homeGet(req(host, "/"))).text();
+      assert.match(page, new RegExp(`<a class="twc-login" href="https://${DASH.replace(/\./g, "\\.")}/dashboard/sign-in/">Login</a>`), host);
+      assert.doesNotMatch(page, /href="\/dashboard\/sign-in\/"/);
+    }
+    const about = await (await aboutGet(req(DASH, "/about/"))).text();
+    assert.match(about, /<a class="twc-login" href="\/dashboard\/sign-in\/">Login<\/a>/); // already on the member host: relative
+  });
+  await withEnv({ ...SET, aliases: `www.twctest.com=${FRONT}` }, async () => {
+    const local = await (await homeGet(new Request("http://www.twctest.com:3466/", { headers: { host: "www.twctest.com:3466" } }))).text();
+    assert.match(local, /href="http:\/\/dash\.twcako\.com:3466\/dashboard\/sign-in\/">Login</); // http on http, with the local port
+  });
+});
+
+test("(5) the manifest link, theme tags and worker registration are on member-host pages only; unset: nowhere", async () => {
+  await withEnv(SET, async () => {
+    const tags = /rel="manifest"|theme-color|apple-mobile-web-app|app-loader/;
+    assert.doesNotMatch(await (await homeGet(req(WWW, "/"))).text(), tags);
+    assert.doesNotMatch(await (await aboutGet(req(FRONT, "/about/"))).text(), tags);
+    const signIn = await (await signInGet(req(DASH, "/dashboard/sign-in/"))).text();
+    assert.match(signIn, /<link rel="manifest" href="\/manifest\.webmanifest">/);
+    assert.match(signIn, /apple-mobile-web-app-title" content="TWC"/);
+    assert.equal((await manifestGet(req(DASH, "/manifest.webmanifest"))).status, 200);
+    assert.equal((await manifestGet(req(WWW, "/manifest.webmanifest"))).status, 404);
+    const manifest = await (await manifestGet(req(DASH, "/manifest.webmanifest"))).json() as { start_url: string; scope: string };
+    assert.equal(manifest.start_url, "/dashboard/");
+    assert.equal(manifest.scope, "/");
+  });
+  await withEnv({}, async () => {
+    assert.doesNotMatch(await (await signInGet(req(WWW, "/dashboard/sign-in/"))).text(), /rel="manifest"|apple-mobile-web-app|app-loader/);
+    assert.equal((await manifestGet(req(WWW, "/manifest.webmanifest"))).status, 404);
+  });
+});
+
+test("(6) the sign-in page and the dashboard chrome carry TWC for the member site; Santé and other stores are unchanged", async () => {
+  await withEnv(SET, async () => {
+    const page = await (await signInGet(req(DASH, "/dashboard/sign-in/"))).text();
+    assert.match(page, /<title>Member Login \| Techno Wealth Creators<\/title>/);
+    assert.match(page, /<img src="\/assets\/sante\/img\/twc-logo-horizontal-light\.svg\?v=[0-9a-f]{8}" alt="Techno Wealth Creators"/);
+    assert.match(page, /css\/member-twc\.css/);
+    assert.match(page, /<body class="twc-brand">/);
+    assert.match(page, /--accent:#1a237e/);
+    assert.doesNotMatch(page, /navbar-logo|Santé International|Santé Barley PH/);
+    const other = await (await signInGet(req(OTHER, "/dashboard/sign-in/"))).text();
+    assert.match(other, /Member Login \| Else Store/);
+    assert.match(other, /navbar-logo/);
+    assert.doesNotMatch(other, /twc-brand|member-twc|twc-logo/);
+  });
+  await withEnv({}, async () => {
+    const plain = await (await signInGet(req(WWW, "/dashboard/sign-in/"))).text();
+    assert.match(plain, /Member Login \| Santé Barley PH/);
+    assert.match(plain, /navbar-logo/);
+    assert.doesNotMatch(plain, /twc-brand|member-twc/);
+  });
+  /* the dashboard chrome follows the same flag */
+  const twcDash = homeDocument(chrome({ ...TWC, member_site: true } as never), "Juan", html`<p>hi</p>`).value;
+  assert.match(twcDash, /<body class="mem twc-brand">/);
+  assert.match(twcDash, /<title>Home \| Techno Wealth Creators<\/title>/);
+  assert.match(twcDash, /twc-logo-horizontal-light\.svg/);
+  assert.match(twcDash, /Techno Wealth Creators\. All rights reserved/);
+  const santeDash = homeDocument(chrome(TWC as never), "Juan", html`<p>hi</p>`).value;
+  assert.match(santeDash, /navbar-logo/);
+  assert.doesNotMatch(santeDash, /twc-brand|member-twc/);
+});

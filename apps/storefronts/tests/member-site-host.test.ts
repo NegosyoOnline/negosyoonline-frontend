@@ -10,6 +10,8 @@ import { GET as aboutGet } from "../src/app/about/route.ts";
 import { GET as dashGet } from "../src/app/dashboard/route.ts";
 import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
 import { POST as signOutPost } from "../src/app/dashboard/sign-out/route.ts";
+import { GET as faviconGet } from "../src/app/favicon.ico/route.ts";
+import { GET as offlineGet } from "../src/app/dashboard/offline/route.ts";
 import { GET as manifestGet } from "../src/app/manifest.webmanifest/route.ts";
 import { memberHost, memberSiteHost } from "../src/lib/env.ts";
 import { resetMemberHostMemo } from "../src/lib/member-host.ts";
@@ -228,4 +230,41 @@ test("(7) SIGNIN-NO-LEGAL-CARD: the member host's signed-out pages have no regis
   assert.match(other, /footer-registration/);
   assert.match(other, /Registered business/);
   assert.match(other, /footer-seal/);
+});
+
+const TWC_ICON = /<link rel="icon" type="image\/png" sizes="32x32" href="\/assets\/sante\/img\/twc-favicon-32\.png\?v=[0-9a-f]{8}">/g;
+const ICON_TAGS = /<link rel="icon"/g;
+
+test("TWC-TAB-ICON (z8uq9mtupj): every member-host page carries the TWC tab icon once; Santé pages keep theirs", async () => {
+  await withEnv(SET, async () => {
+    const signIn = await (await signInGet(req(DASH, "/dashboard/sign-in/"))).text();
+    assert.equal(signIn.match(TWC_ICON)?.length, 1);
+    assert.equal(signIn.match(ICON_TAGS)?.length, 1);
+    const off = await (await offlineGet(req(DASH, "/dashboard/offline/"))).text();
+    assert.equal(off.match(TWC_ICON)?.length, 1);
+    assert.equal(off.match(ICON_TAGS)?.length, 1);
+    const signedIn = homeDocument(chrome({ ...TWC, member_site: true, pwa: true }), "Juan", html`<p>hi</p>`).value;
+    assert.equal(signedIn.match(TWC_ICON)?.length, 1);
+    assert.equal(signedIn.match(ICON_TAGS)?.length, 1);
+    const team = await (await aboutGet(req(FRONT, "/about/"))).text(); // the team site: its own head already writes it
+    assert.equal(team.match(TWC_ICON)?.length, 1);
+    assert.equal(team.match(ICON_TAGS)?.length, 1);
+    const other = await (await signInGet(req(OTHER, "/dashboard/sign-in/"))).text();
+    assert.doesNotMatch(other, /twc-favicon/);
+  });
+  await withEnv({}, async () => assert.doesNotMatch(await (await signInGet(req(WWW, "/dashboard/sign-in/"))).text(), /twc-favicon/));
+});
+
+test("TWC-TAB-ICON: /favicon.ico is the TWC icon on the member host and the team site, the Santé icon on another site, 404 on an unknown host", async () => {
+  await withEnv(SET, async () => {
+    for (const host of [DASH, FRONT, WWW]) {
+      const r = await faviconGet(req(host, "/favicon.ico"));
+      assert.equal(r.status, 302, host);
+      assert.match(r.headers.get("location") ?? "", /^\/assets\/sante\/img\/twc-favicon-32\.png\?v=[0-9a-f]{8}$/, host);
+    }
+    const sante = await faviconGet(req(OTHER, "/favicon.ico"));
+    assert.match(sante.headers.get("location") ?? "", /sante-favicon-32\.png/);
+    assert.equal((await faviconGet(req("nobody.example.test", "/favicon.ico"))).status, 404);
+  });
+  await withEnv({}, async () => assert.match((await faviconGet(req(WWW, "/favicon.ico"))).headers.get("location") ?? "", /sante-favicon-32\.png/));
 });

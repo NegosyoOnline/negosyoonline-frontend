@@ -10,11 +10,19 @@ const VERSIONS: Record<string, string> = {
   "img/twc-share-1200x630.jpg": "a7230a87", // TWC share image (ClickUp z8uq9mte7t)
   "img/twc-touch-180.png": "e039027f", // TWC touch icon (ClickUp z8uq9mte7t)
   "img/twc-favicon-32.png": "5e4ee32b", // TWC favicon (ClickUp z8uq9mte7t)
-  "img/twc-mark.webp": "c7856ec1", // TWC submark, from Coach Ed's submark logo (ClickUp z8uq9mte7t)
-  "img/twc-logo-tagline.webp": "c059b211", // TWC logo with the tagline, shown only when content.logoTagline is true (ClickUp z8uq9mte7t)
   "img/twc-logo.webp": "7dbccd62", // TWC logo without the tagline, from Coach Ed's primary logo (ClickUp z8uq9mte7t)
   "js/twc-nav.js": "5bd74b99", // this storefront's own file: the TWC team site menu button (ClickUp z8uq9mte7t)
-  "css/twc.css": "29145344", // this storefront's own file: the TWC team site (ClickUp z8uq9mte7t)
+  "js/twc-home.js": "e6947a31", // the TWC team home pillar tabs
+  "img/twc-logo-horizontal-light.svg": "d340e93a", // Coach Ed's secondary logo, white background removed and recoloured for the navy header (ClickUp z8uq9mte7t)
+  "img/twc-logo-stacked-light.svg": "b766f2a4", // Coach Ed's primary logo, white background removed and recoloured for navy (ClickUp z8uq9mte7t)
+  "img/twc-about.webp": "3e090884", // TWC Inc team photo, from the TWC Inc site's twc-about-photo.jpg (ClickUp z8uq9mte7t)
+  "img/twc-why.webp": "2b87a253", // TWC live training photo, from the TWC Inc site's twc-why-photo.jpg (ClickUp z8uq9mte7t)
+  "img/twc-founder-ed.webp": "b2596687", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
+  "img/twc-founder-kent.webp": "f8ed9c05", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
+  "img/twc-founder-jimsimon.webp": "bca66ddf", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
+  "img/twc-founder-elijah.webp": "de7679df", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
+  "img/twc-founder-jaymie.webp": "0400d656", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
+  "css/twc.css": "d9e99bd9", // this storefront's own file: the TWC team site (ClickUp z8uq9mte7t)
   "img/sale-1212/bundle-c-canister-plus-4-sb10.webp": "7a135fae", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
   "img/sale-1212/bundle-b-8x-sb10.webp": "2d18b811", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
   "img/sale-1212/bundle-a-canister-duo.webp": "637518a0", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is

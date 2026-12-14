@@ -1,10 +1,10 @@
-/* /faq/: a TWC team site page (ClickUp z8uq9mte7t). Any other site, or a page whose content is not in yet, gets the neutral 404. */
-import { twcRoute } from "../../lib/twc-route.ts";
+/* /faq/: a page of the old TWC team look, gone (ClickUp z8uq9mte7t). The team site answers a permanent redirect to the home; any other site, the neutral 404. */
+import { twcMoved } from "../../lib/twc-route.ts";
 import { neutralNotFound } from "../../views/neutral.ts";
 
 export const dynamic = "force-dynamic";
 
-export const GET = twcRoute("faq");
+export const GET = twcMoved("/");
 
 export {
   neutralNotFound as POST,

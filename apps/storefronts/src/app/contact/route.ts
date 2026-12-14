@@ -18,9 +18,8 @@ import { htmlResponse } from "../../lib/html.ts";
 import { homePayMethods } from "../../lib/home-pay.ts";
 import { isSignedIn } from "../../lib/member.ts";
 import { requestHost, siteFor } from "../../lib/site.ts";
-import { twcPageDocument, twcRoute } from "../../lib/twc-route.ts";
-import { isTwcSite } from "../../lib/twc.ts";
-import { TWC_CONTENT } from "../../views/twc/content.ts";
+import { twcMoved, twcPageDocument } from "../../lib/twc-route.ts";
+import { isTwcSite, twcOffer } from "../../lib/twc.ts";
 import { visitorIp } from "../../lib/visitor.ts";
 import { neutralNotFound } from "../../views/neutral.ts";
 import { homeDocument } from "../../views/sante/home.ts";
@@ -30,8 +29,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/** Where a sent post goes on the TWC team site: a fresh GET of its contact page, with the thank-you line. */
-const TWC_CONTACT_SENT_PATH = "/contact/?contact=sent#contact-form";
+/** Where a sent post goes on the TWC team site: a fresh GET of its Help page, with the thank-you line. */
+const TWC_CONTACT_SENT_PATH = "/help/?contact=sent#contact-form";
 
 const MAX_BODY = 64 * 1024; // the form's four fields hold under 5,000 characters in all
 
@@ -88,8 +87,7 @@ export async function POST(request: Request): Promise<Response> {
   if (twc) {
     const form = result.state === "invalid" ? invalidContactForm(posted, result.errors) : result.state === "limited" ? limitedContactForm(posted) : failedContactForm(posted);
     const status = result.state === "invalid" ? 400 : result.state === "limited" ? 429 : 200;
-    const doc = twcPageDocument("contact", homeModel(site, form, undefined, signedIn), TWC_CONTENT);
-    return doc ? htmlResponse(doc, status) : neutralNotFound();
+    return htmlResponse(twcPageDocument("help", homeModel(site, form, undefined, signedIn), await twcOffer(requestHost(request))), status);
   }
   if (result.state === "invalid") {
     return htmlResponse(homeDocument({ ...homeModel(site, invalidContactForm(posted, result.errors), undefined, signedIn), pay_methods }), 400);
@@ -100,8 +98,9 @@ export async function POST(request: Request): Promise<Response> {
   return htmlResponse(homeDocument({ ...homeModel(site, failedContactForm(posted), undefined, signedIn), pay_methods }));
 }
 
-/* The TWC team site's contact page; any other site gets the neutral 404 (the form there is on the home). */
-export const GET = twcRoute("contact");
+/* The TWC team site has no contact page of its own any more: the form is on its Help page, so a GET goes there. Any other site gets the neutral 404
+   (the form there is on the home). */
+export const GET = twcMoved("/help/");
 
 export {
   neutralNotFound as PUT,

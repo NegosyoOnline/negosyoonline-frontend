@@ -1,4 +1,4 @@
-/* The installed app's loading screen (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN): the app icon centred on the launch colour, shown only inside the installed app
+/* The installed app's loading screen (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN): the TWC primary logo (without its tagline) centred on the launch colour, shown only inside the installed app
    (standalone display mode, never in a browser tab), only on the first page load of an app session, only if that page is still loading after 300 ms (a fast load
    never sees it), and removed as soon as the page is interactive (DOMContentLoaded). Loaded async from the head by pwaHead; the icon address and colour come from
    the script tag's data attributes, so no host or brand is written here. */
@@ -18,10 +18,10 @@
     overlay.style.cssText = "position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:opacity .2s ease;background:" + ((tag && tag.getAttribute("data-color")) || "#fff");
     var icon = document.createElement("img");
     icon.alt = "";
-    icon.width = 120;
-    icon.height = 120;
+    icon.width = 320;
+    icon.height = 224;
     icon.src = (tag && tag.getAttribute("data-icon")) || "";
-    icon.style.cssText = "width:120px;height:120px;max-width:40vw;max-height:40vw";
+    icon.style.cssText = "width:60vw;max-width:320px;height:auto";
     overlay.appendChild(icon);
     host.appendChild(overlay);
   }, 300);

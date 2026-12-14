@@ -128,7 +128,7 @@ test("head tags: the sign-in page carries them on the member host only (the home
 
 test("launch images and the loader script: on the dashboard pages of the member host only", async () => {
   const startup = /<link rel="apple-touch-startup-image" media="\(device-width: 430px\) and \(device-height: 932px\) and \(-webkit-device-pixel-ratio: 3\) and \(orientation: portrait\)" href="\/assets\/sante\/img\/app-launch-1290x2796\.png\?v=[0-9a-f]{8}">/;
-  const loader = /<script src="\/assets\/sante\/js\/app-loader\.js\?v=[0-9a-f]{8}" data-icon="\/assets\/sante\/img\/app-icon-192\.png\?v=[0-9a-f]{8}" data-color="#ffffff" async><\/script>/;
+  const loader = /<script src="\/assets\/sante\/js\/app-loader\.js\?v=[0-9a-f]{8}" data-icon="\/assets\/sante\/img\/twc-primary-logo\.svg\?v=[0-9a-f]{8}" data-color="#ffffff" async><\/script>/;
   const any = /apple-touch-startup-image|app-loader\.js|app-launch-/;
   for (const [name, handler, urlPath] of [["sign-in", signInGet, "/dashboard/sign-in/"]] as const) {
     const body = await (await call(handler, A, urlPath, A, { [A]: SANTE })).text();

@@ -41,6 +41,8 @@ export function pwaMeta(site: Pick<Site, "pwa">): PwaMeta | undefined {
 }
 
 export const ICON_192 = "img/app-icon-192.png";
+/** The in-app loading screen's logo: the TWC primary logo without its tagline, in its own colours for the white launch background (Coach Ed, TWC-LAUNCH-PRIMARY-LOGO). */
+export const LOADER_LOGO = "img/twc-primary-logo.svg";
 export const ICON_512 = "img/app-icon-512.png";
 export const ICON_MASKABLE = "img/app-icon-maskable-512.png";
 export const ICON_APPLE = "img/app-icon-180.png";

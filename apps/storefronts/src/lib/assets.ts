@@ -49,8 +49,8 @@ const VERSIONS: Record<string, string> = {
   "js/pack-phone.js": "8f9f894d",
   "js/signin-country.js": "0282e01f", // the sign-in mobile box's country picker (SIGNIN-COUNTRY-DROPDOWN, ClickUp z8uq9mrr6p)
   "css/signin-country.css": "1f6a6a48", // its colours and layout
-  "css/contact-editor.css": "78fa8fdc", // the one contact editor's look, the same file as the dash's (CONTACT-PANEL-EDIT, ClickUp z8uq9mtbwh)
-  "js/contact-editor.js": "26a10225", // the one contact editor, the same file as the dash's (ClickUp z8uq9mtbwh)
+  "css/contact-editor.css": "2b719403", // the one contact editor's look, the same file as the dash's (CONTACT-PANEL-EDIT, ClickUp z8uq9mtbwh)
+  "js/contact-editor.js": "27e47fc2", // the one contact editor, the same file as the dash's (ClickUp z8uq9mtbwh)
   "js/phone-box.js": "6c8d9e3e", // this storefront's own file: the +63 mobile box for forms a script builds (window.NOPhone) and for input[data-pp-phone] (ClickUp z8uq9mqb9a, MOBILE-INPUTS); pack-phone.js stays the TWCinc copy
   "js/pack-otp.js": "08e878d8",
   "js/pack-busy.js": "cd6351f6",
@@ -100,8 +100,8 @@ const VERSIONS: Record<string, string> = {
   "js/store-payment-problems.js": "1e95552b", // this storefront's own file: the owner's Payment problems notice and panel on the Orders page (ClickUp z8uq9mqbda)
   "js/store-pack-orders.js": "eddfb86e", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "6425c1d1", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
-  "css/pack-store-contacts.css": "89145f26", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
-  "js/store-contacts.js": "ac58f90e", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
+  "css/pack-store-contacts.css": "2f15a984", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
+  "js/store-contacts.js": "4ce00f80", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-contacts-boot.js": "3ad72177", // this storefront's own file: starts Store Contacts (ClickUp z8uq9mpu7e)
   "css/pack-store-distributors.css": "c1034e32", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-distributors.js": "8df30ec8", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)

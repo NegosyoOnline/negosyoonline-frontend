@@ -248,14 +248,16 @@
     /* ---------- the sheet ---------- */
     var host = (opener && opener.closest && opener.closest(".sms-app")) || (document.querySelector && document.querySelector(".sms-app")) || document.body;
     var overlay = h("div", "ce-overlay"), sheet = h("div", "ce-sheet"), titleId = "ce-title-" + n;
-    var heading = h("h2", "ce-title", o.uplineOnly ? "Update upline" : (creating ? "Save as contact" : "Update contact")), body = h("div", "ce-body"), foot = h("div", "ce-foot");
+    var head = h("div", "ce-head"), heading = h("h2", "ce-title", o.uplineOnly ? "Update upline" : (creating ? "Save as contact" : "Update contact")), body = h("div", "ce-body"), foot = h("div", "ce-foot");
     var live = h("p", "ce-formerr"); live.setAttribute("role", "alert"); live.hidden = true;
     heading.setAttribute("id", titleId);
     sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true"); sheet.setAttribute("aria-labelledby", titleId); sheet.setAttribute("tabindex", "-1");
-    var cancel = btn("Cancel"), save = btn(o.uplineOnly ? "Save upline" : "Save contact", "primary");
-    cancel.addEventListener("click", function () { close(true); });
+    /* A4 fix 4 (POPUP-CLOSE-X): no Cancel button; an X at the top right closes it the way Cancel did, and Save sits centred in the foot */
+    var x = h("button", "ce-x", "\u00d7"), save = btn(o.uplineOnly ? "Save upline" : "Save contact", "primary");
+    x.setAttribute("type", "button"); x.setAttribute("aria-label", "Close");
+    x.addEventListener("click", function () { close(true); });
     save.disabled = true;
-    add(foot, cancel, save); add(sheet, heading, body, live, foot); add(overlay, sheet);
+    add(head, heading, x); add(foot, save); add(sheet, head, body, live, foot); add(overlay, sheet);
 
     function onKey(e) {
       if (e.key === "Escape") { e.preventDefault(); close(true); return; }

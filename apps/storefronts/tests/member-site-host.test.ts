@@ -14,7 +14,7 @@ import { GET as manifestGet } from "../src/app/manifest.webmanifest/route.ts";
 import { memberHost, memberSiteHost } from "../src/lib/env.ts";
 import { resetMemberHostMemo } from "../src/lib/member-host.ts";
 import { resetSiteLookupCache } from "../src/lib/django.ts";
-import { chrome, homeDocument } from "../src/views/sante/member.ts";
+import { chrome, homeDocument, signInDocument, signInModel } from "../src/views/sante/member.ts";
 import { html } from "../src/lib/html.ts";
 import { SITE } from "./site.ts";
 
@@ -208,4 +208,24 @@ test("(6) the sign-in page and the dashboard chrome carry TWC for the member sit
   const santeDash = homeDocument(chrome(TWC as never), "Juan", html`<p>hi</p>`).value;
   assert.match(santeDash, /navbar-logo/);
   assert.doesNotMatch(santeDash, /twc-brand|member-twc/);
+});
+
+test("(7) SIGNIN-NO-LEGAL-CARD: the member host's signed-out pages have no registration card but keep the footer bottom; other hosts keep the card", async () => {
+  const biz = { registered_name: "Nena Santos Trading", tin: "1", dti_business_number: "1234567", contact_email: "hello@demo-store.example.test", contact_mobile: "09171234567", has_seal: true };
+  const policy = [{ label: "Privacy Policy", path: "/privacy/" }];
+  await withEnv(SET, async () => {
+    const page = await (await signInGet(req(DASH, "/dashboard/sign-in/"))).text();
+    assert.doesNotMatch(page, /footer-registration|Registered business|DTI registration no\./);
+    assert.match(page, /footer-copyright/);
+  });
+  const site = { ...SITE, business: biz, policy_links: policy };
+  const doc = (member: boolean) => signInDocument(chrome({ ...site, ...(member ? { member_site: true } : {}) } as never), signInModel()).value;
+  const twc = doc(true);
+  assert.doesNotMatch(twc, /footer-registration|footer-seal|Registered business/);
+  assert.match(twc, /footer-copyright/);
+  assert.match(twc, /href="\/privacy\/"/);
+  const other = doc(false);
+  assert.match(other, /footer-registration/);
+  assert.match(other, /Registered business/);
+  assert.match(other, /footer-seal/);
 });

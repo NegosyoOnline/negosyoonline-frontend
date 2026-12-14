@@ -153,10 +153,10 @@ test("launch images and the loader script: on the dashboard pages of the member 
 test("the loader script: standalone only, after 300 ms, never on a fast load, removed when the page is interactive", () => {
   const source = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/app-loader.js"), "utf8");
   type Timer = { fn: () => void; ms: number; live: boolean };
-  function run(opts: { standalone: boolean; ready?: string; stored?: boolean }) {
+  function run(opts: { standalone: boolean; ready?: string; stored?: boolean; reduced?: boolean }) {
     const timers: Timer[] = [];
     const listeners: Record<string, () => void> = {};
-    type El = { style: { cssText: string; opacity?: string }; children: unknown[]; attrs: Record<string, string>; setAttribute: (k: string, v: string) => void; appendChild: (c: unknown) => void; parentNode: { removeChild: (n: unknown) => void } | null };
+    type El = { textContent?: string; style: { cssText: string; opacity?: string }; children: unknown[]; attrs: Record<string, string>; setAttribute: (k: string, v: string) => void; appendChild: (c: unknown) => void; parentNode: { removeChild: (n: unknown) => void } | null };
     const appended: El[] = [];
     const removed: unknown[] = [];
     const store: Record<string, string> = opts.stored ? { "app-loader-shown": "1" } : {};
@@ -169,7 +169,7 @@ test("the loader script: standalone only, after 300 ms, never on a fast load, re
     const body = { appendChild(el: El) { el.parentNode = { removeChild: (n: unknown) => removed.push(n) }; appended.push(el); } };
     const document = { readyState: opts.ready ?? "loading", body, documentElement: body, currentScript: { getAttribute: (k: string) => ({ "data-icon": "/i.png", "data-color": "#ffffff" })[k] ?? null }, createElement: mk, addEventListener: (t: string, fn: () => void) => { listeners[t] = fn; } };
     const window = {
-      navigator: { standalone: false }, matchMedia: () => ({ matches: opts.standalone }),
+      navigator: { standalone: false }, matchMedia: (q: string) => ({ matches: /reduced-motion/.test(q) ? !!opts.reduced : opts.standalone }),
       sessionStorage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } },
       setTimeout: (fn: () => void, ms: number) => { timers.push({ fn, ms, live: true }); return timers.length - 1; },
       clearTimeout: (id: number) => { if (timers[id]) timers[id].live = false; },
@@ -193,10 +193,26 @@ test("the loader script: standalone only, after 300 ms, never on a fast load, re
   assert.equal(slow.appended.length, 1);
   assert.equal(slow.images.length, 1); // the same img, not a second request
   assert.equal(slow.appended[0].children[0], slow.images[0]);
+  type El = { textContent?: string; style: { cssText: string }; children: unknown[]; attrs: Record<string, string> };
+  // the progress bar: a thin rounded track under the logo, a navy segment that slides, its keyframes in a style element inside the overlay
+  const [, track, styleEl] = slow.appended[0].children as unknown as El[];
+  assert.equal(track.attrs["data-app-loader-bar"], "moving");
+  assert.match(track.style.cssText, /width:60vw;max-width:320px;height:4px;margin-top:22px;border-radius:2px;background:rgba\(2,18,78,\.12\)/);
+  assert.match((track.children[0] as El).style.cssText, /background:#02124e;animation:app-loader-slide 1\.2s ease-in-out infinite/);
+  assert.match(styleEl.textContent ?? "", /@keyframes app-loader-slide/);
+  assert.match(slow.appended[0].style.cssText, /flex-direction:column/);
+  // reduced motion: the same bar, resting still, no animation and no keyframes
+  const calm = run({ standalone: true, reduced: true });
+  calm.timers[0].fn();
+  const calmKids = calm.appended[0].children as unknown as El[];
+  assert.equal(calmKids.length, 2);
+  assert.equal(calmKids[1].attrs["data-app-loader-bar"], "still");
+  assert.doesNotMatch((calmKids[1].children[0] as El).style.cssText, /animation/);
   assert.match(slow.appended[0].style.cssText, /pointer-events:none[\s\S]*background:#ffffff/);
   slow.listeners.DOMContentLoaded(); // interactive: it goes
   slow.timers[slow.timers.length - 1].fn();
-  assert.equal(slow.removed.length, 1);
+  assert.equal(slow.removed.length, 1); // the overlay goes with its bar and keyframes
+  assert.equal(slow.removed[0], slow.appended[0]);
 });
 
 test("no manifest link, theme colour or worker registration on the funnel, the checkout or a custom domain", async () => {

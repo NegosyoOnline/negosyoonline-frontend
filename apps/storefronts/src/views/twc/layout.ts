@@ -9,7 +9,6 @@ import { COOKIE_SETTINGS_LABEL, COOKIE_SETTINGS_PATH } from "../../lib/meta.ts";
 import type { TwcOffer } from "../../lib/twc.ts";
 import { chatWidgetCss, chatWidgetScript } from "../sante/chat-widget.ts";
 import type { HomeModel } from "../sante/model.ts";
-import { pwaHead } from "../sante/pwa.ts";
 import { PAGE_LABEL, PAGE_PATH, PAGES, TWC_SEC, TWC_TIN, type TwcPage } from "./content.ts";
 
 /** The team's name on every TWC page, title and copyright line. It is the team's, not the site record's display name (which names the installed app). */
@@ -18,6 +17,9 @@ export const TWC_NOT_SANTE = "We are not Santé and not a Santé branch.";
 export const TWC_STANCE = `A team of independent Santé distributors. ${TWC_NOT_SANTE}`;
 export const WELLNESS_LINE = "Products are for general wellness support only. Not intended to diagnose, treat, cure, or prevent any disease. Results may vary.";
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
+
+/** A member-route link of the team pages: absolute on the member host when the page is served elsewhere (`v.member_base`), relative otherwise. */
+export const memberLink = (v: { member_base?: string }, path: string): string => `${v.member_base ?? ""}${path}`;
 
 /** The brand files the head tags and the share card use (src/lib/seo.ts SeoBrand). */
 export const TWC_BRAND = {
@@ -42,7 +44,7 @@ export function twcHeader(v: HomeModel, offer: TwcOffer | null, page: TwcPage | 
     <nav class="twc-nav" id="twcNav" aria-label="Main">
       ${PAGES.map((p) => html`<a href="${PAGE_PATH[p]}"${p === page ? html` class="on" aria-current="page"` : ""}>${PAGE_LABEL[p]}</a>`)}
       <span class="twc-nav-actions">
-        ${v.signed_in ? html`<a class="twc-login" href="/dashboard/">Dashboard</a>` : html`<a class="twc-login" href="${SIGN_IN_PATH}">Login</a>`}
+        ${v.signed_in ? html`<a class="twc-login" href="${memberLink(v, "/dashboard/")}">Dashboard</a>` : html`<a class="twc-login" href="${memberLink(v, SIGN_IN_PATH)}">Login</a>`}
         ${joinButton(offer, "twc-btn gold sm")}
       </span>
     </nav>
@@ -116,7 +118,6 @@ export function twcDocument(a: TwcDocArgs): Markup {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  ${a.page === "home" ? pwaHead(v.pwa, false) : ""}
   ${v.seo ?? html`<meta name="robots" content="noindex">
   <link rel="icon" type="image/png" sizes="32x32" href="${asset(TWC_BRAND.favicon)}">
   <link rel="apple-touch-icon" sizes="180x180" href="${asset(TWC_BRAND.touch)}">`}

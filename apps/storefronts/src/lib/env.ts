@@ -9,7 +9,11 @@
                              comma-separated. Unset on Vercel.
    STOREFRONT_MEMBER_HOST    the one host that serves the member dashboard (the official Santé site's host). Set, the member routes
                              (/dashboard/**) of the site served at that host answer a redirect to it on every other host mapped
-                             to the same site (src/lib/member-host.ts). Unset or empty: no redirect anywhere (local, staging, tests). */
+                             to the same site (src/lib/member-host.ts). Unset or empty: no redirect anywhere (local, staging, tests).
+   STOREFRONT_MEMBER_SITE_HOST  the public host of the member site itself (prod: twcako.com), for when the member host is a host the API cannot
+                             resolve (dash.twcako.com). A request on the member host is looked up as this host, and the member site is found by
+                             it (src/lib/site.ts, src/lib/member-host.ts). Same normalisation as the member host. Unset: the member host is
+                             looked up as itself, exactly as before. */
 
 export type StorefrontEnv = {
   apiBase: string;
@@ -27,12 +31,22 @@ export function storefrontEnv(source: Record<string, string | undefined> = proce
   };
 }
 
+function plainHost(value: string | undefined): string {
+  const raw = (value || "").trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
+  const host = raw.split(/[/?#]/)[0].replace(/:\d*$/, "").replace(/\.+$/, "");
+  return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/.test(host) ? host : "";
+}
+
 /** STOREFRONT_MEMBER_HOST, normalised: lowercase, no scheme, no path, no port, no trailing dot. "" (not set, or not a plain host name)
     means the member routes are served on every host, exactly as before. */
 export function memberHost(source: Record<string, string | undefined> = process.env): string {
-  const raw = (source.STOREFRONT_MEMBER_HOST || "").trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
-  const host = raw.split(/[/?#]/)[0].replace(/:\d*$/, "").replace(/\.+$/, "");
-  return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/.test(host) ? host : "";
+  return plainHost(source.STOREFRONT_MEMBER_HOST);
+}
+
+/** STOREFRONT_MEMBER_SITE_HOST, normalised like the member host: the host the member site is looked up by when the member host itself is not
+    one the API resolves. "" means the member host is looked up as itself. */
+export function memberSiteHost(source: Record<string, string | undefined> = process.env): string {
+  return plainHost(source.STOREFRONT_MEMBER_SITE_HOST);
 }
 
 /** STOREFRONT_MOBILE_APP_URL: where the Santé Mobile App can be opened or installed (a store link), shown to a signed-in member in place

@@ -8,7 +8,7 @@ import { html, type Markup } from "../../lib/html.ts";
 import type { TwcOffer } from "../../lib/twc.ts";
 import type { HomeModel } from "../sante/model.ts";
 import { PAGE_PATH, TWC_SEC, TWC_TIN, type TwcPage } from "./content.ts";
-import { joinButton, SIGN_IN_PATH, TWC_NAME, TWC_NOT_SANTE, TWC_STANCE } from "./layout.ts";
+import { joinButton, memberLink, SIGN_IN_PATH, TWC_NAME, TWC_NOT_SANTE, TWC_STANCE } from "./layout.ts";
 
 export const PAGE_TITLE: Record<TwcPage, string> = {
   home: `${TWC_NAME} | Your Business. Your System. Your Rules.`,
@@ -335,7 +335,7 @@ ${pageHead("Help and contact", "How Can We Help?", "Send the team a message. We 
     </div>` : ""}
     <div class="twc-card">
       <h3>Already a member?</h3>
-      <p>${v.signed_in ? html`<a href="/dashboard/">Open your dashboard</a>` : html`<a href="${SIGN_IN_PATH}">Login to your member dashboard</a>`}</p>
+      <p>${v.signed_in ? html`<a href="${memberLink(v, "/dashboard/")}">Open your dashboard</a>` : html`<a href="${memberLink(v, SIGN_IN_PATH)}">Login to your member dashboard</a>`}</p>
     </div>
   </div>
 </div></section>

@@ -18,6 +18,7 @@ import { htmlResponse } from "../../lib/html.ts";
 import { homePayMethods } from "../../lib/home-pay.ts";
 import { isSignedIn } from "../../lib/member.ts";
 import { requestHost, siteFor } from "../../lib/site.ts";
+import { memberLinkBase } from "../../lib/member-host.ts";
 import { twcMoved, twcPageDocument } from "../../lib/twc-route.ts";
 import { isTwcSite, twcOffer } from "../../lib/twc.ts";
 import { visitorIp } from "../../lib/visitor.ts";
@@ -87,7 +88,7 @@ export async function POST(request: Request): Promise<Response> {
   if (twc) {
     const form = result.state === "invalid" ? invalidContactForm(posted, result.errors) : result.state === "limited" ? limitedContactForm(posted) : failedContactForm(posted);
     const status = result.state === "invalid" ? 400 : result.state === "limited" ? 429 : 200;
-    return htmlResponse(twcPageDocument("help", homeModel(site, form, undefined, signedIn), await twcOffer(requestHost(request))), status);
+    return htmlResponse(twcPageDocument("help", { ...homeModel(site, form, undefined, signedIn), member_base: memberLinkBase(request) }, await twcOffer(requestHost(request))), status);
   }
   if (result.state === "invalid") {
     return htmlResponse(homeDocument({ ...homeModel(site, invalidContactForm(posted, result.errors), undefined, signedIn), pay_methods }), 400);

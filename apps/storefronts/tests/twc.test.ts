@@ -81,7 +81,11 @@ const PAGES: [string, (r: Request) => Promise<Response>][] = [["/", homeGet], ["
 
 test("the gate: the Santé site record (the member site) gets the TWC look, on every host mapped to it; another store does not", async () => {
   await withApi(MEMBER, async () => {
-    for (const host of [MEMBER, TWC_HOST]) {
+    const moved = await homeGet(get(MEMBER, "/")); // the member host's "/" is the dashboard (TWC-DASH-SUBDOMAIN)
+    assert.equal(moved.status, 308);
+    assert.equal(moved.headers.get("location"), "/dashboard/");
+    assert.match(await (await aboutGet(get(MEMBER, "/about/"))).text(), /<body class="twc">/);
+    for (const host of [TWC_HOST]) {
       const page = await (await homeGet(get(host, "/"))).text();
       assert.match(page, /<body class="twc">/, host);
       assert.match(page, /<h1>Your Business\.<br><span>Your System\.<\/span><br>Your Rules\.<\/h1>/);
@@ -201,7 +205,7 @@ test("the buttons: Join for the price goes to the existing Membership Pack check
     for (const [p, route] of PAGES) {
       const page = await (await route(get(TWC_HOST, p))).text();
       assert.match(page, /<a class="twc-btn gold sm" href="\/funnel\/membership-pack\/checkout\/">Join for ₱1,488<\/a>/, p);
-      assert.match(page, /<a class="twc-login" href="\/dashboard\/sign-in\/">Login<\/a>/, p);
+      assert.match(page, /<a class="twc-login" href="https:\/\/member\.santetest\.example\/dashboard\/sign-in\/">Login<\/a>/, p);
       assert.ok(!page.includes("Member login"), p);
     }
     const home = await (await homeGet(get(TWC_HOST, "/"))).text();
@@ -217,7 +221,7 @@ test("the buttons: Join for the price goes to the existing Membership Pack check
     try {
       const off = await (await homeGet(get(TWC_HOST, "/"))).text();
       assert.doesNotMatch(off, /Join for|twc-price-card|₱/);
-      assert.match(off, /<a class="twc-login" href="\/dashboard\/sign-in\/">Login<\/a>/);
+      assert.match(off, /<a class="twc-login" href="https:\/\/member\.santetest\.example\/dashboard\/sign-in\/">Login<\/a>/);
     } finally { packReply = PACK; }
   });
 });
@@ -364,21 +368,17 @@ test("the TWC pages source carries no price: the price is read from the pack, no
   }
 });
 
-test("PWA-INSTALL: the TWC home on the member host carries the manifest link and the app-loader script, once; a non-member host, another store and the other team pages carry none", async () => {
+test("PWA-INSTALL (TWC-DASH-SUBDOMAIN): the TWC pages on the front site carry no manifest link, theme tags or app-loader; the member host's \"/\" goes to the dashboard", async () => {
   await withApi(MEMBER, async () => {
-    const page = await (await homeGet(get(MEMBER, "/"))).text();
-    assert.match(page, /<body class="twc">/);
-    assert.match(page, /<link rel="manifest" href="\/manifest\.webmanifest">/);
-    assert.match(page, /<script src="\/assets\/sante\/js\/app-loader\.js\?v=[0-9a-f]{8}"[^>]*async><\/script>/);
-    assert.match(page, /<meta name="theme-color"/);
-    assert.match(page, /rel="apple-touch-startup-image"/);
-    assert.equal(page.match(/rel="apple-touch-icon"/g)?.length, 1); // the layout's own tag, not a second one
-    assert.match(page, /rel="apple-touch-icon"[^>]*twc-touch-180/);
-    const about = await (await aboutGet(get(MEMBER, "/about/"))).text();
-    assert.doesNotMatch(about, /rel="manifest"|app-loader/); // the home page and the dashboard only
-    for (const host of [TWC_HOST, OTHER_HOST]) {
-      const other = await (await homeGet(get(host, "/"))).text();
-      assert.doesNotMatch(other, /rel="manifest"|app-loader|apple-mobile-web-app|theme-color/, host);
+    for (const host of [TWC_HOST, MEMBER, OTHER_HOST]) {
+      for (const [p, route] of PAGES) {
+        const res = await route(get(host, p));
+        if (res.status !== 200) continue; // the member host's "/" is a redirect
+        assert.doesNotMatch(await res.text(), /rel="manifest"|app-loader|apple-mobile-web-app|theme-color/, `${host}${p}`);
+      }
     }
+    const home = await (await homeGet(get(TWC_HOST, "/"))).text();
+    assert.equal(home.match(/rel="apple-touch-icon"/g)?.length, 1); // the layout's own tag
+    assert.match(home, /rel="apple-touch-icon"[^>]*twc-touch-180/);
   });
 });

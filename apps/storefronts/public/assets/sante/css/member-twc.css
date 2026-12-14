@@ -1,0 +1,20 @@
+/* The TWC brand on the member pages (ClickUp z8uq9mte7t, round 2). Loaded after sante-overrides.css, only on the member site's own host (src/views/sante/member.ts, brand "twc").
+   It re-points the Santé tokens to the TWC navy family of css/twc.css and makes the top bar navy with the TWC logo. Layout and functions are the dashboard's own. */
+body.twc-brand {
+  --sante-green: #1a237e; --sante-green-hover: #0d1b6e; --sante-green-dark: #0d1b6e; --sante-green-tint: #e8eaf6; --sante-green-ink: #1a237e;
+  --sante-green-on-dark: #c5cae9; --sante-highlight-bg: #e8eaf6; --sante-highlight-ink: #1a237e;
+}
+.twc-brand .e4 { --accent: #1a237e; }
+.twc-brand .e4 .pdn, html[data-theme="dark"] .twc-brand .e4 .pdn { background: #1a237e; border-bottom: 0; }
+.twc-brand .e4 .pdn-logo img { background: none; padding: 0; border-radius: 0; }
+.twc-brand .e4 .pdn-links { background: #1a237e; }
+.twc-brand .e4 .pdn-links > li > a, .twc-brand .e4 .pdn-earn-btn, .twc-brand .e4 .pdn-who, .twc-brand .e4 .pdn-bell-btn, .twc-brand .e4 .pdn-user-btn { color: #fff; }
+.twc-brand .e4 .pdn-links > li > a:hover, .twc-brand .e4 .pdn-links > li > a[aria-current="page"], .twc-brand .e4 .pdn-earn-btn.is-here { color: #e1c340; }
+.twc-brand .e4 .pdn-bell-btn:hover, .twc-brand .e4 .pdn-user-btn:hover { background: rgb(255 255 255 / .12); }
+.twc-brand .e4 .pdn-toggle span { background: #fff; }
+.twc-brand .e4 .pdn-actions .pdn-login { background: #e1c340; color: #1a237e; }
+.twc-brand .e4 .pdn-actions .pdn-login:hover { background: #c9a227; }
+.twc-brand .e4 .pdn-avatar { background: #e1c340; color: #1a237e; }
+@media (max-width: 1024px) {
+  .twc-brand .e4-bn .pdn { background: #1a237e; border-bottom: 0; }
+}

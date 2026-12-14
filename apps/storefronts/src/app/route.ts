@@ -7,6 +7,7 @@ import { isSignedIn } from "../lib/member.ts";
 import { afterResponse, metaPage } from "../lib/meta.ts";
 import { homePayMethods } from "../lib/home-pay.ts";
 import { servedHost } from "../lib/seo.ts";
+import { memberRootRedirect } from "../lib/member-host.ts";
 import { requestHost, siteFor } from "../lib/site.ts";
 import { twcPage } from "../lib/twc-route.ts";
 import { isTwcSite } from "../lib/twc.ts";
@@ -22,6 +23,9 @@ export async function GET(request: Request): Promise<Response> {
   const methods = homePayMethods(requestHost(request));
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
+  /* The member host's "/" is the dashboard (Coach Ed, TWC-DASH-SUBDOMAIN): only there, only for the member site. */
+  const root = await memberRootRedirect(request, site);
+  if (root) return root;
   /* The Santé site is shown as the TWC team site (ClickUp z8uq9mte7t); every other store keeps this home. */
   if (await isTwcSite(site)) return twcPage(request, site, "home");
   const sent = new URL(request.url).searchParams.get("contact") === "sent";

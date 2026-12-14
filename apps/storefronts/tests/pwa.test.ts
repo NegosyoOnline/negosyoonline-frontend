@@ -109,14 +109,16 @@ test("onInstallHost compares the Host header to STOREFRONT_MEMBER_HOST without a
   assert.equal(onInstallHost(at("app-one.example.test"), {}), false);
 });
 
-test("head tags: the home and the sign-in page carry them on the member host only", async () => {
+test("head tags: the sign-in page carries them on the member host only (the home redirects there)", async () => {
   const tags = /<link rel="manifest" href="\/manifest\.webmanifest">[\s\S]*<meta name="theme-color" content="#02124e">[\s\S]*apple-mobile-web-app-capable[\s\S]*apple-mobile-web-app-title" content="TWC">[\s\S]*rel="apple-touch-icon"/;
-  const home = await (await call(homeGet, A, "/", A, { [A]: SANTE })).text();
-  assert.match(home, tags);
+  /* TWC-DASH-SUBDOMAIN: the member host's "/" is the dashboard, so the sign-in page is the first page there. */
+  const rootMoved = await call(homeGet, A, "/", A, { [A]: SANTE });
+  assert.equal(rootMoved.status, 308);
+  assert.equal(rootMoved.headers.get("location"), "/dashboard/");
   const signIn = await (await call(signInGet, A, "/dashboard/sign-in/", A, { [A]: SANTE })).text();
   assert.match(signIn, tags);
   assert.doesNotMatch(signIn, /pwa\.js|data-pwa-root/); // signed out: no worker, no install UI
-  for (const [name, handler, urlPath] of [["home", homeGet, "/"], ["sign-in", signInGet, "/dashboard/sign-in/"]] as const) {
+  for (const [name, handler, urlPath] of [["sign-in", signInGet, "/dashboard/sign-in/"]] as const) {
     const other = await (await call(handler, "second.example.test", urlPath, A, { [A]: SANTE, "second.example.test": SECOND })).text();
     assert.doesNotMatch(other, /rel="manifest"|theme-color|apple-mobile-web-app/, `${name} on a second store`);
     const unset = await (await call(handler, A, urlPath, undefined, { [A]: SANTE })).text();
@@ -124,11 +126,11 @@ test("head tags: the home and the sign-in page carry them on the member host onl
   }
 });
 
-test("launch images and the loader script: on the home and the dashboard pages of the member host only", async () => {
+test("launch images and the loader script: on the dashboard pages of the member host only", async () => {
   const startup = /<link rel="apple-touch-startup-image" media="\(device-width: 430px\) and \(device-height: 932px\) and \(-webkit-device-pixel-ratio: 3\) and \(orientation: portrait\)" href="\/assets\/sante\/img\/app-launch-1290x2796\.png\?v=[0-9a-f]{8}">/;
   const loader = /<script src="\/assets\/sante\/js\/app-loader\.js\?v=[0-9a-f]{8}" data-icon="\/assets\/sante\/img\/app-icon-192\.png\?v=[0-9a-f]{8}" data-color="#ffffff" async><\/script>/;
   const any = /apple-touch-startup-image|app-loader\.js|app-launch-/;
-  for (const [name, handler, urlPath] of [["home", homeGet, "/"], ["sign-in", signInGet, "/dashboard/sign-in/"]] as const) {
+  for (const [name, handler, urlPath] of [["sign-in", signInGet, "/dashboard/sign-in/"]] as const) {
     const body = await (await call(handler, A, urlPath, A, { [A]: SANTE })).text();
     assert.match(body, startup, name);
     assert.match(body, loader, name);

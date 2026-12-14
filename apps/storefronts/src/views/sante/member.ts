@@ -22,6 +22,7 @@ import { formatMobile } from "./model.ts";
 import { MEMBER_BASE_CSS } from "./member-base-css.ts";
 import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
 import { footerBottom } from "./footer-business.ts";
+import { TWC_MEMBER_BRAND } from "../twc/brand.ts";
 import { partnerShopUrl } from "./partner-shop.ts";
 
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
@@ -121,6 +122,8 @@ export type Chrome = {
   avatar_v?: string;
   /** Set only on the installable host (src/lib/pwa.ts): the member pages then carry the app's head tags and, signed in, the install UI. */
   pwa?: PwaMeta;
+  /** "twc" on the member site's own host (STOREFRONT_MEMBER_HOST): the bar, title and colours carry the TWC brand instead of Santé's. */
+  brand?: "twc";
   store_name: string;
   accent_color: string;
   free_shipping_banner: boolean;
@@ -140,8 +143,9 @@ export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member,
     ...(isAffiliate(member) ? { affiliate: true } : isStoreOwner(member) ? { owner: true } : member ? { sales: true } : {}),
     ...(member?.has_avatar === true ? { avatar_v: member.avatar_v || "1" } : {}),
     ...(pwaMeta(site) ? { pwa: pwaMeta(site) } : {}),
-    store_name: site.display_name,
-    accent_color: /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "",
+    ...(site.member_site === true ? { brand: "twc" as const } : {}),
+    store_name: site.member_site === true ? TWC_MEMBER_BRAND.name : site.display_name,
+    accent_color: site.member_site === true ? TWC_MEMBER_BRAND.color : /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "",
     free_shipping_banner: site.free_shipping_banner,
     shop_url: partnerShopUrl(site.owner_username),
     year,
@@ -349,7 +353,7 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
   const signedIn = member !== null;
   return html`${!signedIn && v.free_shipping_banner ? html`<div class="pdn-announce">&#128666; <strong>FREE SHIPPING</strong> on all orders — for a limited time!</div>` : ""}<nav class="pdn" id="pdn"${signedIn ? safe(' aria-label="Dashboard"') : ""}>
   <div class="pdn-inner">
-    <a href="${signedIn ? "/dashboard/" : "/"}" class="pdn-logo"><img src="${asset("img/navbar-logo.webp")}" alt="Santé International"></a>
+    <a href="${signedIn ? "/dashboard/" : "/"}" class="pdn-logo">${v.brand === "twc" ? html`<img src="${asset(TWC_MEMBER_BRAND.logo)}" alt="${TWC_MEMBER_BRAND.name}" width="173" height="33">` : html`<img src="${asset("img/navbar-logo.webp")}" alt="Santé International">`}</a>
     ${!signedIn ? html`
     <ul class="pdn-links pdn-links-home" id="pdnLinks">
       <li><a href="/">Home</a></li>
@@ -404,7 +408,8 @@ ${pwaHead(v.pwa)}
 <link rel="stylesheet" href="${asset("css/pack-shop-orders.css")}">
 <link rel="stylesheet" href="${asset("css/pack-reviews.css")}">
 <link rel="stylesheet" href="${asset("css/sante-overrides.css")}">
-<link rel="stylesheet" href="${asset("css/pack-focus.css")}">
+${v.brand === "twc" ? html`<link rel="stylesheet" href="${asset("css/member-twc.css")}">
+` : ""}<link rel="stylesheet" href="${asset("css/pack-focus.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-bar.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-home.css")}">
 ${signedIn ? html`<link rel="stylesheet" href="${asset("css/sante-toast.css")}">` : ""}
@@ -412,7 +417,7 @@ ${[...(args.styles ?? []), ...(signedIn ? pwaStyles(v.pwa) : [])].map((s) => htm
 ${signedIn ? chatWidgetCss() : ""}
 ${signedIn ? html`<script src="${asset("js/pack-member-bar.js")}"></script><script src="${asset("js/sante-toast.js")}"></script>` : ""}
 </head>
-<body${signedIn ? html` class="mem"` : ""}>
+<body${signedIn || v.brand === "twc" ? html` class="${[signedIn ? "mem" : "", v.brand === "twc" ? "twc-brand" : ""].filter(Boolean).join(" ")}"` : ""}>
 <div class="e4${signedIn ? " e4-bn" : ""}${signedIn && args.current === "home" ? " e4-home" : ""}"${v.accent_color ? html` style="--accent:${v.accent_color}"` : ""}>
 ${bar(v, args.member, args.current)}
 <script src="${asset("js/pack-nav-toggle.js")}"></script>

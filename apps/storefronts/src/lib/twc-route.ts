@@ -5,6 +5,7 @@ import type { Site } from "./django.ts";
 import { storefrontEnv } from "./env.ts";
 import { htmlResponse } from "./html.ts";
 import { isSignedIn } from "./member.ts";
+import { memberLinkBase } from "./member-host.ts";
 import { afterResponse, metaPage } from "./meta.ts";
 import { organizationLd, seoHead, servedHost } from "./seo.ts";
 import { requestHost, siteFor } from "./site.ts";
@@ -43,7 +44,7 @@ export async function twcPage(request: Request, site: Site, page: TwcPage): Prom
   const sent = page === "help" && new URL(request.url).searchParams.get("contact") === "sent";
   const form: ContactForm = sent ? sentContactForm() : emptyContactForm();
   const [signedIn, offer] = await Promise.all([isSignedIn(request), twcOffer(requestHost(request))]);
-  const model = homeModel(site, form, undefined, signedIn);
+  const model = { ...homeModel(site, form, undefined, signedIn), member_base: memberLinkBase(request) };
   const meta = metaPage({ request, site, host: requestHost(request), env: storefrontEnv(), events: ["PageView"] });
   if (meta.send) await afterResponse(meta.send);
   /* A plain visit of a public page is indexable; the thank-you view after a sent message and a request whose Host is not a plain host name

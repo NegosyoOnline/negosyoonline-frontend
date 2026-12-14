@@ -39,6 +39,8 @@ export type Site = {
   /* Not from the API: src/lib/site.ts sets it to true when this request is for the member host (STOREFRONT_MEMBER_HOST), the only place
      the installable app is offered (src/lib/pwa.ts, ClickUp z8uq9mte70). Absent everywhere else. */
   pwa?: boolean;
+  /* Not from the API either: set with `pwa`, on the same request (the member host). The site served there is the member site, so the member pages take the TWC brand (src/views/twc/brand.ts). */
+  member_site?: boolean;
 };
 
 export const SECRET_MIN_LENGTH = 32; // the backend's own rule: shorter counts as not set

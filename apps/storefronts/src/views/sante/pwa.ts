@@ -5,11 +5,15 @@ import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
 import { ICON_192, ICON_APPLE, INSTALL_PROMPT_ENABLED, LAUNCH_BACKGROUND, LAUNCH_IMAGES, LOADER_LOGO, LOADER_SCRIPT, MANIFEST_PATH, OFFLINE_STYLE, START_PATH, WORKER_PATH, WORKER_SCOPE, launchImage, type PwaMeta } from "../../lib/pwa.ts";
 
+/** The browser-tab icon of the TWC member host (ClickUp z8uq9mtupj, TWC-TAB-ICON). A page carries PWA meta only on that host, so pwaHead writes it once. */
+export const TWC_MEMBER_FAVICON = "img/twc-favicon-32.png";
+
 /** The head tags: the manifest link, the theme colour, the Apple home-screen tags, the iPhone launch images and the in-app loading screen script. One call, nothing else needed in the page. */
 /** `touchIcon` false leaves out the apple-touch-icon tag, for a page whose own head already writes one (the TWC team pages: one tag, never two). */
 export function pwaHead(meta: PwaMeta | undefined, touchIcon = true): Markup {
   if (!meta) return html``;
-  return html`<link rel="manifest" href="${MANIFEST_PATH}">
+  return html`<link rel="icon" type="image/png" sizes="32x32" href="${asset(TWC_MEMBER_FAVICON)}">
+<link rel="manifest" href="${MANIFEST_PATH}">
 <meta name="theme-color" content="${meta.color}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -75,6 +79,7 @@ export function offlineDocument(storeName: string): Markup {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="32x32" href="${asset(TWC_MEMBER_FAVICON)}">
 <title>You are offline | ${storeName}</title>
 <link rel="stylesheet" href="${asset(OFFLINE_STYLE)}">
 </head>

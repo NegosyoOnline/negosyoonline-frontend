@@ -511,6 +511,24 @@
     });
   });
 
+  /* ---- the keyboard on a phone (ClickUp z8uq9mtecz) ----
+     The keyboard covers the bottom of the page without making it shorter. While a text is being typed, the page is scrolled
+     so the form's foot (counter and Send) sits above the keyboard, but never so far that the text box leaves the top. */
+  function keepSendInView(field, form) {
+    var port = window.visualViewport;
+    if (!port || !window.matchMedia("(max-width: 899.98px)").matches) return;
+    function lift() {
+      if (document.activeElement !== field) return;
+      var under = form.getBoundingClientRect().bottom - (port.offsetTop + port.height);
+      var room = field.getBoundingClientRect().top - port.offsetTop - 8;
+      if (under > 0 && room > 0) window.scrollBy(0, Math.min(under, room));
+    }
+    port.addEventListener("resize", lift);
+    field.addEventListener("focus", function () { window.setTimeout(lift, 300); });
+  }
+  keepSendInView($("reply-text"), $("reply-form"));
+  keepSendInView($("text"), $("new-form"));
+
   /* ---- the list's controls ---- */
 
   function pick(which) {

@@ -29,3 +29,10 @@ body.twc-brand .footer-copyright, body.twc-brand .footer-disclaimer, body.twc-br
 body.twc-brand .footer-legal-row a:hover, body.twc-brand .footer-links a:hover { color: #e1c340; }
 body.twc-brand .footer-registration { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .16); }
 body.twc-brand .footer-reg-list span, body.twc-brand .footer-reg-list svg { color: rgb(255 255 255 / .8); }
+/* Rank Milestones on Partnership (RANK-CHECK-GOLD, ClickUp z8uq9mtv8h): the TWC gold #e1c340 (the --gold of twc.css) on the navy hero #0d1b6e (8.64:1).
+   Done and current dots get a gold outline, done dots a gold check, the line between done steps is gold, "YOUR RANK" is gold and the current dot has a gold ring.
+   The current dot keeps its white fill and navy check (a gold check on white is 1.7:1). The rank labels and the heading stay as they are. Scoped here, so the Santé green look in pack-partnership.css is untouched. */
+body.twc-brand .phq .rr-step.done .rr-dot, html[data-theme="dark"] body.twc-brand .phq .rr-step.done .rr-dot { color: #e1c340; border-color: #e1c340; }
+body.twc-brand .phq .rr-step.current .rr-dot, html[data-theme="dark"] body.twc-brand .phq .rr-step.current .rr-dot { border-color: #e1c340; box-shadow: 0 0 0 4px rgb(225 195 64 / .4); }
+body.twc-brand .phq .rr-step.done + .rr-step.done::before, body.twc-brand .phq .rr-step.done + .rr-step.current::before { background: #e1c340; }
+body.twc-brand .phq .rr-you { color: #e1c340; }

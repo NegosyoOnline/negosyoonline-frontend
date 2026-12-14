@@ -85,6 +85,7 @@ var rcap=document.querySelector("[data-reel-caption]"),rcnt=document.querySelect
 var RSCALE=[1,0.7,0.54,0.44],RVEIL=[0,0.18,0.4,1],rslots=rcards.map(function(){return null;});
 var ractive=0,rlastSwipe=0,rstartX=null;
 var rcalm=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var rphone=!!(window.matchMedia&&window.matchMedia("(max-width: 767px)").matches); /* on a phone no reel autoplays or downloads until its button is tapped (ClickUp z8uq9mte72) */
 var rslot=function(i){var o=((i-ractive)%rn+rn)%rn;return o>rn/2?o-rn:o;};
 var rstop=function(card){
 var f=card.querySelector("[data-reel]"),pl=f.querySelector("iframe");
@@ -146,7 +147,7 @@ if(poster){poster.hidden=true;}
 btn.hidden=!muted;
 };
 var rauto=function(){
-if(rvis&&!rcalm&&rn){rmount(rcards[ractive],true);}
+if(rvis&&!rcalm&&!rphone&&rn){rmount(rcards[ractive],true);}
 };
 var rplay=function(card){
 var f=card.querySelector("[data-reel]"),btn=f.querySelector("[data-reel-play]");
@@ -187,6 +188,10 @@ else if(!en.isIntersecting){rvis=false;rstop(rcards[ractive]);}
    through the shared bunny helper, and neither path loops (Coach Ed, 2026-11-16). Then the button goes, so Bunny's own controls take over. */
 var hbtn=document.querySelector("[data-hero-play]");
 var hfr=document.querySelector(".pp-hero-video iframe");
+/* On a phone the hero does not autoplay: the frame shows Bunny's poster (autoplay=false, preload=false, so no video is fetched) under the green button, and the tap plays it with sound. The iframe is lazy, so this runs before it loads. */
+if(hfr&&window.matchMedia&&window.matchMedia("(max-width: 767px)").matches){
+try{var hu=new URL(hfr.src);hu.searchParams.set("autoplay","false");hu.searchParams.set("preload","false");hfr.src=hu.toString();}catch(e){}
+}
 var hbn=hbtn&&hfr?bunny(hfr):null;
 if(hbn){
 hbtn.addEventListener("click",function(){

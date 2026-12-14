@@ -7,6 +7,7 @@
    Dropped: every TWC ordering, balance top-up and reapply action (no ordering in our dashboard). The data is the member/orders card
    list the page already read; the receipt is drawn from the same card, so there is no new route and no new field. */
 import { html, safe, type Markup } from "../../lib/html.ts";
+import { trackingText } from "../../lib/tracking-link.ts";
 import type { OrderCard } from "../../lib/pack-api.ts";
 import type { MembershipType } from "../../lib/django.ts";
 import { PURCHASES_LIST_ERROR } from "./member-pages.ts";
@@ -88,7 +89,7 @@ function event(c: OrderCard, reg: PurchasesArgs["registration"] = undefined): Ma
     <dl class="mp-dl">
       <div><dt>Item</dt><dd>${c.item_lines.length ? c.item_lines.map((l) => html`<span class="mp-dd">&times;${l.qty} ${l.name}</span>`) : c.headline}</dd></div>
       <div><dt>Shipping fee</dt><dd>${c.shipping_label}</dd></div>
-      ${c.courier || c.tracking ? html`<div><dt>Waybill</dt><dd>${c.courier}${c.courier && c.tracking ? " · " : ""}${c.tracking}</dd></div>` : ""}
+      ${c.courier || c.tracking ? html`<div><dt>Waybill</dt><dd>${c.courier}${c.courier && c.tracking ? " · " : ""}${trackingText(c.courier, c.tracking)}</dd></div>` : ""}
       ${c.address ? html`<div><dt>Deliver to</dt><dd>${c.receiver_name}${c.receiver_mobile ? html` &middot; ${c.receiver_mobile}` : ""}<br>${c.address}</dd></div>` : ""}
       ${m ? html`<div><dt>Membership</dt><dd><b>${!m.registered && reg ? reg.label || m.label : m.label}</b><br>${m.registered ? REGISTERED_LINE : reg && reg.line ? reg.line : m.line}${m.registered && m.sante_member_id ? html`<br>Member / Reference ID ${m.sante_member_id}` : ""}</dd></div>` : ""}
     </dl>

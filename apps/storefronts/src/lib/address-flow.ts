@@ -7,6 +7,7 @@
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { startGate, type Dash } from "./dashboard-flow.ts";
 import { htmlResponse } from "./html.ts";
+import { signedOutPath } from "./member-host.ts";
 import { redirect } from "./member.ts";
 import { readHomeAddress, saveHomeAddress, withZip, type Address } from "./address-api.ts";
 import { MSG_ADDRESS_LOCKED, MSG_ADDRESS_NOT_SAVED, MSG_CHECK_FIELDS } from "./address-text.ts";
@@ -17,7 +18,7 @@ const SCRIPTS = ["js/pack-dashboard.js", "js/pack-address.js"];
 const STYLES = ["css/pack-picker.css"];
 
 function signedOut(d: Dash): Response {
-  const response = redirect("/");
+  const response = redirect(signedOutPath(d.call.request));
   clearCookie(response, d.call.request, MEMBER);
   return response;
 }

@@ -2,7 +2,7 @@
    same element ids as the dash Orders (view-pack-orders, po-body): the screens are drawn by the
    scripts ported from the approved dash UI (apps/dash pack-orders.js, shop-orders.js, registrations.js) into public/assets/sante/js/store-*.js,
    and they reach Django only through the owner shim (owner-dash.js) and the proxy /dashboard/store/api/. No inline script. */
-import { asset } from "../../lib/assets.ts";
+import { asset, barangaysUrl } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
 import { ZIP_PATH } from "./address-picker.ts";
 import { EMPTY_FRAME, STORE_CONTACTS_PATH, STORE_EMAIL_PATH, STORE_INBOX_PATH, STORE_PROSPECTS_LABEL, STORE_PROSPECTS_PATH, STORE_SMS_PATH, partnershipFrame, storeCard, type Frame } from "./partnership.ts";
@@ -19,7 +19,7 @@ export const OWNER_SCRIPTS = ["js/owner-dash.js", "js/store-registrations.js", "
 /** The data files and ZIP route of the address picker (the buyer pages' own; /checkout/zip/ needs only the store host, so a signed-in dashboard page can reach it). Read by order-address.js from this
     frame; it is not a data-pp-address element, so pack-address.js never starts on the frame itself. */
 export function addressPickerData(): Markup {
-  return html`data-ph-provinces="${asset("data/provinces.json")}" data-ph-cities="${asset("data/city-mun.json")}" data-ph-barangays="${asset("data/barangays.json")}" data-zip-url="${ZIP_PATH}"`;
+  return html`data-ph-provinces="${asset("data/provinces.json")}" data-ph-cities="${asset("data/city-mun.json")}" data-ph-barangays="${barangaysUrl()}" data-zip-url="${ZIP_PATH}"`;
 }
 
 export function storeOrdersContent(): Markup {

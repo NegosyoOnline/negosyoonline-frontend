@@ -31,7 +31,7 @@ export const STEP_PATHS: Record<OnboardingState["step"], string> = {
 };
 export const STEP_ORDER = ["address", "details", "done"] as const;
 
-export { MEMBERSHIP_TERMS_LABEL, MEMBERSHIP_TERMS_URL } from "./pack-terms.ts";
+export { MEMBERSHIP_TERMS_LABEL } from "./pack-terms.ts";
 
 /* registration_rules.py and registration.py: what pack-details-gate.js says, and the names it refuses. */
 const DETAILS_GATE = {

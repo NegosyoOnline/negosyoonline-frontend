@@ -711,3 +711,23 @@ html:not([data-theme="light"]) .sms-app .ib-ftip.is-below::after { border-bottom
   /* the date wrapped under the status chip instead of running behind it (it was cut off at 320 px: "Dec 2, 2026, 10:00 AM (M") */
   #view-inbox .ib-bk-table tr.ib-bk-tr td.ib-bk-when { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* ---- A4 phone layout (ClickUp z8uq9mtedw): touch areas and layout only, under 900px. The look is unchanged. ---- */
+@media (max-width: 899px) {
+  /* the 40px and 36px icon buttons (Close conversation, quick replies, the popup's pencil and close, clear search) keep their size and get a 44px touch area */
+  #view-inbox .ib-ibtn, #view-inbox .nq-btn, #view-inbox .nq-ib, #view-inbox .ib-sclear { position: relative; }
+  #view-inbox .ib-ibtn::after, #view-inbox .nq-btn::after, #view-inbox .nq-ib::after { content: ""; position: absolute; inset: -3px; } /* 40px + 2 x 3px (the offset is from the padding box, inside the 1px border) = 44px */
+  #view-inbox .ib-sclear::after, #view-inbox .ib-bk-pchip-x::after { content: ""; position: absolute; inset: -4px; } /* 36px + 8px */
+  #view-inbox .ib-bk-pchip-x { position: relative; }
+  #view-inbox .ib-bk-pchip-x::after { inset: -13px; }
+  #view-inbox .ib-back, #view-inbox .cm-modes .no-btn, #view-inbox .cm-hide, #view-inbox .cm-confirm-actions .no-btn { min-height: 44px; }
+  /* the owner's six filter buttons fit one row at 375 (they were clipped); a narrower phone wraps them instead of cutting the last one */
+  #view-inbox .ib-lhead { padding-left: 8px; padding-right: 8px; }
+  #view-inbox .ib-frow { flex-wrap: wrap; gap: 4px; max-width: 100%; }
+  /* the quick reply popup: while a field has the keyboard, the card sits at the top so its fields and buttons stay above the keyboard */
+  #view-inbox .nq-ov { height: 100dvh; }
+  #view-inbox .nq-ov:has(input:focus, textarea:focus) { align-items: flex-start; padding-top: 64px; } /* 64px: under the 56px page header */
+  #view-inbox .nq-ov:has(input:focus, textarea:focus) .nq-card { max-height: min(100%, 400px); }
+  /* the bottom bar does not float over the text box while it is being typed in (the keyboard has the room) */
+  body.mem:has(.sms-app :is(textarea, input:not([type="checkbox"], [type="radio"])):focus) .mbn { display: none; }
+}

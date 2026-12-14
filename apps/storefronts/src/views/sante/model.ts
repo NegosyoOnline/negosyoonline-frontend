@@ -23,6 +23,8 @@ export type HomeModel = {
   pay_methods?: { direct: boolean; xendit: boolean } | null;
   /* Set only on the installable host (src/lib/pwa.ts): the head then carries the app's manifest and Apple tags. */
   pwa?: PwaMeta;
+  /* The TWC team pages' member links (ClickUp z8uq9mte7t, round 2): the member host's origin ("https://dash.twcako.com") when STOREFRONT_MEMBER_HOST is set and this request is on another host, so Login and Dashboard are absolute; absent or "" keeps them relative. */
+  member_base?: string;
   store_name: string;
   /* A signed-in member sees "Dashboard" in the header CTA where a visitor sees "Login" (Coach Ed, 2026-11-12). */
   signed_in: boolean;

@@ -38,6 +38,8 @@ export type SeoArgs = {
   storeName: string;
   /** Plain objects, written as JSON-LD blocks. */
   jsonLd: unknown[];
+  /** The brand's own icons and share image (asset keys), for a site that is not shown as Santé (the TWC team site, ClickUp z8uq9mte7t). */
+  brand?: { favicon: string; touch: string; share: string; shareAlt: string };
 };
 
 /** The one store-specific share image: served host (lower-case, no port) -> file and alt text (ClickUp z8uq9mhbcq). */
@@ -57,14 +59,14 @@ export function seoHead(a: SeoArgs): Markup {
   const origin = `https://${a.host}`;
   const canonical = `${origin}${a.path}`; // no query string: utm and fbclid never reach it
   const key = a.host.toLowerCase().replace(/:\d+$/, "");
-  const own = Object.hasOwn(SHARE_IMAGE_BY_HOST, key) ? SHARE_IMAGE_BY_HOST[key] : undefined;
+  const own = a.brand ? { file: a.brand.share, alt: a.brand.shareAlt } : Object.hasOwn(SHARE_IMAGE_BY_HOST, key) ? SHARE_IMAGE_BY_HOST[key] : undefined;
   const image = `${origin}${asset(own ? own.file : "img/sante-share-1200x630.jpg")}`;
   const imageAlt = own ? own.alt : `${a.storeName} logo over a New Zealand barley grass farm`;
   return html`
 <meta name="description" content="${a.description}">
 <link rel="canonical" href="${canonical}">
-<link rel="icon" type="image/png" sizes="32x32" href="${asset("img/sante-favicon-32.png")}">
-<link rel="apple-touch-icon" sizes="180x180" href="${asset("img/sante-apple-touch-icon-180.png")}">
+<link rel="icon" type="image/png" sizes="32x32" href="${asset(a.brand ? a.brand.favicon : "img/sante-favicon-32.png")}">
+<link rel="apple-touch-icon" sizes="180x180" href="${asset(a.brand ? a.brand.touch : "img/sante-apple-touch-icon-180.png")}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${a.storeName}">
 <meta property="og:title" content="${a.title}">
@@ -107,13 +109,13 @@ export function upgradeSaleShareHead(host: string, title: string): Markup {
 `;
 }
 
-export function organizationLd(host: string, storeName: string): Record<string, unknown> {
+export function organizationLd(host: string, storeName: string, logoFile = "img/navbar-logo.webp"): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: storeName,
     url: `https://${host}/`,
-    logo: `https://${host}${asset("img/navbar-logo.webp")}`,
+    logo: `https://${host}${asset(logoFile)}`,
   };
 }
 
@@ -145,7 +147,7 @@ export function robotsText(host: string): string {
   ].join("\n");
 }
 
-export function sitemapXml(host: string): string {
-  const urls = [HOME_PATH, LANDING_PATH].map((p) => `  <url><loc>https://${host}${p}</loc></url>`).join("\n");
+export function sitemapXml(host: string, extraPaths: readonly string[] = []): string {
+  const urls = [HOME_PATH, LANDING_PATH, ...extraPaths].map((p) => `  <url><loc>https://${host}${p}</loc></url>`).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }

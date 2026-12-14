@@ -4,6 +4,7 @@
    The page holds product cards, the cart panel (the server's quote), the recipient, the payment and a confirm modal; public/assets/sante/js/shop-order.js drives it
    through the same-origin proxy /dashboard/shop/api/. The server reprices everything: no total here is the client's. Plain markup, no inline script. */
 import { html, type Markup } from "../../lib/html.ts";
+import { trackingText } from "../../lib/tracking-link.ts";
 import { SHOP_PAYMENT, payPane } from "../../lib/shop-payment.ts";
 import type { ShopOrderDetail, ShopOrderRow, ShopProduct, ShopRecipient } from "../../lib/shop-types.ts";
 import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
@@ -245,7 +246,7 @@ ${payPanel(o)}
       ${o.receiver_name ? html`<dt>Recipient</dt><dd>${o.receiver_name}${o.receiver_mobile ? html`, ${o.receiver_mobile}` : ""}</dd>` : ""}
       ${o.delivery_address ? html`<dt>Address</dt><dd>${o.delivery_address}</dd>` : ""}
       <dt>Courier</dt><dd>${o.courier || html`<span class="sh-muted">Not assigned yet</span>`}</dd>
-      <dt>Tracking number</dt><dd>${o.tracking_no || html`<span class="sh-muted">Not available yet</span>`}</dd>
+      <dt>Tracking number</dt><dd>${o.tracking_no ? trackingText(o.courier, o.tracking_no) : html`<span class="sh-muted">Not available yet</span>`}</dd>
       ${o.shipped_on ? html`<dt>Shipped</dt><dd>${dayOf(o.shipped_on)}</dd>` : ""}
       ${o.delivered_on ? html`<dt>Delivered</dt><dd>${dayOf(o.delivered_on)}</dd>` : ""}
       ${o.cancel_note ? html`<dt>Note</dt><dd>${o.cancel_note}</dd>` : ""}

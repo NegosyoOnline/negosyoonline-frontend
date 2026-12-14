@@ -322,7 +322,7 @@ test("a host that is not served: the neutral 404, and the contact call is never 
     const answer = await contactPost(post(FORM, "unknown.negosyotest.com"));
     assert.equal(answer.status, 404);
     assert.ok(seen.every((call) => !call.url.includes("/contact/")));
-    assert.equal((await contactGet()).status, 404);
+    assert.equal((await contactGet(new Request("http://unknown.negosyotest.com/contact/", { headers: { host: "unknown.negosyotest.com" } }))).status, 404);
   });
 });
 

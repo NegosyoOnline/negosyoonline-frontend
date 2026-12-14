@@ -109,14 +109,16 @@ test("onInstallHost compares the Host header to STOREFRONT_MEMBER_HOST without a
   assert.equal(onInstallHost(at("app-one.example.test"), {}), false);
 });
 
-test("head tags: the home and the sign-in page carry them on the member host only", async () => {
+test("head tags: the sign-in page carries them on the member host only (the home redirects there)", async () => {
   const tags = /<link rel="manifest" href="\/manifest\.webmanifest">[\s\S]*<meta name="theme-color" content="#02124e">[\s\S]*apple-mobile-web-app-capable[\s\S]*apple-mobile-web-app-title" content="TWC">[\s\S]*rel="apple-touch-icon"/;
-  const home = await (await call(homeGet, A, "/", A, { [A]: SANTE })).text();
-  assert.match(home, tags);
+  /* TWC-DASH-SUBDOMAIN: the member host's "/" is the dashboard, so the sign-in page is the first page there. */
+  const rootMoved = await call(homeGet, A, "/", A, { [A]: SANTE });
+  assert.equal(rootMoved.status, 308);
+  assert.equal(rootMoved.headers.get("location"), "/dashboard/");
   const signIn = await (await call(signInGet, A, "/dashboard/sign-in/", A, { [A]: SANTE })).text();
   assert.match(signIn, tags);
   assert.doesNotMatch(signIn, /pwa\.js|data-pwa-root/); // signed out: no worker, no install UI
-  for (const [name, handler, urlPath] of [["home", homeGet, "/"], ["sign-in", signInGet, "/dashboard/sign-in/"]] as const) {
+  for (const [name, handler, urlPath] of [["sign-in", signInGet, "/dashboard/sign-in/"]] as const) {
     const other = await (await call(handler, "second.example.test", urlPath, A, { [A]: SANTE, "second.example.test": SECOND })).text();
     assert.doesNotMatch(other, /rel="manifest"|theme-color|apple-mobile-web-app/, `${name} on a second store`);
     const unset = await (await call(handler, A, urlPath, undefined, { [A]: SANTE })).text();
@@ -124,14 +126,16 @@ test("head tags: the home and the sign-in page carry them on the member host onl
   }
 });
 
-test("launch images and the loader script: on the home and the dashboard pages of the member host only", async () => {
+test("launch images and the loader script: on the dashboard pages of the member host only", async () => {
   const startup = /<link rel="apple-touch-startup-image" media="\(device-width: 430px\) and \(device-height: 932px\) and \(-webkit-device-pixel-ratio: 3\) and \(orientation: portrait\)" href="\/assets\/sante\/img\/app-launch-1290x2796\.png\?v=[0-9a-f]{8}">/;
-  const loader = /<script src="\/assets\/sante\/js\/app-loader\.js\?v=[0-9a-f]{8}" data-icon="\/assets\/sante\/img\/app-icon-192\.png\?v=[0-9a-f]{8}" data-color="#ffffff" async><\/script>/;
-  const any = /apple-touch-startup-image|app-loader\.js|app-launch-/;
-  for (const [name, handler, urlPath] of [["home", homeGet, "/"], ["sign-in", signInGet, "/dashboard/sign-in/"]] as const) {
+  const loader = /<script src="\/assets\/sante\/js\/app-loader\.js\?v=[0-9a-f]{8}" data-icon="\/assets\/sante\/img\/twc-primary-logo\.svg\?v=[0-9a-f]{8}" data-color="#ffffff" async><\/script>/;
+  const preload = /<link rel="preload" as="image" href="\/assets\/sante\/img\/twc-primary-logo\.svg\?v=[0-9a-f]{8}" fetchpriority="high">/;
+  const any = /apple-touch-startup-image|app-loader\.js|app-launch-|rel="preload"/;
+  for (const [name, handler, urlPath] of [["sign-in", signInGet, "/dashboard/sign-in/"]] as const) {
     const body = await (await call(handler, A, urlPath, A, { [A]: SANTE })).text();
     assert.match(body, startup, name);
     assert.match(body, loader, name);
+    assert.match(body, preload, name);
     assert.equal(body.match(/rel="apple-touch-startup-image"/g)?.length, LAUNCH_IMAGES.length, name);
     assert.doesNotMatch(body, /orientation: landscape/);
     assert.doesNotMatch(await (await call(handler, "second.example.test", urlPath, A, { [A]: SANTE, "second.example.test": SECOND })).text(), any, `${name} on a second store`);
@@ -141,6 +145,7 @@ test("launch images and the loader script: on the home and the dashboard pages o
   const dash = homeDocument(chrome({ ...SANTE, pwa: true }), "Juan", html`<p>hi</p>`).value;
   assert.match(dash, startup);
   assert.match(dash, loader);
+  assert.match(dash, preload);
   assert.doesNotMatch(homeDocument(chrome(SANTE), "Juan", html`<p>hi</p>`).value, any);
   for (const [w, h] of LAUNCH_IMAGES) assert.ok(readFileSync(path.join(import.meta.dirname, "../public/assets/sante/img", `app-launch-${w}x${h}.png`)).length > 1000);
 });
@@ -155,8 +160,10 @@ test("the loader script: standalone only, after 300 ms, never on a fast load, re
     const appended: El[] = [];
     const removed: unknown[] = [];
     const store: Record<string, string> = opts.stored ? { "app-loader-shown": "1" } : {};
-    const mk = (): El => {
+    const images: Record<string, unknown>[] = [];
+    const mk = (tagName?: string): El => {
       const el: El = { style: { cssText: "" }, children: [], attrs: {}, setAttribute(k: string, v: string) { el.attrs[k] = v; }, appendChild(c: unknown) { el.children.push(c); }, parentNode: null };
+      if (tagName === "img") images.push(el as unknown as Record<string, unknown>);
       return el;
     };
     const body = { appendChild(el: El) { el.parentNode = { removeChild: (n: unknown) => removed.push(n) }; appended.push(el); } };
@@ -168,19 +175,24 @@ test("the loader script: standalone only, after 300 ms, never on a fast load, re
       clearTimeout: (id: number) => { if (timers[id]) timers[id].live = false; },
     };
     vm.runInNewContext(source, { window, document }, { filename: "app-loader.js" });
-    return { timers, listeners, appended, removed };
+    return { timers, listeners, appended, removed, images };
   }
   assert.equal(run({ standalone: false }).timers.length, 0); // a normal browser tab: nothing at all
   assert.equal(run({ standalone: true, ready: "interactive" }).timers.length, 0); // already interactive: nothing
   assert.equal(run({ standalone: true, stored: true }).timers.length, 0); // not the first load of the app session
   const fast = run({ standalone: true });
   assert.equal(fast.timers[0].ms, 300);
+  assert.equal(fast.images.length, 1); // the logo is requested as soon as the script runs, before the 300 ms overlay
+  assert.equal(fast.images[0].src, "/i.png");
+  assert.equal(fast.images[0].fetchPriority, "high");
   fast.listeners.DOMContentLoaded(); // the page was interactive before 300 ms
   assert.equal(fast.timers[0].live, false);
   assert.equal(fast.appended.length, 0);
   const slow = run({ standalone: true });
   slow.timers[0].fn(); // still loading after 300 ms
   assert.equal(slow.appended.length, 1);
+  assert.equal(slow.images.length, 1); // the same img, not a second request
+  assert.equal(slow.appended[0].children[0], slow.images[0]);
   assert.match(slow.appended[0].style.cssText, /pointer-events:none[\s\S]*background:#ffffff/);
   slow.listeners.DOMContentLoaded(); // interactive: it goes
   slow.timers[slow.timers.length - 1].fn();
@@ -285,11 +297,12 @@ function runWorker(script: string, files: Record<string, string> = {}, network: 
 }
 const ORIGIN = "https://app-one.example.test";
 
-test("worker: installs only the offline page, its icon and its stylesheet, and does not skip waiting by itself", async () => {
+test("worker: installs only the offline page, its icon, its stylesheet and the loader logo, and does not skip waiting by itself", async () => {
   const w = runWorker(workerScript());
   await w.wait("install");
-  assert.deepEqual([...w.stores["sante-offline-1"].keys()].sort(), precacheList().sort());
-  assert.equal(precacheList().length, 3);
+  assert.deepEqual([...w.stores["sante-offline-2"].keys()].sort(), precacheList().sort());
+  assert.equal(precacheList().length, 4);
+  assert.match(precacheList()[3], /^\/assets\/sante\/img\/twc-primary-logo\.svg\?v=[0-9a-f]{8}$/);
   assert.equal(precacheList()[0], "/dashboard/offline/");
   assert.equal(w.log.skipWaiting, 0);
   w.listeners.message({ data: { type: "SKIP_WAITING" } });
@@ -321,9 +334,16 @@ test("worker: a failed dashboard navigation shows the offline page; a working on
   assert.equal(await (await off.fetchEvent(`${ORIGIN}/dashboard/orders/`, { mode: "navigate" }))?.text(), "cached");
   assert.equal(await off.fetchEvent(`${ORIGIN}/dashboard/orders/api/`, {}), undefined);
   // the offline file requests (icon and stylesheet) are tried on the network first, then served from the cache
-  const [, icon, style] = precacheList();
+  const [, icon, style, logo] = precacheList();
   for (const file of [icon, style]) assert.equal(await (await off.fetchEvent(`${ORIGIN}${file}`))?.text(), "cached");
   assert.equal(await (await net.fetchEvent(`${ORIGIN}${icon}`))?.text(), "network");
+  // the loader logo is cache-first: from the cache even with the network up (no fetch at all), from the network when not cached, and offline-and-uncached fails like any fetch
+  net.log.fetched.length = 0;
+  assert.equal(await (await net.fetchEvent(`${ORIGIN}${logo}`))?.text(), "cached");
+  assert.equal(net.log.fetched.length, 0);
+  assert.equal(await (await off.fetchEvent(`${ORIGIN}${logo}`))?.text(), "cached");
+  const fresh = runWorker(workerScript()); // nothing installed yet: a miss goes to the network
+  assert.equal(await (await fresh.fetchEvent(`${ORIGIN}${logo}`))?.text(), "network");
 });
 
 test("worker: a new version removes only its own old caches", async () => {
@@ -332,7 +352,7 @@ test("worker: a new version removes only its own old caches", async () => {
   w.stores["someone-elses"] = new Map();
   await w.wait("install");
   await w.wait("activate");
-  assert.deepEqual(Object.keys(w.stores).sort(), ["sante-offline-1", "someone-elses"]);
+  assert.deepEqual(Object.keys(w.stores).sort(), ["sante-offline-2", "someone-elses"]);
 });
 
 test("kill switch: the worker takes over, clears its caches, unregisters itself and handles no request", async () => {

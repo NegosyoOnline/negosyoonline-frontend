@@ -85,13 +85,13 @@ const VERSIONS: Record<string, string> = {
   "data/barangays.json": "4f4439a8",
   "css/pack-sms-base.css": "fd2bd36b", // this storefront's own file: the dash tokens and shared pieces under .sms-app (distributor SMS Marketing, ClickUp z8uq9mn1rd)
   "css/pack-sms.css": "11820d6c", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
-  "css/pack-contacts.css": "0dc5bac1", // this storefront's own file: the ported dash Contacts look (contacts.css)
+  "css/pack-contacts.css": "4d244dd0", // this storefront's own file: the ported dash Contacts look (contacts.css)
   "js/sms-dash.js": "a5a0d3f1", // this storefront's own file: the NODash the ported scripts call (proxy, toast)
   "js/quick-reply.js": "d837a66d", // the same file as apps/dash inbox-sms-quick.js: the SMS quick reply templates (ClickUp z8uq9mtbu8)
   "js/sms-compose.js": "4a7b11f8", // ported from apps/dash inbox-sms.js: New SMS to a contact
   "js/sms-bulk.js": "baca350d", // ported from apps/dash inbox-bulk.js
   "js/sms-schedule.js": "0eea93db", // ported from apps/dash inbox-schedule.js
-  "js/sms-contacts.js": "d4485262", // ported from apps/dash contacts.js
+  "js/sms-contacts.js": "81bee158", // ported from apps/dash contacts.js
   "js/sms-inbox.js": "bcc9bd8d", // ported from apps/dash inbox.js, SMS Marketing mode only
   "js/sms-boot.js": "027d485f", // this storefront's own file: opens the screen the page carries
   "css/pack-education.css": "f135d7db", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)

@@ -91,25 +91,27 @@ export function manifestFor(): Record<string, unknown> {
 /* ---- the service worker ---------------------------------------------------------------------------------------------------------------------- */
 
 /** Bumping this (or any asset address below) changes the worker's bytes, which is what makes a browser fetch it as a new version. */
-export const WORKER_VERSION = "1";
+export const WORKER_VERSION = "2";
 /** The kill switch: set to "kill" and release, and /dashboard/sw.js answers the worker that unregisters itself and clears its caches. Every installed copy picks it up on its next update check. */
 export const WORKER_MODE: "on" | "kill" = "on";
 export const CACHE_PREFIX = "sante-offline-";
 
-/** The one offline page, its icon and its stylesheet: the only things the worker ever stores. */
+/** The one offline page, its icon, its stylesheet and the in-app loader's logo: the only things the worker ever stores. The first three are answered network-first (cache only
+    when offline); the logo is answered cache-first, so the loading screen can paint it at once on a slow link. */
 export function precacheList(): string[] {
-  return [OFFLINE_PATH, asset(ICON_192), asset(OFFLINE_STYLE)];
+  return [OFFLINE_PATH, asset(ICON_192), asset(OFFLINE_STYLE), asset(LOADER_LOGO)];
 }
 
-/** The worker: stores the three offline files, answers a failed dashboard navigation with the offline page, and leaves every other request alone (no respondWith, so the
+/** The worker: stores the four files above, answers a failed dashboard navigation with the offline page, and leaves every other request alone (no respondWith, so the
     network handles it untouched). It never calls skipWaiting by itself: a new version waits until the page's "tap to reload" notice asks for it. */
 export function workerScript(): string {
-  return `/* Dashboard worker, version ${WORKER_VERSION}. Scope /dashboard/. Stores only the offline page, its icon and its stylesheet. */
+  return `/* Dashboard worker, version ${WORKER_VERSION}. Scope /dashboard/. Stores only the offline page, its icon, its stylesheet and the loader logo. */
 "use strict";
 var CACHE = ${JSON.stringify(`${CACHE_PREFIX}${WORKER_VERSION}`)};
 var PREFIX = ${JSON.stringify(CACHE_PREFIX)};
 var OFFLINE = ${JSON.stringify(OFFLINE_PATH)};
 var FILES = ${JSON.stringify(precacheList())};
+var CACHE_FIRST = ${JSON.stringify(asset(LOADER_LOGO))};
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) {
@@ -141,6 +143,10 @@ self.addEventListener("fetch", function (event) {
     return;
   }
   var key = url.pathname + url.search;
+  if (key === CACHE_FIRST) {
+    event.respondWith(caches.match(key).then(function (found) { return found || fetch(request); }));
+    return;
+  }
   if (FILES.indexOf(key) !== -1) event.respondWith(fetch(request).catch(function () { return offlineFile(key); }));
 });
 `;

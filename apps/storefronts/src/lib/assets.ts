@@ -196,7 +196,7 @@ const VERSIONS: Record<string, string> = {
   "img/app-launch-1320x2868.png": "1e3cdfea", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
   "img/app-launch-750x1334.png": "378bd865", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
   "img/app-launch-828x1792.png": "52b0dded", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
-  "js/app-loader.js": "2e903cf7", // this storefront's own file: the installed app's loading screen (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "js/app-loader.js": "d5c505a7", // this storefront's own file: the installed app's loading screen (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
   "img/sante-favicon-32.png": "c417ab3c", // this storefront's own file: the favicon, the Santé S on white
   "img/fda-philippines.png": "ee97c331",
   "img/category_barley.png": "595b18ab",

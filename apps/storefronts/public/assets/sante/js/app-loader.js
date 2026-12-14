@@ -11,17 +11,19 @@
   try { if (window.sessionStorage.getItem(KEY) === "1") return; window.sessionStorage.setItem(KEY, "1"); } catch (e) { /* no storage: it just shows on every slow load */ }
   var tag = document.currentScript;
   var overlay = null;
+  /* Ask for the logo now, not at 300 ms, so it is already on its way (or in the worker's cache) when the overlay is built. */
+  var icon = document.createElement("img");
+  icon.alt = "";
+  icon.width = 320;
+  icon.height = 224;
+  try { icon.fetchPriority = "high"; } catch (e) { /* not supported: default priority */ }
+  icon.src = (tag && tag.getAttribute("data-icon")) || "";
+  icon.style.cssText = "width:60vw;max-width:320px;height:auto";
   var timer = window.setTimeout(function () {
     var host = document.body || document.documentElement;
     overlay = document.createElement("div");
     overlay.setAttribute("aria-hidden", "true");
     overlay.style.cssText = "position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:opacity .2s ease;background:" + ((tag && tag.getAttribute("data-color")) || "#fff");
-    var icon = document.createElement("img");
-    icon.alt = "";
-    icon.width = 320;
-    icon.height = 224;
-    icon.src = (tag && tag.getAttribute("data-icon")) || "";
-    icon.style.cssText = "width:60vw;max-width:320px;height:auto";
     overlay.appendChild(icon);
     host.appendChild(overlay);
   }, 300);

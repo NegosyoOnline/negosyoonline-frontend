@@ -17,6 +17,7 @@ export function pwaHead(meta: PwaMeta | undefined, touchIcon = true): Markup {
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 ${touchIcon ? html`<link rel="apple-touch-icon" sizes="180x180" href="${asset(ICON_APPLE)}">
 ` : ""}${launchTags()}
+<link rel="preload" as="image" href="${asset(LOADER_LOGO)}" fetchpriority="high">
 <script src="${asset(LOADER_SCRIPT)}" data-icon="${asset(LOADER_LOGO)}" data-color="${LAUNCH_BACKGROUND}" async></script>`;
 }
 

@@ -355,3 +355,11 @@ test("opening the page fetches only the provinces and the cities; the barangays 
   assert.doesNotMatch(js, /phUrls\[2\]\)|phUrls\.map\(function \(u\) \{ return fetch/);
   assert.match(js, /if \(level === 'barangay' && M\.needsBarangays\(\)\)/);
 });
+
+test("PHONE-POPUPS-TOP: at phone widths the picker panel opens at the top, by a width query only", () => {
+  const css = readFileSync(path.join(SANTE, "css", "pack-picker.css"), "utf8");
+  const phone = css.slice(css.indexOf("@media (max-width: 640px)"), css.indexOf("prefers-reduced-motion"));
+  assert.match(phone, /\.pp-pick \.pp-pick-panel \{ position: fixed; top: 0; left: 0; right: 0; bottom: auto;/);
+  assert.doesNotMatch(phone, /bottom: 0;|align-items: flex-end/);
+  assert.doesNotMatch(css, /pointer: coarse|hover: none/);
+});

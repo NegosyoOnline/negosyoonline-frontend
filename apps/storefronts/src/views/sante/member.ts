@@ -169,7 +169,7 @@ function footer(v: Chrome): Markup {
   const b = v.biz;
   return html`<div class="pb pd-footer"><footer class="footer">
   <div class="footer-inner">
-    ${b.has_seal || b.registered_name || b.dti_business_number || b.contact_email || b.contact_mobile ? html`
+    ${v.brand !== "twc" && (b.has_seal || b.registered_name || b.dti_business_number || b.contact_email || b.contact_mobile) ? html`
     <div class="footer-registration">
       <ul class="footer-reg-list">
         ${b.registered_name ? html`<li>${ICON("M4 21V6l8-3 8 3v15M9 21v-5h6v5M8 9h2M14 9h2M8 12.5h2M14 12.5h2")}<div><span>Registered business</span>${b.registered_name}</div></li>` : ""}

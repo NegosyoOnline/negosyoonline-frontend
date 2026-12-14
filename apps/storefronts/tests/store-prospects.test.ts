@@ -407,3 +407,19 @@ test("funnel dropdown shows the START of the chosen text (scroll reset after a p
   assert.match(js, /\(min-width: 1200px\) and \(max-width: 1439px\)[^]*"Search\\u2026" : "Search prospects\\u2026"/);
   assert.match(js, /placeholder: "Search prospects\\u2026"/); // the full wording stays the default
 });
+
+test("Rank Milestones on TWC (RANK-CHECK-GOLD): gold #e1c340 checks, dot outlines, line, YOUR RANK and current ring only under body.twc-brand in member-twc.css; pack-partnership.css has no gold", () => {
+  const twc = readFileSync(path.join(PUBLIC, "css", "member-twc.css"), "utf8");
+  const lines = twc.split("\n").filter((l) => /\.rr-|\.rank-div/.test(l));
+  assert.ok(lines.length >= 4);
+  for (const l of lines) assert.match(l, /^(html\[data-theme="dark"\] )?body\.twc-brand \.phq /); // every rank rule is scoped to the TWC brand
+  const rail = lines.join("\n");
+  assert.match(rail, /body\.twc-brand \.phq \.rr-step\.done \.rr-dot[^{]*\{ color: #e1c340; border-color: #e1c340; \}/);
+  assert.match(rail, /html\[data-theme="dark"\] body\.twc-brand \.phq \.rr-step\.done \.rr-dot/); // dark mode wins over pack-partnership's dark rule
+  assert.match(rail, /\.rr-step\.current \.rr-dot[^{]*\{ border-color: #e1c340; box-shadow: 0 0 0 4px rgb\(225 195 64/);
+  assert.match(rail, /\.rr-you \{ color: #e1c340; \}/);
+  assert.doesNotMatch(rail, /\.rr-lbl|\.rank-div/); // labels and heading are not recoloured
+  const part = readFileSync(path.join(PUBLIC, "css", "pack-partnership.css"), "utf8");
+  assert.doesNotMatch(part, /e1c340|225,\s*195,\s*64|225 195 64/i);
+  assert.match(part, /\.rr-you \{[^}]*color: var\(--sante-green-on-dark\)/); // Santé unchanged
+});

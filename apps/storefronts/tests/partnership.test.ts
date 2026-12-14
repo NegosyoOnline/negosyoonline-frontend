@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { partnershipPage, canSmsMarketing, memberRank } from "../src/lib/partnership-flow.ts";
+import { partnershipPage, canSmsMarketing, memberRank, linkHost } from "../src/lib/partnership-flow.ts";
 import { canLegacyDistributor } from "../src/lib/django.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
-import { academyCount, partnershipContent, partnershipMenu, EMPTY_FRAME } from "../src/views/sante/partnership.ts";
+import { academyCount, referralLinksContent, partnershipContent, partnershipMenu, EMPTY_FRAME } from "../src/views/sante/partnership.ts";
 import { NO_FILTERS } from "../src/views/sante/media.ts";
 import { EMPTY_HUB, RANKS, rankState, referralLink, stageOf, type Hub } from "../src/views/sante/partnership-config.ts";
 import { SITE } from "./site.ts";
@@ -555,4 +555,26 @@ test("My Team for a Distributor: their own contacts screen and its scripts as th
   const member = await text(await partnershipPage(dashOf(fake(base()))));
   assert.doesNotMatch(member, /ct-root|owner-dash\.js|store-contacts/);
   assert.match(member, /data-phq-chips="team"/);
+});
+
+/* PACK-LINK-WWW (ClickUp z8uq9mtv8m): on the member host the referral link carries the public site host. */
+const MEMBER_ENV = { STOREFRONT_MEMBER_HOST: "dash.twcako.com", STOREFRONT_MEMBER_SITE_HOST: "twcako.com" };
+const hostReq = (h: string) => new Request("http://localhost/dashboard/partnership/", { headers: { host: h } });
+test("linkHost: the member host with the site host set gives the site host, port dropped from the match", () => {
+  assert.equal(linkHost(hostReq("dash.twcako.com"), MEMBER_ENV), "twcako.com");
+  assert.equal(linkHost(hostReq("dash.twcako.com:3466"), MEMBER_ENV), "twcako.com");
+});
+test("linkHost: the member host with the site host unset keeps the served host", () => {
+  assert.equal(linkHost(hostReq("dash.twcako.com"), { STOREFRONT_MEMBER_HOST: "dash.twcako.com" }), "dash.twcako.com");
+  assert.equal(linkHost(hostReq("dash.twcako.com"), {}), "dash.twcako.com");
+});
+test("linkHost: a Santé store host keeps its own host", () => {
+  assert.equal(linkHost(hostReq("billing-test-a.storefronts-staging.negosyonline.com"), MEMBER_ENV), "billing-test-a.storefronts-staging.negosyonline.com");
+});
+test("Referral Links rows carry the site host and ?ref on the member host", () => {
+  const link = referralLink(linkHost(hostReq("dash.twcako.com"), MEMBER_ENV), "juan");
+  const h = String(referralLinksContent({ ...HUB, referral_link: link }).value);
+  assert.match(h, /data-phq-copy="https:\/\/twcako\.com\/funnel\/membership-pack\/\?ref=juan"/);
+  assert.match(h, /data-phq-copy="https:\/\/twcako\.com\/funnel\/upgrade-sale\/\?ref=juan"/);
+  assert.doesNotMatch(h, /dash\.twcako\.com/);
 });

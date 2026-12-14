@@ -363,3 +363,11 @@ test("PHONE-POPUPS-MIDDLE: at phone widths the picker panel is centred, by a wid
   assert.doesNotMatch(phone, /bottom: 0;|top: 0;|align-items: flex-end/);
   assert.doesNotMatch(css, /pointer: coarse|hover: none/);
 });
+
+test("POPUP-NO-INNER-SCROLL: phone popups with inputs grow to their content instead of scrolling an inner box", () => {
+  const shop = readFileSync(path.join(SANTE, "css", "shop.css"), "utf8");
+  assert.match(shop, /\.ob-modal-backdrop \{ align-items: flex-start; padding: 12px; overflow-y: auto;/);
+  assert.match(shop, /\.ob-modal-body \{ overflow: visible; \}/);
+  const member = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "pack-member.ts"), "utf8");
+  assert.match(member, /@media \(max-width:640px\)\{\.pk-dlg\{overflow-y:auto[^}]*\}\.pk-dlg-body\{flex:none;overflow:visible\}\}/);
+});

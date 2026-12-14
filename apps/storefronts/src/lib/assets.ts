@@ -29,7 +29,7 @@ const VERSIONS: Record<string, string> = {
   "img/upgrade-package-b-640.webp": "e5519e39", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/upgrade-package-b-960.webp": "1addaa8b", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "css/pack-home.css": "b9c80a11",
-  "css/pack-storefront.css": "929c6e43",
+  "css/pack-storefront.css": "4e1d22ec",
   "js/pack-home.js": "db367a6b",
   "js/contact-form.js": "e1bebee9", // this storefront's own file, not one of the approved TWCinc files
   "css/sante-tokens.css": "0fcc908b", // this storefront's own file: the one Santé green (--sante-green and its hover, dark, tint, ink and highlight tokens), loaded first on every Santé document
@@ -42,7 +42,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-reviews.css": "92894373", // this storefront's own file: the stars, the order review form and the product page reviews
   "css/pack-shop-orders.css": "ad99690f", // this storefront's own file: the shop order card's photo, unit price and savings row
   "css/pack-focus.css": "ed3a124a", // this storefront's own file: Coach Ed's light-blue focus rule, over the TWCinc sheets
-  "css/pack-member-bar.css": "32529bda", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
+  "css/pack-member-bar.css": "1f5c4e95", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
   "js/pack-member-bar.js": "0d57ea50", // this storefront's own file: the member bar's dropdowns (user, bell, Earn with Santé), theme switch and bell (loaded in the head)
   "css/pack-member-home.css": "41ee70a7", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
   "js/pack-member-home.js": "fcaf50cc", // this storefront's own file: the Home's Copy button for the tracking number
@@ -60,7 +60,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-nav-toggle.js": "8178357d", // this storefront's own file: the menu button the TWCinc shell wrote as an inline script
   "css/pack-forms.css": "49e61aa4",
   "css/pack-select.css": "1a6e420f",
-  "css/pack-picker.css": "2dbc0331", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
+  "css/pack-picker.css": "87abf549", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
   "img/bg-package.avif": "50416d1b",
   "img/bundle-1.webp": "72508fd0",
   "img/bundle-2.webp": "26805437",

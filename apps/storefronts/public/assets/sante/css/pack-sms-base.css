@@ -40,3 +40,17 @@ html[data-theme="dark"] .sms-app {
 .sms-app .icon-tile { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; background: var(--tile); color: var(--tile-ink); }
 .sms-app .icon-tile svg { width: 22px; height: 22px; }
 
+
+/* ---- A4 phone layout (ClickUp z8uq9mtedw): the one contact editor (contact-editor.css is byte for byte the dash's, so its phone rules live here, in the sheet every
+   page that opens it already loads). Under 900px only: the overlay is the real screen height and the sheet scrolls inside itself, the phone box and the chip's remove button have
+   44px touch areas, and while a field has the keyboard the sheet sits at the top so Cancel and Save stay above it. The look is unchanged. "html" outranks contact-editor.css, which loads after this file. ---- */
+@media (max-width: 899px) {
+  html .ce-overlay { height: 100dvh; }
+  html .ce-chip-x { position: relative; }
+  html .ce-chip-x::before { content: ""; position: absolute; inset: -8px; }
+  html .ce-phone .ce-input, html .ce-phone .ce-cc .ce-combo-box, html #ct-dialog-slot .ce-phone .ce-input { min-height: 44px; margin-top: -1px; margin-bottom: -1px; }
+  /* A4 fix 3 (POPUP-NO-INNER-SCROLL): phone widths show Add/Update contact in the MIDDLE with EVERY field showing, no inner scroll box. The sheet grows with its content; margin-block:auto centres it while it fits, and when it is taller than the screen the OVERLAY scrolls (the top is never cut off). contact-editor.css (bottom sheet under 561px, scrolling .ce-body) stays byte-identical to dash. */
+  html .ce-overlay { align-items: flex-start; overflow-y: auto; overscroll-behavior: contain; padding: max(12px, env(safe-area-inset-top)) 12px 12px; }
+  html .ce-sheet { max-height: none; margin-block: auto; flex: none; border-radius: 16px; }
+  html .ce-body { flex: none; overflow: visible; }
+}

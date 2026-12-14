@@ -3139,3 +3139,11 @@
 
 /* Santé footer: the brand name under the logo (merchant footer, copied). */
 .footer-brand-name { display: block; font-size: 18px; font-weight: 800; color: #8CC63F; margin-bottom: 12px; }
+
+/* Phone fixes (ClickUp z8uq9mte72): the contact form's fields are 16px so iOS does not zoom on focus (they are 14px inline; desktop stays 14px);
+   the menu button and the carousel dots keep their look and grow only their tap area to 44px. */
+@media (max-width: 768px) { .cf-form input, .cf-form textarea { font-size: 16px !important; } }
+.nav-toggle { position: relative; }
+.nav-toggle::after { content: ""; position: absolute; inset: -2px; }
+.carousel-dot { position: relative; }
+.carousel-dot::after { content: ""; position: absolute; inset: -17px -5px; }

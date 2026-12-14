@@ -148,7 +148,8 @@ test("every other route stays noindex (header and meta): checkout, onboarding, s
 
 test("the old shop is gone: /products, /products/<code>, /cart, /checkout and /checkout/done answer the neutral 404; /checkout/zip/ stays", async () => {
   const { existsSync } = await import("node:fs");
-  for (const dir of ["products", "cart", "checkout/done", "checkout/qr", "dashboard/orders/review"]) {
+  /* "/products/" is the TWC team site's Products page now (ClickUp z8uq9mte7t); it answers the neutral 404 for every other site (tests/twc.test.ts). */
+  for (const dir of ["cart", "checkout/done", "checkout/qr", "dashboard/orders/review"]) {
     assert.equal(existsSync(new URL(`../src/app/${dir}`, import.meta.url)), false, dir);
   }
   assert.equal(existsSync(new URL("../src/app/checkout/route.ts", import.meta.url)), false);

@@ -95,6 +95,8 @@ body:has(.pk-dlg[open]){overflow:hidden}
 .pk-grid{display:grid;grid-template-columns:1fr;gap:0 16px}
 .pk-grid .fld{min-width:0}
 @media (min-width:820px){.pk-dlg-head,.pk-dlg-body,.pk-dlg-foot{padding-left:24px;padding-right:24px}.pk-dlg:has(.pk-grid){max-width:760px}.pk-grid{grid-template-columns:1fr 1fr}.pk-dlg:has(.pk-grid) .pk-reason{margin-bottom:10px}}
+/* PHONE-POPUP-NO-INNER-SCROLL (width query only): no scroll box inside the card hides an input; the card grows to its content and, only when taller than the screen, the whole card scrolls (head, fields and buttons together). */
+@media (max-width:640px){.pk-dlg{overflow-y:auto;overscroll-behavior:contain}.pk-dlg-body{flex:none;overflow:visible}}
 /* Dark theme (html[data-theme="dark"], the member pages' switch): same surfaces and ink as pack-member-bar.css. Light mode is untouched. */
 html[data-theme="dark"] .pk-dlg{background:#17201B;color:#E6EDE9;--ink:#E6EDE9;--muted:#A9B8B0;--line:#2C3A33;--err:#F0968F}
 html[data-theme="dark"] .pk-dlg-head,html[data-theme="dark"] .pk-dlg-foot,html[data-theme="dark"] .pk-dlg .pk-sect{border-color:#2C3A33}

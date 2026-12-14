@@ -19,6 +19,7 @@
    - a third script, js/contact-form.js, sends the form without leaving the page and shows the
      checkout popup of pack-storefront.css while it does (Coach Ed, 2026-11-11). */
 import { asset } from "../../lib/assets.ts";
+import { pwaHead } from "./pwa.ts";
 import { html, type Markup } from "../../lib/html.ts";
 import { cookieSettingsItem } from "../../lib/meta.ts";
 import { HOME_PATH, organizationLd, seoHead } from "../../lib/seo.ts";
@@ -120,6 +121,7 @@ function homeTop(v: HomeModel): Markup {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   ${v.seo ?? html`<meta name="robots" content="noindex">`}
+  ${pwaHead(v.pwa)}
   <title>${v.store_name} | Premium Wellness</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -743,7 +745,7 @@ ${v.biz.contact_email ? html`          <div style="display: flex; align-items: f
         <p style="font-size: 14px; color: var(--text-light); margin-bottom: 28px;">We typically respond within 2-4 hours.</p>
 
         
-        <form method="post" action="${v.contact_path}" novalidate style="display: flex; flex-direction: column; gap: 16px;">
+        <form class="cf-form" method="post" action="${v.contact_path}" novalidate style="display: flex; flex-direction: column; gap: 16px;">
           <div aria-hidden="true" style="position:absolute; left:-10000px; width:1px; height:1px; overflow:hidden;"><label>Leave this field empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
             <div>

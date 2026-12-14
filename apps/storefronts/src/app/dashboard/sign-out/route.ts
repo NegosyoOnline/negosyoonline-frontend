@@ -3,7 +3,7 @@
 import { CHECKOUT, MEMBER, MEMBER_PRE, clearCookie } from "../../../lib/cookies.ts";
 import { memberSignOut } from "../../../lib/django.ts";
 import { callFor, forbidden, postIsSameOrigin, redirect } from "../../../lib/member.ts";
-import { memberRedirect } from "../../../lib/member-host.ts";
+import { memberRedirect, signedOutPath } from "../../../lib/member-host.ts";
 import { siteFor } from "../../../lib/site.ts";
 import { neutralNotFound } from "../../../views/neutral.ts";
 
@@ -17,7 +17,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!postIsSameOrigin(request)) return forbidden();
   const call = callFor(request);
   if (call.member_token) await memberSignOut({ host: call.host, token: call.member_token }, { env: call.env });
-  const response = redirect("/");
+  const response = redirect(signedOutPath(request));
   clearCookie(response, request, MEMBER);
   clearCookie(response, request, MEMBER_PRE);
   clearCookie(response, request, CHECKOUT);

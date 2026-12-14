@@ -8,6 +8,7 @@
    no registration milestone in the shipment tracker, no link into the membership funnel (the Membership Terms PDF is the
    central agreement route), no invented price, percentage, date or ETA. Member prices are not written on Home: members see them in the app. */
 import { html, safe, type Markup } from "../../lib/html.ts";
+import { trackingText } from "../../lib/tracking-link.ts";
 import type { OrderCard, OrderStep } from "../../lib/pack-api.ts";
 import { asset } from "../../lib/assets.ts";
 import { REGISTERED_LINE, shortDate } from "./pack-orders.ts";
@@ -205,7 +206,7 @@ function stripOf(c: OrderCard, v: OrderView): Strip {
     default: {
       const on = step(c, 2)?.date ? shortDate(step(c, 2)!.date) : "";
       const text = c.tracking
-        ? html`Tracking number <span class="mh-track" data-mh-tracking>${c.tracking}</span> <button type="button" class="mh-copy" data-mh-copy="${c.tracking}" hidden>Copy</button>`
+        ? html`Tracking number <span class="mh-track" data-mh-tracking>${trackingText(c.courier, c.tracking)}</span> <button type="button" class="mh-copy" data-mh-copy="${c.tracking}" hidden>Copy</button>`
         : html`${on ? `Shipped on ${on}. ` : ""}Tracking will appear once the store provides it.`;
       return { icon: I.truck, lead: c.courier || "Shipped", text, quiet: true, cta: view };
     }

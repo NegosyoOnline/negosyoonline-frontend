@@ -55,7 +55,7 @@ async function withApi(hosts: Hosts, memberSetting: string | undefined, run: (lo
 }
 
 const req = (host: string, path: string, method = "GET") => new Request(`http://${host}${path}`, {
-  method, headers: { host, ...(method === "POST" ? { "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "same-origin" } : {}) },
+  method, headers: { host, "x-forwarded-proto": "https", ...(method === "POST" ? { "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "same-origin" } : {}) },
   ...(method === "POST" ? { body: "action=request&contact=09171234567" } : {}),
 });
 const hosts: Hosts = { [MEMBER]: OFFICIAL, [ALIAS]: OFFICIAL, [OTHER]: ELSEWHERE };

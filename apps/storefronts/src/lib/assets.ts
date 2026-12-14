@@ -7,6 +7,24 @@
    Only files a page links by name are listed. Images the stylesheets load (../img/...) are not. */
 
 const VERSIONS: Record<string, string> = {
+  "img/twc-share-1200x630.jpg": "a7230a87", // TWC share image (ClickUp z8uq9mte7t)
+  "img/twc-touch-180.png": "e039027f", // TWC touch icon (ClickUp z8uq9mte7t)
+  "img/twc-favicon-32.png": "5e4ee32b", // TWC favicon (ClickUp z8uq9mte7t)
+  "img/twc-logo.webp": "7dbccd62", // TWC logo without the tagline, from Coach Ed's primary logo (ClickUp z8uq9mte7t)
+  "js/twc-nav.js": "5bd74b99", // this storefront's own file: the TWC team site menu button (ClickUp z8uq9mte7t)
+  "js/twc-home.js": "e6947a31", // the TWC team home pillar tabs
+  "img/twc-logo-horizontal-light.svg": "d340e93a", // Coach Ed's secondary logo, white background removed and recoloured for the navy header (ClickUp z8uq9mte7t)
+  "img/twc-logo-stacked-light.svg": "b766f2a4", // Coach Ed's primary logo, white background removed and recoloured for navy (ClickUp z8uq9mte7t)
+  "img/twc-about.webp": "3e090884", // TWC Inc team photo, from the TWC Inc site's twc-about-photo.jpg (ClickUp z8uq9mte7t)
+  "img/twc-why.webp": "2b87a253", // TWC live training photo, from the TWC Inc site's twc-why-photo.jpg (ClickUp z8uq9mte7t)
+  "img/twc-founder-ed.webp": "b2596687", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
+  "img/twc-founder-kent.webp": "f8ed9c05", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
+  "img/twc-founder-jimsimon.webp": "bca66ddf", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
+  "img/twc-founder-elijah.webp": "de7679df", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
+  "img/twc-founder-jaymie.webp": "0400d656", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
+  "img/twc-primary-logo.svg": "887a242b", // Coach Ed's primary logo, tagline and white background removed, cropped, original colours (ClickUp z8uq9mte7t, TWC-LAUNCH-PRIMARY-LOGO)
+  "css/member-twc.css": "d14de0d6", // this storefront's own file: the TWC brand on the member sign-in and dashboard chrome (ClickUp z8uq9mte7t, round 2)
+  "css/twc.css": "658bb296", // this storefront's own file: the TWC team site (ClickUp z8uq9mte7t)
   "img/sale-1212/bundle-c-canister-plus-4-sb10.webp": "7a135fae", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
   "img/sale-1212/bundle-b-8x-sb10.webp": "2d18b811", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
   "img/sale-1212/bundle-a-canister-duo.webp": "637518a0", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
@@ -28,8 +46,8 @@ const VERSIONS: Record<string, string> = {
   "img/upgrade-package-a-960.webp": "8363aebf", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/upgrade-package-b-640.webp": "e5519e39", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
   "img/upgrade-package-b-960.webp": "1addaa8b", // Santé product shot (ClickUp z8uq9mnkt3, Upgrade Sale)
-  "css/pack-home.css": "0b1d2a81",
-  "css/pack-storefront.css": "9ba83caa",
+  "css/pack-home.css": "b9c80a11",
+  "css/pack-storefront.css": "4e1d22ec",
   "js/pack-home.js": "db367a6b",
   "js/contact-form.js": "e1bebee9", // this storefront's own file, not one of the approved TWCinc files
   "css/sante-tokens.css": "0fcc908b", // this storefront's own file: the one Santé green (--sante-green and its hover, dark, tint, ink and highlight tokens), loaded first on every Santé document
@@ -42,15 +60,15 @@ const VERSIONS: Record<string, string> = {
   "css/pack-reviews.css": "92894373", // this storefront's own file: the stars, the order review form and the product page reviews
   "css/pack-shop-orders.css": "ad99690f", // this storefront's own file: the shop order card's photo, unit price and savings row
   "css/pack-focus.css": "ed3a124a", // this storefront's own file: Coach Ed's light-blue focus rule, over the TWCinc sheets
-  "css/pack-member-bar.css": "d9c8d2d6", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
+  "css/pack-member-bar.css": "1f5c4e95", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
   "js/pack-member-bar.js": "0d57ea50", // this storefront's own file: the member bar's dropdowns (user, bell, Earn with Santé), theme switch and bell (loaded in the head)
-  "css/pack-member-home.css": "41ee70a7", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
+  "css/pack-member-home.css": "50ee9a51", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
   "js/pack-member-home.js": "fcaf50cc", // this storefront's own file: the Home's Copy button for the tracking number
   "js/pack-phone.js": "8f9f894d",
   "js/signin-country.js": "0282e01f", // the sign-in mobile box's country picker (SIGNIN-COUNTRY-DROPDOWN, ClickUp z8uq9mrr6p)
   "css/signin-country.css": "1f6a6a48", // its colours and layout
-  "css/contact-editor.css": "78fa8fdc", // the one contact editor's look, the same file as the dash's (CONTACT-PANEL-EDIT, ClickUp z8uq9mtbwh)
-  "js/contact-editor.js": "26a10225", // the one contact editor, the same file as the dash's (ClickUp z8uq9mtbwh)
+  "css/contact-editor.css": "2b719403", // the one contact editor's look, the same file as the dash's (CONTACT-PANEL-EDIT, ClickUp z8uq9mtbwh)
+  "js/contact-editor.js": "27e47fc2", // the one contact editor, the same file as the dash's (ClickUp z8uq9mtbwh)
   "js/phone-box.js": "6c8d9e3e", // this storefront's own file: the +63 mobile box for forms a script builds (window.NOPhone) and for input[data-pp-phone] (ClickUp z8uq9mqb9a, MOBILE-INPUTS); pack-phone.js stays the TWCinc copy
   "js/pack-otp.js": "08e878d8",
   "js/pack-busy.js": "cd6351f6",
@@ -58,9 +76,9 @@ const VERSIONS: Record<string, string> = {
   "js/pack-dashboard.js": "582e7cca",
   "js/pack-lock.js": "ca426504", // this storefront's own file: the rejection dialog's script, inline in TWCinc
   "js/pack-nav-toggle.js": "8178357d", // this storefront's own file: the menu button the TWCinc shell wrote as an inline script
-  "css/pack-forms.css": "fe0a33b9",
+  "css/pack-forms.css": "49e61aa4",
   "css/pack-select.css": "1a6e420f",
-  "css/pack-picker.css": "9a8315ab", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
+  "css/pack-picker.css": "838b5b1d", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
   "img/bg-package.avif": "50416d1b",
   "img/bundle-1.webp": "72508fd0",
   "img/bundle-2.webp": "26805437",
@@ -77,21 +95,21 @@ const VERSIONS: Record<string, string> = {
   "js/pack-return.js": "b1cddd1e", // the return page polls the payment (ClickUp z8uq9mgkp1)
   "js/pack-checkout.js": "c384c267", // this storefront's own file: the checkout's inline scripts, moved out (the policy allows none)
   "css/pack-verify.css": "010f10a2",
-  "js/pack-address.js": "28c01e06",
+  "js/pack-address.js": "fb806365",
   "js/pack-details-gate.js": "e52d9e8d",
   "js/pack-terms-popup.js": "7484a35f", // this storefront's own file: the TWCinc terms popup framed the PDF; this one draws it with PDF.js
   "data/provinces.json": "1926a7f7",
   "data/city-mun.json": "06b39d0d",
   "data/barangays.json": "4f4439a8",
-  "css/pack-sms-base.css": "00428f84", // this storefront's own file: the dash tokens and shared pieces under .sms-app (distributor SMS Marketing, ClickUp z8uq9mn1rd)
-  "css/pack-sms.css": "c029273a", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
-  "css/pack-contacts.css": "0dc5bac1", // this storefront's own file: the ported dash Contacts look (contacts.css)
+  "css/pack-sms-base.css": "fd2bd36b", // this storefront's own file: the dash tokens and shared pieces under .sms-app (distributor SMS Marketing, ClickUp z8uq9mn1rd)
+  "css/pack-sms.css": "11820d6c", // this storefront's own file: the ported dash Inbox, Bulk SMS and Schedule SMS look (inbox.css)
+  "css/pack-contacts.css": "4d244dd0", // this storefront's own file: the ported dash Contacts look (contacts.css)
   "js/sms-dash.js": "a5a0d3f1", // this storefront's own file: the NODash the ported scripts call (proxy, toast)
   "js/quick-reply.js": "d837a66d", // the same file as apps/dash inbox-sms-quick.js: the SMS quick reply templates (ClickUp z8uq9mtbu8)
   "js/sms-compose.js": "4a7b11f8", // ported from apps/dash inbox-sms.js: New SMS to a contact
   "js/sms-bulk.js": "baca350d", // ported from apps/dash inbox-bulk.js
   "js/sms-schedule.js": "0eea93db", // ported from apps/dash inbox-schedule.js
-  "js/sms-contacts.js": "d4485262", // ported from apps/dash contacts.js
+  "js/sms-contacts.js": "81bee158", // ported from apps/dash contacts.js
   "js/sms-inbox.js": "bcc9bd8d", // ported from apps/dash inbox.js, SMS Marketing mode only
   "js/sms-boot.js": "027d485f", // this storefront's own file: opens the screen the page carries
   "css/pack-education.css": "f135d7db", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
@@ -100,8 +118,8 @@ const VERSIONS: Record<string, string> = {
   "js/store-payment-problems.js": "1e95552b", // this storefront's own file: the owner's Payment problems notice and panel on the Orders page (ClickUp z8uq9mqbda)
   "js/store-pack-orders.js": "eddfb86e", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "6425c1d1", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
-  "css/pack-store-contacts.css": "13bd3793", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
-  "js/store-contacts.js": "ac58f90e", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
+  "css/pack-store-contacts.css": "2f15a984", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
+  "js/store-contacts.js": "4ce00f80", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-contacts-boot.js": "3ad72177", // this storefront's own file: starts Store Contacts (ClickUp z8uq9mpu7e)
   "css/pack-store-distributors.css": "c1034e32", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-distributors.js": "8df30ec8", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)
@@ -124,7 +142,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-sms-bulk.js": "0b2d9455", // ported from apps/dash inbox-bulk.js: the Bulk SMS screen of the store owner's Store SMS (ClickUp z8uq9mpued)
   "js/store-sms-text.js": "7256e3fe", // ported from apps/dash inbox-sms.js: the Text (SMS) pieces and the New SMS screen of the store owner's SMS Marketing (ClickUp z8uq9mpxgr, FIX-2 G4)
   "js/sms-settings.js": "8d1a6ef7", // this storefront's own file: the distributor's SMS Marketing Settings tab, their own phone card (ClickUp z8uq9mqqqe, DIST-OWN-PHONE)
-  "css/pack-store-sms.css": "48f437f2", // this storefront's own file: the room for the Partnership tab strip above Store SMS and its SMS Settings line (ClickUp z8uq9mpued, S4 of the sales menus)
+  "css/pack-store-sms.css": "773ac9fa", // this storefront's own file: the room for the Partnership tab strip above Store SMS and its SMS Settings line (ClickUp z8uq9mpued, S4 of the sales menus)
   "css/pack-store-prospects.css": "03713754", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
   "js/store-prospects.js": "6bb0ec83", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
   "js/store-prospects-boot.js": "30426bdc", // this storefront's own file: starts the Prospect List (ClickUp z8uq9mpu7g)
@@ -154,13 +172,31 @@ const VERSIONS: Record<string, string> = {
   "js/pack-visit.js": "88a1f790", // this storefront's own file: the landing page visitor ref and the video marks (ClickUp z8uq9mfw14)
   "js/lesson-watch.js": "c40c4465", // this storefront's own file: the member lesson page's watch progress and live completion (ClickUp z8uq9mhbhd, CP-1 R2)
   "js/player.min.js": "48c4f991", // Player.js v0.0.11 (embedly, MIT), the copy TWCinc ships, self-hosted so script-src stays 'self'
-  "js/pack-landing.js": "f2d7f4cd", // this storefront's own file: the landing page's inline script, moved out (the policy allows none)
+  "js/pack-landing.js": "623386c8", // this storefront's own file: the landing page's inline script, moved out (the policy allows none)
   "js/pack-policy-popup.js": "9d957133",
   "img/navbar-logo.webp": "c9c6702a",
   "img/sante-share-1200x630.jpg": "d576a824", // this storefront's own file: the share image (og:image, twitter:image) of the home and the landing page (ClickUp z8uq9mh8n9)
   "img/live4more-share-1200x630.jpg": "6bbeb550", // this storefront's own file: Coach Ed's own share image for the Live4More stores only (ClickUp z8uq9mhbcq, ruling 1100430000604741)
   "img/upgrade-sale-share-1200x630.jpg": "d3fda744", // this storefront's own file: Coach Ed's Upgrade Sale banner padded to 1.91:1 with its own edge colours, the share image of /funnel/upgrade-sale/ on every host (ClickUp z8uq9mpjx8)
   "img/sante-apple-touch-icon-180.png": "b7f52c18", // this storefront's own file: the apple-touch-icon, the Santé S on white
+  "img/app-icon-192.png": "e3f71ce1", // this storefront's own file: the installable app icon 192, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
+  "img/app-icon-512.png": "a2408237", // this storefront's own file: the installable app icon 512, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
+  "img/app-icon-maskable-512.png": "482e6e37", // this storefront's own file: the maskable app icon, art inside the 80% safe zone on white, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
+  "img/app-icon-180.png": "ba8507d5", // this storefront's own file: the app's apple-touch icon, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
+  "css/pwa-offline.css": "7a1207e0", // this storefront's own file: the offline page (ClickUp z8uq9mte70)
+  "css/pwa.css": "390e5c64", // this storefront's own file: the install card, menu item and update notice (ClickUp z8uq9mte70)
+  "js/pwa.js": "489bf72d", // this storefront's own file: worker registration, update notice, install prompt (ClickUp z8uq9mte70)
+  "img/app-launch-1125x2436.png": "1348fc81", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1170x2532.png": "ddd4ee23", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1179x2556.png": "a407f8bc", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1206x2622.png": "cab8587e", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1242x2688.png": "3a157ef1", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1284x2778.png": "1402e63a", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1290x2796.png": "b6282bfa", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-1320x2868.png": "1e3cdfea", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-750x1334.png": "378bd865", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "img/app-launch-828x1792.png": "52b0dded", // this storefront's own file: the iPhone launch image, the TWC primary logo centred on white (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
+  "js/app-loader.js": "d5c505a7", // this storefront's own file: the installed app's loading screen (ClickUp z8uq9mte70, TWC-APP-LOADING-SCREEN)
   "img/sante-favicon-32.png": "c417ab3c", // this storefront's own file: the favicon, the Santé S on white
   "img/fda-philippines.png": "ee97c331",
   "img/category_barley.png": "595b18ab",
@@ -205,13 +241,20 @@ const VERSIONS: Record<string, string> = {
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)
   "js/shop-return.js": "af2f28eb", // this storefront's own file: the Shop order page's payment state poll (after pack-return.js)
   "js/shop-order.js": "d7408b16", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
-  "css/shop.css": "13d2bc7e", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
+  "css/shop.css": "f94b7dae", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
 };
 
 export const ASSET_BASE = "/assets/sante/";
 
 export function assetVersions(): Readonly<Record<string, string>> {
   return VERSIONS;
+}
+
+/** The address picker's barangay address: one small file per city, "/assets/sante/data/barangays/{code}.json?v=...". The script swaps {code}
+    for the city's slug (its mun_code with every run of other characters as "_"). The files are cut from data/barangays.json by
+    scripts/split-barangays.mjs before dev, test and build, and the version is that source file's, so a data change busts them all. */
+export function barangaysUrl(): string {
+  return asset("data/barangays.json").replace("data/barangays.json?v=", "data/barangays/{code}.json?v=");
 }
 
 /** "/assets/sante/css/pack-home.css?v=1a2b3c4d". An unlisted path is a programming error. */

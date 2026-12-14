@@ -7,6 +7,7 @@ import { startGate, type Dash } from "./dashboard-flow.ts";
 import { fetchPack } from "./django.ts";
 import { htmlResponse } from "./html.ts";
 import { membershipType } from "./django.ts";
+import { signedOutPath } from "./member-host.ts";
 import { redirect } from "./member.ts";
 import {
   CONTACT_KINDS, CONTACT_STEPS, fetchMemberAvatar, memberAccount, memberAccountProfile, memberAccountSanteRef, memberAccountUsername, memberAvatarDelete, memberAvatarSave, memberContact,
@@ -26,7 +27,7 @@ const args = (d: Dash) => ({ host: d.call.host, visitor_ip: d.call.visitor_ip, t
 const statusOf = (r: PackRefusal): number => (r.status === 429 ? 429 : r.status === 400 || r.status === 409 || r.status === 422 ? 400 : 200);
 
 function signedOut(d: Dash): Response {
-  const response = redirect("/");
+  const response = redirect(signedOutPath(d.call.request));
   clearCookie(response, d.call.request, MEMBER);
   return response;
 }

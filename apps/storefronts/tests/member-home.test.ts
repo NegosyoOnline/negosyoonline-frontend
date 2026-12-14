@@ -666,7 +666,7 @@ test("the mobile order card: parcel beside the headline, order reference and a c
   assert.match(o, /<p class="mh-order-meta mh-order-metam mh-m"><strong>SP-1001<\/strong> &middot; <span class="mh-order-qty">2 boxes, 20 sachets<\/span><\/p>/);
   assert.match(o, /<span class="mh-strip-text mh-d">Tracking number[^]*JT123456789/); // desktop only
   assert.match(o, /data-mh-copy="JT123456789"/); // the Copy script keeps working for the desktop strip
-  assert.equal(o.split("JT123456789").length - 1, 2); // the number and the copy value, both inside the desktop-only text
+  assert.equal(o.split("JT123456789").length - 1, 3); // the number, its J&T link and the copy value, all inside the desktop-only text
   assert.match(o, /<strong class="mh-strip-lead">J&amp;T Express<\/strong>/);
   assert.match(o, /class="mh-btn mh-btn-primary mh-view" href="\/dashboard\/purchases\/#order-SP-1001">View order/);
   const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-member-home.css"), "utf8");
@@ -917,4 +917,22 @@ test("the Help page reads the User-Agent: the Google Play button opens the app f
   } finally {
     for (const k of Object.keys(SRC)) { if (before[k] === undefined) delete process.env[k]; else process.env[k] = before[k]; }
   }
+});
+
+/* SHIP-UPDATES gap 5 (ClickUp z8uq9mte73): a J&T tracking number is a link to J&T Philippines' public tracking page; other couriers stay plain text. */
+test("a J&T tracking number links to the J&T Philippines tracking page in a new tab, Copy kept", async () => {
+  const body = await home({ cards: cardsOf(card({ steps: SHIPPED, courier: "J&T Express", tracking: "JT123456789" })) });
+  const o = orderPart(body);
+  assert.match(o, /<a class="mh-track-link" href="https:\/\/www\.jtexpress\.ph\/trajectoryQuery\?waybillNo=JT123456789" target="_blank" rel="noopener noreferrer">JT123456789<\/a>/);
+  assert.match(o, /data-mh-copy="JT123456789"/);
+});
+
+test("the J&T tracking link encodes the number; a non-J&T courier gets plain text and no link", async () => {
+  const odd = orderPart(await home({ cards: cardsOf(card({ steps: SHIPPED, courier: "J&T", tracking: 'A/B?"<x>' })) }));
+  assert.match(odd, /waybillNo=A%2FB%3F%22%3Cx%3E"/);
+  assert.doesNotMatch(odd, /<x>/);
+  const lbc = orderPart(await home({ cards: cardsOf(card({ steps: SHIPPED, courier: "LBC", tracking: "T1" })) }));
+  assert.match(lbc, /data-mh-tracking>T1<\/span>/);
+  assert.doesNotMatch(lbc, /jtexpress|mh-track-link/);
+  assert.match(lbc, /data-mh-copy="T1"/);
 });

@@ -1,0 +1,10 @@
+/* The offline page of the installed app (ClickUp z8uq9mte70). The worker keeps this file, so it stands alone: system fonts, no other sheet. */
+html, body { margin: 0; height: 100%; }
+body { display: grid; place-items: center; background: #fff; color: #141a33; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.off { box-sizing: border-box; max-width: 380px; padding: 24px; text-align: center; }
+.off-icon { width: 96px; height: 96px; border-radius: 22px; }
+h1 { margin: 20px 0 8px; font-size: 1.4rem; }
+p { margin: 0 0 24px; line-height: 1.5; color: #4a5170; }
+.off-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 28px; border-radius: 10px; background: #02124e; color: #fff; font-weight: 700; font-size: 16px; text-decoration: none; }
+.off-btn:focus-visible { outline: 3px solid #0535d6; outline-offset: 3px; }
+@media (prefers-color-scheme: dark) { body { background: #0a1030; color: #e8ecfa; } p { color: #a9b2d4; } .off-btn { background: #0535d6; } }

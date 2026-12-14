@@ -20,6 +20,9 @@ body.twc-brand {
 }
 /* The footer: the TWC navy instead of the Santé dark green, with light text that keeps WCAG AA (white at 78% or more on #0d1b6e is above 7:1). */
 body.twc-brand .footer, body.twc-brand .pb .footer { background: #0d1b6e; color: rgb(255 255 255 / .85); }
+/* Footer top padding (PHONE-FIXES): the shared footer pads 64px above its content, too tall on the TWC member pages. 40px on a computer, 24px up to 768px. */
+body.twc-brand .footer, body.twc-brand .pb .footer { padding-top: 40px; }
+@media (max-width: 768px) { body.twc-brand .footer, body.twc-brand .pb .footer { padding-top: 24px; } }
 body.twc-brand .footer-copyright, body.twc-brand .footer-disclaimer, body.twc-brand .footer-tagline, body.twc-brand .footer-legal-row a, body.twc-brand .footer-links a { color: rgb(255 255 255 / .8); }
 body.twc-brand .footer-legal-row a:hover, body.twc-brand .footer-links a:hover { color: #e1c340; }
 body.twc-brand .footer-registration { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .16); }

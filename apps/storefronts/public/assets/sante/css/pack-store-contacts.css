@@ -236,9 +236,9 @@ html[data-theme="dark"] .phq .ct-qpill .ct-qinput::placeholder { color: #A9B8B0;
   .sms-app .jr-root .ct-seg:not(.ct-seg-scroll)::after, .phq .ct-fsel::after { content: ""; position: absolute; inset: 0; border: 1px solid; border-color: inherit; border-radius: inherit; pointer-events: none; }
   /* the bottom bar does not float over the search box while it is being typed in */
   body.mem:has(.ct-qinput:focus, .ct-overlay :is(input, textarea):focus) .mbn { display: none; }
-  /* the Add contact popup: it fits the real screen height and scrolls inside itself. At phone widths it always sits at the top, under the 56px page header, focused or not (the narrow-width bottom sheet included), so it never jumps when a field gets the keyboard and its fields and buttons stay above it */
-  :is(#view-contacts, #ct-dialog-slot) .ct-overlay, :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet { place-items: start center; padding: 64px 16px 16px; }
-  :is(#view-contacts, #ct-dialog-slot) .ct-dialog, :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { max-height: min(calc(100dvh - 80px), 400px); overscroll-behavior: contain; border-radius: 16px; border-bottom: 1px solid var(--card-line); }
+  /* the Add contact popup (PHONE-POPUPS-MIDDLE): it fits the real screen height and scrolls inside itself. At phone widths it always sits in the middle of the screen, focused or not (the narrow-width bottom sheet included), clear of the 56px page header, so it never jumps when a field gets the keyboard and its buttons stay above it */
+  :is(#view-contacts, #ct-dialog-slot) .ct-overlay, :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet { place-items: center; padding: 60px 16px; }
+  :is(#view-contacts, #ct-dialog-slot) .ct-dialog, :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { max-height: min(calc(100dvh - 120px), 400px); overscroll-behavior: contain; border-radius: 16px; border-bottom: 1px solid var(--card-line); }
   /* Cancel and Save stay in view at the foot of the dialog while its fields scroll */
   :is(#view-contacts, #ct-dialog-slot) .ct-dialog, :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { padding-bottom: 0; }
   :is(#view-contacts, #ct-dialog-slot) .ct-dialog .ct-actions { position: sticky; bottom: 0; z-index: 1; flex-wrap: nowrap; margin: 8px 0 0; padding: 12px 0 calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--card-line); background: var(--card); }

@@ -50,7 +50,7 @@ html[data-theme="dark"] .sms-app {
   html .ce-chip-x { position: relative; }
   html .ce-chip-x::before { content: ""; position: absolute; inset: -8px; }
   html .ce-phone .ce-input, html .ce-phone .ce-cc .ce-combo-box, html #ct-dialog-slot .ce-phone .ce-input { min-height: 44px; margin-top: -1px; margin-bottom: -1px; }
-  /* A4 fix 1: phone widths open Add/Update contact at the TOP, focused or not (contact-editor.css makes a bottom sheet under 561px; that file must stay byte-identical to dash). Same box either way (capped so the buttons also clear a phone keyboard), so a focus never moves it. */
-  html .ce-overlay { align-items: flex-start; padding: max(12px, env(safe-area-inset-top)) 12px 12px; }
+  /* A4 fix 2 (PHONE-POPUPS-MIDDLE): phone widths open Add/Update contact in the MIDDLE of the screen, focused or not (contact-editor.css makes a bottom sheet under 561px; that file must stay byte-identical to dash). Capped so the buttons also clear a phone keyboard; the box is the same on focus, so it never jumps. */
+  html .ce-overlay { align-items: center; padding: max(12px, env(safe-area-inset-top)) 12px 12px; }
   html .ce-sheet { max-height: min(100%, 460px); border-radius: 16px; }
 }

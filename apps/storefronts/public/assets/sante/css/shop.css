@@ -167,8 +167,11 @@ body.ob-modal-open { overflow: hidden; }
   .sh .ob-controls .ib-combo { flex: 1 1 0; min-width: 0; }
 }
 @media (max-width: 560px) {
-  .ob-modal-backdrop { align-items: flex-end; padding: 0; }
-  .ob-modal, .ob-modal.sm { max-width: 100%; max-height: 88vh; border-radius: 16px 16px 0 0; }
+  /* PHONE-POPUPS-MIDDLE + NO-INNER-SCROLL: centred; the modal grows to its content and, when taller than the screen, the overlay scrolls (margin:auto keeps it centred when it fits). */
+  .ob-modal-backdrop { align-items: flex-start; padding: 12px; overflow-y: auto; overscroll-behavior: contain; }
+  .ob-modal, .ob-modal.sm { max-width: 100%; max-height: none; margin: auto; overflow: visible; flex: none; border-radius: 16px; }
+  .ob-modal-body { overflow: visible; }
+  .ob-modal-head { border-radius: 16px 16px 0 0; }
 }
 .sh-lines { list-style: none; margin: 0 0 12px; padding: 0; }
 .sh-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--sh-line); font-size: 14px; }

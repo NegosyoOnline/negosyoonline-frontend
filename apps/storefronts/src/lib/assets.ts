@@ -78,7 +78,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-nav-toggle.js": "8178357d", // this storefront's own file: the menu button the TWCinc shell wrote as an inline script
   "css/pack-forms.css": "49e61aa4",
   "css/pack-select.css": "1a6e420f",
-  "css/pack-picker.css": "87abf549", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
+  "css/pack-picker.css": "838b5b1d", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
   "img/bg-package.avif": "50416d1b",
   "img/bundle-1.webp": "72508fd0",
   "img/bundle-2.webp": "26805437",
@@ -241,7 +241,7 @@ const VERSIONS: Record<string, string> = {
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)
   "js/shop-return.js": "af2f28eb", // this storefront's own file: the Shop order page's payment state poll (after pack-return.js)
   "js/shop-order.js": "d7408b16", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
-  "css/shop.css": "9a277052", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
+  "css/shop.css": "f94b7dae", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
 };
 
 export const ASSET_BASE = "/assets/sante/";

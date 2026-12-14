@@ -98,6 +98,7 @@ html[data-theme="dark"] .pp-pick, html[data-theme="dark"] .pp-pick-zip {
   .pp-pick .pp-pick-tab { font-size: 13px; }
   .pp-pick .pp-pick-opt { padding: 13px 12px; }
 }
+@media (max-width: 640px) { .pp-zip-dlg { overflow-y: auto; } }
 @media (prefers-reduced-motion: reduce) { .pp-pick *, .pp-pick-zip * { transition: none !important; } }
 
 /* The ZIP pop-up: a native modal <dialog> appended to the page body, so its colours are set on the dialog itself. Light and dark

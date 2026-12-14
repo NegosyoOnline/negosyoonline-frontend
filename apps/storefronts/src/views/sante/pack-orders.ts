@@ -2,6 +2,7 @@
    Transcribed from TWCinc's dash_home.html (hero tiles), _order_monitor.html, dash_orders.html and _order_card.html: text, class
    names and order are the templates'. Money arrives formatted from the backend. Dates are Manila's, as TWCinc's. */
 import { html, safe, type Markup } from "../../lib/html.ts";
+import { trackingText } from "../../lib/tracking-link.ts";
 import type { HomeSummary, OrderCard, OrderMonitor } from "../../lib/pack-api.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -107,7 +108,7 @@ export function card(c: OrderCard, i = 0): Markup {
       <div class="oc-dcard">
         <div class="oc-dcard-head"><span class="oc-dcard-ic ic-gold" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M14 9h4l4 4v4a1 1 0 0 1-1 1h-1"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="17.5" cy="18.5" r="1.5"/></svg></span><span class="oc-dcard-htxt">Waybill</span></div>
         <div class="oc-drow"><span>Courier</span><b>${c.courier || "To be assigned"}</b></div>
-        <div class="oc-drow"><span>Tracking #</span>${c.tracking ? html`<b>${c.tracking}</b>` : html`<b class="oc-dmuted">Not yet assigned</b>`}</div>
+        <div class="oc-drow"><span>Tracking #</span>${c.tracking ? html`<b>${trackingText(c.courier, c.tracking)}</b>` : html`<b class="oc-dmuted">Not yet assigned</b>`}</div>
         <div class="oc-drow oc-drow-total"><span>Shipping fee</span><b>${c.shipping_label}</b></div>
       </div>
       <div class="oc-dcard">

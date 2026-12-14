@@ -52,6 +52,8 @@ html[data-theme="dark"] .pdn-earn-h { color: #98A8A0; }
 .mh-copy { min-height: 32px; padding: 0 10px; border: 1px solid #C9D3CD; border-radius: 8px; background: #fff; color: #14201B; font: 700 14px 'Open Sans', system-ui, sans-serif; cursor: pointer; }
 .mh-copy[hidden] { display: none; }
 .mh-track { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; color: #1F2933; overflow-wrap: anywhere; }
+.mh-track-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.mh-track-link:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }
 .mh-eyebrow { display: inline-flex !important; align-items: center; gap: 10px; margin: 0 !important; font: 700 14px/1.2 'Open Sans', system-ui, sans-serif !important; letter-spacing: .09em; text-transform: uppercase; }
 .mh-eyebrow-ic { display: inline-flex; color: var(--sante-green,#007A3D); }
 .mh-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px; border-radius: 999px; font: 700 15px/1.2 'Open Sans', system-ui, sans-serif; white-space: nowrap; max-width: 100%; }

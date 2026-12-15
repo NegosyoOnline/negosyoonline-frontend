@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+// H69-FIX-1 (ClickUp z8uq9murb5): the owner's Contacts table has one column per Academy course instead of Groups.
+const SRC = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "store-contacts.js"), "utf8");
+const CSS = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "pack-store-contacts.css"), "utf8");
+
+test("the Groups column is gone and the headers follow the courses of the answer", () => {
+  assert.doesNotMatch(SRC, /\["Member", "Mobile", "Ranks", "Groups", "Action"\]/);
+  assert.doesNotMatch(SRC, /setAttribute\("data-label", "Groups"\)/);
+  assert.match(SRC, /\["Member", "Mobile", "Ranks"\]\.concat\(cols\.map\(/);
+  assert.match(SRC, /S\.courses = Array\.isArray\(d\.courses\)/);
+});
+
+test("a cell reads the row's progress for its course, a dash for a non-member", () => {
+  assert.match(SRC, /c\.progress\[String\(k\.id\)\]/);
+  for (const t of ["Completed", "Not started", "% watched"]) assert.ok(SRC.includes(t), t);
+  assert.match(SRC, /td\.className = "ct-none"; add\(td, h\("span", "jr-pr-none", "\\u2014"\)\)/);
+});
+
+test("group filtering and editing stay on the page", () => {
+  assert.match(SRC, /loadGroups\(mine/);
+  assert.match(SRC, /function groupsOf\(/);
+});
+
+test("the table scrolls inside its card and a phone card labels each course", () => {
+  assert.match(SRC, /h\("div", "jr-scroll ct-scroll"\)/);
+  assert.match(CSS, /\.ct-scroll \{ max-width: 100%; overflow-x: auto; \}/);
+  assert.match(CSS, /td\.ct-c-course::before \{ content: attr\(data-label\)/);
+});

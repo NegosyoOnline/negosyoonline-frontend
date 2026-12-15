@@ -221,6 +221,9 @@
 
   function render(body, data) {
     body.textContent = "";
+    /* the eyebrow is "Overview"; with data.store.name (a string) it is "Overview · <name>", set as text only */
+    var name = obj(obj(data).store).name;
+    if (eyebrowEl) eyebrowEl.textContent = typeof name === "string" && name.trim() ? "Overview · " + name.trim() : "Overview";
     var k = obj(obj(data).kpis), wrap = el("div", { "class": "ov-stack" });
     wrap.appendChild(kpiTiles(k));
     wrap.appendChild(needsAction(k));
@@ -237,14 +240,10 @@
   }
 
   var rootEl = null;
-  /* The store name for the eyebrow comes from what the page already has: its title is "<page> | <store name>" (member chrome). No API call. */
-  function storeName() {
-    var t = String(document.title || ""), at = t.lastIndexOf(" | ");
-    return at < 0 ? "" : t.slice(at + 3).trim();
-  }
+  var eyebrowEl = null;
   function unmount() {
     if (rootEl && rootEl.parentNode) rootEl.parentNode.removeChild(rootEl);
-    rootEl = null;
+    rootEl = null; eyebrowEl = null;
   }
   /* mount(panel, { D }): draws into the Command Center's #phq-overview-panel; safe to call again (it unmounts first). The dash Overview has no data API, so it draws from the empty payload. */
   function mount(panel) {
@@ -252,8 +251,8 @@
     if (!panel) return;
     rootEl = el("div", { "class": "co-ov", id: "co-ov-root" });
     var head = el("header", { "class": "view-head" });
-    var store = storeName();
-    head.appendChild(el("p", { "class": "dash-eyebrow" }, store ? "Overview · " + store : "Overview"));
+    eyebrowEl = el("p", { "class": "dash-eyebrow" }, "Overview");
+    head.appendChild(eyebrowEl);
     head.appendChild(el("h2", { id: "h-overview" }, greeting("")));
     rootEl.appendChild(head);
     var body = el("div", { id: "ov-body" });

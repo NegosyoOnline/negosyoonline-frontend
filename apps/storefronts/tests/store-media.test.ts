@@ -106,10 +106,10 @@ test("the module's pure helpers: a 4 MB picture cap, field checks, reorder and u
   assert.match(String((u.imageCheck({ type: "image/gif", size: 10 }, "x") as { error: string }).error), /JPEG, PNG or WebP/);
   assert.match(String((u.imageCheck(null, "the image") as { error: string }).error), /Choose the image first/);
   const bad = u.buildAsset({ title: " ", category: "x", crop_ratio: "7:3" }, false) as { errors: Record<string, string> };
-  assert.deepEqual(Object.keys(bad.errors).sort(), ["category", "crop_ratio", "title"]);
+  assert.deepEqual(Object.keys(bad.errors).slice().sort(), ["category", "crop_ratio", "title"]);
   const good = u.buildAsset({ title: " Barley ", category: "promo", product_category: "", crop_ratio: "1:1", caption: "c" }, false) as { body: Record<string, unknown> };
-  assert.deepEqual(good.body, { title: "Barley", category: "promo", product_category: null, crop_ratio: "1:1", caption: "c" });
-  assert.deepEqual(u.moved(["a", "b", "c"], "b", -1), ["b", "a", "c"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(good.body)), { title: "Barley", category: "promo", product_category: null, crop_ratio: "1:1", caption: "c" });
+  assert.deepEqual(JSON.parse(JSON.stringify(u.moved(["a", "b", "c"], "b", -1))), ["b", "a", "c"]);
   assert.equal(u.moved(["a", "b"], "a", -1), null);
   assert.equal(u.httpsUrl("http://x.test/a.png"), "");
   assert.equal(u.embedUrl("https://iframe.mediadelivery.net/embed/123/abcdefgh12"), "https://iframe.mediadelivery.net/embed/123/abcdefgh12");

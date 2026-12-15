@@ -751,22 +751,47 @@
       if (!f) return;
       if (!/\.xlsx?$/i.test(f.name || "")) { D.toast("That is not the J&T file", "Choose the J&T file you downloaded (.xls or .xlsx), with the tracking column added.", "error"); return; }
       if (f.size > JNT_MAX) { D.toast("That file is too large", "Upload the J&T file you downloaded, with the tracking column added.", "error"); return; }
-      b.disabled = true; b.setAttribute("aria-busy", "true");
-      var fd = new FormData(); fd.append("file", f, f.name);
+      var sibs = Array.prototype.slice.call(b.parentNode ? b.parentNode.querySelectorAll("button") : []).filter(function (n) { return n !== b && n.classList.contains("no-btn-ghost"); });
+      b.disabled = true; b.setAttribute("aria-busy", "true"); sibs.forEach(function (n) { n.disabled = true; });
+      var sx = jntBusy(b), fd = new FormData(); fd.append("file", f, f.name);
+      function finish() { sx.unlock(); b.disabled = false; b.removeAttribute("aria-busy"); sibs.forEach(function (n) { n.disabled = false; }); }
       fetch(D.url("/jnt-tracking/"), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: fd }).then(function (r) {
-        if (r.status === 401) { location.replace("/"); return; }
+        if (r.status === 401) { finish(); sx.close(false); location.replace("/"); return; }
         return r.json().catch(function () { return {}; }).then(function (data) {
-          if (r.ok && data && Array.isArray(data.updated)) { jntResult(data, b); reloadList(token, true); return; }
+          finish();
+          if (r.ok && data && Array.isArray(data.updated)) { reloadList(token, true); jntResult(data, b, sx); return; }
           var e = data && data.error;
-          D.toast("That did not work", e && typeof e.message === "string" && e.message ? e.message : "We could not read that file. Please try again.", "error");
+          jntFail(sx, b, e && typeof e.message === "string" && e.message ? e.message : "We could not read that file. Please try again.");
         });
-      }).catch(function () { D.toast("That did not work", "We could not reach the server. Please check your connection and try again.", "error"); })
-        .then(function () { b.disabled = false; b.removeAttribute("aria-busy"); });
+      }).catch(function () { finish(); jntFail(sx, b, "We could not reach the server. Please check your connection and try again."); });
     });
     document.body.appendChild(pick); pick.click();
   }
-  function jntResult(data, opener) {
-    var sx = shell(opener), n = data.updated.length, skipped = Array.isArray(data.skipped) ? data.skipped : [];
+  /* The blocking pop-up while the file is processed (Coach Ed, 2026-12-16): the same shell() pop-up the result uses, so the result replaces its content in place. It cannot be dismissed while the
+     request runs: no X, Escape and Tab are swallowed in the capture phase before shell()'s own key handler, and the overlay has no click handler. */
+  function jntBusy(opener) {
+    var sx = shell(opener), locked = true;
+    function keys(e) { if (locked && (e.key === "Escape" || e.key === "Tab")) { e.preventDefault(); e.stopImmediatePropagation(); } }
+    document.addEventListener("keydown", keys, true);
+    sx.title("J&T tracking upload", true);
+    var head = sx.dlg.firstChild, x = head && head.querySelector(".po-x"); if (x) x.parentNode.removeChild(x);
+    var line = h("p", "po-working", "Uploading J&T tracking… Updating orders, please don't close this page."), sp = h("span", "po-spin"); sp.setAttribute("aria-hidden", "true");
+    line.insertBefore(sp, line.firstChild); line.setAttribute("role", "status"); line.setAttribute("aria-live", "polite");
+    sx.dlg.setAttribute("aria-busy", "true"); sx.dlg.setAttribute("tabindex", "-1"); add(sx.dlg, line);
+    if (sx.dlg.focus) sx.dlg.focus();
+    sx.unlock = function () { locked = false; document.removeEventListener("keydown", keys, true); sx.dlg.removeAttribute("aria-busy"); };
+    var close = sx.close; sx.close = function (rf) { sx.unlock(); close(rf); };
+    return sx;
+  }
+  function jntFail(sx, opener, message) {
+    sx.title("J&T tracking upload", true);
+    var p = h("p", "po-error", message); p.setAttribute("role", "alert");
+    var done = btn("Close", "no-btn-primary", function () { sx.close(true); });
+    add(sx.dlg, p, add(h("div", "po-actions"), done));
+    if (done.focus) done.focus();
+  }
+  function jntResult(data, opener, sx0) {
+    var sx = sx0 || shell(opener), n = data.updated.length, skipped = Array.isArray(data.skipped) ? data.skipped : [];
     sx.title("J&T tracking upload", true); /* no package chip: this pop-up is about the file, not one package order */
     add(sx.dlg, h("p", "po-note-line", n + (n === 1 ? " order marked Shipped" : " orders marked Shipped") + (skipped.length ? ", " + skipped.length + " skipped." : ".")));
     if (skipped.length) {
@@ -774,7 +799,7 @@
       skipped.forEach(function (x) { ul.appendChild(h("li", "", "Row " + x.row + (x.order ? " · " + x.order : "") + ": " + x.reason)); });
       add(sx.dlg, h("p", "po-sub", "These rows were not changed:"), ul);
     }
-    var done = btn("Close", "no-btn-primary", function () { sx.close(true); });
+    var done = btn("Close", "no-btn-primary", function () { sx.close(true); reloadList(token, true); }); /* refreshed again on Close, so the cards and KPIs are current */
     add(sx.dlg, add(h("div", "po-actions"), done));
     if (done.focus) done.focus();
   }

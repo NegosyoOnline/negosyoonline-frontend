@@ -147,7 +147,30 @@ export function planOf(method: string, segments: readonly string[], query: Recor
     if (DELETE && m(`training/live/${ID}/thumbnail`)) return to(T(`live/${segments[2]}/thumbnail/clear`));
     return null;
   }
-  return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body); // Store Inbox (S3), Store SMS (S4) and Email Marketing, each its own block below
+  return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body) ?? mediaPlan(method, segments, body); // Store Inbox (S3), Store SMS (S4) and Email Marketing, each its own block below
+}
+
+/* Command Center Media Library (ClickUp z8uq9m92fv, step 2c; backend apps/members/api_owner_media.py): the dash's own paths without the site, as POSTs with the query as body fields
+   (its PATCH and DELETE are POST .../update/ and .../delete/, its create is media/add/). The image upload (media/<id>/image) is multipart and goes through jntTrackingUpload's way in
+   owner-flow.ts (ownerApi), never the JSON path. The video upload is token (a short-lived client token) -> the browser sends the file to the store -> attach; the Command Center page's CSP allows those upload hosts (next.config.ts). */
+export function mediaPlan(method: string, segments: readonly string[], body: unknown): Plan | null {
+  const rest = segments.join("/");
+  if (segments[0] !== "media") return null;
+  const b = obj(body);
+  const GET = method === "GET", POST = method === "POST", PATCH = method === "PATCH", DELETE = method === "DELETE";
+  const to = (path: string, payload: Obj = {}): Plan => ({ path, payload, adapt: same });
+  const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
+  const AID = "(?!(?:reorder|add)(?:/|$))[A-Za-z0-9_-]{1,64}";
+  if (GET && rest === "media") return to("media");
+  if (POST && rest === "media") return to("media/add", b);
+  if (POST && rest === "media/reorder") return to("media/reorder", b);
+  if (PATCH && m(`media/${AID}`)) return to(`media/${segments[1]}/update`, b);
+  if (DELETE && m(`media/${AID}`)) return to(`media/${segments[1]}/delete`);
+  if (POST && m(`media/${AID}/(publish|unpublish)`)) return to(rest, b);
+  if (POST && m(`media/${AID}/image`)) return to(rest); // multipart: sent by ownerApi, never from this plan
+  if (DELETE && m(`media/${AID}/image`)) return to(`media/${segments[1]}/image/clear`);
+  if (POST && m(`media/${AID}/video/(token|attach)`)) return to(rest, b); // the short-lived upload token (never a provider key) and the attach call; the file itself goes browser -> media store / Bunny, never through here
+  return null;
 }
 
 /* Store Inbox (S3, ClickUp z8uq9mpu7f; CONTRACT-s3-store-inbox-routes): the dash's own paths without the site, as POSTs with the query as body fields. Only the
@@ -341,7 +364,7 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
 export const UPLOAD_MAX_BYTES = 4_400_000;
 
 /** One multipart call to Django for the browser (the J&T tracking file): host, token, visitor_ip and the file field `file`. Django answers JSON. Never logs a token. */
-export async function memberOwnerUpload(a: { host: string; token: string; visitor_ip?: string; path: string; file: File; apply?: boolean }, c: Calls & { env: Env }): Promise<OwnerAnswer> {
+export async function memberOwnerUpload(a: { host: string; token: string; visitor_ip?: string; path: string; file: File; apply?: boolean; fields?: Record<string, string> }, c: Calls & { env: Env }): Promise<OwnerAnswer> {
   const log = c.log ?? ((reason: string) => console.error(`storefront: owner call failed: ${reason}`));
   if (c.env.secret.length < SECRET_MIN_LENGTH) {
     log("STOREFRONT_SERVER_SECRET is not set");
@@ -351,6 +374,7 @@ export async function memberOwnerUpload(a: { host: string; token: string; visito
   form.set("host", a.host);
   form.set("token", a.token);
   if (a.visitor_ip) form.set("visitor_ip", a.visitor_ip);
+  for (const [k, v] of Object.entries(a.fields ?? {})) form.set(k, v);
   form.set("file", a.file, a.file.name || "jnt.xls");
   if (a.apply !== undefined) form.set("apply", a.apply ? "true" : "false");
   let response: Response;

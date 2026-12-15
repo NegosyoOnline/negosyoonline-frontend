@@ -62,14 +62,16 @@ const storeOrdersCsp = policy([], false, false, true);
 const PRODUCTS = "dashboard/products";
 const productsCsp = policy(["https://iframe.mediadelivery.net"]);
 
-/* The Command Center (/dashboard/command-center/, ClickUp z8uq9m92fv, 2b) holds the owner's Training editor: a lesson's video preview frames the same embed hosts as the
-   member lesson player, and the lesson video goes from the browser to Bunny Stream's TUS endpoint with the signed upload the API gives (the dash's tusOrigin). Only that path. */
+/* The Command Center (/dashboard/command-center/, ClickUp z8uq9m92fv, 2b Training editor and 2c Media Library): a lesson's video preview frames the same embed hosts as the
+   member lesson player, and the Bunny embed player is framed for the Media Library. A video goes from the browser to Bunny Stream's TUS endpoint with the signed upload the API gives
+   (the dash's tusOrigin) or, for the media store, straight to Vercel Blob's upload address (https://vercel.com/api/blob) with the short-lived client token the API returns. The dash's own
+   policy (apps/dash/next.config.ts) allows the same hosts. Only this path adds them; no other path changes. */
 const COMMAND_CENTER = "dashboard/command-center";
 const LOCAL_STREAM = localStreamOrigin(); // local development only: the Bunny Stream stand-in (src/lib/local-media.ts); "" everywhere else
 const commandCenterCsp = policy([
   "https://www.youtube.com", "https://youtube.com", "https://www.youtube-nocookie.com", "https://youtube-nocookie.com",
   "https://player.vimeo.com", "https://iframe.mediadelivery.net", ...(LOCAL_STREAM ? [LOCAL_STREAM] : []),
-], false, false, false, ["https://video.bunnycdn.com", ...(LOCAL_STREAM ? [LOCAL_STREAM] : [])]);
+], false, false, false, ["https://vercel.com", "https://video.bunnycdn.com", ...(LOCAL_STREAM ? [LOCAL_STREAM] : [])]);
 
 /* The other Pixel pages: the home page, the checkout page (not its /check, /qr/ or post-placement paths) and the onboarding address
    page (the Purchase fires there; no other onboarding path, no access link, no completed page). */

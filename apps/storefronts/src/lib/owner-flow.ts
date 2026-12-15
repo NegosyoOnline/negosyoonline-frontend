@@ -132,6 +132,27 @@ async function jntTrackingUpload(d: Dash, path = "jnt-tracking"): Promise<Respon
   return json(answer.body, answer.status);
 }
 
+/** The Media Library image (ClickUp z8uq9m92fv, 2c): the browser posts `file` and `kind` (file | poster | thumb) as multipart; size-checked here (the proxy's 4.4 MB), handed to Django as multipart. */
+async function mediaImageUpload(d: Dash, path: string): Promise<Response> {
+  const declared = Number(d.call.request.headers.get("content-length") ?? "0");
+  if (declared > UPLOAD_MAX_BYTES + 4096) return refusal(413, "too_large", "That picture is too large to upload.");
+  let file: FormDataEntryValue | null;
+  let kind: FormDataEntryValue | null;
+  try {
+    const form = await d.call.request.formData();
+    file = form.get("file");
+    kind = form.get("kind");
+  } catch {
+    return refusal(400, "bad_request", "The request could not be read.");
+  }
+  if (!(file instanceof File) || file.size === 0) return refusal(422, "invalid_file", "Choose a picture first.");
+  if (file.size > UPLOAD_MAX_BYTES) return refusal(413, "too_large", "That picture is too large to upload.");
+  if (kind !== "file" && kind !== "poster" && kind !== "thumb") return refusal(422, "invalid_kind", "Choose file, thumb or poster.");
+  const answer = await memberOwnerUpload({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, path, file, fields: { kind } }, d.calls);
+  if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
+  return json(answer.body, answer.status);
+}
+
 /** /dashboard/store/api/<rest>: the owner scripts' calls, passed to Django when the allow-list has them. The cookie is the session; the browser sees
     only Django's own JSON. A signed-out browser is a 401 (the script then goes to the store home). */
 export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Response> {
@@ -142,6 +163,7 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (method === "POST" && segments.join("/") === "jnt-tracking") return jntTrackingUpload(d);
   if (method === "POST" && segments.join("/") === "jnt-status-upload") return jntTrackingUpload(d, "jnt-status-upload");
   if (method === "POST" && /^training\/(courses|lessons)\/[A-Za-z0-9_-]{1,64}\/image$|^training\/live\/[A-Za-z0-9_-]{1,64}\/thumbnail$/.test(segments.join("/"))) return jntTrackingUpload(d, segments.join("/")); // Command Center Training pictures (ClickUp z8uq9m92fv, 2b): the same single-file multipart post
+  if (method === "POST" && /^media\/[A-Za-z0-9_-]{1,64}\/image$/.test(segments.join("/"))) return mediaImageUpload(d, segments.join("/")); // Command Center Media Library (z8uq9m92fv, 2c)
   let body: unknown = null;
   if (method === "POST" || method === "PATCH") {
     try {

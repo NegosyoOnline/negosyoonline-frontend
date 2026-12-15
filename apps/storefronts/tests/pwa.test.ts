@@ -286,10 +286,10 @@ test("the worker route and the offline page: the member host only", async () => 
 
 /* ---- the worker, run against a small fake of the service worker scope ---- */
 type Listener = (event: Record<string, unknown>) => void;
-function runWorker(script: string, files: Record<string, string> = {}, network: "up" | "down" = "up") {
+function runWorker(script: string, files: Record<string, string> = {}, network: "up" | "down" = "up", preload = false) {
   const listeners: Record<string, Listener> = {};
   const stores: Record<string, Map<string, string>> = {};
-  const log = { skipWaiting: 0, unregistered: 0, fetched: [] as string[] };
+  const log = { skipWaiting: 0, unregistered: 0, preloadEnabled: 0, fetched: [] as string[] };
   const caches = {
     open: async (name: string) => {
       stores[name] ??= new Map();
@@ -299,14 +299,14 @@ function runWorker(script: string, files: Record<string, string> = {}, network: 
     delete: async (name: string) => delete stores[name],
     match: async (url: string) => { for (const s of Object.values(stores)) if (s.has(url)) return new Response(files[url] ?? "cached"); return undefined; },
   };
-  const self = { addEventListener: (type: string, fn: Listener) => { listeners[type] = fn; }, location: { origin: "https://app-one.example.test" }, skipWaiting: () => { log.skipWaiting++; }, registration: { unregister: async () => { log.unregistered++; } } };
+  const self = { addEventListener: (type: string, fn: Listener) => { listeners[type] = fn; }, location: { origin: "https://app-one.example.test" }, skipWaiting: () => { log.skipWaiting++; }, registration: { unregister: async () => { log.unregistered++; }, ...(preload ? { navigationPreload: { enable: async () => { log.preloadEnabled++; } } } : {}) } };
   const fetchFn = async (request: { url: string }) => { log.fetched.push(request.url); if (network === "down") throw new TypeError("offline"); return new Response("network"); };
   const BoundRequest = class extends Request { constructor(input: string, init?: RequestInit) { super(new URL(input, ORIGIN), init); } };
   vm.runInNewContext(script, { self, caches, fetch: fetchFn, Request: BoundRequest, Response, URL, Promise }, { filename: "sw.js" });
   const wait = async (type: string, extra: Record<string, unknown> = {}) => { let p: Promise<unknown> = Promise.resolve(); listeners[type]({ ...extra, waitUntil: (x: Promise<unknown>) => { p = x; } }); await p; };
-  const fetchEvent = async (url: string, over: { method?: string; mode?: string } = {}) => {
+  const fetchEvent = async (url: string, over: { method?: string; mode?: string; preloadResponse?: Promise<Response | undefined> } = {}) => {
     let answer: Promise<Response> | undefined;
-    listeners.fetch?.({ request: { url, method: over.method ?? "GET", mode: over.mode ?? "no-cors" }, respondWith: (p: Promise<Response>) => { answer = p; } });
+    listeners.fetch?.({ request: { url, method: over.method ?? "GET", mode: over.mode ?? "no-cors" }, preloadResponse: over.preloadResponse ?? Promise.resolve(undefined), respondWith: (p: Promise<Response>) => { answer = p; } });
     return answer ? await answer : undefined;
   };
   return { listeners, stores, log, wait, fetchEvent };
@@ -316,7 +316,7 @@ const ORIGIN = "https://app-one.example.test";
 test("worker: installs only the offline page, its icon, its stylesheet and the loader logo, and does not skip waiting by itself", async () => {
   const w = runWorker(workerScript());
   await w.wait("install");
-  assert.deepEqual([...w.stores["sante-offline-2"].keys()].sort(), precacheList().sort());
+  assert.deepEqual([...w.stores["sante-offline-3"].keys()].sort(), precacheList().sort());
   assert.equal(precacheList().length, 4);
   assert.match(precacheList()[3], /^\/assets\/sante\/img\/twc-primary-logo\.svg\?v=[0-9a-f]{8}$/);
   assert.equal(precacheList()[0], "/dashboard/offline/");
@@ -368,7 +368,27 @@ test("worker: a new version removes only its own old caches", async () => {
   w.stores["someone-elses"] = new Map();
   await w.wait("install");
   await w.wait("activate");
-  assert.deepEqual(Object.keys(w.stores).sort(), ["sante-offline-2", "someone-elses"]);
+  assert.deepEqual(Object.keys(w.stores).sort(), ["sante-offline-3", "someone-elses"]);
+});
+
+test("worker: navigation preload is switched on at activate (when the browser has it) and a preloaded page answers the navigation", async () => {
+  const w = runWorker(workerScript(), {}, "up", true);
+  await w.wait("install");
+  await w.wait("activate");
+  assert.equal(w.log.preloadEnabled, 1);
+  w.log.fetched.length = 0;
+  const answer = await w.fetchEvent(`${ORIGIN}/dashboard/products/`, { mode: "navigate", preloadResponse: Promise.resolve(new Response("preloaded")) });
+  assert.equal(await answer?.text(), "preloaded");
+  assert.equal(w.log.fetched.length, 0, "the preloaded answer is used: the worker fetches nothing itself");
+  // no preload answer (undefined): the worker fetches as before; a preload that fails with the network down still gets the offline page
+  assert.equal(await (await w.fetchEvent(`${ORIGIN}/dashboard/products/`, { mode: "navigate" }))?.text(), "network");
+  const off = runWorker(workerScript(), {}, "down", true);
+  await off.wait("install");
+  assert.equal(await (await off.fetchEvent(`${ORIGIN}/dashboard/products/`, { mode: "navigate", preloadResponse: Promise.reject(new TypeError("offline")) }))?.text(), "cached");
+  // a browser without the feature: activate still works
+  const old = runWorker(workerScript());
+  await old.wait("activate");
+  assert.equal(old.log.preloadEnabled, 0);
 });
 
 test("kill switch: the worker takes over, clears its caches, unregisters itself and handles no request", async () => {

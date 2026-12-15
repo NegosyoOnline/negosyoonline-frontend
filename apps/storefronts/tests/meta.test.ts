@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { checkoutGet, checkoutPost, type Flow } from "../src/lib/checkout-flow.ts";
-import { fetchSite, type Pack } from "../src/lib/django.ts";
+import { fetchSite, resetSiteLookupCache, type Pack } from "../src/lib/django.ts";
 import { html } from "../src/lib/html.ts";
 import {
   buildFbc, CONSENT_MAX_AGE, COOKIE_SETTINGS_PATH, consentChoice, consentGiven, dataBlock, metaEventId, metaPage, NOTICE_ACCEPT, NOTICE_CHANGE, NOTICE_DECLINE, NOTICE_POLICY_LABEL, NOTICE_REMEMBER, NOTICE_TEXT,
@@ -184,8 +184,11 @@ test("a site payload without meta_pixel_id reads as an empty one; a wrong type i
   delete older.meta_pixel_id;
   const quiet = () => {};
   const ok = (body: unknown) => () => Promise.resolve(Response.json(body));
+  resetSiteLookupCache();
   assert.equal((await fetchSite("a.test", env, ok(older), quiet))?.meta_pixel_id, "");
+  resetSiteLookupCache();
   assert.equal((await fetchSite("a.test", env, ok({ ...older, meta_pixel_id: "123456789" }), quiet))?.meta_pixel_id, "123456789");
+  resetSiteLookupCache();
   assert.equal(await fetchSite("a.test", env, ok({ ...older, meta_pixel_id: 5 }), quiet), null);
 });
 
@@ -281,6 +284,7 @@ test("the checkout GET shows the tracking markup the route gives it, and a post 
 /* ---- the home route, end to end ---- */
 
 async function homeWith(site: unknown, cookie: string, path = "/"): Promise<{ page: string; events: { url: string; body: Record<string, unknown> }[] }> {
+  resetSiteLookupCache(); // MENU-INSTANT: the site answer is reused for 30 s; each run starts without one
   const names = ["STOREFRONT_API_BASE", "STOREFRONT_SERVER_SECRET", "STOREFRONT_HOST_ALIASES", "VERCEL"];
   const before = { fetch: globalThis.fetch, env: names.map((n) => process.env[n]) };
   const events: { url: string; body: Record<string, unknown> }[] = [];

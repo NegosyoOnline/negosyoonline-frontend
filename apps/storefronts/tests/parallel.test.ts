@@ -1,6 +1,7 @@
 /* SANTE-SPEED fix 2 (ClickUp z8uq9mq7u5): the reads of a page that do not depend on each other's answer start together.
    A fake API holds every call open for a few milliseconds and records which calls were in flight when each one started, so a
    sequential page shows no overlap and a parallel one does. The gates stay: a host that is not served asks nothing more. */
+import { resetSiteLookupCache } from "../src/lib/django.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GET as homeGet } from "../src/app/route.ts";
@@ -23,6 +24,7 @@ type Opts = { served?: boolean; pack?: boolean };
 
 /** Runs `body` with a fake API. Every call stays open for 8 ms; `during` lists the calls still open when this one began. */
 async function withApi(opts: Opts, body: (seen: Seen[]) => Promise<void>): Promise<void> {
+  resetSiteLookupCache(); // MENU-INSTANT: the site answer is reused for 30 s; each run starts without one
   const saved = { ...process.env };
   const prev = globalThis.fetch;
   process.env.STOREFRONT_API_BASE = "http://api.test";

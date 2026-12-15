@@ -127,7 +127,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-contacts.js": "4ce00f80", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-contacts-boot.js": "3ad72177", // this storefront's own file: starts Store Contacts (ClickUp z8uq9mpu7e)
   "css/pack-store-distributors.css": "e75a42bb", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
-  "js/store-distributors.js": "8df30ec8", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)
+  "js/store-distributors.js": "ebb0e1aa", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)
   "data/distributors-sample.csv": "98454dcb", // the sample CSV of the Legacy Distributor upload (apps/dash samples/distributors-sample.csv)
   "js/store-registrations.js": "4daa3ff5", // ported from apps/dash registrations.js: Registrations (ClickUp z8uq9mptz0)
   "css/pack-store-inbox.css": "d1c9ee6b", // this storefront's own file: the room for the Partnership tab strip above the Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus)

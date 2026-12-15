@@ -90,6 +90,7 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12-label { display: inline-block; background: var(--s12-y); color: var(--s12-dd); font-weight: 800; font-size: 14px; line-height: 1.5; padding: 0 18px; border-radius: 999px; }
 .s12-card-h h3 { margin: 5px 0 0; font-size: 20px; font-style: italic; font-weight: 800; color: #fff; line-height: 1.2; }
 .s12-card-b { flex: 1; display: flex; flex-direction: column; padding: 10px 16px 18px; margin: 0; }
+.s12-card-bare .s12-card-b { padding-top: 14px; }
 .s12-pic-wrap { position: relative; aspect-ratio: 3 / 2; display: flex; align-items: center; justify-content: center; background: #fff; }
 .s12-packshot { width: 100%; height: 100%; object-fit: contain; display: block; border: 0; }
 .s12-badge { position: absolute; top: -4px; right: -6px; width: 72px; height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; line-height: 1; text-align: center; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .25)); }
@@ -188,3 +189,10 @@ html.s12-lock, html.s12-lock body { overflow: hidden; }
 .s12-sticky span { display: flex; flex-direction: column; line-height: 1.2; } .s12-sticky b { color: var(--s12-head); font-size: 14px; } .s12-sticky i { font-style: normal; font-weight: 800; color: var(--s12-dk); font-size: 20px; font-variant-numeric: tabular-nums; }
 .s12-sticky button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--s12-y); color: var(--s12-dk); font-weight: 800; }
 @media (min-width: 768px) { .s12-sticky { display: none !important; } }
+
+/* Christmas Wellness Gift Sale (ClickUp z8uq9mu87d): the same block with a second campaign's art. Square packshots, the FREE gift line under a bundle's contents (card, cart line), a free line in the order page. No price or control for a gift. */
+.s12-xmas .s12-pic-wrap { aspect-ratio: 1 / 1; }
+.s12-gift { margin: 0 0 10px; display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; font-weight: 800; font-size: 16px; color: #0a8a2a; line-height: 1.25; }
+.s12-ico-gift { width: 26px; height: 26px; flex: 0 0 auto; color: #0a8a2a; }
+.s12-line-gift { color: #0a8a2a; font-weight: 700; font-size: 13px; }
+.sh-line-gift .sh-line-n { color: #0a8a2a; font-weight: 700; }

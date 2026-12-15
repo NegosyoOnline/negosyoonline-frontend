@@ -24,7 +24,11 @@ const TOKEN = "M".repeat(43);
 test("every ported script is its dash file plus the allowed differences, and nothing else", () => {
   for (const n of NAMES) assert.equal(copyText(n), transform(n, dashText(n)), n);
   assert.equal(copyText(VIDEO), transform(VIDEO, dashText(VIDEO)), "the video file upload is the dash's pim-video.js, byte for byte");
-  assert.equal(readFileSync(PUBLIC_CSS, "utf8"), readFileSync(DASH_PIM_CSS, "utf8"), "store-pim.css is the dash pim.css");
+  /* The one allowed difference: the Command Center's fixed bottom tab bar (.mbn, z-index 110) is above the dash's dialogs (z-index 100), so a tall dialog's buttons sat under it on a phone. Dialogs are 1000 and their combo panel 1010. */
+  const raised = readFileSync(DASH_PIM_CSS, "utf8")
+    .replace(".modal { position: fixed; inset: 0; z-index: 100;", ".modal { position: fixed; inset: 0; z-index: 1000;")
+    .replace(":is(#view-pim, .modal) .fin-combo-panel { display: none; position: fixed; z-index: 110;", ":is(#view-pim, .modal) .fin-combo-panel { display: none; position: fixed; z-index: 1010;");
+  assert.equal(readFileSync(PUBLIC_CSS, "utf8"), raised, "store-pim.css is the dash pim.css, with the dialogs raised above the bottom tab bar");
 });
 
 test("the load order is the dash's (pim-dash.js SCRIPTS), the bridge first, and every file is in the asset list", () => {

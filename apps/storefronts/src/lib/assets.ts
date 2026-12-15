@@ -249,7 +249,7 @@ const VERSIONS: Record<string, string> = {
   "js/shop-return.js": "af2f28eb", // this storefront's own file: the Shop order page's payment state poll (after pack-return.js)
   "js/shop-order.js": "d7408b16", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
   "css/shop.css": "f94b7dae", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
-  "css/store-pim.css": "8af817f3", // ported from apps/dash pim.css: the Product Information editor look (Command Center 2f, ClickUp z8uq9m92fv)
+  "css/store-pim.css": "35ebc158", // ported from apps/dash pim.css: the Product Information editor look (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-api.js": "8ae2eceb", // ported from apps/dash pim/pim-api.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-app.js": "9db84d57", // ported from apps/dash pim/pim-app.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-controls.js": "2f0df6e2", // ported from apps/dash pim/pim-controls.js (Command Center 2f, ClickUp z8uq9m92fv)

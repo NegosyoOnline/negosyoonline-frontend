@@ -28,7 +28,31 @@ test("every ported script is its dash file plus the allowed differences, and not
   const raised = readFileSync(DASH_PIM_CSS, "utf8")
     .replace(".modal { position: fixed; inset: 0; z-index: 100;", ".modal { position: fixed; inset: 0; z-index: 1000;")
     .replace(":is(#view-pim, .modal) .fin-combo-panel { display: none; position: fixed; z-index: 110;", ":is(#view-pim, .modal) .fin-combo-panel { display: none; position: fixed; z-index: 1010;");
-  assert.equal(readFileSync(PUBLIC_CSS, "utf8"), raised, "store-pim.css is the dash pim.css, with the dialogs raised above the bottom tab bar");
+  /* The second allowed difference (H69-FIX-1): the dash is dark by default and light under data-theme="light" or an OS light preference; the member site is light by default
+     and dark only under html[data-theme="dark"], so the field tokens are the other way round. */
+  const dashTokens = raised.slice(raised.indexOf(":is(#view-pim, .modal) {\n  --field-bg"), raised.indexOf(":is(#view-pim, .modal) input:focus-visible"));
+  const copyCss = readFileSync(PUBLIC_CSS, "utf8");
+  const copyTokens = copyCss.slice(copyCss.indexOf(":is(#view-pim, .modal) {\n  --field-bg"), copyCss.indexOf(":is(#view-pim, .modal) input:focus-visible"));
+  assert.ok(dashTokens.length > 100 && copyTokens.length > 100);
+  assert.equal(copyCss.replace(copyTokens, dashTokens), raised, "store-pim.css is the dash pim.css, with the dialogs raised above the bottom tab bar and the theme tokens flipped to the member site's convention");
+});
+
+test("the fields are light by default, whatever the OS prefers, and dark only under html[data-theme=dark]; no native select is drawn", () => {
+  const css = readFileSync(PUBLIC_CSS, "utf8");
+  const base = /:is\(#view-pim, \.modal\) \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  assert.match(base, /--field-bg: #FFFFFF/, "no data-theme: a white field background");
+  assert.doesNotMatch(css, /prefers-color-scheme/, "the OS setting plays no part");
+  assert.doesNotMatch(css, /data-theme="light"|html:not\(\[data-theme\]\)/, "light is the default, not a theme to opt into");
+  assert.match(css, /html\[data-theme="dark"\] :is\(#view-pim, \.modal\) \{[^}]*--field-bg: #0A1230/, "dark fields only under data-theme=dark");
+  /* every field the Product Information draws goes through the house combo: the only element that creates a select is wrapped by NOFin.combo, which hides it */
+  for (const n of NAMES) {
+    const t = copyText(n);
+    const creates = t.match(/el\("select"/g)?.length ?? 0;
+    const wrapped = t.match(/F\.combo\(/g)?.length ?? 0;
+    assert.ok(wrapped >= creates, `${n}: every select is given to the house combo (${creates} select, ${wrapped} combo)`);
+    assert.doesNotMatch(t, /createElement\("select"\)|<select/, n);
+  }
+  assert.match(css, /\.fin-combo \.fin-combo-native \{[^}]*opacity: 0; pointer-events: none; appearance: none/);
 });
 
 test("the load order is the dash's (pim-dash.js SCRIPTS), the bridge first, and every file is in the asset list", () => {

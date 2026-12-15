@@ -5,13 +5,11 @@
    Focus is light blue (--link), never gold; the dropdown is the house combo (.fin-combo). No inline styles are used by the scripts (the CSP allows them
    but the editor sets none). */
 :is(#view-pim, .modal) {
-  --field-bg: #0A1230; --field-line: #6474B0; --red: #DC3232; --red-h: #CF2C2C; --on-red: #FFFFFF;
-  --chip-warn-bg: rgba(232,185,35,.14); --chip-warn: #F2D99B;
+  --field-bg: #FFFFFF; --field-line: #7D879E; --red: #DC3232; --red-h: #CF2C2C; --on-red: #FFFFFF;
+  --chip-warn-bg: #FBF1D6; --chip-warn: #7A5A14;
 }
-html[data-theme="light"] :is(#view-pim, .modal) { --field-bg: #FFFFFF; --field-line: #7D879E; --chip-warn-bg: #FBF1D6; --chip-warn: #7A5A14; }
-@media (prefers-color-scheme: light) {
-  html:not([data-theme]) :is(#view-pim, .modal) { --field-bg: #FFFFFF; --field-line: #7D879E; --chip-warn-bg: #FBF1D6; --chip-warn: #7A5A14; }
-}
+/* The member site is light by default (no data-theme attribute, whatever the OS prefers) and dark only with html[data-theme="dark"] (pack-member-bar.js); the dash's own convention is the reverse. */
+html[data-theme="dark"] :is(#view-pim, .modal) { --field-bg: #0A1230; --field-line: #6474B0; --chip-warn-bg: rgba(232,185,35,.14); --chip-warn: #F2D99B; }
 :is(#view-pim, .modal) input:focus-visible, :is(#view-pim, .modal) textarea:focus-visible, :is(#view-pim, .modal) select:focus-visible { outline: none; }
 :is(#view-pim, .modal) h1:focus, :is(#view-pim, .modal) h1:focus-visible,
 :is(#view-pim, .modal) h2:focus, :is(#view-pim, .modal) h2:focus-visible,

@@ -35,7 +35,7 @@ export const CC_MODULES: Partial<Record<CommandCenterKey, CcModule>> = {
   // 2b Training
   training: undefined,
   // 2c Media Library
-  media: undefined,
+  media: { global: "NOStoreMedia", scripts: ["js/store-tus.js", "js/store-media.js"], styles: ["css/pack-store-media.css"] },
   // 2f Product Information
   "product-information": { global: "NOStorePim", scripts: PIM_SCRIPTS, styles: PIM_STYLES },
   // 2d Store Settings

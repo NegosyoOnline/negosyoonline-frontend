@@ -16,14 +16,14 @@ const META_CONNECT = ["https://www.facebook.com", "https://connect.facebook.net"
    local preview can show photos from the local media stand-in. Unset, or any other value, adds nothing. */
 const LOCAL_MEDIA = localMediaOrigin();
 
-const policy = (frameSrc: string[] = [], meta = false, media = false, blob = false) => [
+const policy = (frameSrc: string[] = [], meta = false, media = false, blob = false, connect: string[] = []) => [
   "default-src 'self'",
   `script-src 'self'${meta ? ` ${META_SCRIPT}` : ""}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
   `img-src 'self' data:${blob ? " blob:" : ""}${meta ? ` ${META_IMG}` : ""} https://*.public.blob.vercel-storage.com${LOCAL_MEDIA ? ` ${LOCAL_MEDIA}` : ""}`, // product photos: the public media store (backend PUBLIC_MEDIA_BASE_URL)
   ...(media ? [`media-src https://*.public.blob.vercel-storage.com${LOCAL_MEDIA ? ` ${LOCAL_MEDIA}` : ""}`] : []), // the Media Library's video preview, from the public media store only
-  `connect-src 'self'${meta ? ` ${META_CONNECT.join(" ")}` : ""}`,
+  `connect-src 'self'${meta ? ` ${META_CONNECT.join(" ")}` : ""}${connect.length ? ` ${connect.join(" ")}` : ""}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -62,6 +62,12 @@ const storeOrdersCsp = policy([], false, false, true);
 const PRODUCTS = "dashboard/products";
 const productsCsp = policy(["https://iframe.mediadelivery.net"]);
 
+/* The Command Center (/dashboard/command-center/, ClickUp z8uq9m92fv, 2c Media Library): a video goes from the browser straight to the media store with the short-lived client token the API
+   returns (Vercel Blob's upload address, https://vercel.com/api/blob) or, for a store with its own video library, to Bunny Stream's TUS host; the Bunny embed player is framed. The dash's own policy
+   (apps/dash/next.config.ts) allows the same two hosts. Only this path adds them; no other path changes. */
+const COMMAND_CENTER = "dashboard/command-center";
+const commandCenterCsp = policy(["https://iframe.mediadelivery.net"], false, false, false, ["https://vercel.com", "https://video.bunnycdn.com"]);
+
 /* The other Pixel pages: the home page, the checkout page (not its /check, /qr/ or post-placement paths) and the onboarding address
    page (the Purchase fires there; no other onboarding path, no access link, no completed page). */
 const CHECKOUT = "funnel/membership-pack/checkout";
@@ -93,7 +99,7 @@ const nextConfig: NextConfig = {
     return [
       {
         /* Every path but the Pixel pages (the empty path, the landing, checkout and onboarding address pages), the lesson player, the Media Library and the product pages. */
-        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$)(?!${PRODUCTS}(?:/|$)).*)`,
+        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$)(?!${COMMAND_CENTER}/?$)(?!${PRODUCTS}(?:/|$)).*)`,
         headers: securityHeaders(csp),
       },
       {
@@ -135,6 +141,10 @@ const nextConfig: NextConfig = {
       {
         source: `/${STORE_ORDERS}{/}?`,
         headers: securityHeaders(storeOrdersCsp),
+      },
+      {
+        source: `/${COMMAND_CENTER}{/}?`,
+        headers: securityHeaders(commandCenterCsp),
       },
       {
         source: "/assets/(.*)",

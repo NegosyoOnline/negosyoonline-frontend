@@ -131,14 +131,14 @@
         load: function (p) { return api.list("media", { q: p.q, kind: p.kind }); },
         columns: [
           { label: "Preview", cell: function (r, td) { var tb = el("span", "pim-thumb"); td.appendChild(tb); pim.thumbs.page.into(tb, r); } },
-          { label: "Name", cell: function (r, td) { var b = el("div", ""); b.appendChild(el("strong", "", r.name || r.id)); if (r.kind === "video" && r.url) b.appendChild(el("span", "small", r.url)); td.appendChild(b); } },
+          { label: "Name", cell: function (r, td) { var b = el("div", ""); b.appendChild(el("strong", "", r.name || r.id)); if (r.kind === "video" && r.url) b.appendChild(el("span", "small", r.url)); if (window.NOPimVideo) window.NOPimVideo.tag(r, b); td.appendChild(b); } },
           { label: "Type", cell: function (r, td) { td.textContent = libs.wordsOf(libs.MEDIA_KINDS, r.kind) || "—"; } },
           { label: "Alt text", cell: function (r, td) { if (r.alt) td.textContent = r.alt; else if (isImage(r)) td.appendChild(el("span", "chip chip-warn", "Missing")); else td.textContent = "—"; } },
           { label: "Size", cell: function (r, td) { td.textContent = sizeWords(r.size); } },
           { label: "", cell: function (r, td) { td.appendChild(pim.lists.openButton(r.name || r.id, function () { editDialog(r, function () { l.reload(); kit.announce("Saved"); }); })); } }
         ] });
       var vb = el("button", "no-btn no-btn-ghost", "Add a video"); vb.setAttribute("type", "button");
-      vb.addEventListener("click", function () { videoDialog(function () { l.reload(); kit.announce("Video added"); }); });
+      vb.addEventListener("click", function () { (window.NOPimVideo ? window.NOPimVideo.dialog : videoDialog)(function () { l.reload(); kit.announce("Video added"); }); });
       l.el.children[0].children[1].insertBefore(vb, l.el.children[0].children[1].firstChild);
       ctx.mount.appendChild(l.el); l.reload();
     },

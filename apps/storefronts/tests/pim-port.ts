@@ -17,6 +17,8 @@ export const PIM_BASE = "/dashboard/command-center/product-information/";
 /** The 17 editor scripts, in the dash's load order (pim-dash.js SCRIPTS). The copy of pim-X.js is js/store-pim-X.js. */
 export const NAMES = ["pim-wire", "pim-api", "pim-fields", "pim-kit", "pim-controls", "pim-editor", "pim-lists", "pim-screens", "pim-groups", "pim-lib-schema", "pim-lib-screens",
   "pim-lib-thumbs", "pim-lib-media", "pim-lib-links", "pim-review", "pim-preview", "pim-app"];
+/** The video file upload (apps/dash pim-video.js, a tus upload straight to Bunny Stream): not one of the 17 pim/ files, loaded by the dash page itself; copied byte for byte as js/store-pim-video.js. */
+export const VIDEO = "pim-video";
 export const copyName = (n: string): string => `store-${n}.js`;
 
 /* Rules, each of which must match its dash file exactly once. */
@@ -24,11 +26,9 @@ export const copyName = (n: string): string => `store-${n}.js`;
 export const RULES: Record<string, Array<[string, string] | [string, string, number]>> = {
   /* The dialog is drawn inside the page's own frame (.sms-app carries the colour tokens; a dialog on <body> would have none). */
   "pim-kit": [["document.body.appendChild(overlay);", 'var slot = document.getElementById("pim-dlg-slot"); (slot || document.body).appendChild(overlay);']],
-  /* The video file upload (pim-video.js, a tus upload straight to Bunny) needs a connect-src this app does not have: the link dialog stays. */
   /* The editor is a panel of the Command Center page, whose own address is /dashboard/command-center/#product-information: the editor's section and record are NOT the page's path and hash but
      the address's ?pim=<section> and &pimid=<record> (window.NOPimDash.where() and push(), in js/store-pim-dash.js), so the Command Center's hash is never touched. */
   "pim-app": [["location.pathname", "NOPimDash.where().path", 2], ["location.hash", "NOPimDash.where().hash", 3], ['history.pushState(null, "", url)', "NOPimDash.push(url)", 2], ['history.replaceState(null, "", url)', "NOPimDash.push(url, true)"]],
-  "pim-lib-media": [["(window.NOPimVideo ? window.NOPimVideo.dialog : videoDialog)", "videoDialog"], ["if (window.NOPimVideo) window.NOPimVideo.tag(r, b); ", ""]],
 };
 
 export function transform(name: string, text: string): string {
@@ -39,5 +39,5 @@ export function transform(name: string, text: string): string {
   }
   return out;
 }
-export const dashText = (name: string): string => readFileSync(path.join(DASH_JS, "pim", `${name}.js`), "utf8");
+export const dashText = (name: string): string => readFileSync(path.join(DASH_JS, name === VIDEO ? "" : "pim", `${name}.js`), "utf8");
 export const copyText = (name: string): string => readFileSync(path.join(PUBLIC_JS, copyName(name)), "utf8");

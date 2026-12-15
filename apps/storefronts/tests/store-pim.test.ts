@@ -13,7 +13,7 @@ import { PIM_UPLOAD_MAX_BYTES } from "../src/lib/owner-pim.ts";
 import { CC_MODULES, ccModuleAssets, commandCenterContent } from "../src/views/sante/command-center.ts";
 import { PIM_SCRIPTS, PIM_STYLES } from "../src/views/sante/command-center-pim.ts";
 import { assetVersions } from "../src/lib/assets.ts";
-import { DASH_JS, DASH_PIM_CSS, NAMES, PIM_BASE, PUBLIC_CSS, PUBLIC_JS, copyName, copyText, dashText, transform } from "./pim-port.ts";
+import { DASH_JS, DASH_PIM_CSS, NAMES, PIM_BASE, PUBLIC_CSS, PUBLIC_JS, VIDEO, copyName, copyText, dashText, transform } from "./pim-port.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex");
@@ -23,6 +23,7 @@ const TOKEN = "M".repeat(43);
 /* ---- the port ---- */
 test("every ported script is its dash file plus the allowed differences, and nothing else", () => {
   for (const n of NAMES) assert.equal(copyText(n), transform(n, dashText(n)), n);
+  assert.equal(copyText(VIDEO), transform(VIDEO, dashText(VIDEO)), "the video file upload is the dash's pim-video.js, byte for byte");
   assert.equal(readFileSync(PUBLIC_CSS, "utf8"), readFileSync(DASH_PIM_CSS, "utf8"), "store-pim.css is the dash pim.css");
 });
 
@@ -30,18 +31,19 @@ test("the load order is the dash's (pim-dash.js SCRIPTS), the bridge first, and 
   const dash = readFileSync(path.join(DASH_JS, "pim-dash.js"), "utf8");
   const listed = /var SCRIPTS = \[([^\]]*)\]/.exec(dash)?.[1].match(/"([^"]+)"/g)?.map((x) => x.slice(1, -1));
   assert.deepEqual(listed, NAMES);
-  assert.deepEqual([...PIM_SCRIPTS], ["js/store-pim-dash.js", ...NAMES.map((n) => `js/${copyName(n)}`)]);
+  assert.deepEqual([...PIM_SCRIPTS], ["js/store-tus.js", "js/store-pim-dash.js", ...NAMES.map((n) => `js/${copyName(n)}`), `js/${copyName(VIDEO)}`]); // 2c's tus uploader first, the video upload dialog last
   const versions = assetVersions();
   for (const f of [...PIM_SCRIPTS, ...PIM_STYLES]) assert.ok(f in versions, f);
   assert.equal(new Set(PIM_SCRIPTS).size, PIM_SCRIPTS.length);
 });
 
-test("no ported script carries a dash-only helper, the video file upload, or an address outside the Command Center", () => {
-  for (const n of NAMES) {
+test("no ported script carries an address outside the Command Center, the media list offers the video file upload, and no provider key is in the page code", () => {
+  for (const n of [...NAMES, VIDEO]) {
     const t = copyText(n);
     assert.doesNotMatch(t, /"\/product-information\//, n);
-    assert.doesNotMatch(t, /NOPimVideo\./, n);
+    assert.doesNotMatch(t, /innerHTML|vercel_blob_rw|BLOB_READ_WRITE|AccessKey|Bearer/, n);
   }
+  assert.match(copyText("pim-lib-media"), /window\.NOPimVideo \? window\.NOPimVideo\.dialog : videoDialog/);
   assert.match(readFileSync(path.join(PUBLIC_JS, "store-pim-dash.js"), "utf8"), /NOStorePim/);
 });
 
@@ -66,6 +68,11 @@ test("planOf: the editor's reads, writes and file read, and only those", () => {
   assert.equal(file?.path, "pim/c/media/4/file");
   assert.equal(file?.file, true);
   assert.equal(plan("POST", "pim/marketing-resources/5/file")?.path, "pim/u/marketing-resources/5/file");
+  const start = plan("POST", "pim/media/video/upload", {}, { name: "Intro", size: 5000, alt: "a", site_id: "x" });
+  assert.equal(start?.path, "pim/c/media/video/upload");
+  assert.equal(start?.payload.method, "POST");
+  assert.equal(plan("GET", "pim/media/4/video/status")?.path, "pim/c/media/4/video/status");
+  assert.deepEqual(plan("GET", "pim/media/4/video/status", { evil: "x" })?.payload, { method: "GET", query: {} });
   for (const kind of PIM_KINDS) {
     assert.equal(plan("GET", `pim/${kind}`)?.path, `pim/c/${kind}`, kind);
     assert.equal(plan("POST", `pim/${kind}`)?.path, `pim/c/${kind}`, kind);
@@ -76,7 +83,7 @@ test("planOf: the editor's reads, writes and file read, and only those", () => {
 
 test("planOf: everything else of pim/ is refused, and the site is never a value of the browser", () => {
   for (const [m, p] of [["DELETE", "pim/families/3"], ["PUT", "pim/families/3"], ["GET", "pim"], ["GET", "pim/nothing"], ["GET", "pim/families/3/status"], ["POST", "pim/variants/3/new-variant"],
-    ["POST", "pim/media/video/upload"], ["GET", "pim/media/4/video/status"], ["PATCH", "pim/me"], ["GET", "pim/families/3/4/5"], ["GET", "pim/families/a b"], ["POST", "pim/media/4/file"], ["GET", "pim/marketing-resources/5/file"]] as const) {
+    ["GET", "pim/media/video/upload"], ["POST", "pim/media/4/video/status"], ["GET", "pim/media/4/video"], ["POST", "pim/media/video/attach"], ["POST", "pim/media/video/token"], ["PATCH", "pim/media/4/video/status"], ["PATCH", "pim/me"], ["GET", "pim/families/3/4/5"], ["GET", "pim/families/a b"], ["POST", "pim/media/4/file"], ["GET", "pim/marketing-resources/5/file"]] as const) {
     assert.equal(plan(m, p), null, `${m} ${p}`);
   }
   assert.equal(plan("GET", "pim/me", {}, { host: "other.test", token: "x", site_id: "x" })?.payload.host, undefined);
@@ -169,6 +176,113 @@ test("a media row's bytes come back as the file (an image or a PDF), through the
   assert.equal(res.headers.get("content-type"), "application/pdf");
   assert.equal(new Uint8Array(await res.arrayBuffer()).length, 4);
   assert.equal(f.seen[0].path, "member/owner/pim/c/media/4/file");
+});
+
+test("the video file upload: the proxy sends the start call and the status poll to the one owner route, and Django's signed upload comes back with no provider key", async () => {
+  const upload = { endpoint: "https://video.bunnycdn.com/tusupload", library_id: 111, video_id: "v-1", signature: "sig", expires: 1800000000 };
+  const f = fake((p) => (p.endsWith("/video/upload") ? Response.json({ media: { id: 9, kind: "video", name: "Intro" }, upload }, { status: 201 }) : Response.json({ media: { id: 9 }, status: "processing" })));
+  const started = await run(f, "pim/media/video/upload", { method: "POST", body: JSON.stringify({ name: "Intro", size: 5000, host: "evil.test", site_id: "x" }) });
+  assert.equal(started.status, 201);
+  assert.deepEqual((await started.json()).upload, upload);
+  assert.equal(f.seen[0].path, "member/owner/pim/c/media/video/upload");
+  assert.equal(f.seen[0].json?.host, "demo.negosyotest.com");
+  assert.equal(f.seen[0].json?.token, TOKEN);
+  assert.equal((f.seen[0].json?.data as Record<string, unknown>).name, "Intro");
+  const polled = await run(f, "pim/media/9/video/status");
+  assert.deepEqual(await polled.json(), { media: { id: 9 }, status: "processing" });
+  assert.equal(f.seen[1].path, "member/owner/pim/c/media/9/video/status");
+  assert.equal(f.seen[1].json?.method, "GET");
+  const refused = await run(f, "pim/media/4/video/status", { method: "POST", body: "{}" });
+  assert.equal(refused.status, 404);
+  assert.equal(f.seen.length, 2);
+  const gone = await run(fake(() => Response.json({ error: { code: "not_found", message: "x" } }, { status: 404 })), "pim/media/video/upload", { method: "POST", body: "{}" });
+  assert.equal(gone.status, 404);
+});
+
+/* The Add a video dialog (js/store-pim-video.js) run against a small stand-in for the editor's kit: the token call, the TUS upload, the status poll, and the refusals. */
+class El {
+  children: El[] = []; attrs: Record<string, string> = {}; hidden = false; disabled = false; textContent = ""; className = ""; style: Record<string, string> = {}; files: Array<{ name: string; type: string; size: number }> = [];
+  handlers: Record<string, Array<() => void>> = {}; isConnected = true;
+  tag: string;
+  constructor(tag: string) { this.tag = tag; }
+  setAttribute(k: string, v: string) { this.attrs[k] = v; if (k === "id") (this as unknown as { id: string }).id = v; }
+  appendChild(n: El) { this.children.push(n); return n; }
+  addEventListener(e: string, h: () => void) { (this.handlers[e] ??= []).push(h); }
+  click() { for (const h of this.handlers.click ?? []) h(); }
+  remove() { this.isConnected = false; }
+  contains() { return false; }
+}
+function videoRig(reply: (method: string, path: string, body?: unknown) => Record<string, unknown>) {
+  const made: El[] = [], calls: Array<{ method: string; path: string; body?: unknown }> = [], tus: Array<Record<string, unknown>> = [], timers: Array<() => void> = [], notes: string[] = [];
+  const el = (tag: string, cls?: string, text?: string) => { const e = new El(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; made.push(e); return e; };
+  const field = () => { const input = el("input"); let v = ""; return { input, get: () => v, set: (x: string) => { v = x; } }; };
+  const window: Record<string, unknown> = {
+    NOPim: {
+      api: { ROUTES: { media: "pim/media/" } }, wire: { loadMedia: () => notes.push("loadMedia") }, media: { videoDialog: () => notes.push("paste") },
+      controls: { make: () => field() },
+      kit: { el, btn: (t: string) => el("button", "", t), nextId: (p: string) => `${p}-1`, announce: (t: string) => notes.push(`announce ${t}`),
+        fieldRow: () => ({ el: el("div"), error: () => {}, validate: () => false }),
+        dialog: (o: { build(b: El, f: El): void }) => { const d = { el: el("div"), close: () => notes.push("closed") }; o.build(el("div"), el("div")); return d; } },
+    },
+    NOHq: { call: (method: string, path: string, body?: unknown) => { calls.push({ method, path, body }); return Promise.resolve(reply(method, path, body)); } },
+    NOTus: { upload: (file: unknown, o: Record<string, unknown>) => { tus.push({ file, ...o }); return { promise: Promise.resolve(), abort: () => notes.push("abort") }; } },
+  };
+  const context = vm.createContext({ window, document: { documentElement: { contains: () => true }, activeElement: null }, setTimeout: (f: () => void) => timers.push(f), clearTimeout() {}, Promise, console });
+  vm.runInContext(readFileSync(path.join(PUBLIC_JS, "store-pim-video.js"), "utf8"), context, { filename: "store-pim-video.js" });
+  const buttons = (t: string) => made.find((e) => e.tag === "button" && e.textContent === t)!;
+  const file = () => made.find((e) => e.tag === "input" && e.attrs.type === "file")!;
+  return { window, calls, tus, timers, notes, buttons, file, made };
+}
+const tick = () => new Promise((r) => setImmediate(r));
+const bigRes = (o: Record<string, unknown>) => ({ ok: true, status: 200, code: "", message: "", fields: {}, data: {}, ...o });
+const UPLOAD = { endpoint: "https://video.bunnycdn.com/tusupload", library_id: 111, video_id: "v-1", signature: "sig", expires: 1800000000 };
+
+test("Add a video: the token call, then the TUS upload to Bunny with the signed headers, then the status poll until ready", async () => {
+  const done: unknown[] = [];
+  const rig = videoRig((method, p) => (method === "POST" ? bigRes({ status: 201, data: { media: { id: 9 }, upload: UPLOAD } }) : bigRes({ data: { status: "ready" } })));
+  (rig.window.NOPimVideo as { dialog(d: (m: unknown) => void): unknown }).dialog((m) => done.push(m));
+  const input = rig.file();
+  input.files = [{ name: "intro.mp4", type: "video/mp4", size: 5000 }];
+  rig.buttons("Upload video").click();
+  await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(rig.calls[0])), { method: "POST", path: "pim/media/video/upload/", body: { name: "intro", size: 5000 } });
+  assert.equal(rig.tus.length, 1);
+  assert.equal(rig.tus[0].endpoint, UPLOAD.endpoint);
+  assert.deepEqual(JSON.parse(JSON.stringify(rig.tus[0].headers)), { AuthorizationSignature: "sig", AuthorizationExpire: 1800000000, VideoId: "v-1", LibraryId: 111 });
+  assert.deepEqual(JSON.parse(JSON.stringify(rig.tus[0].metadata)), { filetype: "video/mp4", title: "intro.mp4" });
+  assert.deepEqual(JSON.parse(JSON.stringify(done)), [{ id: 9 }], "the row is in the library list at once");
+  await tick();
+  assert.equal(rig.timers.length, 1, "after the upload, the status poll is scheduled");
+  rig.timers[0]();
+  await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(rig.calls[1])), { method: "GET", path: "pim/media/9/video/status/" });
+  assert.ok(rig.notes.includes("loadMedia"));
+  assert.ok(rig.notes.includes("announce Video ready"));
+});
+
+test("Add a video: no file, a file that is not a video and one over 2 GB are refused before any call; a store without a library says so; a plain-http upload address is refused", async () => {
+  const rig = videoRig(() => bigRes({ ok: false, status: 503, message: "Video uploads are not available yet.", data: {} }));
+  (rig.window.NOPimVideo as { dialog(d?: unknown): unknown }).dialog();
+  const go = rig.buttons("Upload video"), input = rig.file();
+  go.click();
+  input.files = [{ name: "a.pdf", type: "application/pdf", size: 10 }];
+  go.click();
+  input.files = [{ name: "a.mp4", type: "video/mp4", size: 2000000001 }];
+  go.click();
+  assert.equal(rig.calls.length, 0);
+  assert.ok(rig.made.some((e) => e.textContent === "This video is too large to upload."));
+  input.files = [{ name: "a.mp4", type: "video/mp4", size: 100 }];
+  go.click();
+  await tick();
+  assert.equal(rig.calls.length, 1);
+  assert.equal(rig.tus.length, 0);
+  assert.ok(rig.made.some((e) => e.textContent === "Video uploads are not available yet."));
+  const evil = videoRig(() => bigRes({ status: 201, data: { media: { id: 3 }, upload: { ...UPLOAD, endpoint: "http://evil.test/tus" } } }));
+  (evil.window.NOPimVideo as { dialog(d?: unknown): unknown }).dialog();
+  evil.file().files = [{ name: "a.mp4", type: "video/mp4", size: 100 }];
+  evil.buttons("Upload video").click();
+  await tick();
+  assert.equal(evil.tus.length, 0, "an upload address that is plain http (and not a local preview name) never gets the file");
 });
 
 /* ---- the module: the bridge's contract and its slot in the Command Center ---- */

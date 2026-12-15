@@ -175,7 +175,9 @@ test("the Command Center path alone may send a video to the media store and Bunn
   assert.match(csp, /connect-src 'self' https:\/\/vercel\.com https:\/\/video\.bunnycdn\.com(;|$)/);
   assert.match(csp, /frame-src [^;]*https:\/\/iframe\.mediadelivery\.net(;| |$)/); // 2b's Training preview also frames YouTube and Vimeo here
   assert.match(csp, /script-src 'self'(;|$)/);
-  assert.doesNotMatch(csp, /facebook|media-src|blob:/);
+  assert.doesNotMatch(csp, /facebook|media-src/);
+  assert.equal(csp.match(/blob:/g)?.length, 1); // 2d Store Settings: the QR crop image, nothing else
+  assert.match(csp, /img-src 'self' data: blob: /);
   assert.equal(pathToRegexp(csps[0].source).test("/dashboard/command-center"), false, "the bare path too is off the default rule");
   for (const path of ["/dashboard/", "/dashboard/partnership/", "/dashboard/store-orders/", "/dashboard/command-center/x/", "/dashboard/media/", "/"]) {
     for (const r of csps.filter((r) => pathToRegexp(r.source).test(path))) {

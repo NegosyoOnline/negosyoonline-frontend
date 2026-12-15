@@ -32,9 +32,9 @@ const VERSIONS: Record<string, string> = {
   "css/upgrade-1212.css": "516d24b4", // this storefront's own file: the 12.12 Membership Upgrade link tweaks (ClickUp z8uq9mrcv8)
   "js/upgrade-1212.js": "a3041f02", // this storefront's own file: the 12.12 Membership Upgrade countdown (ClickUp z8uq9mrcv8)
   "img/sale-xmas/hero-banner-2000x667.webp": "e8b9fd89", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
-  "img/sale-xmas/bundle-a.webp": "e5474651", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
-  "img/sale-xmas/bundle-b.webp": "ed241fc3", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
-  "img/sale-xmas/bundle-c.webp": "bac3812e", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
+  "img/sale-xmas/bundle-a.webp": "5a8b578b", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
+  "img/sale-xmas/bundle-b.webp": "747ea677", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
+  "img/sale-xmas/bundle-c.webp": "2e3de505", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
   "img/12-12-mega-sale-hero-2000x667.webp": "24084386", // Coach Ed's supplied 2000x667 hero banner, 12.12 Mega Sale (ClickUp z8uq9mr0fk), shown as is
   "js/sale-1212.js": "d46b23f1", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
   "css/sale-1212.css": "87ed82c5", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)

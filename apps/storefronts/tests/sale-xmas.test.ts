@@ -24,8 +24,8 @@ const CAN = { code: "SPHN01005", name: "Santé Barley Canister with Stevia (200g
 const MIXER = { code: "GIFT-MIXER", name: "Electric Mixer", qty: 1 };
 const SHAKER = { code: "GIFT-SHAKER", name: "Shaker", qty: 1 };
 const XA = { id: "XMAS-A", label: "BUNDLE A", name: "Christmas Gift Pack", description: "4 Boxes of SB 10's", components: [{ ...BOX, qty: 4 }], gifts: [MIXER], retail_centavos: 296000, price_centavos: 118400, savings_centavos: 177600, sold_out: false };
-const XB = { id: "XMAS-B", label: "BUNDLE B", name: "Premium Gift Pack", description: "2 SB Canisters", components: [{ ...CAN, qty: 2 }], gifts: [SHAKER, MIXER], retail_centavos: 560000, price_centavos: 224000, savings_centavos: 336000, sold_out: false };
-const XC = { id: "XMAS-C", label: "BUNDLE C", name: "Christmas Combo Pack", description: "1 SB Canister + 2 Boxes of SB 10's", components: [{ ...CAN, qty: 1 }, { ...BOX, qty: 2 }], gifts: [MIXER], retail_centavos: 428000, price_centavos: 171200, savings_centavos: 256800, sold_out: false };
+const XB = { id: "XMAS-B", label: "BUNDLE B", name: "Christmas Combo Pack", description: "1 SB Canister + 2 Boxes of SB 10's", components: [{ ...CAN, qty: 1 }, { ...BOX, qty: 2 }], gifts: [MIXER], retail_centavos: 428000, price_centavos: 171200, savings_centavos: 256800, sold_out: false };
+const XC = { id: "XMAS-C", label: "BUNDLE C", name: "Premium Gift Pack", description: "2 SB Canisters", components: [{ ...CAN, qty: 2 }], gifts: [SHAKER, MIXER], retail_centavos: 560000, price_centavos: 224000, savings_centavos: 336000, sold_out: false };
 const BODY = (over: Record<string, unknown> = {}) => ({
   campaign: "xmas_gift_2026", title: "Christmas Wellness Gift Sale", state: "during", starts_at: "2026-12-16T00:00:00+08:00", ends_at: "2026-12-26T00:00:00+08:00", server_now: "2026-12-20T10:00:00+08:00",
   eligible: true, reason: null, bundles: [XA, XB, XC], payment_methods: ["xendit"], ...over,
@@ -36,7 +36,7 @@ const section = (over: Record<string, unknown> = {}) => saleSection(state(over),
 test("parse: campaign, title and each bundle's gifts; a missing or malformed gifts is none", () => {
   const s = state();
   assert.equal(s.campaign, "xmas_gift_2026"); assert.equal(s.title, "Christmas Wellness Gift Sale");
-  assert.deepEqual(s.bundles.map((b) => b.gifts.map((g) => g.code)), [["GIFT-MIXER"], ["GIFT-SHAKER", "GIFT-MIXER"], ["GIFT-MIXER"]]);
+  assert.deepEqual(s.bundles.map((b) => b.gifts.map((g) => g.code)), [["GIFT-MIXER"], ["GIFT-MIXER"], ["GIFT-SHAKER", "GIFT-MIXER"]]);
   const bare = { ...XA } as Record<string, unknown>; delete bare.gifts;
   assert.deepEqual(state({ bundles: [bare] }).bundles[0].gifts, []);
   assert.deepEqual(parseGifts("nope"), []); assert.deepEqual(parseGifts([{ code: "x" }, null, { code: "GIFT-X", name: "Cup", qty: 0 }]), [{ code: "GIFT-X", name: "Cup", qty: 1 }]);
@@ -46,7 +46,7 @@ test("parse: campaign, title and each bundle's gifts; a missing or malformed gif
 
 test("cart math is unchanged by gifts: a gift has no price and adds nothing to the total or the components", () => {
   const t = cartTotals(state().bundles, [{ id: "XMAS-A", qty: 1 }, { id: "XMAS-B", qty: 1 }, { id: "XMAS-C", qty: 1 }]);
-  assert.equal(t.total, 118400 + 224000 + 171200); assert.equal(t.retail, 296000 + 560000 + 428000); assert.equal(t.shipping, 0);
+  assert.equal(t.total, 118400 + 171200 + 224000); assert.equal(t.retail, 296000 + 428000 + 560000); assert.equal(t.shipping, 0);
   assert.deepEqual(t.required, { SPHN01001: 6, SPHN01005: 3 });
 });
 
@@ -64,7 +64,7 @@ test("the Christmas block, during: hero banner, copy, three square-packshot card
   assert.match(out, /--s12-ar: 2000 \/ 667; --s12-ar-m: 2000 \/ 667;/); // the frame has the image's own ratio: no layout shift
   assert.match(out, /<h3 id="s12-count-h">Christmas Wellness Gift Sale<\/h3><p>December 16–25, 2026 · 60% OFF · Free Shipping Nationwide<\/p>/);
   for (const [id, f] of [["XMAS-A", "a"], ["XMAS-B", "b"], ["XMAS-C", "c"]]) assert.match(out, new RegExp(`data-s12-card="${id}"[^]*?sale-xmas/bundle-${f}\\.webp\\?v=[0-9a-f]{8}" alt="[^"]*" width="1254" height="1254"`));
-  for (const t of ["Christmas Gift Pack", "4 Boxes of SB 10&#x27;s", "₱2,960", "₱1,184", "SAVE ₱1,776", "Premium Gift Pack", "₱5,600", "₱2,240", "SAVE ₱3,360", "Christmas Combo Pack", "₱4,280", "₱1,712", "SAVE ₱2,568"]) assert.ok(out.includes(t), t);
+  for (const t of ["Christmas Gift Pack", "4 Boxes of SB 10&#x27;s", "₱2,960", "₱1,184", "SAVE ₱1,776", "Christmas Combo Pack", "₱4,280", "₱1,712", "SAVE ₱2,568", "Premium Gift Pack", "₱5,600", "₱2,240", "SAVE ₱3,360"]) assert.ok(out.includes(t), t);
   assert.equal((out.match(/class="s12-gift"/g) ?? []).length, 3);
   assert.ok(out.includes("<span>FREE Electric Mixer</span>")); assert.ok(out.includes("<span>FREE Shaker + Electric Mixer</span>"));
   assert.doesNotMatch(out, /Suggested/); assert.doesNotMatch(out, /class="s12-badge"/);
@@ -78,7 +78,7 @@ test("the Christmas block, during: hero banner, copy, three square-packshot card
   assert.doesNotMatch(out, /data-s12-add="GIFT|data-s12-add="[^"]*MIXER/);
   const data = JSON.parse(out.match(/id="s12-data">([^]*?)<\/script>/)![1]) as { api: string; orders: string; key: string; ended: string; bundles: { id: string; gifts: unknown[]; packshot: string }[] };
   assert.equal(data.api, "/dashboard/sale-xmas/api"); assert.equal(data.orders, "/dashboard/sale-xmas/orders/"); assert.equal(data.key, "no_salexmas_cart_v1"); assert.match(data.ended, /Christmas Wellness Gift Sale has ended/);
-  assert.deepEqual(data.bundles.map((b) => b.gifts.length), [1, 2, 1]); assert.match(data.bundles[1].packshot, /sale-xmas\/bundle-b\.webp/);
+  assert.deepEqual(data.bundles.map((b) => b.gifts.length), [1, 1, 2]); assert.match(data.bundles[1].packshot, /sale-xmas\/bundle-b\.webp/);
 });
 
 test("the Christmas block, before: buttons off 'Available December 16', SALE STARTS IN, the View button disabled, Opens Dec 16", () => {
@@ -150,7 +150,7 @@ const DETAIL = {
   id: "ord_9", order_number: "XM-0001", status: "confirmed", payment_status: "paid", payment_state: "verified", subtotal_centavos: 224000, shipping_charged_centavos: 0, total_centavos: 224000, created_at: "2026-12-20T02:00:00Z",
   receiver_name: "Juan", receiver_mobile: "+639171234567", delivery_address: "1 Main St", courier: "", tracking_no: "", shipped_on: "", delivered_on: "", cancel_note: "", invoice_url: "", returned: false, can_pay_again: false,
   lines: [
-    { code: "XMAS-B", name: "Premium Gift Pack", quantity: 1, srp_centavos: 560000, line_srp_total_centavos: 560000, line_charged_centavos: 224000 },
+    { code: "XMAS-C", name: "Premium Gift Pack", quantity: 1, srp_centavos: 560000, line_srp_total_centavos: 560000, line_charged_centavos: 224000 },
     { code: "GIFT-SHAKER", name: "FREE Shaker", quantity: 1, srp_centavos: 0, line_srp_total_centavos: 0, line_charged_centavos: 0 },
     { code: "GIFT-MIXER", name: "Electric Mixer", quantity: 1, srp_centavos: 0, line_srp_total_centavos: 0, line_charged_centavos: 0 },
   ],

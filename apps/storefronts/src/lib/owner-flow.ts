@@ -5,6 +5,7 @@
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts";
+import { isPimUpload, pimUpload } from "./owner-pim.ts";
 import { memberOwner, memberOwnerUpload, ownerQuery, planOf, UPLOAD_MAX_BYTES, XLSX } from "./member-owner.ts";
 import { PARTNERSHIP_SCRIPT, PARTNERSHIP_STYLE, partnershipFrameData } from "./partnership-flow.ts";
 import { redirect } from "./member.ts";
@@ -163,6 +164,7 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (method === "POST" && segments.join("/") === "jnt-tracking") return jntTrackingUpload(d);
   if (method === "POST" && segments.join("/") === "jnt-status-upload") return jntTrackingUpload(d, "jnt-status-upload");
   if (method === "POST" && /^training\/(courses|lessons)\/[A-Za-z0-9_-]{1,64}\/image$|^training\/live\/[A-Za-z0-9_-]{1,64}\/thumbnail$/.test(segments.join("/"))) return jntTrackingUpload(d, segments.join("/")); // Command Center Training pictures (ClickUp z8uq9m92fv, 2b): the same single-file multipart post
+  if (isPimUpload(method, segments, d.call.request.headers.get("content-type"))) return pimUpload(d, segments); // Command Center 2f: the Product Information editor's image, PDF and resource-file uploads (src/lib/owner-pim.ts)
   if (method === "POST" && /^media\/[A-Za-z0-9_-]{1,64}\/image$/.test(segments.join("/"))) return mediaImageUpload(d, segments.join("/")); // Command Center Media Library (z8uq9m92fv, 2c)
   let body: unknown = null;
   if (method === "POST" || method === "PATCH") {

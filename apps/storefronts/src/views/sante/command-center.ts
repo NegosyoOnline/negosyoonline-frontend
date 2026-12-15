@@ -4,6 +4,7 @@
 import { html, type Markup } from "../../lib/html.ts";
 import { asset } from "../../lib/assets.ts";
 import { I, SVG, cardHead } from "./partnership.ts";
+import { PIM_SCRIPTS, PIM_STYLES } from "./command-center-pim.ts";
 
 export { COMMAND_CENTER_PATH } from "./member.ts";
 export const COMING_SOON = "Coming soon in your Command Center.";
@@ -36,7 +37,7 @@ export const CC_MODULES: Partial<Record<CommandCenterKey, CcModule>> = {
   // 2c Media Library
   media: { global: "NOStoreMedia", scripts: ["js/store-tus.js", "js/store-media.js"], styles: ["css/pack-store-media.css"] },
   // 2f Product Information
-  "product-information": undefined,
+  "product-information": { global: "NOStorePim", scripts: PIM_SCRIPTS, styles: PIM_STYLES },
   // 2d Store Settings
   "store-settings": undefined,
 };

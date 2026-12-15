@@ -115,7 +115,7 @@ export function composition(b: SaleBundle): Markup {
 export interface HeroImage { file: string; width: number; height: number; frame?: { width: number; height: number } }
 export type CampaignView = {
   campaign: SaleCampaign; title: string; theme: string; hero: HeroImage; heroAlt: string; heroHeading: string;
-  countDates: string; discountLabel: string; ctaBefore: string; ctaDuring: string; opensNote: string; bar: string; badge: boolean;
+  countDates: string; discountLabel: string; ctaBefore: string; ctaDuring: string; opensNote: string; bar: string; badge: boolean; cardHeader: boolean;
   trust: [string, string][]; finalTitle: string; finalLine: string; endedLine: string; storageKey: string; purchases: { headline: string; label: string; expired: string; note: string };
 };
 export const HERO_DESKTOP: HeroImage = { file: "img/12-12-mega-sale-hero-2000x667.webp", width: 2000, height: 667 };
@@ -124,7 +124,7 @@ export const HERO_ALT = "Santé 12.12 Mega Sale, 70% OFF on select bundles.";
 const TRUST_1212: [string, string][] = [["percent", "70% OFF Exclusive Bundles"], ["truck", "Free Shipping Nationwide"], ["shield", "Secure Checkout"], ["users", "Exclusive for Members & Distributors"]];
 export const VIEW_1212: CampaignView = {
   campaign: CAMPAIGN_1212, title: "12.12 Mega Sale", theme: "", hero: HERO_DESKTOP, heroAlt: HERO_ALT, heroHeading: "12.12 Mega Sale: 70% off select Santé bundles, December 10 to 15, 2026",
-  countDates: "December 10–15, 2026 Only!", discountLabel: "12.12 Discount (70%)", ctaBefore: "VIEW 70% OFF DEALS", ctaDuring: "SHOP NOW – 70% OFF", opensNote: "Opens Dec 10, 12:00 AM", bar: "Shop Our 12.12 Exclusive Bundles", badge: true,
+  countDates: "December 10–15, 2026 Only!", discountLabel: "12.12 Discount (70%)", ctaBefore: "VIEW 70% OFF DEALS", ctaDuring: "SHOP NOW – 70% OFF", opensNote: "Opens Dec 10, 12:00 AM", bar: "Shop Our 12.12 Exclusive Bundles", badge: true, cardHeader: true,
   trust: TRUST_1212, finalTitle: "Stock Up. Save More. Live Healthier!", finalLine: "December 10–15, 2026 Only · Until Supplies Last", endedLine: "The 12.12 Mega Sale has ended.", storageKey: "no_sale1212_cart_v1",
   purchases: { headline: "12.12 Mega Sale order", label: "12.12 Mega Sale", expired: "The payment page expired before payment was made. Place a new order from the 12.12 Mega Sale.", note: "" },
 };
@@ -132,7 +132,7 @@ export const VIEW_1212: CampaignView = {
 export const VIEW_XMAS: CampaignView = {
   campaign: CAMPAIGN_XMAS, title: "Christmas Wellness Gift Sale", theme: " s12-xmas", hero: { file: "img/sale-xmas/hero-banner-2000x667.webp", width: 2000, height: 667 },
   heroAlt: "Santé Christmas Gift Sale, 60% OFF on exclusive bundles with free gifts.", heroHeading: "Christmas Wellness Gift Sale: 60% off exclusive Santé bundles with free gifts, December 16 to 25, 2026",
-  countDates: "December 16–25, 2026 · 60% OFF · Free Shipping Nationwide", discountLabel: "Christmas Discount (60%)", ctaBefore: "VIEW 60% OFF DEALS", ctaDuring: "SHOP NOW – 60% OFF", opensNote: "Opens Dec 16, 12:00 AM", bar: "Shop Our Christmas Exclusive Bundles", badge: false,
+  countDates: "December 16–25, 2026 · 60% OFF · Free Shipping Nationwide", discountLabel: "Christmas Discount (60%)", ctaBefore: "VIEW 60% OFF DEALS", ctaDuring: "SHOP NOW – 60% OFF", opensNote: "Opens Dec 16, 12:00 AM", bar: "Shop Our Christmas Exclusive Bundles", badge: false, cardHeader: false,
   trust: [["percent", "60% OFF Exclusive Bundles"], ["truck", "Free Shipping Nationwide"], ["shield", "Secure Checkout"], ["users", "Exclusive for Members & Distributors"]],
   finalTitle: "Give the Gift of Wellness!", finalLine: "December 16–25, 2026 Only · Until Supplies Last", endedLine: "The Christmas Wellness Gift Sale has ended.", storageKey: "no_salexmas_cart_v1",
   purchases: { headline: "Christmas Wellness Gift Sale order", label: "Christmas Wellness Gift Sale", expired: "The payment page expired before payment was made. Place a new order from the Christmas Wellness Gift Sale.", note: "Includes your FREE gifts." },
@@ -156,8 +156,8 @@ const BADGE = safe((() => {
 
 function card(b: SaleBundle, s: SaleState, v: CampaignView): Markup {
   const pct = b.retail_centavos > 0 ? Math.round((b.savings_centavos / b.retail_centavos) * 100) : 0;
-  return html`<article class="s12-card${b.sold_out ? " is-out" : ""}" data-s12-card="${b.id}" aria-labelledby="s12-n-${b.id}">
-  <header class="s12-card-h"><span class="s12-label">${b.label}</span><h3 id="s12-n-${b.id}">${b.name}</h3></header>
+  return html`<article class="s12-card${v.cardHeader ? "" : " s12-card-bare"}${b.sold_out ? " is-out" : ""}" data-s12-card="${b.id}" aria-labelledby="s12-n-${b.id}">
+  ${v.cardHeader ? html`<header class="s12-card-h"><span class="s12-label">${b.label}</span><h3 id="s12-n-${b.id}">${b.name}</h3></header>` : html`<h3 id="s12-n-${b.id}" class="s12-sr">${b.name}</h3>`}
   <div class="s12-card-b">
     <div class="s12-pic-wrap">${composition(b)}${pct > 0 && v.badge ? html`<span class="s12-badge" role="img" aria-label="${String(pct)} percent off">${BADGE}<b>${String(pct)}%</b><i>OFF</i></span>` : ""}</div>
     <p class="s12-desc">${b.description}</p>

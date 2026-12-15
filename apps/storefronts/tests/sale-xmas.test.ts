@@ -64,7 +64,7 @@ test("the Christmas block, during: hero banner, copy, three square-packshot card
   assert.match(out, /--s12-ar: 2000 \/ 667; --s12-ar-m: 2000 \/ 667;/); // the frame has the image's own ratio: no layout shift
   assert.match(out, /<h3 id="s12-count-h">Christmas Wellness Gift Sale<\/h3><p>December 16–25, 2026 · 60% OFF · Free Shipping Nationwide<\/p>/);
   for (const [id, f] of [["XMAS-A", "a"], ["XMAS-B", "b"], ["XMAS-C", "c"]]) assert.match(out, new RegExp(`data-s12-card="${id}"[^]*?sale-xmas/bundle-${f}\\.webp\\?v=[0-9a-f]{8}" alt="[^"]*" width="1254" height="1254"`));
-  for (const t of ["BUNDLE A", "Christmas Gift Pack", "4 Boxes of SB 10&#x27;s", "₱2,960", "₱1,184", "SAVE ₱1,776", "Premium Gift Pack", "₱5,600", "₱2,240", "SAVE ₱3,360", "Christmas Combo Pack", "₱4,280", "₱1,712", "SAVE ₱2,568"]) assert.ok(out.includes(t), t);
+  for (const t of ["Christmas Gift Pack", "4 Boxes of SB 10&#x27;s", "₱2,960", "₱1,184", "SAVE ₱1,776", "Premium Gift Pack", "₱5,600", "₱2,240", "SAVE ₱3,360", "Christmas Combo Pack", "₱4,280", "₱1,712", "SAVE ₱2,568"]) assert.ok(out.includes(t), t);
   assert.equal((out.match(/class="s12-gift"/g) ?? []).length, 3);
   assert.ok(out.includes("<span>FREE Electric Mixer</span>")); assert.ok(out.includes("<span>FREE Shaker + Electric Mixer</span>"));
   assert.doesNotMatch(out, /Suggested/); assert.doesNotMatch(out, /class="s12-badge"/);
@@ -105,6 +105,19 @@ test("the 12.12 block is untouched by the generalisation: its copy and art stay"
   assert.match(out, /<section class="s12" id="s12"/); assert.match(out, /12\.12 Discount \(70%\)/); assert.match(out, /class="s12-badge"/); assert.doesNotMatch(out, /s12-gift|s12-xmas/);
   const data = JSON.parse(out.match(/id="s12-data">([^]*?)<\/script>/)![1]) as { api: string; orders: string };
   assert.equal(data.api, "/dashboard/sale-1212/api"); assert.equal(data.orders, "/dashboard/sale-1212/orders/");
+});
+
+test("XMAS-CARD-NO-HEADER: Christmas cards have no green header or label pill, keep the name as a screen-reader h3; 12.12 cards keep the header", () => {
+  const out = section();
+  assert.doesNotMatch(out, /s12-card-h/); assert.doesNotMatch(out, /class="s12-label"/); assert.doesNotMatch(out, /BUNDLE [ABC]</);
+  for (const b of [XA, XB, XC]) {
+    assert.ok(out.includes(`<h3 id="s12-n-${b.id}" class="s12-sr">${b.name}</h3>`), b.id);
+    assert.match(out, new RegExp(`<article class="s12-card s12-card-bare" data-s12-card="${b.id}" aria-labelledby="s12-n-${b.id}">\\s*<h3`));
+  }
+  const b = { id: "SALE1212-A", label: "Bundle A", name: "Canister Duo Pack", description: "2 Canisters", components: [{ ...CAN, qty: 2 }], retail_centavos: 560000, price_centavos: 168000, savings_centavos: 392000 };
+  const old = saleSection(parseState({ state: "during", starts_at: "2026-12-10T00:00:00+08:00", ends_at: "2026-12-16T00:00:00+08:00", server_now: "2026-12-12T10:00:00+08:00", eligible: true, reason: null, bundles: [b], payment_methods: ["xendit"] }) as SaleState, new Date("2026-12-12T02:00:00Z"), "idem").value;
+  assert.ok(old.includes('<header class="s12-card-h"><span class="s12-label">Bundle A</span><h3 id="s12-n-SALE1212-A">Canister Duo Pack</h3></header>'));
+  assert.doesNotMatch(old, /s12-card-bare/);
 });
 
 /* ---- the proxy and the order pages ---- */

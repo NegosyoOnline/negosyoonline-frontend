@@ -37,7 +37,7 @@ const VERSIONS: Record<string, string> = {
   "img/sale-xmas/bundle-c.webp": "bac3812e", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
   "img/12-12-mega-sale-hero-2000x667.webp": "24084386", // Coach Ed's supplied 2000x667 hero banner, 12.12 Mega Sale (ClickUp z8uq9mr0fk), shown as is
   "js/sale-1212.js": "d46b23f1", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
-  "css/sale-1212.css": "446e4661", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
+  "css/sale-1212.css": "87ed82c5", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
   "css/sante-toast.css": "dd621741", // this storefront's own file: the one dashboard toast, a card at the top right (ClickUp z8uq9m92fv, TOAST-MATCH-DASH)
   "js/sante-toast.js": "1d48dd1e", // this storefront's own file: window.NOToast(title, sub, kind), the dash toast in Santé green
   "css/pic-detail.css": "a6f5a40a", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)

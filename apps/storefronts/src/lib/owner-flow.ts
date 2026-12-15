@@ -11,6 +11,7 @@ import { redirect } from "./member.ts";
 import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
+import { STORE_OVERVIEW_SCRIPTS, STORE_OVERVIEW_STYLES, storeOverviewContent } from "../views/sante/store-overview.ts";
 import { EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
 
 /** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
@@ -31,6 +32,17 @@ export async function storeOrdersPage(d: Dash): Promise<Response> {
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Orders", member: g.name, current: "store-orders", content: storeOrdersContent(), scripts: OWNER_SCRIPTS, styles: OWNER_STYLES,
+  }));
+}
+
+/** GET /dashboard/command-center/overview/ (CC step 2e): the owner's Overview, drawn by store-overview.js. No Django call beyond the owner gate: the dash Overview has no data API.
+    WIRING TODO (CC shell, feat/z8uq9m92fv-command-center-2a-fe): when the shell is merged, point `current` at the Command Center menu key and show this page as its Overview item. */
+export async function storeOverviewPage(d: Dash): Promise<Response> {
+  const g = await gate(d);
+  if ("response" in g) return g.response;
+  const ch = chrome(d.site, d.now, d.member);
+  return htmlResponse(memberDocument(ch, {
+    title: "Overview", member: g.name, current: "command-center", content: storeOverviewContent({ memberName: g.name, storeName: ch.store_name }), scripts: STORE_OVERVIEW_SCRIPTS, styles: STORE_OVERVIEW_STYLES,
   }));
 }
 

@@ -54,3 +54,7 @@ test("the spinner has its own CSS, still under reduced motion", () => {
   assert.match(css, /@keyframes po-spin/);
   assert.match(css, /prefers-reduced-motion:reduce\)\{\.sms-app \.po-spin/);
 });
+
+test("the focused busy dialog shows no ring (K6: no ring on containers)", () => {
+  assert.match(css, /\.sms-app \.po-dialog\[tabindex="-1"\]:focus,\.sms-app \.po-dialog\[tabindex="-1"\]:focus-visible\{outline:none;box-shadow:none\}/);
+});

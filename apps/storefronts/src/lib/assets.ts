@@ -160,7 +160,7 @@ const VERSIONS: Record<string, string> = {
   "js/cropper.min.js": "6290a3fa", // Cropper.js v1.6.2 (MIT), the copy the dash self-hosts, for the payment account QR crop (ClickUp z8uq9m92fv, step 2d), self-hosted so script-src stays 'self'
   "css/cropper.min.css": "23679f55", // Cropper.js v1.6.2 stylesheet, the dash's copy (ClickUp z8uq9m92fv, step 2d)
   "js/store-settings.js": "59811378", // this storefront's own file: Command Center > Store Settings, the Business and Payments tabs (ClickUp z8uq9m92fv, step 2d)
-  "css/pack-store-settings.css": "7aaf787e", // this storefront's own file: the dash's Business and Payments settings look under .sms-app (ClickUp z8uq9m92fv, step 2d)
+  "css/pack-store-settings.css": "0de4be29", // this storefront's own file: the dash's Business and Payments settings look under .sms-app (ClickUp z8uq9m92fv, step 2d)
   "js/owner-dash.js": "c192958f", // this storefront's own file: the NOOwner shim the owner screens call (ClickUp z8uq9mpr5g, S0 of the sales menus)
   "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload
   // Member Home v3 corrections 1 (ClickUp z8uq9mgmjg): Coach Ed's four category photos (800px) and the brown parcel (400px, with alpha)

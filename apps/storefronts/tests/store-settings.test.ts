@@ -407,3 +407,12 @@ test("the sheet's page rules match the real markup: #pp-dash-store-settings is t
   assert.deepEqual(missing, []);
   for (const c of ["pm-switch", "pm-overlay", "pm-dialog", "pm-card", "pm-acct", "ss-shop", "ss-shop-input", "pm-crop-stage"]) assert.ok(ruled.has(c), c);
 });
+
+test("on a phone the Settings dialogs and their combo list sit above the fixed bottom tab bar (.mbn is z-index 110)", () => {
+  const bar = readFileSync(path.join(PUBLIC, "css", "pack-member-bar.css"), "utf8");
+  assert.match(bar, /\.mbn \{[^}]*z-index: 110/);
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-settings.css"), "utf8");
+  assert.match(css, /#pp-dash-store-settings \.pm-overlay \{[^}]*z-index: 1000;/);
+  assert.match(css, /\.sms-app \.acct-overlay \{[^}]*z-index: 1000;/);
+  assert.match(css, /#pp-dash-store-settings \.pm-combo-panel \{[^}]*z-index: 1010;/);
+});

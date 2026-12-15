@@ -101,31 +101,28 @@ test("the module contract: window.NOStoreOverview has mount and unmount; mount d
   t.api.unmount(); // safe at any time
 });
 
-test("rendered from the empty payload: 4 KPI tiles, 4 needs-action items, and the dash's empty figures", () => {
+test("rendered from the empty payload: 4 KPI tiles, 4 needs-action cards, and the empty figures (- or Not yet, Upload list for the SNS tile)", () => {
   const t = draw();
   assert.match(t.h.textContent, /^(Good morning|Good afternoon|Good evening|Welcome)$/);
   assert.equal(t.eyebrow.textContent, "Overview");
   assert.equal(t.body.getAttribute("aria-busy"), null);
   assert.equal(has(t.body, "ov-kpi").length, 4);
-  assert.deepEqual(has(t.body, "ov-kpi").map((n: { all: (f: (x: { tagName: string }) => boolean) => { textContent: string }[] }) => n.all((x) => x.tagName === "H2")[0].textContent), ["Verified sales", "Orders placed", "Fulfillment backlog", "Member earnings owed"]);
-  assert.deepEqual(has(t.body, "ov-kpi-val").map((n: { textContent: string }) => n.textContent), ["Not yet", "0", "0", "Not yet"]);
+  assert.deepEqual(has(t.body, "ov-kpi").map((n: { all: (f: (x: { tagName: string }) => boolean) => { textContent: string }[] }) => n.all((x) => x.tagName === "H2")[0].textContent), ["Gross Sales", "New Members", "Total Orders", "Members who SNS last month"]);
+  assert.deepEqual(has(t.body, "ov-kpi-val").map((n: { textContent: string }) => n.textContent), ["Not yet", "Not yet", "Not yet", "Upload list"]);
   assert.equal(has(t.body, "ov-need-item").length, 4);
   assert.deepEqual(has(t.body, "ov-need-num").map((n: { textContent: string }) => n.textContent), ["-", "-", "-", "-"]);
-  assert.deepEqual(has(t.body, "ov-need-txt").map((n: { all: (f: (x: { tagName: string }) => boolean) => { textContent: string }[] }) => n.all((x) => x.tagName === "STRONG")[0].textContent), ["Payments to review", "Ready to book", "Pending Withdrawal", "Member registrations"]);
+  assert.deepEqual(has(t.body, "ov-need-txt").map((n: { all: (f: (x: { tagName: string }) => boolean) => { textContent: string }[] }) => n.all((x) => x.tagName === "STRONG")[0].textContent), ["Payments to review", "Members registration", "Ready to book", "Unread messages"]);
   assert.equal(has(t.body, "ov-pill").length, 0);
   const text = t.body.textContent;
-  for (const s of ["Order Monitoring", "Money to watch", "Top products this month", "Traffic and conversion", "No sales yet this month.", "0 orders · Not verified"]) assert.ok(text.includes(s), s);
-  assert.deepEqual(has(t.body, "ov-tr-list")[0].all((n: { tagName: string }) => n.tagName === "STRONG").map((n: { textContent: string }) => n.textContent), ["-", "-", "-", "-"]); // no traffic source yet: never 0
-  assert.deepEqual(has(t.body, "ov-tr-conv")[0].all((n: { tagName: string }) => n.tagName === "STRONG").map((n: { textContent: string }) => n.textContent), ["-", "-"]);
-  assert.deepEqual(has(t.body, "ov-amt").map((n: { textContent: string }) => n.textContent), ["₱0", "-", "-"]); // payment proofs keeps its ₱0; COD and pending have no source
+  for (const s of ["Order pipeline · live", "Daily sales — last 30 days", "Top products this month", "Traffic and conversion", "No sales yet this month.", "No sales yet — your last 30 days will chart here.", "No visits yet this month."]) assert.ok(text.includes(s), s);
+  assert.doesNotMatch(text, /earning|withdraw|COD|Money to watch|Order Monitoring/i);
 });
 
-test("needs-action items link to the store Orders page where there is one; the other two are plain cards", () => {
+test("needs-action cards are all links to the owner pages: Orders (To review, Registration, Ready to ship) and the unread Inbox", () => {
   const t = draw();
   const need = has(t.body, "ov-need-item") as { tagName: string; getAttribute(k: string): string | null }[];
-  assert.deepEqual(need.map((n) => n.tagName), ["A", "A", "DIV", "DIV"]);
-  assert.equal(need[0].getAttribute("href"), "/dashboard/store-orders/");
-  assert.equal(need[1].getAttribute("href"), "/dashboard/store-orders/");
+  assert.deepEqual(need.map((n) => n.tagName), ["A", "A", "A", "A"]);
+  assert.deepEqual(need.map((n) => n.getAttribute("href")), ["/dashboard/store-orders/?filter=review", "/dashboard/store-orders/?filter=needs_attention", "/dashboard/store-orders/?filter=ready", "/dashboard/partnership/store-inbox/?unread=1"]);
 });
 
 test("the eyebrow is plain Overview (the page title's brand is never used); data.store.name adds the store, as text only", () => {
@@ -137,15 +134,18 @@ test("the eyebrow is plain Overview (the page title's brand is never used); data
   assert.equal(t.eyebrow.textContent, "Overview · <i>s</i>");
   for (const bad of [{ store: { name: "  " } }, { store: { name: 5 } }, { store: null }, {}]) { t.api.render(t.body, bad); assert.equal(t.eyebrow.textContent, "Overview"); }
   const src = readFileSync(path.join(PUBLIC, "js", "store-overview.js"), "utf8").replace(/\/\*[^]*?\*\//g, "");
-  assert.ok(!/document\.title|<script|innerHTML|fetch|XMLHttp|NOOwner/.test(src));
+  assert.ok(!/document\.title|<script|innerHTML|XMLHttp|NOOwner/.test(src));
+  assert.equal((src.match(/\bfetch\(/g) ?? []).length, 1); // only the SNS list upload
 });
 
-test("given figures, the script draws them (the shape the dash would be sent)", () => {
+test("given figures, the script draws them (the v2 shape)", () => {
   const t = draw();
-  t.api.render(t.body, { kpis: { verified_sales: { amount: 12500, change_pct: 10 }, needs_action: { payments_to_review: 2, ready_to_fulfill: 1, withdrawals_to_pay: 0, member_registrations: 1 }, monitoring: { week_total: 3, weekly: [0, 1, 2, 0, 0, 0, 0], shipping: 2 } } });
+  t.api.render(t.body, { kpis: { gross_sales: { amount: 12500, change_pct: 10 }, new_members: { count: 2 }, total_orders: { count: 3 }, sns_last_month: { month: "2026-11", month_label: "November 2026", count: 4 }, needs_action: { payments_to_review: 2, member_registrations: 1, ready_to_book: 1, unread_messages: 0 },
+    pipeline: { awaiting_approval: 2, for_booking: 1, shipping: 3, delivered_month: 0, rejected_rts_month: 0, month_label: "December", return_rate_pct: 0 }, funnels: [{ name: "Preferred Pack", landing: 10, checkout: 5, purchased: 1, landing_to_purchased_pct: 10, checkout_to_purchased_pct: 20 }] } });
   assert.ok(t.body.textContent.includes("₱12,500"));
   assert.deepEqual(has(t.body, "ov-pill").map((n: { textContent: string }) => n.textContent), ["4"]);
-  assert.ok(t.body.textContent.includes("3 orders this week"));
+  assert.ok(t.body.textContent.includes("Return / rejection rate this month: 0.0%"));
+  assert.ok(t.body.textContent.includes("Preferred Pack"));
 });
 
 test("mobile: the sheet has the 599px phone rules and no fixed width over 375px", () => {
@@ -155,18 +155,20 @@ test("mobile: the sheet has the 599px phone rules and no fixed width over 375px"
   assert.doesNotMatch(css, /:focus[^{]*\{[^}]*(gold|#D9A21B|#c9a|#b8)/i);
 });
 
-test("traffic and conversion uses dash's markup and row rules: label, bar track, bold value per row, then the two rates and the footnote", () => {
+test("traffic and conversion keeps dash's row rules: a block per funnel with label, bar track, bold value per row, then the two rates and the footnote", () => {
   const t = draw();
+  t.api.render(t.body, { kpis: { funnels: [{ name: "Preferred Pack", landing: 10, checkout: 5, purchased: 1, landing_to_purchased_pct: 10, checkout_to_purchased_pct: 20 }, { name: "Upgrade Sale", landing: 2, checkout: 0, purchased: 0, landing_to_purchased_pct: 0, checkout_to_purchased_pct: null }] } });
+  assert.equal(has(t.body, "ov-funnel").length, 2);
   const rows = has(t.body, "ov-tr-list")[0].all((n) => n.tagName === "LI");
-  assert.equal(rows.length, 4);
+  assert.equal(rows.length, 3);
   for (const li of rows) {
     const kids = li.all((n) => n.tagName === "SPAN" || n.tagName === "STRONG").map((n) => n.classList.contains("ov-tr-lbl") ? "lbl" : n.classList.contains("ov-tr-track") ? "track" : n.classList.contains("ov-tr-fill") ? "fill" : n.tagName === "STRONG" ? "val" : "?");
     assert.deepEqual(kids, ["lbl", "track", "fill", "val"]);
   }
-  assert.equal(has(t.body, "ov-tr-conv").length, 1);
+  assert.equal(has(t.body, "ov-tr-conv").length, 2);
   assert.equal(has(t.body, "ov-tr-note").length, 1);
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-overview.css"), "utf8");
-  for (const sel of [".ov-tr-list", ".ov-tr-list li", ".ov-tr-lbl", ".ov-tr-track", ".ov-tr-fill", ".ov-tr-list strong", ".ov-tr-conv", ".ov-tr-note", ".ov-tp-name", ".ov-rank"]) assert.ok(css.includes(`.sms-app ${sel} {`), sel);
+  for (const sel of [".ov-tr-list", ".ov-tr-list li", ".ov-tr-lbl", ".ov-tr-track", ".ov-tr-fill", ".ov-tr-list strong", ".ov-tr-conv", ".ov-tr-note", ".ov-tp-name", ".ov-rank", ".ov-pipe-row", ".ov-bars", ".ov-modal"]) assert.ok(css.includes(`.sms-app ${sel} {`), sel);
   assert.match(css, /\.ov-tr-list li \{ display: grid; grid-template-columns: 148px minmax\(0, 1fr\) minmax\(48px, auto\)/);
 });
 

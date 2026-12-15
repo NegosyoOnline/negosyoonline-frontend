@@ -125,7 +125,7 @@ async function jntTrackingUpload(d: Dash, path = "jnt-tracking"): Promise<Respon
   } catch {
     return refusal(400, "bad_request", "The request could not be read.");
   }
-  if (!(file instanceof File) || file.size === 0) return refusal(422, "invalid_file", "Choose the J&T file with your tracking numbers.");
+  if (!(file instanceof File) || file.size === 0) return refusal(422, "invalid_file", path === "overview/sns" ? "Choose the .xlsx or .csv list to upload." : "Choose the J&T file with your tracking numbers.");
   if (file.size > UPLOAD_MAX_BYTES) return refusal(413, "too_large", "That file is too large to upload.");
   const answer = await memberOwnerUpload({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, path, file, ...(path === "jnt-status-upload" ? { apply: apply === "true" } : {}) }, d.calls);
   if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
@@ -141,6 +141,7 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (!d.call.member_token) return refusal(401, "signed_out", "Please sign in again.");
   if (method === "POST" && segments.join("/") === "jnt-tracking") return jntTrackingUpload(d);
   if (method === "POST" && segments.join("/") === "jnt-status-upload") return jntTrackingUpload(d, "jnt-status-upload");
+  if (method === "POST" && segments.join("/") === "overview/sns") return jntTrackingUpload(d, "overview/sns");
   let body: unknown = null;
   if (method === "POST" || method === "PATCH") {
     try {

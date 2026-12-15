@@ -80,8 +80,8 @@ test("wiring: contacts.js hands over the sites it reads before it asks for the s
   const dash = read("dashboard.js");
   assert.match(dash, /NOOrdersMoved\.notSante\(\)\.then\(function \(ok\) \{ if \(ok\) window\.NOContacts\.probe\(\); \}\)/);
   assert.match(HTML, /contacts\.js\?v=20261214qg4/);
-  assert.match(HTML, /orders-moved\.js\?v=20261204ct2/);
-  assert.match(HTML, /dashboard\.js\?v=20261216ov2/);
+  assert.match(HTML, /orders-moved\.js\?v=20261216ov3/);
+  assert.match(HTML, /dashboard\.js\?v=20261216ov3/);
   assert.ok(HTML.indexOf("orders-moved.js") < HTML.indexOf("contacts.js"));
   assert.equal((HTML.match(/data-contacts-nav/g) || []).length >= 3, true); // the menu items still start hidden
 });

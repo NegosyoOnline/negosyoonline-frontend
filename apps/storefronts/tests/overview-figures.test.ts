@@ -51,84 +51,39 @@ test("the overview route is owner-only: POST goes to Django's owner route, GET i
   assert.equal(notOwner.status, 404);
 });
 
-type N = { all(f: (n: N) => boolean): N[]; appendChild(n: N): N; setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; classList: { contains(c: string): boolean }; childNodes: unknown[]; textContent: string; tagName: string };
+type N = { fire(t: string): void; all(f: (n: N) => boolean): N[]; appendChild(n: N): N; setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; classList: { contains(c: string): boolean }; childNodes: unknown[]; textContent: string; tagName: string };
 type Doc = { title: string; body: N; createElement(t: string): N };
 type Res = { ok: boolean; status: number; data: unknown };
+class FakeFD { parts: unknown[][] = []; append(k: string, v: unknown, n?: string) { this.parts.push([k, v, n]); } }
+let fetchImpl: (...a: unknown[]) => Promise<unknown> = () => Promise.reject(new Error("no fetch expected"));
+const fetches: { url: unknown; init: { method: string; body: FakeFD } }[] = [];
 function setup(reply: (() => Promise<Res>) | null) {
   const doc = makeDocument() as unknown as Doc;
   doc.title = "Command Center | TWC Brand";
   const panel = doc.createElement("div");
   doc.body.appendChild(panel);
   const window: Record<string, unknown> = {};
-  vm.runInContext(SRC, vm.createContext({ window, document: doc, Intl, Date, Math, Array, Object, String, Number, isFinite, isNaN, parseInt, Error, Promise }));
+  vm.runInContext(SRC, vm.createContext({ window, document: doc, Intl, Date, Math, Array, Object, String, Number, isFinite, isNaN, parseInt, Error, Promise, fetch: (...a: unknown[]) => fetchImpl(...a), FormData: FakeFD, location: { replace() {}, search: "" } }));
   const api = window.NOStoreOverview as { mount(p: unknown, c?: unknown): void; unmount(): void };
   const calls: { method: string; path: string; body: unknown }[] = [];
-  const D = reply ? { call: (method: string, p: string, body: unknown) => { calls.push({ method, path: p, body }); return reply(); } } : {};
+  const D = reply ? { call: (method: string, p: string, body: unknown) => { calls.push({ method, path: p, body }); return reply(); }, url: (p: string) => `/dashboard/store/api${p}` } : {};
   const has = (cls: string) => doc.body.all((n) => n.classList.contains(cls));
   return { api, panel, D, calls, has, doc };
 }
 const tick = () => new Promise((r) => setImmediate(r));
 const text = (ns: N[]) => ns.map((n) => n.textContent);
-const EMPTY = ["Not yet", "0", "0", "Not yet"];
+const EMPTY = ["Not yet", "Not yet", "Not yet", "Upload list"];
 const strongs = (n: N) => n.all((x) => x.tagName === "STRONG").map((x) => x.textContent);
-const MONEY = (cod: unknown, pend: unknown) => ({ payment_proofs: { orders: 0, amount: 0 }, cod_remittance: cod, pending_member_earnings: pend });
-
-test("null versus 0 in Money to watch: a null amount is - with a Not yet note and no orders line; a real 0 stays ₱0", async () => {
-  const draw = async (money: unknown) => {
-    const t = setup(OK({ kpis: { money_to_watch: money } }));
-    t.api.mount(t.panel, { D: t.D });
-    await tick();
-    return t;
-  };
-  const nul = await draw(MONEY({ orders: null, amount: null }, { amount: null }));
-  assert.deepEqual(text(nul.has("ov-amt")), ["₱0", "-", "-"]);
-  const li = nul.doc.body.all((n) => n.tagName === "LI").filter((n) => /COD remittance|Pending member earnings/.test(n.textContent));
-  assert.equal(li.length, 2);
-  assert.ok(li.every((n) => n.textContent.includes("Not yet") && !n.textContent.includes("₱") && !/\d+ (delivered product )?orders?/.test(n.textContent)));
-  const zero = await draw(MONEY({ orders: 0, amount: 0 }, { amount: 0 }));
-  assert.deepEqual(text(zero.has("ov-amt")), ["₱0", "₱0", "₱0"]);
-  assert.ok(zero.doc.body.textContent.includes("0 delivered product orders") && zero.doc.body.textContent.includes("Not yet available for withdrawal"));
-  const real = await draw(MONEY({ orders: 3, amount: 1500 }, { amount: 700 }));
-  assert.deepEqual(text(real.has("ov-amt")), ["₱0", "₱1,500", "₱700"]);
-  assert.ok(real.doc.body.textContent.includes("3 delivered product orders"));
-  const noOrders = await draw(MONEY({ orders: null, amount: 1500 }, { amount: null }));
-  assert.deepEqual(text(noOrders.has("ov-amt")), ["₱0", "₱1,500", "-"]);
-  assert.ok(!/delivered product/.test(noOrders.doc.body.textContent));
-});
-
-test("null versus 0 in Traffic and conversion: null traffic or a null figure is -, an empty bar, and - rates; real zeros stay 0 and 0.0%", async () => {
-  const draw = async (traffic: unknown) => {
-    const t = setup(OK({ kpis: { traffic } }));
-    t.api.mount(t.panel, { D: t.D });
-    await tick();
-    return t;
-  };
-  const nul = await draw(null);
-  assert.deepEqual(strongs(nul.has("ov-tr-list")[0]), ["-", "-", "-", "-"]);
-  assert.deepEqual(strongs(nul.has("ov-tr-conv")[0]), ["-", "-"]);
-  assert.ok(nul.has("ov-tr-fill").every((n) => (n as unknown as { style: { width?: string } }).style.width === "0%")); // the bars stay empty
-  assert.ok(["Store visits", "Product views", "Reached checkout", "Orders", "Visit to order", "Checkout to order"].every((s) => nul.doc.body.textContent.includes(s)));
-  const zero = await draw({ store_visits: 0, product_views: 0, reached_checkout: 0, orders: 0 });
-  assert.deepEqual(strongs(zero.has("ov-tr-list")[0]), ["0", "0", "0", "0"]);
-  assert.deepEqual(strongs(zero.has("ov-tr-conv")[0]), ["0.0%", "0.0%"]);
-  const real = await draw({ store_visits: 200, product_views: 120, reached_checkout: 20, orders: 10 });
-  assert.deepEqual(strongs(real.has("ov-tr-list")[0]), ["200", "120", "20", "10"]);
-  assert.deepEqual(strongs(real.has("ov-tr-conv")[0]), ["5.0%", "50.0%"]);
-  const part = await draw({ store_visits: 200, product_views: null, reached_checkout: null, orders: 10 });
-  assert.deepEqual(strongs(part.has("ov-tr-list")[0]), ["200", "-", "-", "10"]);
-  assert.deepEqual(strongs(part.has("ov-tr-conv")[0]), ["5.0%", "-"]);
-});
-
 const KPIS = {
-  verified_sales: { amount: 1234567, change_pct: -12.4 },
-  orders_placed: { month: 42, today: 3 },
-  fulfillment_backlog: { count: 5 },
-  member_earnings_owed: { amount: null },
-  needs_action: { payments_to_review: 2, ready_to_fulfill: 5, withdrawals_to_pay: null, member_registrations: 1 },
-  monitoring: { weekly: [0, 1, 2, 3, 0, 0, 4], week_total: 10, for_booking: 5, for_pickup: null, shipping: 6, delivered: 7 },
-  money_to_watch: { payment_proofs: { orders: 2, amount: 4500 }, cod_remittance: { orders: null, amount: null }, pending_member_earnings: { amount: null } },
+  gross_sales: { amount: 1234567, change_pct: -12.4 },
+  new_members: { count: 7 },
+  total_orders: { count: 42 },
+  sns_last_month: { month: "2026-11", month_label: "November 2026", count: 3, uploaded_at: "2026-12-01T01:00:00Z" },
+  needs_action: { payments_to_review: 2, member_registrations: 1, ready_to_book: 5, unread_messages: 4 },
+  pipeline: { awaiting_approval: 2, for_booking: 5, shipping: 6, delivered_month: 7, rejected_rts_month: 1, month_label: "December", return_rate_pct: null },
+  daily_sales: { days: [{ date: "2026-11-17", amount: 0, pct: 0 }, { date: "2026-12-16", amount: 900, pct: 100 }], start: "2026-11-17", total: 900 },
   top_products: { items: [{ name: "Barley Pack", units: 9, sales: 18000 }, { name: "Starter", units: 4, sales: 2000 }] },
-  traffic: null,
+  funnels: [{ key: "pack_page", name: "Preferred Pack", landing: 200, checkout: 20, purchased: 10, landing_to_purchased_pct: 5, checkout_to_purchased_pct: 50 }],
 };
 const OK = (data: unknown): (() => Promise<Res>) => () => Promise.resolve({ ok: true, status: 200, data });
 
@@ -142,26 +97,79 @@ test("mount draws the empty state at once, then asks POST /overview/ exactly onc
   assert.equal(t.calls.length, 1);
 });
 
-test("with a payload: pesos are whole and formatted, nulls read Not yet or -, the eyebrow is the store's own name", async () => {
+test("with a payload: all five cards draw, pesos are whole, nulls read - and the eyebrow is the store's own name", async () => {
   const t = setup(OK({ store: { name: "Ana's Store" }, kpis: KPIS }));
   t.api.mount(t.panel, { D: t.D });
   await tick();
   assert.equal(t.has("dash-eyebrow")[0].textContent, "Overview · Ana's Store");
-  assert.deepEqual(text(t.has("ov-kpi-val")), ["₱1,234,567", "42", "5", "Not yet"]);
+  assert.deepEqual(text(t.has("ov-kpi-val")), ["₱1,234,567", "7", "42", "3"]);
   const body = t.doc.body.textContent;
-  assert.ok(body.includes("−12% vs last month"));
-  assert.ok(body.includes("+3 today"));
-  assert.deepEqual(text(t.has("ov-need-num")), ["2", "5", "-", "1"]);
-  assert.equal(t.has("ov-pill").length, 0); // withdrawals_to_pay is null, so the dash shows no total
-  for (const s of ["10 orders this week", "2 orders · Not verified", "₱4,500", "Barley Pack", "₱18,000", "Starter", "₱2,000"]) assert.ok(body.includes(s), s);
-  assert.deepEqual(text(t.has("ov-amt")), ["₱4,500", "-", "-"]); // COD and pending member earnings: null amount is "-", never ₱0
-  assert.ok(body.includes("Not yet available for withdrawal") === false && body.includes("Not yet"));
-  assert.deepEqual(strongs(t.has("ov-tr-list")[0]), ["-", "-", "-", "-"]); // traffic null: no numbers
-  assert.deepEqual(strongs(t.has("ov-tr-conv")[0]), ["-", "-"]);
-  assert.ok(!body.includes("0.0%"));
-  assert.deepEqual(text(t.has("ov-chip")), ["5For Booking", "-For Pickup", "6Shipping", "7Delivered"]);
-  assert.equal(t.has("ov-bar-col").length, 7);
+  assert.ok(body.includes("−12% vs last month") && body.includes("November 2026"));
+  assert.deepEqual(text(t.has("ov-need-num")), ["2", "1", "5", "4"]);
+  assert.deepEqual(text(t.has("ov-pill")), ["12"]);
+  for (const s of ["Order pipeline · live", "Delivered (December)", "Return / rejection rate this month: —", "Daily sales — last 30 days", "₱900 total", "Top products this month", "Barley Pack", "₱18,000", "Preferred Pack", "Counted once per visitor."]) assert.ok(body.includes(s), s);
+  assert.doesNotMatch(body, /earning|withdraw|COD|Money to watch|Order Monitoring|Store visits/i);
   assert.equal(t.panel.childNodes.length, 1);
+});
+
+test("Needs action cards link to the owner pages: Orders with the To review, Registration and Ready to ship filters, and the unread Inbox", async () => {
+  const t = setup(OK({ kpis: KPIS }));
+  t.api.mount(t.panel, { D: t.D });
+  await tick();
+  const items = t.has("ov-need-item");
+  assert.deepEqual(items.map((n) => n.tagName), ["A", "A", "A", "A"]);
+  assert.deepEqual(items.map((n) => n.getAttribute("href")), ["/dashboard/store-orders/?filter=review", "/dashboard/store-orders/?filter=needs_attention", "/dashboard/store-orders/?filter=ready", "/dashboard/partnership/store-inbox/?unread=1"]);
+});
+
+test("the SNS tile: a count opens the list read with POST /overview/sns/list/; null reads Upload list", async () => {
+  const t = setup((() => { let n = 0; return () => Promise.resolve(n++ === 0 ? { ok: true, status: 200, data: { kpis: KPIS } } : { ok: true, status: 200, data: { month: "2026-11", month_label: "November 2026", uploaded_at: "2026-12-01T01:00:00Z", items: [{ name: "Ana", username: "ana" }] } }); })());
+  t.api.mount(t.panel, { D: t.D });
+  await tick();
+  t.has("ov-kpi-btn")[0].fire("click");
+  await tick();
+  assert.equal(t.calls[1].method, "POST");
+  assert.equal(t.calls[1].path, "/overview/sns/list/");
+  const modal = t.has("ov-modal")[0];
+  assert.ok(modal.textContent.includes("Members who SNS last month") && modal.textContent.includes("Anaana") && modal.textContent.includes("Uploaded Dec 1"));
+  const nul = setup(OK({ kpis: { ...KPIS, sns_last_month: { month: "2026-11", month_label: "November 2026", count: null, uploaded_at: null } } }));
+  nul.api.mount(nul.panel, { D: nul.D });
+  await tick();
+  assert.deepEqual(text(nul.has("ov-kpi-val")), ["₱1,234,567", "7", "42", "Upload list"]);
+});
+
+test("the upload control names the month, takes .xlsx and .csv, posts multipart to the proxy, and shows the result; a 422 message is shown as given", async () => {
+  const t = setup(OK({ kpis: KPIS }));
+  t.api.mount(t.panel, { D: t.D });
+  await tick();
+  const link = t.has("ov-link")[0];
+  assert.equal(link.textContent, "Upload the November 2026 list");
+  link.fire("click");
+  const modal = t.has("ov-modal")[0];
+  assert.ok(modal.textContent.includes("Upload the November 2026 list"));
+  const input = modal.all((n) => n.tagName === "INPUT")[0] as unknown as { getAttribute(k: string): string | null; files?: unknown[] };
+  assert.equal(input.getAttribute("accept"), ".xlsx,.csv");
+  const go = modal.all((n) => n.tagName === "BUTTON" && n.textContent === "Upload")[0] as unknown as { fire(t: string): void };
+  go.fire("click"); // no file yet
+  assert.ok(modal.textContent.includes("Choose the .xlsx or .csv list first."));
+  input.files = [{ name: "list.pdf" }];
+  go.fire("click");
+  assert.ok(modal.textContent.includes("That is not a .xlsx or .csv file."));
+  assert.equal(fetches.length, 0);
+  fetchImpl = (url, init) => { fetches.push({ url, init: init as never }); return Promise.resolve({ ok: false, status: 422, json: () => Promise.resolve({ error: { code: "invalid_file", message: "The file needs a Username or Mobile column." } }) }); };
+  input.files = [{ name: "list.csv" }];
+  go.fire("click");
+  await tick();
+  assert.equal(fetches[0].url, "/dashboard/store/api/overview/sns/");
+  assert.equal(fetches[0].init.method, "POST");
+  assert.equal(fetches[0].init.body.parts[0][0], "file");
+  assert.ok(modal.textContent.includes("The file needs a Username or Mobile column."));
+  fetchImpl = (url, init) => { fetches.push({ url, init: init as never }); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ month: "2026-11", month_label: "November 2026", matched: 5, not_found: 2, unmatched_rows: [3, 9] }) }); };
+  input.files = [{ name: "list.xlsx" }];
+  go.fire("click");
+  await tick();
+  assert.ok(modal.textContent.includes("5 matched · 2 not found.") && modal.textContent.includes("Rows not found: 3, 9."));
+  assert.equal(t.calls.length, 2); // the figures were asked again
+  fetchImpl = () => Promise.reject(new Error("no fetch expected"));
 });
 
 test("a missing, blank or non-text store name leaves the eyebrow at plain Overview; markup is text only", async () => {
@@ -170,7 +178,7 @@ test("a missing, blank or non-text store name leaves the eyebrow at plain Overvi
     t.api.mount(t.panel, { D: t.D });
     await tick();
     assert.equal(t.has("dash-eyebrow")[0].textContent, "Overview");
-    assert.deepEqual(text(t.has("ov-kpi-val")), ["₱1,234,567", "42", "5", "Not yet"]);
+    assert.deepEqual(text(t.has("ov-kpi-val")), ["₱1,234,567", "7", "42", "3"]);
   }
   const t = setup(OK({ store: { name: "<i>s</i>" }, kpis: KPIS }));
   t.api.mount(t.panel, { D: t.D });
@@ -221,9 +229,35 @@ test("a late answer after unmount, or from an older mount, is dropped", async ()
   assert.deepEqual(text(t2.has("ov-kpi-val")), EMPTY);
   waits[1]({ ok: true, status: 200, data: { kpis: KPIS } });
   await tick();
-  assert.deepEqual(text(t2.has("ov-kpi-val")), ["₱1,234,567", "42", "5", "Not yet"]);
+  assert.deepEqual(text(t2.has("ov-kpi-val")), ["₱1,234,567", "7", "42", "3"]);
 });
 
-test("no innerHTML or direct fetch in the script (it asks only through D.call)", () => {
-  assert.ok(!/innerHTML|\bfetch\b|XMLHttp/.test(SRC.replace(/\/\*[^]*?\*\//g, "")));
+test("no innerHTML in the script; its one fetch is the SNS list upload to the proxy address D.url gives", () => {
+  const code = SRC.replace(/\/\*[^]*?\*\//g, "");
+  assert.ok(!/innerHTML|XMLHttp/.test(code));
+  assert.equal((code.match(/\bfetch\(/g) ?? []).length, 1);
+  assert.match(code, /fetch\(cfg\.uploadUrl/);
+});
+
+test("planOf: the SNS routes are POST overview/sns (the upload) and POST overview/sns/list; nothing else matches", () => {
+  assert.equal(planOf("POST", ["overview", "sns"], {}, {})?.path, "overview/sns");
+  assert.equal(planOf("POST", ["overview", "sns", "list"], {}, {})?.path, "overview/sns/list");
+  for (const m of ["GET", "PATCH"]) for (const seg of [["overview", "sns"], ["overview", "sns", "list"]]) assert.equal(planOf(m, seg, {}, {}), null);
+  assert.equal(planOf("POST", ["overview", "sns", "x"], {}, {}), null);
+});
+
+test("the SNS upload is sent to Django as multipart on /member/owner/overview/sns/ (like the J&T status upload); the list read is a plain owner POST", async () => {
+  const secret = randomBytes(24).toString("hex");
+  const env = { apiBase: "http://api.test", secret, hostAliases: "" } as unknown as import("../src/lib/env.ts").StorefrontEnv;
+  const seen: { url: string; ctype: string }[] = [];
+  const fetchOwner = (url: string, init: RequestInit) => { seen.push({ url, ctype: init.body instanceof FormData ? "multipart" : "json" }); return Promise.resolve(Response.json({ month: "2026-11", matched: 1, not_found: 0, unmatched_rows: [], items: [] })); };
+  const dash = (path: string, body: BodyInit) => ({
+    site: SITE, now: new Date("2026-12-16T00:00:00Z"), appUrl: "",
+    call: { request: new Request(`http://www.santetest.com/dashboard/store/api/${path}/`, { method: "POST", body }), host: "demo.negosyotest.com", visitor_ip: "", member_token: "M".repeat(43), binding: "", env },
+    calls: { env, fetchImpl: fetchOwner as never, log: () => {} },
+  }) as Dash;
+  const fd = new FormData(); fd.set("file", new File(["Username\nana\n"], "list.csv", { type: "text/csv" }));
+  assert.equal((await ownerApi(dash("overview/sns", fd), ["overview", "sns"])).status, 200);
+  assert.equal((await ownerApi(dash("overview/sns/list", "{}"), ["overview", "sns", "list"])).status, 200);
+  assert.deepEqual(seen, [{ url: "http://api.test/storefront/v1/member/owner/overview/sns/", ctype: "multipart" }, { url: "http://api.test/storefront/v1/member/owner/overview/sns/list/", ctype: "json" }]);
 });

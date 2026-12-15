@@ -242,3 +242,63 @@ html[data-theme="dark"] .sms-app { --ov-green: #5FD3A2; --ov-amber: #F2C055; --o
 .sms-app .ov-tr-conv strong { font-size: 24px; font-weight: 700; color: var(--ov-amber); font-variant-numeric: tabular-nums; }
 .sms-app .ov-tr-note { margin: 14px 0 0; font-size: 14px; color: var(--text-2); }
 @media (max-width: 599.98px) { .sms-app .ov-tr-list li { grid-template-columns: 132px minmax(0, 1fr) minmax(40px, auto); gap: 10px; } }
+
+/* Overview v2 (ClickUp z8uq9muqqw, z8uq9muqnv; H69-FIX-1): the SNS tile, Order pipeline, Daily sales, per-funnel Traffic and the pop-ups. TWC blue bars, gold for the owner's move and for today. */
+.sms-app .ov-kpi-btn { display: block; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; font-size: 32px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ov-blue); }
+.sms-app .ov-kpi-btn.ov-kpi-none { font-size: 18px; letter-spacing: 0; }
+.sms-app .ov-kpi-btn:hover { text-decoration: underline; }
+.sms-app .ov-kpi-btn:focus-visible, .sms-app .ov-link:focus-visible, .sms-app .ov-modal-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sms-app .ov-link { align-self: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--link); text-align: left; cursor: pointer; text-decoration: underline; }
+.sms-app .ov-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sms-app .ov-card-title, .sms-app .ov-daily h2, .sms-app .ov-pipe-card h2 { margin: 0; font-size: 20px; color: var(--ov-blue); }
+.sms-app .ov-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.sms-app .ov-daily, .sms-app .ov-pipe-card { padding: 24px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); box-shadow: none; }
+.sms-app .ov-pipe-card .ov-card-title { margin-bottom: 16px; }
+.sms-app .ov-total-pill { padding: 4px 12px; border-radius: 999px; background: var(--ov-in); color: var(--ov-blue); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.sms-app .ov-bars { display: flex; align-items: flex-end; gap: 2px; height: 140px; padding: 8px 6px 0; border-radius: 8px; background: var(--ov-in); }
+.sms-app .ov-bars i { flex: 1; min-width: 0; display: block; border-radius: 2px 2px 0 0; background: var(--ov-grey); opacity: .35; }
+.sms-app .ov-bars i.hi { background: var(--ov-bar); opacity: 1; }
+.sms-app .ov-bars i.today { background: var(--ov-gold); opacity: 1; }
+.sms-app .ov-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; color: var(--text-2); }
+.sms-app .ov-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
+.sms-app .ov-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sms-app .ov-legend b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.sms-app .ov-lg-blue { background: var(--ov-bar); }
+.sms-app .ov-lg-gold { background: var(--ov-gold); }
+.sms-app .ov-lg-tint { background: var(--ov-in); border: 1px solid var(--card-line); }
+.sms-app .ov-empty { margin: 0; padding: 36px 8px; text-align: center; font-size: 15px; color: var(--text-2); }
+.sms-app .ov-pipe { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.sms-app .ov-pipe-row { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(32px, auto); align-items: center; gap: 12px; }
+.sms-app .ov-pipe-lab { font-size: 15px; color: var(--text-2); }
+.sms-app .ov-pipe-bar { display: block; height: 10px; border-radius: 999px; background: var(--ov-in); overflow: hidden; }
+.sms-app .ov-pipe-bar i { display: block; height: 100%; border-radius: 999px; background: var(--ov-bar); }
+.sms-app .ov-pipe-bar i.gold { background: var(--ov-gold); }
+.sms-app .ov-pipe-n { text-align: right; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sms-app .ov-pipe-legend { margin: 16px 0 0; font-size: 13px; color: var(--text-2); }
+.sms-app .ov-return-rate { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--card-line); font-size: 15px; color: var(--text-2); }
+.sms-app .ov-return-rate strong { color: var(--text); }
+.sms-app .ov-funnel + .ov-funnel { margin-top: 24px; padding-top: 8px; border-top: 1px solid var(--card-line); }
+.sms-app .ov-funnel h3 { margin: 16px 0 0; font-size: 17px; font-weight: 700; color: var(--text); }
+.sms-app .ov-funnel .ov-tr-list { margin-top: 12px; padding-top: 0; border-top: 0; }
+.sms-app .ov-modal { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(5, 10, 30, .66); }
+.sms-app .ov-modal-box { box-sizing: border-box; width: 100%; max-width: 480px; max-height: calc(100dvh - 32px); overflow: auto; padding: 22px; border-radius: 12px; background: var(--card); color: var(--text); outline: none; }
+.sms-app .ov-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.sms-app .ov-modal-head h2 { margin: 0; font-size: 20px; }
+.sms-app .ov-modal-x { flex: none; width: 40px; height: 40px; border: 0; border-radius: 8px; background: none; font-size: 26px; line-height: 1; color: var(--text-2); cursor: pointer; }
+.sms-app .ov-modal-note { margin: 0 0 12px; font-size: 15px; color: var(--text-2); overflow-wrap: anywhere; }
+.sms-app .ov-modal-status { min-height: 20px; margin: 12px 0 0; font-size: 15px; overflow-wrap: anywhere; }
+.sms-app .ov-modal-actions { margin-top: 14px; }
+.sms-app .ov-file { display: block; max-width: 100%; font: inherit; font-size: 15px; color: var(--text); }
+.sms-app .ov-sns-list { font-size: 15px; color: var(--text-2); }
+.sms-app .ov-sns-ul { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
+.sms-app .ov-sns-ul li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--card-line); }
+.sms-app .ov-sns-ul strong { color: var(--text); overflow-wrap: anywhere; }
+.sms-app .ov-sns-ul span { color: var(--text-2); overflow-wrap: anywhere; }
+@media (max-width: 1199.98px) { .sms-app .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 599.98px) {
+  .sms-app .ov-daily, .sms-app .ov-pipe-card { padding: 18px 16px; }
+  .sms-app .ov-pipe-row { grid-template-columns: minmax(0, 110px) minmax(0, 1fr) minmax(28px, auto); gap: 8px; }
+  .sms-app .ov-kpi-btn { font-size: 24px; }
+  .sms-app .ov-kpi-btn.ov-kpi-none { font-size: 16px; }
+  .sms-app .ov-bars { height: 110px; }
+}

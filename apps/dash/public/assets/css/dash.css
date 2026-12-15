@@ -1843,3 +1843,63 @@ body.dash-app .ov-stack > .ref-card { flex: 0 0 auto; }
 /* Subscription Credit on Billing (B6). */
 #view-settings-billing .bl-credit { color: var(--text); font-weight: 600; }
 #view-settings-billing .bl-hcredit { display: block; font-size: 13px; }
+
+/* Overview v2 (ClickUp z8uq9muqqw, z8uq9muqnv; H69-FIX-1): the SNS tile, Order pipeline, Daily sales, per-funnel Traffic and the pop-ups. TWC blue bars, gold for the owner's move and for today. */
+body.dash-app .ov-kpi-btn { display: block; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; font-size: 32px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ov-blue); }
+body.dash-app .ov-kpi-btn.ov-kpi-none { font-size: 18px; letter-spacing: 0; }
+body.dash-app .ov-kpi-btn:hover { text-decoration: underline; }
+body.dash-app .ov-kpi-btn:focus-visible, body.dash-app .ov-link:focus-visible, body.dash-app .ov-modal-x:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+body.dash-app .ov-link { align-self: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--link); text-align: left; cursor: pointer; text-decoration: underline; }
+body.dash-app .ov-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+body.dash-app .ov-card-title, body.dash-app .ov-daily h2, body.dash-app .ov-pipe-card h2 { margin: 0; font-size: 20px; color: var(--ov-blue); }
+body.dash-app .ov-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+body.dash-app .ov-daily, body.dash-app .ov-pipe-card { padding: 24px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); box-shadow: none; }
+body.dash-app .ov-pipe-card .ov-card-title { margin-bottom: 16px; }
+body.dash-app .ov-total-pill { padding: 4px 12px; border-radius: 999px; background: var(--ov-in); color: var(--ov-blue); font-size: 14px; font-weight: 700; white-space: nowrap; }
+body.dash-app .ov-bars { display: flex; align-items: flex-end; gap: 2px; height: 140px; padding: 8px 6px 0; border-radius: 8px; background: var(--ov-in); }
+body.dash-app .ov-bars i { flex: 1; min-width: 0; display: block; border-radius: 2px 2px 0 0; background: var(--ov-grey); opacity: .35; }
+body.dash-app .ov-bars i.hi { background: var(--ov-bar); opacity: 1; }
+body.dash-app .ov-bars i.today { background: var(--ov-gold); opacity: 1; }
+body.dash-app .ov-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; color: var(--text-2); }
+body.dash-app .ov-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
+body.dash-app .ov-legend span { display: inline-flex; align-items: center; gap: 6px; }
+body.dash-app .ov-legend b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+body.dash-app .ov-lg-blue { background: var(--ov-bar); }
+body.dash-app .ov-lg-gold { background: var(--ov-gold); }
+body.dash-app .ov-lg-tint { background: var(--ov-in); border: 1px solid var(--card-line); }
+body.dash-app .ov-empty { margin: 0; padding: 36px 8px; text-align: center; font-size: 15px; color: var(--text-2); }
+body.dash-app .ov-pipe { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+body.dash-app .ov-pipe-row { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(32px, auto); align-items: center; gap: 12px; }
+body.dash-app .ov-pipe-lab { font-size: 15px; color: var(--text-2); }
+body.dash-app .ov-pipe-bar { display: block; height: 10px; border-radius: 999px; background: var(--ov-in); overflow: hidden; }
+body.dash-app .ov-pipe-bar i { display: block; height: 100%; border-radius: 999px; background: var(--ov-bar); }
+body.dash-app .ov-pipe-bar i.gold { background: var(--ov-gold); }
+body.dash-app .ov-pipe-n { text-align: right; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+body.dash-app .ov-pipe-legend { margin: 16px 0 0; font-size: 13px; color: var(--text-2); }
+body.dash-app .ov-return-rate { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--card-line); font-size: 15px; color: var(--text-2); }
+body.dash-app .ov-return-rate strong { color: var(--text); }
+body.dash-app .ov-funnel + .ov-funnel { margin-top: 24px; padding-top: 8px; border-top: 1px solid var(--card-line); }
+body.dash-app .ov-funnel h3 { margin: 16px 0 0; font-size: 17px; font-weight: 700; color: var(--text); }
+body.dash-app .ov-funnel .ov-tr-list { margin-top: 12px; padding-top: 0; border-top: 0; }
+body.dash-app .ov-modal { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(5, 10, 30, .66); }
+body.dash-app .ov-modal-box { box-sizing: border-box; width: 100%; max-width: 480px; max-height: calc(100dvh - 32px); overflow: auto; padding: 22px; border-radius: 12px; background: var(--card); color: var(--text); outline: none; }
+body.dash-app .ov-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+body.dash-app .ov-modal-head h2 { margin: 0; font-size: 20px; }
+body.dash-app .ov-modal-x { flex: none; width: 40px; height: 40px; border: 0; border-radius: 8px; background: none; font-size: 26px; line-height: 1; color: var(--text-2); cursor: pointer; }
+body.dash-app .ov-modal-note { margin: 0 0 12px; font-size: 15px; color: var(--text-2); overflow-wrap: anywhere; }
+body.dash-app .ov-modal-status { min-height: 20px; margin: 12px 0 0; font-size: 15px; overflow-wrap: anywhere; }
+body.dash-app .ov-modal-actions { margin-top: 14px; }
+body.dash-app .ov-file { display: block; max-width: 100%; font: inherit; font-size: 15px; color: var(--text); }
+body.dash-app .ov-sns-list { font-size: 15px; color: var(--text-2); }
+body.dash-app .ov-sns-ul { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
+body.dash-app .ov-sns-ul li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--card-line); }
+body.dash-app .ov-sns-ul strong { color: var(--text); overflow-wrap: anywhere; }
+body.dash-app .ov-sns-ul span { color: var(--text-2); overflow-wrap: anywhere; }
+@media (max-width: 1199.98px) { body.dash-app .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 599.98px) {
+  body.dash-app .ov-daily, body.dash-app .ov-pipe-card { padding: 18px 16px; }
+  body.dash-app .ov-pipe-row { grid-template-columns: minmax(0, 110px) minmax(0, 1fr) minmax(28px, auto); gap: 8px; }
+  body.dash-app .ov-kpi-btn { font-size: 24px; }
+  body.dash-app .ov-kpi-btn.ov-kpi-none { font-size: 16px; }
+  body.dash-app .ov-bars { height: 110px; }
+}

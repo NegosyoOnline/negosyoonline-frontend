@@ -82,7 +82,11 @@
     if (!nodes.length) return Promise.resolve();
     return sites().then(function (r) {
       var site = r.ok ? pick(r.sites) : null, url = site ? storeUrl(site, "pack") : "";
-      if (url) Array.prototype.forEach.call(nodes, function (a) { a.setAttribute("href", url); });
+      /* an Overview card names the Orders card it opens with data-orders-filter (review, ready, needs_attention): the store's Orders page takes it as ?filter= */
+      if (url) Array.prototype.forEach.call(nodes, function (a) {
+        var f = a.getAttribute("data-orders-filter");
+        a.setAttribute("href", url + (f && /^[a-z_]{1,24}$/.test(f) ? (url.indexOf("?") < 0 ? "?" : "&") + "filter=" + f : ""));
+      });
     });
   }
   /* The Orders menu is for an Account with sites and none of them a Santé site (the launch scope has no such site); everyone else has it in the Santé Dashboard. */

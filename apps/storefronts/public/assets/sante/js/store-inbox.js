@@ -603,7 +603,7 @@
   function fresh() {
     return { site: null, state: "loading", fail: null, items: [], filter: "all", stNext: null, chat: null,
       closing: false, pick: null, hold: {}, settle: [], sel: null, selName: "", thread: null, tstate: "", tfail: null, drafts: {}, notice: null, key: null, sending: false,
-      mode: MODE, tab: "", setOn: "", bulkTab: null, schedTab: null, q: "", qText: "", qTimer: null, status: "open", unread: "", answered: "", pool: [], cmNext: null, more: { conv: false, cm: false }, ex: { conv: false, cm: false } };
+      mode: MODE, tab: "", setOn: "", bulkTab: null, schedTab: null, q: "", qText: "", qTimer: null, status: "open", unread: /[?&]unread=1(?:&|$)/.test(location.search || "") ? "1" : "", answered: "", pool: [], cmNext: null, more: { conv: false, cm: false }, ex: { conv: false, cm: false } };
   }
   function reveal(on) {
     Array.prototype.forEach.call(document.querySelectorAll("[data-inbox-nav]"), function (n) { n.hidden = !on; });

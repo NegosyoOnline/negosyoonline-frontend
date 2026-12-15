@@ -258,6 +258,42 @@ export function lessonContent(l: Lesson): Markup {
 </div>`;
 }
 
+/** A locked lesson reached from a module link (?c=<course>): the page keeps the lesson page's look, with no player, and lists every lesson of
+    that lesson's module, locked rows included, plus Prev/Next Module. null when the course holds no such lesson (the plain message is used). */
+export function lockedModuleContent(c: CourseDetail, lessonId: string): Markup | null {
+  const at = c.modules.findIndex((m) => m.lessons.some((l) => l.id === lessonId));
+  if (at < 0) return null;
+  const m = c.modules[at];
+  const first = (x: CourseDetail["modules"][number] | undefined): string => x?.lessons[0]?.id ?? "";
+  const prev = c.modules[at - 1];
+  const next = c.modules[at + 1];
+  const number = (x: CourseDetail["modules"][number], i: number): number => x.module_number || i + 1;
+  const done = m.lessons.filter((x) => x.completed).length;
+  const total = m.lessons.length;
+  const percent = total ? Math.round((done / total) * 100) : 0;
+  return html`<div class="tr-page tr-in-phq" data-tr="lesson-locked" data-module="${m.id}">
+  <a class="tr-crumb" href="${ACADEMY_PATH}" data-tr="back">&larr; Back to Academy</a>
+  <div class="tr-lgrid">
+    <div>
+      <div class="tr-player tr-player-msg"><p>${LOCK} Module ${number(m, at)}: ${m.title} is locked.</p></div>
+      <section class="tr-lmeta">
+        <h1>Module ${number(m, at)}: ${m.title}</h1>
+        <p class="tr-meta">${plural(total, "lesson")}</p>
+        <p class="tr-unlock"><span aria-hidden="true">&#128275;</span><span>${LOCKED_LINE} Lessons unlock in order: watch at least 90% of a lesson to unlock the next one.</span></p>
+      </section>
+    </div>
+    <aside class="tr-plist" aria-label="Lessons in this module">
+      <div class="tr-plist-head"><div class="tr-eyebrow">${c.title}</div><h2>${m.title}</h2>${progressBar(percent, "Module progress")}<p class="tr-hero-meta" id="tr-plist-done" data-done="${done}" data-total="${total}">${done} of ${total} lessons complete</p></div>
+      ${m.lessons.map((x) => lessonRowMarkup(x, c.id))}
+      <div class="tr-plist-foot">
+        ${prev && first(prev) ? html`<a href="${lessonHref(first(prev), c.id)}">&larr; Prev Module ${number(prev, at - 1)}</a>` : html`<span class="tr-dis">&larr; Prev Module</span>`}
+        ${next && first(next) ? html`<a href="${lessonHref(first(next), c.id)}">Next Module ${number(next, at + 1)} &rarr;</a>` : html`<span class="tr-dis">Next Module &rarr;</span>`}
+      </div>
+    </aside>
+  </div>
+</div>`;
+}
+
 /** A locked lesson (409): a plain message and the way back. */
 export function lockedContent(): Markup {
   return html`<div class="tr-page tr-in-phq" data-tr="lesson-locked"><h2 class="tr-h2">Lesson locked</h2>

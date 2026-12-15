@@ -71,7 +71,7 @@ test("clicking a course's Edit opens the course editor in place, reading it thro
   const t = await open({
     "GET /training/courses/": { status: 200, body: { courses: [COURSE] } },
     "GET /training/courses/crs1/": { status: 200, body: { ...COURSE, modules: [{ id: "m1", title: "Basics", order: 1, active: true, lessons: [{ id: "l1", title: "Lesson 1", duration: "5:00", description: "", video_url: "", video: { kind: "none", status: "none", embed_url: null, needs_video: true }, image_url: null, active: true, order: 1 }] }] } },
-    "GET /training/courses/crs1/watch/": { status: 200, body: { course_id: "crs1", lessons: [] } },
+    "GET /training/courses/crs1/watch/": { status: 200, body: { course_id: "crs1", lessons: [{ id: "l1", title: "Lesson 1", members: [{ member_id: "m9", name: "Ana Member", percent: 40, completed: false }] }] } },
   });
   const edit = t.all((n) => n.tagName === "A" && n.attrs.href === "/training/course/?id=crs1")[0];
   assert.ok(edit, "an Edit link to the course");
@@ -79,6 +79,10 @@ test("clicking a course's Edit opens the course editor in place, reading it thro
   for (let i = 0; i < 10; i++) await tick();
   assert.ok(t.text().includes("Modules and lessons") && t.text().includes("Lesson 1"), t.text().slice(0, 300) + " :: " + t.calls.join(" | "));
   assert.ok(t.calls.includes("GET /dashboard/store/api/training/courses/crs1/"));
+  // H69-FIX-1: Watch progress is not in Training (it moves to Partnership > Contacts): no card, no member names, no call to the watch route.
+  assert.ok(!t.text().includes("Watch progress") && !t.text().includes("Ana Member"), "no Watch progress card");
+  assert.ok(!t.calls.some((c) => c.includes("/watch")), t.calls.join(" | "));
+  assert.equal(t.all((n) => n.attrs.id === "tc-watch").length, 0);
 });
 
 test("pure helpers: Philippine time, the course body, the live body, moving a row", async () => {

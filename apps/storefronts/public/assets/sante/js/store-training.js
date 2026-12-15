@@ -1,5 +1,5 @@
 /* The store owner's Training editor in the Command Center (ClickUp z8uq9m92fv, step 2b), ported from apps/dash/public/assets/js/training.js: the course
-   list (Courses, Archive), the course editor (modules, lessons, order, on/off, pictures, the lesson video upload, each member's watched percent) and the live
+   list (Courses, Archive), the course editor (modules, lessons, order, on/off, pictures, the lesson video upload) and the live
    trainings. It is a Command Center module: window.NOStoreTraining = { mount(panel, { D }), unmount() }, mounted into #phq-training-panel on
    /dashboard/command-center/#training. The calls keep the dash's own paths ("/sites/<id>/training/..."); window.NOOwner (owner-dash.js) drops the site part and
    the proxy /dashboard/store/api/ passes them on to the owner routes (apps/members/api_owner_training.py), which run the dash's own training services for the
@@ -96,21 +96,6 @@
   function uploadOk(u) {
     return !!u && typeof u === "object" && hostOk(u.endpoint) && u.video_id != null && String(u.video_id) !== "" && u.library_id != null && String(u.library_id) !== ""
       && typeof u.signature === "string" && u.signature !== "" && u.expires != null && String(u.expires) !== "";
-  }
-  /* The watch answer as [{id, title, members: [{id, name, percent, completed}]}]; a row the page cannot draw is left out. */
-  function watchRows(d) {
-    var list = d && Array.isArray(d.lessons) ? d.lessons : [];
-    return list.map(function (x) {
-      if (!x || typeof x !== "object") return null;
-      var id = x.id || x.lesson_id, title = typeof x.title === "string" ? x.title : "";
-      if (typeof id !== "string" || !id || !title) return null;
-      var members = (Array.isArray(x.members) ? x.members : []).map(function (m) {
-        if (!m || typeof m !== "object" || typeof m.name !== "string" || !m.name) return null;
-        var n = typeof m.percent === "number" && isFinite(m.percent) ? Math.max(0, Math.min(100, Math.round(m.percent))) : 0;
-        return { id: String(m.member_id || m.id || m.name), name: m.name, percent: n, completed: m.completed === true };
-      }).filter(Boolean);
-      return { id: id, title: title, members: members };
-    }).filter(Boolean);
   }
 
   function hasErrors(errors) { for (var k in errors) { if (Object.prototype.hasOwnProperty.call(errors, k)) return true; } return false; }
@@ -252,7 +237,7 @@
       else { S.course = d; if (!Array.isArray(S.course.modules)) S.course.modules = []; }
       render(); setNav(true);
       if (view === "training") sharedList(mine);
-      if (view === "training-course") { resumeVideos(mine); loadWatch(mine); }
+      if (view === "training-course") { resumeVideos(mine); }
     });
   }
   /* "From <source store>": what the content source offers, and the Share switch when this site is the source (shared-content.js). */
@@ -498,8 +483,6 @@
     var back = link("← Your courses", href("/training/"), "te-back"); r.appendChild(back);
     r.appendChild(courseCard(c));
     r.appendChild(modulesCard(c));
-    var holder = h("div", "te-watch-holder"); holder.setAttribute("id", "tc-watch"); r.appendChild(holder);
-    fillWatch(holder);
   }
   /* A video the API says is still processing (the page was reloaded, or another tab uploaded it) is followed until it is ready. */
   function resumeVideos(mine) {
@@ -508,36 +491,6 @@
       var st = vstate(l.id); st.phase = "processing"; changed(l.id); pollVideo(l.id, mine);
     }); });
     if (S.course.modules.some(function (m) { return (m.lessons || []).some(function (l) { return !!VIDEOS[l.id]; }); })) render();
-  }
-  /* "Watch progress": the members of this store and the furthest percent each has watched, per lesson. */
-  function loadWatch(mine) {
-    D.call("GET", base() + "courses/" + S.courseId + "/watch/", null, true).then(function (res) {
-      if (mine !== token || !S || res.status === 401 || !res.ok) return;
-      S.watch = watchRows(res.data);
-      var holder = byId("tc-watch"); if (holder) fillWatch(holder);
-    });
-  }
-  function fillWatch(holder) {
-    clear(holder);
-    if (!S || !S.watch) return;
-    var s = card("watch", "Watch progress");
-    S.watch.forEach(function (ls) {
-      var block = h("div", "te-watch-lesson");
-      block.appendChild(h("h4", "te-lesson-title", ls.title));
-      if (ls.members.length) {
-        var ul = h("ul", "te-list");
-        ls.members.forEach(function (mm) {
-          var li = h("li", "te-row"), main = h("div", "te-row-main");
-          main.appendChild(h("p", "te-row-title", mm.name));
-          var meta = h("p", "te-meta", mm.percent > 0 || !mm.completed ? "Watched " + mm.percent + "%" : "");
-          if (mm.completed) meta.appendChild(h("span", "chip chip-ok" + (meta.textContent ? " te-off" : ""), "Completed"));
-          main.appendChild(meta); li.appendChild(main); ul.appendChild(li);
-        });
-        block.appendChild(ul);
-      }
-      s.appendChild(block);
-    });
-    holder.appendChild(s);
   }
   function courseCard(c) {
     var st = courseChip(c), s = card("course", "Course details", st);

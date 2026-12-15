@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { localMediaOrigin } from "./src/lib/local-media.ts";
+import { localMediaOrigin, localStreamOrigin } from "./src/lib/local-media.ts";
 
 /* Storefront pages are finished HTML from route handlers (src/app), with the approved CSS,
    JS and images served from /public. No page carries an inline script, so script-src stays
@@ -65,10 +65,11 @@ const productsCsp = policy(["https://iframe.mediadelivery.net"]);
 /* The Command Center (/dashboard/command-center/, ClickUp z8uq9m92fv, 2b) holds the owner's Training editor: a lesson's video preview frames the same embed hosts as the
    member lesson player, and the lesson video goes from the browser to Bunny Stream's TUS endpoint with the signed upload the API gives (the dash's tusOrigin). Only that path. */
 const COMMAND_CENTER = "dashboard/command-center";
+const LOCAL_STREAM = localStreamOrigin(); // local development only: the Bunny Stream stand-in (src/lib/local-media.ts); "" everywhere else
 const commandCenterCsp = policy([
   "https://www.youtube.com", "https://youtube.com", "https://www.youtube-nocookie.com", "https://youtube-nocookie.com",
-  "https://player.vimeo.com", "https://iframe.mediadelivery.net",
-], false, false, false, ["https://video.bunnycdn.com"]);
+  "https://player.vimeo.com", "https://iframe.mediadelivery.net", ...(LOCAL_STREAM ? [LOCAL_STREAM] : []),
+], false, false, false, ["https://video.bunnycdn.com", ...(LOCAL_STREAM ? [LOCAL_STREAM] : [])]);
 
 /* The other Pixel pages: the home page, the checkout page (not its /check, /qr/ or post-placement paths) and the onboarding address
    page (the Purchase fires there; no other onboarding path, no access link, no completed page). */

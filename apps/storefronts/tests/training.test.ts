@@ -230,6 +230,43 @@ test("a locked lesson (409) shows a plain message with the way back, and no play
   assert.match(noHint, /href="\/dashboard\/partnership\/#academy">Back to Academy/);
 });
 
+test("H69-FIX-1: Next Module on a locked module lists all of that module's lessons, locked, with no player and the same lesson-list look", async () => {
+  const f = fake({ ...mkBase(), "member/training/lessons/lsn_3": [err(409, "lesson_locked")], "member/training/courses/crs_1": [ok(DETAIL)] });
+  const r = await lessonPage(dashOf(f, TOKEN, new Request("http://www.santetest.com/dashboard/training/lesson/lsn_3/?c=crs_1")), "lsn_3");
+  assert.equal(r.status, 409);
+  const body = await text(r);
+  assert.match(body, /data-tr="lesson-locked" data-module="mdl_2"/);
+  assert.match(body, /<aside class="tr-plist"/);
+  for (const id of ["lsn_3", "lsn_4"]) assert.match(body, new RegExp(`<div class="tr-ls tr-ls-lock" data-lesson="${id}"><span class="sr-only">Locked: </span>`));
+  assert.doesNotMatch(body, /href="\/dashboard\/training\/lesson\/lsn_[34]\//, "a locked lesson is not a link");
+  assert.doesNotMatch(body, /<iframe/);
+  assert.match(body, /Module 2: Orders/);
+  assert.match(body, /0 of 2 lessons complete/);
+  assert.match(body, /<a href="\/dashboard\/training\/lesson\/lsn_1\/\?c=crs_1">&larr; Prev Module 1<\/a>/);
+  assert.match(body, /<span class="tr-dis">Next Module &rarr;<\/span>/);
+  assert.match(body, /Back to Academy/);
+});
+
+test("H69-FIX-1: from the lesson page, Next Module links to the next module's first lesson carrying the course, so the locked module list can show", async () => {
+  const body = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON())] })), "lsn_2"));
+  assert.match(body, /<a href="\/dashboard\/training\/lesson\/lsn_3\/\?c=crs_1">Next Module 2 &rarr;<\/a>/);
+});
+
+test("H69-FIX-1: a locked lesson with no course in the address, a bad course id, or a course that cannot be read keeps the plain message", async () => {
+  for (const [url, extra] of [
+    ["http://www.santetest.com/dashboard/training/lesson/lsn_3/", {}],
+    ["http://www.santetest.com/dashboard/training/lesson/lsn_3/?c=a%20b", {}],
+    ["http://www.santetest.com/dashboard/training/lesson/lsn_3/?c=crs_1", { "member/training/courses/crs_1": [err(500)] }],
+    ["http://www.santetest.com/dashboard/training/lesson/lsn_3/?c=crs_9", { "member/training/courses/crs_9": [ok(COURSE({ id: "crs_9", modules: [] }))] }],
+  ] as [string, Record<string, Reply[]>][]) {
+    const r = await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_3": [err(409, "lesson_locked")], ...extra }), TOKEN, new Request(url)), "lsn_3");
+    assert.equal(r.status, 409, url);
+    const body = await text(r);
+    assert.match(body, /Finish the lesson before this one first\./, url);
+    assert.doesNotMatch(body, /<aside class="tr-plist"/, url);
+  }
+});
+
 test("H8: a lesson opens inside the Partnership frame: rank hero and vertical menu stay, the Academy card body is the lesson, with a way back to the Academy list", async () => {
   const body = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON())] })), "lsn_2"));
   assert.match(body, /data-md-page="partnership-lesson"/);

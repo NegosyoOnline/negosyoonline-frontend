@@ -516,6 +516,36 @@ test("the data block and the notice add no inline script: the page policy for sc
   for (const attrs of scripts) assert.ok(/type="application\/json"/.test(attrs) || /\ssrc="\/assets\/sante\/js\/meta-pixel\.js\?v=/.test(` ${attrs}`));
 });
 
+test("local Stream stand-in (dev only): only the Command Center's policy gains the one loopback origin, and only when it is set and valid", async () => {
+  const keep = process.env.STOREFRONT_LOCAL_STREAM_ORIGIN;
+  const cc = async (tag: string) => {
+    const cfg = (await import(`../next.config.ts?${tag}`)).default as typeof nextConfig;
+    const rules = (await cfg.headers!()) as Rule[];
+    const all = rules.flatMap((r) => r.headers.filter((h) => h.key === "Content-Security-Policy").map((h) => ({ source: r.source, value: h.value })));
+    return { cc: all.filter((r) => r.source.includes("dashboard/command-center") && !r.source.includes("(?!")).map((r) => r.value), others: all.filter((r) => !r.source.includes("dashboard/command-center") || r.source.includes("(?!")).map((r) => r.value) };
+  };
+  const dir = (csp: string, name: string) => csp.split("; ").find((d) => d.startsWith(name)) ?? "";
+  try {
+    delete process.env.STOREFRONT_LOCAL_STREAM_ORIGIN;
+    const off = await cc("s-unset");
+    assert.equal(off.cc.length, 1);
+    assert.ok(!/127\.0\.0\.1/.test(off.cc[0]));
+    assert.match(dir(off.cc[0], "connect-src"), /https:\/\/video\.bunnycdn\.com/);
+    process.env.STOREFRONT_LOCAL_STREAM_ORIGIN = "http://127.0.0.1:8044";
+    const on = await cc("s-on");
+    assert.ok(dir(on.cc[0], "connect-src").endsWith("https://video.bunnycdn.com http://127.0.0.1:8044"), dir(on.cc[0], "connect-src"));
+    assert.ok(dir(on.cc[0], "frame-src").endsWith("https://iframe.mediadelivery.net http://127.0.0.1:8044"), dir(on.cc[0], "frame-src"));
+    for (const v of on.others) assert.ok(!v.includes("8044"), "no other page widens");
+    for (const [i, bad] of ["https://127.0.0.1:8044", "http://evil.test:8044", "http://127.0.0.1:8044/x", "*"].entries()) {
+      process.env.STOREFRONT_LOCAL_STREAM_ORIGIN = bad;
+      const r = await cc("s-bad" + i);
+      assert.ok(!/127\.0\.0\.1|evil/.test(r.cc[0]), bad);
+    }
+  } finally {
+    if (keep === undefined) delete process.env.STOREFRONT_LOCAL_STREAM_ORIGIN; else process.env.STOREFRONT_LOCAL_STREAM_ORIGIN = keep;
+  }
+});
+
 test("local media (dev only): the CSP gains the one loopback origin only when it is set and valid", async () => {
   const keep = process.env.STOREFRONT_LOCAL_MEDIA_ORIGIN;
   const imgSrc = async (tag: string) => {

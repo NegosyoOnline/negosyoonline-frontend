@@ -47,6 +47,8 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   const filter = (): Obj => (query.filter !== undefined && FILTER.test(query.filter) ? { filter: query.filter } : {});
 
   if (GET && rest === "ping") return to("ping");
+  // Overview figures (ClickUp z8uq9muqqw): the Command Center Overview reads its figures with one POST, no body fields (Django takes the store from the session)
+  if (POST && rest === "overview") return to("overview");
   // Package orders and Registrations
   // J&T bulk file (ClickUp z8uq9mrmka): one POST, the .xls of every Ready-to-ship order of the store (Django answers 422 when there is none)
   if (POST && rest === "jnt-export") return to("jnt-export", {}, true);
@@ -155,8 +157,6 @@ export function inboxPlan(method: string, segments: readonly string[], query: Re
   if (GET && rest === "inquiries/comments") return to("inquiries/comments", pick(COMMENT_KEYS));
   if (GET && m(`inquiries/comments/${REF}`)) return to(rest);
   if (POST && m(`inquiries/comments/${REF}/(read|reply|private-reply|hide)`)) return to(rest, b);
-  // Overview figures (ClickUp z8uq9muqqw): the Command Center Overview reads its figures with one POST, no body fields (Django takes the store from the session)
-  if (POST && rest === "overview") return to("overview");
   return null;
 }
 

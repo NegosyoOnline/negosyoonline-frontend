@@ -114,7 +114,10 @@ test("rendered from the empty payload: 4 KPI tiles, 4 needs-action items, and th
   assert.deepEqual(has(t.body, "ov-need-txt").map((n: { all: (f: (x: { tagName: string }) => boolean) => { textContent: string }[] }) => n.all((x) => x.tagName === "STRONG")[0].textContent), ["Payments to review", "Ready to book", "Pending Withdrawal", "Member registrations"]);
   assert.equal(has(t.body, "ov-pill").length, 0);
   const text = t.body.textContent;
-  for (const s of ["Order Monitoring", "Money to watch", "Top products this month", "Traffic and conversion", "No sales yet this month.", "0 orders · Not verified", "0.0%"]) assert.ok(text.includes(s), s);
+  for (const s of ["Order Monitoring", "Money to watch", "Top products this month", "Traffic and conversion", "No sales yet this month.", "0 orders · Not verified"]) assert.ok(text.includes(s), s);
+  assert.deepEqual(has(t.body, "ov-tr-list")[0].all((n: { tagName: string }) => n.tagName === "STRONG").map((n: { textContent: string }) => n.textContent), ["-", "-", "-", "-"]); // no traffic source yet: never 0
+  assert.deepEqual(has(t.body, "ov-tr-conv")[0].all((n: { tagName: string }) => n.tagName === "STRONG").map((n: { textContent: string }) => n.textContent), ["-", "-"]);
+  assert.deepEqual(has(t.body, "ov-amt").map((n: { textContent: string }) => n.textContent), ["₱0", "-", "-"]); // payment proofs keeps its ₱0; COD and pending have no source
 });
 
 test("needs-action items link to the store Orders page where there is one; the other two are plain cards", () => {

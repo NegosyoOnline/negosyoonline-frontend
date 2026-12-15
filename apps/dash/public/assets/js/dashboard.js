@@ -466,8 +466,8 @@
     function orders(o, tail) { var c = num(o.orders); return c === null ? "" : c + (c === 1 ? " order" : " orders") + tail; }
     var rows = [
       ["Payment proofs awaiting review", (num(pay.orders) === null ? "0 orders · Not verified" : orders(pay, " · Not verified")), peso(pay.amount), "amber"],
-      ["COD remittance to confirm", (num(cod.orders) === null ? "" : cod.orders + " delivered product " + (cod.orders === 1 ? "order" : "orders")), peso(cod.amount), "amber"],
-      ["Pending member earnings", "Not yet available for withdrawal", peso(pend.amount), "blue"]
+      ["COD remittance to confirm", (num(cod.amount) === null ? "Not yet" : num(cod.orders) === null ? "" : cod.orders + " delivered product " + (cod.orders === 1 ? "order" : "orders")), peso(cod.amount), "amber", true],
+      ["Pending member earnings", (num(pend.amount) === null ? "Not yet" : "Not yet available for withdrawal"), peso(pend.amount), "blue", true]
     ];
     var card = D.el("section", { "class": "dash-card ov-money", "aria-labelledby": "h-money" });
     card.appendChild(D.el("h2", { id: "h-money" }, "Money to watch"));
@@ -479,7 +479,7 @@
       l.appendChild(D.el("strong", {}, r[0]));
       if (r[1]) l.appendChild(D.el("span", {}, r[1]));
       li.appendChild(l);
-      li.appendChild(D.el("span", { "class": "ov-amt ov-" + r[3] }, r[2] === null ? "₱0" : r[2]));
+      li.appendChild(D.el("span", { "class": "ov-amt ov-" + r[3] }, r[2] === null ? (r[4] ? "-" : "₱0") : r[2])); /* a null COD or pending amount has no source yet: "-", never ₱0 (r[4]); zero stays ₱0 */
       list.appendChild(li);
     });
     card.appendChild(list);
@@ -489,7 +489,7 @@
   /* Top products and Traffic and conversion. Both read optional kpis objects (kpis.top_products.items[] and kpis.traffic); a missing figure reads 0, a rate is 0.0% when its denominator is 0, and nothing is invented. */
   function cnt(v) { v = num(v); return v === null ? 0 : v; }
   function whole(v) { return cnt(v).toLocaleString("en-PH", { maximumFractionDigits: 0 }); }
-  function rate(a, b) { a = cnt(a); b = cnt(b); return (b > 0 ? a / b * 100 : 0).toFixed(1) + "%"; }
+  function rate(a, b) { if (num(a) === null || num(b) === null) return "-"; return (b > 0 ? a / b * 100 : 0).toFixed(1) + "%"; }
 
   function topProducts(k) {
     var t = obj(k.top_products), items = Array.isArray(t.items) ? t.items.slice(0, 5) : [];
@@ -536,7 +536,7 @@
       var track = D.el("span", { "class": "ov-tr-track", "aria-hidden": "true" }), fill = D.el("span", { "class": "ov-tr-fill" });
       fill.style.width = max > 0 && v / max >= 0.02 ? (v / max * 100) + "%" : "0%"; /* under 2% a bar is only a dot, so the number alone carries it */
       track.appendChild(fill); li.appendChild(track);
-      li.appendChild(D.el("strong", {}, whole(v)));
+      li.appendChild(D.el("strong", {}, num(r[1]) === null ? "-" : whole(v))); /* a null figure has no source: "-" and an empty bar; only a server number shows as a number */
       list.appendChild(li);
     });
     card.appendChild(list);
@@ -1433,7 +1433,7 @@
 
   window.NOOnboarding = { util: { setupView: setupView, step2Slot: step2Slot, countOf: countOf, siteNameError: siteNameError,
     createBody: createBody, createOutcome: createOutcome, saveOutcome: saveOutcome, prefill: prefill,
-    detailsErrors: detailsErrors, liveStatus: liveStatus, suffixOf: suffixOf, overviewRead: overviewRead } };
+    detailsErrors: detailsErrors, liveStatus: liveStatus, suffixOf: suffixOf, overviewRead: overviewRead, moneyToWatch: moneyToWatch, traffic: traffic } };
 
   D.requireAccount("dashboard").then(function (account) {
     account0 = account || {};

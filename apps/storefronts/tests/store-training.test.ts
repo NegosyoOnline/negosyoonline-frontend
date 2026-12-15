@@ -70,13 +70,13 @@ test("a course lists its modules and lessons, locked ones without a link", async
     { id: "les1", title: "Lesson 1", duration: "5:00", image_url: null, completed: true, locked: false }, { id: "les2", title: "Lesson 2", duration: "", image_url: null, completed: false, locked: false }] }, { id: "m2", title: "More", order: 2, module_number: 2, completed_lessons: 0, total_lessons: 1, lessons: [{ id: "les3", title: "Lesson 3", duration: "", image_url: null, completed: false, locked: true }] }] } } }, "#/course/crs1");
   const root = t.doc.getElementById("phq-training-panel")!;
   const rows = root.all((n) => n.classList.contains("tr-ls"));
-  assert.deepEqual(rows.map((r) => [r.tagName, r.attrs.href ?? ""]), [["A", "#/lesson/les1"], ["A", "#/lesson/les2"], ["DIV", ""]]);
+  assert.deepEqual(rows.map((r) => [r.tagName, r.attrs["data-lesson"]]), [["A", "les1"], ["A", "les2"], ["DIV", "les3"]]);
   assert.ok(root.textContent.includes("Continue: Lesson 2"));
 });
 
 test("pure helpers: the embed rule, the route, the resume lesson", async () => {
   const t = await open({});
-  const u = (t.window.NOTraining as { util: Record<string, (...a: unknown[]) => unknown> }).util;
+  const u = (t.window.NOStoreTraining as { util: Record<string, (...a: unknown[]) => unknown> }).util;
   assert.equal(u.embedUrl("https://iframe.mediadelivery.net/embed/123/abcdef12-3456"), "https://iframe.mediadelivery.net/embed/123/abcdef12-3456");
   assert.equal(u.embedUrl("https://iframe.mediadelivery.net/embed/123/abcdef12-3456?x=1"), "https://iframe.mediadelivery.net/embed/123/abcdef12-3456");
   assert.equal(u.embedUrl("http://www.youtube.com/embed/dQw4w9WgXcQ"), "");

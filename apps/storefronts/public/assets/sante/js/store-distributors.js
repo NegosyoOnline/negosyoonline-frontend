@@ -145,6 +145,11 @@
     var list = d && Array.isArray(d.ranks) ? d.ranks.filter(function (x) { return x && typeof x.code === "string" && typeof x.label === "string"; }).map(function (x) { return [x.code, x.label]; }) : [];
     return list.length ? list : RANKS;
   }
+  /* Main Group (H69-FIX-1, Coach Ed 2026-12-16: follow Add/edit contacts): Affiliate, Member, Distributor, in the contacts order; it is sent as the API's `type`. Rank belongs to a Distributor only, so it shows only then. */
+  var GROUPS = [["affiliate", "Affiliate"], ["member", "Member"], ["distributor", "Distributor"]];
+  function ladder(list) { return list.filter(function (x) { return x[0] !== "affiliate"; }); } /* Affiliate moved out of Rank into Main Group */
+  function kindOf(r) { return r && (r.rank === "affiliate" || r.membership_type === "affiliate") ? "affiliate" : (r && r.membership_type === GROUPS[1][0] ? GROUPS[1][0] : "distributor"); }
+  function kindLabel(k) { for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i][0] === k) return GROUPS[i][1]; return "Distributor"; }
   function isAff(r) { return !!r && r.rank === "affiliate"; }
   function rankLabel(r, list) {
     if (typeof r.rank_label === "string" && r.rank_label) return r.rank_label;
@@ -227,28 +232,34 @@
       username: labelled("ds-add-username", "Username", textBox("ds-add-username", { max: 80 })),
       mobile: labelled("ds-add-mobile", "Mobile number", textBox("ds-add-mobile", { type: "tel", mode: "tel", max: 20, ph: "09XX XXX XXXX or +CC number" }), "Philippine: 09... Overseas: + and the country code, kept as typed."),
       first_name: labelled("ds-add-first", "First name", textBox("ds-add-first", { max: 60 })),
-      last_name: labelled("ds-add-last", "Last name", textBox("ds-add-last", { max: 60 }))
+      last_name: labelled("ds-add-last", "Last name", textBox("ds-add-last", { max: 60 })),
+      email: labelled("ds-add-email", "Email address", textBox("ds-add-email", { type: "email", mode: "email", max: 254, ph: "name@example.com" }), "Optional. It fills in their email when they claim their account.")
     };
     /* no +63 box here: the backend takes a Philippine or an overseas (+CC) number for every type, so the box stays plain and mobileBody() reads it */
-    var rankSel = selectOf("ds-add-rank", [["", "No rank"]].concat(list), "");
+    var kindSel = selectOf("ds-add-kind", GROUPS, "distributor"), kindBox = labelled("ds-add-kind-in", "Main group", h("div", "ds-rank"));
+    kindBox.input.appendChild(kindSel);
+    var rankSel = selectOf("ds-add-rank", [["", "No rank"]].concat(ladder(list)), "");
     var rankBox = labelled("ds-add-rank-in", "Rank", h("div", "ds-rank"));
     rankBox.input.appendChild(rankSel);
+    function paintRank() { rankBox.wrap.hidden = kindSel.value !== "distributor"; } /* Rank only for a Distributor */
     f.sponsor_username = labelled("ds-add-sponsor", "Sponsor username", textBox("ds-add-sponsor", { max: 80 }), "Optional. The username of the person who sponsored them.");
     f.diamond_username = labelled("ds-add-diamond", "Diamond username", textBox("ds-add-diamond", { max: 80 }), "Optional. The username of their assigned Diamond.");
     var general = h("p", "ds-ferr"); general.setAttribute("role", "alert");
     var save = h("button", "no-btn no-btn-primary", "Add subscriber"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
     save.setAttribute("type", "submit"); cancel.setAttribute("type", "button");
     cancel.addEventListener("click", function () { closeDialog(true); });
-    add(form, f.username.wrap, f.mobile.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), rankBox.wrap, f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
+    add(form, f.username.wrap, f.mobile.wrap, f.email.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), kindBox.wrap, rankBox.wrap, f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
     add(body, form);
+    combo(kindSel, "Main group", paintRank);
     combo(rankSel, "Rank", null);
+    paintRank();
     var mine = token;
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (save.disabled) return;
-      var payload = { username: f.username.input.value.trim(), mobile: mobileBody(f.mobile.input.value), first_name: f.first_name.input.value.trim(), last_name: f.last_name.input.value.trim(),
-        rank: rankSel.value, sponsor_username: f.sponsor_username.input.value.trim(), diamond_username: f.diamond_username.input.value.trim() };
-      Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); general.textContent = "";
+      var payload = { username: f.username.input.value.trim(), mobile: mobileBody(f.mobile.input.value), first_name: f.first_name.input.value.trim(), last_name: f.last_name.input.value.trim(), email: f.email.input.value.trim(),
+        type: kindSel.value, rank: kindSel.value === "distributor" ? rankSel.value : "", sponsor_username: f.sponsor_username.input.value.trim(), diamond_username: f.diamond_username.input.value.trim() };
+      Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); showErr(kindBox, ""); showErr(rankBox, ""); general.textContent = "";
       save.disabled = true; save.textContent = "Adding…";
       D.call("POST", "/sites/" + site + "/members/distributors/", payload, true).then(function (res) {
         if (mine !== token || res.status === 401 || !DLG) return;
@@ -258,6 +269,7 @@
         Object.keys(fields).forEach(function (k) {
           if (f[k] && typeof fields[k] === "string") { showErr(f[k], fields[k]); shown = true; first = first || f[k]; }
           else if (k === "rank" && typeof fields[k] === "string") { showErr(rankBox, fields[k]); shown = true; }
+          else if (k === "type" && typeof fields[k] === "string") { showErr(kindBox, fields[k]); shown = true; }
         });
         if (!shown) general.textContent = msgOf(res, "We could not add this subscriber. Please try again.");
         else if (first) first.input.focus();
@@ -456,7 +468,7 @@
   function fieldMsg(v) { return typeof v === "string" ? v : (Array.isArray(v) && typeof v[0] === "string" ? v[0] : ""); }
   function editDialog(r, list, opener, done) {
     if (!S || !S.site || typeof r.invite_id !== "string") return;
-    var site = S.site, view = openDialog("Edit subscriber", opener), body = view.body, mine = token, nm = splitName(r.name), claimed = !!r.claimed_at, aff = isAff(r);
+    var site = S.site, view = openDialog("Edit subscriber", opener), body = view.body, mine = token, nm = splitName(r.name), claimed = !!r.claimed_at, kind0 = kindOf(r);
     var form = h("form", "ds-form"); form.setAttribute("novalidate", "novalidate");
     add(body, h("p", "ds-dlg-lead", "Change the details of " + (r.username || "this subscriber") + (r.name ? " (" + r.name + ")" : "") + "."));
     var f = {
@@ -465,20 +477,28 @@
       first_name: labelled("ds-edit-first", "First name", textBox("ds-edit-first", { max: 60 })),
       last_name: labelled("ds-edit-last", "Last name", textBox("ds-edit-last", { max: 60 }))
     };
+    /* Email address (LEGACY-EMAIL-FIELD): right after Mobile number, on an unclaimed row only; a claimed row keeps its email, so the box is not drawn and no email is sent */
+    if (!claimed) f.email = labelled("ds-edit-email", "Email address", textBox("ds-edit-email", { type: "email", mode: "email", max: 254, ph: "name@example.com" }), "Optional. It fills in their email when they claim their account. Clear it to remove it.");
     var start = {
-      username: typeof r.username === "string" ? r.username : "", first_name: nm[0], last_name: nm[1], rank: typeof r.rank === "string" ? r.rank : "",
+      username: typeof r.username === "string" ? r.username : "", first_name: nm[0], last_name: nm[1], rank: kind0 === "distributor" && typeof r.rank === "string" && r.rank !== "affiliate" ? r.rank : "",
       sponsor_username: typeof r.sponsor_username === "string" ? r.sponsor_username : "", diamond_username: typeof r.diamond_username === "string" ? r.diamond_username : ""
     };
     var fullMobile = typeof r.mobile === "string" ? r.mobile : "";
+    start.email = typeof r.email === "string" ? r.email : "";
+    if (f.email) f.email.input.value = start.email;
     f.username.input.value = start.username; f.first_name.input.value = start.first_name; f.last_name.input.value = start.last_name; f.mobile.input.value = fullMobile;
     var abroad = overseas(fullMobile); /* an overseas number has no +63 box: it stays a plain box, as typed with its country code */
     if (!abroad) phoneBox(f.mobile.input); /* binds the +63 box and formats the prefilled number */
     var startMobile = mobileBody(fullMobile);
     if (claimed) f.mobile.input.disabled = true;
-    /* Rank carries the kind: an unclaimed row can move between Affiliate and a rank; a claimed row keeps its kind, so its box offers only its own side. */
-    var ranks = !claimed ? list : list.filter(function (x) { return aff ? x[0] === "affiliate" : x[0] !== "affiliate"; });
-    var rankSel = selectOf("ds-edit-rank", (aff && claimed ? [] : [["", "Distributor"]]).concat(ranks), start.rank), rankBox = labelled("ds-edit-rank-in", "Rank", h("div", "ds-rank"));
+    /* Main group sits above Rank. An unclaimed row can change it; a claimed row keeps its type (the API refuses a change), so it shows locked and sends no `type`. Rank shows only while the group is Distributor. */
+    var kindSel = null, kindBox = labelled("ds-edit-kind-in", "Main group", h("div", "ds-rank"));
+    if (claimed) { var locked = h("span", "chip chip-neutral", kindLabel(kind0)); locked.setAttribute("data-locked", "main"); kindBox.input.appendChild(locked); }
+    else { kindSel = selectOf("ds-edit-kind", GROUPS, kind0); kindBox.input.appendChild(kindSel); }
+    function kindNow() { return kindSel ? kindSel.value : kind0; }
+    var rankSel = selectOf("ds-edit-rank", [["", "No rank"]].concat(ladder(list)), start.rank), rankBox = labelled("ds-edit-rank-in", "Rank", h("div", "ds-rank"));
     rankBox.input.appendChild(rankSel);
+    function paintRank() { rankBox.wrap.hidden = kindNow() !== "distributor"; }
     f.rank = rankBox;
     f.sponsor_username = labelled("ds-edit-sponsor", "Sponsor username", textBox("ds-edit-sponsor", { max: 80 }), "Optional. The username of the person who sponsored them.");
     f.diamond_username = labelled("ds-edit-diamond", "Diamond username", textBox("ds-edit-diamond", { max: 80 }), "Optional. The username of their assigned Diamond.");
@@ -487,18 +507,23 @@
     var save = h("button", "no-btn no-btn-primary", "Save changes"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
     save.setAttribute("type", "submit"); cancel.setAttribute("type", "button");
     cancel.addEventListener("click", function () { closeDialog(true); });
-    add(form, f.username.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), f.mobile.wrap, rankBox.wrap, f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
+    add(form, f.username.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), f.mobile.wrap, f.email ? f.email.wrap : null, kindBox.wrap, rankBox.wrap, f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
     add(body, form);
+    if (kindSel) combo(kindSel, "Main group", paintRank);
     combo(rankSel, "Rank", null);
+    paintRank();
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (save.disabled) return;
       var payload = {}, n = 0;
       ["username", "first_name", "last_name", "sponsor_username", "diamond_username"].forEach(function (k) { var v = f[k].input.value.trim(); if (v !== start[k]) { payload[k] = v; n++; } });
       if (("first_name" in payload) !== ("last_name" in payload)) { payload.first_name = f.first_name.input.value.trim(); payload.last_name = f.last_name.input.value.trim(); n = Object.keys(payload).length; } /* the backend treats the names as a pair: a part not sent counts as empty */
-      if (rankSel.value !== start.rank) { payload.rank = rankSel.value; n++; } /* "affiliate" moves an unclaimed row to Affiliate; any other value (or none) to a distributor */
+      if (kindSel && kindSel.value !== kind0) { payload.type = kindSel.value; n++; } /* an unclaimed row only: a claimed row never sends `type` */
+      /* the rank goes only for a Distributor; leaving Affiliate sends the rank too (blank clears), as the API would otherwise keep rank "affiliate" against the new type */
+      if ((kindNow() === "distributor" && rankSel.value !== start.rank) || (!claimed && kind0 === "affiliate" && kindNow() !== "affiliate")) { payload.rank = kindNow() === "distributor" ? rankSel.value : ""; n++; }
+      if (f.email) { var em = f.email.input.value.trim(); if (em !== start.email) { payload.email = em; n++; } } /* "" clears it */
       if (!claimed) { var m = mobileBody(f.mobile.input.value); if (m !== startMobile) { payload.mobile = m; n++; } }
-      Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); general.textContent = "";
+      Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); showErr(kindBox, ""); showErr(rankBox, ""); general.textContent = "";
       if (!n) { closeDialog(true); return; } /* nothing changed: nothing to send */
       save.disabled = true; save.textContent = "Saving…";
       D.call("POST", "/sites/" + site + "/members/distributors/" + encodeURIComponent(r.invite_id) + "/edit/", payload, true).then(function (res) {
@@ -509,7 +534,8 @@
         var fields = res.data && res.data.fields || {}, shown = false, first = null;
         Object.keys(fields).forEach(function (k) {
           var m2 = fieldMsg(fields[k]);
-          if (f[k] && m2) { showErr(f[k], m2); shown = true; first = first || f[k]; }
+          if (k === "type" && m2) { showErr(kindBox, m2); shown = true; }
+          else if (f[k] && m2) { showErr(f[k], m2); shown = true; first = first || f[k]; }
         });
         if (!shown) general.textContent = msgOf(res, "We could not save this subscriber. Please try again.");
         else if (first && first.input.focus) first.input.focus();

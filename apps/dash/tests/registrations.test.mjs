@@ -116,22 +116,23 @@ test("Start posts the row's state_version, toasts, and reloads", async () => {
   assert.equal(d.list().filter((x) => x === `GET ${REGS}?filter=to_register`).length, 2, "the list is read again");
 });
 
-test("Mark registered asks for the Santé member ID, posts it, shows an API field error, and never posts an empty form twice at once", async () => {
+test("Mark registered has no Santé member ID input: Continue with the first choice sends only assigned_username, and a general 422 shows an alert", async () => {
   const seen = [];
-  const d = boot({ handlers: { "POST mem_2/registered/": (body, res) => { seen.push(body); return body.sante_member_id === "SA-1" ? res(200, {}) : res(422, err("invalid_success", "Check the highlighted fields.", { sante_member_id: ["Enter the Santé member ID."] })); } } });
+  const d = boot({ handlers: { "POST mem_2/registered/": (body, res) => { seen.push(body); return seen.length === 1 ? res(422, err("invalid_success", "Please check and try again.", {})) : res(200, {}); } } });
   await d.show(); await d.tab("registrations");
   d.press(d.root, "Mark registered").fire("click"); await settle();
-  const input = d.$("rg-sid"); assert.ok(input);
-  input.value = "bad id"; input.fire("input");
+  assert.equal(d.$("rg-sid"), null, "no member ID input");
+  assert.ok(d.text(d.root).includes("SMP00038 - Mark as Registered"));
+  assert.ok(d.root.querySelectorAll("hr").some((n) => n.classList.contains("rg-rule-head")), "a divider under the title");
+  assert.ok(d.root.querySelectorAll("div").some((n) => n.classList.contains("rg-actions-c")), "the button is centred"); assert.ok(!d.text(d.root).includes("Santé member ID"));
+  assert.equal(d.$("rg-un-desired").checked, true);
   d.press(d.root, "Mark registered").fire("click"); await settle();
-  assert.deepEqual(seen[0], { state_version: 3, sante_member_id: "bad id", assigned_username: "desired" });
-  assert.ok(d.text(d.root).includes("Enter the Santé member ID."));
-  assert.equal(d.$("rg-sid").getAttribute("aria-invalid"), "true");
-  const input2 = d.$("rg-sid"); input2.value = "SA-1"; input2.fire("input");
+  assert.deepEqual(seen[0], { state_version: 3, assigned_username: "desired" });
+  assert.ok(!("sante_member_id" in seen[0]));
+  assert.ok(d.text(d.root).includes("Please check and try again.")); assert.equal(d.$("rg-form-err").getAttribute("role"), "alert");
   d.press(d.root, "Mark registered").fire("click"); await settle();
-  assert.equal(seen[1].sante_member_id, "SA-1");
   assert.equal(d.toasts.at(-1)[0], "Marked as registered");
-  assert.equal(d.$("rg-sid"), null, "the form closes");
+  assert.equal(d.$("rg-un-desired"), null, "the form closes");
 });
 
 test("a 409 reloads and says so; nothing else changes", async () => {
@@ -195,30 +196,116 @@ test("Mark registered: first choice is preselected, shows the real names, and th
   assert.equal(radios[0].checked, true); assert.equal(radios[1].checked, false);
   const t = d.text(d.root);
   assert.ok(t.includes("Username Santé assigned") && t.includes("mariasantos90 (first choice)") && t.includes("msantos1990 (second choice)"));
-  d.$("rg-sid").value = "SA-9"; d.$("rg-sid").fire("input");
   radios[0].checked = false; radios[1].checked = true; radios[1].fire("change");
   d.press(d.root, "Mark registered").fire("click"); await settle();
-  assert.deepEqual(seen[0], { state_version: 3, sante_member_id: "SA-9", assigned_username: "alternate" });
+  assert.deepEqual(seen[0], { state_version: 3, assigned_username: "alternate" });
 });
 
 test("Mark registered: a 422 assigned_username error shows under the choice", async () => {
   const d = boot({ handlers: { "POST mem_2/registered/": (body, res) => res(422, err("invalid_success", "Check the highlighted fields.", { assigned_username: ["Pick one of the two usernames."] })) } });
   await d.show(); await d.tab("registrations");
   d.press(d.root, "Mark registered").fire("click"); await settle();
-  d.$("rg-sid").value = "SA-9"; d.$("rg-sid").fire("input");
   d.press(d.root, "Mark registered").fire("click"); await settle();
   assert.ok(d.text(d.root).includes("Pick one of the two usernames."));
   assert.ok(d.$("rg-un-err"));
 });
 
-test("Mark registered: a row with no second choice shows no radio and still sends desired", async () => {
+test("Mark registered: a row with no second choice shows first choice and Another username, and still sends desired", async () => {
   const seen = [];
   const one = reg({ id: "mem_2", status: "in_registration", state_version: 3, details: { ...DETAILS, alternate_username: "" } });
   const d = boot({ lists: { to_register: [one] }, handlers: { "POST mem_2/registered/": (body, res) => { seen.push(body); return res(200, {}); } } });
   await d.show(); await d.tab("registrations");
   d.press(d.root, "Mark registered").fire("click"); await settle();
-  assert.equal(d.$("rg-un-desired"), null); assert.equal(d.$("rg-un-alternate"), null);
-  d.$("rg-sid").value = "SA-9"; d.$("rg-sid").fire("input");
+  assert.ok(d.$("rg-un-desired")); assert.equal(d.$("rg-un-alternate"), null); assert.ok(d.$("rg-un-other"));
   d.press(d.root, "Mark registered").fire("click"); await settle();
-  assert.deepEqual(seen[0], { state_version: 3, sante_member_id: "SA-9", assigned_username: "desired" });
+  assert.deepEqual(seen[0], { state_version: 3, assigned_username: "desired" });
+});
+
+test("Mark registered: no username input until Another username is picked; then it filters to a-z and 0-9 and the body carries other_username", async () => {
+  const seen = [];
+  const d = boot({ handlers: { "POST mem_2/registered/": (body, res) => { seen.push(body); return res(200, {}); } } });
+  await d.show(); await d.tab("registrations");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.equal(d.$("rg-other"), null, "no input yet");
+  assert.ok(d.text(d.root).includes("Another username"));
+  const other = d.$("rg-un-other"); other.checked = true; other.fire("change");
+  const inp = d.$("rg-other"); assert.ok(inp, "the input appears");
+  assert.equal(inp.getAttribute("maxlength"), "20"); assert.equal(inp.getAttribute("autocapitalize"), "none"); assert.equal(inp.getAttribute("autocomplete"), "off");
+  assert.ok(d.text(d.root).includes("8 to 20 lowercase letters or numbers."));
+  assert.ok(d.text(d.root).includes("Type the username Santé assigned"));
+  inp.value = "Radfadfasf23123!!!!!"; inp.fire("input"); assert.equal(inp.value, "radfadfasf23123");
+  inp.value = "E Saron.11"; inp.fire("input"); assert.equal(inp.value, "esaron11");
+  inp.value = "Ångel Pérez-9"; inp.fire("input"); assert.equal(inp.value, "ngelprez9");
+  inp.value = "radfadfasf23123"; inp.fire("input");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.deepEqual(seen[0], { state_version: 3, assigned_username: "other", other_username: "radfadfasf23123" });
+});
+
+test("Mark registered: picking a name again removes the input and sends no other_username; a 422 other_username error shows under the input", async () => {
+  const seen = [];
+  const d = boot({ handlers: { "POST mem_2/registered/": (body, res) => { seen.push(body); return body.assigned_username === "other" ? res(422, err("invalid_success", "Check the highlighted fields.", { other_username: ["That username is taken."] })) : res(200, {}); } } });
+  await d.show(); await d.tab("registrations");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  let o = d.$("rg-un-other"); o.checked = true; o.fire("change");
+  const dsr = d.$("rg-un-desired"); dsr.checked = true; dsr.fire("change");
+  assert.equal(d.$("rg-other"), null, "input gone again");
+  o = d.$("rg-un-other"); o.checked = true; o.fire("change");
+  d.$("rg-other").value = "takenname1"; d.$("rg-other").fire("input");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.equal(seen[0].other_username, "takenname1");
+  assert.ok(d.text(d.root).includes("That username is taken."));
+  assert.equal(d.$("rg-other-err").getAttribute("role"), "alert");
+  assert.equal(d.$("rg-other").getAttribute("aria-invalid"), "true");
+  d.$("rg-un-desired").checked = true; d.$("rg-un-desired").fire("change");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.ok(!("other_username" in seen[1]), "not sent for a named choice");
+});
+
+test("Mark registered: with no usable desired name the radios still offer Another username", async () => {
+  const none = reg({ id: "mem_2", status: "in_registration", state_version: 3, details: { ...DETAILS, desired_username: "", alternate_username: "" } });
+  const d = boot({ lists: { to_register: [none] } });
+  await d.show(); await d.tab("registrations");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.equal(d.$("rg-un-desired"), null); assert.equal(d.$("rg-un-alternate"), null);
+  assert.equal(d.$("rg-un-other").checked, true); assert.ok(d.$("rg-other"), "the only option is Another username, so its input shows");
+});
+
+test("Santé usernames are lowercase only: an older row saved as ESaron11 shows esaron11 and emmanuelsaron11 in the details and in the Mark registered choice", async () => {
+  const old = reg({ id: "mem_9", status: "in_registration", state_version: 3, details: { ...DETAILS, desired_username: "ESaron11", alternate_username: "EmmanuelSaron11" } });
+  const seen = [];
+  const d = boot({ lists: { to_register: [old] }, handlers: { "POST mem_9/registered/": (body, res) => { seen.push(body); return res(200, {}); } } });
+  await d.show(); await d.tab("registrations");
+  const all = d.text(d.root);
+  assert.ok(all.includes("esaron11") && all.includes("emmanuelsaron11"), all);
+  assert.ok(!/ESaron11|EmmanuelSaron11/.test(all), "no capitals shown");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  const radios = d.text(d.root);
+  assert.ok(radios.includes("esaron11 (first choice)") && radios.includes("emmanuelsaron11 (second choice)"), radios);
+  assert.ok(!/ESaron11|EmmanuelSaron11/.test(radios), "no capitals in the choice");
+});
+
+test("a registered row with an empty Santé member ID shows no Santé member ID line but keeps Registered", async () => {
+  const none = { ...DONE[0], sante_member_id: "" };
+  const d = boot({ lists: { registered: [none] } });
+  await d.show(); await d.tab("registrations");
+  d.press(d.root, "Registered").fire("click"); await settle();
+  const t = d.text(d.root);
+  assert.ok(t.includes("Liza Ramos") && t.includes("Registered")); assert.ok(!t.includes("Santé member ID"), t);
+});
+
+test("the Mark registered radios are explicit: navy filled when checked, no focus, hover or active halo", () => {
+  assert.match(CSS, /\.rg-radio input\{[^}]*appearance:none[^}]*border:2px solid var\(--link\)/);
+  assert.match(CSS, /\.rg-radio input:checked\{background:radial-gradient/);
+  assert.match(CSS, /\.rg-radio input:focus-visible,\.rg-radio input:active\{outline:none;box-shadow:none/);
+  assert.doesNotMatch(CSS, /\.rg-radio input:focus-visible\{[^}]*box-shadow:0 0 0/);
+});
+
+test("the Mark registered form spacing: every visible gap is 20px (40px rows carry 10px, so the margins beside them are 10px)", () => {
+  assert.match(CSS, /\.rg-form\{display:grid;gap:0;/);
+  assert.match(CSS, /\.rg-rule-head\{[^}]*margin:8px 0 20px/);
+  assert.match(CSS, /\.rg-radio-title\{margin:0 0 10px;/);
+  assert.match(CSS, /\.rg-radios\{margin-bottom:10px\}/);
+  assert.match(CSS, /\.rg-form > \.rg-hint,\.rg-form > \.rg-err\{margin-top:20px\}/);
+  assert.match(CSS, /\.rg-actions-c\{justify-content:center;margin-top:20px\}/);
+  assert.match(CSS, /\.rg-other\{display:grid;gap:6px\}/);
 });

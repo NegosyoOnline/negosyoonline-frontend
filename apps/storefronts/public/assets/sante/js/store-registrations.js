@@ -143,7 +143,7 @@
     opts.push(["other", "Another username"]);
     function paint() {
       var dlg = sx.dlg, box = h("div", "rg-form");
-      sx.title(kind === "start" ? "Start registration, order " + row.order_number : row.order_number + " - Mark as Registered");
+      sx.title(kind === "start" ? "Start registration, order " + row.order_number : row.order_number + " - Mark as Registered", kind !== "start"); /* no package badge on the Mark as Registered header */
       if (kind !== "start") add(dlg, h("hr", "rg-rule rg-rule-head")); /* the divider under the header block (title and package badge) */
       if (kind === "start") {
         add(dlg, h("p", "rg-hint", "Start the Santé registration of " + row.name + ". Then register the member in Santé and come back to mark it done."));

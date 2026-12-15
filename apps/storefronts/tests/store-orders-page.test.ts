@@ -754,7 +754,8 @@ test("Mark registered opens its own pop-up (X, no Cancel, one Continue) on the s
   assert.doesNotMatch(dlgText(t), /Needs attention, order/, "the first pop-up is closed");
   assert.match(dlgText(t), /SMP1 - Mark as Registered/); assert.doesNotMatch(dlgText(t), /Mark registered, order/);
   assert.equal(t.$("po-dlg-slot").all((n) => n.tagName === "HR" && n.classList.contains("rg-rule-head")).length, 1, "a divider under the header");
-  assert.equal(t.$("po-dlg-slot").all((n) => n.classList.contains("rg-actions-c")).length, 1, "Continue is centred"); assert.doesNotMatch(dlgText(t), /Santé member ID/); assert.equal(t.$("po-dlg-slot").all((n) => n.getAttribute("id") === "rg-sid").length, 0, "no member ID input");
+  assert.equal(t.$("po-dlg-slot").all((n) => n.classList.contains("rg-actions-c")).length, 1, "Continue is centred");
+  assert.equal(t.$("po-dlg-slot").all((n) => n.classList.contains("mc-mpp")).length, 0, "no package badge in the header"); assert.doesNotMatch(dlgText(t), /Membership Package/); assert.doesNotMatch(dlgText(t), /Santé member ID/); assert.equal(t.$("po-dlg-slot").all((n) => n.getAttribute("id") === "rg-sid").length, 0, "no member ID input");
   assert.equal(xOf(t).length, 1); assert.deepEqual(labels(t), ["Continue"]);
   dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
   assert.ok(t.calls.some((c) => /\/registrations\/m1\/registered\/ .*"assigned_username":"desired"/.test(c) && !/sante_member_id/.test(c)), t.calls.join("\n"));

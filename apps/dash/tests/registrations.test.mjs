@@ -292,3 +292,10 @@ test("a registered row with an empty Santé member ID shows no Santé member ID 
   const t = d.text(d.root);
   assert.ok(t.includes("Liza Ramos") && t.includes("Registered")); assert.ok(!t.includes("Santé member ID"), t);
 });
+
+test("the Mark registered radios are explicit: navy filled when checked, no focus, hover or active halo", () => {
+  assert.match(CSS, /\.rg-radio input\{[^}]*appearance:none[^}]*border:2px solid var\(--link\)/);
+  assert.match(CSS, /\.rg-radio input:checked\{background:radial-gradient/);
+  assert.match(CSS, /\.rg-radio input:focus-visible,\.rg-radio input:active\{outline:none;box-shadow:none/);
+  assert.doesNotMatch(CSS, /\.rg-radio input:focus-visible\{[^}]*box-shadow:0 0 0/);
+});

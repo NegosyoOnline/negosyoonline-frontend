@@ -56,3 +56,12 @@ test("the shared helper keeps a-z and 0-9 only: symbols, spaces, punctuation and
   const sub = field("alternate_username", "Ana Cruz-9"); on.submit({ target: { elements: { alternate_username: sub } } });
   assert.equal(sub.value, "anacruz9");
 });
+
+test("the Mark as Registered radios are styled explicitly: navy filled when checked, and no focus, hover or active halo or ring", () => {
+  const css = readFileSync(path.join(JS, "..", "css", "pack-store-orders.css"), "utf8");
+  assert.match(css, /\.sms-app \.rg-radio input\{[^}]*appearance:none[^}]*border:2px solid var\(--link\)/);
+  assert.match(css, /\.sms-app \.rg-radio input:checked\{background:radial-gradient\(circle,#fff 0 3px,var\(--link\) 4px\)\}/);
+  assert.match(css, /\.sms-app \.rg-radio input:focus-visible,\.sms-app \.rg-radio input:active\{outline:none;box-shadow:none/);
+  assert.doesNotMatch(css, /\.rg-radio input:focus-visible\{[^}]*(outline: ?2px|box-shadow: ?0)/);
+  assert.match(css, /\.sms-app \.rg-radio\{[^}]*min-height:40px/);
+});

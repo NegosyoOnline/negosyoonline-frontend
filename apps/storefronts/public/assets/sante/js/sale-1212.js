@@ -38,12 +38,16 @@
     }
     return out;
   }
+  function giftText(gifts) {
+    if (!Array.isArray(gifts) || !gifts.length) return "";
+    return "FREE " + gifts.map(function (g) { return (g.qty > 1 ? g.qty + " x " : "") + g.name; }).join(" + ");
+  }
   function mobileOf(text) {
     var d = String(text || "").replace(/\D/g, "");
     if (d.indexOf("63") === 0) d = d.slice(2); else if (d.indexOf("0") === 0) d = d.slice(1);
     return /^9\d{9}$/.test(d) ? "+63" + d : "";
   }
-  window.NOSale1212 = { peso: peso, cartTotals: cartTotals, countdownParts: countdownParts, readCart: readCart, mobileOf: mobileOf };
+  window.NOSale1212 = { giftText: giftText, peso: peso, cartTotals: cartTotals, countdownParts: countdownParts, readCart: readCart, mobileOf: mobileOf };
 
   if (typeof document === "undefined") return;
   var dataEl = document.getElementById("s12-data");
@@ -52,7 +56,7 @@
   try { D = JSON.parse(dataEl.textContent || ""); } catch (e) { return; }
   if (!D || !(D.bundles instanceof Array)) return;
 
-  var KEY = "no_sale1212_cart_v1", MAX = D.max || 99, API = D.api || "/dashboard/sale-1212/api";
+  var KEY = D.key || "no_sale1212_cart_v1", MAX = D.max || 99, API = D.api || "/dashboard/sale-1212/api";
   var phase = D.phase, offset = Date.parse(D.server_now) - Date.now();
   var canBuy = phase === "during" && D.eligible;
   var cart = []; /* [{id, qty}] */
@@ -116,7 +120,9 @@
     var photo = b.packshot || (b.components.length && b.components[0].image_url);
     if (photo) { var im = el("img"); im.src = photo; im.alt = ""; im.width = 60; im.height = 40; pic.appendChild(im); }
     li.appendChild(pic);
-    var info = el("div"); info.appendChild(el("div", "s12-line-name", b.name)); info.appendChild(el("div", "s12-line-desc", b.description)); info.appendChild(el("div", "s12-line-unit", peso(b.price_centavos)));
+    var info = el("div"); info.appendChild(el("div", "s12-line-name", b.name)); info.appendChild(el("div", "s12-line-desc", b.description));
+    var gt = giftText(b.gifts); if (gt) info.appendChild(el("div", "s12-line-gift", gt));
+    info.appendChild(el("div", "s12-line-unit", peso(b.price_centavos)));
     li.appendChild(info);
     var qty = el("div", "s12-qty"), dec = el("button", "", "−"), inc = el("button", "", "+");
     dec.type = inc.type = "button"; dec.setAttribute("aria-label", "Remove one " + b.name); inc.setAttribute("aria-label", "Add one " + b.name);
@@ -147,7 +153,7 @@
     var needsQuote = D.eligible && phase === "during";
     proceed.disabled = empty || phase !== "during" || blocked || (needsQuote && !(quote && quoteKey === cartKey() && quote.fingerprint)) || busy;
     if (blocked && !empty) say("This promotion is exclusive to eligible Santé members and distributors.");
-    else if (phase !== "during" && !empty) say(phase === "before" ? "The sale has not started yet." : "The 12.12 Mega Sale has ended.");
+    else if (phase !== "during" && !empty) say(phase === "before" ? "The sale has not started yet." : (D.ended || "The 12.12 Mega Sale has ended."));
   }
   function say(text) { if (!msg) return; msg.textContent = text || ""; msg.hidden = !text; }
 

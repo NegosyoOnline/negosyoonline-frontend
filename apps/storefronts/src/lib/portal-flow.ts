@@ -13,24 +13,40 @@ import {
   portalMe, portalOrders, portalProof, portalSignInAcceptEmail, portalSignInRequest, portalSignInResend, portalSignInVerify,
   portalSignOut, portalSite, type PortalCalls, type PortalSite,
 } from "./portal-api.ts";
+import { siteFor } from "./site.ts";
+import { isTwcSite } from "./twc.ts";
+import { memberHost } from "./env.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { EMAIL_HINT } from "../views/sante/member.ts";
 import { ORDERS_PATH, PORTAL_PATH, ordersDocument, portalSignInDocument, signInModel } from "../views/sante/portal.ts";
 import type { SignInModel } from "../views/sante/member.ts";
 
-export type Portal = { site: PortalSite; call: Call; calls: PortalCalls };
+export type Portal = { site: PortalSite; call: Call; calls: PortalCalls; /** The site is the member site (TWC), found by its site id: the portal wears the TWC look. */ twc: boolean };
 
 const COUNTDOWN = 60;
 const TRY_AGAIN = "Please try again shortly.";
 const EXPIRED = "This code has expired. Request a new one.";
 const PROOF_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
+/** Whether this request is for the member site (TWC): by the site's id, through isTwcSite. With no member host set (local, tests) it is false without a lookup;
+    a lookup that fails is false too, so the plain Santé look is the fallback. */
+async function memberTwc(request: Request): Promise<boolean> {
+  if (!memberHost()) return false;
+  try {
+    const site = await siteFor(request);
+    return site ? await isTwcSite(site) : false;
+  } catch {
+    return false;
+  }
+}
+
 /** The portal of this request's host, or null: the caller answers the neutral 404. */
 export async function portalFor(request: Request, calls?: PortalCalls): Promise<Portal | null> {
   const call = callFor(request);
   const c: PortalCalls = calls ?? { env: call.env };
   const site = await portalSite(call.host, c);
-  return site.state === "ok" ? { site, call, calls: c } : null;
+  if (site.state !== "ok") return null;
+  return { site, call, calls: c, twc: await memberTwc(request) };
 }
 
 const cleared = (response: Response, request: Request): Response => {
@@ -49,7 +65,7 @@ export async function homeGet(request: Request, calls?: PortalCalls): Promise<Re
     if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
     // 401: the session is gone, the sign-in below clears the cookie
   }
-  const response = htmlResponse(portalSignInDocument(p.site, signInModel()));
+  const response = htmlResponse(portalSignInDocument(p.site, signInModel(), p.twc));
   if (call.member_token) clearCookie(response, request, MEMBER);
   if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the number box
   return response;
@@ -79,13 +95,13 @@ export async function signInPost(request: Request, calls?: PortalCalls): Promise
   const p = await portalFor(request, calls);
   if (!p) return neutralNotFound();
   if (!postIsSameOrigin(request)) return forbidden();
-  const { call, site } = p;
+  const { call, site, twc } = p;
   const posted = await postedForm(request);
   const action = posted.get("action") ?? "request";
   const carried = action === "request" ? maskEmail(posted.get("contact") ?? "") : sentTo(posted);
   const via = sentVia(posted, action);
   const base = { host: call.host, visitor_ip: call.visitor_ip };
-  const page = (model: SignInModel, status = 200) => htmlResponse(portalSignInDocument(site, model), status);
+  const page = (model: SignInModel, status = 200) => htmlResponse(portalSignInDocument(site, model, twc), status);
 
   if (action === "restart") {
     const response = page(signInModel());
@@ -140,7 +156,7 @@ export async function ordersGet(request: Request, calls?: PortalCalls): Promise<
   const orders = await portalOrders({ host: p.call.host, token: p.call.member_token }, p.calls);
   if (orders.state === "refused" && orders.status === 401) return cleared(redirect(PORTAL_PATH), request);
   if (orders.state !== "ok") return neutralNotFound();
-  return htmlResponse(ordersDocument(p.site, orders));
+  return htmlResponse(ordersDocument(p.site, orders, p.twc));
 }
 
 /** GET /portal/proof/<id>/: the buyer's own proof, sent on from this host. */

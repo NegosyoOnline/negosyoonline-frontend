@@ -6,7 +6,7 @@
 import { needsRegistrationForm, fetchPack } from "./django.ts";
 import { htmlResponse } from "./html.ts";
 import { redirect } from "./member.ts";
-import { memberPack, registrationDetails, type RegistrationCard } from "./pack-api.ts";
+import { santeUsername, memberPack, registrationDetails, type RegistrationCard } from "./pack-api.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { HOME_PATH, chrome } from "../views/sante/member.ts";
 import { CONFIRM_EMAIL_PATH } from "../views/sante/confirm-email.ts";
@@ -51,7 +51,7 @@ export async function membershipFormPost(d: Dash, text: Record<string, string>):
   if (!needsRegistrationForm(s.member)) return onwards(s.member);
   const r = await registrationDetails({
     host: d.call.host, visitor_ip: d.call.visitor_ip, token: d.call.member_token,
-    date_of_birth: (text.date_of_birth ?? "").trim(), ...dobParts(text), desired_username: text.desired_username ?? "", alternate_username: text.alternate_username ?? "", ...termsOf(text), ...addressOf(text),
+    date_of_birth: (text.date_of_birth ?? "").trim(), ...dobParts(text), desired_username: santeUsername(text.desired_username), alternate_username: santeUsername(text.alternate_username), ...termsOf(text), ...addressOf(text),
   }, d.calls);
   if (r.state === "ok") return onwards(s.member);
   if (r.state === "unavailable") return neutralNotFound();

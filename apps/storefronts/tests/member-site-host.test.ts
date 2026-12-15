@@ -10,10 +10,14 @@ import { GET as aboutGet } from "../src/app/about/route.ts";
 import { GET as dashGet } from "../src/app/dashboard/route.ts";
 import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
 import { POST as signOutPost } from "../src/app/dashboard/sign-out/route.ts";
+import { GET as packGet } from "../src/app/funnel/membership-pack/route.ts";
+import { GET as checkoutGet } from "../src/app/funnel/membership-pack/checkout/route.ts";
+import { GET as saleGet } from "../src/app/funnel/upgrade-sale/route.ts";
 import { GET as faviconGet } from "../src/app/favicon.ico/route.ts";
 import { GET as offlineGet } from "../src/app/dashboard/offline/route.ts";
 import { GET as manifestGet } from "../src/app/manifest.webmanifest/route.ts";
 import { memberHost, memberSiteHost } from "../src/lib/env.ts";
+import { siteFor, siteLookup } from "../src/lib/site.ts";
 import { resetMemberHostMemo } from "../src/lib/member-host.ts";
 import { resetSiteLookupCache } from "../src/lib/django.ts";
 import { chrome, homeDocument, signInDocument, signInModel } from "../src/views/sante/member.ts";
@@ -267,4 +271,62 @@ test("TWC-TAB-ICON: /favicon.ico is the TWC icon on the member host and the team
     assert.equal((await faviconGet(req("nobody.example.test", "/favicon.ico"))).status, 404);
   });
   await withEnv({}, async () => assert.match((await faviconGet(req(WWW, "/favicon.ico"))).headers.get("location") ?? "", /sante-favicon-32\.png/));
+});
+
+/* TWC-ONLY-LOOK (ClickUp z8uq9mu954, B1): the member look follows the SITE (its id), not the Host header. */
+test("TWC-ONLY-LOOK: member_site is stamped by the site id on every host of the member site; pwa stays on the member host only; other stores and an unset setting get neither", async () => {
+  await withEnv(SET, async () => {
+    const onDash = await siteFor(req(DASH, "/dashboard/sign-in/"));
+    assert.equal(onDash?.member_site, true);
+    assert.equal(onDash?.pwa, true);
+    for (const host of [FRONT, WWW]) {
+      const found = await siteFor(req(host, "/favicon.ico"));
+      assert.equal(found?.member_site, true, host);
+      assert.equal(found?.pwa, undefined, host); // the app is offered on the member host only
+      const looked = await siteLookup(req(host, "/dashboard/"));
+      assert.ok(looked && "site" in looked && looked.site.member_site === true && looked.site.pwa === undefined, host);
+    }
+    const other = await siteFor(req(OTHER, "/dashboard/sign-in/"));
+    assert.equal(other?.member_site, undefined);
+    assert.equal(other?.pwa, undefined);
+  });
+  await withEnv({}, async () => assert.equal((await siteFor(req(WWW, "/favicon.ico")))?.member_site, undefined));
+  await withEnv({ member: DASH }, async () => assert.equal((await siteFor(req(OTHER, "/favicon.ico")))?.member_site, undefined)); // the member site is not found: plain look
+});
+
+test("TWC-ONLY-LOOK: a member page of the member site off the installable host is TWC in full (logo, name, colours, tab icon once, no Santé logo or registration card)", () => {
+  const site = { ...TWC, business: { ...SITE.business, registered_name: "Nena Santos Trading", dti_business_number: "1234567", contact_email: "a@b.test", contact_mobile: "09171234567" } };
+  const page = signInDocument(chrome({ ...site, member_site: true } as never), signInModel()).value; // member_site without pwa: another host of the member site
+  assert.match(page, /<title>Member Login \| Techno Wealth Creators<\/title>/);
+  assert.match(page, /twc-logo-horizontal-light\.svg/);
+  assert.match(page, /<body class="twc-brand">/);
+  assert.equal(page.match(TWC_ICON)?.length, 1);
+  assert.equal(page.match(ICON_TAGS)?.length, 1);
+  assert.equal(page.match(/rel="apple-touch-icon"/g)?.length, 1);
+  assert.doesNotMatch(page, /manifest\.webmanifest/); // not installable there
+  assert.doesNotMatch(page, /navbar-logo|Santé International|footer-registration|sante-favicon/);
+  const plain = signInDocument(chrome({ ...site } as never), signInModel()).value; // a store that is not the member site keeps the Santé look
+  assert.match(plain, /navbar-logo/);
+  assert.match(plain, /footer-registration/);
+  assert.doesNotMatch(plain, /twc-brand|twc-favicon|member-twc/);
+});
+
+test("TWC-ONLY-LOOK: the cookie notice is navy on the TWC team pages and stays the Santé green on the promotion funnels of the same site", async () => {
+  const navy = /--sante-green:#1a237e;--sante-green-dark:#0d1b6e;/;
+  const before = TWC.meta_pixel_id;
+  (TWC as { meta_pixel_id: string }).meta_pixel_id = "123456789012345"; // a made-up number, not a real Pixel
+  try {
+    await withEnv(SET, async () => {
+      for (const host of [WWW, FRONT]) {
+        const team = await (await homeGet(req(host, "/"))).text();
+        assert.match(team, /no-meta-notice/, host);
+        assert.match(team, navy, host);
+        for (const [get, p] of [[packGet, "/funnel/membership-pack/"], [checkoutGet, "/funnel/membership-pack/checkout/"], [saleGet, "/funnel/upgrade-sale/"]] as const) {
+          const page = await (await get(req(host, p))).text();
+          assert.match(page, /no-meta-notice/, `${host}${p}`);
+          assert.doesNotMatch(page, navy, `${host}${p}`);
+        }
+      }
+    });
+  } finally { (TWC as { meta_pixel_id: string }).meta_pixel_id = before; }
 });

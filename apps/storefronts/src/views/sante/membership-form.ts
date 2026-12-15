@@ -35,7 +35,7 @@ const TERMS_SCRIPT = "js/pack-terms-popup.js";
 
 export function membershipFormDocument(v: Chrome, m: MembershipFormModel, member: string): Markup {
   const address = m.reg.needs_address;
-  const scripts = ["js/pack-dashboard.js", "js/pack-select.js", ...(m.reg.terms_required && m.terms ? [TERMS_SCRIPT] : []), ...(address ? ["js/phone-box.js", "js/pack-address.js"] : [])];
+  const scripts = ["js/pack-dashboard.js", "js/pack-username-lc.js", "js/pack-select.js", ...(m.reg.terms_required && m.terms ? [TERMS_SCRIPT] : []), ...(address ? ["js/phone-box.js", "js/pack-address.js"] : [])];
   const styles = ["css/pack-select.css", ...(address ? ["css/pack-picker.css"] : []), "css/pack-purchases.css"];
   return memberDocument(v, { title: "Santé membership registration", member, current: "", content: membershipFormBody(m), scripts, styles });
 }

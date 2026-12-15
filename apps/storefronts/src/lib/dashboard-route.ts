@@ -3,6 +3,7 @@
 import type { Dash } from "./dashboard-flow.ts";
 import { callFor, forbidden, postIsSameOrigin } from "./member.ts";
 import { memberRedirect } from "./member-host.ts";
+import { onInstallHost } from "./pwa.ts";
 import { siteLookup } from "./site.ts";
 import { neutralNotFound, siteUnavailable } from "../views/neutral.ts";
 
@@ -11,7 +12,8 @@ import { neutralNotFound, siteUnavailable } from "../views/neutral.ts";
 export function noDash(request: Request, down: boolean): Response {
   if (!down) return neutralNotFound();
   const url = new URL(request.url);
-  return siteUnavailable(request.method === "GET" ? url.pathname + url.search : url.pathname);
+  /* The API is down, so the site cannot be looked up by id: the member host (an env setting, no lookup) decides the TWC button. */
+  return siteUnavailable(request.method === "GET" ? url.pathname + url.search : url.pathname, onInstallHost(request));
 }
 
 async function dashLookup(request: Request): Promise<{ d: Dash } | { moved: Response } | { down: boolean }> {

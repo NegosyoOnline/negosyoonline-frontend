@@ -9,9 +9,9 @@ const CSS = readFileSync(path.join(import.meta.dirname, "..", "public", "assets"
 
 test("the Groups column is gone and the headers follow the courses of the answer", () => {
   assert.doesNotMatch(SRC, /\["Member", "Mobile", "Ranks", "Groups", "Action"\]/);
-  assert.doesNotMatch(SRC, /setAttribute\("data-label", "Groups"\)/);
-  assert.match(SRC, /\["Member", "Mobile", "Ranks"\]\.concat\(cols\.map\(/);
-  assert.match(SRC, /S\.courses = Array\.isArray\(d\.courses\)/);
+  assert.match(SRC, /S\.hasCourses \? cols\.map\(/);
+  assert.match(SRC, /S\.hasCourses = Array\.isArray\(d\.courses\)/);
+  assert.match(SRC, /: \["Groups"\], \["Action"\]/); // no `courses` (the member page): Groups stays
 });
 
 test("a cell reads the row's progress for its course, a dash for a non-member", () => {

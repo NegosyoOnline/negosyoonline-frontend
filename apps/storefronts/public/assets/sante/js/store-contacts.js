@@ -586,7 +586,8 @@
       var d = res.data || {};
       S.rows = Array.isArray(d.results) ? d.results : [];
       /* H69-FIX-1 (z8uq9murb5): the owner's published Academy courses, one column each (an answer without them, a distributor's, has none) */
-      S.courses = Array.isArray(d.courses) ? d.courses.filter(function (k) { return k && typeof k === "object" && k.id != null; }) : [];
+      S.hasCourses = Array.isArray(d.courses); /* no `courses` (the member's Contacts page): the Groups column stays as it was */
+      S.courses = S.hasCourses ? d.courses.filter(function (k) { return k && typeof k === "object" && k.id != null; }) : [];
       S.next = d.next ? String(d.next) : null; S.total = num(d.count);
       if (S.next) S.cursors[S.page + 1] = S.next;
       drawResults({});
@@ -623,9 +624,9 @@
     }
     var table = h("table", "jr-table jr-pr-table ct-tbl"), head = h("thead", ""), hr = h("tr", ""), body = h("tbody", "");
     var cols = S.courses || [];
-    /* the Groups column is gone (H69-FIX-1): one column per Academy course instead; the groups stay in the filter and in the editor */
-    ["Member", "Mobile", "Ranks"].concat(cols.map(function (k) { return String(k.title || "Course"); }), ["Action"]).forEach(function (t, i, all) {
-      var last = i === all.length - 1, th = h("th", last ? "jr-pr-th-act ct-th-act" : i > 2 ? "ct-th-course" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th);
+    /* H69-FIX-1: on the owner's page (an answer with `courses`) the Groups column is replaced by one column per Academy course; the groups stay in the filter and in the editor. The member's page keeps Groups. */
+    ["Member", "Mobile", "Ranks"].concat(S.hasCourses ? cols.map(function (k) { return String(k.title || "Course"); }) : ["Groups"], ["Action"]).forEach(function (t, i, all) {
+      var last = i === all.length - 1, th = h("th", last ? "jr-pr-th-act ct-th-act" : i > 2 && S.hasCourses ? "ct-th-course" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th);
     });
     add(head, hr);
     rows.forEach(function (c) { body.appendChild(rowOf(c)); });
@@ -668,7 +669,14 @@
     var mt = h("td", "jr-pr-c-stage"); mt.setAttribute("data-label", "Ranks");
     var rk = rankOf(c, type);
     add(mt, h("span", "chip " + (rk.known || (c.main_group_label ? /^(affiliate|distributor)$/i.test(c.main_group_label) : type && type !== "Members") ? "chip-ok" : "chip-neutral"), rk.label || "Prospect"));
-    var cells = (S.courses || []).map(function (k) { return courseCell(c, k); });
+    var cells;
+    if (S.hasCourses) cells = (S.courses || []).map(function (k) { return courseCell(c, k); });
+    else {
+      var gt = h("td", ""); gt.setAttribute("data-label", "Groups");
+      var own = groupsOf(c).filter(function (g) { return !isBuiltinRef(g); });
+      if (own.length) { var chips = h("span", "ct-chips-row"); own.forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); }); add(gt, chips); } else { gt.className = "ct-none"; add(gt, h("span", "jr-pr-none", "\u2014")); }
+      cells = [gt];
+    }
     /* MY-TEAM-CONTACTS-COLUMNS: the full mobile as stored (the masked one only if the list is an older answer) */
     var st = h("td", "ct-c-mob tnum"); st.setAttribute("data-label", "Mobile");
     var mob = typeof c.mobile === "string" && c.mobile ? c.mobile : (typeof c.mobile_masked === "string" ? c.mobile_masked : "");

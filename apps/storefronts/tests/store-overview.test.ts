@@ -160,3 +160,17 @@ test("traffic and conversion uses dash's markup and row rules: label, bar track,
   for (const sel of [".ov-tr-list", ".ov-tr-list li", ".ov-tr-lbl", ".ov-tr-track", ".ov-tr-fill", ".ov-tr-list strong", ".ov-tr-conv", ".ov-tr-note", ".ov-tp-name", ".ov-rank"]) assert.ok(css.includes(`.sms-app ${sel} {`), sel);
   assert.match(css, /\.ov-tr-list li \{ display: grid; grid-template-columns: 148px minmax\(0, 1fr\) minmax\(48px, auto\)/);
 });
+
+test("the sheet's braces balance, and the dash row rules sit at top level, not inside any @media", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-overview.css"), "utf8").replace(/\/\*[^]*?\*\//g, "");
+  let depth = 0;
+  const top: string[] = [];
+  let start = 0;
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] === "{") { if (depth === 0) top.push(css.slice(start, i).trim()); depth++; }
+    else if (css[i] === "}") { depth--; assert.ok(depth >= 0, "a stray }"); if (depth === 0) start = i + 1; }
+  }
+  assert.equal(depth, 0, "every { is closed");
+  for (const sel of [".sms-app .ov-tr-list li", ".sms-app .ov-tr-lbl", ".sms-app .ov-tr-list strong", ".sms-app .ov-tr-conv", ".sms-app .ov-tr-note", ".sms-app .ov-tp-name", ".sms-app .ov-rank"]) assert.ok(top.includes(sel), `${sel} is at top level`);
+  assert.ok(top.every((s) => !s.startsWith("@media") || /max-width|min-width/.test(s)));
+});

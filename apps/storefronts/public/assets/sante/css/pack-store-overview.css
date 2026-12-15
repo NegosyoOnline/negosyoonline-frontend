@@ -216,9 +216,10 @@ html[data-theme="dark"] .sms-app { --ov-green: #5FD3A2; --ov-amber: #F2C055; --o
   .sms-app .ov-chips .ov-chip-txt span { order: 1; max-width: 100%; font-size: 13px; line-height: 1.25; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
 }
 
-/* Phones: no stray top border on the first row of Needs action; Add order label lines up with the other tab labels */
+/* Phones: no stray top border on the first row of Needs action; Add order label lines up with the other tab labels (dash's .tab-add rule is not on this page) */
 @media (max-width: 599.98px) {
   .sms-app .ov-need-item:nth-child(-n+2) { border-top: 0; }
+}
 
 /* Top products and Traffic and conversion: the dash rules (apps/dash dash.css at 512c667) the first port left out (ClickUp z8uq9m92fv, 2e fix round 1) */
 .sms-app .ov-row { display: flex; flex-wrap: wrap; gap: 16px; }

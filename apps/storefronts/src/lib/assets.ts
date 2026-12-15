@@ -31,9 +31,13 @@ const VERSIONS: Record<string, string> = {
   "img/12-12-membership-upgrade-hero-2000x667.webp": "38c7b4fa", // Coach Ed's approved 2000x667 banner, 12.12 Membership Upgrade (ClickUp z8uq9mrcv8), shown as is
   "css/upgrade-1212.css": "516d24b4", // this storefront's own file: the 12.12 Membership Upgrade link tweaks (ClickUp z8uq9mrcv8)
   "js/upgrade-1212.js": "a3041f02", // this storefront's own file: the 12.12 Membership Upgrade countdown (ClickUp z8uq9mrcv8)
+  "img/sale-xmas/hero-banner-2000x667.webp": "e8b9fd89", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
+  "img/sale-xmas/bundle-a.webp": "5a8b578b", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
+  "img/sale-xmas/bundle-b.webp": "747ea677", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
+  "img/sale-xmas/bundle-c.webp": "2e3de505", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
   "img/12-12-mega-sale-hero-2000x667.webp": "24084386", // Coach Ed's supplied 2000x667 hero banner, 12.12 Mega Sale (ClickUp z8uq9mr0fk), shown as is
-  "js/sale-1212.js": "9e3c4f70", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
-  "css/sale-1212.css": "a693087b", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
+  "js/sale-1212.js": "d46b23f1", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
+  "css/sale-1212.css": "87ed82c5", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
   "css/sante-toast.css": "dd621741", // this storefront's own file: the one dashboard toast, a card at the top right (ClickUp z8uq9m92fv, TOAST-MATCH-DASH)
   "js/sante-toast.js": "1d48dd1e", // this storefront's own file: window.NOToast(title, sub, kind), the dash toast in Santé green
   "css/pic-detail.css": "a6f5a40a", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
@@ -232,7 +236,7 @@ const VERSIONS: Record<string, string> = {
   "js/pic-catalog.js": "3415dd2d", // this storefront's own file: the catalog's sort dropdown submit and loading state (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/chat-widget.css": "dfbc96cc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
-  "css/pack-purchases.css": "59e85bb9", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
+  "css/pack-purchases.css": "fb1c219d", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
   "css/pack-account.css": "d8caab32", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
   "js/pack-contact.js": "af962ae1", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
   "js/pack-account.js": "bca7aa31", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)

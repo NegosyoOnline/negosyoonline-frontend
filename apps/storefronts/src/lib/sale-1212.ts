@@ -7,20 +7,30 @@ import { SECRET_MIN_LENGTH } from "./django.ts";
 import type { Calls } from "./pack-api.ts";
 import type { Dash } from "./dashboard-flow.ts";
 
-export const SALE_API = "/dashboard/sale-1212/api";
-export const SALE_RETURN_PATH = "/dashboard/sale-1212/return/";
-export const SALE_ORDERS_PATH = "/dashboard/sale-1212/orders/";
+/* A sale campaign is a config, not a fork (ClickUp z8uq9mu87d, XMAS-FE): the 12.12 Mega Sale and the Christmas Wellness Gift Sale share this file, the view, the page script and the sheet.
+   `slug` is the backend's path segment (/storefront/v1/<slug>/...), `api` the same-origin proxy, `returnPath` and `ordersPath` the dashboard pages. Copy and art are in the view (src/views/sante/sale-1212.ts). */
+export type SaleCampaign = { key: "1212" | "xmas"; slug: string; api: string; returnPath: string; ordersPath: string };
+export const CAMPAIGN_1212: SaleCampaign = { key: "1212", slug: "sale-1212", api: "/dashboard/sale-1212/api", returnPath: "/dashboard/sale-1212/return/", ordersPath: "/dashboard/sale-1212/orders/" };
+export const CAMPAIGN_XMAS: SaleCampaign = { key: "xmas", slug: "sale-xmas", api: "/dashboard/sale-xmas/api", returnPath: "/dashboard/sale-xmas/return/", ordersPath: "/dashboard/sale-xmas/orders/" };
+/** Newest first: the order a tie between two campaigns in the same phase is settled in. */
+export const CAMPAIGNS: readonly SaleCampaign[] = [CAMPAIGN_XMAS, CAMPAIGN_1212];
+export const SALE_API = CAMPAIGN_1212.api;
+export const SALE_RETURN_PATH = CAMPAIGN_1212.returnPath;
+export const SALE_ORDERS_PATH = CAMPAIGN_1212.ordersPath;
 export const MAX_QTY = 99;
 
 export type SalePhase = "before" | "during" | "after";
 export type SaleReason = "signed_out" | "affiliate" | "not_member" | "no_benefits";
 export type SaleComponent = { code: string; name: string; qty: number; image_url: string };
+export type SaleGift = { code: string; name: string; qty: number };
 export type SaleBundle = {
-  id: string; label: string; name: string; description: string; components: SaleComponent[];
+  id: string; label: string; name: string; description: string; components: SaleComponent[]; gifts: SaleGift[];
   retail_centavos: number; price_centavos: number; savings_centavos: number; sold_out: boolean;
 };
 export type SaleState = {
   state: SalePhase; starts_at: string; ends_at: string; server_now: string; eligible: boolean; reason: SaleReason | null; bundles: SaleBundle[]; payment_methods: string[];
+  /** The campaign's own id and title, when the backend sends them (the Christmas sale does; "" otherwise). */
+  campaign: string; title: string;
 };
 
 type Obj = Record<string, unknown>;
@@ -28,6 +38,14 @@ const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const int = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0);
 const IMG = /^(https:\/\/|\/assets\/|http:\/\/(127\.0\.0\.1|localhost)[:/])/;
+
+/** A bundle's or a quote line's complimentary gifts; a missing or malformed list is no gifts. */
+export function parseGifts(v: unknown): SaleGift[] {
+  if (!Array.isArray(v)) return [];
+  const out: SaleGift[] = [];
+  for (const raw of v) { const g = obj(raw); const name = str(g.name).trim(); if (name) out.push({ code: str(g.code), name, qty: Math.max(1, int(g.qty)) }); }
+  return out;
+}
 
 /** The state/ answer, or null when it is not the contract's shape. An image address that is not https (or the site's own) is dropped, never rendered. */
 export function parseState(body: unknown): SaleState | null {
@@ -41,6 +59,7 @@ export function parseState(body: unknown): SaleState | null {
     bundles.push({
       id: str(x.id), label: str(x.label), name: str(x.name), description: str(x.description),
       components: x.components.map((c) => { const k = obj(c); return { code: str(k.code), name: str(k.name), qty: int(k.qty), image_url: IMG.test(str(k.image_url)) ? str(k.image_url) : "" }; }),
+      gifts: parseGifts(x.gifts),
       retail_centavos: int(x.retail_centavos), price_centavos: int(x.price_centavos), savings_centavos: int(x.savings_centavos), sold_out: x.sold_out === true,
     });
   }
@@ -49,6 +68,7 @@ export function parseState(body: unknown): SaleState | null {
     state: b.state, starts_at: str(b.starts_at), ends_at: str(b.ends_at), server_now: str(b.server_now), eligible: b.eligible === true,
     reason: reasons.includes(str(b.reason)) ? (b.reason as SaleReason) : null, bundles,
     payment_methods: Array.isArray(b.payment_methods) ? b.payment_methods.filter((m): m is string => typeof m === "string") : [],
+    campaign: str(b.campaign), title: str(b.title),
   };
 }
 
@@ -102,7 +122,7 @@ export function planOf(method: string, segments: readonly string[], body: unknow
 
 export const PASS = new Set([200, 201, 400, 401, 403, 404, 409, 413, 422, 429, 503]);
 const TIMEOUT_MS = 15000;
-export type SaleArgs = { host: string; token: string; visitor_ip?: string; plan: SalePlan; form?: FormData };
+export type SaleArgs = { host: string; token: string; visitor_ip?: string; plan: SalePlan; form?: FormData; campaign?: SaleCampaign };
 export type SaleAnswer = { state: "ok"; status: number; body: unknown } | { state: "failed" };
 
 /** One call to Django: JSON, or the multipart place form with host, token and visitor_ip added by the server (the browser's own copies are dropped). Never logs a token. */
@@ -124,7 +144,7 @@ export async function saleCall(a: SaleArgs, c: Calls & { env: Pick<StorefrontEnv
   }
   let response: Response;
   try {
-    response = await (c.fetchImpl ?? fetch)(`${c.env.apiBase}/storefront/v1/sale-1212/${a.plan.path}/`, { method: "POST", headers, body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    response = await (c.fetchImpl ?? fetch)(`${c.env.apiBase}/storefront/v1/${(a.campaign ?? CAMPAIGN_1212).slug}/${a.plan.path}/`, { method: "POST", headers, body, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
     log(name === "TimeoutError" || name === "AbortError" ? "the API did not answer in time" : "the API could not be reached");
@@ -141,8 +161,8 @@ const json = (body: unknown, status: number): Response =>
 const refusal = (status: number, code: string, message: string): Response => json({ error: { code, message } }, status);
 const BODY_MAX = 200_000;
 
-/** /dashboard/sale-1212/api/<rest>: the page script's calls. Anything off the allow-list is a 404; a post from another site is refused by the route before this runs. A signed-out browser may read state/ and nothing else. */
-export async function saleApi(d: Dash, segments: readonly string[]): Promise<Response> {
+/** /dashboard/<campaign>/api/<rest>: the page script's calls. Anything off the allow-list is a 404; a post from another site is refused by the route before this runs. A signed-out browser may read state/ and nothing else. */
+export async function saleApi(d: Dash, segments: readonly string[], campaign: SaleCampaign = CAMPAIGN_1212): Promise<Response> {
   const method = d.call.request.method.toUpperCase();
   if (planOf(method, segments) === null) return refusal(404, "not_found", "Not found.");
   let body: unknown = null;
@@ -162,7 +182,7 @@ export async function saleApi(d: Dash, segments: readonly string[]): Promise<Res
   if (plan === null) return refusal(404, "not_found", "Not found.");
   if (plan.multipart && !form) return refusal(400, "bad_request", "The request could not be read.");
   if (!d.call.member_token && plan.path !== "state") return refusal(401, "signed_out", "Please sign in to continue.");
-  const answer = await saleCall({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan, form }, d.calls);
+  const answer = await saleCall({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan, form, campaign }, d.calls);
   if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
   return json(answer.body, answer.status);
 }

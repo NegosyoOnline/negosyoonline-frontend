@@ -30,10 +30,10 @@ import { KEPT_LINE, affiliateHomeBody } from "../views/sante/affiliate-home.ts";
 const emailDoneNote = () => html`<div class="note" role="status" data-email-note="verified">Your email is confirmed.</div>`;
 const keptNote = () => html`<div class="note" role="status" data-claim-note="kept">${KEPT_LINE}</div>`;
 import { NO_PURCHASE_LINE, appOrdersContent, noPurchaseCard, noticesPanel, purchasesHero } from "../views/sante/member-dash.ts";
-import { parseState, saleCall, type SaleState } from "./sale-1212.ts";
+import { CAMPAIGNS, CAMPAIGN_1212, CAMPAIGN_XMAS, parseState, saleCall, type SaleCampaign, type SaleState } from "./sale-1212.ts";
 import { memberShop, SHOP_ROUTES } from "./member-shop.ts";
 import { parseOrders, type ShopOrderRow } from "./shop-types.ts";
-import { SALE_SCRIPTS, SALE_STYLES, saleSection } from "../views/sante/sale-1212.ts";
+import { SALE_SCRIPTS, SALE_STYLES, saleSection, viewOf } from "../views/sante/sale-1212.ts";
 import { upgradeVisible } from "./membership-upgrade-1212.ts";
 import { UPGRADE_SCRIPTS, UPGRADE_STYLES, upgradePromo } from "../views/sante/upgrade-promo-1212.ts";
 import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
@@ -106,7 +106,7 @@ type Over = { pack_errors?: PanelErrors; reg_errors?: PanelErrors; posted?: Reco
 
 function render(
   d: Dash, member: Member, pack: MemberPack | null, reg: RegistrationCard | null, mobile: MobileCheck, over: Over, status = 200,
-  terms: TermsVersion | null = null, order: OrderCard | null = null, all: OrderCard[] | null = [], sales: ShopOrderRow[] = [], shop: ShopOrderRow[] = [],
+  terms: TermsVersion | null = null, order: OrderCard | null = null, all: OrderCard[] | null = [], sales: ShopOrderRow[] = [], shop: ShopOrderRow[] = [], xmas: ShopOrderRow[] = [],
 ): Response {
   const posted = { ...(over.posted ?? {}), submit_key: randomBytes(12).toString("base64url") };
   const inTimeline = !!all && !!pack && all.some((c) => c.order_number === pack.order_number);
@@ -118,7 +118,7 @@ function render(
   const addressOpen = !!reg?.needs_address && reg.details_form; // the details form carries the delivery block (and its picker)
   const scripts = ["js/pack-dashboard.js", ...(selectOpen ? ["js/pack-select.js"] : []), ...(locked ? HOME_SCRIPTS : []), ...(terms && reg?.terms_required && reg.details_form ? [TERMS_SCRIPT] : []), ...((mobile.pending && !mobile.locked) || addressOpen ? ["js/phone-box.js"] : []), ...(addressOpen ? ["js/pack-address.js"] : [])]; // phone-box.js: the +63 box of the mobile check and of the delivery block; pack-address.js: the delivery block's picker
   const ch = chrome(d.site, d.now, d.member);
-  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, shop, registration: inline && pack && reg ? { order_number: pack.order_number, form: reg.details_form ? registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) : null, label: reg.label, line: reg.line, registered: reg.status === "registered" } : undefined });
+  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, xmas, shop, registration: inline && pack && reg ? { order_number: pack.order_number, form: reg.details_form ? registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) : null, label: reg.label, line: reg.line, registered: reg.status === "registered" } : undefined });
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}</div>`;
   return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...scripts, "js/pack-receipt.js"], styles: [...(selectOpen ? ["css/pack-select.css"] : []), ...(addressOpen ? ["css/pack-picker.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css"] }), status);
 }
@@ -133,7 +133,7 @@ export async function homePage(d: Dash): Promise<Response> {
   const [s, p, o, n, sale] = await Promise.all([
     session(d, { affiliateOk: true }), memberPack(args(d), d.calls), memberOrders(args(d), d.calls),
     memberNotices({ host: d.call.host, token: d.call.member_token }, d.calls),
-    saleRead(d), // the 12.12 Mega Sale block (ClickUp z8uq9mr0fk): a failed or switched-off read only hides the block
+    salesRead(d), // the sale blocks (12.12 Mega Sale z8uq9mr0fk, Christmas Wellness Gift Sale z8uq9mu87d): a failed or switched-off read only hides that block
   ]);
   if ("response" in s) return s.response;
   const hold = stepRedirect(s.member);
@@ -166,20 +166,36 @@ export async function homePage(d: Dash): Promise<Response> {
     registration: registrationOf(p),
     notices: html`${new URL(d.call.request.url).searchParams.get("email") === "verified" ? emailDoneNote() : ""}${new URL(d.call.request.url).searchParams.get("claimed") === "kept" ? keptNote() : ""}${n.state === "ok" ? noticesPanel(n.notices) : html``}`, // after claiming an affiliate invite as an existing member or distributor
   };
-  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input, sale ? saleSection(sale, new Date(Date.parse(sale.server_now)), randomBytes(18).toString("base64url")) : html``), [...(sale && sale.state !== "after" ? SALE_SCRIPTS : [])], sale && sale.state !== "after" ? SALE_STYLES : sale ? ["css/sale-1212.css"] : []));
+  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input, sale ? saleSection(sale.state, new Date(Date.parse(sale.state.server_now)), randomBytes(18).toString("base64url"), viewOf(sale.campaign)) : html``), [...(sale && sale.state.state !== "after" ? SALE_SCRIPTS : [])], sale && sale.state.state !== "after" ? SALE_STYLES : sale ? ["css/sale-1212.css"] : []));
 }
 
-/** The 12.12 Mega Sale state for this member, or null (the site is not enabled for it, the read failed, or the answer is not the contract's shape): the Home then has no sale block. */
-async function saleRead(d: Dash): Promise<SaleState | null> {
+/** A campaign's sale state for this member, or null (the site is not enabled for it, the read failed, or the answer is not the contract's shape). */
+async function saleRead(d: Dash, campaign: SaleCampaign): Promise<SaleState | null> {
   if (!d.call.member_token) return null;
-  const a = await saleCall({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan: { path: "state", payload: {}, multipart: false } }, d.calls);
+  const a = await saleCall({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan: { path: "state", payload: {}, multipart: false }, campaign }, d.calls);
   return a.state === "ok" && a.status === 200 ? parseState(a.body) : null;
 }
 
-/** The member's own 12.12 sale orders (backend sale-1212/orders/), [] when the read fails, the sale is not enabled for the site (404) or the shape is wrong: My Purchases then shows the pack orders alone. */
-async function saleOrdersRead(d: Dash): Promise<ShopOrderRow[]> {
+const PHASE_RANK = { during: 0, before: 1, after: 2 } as const;
+/** The one sale block the Home shows (ClickUp z8uq9mu87d): a campaign that is on sale now, else the one about to open, else an ended strip. Within a phase the newer campaign wins, so on Dec 16 the Christmas block replaces 12.12's
+    and the Christmas block, once ended, is the only strip. 12.12 stays on while it runs, even though the Christmas sale is already "before". Null when no campaign answered: the Home then has no sale block. */
+export function pickSale(reads: readonly { campaign: SaleCampaign; state: SaleState | null }[]): { campaign: SaleCampaign; state: SaleState } | null {
+  let best: { campaign: SaleCampaign; state: SaleState } | null = null;
+  for (const r of reads) {
+    if (!r.state) continue;
+    if (!best || PHASE_RANK[r.state.state] < PHASE_RANK[best.state.state]) best = { campaign: r.campaign, state: r.state };
+  }
+  return best;
+}
+async function salesRead(d: Dash): Promise<{ campaign: SaleCampaign; state: SaleState } | null> {
+  const reads = await Promise.all(CAMPAIGNS.map(async (campaign) => ({ campaign, state: await saleRead(d, campaign) })));
+  return pickSale(reads);
+}
+
+/** The member's own sale orders of a campaign (backend sale-1212/orders/ or sale-xmas/orders/), [] when the read fails, the sale is not enabled for the site (404) or the shape is wrong: My Purchases then shows the other orders alone. */
+async function saleOrdersRead(d: Dash, campaign: SaleCampaign = CAMPAIGN_1212): Promise<ShopOrderRow[]> {
   if (!d.call.member_token) return [];
-  const a = await saleCall({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan: { path: "orders", payload: {}, multipart: false } }, d.calls);
+  const a = await saleCall({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan: { path: "orders", payload: {}, multipart: false }, campaign }, d.calls);
   return a.state === "ok" && a.status === 200 ? parseOrders(a.body) ?? [] : [];
 }
 
@@ -209,12 +225,13 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
   /* The session, the pack and the order cards are independent reads with the member's token: they start together (no cookie, no read).
      They are checked in the same order as before (the session, the pack, the registration, the orders). */
   if (!d.call.member_token) return redirect(signedOutPath(d.call.request)); // what session() answers with no cookie, before anything is asked
-  const [s, p, o, sales, shop] = await Promise.all([
+  const [s, p, o, sales, shop, xmas] = await Promise.all([
     session(d, { affiliateOk: true }), memberPack(args(d), d.calls),
     // The Shipment line is the same member/orders card the app shows for this order; if that read fails the card keeps its plain text.
     memberOrders(args(d), d.calls),
     saleOrdersRead(d), // the member's own 12.12 sale orders (SALE-1212-MY-PURCHASES): a failed or switched-off read only leaves them out
     shopOrdersRead(d), // the member's own Affiliate Shop orders (same ruling): a refused (403, not an affiliate) or failed read only leaves them out
+    saleOrdersRead(d, CAMPAIGN_XMAS), // the member's own Christmas Wellness Gift Sale orders (ClickUp z8uq9mu87d): same rule
   ]);
   if ("response" in s) return s.response;
   const hold = stepRedirect(s.member);
@@ -238,7 +255,7 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
   let order: OrderCard | null = null;
   if (o.state === "refused" && o.status === 401) return signedOut(d);
   if (p.pack && p.pack.payment_status === "verified" && o.state === "ok") order = o.cards.find((c) => c.order_number === p.pack!.order_number) ?? null;
-  return render(d, s.member, p.pack, p.registration, mobile, over, status, terms, order, o.state === "ok" ? o.cards : null, sales, shop);
+  return render(d, s.member, p.pack, p.registration, mobile, over, status, terms, order, o.state === "ok" ? o.cards : null, sales, shop, xmas);
 }
 
 /** A page with no data of its own (Affiliate Hub, Orders): the signed-in member, the lock rule, the content. */

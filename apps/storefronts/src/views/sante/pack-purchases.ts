@@ -22,8 +22,11 @@ import { shipmentLabel } from "./shop.ts";
 const SALE_ORDERS_PATH = "/dashboard/sale-1212/orders/";
 /* The member's own Affiliate Shop orders (backend shop/orders/, same row shape) are cards too, linked to /dashboard/shop/orders/<id>/ (manager addition, same ruling, 2026-12-09). */
 const SHOP_ORDERS_PATH = "/dashboard/shop/orders/";
-type PersonalKind = { headline: string; label: string; path: string; expired: string };
+/* The Christmas Wellness Gift Sale's orders (ClickUp z8uq9mu87d) are the same cards, linked to /dashboard/sale-xmas/orders/<id>/; the card says the gifts are included (the gift lines themselves are on the order page). */
+const XMAS_ORDERS_PATH = "/dashboard/sale-xmas/orders/";
+type PersonalKind = { headline: string; label: string; path: string; expired: string; note?: string };
 const SALE_KIND: PersonalKind = { headline: "12.12 Mega Sale order", label: "12.12 Mega Sale", path: SALE_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order from the 12.12 Mega Sale." };
+const XMAS_KIND: PersonalKind = { headline: "Christmas Wellness Gift Sale order", label: "Christmas Wellness Gift Sale", path: XMAS_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order from the Christmas Wellness Gift Sale.", note: "Includes your FREE gifts." };
 const SHOP_KIND: PersonalKind = { headline: "Affiliate Shop order", label: "Affiliate Shop", path: SHOP_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order in the Affiliate Shop." };
 
 export const NO_PURCHASES_LINE = "No purchases yet.";
@@ -129,6 +132,7 @@ function personalEvent(r: ShopOrderRow, k: PersonalKind): Markup {
     <span class="mp-event-date">${shortDate(r.created_at)}</span>
   </div>
   <div class="mp-event-mid">${r.order_number} &middot; ${k.label}</div>
+  ${k.note ? html`<p class="mp-gift">${k.note}</p>` : ""}
   ${note}
   <div class="mp-event-bot">
     <span class="mp-amt">&#8369;${pesoText(r.total_centavos)}</span>
@@ -139,7 +143,7 @@ function personalEvent(r: ShopOrderRow, k: PersonalKind): Markup {
 </article>`;
 }
 
-export type PurchasesArgs = { cards: OrderCard[] | null; name: string; tier: MembershipType; store: string; noPurchaseLine: string; sales?: ShopOrderRow[]; shop?: ShopOrderRow[];
+export type PurchasesArgs = { cards: OrderCard[] | null; name: string; tier: MembershipType; store: string; noPurchaseLine: string; sales?: ShopOrderRow[]; xmas?: ShopOrderRow[]; shop?: ShopOrderRow[];
   /** The registration details form (ClickUp z8uq9mt5z9), drawn inside the purchase card of this order, whose fold then starts open. */
   registration?: { order_number: string; form: Markup | null; label: string; line: string; registered: boolean } };
 type Entry = { at: number; iso: string; view: Markup };
@@ -168,15 +172,17 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
   }
   const sorted = [...a.cards].sort((x, y) => (Date.parse(y.created_at) || 0) - (Date.parse(x.created_at) || 0));
   const sales = a.sales ?? [];
+  const xmas = a.xmas ?? [];
   const shop = a.shop ?? [];
   const paid = sorted.filter(isPaid);
-  const paidSales = [...sales, ...shop].filter(saleIsPaid);
+  const paidSales = [...sales, ...xmas, ...shop].filter(saleIsPaid);
   const total = paid.reduce((n, c) => n + centavos(c.total), 0) + paidSales.reduce((n, r) => n + r.total_centavos, 0);
   const since = [...paid].reverse()[0];
   const reg = sorted.find((c) => c.membership?.registered && c.membership.sante_member_id)?.membership;
   const entries: Entry[] = [
     ...sorted.map((c) => ({ at: Date.parse(c.created_at) || 0, iso: c.created_at, view: event(c, a.registration && a.registration.order_number === c.order_number ? a.registration : undefined) })),
     ...sales.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, SALE_KIND) })),
+    ...xmas.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, XMAS_KIND) })),
     ...shop.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, SHOP_KIND) })),
   ].sort((x, y) => y.at - x.at); // stable: the pack orders stay ahead of a sale order of the same instant
   const card = html`<aside class="mp-card" aria-label="Membership card">

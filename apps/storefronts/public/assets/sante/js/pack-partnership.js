@@ -18,6 +18,17 @@
     else if (!on && legacyOn) { legacyOn = false; try { m.unmount(); } catch (e) { /* a module's own failure never breaks the page */ } }
   }
 
+  /* The Command Center's other items (steps 2b-2f): a section with data-cc-mount names a global module; it mounts into #phq-KEY-panel when the item opens and unmounts when another opens, like Legacy Subscribers above */
+  var mounted = {};
+  function ccMount(name) {
+    root.querySelectorAll("[data-cc-mount]").forEach(function (sec) {
+      var key = sec.getAttribute("data-phq-sec"), m = window[sec.getAttribute("data-cc-mount")], panel = sec.querySelector("#phq-" + key + "-panel");
+      if (!m || !panel) return;
+      if (key === name && !mounted[key] && typeof m.mount === "function") { mounted[key] = true; try { m.mount(panel, { D: window.NOOwner }); } catch (e) { mounted[key] = false; } }
+      else if (key !== name && mounted[key]) { mounted[key] = false; try { if (typeof m.unmount === "function") m.unmount(); } catch (e) { /* a module's own failure never breaks the page */ } }
+    });
+  }
+
   /* a phone: the hero would fill the first screen, so the chosen body is brought into view (on a store page, on a #tab address and when a menu item is tapped); a plain /dashboard/partnership/ keeps the hero on top */
   var bodyCol = root.querySelector(".phq-body");
   function toBody() {
@@ -34,6 +45,7 @@
       t.setAttribute("aria-selected", on ? "true" : "false");
     });
     legacy(name === "legacy");
+    ccMount(name);
   }
   root.querySelectorAll("button[data-phq-tab]").forEach(function (t) {
     t.addEventListener("click", function () {

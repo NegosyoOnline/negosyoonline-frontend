@@ -24,6 +24,36 @@ export const commandCenterItems = (legacy: boolean) => COMMAND_CENTER_ITEMS.filt
 /** The item the page opens on: Legacy Subscribers for the account that may see it, else Overview. */
 export const commandCenterDefault = (legacy: boolean): CommandCenterKey => (legacy ? "legacy" : "overview");
 
+/* The screens of steps 2b-2f plug in here, one slot per item (a comment line between the slots keeps parallel edits from conflicting in git). A registered item is drawn as a card holding an empty
+   panel, #phq-KEY-panel; js/pack-partnership.js calls window[global].mount(panel, { D: window.NOOwner }) when the item opens and .unmount() when another opens, and the page loads the module's scripts and styles.
+   An item with no module keeps the Coming soon card. */
+export type CcModule = { global: string; scripts: readonly string[]; styles: readonly string[] };
+export const CC_MODULES: Partial<Record<CommandCenterKey, CcModule>> = {
+  // 2e Overview
+  overview: undefined,
+  // 2b Training
+  training: undefined,
+  // 2c Media Library
+  media: undefined,
+  // 2f Product Information
+  "product-information": undefined,
+  // 2d Store Settings
+  "store-settings": undefined,
+};
+
+/** The scripts and sheets of every registered module, each once, in item order. */
+export function ccModuleAssets(modules: Partial<Record<CommandCenterKey, CcModule>> = CC_MODULES): { scripts: string[]; styles: string[] } {
+  const found = COMMAND_CENTER_ITEMS.map((i) => modules[i.key]).filter((m): m is CcModule => m !== undefined);
+  return { scripts: [...new Set(found.flatMap((m) => m.scripts))], styles: [...new Set(found.flatMap((m) => m.styles))] };
+}
+
+function moduleSection(key: CommandCenterKey, label: string, icon: string, sub: string, on: boolean, m: CcModule): Markup {
+  return html`<div id="phq-sec-${key}" class="phq-sec" data-phq-sec="${key}" data-cc-mount="${m.global}"${on ? "" : html` hidden`}>
+  <section class="phq-card phq-store">${cardHead(icon, label, sub)}
+  <div class="sms-app" id="pp-dash-${key}"><div id="phq-${key}-panel"></div></div>
+  </section></div>`;
+}
+
 function comingSoon(key: CommandCenterKey, label: string, icon: string, sub: string, on: boolean): Markup {
   return html`<div id="phq-sec-${key}" class="phq-sec" data-phq-sec="${key}"${on ? "" : html` hidden`}>
   <section class="phq-card">${cardHead(icon, label, sub)}<p class="phq-empty" data-phq="cc-soon">${COMING_SOON}</p></section></div>`;
@@ -38,7 +68,7 @@ function legacySection(on: boolean): Markup {
 }
 
 /** The Command Center page: the vertical menu (buttons that switch the body in place, like Partnership) and the six bodies. */
-export function commandCenterContent(legacy: boolean): Markup {
+export function commandCenterContent(legacy: boolean, modules: Partial<Record<CommandCenterKey, CcModule>> = CC_MODULES): Markup {
   const items = commandCenterItems(legacy);
   const first = commandCenterDefault(legacy);
   return html`<div class="pd md-plain phq" data-md-page="command-center" data-phq-default="${first}">
@@ -46,7 +76,7 @@ export function commandCenterContent(legacy: boolean): Markup {
     <div class="sec-tabs" aria-label="Command Center sections" role="tablist" aria-orientation="vertical" data-phq-tabs>
       ${items.map((i) => html`<button class="sec-tab${i.key === first ? " active" : ""}" type="button" role="tab" aria-selected="${i.key === first ? "true" : "false"}" data-phq-tab="${i.key}">${SVG(I[i.icon], 15)} <span class="sec-lbl">${i.label}</span></button>`)}
     </div>
-    <div class="phq-body">${items.map((i) => (i.key === "legacy" ? legacySection(i.key === first) : comingSoon(i.key, i.label, I[i.icon], i.sub, i.key === first)))}</div>
+    <div class="phq-body">${items.map((i) => (i.key === "legacy" ? legacySection(i.key === first) : modules[i.key] ? moduleSection(i.key, i.label, I[i.icon], i.sub, i.key === first, modules[i.key] as CcModule) : comingSoon(i.key, i.label, I[i.icon], i.sub, i.key === first)))}</div>
   </div>
 </div>`;
 }

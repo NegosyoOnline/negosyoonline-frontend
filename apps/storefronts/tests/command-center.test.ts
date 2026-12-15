@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { commandCenterPage } from "../src/lib/owner-flow.ts";
-import { COMMAND_CENTER_ITEMS, COMING_SOON, commandCenterContent, commandCenterDefault, commandCenterItems } from "../src/views/sante/command-center.ts";
+import { CC_MODULES, COMMAND_CENTER_ITEMS, COMING_SOON, ccModuleAssets, commandCenterContent, commandCenterDefault, commandCenterItems } from "../src/views/sante/command-center.ts";
 import { COMMAND_CENTER_PATH, SECTIONS, bottomItems, menuSections } from "../src/views/sante/member.ts";
 import { SITE } from "./site.ts";
 
@@ -128,4 +128,33 @@ test("drift: the route exists and serves only GET through the owner gate; the me
   assert.deepEqual(tabs, COMMAND_CENTER_ITEMS.map((i) => i.key));
   const js = readFileSync(path.join(root, "public", "assets", "sante", "js", "pack-partnership.js"), "utf8");
   assert.match(js, /legacy\(name === "legacy"\)/); // the key the script mounts the Legacy screen on is the one drawn here
+});
+
+test("module slots: every non-legacy item has one (unregistered for now); a registered fake module draws its panel and data-cc-mount, the rest keep Coming soon", () => {
+  assert.deepEqual(Object.keys(CC_MODULES), ["overview", "training", "media", "product-information", "store-settings"]);
+  assert.ok(Object.values(CC_MODULES).every((m) => m === undefined)); // nothing is wired in step 2a
+  const none = commandCenterContent(false).value;
+  assert.doesNotMatch(none, /data-cc-mount/);
+  const fake = { global: "NOFakeModule", scripts: ["js/fake-a.js", "js/fake-b.js"], styles: ["css/fake.css"] };
+  const h = commandCenterContent(false, { training: fake }).value;
+  assert.match(h, /<div id="phq-sec-training" class="phq-sec" data-phq-sec="training" data-cc-mount="NOFakeModule" hidden>[^]*?<div id="phq-training-panel"><\/div>/);
+  assert.match(h, /id="phq-sec-training"[^]*?class="card-title">Training</); // the same card head as Legacy: the item's own label
+  assert.equal((h.match(/data-cc-mount=/g) ?? []).length, 1);
+  assert.equal((h.match(/data-phq="cc-soon">/g) ?? []).length, 4); // the other four still say coming soon
+  assert.doesNotMatch(h.slice(h.indexOf('id="phq-sec-training"'), h.indexOf('id="phq-sec-media"')), /cc-soon/);
+  assert.deepEqual(ccModuleAssets({ training: fake, media: { global: "G", scripts: ["js/fake-b.js", "js/fake-c.js"], styles: ["css/fake.css"] } }), { scripts: ["js/fake-a.js", "js/fake-b.js", "js/fake-c.js"], styles: ["css/fake.css"] }); // each once
+  assert.deepEqual(ccModuleAssets(), { scripts: [], styles: [] });
+});
+
+test("the page adds every registered module's scripts and sheets once, the owner shim first; pack-partnership.js mounts and unmounts a data-cc-mount section in try/catch and keeps Legacy as it was", () => {
+  const flow = readFileSync(path.join(root, "src", "lib", "owner-flow.ts"), "utf8");
+  assert.match(flow, /uniq\(\["js\/owner-dash\.js", "js\/phone-box\.js", \.\.\.\(legacy \? LEGACY_SCRIPTS : \[\]\), \.\.\.mods\.scripts, PARTNERSHIP_SCRIPT\]\)/);
+  assert.match(flow, /\.\.\.mods\.styles\]\)/);
+  const js = readFileSync(path.join(root, "public", "assets", "sante", "js", "pack-partnership.js"), "utf8");
+  assert.match(js, /root\.querySelectorAll\("\[data-cc-mount\]"\)/);
+  assert.match(js, /try \{ m\.mount\(panel, \{ D: window\.NOOwner \}\); \} catch \(e\) \{ mounted\[key\] = false; \}/);
+  assert.match(js, /try \{ if \(typeof m\.unmount === "function"\) m\.unmount\(\); \} catch/);
+  assert.match(js, /ccMount\(name\);/);
+  assert.match(js, /m\.mount\(panel, \{ D: window\.NOOwner \}\)/);
+  assert.match(js, /legacy\(name === "legacy"\)/);
 });

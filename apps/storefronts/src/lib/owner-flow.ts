@@ -10,7 +10,7 @@ import { PARTNERSHIP_SCRIPT, PARTNERSHIP_STYLE, partnershipFrameData } from "./p
 import { redirect } from "./member.ts";
 import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
 import { neutralNotFound } from "../views/neutral.ts";
-import { commandCenterContent } from "../views/sante/command-center.ts";
+import { ccModuleAssets, commandCenterContent } from "../views/sante/command-center.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
 import { CONTACTS_STYLES, EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, LEGACY_SCRIPTS, LEGACY_STYLES, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
 
@@ -32,10 +32,12 @@ export async function commandCenterPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   const legacy = canLegacyDistributor(g.member);
+  const mods = ccModuleAssets(); // the screens of the other items, once each (the owner shim stays first)
+  const uniq = (l: string[]) => [...new Set(l)];
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Command Center", member: g.name, current: "command-center", content: commandCenterContent(legacy),
-    scripts: ["js/owner-dash.js", "js/phone-box.js", ...(legacy ? LEGACY_SCRIPTS : []), PARTNERSHIP_SCRIPT],
-    styles: [PARTNERSHIP_STYLE, ...CONTACTS_STYLES.filter((c) => c !== PARTNERSHIP_STYLE), ...(legacy ? LEGACY_STYLES : [])],
+    scripts: uniq(["js/owner-dash.js", "js/phone-box.js", ...(legacy ? LEGACY_SCRIPTS : []), ...mods.scripts, PARTNERSHIP_SCRIPT]),
+    styles: uniq([PARTNERSHIP_STYLE, ...CONTACTS_STYLES, ...(legacy ? LEGACY_STYLES : []), ...mods.styles]),
   }));
 }
 

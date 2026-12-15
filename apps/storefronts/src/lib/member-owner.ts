@@ -117,6 +117,27 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
   if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
   if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});
+  // Command Center 2d Store Settings (ClickUp z8uq9m92fv): the dash's Settings > Business and Settings > Payments calls without the site (the site is the owner's own store), as POSTs with the dash's fields as body fields.
+  // The dash's PATCH and DELETE are POST .../update/ and .../remove/ here, its PUT of the Xendit key is POST .../xendit/save/. The badge image is a file; the badge upload and an account's QR are multipart (src/lib/owner-settings.ts).
+  if (GET && rest === "settings/site") return to("settings/site");
+  if (PATCH && rest === "settings/site") return to("settings/site/update", b);
+  if (GET && rest === "settings/business-profile") return to("settings/business-profile");
+  if (PATCH && rest === "settings/business-profile") return to("settings/business-profile/update", b);
+  if (GET && rest === "settings/business-profile/seal") return to("settings/business-profile/seal", {}, true);
+  if (POST && rest === "settings/business-profile/seal") return to("settings/business-profile/seal/upload");
+  if (DELETE && rest === "settings/business-profile/seal") return to("settings/business-profile/seal/remove");
+  if (GET && rest === "settings/payment-methods") return to("settings/payment-methods");
+  if (PATCH && rest === "settings/payment-methods") return to("settings/payment-methods/update", b);
+  if (POST && rest === "settings/payment-methods/accounts") return to("settings/payment-methods/accounts/add");
+  if (POST && m(`settings/payment-methods/accounts/${ID}`)) return to(`settings/payment-methods/accounts/${segments[3]}/update`);
+  if (DELETE && m(`settings/payment-methods/accounts/${ID}`)) return to(`settings/payment-methods/accounts/${segments[3]}/remove`);
+  if (POST && rest === "settings/payment-methods/xendit") return to("settings/payment-methods/xendit/save", b);
+  if (DELETE && rest === "settings/payment-methods/xendit") return to("settings/payment-methods/xendit/remove");
+  // The Business tab's Santé Username row and Shop settings card (the dash's /sites/{id}/sante/settings/ and /sites/{id}/shop-settings/): GET, and PATCH as POST .../update/.
+  if (GET && rest === "settings/sante") return to("settings/sante");
+  if (PATCH && rest === "settings/sante") return to("settings/sante/update", b);
+  if (GET && rest === "settings/shop") return to("settings/shop");
+  if (PATCH && rest === "settings/shop") return to("settings/shop/update", b);
   // Command Center > Training editor (ClickUp z8uq9m92fv, 2b; backend apps/members/api_owner_training.py): the dash's /sites/{id}/training/ paths without the site. As elsewhere the dash's GET/PATCH/DELETE become POSTs with the verb in the path; a body is passed as it is (Django answers 400 for a key it does not know). A picture is a multipart POST the proxy sends on itself (ownerApi); the video goes from the browser to Bunny Stream with the signed upload that training/lessons/<id>/video/upload returns.
   if (segments[0] === "training") {
     const T = (tail: string): string => `training/${tail}`;

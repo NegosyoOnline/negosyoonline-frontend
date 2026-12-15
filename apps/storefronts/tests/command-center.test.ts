@@ -145,7 +145,7 @@ test("module slots: every non-legacy item has one (unregistered for now); a regi
   assert.doesNotMatch(h.slice(h.indexOf('id="phq-sec-training"'), h.indexOf('id="phq-sec-media"')), /cc-soon/);
   assert.deepEqual(ccModuleAssets({ training: fake, media: { global: "G", scripts: ["js/fake-b.js", "js/fake-c.js"], styles: ["css/fake.css"] } }), { scripts: ["js/fake-a.js", "js/fake-b.js", "js/fake-c.js"], styles: ["css/fake.css"] }); // each once
   assert.deepEqual(ccModuleAssets({}), { scripts: [], styles: [] });
-  assert.deepEqual(ccModuleAssets(), { scripts: ["js/store-training.js"], styles: [] });
+  assert.deepEqual(ccModuleAssets(), { scripts: ["js/tus.js", "js/store-training.js"], styles: ["css/pack-store-training.css"] });
 });
 
 test("the page adds every registered module's scripts and sheets once, the owner shim first; pack-partnership.js mounts and unmounts a data-cc-mount section in try/catch and keeps Legacy as it was", () => {

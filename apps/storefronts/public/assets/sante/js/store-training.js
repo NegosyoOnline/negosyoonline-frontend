@@ -1,313 +1,973 @@
-/* The store owner's Training in the Command Center (ClickUp z8uq9m92fv, step 2b), a Command Center module: window.NOStoreTraining = { mount(panel, { D }), unmount() }, mounted into #phq-training-panel on /dashboard/command-center/#training. The owner takes the store's own courses as a learner:
-   the course list with progress and where to pick up, a course (modules, lessons, locked until the one before is done), a lesson (the video,
-   and its watch progress) and the next live training. It is the member Training (views/sante/training.ts) drawn by script inside the Command Center, through
-   window.NOOwner (owner-dash.js) and the proxy /dashboard/store/api/training/... (allow-list: src/lib/member-owner.ts; Django: apps/members/api_owner_training.py,
-   owner only). The look is the member Training sheet (the tr-* classes of pack-member-bar.css). The screen is kept in the module (list, course, lesson), never in the address hash, which the Command Center owns. Every string from an answer reaches the page through textContent only; the video frame is an allow-listed
-   embed address only (the same rule as views/sante/training.ts embedUrl). Plain ES5. NOStoreTraining.util holds the pure helpers (tests/store-training.test.ts). */
+/* The store owner's Training editor in the Command Center (ClickUp z8uq9m92fv, step 2b), ported from apps/dash/public/assets/js/training.js: the course
+   list (Courses, Archive), the course editor (modules, lessons, order, on/off, pictures, the lesson video upload, each member's watched percent) and the live
+   trainings. It is a Command Center module: window.NOStoreTraining = { mount(panel, { D }), unmount() }, mounted into #phq-training-panel on
+   /dashboard/command-center/#training. The calls keep the dash's own paths ("/sites/<id>/training/..."); window.NOOwner (owner-dash.js) drops the site part and
+   the proxy /dashboard/store/api/ passes them on to the owner routes (apps/members/api_owner_training.py), which run the dash's own training services for the
+   owner's own store. The pages of the dash (courses, a course, live) are screens of this one module: its links are handled here, never by the address bar,
+   which the Command Center owns. Pictures are multipart posts through the same proxy. A lesson's video goes from the browser to Bunny Stream with the signed
+   upload the API gives (tus.js), exactly as in the dash. Every status and string from the API reaches the page through textContent or D.el only.
+   The classes are te-* (the dash's te-*), so they never meet the member Training sheet. Plain ES5. */
 (function () {
-  var D = null, PANEL = null, cur = { view: "list" };
-  var ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-  var YT = { "www.youtube.com": 1, "youtube.com": 1, "www.youtube-nocookie.com": 1, "youtube-nocookie.com": 1 };
-  var NOPE = "We could not load Training. Please try again.";
-  var token = 0, watch = null;
+  var D = null, PANEL = null, QS = "";
+  var token = 0, S = null, VIDEOS = {}; /* VIDEOS: lesson id -> the upload this page is running (phase, pct, error, abort, timer, paint, rowNote) */
+  var TITLE_MAX = 120, LESSON_TITLE_MAX = 160, DESC_MAX = 5000, LESSON_DESC_MAX = 10000, DUR_MAX = 20, URL_MAX = 500;
+  var PIC_MAX = 2 * 1024 * 1024, PIC_TYPES = ["image/jpeg", "image/png", "image/webp"];
+  var LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/, ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+    var MANILA = 8 * 3600000; /* UTC+8, no daylight saving */
 
-  function byId(id) { return document.getElementById(id); }
+  function byId(id) { return PANEL ? PANEL.querySelector("#" + id) : null; }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
   function add(parent) { for (var i = 1; i < arguments.length; i++) { if (arguments[i]) parent.appendChild(arguments[i]); } return parent; }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
-  function plural(n, one) { return n + " " + one + (n === 1 ? "" : "s"); }
-  function msg(res) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : NOPE; }
-  function gradient(i) { return "tr-g" + ((i % 4) + 1); }
+  function say(text) { var l = byId("te-live"); if (l) l.textContent = text; }
+  function msgOf(res, fallback) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : fallback; }
+  function root() { return byId("te-root"); }
+  function base() { return "/sites/" + S.site + "/training/"; }
+  function btn(label, kind, fn) {
+    var b = h("button", "no-btn " + (kind === "primary" ? "no-btn-primary" : "no-btn-ghost") + (kind === "danger" ? " te-danger" : ""), label);
+    b.setAttribute("type", "button");
+    if (fn) b.addEventListener("click", function () { fn(b); });
+    return b;
+  }
+  function busy(b, on) { if (!b) return; if (on) { b.setAttribute("aria-busy", "true"); b.disabled = true; } else { b.removeAttribute("aria-busy"); b.disabled = false; } }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
   /* ---------- pure helpers ---------- */
 
-  /* The embed address the player may frame, or "": https, no port, user or fragment, YouTube, Vimeo or Bunny Stream embed paths only (apps/training/services.py video_url_ok). */
-  function embedUrl(value) {
-    var u;
-    try { u = new URL(String(value || "")); } catch (e) { return ""; }
-    if (u.protocol !== "https:" || u.port || u.username || u.password || u.hash) return "";
-    var host = u.hostname.toLowerCase(), p = u.pathname, ok;
-    if (YT[host]) ok = /^\/embed\/[A-Za-z0-9_-]{11}$/.test(p);
-    else if (host === "player.vimeo.com") ok = /^\/video\/[0-9]{1,15}$/.test(p);
-    else if (host === "iframe.mediadelivery.net") ok = /^\/(embed|play)\/[0-9]{1,10}\/[A-Za-z0-9-]{8,64}$/.test(p);
-    else ok = false;
-    return ok ? "https://" + host + p : "";
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  /* "2026-11-20T09:30" typed in Philippine time -> "2026-11-20T01:30:00.000Z"; "" -> null; anything else -> undefined (not a time). */
+  function toIso(local) {
+    var v = String(local || "").trim();
+    if (!v) return null;
+    var m = LOCAL_RE.exec(v);
+    if (!m) return undefined;
+    var t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - MANILA;
+    if (isNaN(t)) return undefined;
+    var iso = new Date(t).toISOString();
+    return toLocal(iso) === v ? iso : undefined; /* a day that rolled over (month 13, hour 99) is not a time */
   }
-  /* What a lesson frames: a Stream lesson its ready embed, a legacy lesson its allow-listed link, else "". */
-  function playerSrc(l) {
-    var v = l && l.video;
-    if (v && v.kind === "stream") return v.status === "ready" ? embedUrl(v.embed_url) : "";
-    return embedUrl(v && v.kind === "legacy" && v.embed_url ? v.embed_url : l && l.video_url);
+  function toLocal(iso) {
+    var t = iso ? new Date(iso).getTime() : NaN;
+    if (isNaN(t)) return "";
+    var d = new Date(t + MANILA);
+    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()) + "T" + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
   }
-  /* The screen the address hash asks for: {view: "list"} | {view: "course", id} | {view: "lesson", id}; anything else is the list. */
-  function route(hash) {
-    var m = /^#\/(course|lesson)\/([A-Za-z0-9_-]{1,64})$/.exec(String(hash || ""));
-    return m ? { view: m[1], id: m[2] } : { view: "list" };
+  function whenText(iso) {
+    var t = iso ? new Date(iso) : null;
+    if (!t || isNaN(t.getTime())) return "";
+    return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(t) + " (Philippine time)";
   }
-  /* The lesson a course opens at: the API's next lesson, else the first open one not done, else the first; "" when none. */
-  function resumeLesson(c) {
-    var all = [];
-    ((c && c.modules) || []).forEach(function (m) { all = all.concat(m.lessons || []); });
-    if (c && c.next_lesson && c.next_lesson.id) return c.next_lesson.id;
-    for (var i = 0; i < all.length; i++) if (!all[i].completed && !all[i].locked) return all[i].id;
-    return all.length ? all[0].id : "";
+  function pictureError(file) {
+    if (!file) return "";
+    if (PIC_TYPES.indexOf(file.type) < 0) return "Use a JPEG, PNG or WebP picture.";
+    if (file.size > PIC_MAX) return "The picture is over 2 MB. Choose a smaller one.";
+    return "";
   }
-  var DAY = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
-  function liveWhen(iso) { var t = Date.parse(iso); return isNaN(t) ? "" : DAY.format(new Date(t)) + " (Philippine time)"; }
-  function minutesText(n) {
-    if (!(n > 0)) return "";
-    var hr = Math.floor(n / 60), m = n % 60;
-    return hr === 0 ? m + " min" : m === 0 ? hr + " hr" : hr + " hr " + m + " min";
+  /* ---------- lesson video: pure helpers ---------- */
+
+  var FAIL = "Could not upload. Try again.";
+  /* The API's video block for a lesson: {kind: "stream" | "legacy" | "none", status, embed_url, needs_video}, or null from an older answer. */
+  function videoOf(l) { return l && l.video && typeof l.video === "object" ? l.video : null; }
+  function hasVideo(l) { var v = videoOf(l); return v ? v.kind !== "none" : !!(l && l.video_url); }
+  function needsVideo(l) { var v = videoOf(l); return !!(v ? v.needs_video : l && l.needs_video); }
+  var VIDEO_NEEDED = "Every lesson needs a video before members can see this course.";
+  var VIDEO_REQUIRED = "Video required. Upload a video before members can see this lesson.";
+  /* The lessons of a course tree that have no ready video: [{id, module, title}]. */
+  function missingVideos(c) {
+    var out = [];
+    ((c && c.modules) || []).forEach(function (m) { (m.lessons || []).forEach(function (l) { if (needsVideo(l)) out.push({ id: l.id, module: m.id, title: l.title }); }); });
+    return out;
+  }
+  /* The 400 video_required answer's lessons as [{id, title}]; a row the page cannot draw is left out. */
+  function refusedLessons(res) {
+    var d = res && res.data, list = d && Array.isArray(d.lessons) ? d.lessons : [];
+    return list.map(function (x) { return x && typeof x === "object" && typeof x.title === "string" && x.title ? { id: x.id == null ? "" : String(x.id), title: x.title } : null; }).filter(Boolean);
+  }
+  function localHost(h) { return h === "localhost" || h === "127.0.0.1" || /\.negosyotest\.com$/.test(h); }
+  /* An address the page may frame or send to: https, or plain http on this computer's own preview names; never a login in it. The CSP still decides. */
+  function hostOk(url) {
+    var m = /^(https?):\/\/([^\s\/?#@]+)(?:[\/?#]|$)/i.exec(String(url || ""));
+    if (!m) return false;
+    var host = m[2].toLowerCase().replace(/:\d+$/, "");
+    return m[1].toLowerCase() === "https" || localHost(host);
+  }
+  function embedOk(url) { return typeof url === "string" && url.length <= 600 && hostOk(url); }
+  /* The upload block of POST .../video/upload/, or false when it cannot be used. */
+  function uploadOk(u) {
+    return !!u && typeof u === "object" && hostOk(u.endpoint) && u.video_id != null && String(u.video_id) !== "" && u.library_id != null && String(u.library_id) !== ""
+      && typeof u.signature === "string" && u.signature !== "" && u.expires != null && String(u.expires) !== "";
+  }
+  /* The watch answer as [{id, title, members: [{id, name, percent, completed}]}]; a row the page cannot draw is left out. */
+  function watchRows(d) {
+    var list = d && Array.isArray(d.lessons) ? d.lessons : [];
+    return list.map(function (x) {
+      if (!x || typeof x !== "object") return null;
+      var id = x.id || x.lesson_id, title = typeof x.title === "string" ? x.title : "";
+      if (typeof id !== "string" || !id || !title) return null;
+      var members = (Array.isArray(x.members) ? x.members : []).map(function (m) {
+        if (!m || typeof m !== "object" || typeof m.name !== "string" || !m.name) return null;
+        var n = typeof m.percent === "number" && isFinite(m.percent) ? Math.max(0, Math.min(100, Math.round(m.percent))) : 0;
+        return { id: String(m.member_id || m.id || m.name), name: m.name, percent: n, completed: m.completed === true };
+      }).filter(Boolean);
+      return { id: id, title: title, members: members };
+    }).filter(Boolean);
   }
 
-  /* ---------- drawing ---------- */
+  function hasErrors(errors) { for (var k in errors) { if (Object.prototype.hasOwnProperty.call(errors, k)) return true; } return false; }
+  function textErr(value, name, max, required) {
+    var v = String(value || "").trim();
+    if (required && !v) return "Enter " + name + ".";
+    if (v.length > max) return "Keep it to " + max + " characters.";
+    return "";
+  }
+  /* The forms' values as the API body, or {errors: {field: text}}. Text is sent trimmed. */
+  function buildCourse(v) {
+    var errors = {}, title = String(v.title || "").trim(), description = String(v.description || "").trim();
+    var e = textErr(title, "a title", TITLE_MAX, true); if (e) errors.title = e;
+    e = textErr(description, "", DESC_MAX, false); if (e) errors.description = e;
+    if (hasErrors(errors)) return { errors: errors };
+    return { body: { title: title, description: description, active: !!v.active } };
+  }
+  function buildModule(v) {
+    var title = String(v.title || "").trim(), e = textErr(title, "a title", TITLE_MAX, true);
+    if (e) return { errors: { title: e } };
+    var body = { title: title };
+    if (v.active !== undefined) body.active = !!v.active;
+    return { body: body };
+  }
+  function buildLesson(v) {
+    var errors = {}, title = String(v.title || "").trim(), duration = String(v.duration || "").trim(), description = String(v.description || "").trim();
+    var e = textErr(title, "a title", LESSON_TITLE_MAX, true);
+    if (e) errors.title = e;
+    e = textErr(duration, "", DUR_MAX, false); if (e) errors.duration = e;
+    e = textErr(description, "", LESSON_DESC_MAX, false); if (e) errors.description = e;
+    if (hasErrors(errors)) return { errors: errors };
+    return { body: { title: title, duration: duration, description: description, active: !!v.active } }; /* never video_url: the video is uploaded, not typed */
+  }
+  function buildLive(v) {
+    var errors = {}, title = String(v.title || "").trim(), description = String(v.description || "").trim(), join = String(v.join_url || "").trim();
+    var starts = toIso(v.starts), mins = String(v.minutes || "").trim(), n = mins === "" ? null : (/^\d{1,4}$/.test(mins) ? parseInt(mins, 10) : NaN);
+    var e = textErr(title, "a title", TITLE_MAX, true); if (e) errors.title = e;
+    e = textErr(description, "", DESC_MAX, false); if (e) errors.description = e;
+    if (!starts) errors.starts_at = starts === null ? "Enter the date and time." : "Enter a date and time.";
+    if (n !== null && (isNaN(n) || n < 1 || n > 1440)) errors.duration_minutes = "Use a whole number of minutes from 1 to 1440.";
+    if (join) { if (join.length > URL_MAX) errors.join_url = "Keep the link to " + URL_MAX + " characters."; else if (!/^https:\/\/[^\s\/]+/.test(join)) errors.join_url = "Use an https link."; }
+    if (hasErrors(errors)) return { errors: errors };
+    var body = { title: title, starts_at: starts, description: description, join_url: join || null, active: !!v.active };
+    if (n !== null) body.duration_minutes = n;
+    return { body: body };
+  }
+  /* Moves item `id` one place up (-1) or down (+1) inside the visible ids, leaving the hidden ones where they are; returns the whole list of
+     ids in the new order, or null when it cannot move. */
+  function moved(all, visible, id, dir) {
+    var at = visible.indexOf(id), to = at + dir;
+    if (at < 0 || to < 0 || to >= visible.length) return null;
+    var a = all.indexOf(visible[at]), b = all.indexOf(visible[to]);
+    if (a < 0 || b < 0) return null;
+    var out = all.slice(); out[a] = visible[to]; out[b] = visible[at];
+    return out;
+  }
+  function upsert(list, x) {
+    var out = [], found = false;
+    list.forEach(function (y) { if (y.id === x.id) { out.push(x); found = true; } else out.push(y); });
+    if (!found) out.push(x);
+    return out;
+  }
+  function byIds(rows, ids) {
+    var map = {}; rows.forEach(function (r) { map[r.id] = r; });
+    return ids.map(function (i) { return map[i]; }).filter(Boolean);
+  }
+  function courseChip(c) { return c.archived_at ? ["neutral", "Archived"] : c.active ? ["ok", "On"] : ["neutral", "Off"]; }
+  function liveChip(l, now) {
+    if (!l.active) return ["neutral", "Off"];
+    var end = new Date(l.starts_at).getTime() + (l.duration_minutes || 60) * 60000;
+    return end <= now.getTime() ? ["neutral", "Ended"] : ["ok", "Upcoming"];
+  }
+  function tabOf(search) { return /[?&]tab=archive(&|#|$)/.test(search == null ? QS : search) ? "archive" : "courses"; }
+  function queryId(search) { var m = /[?&]id=([^&#]*)/.exec(search == null ? QS : search); return m && ID_RE.test(m[1]) ? m[1] : ""; }
 
-  function root() { return PANEL ? PANEL.querySelector("[data-tr-root]") : null; }
-  function say(text) { var l = PANEL && PANEL.querySelector("[data-tr-live]"); if (l) l.textContent = text; }
-  function link(label, hash, cls) {
-    var a = h("a", cls, label), r = route(hash);
-    a.setAttribute("href", "#"); a.setAttribute("data-go", hash);
-    a.addEventListener("click", function (e) { e.preventDefault(); go(r); });
+  /* ---------- load ---------- */
+
+  function siteQuery() { return ""; }
+  function href(path, extra) {
+    var q = [];
+    if (extra) q.push(extra);
+    if (S && S.site && siteQuery()) q.push(siteQuery());
+    return path + (q.length ? "?" + q.join("&") : "");
+  }
+  function link(label, to, cls) {
+    var a = D.el("a", { "class": cls || "te-link", href: to }, label);
     return a;
   }
-  function go(r) { cur = r; show(); if (PANEL && PANEL.scrollIntoView) PANEL.scrollIntoView(); }
-  function bar(percent, label) {
-    var b = h("div", "tr-bar"), i = h("i");
-    b.setAttribute("role", "progressbar"); b.setAttribute("aria-label", label); b.setAttribute("aria-valuemin", "0"); b.setAttribute("aria-valuemax", "100"); b.setAttribute("aria-valuenow", String(percent));
-    i.style.width = Math.max(0, Math.min(100, percent)) + "%";
-    return add(b, i);
+  /* A link of the dash ("/training/", "/training/?tab=archive", "/training/live/", "/training/course/?id=<id>") opens that screen of this module. */
+  function go(to) {
+    var m = /^\/training\/(live\/|course\/)?(?:\?([^#]*))?$/.exec(String(to));
+    if (!m) return;
+    QS = m[2] ? "?" + m[2] : "";
+    show(m[1] === "live/" ? "training-live" : m[1] === "course/" ? "training-course" : "training");
+    if (PANEL && PANEL.scrollIntoView) { try { PANEL.scrollIntoView(); } catch (e) { /* ignore */ } }
   }
-  function fail(text) {
-    var r = clear(root());
-    add(r, add(h("section", "md-card"), h("p", "", text)));
-    r.removeAttribute("aria-busy");
-  }
-  function safeImage(url) { return typeof url === "string" && /^https:\/\/[^\s"'<>]+$/.test(url) ? url : ""; }
-  function thumb(c, i, chip) {
-    var t = h("div", "tr-thumb " + gradient(i)), src = safeImage(c.image_url);
-    if (src) { var img = h("img"); img.setAttribute("src", src); img.setAttribute("alt", ""); img.setAttribute("loading", "lazy"); t.appendChild(img); }
-    else t.appendChild(h("span", "tr-thumb-title", c.title));
-    if (chip) t.appendChild(chip);
-    return t;
+  /* A picture goes as a multipart post to the proxy (the shim's call() is JSON only). */
+  function send(method, path, form) {
+    var rest = D.util.restOf(path);
+    if (rest === null) return Promise.resolve({ ok: false, status: 404, data: {} });
+    return fetch(D.url(path), { method: method, credentials: "same-origin", headers: { Accept: "application/json" }, body: form })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (data) { if (r.status === 401) location.replace("/"); return { ok: r.ok, status: r.status, data: D.util.flatten(data) }; }); })
+      .catch(function () { return { ok: false, status: 0, data: { message: "We could not reach the server. Please check your connection and try again." } }; });
   }
 
-  function liveCard(live) {
-    if (!live) return null;
-    var s = h("section", "tr-bcb"), tx = h("div", "tr-bcb-tx"), when = liveWhen(live.starts_at), len = minutesText(live.duration_minutes);
-    s.setAttribute("data-tr", "live");
-    add(tx, h("div", "tr-eyebrow", "Next live training"), h("h2", "", live.title));
-    if (when) tx.appendChild(h("p", "tr-when", when + (len ? " · " + len : "")));
-    if (live.description) tx.appendChild(h("p", "tr-bcb-desc", live.description));
-    add(s, tx);
-    if (typeof live.join_url === "string" && /^https:\/\/[^\s"'<>]+$/.test(live.join_url)) {
-      var a = h("a", "tr-btn tr-btn-gold", "Join");
-      a.setAttribute("href", live.join_url); a.setAttribute("rel", "noopener noreferrer"); a.setAttribute("target", "_blank");
-      s.appendChild(a);
+  function show(view) {
+    var mine = ++token, r = clear(root());
+    if (S && S.sc) S.sc.stop();
+    stopVideos();
+    S = { view: view, site: null, courses: [], live: [], course: null, tab: tabOf(), editing: "", confirm: "", adding: "", lesson: null };
+    r.setAttribute("aria-busy", "true");
+    add(r, h("p", "te-meta", "Loading…"));
+    D.call("GET", "/sites/", null, true).then(function (res) {
+      if (mine !== token || res.status === 401) return;
+      var sites = res.ok ? D.sitesOf(res) : [];
+      if (!res.ok) { failedPanel(); return; }
+      if (!sites.length) { unavailable(); return; }
+      S.site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
+      read(mine);
+    });
+  }
+  function hide(view) { token++; if (S && S.sc) S.sc.stop(); stopVideos(); S = null; say(""); var r = root(); if (r) clear(r); }
+  function read(mine) {
+    var view = S.view, path;
+    if (view === "training") path = base() + "courses/";
+    else if (view === "training-live") path = base() + "live/";
+    else {
+      var id = queryId();
+      if (!id) { missingCourse(); return; }
+      S.courseId = id; path = base() + "courses/" + id + "/";
     }
-    return s;
+    D.call("GET", path, null, true).then(function (res) {
+      if (mine !== token || !S || res.status === 401) return;
+      if (res.status === 404) { if (view === "training-course") { missingCourse(); return; } unavailable(); return; }
+      if (!res.ok) { failedPanel(res.status === 403 ? msgOf(res, "") : ""); return; }
+      var d = res.data || {};
+      if (view === "training") S.courses = Array.isArray(d.courses) ? d.courses : [];
+      else if (view === "training-live") S.live = Array.isArray(d.live) ? d.live : [];
+      else { S.course = d; if (!Array.isArray(S.course.modules)) S.course.modules = []; }
+      render(); setNav(true);
+      if (view === "training") sharedList(mine);
+      if (view === "training-course") { resumeVideos(mine); loadWatch(mine); }
+    });
   }
-  function resumeCard(resume, courses) {
-    if (!resume) return null;
-    var course = null, index = 0;
-    courses.forEach(function (c, i) { if (c.id === resume.course.id) { course = c; index = i; } });
-    var s = h("section", "tr-card tr-resume"), tx = h("div", "tr-resume-tx");
-    s.setAttribute("data-tr", "resume");
-    add(tx, h("div", "tr-eyebrow tr-eyebrow-gold", "Pick up where you left off"), h("h2", "", resume.course.title), h("p", "tr-meta", "Next: " + resume.title));
-    if (course) add(tx, bar(course.percent, "Course progress"), h("p", "tr-meta", course.percent + "% complete · " + course.completed_lessons + " of " + plural(course.total_lessons, "lesson")));
-    add(s, thumb(course || { title: resume.course.title }, index), tx, link("Continue", "#/lesson/" + encodeURIComponent(resume.id), "tr-btn tr-btn-go"));
-    return s;
+  /* "From <source store>": what the content source offers, and the Share switch when this site is the source (shared-content.js). */
+  function sharedList(mine) {
+    if (!window.NOShared || S.sc) return;
+    S.sc = window.NOShared.create({ kind: "course", site: S.site, changed: function () { reloadCourses(); } });
+    S.sc.load(function () { if (mine === token && S) render(); });
   }
-  function courseCard(c, i) {
-    var done = c.total_lessons > 0 && c.percent >= 100;
-    var chip = h("span", "tr-chip" + (c.coming_soon ? " tr-chip-soon" : done ? " tr-chip-done" : ""), c.coming_soon ? "Coming Soon" : done ? "✓ Completed" : plural(c.total_lessons, "lesson"));
-    var card = h(c.coming_soon ? "div" : "a", "tr-card tr-cc" + (c.coming_soon ? " tr-card-off" : "")), body = h("div", "tr-cc-bd");
-    card.setAttribute("data-course", c.id);
-    if (!c.coming_soon) { card.setAttribute("href", "#"); card.addEventListener("click", function (e) { e.preventDefault(); go({ view: "course", id: c.id }); }); }
-    add(body, h("h3", "tr-card-title", c.title));
-    if (c.description) body.appendChild(h("p", "tr-card-desc", c.description));
-    if (!c.coming_soon) {
-      var prog = add(h("div", "tr-prog"), bar(c.percent, c.title + " progress"), h("b", "", c.percent + "%"));
-      add(body, prog, h("p", "tr-meta", (c.module_count > 0 ? plural(c.module_count, "module") + " · " : "") + c.completed_lessons + "/" + plural(c.total_lessons, "lesson")),
-        h("span", "tr-btn tr-btn-go tr-btn-full", done ? "Review Course" : c.percent > 0 ? "Continue" : "Start Course"));
-    }
-    return add(card, thumb(c, i, chip), body);
+  function reloadCourses() {
+    var mine = token;
+    D.call("GET", base() + "courses/", null, true).then(function (res) {
+      if (mine !== token || !S || res.status === 401 || !res.ok) return;
+      S.courses = Array.isArray(res.data && res.data.courses) ? res.data.courses : S.courses; render();
+    });
   }
-
-  function showList(my) {
-    Promise.all([D.call("GET", "/training/courses/"), D.call("GET", "/training/live/")]).then(function (rs) {
-      if (my !== token) return;
-      if (!rs[0].ok) { fail(rs[0].status === 404 ? "Training is not available yet." : msg(rs[0])); return; }
-      var d = rs[0].data, courses = Array.isArray(d.courses) ? d.courses : [], live = rs[1].ok && rs[1].data ? rs[1].data.live : null;
-      var r = clear(root()), page = h("div", "pd md-plain tr-page");
-      add(page, add(h("header", "tr-ph"), h("h1", "", "Training"), h("p", "", "Courses and live trainings to help you learn and grow.")), liveCard(live), resumeCard(d.resume || null, courses));
-      var sect = h("section"), head = h("div", "tr-sect");
-      add(head, h("h2", "tr-h2", "All Courses"), h("span", "", plural(courses.length, "course")));
-      add(sect, head);
-      if (courses.length) sect.appendChild(add.apply(null, [h("div", "tr-grid")].concat(courses.map(courseCard))));
-      else sect.appendChild(add(h("section", "md-card"), h("p", "", "No courses yet. They will appear here.")));
-      add(r, add(page, sect)); r.removeAttribute("aria-busy"); say("Training");
+  function setNav(on) { Array.prototype.forEach.call(document.querySelectorAll("[data-training-nav]"), function (n) { n.hidden = !on; }); }
+  /* The links stay hidden until the API shows Training is open for this site (a 404 means members are off or it is not a Santé site). */
+  function probe() {
+    D.call("GET", "/sites/", null, true).then(function (res) {
+      if (res.status === 401) return;
+      var sites = res.ok ? D.sitesOf(res) : [];
+      if (!sites.length) return;
+      var site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
+      D.call("GET", "/sites/" + site + "/training/courses/", null, true).then(function (r) { if (r.ok) setNav(true); });
     });
   }
 
-  function lessonRow(l, courseId, current, next) {
-    var state = l.completed ? "done" : l.locked ? "lock" : "open", cur = l.id === current;
-    var row = h(l.locked ? "div" : "a", "tr-ls tr-ls-" + state + (cur ? " tr-ls-cur" : ""));
-    row.setAttribute("data-lesson", l.id);
-    if (!l.locked) { row.setAttribute("href", "#"); row.addEventListener("click", function (e) { e.preventDefault(); go({ view: "lesson", id: l.id }); }); }
-    var ic = h("span", "tr-ic", l.completed ? "✓" : l.locked ? "\u{1F512}" : "▶");
-    ic.setAttribute("aria-hidden", "true");
-    if (l.locked) row.appendChild(h("span", "sr-only", "Locked: "));
-    else if (l.completed) row.appendChild(h("span", "sr-only", "Completed: "));
-    add(row, ic, h("span", "tr-lt", l.title));
-    if (cur) row.appendChild(h("span", "tr-now", "Now"));
-    else if (l.id === next && !l.completed) row.appendChild(h("span", "tr-now", "Up next"));
-    if (l.duration) row.appendChild(h("span", "tr-ld", l.duration));
-    if (cur) row.setAttribute("aria-current", "page");
-    return row;
+  function card(id, title, chip) {
+    var s = h("section", "te-card"); s.setAttribute("aria-labelledby", "te-h-" + id);
+    var t = h("h2", "te-h2", title); t.setAttribute("id", "te-h-" + id);
+    add(s, add(h("div", "te-head"), t, chip ? h("span", "chip chip-" + chip[0], chip[1]) : null));
+    return s;
+  }
+  function failedPanel(extra) {
+    var r = clear(root()); r.removeAttribute("aria-busy");
+    var s = card("err", "We couldn’t load Training");
+    s.setAttribute("role", "alert");
+    var view = S ? S.view : "training";
+    add(s, h("p", "te-lead", extra || "Check your connection and try again. Nothing was changed."), btn("Try again", "ghost", function () { show(view); }));
+    r.appendChild(s);
+    setNav(false);
+  }
+  function unavailable() {
+    var r = clear(root()); r.removeAttribute("aria-busy");
+    r.appendChild(add(card("off", "Training is not available yet"), h("p", "te-lead", "It is not open for this site right now. Nothing is wrong with your account.")));
+    setNav(false);
+  }
+  function missingCourse() {
+    var r = clear(root()); r.removeAttribute("aria-busy");
+    r.appendChild(add(card("gone", "We can’t find that course"), h("p", "te-lead", "It may have been deleted."), link("Back to your courses", href("/training/"), "no-btn no-btn-ghost")));
   }
 
-  function showCourse(my, id) {
-    D.call("GET", "/training/courses/" + encodeURIComponent(id) + "/").then(function (res) {
-      if (my !== token) return;
-      if (!res.ok) { fail(res.status === 404 ? "We can’t find that course." : msg(res)); return; }
-      var c = res.data, nextId = c.next_lesson ? c.next_lesson.id : "", r = clear(root()), page = h("div", "pd md-plain tr-page");
-      var hero = h("section", "tr-hero"), tx = h("div", "tr-hero-tx"), prog = h("div", "tr-hero-prog");
-      add(prog, bar(c.percent, "Course progress"), add(h("p", "tr-hero-meta"), h("b", "", c.percent + "% complete"), document.createTextNode(" · " + c.completed_lessons + " of " + plural(c.total_lessons, "lesson"))));
-      add(tx, h("div", "tr-eyebrow", "Course"), h("h1", "", c.title));
-      if (c.description) tx.appendChild(h("p", "tr-hero-desc", c.description));
-      tx.appendChild(prog);
-      if (c.next_lesson) tx.appendChild(add(h("p"), link((c.completed_lessons > 0 ? "Continue" : "Start") + ": " + c.next_lesson.title, "#/lesson/" + encodeURIComponent(c.next_lesson.id), "tr-btn tr-btn-gold")));
-      add(hero, tx);
-      add(page, link("← Back to Training", "#/", "tr-crumb"), hero);
-      var mods = Array.isArray(c.modules) ? c.modules : [], openAt = 0;
-      mods.forEach(function (m, i) { if ((m.lessons || []).some(function (l) { return l.id === nextId; }) && !openAt) openAt = i; });
-      if (!mods.length) page.appendChild(add(h("section", "md-card"), h("p", "", "No lessons here yet.")));
-      mods.forEach(function (m, i) {
-        var full = m.total_lessons > 0 && m.completed_lessons >= m.total_lessons, det = h("details", "tr-mod" + (full ? " tr-mod-done" : ""));
-        if (i === openAt) det.setAttribute("open", "");
-        var sum = h("summary", "tr-mod-h"), n = h("span", "tr-mod-n", full ? "✓" : String(m.module_number || i + 1)), mt = h("span", "tr-mod-tx");
-        add(mt, h("h2", "", "Module " + (m.module_number || i + 1) + ": " + m.title), h("span", "tr-mod-s", plural(m.total_lessons, "lesson")));
-        add(sum, n, mt, h("span", "tr-count" + (full ? " tr-count-full" : ""), m.completed_lessons + " / " + m.total_lessons + (full ? " ✓" : "")));
-        var body = h("div", "tr-mod-b");
-        (m.lessons || []).forEach(function (l) { body.appendChild(lessonRow(l, c.id, "", nextId)); });
-        add(page, add(det, sum, body));
+  /* The three linked tabs: Courses, Archive and Live trainings. */
+  function tabs(active) {
+    var nav = h("nav", "te-tabs"); nav.setAttribute("aria-label", "Training");
+    [["courses", "Courses", href("/training/")], ["archive", "Archive", href("/training/", "tab=archive")], ["live", "Live trainings", href("/training/live/")]].forEach(function (t) {
+      var a = D.el("a", { "class": "te-tab", href: t[2] }, t[1]);
+      if (t[0] === active) a.setAttribute("aria-current", "page");
+      nav.appendChild(a);
+    });
+    return nav;
+  }
+  function render() {
+    var r = clear(root()); r.removeAttribute("aria-busy");
+    if (S.view === "training") renderCourses(r);
+    else if (S.view === "training-live") renderLive(r);
+    else renderCourse(r);
+  }
+
+  /* ---------- field helpers ---------- */
+
+  function field(id, label, input, hint) {
+    var w = h("div", "te-field"), lab = h("label", "te-label", label), err = h("p", "te-error");
+    lab.setAttribute("for", id); input.setAttribute("id", id); err.setAttribute("id", id + "-err"); err.hidden = true;
+    input.trErr = err;
+    var tip = hint ? h("p", "te-hint", hint) : null;
+    if (tip) { tip.setAttribute("id", id + "-hint"); input.setAttribute("aria-describedby", id + "-hint"); input.setAttribute("data-hint", id + "-hint"); }
+    return add(w, lab, input, tip, err);
+  }
+  function markBad(input, text) {
+    var err = input.trErr; if (!err) return;
+    err.textContent = text; err.hidden = false;
+    input.classList.add("te-invalid"); input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", (input.getAttribute("data-hint") ? input.getAttribute("data-hint") + " " : "") + err.id);
+  }
+  function markOk(input) {
+    var err = input.trErr;
+    if (err) { err.hidden = true; err.textContent = ""; }
+    input.classList.remove("te-invalid"); input.removeAttribute("aria-invalid");
+    if (input.getAttribute("data-hint")) input.setAttribute("aria-describedby", input.getAttribute("data-hint")); else input.removeAttribute("aria-describedby");
+  }
+  function showFields(f, errors) {
+    var first = null;
+    Object.keys(f).forEach(function (k) { markOk(f[k]); });
+    Object.keys(errors || {}).forEach(function (k) {
+      var box = f[k]; if (box) { var m = errors[k]; markBad(box, String(Array.isArray(m) ? m[0] : m)); if (!first) first = box; }
+    });
+    if (first) first.focus();
+    return !!first;
+  }
+  function input(cls, type, name, max) {
+    var a = { "class": "te-input" + (cls ? " " + cls : ""), type: type, name: name, autocomplete: "off" };
+    if (max) a.maxlength = String(max);
+    return D.el("input", a);
+  }
+  function textarea(name, max, rows) { return D.el("textarea", { "class": "te-input te-textarea", name: name, rows: String(rows || 4), maxlength: String(max) }); }
+  function checkbox(id, label, on) {
+    var box = D.el("input", { type: "checkbox", name: id, id: id }); box.checked = !!on;
+    var lab = h("label", "te-label", label); lab.setAttribute("for", id);
+    return { box: box, wrap: add(h("div", "te-field te-check"), box, lab) };
+  }
+  function fileInput() { return D.el("input", { "class": "te-input", type: "file", name: "file", accept: "image/jpeg,image/png,image/webp" }); }
+  function httpsPic(url) { return typeof url === "string" && /^https:\/\//.test(url) ? url : ""; }
+  function thumb(url) {
+    var u = httpsPic(url);
+    return u ? D.el("img", { "class": "te-thumb", src: u, alt: "", width: "96", height: "96", loading: "lazy" }) : null;
+  }
+  /* The picture step after a row is saved: upload the chosen file, or remove the attached one. done(latest row or null, sentence on failure). */
+  function picture(path, chosen, removing, mine, done) {
+    if (!chosen && !removing) { done(null, ""); return; }
+    var req;
+    if (chosen) { var form = new FormData(); form.append("file", chosen); req = send("POST", path, form); }
+    else req = D.call("DELETE", path, null, true);
+    req.then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (res.ok) { done(res.data, ""); return; }
+      var code = res.data && res.data.code;
+      var text = res.status === 503 || code === "image_store_not_configured" ? "Picture upload is not set up yet. It was saved without the picture."
+        : res.status === 502 || code === "image_not_saved" ? "The picture was not saved. Please try again."
+        : (res.data && res.data.fields && res.data.fields.file ? String(Array.isArray(res.data.fields.file) ? res.data.fields.file[0] : res.data.fields.file) : msgOf(res, "The picture was not saved. Please try again."));
+      done(null, text);
+    });
+  }
+  function pictureControls(s, label, current, idPrefix) {
+    var file = fileInput(), state = { remove: false };
+    if (httpsPic(current)) {
+      var img = thumb(current), note = h("p", "te-meta", "A picture is attached."), rm;
+      rm = btn("Remove picture", "ghost", function () { state.remove = true; note.textContent = "The picture will be removed when you save."; rm.disabled = true; });
+      s.appendChild(add(h("div", "te-field te-pic"), img, add(h("div", "te-pic-side"), note, rm)));
+    }
+    s.appendChild(field(idPrefix + "-file", httpsPic(current) ? "Replace " + label : label[0].toUpperCase() + label.slice(1), file, "Optional. JPEG, PNG or WebP, up to 2 MB."));
+    return { file: file, state: state };
+  }
+  function apiFields(res) { return res && res.data && res.data.fields ? res.data.fields : null; }
+
+  /* ---------- /training/: the course list ---------- */
+
+  function renderCourses(r) {
+    var archived = S.tab === "archive", rows = S.courses.filter(function (c) { return archived === !!c.archived_at; });
+    r.appendChild(tabs(archived ? "archive" : "courses"));
+    if (S.adding === "course" && !archived) r.appendChild(newCourseCard());
+    var s = card("list", archived ? "Archive" : "Courses");
+    add(s, h("p", "te-lead", archived ? "Archived courses are hidden from your members. Restore one to bring it back, switched off." : "Your members learn from the courses that are On, in this order. Open a course to add its modules and lessons."));
+    if (!archived && S.adding !== "course") s.appendChild(add(h("div", "te-actions"), btn("New course", "primary", function () { S.adding = "course"; S.confirm = ""; render(); var t = byId("te-new-title"); if (t) t.focus(); })));
+    if (!rows.length) s.appendChild(h("p", "te-meta", archived ? "No archived courses." : "No courses yet."));
+    else {
+      var ul = h("ul", "te-list"), ids = rows.map(function (c) { return c.id; });
+      rows.forEach(function (c, i) { ul.appendChild(courseRow(c, i, rows.length, ids)); });
+      s.appendChild(ul);
+    }
+    r.appendChild(s);
+    if (S.sc && !archived) r.appendChild(S.sc.el);
+  }
+  function courseRow(c, i, n, visible) {
+    var li = h("li", "te-row"), st = courseChip(c), nl = c.lesson_count || 0, ml = c.module_count || 0;
+    li.setAttribute("data-course", c.id);
+    var main = add(h("div", "te-row-main"), add(h("div", "te-row-head"), h("span", "chip chip-" + st[0], st[1])), h("h3", "te-row-title", c.title));
+    main.appendChild(h("p", "te-meta", plural(ml, "module", "modules") + " · " + plural(nl, "lesson", "lessons") + (nl && c.active_lesson_count !== nl ? " (" + c.active_lesson_count + " on)" : "")));
+    if (c.copied_from && !c.active && !c.archived_at) main.appendChild(h("p", "te-meta te-review", "Review and publish"));
+    if (S.sc && S.sc.isSource() && !c.archived_at) main.appendChild(window.NOShared.shareSwitch("te-share-" + c.id, c.shared, function (on, box) {
+      var mine = token; box.disabled = true;
+      D.call("PATCH", base() + "courses/" + c.id + "/", { shared: on }, true).then(function (res) {
+        if (res.status === 401 || mine !== token || !S) return;
+        if (!res.ok) { box.disabled = false; box.checked = !on; D.toast("That did not work", msgOf(res, "We could not change the course. Please try again."), "error"); return; }
+        S.courses = upsert(S.courses, res.data); render();
       });
-      add(r, page); r.removeAttribute("aria-busy"); say(c.title);
+    }));
+    var acts = h("div", "te-row-actions");
+    add(acts, link("Edit", href("/training/course/", "id=" + c.id), "no-btn no-btn-ghost"));
+    if (!c.archived_at) {
+      var up = btn("Up", "ghost", function (b) { reorderCourse(b, c.id, -1, visible); }), dn = btn("Down", "ghost", function (b) { reorderCourse(b, c.id, 1, visible); });
+      up.setAttribute("aria-label", "Move " + c.title + " up"); dn.setAttribute("aria-label", "Move " + c.title + " down");
+      up.disabled = i === 0; dn.disabled = i === n - 1;
+      add(acts, up, dn, btn(c.active ? "Turn off" : "Turn on", "ghost", function (b) { patchCourse(b, c, { active: !c.active }, c.active ? "The course is off." : "The course is on."); }));
+      add(acts, btn("Archive", "ghost", function (b) { patchCourse(b, c, { archived: true }, "The course was archived."); }));
+    } else add(acts, btn("Restore", "ghost", function (b) { patchCourse(b, c, { archived: false }, "The course was restored. It is off until you turn it on."); }));
+    add(acts, btn(S.confirm === c.id ? "Confirm delete" : "Delete", "danger", function (b) { removeCourse(b, c); }));
+    var img = thumb(c.image_url);
+    if (img) li.appendChild(img);
+    return add(li, main, acts);
+  }
+  function newCourseCard() {
+    var s = card("new", "New course"), title = input("", "text", "title", TITLE_MAX), f = { title: title };
+    add(s, field("te-new-title", "Title", title, "You add the modules and lessons on the next page."));
+    add(s, add(h("div", "te-actions"), btn("Create course", "primary", function (b) {
+      var built = buildCourse({ title: title.value, description: "", active: false });
+      if (built.errors) { showFields(f, built.errors); return; }
+      showFields(f, {});
+      var mine = token; busy(b, true);
+      D.call("POST", base() + "courses/", { title: built.body.title }, true).then(function (res) {
+        if (res.status === 401 || mine !== token || !S) return;
+        busy(b, false);
+        if (!res.ok) { if (res.status === 404) { unavailable(); return; } if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, "We could not create the course. Please try again."), "error"); return; }
+        D.toast("Course created", "Add its modules and lessons, then turn it on."); go(href("/training/course/", "id=" + res.data.id));
+      });
+    }), btn("Cancel", "ghost", function () { S.adding = ""; render(); })));
+    return s;
+  }
+  function patchCourse(b, c, body, done) {
+    var mine = token; busy(b, true);
+    D.call("PATCH", base() + "courses/" + c.id + "/", body, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not change the course. Please try again."), "error"); return; }
+      S.courses = upsert(S.courses, res.data); S.confirm = ""; render(); say(done);
+      D.toast("Saved", done);
+    });
+  }
+  function reorderCourse(b, id, dir, visible) {
+    var ids = moved(S.courses.map(function (c) { return c.id; }), visible, id, dir);
+    if (!ids) return;
+    var mine = token; busy(b, true);
+    D.call("POST", base() + "courses/reorder/", { ids: ids }, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not move the course. Please try again."), "error"); return; }
+      S.courses = res.data && Array.isArray(res.data.courses) ? res.data.courses : byIds(S.courses, ids); render(); say("Course moved.");
+    });
+  }
+  function removeCourse(b, c) {
+    if (S.confirm !== c.id) { S.confirm = c.id; render(); return; }
+    var mine = token; busy(b, true);
+    D.call("DELETE", base() + "courses/" + c.id + "/", null, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not delete the course. Please try again."), "error"); return; }
+      S.courses = S.courses.filter(function (x) { return x.id !== c.id; }); S.confirm = ""; render();
+      D.toast("Deleted", "The course, its modules and lessons were deleted."); say("Course deleted.");
     });
   }
 
-  /* ---------- a lesson and its watch progress ---------- */
+  /* ---------- /training/course/?id=: the course editor ---------- */
 
-  /* Posts how far the video has been watched, at each 10 percent step and at the end (the furthest point only; the server keeps the highest and completes the lesson at 90). */
-  function startWatch(lessonId, iframe, onDone) {
-    var best = 0, sent = 0, busy = false, ended = false, endSent = false, finished = false, dead = false;
-    function post(percent, isEnd) {
-      var body = { percent: percent };
-      if (isEnd) body.ended = true;
-      return D.call("POST", "/training/lessons/" + encodeURIComponent(lessonId) + "/watch/", body).then(function (r) { return r.ok ? r.data || {} : null; });
-    }
-    function flush() {
-      if (busy || dead) return;
-      var step = best >= 100 ? 100 : Math.floor(best / 10) * 10, needEnd = ended && !endSent;
-      if (!needEnd && (step < 10 || step <= sent)) return;
-      busy = true;
-      post(step, needEnd).then(function (d) {
-        busy = false;
-        if (!d) return;
-        if (step > sent) sent = step;
-        if (needEnd) endSent = true;
-        if (d.completed === true && !finished) { finished = true; if (!dead) onDone(d); }
-        flush();
-      });
-    }
-    function reached(p) { if (p > best) { best = Math.min(100, p); flush(); } }
-    var s = document.createElement("script");
-    s.src = "/assets/sante/js/player.min.js?v=48c4f991";
-    s.onload = function () {
-      if (typeof playerjs === "undefined" || !playerjs.Player) return;
-      var player = new playerjs.Player(iframe), duration = 0, bound = false;
-      function bind() {
-        if (bound) return; bound = true;
-        player.on("timeupdate", function (d) { var dur = (d && d.duration) || duration, sec = d && d.seconds; if (dur && typeof sec === "number") reached(sec / dur * 100); });
-        player.on("ended", function () { ended = true; if (best < 100) best = 100; flush(); });
+  function renderCourse(r) {
+    var c = S.course;
+    var back = link("← Your courses", href("/training/"), "te-back"); r.appendChild(back);
+    r.appendChild(courseCard(c));
+    r.appendChild(modulesCard(c));
+    var holder = h("div", "te-watch-holder"); holder.setAttribute("id", "tc-watch"); r.appendChild(holder);
+    fillWatch(holder);
+  }
+  /* A video the API says is still processing (the page was reloaded, or another tab uploaded it) is followed until it is ready. */
+  function resumeVideos(mine) {
+    S.course.modules.forEach(function (m) { (m.lessons || []).forEach(function (l) {
+      var v = videoOf(l); if (!v || v.kind !== "stream" || v.status !== "processing") return;
+      var st = vstate(l.id); st.phase = "processing"; changed(l.id); pollVideo(l.id, mine);
+    }); });
+    if (S.course.modules.some(function (m) { return (m.lessons || []).some(function (l) { return !!VIDEOS[l.id]; }); })) render();
+  }
+  /* "Watch progress": the members of this store and the furthest percent each has watched, per lesson. */
+  function loadWatch(mine) {
+    D.call("GET", base() + "courses/" + S.courseId + "/watch/", null, true).then(function (res) {
+      if (mine !== token || !S || res.status === 401 || !res.ok) return;
+      S.watch = watchRows(res.data);
+      var holder = byId("tc-watch"); if (holder) fillWatch(holder);
+    });
+  }
+  function fillWatch(holder) {
+    clear(holder);
+    if (!S || !S.watch) return;
+    var s = card("watch", "Watch progress");
+    S.watch.forEach(function (ls) {
+      var block = h("div", "te-watch-lesson");
+      block.appendChild(h("h4", "te-lesson-title", ls.title));
+      if (ls.members.length) {
+        var ul = h("ul", "te-list");
+        ls.members.forEach(function (mm) {
+          var li = h("li", "te-row"), main = h("div", "te-row-main");
+          main.appendChild(h("p", "te-row-title", mm.name));
+          var meta = h("p", "te-meta", mm.percent > 0 || !mm.completed ? "Watched " + mm.percent + "%" : "");
+          if (mm.completed) meta.appendChild(h("span", "chip chip-ok" + (meta.textContent ? " te-off" : ""), "Completed"));
+          main.appendChild(meta); li.appendChild(main); ul.appendChild(li);
+        });
+        block.appendChild(ul);
       }
-      player.on("ready", function () { player.getDuration(function (d) { duration = d; }); bind(); });
-      setTimeout(bind, 1200);
-    };
-    document.head.appendChild(s);
-    return function stop() { dead = true; if (s.parentNode) s.parentNode.removeChild(s); };
+      s.appendChild(block);
+    });
+    holder.appendChild(s);
   }
-
-  function showLesson(my, id) {
-    D.call("GET", "/training/lessons/" + encodeURIComponent(id) + "/").then(function (res) {
-      if (my !== token) return;
-      if (res.status === 409) { fail("Finish the lesson before this one first."); return; }
-      if (!res.ok) { fail(res.status === 404 ? "We can’t find that lesson." : msg(res)); return; }
-      var l = res.data, r = clear(root()), page = h("div", "pd md-plain tr-page"), src = playerSrc(l), stage = h("div", "tr-player");
-      if (src) {
-        var f = h("iframe");
-        f.setAttribute("src", src); f.setAttribute("title", l.title); f.setAttribute("loading", "lazy"); f.setAttribute("allowfullscreen", "");
-        f.setAttribute("allow", "fullscreen; picture-in-picture; encrypted-media"); f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");
-        f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-        stage.appendChild(f);
-        if (l.video && l.video.kind === "stream") watch = startWatch(l.id, f, function (d) { onCompleted(my, l, d); });
-      } else { stage.className = "tr-player tr-player-msg"; stage.appendChild(h("p", "", "The video for this lesson is not available yet.")); }
-      var side = h("div", "tr-plist"), done = (l.lessons || []).filter(function (x) { return x.completed; }).length;
-      add(side, h("p", "tr-meta", done + " of " + plural((l.lessons || []).length, "lesson") + " complete"));
-      (l.lessons || []).forEach(function (x) { side.appendChild(lessonRow(x, l.course.id, l.id, l.next_lesson ? l.next_lesson.id : "")); });
-      var nav = h("div", "tr-lnav");
-      nav.setAttribute("id", "tr-lnav");
-      if (l.previous_lesson) nav.appendChild(link("← Previous", "#/lesson/" + encodeURIComponent(l.previous_lesson.id), "tr-btn"));
-      if (l.completed) nav.appendChild(h("span", "tr-done", "✓ Completed"));
-      if (l.next_lesson) nav.appendChild(nextButton(l.next_lesson.id, l.completed && !l.next_lesson_locked));
-      add(page, link("← " + l.course.title, "#/course/" + encodeURIComponent(l.course.id), "tr-crumb"), h("h1", "", l.title), stage, nav);
-      if (l.description) page.appendChild(h("p", "tr-hero-desc", l.description));
-      add(page, side);
-      add(r, page); r.removeAttribute("aria-busy"); say(l.title);
+  function courseCard(c) {
+    var st = courseChip(c), s = card("course", "Course details", st);
+    var title = input("", "text", "title", TITLE_MAX); title.value = c.title || "";
+    var desc = textarea("description", DESC_MAX, 4); desc.value = c.description || "";
+    var on = checkbox("te-active", "Show to members", c.active);
+    add(s, field("te-title", "Title", title), field("te-description", "Description", desc, "Optional. Plain text; line breaks are kept."), on.wrap);
+    var need = h("div", "te-vneed"); s.appendChild(need);
+    function paintNeed(list, refused) {
+      clear(need);
+      if (!list.length && !refused) return;
+      var p = h("p", refused ? "te-error" : "te-meta", VIDEO_NEEDED); if (refused) p.setAttribute("role", "alert");
+      need.appendChild(p);
+      if (list.length) {
+        var ul = h("ul", "te-vlist");
+        list.forEach(function (x) {
+          var li = h("li", "te-vitem"), mod = x.module || moduleOf(c, x.id);
+          if (mod) { var a = btn(x.title, "ghost", function () { S.lesson = { module: mod, id: x.id }; S.confirm = ""; render(); var t = byId("te-lt"); if (t) t.focus(); }); a.setAttribute("aria-label", "Add a video to " + x.title); li.appendChild(a); }
+          else li.appendChild(h("span", "", x.title));
+          ul.appendChild(li);
+        });
+        need.appendChild(ul);
+      }
+    }
+    paintNeed(missingVideos(c), false);
+    if (c.archived_at) s.appendChild(h("p", "te-meta", "This course is archived. Restore it from the Archive tab to show it to members."));
+    var pic = pictureControls(s, "cover picture", c.image_url, "te-cover");
+    var f = { title: title, description: desc, file: pic.file };
+    s.appendChild(add(h("div", "te-actions"), btn("Save course", "primary", function (b) {
+      var built = buildCourse({ title: title.value, description: desc.value, active: on.box.checked });
+      var chosen = pic.file.files && pic.file.files[0] ? pic.file.files[0] : null, errors = built.errors || {}, pe = pictureError(chosen);
+      if (pe) errors.file = pe;
+      if (built.errors || pe) { showFields(f, errors); return; }
+      showFields(f, {});
+      var mine = token, body = built.body; busy(b, true);
+      if (c.archived_at) delete body.active; /* switching it on would bring it back from the Archive; that is Restore's job */
+      D.call("PATCH", base() + "courses/" + c.id + "/", body, true).then(function (res) {
+        if (res.status === 401 || mine !== token || !S) return;
+        if (!res.ok) {
+          busy(b, false);
+          if (res.status === 404) { missingCourse(); return; }
+          if (res.status === 400 && res.data && res.data.code === "video_required") { /* nothing was saved; the box goes back to what is saved and the lessons are named */
+            on.box.checked = !!c.active; paintNeed(refusedLessons(res).length ? refusedLessons(res) : missingVideos(c), true); say(VIDEO_NEEDED); return;
+          }
+          if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, "We could not save. Please try again."), "error"); return;
+        }
+        keepCourse(res.data);
+        picture(base() + "courses/" + c.id + "/image/", chosen, pic.state.remove && !chosen, mine, function (final, failed) {
+          busy(b, false);
+          if (final) keepCourse(final);
+          render();
+          if (failed) { var box = byId("te-cover-file"); if (box) { markBad(box, failed); box.focus(); } D.toast("Saved, but the picture was not added", failed, "error"); return; }
+          D.toast("Saved", "The course was updated."); say("Course saved.");
+        });
+      });
+    })));
+    return s;
+  }
+  function moduleOf(c, lessonId) {
+    var found = "";
+    ((c && c.modules) || []).forEach(function (m) { (m.lessons || []).forEach(function (l) { if (l.id === lessonId) found = m.id; }); });
+    return found;
+  }
+  function keepCourse(row) { /* the course row has no modules; keep the tree */
+    var modules = S.course.modules; S.course = row; S.course.modules = modules;
+  }
+  function modulesCard(c) {
+    var s = card("modules", "Modules and lessons");
+    add(s, h("p", "te-lead", "Members go through the lessons in this order, and each lesson unlocks after the one before it."));
+    var ids = c.modules.map(function (m) { return m.id; });
+    if (!c.modules.length) s.appendChild(h("p", "te-meta", "No modules yet. Add the first one below."));
+    c.modules.forEach(function (m, i) { s.appendChild(moduleBlock(m, i, c.modules.length, ids)); });
+    var title = input("", "text", "title", TITLE_MAX), f = { title: title }, add_ = h("div", "te-add");
+    add(add_, field("te-newmod", "New module", title, "Example: Getting started."), add(h("div", "te-actions"), btn("Add module", "primary", function (b) {
+      var built = buildModule({ title: title.value });
+      if (built.errors) { showFields(f, built.errors); return; }
+      showFields(f, {});
+      var mine = token; busy(b, true);
+      D.call("POST", base() + "courses/" + c.id + "/modules/", built.body, true).then(function (res) {
+        if (res.status === 401 || mine !== token || !S) return;
+        busy(b, false);
+        if (!res.ok) { if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, "We could not add the module. Please try again."), "error"); return; }
+        var m = res.data; if (!Array.isArray(m.lessons)) m.lessons = [];
+        S.course.modules = upsert(S.course.modules, m); render(); say("Module added.");
+      });
+    })));
+    s.appendChild(add_);
+    return s;
+  }
+  function moduleBlock(m, i, n, ids) {
+    var box = h("section", "te-module"); box.setAttribute("data-module", m.id); box.setAttribute("aria-label", "Module: " + m.title);
+    var title = input("", "text", "title", TITLE_MAX); title.value = m.title || ""; title.setAttribute("aria-label", "Module title");
+    var on = checkbox("te-mon-" + m.id, "On", m.active);
+    var f = { title: title };
+    var head = add(h("div", "te-mod-head"), add(h("div", "te-field te-mod-title"), title, title.trErr = h("p", "te-error")), on.wrap);
+    title.trErr.hidden = true; title.trErr.setAttribute("id", "te-mt-" + m.id + "-err");
+    var acts = h("div", "te-row-actions");
+    var up = btn("Up", "ghost", function (b) { reorderModule(b, m.id, -1, ids); }), dn = btn("Down", "ghost", function (b) { reorderModule(b, m.id, 1, ids); });
+    up.setAttribute("aria-label", "Move " + m.title + " up"); dn.setAttribute("aria-label", "Move " + m.title + " down");
+    up.disabled = i === 0; dn.disabled = i === n - 1;
+    add(acts, btn("Save module", "primary", function (b) {
+      var built = buildModule({ title: title.value, active: on.box.checked });
+      if (built.errors) { showFields(f, built.errors); return; }
+      showFields(f, {});
+      var mine = token; busy(b, true);
+      D.call("PATCH", base() + "modules/" + m.id + "/", built.body, true).then(function (res) {
+        if (res.status === 401 || mine !== token || !S) return;
+        busy(b, false);
+        if (!res.ok) { if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, "We could not save the module. Please try again."), "error"); return; }
+        m.title = res.data.title; m.active = res.data.active; render(); D.toast("Saved", "The module was updated."); say("Module saved.");
+      });
+    }), up, dn, btn(S.confirm === m.id ? "Confirm delete" : "Delete module", "danger", function (b) { removeModule(b, m); }));
+    add(box, head, acts);
+    if (S.confirm === m.id) box.appendChild(h("p", "te-meta te-warn", "This deletes the module and its " + plural(m.lessons.length, "lesson", "lessons") + ". Press Confirm delete to continue."));
+    var ul = h("ul", "te-lessons"), lids = m.lessons.map(function (l) { return l.id; });
+    m.lessons.forEach(function (l, j) { ul.appendChild(lessonRow(m, l, j, m.lessons.length, lids)); });
+    if (!m.lessons.length) box.appendChild(h("p", "te-meta", "No lessons in this module yet."));
+    else box.appendChild(ul);
+    if (S.lesson && S.lesson.module === m.id && !S.lesson.id) box.appendChild(lessonForm(m, null));
+    else box.appendChild(add(h("div", "te-actions"), btn("Add lesson", "ghost", function () { S.lesson = { module: m.id, id: "" }; S.confirm = ""; render(); var t = byId("te-lt"); if (t) t.focus(); })));
+    return box;
+  }
+  function reorderModule(b, id, dir, ids) {
+    var next = moved(ids, ids, id, dir);
+    if (!next) return;
+    var mine = token; busy(b, true);
+    D.call("POST", base() + "courses/" + S.course.id + "/modules/reorder/", { ids: next }, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not move the module. Please try again."), "error"); return; }
+      S.course.modules = res.data && Array.isArray(res.data.modules) ? res.data.modules : byIds(S.course.modules, next);
+      S.course.modules.forEach(function (m) { if (!Array.isArray(m.lessons)) m.lessons = []; });
+      render(); say("Module moved.");
     });
   }
-  function nextButton(nextId, open) {
-    var b = open ? link("Next Lesson →", "#/lesson/" + encodeURIComponent(nextId), "tr-btn tr-btn-go") : h("span", "tr-btn tr-btn-off", "Next Lesson →");
-    b.setAttribute("id", "tr-next-lesson"); b.setAttribute("data-next-id", nextId);
-    if (!open) b.setAttribute("aria-disabled", "true");
-    return b;
-  }
-  /* The server completed the lesson by watching: tick it, and turn Next Lesson on, without a reload. */
-  function onCompleted(my, l, d) {
-    if (my !== token) return;
-    var nav = byId("tr-lnav"), next = byId("tr-next-lesson");
-    if (nav && !nav.querySelector(".tr-done")) { var chip = h("span", "tr-done", "✓ Completed"); nav.insertBefore(chip, next); }
-    if (d.next_unlocked === true && next) {
-      var id = typeof d.next_lesson_id === "string" && ID_RE.test(d.next_lesson_id) ? d.next_lesson_id : next.getAttribute("data-next-id");
-      if (id && next.tagName !== "A") nav.replaceChild(nextButton(id, true), next);
-    }
-    var row = document.querySelector('.tr-plist [data-lesson="' + l.id + '"]');
-    if (row) { row.className = "tr-ls tr-ls-done tr-ls-cur"; }
+  function removeModule(b, m) {
+    if (S.confirm !== m.id) { S.confirm = m.id; render(); return; }
+    var mine = token; busy(b, true);
+    D.call("DELETE", base() + "modules/" + m.id + "/", null, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not delete the module. Please try again."), "error"); return; }
+      S.course.modules = S.course.modules.filter(function (x) { return x.id !== m.id; }); S.confirm = ""; render();
+      D.toast("Deleted", "The module and its lessons were deleted."); say("Module deleted.");
+    });
   }
 
-  function show() {
-    token += 1;
-    if (watch) { watch(); watch = null; }
-    var my = token, r = cur, box = root();
-    if (!box) return;
-    box.setAttribute("aria-busy", "true");
-    if (r.view === "course") showCourse(my, r.id);
-    else if (r.view === "lesson") showLesson(my, r.id);
-    else showList(my);
+  function lessonRow(m, l, j, n, lids) {
+    if (S.lesson && S.lesson.id === l.id) { var li0 = h("li", "te-lesson te-lesson-edit"); li0.appendChild(lessonForm(m, l)); return li0; }
+    var li = h("li", "te-lesson"); li.setAttribute("data-lesson", l.id);
+    var main = add(h("div", "te-row-main"), h("h4", "te-lesson-title", l.title));
+    var vs = VIDEOS[l.id], busyNow = !!vs && (vs.phase === "uploading" || vs.phase === "processing");
+    var bits = [l.duration || "", busyNow ? "" : needsVideo(l) ? "Video required" : hasVideo(l) ? "Video" : "No video"].filter(Boolean);
+    var meta = h("p", "te-meta", bits.join(" · ") + (busyNow && bits.length ? " · " : ""));
+    if (busyNow) { var note = h("span", "te-vnote", videoLine(vs)); note.setAttribute("role", "status"); vs.rowNote = note; meta.appendChild(note); }
+    if (!l.active) meta.appendChild(h("span", "chip chip-neutral te-off", "Off"));
+    main.appendChild(meta);
+    var acts = h("div", "te-row-actions");
+    var up = btn("Up", "ghost", function (b) { reorderLesson(b, m, l.id, -1, lids); }), dn = btn("Down", "ghost", function (b) { reorderLesson(b, m, l.id, 1, lids); });
+    up.setAttribute("aria-label", "Move " + l.title + " up"); dn.setAttribute("aria-label", "Move " + l.title + " down");
+    up.disabled = j === 0; dn.disabled = j === n - 1;
+    add(acts, btn("Edit", "ghost", function () { S.lesson = { module: m.id, id: l.id }; S.confirm = ""; render(); var t = byId("te-lt"); if (t) t.focus(); }), up, dn,
+      btn(S.confirm === l.id ? "Confirm delete" : "Delete", "danger", function (b) { removeLesson(b, m, l); }));
+    var img = thumb(l.image_url); if (img) li.appendChild(img);
+    return add(li, main, acts);
   }
+  function reorderLesson(b, m, id, dir, lids) {
+    var next = moved(lids, lids, id, dir);
+    if (!next) return;
+    var mine = token; busy(b, true);
+    D.call("POST", base() + "modules/" + m.id + "/lessons/reorder/", { ids: next }, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not move the lesson. Please try again."), "error"); return; }
+      m.lessons = res.data && Array.isArray(res.data.lessons) ? res.data.lessons : byIds(m.lessons, next); render(); say("Lesson moved.");
+    });
+  }
+  function removeLesson(b, m, l) {
+    if (S.confirm !== l.id) { S.confirm = l.id; render(); return; }
+    var mine = token; busy(b, true);
+    D.call("DELETE", base() + "lessons/" + l.id + "/", null, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not delete the lesson. Please try again."), "error"); return; }
+      m.lessons = m.lessons.filter(function (x) { return x.id !== l.id; }); S.confirm = ""; render();
+      D.toast("Deleted", "The lesson was deleted."); say("Lesson deleted.");
+    });
+  }
+  /* ---------- lesson video: upload to Bunny Stream, wait until it is ready, preview ---------- */
+
+  var POLL_MS = 3000, POLL_MISSES = 5;
+  function vstate(id) { return VIDEOS[id] || (VIDEOS[id] = { phase: "", pct: 0, error: "", abort: null, timer: 0, paint: null, rowNote: null, misses: 0 }); }
+  function stopVideos() {
+    Object.keys(VIDEOS).forEach(function (k) { var v = VIDEOS[k]; if (v.abort) { try { v.abort(); } catch (e) { /* ignore */ } } if (v.timer) clearTimeout(v.timer); });
+    VIDEOS = {};
+  }
+  function lessonById(id) {
+    var found = null;
+    if (S && S.course) S.course.modules.forEach(function (m) { (m.lessons || []).forEach(function (x) { if (x.id === id) found = x; }); });
+    return found;
+  }
+  function videoLine(st) { return st.phase === "uploading" ? "Uploading… " + st.pct + "%" : st.phase === "processing" ? "Processing…" : ""; }
+  function changed(id) {
+    var st = VIDEOS[id]; if (!st) return;
+    if (st.paint) st.paint();
+    if (st.rowNote) st.rowNote.textContent = videoLine(st);
+  }
+  function settled(id) { /* the upload ended (ready or failed): a row nobody is editing is redrawn with its new state */
+    changed(id);
+    if (S && S.view === "training-course" && !S.lesson) render();
+  }
+  function failVideo(id, text) {
+    var st = vstate(id); st.phase = "failed"; st.error = text || FAIL; st.abort = null; st.pct = 0; settled(id);
+  }
+  function pollVideo(id, mine) {
+    var st = vstate(id);
+    st.timer = setTimeout(function () {
+      st.timer = 0;
+      if (mine !== token || !S) return;
+      D.call("GET", base() + "lessons/" + id + "/video/", null, true).then(function (res) {
+        if (res.status === 401 || mine !== token || !S) return;
+        var d = res.data, v = res.ok && d ? (d.video && typeof d.video === "object" ? d.video : d.kind ? d : null) : null, l = lessonById(id);
+        if (v) {
+          st.misses = 0; if (l) l.video = v;
+          if (v.status === "ready") { st.phase = ""; st.pct = 0; st.error = ""; settled(id); return; }
+          if (v.status === "failed") { failVideo(id, FAIL); return; }
+        } else if (++st.misses >= POLL_MISSES) { failVideo(id, FAIL); return; }
+        pollVideo(id, mine);
+      });
+    }, POLL_MS);
+  }
+  function startUpload(id, file, mine) {
+    var st = vstate(id);
+    if (!file || !file.type || file.type.indexOf("video/") !== 0 || !window.NOTus) { failVideo(id, FAIL); return; }
+    st.phase = "uploading"; st.pct = 0; st.error = ""; st.misses = 0; changed(id);
+    D.call("POST", base() + "lessons/" + id + "/video/upload/", {}, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      var d = res.data, up = d && d.upload;
+      if (!res.ok) { failVideo(id, msgOf(res, FAIL)); return; }
+      if (!uploadOk(up)) { failVideo(id, FAIL); return; }
+      var l = lessonById(id); if (l && d.video && typeof d.video === "object") l.video = d.video;
+      var t = window.NOTus.upload(file, {
+        endpoint: up.endpoint,
+        headers: { AuthorizationSignature: up.signature, AuthorizationExpire: up.expires, VideoId: up.video_id, LibraryId: up.library_id },
+        metadata: { filetype: file.type, title: file.name || "video" },
+        onProgress: function (p) { if (mine === token && S && st.phase === "uploading") { st.pct = p; changed(id); } }
+      });
+      st.abort = t.abort;
+      t.promise.then(function () {
+        st.abort = null;
+        if (mine !== token || !S) return;
+        st.phase = "processing"; changed(id); pollVideo(id, mine);
+      }, function () { st.abort = null; if (mine !== token || !S) return; failVideo(id, FAIL); });
+    });
+  }
+  /* The video part of the lesson form: what the lesson has now (a preview of a ready video, the legacy link), the state of an upload, and the
+     Upload video button. `id` is "" for a lesson not saved yet: the chosen file waits and goes up right after the first save (pending()). */
+  function videoField(id) {
+    var wrap = h("div", "te-field te-video-field"), body = h("div", "te-video-body"), chosen = null;
+    var input = D.el("input", { "class": "te-input", type: "file", name: "video", accept: "video/*" });
+    input.hidden = true; input.setAttribute("tabindex", "-1"); input.setAttribute("aria-hidden", "true");
+    function paint() {
+      var l = id ? lessonById(id) : null, v = videoOf(l), st = id ? VIDEOS[id] : null, active = !!st && (st.phase === "uploading" || st.phase === "processing");
+      var none = !l || !hasVideo(l);
+      clear(body);
+      var head = h("p", "te-label", none ? "Add your video" : "Replace with your own video"); head.setAttribute("id", "te-lv-h");
+      body.appendChild(head);
+      if (l && needsVideo(l)) body.appendChild(h("p", "te-meta te-vreq", VIDEO_REQUIRED));
+      if (v && v.kind === "stream" && v.status === "ready" && embedOk(v.embed_url)) {
+        var fr = D.el("iframe", { "class": "te-video", src: v.embed_url, title: l.title, allowfullscreen: "" });
+        fr.setAttribute("loading", "lazy"); fr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin"); fr.setAttribute("allow", "fullscreen; picture-in-picture; encrypted-media");
+        body.appendChild(fr);
+      } else if (l && (v ? v.kind === "legacy" : l.video_url) && l.video_url) body.appendChild(h("p", "te-meta te-video-link", l.video_url));
+      if (st && active) { var note = h("p", "te-meta te-vnote", videoLine(st)); note.setAttribute("role", "status"); body.appendChild(note); }
+      else if (st && st.phase === "failed") { var er = h("p", "te-error", st.error || FAIL); er.setAttribute("role", "alert"); body.appendChild(er); }
+      else if (!id && chosen) body.appendChild(h("p", "te-meta", chosen.name || ""));
+      var pick = btn("Upload video", "ghost", function () { if (input.click) input.click(); });
+      pick.setAttribute("aria-describedby", "te-lv-h"); pick.disabled = active; if (active) pick.setAttribute("aria-busy", "true");
+      body.appendChild(add(h("div", "te-actions"), pick));
+    }
+    input.addEventListener("change", function () {
+      var f = input.files && input.files[0] ? input.files[0] : null;
+      if (!f) return;
+      if (id) { var mine = token; input.value = ""; startUpload(id, f, mine); }
+      else if (f.type && f.type.indexOf("video/") === 0) { chosen = f; paint(); }
+      else { chosen = null; paint(); }
+    });
+    if (id) vstate(id).paint = paint;
+    paint(); add(wrap, body, input);
+    return { node: wrap, pending: function () { return chosen; } };
+  }
+
+  function lessonForm(m, l) {
+    var s = h("div", "te-form");
+    s.appendChild(h("h4", "te-lesson-title", l ? "Edit lesson" : "New lesson"));
+    var title = input("", "text", "title", LESSON_TITLE_MAX); title.value = l ? l.title : "";
+    var vf = videoField(l ? l.id : "");
+    var dur = input("", "text", "duration", DUR_MAX); dur.value = l ? l.duration || "" : "";
+    var desc = textarea("description", LESSON_DESC_MAX, 5); desc.value = l ? l.description || "" : "";
+    var on = checkbox("te-lon", "Show to members", l ? l.active : true);
+    add(s, field("te-lt", "Title", title), vf.node, field("te-ld", "Duration", dur, "Optional. Shown as typed, for example 6:30."), field("te-ldesc", "Description", desc, "Optional. Plain text; line breaks are kept."), on.wrap);
+    var pic = pictureControls(s, "lesson picture", l ? l.image_url : "", "te-lp");
+    var f = { title: title, duration: dur, description: desc, file: pic.file };
+    add(s, add(h("div", "te-actions"), btn("Save lesson", "primary", function (b) {
+      var built = buildLesson({ title: title.value, duration: dur.value, description: desc.value, active: on.box.checked });
+      var chosen = pic.file.files && pic.file.files[0] ? pic.file.files[0] : null, errors = built.errors || {}, pe = pictureError(chosen);
+      if (pe) errors.file = pe;
+      if (built.errors || pe) { showFields(f, errors); return; }
+      showFields(f, {});
+      var mine = token; busy(b, true);
+      D.call(l ? "PATCH" : "POST", l ? base() + "lessons/" + l.id + "/" : base() + "modules/" + m.id + "/lessons/", built.body, true).then(function (res) {
+        if (res.status === 401 || mine !== token || !S) return;
+        if (!res.ok) { busy(b, false); if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, "We could not save the lesson. Please try again."), "error"); return; }
+        var saved = res.data, waiting = l ? null : vf.pending(); /* a video chosen before the lesson existed goes up now, and the form stays open to show it */
+        m.lessons = upsert(m.lessons, saved);
+        picture(base() + "lessons/" + saved.id + "/image/", chosen, pic.state.remove && !chosen, mine, function (final, failed) {
+          busy(b, false);
+          if (final) m.lessons = upsert(m.lessons, final);
+          if (failed) {
+            S.lesson = { module: m.id, id: saved.id }; render();
+            var box = byId("te-lp-file"); if (box) { markBad(box, failed); box.focus(); }
+            D.toast("Saved, but the picture was not added", failed, "error");
+            if (waiting) startUpload(saved.id, waiting, mine);
+            return;
+          }
+          if (waiting) { S.lesson = { module: m.id, id: saved.id }; render(); startUpload(saved.id, waiting, mine); D.toast("Saved", "The lesson was added."); say("Lesson saved."); return; }
+          S.lesson = null; render(); D.toast("Saved", l ? "The lesson was updated." : "The lesson was added."); say("Lesson saved.");
+        });
+      });
+    }), btn("Cancel", "ghost", function () { S.lesson = null; render(); })));
+    return s;
+  }
+
+  /* ---------- /training/live/: live trainings ---------- */
+
+  function renderLive(r) {
+    r.appendChild(tabs("live"));
+    if (S.editing) r.appendChild(liveForm(S.editing === "new" ? null : findLive(S.editing)));
+    var s = card("live", "Live trainings");
+    add(s, h("p", "te-lead", "Your members see the next live training that has not ended on their Training page. A new one that is on rings their bell."));
+    if (!S.editing) s.appendChild(add(h("div", "te-actions"), btn("New live training", "primary", function () { S.editing = "new"; S.confirm = ""; render(); var t = byId("tl-title"); if (t) t.focus(); })));
+    if (!S.live.length) s.appendChild(h("p", "te-meta", "No live trainings yet."));
+    else {
+      var ul = h("ul", "te-list"), now = new Date();
+      S.live.slice().sort(function (a, b) { return new Date(b.starts_at).getTime() - new Date(a.starts_at).getTime(); }).forEach(function (l) { ul.appendChild(liveRow(l, now)); });
+      s.appendChild(ul);
+    }
+    r.appendChild(s);
+  }
+  function findLive(id) { for (var i = 0; i < S.live.length; i++) { if (S.live[i].id === id) return S.live[i]; } return null; }
+  function liveRow(l, now) {
+    var li = h("li", "te-row"), st = liveChip(l, now);
+    li.setAttribute("data-live", l.id);
+    var main = add(h("div", "te-row-main"), add(h("div", "te-row-head"), h("span", "chip chip-" + st[0], st[1])), h("h3", "te-row-title", l.title));
+    main.appendChild(h("p", "te-meta", whenText(l.starts_at) + " · " + plural(l.duration_minutes || 60, "minute", "minutes")));
+    var acts = h("div", "te-row-actions");
+    add(acts, btn("Edit", "ghost", function () { S.editing = l.id; S.confirm = ""; render(); var t = byId("tl-title"); if (t) t.focus(); }),
+      btn(S.confirm === l.id ? "Confirm delete" : "Delete", "danger", function (b) { removeLive(b, l); }));
+    var img = thumb(l.thumbnail_url); if (img) li.appendChild(img);
+    return add(li, main, acts);
+  }
+  function liveForm(l) {
+    var s = card("liveform", l ? "Edit live training" : "New live training");
+    var title = input("", "text", "title", TITLE_MAX); title.value = l ? l.title : "";
+    var starts = input("", "datetime-local", "starts_at"); starts.value = l ? toLocal(l.starts_at) : "";
+    var mins = input("", "number", "duration_minutes"); mins.setAttribute("min", "1"); mins.setAttribute("max", "1440"); mins.setAttribute("inputmode", "numeric"); mins.value = l ? String(l.duration_minutes || 60) : "60";
+    var join = input("", "url", "join_url", URL_MAX); join.value = l && l.join_url ? l.join_url : "";
+    var desc = textarea("description", DESC_MAX, 4); desc.value = l ? l.description || "" : "";
+    var on = checkbox("tl-active", "Show to members", l ? l.active : true);
+    add(s, field("tl-title", "Title", title), field("tl-starts", "Starts (Philippine time)", starts), field("tl-mins", "Length in minutes", mins), field("tl-join", "Join link", join, "Optional. The https link your members open to join, such as a Zoom or Google Meet link."), field("tl-desc", "Description", desc, "Optional. Plain text; line breaks are kept."), on.wrap);
+    var pic = pictureControls(s, "thumbnail", l ? l.thumbnail_url : "", "tl-pic");
+    var f = { title: title, starts_at: starts, duration_minutes: mins, join_url: join, description: desc, file: pic.file };
+    add(s, add(h("div", "te-actions"), btn("Save", "primary", function (b) {
+      var built = buildLive({ title: title.value, starts: starts.value, minutes: mins.value, join_url: join.value, description: desc.value, active: on.box.checked });
+      var chosen = pic.file.files && pic.file.files[0] ? pic.file.files[0] : null, errors = built.errors || {}, pe = pictureError(chosen);
+      if (pe) errors.file = pe;
+      if (built.errors || pe) { showFields(f, errors); return; }
+      showFields(f, {});
+      var mine = token; busy(b, true);
+      D.call(l ? "PATCH" : "POST", l ? base() + "live/" + l.id + "/" : base() + "live/", built.body, true).then(function (res) {
+        if (res.status === 401 || mine !== token || !S) return;
+        if (!res.ok) { busy(b, false); if (res.status === 404) { unavailable(); return; } if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, "We could not save. Please try again."), "error"); return; }
+        var saved = res.data; S.live = upsert(S.live, saved);
+        picture(base() + "live/" + saved.id + "/thumbnail/", chosen, pic.state.remove && !chosen, mine, function (final, failed) {
+          busy(b, false);
+          if (final) S.live = upsert(S.live, final);
+          if (failed) {
+            S.editing = saved.id; render();
+            var box = byId("tl-pic-file"); if (box) { markBad(box, failed); box.focus(); }
+            D.toast("Saved, but the picture was not added", failed, "error"); return;
+          }
+          S.editing = ""; render(); D.toast("Saved", l ? "The live training was updated." : "The live training was added."); say("Saved.");
+        });
+      });
+    }), btn("Cancel", "ghost", function () { S.editing = ""; render(); })));
+    return s;
+  }
+  function removeLive(b, l) {
+    if (S.confirm !== l.id) { S.confirm = l.id; render(); return; }
+    var mine = token; busy(b, true);
+    D.call("DELETE", base() + "live/" + l.id + "/", null, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not delete the live training. Please try again."), "error"); return; }
+      S.live = S.live.filter(function (x) { return x.id !== l.id; }); S.confirm = ""; render();
+      D.toast("Deleted", "The live training was deleted."); say("Live training deleted.");
+    });
+  }
+
+  /* A click on a dash link of this module opens that screen here (a new tab, a modified click or a right click keeps the address). */
+  function onClick(e) {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var n = e.target;
+    while (n && n !== PANEL && !(n.tagName === "A" && /^\/training\//.test(n.getAttribute("href") || ""))) n = n.parentNode;
+    if (!n || n === PANEL) return;
+    e.preventDefault(); go(n.getAttribute("href"));
+  }
+  var UTIL = { toIso: toIso, toLocal: toLocal, whenText: whenText, pictureError: pictureError, videoOf: videoOf, hasVideo: hasVideo, needsVideo: needsVideo,
+    buildCourse: buildCourse, buildModule: buildModule, buildLesson: buildLesson, buildLive: buildLive, moved: moved, upsert: upsert, courseChip: courseChip,
+    liveChip: liveChip, tabOf: tabOf, queryId: queryId, ID_RE: ID_RE };
   window.NOStoreTraining = {
     mount: function (panel, ctx) {
-      D = (ctx && ctx.D) || window.NOOwner; PANEL = panel; cur = route(ctx && ctx.hash); /* ctx.hash (optional): "#/course/<id>" or "#/lesson/<id>" opens that screen */
+      D = (ctx && ctx.D) || window.NOOwner; PANEL = panel; QS = ""; S = null;
       clear(panel);
-      var box = h("div", "sms-app so-training");
-      box.setAttribute("id", "pp-dash-store-training");
-      var rootEl = h("div"); rootEl.setAttribute("data-tr-root", ""); rootEl.setAttribute("aria-busy", "true");
-      rootEl.appendChild(h("p", "sms-boot", "Loading\u2026"));
-      var live = h("div", "bl-sr"); live.setAttribute("data-tr-live", ""); live.setAttribute("aria-live", "polite");
-      add(panel, add(box, rootEl, live));
-      show();
+      var box = h("div", "te-root"); box.setAttribute("id", "te-root"); box.setAttribute("aria-busy", "true");
+      var live = h("div", "bl-sr"); live.setAttribute("id", "te-live"); live.setAttribute("aria-live", "polite");
+      add(panel, box, live);
+      panel.addEventListener("click", onClick);
+      show("training");
     },
-    unmount: function () { token += 1; if (watch) { watch(); watch = null; } if (PANEL) clear(PANEL); PANEL = null; },
-    util: { embedUrl: embedUrl, playerSrc: playerSrc, route: route, resumeLesson: resumeLesson, liveWhen: liveWhen, minutesText: minutesText }
+    unmount: function () {
+      token++; if (S && S.sc) S.sc.stop(); stopVideos(); S = null;
+      if (PANEL) { PANEL.removeEventListener("click", onClick); clear(PANEL); }
+      PANEL = null;
+    },
+    util: UTIL
   };
 })();

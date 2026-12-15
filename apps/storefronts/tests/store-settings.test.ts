@@ -391,3 +391,19 @@ test("the new scripts: window.NOOwner only, no native select, no innerHTML, no D
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-settings.css"), "utf8");
   assert.match(css, /\.ss-shop-input:focus[^{]*\{[^}]*var\(--link/);
 });
+
+test("the sheet's page rules match the real markup: #pp-dash-store-settings is the .sms-app element itself, and every pm-, ss- class the scripts draw has a rule", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-settings.css"), "utf8").replace(/\/\*[^]*?\*\//g, "");
+  assert.doesNotMatch(css, /\.sms-app #pp-dash-store-settings/, "a descendant selector never matches: the id sits on the .sms-app element (command-center.ts moduleSection)");
+  assert.match(readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "command-center.ts"), "utf8"), /<div class="sms-app" id="pp-dash-\$\{key\}">/);
+  const ruled = new Set([...css.matchAll(/\.((?:pm|ss)-[a-z0-9-]+)/g)].map((m) => m[1]));
+  const used = new Set<string>();
+  for (const f of ["store-settings-payments.js", "store-settings-shop.js"]) {
+    const src = readFileSync(path.join(PUBLIC, "js", f), "utf8").replace(/\/\*[^]*?\*\//g, "");
+    for (const m of src.matchAll(/(?:h\("[a-z0-9]+", |"class": |classList\.add\()"([^"]+)"/g)) for (const c of m[1].split(" ")) if (/^(pm|ss)-/.test(c)) used.add(c);
+  }
+  const hooks = new Set(["pm-live", "pm-root", "pm-dialog-slot", "pm-kind", "pm-actype", "pm-provider", "pm-acname", "pm-acnum", "pm-qr", "pm-qr-err", "pm-key", "pm-token", "pm-sw-", "pm-h-", "ss-root", "pm-h2", "pm-crop", "ss-form", "ss-shop-form"]);
+  const missing = [...used].filter((c) => !ruled.has(c) && !hooks.has(c));
+  assert.deepEqual(missing, []);
+  for (const c of ["pm-switch", "pm-overlay", "pm-dialog", "pm-card", "pm-acct", "ss-shop", "ss-shop-input", "pm-crop-stage"]) assert.ok(ruled.has(c), c);
+});

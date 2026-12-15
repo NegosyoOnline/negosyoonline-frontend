@@ -149,7 +149,7 @@
   var NAV = "#pdn a[href], #mbn a[href], .mbn-sheet a[href]";
   /* Pages that may be swapped in place (path only). Anything else keeps the feedback but navigates normally. */
   var SOFT = ["/dashboard/", "/dashboard/products/", "/dashboard/store-orders/", "/dashboard/sales/", "/dashboard/shop/", "/dashboard/shop/orders/",
-    "/dashboard/partnership/", "/dashboard/partnership/referral-links/", "/dashboard/purchases/", "/dashboard/account/", "/dashboard/help/", "/dashboard/affiliate/"];
+    "/dashboard/partnership/", "/dashboard/partnership/referral-links/", "/dashboard/purchases/", "/dashboard/account/", "/dashboard/help/", "/dashboard/affiliate/", "/dashboard/command-center/"];
   /* The shell's own scripts: on every page, never re-run by a swap. */
   var SHELL = /\/js\/(pack-nav-toggle|pack-member-bar|sante-toast|pwa|app-loader|chat-widget)\.js(\?|$)/;
   var PREFETCH_FRESH_MS = 30000; // a prefetched page is used only if the tap comes within this long

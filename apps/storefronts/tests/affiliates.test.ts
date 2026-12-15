@@ -52,7 +52,7 @@ test("an affiliate's menus: the bar and the phone bar carry Home, Shop and Order
   const page = memberDocument(view, { title: "T", member: "Joy Lim", current: "home", content: html``, scripts: [] }).value;
   const bar = hrefs(page);
   assert.ok(bar.includes("/dashboard/shop/") && bar.includes("/dashboard/shop/orders/") && bar.includes("/dashboard/account/"));
-  for (const gone of ["/dashboard/products/", "/dashboard/partnership/referral-links/", "/dashboard/purchases/", "/dashboard/help/", "/dashboard/sales/", "/dashboard/store-orders/"]) assert.ok(!page.includes(`href="${gone}"`), gone);
+  for (const gone of ["/dashboard/products/", "/dashboard/partnership/", "/dashboard/command-center/", "/dashboard/purchases/", "/dashboard/help/", "/dashboard/sales/", "/dashboard/store-orders/"]) assert.ok(!page.includes(`href="${gone}"`), gone);
   assert.doesNotMatch(page, /data-pdn-bell/);
   assert.match(page, /Account Settings/);
   assert.match(page, /Logout/);
@@ -63,7 +63,7 @@ test("an affiliate's menus: the bar and the phone bar carry Home, Shop and Order
 
 test("a member's and an owner's menus are unchanged by the affiliate branch", () => {
   assert.deepEqual(menuSections(false).map((s) => s.key), ["home", "products", "partnership"]);
-  assert.deepEqual(menuSections(true).map((s) => s.key), ["home", "products", "store-orders", "partnership"]);
+  assert.deepEqual(menuSections(true).map((s) => s.key), ["home", "products", "store-orders", "partnership", "command-center"]); // plus the owner's Command Center
   assert.deepEqual(bottomItems(false, true).map((s) => s.key), ["home", "products", "sales", "partnership"]);
   const page = memberDocument(chrome(SITE, new Date(), { capabilities: { affiliate: false } }), { title: "T", member: "Ana", current: "home", content: html``, scripts: [] }).value;
   assert.ok(page.includes('href="/dashboard/purchases/"') && page.includes('href="/dashboard/help/"'));

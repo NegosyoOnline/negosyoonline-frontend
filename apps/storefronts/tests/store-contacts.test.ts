@@ -804,8 +804,9 @@ test("HEADER-FILTER-UNIFORM: the descriptions are one short line each, and My Te
   assert.doesNotMatch(css, /fn-head \.card-sub \{ display: none/);
   assert.match(css, /\.phq \.fn-head \.card-sub \{[^}]*white-space: nowrap/);
   const ts = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "partnership.ts"), "utf8");
+  const cc = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "command-center.ts"), "utf8"); // Legacy Subscribers moved to the Command Center
   for (const line of ["Your store's contacts and distributors", "Everyone who visited your store, by stage", "A legacy TWC list, not the official distributor list"]) {
-    assert.ok(ts.includes(`"${line}"`), line);
+    assert.ok((line.startsWith("A legacy") ? cc : ts).includes(`"${line}"`), line);
     assert.ok(line.length <= 55, line);
   }
 });

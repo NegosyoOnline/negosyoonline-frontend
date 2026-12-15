@@ -212,7 +212,7 @@ test("menu tap: the pressed tint and the progress bar show at once, for a soft p
   await m.click("/dashboard/products/");
   assert.ok(m.log.pressed.includes("/dashboard/products/") && m.log.barAdded >= 1);
   const n = menuPage();
-  const e = await n.click("/dashboard/command-center/"); // a page that is not on the soft list
+  const e = await n.click("/dashboard/notifications/"); // a page that is not on the soft list
   assert.ok(n.log.pressed.length >= 1 && n.log.barAdded >= 1, "feedback shows");
   assert.equal(e.prevented, false, "the browser navigates by itself");
   assert.deepEqual(n.log.assigned, []);

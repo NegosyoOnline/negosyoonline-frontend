@@ -8,7 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { commandCenterPage } from "../src/lib/owner-flow.ts";
-import { CC_MODULES } from "../src/views/sante/command-center.ts";
+import { CC_MODULES, COMING_SOON, ccModuleAssets, commandCenterContent } from "../src/views/sante/command-center.ts";
 import { makeDocument } from "./dom.mjs";
 import { SITE } from "./site.ts";
 
@@ -173,4 +173,16 @@ test("the sheet's braces balance, and the dash row rules sit at top level, not i
   assert.equal(depth, 0, "every { is closed");
   for (const sel of [".sms-app .ov-tr-list li", ".sms-app .ov-tr-lbl", ".sms-app .ov-tr-list strong", ".sms-app .ov-tr-conv", ".sms-app .ov-tr-note", ".sms-app .ov-tp-name", ".sms-app .ov-rank"]) assert.ok(top.includes(sel), `${sel} is at top level`);
   assert.ok(top.every((s) => !s.startsWith("@media") || /max-width|min-width/.test(s)));
+});
+
+test("the overview slot is the only one this step fills: its section is a module panel, never Coming soon; ccModuleAssets lists its script and sheet", () => {
+  const h = commandCenterContent(false, { overview: CC_MODULES.overview }).value;
+  const sec = h.slice(h.indexOf('id="phq-sec-overview"'), h.indexOf('id="phq-sec-training"'));
+  assert.match(sec, /data-cc-mount="NOStoreOverview"/);
+  assert.match(sec, /<div id="phq-overview-panel"><\/div>/);
+  assert.doesNotMatch(sec, /cc-soon/);
+  assert.equal((h.match(/data-cc-mount=/g) ?? []).length, 1);
+  assert.equal((h.match(/data-phq="cc-soon">/g) ?? []).length, 4); // training, media, product-information, store-settings
+  assert.ok(h.includes(`>${COMING_SOON}<`));
+  assert.deepEqual(ccModuleAssets({ overview: CC_MODULES.overview }), { scripts: ["js/store-overview.js"], styles: ["css/pack-store-overview.css"] });
 });

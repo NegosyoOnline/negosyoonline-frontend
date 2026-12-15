@@ -3,7 +3,7 @@
 /* ORDERS-PAGE-REWORK (ClickUp z8uq9mq7zw): there is no Registrations tab any more. The order detail carries a "registration" block (the same row shape
    the list used) and section(row, hooks) draws it inside Action > Show details; hooks.reload() reads the order again after a write, hooks.redraw() draws the page again.
    Orders > Registrations (ClickUp z8uq9meyqj): the Subscriber encodes each paid Membership Package member in Santé by hand, presses
-   Start, then Mark registered with the member's Santé member ID. The member is then emailed once, from the store (the API sends it).
+   Start, then Mark registered and pick the username Santé assigned. The member is then emailed once, from the store (the API sends it).
    Reads GET /sites/{id}/pack/registrations/?filter=to_register|registered, POST .../{member}/start/ and .../{member}/registered/
    with the row's state_version (backend apps/pack/api_owner.py). The dash decides nothing: every button comes from the row's status,
    and the date of birth, usernames, mobile and address are shown only when the API sends them (never on a registered row).
@@ -150,24 +150,19 @@
         var go0 = btn("Continue", "no-btn-primary", function () { if (busy) return; busy = true; go0.setAttribute("aria-busy", "true"); write(row, "start", null, null, ui); });
         add(dlg, add(h("div", "rg-actions"), go0)); return;
       }
-      var lab = h("label", "", "Santé member ID"), inp = D.el("input", { "class": "rg-input" + (f.err ? " is-bad" : ""), type: "text", id: "rg-sid", autocomplete: "off", maxlength: "32" });
-      lab.setAttribute("for", "rg-sid"); inp.value = f.value || "";
-      if (f.err) { inp.setAttribute("aria-invalid", "true"); inp.setAttribute("aria-describedby", "rg-sid-err"); }
-      inp.addEventListener("input", function () { f.value = inp.value; });
       if (!opts.some(function (o) { return o[0] === f.choice; })) f.choice = opts[0][0];
       function submit() {
         if (busy) return;
-        f.value = inp.value; f.err = ""; f.choiceErr = ""; f.otherErr = ""; busy = true;
-        var body = { sante_member_id: f.value, assigned_username: f.choice };
+        f.err = ""; f.choiceErr = ""; f.otherErr = ""; busy = true;
+        var body = { assigned_username: f.choice };
         if (f.choice === "other") body.other_username = an(f.other);
         write(row, "registered", body, function (r) {
           var fl = r.data.fields || {};
           f.choiceErr = fl.assigned_username || "";
           f.otherErr = fl.other_username || "";
-          f.err = fl.sante_member_id || (f.choiceErr || f.otherErr ? "" : msg(r, "Enter the Santé member ID."));
+          f.err = f.choiceErr || f.otherErr ? "" : msg(r, "We could not save this. Please try again.");
         }, ui);
       }
-      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submit(); } });
       var grp = h("div", "rg-radios"), gl = h("p", "rg-radio-title", "Username Santé assigned"), ow = h("div", "rg-other");
       gl.setAttribute("id", "rg-un-t"); grp.setAttribute("role", "radiogroup"); grp.setAttribute("aria-labelledby", "rg-un-t");
       if (f.choiceErr) grp.setAttribute("aria-describedby", "rg-un-err");
@@ -198,12 +193,11 @@
       add(box, gl, grp);
       if (f.choiceErr) { var ce = h("p", "rg-err", f.choiceErr); ce.setAttribute("id", "rg-un-err"); ce.setAttribute("role", "alert"); box.appendChild(ce); }
       drawOther(false); box.appendChild(ow);
-      add(box, lab, inp);
-      if (f.err) { var er = h("p", "rg-err", f.err); er.setAttribute("id", "rg-sid-err"); er.setAttribute("role", "alert"); box.appendChild(er); }
-      add(box, h("p", "rg-hint", "Type the ID Santé gave this member. The member gets one email from your store when you save."));
+      add(box, h("p", "rg-hint", "The member gets one email from your store when you save."));
+      if (f.err) { var er = h("p", "rg-err", f.err); er.setAttribute("id", "rg-form-err"); er.setAttribute("role", "alert"); box.appendChild(er); }
       var go = btn("Continue", "no-btn-primary", submit);
       add(dlg, box, add(h("div", "rg-actions"), go));
-      if (f.err || f.choiceErr || f.otherErr) { var bad = dlg.querySelector("[aria-invalid]"); if (bad && bad.focus) bad.focus(); } else if (inp.focus) inp.focus();
+      var fo = f.choice === "other" ? byId("rg-other") : byId("rg-un-" + f.choice); if (fo && fo.focus) fo.focus(); /* Another username: its box; otherwise the checked radio */
     }
     paint();
   }
@@ -277,7 +271,7 @@
     c.appendChild(restFacts(row, d));
     if (row.status === "registered") {
       var dl = h("dl", "rg-facts");
-      add(dl, h("dt", "", "Santé member ID"), h("dd", "", row.sante_member_id), h("dt", "", "Registered"), h("dd", "", stamp(row.registered_at)));
+      add(dl, row.sante_member_id ? h("dt", "", "Santé member ID") : null, row.sante_member_id ? h("dd", "", row.sante_member_id) : null, h("dt", "", "Registered"), h("dd", "", stamp(row.registered_at)));
       add(c, dl, emailLine(row));
       return c;
     }

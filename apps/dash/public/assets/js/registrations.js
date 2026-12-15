@@ -1,5 +1,5 @@
 /* Orders > Registrations (ClickUp z8uq9meyqj): the Subscriber encodes each paid Membership Package member in Santé by hand, presses
-   Start, then Mark registered with the member's Santé member ID. The member is then emailed once, from the store (the API sends it).
+   Start, then Mark registered and pick the username Santé assigned. The member is then emailed once, from the store (the API sends it).
    Reads GET /sites/{id}/pack/registrations/?filter=to_register|registered, POST .../{member}/start/ and .../{member}/registered/
    with the row's state_version (backend apps/pack/api_owner.py). The dash decides nothing: every button comes from the row's status,
    and the date of birth, usernames, mobile and address are shown only when the API sends them (never on a registered row).
@@ -84,10 +84,7 @@
     return add(p, chip, document.createTextNode(" " + text));
   }
   function markForm(row) {
-    var f = R.form, box = h("div", "rg-form"), lab = h("label", "", "Santé member ID"), inp = D.el("input", { "class": "rg-input" + (f.err ? " is-bad" : ""), type: "text", id: "rg-sid", autocomplete: "off", maxlength: "32" }), sub = btn(R.busy ? "Saving" : "Mark registered", "no-btn-primary", null);
-    lab.setAttribute("for", "rg-sid"); inp.value = f.value || "";
-    if (f.err) { inp.setAttribute("aria-invalid", "true"); inp.setAttribute("aria-describedby", "rg-sid-err"); }
-    inp.addEventListener("input", function () { f.value = inp.value; });
+    var f = R.form, box = h("div", "rg-form"), sub = btn(R.busy ? "Saving" : "Mark registered", "no-btn-primary", null);
     var d = row.details || {};
     /* The username choice is radios only: the first and second choice the member sent (when there are some) and "Another username"; the input shows only when that third radio is picked. */
     var opts = [];
@@ -96,18 +93,17 @@
     opts.push(["other", "Another username"]);
     if (!opts.some(function (o) { return o[0] === f.choice; })) f.choice = opts[0][0];
     function submit() {
-      f.value = inp.value; f.err = ""; f.choiceErr = ""; f.otherErr = "";
-      var body = { sante_member_id: f.value, assigned_username: f.choice };
+      f.err = ""; f.choiceErr = ""; f.otherErr = "";
+      var body = { assigned_username: f.choice };
       if (f.choice === "other") body.other_username = an(f.other);
       write(row, "registered", body, function (r) {
         var fl = r.data.fields || {};
         f.choiceErr = fl.assigned_username || "";
         f.otherErr = fl.other_username || "";
-        f.err = fl.sante_member_id || (f.choiceErr || f.otherErr ? "" : msg(r, "Enter the Santé member ID."));
+        f.err = f.choiceErr || f.otherErr ? "" : msg(r, "We could not save this. Please try again.");
         if (f.otherErr) setTimeout(function () { var oi = byId("rg-other"); if (oi && oi.focus) oi.focus(); }, 0);
       });
     }
-    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submit(); } });
     sub.addEventListener("click", submit); if (R.busy) sub.disabled = true;
     var grp = h("div", "rg-radios"), gl = h("p", "rg-radio-title", "Username Santé assigned"), ow = h("div", "rg-other");
     gl.setAttribute("id", "rg-un-t"); grp.setAttribute("role", "radiogroup"); grp.setAttribute("aria-labelledby", "rg-un-t");
@@ -139,9 +135,8 @@
     add(box, gl, grp);
     if (f.choiceErr) { var ce = h("p", "rg-err", f.choiceErr); ce.setAttribute("id", "rg-un-err"); ce.setAttribute("role", "alert"); box.appendChild(ce); }
     drawOther(false); box.appendChild(ow);
-    add(box, lab, inp);
-    if (f.err) { var er = h("p", "rg-err", f.err); er.setAttribute("id", "rg-sid-err"); er.setAttribute("role", "alert"); box.appendChild(er); }
-    add(box, h("p", "rg-hint", "Type the ID Santé gave this member. The member gets one email from your store when you save."));
+    add(box, h("p", "rg-hint", "The member gets one email from your store when you save."));
+    if (f.err) { var er = h("p", "rg-err", f.err); er.setAttribute("id", "rg-form-err"); er.setAttribute("role", "alert"); box.appendChild(er); }
     add(box, add(h("div", "rg-actions"), sub, btn("Cancel", "no-btn-ghost", function () { R.form = null; render(); })));
     return box;
   }
@@ -152,7 +147,7 @@
     c.appendChild(head);
     if (row.status === "registered") {
       var dl = h("dl", "rg-facts");
-      add(dl, h("dt", "", "Santé member ID"), h("dd", "", row.sante_member_id), h("dt", "", "Registered"), h("dd", "", stamp(row.registered_at)));
+      add(dl, row.sante_member_id ? h("dt", "", "Santé member ID") : null, row.sante_member_id ? h("dd", "", row.sante_member_id) : null, h("dt", "", "Registered"), h("dd", "", stamp(row.registered_at)));
       add(c, dl, emailLine(row));
       return c;
     }
@@ -166,7 +161,7 @@
     }
     var acts = h("div", "rg-actions");
     if (row.status === "ready_to_register") acts.appendChild(btn("Start registration", "no-btn-primary", function () { write(row, "start"); }));
-    else if (row.status === "in_registration" && !(R.form && R.form.id === row.id)) acts.appendChild(btn("Mark registered", "no-btn-primary", function () { R.form = { id: row.id, value: "", err: "", choice: "desired", choiceErr: "", other: "", otherErr: "" }; render(); var i = byId("rg-sid"); if (i && i.focus) i.focus(); }));
+    else if (row.status === "in_registration" && !(R.form && R.form.id === row.id)) acts.appendChild(btn("Mark registered", "no-btn-primary", function () { R.form = { id: row.id, value: "", err: "", choice: "desired", choiceErr: "", other: "", otherErr: "" }; render(); var i = byId("rg-un-desired") || byId("rg-un-alternate") || byId("rg-other"); if (i && i.focus) i.focus(); }));
     if (acts.firstChild) c.appendChild(acts);
     if (row.status === "in_registration" && R.form && R.form.id === row.id) c.appendChild(markForm(row));
     return c;
@@ -177,7 +172,7 @@
     var wrap = h("section", "rg-wrap");
     wrap.setAttribute("aria-labelledby", "rg-h");
     var title = h("h2", "", "Registrations"); title.setAttribute("id", "rg-h");
-    add(wrap, add(h("header", "rg-top"), title, h("p", "rg-lead", "Register each paid member in Santé, then record their Santé member ID here. The member is emailed once when you mark them registered.")));
+    add(wrap, add(h("header", "rg-top"), title, h("p", "rg-lead", "Register each paid member in Santé, then mark them registered and pick the username Santé assigned. The member is emailed once.")));
     var seg = h("div", "rg-seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Show");
     [["to_register", "To register"], ["registered", "Registered"]].forEach(function (x) {
       var b = btn(x[1], "", function () { if (R.filter === x[0]) return; R.filter = x[0]; R.form = null; load(); });

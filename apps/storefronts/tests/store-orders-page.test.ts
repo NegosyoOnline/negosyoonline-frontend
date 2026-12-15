@@ -743,7 +743,7 @@ test("the pop-up CSS puts a 44px X at the top right and two equal buttons on one
   assert.match(css, /@media \(max-width:359px\)\{[^}]*po-pair[^}]*flex-basis:100%/);
 });
 
-test("Mark registered opens its own pop-up (X, no Cancel, one Continue) on the same row as Update and Add shipping details; Continue posts the member ID, closes, and reads the order again", async () => {
+test("Mark registered opens its own pop-up (X, no Cancel, one Continue) on the same row as Update and Add shipping details; Continue posts the chosen username only, closes, and reads the order again", async () => {
   const registration = { id: "m1", name: "Ana Santos", status: "in_registration", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: { desired_username: "ana1" } };
   const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, missing_address: true, can_book: false })], detail: { registration, buyer_name: "Buyer SMP1", member_contact: EMAIL_DETAIL.member_contact } });
   slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
@@ -752,11 +752,10 @@ test("Mark registered opens its own pop-up (X, no Cancel, one Continue) on the s
   assert.ok(!dlgText(t).includes("Santé member ID"), "no inline form");
   dlgBtns(t).filter((b) => b.textContent === "Mark registered")[0].fire("click"); await t.settle();
   assert.doesNotMatch(dlgText(t), /Needs attention, order/, "the first pop-up is closed");
-  assert.match(dlgText(t), /Mark registered, order SMP1/); assert.match(dlgText(t), /Santé member ID/);
+  assert.match(dlgText(t), /Mark registered, order SMP1/); assert.doesNotMatch(dlgText(t), /Santé member ID/); assert.equal(t.$("po-dlg-slot").all((n) => n.getAttribute("id") === "rg-sid").length, 0, "no member ID input");
   assert.equal(xOf(t).length, 1); assert.deepEqual(labels(t), ["Continue"]);
-  const inp = t.$("po-dlg-slot").all((n) => n.getAttribute("id") === "rg-sid")[0]; inp.value = "SANTE-123"; inp.fire("input");
   dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
-  assert.ok(t.calls.some((c) => /\/registrations\/m1\/registered\/ .*SANTE-123/.test(c)), t.calls.join("\n"));
+  assert.ok(t.calls.some((c) => /\/registrations\/m1\/registered\/ .*"assigned_username":"desired"/.test(c) && !/sante_member_id/.test(c)), t.calls.join("\n"));
   assert.equal(dlgBtns(t).length, 0, "closed after the save");
 });
 
@@ -1287,17 +1286,17 @@ test.describe("Santé usernames are lowercase only (owner Orders page)", () => {
     fill(t, "rg-other", "Radfadfasf23123!!!!!"); assert.equal(find(t, "rg-other").value, "radfadfasf23123");
     fill(t, "rg-other", "E Saron.11"); assert.equal(find(t, "rg-other").value, "esaron11");
     fill(t, "rg-other", "Ángel Pérez-9"); assert.equal(find(t, "rg-other").value, "ngelprez9");
-    fill(t, "rg-other", "radfadfasf23123"); fill(t, "rg-sid", "SANTE-1");
+    fill(t, "rg-other", "radfadfasf23123");
     dlgBtns(t).filter((b) => b.textContent === "Continue")[0].fire("click"); await t.settle();
-    assert.deepEqual(started[0], { sante_member_id: "SANTE-1", assigned_username: "other", other_username: "radfadfasf23123", state_version: 7 });
+    assert.deepEqual(started[0], { assigned_username: "other", other_username: "radfadfasf23123", state_version: 7 });
   });
 
   test("a named choice sends no other_username, and a 422 other_username error shows under the input with role alert", async () => {
     const named = await openMark();
-    fill(named.t, "rg-sid", "SANTE-1"); dlgBtns(named.t).filter((b) => b.textContent === "Continue")[0].fire("click"); await named.t.settle();
-    assert.deepEqual(named.started[0], { sante_member_id: "SANTE-1", assigned_username: "desired", state_version: 7 });
+    dlgBtns(named.t).filter((b) => b.textContent === "Continue")[0].fire("click"); await named.t.settle();
+    assert.deepEqual(named.started[0], { assigned_username: "desired", state_version: 7 });
     const bad = await openMark({ regAnswer: { status: 422, body: { error: { code: "invalid", message: "Check the highlighted fields.", fields: { other_username: ["That username is taken."] } } } } });
-    pickOther(bad.t); fill(bad.t, "rg-other", "takenname1"); fill(bad.t, "rg-sid", "SANTE-1");
+    pickOther(bad.t); fill(bad.t, "rg-other", "takenname1");
     dlgBtns(bad.t).filter((b) => b.textContent === "Continue")[0].fire("click"); await bad.t.settle();
     assert.match(dlgText(bad.t), /That username is taken\./);
     assert.equal(find(bad.t, "rg-other-err").getAttribute("role"), "alert"); assert.equal(find(bad.t, "rg-other").getAttribute("aria-invalid"), "true");
@@ -1319,5 +1318,14 @@ test.describe("Santé usernames are lowercase only (owner Orders page)", () => {
     saveBtn(t).fire("click"); await t.settle();
     const body = JSON.parse(entryCalls(t)[0].replace(/^POST \S+ /, ""));
     assert.equal(body.desired_username, "radfadfasf23123"); assert.equal(body.alternate_username, "esaron11");
+  });
+  test("a general 422 shows its message in an alert above Continue, and a registered row with no ID shows no Santé member ID line", async () => {
+    const bad = await openMark({ regAnswer: { status: 422, body: { error: { code: "invalid", message: "Please check and try again.", fields: {} } } } });
+    dlgBtns(bad.t).filter((b) => b.textContent === "Continue")[0].fire("click"); await bad.t.settle();
+    assert.match(dlgText(bad.t), /Please check and try again\./); assert.equal(find(bad.t, "rg-form-err").getAttribute("role"), "alert");
+    const done = { ...REGISTRATION, status: "registered", sante_member_id: "", registered_at: "2026-12-01T02:00:00Z", details: undefined };
+    const t = await openPage({ orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, can_book: false })], detail: { registration: done, buyer_name: "Buyer SMP1" } });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    assert.doesNotMatch(dlgText(t), /Santé member ID/); assert.match(dlgText(t), /Registered/);
   });
 });

@@ -299,3 +299,13 @@ test("the Mark registered radios are explicit: navy filled when checked, no focu
   assert.match(CSS, /\.rg-radio input:focus-visible,\.rg-radio input:active\{outline:none;box-shadow:none/);
   assert.doesNotMatch(CSS, /\.rg-radio input:focus-visible\{[^}]*box-shadow:0 0 0/);
 });
+
+test("the Mark registered form spacing: every visible gap is 20px (40px rows carry 10px, so the margins beside them are 10px)", () => {
+  assert.match(CSS, /\.rg-form\{display:grid;gap:0;/);
+  assert.match(CSS, /\.rg-rule-head\{[^}]*margin:8px 0 20px/);
+  assert.match(CSS, /\.rg-radio-title\{margin:0 0 10px;/);
+  assert.match(CSS, /\.rg-radios\{margin-bottom:10px\}/);
+  assert.match(CSS, /\.rg-form > \.rg-hint,\.rg-form > \.rg-err\{margin-top:20px\}/);
+  assert.match(CSS, /\.rg-actions-c\{justify-content:center;margin-top:20px\}/);
+  assert.match(CSS, /\.rg-other\{display:grid;gap:6px\}/);
+});

@@ -65,3 +65,15 @@ test("the Mark as Registered radios are styled explicitly: navy filled when chec
   assert.doesNotMatch(css, /\.rg-radio input:focus-visible\{[^}]*(outline: ?2px|box-shadow: ?0)/);
   assert.match(css, /\.sms-app \.rg-radio\{[^}]*min-height:40px/);
 });
+
+test("the Mark as Registered popup spacing: every visible gap is 20px (rows of 40px carry 10px, so the margins beside them are 10px)", () => {
+  const css = readFileSync(path.join(JS, "..", "css", "pack-store-orders.css"), "utf8");
+  assert.match(css, /\.sms-app \.rg-form\{display:grid;gap:0;/);
+  assert.match(css, /\.sms-app \.rg-rule-head\{margin:0 0 20px\}/);
+  assert.match(css, /\.sms-app \.rg-radio-title\{margin:0 0 10px;/);
+  assert.match(css, /\.sms-app \.rg-radios\{margin-bottom:10px\}/);
+  assert.match(css, /\.sms-app \.rg-form > \.rg-hint,\.sms-app \.rg-form > \.rg-err\{margin-top:20px\}/);
+  assert.match(css, /\.sms-app \.rg-radios \+ \.rg-hint,[^{]*\{margin-top:0\}/);
+  assert.match(css, /\.sms-app \.rg-actions-c\{justify-content:center;margin-top:20px\}/);
+  assert.match(css, /\.sms-app \.rg-other\{display:grid;gap:6px\}/);
+});

@@ -418,14 +418,18 @@ html:not([data-theme="dark"]) .sms-app .t-attn{--tc:#C9503D}
 .sms-app .rg-rule{border:0;border-top:1px solid var(--card-line);margin:16px 0 0}
 .sms-app .rg-email{margin:14px 0 0;color:var(--text-2);font-size:14px}
 .sms-app .rg-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
-.sms-app .rg-form{display:grid;gap:12px;margin-top:14px}.sms-app .rg-rule-head + .rg-form{margin-top:0}
+.sms-app .rg-form{display:grid;gap:0;margin-top:14px}.sms-app .rg-rule-head + .rg-form{margin-top:0}
 .sms-app .rg-form label{font-size:14px;font-weight:600;color:var(--text-2)}
 .sms-app .rg-input{display:block;box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--bl-select-line);border-radius:10px;background:var(--bl-select-bg);color:var(--bl-select-text);font:inherit;font-size:16px}
 .sms-app .rg-input:focus,.sms-app .rg-input:focus-visible{ outline:none; box-shadow: none; }
 .sms-app .rg-input.is-bad{border-color:var(--err-line)}
 .sms-app .rg-err{margin:0;color:var(--err-h);font-size:14px;padding-left:8px;border-left:3px solid var(--err-line)}
-.sms-app .rg-radio-title{margin:0;font-size:14px;font-weight:600;color:var(--text-2)}
 .sms-app .rg-radios{display:grid;gap:0}
+.sms-app .rg-radio-title{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--text-2)}
+.sms-app .rg-radios{margin-bottom:10px}
+.sms-app .rg-other:empty{display:none}
+.sms-app .rg-form > .rg-hint,.sms-app .rg-form > .rg-err{margin-top:20px}
+.sms-app .rg-radios + .rg-hint,.sms-app .rg-radios + .rg-err,.sms-app .rg-radios + .rg-other:empty + .rg-hint{margin-top:0}
 .sms-app .rg-radio{display:flex;align-items:center;gap:10px;min-height:40px;min-width:0}
 .sms-app .rg-radio input{-webkit-appearance:none;appearance:none;width:20px;height:20px;flex:none;margin:0;border:2px solid var(--link);border-radius:50%;background:transparent;cursor:pointer;outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
 .sms-app .rg-radio input:checked{background:radial-gradient(circle,#fff 0 3px,var(--link) 4px)}
@@ -568,5 +572,5 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 .sms-app .po-reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .sms-app .po-reasons .po-reason{white-space:nowrap}
 .sms-app .po-dialog .po-reason-h{margin:14px 0 8px;font-size:15px;font-weight:700}
-.sms-app .rg-rule-head{margin:0 0 12px}
-.sms-app .rg-actions-c{justify-content:center;margin-top:16px}.sms-app .rg-actions-c .no-btn{flex:0 0 auto;min-width:160px}
+.sms-app .rg-rule-head{margin:0 0 20px}
+.sms-app .rg-actions-c{justify-content:center;margin-top:20px}.sms-app .rg-actions-c .no-btn{flex:0 0 auto;min-width:160px}

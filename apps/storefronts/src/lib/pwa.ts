@@ -91,7 +91,7 @@ export function manifestFor(): Record<string, unknown> {
 /* ---- the service worker ---------------------------------------------------------------------------------------------------------------------- */
 
 /** Bumping this (or any asset address below) changes the worker's bytes, which is what makes a browser fetch it as a new version. */
-export const WORKER_VERSION = "2";
+export const WORKER_VERSION = "3"; // 3: navigation preload (MENU-INSTANT)
 /** The kill switch: set to "kill" and release, and /dashboard/sw.js answers the worker that unregisters itself and clears its caches. Every installed copy picks it up on its next update check. */
 export const WORKER_MODE: "on" | "kill" = "on";
 export const CACHE_PREFIX = "sante-offline-";
@@ -120,9 +120,11 @@ self.addEventListener("install", function (event) {
 });
 
 self.addEventListener("activate", function (event) {
-  event.waitUntil(caches.keys().then(function (keys) {
+  /* Navigation preload: the browser starts the page request while the worker wakes up, so the worker never adds its start-up time to a page load. */
+  var preload = self.registration.navigationPreload ? self.registration.navigationPreload.enable().catch(function () {}) : Promise.resolve();
+  event.waitUntil(Promise.all([preload, caches.keys().then(function (keys) {
     return Promise.all(keys.filter(function (key) { return key.indexOf(PREFIX) === 0 && key !== CACHE; }).map(function (key) { return caches.delete(key); }));
-  }));
+  })]));
 });
 
 self.addEventListener("message", function (event) {
@@ -139,7 +141,7 @@ self.addEventListener("fetch", function (event) {
   var url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(function () { return offlineFile(OFFLINE); }));
+    event.respondWith(Promise.resolve(event.preloadResponse).then(function (preloaded) { return preloaded || fetch(request); }).catch(function () { return offlineFile(OFFLINE); }));
     return;
   }
   var key = url.pathname + url.search;

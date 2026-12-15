@@ -64,8 +64,8 @@ const VERSIONS: Record<string, string> = {
   "css/pack-reviews.css": "92894373", // this storefront's own file: the stars, the order review form and the product page reviews
   "css/pack-shop-orders.css": "ad99690f", // this storefront's own file: the shop order card's photo, unit price and savings row
   "css/pack-focus.css": "ed3a124a", // this storefront's own file: Coach Ed's light-blue focus rule, over the TWCinc sheets
-  "css/pack-member-bar.css": "1f5c4e95", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
-  "js/pack-member-bar.js": "0d57ea50", // this storefront's own file: the member bar's dropdowns (user, bell, Earn with Santé), theme switch and bell (loaded in the head)
+  "css/pack-member-bar.css": "fff281b2", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
+  "js/pack-member-bar.js": "1638e641", // this storefront's own file: the member bar's dropdowns (user, bell, Earn with Santé), theme switch and bell (loaded in the head)
   "css/pack-member-home.css": "50ee9a51", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
   "js/pack-member-home.js": "fcaf50cc", // this storefront's own file: the Home's Copy button for the tracking number
   "js/pack-phone.js": "8f9f894d",
@@ -119,19 +119,25 @@ const VERSIONS: Record<string, string> = {
   "js/sms-boot.js": "027d485f", // this storefront's own file: opens the screen the page carries
   "css/pack-education.css": "f135d7db", // this storefront's own file: the member Product education pages (ClickUp z8uq9mn2c9)
   "css/pack-store-orders.css": "62c60d1e", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
+  "css/pack-store-media.css": "198135af", // ported from apps/dash media.css, scoped to .ml-root: the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
+  "js/store-tus.js": "9d785e0c", // ported from apps/dash tus.js: the TUS upload to Bunny Stream, for the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
+  "js/store-media.js": "7f3291aa", // ported from apps/dash media.js: window.NOStoreMedia, the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
   "js/store-boot.js": "70fcebfd", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
   "js/store-payment-problems.js": "1e95552b", // this storefront's own file: the owner's Payment problems notice and panel on the Orders page (ClickUp z8uq9mqbda)
-  "js/store-pack-orders.js": "9a92a72e", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
+  "js/store-pack-orders.js": "0d8ec7af", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "6425c1d1", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
-  "css/pack-store-contacts.css": "2f15a984", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
-  "js/store-contacts.js": "4ce00f80", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
+  "css/pack-store-contacts.css": "a5d93188", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
+  "js/store-contacts.js": "36e2dbfd", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-contacts-boot.js": "3ad72177", // this storefront's own file: starts Store Contacts (ClickUp z8uq9mpu7e)
-  "css/pack-store-distributors.css": "c1034e32", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
-  "js/store-distributors.js": "8df30ec8", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)
+  "css/pack-store-distributors.css": "e75a42bb", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
+  "js/store-distributors.js": "ebb0e1aa", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)
   "data/distributors-sample.csv": "98454dcb", // the sample CSV of the Legacy Distributor upload (apps/dash samples/distributors-sample.csv)
   "js/store-registrations.js": "4daa3ff5", // ported from apps/dash registrations.js: Registrations (ClickUp z8uq9mptz0)
+  "js/store-training.js": "3f5bf61f", // ported from apps/dash training.js: the store owner's Training editor in the Command Center (ClickUp z8uq9m92fv, 2b)
+  "css/pack-store-training.css": "2faae8e5", // ported from apps/dash training.css (tr-* renamed te-*): the Training editor look (ClickUp z8uq9m92fv, 2b)
+  "js/tus.js": "9d785e0c", // the same file as apps/dash tus.js: the TUS upload client for a lesson video (ClickUp z8uq9m92fv, 2b)
   "css/pack-store-inbox.css": "d1c9ee6b", // this storefront's own file: the room for the Partnership tab strip above the Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus)
-  "js/store-inbox.js": "956d2c09", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f); + the "email" mode of Email Marketing (ClickUp z8uq9mrxen)
+  "js/store-inbox.js": "6a01d747", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f); + the "email" mode of Email Marketing (ClickUp z8uq9mrxen)
   "js/store-inbox-comments.js": "7d801c1f", // ported from apps/dash inbox-comments.js: the Facebook comment detail of the Store Inbox (ClickUp z8uq9mpu7f)
   "js/store-inbox-boot.js": "edd0ea1e", // this storefront's own file: starts the Inbox, through the platform tabs of store-inbox-hub.js (ClickUp z8uq9mpu7f, z8uq9mrxen)
   "js/store-inbox-hub.js": "0135b5b4", // this storefront's own file: the owner's Inbox, the platform tabs SMS | Email over store-inbox.js (ClickUp z8uq9mrxen, EMAIL-MARKETING-DECISIONS)
@@ -230,7 +236,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-media.css": "4b7c0d27", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "1ceff7c8", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
   "css/pack-partnership.css": "fcda4c07", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
-  "js/pack-partnership.js": "25a2338d", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
+  "js/pack-partnership.js": "31010c1c", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pic-base.css": "08850c18", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/pic-shell.css": "6ffa6f83", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)
   "css/pic-catalog.css": "72b40850", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)
@@ -247,6 +253,28 @@ const VERSIONS: Record<string, string> = {
   "js/shop-return.js": "af2f28eb", // this storefront's own file: the Shop order page's payment state poll (after pack-return.js)
   "js/shop-order.js": "d7408b16", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
   "css/shop.css": "f94b7dae", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
+  "css/store-pim.css": "35ebc158", // ported from apps/dash pim.css: the Product Information editor look (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-api.js": "8ae2eceb", // ported from apps/dash pim/pim-api.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-app.js": "9db84d57", // ported from apps/dash pim/pim-app.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-controls.js": "2f0df6e2", // ported from apps/dash pim/pim-controls.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-dash.js": "2864ab14", // this storefront's own file: the bridge and the Command Center module contract of Product Information (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-editor.js": "115835e4", // ported from apps/dash pim/pim-editor.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-fields.js": "5c854a7f", // ported from apps/dash pim/pim-fields.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-groups.js": "9efdb3fa", // ported from apps/dash pim/pim-groups.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-kit.js": "ccd1bf8b", // ported from apps/dash pim/pim-kit.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-lib-links.js": "578f2070", // ported from apps/dash pim/pim-lib-links.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-lib-media.js": "4494b4dc", // ported from apps/dash pim/pim-lib-media.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-video.js": "e7f0d933", // ported from apps/dash pim-video.js: the Add a video file upload (tus to the store's Bunny Stream library), Command Center 2f (ClickUp z8uq9m92fv)
+  "js/store-pim-lib-schema.js": "9b0f5623", // ported from apps/dash pim/pim-lib-schema.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-lib-screens.js": "0896dd5a", // ported from apps/dash pim/pim-lib-screens.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-lib-thumbs.js": "eb5bf264", // ported from apps/dash pim/pim-lib-thumbs.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-lists.js": "89139c01", // ported from apps/dash pim/pim-lists.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-preview.js": "73f31edc", // ported from apps/dash pim/pim-preview.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-review.js": "41f97ad8", // ported from apps/dash pim/pim-review.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-screens.js": "da3eebda", // ported from apps/dash pim/pim-screens.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-wire.js": "92943c15", // ported from apps/dash pim/pim-wire.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "css/pack-store-overview.css": "f348a926", // this storefront's own file: the ported dash Overview look (ov-* rules) under .sms-app (ClickUp z8uq9m92fv, Command Center step 2e)
+  "js/store-overview.js": "13a45636", // ported from apps/dash dashboard.js: the owner's Overview in the Command Center (ClickUp z8uq9m92fv, step 2e)
 };
 
 export const ASSET_BASE = "/assets/sante/";

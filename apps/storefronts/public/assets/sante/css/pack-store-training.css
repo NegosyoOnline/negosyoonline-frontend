@@ -1,0 +1,87 @@
+/* Subscriber Training (ClickUp z8uq9mezdj, training.js): the course list, the course editor and the live trainings. The look repeats the
+   Notices cards (one card per section, chips for status), with the University editor's layout: tab row, module blocks holding their lessons.
+   Scoped to .te-root (the dash's .tr-root renamed, so it never meets the member Training sheet). Ported for ClickUp z8uq9m92fv, 2b. Colours come from the dash tokens; focus is the light blue, never gold. */
+.te-root { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.te-root > .te-card { margin-bottom: 16px; }
+.te-root .te-card { min-width: 0; padding: 22px 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow); color: var(--text); }
+.te-root .te-h2 { margin: 0 0 8px; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); }
+.te-root .te-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--card-line); }
+.te-root .te-head .te-h2 { margin: 0; }
+.te-root .te-lead { margin: 0 0 14px; font-size: 16px; line-height: 1.5; color: var(--text-2); }
+.te-root .te-meta { margin: 2px 0 8px; color: var(--meta); font-size: 14px; line-height: 1.45; }
+.te-root .te-hint { margin: 6px 0 0; color: var(--meta); font-size: 14px; line-height: 1.4; }
+.te-root .chip { min-height: 26px; }
+.te-root .chip-warn { background: var(--bl-chip-warn-bg); color: var(--bl-chip-warn); }
+.te-root .chip-danger { background: var(--bl-chip-danger-bg); color: var(--bl-chip-danger); }
+.te-root .te-field { margin: 0 0 14px; }
+.te-root .te-label { display: block; margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.te-root .te-input { display: block; width: 100%; min-height: 44px; padding: 8px 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; }
+.te-root .te-textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+.te-root .te-input:focus, .te-root .te-input:focus-visible { outline: none; border-color: var(--link, #6C8CFF); box-shadow: 0 0 0 1px var(--link, #6C8CFF); }
+.te-root .te-input.te-invalid { border-color: var(--err-line); }
+.te-root .te-error { margin: 6px 0 0; color: var(--err-h); font-size: 14px; line-height: 1.4; }
+.te-root .te-error[hidden] { display: none; }
+.te-root .te-check { display: flex; align-items: center; gap: 10px; }
+.te-root .te-check .te-label { margin: 0; }
+.te-root .te-check input { width: 20px; height: 20px; }
+.te-root .te-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0 14px; }
+.te-root .te-actions .no-btn { min-height: 44px; }
+.te-root .te-danger { color: var(--err-h); }
+/* the notices: a plain list, one row each, the picture first */
+.te-root .te-list { margin: 0; padding: 0; list-style: none; }
+.te-root .te-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; padding: 14px 0; border-top: 1px solid var(--card-line); }
+.te-root .te-row:first-child { border-top: 0; }
+.te-root .te-thumb { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--card-line); flex: none; }
+.te-root .te-row-main { flex: 1 1 260px; min-width: 0; }
+.te-root .te-row-head { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.te-root .te-row-title { margin: 0 0 4px; font-size: 17px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.te-root .te-row-body { margin: 0 0 6px; font-size: 15px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; white-space: pre-line; max-height: 4.5em; overflow: hidden; }
+.te-root .te-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.te-root .te-row-actions .no-btn { min-height: 38px; }
+@media (max-width: 899.98px) { .te-root .te-row-actions .no-btn { min-height: 44px; } } /* DASH-BTN-44 */
+@media (max-width: 640px) {
+  .te-root .te-card { padding: 18px 16px; }
+  .te-root .te-actions .no-btn { width: 100%; }
+  .te-root .te-row-actions { width: 100%; }
+}
+
+.te-root .te-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.te-root .te-tab, .te-root .te-back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--card-line); border-radius: 999px; color: var(--text-2); font-size: 15px; font-weight: 600; text-decoration: none; }
+.te-root .te-tab[aria-current="page"] { background: var(--card); border-color: var(--link, #6C8CFF); color: var(--text); }
+.te-root .te-back { margin: 0 0 14px; border-color: transparent; padding-left: 0; color: var(--link, #6C8CFF); }
+.te-root .te-tab:focus-visible, .te-root .te-back:focus-visible, .te-root .te-link:focus-visible, .te-root .no-btn:focus-visible { outline: 2px solid var(--link, #6C8CFF); outline-offset: 2px; }
+.te-root a.no-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.te-root .te-check .te-label { margin: 0; }
+.te-root .te-warn { color: var(--err-h); }
+.te-root .te-off { margin-left: 8px; }
+.te-root .te-pic { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.te-root .te-pic-side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.te-root .te-module { margin: 0 0 16px; padding: 16px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); }
+.te-root .te-mod-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; margin-bottom: 8px; }
+.te-root .te-mod-title { flex: 1 1 260px; min-width: 0; margin: 0; }
+.te-root .te-lessons { margin: 8px 0 4px; padding: 0 0 0 12px; list-style: none; border-left: 2px solid var(--card-line); }
+.te-root .te-lesson { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--card-line); }
+.te-root .te-lesson:first-child { border-top: 0; }
+.te-root .te-lesson-edit { display: block; }
+.te-root .te-lesson-title { margin: 0 0 2px; font-size: 16px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.te-root .te-form { margin: 8px 0; padding: 14px; border: 1px solid var(--card-line); border-radius: 12px; }
+.te-root .te-add { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--card-line); }
+@media (max-width: 640px) {
+  .te-root .te-module { padding: 12px; }
+  .te-root .te-tab { flex: 1 1 auto; justify-content: center; }
+}
+/* the More sheet group that stays hidden until the Training probe answers */
+.sheet-label[hidden], .sheet-grid[hidden] { display: none; }
+/* the lesson video (CP-1 R2): the preview of a ready video, the upload state and the watch progress per lesson */
+.te-root .te-video { display: block; width: 100%; max-width: 480px; aspect-ratio: 16 / 9; margin: 0 0 10px; border: 1px solid var(--card-line); border-radius: 10px; background: #000; }
+.te-root .te-video-link { overflow-wrap: anywhere; }
+.te-root .te-video-body .te-label { margin-bottom: 8px; }
+.te-root .te-video-body .te-actions { margin-bottom: 0; }
+.te-root .te-vnote { color: var(--text-2); font-weight: 600; }
+.te-root .te-watch-lesson { margin: 0 0 12px; }
+.te-root .te-watch-lesson .te-list { margin: 4px 0 0; }
+.te-root .te-vneed { margin: 0 0 12px; }
+.te-root .te-vneed .te-meta, .te-root .te-vneed .te-error { margin: 0 0 6px; }
+.te-root .te-vlist { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.te-root .te-vitem { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.te-root .te-vreq { color: var(--err-h); font-weight: 600; }

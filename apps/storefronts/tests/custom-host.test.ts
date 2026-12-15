@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { apexOfWww, onCustomHost, wwwRedirectTarget } from "../src/lib/custom-host.ts";
 import { cleanHost, lookupHost, parseAliases } from "../src/lib/host.ts";
-import { fetchSite, isSite } from "../src/lib/django.ts";
+import { fetchSite, isSite, resetSiteLookupCache } from "../src/lib/django.ts";
 import { GET as homeGet } from "../src/app/route.ts";
 import { SITE } from "./site.ts";
 
@@ -115,6 +115,8 @@ test("custom_host is optional in Django's answer and a wrong type is a wrong sha
   assert.equal(isSite({ ...SITE, custom_host: 5 }), false);
   const env = { apiBase: "https://api.test", secret: "s".repeat(40) };
   const answer = (body: unknown) => async () => new Response(JSON.stringify(body), { status: 200 });
+  resetSiteLookupCache();
   assert.equal((await fetchSite("shop.example.test", env, answer(older)))!.custom_host, "");
+  resetSiteLookupCache();
   assert.equal((await fetchSite("shop.example.test", env, answer({ ...SITE, custom_host: "Shop.Example.TEST" })))!.custom_host, "shop.example.test");
 });

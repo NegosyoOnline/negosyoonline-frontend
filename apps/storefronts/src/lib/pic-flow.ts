@@ -12,19 +12,26 @@ import { PIC_TITLE, catalogContent, errorContent, parseQuery } from "../views/sa
 const STYLES = ["css/pack-select.css", "css/pic-base.css", "css/pic-shell.css", "css/pic-catalog.css"];
 const SCRIPTS = ["js/pack-select.js", "js/pic-catalog.js"];
 
+const readCatalog = (d: Dash, query: NonNullable<ReturnType<typeof parseQuery>>) =>
+  picCatalog({ host: d.call.host, token: d.call.member_token, category: query.category === "all" ? undefined : query.category, q: query.q, sort: query.sort === "featured" ? undefined : query.sort }, d.calls);
+
 /** GET /dashboard/products/ (?category=&q=&sort=) and, with `pathCategory`, /dashboard/products/category/<slug>/. */
 export async function picCatalogPage(d: Dash, pathCategory = ""): Promise<Response> {
   const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const url = new URL(d.call.request.url);
+  const query = parseQuery(url.searchParams, pathCategory);
+  /* The catalog read needs only the member's token, so it starts beside the gate (only with a member cookie: with none the gate redirects and nothing is asked).
+     If the gate ends the request, the answer is dropped (never an unhandled rejection). */
+  const read = query && d.call.member_token ? readCatalog(d, query) : null;
+  read?.catch(() => undefined);
   const s = await gate0.session;
   if ("response" in s) return s.response;
   const locked = await gate0.lock;
   if (locked) return locked;
-  const url = new URL(d.call.request.url);
-  const query = parseQuery(url.searchParams, pathCategory);
   if (!query) return neutralNotFound();
   const document = (content: ReturnType<typeof errorContent>, status = 200): Response =>
     htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: PIC_TITLE, member: s.member.full_name, current: "products", content, scripts: SCRIPTS, styles: STYLES }), status);
-  const r = await picCatalog({ host: d.call.host, token: d.call.member_token, category: query.category === "all" ? undefined : query.category, q: query.q, sort: query.sort === "featured" ? undefined : query.sort }, d.calls);
+  const r = await (read ?? readCatalog(d, query));
   if (r.state === "refused" && r.status === 401) return signedOut(d);
   if (r.state === "unavailable") return neutralNotFound();
   if (r.state !== "ok") return document(errorContent(query), 503);

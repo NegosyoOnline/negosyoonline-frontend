@@ -353,143 +353,291 @@
     return box;
   }
 
-  function needsAction(k) {
-    var n = obj(k.needs_action);
-    var items = [
-      ["payments_to_review", "Payments to review", "Verify receipt first", "/orders/", "amber"],
-      ["ready_to_fulfill", "Ready to book", "Payment checks passed", "/orders/", "blue"],
-      ["withdrawals_to_pay", "Pending Withdrawal", "Send disbursement", "/earnings/", "red"], /* Earnings and People are hidden (z8uq9mek5z): a card, not a link, while the path is not in ROUTES */
-      ["member_registrations", "Member registrations", "Registration still pending", "/people/", "blue"]
-    ];
-    var total = 0, seen = 0;
-    items.forEach(function (it) { var c = num(n[it[0]]); if (c !== null) { total += c; seen++; } });
-    var card = D.el("section", { "class": "dash-card ov-need", "aria-labelledby": "h-need" });
-    var head = D.el("div", { "class": "ov-need-head" });
-    head.appendChild(D.el("h2", { id: "h-need" }, "Needs action"));
-    if (seen === items.length && total > 0) head.appendChild(D.el("span", { "class": "ov-pill", "aria-label": total + " items need action" }, String(total)));
-    card.appendChild(head);
-    card.appendChild(D.el("p", { "class": "ov-sub" }, "Items that can delay payments, delivery or member service"));
-    var grid = D.el("div", { "class": "ov-need-grid" });
-    items.forEach(function (it) {
-      var c = num(n[it[0]]);
-      var a = has(ROUTES, it[3]) ? D.el("a", { "class": "ov-need-item ov-" + it[4], href: it[3] }) : D.el("div", { "class": "ov-need-item ov-" + it[4] });
-      if (it[3] === "/orders/") a.setAttribute("data-orders-link", "1"); /* orders-moved.js points it at the store's Orders page (the Santé Dashboard) */
-      a.appendChild(D.el("span", { "class": "ov-need-num" }, c === null ? "-" : String(c)));
-      var t = D.el("span", { "class": "ov-need-txt" });
-      t.appendChild(D.el("strong", {}, it[1]));
-      t.appendChild(D.el("span", {}, c === null ? "Not yet" : it[2]));
-      a.appendChild(t);
-      grid.appendChild(a);
-    });
-    card.appendChild(grid);
-    if (window.NOOrdersMoved) window.NOOrdersMoved.link(grid);
-    return card;
-  }
-
-  function kpiTiles(k) {
-    var sales = obj(k.verified_sales), placed = obj(k.orders_placed), back = obj(k.fulfillment_backlog), owed = obj(k.member_earnings_owed);
-    var pct = num(sales.change_pct);
-    var pctText = pct === null ? "" : (pct >= 0 ? "+" : "−") + Math.abs(Math.round(pct)) + "% vs last month";
-    var tiles = [
-      ["green", "Verified sales", peso(sales.amount), "This month", pctText, pct !== null && pct < 0 ? "down" : "up"],
-      ["blue", "Orders placed", num(placed.month) === null ? "0" : String(placed.month), "This month", num(placed.today) > 0 ? "+" + placed.today + " today" : "", "up"],
-      ["amber", "Fulfillment backlog", num(back.count) === null ? "0" : String(back.count), "Orders eligible to ship now", "", ""],
-      ["red", "Member earnings owed", peso(owed.amount), "Available and unpaid", "", ""]
-    ];
-    var row = D.el("div", { "class": "ov-kpis" });
-    tiles.forEach(function (t) {
-      var c = D.el("section", { "class": "ov-kpi ov-" + t[0] });
-      c.appendChild(D.el("h2", {}, t[1]));
-      c.appendChild(D.el("p", { "class": "ov-kpi-val" + (t[2] === null ? " ov-kpi-none" : "") }, t[2] === null ? "Not yet" : t[2]));
-      if (t[2] !== null) {
-        var note = D.el("p", { "class": "ov-kpi-note" }, t[3]);
-        if (t[4]) { note.appendChild(D.el("span", { "aria-hidden": "true" }, " · ")); note.appendChild(D.el("span", { "class": "ov-" + (t[5] || "muted") }, t[4])); }
-        c.appendChild(note);
-      }
-      row.appendChild(c);
-    });
-    return row;
-  }
-
-  var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  function monitoring(k) {
-    var m = obj(k.monitoring), weekly = Array.isArray(m.weekly) && m.weekly.length === 7 ? m.weekly.map(num) : null;
-    var total = num(m.week_total);
-    var card = D.el("section", { "class": "dash-card ov-mon", "aria-labelledby": "h-mon" });
-    var head = D.el("div", { "class": "ov-mon-head" });
-    var tile = D.el("span", { "class": "ov-mon-ico" }); tile.setAttribute("aria-hidden", "true");
-    var ht = D.el("div", { "class": "ov-mon-title" });
-    ht.appendChild(D.el("h2", { id: "h-mon" }, "Order Monitoring"));
-    ht.appendChild(D.el("p", {}, "Track your weekly customer order activity."));
-    head.appendChild(tile); head.appendChild(ht);
-    head.appendChild(D.el("p", { "class": "ov-mon-total" }, total === null ? "Not yet" : total + (total === 1 ? " order this week" : " orders this week")));
-    card.appendChild(head);
-    var chips = D.el("div", { "class": "ov-chips" });
-    [["for_booking", "For Booking", "amber"], ["for_pickup", "For Pickup", "violet"], ["shipping", "Shipping", "blue"], ["delivered", "Delivered", "grey"]].forEach(function (c) {
-      var v = num(m[c[0]]);
-      var chipEl = D.el("div", { "class": "ov-chip" });
-      var dot = D.el("span", { "class": "ov-dot ov-" + c[2], "aria-hidden": "true" });
-      var src = $("ov-ico-" + c[0]);
-      if (src && src.cloneNode) { var glyph = src.cloneNode(true); glyph.removeAttribute("id"); dot.appendChild(glyph); }
-      chipEl.appendChild(dot);
-      var t = D.el("span", { "class": "ov-chip-txt" });
-      t.appendChild(D.el("strong", {}, v === null ? "-" : String(v)));
-      t.appendChild(D.el("span", {}, c[1]));
-      chipEl.appendChild(t);
-      chips.appendChild(chipEl);
-    });
-    card.appendChild(chips);
-    card.appendChild(D.el("p", { "class": "ov-week-label" }, "Weekly Orders · Sun to Sat"));
-    var chart = D.el("div", { "class": "ov-chart" });
-    if (!weekly) {
-      chart.appendChild(D.el("p", { "class": "ov-chart-none" }, "Not yet"));
-    } else {
-      var max = Math.max.apply(null, weekly.map(function (x) { return x || 0; }));
-      chart.setAttribute("role", "img");
-      chart.setAttribute("aria-label", "Orders per day this week: " + DAYS.map(function (d, i) { return d + " " + (weekly[i] || 0); }).join(", "));
-      DAYS.forEach(function (d, i) {
-        var v = weekly[i] || 0, col = D.el("div", { "class": "ov-bar-col", "aria-hidden": "true" });
-        col.appendChild(D.el("span", { "class": "ov-bar-n" }, v > 0 ? String(v) : ""));
-        var bar = D.el("span", { "class": "ov-bar" + (v > 0 ? "" : " ov-bar-zero") });
-        if (v > 0) bar.style.height = Math.max(8, Math.round(v / max * 64)) + "px";
-        col.appendChild(bar);
-        col.appendChild(D.el("span", { "class": "ov-bar-d" }, d));
-        chart.appendChild(col);
-      });
-    }
-    card.appendChild(chart);
-    return card;
-  }
-
-  function moneyToWatch(k) {
-    var m = obj(k.money_to_watch), pay = obj(m.payment_proofs), cod = obj(m.cod_remittance), pend = obj(m.pending_member_earnings);
-    function orders(o, tail) { var c = num(o.orders); return c === null ? "" : c + (c === 1 ? " order" : " orders") + tail; }
-    var rows = [
-      ["Payment proofs awaiting review", (num(pay.orders) === null ? "0 orders · Not verified" : orders(pay, " · Not verified")), peso(pay.amount), "amber"],
-      ["COD remittance to confirm", (num(cod.orders) === null ? "" : cod.orders + " delivered product " + (cod.orders === 1 ? "order" : "orders")), peso(cod.amount), "amber"],
-      ["Pending member earnings", "Not yet available for withdrawal", peso(pend.amount), "blue"]
-    ];
-    var card = D.el("section", { "class": "dash-card ov-money", "aria-labelledby": "h-money" });
-    card.appendChild(D.el("h2", { id: "h-money" }, "Money to watch"));
-    card.appendChild(D.el("p", { "class": "ov-sub" }, "Amounts still needing a separate step"));
-    var list = D.el("ul", { "class": "ov-money-list" });
-    rows.forEach(function (r) {
-      var li = D.el("li", {});
-      var l = D.el("div", {});
-      l.appendChild(D.el("strong", {}, r[0]));
-      if (r[1]) l.appendChild(D.el("span", {}, r[1]));
-      li.appendChild(l);
-      li.appendChild(D.el("span", { "class": "ov-amt ov-" + r[3] }, r[2] === null ? "₱0" : r[2]));
-      list.appendChild(li);
-    });
-    card.appendChild(list);
-    return card;
-  }
-
-  /* Top products and Traffic and conversion. Both read optional kpis objects (kpis.top_products.items[] and kpis.traffic); a missing figure reads 0, a rate is 0.0% when its denominator is 0, and nothing is invented. */
   function cnt(v) { v = num(v); return v === null ? 0 : v; }
   function whole(v) { return cnt(v).toLocaleString("en-PH", { maximumFractionDigits: 0 }); }
-  function rate(a, b) { a = cnt(a); b = cnt(b); return (b > 0 ? a / b * 100 : 0).toFixed(1) + "%"; }
+  var DNEEDS = [
+    { key: "payments_to_review", label: "Payments to review", sub: "Verify receipt first", href: "/orders/", tone: "amber", attrs: { "data-orders-link": "1", "data-orders-filter": "review" } }, /* orders-moved.js points the three Orders cards at the store's Orders page (the Santé Dashboard) with the filter */
+    { key: "member_registrations", label: "Members registration", sub: "Registration still pending", href: "/orders/", tone: "blue", attrs: { "data-orders-link": "1", "data-orders-filter": "needs_attention" } },
+    { key: "ready_to_book", label: "Ready to book", sub: "Payment checks passed", href: "/orders/", tone: "blue", attrs: { "data-orders-link": "1", "data-orders-filter": "ready" } },
+    { key: "unread_messages", label: "Unread messages", sub: "Members are waiting for a reply", href: "/inbox/", tone: "amber" }
+  ];
+  var ovSite = ""; /* the first site's id, set by overviewRead: the SNS list is read for it */
+  function el(tag, attrs, text) { return D.el(tag, attrs, text); }
+  var cards = overviewCards(el, { needs: DNEEDS, upload: false, linked: function (grid) { if (window.NOOrdersMoved) window.NOOrdersMoved.link(grid); }, uploadUrl: "", refresh: function () {},
+    listRead: function () { return ovSite ? D.call("GET", "/sites/" + encodeURIComponent(ovSite) + "/overview/sns/", null, true) : Promise.resolve(null); } });
+  /* ---- Overview cards, payload v2 (ClickUp z8uq9muqqw + z8uq9muqnv, H69-FIX-1). The same text is in the Command Center (storefronts store-overview.js) and the dash (dashboard.js); only `cfg` differs:
+     cfg.needs (the four Needs action cards), cfg.upload (true in the Command Center only), cfg.uploadUrl, cfg.listRead() (a promise of {ok, data}), cfg.refresh() (asks the figures again), cfg.toast(title, sub, kind).
+     "This is a team site": nothing here shows earnings, withdrawals, COD or money to watch. Every word reaches the page through textContent only. ---- */
+  function overviewCards(el, cfg) {
+    var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    function s(v) { return typeof v === "string" ? v : ""; }
+    function dayLabel(iso) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s(iso)), i = m ? parseInt(m[2], 10) - 1 : -1;
+      return i < 0 || i > 11 ? "" : MONTHS[i] + " " + parseInt(m[3], 10);
+    }
+    function pct1(v) { v = num(v); return v === null ? "-" : v.toFixed(1) + "%"; }
+    function card(cls, labelled) { return el("section", { "class": "dash-card " + cls, "aria-labelledby": labelled }); }
+
+    /* a small pop-up: Escape, the × and a click outside close it; focus goes back to what opened it */
+    function dialog(title, opener) {
+      var back = el("div", { "class": "ov-modal" });
+      var box = el("div", { "class": "ov-modal-box", role: "dialog", "aria-modal": "true", "aria-label": title, tabindex: "-1" });
+      var head = el("div", { "class": "ov-modal-head" });
+      head.appendChild(el("h2", {}, title));
+      var x = el("button", { "class": "ov-modal-x", type: "button", "aria-label": "Close" }, "×");
+      head.appendChild(x); box.appendChild(head);
+      var body = el("div", { "class": "ov-modal-body" });
+      box.appendChild(body); back.appendChild(box);
+      function onKey(e) { if (e && e.key === "Escape") close(); }
+      function close() {
+        if (document.removeEventListener) document.removeEventListener("keydown", onKey);
+        if (back.parentNode) back.parentNode.removeChild(back);
+        if (opener && opener.focus) opener.focus();
+      }
+      x.addEventListener("click", close);
+      back.addEventListener("click", function (e) { if (e && e.target === back) close(); });
+      if (document.addEventListener) document.addEventListener("keydown", onKey);
+      /* inside the page's own .sms-app (the Command Center's sheet is scoped to it); one pop-up at a time */
+      var host = (opener && opener.closest && opener.closest(".sms-app")) || document.body;
+      Array.prototype.slice.call(host.querySelectorAll ? host.querySelectorAll("div") : []).forEach(function (n) { if (n.classList && n.classList.contains("ov-modal") && n.parentNode) n.parentNode.removeChild(n); });
+      host.appendChild(back);
+      if (box.focus) box.focus();
+      return { body: body, close: close };
+    }
+
+    function uploadDialog(opener, label) {
+      var dlg = dialog("Upload the " + label + " list", opener), body = dlg.body;
+      body.appendChild(el("p", { "class": "ov-modal-note" }, "A .xlsx or .csv file with a Username and/or Mobile column. It replaces the " + label + " list."));
+      var pick = el("input", { type: "file", accept: ".xlsx,.csv", "class": "ov-file", "aria-label": "Choose the " + label + " list" });
+      body.appendChild(pick);
+      var status = el("p", { "class": "ov-modal-status", role: "status" });
+      var go = el("button", { "class": "no-btn no-btn-primary", type: "button" }, "Upload");
+      var row = el("div", { "class": "ov-modal-actions" });
+      row.appendChild(go); body.appendChild(row); body.appendChild(status);
+      go.addEventListener("click", function () {
+        var f = pick.files && pick.files[0];
+        if (!f) { status.textContent = "Choose the .xlsx or .csv list first."; return; }
+        if (!/\.(xlsx|csv)$/i.test(f.name || "")) { status.textContent = "That is not a .xlsx or .csv file."; return; }
+        go.disabled = true; go.setAttribute("aria-busy", "true"); status.textContent = "Uploading…";
+        var fd = new FormData(); fd.append("file", f, f.name);
+        fetch(cfg.uploadUrl, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: fd }).then(function (r) {
+          if (r.status === 401) { location.replace("/"); return; }
+          return r.json().catch(function () { return {}; }).then(function (data) {
+            data = obj(data);
+            if (r.ok && num(data.matched) !== null) { uploaded(dlg, data, label); cfg.refresh(); return; }
+            var e = obj(data.error); /* the server's own sentence, as given */
+            status.textContent = s(e.message) || "We could not read that file. Please try again.";
+            go.disabled = false; go.removeAttribute("aria-busy");
+          });
+        }, function () { status.textContent = "We could not reach the server. Please check your connection and try again."; go.disabled = false; go.removeAttribute("aria-busy"); });
+      });
+    }
+    function uploaded(dlg, data, label) {
+      var b = dlg.body; b.textContent = "";
+      b.appendChild(el("p", { "class": "ov-modal-note" }, "The " + (s(data.month_label) || label) + " list is saved."));
+      b.appendChild(el("p", { "class": "ov-modal-status" }, whole(data.matched) + " matched · " + whole(data.not_found) + " not found."));
+      var rows = Array.isArray(data.unmatched_rows) ? data.unmatched_rows.filter(function (n) { return num(n) !== null; }) : [];
+      if (rows.length) b.appendChild(el("p", { "class": "ov-modal-note" }, "Rows not found: " + rows.join(", ") + (num(data.not_found) > rows.length ? " and more." : ".")));
+      var done = el("button", { "class": "no-btn no-btn-primary", type: "button" }, "Close");
+      done.addEventListener("click", dlg.close);
+      var row = el("div", { "class": "ov-modal-actions" }); row.appendChild(done); b.appendChild(row);
+    }
+
+    function listDialog(opener, label) {
+      var dlg = dialog("Members who SNS last month", opener), body = dlg.body;
+      var sub = el("p", { "class": "ov-modal-note" }, label);
+      body.appendChild(sub);
+      var list = el("div", { "class": "ov-sns-list" }, "Loading…");
+      body.appendChild(list);
+      var ask; try { ask = cfg.listRead(); } catch (e) { ask = Promise.resolve(null); }
+      Promise.resolve(ask).then(function (r) {
+        list.textContent = "";
+        var d = r && r.ok ? obj(r.data) : null;
+        if (!d) { list.textContent = "We could not load the list. Please try again."; return; }
+        var up = dayLabel(d.uploaded_at);
+        sub.textContent = (s(d.month_label) || label) + (up ? " · Uploaded " + up : "");
+        var items = Array.isArray(d.items) ? d.items : [];
+        if (!items.length) { list.textContent = "No members on this list."; return; }
+        var ul = el("ul", { "class": "ov-sns-ul" });
+        items.forEach(function (it) {
+          it = obj(it);
+          var li = el("li", {});
+          li.appendChild(el("strong", {}, s(it.name)));
+          if (s(it.username)) li.appendChild(el("span", {}, s(it.username)));
+          ul.appendChild(li);
+        });
+        list.appendChild(ul);
+      }, function () { list.textContent = "We could not load the list. Please try again."; });
+    }
+
+    function snsTile(sns) {
+      sns = obj(sns);
+      var label = s(sns.month_label) || "last month", count = num(sns.count);
+      var c = el("section", { "class": "ov-kpi ov-blue ov-sns" });
+      c.appendChild(el("h2", {}, "Members who SNS last month"));
+      function link(text, cls, fn) { var b = el("button", { "class": cls, type: "button" }, text); b.addEventListener("click", function () { fn(b); }); return b; }
+      if (count === null) {
+        c.appendChild(el("p", { "class": "ov-kpi-val ov-kpi-none" }, "Not uploaded"));
+        if (cfg.upload) c.appendChild(link("Upload the " + label + " list", "ov-link", function (b) { uploadDialog(b, label); }));
+        else c.appendChild(el("p", { "class": "ov-kpi-note" }, label));
+        return c;
+      }
+      var val = el("button", { "class": "ov-kpi-val ov-kpi-btn", type: "button", "aria-label": whole(count) + " members, open the " + label + " list" }, whole(count));
+      val.addEventListener("click", function () { listDialog(val, label); });
+      c.appendChild(val);
+      var note = el("p", { "class": "ov-kpi-note" }, label + " · ");
+      note.appendChild(link("View list", "ov-link ov-link-inline", function (b) { listDialog(b, label); }));
+      c.appendChild(note);
+      if (cfg.upload) c.appendChild(link("Replace list", "ov-link ov-link-sm", function (b) { uploadDialog(b, label); }));
+      return c;
+    }
+
+    function kpiTiles(k) {
+      var sales = obj(k.gross_sales), members = obj(k.new_members), orders = obj(k.total_orders);
+      var pct = num(sales.change_pct);
+      var pctText = pct === null ? "" : (pct >= 0 ? "+" : "−") + Math.abs(Math.round(pct)) + "% vs last month";
+      var tiles = [
+        ["green", "Gross Sales", peso(sales.amount), "This month", pctText, pct !== null && pct < 0 ? "down" : "up"],
+        ["blue", "New Members", num(members.count) === null ? null : whole(members.count), "This month", "", ""],
+        ["amber", "Total Orders", num(orders.count) === null ? null : whole(orders.count), "Placed this month", "", ""]
+      ];
+      var row = el("div", { "class": "ov-kpis" });
+      tiles.forEach(function (t) {
+        var c = el("section", { "class": "ov-kpi ov-" + t[0] });
+        c.appendChild(el("h2", {}, t[1]));
+        c.appendChild(el("p", { "class": "ov-kpi-val" + (t[2] === null ? " ov-kpi-none" : "") }, t[2] === null ? "Not yet" : t[2]));
+        if (t[2] !== null) {
+          var note = el("p", { "class": "ov-kpi-note" }, t[3]);
+          if (t[4]) { note.appendChild(el("span", { "aria-hidden": "true" }, " · ")); note.appendChild(el("span", { "class": "ov-" + (t[5] || "muted") }, t[4])); }
+          c.appendChild(note);
+        }
+        row.appendChild(c);
+      });
+      row.appendChild(snsTile(k.sns_last_month));
+      return row;
+    }
+
+    function needsAction(k) {
+      var n = obj(k.needs_action), items = cfg.needs;
+      var total = 0, seen = 0;
+      items.forEach(function (it) { var c = num(n[it.key]); if (c !== null) { total += c; seen++; } });
+      var box = card("ov-need", "h-need");
+      var head = el("div", { "class": "ov-need-head" });
+      head.appendChild(el("h2", { id: "h-need" }, "Needs action"));
+      if (seen === items.length && total > 0) head.appendChild(el("span", { "class": "ov-pill", "aria-label": total + " items need action" }, String(total)));
+      box.appendChild(head);
+      box.appendChild(el("p", { "class": "ov-sub" }, "Items that can delay payments, delivery or member service"));
+      var grid = el("div", { "class": "ov-need-grid" });
+      items.forEach(function (it) {
+        var c = num(n[it.key]);
+        var attrs = { "class": "ov-need-item ov-" + it.tone, href: it.href };
+        Object.keys(it.attrs || {}).forEach(function (a) { attrs[a] = it.attrs[a]; });
+        var a = el("a", attrs);
+        a.appendChild(el("span", { "class": "ov-need-num" }, c === null ? "-" : String(c)));
+        var t = el("span", { "class": "ov-need-txt" });
+        t.appendChild(el("strong", {}, it.label));
+        t.appendChild(el("span", {}, c === null ? "Not yet" : it.sub));
+        a.appendChild(t);
+        grid.appendChild(a);
+      });
+      box.appendChild(grid);
+      if (cfg.linked) cfg.linked(grid);
+      return box;
+    }
+
+    /* Order pipeline · live (port of the TWC Order pipeline card): a bar per stage; gold is the owner's move, blue the courier's */
+    function pipelineCard(k) {
+      var p = obj(k.pipeline), mon = s(p.month_label) || "This month";
+      var rows = [["awaiting_approval", "Awaiting approval", true], ["for_booking", "For booking", true], ["shipping", "Shipping", false],
+        ["delivered_month", "Delivered (" + mon + ")", false], ["rejected_rts_month", "Rejected / RTS (" + mon + ")", false]];
+      var max = Math.max.apply(null, rows.map(function (r) { return cnt(p[r[0]]); }));
+      var box = card("ov-pipe-card", "h-pipe");
+      box.appendChild(el("h2", { id: "h-pipe", "class": "ov-card-title" }, "Order pipeline · live"));
+      var list = el("ul", { "class": "ov-pipe" });
+      rows.forEach(function (r) {
+        var v = num(p[r[0]]), li = el("li", { "class": "ov-pipe-row" });
+        li.appendChild(el("span", { "class": "ov-pipe-lab" }, r[1]));
+        var track = el("span", { "class": "ov-pipe-bar", "aria-hidden": "true" }), fill = el("i", { "class": r[2] ? "ov-gold-bar" : "" });
+        fill.style.width = v !== null && max > 0 && v > 0 ? Math.max(3, Math.round(v / max * 100)) + "%" : "0%";
+        track.appendChild(fill); li.appendChild(track);
+        li.appendChild(el("strong", { "class": "ov-pipe-n" }, v === null ? "-" : whole(v)));
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+      box.appendChild(el("p", { "class": "ov-pipe-legend" }, "Gold = your move (approve · book). Blue = courier."));
+      var rate = num(p.return_rate_pct), rr = el("p", { "class": "ov-return-rate" }, "Return / rejection rate this month: ");
+      rr.appendChild(el("strong", {}, rate === null ? "—" : rate.toFixed(1) + "%"));
+      box.appendChild(rr);
+      return box;
+    }
+
+    /* Daily sales — last 30 days (port of the TWC bar chart): today gold, days with no sales a faint tint */
+    function dailyCard(k) {
+      var d = obj(k.daily_sales), days = Array.isArray(d.days) ? d.days : [], total = num(d.total);
+      var box = card("ov-daily", "h-daily");
+      var head = el("div", { "class": "ov-card-head" });
+      head.appendChild(el("h2", { id: "h-daily", "class": "ov-card-title" }, "Daily sales — last 30 days"));
+      if (total !== null && total > 0) head.appendChild(el("span", { "class": "ov-total-pill" }, peso(total) + " total"));
+      box.appendChild(head);
+      if (!(total > 0) || !days.length) { box.appendChild(el("p", { "class": "ov-empty" }, "No sales yet — your last 30 days will chart here.")); return box; }
+      var bars = el("div", { "class": "ov-bars", role: "img", "aria-label": "Daily sales for the last " + days.length + " days, " + peso(total) + " in total" });
+      days.forEach(function (x, i) {
+        x = obj(x);
+        var amt = num(x.amount) || 0, p = num(x.pct) || 0;
+        var b = el("i", { "class": i === days.length - 1 ? "ov-today" : amt > 0 ? "ov-hi" : "", title: dayLabel(x.date) + " — " + (peso(amt) || "₱0"), "aria-hidden": "true" });
+        b.style.height = Math.max(amt > 0 ? 4 : 2, p) + "%";
+        bars.appendChild(b);
+      });
+      box.appendChild(bars);
+      var axis = el("div", { "class": "ov-axis" });
+      axis.appendChild(el("span", {}, dayLabel(d.start) || dayLabel(obj(days[0]).date)));
+      axis.appendChild(el("span", {}, dayLabel(obj(days[days.length - 1]).date)));
+      box.appendChild(axis);
+      var lg = el("div", { "class": "ov-legend" });
+      [["blue", "Daily sales"], ["gold", "Today"], ["tint", "No sales"]].forEach(function (g) {
+        var sp = el("span", {}); sp.appendChild(el("b", { "class": "ov-lg-" + g[0], "aria-hidden": "true" })); sp.appendChild(el("span", {}, g[1])); lg.appendChild(sp);
+      });
+      box.appendChild(lg);
+      return box;
+    }
+
+    /* Traffic: one block per funnel from the payload; the names are the payload's own */
+    function funnelsCard(k) {
+      var fs = Array.isArray(k.funnels) ? k.funnels : [];
+      var box = card("ov-money ov-tr", "h-tr");
+      box.appendChild(el("h2", { id: "h-tr" }, "Traffic and conversion"));
+      box.appendChild(el("p", { "class": "ov-sub" }, "From your public pages this month"));
+      if (!fs.length) box.appendChild(el("p", { "class": "ov-tp-none" }, "No visits yet this month."));
+      fs.forEach(function (f) {
+        f = obj(f);
+        var blk = el("div", { "class": "ov-funnel" });
+        blk.appendChild(el("h3", {}, s(f.name)));
+        var rows = [["Landing", f.landing], ["Checkout", f.checkout], ["Purchased", f.purchased]];
+        var max = Math.max.apply(null, rows.map(function (r) { return cnt(r[1]); }));
+        var list = el("ul", { "class": "ov-tr-list" });
+        rows.forEach(function (r) {
+          var v = cnt(r[1]), li = el("li", {});
+          li.appendChild(el("span", { "class": "ov-tr-lbl" }, r[0]));
+          var track = el("span", { "class": "ov-tr-track", "aria-hidden": "true" }), fill = el("span", { "class": "ov-tr-fill" });
+          fill.style.width = max > 0 && v / max >= 0.02 ? (v / max * 100) + "%" : "0%";
+          track.appendChild(fill); li.appendChild(track);
+          li.appendChild(el("strong", {}, num(r[1]) === null ? "-" : whole(v)));
+          list.appendChild(li);
+        });
+        blk.appendChild(list);
+        var conv = el("div", { "class": "ov-tr-conv" });
+        [["Landing to purchased", pct1(f.landing_to_purchased_pct)], ["Checkout to purchased", pct1(f.checkout_to_purchased_pct)]].forEach(function (c) {
+          var dv = el("div", {}); dv.appendChild(el("span", {}, c[0])); dv.appendChild(el("strong", {}, c[1])); conv.appendChild(dv);
+        });
+        blk.appendChild(conv);
+        box.appendChild(blk);
+      });
+      box.appendChild(el("p", { "class": "ov-tr-note" }, "Counted once per visitor. Purchased means the visitor placed an order."));
+      return box;
+    }
+
+    return { kpiTiles: kpiTiles, needsAction: needsAction, pipelineCard: pipelineCard, dailyCard: dailyCard, funnelsCard: funnelsCard, uploadDialog: uploadDialog, listDialog: listDialog };
+  }
 
   function topProducts(k) {
     var t = obj(k.top_products), items = Array.isArray(t.items) ? t.items.slice(0, 5) : [];
@@ -522,51 +670,21 @@
     return card;
   }
 
-  function traffic(k) {
-    var t = obj(k.traffic);
-    var rows = [["Store visits", t.store_visits], ["Product views", t.product_views], ["Reached checkout", t.reached_checkout], ["Orders", t.orders]];
-    var max = Math.max.apply(null, rows.map(function (r) { return cnt(r[1]); }));
-    var card = D.el("section", { "class": "dash-card ov-money ov-tr", "aria-labelledby": "h-tr" });
-    card.appendChild(D.el("h2", { id: "h-tr" }, "Traffic and conversion"));
-    card.appendChild(D.el("p", { "class": "ov-sub" }, "From your public storefront this month"));
-    var list = D.el("ul", { "class": "ov-tr-list" });
-    rows.forEach(function (r) {
-      var v = cnt(r[1]), li = D.el("li", {});
-      li.appendChild(D.el("span", { "class": "ov-tr-lbl" }, r[0]));
-      var track = D.el("span", { "class": "ov-tr-track", "aria-hidden": "true" }), fill = D.el("span", { "class": "ov-tr-fill" });
-      fill.style.width = max > 0 && v / max >= 0.02 ? (v / max * 100) + "%" : "0%"; /* under 2% a bar is only a dot, so the number alone carries it */
-      track.appendChild(fill); li.appendChild(track);
-      li.appendChild(D.el("strong", {}, whole(v)));
-      list.appendChild(li);
-    });
-    card.appendChild(list);
-    var conv = D.el("div", { "class": "ov-tr-conv" });
-    [["Visit to order", rate(t.orders, t.store_visits)], ["Checkout to order", rate(t.orders, t.reached_checkout)]].forEach(function (c) {
-      var d = D.el("div", {});
-      d.appendChild(D.el("span", {}, c[0]));
-      d.appendChild(D.el("strong", {}, c[1]));
-      conv.appendChild(d);
-    });
-    card.appendChild(conv);
-    card.appendChild(D.el("p", { "class": "ov-tr-note" }, "Checkout means a visitor reached the Shipping Address step. Visits are counted once per visitor each day."));
-    return card;
-  }
-
   function render(body, data) {
     body.textContent = "";
     var k = obj(data.kpis), wrap = D.el("div", { "class": "ov-stack" });
     if (data.trial) wrap.appendChild(trialStrip(data.trial)); /* no trial data until the billing slice: no strip */
-    wrap.appendChild(kpiTiles(k));
-    wrap.appendChild(needsAction(k));
+    wrap.appendChild(cards.kpiTiles(k));
+    wrap.appendChild(cards.needsAction(k));
     var rv = data.referralView; /* null while the programme is off (referralOverview) */
     if (rv) wrap.appendChild(referralCard(rv.pending ? null : rv, "h-ref-ov"));
-    var bottom = D.el("div", { "class": "ov-bottom" });
-    bottom.appendChild(monitoring(k));
-    bottom.appendChild(moneyToWatch(k));
-    wrap.appendChild(bottom);
+    var mid = D.el("div", { "class": "ov-bottom" });
+    mid.appendChild(cards.dailyCard(k));
+    mid.appendChild(cards.pipelineCard(k));
+    wrap.appendChild(mid);
     var lower = D.el("div", { "class": "ov-bottom" });
     lower.appendChild(topProducts(k));
-    lower.appendChild(traffic(k));
+    lower.appendChild(cards.funnelsCard(k));
     wrap.appendChild(lower);
     body.appendChild(wrap);
   }
@@ -591,7 +709,7 @@
       renderReferral(true, null);
       var v = setupView(st);
       if (v === "error") return setupFailed(body); /* Phase 7 B1: an Account whose setup is unknown never sees the normal Overview */
-      loadReferral(st).then(function () { obRoute(v, st.data); });
+      loadReferral(st).then(function () { return overviewRead(st, callD); }).then(function (k) { if (k) lastDash.data.kpis = k; obRoute(v, st.data); });
     });
   }
   /* B6, rule 6: the first of the account's sites whose billing state is "active", or null. `read(id)` answers a billing read; the sites are read in
@@ -618,6 +736,21 @@
         return firstActiveBilling(ids, function (id) { return D.call("GET", "/sites/" + encodeURIComponent(id) + "/billing/", null, true); });
       }).then(function (active) { lastDash.data.referralView = referralOverview(rr, active); });
     }).catch(function () { /* the Overview stays as it was */ });
+  }
+  /* Overview figures (ClickUp z8uq9muqqw): GET /sites/{id}/overview/ for the first site, answering {kpis} (money in whole pesos, null where there is no source). Never blocks or fails the Overview:
+     no usable site, a 403 (billing-only), a 404, a network error or a bad shape all give null, and the Overview stays as today's empty one. `call` is D.call. */
+  function callD(m, p, b, q) { return D.call(m, p, b, q); }
+  function overviewRead(st, call) {
+    var first = obj(obj(st).data).first_site;
+    first = obj(first);
+    ovSite = typeof first.id === "string" ? first.id : "";
+    if (!st || !st.ok || typeof first.id !== "string" || first.id === "" || first.deleted) return Promise.resolve(null);
+    try {
+      return Promise.resolve(call("GET", "/sites/" + encodeURIComponent(first.id) + "/overview/", null, true)).then(function (r) {
+        var k = r && r.ok ? obj(r.data).kpis : null;
+        return k && typeof k === "object" ? k : null;
+      }, function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
   }
   /* The Overview's own setup load-error state, in the dashboard's error box. Leaving and returning to "/" reads again. */
   function setupFailed(body) {
@@ -1419,7 +1552,7 @@
 
   window.NOOnboarding = { util: { setupView: setupView, step2Slot: step2Slot, countOf: countOf, siteNameError: siteNameError,
     createBody: createBody, createOutcome: createOutcome, saveOutcome: saveOutcome, prefill: prefill,
-    detailsErrors: detailsErrors, liveStatus: liveStatus, suffixOf: suffixOf } };
+    detailsErrors: detailsErrors, liveStatus: liveStatus, suffixOf: suffixOf, overviewRead: overviewRead, cards: cards } };
 
   D.requireAccount("dashboard").then(function (account) {
     account0 = account || {};

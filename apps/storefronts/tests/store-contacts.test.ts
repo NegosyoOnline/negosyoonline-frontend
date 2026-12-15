@@ -343,9 +343,54 @@ test("My Team Ranks chip (RANKS-CHIP-ACTUAL-RANK, real script in a vm): the actu
   for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
   const chips = section.all((n) => n.getAttribute("data-label") === "Ranks").map((n) => n.textContent);
   const order = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null)[0].all((n) => n.tagName === "TD").map((n) => n.getAttribute("data-label"));
-  assert.deepEqual(order, [null, "Mobile", "Ranks", "Groups", null]); // name, then Mobile, Ranks, Groups, then the actions (MY-TEAM-MOBILE-RIGHT-OF-NAME)
+  assert.deepEqual(order, [null, "Mobile", "Ranks", "Groups", null]); // name, then Mobile, Ranks, Groups, then the actions (MY-TEAM-MOBILE-RIGHT-OF-NAME); an answer without `courses` (the member page) keeps Groups (H69-FIX-1)
   assert.deepEqual(chips, ["Director", "Executive Director", "Member", "Distributor", "Prospect", "Distributor", "Director", "Prospect"]); // main_group_label where there is no rank (z8uq9mtbwh); rank_label, rank code, type fallback (Members -> Member, a built-in distributor group -> Distributor), no type -> Prospect (CONTACT-UPDATE-FIXES-1)
 });
+
+test("My Team owner table (real script in a vm, H69-FIX-1): an answer with `courses` shows one column per course instead of Groups, a dash for a non-member", async () => {
+  const { makeDocument } = await import("./dom.mjs");
+  const vm = await import("node:vm");
+  type N = { setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; appendChild(n: N): void; textContent: string; all(f: (n: N) => boolean): N[]; fire(t: string, e?: object): unknown; classList: { contains(c: string): boolean }; tagName: string };
+  const doc = makeDocument() as unknown as { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: () => null; hidden: boolean };
+  const section = doc.createElement("section"); section.setAttribute("id", "view-contacts"); doc.body.appendChild(section);
+  for (const id of ["ct-root", "ct-live", "ct-dialog-slot"]) { const n = doc.createElement("div"); n.setAttribute("id", id); section.appendChild(n); }
+  doc.querySelectorAll = () => []; doc.querySelector = () => null; doc.hidden = false;
+  (doc as unknown as { createElementNS: (ns: string, t: string) => N }).createElementNS = (_ns, t) => doc.createElement(t);
+  const ROWS = [
+    { id: "c1", first_name: "Dora", last_name: "", mobile: "+639170000001", groups: [{ id: "g1", name: "Distributors", builtin: true }], rank_label: "Director" },
+    { id: "c2", first_name: "Eli", last_name: "", mobile: "+639170000002", groups: [{ id: "g2", name: "Executive Directors", builtin: true }], rank: "executive_director" },
+    { id: "c3", first_name: "Mia", last_name: "", mobile: "+639170000003", groups: [{ id: "g3", name: "Members", builtin: true }] },
+    { id: "c4", first_name: "Dan", last_name: "", mobile: "+639170000004", groups: [{ id: "g1", name: "Distributors", builtin: true }] },
+    { id: "c5", first_name: "Pia", last_name: "", mobile: "+639170000005", groups: [{ id: "g4", name: "Suki", builtin: false }], kind: "prospect" },
+    { id: "c6", first_name: "Karl", last_name: "", mobile: "+639175550321", groups: [], main_group_label: "Distributor" },
+    { id: "c7", first_name: "Rae", last_name: "", mobile: "+639170000007", groups: [], main_group_label: "Distributor", rank_label: "Director" },
+    { id: "c8", first_name: "Sol", last_name: "", mobile: "+639170000008", groups: [], main_group_label: "Prospect" },
+  ];
+  const calls: string[] = [];
+  const fetch = (url: string, opts: { method: string }) => {
+    calls.push(`${opts.method} ${url}`);
+    const u = url.replace(/\?.*/, "");
+    const body: unknown = u.endsWith("/contacts/status/") ? { contacts: true, count: 5, max: 100, referrals: 2 } : u.endsWith("/contacts/groups/") ? { results: [] } : u.endsWith("/contacts/") ? { results: ROWS.map((r, i) => ({ ...r, progress: i === 0 ? { crs_1: { state: "completed", percent: 100 }, crs_2: { state: "in_progress", percent: 40 } } : i === 1 ? { crs_1: { state: "not_started", percent: 0 }, crs_2: { state: "not_started", percent: 0 } } : null })), courses: [{ id: "crs_1", title: "TWC Business Mastery" }, { id: "crs_2", title: "Meta Marketing Mastery" }], count: 4, next_cursor: null } : {};
+    const ok = u.endsWith("/status/") || u.endsWith("/groups/") || u.endsWith("/contacts/");
+    return Promise.resolve({ ok, status: ok ? 200 : 404, json: () => Promise.resolve(body) });
+  };
+  const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800, scrollTo() {} };
+  const context = vm.createContext({ window, document: doc, location: { search: "", pathname: "/dashboard/partnership/", replace() {}, assign() {} }, history: { replaceState() {} }, console, URLSearchParams, Promise, Intl, Uint8Array, Date, setTimeout, clearTimeout, fetch, Event: class {} });
+  for (const f of ["owner-dash.js", "store-distributors.js", "contact-editor.js", "store-contacts.js", "store-contacts-boot.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
+  for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0));
+  const rows = section.all((n) => n.tagName === "TR" && n.getAttribute("data-phq-row") !== null);
+  const heads = section.all((n) => n.tagName === "TH").map((n) => n.textContent);
+  assert.deepEqual(heads, ["Member", "Mobile", "Ranks", "TWC Business Mastery", "Meta Marketing Mastery", "Action"]);
+  const cells = (r: N) => r.all((n) => n.tagName === "TD").map((n) => n.getAttribute("data-label"));
+  assert.deepEqual(cells(rows[0]), [null, "Mobile", "Ranks", "TWC Business Mastery", "Meta Marketing Mastery", null]);
+  assert.ok(!cells(rows[0]).includes("Groups"));
+  const text = (r: N, label: string) => r.all((n) => n.getAttribute("data-label") === label)[0].textContent;
+  assert.equal(text(rows[0], "TWC Business Mastery"), "Completed");
+  assert.equal(text(rows[0], "Meta Marketing Mastery"), "40% watched");
+  assert.equal(text(rows[1], "TWC Business Mastery"), "Not started");
+  assert.equal(text(rows[2], "TWC Business Mastery"), "\u2014");
+});
+
 
 test("My Team Action cell (real script in a vm): a read_only row has no Edit or Delete button, a normal row keeps both", async () => {
   const { makeDocument } = await import("./dom.mjs");
@@ -379,7 +424,7 @@ test("My Team Action cell (real script in a vm): a read_only row has no Edit or 
 
 test("My Team table: Ranks and Mobile columns, full mobile with the masked one as fallback, no Texts column or masked line (MY-TEAM-CONTACTS-COLUMNS)", () => {
   const src = readFileSync(path.join(PUBLIC, "js", "store-contacts.js"), "utf8");
-  assert.match(src, /\["Member", "Mobile", "Ranks", "Groups", "Action"\]/);
+  assert.match(src, /\["Member", "Mobile", "Ranks"\]\.concat\(S\.hasCourses \? cols\.map\(.*: \["Groups"\], \["Action"\]\)/); // H69-FIX-1: Groups stays unless the answer has courses
   assert.match(src, /setAttribute\("data-label", "Ranks"\)/);
   assert.match(src, /setAttribute\("data-label", "Mobile"\)/);
   assert.match(src, /typeof c\.mobile === "string" && c\.mobile \? c\.mobile : \(typeof c\.mobile_masked === "string" \? c\.mobile_masked : ""\)/);
@@ -804,8 +849,9 @@ test("HEADER-FILTER-UNIFORM: the descriptions are one short line each, and My Te
   assert.doesNotMatch(css, /fn-head \.card-sub \{ display: none/);
   assert.match(css, /\.phq \.fn-head \.card-sub \{[^}]*white-space: nowrap/);
   const ts = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "partnership.ts"), "utf8");
+  const cc = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "command-center.ts"), "utf8"); // Legacy Subscribers moved to the Command Center
   for (const line of ["Your store's contacts and distributors", "Everyone who visited your store, by stage", "A legacy TWC list, not the official distributor list"]) {
-    assert.ok(ts.includes(`"${line}"`), line);
+    assert.ok((line.startsWith("A legacy") ? cc : ts).includes(`"${line}"`), line);
     assert.ok(line.length <= 55, line);
   }
 });

@@ -52,7 +52,7 @@ test("an affiliate's menus: the bar and the phone bar carry Home, Shop and Order
   const page = memberDocument(view, { title: "T", member: "Joy Lim", current: "home", content: html``, scripts: [] }).value;
   const bar = hrefs(page);
   assert.ok(bar.includes("/dashboard/shop/") && bar.includes("/dashboard/shop/orders/") && bar.includes("/dashboard/account/"));
-  for (const gone of ["/dashboard/products/", "/dashboard/partnership/referral-links/", "/dashboard/purchases/", "/dashboard/help/", "/dashboard/sales/", "/dashboard/store-orders/"]) assert.ok(!page.includes(`href="${gone}"`), gone);
+  for (const gone of ["/dashboard/products/", "/dashboard/partnership/", "/dashboard/command-center/", "/dashboard/purchases/", "/dashboard/help/", "/dashboard/sales/", "/dashboard/store-orders/"]) assert.ok(!page.includes(`href="${gone}"`), gone);
   assert.doesNotMatch(page, /data-pdn-bell/);
   assert.match(page, /Account Settings/);
   assert.match(page, /Logout/);
@@ -63,7 +63,7 @@ test("an affiliate's menus: the bar and the phone bar carry Home, Shop and Order
 
 test("a member's and an owner's menus are unchanged by the affiliate branch", () => {
   assert.deepEqual(menuSections(false).map((s) => s.key), ["home", "products", "partnership"]);
-  assert.deepEqual(menuSections(true).map((s) => s.key), ["home", "products", "store-orders", "partnership"]);
+  assert.deepEqual(menuSections(true).map((s) => s.key), ["home", "products", "store-orders", "partnership", "command-center"]); // plus the owner's Command Center
   assert.deepEqual(bottomItems(false, true).map((s) => s.key), ["home", "products", "sales", "partnership"]);
   const page = memberDocument(chrome(SITE, new Date(), { capabilities: { affiliate: false } }), { title: "T", member: "Ana", current: "home", content: html``, scripts: [] }).value;
   assert.ok(page.includes('href="/dashboard/purchases/"') && page.includes('href="/dashboard/help/"'));
@@ -262,75 +262,152 @@ test("Legacy Subscribers: ONE table, no Distributors | Legacy Affiliates pills, 
   assert.ok(h.btn("Add subscriber") && !h.btn("Add affiliate") && !h.btn("Add distributor"));
 });
 
-test("Legacy Subscribers: Add has no Type box, its Rank list ends with Affiliate, and Rank Affiliate is posted as rank affiliate with sponsor and diamond", async () => {
-  const h = await harness((url, body, method) => (method === "POST" ? { ok: true, status: 200, body: { ...AFF_ROW } } : listAnswer()));
+const pickBox = (h: Awaited<ReturnType<typeof harness>>, box: string, label: string) => {
+  h.panel.all((n) => n.getAttribute("class") === "ds-combo-box" && n.all((x) => x.getAttribute("aria-label") === box).length > 0)[0].fire("click");
+  h.panel.all((n) => n.getAttribute("class") === "ds-combo-opt" && n.textContent === label)[0].fire("click");
+};
+const opts = (h: Awaited<ReturnType<typeof harness>>, id: string) => h.byId(id).all((n) => n.tagName === "OPTION").map((n) => n.textContent);
+const rankShown = (h: Awaited<ReturnType<typeof harness>>, id: string) => !h.panel.all((n) => n.getAttribute("class") === "ds-fld" && n.all((x) => x.getAttribute("for") === id).length > 0)[0].hidden;
+const okPost = (row: object) => (_u: string, body: Record<string, unknown> | null, method: string) => (method === "POST" ? { ok: true, status: 200, body: { ...row, ...(body ?? {}) } } : listAnswer());
+const submit = async (h: Awaited<ReturnType<typeof harness>>, label: string) => { formOf(h, label).fire("submit", { preventDefault() {} }); await h.tick(); return h.calls.find((c) => c.m === "POST")!; };
+
+test("Legacy Subscribers: Add has Main group (Affiliate, Member, Distributor) above Rank, Rank lists no Affiliate and shows only for a Distributor", async () => {
+  const h = await harness(listAnswer);
   h.btn("Add subscriber").fire("click"); await h.tick();
-  assert.equal(h.byId("ds-add-type"), undefined, "no Type select");
-  assert.deepEqual(h.byId("ds-add-rank").all((n) => n.tagName === "OPTION").map((n) => n.textContent), ["No rank", "Director", "Affiliate"]);
-  assert.equal(h.byId("ds-dlg-title").textContent, "Add subscriber");
+  assert.equal(h.byId("ds-add-type"), undefined, "no native Type select");
+  assert.deepEqual(opts(h, "ds-add-kind"), ["Affiliate", "Member", "Distributor"]);
+  assert.equal(h.byId("ds-add-kind").value, "distributor");
+  assert.deepEqual(opts(h, "ds-add-rank"), ["No rank", "Director"], "Affiliate moved out of Rank");
+  const labels = h.panel.all((n) => n.tagName === "LABEL").map((n) => n.textContent);
+  assert.ok(labels.indexOf("Main group") > -1 && labels.indexOf("Main group") < labels.indexOf("Rank"));
+  assert.equal(rankShown(h, "ds-add-rank-in"), true);
+  pickBox(h, "Main group", "Affiliate");
+  assert.equal(rankShown(h, "ds-add-rank-in"), false);
+  pickBox(h, "Main group", "Member");
+  assert.equal(rankShown(h, "ds-add-rank-in"), false);
+  pickBox(h, "Main group", "Distributor");
+  assert.equal(rankShown(h, "ds-add-rank-in"), true);
+  assert.ok(h.panel.all((n) => n.tagName === "SELECT").every((n) => n.getAttribute("aria-hidden") === "true"), "every select is the hidden source of a house combo");
+});
+
+test("Legacy Subscribers: Add as a Distributor sends type distributor and the chosen rank; a Philippine number goes as typed", async () => {
+  const h = await harness(okPost(DIST_ROW));
+  h.btn("Add subscriber").fire("click"); await h.tick();
+  h.byId("ds-add-username").value = "ana_t"; h.byId("ds-add-mobile").value = " 09171234567 ";
+  pickBox(h, "Rank", "Director");
+  const post = await submit(h, "Add subscriber");
+  assert.match(post.url, /\/members\/distributors\/$/);
+  assert.equal(post.body!.type, "distributor");
+  assert.equal(post.body!.rank, "director");
+  assert.equal(post.body!.mobile, "09171234567");
+});
+
+test("Legacy Subscribers: Add as an Affiliate sends type affiliate and no rank, with sponsor, diamond and an overseas mobile as typed", async () => {
+  const h = await harness(okPost(AFF_ROW));
+  h.btn("Add subscriber").fire("click"); await h.tick();
   h.byId("ds-add-username").value = "joy_t"; h.byId("ds-add-mobile").value = " +971 50 123 4567 "; h.byId("ds-add-first").value = "Joy"; h.byId("ds-add-last").value = "Lim";
   h.byId("ds-add-sponsor").value = "sp_1"; h.byId("ds-add-diamond").value = "dia_1";
-  pickRank(h, "Affiliate");
-  formOf(h, "Add subscriber").fire("submit", { preventDefault() {} });
-  await h.tick();
-  const post = h.calls.find((c) => c.m === "POST")!;
-  assert.match(post.url, /\/members\/distributors\/$/);
-  assert.equal(post.body!.rank, "affiliate");
-  assert.equal("type" in post.body!, false, "the page sends no type");
+  pickBox(h, "Rank", "Director"); // chosen, then the group changes: the hidden rank must not be sent
+  pickBox(h, "Main group", "Affiliate");
+  const post = await submit(h, "Add subscriber");
+  assert.equal(post.body!.type, "affiliate");
+  assert.equal(post.body!.rank, "", "no rank for an Affiliate");
   assert.equal(post.body!.sponsor_username, "sp_1");
   assert.equal(post.body!.diamond_username, "dia_1");
-  assert.equal(post.body!.mobile, "+971501234567", "an overseas number is sent as typed, in E.164 form");
+  assert.equal(post.body!.mobile, "+971501234567");
   assert.equal(h.panel.all((n) => n.getAttribute("class") === "po-phone").length, 0, "no +63 box on Add");
 });
 
-test("Legacy Subscribers: Add takes a Philippine number and a real rank", async () => {
-  const h = await harness((_u, _b, method) => (method === "POST" ? { ok: true, status: 200, body: { ...DIST_ROW } } : listAnswer()));
-  h.btn("Add subscriber").fire("click"); await h.tick();
-  h.byId("ds-add-username").value = "ana_t"; h.byId("ds-add-mobile").value = " 09171234567 "; // the stand-in browser has no phone-box.js: a Philippine number goes as typed
-  pickRank(h, "Director");
-  formOf(h, "Add subscriber").fire("submit", { preventDefault() {} });
-  await h.tick();
-  const post = h.calls.find((c) => c.m === "POST")!;
-  assert.equal(post.body!.mobile, "09171234567");
-  assert.equal(post.body!.rank, "director");
-});
-
-test("Legacy Subscribers: Edit on an affiliate row shows Rank Affiliate with no Type box, keeps an overseas mobile as typed, and moving to a rank sends only the rank", async () => {
-  const h = await harness((url, body, method) => (method === "POST" ? { ok: true, status: 200, body: { ...AFF_ROW, ...body } } : listAnswer()));
+test("Legacy Subscribers: Edit on an unclaimed Affiliate shows Main group Affiliate with Rank hidden; moving it to Distributor sends type and rank; the overseas mobile stays as typed", async () => {
+  const h = await harness(okPost(AFF_ROW));
   h.btn("Edit joy_t").fire("click"); await h.tick();
   assert.equal(h.byId("ds-edit-mobile").value, "+971501234567");
-  assert.equal(h.byId("ds-edit-type"), undefined, "no Type select");
-  assert.equal(h.byId("ds-edit-rank").value, "affiliate");
+  assert.equal(h.byId("ds-edit-kind").value, "affiliate");
+  assert.equal(rankShown(h, "ds-edit-rank-in"), false);
   assert.equal(h.byId("ds-edit-sponsor").value, "sp_1");
-  assert.equal(h.byId("ds-edit-diamond").value, "dia_1");
   h.byId("ds-edit-first").value = "Joyce";
-  pickRank(h, "Director");
-  formOf(h, "Save changes").fire("submit", { preventDefault() {} });
-  await h.tick();
-  const post = h.calls.find((c) => c.m === "POST")!;
+  pickBox(h, "Main group", "Distributor");
+  assert.equal(rankShown(h, "ds-edit-rank-in"), true);
+  pickBox(h, "Rank", "Director");
+  const post = await submit(h, "Save changes");
   assert.match(post.url, /\/members\/distributors\/inv_a1\/edit\/$/);
-  assert.deepEqual(post.body, { first_name: "Joyce", last_name: "Lim", rank: "director" });
+  assert.deepEqual(post.body, { first_name: "Joyce", last_name: "Lim", type: "distributor", rank: "director" });
 });
 
-test("Legacy Subscribers: Edit moves a distributor row to Affiliate by Rank alone; a claimed row offers only its own side (a kept-type affiliate: Affiliate; a distributor: no Affiliate)", async () => {
-  const CLAIMED_D = { ...DIST_ROW, invite_id: "inv_c1", username: "cid_t", claimed_at: "2026-12-04T00:00:00Z", membership_type: "distributor" };
-  const h = await harness((url, body, method) => (method === "POST" ? { ok: true, status: 200, body: { ...DIST_ROW, ...body } } : { ok: true, status: 200, body: { ...listAnswer().body, distributors: [DIST_ROW, AFF_KEPT, CLAIMED_D] } }));
+test("Legacy Subscribers: Edit changes an unclaimed Distributor to Affiliate with type alone (no rank); to Member also sends nothing for rank", async () => {
+  const h = await harness(okPost(DIST_ROW));
   h.btn("Edit ana_t").fire("click"); await h.tick();
-  pickRank(h, "Affiliate");
-  formOf(h, "Save changes").fire("submit", { preventDefault() {} });
-  await h.tick();
-  assert.deepEqual(h.calls.find((c) => c.m === "POST")!.body, { rank: "affiliate" });
-  h.btn("Edit ben_t").fire("click"); await h.tick();
-  assert.deepEqual(h.byId("ds-edit-rank").all((n) => n.tagName === "OPTION").map((n) => n.textContent), ["Affiliate"]);
-  assert.equal(h.byId("ds-edit-type"), undefined);
+  assert.equal(h.byId("ds-edit-kind").value, "distributor");
+  assert.equal(h.byId("ds-edit-rank").value, "director");
+  assert.equal(rankShown(h, "ds-edit-rank-in"), true);
+  pickBox(h, "Main group", "Affiliate");
+  assert.equal(rankShown(h, "ds-edit-rank-in"), false);
+  assert.deepEqual((await submit(h, "Save changes")).body, { type: "affiliate" });
+  const m = await harness(okPost(DIST_ROW));
+  m.btn("Edit ana_t").fire("click"); await m.tick();
+  pickBox(m, "Main group", "Member");
+  assert.deepEqual((await submit(m, "Save changes")).body, { type: "member" });
+});
+
+test("Legacy Subscribers: a claimed row shows Main group locked (no combo, no type in the body); Rank only for a claimed Distributor, hidden for a claimed Member or Affiliate", async () => {
+  const CLAIMED_D = { ...DIST_ROW, invite_id: "inv_c1", username: "cid_t", claimed_at: "2026-12-04T00:00:00Z", membership_type: "distributor" };
+  const CLAIMED_M = { ...DIST_ROW, invite_id: "inv_c2", username: "mem_t", claimed_at: "2026-12-04T00:00:00Z", membership_type: "member", rank: null, rank_label: null };
+  const rows = { ok: true, status: 200, body: { ...listAnswer().body, distributors: [CLAIMED_D, CLAIMED_M, AFF_KEPT] } };
+  const h = await harness((_u, body, method) => (method === "POST" ? { ok: true, status: 200, body: { ...CLAIMED_D, ...body } } : rows));
+  const locked = () => h.panel.all((n) => n.getAttribute("data-locked") === "main").map((n) => n.textContent);
   h.btn("Edit cid_t").fire("click"); await h.tick();
-  assert.deepEqual(h.byId("ds-edit-rank").all((n) => n.tagName === "OPTION").map((n) => n.textContent), ["Distributor", "Director"]);
+  assert.deepEqual(locked(), ["Distributor"]);
+  assert.equal(h.byId("ds-edit-kind"), undefined, "no editable Main group");
+  assert.equal(rankShown(h, "ds-edit-rank-in"), true);
+  pickBox(h, "Rank", "No rank");
+  h.byId("ds-edit-first").value = "Cid";
+  const post = await submit(h, "Save changes");
+  assert.equal("type" in post.body!, false, "a claimed row never sends type");
+  assert.equal(post.body!.rank, "");
+  h.btn("Edit mem_t").fire("click"); await h.tick();
+  assert.deepEqual(locked(), ["Member"]);
+  assert.equal(rankShown(h, "ds-edit-rank-in"), false);
+  h.btn("Edit ben_t").fire("click"); await h.tick();
+  assert.deepEqual(locked(), ["Affiliate"]);
+  assert.equal(rankShown(h, "ds-edit-rank-in"), false);
+});
+
+test("Legacy Subscribers: Email address sits right after Mobile number in Add and in an unclaimed Edit; Add sends it, Edit sends it (or \"\" to clear) only when changed", async () => {
+  const order = (h: Awaited<ReturnType<typeof harness>>) => h.panel.all((n) => n.tagName === "LABEL").map((n) => n.textContent);
+  const h = await harness(okPost(DIST_ROW));
+  h.btn("Add subscriber").fire("click"); await h.tick();
+  let l = order(h);
+  assert.equal(l[l.indexOf("Mobile number") + 1], "Email address");
+  h.byId("ds-add-username").value = "ana_t"; h.byId("ds-add-mobile").value = "09171234567"; h.byId("ds-add-email").value = " Ana@Example.test ";
+  assert.equal((await submit(h, "Add subscriber")).body!.email, "Ana@Example.test".trim(), "trimmed here; the backend lowercases it");
+  const e = await harness((u, body, method) => (method === "POST" ? { ok: true, status: 200, body: { ...DIST_ROW, ...body } } : { ok: true, status: 200, body: { ...listAnswer().body, distributors: [{ ...DIST_ROW, email: "old@example.test" }] } }));
+  e.btn("Edit ana_t").fire("click"); await e.tick();
+  l = order(e);
+  assert.equal(l[l.indexOf("Mobile number") + 1], "Email address");
+  assert.equal(e.byId("ds-edit-email").value, "old@example.test");
+  e.byId("ds-edit-email").value = "";
+  assert.deepEqual((await submit(e, "Save changes")).body, { email: "" });
+  const same = await harness((u, body, method) => (method === "POST" ? { ok: true, status: 200, body: { ...DIST_ROW } } : { ok: true, status: 200, body: { ...listAnswer().body, distributors: [{ ...DIST_ROW, email: "old@example.test" }] } }));
+  same.btn("Edit ana_t").fire("click"); await same.tick();
+  same.byId("ds-edit-first").value = "Anna";
+  assert.equal("email" in (await submit(same, "Save changes")).body!, false, "an unchanged email is not sent");
+});
+
+test("Legacy Subscribers: a claimed row has no Email address box and sends no email", async () => {
+  const CLAIMED = { ...DIST_ROW, invite_id: "inv_c9", username: "cle_t", claimed_at: "2026-12-04T00:00:00Z", email: "x@example.test" };
+  const h = await harness((u, body, method) => (method === "POST" ? { ok: true, status: 200, body: { ...CLAIMED, ...body } } : { ok: true, status: 200, body: { ...listAnswer().body, distributors: [CLAIMED] } }));
+  h.btn("Edit cle_t").fire("click"); await h.tick();
+  assert.equal(h.byId("ds-edit-email"), undefined);
+  assert.ok(!h.panel.all((n) => n.tagName === "LABEL").some((n) => n.textContent === "Email address"));
+  h.byId("ds-edit-first").value = "Clea";
+  assert.equal("email" in (await submit(h, "Save changes")).body!, false);
 });
 
 test("the Legacy Subscribers script and sheet keep no native dropdown, no innerHTML and no TWCinc import; the asset versions are the files' hashes", () => {
   const js = readFileSync(path.join(PUBLIC, "js", "store-distributors.js"), "utf8");
   assert.doesNotMatch(js, /innerHTML|import\s|require\(/);
   assert.match(js, /combo\(rankSel, "Rank", null\)/); // the house dropdown for the Rank, in Add and Edit
+  assert.match(js, /combo\(kindSel, "Main group", paintRank\)/); // and for the Main group
   assert.doesNotMatch(js, /ds-kinds|KINDS|TYPE_OPTIONS|typeSel/); // the pills and the Type box are gone
   assert.match(js, /\.ds-fld\[hidden\]|hidden = /);
   assert.match(readFileSync(path.join(PUBLIC, "css", "pack-store-distributors.css"), "utf8"), /\.ds-fld\[hidden\] \{ display: none; \}/);

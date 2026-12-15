@@ -4,14 +4,16 @@
    capabilities.store_owner, and an owner whose server-side ping (POST /storefront/v1/member/owner/ping/) is not ok. */
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
-import { isStoreOwner, memberOwnerPing } from "./django.ts";
+import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts";
+import { isPimUpload, pimUpload } from "./owner-pim.ts";
 import { memberOwner, memberOwnerUpload, ownerQuery, planOf, UPLOAD_MAX_BYTES, XLSX } from "./member-owner.ts";
-import { PARTNERSHIP_SCRIPT, partnershipFrameData } from "./partnership-flow.ts";
+import { PARTNERSHIP_SCRIPT, PARTNERSHIP_STYLE, partnershipFrameData } from "./partnership-flow.ts";
 import { redirect } from "./member.ts";
 import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
 import { neutralNotFound } from "../views/neutral.ts";
+import { ccModuleAssets, commandCenterContent } from "../views/sante/command-center.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
+import { CONTACTS_STYLES, EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, LEGACY_SCRIPTS, LEGACY_STYLES, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
 
 /** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
 async function gate(d: Dash): Promise<{ response: Response } | { name: string; member: Parameters<typeof isStoreOwner>[0] }> {
@@ -23,6 +25,21 @@ async function gate(d: Dash): Promise<{ response: Response } | { name: string; m
   if (ping.state !== "ok") return { response: neutralNotFound() };
   if (locked) return { response: locked };
   return { name: s.member.full_name, member: s.member };
+}
+
+/** GET /dashboard/command-center/ (ClickUp z8uq9m92fv, step 2a): the store owner's Command Center. Anyone who is not the verified owner gets the neutral 404 (the same gate as the other owner pages).
+    Only Legacy Subscribers has content in this step; it shows, and is the default item, only for the account the backend allows (capabilities.legacy_distributor). Its screen needs the owner shim and the phone box. */
+export async function commandCenterPage(d: Dash): Promise<Response> {
+  const g = await gate(d);
+  if ("response" in g) return g.response;
+  const legacy = canLegacyDistributor(g.member);
+  const mods = ccModuleAssets(); // the screens of the other items, once each (the owner shim stays first)
+  const uniq = (l: string[]) => [...new Set(l)];
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+    title: "Command Center", member: g.name, current: "command-center", content: commandCenterContent(legacy),
+    scripts: uniq(["js/owner-dash.js", "js/phone-box.js", ...(legacy ? LEGACY_SCRIPTS : []), ...mods.scripts, PARTNERSHIP_SCRIPT]),
+    styles: uniq([PARTNERSHIP_STYLE, ...CONTACTS_STYLES, ...(legacy ? LEGACY_STYLES : []), ...mods.styles]),
+  }));
 }
 
 /** GET /dashboard/store-orders/: the owner's Orders (Package, Product, Registrations); the screens are drawn by the ported scripts. */
@@ -109,9 +126,30 @@ async function jntTrackingUpload(d: Dash, path = "jnt-tracking"): Promise<Respon
   } catch {
     return refusal(400, "bad_request", "The request could not be read.");
   }
-  if (!(file instanceof File) || file.size === 0) return refusal(422, "invalid_file", "Choose the J&T file with your tracking numbers.");
+  if (!(file instanceof File) || file.size === 0) return refusal(422, "invalid_file", path === "overview/sns" ? "Choose the .xlsx or .csv list to upload." : "Choose the J&T file with your tracking numbers.");
   if (file.size > UPLOAD_MAX_BYTES) return refusal(413, "too_large", "That file is too large to upload.");
   const answer = await memberOwnerUpload({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, path, file, ...(path === "jnt-status-upload" ? { apply: apply === "true" } : {}) }, d.calls);
+  if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
+  return json(answer.body, answer.status);
+}
+
+/** The Media Library image (ClickUp z8uq9m92fv, 2c): the browser posts `file` and `kind` (file | poster | thumb) as multipart; size-checked here (the proxy's 4.4 MB), handed to Django as multipart. */
+async function mediaImageUpload(d: Dash, path: string): Promise<Response> {
+  const declared = Number(d.call.request.headers.get("content-length") ?? "0");
+  if (declared > UPLOAD_MAX_BYTES + 4096) return refusal(413, "too_large", "That picture is too large to upload.");
+  let file: FormDataEntryValue | null;
+  let kind: FormDataEntryValue | null;
+  try {
+    const form = await d.call.request.formData();
+    file = form.get("file");
+    kind = form.get("kind");
+  } catch {
+    return refusal(400, "bad_request", "The request could not be read.");
+  }
+  if (!(file instanceof File) || file.size === 0) return refusal(422, "invalid_file", "Choose a picture first.");
+  if (file.size > UPLOAD_MAX_BYTES) return refusal(413, "too_large", "That picture is too large to upload.");
+  if (kind !== "file" && kind !== "poster" && kind !== "thumb") return refusal(422, "invalid_kind", "Choose file, thumb or poster.");
+  const answer = await memberOwnerUpload({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, path, file, fields: { kind } }, d.calls);
   if (answer.state !== "ok") return refusal(503, "unavailable", "We could not reach the server. Please try again shortly.");
   return json(answer.body, answer.status);
 }
@@ -125,6 +163,10 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (!d.call.member_token) return refusal(401, "signed_out", "Please sign in again.");
   if (method === "POST" && segments.join("/") === "jnt-tracking") return jntTrackingUpload(d);
   if (method === "POST" && segments.join("/") === "jnt-status-upload") return jntTrackingUpload(d, "jnt-status-upload");
+  if (method === "POST" && /^training\/(courses|lessons)\/[A-Za-z0-9_-]{1,64}\/image$|^training\/live\/[A-Za-z0-9_-]{1,64}\/thumbnail$/.test(segments.join("/"))) return jntTrackingUpload(d, segments.join("/")); // Command Center Training pictures (ClickUp z8uq9m92fv, 2b): the same single-file multipart post
+  if (isPimUpload(method, segments, d.call.request.headers.get("content-type"))) return pimUpload(d, segments); // Command Center 2f: the Product Information editor's image, PDF and resource-file uploads (src/lib/owner-pim.ts)
+  if (method === "POST" && /^media\/[A-Za-z0-9_-]{1,64}\/image$/.test(segments.join("/"))) return mediaImageUpload(d, segments.join("/")); // Command Center Media Library (z8uq9m92fv, 2c)
+  if (method === "POST" && segments.join("/") === "overview/sns") return jntTrackingUpload(d, "overview/sns");
   let body: unknown = null;
   if (method === "POST" || method === "PATCH") {
     try {

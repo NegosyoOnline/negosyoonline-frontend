@@ -126,6 +126,8 @@
 .sms-app .jr-root .ct-tbl thead th.ct-th-act, .sms-app .jr-root .ct-tbl td.jr-pr-c-act { width: 164px; }
 .sms-app .jr-root .ct-tbl .jr-pr-sub, .sms-app .jr-root .ct-tbl td.ct-c-mob { white-space: nowrap; }
 .sms-app .jr-root .ct-tbl td.ct-c-mob { font-variant-numeric: tabular-nums; }
+.sms-app .jr-root .ct-tbl th.ct-th-course, .sms-app .jr-root .ct-tbl td.ct-c-course { white-space: nowrap; }
+.sms-app .jr-root .ct-scroll { max-width: 100%; overflow-x: auto; }
 .sms-app .jr-root .ct-chips-row { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .sms-app .jr-root .ct-chip { min-height: 24px; font-size: 13px; }
 .sms-app .jr-root .jr-act.ct-danger { color: var(--err-h, #B3261E); }
@@ -138,6 +140,8 @@
   .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-none { display: none; }
   .sms-app .jr-root .ct-tbl tr[data-phq-row] td.ct-c-mob { font-size: 14px; color: var(--meta); }
   .sms-app .jr-root .ct-tbl td.jr-pr-c-act { width: auto; }
+  .sms-app .jr-root .ct-tbl td.ct-c-course { display: inline-block; margin-right: 12px; font-size: 14px; }
+  .sms-app .jr-root .ct-tbl td.ct-c-course::before { content: attr(data-label) ": "; color: var(--meta); }
   .phq .ct-acts .no-btn { min-height: 44px; flex: 1 1 auto; justify-content: center; }
   .phq .ct-acts-group { width: 100%; }
   .phq .ct-acts-main { justify-content: stretch; }
@@ -248,3 +252,4 @@ html[data-theme="dark"] .phq .ct-qpill .ct-qinput::placeholder { color: #A9B8B0;
   :is(#view-contacts, #ct-dialog-slot) .ct-dialog, :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { max-height: none; overflow: visible; margin-block: auto; border-radius: 16px; border-bottom: 1px solid var(--card-line); }
   :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { padding-bottom: 20px; }
 }
+.sms-app .jr-root .ct-tbl .chip-info { background: var(--chip-info-bg); color: var(--chip-info); }

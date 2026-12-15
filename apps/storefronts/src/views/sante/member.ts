@@ -44,8 +44,8 @@ export const EARN_LABEL = "Earn with Santé";
 export const EARN_MENU_ENABLED = false;
 export const MORE_LABEL = "More";
 export const HELP_PATH = "/dashboard/help/";
-/** Where Partnership in the top bar and the phone bar leads: Referral Links, not Prospects (Coach Ed, 2026-12-06, REFLINKS-DEFAULT-LANDING). Equal to REFERRAL_LINKS_PATH in views/sante/partnership.ts (a test holds them together). */
-export const PARTNERSHIP_HOME = "/dashboard/partnership/referral-links/";
+/** Where Partnership in the top bar and the phone bar leads: the Partnership page, which opens on Academy (Coach Ed, 2026-12-15, PARTNERSHIP-MENU; this replaces the Referral Links landing of 2026-12-06). Equal to PARTNERSHIP_PATH in views/sante/partnership.ts (a test holds them together). */
+export const PARTNERSHIP_HOME = "/dashboard/partnership/";
 export const SECTIONS: readonly Section[] = [
   { key: "home", label: "Home", path: "/dashboard/", built: true, menu: true },
   { key: "products", label: "Products", path: "/dashboard/products/", built: true, menu: true },
@@ -57,7 +57,7 @@ export const SECTIONS: readonly Section[] = [
   { key: "help", label: "Help", path: HELP_PATH, built: true, menu: false },
   /* The "More" menu holds the Earn with Santé items (existing routes, permissions unchanged): */
   { key: "training", label: "Academy", path: "/dashboard/partnership/#academy", built: true, menu: false, earn: true }, // the Training index is gone (2026-12-01): the Academy tab
-  { key: "media", label: "Media Library", path: "/dashboard/media/", built: true, menu: false, earn: true },
+  { key: "media", label: "Media Library", path: "/dashboard/partnership/#media", built: true, menu: false, earn: true },
   { key: "affiliate", label: "Affiliate Hub", path: "/dashboard/affiliate/", built: true, menu: false, earn: true },
   { key: "account", label: "Account Settings", path: "/dashboard/account/", built: true, menu: false },
   { key: "commission", label: "Commission", path: "/dashboard/commission/", built: false, menu: false },
@@ -80,13 +80,17 @@ const AFFILIATE_SECTIONS: Section[] = [
   { key: "shop", label: "Shop", path: SHOP_PATH, built: true, menu: true },
   { key: "shop-orders", label: "Orders", path: SHOP_ORDERS_PATH, built: true, menu: true },
 ];
-/** The bar's sections: the built menu ones, with Orders after Products for the owner (the store's Orders) and for any other signed-in member (their closed sales); an affiliate has its own three. */
+/* The Command Center (ClickUp z8uq9m92fv, Coach Ed 2026-12-15): the store owner's own main menu, last in the bar, only when /me says capabilities.store_owner. Like Orders it is not in SECTIONS. */
+export const COMMAND_CENTER_PATH = "/dashboard/command-center/";
+const COMMAND_CENTER: Section = { key: "command-center", label: "Command Center", path: COMMAND_CENTER_PATH, built: true, menu: true };
+/** The bar's sections: the built menu ones, with Orders after Products for the owner (the store's Orders) and for any other signed-in member (their closed sales), and the Command Center last for the owner; an affiliate has its own three. */
 export function menuSections(owner: boolean, sales = false, affiliate = false): Section[] {
   if (affiliate) return AFFILIATE_SECTIONS;
   const base = SECTIONS.filter((s) => s.built && s.menu);
   if (!owner && !sales) return base;
   const at = base.findIndex((s) => s.key === "products");
-  return at < 0 ? base : [...base.slice(0, at + 1), owner ? STORE_ORDERS : SALES_ORDERS, ...base.slice(at + 1)];
+  const withOrders = at < 0 ? base : [...base.slice(0, at + 1), owner ? STORE_ORDERS : SALES_ORDERS, ...base.slice(at + 1)];
+  return owner ? [...withOrders, COMMAND_CENTER] : withOrders;
 }
 
 /** The first page of the More / Earn with Santé menu: where "Explore ways to earn" leads. */
@@ -223,6 +227,7 @@ const NAV_ICONS = {
   products: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
   help: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4"/>',
   partnership: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M15.5 14.3c.5-.2 1-.3 1.5-.3 2.2 0 4 1.8 4 4v2"/>',
+  commandCenter: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8"/><path d="M12 16v4"/><path d="m7 12 3-3 2.5 2.5L17 7.5"/>',
   storeOrders: '<path d="M4 7h16l-1.4 12.2a1 1 0 0 1-1 .8H6.4a1 1 0 0 1-1-.8z"/><path d="M8.5 7a3.5 3.5 0 0 1 7 0"/><path d="M9 12h6"/>',
   more: '<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
 };
@@ -236,19 +241,21 @@ const BOTTOM_ALL: readonly { key: string; label: string; path: string; icon: str
   { key: "partnership", label: "Partnership", path: PARTNERSHIP_HOME, icon: NAV_ICONS.partnership },
 ];
 const BOTTOM_STORE_ORDERS = { key: "store-orders", label: "Orders", path: STORE_ORDERS_PATH, icon: NAV_ICONS.storeOrders };
+const BOTTOM_COMMAND_CENTER = { key: "command-center", label: "Command Center", path: COMMAND_CENTER_PATH, icon: NAV_ICONS.commandCenter };
 const BOTTOM_AFFILIATE = [
   BOTTOM_ALL[0],
   { key: "shop", label: "Shop", path: SHOP_PATH, icon: NAV_ICONS.products },
   { key: "shop-orders", label: "Orders", path: SHOP_ORDERS_PATH, icon: NAV_ICONS.storeOrders },
 ];
 const BOTTOM_SALES = { key: "sales", label: "Orders", path: SALES_PATH, icon: NAV_ICONS.storeOrders };
-/** The bottom bar's items: 3, or 4 with Orders after Products (the owner's store Orders, or another member's closed sales). */
+/** The bottom bar's items: 3, or 4 with Orders after Products (the owner's store Orders, or another member's closed sales), and for the owner a fifth, the Command Center. */
 export const bottomItems = (owner = false, sales = false, affiliate = false) => {
   if (affiliate) return BOTTOM_AFFILIATE;
   const base = BOTTOM_ALL.filter((n) => SECTIONS.some((s) => s.key === n.key && s.built && s.menu));
   if (!owner && !sales) return base;
   const at = base.findIndex((n) => n.key === "products");
-  return at < 0 ? base : [...base.slice(0, at + 1), owner ? BOTTOM_STORE_ORDERS : BOTTOM_SALES, ...base.slice(at + 1)];
+  const withOrders = at < 0 ? base : [...base.slice(0, at + 1), owner ? BOTTOM_STORE_ORDERS : BOTTOM_SALES, ...base.slice(at + 1)];
+  return owner ? [...withOrders, BOTTOM_COMMAND_CENTER] : withOrders;
 };
 export const BOTTOM_NAV = bottomItems();
 /** The pages behind More: the bottom bar's fifth destination is active on any of them. */

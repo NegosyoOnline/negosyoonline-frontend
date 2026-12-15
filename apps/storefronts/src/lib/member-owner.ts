@@ -47,6 +47,11 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   const filter = (): Obj => (query.filter !== undefined && FILTER.test(query.filter) ? { filter: query.filter } : {});
 
   if (GET && rest === "ping") return to("ping");
+  // Overview figures (ClickUp z8uq9muqqw): the Command Center Overview reads its figures with one POST, no body fields (Django takes the store from the session)
+  if (POST && rest === "overview") return to("overview");
+  // Members who SNS last month (ClickUp z8uq9muqqw): the list upload is a multipart POST the proxy sends on itself (ownerApi), the list read is a plain POST
+  if (POST && rest === "overview/sns") return to("overview/sns");
+  if (POST && rest === "overview/sns/list") return to("overview/sns/list");
   // Package orders and Registrations
   // J&T bulk file (ClickUp z8uq9mrmka): one POST, the .xls of every Ready-to-ship order of the store (Django answers 422 when there is none)
   if (POST && rest === "jnt-export") return to("jnt-export", {}, true);
@@ -112,7 +117,65 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
   if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
   if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});
-  return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body); // Store Inbox (S3), Store SMS (S4) and Email Marketing, each its own block below
+  // Command Center > Training editor (ClickUp z8uq9m92fv, 2b; backend apps/members/api_owner_training.py): the dash's /sites/{id}/training/ paths without the site. As elsewhere the dash's GET/PATCH/DELETE become POSTs with the verb in the path; a body is passed as it is (Django answers 400 for a key it does not know). A picture is a multipart POST the proxy sends on itself (ownerApi); the video goes from the browser to Bunny Stream with the signed upload that training/lessons/<id>/video/upload returns.
+  if (segments[0] === "training") {
+    const T = (tail: string): string => `training/${tail}`;
+    const send = (tail: string): Plan => to(T(tail), b);
+    const PATCH = method === "PATCH", DELETE = method === "DELETE";
+    if (GET && rest === "training/courses") return to(T("courses"));
+    if (POST && rest === "training/courses") return send("courses/add");
+    if (POST && rest === "training/courses/reorder") return send("courses/reorder");
+    if (GET && m(`training/courses/${ID}`)) return to(rest);
+    if (PATCH && m(`training/courses/${ID}`)) return send(`courses/${segments[2]}/update`);
+    if (DELETE && m(`training/courses/${ID}`)) return to(T(`courses/${segments[2]}/delete`));
+    if (POST && m(`training/courses/${ID}/image`)) return to(rest);
+    if (DELETE && m(`training/courses/${ID}/image`)) return to(T(`courses/${segments[2]}/image/clear`));
+    if (GET && m(`training/courses/${ID}/watch`)) return to(rest);
+    if (POST && m(`training/courses/${ID}/modules`)) return send(`courses/${segments[2]}/modules/add`);
+    if (POST && m(`training/courses/${ID}/modules/reorder`)) return send(rest.slice(9));
+    if (PATCH && m(`training/modules/${ID}`)) return send(`modules/${segments[2]}/update`);
+    if (DELETE && m(`training/modules/${ID}`)) return to(T(`modules/${segments[2]}/delete`));
+    if (POST && m(`training/modules/${ID}/lessons`)) return send(`modules/${segments[2]}/lessons/add`);
+    if (POST && m(`training/modules/${ID}/lessons/reorder`)) return send(rest.slice(9));
+    if (PATCH && m(`training/lessons/${ID}`)) return send(`lessons/${segments[2]}/update`);
+    if (DELETE && m(`training/lessons/${ID}`)) return to(T(`lessons/${segments[2]}/delete`));
+    if (POST && m(`training/lessons/${ID}/image`)) return to(rest);
+    if (DELETE && m(`training/lessons/${ID}/image`)) return to(T(`lessons/${segments[2]}/image/clear`));
+    if (POST && m(`training/lessons/${ID}/video/upload`)) return to(rest);
+    if (GET && m(`training/lessons/${ID}/video`)) return to(rest);
+    if (DELETE && m(`training/lessons/${ID}/video`)) return to(T(`lessons/${segments[2]}/video/remove`));
+    if (GET && rest === "training/live") return to(T("live"));
+    if (POST && rest === "training/live") return send("live/add");
+    if (PATCH && m(`training/live/${ID}`)) return send(`live/${segments[2]}/update`);
+    if (DELETE && m(`training/live/${ID}`)) return to(T(`live/${segments[2]}/delete`));
+    if (POST && m(`training/live/${ID}/thumbnail`)) return to(rest);
+    if (DELETE && m(`training/live/${ID}/thumbnail`)) return to(T(`live/${segments[2]}/thumbnail/clear`));
+    return null;
+  }
+  return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body) ?? pimPlan(method, segments, query, body) ?? mediaPlan(method, segments, body); // Store Inbox (S3), Store SMS (S4), Email Marketing, the Command Center's Product Information and its Media Library, each its own block below
+}
+
+/* Command Center Media Library (ClickUp z8uq9m92fv, step 2c; backend apps/members/api_owner_media.py): the dash's own paths without the site, as POSTs with the query as body fields
+   (its PATCH and DELETE are POST .../update/ and .../delete/, its create is media/add/). The image upload (media/<id>/image) is multipart and goes through jntTrackingUpload's way in
+   owner-flow.ts (ownerApi), never the JSON path. The video upload is token (a short-lived client token) -> the browser sends the file to the store -> attach; the Command Center page's CSP allows those upload hosts (next.config.ts). */
+export function mediaPlan(method: string, segments: readonly string[], body: unknown): Plan | null {
+  const rest = segments.join("/");
+  if (segments[0] !== "media") return null;
+  const b = obj(body);
+  const GET = method === "GET", POST = method === "POST", PATCH = method === "PATCH", DELETE = method === "DELETE";
+  const to = (path: string, payload: Obj = {}): Plan => ({ path, payload, adapt: same });
+  const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
+  const AID = "(?!(?:reorder|add)(?:/|$))[A-Za-z0-9_-]{1,64}";
+  if (GET && rest === "media") return to("media");
+  if (POST && rest === "media") return to("media/add", b);
+  if (POST && rest === "media/reorder") return to("media/reorder", b);
+  if (PATCH && m(`media/${AID}`)) return to(`media/${segments[1]}/update`, b);
+  if (DELETE && m(`media/${AID}`)) return to(`media/${segments[1]}/delete`);
+  if (POST && m(`media/${AID}/(publish|unpublish)`)) return to(rest, b);
+  if (POST && m(`media/${AID}/image`)) return to(rest); // multipart: sent by ownerApi, never from this plan
+  if (DELETE && m(`media/${AID}/image`)) return to(`media/${segments[1]}/image/clear`);
+  if (POST && m(`media/${AID}/video/(token|attach)`)) return to(rest, b); // the short-lived upload token (never a provider key) and the attach call; the file itself goes browser -> media store / Bunny, never through here
+  return null;
 }
 
 /* Store Inbox (S3, ClickUp z8uq9mpu7f; CONTRACT-s3-store-inbox-routes): the dash's own paths without the site, as POSTs with the query as body fields. Only the
@@ -217,6 +280,37 @@ export function emailPlan(method: string, segments: readonly string[], query: Re
   return null;
 }
 
+// Command Center 2f Product Information (ClickUp z8uq9m92fv)
+/* The dash's Product Information editor (the HQ staff paths of apps/education/staff_pim.py without /staff/v1/, `me/` as pim/me/), as POSTs to
+   member/owner/pim/c/<rest>/ with {method, query, data}: Django runs the SAME staff_pim routing the dash route uses, behind the owner gate and the catalog_owner rule.
+   Exactly the routes the ported editor calls (js/store-pim-*.js) and nothing else. A file upload (an image or a PDF, a marketing resource's file) is a multipart POST the
+   proxy sends on itself (ownerApi) to pim/u/..., and a media file is read through the one file route (`file`). The site is never taken from the browser. */
+export const PIM_KINDS = ["categories", "families", "variants", "groups", "ingredients", "topics", "research", "faqs", "distributor-items", "marketing-resources", "certifications", "product-topics", "product-research"];
+const PIM_KEYS = ["q", "status", "category", "family", "topic", "research", "ingredient", "year", "study_type", "type", "scope", "kind", "cursor"];
+export function pimPlan(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
+  if (segments[0] !== "pim") return null;
+  const rest = segments.slice(1).join("/");
+  const b = obj(body);
+  const GET = method === "GET", POST = method === "POST", PATCH = method === "PATCH";
+  const K = `(?:${PIM_KINDS.join("|")})`;
+  const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
+  const call = (verb: string, payload: Obj = {}, file = false): Plan => ({ path: `pim/c/${rest}`, payload: { method: verb, ...payload }, adapt: same, ...(file ? { file: true } : {}) });
+  const read = (): Plan => {
+    const q: Obj = {};
+    for (const k of PIM_KEYS) if (query[k] !== undefined) q[k] = query[k];
+    return call("GET", { query: q });
+  };
+  if (GET && rest === "me") return read();
+  if (GET && (m(K) || m(`${K}/${ID}`) || m(`variants/${ID}/preview`) || rest === "media" || m(`media/${ID}`))) return read();
+  if (GET && m(`media/${ID}/file`)) return call("GET", {}, true);
+  if (GET && m(`media/${ID}/video/status`)) return read(); // a video file's processing state, polled while Bunny encodes (the dash's pim-video.js)
+  if (POST && rest === "media/video/upload") return call("POST", { data: b }); // {name, size, alt}: Django makes the video in the store's own Stream library and answers the signed tus upload (no provider key)
+  if (POST && (m(K) || rest === "media" || rest === "bulk-assign" || m(`${K}/${ID}/status`) || m(`families/${ID}/new-variant`) || m(`variants/${ID}/duplicate`))) return call("POST", { data: b });
+  if (PATCH && (m(`${K}/${ID}`) || m(`media/${ID}`))) return call("PATCH", { data: b });
+  if (POST && m(`marketing-resources/${ID}/file`)) return { path: `pim/u/${rest}`, payload: {}, adapt: same }; // multipart: sent by ownerApi, never through the JSON body path
+  return null;
+}
+
 /** The Prospect List's filters: a stage (a code), a search text, a funnel (pack_page or upgrade_sale) and a page number; anything that does not fit is left out, never sent. */
 function prospectFilters(query: Record<string, string>): Obj {
   const out: Obj = {};
@@ -306,7 +400,7 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
 export const UPLOAD_MAX_BYTES = 4_400_000;
 
 /** One multipart call to Django for the browser (the J&T tracking file): host, token, visitor_ip and the file field `file`. Django answers JSON. Never logs a token. */
-export async function memberOwnerUpload(a: { host: string; token: string; visitor_ip?: string; path: string; file: File; apply?: boolean }, c: Calls & { env: Env }): Promise<OwnerAnswer> {
+export async function memberOwnerUpload(a: { host: string; token: string; visitor_ip?: string; path: string; file: File; apply?: boolean; fields?: Record<string, string> }, c: Calls & { env: Env }): Promise<OwnerAnswer> {
   const log = c.log ?? ((reason: string) => console.error(`storefront: owner call failed: ${reason}`));
   if (c.env.secret.length < SECRET_MIN_LENGTH) {
     log("STOREFRONT_SERVER_SECRET is not set");
@@ -316,6 +410,7 @@ export async function memberOwnerUpload(a: { host: string; token: string; visito
   form.set("host", a.host);
   form.set("token", a.token);
   if (a.visitor_ip) form.set("visitor_ip", a.visitor_ip);
+  for (const [k, v] of Object.entries(a.fields ?? {})) form.set(k, v);
   form.set("file", a.file, a.file.name || "jnt.xls");
   if (a.apply !== undefined) form.set("apply", a.apply ? "true" : "false");
   let response: Response;

@@ -1,6 +1,5 @@
 /* The store owner's Overview in the Command Center (ClickUp z8uq9m92fv, step 2e). Ported from apps/dash/public/assets/js/dashboard.js (the Overview only: greeting header, kpiTiles,
-   needsAction, monitoring, moneyToWatch, topProducts, traffic). The dash has no Overview data API yet (its load() draws from an empty payload), so this page makes no call at all:
-   it draws the same empty figures the dash shows today ("Not yet", "-", 0). render(body, data) takes an optional data.kpis object in the dash's own shape, for when an API exists.
+   needsAction, monitoring, moneyToWatch, topProducts, traffic). The dash has no Overview data API yet (its load() draws from an empty payload), so mount() first draws the same empty figures the dash shows today ("Not yet", "-", 0), then asks POST /overview/ (ClickUp z8uq9muqqw) and render(body, data) redraws from {store, kpis}.
    Left out on purpose: the onboarding popup and setup flow, the trial strip, the referral card, routing, billing-only mode.
    Every word reaches the page through textContent only. Plain ES5, no inline script. */
 (function () {
@@ -219,7 +218,15 @@
     return card;
   }
 
+  /* The eyebrow names the store from the answer's own store.name (never the page title, which is the TWC brand); with no name it is plain "Overview". */
+  function eyebrow(data) {
+    var name = obj(obj(data).store).name;
+    name = typeof name === "string" ? name.trim() : "";
+    var n = rootEl && rootEl.firstChild && rootEl.firstChild.firstChild;
+    if (n) n.textContent = name ? "Overview · " + name : "Overview";
+  }
   function render(body, data) {
+    eyebrow(data);
     body.textContent = "";
     var k = obj(obj(data).kpis), wrap = el("div", { "class": "ov-stack" });
     wrap.appendChild(kpiTiles(k));
@@ -237,29 +244,35 @@
   }
 
   var rootEl = null;
-  /* The store name for the eyebrow comes from what the page already has: its title is "<page> | <store name>" (member chrome). No API call. */
-  function storeName() {
-    var t = String(document.title || ""), at = t.lastIndexOf(" | ");
-    return at < 0 ? "" : t.slice(at + 3).trim();
-  }
   function unmount() {
+    token++;
     if (rootEl && rootEl.parentNode) rootEl.parentNode.removeChild(rootEl);
     rootEl = null;
   }
-  /* mount(panel, { D }): draws into the Command Center's #phq-overview-panel; safe to call again (it unmounts first). The dash Overview has no data API, so it draws from the empty payload. */
-  function mount(panel) {
+  var token = 0; /* each mount and unmount bumps it, so a late answer of an older mount is dropped */
+  /* mount(panel, { D }): draws into the Command Center's #phq-overview-panel at once from the empty payload, then asks the owner API (POST /overview/ through D.call, the storefront
+     proxy) and redraws from the whole answer {store, kpis}. Any failure, or no D.call, keeps the empty state. Safe to call again (it unmounts first). */
+  function mount(panel, ctx) {
     unmount();
     if (!panel) return;
+    var mine = token;
     rootEl = el("div", { "class": "co-ov", id: "co-ov-root" });
     var head = el("header", { "class": "view-head" });
-    var store = storeName();
-    head.appendChild(el("p", { "class": "dash-eyebrow" }, store ? "Overview · " + store : "Overview"));
+    head.appendChild(el("p", { "class": "dash-eyebrow" }, "Overview"));
     head.appendChild(el("h2", { id: "h-overview" }, greeting("")));
     rootEl.appendChild(head);
     var body = el("div", { id: "ov-body" });
     rootEl.appendChild(body);
     panel.appendChild(rootEl);
     render(body, {});
+    var D = ctx && ctx.D;
+    if (!D || typeof D.call !== "function") return;
+    var ask;
+    try { ask = D.call("POST", "/overview/", {}); } catch (e) { return; }
+    Promise.resolve(ask).then(function (r) {
+      if (mine !== token || !rootEl || !r || !r.ok || !r.data || typeof r.data.kpis !== "object" || r.data.kpis === null) return;
+      render(body, r.data);
+    }, function () { /* the empty state stays */ });
   }
 
   window.NOStoreOverview = { mount: mount, unmount: unmount, render: render, greeting: greeting };

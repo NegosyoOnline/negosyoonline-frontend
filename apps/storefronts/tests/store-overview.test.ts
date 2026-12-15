@@ -104,7 +104,7 @@ test("the module contract: window.NOStoreOverview has mount and unmount; mount d
 test("rendered from the empty payload: 4 KPI tiles, 4 needs-action items, and the dash's empty figures", () => {
   const t = draw();
   assert.match(t.h.textContent, /^(Good morning|Good afternoon|Good evening|Welcome)$/);
-  assert.equal(t.eyebrow.textContent, "Overview · Santé");
+  assert.equal(t.eyebrow.textContent, "Overview");
   assert.equal(t.body.getAttribute("aria-busy"), null);
   assert.equal(has(t.body, "ov-kpi").length, 4);
   assert.deepEqual(has(t.body, "ov-kpi").map((n: { all: (f: (x: { tagName: string }) => boolean) => { textContent: string }[] }) => n.all((x) => x.tagName === "H2")[0].textContent), ["Verified sales", "Orders placed", "Fulfillment backlog", "Member earnings owed"]);
@@ -125,10 +125,10 @@ test("needs-action items link to the store Orders page where there is one; the o
   assert.equal(need[1].getAttribute("href"), "/dashboard/store-orders/");
 });
 
-test("the eyebrow takes the store name from the page title (no API); with none it is plain Overview; text only, never markup", () => {
+test("the eyebrow never reads the page title (the TWC brand): with no store name it is plain Overview, whatever the title; text only, never markup", () => {
   assert.equal(draw("Command Center").eyebrow.textContent, "Overview");
-  assert.equal(draw("Command Center | <i>s</i>").eyebrow.textContent, "Overview · <i>s</i>");
-  assert.ok(!/<script|innerHTML|fetch|XMLHttp|NOOwner/.test(readFileSync(path.join(PUBLIC, "js", "store-overview.js"), "utf8").replace(/\/\*[^]*?\*\//g, "")));
+  assert.equal(draw("Command Center | <i>s</i>").eyebrow.textContent, "Overview");
+  assert.ok(!/<script|innerHTML|fetch|XMLHttp|NOOwner|document\.title/.test(readFileSync(path.join(PUBLIC, "js", "store-overview.js"), "utf8").replace(/\/\*[^]*?\*\//g, "")));
 });
 
 test("given figures, the script draws them (the shape the dash would be sent)", () => {

@@ -591,7 +591,7 @@
       renderReferral(true, null);
       var v = setupView(st);
       if (v === "error") return setupFailed(body); /* Phase 7 B1: an Account whose setup is unknown never sees the normal Overview */
-      loadReferral(st).then(function () { obRoute(v, st.data); });
+      loadReferral(st).then(function () { return overviewRead(st, callD); }).then(function (k) { if (k) lastDash.data.kpis = k; obRoute(v, st.data); });
     });
   }
   /* B6, rule 6: the first of the account's sites whose billing state is "active", or null. `read(id)` answers a billing read; the sites are read in
@@ -618,6 +618,20 @@
         return firstActiveBilling(ids, function (id) { return D.call("GET", "/sites/" + encodeURIComponent(id) + "/billing/", null, true); });
       }).then(function (active) { lastDash.data.referralView = referralOverview(rr, active); });
     }).catch(function () { /* the Overview stays as it was */ });
+  }
+  /* Overview figures (ClickUp z8uq9muqqw): GET /sites/{id}/overview/ for the first site, answering {kpis} (money in whole pesos, null where there is no source). Never blocks or fails the Overview:
+     no usable site, a 403 (billing-only), a 404, a network error or a bad shape all give null, and the Overview stays as today's empty one. `call` is D.call. */
+  function callD(m, p, b, q) { return D.call(m, p, b, q); }
+  function overviewRead(st, call) {
+    var first = obj(obj(st).data).first_site;
+    first = obj(first);
+    if (!st || !st.ok || typeof first.id !== "string" || first.id === "" || first.deleted) return Promise.resolve(null);
+    try {
+      return Promise.resolve(call("GET", "/sites/" + encodeURIComponent(first.id) + "/overview/", null, true)).then(function (r) {
+        var k = r && r.ok ? obj(r.data).kpis : null;
+        return k && typeof k === "object" ? k : null;
+      }, function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
   }
   /* The Overview's own setup load-error state, in the dashboard's error box. Leaving and returning to "/" reads again. */
   function setupFailed(body) {
@@ -1419,7 +1433,7 @@
 
   window.NOOnboarding = { util: { setupView: setupView, step2Slot: step2Slot, countOf: countOf, siteNameError: siteNameError,
     createBody: createBody, createOutcome: createOutcome, saveOutcome: saveOutcome, prefill: prefill,
-    detailsErrors: detailsErrors, liveStatus: liveStatus, suffixOf: suffixOf } };
+    detailsErrors: detailsErrors, liveStatus: liveStatus, suffixOf: suffixOf, overviewRead: overviewRead } };
 
   D.requireAccount("dashboard").then(function (account) {
     account0 = account || {};

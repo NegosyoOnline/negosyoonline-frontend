@@ -132,6 +132,26 @@ test("the module's pure helpers: a 4 MB picture cap, field checks, reorder and u
   assert.equal(u.embedUrl("https://evil.test/embed/1/abcdefgh12"), "");
 });
 
+test("the list rows show a picture (thumb, then poster, then an image's file), https or the local stand-in only, and no other host", () => {
+  const window: Record<string, unknown> = { NOOwner: {} };
+  const context = vm.createContext({ window, document: { getElementById: () => null }, location: {}, console, Promise, FormData, fetch: () => Promise.reject(new Error("no")) });
+  vm.runInContext(src, context, { filename: "store-media.js" });
+  const u = (window.NOStoreMedia as { util: Record<string, (...a: unknown[]) => string> }).util;
+  const T = "https://abc.public.blob.vercel-storage.com/t.jpg", P = "https://abc.public.blob.vercel-storage.com/p.jpg", F = "https://abc.public.blob.vercel-storage.com/f.jpg";
+  assert.equal(u.picture({ asset_type: "image", thumb_url: T, poster_url: P, file_url: F }), T);
+  assert.equal(u.picture({ asset_type: "video", thumb_url: null, poster_url: P, file_url: F }), P);
+  assert.equal(u.picture({ asset_type: "image", thumb_url: null, poster_url: null, file_url: F }), F);
+  assert.equal(u.picture({ asset_type: "video", thumb_url: null, poster_url: null, file_url: F }), "");
+  assert.equal(u.picture({ asset_type: "image", thumb_url: "http://127.0.0.1:8392/b4/a-t.jpg" }), "http://127.0.0.1:8392/b4/a-t.jpg");
+  assert.equal(u.picture({ asset_type: "image", thumb_url: "http://evil.test/a.jpg", file_url: "javascript:alert(1)" }), "");
+  assert.match(src, /D\.el\("img", \{ "class": "ml-thumb"/);
+});
+
+test("the add and edit pages show the form alone: the \"Your media\" list is drawn only when nothing is being added or edited", () => {
+  assert.match(src, /if \(editing\) r\.appendChild\(editCard\(editing\)\);\s*else if \(S\.adding\) r\.appendChild\(newCard\(\)\);\s*else r\.appendChild\(listCard\(\)\);/);
+  assert.equal((src.match(/listCard\(\)/g) || []).length, 2); /* the definition and the one call */
+});
+
 test("the media sheet is scoped to .ml-root and never gold", () => {
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-media.css"), "utf8");
   assert.match(css, /\.ml-root \.ml-input:focus/);

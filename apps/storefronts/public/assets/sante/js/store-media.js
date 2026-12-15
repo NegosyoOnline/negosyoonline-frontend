@@ -101,7 +101,8 @@
   function valid(a) { return !!a && typeof a.id === "string" && ID_RE.test(a.id) && typeof a.title === "string"; }
   function pending(a) { return a.asset_type === "video" && !a.file_url && !embedUrl(a.embed_url); }
   function hasVideo(a) { return !!a.file_url || !!embedUrl(a.embed_url); }
-  function picture(a) { return httpsUrl(a.thumb_url) || httpsUrl(a.poster_url) || (a.asset_type === "image" ? httpsUrl(a.file_url) : ""); }
+  /* The row picture: the public media store (https), or on this computer the local stand-in (loopback http, as safeUrl). The API sends public-store addresses only. */
+  function picture(a) { return safeUrl(a.thumb_url) || safeUrl(a.poster_url) || (a.asset_type === "image" ? safeUrl(a.file_url) : ""); }
   function apiFields(res) { return res && res.data && res.data.fields ? res.data.fields : null; }
   function refused(res) {
     if (res.status === 503) return NO_STORE;
@@ -294,9 +295,10 @@
     var r = clear(root()); r.removeAttribute("aria-busy");
     var editing = S.editing ? findAsset(S.editing) : null;
     if (S.editing && !editing) S.editing = "";
+    /* The list is the page only when nothing is being added or edited (Coach Ed, H69-FIX-1: no "Your media" under the form). */
     if (editing) r.appendChild(editCard(editing));
     else if (S.adding) r.appendChild(newCard());
-    r.appendChild(listCard());
+    else r.appendChild(listCard());
   }
   function findAsset(id) { return S.assets.filter(function (a) { return a.id === id; })[0] || null; }
 

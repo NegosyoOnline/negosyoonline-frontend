@@ -120,7 +120,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-orders.css": "c8f64021", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
   "css/pack-store-media.css": "198135af", // ported from apps/dash media.css, scoped to .ml-root: the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
   "js/store-tus.js": "9d785e0c", // ported from apps/dash tus.js: the TUS upload to Bunny Stream, for the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
-  "js/store-media.js": "fb484c8c", // ported from apps/dash media.js: window.NOStoreMedia, the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
+  "js/store-media.js": "7f3291aa", // ported from apps/dash media.js: window.NOStoreMedia, the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
   "js/store-boot.js": "70fcebfd", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
   "js/store-payment-problems.js": "1e95552b", // this storefront's own file: the owner's Payment problems notice and panel on the Orders page (ClickUp z8uq9mqbda)
   "js/store-pack-orders.js": "eddfb86e", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)

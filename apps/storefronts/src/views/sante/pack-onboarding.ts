@@ -226,8 +226,8 @@ ${v.state.details_erased ? html`<p class="pp-next-lede" role="status">Your detai
     ${fe.date_of_birth ? html`<p class="err">${fe.date_of_birth}</p>` : ""}
   </fieldset>
   <h2 class="pp-ob-sub">Santé username</h2>
-  ${user("desired_username", "Preferred Santé username", "dt-u1", "8 to 20 letters or numbers. No spaces or symbols.")}
-  ${user("alternate_username", "Secondary Santé Username", "dt-u2", "Used if your first choice is already taken on Santé. 8 to 20 letters or numbers.")}
+  ${user("desired_username", "Preferred Santé username", "dt-u1", "8 to 20 lowercase letters or numbers. No spaces or symbols.")}
+  ${user("alternate_username", "Secondary Santé Username", "dt-u2", "Used if your first choice is already taken on Santé. 8 to 20 lowercase letters or numbers.")}
   ${termsField(termsVersion, p, fe)}
   <div class="pp-ob-actions"><button class="btn pp-ob-cta" type="submit">Submit my details<span class="pp-ob-cta-arrow" aria-hidden="true">&rarr;</span></button></div>
 </form>
@@ -250,7 +250,7 @@ export function onboardingDocument(c: PackCtx, v: ObView, termsVersion: number |
         </section>`;
   const scripts: string[] = [];
   if (sub === "address") scripts.push("js/pack-address.js");
-  if (sub === "details") scripts.push("js/pack-details-gate.js", "js/pack-terms-popup.js");
+  if (sub === "details") scripts.push("js/pack-username-lc.js", "js/pack-details-gate.js", "js/pack-terms-popup.js");
   scripts.push("js/pack-busy.js");
   return packDocument(c, {
     title: "Onboarding",

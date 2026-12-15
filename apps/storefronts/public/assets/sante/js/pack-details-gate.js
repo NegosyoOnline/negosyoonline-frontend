@@ -10,11 +10,13 @@
   var cfg = JSON.parse(cfgEl.textContent);
   var month = form.elements.dob_month, day = form.elements.dob_day, year = form.elements.dob_year;
   var u1 = form.elements.desired_username, u2 = form.elements.alternate_username, terms = form.elements.terms;
+  // Usernames are lowercase only: what is typed is lowercased before it is checked (pack-username-lc.js does it as it is typed).
+  function low(el) { return el.value.trim().toLowerCase(); }
   var dobBox = form.querySelector(".pp-ob-dob");
 
   function username(v, requiredMsg) {
     if (!v) return requiredMsg;
-    if (v.length < 8 || v.length > 20 || !/^[a-zA-Z0-9]+$/.test(v)) return cfg.user_format;
+    if (v.length < 8 || v.length > 20 || !/^[a-z0-9]+$/.test(v)) return cfg.user_format;
     if (cfg.reserved.indexOf(v.toLowerCase()) !== -1) return cfg.user_reserved;
     return "";
   }
@@ -32,7 +34,7 @@
   }
 
   function secondMessage() {
-    var v = u2.value.trim(), first = u1.value.trim();
+    var v = low(u2), first = low(u1);
     var m = username(v, cfg.alt_required);
     if (m) return m;
     return first && v.toLowerCase() === first.toLowerCase() ? cfg.alt_duplicate : "";
@@ -41,7 +43,7 @@
   // Each rule: the fields that feed it, the box the message lives in, and what it says.
   var rules = [
     {fields: [month, day, year], box: dobBox, kind: "dob", say: dobMessage},
-    {fields: [u1], box: u1.closest(".fld"), kind: "fld", say: function () { return username(u1.value.trim(), cfg.user_required); }},
+    {fields: [u1], box: u1.closest(".fld"), kind: "fld", say: function () { return username(low(u1), cfg.user_required); }},
     {fields: [u2, u1], box: u2.closest(".fld"), kind: "fld", say: secondMessage},
     {fields: [terms], box: terms.closest("label"), kind: "terms", say: function () { return terms.checked ? "" : cfg.terms; }}
   ];

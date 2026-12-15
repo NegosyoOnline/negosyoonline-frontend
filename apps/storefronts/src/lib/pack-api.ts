@@ -410,6 +410,8 @@ export function onboardingAddress(
 ) {
   return packPost("onboarding/address", args, parseState, c);
 }
+/** A Santé username is a-z and 0-9 only (ClickUp z8uq9m92fv): letters lowercased, every other character removed. */
+export const santeUsername = (s: string | undefined): string => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 export function onboardingDetails(
   args: Token & { dob_year: string; dob_month: string; dob_day: string; desired_username: string; alternate_username: string; terms: boolean; agreement_version_id: string },
   c: Calls,

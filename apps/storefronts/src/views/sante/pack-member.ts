@@ -205,7 +205,7 @@ ${e.error_message && !Object.keys(fe).length && !mobile.pending ? html`<div clas
 ${dob ? html`<p class="err" id="${idp}-dob-msg">${dob}</p>` : ""}</fieldset>
 <div class="fld"><label for="${idp}-u1">Preferred Santé username</label>
 <input id="${idp}-u1" class="inp${bad(fe, "desired_username")}" type="text" name="desired_username" maxlength="20" autocomplete="off" autocapitalize="none" value="${posted.desired_username ?? ""}"${aria(fe, "desired_username", `${idp}-u1`)}>
-${fe.desired_username ? html`<p class="err" id="${idp}-u1-msg">${fe.desired_username}</p>` : html`<p class="hint">8 to 20 letters or numbers.</p>`}</div>
+${fe.desired_username ? html`<p class="err" id="${idp}-u1-msg">${fe.desired_username}</p>` : html`<p class="hint">8 to 20 lowercase letters or numbers.</p>`}</div>
 <div class="fld"><label for="${idp}-u2">Secondary Santé Username</label>
 <input id="${idp}-u2" class="inp${bad(fe, "alternate_username")}" type="text" name="alternate_username" maxlength="20" autocomplete="off" autocapitalize="none" value="${posted.alternate_username ?? ""}"${aria(fe, "alternate_username", `${idp}-u2`)}>
 ${fe.alternate_username ? html`<p class="err" id="${idp}-u2-msg">${fe.alternate_username}</p>` : html`<p class="hint">Used if your first choice is taken.</p>`}</div>

@@ -283,7 +283,7 @@ test("TWC-ONLY-LOOK: member_site is stamped by the site id on every host of the 
       assert.equal(found?.member_site, true, host);
       assert.equal(found?.pwa, undefined, host); // the app is offered on the member host only
       const looked = await siteLookup(req(host, "/dashboard/"));
-      assert.ok("site" in looked && looked.site.member_site === true && looked.site.pwa === undefined, host);
+      assert.ok(looked && "site" in looked && looked.site.member_site === true && looked.site.pwa === undefined, host);
     }
     const other = await siteFor(req(OTHER, "/dashboard/sign-in/"));
     assert.equal(other?.member_site, undefined);

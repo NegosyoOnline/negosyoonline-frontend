@@ -270,7 +270,7 @@ export type MetaPageArgs = {
   /** The price (centavos) the event carries instead of the pack's regular one: the Upgrade Sale package the buyer is looking at. */
   price_centavos?: number;
   checkout?: boolean;
-  /** The page is of the member site (TWC): the notice is navy. Left out, the site's own member_site mark (the member host) decides. */
+  /** The page is a TWC team page: the notice is navy. Explicit only: left out, it is the Santé green, whatever the site's member_site mark says, so the Santé promotion funnels keep their own notice. */
   twc?: boolean;
   now?: Date;
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
@@ -312,7 +312,7 @@ export function metaPage(a: MetaPageArgs): MetaPage {
     }
     return response;
   };
-  const twc = a.twc ?? a.site.member_site === true;
+  const twc = a.twc === true;
   if (!PIXEL_ID.test(a.site.meta_pixel_id)) return { markup: safe(""), send: null, finish };
   /* "?cookie-settings=1": the visitor asked to choose again. Only the notice is drawn, whatever the cookie says, with no
      data block, no Pixel and no server call, so nothing goes to Meta from this page; the notice's script then writes

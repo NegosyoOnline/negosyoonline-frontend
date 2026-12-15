@@ -10,6 +10,9 @@ import { GET as aboutGet } from "../src/app/about/route.ts";
 import { GET as dashGet } from "../src/app/dashboard/route.ts";
 import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
 import { POST as signOutPost } from "../src/app/dashboard/sign-out/route.ts";
+import { GET as packGet } from "../src/app/funnel/membership-pack/route.ts";
+import { GET as checkoutGet } from "../src/app/funnel/membership-pack/checkout/route.ts";
+import { GET as saleGet } from "../src/app/funnel/upgrade-sale/route.ts";
 import { GET as faviconGet } from "../src/app/favicon.ico/route.ts";
 import { GET as offlineGet } from "../src/app/dashboard/offline/route.ts";
 import { GET as manifestGet } from "../src/app/manifest.webmanifest/route.ts";
@@ -306,4 +309,24 @@ test("TWC-ONLY-LOOK: a member page of the member site off the installable host i
   assert.match(plain, /navbar-logo/);
   assert.match(plain, /footer-registration/);
   assert.doesNotMatch(plain, /twc-brand|twc-favicon|member-twc/);
+});
+
+test("TWC-ONLY-LOOK: the cookie notice is navy on the TWC team pages and stays the Santé green on the promotion funnels of the same site", async () => {
+  const navy = /--sante-green:#1a237e;--sante-green-dark:#0d1b6e;/;
+  const before = TWC.meta_pixel_id;
+  (TWC as { meta_pixel_id: string }).meta_pixel_id = "123456789012345"; // a made-up number, not a real Pixel
+  try {
+    await withEnv(SET, async () => {
+      for (const host of [WWW, FRONT]) {
+        const team = await (await homeGet(req(host, "/"))).text();
+        assert.match(team, /no-meta-notice/, host);
+        assert.match(team, navy, host);
+        for (const [get, p] of [[packGet, "/funnel/membership-pack/"], [checkoutGet, "/funnel/membership-pack/checkout/"], [saleGet, "/funnel/upgrade-sale/"]] as const) {
+          const page = await (await get(req(host, p))).text();
+          assert.match(page, /no-meta-notice/, `${host}${p}`);
+          assert.doesNotMatch(page, navy, `${host}${p}`);
+        }
+      }
+    });
+  } finally { (TWC as { meta_pixel_id: string }).meta_pixel_id = before; }
 });

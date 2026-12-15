@@ -83,12 +83,12 @@ test("503 page: the button is the TWC navy only when asked; otherwise the Santé
   assert.doesNotMatch(other, /#1a237e/);
 });
 
-test("cookie notice: navy on the member site (member_site mark or twc: true); the Santé green on every other store", () => {
+test("cookie notice: navy only when twc: true is passed; the Santé green otherwise, even on a member_site-stamped site (funnels)", () => {
   const site = { ...SITE, meta_pixel_id: "123456789012345" }; // a made-up number, not a real Pixel
   const req = () => new Request("https://shop.negosyotest.com/");
   const base = { host: "shop.negosyotest.com", env: { apiBase: "http://api.test", secret }, events: ["PageView" as const] };
   const navy = /--sante-green:#1a237e;--sante-green-dark:#0d1b6e;/;
-  assert.match(metaPage({ ...base, request: req(), site: { ...site, member_site: true } }).markup.value, navy);
+  assert.doesNotMatch(metaPage({ ...base, request: req(), site: { ...site, member_site: true } }).markup.value, navy);
   assert.match(metaPage({ ...base, request: req(), site, twc: true }).markup.value, navy);
   assert.doesNotMatch(metaPage({ ...base, request: req(), site: { ...site, member_site: true }, twc: false }).markup.value, navy);
   const other = metaPage({ ...base, request: req(), site }).markup.value;

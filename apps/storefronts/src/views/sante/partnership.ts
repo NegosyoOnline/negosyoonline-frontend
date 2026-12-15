@@ -13,7 +13,6 @@ import type { MediaAsset, MediaList } from "../../lib/media-api.ts";
 import { dateText, mediaLibrary, type Filters } from "./media.ts";
 import { ACADEMY_PATH, courseHref, lessonHref } from "./training.ts";
 import { safeImage } from "./format.ts";
-import { asset } from "../../lib/assets.ts";
 
 export const PARTNERSHIP_PATH = "/dashboard/partnership/";
 export { ACADEMY_PATH };
@@ -29,8 +28,8 @@ export const STORE_INBOX_PATH = "/dashboard/partnership/store-inbox/"; // Store 
 export const STORE_SMS_PATH = "/dashboard/partnership/store-sms/"; // Store SMS (ClickUp z8uq9mpued, S4 of the sales menus)
 export const STORE_EMAIL_PATH = "/dashboard/partnership/store-email/"; // Email Marketing (ClickUp z8uq9mrxen, EMAIL-MARKETING-MENU)
 
-const SVG = (d: string, size = 16): Markup => html`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d.split("|").map((p) => html`<path d="${p}"/>`)}</svg>`;
-const I = {
+export const SVG = (d: string, size = 16): Markup => html`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d.split("|").map((p) => html`<path d="${p}"/>`)}</svg>`;
+export const I = {
   crown: "M3 8l4 4 5-7 5 7 4-4-2 11H5z", copy: "M9 9h11v11H9z|M5 15H4V4h11v1", check: "M5 12.5l4.5 4.5L19 7.5", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z|M21 21l-4.3-4.3",
   target: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z|M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", users: "M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2|M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z|M22 20v-2a4 4 0 0 0-3-3.9|M16 3.1a4 4 0 0 1 0 7.8",
   cap: "M2 9l10-5 10 5-10 5z|M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5", photo: "M3 5h18v14H3z|M3 16l5-5 4 4 3-3 6 6|M8.5 9.5h.01", sliders: "M4 6h10|M18 6h2|M4 12h4|M12 12h8|M4 18h12|M20 18h0|M14 4v4|M8 10v4|M16 16v4",
@@ -64,7 +63,7 @@ function avColor(name: string): string {
 }
 const who = (name: string, sub: string): Markup => html`<div class="phq-who"><span class="who-av" style="background:${avColor(name)}" aria-hidden="true">${initials(name)}</span><span><span class="who-n">${name}</span>${sub ? html`<span class="who-s">${sub}</span>` : ""}</span></div>`;
 
-function cardHead(icon: string, title: string, sub: string): Markup {
+export function cardHead(icon: string, title: string, sub: string): Markup {
   return html`<div class="fn-head"><div class="card-title-wrap"><span class="card-chip">${SVG(icon, 15)}</span><div><div class="card-title">${title}</div><div class="card-sub">${sub}</div></div></div></div>`;
 }
 
@@ -85,11 +84,11 @@ function prospectRow(p: Prospect): Markup {
 
 function prospectsSection(hub: Hub, ownerList?: Markup): Markup {
   if (ownerList) {
-    return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects">
+    return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects" hidden>
   <section class="phq-card phq-store">${cardHead(I.target, "Prospects", "Everyone who visited your store, by stage")}${ownerList}</section></div>`;
   }
   const rows = hub.prospects.slice(0, 200);
-  return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects">
+  return html`<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects" hidden>
   <section class="phq-card phq-store">
     <div class="fn-head"><div class="card-title-wrap"><span class="card-chip">${SVG(I.target, 15)}</span><div><div class="card-title">Prospects</div><div class="card-sub">Everyone who opened your referral link and has not paid yet</div></div></div>
       <label class="jr-pr-tools jr-in-head">${SVG(I.search, 20)}<input class="jr-pr-q" type="search" placeholder="Search prospects…" aria-label="Search prospects" data-phq-search="prospects"></label></div>
@@ -178,7 +177,7 @@ function academySection(a: AcademyData): Markup {
   const courses = a.state === "ok" ? a.courses : [];
   const n = academyCount(courses);
   const next = nextCourse(courses);
-  return html`<div id="phq-sec-academy" class="phq-sec" data-phq-sec="academy" hidden>
+  return html`<div id="phq-sec-academy" class="phq-sec" data-phq-sec="academy">
   <section class="phq-card">
     ${cardHead(I.cap, "Academy", "Your courses and progress")}
     ${a.state === "failed" ? html`<p class="phq-empty" data-phq="academy-failed">Your courses could not load right now. Please try again shortly.</p>`
@@ -203,43 +202,17 @@ function mediaSection(m: MediaData): Markup {
   </section></div>`;
 }
 
-/* Legacy Distributor (ClickUp z8uq9mq99c; Coach Ed, 2026-12-06): a menu item right after Media Library, only for the account the backend names (capabilities.legacy_distributor). The same Legacy
-   Distributor screen as the former My Team tab, drawn by js/store-distributors.js into the panel when the item opens (js/pack-partnership.js); its script and sheet load only when this section is drawn. */
-function legacySection(): Markup {
-  return html`<div id="phq-sec-legacy" class="phq-sec" data-phq-sec="legacy" hidden>
-  <section class="phq-card phq-store">${cardHead(I.users, "Legacy Subscribers", "A legacy TWC list, not the official distributor list")}
-  <div class="sms-app so-legacy" id="pp-dash-legacy" data-dist-sample="${asset("data/distributors-sample.csv")}"><div id="phq-legacy-panel"></div></div>
-  </section></div>`;
-}
+/* Settings and Legacy Subscribers left this menu (Coach Ed, 2026-12-15, PARTNERSHIP-MENU): Settings is gone; Legacy Subscribers is in the Command Center (src/views/sante/command-center.ts). */
 
-/* Settings: the partner's own details, all read from what the page already has (the hub and the member): the referral username and link, the membership and the current rank, and how the link works.
-   No Botcake, Pancake or token fields (parent z8uq9mn1uq). PARTNER-UI-UPDATE-1-FIX-2 G7: populated for a fully onboarded distributor. */
-function settingsSection(hub: Hub, rank: unknown, distributor: boolean): Markup {
-  const r = rankState(rank);
-  return html`<div id="phq-sec-settings" class="phq-sec" data-phq-sec="settings" hidden>
-  <section class="phq-card">
-    ${cardHead(I.sliders, "Settings", "Your referral details")}
-    <dl class="set-list" data-phq="settings">
-      <div><dt>Referral username</dt><dd>${hub.referral_username || html`<span class="muted">Coming soon</span>`}</dd></div>
-      <div><dt>Referral link</dt><dd>${hub.referral_link
-        ? html`<span class="set-link tnum" title="${hub.referral_link}">${hub.referral_link}</span> <button class="phq-btn phq-btn-sm" type="button" data-phq-copy="${hub.referral_link}" data-phq-msg="Referral link copied.">Copy</button>`
-        : html`<span class="muted">${NO_LINK}</span>`}</dd></div>
-      <div><dt>Membership</dt><dd><span class="badge b-lead">${distributor ? "Distributor" : "Member"}</span></dd></div>
-      <div><dt>Current rank</dt><dd data-phq="settings-rank">${r.label}</dd></div>
-    </dl>
-    <p class="card-sub">Share your referral link. Everyone who joins through it becomes part of your team, and you can follow them under Contacts.</p>
-  </section></div>`;
-}
-
-export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean; email?: boolean; legacy?: boolean; ownerProspects?: Markup; ownerTeam?: Markup; ownTeam?: Markup };
+export type PartnershipInput = { hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean; email?: boolean; ownerProspects?: Markup; ownerTeam?: Markup; ownTeam?: Markup };
 
 /** What the shell (hero and menu) needs from the member: the hub (referral link, Prospects and My Team counts), the rank, the Academy and Media Library counts.
     `storeList` and `storeTeam` are true when the Prospects / My Team body is the store-wide one (the owner), whose count the menu does not show. */
-export type Frame = { hub: Hub; rank: unknown; academy: { done: number; total: number }; media: number; sms: boolean; owner: boolean; email?: boolean; storeList?: boolean; storeTeam?: boolean; legacy?: boolean };
+export type Frame = { hub: Hub; rank: unknown; academy: { done: number; total: number }; media: number; sms: boolean; owner: boolean; email?: boolean; storeList?: boolean; storeTeam?: boolean };
 /** A frame with nothing read yet (the store pages when a read fails, and the tests). */
 export const EMPTY_FRAME: Frame = { hub: EMPTY_HUB, rank: null, academy: { done: 0, total: 0 }, media: 0, sms: false, owner: true };
 export type StoreKey = "contacts" | "sms" | "inbox" | "email";
-export type MenuKey = "prospects" | "team" | "academy" | "media" | "legacy" | "settings" | "referral-links" | StoreKey;
+export type MenuKey = "prospects" | "team" | "academy" | "media" | "referral-links" | StoreKey;
 
 /** The vertical menu (column 1): one list for every page that draws the Partnership tabs. On the Partnership page the own items are buttons that switch the body in place
     (`linked` false); on a store page they are links back to it (#key), and the store item for that page is the current one. SMS Marketing sits below My Team and is never shown twice:
@@ -268,13 +241,14 @@ export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Mar
     ? html`<a class="sec-tab${active === "email" ? " active" : ""}" href="${STORE_EMAIL_PATH}"${active === "email" ? html` aria-current="page"` : ""} data-phq="store-email-tab">${body(I.mail, "Email Marketing", null)}</a>`
     : "";
   return html`<div class="sec-tabs" aria-label="Partnership sections"${linked ? "" : html` role="tablist" aria-orientation="vertical" data-phq-tabs`}>
-    ${links}${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "Contacts", f.storeTeam ? null : f.hub.team.length)}${inbox}${sms}${email}${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${own("media", I.photo, "Media Library", f.media)}${f.legacy ? own("legacy", I.users, "Legacy Subscribers", null) : ""}${own("settings", I.sliders, "Settings", null)}
+    ${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${links}${own("prospects", I.target, "Prospects", f.storeList ? null : f.hub.prospects.length)}${own("team", I.users, "Contacts", f.storeTeam ? null : f.hub.team.length)}${inbox}${sms}${email}${own("media", I.photo, "Media Library", f.media)}
   </div>`;
 }
 
 /** The one Partnership frame: the rank hero, then two columns, the menu and the body. `page` is the wrapper's data-md-page. */
 export function partnershipFrame(f: Frame, o: { page: string; active: MenuKey; linked: boolean; body: Markup }): Markup {
-  return html`<div class="pd md-plain phq" data-md-page="${o.page}">
+  /* Academy is the default item (Coach Ed, 2026-12-15); the owner's frame also says where Legacy Subscribers went (js/pack-partnership.js sends an old #legacy there) */
+  return html`<div class="pd md-plain phq" data-md-page="${o.page}" data-phq-default="academy"${f.owner ? html` data-phq-cc="1"` : ""}>
   ${rankHero(f.rank)}
   <div class="phq-cols">
     ${partnershipMenu(f, o.active, o.linked)}
@@ -314,9 +288,9 @@ export function storeCard(icon: "users" | "chat" | "target" | "mail", title: str
 /** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing item. `rank` is the member's rank slug (anything else is no rank). */
 export function partnershipContent(v: PartnershipInput): Markup {
   const n = v.academy.state === "ok" ? academyCount(v.academy.courses) : { done: 0, total: 0 };
-  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, email: v.email === true, storeList: v.ownerProspects !== undefined, storeTeam: v.ownerTeam !== undefined || v.ownTeam !== undefined, legacy: v.legacy === true && v.ownerTeam !== undefined };
+  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, email: v.email === true, storeList: v.ownerProspects !== undefined, storeTeam: v.ownerTeam !== undefined || v.ownTeam !== undefined };
   return partnershipFrame(frame, {
-    page: "partnership", active: "prospects", linked: false,
-    body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub, v.ownerTeam, v.ownTeam)}${academySection(v.academy)}${mediaSection(v.media)}${frame.legacy ? legacySection() : ""}${settingsSection(v.hub, v.rank, v.sms)}`,
+    page: "partnership", active: "academy", linked: false,
+    body: html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub, v.ownerTeam, v.ownTeam)}${academySection(v.academy)}${mediaSection(v.media)}`,
   });
 }

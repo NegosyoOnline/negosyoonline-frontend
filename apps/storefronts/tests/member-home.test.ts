@@ -136,7 +136,7 @@ test("the bar shows Home, Products, Orders and Partnership, no More menu; the Ea
   const body = await home({});
   const nav = body.slice(body.indexOf('<ul class="pdn-links"'), body.indexOf("</nav>"));
   const labels = [...nav.matchAll(/<li><a href="([^"]+)"[^>]*>([^<]+)<\/a><\/li>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(labels, ["Home /dashboard/", "Products /dashboard/products/", "Orders /dashboard/sales/", "Partnership /dashboard/partnership/referral-links/"]);
+  assert.deepEqual(labels, ["Home /dashboard/", "Products /dashboard/products/", "Orders /dashboard/sales/", "Partnership /dashboard/partnership/"]);
   assert.doesNotMatch(nav.slice(0, nav.indexOf('<div class="pdn-actions">')), /Membership|>Help<|Training|Media Library|Affiliate Hub|More/);
   assert.match(body.slice(body.indexOf("data-pdn-user-pop"), body.indexOf("</nav>")), /My Purchases/); // in the name dropdown, not the bar (2026-12-04)
   assert.match(nav, /aria-label="Notifications"/);
@@ -576,7 +576,7 @@ const pageOf = async (fn: (d: Dash) => Promise<Response>, extra: Record<string, 
 test("the bottom navigation: Home, Products, Orders and Partnership, no More button; My Purchases, Membership and Help are not tabs", async () => {
   const nav = bottomNavOf(await home({ cards: cardsOf(card()) }));
   const links = [...nav.matchAll(/<a class="mbn-item[^"]*" href="([^"]+)"[^>]*>[^]*?<span class="mbn-label">([^<]+)<\/span>/g)].map((m) => `${m[2]} ${m[1]}`);
-  assert.deepEqual(links, ["Home /dashboard/", "Products /dashboard/products/", "Orders /dashboard/sales/", "Partnership /dashboard/partnership/referral-links/"]);
+  assert.deepEqual(links, ["Home /dashboard/", "Products /dashboard/products/", "Orders /dashboard/sales/", "Partnership /dashboard/partnership/"]);
   assert.doesNotMatch(nav, /mbn-more|data-mbn-more|>More<|Training|Media Library|Affiliate Hub/);
   assert.doesNotMatch(nav, /\/dashboard\/orders\/|My Purchases/);
   assert.equal(nav.split("<svg").length - 1, 4); // an outline icon above each of the four labels

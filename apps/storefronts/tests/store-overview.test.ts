@@ -145,3 +145,18 @@ test("mobile: the sheet has the 599px phone rules and no fixed width over 375px"
   assert.doesNotMatch(css, /(^|[^-])width:\s*(3[8-9]\d|[4-9]\d\d|\d{4,})px/m);
   assert.doesNotMatch(css, /:focus[^{]*\{[^}]*(gold|#D9A21B|#c9a|#b8)/i);
 });
+
+test("traffic and conversion uses dash's markup and row rules: label, bar track, bold value per row, then the two rates and the footnote", () => {
+  const t = draw();
+  const rows = has(t.body, "ov-tr-list")[0].all((n) => n.tagName === "LI");
+  assert.equal(rows.length, 4);
+  for (const li of rows) {
+    const kids = li.all((n) => n.tagName === "SPAN" || n.tagName === "STRONG").map((n) => n.classList.contains("ov-tr-lbl") ? "lbl" : n.classList.contains("ov-tr-track") ? "track" : n.classList.contains("ov-tr-fill") ? "fill" : n.tagName === "STRONG" ? "val" : "?");
+    assert.deepEqual(kids, ["lbl", "track", "fill", "val"]);
+  }
+  assert.equal(has(t.body, "ov-tr-conv").length, 1);
+  assert.equal(has(t.body, "ov-tr-note").length, 1);
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-overview.css"), "utf8");
+  for (const sel of [".ov-tr-list", ".ov-tr-list li", ".ov-tr-lbl", ".ov-tr-track", ".ov-tr-fill", ".ov-tr-list strong", ".ov-tr-conv", ".ov-tr-note", ".ov-tp-name", ".ov-rank"]) assert.ok(css.includes(`.sms-app ${sel} {`), sel);
+  assert.match(css, /\.ov-tr-list li \{ display: grid; grid-template-columns: 148px minmax\(0, 1fr\) minmax\(48px, auto\)/);
+});

@@ -219,3 +219,25 @@ html[data-theme="dark"] .sms-app { --ov-green: #5FD3A2; --ov-amber: #F2C055; --o
 /* Phones: no stray top border on the first row of Needs action; Add order label lines up with the other tab labels */
 @media (max-width: 599.98px) {
   .sms-app .ov-need-item:nth-child(-n+2) { border-top: 0; }
+
+/* Top products and Traffic and conversion: the dash rules (apps/dash dash.css at 512c667) the first port left out (ClickUp z8uq9m92fv, 2e fix round 1) */
+.sms-app .ov-row { display: flex; flex-wrap: wrap; gap: 16px; }
+.sms-app .ov-tp-table td.ov-num:last-child { color: var(--ov-blue); font-weight: 700; }
+.sms-app .ov-tp-name { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sms-app .ov-tp-name > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.sms-app .ov-rank { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--card-line); font-size: 14px; font-weight: 700; color: var(--text-2); }
+.sms-app .ov-rank-1 { background: var(--ov-bar); border-color: var(--ov-bar); color: #fff; }
+.sms-app .ov-tp-none { margin: 12px 0 0; font-size: 15px; color: var(--text-2); }
+.sms-app .ov-tr h2 { color: var(--ov-amber); }
+.sms-app .ov-tr-list { list-style: none; margin: 16px 0 0; padding: 18px 0 0; border-top: 1px solid var(--card-line); display: flex; flex-direction: column; gap: 14px; }
+.sms-app .ov-tr-list li { display: grid; grid-template-columns: 148px minmax(0, 1fr) minmax(48px, auto); align-items: center; gap: 14px; }
+.sms-app .ov-tr-lbl { font-size: 15px; color: var(--text-2); white-space: nowrap; }
+.sms-app .ov-tr-track { display: block; height: 10px; border-radius: 999px; background: var(--ov-in); overflow: hidden; }
+.sms-app .ov-tr-fill { display: block; height: 100%; border-radius: 999px; background: var(--ov-bar); }
+.sms-app .ov-tr-list strong { text-align: right; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ov-amber); }
+.sms-app .ov-tr-conv { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--card-line); }
+.sms-app .ov-tr-conv div { display: flex; flex-direction: column; gap: 4px; }
+.sms-app .ov-tr-conv span { font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.sms-app .ov-tr-conv strong { font-size: 24px; font-weight: 700; color: var(--ov-amber); font-variant-numeric: tabular-nums; }
+.sms-app .ov-tr-note { margin: 14px 0 0; font-size: 14px; color: var(--text-2); }
+@media (max-width: 599.98px) { .sms-app .ov-tr-list li { grid-template-columns: 132px minmax(0, 1fr) minmax(40px, auto); gap: 10px; } }

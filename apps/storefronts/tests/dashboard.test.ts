@@ -645,3 +645,10 @@ test("the dashboard details post lowercases both usernames (Santé usernames are
   const sent = f.calls.find((c) => c.path === "member/registration/details")!.body;
   assert.deepEqual([sent.desired_username, sent.alternate_username], ["esaron11", "emmanuelsaron11"]);
 });
+test("the dashboard details post keeps a-z and 0-9 only in both usernames", async () => {
+  const f = fake({ "member/me": [ME], "member/registration/details": [ok({ registration: REG, mobile: MOBILE })] });
+  await registrationPost(dashOf(f), "details", { date_of_birth: "1990-03-07", desired_username: "Radfadfasf23123!!!!!", alternate_username: "E Saron.11" });
+  const sent = f.calls.find((c) => c.path === "member/registration/details")!.body;
+  assert.deepEqual([sent.desired_username, sent.alternate_username], ["radfadfasf23123", "esaron11"]);
+});
+

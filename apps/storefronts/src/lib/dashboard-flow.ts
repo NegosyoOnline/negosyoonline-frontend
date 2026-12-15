@@ -19,7 +19,7 @@ import {
   registrationMobileSend, registrationMobileVerify,
   type Calls, type DeliveryAddress, type MemberPack, type MobileCheck, type OrderCard, type PackRefusal, type RegistrationCard,
 } from "./pack-api.ts";
-import { memberEmail } from "./pack-api.ts";
+import { santeUsername, memberEmail } from "./pack-api.ts";
 import { confirmEmailRedirect } from "./email-confirm-flow.ts";
 import { memberNotices } from "./notices-api.ts";
 import { neutralDocument, neutralNotFound } from "../views/neutral.ts";
@@ -341,7 +341,7 @@ export async function registrationPost(d: Dash, kind: Kind, text: Record<string,
   const r =
     kind === "mobile_send" ? await registrationMobileSend({ ...a, mobile: (text.mobile ?? "").trim() || undefined }, d.calls)
     : kind === "mobile_verify" ? await registrationMobileVerify({ ...a, code: (text.code ?? "").trim() }, d.calls)
-    : await registrationDetails({ ...a, date_of_birth: (text.date_of_birth ?? "").trim(), ...dobParts(text), desired_username: (text.desired_username ?? "").toLowerCase(), alternate_username: (text.alternate_username ?? "").toLowerCase(), ...termsOf(text), ...addressOf(text) }, d.calls);
+    : await registrationDetails({ ...a, date_of_birth: (text.date_of_birth ?? "").trim(), ...dobParts(text), desired_username: santeUsername(text.desired_username), alternate_username: santeUsername(text.alternate_username), ...termsOf(text), ...addressOf(text) }, d.calls);
   if (r.state === "ok") return redirect(`${PURCHASES_PATH}#pp-dash-orders`); // the order cards (the registration card is gone once saved)
   if (r.state === "unavailable") return neutralNotFound();
   if (r.state === "failed") return tryAgain();

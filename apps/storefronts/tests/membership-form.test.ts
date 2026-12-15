@@ -154,3 +154,10 @@ test("posting the form lowercases both usernames before the details post (Santé
   const sent = a.calls.find((c) => c.path === "member/registration/details")!.body;
   assert.deepEqual([sent.desired_username, sent.alternate_username], ["esaron11", "emmanuelsaron11"]);
 });
+test("posting the form keeps a-z and 0-9 only in both usernames", async () => {
+  const a = fake({ "member/me": [me({ registration_required: true })], "member/registration/details": [ok({ pack: null, registration: REG })] });
+  await membershipFormPost(dashOf(a, FORM_URL), { ...FORM, desired_username: "Radfadfasf23123!!!!!", alternate_username: "E Saron.11" });
+  const sent = a.calls.find((c) => c.path === "member/registration/details")!.body;
+  assert.deepEqual([sent.desired_username, sent.alternate_username], ["radfadfasf23123", "esaron11"]);
+});
+

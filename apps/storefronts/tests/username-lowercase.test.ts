@@ -44,5 +44,15 @@ test("the details gate checks the lowercased value, so uppercase typing is never
 test("the owner entry form lowercases as typed and on save, and says lowercase in its hint", () => {
   const src = readFileSync(path.join(JS, "store-pack-orders.js"), "utf8");
   assert.match(src, /8 to 20 lowercase letters or numbers\./);
-  assert.match(src, /desired_username: st\.u1\.trim\(\)\.toLowerCase\(\), alternate_username: st\.u2\.trim\(\)\.toLowerCase\(\)/);
+  assert.match(src, /desired_username: an\(st\.u1\), alternate_username: an\(st\.u2\)/);
+});
+
+test("the shared helper keeps a-z and 0-9 only: symbols, spaces, punctuation and accents go as typed or pasted, and the caret follows", () => {
+  const on = run(), u = field("desired_username", "Radfadfasf23123!!!!!"), alt = field("alternate_username", "E Saron.11");
+  on.input({ target: u }); on.input({ target: alt });
+  assert.equal(u.value, "radfadfasf23123"); assert.equal(alt.value, "esaron11");
+  const acc = field("desired_username", "Ángel!x"); acc.selectionStart = acc.selectionEnd = 6; on.input({ target: acc });
+  assert.equal(acc.value, "ngelx"); assert.deepEqual(acc.ranges, [[4, 4]]);
+  const sub = field("alternate_username", "Ana Cruz-9"); on.submit({ target: { elements: { alternate_username: sub } } });
+  assert.equal(sub.value, "anacruz9");
 });

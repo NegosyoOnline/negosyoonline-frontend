@@ -19,7 +19,7 @@ import { localMobile } from "./checkout-flow.ts";
 import { redirect } from "./member.ts";
 import { onboardingPurchase } from "./meta.ts";
 import {
-  accessRead, accessRedeem, accessRenew, addressZip, onboardingAddress, onboardingDetails, onboardingState,
+  accessRead, accessRedeem, accessRenew, addressZip, onboardingAddress, onboardingDetails, onboardingState, santeUsername,
   type Calls, type OnboardingState, type PackRefusal, type PackResult,
 } from "./pack-api.ts";
 import { neutralDocument } from "../views/neutral.ts";
@@ -175,7 +175,7 @@ export const detailsPost = (f: ObFlow, text: Record<string, string>) =>
   step(f, "details", text, (token) => onboardingDetails({
     ...base(f), token,
     dob_year: digits(text.dob_year), dob_month: digits(text.dob_month), dob_day: digits(text.dob_day),
-    desired_username: (text.desired_username ?? "").toLowerCase(), alternate_username: (text.alternate_username ?? "").toLowerCase(), terms: !!text.terms,
+    desired_username: santeUsername(text.desired_username), alternate_username: santeUsername(text.alternate_username), terms: !!text.terms,
     agreement_version_id: /^[0-9]{1,9}$/.test(text.agreement_version_id ?? "") ? text.agreement_version_id! : "",
   }, f.calls), "details");
 

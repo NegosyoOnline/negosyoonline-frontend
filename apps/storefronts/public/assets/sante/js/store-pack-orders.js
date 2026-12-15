@@ -33,6 +33,7 @@
   function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, addr: {}, contact: {}, price: {}, dlg: null, modal: null, page: 1, busy: false }; }
   S = fresh();
 
+  function an(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); } /* a Santé username is a-z and 0-9 only */
   function byId(id) { return document.getElementById(id); }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
   function add(parent) { for (var i = 1; i < arguments.length; i++) { if (arguments[i]) parent.appendChild(arguments[i]); } return parent; }
@@ -273,7 +274,7 @@
     }
     function text(key, label, hint) {
       var i = D.el("input", { type: "text", maxlength: "20", autocomplete: "off", autocapitalize: "none" }); i.value = st[key === "desired_username" ? "u1" : "u2"];
-      i.addEventListener("input", function () { var v = i.value, l = v.toLowerCase(); if (v !== l) { var a = i.selectionStart, b = i.selectionEnd; i.value = l; try { i.setSelectionRange(a, b); } catch (e) { /* no caret */ } } st[key === "desired_username" ? "u1" : "u2"] = i.value; delete st.errs[key]; });
+      i.addEventListener("input", function () { var v = i.value, n = v.toLowerCase().replace(/[^a-z0-9]/g, ""); if (v !== n) { var a = i.selectionStart, b = i.selectionEnd; i.value = n; try { i.setSelectionRange(v.slice(0, a).toLowerCase().replace(/[^a-z0-9]/g, "").length, v.slice(0, b).toLowerCase().replace(/[^a-z0-9]/g, "").length); } catch (e) { /* no caret */ } } st[key === "desired_username" ? "u1" : "u2"] = i.value; delete st.errs[key]; });
       var w = field(label, i, "re-" + key, st.errs[key]); if (!st.errs[key]) add(w, h("p", "po-sub", hint)); return w;
     }
     function paint() {
@@ -310,7 +311,7 @@
       st.errs = e; st.note = "";
       if (Object.keys(e).length) { paint(); focusFirst(e); return; }
       if (F && !F.pickerOk()) return; /* the picker shows its own error or the ZIP pop-up */
-      var body = { date_of_birth: yy + "-" + pad2(mm) + "-" + pad2(dd), desired_username: st.u1.trim().toLowerCase(), alternate_username: st.u2.trim().toLowerCase(), };
+      var body = { date_of_birth: yy + "-" + pad2(mm) + "-" + pad2(dd), desired_username: an(st.u1), alternate_username: an(st.u2), };
       if (typeof ver === "number") body.state_version = ver;
       if (F) { body.delivery_address = F.body(); delete body.delivery_address.zip; } /* the contract takes the seven keys of the member form; the server derives the ZIP */
       st.busy = true; go.setAttribute("aria-busy", "true");

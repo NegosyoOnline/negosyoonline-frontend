@@ -211,16 +211,66 @@ test("Mark registered: a 422 assigned_username error shows under the choice", as
   assert.ok(d.$("rg-un-err"));
 });
 
-test("Mark registered: a row with no second choice shows no radio and still sends desired", async () => {
+test("Mark registered: a row with no second choice shows first choice and Another username, and still sends desired", async () => {
   const seen = [];
   const one = reg({ id: "mem_2", status: "in_registration", state_version: 3, details: { ...DETAILS, alternate_username: "" } });
   const d = boot({ lists: { to_register: [one] }, handlers: { "POST mem_2/registered/": (body, res) => { seen.push(body); return res(200, {}); } } });
   await d.show(); await d.tab("registrations");
   d.press(d.root, "Mark registered").fire("click"); await settle();
-  assert.equal(d.$("rg-un-desired"), null); assert.equal(d.$("rg-un-alternate"), null);
+  assert.ok(d.$("rg-un-desired")); assert.equal(d.$("rg-un-alternate"), null); assert.ok(d.$("rg-un-other"));
   d.$("rg-sid").value = "SA-9"; d.$("rg-sid").fire("input");
   d.press(d.root, "Mark registered").fire("click"); await settle();
   assert.deepEqual(seen[0], { state_version: 3, sante_member_id: "SA-9", assigned_username: "desired" });
+});
+
+test("Mark registered: no username input until Another username is picked; then it filters to a-z and 0-9 and the body carries other_username", async () => {
+  const seen = [];
+  const d = boot({ handlers: { "POST mem_2/registered/": (body, res) => { seen.push(body); return res(200, {}); } } });
+  await d.show(); await d.tab("registrations");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.equal(d.$("rg-other"), null, "no input yet");
+  assert.ok(d.text(d.root).includes("Another username"));
+  const other = d.$("rg-un-other"); other.checked = true; other.fire("change");
+  const inp = d.$("rg-other"); assert.ok(inp, "the input appears");
+  assert.equal(inp.getAttribute("maxlength"), "20"); assert.equal(inp.getAttribute("autocapitalize"), "none"); assert.equal(inp.getAttribute("autocomplete"), "off");
+  assert.ok(d.text(d.root).includes("8 to 20 lowercase letters or numbers."));
+  inp.value = "Radfadfasf23123!!!!!"; inp.fire("input"); assert.equal(inp.value, "radfadfasf23123");
+  inp.value = "E Saron.11"; inp.fire("input"); assert.equal(inp.value, "esaron11");
+  inp.value = "Ångel Pérez-9"; inp.fire("input"); assert.equal(inp.value, "ngelprez9");
+  inp.value = "radfadfasf23123"; inp.fire("input");
+  d.$("rg-sid").value = "SA-9"; d.$("rg-sid").fire("input");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.deepEqual(seen[0], { state_version: 3, sante_member_id: "SA-9", assigned_username: "other", other_username: "radfadfasf23123" });
+});
+
+test("Mark registered: picking a name again removes the input and sends no other_username; a 422 other_username error shows under the input", async () => {
+  const seen = [];
+  const d = boot({ handlers: { "POST mem_2/registered/": (body, res) => { seen.push(body); return body.assigned_username === "other" ? res(422, err("invalid_success", "Check the highlighted fields.", { other_username: ["That username is taken."] })) : res(200, {}); } } });
+  await d.show(); await d.tab("registrations");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  let o = d.$("rg-un-other"); o.checked = true; o.fire("change");
+  const dsr = d.$("rg-un-desired"); dsr.checked = true; dsr.fire("change");
+  assert.equal(d.$("rg-other"), null, "input gone again");
+  o = d.$("rg-un-other"); o.checked = true; o.fire("change");
+  d.$("rg-other").value = "takenname1"; d.$("rg-other").fire("input");
+  d.$("rg-sid").value = "SA-9"; d.$("rg-sid").fire("input");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.equal(seen[0].other_username, "takenname1");
+  assert.ok(d.text(d.root).includes("That username is taken."));
+  assert.equal(d.$("rg-other-err").getAttribute("role"), "alert");
+  assert.equal(d.$("rg-other").getAttribute("aria-invalid"), "true");
+  d.$("rg-un-desired").checked = true; d.$("rg-un-desired").fire("change");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.ok(!("other_username" in seen[1]), "not sent for a named choice");
+});
+
+test("Mark registered: with no usable desired name the radios still offer Another username", async () => {
+  const none = reg({ id: "mem_2", status: "in_registration", state_version: 3, details: { ...DETAILS, desired_username: "", alternate_username: "" } });
+  const d = boot({ lists: { to_register: [none] } });
+  await d.show(); await d.tab("registrations");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  assert.equal(d.$("rg-un-desired"), null); assert.equal(d.$("rg-un-alternate"), null);
+  assert.equal(d.$("rg-un-other").checked, true); assert.ok(d.$("rg-other"), "the only option is Another username, so its input shows");
 });
 
 test("Santé usernames are lowercase only: an older row saved as ESaron11 shows esaron11 and emmanuelsaron11 in the details and in the Mark registered choice", async () => {

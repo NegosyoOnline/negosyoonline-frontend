@@ -270,3 +270,10 @@ test("the onboarding details post lowercases both usernames (Santé usernames ar
   const sent = f.calls.find((c) => c.path === "onboarding/details")!.body;
   assert.deepEqual([sent.desired_username, sent.alternate_username], ["esaron11", "emmanuelsaron11"]);
 });
+test("the onboarding details post keeps a-z and 0-9 only in both usernames", async () => {
+  const f = fake({ "onboarding/state": [ok(state({ step: "details" }))], "onboarding/details": [ok(state({ step: "done" }))] });
+  await detailsPost(flowOf(f), { dob_year: "1990", dob_month: "2", dob_day: "3", desired_username: "Radfadfasf23123!!!!!", alternate_username: "E Saron.11", terms: "1", agreement_version_id: "7" });
+  const sent = f.calls.find((c) => c.path === "onboarding/details")!.body;
+  assert.deepEqual([sent.desired_username, sent.alternate_username], ["radfadfasf23123", "esaron11"]);
+});
+

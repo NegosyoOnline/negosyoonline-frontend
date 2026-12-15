@@ -9,6 +9,7 @@ import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { ownerApi } from "../src/lib/owner-flow.ts";
 import { planOf, type Plan } from "../src/lib/member-owner.ts";
+import { commandCenterContent, ccModuleAssets } from "../src/views/sante/command-center.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex");
@@ -120,4 +121,11 @@ test("the media sheet is scoped to .ml-root and never gold", () => {
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-media.css"), "utf8");
   assert.match(css, /\.ml-root \.ml-input:focus/);
   assert.doesNotMatch(css, /gold|#c59a3b|#d4af37/i);
+});
+
+test("Command Center: the media item draws its panel and data-cc-mount NOStoreMedia, and the page loads its script and sheet", () => {
+  const h = commandCenterContent(false).value;
+  assert.match(h, /<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" data-cc-mount="NOStoreMedia"[^>]*>[^]*?<div id="phq-media-panel"><\/div>/);
+  assert.doesNotMatch(h.slice(h.indexOf('id="phq-sec-media"'), h.indexOf('id="phq-sec-product-information"')), /cc-soon/);
+  assert.ok(ccModuleAssets().scripts.includes("js/store-media.js") && ccModuleAssets().styles.includes("css/pack-store-media.css"));
 });

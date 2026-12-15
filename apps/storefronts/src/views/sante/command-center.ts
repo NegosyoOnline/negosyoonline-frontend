@@ -31,7 +31,7 @@ export const commandCenterDefault = (_legacy?: boolean): CommandCenterKey => "ov
 export type CcModule = { global: string; scripts: readonly string[]; styles: readonly string[] };
 export const CC_MODULES: Partial<Record<CommandCenterKey, CcModule>> = {
   // 2e Overview
-  overview: undefined,
+  overview: { global: "NOStoreOverview", scripts: ["js/store-overview.js"], styles: ["css/pack-store-overview.css"] },
   // 2b Training
   training: { global: "NOStoreTraining", scripts: ["js/tus.js", "js/store-training.js"], styles: ["css/pack-store-training.css"] },
   // 2c Media Library

@@ -165,8 +165,10 @@
     });
   }
   /* The Journey (journey.js) links here with ?order=<id>: open that order once, after the first load of the list. */
-  var wanted = null;
+  var wanted = null, filterRead = false;
   function deepLink() {
+    /* The Overview's Needs action cards (ClickUp z8uq9muqqw) link here with ?filter=review|ready|needs_attention: the card is selected once, after the first load. */
+    if (!filterRead) { filterRead = true; var fm = /[?&]filter=(review|ready|needs_attention)(?:&|$)/.exec(location.search || ""); if (fm) { S.filter = fm[1]; resetPage(); render(); } }
     if (wanted === null) { var m = /[?&]order=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(location.search || ""); wanted = m ? m[1] : ""; }
     var id = wanted; wanted = "";
     if (!id || !find(id)) return;

@@ -47,6 +47,11 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   const filter = (): Obj => (query.filter !== undefined && FILTER.test(query.filter) ? { filter: query.filter } : {});
 
   if (GET && rest === "ping") return to("ping");
+  // Overview figures (ClickUp z8uq9muqqw): the Command Center Overview reads its figures with one POST, no body fields (Django takes the store from the session)
+  if (POST && rest === "overview") return to("overview");
+  // Members who SNS last month (ClickUp z8uq9muqqw): the list upload is a multipart POST the proxy sends on itself (ownerApi), the list read is a plain POST
+  if (POST && rest === "overview/sns") return to("overview/sns");
+  if (POST && rest === "overview/sns/list") return to("overview/sns/list");
   // Package orders and Registrations
   // J&T bulk file (ClickUp z8uq9mrmka): one POST, the .xls of every Ready-to-ship order of the store (Django answers 422 when there is none)
   if (POST && rest === "jnt-export") return to("jnt-export", {}, true);

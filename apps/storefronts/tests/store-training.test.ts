@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { planOf } from "../src/lib/member-owner.ts";
+import { CC_MODULES, commandCenterContent, ccModuleAssets } from "../src/views/sante/command-center.ts";
 import { makeDocument } from "./dom.mjs";
 
 const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
@@ -89,4 +90,12 @@ test("pure helpers: Philippine time, the course body, the live body, moving a ro
   assert.deepEqual(u.moved(["a", "b", "c"], ["a", "b", "c"], "b", -1), ["b", "a", "c"]);
   assert.equal(u.moved(["a", "b"], ["a", "b"], "a", -1), null);
   assert.deepEqual(u.queryId("?id=crs1"), "crs1");
+});
+
+test("the Command Center's training item mounts this module: data-cc-mount, its panel, its scripts and sheet", () => {
+  assert.deepEqual(CC_MODULES.training, { global: "NOStoreTraining", scripts: ["js/tus.js", "js/store-training.js"], styles: ["css/pack-store-training.css"] });
+  const h = commandCenterContent(false).value;
+  assert.match(h, /id="phq-sec-training" class="phq-sec" data-phq-sec="training" data-cc-mount="NOStoreTraining"[^>]*>[^]*?<div id="phq-training-panel"><\/div>/);
+  const a = ccModuleAssets();
+  assert.ok(a.scripts.includes("js/store-training.js") && a.scripts.indexOf("js/tus.js") < a.scripts.indexOf("js/store-training.js") && a.styles.includes("css/pack-store-training.css"));
 });

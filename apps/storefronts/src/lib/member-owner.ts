@@ -112,7 +112,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
   if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
   if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});
-  return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body); // Store Inbox (S3), Store SMS (S4) and Email Marketing, each its own block below
+  return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body) ?? pimPlan(method, segments, query, body); // Store Inbox (S3), Store SMS (S4), Email Marketing and the Command Center's Product Information, each its own block below
 }
 
 /* Store Inbox (S3, ClickUp z8uq9mpu7f; CONTRACT-s3-store-inbox-routes): the dash's own paths without the site, as POSTs with the query as body fields. Only the
@@ -214,6 +214,35 @@ export function emailPlan(method: string, segments: readonly string[], query: Re
   const ID_ = "(?!(?:preview|create|update)$)[A-Za-z0-9_-]{1,64}";
   if (GET && m(`email/bulk/${ID_}`)) return to(rest);
   if (POST && m(`email/bulk/${ID_}/(update|cancel)`)) return to(rest, b);
+  return null;
+}
+
+// Command Center 2f Product Information (ClickUp z8uq9m92fv)
+/* The dash's Product Information editor (the HQ staff paths of apps/education/staff_pim.py without /staff/v1/, `me/` as pim/me/), as POSTs to
+   member/owner/pim/c/<rest>/ with {method, query, data}: Django runs the SAME staff_pim routing the dash route uses, behind the owner gate and the catalog_owner rule.
+   Exactly the routes the ported editor calls (js/store-pim-*.js) and nothing else. A file upload (an image or a PDF, a marketing resource's file) is a multipart POST the
+   proxy sends on itself (ownerApi) to pim/u/..., and a media file is read through the one file route (`file`). The site is never taken from the browser. */
+export const PIM_KINDS = ["categories", "families", "variants", "groups", "ingredients", "topics", "research", "faqs", "distributor-items", "marketing-resources", "certifications", "product-topics", "product-research"];
+const PIM_KEYS = ["q", "status", "category", "family", "topic", "research", "ingredient", "year", "study_type", "type", "scope", "kind", "cursor"];
+export function pimPlan(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
+  if (segments[0] !== "pim") return null;
+  const rest = segments.slice(1).join("/");
+  const b = obj(body);
+  const GET = method === "GET", POST = method === "POST", PATCH = method === "PATCH";
+  const K = `(?:${PIM_KINDS.join("|")})`;
+  const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
+  const call = (verb: string, payload: Obj = {}, file = false): Plan => ({ path: `pim/c/${rest}`, payload: { method: verb, ...payload }, adapt: same, ...(file ? { file: true } : {}) });
+  const read = (): Plan => {
+    const q: Obj = {};
+    for (const k of PIM_KEYS) if (query[k] !== undefined) q[k] = query[k];
+    return call("GET", { query: q });
+  };
+  if (GET && rest === "me") return read();
+  if (GET && (m(K) || m(`${K}/${ID}`) || m(`variants/${ID}/preview`) || rest === "media" || m(`media/${ID}`))) return read();
+  if (GET && m(`media/${ID}/file`)) return call("GET", {}, true);
+  if (POST && (m(K) || rest === "media" || rest === "bulk-assign" || m(`${K}/${ID}/status`) || m(`families/${ID}/new-variant`) || m(`variants/${ID}/duplicate`))) return call("POST", { data: b });
+  if (PATCH && (m(`${K}/${ID}`) || m(`media/${ID}`))) return call("PATCH", { data: b });
+  if (POST && m(`marketing-resources/${ID}/file`)) return { path: `pim/u/${rest}`, payload: {}, adapt: same }; // multipart: sent by ownerApi, never through the JSON body path
   return null;
 }
 

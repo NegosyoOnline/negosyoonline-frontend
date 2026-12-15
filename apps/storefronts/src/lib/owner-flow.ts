@@ -5,6 +5,7 @@
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { isStoreOwner, memberOwnerPing } from "./django.ts";
+import { isPimUpload, pimUpload } from "./owner-pim.ts";
 import { memberOwner, memberOwnerUpload, ownerQuery, planOf, UPLOAD_MAX_BYTES, XLSX } from "./member-owner.ts";
 import { PARTNERSHIP_SCRIPT, partnershipFrameData } from "./partnership-flow.ts";
 import { redirect } from "./member.ts";
@@ -125,6 +126,7 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (!d.call.member_token) return refusal(401, "signed_out", "Please sign in again.");
   if (method === "POST" && segments.join("/") === "jnt-tracking") return jntTrackingUpload(d);
   if (method === "POST" && segments.join("/") === "jnt-status-upload") return jntTrackingUpload(d, "jnt-status-upload");
+  if (isPimUpload(method, segments, d.call.request.headers.get("content-type"))) return pimUpload(d, segments); // Command Center 2f: the Product Information editor's image, PDF and resource-file uploads (src/lib/owner-pim.ts)
   let body: unknown = null;
   if (method === "POST" || method === "PATCH") {
     try {

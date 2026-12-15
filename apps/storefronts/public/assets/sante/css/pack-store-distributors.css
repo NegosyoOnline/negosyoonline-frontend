@@ -168,3 +168,10 @@ html[data-theme="dark"] .ds-root .ds-table thead th { background: #121B17; color
 
 /* the Inactive chip hugs its text inside a column (OWNER-REMOVE-ANSWERS) */
 .ds-root .ds-id .chip { align-self: flex-start; }
+
+/* H69-FIX-1 (Coach Ed, 2026-12-16): the search stretches across the row so the All | Claimed | Not yet claimed pills sit at the container's right edge (the fixed 280px search of Prospects is kept there). On a phone the row wraps (search on its own line, then the pills across the full width) with nothing wider than the card. */
+@media (min-width: 901px) {
+  .phq .ds-jr .ct-bar-fixed .ct-qpill { flex: 1 1 280px; }
+  .phq .ds-jr .ct-bar-fixed .ct-seg { flex: 0 0 auto; margin-left: auto; max-width: 100%; }
+}
+.phq .ds-jr .ct-bar-fixed { min-width: 0; max-width: 100%; }

@@ -11,7 +11,7 @@ import { redirect } from "./member.ts";
 import { PARTNERSHIP_SCRIPT, PARTNERSHIP_STYLE, partnershipFrameData } from "./partnership-flow.ts";
 import { academyLessonCard, partnershipFrame } from "../views/sante/partnership.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { ACADEMY_PATH, TRAINING_ID, courseContent, lessonHref, resumeLesson, lessonContent, lockedContent, playerSrc, universityContent } from "../views/sante/training.ts";
+import { ACADEMY_PATH, TRAINING_ID, courseContent, lessonHref, resumeLesson, lessonContent, lockedContent, lockedModuleContent, playerSrc, universityContent } from "../views/sante/training.ts";
 import type { Markup } from "./html.ts";
 
 /** The script that posts how far a member has watched a Stream lesson (it loads Player.js itself, like pack-visit.js). */
@@ -76,13 +76,24 @@ export async function coursePage(d: Dash, id: string): Promise<Response> {
   return document(d, g.name, r.course.title, courseContent(r.course));
 }
 
+/** A locked lesson (409). Reached from Next Module (?c=<course>), it shows that module's lessons, locked, instead of a bare message. */
+async function lockedLessonPage(d: Dash, g: { name: string; member: Parameters<typeof partnershipFrameData>[1] }, id: string): Promise<Response> {
+  const courseId = new URL(d.call.request.url).searchParams.get("c") ?? "";
+  if (TRAINING_ID.test(courseId)) {
+    const r = await memberCourse({ ...args(d), id: courseId }, d.calls);
+    const content = r.state === "ok" ? lockedModuleContent(r.course, id) : null;
+    if (content) return lessonDocument(d, g.member, g.name, "Lesson locked", content, 409);
+  }
+  return lessonDocument(d, g.member, g.name, "Lesson locked", lockedContent(), 409);
+}
+
 /** GET /dashboard/training/lesson/<id>/. */
 export async function lessonPage(d: Dash, id: string): Promise<Response> {
   if (!TRAINING_ID.test(id)) return neutralNotFound();
   const g = await gate(d);
   if ("response" in g) return g.response;
   const r = await memberLesson({ ...args(d), id }, d.calls);
-  if (r.state === "refused" && r.status === 409) return lessonDocument(d, g.member, g.name, "Lesson locked", lockedContent(), 409);
+  if (r.state === "refused" && r.status === 409) return lockedLessonPage(d, g, id);
   if (r.state !== "ok") return ended(d, r);
   const watched = r.lesson.video.kind === "stream" && playerSrc(r.lesson) !== "";
   return lessonDocument(d, g.member, g.name, r.lesson.title, lessonContent(r.lesson), 200, watched ? [WATCH_SCRIPT] : []);

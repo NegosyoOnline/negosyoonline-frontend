@@ -141,6 +141,7 @@ export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Re
   if (!d.call.member_token) return refusal(401, "signed_out", "Please sign in again.");
   if (method === "POST" && segments.join("/") === "jnt-tracking") return jntTrackingUpload(d);
   if (method === "POST" && segments.join("/") === "jnt-status-upload") return jntTrackingUpload(d, "jnt-status-upload");
+  if (method === "POST" && /^training\/(courses|lessons)\/[A-Za-z0-9_-]{1,64}\/image$|^training\/live\/[A-Za-z0-9_-]{1,64}\/thumbnail$/.test(segments.join("/"))) return jntTrackingUpload(d, segments.join("/")); // Command Center Training pictures (ClickUp z8uq9m92fv, 2b): the same single-file multipart post
   let body: unknown = null;
   if (method === "POST" || method === "PATCH") {
     try {

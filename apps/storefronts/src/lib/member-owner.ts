@@ -112,6 +112,41 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
   if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
   if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});
+  // Command Center > Training editor (ClickUp z8uq9m92fv, 2b; backend apps/members/api_owner_training.py): the dash's /sites/{id}/training/ paths without the site. As elsewhere the dash's GET/PATCH/DELETE become POSTs with the verb in the path; a body is passed as it is (Django answers 400 for a key it does not know). A picture is a multipart POST the proxy sends on itself (ownerApi); the video goes from the browser to Bunny Stream with the signed upload that training/lessons/<id>/video/upload returns.
+  if (segments[0] === "training") {
+    const T = (tail: string): string => `training/${tail}`;
+    const send = (tail: string): Plan => to(T(tail), b);
+    const PATCH = method === "PATCH", DELETE = method === "DELETE";
+    if (GET && rest === "training/courses") return to(T("courses"));
+    if (POST && rest === "training/courses") return send("courses/add");
+    if (POST && rest === "training/courses/reorder") return send("courses/reorder");
+    if (GET && m(`training/courses/${ID}`)) return to(rest);
+    if (PATCH && m(`training/courses/${ID}`)) return send(`courses/${segments[2]}/update`);
+    if (DELETE && m(`training/courses/${ID}`)) return to(T(`courses/${segments[2]}/delete`));
+    if (POST && m(`training/courses/${ID}/image`)) return to(rest);
+    if (DELETE && m(`training/courses/${ID}/image`)) return to(T(`courses/${segments[2]}/image/clear`));
+    if (GET && m(`training/courses/${ID}/watch`)) return to(rest);
+    if (POST && m(`training/courses/${ID}/modules`)) return send(`courses/${segments[2]}/modules/add`);
+    if (POST && m(`training/courses/${ID}/modules/reorder`)) return send(rest.slice(9));
+    if (PATCH && m(`training/modules/${ID}`)) return send(`modules/${segments[2]}/update`);
+    if (DELETE && m(`training/modules/${ID}`)) return to(T(`modules/${segments[2]}/delete`));
+    if (POST && m(`training/modules/${ID}/lessons`)) return send(`modules/${segments[2]}/lessons/add`);
+    if (POST && m(`training/modules/${ID}/lessons/reorder`)) return send(rest.slice(9));
+    if (PATCH && m(`training/lessons/${ID}`)) return send(`lessons/${segments[2]}/update`);
+    if (DELETE && m(`training/lessons/${ID}`)) return to(T(`lessons/${segments[2]}/delete`));
+    if (POST && m(`training/lessons/${ID}/image`)) return to(rest);
+    if (DELETE && m(`training/lessons/${ID}/image`)) return to(T(`lessons/${segments[2]}/image/clear`));
+    if (POST && m(`training/lessons/${ID}/video/upload`)) return to(rest);
+    if (GET && m(`training/lessons/${ID}/video`)) return to(rest);
+    if (DELETE && m(`training/lessons/${ID}/video`)) return to(T(`lessons/${segments[2]}/video/remove`));
+    if (GET && rest === "training/live") return to(T("live"));
+    if (POST && rest === "training/live") return send("live/add");
+    if (PATCH && m(`training/live/${ID}`)) return send(`live/${segments[2]}/update`);
+    if (DELETE && m(`training/live/${ID}`)) return to(T(`live/${segments[2]}/delete`));
+    if (POST && m(`training/live/${ID}/thumbnail`)) return to(rest);
+    if (DELETE && m(`training/live/${ID}/thumbnail`)) return to(T(`live/${segments[2]}/thumbnail/clear`));
+    return null;
+  }
   return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body); // Store Inbox (S3), Store SMS (S4) and Email Marketing, each its own block below
 }
 

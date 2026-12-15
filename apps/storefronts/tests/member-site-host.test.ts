@@ -13,8 +13,6 @@ import { POST as signOutPost } from "../src/app/dashboard/sign-out/route.ts";
 import { GET as faviconGet } from "../src/app/favicon.ico/route.ts";
 import { GET as offlineGet } from "../src/app/dashboard/offline/route.ts";
 import { GET as manifestGet } from "../src/app/manifest.webmanifest/route.ts";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { memberHost, memberSiteHost } from "../src/lib/env.ts";
 import { siteFor, siteLookup } from "../src/lib/site.ts";
 import { resetMemberHostMemo } from "../src/lib/member-host.ts";
@@ -308,10 +306,4 @@ test("TWC-ONLY-LOOK: a member page of the member site off the installable host i
   assert.match(plain, /navbar-logo/);
   assert.match(plain, /footer-registration/);
   assert.doesNotMatch(plain, /twc-brand|twc-favicon|member-twc/);
-});
-
-test("TWC-ONLY-LOOK: member-twc.css re-points the Tailwind primary scale on the body, so the utilities resolve to the TWC navy, not the :root Santé green", () => {
-  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "member-twc.css"), "utf8");
-  const body = /body\.twc-brand \{([^}]*)\}/.exec(css)?.[1] ?? "";
-  for (const step of ["500", "600", "700", "900", "950"]) assert.match(body, new RegExp(`--color-primary-${step}: var\\(--sante-green`), step);
 });

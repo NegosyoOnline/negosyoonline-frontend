@@ -72,7 +72,7 @@ function setup(reply: (() => Promise<Res>) | null) {
 }
 const tick = () => new Promise((r) => setImmediate(r));
 const text = (ns: N[]) => ns.map((n) => n.textContent);
-const EMPTY = ["Not yet", "Not yet", "Not yet", "Upload list"];
+const EMPTY = ["Not yet", "Not yet", "Not yet", "Not uploaded"];
 const strongs = (n: N) => n.all((x) => x.tagName === "STRONG").map((x) => x.textContent);
 const KPIS = {
   gross_sales: { amount: 1234567, change_pct: -12.4 },
@@ -121,7 +121,7 @@ test("Needs action cards link to the owner pages: Orders with the To review, Reg
   assert.deepEqual(items.map((n) => n.getAttribute("href")), ["/dashboard/store-orders/?filter=review", "/dashboard/store-orders/?filter=needs_attention", "/dashboard/store-orders/?filter=ready", "/dashboard/partnership/store-inbox/?unread=1"]);
 });
 
-test("the SNS tile: a count opens the list read with POST /overview/sns/list/; null reads Upload list", async () => {
+test("the SNS tile: a count opens the list read with POST /overview/sns/list/; null reads Not uploaded with one Upload link", async () => {
   const t = setup((() => { let n = 0; return () => Promise.resolve(n++ === 0 ? { ok: true, status: 200, data: { kpis: KPIS } } : { ok: true, status: 200, data: { month: "2026-11", month_label: "November 2026", uploaded_at: "2026-12-01T01:00:00Z", items: [{ name: "Ana", username: "ana" }] } }); })());
   t.api.mount(t.panel, { D: t.D });
   await tick();
@@ -134,18 +134,24 @@ test("the SNS tile: a count opens the list read with POST /overview/sns/list/; n
   const nul = setup(OK({ kpis: { ...KPIS, sns_last_month: { month: "2026-11", month_label: "November 2026", count: null, uploaded_at: null } } }));
   nul.api.mount(nul.panel, { D: nul.D });
   await tick();
-  assert.deepEqual(text(nul.has("ov-kpi-val")), ["₱1,234,567", "7", "42", "Upload list"]);
+  assert.deepEqual(text(nul.has("ov-kpi-val")), ["₱1,234,567", "7", "42", "Not uploaded"]);
+  assert.deepEqual(text(nul.has("ov-link")), ["Upload the November 2026 list"]);
+  assert.equal(nul.has("ov-kpi-btn").length, 0);
 });
 
 test("the upload control names the month, takes .xlsx and .csv, posts multipart to the proxy, and shows the result; a 422 message is shown as given", async () => {
   const t = setup(OK({ kpis: KPIS }));
   t.api.mount(t.panel, { D: t.D });
   await tick();
-  const link = t.has("ov-link")[0];
-  assert.equal(link.textContent, "Upload the November 2026 list");
+  assert.deepEqual(text(t.has("ov-link")), ["View list", "Replace list"]);
+  const link = t.has("ov-link")[1];
   link.fire("click");
   const modal = t.has("ov-modal")[0];
   assert.ok(modal.textContent.includes("Upload the November 2026 list"));
+  t.has("ov-link")[0].fire("click"); // opening the list replaces the upload pop-up
+  assert.equal(t.has("ov-modal").length, 1);
+  assert.ok(!t.has("ov-modal")[0].textContent.includes("Choose the"));
+  link.fire("click");
   const input = modal.all((n) => n.tagName === "INPUT")[0] as unknown as { getAttribute(k: string): string | null; files?: unknown[] };
   assert.equal(input.getAttribute("accept"), ".xlsx,.csv");
   const go = modal.all((n) => n.tagName === "BUTTON" && n.textContent === "Upload")[0] as unknown as { fire(t: string): void };
@@ -168,7 +174,7 @@ test("the upload control names the month, takes .xlsx and .csv, posts multipart 
   go.fire("click");
   await tick();
   assert.ok(modal.textContent.includes("5 matched · 2 not found.") && modal.textContent.includes("Rows not found: 3, 9."));
-  assert.equal(t.calls.length, 2); // the figures were asked again
+  assert.equal(t.calls.filter((c) => c.path === "/overview/").length, 2); // the figures were asked again
   fetchImpl = () => Promise.reject(new Error("no fetch expected"));
 });
 

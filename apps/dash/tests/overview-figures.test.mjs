@@ -40,7 +40,7 @@ test("wiring: load() reads the overview after the setup read, stores it on lastD
   assert.match(DASH, /lastDash\.data\.kpis = /);
   assert.match(DASH, /var k = obj\(data\.kpis\)/);
   assert.match(DASH, /call\("GET", "\/sites\/" \+ encodeURIComponent\(first\.id\) \+ "\/overview\/", null, true\)/);
-  assert.match(HTML, /dashboard\.js\?v=20261216ov3/);
+  assert.match(HTML, /dashboard\.js\?v=20261216ov4/);
 });
 
 /* ---- the v2 cards (ClickUp z8uq9muqnv, H69-FIX-1): KPI tiles, Needs action, Order pipeline, Daily sales, per-funnel Traffic ---- */
@@ -80,7 +80,7 @@ test("the SNS tile: a count opens the list; a null count reads Not uploaded in t
   assert.equal(cls(none, "ov-link").length, 0);
   assert.equal(cls(none, "ov-kpi-btn").length, 0);
   assert.equal(cls(C.kpiTiles(K), "ov-kpi-btn").length, 1);
-  assert.equal(cls(C.kpiTiles(K), "ov-link").length, 0);
+  assert.deepEqual(cls(C.kpiTiles(K), "ov-link").map((n) => n.textContent), ["View list"]); // no Replace list in the dash
 });
 
 test("the SNS list opens from the count, read with GET /sites/{id}/overview/sns/", async () => {
@@ -123,7 +123,7 @@ test("Order pipeline · live: five rows, gold for awaiting approval and for book
   const labs = cls(p, "ov-pipe-lab").map((x) => x.textContent);
   assert.deepEqual(labs, ["Awaiting approval", "For booking", "Shipping", "Delivered (December)", "Rejected / RTS (December)"]);
   assert.deepEqual(cls(p, "ov-pipe-n").map((x) => x.textContent), ["2", "3", "4", "6", "1"]);
-  assert.deepEqual(p.all((x) => x.tagName === "I").map((x) => x.classList.contains("gold")), [true, true, false, false, false]);
+  assert.deepEqual(p.all((x) => x.tagName === "I").map((x) => x.classList.contains("ov-gold-bar")), [true, true, false, false, false]);
   assert.equal(p.all((x) => x.tagName === "I")[3].style.width, "100%");
   assert.ok(p.textContent.includes("Gold = your move (approve · book). Blue = courier."));
   assert.ok(p.textContent.includes("Return / rejection rate this month: 11.1%"));
@@ -136,7 +136,7 @@ test("Daily sales: a bar per day, today gold, zero days tinted, the total pill, 
   const d = C.dailyCard(K);
   assert.ok(d.textContent.includes("Daily sales — last 30 days") && d.textContent.includes("₱750 total"));
   const bars = cls(d, "ov-bars")[0].all((x) => x.tagName === "I");
-  assert.deepEqual(bars.map((b) => b.getAttribute("class")), ["", "hi", "today"]);
+  assert.deepEqual(bars.map((b) => b.getAttribute("class")), ["", "ov-hi", "ov-today"]);
   assert.deepEqual(bars.map((b) => b.style.height), ["2%", "100%", "50%"]);
   assert.deepEqual(cls(d, "ov-axis")[0].all((x) => x.tagName === "SPAN").map((x) => x.textContent), ["Nov 17", "Dec 16"]);
   for (const w of ["Daily sales", "Today", "No sales"]) assert.ok(cls(d, "ov-legend")[0].textContent.includes(w), w);

@@ -397,7 +397,10 @@
       x.addEventListener("click", close);
       back.addEventListener("click", function (e) { if (e && e.target === back) close(); });
       if (document.addEventListener) document.addEventListener("keydown", onKey);
-      document.body.appendChild(back);
+      /* inside the page's own .sms-app (the Command Center's sheet is scoped to it); one pop-up at a time */
+      var host = (opener && opener.closest && opener.closest(".sms-app")) || document.body;
+      Array.prototype.slice.call(host.querySelectorAll ? host.querySelectorAll("div") : []).forEach(function (n) { if (n.classList && n.classList.contains("ov-modal") && n.parentNode) n.parentNode.removeChild(n); });
+      host.appendChild(back);
       if (box.focus) box.focus();
       return { body: body, close: close };
     }
@@ -472,26 +475,20 @@
       var label = s(sns.month_label) || "last month", count = num(sns.count);
       var c = el("section", { "class": "ov-kpi ov-blue ov-sns" });
       c.appendChild(el("h2", {}, "Members who SNS last month"));
-      var val, note = el("p", { "class": "ov-kpi-note" });
+      function link(text, cls, fn) { var b = el("button", { "class": cls, type: "button" }, text); b.addEventListener("click", function () { fn(b); }); return b; }
       if (count === null) {
-        if (cfg.upload) {
-          val = el("button", { "class": "ov-kpi-val ov-kpi-none ov-kpi-btn", type: "button" }, "Upload list");
-          val.addEventListener("click", function () { uploadDialog(val, label); });
-        } else val = el("p", { "class": "ov-kpi-val ov-kpi-none" }, "Not uploaded");
-        note.textContent = label;
-      } else {
-        val = el("button", { "class": "ov-kpi-val ov-kpi-btn", type: "button", "aria-label": whole(count) + " members, open the " + label + " list" }, whole(count));
-        val.addEventListener("click", function () { listDialog(val, label); });
-        note.textContent = label + " · ";
-        note.appendChild(el("span", { "class": "ov-up" }, "View list"));
+        c.appendChild(el("p", { "class": "ov-kpi-val ov-kpi-none" }, "Not uploaded"));
+        if (cfg.upload) c.appendChild(link("Upload the " + label + " list", "ov-link", function (b) { uploadDialog(b, label); }));
+        else c.appendChild(el("p", { "class": "ov-kpi-note" }, label));
+        return c;
       }
+      var val = el("button", { "class": "ov-kpi-val ov-kpi-btn", type: "button", "aria-label": whole(count) + " members, open the " + label + " list" }, whole(count));
+      val.addEventListener("click", function () { listDialog(val, label); });
       c.appendChild(val);
+      var note = el("p", { "class": "ov-kpi-note" }, label + " · ");
+      note.appendChild(link("View list", "ov-link ov-link-inline", function (b) { listDialog(b, label); }));
       c.appendChild(note);
-      if (cfg.upload) {
-        var up = el("button", { "class": "ov-link", type: "button" }, "Upload the " + label + " list");
-        up.addEventListener("click", function () { uploadDialog(up, label); });
-        c.appendChild(up);
-      }
+      if (cfg.upload) c.appendChild(link("Replace list", "ov-link ov-link-sm", function (b) { uploadDialog(b, label); }));
       return c;
     }
 
@@ -560,7 +557,7 @@
       rows.forEach(function (r) {
         var v = num(p[r[0]]), li = el("li", { "class": "ov-pipe-row" });
         li.appendChild(el("span", { "class": "ov-pipe-lab" }, r[1]));
-        var track = el("span", { "class": "ov-pipe-bar", "aria-hidden": "true" }), fill = el("i", { "class": r[2] ? "gold" : "" });
+        var track = el("span", { "class": "ov-pipe-bar", "aria-hidden": "true" }), fill = el("i", { "class": r[2] ? "ov-gold-bar" : "" });
         fill.style.width = v !== null && max > 0 && v > 0 ? Math.max(3, Math.round(v / max * 100)) + "%" : "0%";
         track.appendChild(fill); li.appendChild(track);
         li.appendChild(el("strong", { "class": "ov-pipe-n" }, v === null ? "-" : whole(v)));
@@ -587,7 +584,7 @@
       days.forEach(function (x, i) {
         x = obj(x);
         var amt = num(x.amount) || 0, p = num(x.pct) || 0;
-        var b = el("i", { "class": i === days.length - 1 ? "today" : amt > 0 ? "hi" : "", title: dayLabel(x.date) + " — " + (peso(amt) || "₱0"), "aria-hidden": "true" });
+        var b = el("i", { "class": i === days.length - 1 ? "ov-today" : amt > 0 ? "ov-hi" : "", title: dayLabel(x.date) + " — " + (peso(amt) || "₱0"), "aria-hidden": "true" });
         b.style.height = Math.max(amt > 0 ? 4 : 2, p) + "%";
         bars.appendChild(b);
       });

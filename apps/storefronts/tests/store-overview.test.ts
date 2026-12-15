@@ -101,14 +101,14 @@ test("the module contract: window.NOStoreOverview has mount and unmount; mount d
   t.api.unmount(); // safe at any time
 });
 
-test("rendered from the empty payload: 4 KPI tiles, 4 needs-action cards, and the empty figures (- or Not yet, Upload list for the SNS tile)", () => {
+test("rendered from the empty payload: 4 KPI tiles, 4 needs-action cards, and the empty figures (- or Not yet, Not uploaded for the SNS tile)", () => {
   const t = draw();
   assert.match(t.h.textContent, /^(Good morning|Good afternoon|Good evening|Welcome)$/);
   assert.equal(t.eyebrow.textContent, "Overview");
   assert.equal(t.body.getAttribute("aria-busy"), null);
   assert.equal(has(t.body, "ov-kpi").length, 4);
   assert.deepEqual(has(t.body, "ov-kpi").map((n: { all: (f: (x: { tagName: string }) => boolean) => { textContent: string }[] }) => n.all((x) => x.tagName === "H2")[0].textContent), ["Gross Sales", "New Members", "Total Orders", "Members who SNS last month"]);
-  assert.deepEqual(has(t.body, "ov-kpi-val").map((n: { textContent: string }) => n.textContent), ["Not yet", "Not yet", "Not yet", "Upload list"]);
+  assert.deepEqual(has(t.body, "ov-kpi-val").map((n: { textContent: string }) => n.textContent), ["Not yet", "Not yet", "Not yet", "Not uploaded"]);
   assert.equal(has(t.body, "ov-need-item").length, 4);
   assert.deepEqual(has(t.body, "ov-need-num").map((n: { textContent: string }) => n.textContent), ["-", "-", "-", "-"]);
   assert.deepEqual(has(t.body, "ov-need-txt").map((n: { all: (f: (x: { tagName: string }) => boolean) => { textContent: string }[] }) => n.all((x) => x.tagName === "STRONG")[0].textContent), ["Payments to review", "Members registration", "Ready to book", "Unread messages"]);

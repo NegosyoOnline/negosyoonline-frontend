@@ -153,6 +153,10 @@ const VERSIONS: Record<string, string> = {
   "js/order-address.js": "b8e992be", // this storefront's own file: the Add shipping details form of the store Orders and the member's Sales, built on the address picker (ClickUp z8uq9mq7zw)
   "js/order-contact.js": "3d6b011b", // this storefront's own file: the Update form for an order's buyer email and mobile (ClickUp z8uq9mq7zw, ORDERS-LOCAL-FEEDBACK-5)
   "js/member-sales.js": "a69722b1", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
+  "js/store-settings-business.js": "dfab64f8", // this storefront's own file: Command Center > Store Settings > Business, ported from the dash's business.js (ClickUp z8uq9m92fv, step 2d)
+  "js/store-settings-payments.js": "faeea31d", // this storefront's own file: Command Center > Store Settings > Payments, ported from the dash's payments.js (ClickUp z8uq9m92fv, step 2d)
+  "js/store-settings.js": "59811378", // this storefront's own file: Command Center > Store Settings, the Business and Payments tabs (ClickUp z8uq9m92fv, step 2d)
+  "css/pack-store-settings.css": "60844dab", // this storefront's own file: the dash's Business and Payments settings look under .sms-app (ClickUp z8uq9m92fv, step 2d)
   "js/owner-dash.js": "c192958f", // this storefront's own file: the NOOwner shim the owner screens call (ClickUp z8uq9mpr5g, S0 of the sales menus)
   "data/contacts-sample.csv": "4dd3ccbe", // the sample CSV of the Contacts upload
   // Member Home v3 corrections 1 (ClickUp z8uq9mgmjg): Coach Ed's four category photos (800px) and the brown parcel (400px, with alpha)

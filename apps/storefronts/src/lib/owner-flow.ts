@@ -6,6 +6,7 @@ import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts";
 import { memberOwner, memberOwnerUpload, ownerQuery, planOf, UPLOAD_MAX_BYTES, XLSX } from "./member-owner.ts";
+import { isSettingsUpload, settingsUpload } from "./owner-settings.ts";
 import { PARTNERSHIP_SCRIPT, PARTNERSHIP_STYLE, partnershipFrameData } from "./partnership-flow.ts";
 import { redirect } from "./member.ts";
 import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
@@ -137,9 +138,11 @@ async function jntTrackingUpload(d: Dash, path = "jnt-tracking"): Promise<Respon
 export async function ownerApi(d: Dash, segments: readonly string[]): Promise<Response> {
   const method = d.call.request.method.toUpperCase();
   const query = ownerQuery(new URL(d.call.request.url).searchParams);
-  if (planOf(method, segments, query, {}) === null) return refusal(404, "not_found", "Not found.");
+  const allowed = planOf(method, segments, query, {});
+  if (allowed === null) return refusal(404, "not_found", "Not found.");
   if (!d.call.member_token) return refusal(401, "signed_out", "Please sign in again.");
   if (method === "POST" && segments.join("/") === "jnt-tracking") return jntTrackingUpload(d);
+  if (method === "POST" && isSettingsUpload(allowed.path)) return settingsUpload(d, allowed.path); // Command Center 2d Store Settings: the badge and a payment account's QR (multipart)
   if (method === "POST" && segments.join("/") === "jnt-status-upload") return jntTrackingUpload(d, "jnt-status-upload");
   let body: unknown = null;
   if (method === "POST" || method === "PATCH") {

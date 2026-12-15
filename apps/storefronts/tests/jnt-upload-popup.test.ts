@@ -1,9 +1,10 @@
 /* Upload J&T tracking shows a blocking "uploading" pop-up (Coach Ed, 2026-12-16): the same shell() pop-up, no way to dismiss it while the request runs,
    the result replaces its content in place, an error is shown in it, and the list, cards and KPIs reload. Source-level checks on the script and its CSS. */
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 
 const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
 const pack = readFileSync(path.join(PUBLIC, "js", "store-pack-orders.js"), "utf8");
@@ -61,4 +62,33 @@ test("the focused busy dialog shows no ring (K6: no ring on containers)", () => 
 
 test("the error message text is red (the page's danger token), scoped to this pop-up", () => {
   assert.match(css, /\.sms-app \.po-dialog p\.po-jnt-error\{color:var\(--err-h\)\}/);
+});
+
+/* The 2 s minimum (Coach Ed, 2026-12-16): the real jntHold is lifted out of the script and run on fake timers. */
+const src = pack.slice(pack.indexOf("function jntHold("), pack.indexOf("function uploadJnt("));
+const hold = vm.runInNewContext(`(${src.replace(/^function jntHold/, "function")})`, { Promise, setTimeout: (f: () => void, m: number) => setTimeout(f, m) }) as (ms: number, work: Promise<unknown>) => Promise<unknown>;
+async function settledBy(answerAt: number, ok: boolean, checks: number[]) {
+  const out: number[] = [];
+  mock.timers.enable({ apis: ["setTimeout"] });
+  let done = false;
+  hold(2000, new Promise((res, rej) => setTimeout(() => (ok ? res(1) : rej(new Error("net"))), answerAt))).then(() => { done = true; }, () => { done = true; });
+  let t = 0;
+  for (const c of checks) { mock.timers.tick(c - t); t = c; for (let i = 0; i < 30; i++) await Promise.resolve(); out.push(done ? 1 : 0); }
+  mock.timers.reset();
+  return out;
+}
+test("a fast answer (100 ms) is held until 2000 ms", async () => {
+  assert.deepEqual(await settledBy(100, true, [100, 1999, 2000]), [0, 0, 1]);
+});
+test("a slow answer (3500 ms) shows at 3500 ms, not before and not 2 s later", async () => {
+  assert.deepEqual(await settledBy(3500, true, [2000, 3499, 3500]), [0, 0, 1]);
+});
+test("a failed request (100 ms) also waits until 2000 ms", async () => {
+  assert.deepEqual(await settledBy(100, false, [100, 1999, 2000]), [0, 0, 1]);
+});
+test("the script names the minimum and starts the request through jntHold; 401 redirects before the hold", () => {
+  assert.match(pack, /JNT_MIN_BUSY_MS = 2000/);
+  assert.match(upload, /jntHold\(JNT_MIN_BUSY_MS, answer\)/);
+  assert.ok(upload.indexOf('location.replace("/")') < upload.indexOf("jntHold(JNT_MIN_BUSY_MS"));
+  assert.ok(upload.indexOf("function finish()") < upload.indexOf("jntHold(JNT_MIN_BUSY_MS"));
 });

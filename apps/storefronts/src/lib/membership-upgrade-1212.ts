@@ -4,9 +4,9 @@
 export const UPGRADE_1212 = {
   campaign_id: "12_12_membership_upgrade_2026",
   title: "12.12 Membership Upgrade",
-  period_label: "December 10–15, 2026 Only!",
+  period_label: "December 10–31, 2026 Only!",
   starts_at: "2026-12-10T00:00:00+08:00",
-  ends_at: "2026-12-16T00:00:00+08:00", // exclusive: shown until 23:59:59 on December 15 (Manila)
+  ends_at: "2027-01-01T00:00:00+08:00", // exclusive: shown until 23:59:59 on December 31 (Manila)
   banner: { file: "img/12-12-membership-upgrade-hero-2000x667.webp", width: 2000, height: 667 },
   alt: "12.12 Santé Membership Upgrade Extended. Increase your potential retail profit from 20% to 40%.",
   cta_label: "UPGRADE NOW",

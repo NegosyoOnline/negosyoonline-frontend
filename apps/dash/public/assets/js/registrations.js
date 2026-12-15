@@ -116,7 +116,7 @@
     function drawOther(focus) {
       clear(ow);
       if (f.choice !== "other") return;
-      var ol = h("label", "", "Username Santé assigned"), oi = D.el("input", { "class": "rg-input" + (f.otherErr ? " is-bad" : ""), type: "text", id: "rg-other", name: "other_username", maxlength: "20", autocomplete: "off", autocapitalize: "none" });
+      var ol = h("label", "", "Type the username Santé assigned"), oi = D.el("input", { "class": "rg-input" + (f.otherErr ? " is-bad" : ""), type: "text", id: "rg-other", name: "other_username", maxlength: "20", autocomplete: "off", autocapitalize: "none" });
       ol.setAttribute("for", "rg-other"); oi.value = f.other || "";
       if (f.otherErr) { oi.setAttribute("aria-invalid", "true"); oi.setAttribute("aria-describedby", "rg-other-err"); }
       oi.addEventListener("input", function () {

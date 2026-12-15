@@ -234,6 +234,7 @@ test("Mark registered: no username input until Another username is picked; then 
   const inp = d.$("rg-other"); assert.ok(inp, "the input appears");
   assert.equal(inp.getAttribute("maxlength"), "20"); assert.equal(inp.getAttribute("autocapitalize"), "none"); assert.equal(inp.getAttribute("autocomplete"), "off");
   assert.ok(d.text(d.root).includes("8 to 20 lowercase letters or numbers."));
+  assert.ok(d.text(d.root).includes("Type the username Santé assigned"));
   inp.value = "Radfadfasf23123!!!!!"; inp.fire("input"); assert.equal(inp.value, "radfadfasf23123");
   inp.value = "E Saron.11"; inp.fire("input"); assert.equal(inp.value, "esaron11");
   inp.value = "Ångel Pérez-9"; inp.fire("input"); assert.equal(inp.value, "ngelprez9");

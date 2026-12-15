@@ -320,3 +320,17 @@ body.acct-lock { overflow: hidden; }
   .sms-app #pp-dash-store-settings .bs-est .acct-set-row:nth-child(-n+3) { border-top: 1px solid var(--card-line); }
   .sms-app #pp-dash-store-settings .bs-est .acct-set-row:first-child { border-top: 0; }
 }
+
+/* The Shop settings card of Business (ported from the dash's storefront-settings.css, the #view-settings-general rules; js/store-settings-shop.js). Focus is the light blue, never gold. */
+.sms-app #pp-dash-store-settings .ss-shop { margin-top: 24px; padding: 16px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); box-shadow: var(--card-shadow); max-width: 640px; }
+.sms-app #pp-dash-store-settings .ss-shop[hidden] { display: none; }
+.sms-app #pp-dash-store-settings .acct-grid > .ss-shop { margin-top: 0; max-width: none; min-width: 0; }
+.sms-app #pp-dash-store-settings .ss-shop-title { margin: 0 0 12px; font-size: 16px; font-weight: 700; line-height: 1.3; }
+.sms-app #pp-dash-store-settings .ss-shop-label { display: block; margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.sms-app #pp-dash-store-settings .ss-shop-input { display: block; width: 100%; min-height: 44px; padding: 0 12px; box-sizing: border-box; margin: 0 0 8px; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; }
+.sms-app #pp-dash-store-settings .ss-shop-input:focus, .sms-app #pp-dash-store-settings .ss-shop-input:focus-visible { outline: none; border-color: var(--link, #6C8CFF); box-shadow: 0 0 0 1px var(--link, #6C8CFF); }
+.sms-app #pp-dash-store-settings .ss-note { margin: 0 0 16px; font-size: 14px; line-height: 1.45; color: var(--meta); }
+.sms-app #pp-dash-store-settings .ss-error { margin: 0 0 12px; color: var(--err-h); font-size: 14px; line-height: 1.4; }
+.sms-app #pp-dash-store-settings .ss-error[hidden] { display: none; }
+.sms-app #pp-dash-store-settings .ss-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+@media (max-width: 640px) { .sms-app #pp-dash-store-settings .ss-actions .no-btn { width: 100%; } }

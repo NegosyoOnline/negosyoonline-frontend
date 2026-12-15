@@ -38,7 +38,7 @@ export const CC_MODULES: Partial<Record<CommandCenterKey, CcModule>> = {
   // 2f Product Information
   "product-information": undefined,
   // 2d Store Settings
-  "store-settings": { global: "NOStoreSettings", scripts: ["js/store-settings-business.js", "js/store-settings-payments.js", "js/store-settings.js"], styles: ["css/pack-store-settings.css"] },
+  "store-settings": { global: "NOStoreSettings", scripts: ["js/cropper.min.js", "js/store-settings-business.js", "js/store-settings-sante.js", "js/store-settings-shop.js", "js/store-settings-payments.js", "js/store-settings.js"], styles: ["css/cropper.min.css", "css/pack-store-settings.css"] },
 };
 
 /** The scripts and sheets of every registered module, each once, in item order. */

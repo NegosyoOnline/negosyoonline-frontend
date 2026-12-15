@@ -38,6 +38,10 @@ test("every settings call is on the allow-list and goes to the contract's path: 
     ["DELETE", `settings/payment-methods/accounts/${ACC}`, `settings/payment-methods/accounts/${ACC}/remove`],
     ["POST", "settings/payment-methods/xendit", "settings/payment-methods/xendit/save"],
     ["DELETE", "settings/payment-methods/xendit", "settings/payment-methods/xendit/remove"],
+    ["GET", "settings/sante", "settings/sante"],
+    ["PATCH", "settings/sante", "settings/sante/update"],
+    ["GET", "settings/shop", "settings/shop"],
+    ["PATCH", "settings/shop", "settings/shop/update"],
   ];
   for (const [method, p, want] of cases) assert.equal(plan(method, p)?.path, want, `${method} ${p}`);
   assert.equal(plan("GET", "settings/business-profile/seal")?.file, true); // the badge is an image
@@ -47,6 +51,7 @@ test("anything else under settings is refused, and a site id from the browser is
   for (const [method, p] of [
     ["PUT", "settings/payment-methods/xendit"], ["GET", "settings/payment-methods/xendit"], ["POST", "settings/site"], ["DELETE", "settings/site"], ["GET", "settings/billing"],
     ["GET", "settings/sites/site_x/business-profile"], ["POST", "settings/payment-methods/accounts/a/b"], ["GET", "settings/payment-methods/accounts"], ["GET", "settings"], ["PATCH", "settings/business-profile/seal"],
+    ["POST", "settings/sante"], ["PUT", "settings/shop"], ["DELETE", "settings/shop"], ["GET", "settings/shop/update"], ["GET", "settings/sante/x"],
     ["GET", "sites/site_x/business-profile"], ["POST", "settings/payment-methods/accounts/%2e%2e"], ["POST", "settings/payment-methods/accounts/a.b"],
   ] as const) assert.equal(plan(method, p), null, `${method} ${p}`);
 });
@@ -141,8 +146,8 @@ test("an account form goes on with only the dash's five fields and its QR; Djang
 test("Store Settings is the one slot of this step: its global, scripts in load order, and sheet; the other items are untouched", () => {
   const m = CC_MODULES["store-settings"]!;
   assert.equal(m.global, "NOStoreSettings");
-  assert.deepEqual(m.scripts, ["js/store-settings-business.js", "js/store-settings-payments.js", "js/store-settings.js"]);
-  assert.deepEqual(m.styles, ["css/pack-store-settings.css"]);
+  assert.deepEqual(m.scripts, ["js/cropper.min.js", "js/store-settings-business.js", "js/store-settings-sante.js", "js/store-settings-shop.js", "js/store-settings-payments.js", "js/store-settings.js"]);
+  assert.deepEqual(m.styles, ["css/cropper.min.css", "css/pack-store-settings.css"]);
   assert.ok(ccModuleAssets().scripts.includes("js/store-settings.js"));
   for (const f of [...m.scripts, ...m.styles]) readFileSync(path.join(PUBLIC, f), "utf8");
 });
@@ -291,4 +296,98 @@ test("unmount removes everything it drew, and mounting again starts clean", asyn
   b.mount(); await settle();
   assert.equal(tabs(b).length, 2);
   assert.ok(b.text().includes("Business identity"));
+});
+
+/* ---- the gaps: the QR crop library, the Santé Username row and the Shop settings card (Coach Ed, 2026-12-16) ---- */
+const SANTE_OUT = { sponsor_id: "ANA-1", registration_ready: true, catalog_owner: false };
+function fullApi(over: { sante?: Answer; shop?: Answer; saveShop?: Answer; saveSante?: Answer; site?: Answer } = {}) {
+  const base = dashApi(over.site ? { site: over.site } : {});
+  return (method: string, url: string, body: unknown): Answer | undefined => {
+    const u = url.replace(/^\//, "").replace(/\/$/, "");
+    if (u === "settings/sante" && method === "GET") return over.sante ?? { status: 200, body: SANTE_OUT };
+    if (u === "settings/sante" && method === "PATCH") return over.saveSante ?? { status: 200, body: { ...SANTE_OUT, ...(body as object) } };
+    if (u === "settings/shop" && method === "GET") return over.shop ?? { status: 200, body: { free_shipping_minimum_centavos: 150000 } };
+    if (u === "settings/shop" && method === "PATCH") return over.saveShop ?? { status: 200, body: body };
+    return base(method, url, body);
+  };
+}
+const ALL = ["owner-dash.js", "store-settings-business.js", "store-settings-sante.js", "store-settings-shop.js", "store-settings-payments.js", "store-settings.js"];
+
+test("the QR crop library is the dash's Cropper.js, self-hosted: the same bytes, no CDN, script-src 'self', and the page's policy adds blob: for the crop image only", async () => {
+  const dash = path.join(import.meta.dirname, "..", "..", "dash", "public", "assets", "vendor", "cropperjs");
+  for (const [mine, theirs] of [["js/cropper.min.js", "cropper.min.js"], ["css/cropper.min.css", "cropper.min.css"]]) {
+    assert.deepEqual(readFileSync(path.join(PUBLIC, mine)), readFileSync(path.join(dash, theirs)), mine);
+  }
+  assert.match(readFileSync(path.join(PUBLIC, "js", "cropper.min.js"), "utf8"), /Cropper\.js v1\.6\.2/);
+  const pay = readFileSync(path.join(PUBLIC, "js", "store-settings-payments.js"), "utf8");
+  assert.match(pay, /new window\.Cropper\(img, \{ aspectRatio: 1, viewMode: 2/);
+  assert.doesNotMatch(pay, /https?:\/\/(cdn|unpkg|cdnjs)/);
+  const { default: nextConfig } = await import("../next.config.ts");
+  const { createRequire } = await import("node:module");
+  const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as { pathToRegexp: (s: string) => RegExp };
+  const rules = (await nextConfig.headers!()) as { source: string; headers: { key: string; value: string }[] }[];
+  const csp = (p: string) => rules.filter((r) => r.headers.some((h) => h.key === "Content-Security-Policy") && pathToRegexp(r.source).test(p)).map((r) => r.headers.find((h) => h.key === "Content-Security-Policy")!.value);
+  for (const p of ["/dashboard/command-center/", "/dashboard/command-center"]) {
+    const hit = csp(p);
+    assert.equal(hit.length, 1, p);
+    assert.match(hit[0], /img-src 'self' data: blob: /);
+    assert.match(hit[0], /script-src 'self'(;|$)/);
+    assert.doesNotMatch(hit[0], /unsafe-eval|unsafe-inline'?[^;]*script|media-src/);
+  }
+  assert.doesNotMatch(csp("/dashboard/")[0], /blob:/);
+});
+
+test("Business: the Santé Username row takes the Site type row's place and its edit is ONE PATCH of {sponsor_id}; the Shop settings card sits in the grid and saves centavos", async () => {
+  const b = browser(fullApi());
+  b.run(ALL); b.mount(); await settle(); await settle();
+  assert.ok(b.calls.includes("GET /settings/sante/") && b.calls.includes("GET /settings/shop/"));
+  assert.ok(!b.calls.some((c) => /sites\/|site_id/.test(c)), "no site id from the browser");
+  const t = b.text();
+  assert.ok(t.includes("Santé Username") && t.includes("ANA-1"), "the Sponsor ID row");
+  assert.ok(t.includes("Shop settings") && t.includes("Free shipping minimum order (PHP)"), "the Shop settings card");
+  assert.equal(b.doc.getElementById("ss-shop-min")!.value, "1500");
+  /* the card is inside the page grid, right after Web address */
+  const host = b.doc.getElementById("ss-shop")!;
+  assert.equal(host.hidden, false);
+  assert.ok(host.parentNode!.attrs["class"].includes("acct-grid"));
+  /* save the card */
+  b.doc.getElementById("ss-shop-min")!.value = "2,000.50";
+  b.panel.all((n) => n.tagName === "FORM" && n.attrs["class"] === "ss-form ss-shop-form")[0].fire("submit"); await settle();
+  assert.ok(b.calls.includes("PATCH /settings/shop/"));
+  assert.deepEqual(b.sent[b.calls.indexOf("PATCH /settings/shop/")], { free_shipping_minimum_centavos: 200050 });
+  assert.ok(b.toasts.includes("Saved"));
+  /* the Santé Username edit */
+  b.doc.getElementById("st-edit")!.fire("click"); await settle();
+  const input = b.doc.getElementById("bs-f-sponsor_id")!;
+  assert.equal(input.value, "ANA-1");
+  input.value = "  NEW-2 ";
+  b.doc.getElementById("bs-dlg")!.all((n) => n.tagName === "FORM")[0].fire("submit"); await settle();
+  assert.ok(b.calls.includes("PATCH /settings/sante/"));
+  assert.deepEqual(b.sent[b.calls.indexOf("PATCH /settings/sante/")], { sponsor_id: "NEW-2" });
+  assert.ok(b.text().includes("NEW-2"));
+});
+
+test("the Santé Username row and the Shop card stay away where the API says no: a 404 leaves the Site type row and hides the card; a bad amount is refused here", async () => {
+  const none = { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
+  const b = browser(fullApi({ sante: none, shop: none }));
+  b.run(ALL); b.mount(); await settle(); await settle();
+  assert.ok(!b.text().includes("Santé Username") && !b.text().includes("Shop settings"));
+  assert.ok(b.text().includes("Site type"));
+  assert.equal(b.doc.getElementById("ss-shop")!.hidden, true);
+  const c = browser(fullApi());
+  c.run(ALL); c.mount(); await settle(); await settle();
+  c.doc.getElementById("ss-shop-min")!.value = "abc";
+  c.panel.all((n) => n.tagName === "FORM" && n.attrs["class"] === "ss-form ss-shop-form")[0].fire("submit"); await settle();
+  assert.ok(!c.calls.includes("PATCH /settings/shop/"));
+  assert.ok(c.text().includes("Enter an amount in pesos"));
+});
+
+test("the new scripts: window.NOOwner only, no native select, no innerHTML, no Django address; the Shop card has light-blue focus and no gold", () => {
+  for (const f of ["store-settings-sante.js", "store-settings-shop.js"]) {
+    const src = readFileSync(path.join(PUBLIC, "js", f), "utf8");
+    assert.doesNotMatch(src.replace(/\/\*[^]*?\*\//g, ""), /NODash|NOBusiness|innerHTML|insertAdjacentHTML|eval\(|api\.negosyo|\/v1\/sites|createElement\("select"\)/, f);
+    assert.match(src, /window\.NOOwner/, f);
+  }
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-settings.css"), "utf8");
+  assert.match(css, /\.ss-shop-input:focus[^{]*\{[^}]*var\(--link/);
 });

@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "public/agreement-viewer/**",
     // Player.js v0.0.11, vendored unchanged for the landing video marks (ClickUp z8uq9mfw14): not our code.
     "public/assets/sante/js/player.min.js",
+    // Cropper.js v1.6.2, vendored unchanged for the Command Center QR crop (ClickUp z8uq9m92fv, step 2d): not our code.
+    "public/assets/sante/js/cropper.min.js",
   ]),
 ]);
 

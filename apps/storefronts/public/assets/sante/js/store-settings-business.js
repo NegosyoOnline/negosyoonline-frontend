@@ -676,7 +676,9 @@
     var line = D.el("p", { "class": "bs-site-line", id: "bs-site-line" }), pick = D.el("div", { "class": "bs-pick", id: "bs-pick" });
     line.hidden = true; pick.hidden = true;
     head.appendChild(line); head.appendChild(pick);
-    frameEls = [head, D.el("div", { id: "bs-root" }), D.el("div", { "class": "bl-sr", id: "bs-live", "aria-live": "polite" })];
+    var shopHost = D.el("div", { "class": "ss-root ss-shop", id: "ss-shop" }); /* the Shop settings card (js/store-settings-shop.js) draws itself here, then draw() moves it into the grid */
+    shopHost.hidden = true;
+    frameEls = [head, D.el("div", { id: "bs-root" }), shopHost, D.el("div", { "class": "bl-sr", id: "bs-live", "aria-live": "polite" })];
     frameEls.forEach(function (n) { panel.appendChild(n); });
   }
 
@@ -687,6 +689,7 @@
       frameEls.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
       frameEls = [];
     },
+    show: function () { load(); }, /* store-settings-sante.js: a 404 on its save reads the page again */
     hide: function () { if (window.NOShopSettings) window.NOShopSettings.hide(); S.seq++; sealUrlDrop(); S.sealMsg = ""; closeDialog(); santeReset(); S.site = null; S.profile = null; S.sites = []; S.notice = ""; say(""); },
     util: { sealProblem: sealProblem, fieldMessage: fieldMessage, mobileShown: mobileShown, readiness: readiness, specs: specs, siteLabel: siteLabel, hostOf: hostOf },
     /* The dialog and its field, for sante.js (ClickUp z8uq9m92ez). One dialog is open at a time, whichever page opened it. */

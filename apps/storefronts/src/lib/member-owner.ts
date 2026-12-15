@@ -128,6 +128,11 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   if (DELETE && m(`settings/payment-methods/accounts/${ID}`)) return to(`settings/payment-methods/accounts/${segments[3]}/remove`);
   if (POST && rest === "settings/payment-methods/xendit") return to("settings/payment-methods/xendit/save", b);
   if (DELETE && rest === "settings/payment-methods/xendit") return to("settings/payment-methods/xendit/remove");
+  // The Business tab's Santé Username row and Shop settings card (the dash's /sites/{id}/sante/settings/ and /sites/{id}/shop-settings/): GET, and PATCH as POST .../update/.
+  if (GET && rest === "settings/sante") return to("settings/sante");
+  if (PATCH && rest === "settings/sante") return to("settings/sante/update", b);
+  if (GET && rest === "settings/shop") return to("settings/shop");
+  if (PATCH && rest === "settings/shop") return to("settings/shop/update", b);
   return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body); // Store Inbox (S3), Store SMS (S4) and Email Marketing, each its own block below
 }
 

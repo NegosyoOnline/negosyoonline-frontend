@@ -56,6 +56,11 @@ const mediaCsp = policy(["https://iframe.mediadelivery.net"], false, true);
 const STORE_ORDERS = "dashboard/store-orders";
 const storeOrdersCsp = policy([], false, false, true);
 
+/* The Command Center (/dashboard/command-center/, ClickUp z8uq9m92fv, step 2d Store Settings): the payment account's QR image is cropped in the page (Cropper.js, self-hosted under /assets/sante/js/)
+   from a blob: address of the file the owner picked, so only that path adds blob: to img-src. script-src stays 'self'. */
+const COMMAND_CENTER = "dashboard/command-center";
+const commandCenterCsp = policy([], false, false, true);
+
 /* The member product pages (/dashboard/products/..., the Product Information Center, ClickUp z8uq9mq39b) play a product's education video in place through the
    Academy's Bunny Stream embed player (ruling BUNNY-ONLY-VIDEO, Coach Ed, Nov 21; Manager 2026-12-04). Only these paths frame that one host, the same
    iframe.mediadelivery.net the lesson player and the Media Library allow, and nothing else: no YouTube, no Vimeo. */
@@ -93,7 +98,7 @@ const nextConfig: NextConfig = {
     return [
       {
         /* Every path but the Pixel pages (the empty path, the landing, checkout and onboarding address pages), the lesson player, the Media Library and the product pages. */
-        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$)(?!${PRODUCTS}(?:/|$)).*)`,
+        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$)(?!${COMMAND_CENTER}/?$)(?!${PRODUCTS}(?:/|$)).*)`,
         headers: securityHeaders(csp),
       },
       {
@@ -135,6 +140,10 @@ const nextConfig: NextConfig = {
       {
         source: `/${STORE_ORDERS}{/}?`,
         headers: securityHeaders(storeOrdersCsp),
+      },
+      {
+        source: `/${COMMAND_CENTER}{/}?`,
+        headers: securityHeaders(commandCenterCsp),
       },
       {
         source: "/assets/(.*)",

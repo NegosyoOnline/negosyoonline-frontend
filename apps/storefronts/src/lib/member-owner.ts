@@ -112,6 +112,12 @@ export function planOf(method: string, segments: readonly string[], query: Recor
   // Store Prospect List (S5, ClickUp z8uq9mpu7g): the dash list's own filters (stage, search, page) become body fields
   if (GET && rest === "pack/journey/prospects") return to("pack/journey/prospects", prospectFilters(query));
   if (GET && rest === "pack/journey") return to("pack/journey", query.period !== undefined && /^(7d|30d|all)$/.test(query.period) ? { period: query.period } : {});
+  // Command Center > Training (ClickUp z8uq9m92fv, 2b; backend apps/members/api_owner_training.py): the member Training reads, for the owner only. A lesson completes by watching: the one write is the watch post, {percent, ended?}, nothing else is passed.
+  if (GET && rest === "training/courses") return to("training/courses");
+  if (GET && m(`training/courses/${ID}`)) return to(rest);
+  if (GET && m(`training/lessons/${ID}`)) return to(rest);
+  if (GET && rest === "training/live") return to("training/live");
+  if (POST && m(`training/lessons/${ID}/watch`)) return to(rest, { percent: typeof b.percent === "number" ? b.percent : null, ...(b.ended === true ? { ended: true } : {}) });
   return inboxPlan(method, segments, query, body) ?? smsPlan(method, segments, query, body) ?? emailPlan(method, segments, query, body); // Store Inbox (S3), Store SMS (S4) and Email Marketing, each its own block below
 }
 

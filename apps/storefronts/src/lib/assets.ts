@@ -64,7 +64,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-reviews.css": "92894373", // this storefront's own file: the stars, the order review form and the product page reviews
   "css/pack-shop-orders.css": "ad99690f", // this storefront's own file: the shop order card's photo, unit price and savings row
   "css/pack-focus.css": "ed3a124a", // this storefront's own file: Coach Ed's light-blue focus rule, over the TWCinc sheets
-  "css/pack-member-bar.css": "1f5c4e95", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
+  "css/pack-member-bar.css": "f47046d9", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
   "js/pack-member-bar.js": "0d57ea50", // this storefront's own file: the member bar's dropdowns (user, bell, Earn with Santé), theme switch and bell (loaded in the head)
   "css/pack-member-home.css": "50ee9a51", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
   "js/pack-member-home.js": "fcaf50cc", // this storefront's own file: the Home's Copy button for the tracking number
@@ -126,8 +126,8 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-contacts.css": "2f15a984", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
   "js/store-contacts.js": "4ce00f80", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)
   "js/store-contacts-boot.js": "3ad72177", // this storefront's own file: starts Store Contacts (ClickUp z8uq9mpu7e)
-  "css/pack-store-distributors.css": "c1034e32", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
-  "js/store-distributors.js": "8df30ec8", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)
+  "css/pack-store-distributors.css": "e75a42bb", // ported from apps/dash distributors.css: the Legacy Distributor tab of Store Contacts (ClickUp z8uq9mpu7e)
+  "js/store-distributors.js": "ebb0e1aa", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)
   "data/distributors-sample.csv": "98454dcb", // the sample CSV of the Legacy Distributor upload (apps/dash samples/distributors-sample.csv)
   "js/store-registrations.js": "4daa3ff5", // ported from apps/dash registrations.js: Registrations (ClickUp z8uq9mptz0)
   "css/pack-store-inbox.css": "d1c9ee6b", // this storefront's own file: the room for the Partnership tab strip above the Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus)
@@ -230,7 +230,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-media.css": "4b7c0d27", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "1ceff7c8", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
   "css/pack-partnership.css": "fcda4c07", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
-  "js/pack-partnership.js": "25a2338d", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
+  "js/pack-partnership.js": "31010c1c", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pic-base.css": "08850c18", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/pic-shell.css": "6ffa6f83", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)
   "css/pic-catalog.css": "72b40850", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)

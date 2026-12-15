@@ -585,6 +585,9 @@
       if (!res.ok) { drawResults({ error: msgOf(res, DOWN) }); return; }
       var d = res.data || {};
       S.rows = Array.isArray(d.results) ? d.results : [];
+      /* H69-FIX-1 (z8uq9murb5): the owner's published Academy courses, one column each (an answer without them, a distributor's, has none) */
+      S.hasCourses = Array.isArray(d.courses); /* no `courses` (the member's Contacts page): the Groups column stays as it was */
+      S.courses = S.hasCourses ? d.courses.filter(function (k) { return k && typeof k === "object" && k.id != null; }) : [];
       S.next = d.next ? String(d.next) : null; S.total = num(d.count);
       if (S.next) S.cursors[S.page + 1] = S.next;
       drawResults({});
@@ -620,11 +623,16 @@
       return;
     }
     var table = h("table", "jr-table jr-pr-table ct-tbl"), head = h("thead", ""), hr = h("tr", ""), body = h("tbody", "");
-    ["Member", "Mobile", "Ranks", "Groups", "Action"].forEach(function (t, i) { var th = h("th", i === 4 ? "jr-pr-th-act ct-th-act" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th); });
+    var cols = S.courses || [];
+    /* H69-FIX-1: on the owner's page (an answer with `courses`) the Groups column is replaced by one column per Academy course; the groups stay in the filter and in the editor. The member's page keeps Groups. */
+    ["Member", "Mobile", "Ranks"].concat(S.hasCourses ? cols.map(function (k) { return String(k.title || "Course"); }) : ["Groups"], ["Action"]).forEach(function (t, i, all) {
+      var last = i === all.length - 1, th = h("th", last ? "jr-pr-th-act ct-th-act" : i > 2 && S.hasCourses ? "ct-th-course" : "", t); th.setAttribute("scope", "col"); hr.appendChild(th);
+    });
     add(head, hr);
     rows.forEach(function (c) { body.appendChild(rowOf(c)); });
     add(table, head, body);
-    add(box, table);
+    var scroll = h("div", "jr-scroll ct-scroll"); add(scroll, table);
+    add(box, scroll);
     var total = num(S.total), pages = Math.max(1, Math.ceil(total / PAGE)), page = S.page + 1;
     var left = h("span", "ct-foot-l");
     add(left, h("span", "jr-pr-count", whole(total) + (total === 1 ? " contact" : " contacts") + (filtered() ? " match" : "")));
@@ -635,6 +643,17 @@
       add(nav, prev, h("span", "jr-pr-page", "Page " + whole(page) + " of " + whole(pages)), next); add(foot, nav);
     }
     say(countText(total));
+  }
+  /* One course cell: the row's progress for that course. progress is null for a contact who is not a member of this store: a dash. */
+  function courseCell(c, k) {
+    var td = h("td", "ct-c-course"), p = c && c.progress && typeof c.progress === "object" ? c.progress[String(k.id)] : null;
+    td.setAttribute("data-label", String(k.title || "Course"));
+    if (!p || typeof p !== "object") { td.className = "ct-none"; add(td, h("span", "jr-pr-none", "\u2014")); return td; }
+    var pct = Math.max(0, Math.min(100, num(p.percent)));
+    if (p.state === "completed") add(td, h("span", "chip chip-ok ct-chip", "Completed"));
+    else if (p.state === "in_progress") add(td, h("span", "chip chip-info ct-chip", whole(pct) + "% watched"));
+    else add(td, h("span", "chip chip-neutral ct-chip", "Not started"));
+    return td;
   }
   function rowOf(c) {
     var tr = h("tr", ""), name = nameOf(c), type = typeOf(c);
@@ -650,9 +669,14 @@
     var mt = h("td", "jr-pr-c-stage"); mt.setAttribute("data-label", "Ranks");
     var rk = rankOf(c, type);
     add(mt, h("span", "chip " + (rk.known || (c.main_group_label ? /^(affiliate|distributor)$/i.test(c.main_group_label) : type && type !== "Members") ? "chip-ok" : "chip-neutral"), rk.label || "Prospect"));
-    var gt = h("td", ""); gt.setAttribute("data-label", "Groups");
-    var own = groupsOf(c).filter(function (g) { return !isBuiltinRef(g); });
-    if (own.length) { var chips = h("span", "ct-chips-row"); own.forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); }); add(gt, chips); } else { gt.className = "ct-none"; add(gt, h("span", "jr-pr-none", "\u2014")); }
+    var cells;
+    if (S.hasCourses) cells = (S.courses || []).map(function (k) { return courseCell(c, k); });
+    else {
+      var gt = h("td", ""); gt.setAttribute("data-label", "Groups");
+      var own = groupsOf(c).filter(function (g) { return !isBuiltinRef(g); });
+      if (own.length) { var chips = h("span", "ct-chips-row"); own.forEach(function (g) { chips.appendChild(h("span", "chip chip-neutral ct-chip", String(g.name))); }); add(gt, chips); } else { gt.className = "ct-none"; add(gt, h("span", "jr-pr-none", "\u2014")); }
+      cells = [gt];
+    }
     /* MY-TEAM-CONTACTS-COLUMNS: the full mobile as stored (the masked one only if the list is an older answer) */
     var st = h("td", "ct-c-mob tnum"); st.setAttribute("data-label", "Mobile");
     var mob = typeof c.mobile === "string" && c.mobile ? c.mobile : (typeof c.mobile_masked === "string" ? c.mobile_masked : "");
@@ -669,7 +693,7 @@
     /* a row the server marks read_only (not a contact: its id has no detail, update or delete) gets no Edit or Delete; a person there can still be set inactive */
     if (c.read_only === true) {
       if (toggle) { add(box2, h("span", "jr-act-slot is-empty"), slot(toggle)); add(ac, box2); }
-      add(tr, who, st, mt, gt, ac); S.rowNodes[c.id] = tr; return tr;
+      add.apply(null, [tr, who, st, mt].concat(cells, [ac])); S.rowNodes[c.id] = tr; return tr;
     }
     var edit = h("button", "jr-act"), del = h("button", "jr-act ct-danger");
     edit.setAttribute("type", "button"); edit.setAttribute("aria-label", "Edit " + name); edit.setAttribute("title", "Edit"); edit.appendChild(icon(IC.edit, 20));
@@ -684,7 +708,7 @@
     }
     /* no bin where the server says can_delete false (PROSPECT-CONTACT-OWNER-AND-DELETE, OWNER-REMOVE-ANSWERS): the slot stays, so Edit keeps its column */
     add(box2, slot(edit), up ? slot(up) : null, toggle ? slot(toggle) : c.can_delete === false ? h("span", "jr-act-slot is-empty") : slot(del)); add(ac, box2);
-    add(tr, who, st, mt, gt, ac); /* MY-TEAM-MOBILE-RIGHT-OF-NAME (Coach Ed, 2026-12-04): Member, Mobile, Ranks, Groups, Action; a phone card follows the same order */
+    add.apply(null, [tr, who, st, mt].concat(cells, [ac])); /* MY-TEAM-MOBILE-RIGHT-OF-NAME (Coach Ed, 2026-12-04): Member, Mobile, Ranks, the course columns, Action; a phone card follows the same order */
     S.rowNodes[c.id] = tr;
     return tr;
   }

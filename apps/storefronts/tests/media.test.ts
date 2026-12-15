@@ -1,5 +1,6 @@
 /* The member Media Library (ClickUp z8uq9mezdk), now the Partnership > Media Library tab (ClickUp z8uq9mpu2w): the tab, its filters, "Load 12 more", the escaping, the file-address rule and
    the video-preview policy. The Django answers are faked with the backend's shapes (apps/media_library/api.py). */
+import { resetSiteLookupCache } from "../src/lib/django.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -180,6 +181,7 @@ test("signed out, a dead session, a rejected order, an unavailable site and a fa
 
 /* The two routes, with a served site (the site read faked, as tests/portal.test.ts does) and with an unserved one. */
 async function withSite(served: boolean, run: () => Promise<void>): Promise<void> {
+  resetSiteLookupCache(); // MENU-INSTANT: the site answer is reused for 30 s; each run starts without one
   const names = ["STOREFRONT_API_BASE", "STOREFRONT_SERVER_SECRET", "STOREFRONT_HOST_ALIASES", "VERCEL"];
   const before = { fetch: globalThis.fetch, error: console.error, env: names.map((n) => process.env[n]) };
   globalThis.fetch = (async (input: string | URL | Request) => String(input).startsWith("http://api.test/storefront/v1/site/") && served

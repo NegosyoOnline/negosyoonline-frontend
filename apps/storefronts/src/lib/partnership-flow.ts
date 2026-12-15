@@ -10,7 +10,7 @@ import { mediaFragment, readMedia } from "./media-flow.ts";
 import { memberCourse, memberCourses, type Course } from "./training-api.ts";
 import type { PackResult } from "./pack-api.ts";
 import { chrome, COMMAND_CENTER_PATH, memberDocument } from "../views/sante/member.ts";
-import { NO_FILTERS, hasFilter } from "../views/sante/media.ts";
+import { NO_FILTERS, filtersOf, hasFilter } from "../views/sante/media.ts";
 import { EMPTY_HUB, referralLink, type Hub } from "../views/sante/partnership-config.ts";
 import { servedHost } from "./seo.ts";
 import { redirect } from "./member.ts";
@@ -93,12 +93,12 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   const a = { host: d.call.host, token: d.call.member_token };
   /* The verified owner's ping (the store-wide list) is independent of these reads too: asked together. */
   const owner = isStoreOwner(s.member);
-  const [courses, library, hubRead, ping, email] = await Promise.all([
+  /* the tab's count is the whole library, whatever the filters; with filters in the address it is read on its own, beside the others */
+  const filtered = hasFilter(filtersOf(params));
+  const [courses, library, hubRead, ping, email, whole] = await Promise.all([
     memberCourses(a, d.calls), readMedia(d, params), memberPartnership(a, d.calls), owner ? memberOwnerPing(a, d.calls) : null, emailOpen(d, owner),
+    filtered ? memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls) : null,
   ]);
-  /* the tab's count is the whole library, whatever the filters; with filters in the address it is read on its own */
-  const filtered = hasFilter(library.f);
-  const whole = filtered ? await memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls) : null;
   if (dead(courses) || library.reads.some(dead) || dead(hubRead) || (whole && dead(whole))) return signedOut(d);
   const hub: Hub = hubRead.state === "ok"
     ? { referral_username: hubRead.referral_username, referral_link: referralLink(linkHost(d.call.request), hubRead.referral_username), prospects: hubRead.prospects, team: hubRead.team }

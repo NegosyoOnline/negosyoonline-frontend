@@ -223,3 +223,11 @@ test("H69-FIX-1: the Legacy Subscribers search stretches and the All | Claimed |
   assert.match(contacts, /\.sms-app \.jr-root \.ct-seg \{ flex: 1 1 100%; min-width: 0; \}/);
   assert.match(readFileSync(path.join(root, "public", "assets", "sante", "js", "store-distributors.js"), "utf8"), /h\("div", "ct-bar ct-bar-fixed"\)/); // the row this CSS targets
 });
+
+test("MENU-INSTANT H69-FIX-1: the loading bar is TWC Blue (the --blue token of twc.css, #1565c0), no longer the dark navy", () => {
+  const bar = readFileSync(path.join(root, "public", "assets", "sante", "css", "pack-member-bar.css"), "utf8");
+  const twc = readFileSync(path.join(root, "public", "assets", "sante", "css", "twc.css"), "utf8");
+  assert.match(twc, /--blue:#1565c0;/);
+  assert.match(bar, /:root \{ --nav-bar-color: var\(--blue, #1565c0\);/);
+  assert.doesNotMatch(bar, /--nav-bar-color: #02124e/);
+});

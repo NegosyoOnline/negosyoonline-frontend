@@ -2,6 +2,19 @@
    Indigo Command shell (max-width 1240px, content padding 24px 15px), the notification bell, the name dropdown (after TWCinc's
    topbar profile menu: account links, Display Options, Logout), the Dashboard notices panel, the plain pages and the dark theme.
    The theme is html[data-theme="dark"], set by pack-member-bar.js from localStorage. */
+/* MENU-INSTANT: menu tap feedback. ONE place to tweak the look: the three variables below (bar colour, bar height, pressed tint).
+   The top progress bar (#no-nav-bar) and the pressed tint (.is-pressed) are set by the end of pack-member-bar.js. */
+/* H69-FIX-1 (Coach Ed, 2026-12-16): the loading bar is TWC Blue, the --blue token of css/twc.css (#1565c0, the TWC look's blue; twc.css is not loaded on the member pages, so its value is the fallback). */
+:root { --nav-bar-color: var(--blue, #1565c0); --nav-bar-height: 3px; --nav-press-tint: rgb(21 101 192 / .14); }
+html[data-theme="dark"] { --nav-bar-color: #8aa4ff; --nav-press-tint: rgb(255 255 255 / .16); }
+#no-nav-bar { position: fixed; top: 0; left: 0; z-index: 2147483000; width: 0; height: var(--nav-bar-height); background: var(--nav-bar-color); pointer-events: none; }
+#no-nav-bar.nnb-go { width: 35%; animation: nnb-go 9s cubic-bezier(.1, .6, .3, 1) forwards; }
+#no-nav-bar.nnb-done { width: 100%; opacity: 0; transition: width .12s ease-out, opacity .3s ease .12s; }
+@keyframes nnb-go { from { width: 35%; } to { width: 92%; } }
+@media (prefers-reduced-motion: reduce) { #no-nav-bar.nnb-go { animation: none; width: 60%; } }
+#pdn a.is-pressed, #mbn a.is-pressed, .mbn-sheet a.is-pressed { background: var(--nav-press-tint); border-radius: 10px; }
+#mbn a.is-pressed .mbn-pill { background: var(--nav-press-tint); }
+
 /* Half of the empty side space of TWCinc's 1240px box: on a wide screen each side is half what it was (content = (width + 1240px) / 2), capped at 1600px. */
 .pdn-inner { max-width: min(1600px, calc(50vw + 620px)); }
 .e4 .shell { max-width: min(1600px, calc(50vw + 620px)); padding: 24px 15px 40px; }

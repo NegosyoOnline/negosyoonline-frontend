@@ -57,7 +57,7 @@ export const SECTIONS: readonly Section[] = [
   { key: "help", label: "Help", path: HELP_PATH, built: true, menu: false },
   /* The "More" menu holds the Earn with Santé items (existing routes, permissions unchanged): */
   { key: "training", label: "Academy", path: "/dashboard/partnership/#academy", built: true, menu: false, earn: true }, // the Training index is gone (2026-12-01): the Academy tab
-  { key: "media", label: "Media Library", path: "/dashboard/media/", built: true, menu: false, earn: true },
+  { key: "media", label: "Media Library", path: "/dashboard/partnership/#media", built: true, menu: false, earn: true },
   { key: "affiliate", label: "Affiliate Hub", path: "/dashboard/affiliate/", built: true, menu: false, earn: true },
   { key: "account", label: "Account Settings", path: "/dashboard/account/", built: true, menu: false },
   { key: "commission", label: "Commission", path: "/dashboard/commission/", built: false, menu: false },

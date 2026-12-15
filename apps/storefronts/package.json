@@ -10,7 +10,7 @@
     "build": "node scripts/split-barangays.mjs && next build --webpack",
     "start": "next start",
     "lint": "eslint",
-    "test": "node scripts/split-barangays.mjs && node --test \"tests/*.test.ts\""
+    "test": "node scripts/split-barangays.mjs && node --import ./tests/reset-site-cache.mjs --test \"tests/*.test.ts\""
   },
   "dependencies": {
     "next": "16.4.5",

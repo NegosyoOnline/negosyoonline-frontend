@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { fetchSite, resetSiteLookupCache } from "../src/lib/django.ts";
+import { fetchSite, resetSiteLookupCache, SITE_FRESH_MS } from "../src/lib/django.ts";
 import { storefrontEnv } from "../src/lib/env.ts";
 import { SITE } from "./site.ts";
 
@@ -130,11 +130,12 @@ test("the environment: staging by default, trailing slashes dropped, no secret b
 });
 
 test("owner_username is read when the API sends it, and is empty when it is missing, null or blank", async () => {
-  const read = async (extra: Record<string, unknown>) => (await fetchSite("a.test", env, fake(json(200, { ...SITE, ...extra })).fetchImpl, () => undefined))?.owner_username;
+  const read = async (extra: Record<string, unknown>) => (resetSiteLookupCache(), await fetchSite("a.test", env, fake(json(200, { ...SITE, ...extra })).fetchImpl, () => undefined))?.owner_username;
   assert.equal(await read({ owner_username: " claimowner " }), "claimowner");
   assert.equal(await read({ owner_username: "" }), "");
   assert.equal(await read({ owner_username: null }), "");
   const { owner_username: _omit, ...older } = SITE;
+  resetSiteLookupCache();
   const f = fake(json(200, older));
   assert.equal((await fetchSite("a.test", env, f.fetchImpl, f.log))?.owner_username, "");
 });
@@ -251,6 +252,7 @@ test("retry: a 404 is null with no retry, never stored, and clears an earlier en
   const c = clockAt();
   const seed = scripted([ok()], c);
   await fetchSiteLookup(H, env, seed.fetchImpl, seed.log, c);
+  c.state.t += SITE_FRESH_MS; // past the 30 s reuse, so the lookup asks Django
   const f = scripted([new Response(null, { status: 404 })], c);
   assert.equal(await fetchSiteLookup(H, env, f.fetchImpl, f.log, c), null);
   assert.equal(f.calls.length, 1);
@@ -287,6 +289,7 @@ test("last good: a fresh answer is never replaced by the entry, and it refreshes
   const seed = scripted([ok()], c);
   await fetchSiteLookup(H, env, seed.fetchImpl, seed.log, c);
   const changed = { ...SITE, display_name: "Changed" };
+  c.state.t += SITE_FRESH_MS; // past the 30 s reuse, so the lookup asks Django
   const f = scripted([Response.json(changed)], c);
   assert.deepEqual(await fetchSiteLookup(H, env, f.fetchImpl, f.log, c), { site: changed });
   c.state.t += 30_000;
@@ -356,6 +359,7 @@ test("budget: a skipped retry still serves a fresh last-good entry", async () =>
   const c = clockAt();
   const seed = scripted([ok()], c);
   await fetchSiteLookup(H, env, seed.fetchImpl, seed.log, c);
+  c.state.t += SITE_FRESH_MS; // past the 30 s reuse, so the lookup asks Django
   const f = scripted([{ delay: 7_500, then: new Response(null, { status: 502 }) }], c);
   assert.deepEqual(await fetchSiteLookup(H, env, f.fetchImpl, f.log, c), { site: SITE });
   assert.equal(f.calls.length, 1);

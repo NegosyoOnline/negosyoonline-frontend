@@ -100,6 +100,9 @@ const RETRY_DELAY_MS = 250;
 const LOOKUP_BUDGET_MS = 8000;
 const RETRY_MIN_MS = 1000;
 const LAST_GOOD_TTL_MS = 60_000;
+/* MENU-INSTANT: a good answer is reused for this long without asking Django again (one page view makes several site lookups: the proxy, the route, the member-host check).
+   A hold or a switch change on the site shows up within this long, which is accepted. Only a valid 200 site is reused; a 404, a failure or an unavailable answer never is. */
+export const SITE_FRESH_MS = 30_000;
 const LAST_GOOD_MAX = 500;
 
 type LastGood = { site: Site; at: number };
@@ -189,6 +192,8 @@ export async function fetchSiteLookup(
     return null;
   }
   const started = clock.now();
+  const fresh = lastGood.get(host);
+  if (fresh && started - fresh.at >= 0 && started - fresh.at < SITE_FRESH_MS) return { site: fresh.site };
   let attempt = await attemptLookup(host, env, fetchImpl, log, TIMEOUT_MS);
   if (attempt.kind === "down") {
     const remaining = LOOKUP_BUDGET_MS - (clock.now() - started) - RETRY_DELAY_MS;

@@ -75,16 +75,18 @@ test("the items and their order are fixed in one place: Overview, Training, Medi
   assert.deepEqual(COMMAND_CENTER_ITEMS.map((i) => i.label), LABELS);
   assert.deepEqual(commandCenterItems(true).map((i) => i.label), LABELS);
   assert.deepEqual(commandCenterItems(false).map((i) => i.label), LABELS.filter((l) => l !== "Legacy Subscribers"));
-  assert.equal(commandCenterDefault(true), "legacy");
+  assert.equal(commandCenterDefault(true), "overview"); // Coach Ed, 2026-12-16: the Command Center opens on Overview, also for the Legacy account
   assert.equal(commandCenterDefault(false), "overview");
 });
 
 test("Legacy Subscribers is in the Command Center for the allowed account only: item, section, default, its script and sheet; the other five say coming soon", async () => {
   const on = await (await commandCenterPage(dashOf(fake(owner(true))))).text();
   assert.deepEqual(tabLabels(on.slice(on.indexOf('aria-label="Command Center sections"'), on.indexOf("phq-body"))), LABELS);
-  assert.match(on, /data-phq-default="legacy"/);
-  assert.match(on, /class="sec-tab active" type="button" role="tab" aria-selected="true" data-phq-tab="legacy"/);
-  assert.match(on, /<div id="phq-sec-legacy" class="phq-sec" data-phq-sec="legacy">[^]*?id="phq-legacy-panel"/);
+  assert.match(on, /data-phq-default="overview"/); // the bare URL and the menu link open Overview, never Legacy Subscribers
+  assert.match(on, /class="sec-tab active" type="button" role="tab" aria-selected="true" data-phq-tab="overview"/);
+  assert.doesNotMatch(on, /aria-selected="true" data-phq-tab="legacy"/);
+  assert.match(on, /<div id="phq-sec-overview" class="phq-sec" data-phq-sec="overview"(?: data-cc-mount="\w+")?>/);
+  assert.match(on, /<div id="phq-sec-legacy" class="phq-sec" data-phq-sec="legacy" hidden>[^]*?id="phq-legacy-panel"/); // still there for a #legacy deep link
   assert.match(on, /data-dist-sample="\/assets\/sante\/data\/distributors-sample\.csv\?v=[0-9a-f]{8}"/);
   assert.match(on, /pack-store-distributors\.css/);
   const at = (f: string) => on.indexOf(`/${f}?v=`);
@@ -192,4 +194,32 @@ test("the owner's five-item phone bar: every label on one line (nowrap, 12px, ze
   assert.doesNotMatch(css, /\.mbn-five[^{]*\{[^}]*(?:height|max-height): *(?:[1-3]?\d)px/); // no short tap target: the item keeps min-height from --mbn-h
   assert.match(css, /\.mbn-list:has\(> li:nth-child\(4\)\) \.mbn-label \{[^}]*white-space: normal/); // the four-item bar still wraps as before
   assert.doesNotMatch(css.slice(css.indexOf(".mbn.mbn-five .mbn-list {")), /^\s*\.mbn:not\(\.mbn-five\)/m);
+});
+
+test("H69-FIX-1: the Command Center opens on Overview (bare URL, menu link, unknown #hash), #legacy still deep-links, ?tab=legacy keeps its 308", () => {
+  assert.equal(commandCenterDefault(true), "overview");
+  assert.equal(commandCenterDefault(false), "overview");
+  assert.equal(commandCenterDefault(), "overview");
+  const menu = menuSections(true).at(-1);
+  assert.equal(menu?.path, COMMAND_CENTER_PATH); // the menu link carries no #hash, so it lands on the default
+  assert.ok(!/#/.test(menu?.path ?? ""));
+  const h = commandCenterContent(true).value;
+  assert.match(h, /data-phq-sec="legacy" hidden>/); // present for a #legacy link, closed until asked for
+  const flow = readFileSync(path.join(root, "src", "lib", "partnership-flow.ts"), "utf8");
+  assert.match(flow, /get\("tab"\) === "legacy"\) return redirect\(isStoreOwner\(s\.member\) && canLegacyDistributor\(s\.member\) \? `\$\{COMMAND_CENTER_PATH\}#legacy`/);
+  const of = readFileSync(path.join(root, "src", "lib", "owner-flow.ts"), "utf8");
+  assert.match(of, /get\("tab"\) === "legacy"\) return redirect\(`\$\{PARTNERSHIP_PATH\}\?tab=legacy`, 308\)/);
+});
+
+test("H69-FIX-1: the Legacy Subscribers search stretches and the All | Claimed | Not yet claimed pills sit at the right edge; a phone wraps with no overflow", () => {
+  const css = readFileSync(path.join(root, "public", "assets", "sante", "css", "pack-store-distributors.css"), "utf8");
+  const desk = css.slice(css.indexOf("@media (min-width: 901px)"));
+  assert.match(desk, /\.phq \.ds-jr \.ct-bar-fixed \.ct-qpill \{ flex: 1 1 280px; \}/);
+  assert.match(desk, /\.phq \.ds-jr \.ct-bar-fixed \.ct-seg \{[^}]*margin-left: auto;[^}]*\}/);
+  assert.match(css, /\.phq \.ds-jr \.ct-bar-fixed \{ min-width: 0; max-width: 100%; \}/);
+  const contacts = readFileSync(path.join(root, "public", "assets", "sante", "css", "pack-store-contacts.css"), "utf8");
+  assert.match(contacts, /\.phq \.ct-bar \{ display: flex; flex-wrap: wrap;/); // the base row wraps; at 480px the search and the pills each take the full line
+  assert.match(contacts, /\.phq \.ct-qpill \{ flex: 1 1 100%; \}/);
+  assert.match(contacts, /\.sms-app \.jr-root \.ct-seg \{ flex: 1 1 100%; min-width: 0; \}/);
+  assert.match(readFileSync(path.join(root, "public", "assets", "sante", "js", "store-distributors.js"), "utf8"), /h\("div", "ct-bar ct-bar-fixed"\)/); // the row this CSS targets
 });

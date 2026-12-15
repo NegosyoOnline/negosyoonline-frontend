@@ -218,10 +218,14 @@ const BTN = "flex:1 1 140px;min-height:44px;box-sizing:border-box;padding:10px 1
 const BTN_DECLINE = `${BTN};background:#f3f4f6;border:1px solid #9ca3af;color:#1f2937`;
 const BTN_ACCEPT = `${BTN};background:var(--sante-green,#03572d);border:1px solid var(--sante-green,#03572d);color:#fff`;
 
-function notice(request: Request): Markup {
+/* The member site (TWC) shows the notice in the TWC navy: the page's Santé green variables are re-pointed on the notice itself, so its header band,
+   Accept button, link, info box and icon follow (the sheets stay as they are). Other stores keep the Santé green. */
+const TWC_NOTICE_VARS = "--sante-green:#1a237e;--sante-green-dark:#0d1b6e;--sante-green-tint:#e8eaf6;--sante-green-ink:#1a237e;";
+
+function notice(request: Request, twc = false): Markup {
   const secure = isSecure(request);
   return html`
-<div id="no-meta-notice" data-cookie="${cookieName(CONSENT, secure)}" data-max-age="${CONSENT_MAX_AGE}" style="position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(17,24,39,0.82);overflow:auto;font-family:Manrope,system-ui,sans-serif;color:#1f2937">
+<div id="no-meta-notice" data-cookie="${cookieName(CONSENT, secure)}" data-max-age="${CONSENT_MAX_AGE}" style="${twc ? TWC_NOTICE_VARS : ""}position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(17,24,39,0.82);overflow:auto;font-family:Manrope,system-ui,sans-serif;color:#1f2937">
   <div role="dialog" aria-modal="true" aria-labelledby="no-meta-title" tabindex="-1" style="outline:none;width:100%;max-width:460px;max-height:100%;overflow:auto;box-sizing:border-box;background:#fff;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,0.35)">
     <div style="padding:18px 22px;background:var(--sante-green-dark,#03572d);color:#fff">
       <div style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;opacity:0.85">${NOTICE_KICKER}</div>
@@ -266,6 +270,8 @@ export type MetaPageArgs = {
   /** The price (centavos) the event carries instead of the pack's regular one: the Upgrade Sale package the buyer is looking at. */
   price_centavos?: number;
   checkout?: boolean;
+  /** The page is of the member site (TWC): the notice is navy. Left out, the site's own member_site mark (the member host) decides. */
+  twc?: boolean;
   now?: Date;
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
   log?: (reason: string) => void;
@@ -306,13 +312,14 @@ export function metaPage(a: MetaPageArgs): MetaPage {
     }
     return response;
   };
+  const twc = a.twc ?? a.site.member_site === true;
   if (!PIXEL_ID.test(a.site.meta_pixel_id)) return { markup: safe(""), send: null, finish };
   /* "?cookie-settings=1": the visitor asked to choose again. Only the notice is drawn, whatever the cookie says, with no
      data block, no Pixel and no server call, so nothing goes to Meta from this page; the notice's script then writes
      the new answer and loads the page without the query. */
-  if (reopenRequested(a.request)) return { markup: notice(a.request), send: null, finish };
+  if (reopenRequested(a.request)) return { markup: notice(a.request, twc), send: null, finish };
   if (choice === "declined") return { markup: safe(""), send: null, finish };
-  if (choice === "unset") return { markup: notice(a.request), send: null, finish };
+  if (choice === "unset") return { markup: notice(a.request, twc), send: null, finish };
   const events = a.events.map((name) => {
     const id = metaEventId(name);
     const data = !a.pack || name === "PageView"

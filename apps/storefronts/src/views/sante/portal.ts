@@ -7,6 +7,7 @@
 import { asset } from "../../lib/assets.ts";
 import { html, safe, type Markup } from "../../lib/html.ts";
 import type { PortalCard, PortalOrders, PortalSite } from "../../lib/portal-api.ts";
+import { TWC_MEMBER_BRAND } from "../twc/brand.ts";
 import { MEMBER_BASE_CSS } from "./member-base-css.ts";
 import { signInDocument, signInModel, SIGN_IN_SCRIPTS, type Chrome, type SignInModel } from "./member.ts";
 import { shortDate } from "./pack-orders.ts";
@@ -16,24 +17,30 @@ export const PORTAL_PATH = "/portal/";
 export const ORDERS_PATH = "/portal/orders/";
 export const PORTAL_NEUTRAL_LINE = "This store is not taking orders.";
 
-function bar(signedIn: boolean): Markup {
+/* `twc`: the portal of the member site (TWC, found by its site id in src/lib/portal-flow.ts) carries the TWC logo and navy, as the member pages do
+   (css/member-twc.css, body.twc-brand). Every other store keeps the Santé look. */
+function bar(signedIn: boolean, twc: boolean): Markup {
+  const logo = twc
+    ? html`<img src="${asset(TWC_MEMBER_BRAND.logo)}" alt="${TWC_MEMBER_BRAND.name}" width="173" height="33">`
+    : html`<img src="${asset("img/navbar-logo.webp")}" alt="Santé International">`;
   return html`<nav class="pdn" id="pdn"><div class="pdn-inner">
-    <a href="${PORTAL_PATH}" class="pdn-logo"><img src="${asset("img/navbar-logo.webp")}" alt="Santé International"></a>
+    <a href="${PORTAL_PATH}" class="pdn-logo">${logo}</a>
     ${signedIn ? html`<div class="pdn-actions"><form method="post" action="/portal/sign-out/" class="pdn-out"><button type="submit">Logout</button></form></div>` : ""}
   </div></nav>`;
 }
 
 const banner = (text: string): Markup => (text ? html`<div class="note info" role="status">${text}</div>` : html``);
 
-export function portalDocument(site: PortalSite, args: { title: string; signedIn: boolean; content: Markup; scripts: string[] }): Markup {
-  const accent = /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "";
+export function portalDocument(site: PortalSite, args: { title: string; signedIn: boolean; content: Markup; scripts: string[]; twc?: boolean }): Markup {
+  const twc = args.twc === true;
+  const accent = twc ? TWC_MEMBER_BRAND.color : /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "";
   return html`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${args.title} | ${site.display_name}</title>
+<title>${args.title} | ${twc ? TWC_MEMBER_BRAND.name : site.display_name}</title>
 <style>${safe(MEMBER_BASE_CSS)}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,10 +52,11 @@ export function portalDocument(site: PortalSite, args: { title: string; signedIn
 <link rel="stylesheet" href="${asset("css/pack-dashboard.css")}">
 <link rel="stylesheet" href="${asset("css/sante-overrides.css")}">
 <link rel="stylesheet" href="${asset("css/pack-focus.css")}">
-</head>
-<body>
+${twc ? html`<link rel="stylesheet" href="${asset("css/member-twc.css")}">
+` : ""}</head>
+<body${twc ? html` class="twc-brand"` : ""}>
 <div class="e4"${accent ? html` style="--accent:${accent}"` : ""}>
-${bar(args.signedIn)}
+${bar(args.signedIn, twc)}
 ${args.signedIn ? html`<div class="shell"><main class="main">${args.content}</main></div>` : html`<main class="wrap">${args.content}</main>`}
 ${args.scripts.map((s) => html`<script src="${asset(s)}"></script>`)}
 </div>
@@ -72,9 +80,9 @@ export function signInContent(m: SignInModel): Markup {
   return safe(page.slice(start + '<main class="wrap">'.length, end));
 }
 
-export function portalSignInDocument(site: PortalSite, m: SignInModel): Markup {
+export function portalSignInDocument(site: PortalSite, m: SignInModel, twc = false): Markup {
   return portalDocument(site, {
-    title: "Track Your Orders", signedIn: false, scripts: SIGN_IN_SCRIPTS,
+    title: "Track Your Orders", signedIn: false, scripts: SIGN_IN_SCRIPTS, twc,
     content: html`<div class="portal-sign-in">${banner(site.banner)}${signInContent({ ...m, next: "orders" })}</div>`,
   });
 }
@@ -108,11 +116,11 @@ function card(c: PortalCard): Markup {
 </div>`;
 }
 
-export function ordersDocument(site: PortalSite, orders: PortalOrders): Markup {
+export function ordersDocument(site: PortalSite, orders: PortalOrders, twc = false): Markup {
   const content = html`<div class="pd" id="pp-dash-orders">
 ${banner(orders.banner)}
 <div class="acct-hero"><div class="acct-hero-id"><div class="acct-hero-idtext"><h1>My Orders</h1></div></div></div>
 <div class="oc-list">${orders.cards.map(card)}</div>
 </div>`;
-  return portalDocument(site, { title: "My Orders", signedIn: true, content, scripts: [] });
+  return portalDocument(site, { title: "My Orders", signedIn: true, content, scripts: [], twc });
 }

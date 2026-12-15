@@ -55,6 +55,8 @@ Read on each request by `src/lib/env.ts`, on the server only. None is prefixed `
 | --- | --- | --- |
 | `STOREFRONT_SERVER_SECRET` | none | The one credential for the Django storefront surface; the same value as on the API. At least 32 characters. Unset or shorter: every page is the neutral 404 and Django is not called. |
 | `STOREFRONT_API_BASE` | `https://api-staging.negosyonline.com` | The API origin, so a deploy with no variables set never talks to production. |
+| `STOREFRONT_MEMBER_HOST` | unset | The one host that serves the member dashboard (the official Santé site's host; prod `dash.twcako.com`). Set, the member routes answer only there, and the TWC look is decided by the site's id (the site this host belongs to), not by the request host. Unset: no member host and no TWC look anywhere (staging today, CI, tests). Lowercase host name, no scheme, path or port. Local: `dash.twctest.com`. |
+| `STOREFRONT_MEMBER_SITE_HOST` | unset | The public host of the member site itself (prod `www.twcako.com`), for when the member host is one the API cannot look up. A request on the member host is looked up as this host, and the member site is found by it. Needs `STOREFRONT_MEMBER_HOST`. Same form as the member host. Local: `www.twctest.com`. |
 | `STOREFRONT_HOST_ALIASES` | unset | Local use only. `from=to` pairs, comma-separated: a request for host `from` is looked up as `to`. Leave unset on Vercel. |
 | `STOREFRONT_LOCAL_MEDIA_ORIGIN` | unset | **Local development only; never set on Vercel.** Exactly a loopback http origin with a port, `http://127.0.0.1:<port>` or `http://localhost:<port>`, no path (for example the local API's media stand-in, `http://127.0.0.1:8141`). When set and valid, product photos under that origin are shown and the origin is added to the CSP `img-src`. Unset, or any other value (https, another host, a path), is ignored and photos come only from `https://*.public.blob.vercel-storage.com`. Read when the server starts (the CSP is built then), so restart the dev server after changing it. |
 | `STOREFRONT_XENDIT_FAKE_ORIGIN` | unset | **Local preview only; never set on Vercel.** Exactly the origin of the backend's fake Xendit, for example `http://127.0.0.1:8000`. When set and `NODE_ENV` is not `production`, a pay address on that origin under `/fake-xendit/invoice/` is followed like a Xendit one. Ignored in every production build (Vercel, previews included); the CSP is not widened. |
@@ -75,14 +77,18 @@ The API runs locally with `SITE_PARENT_HOST=negosyotest.com`, `BILLING_ENABLED=1
 ```
 STOREFRONT_API_BASE=http://127.0.0.1:8032
 STOREFRONT_SERVER_SECRET=<the local API's test secret>
-STOREFRONT_HOST_ALIASES=www.santetest.com=<address>.negosyotest.com
+STOREFRONT_HOST_ALIASES=www.twctest.com=<address>.negosyotest.com,dash.twctest.com=<address>.negosyotest.com
+STOREFRONT_MEMBER_HOST=dash.twctest.com
+STOREFRONT_MEMBER_SITE_HOST=www.twctest.com
 ```
+
+`<address>` is the test Site that stands for the member site (TWC). With the two member settings above, that Site shows the TWC look (member dashboard and sign-in, team pages, buyer portal, cookie notice, the "We're updating the site." page) on `dash.twctest.com` and `www.twctest.com`; every other test Site keeps the Santé store look, and the Membership Pack and Upgrade Sale funnels keep theirs. Leave both unset to see the plain Santé look. Both hosts point at `127.0.0.1` through `/etc/hosts`.
 
 ```bash
 pnpm dev
 ```
 
-A site opens at `http://<address>.negosyotest.com:3002/` (HTTP, port 3002, local), and the Santé reference host at `http://www.santetest.com:3002/` through the alias. Without a hosts entry: `curl -H "Host: <address>.negosyotest.com" http://127.0.0.1:3002/`.
+A site opens at `http://<address>.negosyotest.com:3002/` (HTTP, port 3002, local), and the member site at `http://dash.twctest.com:3002/` (member dashboard) and `http://www.twctest.com:3002/` (team pages) through the aliases. Without a hosts entry: `curl -H "Host: <address>.negosyotest.com" http://127.0.0.1:3002/`.
 
 ## Checks
 

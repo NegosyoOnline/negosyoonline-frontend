@@ -23,7 +23,7 @@ const VERSIONS: Record<string, string> = {
   "img/twc-founder-elijah.webp": "de7679df", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
   "img/twc-founder-jaymie.webp": "0400d656", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
   "img/twc-primary-logo.svg": "887a242b", // Coach Ed's primary logo, tagline and white background removed, cropped, original colours (ClickUp z8uq9mte7t, TWC-LAUNCH-PRIMARY-LOGO)
-  "css/member-twc.css": "6e4d71c0", // this storefront's own file: the TWC brand on the member sign-in and dashboard chrome (ClickUp z8uq9mte7t, round 2)
+  "css/member-twc.css": "05a2ebc2", // this storefront's own file: the TWC brand on the member sign-in and dashboard chrome (ClickUp z8uq9mte7t, round 2)
   "css/twc.css": "658bb296", // this storefront's own file: the TWC team site (ClickUp z8uq9mte7t)
   "img/sale-1212/bundle-c-canister-plus-4-sb10.webp": "7a135fae", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
   "img/sale-1212/bundle-b-8x-sb10.webp": "2d18b811", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is

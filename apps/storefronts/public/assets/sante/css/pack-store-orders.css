@@ -574,3 +574,9 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 .sms-app .po-dialog .po-reason-h{margin:14px 0 8px;font-size:15px;font-weight:700}
 .sms-app .rg-rule-head{margin:0 0 20px}
 .sms-app .rg-actions-c{justify-content:center;margin-top:20px}.sms-app .rg-actions-c .no-btn{flex:0 0 auto;min-width:160px}
+.sms-app .po-working{display:flex;align-items:center;gap:12px}
+.sms-app .po-spin{flex:none;width:22px;height:22px;border:3px solid var(--card-line);border-top-color:var(--sante-green);border-radius:50%;animation:po-spin 1s linear infinite}
+@keyframes po-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.sms-app .po-spin{animation-duration:2.4s}}
+.sms-app .po-dialog[tabindex="-1"]:focus,.sms-app .po-dialog[tabindex="-1"]:focus-visible{outline:none;box-shadow:none}
+.sms-app .po-dialog p.po-jnt-error{color:var(--err-h)}

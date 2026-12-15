@@ -130,7 +130,7 @@ test("an address post sends the names the service takes, the mobile as 09...; a 
 test("the details page asks only for the date of birth, the names and the terms, with the gate's rules in JSON", async () => {
   const f = fake({ "onboarding/state": [ok(state({ step: "details", mobile: { pending: false }, email: { verified: true } }))] });
   const body = await text((await onboardingPage(flowOf(f), "details"))!);
-  for (const word of ["Step 2 of 2", "Your Santé account details", "Preferred Santé username", "Secondary Santé Username", "Submit my details", "8 to 20 letters or numbers. No spaces or symbols."]) assert.ok(body.includes(word), word);
+  for (const word of ["Step 2 of 2", "Your Santé account details", "Preferred Santé username", "Secondary Santé Username", "Submit my details", "8 to 20 lowercase letters or numbers. No spaces or symbols."]) assert.ok(body.includes(word), word);
   assert.match(body, /<script type="application\/json" id="pp-details-gate">\{[^<]*"reserved":\["admin"/);
   assert.match(body, /<option value="2008">2008<\/option>/);
   assert.doesNotMatch(body, /<option value="2009">/);
@@ -262,4 +262,11 @@ test("the order summary shows the payment row only when the order names its meth
   assert.doesNotMatch(missing, /Payment<\/dt>/);
   assert.doesNotMatch(missing, /[Bb]ank|e-wallet/);
   assert.match(missing, /Total/);
+});
+
+test("the onboarding details post lowercases both usernames (Santé usernames are lowercase only)", async () => {
+  const f = fake({ "onboarding/state": [ok(state({ step: "details" }))], "onboarding/details": [ok(state({ step: "done" }))] });
+  await detailsPost(flowOf(f), { dob_year: "1990", dob_month: "2", dob_day: "3", desired_username: "ESaron11", alternate_username: "EmmanuelSaron11", terms: "1", agreement_version_id: "7" });
+  const sent = f.calls.find((c) => c.path === "onboarding/details")!.body;
+  assert.deepEqual([sent.desired_username, sent.alternate_username], ["esaron11", "emmanuelsaron11"]);
 });

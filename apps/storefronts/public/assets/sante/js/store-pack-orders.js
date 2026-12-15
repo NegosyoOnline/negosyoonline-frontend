@@ -273,7 +273,7 @@
     }
     function text(key, label, hint) {
       var i = D.el("input", { type: "text", maxlength: "20", autocomplete: "off", autocapitalize: "none" }); i.value = st[key === "desired_username" ? "u1" : "u2"];
-      i.addEventListener("input", function () { st[key === "desired_username" ? "u1" : "u2"] = i.value; delete st.errs[key]; });
+      i.addEventListener("input", function () { var v = i.value, l = v.toLowerCase(); if (v !== l) { var a = i.selectionStart, b = i.selectionEnd; i.value = l; try { i.setSelectionRange(a, b); } catch (e) { /* no caret */ } } st[key === "desired_username" ? "u1" : "u2"] = i.value; delete st.errs[key]; });
       var w = field(label, i, "re-" + key, st.errs[key]); if (!st.errs[key]) add(w, h("p", "po-sub", hint)); return w;
     }
     function paint() {
@@ -289,7 +289,7 @@
       if (st.errs.date_of_birth) { var de = h("p", "po-error", st.errs.date_of_birth); de.setAttribute("id", "re-dob-err"); de.setAttribute("role", "alert"); add(dw, de); row.classList.add("is-bad"); }
       add(dlg, dw);
       D.combo(sm, "Month of birth"); D.combo(sd, "Day of birth"); D.combo(sy, "Year of birth"); /* the house dropdown, never the native select */
-      add(dlg, text("desired_username", "Preferred Santé username", "8 to 20 letters or numbers."));
+      add(dlg, text("desired_username", "Preferred Santé username", "8 to 20 lowercase letters or numbers."));
       add(dlg, text("alternate_username", "Secondary Santé Username", "Used if the first choice is taken."));
       F = null;
       if (needs) {
@@ -310,7 +310,7 @@
       st.errs = e; st.note = "";
       if (Object.keys(e).length) { paint(); focusFirst(e); return; }
       if (F && !F.pickerOk()) return; /* the picker shows its own error or the ZIP pop-up */
-      var body = { date_of_birth: yy + "-" + pad2(mm) + "-" + pad2(dd), desired_username: st.u1.trim(), alternate_username: st.u2.trim(), };
+      var body = { date_of_birth: yy + "-" + pad2(mm) + "-" + pad2(dd), desired_username: st.u1.trim().toLowerCase(), alternate_username: st.u2.trim().toLowerCase(), };
       if (typeof ver === "number") body.state_version = ver;
       if (F) { body.delivery_address = F.body(); delete body.delivery_address.zip; } /* the contract takes the seven keys of the member form; the server derives the ZIP */
       st.busy = true; go.setAttribute("aria-busy", "true");

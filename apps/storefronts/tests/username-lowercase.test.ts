@@ -1,0 +1,48 @@
+/* SANTE-USERNAME-LOWERCASE (ClickUp z8uq9m92fv): pack-username-lc.js lowercases the Santé username fields as typed (caret kept) and on submit, and the
+   three forms that carry those fields load it. The scripts run in a small stand-in browser. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+
+const JS = path.join(import.meta.dirname, "..", "public", "assets", "sante", "js");
+type Handler = (e: Record<string, unknown>) => void;
+
+function field(name: string, value: string) {
+  const f = { tagName: "INPUT", name, value, selectionStart: value.length, selectionEnd: value.length, ranges: [] as number[][],
+    setSelectionRange(a: number, b: number) { f.ranges.push([a, b]); } };
+  return f;
+}
+function run() {
+  const on: Record<string, Handler> = {};
+  const document = { addEventListener: (t: string, h: Handler) => { on[t] = h; } };
+  vm.runInNewContext(readFileSync(path.join(JS, "pack-username-lc.js"), "utf8"), { document });
+  return on;
+}
+
+test("typing or pasting capitals gives lowercase, keeps the caret, and leaves other fields alone", () => {
+  const on = run(), u = field("desired_username", "ESaron11"), other = field("first_name", "Ana");
+  u.selectionStart = u.selectionEnd = 3;
+  on.input({ target: u }); assert.equal(u.value, "esaron11"); assert.deepEqual(u.ranges, [[3, 3]]);
+  on.input({ target: other }); assert.equal(other.value, "Ana");
+  const alt = field("alternate_username", "EmmanuelSaron11"); on.input({ target: alt }); assert.equal(alt.value, "emmanuelsaron11");
+});
+
+test("the submit lowercases both fields once more", () => {
+  const on = run(), u1 = field("desired_username", "ESaron11"), u2 = field("alternate_username", "EmmanuelSaron11");
+  on.submit({ target: { elements: { desired_username: u1, alternate_username: u2 } } });
+  assert.deepEqual([u1.value, u2.value], ["esaron11", "emmanuelsaron11"]);
+});
+
+test("the details gate checks the lowercased value, so uppercase typing is never rejected for its case", () => {
+  const src = readFileSync(path.join(JS, "pack-details-gate.js"), "utf8");
+  assert.match(src, /\^\[a-z0-9\]\+\$/); assert.doesNotMatch(src, /a-zA-Z0-9/);
+  assert.match(src, /toLowerCase\(\)/);
+});
+
+test("the owner entry form lowercases as typed and on save, and says lowercase in its hint", () => {
+  const src = readFileSync(path.join(JS, "store-pack-orders.js"), "utf8");
+  assert.match(src, /8 to 20 lowercase letters or numbers\./);
+  assert.match(src, /desired_username: st\.u1\.trim\(\)\.toLowerCase\(\), alternate_username: st\.u2\.trim\(\)\.toLowerCase\(\)/);
+});

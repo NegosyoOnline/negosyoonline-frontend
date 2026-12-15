@@ -1140,7 +1140,7 @@ test("Fill in registration: the button replaces the line, the form prefills the 
   assert.match(dlgText(t), /This member is not registered in Santé yet\./); assert.doesNotMatch(dlgText(t), /form is not available/);
   dlgBtns(t).filter((b) => b.textContent === "Fill in registration")[0].fire("click"); await t.settle();
   const txt = dlgText(t);
-  for (const w of ["Fill in registration, order SMP1", "Date of birth", "Preferred Santé username", "Secondary Santé Username", "8 to 20 letters or numbers."]) assert.ok(txt.includes(w), w);
+  for (const w of ["Fill in registration, order SMP1", "Date of birth", "Preferred Santé username", "Secondary Santé Username", "8 to 20 lowercase letters or numbers."]) assert.ok(txt.includes(w), w);
   assert.doesNotMatch(txt, /Receiver Name|Terms/, "no address block, no Terms tick");
   assert.equal(t.$("po-dlg-slot").all((n) => n.getAttribute("id") === "re-dob-month")[0].value, "3", "prefilled from the member's birth date");
   assert.equal(dlgBtns(t).filter((b) => b.getAttribute("aria-label") === "Close").length, 1, "the X at the top right");
@@ -1213,4 +1213,44 @@ test("Fill in registration: needs_address adds the delivery block, prefilled, an
   saveBtn(t).fire("click"); await t.settle();
   const body = JSON.parse(entryCalls(t)[0].replace(/^POST \S+ /, ""));
   assert.equal(body.delivery_address.receiver_name, "Ana Santos"); assert.equal(body.delivery_address.receiver_mobile, "09171234567"); assert.equal(body.delivery_address.line, "12 Mabini St"); assert.ok(!("zip" in body.delivery_address), "no zip key"); assert.ok(!("state_version" in body), "null state_version is left out");
+});
+
+/* SANTE-USERNAME-LOWERCASE (ClickUp z8uq9m92fv, Coach Ed 2026-12-15): Santé usernames are lowercase only. Own block; the registration dialog's other tests are above. */
+test.describe("Santé usernames are lowercase only (owner Orders page)", () => {
+  const DETAILS = { desired_username: "ESaron11", alternate_username: "EmmanuelSaron11", mobile: "+63 995 568 7166", temp_password: "09955687166", date_of_birth: "1982-11-23" };
+  const REGISTRATION = { id: "m1", name: "Ana Santos", status: "in_registration", order_number: "SMP1", state_version: 7, sante_member_id: null, registered_at: null, email: null, details: DETAILS, first_name: "Ana", last_name: "Saron" };
+  const openCard = async (written: string[]) => {
+    const t = await openPage({ navigator: { clipboard: { writeText: (x: string) => { written.push(x); return Promise.resolve(); } } }, orders: [order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", needs_attention: true, registration_pending: true, can_book: false })], detail: { registration: REGISTRATION, buyer_name: "Buyer SMP1" } });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    return t;
+  };
+
+  test("an older row saved as ESaron11 shows esaron11 and emmanuelsaron11, and Copy copies the lowercase value", async () => {
+    const written: string[] = [], t = await openCard(written), full = dlgText(t);
+    assert.match(full, /Desired Username\s*esaron11/); assert.match(full, /Second choice\s*emmanuelsaron11/);
+    assert.doesNotMatch(full, /ESaron11|EmmanuelSaron11/);
+    for (const label of ["Copy Desired Username", "Copy Second choice"]) t.$("po-dlg-slot").all((n) => n.getAttribute("aria-label") === label)[0].fire("click");
+    await t.settle();
+    assert.deepEqual(written, ["esaron11", "emmanuelsaron11"]);
+  });
+
+  test("Mark registered offers the lowercase usernames and sends the choice, never the typed case", async () => {
+    const t = await openCard([]);
+    dlgBtns(t).filter((b) => b.textContent === "Mark registered")[0].fire("click"); await t.settle();
+    assert.match(dlgText(t), /esaron11 \(first choice\)/); assert.match(dlgText(t), /emmanuelsaron11 \(second choice\)/);
+    assert.doesNotMatch(dlgText(t), /ESaron11|EmmanuelSaron11/);
+  });
+
+  test("Fill in registration lowercases the username fields as typed, says lowercase in the hint, and posts lowercase", async () => {
+    const t = await openPage({ orders: [REG_ORDER()], detail: { registration_entry: ENTRY() } });
+    slotBtn(t, 0, "Needs attention").fire("click"); await t.settle();
+    dlgBtns(t).filter((b) => b.textContent === "Fill in registration")[0].fire("click"); await t.settle();
+    assert.match(dlgText(t), /8 to 20 lowercase letters or numbers\./);
+    fill(t, "re-desired_username", "ESaron11"); fill(t, "re-alternate_username", "EmmanuelSaron11");
+    const val = (id: string) => t.$("po-dlg-slot").all((n) => n.getAttribute("id") === id)[0].value;
+    assert.equal(val("re-desired_username"), "esaron11"); assert.equal(val("re-alternate_username"), "emmanuelsaron11");
+    saveBtn(t).fire("click"); await t.settle();
+    const body = JSON.parse(entryCalls(t)[0].replace(/^POST \S+ /, ""));
+    assert.equal(body.desired_username, "esaron11"); assert.equal(body.alternate_username, "emmanuelsaron11");
+  });
 });

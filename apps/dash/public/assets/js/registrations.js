@@ -69,6 +69,8 @@
   }
 
   /* ---- render ---- */
+  /* Santé usernames are lowercase only (ClickUp z8uq9m92fv): an older row saved as ESaron11 shows as esaron11. */
+  function lc(s) { return typeof s === "string" ? s.toLowerCase() : ""; }
   function fact(dl, k, v) { add(dl, h("dt", "", k), h("dd", v ? "" : "rg-none", v || "Erased or not given")); }
   function emailLine(row) {
     var e = row.email, p = h("p", "rg-email");
@@ -102,7 +104,7 @@
       var grp = h("div", "rg-radios"), gl = h("p", "rg-radio-title", "Username Santé assigned");
       gl.setAttribute("id", "rg-un-t"); grp.setAttribute("role", "radiogroup"); grp.setAttribute("aria-labelledby", "rg-un-t");
       if (f.choiceErr) grp.setAttribute("aria-describedby", "rg-un-err");
-      [["desired", d.desired_username + " (first choice)"], ["alternate", d.alternate_username + " (second choice)"]].forEach(function (o) {
+      [["desired", lc(d.desired_username) + " (first choice)"], ["alternate", lc(d.alternate_username) + " (second choice)"]].forEach(function (o) {
         var line = h("div", "rg-radio"), rid = "rg-un-" + o[0], ri = D.el("input", { type: "radio", name: "rg-un", id: rid, value: o[0] }), rl = h("label", "", o[1]);
         rl.setAttribute("for", rid); ri.checked = f.choice === o[0];
         ri.addEventListener("change", function () { if (ri.checked) f.choice = o[0]; });
@@ -131,7 +133,7 @@
     var d = row.details; /* sent only while the row is ready_to_register or in_registration */
     if (d) {
       var f = h("dl", "rg-facts");
-      fact(f, "Date of birth", dob(d.date_of_birth)); fact(f, "First choice username", d.desired_username); fact(f, "Second choice username", d.alternate_username);
+      fact(f, "Date of birth", dob(d.date_of_birth)); fact(f, "First choice username", lc(d.desired_username)); fact(f, "Second choice username", lc(d.alternate_username));
       fact(f, "Mobile", d.mobile); fact(f, "Delivery address", place(d.delivery_address));
       if (d.delivery_address && d.delivery_address.receiver_name) fact(f, "Receiver", d.delivery_address.receiver_name);
       c.appendChild(f);

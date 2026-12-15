@@ -69,6 +69,8 @@
     return b;
   }
   /* One Santé form row: label, value and a Copy button on the value. A missing value shows the none text and no button. */
+  /* Santé usernames are lowercase only (ClickUp z8uq9m92fv): an older row saved as ESaron11 is shown, copied and marked as esaron11. */
+  function lc(s) { return typeof s === "string" ? s.toLowerCase() : ""; }
   function copyRow(dl, k, v, none) {
     var dd = h("dd", "rg-val" + (v ? "" : " rg-none"));
     if (v) add(dd, h("span", "rg-v", v), copyBtn(k, v)); else dd.textContent = none || "Erased or not given";
@@ -160,7 +162,7 @@
         var grp = h("div", "rg-radios"), gl = h("p", "rg-radio-title", "Username Santé assigned");
         gl.setAttribute("id", "rg-un-t"); grp.setAttribute("role", "radiogroup"); grp.setAttribute("aria-labelledby", "rg-un-t");
         if (f.choiceErr) grp.setAttribute("aria-describedby", "rg-un-err");
-        [["desired", d.desired_username + " (first choice)"], ["alternate", d.alternate_username + " (second choice)"]].forEach(function (o) {
+        [["desired", lc(d.desired_username) + " (first choice)"], ["alternate", lc(d.alternate_username) + " (second choice)"]].forEach(function (o) {
           var line = h("div", "rg-radio"), rid = "rg-un-" + o[0], ri = D.el("input", { type: "radio", name: "rg-un", id: rid, value: o[0] }), rl = h("label", "", o[1]);
           rl.setAttribute("for", rid); ri.checked = f.choice === o[0];
           ri.addEventListener("change", function () { if (ri.checked) f.choice = o[0]; });
@@ -218,8 +220,8 @@
     if (!d) return dl; /* a registered row: names only; the API sends the email and the other details only while the row is ready_to_register or in_registration (data minimisation) */
     copyRow(dl, "Email Address", typeof row.buyer_email === "string" ? row.buyer_email.trim() : "", "Not given");
     copyRow(dl, "Phone Number", phone(d.mobile));
-    copyRow(dl, "Desired Username", typeof d.desired_username === "string" ? d.desired_username : "");
-    copyRow(dl, "Second choice", typeof d.alternate_username === "string" ? d.alternate_username : "");
+    copyRow(dl, "Desired Username", lc(d.desired_username));
+    copyRow(dl, "Second choice", lc(d.alternate_username));
     copyRow(dl, "Password", pw, "Not available");
     dobRow(dl, d.date_of_birth);
     return dl;

@@ -222,3 +222,17 @@ test("Mark registered: a row with no second choice shows no radio and still send
   d.press(d.root, "Mark registered").fire("click"); await settle();
   assert.deepEqual(seen[0], { state_version: 3, sante_member_id: "SA-9", assigned_username: "desired" });
 });
+
+test("Santé usernames are lowercase only: an older row saved as ESaron11 shows esaron11 and emmanuelsaron11 in the details and in the Mark registered choice", async () => {
+  const old = reg({ id: "mem_9", status: "in_registration", state_version: 3, details: { ...DETAILS, desired_username: "ESaron11", alternate_username: "EmmanuelSaron11" } });
+  const seen = [];
+  const d = boot({ lists: { to_register: [old] }, handlers: { "POST mem_9/registered/": (body, res) => { seen.push(body); return res(200, {}); } } });
+  await d.show(); await d.tab("registrations");
+  const all = d.text(d.root);
+  assert.ok(all.includes("esaron11") && all.includes("emmanuelsaron11"), all);
+  assert.ok(!/ESaron11|EmmanuelSaron11/.test(all), "no capitals shown");
+  d.press(d.root, "Mark registered").fire("click"); await settle();
+  const radios = d.text(d.root);
+  assert.ok(radios.includes("esaron11 (first choice)") && radios.includes("emmanuelsaron11 (second choice)"), radios);
+  assert.ok(!/ESaron11|EmmanuelSaron11/.test(radios), "no capitals in the choice");
+});

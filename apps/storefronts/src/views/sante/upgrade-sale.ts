@@ -119,7 +119,7 @@ function countdown(endsAt: string, now: Date): Markup {
         <div class="us-count-cell"><b data-us-m>${two(r.m)}</b><span>Min</span></div>
         <div class="us-count-cell"><b data-us-s>${two(r.s)}</b><span>Sec</span></div>
       </div>
-      <p class="us-count-label">December 15, 2026, 11:59 PM Philippine Time</p>
+      <p class="us-count-label">December 31, 2026, 11:59 PM Philippine Time</p>
     </div>`;
 }
 
@@ -270,7 +270,7 @@ export const FAQ: [string, string][] = [
   ["Can I purchase this if I am already a Santé Member?", "This membership upgrade campaign is intended for TWC affiliates who are not yet Santé Members."],
   ["Is Santé membership the same as TWC Pro?", "No. Santé membership provides Santé member pricing and benefits. TWC Pro is a separate subscription with its own benefits and exclusive promotions."],
   ["Is shipping really free?", "Yes. Free nationwide shipping is included for both promotional membership packages."],
-  ["When does the promotion end?", "December 15, 2026, at 11:59 PM Philippine Time, or earlier if promotional stocks run out."],
+  ["When does the promotion end?", "December 31, 2026, at 11:59 PM Philippine Time, or earlier if promotional stocks run out."],
 ];
 
 function faq(): Markup {
@@ -359,7 +359,7 @@ export function upgradeSaleContent(c: PackCtx, pack: Pack, now: Date = new Date(
       <p class="us-final-sub">One-Time Purchase &middot; Lifetime Membership</p>
       ${buy ? html`<a class="us-btn" ${goPackages} data-us-watch>${SALE_CTA}${icon("arrow", "us-ico us-btn-arrow")}</a>` : ""}
     </div>
-    <p class="us-final-ends">${icon("calendar")}<span>SPECIAL OFFER ENDS</span><strong>DECEMBER 15</strong><b>11:59 PM Philippine Time</b></p>
+    <p class="us-final-ends">${icon("calendar")}<span>SPECIAL OFFER ENDS</span><strong>DECEMBER 31</strong><b>11:59 PM Philippine Time</b></p>
     <p class="us-final-re">Free Shipping Nationwide &middot; No Renewal Fees &middot; No Monthly Quotas</p>
   </section>
 </div>

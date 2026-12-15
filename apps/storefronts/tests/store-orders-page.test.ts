@@ -1274,6 +1274,7 @@ test.describe("Santé usernames are lowercase only (owner Orders page)", () => {
     assert.equal(find(t, "rg-other"), undefined, "no input yet");
     pickOther(t);
     const inp = find(t, "rg-other"); assert.ok(inp, "the input appears");
+    assert.match(dlgText(t), /Type the username Santé assigned/);
     assert.equal(inp.getAttribute("maxlength"), "20"); assert.equal(inp.getAttribute("autocapitalize"), "none"); assert.equal(inp.getAttribute("autocomplete"), "off");
     assert.match(dlgText(t), /8 to 20 lowercase letters or numbers\./);
     radio(t, "rg-un-desired").checked = true; radio(t, "rg-un-desired").fire("change");

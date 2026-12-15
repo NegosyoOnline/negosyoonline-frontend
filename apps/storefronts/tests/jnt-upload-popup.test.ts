@@ -44,7 +44,7 @@ test("OK replaces the content of the same pop-up and reloads the list; Close rel
 test("an error is shown in the same pop-up as a red message with a Close button; 401 still goes to /", () => {
   assert.match(upload, /jntFail\(sx, b, e && typeof e\.message === "string"/);
   assert.match(upload, /We could not reach the server\. Please check your connection and try again\./);
-  assert.match(upload, /var p = h\("p", "po-error", message\); p\.setAttribute\("role", "alert"\)/);
+  assert.match(upload, /var p = h\("p", "po-error po-jnt-error", message\); p\.setAttribute\("role", "alert"\)/);
   assert.match(upload, /location\.replace\("\/"\)/);
   assert.doesNotMatch(upload, /D\.toast\("That did not work"/);
 });
@@ -57,4 +57,8 @@ test("the spinner has its own CSS, still under reduced motion", () => {
 
 test("the focused busy dialog shows no ring (K6: no ring on containers)", () => {
   assert.match(css, /\.sms-app \.po-dialog\[tabindex="-1"\]:focus,\.sms-app \.po-dialog\[tabindex="-1"\]:focus-visible\{outline:none;box-shadow:none\}/);
+});
+
+test("the error message text is red (the page's danger token), scoped to this pop-up", () => {
+  assert.match(css, /\.sms-app \.po-dialog p\.po-jnt-error\{color:var\(--err-h\)\}/);
 });

@@ -785,7 +785,7 @@
   }
   function jntFail(sx, opener, message) {
     sx.title("J&T tracking upload", true);
-    var p = h("p", "po-error", message); p.setAttribute("role", "alert");
+    var p = h("p", "po-error po-jnt-error", message); p.setAttribute("role", "alert");
     var done = btn("Close", "no-btn-primary", function () { sx.close(true); });
     add(sx.dlg, p, add(h("div", "po-actions"), done));
     if (done.focus) done.focus();

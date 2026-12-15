@@ -571,3 +571,4 @@ html[data-theme="dark"] .sms-app.so-orders .ol-ib[data-tip]::after{background:#F
 @keyframes po-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.sms-app .po-spin{animation-duration:2.4s}}
 .sms-app .po-dialog[tabindex="-1"]:focus,.sms-app .po-dialog[tabindex="-1"]:focus-visible{outline:none;box-shadow:none}
+.sms-app .po-dialog p.po-jnt-error{color:var(--err-h)}

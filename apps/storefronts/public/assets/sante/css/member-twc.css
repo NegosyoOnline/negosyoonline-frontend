@@ -3,6 +3,9 @@
 body.twc-brand {
   --sante-green: #1a237e; --sante-green-hover: #0d1b6e; --sante-green-dark: #0d1b6e; --sante-green-tint: #e8eaf6; --sante-green-ink: #1a237e;
   --sante-green-on-dark: #c5cae9; --sante-highlight-bg: #e8eaf6; --sante-highlight-ink: #1a237e;
+  /* The Tailwind primary scale (text-primary-*, bg-primary-*, border-primary-*) is resolved at :root from the Santé tokens, so the swap above does not reach it: point it here, on the body, at the swapped tokens. */
+  --color-primary-900: var(--sante-green-dark); --color-primary-950: var(--sante-green-dark);
+  --color-primary-500: var(--sante-green); --color-primary-600: var(--sante-green); --color-primary-700: var(--sante-green-hover);
 }
 .twc-brand .e4 { --accent: #1a237e; }
 .twc-brand .e4 .pdn, html[data-theme="dark"] .twc-brand .e4 .pdn { background: #1a237e; border-bottom: 0; }

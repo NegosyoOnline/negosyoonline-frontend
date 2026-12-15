@@ -12,7 +12,7 @@
      "View all orders": those come with the dashboard slice (PK11);
    - "Text me the code" shows only when TEXT_ME_ENABLED is true, which waits for the member SMS slice (PK2b). */
 import { pwaMeta, type PwaMeta } from "../../lib/pwa.ts";
-import { pwaCard, pwaHead, pwaInstallItem, pwaNotice, pwaRoot, pwaScripts, pwaStyles } from "./pwa.ts";
+import { pwaCard, pwaHead, pwaInstallItem, twcIconHead, pwaNotice, pwaRoot, pwaScripts, pwaStyles } from "./pwa.ts";
 import { asset } from "../../lib/assets.ts";
 import { html, safe, type Markup } from "../../lib/html.ts";
 import { isAffiliate, isStoreOwner, type Member, type Site } from "../../lib/django.ts";
@@ -122,7 +122,7 @@ export type Chrome = {
   avatar_v?: string;
   /** Set only on the installable host (src/lib/pwa.ts): the member pages then carry the app's head tags and, signed in, the install UI. */
   pwa?: PwaMeta;
-  /** "twc" on the member site's own host (STOREFRONT_MEMBER_HOST): the bar, title and colours carry the TWC brand instead of Santé's. */
+  /** "twc" on the member site (the site STOREFRONT_MEMBER_HOST names, found by its id: every host of it): the bar, title and colours carry the TWC brand instead of Santé's. */
   brand?: "twc";
   store_name: string;
   accent_color: string;
@@ -393,7 +393,7 @@ export function memberDocument(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1${signedIn ? ", viewport-fit=cover" : ""}">
 <meta name="robots" content="noindex">
-${pwaHead(v.pwa)}
+${pwaHead(v.pwa)}${v.brand === "twc" ? twcIconHead(v.pwa) : ""}
 <title>${args.title} | ${v.store_name}</title>
 <style>${safe(MEMBER_BASE_CSS)}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">

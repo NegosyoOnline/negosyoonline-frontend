@@ -160,3 +160,36 @@ test("the page adds every registered module's scripts and sheets once, the owner
   assert.match(js, /m\.mount\(panel, \{ D: window\.NOOwner \}\)/);
   assert.match(js, /legacy\(name === "legacy"\)/);
 });
+
+test("the owner's five-item phone bar: every label on one line (nowrap, 12px, zero padding), columns weighted by label length with at least 44px each, tap height kept; the four-item bar is unchanged", () => {
+  const css = readFileSync(path.join(root, "public", "assets", "sante", "css", "pack-member-bar.css"), "utf8");
+  const cols = /\.mbn\.mbn-five \.mbn-list \{[^}]*grid-template-columns: ([^;]+);/.exec(css)?.[1] ?? "";
+  const mins = [...cols.matchAll(/minmax\((\d+)px, ([\d.]+)fr\)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.equal(mins.length, 5); // one column per item
+  assert.ok(mins.every(([min]) => min >= 44), "every column is at least 44px wide");
+  for (const width of [320, 360, 375]) {
+    // the grid's own algorithm: a column whose minimum is above its share keeps the minimum, the rest share what is left
+    const col: number[] = mins.map(() => 0);
+    let free = mins.map((_, i) => i), left = width;
+    for (;;) {
+      const fr = left / free.reduce((n, i) => n + mins[i][1], 0);
+      const stuck = free.filter((i) => mins[i][0] > mins[i][1] * fr);
+      if (!stuck.length) { free.forEach((i) => { col[i] = mins[i][1] * fr; }); break; }
+      stuck.forEach((i) => { col[i] = mins[i][0]; left -= mins[i][0]; });
+      free = free.filter((i) => !stuck.includes(i));
+    }
+    assert.ok(col.every((c, i) => c >= mins[i][0] - 0.01), `${width}px: every column keeps its minimum`);
+    // widest label (Command Center, 14 characters, about 8.4em in Open Sans 600) at 12px with -0.2px spacing must fit its own, last column; Partnership (about 6.2em) the fourth
+    const size = width <= 340 ? 11 : 12; // the 340px rule below
+    assert.ok(8.4 * size - 14 * 0.2 <= col[4], `${width}px: Command Center fits one line`);
+    assert.ok(6.2 * size - 11 * 0.2 <= col[3], `${width}px: Partnership fits one line`);
+  }
+  const label = /\.mbn\.mbn-five \.mbn-list \.mbn-label \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  assert.match(label, /font-size: 12px/);
+  assert.match(label, /white-space: nowrap/);
+  assert.match(css, /@media \(max-width: 340px\) \{ \.mbn\.mbn-five \.mbn-list \.mbn-label \{ font-size: 11px; \} \}/);
+  assert.match(css, /\.mbn\.mbn-five \.mbn-list \.mbn-item \{ padding-left: 0; padding-right: 0;/);
+  assert.doesNotMatch(css, /\.mbn-five[^{]*\{[^}]*(?:height|max-height): *(?:[1-3]?\d)px/); // no short tap target: the item keeps min-height from --mbn-h
+  assert.match(css, /\.mbn-list:has\(> li:nth-child\(4\)\) \.mbn-label \{[^}]*white-space: normal/); // the four-item bar still wraps as before
+  assert.doesNotMatch(css.slice(css.indexOf(".mbn.mbn-five .mbn-list {")), /^\s*\.mbn:not\(\.mbn-five\)/m);
+});

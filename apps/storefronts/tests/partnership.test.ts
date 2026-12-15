@@ -9,7 +9,7 @@ import path from "node:path";
 import { partnershipPage, canSmsMarketing, memberRank, linkHost } from "../src/lib/partnership-flow.ts";
 import { canLegacyDistributor } from "../src/lib/django.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
-import { academyCount, referralLinksContent, partnershipContent, partnershipMenu, EMPTY_FRAME } from "../src/views/sante/partnership.ts";
+import { academyCount, referralLinksContent, partnershipContent } from "../src/views/sante/partnership.ts";
 import { NO_FILTERS } from "../src/views/sante/media.ts";
 import { EMPTY_HUB, RANKS, rankState, referralLink, stageOf, type Hub } from "../src/views/sante/partnership-config.ts";
 import { SITE } from "./site.ts";
@@ -90,12 +90,11 @@ test("ladder states: none greys all eight and says Not ranked yet; first, middle
 
 test("the hero: no rank says Not ranked yet with eight greyed steps; a rank says its name with one \"Your rank\"; no counts, rings, bars, thresholds or Warrior..Legend", async () => {
   const none = await text(await partnershipPage(dashOf(fake(base()))));
-  assert.match(none, /data-phq="settings-rank">Not ranked yet</); // the rank is in Settings and on the rail only (ClickUp z8uq9mq94d)
+  assert.doesNotMatch(none, /data-phq="settings-rank"|id="phq-sec-settings"/); // Settings is gone from the menu (PARTNERSHIP-MENU, Coach Ed 2026-12-15): the rank is on the rail only
   assert.doesNotMatch(none, /data-phq="rank-name"|rank-eyebrow|rank-badge/);
   assert.equal((none.match(/class="rr-step future"/g) ?? []).length, 8);
   assert.doesNotMatch(none, /Your rank/);
   const ed = await text(await partnershipPage(dashOf(fake(base({ rank: "executive_director" })))));
-  assert.match(ed, /data-phq="settings-rank">Executive Director</);
   assert.equal((ed.match(/Your rank</g) ?? []).length, 1);
   assert.match(ed, /class="rr-step done"[^>]*data-rank="member"/);
   assert.match(ed, /class="rr-step done"[^>]*data-rank="director"/);
@@ -103,7 +102,7 @@ test("the hero: no rank says Not ranked yet with eight greyed steps; a rank says
   assert.match(ed, /class="rr-step current"[^>]*data-rank="executive_director"/);
   assert.match(ed, /class="rr-step future"[^>]*data-rank="gold_ed"/);
   const unknown = await text(await partnershipPage(dashOf(fake(base({ rank: "legend" })))));
-  assert.match(unknown, /Not ranked yet/);
+  assert.equal((unknown.match(/class="rr-step future"/g) ?? []).length, 8);
   for (const h of [none, ed]) {
     assert.doesNotMatch(h, /Warrior|Elite|Master|Grandmaster|Legend|Partners? ·|to Elite|rank-ring|rr-req|rank-bar|\d+ \/ \d+/);
     assert.doesNotMatch(h, /commission|payout|earning/i);
@@ -119,8 +118,7 @@ test("no hub answer (404 from the backend): the page renders the zero and empty 
   assert.doesNotMatch(h, /Partnership Program|Partner HQ|ph-title|ph-eyebrow|ph-label|Grow your team/); // the whole header block is gone (PARTNER-HQ-FIX-1)
   assert.match(h, /<title>Partnership[^<]*<\/title>/);
   assert.ok(h.indexOf('data-phq="rank"') < h.indexOf("sec-tabs"));
-  assert.match(h, /Not ranked yet/);
-  assert.match(h, /Your referral link is coming soon\./);
+  assert.equal((h.match(/class="rr-step future"/g) ?? []).length, 8);
   assert.doesNotMatch(h, /ref-copy|ref-bar/);
   assert.match(h, /No prospects yet/);
   assert.match(h, /No team members yet/);
@@ -143,15 +141,16 @@ test("the empty states render from EMPTY_HUB: Prospects and My Team with count 0
 
 test("the five tabs show their counts, and Media Library the count from the member's own media", async () => {
   const h = await text(await partnershipPage(dashOf(fake(base()))));
-  for (const label of ["Prospects", "Contacts", "Academy", "Media Library", "Settings"]) assert.match(h, new RegExp(`data-phq-tab="[a-z]+"[^>]*>[\\s\\S]*?${label}`));
+  for (const label of ["Academy", "Prospects", "Contacts", "Media Library"]) assert.match(h, new RegExp(`data-phq-tab="[a-z]+"[^>]*>[\\s\\S]*?${label}`));
+  assert.doesNotMatch(h, /data-phq-tab="settings"|data-phq-tab="legacy"|Legacy Subscribers/);
   assert.match(h, /Academy<\/span> <span class="sec-count tnum">1\/3<\/span>/);
   assert.match(h, /Media Library<\/span> <span class="sec-count tnum">7<\/span>/);
 });
 
 test("populated hub (what a later backend feeds): link with Copy, prospects and team rows, every value escaped, every stage chip", async () => {
   const h = LABELLED(HUB);
-  assert.match(h, /data-phq-copy="https:\/\/www\.santebarleyph\.com\/funnel\/upgrade-sale\/\?ref=juan"/);
-  assert.match(h, /santebarleyph\.com\/funnel\/upgrade-sale\/\?ref=juan<\/span>/);
+  const links = referralLinksContent(HUB).value; // the referral link is on the Referral Links page now, not in a Settings item
+  assert.match(links, /data-phq-copy="https:\/\/www\.santebarleyph\.com\/funnel\/upgrade-sale\/\?ref=juan"/);
   assert.match(h, /Ana &lt;b&gt;Reyes&lt;\/b&gt;/);
   assert.doesNotMatch(h, /<b>Reyes/);
   assert.match(h, /Done Watching/);
@@ -179,17 +178,13 @@ test("canSmsMarketing reads only capabilities.sms_marketing === true", () => {
   for (const v of [null, undefined, {}, { capabilities: null }, { capabilities: {} }, { capabilities: { sms_marketing: "true" } }, { capabilities: { sms_marketing: 1 } }, { membership_type: "distributor" }, "x"]) assert.equal(canSmsMarketing(v), false);
 });
 
-test("Settings is a shell with the referral username and link, and no token, password or chatbot fields", async () => {
+test("Settings is gone from the Partnership menu and page (no Membership badge card); no token, password or chatbot fields", async () => {
   const h = LABELLED(HUB);
-  const settings = h.slice(h.indexOf('id="phq-sec-settings"')); /* the last section of the frame (the toast pill that ended it is gone) */
-  assert.match(settings, /Referral username/);
-  assert.match(settings, />juan</);
-  assert.match(settings, /Referral link/);
-  assert.doesNotMatch(settings, /<input/i);
+  assert.doesNotMatch(h, /id="phq-sec-settings"|data-phq-tab="settings"|data-phq="settings"|Referral username|set-list/);
   assert.doesNotMatch(h, /type="password"/);
   assert.doesNotMatch(h, /botcake|pancake|chatbot|auth.?token/i);
   const none = await text(await partnershipPage(dashOf(fake(base()))));
-  assert.match(none.slice(none.indexOf('id="phq-sec-settings"')), /Coming soon/);
+  assert.doesNotMatch(none, /phq-sec-settings|data-phq-tab="settings"/);
 });
 
 test("no earnings, commission or payout display", async () => {
@@ -312,8 +307,8 @@ test("phone: the menu sits above the body as a compact two-column list (no tab r
 
 test("Partnership is in the top bar and the phone bar, and highlighted on its own page", async () => {
   const h = await text(await partnershipPage(dashOf(fake(base()))));
-  assert.match(h, /<a href="\/dashboard\/partnership\/referral-links\/" aria-current="page">Partnership<\/a>/); // REFLINKS-DEFAULT-LANDING: the nav leads to Referral Links
-  assert.match(h, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/referral-links\/" aria-current="page">/);
+  assert.match(h, /<a href="\/dashboard\/partnership\/" aria-current="page">Partnership<\/a>/); // PARTNERSHIP-MENU (Coach Ed, 2026-12-15): the nav leads to the Partnership page, which opens on Academy
+  assert.match(h, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/" aria-current="page">/);
 });
 
 
@@ -345,18 +340,12 @@ test("the page asks the backend once with the member's host and token, and draws
   const call = f.calls.filter((c) => c.path === "member/partnership");
   assert.equal(call.length, 1);
   assert.deepEqual(call[0].body, { host: "demo.negosyotest.com", token: TOKEN });
-  assert.match(h, /data-phq-copy="https:\/\/www\.santetest\.com\/funnel\/upgrade-sale\/\?ref=ana\.reyes"/);
-  assert.doesNotMatch(h, /Your referral link is coming soon/);
-  assert.doesNotMatch(h, /ref-copy|ref-bar/);
-  const settings = h.slice(h.indexOf('id="phq-sec-settings"'));
-  assert.match(settings, /Referral username[\s\S]*?>ana\.reyes</);
+  assert.doesNotMatch(h, /ref-copy|ref-bar|phq-sec-settings/); // the link is on the Referral Links page (src/lib/referral-links-flow.ts), not here
 });
 
 test("an empty username keeps the coming-soon link and a disabled Copy, while the lists still show", async () => {
   const h = await text(await partnershipPage(dashOf(withHub(HUB_ANSWER({ referral_username: "" })))));
-  assert.match(h, /Your referral link is coming soon\./);
   assert.doesNotMatch(h, /ref-copy|ref-bar/);
-  assert.match(h.slice(h.indexOf('id="phq-sec-settings"')), /Coming soon/);
   assert.match(h, /Ben C\./);
 });
 
@@ -367,7 +356,6 @@ test("a failed, 5xx, malformed or missing hub gives the empty states, never an e
     const h = await text(r);
     assert.match(h, /No prospects yet/);
     assert.match(h, /No team members yet/);
-    assert.match(h, /Your referral link is coming soon\./);
   }
 });
 
@@ -458,12 +446,10 @@ test("the Prospects tab: the store owner (verified by the ping) gets the store-w
 
 test("the hero: a distributor with no rank is at Distributor (Member checked, Distributor current); a plain member is at Member (current, the other seven greyed)", async () => {
   const d = await text(await partnershipPage(dashOf(fake(base({ membership_type: "distributor" })))));
-  assert.match(d, /data-phq="settings-rank">Distributor</);
   assert.match(d, /class="rr-step done"[^>]*data-rank="member"/);
   assert.match(d, /class="rr-step current"[^>]*data-rank="distributor"/);
   assert.equal((d.match(/Your rank</g) ?? []).length, 1);
   const m = await text(await partnershipPage(dashOf(fake(base({ membership_type: "member" })))));
-  assert.match(m, /data-phq="settings-rank">Member</);
   assert.match(m, /class="rr-step current"[^>]*data-rank="member"/);
   assert.equal((m.match(/class="rr-step future"/g) ?? []).length, 7);
 });
@@ -471,25 +457,10 @@ test("the hero: a distributor with no rank is at Distributor (Member checked, Di
 /* Legacy Distributor menu item (ClickUp z8uq9mq99c; Coach Ed, 2026-12-06): after Media Library, only when /me says capabilities.legacy_distributor (the Santé Barley store's owner) */
 const LEGACY_OWNER = (legacy: unknown) => ({ ...base({ capabilities: { store_owner: true, legacy_distributor: legacy } }), "member/partnership": [ok({ referral_username: "juan", prospects: [], team: [] })], "member/owner/ping": [ok({ ok: true })] });
 
-test("Legacy Subscribers: the menu item sits right after Media Library, with its section, script and sheet, only when capabilities.legacy_distributor is true", async () => {
-  const h = await text(await partnershipPage(dashOf(fake(LEGACY_OWNER(true)))));
-  assert.match(h, /data-phq-tab="media"[^]*?Media Library[^]*?<\/button><button[^>]*data-phq-tab="legacy"[^>]*>[^]*?Legacy Subscribers<\/span><\/button><button[^>]*data-phq-tab="settings"/);
-  assert.match(h, /id="phq-sec-legacy"[^]*?id="phq-legacy-panel"/);
-  assert.match(h, /data-dist-sample="\/assets\/sante\/data\/distributors-sample\.csv\?v=[0-9a-f]{8}"/);
-  assert.match(h, /<script src="\/assets\/sante\/js\/store-distributors\.js/);
-  assert.match(h, /pack-store-distributors\.css/);
-  assert.ok(h.indexOf("owner-dash.js") < h.indexOf("store-distributors.js") && h.indexOf("store-distributors.js") < h.indexOf("pack-partnership.js"));
-  assert.doesNotMatch(h, /\?tab=legacy/);
-});
-
-test("Legacy Subscribers: a missing or false capability (and any non-owner) gets no item, no section, no script and no sheet", async () => {
-  for (const cap of [false, undefined]) {
+test("Legacy Subscribers: it is gone from the Partnership menu and page for everyone, including the allowed account (it is in the Command Center now)", async () => {
+  for (const cap of [true, false, undefined]) {
     const h = await text(await partnershipPage(dashOf(fake(LEGACY_OWNER(cap)))));
     assert.doesNotMatch(h, /Legacy Subscribers|Legacy Distributor|data-phq-tab="legacy"|phq-sec-legacy|store-distributors\.js|pack-store-distributors\.css|data-dist-sample/);
-  }
-  for (const extra of [{}, { capabilities: { legacy_distributor: true } }]) { // a plain member, and a (never real) legacy flag without the store owner link: no owner list, so no item
-    const h = await text(await partnershipPage(dashOf(fake({ ...base(extra), "member/partnership": [ok({ referral_username: "juan", prospects: [], team: [] })] }))));
-    assert.doesNotMatch(h, /Legacy Distributor|phq-sec-legacy|store-distributors\.js/);
   }
   assert.equal(canLegacyDistributor({ capabilities: { legacy_distributor: true } }), true);
   assert.equal(canLegacyDistributor({ capabilities: {} }), false);
@@ -497,28 +468,24 @@ test("Legacy Subscribers: a missing or false capability (and any non-owner) gets
   assert.equal(canLegacyDistributor(null), false);
 });
 
-test("Legacy Subscribers: the menu function adds the item only with frame.legacy, right after Media Library; the page frame for the store pages links to #legacy", () => {
-  const frame = { ...EMPTY_FRAME, legacy: true };
-  const on = partnershipMenu(frame, "prospects", false).value;
-  assert.ok(on.indexOf("Media Library") < on.indexOf("Legacy Subscribers") && on.indexOf("Legacy Subscribers") < on.indexOf("Settings"));
-  assert.match(partnershipMenu(frame, "sms", true).value, /<a class="sec-tab" href="\/dashboard\/partnership\/#legacy">/);
-  assert.doesNotMatch(partnershipMenu(EMPTY_FRAME, "prospects", false).value, /Legacy Subscribers/);
-});
-
-test("Legacy Subscribers: the old My Team ?tab=legacy address goes to #legacy when allowed and to the plain page otherwise", async () => {
+test("Legacy Subscribers: the old My Team ?tab=legacy address goes to the Command Center when allowed (store owner) and to the plain page otherwise", async () => {
   const at = (f: ReturnType<typeof fake>): Dash => ({ ...dashOf(f), call: { ...dashOf(f).call, request: new Request("http://www.santetest.com/dashboard/partnership/?tab=legacy") } });
   const allowed = await partnershipPage(at(fake(base({ capabilities: { store_owner: true, legacy_distributor: true } }))));
   assert.equal(allowed.status, 308);
-  assert.equal(allowed.headers.get("location"), "/dashboard/partnership/#legacy");
+  assert.equal(allowed.headers.get("location"), "/dashboard/command-center/#legacy");
   const other = await partnershipPage(at(fake(base({ capabilities: { store_owner: true } }))));
   assert.equal(other.status, 308);
   assert.equal(other.headers.get("location"), "/dashboard/partnership/");
+  const notOwner = await partnershipPage(at(fake(base({ capabilities: { legacy_distributor: true } }))));
+  assert.equal(notOwner.headers.get("location"), "/dashboard/partnership/");
 });
 
-test("Legacy Subscribers: pack-partnership.js ignores #legacy without the section, and mounts store-distributors.js only when the item opens", () => {
+test("pack-partnership.js: the default item is data-phq-default (Academy on Partnership), an unknown or removed #hash falls to it, an old #legacy goes to the Command Center for the owner, and the legacy screen still mounts only when its item opens", () => {
   const src = readFileSync(path.join(process.cwd(), "public", "assets", "sante", "js", "pack-partnership.js"), "utf8");
-  assert.match(src, /"media", "legacy", "settings"/);
-  assert.match(src, /!root\.querySelector\('\[data-phq-sec="' \+ name \+ '"\]'\)\) name = "prospects"/);
+  assert.match(src, /root\.getAttribute\("data-phq-default"\)/);
+  assert.match(src, /if \(!name \|\| !root\.querySelector\('\[data-phq-sec="' \+ name \+ '"\]'\)\) name = DEFAULT;/);
+  assert.doesNotMatch(src, /referral-links\/"\); return;|var NAMES/); // no more redirect to Referral Links, no fixed list of names
+  assert.match(src, /data-phq-cc"\) === "1" && location\.hash === "#legacy"[^\n]*location\.replace\("\/dashboard\/command-center\/#legacy"\)/);
   assert.match(src, /m\.mount\(panel, \{ D: window\.NOOwner \}\)/);
   assert.match(src, /legacy\(name === "legacy"\)/);
 });

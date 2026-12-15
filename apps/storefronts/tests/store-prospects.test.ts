@@ -365,7 +365,7 @@ test("the SMS bubble is hidden at 0, on a refused or failed read, on a bad answe
 
 test("the SMS item is in the menu of every Partnership page for the owner and for a distributor with SMS, and not for a member without it (the script above finds it by data-phq)", () => {
   const frame = (o: { sms: boolean; owner: boolean }) => ({ hub: EMPTY_HUB, rank: null, academy: { done: 1, total: 4 }, media: 2, ...o });
-  for (const active of ["referral-links", "prospects", "team", "academy", "media", "settings"] as const) {
+  for (const active of ["referral-links", "prospects", "team", "academy", "media"] as const) {
     assert.match(partnershipMenu(frame({ sms: false, owner: true }), active, false).value, /data-phq="store-sms-tab"/, active);
     assert.match(partnershipMenu(frame({ sms: true, owner: false }), active, true).value, /data-phq="sms-tab"/, active);
     assert.doesNotMatch(partnershipMenu(frame({ sms: false, owner: false }), active, true).value, /sms-tab/, active);

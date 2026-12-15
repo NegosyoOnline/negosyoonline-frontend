@@ -201,7 +201,7 @@ const input = (owner: boolean | undefined) => ({ hub: EMPTY_HUB, rank: null, aca
 
 test("the Partnership menu has an Inbox item for the owner only (below My Team), the own items stay (Media Library included), and Email Marketing shows only when the backend says it is open", () => {
   const owner = partnershipContent(input(true)).value;
-  for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(owner, new RegExp(`data-phq-tab="${key}"`), key);
+  for (const key of ["prospects", "team", "academy", "media"]) assert.match(owner, new RegExp(`data-phq-tab="${key}"`), key);
   assert.match(owner, /Media Library/);
   assert.match(owner, /<a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/" data-phq="store-inbox-tab">[^]*<span class="sec-lbl">Inbox<\/span><\/a>/);
   assert.doesNotMatch(owner, /Store Inbox|Email Marketing|store-email-tab/, "email is closed by default: fail closed");

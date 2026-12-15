@@ -159,8 +159,9 @@ test("the SMS Marketing page (store): the Partnership menu with SMS Marketing on
   assert.equal(res.status, 200);
   const page = await res.text();
   for (const id of ["view-inbox", "ib-root", "ib-live", "pp-dash-store-sms"]) assert.match(page, new RegExp(`id="${id}"`), id);
-  // the menu: Prospects, My Team, Inbox (EMAIL-MARKETING-DECISIONS), SMS Marketing (current, directly below Inbox), Academy, Media Library, Settings; no Email Marketing while the email switch is off (fail closed)
-  assert.match(page, /aria-label="Partnership sections">[^]*Prospects<\/span>[^]*Contacts<\/span>[^]*<a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/" data-phq="store-inbox-tab">[^]*Inbox<\/span><\/a>\s*<a class="sec-tab active" href="\/dashboard\/partnership\/store-sms\/" aria-current="page" data-phq="store-sms-tab">[^]*SMS Marketing<\/span><\/a>[^]*Academy<\/span>[^]*Media Library<\/span>[^]*Settings<\/span>/);
+  // the menu: Prospects, My Team, Inbox (EMAIL-MARKETING-DECISIONS), SMS Marketing (current, directly below Inbox), Media Library; no Email Marketing while the email switch is off (fail closed)
+  assert.match(page, /aria-label="Partnership sections">[^]*Academy<\/span>[^]*Prospects<\/span>[^]*Contacts<\/span>[^]*<a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/" data-phq="store-inbox-tab">[^]*Inbox<\/span><\/a>\s*<a class="sec-tab active" href="\/dashboard\/partnership\/store-sms\/" aria-current="page" data-phq="store-sms-tab">[^]*SMS Marketing<\/span><\/a>[^]*Media Library<\/span>/);
+  assert.doesNotMatch(page.slice(page.indexOf('aria-label="Partnership sections"'), page.indexOf("phq-body")), /Settings|Legacy/); // both left the menu (PARTNERSHIP-MENU)
   assert.doesNotMatch(page, /Store Contacts|store-contacts/);
   assert.doesNotMatch(page, /Store Inbox|Store Prospect List|store-prospects|Store SMS|Email Marketing|store-email-tab/);
   assert.match(page, /<title>[^<]*SMS Marketing/);
@@ -230,7 +231,7 @@ test("F5: SMS Marketing is never shown twice. A store owner sees only the store 
   // the owner's item sits directly below the Inbox item, which is directly below My Team
   assert.match(withSms(true, false), /data-phq-tab="team"[^]*?<\/button>\s*<a class="sec-tab" href="\/dashboard\/partnership\/store-inbox\/" data-phq="store-inbox-tab">[^]*?<\/a>\s*<a class="sec-tab" href="\/dashboard\/partnership\/store-sms\/"/);
   assert.doesNotMatch(withSms(false, true), /store-inbox/, "a distributor has no Inbox item");
-  for (const key of ["prospects", "team", "academy", "media", "settings"]) assert.match(withSms(true, false), new RegExp(`data-phq-tab="${key}"`), key);
+  for (const key of ["prospects", "team", "academy", "media"]) assert.match(withSms(true, false), new RegExp(`data-phq-tab="${key}"`), key);
   assert.doesNotMatch(withSms(false, false), /store-sms/);
 });
 

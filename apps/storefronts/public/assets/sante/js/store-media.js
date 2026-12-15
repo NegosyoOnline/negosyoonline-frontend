@@ -2,20 +2,23 @@
    (window.NOOwner). The owner adds the images and videos the store's members see in their Media Library, and publishes, reorders, edits and deletes them.
    Calls go to /dashboard/store/api/media/... (the shim drops the site; src/lib/member-owner.ts mediaPlan; backend apps/members/api_owner_media.py).
    window.NOStoreMedia = { mount(panelEl, { D }), unmount() }, mounted into #phq-media-panel of /dashboard/command-center/#media.
-   Left out of the dash original: the shared-content switch, the Bunny (TUS) video upload and the direct-to-Blob video upload (the page's CSP is connect-src 'self', so the browser
-   cannot PUT a video to the media store from here: a video is added in the NegosyoOnline dashboard for now, and shows and publishes here once it has its file).
+   Left out of the dash original: the shared-content switch. A video goes the dash's way: a short-lived upload token from the API, then the browser sends the MP4 straight to the media store (Vercel Blob) or, when the API says
+   the store has its own library (video_host "bunny"), to Bunny Stream by TUS (js/store-tus.js), then the API is told (attach). The browser only ever holds that token, never a provider key; the Command Center page's CSP allows
+   exactly those two upload hosts (next.config.ts).
    An image goes up as one multipart request through the proxy, so it is limited to 4 MB here (the dash allows 10 MB). Every string from the API reaches the page through
    textContent or D.el only. Plain ES5. */
 (function () {
   var D = window.NOOwner;
-  var token = 0, S = null, rootEl = null;
+  var token = 0, S = null, rootEl = null, ABORT = null;
   var MB = 1024 * 1024, IMAGE_MAX = 4 * MB;
-  var IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+  var IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"], VIDEO_TYPE = "video/mp4", VIDEO_MAX = 50 * MB;
+  var POLL_MS = 3000, POLL_MAX = 200; /* attach is asked again every 3 s while Bunny encodes, for up to ten minutes */
+  var TOO_LARGE = "This video is too large to upload.", NO_STORE = "Files cannot be stored yet: the media store is not set up.";
   var TITLE_MAX = 160, CAPTION_MAX = 5000;
   var CATEGORIES = [["promo", "Product Promo"], ["ad", "Ad Creative"], ["page", "Page Post"]];
   var PRODUCTS = [["", "None"], ["barley", "Barley"], ["drinks", "Drinks"], ["essentials", "Essentials"], ["beauty", "Beauty"]];
   var RATIOS = [["4:5", "4:5"], ["1:1", "1:1"], ["9:16", "9:16"], ["16:9", "16:9"]];
-  var TYPES = [["image", "Image"]];
+  var TYPES = [["image", "Image"], ["video", "Video"]];
   var NO_STORE = "Files cannot be stored yet: the media store is not set up.";
   var ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -53,6 +56,10 @@
     return { file: file };
   }
   function imageCheck(file, what) { return pick(file, IMAGE_TYPES, IMAGE_MAX, "Choose " + what + " first.", "Use a JPEG, PNG or WebP picture.", "The picture is larger than 4 MB. Make it smaller and try again."); }
+  /* The original check (type, 50 MB) unless the API says videos go to the store's own Bunny library (video_host "bunny" in the list answer); then the
+     type only, and the API judges the size at attach (video_too_large). */
+  function videoCheck(file, bunny) { return pick(file, [VIDEO_TYPE], bunny ? Infinity : VIDEO_MAX, "Choose the video first.", "Use an MP4 video.", "The video is larger than 50 MB."); }
+  function videoHint() { return S && S.videoHost === "bunny" ? "MP4 only." : "MP4 only, up to 50 MB."; }
   function whole(text, max) { var v = String(text || "").trim(); if (!/^\d{1,6}$/.test(v)) return null; var n = parseInt(v, 10); return n <= max ? n : null; }
   function hasErrors(errors) { for (var k in errors) { if (Object.prototype.hasOwnProperty.call(errors, k)) return true; } return false; }
   /* The fields as the API body, or {errors: {field: text}}. Text is sent trimmed. */
@@ -106,7 +113,7 @@
 
   function show() {
     var mine = ++token, r = clear(root());
-    S = { site: null, assets: [], adding: false, editing: "", confirm: "" };
+    S = { site: null, videoHost: "", assets: [], adding: false, editing: "", confirm: "" };
     r.setAttribute("aria-busy", "true");
     add(r, h("p", "ml-meta", "Loading…"));
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -126,6 +133,7 @@
       if (!res.ok) { failedPanel(res.status === 403 ? msgOf(res, "") : ""); return; }
       var d = res.data || {};
       S.assets = Array.isArray(d.assets) ? d.assets.filter(valid) : [];
+      S.videoHost = d.video_host === "bunny" ? "bunny" : "";
       render();
     });
   }
@@ -194,6 +202,91 @@
   }
   function fileInput(name, accept) { return D.el("input", { "class": "ml-input", type: "file", name: name, accept: accept }); }
   function chosen(box) { return box && box.files && box.files[0] ? box.files[0] : null; }
+
+  /* A file straight to a store address the API named (a video to the media store), with exactly the headers it gave and no cookie.
+     progress(percent) as it goes. Resolves {ok, status}; status 0 means it was not sent or no answer was read. */
+  function put(method, url, headers, body, progress) {
+    return new Promise(function (resolve) {
+      var x = new XMLHttpRequest();
+      try {
+        x.open(method || "PUT", url);
+        Object.keys(headers || {}).forEach(function (k) { x.setRequestHeader(k, headers[k]); });
+      } catch (e) { resolve({ ok: false, status: 0 }); return; }
+      x.upload.onprogress = function (e) { if (e && e.lengthComputable && e.total > 0) progress(Math.min(100, Math.round(e.loaded * 100 / e.total))); };
+      x.onload = function () { resolve({ ok: x.status >= 200 && x.status < 300, status: x.status }); };
+      x.onerror = x.onabort = x.ontimeout = function () { resolve({ ok: false, status: 0 }); };
+      x.send(body);
+    });
+  }
+
+  /* The upload block of a Bunny token: the TUS endpoint (https, or http on this computer for the local stand-in) and the four signed values. */
+  function uploadOk(u) {
+    return !!u && typeof u === "object" && !!safeUrl(u.endpoint) && ["library_id", "video_id", "signature", "expires"].every(function (k) { return (typeof u[k] === "string" || typeof u[k] === "number") && String(u[k]); });
+  }
+  /* Why attach refused: Bunny's too-large answer by its own words, else the field text or the API's message. */
+  function attachWhy(att) {
+    var f = apiFields(att), code = att.data && att.data.code;
+    if (code === "video_too_large") return TOO_LARGE;
+    return (f && (f.video_id || f.url)) || (att.status === 502 ? "The uploaded video could not be found. Try again." : refused(att));
+  }
+  /* A video to the store's own Bunny library: TUS with the signed headers, then attach {video_id} until Bunny has finished (409 video_processing). */
+  function sendBunny(id, file, up, line, fail, mine) {
+    var FAILED = "The video did not upload. Check the connection and try again.";
+    if (!window.NOTus || !uploadOk(up)) return Promise.resolve(fail("That did not work. Please try again."));
+    line("Uploading 0%");
+    var t = window.NOTus.upload(file, {
+      endpoint: up.endpoint,
+      headers: { AuthorizationSignature: up.signature, AuthorizationExpire: up.expires, VideoId: up.video_id, LibraryId: up.library_id },
+      metadata: { filetype: file.type, title: file.name || "video" },
+      onProgress: function (p) { if (mine === token && S) line("Uploading " + p + "%"); }
+    });
+    ABORT = t.abort;
+    function ask(n) {
+      return D.call("POST", base() + id + "/video/attach/", { video_id: String(up.video_id) }, true).then(function (att) {
+        if (att.status === 401 || mine !== token || !S) return { ok: false, message: "" };
+        if (att.ok) { line(""); return { ok: true, asset: att.data }; }
+        if (att.status === 409 && att.data && att.data.code === "video_processing") {
+          if (n >= POLL_MAX) return fail("The video is taking longer than usual to process. Try again in a few minutes.");
+          return new Promise(function (go) { setTimeout(go, POLL_MS); }).then(function () { return mine !== token || !S ? { ok: false, message: "" } : ask(n + 1); });
+        }
+        return fail(attachWhy(att));
+      });
+    }
+    return t.promise.then(function () {
+      ABORT = null;
+      if (mine !== token || !S) return { ok: false, message: "" };
+      line("Processing…");
+      return ask(0);
+    }, function () { ABORT = null; return mine !== token || !S ? { ok: false, message: "" } : fail(FAILED); });
+  }
+
+  /* The video steps (b) and (c) for an existing video asset. Resolves {ok: true, asset} or {ok: false, message}. `note` shows the progress. */
+  function sendVideo(id, file, note, mine) {
+    function line(text) { note.textContent = text; note.hidden = !text; }
+    function fail(message) { line(""); return { ok: false, message: message }; }
+    line("Preparing the upload…");
+    return D.call("POST", base() + id + "/video/token/", {}, true).then(function (tok) {
+      if (tok.status === 401 || mine !== token || !S) return { ok: false, message: "" };
+      var d = tok.data, headers;
+      if (!tok.ok) return fail(refused(tok));
+      if (d && d.host === "bunny") return sendBunny(id, file, d.upload, line, fail, mine);
+      headers = d && d.headers && typeof d.headers === "object" ? d.headers : null;
+      if (!d || !safeUrl(d.upload_url) || !headers || typeof d.public_url !== "string") return fail("That did not work. Please try again.");
+      if (typeof d.max_bytes === "number" && file.size > d.max_bytes) return fail("The video is larger than " + Math.floor(d.max_bytes / MB) + " MB.");
+      line("Uploading 0%");
+      return put(d.method, d.upload_url, headers, file, function (p) { line("Uploading " + p + "%"); }).then(function (sent) {
+        if (mine !== token || !S) return { ok: false, message: "" };
+        if (!sent.ok) return fail("The video did not upload. Check the connection and try again.");
+        line("Saving…");
+        return D.call("POST", base() + id + "/video/attach/", { url: d.public_url }, true).then(function (att) {
+          if (att.status === 401 || mine !== token || !S) return { ok: false, message: "" };
+          if (att.ok) { line(""); return { ok: true, asset: att.data }; }
+          var f = apiFields(att);
+          return fail((f && f.url) || refused(att));
+        });
+      });
+    });
+  }
 
   /* ---------- render ---------- */
 
@@ -287,23 +380,34 @@
     });
   }
 
-  /* The add form: the draft as JSON, then its image as one multipart request. A video is added in the NegosyoOnline dashboard for now (see the header). */
+  /* The add form: an image is one request; a video is created as a draft with its poster, then uploaded. */
   function newCard() {
     var s = card("new", "Add media"), type = select("asset_type", TYPES, "image"), title = input("text", "title", TITLE_MAX);
     var cat = select("category", CATEGORIES, "promo"), prod = select("product_category", PRODUCTS, ""), ratio = select("crop_ratio", RATIOS, "1:1"), cap = textarea("caption", CAPTION_MAX);
-    var file = fileInput("file", IMAGE_TYPES.join(","));
-    var f = { title: title, category: cat, product_category: prod, crop_ratio: ratio, caption: cap, file: file };
-    add(s, field("ml-n-type", "Type", type, "Videos are added in the NegosyoOnline dashboard for now."), field("ml-n-title", "Title", title), field("ml-n-cat", "Category", cat), field("ml-n-prod", "Product (optional)", prod),
-      field("ml-n-ratio", "Crop ratio", ratio), field("ml-n-cap", "Caption (members copy this)", cap), add(h("div", "ml-box"), field("ml-n-file", "Image", file, "JPEG, PNG or WebP, up to 4 MB.")));
+    var file = fileInput("file", IMAGE_TYPES.join(",")), poster = fileInput("poster", IMAGE_TYPES.join(",")), video = fileInput("video", VIDEO_TYPE);
+    var imageBox = add(h("div", "ml-box"), field("ml-n-file", "Image", file, "JPEG, PNG or WebP, up to 4 MB."));
+    var videoBox = add(h("div", "ml-box"), field("ml-n-poster", "Poster image", poster, "Shown on the card before the video plays. JPEG, PNG or WebP, up to 4 MB."), field("ml-n-video", "Video (MP4)", video, videoHint()));
+    videoBox.hidden = true;
+    type.addEventListener("change", function () { var v = type.value === "video"; imageBox.hidden = v; videoBox.hidden = !v; });
+    var note = h("p", "ml-meta ml-progress"); note.setAttribute("role", "status"); note.hidden = true;
+    var f = { title: title, category: cat, product_category: prod, crop_ratio: ratio, caption: cap, file: file, poster: poster, video: video };
+    add(s, field("ml-n-type", "Type", type), field("ml-n-title", "Title", title), field("ml-n-cat", "Category", cat), field("ml-n-prod", "Product (optional)", prod),
+      field("ml-n-ratio", "Crop ratio", ratio), field("ml-n-cap", "Caption (members copy this)", cap), imageBox, videoBox, note);
     add(s, add(h("div", "ml-actions"), btn("Add media", "primary", function (b) {
+      var kind = type.value === "video" ? "video" : "image";
       var built = buildAsset({ title: title.value, category: cat.value, product_category: prod.value, crop_ratio: ratio.value, caption: cap.value }, false);
-      var errors = built.errors || {}, img = imageCheck(chosen(file), "the image");
-      if (img.error) errors.file = img.error;
+      var errors = built.errors || {}, img, poster1, movie;
+      if (kind === "image") { img = imageCheck(chosen(file), "the image"); if (img.error) errors.file = img.error; }
+      else {
+        poster1 = imageCheck(chosen(poster), "the poster image"); if (poster1.error) errors.poster = poster1.error;
+        movie = videoCheck(chosen(video), S.videoHost === "bunny"); if (movie.error) errors.video = movie.error;
+      }
       if (hasErrors(errors)) { showFields(f, errors); return; }
       showFields(f, {});
-      var mine = token, create = { title: built.body.title, asset_type: "image", category: built.body.category, crop_ratio: built.body.crop_ratio, caption: built.body.caption };
+      var mine = token, create = { title: built.body.title, asset_type: kind, category: built.body.category, crop_ratio: built.body.crop_ratio, caption: built.body.caption };
       if (built.body.product_category) create.product_category = built.body.product_category;
       busy(b, true);
+      /* (1) the draft, as JSON, with no file; (2) its image (or the video's poster) as a multipart request; (3) for a video, token, PUT and attach. */
       D.call("POST", base(), create).then(function (res) {
         if (res.status === 401 || mine !== token || !S) return;
         if (!res.ok || !valid(res.data)) {
@@ -312,22 +416,31 @@
           if (!showFields(f, apiFields(res))) D.toast("That did not work", refused(res), "error");
           return;
         }
-        var id = res.data.id, form = new FormData();
+        var id = res.data.id, form = new FormData(), pic = kind === "image" ? img.file : poster1.file;
         S.assets = upsert(S.assets, res.data);
-        form.append("kind", "file"); form.append("file", img.file);
+        form.append("kind", kind === "image" ? "file" : "poster"); form.append("file", pic);
         send(base() + id + "/image/", form).then(function (up) {
           if (up.status === 401 || mine !== token || !S) return;
           if (!up.ok) {
             busy(b, false);
             var uf = apiFields(up), why = (uf && uf.file) || refused(up);
             S.adding = false; S.editing = id; reload(function () {
-              var box = byId("ml-e-file"); if (box) markBad(box, why);
+              var box = byId(kind === "image" ? "ml-e-file" : "ml-e-poster"); if (box) markBad(box, why);
               D.toast("Saved as a draft, but the picture was not added", why, "error");
             });
             return;
           }
           if (valid(up.data)) S.assets = upsert(S.assets, up.data);
-          busy(b, false); S.adding = false; render(); D.toast("Added", "The image was added as a draft."); say("Image added as a draft.");
+          if (kind === "image") { busy(b, false); S.adding = false; render(); D.toast("Added", "The image was added as a draft."); say("Image added as a draft."); return; }
+          sendVideo(id, movie.file, note, mine).then(function (sent) {
+            if (mine !== token || !S) return;
+            busy(b, false);
+            if (sent.ok) { if (valid(sent.asset)) S.assets = upsert(S.assets, sent.asset); S.adding = false; render(); D.toast("Added", "The video was added as a draft."); say("Video added as a draft."); return; }
+            S.adding = false; S.editing = id; reload(function () {
+              var box = byId("ml-e-video"); if (box && sent.message) markBad(box, sent.message);
+              D.toast("Saved, but the video is not uploaded", sent.message || "Open it with Edit and choose the video again.", "error");
+            });
+          });
         });
       });
     }), btn("Cancel", "ghost", function () { S.adding = false; render(); })));
@@ -420,10 +533,25 @@
     fr.setAttribute("loading", "lazy"); fr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin"); fr.setAttribute("allow", "fullscreen; picture-in-picture; encrypted-media");
     return fr;
   }
-  /* A video cannot be sent from here (see the header): the card says where. */
   function videoControl(a) {
-    return h("p", "ml-meta", hasVideo(a) ? "To replace the video, use the NegosyoOnline dashboard." : "To add the video, use the NegosyoOnline dashboard. It can be published once it has its file.");
+    var box = fileInput("video", VIDEO_TYPE), w = h("div", "ml-file"), note = h("p", "ml-meta ml-progress");
+    note.setAttribute("role", "status"); note.hidden = true;
+    add(w, field("ml-e-video", hasVideo(a) ? "Replace the video (MP4)" : "Video (MP4)", box, videoHint()), note);
+    w.appendChild(add(h("div", "ml-actions"), btn("Upload video", "ghost", function (b) {
+      var m = videoCheck(chosen(box), S.videoHost === "bunny");
+      if (m.error) { showFields({ video: box }, { video: m.error }); return; }
+      showFields({ video: box }, {});
+      var mine = token; busy(b, true);
+      sendVideo(a.id, m.file, note, mine).then(function (sent) {
+        if (mine !== token || !S) return;
+        busy(b, false);
+        if (sent.ok) { if (valid(sent.asset)) S.assets = upsert(S.assets, sent.asset); render(); D.toast("Saved", "The video was uploaded."); say("Video uploaded."); return; }
+        if (sent.message) showFields({ video: box }, { video: sent.message });
+      });
+    })));
+    return w;
   }
+
 
   /* One multipart POST through the proxy (the J&T upload's way): the cookie is the session, the browser never sees Django. Resolves like D.call. */
   function send(path, form) {
@@ -447,7 +575,8 @@
     show();
   }
   function unmount() {
-    token++; S = null;
+    token++; if (ABORT) { try { ABORT(); } catch (e) { /* ignore */ } ABORT = null; }
+    S = null;
     var live = byId("ml-live");
     [rootEl, live].forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
     rootEl = null;

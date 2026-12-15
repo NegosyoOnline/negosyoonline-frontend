@@ -117,7 +117,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
 
 /* Command Center Media Library (ClickUp z8uq9m92fv, step 2c; backend apps/members/api_owner_media.py): the dash's own paths without the site, as POSTs with the query as body fields
    (its PATCH and DELETE are POST .../update/ and .../delete/, its create is media/add/). The image upload (media/<id>/image) is multipart and goes through jntTrackingUpload's way in
-   owner-flow.ts (ownerApi), never the JSON path. The video token and attach routes exist in the backend but are not allowed here: the page's CSP lets the browser send nothing to the media store. */
+   owner-flow.ts (ownerApi), never the JSON path. The video upload is token (a short-lived client token) -> the browser sends the file to the store -> attach; the Command Center page's CSP allows those upload hosts (next.config.ts). */
 export function mediaPlan(method: string, segments: readonly string[], body: unknown): Plan | null {
   const rest = segments.join("/");
   if (segments[0] !== "media") return null;
@@ -125,7 +125,7 @@ export function mediaPlan(method: string, segments: readonly string[], body: unk
   const GET = method === "GET", POST = method === "POST", PATCH = method === "PATCH", DELETE = method === "DELETE";
   const to = (path: string, payload: Obj = {}): Plan => ({ path, payload, adapt: same });
   const m = (re: string): boolean => new RegExp(`^${re}$`).test(rest);
-  const AID = "(?!(?:reorder|add)$)[A-Za-z0-9_-]{1,64}";
+  const AID = "(?!(?:reorder|add)(?:/|$))[A-Za-z0-9_-]{1,64}";
   if (GET && rest === "media") return to("media");
   if (POST && rest === "media") return to("media/add", b);
   if (POST && rest === "media/reorder") return to("media/reorder", b);
@@ -134,6 +134,7 @@ export function mediaPlan(method: string, segments: readonly string[], body: unk
   if (POST && m(`media/${AID}/(publish|unpublish)`)) return to(rest, b);
   if (POST && m(`media/${AID}/image`)) return to(rest); // multipart: sent by ownerApi, never from this plan
   if (DELETE && m(`media/${AID}/image`)) return to(`media/${segments[1]}/image/clear`);
+  if (POST && m(`media/${AID}/video/(token|attach)`)) return to(rest, b); // the short-lived upload token (never a provider key) and the attach call; the file itself goes browser -> media store / Bunny, never through here
   return null;
 }
 

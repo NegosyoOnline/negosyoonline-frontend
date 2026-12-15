@@ -10,8 +10,12 @@ import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { ownerApi } from "../src/lib/owner-flow.ts";
 import { planOf, type Plan } from "../src/lib/member-owner.ts";
 import { commandCenterContent, ccModuleAssets } from "../src/views/sante/command-center.ts";
+import { createRequire } from "node:module";
+import nextConfig from "../next.config.ts";
 import { SITE } from "./site.ts";
 
+type Rule = { source: string; headers: { key: string; value: string }[] };
+const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as { pathToRegexp: (s: string) => RegExp };
 const secret = randomBytes(24).toString("hex");
 const env = { apiBase: "http://api.test", secret, hostAliases: "" } as unknown as import("../src/lib/env.ts").StorefrontEnv;
 const TOKEN = "M".repeat(43);
@@ -32,8 +36,15 @@ test("the media routes the module calls are on the allow-list and become the own
   assert.equal(plan("POST", "media/mda_abc1/image")?.path, "media/mda_abc1/image");
 });
 
-test("nothing else under media is allowed: no video token or attach, no GET of one asset, no odd ids or verbs", () => {
-  for (const [m, p] of [["POST", "media/mda_abc1/video/token"], ["POST", "media/mda_abc1/video/attach"], ["GET", "media/mda_abc1"], ["PUT", "media"], ["DELETE", "media"],
+test("the video upload's two calls are allowed: the short-lived token and the attach, with the body passed as sent", () => {
+  assert.equal(plan("POST", "media/mda_abc1/video/token")?.path, "media/mda_abc1/video/token");
+  assert.equal(plan("POST", "media/mda_abc1/video/attach", { url: "https://x.test/a.mp4" })?.path, "media/mda_abc1/video/attach");
+  assert.deepEqual(plan("POST", "media/mda_abc1/video/attach", { video_id: "abcdefgh12" })?.payload, { video_id: "abcdefgh12" });
+  assert.equal(plan("GET", "media/mda_abc1/video/token"), null);
+});
+
+test("nothing else under media is allowed: no GET of one asset, no odd ids or verbs", () => {
+  for (const [m, p] of [["POST", "media/mda_abc1/video/other"], ["POST", "media/mda_abc1/video"], ["POST", "media/reorder/video/token"], ["GET", "media/mda_abc1"], ["PUT", "media"], ["DELETE", "media"],
     ["PATCH", "media/reorder"], ["DELETE", "media/add"], ["POST", "media/a b/publish"], ["POST", "media/mda_abc1/update"], ["POST", "media/mda_abc1/delete"], ["GET", "media/mda_abc1/image"]]) {
     assert.equal(plan(m, p), null, `${m} ${p}`);
   }
@@ -91,7 +102,11 @@ test("the module: the NOStoreMedia mount/unmount contract, the house dropdown, n
   assert.match(src, /function mount\(panelEl, ctx\)/);
   assert.match(src, /D\.combo\(input, label\)/);
   assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/);
-  assert.doesNotMatch(src, /NODash|NOShared|NOTus|XMLHttpRequest|D\.send|video\/token|video\/attach/);
+  assert.doesNotMatch(src, /NODash|NOShared|D\.send/);
+  assert.match(src, /video\/token/);
+  assert.match(src, /video\/attach/);
+  assert.match(src, /window\.NOTus\.upload/);
+  assert.doesNotMatch(src, /vercel_blob_rw|BLOB_READ_WRITE|Bearer/); // only the short-lived client token the API names ever reaches the page
   assert.doesNotMatch(src, /gold|#[Ff][Cc]/);
   assert.match(src, /\/image\/"/);
 });
@@ -127,5 +142,24 @@ test("Command Center: the media item draws its panel and data-cc-mount NOStoreMe
   const h = commandCenterContent(false).value;
   assert.match(h, /<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" data-cc-mount="NOStoreMedia"[^>]*>[^]*?<div id="phq-media-panel"><\/div>/);
   assert.doesNotMatch(h.slice(h.indexOf('id="phq-sec-media"'), h.indexOf('id="phq-sec-product-information"')), /cc-soon/);
-  assert.ok(ccModuleAssets().scripts.includes("js/store-media.js") && ccModuleAssets().styles.includes("css/pack-store-media.css"));
+  assert.ok(ccModuleAssets().scripts.includes("js/store-media.js") && ccModuleAssets().scripts.indexOf("js/store-tus.js") < ccModuleAssets().scripts.indexOf("js/store-media.js") && ccModuleAssets().styles.includes("css/pack-store-media.css"));
+});
+
+test("the Command Center path alone may send a video to the media store and Bunny's TUS host; every other path keeps its own policy", async () => {
+  const rules = (await nextConfig.headers!()) as Rule[];
+  const csps = rules.filter((r) => r.headers.some((h) => h.key === "Content-Security-Policy"));
+  const hit = csps.filter((r) => pathToRegexp(r.source).test("/dashboard/command-center/"));
+  assert.equal(hit.length, 1, "one policy only");
+  assert.equal(hit[0].source.startsWith("/:path("), false, "not the default rule");
+  const csp = hit[0].headers.find((h) => h.key === "Content-Security-Policy")!.value;
+  assert.match(csp, /connect-src 'self' https:\/\/vercel\.com https:\/\/video\.bunnycdn\.com(;|$)/);
+  assert.match(csp, /frame-src https:\/\/iframe\.mediadelivery\.net(;|$)/);
+  assert.match(csp, /script-src 'self'(;|$)/);
+  assert.doesNotMatch(csp, /facebook|media-src|blob:/);
+  assert.equal(pathToRegexp(csps[0].source).test("/dashboard/command-center"), false, "the bare path too is off the default rule");
+  for (const path of ["/dashboard/", "/dashboard/partnership/", "/dashboard/store-orders/", "/dashboard/command-center/x/", "/dashboard/media/", "/"]) {
+    for (const r of csps.filter((r) => pathToRegexp(r.source).test(path))) {
+      assert.doesNotMatch(r.headers.find((h) => h.key === "Content-Security-Policy")!.value, /vercel\.com|bunnycdn/, path);
+    }
+  }
 });

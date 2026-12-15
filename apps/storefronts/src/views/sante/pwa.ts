@@ -8,6 +8,14 @@ import { ICON_192, ICON_APPLE, INSTALL_PROMPT_ENABLED, LAUNCH_BACKGROUND, LAUNCH
 /** The browser-tab icon of the TWC member host (ClickUp z8uq9mtupj, TWC-TAB-ICON). A page carries PWA meta only on that host, so pwaHead writes it once. */
 export const TWC_MEMBER_FAVICON = "img/twc-favicon-32.png";
 
+/** The tab icon and touch icon of a member page that is not on the installable host (another host of the member site): the TWC icons, never the Santé ones. Nothing when
+    the page carries PWA meta, whose pwaHead already writes both. */
+export function twcIconHead(meta: PwaMeta | undefined): Markup {
+  if (meta) return html``;
+  return html`<link rel="icon" type="image/png" sizes="32x32" href="${asset(TWC_MEMBER_FAVICON)}">
+<link rel="apple-touch-icon" sizes="180x180" href="${asset(ICON_APPLE)}">`;
+}
+
 /** The head tags: the manifest link, the theme colour, the Apple home-screen tags, the iPhone launch images and the in-app loading screen script. One call, nothing else needed in the page. */
 /** `touchIcon` false leaves out the apple-touch-icon tag, for a page whose own head already writes one (the TWC team pages: one tag, never two). */
 export function pwaHead(meta: PwaMeta | undefined, touchIcon = true): Markup {

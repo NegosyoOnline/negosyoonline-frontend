@@ -45,7 +45,7 @@ export async function twcPage(request: Request, site: Site, page: TwcPage): Prom
   const form: ContactForm = sent ? sentContactForm() : emptyContactForm();
   const [signedIn, offer] = await Promise.all([isSignedIn(request), twcOffer(requestHost(request))]);
   const model = { ...homeModel(site, form, undefined, signedIn), member_base: memberLinkBase(request) };
-  const meta = metaPage({ request, site, host: requestHost(request), env: storefrontEnv(), events: ["PageView"] });
+  const meta = metaPage({ request, site, host: requestHost(request), env: storefrontEnv(), events: ["PageView"], twc: true });
   if (meta.send) await afterResponse(meta.send);
   /* A plain visit of a public page is indexable; the thank-you view after a sent message and a request whose Host is not a plain host name
      stay noindex. */

@@ -4,6 +4,12 @@ body.twc-brand {
   --sante-green: #1a237e; --sante-green-hover: #0d1b6e; --sante-green-dark: #0d1b6e; --sante-green-tint: #e8eaf6; --sante-green-ink: #1a237e;
   --sante-green-on-dark: #c5cae9; --sante-highlight-bg: #e8eaf6; --sante-highlight-ink: #1a237e;
 }
+/* The Tailwind primary scale (--color-primary-*) is declared on :root as var(--sante-green...), so it resolves there to the Santé green and the body's token swap above never reaches it.
+   Declared again on the body, it resolves from the TWC tokens, so the utilities of pack-landing.min.css (never edited) turn navy too. */
+body.twc-brand {
+  --color-primary-900: var(--sante-green-dark); --color-primary-950: var(--sante-green-dark);
+  --color-primary-500: var(--sante-green); --color-primary-600: var(--sante-green); --color-primary-700: var(--sante-green-hover);
+}
 .twc-brand .e4 { --accent: #1a237e; }
 .twc-brand .e4 .pdn, html[data-theme="dark"] .twc-brand .e4 .pdn { background: #1a237e; border-bottom: 0; }
 .twc-brand .e4 .pdn-logo img { background: none; padding: 0; border-radius: 0; }

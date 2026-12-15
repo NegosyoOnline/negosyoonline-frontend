@@ -218,16 +218,11 @@
     return card;
   }
 
-  /* The eyebrow names the store from the answer's own store.name (never the page title, which is the TWC brand); with no name it is plain "Overview". */
-  function eyebrow(data) {
-    var name = obj(obj(data).store).name;
-    name = typeof name === "string" ? name.trim() : "";
-    var n = rootEl && rootEl.firstChild && rootEl.firstChild.firstChild;
-    if (n) n.textContent = name ? "Overview · " + name : "Overview";
-  }
   function render(body, data) {
-    eyebrow(data);
     body.textContent = "";
+    /* the eyebrow is "Overview"; with data.store.name (a string) it is "Overview · <name>", set as text only */
+    var name = obj(obj(data).store).name;
+    if (eyebrowEl) eyebrowEl.textContent = typeof name === "string" && name.trim() ? "Overview · " + name.trim() : "Overview";
     var k = obj(obj(data).kpis), wrap = el("div", { "class": "ov-stack" });
     wrap.appendChild(kpiTiles(k));
     wrap.appendChild(needsAction(k));
@@ -244,10 +239,11 @@
   }
 
   var rootEl = null;
+  var eyebrowEl = null;
   function unmount() {
     token++;
     if (rootEl && rootEl.parentNode) rootEl.parentNode.removeChild(rootEl);
-    rootEl = null;
+    rootEl = null; eyebrowEl = null;
   }
   var token = 0; /* each mount and unmount bumps it, so a late answer of an older mount is dropped */
   /* mount(panel, { D }): draws into the Command Center's #phq-overview-panel at once from the empty payload, then asks the owner API (POST /overview/ through D.call, the storefront
@@ -258,7 +254,8 @@
     var mine = token;
     rootEl = el("div", { "class": "co-ov", id: "co-ov-root" });
     var head = el("header", { "class": "view-head" });
-    head.appendChild(el("p", { "class": "dash-eyebrow" }, "Overview"));
+    eyebrowEl = el("p", { "class": "dash-eyebrow" }, "Overview");
+    head.appendChild(eyebrowEl);
     head.appendChild(el("h2", { id: "h-overview" }, greeting("")));
     rootEl.appendChild(head);
     var body = el("div", { id: "ov-body" });

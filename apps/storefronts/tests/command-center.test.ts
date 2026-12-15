@@ -87,19 +87,19 @@ test("Legacy Subscribers is in the Command Center for the allowed account only: 
   assert.match(on, /pack-store-distributors\.css/);
   const at = (f: string) => on.indexOf(`/${f}?v=`);
   assert.ok(at("js/owner-dash.js") > -1 && at("js/owner-dash.js") < at("js/phone-box.js") && at("js/phone-box.js") < at("js/store-distributors.js") && at("js/store-distributors.js") < at("js/pack-partnership.js"));
-  assert.equal((on.match(/data-phq="cc-soon">/g) ?? []).length, 5);
-  assert.equal((on.match(/data-phq-sec="[a-z-]+" hidden>/g) ?? []).length, 5); // only the default item's body is open
+  assert.equal((on.match(/data-phq="cc-soon">/g) ?? []).length, 5 - Object.values(CC_MODULES).filter(Boolean).length); // the items whose step has wired a module do not say coming soon
+  assert.equal((on.match(/data-phq-sec="[a-z-]+"(?: data-cc-mount="[A-Za-z]+")? hidden>/g) ?? []).length, 5); // only the default item's body is open
   const off = await (await commandCenterPage(dashOf(fake(owner(false))))).text();
   assert.match(off, /data-phq-default="overview"/);
   assert.match(off, /class="sec-tab active" type="button" role="tab" aria-selected="true" data-phq-tab="overview"/);
   assert.match(off, /<div id="phq-sec-overview" class="phq-sec" data-phq-sec="overview">/);
   assert.doesNotMatch(off, /Legacy Subscribers|data-phq-tab="legacy"|phq-sec-legacy|store-distributors\.js|pack-store-distributors\.css|data-dist-sample|distributors-sample/);
-  assert.equal((off.match(/data-phq="cc-soon">/g) ?? []).length, 5);
+  assert.equal((off.match(/data-phq="cc-soon">/g) ?? []).length, 5 - Object.values(CC_MODULES).filter(Boolean).length);
   assert.ok(off.includes(`>${COMING_SOON}<`));
 });
 
 test("every item is a placeholder except Legacy Subscribers; no fake data, no form, no input", () => {
-  const h = commandCenterContent(true).value;
+  const h = commandCenterContent(true, {}).value;
   for (const key of ["overview", "training", "media", "product-information", "store-settings"]) assert.match(h, new RegExp(`id="phq-sec-${key}"[^]*?data-phq="cc-soon">Coming soon in your Command Center\\.<`), key);
   assert.doesNotMatch(h, /<input|<form|<table|₱/);
 });
@@ -121,7 +121,7 @@ test("drift: the route exists and serves only GET through the owner gate; the me
   const src = readFileSync(route, "utf8");
   assert.match(src, /commandCenterPage/);
   assert.match(src, /export \{ neutralNotFound as POST, neutralNotFound as PUT, neutralNotFound as PATCH, neutralNotFound as DELETE, neutralNotFound as OPTIONS \}/);
-  const h = commandCenterContent(true).value;
+  const h = commandCenterContent(true, {}).value;
   const tabs = [...h.matchAll(/data-phq-tab="([a-z-]+)"/g)].map((m) => m[1]);
   const secs = [...h.matchAll(/data-phq-sec="([a-z-]+)"/g)].map((m) => m[1]);
   assert.deepEqual(tabs, secs);
@@ -132,8 +132,8 @@ test("drift: the route exists and serves only GET through the owner gate; the me
 
 test("module slots: every non-legacy item has one (unregistered for now); a registered fake module draws its panel and data-cc-mount, the rest keep Coming soon", () => {
   assert.deepEqual(Object.keys(CC_MODULES), ["overview", "training", "media", "product-information", "store-settings"]);
-  assert.ok(Object.values(CC_MODULES).every((m) => m === undefined)); // nothing is wired in step 2a
-  const none = commandCenterContent(false).value;
+  assert.ok(Object.values(CC_MODULES).every((m) => m === undefined || (typeof m.global === "string" && m.scripts.length > 0))); // a step wires only its own slot (2f: product-information)
+  const none = commandCenterContent(false, {}).value;
   assert.doesNotMatch(none, /data-cc-mount/);
   const fake = { global: "NOFakeModule", scripts: ["js/fake-a.js", "js/fake-b.js"], styles: ["css/fake.css"] };
   const h = commandCenterContent(false, { training: fake }).value;
@@ -143,7 +143,7 @@ test("module slots: every non-legacy item has one (unregistered for now); a regi
   assert.equal((h.match(/data-phq="cc-soon">/g) ?? []).length, 4); // the other four still say coming soon
   assert.doesNotMatch(h.slice(h.indexOf('id="phq-sec-training"'), h.indexOf('id="phq-sec-media"')), /cc-soon/);
   assert.deepEqual(ccModuleAssets({ training: fake, media: { global: "G", scripts: ["js/fake-b.js", "js/fake-c.js"], styles: ["css/fake.css"] } }), { scripts: ["js/fake-a.js", "js/fake-b.js", "js/fake-c.js"], styles: ["css/fake.css"] }); // each once
-  assert.deepEqual(ccModuleAssets(), { scripts: [], styles: [] });
+  assert.deepEqual(ccModuleAssets({}), { scripts: [], styles: [] });
 });
 
 test("the page adds every registered module's scripts and sheets once, the owner shim first; pack-partnership.js mounts and unmounts a data-cc-mount section in try/catch and keeps Legacy as it was", () => {

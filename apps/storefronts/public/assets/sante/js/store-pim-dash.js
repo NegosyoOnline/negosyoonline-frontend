@@ -146,6 +146,8 @@
     input.value = chosen();
     return { input: input, sync: function () { shut(); input.value = chosen(); } };
   }
+  /* True when the answer sent the person to sign in: call() has already left for the store home. */
+  function left(res) { return !!res && res.status === 401; }
   window.NOFin = { el: el, dayOf: dayOf, inside: inside, left: left, combo: combo };
 
   /* ---- where the editor is: its section and record are the address's ?pim=<section> and &pimid=<record>, never the page's path and hash ---- */

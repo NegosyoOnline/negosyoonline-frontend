@@ -121,7 +121,10 @@ test("Mark registered has no Santé member ID input: Continue with the first cho
   const d = boot({ handlers: { "POST mem_2/registered/": (body, res) => { seen.push(body); return seen.length === 1 ? res(422, err("invalid_success", "Please check and try again.", {})) : res(200, {}); } } });
   await d.show(); await d.tab("registrations");
   d.press(d.root, "Mark registered").fire("click"); await settle();
-  assert.equal(d.$("rg-sid"), null, "no member ID input"); assert.ok(!d.text(d.root).includes("Santé member ID"));
+  assert.equal(d.$("rg-sid"), null, "no member ID input");
+  assert.ok(d.text(d.root).includes("SMP00038 - Mark as Registered"));
+  assert.ok(d.root.querySelectorAll("hr").some((n) => n.classList.contains("rg-rule-head")), "a divider under the title");
+  assert.ok(d.root.querySelectorAll("div").some((n) => n.classList.contains("rg-actions-c")), "the button is centred"); assert.ok(!d.text(d.root).includes("Santé member ID"));
   assert.equal(d.$("rg-un-desired").checked, true);
   d.press(d.root, "Mark registered").fire("click"); await settle();
   assert.deepEqual(seen[0], { state_version: 3, assigned_username: "desired" });

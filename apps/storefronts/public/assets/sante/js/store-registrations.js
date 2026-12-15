@@ -143,7 +143,8 @@
     opts.push(["other", "Another username"]);
     function paint() {
       var dlg = sx.dlg, box = h("div", "rg-form");
-      sx.title((kind === "start" ? "Start registration, order " : "Mark registered, order ") + row.order_number);
+      sx.title(kind === "start" ? "Start registration, order " + row.order_number : row.order_number + " - Mark as Registered");
+      if (kind !== "start") add(dlg, h("hr", "rg-rule rg-rule-head")); /* the divider under the header block (title and package badge) */
       if (kind === "start") {
         add(dlg, h("p", "rg-hint", "Start the Santé registration of " + row.name + ". Then register the member in Santé and come back to mark it done."));
         var uv = unverified(row); if (uv) add(dlg, uv);
@@ -196,7 +197,7 @@
       add(box, h("p", "rg-hint", "The member gets one email from your store when you save."));
       if (f.err) { var er = h("p", "rg-err", f.err); er.setAttribute("id", "rg-form-err"); er.setAttribute("role", "alert"); box.appendChild(er); }
       var go = btn("Continue", "no-btn-primary", submit);
-      add(dlg, box, add(h("div", "rg-actions"), go));
+      add(dlg, box, add(h("div", "rg-actions rg-actions-c"), go));
       var fo = f.choice === "other" ? byId("rg-other") : byId("rg-un-" + f.choice); if (fo && fo.focus) fo.focus(); /* Another username: its box; otherwise the checked radio */
     }
     paint();

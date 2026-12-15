@@ -38,3 +38,6 @@
 .rg-hint{margin:0;color:var(--meta);font-size:13px}
 .rg-skel{display:grid;gap:12px}.rg-skel i{display:block;height:96px;border-radius:10px;background:var(--card-line);opacity:.5}
 @media (max-width:559.98px){.rg-facts{grid-template-columns:1fr}.rg-facts dd{text-align:left;margin-bottom:6px}.rg-actions .no-btn{flex:1 1 100%}}
+.rg-form-title{margin:0;font-size:16px;font-weight:700;color:var(--text)}
+.rg-rule-head{border:0;border-top:1px solid var(--card-line);margin:6px 0 10px;width:100%}
+.rg-actions-c{justify-content:center}.rg-actions-c .no-btn{flex:0 0 auto;min-width:160px}

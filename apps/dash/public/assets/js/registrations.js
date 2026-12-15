@@ -132,12 +132,12 @@
       ri.addEventListener("change", function () { if (ri.checked) { f.choice = o[0]; drawOther(true); } });
       add(line, ri, rl); grp.appendChild(line);
     });
-    add(box, gl, grp);
+    add(box, h("p", "rg-form-title", row.order_number + " - Mark as Registered"), h("hr", "rg-rule rg-rule-head"), gl, grp);
     if (f.choiceErr) { var ce = h("p", "rg-err", f.choiceErr); ce.setAttribute("id", "rg-un-err"); ce.setAttribute("role", "alert"); box.appendChild(ce); }
     drawOther(false); box.appendChild(ow);
     add(box, h("p", "rg-hint", "The member gets one email from your store when you save."));
     if (f.err) { var er = h("p", "rg-err", f.err); er.setAttribute("id", "rg-form-err"); er.setAttribute("role", "alert"); box.appendChild(er); }
-    add(box, add(h("div", "rg-actions"), sub, btn("Cancel", "no-btn-ghost", function () { R.form = null; render(); })));
+    add(box, add(h("div", "rg-actions rg-actions-c"), sub, btn("Cancel", "no-btn-ghost", function () { R.form = null; render(); })));
     return box;
   }
   function card(row) {

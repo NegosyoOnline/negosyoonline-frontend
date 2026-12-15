@@ -229,7 +229,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-media.css": "4b7c0d27", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "1ceff7c8", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
   "css/pack-partnership.css": "fcda4c07", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
-  "js/pack-partnership.js": "25a2338d", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
+  "js/pack-partnership.js": "31010c1c", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pic-base.css": "08850c18", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/pic-shell.css": "6ffa6f83", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)
   "css/pic-catalog.css": "72b40850", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)
@@ -246,8 +246,8 @@ const VERSIONS: Record<string, string> = {
   "js/shop-return.js": "af2f28eb", // this storefront's own file: the Shop order page's payment state poll (after pack-return.js)
   "js/shop-order.js": "d7408b16", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
   "css/shop.css": "f94b7dae", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
-  "css/pack-store-overview.css": "9cc67f2c", // this storefront's own file: the ported dash Overview look (ov-* rules) under .sms-app (ClickUp z8uq9m92fv, Command Center step 2e)
-  "js/store-overview.js": "7a9a0c0c", // ported from apps/dash dashboard.js: the owner's Overview in the Command Center (ClickUp z8uq9m92fv, step 2e)
+  "css/pack-store-overview.css": "b3681513", // this storefront's own file: the ported dash Overview look (ov-* rules) under .sms-app (ClickUp z8uq9m92fv, Command Center step 2e)
+  "js/store-overview.js": "285a6c45", // ported from apps/dash dashboard.js: the owner's Overview in the Command Center (ClickUp z8uq9m92fv, step 2e)
 };
 
 export const ASSET_BASE = "/assets/sante/";

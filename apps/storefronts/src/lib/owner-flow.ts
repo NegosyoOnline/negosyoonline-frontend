@@ -4,15 +4,15 @@
    capabilities.store_owner, and an owner whose server-side ping (POST /storefront/v1/member/owner/ping/) is not ok. */
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
-import { isStoreOwner, memberOwnerPing } from "./django.ts";
+import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts";
 import { memberOwner, memberOwnerUpload, ownerQuery, planOf, UPLOAD_MAX_BYTES, XLSX } from "./member-owner.ts";
-import { PARTNERSHIP_SCRIPT, partnershipFrameData } from "./partnership-flow.ts";
+import { PARTNERSHIP_SCRIPT, PARTNERSHIP_STYLE, partnershipFrameData } from "./partnership-flow.ts";
 import { redirect } from "./member.ts";
 import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
 import { neutralNotFound } from "../views/neutral.ts";
+import { ccModuleAssets, commandCenterContent } from "../views/sante/command-center.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { STORE_OVERVIEW_SCRIPTS, STORE_OVERVIEW_STYLES, storeOverviewContent } from "../views/sante/store-overview.ts";
-import { EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
+import { CONTACTS_STYLES, EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, LEGACY_SCRIPTS, LEGACY_STYLES, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
 
 /** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
 async function gate(d: Dash): Promise<{ response: Response } | { name: string; member: Parameters<typeof isStoreOwner>[0] }> {
@@ -26,23 +26,27 @@ async function gate(d: Dash): Promise<{ response: Response } | { name: string; m
   return { name: s.member.full_name, member: s.member };
 }
 
+/** GET /dashboard/command-center/ (ClickUp z8uq9m92fv, step 2a): the store owner's Command Center. Anyone who is not the verified owner gets the neutral 404 (the same gate as the other owner pages).
+    Only Legacy Subscribers has content in this step; it shows, and is the default item, only for the account the backend allows (capabilities.legacy_distributor). Its screen needs the owner shim and the phone box. */
+export async function commandCenterPage(d: Dash): Promise<Response> {
+  const g = await gate(d);
+  if ("response" in g) return g.response;
+  const legacy = canLegacyDistributor(g.member);
+  const mods = ccModuleAssets(); // the screens of the other items, once each (the owner shim stays first)
+  const uniq = (l: string[]) => [...new Set(l)];
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+    title: "Command Center", member: g.name, current: "command-center", content: commandCenterContent(legacy),
+    scripts: uniq(["js/owner-dash.js", "js/phone-box.js", ...(legacy ? LEGACY_SCRIPTS : []), ...mods.scripts, PARTNERSHIP_SCRIPT]),
+    styles: uniq([PARTNERSHIP_STYLE, ...CONTACTS_STYLES, ...(legacy ? LEGACY_STYLES : []), ...mods.styles]),
+  }));
+}
+
 /** GET /dashboard/store-orders/: the owner's Orders (Package, Product, Registrations); the screens are drawn by the ported scripts. */
 export async function storeOrdersPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Orders", member: g.name, current: "store-orders", content: storeOrdersContent(), scripts: OWNER_SCRIPTS, styles: OWNER_STYLES,
-  }));
-}
-
-/** GET /dashboard/command-center/overview/ (CC step 2e): the owner's Overview, drawn by store-overview.js. No Django call beyond the owner gate: the dash Overview has no data API.
-    WIRING TODO (CC shell, feat/z8uq9m92fv-command-center-2a-fe): when the shell is merged, point `current` at the Command Center menu key and show this page as its Overview item. */
-export async function storeOverviewPage(d: Dash): Promise<Response> {
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  const ch = chrome(d.site, d.now, d.member);
-  return htmlResponse(memberDocument(ch, {
-    title: "Overview", member: g.name, current: "command-center", content: storeOverviewContent({ memberName: g.name, storeName: ch.store_name }), scripts: STORE_OVERVIEW_SCRIPTS, styles: STORE_OVERVIEW_STYLES,
   }));
 }
 

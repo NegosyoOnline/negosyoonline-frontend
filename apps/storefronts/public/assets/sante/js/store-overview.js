@@ -236,17 +236,31 @@
     body.removeAttribute("aria-busy");
   }
 
-  function mount() {
-    var root = document.getElementById("pp-dash-store-overview");
-    var body = document.getElementById("ov-body");
-    if (!root || !body) return;
-    var h1 = document.getElementById("h-overview"), eyebrow = document.getElementById("ov-eyebrow");
-    if (h1) h1.textContent = greeting(root.getAttribute("data-first-name"));
-    var store = String(root.getAttribute("data-store") || "").trim();
-    if (eyebrow) eyebrow.textContent = store ? "Overview · " + store : "Overview";
-    render(body, {}); /* the dash draws its Overview from an empty payload; there is no data API yet */
+  var rootEl = null;
+  /* The store name for the eyebrow comes from what the page already has: its title is "<page> | <store name>" (member chrome). No API call. */
+  function storeName() {
+    var t = String(document.title || ""), at = t.lastIndexOf(" | ");
+    return at < 0 ? "" : t.slice(at + 3).trim();
+  }
+  function unmount() {
+    if (rootEl && rootEl.parentNode) rootEl.parentNode.removeChild(rootEl);
+    rootEl = null;
+  }
+  /* mount(panel, { D }): draws into the Command Center's #phq-overview-panel; safe to call again (it unmounts first). The dash Overview has no data API, so it draws from the empty payload. */
+  function mount(panel) {
+    unmount();
+    if (!panel) return;
+    rootEl = el("div", { "class": "co-ov", id: "co-ov-root" });
+    var head = el("header", { "class": "view-head" });
+    var store = storeName();
+    head.appendChild(el("p", { "class": "dash-eyebrow" }, store ? "Overview · " + store : "Overview"));
+    head.appendChild(el("h2", { id: "h-overview" }, greeting("")));
+    rootEl.appendChild(head);
+    var body = el("div", { id: "ov-body" });
+    rootEl.appendChild(body);
+    panel.appendChild(rootEl);
+    render(body, {});
   }
 
-  window.NOStoreOverview = { render: render, greeting: greeting, mount: mount };
-  mount();
+  window.NOStoreOverview = { mount: mount, unmount: unmount, render: render, greeting: greeting };
 })();

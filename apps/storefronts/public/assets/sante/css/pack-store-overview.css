@@ -5,7 +5,7 @@
 html[data-theme="dark"] .sms-app { --ov-green: #5FD3A2; --ov-amber: #F2C055; --ov-gold: #F2C055; --ov-red: #F08A8A; --ov-blue: #6F8CFF; --ov-orange: #F59A4A; --ov-grey: #CBD3E8; --ov-bar: #2A50D0; --ov-in: #0F1A47; --ov-head: #1B2A8A; --ov-violet: #A58BFF; --ov-need-bg: #17193F; --ov-need-line: rgba(232,193,106,.38); --ov-need-h: #F2D99B; --ov-need-pill-bg: rgba(232,193,106,.18); --ov-need-pill: #F2D99B; --ov-need-in: #0F1A47; }
 .sms-app .dash-eyebrow { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--meta); }
 .sms-app .view-head { margin-bottom: 20px; }
-.sms-app .view-head h1 { margin: 4px 0 0; font-size: 26px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+.sms-app .view-head h2 { margin: 4px 0 0; font-size: 26px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
 .sms-app .sms-boot { margin: 0; padding: 24px 0; color: var(--text-2); }
 .sms-app .co-ov .ov-stack > .dash-card { margin: 0; }
 .sms-app .ov-dot.ov-violet { background: var(--ov-violet); }

@@ -32,7 +32,7 @@ const PLAIN = me({ membership_type: "member", capabilities: { sms_marketing: fal
 
 const DURING = "2026-12-12T04:00:00Z";
 const BEFORE = "2026-12-09T04:00:00Z";
-const AFTER = "2026-12-15T16:00:00Z"; // 2026-12-16 00:00 Manila
+const AFTER = "2026-12-31T16:00:00Z"; // 2027-01-01 00:00 Manila
 
 async function home(member: Reply, now: string, vars: Record<string, string | undefined>): Promise<string> {
   const saved: Record<string, string | undefined> = {};
@@ -46,7 +46,7 @@ test("during the window the affiliate Home opens with the promo: banner, title, 
   assert.match(page, /<section class="s12 up12" id="up12"/);
   assert.ok(page.indexOf('id="up12"') < page.indexOf('class="mh-welcome"'), "above the welcome header");
   assert.match(page, /12-12-membership-upgrade-hero-2000x667\.webp\?v=[0-9a-f]{8}" alt="12\.12 Santé Membership Upgrade Extended\. Increase your potential retail profit from 20% to 40%\." width="2000" height="667"/);
-  assert.match(page, /<h3>12\.12 Membership Upgrade<\/h3><p>December 10–15, 2026 Only!<\/p>/);
+  assert.match(page, /<h3>12\.12 Membership Upgrade<\/h3><p>December 10–31, 2026 Only!<\/p>/);
   assert.match(page, /OFFER ENDS IN:/);
   assert.match(page, /<a class="s12-viewbtn" href="https:\/\/go\.twcako\.com\/upgrade" data-campaign="12_12_membership_upgrade_2026" data-up-cta>/);
   assert.match(page, /UPGRADE NOW/);
@@ -72,14 +72,14 @@ test("the dev override is honoured outside production only", async () => {
   const prod = await home(AFFILIATE, AFTER, { NODE_ENV: "production", [UPGRADE_TEST_NOW_ENV]: "2026-12-09T12:00:00+08:00" });
   assert.doesNotMatch(prod, /up12/);
   assert.equal(upgradeVisible(new Date(AFTER), { NODE_ENV: "development", [UPGRADE_TEST_NOW_ENV]: "2026-12-12T12:00:00+08:00" })?.phase, "during");
-  assert.equal(upgradeVisible(new Date(AFTER), { NODE_ENV: "development", [UPGRADE_TEST_NOW_ENV]: "2026-12-16T00:00:00+08:00" }), null);
+  assert.equal(upgradeVisible(new Date(AFTER), { NODE_ENV: "development", [UPGRADE_TEST_NOW_ENV]: "2027-01-01T00:00:00+08:00" }), null);
   assert.equal(upgradeVisible(new Date(DURING), { NODE_ENV: "production" })?.phase, "during");
 });
 
-test("the window is Dec 10 00:00 to Dec 16 00:00 Manila, and the member Home does not carry the promo", async () => {
+test("the window is Dec 10 00:00 to Jan 1 00:00 Manila, and the member Home does not carry the promo", async () => {
   assert.equal(UPGRADE_1212.starts_at, "2026-12-10T00:00:00+08:00");
-  assert.equal(UPGRADE_1212.ends_at, "2026-12-16T00:00:00+08:00");
-  assert.equal(upgradeVisible(new Date("2026-12-15T15:59:59Z"), { NODE_ENV: "production" })?.phase, "during"); // 23:59:59 Dec 15 Manila
+  assert.equal(UPGRADE_1212.ends_at, "2027-01-01T00:00:00+08:00");
+  assert.equal(upgradeVisible(new Date("2026-12-31T15:59:59Z"), { NODE_ENV: "production" })?.phase, "during"); // 23:59:59 Dec 31 Manila
   assert.equal(upgradeVisible(new Date("2026-12-09T15:59:59Z"), { NODE_ENV: "production" }), null); // 23:59:59 Dec 9 Manila
   const member = await home(PLAIN, DURING, { NODE_ENV: "production" });
   assert.doesNotMatch(member, /up12|go\.twcako\.com|upgrade-1212/);

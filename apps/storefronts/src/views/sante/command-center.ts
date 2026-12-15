@@ -21,8 +21,8 @@ export type CommandCenterKey = (typeof COMMAND_CENTER_ITEMS)[number]["key"];
 
 /** The items this account sees: everything, except Legacy Subscribers unless `legacy`. */
 export const commandCenterItems = (legacy: boolean) => COMMAND_CENTER_ITEMS.filter((i) => legacy || i.key !== "legacy");
-/** The item the page opens on: Legacy Subscribers for the account that may see it, else Overview. */
-export const commandCenterDefault = (legacy: boolean): CommandCenterKey => (legacy ? "legacy" : "overview");
+/** The item the page opens on: always Overview (Coach Ed, 2026-12-16, H69-FIX-1), also for the account that may see Legacy Subscribers; #legacy still deep-links to it. */
+export const commandCenterDefault = (_legacy?: boolean): CommandCenterKey => "overview";
 
 /* The screens of steps 2b-2f plug in here, one slot per item (a comment line between the slots keeps parallel edits from conflicting in git). A registered item is drawn as a card holding an empty
    panel, #phq-KEY-panel; js/pack-partnership.js calls window[global].mount(panel, { D: window.NOOwner }) when the item opens and .unmount() when another opens, and the page loads the module's scripts and styles.

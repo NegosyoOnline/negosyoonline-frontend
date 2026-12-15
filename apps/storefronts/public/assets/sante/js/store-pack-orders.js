@@ -33,6 +33,7 @@
   function fresh() { return { site: null, scrollReg: "", filter: null, q: "", draft: "", rows: [], listState: "loading", listMsg: "", open: {}, details: {}, proofSel: {}, proofErr: {}, addr: {}, contact: {}, price: {}, dlg: null, modal: null, page: 1, busy: false }; }
   S = fresh();
 
+  function an(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); } /* a Santé username is a-z and 0-9 only */
   function byId(id) { return document.getElementById(id); }
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
   function add(parent) { for (var i = 1; i < arguments.length; i++) { if (arguments[i]) parent.appendChild(arguments[i]); } return parent; }
@@ -275,7 +276,7 @@
     }
     function text(key, label, hint) {
       var i = D.el("input", { type: "text", maxlength: "20", autocomplete: "off", autocapitalize: "none" }); i.value = st[key === "desired_username" ? "u1" : "u2"];
-      i.addEventListener("input", function () { st[key === "desired_username" ? "u1" : "u2"] = i.value; delete st.errs[key]; });
+      i.addEventListener("input", function () { var v = i.value, n = v.toLowerCase().replace(/[^a-z0-9]/g, ""); if (v !== n) { var a = i.selectionStart, b = i.selectionEnd; i.value = n; try { i.setSelectionRange(v.slice(0, a).toLowerCase().replace(/[^a-z0-9]/g, "").length, v.slice(0, b).toLowerCase().replace(/[^a-z0-9]/g, "").length); } catch (e) { /* no caret */ } } st[key === "desired_username" ? "u1" : "u2"] = i.value; delete st.errs[key]; });
       var w = field(label, i, "re-" + key, st.errs[key]); if (!st.errs[key]) add(w, h("p", "po-sub", hint)); return w;
     }
     function paint() {
@@ -291,7 +292,7 @@
       if (st.errs.date_of_birth) { var de = h("p", "po-error", st.errs.date_of_birth); de.setAttribute("id", "re-dob-err"); de.setAttribute("role", "alert"); add(dw, de); row.classList.add("is-bad"); }
       add(dlg, dw);
       D.combo(sm, "Month of birth"); D.combo(sd, "Day of birth"); D.combo(sy, "Year of birth"); /* the house dropdown, never the native select */
-      add(dlg, text("desired_username", "Preferred Santé username", "8 to 20 letters or numbers."));
+      add(dlg, text("desired_username", "Preferred Santé username", "8 to 20 lowercase letters or numbers."));
       add(dlg, text("alternate_username", "Secondary Santé Username", "Used if the first choice is taken."));
       F = null;
       if (needs) {
@@ -312,7 +313,7 @@
       st.errs = e; st.note = "";
       if (Object.keys(e).length) { paint(); focusFirst(e); return; }
       if (F && !F.pickerOk()) return; /* the picker shows its own error or the ZIP pop-up */
-      var body = { date_of_birth: yy + "-" + pad2(mm) + "-" + pad2(dd), desired_username: st.u1.trim(), alternate_username: st.u2.trim(), };
+      var body = { date_of_birth: yy + "-" + pad2(mm) + "-" + pad2(dd), desired_username: an(st.u1), alternate_username: an(st.u2), };
       if (typeof ver === "number") body.state_version = ver;
       if (F) { body.delivery_address = F.body(); delete body.delivery_address.zip; } /* the contract takes the seven keys of the member form; the server derives the ZIP */
       st.busy = true; go.setAttribute("aria-busy", "true");
@@ -744,7 +745,12 @@
   /* The J&T bulk file (ClickUp z8uq9mrmka): the .xls of every Ready-to-ship order, to upload in the J&T dashboard. Nothing ready answers 422 with a message, shown as a toast, never an empty file. */
   /* Upload J&T tracking (ClickUp z8uq9mrmrc): the exported file with a tracking column added, as multipart to the proxy (the one place the browser sends a file here).
      The answer {updated, skipped} is shown in a pop-up: how many are now Shipped, and each skipped row with its reason; the list is reloaded behind it. */
-  var JNT_MAX = 4400000;
+  var JNT_MAX = 4400000, JNT_MIN_BUSY_MS = 2000;
+  /* Settles with the work's outcome only once ms have passed too (the timer runs alongside the work, never after it). */
+  function jntHold(ms, work) {
+    var wait = new Promise(function (res) { setTimeout(res, ms); });
+    return work.then(function (v) { return wait.then(function () { return v; }); }, function (e) { return wait.then(function () { throw e; }); });
+  }
   function uploadJnt(b) {
     if (b.disabled) return;
     var pick = D.el("input", { type: "file", hidden: "hidden", "aria-hidden": "true", tabindex: "-1" });
@@ -753,22 +759,51 @@
       if (!f) return;
       if (!/\.xlsx?$/i.test(f.name || "")) { D.toast("That is not the J&T file", "Choose the J&T file you downloaded (.xls or .xlsx), with the tracking column added.", "error"); return; }
       if (f.size > JNT_MAX) { D.toast("That file is too large", "Upload the J&T file you downloaded, with the tracking column added.", "error"); return; }
-      b.disabled = true; b.setAttribute("aria-busy", "true");
-      var fd = new FormData(); fd.append("file", f, f.name);
-      fetch(D.url("/jnt-tracking/"), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: fd }).then(function (r) {
-        if (r.status === 401) { location.replace("/"); return; }
-        return r.json().catch(function () { return {}; }).then(function (data) {
-          if (r.ok && data && Array.isArray(data.updated)) { jntResult(data, b); reloadList(token, true); return; }
-          var e = data && data.error;
-          D.toast("That did not work", e && typeof e.message === "string" && e.message ? e.message : "We could not read that file. Please try again.", "error");
-        });
-      }).catch(function () { D.toast("That did not work", "We could not reach the server. Please check your connection and try again.", "error"); })
-        .then(function () { b.disabled = false; b.removeAttribute("aria-busy"); });
+      var sibs = Array.prototype.slice.call(b.parentNode ? b.parentNode.querySelectorAll("button") : []).filter(function (n) { return n !== b && n.classList.contains("no-btn-ghost"); });
+      b.disabled = true; b.setAttribute("aria-busy", "true"); sibs.forEach(function (n) { n.disabled = true; });
+      var sx = jntBusy(b), fd = new FormData(); fd.append("file", f, f.name);
+      function finish() { sx.unlock(); b.disabled = false; b.removeAttribute("aria-busy"); sibs.forEach(function (n) { n.disabled = false; }); }
+      /* The pop-up shows for at least JNT_MIN_BUSY_MS from now (the timer starts with the request), then switches when the server's answer is also in: whichever is later (Coach Ed, 2026-12-16). */
+      var answer = fetch(D.url("/jnt-tracking/"), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: fd }).then(function (r) {
+        if (r.status === 401) { location.replace("/"); return { gone: true }; }
+        return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, data: data }; });
+      });
+      jntHold(JNT_MIN_BUSY_MS, answer).then(function (a) {
+        finish();
+        if (a.gone) { sx.close(false); return; }
+        var data = a.data;
+        if (a.ok && data && Array.isArray(data.updated)) { reloadList(token, true); jntResult(data, b, sx); return; }
+        var e = data && data.error;
+        jntFail(sx, b, e && typeof e.message === "string" && e.message ? e.message : "We could not read that file. Please try again.");
+      }, function () { finish(); jntFail(sx, b, "We could not reach the server. Please check your connection and try again."); });
     });
     document.body.appendChild(pick); pick.click();
   }
-  function jntResult(data, opener) {
-    var sx = shell(opener), n = data.updated.length, skipped = Array.isArray(data.skipped) ? data.skipped : [];
+  /* The blocking pop-up while the file is processed (Coach Ed, 2026-12-16): the same shell() pop-up the result uses, so the result replaces its content in place. It cannot be dismissed while the
+     request runs: no X, Escape and Tab are swallowed in the capture phase before shell()'s own key handler, and the overlay has no click handler. */
+  function jntBusy(opener) {
+    var sx = shell(opener), locked = true;
+    function keys(e) { if (locked && (e.key === "Escape" || e.key === "Tab")) { e.preventDefault(); e.stopImmediatePropagation(); } }
+    document.addEventListener("keydown", keys, true);
+    sx.title("J&T tracking upload", true);
+    var head = sx.dlg.firstChild, x = head && head.querySelector(".po-x"); if (x) x.parentNode.removeChild(x);
+    var line = h("p", "po-working", "Uploading J&T tracking… Updating orders, please don't close this page."), sp = h("span", "po-spin"); sp.setAttribute("aria-hidden", "true");
+    line.insertBefore(sp, line.firstChild); line.setAttribute("role", "status"); line.setAttribute("aria-live", "polite");
+    sx.dlg.setAttribute("aria-busy", "true"); sx.dlg.setAttribute("tabindex", "-1"); add(sx.dlg, line);
+    if (sx.dlg.focus) sx.dlg.focus();
+    sx.unlock = function () { locked = false; document.removeEventListener("keydown", keys, true); sx.dlg.removeAttribute("aria-busy"); };
+    var close = sx.close; sx.close = function (rf) { sx.unlock(); close(rf); };
+    return sx;
+  }
+  function jntFail(sx, opener, message) {
+    sx.title("J&T tracking upload", true);
+    var p = h("p", "po-error po-jnt-error", message); p.setAttribute("role", "alert");
+    var done = btn("Close", "no-btn-primary", function () { sx.close(true); });
+    add(sx.dlg, p, add(h("div", "po-actions"), done));
+    if (done.focus) done.focus();
+  }
+  function jntResult(data, opener, sx0) {
+    var sx = sx0 || shell(opener), n = data.updated.length, skipped = Array.isArray(data.skipped) ? data.skipped : [];
     sx.title("J&T tracking upload", true); /* no package chip: this pop-up is about the file, not one package order */
     add(sx.dlg, h("p", "po-note-line", n + (n === 1 ? " order marked Shipped" : " orders marked Shipped") + (skipped.length ? ", " + skipped.length + " skipped." : ".")));
     if (skipped.length) {
@@ -776,7 +811,7 @@
       skipped.forEach(function (x) { ul.appendChild(h("li", "", "Row " + x.row + (x.order ? " · " + x.order : "") + ": " + x.reason)); });
       add(sx.dlg, h("p", "po-sub", "These rows were not changed:"), ul);
     }
-    var done = btn("Close", "no-btn-primary", function () { sx.close(true); });
+    var done = btn("Close", "no-btn-primary", function () { sx.close(true); reloadList(token, true); }); /* refreshed again on Close, so the cards and KPIs are current */
     add(sx.dlg, add(h("div", "po-actions"), done));
     if (done.focus) done.focus();
   }

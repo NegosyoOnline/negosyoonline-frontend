@@ -1,12 +1,15 @@
 /* Partner HQ (/dashboard/partnership/), after TWCinc app/static/dashboard/subscriber/js/partnership.js: the menu items (with a
-   #prospects | #team | #academy | #media | #legacy | #settings deep link), the search and stage chips over the rows the page already drew,
+   #academy | #prospects | #team | #media deep link; the Command Center page, /dashboard/command-center/, uses the same menu code with its own sections and #legacy), the search and stage chips over the rows the page already drew,
    and Copy for the referral link with a toast. No data is fetched and nothing is written as HTML: text and attributes only. */
 (function () {
   /* the Partnership page and the owner's store pages draw the same frame (hero, menu, body): the referral Copy and the toast work on all of them; the menu switches the body in place on the Partnership page only */
   var root = document.querySelector(".phq");
   if (!root) return;
-  var NAMES = ["prospects", "team", "academy", "media", "legacy", "settings"];
-  /* Legacy Distributor (ClickUp z8uq9mq99c): its section is on the page only for the one allowed account, so #legacy elsewhere falls to Prospects; its screen mounts when the item opens and unmounts when another opens */
+  /* the item a bare address, an unknown #hash or an item this page no longer has opens: the page's own data-phq-default (Academy on the Partnership page; on the Command Center, Legacy Subscribers for the one allowed account, else Overview) */
+  var DEFAULT = root.getAttribute("data-phq-default") || "";
+  /* Legacy Subscribers moved from the Partnership menu to the Command Center (store owner only): an old Partnership #legacy address goes there, where the Command Center decides what to show */
+  if (root.getAttribute("data-phq-cc") === "1" && location.hash === "#legacy" && !root.querySelector('[data-phq-sec="legacy"]')) { location.replace("/dashboard/command-center/#legacy"); return; }
+  /* Legacy Subscribers (ClickUp z8uq9mq99c): its section is on the Command Center only for the one allowed account, so #legacy elsewhere falls to the default; its screen mounts when the item opens and unmounts when another opens */
   var legacyOn = false;
   function legacy(on) {
     var m = window.NOStoreDistributors, panel = root.querySelector("#phq-legacy-panel");
@@ -23,7 +26,7 @@
     try { bodyCol.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" }); } catch (e) { bodyCol.scrollIntoView(); }
   }
   function show(name) {
-    if (NAMES.indexOf(name) === -1 || !root.querySelector('[data-phq-sec="' + name + '"]')) name = "prospects";
+    if (!name || !root.querySelector('[data-phq-sec="' + name + '"]')) name = DEFAULT;
     root.querySelectorAll("[data-phq-sec]").forEach(function (s) { s.hidden = s.getAttribute("data-phq-sec") !== name; });
     root.querySelectorAll("button[data-phq-tab]").forEach(function (t) {
       var on = t.getAttribute("data-phq-tab") === name;
@@ -40,11 +43,11 @@
       try { history.replaceState(null, "", "#" + name); } catch {}
     });
   });
-  /* a bare /dashboard/partnership/ (no #section, no query) lands on Referral Links (Coach Ed, 2026-12-06, REFLINKS-DEFAULT-LANDING). The server cannot see the #hash, so this is done here, and #prospects, #team, #academy, #media, #settings and the Media filters (?...#media) are untouched. */
-  if (root.querySelector("[data-phq-sec]") && !location.hash && !location.search) { location.replace("/dashboard/partnership/referral-links/"); return; }
+  /* a bare address (no #section) opens the default item (Coach Ed, 2026-12-15: Academy is the Partnership default; this replaces the Referral Links landing). The server cannot see the #hash, so this is done here. */
   if (root.querySelector("[data-phq-sec]")) {
+    var known = function (h) { return !!h && !!root.querySelector('[data-phq-sec="' + h + '"]'); };
     show(location.hash.replace("#", ""));
-    if (NAMES.indexOf(location.hash.replace("#", "")) !== -1) toBody();
+    if (known(location.hash.replace("#", ""))) toBody();
     window.addEventListener("hashchange", function () { show(location.hash.replace("#", "")); });
   } else toBody();
 

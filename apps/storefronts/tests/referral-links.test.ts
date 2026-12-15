@@ -12,7 +12,7 @@ import { REFERRAL_PAGES, referralLinkFor } from "../src/views/sante/partnership-
 import { SITE } from "./site.ts";
 import vm from "node:vm";
 import { PARTNERSHIP_HOME, bottomItems, menuSections } from "../src/views/sante/member.ts";
-import { REFERRAL_LINKS_PATH } from "../src/views/sante/partnership.ts";
+import { PARTNERSHIP_PATH } from "../src/views/sante/partnership.ts";
 import { storeContactsPage, storeProspectsPage } from "../src/lib/owner-flow.ts";
 
 const secret = randomBytes(24).toString("hex"); // throwaway, made for this run only
@@ -102,44 +102,63 @@ test("the script has no Share wiring; the sheet keeps the link and the descripti
   assert.match(css, /html\[data-theme="dark"\] \.phq \.rl-link/);
 });
 
-test("menu order: Referral Links first, then Prospects, My Team, SMS Marketing, Academy, Media Library, Settings; Prospects stays the default body", async () => {
-  const f = fake({ "member/me": [ok({ member: { ...MEMBER, membership_type: "distributor", capabilities: { sms_marketing: true } } })], "member/pack": [ok({ pack: null, registration: null })], "member/partnership": [ok({ referral_link: "https://www.santetest.com/funnel/upgrade-sale/?ref=ana", referral_username: "ana", prospects: [], team: [] })] });
+test("menu order: Academy first, then Referral Links, Prospects, My Team, SMS Marketing, Media Library; no Settings and no Legacy; Academy is the default body (PARTNERSHIP-MENU, Coach Ed 2026-12-15)", async () => {
+  const f = fake({ "member/me": [ok({ member: { ...MEMBER, membership_type: "distributor", capabilities: { sms_marketing: true } } })], "member/pack": [ok({ pack: null, registration: null })], "member/partnership": [ok({ referral_link: "https://www.santetest.com/funnel/upgrade-sale/?ref=ana", referral_username: "ana", prospects: [], team: [] })], "member/training/courses": [ok({ courses: [], resume: null })], "member/media": [ok({ items: [], count: 0, offset: 0, next_offset: null, options: { type: [], category: [], product_category: [] } })] });
   const h = await (await partnershipPage(dashOf(f))).text();
   const tabs = h.slice(h.indexOf('class="sec-tabs"'), h.indexOf("phq-body"));
-  const at = ["Referral Links", "Prospects", "Contacts", "SMS Marketing", "Academy", "Media Library", "Settings"].map((l) => tabs.indexOf(`<span class="sec-lbl">${l}</span>`));
+  const at = ["Academy", "Referral Links", "Prospects", "Contacts", "SMS Marketing", "Media Library"].map((l) => tabs.indexOf(`<span class="sec-lbl">${l}</span>`));
   assert.ok(at.every((n, i) => n > -1 && (i === 0 || n > at[i - 1])), at.join());
-  assert.match(tabs, /aria-selected="true" data-phq-tab="prospects"/);
+  assert.doesNotMatch(tabs, /Settings|Legacy/);
+  assert.match(tabs, /aria-selected="true" data-phq-tab="academy"/);
+  assert.match(tabs, /class="sec-tab active" type="button" role="tab" aria-selected="true" data-phq-tab="academy"/);
+  assert.match(h, /data-phq-default="academy"/);
+  assert.match(h, /<div id="phq-sec-academy" class="phq-sec" data-phq-sec="academy">/); // shown without a script
+  assert.match(h, /<div id="phq-sec-prospects" class="phq-sec" data-phq-sec="prospects" hidden>/);
 });
 
 
-/* ---- REFLINKS-DEFAULT-LANDING (Coach Ed, 2026-12-06): Partnership opens Referral Links, not Prospects ------------------ */
-test("Partnership in the top bar and the phone bar leads to Referral Links, for every member type", async () => {
-  assert.equal(PARTNERSHIP_HOME, REFERRAL_LINKS_PATH);
+/* ---- PARTNERSHIP-MENU (Coach Ed, 2026-12-15): Partnership opens Academy (this replaces REFLINKS-DEFAULT-LANDING of 2026-12-06) ------------------ */
+test("Partnership in the top bar and the phone bar leads to the Partnership page (it opens on Academy), for every member type", async () => {
+  assert.equal(PARTNERSHIP_HOME, PARTNERSHIP_PATH);
   for (const owner of [false, true]) {
-    assert.equal(menuSections(owner).find((s) => s.key === "partnership")?.path, REFERRAL_LINKS_PATH);
-    assert.equal(bottomItems(owner).find((n) => n.key === "partnership")?.path, REFERRAL_LINKS_PATH);
+    assert.equal(menuSections(owner).find((s) => s.key === "partnership")?.path, PARTNERSHIP_PATH);
+    assert.equal(bottomItems(owner).find((n) => n.key === "partnership")?.path, PARTNERSHIP_PATH);
   }
   for (const type of ["member", "distributor"]) {
     const h = await (await referralLinksPage(dashOf(answers(type)))).text();
-    assert.match(h, /<a href="\/dashboard\/partnership\/referral-links\/" aria-current="page">Partnership<\/a>/); // still highlighted in the bar
-    assert.match(h, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/referral-links\/" aria-current="page">/);
+    assert.match(h, /<a href="\/dashboard\/partnership\/" aria-current="page">Partnership<\/a>/); // still highlighted in the bar
+    assert.match(h, /<a class="mbn-item is-active" href="\/dashboard\/partnership\/" aria-current="page">/);
     assert.match(h, /<a class="sec-tab active" href="\/dashboard\/partnership\/referral-links\/" aria-current="page"/); // Referral Links is the active menu item
   }
 });
 
-function runPartnershipScript(url: { hash: string; search: string }) {
+function runPartnershipScript(url: { hash: string; search: string }, attrs: Record<string, string> = { "data-phq-default": "academy" }, sections = ["academy", "prospects", "team", "media"]) {
   const js = readFileSync(path.join(import.meta.dirname, "../public/assets/sante/js/pack-partnership.js"), "utf8");
   const replaced: string[] = [];
-  const el = { querySelector: (q: string) => (q === "[data-phq-sec]" ? {} : null), querySelectorAll: () => [], addEventListener() {} };
+  const shown: string[] = [];
+  const secs = sections.map((n) => ({ getAttribute: () => n, set hidden(v: boolean) { if (!v) shown.push(n); } }));
+  const el = {
+    getAttribute: (k: string) => attrs[k] ?? null,
+    querySelector: (q: string) => { if (q === "[data-phq-sec]") return secs[0] ?? null; const m = /^\[data-phq-sec="([\w-]+)"\]$/.exec(q); return m && sections.includes(m[1]) ? {} : null; },
+    querySelectorAll: (q: string) => (q === "[data-phq-sec]" ? secs : []), addEventListener() {},
+  };
   const ctx = { document: { querySelector: () => el, querySelectorAll: () => [], getElementById: () => null, addEventListener() {} }, window: { addEventListener() {} }, location: { ...url, replace: (u: string) => replaced.push(u) }, history: { replaceState() {} } };
   vm.runInNewContext(js, ctx);
-  return replaced;
+  return { replaced, shown };
 }
-test("the bare Partnership page goes to Referral Links on the client; #sections and queries are left alone", () => {
-  assert.deepEqual(runPartnershipScript({ hash: "", search: "" }), [REFERRAL_LINKS_PATH]);
-  for (const hash of ["#prospects", "#team", "#legacy", "#academy", "#media", "#settings"]) assert.deepEqual(runPartnershipScript({ hash, search: "" }), [], hash);
-  assert.deepEqual(runPartnershipScript({ hash: "#media", search: "?q=a" }), []);
-  assert.deepEqual(runPartnershipScript({ hash: "", search: "?q=a" }), []);
+test("the bare Partnership page opens Academy on the client (no redirect any more); an unknown or removed #hash (#settings, #legacy) also opens Academy; #sections open themselves", () => {
+  assert.deepEqual(runPartnershipScript({ hash: "", search: "" }), { replaced: [], shown: ["academy"] });
+  for (const hash of ["#settings", "#legacy", "#nonsense"]) assert.deepEqual(runPartnershipScript({ hash, search: "" }), { replaced: [], shown: ["academy"] }, hash);
+  for (const name of ["prospects", "team", "academy", "media"]) assert.deepEqual(runPartnershipScript({ hash: `#${name}`, search: "" }), { replaced: [], shown: [name] }, name);
+  assert.deepEqual(runPartnershipScript({ hash: "#media", search: "?q=a" }), { replaced: [], shown: ["media"] });
+  assert.deepEqual(runPartnershipScript({ hash: "", search: "?q=a" }), { replaced: [], shown: ["academy"] });
+});
+
+test("an old Partnership #legacy address goes to the Command Center for the owner only (data-phq-cc); the Command Center keeps its own #legacy", () => {
+  const owner = { "data-phq-default": "academy", "data-phq-cc": "1" };
+  assert.deepEqual(runPartnershipScript({ hash: "#legacy", search: "" }, owner).replaced, ["/dashboard/command-center/#legacy"]);
+  assert.deepEqual(runPartnershipScript({ hash: "#legacy", search: "" }).replaced, []); // not the owner: falls to Academy
+  assert.deepEqual(runPartnershipScript({ hash: "#legacy", search: "" }, { "data-phq-default": "legacy", "data-phq-cc": "1" }, ["legacy", "overview"]), { replaced: [], shown: ["legacy"] }); // the Command Center itself has the section
 });
 
 test("the server page still draws Prospects, the in-page menu and the hash links; the old store addresses keep their hash redirects", async () => {

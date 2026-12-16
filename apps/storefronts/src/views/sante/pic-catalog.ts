@@ -5,7 +5,7 @@
    PIC FE-5 (ClickUp z8uq9mq4uw, ruling PIC-CATALOG-PARTNERSHIP-LAYOUT): the page takes the Partnership layout through the PIC-local shell (pic-shell.ts): the hero card under the main menu,
    the product categories as the left menu, and one Media-Library-style card holding the filter row and the product grid. */
 import { html, safe, type Markup } from "../../lib/html.ts";
-import { PIC_SORTS, type PicCatalog, type PicIcon, type PicImage, type PicProduct, type PicSort } from "../../lib/pic-api.ts";
+import { PIC_SORTS, type PicTab, type PicTabCounts, type PicCatalog, type PicIcon, type PicImage, type PicProduct, type PicSort } from "../../lib/pic-api.ts";
 import { safeImage } from "./format.ts";
 import { SHELL_ICONS, filterRow, shellCard, shellFrame, shellHero, shellMenu } from "./pic-shell.ts";
 
@@ -20,7 +20,9 @@ export const PRODUCTS_PATH = "/dashboard/products/";
 export const SORT_LABELS: Record<PicSort, string> = { featured: "Featured", name_asc: "Product Name A to Z", name_desc: "Product Name Z to A", recent: "Recently Added" };
 export const BADGE_LABELS = { featured: "Featured", new: "New" } as const;
 
-export type CatalogQuery = { category: string; q: string; sort: PicSort };
+export const TAB_LABELS: Record<PicTab, string> = { sante: "Santé products", partner: "Partner brands" };
+export const PARTNER_LABEL = "Partner brand";
+export type CatalogQuery = { category: string; q: string; sort: PicSort; tab: PicTab };
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const Q_MAX = 80;
 
@@ -31,13 +33,15 @@ export function parseQuery(params: URLSearchParams, pathCategory = ""): CatalogQ
   if (!SLUG.test(category)) return null;
   const sort = params.get("sort") ?? "";
   const q = (params.get("q") ?? "").replace(/\s+/g, " ").trim().slice(0, Q_MAX);
-  return { category, q, sort: (PIC_SORTS as readonly string[]).includes(sort) ? (sort as PicSort) : "featured" };
+  const tab: PicTab = params.get("tab") === "partner" ? "partner" : "sante"; // ?tab=partner; absent or anything else is Santé products
+  return { category, q, sort: (PIC_SORTS as readonly string[]).includes(sort) ? (sort as PicSort) : "featured", tab };
 }
 
-/** The address for a state: /dashboard/products/ for All, /dashboard/products/category/<slug>/ otherwise; q and sort only when set. */
-export function catalogHref(category: string, q = "", sort: PicSort = "featured"): string {
+/** The address for a state: /dashboard/products/ for All, /dashboard/products/category/<slug>/ otherwise; tab (partner only), q and sort only when set. */
+export function catalogHref(category: string, q = "", sort: PicSort = "featured", tab: PicTab = "sante"): string {
   const base = category === "all" ? PRODUCTS_PATH : `${PRODUCTS_PATH}category/${encodeURIComponent(category)}/`;
   const p = new URLSearchParams();
+  if (tab === "partner") p.set("tab", tab);
   if (q) p.set("q", q);
   if (sort !== "featured") p.set("sort", sort);
   const s = p.toString();
@@ -84,7 +88,7 @@ function hero(c: PicCatalog, name: string): Markup {
 function menu(c: PicCatalog, query: CatalogQuery): Markup | null {
   if (c.categories.length === 0) return null;
   return shellMenu("Product Categories", c.categories.map((k) => ({
-    href: catalogHref(k.slug, query.q, query.sort), label: k.name, count: k.count, active: k.slug === c.selected,
+    href: catalogHref(k.slug, query.q, query.sort, query.tab), label: k.name, count: k.count, active: k.slug === c.selected,
     icon: icon(k.icon), attrs: html` data-category="${k.slug}"`,
   })));
 }
@@ -98,6 +102,7 @@ function productCard(p: PicProduct): Markup {
   <span class="pic-pimg">${img ? html`<img src="${img.src}" alt="${img.alt}" loading="lazy">` : html`<span class="pic-pimg-ph" aria-hidden="true">${icon("image")}</span>`}
     ${p.badge ? html`<span class="pic-badge pic-pbadge" data-badge="${p.badge}">${BADGE_LABELS[p.badge]}</span>` : ""}</span>
   <span class="pic-pbody">
+    ${p.partner_brand ? html`<span class="pic-badge pic-partner" data-partner-brand>${PARTNER_LABEL}</span>` : ""}
     ${p.is_sample ? html`<span class="pic-badge pic-badge-sample" data-sample>${SAMPLE_BADGE}</span>` : ""}
     <h3 class="pic-pname">${p.name}</h3>
     ${g && g.cue ? html`<span class="pic-pvar pic-pcue" data-pic-cue>${g.cue}</span>` : sub.length ? html`<span class="pic-pvar">${sub.join(" · ")}</span>` : ""}
@@ -109,12 +114,19 @@ function productCard(p: PicProduct): Markup {
 
 const SORT_OPTIONS = PIC_SORTS.map((v) => ({ value: v, label: SORT_LABELS[v] }));
 const filters = (query: CatalogQuery): Markup => filterRow({
-  formId: "pic-form", action: catalogHref(query.category),
+  formId: "pic-form", action: catalogHref(query.category), hidden: query.tab === "partner" ? { tab: "partner" } : undefined,
   search: { value: query.q, placeholder: PIC_SEARCH_PLACEHOLDER, max: Q_MAX, label: "Search products" },
   sort: { value: query.sort, options: SORT_OPTIONS, label: "Sort by" },
 });
-/** The Products card: the green head, the filter row, then the body (the count line and the grid, or a message). */
-const productsCard = (query: CatalogQuery, body: Markup): Markup => shellCard(SHELL_ICONS.products, "Products", "", html`<div class="ml-page pic-card-body" data-pic-card>${filters(query)}<section class="pic-main" aria-live="polite">${body}</section></div>`);
+/** The tab switch (PIC-PARTNER-BRANDS): a full-width two-option row of plain links (works without script), directly above the search and sort. The open tab is aria-current.
+    Switching keeps the search and sort and goes to All Products (the categories differ per tab). `counts` is null when the catalog could not be read (no numbers then). */
+export function tabSwitch(query: CatalogQuery, counts: PicTabCounts | null): Markup {
+  const one = (t: PicTab): Markup => html`<a class="pic-switch-opt${query.tab === t ? " is-on" : ""}" href="${catalogHref("all", query.q, query.sort, t)}"${query.tab === t ? html` aria-current="page"` : ""} data-pic-tab="${t}">${counts ? `${TAB_LABELS[t]} (${counts[t]})` : TAB_LABELS[t]}</a>`;
+  return html`<nav class="pic-switch" aria-label="Product list" data-pic-switch>${one("sante")}${one("partner")}</nav>`;
+}
+
+/** The Products card: the green head, the tab switch, the filter row, then the body (the count line and the grid, or a message). */
+const productsCard = (query: CatalogQuery, body: Markup, counts: PicTabCounts | null = null): Markup => shellCard(SHELL_ICONS.products, "Products", "", html`<div class="ml-page pic-card-body" data-pic-card>${tabSwitch(query, counts)}${filters(query)}<section class="pic-main" aria-live="polite">${body}</section></div>`);
 
 /** The loaded catalog: no products at all, a filter with no match, or the grid. */
 export function catalogContent(c: PicCatalog, query: CatalogQuery): Markup {
@@ -127,13 +139,13 @@ export function catalogContent(c: PicCatalog, query: CatalogQuery): Markup {
     ? html`<p class="pic-empty" data-pic-empty>${NO_CATALOG}</p>`
     : html`<h2 class="pic-listh" id="pic-list-h">${query.q ? html`Results for “${query.q}” in ${name} (${c.total})` : html`Products in ${name} (${c.total})`}</h2>
   ${empty
-    ? html`<div class="pic-empty" data-pic-empty><p>${NO_PRODUCTS}</p>${query.q || query.sort !== "featured" ? html`<a class="pic-btn" href="${catalogHref(query.category)}">Clear search</a>` : ""}</div>`
+    ? html`<div class="pic-empty" data-pic-empty><p>${NO_PRODUCTS}</p>${query.q || query.sort !== "featured" ? html`<a class="pic-btn" href="${catalogHref(query.category, "", "featured", query.tab)}">Clear search</a>` : ""}</div>`
     : html`<ul class="pic-grid" aria-labelledby="pic-list-h">${c.products.map(productCard)}</ul>`}`;
-  return shellFrame({ page: "products-pic", state, hero: hero(c, name), menu: menu(c, query), body: productsCard(query, body) });
+  return shellFrame({ page: "products-pic", state, hero: hero(c, name), menu: menu(c, query), body: productsCard(query, body, c.tabs) });
 }
 
 /** The catalog could not be read: the frame (the general hero, no menu) and a try-again card. */
 export function errorContent(query: CatalogQuery): Markup {
-  const body = html`<div class="pic-empty" role="alert" data-pic-error><p>${LOAD_ERROR}</p><a class="pic-btn pic-btn-solid" href="${catalogHref(query.category, query.q, query.sort)}">Try again</a></div>`;
+  const body = html`<div class="pic-empty" role="alert" data-pic-error><p>${LOAD_ERROR}</p><a class="pic-btn pic-btn-solid" href="${catalogHref(query.category, query.q, query.sort, query.tab)}">Try again</a></div>`;
   return shellFrame({ page: "products-pic", state: "error", hero: shellHero({ title: PIC_TITLE, line: PIC_SUBTITLE, image: null, icon: icon("leaf") }), menu: null, body: productsCard(query, body) });
 }

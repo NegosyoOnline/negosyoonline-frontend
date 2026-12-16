@@ -40,7 +40,7 @@ const VERSIONS: Record<string, string> = {
   "css/sale-1212.css": "87ed82c5", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
   "css/sante-toast.css": "dd621741", // this storefront's own file: the one dashboard toast, a card at the top right (ClickUp z8uq9m92fv, TOAST-MATCH-DASH)
   "js/sante-toast.js": "1d48dd1e", // this storefront's own file: window.NOToast(title, sub, kind), the dash toast in Santé green
-  "css/pic-detail.css": "a6f5a40a", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
+  "css/pic-detail.css": "f1e5ff48", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
   "js/pic-detail.js": "4d3e4444", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
   "css/upgrade-sale.css": "29a7d62a", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
   "js/upgrade-sale.js": "f8d430b7", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
@@ -245,9 +245,9 @@ const VERSIONS: Record<string, string> = {
   "js/pack-media.js": "1ceff7c8", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
   "css/pack-partnership.css": "fcda4c07", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
   "js/pack-partnership.js": "31010c1c", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
-  "css/pic-base.css": "08850c18", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
+  "css/pic-base.css": "4f16140c", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/pic-shell.css": "6ffa6f83", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)
-  "css/pic-catalog.css": "72b40850", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)
+  "css/pic-catalog.css": "6d5c7c5e", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)
   "js/pic-catalog.js": "3415dd2d", // this storefront's own file: the catalog's sort dropdown submit and loading state (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/chat-widget.css": "dfbc96cc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)

@@ -39,11 +39,12 @@ export function shellMenu(label: string, items: ShellMenuItem[]): Markup {
   return html`<nav class="sec-tabs" aria-label="${label}">${items.map((i) => html`<a class="sec-tab${i.active ? " active" : ""}" href="${i.href}"${i.active ? html` aria-current="page"` : ""}${i.attrs ?? ""}>${i.icon}<span class="sec-lbl">${i.label}</span>${i.count === null ? "" : html` <span class="sec-count tnum">${i.count}</span>`}</a>`)}</nav>`;
 }
 
-export type FilterRow = { formId: string; action: string; search: { value: string; placeholder: string; max: number; label: string }; sort: { value: string; options: { value: string; label: string }[]; label: string } };
+export type FilterRow = { formId: string; action: string; search: { value: string; placeholder: string; max: number; label: string }; sort: { value: string; options: { value: string; label: string }[]; label: string }; /** Extra state a GET form keeps (e.g. tab=partner). */ hidden?: Record<string, string> };
 
 /** The Media Library's filter row (one line: the search pill with its icon, then the sort pill with its leading icon), inside a GET form. A <noscript> Apply button covers no script. */
 export function filterRow(o: FilterRow): Markup {
   return html`<form class="ml-form" id="${o.formId}" role="search" method="get" action="${o.action}">
+    ${Object.entries(o.hidden ?? {}).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
     <div class="ml-tools">
       <label class="ml-search">${SVG(SHELL_ICONS.search, 16)}<span class="pic-sr">${o.search.label}</span><input id="pic-q" type="search" name="q" value="${o.search.value}" maxlength="${o.search.max}" placeholder="${o.search.placeholder}" autocomplete="off" enterkeyhint="search"></label>
       <div class="ml-sort">${SVG(SHELL_ICONS.sort, 15)}<select id="pic-sort" name="sort" aria-label="${o.sort.label}" data-pk-select data-pk-select-nofilter data-placeholder="${o.sort.options[0]?.label ?? ""}" data-pic-sort>${o.sort.options.map((s) => html`<option value="${s.value}"${s.value === o.sort.value ? html` selected` : ""}>${s.label}</option>`)}</select></div>

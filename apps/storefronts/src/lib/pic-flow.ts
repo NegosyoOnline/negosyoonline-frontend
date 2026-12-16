@@ -13,7 +13,7 @@ const STYLES = ["css/pack-select.css", "css/pic-base.css", "css/pic-shell.css", 
 const SCRIPTS = ["js/pack-select.js", "js/pic-catalog.js"];
 
 const readCatalog = (d: Dash, query: NonNullable<ReturnType<typeof parseQuery>>) =>
-  picCatalog({ host: d.call.host, token: d.call.member_token, category: query.category === "all" ? undefined : query.category, q: query.q, sort: query.sort === "featured" ? undefined : query.sort }, d.calls);
+  picCatalog({ host: d.call.host, token: d.call.member_token, category: query.category === "all" ? undefined : query.category, q: query.q, sort: query.sort === "featured" ? undefined : query.sort, tab: query.tab }, d.calls);
 
 /** GET /dashboard/products/ (?category=&q=&sort=) and, with `pathCategory`, /dashboard/products/category/<slug>/. */
 export async function picCatalogPage(d: Dash, pathCategory = ""): Promise<Response> {

@@ -14,6 +14,7 @@ import { embedUrl as lessonEmbedUrl } from "./training.ts";
 import { variantPlan, type VariantPlan } from "../../lib/pic-variants.ts";
 import { mediaLibrary, PAGE_SIZE as MEDIA_PAGE_SIZE, type Filters as MediaFilters, type MediaWhere } from "./media.ts";
 import { productMediaView } from "../../lib/pic-media.ts";
+import { SHOP_LABEL, shopUrl } from "../../lib/pic-shop.ts";
 
 export const PRODUCTS_PATH = "/dashboard/products/";
 export const PIC_SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
@@ -30,6 +31,9 @@ export const SAMPLE_BADGE = "Development sample: not verified";
 export const HEALTH_INTRO = "Explore the nutritional properties of this product and its relevance to different areas of health and wellness.";
 export const RESEARCH_INTRO = "Explore published research, nutritional science and available evidence related to this product and its ingredients.";
 export const CORNER_INTRO = "Tools and resources to help you present, explain and promote this product with confidence.";
+export const PARTNER_LABEL = "Partner brand";
+/** Info-only products (PIC-PARTNER-BRANDS) have no PIM content yet: the Nutrition Facts and How to Use tabs say so instead of being hidden. */
+export const DETAILS_SOON = "Details coming soon";
 export const NO_ACCESS = "This section is not available for your account.";
 
 export const productHref = (slug: string): string => `${PRODUCTS_PATH}${encodeURIComponent(slug)}/`;
@@ -93,12 +97,17 @@ function usageSteps(steps: Step[]): Step[] {
   return steps.filter((s) => s.title || s.text || (s.video && embedUrl(s.video.url)));
 }
 
+const hasNutritionContent = (p: Detail): boolean => !!p.nutrition_facts_image || !!p.ingredients && (p.ingredients.cards.length > 0 || !!p.ingredients.full_list || !!p.ingredients.nutrition || p.ingredients.dietary.length > 0);
+const hasUsageContent = (p: Detail): boolean => !!p.usage && (usageSteps(p.usage.steps).length > 0 || !!p.usage.recommended || !!p.usage.storage || p.usage.precautions.length > 0);
+/** The two "Details coming soon" tabs: only for an info_only product, whose empty tabs stay visible; every other product hides an empty tab as before. */
+const soon = (p: Detail): boolean => p.info_only === true;
+
 /** The tabs that have something to show, in the design's order. Overview is always there. */
 export function visibleTabs(p: Detail): TabId[] {
   const has: Record<TabId, boolean> = {
     overview: true,
-    ingredients: !!p.nutrition_facts_image || !!p.ingredients && (p.ingredients.cards.length > 0 || !!p.ingredients.full_list || !!p.ingredients.nutrition || p.ingredients.dietary.length > 0),
-    usage: !!p.usage && (usageSteps(p.usage.steps).length > 0 || !!p.usage.recommended || !!p.usage.storage || p.usage.precautions.length > 0),
+    ingredients: soon(p) || hasNutritionContent(p),
+    usage: soon(p) || hasUsageContent(p),
     research: !!p.research && (p.research.publications.length > 0 || !!p.research.summary || p.research.count > 0),
     media: true,
     faqs: p.faqs.length > 0,
@@ -130,8 +139,10 @@ export function crumbs(items: { label: string; href?: string }[]): Markup {
     : html`<li><span${i === items.length - 1 ? html` aria-current="page"` : ""}>${c.label}</span></li>`))}</ol></nav>`;
 }
 function detailCrumbs(p: Detail): Markup {
-  const items: { label: string; href?: string }[] = [{ label: "Products", href: PRODUCTS_PATH }];
-  if (p.category.name) items.push({ label: p.category.name, href: p.category.slug ? categoryHref(p.category.slug) : undefined });
+  // a partner brand goes back to the Partner brands tab of the list (the product's own ?tab= is its page tab, so the list's tab is not carried on the card link)
+  const back = p.partner_brand ? "?tab=partner" : "";
+  const items: { label: string; href?: string }[] = [{ label: "Products", href: `${PRODUCTS_PATH}${back}` }];
+  if (p.category.name) items.push({ label: p.category.name, href: p.category.slug ? `${categoryHref(p.category.slug)}${back}` : undefined });
   items.push({ label: p.group ? p.group.title : p.name });
   return crumbs(items);
 }
@@ -260,6 +271,13 @@ export function orderButton(_p: Detail, apps: AppLinks = NO_APP_LINKS, userAgent
 </div>`;
 }
 
+/** "View on Santé shop" (PIC-PARTNER-BRANDS): an info link to the product's Santé shop page (price and stock are there), separate from the order button. Drawn only for a valid address. */
+export function shopLink(p: Detail): Markup {
+  const url = shopUrl(p.shop_url);
+  if (!url) return html``;
+  return html`<p class="pic-shop" data-pic-shop><a class="pic-shop-link" href="${url}" target="_blank" rel="noopener noreferrer">${SHOP_LABEL}${picIcon("external", 16)}</a></p>`;
+}
+
 function glance(p: Detail): Markup {
   const rows = p.quick_facts;
   if (rows.length === 0) return html``;
@@ -326,6 +344,7 @@ function hero(p: Detail, tab: TabId, apps: AppLinks, userAgent: string): Markup 
   <div class="pic-h-crumbs">${detailCrumbs(p)}</div>
   <div class="pic-h-head">
     ${p.category.name ? html`<p class="pic-kicker">${p.category.name}</p>` : ""}
+    ${p.partner_brand ? html`<p class="pic-badge pic-partner pic-partner-hero" data-partner-brand>${PARTNER_LABEL}</p>` : ""}
     ${p.is_sample ? html`<p class="pic-badge pic-badge-sample pic-sample" data-pic-sample>${SAMPLE_BADGE}</p>` : ""}
     <h1 id="pic-title">${title}</h1>
     ${sub ? html`<p class="pic-variant">${sub}</p>` : ""}
@@ -337,6 +356,7 @@ function hero(p: Detail, tab: TabId, apps: AppLinks, userAgent: string): Markup 
     ${p.highlights.length ? html`<ul class="pic-hl">${p.highlights.map((h) => html`<li><span class="pic-tick">${picIcon("check", 14)}</span>${h}</li>`)}</ul>` : ""}
     ${plan ? variantControls(plan, tab) : ""}
     ${orderButton(p, apps, userAgent)}
+    ${shopLink(p)}
   </div>
   <div class="pic-h-glance">${glance(p)}</div>
   <div class="pic-h-actions">${actions(p)}</div>
@@ -429,6 +449,10 @@ function overview(p: Detail): Markup {
   ${moreVideos(p)}${related(p)}${storeArticles(p)}`;
 }
 
+/** The empty state of an info-only product's Nutrition Facts and How to Use tabs. */
+function detailsSoon(id: string, title: string): Markup {
+  return html`<section class="pic-card" aria-labelledby="${id}" data-pic-soon><h2 id="${id}">${title}</h2><p class="pic-soon">${DETAILS_SOON}</p></section>`;
+}
 function ingredientCard(i: Ingredient): Markup {
   return html`<article class="pic-card pic-ing">${imgTag(i.image, "pic-ing-img")}<div><h3>${i.name}</h3>${i.role ? html`<p class="pic-role">${i.role}</p>` : ""}${i.short ? html`<p>${i.short}</p>` : ""}${blocksMarkup(i.detail)}${i.precautions ? html`<p class="pic-note"><strong>Precautions:</strong> ${i.precautions}</p>` : ""}</div></article>`;
 }
@@ -445,6 +469,7 @@ function nutritionTable(n: NonNullable<NonNullable<Detail["ingredients"]>["nutri
 function ingredientsPanel(p: Detail): Markup {
   const g = p.ingredients;
   const facts = p.nutrition_facts_image && safeImage(p.nutrition_facts_image.url) ? p.nutrition_facts_image : null;
+  if (soon(p) && !hasNutritionContent(p)) return detailsSoon("pic-nut-soon-h", "Nutrition Facts");
   if (!g && !facts) return html``;
   const top = g ? html`${g.cards.length ? html`<section aria-labelledby="pic-ingc-h"><h2 id="pic-ingc-h" class="pic-h2">Key Ingredients</h2><div class="pic-ing-grid">${g.cards.map(ingredientCard)}</div></section>` : ""}
   ${g.full_list ? html`<section class="pic-card" aria-labelledby="pic-ingl-h"><h2 id="pic-ingl-h">Ingredients</h2><p>${g.full_list}</p></section>` : ""}` : html``;
@@ -461,6 +486,7 @@ function ingredientsPanel(p: Detail): Markup {
 
 function usagePanel(p: Detail): Markup {
   const u = p.usage;
+  if (soon(p) && !hasUsageContent(p)) return detailsSoon("pic-use-soon-h", "How to Use");
   if (!u) return html``;
   return html`${usageSteps(u.steps).length ? html`<section class="pic-card" aria-labelledby="pic-use-h"><h2 id="pic-use-h">How to Use</h2><ol class="pic-steps">${usageSteps(u.steps).map((s) => html`<li><span class="pic-step-n" aria-hidden="true">${s.n}</span><div>${s.title ? html`<h3>${s.title}</h3>` : ""}${s.text ? html`<p>${s.text}</p>` : ""}${imgTag(s.image, "pic-step-img")}${s.video ? videoBlock(s.video, { level: 4 }) : ""}</div></li>`)}</ol></section>` : ""}
   ${u.recommended ? html`<section class="pic-card"><h2>Recommended Use</h2><p>${u.recommended}</p></section>` : ""}

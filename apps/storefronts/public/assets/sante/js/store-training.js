@@ -70,18 +70,13 @@
   function videoOf(l) { return l && l.video && typeof l.video === "object" ? l.video : null; }
   function hasVideo(l) { var v = videoOf(l); return v ? v.kind !== "none" : !!(l && l.video_url); }
   function needsVideo(l) { var v = videoOf(l); return !!(v ? v.needs_video : l && l.needs_video); }
-  var VIDEO_NEEDED = "Every lesson needs a video before members can see this course.";
-  var VIDEO_REQUIRED = "Video required. Upload a video before members can see this lesson.";
+  var VIDEO_NEEDED = "Lessons without a video show Coming soon to members until you add one.";
+  var VIDEO_REQUIRED = "Video required. Members see Coming soon until you upload one.";
   /* The lessons of a course tree that have no ready video: [{id, module, title}]. */
   function missingVideos(c) {
     var out = [];
     ((c && c.modules) || []).forEach(function (m) { (m.lessons || []).forEach(function (l) { if (needsVideo(l)) out.push({ id: l.id, module: m.id, title: l.title }); }); });
     return out;
-  }
-  /* The 400 video_required answer's lessons as [{id, title}]; a row the page cannot draw is left out. */
-  function refusedLessons(res) {
-    var d = res && res.data, list = d && Array.isArray(d.lessons) ? d.lessons : [];
-    return list.map(function (x) { return x && typeof x === "object" && typeof x.title === "string" && x.title ? { id: x.id == null ? "" : String(x.id), title: x.title } : null; }).filter(Boolean);
   }
   function localHost(h) { return h === "localhost" || h === "127.0.0.1" || /\.negosyotest\.com$/.test(h); }
   /* An address the page may frame or send to: https, or plain http on this computer's own preview names; never a login in it. The CSP still decides. */
@@ -532,9 +527,6 @@
         if (!res.ok) {
           busy(b, false);
           if (res.status === 404) { missingCourse(); return; }
-          if (res.status === 400 && res.data && res.data.code === "video_required") { /* nothing was saved; the box goes back to what is saved and the lessons are named */
-            on.box.checked = !!c.active; paintNeed(refusedLessons(res).length ? refusedLessons(res) : missingVideos(c), true); say(VIDEO_NEEDED); return;
-          }
           if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, "We could not save. Please try again."), "error"); return;
         }
         keepCourse(res.data);

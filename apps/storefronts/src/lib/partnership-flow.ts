@@ -74,7 +74,7 @@ async function withLessons(a: { host: string; token: string }, d: Dash, list: Co
     if (c.coming_soon || c.total_lessons === 0) return { ...c, resume: "", first: "" };
     const r = await memberCourse({ ...a, id: c.id }, d.calls);
     if (r.state !== "ok") return { ...c, resume: "", first: "" };
-    return { ...c, resume: resumeLesson(r.course), first: r.course.modules.flatMap((m) => m.lessons)[0]?.id ?? "" };
+    return { ...c, resume: resumeLesson(r.course), first: r.course.modules.flatMap((m) => m.lessons).find((l) => !l.coming_soon)?.id ?? "" };
   }));
 }
 

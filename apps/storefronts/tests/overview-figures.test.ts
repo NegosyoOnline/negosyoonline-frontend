@@ -148,30 +148,44 @@ test("the upload control names the month, takes .xlsx and .csv, posts multipart 
   link.fire("click");
   const modal = t.has("ov-modal")[0];
   assert.ok(modal.textContent.includes("Upload the November 2026 list"));
+  assert.ok(modal.textContent.includes("Upload the order report (.xlsx or .csv) from your dashboard. Members whose CV adds up to 15 or more are on the SNS list. It replaces the SNS list."));
   t.has("ov-link")[0].fire("click"); // opening the list replaces the upload pop-up
   assert.equal(t.has("ov-modal").length, 1);
   assert.ok(!t.has("ov-modal")[0].textContent.includes("Choose the"));
   link.fire("click");
-  const input = modal.all((n) => n.tagName === "INPUT")[0] as unknown as { getAttribute(k: string): string | null; files?: unknown[] };
+  const input = modal.all((n) => n.tagName === "INPUT")[0] as unknown as { getAttribute(k: string): string | null; files?: unknown[]; value?: string; click?: () => void; fire(t: string): void };
   assert.equal(input.getAttribute("accept"), ".xlsx,.csv");
-  const go = modal.all((n) => n.tagName === "BUTTON" && n.textContent === "Upload")[0] as unknown as { fire(t: string): void };
-  go.fire("click"); // no file yet
-  assert.ok(modal.textContent.includes("Choose the .xlsx or .csv list first."));
-  input.files = [{ name: "list.pdf" }];
+  assert.equal(input.getAttribute("aria-label"), "Choose the November 2026 list");
+  assert.ok(!modal.all((n) => n.tagName === "BUTTON" && n.textContent === "Upload").length); // no separate Upload button
+  const go = modal.all((n) => n.tagName === "BUTTON" && n.textContent === "Choose file")[0] as unknown as { fire(t: string): void };
+  assert.ok(go); // the one action
+  let opened = 0;
+  input.click = () => { opened += 1; };
   go.fire("click");
+  assert.equal(opened, 1); // the chooser opens at once, with nothing checked first
+  assert.ok(!modal.textContent.includes("Choose the .xlsx or .csv list first."));
+  input.fire("change"); // the chooser was cancelled: nothing happens
+  assert.equal(fetches.length, 0);
+  assert.ok(!modal.textContent.includes("Uploading"));
+  input.files = [{ name: "list.pdf" }];
+  input.fire("change");
   assert.ok(modal.textContent.includes("That is not a .xlsx or .csv file."));
   assert.equal(fetches.length, 0);
   fetchImpl = (url, init) => { fetches.push({ url, init: init as never }); return Promise.resolve({ ok: false, status: 422, json: () => Promise.resolve({ error: { code: "invalid_file", message: "The file needs a Username or Mobile column." } }) }); };
   input.files = [{ name: "list.csv" }];
-  go.fire("click");
+  input.fire("change");
+  assert.ok(modal.textContent.includes("Uploading list.csv…"));
   await tick();
   assert.equal(fetches[0].url, "/dashboard/store/api/overview/sns/");
   assert.equal(fetches[0].init.method, "POST");
   assert.equal(fetches[0].init.body.parts[0][0], "file");
   assert.ok(modal.textContent.includes("The file needs a Username or Mobile column."));
+  assert.equal(input.value, ""); // reset, so the same file can be chosen again
+  go.fire("click");
+  assert.equal(opened, 2); // the button is usable again
   fetchImpl = (url, init) => { fetches.push({ url, init: init as never }); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ month: "2026-11", month_label: "November 2026", matched: 5, not_found: 2, unmatched_rows: [3, 9] }) }); };
   input.files = [{ name: "list.xlsx" }];
-  go.fire("click");
+  input.fire("change");
   await tick();
   assert.ok(modal.textContent.includes("5 matched · 2 not found.") && modal.textContent.includes("Rows not found: 3, 9."));
   assert.equal(t.calls.filter((c) => c.path === "/overview/").length, 2); // the figures were asked again

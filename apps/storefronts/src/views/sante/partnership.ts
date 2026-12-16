@@ -161,15 +161,17 @@ const lessonLink = (c: AcademyCourse, id: string): string => (id ? lessonHref(id
 function academyCard(c: AcademyCourse, i: number): Markup {
   const image = safeImage(c.image_url);
   const done = isDone(c);
-  const badge = c.coming_soon ? html`<span class="badge b-lead">${SVG(I.lock, 11)} Coming Soon</span>` : done ? html`<span class="badge b-member">${SVG(I.check, 11)} Completed</span>` : c.percent > 0 ? html`<span class="badge b-watching">${SVG(I.play, 11)} In progress</span>` : html`<span class="badge b-lead">Not started</span>`;
-  const foot = c.coming_soon ? html`<span class="course-locknote">${SVG(I.lock, 12)} Coming soon</span>`
+  const bare = c.always_open && c.total_lessons === 0; // how-to course whose lessons have no video yet: open, no progress to show
+  const badge = bare ? html`<span class="badge b-lead">Open</span>` : c.coming_soon ? html`<span class="badge b-lead">${SVG(I.lock, 11)} Coming Soon</span>` : done ? html`<span class="badge b-member">${SVG(I.check, 11)} Completed</span>` : c.percent > 0 ? html`<span class="badge b-watching">${SVG(I.play, 11)} In progress</span>` : html`<span class="badge b-lead">Not started</span>`;
+  const foot = bare ? html`<span class="muted">Open any time</span><a class="course-cta" href="${lessonLink(c, c.resume || c.first)}" data-academy="open">Open</a>`
+    : c.coming_soon ? html`<span class="course-locknote">${SVG(I.lock, 12)} Coming soon</span>`
     : done ? html`<span class="muted tnum">100%</span><a class="course-cta-ghost" href="${lessonLink(c, c.first)}" data-academy="review">Review</a>`
     : html`<span class="muted">Lesson ${Math.min(c.completed_lessons + 1, Math.max(c.total_lessons, 1))} of ${c.total_lessons}</span><a class="course-cta" href="${lessonLink(c, c.resume)}" data-academy="${c.percent > 0 ? "continue" : "start"}">${c.percent > 0 ? "Continue" : "Start"}</a>`;
-  return html`<article class="course${c.coming_soon ? " locked" : ""}" data-course="${c.id}">
+  return html`<article class="course${c.coming_soon && !c.always_open ? " locked" : ""}" data-course="${c.id}">
     <div class="course-head"><span class="course-no">Course ${i + 1}</span>${badge}</div>
     <div class="course-media">${image ? html`<img src="${image}" alt="" loading="lazy">` : html`<span class="cm-fallback">${SVG(I.play, 22)}</span>`}</div>
-    <div class="course-body"><div class="course-t">${c.title}</div><div class="course-meta">${c.total_lessons} lesson${c.total_lessons === 1 ? "" : "s"}</div>
-    ${c.coming_soon ? "" : html`<div class="course-bar" role="progressbar" aria-label="${c.title} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.percent}"><div style="width:${c.percent}%"></div></div>`}
+    <div class="course-body"><div class="course-t">${c.title}</div><div class="course-meta">${bare ? `${c.module_count} module${c.module_count === 1 ? "" : "s"}` : `${c.total_lessons} lesson${c.total_lessons === 1 ? "" : "s"}`}</div>
+    ${c.coming_soon || bare ? "" : html`<div class="course-bar" role="progressbar" aria-label="${c.title} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.percent}"><div style="width:${c.percent}%"></div></div>`}
     <div class="course-foot">${foot}</div></div></article>`;
 }
 

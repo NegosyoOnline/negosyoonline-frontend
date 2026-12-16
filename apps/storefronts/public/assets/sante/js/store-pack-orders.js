@@ -104,6 +104,8 @@
   }
   function chipsOf(o) {
     var k = keyOf(o);
+    /* ClickUp z8uq9m92fv: a row that shows gold reason pills (For user registration, address...) drops the green "Verified" pill; the reasons say what is left. */
+    if ((k === "verified" || (k === "ready" && o.can_book === false)) && reasonsOf(o).length) return null;
     return k === "review" ? h("span", "chip chip-warn", "Under review") : k === "rejected" ? h("span", "chip chip-danger", "Rejected") : k === "returned" ? h("span", "chip chip-danger", "Returned") : k === "verified" ? h("span", "chip chip-ok", "Verified")
       : k === "ready" ? (o.can_book === false ? h("span", "chip chip-ok", "Verified") : h("span", "chip chip-info", "Ready to ship")) : k === "shipped" ? h("span", "chip chip-teal", "Shipped") : k === "delivered" ? h("span", "chip chip-ok", "Delivered") : null;
   }

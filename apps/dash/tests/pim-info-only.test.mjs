@@ -186,3 +186,41 @@ test("the category editor has a Tab choice in the house dropdown (never a native
   await settle();
   assert.equal(plain(sent[0].body).tab, "sante");
 });
+
+/* ---- the Duplicate dialog ---- */
+const dupDialog = (info) => {
+  const sent = [];
+  const p = pimOpen({ fake: false, answers: reply(info ? INFO : LINKED, sent) });
+  p.pim.editor.newVariantDialog({ duplicateOf: info ? "9" : "2", infoOnly: info, onCreated: () => {} });
+  const dlg = klass(p.doc.body, "pim-dialog")[0];
+  const [sku, slug] = dlg.all((n) => n.tagName === "INPUT" && n.getAttribute("type") === "text");
+  const go = () => dlg.all((n) => n.tagName === "BUTTON" && n.textContent === "Create variant")[0].click();
+  const text = dlg.all((n) => n.classList.contains("hint")).map((n) => n.textContent).join(" ");
+  return { p, dlg, sku, slug, go, sent, text };
+};
+
+test("duplicating an info-only variant: the SKU is optional, 3 to 64 letters and digits, and there is no catalog-SKU hint", async () => {
+  const { dlg, sku, slug, go, sent, text } = dupDialog(true);
+  assert.doesNotMatch(text, /catalog product that has this SKU/);
+  assert.match(text, /info-only/i);
+  assert.equal(dlg.all((n) => n.tagName === "INPUT" && n.getAttribute("type") === "checkbox").length, 0, "no switch: the copy is info-only already");
+  assert.equal(dlg.all((n) => n.tagName === "LABEL").some((l) => l.textContent === "SKU"), true, "no required star");
+  slug.value = "nutri-del-2"; slug.fire("input");
+  sku.value = "ab"; sku.fire("input");
+  go(); await settle();
+  assert.equal(sent.length, 0);
+  assert.ok(dlg.all((n) => n.classList.contains("field-err") && !n.hidden && /3 to 64/.test(n.textContent)).length === 1);
+  sku.value = ""; sku.fire("input");
+  go(); await settle();
+  assert.equal(plain(sent[0].body).sku, "");
+  assert.match(sent[0].url, /variants\/9\/duplicate/);
+});
+
+test("duplicating a catalog-linked variant keeps its required SKU and the catalog-SKU hint", async () => {
+  const { dlg, slug, go, sent, text } = dupDialog(false);
+  assert.match(text, /catalog product that has this SKU/);
+  assert.equal(dlg.all((n) => n.tagName === "LABEL").some((l) => l.textContent === "SKU *"), true);
+  slug.value = "p-2"; slug.fire("input");
+  go(); await settle();
+  assert.equal(sent.length, 0, "a blank SKU is refused");
+});

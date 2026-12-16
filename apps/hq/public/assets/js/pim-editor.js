@@ -247,6 +247,7 @@
   function newVariantDialog(o) {
     var form = {}, famCtl = null, errAll = el("p", "field-err"), rows = {}, skuField = null, skuHint = null, infoCtl = null;
     var HINT_CATALOG = "The product name comes from the catalog product that has this SKU. Enter the SKU of an existing catalog product that has no variant yet.";
+    function setInfo(on) { skuField.required = !on; skuField.code = on; rows.sku.label.textContent = "SKU" + (on ? "" : " *"); rows.sku.error(""); skuHint.textContent = on ? HINT_INFO : HINT_CATALOG; }
     var HINT_INFO = "An info-only product is not in the selling catalog: it has no price, stock or order. It takes its name from the family. Its photo and shop code are set in the editor after you create it.";
     errAll.hidden = true; errAll.setAttribute("role", "alert");
     var d = kit.dialog({ title: o.duplicateOf ? "Duplicate variant" : "New variant from family", build: function (body, foot, dlg) {
@@ -263,11 +264,12 @@
       });
       if (!o.duplicateOf) {
         infoCtl = pim.controls.make({ key: "info_only", label: "Info-only product", type: "bool", checkLabel: "Info-only product: not in the selling catalog (a partner brand, for example)" }, { onChange: function () {
-          var on = infoCtl.get();
-          skuField.required = !on; skuField.code = on; rows.sku.label.textContent = "SKU" + (on ? "" : " *"); rows.sku.error(""); skuHint.textContent = on ? HINT_INFO : HINT_CATALOG;
+          setInfo(infoCtl.get());
         } });
         body.appendChild(kit.fieldRow("Info-only product", infoCtl, {}).el);
       }
+      /* the copy of an info-only variant is info-only (the backend carries it over): its SKU is optional and 3 to 64 letters and digits, as for a new info-only variant */
+      if (o.duplicateOf && o.infoOnly) setInfo(true);
       var touchedSlug = false;
       form.sku.input.addEventListener("input", function () { if (!touchedSlug) form.slug.set(pim.controls.slugify(form.sku.get())); });
       form.slug.input.addEventListener("input", function () { touchedSlug = true; });

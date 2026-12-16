@@ -226,7 +226,7 @@
         dup.addEventListener("click", function () {
           if (ed.dirty()) { note.textContent = "Save your changes before duplicating."; note.hidden = false; return; }
           /* BE-2 needs the copy's own SKU (an unlinked catalog product) and slug: ask for them */
-          if (!api.usingFake()) { pim.editor.newVariantDialog({ duplicateOf: rec.id, onCreated: function (v) { ctx.go("/product-information/#" + v.id); } }); return; }
+          if (!api.usingFake()) { pim.editor.newVariantDialog({ duplicateOf: rec.id, infoOnly: !!rec.info_only, onCreated: function (v) { ctx.go("/product-information/#" + v.id); } }); return; }
           note.hidden = true; dup.disabled = true;
           api.duplicateVariant(rec.id).then(function (res) {
             dup.disabled = false;

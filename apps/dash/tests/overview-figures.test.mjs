@@ -40,17 +40,17 @@ test("wiring: load() reads the overview after the setup read, stores it on lastD
   assert.match(DASH, /lastDash\.data\.kpis = /);
   assert.match(DASH, /var k = obj\(data\.kpis\)/);
   assert.match(DASH, /call\("GET", "\/sites\/" \+ encodeURIComponent\(first\.id\) \+ "\/overview\/", null, true\)/);
-  assert.match(HTML, /dashboard\.js\?v=20261216ov4/);
+  assert.match(HTML, /dashboard\.js\?v=20261216ov5/);
 });
 
 /* ---- the v2 cards (ClickUp z8uq9muqnv, H69-FIX-1): KPI tiles, Needs action, Order pipeline, Daily sales, per-funnel Traffic ---- */
 import vm from "node:vm";
 import { makeDocument } from "./dom.mjs";
-function cardsOf(call) {
+function cardsOf(call, extra) {
   const doc = makeDocument();
   const el = (tag, attrs, text) => { const n = doc.createElement(tag); Object.keys(attrs || {}).forEach((k) => n.setAttribute(k, attrs[k])); if (text != null) n.textContent = text; return n; };
   const win = { addEventListener() {}, NODash: { el, requireAccount: () => ({ then() {} }), cfg: {}, setWorkspace() {}, call: call || (() => new Promise(() => {})) } };
-  vm.runInContext(DASH, vm.createContext({ window: win, document: doc, location: { pathname: "/", search: "" }, history: {}, console, Intl, Promise, setTimeout, clearTimeout }), { filename: "dashboard.js" });
+  vm.runInContext(DASH, vm.createContext({ window: win, document: doc, location: { pathname: "/", search: "" }, history: {}, console, Intl, Promise, setTimeout, clearTimeout, ...(extra || {}) }), { filename: "dashboard.js" });
   return { C: win.NOOnboarding.util.cards, util: win.NOOnboarding.util, doc };
 }
 const { C } = cardsOf();
@@ -162,4 +162,32 @@ test("the Needs action cards are handed to orders-moved.js (the store's Orders p
   assert.match(DASH, /NOOrdersMoved\.link\(grid\)/);
   const om = fs.readFileSync(new URL("../public/assets/js/orders-moved.js", import.meta.url), "utf8");
   assert.match(om, /data-orders-filter/);
+});
+
+test("the SNS upload dialog is one action: a Choose file button opens the chooser at once, choosing a file uploads it, no Upload button (same code as the Command Center)", async () => {
+  const sent = [];
+  class FD { constructor() { this.parts = []; } append(k, v, n) { this.parts.push([k, v, n]); } }
+  const fetchFake = (url, init) => { sent.push([url, init]); return Promise.resolve({ ok: false, status: 422, json: () => Promise.resolve({ error: { message: "The file needs a Username or Mobile column." } }) }); };
+  const h = cardsOf(null, { fetch: fetchFake, FormData: FD });
+  h.C.uploadDialog(null, "November 2026");
+  const modal = h.doc.body.all((n) => n.classList.contains("ov-modal"))[0];
+  assert.ok(modal.textContent.includes("Upload the order report (.xlsx or .csv) from your dashboard. Members whose CV adds up to 15 or more are on the SNS list. It replaces the SNS list."));
+  assert.equal(modal.all((n) => n.tagName === "BUTTON" && n.textContent === "Upload").length, 0);
+  const go = modal.all((n) => n.tagName === "BUTTON" && n.textContent === "Choose file")[0];
+  const input = modal.all((n) => n.tagName === "INPUT")[0];
+  assert.equal(input.getAttribute("accept"), ".xlsx,.csv");
+  let opened = 0; input.click = () => { opened += 1; };
+  go.fire("click");
+  assert.equal(opened, 1);
+  input.fire("change"); // cancelled
+  assert.equal(sent.length, 0);
+  input.files = [{ name: "list.csv" }];
+  input.fire("change");
+  assert.ok(modal.textContent.includes("Uploading list.csv…"));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0][1].body.parts[0][0], "file");
+  assert.ok(modal.textContent.includes("The file needs a Username or Mobile column."));
+  assert.equal(input.value, "");
+  assert.ok(!go.disabled);
 });

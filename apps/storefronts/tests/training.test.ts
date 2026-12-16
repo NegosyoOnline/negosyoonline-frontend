@@ -44,7 +44,7 @@ const LOCKED = ok({ pack: { order_number: "SP-1", payment_status: "rejected", pa
   lock: { reason_label: "Amount does not match", other_text: "", resubmitted: false, accounts: [] } }, registration: null });
 const BLOB = "https://abc123.public.blob.vercel-storage.com/training/a.png";
 
-const COURSE = (over: Record<string, unknown> = {}) => ({ id: "crs_1", slug: "app", title: "How to use the <App>", description: "Start here.", image_url: BLOB, order: 1, coming_soon: false, completed_lessons: 1, total_lessons: 4, percent: 25, module_count: 2, ...over });
+const COURSE = (over: Record<string, unknown> = {}) => ({ id: "crs_1", slug: "app", title: "How to use the <App>", description: "Start here.", image_url: BLOB, order: 1, coming_soon: false, always_open: false, completed_lessons: 1, total_lessons: 4, percent: 25, module_count: 2, ...over });
 const SOON = COURSE({ id: "crs_2", slug: "earn", title: "Ways to Earn", description: "", image_url: null, coming_soon: true, completed_lessons: 0, total_lessons: 0, percent: 0, module_count: 0 });
 const RESUME = { course: { id: "crs_1", title: "How to use the <App>" }, id: "lsn_2", title: "Place an order" };
 const LIVE = { id: "liv_1", title: "Weekly <Q&A>", starts_at: "2026-11-20T11:00:00Z", duration_minutes: 90, description: "Bring questions.", join_url: "https://meet.example.test/room", thumbnail_url: BLOB };

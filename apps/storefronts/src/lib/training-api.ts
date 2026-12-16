@@ -9,7 +9,7 @@ type Args = { host: string; token: string };
 
 export type Ref = { id: string; title: string };
 export type Course = {
-  id: string; slug: string; title: string; description: string; image_url: string; coming_soon: boolean;
+  id: string; slug: string; title: string; description: string; image_url: string; coming_soon: boolean; always_open: boolean;
   completed_lessons: number; total_lessons: number; percent: number; module_count: number;
 };
 export type Resume = { course: Ref; id: string; title: string };
@@ -43,7 +43,7 @@ function course(v: unknown): Course | null {
   if (!record(v) || !str(v.id) || !str(v.title)) return null;
   return {
     id: str(v.id), slug: str(v.slug), title: str(v.title), description: str(v.description), image_url: str(v.image_url),
-    coming_soon: v.coming_soon === true, completed_lessons: num(v.completed_lessons), total_lessons: num(v.total_lessons),
+    coming_soon: v.coming_soon === true, always_open: v.always_open === true, completed_lessons: num(v.completed_lessons), total_lessons: num(v.total_lessons),
     percent: Math.min(100, num(v.percent)), module_count: num(v.module_count),
   };
 }

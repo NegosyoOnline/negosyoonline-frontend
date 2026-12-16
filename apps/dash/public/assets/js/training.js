@@ -122,7 +122,9 @@
     var e = textErr(title, "a title", TITLE_MAX, true); if (e) errors.title = e;
     e = textErr(description, "", DESC_MAX, false); if (e) errors.description = e;
     if (hasErrors(errors)) return { errors: errors };
-    return { body: { title: title, description: description, active: !!v.active } };
+    var body = { title: title, description: description, active: !!v.active };
+    if (v.always_open !== undefined) body.always_open = !!v.always_open;
+    return { body: body };
   }
   function buildModule(v) {
     var title = String(v.title || "").trim(), e = textErr(title, "a title", TITLE_MAX, true);
@@ -530,7 +532,8 @@
     var title = input("", "text", "title", TITLE_MAX); title.value = c.title || "";
     var desc = textarea("description", DESC_MAX, 4); desc.value = c.description || "";
     var on = checkbox("tr-active", "Show to members", c.active);
-    add(s, field("tr-title", "Title", title), field("tr-description", "Description", desc, "Optional. Plain text; line breaks are kept."), on.wrap);
+    var open = checkbox("tr-always-open", "Always open (how-to videos)", c.always_open);
+    add(s, field("tr-title", "Title", title), field("tr-description", "Description", desc, "Optional. Plain text; line breaks are kept."), on.wrap, open.wrap, h("p", "tr-meta", "Members can open it any time; lessons are not locked in order."));
     var need = h("div", "tr-vneed"); s.appendChild(need);
     function paintNeed(list, refused) {
       clear(need);
@@ -553,7 +556,7 @@
     var pic = pictureControls(s, "cover picture", c.image_url, "tr-cover");
     var f = { title: title, description: desc, file: pic.file };
     s.appendChild(add(h("div", "tr-actions"), btn("Save course", "primary", function (b) {
-      var built = buildCourse({ title: title.value, description: desc.value, active: on.box.checked });
+      var built = buildCourse({ title: title.value, description: desc.value, active: on.box.checked, always_open: open.box.checked });
       var chosen = pic.file.files && pic.file.files[0] ? pic.file.files[0] : null, errors = built.errors || {}, pe = pictureError(chosen);
       if (pe) errors.file = pe;
       if (built.errors || pe) { showFields(f, errors); return; }

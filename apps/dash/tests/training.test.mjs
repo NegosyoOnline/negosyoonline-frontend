@@ -341,7 +341,7 @@ test("saving the course sends title, description and active, trimmed; a picture 
   await d.click(d.press(d.root(), "Save course"));
   const patch = d.calls.find((c) => c.method === "PATCH");
   assert.equal(patch.path, T + "courses/crs_1/");
-  assert.deepEqual(patch.body, { title: "New title", description: "About", active: false });
+  assert.deepEqual(patch.body, { title: "New title", description: "About", active: false, always_open: false });
   const up = d.calls.find((c) => c.path === T + "courses/crs_1/image/");
   assert.equal(up.method, "POST");
   assert.ok(up.form.get("file"));

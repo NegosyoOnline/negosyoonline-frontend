@@ -71,10 +71,13 @@ const dead = (r: PackResult<unknown>): boolean => r.state === "refused" && r.sta
 /** Each open course's lesson to go to, from that course's own detail (site-scoped, same token; the list does not carry it). A read that fails leaves the course without one: its button then uses the course address, which redirects to a lesson. */
 async function withLessons(a: { host: string; token: string }, d: Dash, list: Course[]): Promise<AcademyCourse[]> {
   return Promise.all(list.map(async (c): Promise<AcademyCourse> => {
-    if (c.coming_soon || c.total_lessons === 0) return { ...c, resume: "", first: "" };
+    if (!c.always_open && (c.coming_soon || c.total_lessons === 0)) return { ...c, resume: "", first: "" };
     const r = await memberCourse({ ...a, id: c.id }, d.calls);
     if (r.state !== "ok") return { ...c, resume: "", first: "" };
-    return { ...c, resume: resumeLesson(r.course), first: r.course.modules.flatMap((m) => m.lessons).find((l) => !l.coming_soon)?.id ?? "" };
+    /* an always-open course (how-to videos) opens even with no playable lesson: its first lesson then shows the Coming soon page */
+    const every = r.course.modules.flatMap((m) => m.lessons);
+    const first = every.find((l) => !l.coming_soon)?.id ?? (c.always_open ? every[0]?.id ?? "" : "");
+    return { ...c, resume: c.always_open ? resumeLesson(r.course) || first : resumeLesson(r.course), first };
   }));
 }
 

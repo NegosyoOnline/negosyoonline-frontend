@@ -48,6 +48,7 @@ export function filterRow(o: FilterRow): Markup {
     <div class="ml-tools">
       <label class="ml-search">${SVG(SHELL_ICONS.search, 16)}<span class="pic-sr">${o.search.label}</span><input id="pic-q" type="search" name="q" value="${o.search.value}" maxlength="${o.search.max}" placeholder="${o.search.placeholder}" autocomplete="off" enterkeyhint="search"></label>
       <div class="ml-sort">${SVG(SHELL_ICONS.sort, 15)}<select id="pic-sort" name="sort" aria-label="${o.sort.label}" data-pk-select data-pk-select-nofilter data-placeholder="${o.sort.options[0]?.label ?? ""}" data-pic-sort>${o.sort.options.map((s) => html`<option value="${s.value}"${s.value === o.sort.value ? html` selected` : ""}>${s.label}</option>`)}</select></div>
+      <button class="pic-sr" type="submit" tabindex="-1" aria-hidden="true">Search</button>
       <noscript><button class="ml-act ml-act-go" type="submit">Apply</button></noscript>
     </div>
   </form>`;

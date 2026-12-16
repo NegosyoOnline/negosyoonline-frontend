@@ -184,3 +184,32 @@ test("Details coming soon: not for a normal product with empty content (tabs sta
   assert.equal((filled.match(/Details coming soon/g) ?? []).length, 1); // only Nutrition Facts is empty
   assert.match(filled, /Take as directed on the label\./);
 });
+
+/* A partner display group (Nutri-del: one card, flavours as options): the card and the page keep the Partner brand label; each flavour is its own page with its own shop link. */
+const FLAVOURS = [["apple", "Apple, Banana & Carrots", "spho05007"], ["squash", "Squash, Carrots", "spho05011"]] as const;
+const GROUP = (selected: string) => ({
+  slug: "nutri-del", title: "Nutri-del Instant Cereal", description: "", selected: `nutri-${selected}`, default: "nutri-apple",
+  option_groups: [{ key: "flavor", label: "Flavor", values: FLAVOURS.map(([k, label]) => ({ key: k, label })) }],
+  items: FLAVOURS.map(([k]) => ({ slug: `nutri-${k}`, options: { flavor: k } })),
+});
+
+test("partner display group: one card with the cue and the Partner brand label; each flavour's page shows its own shop link and the label", async () => {
+  const card = PROD("nutri-apple", { partner_brand: true, name: "Nutri-del Instant Cereal", group: { slug: "nutri-del", title: "Nutri-del Instant Cereal", cue: "6 flavors", count: 6 } });
+  const { html } = await catalog(CATALOG({ tab: "partner", products: [card], total: 1 }), `${HOME}?tab=partner`);
+  assert.equal((html.match(/class="pic-li"/g) ?? []).length, 1);
+  assert.match(html, /data-partner-brand>Partner brand<[\s\S]*6 flavors/);
+  for (const [k, , code] of FLAVOURS) {
+    const slug = `nutri-${k}`;
+    const f = fake({ ...base(), [`member/pic/products/${slug}`]: [ok(PRODUCT({ slug, name: "Nutri-del Instant Cereal", partner_brand: true, info_only: true, shop_url: `https://partner.mysante.com/shop/premium/product/storefront-${code}`, group: GROUP(k) }))] });
+    const body = await (await picDetailPage(dashOf(f, `http://www.santetest.com/dashboard/products/${slug}/`), slug)).text();
+    assert.match(body, /data-partner-brand>Partner brand</);
+    assert.match(body, new RegExp(`href="https://partner\\.mysante\\.com/shop/premium/product/storefront-${code}" target="_blank" rel="noopener noreferrer">View on Santé shop`));
+    assert.match(body, /data-pic-variants/);
+    assert.match(body, new RegExp(`value="nutri-${k}" checked`));
+  }
+});
+
+test("a search keeps working with the Enter key: the form has a hidden submit button (implicit submission), with the tab kept", async () => {
+  const { html } = await catalog(CATALOG({ tab: "partner" }), `${HOME}?tab=partner`);
+  assert.match(html, /<form class="ml-form" id="pic-form"[^>]*>\s*<input type="hidden" name="tab" value="partner">[\s\S]*<button class="pic-sr" type="submit" tabindex="-1" aria-hidden="true">Search<\/button>/);
+});

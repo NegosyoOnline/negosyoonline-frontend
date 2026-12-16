@@ -59,9 +59,11 @@ const LROW = (id: string, completed: boolean, locked = false) => ({ id, title: `
 const DETAIL = (id: string, over: Record<string, unknown>) => ok({ ...COURSE({ id }), modules: [{ id: `m_${id}`, title: "Module 1", module_number: 1, completed_lessons: 0, total_lessons: 2, lessons: [LROW(`${id}_a`, false), LROW(`${id}_b`, false, true)] }], next_lesson: null, ...over });
 const base = (extra: Record<string, unknown> = {}, courses: Reply = COURSES, media: Reply = MEDIA) =>
   ({ "member/me": [ME(extra)], "member/pack": [FREE], "member/training/courses": [courses], "member/media": [media],
+    "member/training/courses/crs_3": [MODS("crs_3")],
     "member/training/courses/crs_1": [DETAIL("crs_1", { modules: [{ id: "m1", title: "M", module_number: 1, completed_lessons: 2, total_lessons: 2, lessons: [LROW("les_1", true), LROW("les_2", true)] }] })],
     "member/training/courses/crs_2": [DETAIL("crs_2", { modules: [{ id: "m2", title: "M", module_number: 1, completed_lessons: 1, total_lessons: 3, lessons: [LROW("les_5", true), LROW("les_7", false), LROW("les_8", false, true)] }], next_lesson: { id: "les_7", title: "Daily routine" } })] });
 const text = (r: Response) => r.text();
+const MODS = (id: string, over: Record<string, unknown> = {}) => ok({ ...COURSE({ id, coming_soon: true, total_lessons: 0, percent: 0, completed_lessons: 0, module_count: 2 }), modules: [{ id: "ma", title: "Welcome <b>", module_number: 1, coming_soon: false, completed_lessons: 0, total_lessons: 1, lessons: [] }, { id: "mb", title: "Second module", module_number: 2, coming_soon: true, completed_lessons: 0, total_lessons: 0, lessons: [] }], next_lesson: null, ...over });
 
 test("the eight milestones, in order: Member, Distributor, Director, Senior Director, Executive Director, Gold ED, Platinum ED, Diamond ED", () => {
   assert.deepEqual(RANKS.map((r) => r.label), ["Member", "Distributor", "Director", "Senior Director", "Executive Director", "Gold ED", "Platinum ED", "Diamond ED"]);
@@ -187,6 +189,15 @@ test("Settings is gone from the Partnership menu and page (no Membership badge c
   assert.doesNotMatch(none, /phq-sec-settings|data-phq-tab="settings"/);
 });
 
+test("Academy cards list every module's name (escaped); a module with no video says Coming soon, one with a video does not; a Coming Soon course says N modules, not 0 lessons", async () => {
+  const h = await text(await partnershipPage(dashOf(fake(base()))));
+  const card = h.slice(h.indexOf('data-course="crs_3"'), h.indexOf('id="phq-sec-media"'));
+  assert.match(card, /course-meta">2 modules</);
+  assert.doesNotMatch(card, /0 lessons/);
+  assert.match(card, /<li><span class="course-mod-t">Welcome &lt;b&gt;<\/span><\/li><li><span class="course-mod-t">Second module<\/span><span class="badge b-lead">Coming soon<\/span><\/li>/);
+  assert.match(h, /data-course="crs_1"[\s\S]*?<ul class="course-mods"><li><span class="course-mod-t">M<\/span><\/li><\/ul>/);
+});
+
 test("no earnings, commission or payout display", async () => {
   const h = LABELLED(HUB) + (await text(await partnershipPage(dashOf(fake(base())))));
   assert.doesNotMatch(h, /commission|payout|earning|₱/i);
@@ -210,10 +221,10 @@ test("Academy (TWCinc _section_academy): tab and card say Academy; the ring, Nex
   assert.match(none, /No courses yet/);
 });
 
-test("the course detail is read per open course, for the signed-in member's own site only; a failed detail read falls back to the course address (which redirects to a lesson)", async () => {
+test("the course detail is read for every course (a Coming Soon one too, for its module names), for the signed-in member's own site only; a failed detail read falls back to the course address (which redirects to a lesson)", async () => {
   const f = fake({ ...base(), "member/training/courses/crs_2": [err(500)] });
   const h = await text(await partnershipPage(dashOf(f)));
-  assert.deepEqual(f.calls.filter((c) => c.path.startsWith("member/training/courses/")).map((c) => c.path).sort(), ["member/training/courses/crs_1", "member/training/courses/crs_2"]);
+  assert.deepEqual(f.calls.filter((c) => c.path.startsWith("member/training/courses/")).map((c) => c.path).sort(), ["member/training/courses/crs_1", "member/training/courses/crs_2", "member/training/courses/crs_3"]);
   for (const c of f.calls.filter((c) => c.path.startsWith("member/training/courses/"))) assert.deepEqual(Object.keys(c.body).sort(), ["host", "token"]);
   assert.match(h, /href="\/dashboard\/training\/crs_2\/"/);
 });

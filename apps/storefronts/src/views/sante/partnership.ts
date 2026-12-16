@@ -142,7 +142,7 @@ function teamSection(hub: Hub, ownerTeam?: Markup, ownTeam?: Markup): Markup {
 }
 
 /** A course with the lessons its card goes to (from the member's course detail): `resume` is the first unfinished lesson, `first` the first lesson. */
-export type AcademyCourse = Course & { resume: string; first: string };
+export type AcademyCourse = Course & { resume: string; first: string; modules?: { title: string; coming_soon: boolean }[] };
 export type AcademyData = { state: "ok"; courses: AcademyCourse[] } | { state: "failed" };
 
 const isDone = (c: Course): boolean => !c.coming_soon && c.total_lessons > 0 && c.percent >= 100;
@@ -158,6 +158,18 @@ export const nextCourse = (courses: AcademyCourse[]): AcademyCourse | undefined 
 /** Where a course's button goes: straight to a lesson, never the module list. The course address only when the detail could not be read (it redirects to a lesson). */
 const lessonLink = (c: AcademyCourse, id: string): string => (id ? lessonHref(id, c.id) : courseHref(c.id));
 
+/** "N lessons"; a course with none yet (Coming Soon) says "N modules" instead, so it never reads "0 lessons". */
+function courseMeta(c: AcademyCourse): string {
+  const n = c.modules?.length || c.module_count;
+  return c.total_lessons === 0 && n > 0 ? `${n} module${n === 1 ? "" : "s"}` : `${c.total_lessons} lesson${c.total_lessons === 1 ? "" : "s"}`;
+}
+
+/** Every module's name, plain text; a module with no playable video yet carries the Coming soon tag. */
+function moduleList(c: AcademyCourse): Markup {
+  const mods = c.modules ?? [];
+  return mods.length === 0 ? html`` : html`<ul class="course-mods">${mods.map((m) => html`<li><span class="course-mod-t">${m.title}</span>${m.coming_soon ? html`<span class="badge b-lead">Coming soon</span>` : ""}</li>`)}</ul>`;
+}
+
 function academyCard(c: AcademyCourse, i: number): Markup {
   const image = safeImage(c.image_url);
   const done = isDone(c);
@@ -168,7 +180,7 @@ function academyCard(c: AcademyCourse, i: number): Markup {
   return html`<article class="course${c.coming_soon ? " locked" : ""}" data-course="${c.id}">
     <div class="course-head"><span class="course-no">Course ${i + 1}</span>${badge}</div>
     <div class="course-media">${image ? html`<img src="${image}" alt="" loading="lazy">` : html`<span class="cm-fallback">${SVG(I.play, 22)}</span>`}</div>
-    <div class="course-body"><div class="course-t">${c.title}</div><div class="course-meta">${c.total_lessons} lesson${c.total_lessons === 1 ? "" : "s"}</div>
+    <div class="course-body"><div class="course-t">${c.title}</div><div class="course-meta">${courseMeta(c)}</div>${moduleList(c)}
     ${c.coming_soon ? "" : html`<div class="course-bar" role="progressbar" aria-label="${c.title} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.percent}"><div style="width:${c.percent}%"></div></div>`}
     <div class="course-foot">${foot}</div></div></article>`;
 }

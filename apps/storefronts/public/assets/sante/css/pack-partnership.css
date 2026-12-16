@@ -130,10 +130,6 @@ html[data-theme="dark"] .phq .tbl th { background: #121B17; color: #A9B8B0; }
 .phq .course-cta, .phq .course-cta-ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 10px; font-weight: 800; font-size: 15px; text-decoration: none; background: var(--g2); color: #fff; }
 .phq .course-cta-ghost { background: transparent; color: var(--g2); border: 1px solid var(--g2); }
 .phq .course-cta:hover { background: var(--g); }
-.phq .course-mods { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
-.phq .course-mods li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-.phq .course-mod-t { min-width: 0; overflow-wrap: anywhere; }
-.phq .course-mods .badge { flex: none; white-space: nowrap; }
 .phq .course-locknote { color: var(--mut); font-size: 13.5px; }
 .phq .acad-sum-t .nx { color: var(--mut); font-weight: 600; }
 

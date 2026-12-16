@@ -407,7 +407,7 @@
 
     function uploadDialog(opener, label) {
       var dlg = dialog("Upload the " + label + " list", opener), body = dlg.body;
-      body.appendChild(el("p", { "class": "ov-modal-note" }, "A .xlsx or .csv file with a Username and/or Mobile column. It replaces the " + label + " list."));
+      body.appendChild(el("p", { "class": "ov-modal-note" }, "Upload the order report (.xlsx or .csv) from your dashboard. Members whose CV adds up to 15 or more are on the SNS list. It replaces the SNS list."));
       var pick = el("input", { type: "file", accept: ".xlsx,.csv", "class": "ov-file", "aria-label": "Choose the " + label + " list" });
       body.appendChild(pick);
       var status = el("p", { "class": "ov-modal-status", role: "status" });

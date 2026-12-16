@@ -148,6 +148,7 @@ test("the upload control names the month, takes .xlsx and .csv, posts multipart 
   link.fire("click");
   const modal = t.has("ov-modal")[0];
   assert.ok(modal.textContent.includes("Upload the November 2026 list"));
+  assert.ok(modal.textContent.includes("Upload the order report (.xlsx or .csv) from your dashboard. Members whose CV adds up to 15 or more are on the SNS list. It replaces the SNS list."));
   t.has("ov-link")[0].fire("click"); // opening the list replaces the upload pop-up
   assert.equal(t.has("ov-modal").length, 1);
   assert.ok(!t.has("ov-modal")[0].textContent.includes("Choose the"));

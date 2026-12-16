@@ -261,3 +261,17 @@ test("soft navigation: a prefetch is made once per link per page view, and Back 
   (m.handlers["w:popstate"] ?? []).forEach((h) => h({}));
   assert.equal(m.log.reloaded, 0, "no swap happened, so Back is the browser's own");
 });
+
+test("menu tap: no pressed box, background or tap highlight on the menu links; the loading bar stays (Coach Ed 2026-12-16, z8uq9muqtf)", () => {
+  const css = readFileSync(new URL("../public/assets/sante/css/pack-member-bar.css", import.meta.url), "utf8");
+  assert.ok(!/\.is-pressed\s*[,{][^}]*background/.test(css), "no .is-pressed background rule");
+  assert.ok(!/\.is-pressed[^{]*\{[^}]*(background|border-radius)/.test(css), "no .is-pressed rule paints a box");
+  assert.ok(!css.includes("--nav-press-tint"), "the pressed tint variable is gone");
+  assert.match(css, /#pdn a, #mbn a, \.mbn-sheet a \{ -webkit-tap-highlight-color: transparent; \}/, "tap highlight is off on the menu links");
+  assert.match(css, /#no-nav-bar \{[^}]*background: var\(--nav-bar-color\)/, "the loading bar is kept");
+  assert.match(css, /--nav-bar-color: var\(--blue, #1565c0\)/);
+  assert.match(css, /@media \(hover: hover\) \{ \.mbn-close:hover \{[^}]*\} \}/, "close hover only under (hover: hover)");
+  assert.match(css, /@media \(hover: hover\) \{ \.mbn-links a:hover \{[^}]*\} \}/, "sheet link hover only under (hover: hover)");
+  assert.ok(!/^\s*\.mbn-(close|links a):hover/m.test(css), "no bare hover box on the sheet links");
+  assert.match(css, /\.mbn-links a\[aria-current="page"\] \{ color: var\(--sante-green-hover,#00693A\); font-weight: 800; background: rgb\(10 161 74 \/ \.08\); \}/, "active look unchanged");
+});

@@ -36,6 +36,9 @@
     t("variant_label", "Variant name", "basic", { where: "variant", max: 80, help: "For example 30 sachets." }),
     t("packaging", "Packaging size", "basic", { where: "variant", max: 80 }),
     t("sku", "SKU", "basic", { where: "variant", max: 60, help: "The existing catalog identifier, when there is one." }),
+    /* PIC-EDITOR-INFO-ONLY (z8uq9mv5n5): an info-only variant (no catalog product) has its own photo and may point its shop link at another Santé code; shown only on one (infoOnly) */
+    t("image", "Product photo", "basic", { type: "media", mediaKind: "image", where: "variant", infoOnly: true, help: "The photo of an info-only product: it has no catalog product to take one from." }),
+    t("shop_sku", "Santé shop code (link override)", "basic", { where: "variant", infoOnly: true, max: 64, code: true, help: "Only when the shop page has another code than this SKU: 3 to 64 letters and digits. Leave blank to use the SKU." }),
     inh("tagline", "Tagline", "basic", "text", { max: 160 }),
     inh("short_description", "Short description", "basic", "textarea", { max: 400 }),
     t("order_url", "Official product URL (each member's own referral code is added automatically)", "basic", { type: "url", orderUrl: true, where: "variant", max: 400, help: pim.api ? pim.api.ORDER_HINT : "" }),

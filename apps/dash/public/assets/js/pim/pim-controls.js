@@ -33,6 +33,7 @@
         if (f.orderUrl) { var bad = pim.api.checkOrderUrl(v); if (bad) return bad; }
         else if (f.type === "url" && !pim.isHttps(v)) return "The address must be a secure (https) address.";
         if (f.type === "slug" && v && !SLUG.test(v)) return "Use lower case letters, numbers and hyphens.";
+        if (f.code && v && !/^[A-Za-z0-9]{3,64}$/.test(v)) return "Use 3 to 64 letters and digits.";
         if (f.type === "number" && v && !isFinite(Number(v))) return "Enter a number.";
         return lengthMsg(f, v);
       },

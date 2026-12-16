@@ -1,39 +1,7 @@
 /* The landing page script, moved byte for byte from the inline <script> of TWCinc's landing.html (the policy allows no inline script): photo gallery, "tap what sounds like you" lines, phone order bar. */
 (function(){
-/* Bunny player.js, shared by the hero video and the reels. Bunny's embed speaks the player.js postMessage protocol, so raw messages go to the
-   iframe (targetOrigin = the iframe's own origin, no library) and the "ready" reply is accepted only from that origin and that window.
-   restart() is the green play button: from 0:00, with sound, no loop. If the player has not announced "ready" yet the messages could be
-   dropped, so the fallback reloads the same URL with muted=false&autoplay=true&loop=false, which also starts at 0:00 with sound. */
-var bunny=function(fr){
-var origin="",ready=false;
-try{origin=new URL(fr.src).origin;}catch{return null;}
-var send=function(m,v){
-var o={context:"player.js",version:"0.0.11",method:m};
-if(v!==undefined){o.value=v;}
-try{fr.contentWindow.postMessage(JSON.stringify(o),origin);}catch{}
-};
-var onMsg=function(e){
-if(e.origin!==origin||e.source!==fr.contentWindow){return;}
-var d=e.data;
-if(typeof d==="string"){try{d=JSON.parse(d);}catch{return;}}
-if(d&&d.context==="player.js"&&d.event==="ready"){ready=true;}
-};
-window.addEventListener("message",onMsg);
-var listen=function(){send("addEventListener","ready");};
-fr.addEventListener("load",listen);
-listen();
-return{
-restart:function(){
-if(ready){
-send("setLoop",false);send("setCurrentTime",0);send("unmute");send("setVolume",100);send("play");
-}else{
-var u=new URL(fr.src);u.searchParams.set("muted","false");u.searchParams.set("autoplay","true");u.searchParams.set("loop","false");
-fr.src=u.toString();
-}
-},
-destroy:function(){window.removeEventListener("message",onMsg);}
-};
-};
+/* The Bunny player.js helper (the hero video and the reels) lives in js/funnel-player.js, shared with the Academy lesson player (ClickUp z8uq9mvgjp); that script loads before this one. */
+var bunny=window.NOFunnelPlayer.bunny;
 var g=document.querySelector("[data-gallery]");
 if(g){
 var slides=g.querySelectorAll("[data-gal-slide]"),thumbs=g.querySelectorAll("[data-gal-thumb]"),cur=0;

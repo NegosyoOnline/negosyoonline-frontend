@@ -41,7 +41,7 @@ const NOT_FOUND: Reply = { status: 404, body: { error: { code: "not_found", mess
 const owner = (legacy: boolean) => ({ "member/me": [me({ store_owner: true, legacy_distributor: legacy })], "member/owner/ping": [OK], "member/pack": [NOPACK] });
 const SOON = 5 - Object.values(CC_MODULES).filter(Boolean).length; // the placeholders left: these tests hold whichever slots later steps fill
 const EMPTY_KEYS = Object.entries(CC_MODULES).filter(([, m]) => !m).map(([k]) => k);
-const LABELS = ["Overview", "Training", "Media Library", "Product Information", "Legacy Subscribers", "Store Settings"];
+const LABELS = ["Overview", "Academy", "Media Library", "Product Information", "Legacy Subscribers", "Store Settings"];
 const tabLabels = (h: string) => [...h.matchAll(/data-phq-tab="[a-z-]+">[^]*?<span class="sec-lbl">([^<]+)<\/span>/g)].map((m) => m[1]);
 
 test("a non-owner (a plain member, an older answer with no capabilities, a dead owner ping) gets the neutral 404 and nothing is drawn", async () => {
@@ -61,7 +61,7 @@ test("the owner sees the page: the six items in Coach Ed's order, the Command Ce
   const h = await res.text();
   assert.match(h, /<title>Command Center \|/);
   assert.match(h, /data-md-page="command-center"/);
-  assert.deepEqual(tabLabels(h.slice(h.indexOf('aria-label="Command Center sections"'), h.indexOf("phq-body"))), ["Overview", "Training", "Media Library", "Product Information", "Store Settings"]); // no Legacy for this account
+  assert.deepEqual(tabLabels(h.slice(h.indexOf('aria-label="Command Center sections"'), h.indexOf("phq-body"))), ["Overview", "Academy", "Media Library", "Product Information", "Store Settings"]); // no Legacy for this account
   assert.match(h, /<a href="\/dashboard\/command-center\/" aria-current="page">Command Center<\/a>/);
   assert.match(h, /<a class="mbn-item is-active" href="\/dashboard\/command-center\/" aria-current="page">/);
   assert.doesNotMatch(h, /<a href="\/dashboard\/partnership\/" aria-current="page">/); // Partnership is not the current page
@@ -71,7 +71,7 @@ test("the owner sees the page: the six items in Coach Ed's order, the Command Ce
   assert.match(h, /js\/pack-partnership\.js\?v=[0-9a-f]{8}/);
 });
 
-test("the items and their order are fixed in one place: Overview, Training, Media Library, Product Information, Legacy Subscribers, Store Settings", () => {
+test("the items and their order are fixed in one place: Overview, Academy, Media Library, Product Information, Legacy Subscribers, Store Settings", () => {
   assert.deepEqual(COMMAND_CENTER_ITEMS.map((i) => i.label), LABELS);
   assert.deepEqual(commandCenterItems(true).map((i) => i.label), LABELS);
   assert.deepEqual(commandCenterItems(false).map((i) => i.label), LABELS.filter((l) => l !== "Legacy Subscribers"));
@@ -142,7 +142,7 @@ test("module slots: every non-legacy item has one (unregistered for now); a regi
   const fake = { global: "NOFakeModule", scripts: ["js/fake-a.js", "js/fake-b.js"], styles: ["css/fake.css"] };
   const h = commandCenterContent(false, { training: fake }).value;
   assert.match(h, /<div id="phq-sec-training" class="phq-sec" data-phq-sec="training" data-cc-mount="NOFakeModule" hidden>[^]*?<div id="phq-training-panel"><\/div>/);
-  assert.match(h, /id="phq-sec-training"[^]*?class="card-title">Training</); // the same card head as Legacy: the item's own label
+  assert.match(h, /id="phq-sec-training"[^]*?class="card-title">Academy</); // the same card head as Legacy: the item's own label
   assert.equal((h.match(/data-cc-mount=/g) ?? []).length, 1);
   assert.equal((h.match(/data-phq="cc-soon">/g) ?? []).length, 4); // the other four still say coming soon
   assert.doesNotMatch(h.slice(h.indexOf('id="phq-sec-training"'), h.indexOf('id="phq-sec-media"')), /cc-soon/);

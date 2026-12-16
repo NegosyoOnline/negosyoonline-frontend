@@ -8,13 +8,16 @@
    third party. The Player.js library is this storefront's own copy (js/player.min.js, v0.0.11). */
 (function(){
 var box=document.querySelector('[data-watch="1"]');
-var iframe=box&&box.querySelector("iframe");
 var id=box&&box.getAttribute("data-lesson-video");
-if(!iframe||!id){return;}
+if(!box||!id){return;}
 var URL="/dashboard/training/lesson/"+encodeURIComponent(id)+"/watch/";
 var CHECK='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 var PLAY='<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 5v14l11-7z"/></svg>';
 var best=0,sent=0,busy=false,finished=false,ended=false,endSent=false;
+/* The funnel player (js/funnel-player.js) starts the video MUTED as a preview. That preview never counts (ACADEMY-FIX-1): `state` is "muted" until the member
+   starts it with sound (its "nofp:sound" event: the green button restarted it from 0:00, or, under reduced motion, mounted it with sound); the first reading
+   near 0:00 after that makes it "live", so a stale reading from the muted run cannot be taken for progress. Only "live" readings and `ended` are followed. */
+var state="muted";
 
 function post(percent,isEnd){
 var body={percent:percent};
@@ -98,19 +101,32 @@ lock.parentNode.replaceChild(link,lock);
 function load(done){
 var s=document.createElement("script");s.src="/assets/sante/js/player.min.js?v=48c4f991";s.onload=done;s.onerror=function(){};document.head.appendChild(s);
 }
-load(function(){
-if(typeof playerjs==="undefined"||!playerjs.Player){return;}
-var player=new playerjs.Player(iframe),duration=0,bound=false;
+var player=null,duration=0,bound=false;
 function bind(){
-if(bound){return;}bound=true;
+if(bound||!player){return;}bound=true;
 player.on("timeupdate",function(d){
 var dur=(d&&d.duration)||duration,sec=d&&d.seconds;
 if(!dur||typeof sec!=="number"){return;}
+if(state==="muted"){return;}
+if(state==="pending"){if(sec>2){return;}state="live";}
 reached(sec/dur*100);
 });
-player.on("ended",function(){ended=true;if(best<100){best=100;}flush();});
+player.on("ended",function(){if(state!=="live"){return;}ended=true;if(best<100){best=100;}flush();});
 }
+function attach(iframe){
+if(typeof playerjs==="undefined"||!playerjs.Player){return;}
+player=new playerjs.Player(iframe);duration=0;bound=false;
 player.on("ready",function(){player.getDuration(function(d){duration=d;});bind();});
 setTimeout(bind,1200);
+}
+var frame=null;
+function frameReady(f){frame=f;load(function(){attach(f);});}
+/* The member started it with sound: from here on it counts. If the restart had to reload the frame, the old player.js link is gone, so a new one is made. */
+box.addEventListener("nofp:sound",function(e){
+state="pending";
+if(e&&e.detail&&e.detail.reloaded&&frame&&player){attach(frame);}
 });
+var first=box.querySelector("iframe");
+if(first){frameReady(first);}
+else{box.addEventListener("nofp:mount",function(e){if(!frame&&e&&e.detail&&e.detail.frame){frameReady(e.detail.frame);}});}
 })();

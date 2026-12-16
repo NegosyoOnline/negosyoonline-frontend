@@ -1,0 +1,116 @@
+/* ACADEMY-FIX-1 (ClickUp z8uq9mvgjp): the funnel's video player shared with the Academy lesson player and the Command Center lesson preview
+   (public/assets/sante/js/funnel-player.js, the bunny() helper and the reel's muted-autoplay-then-green-button pattern of pack-landing.js).
+   The script is run against a small stand-in browser: an iframe that records the player.js messages posted to it, a box, a button. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+
+const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
+const SRC = readFileSync(path.join(PUBLIC, "js", "funnel-player.js"), "utf8");
+const EMBED = "https://iframe.mediadelivery.net/embed/816560/0a1b2c3d-4e5f-6789-abcd-0123456789ab";
+
+type Msg = { method: string; value?: unknown };
+class Frame {
+  attrs: Record<string, string> = {}; style: Record<string, string> = {}; title = ""; src = ""; sent: Msg[] = []; on: Record<string, () => void> = {};
+  contentWindow = { postMessage: (m: string, origin: string) => { assert.equal(origin, "https://iframe.mediadelivery.net"); this.sent.push(JSON.parse(m)); } };
+  setAttribute(k: string, v: string) { this.attrs[k] = v; }
+  addEventListener(t: string, f: () => void) { this.on[t] = f; }
+}
+class Btn {
+  hidden = true; innerHTML = ""; firstChild: unknown = null; removed = false; click: (() => void) | null = null;
+  addEventListener(t: string, f: () => void) { if (t === "click") this.click = f; }
+  remove() { this.removed = true; }
+}
+function setup(opts: { calm?: boolean } = {}) {
+  const btn = new Btn(), frames: Frame[] = [], events: { name: string; detail: { frame?: Frame; muted?: boolean; reloaded?: boolean } }[] = [], attrs: Record<string, string> = { "data-fp-src": EMBED, "data-fp-title": "Lesson one", "data-fp-sandbox": "1" };
+  const box = {
+    getAttribute: (k: string) => attrs[k] ?? null,
+    querySelector: (sel: string) => (sel === "[data-fp-play]" ? btn : null),
+    insertBefore: (f: Frame) => { frames.push(f); },
+    firstChild: null,
+    dispatchEvent: (e: { name: string; detail: never }) => { events.push(e); },
+  };
+  const listeners: Record<string, (e: unknown) => void> = {};
+  const window = {
+    matchMedia: (q: string) => ({ matches: !!opts.calm && /reduced-motion/.test(q) }),
+    addEventListener: (t: string, f: (e: unknown) => void) => { listeners[t] = f; },
+    removeEventListener: (t: string) => { delete listeners[t]; },
+  } as Record<string, unknown>;
+  const document = { createElement: () => new Frame(), querySelectorAll: () => [] };
+  class CustomEvent { name: string; detail: unknown; constructor(name: string, init: { detail: unknown }) { this.name = name; this.detail = init.detail; } }
+  vm.runInNewContext(SRC, { window, document, URL, CustomEvent, JSON });
+  const FP = window.NOFunnelPlayer as { preview(box: unknown): { destroy(): void } };
+  const handle = FP.preview(box);
+  const ready = () => listeners.message?.({ origin: "https://iframe.mediadelivery.net", source: frames[0].contentWindow, data: JSON.stringify({ context: "player.js", event: "ready" }) });
+  return { btn, frames, events, handle, ready, listeners };
+}
+const q = (src: string) => Object.fromEntries(new URL(src).searchParams);
+
+test("on open the lesson video autoplays muted, inline, no loop, with the green play button on top, and nothing says it has sound", () => {
+  const t = setup();
+  assert.equal(t.frames.length, 1);
+  const f = t.frames[0];
+  assert.equal(new URL(f.src).origin + new URL(f.src).pathname, EMBED); // the same embed host and address the API gave
+  assert.deepEqual(q(f.src), { autoplay: "true", muted: "true", preload: "true", loop: "false", playsinline: "true" });
+  assert.match(f.attrs.allow, /autoplay/);
+  assert.equal(f.attrs.sandbox, "allow-scripts allow-same-origin allow-presentation");
+  assert.equal(f.title, "Lesson one");
+  assert.equal(t.btn.hidden, false, "the button shows over the muted preview");
+  assert.match(t.btn.innerHTML, /pp-reel-icon[^]*pp-reel-tri/); // the funnel's green icon, filled in when the button is empty
+  assert.deepEqual(t.events.map((e) => [e.name, e.detail.muted]), [["nofp:mount", true]]); // a mount, but no "nofp:sound": the preview counts for nothing
+});
+
+test("the green button restarts it from 0:00 with sound through player.js, no loop, and then goes", () => {
+  const t = setup();
+  t.ready();
+  t.btn.click!();
+  assert.deepEqual(t.frames[0].sent.map((m) => m.method).filter((m) => m !== "addEventListener"), ["setLoop", "setCurrentTime", "unmute", "setVolume", "play"]);
+  const sent = t.frames[0].sent;
+  assert.equal(sent.find((m) => m.method === "setLoop")!.value, false);
+  assert.equal(sent.find((m) => m.method === "setCurrentTime")!.value, 0);
+  assert.equal(sent.find((m) => m.method === "setVolume")!.value, 100);
+  assert.equal(t.btn.hidden, true);
+  assert.equal(t.btn.removed, true);
+  assert.deepEqual([t.events.at(-1)!.name, t.events.at(-1)!.detail.reloaded], ["nofp:sound", false]);
+  assert.equal(t.frames.length, 1, "the same player, not a second one");
+});
+
+test("when the player has not said ready the button reloads the same address with sound, from 0:00, no loop (the funnel's fallback)", () => {
+  const t = setup();
+  t.btn.click!();
+  assert.deepEqual(q(t.frames[0].src), { autoplay: "true", muted: "false", preload: "true", loop: "false", playsinline: "true" });
+  assert.equal(t.frames[0].sent.filter((m) => m.method !== "addEventListener").length, 0, "no command was posted to a player that is not ready");
+  assert.equal(t.btn.removed, true);
+  assert.deepEqual([t.events.at(-1)!.name, t.events.at(-1)!.detail.reloaded], ["nofp:sound", true]);
+});
+
+test("under reduced motion nothing autoplays: no frame until the button, which mounts the player with sound", () => {
+  const t = setup({ calm: true });
+  assert.equal(t.frames.length, 0);
+  assert.equal(t.btn.hidden, false);
+  assert.equal(t.events.length, 0);
+  t.btn.click!();
+  assert.equal(t.frames.length, 1);
+  assert.deepEqual(q(t.frames[0].src), { autoplay: "true", muted: "false", preload: "true", loop: "false", playsinline: "true" });
+  assert.equal(t.btn.removed, true);
+  assert.deepEqual(t.events.map((e) => e.name), ["nofp:mount", "nofp:sound"]);
+});
+
+test("only the frame's own origin and window are heard, and destroy() stops listening", () => {
+  const t = setup();
+  t.listeners.message?.({ origin: "https://evil.test", source: t.frames[0].contentWindow, data: JSON.stringify({ context: "player.js", event: "ready" }) });
+  t.btn.click!();
+  assert.equal(t.frames[0].sent.some((m) => m.method === "setCurrentTime"), false, "a ready from another origin is ignored, so the reload fallback ran");
+  t.handle.destroy();
+  assert.equal(t.listeners.message, undefined);
+});
+
+test("the landing page and the lesson player share this one helper; the landing script no longer holds its own copy", () => {
+  const landing = readFileSync(path.join(PUBLIC, "js", "pack-landing.js"), "utf8");
+  assert.doesNotMatch(landing, /var bunny=function/);
+  assert.match(landing, /var bunny=window\.NOFunnelPlayer\.bunny;/);
+  assert.match(SRC, /var bunny=function\(fr\)\{/);
+  assert.match(SRC, /send\("setLoop",false\);send\("setCurrentTime",0\);send\("unmute"\);send\("setVolume",100\);send\("play"\)/);
+});

@@ -64,7 +64,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-reviews.css": "92894373", // this storefront's own file: the stars, the order review form and the product page reviews
   "css/pack-shop-orders.css": "ad99690f", // this storefront's own file: the shop order card's photo, unit price and savings row
   "css/pack-focus.css": "ed3a124a", // this storefront's own file: Coach Ed's light-blue focus rule, over the TWCinc sheets
-  "css/pack-member-bar.css": "544b556d", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
+  "css/pack-member-bar.css": "c9344f70", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
   "js/pack-member-bar.js": "1638e641", // this storefront's own file: the member bar's dropdowns (user, bell, Earn with Santé), theme switch and bell (loaded in the head)
   "css/pack-member-home.css": "50ee9a51", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
   "js/pack-member-home.js": "fcaf50cc", // this storefront's own file: the Home's Copy button for the tracking number
@@ -133,8 +133,8 @@ const VERSIONS: Record<string, string> = {
   "js/store-distributors.js": "ebb0e1aa", // ported from apps/dash distributors.js: the Legacy Distributor menu item of the Partnership page (ClickUp z8uq9mpu7e; z8uq9mq99c)
   "data/distributors-sample.csv": "98454dcb", // the sample CSV of the Legacy Distributor upload (apps/dash samples/distributors-sample.csv)
   "js/store-registrations.js": "4daa3ff5", // ported from apps/dash registrations.js: Registrations (ClickUp z8uq9mptz0)
-  "js/store-training.js": "a2fcc694", // ported from apps/dash training.js: the store owner's Training editor in the Command Center (ClickUp z8uq9m92fv, 2b)
-  "css/pack-store-training.css": "2faae8e5", // ported from apps/dash training.css (tr-* renamed te-*): the Training editor look (ClickUp z8uq9m92fv, 2b)
+  "js/store-training.js": "586a8737", // ported from apps/dash training.js: the store owner's Training editor in the Command Center (ClickUp z8uq9m92fv, 2b)
+  "css/pack-store-training.css": "27bd1b68", // ported from apps/dash training.css (tr-* renamed te-*): the Training editor look (ClickUp z8uq9m92fv, 2b)
   "js/tus.js": "9d785e0c", // the same file as apps/dash tus.js: the TUS upload client for a lesson video (ClickUp z8uq9m92fv, 2b)
   "css/pack-store-inbox.css": "d1c9ee6b", // this storefront's own file: the room for the Partnership tab strip above the Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus)
   "js/store-inbox.js": "6a01d747", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f); + the "email" mode of Email Marketing (ClickUp z8uq9mrxen)
@@ -189,9 +189,10 @@ const VERSIONS: Record<string, string> = {
   "img/reels/reel-54990aa4.jpg": "3b642baf",
   "img/reels/reel-1.jpg": "cf79141a",
   "js/pack-visit.js": "88a1f790", // this storefront's own file: the landing page visitor ref and the video marks (ClickUp z8uq9mfw14)
-  "js/lesson-watch.js": "c40c4465", // this storefront's own file: the member lesson page's watch progress and live completion (ClickUp z8uq9mhbhd, CP-1 R2)
+  "js/lesson-watch.js": "67371abb", // this storefront's own file: the member lesson page's watch progress and live completion (ClickUp z8uq9mhbhd, CP-1 R2)
   "js/player.min.js": "48c4f991", // Player.js v0.0.11 (embedly, MIT), the copy TWCinc ships, self-hosted so script-src stays 'self'
-  "js/pack-landing.js": "623386c8", // this storefront's own file: the landing page's inline script, moved out (the policy allows none)
+  "js/funnel-player.js": "791bbbc7", // this storefront's own file: the funnel's video player (bunny(), muted autoplay + green play button) shared by the landing page, the Academy lesson player and the Command Center lesson preview (ClickUp z8uq9mvgjp)
+  "js/pack-landing.js": "8672e0a3", // this storefront's own file: the landing page's inline script, moved out (the policy allows none)
   "js/pack-policy-popup.js": "9d957133",
   "img/navbar-logo.webp": "c9c6702a",
   "img/sante-share-1200x630.jpg": "d576a824", // this storefront's own file: the share image (og:image, twitter:image) of the home and the landing page (ClickUp z8uq9mh8n9)

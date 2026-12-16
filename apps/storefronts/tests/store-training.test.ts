@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { planOf } from "../src/lib/member-owner.ts";
-import { CC_MODULES, commandCenterContent, ccModuleAssets } from "../src/views/sante/command-center.ts";
+import { CC_MODULES, COMMAND_CENTER_ITEMS, commandCenterContent, ccModuleAssets } from "../src/views/sante/command-center.ts";
 import { makeDocument } from "./dom.mjs";
 
 const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
@@ -35,7 +35,7 @@ test("planOf maps every dash Training call to its owner route, and nothing else 
 
 type N = { textContent: string; classList: { contains(c: string): boolean }; all(t?: (n: N) => boolean): N[]; tagName: string; attrs: Record<string, string>; fire(t: string, e?: object): void };
 const tick = () => new Promise<void>((r) => setImmediate(r));
-async function open(answers: Record<string, { status: number; body: unknown }>) {
+async function open(answers: Record<string, { status: number; body: unknown }>, extraWindow: Record<string, unknown> = {}) {
   const doc = makeDocument() as unknown as { body: N & { appendChild(n: unknown): void }; createElement(t: string): N & { setAttribute(k: string, v: string): void; appendChild(n: unknown): void; addEventListener(t: string, f: unknown): void }; getElementById(id: string): N | null; querySelector: () => null; querySelectorAll: () => unknown[] };
   doc.querySelector = () => null; doc.querySelectorAll = () => [];
   const panel = doc.createElement("div"); panel.setAttribute("id", "phq-training-panel"); doc.body.appendChild(panel);
@@ -45,7 +45,7 @@ async function open(answers: Record<string, { status: number; body: unknown }>) 
     const ans = answers[`${init.method} ${url.replace("/dashboard/store/api", "").replace(/\?.*/, "")}`] ?? { status: 404, body: { error: { code: "not_found", message: "Not found." } } };
     return Promise.resolve({ ok: ans.status < 300, status: ans.status, json: () => Promise.resolve(ans.body) });
   };
-  const window: Record<string, unknown> = { addEventListener() {}, scrollTo() {} };
+  const window: Record<string, unknown> = { addEventListener() {}, scrollTo() {}, ...extraWindow };
   const ctx = vm.createContext({ window, document: doc, fetch, console, Promise, Intl, URL, Date, Math, setTimeout, clearTimeout, setInterval, clearInterval, FormData: class {}, location: { replace() {}, search: "" } });
   for (const f of ["owner-dash.js", "store-training.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), ctx, { filename: f });
   const M = window.NOStoreTraining as { mount(p: unknown, c: unknown): void; unmount(): void; util: Record<string, (...a: unknown[]) => unknown> };
@@ -63,8 +63,8 @@ test("mount draws the course list with a New course form, from the owner proxy, 
   assert.equal(t.all((n) => /(^| )tr-/.test(n.attrs.class ?? "")).length, 0);
 });
 
-test("a course that is gone, or Training switched off, says so plainly", async () => {
-  assert.match((await open({})).text(), /Training is not available yet/);
+test("a course that is gone, or the Academy switched off, says so plainly", async () => {
+  assert.match((await open({})).text(), /Academy is not available yet/);
 });
 
 test("clicking a course's Edit opens the course editor in place, reading it through the proxy", async () => {
@@ -97,9 +97,78 @@ test("pure helpers: Philippine time, the course body, the live body, moving a ro
 });
 
 test("the Command Center's training item mounts this module: data-cc-mount, its panel, its scripts and sheet", () => {
-  assert.deepEqual(CC_MODULES.training, { global: "NOStoreTraining", scripts: ["js/tus.js", "js/store-training.js"], styles: ["css/pack-store-training.css"] });
+  assert.deepEqual(CC_MODULES.training, { global: "NOStoreTraining", scripts: ["js/tus.js", "js/funnel-player.js", "js/store-training.js"], styles: ["css/pack-store-training.css"] });
   const h = commandCenterContent(false).value;
   assert.match(h, /id="phq-sec-training" class="phq-sec" data-phq-sec="training" data-cc-mount="NOStoreTraining"[^>]*>[^]*?<div id="phq-training-panel"><\/div>/);
   const a = ccModuleAssets();
   assert.ok(a.scripts.includes("js/store-training.js") && a.scripts.indexOf("js/tus.js") < a.scripts.indexOf("js/store-training.js") && a.styles.includes("css/pack-store-training.css"));
+});
+
+/* ACADEMY-FIX-1 (ClickUp z8uq9mvgjp): "Training" is "Academy" in the Command Center; the lesson has no picture of its own; the lesson video preview is the funnel's player. */
+const READY_LESSON = { id: "l1", title: "Lesson 1", duration: "5:00", description: "", video_url: "", video: { kind: "stream", status: "ready", embed_url: "https://iframe.mediadelivery.net/embed/816560/0a1b2c3d-4e5f-6789-abcd-0123456789ab", needs_video: false }, image_url: "https://abc.public.blob.vercel-storage.com/training/old.png", active: true, order: 1 };
+const COURSE_ANSWERS = {
+  "GET /training/courses/": { status: 200, body: { courses: [COURSE] } },
+  "GET /training/courses/crs1/": { status: 200, body: { ...COURSE, image_url: null, modules: [{ id: "m1", title: "Basics", order: 1, active: true, lessons: [READY_LESSON] }] } },
+};
+async function openLesson(extraWindow: Record<string, unknown> = {}) {
+  const t = await open(COURSE_ANSWERS, extraWindow);
+  const edit = t.all((n) => n.tagName === "A" && n.attrs.href === "/training/course/?id=crs1")[0];
+  (t.panel as unknown as N).fire("click", { button: 0, target: edit });
+  for (let i = 0; i < 10; i++) await tick();
+  const editLesson = t.all((n) => n.tagName === "BUTTON" && n.textContent === "Edit")[0];
+  assert.ok(editLesson, "the lesson's Edit button");
+  editLesson.fire("click");
+  for (let i = 0; i < 4; i++) await tick();
+  return t;
+}
+
+test("the Academy: every store-owner-visible Training label of the module reads Academy; the Live trainings tab stays", async () => {
+  const src = readFileSync(path.join(PUBLIC, "js", "store-training.js"), "utf8");
+  for (const old of ["We couldn’t load Training", "Training is not available yet", "on their Training page"]) assert.ok(!src.includes(old), old);
+  assert.match(src, /We couldn’t load Academy/);
+  assert.match(src, /Academy is not available yet/);
+  assert.match(src, /nav\.setAttribute\("aria-label", "Academy"\)/);
+  const t = await open({ "GET /training/courses/": { status: 200, body: { courses: [COURSE] } } });
+  assert.ok(t.all((n) => n.tagName === "NAV" && n.attrs["aria-label"] === "Academy").length === 1);
+  assert.ok(t.text().includes("Live trainings"), "the Live trainings tab text stays");
+  assert.ok(!(await open({ "GET /training/courses/": { status: 503, body: {} } })).text().includes("Training"));
+  const h = commandCenterContent(false).value;
+  assert.match(h, /id="phq-sec-training"[^]*?>Academy</);
+  const item = COMMAND_CENTER_ITEMS.find((i) => i.key === "training")!; // the internal key stays "training"
+  assert.deepEqual([item.label, item.sub], ["Academy", "Your store's Academy"]);
+});
+
+test("the lesson editor has no Lesson picture: no field, no upload or remove step, no thumbnail in the row; the course cover picture stays", async () => {
+  const t = await openLesson();
+  assert.ok(t.text().includes("Edit lesson"), "the lesson form is open");
+  assert.ok(!/lesson picture/i.test(t.text()), "no Lesson picture field");
+  assert.equal(t.all((n) => /^te-lp/.test(n.attrs.id ?? "")).length, 0);
+  const form = t.all((n) => n.classList.contains("te-lesson-title"))[0] as unknown as { parentNode: N };
+  assert.deepEqual(form.parentNode.all((n) => n.tagName === "INPUT" && n.attrs.type === "file").map((n) => n.attrs.name), ["video"], "the only file input in the lesson form is the video");
+  assert.equal(t.all((n) => n.tagName === "IMG").length, 0, "the old lesson thumbnail is not drawn in the lesson row either");
+  // saving the lesson sends the lesson body only: no call to the lesson image route
+  const save = t.all((n) => n.tagName === "BUTTON" && n.textContent === "Save lesson")[0];
+  assert.ok(save);
+  const before = t.calls.length;
+  save.fire("click");
+  for (let i = 0; i < 6; i++) await tick();
+  assert.ok(!t.calls.slice(before).some((c) => /\/image/.test(c)), t.calls.join(" | "));
+  // the course editor still has its cover picture field
+  const course = await open(COURSE_ANSWERS);
+  (course.panel as unknown as N).fire("click", { button: 0, target: course.all((n) => n.tagName === "A" && n.attrs.href === "/training/course/?id=crs1")[0] });
+  for (let i = 0; i < 10; i++) await tick();
+  assert.ok(/cover picture/i.test(course.text()), "the Cover picture field stays");
+  assert.ok(/te-cover-file/.test(course.all((n) => n.tagName === "INPUT").map((n) => n.attrs.id ?? "").join(" ")));
+});
+
+test("the lesson video preview is the funnel player: muted autoplay with the green button, the restart with sound is the player's; without the script the plain frame is drawn", async () => {
+  const mounted: { src: string; title: string; hasButton: boolean; cls: string }[] = [], destroyed: number[] = [];
+  const FP = { preview: (box: N & { getAttribute(k: string): string | null; querySelector(s: string): unknown }) => { mounted.push({ src: String(box.getAttribute("data-fp-src")), title: String(box.getAttribute("data-fp-title")), hasButton: !!box.all((n) => n.attrs["data-fp-play"] === "1").length, cls: String(box.attrs.class) }); return { destroy: () => destroyed.push(1) }; } };
+  const t = await openLesson({ NOFunnelPlayer: FP });
+  assert.equal(mounted.length, 1);
+  assert.deepEqual([mounted[0].src, mounted[0].title, mounted[0].hasButton], [READY_LESSON.video.embed_url, "Lesson 1", true]);
+  assert.match(mounted[0].cls, /te-fp/);
+  assert.equal(t.all((n) => n.tagName === "IFRAME").length, 0, "no plain frame: the player script adds the frame");
+  const plain = await openLesson();
+  assert.equal(plain.all((n) => n.tagName === "IFRAME").length, 1, "no funnel script: the plain preview");
 });

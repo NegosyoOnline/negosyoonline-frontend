@@ -282,16 +282,20 @@ test("H8: a lesson opens inside the Partnership frame: rank hero and vertical me
 const STREAM_EMBED = "https://iframe.mediadelivery.net/embed/816560/0a1b2c3d-4e5f-6789-abcd-0123456789ab";
 const STREAM = (over: Record<string, unknown> = {}) => ({ kind: "stream", status: "ready", embed_url: STREAM_EMBED, needs_video: false, ...over });
 
-test("a ready Stream lesson plays the embed the API returns for the lesson's own library, and loads the watch script", async () => {
+test("a ready Stream lesson plays the embed the API returns for the lesson's own library, like the funnel, and loads the funnel player then the watch script", async () => {
   const body = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON({ video_url: null, video: STREAM() }))] })), "lsn_2"));
-  assert.ok(body.includes(`<iframe src="${STREAM_EMBED}"`));
-  assert.match(body, /<div class="tr-player" data-lesson-video="lsn_2" data-watch="1">/);
-  assert.match(body, /<script src="\/assets\/sante\/js\/lesson-watch\.js\?v=[0-9a-f]{8}"><\/script>/);
+  assert.match(body, new RegExp(`<div class="tr-player" data-lesson-video="lsn_2" data-watch="1" data-fp="1" data-fp-src="${STREAM_EMBED.replace(/[.]/g, "\\.")}" data-fp-title="[^"]*" data-fp-sandbox="1">`));
+  // the funnel's green button (hidden until the script shows it); the frame itself is added by js/funnel-player.js, with the plain iframe kept for no-script
+  assert.match(body, /<button type="button" class="pp-reel-play" data-fp-play="1" aria-label="Play video with sound" hidden><span class="pp-reel-icon"><svg viewBox="0 0 24 24" class="pp-reel-tri"/);
+  assert.ok(body.includes(`<noscript><iframe src="${STREAM_EMBED}"`));
+  assert.doesNotMatch(body.replace(/<noscript>[^]*?<\/noscript>/, ""), /<iframe/);
+  const funnel = body.search(/<script src="\/assets\/sante\/js\/funnel-player\.js\?v=[0-9a-f]{8}"><\/script>/), watch = body.search(/<script src="\/assets\/sante\/js\/lesson-watch\.js\?v=[0-9a-f]{8}"><\/script>/);
+  assert.ok(funnel > 0 && watch > funnel, "the funnel player loads before the watch script");
   assert.doesNotMatch(body, /Mark complete/);
   // another store's library is simply another embed_url: the page never builds one
   const other = "https://iframe.mediadelivery.net/embed/999001/0a1b2c3d-4e5f-6789-abcd-0123456789ab";
   const b2 = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON({ video_url: null, video: STREAM({ embed_url: other }) }))] })), "lsn_2"));
-  assert.ok(b2.includes(`<iframe src="${other}"`));
+  assert.ok(b2.includes(`data-fp-src="${other}"`) && b2.includes(`<noscript><iframe src="${other}"`));
 });
 
 test("a Stream lesson that is not ready, or whose embed is off the Stream host, shows no player and no watch script", async () => {
@@ -306,7 +310,7 @@ test("a legacy lesson keeps playing its link, with no watch script", async () =>
   for (const over of [{ video: { kind: "legacy", status: "", embed_url: YT, needs_video: false } }, {}]) {
     const body = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON(over))] })), "lsn_2"));
     assert.match(body, /<iframe src="https:\/\/www\.youtube\.com\/embed\/dQw4w9WgXcQ"/);
-    assert.doesNotMatch(body, /lesson-watch|data-watch/);
+    assert.doesNotMatch(body, /lesson-watch|data-watch|data-fp|funnel-player/); // YouTube does not speak the funnel's player.js: no preview, no button
   }
 });
 
@@ -356,12 +360,18 @@ test("the watch post refuses a bad percent, a bad body and a bad id before Djang
 
 const WATCH_JS = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "lesson-watch.js"), "utf8");
 
+/** The watch box: the funnel player (js/funnel-player.js) fires "nofp:mount" and "nofp:sound" on it; `fire` plays those events to the script. */
+function mkBox() {
+  const on: Record<string, (e: { detail: unknown }) => void> = {};
+  return { querySelector: () => ({}), getAttribute: () => "lsn_2", addEventListener: (n: string, f: (e: { detail: unknown }) => void) => { on[n] = f; }, fire: (n: string, detail: unknown = {}) => on[n]?.({ detail }) };
+}
+
 /** Runs the watch script against a fake Player.js and a fake fetch (`ok` decides whether the server takes a post, `answer` is what it says). */
 function runWatch(opts: { stream?: boolean; ok?: () => boolean; answer?: (percent: number) => Record<string, unknown>; doc?: Record<string, unknown> } = {}) {
   const posts: { url: string; percent: number; ended?: boolean }[] = [];
   const handlers: Record<string, (d?: unknown) => void> = {};
   const player = { on: (n: string, f: (d?: unknown) => void) => { handlers[n] = f; }, getDuration: (cb: (d: number) => void) => cb(200) };
-  const box = { querySelector: () => ({}), getAttribute: () => "lsn_2" };
+  const box = mkBox();
   const doc = opts.doc ?? { querySelector: (sel: string) => (opts.stream === false || sel !== '[data-watch="1"]' ? null : box), getElementById: () => null, head: { appendChild: (s: { onload: () => void }) => s.onload() }, createElement: () => ({}) };
   const fetchStub = (url: string, init: { body: string }) => {
     const sent = JSON.parse(init.body);
@@ -369,11 +379,15 @@ function runWatch(opts: { stream?: boolean; ok?: () => boolean; answer?: (percen
     const good = opts.ok ? opts.ok() : true;
     return Promise.resolve({ ok: good, json: () => Promise.resolve(opts.answer ? opts.answer(sent.percent) : { percent: sent.percent, completed: false, next_unlocked: false, next_lesson_id: null }) });
   };
-  new Function("document", "fetch", "playerjs", "setTimeout", WATCH_JS)(doc, fetchStub, { Player: function () { return player; } }, () => 0);
+  let made = 0;
+  new Function("document", "fetch", "playerjs", "setTimeout", WATCH_JS)(doc, fetchStub, { Player: function () { made += 1; return player; } }, () => 0);
   const settle = () => new Promise((r) => setTimeout(r, 0));
+  const watchBox = ((doc as { querySelector(s: string): unknown }).querySelector('[data-watch="1"]') ?? null) as ReturnType<typeof mkBox> | null;
   return {
-    posts, settle,
+    posts, settle, made: () => made,
     ready: () => handlers.ready?.(),
+    /** The member pressed the green button: it restarts from 0:00 with sound, and the player's first reading comes from the start. `stale` readings come first. */
+    sound: (stale: number[] = [], reloaded = false) => { watchBox?.fire("nofp:sound", { reloaded }); for (const pct of stale) handlers.timeupdate?.({ seconds: pct * 2, duration: 200 }); handlers.timeupdate?.({ seconds: 0, duration: 200 }); },
     at: async (pct: number) => { handlers.timeupdate?.({ seconds: pct * 2, duration: 200 }); await settle(); },
     ended: async () => { handlers.ended?.(); await settle(); },
   };
@@ -383,6 +397,7 @@ test("the watch script posts the furthest percent at each 10% step and at the en
   assert.equal(WATCH_SCRIPT, "js/lesson-watch.js");
   const w = runWatch();
   w.ready();
+  w.sound();
   for (const p of [3, 9.9]) await w.at(p);
   assert.equal(w.posts.length, 0, "nothing below the first step");
   await w.at(10);
@@ -404,6 +419,7 @@ test("the watch script posts the furthest percent at each 10% step and at the en
 test("the first crossing of 90% is always posted, and the end is posted even when 100 was already sent; a completed answer does not stop the later steps", async () => {
   const w = runWatch();
   w.ready();
+  w.sound();
   await w.at(89.9);
   assert.deepEqual(w.posts.map((p) => p.percent), [80]);
   await w.at(90);
@@ -414,12 +430,14 @@ test("the first crossing of 90% is always posted, and the end is posted even whe
   // a server that says completed at 90: later steps and the end are still posted, so the furthest percent stays true
   const done = runWatch({ answer: (p) => ({ percent: p, completed: p >= 90, next_unlocked: p >= 90, next_lesson_id: p >= 90 ? "lsn_3" : null }) });
   done.ready();
+  done.sound();
   await done.at(95);
   await done.at(100);
   await done.ended();
   assert.deepEqual(done.posts.map((p) => [p.percent, p.ended === true]), [[90, false], [100, false], [100, true]]);
   const full = runWatch({ answer: (p) => ({ percent: p, completed: p >= 90, next_unlocked: p >= 90, next_lesson_id: p >= 90 ? "lsn_3" : null }) });
   full.ready();
+  full.sound();
   for (const p of [10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100]) await full.at(p);
   await full.ended();
   await full.ended();
@@ -427,6 +445,7 @@ test("the first crossing of 90% is always posted, and the end is posted even whe
   // a jump straight to the end posts one 100 with ended
   const jump = runWatch();
   jump.ready();
+  jump.sound();
   await jump.ended();
   assert.deepEqual(jump.posts.map((p) => [p.percent, p.ended === true]), [[100, true]]);
 });
@@ -464,7 +483,7 @@ function livePage() {
   lock.q[".tr-ic"] = new El("span"); lock.q[".sr-only"] = new El("span"); lock.q[".sr-only"]!.parentNode = new El("div");
   const plistDone = new El("p", { text: "1 of 2 lessons complete", attrs: { "data-done": "1", "data-total": "2" } });
   const barI = new El("i"); const track = new El("div");
-  const box = { querySelector: () => ({}), getAttribute: () => "lsn_2" };
+  const box = mkBox();
   const known: Record<string, El> = {
     ".tr-plist .tr-ls-cur": cur, ".tr-lnav": nav, "#tr-next-lesson": nextBtn, "#tr-plist-done": plistDone,
     ".tr-plist-head .tr-bar i": barI, ".tr-plist-head .tr-bar": track, '.tr-plist .tr-ls-lock[data-lesson="lsn_3"]': lock,
@@ -483,6 +502,7 @@ test("when the answer says completed the page updates live: Next Lesson turns on
   const p = livePage();
   const w = runWatch({ doc: p.doc, answer: (pc) => ({ percent: pc, completed: pc >= 90, next_unlocked: pc >= 90, next_lesson_id: "lsn_3" }) });
   w.ready();
+  w.sound();
   await w.at(95);
   await w.at(100);
   await w.ended();
@@ -507,16 +527,59 @@ test("a completed answer with no next lesson ticks the lesson and the counts but
   const p = livePage();
   const w = runWatch({ doc: p.doc, answer: (pc) => ({ percent: pc, completed: true, next_unlocked: false, next_lesson_id: null }) });
   w.ready();
+  w.sound();
   await w.at(95);
   assert.ok(p.cur.classes.has("tr-ls-done"));
   assert.equal(p.nav.kids.find((k) => k.attrs["data-next-id"] === "lsn_3"), p.nextBtn);
   assert.equal(p.list.kids[1], p.lock);
 });
 
+test("ACADEMY-FIX-1: the muted preview posts no progress and completes nothing; progress counts only from the restart with sound, and a stale muted reading is not taken for it", async () => {
+  // the lesson opens in the funnel player's muted autoplay: readings and the end of that muted run are not the member watching
+  const muted = runWatch({ answer: (p) => ({ percent: p, completed: p >= 90, next_unlocked: p >= 90, next_lesson_id: "lsn_3" }) });
+  muted.ready();
+  for (const p of [10, 30, 60, 95, 100]) await muted.at(p);
+  await muted.ended();
+  assert.equal(muted.posts.length, 0, "a muted preview, even one that plays to the end, posts nothing");
+  // the member presses the green button: the video restarts from 0:00 with sound ("nofp:sound"); readings left over from the muted run (before it landed at 0:00) are ignored
+  muted.sound([60, 95]);
+  await muted.settle();
+  assert.equal(muted.posts.length, 0, "the restart itself posts nothing, and a stale 95% from the preview does not complete the lesson");
+  await muted.at(5);
+  assert.equal(muted.posts.length, 0);
+  await muted.at(10);
+  assert.deepEqual(muted.posts.map((p) => p.percent), [10]);
+  await muted.at(95);
+  await muted.ended();
+  assert.deepEqual(muted.posts.map((p) => [p.percent, p.ended === true]), [[10, false], [90, false], [100, true]]);
+  // a muted run that ends BEFORE the member presses anything (a short lesson) does not complete it either, even after the button
+  const short = runWatch();
+  short.ready();
+  await short.ended();
+  short.sound();
+  await short.settle();
+  assert.equal(short.posts.length, 0);
+  await short.ended();
+  assert.deepEqual(short.posts.map((p) => [p.percent, p.ended === true]), [[100, true]], "the end counts once the member has started it with sound");
+});
+
+test("ACADEMY-FIX-1: when the restart had to reload the frame (the funnel's fallback) the script links a new player to it, and still counts only from the sound start", async () => {
+  const w = runWatch();
+  w.ready();
+  assert.equal(w.made(), 1);
+  await w.at(40);
+  assert.equal(w.posts.length, 0);
+  w.sound([], true);
+  assert.equal(w.made(), 2, "a new player.js link after the reload");
+  await w.at(10);
+  assert.deepEqual(w.posts.map((p) => p.percent), [10]);
+});
+
 test("a step the server did not take is tried again at the next step; a page with no watch box does nothing", async () => {
   let up = false;
   const w = runWatch({ ok: () => up });
   w.ready();
+  w.sound();
   await w.at(10);
   up = true;
   await w.at(25);

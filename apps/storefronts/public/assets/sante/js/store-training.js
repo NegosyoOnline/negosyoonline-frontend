@@ -1,4 +1,4 @@
-/* The store owner's Training editor in the Command Center (ClickUp z8uq9m92fv, step 2b), ported from apps/dash/public/assets/js/training.js: the course
+/* The store owner's Academy editor in the Command Center (called Training until ClickUp z8uq9mvgjp) (ClickUp z8uq9m92fv, step 2b), ported from apps/dash/public/assets/js/training.js: the course
    list (Courses, Archive), the course editor (modules, lessons, order, on/off, pictures, the lesson video upload) and the live
    trainings. It is a Command Center module: window.NOStoreTraining = { mount(panel, { D }), unmount() }, mounted into #phq-training-panel on
    /dashboard/command-center/#training. The calls keep the dash's own paths ("/sites/<id>/training/..."); window.NOOwner (owner-dash.js) drops the site part and
@@ -6,7 +6,7 @@
    owner's own store. The pages of the dash (courses, a course, live) are screens of this one module: its links are handled here, never by the address bar,
    which the Command Center owns. Pictures are multipart posts through the same proxy. A lesson's video goes from the browser to Bunny Stream with the signed
    upload the API gives (tus.js), exactly as in the dash. Every status and string from the API reaches the page through textContent or D.el only.
-   The classes are te-* (the dash's te-*), so they never meet the member Training sheet. Plain ES5. */
+   The classes are te-* (the dash's te-*), so they never meet the member Academy sheet. Plain ES5. */
 (function () {
   var D = null, PANEL = null, QS = "";
   var token = 0, S = null, VIDEOS = {}; /* VIDEOS: lesson id -> the upload this page is running (phase, pct, error, abort, timer, paint, rowNote) */
@@ -251,7 +251,7 @@
     });
   }
   function setNav(on) { Array.prototype.forEach.call(document.querySelectorAll("[data-training-nav]"), function (n) { n.hidden = !on; }); }
-  /* The links stay hidden until the API shows Training is open for this site (a 404 means members are off or it is not a Santé site). */
+  /* The links stay hidden until the API shows the Academy is open for this site (a 404 means members are off or it is not a Santé site). */
   function probe() {
     D.call("GET", "/sites/", null, true).then(function (res) {
       if (res.status === 401) return;
@@ -270,7 +270,7 @@
   }
   function failedPanel(extra) {
     var r = clear(root()); r.removeAttribute("aria-busy");
-    var s = card("err", "We couldn’t load Training");
+    var s = card("err", "We couldn’t load Academy");
     s.setAttribute("role", "alert");
     var view = S ? S.view : "training";
     add(s, h("p", "te-lead", extra || "Check your connection and try again. Nothing was changed."), btn("Try again", "ghost", function () { show(view); }));
@@ -279,7 +279,7 @@
   }
   function unavailable() {
     var r = clear(root()); r.removeAttribute("aria-busy");
-    r.appendChild(add(card("off", "Training is not available yet"), h("p", "te-lead", "It is not open for this site right now. Nothing is wrong with your account.")));
+    r.appendChild(add(card("off", "Academy is not available yet"), h("p", "te-lead", "It is not open for this site right now. Nothing is wrong with your account.")));
     setNav(false);
   }
   function missingCourse() {
@@ -289,7 +289,7 @@
 
   /* The three linked tabs: Courses, Archive and Live trainings. */
   function tabs(active) {
-    var nav = h("nav", "te-tabs"); nav.setAttribute("aria-label", "Training");
+    var nav = h("nav", "te-tabs"); nav.setAttribute("aria-label", "Academy");
     [["courses", "Courses", href("/training/")], ["archive", "Archive", href("/training/", "tab=archive")], ["live", "Live trainings", href("/training/live/")]].forEach(function (t) {
       var a = D.el("a", { "class": "te-tab", href: t[2] }, t[1]);
       if (t[0] === active) a.setAttribute("aria-current", "page");
@@ -647,7 +647,6 @@
     up.disabled = j === 0; dn.disabled = j === n - 1;
     add(acts, btn("Edit", "ghost", function () { S.lesson = { module: m.id, id: l.id }; S.confirm = ""; render(); var t = byId("te-lt"); if (t) t.focus(); }), up, dn,
       btn(S.confirm === l.id ? "Confirm delete" : "Delete", "danger", function (b) { removeLesson(b, m, l); }));
-    var img = thumb(l.image_url); if (img) li.appendChild(img);
     return add(li, main, acts);
   }
   function reorderLesson(b, m, id, dir, lids) {
@@ -743,17 +742,28 @@
     var wrap = h("div", "te-field te-video-field"), body = h("div", "te-video-body"), chosen = null;
     var input = D.el("input", { "class": "te-input", type: "file", name: "video", accept: "video/*" });
     input.hidden = true; input.setAttribute("tabindex", "-1"); input.setAttribute("aria-hidden", "true");
+    var fp = null;
     function paint() {
       var l = id ? lessonById(id) : null, v = videoOf(l), st = id ? VIDEOS[id] : null, active = !!st && (st.phase === "uploading" || st.phase === "processing");
       var none = !l || !hasVideo(l);
+      if (fp) { fp.destroy(); fp = null; }
       clear(body);
       var head = h("p", "te-label", none ? "Add your video" : "Replace with your own video"); head.setAttribute("id", "te-lv-h");
       body.appendChild(head);
       if (l && needsVideo(l)) body.appendChild(h("p", "te-meta te-vreq", VIDEO_REQUIRED));
       if (v && v.kind === "stream" && v.status === "ready" && embedOk(v.embed_url)) {
-        var fr = D.el("iframe", { "class": "te-video", src: v.embed_url, title: l.title, allowfullscreen: "" });
-        fr.setAttribute("loading", "lazy"); fr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin"); fr.setAttribute("allow", "fullscreen; picture-in-picture; encrypted-media");
-        body.appendChild(fr);
+        /* The funnel's player (js/funnel-player.js, the bunny() helper of pack-landing.js): muted autoplay with the green play button on top; the button
+           restarts it from 0:00 with sound. It is a preview: nothing is posted anywhere. Without that script (an old page) the plain frame is drawn. */
+        var FP = window.NOFunnelPlayer;
+        if (FP && FP.preview) {
+          var pv = D.el("div", { "class": "te-video te-fp", "data-fp": "1", "data-fp-src": v.embed_url, "data-fp-title": l.title });
+          pv.appendChild(D.el("button", { "class": "pp-reel-play te-fp-play", type: "button", "data-fp-play": "1", "aria-label": "Play video with sound", hidden: "" }));
+          body.appendChild(pv); fp = FP.preview(pv);
+        } else {
+          var fr = D.el("iframe", { "class": "te-video", src: v.embed_url, title: l.title, allowfullscreen: "" });
+          fr.setAttribute("loading", "lazy"); fr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin"); fr.setAttribute("allow", "fullscreen; picture-in-picture; encrypted-media");
+          body.appendChild(fr);
+        }
       } else if (l && (v ? v.kind === "legacy" : l.video_url) && l.video_url) body.appendChild(h("p", "te-meta te-video-link", l.video_url));
       if (st && active) { var note = h("p", "te-meta te-vnote", videoLine(st)); note.setAttribute("role", "status"); body.appendChild(note); }
       else if (st && st.phase === "failed") { var er = h("p", "te-error", st.error || FAIL); er.setAttribute("role", "alert"); body.appendChild(er); }
@@ -783,13 +793,10 @@
     var desc = textarea("description", LESSON_DESC_MAX, 5); desc.value = l ? l.description || "" : "";
     var on = checkbox("te-lon", "Show to members", l ? l.active : true);
     add(s, field("te-lt", "Title", title), vf.node, field("te-ld", "Duration", dur, "Optional. Shown as typed, for example 6:30."), field("te-ldesc", "Description", desc, "Optional. Plain text; line breaks are kept."), on.wrap);
-    var pic = pictureControls(s, "lesson picture", l ? l.image_url : "", "te-lp");
-    var f = { title: title, duration: dur, description: desc, file: pic.file };
+    var f = { title: title, duration: dur, description: desc };
     add(s, add(h("div", "te-actions"), btn("Save lesson", "primary", function (b) {
       var built = buildLesson({ title: title.value, duration: dur.value, description: desc.value, active: on.box.checked });
-      var chosen = pic.file.files && pic.file.files[0] ? pic.file.files[0] : null, errors = built.errors || {}, pe = pictureError(chosen);
-      if (pe) errors.file = pe;
-      if (built.errors || pe) { showFields(f, errors); return; }
+      if (built.errors) { showFields(f, built.errors); return; }
       showFields(f, {});
       var mine = token; busy(b, true);
       D.call(l ? "PATCH" : "POST", l ? base() + "lessons/" + l.id + "/" : base() + "modules/" + m.id + "/lessons/", built.body, true).then(function (res) {
@@ -797,19 +804,9 @@
         if (!res.ok) { busy(b, false); if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, "We could not save the lesson. Please try again."), "error"); return; }
         var saved = res.data, waiting = l ? null : vf.pending(); /* a video chosen before the lesson existed goes up now, and the form stays open to show it */
         m.lessons = upsert(m.lessons, saved);
-        picture(base() + "lessons/" + saved.id + "/image/", chosen, pic.state.remove && !chosen, mine, function (final, failed) {
-          busy(b, false);
-          if (final) m.lessons = upsert(m.lessons, final);
-          if (failed) {
-            S.lesson = { module: m.id, id: saved.id }; render();
-            var box = byId("te-lp-file"); if (box) { markBad(box, failed); box.focus(); }
-            D.toast("Saved, but the picture was not added", failed, "error");
-            if (waiting) startUpload(saved.id, waiting, mine);
-            return;
-          }
-          if (waiting) { S.lesson = { module: m.id, id: saved.id }; render(); startUpload(saved.id, waiting, mine); D.toast("Saved", "The lesson was added."); say("Lesson saved."); return; }
-          S.lesson = null; render(); D.toast("Saved", l ? "The lesson was updated." : "The lesson was added."); say("Lesson saved.");
-        });
+        busy(b, false);
+        if (waiting) { S.lesson = { module: m.id, id: saved.id }; render(); startUpload(saved.id, waiting, mine); D.toast("Saved", "The lesson was added."); say("Lesson saved."); return; }
+        S.lesson = null; render(); D.toast("Saved", l ? "The lesson was updated." : "The lesson was added."); say("Lesson saved.");
       });
     }), btn("Cancel", "ghost", function () { S.lesson = null; render(); })));
     return s;
@@ -821,7 +818,7 @@
     r.appendChild(tabs("live"));
     if (S.editing) r.appendChild(liveForm(S.editing === "new" ? null : findLive(S.editing)));
     var s = card("live", "Live trainings");
-    add(s, h("p", "te-lead", "Your members see the next live training that has not ended on their Training page. A new one that is on rings their bell."));
+    add(s, h("p", "te-lead", "Your members see the next live training that has not ended on their Academy page. A new one that is on rings their bell."));
     if (!S.editing) s.appendChild(add(h("div", "te-actions"), btn("New live training", "primary", function () { S.editing = "new"; S.confirm = ""; render(); var t = byId("tl-title"); if (t) t.focus(); })));
     if (!S.live.length) s.appendChild(h("p", "te-meta", "No live trainings yet."));
     else {

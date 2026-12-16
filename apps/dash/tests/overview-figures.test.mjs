@@ -40,7 +40,7 @@ test("wiring: load() reads the overview after the setup read, stores it on lastD
   assert.match(DASH, /lastDash\.data\.kpis = /);
   assert.match(DASH, /var k = obj\(data\.kpis\)/);
   assert.match(DASH, /call\("GET", "\/sites\/" \+ encodeURIComponent\(first\.id\) \+ "\/overview\/", null, true\)/);
-  assert.match(HTML, /dashboard\.js\?v=20261217ov6/);
+  assert.match(HTML, /dashboard\.js\?v=20261217ov7/);
 });
 
 /* ---- the v2 cards (ClickUp z8uq9muqnv, H69-FIX-1): KPI tiles, Needs action, Order pipeline, Daily sales, per-funnel Traffic ---- */
@@ -117,11 +117,11 @@ test("Needs action: four cards in order, each a link; the pill is the total", ()
   assert.equal(cls(empty, "ov-pill").length, 0);
 });
 
-test("Order pipeline · live: four rows (no Awaiting approval), gold for booking, the legend and the return rate", () => {
+test("Order pipeline · month: four rows (no Awaiting approval), gold for booking, the legend and the return rate", () => {
   const p = C.pipelineCard(K);
-  assert.ok(p.textContent.includes("Order pipeline · live"));
+  assert.ok(p.textContent.includes("Order pipeline · December") && !p.textContent.includes("· live"));
   const labs = cls(p, "ov-pipe-lab").map((x) => x.textContent);
-  assert.deepEqual(labs, ["For booking", "Shipping", "Delivered (December)", "Rejected / RTS (December)"]);
+  assert.deepEqual(labs, ["For booking", "Shipping", "Delivered", "Rejected / RTS"]);
   assert.deepEqual(cls(p, "ov-pipe-n").map((x) => x.textContent), ["3", "4", "6", "1"]);
   assert.deepEqual(p.all((x) => x.tagName === "I").map((x) => x.classList.contains("ov-gold-bar")), [true, false, false, false]);
   assert.equal(p.all((x) => x.tagName === "I")[2].style.width, "100%");
@@ -215,4 +215,12 @@ test("Daily sales tooltip: no native title on the bars, one ov-tip element, fill
   assert.ok(tips[0].classList.contains("ov-tip-on"));
   cardsDoc.fire("pointerdown", { target: d });
   assert.equal(tips[0].classList.contains("ov-tip-on"), false);
+});
+
+test("Daily sales fills the row: the card is a flex column, the chart grows from a 140px minimum, and the phone block keeps 110px", () => {
+  const css = fs.readFileSync(new URL("../public/assets/css/dash.css", import.meta.url), "utf8");
+  assert.match(css, /body\.dash-app \.ov-daily \{ display: flex; flex-direction: column; \}/);
+  assert.match(css, /body\.dash-app \.ov-chart-wrap \{[^}]*flex: 1 1 auto;/);
+  assert.match(css, /body\.dash-app \.ov-bars \{[^}]*flex: 1 1 auto; min-height: 140px;/);
+  assert.match(css, /body\.dash-app \.ov-bars \{ flex: none; height: 110px; min-height: 110px; \}/);
 });

@@ -107,7 +107,7 @@ test("with a payload: all five cards draw, pesos are whole, nulls read - and the
   assert.ok(body.includes("−12% vs last month") && body.includes("November 2026"));
   assert.deepEqual(text(t.has("ov-need-num")), ["2", "1", "5", "4"]);
   assert.deepEqual(text(t.has("ov-pill")), ["12"]);
-  for (const s of ["Order pipeline · live", "Delivered (December)", "Return / rejection rate this month: —", "Daily sales — last 30 days", "₱900 total", "Top products this month", "Barley Pack", "₱18,000", "Preferred Pack", "Counted once per visitor."]) assert.ok(body.includes(s), s);
+  for (const s of ["Order pipeline · December", "Delivered", "Return / rejection rate this month: —", "Daily sales — last 30 days", "₱900 total", "Top products this month", "Barley Pack", "₱18,000", "Preferred Pack", "Counted once per visitor."]) assert.ok(body.includes(s), s);
   assert.doesNotMatch(body, /Awaiting approval|\(approve/);
   assert.doesNotMatch(body, /earning|withdraw|COD|Money to watch|Order Monitoring|Store visits/i);
   assert.equal(t.panel.childNodes.length, 1);
@@ -287,7 +287,7 @@ test("Order pipeline: four rows without Awaiting approval, the new legend; Daily
   const t = setup(OK({ kpis: KPIS }));
   t.api.mount(t.panel, { D: t.D });
   await tick();
-  assert.deepEqual(text(t.has("ov-pipe-lab")), ["For booking", "Shipping", "Delivered (December)", "Rejected / RTS (December)"]);
+  assert.deepEqual(text(t.has("ov-pipe-lab")), ["For booking", "Shipping", "Delivered", "Rejected / RTS"]);
   assert.deepEqual(text(t.has("ov-pipe-n")), ["5", "6", "7", "1"]);
   assert.ok(t.doc.body.textContent.includes("Gold = your move (book). Blue = courier."));
   const wrap = t.has("ov-bars")[0];
@@ -310,4 +310,12 @@ test("Order pipeline: four rows without Awaiting approval, the new legend; Daily
   assert.ok(tips[0].classList.contains("ov-tip-on"));
   (t.doc as unknown as { fire(t: string, e: unknown): void }).fire("pointerdown", { target: t.panel });
   assert.equal(tips[0].classList.contains("ov-tip-on"), false);
+});
+
+test("Daily sales fills the row: the card is a flex column, the chart grows from a 140px minimum, and the phone block keeps 110px", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-overview.css"), "utf8");
+  assert.match(css, /\.sms-app \.ov-daily \{ display: flex; flex-direction: column; \}/);
+  assert.match(css, /\.sms-app \.ov-chart-wrap \{[^}]*flex: 1 1 auto;/);
+  assert.match(css, /\.sms-app \.ov-bars \{[^}]*flex: 1 1 auto; min-height: 140px;/);
+  assert.match(css, /\.sms-app \.ov-bars \{ flex: none; height: 110px; min-height: 110px; \}/);
 });

@@ -114,7 +114,7 @@ test("rendered from the empty payload: 4 KPI tiles, 4 needs-action cards, and th
   assert.deepEqual(has(t.body, "ov-need-txt").map((n: { all: (f: (x: { tagName: string }) => boolean) => { textContent: string }[] }) => n.all((x) => x.tagName === "STRONG")[0].textContent), ["Payments to review", "Members registration", "Ready to book", "Unread messages"]);
   assert.equal(has(t.body, "ov-pill").length, 0);
   const text = t.body.textContent;
-  for (const s of ["Order pipeline · live", "Daily sales — last 30 days", "Top products this month", "Traffic and conversion", "No sales yet this month.", "No sales yet — your last 30 days will chart here.", "No visits yet this month."]) assert.ok(text.includes(s), s);
+  for (const s of ["Order pipeline · This month", "Daily sales — last 30 days", "Top products this month", "Traffic and conversion", "No sales yet this month.", "No sales yet — your last 30 days will chart here.", "No visits yet this month."]) assert.ok(text.includes(s), s);
   assert.doesNotMatch(text, /earning|withdraw|COD|Money to watch|Order Monitoring/i);
 });
 

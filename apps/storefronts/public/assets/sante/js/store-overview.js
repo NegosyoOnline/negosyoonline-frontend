@@ -214,10 +214,10 @@
     function pipelineCard(k) {
       var p = obj(k.pipeline), mon = s(p.month_label) || "This month";
       var rows = [["for_booking", "For booking", true], ["shipping", "Shipping", false],
-        ["delivered_month", "Delivered (" + mon + ")", false], ["rejected_rts_month", "Rejected / RTS (" + mon + ")", false]];
+        ["delivered_month", "Delivered", false], ["rejected_rts_month", "Rejected / RTS", false]];
       var max = Math.max.apply(null, rows.map(function (r) { return cnt(p[r[0]]); }));
       var box = card("ov-pipe-card", "h-pipe");
-      box.appendChild(el("h2", { id: "h-pipe", "class": "ov-card-title" }, "Order pipeline · live"));
+      box.appendChild(el("h2", { id: "h-pipe", "class": "ov-card-title" }, "Order pipeline · " + mon));
       var list = el("ul", { "class": "ov-pipe" });
       rows.forEach(function (r) {
         var v = num(p[r[0]]), li = el("li", { "class": "ov-pipe-row" });

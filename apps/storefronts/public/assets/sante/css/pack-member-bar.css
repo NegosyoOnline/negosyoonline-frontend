@@ -477,11 +477,11 @@ html[data-theme="dark"] body.mem { --mbn-bg: #141c18; --mbn-line: #2C3A33; --mbn
   .mbn-head { display: flex; align-items: center; justify-content: space-between; min-height: 52px; position: sticky; top: 0; z-index: 1; background: inherit; }
   .mbn-head h2 { margin: 0; font-size: 18px; }
   .mbn-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: -8px; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
-  .mbn-close:hover { background: rgb(10 161 74 / .08); }
+  @media (hover: hover) { .mbn-close:hover { background: rgb(10 161 74 / .08); } } /* hover boxes only where a real pointer hovers: a tap on touch leaves no sticky box (z8uq9muqtf) */
   .mbn-links { margin: 0; padding: 0; list-style: none; }
   .mbn-links-sep { margin-top: 6px; padding-top: 6px; border-top: 1px solid #E2E8F0; }
   .mbn-links a { display: flex; align-items: center; min-height: 48px; padding: 0 8px; border-radius: 10px; color: inherit; font-weight: 600; font-size: 16px; text-decoration: none; }
-  .mbn-links a:hover { background: rgb(10 161 74 / .08); }
+  @media (hover: hover) { .mbn-links a:hover { background: rgb(10 161 74 / .08); } }
   .mbn-links a[aria-current="page"] { color: var(--sante-green-hover,#00693A); font-weight: 800; background: rgb(10 161 74 / .08); }
   .mbn-links a:focus-visible, .mbn-logout:focus-visible, .mbn-close:focus-visible { outline: 3px solid var(--pk-focus,#03572d); outline-offset: -3px; }
   .mbn-legal { margin-top: 6px; padding-top: 6px; border-top: 1px solid #E2E8F0; }

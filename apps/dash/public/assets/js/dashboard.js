@@ -550,7 +550,7 @@
     /* Order pipeline · live (port of the TWC Order pipeline card): a bar per stage; gold is the owner's move, blue the courier's */
     function pipelineCard(k) {
       var p = obj(k.pipeline), mon = s(p.month_label) || "This month";
-      var rows = [["awaiting_approval", "Awaiting approval", true], ["for_booking", "For booking", true], ["shipping", "Shipping", false],
+      var rows = [["for_booking", "For booking", true], ["shipping", "Shipping", false],
         ["delivered_month", "Delivered (" + mon + ")", false], ["rejected_rts_month", "Rejected / RTS (" + mon + ")", false]];
       var max = Math.max.apply(null, rows.map(function (r) { return cnt(p[r[0]]); }));
       var box = card("ov-pipe-card", "h-pipe");
@@ -566,7 +566,7 @@
         list.appendChild(li);
       });
       box.appendChild(list);
-      box.appendChild(el("p", { "class": "ov-pipe-legend" }, "Gold = your move (approve · book). Blue = courier."));
+      box.appendChild(el("p", { "class": "ov-pipe-legend" }, "Gold = your move (book). Blue = courier."));
       var rate = num(p.return_rate_pct), rr = el("p", { "class": "ov-return-rate" }, "Return / rejection rate this month: ");
       rr.appendChild(el("strong", {}, rate === null ? "—" : rate.toFixed(1) + "%"));
       box.appendChild(rr);
@@ -582,15 +582,34 @@
       if (total !== null && total > 0) head.appendChild(el("span", { "class": "ov-total-pill" }, peso(total) + " total"));
       box.appendChild(head);
       if (!(total > 0) || !days.length) { box.appendChild(el("p", { "class": "ov-empty" }, "No sales yet — your last 30 days will chart here.")); return box; }
+      var wrap = el("div", { "class": "ov-chart-wrap" });
       var bars = el("div", { "class": "ov-bars", role: "img", "aria-label": "Daily sales for the last " + days.length + " days, " + peso(total) + " in total" });
+      /* One tooltip for the whole chart (the native title waits too long): shown at once on hover, on a tap for touch, kept inside the chart's width */
+      var tip = el("div", { "class": "ov-tip", "aria-hidden": "true" });
+      function showTip(b, text) {
+        tip.textContent = text; tip.classList.add("ov-tip-on");
+        var w = tip.offsetWidth || 0, max = wrap.clientWidth || 0, left = (b.offsetLeft || 0) + (b.offsetWidth || 0) / 2;
+        if (max > 0) left = Math.min(Math.max(left, w / 2), Math.max(max - w / 2, w / 2));
+        tip.style.left = left + "px";
+        tip.style.bottom = Math.max((wrap.clientHeight || 0) - (b.offsetTop || 0) + 6, 0) + "px";
+      }
+      function hideTip() { tip.classList.remove("ov-tip-on"); }
       days.forEach(function (x, i) {
         x = obj(x);
-        var amt = num(x.amount) || 0, p = num(x.pct) || 0;
-        var b = el("i", { "class": i === days.length - 1 ? "ov-today" : amt > 0 ? "ov-hi" : "", title: dayLabel(x.date) + " — " + (peso(amt) || "₱0"), "aria-hidden": "true" });
+        var amt = num(x.amount) || 0, p = num(x.pct) || 0, text = dayLabel(x.date) + " — " + (amt > 0 ? (peso(amt) || "₱0") : "No sales");
+        var b = el("i", { "class": i === days.length - 1 ? "ov-today" : amt > 0 ? "ov-hi" : "", "aria-hidden": "true" });
         b.style.height = Math.max(amt > 0 ? 4 : 2, p) + "%";
+        ["pointerenter", "pointermove", "pointerdown"].forEach(function (t) { b.addEventListener(t, function () { showTip(b, text); }); });
+        b.addEventListener("pointerleave", function (e) { if (!e || e.pointerType !== "touch") hideTip(); });
         bars.appendChild(b);
       });
-      box.appendChild(bars);
+      wrap.appendChild(bars); wrap.appendChild(tip);
+      document.addEventListener("pointerdown", function onAway(e) {
+        if (wrap.isConnected === false) { document.removeEventListener("pointerdown", onAway); return; }
+        var t = e && e.target;
+        if (!(t && t.parentNode === bars)) hideTip();
+      });
+      box.appendChild(wrap);
       var axis = el("div", { "class": "ov-axis" });
       axis.appendChild(el("span", {}, dayLabel(d.start) || dayLabel(obj(days[0]).date)));
       axis.appendChild(el("span", {}, dayLabel(obj(days[days.length - 1]).date)));

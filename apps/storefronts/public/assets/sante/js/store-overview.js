@@ -70,18 +70,20 @@
 
     function uploadDialog(opener, label) {
       var dlg = dialog("Upload the " + label + " list", opener), body = dlg.body;
-      body.appendChild(el("p", { "class": "ov-modal-note" }, "A .xlsx or .csv file with a Username and/or Mobile column. It replaces the " + label + " list."));
+      body.appendChild(el("p", { "class": "ov-modal-note" }, "Upload the order report (.xlsx or .csv) from your dashboard. Members whose CV adds up to 15 or more are on the SNS list. It replaces the SNS list."));
       var pick = el("input", { type: "file", accept: ".xlsx,.csv", "class": "ov-file", "aria-label": "Choose the " + label + " list" });
       body.appendChild(pick);
       var status = el("p", { "class": "ov-modal-status", role: "status" });
-      var go = el("button", { "class": "no-btn no-btn-primary", type: "button" }, "Upload");
+      var go = el("button", { "class": "no-btn no-btn-primary", type: "button" }, "Choose file");
       var row = el("div", { "class": "ov-modal-actions" });
       row.appendChild(go); body.appendChild(row); body.appendChild(status);
-      go.addEventListener("click", function () {
+      /* one action: the click opens the chooser at once (nothing before pick.click()); choosing a file uploads it. Cancelling the chooser does nothing. */
+      go.addEventListener("click", function () { pick.click(); });
+      pick.addEventListener("change", function () {
         var f = pick.files && pick.files[0];
-        if (!f) { status.textContent = "Choose the .xlsx or .csv list first."; return; }
-        if (!/\.(xlsx|csv)$/i.test(f.name || "")) { status.textContent = "That is not a .xlsx or .csv file."; return; }
-        go.disabled = true; go.setAttribute("aria-busy", "true"); status.textContent = "Uploading…";
+        if (!f) return;
+        if (!/\.(xlsx|csv)$/i.test(f.name || "")) { status.textContent = "That is not a .xlsx or .csv file."; pick.value = ""; return; }
+        go.disabled = true; go.setAttribute("aria-busy", "true"); status.textContent = "Uploading " + f.name + "…";
         var fd = new FormData(); fd.append("file", f, f.name);
         fetch(cfg.uploadUrl, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: fd }).then(function (r) {
           if (r.status === 401) { location.replace("/"); return; }
@@ -90,9 +92,9 @@
             if (r.ok && num(data.matched) !== null) { uploaded(dlg, data, label); cfg.refresh(); return; }
             var e = obj(data.error); /* the server's own sentence, as given */
             status.textContent = s(e.message) || "We could not read that file. Please try again.";
-            go.disabled = false; go.removeAttribute("aria-busy");
+            go.disabled = false; go.removeAttribute("aria-busy"); pick.value = "";
           });
-        }, function () { status.textContent = "We could not reach the server. Please check your connection and try again."; go.disabled = false; go.removeAttribute("aria-busy"); });
+        }, function () { status.textContent = "We could not reach the server. Please check your connection and try again."; go.disabled = false; go.removeAttribute("aria-busy"); pick.value = ""; });
       });
     }
     function uploaded(dlg, data, label) {

@@ -1,7 +1,7 @@
 /* The member's Training calls to Django (backend apps/training/api.py, routes under /storefront/v1/member/training/), all POST
    {host, token}. Same rules as src/lib/notices-api.ts: the member session travels as data; a 404 is "unavailable" (members are
    off, the host is not served, or the course or lesson is not this member's site); a 401 is "refused" (not signed in); a 409
-   lesson_locked is "refused" with that code; anything else is "failed". Every field is read defensively: a row the page cannot
+   lesson_locked and coming_soon (ACADEMY-STRUCTURE: a lesson with no video yet) are "refused" with that code; anything else is "failed". Every field is read defensively: a row the page cannot
    draw is left out, never half-drawn. */
 import { packPost, type Calls, type PackResult } from "./pack-api.ts";
 
@@ -9,14 +9,14 @@ type Args = { host: string; token: string };
 
 export type Ref = { id: string; title: string };
 export type Course = {
-  id: string; slug: string; title: string; description: string; image_url: string; coming_soon: boolean;
+  id: string; slug: string; title: string; description: string; image_url: string; coming_soon: boolean; always_open: boolean;
   completed_lessons: number; total_lessons: number; percent: number; module_count: number;
 };
 export type Resume = { course: Ref; id: string; title: string };
-export type LessonRow = { id: string; title: string; duration: string; image_url: string; completed: boolean; locked: boolean };
-export type Module = { id: string; title: string; module_number: number; completed_lessons: number; total_lessons: number; lessons: LessonRow[] };
+export type LessonRow = { id: string; title: string; duration: string; image_url: string; completed: boolean; locked: boolean; coming_soon: boolean };
+export type Module = { id: string; title: string; module_number: number; coming_soon: boolean; completed_lessons: number; total_lessons: number; lessons: LessonRow[] };
 export type CourseDetail = Course & { modules: Module[]; next_lesson: Ref | null };
-export type ModuleRef = Ref & { first_lesson_id: string; module_number: number };
+export type ModuleRef = Ref & { first_lesson_id: string; module_number: number; coming_soon: boolean };
 /** The lesson's video as the API describes it (R2): `embed_url` already names the lesson's own Bunny Stream library; the page never builds it. */
 export type Video = { kind: "stream" | "legacy" | "none"; status: string; embed_url: string; needs_video: boolean };
 export type Lesson = {
@@ -37,24 +37,24 @@ function ref(v: unknown): Ref | null {
 }
 function moduleRef(v: unknown): ModuleRef | null {
   const r = ref(v);
-  return r && record(v) && str(v.first_lesson_id) ? { ...r, first_lesson_id: str(v.first_lesson_id), module_number: num(v.module_number) } : null;
+  return r && record(v) && str(v.first_lesson_id) ? { ...r, first_lesson_id: str(v.first_lesson_id), module_number: num(v.module_number), coming_soon: v.coming_soon === true } : null;
 }
 function course(v: unknown): Course | null {
   if (!record(v) || !str(v.id) || !str(v.title)) return null;
   return {
     id: str(v.id), slug: str(v.slug), title: str(v.title), description: str(v.description), image_url: str(v.image_url),
-    coming_soon: v.coming_soon === true, completed_lessons: num(v.completed_lessons), total_lessons: num(v.total_lessons),
+    coming_soon: v.coming_soon === true, always_open: v.always_open === true, completed_lessons: num(v.completed_lessons), total_lessons: num(v.total_lessons),
     percent: Math.min(100, num(v.percent)), module_count: num(v.module_count),
   };
 }
 function row(v: unknown): LessonRow[] {
   if (!record(v) || !str(v.id) || !str(v.title)) return [];
-  return [{ id: str(v.id), title: str(v.title), duration: str(v.duration), image_url: str(v.image_url), completed: v.completed === true, locked: v.locked === true }];
+  return [{ id: str(v.id), title: str(v.title), duration: str(v.duration), image_url: str(v.image_url), completed: v.completed === true, locked: v.locked === true, coming_soon: v.coming_soon === true }];
 }
 function moduleOf(v: unknown): Module[] {
   if (!record(v) || !str(v.id) || !str(v.title)) return [];
   return [{
-    id: str(v.id), title: str(v.title), module_number: num(v.module_number), completed_lessons: num(v.completed_lessons), total_lessons: num(v.total_lessons),
+    id: str(v.id), title: str(v.title), module_number: num(v.module_number), coming_soon: v.coming_soon === true, completed_lessons: num(v.completed_lessons), total_lessons: num(v.total_lessons),
     lessons: Array.isArray(v.lessons) ? v.lessons.flatMap(row) : [],
   }];
 }

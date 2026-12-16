@@ -341,7 +341,7 @@ test("saving the course sends title, description and active, trimmed; a picture 
   await d.click(d.press(d.root(), "Save course"));
   const patch = d.calls.find((c) => c.method === "PATCH");
   assert.equal(patch.path, T + "courses/crs_1/");
-  assert.deepEqual(patch.body, { title: "New title", description: "About", active: false });
+  assert.deepEqual(patch.body, { title: "New title", description: "About", active: false, always_open: false });
   const up = d.calls.find((c) => c.path === T + "courses/crs_1/image/");
   assert.equal(up.method, "POST");
   assert.ok(up.form.get("file"));
@@ -802,8 +802,8 @@ test("leaving a page empties it and ignores an answer that arrives late", async 
 
 /* ---------- video required (CP-1 R2 fix round 2) ---------- */
 
-const NEED = "Every lesson needs a video before members can see this course.";
-const REQ = "Video required. Upload a video before members can see this lesson.";
+const NEED = "Lessons without a video show Coming soon to members until you add one.";
+const REQ = "Video required. Members see Coming soon until you upload one.";
 const offTree = () => { const t = videoTree(); t.active = false; return t; };
 
 test("the lesson editor says Video required when the lesson has no ready video, and not when it has one", async () => {
@@ -841,17 +841,14 @@ test("with every lesson holding a video, the course details show no video note",
   assert.ok(!d.root().textContent.includes(NEED));
 });
 
-test("Show to members refused with video_required shows the message and the lessons, keeps the box unticked, and nothing is applied", async () => {
+test("Show to members is no longer refused for lessons without a video (ACADEMY-STRUCTURE): the save goes through and the reminder stays", async () => {
   const d = boot({ view: "training-course", tree: offTree(), search: "?id=crs_1" }); await d.open();
   d.check("tr-active", true);
-  d.s.answer = { status: 400, body: { code: "video_required", detail: NEED, lessons: [{ id: "les_need", title: "Needs" }, { id: "les_x", title: "Other lesson" }] } };
   await d.click(d.press(d.root(), "Save course"));
-  const text = d.root().textContent;
-  assert.ok(text.includes(NEED) && text.includes("Needs") && text.includes("Other lesson"));
-  assert.equal(d.$("tr-active").checked, false);
-  assert.equal(d.toasts.length, 0);
-  assert.equal(d.calls.filter((c) => c.method === "PATCH").length, 1);
-  assert.equal(d.calls.filter((c) => c.path.includes("/image/")).length, 0);
+  const patch = d.calls.find((c) => c.method === "PATCH");
+  assert.equal(patch.body.active, true);
+  assert.ok(d.toasts.some((t) => t.startsWith("Saved")));
+  assert.ok(!d.root().textContent.includes("Every lesson needs a video"));
 });
 
 test("a copied course that is Off and has lessons without a video shows the same rule", async () => {

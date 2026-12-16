@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { homePage, type Dash } from "../src/lib/dashboard-flow.ts";
 import { TRAINING_PAGES, WATCH_SCRIPT, coursePage, lessonPage, lessonWatchPost, trainingPage } from "../src/lib/training-flow.ts";
-import { durationText, embedUrl, liveWhen, resumeCard } from "../src/views/sante/training.ts";
+import { durationText, embedUrl, liveWhen, resumeCard, resumeLesson } from "../src/views/sante/training.ts";
 import nextConfig from "../next.config.ts";
 import { SITE } from "./site.ts";
 
@@ -44,7 +44,7 @@ const LOCKED = ok({ pack: { order_number: "SP-1", payment_status: "rejected", pa
   lock: { reason_label: "Amount does not match", other_text: "", resubmitted: false, accounts: [] } }, registration: null });
 const BLOB = "https://abc123.public.blob.vercel-storage.com/training/a.png";
 
-const COURSE = (over: Record<string, unknown> = {}) => ({ id: "crs_1", slug: "app", title: "How to use the <App>", description: "Start here.", image_url: BLOB, order: 1, coming_soon: false, completed_lessons: 1, total_lessons: 4, percent: 25, module_count: 2, ...over });
+const COURSE = (over: Record<string, unknown> = {}) => ({ id: "crs_1", slug: "app", title: "How to use the <App>", description: "Start here.", image_url: BLOB, order: 1, coming_soon: false, always_open: false, completed_lessons: 1, total_lessons: 4, percent: 25, module_count: 2, ...over });
 const SOON = COURSE({ id: "crs_2", slug: "earn", title: "Ways to Earn", description: "", image_url: null, coming_soon: true, completed_lessons: 0, total_lessons: 0, percent: 0, module_count: 0 });
 const RESUME = { course: { id: "crs_1", title: "How to use the <App>" }, id: "lsn_2", title: "Place an order" };
 const LIVE = { id: "liv_1", title: "Weekly <Q&A>", starts_at: "2026-11-20T11:00:00Z", duration_minutes: 90, description: "Bring questions.", join_url: "https://meet.example.test/room", thumbnail_url: BLOB };
@@ -625,4 +625,43 @@ test("no menu, page or script of the member dashboard links to the removed Train
   for (const f of ["src/views/sante/partnership.ts", "src/views/sante/member-home.ts", "public/assets/sante/js/pack-partnership.js"]) {
     assert.doesNotMatch(src(f).replace(/EARN_ENTRY_PATH/g, ""), /href="\/dashboard\/training\/"|\$\{TRAINING_PATH\}/, f);
   }
+});
+
+/* ---- ACADEMY-STRUCTURE (16 Dec 2026): Coming soon lessons and modules ------------------------------------------------ */
+
+const SOON_DETAIL = COURSE({
+  completed_lessons: 0, total_lessons: 1, percent: 0, module_count: 2,
+  modules: [
+    { id: "mdl_1", title: "Welcome to TWC", order: 1, module_number: 1, coming_soon: true, completed_lessons: 0, total_lessons: 0, lessons: [ROW("lsn_1", { coming_soon: true, duration: "" })] },
+    { id: "mdl_2", title: "Page Setup", order: 2, module_number: 2, coming_soon: false, completed_lessons: 0, total_lessons: 1, lessons: [ROW("lsn_2"), ROW("lsn_3", { coming_soon: true, duration: "" })] },
+  ],
+  next_lesson: { id: "lsn_2", title: "Lesson lsn_2" },
+});
+
+test("the course page shows a Coming soon module and lesson rows without a link, and uses the API totals", async () => {
+  const body = await text(await coursePage(dashOf(fake({ ...mkBase(), "member/training/courses/crs_1": [ok(SOON_DETAIL)] })), "crs_1"));
+  assert.match(body, /data-tr="module-coming-soon">Coming Soon<\/span>/);
+  assert.match(body, /0 of 1 lesson/);
+  for (const id of ["lsn_1", "lsn_3"]) {
+    assert.match(body, new RegExp(`<div class="tr-ls tr-ls-lock" data-lesson="${id}" data-coming-soon="1"><span class="sr-only">Coming soon: </span>`));
+    assert.doesNotMatch(body, new RegExp(`href="/dashboard/training/lesson/${id}/`));
+  }
+  assert.match(body, /href="\/dashboard\/training\/lesson\/lsn_2\/\?c=crs_1"/);
+  assert.equal(resumeLesson(SOON_DETAIL as never), "lsn_2");
+  assert.equal(resumeLesson({ ...SOON_DETAIL, next_lesson: null, modules: [(SOON_DETAIL as unknown as { modules: unknown[] }).modules[0]] } as never), "");
+});
+
+test("a lesson answering 409 coming_soon shows the Coming soon page (200, not an error page), with the module list when the course is in the address", async () => {
+  const url = "http://www.santetest.com/dashboard/training/lesson/lsn_3/?c=crs_1";
+  const r = await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_3": [err(409, "coming_soon")], "member/training/courses/crs_1": [ok(SOON_DETAIL)] }), TOKEN, new Request(url)), "lsn_3");
+  assert.equal(r.status, 200);
+  const body = await text(r);
+  assert.match(body, /data-tr="lesson-coming-soon" data-module="mdl_2"/);
+  assert.match(body, /Coming Soon: Module 2: Page Setup/);
+  assert.doesNotMatch(body, /<iframe|Lesson locked|Finish the lesson/);
+  const plain = await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_3": [err(409, "coming_soon")] })), "lsn_3");
+  assert.equal(plain.status, 200);
+  const plainBody = await text(plain);
+  assert.match(plainBody, /data-tr="lesson-coming-soon"/);
+  assert.match(plainBody, /Back to Academy/);
 });

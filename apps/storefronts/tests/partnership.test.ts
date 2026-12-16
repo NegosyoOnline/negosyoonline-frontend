@@ -187,6 +187,28 @@ test("Settings is gone from the Partnership menu and page (no Membership badge c
   assert.doesNotMatch(none, /phq-sec-settings|data-phq-tab="settings"/);
 });
 
+test("Academy: an always_open course with no playable lesson is never locked and its button opens its first lesson (the Coming soon page); the others stay locked", async () => {
+  const courses = ok({ courses: [
+    COURSE({ id: "crs_1", percent: 0, completed_lessons: 0 }),
+    COURSE({ id: "crs_3", title: "How-to", always_open: true, coming_soon: false, total_lessons: 0, percent: 0, completed_lessons: 0, module_count: 2 }),
+    COURSE({ id: "crs_5", title: "Meta", coming_soon: true, total_lessons: 0, percent: 0, completed_lessons: 0, module_count: 4 }),
+  ], resume: null });
+  const soon = (id: string) => ({ id, title: `Lesson ${id}`, duration: "", image_url: "", completed: false, locked: false, coming_soon: true });
+  const replies = { ...base({}, courses), "member/training/courses/crs_3": [DETAIL("crs_3", { always_open: true, total_lessons: 0, modules: [
+    { id: "ma", title: "A", module_number: 1, coming_soon: true, completed_lessons: 0, total_lessons: 0, lessons: [soon("les_a")] },
+    { id: "mb", title: "B", module_number: 2, coming_soon: true, completed_lessons: 0, total_lessons: 0, lessons: [soon("les_b")] }] })] };
+  const f = fake(replies);
+  const h = await text(await partnershipPage(dashOf(f)));
+  const card3 = h.slice(h.indexOf('data-course="crs_3"'), h.indexOf('data-course="crs_5"'));
+  assert.doesNotMatch(card3, /Coming Soon|course-locknote/);
+  assert.match(card3, /2 modules/);
+  assert.match(card3, /href="\/dashboard\/training\/lesson\/les_a\/\?c=crs_3"[^>]*>Open/);
+  assert.match(h, /<article class="course" data-course="crs_3">/);
+  assert.match(h, /<article class="course locked" data-course="crs_5"/);
+  assert.match(h.slice(h.indexOf('data-course="crs_5"')), /Coming Soon/);
+  assert.ok(!f.calls.some((c) => c.path === "member/training/courses/crs_5"));
+});
+
 test("no earnings, commission or payout display", async () => {
   const h = LABELLED(HUB) + (await text(await partnershipPage(dashOf(fake(base())))));
   assert.doesNotMatch(h, /commission|payout|earning|₱/i);

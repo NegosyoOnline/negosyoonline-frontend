@@ -18,7 +18,7 @@ export const TRAINING_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The lesson a course opens at: the API's next lesson, else the first lesson not done, else the first. "" when the course has no lessons. */
 export function resumeLesson(c: CourseDetail): string {
-  const all = c.modules.flatMap((m) => m.lessons);
+  const all = c.modules.flatMap((m) => m.lessons).filter((l) => !l.coming_soon); // a Coming soon lesson cannot be opened
   return c.next_lesson?.id ?? all.find((l) => !l.completed && !l.locked)?.id ?? all[0]?.id ?? "";
 }
 
@@ -137,11 +137,13 @@ export function universityContent(live: Live | null, resume: Resume | null, cour
 }
 
 function lessonRowMarkup(l: LessonRow, courseId: string, current = "", next = ""): Markup {
-  const icon = l.completed ? CHECK : l.locked ? LOCK : PLAY;
-  const state = l.completed ? "done" : l.locked ? "lock" : "open";
+  const soon = l.coming_soon;
+  const icon = l.completed ? CHECK : l.locked || soon ? LOCK : PLAY;
+  const state = l.completed ? "done" : l.locked || soon ? "lock" : "open";
   const tag = l.id === current ? html`<span class="tr-now">Now</span>` : l.id === next && !l.completed ? html`<span class="tr-now">Up next</span>` : "";
-  const inner = html`<span class="tr-ic" aria-hidden="true">${icon}</span><span class="tr-lt">${l.title}</span>${tag}${l.duration ? html`<span class="tr-ld">${l.duration}</span>` : ""}`;
+  const inner = html`<span class="tr-ic" aria-hidden="true">${icon}</span><span class="tr-lt">${l.title}</span>${tag}${soon ? html`<span class="tr-ld" data-tr="coming-soon">${COMING_SOON}</span>` : l.duration ? html`<span class="tr-ld">${l.duration}</span>` : ""}`;
   const cls = `tr-ls tr-ls-${state}${l.id === current ? " tr-ls-cur" : ""}`;
+  if (soon) return html`<div class="${cls}" data-lesson="${l.id}" data-coming-soon="1"><span class="sr-only">Coming soon: </span>${inner}</div>`;
   if (l.locked) return html`<div class="${cls}" data-lesson="${l.id}"${current ? html` data-unlock-href="${lessonHref(l.id, courseId)}"` : ""}><span class="sr-only">Locked: </span>${inner}</div>`;
   return html`<a class="${cls}" href="${lessonHref(l.id, courseId)}" data-lesson="${l.id}"${l.id === current ? html` aria-current="page"` : ""}>${l.completed ? html`<span class="sr-only">Completed: </span>` : ""}${inner}</a>`;
 }
@@ -168,8 +170,8 @@ export function courseContent(c: CourseDetail): Markup {
     const full = m.total_lessons > 0 && m.completed_lessons >= m.total_lessons;
     return html`<details class="tr-mod${full ? " tr-mod-done" : ""}" data-module="${m.id}"${i === openAt ? html` open` : ""}>
     <summary class="tr-mod-h"><span class="tr-mod-n">${full ? CHECK : String(m.module_number || i + 1)}</span>
-      <span class="tr-mod-tx"><h2 id="tr-m-${m.id}">Module ${m.module_number || i + 1}: ${m.title}</h2><span class="tr-mod-s">${plural(m.total_lessons, "lesson")}</span></span>
-      <span class="tr-count${full ? " tr-count-full" : ""}">${m.completed_lessons} / ${m.total_lessons}${full ? " \u2713" : ""}</span><span class="tr-chev" aria-hidden="true"></span></summary>
+      <span class="tr-mod-tx"><h2 id="tr-m-${m.id}">Module ${m.module_number || i + 1}: ${m.title}</h2><span class="tr-mod-s">${m.coming_soon ? COMING_SOON : plural(m.total_lessons, "lesson")}</span></span>
+      ${m.coming_soon ? html`<span class="tr-count" data-tr="module-coming-soon">${COMING_SOON}</span>` : html`<span class="tr-count${full ? " tr-count-full" : ""}">${m.completed_lessons} / ${m.total_lessons}${full ? " \u2713" : ""}</span>`}<span class="tr-chev" aria-hidden="true"></span></summary>
     <div class="tr-mod-b">${m.lessons.map((l) => lessonRowMarkup(l, c.id, "", nextId))}</div>
   </details>`;
   }) : html`<section class="md-card"><p>No lessons here yet.</p></section>`}
@@ -264,6 +266,7 @@ export function lockedModuleContent(c: CourseDetail, lessonId: string): Markup |
   const at = c.modules.findIndex((m) => m.lessons.some((l) => l.id === lessonId));
   if (at < 0) return null;
   const m = c.modules[at];
+  const soon = m.lessons.find((l) => l.id === lessonId)?.coming_soon === true; // ACADEMY-STRUCTURE: no video yet, not a lock
   const first = (x: CourseDetail["modules"][number] | undefined): string => x?.lessons[0]?.id ?? "";
   const prev = c.modules[at - 1];
   const next = c.modules[at + 1];
@@ -271,15 +274,15 @@ export function lockedModuleContent(c: CourseDetail, lessonId: string): Markup |
   const done = m.lessons.filter((x) => x.completed).length;
   const total = m.lessons.length;
   const percent = total ? Math.round((done / total) * 100) : 0;
-  return html`<div class="tr-page tr-in-phq" data-tr="lesson-locked" data-module="${m.id}">
+  return html`<div class="tr-page tr-in-phq" data-tr="${soon ? "lesson-coming-soon" : "lesson-locked"}" data-module="${m.id}">
   <a class="tr-crumb" href="${ACADEMY_PATH}" data-tr="back">&larr; Back to Academy</a>
   <div class="tr-lgrid">
     <div>
-      <div class="tr-player tr-player-msg"><p>${LOCK} Module ${number(m, at)}: ${m.title} is locked.</p></div>
+      <div class="tr-player tr-player-msg"><p>${LOCK} ${soon ? html`${COMING_SOON}: Module ${number(m, at)}: ${m.title}` : html`Module ${number(m, at)}: ${m.title} is locked.`}</p></div>
       <section class="tr-lmeta">
         <h1>Module ${number(m, at)}: ${m.title}</h1>
         <p class="tr-meta">${plural(total, "lesson")}</p>
-        <p class="tr-unlock"><span aria-hidden="true">&#128275;</span><span>${LOCKED_LINE} Lessons unlock in order: watch at least 90% of a lesson to unlock the next one.</span></p>
+        ${soon ? "" : html`<p class="tr-unlock"><span aria-hidden="true">&#128275;</span><span>${LOCKED_LINE} Lessons unlock in order: watch at least 90% of a lesson to unlock the next one.</span></p>`}
       </section>
     </div>
     <aside class="tr-plist" aria-label="Lessons in this module">
@@ -291,6 +294,13 @@ export function lockedModuleContent(c: CourseDetail, lessonId: string): Markup |
       </div>
     </aside>
   </div>
+</div>`;
+}
+
+/** A Coming soon lesson (409 coming_soon) when the course cannot be read: a plain message and the way back. */
+export function comingSoonContent(): Markup {
+  return html`<div class="tr-page tr-in-phq" data-tr="lesson-coming-soon"><h2 class="tr-h2">${COMING_SOON}</h2>
+  <p>This lesson is coming soon.</p><p><a class="md-app-btn" href="${ACADEMY_PATH}">Back to Academy</a></p>
 </div>`;
 }
 

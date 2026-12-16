@@ -208,12 +208,29 @@ export function playerSrc(l: Lesson): string {
   return embedUrl(l.video.kind === "legacy" && l.video.embed_url ? l.video.embed_url : l.video_url);
 }
 
+/** The funnel's play icon (pack-landing.ts, .pp-reel-icon), the same SVG; js/funnel-player.js fills it in when the button is empty. */
+const FUNNEL_PLAY = html`<span class="pp-reel-icon"><svg viewBox="0 0 24 24" class="pp-reel-tri" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.2-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg></span>`;
+
+/** A Bunny Stream address (the only host whose embed speaks player.js, so the only one the funnel player drives). */
+export function isBunnyEmbed(src: string): boolean {
+  try { return new URL(src).hostname === "iframe.mediadelivery.net"; } catch { return false; }
+}
+
 function player(l: Lesson): Markup {
   const src = playerSrc(l);
   if (!src) return html`<div class="tr-player tr-player-msg"><p>The video for this lesson is not available yet.</p></div>`;
-  return html`<div class="tr-player" data-lesson-video="${l.id}"${l.video.kind === "stream" ? html` data-watch="1"` : ""}><iframe src="${src}" title="${l.title}" loading="lazy" allowfullscreen
+  const watch = l.video.kind === "stream" ? html` data-watch="1"` : "";
+  const frame = (extra: Markup) => html`<iframe src="${src}" title="${l.title}" loading="lazy" allowfullscreen
     allow="fullscreen; picture-in-picture; encrypted-media" sandbox="allow-scripts allow-same-origin allow-presentation"
-    referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+    referrerpolicy="strict-origin-when-cross-origin"></iframe>${extra}`;
+  // A Bunny lesson plays like the funnel's reels (ACADEMY-FIX-1): js/funnel-player.js adds the iframe, muted autoplay, with the green play button on top that
+  // restarts it from 0:00 with sound; under reduced motion only the button. The plain iframe stays for a browser without script.
+  if (isBunnyEmbed(src)) {
+    return html`<div class="tr-player" data-lesson-video="${l.id}"${watch} data-fp="1" data-fp-src="${src}" data-fp-title="${l.title}" data-fp-sandbox="1">
+  <button type="button" class="pp-reel-play" data-fp-play="1" aria-label="Play video with sound" hidden>${FUNNEL_PLAY}</button>
+  <noscript>${frame(html``)}</noscript></div>`;
+  }
+  return html`<div class="tr-player" data-lesson-video="${l.id}"${watch}>${frame(html``)}</div>`;
 }
 
 /** /dashboard/training/lesson/<id>/: the player, the lesson list (sticky), previous/next module and Next Lesson. */

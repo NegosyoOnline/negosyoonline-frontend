@@ -11,11 +11,13 @@ import { redirect } from "./member.ts";
 import { PARTNERSHIP_SCRIPT, PARTNERSHIP_STYLE, partnershipFrameData } from "./partnership-flow.ts";
 import { academyLessonCard, partnershipFrame } from "../views/sante/partnership.ts";
 import { chrome, memberDocument } from "../views/sante/member.ts";
-import { ACADEMY_PATH, TRAINING_ID, courseContent, lessonHref, resumeLesson, lessonContent, comingSoonContent, lockedContent, lockedModuleContent, playerSrc, universityContent } from "../views/sante/training.ts";
+import { ACADEMY_PATH, TRAINING_ID, courseContent, lessonHref, resumeLesson, lessonContent, comingSoonContent, lockedContent, lockedModuleContent, playerSrc, isBunnyEmbed, universityContent } from "../views/sante/training.ts";
 import type { Markup } from "./html.ts";
 
 /** The script that posts how far a member has watched a Stream lesson (it loads Player.js itself, like pack-visit.js). */
 export const WATCH_SCRIPT = "js/lesson-watch.js";
+/** The funnel's player (bunny(), muted autoplay, the green play button; shared with pack-landing.js): a Bunny lesson loads it before the watch script (ACADEMY-FIX-1). */
+export const FUNNEL_SCRIPT = "js/funnel-player.js";
 
 /** The Training index and the course module list no longer show (Coach Ed, PARTNER-HQ-FIX-1, 2026-12-01): they go to Academy and the lessons. Flip to true to bring both pages back. */
 export const TRAINING_PAGES = { enabled: false };
@@ -98,8 +100,10 @@ export async function lessonPage(d: Dash, id: string): Promise<Response> {
   const r = await memberLesson({ ...args(d), id }, d.calls);
   if (r.state === "refused" && r.status === 409) return lockedLessonPage(d, g, id, r.code === "coming_soon");
   if (r.state !== "ok") return ended(d, r);
-  const watched = r.lesson.video.kind === "stream" && playerSrc(r.lesson) !== "";
-  return lessonDocument(d, g.member, g.name, r.lesson.title, lessonContent(r.lesson), 200, watched ? [WATCH_SCRIPT] : []);
+  const src = playerSrc(r.lesson);
+  const watched = r.lesson.video.kind === "stream" && src !== "";
+  const scripts = [...(isBunnyEmbed(src) ? [FUNNEL_SCRIPT] : []), ...(watched ? [WATCH_SCRIPT] : [])];
+  return lessonDocument(d, g.member, g.name, r.lesson.title, lessonContent(r.lesson), 200, scripts);
 }
 
 const json = (body: Record<string, unknown>, status: number): Response =>

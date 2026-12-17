@@ -51,7 +51,7 @@ test("the overview route is owner-only: POST goes to Django's owner route, GET i
   assert.equal(notOwner.status, 404);
 });
 
-type N = { fire(t: string): void; all(f: (n: N) => boolean): N[]; appendChild(n: N): N; setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; classList: { contains(c: string): boolean }; childNodes: unknown[]; textContent: string; tagName: string };
+type N = { fire(t: string, e?: object): void; all(f: (n: N) => boolean): N[]; appendChild(n: N): N; setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; classList: { contains(c: string): boolean }; childNodes: unknown[]; textContent: string; tagName: string };
 type Doc = { title: string; body: N; createElement(t: string): N };
 type Res = { ok: boolean; status: number; data: unknown };
 class FakeFD { parts: unknown[][] = []; append(k: string, v: unknown, n?: string) { this.parts.push([k, v, n]); } }
@@ -107,7 +107,8 @@ test("with a payload: all five cards draw, pesos are whole, nulls read - and the
   assert.ok(body.includes("−12% vs last month") && body.includes("November 2026"));
   assert.deepEqual(text(t.has("ov-need-num")), ["2", "1", "5", "4"]);
   assert.deepEqual(text(t.has("ov-pill")), ["12"]);
-  for (const s of ["Order pipeline · live", "Delivered (December)", "Return / rejection rate this month: —", "Daily sales — last 30 days", "₱900 total", "Top products this month", "Barley Pack", "₱18,000", "Preferred Pack", "Counted once per visitor."]) assert.ok(body.includes(s), s);
+  for (const s of ["Order pipeline · December", "Delivered", "Return / rejection rate this month: —", "Daily sales — last 30 days", "₱900 total", "Top products this month", "Barley Pack", "₱18,000", "Preferred Pack", "Counted once per visitor."]) assert.ok(body.includes(s), s);
+  assert.doesNotMatch(body, /Awaiting approval|\(approve/);
   assert.doesNotMatch(body, /earning|withdraw|COD|Money to watch|Order Monitoring|Store visits/i);
   assert.equal(t.panel.childNodes.length, 1);
 });
@@ -280,4 +281,41 @@ test("the SNS upload is sent to Django as multipart on /member/owner/overview/sn
   assert.equal((await ownerApi(dash("overview/sns", fd), ["overview", "sns"])).status, 200);
   assert.equal((await ownerApi(dash("overview/sns/list", "{}"), ["overview", "sns", "list"])).status, 200);
   assert.deepEqual(seen, [{ url: "http://api.test/storefront/v1/member/owner/overview/sns/", ctype: "multipart" }, { url: "http://api.test/storefront/v1/member/owner/overview/sns/list/", ctype: "json" }]);
+});
+
+test("Order pipeline: four rows without Awaiting approval, the new legend; Daily sales: no title on the bars, one instant ov-tip filled on pointer events", async () => {
+  const t = setup(OK({ kpis: KPIS }));
+  t.api.mount(t.panel, { D: t.D });
+  await tick();
+  assert.deepEqual(text(t.has("ov-pipe-lab")), ["For booking", "Shipping", "Delivered", "Rejected / RTS"]);
+  assert.deepEqual(text(t.has("ov-pipe-n")), ["5", "6", "7", "1"]);
+  assert.ok(t.doc.body.textContent.includes("Gold = your move (book). Blue = courier."));
+  const wrap = t.has("ov-bars")[0];
+  const bars = wrap.all((x) => x.tagName === "I");
+  assert.equal(bars.length, 2);
+  assert.ok(bars.every((b) => b.getAttribute("title") === null && b.getAttribute("aria-hidden") === "true"));
+  assert.equal(wrap.getAttribute("aria-label"), "Daily sales for the last 2 days, ₱900 in total");
+  const tips = t.has("ov-tip");
+  assert.equal(tips.length, 1);
+  assert.equal(tips[0].classList.contains("ov-tip-on"), false);
+  bars[0].fire("pointerenter");
+  assert.equal(tips[0].textContent, "Nov 17 — No sales");
+  assert.ok(tips[0].classList.contains("ov-tip-on"));
+  bars[1].fire("pointermove");
+  assert.equal(tips[0].textContent, "Dec 16 — ₱900");
+  bars[1].fire("pointerleave", { pointerType: "mouse" });
+  assert.equal(tips[0].classList.contains("ov-tip-on"), false);
+  bars[1].fire("pointerdown", { pointerType: "touch" });
+  bars[1].fire("pointerleave", { pointerType: "touch" });
+  assert.ok(tips[0].classList.contains("ov-tip-on"));
+  (t.doc as unknown as { fire(t: string, e: unknown): void }).fire("pointerdown", { target: t.panel });
+  assert.equal(tips[0].classList.contains("ov-tip-on"), false);
+});
+
+test("Daily sales fills the row: the card is a flex column, the chart grows from a 140px minimum, and the phone block keeps 110px", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-overview.css"), "utf8");
+  assert.match(css, /\.sms-app \.ov-daily \{ display: flex; flex-direction: column; \}/);
+  assert.match(css, /\.sms-app \.ov-chart-wrap \{[^}]*flex: 1 1 auto;/);
+  assert.match(css, /\.sms-app \.ov-bars \{[^}]*flex: 1 1 auto; min-height: 140px;/);
+  assert.match(css, /\.sms-app \.ov-bars \{ flex: none; height: 110px; min-height: 110px; \}/);
 });

@@ -17,7 +17,7 @@
   function labelKey(key) { return key.replace(/_id$/, "") + "_name"; }
 
   function open(o) {
-    var scope = o.scope, rec = kit.clone(o.record) || {}, isNew = !rec.id, list = fields.forScope(scope).filter(function (f) { return !(f.key === "name" && scope === "variant" && isNew); }), slots = {}, tabs, panels = {}, dirty = false, saving = false;
+    var scope = o.scope, rec = kit.clone(o.record) || {}, isNew = !rec.id, infoOnly = scope === "variant" && !!rec.info_only, list = fields.forScope(scope).filter(function (f) { return !(f.key === "name" && scope === "variant" && (isNew || infoOnly)) && (!f.infoOnly || infoOnly); }).map(function (f) { return f.key === "sku" && infoOnly ? Object.assign({}, f, { code: true, help: "The code of this info-only product: 3 to 64 letters and digits. It may be blank when the shop code below is set." }) : f; }), slots = {}, tabs, panels = {}, dirty = false, saving = false;
     var root = el("div", "pim-editor view"), slugTouched = !isNew, bar = null;
     var noun = scope === "family" ? "family" : "variant";
 
@@ -150,7 +150,7 @@
     /* a saved variant stays in its family */
     if (scope === "variant" && !isNew && slots.family_id) slots.family_id.control.setReadOnly(true);
     /* BE-2: the SKU links the catalog product and cannot change (409 sku_locked) */
-    if (scope === "variant" && !isNew && slots.sku) {
+    if (scope === "variant" && !isNew && !infoOnly && slots.sku) {
       slots.sku.control.setReadOnly(true);
       slots.sku.row.el.classList.add("pim-locked");
       slots.sku.row.el.appendChild(el("p", "hint pim-lock-note", "Locked: the SKU links this variant to its catalog product and cannot be changed."));
@@ -245,7 +245,10 @@
 
   /* ---- new variant from a family ---- */
   function newVariantDialog(o) {
-    var form = {}, famCtl = null, errAll = el("p", "field-err"), rows = {};
+    var form = {}, famCtl = null, errAll = el("p", "field-err"), rows = {}, skuField = null, skuHint = null, infoCtl = null;
+    var HINT_CATALOG = "The product name comes from the catalog product that has this SKU. Enter the SKU of an existing catalog product that has no variant yet.";
+    function setInfo(on) { skuField.required = !on; skuField.code = on; rows.sku.label.textContent = "SKU" + (on ? "" : " *"); rows.sku.error(""); skuHint.textContent = on ? HINT_INFO : HINT_CATALOG; }
+    var HINT_INFO = "An info-only product is not in the selling catalog: it has no price, stock or order. It takes its name from the family. Its photo and shop code are set in the editor after you create it.";
     errAll.hidden = true; errAll.setAttribute("role", "alert");
     var d = kit.dialog({ title: o.duplicateOf ? "Duplicate variant" : "New variant from family", build: function (body, foot, dlg) {
       body.appendChild(el("p", "dash-copy", o.duplicateOf ? "The copy is a new draft in the same family with the same overrides. Give it its own SKU and slug." : "The new variant is a draft and inherits everything from its family. Add only what differs."));
@@ -253,11 +256,20 @@
         famCtl = pim.controls.make(fields.BY_KEY.family_id, {});
         rows.family = kit.fieldRow("Family", famCtl, { required: true }); body.appendChild(rows.family.el);
       }
-      body.appendChild(el("p", "hint", "The product name comes from the catalog product that has this SKU. Enter the SKU of an existing catalog product that has no variant yet."));
+      skuHint = el("p", "hint", HINT_CATALOG); body.appendChild(skuHint);
       [["sku", "SKU", true], ["slug", "Slug", true], ["variant_label", "Variant name", false], ["packaging", "Packaging size", false]].forEach(function (x) {
         var f = Object.assign({}, fields.BY_KEY[x[0]], { required: x[2] }), c = pim.controls.make(f, {});
+        if (x[0] === "sku") skuField = f;
         form[x[0]] = c; rows[x[0]] = kit.fieldRow(x[1], c, { required: x[2] }); body.appendChild(rows[x[0]].el);
       });
+      if (!o.duplicateOf) {
+        infoCtl = pim.controls.make({ key: "info_only", label: "Info-only product", type: "bool", checkLabel: "Info-only product: not in the selling catalog (a partner brand, for example)" }, { onChange: function () {
+          setInfo(infoCtl.get());
+        } });
+        body.appendChild(kit.fieldRow("Info-only product", infoCtl, {}).el);
+      }
+      /* the copy of an info-only variant is info-only (the backend carries it over): its SKU is optional and 3 to 64 letters and digits, as for a new info-only variant */
+      if (o.duplicateOf && o.infoOnly) setInfo(true);
       var touchedSlug = false;
       form.sku.input.addEventListener("input", function () { if (!touchedSlug) form.slug.set(pim.controls.slugify(form.sku.get())); });
       form.slug.input.addEventListener("input", function () { touchedSlug = true; });
@@ -271,7 +283,7 @@
         if (!famId) { bad = true; }
         if (bad) return;
         go.disabled = true; errAll.hidden = true;
-        (o.duplicateOf ? api.duplicateVariant(o.duplicateOf, { slug: form.slug.get().trim(), sku: form.sku.get().trim(), variant_label: form.variant_label.get().trim(), packaging: form.packaging.get().trim() }) : api.newVariantFromFamily(famId, { slug: form.slug.get().trim(), variant_label: form.variant_label.get().trim(), packaging: form.packaging.get().trim(), sku: form.sku.get().trim() })).then(function (res) {
+        (o.duplicateOf ? api.duplicateVariant(o.duplicateOf, { slug: form.slug.get().trim(), sku: form.sku.get().trim(), variant_label: form.variant_label.get().trim(), packaging: form.packaging.get().trim() }) : api.newVariantFromFamily(famId, Object.assign({ slug: form.slug.get().trim(), variant_label: form.variant_label.get().trim(), packaging: form.packaging.get().trim(), sku: form.sku.get().trim() }, infoCtl && infoCtl.get() ? { info_only: true } : {}))).then(function (res) {
           go.disabled = false;
           if (!res.ok) {
             Object.keys(res.fields || {}).forEach(function (k) { if (rows[k]) rows[k].error(String(res.fields[k])); });

@@ -54,13 +54,14 @@
           ["name", { key: "name", label: "Name", type: "text", required: true, max: 120 }],
           ["slug", { key: "slug", label: "Slug", type: "slug", required: true, max: 80, help: "Lower case letters, numbers and hyphens." }],
           ["icon", { key: "icon", label: "Icon", type: "select", options: "icons" }],
+          ["tab", { key: "tab", label: "Tab", type: "select", required: true, options: [["sante", "Santé products"], ["partner", "Partner brands"]], help: "Where members find this category: under Santé products or under Partner brands." }],
           ["banner", { key: "banner", label: "Banner image", type: "media" }],
           ["description", { key: "description", label: "Description", type: "textarea", max: 600 }],
           ["order", { key: "order", label: "Display order", type: "number" }]
         ];
         defs.forEach(function (d) {
           var c = pim.controls.make(d[1], { onChange: function () { dirty = true; ctx.onDirty(true); } });
-          c.set(rec[d[0]]); ctl[d[0]] = c; rows[d[0]] = kit.fieldRow(d[1].label, c, { help: d[1].help, required: d[1].required }); card.appendChild(rows[d[0]].el);
+          c.set(d[0] === "tab" ? rec.tab || "sante" : rec[d[0]]); ctl[d[0]] = c; rows[d[0]] = kit.fieldRow(d[1].label, c, { help: d[1].help, required: d[1].required }); card.appendChild(rows[d[0]].el);
         });
         if (isNew) {
           ctl.name.input.addEventListener("input", function () { if (!slugTouched) ctl.slug.set(pim.controls.slugify(ctl.name.get())); });
@@ -89,7 +90,7 @@
           Object.keys(rows).forEach(function (k) { if (rows[k].validate()) bad = true; });
           msg.hidden = true; ok.hidden = true;
           if (bad) { msg.textContent = "Some fields need attention."; msg.hidden = false; return; }
-          var body = { name: ctl.name.get().trim(), slug: ctl.slug.get().trim(), icon: ctl.icon.get(), banner: ctl.banner.get(), description: ctl.description.get().trim(), order: ctl.order.get() };
+          var body = { name: ctl.name.get().trim(), slug: ctl.slug.get().trim(), icon: ctl.icon.get(), tab: ctl.tab.get(), banner: ctl.banner.get(), description: ctl.description.get().trim(), order: ctl.order.get() };
           save.disabled = true;
           (isNew ? api.create("category", body) : api.save("category", id, body)).then(function (res) {
             save.disabled = false;
@@ -225,7 +226,7 @@
         dup.addEventListener("click", function () {
           if (ed.dirty()) { note.textContent = "Save your changes before duplicating."; note.hidden = false; return; }
           /* BE-2 needs the copy's own SKU (an unlinked catalog product) and slug: ask for them */
-          if (!api.usingFake()) { pim.editor.newVariantDialog({ duplicateOf: rec.id, onCreated: function (v) { ctx.go("/dashboard/command-center/product-information/#" + v.id); } }); return; }
+          if (!api.usingFake()) { pim.editor.newVariantDialog({ duplicateOf: rec.id, infoOnly: !!rec.info_only, onCreated: function (v) { ctx.go("/dashboard/command-center/product-information/#" + v.id); } }); return; }
           note.hidden = true; dup.disabled = true;
           api.duplicateVariant(rec.id).then(function (res) {
             dup.disabled = false;

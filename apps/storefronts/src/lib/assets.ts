@@ -40,7 +40,7 @@ const VERSIONS: Record<string, string> = {
   "css/sale-1212.css": "87ed82c5", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
   "css/sante-toast.css": "dd621741", // this storefront's own file: the one dashboard toast, a card at the top right (ClickUp z8uq9m92fv, TOAST-MATCH-DASH)
   "js/sante-toast.js": "1d48dd1e", // this storefront's own file: window.NOToast(title, sub, kind), the dash toast in Santé green
-  "css/pic-detail.css": "a6f5a40a", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
+  "css/pic-detail.css": "f1e5ff48", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
   "js/pic-detail.js": "4d3e4444", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
   "css/upgrade-sale.css": "29a7d62a", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
   "js/upgrade-sale.js": "f8d430b7", // this storefront's own file (ClickUp z8uq9mnkt3, Upgrade Sale)
@@ -246,9 +246,9 @@ const VERSIONS: Record<string, string> = {
   "js/pack-media.js": "1ceff7c8", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
   "css/pack-partnership.css": "fcda4c07", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
   "js/pack-partnership.js": "31010c1c", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
-  "css/pic-base.css": "08850c18", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
+  "css/pic-base.css": "4f16140c", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/pic-shell.css": "6ffa6f83", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)
-  "css/pic-catalog.css": "72b40850", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)
+  "css/pic-catalog.css": "6d5c7c5e", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)
   "js/pic-catalog.js": "3415dd2d", // this storefront's own file: the catalog's sort dropdown submit and loading state (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/chat-widget.css": "dfbc96cc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
@@ -265,10 +265,10 @@ const VERSIONS: Record<string, string> = {
   "css/store-pim.css": "35ebc158", // ported from apps/dash pim.css: the Product Information editor look (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-api.js": "8ae2eceb", // ported from apps/dash pim/pim-api.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-app.js": "9db84d57", // ported from apps/dash pim/pim-app.js (Command Center 2f, ClickUp z8uq9m92fv)
-  "js/store-pim-controls.js": "2f0df6e2", // ported from apps/dash pim/pim-controls.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-controls.js": "16989778", // ported from apps/dash pim/pim-controls.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-dash.js": "2864ab14", // this storefront's own file: the bridge and the Command Center module contract of Product Information (Command Center 2f, ClickUp z8uq9m92fv)
-  "js/store-pim-editor.js": "115835e4", // ported from apps/dash pim/pim-editor.js (Command Center 2f, ClickUp z8uq9m92fv)
-  "js/store-pim-fields.js": "5c854a7f", // ported from apps/dash pim/pim-fields.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-editor.js": "e7bb6a3f", // ported from apps/dash pim/pim-editor.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-fields.js": "687e5b6d", // ported from apps/dash pim/pim-fields.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-groups.js": "9efdb3fa", // ported from apps/dash pim/pim-groups.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-kit.js": "ccd1bf8b", // ported from apps/dash pim/pim-kit.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-lib-links.js": "578f2070", // ported from apps/dash pim/pim-lib-links.js (Command Center 2f, ClickUp z8uq9m92fv)
@@ -280,8 +280,8 @@ const VERSIONS: Record<string, string> = {
   "js/store-pim-lists.js": "89139c01", // ported from apps/dash pim/pim-lists.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-preview.js": "73f31edc", // ported from apps/dash pim/pim-preview.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-review.js": "41f97ad8", // ported from apps/dash pim/pim-review.js (Command Center 2f, ClickUp z8uq9m92fv)
-  "js/store-pim-screens.js": "da3eebda", // ported from apps/dash pim/pim-screens.js (Command Center 2f, ClickUp z8uq9m92fv)
-  "js/store-pim-wire.js": "92943c15", // ported from apps/dash pim/pim-wire.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-screens.js": "de10b261", // ported from apps/dash pim/pim-screens.js (Command Center 2f, ClickUp z8uq9m92fv)
+  "js/store-pim-wire.js": "a11f2de2", // ported from apps/dash pim/pim-wire.js (Command Center 2f, ClickUp z8uq9m92fv)
   "css/pack-store-overview.css": "7349690b", // this storefront's own file: the ported dash Overview look (ov-* rules) under .sms-app (ClickUp z8uq9m92fv, Command Center step 2e)
   "js/store-overview.js": "465d8a6f", // ported from apps/dash dashboard.js: the owner's Overview in the Command Center (ClickUp z8uq9m92fv, step 2e)
 };

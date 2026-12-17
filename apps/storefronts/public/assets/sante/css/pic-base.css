@@ -32,6 +32,8 @@ html[data-theme="dark"] .pic-deco { opacity: .45; }
 
 .pic-card { background: var(--pic-card); border: 1px solid var(--pic-line); border-radius: var(--pic-radius); box-shadow: var(--pic-shadow); }
 .pic-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.4; background: #E4F0C8; color: #3C5A12; }
+.pic-badge.pic-partner { background: var(--pic-tint); color: var(--pic-green-dark); border: 1px solid var(--pic-line); }
+html[data-theme="dark"] .pic-badge.pic-partner { color: var(--sante-green-on-dark,#5fd59a); }
 .pic-badge-sample { background: #FFF4D6; color: #7A5A00; border: 1px solid #E8D28A; }
 .pic-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1.5px solid var(--pic-green); background: transparent; color: var(--pic-green); font: 700 15px 'Open Sans', system-ui, sans-serif; text-decoration: none; cursor: pointer; }
 .pic-btn:hover { background: var(--pic-soft); }

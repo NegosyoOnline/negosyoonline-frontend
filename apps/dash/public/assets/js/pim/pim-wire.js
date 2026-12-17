@@ -161,9 +161,9 @@
   /* Per kind: the keys that are the same in both shapes, the renamed ones (screens -> BE-2), media keys, lists of texts, relations (a list
      of {id,label}), one-record relations ({id,label} + id) and anything that needs code. */
   var KINDS = {
-    categories: { same: ["slug", "name", "icon", "description", "order", "family_count"], media: { banner: "banner_key" } },
+    categories: { same: ["slug", "name", "icon", "description", "order", "family_count", "tab"], media: { banner: "banner_key" } },
     families: { same: ["slug", "name", "tagline", "short_description", "order", "variant_count"], rel: { ingredient_ids: "ingredients", certification_ids: "certifications", marketing_resource_ids: "resources", faq_ids: "faqs", distributor_item_ids: "distributor_items" }, relWrite: ["ingredient_ids", "certification_ids", "marketing_resource_ids"], rel1: { category_id: "category" } },
-    variants: { same: ["slug", "name", "variant_label", "packaging", "order_url", "featured", "is_new", "sku", "sachets", "servings"], renamed: { display_order: "order" }, rel1: { family_id: "family" } },
+    variants: { same: ["slug", "name", "variant_label", "packaging", "order_url", "featured", "is_new", "sku", "sachets", "servings"], renamed: { display_order: "order" }, media: { image: "image_key" }, rel1: { family_id: "family" } },
     ingredients: { same: ["slug", "name", "role"], renamed: { short_description: "short", description: "detail_blocks", sort_order: "order" }, media: { image: "image_key" }, texts: { precautions: "precautions" } },
     topics: { same: ["slug", "name", "icon", "short_description", "intro", "why_it_matters", "nutritional_concepts"], renamed: { sort_order: "order" }, media: { image: "image_key" }, texts: { precautions: "general_precautions" }, rel: { related_topic_ids: "related_topics", reference_ids: "reference_ids" } },
     research: { same: ["title", "authors", "year", "published_on", "population", "formulation_studied", "doi_url", "pubmed_url", "reviewer", "last_reviewed", "journal", "doi", "pubmed_id", "url", "study_type", "subject", "summary", "findings", "limitations"], renamed: { evidence_scope: "scope", sort_order: "order" },
@@ -200,6 +200,7 @@
     if ((seg === "faqs" || seg === "distributor-items") && isObj(r.family)) o.family_id = ref(r.family);
     /* PIC display groups: the group a variant belongs to, when the answer names one ({id, title}); read-only, shown as a link */
     if (seg === "variants" && full) o.group = isObj(r.group) ? { id: idStr(r.group.id), title: r.group.title || r.group.label || "" } : null;
+    if (seg === "variants") { o.info_only = !!r.info_only; }
     if (seg === "variants") { o.category_name = r.category_name || (r.category && r.category.label) || ""; o.family_name = r.family && r.family.label; o.product_name = o.name; o.product = r.product; }
     if (seg === "families") { o.category_name = r.category && r.category.label; if (has(r, "keywords")) o.keywords = arr(r.keywords).join(", "); }
     if (seg === "product-topics" || seg === "product-research") { o.product_name = r.family && r.family.label; }
@@ -240,6 +241,8 @@
     });
     Object.keys(r.inherited || {}).forEach(function (be) { if (SECTIONS[be]) sectionToFe(be, r.inherited[be], inh); });
     o.overrides = ov; o.fields = fields; o.inherited = inh; o.hidden_sections = hiddenSections;
+    /* PIC-EDITOR-INFO-ONLY: the shop code is an override that is not a section: it is a plain field of the info-only variant */
+    o.shop_sku = typeof (r.overrides || {}).shop_sku === "string" ? r.overrides.shop_sku : "";
   }
 
   /* ---------------- display groups (SANTE contract v1, kind `groups`) ----------------
@@ -370,6 +373,13 @@
 
   /* A variant save: its own fields, then the overrides, which need what the variant holds now. */
   function variantWrite(id, body) {
+    return variantWriteBase(id, body).then(function (out) {
+      /* an info-only variant's shop code is overrides.shop_sku; blank resets it (null) */
+      if (has(body, "shop_sku")) out.overrides = Object.assign({}, out.overrides, { shop_sku: String(body.shop_sku || "").trim() || null });
+      return out;
+    });
+  }
+  function variantWriteBase(id, body) {
     var out = writeBody("variants", body, !id);
     delete out.family;
     var ov = body.overrides, hidden = body.hidden_sections;

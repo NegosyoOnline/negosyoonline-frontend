@@ -186,7 +186,7 @@ test("owner text is escaped in names, descriptions and the banner", async () => 
 test("address helpers: catalogHref and parseQuery", () => {
   assert.equal(catalogHref("all"), "/dashboard/products/");
   assert.equal(catalogHref("barley", "a b", "recent"), "/dashboard/products/category/barley/?q=a+b&sort=recent");
-  assert.deepEqual(parseQuery(new URLSearchParams("category=barley&q=%20x%20&sort=bad")), { category: "barley", q: "x", sort: "featured" });
+  assert.deepEqual(parseQuery(new URLSearchParams("category=barley&q=%20x%20&sort=bad")), { category: "barley", q: "x", sort: "featured", tab: "sante" });
   assert.equal(parseQuery(new URLSearchParams("category=Bad_Slug")), null);
   assert.equal(parseQuery(new URLSearchParams("category=x"), "barley")?.category, "barley"); // the path wins
 });

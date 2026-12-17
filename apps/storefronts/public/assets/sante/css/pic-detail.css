@@ -77,6 +77,12 @@ html[data-theme="dark"] button.pic-order:disabled { background: #2C3A33; color: 
 .pic-page .pic-order-hint a { color: inherit; text-decoration: underline; }
 .pic-page .pic-order-note { margin: 8px 0 0; text-align: center; color: var(--pic-muted); font-size: 13.5px; }
 
+/* "View on Santé shop" (PIC-PARTNER-BRANDS): a quiet text link under the order button; "Details coming soon": the empty Nutrition Facts / How to Use tabs of an info-only product */
+.pic-page .pic-shop { margin: 10px 0 0; text-align: center; }
+.pic-page .pic-shop-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--pic-accent); font-weight: 700; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.pic-page .pic-partner-hero { margin: 0 0 8px; font-size: 13px; }
+.pic-page .pic-soon { margin: 0; color: var(--pic-muted); font-size: 16px; }
+
 /* variant selectors (PIC display groups, ClickUp z8uq9mqc4d; PIC-VARIANTS-CHOICE-RADIO): native radios, a round bullet plus the label, directly above the order button.
    Never a button shape, fill or check mark, so nothing looks like the order button. Selected = the filled bullet (and bolder text); unavailable = muted with its reason as text.
    Keyboard focus is a light-blue outline (never a fill). Long labels wrap, nothing scrolls sideways. */

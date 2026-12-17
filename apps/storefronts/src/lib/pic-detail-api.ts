@@ -64,6 +64,8 @@ export type Detail = {
   related: Related[];
   store_articles: StoreArticle[];
   group: Group | null;
+  /** PIC-PARTNER-BRANDS (ClickUp z8uq9mv5h4): a partner brand; info_only has no PIM content yet (Nutrition Facts and How to Use then show "Details coming soon"); shop_url is the Santé shop page ("View on Santé shop"). */
+  partner_brand: boolean; info_only: boolean; shop_url: string | null;
   /** The product's Media Library (backend `media_library`): the member Media Library's asset shape, one per photo or video, with the editor's caption and new flag. */
   media_library: MediaAsset[];
 };
@@ -241,6 +243,7 @@ function detail(b: unknown): Detail | null {
     related: list(b.related).flatMap((r) => (record(r) && str(r.slug) && str(r.name) ? [{ slug: str(r.slug), name: str(r.name), variant_label: str(r.variant_label), packaging: str(r.packaging), image: img(r.image) }] : [])),
     store_articles: list(b.store_articles).flatMap((a) => (record(a) && str(a.id) && str(a.title) ? [{ id: str(a.id), title: str(a.title), summary: str(a.summary), cover_url: str(a.cover_url) }] : [])),
     group: group(b.group),
+    partner_brand: b.partner_brand === true, info_only: b.info_only === true, shop_url: str(b.shop_url) || null,
   };
 }
 

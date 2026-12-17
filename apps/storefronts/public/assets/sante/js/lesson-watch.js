@@ -18,6 +18,13 @@ var best=0,sent=0,busy=false,finished=false,ended=false,endSent=false;
    starts it with sound (its "nofp:sound" event: the green button restarted it from 0:00, or, under reduced motion, mounted it with sound); the first reading
    near 0:00 after that makes it "live", so a stale reading from the muted run cannot be taken for progress. Only "live" readings and `ended` are followed. */
 var state="muted";
+/* NO SEEKING UNTIL COMPLETED (ClickUp z8uq9mvk3u, ACADEMY-PLAYER-NO-SEEK). While the lesson is not completed the box carries data-fp-lock="1" (training.ts).
+   Bunny's embed has no URL parameter that hides the timeline, so the guard is here, over the player.js API: `furthest` is the furthest second really played; a
+   reading more than JUMP seconds past it (drag, click, arrow keys, J/L, double-tap, or a page script calling the player) is a jump: it is not counted and the
+   player is put back at `furthest` with setCurrentTime. Going back is fine. The funnel player already asked the embed to hide the speed menu (showSpeed=false).
+   The moment the server answers `completed` (or on a later visit, when the attribute is not there) the guard is off and every control works. The server
+   (apps/training/services.py) has its own wall-clock guard, so this is the friendly half, not the only one. */
+var JUMP=2,locked=box.getAttribute("data-fp-lock")==="1",furthest=0;
 
 function post(percent,isEnd){
 var body={percent:percent};
@@ -50,6 +57,7 @@ if(pct>best){best=Math.min(100,pct);flush();}
 /* The page, live: what a reload would show once the lesson is complete. */
 function setText(el,t){if(el){el.textContent=t;}}
 function completed(d){
+locked=false;box.removeAttribute&&box.removeAttribute("data-fp-lock");
 var row=document.querySelector(".tr-plist .tr-ls-cur");
 var was=!!(row&&row.classList.contains("tr-ls-done"));
 if(row){
@@ -108,10 +116,14 @@ player.on("timeupdate",function(d){
 var dur=(d&&d.duration)||duration,sec=d&&d.seconds;
 if(!dur||typeof sec!=="number"){return;}
 if(state==="muted"){return;}
-if(state==="pending"){if(sec>2){return;}state="live";}
+if(state==="pending"){if(sec>2){return;}state="live";furthest=0;}
+if(locked){
+if(sec>furthest+JUMP){if(player&&player.setCurrentTime){player.setCurrentTime(furthest);}return;}
+if(sec>furthest){furthest=sec;}
+}
 reached(sec/dur*100);
 });
-player.on("ended",function(){if(state!=="live"){return;}ended=true;if(best<100){best=100;}flush();});
+player.on("ended",function(){if(state!=="live"){return;}if(locked&&duration&&furthest<duration-JUMP-1){return;}ended=true;if(best<100){best=100;}flush();});
 }
 function attach(iframe){
 if(typeof playerjs==="undefined"||!playerjs.Player){return;}

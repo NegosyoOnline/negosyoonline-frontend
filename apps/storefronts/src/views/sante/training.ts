@@ -220,13 +220,15 @@ function player(l: Lesson): Markup {
   const src = playerSrc(l);
   if (!src) return html`<div class="tr-player tr-player-msg"><p>The video for this lesson is not available yet.</p></div>`;
   const watch = l.video.kind === "stream" ? html` data-watch="1"` : "";
+  // ACADEMY-PLAYER-NO-SEEK: until the lesson is completed the member cannot seek forward (js/lesson-watch.js) and the speed menu is off (js/funnel-player.js).
+  const lock = l.video.kind === "stream" && !l.completed ? html` data-fp-lock="1"` : "";
   const frame = (extra: Markup) => html`<iframe src="${src}" title="${l.title}" loading="lazy" allowfullscreen
     allow="fullscreen; picture-in-picture; encrypted-media" sandbox="allow-scripts allow-same-origin allow-presentation"
     referrerpolicy="strict-origin-when-cross-origin"></iframe>${extra}`;
   // A Bunny lesson plays like the funnel's reels (ACADEMY-FIX-1): js/funnel-player.js adds the iframe, muted autoplay, with the green play button on top that
   // restarts it from 0:00 with sound; under reduced motion only the button. The plain iframe stays for a browser without script.
   if (isBunnyEmbed(src)) {
-    return html`<div class="tr-player" data-lesson-video="${l.id}"${watch} data-fp="1" data-fp-src="${src}" data-fp-title="${l.title}" data-fp-sandbox="1">
+    return html`<div class="tr-player" data-lesson-video="${l.id}"${watch} data-fp="1" data-fp-src="${src}" data-fp-title="${l.title}" data-fp-sandbox="1"${lock}>
   <button type="button" class="pp-reel-play" data-fp-play="1" aria-label="Play video with sound" hidden>${FUNNEL_PLAY}</button>
   <noscript>${frame(html``)}</noscript></div>`;
   }

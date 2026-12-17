@@ -23,8 +23,8 @@ class Btn {
   addEventListener(t: string, f: () => void) { if (t === "click") this.click = f; }
   remove() { this.removed = true; }
 }
-function setup(opts: { calm?: boolean } = {}) {
-  const btn = new Btn(), frames: Frame[] = [], events: { name: string; detail: { frame?: Frame; muted?: boolean; reloaded?: boolean } }[] = [], attrs: Record<string, string> = { "data-fp-src": EMBED, "data-fp-title": "Lesson one", "data-fp-sandbox": "1" };
+function setup(opts: { calm?: boolean; lock?: boolean } = {}) {
+  const btn = new Btn(), frames: Frame[] = [], events: { name: string; detail: { frame?: Frame; muted?: boolean; reloaded?: boolean } }[] = [], attrs: Record<string, string> = { "data-fp-src": EMBED, "data-fp-title": "Lesson one", "data-fp-sandbox": "1", ...(opts.lock ? { "data-fp-lock": "1" } : {}) };
   const box = {
     getAttribute: (k: string) => attrs[k] ?? null,
     querySelector: (sel: string) => (sel === "[data-fp-play]" ? btn : null),
@@ -113,4 +113,16 @@ test("the landing page and the lesson player share this one helper; the landing 
   assert.match(landing, /var bunny=window\.NOFunnelPlayer\.bunny;/);
   assert.match(SRC, /var bunny=function\(fr\)\{/);
   assert.match(SRC, /send\("setLoop",false\);send\("setCurrentTime",0\);send\("unmute"\);send\("setVolume",100\);send\("play"\)/);
+});
+
+test("a lesson that is not completed (data-fp-lock) asks the embed to hide the speed menu, also after the reload fallback; a completed lesson and the funnel do not", () => {
+  const t = setup({ lock: true });
+  assert.deepEqual(q(t.frames[0].src), { autoplay: "true", muted: "true", preload: "true", loop: "false", playsinline: "true", showSpeed: "false" });
+  t.btn.click!(); // not ready yet: the reload keeps the same address, still without the speed menu
+  assert.equal(q(t.frames[0].src).showSpeed, "false");
+  assert.equal(q(t.frames[0].src).muted, "false");
+  const calm = setup({ lock: true, calm: true });
+  calm.btn.click!();
+  assert.equal(q(calm.frames[0].src).showSpeed, "false");
+  assert.equal("showSpeed" in q(setup().frames[0].src), false);
 });

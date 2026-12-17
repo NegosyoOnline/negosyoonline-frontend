@@ -282,8 +282,8 @@ const VERSIONS: Record<string, string> = {
   "js/store-pim-review.js": "41f97ad8", // ported from apps/dash pim/pim-review.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-screens.js": "da3eebda", // ported from apps/dash pim/pim-screens.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-wire.js": "92943c15", // ported from apps/dash pim/pim-wire.js (Command Center 2f, ClickUp z8uq9m92fv)
-  "css/pack-store-overview.css": "c66bc1a5", // this storefront's own file: the ported dash Overview look (ov-* rules) under .sms-app (ClickUp z8uq9m92fv, Command Center step 2e)
-  "js/store-overview.js": "b38019e8", // ported from apps/dash dashboard.js: the owner's Overview in the Command Center (ClickUp z8uq9m92fv, step 2e)
+  "css/pack-store-overview.css": "7349690b", // this storefront's own file: the ported dash Overview look (ov-* rules) under .sms-app (ClickUp z8uq9m92fv, Command Center step 2e)
+  "js/store-overview.js": "465d8a6f", // ported from apps/dash dashboard.js: the owner's Overview in the Command Center (ClickUp z8uq9m92fv, step 2e)
 };
 
 export const ASSET_BASE = "/assets/sante/";

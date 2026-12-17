@@ -40,7 +40,7 @@ test("wiring: load() reads the overview after the setup read, stores it on lastD
   assert.match(DASH, /lastDash\.data\.kpis = /);
   assert.match(DASH, /var k = obj\(data\.kpis\)/);
   assert.match(DASH, /call\("GET", "\/sites\/" \+ encodeURIComponent\(first\.id\) \+ "\/overview\/", null, true\)/);
-  assert.match(HTML, /dashboard\.js\?v=20261216ov5/);
+  assert.match(HTML, /dashboard\.js\?v=20261217ov7/);
 });
 
 /* ---- the v2 cards (ClickUp z8uq9muqnv, H69-FIX-1): KPI tiles, Needs action, Order pipeline, Daily sales, per-funnel Traffic ---- */
@@ -53,7 +53,7 @@ function cardsOf(call, extra) {
   vm.runInContext(DASH, vm.createContext({ window: win, document: doc, location: { pathname: "/", search: "" }, history: {}, console, Intl, Promise, setTimeout, clearTimeout, ...(extra || {}) }), { filename: "dashboard.js" });
   return { C: win.NOOnboarding.util.cards, util: win.NOOnboarding.util, doc };
 }
-const { C } = cardsOf();
+const { C, doc: cardsDoc } = cardsOf();
 const cls = (n, c) => n.all((x) => x.classList.contains(c));
 const strongs = (n) => n.all((x) => x.tagName === "STRONG").map((x) => x.textContent);
 const K = {
@@ -117,19 +117,20 @@ test("Needs action: four cards in order, each a link; the pill is the total", ()
   assert.equal(cls(empty, "ov-pill").length, 0);
 });
 
-test("Order pipeline · live: five rows, gold for awaiting approval and for booking, the legend and the return rate", () => {
+test("Order pipeline · month: four rows (no Awaiting approval), gold for booking, the legend and the return rate", () => {
   const p = C.pipelineCard(K);
-  assert.ok(p.textContent.includes("Order pipeline · live"));
+  assert.ok(p.textContent.includes("Order pipeline · December") && !p.textContent.includes("· live"));
   const labs = cls(p, "ov-pipe-lab").map((x) => x.textContent);
-  assert.deepEqual(labs, ["Awaiting approval", "For booking", "Shipping", "Delivered (December)", "Rejected / RTS (December)"]);
-  assert.deepEqual(cls(p, "ov-pipe-n").map((x) => x.textContent), ["2", "3", "4", "6", "1"]);
-  assert.deepEqual(p.all((x) => x.tagName === "I").map((x) => x.classList.contains("ov-gold-bar")), [true, true, false, false, false]);
-  assert.equal(p.all((x) => x.tagName === "I")[3].style.width, "100%");
-  assert.ok(p.textContent.includes("Gold = your move (approve · book). Blue = courier."));
+  assert.deepEqual(labs, ["For booking", "Shipping", "Delivered", "Rejected / RTS"]);
+  assert.deepEqual(cls(p, "ov-pipe-n").map((x) => x.textContent), ["3", "4", "6", "1"]);
+  assert.deepEqual(p.all((x) => x.tagName === "I").map((x) => x.classList.contains("ov-gold-bar")), [true, false, false, false]);
+  assert.equal(p.all((x) => x.tagName === "I")[2].style.width, "100%");
+  assert.ok(p.textContent.includes("Gold = your move (book). Blue = courier."));
   assert.ok(p.textContent.includes("Return / rejection rate this month: 11.1%"));
   const empty = C.pipelineCard({ pipeline: { return_rate_pct: null } });
   assert.ok(empty.textContent.includes("rate this month: —"));
-  assert.deepEqual(cls(empty, "ov-pipe-n").map((x) => x.textContent), ["-", "-", "-", "-", "-"]);
+  assert.deepEqual(cls(empty, "ov-pipe-n").map((x) => x.textContent), ["-", "-", "-", "-"]);
+  assert.ok(!p.textContent.includes("Awaiting approval"));
 });
 
 test("Daily sales: a bar per day, today gold, zero days tinted, the total pill, the axis and the legend; empty state without sales", () => {
@@ -190,4 +191,36 @@ test("the SNS upload dialog is one action: a Choose file button opens the choose
   assert.ok(modal.textContent.includes("The file needs a Username or Mobile column."));
   assert.equal(input.value, "");
   assert.ok(!go.disabled);
+});
+
+test("Daily sales tooltip: no native title on the bars, one ov-tip element, filled at once on pointer events, hidden on leave and on a tap elsewhere", () => {
+  const d = C.dailyCard(K);
+  const bars = cls(d, "ov-bars")[0].all((x) => x.tagName === "I");
+  assert.ok(bars.every((b) => b.getAttribute("title") === null && b.getAttribute("aria-hidden") === "true"));
+  assert.equal(cls(d, "ov-bars")[0].getAttribute("aria-label"), "Daily sales for the last 3 days, ₱750 in total");
+  const tips = cls(d, "ov-tip");
+  assert.equal(tips.length, 1);
+  assert.equal(tips[0].getAttribute("aria-hidden"), "true");
+  assert.equal(tips[0].classList.contains("ov-tip-on"), false);
+  bars[1].fire("pointerenter");
+  assert.equal(tips[0].textContent, "Nov 18 — ₱500");
+  assert.ok(tips[0].classList.contains("ov-tip-on"));
+  bars[0].fire("pointermove");
+  assert.equal(tips[0].textContent, "Nov 17 — No sales");
+  bars[1].fire("pointerleave", { pointerType: "mouse" });
+  assert.equal(tips[0].classList.contains("ov-tip-on"), false);
+  bars[2].fire("pointerdown", { pointerType: "touch" });
+  assert.equal(tips[0].textContent, "Dec 16 — ₱250");
+  bars[2].fire("pointerleave", { pointerType: "touch" });
+  assert.ok(tips[0].classList.contains("ov-tip-on"));
+  cardsDoc.fire("pointerdown", { target: d });
+  assert.equal(tips[0].classList.contains("ov-tip-on"), false);
+});
+
+test("Daily sales fills the row: the card is a flex column, the chart grows from a 140px minimum, and the phone block keeps 110px", () => {
+  const css = fs.readFileSync(new URL("../public/assets/css/dash.css", import.meta.url), "utf8");
+  assert.match(css, /body\.dash-app \.ov-daily \{ display: flex; flex-direction: column; \}/);
+  assert.match(css, /body\.dash-app \.ov-chart-wrap \{[^}]*flex: 1 1 auto;/);
+  assert.match(css, /body\.dash-app \.ov-bars \{[^}]*flex: 1 1 auto; min-height: 140px;/);
+  assert.match(css, /body\.dash-app \.ov-bars \{ flex: none; height: 110px; min-height: 110px; \}/);
 });

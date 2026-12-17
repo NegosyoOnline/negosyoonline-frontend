@@ -74,6 +74,13 @@
 .sheet-label[hidden], .sheet-grid[hidden] { display: none; }
 /* the lesson video (CP-1 R2): the preview of a ready video, the upload state and the watch progress per lesson */
 .te-root .te-video { display: block; width: 100%; max-width: 480px; aspect-ratio: 16 / 9; margin: 0 0 10px; border: 1px solid var(--card-line); border-radius: 10px; background: #000; }
+/* The lesson video preview plays like the funnel (js/funnel-player.js): the iframe the script adds fills the frame, the green play button (the funnel's .pp-reel-play / .pp-reel-icon, copied from pack-focus.css) sits over it. */
+.te-root .te-fp { position: relative; overflow: hidden; }
+.te-root .te-fp .pp-reel-play { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; cursor: pointer; background: none; border: 0; padding: 0; }
+.te-root .te-fp .pp-reel-play[hidden] { display: none; }
+.te-root .te-fp .pp-reel-play:focus-visible { outline: 2px solid #6C8CFF; outline-offset: -4px; }
+.te-root .te-fp .pp-reel-icon { position: relative; display: flex; align-items: center; justify-content: center; width: 5rem; height: 5rem; border-radius: 9999px; background: #499e3c; color: #fff; box-shadow: 0 8px 24px -8px rgba(0,0,0,.45); transition: opacity .3s; }
+.te-root .te-fp .pp-reel-tri { width: 2.75rem; height: 2.75rem; margin-left: .125rem; }
 .te-root .te-video-link { overflow-wrap: anywhere; }
 .te-root .te-video-body .te-label { margin-bottom: 8px; }
 .te-root .te-video-body .te-actions { margin-bottom: 0; }

@@ -258,7 +258,8 @@ test("round 7: the hero video has a white frame and a green play button (a real 
   const css = readFileSync("public/assets/sante/css/pack-focus.css", "utf8");
   assert.match(css, /\.pp-hero-video-frame \{[^}]*box-shadow: 0 0 0 5px #fff/);
   assert.match(css, /\.pp-hero-video-frame \{ position: absolute; pointer-events: auto;[^}]*box-shadow: 0 0 0 5px #fff/);
-  const js = readFileSync("public/assets/sante/js/pack-landing.js", "utf8");
+  const landing = readFileSync("public/assets/sante/js/pack-landing.js", "utf8");
+  const js = readFileSync("public/assets/sante/js/funnel-player.js", "utf8") + landing; // bunny() lives in the shared funnel-player.js (ACADEMY-FIX-1), pack-landing.js uses it
   for (const m of ["setCurrentTime", "unmute", "setVolume", "play"]) assert.ok(js.includes(`"${m}"`), m);
   assert.match(js, /e\.origin!==origin/);
 });
@@ -268,7 +269,8 @@ test("no video loops: the hero embed says loop=false, the play click turns loopi
   assert.doesNotMatch(VIDEO_EMBED_URL, /loop=true/);
   const hero = page(PACK).match(/<iframe\b[^>]*pp-hero[^>]*>|<iframe\b[^>]*>/)![0];
   assert.match(hero, /loop=false/);
-  const js = readFileSync("public/assets/sante/js/pack-landing.js", "utf8");
+  const landing = readFileSync("public/assets/sante/js/pack-landing.js", "utf8");
+  const js = readFileSync("public/assets/sante/js/funnel-player.js", "utf8") + landing; // bunny() lives in the shared funnel-player.js (ACADEMY-FIX-1), pack-landing.js uses it
   assert.match(js, /send\("setLoop",false\);send\("setCurrentTime",0\)/);
   assert.match(js, /searchParams\.set\("loop","false"\)/);
   assert.doesNotMatch(js, /loop=true|["']ended["']/);
@@ -286,7 +288,8 @@ test("r10: the highlight reel autoplays muted once the stage is seen, the button
   assert.match(VIDEO_EMBED_URL, /muted=true/);
   assert.match(VIDEO_EMBED_URL, /preload=false/); // nothing is fetched ahead of the play (ClickUp z8uq9mte72)
   assert.match(VIDEO_EMBED_URL, /loop=false/);
-  const js = readFileSync("public/assets/sante/js/pack-landing.js", "utf8");
+  const landing = readFileSync("public/assets/sante/js/pack-landing.js", "utf8");
+  const js = readFileSync("public/assets/sante/js/funnel-player.js", "utf8") + landing; // bunny() lives in the shared funnel-player.js (ACADEMY-FIX-1), pack-landing.js uses it
   assert.match(js, /new IntersectionObserver\(/); // lazy: nothing mounted before the stage is on screen
   assert.match(js, /var rauto=function\(\)\{\s*if\(rvis&&!rcalm&&!rphone&&rn\)\{rmount\(rcards\[ractive\],true\);\}/);
   assert.match(js, /rcalm=window\.matchMedia&&window\.matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
@@ -297,7 +300,9 @@ test("r10: the highlight reel autoplays muted once the stage is seen, the button
   assert.match(js, /send\("setLoop",false\);send\("setCurrentTime",0\);send\("unmute"\);send\("setVolume",100\);send\("play"\)/);
   assert.match(js, /hbn\.restart\(\)/); // the hero button uses the same helper
   assert.match(js, /rrotate\(i\);return;/); // a side reel's button rotates it to the centre
-  assert.equal((js.match(/bunny\(/g) ?? []).length, 2); // the reel and the hero share one helper
+  assert.equal((landing.match(/bunny\(/g) ?? []).length, 2); // the reel and the hero share one helper
+  assert.match(landing, /var bunny=window\.NOFunnelPlayer\.bunny;/); // ...the shared one
+  assert.ok(page(PACK).indexOf("js/funnel-player.js") < page(PACK).indexOf("js/pack-landing.js")); // loaded first
 });
 
 test("every order button carries the heartbeat: double-beat keyframes, paused on hover and focus, none under reduced motion", () => {

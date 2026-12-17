@@ -12,7 +12,7 @@ export const COMING_SOON = "Coming soon in your Command Center.";
 /** The six items, in Coach Ed's order. Legacy Subscribers shows only for the one account the backend allows. */
 export const COMMAND_CENTER_ITEMS = [
   { key: "overview", label: "Overview", icon: "target", sub: "Your store at a glance" },
-  { key: "training", label: "Training", icon: "cap", sub: "Your store's training" },
+  { key: "training", label: "Academy", icon: "cap", sub: "Your store's Academy" },
   { key: "media", label: "Media Library", icon: "photo", sub: "Your store's photos and videos" },
   { key: "product-information", label: "Product Information", icon: "sliders", sub: "Your store's product details" },
   { key: "legacy", label: "Legacy Subscribers", icon: "users", sub: "A legacy TWC list, not the official distributor list" },
@@ -32,8 +32,8 @@ export type CcModule = { global: string; scripts: readonly string[]; styles: rea
 export const CC_MODULES: Partial<Record<CommandCenterKey, CcModule>> = {
   // 2e Overview
   overview: { global: "NOStoreOverview", scripts: ["js/store-overview.js"], styles: ["css/pack-store-overview.css"] },
-  // 2b Training
-  training: { global: "NOStoreTraining", scripts: ["js/tus.js", "js/store-training.js"], styles: ["css/pack-store-training.css"] },
+  // 2b Academy (key "training" kept)
+  training: { global: "NOStoreTraining", scripts: ["js/tus.js", "js/funnel-player.js", "js/store-training.js"], styles: ["css/pack-store-training.css"] },
   // 2c Media Library
   media: { global: "NOStoreMedia", scripts: ["js/store-tus.js", "js/store-media.js"], styles: ["css/pack-store-media.css"] },
   // 2f Product Information

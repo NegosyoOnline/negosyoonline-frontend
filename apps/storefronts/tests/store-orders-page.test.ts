@@ -1103,6 +1103,18 @@ test("attention_reasons: one chip per reason under the status, none when the lis
   ] });
   assert.deepEqual([0, 1, 2, 3, 4].map((i) => reasonChipsOf(t, i)), [["For user registration"], ["No delivery address"], ["For user registration", "No delivery address"], [], []]);
 });
+/* VERIFIED-PILL (ClickUp z8uq9mv68t): a verified row with a gold reason pill drops the green Verified pill. */
+test("a verified row with a reason pill shows no Verified pill; a verified row without one still does", async () => {
+  const verifiedChips = (t: Awaited<ReturnType<typeof openPage>>, i: number) => t.cell(t.rows()[i], "ol-st").all((n) => n.classList.contains("chip-ok")).map((n) => n.textContent);
+  const t = await openPage({ orders: [
+    order("a", "SMP1", { shipping_enabled: true, shipment_status: "not_shipped", can_book: false, needs_attention: true, registration_pending: true, attention_reasons: [REG_R] }),
+    order("b", "SMP2", { shipping_enabled: true, shipment_status: "not_shipped", can_book: false, attention_reasons: [] }),
+    order("c", "SMP3"),
+  ] });
+  assert.deepEqual(verifiedChips(t, 0), []); assert.deepEqual(reasonChipsOf(t, 0), ["For user registration"]);
+  assert.deepEqual(verifiedChips(t, 1), ["Verified"]);
+  assert.deepEqual(verifiedChips(t, 2), ["Verified"]);
+});
 test("a shipped order whose registration is not done: Shipped chip, a reason chip, the Needs attention icon, and a Needs attention card hit", async () => {
   const t = await openPage({ orders: [
     order("a", "SMP1", { shipping_enabled: true, shipment_status: "shipped", needs_attention: true, registration_pending: true, attention_reasons: [REG_R] }),

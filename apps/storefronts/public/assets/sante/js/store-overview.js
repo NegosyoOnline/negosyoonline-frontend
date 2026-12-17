@@ -101,6 +101,8 @@
       var b = dlg.body; b.textContent = "";
       b.appendChild(el("p", { "class": "ov-modal-note" }, "The " + (s(data.month_label) || label) + " list is saved."));
       b.appendChild(el("p", { "class": "ov-modal-status" }, whole(data.matched) + " matched · " + whole(data.not_found) + " not found."));
+      var pr = obj(data.products), prn = Array.isArray(pr.items) ? pr.items.length : num(pr.items), prm = (Array.isArray(pr.months) ? pr.months : []).filter(function (m) { return !!monthName(m); }).sort().pop();
+      if (prn > 0 && prm) b.appendChild(el("p", { "class": "ov-modal-status" }, "Top products updated for " + monthName(prm)));
       var rows = Array.isArray(data.unmatched_rows) ? data.unmatched_rows.filter(function (n) { return num(n) !== null; }) : [];
       if (rows.length) b.appendChild(el("p", { "class": "ov-modal-note" }, "Rows not found: " + rows.join(", ") + (num(data.not_found) > rows.length ? " and more." : ".")));
       var done = el("button", { "class": "no-btn no-btn-primary", type: "button" }, "Close");
@@ -323,18 +325,37 @@
     return { kpiTiles: kpiTiles, needsAction: needsAction, pipelineCard: pipelineCard, dailyCard: dailyCard, funnelsCard: funnelsCard, uploadDialog: uploadDialog, listDialog: listDialog };
   }
 
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  /* "2026-11" -> "November 2026"; anything else -> "" */
+  function monthName(m) {
+    var x = typeof m === "string" ? /^(\d{4})-(\d{2})$/.exec(m) : null;
+    return x && +x[2] >= 1 && +x[2] <= 12 ? MONTHS[+x[2] - 1] + " " + x[1] : "";
+  }
+  /* an ISO time -> "Dec 1" on the Manila calendar; "" when unreadable */
+  function manilaDay(iso) {
+    var d = typeof iso === "string" ? new Date(iso) : null;
+    if (!d || isNaN(d.getTime())) return "";
+    try { return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric" }).format(d); } catch (e) { return ""; }
+  }
+
+  /* Top products (ClickUp z8uq9mvk4d): source "sns" = the uploaded SNS file's totals for month_label (units + orders; peso only as a flagged estimate);
+     anything else (source "orders" or absent on an older API) = today's verified-order figures (units + sales). */
   function topProducts(k) {
     var t = obj(k.top_products), items = Array.isArray(t.items) ? t.items.slice(0, 5) : [];
+    var sns = t.source === "sns" && items.length > 0;
+    var est = sns && items.some(function (it) { return obj(it).estimate === true; });
+    var month = sns ? (typeof t.month_label === "string" && t.month_label ? t.month_label : monthName(t.month)) : "";
     var card = el("section", { "class": "dash-card ov-mon ov-tp", "aria-labelledby": "h-tp" });
     var head = el("div", { "class": "ov-mon-head" });
     var ht = el("div", { "class": "ov-mon-title" });
-    ht.appendChild(el("h2", { id: "h-tp" }, "Top products this month"));
-    ht.appendChild(el("p", {}, "Your best sellers by units sold."));
+    ht.appendChild(el("h2", { id: "h-tp" }, sns ? (month ? "Top products · " + month : "Top products") : "Top products this month"));
+    ht.appendChild(el("p", {}, sns ? "Your best sellers, one row per SKU." : "Your best sellers by units sold."));
+    if (sns) { var day = manilaDay(t.uploaded_at); ht.appendChild(el("p", { "class": "ov-tp-src" }, day ? "From your SNS file, uploaded " + day : "From your SNS file")); }
     head.appendChild(ht);
     card.appendChild(head);
     var table = el("table", { "class": "ov-tp-table" });
     var hr = el("tr", {});
-    [["Product", ""], ["Units", "ov-num"], ["Sales", "ov-num"]].forEach(function (c) { hr.appendChild(el("th", { scope: "col", "class": c[1] }, c[0])); });
+    (sns ? (est ? [["Product", ""], ["Sold", "ov-num"], ["Orders", "ov-num"], ["Sales", "ov-num"]] : [["Product", ""], ["Sold", "ov-num"], ["Orders", "ov-num"]]) : [["Product", ""], ["Units", "ov-num"], ["Sales", "ov-num"]]).forEach(function (c) { hr.appendChild(el("th", { scope: "col", "class": c[1] }, c[0])); });
     var th = el("thead", {}); th.appendChild(hr); table.appendChild(th);
     var tb = el("tbody", {});
     items.forEach(function (it, i) {
@@ -344,12 +365,20 @@
       cell.appendChild(el("span", {}, typeof it.name === "string" ? it.name : ""));
       first.appendChild(cell);
       tr.appendChild(first);
-      tr.appendChild(el("td", { "class": "ov-num" }, whole(it.units)));
-      tr.appendChild(el("td", { "class": "ov-num" }, peso(it.sales) || "₱0"));
+      if (sns) {
+        var u = cnt(it.units), o = cnt(it.orders);
+        tr.appendChild(el("td", { "class": "ov-num" }, whole(u) + " sold"));
+        tr.appendChild(el("td", { "class": "ov-num" }, whole(o) + (o === 1 ? " order" : " orders")));
+        if (est) tr.appendChild(el("td", { "class": "ov-num" }, peso(it.sales) ? "≈" + peso(it.sales) : "-"));
+      } else {
+        tr.appendChild(el("td", { "class": "ov-num" }, whole(it.units)));
+        tr.appendChild(el("td", { "class": "ov-num" }, peso(it.sales) || "₱0"));
+      }
       tb.appendChild(tr);
     });
     table.appendChild(tb);
     card.appendChild(table);
+    if (est) card.appendChild(el("p", { "class": "ov-tp-est" }, "Peso amounts are estimates (split by units)"));
     if (!items.length) card.appendChild(el("p", { "class": "ov-tp-none" }, "No sales yet this month."));
     return card;
   }

@@ -6,7 +6,8 @@
    button covers) restarts it from 0:00 with sound through bunny().restart() (player.js setLoop false, setCurrentTime 0, unmute, setVolume 100, play) and its reload
    fallback, then goes. Under reduced motion nothing autoplays: no iframe until the button, which mounts the player with sound (muted=false, autoplay). Nothing is
    posted anywhere from here. The box gets two events: "nofp:mount" (detail.frame: the iframe was created) and "nofp:sound" (the member started it with sound;
-   detail.reloaded: the restart reloaded the frame), so lesson-watch.js counts progress only from the sound start on. */
+   detail.reloaded: the restart reloaded the frame), so lesson-watch.js counts progress only from the sound start on.
+   data-fp-lock="1" on the box (a lesson not yet completed, ACADEMY-PLAYER-NO-SEEK) adds showSpeed=false to the embed address; the seek guard itself is in lesson-watch.js. */
 (function(){
 /* Bunny player.js, shared by the hero video and the reels. Bunny's embed speaks the player.js postMessage protocol, so raw messages go to the
    iframe (targetOrigin = the iframe's own origin, no library) and the "ready" reply is accepted only from that origin and that window.
@@ -53,8 +54,9 @@ try{ev=new CustomEvent(name,{bubbles:true,detail:detail});}catch{ev=document.cre
 box.dispatchEvent(ev);
 };
 /* the funnel's reel URL: autoplay, preload, no loop, inline; muted for the preview, with sound when the button mounts the player */
-var urlOf=function(src,muted){
+var urlOf=function(src,muted,lock){
 var u=new URL(src);
+if(lock){u.searchParams.set("showSpeed","false");} /* ACADEMY-PLAYER-NO-SEEK: no speed menu until the lesson is completed (the embed documents showSpeed; there is no param for the timeline) */
 u.searchParams.set("autoplay","true");u.searchParams.set("muted",muted?"true":"false");u.searchParams.set("preload","true");
 u.searchParams.set("loop","false");u.searchParams.set("playsinline","true");
 return u.toString();
@@ -67,7 +69,7 @@ if(!btn.firstChild){btn.innerHTML=ICON;}
 var mount=function(muted){
 if(fr){return;}
 fr=document.createElement("iframe");
-fr.src=urlOf(src,muted);
+fr.src=urlOf(src,muted,box.getAttribute("data-fp-lock")==="1");
 fr.title=box.getAttribute("data-fp-title")||"Video";
 fr.style.cssText="border:0;position:absolute;top:0;left:0;height:100%;width:100%;";
 fr.setAttribute("allow","accelerometer;gyroscope;autoplay;encrypted-media;picture-in-picture;fullscreen;");

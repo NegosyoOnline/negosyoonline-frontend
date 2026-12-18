@@ -224,11 +224,13 @@ test("Add module sits in Course details, opens a popup and then the new module's
   const details = t.all((n) => n.tagName === "SECTION" && n.attrs["aria-labelledby"] === "te-h-course")[0];
   assert.equal(details.all((n) => n.tagName === "BUTTON" && /module|video/i.test(n.textContent)).length, 0, "Course details holds no module or per-lesson buttons");
   assert.equal(details.all((n) => n.classList.contains("te-vneed")).length, 0);
-  const plus = t.all((n) => n.tagName === "BUTTON" && n.textContent === "+ Add module");
-  assert.equal(plus.length, 1, "+ Add module sits in the Modules and lessons card");
+  const plus = t.all((n) => n.tagName === "BUTTON" && n.textContent === "Add module");
+  assert.equal(plus.length, 1, "Add module sits in the Modules and lessons card header");
   assert.notEqual(plus[0].attrs.role, "tab", "not a tab");
-  assert.ok((plus[0] as unknown as { closest(s: string): unknown }).closest(".te-mtabrow"), "in the tab row");
-  assert.ok(t.tabs().every((n) => n.textContent !== "+ Add module"));
+  assert.ok((plus[0] as unknown as { closest(s: string): unknown }).closest(".te-head"), "in the card header, right of the title");
+  assert.ok(!(plus[0] as unknown as { closest(s: string): unknown }).closest(".te-mtabrow"), "not in the tab row");
+  assert.ok(plus[0].classList.contains("no-btn-primary"), "the same primary CTA as New course and Add media");
+  assert.equal(t.all((n) => n.classList.contains("te-mtabrow"))[0].all((n) => n.tagName === "BUTTON" && n.attrs.role !== "tab").length, 0);
   assert.equal(t.all((n) => n.classList.contains("te-modal")).length, 0, "no popup until it is asked for");
   plus[0].fire("click");
   const dlg = t.all((n) => n.attrs.role === "dialog")[0];
@@ -243,6 +245,20 @@ test("Add module sits in Course details, opens a popup and then the new module's
   assert.equal(t.all((n) => n.attrs.role === "dialog").length, 0, "the popup closed");
   assert.ok(!(t.doc.body as unknown as N).classList.contains("te-lock"));
   assert.ok(t.text().includes("No lessons in this module yet."));
+});
+
+test("a tab label is cut at 18 characters plus an ellipsis; the full title is the hover text and the accessible name", async () => {
+  const long = "Team Onboarding & Culture Basics";
+  const mods = [
+    { id: "m1", title: long, order: 1, active: true, lessons: [] },
+    { id: "m2", title: "Exactly 18 chars!!", order: 2, active: true, lessons: [] },
+    { id: "m3", title: "Short", order: 3, active: true, lessons: [] },
+  ];
+  const t = await openTabs({}, mods);
+  assert.deepEqual(t.tabs().map((n) => n.textContent), ["Team Onboarding &\u2026", "Exactly 18 chars!!", "Short"]);
+  assert.equal(t.tabs()[0].attrs.title, long);
+  assert.equal(t.tabs()[0].attrs["aria-label"], long);
+  assert.equal(t.tabs()[1].attrs.title, "Exactly 18 chars!!");
 });
 
 test("deleting a module opens the next tab, else the previous one, and with none left shows the empty state with Add module", async () => {
@@ -288,4 +304,5 @@ test("no native select, no autofocus, no bottom-sheet CSS: the editor's popup is
   assert.match(joined, /max-height:\s*calc\(100dvh - 32px\)/); assert.match(joined, /overflow-y:\s*auto/);
   assert.match(css, /body\.te-lock\s*\{\s*overflow:\s*hidden/);
   assert.match(css, /\.te-mtabs\s*\{[^}]*overflow-x:\s*auto/, "the tab row scrolls sideways on a phone");
+  assert.match(css, /\.te-mtabs\s*\{[^}]*overflow-y:\s*hidden/, "never a vertical scrollbar");
 });

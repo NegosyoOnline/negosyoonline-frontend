@@ -262,10 +262,10 @@
     });
   }
 
-  function card(id, title, chip) {
+  function card(id, title, chip, action) {
     var s = h("section", "te-card"); s.setAttribute("aria-labelledby", "te-h-" + id);
     var t = h("h2", "te-h2", title); t.setAttribute("id", "te-h-" + id);
-    add(s, add(h("div", "te-head"), t, chip ? h("span", "chip chip-" + chip[0], chip[1]) : null));
+    add(s, add(h("div", "te-head"), t, chip ? h("span", "chip chip-" + chip[0], chip[1]) : null, action || null)); /* action: the card's CTA at the right end of the header */
     return s;
   }
   function failedPanel(extra) {
@@ -542,10 +542,15 @@
     mods.forEach(function (m) { if (S.modTab === m.id) pick = m; });
     return pick || mods[0] || null;
   }
+  var TAB_MAX = 18; /* a tab shows at most 18 characters of the module title, then an ellipsis; the full title is the hover text and the accessible name */
+  function tabLabel(title) {
+    var t = String(title == null ? "" : title);
+    return t.length > TAB_MAX ? t.slice(0, TAB_MAX).replace(/\s+$/, "") + "\u2026" : t;
+  }
   function addModuleButton(cls) { return btn("Add module", cls || "ghost", function () { S.modal = "module"; S.confirm = ""; render(); }); } /* the empty state */
   function modulesCard(c) {
-    var s = card("modules", "Modules and lessons");
     var mods = c.modules, cur = openModule(c);
+    var s = card("modules", "Modules and lessons", null, mods.length ? addModuleButton("primary") : null);
     if (!mods.length) {
       var empty = h("div", "te-empty");
       add(empty, h("p", "te-meta", "No modules yet. Add the first one to start building this course."), add(h("div", "te-actions"), addModuleButton("primary")));
@@ -557,7 +562,8 @@
     var row = h("div", "te-mtabrow"), list = h("div", "te-mtabs"); list.setAttribute("role", "tablist"); list.setAttribute("aria-label", "Modules");
     var ids = mods.map(function (m) { return m.id; });
     mods.forEach(function (m) {
-      var on = m.id === cur.id, t = h("button", "te-mtab" + (on ? " te-mtab-on" : ""), m.title);
+      var on = m.id === cur.id, t = h("button", "te-mtab" + (on ? " te-mtab-on" : ""), tabLabel(m.title));
+      t.setAttribute("title", m.title); t.setAttribute("aria-label", m.title);
       t.setAttribute("type", "button"); t.setAttribute("role", "tab"); t.setAttribute("id", "te-mtab-" + m.id);
       t.setAttribute("aria-selected", on ? "true" : "false"); t.setAttribute("aria-controls", "te-mpanel"); t.setAttribute("tabindex", on ? "0" : "-1");
       t.setAttribute("data-tab", m.id);
@@ -576,9 +582,7 @@
     });
     var panel = h("div", "te-mpanel"); panel.setAttribute("role", "tabpanel"); panel.setAttribute("id", "te-mpanel"); panel.setAttribute("aria-labelledby", "te-mtab-" + cur.id);
     panel.appendChild(moduleBlock(cur, ids.indexOf(cur.id), mods.length, ids));
-    var plus = h("button", "te-mtab te-mtab-add", "+ Add module"); plus.setAttribute("type", "button");
-    plus.addEventListener("click", function () { S.modal = "module"; S.confirm = ""; render(); });
-    return add(s, add(row, list, plus), panel);
+    return add(s, add(row, list), panel);
   }
   function pickModule(id, focusIt) {
     if (S.modTab === id && !focusIt) return;

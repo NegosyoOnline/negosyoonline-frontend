@@ -40,7 +40,7 @@ test("wiring: load() reads the overview after the setup read, stores it on lastD
   assert.match(DASH, /lastDash\.data\.kpis = /);
   assert.match(DASH, /var k = obj\(data\.kpis\)/);
   assert.match(DASH, /call\("GET", "\/sites\/" \+ encodeURIComponent\(first\.id\) \+ "\/overview\/", null, true\)/);
-  assert.match(HTML, /dashboard\.js\?v=20261217ov7/);
+  assert.match(HTML, /dashboard\.js\?v=20261217ov8/);
 });
 
 /* ---- the v2 cards (ClickUp z8uq9muqnv, H69-FIX-1): KPI tiles, Needs action, Order pipeline, Daily sales, per-funnel Traffic ---- */
@@ -223,4 +223,65 @@ test("Daily sales fills the row: the card is a flex column, the chart grows from
   assert.match(css, /body\.dash-app \.ov-chart-wrap \{[^}]*flex: 1 1 auto;/);
   assert.match(css, /body\.dash-app \.ov-bars \{[^}]*flex: 1 1 auto; min-height: 140px;/);
   assert.match(css, /body\.dash-app \.ov-bars \{ flex: none; height: 110px; min-height: 110px; \}/);
+});
+
+/* ---- Top products from the uploaded SNS file (ClickUp z8uq9mvk4d): per SKU, "N sold" + "N orders"; the order-based card is unchanged ---- */
+const SNS_TP = { items: [{ name: "Santé Barley Canister (200g) with Stevia 3+1", units: 12, orders: 5 }, { name: "Santé Barley Canister (200g) with Stevia 3+2", units: 1, orders: 1 }],
+  source: "sns", month: "2026-11", month_label: "November 2026", uploaded_at: "2026-12-01T20:00:00Z" };
+const tpCard = (tp) => cardsOf().util.topProducts({ top_products: tp });
+const tpText = (n) => n.textContent;
+const tpRows = (n) => n.all((x) => x.tagName === "TR").slice(1).map((r) => r.all((c) => c.tagName === "TD").map((c) => c.textContent));
+
+test("Top products, source sns: month in the header, upload day (Manila), each SKU its own row in full with N sold and N orders, no peso figure", () => {
+  const c = tpCard(SNS_TP), t = tpText(c);
+  assert.ok(t.includes("Top products · November 2026"));
+  assert.ok(t.includes("From your SNS file, uploaded Dec 2")); // 20:00Z on Dec 1 is Dec 2 in Manila
+  assert.deepEqual(tpRows(c), [["1Santé Barley Canister (200g) with Stevia 3+1", "12 sold", "5 orders"], ["2Santé Barley Canister (200g) with Stevia 3+2", "1 sold", "1 order"]]);
+  assert.doesNotMatch(t, /₱|≈|estimates|Units/);
+});
+
+test("Top products, source sns with the estimate switch: a Sales column with ≈ and the split-by-units note", () => {
+  const c = tpCard({ ...SNS_TP, items: SNS_TP.items.map((i, n) => ({ ...i, sales: n ? 500 : 3600, estimate: true })) }), t = tpText(c);
+  assert.deepEqual(tpRows(c).map((r) => r.slice(1)), [["12 sold", "5 orders", "≈₱3,600"], ["1 sold", "1 order", "≈₱500"]]);
+  assert.ok(t.includes("Peso amounts are estimates (split by units)"));
+});
+
+test("Top products, source orders or absent: today's look (units, sales, This month header), and the empty state", () => {
+  for (const src of [{ source: "orders" }, {}]) {
+    const c = tpCard({ items: [{ name: "Barley Pack", units: 9, sales: 18000 }], ...src }), t = tpText(c);
+    assert.ok(t.includes("Top products this month") && !t.includes("SNS") && !t.includes("estimates") && !/\d sold/.test(t));
+    assert.deepEqual(tpRows(c), [["1Barley Pack", "9", "₱18,000"]]);
+  }
+  for (const tp of [{ items: [], source: "orders" }, { items: [], source: "sns", month_label: "November 2026" }, undefined]) {
+    const t = tpText(tpCard(tp));
+    assert.ok(t.includes("Top products this month") && t.includes("No sales yet this month."));
+  }
+});
+
+test("Top products: missing fields never read undefined or NaN", () => {
+  for (const tp of [{ source: "sns", items: [{}, { name: "X" }, { units: "a", orders: null }] }, { source: "sns", items: [{ name: "Y", estimate: true }], uploaded_at: "bad", month: "x" }]) {
+    const t = tpText(tpCard(tp));
+    assert.doesNotMatch(t, /undefined|NaN|null/);
+    assert.ok(t.includes("0 sold") && t.includes("0 orders"));
+  }
+});
+
+test("the SNS upload success adds 'Top products updated for <Month YYYY>' (newest month) only when products.items > 0", async () => {
+  const run = async (products) => {
+    class FD { append() {} }
+    const fetchFake = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ month: "2026-11", month_label: "November 2026", matched: 5, not_found: 0, unmatched_rows: [], ...(products ? { products } : {}) }) });
+    const h = cardsOf(null, { fetch: fetchFake, FormData: FD });
+    h.C.uploadDialog(null, "November 2026");
+    const modal = h.doc.body.all((n) => n.classList.contains("ov-modal"))[0];
+    const input = modal.all((n) => n.tagName === "INPUT")[0];
+    input.files = [{ name: "list.csv" }]; input.fire("change");
+    await new Promise((r) => setImmediate(r));
+    return modal.textContent;
+  };
+  assert.ok((await run({ items: 4, months: ["2026-10", "2026-11"] })).includes("Top products updated for November 2026"));
+  assert.ok((await run({ items: 2, months: ["2026-12", "2026-11"] })).includes("Top products updated for December 2026"));
+  for (const p of [undefined, { items: 0, months: ["2026-11"] }, { items: 3, months: [] }, { items: 3 }]) {
+    const t = await run(p);
+    assert.ok(t.includes("5 matched") && !t.includes("Top products updated"));
+  }
 });

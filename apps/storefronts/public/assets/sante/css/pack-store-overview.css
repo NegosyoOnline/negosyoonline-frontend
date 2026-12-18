@@ -228,6 +228,8 @@ html[data-theme="dark"] .sms-app { --ov-green: #5FD3A2; --ov-amber: #F2C055; --o
 .sms-app .ov-tp-name > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .sms-app .ov-rank { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--card-line); font-size: 14px; font-weight: 700; color: var(--text-2); }
 .sms-app .ov-rank-1 { background: var(--ov-bar); border-color: var(--ov-bar); color: #fff; }
+.sms-app .ov-tp-src { margin-top: 2px; font-size: 14px; }
+.sms-app .ov-tp-est { margin: 12px 0 0; font-size: 14px; color: var(--text-2); }
 .sms-app .ov-tp-none { margin: 12px 0 0; font-size: 15px; color: var(--text-2); }
 .sms-app .ov-tr h2 { color: var(--ov-amber); }
 .sms-app .ov-tr-list { list-style: none; margin: 16px 0 0; padding: 18px 0 0; border-top: 1px solid var(--card-line); display: flex; flex-direction: column; gap: 14px; }

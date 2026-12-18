@@ -319,3 +319,71 @@ test("Daily sales fills the row: the card is a flex column, the chart grows from
   assert.match(css, /\.sms-app \.ov-bars \{[^}]*flex: 1 1 auto; min-height: 140px;/);
   assert.match(css, /\.sms-app \.ov-bars \{ flex: none; height: 110px; min-height: 110px; \}/);
 });
+
+/* ---- Top products from the uploaded SNS file (ClickUp z8uq9mvk4d): per SKU, "N sold" + "N orders"; the order-based card is unchanged ---- */
+const SNS_TP = { items: [{ name: "Santé Barley Canister (200g) with Stevia 3+1", units: 12, orders: 5 }, { name: "Santé Barley Canister (200g) with Stevia 3+2", units: 1, orders: 1 }],
+  source: "sns", month: "2026-11", month_label: "November 2026", uploaded_at: "2026-12-01T20:00:00Z" };
+async function tpOf(tp: unknown) {
+  const t = setup(OK({ kpis: { ...KPIS, top_products: tp } }));
+  t.api.mount(t.panel, { D: t.D });
+  await tick();
+  const card = t.has("ov-tp")[0];
+  const rows = card.all((x) => x.tagName === "TR").slice(1).map((r) => r.all((c) => c.tagName === "TD").map((c) => c.textContent));
+  return { text: card.textContent, rows };
+}
+
+test("Top products, source sns: month header, upload day (Manila), each SKU its own row in full with N sold and N orders, no peso figure", async () => {
+  const { text: t, rows } = await tpOf(SNS_TP);
+  assert.ok(t.includes("Top products · November 2026") && t.includes("From your SNS file, uploaded Dec 2"));
+  assert.deepEqual(rows, [["1Santé Barley Canister (200g) with Stevia 3+1", "12 sold", "5 orders"], ["2Santé Barley Canister (200g) with Stevia 3+2", "1 sold", "1 order"]]);
+  assert.doesNotMatch(t, /₱|≈|estimates|Units/);
+});
+
+test("Top products, sns with the estimate switch: a Sales column with ≈ and the split-by-units note", async () => {
+  const { text: t, rows } = await tpOf({ ...SNS_TP, items: SNS_TP.items.map((i, n) => ({ ...i, sales: n ? 500 : 3600, estimate: true })) });
+  assert.deepEqual(rows.map((r) => r.slice(1)), [["12 sold", "5 orders", "≈₱3,600"], ["1 sold", "1 order", "≈₱500"]]);
+  assert.ok(t.includes("Peso amounts are estimates (split by units)"));
+});
+
+test("Top products, source orders or absent: today's look, and the empty state", async () => {
+  for (const src of [{ source: "orders" }, {}]) {
+    const { text: t, rows } = await tpOf({ items: [{ name: "Barley Pack", units: 9, sales: 18000 }], ...src });
+    assert.ok(t.includes("Top products this month") && !t.includes("SNS") && !t.includes("estimates") && !/\d sold/.test(t));
+    assert.deepEqual(rows, [["1Barley Pack", "9", "₱18,000"]]);
+  }
+  for (const tp of [{ items: [], source: "orders" }, { items: [], source: "sns", month_label: "November 2026" }, undefined]) {
+    const { text: t } = await tpOf(tp);
+    assert.ok(t.includes("Top products this month") && t.includes("No sales yet this month."));
+  }
+});
+
+test("Top products: missing fields never read undefined or NaN", async () => {
+  for (const tp of [{ source: "sns", items: [{}, { name: "X" }, { units: "a", orders: null }] }, { source: "sns", items: [{ name: "Y", estimate: true }], uploaded_at: "bad", month: "x" }]) {
+    const { text: t } = await tpOf(tp);
+    assert.doesNotMatch(t, /undefined|NaN|null/);
+    assert.ok(t.includes("0 sold") && t.includes("0 orders"));
+  }
+});
+
+test("the SNS upload success adds 'Top products updated for <Month YYYY>' (newest month) only when products.items > 0", async () => {
+  const run = async (products: unknown) => {
+    const t = setup(OK({ kpis: KPIS }));
+    t.api.mount(t.panel, { D: t.D });
+    await tick();
+    t.has("ov-link")[1].fire("click");
+    const modal = t.has("ov-modal")[0];
+    const input = modal.all((n) => n.tagName === "INPUT")[0] as unknown as { files?: unknown[]; fire(t: string): void };
+    fetchImpl = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ month: "2026-11", month_label: "November 2026", matched: 5, not_found: 0, unmatched_rows: [], ...(products ? { products } : {}) }) });
+    input.files = [{ name: "list.xlsx" }];
+    input.fire("change");
+    await tick();
+    fetchImpl = () => Promise.reject(new Error("no fetch expected"));
+    return modal.textContent;
+  };
+  assert.ok((await run({ items: 4, months: ["2026-10", "2026-11"] })).includes("Top products updated for November 2026"));
+  assert.ok((await run({ items: 2, months: ["2026-12", "2026-11"] })).includes("Top products updated for December 2026"));
+  for (const p of [undefined, { items: 0, months: ["2026-11"] }, { items: 3, months: [] }, { items: 3 }]) {
+    const t = await run(p);
+    assert.ok(t.includes("5 matched") && !t.includes("Top products updated"));
+  }
+});

@@ -1,7 +1,7 @@
-/* Command Center Media Library (ClickUp z8uq9m92fv, step 2c): ported from apps/dash media.css, scoped to .ml-root. Load after css/pack-sms-base.css (the dash tokens, .no-btn, .chip) and css/pack-partnership.css (the house dropdown). Focus is the light blue (--link). */
+/* Command Center Media Library (ClickUp z8uq9m92fv, step 2c): ported from apps/dash media.css, scoped to .ml-root. Load after css/pack-sms-base.css (the dash tokens, .no-btn, .chip) and css/pack-partnership.css (the house dropdown). Focus follows K6: no blue ring, keyboard Tab keeps the thin green outline. */
 /* Subscriber Media Library (ClickUp z8uq9mezdk, media.js): the list and the add and edit forms. The look repeats the Training editor (training.css):
    one card per section, chips for status, a plain list with the picture first. Scoped to .ml-root so dash.css is not touched. Colours come from the
-   dash tokens; focus is the light blue, and a card title is not a control and shows no ring. */
+   dash tokens; focus keeps the neutral border (K6), and a card title is not a control and shows no ring. */
 .ml-root { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .ml-root > .ml-card { margin-bottom: 16px; }
 .ml-root .ml-card { min-width: 0; padding: 22px 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow); color: var(--text); }
@@ -18,7 +18,7 @@
 .ml-root .ml-label { display: block; margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--text-2); }
 .ml-root .ml-input { display: block; width: 100%; min-height: 44px; padding: 8px 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); color: var(--bl-select-text); font: inherit; font-size: 16px; }
 .ml-root .ml-textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
-.ml-root .ml-input:focus, .ml-root .ml-input:focus-visible { outline: none; border-color: var(--link, #6C8CFF); box-shadow: 0 0 0 1px var(--link, #6C8CFF); }
+.ml-root .ml-input:focus, .ml-root .ml-input:focus-visible { outline: none; box-shadow: none; } /* K6 (Coach Ed, 2026-12-04): a focused input keeps its neutral border, no blue ring */
 .ml-root .ml-input.ml-invalid { border-color: var(--err-line); }
 .ml-root .ml-error { margin: 6px 0 0; color: var(--err-h); font-size: 14px; line-height: 1.4; }
 .ml-root .ml-error[hidden] { display: none; }
@@ -63,7 +63,7 @@
 .ml-root .ml-files { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--card-line); }
 .ml-root .ml-file { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--card-line); border-radius: 12px; }
 .ml-root .ml-link { color: var(--link, #6C8CFF); }
-.ml-root .ml-link:focus-visible { outline: 2px solid var(--link, #6C8CFF); outline-offset: 2px; }
+.ml-root .ml-link:focus-visible { outline: 2px solid var(--pk-focus, #03572d); outline-offset: 2px; }
 .ml-root .ml-progress { color: var(--text-2); }
 @media (max-width: 640px) {
   .ml-root .ml-file { padding: 10px; }

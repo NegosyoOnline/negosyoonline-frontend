@@ -305,7 +305,7 @@
   function listCard() {
     var s = card("list", "Your media"), ids = S.assets.map(function (a) { return a.id; });
     add(s, h("p", "ml-lead", "Your members see the media that is Published, in this order, in the Media Library of their dashboard. A new one starts as a draft."));
-    if (!S.adding && !S.editing) s.appendChild(add(h("div", "ml-actions"), btn("Add media", "primary", function () { S.adding = true; S.confirm = ""; render(); var t = byId("ml-n-title"); if (t) t.focus(); })));
+    if (!S.adding && !S.editing) s.appendChild(add(h("div", "ml-actions"), btn("Add media", "primary", function () { S.adding = true; S.confirm = ""; render(); })));
     if (!S.assets.length) { s.appendChild(h("p", "ml-meta", "No media yet.")); return s; }
     var ul = h("ul", "ml-list");
     S.assets.forEach(function (a, i) { ul.appendChild(row(a, i, ids)); });
@@ -327,7 +327,7 @@
     var pub = btn(a.published ? "Unpublish" : "Publish", "ghost", function (b) { publish(b, a); });
     pub.setAttribute("aria-label", (a.published ? "Unpublish " : "Publish ") + a.title);
     if (!a.published && open) { pub.disabled = true; pub.setAttribute("title", "Upload the video first."); }
-    var ed = btn("Edit", "ghost", function () { S.editing = a.id; S.adding = false; S.confirm = ""; render(); var t = byId("ml-e-title"); if (t) t.focus(); });
+    var ed = btn("Edit", "ghost", function () { S.editing = a.id; S.adding = false; S.confirm = ""; render(); });
     ed.setAttribute("aria-label", "Edit " + a.title);
     var del = btn(S.confirm === a.id ? "Confirm delete" : "Delete", "danger", function (b) { removeAsset(b, a); });
     del.setAttribute("aria-label", (S.confirm === a.id ? "Confirm delete " : "Delete ") + a.title);

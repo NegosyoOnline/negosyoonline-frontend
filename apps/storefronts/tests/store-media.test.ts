@@ -155,6 +155,7 @@ test("the add and edit pages show the form alone: the \"Your media\" list is dra
 test("the media sheet is scoped to .ml-root and never gold", () => {
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-media.css"), "utf8");
   assert.match(css, /\.ml-root \.ml-input:focus/);
+  assert.doesNotMatch(css.replace(/\/\*[^]*?\*\//g, "").split("\n").filter((l) => /:focus/.test(l)).join("\n"), /--link|6C8CFF/i); /* K6: no blue focus border or ring */
   assert.doesNotMatch(css, /gold|#c59a3b|#d4af37/i);
 });
 
@@ -204,7 +205,7 @@ test("media form fix round: every select goes through the house combo, the house
   /* the file inputs: the dash's filled upload button, light-blue focus */
   const file = readFileSync(path.join(PUBLIC, "css", "pack-file.css"), "utf8");
   assert.match(file, /input\[type="file"\]::file-selector-button \{[^}]*background: var\(--primary\)/);
-  assert.match(file, /input\[type="file"\]:focus-visible \{[^}]*var\(--link/);
+  assert.doesNotMatch(file.replace(/\/\*[^]*?\*\//g, ""), /--link|6C8CFF/i); /* K6: no blue */
   assert.doesNotMatch(file, /gold|#c59a3b|#d4af37/i);
   assert.match(src, /fileInput\(name, accept\) \{ return D\.el\("input", \{ "class": "ml-input", type: "file"/);
 });
@@ -213,4 +214,10 @@ test("the other Command Center panels with a file input load the dash upload but
   const mods = ccModuleAssets();
   assert.ok(mods.styles.indexOf("css/pack-file.css") < mods.styles.indexOf("css/pack-store-training.css"));
   assert.ok(mods.styles.indexOf("css/pack-file.css") < mods.styles.indexOf("css/pack-store-settings.css"));
+});
+
+test("K6: opening Add media or Edit focuses nothing; only a failed save focuses the first invalid field", () => {
+  assert.equal((src.match(/\.focus\(\)/g) || []).length, 1);
+  assert.match(src, /if \(first\) first\.focus\(\);/);
+  assert.doesNotMatch(src, /ml-n-title"\); if \(t\)|ml-e-title"\); if \(t\)/);
 });

@@ -85,10 +85,10 @@ test("the contact and distributor scripts wrap their field in the house +63 box 
     assert.match(src, /h\("span", "po-phone-prefix", "\+63"\)/);
   }
   const dist = read("store-distributors.js");
-  assert.match(dist, /phoneBox\(f\.mobile\.input\)/);
-  assert.match(dist, /h\("div", "po-phone"\)/);
-  assert.match(dist, /mobileBody\(f\.mobile\.input\.value\)/); // Add and Edit read the box through mobileBody: +CC kept as typed, a Philippine number through NOPhone.body
-  assert.match(dist, /window\.NOPhone \? window\.NOPhone\.body\(raw\)/);
+  assert.match(dist, /mobileField\(f\.mobile, "ds-add", ""\)/); // LEGACY-CONTACT (z8uq9mw4py): Add and Edit put a country dropdown before the number; Philippines +63 is the default
+  assert.match(dist, /mobileField\(f\.mobile, "ds-edit", fullMobile\)/);
+  assert.match(dist, /if \(window\.NOPhone\) return window\.NOPhone\.digits\(raw\)/); // a Philippine number is still formatted and cut by phone-box.js (9XX XXX XXXX, ten digits, +63 / 63 / 0 dropped)
+  assert.match(dist, /"0" \+ n/); // and still sent as 0 + the ten digits
   assert.ok(CONTACTS_SCRIPTS.includes("js/phone-box.js") && SMS_SCRIPTS.includes("js/phone-box.js") && ACCOUNT_SCRIPTS.includes("js/phone-box.js"));
   for (const sheet of ["pack-store-contacts.css", "pack-contacts.css", "pack-store-distributors.css"]) assert.match(readFileSync(path.join(JS, "..", "css", sheet), "utf8"), /\.po-phone-prefix/, sheet);
 });

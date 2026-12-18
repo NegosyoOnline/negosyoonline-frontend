@@ -175,3 +175,10 @@ html[data-theme="dark"] .ds-root .ds-table thead th { background: #121B17; color
   .phq .ds-jr .ct-bar-fixed .ct-seg { flex: 0 0 auto; margin-left: auto; max-width: 100%; }
 }
 .phq .ds-jr .ct-bar-fixed { min-width: 0; max-width: 100%; }
+
+/* LEGACY-CONTACT (ClickUp z8uq9mw4py): the Mobile number box of Add and Edit - the country dropdown (the house combo, "PH +63" when closed) before the number. */
+.ds-root .ds-phone { display: flex; align-items: stretch; gap: 8px; }
+.ds-root .ds-phone-cc { flex: 0 0 132px; min-width: 0; }
+.ds-root .ds-phone-cc .ds-combo-box { padding-right: 30px; }
+.ds-root .ds-phone > .ds-input { flex: 1; width: auto; min-width: 0; }
+.ds-root .ds-contact-note { margin: -4px 0 12px; }

@@ -321,7 +321,8 @@ test("Legacy Subscribers: Add as an Affiliate sends type affiliate and no rank, 
 test("Legacy Subscribers: Edit on an unclaimed Affiliate shows Main group Affiliate with Rank hidden; moving it to Distributor sends type and rank; the overseas mobile stays as typed", async () => {
   const h = await harness(okPost(AFF_ROW));
   h.btn("Edit joy_t").fire("click"); await h.tick();
-  assert.equal(h.byId("ds-edit-mobile").value, "+971501234567");
+  assert.equal(h.byId("ds-edit-mobile").value, "501234567", "the national part, the country in its own box");
+  assert.equal(countryOf(h), "AE +971");
   assert.equal(h.byId("ds-edit-kind").value, "affiliate");
   assert.equal(rankShown(h, "ds-edit-rank-in"), false);
   assert.equal(h.byId("ds-edit-sponsor").value, "sp_1");
@@ -393,14 +394,126 @@ test("Legacy Subscribers: Email address sits right after Mobile number in Add an
   assert.equal("email" in (await submit(same, "Save changes")).body!, false, "an unchanged email is not sent");
 });
 
-test("Legacy Subscribers: a claimed row has no Email address box and sends no email", async () => {
-  const CLAIMED = { ...DIST_ROW, invite_id: "inv_c9", username: "cle_t", claimed_at: "2026-12-04T00:00:00Z", email: "x@example.test" };
-  const h = await harness((u, body, method) => (method === "POST" ? { ok: true, status: 200, body: { ...CLAIMED, ...body } } : { ok: true, status: 200, body: { ...listAnswer().body, distributors: [CLAIMED] } }));
+const countryOf = (h: Awaited<ReturnType<typeof harness>>) => h.panel.all((n) => n.getAttribute("aria-label") === "Country")[0].value;
+const pickCountry = (h: Awaited<ReturnType<typeof harness>>, label: string) => pickBox(h, "Country", label);
+const CLAIMED = { ...DIST_ROW, invite_id: "inv_c9", username: "cle_t", claimed_at: "2026-12-04T00:00:00Z", email: "x@example.test", mobile: "+639171234567" };
+const NOTE = "The member confirms the new number or email at their next sign-in. Saving signs them out and holds account changes for 24 hours.";
+const claimedHarness = (row: object = CLAIMED, edit?: (b: Record<string, unknown> | null) => unknown) => harness((u, body, method) => (method === "POST" ? (edit ? edit(body) : { ok: true, status: 200, body: { ...row, ...body } }) : { ok: true, status: 200, body: { ...listAnswer().body, distributors: [{ ...row }] } })); // a copy: the script merges a saved row into the object it was given
+
+test("LEGACY-CONTACT: the country box is the house combo (never a native select), Philippines +63 first and the default, on Add and on Edit", async () => {
+  const h = await harness(listAnswer);
+  h.btn("Add subscriber").fire("click"); await h.tick();
+  assert.equal(countryOf(h), "PH +63");
+  assert.equal(h.byId("ds-add-country").getAttribute("aria-hidden"), "true", "the select is only the hidden source of the combo");
+  assert.deepEqual(opts(h, "ds-add-country").slice(0, 2), ["Philippines (+63)", "United States (+1)"]);
+  for (const n of ["Saudi Arabia (+966)", "United Arab Emirates (+971)", "Qatar (+974)", "Kuwait (+965)", "Bahrain (+973)", "Oman (+968)", "Singapore (+65)", "Hong Kong (+852)", "Japan (+81)", "Taiwan (+886)", "South Korea (+82)", "Canada (+1)", "United Kingdom (+44)", "Australia (+61)", "Italy (+39)"]) assert.ok(opts(h, "ds-add-country").includes(n), n);
+  assert.equal(h.byId("ds-add-mobile").getAttribute("placeholder"), "9XX XXX XXXX");
+  const e = await harness(listAnswer);
+  e.btn("Edit ana_t").fire("click"); await e.tick();
+  assert.equal(countryOf(e), "PH +63");
+  assert.equal(e.byId("ds-edit-mobile").value, "917 123 4567");
+});
+
+test("LEGACY-CONTACT: the country list is the sign-in page's", async () => {
+  const { COUNTRIES } = await import("../src/views/sante/countries.ts");
+  const h = await harness(listAnswer);
+  h.btn("Add subscriber").fire("click"); await h.tick();
+  assert.deepEqual(opts(h, "ds-add-country"), COUNTRIES.map((c) => `${c.name} (+${c.dial})`));
+});
+
+test("LEGACY-CONTACT: Philippines keeps the +63 box rules (9XX XXX XXXX, a leading 0 or 63 dropped, ten digits); another country is sent as E.164 with a leading 0 dropped", async () => {
+  const ph = await harness(okPost(DIST_ROW));
+  ph.btn("Add subscriber").fire("click"); await ph.tick();
+  ph.byId("ds-add-username").value = "ph_t"; ph.byId("ds-add-mobile").value = "0917 123 45678999"; ph.byId("ds-add-mobile").fire("input");
+  assert.equal(ph.byId("ds-add-mobile").value, "917 123 4567");
+  assert.equal((await submit(ph, "Add subscriber")).body!.mobile, "09171234567");
+  const sa = await harness(okPost(DIST_ROW));
+  sa.btn("Add subscriber").fire("click"); await sa.tick();
+  pickCountry(sa, "Saudi Arabia (+966)");
+  assert.equal(countryOf(sa), "SA +966");
+  assert.equal(sa.byId("ds-add-mobile").getAttribute("placeholder"), "XXXXXXXXX");
+  sa.byId("ds-add-username").value = "sa_t"; sa.byId("ds-add-mobile").value = "0501234567"; sa.byId("ds-add-mobile").fire("input");
+  assert.equal(sa.byId("ds-add-mobile").value, "501234567", "the leading 0 is dropped");
+  assert.equal((await submit(sa, "Add subscriber")).body!.mobile, "+966501234567");
+});
+
+test("LEGACY-CONTACT: an overseas number too short is refused with 'Enter a valid mobile number.' and nothing is sent; a typed +CC moves the country", async () => {
+  const h = await harness(okPost(DIST_ROW));
+  h.btn("Add subscriber").fire("click"); await h.tick();
+  pickCountry(h, "Singapore (+65)");
+  h.byId("ds-add-username").value = "sg_t"; h.byId("ds-add-mobile").value = "8123"; h.byId("ds-add-mobile").fire("input");
+  formOf(h, "Add subscriber").fire("submit", { preventDefault() {} }); await h.tick();
+  assert.equal(h.byId("ds-add-mobile-err").textContent, "Enter a valid mobile number.");
+  assert.equal(h.calls.filter((c) => c.m === "POST").length, 0);
+  h.byId("ds-add-mobile").value = "+44 7911 123456"; h.byId("ds-add-mobile").fire("input");
+  assert.deepEqual([countryOf(h), h.byId("ds-add-mobile").value], ["GB +44", "7911123456"]);
+  assert.equal((await submit(h, "Add subscriber")).body!.mobile, "+447911123456");
+});
+
+test("LEGACY-CONTACT: Edit prefills an overseas number with its country; unchanged it is not sent, changed it goes as E.164; field errors show under the Mobile and Email boxes", async () => {
+  const h = await harness((u, body, method) => (method === "POST" ? { ok: false, status: 400, body: { error: "invalid_request", fields: { mobile: "That mobile number is already in your list.", email: ["That email is taken."] } } } : listAnswer()));
+  h.btn("Edit joy_t").fire("click"); await h.tick();
+  assert.deepEqual([countryOf(h), h.byId("ds-edit-mobile").value], ["AE +971", "501234567"]);
+  h.byId("ds-edit-first").value = "Joyce";
+  assert.equal("mobile" in (await submit(h, "Save changes")).body!, false, "an unchanged overseas number is not sent");
+  h.byId("ds-edit-mobile").value = "0507654321"; h.byId("ds-edit-mobile").fire("input");
+  h.byId("ds-edit-email").value = "j@example.test";
+  await submit(h, "Save changes");
+  const last = h.calls.filter((c) => c.m === "POST").pop()!;
+  assert.equal(last.body!.mobile, "+971507654321");
+  assert.equal(h.byId("ds-edit-mobile-err").textContent, "That mobile number is already in your list.");
+  assert.equal(h.byId("ds-edit-email-err").textContent, "That email is taken.");
+});
+
+test("LEGACY-CONTACT: a claimed row shows Mobile and Email enabled with the note; only changed values are sent; nothing changed sends nothing", async () => {
+  const h = await claimedHarness();
   h.btn("Edit cle_t").fire("click"); await h.tick();
-  assert.equal(h.byId("ds-edit-email"), undefined);
-  assert.ok(!h.panel.all((n) => n.tagName === "LABEL").some((n) => n.textContent === "Email address"));
-  h.byId("ds-edit-first").value = "Clea";
-  assert.equal("email" in (await submit(h, "Save changes")).body!, false);
+  assert.ok(!h.byId("ds-edit-mobile").disabled && !h.byId("ds-edit-email").disabled);
+  assert.equal(h.byId("ds-edit-email").value, "x@example.test");
+  assert.equal(countryOf(h), "PH +63");
+  assert.equal(h.panel.all((n) => n.textContent === NOTE).length, 1);
+  assert.equal(h.panel.all((n) => n.textContent === "The member changes this number in their own Account.").length, 0);
+  formOf(h, "Save changes").fire("submit", { preventDefault() {} }); await h.tick();
+  assert.equal(h.calls.filter((c) => c.m === "POST").length, 0);
+  h.btn("Edit cle_t").fire("click"); await h.tick(); // nothing changed closed the drawer
+  h.byId("ds-edit-email").value = "new@example.test";
+  assert.deepEqual((await submit(h, "Save changes")).body, { email: "new@example.test" });
+  const m = await claimedHarness();
+  m.btn("Edit cle_t").fire("click"); await m.tick();
+  pickCountry(m, "Qatar (+974)");
+  m.byId("ds-edit-mobile").value = "33123456"; m.byId("ds-edit-mobile").fire("input");
+  assert.deepEqual((await submit(m, "Save changes")).body, { mobile: "+97433123456" });
+  const u = await claimedHarness();
+  u.btn("Edit cle_t").fire("click"); await u.tick();
+  u.byId("ds-edit-first").value = "Clea";
+  const body = (await submit(u, "Save changes")).body!;
+  assert.deepEqual([("email" in body), ("mobile" in body)], [false, false]);
+});
+
+test("LEGACY-CONTACT: clearing the email of a claimed row is refused in the box and nothing is sent; an unclaimed row may clear it", async () => {
+  const h = await claimedHarness();
+  h.btn("Edit cle_t").fire("click"); await h.tick();
+  h.byId("ds-edit-email").value = "";
+  formOf(h, "Save changes").fire("submit", { preventDefault() {} }); await h.tick();
+  assert.equal(h.byId("ds-edit-email-err").textContent, "A claimed row keeps its email.");
+  assert.equal(h.calls.filter((c) => c.m === "POST").length, 0);
+});
+
+test("LEGACY-CONTACT: an unclaimed row has no claimed note; a row with contact_pending carries the Pending confirmation tag and the saved row gets it", async () => {
+  const e = await harness(listAnswer);
+  e.btn("Edit ana_t").fire("click"); await e.tick();
+  assert.equal(e.panel.all((n) => n.textContent === NOTE).length, 0);
+  const tags = (h: Awaited<ReturnType<typeof harness>>) => h.panel.all((n) => n.textContent === "Pending confirmation");
+  const plain = await claimedHarness();
+  assert.equal(tags(plain).length, 0);
+  const h = await claimedHarness(CLAIMED, (b) => ({ ok: true, status: 200, body: { ...CLAIMED, ...b, contact_pending: true, hold_until: "2026-12-19T08:00:00Z" } }));
+  h.btn("Edit cle_t").fire("click"); await h.tick();
+  h.byId("ds-edit-email").value = "new@example.test";
+  await submit(h, "Save changes"); await h.tick();
+  assert.equal(tags(h).length, 1);
+  assert.match(tags(h)[0].getAttribute("title") ?? "", /^Account changes are held until /);
+  const pre = await claimedHarness({ ...CLAIMED, contact_pending: true, hold_until: null });
+  assert.equal(tags(pre).length, 1);
 });
 
 test("the Legacy Subscribers script and sheet keep no native dropdown, no innerHTML and no TWCinc import; the asset versions are the files' hashes", () => {

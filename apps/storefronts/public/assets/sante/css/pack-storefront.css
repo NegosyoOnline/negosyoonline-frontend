@@ -1415,10 +1415,9 @@ body.sf-noscroll { overflow: hidden; }
 }
 @media (max-width: 600px) {
   .sf-own-addr-edit { padding: 5px 11px; font-size: 13px; }
-  .sf-addr-modal { align-items: flex-end; padding: 0; }
-  .sf-addr-card { max-width: none; max-height: 92%; border-radius: 16px 16px 0 0; }
-  .sf-addr-handle { display: block; justify-self: center; width: 40px; height: 4px; border-radius: 999px; background: var(--border); }
-  .sf-addr-head { padding: 10px 16px 4px; }
+  .sf-addr-modal { padding: 16px; } /* MODAL-VERTICAL-CENTER: centred, no bottom sheet and no drag handle */
+  .sf-addr-card { max-width: none; max-height: calc(100dvh - 32px); border-radius: 16px; }
+  .sf-addr-head { padding: 16px 16px 4px; }
   .sf-addr-body { padding: 12px 16px 8px; }
   .sf-addr-foot { padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
   .sf-addr-modal .sf-modal-close { top: 12px; right: 8px; }

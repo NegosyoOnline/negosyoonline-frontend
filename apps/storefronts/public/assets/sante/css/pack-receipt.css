@@ -64,12 +64,12 @@ html[data-theme="dark"] .mp-pill-mut { background: rgba(140,198,63,.14); color: 
 
 /* Phone: a full-screen sheet. */
 @media (max-width: 640px) {
-  .mp-rcm { padding: 0; align-items: stretch; }
-  .mp-rcm-dialog { max-width: none; height: 100%; border-radius: 0; box-shadow: none; background: var(--rc-paper); }
-  .mp-receipt { border: 0; border-radius: 0; min-height: 100%; display: flex; flex-direction: column; }
+  .mp-rcm { padding: 16px; align-items: center; } /* MODAL-VERTICAL-CENTER: centred, not full screen; scrolls inside */
+  .mp-rcm-dialog { max-width: none; height: auto; max-height: calc(100dvh - 32px); border-radius: 14px; background: var(--rc-paper); }
+  .mp-receipt { border: 0; border-radius: 14px; min-height: 0; display: flex; flex-direction: column; }
   .mp-rc-body { flex: 1 1 auto; padding: 20px 18px; }
-  .mp-rc-head { padding: 22px 56px 18px 18px; padding-top: calc(22px + env(safe-area-inset-top, 0px)); }
-  .mp-rcm-x { top: calc(16px + env(safe-area-inset-top, 0px)); }
+  .mp-rc-head { padding: 22px 56px 18px 18px; padding-top: 22px; }
+  .mp-rcm-x { top: 14px; }
   .mp-rc-grid { grid-template-columns: 1fr; }
   .mp-rc-stamp { top: 10px; right: 14px; font-size: 14px; padding: 4px 12px; }
   .mp-rc-foot { padding: 14px 18px calc(20px + env(safe-area-inset-bottom, 0px)); }

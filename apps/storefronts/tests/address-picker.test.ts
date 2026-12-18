@@ -366,8 +366,10 @@ test("PHONE-POPUPS-MIDDLE: at phone widths the picker panel is centred, by a wid
 
 test("POPUP-NO-INNER-SCROLL: phone popups with inputs grow to their content instead of scrolling an inner box", () => {
   const shop = readFileSync(path.join(SANTE, "css", "shop.css"), "utf8");
-  assert.match(shop, /\.ob-modal-backdrop \{ align-items: flex-start; padding: 12px; overflow-y: auto;/);
-  assert.match(shop, /\.ob-modal-body \{ overflow: visible; \}/);
+  // MODAL-VERTICAL-CENTER (2026-12-18, supersedes the grow-and-scroll-the-overlay rule): the shop modal stays centred and its body scrolls inside it
+  assert.doesNotMatch(shop, /\.ob-modal-backdrop \{ align-items: flex-start;/);
+  assert.doesNotMatch(shop, /\.ob-modal-body \{ overflow: visible; \}/);
+  assert.match(shop, /\.ob-modal-backdrop \{[^}]*align-items: center; justify-content: center; padding: 16px;/);
   const member = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "pack-member.ts"), "utf8");
   assert.match(member, /@media \(max-width:640px\)\{\.pk-dlg\{overflow-y:auto[^}]*\}\.pk-dlg-body\{flex:none;overflow:visible\}\}/);
 });

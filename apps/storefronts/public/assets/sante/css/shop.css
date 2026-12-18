@@ -123,9 +123,9 @@ html[data-theme="dark"] .ob-side-sec .totrow .v { color: #E6EFE9; }
 .ob-place:disabled { opacity: .5; cursor: not-allowed; }
 
 body.ob-modal-open { overflow: hidden; }
-.ob-modal-backdrop { position: fixed; inset: 0; background: rgba(8, 24, 15, .55); z-index: 1050; display: flex; align-items: center; justify-content: center; padding: 18px; }
+.ob-modal-backdrop { position: fixed; inset: 0; background: rgba(8, 24, 15, .55); z-index: 1050; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .ob-modal-backdrop[hidden] { display: none; }
-.ob-modal { width: 100%; max-width: 440px; max-height: calc(100vh - 36px); display: flex; flex-direction: column; background: var(--c-card); color: inherit; border-radius: 16px; overflow: hidden; box-shadow: 0 18px 48px rgba(0, 0, 0, .35); }
+.ob-modal { width: 100%; max-width: 440px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; background: var(--c-card); color: inherit; border-radius: 16px; overflow: hidden; box-shadow: 0 18px 48px rgba(0, 0, 0, .35); }
 .ob-modal.sm { max-width: 380px; }
 .ob-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; background: var(--ob-dark); }
 .ob-modal-title { font-size: 15px; font-weight: 800; color: #fff; }
@@ -166,13 +166,7 @@ body.ob-modal-open { overflow: hidden; }
   .ob-search { flex: 1 1 100%; }
   .sh .ob-controls .ib-combo { flex: 1 1 0; min-width: 0; }
 }
-@media (max-width: 560px) {
-  /* PHONE-POPUPS-MIDDLE + NO-INNER-SCROLL: centred; the modal grows to its content and, when taller than the screen, the overlay scrolls (margin:auto keeps it centred when it fits). */
-  .ob-modal-backdrop { align-items: flex-start; padding: 12px; overflow-y: auto; overscroll-behavior: contain; }
-  .ob-modal, .ob-modal.sm { max-width: 100%; max-height: none; margin: auto; overflow: visible; flex: none; border-radius: 16px; }
-  .ob-modal-body { overflow: visible; }
-  .ob-modal-head { border-radius: 16px 16px 0 0; }
-}
+/* MODAL-VERTICAL-CENTER: the shop modal stays centred at every width (backdrop padding 16px, max-height 100dvh - 32px, the body scrolls inside) */
 .sh-lines { list-style: none; margin: 0 0 12px; padding: 0; }
 .sh-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--sh-line); font-size: 14px; }
 .sh-line-n { grid-column: 1; font-weight: 600; overflow-wrap: anywhere; }

@@ -109,7 +109,7 @@ body.dash-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible
 :is(#view-contacts, #ct-dialog-slot) .ct-input::placeholder, :is(#view-contacts, #ct-dialog-slot) .ct-combo-input::placeholder { color: var(--meta); opacity: 1; }
 /* dialogs */
 :is(#view-contacts, #ct-dialog-slot) .ct-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(5,10,30,.66); }
-:is(#view-contacts, #ct-dialog-slot) .ct-dialog { box-sizing: border-box; max-height: calc(100vh - 48px); overflow-y: auto; width: min(480px, 100%); padding: 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); color: var(--text); }
+:is(#view-contacts, #ct-dialog-slot) .ct-dialog { box-sizing: border-box; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; width: min(480px, 100%); padding: 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); color: var(--text); }
 :is(#view-contacts, #ct-dialog-slot) .ct-dialog .ct-h2 { margin-bottom: 16px; }
 @media (max-width: 720px) {
   :is(#view-contacts, #ct-dialog-slot) .ct-app { display: block; height: auto; min-height: 60vh; }
@@ -134,8 +134,7 @@ body.dash-app :is(#view-contacts, #ct-dialog-slot) .ct-tabs button:focus-visible
 :is(#view-contacts, #ct-dialog-slot) .ct-sure { margin-top: 4px; }
 @media (max-width: 899.98px) { :is(#view-contacts, #ct-dialog-slot) .ct-side-btn { min-height: 44px; } }
 @media (max-width: 720px) {
-  :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet { place-items: end stretch; padding: 0; }
-  :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { width: 100%; max-height: 88vh; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; border-bottom: 0; }
+  /* MODAL-VERTICAL-CENTER: no bottom sheet; the dialog stays centred (the base .ct-overlay / .ct-dialog rules) */
 }
 @media (prefers-reduced-motion: reduce) { :is(#view-contacts, #ct-dialog-slot) .ct-combo-caret { transition: none; } }
 

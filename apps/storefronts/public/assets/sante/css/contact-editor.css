@@ -46,8 +46,8 @@
 .ce-x:hover, .ce-x:focus-visible { background: var(--card-line); color: var(--text); outline: none; }
 .ce-foot { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 14px 24px 18px; border-top: 1px solid var(--card-line); }
 @media (max-width: 560px) {
-  .ce-overlay { padding: 0; align-items: flex-end; }
-  .ce-sheet { max-height: 94%; border-radius: 16px 16px 0 0; }
+  /* MODAL-VERTICAL-CENTER: the sheet stays centred at phone width (overlay padding 16px, full corners, scrolls inside) */
+  .ce-sheet { max-height: calc(100dvh - 32px); }
   .ce-two { grid-template-columns: minmax(0, 1fr); }
   .ce-body, .ce-foot { padding-left: 16px; padding-right: 16px; }
   .ce-title { padding-left: 16px; }

@@ -185,3 +185,32 @@ test("the Command Center path alone may send a video to the media store and Bunn
     }
   }
 });
+
+test("media form fix round: every select goes through the house combo, the house-dropdown sheet loads before the media sheet on the Command Center, and file inputs get the dash upload button", () => {
+  /* the selects: field() hands every SELECT to D.combo, and the form builds only selects through select() */
+  assert.match(src, /if \(input\.tagName === "SELECT" && D\.combo\) D\.combo\(input, label\)/);
+  assert.equal((src.match(/document\.createElement\("select"\)|D\.el\("select"/g) || []).length, 1, "one select factory");
+  /* the sheets */
+  const styles = ccModuleAssets().styles;
+  assert.ok(styles.indexOf("css/pack-combo.css") >= 0 && styles.indexOf("css/pack-combo.css") < styles.indexOf("css/pack-store-media.css"));
+  assert.ok(styles.includes("css/pack-file.css"));
+  const combo = readFileSync(path.join(PUBLIC, "css", "pack-combo.css"), "utf8");
+  for (const sel of [".ib-combo-native", ".ib-combo-box", ".ib-combo-panel", ".ib-combo-opt", ".ib-combo-caret"]) assert.ok(combo.includes(`.sms-app ${sel}`) || combo.includes(sel), sel);
+  assert.match(combo, /\.ib-combo \.ib-combo-native \{[^}]*opacity: 0/); /* the native box is hidden, no repeated text */
+  /* the house dropdown is one copy: the owner pages load it, and pack-store-orders.css no longer repeats it */
+  assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css", "pack-store-orders.css"), "utf8"), /\.ib-combo-panel/);
+  /* the media sheet no longer forces the browser's own select look */
+  assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css", "pack-store-media.css"), "utf8"), /select\.ml-input \{ appearance: auto/);
+  /* the file inputs: the dash's filled upload button, light-blue focus */
+  const file = readFileSync(path.join(PUBLIC, "css", "pack-file.css"), "utf8");
+  assert.match(file, /input\[type="file"\]::file-selector-button \{[^}]*background: var\(--primary\)/);
+  assert.match(file, /input\[type="file"\]:focus-visible \{[^}]*var\(--link/);
+  assert.doesNotMatch(file, /gold|#c59a3b|#d4af37/i);
+  assert.match(src, /fileInput\(name, accept\) \{ return D\.el\("input", \{ "class": "ml-input", type: "file"/);
+});
+
+test("the other Command Center panels with a file input load the dash upload button sheet (Academy, Store Settings)", () => {
+  const mods = ccModuleAssets();
+  assert.ok(mods.styles.indexOf("css/pack-file.css") < mods.styles.indexOf("css/pack-store-training.css"));
+  assert.ok(mods.styles.indexOf("css/pack-file.css") < mods.styles.indexOf("css/pack-store-settings.css"));
+});

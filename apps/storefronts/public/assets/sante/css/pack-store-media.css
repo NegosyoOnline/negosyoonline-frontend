@@ -64,7 +64,6 @@
 .ml-root .ml-file { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--card-line); border-radius: 12px; }
 .ml-root .ml-link { color: var(--link, #6C8CFF); }
 .ml-root .ml-link:focus-visible { outline: 2px solid var(--link, #6C8CFF); outline-offset: 2px; }
-.ml-root select.ml-input { appearance: auto; }
 .ml-root .ml-progress { color: var(--text-2); }
 @media (max-width: 640px) {
   .ml-root .ml-file { padding: 10px; }

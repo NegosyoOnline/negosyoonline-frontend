@@ -10,7 +10,7 @@ export { STORE_CONTACTS_PATH, STORE_EMAIL_PATH, STORE_INBOX_PATH, STORE_PROSPECT
 
 export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 /** The dash tokens and shared pieces under .sms-app first, then the Orders sheet. */
-export const OWNER_STYLES = ["css/pack-sms-base.css", "css/pack-picker.css", "css/pack-select.css", "css/pack-store-orders.css"];
+export const OWNER_STYLES = ["css/pack-sms-base.css", "css/pack-picker.css", "css/pack-select.css", "css/pack-combo.css", "css/pack-store-orders.css"];
 /** The load order matters: the shim first, the registration piece before the Package screen that asks for them, the boot script last.
     ORDERS-PAGE-REWORK (z8uq9mq7zw) took Product Orders (store-shop-orders.js) off this page; the Affiliate Shop (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B) put it back as a section of its own. ONE-ORDERS-LIST (z8uq9mqquh, Coach Ed 2026-12-08):
     the section and the Shop settings card are gone from this page; store-shop-orders.js only feeds its rows and dialogs to store-pack-orders.js (one table). The Shop settings are the store owner's, in the NegosyoOnline dashboard (not in this app). */

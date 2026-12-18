@@ -242,7 +242,7 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css", "pack-store-distributors.css"), "utf8"), /#c59a3b/i);
   // MYTEAM-COUNTS-IN-TABS: no count cards; the counts ride in the tab labels "All (N)", "Claimed (N)", "Not yet claimed (N)" (Coach Ed, 2026-12-05)
   assert.doesNotMatch(dist, /ds-tile|drawTiles/);
-  assert.match(dist, /\["all", "All", "invited"\], \["claimed", "Claimed", "claimed"\], \["unclaimed", "Not yet claimed", "unclaimed"\]/);
+  assert.match(dist, /\["all", "All", "invited"\], \["claimed", "Claimed", "claimed"\], \["unclaimed", "Not yet claimed", "unclaimed", "Not yet"\]/);
   assert.match(dist, /h\("span", "ct-chip-n tnum", count\(c\[st\[2\]\]\)\)/); // HEADER-FILTER-UNIFORM: the counts are My Team's pill counts, not "All (N)" text
   // MYTEAM-BACK-TEXT-LINK: a text-only link, not a button
   assert.match(src, /"\\u2190 Back to Contacts"/);
@@ -763,10 +763,12 @@ test("Legacy Subscribers Edit (real script in a vm): a claimed row keeps Usernam
   const h = await legacyHarness([LEGACY_ROW, CLAIMED_ROW], (_u, b) => ({ ok: true, status: 200, body: { ...CLAIMED_ROW, username: String(b?.username) } }));
   h.editBtn("ben_c").fire("click"); await h.tick();
   assert.ok(!h.byId("ds-edit-username").disabled, "username editable on a claimed row");
-  assert.ok(h.byId("ds-edit-mobile").disabled, "mobile read-only on a claimed row");
+  assert.ok(!h.byId("ds-edit-mobile").disabled, "mobile editable on a claimed row (LEGACY-CONTACT)");
+  assert.ok(h.byId("ds-edit-email") && !h.byId("ds-edit-email").disabled, "and so is the email");
   assert.ok(String(h.byId("ds-edit-mobile").value).replace(/\D/g, "").endsWith("9181112222"), "full number shown");
   assert.ok(h.panel.all((n) => n.textContent === "Changing it also changes their referral links; their old links stop working.").length > 0);
-  assert.ok(h.panel.all((n) => n.textContent === "The member changes this number in their own Account.").length > 0);
+  assert.equal(h.panel.all((n) => n.textContent === "The member changes this number in their own Account.").length, 0, "the old read-only hint is gone");
+  assert.ok(h.panel.all((n) => n.textContent === "The member confirms the new number or email at their next sign-in. Saving signs them out and holds account changes for 24 hours.").length === 1);
   const lists = () => h.calls.filter((x) => x.m === "GET" && /members\/distributors\/\?/.test(x.url)).length;
   const before = lists();
   h.byId("ds-edit-username").value = "ben_new";
@@ -840,7 +842,7 @@ test("HEADER-FILTER-UNIFORM: Legacy Distributor has no card of its own; its butt
   assert.match(dist, /h\("div", "ct-bar ct-bar-fixed"\)[^]*?add\(bar, search, seg\)/); // the search first, then the pills: one row
   assert.match(dist, /"ct-seg-b" \+ \(on \? " is-on" : ""\)/);
   assert.match(dist, /dropHeadActs\(\); token\+\+|token\+\+; dropHeadActs\(\)/); // unmount takes the buttons out of the head again
-  const chips = [...dist.matchAll(/\["(all|claimed|unclaimed)", "([^"]+)", "[a-z]+"\]/g)].map((m) => m[2]);
+  const chips = [...dist.matchAll(/\["(all|claimed|unclaimed)", "([^"]+)", "[a-z]+"(?:, "[^"]+")?\]/g)].map((m) => m[2]);
   assert.deepEqual(chips, ["All", "Claimed", "Not yet claimed"]);
 });
 

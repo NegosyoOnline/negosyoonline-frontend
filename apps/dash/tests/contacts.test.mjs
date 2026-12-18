@@ -773,7 +773,7 @@ test("builtin groups: pure helpers, the phone layout (44px taps, no sideways scr
   assert.ok(/max-width: 899\.98px\) \{[^}]*\.ct-side-btn \{ min-height: 44px; \}/.test(CSS), "phone: group rows are 44px taps");
   assert.ok(!/ct-more|ct-menu|ct-side-divider|ct-gbar/.test(CSS) && !/openMenu|ct-more|ct-side-divider/.test(read("contacts.js")));
   assert.ok(!/ct-auto|ct-side-main/.test(CSS) && !/ct-auto|Auto-fill/.test(read("contacts.js")));
-  assert.ok(/\.ct-overlay\.ct-sheet \{[^}]*place-items: end stretch/.test(CSS) && /\.ct-overlay\.ct-sheet \.ct-dialog \{[^}]*border-radius: 16px 16px 0 0/.test(CSS));
+  assert.ok(!/\.ct-overlay\.ct-sheet \{[^}]*place-items: end/.test(CSS) && !/\.ct-overlay\.ct-sheet \.ct-dialog \{[^}]*border-radius: 16px 16px 0 0/.test(CSS), 'MODAL-VERTICAL-CENTER: no bottom sheet at phone width');
   assert.ok(!/#d4af37|var\(--focus\)/i.test(CSS) && !/overflow-x:\s*(scroll|auto)/.test(CSS));
   const rules = CSS.split("\n").filter((l) => /\{/.test(l) && !/^\s*(\/\*|@)/.test(l));
   for (const l of rules) assert.ok(/^\s*(body\.dash-app )?:is\(#view-contacts, #ct-dialog-slot\)|^@media[^{]*\{ :is\(#view-contacts, #ct-dialog-slot\)/.test(l), l.slice(0, 80));

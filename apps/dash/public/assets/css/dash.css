@@ -423,7 +423,7 @@ body.dash-app .acct-btn { flex: none; width: 44px; height: 44px; display: grid; 
 body.dash-app .tabs a, body.dash-app .tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 4px 2px; border: 0; border-radius: 6px; background: transparent; color: var(--c-meta); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
 body.dash-app .tabs [aria-current="page"] { color: #fff; }
 body.dash-app .tabs svg { width: 22px; height: 22px; }
-body.dash-app dialog.sheet { position: fixed; top: auto; right: 0; bottom: 0; left: 0; width: 100%; max-width: none; max-height: 85vh; margin: 0; padding: 0; overflow-y: auto; border: 0; border-top: 1px solid var(--c-line); border-radius: 10px 10px 0 0; box-shadow: 0 -12px 40px rgba(0,0,0,.4); }
+body.dash-app dialog.sheet { position: fixed; inset: 0; width: calc(100% - 32px); max-width: 480px; height: fit-content; max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow-y: auto; border: 1px solid var(--c-line); border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.4); } /* MODAL-VERTICAL-CENTER: centred, not a bottom sheet */
 body.dash-app dialog.sheet::backdrop { background: rgba(4,8,24,.6); }
 body.dash-app .sheet-inner { display: flex; flex-direction: column; gap: 12px; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
 body.dash-app .sheet-inner h2 { font-size: 18px; font-weight: 700; }
@@ -541,10 +541,9 @@ body.dash-app .dash-foot a:hover, body.dash-app .dash-foot a:focus-visible { tex
 /* ===== v9d: Referral, collapsible Settings group, More sheet settings list ===== */
 body.dash-app .sheet-label { margin: 4px 0 0; padding: 0 12px; font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--c-meta); }
 body.dash-app .sheet-sub { min-height: 48px; padding-left: 44px; }
-/* More sheet slides up from the bottom and the backdrop fades in; no motion when the device asks for less */
-@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+/* the More dialog fades in with its backdrop (centred, no slide-up); no motion when the device asks for less */
 @keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
-body.dash-app dialog.sheet[open] { animation: sheet-up .3s cubic-bezier(.2,.8,.2,1); }
+body.dash-app dialog.sheet[open] { animation: sheet-fade .3s ease-out; }
 body.dash-app dialog.sheet[open]::backdrop { animation: sheet-fade .3s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   body.dash-app dialog.sheet[open], body.dash-app dialog.sheet[open]::backdrop { animation: none; }

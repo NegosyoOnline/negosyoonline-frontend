@@ -1,0 +1,7 @@
+/* The dash's upload control for every Command Center file input (ported from apps/dash pim.css .file::file-selector-button; ClickUp z8uq9m92fv, media form fix round): a filled primary "Choose file" button inside the input's own box,
+   never the browser's grey one. Load after css/pack-sms-base.css (the dash tokens). Hidden file inputs (a styled button drives them) are unaffected. Focus follows K6 (no blue ring; keyboard Tab keeps a thin green outline). */
+.sms-app input[type="file"] { box-sizing: border-box; min-height: 44px; padding: 4px; color: var(--text-2); font: inherit; font-size: 15px; cursor: pointer; }
+.sms-app input[type="file"]::file-selector-button { min-height: 34px; margin-right: 12px; padding: 0 18px; border: 1px solid transparent; border-radius: 6px; background: var(--primary); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.sms-app input[type="file"]:hover::file-selector-button { background: var(--primary-hover); }
+.sms-app input[type="file"]:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+.sms-app input[type="file"]:focus-visible { outline: 2px solid var(--pk-focus, #03572d); outline-offset: 2px; box-shadow: none; } /* K6: keyboard Tab only, thin green, never blue */

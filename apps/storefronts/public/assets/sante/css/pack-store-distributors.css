@@ -124,8 +124,8 @@ html.ds-lock { overflow: hidden; }
 /* phone: the table becomes a stacked list, one block per distributor */
 @media (max-width: 640px) {
   .ds-root .ds-card { padding: 18px 16px; }
-  .ds-root .ds-dlg-back { align-items: flex-end; padding: 0; }
-  .ds-root .ds-dlg { width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 16px 16px 0 0; border-bottom: 0; }
+  .ds-root .ds-dlg-back { padding: 16px; } /* MODAL-VERTICAL-CENTER: centred at every width, no bottom sheet */
+  .ds-root .ds-dlg { width: 100%; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); border-radius: 16px; overflow-y: auto; }
   .ds-root .ds-dlg-head { padding: 12px 8px 12px 16px; }
   .ds-root .ds-dlg-body { padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
   .ds-root .ds-two { grid-template-columns: minmax(0, 1fr); gap: 14px; }

@@ -332,7 +332,7 @@ body:has(.pp-policy-dlg[open]) { overflow: hidden; }
 .pp-agr-actions .btn { width: auto; min-height: 44px; }
 .pp-agr-agree { min-height: 44px; border: 0; border-radius: 9999px; padding: 10px 20px; font-weight: 700; background: var(--color-accent-500, #f4ac1c); color: var(--color-primary-950, #0f2000); cursor: pointer; }
 .pp-agr-agree:disabled { opacity: .5; cursor: not-allowed; }
-@media (max-width: 639px) { .pp-agr-dlg { width: 100vw; height: 100dvh; margin: 0; border-radius: 0; } .pp-agr-actions > * { flex: 1; } }
+@media (max-width: 639px) { .pp-agr-dlg { width: calc(100vw - 32px); height: calc(100dvh - 32px); max-height: calc(100dvh - 32px); margin: auto; border-radius: 16px; } .pp-agr-actions > * { flex: 1; } }
 
 /* Enrollment authorization box and its collapsed privacy notice (Live4More Task 8). */
 .pp-co-notice { margin-top: 8px; padding-left: 50px; font-size: 14px; line-height: 1.5; color: var(--color-ink-600, #4b5563); }

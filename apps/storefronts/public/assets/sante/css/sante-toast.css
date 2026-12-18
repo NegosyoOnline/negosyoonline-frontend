@@ -4,7 +4,7 @@
   --tt-bg: #FFFFFF; --tt-text: #1B2B22; --tt-text-2: #5B6B63; --tt-line: #D9E3DD; --tt-hover: var(--sante-green-tint,#e7f1ea);
   --tt-ok-bg: var(--sante-green-tint,#eaf7ee); --tt-ok: var(--sante-green,#1f7a3d); --tt-err-bg: #FCE8E4; --tt-err: #A8321F; --tt-err-line: #E6B3AA;
   --tt-bar: linear-gradient(90deg, var(--sante-green-dark,#03572d), var(--sante-green-on-dark,#a5da66)); --tt-shadow: rgba(11, 22, 20, .35);
-  position: fixed; top: 32px; right: 40px; z-index: 400; display: flex; align-items: flex-start; gap: 14px; width: min(380px, calc(100vw - 32px));
+  position: fixed; top: 32px; right: 40px; z-index: 2147483300; display: flex; align-items: flex-start; gap: 14px; width: min(380px, calc(100vw - 32px));
   padding: 16px 16px 18px 16px; box-sizing: border-box; background: var(--tt-bg); color: var(--tt-text); border-radius: 10px;
   box-shadow: 0 0 0 1px var(--tt-line), 0 18px 40px -12px var(--tt-shadow); overflow: hidden;
   font-family: "Open Sans", system-ui, -apple-system, "Segoe UI", sans-serif; text-align: left;

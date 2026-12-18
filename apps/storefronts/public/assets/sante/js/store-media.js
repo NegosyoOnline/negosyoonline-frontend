@@ -351,7 +351,7 @@
 
   function listCard() {
     var s = card("list", "Your media"), ids = S.assets.map(function (a) { return a.id; });
-    add(s, h("p", "ml-lead", "Your members see the media that is Published, in this order, in the Media Library of their dashboard. A new one starts as a draft."));
+    add(s, h("p", "ml-lead", "Your members see the media that is Published, in this order, in the Media Library of their dashboard."));
     s.appendChild(add(h("div", "ml-actions"), btn("Add media", "primary", function () { S.confirm = ""; openModal(null); })));
     if (!S.assets.length) { s.appendChild(h("p", "ml-meta", "No media yet.")); return s; }
     var ul = h("ul", "ml-list");

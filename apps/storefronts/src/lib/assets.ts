@@ -38,7 +38,7 @@ const VERSIONS: Record<string, string> = {
   "img/12-12-mega-sale-hero-2000x667.webp": "24084386", // Coach Ed's supplied 2000x667 hero banner, 12.12 Mega Sale (ClickUp z8uq9mr0fk), shown as is
   "js/sale-1212.js": "d46b23f1", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
   "css/sale-1212.css": "87ed82c5", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
-  "css/sante-toast.css": "dd621741", // this storefront's own file: the one dashboard toast, a card at the top right (ClickUp z8uq9m92fv, TOAST-MATCH-DASH)
+  "css/sante-toast.css": "c5ec5754", // this storefront's own file: the one dashboard toast, a card at the top right (ClickUp z8uq9m92fv, TOAST-MATCH-DASH)
   "js/sante-toast.js": "1d48dd1e", // this storefront's own file: window.NOToast(title, sub, kind), the dash toast in Santé green
   "css/pic-detail.css": "f1e5ff48", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
   "js/pic-detail.js": "4d3e4444", // this storefront's own file (ClickUp z8uq9mq1uk, PIC FE-2 product detail page)
@@ -121,9 +121,9 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-orders.css": "0ec03919", // this storefront's own file: the ported dash Orders look (pack-orders.css, shop-orders.css, registrations.css) under .sms-app (ClickUp z8uq9mptz0, S1 of the sales menus)
   "css/pack-combo.css": "8db64a36", // the house dropdown (select()+combo()) moved out of pack-store-orders.css, shared by the owner pages and the Command Center (ClickUp z8uq9m92fv, media form fix round)
   "css/pack-file.css": "19f4775e", // the dash upload button (file-selector-button) for the Command Center file inputs (ClickUp z8uq9m92fv, media form fix round)
-  "css/pack-store-media.css": "e51240e9", // ported from apps/dash media.css, scoped to .ml-root: the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
+  "css/pack-store-media.css": "5473bc4b", // ported from apps/dash media.css, scoped to .ml-root: the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
   "js/store-tus.js": "9d785e0c", // ported from apps/dash tus.js: the TUS upload to Bunny Stream, for the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
-  "js/store-media.js": "f71afd4f", // ported from apps/dash media.js: window.NOStoreMedia, the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
+  "js/store-media.js": "6803badb", // ported from apps/dash media.js: window.NOStoreMedia, the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
   "js/store-boot.js": "70fcebfd", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
   "js/store-payment-problems.js": "1e95552b", // this storefront's own file: the owner's Payment problems notice and panel on the Orders page (ClickUp z8uq9mqbda)
   "js/store-pack-orders.js": "594e8512", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)

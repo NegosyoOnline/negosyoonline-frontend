@@ -61,9 +61,9 @@
   }
 
 /* The Upload asset / Edit asset window and its crop step (ClickUp z8uq9muqth), ported from TWCinc hq-media.css: house colours and tokens, no blue focus ring (K6). The windows are appended to <body> with .sms-app .ml-root, over the page. */
-.ml-root.ml-ov { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: rgba(11, 22, 63, .55); }
+.ml-root.ml-ov { position: fixed; inset: 0; z-index: 2147483100; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: rgba(11, 22, 63, .55); }
 .ml-root.ml-ov[hidden] { display: none; }
-.ml-root.ml-ov-crop { z-index: 310; }
+.ml-root.ml-ov-crop { z-index: 2147483200; }
 .ml-root .ml-modal { display: flex; flex-direction: column; width: 100%; max-width: 900px; max-height: 100%; overflow: hidden; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 .ml-root .ml-modal-sm { max-width: 520px; }
 .ml-root .ml-m-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--card-line); }

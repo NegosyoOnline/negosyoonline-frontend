@@ -550,7 +550,9 @@
   function addModuleButton(cls) { return btn("Add module", cls || "ghost", function () { S.modal = "module"; S.confirm = ""; render(); }); } /* the empty state */
   function modulesCard(c) {
     var mods = c.modules, cur = openModule(c);
-    var s = card("modules", "Modules and lessons", null, mods.length ? addModuleButton("primary") : null);
+    var cta = mods.length ? addModuleButton("primary") : null;
+    var s = card("modules", "Modules and lessons", null, cta);
+    if (cta) { cta.classList.add("te-head-cta"); s.firstChild.classList.add("te-head-has-cta"); } /* this card only: the button stays at the right end at every width */
     if (!mods.length) {
       var empty = h("div", "te-empty");
       add(empty, h("p", "te-meta", "No modules yet. Add the first one to start building this course."), add(h("div", "te-actions"), addModuleButton("primary")));

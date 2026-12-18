@@ -7,6 +7,9 @@
 .te-root .te-h2 { margin: 0 0 8px; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); }
 .te-root .te-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--card-line); }
 .te-root .te-head .te-h2 { margin: 0; }
+.te-root .te-head.te-head-has-cta { flex-wrap: nowrap; }
+.te-root .te-head.te-head-has-cta .te-h2 { flex: 1 1 0; min-width: 0; }
+.te-root .te-head .te-head-cta { flex: 0 0 auto; margin-left: auto; }
 .te-root .te-lead { margin: 0 0 14px; font-size: 16px; line-height: 1.5; color: var(--text-2); }
 .te-root .te-meta { margin: 2px 0 8px; color: var(--meta); font-size: 14px; line-height: 1.45; }
 .te-root .te-hint { margin: 6px 0 0; color: var(--meta); font-size: 14px; line-height: 1.4; }

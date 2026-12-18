@@ -230,6 +230,10 @@ test("Add module sits in Course details, opens a popup and then the new module's
   assert.ok((plus[0] as unknown as { closest(s: string): unknown }).closest(".te-head"), "in the card header, right of the title");
   assert.ok(!(plus[0] as unknown as { closest(s: string): unknown }).closest(".te-mtabrow"), "not in the tab row");
   assert.ok(plus[0].classList.contains("no-btn-primary"), "the same primary CTA as New course and Add media");
+  assert.ok(plus[0].classList.contains("te-head-cta"), "the header button carries the right-align class");
+  const cssT = readFileSync(path.join(PUBLIC, "css", "pack-store-training.css"), "utf8");
+  assert.match(cssT, /\.te-head \.te-head-cta\s*\{[^}]*margin-left:\s*auto/, "stays at the right end at every width");
+  assert.match(cssT, /\.te-head\.te-head-has-cta\s*\{\s*flex-wrap:\s*nowrap/, "title and button share one row, only on this card");
   assert.equal(t.all((n) => n.classList.contains("te-mtabrow"))[0].all((n) => n.tagName === "BUTTON" && n.attrs.role !== "tab").length, 0);
   assert.equal(t.all((n) => n.classList.contains("te-modal")).length, 0, "no popup until it is asked for");
   plus[0].fire("click");

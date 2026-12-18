@@ -21,7 +21,7 @@
 (function () {
   var D = window.NOOwner;
   var token = 0, S = null, rootEl = null;
-  var STATES = [["all", "All", "invited"], ["claimed", "Claimed", "claimed"], ["unclaimed", "Not yet claimed", "unclaimed"]];
+  var STATES = [["all", "All", "invited"], ["claimed", "Claimed", "claimed"], ["unclaimed", "Not yet claimed", "unclaimed", "Not yet"]];
   var RANKS = [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"], ["affiliate", "Affiliate"]]; /* fallback; the API's `ranks` wins */
   var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5", plus: "M12 5v14M5 12h14", ban: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8", back: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5", up: "M12 16V4M7 9l5-5 5 5M4 20h16", edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" };
 
@@ -59,6 +59,25 @@
     var u = typeof username === "string" ? username.trim() : "", n = typeof name === "string" ? name.trim() : "";
     return u ? (n ? u + " - " + n : u) : "-";
   }
+  /* The mobile card (LEGACY-CARD, Coach Ed 2026-12-18): "+63 917 000 0002", "+966 50 123 4567"; anything that is not +digits is shown as it came. */
+  function spacedMobile(m) {
+    var t = typeof m === "string" ? m.trim() : "";
+    if (!/^\+\d{6,15}$/.test(t)) return t;
+    var sp = splitPlus(t), rest = sp ? sp.rest : t.slice(1), head = sp ? "+" + countryOf(sp.iso)[2] : "+" + t.slice(1, 3), n = rest.length;
+    if (!sp) return head + " " + rest.slice(1);
+    var parts = n >= 9 ? [rest.slice(0, n - 7), rest.slice(n - 7, n - 4), rest.slice(n - 4)] : n === 8 ? [rest.slice(0, 4), rest.slice(4)] : [rest];
+    return head + " " + parts.join(" ");
+  }
+  /* Sponsor / Diamond line: [[label, value]...]; the same person once as "Sponsor and Diamond", one alone as itself, none as nothing */
+  function sdParts(r) {
+    var su = typeof r.sponsor_username === "string" ? r.sponsor_username.trim() : "", du = typeof r.diamond_username === "string" ? r.diamond_username.trim() : "";
+    var sp = person(r.sponsor_username, r.sponsor_name), di = person(r.diamond_username, r.diamond_name);
+    if (su && du && (su.toLowerCase() === du.toLowerCase())) return [["Sponsor and Diamond", sp]];
+    var out = [];
+    if (su) out.push(["Sponsor", sp]);
+    if (du) out.push(["Diamond", di]);
+    return out;
+  }
   function icon(name, size) {
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
     svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2");
@@ -70,7 +89,7 @@
 
   /* ---------- the Rank dropdown: the house dropdown (products.js combo, scoped to this view) ---------- */
 
-  function combo(select, label, onPick) {
+  function combo(select, label, onPick, closed) {
     var wrap = h("div", "ds-combo"), box = h("div", "ds-combo-box"), panel = h("div", "ds-combo-panel"), rows = [], active = -1;
     var input = D.el("input", { "class": "ds-combo-input", type: "text", role: "combobox", autocomplete: "off", spellcheck: "false", "aria-label": label, "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": select.id + "-list" });
     panel.setAttribute("id", select.id + "-list"); panel.setAttribute("role", "listbox");
@@ -81,6 +100,7 @@
     function chosen() {
       /* the empty option ("No rank") is only a placeholder: the box stays empty and shows that text greyed, so there is nothing to delete before choosing */
       var all = opts(), t = "";
+      if (closed) return closed(select.value); /* a short text for the closed box (the country shows "PH +63"); the list keeps the full names */
       for (var i = 0; i < all.length; i++) if (all[i].value === select.value) { t = all[i].value === "" ? "" : all[i].textContent; break; }
       return t;
     }
@@ -106,7 +126,8 @@
     function place() {
       if (!box.getBoundingClientRect) return;
       var r = box.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 160 && r.top > below;
-      panel.style.left = r.left + "px"; panel.style.width = r.width + "px";
+      var width = closed ? Math.max(r.width, Math.min(300, window.innerWidth - 16)) : r.width; /* the country list is wider than its short closed box */
+      panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8)) + "px"; panel.style.width = width + "px";
       panel.style.maxHeight = Math.max(120, Math.min(320, (up ? r.top : below) - 16)) + "px";
       panel.style.top = up ? "auto" : (r.bottom + 6) + "px";
       panel.style.bottom = up ? (window.innerHeight - r.top + 6) + "px" : "auto";
@@ -212,17 +233,86 @@
     sel.value = value; return sel;
   }
 
-  /* The house +63 mobile box of Add shipping details around the Mobile number input (phone-box.js: 9XX XXX XXXX as typed, ten digits, a pasted +63 / 63 / 0 dropped; sent as 0 + the ten digits). Without that script the plain input stays. */
-  function phoneBox(input) {
-    if (!window.NOPhone || !input.parentNode) return;
-    var box = h("div", "po-phone");
-    input.parentNode.insertBefore(box, input);
-    add(box, h("span", "po-phone-prefix", "+63"), input);
-    window.NOPhone.bind(input);
+  /* The Mobile number box of Add and Edit (LEGACY-CONTACT, ClickUp z8uq9mw4py): a country dropdown (the house combo, searchable) before the number. Philippines +63 is the default and keeps the +63 box's behaviour of
+     phone-box.js (9XX XXX XXXX as typed, ten digits, a pasted +63 / 63 / 0 dropped; sent as 0 + the ten digits). Another country takes the national number (a leading 0 dropped) and is sent as E.164, +<code><number>.
+     The list is the one of the contact editor and the sign-in page: [iso, name, dial, min, max] (tests/store-distributors-mobile.test.ts holds it to src/views/sante/countries.ts). */
+  var COUNTRIES = [
+    ["PH", "Philippines", "63", 10, 10], ["US", "United States", "1", 10, 10], ["CA", "Canada", "1", 10, 10], ["GB", "United Kingdom", "44", 9, 10],
+    ["AE", "United Arab Emirates", "971", 8, 9], ["SA", "Saudi Arabia", "966", 9, 9], ["QA", "Qatar", "974", 8, 8], ["KW", "Kuwait", "965", 8, 8],
+    ["BH", "Bahrain", "973", 8, 8], ["OM", "Oman", "968", 8, 8], ["SG", "Singapore", "65", 8, 8], ["HK", "Hong Kong", "852", 8, 8],
+    ["MO", "Macau", "853", 8, 8], ["TW", "Taiwan", "886", 9, 9], ["JP", "Japan", "81", 9, 10], ["KR", "South Korea", "82", 9, 10],
+    ["CN", "China", "86", 11, 11], ["IN", "India", "91", 10, 10], ["AU", "Australia", "61", 9, 9], ["NZ", "New Zealand", "64", 8, 10],
+    ["MY", "Malaysia", "60", 9, 10], ["ID", "Indonesia", "62", 9, 12], ["TH", "Thailand", "66", 9, 9], ["VN", "Vietnam", "84", 9, 10],
+    ["BN", "Brunei", "673", 7, 7], ["IT", "Italy", "39", 9, 10], ["ES", "Spain", "34", 9, 9], ["DE", "Germany", "49", 10, 11],
+    ["FR", "France", "33", 9, 9], ["IE", "Ireland", "353", 9, 9], ["NL", "Netherlands", "31", 9, 9], ["CH", "Switzerland", "41", 9, 9],
+    ["SE", "Sweden", "46", 7, 10], ["NO", "Norway", "47", 8, 8], ["IL", "Israel", "972", 8, 9], ["JO", "Jordan", "962", 8, 9],
+    ["CY", "Cyprus", "357", 8, 8], ["MX", "Mexico", "52", 10, 10], ["BR", "Brazil", "55", 10, 11]
+  ];
+  var MOBILE_ERR = "Enter a valid mobile number.";
+  function countryOf(iso) { for (var i = 0; i < COUNTRIES.length; i++) if (COUNTRIES[i][0] === iso) return COUNTRIES[i]; return COUNTRIES[0]; }
+  function onlyDigits(v) { return String(v == null ? "" : v).replace(/\D/g, ""); }
+  /* the national number: no country code, no leading 0 */
+  function nationalOf(iso, raw) {
+    var c = countryOf(iso), d = onlyDigits(raw);
+    if (c[0] === "PH") { if (window.NOPhone) return window.NOPhone.digits(raw); /* phone-box.js: the +63 box's own rule */ if (d.slice(0, 3) === "639") d = d.slice(2); else if (d.charAt(0) === "0") d = d.slice(1); return d.slice(0, 10); }
+    if (d.indexOf(c[2]) === 0 && d.length > c[4]) d = d.slice(c[2].length);
+    if (d.charAt(0) === "0") d = d.slice(1);
+    return d.slice(0, c[4]);
   }
-  /* An overseas number (+CC..., not +63) is kept as typed in E.164 form; a Philippine one goes through the +63 box as before. */
-  function overseas(v) { var t = String(v || "").trim(); return t.charAt(0) === "+" && !/^\+\s*63/.test(t); }
-  function mobileBody(raw) { return overseas(raw) ? "+" + String(raw).replace(/\D/g, "") : (window.NOPhone ? window.NOPhone.body(raw) : String(raw || "").trim()); }
+  function shownMobile(iso, raw) { var d = nationalOf(iso, raw); return iso === "PH" ? [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join(" ") : d; }
+  /* "+CC..." as the listed country it belongs to and the rest; null when no listed country matches */
+  function splitPlus(raw) {
+    if (String(raw || "").trim().charAt(0) !== "+") return null;
+    var d = onlyDigits(raw), hit = null;
+    COUNTRIES.forEach(function (c) { if (d.indexOf(c[2]) === 0 && (!hit || c[2].length > hit[2].length)) hit = c; });
+    return hit ? { iso: hit[0], rest: d.slice(hit[2].length) } : null;
+  }
+  /* An overseas number (+CC...) is kept in E.164 form; a Philippine one is 0 + the ten digits. */
+  function mobileBody(iso, raw) {
+    var t = String(raw || "").trim();
+    if (t.charAt(0) === "+") {
+      var sp = splitPlus(t);
+      if (sp && sp.iso === "PH") { var ph = nationalOf("PH", sp.rest); return ph ? "0" + ph : ""; }
+      return onlyDigits(t) ? "+" + onlyDigits(t) : "";
+    }
+    var n = nationalOf(iso, t);
+    return n ? (iso === "PH" ? "0" + n : "+" + countryOf(iso)[2] + n) : "";
+  }
+  /* the line to show for an overseas number that cannot be right; "" for a Philippine one (the server judges those, as before) and for an empty Philippine box */
+  function mobileProblem(iso, raw) {
+    var b = mobileBody(iso, raw);
+    if (!b) return iso === "PH" ? "" : MOBILE_ERR;
+    if (b.charAt(0) !== "+") return "";
+    var sp = splitPlus(b), d = onlyDigits(b);
+    if (sp) { var n = nationalOf(sp.iso, sp.rest).length; return n < countryOf(sp.iso)[3] ? MOBILE_ERR : ""; }
+    return d.length < 8 || d.length > 15 ? MOBILE_ERR : "";
+  }
+  /* The labelled Mobile number field with its country dropdown: f is the labelled() result whose input is the number box; the country select (id <pre>-country) sits in a row before it.
+     raw is the stored number: an overseas one opens on its country with the national part. Returns { iso(), body(), problem() }. */
+  function mobileField(f, pre, raw) {
+    var input = f.input, host = h("div", "ds-phone-cc"), row = h("div", "ds-phone"), sel = selectOf(pre + "-country", COUNTRIES.map(function (c) { return [c[0], c[1] + " (+" + c[2] + ")"]; }), "PH");
+    f.wrap.insertBefore(row, input); add(host, sel); add(row, host, input);
+    var cc = combo(sel, "Country", function () { paint(); input.value = shownMobile(sel.value, input.value); }, function (v) { return v + " +" + countryOf(v)[2]; });
+    function paint() { input.setAttribute("placeholder", sel.value === "PH" ? "9XX XXX XXXX" : new Array(countryOf(sel.value)[4] + 1).join("X")); }
+    var moved = splitPlus(raw), t = String(raw || "").trim();
+    if (moved) sel.value = moved.iso;
+    input.value = moved ? shownMobile(moved.iso, moved.rest) : (t.charAt(0) === "+" ? t : shownMobile("PH", t)); /* a number of no listed country stays as written */
+    cc.sync(); paint();
+    input.addEventListener("input", function () {
+      var typed = input.value, plus = splitPlus(typed);
+      if (plus) { sel.value = plus.iso; cc.sync(); paint(); typed = plus.rest; }
+      else if (typed.trim().charAt(0) === "+") return;
+      var next = shownMobile(sel.value, typed);
+      if (next === input.value) return;
+      var at = input.selectionStart == null ? input.value.length : input.selectionStart, after = onlyDigits(input.value.slice(at)).length;
+      input.value = next;
+      if (document.activeElement !== input || !input.setSelectionRange) return;
+      var pos = next.length;
+      while (pos > 0 && after > 0) { pos--; if (/\d/.test(next.charAt(pos))) after--; }
+      input.setSelectionRange(pos, pos);
+    });
+    return { iso: function () { return sel.value; }, body: function () { return mobileBody(sel.value, input.value); }, problem: function () { return mobileProblem(sel.value, input.value); } };
+  }
   function addDialog(opener) {
     if (!S || !S.site) return;
     var site = S.site, list = rankList(S.data), view = openDialog("Add subscriber", opener), body = view.body;
@@ -230,12 +320,12 @@
     add(body, h("p", "ds-dlg-lead", "Add one person to your list. Their username and mobile number are what they type to claim their account."));
     var f = {
       username: labelled("ds-add-username", "Username", textBox("ds-add-username", { max: 80 })),
-      mobile: labelled("ds-add-mobile", "Mobile number", textBox("ds-add-mobile", { type: "tel", mode: "tel", max: 20, ph: "09XX XXX XXXX or +CC number" }), "Philippine: 09... Overseas: + and the country code, kept as typed."),
+      mobile: labelled("ds-add-mobile", "Mobile number", textBox("ds-add-mobile", { type: "tel", mode: "tel", max: 20 })),
       first_name: labelled("ds-add-first", "First name", textBox("ds-add-first", { max: 60 })),
       last_name: labelled("ds-add-last", "Last name", textBox("ds-add-last", { max: 60 })),
       email: labelled("ds-add-email", "Email address", textBox("ds-add-email", { type: "email", mode: "email", max: 254, ph: "name@example.com" }), "Optional. It fills in their email when they claim their account.")
     };
-    /* no +63 box here: the backend takes a Philippine or an overseas (+CC) number for every type, so the box stays plain and mobileBody() reads it */
+    var mob = mobileField(f.mobile, "ds-add", ""); /* the country dropdown (Philippines +63 first); the backend takes a Philippine or an overseas (+CC) number for every type */
     var kindSel = selectOf("ds-add-kind", GROUPS, "distributor"), kindBox = labelled("ds-add-kind-in", "Main group", h("div", "ds-rank"));
     kindBox.input.appendChild(kindSel);
     var rankSel = selectOf("ds-add-rank", [["", "No rank"]].concat(ladder(list)), "");
@@ -257,9 +347,11 @@
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (save.disabled) return;
-      var payload = { username: f.username.input.value.trim(), mobile: mobileBody(f.mobile.input.value), first_name: f.first_name.input.value.trim(), last_name: f.last_name.input.value.trim(), email: f.email.input.value.trim(),
+      var payload = { username: f.username.input.value.trim(), mobile: mob.body(), first_name: f.first_name.input.value.trim(), last_name: f.last_name.input.value.trim(), email: f.email.input.value.trim(),
         type: kindSel.value, rank: kindSel.value === "distributor" ? rankSel.value : "", sponsor_username: f.sponsor_username.input.value.trim(), diamond_username: f.diamond_username.input.value.trim() };
       Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); showErr(kindBox, ""); showErr(rankBox, ""); general.textContent = "";
+      var bad = mob.problem();
+      if (bad) { showErr(f.mobile, bad); f.mobile.input.focus(); say("Please check the highlighted boxes"); return; }
       save.disabled = true; save.textContent = "Adding…";
       D.call("POST", "/sites/" + site + "/members/distributors/", payload, true).then(function (res) {
         if (mine !== token || res.status === 401 || !DLG) return;
@@ -452,7 +544,8 @@
     STATES.forEach(function (st) {
       var on = S.state === st[0], b = h("button", "ct-seg-b" + (on ? " is-on" : ""));
       b.setAttribute("type", "button"); b.setAttribute("aria-pressed", String(on));
-      add(b, h("span", "ct-chip-name", st[1]));
+      var nm = h("span", "ct-chip-name", st[1]); if (st[3]) nm.setAttribute("data-short", st[3]); /* the phone shows the short word (CSS) */
+      add(b, nm);
       if (c) add(b, h("span", "ct-chip-n tnum", count(c[st[2]])));
       b.addEventListener("click", function () { if (!S || S.state === st[0]) return; S.state = st[0]; S.page = 1; drawChips(); read(); });
       add(box, b);
@@ -466,6 +559,7 @@
     return i < 0 ? [t, ""] : [t.slice(0, i), t.slice(i + 1)];
   }
   function fieldMsg(v) { return typeof v === "string" ? v : (Array.isArray(v) && typeof v[0] === "string" ? v[0] : ""); }
+  var CLAIMED_NOTE = "The member confirms the new number or email at their next sign-in. Saving signs them out and holds account changes for 24 hours.";
   function editDialog(r, list, opener, done) {
     if (!S || !S.site || typeof r.invite_id !== "string") return;
     var site = S.site, view = openDialog("Edit subscriber", opener), body = view.body, mine = token, nm = splitName(r.name), claimed = !!r.claimed_at, kind0 = kindOf(r);
@@ -473,24 +567,22 @@
     add(body, h("p", "ds-dlg-lead", "Change the details of " + (r.username || "this subscriber") + (r.name ? " (" + r.name + ")" : "") + "."));
     var f = {
       username: labelled("ds-edit-username", "Username", textBox("ds-edit-username", { max: 80 }), claimed ? "Changing it also changes their referral links; their old links stop working." : ""),
-      mobile: labelled("ds-edit-mobile", "Mobile number", textBox("ds-edit-mobile", { type: "tel", mode: "tel", max: 20, ph: "9XX XXX XXXX" }), claimed ? "The member changes this number in their own Account." : ""),
+      mobile: labelled("ds-edit-mobile", "Mobile number", textBox("ds-edit-mobile", { type: "tel", mode: "tel", max: 20 })),
       first_name: labelled("ds-edit-first", "First name", textBox("ds-edit-first", { max: 60 })),
       last_name: labelled("ds-edit-last", "Last name", textBox("ds-edit-last", { max: 60 }))
     };
-    /* Email address (LEGACY-EMAIL-FIELD): right after Mobile number, on an unclaimed row only; a claimed row keeps its email, so the box is not drawn and no email is sent */
-    if (!claimed) f.email = labelled("ds-edit-email", "Email address", textBox("ds-edit-email", { type: "email", mode: "email", max: 254, ph: "name@example.com" }), "Optional. It fills in their email when they claim their account. Clear it to remove it.");
+    /* Email address (LEGACY-EMAIL-FIELD): right after Mobile number. A claimed row shows it too (LEGACY-CONTACT, ClickUp z8uq9mw4py): the owner's change is held until the member confirms it at their next sign-in */
+    f.email = labelled("ds-edit-email", "Email address", textBox("ds-edit-email", { type: "email", mode: "email", max: 254, ph: "name@example.com" }), claimed ? "" : "Optional. It fills in their email when they claim their account. Clear it to remove it.");
     var start = {
       username: typeof r.username === "string" ? r.username : "", first_name: nm[0], last_name: nm[1], rank: kind0 === "distributor" && typeof r.rank === "string" && r.rank !== "affiliate" ? r.rank : "",
       sponsor_username: typeof r.sponsor_username === "string" ? r.sponsor_username : "", diamond_username: typeof r.diamond_username === "string" ? r.diamond_username : ""
     };
     var fullMobile = typeof r.mobile === "string" ? r.mobile : "";
     start.email = typeof r.email === "string" ? r.email : "";
-    if (f.email) f.email.input.value = start.email;
-    f.username.input.value = start.username; f.first_name.input.value = start.first_name; f.last_name.input.value = start.last_name; f.mobile.input.value = fullMobile;
-    var abroad = overseas(fullMobile); /* an overseas number has no +63 box: it stays a plain box, as typed with its country code */
-    if (!abroad) phoneBox(f.mobile.input); /* binds the +63 box and formats the prefilled number */
-    var startMobile = mobileBody(fullMobile);
-    if (claimed) f.mobile.input.disabled = true;
+    f.email.input.value = start.email;
+    f.username.input.value = start.username; f.first_name.input.value = start.first_name; f.last_name.input.value = start.last_name;
+    var mob = mobileField(f.mobile, "ds-edit", fullMobile); /* an overseas number opens on its country with the national part; Philippines keeps the +63 box's behaviour */
+    var startMobile = mob.body();
     /* Main group sits above Rank. An unclaimed row can change it; a claimed row keeps its type (the API refuses a change), so it shows locked and sends no `type`. Rank shows only while the group is Distributor. */
     var kindSel = null, kindBox = labelled("ds-edit-kind-in", "Main group", h("div", "ds-rank"));
     if (claimed) { var locked = h("span", "chip chip-neutral", kindLabel(kind0)); locked.setAttribute("data-locked", "main"); kindBox.input.appendChild(locked); }
@@ -507,7 +599,7 @@
     var save = h("button", "no-btn no-btn-primary", "Save changes"), cancel = h("button", "no-btn no-btn-ghost", "Cancel");
     save.setAttribute("type", "submit"); cancel.setAttribute("type", "button");
     cancel.addEventListener("click", function () { closeDialog(true); });
-    add(form, f.username.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), f.mobile.wrap, f.email ? f.email.wrap : null, kindBox.wrap, rankBox.wrap, f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
+    add(form, f.username.wrap, add(h("div", "ds-two"), f.first_name.wrap, f.last_name.wrap), f.mobile.wrap, f.email.wrap, claimed ? h("p", "ds-fhint ds-contact-note", CLAIMED_NOTE) : null, kindBox.wrap, rankBox.wrap, f.sponsor_username.wrap, f.diamond_username.wrap, general, add(h("div", "ds-dlg-actions"), save, cancel));
     add(body, form);
     if (kindSel) combo(kindSel, "Main group", paintRank);
     combo(rankSel, "Rank", null);
@@ -521,15 +613,18 @@
       if (kindSel && kindSel.value !== kind0) { payload.type = kindSel.value; n++; } /* an unclaimed row only: a claimed row never sends `type` */
       /* the rank goes only for a Distributor; leaving Affiliate sends the rank too (blank clears), as the API would otherwise keep rank "affiliate" against the new type */
       if ((kindNow() === "distributor" && rankSel.value !== start.rank) || (!claimed && kind0 === "affiliate" && kindNow() !== "affiliate")) { payload.rank = kindNow() === "distributor" ? rankSel.value : ""; n++; }
-      if (f.email) { var em = f.email.input.value.trim(); if (em !== start.email) { payload.email = em; n++; } } /* "" clears it */
-      if (!claimed) { var m = mobileBody(f.mobile.input.value); if (m !== startMobile) { payload.mobile = m; n++; } }
+      var em = f.email.input.value.trim(); if (em !== start.email) { payload.email = em; n++; } /* "" clears it */
+      var m = mob.body(); if (m !== startMobile) { payload.mobile = m; n++; } /* an unchanged number is not sent */
       Object.keys(f).forEach(function (k) { showErr(f[k], ""); }); showErr(kindBox, ""); showErr(rankBox, ""); general.textContent = "";
+      if (claimed && payload.email === "") { showErr(f.email, "A claimed row keeps its email."); f.email.input.focus(); say("Please check the highlighted boxes"); return; } /* the server refuses it too; a claimed row cannot lose its email */
+      var bad = "mobile" in payload ? mob.problem() : "";
+      if (bad) { showErr(f.mobile, bad); f.mobile.input.focus(); say("Please check the highlighted boxes"); return; }
       if (!n) { closeDialog(true); return; } /* nothing changed: nothing to send */
       save.disabled = true; save.textContent = "Saving…";
       D.call("POST", "/sites/" + site + "/members/distributors/" + encodeURIComponent(r.invite_id) + "/edit/", payload, true).then(function (res) {
         if (mine !== token || res.status === 401 || !DLG) return;
         save.disabled = false; save.textContent = "Save changes";
-        if (res.ok && res.data && typeof res.data === "object") { closeDialog(true); done(res.data, typeof payload.username !== "undefined"); flash("Subscriber saved"); say("Subscriber saved"); return; }
+        if (res.ok && res.data && typeof res.data === "object") { var held = claimed && res.data.contact_pending === true; closeDialog(true); done(res.data, typeof payload.username !== "undefined"); flash(held ? "Saved. The member confirms the change at their next sign-in." : "Subscriber saved"); say(held ? "Subscriber saved, change pending confirmation" : "Subscriber saved"); return; }
         if (res.status === 404) { closeDialog(false); flash("That subscriber is no longer on your list", "error"); if (S) read(); return; }
         var fields = res.data && res.data.fields || {}, shown = false, first = null;
         Object.keys(fields).forEach(function (k) {
@@ -572,7 +667,9 @@
     add(id, h("span", "ds-name" + (name ? "" : " is-blank"), name || "No name"), h("span", "ds-user", user), r.person_id && r.is_inactive ? h("span", "chip chip-warn", "Inactive") : null); /* the name in bold on top, the username muted below */
     add(who, av, id);
     var st = h("span", "ds-statuscell");
-    add(st, claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed"), claimed ? h("span", "ds-when-inline", day(r.claimed_at)) : null, aff && r.already_member ? h("span", "ds-none", "Already a member") : null); /* on a desktop the date sits under the chip; the phone card has its own "Claimed on" line */
+    var pend = r.contact_pending === true ? h("span", "chip chip-warn ds-pending", "Pending confirmation") : null;
+    if (pend && typeof r.hold_until === "string" && r.hold_until) pend.setAttribute("title", "Account changes are held until " + day(r.hold_until));
+    add(st, claimed ? h("span", "chip chip-ok", "Claimed") : h("span", "chip chip-neutral", "Not yet claimed"), pend, claimed ? h("span", "ds-when-inline", day(r.claimed_at)) : null, aff && r.already_member ? h("span", "ds-none", "Already a member") : null); /* on a desktop the date sits under the chip; the phone card has its own "Claimed on" line */
     var when = claimed ? h("span", "", day(r.claimed_at)) : h("span", "ds-none", "–");
     var lab = rankLabel(r, list) || "Distributor"; /* no rank is a plain Distributor; an affiliate row says Affiliate */
     var sp = person(r.sponsor_username, r.sponsor_name), di = person(r.diamond_username, r.diamond_name);
@@ -598,7 +695,22 @@
       toggle.addEventListener("click", function () { confirmActive(r, toggle); });
       act = act ? add(h("span", ""), act, toggle) : toggle;
     }
-    [["ds-c-who", "", who], ["ds-c-rank", "Rank", h("span", "chip chip-neutral", lab)]].concat([["ds-c-sd", "Sponsor / Diamond", sd], ["ds-c-mobile", "Mobile", h("span", "ds-mobile", typeof r.mobile === "string" ? r.mobile : "")],
+    /* the phone card (CSS shows it and hides the other cells below 641px): avatar, name, @username . mobile, pills, Sponsor / Diamond; the buttons stay the one set in the Action cell */
+    var card = h("div", "ds-m"), mav = h("span", "ds-av ds-av-" + tone(user), initials(name || user)), mtx = h("div", "ds-m-tx");
+    mav.setAttribute("aria-hidden", "true");
+    var line2 = h("div", "ds-m-sub"), mob = spacedMobile(r.mobile);
+    add(line2, document.createTextNode("@" + user + (mob ? " \u00b7 " + mob : "")));
+    var pills = h("div", "ds-m-pills"), when_ = claimed ? day(r.claimed_at).replace(/,\s*\d{4}$/, "") : "";
+    add(pills, h("span", "ds-pill " + (claimed ? "ds-pill-info" : "ds-pill-neutral"), claimed ? "Claimed" + (when_ ? " " + when_ : "") : "Not yet claimed"));
+    if (r.contact_pending === true) { var mp = h("span", "ds-pill ds-pill-warn ds-pending", "Pending confirmation"); if (typeof r.hold_until === "string" && r.hold_until) mp.setAttribute("title", "Account changes are held until " + day(r.hold_until)); add(pills, mp); }
+    if (r.person_id && r.is_inactive) add(pills, h("span", "ds-pill ds-pill-warn", "Inactive"));
+    add(pills, h("span", "ds-pill ds-pill-violet", lab));
+    if (aff && r.already_member) add(pills, h("span", "ds-m-note", "Already a member"));
+    var sdl = h("div", "ds-m-sd");
+    sdParts(r).forEach(function (x, i) { if (i) sdl.appendChild(document.createTextNode(" \u00b7 ")); sdl.appendChild(document.createTextNode(x[0] + " ")); sdl.appendChild(h("strong", "", x[1])); });
+    add(mtx, h("div", "ds-m-name" + (name ? "" : " is-blank"), name || "No name"), line2, pills, sdl.firstChild ? sdl : null);
+    add(card, mav, mtx);
+    [["ds-c-card", "", card], ["ds-c-who", "", who], ["ds-c-rank", "Rank", h("span", "chip chip-neutral", lab)]].concat([["ds-c-sd", "Sponsor / Diamond", sd], ["ds-c-mobile", "Mobile", h("span", "ds-mobile", typeof r.mobile === "string" ? r.mobile : "")],
       ["ds-c-state", "Status", st], ["ds-c-when", "Claimed on", when], ["ds-c-act", "", act]]).forEach(function (x) {
       var td = h("td", x[0]); td.setAttribute("data-label", x[1]);
       add(tr, add(td, x[2]));

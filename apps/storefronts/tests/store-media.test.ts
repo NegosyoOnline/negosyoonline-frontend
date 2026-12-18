@@ -121,9 +121,9 @@ test("the module's pure helpers: a 4 MB picture cap, field checks, reorder and u
   assert.match(String((u.imageCheck({ type: "image/png", size: 5 * MB }, "x") as { error: string }).error), /4 MB/);
   assert.match(String((u.imageCheck({ type: "image/gif", size: 10 }, "x") as { error: string }).error), /JPEG, PNG or WebP/);
   assert.match(String((u.imageCheck(null, "the image") as { error: string }).error), /Choose the image first/);
-  const bad = u.buildAsset({ title: " ", category: "x", crop_ratio: "7:3" }, false) as { errors: Record<string, string> };
-  assert.deepEqual(Object.keys(bad.errors).slice().sort(), ["category", "crop_ratio", "title"]);
-  const good = u.buildAsset({ title: " Barley ", category: "promo", product_category: "", crop_ratio: "1:1", caption: "c" }, false) as { body: Record<string, unknown> };
+  const bad = u.buildAsset({ title: " ", category: "x", crop_ratio: "7:3" }) as { errors: Record<string, string> };
+  assert.deepEqual(Object.keys(bad.errors).slice().sort(), ["caption", "category", "crop_ratio", "title"]);
+  const good = u.buildAsset({ title: " Barley ", category: "promo", product_category: "", crop_ratio: "1:1", caption: "c" }) as { body: Record<string, unknown> };
   assert.deepEqual(JSON.parse(JSON.stringify(good.body)), { title: "Barley", category: "promo", product_category: null, crop_ratio: "1:1", caption: "c" });
   assert.deepEqual(JSON.parse(JSON.stringify(u.moved(["a", "b", "c"], "b", -1))), ["b", "a", "c"]);
   assert.equal(u.moved(["a", "b"], "a", -1), null);
@@ -147,9 +147,149 @@ test("the list rows show a picture (thumb, then poster, then an image's file), h
   assert.match(src, /D\.el\("img", \{ "class": "ml-thumb"/);
 });
 
-test("the add and edit pages show the form alone: the \"Your media\" list is drawn only when nothing is being added or edited", () => {
-  assert.match(src, /if \(editing\) r\.appendChild\(editCard\(editing\)\);\s*else if \(S\.adding\) r\.appendChild\(newCard\(\)\);\s*else r\.appendChild\(listCard\(\)\);/);
+test("the list is the page; adding and editing open the window over it, with no inline form and no manual width, height, duration or thumbnail control", () => {
+  assert.match(src, /function render\(\) \{[^}]*r\.appendChild\(listCard\(\)\);\s*\}/);
+  assert.match(src, /btn\("Add media", "primary", function \(\) \{ S\.confirm = ""; openModal\(null\); \}\)/);
+  assert.match(src, /openModal\(a\); \}\);/);
+  assert.doesNotMatch(src, /input\("text", "(width|height|duration_seconds)"|newCard|editCard|imageControl|Thumbnail \(optional\)|Clear thumbnail/);
   assert.equal((src.match(/listCard\(\)/g) || []).length, 2); /* the definition and the one call */
+});
+
+/* ---- the Upload asset / Edit asset window (ClickUp z8uq9muqth) ---- */
+type U = Record<string, (...a: unknown[]) => unknown>;
+function util(): U {
+  const window: Record<string, unknown> = { NOOwner: {} };
+  const context = vm.createContext({ window, document: { getElementById: () => null }, location: {}, console, Promise, FormData, DataView, ArrayBuffer, fetch: () => Promise.reject(new Error("no")) });
+  vm.runInContext(src, context, { filename: "store-media.js" });
+  return (window.NOStoreMedia as { util: U }).util;
+}
+const plain = (x: unknown) => JSON.parse(JSON.stringify(x));
+
+test("the publish gate: title, caption and the cropped picture; a video also its MP4; an edit needs no file", () => {
+  const u = util(), pic = { size: 1 }, mp4 = { size: 1 };
+  assert.equal(u.ready({ title: "A", caption: "c", type: "image", image: null }), false);
+  assert.equal(u.ready({ title: "A", caption: "c", type: "image", image: pic }), true);
+  assert.equal(u.ready({ title: " ", caption: "c", type: "image", image: pic }), false);
+  assert.equal(u.ready({ title: "A", caption: "  ", type: "image", image: pic }), false);
+  assert.equal(u.ready({ title: "A", caption: "c", type: "video", image: pic, video: null }), false, "a video needs its MP4");
+  assert.equal(u.ready({ title: "A", caption: "c", type: "video", image: null, video: mp4 }), false, "and its cropped poster");
+  assert.equal(u.ready({ title: "A", caption: "c", type: "video", image: pic, video: mp4 }), true);
+  assert.equal(u.ready({ title: "A", caption: "c", editing: true, type: "video" }), true);
+  assert.equal(u.ready({ title: "", caption: "c", editing: true, type: "image" }), false);
+});
+
+test("the crop ratio and the cropped size go to the API: the frame table, the draft body and the edit body", () => {
+  const u = util();
+  assert.deepEqual(plain(u.frames), {
+    "4:5": { n: 0.8, w: 1080, h: 1350, label: "4:5 Portrait" }, "1:1": { n: 1, w: 1080, h: 1080, label: "1:1 Square" },
+    "9:16": { n: 0.5625, w: 1080, h: 1920, label: "9:16 Vertical" }, "16:9": { n: 16 / 9, w: 1920, h: 1080, label: "16:9 Landscape" },
+  });
+  const body = { title: "T", category: "ad", product_category: null, crop_ratio: "9:16", caption: "c" };
+  assert.deepEqual(plain(u.createBody(body, { type: "video", width: 1080, height: 1920, duration: 32 })),
+    { title: "T", asset_type: "video", category: "ad", crop_ratio: "9:16", caption: "c", width: 1080, height: 1920, duration_seconds: 32 });
+  assert.deepEqual(plain(u.createBody({ ...body, product_category: "barley", crop_ratio: "1:1" }, { type: "image", width: 1080, height: 1080, duration: 0 })),
+    { title: "T", asset_type: "image", category: "ad", crop_ratio: "1:1", caption: "c", width: 1080, height: 1080, product_category: "barley" });
+  assert.deepEqual(plain(u.patchBody(body, { image: null, video: null })), { title: "T", category: "ad", product_category: null, caption: "c" }, "no new picture: the stored frame is untouched");
+  assert.deepEqual(plain(u.patchBody(body, { image: {}, video: {}, width: 1080, height: 1920, duration: 12 })),
+    { title: "T", category: "ad", product_category: null, caption: "c", crop_ratio: "9:16", width: 1080, height: 1920, duration_seconds: 12 });
+});
+
+function doer(log: string[], fail: string[] = [], videoMessage = "The video did not upload.") {
+  const ok = (data: unknown = { id: "mda_abc1", title: "T" }) => Promise.resolve({ ok: true, status: 200, data });
+  return {
+    stale: () => false,
+    create: (b: unknown) => { log.push("create:" + (b as { asset_type: string }).asset_type); return fail.includes("create") ? Promise.resolve({ ok: false, status: 422, data: {} }) : ok(); },
+    patch: () => { log.push("patch"); return ok(); },
+    image: (_id: string, kind: string) => { log.push("image:" + kind); return fail.includes("image") ? Promise.resolve({ ok: false, status: 413, data: {} }) : ok(); },
+    video: () => { log.push("video"); return Promise.resolve(fail.includes("video") ? { ok: false, message: videoMessage } : { ok: true, asset: { id: "mda_abc1", title: "T" } }); },
+    publish: () => { log.push("publish"); return fail.includes("publish") ? Promise.resolve({ ok: false, status: 400, data: {} }) : ok({ id: "mda_abc1", title: "T", published: true }); },
+  };
+}
+
+test("publish order: an image is draft, picture, publish; a video is draft, poster, video, publish", async () => {
+  const u = util(), run = u.runAdd as (x: unknown, v: unknown) => Promise<{ ok?: boolean; asset?: { published?: boolean } }>;
+  const a: string[] = [];
+  const r1 = await run(doer(a), { body: { asset_type: "image" }, kind: "file", image: {}, video: null });
+  assert.deepEqual(a, ["create:image", "image:file", "publish"]);
+  assert.equal(r1.ok, true); assert.equal(r1.asset?.published, true);
+  const b: string[] = [];
+  await run(doer(b), { body: { asset_type: "video" }, kind: "poster", image: {}, video: {} });
+  assert.deepEqual(b, ["create:video", "image:poster", "video", "publish"]);
+});
+
+test("a failed step leaves the draft: nothing after it runs, and the result names the step", async () => {
+  const u = util(), run = u.runAdd as (x: unknown, v: unknown) => Promise<{ ok?: boolean; stage?: string; id?: string; message?: string }>;
+  const a: string[] = [];
+  const picture = await run(doer(a, ["image"]), { body: { asset_type: "image" }, kind: "file", image: {}, video: null });
+  assert.deepEqual(a, ["create:image", "image:file"]);
+  assert.equal(picture.ok, false); assert.equal(picture.stage, "image"); assert.equal(picture.id, "mda_abc1");
+  const b: string[] = [];
+  const clip = await run(doer(b, ["video"]), { body: { asset_type: "video" }, kind: "poster", image: {}, video: {} });
+  assert.deepEqual(b, ["create:video", "image:poster", "video"], "no publish after a failed upload");
+  assert.equal(clip.stage, "video"); assert.equal(clip.message, "The video did not upload.");
+  const c: string[] = [];
+  const pub = await run(doer(c, ["publish"]), { body: { asset_type: "image" }, kind: "file", image: {}, video: null });
+  assert.equal(pub.stage, "publish"); assert.equal(pub.id, "mda_abc1");
+  const d: string[] = [];
+  const none = await run(doer(d, ["create"]), { body: { asset_type: "image" }, kind: "file", image: {}, video: null });
+  assert.deepEqual(d, ["create:image"]); assert.equal(none.stage, "create");
+});
+
+test("an edit saves the fields, then replaces only what was chosen, and never publishes", async () => {
+  const u = util(), run = u.runEdit as (x: unknown, v: unknown) => Promise<{ ok?: boolean }>;
+  const a: string[] = [];
+  await run(doer(a), { id: "mda_abc1", asset: { id: "mda_abc1", title: "T" }, body: {}, kind: "poster", image: {}, video: {} });
+  assert.deepEqual(a, ["patch", "image:poster", "video"]);
+  const b: string[] = [];
+  await run(doer(b), { id: "mda_abc1", asset: { id: "mda_abc1", title: "T" }, body: {}, kind: "file", image: null, video: null });
+  assert.deepEqual(b, ["patch"]);
+});
+
+test("the clip's length is read from its mvhd header (version 0 and 1), and 0 when unreadable", () => {
+  const u = util();
+  const box = (type: string, payload: Uint8Array) => { const b = new Uint8Array(8 + payload.length), v = new DataView(b.buffer); v.setUint32(0, b.length); for (let i = 0; i < 4; i++) b[4 + i] = type.charCodeAt(i); b.set(payload, 8); return b; };
+  const mvhd0 = new Uint8Array(100), v0 = new DataView(mvhd0.buffer); v0.setUint32(12, 1000); v0.setUint32(16, 32_400);
+  const moov0 = box("moov", box("mvhd", mvhd0));
+  assert.equal(u.mvhdSeconds(moov0.buffer, 8), 32);
+  const mvhd1 = new Uint8Array(112), v1 = new DataView(mvhd1.buffer); mvhd1[0] = 1; v1.setUint32(20, 600); v1.setUint32(28, 6000);
+  assert.equal(u.mvhdSeconds(box("moov", box("mvhd", mvhd1)).buffer, 8), 10);
+  assert.equal(u.mvhdSeconds(box("moov", box("free", new Uint8Array(40))).buffer, 8), 0);
+  assert.equal(u.mvhdSeconds(new ArrayBuffer(4), 8), 0);
+});
+
+test("the window: Image | Video switch hidden on edit, titles and buttons, Delete in the footer, no autofocus", () => {
+  assert.match(src, /u\.seg\.hidden = edit;/);
+  assert.match(src, /edit \? "Edit asset" : "Upload asset"/);
+  assert.match(src, /btn\(edit \? "Save changes" : "Publish", "primary"/);
+  assert.match(src, /if \(edit\) \{\s*u\.del = btn\("Delete", "danger"/);
+  assert.match(src, /u\.del\.textContent = "Confirm delete"/); /* the existing two-step delete confirm */
+  assert.match(src, /stripOf\("Current file"\)/);
+  assert.match(src, /stripOf\("Current poster"\)/);
+  assert.match(src, /Uploading — don't close this window/);
+  assert.match(src, /No poster chosen yet/);
+  assert.match(src, /No image chosen yet/);
+  assert.match(src, /"Choose the frame"/);
+  assert.match(src, /"Apply crop"/);
+  assert.match(src, /btn\("Back", "ghost"/);
+  assert.doesNotMatch(src, /autofocus/i);
+  assert.equal((src.match(/\.focus\(\)/g) || []).length, 1); /* only a failed save focuses the first invalid field (K6) */
+  assert.doesNotMatch(src, /funnel|best_for|extraFields/i); /* Coach Ed 2026-12-18: no funnel, no "Best for" */
+});
+
+test("Esc closes the crop step first, then the window; nothing closes while a save runs", () => {
+  const key = src.slice(src.indexOf("function onKey(e)"), src.indexOf("function openModal"));
+  assert.ok(key.indexOf("m.crop.ov.hidden") < key.indexOf("closeModal()"));
+  assert.match(key, /if \(!m\.busy\) closeModal\(\)/);
+  assert.match(src, /document\.addEventListener\("keydown", KEYS\)/);
+});
+
+test("the hints are true: images 4 MB (the API's client upload signs video/mp4 only), a video 50 MB on the media store and no size on Bunny", () => {
+  assert.match(src, /JPG, PNG or WebP up to 4 MB\. You choose the 4:5, 1:1, 9:16 or 16:9 frame in the crop step\./);
+  assert.match(src, /S && S\.videoHost === "bunny" \? "" : " up to 50 MB"/);
+  assert.doesNotMatch(src, /150 MB|10 MB\./);
+  assert.match(src, /Becomes the download filename members see\./);
+  assert.match(src, /Members copy this as-is\. Keep it compliant — no income promises\./);
+  assert.match(src, /This is the card image\. It goes through the same crop step as a normal image, and its frame becomes the video's frame\./);
 });
 
 test("the media sheet is scoped to .ml-root and never gold", () => {
@@ -163,6 +303,8 @@ test("Command Center: the media item draws its panel and data-cc-mount NOStoreMe
   const h = commandCenterContent(false).value;
   assert.match(h, /<div id="phq-sec-media" class="phq-sec" data-phq-sec="media" data-cc-mount="NOStoreMedia"[^>]*>[^]*?<div id="phq-media-panel"><\/div>/);
   assert.doesNotMatch(h.slice(h.indexOf('id="phq-sec-media"'), h.indexOf('id="phq-sec-product-information"')), /cc-soon/);
+  assert.ok(ccModuleAssets().scripts.includes("js/cropper.min.js") && ccModuleAssets().scripts.indexOf("js/cropper.min.js") < ccModuleAssets().scripts.indexOf("js/store-media.js"));
+  assert.ok(ccModuleAssets().styles.includes("css/cropper.min.css") && ccModuleAssets().styles.indexOf("css/cropper.min.css") < ccModuleAssets().styles.indexOf("css/pack-store-media.css"));
   assert.ok(ccModuleAssets().scripts.includes("js/store-media.js") && ccModuleAssets().scripts.indexOf("js/store-tus.js") < ccModuleAssets().scripts.indexOf("js/store-media.js") && ccModuleAssets().styles.includes("css/pack-store-media.css"));
 });
 
@@ -219,5 +361,5 @@ test("the other Command Center panels with a file input load the dash upload but
 test("K6: opening Add media or Edit focuses nothing; only a failed save focuses the first invalid field", () => {
   assert.equal((src.match(/\.focus\(\)/g) || []).length, 1);
   assert.match(src, /if \(first\) first\.focus\(\);/);
-  assert.doesNotMatch(src, /ml-n-title"\); if \(t\)|ml-e-title"\); if \(t\)/);
+  assert.doesNotMatch(src, /ml-m-title-in"\); if \(t\)/);
 });

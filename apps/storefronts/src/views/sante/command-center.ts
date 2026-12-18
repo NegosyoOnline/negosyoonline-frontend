@@ -35,7 +35,7 @@ export const CC_MODULES: Partial<Record<CommandCenterKey, CcModule>> = {
   // 2b Academy (key "training" kept)
   training: { global: "NOStoreTraining", scripts: ["js/tus.js", "js/funnel-player.js", "js/store-training.js"], styles: ["css/pack-file.css", "css/pack-store-training.css"] },
   // 2c Media Library
-  media: { global: "NOStoreMedia", scripts: ["js/store-tus.js", "js/store-media.js"], styles: ["css/pack-combo.css", "css/pack-file.css", "css/pack-store-media.css"] },
+  media: { global: "NOStoreMedia", scripts: ["js/cropper.min.js", "js/store-tus.js", "js/store-media.js"], styles: ["css/cropper.min.css", "css/pack-combo.css", "css/pack-file.css", "css/pack-store-media.css"] },
   // 2f Product Information
   "product-information": { global: "NOStorePim", scripts: PIM_SCRIPTS, styles: PIM_STYLES },
   // 2d Store Settings

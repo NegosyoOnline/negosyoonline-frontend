@@ -34,6 +34,11 @@ test("the media routes the module calls are on the allow-list and become the own
   assert.equal(plan("POST", "media/mda_abc1/unpublish")?.path, "media/mda_abc1/unpublish");
   assert.equal(plan("DELETE", "media/mda_abc1/image")?.path, "media/mda_abc1/image/clear");
   assert.equal(plan("POST", "media/mda_abc1/image")?.path, "media/mda_abc1/image");
+  assert.equal(plan("POST", "media/mda_abc1/image/token", { kind: "file", content_type: "image/jpeg" })?.path, "media/mda_abc1/image/token");
+  assert.deepEqual(plan("POST", "media/mda_abc1/image/token", { kind: "file", content_type: "image/jpeg" })?.payload, { kind: "file", content_type: "image/jpeg" });
+  assert.equal(plan("POST", "media/mda_abc1/image/attach", { kind: "poster", url: "https://x.test/a.jpg" })?.path, "media/mda_abc1/image/attach");
+  assert.equal(plan("GET", "media/mda_abc1/image/token"), null);
+  assert.equal(plan("POST", "media/mda_abc1/image/other"), null);
 });
 
 test("the video upload's two calls are allowed: the short-lived token and the attach, with the body passed as sent", () => {
@@ -108,17 +113,17 @@ test("the module: the NOStoreMedia mount/unmount contract, the house dropdown, n
   assert.match(src, /window\.NOTus\.upload/);
   assert.doesNotMatch(src, /vercel_blob_rw|BLOB_READ_WRITE|Bearer/); // only the short-lived client token the API names ever reaches the page
   assert.doesNotMatch(src, /gold|#[Ff][Cc]/);
-  assert.match(src, /\/image\/"/);
+  assert.match(src, /\/image\/token\//);
 });
 
-test("the module's pure helpers: a 4 MB picture cap, field checks, reorder and upsert", () => {
+test("the module's pure helpers: a 10 MB picture cap, field checks, reorder and upsert", () => {
   const window: Record<string, unknown> = { NOOwner: {} };
   const context = vm.createContext({ window, document: { getElementById: () => null }, location: {}, console, Promise, FormData, fetch: () => Promise.reject(new Error("no")) });
   vm.runInContext(src, context, { filename: "store-media.js" });
   const u = (window.NOStoreMedia as { util: Record<string, (...a: unknown[]) => unknown> }).util;
   const MB = 1024 * 1024;
-  assert.ok((u.imageCheck({ type: "image/png", size: 3 * MB }, "x") as { file?: unknown }).file);
-  assert.match(String((u.imageCheck({ type: "image/png", size: 5 * MB }, "x") as { error: string }).error), /4 MB/);
+  assert.ok((u.imageCheck({ type: "image/png", size: 9 * MB }, "x") as { file?: unknown }).file);
+  assert.match(String((u.imageCheck({ type: "image/png", size: 11 * MB }, "x") as { error: string }).error), /10 MB/);
   assert.match(String((u.imageCheck({ type: "image/gif", size: 10 }, "x") as { error: string }).error), /JPEG, PNG or WebP/);
   assert.match(String((u.imageCheck(null, "the image") as { error: string }).error), /Choose the image first/);
   const bad = u.buildAsset({ title: " ", category: "x", crop_ratio: "7:3" }) as { errors: Record<string, string> };
@@ -283,10 +288,10 @@ test("Esc closes the crop step first, then the window; nothing closes while a sa
   assert.match(src, /document\.addEventListener\("keydown", KEYS\)/);
 });
 
-test("the hints are true: images 4 MB (the API's client upload signs video/mp4 only), a video 50 MB on the media store and no size on Bunny", () => {
-  assert.match(src, /JPG, PNG or WebP up to 4 MB\. You choose the 4:5, 1:1, 9:16 or 16:9 frame in the crop step\./);
+test("the hints are true: images 10 MB (direct to the store), a video 50 MB on the media store and no size on Bunny", () => {
+  assert.match(src, /JPG, PNG or WebP up to 10 MB\. You choose the 4:5, 1:1, 9:16 or 16:9 frame in the crop step\./);
   assert.match(src, /S && S\.videoHost === "bunny" \? "" : " up to 50 MB"/);
-  assert.doesNotMatch(src, /150 MB|10 MB\./);
+  assert.doesNotMatch(src, /150 MB|4 MB/);
   assert.match(src, /Becomes the download filename members see\./);
   assert.match(src, /Members copy this as-is\. Keep it compliant — no income promises\./);
   assert.match(src, /This is the card image\. It goes through the same crop step as a normal image, and its frame becomes the video's frame\./);
@@ -362,4 +367,40 @@ test("K6: opening Add media or Edit focuses nothing; only a failed save focuses 
   assert.equal((src.match(/\.focus\(\)/g) || []).length, 1);
   assert.match(src, /if \(first\) first\.focus\(\);/);
   assert.doesNotMatch(src, /ml-m-title-in"\); if \(t\)/);
+});
+
+test("an image and a poster go direct: token, PUT with the named headers, attach with kind, url and the crop size (file only); no multipart image from the window", () => {
+  assert.match(src, /"\/image\/token\/", \{ kind: kind, content_type: file\.type/);
+  assert.match(src, /"\/image\/attach\/", body/);
+  assert.match(src, /put\(d\.method, d\.upload_url, headers, file/);
+  assert.match(src, /if \(kind === "file" && dims && dims\.width > 0 && dims\.height > 0\) \{ body\.width = dims\.width; body\.height = dims\.height; \}/);
+  assert.match(src, /image: function \(id, kind, file, dims\) \{ return sendImage\(/);
+  assert.doesNotMatch(src, /form\.append\("kind"/);
+  assert.match(src, /status === 502[^}]*could not be found/);
+});
+
+test("the image step runs token, PUT, attach in that order and sends width and height for a file only", async () => {
+  const calls: string[] = [], bodies: Record<string, unknown>[] = [];
+  const D = {
+    call: (m: string, p: string, b: Record<string, unknown>) => {
+      calls.push(m + " " + p); bodies.push(b);
+      if (/token\/$/.test(p)) return Promise.resolve({ ok: true, status: 200, data: { upload_url: "https://blob.test/up", method: "PUT", headers: { authorization: "x" }, max_bytes: 10485760, public_url: "https://x.public.blob.vercel-storage.com/a.jpg" } });
+      return Promise.resolve({ ok: true, status: 200, data: { id: "mda_abc1", title: "T" } });
+    },
+    el: () => ({}),
+  };
+  class XHR { upload: Record<string, unknown> = {}; status = 200; onload: (() => void) | null = null; open(m: string, u: string) { calls.push(m + " " + u); bodies.push({}); } setRequestHeader() {} send() { setTimeout(() => this.onload && this.onload(), 0); } }
+  const window: Record<string, unknown> = { NOOwner: D };
+  const context = vm.createContext({ window, document: { getElementById: () => null }, location: {}, console, Promise, FormData, XMLHttpRequest: XHR, setTimeout, fetch: () => Promise.reject(new Error("no")) });
+  vm.runInContext(src, context, { filename: "store-media.js" });
+  const util = (window.NOStoreMedia as { util: U }).util;
+  util.arm("s1");
+  const send = (id: unknown, kind: unknown, file: unknown, dims: unknown) => util.sendImage(id, kind, file, dims, () => {}, 1) as Promise<{ ok: boolean }>;
+  const file = { type: "image/jpeg", size: 1000 };
+  assert.equal((await send("mda_abc1", "file", file, { width: 1080, height: 1350 })).ok, true);
+  assert.deepEqual(calls, ["POST /sites/s1/media/mda_abc1/image/token/", "PUT https://blob.test/up", "POST /sites/s1/media/mda_abc1/image/attach/"]);
+  assert.deepEqual(plain(bodies[0]), { kind: "file", content_type: "image/jpeg" });
+  assert.deepEqual(plain(bodies[2]), { kind: "file", url: "https://x.public.blob.vercel-storage.com/a.jpg", width: 1080, height: 1350 });
+  await send("mda_abc1", "poster", file, { width: 1080, height: 1920 });
+  assert.deepEqual(plain(bodies[5]), { kind: "poster", url: "https://x.public.blob.vercel-storage.com/a.jpg" });
 });

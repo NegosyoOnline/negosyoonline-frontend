@@ -5,7 +5,7 @@
    Left out of the dash original: the shared-content switch. A video goes the dash's way: a short-lived upload token from the API, then the browser sends the MP4 straight to the media store (Vercel Blob) or, when the API says
    the store has its own library (video_host "bunny"), to Bunny Stream by TUS (js/store-tus.js), then the API is told (attach). The browser only ever holds that token, never a provider key; the Command Center page's CSP allows
    exactly those two upload hosts (next.config.ts).
-   An image goes up as one multipart request through the proxy, so it is limited to 4 MB here (the dash allows 10 MB; the API's client-upload path signs video/mp4 tokens only). Every string from the API reaches the page through
+   An image (and a video's poster) goes the same direct way as a video, up to 10 MB: a short-lived token from the API (media/<id>/image/token), the browser PUTs the file to the media store, then the API is told (media/<id>/image/attach). Every string from the API reaches the page through
    textContent or D.el only. Plain ES5.
    The Upload asset / Edit asset window (ClickUp z8uq9muqth) is ported from TWCinc's HQ Content > Media console: app/founder_hq/templates/founder_hq/_media_modals.html,
    app/static/dashboard/headquarters/js/hq-media.js and css/hq-media.css (commit ac66170): the two-column editor, the Image | Video switch, the "Choose the frame" crop step
@@ -14,7 +14,7 @@
 (function () {
   var D = window.NOOwner;
   var token = 0, S = null, rootEl = null, ABORT = null;
-  var MB = 1024 * 1024, IMAGE_MAX = 4 * MB;
+  var MB = 1024 * 1024, IMAGE_MAX = 10 * MB;
   var IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"], VIDEO_TYPE = "video/mp4", VIDEO_MAX = 50 * MB;
   var POLL_MS = 3000, POLL_MAX = 200; /* attach is asked again every 3 s while Bunny encodes, for up to ten minutes */
   var TOO_LARGE = "This video is too large to upload.", NO_STORE = "Files cannot be stored yet: the media store is not set up.";
@@ -67,13 +67,13 @@
     if (typeof file.size === "number" && file.size > max) return { error: big };
     return { file: file };
   }
-  function imageCheck(file, what) { return pick(file, IMAGE_TYPES, IMAGE_MAX, "Choose " + what + " first.", "Use a JPEG, PNG or WebP picture.", "The picture is larger than 4 MB. Make it smaller and try again."); }
+  function imageCheck(file, what) { return pick(file, IMAGE_TYPES, IMAGE_MAX, "Choose " + what + " first.", "Use a JPEG, PNG or WebP picture.", "The picture is larger than 10 MB. Make it smaller and try again."); }
   /* The original check (type, 50 MB) unless the API says videos go to the store's own Bunny library (video_host "bunny" in the list answer); then the
      type only, and the API judges the size at attach (video_too_large). */
   function videoCheck(file, bunny) { return pick(file, [VIDEO_TYPE], bunny ? Infinity : VIDEO_MAX, "Choose the video first.", "Use an MP4 video.", "The video is larger than 50 MB."); }
-  /* The hints say only what is true: the API's own image limit (4 MB through the proxy), a video up to 50 MB on the media store, no size on Bunny (the API judges it at attach). */
+  /* The hints say only what is true: the API's own image limit (10 MB, browser to store), a video up to 50 MB on the media store, no size on Bunny (the API judges it at attach). */
   function videoHint() { return "MP4" + (S && S.videoHost === "bunny" ? "" : " up to 50 MB") + ". Encode 1080p H.264 at 6–8 Mbps — a 30-second clip lands around 15–30 MB."; }
-  function imageHint() { return "JPG, PNG or WebP up to 4 MB. You choose the 4:5, 1:1, 9:16 or 16:9 frame in the crop step."; }
+  function imageHint() { return "JPG, PNG or WebP up to 10 MB. You choose the 4:5, 1:1, 9:16 or 16:9 frame in the crop step."; }
   function frameOf(r) { return FRAMES[r] ? r : DEFAULT_RATIO; }
   /* The window's gate: title and caption, and for a new asset the cropped picture (an image, or a video's poster) and for a video its MP4. An edit needs no file. */
   function ready(m) {
@@ -466,6 +466,35 @@
     return b;
   }
 
+  /* An image (or a poster) straight to the media store: token, PUT with exactly the headers the API named, attach {kind, url, width, height}. Resolves like D.call: {ok, status, data}. */
+  function sendImage(id, kind, file, dims, line, mine) {
+    function fail(message, status) { line(""); return { ok: false, status: status || 0, data: { message: message } }; }
+    function stale() { return mine !== token || !S; }
+    line("Preparing the upload…");
+    return D.call("POST", base() + id + "/image/token/", { kind: kind, content_type: file.type || "image/jpeg" }, true).then(function (tok) {
+      if (tok.status === 401 || stale()) return { ok: false, status: 401, data: {} };
+      var d = tok.data, headers;
+      if (!tok.ok) { line(""); return tok; }
+      headers = d && d.headers && typeof d.headers === "object" ? d.headers : null;
+      if (!d || !safeUrl(d.upload_url) || !headers || typeof d.public_url !== "string") return fail("That did not work. Please try again.");
+      if (typeof d.max_bytes === "number" && file.size > d.max_bytes) return fail("The picture is larger than " + Math.floor(d.max_bytes / MB) + " MB.");
+      line("Uploading 0%");
+      return put(d.method, d.upload_url, headers, file, function (p) { line("Uploading " + p + "%"); }).then(function (sent) {
+        if (stale()) return { ok: false, status: 401, data: {} };
+        if (!sent.ok) return fail("The picture did not upload. Check the connection and try again.");
+        line("Saving the picture…");
+        var body = { kind: kind, url: d.public_url };
+        if (kind === "file" && dims && dims.width > 0 && dims.height > 0) { body.width = dims.width; body.height = dims.height; }
+        return D.call("POST", base() + id + "/image/attach/", body, true).then(function (att) {
+          if (att.status === 401 || stale()) return { ok: false, status: 401, data: {} };
+          line("");
+          if (!att.ok && att.status === 502) return { ok: false, status: 502, data: { message: "The uploaded picture could not be found. Try again." } };
+          return att;
+        });
+      });
+    });
+  }
+
   /* What the window sends, as small steps against the owner API. `x` is the doer (create, patch, image, video, publish, stale), so the order can be checked without a page. */
   function runAdd(x, v) {
     return x.create(v.body).then(function (res) {
@@ -479,9 +508,9 @@
           return { ok: true, id: id, asset: valid(p.data) ? p.data : asset };
         });
       }
-      return x.image(id, v.kind, v.image).then(function (up) {
+      return x.image(id, v.kind, v.image, v).then(function (up) {
         if (x.stale() || up.status === 401) return { stale: true };
-        if (!up.ok) { var uf = apiFields(up); return { ok: false, stage: "image", id: id, asset: last, message: (uf && uf.file) || refused(up) }; }
+        if (!up.ok) { var uf = apiFields(up); return { ok: false, stage: "image", id: id, asset: last, message: (uf && (uf.file || uf.url || uf.content_type || uf.width || uf.height)) || refused(up) }; }
         if (valid(up.data)) last = up.data;
         if (v.kind === "file") return publish(last);
         return x.video(id, v.video).then(function (sent) {
@@ -506,9 +535,9 @@
         });
       }
       if (!v.image) return video(last);
-      return x.image(v.id, v.kind, v.image).then(function (up) {
+      return x.image(v.id, v.kind, v.image, v).then(function (up) {
         if (x.stale() || up.status === 401) return { stale: true };
-        if (!up.ok) { var uf = apiFields(up); return { ok: false, stage: "image", id: v.id, asset: last, message: (uf && uf.file) || refused(up) }; }
+        if (!up.ok) { var uf = apiFields(up); return { ok: false, stage: "image", id: v.id, asset: last, message: (uf && (uf.file || uf.url || uf.content_type || uf.width || uf.height)) || refused(up) }; }
         return video(valid(up.data) ? up.data : last);
       });
     });
@@ -519,7 +548,7 @@
       stale: function () { return mine !== token || !S; },
       create: function (body) { return D.call("POST", base(), body); },
       patch: function (id, body) { return D.call("PATCH", base() + id + "/", body, true); },
-      image: function (id, kind, file) { var form = new FormData(); form.append("kind", kind); form.append("file", file); line("Saving the picture…"); return send(base() + id + "/image/", form); },
+      image: function (id, kind, file, dims) { return sendImage(id, kind, file, dims, line, mine); },
       video: function (id, file) { return sendVideo(id, file, line, mine); },
       publish: function (id) { line("Publishing…"); return D.call("POST", base() + id + "/publish/", {}, true); }
     };
@@ -630,7 +659,7 @@
     c.ov.hidden = false;
     c.img.setAttribute("src", c.url);
   }
-  /* The cropped file at the frame's export size; a lighter copy when the first is over the 4 MB the API takes. */
+  /* The cropped file at the frame's export size; a lighter copy when the first is over the 10 MB the API takes. */
   function exportCrop(c, done) {
     var out = FRAMES[c.ratio];
     function at(q, then) { c.cropper.getCroppedCanvas({ width: out.w, height: out.h, fillColor: "#fff", imageSmoothingQuality: "high" }).toBlob(then, "image/jpeg", q); }
@@ -645,7 +674,7 @@
     exportCrop(c, function (blob) {
       closeCrop(m);
       if (MODAL !== m) return;
-      if (!blob || blob.size > IMAGE_MAX) { var e = {}; e[key] = blob ? "The cropped picture is larger than 4 MB. Choose a smaller picture." : "That picture could not be cropped. Choose a different one."; showFields(m.ui.f, e); return; }
+      if (!blob || blob.size > IMAGE_MAX) { var e = {}; e[key] = blob ? "The cropped picture is larger than 10 MB. Choose a smaller picture." : "That picture could not be cropped. Choose a different one."; showFields(m.ui.f, e); return; }
       markOk(m.ui.f[key]);
       m.image = new File([blob], "media-" + ratio.replace(":", "x") + ".jpg", { type: "image/jpeg" });
       m.ratio = ratio; m.width = out.w; m.height = out.h;
@@ -808,8 +837,8 @@
     setBusy(m, true);
     Promise.resolve(m.probing).then(function () {
       var x = doer(function (text) { if (MODAL === m) progress(m, text); }), body = built.body;
-      if (m.editing) return runEdit(x, { id: a.id, asset: a, body: patchBody(body, m), kind: kind, image: m.image, video: m.video });
-      return runAdd(x, { body: createBody(body, m), kind: kind, image: m.image, video: m.video });
+      if (m.editing) return runEdit(x, { id: a.id, asset: a, body: patchBody(body, m), kind: kind, image: m.image, video: m.video, width: m.width, height: m.height });
+      return runAdd(x, { body: createBody(body, m), kind: kind, image: m.image, video: m.video, width: m.width, height: m.height });
     }).then(function (r) {
       if (r.stale || mine !== token || !S || MODAL !== m) return;
       progress(m, ""); setBusy(m, false);
@@ -837,18 +866,6 @@
     });
   }
 
-  /* One multipart POST through the proxy (the J&T upload's way): the cookie is the session, the browser never sees Django. Resolves like D.call. */
-  function send(path, form) {
-    return fetch(D.url(path), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: form })
-      .then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (data) {
-          if (r.status === 401) location.replace("/");
-          return { ok: r.ok, status: r.status, data: D.util.flatten(data) };
-        });
-      })
-      .catch(function () { return { ok: false, status: 0, data: { message: "We could not reach the server. Please check your connection and try again." } }; });
-  }
-
   function mount(panelEl, ctx) {
     unmount();
     if (!panelEl) return;
@@ -867,6 +884,6 @@
     rootEl = null;
   }
 
-  window.NOStoreMedia = { mount: mount, unmount: unmount, util: { buildAsset: buildAsset, imageCheck: imageCheck, videoCheck: videoCheck, moved: moved, upsert: upsert, ready: ready, createBody: createBody, patchBody: patchBody, runAdd: runAdd, runEdit: runEdit, mvhdSeconds: mvhdSeconds,
+  window.NOStoreMedia = { mount: mount, unmount: unmount, util: { buildAsset: buildAsset, imageCheck: imageCheck, videoCheck: videoCheck, moved: moved, upsert: upsert, sendImage: sendImage, arm: function (site) { S = { site: site, videoHost: "", assets: [], confirm: "" }; token = 1; return token; }, ready: ready, createBody: createBody, patchBody: patchBody, runAdd: runAdd, runEdit: runEdit, mvhdSeconds: mvhdSeconds,
     frames: FRAMES, safeUrl: safeUrl, httpsUrl: httpsUrl, embedUrl: embedUrl, hasVideo: hasVideo, pending: pending, picture: picture } };
 })();

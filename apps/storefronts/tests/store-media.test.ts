@@ -288,9 +288,11 @@ test("Esc closes the crop step first, then the window; nothing closes while a sa
   assert.match(src, /document\.addEventListener\("keydown", KEYS\)/);
 });
 
-test("the hints are true: images 10 MB (direct to the store), a video 50 MB on the media store and no size on Bunny", () => {
+test("the hints are true: images 10 MB (direct to the store), a video has no size cap of ours (Coach Ed, 2026-12-19)", () => {
   assert.match(src, /JPG, PNG or WebP up to 10 MB\. You choose the 4:5, 1:1, 9:16 or 16:9 frame in the crop step\./);
-  assert.match(src, /S && S\.videoHost === "bunny" \? "" : " up to 50 MB"/);
+  assert.match(src, /return "MP4, 1080p H\.264 recommended\."/);
+  assert.doesNotMatch(src, /VIDEO_MAX|up to 50 MB|larger than 50 MB/);
+  assert.match(src, /Infinity, "Choose the video first\."/);
   assert.doesNotMatch(src, /150 MB|4 MB/);
   assert.match(src, /Becomes the download filename members see\./);
   assert.match(src, /Members copy this as-is\. Keep it compliant — no income promises\./);
@@ -413,4 +415,11 @@ test("MODAL-VERTICAL-CENTER: the windows are centred both ways at every width, s
   assert.match(css, /max-width: 640px\) \{[^]*max-height: calc\(100dvh - 16px\)/);
   assert.doesNotMatch(css, /align-items: (flex-)?end|align-self: (flex-)?end|bottom: 0/);
   assert.match(src, /document\.body\.style\.overflow = "hidden"/); /* the page behind does not scroll */
+});
+
+test("the crop window mounts Cropper only after the picture loaded and the stage is laid out, in a fixed contained stage", () => {
+  assert.match(src, /img\.addEventListener\("load", function \(\) \{\s*c\.loaded = true;[\s\S]*requestAnimationFrame/);
+  const css = readFileSync(new URL("../public/assets/sante/css/pack-store-media.css", import.meta.url), "utf8");
+  assert.match(css, /\.ml-crop-stage \{[^}]*position: relative;[^}]*height: min\(46vh, 420px\)/);
+  assert.match(css, /\.ml-crop-stage \.cropper-container \{ max-width: 100%; \}/);
 });

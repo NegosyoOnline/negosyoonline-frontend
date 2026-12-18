@@ -172,3 +172,114 @@ test("the lesson video preview is the funnel player: muted autoplay with the gre
   const plain = await openLesson();
   assert.equal(plain.all((n) => n.tagName === "IFRAME").length, 1, "no funnel script: the plain preview");
 });
+
+/* ACADEMY-EDITOR-TABS (ClickUp z8uq9mwc3p): the course editor draws one tab per module, one module open at a time; Add module sits in Course details. */
+const LES = (id: string, title: string) => ({ ...READY_LESSON, id, title });
+const MODS = [
+  { id: "m1", title: "Basics", order: 1, active: true, lessons: [LES("l1", "Lesson Alpha")] },
+  { id: "m2", title: "Advanced", order: 2, active: true, lessons: [LES("l2", "Lesson Beta")] },
+  { id: "m3", title: "Wrap up", order: 3, active: true, lessons: [LES("l3", "Lesson Gamma")] },
+];
+async function openTabs(extra: Record<string, { status: number; body: unknown }> = {}, mods: unknown[] = MODS) {
+  const t = await open({
+    "GET /training/courses/": { status: 200, body: { courses: [COURSE] } },
+    "GET /training/courses/crs1/": { status: 200, body: { ...COURSE, modules: mods } },
+    ...extra,
+  });
+  (t.panel as unknown as N).fire("click", { button: 0, target: t.all((n) => n.tagName === "A" && n.attrs.href === "/training/course/?id=crs1")[0] });
+  for (let i = 0; i < 10; i++) await tick();
+  const tabs = () => t.all((n) => n.attrs.role === "tab");
+  const btnNamed = (s: string) => t.all((n) => n.tagName === "BUTTON" && n.textContent === s);
+  const flush = async () => { for (let i = 0; i < 8; i++) await tick(); };
+  return { ...t, tabs, btnNamed, flush };
+}
+
+test("the module tabs: one role=tab button per module in order, in a role=tablist, only the open module drawn", async () => {
+  const t = await openTabs();
+  assert.deepEqual(t.tabs().map((n) => n.textContent), ["Basics", "Advanced", "Wrap up"]);
+  assert.ok(t.tabs().every((n) => n.tagName === "BUTTON" && n.attrs.type === "button"));
+  assert.equal(t.all((n) => n.attrs.role === "tablist").length, 1);
+  assert.deepEqual(t.tabs().map((n) => n.attrs["aria-selected"]), ["true", "false", "false"]);
+  assert.deepEqual(t.tabs().map((n) => n.attrs.tabindex), ["0", "-1", "-1"]);
+  assert.equal(t.all((n) => n.classList.contains("te-module")).length, 1, "modules are not stacked");
+  assert.ok(t.text().includes("Lesson Alpha") && !t.text().includes("Lesson Beta") && !t.text().includes("Lesson Gamma"));
+});
+
+test("clicking a tab shows only that module's lessons; the arrow keys move between the tabs", async () => {
+  const t = await openTabs();
+  t.tabs()[1].fire("click");
+  assert.ok(t.text().includes("Lesson Beta") && !t.text().includes("Lesson Alpha"));
+  assert.equal(t.tabs()[1].attrs["aria-selected"], "true");
+  t.tabs()[1].fire("keydown", { key: "ArrowRight" });
+  assert.ok(t.text().includes("Lesson Gamma") && !t.text().includes("Lesson Beta"));
+  assert.equal((t.doc as unknown as { activeElement: N }).activeElement.attrs.id, "te-mtab-m3", "the focus follows the arrow key");
+  t.tabs()[2].fire("keydown", { key: "ArrowRight" });
+  assert.equal(t.tabs()[0].attrs["aria-selected"], "true", "wraps to the first");
+  t.tabs()[0].fire("keydown", { key: "End" });
+  assert.equal(t.tabs()[2].attrs["aria-selected"], "true");
+});
+
+test("Add module sits in Course details, opens a popup and then the new module's tab; no per-module button is left in the details card", async () => {
+  const t = await openTabs({ "POST /training/courses/crs1/modules/": { status: 201, body: { id: "m4", title: "Fresh", order: 4, active: true, lessons: [] } } });
+  const details = t.all((n) => n.tagName === "SECTION" && n.attrs["aria-labelledby"] === "te-h-course")[0];
+  assert.ok(details.all((n) => n.tagName === "BUTTON" && n.textContent === "Add module").length === 1, "Add module is in Course details");
+  assert.equal(t.all((n) => n.classList.contains("te-modal")).length, 0, "no popup until it is asked for");
+  t.btnNamed("Add module")[0].fire("click");
+  const dlg = t.all((n) => n.attrs.role === "dialog")[0];
+  assert.ok(dlg && dlg.attrs["aria-modal"] === "true");
+  assert.ok(!(t.doc as unknown as { activeElement?: N }).activeElement, "nothing is auto-focused");
+  assert.ok((t.doc.body as unknown as N).classList.contains("te-lock"), "the page behind is locked");
+  const field = dlg.all((n) => n.tagName === "INPUT")[0] as unknown as { value: string }; field.value = "Fresh";
+  dlg.all((n) => n.tagName === "BUTTON" && n.textContent === "Add module")[0].fire("click");
+  await t.flush();
+  assert.deepEqual(t.tabs().map((n) => n.textContent), ["Basics", "Advanced", "Wrap up", "Fresh"]);
+  assert.equal(t.tabs()[3].attrs["aria-selected"], "true", "the new module's tab is open");
+  assert.equal(t.all((n) => n.attrs.role === "dialog").length, 0, "the popup closed");
+  assert.ok(!(t.doc.body as unknown as N).classList.contains("te-lock"));
+  assert.ok(t.text().includes("No lessons in this module yet."));
+});
+
+test("deleting a module opens the next tab, else the previous one, and with none left shows the empty state with Add module", async () => {
+  const t = await openTabs({ "DELETE /training/modules/m2/": { status: 204, body: {} }, "DELETE /training/modules/m3/": { status: 204, body: {} }, "DELETE /training/modules/m1/": { status: 204, body: {} } });
+  const del = async () => { t.btnNamed("Delete module")[0].fire("click"); t.btnNamed("Confirm delete")[0].fire("click"); await t.flush(); };
+  t.tabs()[1].fire("click"); await del();
+  assert.deepEqual(t.tabs().map((n) => n.textContent), ["Basics", "Wrap up"]);
+  assert.equal(t.tabs()[1].attrs["aria-selected"], "true", "the next tab opened");
+  assert.ok(t.text().includes("Lesson Gamma"));
+  await del();
+  assert.deepEqual(t.tabs().map((n) => n.textContent), ["Basics"]);
+  assert.equal(t.tabs()[0].attrs["aria-selected"], "true", "no next one: the previous tab opened");
+  await del();
+  assert.equal(t.tabs().length, 0);
+  assert.ok(t.text().includes("No modules yet."));
+  assert.ok(t.all((n) => n.classList.contains("te-empty"))[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Add module").length === 1);
+});
+
+test("the tab you are on stays open after a lesson is edited or deleted", async () => {
+  const t = await openTabs({ "DELETE /training/lessons/l2/": { status: 204, body: {} } });
+  t.tabs()[1].fire("click");
+  t.btnNamed("Edit")[0].fire("click");
+  assert.equal(t.tabs()[1].attrs["aria-selected"], "true");
+  assert.ok(t.text().includes("Edit lesson"));
+  t.btnNamed("Cancel")[0]?.fire("click");
+  t.btnNamed("Delete")[0].fire("click"); t.btnNamed("Confirm delete")[0].fire("click");
+  await t.flush();
+  assert.equal(t.tabs()[1].attrs["aria-selected"], "true", "still on the Advanced tab");
+  assert.ok(t.text().includes("No lessons in this module yet."));
+});
+
+test("no native select, no autofocus, no bottom-sheet CSS: the editor's popup is centred both ways", () => {
+  const js = readFileSync(path.join(PUBLIC, "js", "store-training.js"), "utf8");
+  assert.ok(!/createElement\("select"\)|D\.el\("select"|<select/.test(js), "no native select");
+  assert.ok(!/autofocus\s*[:=]|"autofocus"|\.autofocus/i.test(js));
+  assert.ok(!/\bvar t = byId\("te-lt"\); if \(t\) t\.focus\(\)/.test(js), "opening a lesson form moves no focus");
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-training.css"), "utf8");
+  const rules = css.match(/[^{}]*\.te-modal[^{}]*\{[^}]*\}/g) ?? [];
+  assert.ok(rules.length >= 2);
+  const joined = rules.join("\n");
+  assert.ok(!/align-items:\s*flex-end/.test(joined) && !/\bbottom\s*:/.test(joined) && !/\btop\s*:/.test(joined), "no top or bottom anchoring");
+  assert.match(joined, /align-items:\s*center/); assert.match(joined, /justify-content:\s*center/);
+  assert.match(joined, /max-height:\s*calc\(100dvh - 32px\)/); assert.match(joined, /overflow-y:\s*auto/);
+  assert.match(css, /body\.te-lock\s*\{\s*overflow:\s*hidden/);
+  assert.match(css, /\.te-mtabs\s*\{[^}]*overflow-x:\s*auto/, "the tab row scrolls sideways on a phone");
+});

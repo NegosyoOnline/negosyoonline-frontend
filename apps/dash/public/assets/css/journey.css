@@ -116,7 +116,7 @@
 .jr-root .jr-facts dt { color: var(--meta); font-size: 14px; }
 .jr-root .jr-facts dd { margin: 0; color: var(--text); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
-  .jr-root .jr-overlay { padding: 8px; align-items: flex-end; }
-  .jr-root .jr-dialog { max-height: calc(100vh - 16px); padding: 16px 16px 18px; }
+  .jr-root .jr-overlay { padding: 16px; } /* MODAL-VERTICAL-CENTER: centred at every width */
+  .jr-root .jr-dialog { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); padding: 16px 16px 18px; }
   .jr-root .jr-dlg-actions .no-btn { flex: 1 1 0; }
 }

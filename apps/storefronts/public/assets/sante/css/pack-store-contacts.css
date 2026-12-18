@@ -76,7 +76,7 @@
 :is(#view-contacts, #ct-dialog-slot) .ct-input::placeholder, :is(#view-contacts, #ct-dialog-slot) .ct-combo-input::placeholder { color: var(--meta); opacity: 1; }
 /* dialogs */
 :is(#view-contacts, #ct-dialog-slot) .ct-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(5,10,30,.66); }
-:is(#view-contacts, #ct-dialog-slot) .ct-dialog { box-sizing: border-box; max-height: calc(100vh - 48px); overflow-y: auto; width: min(480px, 100%); padding: 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); color: var(--text); }
+:is(#view-contacts, #ct-dialog-slot) .ct-dialog { box-sizing: border-box; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; width: min(480px, 100%); padding: 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); color: var(--text); }
 :is(#view-contacts, #ct-dialog-slot) .ct-dialog .ct-h2 { margin-bottom: 16px; }
 /* A4 fix 4 (POPUP-CLOSE-X): the Add contact popup only: title with an X at the top right (44px touch area), no Cancel, the Add contact button centred. Other ct dialogs are unchanged. */
 :is(#view-contacts, #ct-dialog-slot) .ct-add .ct-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
@@ -98,8 +98,7 @@
 :is(#view-contacts, #ct-dialog-slot) .ct-locked { flex-wrap: wrap; }
 :is(#view-contacts, #ct-dialog-slot) .ct-sure { margin-top: 4px; }
 @media (max-width: 720px) {
-  :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet { place-items: end stretch; padding: 0; }
-  :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { width: 100%; max-height: 88vh; padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; border-bottom: 0; }
+  /* MODAL-VERTICAL-CENTER: no bottom sheet; the dialog stays centred (the base .ct-overlay / .ct-dialog rules) */
 }
 @media (prefers-reduced-motion: reduce) { :is(#view-contacts, #ct-dialog-slot) .ct-combo-caret { transition: none; } }
 
@@ -247,9 +246,7 @@ html[data-theme="dark"] .phq .ct-qpill .ct-qinput::placeholder { color: #A9B8B0;
   .sms-app .jr-root .ct-seg:not(.ct-seg-scroll)::after, .phq .ct-fsel::after { content: ""; position: absolute; inset: 0; border: 1px solid; border-color: inherit; border-radius: inherit; pointer-events: none; }
   /* the bottom bar does not float over the search box while it is being typed in */
   body.mem:has(.ct-qinput:focus, .ct-overlay :is(input, textarea):focus) .mbn { display: none; }
-  /* the Add contact popup (POPUP-NO-INNER-SCROLL): at phone widths it sits in the middle of the screen, focused or not (the narrow-width bottom sheet included), grows with its content and shows every field with no inner scroll box. margin-block:auto centres it while it fits; when it is taller than the screen the OVERLAY scrolls, so the top is never cut off and the keyboard never hides a field or Save */
-  :is(#view-contacts, #ct-dialog-slot) .ct-overlay, :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet { place-items: start center; overflow-y: auto; overscroll-behavior: contain; padding: 60px 16px; }
-  :is(#view-contacts, #ct-dialog-slot) .ct-dialog, :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { max-height: none; overflow: visible; margin-block: auto; border-radius: 16px; border-bottom: 1px solid var(--card-line); }
-  :is(#view-contacts, #ct-dialog-slot) .ct-overlay.ct-sheet .ct-dialog { padding-bottom: 20px; }
+  /* MODAL-VERTICAL-CENTER: the Add contact popup is centred at phone width like every popup; a tall one scrolls inside itself (the base .ct-overlay / .ct-dialog rules) */
+}
 }
 .sms-app .jr-root .ct-tbl .chip-info { background: var(--chip-info-bg); color: var(--chip-info); }

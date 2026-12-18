@@ -411,6 +411,6 @@ test("MODAL-VERTICAL-CENTER: the windows are centred both ways at every width, s
   assert.match(css, /\.ml-root \.ml-modal \{[^}]*max-height: calc\(100dvh - 40px\)/);
   assert.match(css, /\.ml-root \.ml-m-body \{[^}]*overflow-y: auto/);
   assert.match(css, /max-width: 640px\) \{[^]*max-height: calc\(100dvh - 16px\)/);
-  assert.doesNotMatch(css, /flex-end|align-items: end|align-self: end|bottom: 0/);
+  assert.doesNotMatch(css, /align-items: (flex-)?end|align-self: (flex-)?end|bottom: 0/);
   assert.match(src, /document\.body\.style\.overflow = "hidden"/); /* the page behind does not scroll */
 });

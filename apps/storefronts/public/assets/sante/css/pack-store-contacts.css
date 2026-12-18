@@ -126,6 +126,9 @@
 .sms-app .jr-root .ct-tbl .jr-pr-sub, .sms-app .jr-root .ct-tbl td.ct-c-mob { white-space: nowrap; }
 .sms-app .jr-root .ct-tbl td.ct-c-mob { font-variant-numeric: tabular-nums; }
 .sms-app .jr-root .ct-tbl th.ct-th-course, .sms-app .jr-root .ct-tbl td.ct-c-course { white-space: nowrap; }
+/* ClickUp z8uq9mwdbu: with the course columns the Member column was squeezed to 2-3 letters a line (overflow-wrap: anywhere lets a cell shrink to nothing). A name now wraps by word: a minimum width on the column, and break-word only splits a single word longer than the column. */
+.sms-app .jr-root .ct-tbl .jr-pr-name { overflow-wrap: break-word; }
+@media (min-width: 641px) { .sms-app .jr-root .ct-tbl thead th:first-child, .sms-app .jr-root .ct-tbl td.jr-pr-c-who { min-width: 200px; } }
 .sms-app .jr-root .ct-scroll { max-width: 100%; overflow-x: auto; }
 .sms-app .jr-root .ct-chips-row { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .sms-app .jr-root .ct-chip { min-height: 24px; font-size: 13px; }

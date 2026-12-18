@@ -21,7 +21,7 @@
 (function () {
   var D = window.NOOwner;
   var token = 0, S = null, rootEl = null;
-  var STATES = [["all", "All", "invited"], ["claimed", "Claimed", "claimed"], ["unclaimed", "Not yet claimed", "unclaimed"]];
+  var STATES = [["all", "All", "invited"], ["claimed", "Claimed", "claimed"], ["unclaimed", "Not yet claimed", "unclaimed", "Not yet"]];
   var RANKS = [["director", "Director"], ["senior_director", "Senior Director"], ["executive_director", "Executive Director"], ["gold_ed", "Gold ED"], ["platinum_ed", "Platinum ED"], ["diamond_ed", "Diamond ED"], ["affiliate", "Affiliate"]]; /* fallback; the API's `ranks` wins */
   var ICONS = { search: "M11 4a7 7 0 1 0 .01 0zM20 20l-3.5-3.5", plus: "M12 5v14M5 12h14", ban: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8", back: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5", up: "M12 16V4M7 9l5-5 5 5M4 20h16", edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" };
 
@@ -58,6 +58,25 @@
   function person(username, name) {
     var u = typeof username === "string" ? username.trim() : "", n = typeof name === "string" ? name.trim() : "";
     return u ? (n ? u + " - " + n : u) : "-";
+  }
+  /* The mobile card (LEGACY-CARD, Coach Ed 2026-12-18): "+63 917 000 0002", "+966 50 123 4567"; anything that is not +digits is shown as it came. */
+  function spacedMobile(m) {
+    var t = typeof m === "string" ? m.trim() : "";
+    if (!/^\+\d{6,15}$/.test(t)) return t;
+    var sp = splitPlus(t), rest = sp ? sp.rest : t.slice(1), head = sp ? "+" + countryOf(sp.iso)[2] : "+" + t.slice(1, 3), n = rest.length;
+    if (!sp) return head + " " + rest.slice(1);
+    var parts = n >= 9 ? [rest.slice(0, n - 7), rest.slice(n - 7, n - 4), rest.slice(n - 4)] : n === 8 ? [rest.slice(0, 4), rest.slice(4)] : [rest];
+    return head + " " + parts.join(" ");
+  }
+  /* Sponsor / Diamond line: [[label, value]...]; the same person once as "Sponsor and Diamond", one alone as itself, none as nothing */
+  function sdParts(r) {
+    var su = typeof r.sponsor_username === "string" ? r.sponsor_username.trim() : "", du = typeof r.diamond_username === "string" ? r.diamond_username.trim() : "";
+    var sp = person(r.sponsor_username, r.sponsor_name), di = person(r.diamond_username, r.diamond_name);
+    if (su && du && (su.toLowerCase() === du.toLowerCase())) return [["Sponsor and Diamond", sp]];
+    var out = [];
+    if (su) out.push(["Sponsor", sp]);
+    if (du) out.push(["Diamond", di]);
+    return out;
   }
   function icon(name, size) {
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
@@ -525,7 +544,8 @@
     STATES.forEach(function (st) {
       var on = S.state === st[0], b = h("button", "ct-seg-b" + (on ? " is-on" : ""));
       b.setAttribute("type", "button"); b.setAttribute("aria-pressed", String(on));
-      add(b, h("span", "ct-chip-name", st[1]));
+      var nm = h("span", "ct-chip-name", st[1]); if (st[3]) nm.setAttribute("data-short", st[3]); /* the phone shows the short word (CSS) */
+      add(b, nm);
       if (c) add(b, h("span", "ct-chip-n tnum", count(c[st[2]])));
       b.addEventListener("click", function () { if (!S || S.state === st[0]) return; S.state = st[0]; S.page = 1; drawChips(); read(); });
       add(box, b);
@@ -675,7 +695,22 @@
       toggle.addEventListener("click", function () { confirmActive(r, toggle); });
       act = act ? add(h("span", ""), act, toggle) : toggle;
     }
-    [["ds-c-who", "", who], ["ds-c-rank", "Rank", h("span", "chip chip-neutral", lab)]].concat([["ds-c-sd", "Sponsor / Diamond", sd], ["ds-c-mobile", "Mobile", h("span", "ds-mobile", typeof r.mobile === "string" ? r.mobile : "")],
+    /* the phone card (CSS shows it and hides the other cells below 641px): avatar, name, @username . mobile, pills, Sponsor / Diamond; the buttons stay the one set in the Action cell */
+    var card = h("div", "ds-m"), mav = h("span", "ds-av ds-av-" + tone(user), initials(name || user)), mtx = h("div", "ds-m-tx");
+    mav.setAttribute("aria-hidden", "true");
+    var line2 = h("div", "ds-m-sub"), mob = spacedMobile(r.mobile);
+    add(line2, document.createTextNode("@" + user + (mob ? " \u00b7 " + mob : "")));
+    var pills = h("div", "ds-m-pills"), when_ = claimed ? day(r.claimed_at).replace(/,\s*\d{4}$/, "") : "";
+    add(pills, h("span", "ds-pill " + (claimed ? "ds-pill-info" : "ds-pill-neutral"), claimed ? "Claimed" + (when_ ? " " + when_ : "") : "Not yet claimed"));
+    if (r.contact_pending === true) { var mp = h("span", "ds-pill ds-pill-warn ds-pending", "Pending confirmation"); if (typeof r.hold_until === "string" && r.hold_until) mp.setAttribute("title", "Account changes are held until " + day(r.hold_until)); add(pills, mp); }
+    if (r.person_id && r.is_inactive) add(pills, h("span", "ds-pill ds-pill-warn", "Inactive"));
+    add(pills, h("span", "ds-pill ds-pill-violet", lab));
+    if (aff && r.already_member) add(pills, h("span", "ds-m-note", "Already a member"));
+    var sdl = h("div", "ds-m-sd");
+    sdParts(r).forEach(function (x, i) { if (i) sdl.appendChild(document.createTextNode(" \u00b7 ")); sdl.appendChild(document.createTextNode(x[0] + " ")); sdl.appendChild(h("strong", "", x[1])); });
+    add(mtx, h("div", "ds-m-name" + (name ? "" : " is-blank"), name || "No name"), line2, pills, sdl.firstChild ? sdl : null);
+    add(card, mav, mtx);
+    [["ds-c-card", "", card], ["ds-c-who", "", who], ["ds-c-rank", "Rank", h("span", "chip chip-neutral", lab)]].concat([["ds-c-sd", "Sponsor / Diamond", sd], ["ds-c-mobile", "Mobile", h("span", "ds-mobile", typeof r.mobile === "string" ? r.mobile : "")],
       ["ds-c-state", "Status", st], ["ds-c-when", "Claimed on", when], ["ds-c-act", "", act]]).forEach(function (x) {
       var td = h("td", x[0]); td.setAttribute("data-label", x[1]);
       add(tr, add(td, x[2]));

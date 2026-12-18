@@ -242,7 +242,7 @@ test("the ported scripts: window.NOOwner only, no native select shown, no Django
   assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css", "pack-store-distributors.css"), "utf8"), /#c59a3b/i);
   // MYTEAM-COUNTS-IN-TABS: no count cards; the counts ride in the tab labels "All (N)", "Claimed (N)", "Not yet claimed (N)" (Coach Ed, 2026-12-05)
   assert.doesNotMatch(dist, /ds-tile|drawTiles/);
-  assert.match(dist, /\["all", "All", "invited"\], \["claimed", "Claimed", "claimed"\], \["unclaimed", "Not yet claimed", "unclaimed"\]/);
+  assert.match(dist, /\["all", "All", "invited"\], \["claimed", "Claimed", "claimed"\], \["unclaimed", "Not yet claimed", "unclaimed", "Not yet"\]/);
   assert.match(dist, /h\("span", "ct-chip-n tnum", count\(c\[st\[2\]\]\)\)/); // HEADER-FILTER-UNIFORM: the counts are My Team's pill counts, not "All (N)" text
   // MYTEAM-BACK-TEXT-LINK: a text-only link, not a button
   assert.match(src, /"\\u2190 Back to Contacts"/);
@@ -842,7 +842,7 @@ test("HEADER-FILTER-UNIFORM: Legacy Distributor has no card of its own; its butt
   assert.match(dist, /h\("div", "ct-bar ct-bar-fixed"\)[^]*?add\(bar, search, seg\)/); // the search first, then the pills: one row
   assert.match(dist, /"ct-seg-b" \+ \(on \? " is-on" : ""\)/);
   assert.match(dist, /dropHeadActs\(\); token\+\+|token\+\+; dropHeadActs\(\)/); // unmount takes the buttons out of the head again
-  const chips = [...dist.matchAll(/\["(all|claimed|unclaimed)", "([^"]+)", "[a-z]+"\]/g)].map((m) => m[2]);
+  const chips = [...dist.matchAll(/\["(all|claimed|unclaimed)", "([^"]+)", "[a-z]+"(?:, "[^"]+")?\]/g)].map((m) => m[2]);
   assert.deepEqual(chips, ["All", "Claimed", "Not yet claimed"]);
 });
 

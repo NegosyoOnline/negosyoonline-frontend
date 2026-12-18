@@ -258,7 +258,7 @@ test("Legacy Subscribers: ONE table, no Distributors | Legacy Affiliates pills, 
   assert.equal(h.panel.all((n) => n.getAttribute("class") === "chip chip-neutral" && n.textContent === "Affiliate").length, 2, "an Affiliate chip in the Rank column of each affiliate row");
   assert.equal(h.panel.all((n) => n.getAttribute("class") === "chip chip-neutral" && n.textContent === "Director").length, 1);
   assert.ok(h.panel.all((n) => n.getAttribute("class") === "ds-mobile" && n.textContent === "+971501234567").length === 1, "the overseas mobile in full");
-  assert.ok(h.panel.all((n) => n.textContent === "Already a member").length === 1);
+  assert.ok(h.panel.all((n) => n.getAttribute("class") === "ds-none" && n.textContent === "Already a member").length === 1);
   assert.ok(h.btn("Add subscriber") && !h.btn("Add affiliate") && !h.btn("Add distributor"));
 });
 
@@ -503,7 +503,7 @@ test("LEGACY-CONTACT: an unclaimed row has no claimed note; a row with contact_p
   const e = await harness(listAnswer);
   e.btn("Edit ana_t").fire("click"); await e.tick();
   assert.equal(e.panel.all((n) => n.textContent === NOTE).length, 0);
-  const tags = (h: Awaited<ReturnType<typeof harness>>) => h.panel.all((n) => n.textContent === "Pending confirmation");
+  const tags = (h: Awaited<ReturnType<typeof harness>>) => h.panel.all((n) => n.getAttribute("class") === "chip chip-warn ds-pending" && n.textContent === "Pending confirmation");
   const plain = await claimedHarness();
   assert.equal(tags(plain).length, 0);
   const h = await claimedHarness(CLAIMED, (b) => ({ ok: true, status: 200, body: { ...CLAIMED, ...b, contact_pending: true, hold_until: "2026-12-19T08:00:00Z" } }));
@@ -514,6 +514,62 @@ test("LEGACY-CONTACT: an unclaimed row has no claimed note; a row with contact_p
   assert.match(tags(h)[0].getAttribute("title") ?? "", /^Account changes are held until /);
   const pre = await claimedHarness({ ...CLAIMED, contact_pending: true, hold_until: null });
   assert.equal(tags(pre).length, 1);
+});
+
+/* ---- LEGACY-CARD (Coach Ed 2026-12-18): the phone card ---- */
+const cardOf = (h: Awaited<ReturnType<typeof harness>>, user: string) => h.panel.all((n) => n.getAttribute("class") === "ds-m" && n.all((x) => x.getAttribute("class") === "ds-m-sub" && x.textContent.startsWith("@" + user)).length > 0)[0];
+const cls = (n: { getAttribute(k: string): string | null }, c: string) => (n.getAttribute("class") ?? "").split(" ").includes(c);
+const sdText = (card: ReturnType<typeof cardOf>) => card.all((n) => n.getAttribute("class") === "ds-m-sd").map((n) => n.textContent)[0];
+
+test("LEGACY-CARD: the card has the name, '@user . spaced mobile', the pills, and the one set of buttons stays in the Action cell", async () => {
+  const h = await claimedHarness({ ...CLAIMED, name: "", mobile: "+639170000002", claimed_at: "2026-11-27T04:00:00Z", contact_pending: true, hold_until: "2026-12-19T08:00:00Z", rank: "director", rank_label: "Director" });
+  const c = cardOf(h, "cle_t");
+  assert.ok(c, "a card");
+  const name = c.all((n) => cls(n, "ds-m-name"))[0];
+  assert.deepEqual([name.textContent, cls(name, "is-blank")], ["No name", true]);
+  assert.equal(c.all((n) => n.getAttribute("class") === "ds-m-sub")[0].textContent, "@cle_t \u00b7 +63 917 000 0002");
+  const pills = c.all((n) => cls(n, "ds-pill")).map((n) => [n.getAttribute("class"), n.textContent]);
+  assert.deepEqual(pills, [["ds-pill ds-pill-info", "Claimed Nov 27"], ["ds-pill ds-pill-warn ds-pending", "Pending confirmation"], ["ds-pill ds-pill-violet", "Director"]]);
+  assert.match(c.all((n) => cls(n, "ds-pending"))[0].getAttribute("title") ?? "", /^Account changes are held until /);
+  assert.equal(h.panel.all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Edit cle_t").length, 1, "the Edit pencil is not duplicated");
+  assert.equal(c.all((n) => n.tagName === "BUTTON").length, 0);
+  const un = await harness(listAnswer);
+  assert.deepEqual(cardOf(un, "ana_t").all((n) => cls(n, "ds-pill")).map((n) => [n.getAttribute("class"), n.textContent]), [["ds-pill ds-pill-neutral", "Not yet claimed"], ["ds-pill ds-pill-violet", "Director"]]);
+  assert.equal(cardOf(un, "ana_t").all((n) => cls(n, "ds-m-name"))[0].textContent, "Ana Dela Cruz");
+  assert.equal(cardOf(un, "joy_t").all((n) => n.getAttribute("class") === "ds-m-sub")[0].textContent, "@joy_t \u00b7 +971 50 123 4567");
+  assert.ok(cardOf(un, "ben_t").all((n) => cls(n, "ds-m-note")).some((n) => n.textContent === "Already a member"), "the affiliate note stays on the card");
+});
+
+test("LEGACY-CARD: Sponsor / Diamond is one line: the same person once, two when they differ, one when one is set, none when neither", async () => {
+  const rows = [
+    { ...DIST_ROW, invite_id: "i1", username: "same_t", sponsor_username: "boss", sponsor_name: "Bo Ss", diamond_username: "boss", diamond_name: "Bo Ss" },
+    { ...DIST_ROW, invite_id: "i2", username: "diff_t", sponsor_username: "sp1", sponsor_name: "", diamond_username: "di1", diamond_name: "" },
+    { ...DIST_ROW, invite_id: "i3", username: "one_t", sponsor_username: "sp1", diamond_username: "" },
+    { ...DIST_ROW, invite_id: "i4", username: "dia_t", sponsor_username: "", diamond_username: "di1" },
+    { ...DIST_ROW, invite_id: "i5", username: "none_t", sponsor_username: "", diamond_username: "" },
+  ];
+  const h = await harness(() => ({ ok: true, status: 200, body: { ...listAnswer().body, distributors: rows } }));
+  assert.equal(sdText(cardOf(h, "same_t")), "Sponsor and Diamond boss - Bo Ss");
+  assert.equal(sdText(cardOf(h, "diff_t")), "Sponsor sp1 \u00b7 Diamond di1");
+  assert.equal(sdText(cardOf(h, "one_t")), "Sponsor sp1");
+  assert.equal(sdText(cardOf(h, "dia_t")), "Diamond di1");
+  assert.equal(sdText(cardOf(h, "none_t")), undefined, "no line, no lone dash");
+  assert.deepEqual(cardOf(h, "diff_t").all((n) => n.tagName === "STRONG").map((n) => n.textContent), ["sp1", "di1"]);
+});
+
+test("LEGACY-CARD: an overseas mobile is spaced by its country; the filter has short words; the card is phone-only and the desktop table keeps its six columns", async () => {
+  const h = await harness(() => ({ ok: true, status: 200, body: { ...listAnswer().body, distributors: [{ ...AFF_ROW, mobile: "+966501234567" }, { ...AFF_ROW, invite_id: "x2", username: "sg_t", mobile: "+6581234567" }] } }));
+  assert.equal(cardOf(h, "joy_t").all((n) => n.getAttribute("class") === "ds-m-sub")[0].textContent, "@joy_t \u00b7 +966 50 123 4567");
+  assert.equal(cardOf(h, "sg_t").all((n) => n.getAttribute("class") === "ds-m-sub")[0].textContent, "@sg_t \u00b7 +65 8123 4567");
+  assert.deepEqual(h.panel.all((n) => n.getAttribute("class") === "ct-chip-name").map((n) => [n.textContent, n.getAttribute("data-short")]), [["All", null], ["Claimed", null], ["Not yet claimed", "Not yet"]]);
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-distributors.css"), "utf8");
+  assert.match(css, /\.ds-root \.ds-c-card \{ display: none; \}/, "the card cell is hidden by default (desktop)");
+  const phone = css.slice(css.indexOf("LEGACY-CARD"));
+  assert.match(phone, /@media \(max-width: 640px\)[^]*\.ds-c-card \{ display: block/);
+  assert.match(phone, /\.ct-chip-name\[data-short\]::before \{ content: attr\(data-short\)/);
+  assert.match(phone, /width: 32px; height: 32px/, "32px outlined square buttons");
+  assert.deepEqual(h.panel.all((n) => n.tagName === "TH").map((n) => n.textContent), ["Subscriber", "Rank", "Sponsor / Diamond", "Mobile", "Status", "Action"]);
+  assert.ok(h.panel.all((n) => n.getAttribute("class") === "ds-mobile" && n.textContent === "+966501234567").length === 1, "the desktop cell keeps the raw mobile");
 });
 
 test("the Legacy Subscribers script and sheet keep no native dropdown, no innerHTML and no TWCinc import; the asset versions are the files' hashes", () => {
@@ -554,7 +610,7 @@ test("Legacy Subscribers: Set inactive / Reactivate by person_id, an Inactive ch
   const h = await harness((_url, _body, method) => (method === "POST" ? { ok: true, status: 200, body: {} } : { ok: true, status: 200, body: { ...listAnswer().body, distributors: rows } }));
   assert.ok(h.btn("Set Ana Dela Cruz as inactive") && h.btn("Reactivate Joy Lim"));
   assert.ok(!h.btn("Set Ben Tan as inactive") && !h.btn("Reactivate Ben Tan"));
-  assert.equal(h.panel.all((n) => n.textContent === "Inactive").length, 1);
+  assert.equal(h.panel.all((n) => n.getAttribute("class") === "chip chip-warn" && n.textContent === "Inactive").length, 1);
   h.btn("Set Ana Dela Cruz as inactive").fire("click"); await h.tick();
   assert.ok(h.panel.all((n) => n.textContent === "Set Ana Dela Cruz as inactive?").length > 0);
   h.btn("Set inactive").fire("click"); await h.tick();

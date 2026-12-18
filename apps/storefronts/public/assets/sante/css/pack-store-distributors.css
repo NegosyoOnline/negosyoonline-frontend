@@ -182,3 +182,34 @@ html[data-theme="dark"] .ds-root .ds-table thead th { background: #121B17; color
 .ds-root .ds-phone-cc .ds-combo-box { padding-right: 30px; }
 .ds-root .ds-phone > .ds-input { flex: 1; width: auto; min-width: 0; }
 .ds-root .ds-contact-note { margin: -4px 0 12px; }
+
+/* LEGACY-CARD (ClickUp z8uq9mw4py, Coach Ed 2026-12-18): the phone card. Desktop keeps the table; the card cell shows only on a phone. */
+.ds-root .ds-c-card { display: none; }
+.ds-root { --ds-violet-bg: #EDE7FB; --ds-violet: #5B3FA8; }
+html[data-theme="dark"] .ds-root { --ds-violet-bg: #2A2144; --ds-violet: #CDBDF7; }
+.ds-root .ds-pill { display: inline-flex; align-items: center; min-height: 22px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.ds-root .ds-pill-neutral { background: color-mix(in srgb, var(--meta) 16%, transparent); color: var(--text-2); }
+.ds-root .ds-pill-info { background: var(--chip-info-bg); color: var(--chip-info); }
+.ds-root .ds-pill-warn { background: var(--bl-chip-warn-bg); color: var(--bl-chip-warn); }
+.ds-root .ds-pill-violet { background: var(--ds-violet-bg); color: var(--ds-violet); }
+@media (max-width: 640px) {
+  .ds-root .ds-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 10px; padding: 12px 0; }
+  .ds-root .ds-table td { flex: none; }
+  .ds-root .ds-table td:not(.ds-c-card):not(.ds-c-act) { display: none; }
+  .ds-root .ds-table .ds-c-card { display: block; grid-column: 1; padding: 0; }
+  .ds-root .ds-table .ds-c-act { grid-column: 2; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .ds-root .ds-table .ds-c-act > span { display: flex; flex-direction: column; gap: 6px; }
+  .ds-root .ds-table .ds-c-act .ds-rank-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--card-line); border-radius: 8px; background: transparent; color: var(--text-2); }
+  .ds-root .ds-m { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+  .ds-root .ds-m-tx { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .ds-root .ds-m-name { font-weight: 700; color: var(--text); overflow-wrap: anywhere; line-height: 1.25; }
+  .ds-root .ds-m-name.is-blank { color: var(--meta); font-style: italic; font-weight: 500; }
+  .ds-root .ds-m-sub { color: var(--meta); font-size: 13px; overflow-wrap: anywhere; }
+  .ds-root .ds-m-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ds-root .ds-m-note { color: var(--meta); font-size: 12px; }
+  .ds-root .ds-m-sd { color: var(--meta); font-size: 13px; overflow-wrap: anywhere; }
+  .ds-root .ds-m-sd strong { color: var(--text); font-weight: 700; }
+  /* the filter: shortened words (All | Claimed | Not yet) */
+  .ds-root .ct-chip-name[data-short] { font-size: 0; }
+  .ds-root .ct-chip-name[data-short]::before { content: attr(data-short); font-size: 14px; }
+}

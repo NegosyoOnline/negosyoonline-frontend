@@ -498,24 +498,6 @@
     var on = checkbox("te-active", "Show to members", c.active);
     var open = checkbox("te-always-open", "Always open (how-to videos)", c.always_open);
     add(s, field("te-title", "Title", title), field("te-description", "Description", desc, "Optional. Plain text; line breaks are kept."), on.wrap, open.wrap, h("p", "te-meta", "Members can open it any time; lessons are not locked in order."));
-    var need = h("div", "te-vneed"); s.appendChild(need);
-    function paintNeed(list, refused) {
-      clear(need);
-      if (!list.length && !refused) return;
-      var p = h("p", refused ? "te-error" : "te-meta", VIDEO_NEEDED); if (refused) p.setAttribute("role", "alert");
-      need.appendChild(p);
-      if (list.length) {
-        var ul = h("ul", "te-vlist");
-        list.forEach(function (x) {
-          var li = h("li", "te-vitem"), mod = x.module || moduleOf(c, x.id);
-          if (mod) { var a = btn(x.title, "ghost", function () { S.lesson = { module: mod, id: x.id }; S.confirm = ""; render(); }); a.setAttribute("aria-label", "Add a video to " + x.title); li.appendChild(a); }
-          else li.appendChild(h("span", "", x.title));
-          ul.appendChild(li);
-        });
-        need.appendChild(ul);
-      }
-    }
-    paintNeed(missingVideos(c), false);
     if (c.archived_at) s.appendChild(h("p", "te-meta", "This course is archived. Restore it from the Archive tab to show it to members."));
     var pic = pictureControls(s, "cover picture", c.image_url, "te-cover");
     var f = { title: title, description: desc, file: pic.file };
@@ -543,7 +525,7 @@
           D.toast("Saved", "The course was updated."); say("Course saved.");
         });
       });
-    }), addModuleButton("ghost")));
+    })));
     return s;
   }
   function moduleOf(c, lessonId) {
@@ -560,7 +542,7 @@
     mods.forEach(function (m) { if (S.modTab === m.id) pick = m; });
     return pick || mods[0] || null;
   }
-  function addModuleButton(cls) { return btn("Add module", cls || "ghost", function () { S.modal = "module"; S.confirm = ""; render(); }); }
+  function addModuleButton(cls) { return btn("Add module", cls || "ghost", function () { S.modal = "module"; S.confirm = ""; render(); }); } /* the empty state */
   function modulesCard(c) {
     var s = card("modules", "Modules and lessons");
     var mods = c.modules, cur = openModule(c);
@@ -572,7 +554,7 @@
     }
     S.modTab = cur.id;
     add(s, h("p", "te-lead", "Members go through the lessons in this order, and each lesson unlocks after the one before it."));
-    var list = h("div", "te-mtabs"); list.setAttribute("role", "tablist"); list.setAttribute("aria-label", "Modules");
+    var row = h("div", "te-mtabrow"), list = h("div", "te-mtabs"); list.setAttribute("role", "tablist"); list.setAttribute("aria-label", "Modules");
     var ids = mods.map(function (m) { return m.id; });
     mods.forEach(function (m) {
       var on = m.id === cur.id, t = h("button", "te-mtab" + (on ? " te-mtab-on" : ""), m.title);
@@ -594,7 +576,9 @@
     });
     var panel = h("div", "te-mpanel"); panel.setAttribute("role", "tabpanel"); panel.setAttribute("id", "te-mpanel"); panel.setAttribute("aria-labelledby", "te-mtab-" + cur.id);
     panel.appendChild(moduleBlock(cur, ids.indexOf(cur.id), mods.length, ids));
-    return add(s, list, panel);
+    var plus = h("button", "te-mtab te-mtab-add", "+ Add module"); plus.setAttribute("type", "button");
+    plus.addEventListener("click", function () { S.modal = "module"; S.confirm = ""; render(); });
+    return add(s, add(row, list, plus), panel);
   }
   function pickModule(id, focusIt) {
     if (S.modTab === id && !focusIt) return;

@@ -222,9 +222,15 @@ test("clicking a tab shows only that module's lessons; the arrow keys move betwe
 test("Add module sits in Course details, opens a popup and then the new module's tab; no per-module button is left in the details card", async () => {
   const t = await openTabs({ "POST /training/courses/crs1/modules/": { status: 201, body: { id: "m4", title: "Fresh", order: 4, active: true, lessons: [] } } });
   const details = t.all((n) => n.tagName === "SECTION" && n.attrs["aria-labelledby"] === "te-h-course")[0];
-  assert.ok(details.all((n) => n.tagName === "BUTTON" && n.textContent === "Add module").length === 1, "Add module is in Course details");
+  assert.equal(details.all((n) => n.tagName === "BUTTON" && /module|video/i.test(n.textContent)).length, 0, "Course details holds no module or per-lesson buttons");
+  assert.equal(details.all((n) => n.classList.contains("te-vneed")).length, 0);
+  const plus = t.all((n) => n.tagName === "BUTTON" && n.textContent === "+ Add module");
+  assert.equal(plus.length, 1, "+ Add module sits in the Modules and lessons card");
+  assert.notEqual(plus[0].attrs.role, "tab", "not a tab");
+  assert.ok((plus[0] as unknown as { closest(s: string): unknown }).closest(".te-mtabrow"), "in the tab row");
+  assert.ok(t.tabs().every((n) => n.textContent !== "+ Add module"));
   assert.equal(t.all((n) => n.classList.contains("te-modal")).length, 0, "no popup until it is asked for");
-  t.btnNamed("Add module")[0].fire("click");
+  plus[0].fire("click");
   const dlg = t.all((n) => n.attrs.role === "dialog")[0];
   assert.ok(dlg && dlg.attrs["aria-modal"] === "true");
   assert.ok(!(t.doc as unknown as { activeElement?: N }).activeElement, "nothing is auto-focused");

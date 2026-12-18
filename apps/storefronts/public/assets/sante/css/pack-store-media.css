@@ -61,7 +61,7 @@
   }
 
 /* The Upload asset / Edit asset window and its crop step (ClickUp z8uq9muqth), ported from TWCinc hq-media.css: house colours and tokens, no blue focus ring (K6). The windows are appended to <body> with .sms-app .ml-root, over the page. */
-.ml-root.ml-ov { position: fixed; inset: 0; z-index: 2147483100; display: grid; place-items: center; align-items: center; justify-content: center; padding: 20px; overflow: hidden; /* centred both ways at every width (Coach Ed, MODAL-VERTICAL-CENTER); a tall window scrolls inside itself */ background: rgba(11, 22, 63, .55); }
+.ml-root.ml-ov { position: fixed; inset: 0; z-index: 2147483100; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); place-items: center; align-items: center; justify-content: center; padding: 20px; overflow: hidden; /* centred both ways at every width (Coach Ed, MODAL-VERTICAL-CENTER); a tall window scrolls inside itself */ background: rgba(11, 22, 63, .55); }
 .ml-root.ml-ov[hidden] { display: none; }
 .ml-root.ml-ov-crop { z-index: 2147483200; }
 .ml-root .ml-modal { display: flex; flex-direction: column; width: 100%; max-width: 900px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow: hidden; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
@@ -112,8 +112,10 @@
 .ml-root .ml-ratio[data-ratio="9:16"] .ml-ratio-ico { width: 9px; height: 16px; }
 .ml-root .ml-ratio[data-ratio="16:9"] .ml-ratio-ico { width: 16px; height: 9px; }
 .ml-root .ml-ratio[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); }
-.ml-root .ml-crop-stage { display: grid; place-items: center; min-height: 250px; max-height: 46vh; padding: 16px; overflow: hidden; border-radius: 10px; background: #0b0e1f; }
-.ml-root .ml-crop-stage img { display: block; max-width: 100%; max-height: 40vh; }
+.ml-root .ml-modal-sm .ml-m-body { grid-template-columns: minmax(0, 1fr); } /* the one column never grows to the picture's own width */
+.ml-root .ml-crop-stage { min-width: 0; position: relative; display: block; flex: none; width: 100%; height: min(46vh, 420px); min-height: 220px; overflow: hidden; border-radius: 10px; background: #0b0e1f; }
+.ml-root .ml-crop-stage img { display: block; max-width: 100%; }
+.ml-root .ml-crop-stage .cropper-container { max-width: 100%; }
 .ml-root .ml-guard { padding: 9px 11px; border: 1px solid var(--card-line); border-left: 3px solid var(--primary); border-radius: 7px; background: var(--bg); color: var(--text-2); font-size: 14px; line-height: 1.45; }
 .ml-root .ml-guard b { color: var(--text); }
 @media (max-width: 640px) {

@@ -15,7 +15,7 @@
   var D = window.NOOwner;
   var token = 0, S = null, rootEl = null, ABORT = null;
   var MB = 1024 * 1024, IMAGE_MAX = 10 * MB;
-  var IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"], VIDEO_TYPE = "video/mp4", VIDEO_MAX = 50 * MB;
+  var IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"], VIDEO_TYPE = "video/mp4";
   var POLL_MS = 3000, POLL_MAX = 200; /* attach is asked again every 3 s while Bunny encodes, for up to ten minutes */
   var TOO_LARGE = "This video is too large to upload.", NO_STORE = "Files cannot be stored yet: the media store is not set up.";
   var TITLE_MAX = 160, CAPTION_MAX = 5000;
@@ -68,11 +68,9 @@
     return { file: file };
   }
   function imageCheck(file, what) { return pick(file, IMAGE_TYPES, IMAGE_MAX, "Choose " + what + " first.", "Use a JPEG, PNG or WebP picture.", "The picture is larger than 10 MB. Make it smaller and try again."); }
-  /* The original check (type, 50 MB) unless the API says videos go to the store's own Bunny library (video_host "bunny" in the list answer); then the
-     type only, and the API judges the size at attach (video_too_large). */
-  function videoCheck(file, bunny) { return pick(file, [VIDEO_TYPE], bunny ? Infinity : VIDEO_MAX, "Choose the video first.", "Use an MP4 video.", "The video is larger than 50 MB."); }
-  /* The hints say only what is true: the API's own image limit (10 MB, browser to store), a video up to 50 MB on the media store, no size on Bunny (the API judges it at attach). */
-  function videoHint() { return "MP4" + (S && S.videoHost === "bunny" ? "" : " up to 50 MB") + ". Encode 1080p H.264 at 6–8 Mbps — a 30-second clip lands around 15–30 MB."; }
+  /* The video check is the type only: Coach Ed 2026-12-19, no size cap of ours; the subscriber's own storage limit is the subscriber's. */
+  function videoCheck(file) { return pick(file, [VIDEO_TYPE], Infinity, "Choose the video first.", "Use an MP4 video.", ""); }
+  function videoHint() { return "MP4, 1080p H.264 recommended."; }
   function imageHint() { return "JPG, PNG or WebP up to 10 MB. You choose the 4:5, 1:1, 9:16 or 16:9 frame in the crop step."; }
   function frameOf(r) { return FRAMES[r] ? r : DEFAULT_RATIO; }
   /* The window's gate: title and caption, and for a new asset the cropped picture (an image, or a video's poster) and for a video its MP4. An edit needs no file. */
@@ -627,7 +625,7 @@
   function pickVideo(m, input) {
     var file = chosen(input), c;
     if (!file) return;
-    c = videoCheck(file, S.videoHost === "bunny");
+    c = videoCheck(file);
     if (c.error) { input.value = ""; m.video = null; showFields(m.ui.f, { file: c.error }); refresh(m); return; }
     markOk(input);
     m.video = c.file; m.duration = 0;
@@ -642,6 +640,7 @@
   function mountCropper(c) {
     if (c.cropper) { c.cropper.destroy(); c.cropper = null; }
     if (!c.loaded || !window.Cropper) return;
+    /* Cropper sizes its canvas from the stage's real box, so it mounts only once the stage is laid out (the next frame after the picture loads). */
     c.cropper = new window.Cropper(c.img, { aspectRatio: FRAMES[c.ratio].n, viewMode: 1, autoCropArea: 1, movable: true, zoomable: true, rotatable: false, scalable: false, background: false, responsive: true });
   }
   function closeCrop(m) {
@@ -696,7 +695,11 @@
       b.addEventListener("click", function () { if (r === c.ratio) return; c.ratio = r; paintRatios(c); mountCropper(c); });
       ratios.appendChild(b);
     });
-    img.addEventListener("load", function () { c.loaded = true; mountCropper(c); });
+    img.addEventListener("load", function () {
+      c.loaded = true;
+      var go = function () { if (c.loaded && !c.cropper) mountCropper(c); };
+      if (window.requestAnimationFrame) window.requestAnimationFrame(function () { window.requestAnimationFrame(go); }); else go();
+    });
     img.addEventListener("error", function () {
       var e = {};
       if (!c.url) return; /* the source was only cleared */

@@ -1,0 +1,18 @@
+/* The house dropdown (products.js select()+combo(), as drawn by window.NOOwner.combo in js/owner-dash.js): the box, the panel and the options, under .sms-app. Moved out of pack-store-orders.css so the owner pages and the Command Center panels share one copy (ClickUp z8uq9m92fv, media form fix round). Load after css/pack-sms-base.css (the dash tokens). */
+.sms-app .ib-combo { position: relative; }
+.sms-app .ib-combo .ib-combo-native { position: absolute; inset: 0; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; appearance: none; -webkit-appearance: none; width: 100%; height: 100%; }
+.sms-app .ib-combo-box { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0 36px 0 12px; box-sizing: border-box; border: 1px solid var(--bl-select-line); border-radius: 8px; background: var(--bl-select-bg); cursor: pointer; }
+.sms-app .ib-combo-box:focus-within { box-shadow: none; outline: none; }
+.sms-app .ib-combo-input, .sms-app .ib-combo-input:focus, .sms-app .ib-combo-input:focus-visible { flex: 1; min-width: 0; padding: 0; border: 0 !important; outline: none !important; box-shadow: none !important; background: transparent !important; color: var(--bl-select-text); font: inherit; font-size: 16px; cursor: pointer; }
+.sms-app .ib-combo-input::placeholder { color: var(--meta); opacity: 1; }
+.sms-app .ib-combo-caret { position: absolute; top: 50%; right: 15px; width: 7px; height: 7px; border-right: 2px solid var(--meta); border-bottom: 2px solid var(--meta); transform: translateY(-70%) rotate(45deg); transition: transform .15s ease; pointer-events: none; }
+.sms-app .ib-combo.is-open .ib-combo-caret { transform: translateY(-30%) rotate(225deg); }
+.sms-app .ib-combo-panel { display: none; position: fixed; z-index: 70; box-sizing: border-box; padding: 6px; overflow-y: auto; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); box-shadow: var(--card-shadow), 0 8px 24px rgba(0,0,0,.18); }
+.sms-app .ib-combo.is-open .ib-combo-panel { display: block; }
+.sms-app .ib-combo-opt { padding: 10px 12px; border-radius: 8px; color: var(--text); font-size: 15px; cursor: pointer; }
+.sms-app .ib-combo-opt:hover, .sms-app .ib-combo-opt.is-active { background: color-mix(in srgb, var(--link) 12%, transparent); }
+.sms-app .ib-combo-opt.is-selected { background: color-mix(in srgb, var(--link) 20%, transparent); color: var(--link); font-weight: 600; }
+.sms-app .ib-combo-opt.is-disabled { background: none; color: var(--meta); cursor: default; }
+@media (prefers-reduced-motion: reduce) { .sms-app .ib-combo-caret { transition: none; } }
+.sms-app .ib-combo-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sms-app .ib-combo-tag { flex: none; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--link) 14%, transparent); color: var(--link); font-size: 12px; font-weight: 600; }

@@ -147,7 +147,7 @@ test("Store Settings is the one slot of this step: its global, scripts in load o
   const m = CC_MODULES["store-settings"]!;
   assert.equal(m.global, "NOStoreSettings");
   assert.deepEqual(m.scripts, ["js/cropper.min.js", "js/store-settings-business.js", "js/store-settings-sante.js", "js/store-settings-shop.js", "js/store-settings-payments.js", "js/store-settings.js"]);
-  assert.deepEqual(m.styles, ["css/cropper.min.css", "css/pack-store-settings.css"]);
+  assert.deepEqual(m.styles, ["css/cropper.min.css", "css/pack-file.css", "css/pack-store-settings.css"]);
   assert.ok(ccModuleAssets().scripts.includes("js/store-settings.js"));
   for (const f of [...m.scripts, ...m.styles]) readFileSync(path.join(PUBLIC, f), "utf8");
 });

@@ -195,6 +195,7 @@ export function mediaPlan(method: string, segments: readonly string[], body: unk
   if (POST && m(`media/${AID}/(publish|unpublish)`)) return to(rest, b);
   if (POST && m(`media/${AID}/image`)) return to(rest); // multipart: sent by ownerApi, never from this plan
   if (DELETE && m(`media/${AID}/image`)) return to(`media/${segments[1]}/image/clear`);
+  if (POST && m(`media/${AID}/image/(token|attach)`)) return to(rest, b); // an image or poster straight to the media store (up to 10 MB): the token, then the attach call; the file itself never comes through here
   if (POST && m(`media/${AID}/video/(token|attach)`)) return to(rest, b); // the short-lived upload token (never a provider key) and the attach call; the file itself goes browser -> media store / Bunny, never through here
   return null;
 }

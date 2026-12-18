@@ -97,7 +97,7 @@ test("pure helpers: Philippine time, the course body, the live body, moving a ro
 });
 
 test("the Command Center's training item mounts this module: data-cc-mount, its panel, its scripts and sheet", () => {
-  assert.deepEqual(CC_MODULES.training, { global: "NOStoreTraining", scripts: ["js/tus.js", "js/funnel-player.js", "js/store-training.js"], styles: ["css/pack-store-training.css"] });
+  assert.deepEqual(CC_MODULES.training, { global: "NOStoreTraining", scripts: ["js/tus.js", "js/funnel-player.js", "js/store-training.js"], styles: ["css/pack-file.css", "css/pack-store-training.css"] });
   const h = commandCenterContent(false).value;
   assert.match(h, /id="phq-sec-training" class="phq-sec" data-phq-sec="training" data-cc-mount="NOStoreTraining"[^>]*>[^]*?<div id="phq-training-panel"><\/div>/);
   const a = ccModuleAssets();

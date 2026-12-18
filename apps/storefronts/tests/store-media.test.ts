@@ -404,3 +404,13 @@ test("the image step runs token, PUT, attach in that order and sends width and h
   await send("mda_abc1", "poster", file, { width: 1080, height: 1920 });
   assert.deepEqual(plain(bodies[5]), { kind: "poster", url: "https://x.public.blob.vercel-storage.com/a.jpg" });
 });
+
+test("MODAL-VERTICAL-CENTER: the windows are centred both ways at every width, scroll inside themselves, and never become a bottom sheet", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-media.css"), "utf8").replace(/\/\*[^]*?\*\//g, "");
+  assert.match(css, /\.ml-root\.ml-ov \{[^}]*place-items: center; align-items: center; justify-content: center;[^}]*overflow: hidden;/);
+  assert.match(css, /\.ml-root \.ml-modal \{[^}]*max-height: calc\(100dvh - 40px\)/);
+  assert.match(css, /\.ml-root \.ml-m-body \{[^}]*overflow-y: auto/);
+  assert.match(css, /max-width: 640px\) \{[^]*max-height: calc\(100dvh - 16px\)/);
+  assert.doesNotMatch(css, /flex-end|align-items: end|align-self: end|bottom: 0/);
+  assert.match(src, /document\.body\.style\.overflow = "hidden"/); /* the page behind does not scroll */
+});

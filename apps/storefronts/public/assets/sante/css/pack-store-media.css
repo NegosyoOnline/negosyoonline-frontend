@@ -61,10 +61,10 @@
   }
 
 /* The Upload asset / Edit asset window and its crop step (ClickUp z8uq9muqth), ported from TWCinc hq-media.css: house colours and tokens, no blue focus ring (K6). The windows are appended to <body> with .sms-app .ml-root, over the page. */
-.ml-root.ml-ov { position: fixed; inset: 0; z-index: 2147483100; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: rgba(11, 22, 63, .55); }
+.ml-root.ml-ov { position: fixed; inset: 0; z-index: 2147483100; display: grid; place-items: center; align-items: center; justify-content: center; padding: 20px; overflow: hidden; /* centred both ways at every width (Coach Ed, MODAL-VERTICAL-CENTER); a tall window scrolls inside itself */ background: rgba(11, 22, 63, .55); }
 .ml-root.ml-ov[hidden] { display: none; }
 .ml-root.ml-ov-crop { z-index: 2147483200; }
-.ml-root .ml-modal { display: flex; flex-direction: column; width: 100%; max-width: 900px; max-height: 100%; overflow: hidden; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
+.ml-root .ml-modal { display: flex; flex-direction: column; width: 100%; max-width: 900px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow: hidden; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, .4); }
 .ml-root .ml-modal-sm { max-width: 520px; }
 .ml-root .ml-m-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--card-line); }
 .ml-root .ml-m-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--text); }
@@ -118,6 +118,7 @@
 .ml-root .ml-guard b { color: var(--text); }
 @media (max-width: 640px) {
   .ml-root.ml-ov { padding: 8px; }
+  .ml-root .ml-modal { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
   .ml-root .ml-m-body { padding: 16px; }
   .ml-root .ml-m-body.ml-2col { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .ml-root .ml-fgrid { grid-template-columns: minmax(0, 1fr); }

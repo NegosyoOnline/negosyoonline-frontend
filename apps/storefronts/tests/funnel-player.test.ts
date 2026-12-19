@@ -13,7 +13,8 @@ const EMBED = "https://iframe.mediadelivery.net/embed/816560/0a1b2c3d-4e5f-6789-
 
 type Msg = { method: string; value?: unknown };
 class Frame {
-  attrs: Record<string, string> = {}; style: Record<string, string> = {}; title = ""; src = ""; sent: Msg[] = []; on: Record<string, () => void> = {};
+  props: Record<string, string> = {};
+  attrs: Record<string, string> = {}; style: Record<string, unknown> = { setProperty: (k: string, v: string) => { this.props[k] = v; } }; title = ""; src = ""; sent: Msg[] = []; on: Record<string, () => void> = {};
   contentWindow = { postMessage: (m: string, origin: string) => { assert.equal(origin, "https://iframe.mediadelivery.net"); this.sent.push(JSON.parse(m)); } };
   setAttribute(k: string, v: string) { this.attrs[k] = v; }
   addEventListener(t: string, f: () => void) { this.on[t] = f; }
@@ -56,17 +57,18 @@ function setup(opts: { calm?: boolean; lock?: boolean; noFs?: boolean } = {}) {
     addEventListener: (t: string, f: (e: unknown) => void) => { listeners[t] = f; },
     removeEventListener: (t: string) => { delete listeners[t]; },
   } as Record<string, unknown>;
+  const timers: { f: () => void; ms: number }[] = [];
   const docOn: Record<string, (e?: unknown) => void> = {};
   const root = { style: { overflow: "" } };
   const document = { createElement: (tag: string) => { if (tag !== "iframe") return new El(tag); const f = new Frame(); frames.push(f); return f; }, querySelectorAll: () => [], addEventListener: (t: string, f: () => void) => { docOn[t] = f; }, removeEventListener: (t: string) => { delete docOn[t]; }, documentElement: root, fullscreenElement: null as unknown };
   class CustomEvent { name: string; detail: unknown; constructor(name: string, init: { detail: unknown }) { this.name = name; this.detail = init.detail; } }
-  vm.runInNewContext(SRC, { window, document, URL, CustomEvent, JSON });
+  vm.runInNewContext(SRC, { window, document, URL, CustomEvent, JSON, setTimeout: (f: () => void, ms: number) => { timers.push({ f, ms }); return timers.length; } });
   const FP = window.NOFunnelPlayer as { preview(box: unknown): { destroy(): void; unlock(): void } };
   const handle = FP.preview(box);
   const ready = () => listeners.message?.({ origin: "https://iframe.mediadelivery.net", source: frames[0].contentWindow, data: JSON.stringify({ context: "player.js", event: "ready" }) });
-  const player = (event: string) => listeners.message?.({ origin: "https://iframe.mediadelivery.net", source: frames[0].contentWindow, data: JSON.stringify({ context: "player.js", event }) });
+  const player = (event: string, value?: unknown) => listeners.message?.({ origin: "https://iframe.mediadelivery.net", source: frames[0].contentWindow, data: JSON.stringify({ context: "player.js", event, value }) });
   const cmds = () => frames[0].sent.map((m) => m.method).filter((m) => m !== "addEventListener");
-  return { btn, frames, events, handle, ready, listeners, player, cmds, classes, boxKids, stage: () => stage!, fsCalls: () => fsCalls, docOn, root, document };
+  return { btn, frames, events, handle, ready, listeners, player, timers, cmds, classes, boxKids, stage: () => stage!, fsCalls: () => fsCalls, docOn, root, document };
 }
 const q = (src: string) => Object.fromEntries(new URL(src).searchParams);
 
@@ -154,8 +156,9 @@ test("a lesson that is not completed (data-fp-lock) asks the embed to hide the s
 test("the lock crops Bunny's bar away: a frame two bar heights taller than the box, one bar height up, no input, in a stage with a shield and our own row", () => {
   const t = setup({ lock: true });
   const f = t.frames[0];
-  assert.match(f.style.cssText, /top:calc\(-1 \* var\(--fp-b, 96px\)\);height:calc\(100% \+ 2 \* var\(--fp-b, 96px\)\)/);
-  assert.match(f.style.cssText, /pointer-events:none/);
+  const css = f.style.cssText as string;
+  assert.match(css, /top:calc\(-1 \* var\(--fp-b, 96px\)\);height:calc\(100% \+ 2 \* var\(--fp-b, 96px\)\)/);
+  assert.match(css, /pointer-events:none/);
   assert.equal(f.attrs.tabindex, "-1");
   assert.equal(t.stage().kids.length, 1);
   assert.equal(t.stage().kids[0] as unknown, f as unknown, "the frame sits in the stage");
@@ -180,6 +183,8 @@ test("our controls drive the embed over player.js: pause/play, mute/unmute", () 
   const row = t.boxKids.find((k) => k.className === "fp-ctr")!;
   const before = t.cmds().length;
   t.player("play");
+  const lenBefore = t.cmds().length;
+  void lenBefore;
   row.ctl("play").on.click(); // playing: pause
   row.ctl("mute").on.click(); // has sound: mute
   t.player("pause");
@@ -194,7 +199,7 @@ test("a play or an unmute before the sound start is the green button (from 0:00 
   t.ready();
   const row = t.boxKids.find((k) => k.className === "fp-ctr")!;
   row.ctl("mute").on.click();
-  assert.deepEqual(t.cmds(), ["setLoop", "setCurrentTime", "unmute", "setVolume", "play"]);
+  assert.deepEqual(t.cmds().filter((m) => m !== "getPaused").slice(2), ["setLoop", "setCurrentTime", "unmute", "setVolume", "play"]);
   assert.deepEqual(t.events.map((e) => e.name), ["nofp:mount", "nofp:sound"]);
   assert.equal(t.btn.removed, true);
 });
@@ -239,4 +244,56 @@ test("without the lock the box gets the plain full player: no crop, no stage, no
   assert.ok(!t.classes.has("fp-lock"));
   t.handle.unlock(); // harmless
   assert.match(readFileSync(path.join(PUBLIC, "css", "pack-member-bar.css"), "utf8"), /\.tr-player\.fp-lock \{ --fp-b: 96px; \}/);
+});
+
+/* ---- Round 3 (Coach Ed 2026-12-19: "if the video is not clicked, it must play muted") --------------------------------------------------- */
+
+test("under the lock, once the player is ready and still muted, it is told mute then play, and once more 1.5 s later if nothing has played", () => {
+  const t = setup({ lock: true });
+  t.ready();
+  assert.deepEqual(t.cmds(), ["getPaused", "mute", "play"]);
+  assert.equal(t.timers.length, 1);
+  assert.equal(t.timers[0].ms, 1500);
+  t.timers[0].f(); // nothing played in the meantime
+  assert.deepEqual(t.cmds().slice(3), ["mute", "play"]);
+  t.timers[1]?.f();
+  assert.deepEqual(t.cmds().slice(5), [], "only the one retry");
+});
+
+test("no retry when a play or a moving timeupdate has arrived; none after the sound start; none under reduced motion; none without the lock", () => {
+  const a = setup({ lock: true });
+  a.ready();
+  a.player("timeupdate", { seconds: 0.4, duration: 100 });
+  a.timers[0].f();
+  assert.deepEqual(a.cmds(), ["getPaused", "mute", "play"]);
+  const b = setup({ lock: true });
+  b.btn.click!(); // the green button before ready: sound start (a reload since the player is not ready yet)
+  b.ready();
+  assert.deepEqual(b.cmds().filter((m) => m === "mute" || m === "play"), []);
+  const c = setup({ lock: true, calm: true });
+  c.btn.click!(); // calm: the button mounts it with sound
+  c.ready();
+  assert.deepEqual(c.cmds().filter((m) => m === "mute"), []);
+  const d = setup();
+  d.ready();
+  assert.deepEqual(d.cmds(), []);
+  assert.equal(d.timers.length, 0);
+});
+
+test("the play icon is right from the start: a play, a moving timeupdate or getPaused=false shows PAUSE; a pause or getPaused=true shows PLAY", () => {
+  const icon = (t: ReturnType<typeof setup>) => (t.boxKids.find((k) => k.className === "fp-ctr")!.ctl("play").innerHTML.includes("M6 5h4") ? "pause" : "play");
+  const subscribed = (t: ReturnType<typeof setup>) => ["play", "pause", "timeupdate"].every((e) => t.frames[0].sent.some((m) => m.method === "addEventListener" && m.value === e));
+  const t = setup({ lock: true });
+  assert.ok(subscribed(t), "subscribed at mount, before the player is ready");
+  assert.equal(icon(t), "play");
+  t.player("play");
+  assert.equal(icon(t), "pause");
+  t.player("pause");
+  assert.equal(icon(t), "play");
+  t.player("timeupdate", { seconds: 1, duration: 60 });
+  assert.equal(icon(t), "pause");
+  t.player("getPaused", true);
+  assert.equal(icon(t), "play");
+  t.player("getPaused", false); // a play that fired before the subscription is caught by the getPaused asked at ready
+  assert.equal(icon(t), "pause");
 });

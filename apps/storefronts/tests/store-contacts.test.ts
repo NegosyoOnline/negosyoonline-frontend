@@ -385,9 +385,15 @@ test("My Team owner table (real script in a vm, H69-FIX-1): an answer with `cour
   assert.deepEqual(cells(rows[0]), [null, "Mobile", "Ranks", "TWC Business Mastery", "Meta Marketing Mastery", null]);
   assert.ok(!cells(rows[0]).includes("Groups"));
   const text = (r: N, label: string) => r.all((n) => n.getAttribute("data-label") === label)[0].textContent;
-  assert.equal(text(rows[0], "TWC Business Mastery"), "Completed");
-  assert.equal(text(rows[0], "Meta Marketing Mastery"), "40% watched");
-  assert.equal(text(rows[1], "TWC Business Mastery"), "Not started");
+  // fix round 2 (ClickUp z8uq9mwdbu): the Prospects bar and the percent: completed 100%, in progress the whole percent, not started 0%
+  assert.equal(text(rows[0], "TWC Business Mastery"), "100%");
+  assert.equal(text(rows[0], "Meta Marketing Mastery"), "40%");
+  assert.equal(text(rows[1], "TWC Business Mastery"), "0%");
+  const cls = (r: N, label: string, c: string) => r.all((n) => n.getAttribute("data-label") === label)[0].all((n) => (n as unknown as { className: string }).className === c);
+  assert.equal(cls(rows[0], "TWC Business Mastery", "jr-pr-video").length, 1);
+  assert.equal(cls(rows[0], "TWC Business Mastery", "jr-pr-track").length, 1);
+  assert.equal((cls(rows[0], "Meta Marketing Mastery", "jr-pr-fill")[0] as unknown as { style: { width: string } }).style.width, "40%");
+  assert.equal(cls(rows[2], "TWC Business Mastery", "jr-pr-none").length, 1);
   assert.equal(text(rows[2], "TWC Business Mastery"), "\u2014");
 });
 

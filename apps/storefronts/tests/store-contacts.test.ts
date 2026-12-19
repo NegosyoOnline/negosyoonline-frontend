@@ -389,7 +389,7 @@ test("My Team owner table (real script in a vm, H69-FIX-1): an answer with `cour
   assert.equal(text(rows[0], "TWC Business Mastery"), "100%");
   assert.equal(text(rows[0], "Meta Marketing Mastery"), "40%");
   assert.equal(text(rows[1], "TWC Business Mastery"), "0%");
-  const cls = (r: N, label: string, c: string) => r.all((n) => n.getAttribute("data-label") === label)[0].all((n) => (n as unknown as { className: string }).className === c);
+  const cls = (r: N, label: string, c: string) => r.all((n) => n.getAttribute("data-label") === label)[0].all((n) => n.getAttribute("class") === c);
   assert.equal(cls(rows[0], "TWC Business Mastery", "jr-pr-video").length, 1);
   assert.equal(cls(rows[0], "TWC Business Mastery", "jr-pr-track").length, 1);
   assert.equal((cls(rows[0], "Meta Marketing Mastery", "jr-pr-fill")[0] as unknown as { style: { width: string } }).style.width, "40%");

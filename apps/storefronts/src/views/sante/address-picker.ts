@@ -1,11 +1,11 @@
 /* The one delivery-address picker every Santé address form draws (ClickUp z8uq9mkmwb, ruling ADDRESS-SHOPEE-PICKER): the
    Membership Pack onboarding address, the member Home address and the shop checkout. One field, "Province, City, Barangay" on one
-   line, that opens a panel with four tabs (Region first), and the ZIP posted from the lookup (ADDRESS-FORM-STANDARD).
+   line, that opens a panel with three tabs (Province first; ruling ADDRESS-NO-REGION), and the ZIP posted from the lookup (ADDRESS-FORM-STANDARD).
 
    The server draws only what must exist without a script: the three posted inputs (province, city, barangay, plain text, so a
    no-JS browser still posts and the server still validates), the ZIP input, and the server's own error lines. public/assets/
    sante/js/pack-address.js builds the picker into [data-pp-pick-mount], hides the three text inputs and drives them, so the
-   posted names and values are exactly what the three dropdowns posted. The region is only a filter and is never posted. */
+   posted names and values are exactly what the three dropdowns posted. There is no Region step. */
 import { asset, barangaysUrl } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
 

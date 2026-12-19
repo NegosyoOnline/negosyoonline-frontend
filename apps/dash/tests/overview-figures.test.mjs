@@ -40,7 +40,7 @@ test("wiring: load() reads the overview after the setup read, stores it on lastD
   assert.match(DASH, /lastDash\.data\.kpis = /);
   assert.match(DASH, /var k = obj\(data\.kpis\)/);
   assert.match(DASH, /call\("GET", "\/sites\/" \+ encodeURIComponent\(first\.id\) \+ "\/overview\/", null, true\)/);
-  assert.match(HTML, /dashboard\.js\?v=20261219sn1/);
+  assert.match(HTML, /dashboard\.js\?v=20261220tp4/);
 });
 
 /* ---- the v2 cards (ClickUp z8uq9muqnv, H69-FIX-1): KPI tiles, Needs action, Order pipeline, Daily sales, per-funnel Traffic ---- */
@@ -118,7 +118,7 @@ test("Needs action: four cards in order, each a link; the pill is the total", ()
   assert.equal(cls(empty, "ov-pill").length, 0);
 });
 
-test("Order pipeline · month: four rows (no Awaiting approval), gold for booking, the legend and the return rate", () => {
+test("Order pipeline · month: four rows (no Awaiting approval), gold for booking, and the legend (no return-rate line)", () => {
   const p = C.pipelineCard(K);
   assert.ok(p.textContent.includes("Order pipeline · December") && !p.textContent.includes("· live"));
   const labs = cls(p, "ov-pipe-lab").map((x) => x.textContent);
@@ -127,9 +127,9 @@ test("Order pipeline · month: four rows (no Awaiting approval), gold for bookin
   assert.deepEqual(p.all((x) => x.tagName === "I").map((x) => x.classList.contains("ov-gold-bar")), [true, false, false, false]);
   assert.equal(p.all((x) => x.tagName === "I")[2].style.width, "100%");
   assert.ok(p.textContent.includes("Gold = your move (book). Blue = courier."));
-  assert.ok(p.textContent.includes("Return / rejection rate this month: 11.1%"));
+  assert.ok(!p.textContent.includes("Return / rejection rate") && !p.textContent.includes("11.1%") && !cls(p, "ov-return-rate").length); // the return-rate line and its divider are gone
   const empty = C.pipelineCard({ pipeline: { return_rate_pct: null } });
-  assert.ok(empty.textContent.includes("rate this month: —"));
+  assert.ok(!empty.textContent.includes("rate this month"));
   assert.deepEqual(cls(empty, "ov-pipe-n").map((x) => x.textContent), ["-", "-", "-", "-"]);
   assert.ok(!p.textContent.includes("Awaiting approval"));
 });
@@ -226,24 +226,25 @@ test("Daily sales fills the row: the card is a flex column, the chart grows from
   assert.match(css, /body\.dash-app \.ov-bars \{ flex: none; height: 110px; min-height: 110px; \}/);
 });
 
-/* ---- Top products from the uploaded SNS file (ClickUp z8uq9mvk4d): per SKU, "N sold" + "N orders"; the order-based card is unchanged ---- */
+/* ---- Top products from the uploaded SNS file (ClickUp z8uq9mvk4d): per SKU, "N sold" only; the order-based card is unchanged ---- */
 const SNS_TP = { items: [{ name: "Santé Barley Canister (200g) with Stevia 3+1", units: 12, orders: 5 }, { name: "Santé Barley Canister (200g) with Stevia 3+2", units: 1, orders: 1 }],
   source: "sns", month: "2026-11", month_label: "November 2026", uploaded_at: "2026-12-01T20:00:00Z" };
 const tpCard = (tp) => cardsOf().util.topProducts({ top_products: tp });
 const tpText = (n) => n.textContent;
 const tpRows = (n) => n.all((x) => x.tagName === "TR").slice(1).map((r) => r.all((c) => c.tagName === "TD").map((c) => c.textContent));
 
-test("Top products, source sns: month in the header, upload day (Manila), each SKU its own row in full with N sold and N orders, no peso figure", () => {
+test("Top products, source sns: month in the header, no subtitle lines, each SKU its own row in full with N sold only (no Orders column), no peso figure", () => {
   const c = tpCard(SNS_TP), t = tpText(c);
   assert.ok(t.includes("Top products · November 2026"));
-  assert.ok(t.includes("From your SNS file, uploaded Dec 2")); // 20:00Z on Dec 1 is Dec 2 in Manila
-  assert.deepEqual(tpRows(c), [["1Santé Barley Canister (200g) with Stevia 3+1", "12 sold", "5 orders"], ["2Santé Barley Canister (200g) with Stevia 3+2", "1 sold", "1 order"]]);
-  assert.doesNotMatch(t, /₱|≈|estimates|Units/);
+  assert.doesNotMatch(t, /From your SNS file|uploaded|Your best sellers|one row per SKU/);
+  assert.deepEqual(tpRows(c), [["1Santé Barley Canister (200g) with Stevia 3+1", "12 sold"], ["2Santé Barley Canister (200g) with Stevia 3+2", "1 sold"]]);
+  assert.deepEqual(c.all((x) => x.tagName === "TH").map((x) => x.textContent), ["Product", "Sold"]);
+  assert.doesNotMatch(t, /Orders|\d orders?\b|₱|≈|estimates|Units/);
 });
 
 test("Top products, source sns with the estimate switch: a Sales column with ≈ and the split-by-units note", () => {
   const c = tpCard({ ...SNS_TP, items: SNS_TP.items.map((i, n) => ({ ...i, sales: n ? 500 : 3600, estimate: true })) }), t = tpText(c);
-  assert.deepEqual(tpRows(c).map((r) => r.slice(1)), [["12 sold", "5 orders", "≈₱3,600"], ["1 sold", "1 order", "≈₱500"]]);
+  assert.deepEqual(tpRows(c).map((r) => r.slice(1)), [["12 sold", "≈₱3,600"], ["1 sold", "≈₱500"]]);
   assert.ok(t.includes("Peso amounts are estimates (split by units)"));
 });
 
@@ -263,7 +264,7 @@ test("Top products: missing fields never read undefined or NaN", () => {
   for (const tp of [{ source: "sns", items: [{}, { name: "X" }, { units: "a", orders: null }] }, { source: "sns", items: [{ name: "Y", estimate: true }], uploaded_at: "bad", month: "x" }]) {
     const t = tpText(tpCard(tp));
     assert.doesNotMatch(t, /undefined|NaN|null/);
-    assert.ok(t.includes("0 sold") && t.includes("0 orders"));
+    assert.ok(t.includes("0 sold") && !t.includes("orders"));
   }
 });
 

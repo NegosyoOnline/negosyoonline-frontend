@@ -60,7 +60,7 @@ test("/me capabilities.store_owner is read, and only true counts", () => {
   assert.equal(isMember({ ...base, capabilities: { store_owner: "yes" } }), false);
 });
 
-test("no role has an Orders item (ORDERS-MENU): the owner's bar is Home, Products, Partnership, Command Center; a member's Home, Products, Partnership; an affiliate's Home, Shop; a signed-out page has none", () => {
+test("no role has an Orders item (ORDERS-MENU): the owner's bar is Home, Products, Partnership, Command Center; a member's Home, Products, Partnership; an affiliate's Home, Products, Partnership, Shop; a signed-out page has none", () => {
   assert.deepEqual(menuSections(false).map((s) => s.label), ["Home", "Products", "Partnership"]);
   assert.deepEqual(menuSections(true).map((s) => s.label), ["Home", "Products", "Partnership", "Command Center"]); // the Command Center is the owner's only (ClickUp z8uq9m92fv)
   assert.equal(menuSections(true)[3].path, "/dashboard/command-center/");
@@ -70,8 +70,8 @@ test("no role has an Orders item (ORDERS-MENU): the owner's bar is Home, Product
   assert.deepEqual(bottomItems(true).map((n) => n.label), ["Home", "Products", "Partnership", "Command Center"]);
   assert.ok(!bottomItems(false).some((n) => n.key === "command-center"));
   assert.equal(bottomItems(true)[3].path, "/dashboard/command-center/");
-  assert.deepEqual(menuSections(false, true).map((s) => s.label), ["Home", "Shop"]); // an affiliate never gets the Command Center, nor Orders
-  assert.deepEqual(bottomItems(true, true).map((n) => n.label), ["Home", "Shop"]);
+  assert.deepEqual(menuSections(false, true).map((s) => s.label), ["Home", "Products", "Partnership", "Shop"]); // an affiliate never gets the Command Center, nor Orders
+  assert.deepEqual(bottomItems(true, true).map((n) => n.label), ["Home", "Products", "Partnership", "Shop"]);
   for (const label of [...menuSections(true), ...menuSections(false), ...menuSections(false, true), ...bottomItems(true)].map((s) => s.label)) assert.notEqual(label, "Orders");
   assert.equal(SECTIONS.some((s) => s.key === "store-orders"), false); // never in the static list
   assert.equal(chrome(SITE).owner, undefined);

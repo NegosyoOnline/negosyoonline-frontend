@@ -13,13 +13,14 @@ import { productMediaPage } from "./pic-media.ts";
 import { fragment } from "../views/sante/media.ts";
 import { appLinks } from "../views/sante/app-links.ts";
 import { mobileAppsFor } from "./env.ts";
+import { isAffiliate } from "./django.ts";
 import { PIC_SCRIPTS, PIC_STYLES, PIC_SLUG, detailContent, mediaWhere, tabOf } from "../views/sante/pic-detail.ts";
 import { fileNoticeContent, moduleContent, noAccessContent, researchContent, topicContent } from "../views/sante/pic-detail-pages.ts";
 
 const args = (d: Dash) => ({ host: d.call.host, token: d.call.member_token });
 
 async function gate(d: Dash): Promise<{ name: string } | { response: Response }> {
-  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const gate0 = startGate(d, { affiliateOk: true }); // an affiliate keeps Products and Academy (AFFILIATE-MENU) // the session and the lock reads start together (src/lib/dashboard-flow.ts)
   const s = await gate0.session;
   if ("response" in s) return s;
   const locked = await gate0.lock;
@@ -51,7 +52,7 @@ export async function picDetailPage(d: Dash, slug: string): Promise<Response> {
     return htmlResponse(fragment(page.f, page.list.items, page.offset + page.list.items.length, page.list.count, page.list.next_offset, mediaWhere(r.product.slug).href));
   }
   const tab = tabOf(r.product, params.get("tab"));
-  return document(d, g.name, r.product.group ? r.product.group.title : r.product.name, detailContent(r.product, tab, params, appLinks(d.appUrl ?? mobileAppsFor(d.call.request)), d.call.request.headers.get("user-agent") ?? ""));
+  return document(d, g.name, r.product.group ? r.product.group.title : r.product.name, detailContent(r.product, tab, params, appLinks(d.appUrl ?? mobileAppsFor(d.call.request)), d.call.request.headers.get("user-agent") ?? "", isAffiliate(d.member)));
 }
 
 /** GET /dashboard/products/<slug>/wellness/<topic>/. */

@@ -14,7 +14,8 @@ import { NO_FILTERS, filtersOf, hasFilter } from "../views/sante/media.ts";
 import { EMPTY_HUB, referralLink, type Hub } from "../views/sante/partnership-config.ts";
 import { servedHost } from "./seo.ts";
 import { redirect } from "./member.ts";
-import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts";
+import { canLegacyDistributor, fetchPack, isAffiliate, isStoreOwner, memberOwnerPing, saleOpen } from "./django.ts";
+import { PROMO_HREF, PROMO_SALE_HREF } from "../views/sante/affiliate-home.ts";
 import { memberOwner } from "./member-owner.ts";
 import { CONTACTS_SCRIPTS, CONTACTS_STYLES, PROSPECTS_SCRIPTS, PROSPECTS_STYLES, storeContactsScreen, storeProspectsScreen } from "../views/sante/owner.ts";
 import { cleanHost } from "./host.ts";
@@ -83,12 +84,21 @@ async function withLessons(a: { host: string; token: string }, d: Dash, list: Co
 
 /** GET /dashboard/partnership/ */
 export async function partnershipPage(d: Dash): Promise<Response> {
-  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const gate0 = startGate(d, { affiliateOk: true }); // an affiliate opens Partnership with Academy only (AFFILIATE-MENU) // the session and the lock reads start together (src/lib/dashboard-flow.ts)
   const s = await gate0.session;
   if ("response" in s) return s.response;
   const locked = await gate0.lock;
   if (locked) return locked;
   const params = new URL(d.call.request.url).searchParams;
+  /* A legacy affiliate (AFFILIATE-MENU): Academy only. The hub and the Media Library are refused to them (403 affiliate_not_allowed), so they are never asked; the empty defaults stand in. */
+  if (isAffiliate(s.member)) {
+    const a = { host: d.call.host, token: d.call.member_token };
+    const [courses, pack] = await Promise.all([memberCourses(a, d.calls), fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log)]);
+    if (dead(courses)) return signedOut(d);
+    const academy: AcademyData = courses.state === "ok" ? { state: "ok", courses: await withLessons(a, d, courses.courses) } : { state: "failed" };
+    const content = partnershipContent({ affiliate: true, upgradeHref: pack !== null && saleOpen(pack) ? PROMO_SALE_HREF : PROMO_HREF, hub: EMPTY_HUB, rank: null, academy, media: { state: "failed" }, sms: false });
+    return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT], styles: [PARTNERSHIP_STYLE] }));
+  }
   /* the old My Team ?tab=legacy address: Legacy Subscribers now lives in the Command Center (store owner only); an account that has it goes there, else the plain page (nothing extra) */
   if (params.get("tab") === "legacy") return redirect(isStoreOwner(s.member) && canLegacyDistributor(s.member) ? `${COMMAND_CENTER_PATH}#legacy` : PARTNERSHIP_PATH, 308);
   const more = await mediaFragment(d, params); // "Load 12 more", in place
@@ -125,6 +135,10 @@ export async function partnershipPage(d: Dash): Promise<Response> {
     Media Library counts. Three plain reads with the member's token; a read that fails only leaves its count at 0 (EMPTY_HUB for the hub), never an error page. */
 export async function partnershipFrameData(d: Dash, member: Parameters<typeof isStoreOwner>[0]): Promise<Frame> {
   const a = { host: d.call.host, token: d.call.member_token };
+  if (isAffiliate(member)) { // Academy only: the hub and the Media Library are refused to an affiliate, so they are not asked
+    const [courses, pack] = await Promise.all([memberCourses(a, d.calls), fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log)]);
+    return { ...EMPTY_FRAME, owner: false, affiliate: true, upgradeHref: pack !== null && saleOpen(pack) ? PROMO_SALE_HREF : PROMO_HREF, academy: courses.state === "ok" ? academyCount(courses.courses) : { done: 0, total: 0 } };
+  }
   const [hubRead, courses, media, email] = await Promise.all([
     memberPartnership(a, d.calls), memberCourses(a, d.calls), memberMedia({ ...a, ...NO_FILTERS, offset: 0 }, d.calls), emailOpen(d, isStoreOwner(member)),
   ]);

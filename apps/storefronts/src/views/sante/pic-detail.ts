@@ -15,6 +15,7 @@ import { variantPlan, type VariantPlan } from "../../lib/pic-variants.ts";
 import { mediaLibrary, PAGE_SIZE as MEDIA_PAGE_SIZE, type Filters as MediaFilters, type MediaWhere } from "./media.ts";
 import { productMediaView } from "../../lib/pic-media.ts";
 import { SHOP_LABEL, shopUrl } from "../../lib/pic-shop.ts";
+import { SHOP_PATH } from "./member.ts";
 
 export const PRODUCTS_PATH = "/dashboard/products/";
 export const PIC_SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
@@ -22,6 +23,9 @@ export const ORDER_LABEL = "Order in the Santé Mobile App";
 /** The website-order wording kept with the ORDER-LINK-FROM-SKU code below, unused since ORDER-BUTTON-TO-MOBILE-APP (Coach Ed 2026-12-08). */
 export const ORDER_LABEL_WEB = "Order on Santé Official Website";
 export const ORDER_NOTE_APP = "Orders are placed in the Santé Mobile App.";
+/** AFFILIATE-MENU-FIX-1 (Coach Ed, 2026-12-20): a legacy affiliate is not a Santé member, so the one order action is the TWC Affiliate Shop (never the Santé app, never the Santé shop link). The Shop page has no stable per-product address, so it links to the Shop page. */
+export const AFFILIATE_ORDER_LABEL = "Order in the Shop";
+export const AFFILIATE_ORDER_NOTE = "Order through your TWC Affiliate Shop.";
 export const ORDER_NOTE_ON = "Orders are processed through the official Santé website.";
 /** Where a member adds their own Santé referral code: the Account settings page, card id "sante-ref" (ruling SANTE-REF-IN-ACCOUNT-SETTINGS, confirmed by the SANTE Supervisor). */
 export const REF_SETTINGS_PATH = "/dashboard/account/#sante-ref";
@@ -263,6 +267,13 @@ export function orderLinks(apps: AppLinks, userAgent: string): { href: string; l
   return [...(apps.ios ? [{ href: apps.ios, label: `${ORDER_LABEL} (App Store)` }] : []), ...(apps.android ? [{ href: apps.android, label: `${ORDER_LABEL} (Google Play)` }] : [])];
 }
 
+export function affiliateOrderButton(): Markup {
+  return html`<div class="pic-order-wrap" data-pic-order data-pic-affiliate-order>
+  <a class="pic-order" href="${SHOP_PATH}">${AFFILIATE_ORDER_LABEL}</a>
+  <p class="pic-order-note">${AFFILIATE_ORDER_NOTE}</p>
+</div>`;
+}
+
 export function orderButton(_p: Detail, apps: AppLinks = NO_APP_LINKS, userAgent = ""): Markup {
   const links = orderLinks(apps, userAgent);
   return html`<div class="pic-order-wrap" data-pic-order>
@@ -333,7 +344,7 @@ function variantControls(plan: VariantPlan, tab: TabId): Markup {
 </div>`;
 }
 
-function hero(p: Detail, tab: TabId, apps: AppLinks, userAgent: string): Markup {
+function hero(p: Detail, tab: TabId, apps: AppLinks, userAgent: string, affiliate = false): Markup {
   const g = p.group;
   const plan = variantPlan(g);
   // With a group the page shows its title and description in place of the variant's; the pack wording the selector conveys is not repeated under the title.
@@ -355,8 +366,7 @@ function hero(p: Detail, tab: TabId, apps: AppLinks, userAgent: string): Markup 
     ${desc ? html`<p class="pic-desc">${desc}</p>` : ""}
     ${p.highlights.length ? html`<ul class="pic-hl">${p.highlights.map((h) => html`<li><span class="pic-tick">${picIcon("check", 14)}</span>${h}</li>`)}</ul>` : ""}
     ${plan ? variantControls(plan, tab) : ""}
-    ${orderButton(p, apps, userAgent)}
-    ${shopLink(p)}
+    ${affiliate ? affiliateOrderButton() : html`${orderButton(p, apps, userAgent)}${shopLink(p)}`}
   </div>
   <div class="pic-h-glance">${glance(p)}</div>
   <div class="pic-h-actions">${actions(p)}</div>
@@ -577,13 +587,13 @@ function faqPanel(p: Detail): Markup {
 /* ---- the page --------------------------------------------------------------------------------------------------- */
 
 /** /dashboard/products/<slug>/. `active` is the tab named by ?tab= (tabOf). */
-export function detailContent(p: Detail, active: TabId, params: URLSearchParams = new URLSearchParams(), apps: AppLinks = NO_APP_LINKS, userAgent = ""): Markup {
+export function detailContent(p: Detail, active: TabId, params: URLSearchParams = new URLSearchParams(), apps: AppLinks = NO_APP_LINKS, userAgent = "", affiliate = false): Markup {
   const tabs = visibleTabs(p);
   const panels: Record<TabId, Markup> = {
     overview: overview(p), ingredients: ingredientsPanel(p), usage: usagePanel(p), research: researchPanel(p), media: mediaPanel(p, params), faqs: faqPanel(p),
   };
   return html`<div class="pd md-plain pic pic-page" data-md-page="pic-detail" data-pic-slug="${p.slug}">
-  ${hero(p, active, apps, userAgent)}
+  ${hero(p, active, apps, userAgent, affiliate)}
   <div class="pic-vm">
     <nav class="pic-vmenu" role="tablist" aria-orientation="vertical" aria-label="Product information" data-pic-tabs>${tabs.map((t) => html`<a class="pic-vtab${t === active ? " active" : ""}" role="tab" id="pic-tab-${t}" href="${t === "overview" ? "?" : `?tab=${t}`}" data-pic-tab="${t}" aria-controls="pic-panel-${t}" aria-selected="${t === active ? "true" : "false"}" tabindex="${t === active ? "0" : "-1"}"><span class="pic-vlbl">${TAB_LABELS[t]}</span></a>`)}</nav>
     <div class="pic-vbody">${tabs.map((t) => html`<section class="pic-panel" role="tabpanel" id="pic-panel-${t}" aria-labelledby="pic-tab-${t}" data-pic-panel="${t}"${t === active ? "" : html` hidden`}><div class="pic-vcontent">${panels[t]}</div></section>`)}</div>

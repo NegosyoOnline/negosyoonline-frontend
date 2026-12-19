@@ -68,19 +68,22 @@ export const SECTIONS: readonly Section[] = [
 export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
 /* ORDERS-PAGE-REWORK R-F5 (z8uq9mq7zw): every other signed-in member gets an "Orders" item too, a read-only list of the sales they closed (/dashboard/sales/). */
 export const SALES_PATH = "/dashboard/sales/";
-/* A legacy TWC affiliate (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP; Coach Ed, 2026-12-07) is not a member: the bar carries only Home and Shop, and the name menu My Purchases (their
+/* A legacy TWC affiliate (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP; Coach Ed, 2026-12-07) is not a member: the bar carries Home, Products (Product Information), Partnership (Academy only) and Shop
+   (AFFILIATE-MENU, Coach Ed 2026-12-20; no Orders item, ORDERS-MENU), and the name menu My Purchases (their
    Affiliate Shop orders, ORDERS-MENU 2026-12-19), Account Settings and Logout. The two routes are the Shop team's (BILLING owns every /dashboard/shop/* page); the links stay even before that
    branch is merged. Member-only pages send an affiliate back to Home (startGate in lib/dashboard-flow.ts), and the backend answers them 403 affiliate_not_allowed. */
 export const SHOP_PATH = "/dashboard/shop/";
 export const SHOP_ORDERS_PATH = "/dashboard/shop/orders/";
 const AFFILIATE_SECTIONS: Section[] = [
   { key: "home", label: "Home", path: "/dashboard/", built: true, menu: true },
+  { key: "products", label: "Products", path: "/dashboard/products/", built: true, menu: true },
+  { key: "partnership", label: "Partnership", path: PARTNERSHIP_HOME, built: true, menu: true },
   { key: "shop", label: "Shop", path: SHOP_PATH, built: true, menu: true },
 ];
 /* The Command Center (ClickUp z8uq9m92fv, Coach Ed 2026-12-15): the store owner's own main menu, last in the bar, only when /me says capabilities.store_owner. Like Orders it is not in SECTIONS. */
 export const COMMAND_CENTER_PATH = "/dashboard/command-center/";
 const COMMAND_CENTER: Section = { key: "command-center", label: "Command Center", path: COMMAND_CENTER_PATH, built: true, menu: true };
-/** The bar's sections: the built menu ones and the Command Center last for the owner; an affiliate has its own two. No role has an Orders item (ORDERS-MENU, Coach Ed 2026-12-19): orders are in My Purchases (and, for the owner, the Command Center). */
+/** The bar's sections: the built menu ones and the Command Center last for the owner; an affiliate has its own four. No role has an Orders item (ORDERS-MENU, Coach Ed 2026-12-19): orders are in My Purchases (and, for the owner, the Command Center). */
 export function menuSections(owner: boolean, affiliate = false): Section[] {
   if (affiliate) return AFFILIATE_SECTIONS;
   const base = SECTIONS.filter((s) => s.built && s.menu);
@@ -234,7 +237,7 @@ const BOTTOM_ALL: readonly { key: string; label: string; path: string; icon: str
 ];
 const BOTTOM_COMMAND_CENTER = { key: "command-center", label: "Command Center", path: COMMAND_CENTER_PATH, icon: NAV_ICONS.commandCenter };
 const BOTTOM_AFFILIATE = [
-  BOTTOM_ALL[0],
+  ...BOTTOM_ALL,
   { key: "shop", label: "Shop", path: SHOP_PATH, icon: NAV_ICONS.products },
 ];
 /** The bottom bar's items: 3, and for the owner a fourth, the Command Center. No Orders item for any role (ORDERS-MENU). */

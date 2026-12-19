@@ -40,7 +40,7 @@ test("wiring: load() reads the overview after the setup read, stores it on lastD
   assert.match(DASH, /lastDash\.data\.kpis = /);
   assert.match(DASH, /var k = obj\(data\.kpis\)/);
   assert.match(DASH, /call\("GET", "\/sites\/" \+ encodeURIComponent\(first\.id\) \+ "\/overview\/", null, true\)/);
-  assert.match(HTML, /dashboard\.js\?v=20261217ov8/);
+  assert.match(HTML, /dashboard\.js\?v=20261219sn1/);
 });
 
 /* ---- the v2 cards (ClickUp z8uq9muqnv, H69-FIX-1): KPI tiles, Needs action, Order pipeline, Daily sales, per-funnel Traffic ---- */
@@ -85,7 +85,7 @@ test("the SNS tile: a count opens the list; a null count reads Not uploaded in t
 
 test("the SNS list opens from the count, read with GET /sites/{id}/overview/sns/", async () => {
   const calls = [];
-  const h = cardsOf((m, p, b, q) => { calls.push([m, p, b, q]); return Promise.resolve({ ok: true, status: 200, data: { month: "2026-11", month_label: "November 2026", uploaded_at: "2026-12-01T01:00:00Z", items: [{ name: "Ana Santos", username: "ana" }, { name: "Ben", username: "ben" }] } }); });
+  const h = cardsOf((m, p, b, q) => { calls.push([m, p, b, q]); return Promise.resolve({ ok: true, status: 200, data: { month: "2026-11", month_label: "November 2026", uploaded_at: "2026-12-01T01:00:00Z", items: [{ name: "Ana Santos", username: "ana" }, { name: "Ben", username: "ben" }, { name: "Old Timer", username: "oldtimer", legacy: true }] } }); });
   const U2 = h.C;
   assert.ok(U2);
   const first = { id: "site_0123456789abcdefghjk" };
@@ -98,7 +98,8 @@ test("the SNS list opens from the count, read with GET /sites/{id}/overview/sns/
   assert.deepEqual(plain(calls), [["GET", "/sites/site_0123456789abcdefghjk/overview/sns/", null, true]]);
   const modal = h.doc.body.all((n) => n.classList.contains("ov-modal"))[0];
   assert.ok(modal);
-  assert.deepEqual(modal.all((n) => n.tagName === "LI").map((n) => n.textContent), ["Ana Santosana", "Benben"]);
+  assert.deepEqual(modal.all((n) => n.tagName === "LI").map((n) => n.textContent), ["Ana Santosana", "Benben", "Old TimerLegacyoldtimer"]);
+  assert.deepEqual(modal.all((n) => n.classList.contains("ov-legacy-tag")).map((n) => n.textContent), ["Legacy"]); // only the legacy item carries the tag
   assert.ok(modal.textContent.includes("Uploaded Dec 1"));
 });
 function window_util(h) { return h.util; }
@@ -282,6 +283,24 @@ test("the SNS upload success adds 'Top products updated for <Month YYYY>' (newes
   assert.ok((await run({ items: 2, months: ["2026-12", "2026-11"] })).includes("Top products updated for December 2026"));
   for (const p of [undefined, { items: 0, months: ["2026-11"] }, { items: 3, months: [] }, { items: 3 }]) {
     const t = await run(p);
-    assert.ok(t.includes("5 matched") && !t.includes("Top products updated"));
+    assert.ok(t.includes("5 members matched") && !t.includes("Top products updated"));
   }
+});
+
+test("the SNS upload answer: three counts with singular/plural, and matched_legacy missing reads as 0", async () => {
+  const run = async (body) => {
+    class FD { append() {} }
+    const fetchFake = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ month: "2026-11", month_label: "November 2026", unmatched_rows: [], ...body }) });
+    const h = cardsOf(null, { fetch: fetchFake, FormData: FD });
+    h.C.uploadDialog(null, "November 2026");
+    const modal = h.doc.body.all((n) => n.classList.contains("ov-modal"))[0];
+    const input = modal.all((n) => n.tagName === "INPUT")[0];
+    input.files = [{ name: "list.csv" }]; input.fire("change");
+    await new Promise((r) => setImmediate(r));
+    return modal.textContent;
+  };
+  assert.ok((await run({ matched: 12, matched_legacy: 3, not_found: 4 })).includes("12 members matched · 3 legacy subscribers matched · 4 not found."));
+  assert.ok((await run({ matched: 1, matched_legacy: 1, not_found: 1 })).includes("1 member matched · 1 legacy subscriber matched · 1 not found."));
+  assert.ok((await run({ matched: 0, matched_legacy: 0, not_found: 0 })).includes("0 members matched · 0 legacy subscribers matched · 0 not found."));
+  assert.ok((await run({ matched: 5, not_found: 2 })).includes("5 members matched · 0 legacy subscribers matched · 2 not found."));
 });

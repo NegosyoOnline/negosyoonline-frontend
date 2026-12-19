@@ -97,8 +97,20 @@
 .te-root .te-vreq { color: var(--err-h); font-weight: 600; }
 
 /* Academy editor tabs and popup (ClickUp z8uq9mwc3p): one tab per module, one module open at a time. Brand green for the open tab, the light border for focus (K6), never blue. */
-.te-root .te-mtabrow { display: flex; align-items: stretch; gap: 4px; max-width: 100%; margin: 0 0 14px; border-bottom: 1px solid var(--card-line); }
-.te-root .te-mtabs { display: flex; flex: 1 1 auto; flex-wrap: nowrap; gap: 4px; min-width: 0; padding: 2px 2px 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.te-root .te-mtabrow { position: relative; display: flex; align-items: stretch; gap: 4px; max-width: 100%; margin: 0 0 14px; border-bottom: 1px solid var(--card-line); }
+.te-root .te-mtabs { display: flex; flex: 1 1 auto; flex-wrap: nowrap; gap: 4px; min-width: 0; padding: 2px 2px 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; scroll-padding-inline: 48px; }
+.te-root .te-mtabs::-webkit-scrollbar { display: none; }
+/* round chevrons at each end, only while there is more to scroll that way; the row's edge fades behind them (ClickUp z8uq9mwc3p, fix round 3) */
+.te-root .te-mscroll { position: absolute; top: 6px; z-index: 2; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0 0 3px; box-sizing: border-box; border: 1px solid var(--card-line); border-radius: 50%; background: var(--card); color: var(--text); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px -2px rgba(0, 0, 0, .35); }
+.te-root .te-mscroll[hidden] { display: none; }
+.te-root .te-mscroll-l { left: 2px; }
+.te-root .te-mscroll-r { right: 2px; }
+.te-root .te-mscroll:hover { border-color: var(--text-2); }
+.te-root .te-mscroll:focus, .te-root .te-mscroll:focus-visible { outline: none; border-color: var(--text-2); box-shadow: 0 0 0 1px var(--text-2); }
+.te-root .te-fade-l .te-mtabs { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 56px); mask-image: linear-gradient(to right, transparent 0, #000 56px); }
+.te-root .te-fade-r .te-mtabs { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 56px); mask-image: linear-gradient(to left, transparent 0, #000 56px); }
+.te-root .te-fade-l.te-fade-r .te-mtabs { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 56px, #000 calc(100% - 56px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 56px, #000 calc(100% - 56px), transparent 100%); }
+@media (max-width: 640px) { .te-root .te-mscroll { top: 4px; width: 40px; height: 40px; } }
 .te-root .te-mtab { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; line-height: 1.35; box-sizing: border-box; margin: 0; border: 1px solid transparent; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; background: transparent; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .te-root .te-mtab.te-mtab-on, .te-root .te-mtab[aria-selected="true"] { border-bottom-color: #499e3c; color: var(--text); }
 .te-root .te-mpanel { min-width: 0; }

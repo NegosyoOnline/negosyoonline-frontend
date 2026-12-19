@@ -302,6 +302,7 @@
     if (S.view === "training") renderCourses(r);
     else if (S.view === "training-live") renderLive(r);
     else renderCourse(r);
+    fitTabs();
   }
 
   /* ---------- field helpers ---------- */
@@ -561,7 +562,7 @@
     }
     S.modTab = cur.id;
     add(s, h("p", "te-lead", "Members go through the lessons in this order, and each lesson unlocks after the one before it."));
-    var row = h("div", "te-mtabrow"), list = h("div", "te-mtabs"); list.setAttribute("role", "tablist"); list.setAttribute("aria-label", "Modules");
+    var row = h("div", "te-mtabrow"), list = h("div", "te-mtabs"); list.setAttribute("id", "te-mtabs"); list.setAttribute("role", "tablist"); list.setAttribute("aria-label", "Modules");
     var ids = mods.map(function (m) { return m.id; });
     mods.forEach(function (m) {
       var on = m.id === cur.id, t = h("button", "te-mtab" + (on ? " te-mtab-on" : ""), tabLabel(m.title));
@@ -584,12 +585,43 @@
     });
     var panel = h("div", "te-mpanel"); panel.setAttribute("role", "tabpanel"); panel.setAttribute("id", "te-mpanel"); panel.setAttribute("aria-labelledby", "te-mtab-" + cur.id);
     panel.appendChild(moduleBlock(cur, ids.indexOf(cur.id), mods.length, ids));
-    return add(s, add(row, list), panel);
+    /* the native scrollbar is hidden; two round chevrons (only while there is more to scroll that way) and a faded edge take its place */
+    var go = function (dir) { return function () { scrollTabs(list, dir); }; };
+    var lb = h("button", "te-mscroll te-mscroll-l", "\u2039"), rb = h("button", "te-mscroll te-mscroll-r", "\u203A");
+    lb.setAttribute("type", "button"); lb.setAttribute("aria-label", "Scroll tabs left"); lb.hidden = true; lb.addEventListener("click", go(-1));
+    rb.setAttribute("type", "button"); rb.setAttribute("aria-label", "Scroll tabs right"); rb.hidden = true; rb.addEventListener("click", go(1));
+    list.teL = lb; list.teR = rb; list.addEventListener("scroll", function () { syncTabArrows(list); });
+    return add(s, add(row, lb, list, rb), panel);
   }
+  function scrollTabs(list, dir) {
+    var first = list.querySelector ? list.querySelector(".te-mtab") : null, step = Math.max(120, (first && first.offsetWidth) || 0) + 4;
+    if (list.scrollBy) list.scrollBy({ left: dir * step, behavior: "smooth" }); else list.scrollLeft = (list.scrollLeft || 0) + dir * step;
+  }
+  function syncTabArrows(list) {
+    var sl = list.scrollLeft || 0, cw = list.clientWidth || 0, sw = list.scrollWidth || 0;
+    var more_l = sl > 1, more_r = sl + cw < sw - 1, row = list.parentNode;
+    if (list.teL) list.teL.hidden = !more_l;
+    if (list.teR) list.teR.hidden = !more_r;
+    if (row && row.classList) { row.classList.toggle("te-fade-l", more_l); row.classList.toggle("te-fade-r", more_r); }
+  }
+  /* after every render: bring the open tab fully into view inside the row (the row only, never the page), then show the chevrons that are needed */
+  function fitTabs() {
+    var list = byId("te-mtabs"); if (!list) return;
+    var on = S && byId("te-mtab-" + S.modTab);
+    if (on && on.getBoundingClientRect && list.getBoundingClientRect) {
+      var a = on.getBoundingClientRect(), b = list.getBoundingClientRect(), pad = 48;
+      if (a.left < b.left + pad) list.scrollLeft += a.left - b.left - pad;
+      else if (a.right > b.right - pad) list.scrollLeft += a.right - b.right + pad;
+    }
+    syncTabArrows(list);
+  }
+  if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("resize", function () { if (S) fitTabs(); });
   function pickModule(id, focusIt) {
     if (S.modTab === id && !focusIt) return;
     S.modTab = id; S.confirm = ""; render();
-    if (focusIt) { var t = byId("te-mtab-" + id); if (t) t.focus(); } /* the arrow keys move the focus with the tab; opening a tab by click moves nothing */
+    var sel = byId("te-mtab-" + id);
+    if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: "nearest", inline: "nearest" }); /* fully in view; the row scrolls, not the page */
+    if (focusIt) { var t = byId("te-mtab-" + id); if (t) t.focus({ preventScroll: true }); } /* the arrow keys move the focus with the tab; opening a tab by click moves nothing */
   }
   /* The Add module popup: centred both ways at every width, the page behind locked, no autofocus. */
   function lockPage(on) {
@@ -614,7 +646,7 @@
         S.course.modules = upsert(S.course.modules, m); S.modTab = m.id; S.modal = ""; render(); say("Module added.");
       });
     }), btn("Cancel", "ghost", close)));
-    back.addEventListener("click", function (e) { if (e && e.target === back) close(); });
+    /* a click on the backdrop closes nothing: only Cancel or Add module (Escape stays) */
     back.addEventListener("keydown", function (e) { if (e && e.key === "Escape") close(); });
     back.appendChild(box);
     return back;

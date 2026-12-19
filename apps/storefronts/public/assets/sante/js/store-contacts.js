@@ -649,10 +649,10 @@
     var td = h("td", "ct-c-course"), p = c && c.progress && typeof c.progress === "object" ? c.progress[String(k.id)] : null;
     td.setAttribute("data-label", String(k.title || "Course"));
     if (!p || typeof p !== "object") { td.className = "ct-none"; add(td, h("span", "jr-pr-none", "\u2014")); return td; }
-    var pct = Math.max(0, Math.min(100, num(p.percent)));
-    if (p.state === "completed") add(td, h("span", "chip chip-ok ct-chip", "Completed"));
-    else if (p.state === "in_progress") add(td, h("span", "chip chip-info ct-chip", whole(pct) + "% watched"));
-    else add(td, h("span", "chip chip-neutral ct-chip", "Not started"));
+    /* the same bar as the Prospects page (videoBar in store-prospects.js): completed 100%, not started 0%, in progress the whole percent */
+    var pct = p.state === "completed" ? 100 : p.state === "in_progress" ? Math.max(0, Math.min(100, Math.floor(num(p.percent)))) : 0;
+    var w = h("span", "jr-pr-video"), track = h("span", "jr-pr-track"), fill = h("span", "jr-pr-fill");
+    fill.style.width = pct + "%"; add(track, fill); add(w, track, h("span", "jr-pr-pct", pct + "%")); add(td, w);
     return td;
   }
   function rowOf(c) {

@@ -234,7 +234,7 @@ test("Add module sits in Course details, opens a popup and then the new module's
   const cssT = readFileSync(path.join(PUBLIC, "css", "pack-store-training.css"), "utf8");
   assert.match(cssT, /\.te-head \.te-head-cta\s*\{[^}]*margin-left:\s*auto/, "stays at the right end at every width");
   assert.match(cssT, /\.te-head\.te-head-has-cta\s*\{\s*flex-wrap:\s*nowrap/, "title and button share one row, only on this card");
-  assert.equal(t.all((n) => n.classList.contains("te-mtabrow"))[0].all((n) => n.tagName === "BUTTON" && n.attrs.role !== "tab").length, 0);
+  assert.equal(t.all((n) => n.classList.contains("te-mtabrow"))[0].all((n) => n.tagName === "BUTTON" && n.attrs.role !== "tab" && !n.classList.contains("te-mscroll")).length, 0, "only the two scroll chevrons besides the tabs");
   assert.equal(t.all((n) => n.classList.contains("te-modal")).length, 0, "no popup until it is asked for");
   plus[0].fire("click");
   const dlg = t.all((n) => n.attrs.role === "dialog")[0];
@@ -309,4 +309,50 @@ test("no native select, no autofocus, no bottom-sheet CSS: the editor's popup is
   assert.match(css, /body\.te-lock\s*\{\s*overflow:\s*hidden/);
   assert.match(css, /\.te-mtabs\s*\{[^}]*overflow-x:\s*auto/, "the tab row scrolls sideways on a phone");
   assert.match(css, /\.te-mtabs\s*\{[^}]*overflow-y:\s*hidden/, "never a vertical scrollbar");
+});
+
+test("the Add module popup does not close on a backdrop click; Cancel closes it", async () => {
+  const t = await openTabs();
+  const plus = t.all((n) => n.tagName === "BUTTON" && n.textContent === "Add module")[0];
+  plus.fire("click");
+  const back = () => t.all((n) => n.classList.contains("te-modal-back"))[0];
+  assert.ok(back());
+  back().fire("click", { target: back() });
+  assert.ok(back(), "a click on the backdrop leaves the popup open");
+  assert.ok(!/addEventListener\("click", function \(e\) \{ if \(e && e\.target === back\)/.test(readFileSync(path.join(PUBLIC, "js", "store-training.js"), "utf8")));
+  t.all((n) => n.tagName === "BUTTON" && n.textContent === "Cancel")[0].fire("click");
+  assert.equal(t.all((n) => n.attrs.role === "dialog").length, 0, "Cancel closes it");
+});
+
+test("the tab row: scroll chevrons show only when there is more to scroll that way, and buttons are real, labelled buttons", async () => {
+  const t = await openTabs();
+  const list = t.all((n) => n.attrs.role === "tablist")[0] as unknown as N & Record<string, number | { hidden: boolean }>;
+  const row = (list as unknown as { parentNode: N }).parentNode;
+  const l = t.all((n) => n.attrs["aria-label"] === "Scroll tabs left")[0] as unknown as N & { hidden: boolean };
+  const r = t.all((n) => n.attrs["aria-label"] === "Scroll tabs right")[0] as unknown as N & { hidden: boolean };
+  assert.ok(l && r && l.tagName === "BUTTON" && l.attrs.type === "button" && r.attrs.type === "button");
+  const setPos = (sl: number, cw: number, sw: number) => { Object.assign(list, { scrollLeft: sl, clientWidth: cw, scrollWidth: sw }); list.fire("scroll"); };
+  setPos(0, 300, 300); assert.ok(l.hidden && r.hidden, "everything fits: no chevrons");
+  setPos(0, 300, 900); assert.ok(l.hidden && !r.hidden, "at the start: only the right one");
+  assert.ok(row.classList.contains("te-fade-r") && !row.classList.contains("te-fade-l"));
+  setPos(300, 300, 900); assert.ok(!l.hidden && !r.hidden, "in the middle: both");
+  setPos(600, 300, 900); assert.ok(!l.hidden && r.hidden, "at the end: the right one hides");
+  assert.ok(row.classList.contains("te-fade-l") && !row.classList.contains("te-fade-r"));
+  let moved = 0; (list as unknown as { scrollBy: (o: { left: number; behavior: string }) => void }).scrollBy = (o) => { moved = o.left; assert.equal(o.behavior, "smooth"); };
+  l.fire("click"); assert.ok(moved < 0); r.fire("click"); assert.ok(moved > 0);
+  const cssT = readFileSync(path.join(PUBLIC, "css", "pack-store-training.css"), "utf8");
+  assert.match(cssT, /\.te-mtabs\s*\{[^}]*scrollbar-width:\s*none/); assert.match(cssT, /\.te-mtabs::-webkit-scrollbar\s*\{\s*display:\s*none/);
+  assert.match(cssT, /\.te-mscroll\s*\{[^}]*width:\s*36px[^}]*height:\s*36px[^}]*border-radius:\s*50%/);
+  assert.match(cssT, /max-width:\s*640px\)\s*\{\s*\.te-root \.te-mscroll\s*\{[^}]*width:\s*40px/, "a phone keeps a 40px hit area");
+  assert.match(cssT, /\.te-mtab\.te-mtab-on[^{]*\{[^}]*border-bottom-color:\s*#499e3c/, "the open tab is underlined");
+});
+
+test("selecting a tab marks it open and scrolls it into view inside the row", async () => {
+  const t = await openTabs();
+  const doc = t.doc as unknown as { scrolled?: { id: string; o: { inline: string; block: string } }[] };
+  t.tabs()[1].fire("click");
+  assert.ok(t.tabs()[1].classList.contains("te-mtab-on") && !t.tabs()[0].classList.contains("te-mtab-on"));
+  assert.deepEqual(JSON.parse(JSON.stringify(doc.scrolled?.at(-1))), { id: "te-mtab-m2", o: { block: "nearest", inline: "nearest" } });
+  t.tabs()[1].fire("keydown", { key: "ArrowRight" });
+  assert.deepEqual(JSON.parse(JSON.stringify(doc.scrolled?.at(-1))), { id: "te-mtab-m3", o: { block: "nearest", inline: "nearest" } });
 });

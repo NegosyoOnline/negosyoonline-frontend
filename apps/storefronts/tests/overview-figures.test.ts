@@ -123,7 +123,7 @@ test("Needs action cards link to the owner pages: Orders with the To review, Reg
 });
 
 test("the SNS tile: a count opens the list read with POST /overview/sns/list/; null reads Not uploaded with one Upload link", async () => {
-  const t = setup((() => { let n = 0; return () => Promise.resolve(n++ === 0 ? { ok: true, status: 200, data: { kpis: KPIS } } : { ok: true, status: 200, data: { month: "2026-11", month_label: "November 2026", uploaded_at: "2026-12-01T01:00:00Z", items: [{ name: "Ana", username: "ana" }] } }); })());
+  const t = setup((() => { let n = 0; return () => Promise.resolve(n++ === 0 ? { ok: true, status: 200, data: { kpis: KPIS } } : { ok: true, status: 200, data: { month: "2026-11", month_label: "November 2026", uploaded_at: "2026-12-01T01:00:00Z", items: [{ name: "Ana", username: "ana" }, { name: "Old Timer", username: "oldtimer", legacy: true }] } }); })());
   t.api.mount(t.panel, { D: t.D });
   await tick();
   t.has("ov-kpi-btn")[0].fire("click");
@@ -132,6 +132,9 @@ test("the SNS tile: a count opens the list read with POST /overview/sns/list/; n
   assert.equal(t.calls[1].path, "/overview/sns/list/");
   const modal = t.has("ov-modal")[0];
   assert.ok(modal.textContent.includes("Members who SNS last month") && modal.textContent.includes("Anaana") && modal.textContent.includes("Uploaded Dec 1"));
+  const tags = modal.all((n) => n.classList.contains("ov-legacy-tag"));
+  assert.deepEqual(tags.map((n) => n.textContent), ["Legacy"]); // only the legacy item carries the tag
+  assert.ok(modal.textContent.includes("Old TimerLegacyoldtimer"));
   const nul = setup(OK({ kpis: { ...KPIS, sns_last_month: { month: "2026-11", month_label: "November 2026", count: null, uploaded_at: null } } }));
   nul.api.mount(nul.panel, { D: nul.D });
   await tick();
@@ -188,7 +191,7 @@ test("the upload control names the month, takes .xlsx and .csv, posts multipart 
   input.files = [{ name: "list.xlsx" }];
   input.fire("change");
   await tick();
-  assert.ok(modal.textContent.includes("5 matched · 2 not found.") && modal.textContent.includes("Rows not found: 3, 9."));
+  assert.ok(modal.textContent.includes("5 members matched · 0 legacy subscribers matched · 2 not found.") && modal.textContent.includes("Rows not found: 3, 9."));
   assert.equal(t.calls.filter((c) => c.path === "/overview/").length, 2); // the figures were asked again
   fetchImpl = () => Promise.reject(new Error("no fetch expected"));
 });
@@ -384,6 +387,27 @@ test("the SNS upload success adds 'Top products updated for <Month YYYY>' (newes
   assert.ok((await run({ items: 2, months: ["2026-12", "2026-11"] })).includes("Top products updated for December 2026"));
   for (const p of [undefined, { items: 0, months: ["2026-11"] }, { items: 3, months: [] }, { items: 3 }]) {
     const t = await run(p);
-    assert.ok(t.includes("5 matched") && !t.includes("Top products updated"));
+    assert.ok(t.includes("5 members matched") && !t.includes("Top products updated"));
   }
+});
+
+test("the SNS upload answer: three counts with singular/plural, and matched_legacy missing reads as 0", async () => {
+  const run = async (body: Record<string, unknown>) => {
+    const t = setup(OK({ kpis: KPIS }));
+    t.api.mount(t.panel, { D: t.D });
+    await tick();
+    t.has("ov-link")[1].fire("click");
+    const modal = t.has("ov-modal")[0];
+    const input = modal.all((n) => n.tagName === "INPUT")[0] as unknown as { files?: unknown[]; fire(t: string): void };
+    fetchImpl = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ month: "2026-11", month_label: "November 2026", unmatched_rows: [], ...body }) });
+    input.files = [{ name: "list.xlsx" }];
+    input.fire("change");
+    await tick();
+    fetchImpl = () => Promise.reject(new Error("no fetch expected"));
+    return modal.textContent;
+  };
+  assert.ok((await run({ matched: 12, matched_legacy: 3, not_found: 4 })).includes("12 members matched · 3 legacy subscribers matched · 4 not found."));
+  assert.ok((await run({ matched: 1, matched_legacy: 1, not_found: 1 })).includes("1 member matched · 1 legacy subscriber matched · 1 not found."));
+  assert.ok((await run({ matched: 0, matched_legacy: 0, not_found: 0 })).includes("0 members matched · 0 legacy subscribers matched · 0 not found."));
+  assert.ok((await run({ matched: 5, not_found: 2 })).includes("5 members matched · 0 legacy subscribers matched · 2 not found."));
 });

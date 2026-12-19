@@ -1901,6 +1901,7 @@ body.dash-app .ov-sns-ul { list-style: none; margin: 0; padding: 0; max-height: 
 body.dash-app .ov-sns-ul li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--card-line); }
 body.dash-app .ov-sns-ul strong { color: var(--text); overflow-wrap: anywhere; }
 body.dash-app .ov-sns-ul span { color: var(--text-2); overflow-wrap: anywhere; }
+body.dash-app .ov-legacy-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--card-line); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--text-2); vertical-align: middle; }
 @media (max-width: 1199.98px) { body.dash-app .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 599.98px) {
   body.dash-app .ov-daily, body.dash-app .ov-pipe-card { padding: 18px 16px; }

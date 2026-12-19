@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
-import { purchasesPage } from "../src/lib/dashboard-flow.ts";
+
 import { addressGet } from "../src/lib/address-flow.ts";
 import { articlePage, productsPage } from "../src/lib/education-flow.ts";
 import { picCatalogPage } from "../src/lib/pic-flow.ts";
@@ -44,15 +44,14 @@ const COURSE = { id: "crs_1", slug: "biz", title: "How the business works", desc
 const DETAIL = { ...COURSE, modules: [{ id: "m1", title: "Basics", order: 1, module_number: 1, completed_lessons: 1, total_lessons: 2, lessons: [{ id: "les_1", title: "One", duration: "5:00", image_url: null, completed: true, locked: false }, { id: "les_2", title: "Two", duration: "5:00", image_url: null, completed: false, locked: false }] }], next_lesson: { id: "les_2", title: "Two" } };
 const CATALOG = { categories: [{ slug: "all", name: "All Products", icon: "leaf", count: 1 }], selected: "all", banner: null, products: [{ slug: "canister", name: "Sample canister", variant_label: "", packaging: "200g", short_description: "About it", image: null, badge: null, category: "barley", is_sample: false }], total: 1 };
 
-test("the affiliate's bars are Home, Products, Partnership, Shop; owner, member and distributor bars are unchanged", () => {
+test("the affiliate's bars are Home, Products, Partnership, Shop; owner, member and distributor bars are unchanged (no Orders for anyone)", () => {
   const four = ["home", "products", "partnership", "shop"];
-  assert.deepEqual(menuSections(false, false, true).map((s) => s.key), four);
-  assert.deepEqual(bottomItems(false, false, true).map((s) => s.key), four);
+  assert.deepEqual(menuSections(false, true).map((s) => s.key), four);
+  assert.deepEqual(bottomItems(false, true).map((s) => s.key), four);
   assert.deepEqual(menuSections(false).map((s) => s.key), ["home", "products", "partnership"]);
-  assert.deepEqual(menuSections(false, true).map((s) => s.key), ["home", "products", "sales", "partnership"]);
-  assert.deepEqual(menuSections(true).map((s) => s.key), ["home", "products", "store-orders", "partnership", "command-center"]);
+  assert.deepEqual(menuSections(true).map((s) => s.key), ["home", "products", "partnership", "command-center"]);
   assert.deepEqual(bottomItems(false).map((s) => s.key), ["home", "products", "partnership"]);
-  assert.deepEqual(bottomItems(true).map((s) => s.key), ["home", "products", "store-orders", "partnership", "command-center"]);
+  assert.deepEqual(bottomItems(true).map((s) => s.key), ["home", "products", "partnership", "command-center"]);
 });
 
 test("an affiliate reaches Products: the catalog opens with no redirect and Products is the active menu item", async () => {
@@ -103,7 +102,6 @@ test("an affiliate's lesson opens inside the Academy-only frame", async () => {
 
 test("every other member-only page still sends an affiliate Home", async () => {
   for (const [run, url] of [
-    [(d: Dash) => purchasesPage(d), `${U}purchases/`],
     [(d: Dash) => addressGet(d), `${U}address/`],
     [(d: Dash) => referralLinksPage(d), `${U}partnership/referral-links/`],
     [(d: Dash) => smsPage(d), `${U}partnership/sms/`],

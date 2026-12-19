@@ -216,7 +216,7 @@ test("My Purchases: a Christmas order is a card linked to sale-xmas, with both c
   assert.equal((h.match(/Includes your FREE gifts\./g) ?? []).length, 2);
   assert.ok(h.indexOf("XM-0002") < h.indexOf("XM-0001") && h.indexOf("XM-0001") < h.indexOf("S12-0001") && h.indexOf("S12-0001") < h.indexOf("AS-0001"));
   assert.match(h, /Total Payment<\/span><b>&#8369;4,920\.00/); // 1,680 + 2,240 + 1,000; the order awaiting payment is not counted
-  assert.match(h, /Purchases<\/span><b>3</);
+  assert.match(h, /Purchases<\/span><b>4</);
   assert.equal(timeline([row()], [], []), timeline([row()])); // no Christmas orders: the output is as before
   assert.doesNotMatch(timeline([row()]), /Christmas/);
 });

@@ -1,12 +1,12 @@
 /* The delivery address picker, one script for every Santé address form (the Membership Pack onboarding address, the member Home
    address and the shop checkout; ClickUp z8uq9mkmwb, ruling ADDRESS-SHOPEE-PICKER). It replaces the three Province / City / Barangay
-   dropdowns with one field, "Province, City, Barangay", that opens a panel of four tabs. Each pick moves to the next tab; the
+   dropdowns with one field, "Province, City, Barangay", that opens a panel of three tabs (Province, City, Barangay; ruling ADDRESS-NO-REGION). Each pick moves to the next tab; the
    tabs stay clickable to go back; the field shows the path and a clear (x) resets it.
 
    The form posts normally and the server validates and re-renders with errors. The server draws plain text inputs named province,
    city and barangay (and barangay_code on the onboarding form); this file hides them, drives them from the picker and puts the
-   buyer's values back after a re-render, so the posted names and values are the ones the dropdowns posted. The region (Metro
-   Manila, North Luzon, South Luzon, Visayas, Mindanao, from each province's reg_code) only filters the provinces and is never posted.
+   buyer's values back after a re-render, so the posted names and values are the ones the dropdowns posted. There is no Region step:
+   the Province tab lists every province, Metro Manila (one province in the data, reg_code 13) included as a choice.
    Without this script, or if the data files do not load, the three text inputs stay visible and still post.
 
    The ZIP follows the existing ZIP lookup (data-zip-url) and is posted from its own input (ADDRESS-FORM-STANDARD). An authoritative
@@ -27,25 +27,9 @@
   var ZIP_RE = /^\d{4}$/;
   var FIELD_LABEL = 'Province, City, Barangay';
 
-  // Supervisor decision (ClickUp z8uq9mkmwb): five groups over provinces.json reg_code.
-  var REGIONS = [
-    { key: 'metro-manila', name: 'Metro Manila', codes: ['13'] },
-    { key: 'north-luzon', name: 'North Luzon', codes: ['01', '02', '03', '14'] },
-    { key: 'south-luzon', name: 'South Luzon', codes: ['04', '05', '17'] },
-    { key: 'visayas', name: 'Visayas', codes: ['06', '07', '08'] },
-    { key: 'mindanao', name: 'Mindanao', codes: ['09', '10', '11', '12', '15', '16'] }
-  ];
-  var LEVELS = ['region', 'province', 'city', 'barangay'];
-  var LEVEL_LABEL = { region: 'Region', province: 'Province', city: 'City', barangay: 'Barangay' };
+  var LEVELS = ['province', 'city', 'barangay'];
+  var LEVEL_LABEL = { province: 'Province', city: 'City', barangay: 'Barangay' };
 
-  function regionOf(regCode) {
-    for (var i = 0; i < REGIONS.length; i++) if (REGIONS[i].codes.indexOf(String(regCode)) !== -1) return REGIONS[i];
-    return null;
-  }
-  function provincesOf(region, provinces) {
-    if (!region) return [];
-    return provinces.filter(function (p) { return region.codes.indexOf(String(p.reg_code)) !== -1; });
-  }
   // The dataset's names are upper case ("DAVAO DEL SUR"); the field and the lists show "Davao Del Sur". The posted value stays the dataset's name.
   function titleCase(text) {
     return String(text || '').toLowerCase()
@@ -74,9 +58,8 @@
     });
     return starts.concat(has);
   }
-  function pathText(region, prov, city, brgy) {
+  function pathText(prov, city, brgy) {
     var parts = [];
-    // The field shows Province, City, Barangay only (ADDRESS-FORM-STANDARD); the region is the panel's first tab, not part of the text.
     if (prov) parts.push(titleCase(prov.name));
     if (city) parts.push(titleCase(city.name));
     if (brgy) parts.push(titleCase(brgy.name));
@@ -96,7 +79,7 @@
     return { kind: 'missing', value: '', readOnly: false, hint: ZIP_MISSING, dialog: true };
   }
 
-  // The picker's choices, apart from the page: the path (region, province, city, barangay), what each tab lists, what a pick keeps or
+  // The picker's choices, apart from the page: the path (province, city, barangay), what each tab lists, what a pick keeps or
   // resets below it, the clear, and putting back the values the server drew. The page code below only draws it.
   // A city's barangays come from its own file (slugOf names it), so the model also takes them one city at a time: setBarangays(mun, list)
   // after the first pick of that city, and needsBarangays() says whether the chosen city still waits for its list.
@@ -105,48 +88,35 @@
     var byProv = {}, byMun = {};
     cities.forEach(function (c) { (byProv[c.prov_code] = byProv[c.prov_code] || []).push(c); });
     brgys.forEach(function (b) { (byMun[b.mun_code] = byMun[b.mun_code] || []).push(b); });
-    var m = { region: null, prov: null, city: null, brgy: null };
+    var m = { prov: null, city: null, brgy: null };
     m.setBarangays = function (mun, list) { byMun[mun] = list; };
     m.hasBarangays = function (mun) { return !!byMun[mun]; };
     m.needsBarangays = function () { return !!(m.city && !byMun[m.city.mun_code]); };
     m.items = function (level) {
-      if (level === 'region') return REGIONS.filter(function (r) { return provincesOf(r, provinces).length; }).map(function (r) { return { name: r.name, key: r.key }; });
-      if (level === 'province') return provincesOf(m.region, provinces);
+      if (level === 'province') return provinces.slice().sort(function (x, y) { return x.name < y.name ? -1 : x.name > y.name ? 1 : 0; });
       if (level === 'city') return m.prov ? (byProv[m.prov.prov_code] || []) : [];
       return m.city ? (byMun[m.city.mun_code] || []) : [];
     };
     m.reachable = function (level) {
-      if (level === 'region') return true;
-      if (level === 'province') return !!m.region;
+      if (level === 'province') return true;
       if (level === 'city') return !!m.prov;
       return !!m.city;
     };
     m.done = function (level) {
-      return level === 'region' ? !!m.region : level === 'province' ? !!m.prov : level === 'city' ? !!m.city : !!m.brgy;
+      return level === 'province' ? !!m.prov : level === 'city' ? !!m.city : !!m.brgy;
     };
     m.isChosen = function (level, it) {
-      if (level === 'region') return !!m.region && m.region.key === it.key;
       return (level === 'province' ? m.prov : level === 'city' ? m.city : m.brgy) === it;
     };
-    m.nextTab = function () { return !m.region ? 'region' : !m.prov ? 'province' : !m.city ? 'city' : 'barangay'; };
+    m.nextTab = function () { return !m.prov ? 'province' : !m.city ? 'city' : 'barangay'; };
     m.complete = function () { return !!(m.prov && m.city && m.brgy); };
     // Picking keeps what is below only when the same item is picked again. Returns the tab to show next ("" once the barangay is
-    // picked) and whether the lower choices (and so the ZIP) were reset. A region with one province (Metro Manila) picks it too.
+    // picked) and whether the lower choices (and so the ZIP) were reset.
     m.pick = function (level, it) {
       var reset = false;
-      if (level === 'region') {
-        var region = null;
-        REGIONS.forEach(function (r) { if (r.key === it.key) region = r; });
-        if (m.region !== region) { m.prov = m.city = m.brgy = null; reset = true; }
-        m.region = region;
-        var provs = provincesOf(region, provinces);
-        if (provs.length === 1) { var inner = m.pick('province', provs[0]); return { next: inner.next, reset: reset || inner.reset }; }
-        return { next: 'province', reset: reset };
-      }
       if (level === 'province') {
         if (m.prov !== it) { m.city = m.brgy = null; reset = true; }
         m.prov = it;
-        m.region = regionOf(it.reg_code) || m.region;
         return { next: 'city', reset: reset };
       }
       if (level === 'city') {
@@ -157,24 +127,23 @@
       m.brgy = it;
       return { next: '', reset: false };
     };
-    m.clear = function () { m.region = m.prov = m.city = m.brgy = null; };
+    m.clear = function () { m.prov = m.city = m.brgy = null; };
     // Put back the names the server drew, as far as the data finds them (a name written by hand still matches).
     m.restore = function (saved) {
       m.prov = findByName(provinces, saved.province);
       m.city = m.prov ? findByName(byProv[m.prov.prov_code] || [], saved.city) : null;
       m.brgy = m.city ? findByName(byMun[m.city.mun_code] || [], saved.barangay) : null;
-      m.region = m.prov ? regionOf(m.prov.reg_code) : null;
     };
     // What the three inputs post.
     m.values = function () {
       return { province: m.prov ? m.prov.name : '', city: m.city ? m.city.name : '', barangay: m.brgy ? m.brgy.name : '', barangay_code: m.brgy ? m.brgy.brgy_code || '' : '' };
     };
-    m.path = function () { return pathText(m.region, m.prov, m.city, m.brgy); };
+    m.path = function () { return pathText(m.prov, m.city, m.brgy); };
     return m;
   }
 
   // The pure parts, for tests/address-picker.test.ts.
-  window.PPAddress = { REGIONS: REGIONS, regionOf: regionOf, provincesOf: provincesOf, titleCase: titleCase, norm: norm, findByName: findByName, filterItems: filterItems, pathText: pathText, zipState: zipState, createModel: createModel, slugOf: slugOf };
+  window.PPAddress = { titleCase: titleCase, norm: norm, findByName: findByName, filterItems: filterItems, pathText: pathText, zipState: zipState, createModel: createModel, slugOf: slugOf };
 
   // Receiver Mobile is the local part after a fixed +63 prefix: digits only, at most 10, shown 9XX XXX XXXX.
   // A pasted +63 / 63 prefix or a leading 0 is dropped; nothing else is thrown away while typing, so the box
@@ -239,7 +208,7 @@
     var brgyUrl = phUrls[2];  // a template with {code}: one file per city, fetched only once a city is chosen
 
     var M = createModel([], [], []);
-    var S = { tab: 'region', query: '', active: 0, view: [], open: false, ready: false, brgyFailed: false };
+    var S = { tab: 'province', query: '', active: 0, view: [], open: false, ready: false, brgyFailed: false };
     var brgyLoads = {};  // mun_code -> the pending fetch of that city's barangays
     var uid = 'ppk' + (++uidCount);
 
@@ -446,7 +415,7 @@
       txt.textContent = path || 'Select province, city, barangay';
       txt.className = 'pp-pick-text' + (path ? '' : ' is-empty');
       btn.title = path;
-      clear.hidden = !(M.region || M.prov);
+      clear.hidden = !M.prov;
       box.classList.toggle('has-clear', !clear.hidden);
     }
     function clearErrors() {
@@ -466,7 +435,7 @@
     }
 
     /* ---- the panel ---- */
-    function display(level, it) { return level === 'region' ? it.name : titleCase(it.name); }
+    function display(level, it) { return titleCase(it.name); }
     function focusTarget() { return search.hidden || searchWrap.hidden ? list : search; }
     function setActive(i, scroll) {
       var opts = list.children;
@@ -481,7 +450,7 @@
       var all = M.items(level);
       S.view = filterItems(all, keepQuery ? S.query : '');
       if (!keepQuery) { S.query = ''; search.value = ''; }
-      searchWrap.hidden = level === 'region';
+      searchWrap.hidden = false;
       search.placeholder = 'Search ' + LEVEL_LABEL[level].toLowerCase();
       search.setAttribute('aria-label', 'Search ' + LEVEL_LABEL[level].toLowerCase());
       list.setAttribute('aria-labelledby', uid + '-tab-' + level);
@@ -564,11 +533,11 @@
     }
     function clearAll() {
       M.clear();
-      S.tab = 'region';
+      S.tab = 'province';
       syncInputs();
       zipIdle();
       clearErrors();
-      if (S.open) go('region', false);
+      if (S.open) go('province', false);
     }
 
     /* ---- events ---- */

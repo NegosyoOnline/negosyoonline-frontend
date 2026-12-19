@@ -66,6 +66,12 @@ export function noPurchaseCard(): Markup {
   return html`<section class="md-card" data-md-page="no-purchase"><p>${NO_PURCHASE_LINE}</p></section>`;
 }
 
+/** My Purchases for a legacy affiliate (ORDERS-MENU, z8uq9mwhfr): only their Affiliate Shop orders. */
+export const AFFILIATE_NO_PURCHASE_LINE = "You have not placed an Affiliate Shop order yet.";
+export function affiliatePurchasesHero(): Markup {
+  return pageHero("My Purchases", "Your Affiliate Shop orders.");
+}
+
 export function purchasesHero(): Markup {
   return pageHero("My Purchases", "Your Membership Pack payment and registration.");
 }

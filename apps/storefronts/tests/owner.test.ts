@@ -6,7 +6,8 @@ import { randomBytes } from "node:crypto";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { homePage, purchasesPage } from "../src/lib/dashboard-flow.ts";
 import { isMember, isStoreOwner, memberOwnerPing } from "../src/lib/django.ts";
-import { ownerApi, storeOrdersPage } from "../src/lib/owner-flow.ts";
+import { commandCenterPage, ownerApi, storeOrdersPage } from "../src/lib/owner-flow.ts";
+import { OWNER_SCRIPTS, OWNER_STYLES } from "../src/views/sante/owner.ts";
 import { CSV_WRITE_TIMEOUT_MS, PASS, memberOwner, planOf, timeoutFor, type Plan } from "../src/lib/member-owner.ts";
 import { SECTIONS, bottomItems, chrome, menuSections } from "../src/views/sante/member.ts";
 import { SITE } from "./site.ts";
@@ -59,34 +60,27 @@ test("/me capabilities.store_owner is read, and only true counts", () => {
   assert.equal(isMember({ ...base, capabilities: { store_owner: "yes" } }), false);
 });
 
-test("the owner's menu has Orders after Products; so has any other signed-in member's (their closed sales), and a signed-out page has none", () => {
+test("no role has an Orders item (ORDERS-MENU): the owner's bar is Home, Products, Partnership, Command Center; a member's Home, Products, Partnership; an affiliate's Home, Products, Partnership, Shop; a signed-out page has none", () => {
   assert.deepEqual(menuSections(false).map((s) => s.label), ["Home", "Products", "Partnership"]);
-  assert.deepEqual(menuSections(false, true).map((s) => s.label), ["Home", "Products", "Orders", "Partnership"]);
-  assert.equal(menuSections(false, true)[2].path, "/dashboard/sales/");
-  assert.equal(bottomItems(false, true)[2].path, "/dashboard/sales/");
-  assert.equal(menuSections(true, true)[2].path, "/dashboard/store-orders/"); // the owner keeps the owner's Orders
-  assert.equal(chrome(SITE, new Date(), { capabilities: { store_owner: false } }).sales, true);
-  assert.equal(chrome(SITE, new Date(), { capabilities: { store_owner: true } }).sales, undefined);
-  assert.equal(chrome(SITE).sales, undefined);
-  assert.deepEqual(menuSections(true).map((s) => s.label), ["Home", "Products", "Orders", "Partnership", "Command Center"]); // the Command Center is the owner's only (ClickUp z8uq9m92fv)
-  assert.deepEqual(menuSections(true, true).map((s) => s.label), ["Home", "Products", "Orders", "Partnership", "Command Center"]);
-  for (const sales of [false, true]) assert.ok(!menuSections(false, sales).some((s) => s.key === "command-center"));
-  assert.equal(menuSections(true)[4].path, "/dashboard/command-center/");
+  assert.deepEqual(menuSections(true).map((s) => s.label), ["Home", "Products", "Partnership", "Command Center"]); // the Command Center is the owner's only (ClickUp z8uq9m92fv)
+  assert.equal(menuSections(true)[3].path, "/dashboard/command-center/");
+  assert.ok(!menuSections(false).some((s) => s.key === "command-center"));
   assert.equal(SECTIONS.some((s) => s.key === "command-center"), false); // never in the static list
   assert.deepEqual(bottomItems().map((n) => n.label), ["Home", "Products", "Partnership"]);
-  assert.deepEqual(bottomItems(true).map((n) => n.label), ["Home", "Products", "Orders", "Partnership", "Command Center"]);
-  for (const sales of [false, true]) assert.ok(!bottomItems(false, sales).some((n) => n.key === "command-center"));
-  assert.equal(bottomItems(true)[4].path, "/dashboard/command-center/");
-  assert.deepEqual(menuSections(false, false, true).map((s) => s.label), ["Home", "Products", "Partnership", "Shop"]); // an affiliate never gets Orders
-  assert.deepEqual(bottomItems(true, false, true).map((n) => n.label), ["Home", "Products", "Partnership", "Shop"]);
-  assert.equal(bottomItems(true)[2].path, "/dashboard/store-orders/");
+  assert.deepEqual(bottomItems(true).map((n) => n.label), ["Home", "Products", "Partnership", "Command Center"]);
+  assert.ok(!bottomItems(false).some((n) => n.key === "command-center"));
+  assert.equal(bottomItems(true)[3].path, "/dashboard/command-center/");
+  assert.deepEqual(menuSections(false, true).map((s) => s.label), ["Home", "Products", "Partnership", "Shop"]); // an affiliate never gets the Command Center, nor Orders
+  assert.deepEqual(bottomItems(true, true).map((n) => n.label), ["Home", "Products", "Partnership", "Shop"]);
+  for (const label of [...menuSections(true), ...menuSections(false), ...menuSections(false, true), ...bottomItems(true)].map((s) => s.label)) assert.notEqual(label, "Orders");
   assert.equal(SECTIONS.some((s) => s.key === "store-orders"), false); // never in the static list
   assert.equal(chrome(SITE).owner, undefined);
   assert.equal(chrome(SITE, new Date(), { capabilities: { store_owner: true } }).owner, true);
   assert.equal(chrome(SITE, new Date(), { capabilities: { store_owner: false } }).owner, undefined);
+  assert.equal("sales" in chrome(SITE, new Date(), { capabilities: { store_owner: false } }), false); // no member "sales" flag any more
 });
 
-test("the owner sees 5 items (with the Command Center) and a member 4 on the desktop bar and the phone bar, each with their own Orders", async () => {
+test("the owner sees 4 items (with the Command Center) and a member 3 on the desktop bar and the phone bar, with no Orders anywhere", async () => {
   const run = async (me: Reply) => {
     const f = fake({ "member/me": [me], "member/pack": [NOPACK], "member/orders": [{ status: 200, body: { orders: [] } }], "member/notices": [{ status: 200, body: { notices: [] } }] });
     const res = await purchasesPage(dashOf(f, "http://www.santetest.com/dashboard/purchases/"));
@@ -94,68 +88,64 @@ test("the owner sees 5 items (with the Command Center) and a member 4 on the des
     return res.text();
   };
   const owner = await run(OWNER);
-  assert.deepEqual(labels(navOf(owner, '<ul class="pdn-links"')), ["Home", "Products", "Orders", "Partnership", "Command Center"]);
-  assert.deepEqual(labels(navOf(owner, '<nav class="mbn mbn-five"')), ["Home", "Products", "Orders", "Partnership", "Command Center"]); // five items: the smaller labels (mbn-five)
+  assert.deepEqual(labels(navOf(owner, '<ul class="pdn-links"')), ["Home", "Products", "Partnership", "Command Center"]);
+  assert.deepEqual(labels(navOf(owner, '<nav class="mbn"')), ["Home", "Products", "Partnership", "Command Center"]); // four items: the normal four-item bar
   assert.match(owner, /<a href="\/dashboard\/command-center\/">Command Center<\/a>/);
-  assert.match(owner, /<a href="\/dashboard\/store-orders\/">Orders<\/a>/);
+  assert.doesNotMatch(owner, /href="\/dashboard\/(store-orders|sales)\/|>Orders<\/a>/);
   assert.doesNotMatch(owner, /My Purchases<\/a><\/li>/); // My Purchases is in the name dropdown
+  assert.doesNotMatch(owner, /orders-from-your-link/); // the owner's orders are in the Command Center, not in a referral section
   const plain = await run(PLAIN);
-  assert.deepEqual(labels(navOf(plain, '<ul class="pdn-links"')), ["Home", "Products", "Orders", "Partnership"]);
-  assert.deepEqual(labels(navOf(plain, '<nav class="mbn"')), ["Home", "Products", "Orders", "Partnership"]);
-  assert.match(plain, /<a href="\/dashboard\/sales\/">Orders<\/a>/);
-  assert.doesNotMatch(plain, /store-orders|command-center|Command Center/); // no nav item for a non-owner
-  assert.doesNotMatch(plain, /mbn-five/); // neither bar reaches five items
+  assert.deepEqual(labels(navOf(plain, '<ul class="pdn-links"')), ["Home", "Products", "Partnership"]);
+  assert.deepEqual(labels(navOf(plain, '<nav class="mbn"')), ["Home", "Products", "Partnership"]);
+  assert.doesNotMatch(plain, /href="\/dashboard\/(store-orders|command-center|sales)\/|Command Center/); // no nav item for a non-owner
+  assert.doesNotMatch(plain, /orders-from-your-link|mp-link-orders/); // a member's link orders are cards of the My Purchases timeline (none here), never a section
+  assert.doesNotMatch(plain, /mbn-five/);
   const old = await run(member(undefined)); // an older API answer: no capabilities at all
   assert.equal(old, plain);
 });
 
-test("the Orders page is active in both bars on /dashboard/store-orders/", async () => {
-  const f = fake({ "member/me": [OWNER], "member/owner/ping": [OK], "member/pack": [NOPACK] });
+test("/dashboard/store-orders/ redirects to the Orders item of the Command Center, keeping the query (?filter=, ?order=)", async () => {
+  const f = fake({});
   const res = await storeOrdersPage(dashOf(f, "http://www.santetest.com/dashboard/store-orders/"));
+  assert.equal(res.status, 308);
+  assert.equal(res.headers.get("location"), "/dashboard/command-center/#orders");
+  const q = await storeOrdersPage(dashOf(f, "http://www.santetest.com/dashboard/store-orders/?filter=shipped&order=abc_1"));
+  assert.equal(q.headers.get("location"), "/dashboard/command-center/?filter=shipped&order=abc_1#orders");
+  assert.deepEqual(f.calls, []); // the Command Center does its own owner checks
+});
+
+test("the Command Center's Orders item: the owner sees the Orders screen, its scripts (no boot script) and styles; a non-owner gets the 404 as before", async () => {
+  const f = fake({ "member/me": [OWNER], "member/owner/ping": [OK], "member/pack": [NOPACK] });
+  const res = await commandCenterPage(dashOf(f, "http://www.santetest.com/dashboard/command-center/"));
   assert.equal(res.status, 200);
   const page = await res.text();
-  assert.match(page, /<title>Orders \|/);
-  assert.match(page, /id="view-pack-orders"/);
-  assert.doesNotMatch(page, /id="orders-tabs"/);
-  assert.match(page, /js\/owner-dash\.js\?v=[0-9a-f]{8}/);
-  assert.doesNotMatch(page, /<script>[^<]/); // no inline script
-  const active = [...page.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]);
-  assert.ok(active.includes("/dashboard/store-orders/"), "Orders is marked as the current page");
-  assert.deepEqual(f.calls.map((c) => c.path), ["member/me", "member/owner/ping", "member/pack"]);
+  assert.match(page, /id="phq-sec-orders"[^]*id="view-pack-orders"[^]*id="po-body"/);
+  assert.match(page, /id="po-dlg-slot"/);
+  assert.doesNotMatch(page, /js\/store-boot\.js/); // js/pack-partnership.js starts the screen when the item opens
+  for (const js of OWNER_SCRIPTS.filter((x) => x !== "js/store-boot.js")) assert.ok(page.includes(`/${js}?v=`), js);
+  for (const css of OWNER_STYLES) assert.ok(page.includes(`/${css}?v=`), css);
+  assert.ok(page.indexOf("js/order-address.js") < page.indexOf("js/store-pack-orders.js") && page.indexOf("js/store-pack-orders.js") < page.indexOf("js/pack-partnership.js"));
+  assert.doesNotMatch(page, /<script>[^<]/);
+  const none = fake({ "member/me": [PLAIN] });
+  assert.equal((await commandCenterPage(dashOf(none, "http://www.santetest.com/dashboard/command-center/"))).status, 404);
 });
 
-test("store-orders is a 404 for a non-owner, and nothing owner-side is called", async () => {
-  for (const me of [PLAIN, member(undefined)]) {
-    const f = fake({ "member/me": [me] });
-    const res = await storeOrdersPage(dashOf(f, "http://www.santetest.com/dashboard/store-orders/"));
-    assert.equal(res.status, 404);
-    assert.deepEqual(f.calls.map((c) => c.path), ["member/me"]);
-  }
-});
-
-test("store-orders is a 404 when the owner ping is not ok, even if /me says owner", async () => {
+test("the Command Center Orders item keeps the owner gate: a dead owner ping is a 404, a rejected order goes to My Purchases, signed out goes to the store home", async () => {
   for (const reply of [NOT_FOUND, { status: 200, body: { ok: false } }, { status: 500, body: {} }]) {
-    const f = fake({ "member/me": [OWNER], "member/owner/ping": [reply] });
-    const res = await storeOrdersPage(dashOf(f, "http://www.santetest.com/dashboard/store-orders/"));
+    const f = fake({ "member/me": [OWNER], "member/owner/ping": [reply], "member/pack": [NOPACK] });
+    const res = await commandCenterPage(dashOf(f, "http://www.santetest.com/dashboard/command-center/"));
     assert.equal(res.status, 404);
     assert.doesNotMatch(await res.text(), /view-pack-orders/);
   }
-});
-
-test("store-orders: signed out goes to the store home; a rejected order goes to My Purchases", async () => {
-  const out = await storeOrdersPage(dashOf(fake({}), "http://www.santetest.com/dashboard/store-orders/", {}, ""));
+  const out = await commandCenterPage(dashOf(fake({}), "http://www.santetest.com/dashboard/command-center/", {}, ""));
   assert.equal(out.headers.get("location"), "/");
-  const locked = fake({ "member/me": [OWNER], "member/owner/ping": [OK], "member/pack": [{ status: 200, body: { pack: { order_number: "SP-1", payment_status: "rejected", payment_label: "Needs attention", method_label: "Bank transfer", price_centavos: 100, tone: "att", benefits_off: true, proofs: [], lock: { reason_label: "Amount does not match", other_text: "", resubmitted: false, accounts: [] } }, registration: null } }] });
-  const res = await storeOrdersPage(dashOf(locked, "http://www.santetest.com/dashboard/store-orders/"));
-  assert.equal(res.status, 303);
-  assert.notEqual(res.headers.get("location"), "/dashboard/store-orders/");
 });
 
-test("the home page also carries Orders for the owner", async () => {
+test("the home page carries no Orders item for the owner either", async () => {
   const f = fake({ "member/me": [OWNER], "member/pack": [NOPACK], "member/orders": [{ status: 200, body: { orders: [] } }], "member/notices": [{ status: 200, body: { notices: [] } }] });
   const res = await homePage(dashOf(f, "http://www.santetest.com/dashboard/"));
   assert.equal(res.status, 200);
-  assert.deepEqual(labels(navOf(await res.text(), '<nav class="mbn mbn-five"')).length, 5); // Home, Products, Orders, Partnership and the owner's Command Center
+  assert.deepEqual(labels(navOf(await res.text(), '<nav class="mbn"')), ["Home", "Products", "Partnership", "Command Center"]);
 });
 
 test("memberOwnerPing sends the secret and {host, token}, and only {ok: true} is ok", async () => {

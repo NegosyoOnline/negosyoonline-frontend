@@ -100,10 +100,15 @@ test("a shipped or delivered order with a pending registration keeps the Paid pi
   assert.deepEqual(cards.map((c) => /Member SMP\d(.*)<\/div>/.exec(c)![1]), [" &middot; Registration pending", " &middot; Registration pending", " &middot; Registration pending", " &middot; <span class=\"mp-joined\">Membership registered</span>", "", ""]);
 });
 
-test("the membership card keeps the member's OWN figures: link orders are not in Purchases or Total Payment", async () => {
+test("ORDERS-MENU-CARD-TOTALS: the membership card matches the timeline beside it: Purchases = the cards shown, Total Payment = the paid ones (link orders ready, shipped, delivered, returned)", async () => {
   const body = await page(linkFake());
-  assert.match(body, /<div class="mp-card-row"><span>Total Payment<\/span><b>&#8369;0\.00<\/b>/);
-  assert.match(body, /<div class="mp-card-row"><span>Purchases<\/span><b>0<\/b>/);
+  /* 4 cards; review is not paid: 3 x 1,488.00 */
+  assert.match(body, /<div class="mp-card-row"><span>Total Payment<\/span><b>&#8369;4,464\.00<\/b>/);
+  assert.match(body, /<div class="mp-card-row"><span>Purchases<\/span><b>4<\/b>/);
+  const allPaid = fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf([sale("a", "S1", { status: "ready" }), sale("b", "S2", { status: "shipped" }), sale("c", "S3", { status: "delivered" }), sale("d", "S4", { status: "returned" }), sale("e", "S5", { status: "rejected" })])] });
+  const p2 = await page(allPaid);
+  assert.match(p2, /<span>Total Payment<\/span><b>&#8369;5,952\.00<\/b>/);
+  assert.match(p2, /<span>Purchases<\/span><b>5<\/b>/);
   assert.doesNotMatch(body, /<div class="mp-empty">/, "a member with no pack of their own but link orders sees the link orders, not the empty box");
   const none = fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf([])] });
   const empty = await page(none);
@@ -165,7 +170,16 @@ test("a member who also has a pack order sees link orders and their own order in
   const body = await page(f);
   assert.deepEqual(articles(body).map((c) => /id="order-(SMP\d+)"/.exec(c)![1]), ["SMP90090", "SMP00004", "SMP90091", "SMP90092", "SMP90093"]);
   assert.equal((body.match(/data-mp-receipt="/g) ?? []).length, 1, "only the member's own paid order has View receipt");
-  assert.match(body, /<div class="mp-card-row"><span>Purchases<\/span><b>1<\/b>/);
+  assert.match(body, /<div class="mp-card-row"><span>Purchases<\/span><b>5<\/b>/);
+  assert.match(body, /<div class="mp-card-row"><span>Total Payment<\/span><b>&#8369;5,952\.00<\/b>/, "own 1,488.00 + three paid link orders");
+});
+
+test("Member since is the account's join date (member/account/ member_since) when it is sent, else the first paid pack order, else '-'; an affiliate's line carries the username", async () => {
+  const acct = (extra: Record<string, unknown> = {}): Reply => ({ status: 200, body: { member_since: "2026-10-02T03:00:00+00:00", referral_username: "lorna", ...extra } });
+  const a = await page(fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf(LINK_ROWS)], "member/account": [acct()] }));
+  assert.match(a, /<span>Member since<\/span><b>Oct 2, 2026<\/b>/);
+  const none = await page(linkFake());
+  assert.match(none, /<span>Member since<\/span><b>-<\/b>/);
 });
 
 test("the owner's My Purchases reads no link orders and has none; the owner's Command Center Orders markup is untouched", async () => {

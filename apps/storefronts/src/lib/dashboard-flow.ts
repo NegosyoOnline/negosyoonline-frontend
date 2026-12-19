@@ -40,6 +40,7 @@ import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "
 import { helpContent } from "../views/sante/member-pages.ts";
 import { purchasesTimeline } from "../views/sante/pack-purchases.ts";
 import { SALES_SCRIPTS, SALES_STYLES, salesHost } from "../views/sante/sales.ts";
+import { memberAccount } from "./pack-api.ts";
 import { LINK_PAGES, parseLinkPage, type LinkOrder } from "./link-orders.ts";
 import { memberSales, planOf } from "./member-sales.ts";
 import { parseOrder, type ShopOrderDetail } from "./shop-types.ts";
@@ -106,11 +107,12 @@ const stepRedirect = (m: Member): Response | null => (needsUsernameStep(m) ? red
 type Args = { host: string; visitor_ip: string; token: string };
 const args = (d: Dash): Args => ({ host: d.call.host, visitor_ip: d.call.visitor_ip, token: d.call.member_token });
 
+type CardInfo = { since: string; username: string };
 type Over = { pack_errors?: PanelErrors; reg_errors?: PanelErrors; posted?: Record<string, string> };
 
 function render(
   d: Dash, member: Member, pack: MemberPack | null, reg: RegistrationCard | null, mobile: MobileCheck, over: Over, status = 200,
-  terms: TermsVersion | null = null, order: OrderCard | null = null, all: OrderCard[] | null = [], sales: ShopOrderRow[] = [], shop: ShopOrderRow[] = [], xmas: ShopOrderRow[] = [], link: LinkOrder[] = [], shopDetails: Record<string, ShopOrderDetail> = {},
+  terms: TermsVersion | null = null, order: OrderCard | null = null, all: OrderCard[] | null = [], sales: ShopOrderRow[] = [], shop: ShopOrderRow[] = [], xmas: ShopOrderRow[] = [], link: LinkOrder[] = [], shopDetails: Record<string, ShopOrderDetail> = {}, card: CardInfo = { since: "", username: "" },
 ): Response {
   const posted = { ...(over.posted ?? {}), submit_key: randomBytes(12).toString("base64url") };
   const inTimeline = !!all && !!pack && all.some((c) => c.order_number === pack.order_number);
@@ -122,7 +124,7 @@ function render(
   const addressOpen = !!reg?.needs_address && reg.details_form; // the details form carries the delivery block (and its picker)
   const scripts = ["js/pack-dashboard.js", ...(reg?.details_form ? ["js/pack-username-lc.js"] : []), ...(selectOpen ? ["js/pack-select.js"] : []), ...(locked ? HOME_SCRIPTS : []), ...(terms && reg?.terms_required && reg.details_form ? [TERMS_SCRIPT] : []), ...((mobile.pending && !mobile.locked) || addressOpen ? ["js/phone-box.js"] : []), ...(addressOpen ? ["js/pack-address.js"] : [])]; // phone-box.js: the +63 box of the mobile check and of the delivery block; pack-address.js: the delivery block's picker
   const ch = chrome(d.site, d.now, d.member);
-  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, xmas, shop, shopDetails, link, registration: inline && pack && reg ? { order_number: pack.order_number, form: reg.details_form ? registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) : null, label: reg.label, line: reg.line, registered: reg.status === "registered" } : undefined });
+  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, xmas, shop, shopDetails, link, ...card, registration: inline && pack && reg ? { order_number: pack.order_number, form: reg.details_form ? registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) : null, label: reg.label, line: reg.line, registered: reg.status === "registered" } : undefined });
   /* ORDERS-MENU (z8uq9mwhfr): a member's orders from their link are cards of the same timeline (ORDERS-MENU-MYPURCHASES-LAYOUT); their actions (Add shipping details, Update) need the pop-up script and host only when there is such a card. */
   const hasLink = link.length > 0;
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}${hasLink ? salesHost() : ""}</div>`;
@@ -267,7 +269,7 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
   if ("response" in s) return s.response;
   const affiliate = isAffiliate(s.member);
   const wantsLink = !affiliate && !isStoreOwner(s.member); // the owner's orders are in the Command Center
-  const [p, o, sales, shop, xmas, link, shopDetails] = await Promise.all([
+  const [p, o, sales, shop, xmas, link, shopDetails, acct] = await Promise.all([
     packP,
     // The Shipment line is the same member/orders card the app shows for this order; if that read fails the card keeps its plain text.
     affiliate ? null : memberOrders(args(d), d.calls),
@@ -276,13 +278,15 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
     affiliate ? [] : saleOrdersRead(d, CAMPAIGN_XMAS), // the member's own Christmas Wellness Gift Sale orders (ClickUp z8uq9mu87d): same rule
     wantsLink ? linkOrdersRead(d) : [], // the orders from the member's referral link: cards of the same timeline
     shopP.then((rows) => shopDetailsRead(d, rows)),
+    memberAccount(args(d), d.calls), // the join date and username for the membership card (a failed read leaves them out)
   ]);
+  const card = acct.state === "ok" ? { since: acct.member_since, username: acct.referral_username } : { since: "", username: "" };
   const hold = stepRedirect(s.member);
   if (hold) return hold;
   if (p.state === "refused" && p.status === 401) return signedOut(d);
   if (p.state === "unavailable") return neutralNotFound();
   /* An affiliate sees a rejected upgrade payment's card (member/pack/ answers it, and 403 otherwise); else only their Affiliate Shop orders. */
-  if (affiliate && !(p.state === "ok" && p.pack?.lock)) return affiliatePurchases(d, s.member, shop, shopDetails);
+  if (affiliate && !(p.state === "ok" && p.pack?.lock)) return affiliatePurchases(d, s.member, shop, shopDetails, card);
   if (p.state !== "ok") return tryAgain();
   /* The registration card's mobile check and the terms version are independent reads (the first only while the registration form is open,
      the second only while the terms tick shows, which is the popup's active version): asked together. */
@@ -298,13 +302,13 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
   let order: OrderCard | null = null;
   if (o && o.state === "refused" && o.status === 401) return signedOut(d);
   if (p.pack && p.pack.payment_status === "verified" && o && o.state === "ok") order = o.cards.find((c) => c.order_number === p.pack!.order_number) ?? null;
-  return render(d, s.member, p.pack, p.registration, mobile, over, status, terms, order, o && o.state === "ok" ? o.cards : null, sales, shop, xmas, link, shopDetails);
+  return render(d, s.member, p.pack, p.registration, mobile, over, status, terms, order, o && o.state === "ok" ? o.cards : null, sales, shop, xmas, link, shopDetails, card);
 }
 
 /** My Purchases for a legacy affiliate (ORDERS-MENU, z8uq9mwhfr): the same page as a member's (membership card, timeline) with their Affiliate Shop orders as cards, and nothing member-only (no pack, registration or receipts). */
-function affiliatePurchases(d: Dash, member: Member, shop: ShopOrderRow[], shopDetails: Record<string, ShopOrderDetail>): Response {
+function affiliatePurchases(d: Dash, member: Member, shop: ShopOrderRow[], shopDetails: Record<string, ShopOrderDetail>, card: CardInfo): Response {
   const ch = chrome(d.site, d.now, d.member);
-  const timeline = purchasesTimeline({ cards: [], name: member.full_name, tier: "member", store: ch.store_name, noPurchaseLine: AFFILIATE_NO_PURCHASE_LINE, shop, shopDetails, affiliate: true });
+  const timeline = purchasesTimeline({ cards: [], name: member.full_name, tier: "member", store: ch.store_name, noPurchaseLine: AFFILIATE_NO_PURCHASE_LINE, shop, shopDetails, affiliate: true, ...card });
   const content = html`<div class="pd" id="pp-dash-purchases">${affiliatePurchasesHero()}${timeline}</div>`;
   return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [], styles: ["css/pack-purchases.css"] }));
 }

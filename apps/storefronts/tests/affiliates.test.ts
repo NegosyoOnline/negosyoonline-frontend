@@ -192,6 +192,7 @@ test("an affiliate with no order keeps the promo; My Purchases opens for them (O
   const row = (id: string, n: string, over: Record<string, unknown>) => ({ id, order_number: n, created_at: "2026-12-05T02:00:00Z", status: "placed", payment_state: "awaiting_payment", subtotal_centavos: 129900, shipping_charged_centavos: 0, total_centavos: 129900, ...over });
   const g = fake({
     "member/me": [AFFILIATE], "member/pack": [{ status: 200, body: { pack: null, registration: null } }],
+    "member/account": [{ status: 200, body: { member_since: "2026-11-02T03:00:00+00:00", referral_username: "lorna" } }],
     "member/shop/orders": [{ status: 200, body: { orders: [row("o1", "SH-1001", {}), row("o2", "SH-1002", { status: "delivered", payment_state: "verified", created_at: "2026-12-01T02:00:00Z", total_centavos: 250000 })] } }],
     "member/shop/orders/o2": [{ status: 200, body: { ...row("o2", "SH-1002", { status: "delivered", payment_state: "verified", total_centavos: 250000 }), courier: "J&T", tracking_no: "JT123", shipped_on: "2026-12-03", delivered_on: "2026-12-06", receiver_name: "Lorna R", receiver_mobile: "09171234567", delivery_address: { line: "1 Mabini St", city: "Pasig" }, lines: [{ code: "A", name: "Herbal Tea", quantity: 2, srp_centavos: 125000, line_srp_total_centavos: 250000, line_charged_centavos: 250000 }] } }],
   });
@@ -200,7 +201,8 @@ test("an affiliate with no order keeps the promo; My Purchases opens for them (O
   const body = await p.text();
   assert.match(body, /<h1>My Purchases<\/h1>/);
   assert.match(body, /<div class="mp-grid">\s*<aside class="mp-card" aria-label="Membership card">/);
-  assert.match(body, /<div class="mp-card-tier">Affiliate<\/div>/);
+  assert.match(body, /<div class="mp-card-tier">Affiliate &middot; lorna<\/div>/);
+  assert.match(body, /<span>Member since<\/span><b>Nov 2, 2026<\/b>/);
   assert.doesNotMatch(body, /mp-solo/);
   assert.match(body, /<section class="mp-timeline" id="purchase-timeline"/);
   assert.equal((body.match(/<article class="mp-event/g) ?? []).length, 2, "both shop orders are timeline cards");
@@ -213,8 +215,8 @@ test("an affiliate with no order keeps the promo; My Purchases opens for them (O
   assert.match(body, /<details class="mp-fold">[^]*?href="\/dashboard\/shop\/orders\/o2\/"[^]*?View order/);
   assert.doesNotMatch(body, /data-mp-receipt|mp-receipts|pp-dash-sales|member-sales\.js|data-affiliate-upgrade/);
   assert.match(body, /<div class="mp-card-row"><span>Total Payment<\/span><b>&#8369;2,500\.00<\/b>/);
-  assert.match(body, /<div class="mp-card-row"><span>Purchases<\/span><b>1<\/b>/);
-  assert.deepEqual(g.calls.filter((c) => c !== "member/me").sort(), ["member/pack", "member/shop/orders", "member/shop/orders/o2"], "no order cards, no sale lists, no member sales read");
+  assert.match(body, /<div class="mp-card-row"><span>Purchases<\/span><b>2<\/b>/); // the cards in the timeline: one paid, one awaiting payment
+  assert.deepEqual(g.calls.filter((c) => c !== "member/me").sort(), ["member/account", "member/pack", "member/shop/orders", "member/shop/orders/o2"], "no order cards, no sale lists, no member sales read");
   const none = await purchasesPage(dashOf(fake({ "member/me": [AFFILIATE] }), "http://www.santetest.com/dashboard/purchases/")); // member/pack and shop/orders answer 403 here
   assert.equal(none.status, 200);
   const empty = await none.text();

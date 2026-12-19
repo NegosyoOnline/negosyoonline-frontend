@@ -251,6 +251,8 @@ export type PurchasesArgs = { cards: OrderCard[] | null; name: string; tier: Mem
   shopDetails?: Record<string, ShopOrderDetail>;
   /** The orders placed through the member's referral link (ORDERS-MENU): cards of the same timeline, never in the card's Purchases or Total Payment. */
   link?: LinkOrder[];
+  /** The account's join date (member/account/ member_since, ISO) and the member's username (referral_username): the card's Member since and, for an affiliate, "Affiliate · username". */
+  since?: string; username?: string;
   /** A legacy affiliate (ORDERS-MENU, z8uq9mwhfr): the same page with the membership card ("Affiliate"), their Affiliate Shop orders in the timeline, and no pack receipts. */
   affiliate?: boolean;
   /** The registration details form (ClickUp z8uq9mt5z9), drawn inside the purchase card of this order, whose fold then starts open. */
@@ -286,7 +288,9 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
   const link = a.link ?? [];
   const paid = sorted.filter(isPaid);
   const paidSales = [...sales, ...xmas, ...shop].filter(saleIsPaid);
-  const total = paid.reduce((n, c) => n + centavos(c.total), 0) + paidSales.reduce((n, r) => n + r.total_centavos, 0);
+  /* ORDERS-MENU-CARD-TOTALS (Coach Ed, 2026-12-20): the card matches the timeline beside it. Purchases = the cards in the timeline; Total Payment = the paid ones (own verified, sale/xmas/shop verified, link ready/shipped/delivered/returned). */
+  const paidLink = link.filter((r) => r.status === "ready" || r.status === "shipped" || r.status === "delivered" || r.status === "returned");
+  const total = paid.reduce((n, c) => n + centavos(c.total), 0) + paidSales.reduce((n, r) => n + r.total_centavos, 0) + paidLink.reduce((n, r) => n + r.total, 0);
   const since = [...paid].reverse()[0];
   const reg = sorted.find((c) => c.membership?.registered && c.membership.sante_member_id)?.membership;
   const entries: Entry[] = [
@@ -299,10 +303,10 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
   const card = html`<aside class="mp-card" aria-label="Membership card">
     <div class="mp-card-kicker">${a.store} Membership</div>
     <div class="mp-card-name">${a.name}</div>
-    <div class="mp-card-tier">${a.affiliate ? "Affiliate" : a.tier === "distributor" ? "Distributor" : "Member"}${reg ? html` &middot; ${reg.sante_member_id}` : ""}</div>
-    <div class="mp-card-row"><span>Member since</span><b>${since ? shortDate(since.created_at) : "-"}</b></div>
+    <div class="mp-card-tier">${a.affiliate ? "Affiliate" : a.tier === "distributor" ? "Distributor" : "Member"}${reg ? html` &middot; ${reg.sante_member_id}` : a.affiliate && a.username ? html` &middot; ${a.username}` : ""}</div>
+    <div class="mp-card-row"><span>Member since</span><b>${a.since && shortDate(a.since) ? shortDate(a.since) : since ? shortDate(since.created_at) : "-"}</b></div>
     <div class="mp-card-row"><span>Total Payment</span><b>&#8369;${pesoText(total)}</b></div>
-    <div class="mp-card-row"><span>Purchases</span><b>${sorted.length + paidSales.length}</b></div>
+    <div class="mp-card-row"><span>Purchases</span><b>${sorted.length + sales.length + xmas.length + shop.length + link.length}</b></div>
   </aside>`;
   let last = "";
   const rows = entries.map((e) => {

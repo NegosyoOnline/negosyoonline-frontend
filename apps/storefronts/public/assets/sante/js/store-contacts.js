@@ -648,9 +648,8 @@
   function courseCell(c, k) {
     var td = h("td", "ct-c-course"), p = c && c.progress && typeof c.progress === "object" ? c.progress[String(k.id)] : null;
     td.setAttribute("data-label", String(k.title || "Course"));
-    if (!p || typeof p !== "object") { td.className = "ct-none"; add(td, h("span", "jr-pr-none", "\u2014")); return td; }
-    /* the same bar as the Prospects page (videoBar in store-prospects.js): completed 100%, not started 0%, in progress the whole percent */
-    var pct = p.state === "completed" ? 100 : p.state === "in_progress" ? Math.max(0, Math.min(100, Math.floor(num(p.percent)))) : 0;
+    /* the same bar as the Prospects page (videoBar in store-prospects.js), never a dash (fix round 3): completed 100%, in progress the whole percent, anything else (not started, no progress, no entry for this course) an empty bar and 0% */
+    var pct = !p || typeof p !== "object" ? 0 : p.state === "completed" ? 100 : p.state === "in_progress" ? Math.max(0, Math.min(100, Math.floor(num(p.percent)))) : 0;
     var w = h("span", "jr-pr-video"), track = h("span", "jr-pr-track"), fill = h("span", "jr-pr-fill");
     fill.style.width = pct + "%"; add(track, fill); add(w, track, h("span", "jr-pr-pct", pct + "%")); add(td, w);
     return td;

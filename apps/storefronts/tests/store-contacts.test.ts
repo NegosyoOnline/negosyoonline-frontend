@@ -393,8 +393,11 @@ test("My Team owner table (real script in a vm, H69-FIX-1): an answer with `cour
   assert.equal(cls(rows[0], "TWC Business Mastery", "jr-pr-video").length, 1);
   assert.equal(cls(rows[0], "TWC Business Mastery", "jr-pr-track").length, 1);
   assert.equal((cls(rows[0], "Meta Marketing Mastery", "jr-pr-fill")[0] as unknown as { style: { width: string } }).style.width, "40%");
-  assert.equal(cls(rows[2], "TWC Business Mastery", "jr-pr-none").length, 1);
-  assert.equal(text(rows[2], "TWC Business Mastery"), "\u2014");
+  // no progress object (not a member): still a bar, empty, and 0%; no dash
+  assert.equal(text(rows[2], "TWC Business Mastery"), "0%");
+  assert.equal(cls(rows[2], "TWC Business Mastery", "jr-pr-video").length, 1);
+  assert.equal((cls(rows[2], "Meta Marketing Mastery", "jr-pr-fill")[0] as unknown as { style: { width: string } }).style.width, "0%");
+  assert.equal(cls(rows[2], "TWC Business Mastery", "jr-pr-none").length, 0);
 });
 
 

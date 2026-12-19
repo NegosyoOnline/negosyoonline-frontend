@@ -65,6 +65,7 @@ test("ORDERS-MENU-MYPURCHASES-LAYOUT: a member's link orders are mp-event cards 
   assert.ok(grid, "the grid, then only the pop-up host after it");
   const inGrid = grid![1];
   assert.match(inGrid, /<aside class="mp-card" aria-label="Membership card">/);
+  assert.match(inGrid, /<div class="mp-card-kicker">Demo Store Membership<\/div>/, "the member card keeps its Membership eyebrow");
   assert.match(inGrid, /<section class="mp-timeline" id="purchase-timeline"/);
   const cards = articles(inGrid);
   assert.equal(cards.length, 4, "each link order is a card of the one timeline");

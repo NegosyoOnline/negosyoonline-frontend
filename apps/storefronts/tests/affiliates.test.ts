@@ -201,6 +201,8 @@ test("an affiliate with no order keeps the promo; My Purchases opens for them (O
   const body = await p.text();
   assert.match(body, /<h1>My Purchases<\/h1>/);
   assert.match(body, /<div class="mp-grid">\s*<aside class="mp-card" aria-label="Membership card">/);
+  assert.match(body, /<div class="mp-card-kicker">Demo Store<\/div>/, "ORDERS-MENU-AFFILIATE-PASS: no MEMBERSHIP on the affiliate card");
+  assert.doesNotMatch(body, /mp-card-kicker">[^<]*Membership/);
   assert.match(body, /<div class="mp-card-tier">Affiliate &middot; lorna<\/div>/);
   assert.match(body, /<span>Member since<\/span><b>Nov 2, 2026<\/b>/);
   assert.doesNotMatch(body, /mp-solo/);

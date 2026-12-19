@@ -301,7 +301,7 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
     ...link.map((r) => ({ at: Date.parse(r.placed_at) || 0, iso: r.placed_at, view: linkEvent(r) })),
   ].sort((x, y) => y.at - x.at); // stable: the pack orders stay ahead of a sale order of the same instant
   const card = html`<aside class="mp-card" aria-label="Membership card">
-    <div class="mp-card-kicker">${a.store} Membership</div>
+    <div class="mp-card-kicker">${a.affiliate ? a.store : html`${a.store} Membership`}</div>
     <div class="mp-card-name">${a.name}</div>
     <div class="mp-card-tier">${a.affiliate ? "Affiliate" : a.tier === "distributor" ? "Distributor" : "Member"}${reg ? html` &middot; ${reg.sante_member_id}` : a.affiliate && a.username ? html` &middot; ${a.username}` : ""}</div>
     <div class="mp-card-row"><span>Member since</span><b>${a.since && shortDate(a.since) ? shortDate(a.since) : since ? shortDate(since.created_at) : "-"}</b></div>

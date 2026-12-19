@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isJnt, trackingText, JNT_TRACK_URL } from "../src/lib/tracking-link.ts";
-import { orderContent } from "../src/views/sante/shop.ts";
+import { purchasesTimeline } from "../src/views/sante/pack-purchases.ts";
 import { card } from "../src/views/sante/pack-orders.ts";
 import type { ShopOrderDetail } from "../src/lib/shop-types.ts";
 import type { OrderCard } from "../src/lib/pack-api.ts";
@@ -31,12 +31,16 @@ const shopOrder = (courier: string): ShopOrderDetail => ({
   shipped_on: "2026-11-18T02:00:00Z", delivered_on: "", cancel_note: "", invoice_url: "", returned: false, can_pay_again: false, lines: [],
 }) as unknown as ShopOrderDetail;
 
-test("the shop order detail links a J&T tracking number, and leaves another courier plain", () => {
-  const jnt = orderContent(shopOrder("J&T Express")).toString();
+const shopTimeline = (courier: string): string => String(purchasesTimeline({
+  cards: [], name: "Juan", tier: "member", store: "Santé", noPurchaseLine: "No purchases yet.", affiliate: true, shop: [shopOrder(courier)], shopDetails: { o1: shopOrder(courier) },
+}));
+
+test("the shop order card's View Details links a J&T tracking number, and leaves another courier plain", () => {
+  const jnt = shopTimeline("J&T Express");
   assert.ok(jnt.includes(`<a class="mh-track-link" href="${JNT_TRACK_URL}JT123456789" target="_blank" rel="noopener noreferrer">JT123456789</a>`));
-  const lbc = orderContent(shopOrder("LBC")).toString();
+  const lbc = shopTimeline("LBC");
   assert.ok(!lbc.includes("jtexpress"));
-  assert.match(lbc, /<dd>JT123456789<\/dd>/);
+  assert.match(lbc, /<dd>LBC · JT123456789<\/dd>/);
 });
 
 const packCard = (courier: string): OrderCard => ({

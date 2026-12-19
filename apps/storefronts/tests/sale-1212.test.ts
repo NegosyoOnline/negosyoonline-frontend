@@ -9,6 +9,8 @@ import { cartTotals, countdownParts, countdownTarget, parseState, planOf, saleAp
 import { ENDED_TEXT, HERO_DESKTOP, HERO_PHONE, INELIGIBLE_TEXT, composition, hero, peso, saleSection, startDay } from "../src/views/sante/sale-1212.ts";
 import { saleOrderPage, saleOrdersPage, saleReturnPage } from "../src/lib/sale-orders-flow.ts";
 import { homePage } from "../src/lib/dashboard-flow.ts";
+import { purchasesTimeline } from "../src/views/sante/pack-purchases.ts";
+import { parseOrder } from "../src/lib/shop-types.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { SITE } from "./site.ts";
 
@@ -326,25 +328,38 @@ const ROW = { id: "ord_1", order_number: "S12-0001", status: "placed", payment_s
 const DETAIL = { ...ROW, receiver_name: "Juan", receiver_mobile: "+639171234567", delivery_address: "1 Main St", courier: "", tracking_no: "", shipped_on: "", delivered_on: "", cancel_note: "", invoice_url: "https://checkout.xendit.co/web/abc", returned: false, can_pay_again: false,
   lines: [{ code: "SALE1212-A", name: "Canister Duo Pack", quantity: 1, srp_centavos: 560000, line_srp_total_centavos: 560000, line_charged_centavos: 168000 }] };
 
-test("Your 12.12 orders: the list redirects to My Purchases, an order awaiting payment, a paid one, and an expired one with Place a new order (never Pay again)", async () => {
+test("Your 12.12 orders: the list and each old order page redirect to My Purchases (the order's card), behind the member gate", async () => {
   const list = await saleOrdersPage(dashOf(fake({ "member/me": [ME] }), new Request("http://www.santetest.com/dashboard/sale-1212/orders/")));
   assert.equal(list.status, 303); assert.equal(list.headers.get("location"), "/dashboard/purchases/"); // the separate list is gone (SALE-1212-ORDERS-PAGE-REMOVE)
   const dead = await saleOrdersPage(dashOf(fake({ "member/me": [{ status: 401, body: {} }] }), new Request("http://www.santetest.com/")));
   assert.notEqual(dead.headers.get("location"), "/dashboard/purchases/"); // signed out: the usual member gate
-  const open = (over: Record<string, unknown>) => saleOrderPage(dashOf(fake({ "member/me": [ME], "sale-1212/orders/ord_1": [{ status: 200, body: { ...DETAIL, ...over } }] }), new Request("http://www.santetest.com/")), "ord_1").then((r) => r.text());
-  const waiting = await open({});
-  assert.match(waiting, /href="\/dashboard\/purchases\/">&larr; Back to My Purchases<\/a>/); assert.doesNotMatch(waiting, /Your 12\.12 orders/);
-  assert.match(waiting, /Awaiting your payment/); assert.match(waiting, /https:\/\/checkout\.xendit\.co\/web\/abc/); assert.match(waiting, /Canister Duo Pack/);
-  assert.match(await open({ payment_state: "verified", status: "confirmed" }), /Payment confirmed/);
-  const expired = await open({ payment_state: "expired", invoice_url: "", can_pay_again: false });
-  assert.match(expired, /Place a new order/); assert.doesNotMatch(expired, /Pay again/);
-  const r404 = await saleOrderPage(dashOf(fake({ "member/me": [ME], "sale-1212/orders/ord_1": [{ status: 404, body: {} }] }), new Request("http://www.santetest.com/")), "ord_1");
-  assert.equal(r404.status, 404);
+  const one = await saleOrderPage(dashOf(fake({ "member/me": [ME] }), new Request("http://www.santetest.com/")), "ord_1");
+  assert.equal(one.status, 308); assert.equal(one.headers.get("location"), "/dashboard/purchases/#order-ord_1"); // MYPURCHASES-ORDER-CARDS: no separate order page
+  const bad = await saleOrderPage(dashOf(fake({ "member/me": [ME] }), new Request("http://www.santetest.com/")), "../x");
+  assert.equal(bad.status, 404);
+  const gone = await saleOrderPage(dashOf(fake({ "member/me": [{ status: 401, body: {} }] }), new Request("http://www.santetest.com/")), "ord_1");
+  assert.notEqual(gone.headers.get("location"), "/dashboard/purchases/#order-ord_1"); // signed out: the usual gate first
 });
 
-test("the Xendit return goes to the order page; the proxy allow-list has the order reads", () => {
+test("My Purchases: a 12.12 order awaiting payment polls and offers Continue to payment; a paid one has the receipt and the five-step tracker; an expired one keeps Place a new order, and Pay again only when the server allows it", () => {
+  const timeline = (over: Record<string, unknown>) => { const d = parseOrder({ ...DETAIL, ...over })!; return String(purchasesTimeline({ cards: [], name: "Juan", tier: "member", store: "Santé", noPurchaseLine: "x", sales: [d], shopDetails: { [d.id]: d } })); };
+  const waiting = timeline({});
+  assert.match(waiting, /id="order-ord_1"/);
+  assert.match(waiting, /data-mp-poll="1" data-mp-status="awaiting_payment" data-mp-status-path="\/dashboard\/sale-1212\/api\/orders\/ord_1"/);
+  assert.match(waiting, /href="https:\/\/checkout\.xendit\.co\/web\/abc" rel="noopener">Continue to payment/);
+  assert.match(waiting, /Canister Duo Pack/); assert.doesNotMatch(waiting, /View receipt|mp-steps/);
+  const paid = timeline({ payment_state: "verified", status: "confirmed", invoice_url: "" });
+  assert.match(paid, /data-mp-receipt="[^"]+">View receipt<\/button>/); assert.doesNotMatch(paid, /View order|data-mp-poll/);
+  assert.match(paid, /is-done"[^>]*><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Payment Verified/);
+  assert.match(paid, /is-current" aria-current="step"><span class="mp-step-dot">3<\/span><span class="mp-step-lbl">For Booking/);
+  const expired = timeline({ payment_state: "expired", invoice_url: "", can_pay_again: false });
+  assert.match(expired, /Place a new order/); assert.doesNotMatch(expired, /Pay again/);
+  assert.match(timeline({ payment_state: "expired", invoice_url: "", can_pay_again: true }), /data-mp-pay="\/dashboard\/sale-1212\/api\/orders\/ord_1\/pay">Pay again<\/button>/);
+});
+
+test("the Xendit return goes to My Purchases at the order's card; the proxy allow-list has the order reads", () => {
   const to = (u: string) => saleReturnPage(dashOf(fake({}), new Request(u))).headers.get("location");
-  assert.equal(to("http://www.santetest.com/dashboard/sale-1212/return/?order=ord_1"), "/dashboard/sale-1212/orders/ord_1/");
+  assert.equal(to("http://www.santetest.com/dashboard/sale-1212/return/?order=ord_1"), "/dashboard/purchases/#order-ord_1");
   assert.equal(to("http://www.santetest.com/dashboard/sale-1212/return/?order=../x"), "/dashboard/purchases/");
   assert.equal(planOf("POST", ["orders"])?.path, "orders");
   assert.equal(planOf("POST", ["orders", "ord_1"])?.path, "orders/ord_1");

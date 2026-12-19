@@ -4,9 +4,8 @@
    The page holds product cards, the cart panel (the server's quote), the recipient, the payment and a confirm modal; public/assets/sante/js/shop-order.js drives it
    through the same-origin proxy /dashboard/shop/api/. The server reprices everything: no total here is the client's. Plain markup, no inline script. */
 import { html, type Markup } from "../../lib/html.ts";
-import { trackingText } from "../../lib/tracking-link.ts";
-import { SHOP_PAYMENT, payPane } from "../../lib/shop-payment.ts";
-import type { ShopOrderDetail, ShopOrderRow, ShopProduct, ShopRecipient } from "../../lib/shop-types.ts";
+import { SHOP_PAYMENT } from "../../lib/shop-payment.ts";
+import type { ShopOrderRow, ShopProduct, ShopRecipient } from "../../lib/shop-types.ts";
 import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
 import { pesos } from "./pack-page.ts";
 import { PURCHASES_PATH } from "./member.ts";
@@ -79,7 +78,7 @@ const TRASH = html`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" s
     then the confirm and remove-recipient dialogs. */
 export function shopContent(i: ShopPageInput): Markup {
   const cats = categoriesOf(i.products);
-  return html`<div class="sh ob" id="pp-dash-shop" data-owner-api="${SHOP_API}" data-idem="${i.idempotency_key}" data-max-qty="${String(MAX_QTY)}" data-orders="${SHOP_ORDERS_PATH}" data-recipients="${JSON.stringify(i.recipients)}" ${pickerData(ZIP_PATH)}>
+  return html`<div class="sh ob" id="pp-dash-shop" data-owner-api="${SHOP_API}" data-idem="${i.idempotency_key}" data-max-qty="${String(MAX_QTY)}" data-orders="${PURCHASES_PATH}#order-" data-recipients="${JSON.stringify(i.recipients)}" ${pickerData(ZIP_PATH)}>
 <h1 class="sh-sr" id="sh-h" tabindex="-1">Shop</h1>
 <noscript><p class="sh-note">The Shop needs JavaScript. Please turn it on to use this page.</p></noscript>
 <div id="sh-live" class="sh-sr" aria-live="polite"></div>
@@ -176,7 +175,7 @@ export function shopContent(i: ShopPageInput): Markup {
   <div class="sh-spin" aria-hidden="true"></div>
   <h2 id="sh-placed-h" tabindex="-1">Your order is placed. Taking you to payment&hellip;</h2>
   <p>Order <strong id="sh-placed-no"></strong></p>
-  <p><a class="btn sm sh-link" id="sh-placed-link" href="${SHOP_ORDERS_PATH}">Continue to payment</a></p>
+  <p><a class="btn sm sh-link" id="sh-placed-link" href="${PURCHASES_PATH}">Continue to payment</a></p>
 </section>
 </div>`;
 }
@@ -216,43 +215,5 @@ ${rows.length ? html`<div class="sh-table" role="table" aria-label="My orders">
   <div class="sh-tr sh-th" role="row"><span role="columnheader">Order</span><span role="columnheader">Placed</span><span role="columnheader">Payment</span><span role="columnheader">Shipment</span><span role="columnheader" class="sh-r">Total</span></div>
   ${rows.map((r) => html`<a class="sh-tr" role="row" href="${SHOP_ORDERS_PATH}${r.id}/"><span role="cell" data-l="Order"><strong>${r.order_number}</strong></span><span role="cell" data-l="Placed">${manilaWhen(r.created_at)}</span><span role="cell" data-l="Payment">${chip(payTone(r.payment_state), paymentLabel(r.payment_state))}</span><span role="cell" data-l="Shipment">${chip(shipTone(r.status), shipmentLabel(r.status))}</span><span role="cell" class="sh-r" data-l="Total">${pesos(r.total_centavos)}</span></a>`)}
 </div>` : html`<div class="sh-empty-box"><p>You have not placed a Shop order yet.</p><p><a class="btn sm sh-link" href="${SHOP_PATH}">Start an order</a></p></div>`}
-</div>`;
-}
-
-/** The payment state of one order, the Membership Pack's return page pattern: awaiting payment (the page polls and updates by itself), paid, or expired with Pay again when the server allows it. */
-function payPanel(o: ShopOrderDetail): Markup {
-  const pane = payPane(o.payment_state);
-  return html`<section class="sh-pay sh-pay-${pane}" id="sh-pay" data-pane="${pane}" data-status-path="${SHOP_API}/orders/${o.id}" data-status="${o.payment_state}" data-pay-path="${SHOP_API}/orders/${o.id}/pay" data-poll="${pane === "waiting" ? "1" : "0"}" aria-live="polite">
-${pane === "waiting" ? html`<div class="sh-spin" aria-hidden="true"></div><h2>Confirming your payment</h2><p>This page updates by itself once Xendit confirms your payment. If you have not paid yet, you can continue to the payment page.</p>
-<p>${o.invoice_url ? html`<a class="btn sm sh-link" href="${o.invoice_url}" rel="noopener">Continue to payment</a>` : html`<button type="button" class="btn sm" data-sh-pay>Continue to payment</button>`}</p><p class="err" data-sh-pay-err role="alert" hidden></p>`
-  : pane === "paid" ? html`<h2>Payment confirmed</h2><p>Thank you. The store will prepare your order for shipping.</p>`
-  : pane === "expired" ? html`<h2>Your payment was not completed</h2><p>The payment page expired before payment.</p>${o.can_pay_again ? html`<p><button type="button" class="btn sm" data-sh-pay>Pay again</button></p><p class="err" data-sh-pay-err role="alert" hidden></p>` : html`<p class="sh-muted">Please place a new order from the <a href="${SHOP_PATH}">Shop</a>.</p>`}`
-  : pane === "cancelled" ? html`<h2>This order was cancelled</h2>${o.cancel_note ? html`<p>${o.cancel_note}</p>` : ""}` : ""}
-</section>`;
-}
-
-export function orderContent(o: ShopOrderDetail): Markup {
-  return html`<div class="sh" id="pp-dash-shop-order">
-<header class="sh-head"><p class="sh-eyebrow"><a href="${PURCHASES_PATH}">&larr; My Purchases</a></p><h1>Order ${o.order_number}</h1>
-<p class="sh-sub">Placed ${manilaWhen(o.created_at)}</p>
-<p>${chip(payTone(o.payment_state), paymentLabel(o.payment_state))} ${chip(shipTone(o.status), shipmentLabel(o.status))}</p></header>
-${payPanel(o)}
-<div class="sh-detail">
-  <section class="sh-box"><h2>Items</h2>
-    <ul class="sh-lines">${o.lines.map((l) => html`<li class="sh-line"><span class="sh-line-n">${l.name}<small> &times; ${String(l.quantity)}</small></span><span class="sh-line-p">${l.line_charged_centavos < l.line_srp_total_centavos ? html`<s class="sh-srp" aria-label="SRP ${pesos(l.line_srp_total_centavos)}">${pesos(l.line_srp_total_centavos)}</s>` : ""}</span><span class="sh-line-t">${pesos(l.line_charged_centavos)}</span></li>`)}</ul>
-    <dl class="sh-totals"><div><dt>Subtotal</dt><dd>${pesos(o.subtotal_centavos)}</dd></div><div><dt>Shipping</dt><dd>${pesos(o.shipping_charged_centavos)}</dd></div><div class="sh-grand"><dt>Total</dt><dd>${pesos(o.total_centavos)}</dd></div></dl>
-  </section>
-  <section class="sh-box"><h2>Delivery</h2>
-    <dl class="sh-facts">
-      ${o.receiver_name ? html`<dt>Recipient</dt><dd>${o.receiver_name}${o.receiver_mobile ? html`, ${o.receiver_mobile}` : ""}</dd>` : ""}
-      ${o.delivery_address ? html`<dt>Address</dt><dd>${o.delivery_address}</dd>` : ""}
-      <dt>Courier</dt><dd>${o.courier || html`<span class="sh-muted">Not assigned yet</span>`}</dd>
-      <dt>Tracking number</dt><dd>${o.tracking_no ? trackingText(o.courier, o.tracking_no) : html`<span class="sh-muted">Not available yet</span>`}</dd>
-      ${o.shipped_on ? html`<dt>Shipped</dt><dd>${dayOf(o.shipped_on)}</dd>` : ""}
-      ${o.delivered_on ? html`<dt>Delivered</dt><dd>${dayOf(o.delivered_on)}</dd>` : ""}
-      ${o.cancel_note ? html`<dt>Note</dt><dd>${o.cancel_note}</dd>` : ""}
-    </dl>
-  </section>
-</div>
 </div>`;
 }

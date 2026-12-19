@@ -70,7 +70,7 @@ test("ORDERS-MENU-MYPURCHASES-LAYOUT: a member's link orders are mp-event cards 
   assert.match(inGrid, /<section class="mp-timeline" id="purchase-timeline"/);
   const cards = articles(inGrid);
   assert.equal(cards.length, 4, "each link order is a card of the one timeline");
-  for (const c of cards) { assert.match(c, /<ol class="mp-steps">|<p class="mp-note">/); assert.match(c, /<details class="mp-fold">/); assert.match(c, /<div class="mp-event-bot">/); assert.doesNotMatch(c, /data-mp-receipt|View receipt/); }
+  for (const c of cards) { assert.match(c, /<ol class="mp-steps" aria-label="Order progress">|<p class="mp-note">/); assert.match(c, /<details class="mp-fold">/); assert.match(c, /<div class="mp-event-bot">/); assert.doesNotMatch(c, /data-mp-receipt|View receipt/); }
   assert.doesNotMatch(body, /mp-link-orders|mp-link-list|id="po-body"|id="h-sales"|Orders from your link/);
   assert.doesNotMatch(body, ORDERS_PAGE_MARKUP);
   assert.equal(body.split("mp-year\">").length - 1, 1, "one 2026 group, newest card first");
@@ -84,11 +84,15 @@ test("ORDERS-MENU-MYPURCHASES-LAYOUT: a member's link orders are mp-event cards 
   assert.match(cards[1], /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Delivered<\/span><\/li>/);
   assert.match(cards[1], /<span class="mp-step-lbl">Order Placed<\/span><span class="mp-step-date">Dec 8<\/span>/);
   assert.match(cards[3], /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Shipped<\/span><\/li>/);
-  assert.match(cards[3], /mp-step is-current"><span class="mp-step-dot">4<\/span><span class="mp-step-lbl">Delivered/);
+  assert.match(cards[3], /mp-step is-current" aria-current="step"><span class="mp-step-dot">5<\/span><span class="mp-step-lbl">Delivered/);
+  /* MYPURCHASES-ORDER-CARDS: five steps; For Booking is current from payment verified until shipped, done together with Shipped, and has no date */
+  assert.deepEqual([...cards[3].matchAll(/<span class="mp-step-lbl">([^<]+)</g)].map((m) => m[1]), ["Order Placed", "Payment Verified", "For Booking", "Shipped", "Delivered"]);
+  assert.match(cards[3], /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">For Booking<\/span><\/li>/);
+  assert.match(cards[0], /mp-step is-current" aria-current="step"><span class="mp-step-dot">3<\/span><span class="mp-step-lbl">For Booking/); // paid, waiting for the courier booking (here also needs attention)
   assert.match(cards[3], /<span class="mp-detail">Shipped<\/span>/);
   assert.doesNotMatch(cards[2], /mp-steps/, "an order under review has no tracker, as an unpaid purchase has none");
   assert.deepEqual(cards.map((c) => /mp-pill mp-pill-(\w+)">([^<]+)</.exec(c)!.slice(1).join(":")), ["warn:Needs attention", "ok:Paid", "warn:Under review", "ok:Paid"]);
-  assert.match(cards[0], /This order has no shipping details yet\. Open Details to add them\./);
+  assert.match(cards[0], /This order has no shipping details yet\. Open View Details to add them\./);
   /* the registration status is on the second line, never the pill */
   assert.match(cards[0], /From your link &middot; Member SMP90090 &middot; Registration pending<\/div>/);
   assert.match(cards[1], /Member SMP90091 &middot; <span class="mp-joined">Membership registered<\/span><\/div>/);
@@ -259,7 +263,7 @@ async function openSales(o: { rows: Record<string, unknown>[]; address?: { statu
     const status = String(r.status), attn = status === "ready" && (r.needs_attention === true || r.missing_address === true);
     const a = make("article", { class: "mp-event", id: `order-${r.number}`, "data-sl-id": String(r.id), "data-sl-number": String(r.number), "data-sl-state": String(r.state_version ?? ""), "data-sl-status": status }, "", timeline);
     make("span", { class: `mp-pill mp-pill-${attn ? "warn" : "ok"}` }, attn ? "Needs attention" : "Paid", a);
-    if (attn && r.missing_address === true) make("p", { class: "mp-note" }, "This order has no shipping details yet. Open Details to add them.", a);
+    if (attn && r.missing_address === true) make("p", { class: "mp-note" }, "This order has no shipping details yet. Open View Details to add them.", a);
     const fold = make("details", { class: "mp-fold" }, "", a);
     make("dl", { class: "mp-dl" }, "", fold);
     const note = make("p", { class: "mp-note", "data-sl-load": "" }, "Loading", fold); note.hidden = true;

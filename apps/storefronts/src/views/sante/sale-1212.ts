@@ -9,10 +9,6 @@ import { html, safe, type Markup } from "../../lib/html.ts";
 import { PURCHASES_PATH } from "./member.ts";
 import { CAMPAIGN_1212, CAMPAIGN_XMAS, MAX_QTY, countdownParts, countdownTarget, type SaleBundle, type SaleCampaign, type SaleComponent, type SaleGift, type SaleState } from "../../lib/sale-1212.ts";
 import { asset } from "../../lib/assets.ts";
-import type { ShopOrderDetail } from "../../lib/shop-types.ts";
-import { payPane } from "../../lib/shop-payment.ts";
-import { dayOf, manilaWhen, paymentLabel, shipmentLabel } from "./shop.ts";
-import { pesos } from "./pack-page.ts";
 import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
 
 export const SALE_STYLES = ["css/pack-picker.css", "css/sale-1212.css"];
@@ -285,46 +281,4 @@ ${countdown(s, now, v)}
 ${drawer(idem, v)}
 ${jsonBlock("s12-data", data)}
 </section>`;
-}
-
-/* ---- "Your 12.12 orders": the member's own sale orders and one order's payment state (backend sale-1212/orders/ and orders/<id>/, the Affiliate Shop's row and detail shapes).
-   Same look as the Affiliate Shop's order pages (css/shop.css). The return page lands on the order, which the server reads from Xendit once, so a paid order shows as paid without waiting for the webhook. ---- */
-
-export const SALE_ORDERS_STYLES = ["css/shop.css"];
-const chip = (kind: string, text: string): Markup => html`<span class="sh-chip sh-chip-${kind}">${text}</span>`;
-const payTone = (s: string): string => (s === "verified" ? "ok" : s === "cancelled" || s === "expired" ? "bad" : "warn");
-const shipTone = (s: string): string => (s === "delivered" ? "ok" : s === "cancelled" || s === "returned" ? "bad" : s === "shipped" ? "info" : "warn");
-
-/** A complimentary line of an order (code GIFT-...), shown as "FREE <name>" at 0. */
-const isGift = (l: { code: string; line_charged_centavos: number }): boolean => l.code.startsWith("GIFT-") && l.line_charged_centavos === 0;
-const giftName = (name: string): string => (/^free\b/i.test(name) ? name : `FREE ${name}`);
-
-/** One order. An expired payment cannot be paid again (the buyer places a new order); an order awaiting payment links to its open Xendit invoice. */
-export function saleOrderContent(o: ShopOrderDetail, v: CampaignView = VIEW_1212): Markup {
-  const pane = payPane(o.payment_state);
-  const panel = pane === "waiting" ? html`<section class="sh-pay sh-pay-waiting" aria-live="polite"><h2>Awaiting your payment</h2><p>Your order is placed. Payment is confirmed by Xendit; if you have just paid, <a href="${v.campaign.ordersPath}${o.id}/">refresh this page</a>.</p>${o.invoice_url ? html`<p><a class="btn sm sh-link" href="${o.invoice_url}" rel="noopener">Continue to payment</a></p>` : ""}</section>`
-    : pane === "paid" ? html`<section class="sh-pay sh-pay-paid"><h2>Payment confirmed</h2><p>Thank you. We will prepare your order for shipping.</p></section>`
-    : pane === "expired" ? html`<section class="sh-pay sh-pay-expired"><h2>Your payment was not completed</h2><p>The payment page expired before payment.</p><p><a class="btn sm sh-link" href="/dashboard/#s12">Place a new order</a></p></section>`
-    : pane === "cancelled" ? html`<section class="sh-pay sh-pay-cancelled"><h2>This order was cancelled</h2>${o.cancel_note ? html`<p>${o.cancel_note}</p>` : ""}</section>` : html``;
-  return html`<div class="sh" id="pp-dash-sale-order">
-<header class="sh-head"><p class="sh-eyebrow"><a href="${PURCHASES_PATH}">&larr; Back to My Purchases</a></p><h1>Order ${o.order_number}</h1><p class="sh-sub">Placed ${manilaWhen(o.created_at)}</p>
-<p>${chip(payTone(o.payment_state), paymentLabel(o.payment_state))} ${chip(shipTone(o.status), shipmentLabel(o.status))}</p></header>
-${panel}
-<div class="sh-detail">
-  <section class="sh-box"><h2>Items</h2>
-    <ul class="sh-lines">${o.lines.map((l) => isGift(l) ? html`<li class="sh-line sh-line-gift"><span class="sh-line-n">${giftName(l.name)}<small> &times; ${String(l.quantity)}</small></span><span class="sh-line-p"></span><span class="sh-line-t">${pesos(0)}</span></li>` : html`<li class="sh-line"><span class="sh-line-n">${l.name}<small> &times; ${String(l.quantity)}</small></span><span class="sh-line-p">${l.line_charged_centavos < l.line_srp_total_centavos ? html`<s class="sh-srp" aria-label="Retail ${pesos(l.line_srp_total_centavos)}">${pesos(l.line_srp_total_centavos)}</s>` : ""}</span><span class="sh-line-t">${pesos(l.line_charged_centavos)}</span></li>`)}</ul>
-    <dl class="sh-totals"><div><dt>Subtotal</dt><dd>${pesos(o.subtotal_centavos)}</dd></div><div><dt>Shipping</dt><dd>FREE</dd></div><div class="sh-grand"><dt>Total</dt><dd>${pesos(o.total_centavos)}</dd></div></dl>
-  </section>
-  <section class="sh-box"><h2>Delivery</h2>
-    <dl class="sh-facts">
-      ${o.receiver_name ? html`<dt>Recipient</dt><dd>${o.receiver_name}${o.receiver_mobile ? html`, ${o.receiver_mobile}` : ""}</dd>` : ""}
-      ${o.delivery_address ? html`<dt>Address</dt><dd>${o.delivery_address}</dd>` : ""}
-      <dt>Courier</dt><dd>${o.courier || html`<span class="sh-muted">Not assigned yet</span>`}</dd>
-      <dt>Tracking number</dt><dd>${o.tracking_no || html`<span class="sh-muted">Not available yet</span>`}</dd>
-      ${o.shipped_on ? html`<dt>Shipped</dt><dd>${dayOf(o.shipped_on)}</dd>` : ""}
-      ${o.delivered_on ? html`<dt>Delivered</dt><dd>${dayOf(o.delivered_on)}</dd>` : ""}
-    </dl>
-  </section>
-</div>
-</div>`;
 }

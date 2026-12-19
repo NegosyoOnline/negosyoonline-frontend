@@ -16,7 +16,9 @@ import { REGISTERED_LINE, shortDate } from "./pack-orders.ts";
 import { receiptModal } from "./pack-receipt.ts";
 import type { ShopOrderDetail, ShopOrderRow } from "../../lib/shop-types.ts";
 import type { LinkOrder } from "../../lib/link-orders.ts";
-import { shipmentLabel } from "./shop.ts";
+import { SHOP_API, dayOf, manilaWhen } from "./shop.ts";
+import { SHOP_PAYMENT } from "../../lib/shop-payment.ts";
+import { CAMPAIGN_1212, CAMPAIGN_XMAS } from "../../lib/sale-1212.ts";
 
 /* SALE-1212-MY-PURCHASES (Coach Ed, 2026-12-09): "all personal purchases must be recored in My Purchases Page". The member's own 12.12 sale orders
    (backend sale-1212/orders/ rows) are cards in the same timeline, linked to their own order page; no receipt for them. */
@@ -25,10 +27,10 @@ const SALE_ORDERS_PATH = "/dashboard/sale-1212/orders/";
 const SHOP_ORDERS_PATH = "/dashboard/shop/orders/";
 /* The Christmas Wellness Gift Sale's orders (ClickUp z8uq9mu87d) are the same cards, linked to /dashboard/sale-xmas/orders/<id>/; the card says the gifts are included (the gift lines themselves are on the order page). */
 const XMAS_ORDERS_PATH = "/dashboard/sale-xmas/orders/";
-type PersonalKind = { headline: string; label: string; path: string; expired: string; note?: string };
-const SALE_KIND: PersonalKind = { headline: "12.12 Mega Sale order", label: "12.12 Mega Sale", path: SALE_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order from the 12.12 Mega Sale." };
-const XMAS_KIND: PersonalKind = { headline: "Christmas Wellness Gift Sale order", label: "Christmas Wellness Gift Sale", path: XMAS_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order from the Christmas Wellness Gift Sale.", note: "Includes your FREE gifts." };
-const SHOP_KIND: PersonalKind = { headline: "Affiliate Shop order", label: "Affiliate Shop", path: SHOP_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order in the Affiliate Shop." };
+type PersonalKind = { headline: string; label: string; path: string; expired: string; note?: string; api: string; sale: boolean };
+const SALE_KIND: PersonalKind = { headline: "12.12 Mega Sale order", label: "12.12 Mega Sale", path: SALE_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order from the 12.12 Mega Sale.", api: CAMPAIGN_1212.api, sale: true };
+const XMAS_KIND: PersonalKind = { headline: "Christmas Wellness Gift Sale order", label: "Christmas Wellness Gift Sale", path: XMAS_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order from the Christmas Wellness Gift Sale.", note: "Includes your FREE gifts.", api: CAMPAIGN_XMAS.api, sale: true };
+const SHOP_KIND: PersonalKind = { headline: "Affiliate Shop order", label: "Affiliate Shop", path: SHOP_ORDERS_PATH, expired: "The payment page expired before payment was made. Place a new order in the Affiliate Shop.", api: SHOP_API, sale: false };
 
 /** The anchor of the timeline; the old /dashboard/sales/ address redirects to it. */
 export const TIMELINE_ANCHOR = "purchase-timeline";
@@ -71,10 +73,10 @@ function shipmentLine(c: OrderCard): string {
   return "Preparing your order";
 }
 
-/** What differs for an order that is not the member's own Membership Pack order (an order from their link, an Affiliate Shop order): the one card, the same renderer. */
+/** What differs for an order that is not the member's own Membership Pack order (an order from their link, a sale order, an Affiliate Shop order): the one card, the same renderer. */
 type EventOpts = {
   pill?: Pill; paid?: boolean;
-  /** False where the receipt dialog cannot show the order (only the member's own paid pack orders have one). */
+  /** False where the receipt dialog cannot show the order (an order from the member's link has none). */
   receipt?: boolean;
   /** Replaces the status note under the second line. */
   body?: Markup;
@@ -82,11 +84,30 @@ type EventOpts = {
   mid?: Markup;
   /** Attributes (already escaped) on the card. */
   attrs?: Markup;
-  /** Extra rows of the Details list. */
+  /** The card's anchor id (default "order-<order number>"). */
+  id?: string;
+  /** Replaces the Item row's text (lines with their prices). */
+  items?: Markup;
+  /** Extra rows of the View Details list, before the shipping fee, waybill and address. */
   rows?: Markup;
-  /** Inside Details, after the list (the actions). */
+  /** Extra rows after the address (dates, a note). */
+  more?: Markup;
+  /** Inside View Details, after the list (the actions). */
   after?: Markup;
+  /** In the bottom row, before View receipt (Continue to payment, Pay again). */
+  act?: Markup;
 };
+
+/** ORDERS-MENU MYPURCHASES-ORDER-CARDS (Coach Ed, 2026-12-20): every paid order card has the same five steps. "For Booking" is the existing derived stage (the owner's For booking: paid, waiting for the store to book the courier): it is the
+    current step from payment verified until the shipment is recorded, it turns done together with Shipped and has no date of its own. The backend's four steps (or any card's) are read by label, so a pack card and a shop card draw alike. */
+export const JOURNEY = ["Order Placed", "Payment Verified", "For Booking", "Shipped", "Delivered"] as const;
+export function journeySteps(src: OrderStep[]): OrderStep[] {
+  const at = (label: string) => src.find((s) => s.label === label);
+  const done = (label: string) => at(label)?.state === "done";
+  const flags = [true, done("Payment Verified"), done("Shipped"), done("Shipped"), done("Delivered")];
+  const open = flags.indexOf(false);
+  return JOURNEY.map((label, i) => ({ state: flags[i] ? "done" : i === open ? "current" : "todo", num: i + 1, label, date: i === 2 || !flags[i] ? "" : at(label)?.date ?? "" }));
+}
 
 function event(c: OrderCard, reg: PurchasesArgs["registration"] = undefined, o: EventOpts = {}): Markup {
   const regForm = reg?.form ?? null;
@@ -98,7 +119,7 @@ function event(c: OrderCard, reg: PurchasesArgs["registration"] = undefined, o: 
     <span class="mp-amt">&#8369;${c.total}</span>
     ${paid ? html`<span class="mp-detail">${shipmentLine(c)}${c.courier ? html` &middot; ${c.courier}` : ""}${c.tracking ? html` &middot; Tracking# ${c.tracking}` : ""}</span>` : ""}
     <span class="mp-flex"></span>
-    ${paid && o.receipt !== false ? html`<button type="button" class="mp-rcpt" data-mp-receipt="${c.order_number}">View receipt</button>` : ""}
+    ${o.act ?? ""}${paid && o.receipt !== false ? html`<button type="button" class="mp-rcpt" data-mp-receipt="${c.order_number}">View receipt</button>` : ""}
   </div>`;
   const body = o.body !== undefined ? o.body : c.payment_status === "rejected"
     ? html`<div class="mp-reject"><div class="mp-reject-head">Not approved</div><p class="mp-reject-note">${c.problem_line} Send a new proof of payment, or contact the store with this order number.</p></div>`
@@ -106,20 +127,22 @@ function event(c: OrderCard, reg: PurchasesArgs["registration"] = undefined, o: 
     : c.under_review ? html`<p class="mp-note">We received your payment. The store is checking it, and your order starts processing once it is verified.</p>`
     : c.awaiting_payment ? html`<p class="mp-note">This purchase will start processing once payment is completed.</p>`
     : "";
-  const steps = paid && c.steps.length ? html`<ol class="mp-steps">${c.steps.map((s) => html`<li class="mp-step is-${s.state}"><span class="mp-step-dot">${s.state === "done" ? safe("&#10003;") : s.num}</span><span class="mp-step-lbl">${s.label}</span>${s.date && shortDate(s.date, false) ? html`<span class="mp-step-date">${shortDate(s.date, false)}</span>` : ""}</li>`)}</ol>` : "";
-  const detail = html`<details class="mp-fold"${regForm ? html` open` : ""}>
-    <summary class="mp-fold-sum">Details</summary>
+  const steps = paid && c.steps.length ? html`<ol class="mp-steps" aria-label="Order progress">${journeySteps(c.steps).map((s) => html`<li class="mp-step is-${s.state}"${s.state === "current" ? html` aria-current="step"` : ""}><span class="mp-step-dot">${s.state === "done" ? safe("&#10003;") : s.num}</span><span class="mp-step-lbl">${s.label}</span>${s.date && shortDate(s.date, false) ? html`<span class="mp-step-date">${shortDate(s.date, false)}</span>` : ""}</li>`)}</ol>` : "";
+  const open = !!regForm;
+  const detail = html`<details class="mp-fold"${open ? html` open` : ""}>
+    <summary class="mp-fold-sum" aria-expanded="${open ? "true" : "false"}">View Details</summary>
     <dl class="mp-dl">
-      <div><dt>Item</dt><dd>${c.item_lines.length ? c.item_lines.map((l) => html`<span class="mp-dd">&times;${l.qty} ${l.name}</span>`) : c.headline}</dd></div>
+      <div><dt>Item</dt><dd>${o.items ?? (c.item_lines.length ? c.item_lines.map((l) => html`<span class="mp-dd">&times;${l.qty} ${l.name}</span>`) : c.headline)}</dd></div>
       ${o.rows ?? ""}
       ${c.shipping_label ? html`<div><dt>Shipping fee</dt><dd>${c.shipping_label}</dd></div>` : ""}
       ${c.courier || c.tracking ? html`<div><dt>Waybill</dt><dd>${c.courier}${c.courier && c.tracking ? " · " : ""}${trackingText(c.courier, c.tracking)}</dd></div>` : ""}
       ${c.address ? html`<div><dt>Deliver to</dt><dd>${c.receiver_name}${c.receiver_mobile ? html` &middot; ${c.receiver_mobile}` : ""}<br>${c.address}</dd></div>` : ""}
+      ${o.more ?? ""}
       ${m ? html`<div><dt>Membership</dt><dd><b>${!m.registered && reg ? reg.label || m.label : m.label}</b><br>${m.registered ? REGISTERED_LINE : reg && reg.line ? reg.line : m.line}${m.registered && m.sante_member_id ? html`<br>Member / Reference ID ${m.sante_member_id}` : ""}</dd></div>` : ""}
     </dl>
     ${regForm ?? ""}${o.after ?? ""}
   </details>`;
-  return html`<article class="mp-event${cls}" id="order-${c.order_number}"${o.attrs ?? ""}>
+  return html`<article class="mp-event${cls}" id="${o.id ?? `order-${c.order_number}`}"${o.attrs ?? ""}>
   <div class="mp-event-top">
     <b>${c.headline}</b>
     <span class="mp-pill mp-pill-${p.cls}">${p.label}</span>
@@ -141,33 +164,8 @@ export function salePillOf(r: ShopOrderRow): Pill {
 }
 const saleIsPaid = (r: ShopOrderRow) => r.payment_state === "verified";
 
-function personalEvent(r: ShopOrderRow, k: PersonalKind): Markup {
-  const p = salePillOf(r);
-  const paid = saleIsPaid(r);
-  const note = r.payment_state === "awaiting_payment" ? html`<p class="mp-note">This purchase will start processing once payment is completed.</p>`
-    : r.payment_state === "expired" ? html`<p class="mp-note">${k.expired}</p>` : "";
-  return html`<article class="mp-event" id="order-${r.order_number}">
-  <div class="mp-event-top">
-    <b>${k.headline}</b>
-    <span class="mp-pill mp-pill-${p.cls}">${p.label}</span>
-    <span class="mp-event-date">${shortDate(r.created_at)}</span>
-  </div>
-  <div class="mp-event-mid">${r.order_number} &middot; ${k.label}</div>
-  ${k.note ? html`<p class="mp-gift">${k.note}</p>` : ""}
-  ${note}
-  <div class="mp-event-bot">
-    <span class="mp-amt">&#8369;${pesoText(r.total_centavos)}</span>
-    ${paid ? html`<span class="mp-detail">${shipmentLabel(r.status)}</span>` : ""}
-    <span class="mp-flex"></span>
-    <a class="mp-rcpt" href="${k.path}${r.id}/">View order</a>
-  </div>
-</article>`;
-}
-
-
-/* ORDERS-MENU-MYPURCHASES-LAYOUT (Coach Ed, 2026-12-20: "follow this for member and affiliate"): an order from the member's link and an Affiliate Shop order are cards of the same timeline, drawn by event() above: each row of
-   the backend is mapped to the OrderCard that event() takes. The steps come from the dates the backend sends and from the status; a step with no date shows no date. */
 const MANILA_STEPS = ["Order Placed", "Payment Verified", "Shipped", "Delivered"];
+/** The backend rows' dates as the four base steps (journeySteps adds For Booking); a step with no date shows no date. */
 function trackerSteps(placed: string, done: [boolean, boolean, boolean], dates: [string, string, string]): OrderStep[] {
   const flags = [true, ...done];
   const firstOpen = flags.indexOf(false);
@@ -178,12 +176,64 @@ const blankCard = (): OrderCard => ({
   courier: "", tracking: "", shipping_label: "", item_count: 1, item_lines: [], address: "", receiver_name: "", receiver_mobile: "", membership: null,
 });
 
+const isGift = (l: { code: string; line_charged_centavos: number }): boolean => l.code.startsWith("GIFT-") && l.line_charged_centavos === 0;
+const giftName = (name: string): string => (/^free\b/i.test(name) ? name : `FREE ${name}`);
+const lineName = (l: ShopOrderDetail["lines"][number]): string => (isGift(l) ? giftName(l.name) : l.name);
+const row = (label: string, v: Markup | string): Markup => html`<div><dt>${label}</dt><dd>${v}</dd></div>`;
+
+/** A sale (12.12, Christmas) or Affiliate Shop order as a card of the timeline, drawn by event(): its tracker, a View receipt once paid, and every detail the old order page showed in View Details (ORDERS-MENU MYPURCHASES-ORDER-CARDS).
+    `d` is the order's own read (lines, dates, courier, address, invoice), null when that read failed: the card then shows what the row has. An order awaiting payment polls its state and offers Continue to payment; an expired one offers Pay again when the server allows it. */
+function personalEvent(r: ShopOrderRow, k: PersonalKind, d: ShopOrderDetail | null): Markup {
+  const returned = r.status === "returned" || !!d?.returned;
+  const p: Pill = returned ? { cls: "rej", label: "Returned" } : salePillOf(r);
+  const verified = saleIsPaid(r);
+  const delivered = r.status === "delivered" || !!d?.delivered_on;
+  const shipped = delivered || r.status === "shipped" || !!d?.shipped_on;
+  const lines = d?.lines ?? [];
+  const qty = lines.reduce((n, l) => n + l.quantity, 0);
+  const c = blankCard();
+  c.order_number = r.order_number;
+  c.created_at = r.created_at;
+  c.total = pesoText(r.total_centavos);
+  c.payment_status = verified ? "verified" : r.payment_state === "awaiting_payment" ? "awaiting_xendit" : "xendit_expired";
+  c.payment_label = k.label;
+  c.headline = k.sale ? k.headline : lines.length === 1 ? `${lines[0]!.name} ×${lines[0]!.quantity}` : lines.length ? `${k.headline} ×${qty}` : k.headline;
+  c.item_lines = lines.map((l) => ({ qty: l.quantity, name: lineName(l) }));
+  c.shipping_label = k.sale ? "Free" : r.shipping_charged_centavos > 0 ? `₱${pesoText(r.shipping_charged_centavos)}` : "Free";
+  c.courier = d?.courier ?? "";
+  c.tracking = d?.tracking_no ?? "";
+  c.address = d?.delivery_address ?? "";
+  c.receiver_name = d?.receiver_name ?? "";
+  c.receiver_mobile = d?.receiver_mobile ?? "";
+  c.steps = trackerSteps(r.created_at, [verified, shipped, delivered], ["", d?.shipped_on ?? "", d?.delivered_on ?? ""]);
+  const st = r.payment_state;
+  const waiting = st === "awaiting_payment";
+  const payPath = `${k.api}/orders/${r.id}/pay`;
+  const payBtn = (label: string) => html`<button type="button" class="mp-rcpt" data-mp-pay="${payPath}">${label}</button>`;
+  const act: Markup | undefined = waiting ? (d?.invoice_url ? html`<a class="mp-rcpt" href="${d.invoice_url}" rel="noopener">Continue to payment</a>` : payBtn("Continue to payment"))
+    : st === "expired" ? html`${d?.can_pay_again ? payBtn("Pay again") : ""}${k.sale ? html`<a class="mp-rcpt" href="/dashboard/#s12">Place a new order</a>` : ""}` : undefined;
+  const note = waiting ? html`<p class="mp-note">This purchase will start processing once payment is completed.</p>`
+    : st === "expired" ? html`<p class="mp-note">${k.expired}</p>`
+    : st === "cancelled" && d?.cancel_note ? html`<p class="mp-note">${d.cancel_note}</p>`
+    : returned ? html`<p class="mp-note">This order was returned to the sender.</p>` : "";
+  const body = html`${k.note ? html`<p class="mp-gift">${k.note}</p>` : ""}${note}${act ? html`<p class="err" data-mp-pay-err role="alert" hidden></p>` : ""}`;
+  const items = html`${lines.length ? lines.map((l) => html`<span class="mp-dd">&times;${l.quantity} ${lineName(l)}${isGift(l) ? html` &middot; &#8369;0.00` : html` &middot; ${l.line_charged_centavos < l.line_srp_total_centavos ? html`<s class="mp-srp">&#8369;${pesoText(l.line_srp_total_centavos)}</s> ` : ""}&#8369;${pesoText(l.line_charged_centavos)}`}</span>`) : c.headline}`;
+  return event(c, undefined, {
+    pill: p, paid: verified, body, act, items, id: `order-${r.id}`,
+    attrs: safe(` data-mp-order="${escapeHtml(r.id)}"${waiting ? ` data-mp-poll="1" data-mp-status="${escapeHtml(st)}" data-mp-status-path="${escapeHtml(`${k.api}/orders/${r.id}`)}"` : ""}`),
+    rows: html`${row("Placed", manilaWhen(r.created_at))}${row("Payment", html`${p.label} &middot; Xendit (${SHOP_PAYMENT.label})`)}${row("Subtotal", html`&#8369;${pesoText(r.subtotal_centavos)}`)}`,
+    more: html`${row("Total", html`&#8369;${pesoText(r.total_centavos)}`)}${d?.shipped_on && dayOf(d.shipped_on) ? row("Shipped", dayOf(d.shipped_on)) : ""}${d?.delivered_on && dayOf(d.delivered_on) ? row("Delivered", dayOf(d.delivered_on)) : ""}`,
+  });
+}
+
+
+/* ORDERS-MENU-MYPURCHASES-LAYOUT (Coach Ed, 2026-12-20: "follow this for member and affiliate"): an order from the member's link is a card of the same timeline, drawn by event() above. */
 const LINK_ITEM: Record<string, [string, string]> = {
   regular: ["Santé Membership Package, Regular", "Regular · ₱1,488"],
   sale_a: ["Santé Membership Package, Upgrade Sale Package A", "₱1,388 offer · Package A"],
   sale_b: ["Santé Membership Package, Upgrade Sale Package B", "₱1,688 offer · Package B"],
 };
-const LINK_NOTE_NO_ADDRESS = "This order has no shipping details yet. Open Details to add them.";
+const LINK_NOTE_NO_ADDRESS = "This order has no shipping details yet. Open View Details to add them.";
 /** The order from a member's link as a card of the timeline: only a paid order (ready, shipped, delivered) has the tracker. */
 function linkEvent(r: LinkOrder): Markup {
   const known = Object.prototype.hasOwnProperty.call(LINK_ITEM, r.package) ? LINK_ITEM[r.package]! : null;
@@ -203,6 +253,7 @@ function linkEvent(r: LinkOrder): Markup {
   c.steps = trackerSteps(r.placed_at, [verified, r.status === "shipped" || r.status === "delivered", r.status === "delivered"], ["", "", ""]);
   const body = r.status === "rejected" ? html`<div class="mp-reject"><div class="mp-reject-head">Not approved</div><p class="mp-reject-note">The payment for this order was not approved.</p></div>`
     : r.status === "review" ? html`<p class="mp-note">The store is checking this payment.</p>`
+    : r.status === "returned" ? html`<p class="mp-note">This order was returned to the sender.</p>`
     : attn ? html`<p class="mp-note">${LINK_NOTE_NO_ADDRESS}</p>` : html``;
   const canAdd = r.missing_address && r.status !== "rejected" && r.status !== "returned" && r.status !== "shipped" && r.status !== "delivered";
   const canUpdate = r.status !== "shipped" && r.status !== "delivered" && r.status !== "returned";
@@ -217,37 +268,8 @@ function linkEvent(r: LinkOrder): Markup {
   });
 }
 
-/** An Affiliate Shop order as a card of the timeline. `d` is the order's own read (its dates, courier and delivery address), null when that read failed: the steps then show no date. */
-function shopEvent(r: ShopOrderRow, d: ShopOrderDetail | null): Markup {
-  const verified = r.payment_state === "verified";
-  const delivered = r.status === "delivered" || !!d?.delivered_on;
-  const shipped = delivered || r.status === "shipped" || !!d?.shipped_on;
-  const lines = d?.lines ?? [];
-  const qty = lines.reduce((n, l) => n + l.quantity, 0);
-  const c = blankCard();
-  c.order_number = r.order_number;
-  c.created_at = r.created_at;
-  c.total = pesoText(r.total_centavos);
-  c.payment_status = verified ? "verified" : r.payment_state === "awaiting_payment" ? "awaiting_xendit" : "xendit_expired";
-  c.payment_label = SHOP_KIND.label;
-  c.headline = lines.length === 1 ? `${lines[0]!.name} ×${lines[0]!.quantity}` : lines.length ? `${SHOP_KIND.headline} ×${qty}` : SHOP_KIND.headline;
-  c.item_lines = lines.map((l) => ({ qty: l.quantity, name: l.name }));
-  c.shipping_label = r.shipping_charged_centavos > 0 ? `₱${pesoText(r.shipping_charged_centavos)}` : "Free";
-  c.courier = d?.courier ?? "";
-  c.tracking = d?.tracking_no ?? "";
-  c.address = d?.delivery_address ?? "";
-  c.receiver_name = d?.receiver_name ?? "";
-  c.receiver_mobile = d?.receiver_mobile ?? "";
-  c.steps = trackerSteps(r.created_at, [verified, shipped, delivered], ["", d?.shipped_on ?? "", d?.delivered_on ?? ""]);
-  const body = r.payment_state === "awaiting_payment" ? html`<p class="mp-note">This purchase will start processing once payment is completed.</p>` : r.payment_state === "expired" ? html`<p class="mp-note">${SHOP_KIND.expired}</p>` : html``;
-  return event(c, undefined, {
-    pill: salePillOf(r), paid: verified, receipt: false, body,
-    after: html`<div class="mp-event-bot"><a class="mp-rcpt" href="${SHOP_KIND.path}${r.id}/">View order</a></div>`,
-  });
-}
-
 export type PurchasesArgs = { cards: OrderCard[] | null; name: string; tier: MembershipType; store: string; noPurchaseLine: string; sales?: ShopOrderRow[]; xmas?: ShopOrderRow[]; shop?: ShopOrderRow[];
-  /** Each Affiliate Shop order's own read (dates, courier, delivery address), by order id: an order with none draws its steps without dates. */
+  /** Each sale, Christmas sale and Affiliate Shop order's own read (lines, dates, courier, delivery address, invoice), by order id: an order with none draws its card from the row, with no dates. */
   shopDetails?: Record<string, ShopOrderDetail>;
   /** The orders placed through the member's referral link (ORDERS-MENU): cards of the same timeline, never in the card's Purchases or Total Payment. */
   link?: LinkOrder[];
@@ -262,6 +284,22 @@ type Entry = { at: number; iso: string; view: Markup };
 /** The one JSON block the receipt modal reads (contract with pack-receipt.ts): per order number, only fields this page already has. */
 function receiptsData(paid: OrderCard[], a: PurchasesArgs): Markup {
   const data: Record<string, unknown> = {};
+  /* The member's paid sale, Christmas sale and Affiliate Shop orders (MYPURCHASES-ORDER-CARDS): the same receipt, drawn from the row and its own read; no read means a receipt with the total only. */
+  for (const [rows, k] of [[a.sales ?? [], SALE_KIND], [a.xmas ?? [], XMAS_KIND], [a.shop ?? [], SHOP_KIND]] as const) {
+    for (const r of rows.filter(saleIsPaid)) {
+      const d = a.shopDetails?.[r.id] ?? null;
+      const free = k.sale || r.shipping_charged_centavos === 0;
+      data[r.order_number] = {
+        number: r.order_number, placed_at: r.created_at, store: a.store, received_from: d?.receiver_name || a.name,
+        status: "Paid", payment_status: "verified", method: `Xendit (${SHOP_PAYMENT.label})`,
+        items: (d?.lines ?? []).map((l) => (isGift(l)
+          ? { name: giftName(l.name), qty: l.quantity, unit_price: "0.00", line_total: "0.00" }
+          : { name: l.name, qty: l.quantity, unit_price: pesoText(l.quantity ? Math.round(l.line_charged_centavos / l.quantity) : l.line_charged_centavos), line_total: pesoText(l.line_charged_centavos) })),
+        subtotal: pesoText(r.subtotal_centavos), shipping: free ? "FREE" : pesoText(r.shipping_charged_centavos), discount: null, total: pesoText(r.total_centavos),
+        ship_to: { name: d?.receiver_name ?? "", phone: d?.receiver_mobile ?? "", address: d?.delivery_address ?? "" }, courier: d?.courier || null, tracking: d?.tracking_no || null,
+      };
+    }
+  }
   for (const c of paid) {
     const one = c.item_lines.length === 1 && c.item_lines[0]!.qty === 1;
     data[c.order_number] = {
@@ -295,9 +333,9 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
   const reg = sorted.find((c) => c.membership?.registered && c.membership.sante_member_id)?.membership;
   const entries: Entry[] = [
     ...sorted.map((c) => ({ at: Date.parse(c.created_at) || 0, iso: c.created_at, view: event(c, a.registration && a.registration.order_number === c.order_number ? a.registration : undefined) })),
-    ...sales.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, SALE_KIND) })),
-    ...xmas.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, XMAS_KIND) })),
-    ...shop.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: shopEvent(r, a.shopDetails?.[r.id] ?? null) })),
+    ...sales.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, SALE_KIND, a.shopDetails?.[r.id] ?? null) })),
+    ...xmas.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, XMAS_KIND, a.shopDetails?.[r.id] ?? null) })),
+    ...shop.map((r) => ({ at: Date.parse(r.created_at) || 0, iso: r.created_at, view: personalEvent(r, SHOP_KIND, a.shopDetails?.[r.id] ?? null) })),
     ...link.map((r) => ({ at: Date.parse(r.placed_at) || 0, iso: r.placed_at, view: linkEvent(r) })),
   ].sort((x, y) => y.at - x.at); // stable: the pack orders stay ahead of a sale order of the same instant
   const card = html`<aside class="mp-card" aria-label="Membership card">
@@ -320,7 +358,7 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
     ${card}
     <section class="mp-timeline" id="${TIMELINE_ANCHOR}" aria-label="Purchase timeline">${entries.length ? rows : html`<div class="mp-empty">${a.cards.length === 0 ? a.noPurchaseLine : NO_PURCHASES_LINE}</div>`}</section>
   </div>
-  ${a.affiliate ? "" : receiptsData(sorted.filter(isPaid), a)}
-  ${a.affiliate ? "" : safe(receiptModal())}
+  ${receiptsData(sorted.filter(isPaid), a)}
+  ${safe(receiptModal())}
 </div>`;
 }

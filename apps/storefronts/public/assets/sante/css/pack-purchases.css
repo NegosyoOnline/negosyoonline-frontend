@@ -2,7 +2,7 @@
    app/static/dashboard/subscriber/css/purchases.css (Vault Timeline), in the Santé member theme: green var(--sante-green-dark,#03572d) / var(--sante-green,#007A3D) / #8CC63F in place of
    TWC navy and gold; light and dark (html[data-theme="dark"]); no blue focus (SANTE-ACCOUNT-SETTINGS-FIX-1 K6): a mouse click shows no ring,
    keyboard Tab shows a plain dark-green outline. The receipt modal is pack-receipt.css. */
-.mp-page { --g: var(--sante-green-dark,#03572d); --g2: var(--sante-green,#007A3D); --gl: #8CC63F; --tint: var(--sante-green-tint,#e7f1ea); --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; padding: 4px 0 30px; min-width: 0; }
+.mp-page, .mp-link-orders { --g: var(--sante-green-dark,#03572d); --g2: var(--sante-green,#007A3D); --gl: #8CC63F; --tint: var(--sante-green-tint,#e7f1ea); --ice: #F4F8F5; --line: #D9E3DD; --mut: #5B6B63; padding: 4px 0 30px; min-width: 0; }
 .mp-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
 .mp-grid.mp-solo { grid-template-columns: minmax(0, 1fr); } /* a legacy affiliate: no membership card, the timeline alone */
 @media (max-width: 860px) { .mp-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -71,10 +71,10 @@ a.mp-rcpt { text-decoration: none; display: inline-block; }
 @media (max-width: 520px) { .mp-dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } .mp-event { padding: 14px; } }
 
 /* focus: none on click, a plain dark-green outline from the keyboard (never blue, never gold) */
-.mp-page button:focus, .mp-page summary:focus, .mp-page a:focus { outline: none; }
-.mp-page button:focus-visible, .mp-page summary:focus-visible, .mp-page a:focus-visible { outline: 2px solid var(--g); outline-offset: 2px; border-radius: 4px; }
+.mp-page button:focus, .mp-page summary:focus, .mp-page a:focus, .mp-link-orders button:focus { outline: none; }
+.mp-page button:focus-visible, .mp-page summary:focus-visible, .mp-page a:focus-visible, .mp-link-orders button:focus-visible { outline: 2px solid var(--g); outline-offset: 2px; border-radius: 4px; }
 
-html[data-theme="dark"] .mp-page { --tint: #22302A; --line: #2C3A33; --mut: #A9B8B0; --g: #8CC63F; --g2: #8CC63F; }
+html[data-theme="dark"] .mp-page, html[data-theme="dark"] .mp-link-orders { --tint: #22302A; --line: #2C3A33; --mut: #A9B8B0; --g: #8CC63F; --g2: #8CC63F; }
 html[data-theme="dark"] .mp-event, html[data-theme="dark"] .mp-empty { background: #17201B; }
 html[data-theme="dark"] .mp-event::before, html[data-theme="dark"] .mp-step-dot { background: #17201B; }
 html[data-theme="dark"] .mp-step.is-done .mp-step-dot { background: #8CC63F; color: #0f1512; }
@@ -116,3 +116,13 @@ html[data-theme="dark"] .mp-event-rej { background: rgba(240,104,92,.07); border
 .mp-reg .mp-dob-row .pk-select-input { font-size: 16px; line-height: 1.5; }
 .mp-reg .mp-dob-row .pk-select.is-open .pk-select-box { border-color: var(--pk-content-blue, #007A3D); }
 .mp-gift { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: #0a8a2a; }
+
+/* "Orders from your link" (ORDERS-MENU-MYPURCHASES-LAYOUT): the orders of a member's referral link, in the same cards, under the member's own purchases */
+.mp-link-orders { margin: 6px 0 30px; min-width: 0; }
+.mp-link-orders[hidden] { display: none; }
+.mp-link-head { margin: 0 0 14px; }
+.mp-link-head h2 { margin: 0; font-size: 17px; font-weight: 800; color: var(--g); }
+.mp-link-head p { margin: 4px 0 0; font-size: 13px; color: var(--mut); }
+.mp-link-list { padding-left: 26px; }
+.mp-link-orders .mp-fold { margin-top: 12px; }
+.mp-link-orders .mp-event-bot .mp-rcpt:disabled { opacity: .6; cursor: default; }

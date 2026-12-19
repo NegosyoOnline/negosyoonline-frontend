@@ -14,19 +14,14 @@ export const SALES_SCRIPTS = ["js/owner-dash.js", "js/pack-address.js", "js/orde
 /** The anchor of the section in My Purchases; /dashboard/sales/ redirects to it. */
 export const LINK_ORDERS_ANCHOR = "orders-from-your-link";
 
-/** "Orders from your link" (ORDERS-MENU, z8uq9mwhfr; Coach Ed 2026-12-19): the orders other buyers placed through this member's referral link, a second section of My Purchases below their own
-    purchases. It is hidden until member-sales.js has read the list and finds at least one order (a filter or search that matches none keeps it open). The list, filters, paging, detail
-    and the two actions are the old /dashboard/sales/ page's, unchanged. */
+/** "Orders from your link" (ORDERS-MENU, z8uq9mwhfr; Coach Ed 2026-12-19; layout ORDERS-MENU-MYPURCHASES-LAYOUT, 2026-12-20): the orders other buyers placed through this member's referral link, a second section of My Purchases below their own
+    purchases, drawn in My Purchases' own design: one purchase card (article.mp-event) per order, in the same timeline look, with a Details fold. It is hidden until member-sales.js has read the list and finds at least one order.
+    #po-body holds the cards; the empty .sms-app host is only the home of the Add shipping details and Update pop-ups (their sheet is scoped to .sms-app), the proxy address and the picker data. */
 export function salesContent(): Markup {
   return html`<section class="mp-link-orders" id="${LINK_ORDERS_ANCHOR}" aria-labelledby="h-sales" hidden>
 <div class="mp-link-head"><h2 id="h-sales" tabindex="-1">Orders from your link</h2><p>Orders placed through your referral link.</p></div>
-<div class="sms-app so-orders so-sales" id="pp-dash-sales" data-owner-page="sales" data-owner-api="${SALES_API}" ${addressPickerData()}>
-<section class="view" id="view-sales" data-md-page="sales">
-  <div id="view-pack-orders" class="po-hero-on" aria-live="polite">
-    <div id="po-body" aria-busy="true"><p class="sms-boot">Loading…</p></div>
-  </div>
-</section>
-<noscript><p class="sms-boot">These orders need JavaScript. Please turn it on to see them.</p></noscript>
-</div>
+<div class="mp-timeline mp-link-list" id="po-body" aria-live="polite" aria-busy="true"></div>
+<div class="sms-app so-orders so-sales" id="pp-dash-sales" data-owner-page="sales" data-owner-api="${SALES_API}" ${addressPickerData()}></div>
+<noscript><p class="mp-note">These orders need JavaScript. Please turn it on to see them.</p></noscript>
 </section>`;
 }

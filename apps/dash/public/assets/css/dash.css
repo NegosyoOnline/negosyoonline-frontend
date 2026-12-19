@@ -1012,7 +1012,6 @@ body.dash-app .ov-tp-name { display: flex; align-items: center; gap: 12px; min-w
 body.dash-app .ov-tp-name > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 body.dash-app .ov-rank { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--card-line); font-size: 14px; font-weight: 700; color: var(--text-2); }
 body.dash-app .ov-rank-1 { background: var(--ov-bar); border-color: var(--ov-bar); color: #fff; }
-body.dash-app .ov-tp-src { margin-top: 2px; font-size: 14px; }
 body.dash-app .ov-tp-est { margin: 12px 0 0; font-size: 14px; color: var(--text-2); }
 body.dash-app .ov-tp-none { margin: 12px 0 0; font-size: 15px; color: var(--text-2); }
 body.dash-app .ov-tr h2 { color: var(--ov-amber); }
@@ -1882,8 +1881,6 @@ body.dash-app .ov-pipe-bar i { display: block; height: 100%; border-radius: 999p
 body.dash-app .ov-pipe-bar i.ov-gold-bar { background: var(--ov-amber); }
 body.dash-app .ov-pipe-n { text-align: right; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 body.dash-app .ov-pipe-legend { margin: 16px 0 0; font-size: 13px; color: var(--text-2); }
-body.dash-app .ov-return-rate { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--card-line); font-size: 15px; color: var(--text-2); }
-body.dash-app .ov-return-rate strong { color: var(--text); }
 body.dash-app .ov-funnel + .ov-funnel { margin-top: 24px; padding-top: 8px; border-top: 1px solid var(--card-line); }
 body.dash-app .ov-funnel h3 { margin: 16px 0 0; font-size: 17px; font-weight: 700; color: var(--text); }
 body.dash-app .ov-funnel .ov-tr-list { margin-top: 12px; padding-top: 0; border-top: 0; }

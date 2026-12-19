@@ -8,6 +8,7 @@ import { asset } from "../../lib/assets.ts";
 import { html, safe, type Markup } from "../../lib/html.ts";
 import type { PortalCard, PortalOrders, PortalSite } from "../../lib/portal-api.ts";
 import { TWC_MEMBER_BRAND } from "../twc/brand.ts";
+import { twcTabIcons } from "./pwa.ts";
 import { MEMBER_BASE_CSS } from "./member-base-css.ts";
 import { signInDocument, signInModel, SIGN_IN_SCRIPTS, type Chrome, type SignInModel } from "./member.ts";
 import { shortDate } from "./pack-orders.ts";
@@ -40,6 +41,7 @@ export function portalDocument(site: PortalSite, args: { title: string; signedIn
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+${twc ? twcTabIcons() : ""}
 <title>${args.title} | ${twc ? TWC_MEMBER_BRAND.name : site.display_name}</title>
 <style>${safe(MEMBER_BASE_CSS)}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -3,10 +3,17 @@
    (meta undefined), so funnels, checkout, custom domains and unknown hosts carry none of it. All addresses are relative: no hostname is written anywhere. */
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
+import { TWC_BRAND } from "../twc/brand.ts";
 import { ICON_192, ICON_APPLE, INSTALL_PROMPT_ENABLED, LAUNCH_BACKGROUND, LAUNCH_IMAGES, LOADER_LOGO, LOADER_SCRIPT, MANIFEST_PATH, OFFLINE_STYLE, START_PATH, WORKER_PATH, WORKER_SCOPE, launchImage, type PwaMeta } from "../../lib/pwa.ts";
 
 /** The browser-tab icon of the TWC member host (ClickUp z8uq9mtupj, TWC-TAB-ICON). A page carries PWA meta only on that host, so pwaHead writes it once. */
 export const TWC_MEMBER_FAVICON = "img/twc-favicon-32.png";
+
+/** The TWC tab icon and touch icon, for a funnel or portal page of the TWC site (every page of a TWC host carries them; ClickUp z8uq9m92fv). */
+export function twcTabIcons(): Markup {
+  return html`<link rel="icon" type="image/png" sizes="32x32" href="${asset(TWC_BRAND.favicon)}">
+<link rel="apple-touch-icon" sizes="180x180" href="${asset(TWC_BRAND.touch)}">`;
+}
 
 /** The tab icon and touch icon of a member page that is not on the installable host (another host of the member site): the TWC icons, never the Santé ones. Nothing when
     the page carries PWA meta, whose pwaHead already writes both. */

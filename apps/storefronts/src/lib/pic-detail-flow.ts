@@ -19,7 +19,7 @@ import { fileNoticeContent, moduleContent, noAccessContent, researchContent, top
 const args = (d: Dash) => ({ host: d.call.host, token: d.call.member_token });
 
 async function gate(d: Dash): Promise<{ name: string } | { response: Response }> {
-  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const gate0 = startGate(d, { affiliateOk: true }); // an affiliate keeps Products and Academy (AFFILIATE-MENU) // the session and the lock reads start together (src/lib/dashboard-flow.ts)
   const s = await gate0.session;
   if ("response" in s) return s;
   const locked = await gate0.lock;

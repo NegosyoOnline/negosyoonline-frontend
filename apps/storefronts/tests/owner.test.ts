@@ -77,8 +77,8 @@ test("the owner's menu has Orders after Products; so has any other signed-in mem
   assert.deepEqual(bottomItems(true).map((n) => n.label), ["Home", "Products", "Orders", "Partnership", "Command Center"]);
   for (const sales of [false, true]) assert.ok(!bottomItems(false, sales).some((n) => n.key === "command-center"));
   assert.equal(bottomItems(true)[4].path, "/dashboard/command-center/");
-  assert.deepEqual(menuSections(false, false, true).map((s) => s.label), ["Home", "Shop", "Orders"]); // an affiliate never gets it
-  assert.deepEqual(bottomItems(true, false, true).map((n) => n.label), ["Home", "Shop", "Orders"]);
+  assert.deepEqual(menuSections(false, false, true).map((s) => s.label), ["Home", "Products", "Partnership", "Shop"]); // an affiliate never gets Orders
+  assert.deepEqual(bottomItems(true, false, true).map((n) => n.label), ["Home", "Products", "Partnership", "Shop"]);
   assert.equal(bottomItems(true)[2].path, "/dashboard/store-orders/");
   assert.equal(SECTIONS.some((s) => s.key === "store-orders"), false); // never in the static list
   assert.equal(chrome(SITE).owner, undefined);

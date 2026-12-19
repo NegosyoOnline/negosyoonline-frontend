@@ -17,7 +17,7 @@ const readCatalog = (d: Dash, query: NonNullable<ReturnType<typeof parseQuery>>)
 
 /** GET /dashboard/products/ (?category=&q=&sort=) and, with `pathCategory`, /dashboard/products/category/<slug>/. */
 export async function picCatalogPage(d: Dash, pathCategory = ""): Promise<Response> {
-  const gate0 = startGate(d); // the session and the lock reads start together (src/lib/dashboard-flow.ts)
+  const gate0 = startGate(d, { affiliateOk: true }); // an affiliate keeps Products (AFFILIATE-MENU) // the session and the lock reads start together (src/lib/dashboard-flow.ts)
   const url = new URL(d.call.request.url);
   const query = parseQuery(url.searchParams, pathCategory);
   /* The catalog read needs only the member's token, so it starts beside the gate (only with a member cookie: with none the gate redirects and nothing is asked).

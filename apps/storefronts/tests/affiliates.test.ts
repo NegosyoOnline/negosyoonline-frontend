@@ -9,7 +9,6 @@ import path from "node:path";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { accountPage } from "../src/lib/account-flow.ts";
 import { homePage, purchasesPage, resubmitPost } from "../src/lib/dashboard-flow.ts";
-import { picCatalogPage } from "../src/lib/pic-flow.ts";
 import { salesPage } from "../src/lib/sales-flow.ts";
 import { bottomItems, chrome, menuSections, memberDocument, SHOP_ORDERS_PATH, SHOP_PATH } from "../src/views/sante/member.ts";
 import { html } from "../src/lib/html.ts";
@@ -42,23 +41,24 @@ const AFFILIATE = me({ membership_type: "affiliate", capabilities: { sms_marketi
 const PLAIN = me({ membership_type: "member", capabilities: { sms_marketing: false, affiliate: false, store_owner: false } });
 const hrefs = (page: string, scope = /<nav class="pdn"[^]*?<\/nav>/) => [...(scope.exec(page)?.[0] ?? "").matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
 
-test("an affiliate's menus: the bar and the phone bar carry Home, Shop and Orders only; no Products, Partnership, bell, My Purchases or Help; Account Settings and Logout stay", () => {
+test("an affiliate's menus (AFFILIATE-MENU): the bar and the phone bar carry Home, Products, Partnership and Shop; no Orders, bell, My Purchases or Help; Account Settings and Logout stay", () => {
   const view = chrome(SITE, new Date(), { capabilities: { affiliate: true }, membership_type: "affiliate" });
   assert.equal(view.affiliate, true);
-  assert.deepEqual(menuSections(false, false, true).map((s) => [s.label, s.path]), [["Home", "/dashboard/"], ["Shop", "/dashboard/shop/"], ["Orders", "/dashboard/shop/orders/"]]);
-  assert.deepEqual(bottomItems(false, false, true).map((s) => [s.label, s.path]), [["Home", "/dashboard/"], ["Shop", "/dashboard/shop/"], ["Orders", "/dashboard/shop/orders/"]]);
+  const four = [["Home", "/dashboard/"], ["Products", "/dashboard/products/"], ["Partnership", "/dashboard/partnership/"], ["Shop", "/dashboard/shop/"]];
+  assert.deepEqual(menuSections(false, false, true).map((s) => [s.label, s.path]), four);
+  assert.deepEqual(bottomItems(false, false, true).map((s) => [s.label, s.path]), four);
   assert.equal(SHOP_PATH, "/dashboard/shop/");
   assert.equal(SHOP_ORDERS_PATH, "/dashboard/shop/orders/");
   const page = memberDocument(view, { title: "T", member: "Joy Lim", current: "home", content: html``, scripts: [] }).value;
   const bar = hrefs(page);
-  assert.ok(bar.includes("/dashboard/shop/") && bar.includes("/dashboard/shop/orders/") && bar.includes("/dashboard/account/"));
-  for (const gone of ["/dashboard/products/", "/dashboard/partnership/", "/dashboard/command-center/", "/dashboard/purchases/", "/dashboard/help/", "/dashboard/sales/", "/dashboard/store-orders/"]) assert.ok(!page.includes(`href="${gone}"`), gone);
+  assert.ok(bar.includes("/dashboard/products/") && bar.includes("/dashboard/partnership/") && bar.includes("/dashboard/shop/") && bar.includes("/dashboard/account/"));
+  for (const gone of ["/dashboard/shop/orders/", "/dashboard/command-center/", "/dashboard/purchases/", "/dashboard/help/", "/dashboard/sales/", "/dashboard/store-orders/"]) assert.ok(!page.includes(`href="${gone}"`), gone);
   assert.doesNotMatch(page, /data-pdn-bell/);
   assert.match(page, /Account Settings/);
   assert.match(page, /Logout/);
   assert.match(page, /action="\/dashboard\/sign-out\/"/);
   const bottom = hrefs(page, /<nav class="mbn"[^]*?<\/nav>/);
-  assert.deepEqual(bottom, ["/dashboard/", "/dashboard/shop/", "/dashboard/shop/orders/"]);
+  assert.deepEqual(bottom, ["/dashboard/", "/dashboard/products/", "/dashboard/partnership/", "/dashboard/shop/"]);
 });
 
 test("a member's and an owner's menus are unchanged by the affiliate branch", () => {
@@ -101,9 +101,8 @@ test("a member's Home is unchanged by the affiliate redesign: its Discover links
   assert.doesNotMatch(m.value, /\/dashboard\/shop\//);
 });
 
-test("a member-only page sends an affiliate Home with one short line, not an error: Products, My Purchases, Orders (sales)", async () => {
+test("a member-only page sends an affiliate Home with one short line, not an error: My Purchases, Orders (sales)", async () => {
   for (const [run, url] of [
-    [(d: Dash) => picCatalogPage(d), "http://www.santetest.com/dashboard/products/"],
     [(d: Dash) => purchasesPage(d), "http://www.santetest.com/dashboard/purchases/"],
     [(d: Dash) => salesPage(d), "http://www.santetest.com/dashboard/sales/"],
   ] as const) {

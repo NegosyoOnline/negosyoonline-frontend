@@ -70,15 +70,15 @@ const STORE_ORDERS: Section = { key: "store-orders", label: "Orders", path: STOR
 /* ORDERS-PAGE-REWORK R-F5 (z8uq9mq7zw): every other signed-in member gets an "Orders" item too, a read-only list of the sales they closed (/dashboard/sales/). */
 export const SALES_PATH = "/dashboard/sales/";
 const SALES_ORDERS: Section = { key: "sales", label: "Orders", path: SALES_PATH, built: true, menu: true };
-/* A legacy TWC affiliate (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP; Coach Ed, 2026-12-07) is not a member: the bar carries only Home, Shop and Orders (the affiliate's own
-   orders), and the name menu Account Settings and Logout. The two routes are the Shop team's (BILLING owns every /dashboard/shop/* page); the links stay even before that
+/* A legacy TWC affiliate (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP; Coach Ed, 2026-12-07) is not a member: the bar carries Home, Products (Product Information), Partnership (Academy only) and Shop (AFFILIATE-MENU, Coach Ed 2026-12-20; no Orders item, ORDERS-MENU), and the name menu Account Settings and Logout. The two routes are the Shop team's (BILLING owns every /dashboard/shop/* page); the links stay even before that
    branch is merged. Member-only pages send an affiliate back to Home (startGate in lib/dashboard-flow.ts), and the backend answers them 403 affiliate_not_allowed. */
 export const SHOP_PATH = "/dashboard/shop/";
 export const SHOP_ORDERS_PATH = "/dashboard/shop/orders/";
 const AFFILIATE_SECTIONS: Section[] = [
   { key: "home", label: "Home", path: "/dashboard/", built: true, menu: true },
+  { key: "products", label: "Products", path: "/dashboard/products/", built: true, menu: true },
+  { key: "partnership", label: "Partnership", path: PARTNERSHIP_HOME, built: true, menu: true },
   { key: "shop", label: "Shop", path: SHOP_PATH, built: true, menu: true },
-  { key: "shop-orders", label: "Orders", path: SHOP_ORDERS_PATH, built: true, menu: true },
 ];
 /* The Command Center (ClickUp z8uq9m92fv, Coach Ed 2026-12-15): the store owner's own main menu, last in the bar, only when /me says capabilities.store_owner. Like Orders it is not in SECTIONS. */
 export const COMMAND_CENTER_PATH = "/dashboard/command-center/";
@@ -243,9 +243,8 @@ const BOTTOM_ALL: readonly { key: string; label: string; path: string; icon: str
 const BOTTOM_STORE_ORDERS = { key: "store-orders", label: "Orders", path: STORE_ORDERS_PATH, icon: NAV_ICONS.storeOrders };
 const BOTTOM_COMMAND_CENTER = { key: "command-center", label: "Command Center", path: COMMAND_CENTER_PATH, icon: NAV_ICONS.commandCenter };
 const BOTTOM_AFFILIATE = [
-  BOTTOM_ALL[0],
+  ...BOTTOM_ALL,
   { key: "shop", label: "Shop", path: SHOP_PATH, icon: NAV_ICONS.products },
-  { key: "shop-orders", label: "Orders", path: SHOP_ORDERS_PATH, icon: NAV_ICONS.storeOrders },
 ];
 const BOTTOM_SALES = { key: "sales", label: "Orders", path: SALES_PATH, icon: NAV_ICONS.storeOrders };
 /** The bottom bar's items: 3, or 4 with Orders after Products (the owner's store Orders, or another member's closed sales), and for the owner a fifth, the Command Center. */

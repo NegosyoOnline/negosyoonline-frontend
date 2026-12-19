@@ -63,6 +63,29 @@ test("a member's My Purchases carries the \"Orders from your link\" section belo
   assert.equal(new Set(own).size, own.length, "no duplicate ids");
 });
 
+const AFFILIATE = member({ sms_marketing: false, store_owner: false, affiliate: true });
+const ORDERS_PAGE_MARKUP = /ol-tiles|ol-tile\b|po-hero|ol-hero|so-hero|ol-search|ol-table|ol-pager|Your sales|Search order|po-head\b/;
+
+test("ORDERS-MENU-MYPURCHASES-LAYOUT: the member's My Purchases keeps its own design: the link orders are drawn in the purchase timeline's card style, with none of the Orders page's markup", async () => {
+  const f = fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [{ status: 200, body: { orders: [] } }] });
+  const page = await (await purchasesPage(dashOf(f, "http://www.santetest.com/dashboard/purchases/"))).text();
+  const section = /<section class="mp-link-orders"[^]*?<\/section>/.exec(page)![0];
+  assert.match(section, /<div class="mp-timeline mp-link-list" id="po-body"/, "the cards go in the timeline look");
+  assert.doesNotMatch(page, ORDERS_PAGE_MARKUP);
+  assert.doesNotMatch(section, /<table|<input|view-pack-orders|po-hero-on/);
+  assert.match(page, /css\/pack-purchases\.css\?v=[0-9a-f]{8}/);
+});
+
+test("the legacy affiliate's My Purchases is mp cards only: no link-orders section, no Orders page markup, no script of it; the owner's My Purchases has none either", async () => {
+  const f = fake({ "member/me": [AFFILIATE], "member/pack": [{ status: 403, body: { error: { code: "affiliate_not_allowed", message: "No." } } }], "member/orders": [{ status: 403, body: { error: { code: "affiliate_not_allowed", message: "No." } } }] });
+  const res = await purchasesPage(dashOf(f, "http://www.santetest.com/dashboard/purchases/"));
+  assert.equal(res.status, 200);
+  const page = await res.text();
+  assert.match(page, /class="mp-page"/);
+  assert.doesNotMatch(page, ORDERS_PAGE_MARKUP);
+  assert.doesNotMatch(page, /orders-from-your-link|mp-link-orders|po-body|member-sales\.js|owner-dash\.js|pp-dash-sales|sales\/api/);
+});
+
 test("/dashboard/sales/ redirects to the section of My Purchases (for everyone: My Purchases does the sign-in and owner checks); the owner has no such section", async () => {
   const f = fake({});
   for (const token of [TOKEN, ""]) {
@@ -149,10 +172,8 @@ async function openSales(o: { section?: boolean; rows: Record<string, unknown>[]
   for (const f of ["sante-toast.js", "owner-dash.js", "order-address.js", "order-contact.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
   const $ = (id: string) => doc.getElementById(id)!;
-  const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));
-  const cell = (r: N, cls: string) => r.all((n) => n.classList.contains(cls))[0];
-  const tiles = () => $("po-body").all((n) => n.classList.contains("ol-tile"));
-  return { $, rows, cell, tiles, calls, settle, section: () => (section as unknown as { hidden: boolean }).hidden, page: () => doc.body.textContent, body: () => doc.body as N };
+  const rows = () => $("po-body").all((n) => n.classList.contains("mp-event"));
+  return { $, rows, calls, settle, section: () => (section as unknown as { hidden: boolean }).hidden, page: () => doc.body.textContent, body: () => doc.body as N };
 }
 
 test("\"Orders from your link\" stays hidden for a member with no such orders, opens once there is one", async () => {
@@ -163,101 +184,92 @@ test("\"Orders from your link\" stays hidden for a member with no such orders, o
   assert.equal(some.rows().length, 2);
 });
 
-test("the table: Order # | Member | Membership package | Total | Status | Show details, from the sales the member closed", async () => {
-  const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { package: "sale_a", status: "rejected" }), sale("o3", "SMP3", { package: "sale_b", status: "ready" })] });
-  const th = t.$("po-body").all((n) => n.classList.contains("ol-th"))[0];
-  assert.deepEqual(th.all((n) => n.tagName === "SPAN").map((n) => n.textContent), ["Order #", "Member", "Item", "Total", "Status", "Show details"]);
-  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-pkg").textContent), ["SMP · Regular", "SMP · Offer · Option A", "SMP · Offer · Option B"]);
-  assert.equal(t.cell(t.rows()[1], "c-pkg").getAttribute("title"), "Santé Membership Package, Upgrade Sale Package A");
-  assert.ok(!t.$("po-body").textContent.includes("Santé Membership Package"), "no package chip under the order number");
-  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-cus").textContent), ["Member SMP1", "Member SMP2", "Member SMP3"]);
-  assert.equal(t.cell(t.rows()[0], "c-tot").textContent, "₱1,488.00");
-  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-sta").textContent), ["Under review", "Rejected", "Verified"]); // no shipping: ready is just Verified
+const pillOf = (r: N) => r.all((n) => n.classList.contains("mp-pill"))[0];
+const toggleOf = (r: N) => r.all((n) => n.tagName === "BUTTON" && (n.textContent === "View order" || n.textContent === "Hide details"))[0];
+const ORDERS_PAGE = ["ol-tiles", "ol-tile", "ol-hero", "po-hero", "ol-search", "ol-tools", "ol-table", "ol-row", "ol-th", "ol-pager", "ol-clear", "so-hero"];
+
+test("each order from the link is a My Purchases card: headline, status pill, date, order number line, total and View order; no banner, status cards, search or table", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { package: "sale_a", status: "rejected" }), sale("o3", "SMP3", { package: "sale_b", status: "ready" })], counts: { review: 1 } });
+  const cls = (r: N, c: string) => r.all((n) => n.classList.contains(c));
+  assert.equal(t.rows().length, 3);
+  for (const r of t.rows()) assert.equal(r.tagName, "ARTICLE");
+  assert.deepEqual(t.rows().map((r) => cls(r, "mp-event-top")[0].all((n) => n.tagName === "B")[0].textContent), ["Santé Membership Package, Regular", "Santé Membership Package, Upgrade Sale Package A", "Santé Membership Package, Upgrade Sale Package B"]);
+  assert.deepEqual(t.rows().map((r) => pillOf(r).textContent), ["Under review", "Rejected", "Verified"]); // no shipping: ready is just Verified
+  assert.deepEqual(t.rows().map((r) => pillOf(r).classList.contains("mp-pill-warn") ? "warn" : pillOf(r).classList.contains("mp-pill-rej") ? "rej" : "ok"), ["warn", "rej", "ok"]);
+  assert.ok(t.rows()[1].classList.contains("mp-event-rej"));
+  assert.deepEqual(t.rows().map((r) => cls(r, "mp-event-mid")[0].textContent), ["SMP1 · Member SMP1", "SMP2 · Member SMP2", "SMP3 · Member SMP3"]);
+  assert.deepEqual(t.rows().map((r) => cls(r, "mp-amt")[0].textContent), ["₱1,488.00", "₱1,488.00", "₱1,488.00"]);
+  assert.match(cls(t.rows()[0], "mp-event-date")[0].textContent, /^Dec 4, 2026$/);
+  assert.deepEqual(t.rows().map((r) => toggleOf(r).textContent), ["View order", "View order", "View order"]);
+  assert.ok(toggleOf(t.rows()[0]).classList.contains("mp-rcpt"));
+  const body = t.$("po-body");
+  for (const c of ORDERS_PAGE) assert.equal(body.all((n) => n.classList.contains(c)).length, 0, c);
+  assert.equal(body.all((n) => n.tagName === "INPUT" || n.tagName === "TABLE").length, 0, "no search box, no table");
+  assert.doesNotMatch(body.textContent, /Your sales|Under review.*Needs attention.*Verified.*Rejected \/ RTS|Search/);
+  const read = t.calls.filter((c) => c.startsWith("GET "));
+  assert.ok(read.every((c) => !/status=|q=/.test(c)), "no filter or search is asked of the server");
 });
 
-test("the status cards filter the member's own list through the backend, click again clears, the chosen card is marked", async () => {
-  const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { status: "rejected" })], counts: { review: 1, needs_attention: 0, verified: 0, rejected_rts: 1 } });
-  assert.deepEqual(t.tiles().map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Verified", "Rejected / RTS"]);
-  assert.deepEqual(t.tiles().map((n) => n.all((x) => x.classList.contains("n"))[0].textContent), ["1", "0", "0", "1"]);
-  t.tiles()[0].fire("click"); await t.settle();
-  assert.ok(t.calls.some((c) => /status=review/.test(c)));
-  assert.deepEqual(t.rows().map((r) => t.cell(r, "ol-no").textContent), ["SMP1"]);
-  assert.ok(t.tiles()[0].classList.contains("active") && t.tiles()[0].getAttribute("aria-pressed") === "true");
-  t.tiles()[0].fire("click"); await t.settle();
-  assert.equal(t.rows().length, 2);
-  const five = await openSales({ rows: [sale("o1", "SMP1")], shipping: true });
-  assert.deepEqual(five.tiles().map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Ready to ship", "Shipped", "Delivered", "Rejected / RTS"]);
-  const ret = await openSales({ rows: [sale("o9", "SMP9", { status: "returned" })], shipping: true });
-  assert.equal(ret.rows()[0].all((n) => n.classList.contains("c-sta"))[0].textContent, "Returned");
-});
-
-test("Show details shows only the member's details the backend returns, and nothing here changes anything", async () => {
+test("View order opens the card's Details: the order, the buyer and the whole delivery address the backend sends, and nothing here changes anything", async () => {
   const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready" })], shipping: true });
-  const row = t.rows()[0];
-  const wrapOf = () => t.rows()[0].parentNode!;
-  const buttons = (n: N) => n.all((x) => x.tagName === "BUTTON").map((b) => b.textContent || b.getAttribute("aria-label"));
-  assert.deepEqual(buttons(wrapOf()), ["Show details"]);
-  t.cell(row, "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
-  const all = wrapOf();
-  const text = all.all((n) => n.classList.contains("mc-detail"))[0].textContent;
-  for (const v of ["Joy Dela Cruz", "joyd", "+639171112222", "joy@example.test", "Rey Receiver", "09171234567", "12 Kalayaan St, Brgy Kapitolyo, Pasig, Metro Manila, 1603", "Blue gate"]) assert.ok(text.includes(v), v);
+  const row = () => t.rows()[0];
+  const buttons = (n: N) => n.all((x) => x.tagName === "BUTTON").map((b) => b.textContent);
+  assert.deepEqual(buttons(row()), ["View order"]);
+  assert.ok(!row().all((n) => n.classList.contains("mp-fold")).length, "closed: no fold");
+  toggleOf(row()).fire("click"); await t.settle();
+  const fold = row().all((n) => n.classList.contains("mp-fold"))[0];
+  assert.ok(fold, "the Details fold of the card");
+  assert.equal(fold.all((n) => n.tagName === "DL" && n.classList.contains("mp-dl")).length, 1);
+  const text = fold.textContent;
+  for (const v of ["SMP1", "Joy Dela Cruz", "joyd", "+639171112222", "joy@example.test", "Rey Receiver", "09171234567", "12 Kalayaan St, Brgy Kapitolyo, Pasig, Metro Manila, 1603", "Blue gate", "Regular · ₱1,488", "₱1,488.00", "Ready to ship"]) assert.ok(text.includes(v), v);
   assert.ok(!/[*•]/.test(text), "nothing masked");
-  assert.doesNotMatch(all.textContent, /Approve|Reject|Book to courier|Register|Help this member|Start registration|Mark delivered|Add shipment/);
-  assert.deepEqual(buttons(all), ["Hide details", "Update"], "the only write beside Add shipping details is the contact Update");
+  assert.equal((text.match(/\(not yet verified\)/g) ?? []).length, 1, "the pending email is marked");
+  assert.doesNotMatch(row().textContent, /Approve|Reject\b|Book to courier|Register|Help this member|Start registration|Mark delivered|Add shipment/);
+  assert.deepEqual(buttons(row()), ["Hide details", "Update"], "the only write beside Add shipping details is the contact Update");
+  assert.equal(toggleOf(row()).getAttribute("aria-expanded"), "true");
   assert.ok(t.calls.every((c) => c.startsWith("GET ")), "only reads");
+  toggleOf(row()).fire("click"); await t.settle();
+  assert.ok(!row().all((n) => n.classList.contains("mp-fold")).length, "Hide details closes the fold");
 });
 
-test("Show details opens one order at a time", async () => {
+test("an order can be open next to another one: each card has its own Details", async () => {
   const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2")] });
-  t.cell(t.rows()[0], "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
-  assert.ok(t.rows()[0].parentNode!.classList.contains("is-open"));
-  assert.ok(!t.rows()[1].parentNode!.classList.contains("is-open"));
-  t.cell(t.rows()[1], "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
-  assert.ok(!t.rows()[0].parentNode!.classList.contains("is-open"), "the first one closed");
-  assert.ok(t.rows()[1].parentNode!.classList.contains("is-open"));
-  assert.equal(t.$("po-body").all((n) => n.classList.contains("mc-detail")).length, 1);
+  toggleOf(t.rows()[0]).fire("click"); await t.settle();
+  toggleOf(t.rows()[1]).fire("click"); await t.settle();
+  assert.equal(t.$("po-body").all((n) => n.classList.contains("mp-fold")).length, 2);
 });
 
-test("no sales: the empty state says No sales yet.", async () => {
-  const t = await openSales({ rows: [] });
-  assert.match(t.$("po-body").textContent, /No sales yet\./);
+test("no orders: the section stays hidden and draws no card, no empty banner", async () => {
+  const t = await openSales({ section: true, rows: [] });
   assert.equal(t.rows().length, 0);
+  assert.equal(t.$("po-body").textContent, "");
+  assert.equal(t.section(), true);
 });
 
-test("10 orders a page with the same pager as the owner's Orders: Next and Previous ask the server for the page, a filter or search goes back to page 1, the cards stay as the server counted", async () => {
+test("10 orders a page: a plain Show more adds the next page under the cards, until the server has no more; there is no pager, filter or search", async () => {
   const many = Array.from({ length: 23 }, (_, i) => sale(`o${i + 1}`, `SMP${String(i + 1).padStart(2, "0")}`, i % 2 ? { status: "rejected" } : {}));
   const t = await openSales({ rows: many, counts: { review: 12, rejected: 11 } });
-  const nos = () => t.rows().map((r) => t.cell(r, "ol-no").textContent);
-  const pg = () => t.$("po-body").all((n) => n.classList.contains("ol-pg"))[0];
-  const pbtn = (label: string) => t.$("po-body").all((n) => n.classList.contains("ol-pager"))[0].all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
-  const off = (b: N) => (b as unknown as { disabled: boolean }).disabled;
+  const nos = () => t.rows().map((r) => r.all((n) => n.classList.contains("mp-event-mid"))[0].textContent.split(" · ")[0]);
+  const more = () => t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Show more")[0];
   assert.equal(t.rows().length, 10);
-  assert.equal(pg().textContent, "Page 1");
-  assert.ok(off(pbtn("Previous")) && !off(pbtn("Next")));
-  assert.ok(!t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Show more").length, "no Show more");
-  pbtn("Next").fire("click"); await t.settle();
+  assert.ok(more());
+  more().fire("click"); await t.settle();
   assert.ok(t.calls.some((c) => /page=2/.test(c)));
-  assert.equal(pg().textContent, "Page 2");
-  assert.equal(nos()[0], "SMP11", "the page replaces the rows");
-  pbtn("Next").fire("click"); await t.settle();
-  assert.equal(t.rows().length, 3);
-  assert.ok(off(pbtn("Next")) && !off(pbtn("Previous")));
-  pbtn("Previous").fire("click"); await t.settle();
-  assert.equal(pg().textContent, "Page 2");
-  t.tiles()[0].fire("click"); await t.settle(); // a card: page 1 again
-  assert.ok(!t.$("po-body").all((n) => n.classList.contains("ol-pg")).length || pg().textContent === "Page 1");
-  assert.equal(t.tiles()[0].all((n) => n.classList.contains("n"))[0].textContent, "12", "the card counts are the server's, over all orders");
+  assert.equal(t.rows().length, 20, "the next page is added, the first stays");
+  assert.equal(nos()[0], "SMP01"); assert.equal(nos()[10], "SMP11");
+  more().fire("click"); await t.settle();
+  assert.equal(t.rows().length, 23);
+  assert.ok(!more(), "no more pages: no Show more");
   const few = await openSales({ rows: many.slice(0, 5) });
-  assert.equal(few.$("po-body").all((n) => n.classList.contains("ol-pager")).length, 0, "one page: no pager");
+  assert.ok(!few.$("po-body").all((n) => n.textContent === "Show more").length, "one page: no Show more");
+  for (const c of ORDERS_PAGE) assert.equal(t.$("po-body").all((n) => n.classList.contains(c)).length, 0, c);
 });
 
-test("a long Member value wraps inside its column: the member's row is an ol-row whose c-cus cell gets the shared wrap from 900px up", async () => {
-  const t = await openSales({ rows: [sale("o1", "SMP1", { member_name: "rosa.dist.very.long.unbroken.address@example.test" })] });
-  const r = t.rows()[0];
-  assert.ok(r.classList.contains("ol-row"));
-  assert.equal(t.cell(r, "c-cus").textContent, "rosa.dist.very.long.unbroken.address@example.test");
-  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-orders.css"), "utf8");
-  assert.match(css, /@media \(min-width:900px\)\{\s*\.sms-app \.ol-row \.c-cus\{min-width:0;overflow-wrap:anywhere;word-break:break-word\}/);
+test("the script draws the Orders page's markup nowhere: no hero, status cards, search, table or pager in the file", () => {
+  const js = readFileSync(path.join(PUBLIC, "js", "member-sales.js"), "utf8");
+  for (const w of ["ol-tiles", "ol-tile", "ol-hero", "po-hero", "ol-search", "ol-table", "ol-pager", "so-hero", "Your sales", "STAGES", "Search orders", "mc-rowwrap"]) assert.ok(!js.includes(w), w);
+  assert.match(js, /"mp-event/); assert.match(js, /mp-pill mp-pill-/); assert.match(js, /"mp-amt"/); assert.match(js, /"mp-fold"/);
+  assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|document\.write/);
 });
 
 test("the proxy posts the address body to member/sales/<id>/address/ and passes a 409 and a 422 on", async () => {
@@ -274,7 +286,7 @@ test("the proxy posts the address body to member/sales/<id>/address/ and passes 
 const GOODA: Record<string, string> = { receiver_name: "Ana Santos", receiver_mobile: "917 555 0705", province: "Rizal", city: "Antipolo", barangay: "San Roque", zip: "1870", line: "12 Mabini St, Unit 3B", landmark: "Near the barangay hall" };
 async function openAddr(extra: Record<string, unknown> = {}, address?: { status: number; body: unknown }) {
   const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready", needs_attention: true, missing_address: true, state_version: 3, ...extra })], address });
-  t.rows()[0].all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Show details")[0].fire("click"); await t.settle();
+  t.rows()[0].all((n) => n.tagName === "BUTTON" && n.textContent === "View order")[0].fire("click"); await t.settle();
   const open = t.$("po-body").all((n) => n.getAttribute("id") === "ad-open-o1")[0];
   return { t, open };
 }
@@ -284,28 +296,31 @@ const saveBtn = (t: Awaited<ReturnType<typeof openSales>>) => t.body().all((n) =
 test("ORDERS-LOCAL-FEEDBACK-4: a paid order with no shipping details wears the Needs attention chip (the card's count), Ready to ship only when it can be booked, and it turns back once the address is added", async () => {
   const rows = [sale("o1", "SMP1", { status: "ready", needs_attention: true, missing_address: true, state_version: 3 }), sale("o2", "SMP2", { status: "ready", needs_attention: false, missing_address: false }), sale("o3", "SMP3", { status: "ready", missing_address: true }), sale("o4", "SMP4", { status: "review", needs_attention: true }), sale("o5", "SMP5", { status: "shipped", needs_attention: false, missing_address: false })];
   const five = await openSales({ rows, shipping: true });
-  assert.deepEqual(five.rows().map((r) => five.cell(r, "c-sta").textContent), ["Needs attention", "Ready to ship", "Needs attention", "Under review", "Shipped"]);
+  assert.deepEqual(five.rows().map((r) => pillOf(r).textContent), ["Needs attention", "Ready to ship", "Needs attention", "Under review", "Shipped"]);
   const three = await openSales({ rows: rows.slice(0, 2) });
-  assert.deepEqual(three.rows().map((r) => three.cell(r, "c-sta").textContent), ["Needs attention", "Verified"]);
+  assert.deepEqual(three.rows().map((r) => pillOf(r).textContent), ["Needs attention", "Verified"]);
   const { t, open } = await openAddr();
-  assert.equal(t.cell(t.rows()[0], "c-sta").textContent, "Needs attention");
+  assert.equal(pillOf(t.rows()[0]).textContent, "Needs attention");
   open!.fire("click"); await t.settle();
   fillA(t, GOODA); saveBtn(t).fire("click"); await t.settle();
-  assert.equal(t.cell(t.rows()[0], "c-sta").textContent, "Verified", "address added: the chip is no longer Needs attention");
+  assert.equal(pillOf(t.rows()[0]).textContent, "Verified", "address added: the chip is no longer Needs attention");
 });
 
 test("Add shipping details on the Sales view: only when the order has no address; saves with state_version and the order stops needing it", async () => {
   const none = await openSales({ rows: [sale("o1", "SMP1", { status: "ready", missing_address: false })] });
-  none.rows()[0].all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Show details")[0].fire("click"); await none.settle();
+  none.rows()[0].all((n) => n.tagName === "BUTTON" && n.textContent === "View order")[0].fire("click"); await none.settle();
   assert.ok(!none.$("po-body").textContent.includes("Add shipping details"));
   const { t, open } = await openAddr();
-  assert.ok(open, "button is in the Delivery card");
+  assert.ok(open, "the button is in the order's Details");
+  assert.ok(open.classList.contains("mp-rcpt"), "in the My Purchases action style");
+  assert.match(t.rows()[0].textContent, /no shipping details yet/);
+  assert.ok(t.rows()[0].all((n) => n.getAttribute("id") === "ct-open-o1").length === 1, "the contact Update beside it");
   open.fire("click"); await t.settle();
   fillA(t, GOODA); saveBtn(t).fire("click"); await t.settle();
   const post = t.calls.filter((c) => c.startsWith("POST") && /address\/ /.test(c));
   assert.equal(post.length, 1);
   assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { state_version: 3, receiver_name: "Ana Santos", receiver_mobile: "09175550705", line: "12 Mabini St, Unit 3B", province: "Rizal", city: "Antipolo", barangay: "San Roque", landmark: "Near the barangay hall", zip: "1870" });
-  assert.ok(t.$("po-body").textContent.includes("Receiver name"), "the Delivery card now shows the address");
+  assert.ok(t.$("po-body").textContent.includes("12 Mabini St"), "the Details now show the address");
   assert.ok(!t.page().includes("Save shipping details") && !saveBtn(t), "the pop-up closes after the save");
 });
 
@@ -337,7 +352,7 @@ test("Sales Show details: the Member card shows the full Email with Update; the 
   const t = await openSales({ rows: [sale("o1", "SMP1", { status: "verified" })] });
   const open = () => t.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click");
   open(); await t.settle();
-  const wrap = () => t.rows()[0].parentNode!;
+  const wrap = () => t.rows()[0];
   const btn = (label: string) => wrap().all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
   assert.ok(wrap().textContent.includes("joy@example.test"));
   assert.equal((wrap().textContent.match(/\(not yet verified\)/g) ?? []).length, 1, "the pending email is marked");
@@ -364,14 +379,14 @@ test("Sales Show details: the Member card shows the full Email with Update; the 
 test("Sales Update: 422 and 409 field messages show under the fields, and another 409 shows its message", async () => {
   const bad = await openSales({ rows: [sale("o1", "SMP1", { status: "verified" })], contact: { status: 422, body: { code: "invalid", message: "Check.", fields: { new_email: "That email is already used by another member." } } } });
   bad.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await bad.settle();
-  const w = () => bad.rows()[0].parentNode!;
+  const w = () => bad.rows()[0];
   w().all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await bad.settle();
   const em = bad.body().all((n) => n.getAttribute("name") === "new_email")[0]; em.value = "x@example.test"; em.fire("input");
   bad.body().all((n) => n.tagName === "BUTTON" && n.textContent === "Continue")[0].fire("click"); await bad.settle();
   assert.match(bad.body().textContent, /already used by another member/);
   const closed = await openSales({ rows: [sale("o1", "SMP1", { status: "verified" })], contact: { status: 409, body: { code: "member_closed", message: "This member's account is closed." } } });
   closed.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await closed.settle();
-  const c = () => closed.rows()[0].parentNode!;
+  const c = () => closed.rows()[0];
   c().all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await closed.settle();
   const mo = closed.body().all((n) => n.getAttribute("name") === "new_mobile")[0]; mo.value = "9171234567"; mo.fire("input");
   closed.body().all((n) => n.tagName === "BUTTON" && n.textContent === "Continue")[0].fire("click"); await closed.settle();
@@ -382,11 +397,11 @@ test("Sales: Update is gone for a shipped order and follows the API flag when it
   for (const over of [{ status: "shipped" }, { status: "delivered" }, { status: "verified", contact_update_allowed: false }]) {
     const t = await openSales({ rows: [sale("o1", "SMP1", over)] });
     t.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
-    const w = t.rows()[0].parentNode!;
+    const w = t.rows()[0];
     assert.ok(w.textContent.includes("joy@example.test"), JSON.stringify(over));
     assert.ok(!w.all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, JSON.stringify(over));
   }
   const on = await openSales({ rows: [sale("o1", "SMP1", { status: "shipped", contact_update_allowed: true })] });
   on.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await on.settle();
-  assert.equal(on.rows()[0].parentNode!.all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, 1, "contact_update_allowed wins over the status");
+  assert.equal(on.rows()[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, 1, "contact_update_allowed wins over the status");
 });

@@ -365,7 +365,7 @@ test("no delivery block, picker script or sheet while needs_address is false", a
   assert.doesNotMatch(body, /Delivery details/);
   assert.doesNotMatch(body, /name="receiver_name"|name="landmark"|data-pp-pick-mount/);
   /* the registration form brings no picker of its own; the page's other scripts (the "Orders from your link" section, ORDERS-MENU) may load pack-address.js and pack-picker.css for their own dialogs */
-  const bare = body.replace(/<section class="mp-link-orders"[^]*?<\/section>\s*<\/section>/, "");
+  const bare = body.replace(/<section class="mp-link-orders"[^]*?<\/section>/, "");
   assert.doesNotMatch(bare, /data-pp-pick-mount|Delivery details/);
 });
 

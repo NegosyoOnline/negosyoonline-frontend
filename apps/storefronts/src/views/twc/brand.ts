@@ -9,3 +9,13 @@ export const TWC_MEMBER_BRAND = {
   /** The TWC secondary (horizontal) logo, white on the navy header. */
   logo: "img/twc-logo-horizontal-light.svg",
 };
+
+/** The brand files the head tags and the share card use (src/lib/seo.ts SeoBrand). The one place a TWC page's tab icon, touch icon and share image are named
+    (ClickUp z8uq9m92fv, TWC-TAB-ICON): every head builder reads it, none names a favicon of its own. */
+export const TWC_BRAND = {
+  favicon: "img/twc-favicon-32.png",
+  touch: "img/twc-touch-180.png",
+  share: "img/twc-share-1200x630.jpg",
+  shareAlt: "Techno Wealth Creators logo",
+  logo: "img/twc-logo.webp",
+};

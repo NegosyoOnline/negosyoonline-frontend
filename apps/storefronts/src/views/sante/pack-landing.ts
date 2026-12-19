@@ -7,6 +7,7 @@
 import { html, type Markup } from "../../lib/html.ts";
 import { asset } from "../../lib/assets.ts";
 import { LANDING_PATH, organizationLd, productLd, seoHead } from "../../lib/seo.ts";
+import { TWC_BRAND } from "../twc/brand.ts";
 import { packDocument, type PackCtx } from "./pack-page.ts";
 
 
@@ -352,6 +353,7 @@ export function landingDescription(c: PackCtx): string {
 export function landingSeo(c: PackCtx, host: string, pack: { price_centavos: number; currency: string; available: boolean }): Markup {
   return seoHead({
     host, path: LANDING_PATH, title: `Membership Pack | ${c.store_name}`, description: landingDescription(c), storeName: c.store_name,
+    ...(c.brand === "twc" ? { brand: TWC_BRAND } : {}), // a TWC site's landing page carries the TWC icons, never the Santé fallback (ClickUp z8uq9m92fv)
     jsonLd: [organizationLd(host, c.store_name), productLd(host, pack)],
   });
 }

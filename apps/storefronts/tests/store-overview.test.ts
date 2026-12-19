@@ -144,7 +144,7 @@ test("given figures, the script draws them (the v2 shape)", () => {
     pipeline: { awaiting_approval: 2, for_booking: 1, shipping: 3, delivered_month: 0, rejected_rts_month: 0, month_label: "December", return_rate_pct: 0 }, funnels: [{ name: "Preferred Pack", landing: 10, checkout: 5, purchased: 1, landing_to_purchased_pct: 10, checkout_to_purchased_pct: 20 }] } });
   assert.ok(t.body.textContent.includes("₱12,500"));
   assert.deepEqual(has(t.body, "ov-pill").map((n: { textContent: string }) => n.textContent), ["4"]);
-  assert.ok(t.body.textContent.includes("Return / rejection rate this month: 0.0%"));
+  assert.ok(!t.body.textContent.includes("Return / rejection rate") && !t.body.textContent.includes("rate this month"));
   assert.ok(t.body.textContent.includes("Preferred Pack"));
 });
 

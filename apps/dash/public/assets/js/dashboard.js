@@ -576,9 +576,6 @@
       });
       box.appendChild(list);
       box.appendChild(el("p", { "class": "ov-pipe-legend" }, "Gold = your move (book). Blue = courier."));
-      var rate = num(p.return_rate_pct), rr = el("p", { "class": "ov-return-rate" }, "Return / rejection rate this month: ");
-      rr.appendChild(el("strong", {}, rate === null ? "—" : rate.toFixed(1) + "%"));
-      box.appendChild(rr);
       return box;
     }
 
@@ -675,14 +672,8 @@
     var x = typeof m === "string" ? /^(\d{4})-(\d{2})$/.exec(m) : null;
     return x && +x[2] >= 1 && +x[2] <= 12 ? MONTHS[+x[2] - 1] + " " + x[1] : "";
   }
-  /* an ISO time -> "Dec 1" on the Manila calendar; "" when unreadable */
-  function manilaDay(iso) {
-    var d = typeof iso === "string" ? new Date(iso) : null;
-    if (!d || isNaN(d.getTime())) return "";
-    try { return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric" }).format(d); } catch (e) { return ""; }
-  }
 
-  /* Top products (ClickUp z8uq9mvk4d): source "sns" = the uploaded SNS file's totals for month_label (units + orders; peso only as a flagged estimate);
+  /* Top products (ClickUp z8uq9mvk4d): source "sns" = the uploaded SNS file's totals for month_label (units only; peso only as a flagged estimate);
      anything else (source "orders" or absent on an older API) = today's verified-order figures (units + sales). */
   function topProducts(k) {
     var t = obj(k.top_products), items = Array.isArray(t.items) ? t.items.slice(0, 5) : [];
@@ -693,13 +684,12 @@
     var head = D.el("div", { "class": "ov-mon-head" });
     var ht = D.el("div", { "class": "ov-mon-title" });
     ht.appendChild(D.el("h2", { id: "h-tp" }, sns ? (month ? "Top products · " + month : "Top products") : "Top products this month"));
-    ht.appendChild(D.el("p", {}, sns ? "Your best sellers, one row per SKU." : "Your best sellers by units sold."));
-    if (sns) { var day = manilaDay(t.uploaded_at); ht.appendChild(D.el("p", { "class": "ov-tp-src" }, day ? "From your SNS file, uploaded " + day : "From your SNS file")); }
+    if (!sns) ht.appendChild(D.el("p", {}, "Your best sellers by units sold."));
     head.appendChild(ht);
     card.appendChild(head);
     var table = D.el("table", { "class": "ov-tp-table" });
     var hr = D.el("tr", {});
-    (sns ? (est ? [["Product", ""], ["Sold", "ov-num"], ["Orders", "ov-num"], ["Sales", "ov-num"]] : [["Product", ""], ["Sold", "ov-num"], ["Orders", "ov-num"]]) : [["Product", ""], ["Units", "ov-num"], ["Sales", "ov-num"]]).forEach(function (c) { hr.appendChild(D.el("th", { scope: "col", "class": c[1] }, c[0])); });
+    (sns ? (est ? [["Product", ""], ["Sold", "ov-num"], ["Sales", "ov-num"]] : [["Product", ""], ["Sold", "ov-num"]]) : [["Product", ""], ["Units", "ov-num"], ["Sales", "ov-num"]]).forEach(function (c) { hr.appendChild(D.el("th", { scope: "col", "class": c[1] }, c[0])); });
     var th = D.el("thead", {}); th.appendChild(hr); table.appendChild(th);
     var tb = D.el("tbody", {});
     items.forEach(function (it, i) {
@@ -710,9 +700,8 @@
       first.appendChild(cell);
       tr.appendChild(first);
       if (sns) {
-        var u = cnt(it.units), o = cnt(it.orders);
+        var u = cnt(it.units);
         tr.appendChild(D.el("td", { "class": "ov-num" }, whole(u) + " sold"));
-        tr.appendChild(D.el("td", { "class": "ov-num" }, whole(o) + (o === 1 ? " order" : " orders")));
         if (est) tr.appendChild(D.el("td", { "class": "ov-num" }, peso(it.sales) ? "≈" + peso(it.sales) : "-"));
       } else {
         tr.appendChild(D.el("td", { "class": "ov-num" }, whole(it.units)));

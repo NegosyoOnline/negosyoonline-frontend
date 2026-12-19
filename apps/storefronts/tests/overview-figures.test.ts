@@ -107,8 +107,9 @@ test("with a payload: all five cards draw, pesos are whole, nulls read - and the
   assert.ok(body.includes("−12% vs last month") && body.includes("November 2026"));
   assert.deepEqual(text(t.has("ov-need-num")), ["2", "1", "5", "4"]);
   assert.deepEqual(text(t.has("ov-pill")), ["12"]);
-  for (const s of ["Order pipeline · December", "Delivered", "Return / rejection rate this month: —", "Daily sales — last 30 days", "₱900 total", "Top products this month", "Barley Pack", "₱18,000", "Preferred Pack", "Counted once per visitor."]) assert.ok(body.includes(s), s);
-  assert.doesNotMatch(body, /Awaiting approval|\(approve/);
+  for (const s of ["Order pipeline · December", "Delivered", "Daily sales — last 30 days", "₱900 total", "Top products this month", "Barley Pack", "₱18,000", "Preferred Pack", "Counted once per visitor."]) assert.ok(body.includes(s), s);
+  assert.doesNotMatch(body, /Awaiting approval|\(approve|Return \/ rejection rate/);
+  assert.equal(t.has("ov-return-rate").length, 0);
   assert.doesNotMatch(body, /earning|withdraw|COD|Money to watch|Order Monitoring|Store visits/i);
   assert.equal(t.panel.childNodes.length, 1);
 });
@@ -323,7 +324,7 @@ test("Daily sales fills the row: the card is a flex column, the chart grows from
   assert.match(css, /\.sms-app \.ov-bars \{ flex: none; height: 110px; min-height: 110px; \}/);
 });
 
-/* ---- Top products from the uploaded SNS file (ClickUp z8uq9mvk4d): per SKU, "N sold" + "N orders"; the order-based card is unchanged ---- */
+/* ---- Top products from the uploaded SNS file (ClickUp z8uq9mvk4d): per SKU, "N sold" only; the order-based card is unchanged ---- */
 const SNS_TP = { items: [{ name: "Santé Barley Canister (200g) with Stevia 3+1", units: 12, orders: 5 }, { name: "Santé Barley Canister (200g) with Stevia 3+2", units: 1, orders: 1 }],
   source: "sns", month: "2026-11", month_label: "November 2026", uploaded_at: "2026-12-01T20:00:00Z" };
 async function tpOf(tp: unknown) {
@@ -332,19 +333,22 @@ async function tpOf(tp: unknown) {
   await tick();
   const card = t.has("ov-tp")[0];
   const rows = card.all((x) => x.tagName === "TR").slice(1).map((r) => r.all((c) => c.tagName === "TD").map((c) => c.textContent));
-  return { text: card.textContent, rows };
+  const heads = card.all((x) => x.tagName === "TH").map((c) => c.textContent);
+  return { text: card.textContent, rows, heads };
 }
 
-test("Top products, source sns: month header, upload day (Manila), each SKU its own row in full with N sold and N orders, no peso figure", async () => {
-  const { text: t, rows } = await tpOf(SNS_TP);
-  assert.ok(t.includes("Top products · November 2026") && t.includes("From your SNS file, uploaded Dec 2"));
-  assert.deepEqual(rows, [["1Santé Barley Canister (200g) with Stevia 3+1", "12 sold", "5 orders"], ["2Santé Barley Canister (200g) with Stevia 3+2", "1 sold", "1 order"]]);
-  assert.doesNotMatch(t, /₱|≈|estimates|Units/);
+test("Top products, source sns: month header, no subtitle lines, each SKU its own row in full with N sold only (no Orders column), no peso figure", async () => {
+  const { text: t, rows, heads } = await tpOf(SNS_TP);
+  assert.ok(t.includes("Top products · November 2026"));
+  assert.doesNotMatch(t, /From your SNS file|uploaded|Your best sellers|one row per SKU/);
+  assert.deepEqual(rows, [["1Santé Barley Canister (200g) with Stevia 3+1", "12 sold"], ["2Santé Barley Canister (200g) with Stevia 3+2", "1 sold"]]);
+  assert.deepEqual(heads, ["Product", "Sold"]);
+  assert.doesNotMatch(t, /Orders|\d orders?\b|₱|≈|estimates|Units/);
 });
 
 test("Top products, sns with the estimate switch: a Sales column with ≈ and the split-by-units note", async () => {
   const { text: t, rows } = await tpOf({ ...SNS_TP, items: SNS_TP.items.map((i, n) => ({ ...i, sales: n ? 500 : 3600, estimate: true })) });
-  assert.deepEqual(rows.map((r) => r.slice(1)), [["12 sold", "5 orders", "≈₱3,600"], ["1 sold", "1 order", "≈₱500"]]);
+  assert.deepEqual(rows.map((r) => r.slice(1)), [["12 sold", "≈₱3,600"], ["1 sold", "≈₱500"]]);
   assert.ok(t.includes("Peso amounts are estimates (split by units)"));
 });
 
@@ -364,7 +368,7 @@ test("Top products: missing fields never read undefined or NaN", async () => {
   for (const tp of [{ source: "sns", items: [{}, { name: "X" }, { units: "a", orders: null }] }, { source: "sns", items: [{ name: "Y", estimate: true }], uploaded_at: "bad", month: "x" }]) {
     const { text: t } = await tpOf(tp);
     assert.doesNotMatch(t, /undefined|NaN|null/);
-    assert.ok(t.includes("0 sold") && t.includes("0 orders"));
+    assert.ok(t.includes("0 sold") && !t.includes("orders"));
   }
 });
 

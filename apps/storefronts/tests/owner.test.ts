@@ -98,7 +98,7 @@ test("the owner sees 4 items (with the Command Center) and a member 3 on the des
   assert.deepEqual(labels(navOf(plain, '<ul class="pdn-links"')), ["Home", "Products", "Partnership"]);
   assert.deepEqual(labels(navOf(plain, '<nav class="mbn"')), ["Home", "Products", "Partnership"]);
   assert.doesNotMatch(plain, /href="\/dashboard\/(store-orders|command-center|sales)\/|Command Center/); // no nav item for a non-owner
-  assert.match(plain, /id="orders-from-your-link"[^>]* hidden/); // a member's My Purchases carries the section, hidden until it has an order
+  assert.doesNotMatch(plain, /orders-from-your-link|mp-link-orders/); // a member's link orders are cards of the My Purchases timeline (none here), never a section
   assert.doesNotMatch(plain, /mbn-five/);
   const old = await run(member(undefined)); // an older API answer: no capabilities at all
   assert.equal(old, plain);

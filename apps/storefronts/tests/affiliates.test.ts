@@ -185,22 +185,41 @@ test("an affiliate with a rejected upgrade order: Home goes to the rejected paym
   assert.doesNotMatch(body, /data-affiliate-upgrade/);
 });
 
-test("an affiliate with no order keeps the promo; My Purchases opens for them (ORDERS-MENU) with only their Affiliate Shop orders, no membership card, and no member-only read", async () => {
+test("an affiliate with no order keeps the promo; My Purchases opens for them (ORDERS-MENU-MYPURCHASES-LAYOUT) as the member's page: the membership card, the two-column grid, their Affiliate Shop orders as timeline cards with the tracker, and no member-only read", async () => {
   const f = fake({ "member/me": [AFFILIATE, AFFILIATE], "member/pack": [{ status: 200, body: { pack: null, registration: null } }, { status: 200, body: { pack: null, registration: null } }] });
   const page = await (await homePage(dashOf(f, "http://www.santetest.com/dashboard/"))).text();
   assert.match(page, /data-affiliate-upgrade/);
-  const g = fake({ "member/me": [AFFILIATE], "member/pack": [{ status: 200, body: { pack: null, registration: null } }], "member/shop/orders": [{ status: 200, body: { orders: [{ id: "o1", order_number: "SH-1001", created_at: "2026-12-05T02:00:00Z", status: "placed", payment_state: "awaiting_payment", subtotal_centavos: 129900, shipping_charged_centavos: 0, total_centavos: 129900 }] } }] });
+  const row = (id: string, n: string, over: Record<string, unknown>) => ({ id, order_number: n, created_at: "2026-12-05T02:00:00Z", status: "placed", payment_state: "awaiting_payment", subtotal_centavos: 129900, shipping_charged_centavos: 0, total_centavos: 129900, ...over });
+  const g = fake({
+    "member/me": [AFFILIATE], "member/pack": [{ status: 200, body: { pack: null, registration: null } }],
+    "member/shop/orders": [{ status: 200, body: { orders: [row("o1", "SH-1001", {}), row("o2", "SH-1002", { status: "delivered", payment_state: "verified", created_at: "2026-12-01T02:00:00Z", total_centavos: 250000 })] } }],
+    "member/shop/orders/o2": [{ status: 200, body: { ...row("o2", "SH-1002", { status: "delivered", payment_state: "verified", total_centavos: 250000 }), courier: "J&T", tracking_no: "JT123", shipped_on: "2026-12-03", delivered_on: "2026-12-06", receiver_name: "Lorna R", receiver_mobile: "09171234567", delivery_address: { line: "1 Mabini St", city: "Pasig" }, lines: [{ code: "A", name: "Herbal Tea", quantity: 2, srp_centavos: 125000, line_srp_total_centavos: 250000, line_charged_centavos: 250000 }] } }],
+  });
   const p = await purchasesPage(dashOf(g, "http://www.santetest.com/dashboard/purchases/"));
   assert.equal(p.status, 200);
   const body = await p.text();
   assert.match(body, /<h1>My Purchases<\/h1>/);
-  assert.match(body, /Affiliate Shop order/);
-  assert.match(body, /href="\/dashboard\/shop\/orders\/o1\/"/);
-  assert.doesNotMatch(body, /mp-card|Membership card|mp-receipts|pp-dash-sales|orders-from-your-link|data-affiliate-upgrade/);
-  assert.deepEqual(g.calls.filter((c) => c !== "member/me").sort(), ["member/pack", "member/shop/orders"], "no order cards, no sale lists, no member sales read");
+  assert.match(body, /<div class="mp-grid">\s*<aside class="mp-card" aria-label="Membership card">/);
+  assert.match(body, /<div class="mp-card-tier">Affiliate<\/div>/);
+  assert.doesNotMatch(body, /mp-solo/);
+  assert.match(body, /<section class="mp-timeline" id="purchase-timeline"/);
+  assert.equal((body.match(/<article class="mp-event/g) ?? []).length, 2, "both shop orders are timeline cards");
+  assert.match(body, /Herbal Tea &times;2|Herbal Tea \u00d72|Herbal Tea ×2/);
+  assert.match(body, /<ol class="mp-steps">/);
+  assert.match(body, /mp-step is-done">[^]*?Shipped<\/span><span class="mp-step-date">Dec 3<\/span>/);
+  assert.match(body, /<span class="mp-step-lbl">Delivered<\/span><span class="mp-step-date">Dec 6<\/span>/);
+  assert.match(body, /<span class="mp-amt">&#8369;2,500\.00<\/span>/);
+  assert.match(body, /Delivered &middot; J&amp;T &middot; Tracking# JT123/);
+  assert.match(body, /<details class="mp-fold">[^]*?href="\/dashboard\/shop\/orders\/o2\/"[^]*?View order/);
+  assert.doesNotMatch(body, /data-mp-receipt|mp-receipts|pp-dash-sales|member-sales\.js|data-affiliate-upgrade/);
+  assert.match(body, /<div class="mp-card-row"><span>Total Payment<\/span><b>&#8369;2,500\.00<\/b>/);
+  assert.match(body, /<div class="mp-card-row"><span>Purchases<\/span><b>1<\/b>/);
+  assert.deepEqual(g.calls.filter((c) => c !== "member/me").sort(), ["member/pack", "member/shop/orders", "member/shop/orders/o2"], "no order cards, no sale lists, no member sales read");
   const none = await purchasesPage(dashOf(fake({ "member/me": [AFFILIATE] }), "http://www.santetest.com/dashboard/purchases/")); // member/pack and shop/orders answer 403 here
   assert.equal(none.status, 200);
-  assert.match(await none.text(), /You have not placed an Affiliate Shop order yet\./);
+  const empty = await none.text();
+  assert.match(empty, /You have not placed an Affiliate Shop order yet\./);
+  assert.match(empty, /class="mp-card"/);
 });
 
 test("an affiliate's resubmit posts to member/pack/resubmit with their session and goes to My Purchases", async () => {

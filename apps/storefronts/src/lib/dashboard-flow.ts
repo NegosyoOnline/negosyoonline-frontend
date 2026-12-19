@@ -39,7 +39,10 @@ import { UPGRADE_SCRIPTS, UPGRADE_STYLES, upgradePromo } from "../views/sante/up
 import { homeBody, type Contacts, type HomeInput, type RegistrationInfo } from "../views/sante/member-home.ts";
 import { helpContent } from "../views/sante/member-pages.ts";
 import { purchasesTimeline } from "../views/sante/pack-purchases.ts";
-import { SALES_SCRIPTS, SALES_STYLES, salesContent } from "../views/sante/sales.ts";
+import { SALES_SCRIPTS, SALES_STYLES, salesHost } from "../views/sante/sales.ts";
+import { LINK_PAGES, parseLinkPage, type LinkOrder } from "./link-orders.ts";
+import { memberSales, planOf } from "./member-sales.ts";
+import { parseOrder, type ShopOrderDetail } from "./shop-types.ts";
 import { NO_ERRORS, homePanels, registrationInline, type PanelErrors, type TermsVersion } from "../views/sante/pack-member.ts";
 import type { Site } from "../lib/django.ts";
 import type { Markup } from "./html.ts";
@@ -107,7 +110,7 @@ type Over = { pack_errors?: PanelErrors; reg_errors?: PanelErrors; posted?: Reco
 
 function render(
   d: Dash, member: Member, pack: MemberPack | null, reg: RegistrationCard | null, mobile: MobileCheck, over: Over, status = 200,
-  terms: TermsVersion | null = null, order: OrderCard | null = null, all: OrderCard[] | null = [], sales: ShopOrderRow[] = [], shop: ShopOrderRow[] = [], xmas: ShopOrderRow[] = [],
+  terms: TermsVersion | null = null, order: OrderCard | null = null, all: OrderCard[] | null = [], sales: ShopOrderRow[] = [], shop: ShopOrderRow[] = [], xmas: ShopOrderRow[] = [], link: LinkOrder[] = [], shopDetails: Record<string, ShopOrderDetail> = {},
 ): Response {
   const posted = { ...(over.posted ?? {}), submit_key: randomBytes(12).toString("base64url") };
   const inTimeline = !!all && !!pack && all.some((c) => c.order_number === pack.order_number);
@@ -119,11 +122,11 @@ function render(
   const addressOpen = !!reg?.needs_address && reg.details_form; // the details form carries the delivery block (and its picker)
   const scripts = ["js/pack-dashboard.js", ...(reg?.details_form ? ["js/pack-username-lc.js"] : []), ...(selectOpen ? ["js/pack-select.js"] : []), ...(locked ? HOME_SCRIPTS : []), ...(terms && reg?.terms_required && reg.details_form ? [TERMS_SCRIPT] : []), ...((mobile.pending && !mobile.locked) || addressOpen ? ["js/phone-box.js"] : []), ...(addressOpen ? ["js/pack-address.js"] : [])]; // phone-box.js: the +63 box of the mobile check and of the delivery block; pack-address.js: the delivery block's picker
   const ch = chrome(d.site, d.now, d.member);
-  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, xmas, shop, registration: inline && pack && reg ? { order_number: pack.order_number, form: reg.details_form ? registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) : null, label: reg.label, line: reg.line, registered: reg.status === "registered" } : undefined });
-  /* ORDERS-MENU (z8uq9mwhfr): a member who is not the store owner also has "Orders from your link" below their own purchases (the old Orders page; hidden by member-sales.js until it finds an order; drawn as My Purchases cards). */
-  const linkOrders = !isStoreOwner(member) && !isAffiliate(member);
-  const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}${linkOrders ? salesContent() : ""}</div>`;
-  return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...new Set([...scripts, "js/pack-receipt.js", ...(linkOrders ? SALES_SCRIPTS : [])])], styles: [...new Set([...(selectOpen ? ["css/pack-select.css"] : []), ...(addressOpen ? ["css/pack-picker.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css", ...(linkOrders ? SALES_STYLES : [])])] }), status);
+  const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, xmas, shop, shopDetails, link, registration: inline && pack && reg ? { order_number: pack.order_number, form: reg.details_form ? registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) : null, label: reg.label, line: reg.line, registered: reg.status === "registered" } : undefined });
+  /* ORDERS-MENU (z8uq9mwhfr): a member's orders from their link are cards of the same timeline (ORDERS-MENU-MYPURCHASES-LAYOUT); their actions (Add shipping details, Update) need the pop-up script and host only when there is such a card. */
+  const hasLink = link.length > 0;
+  const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}${hasLink ? salesHost() : ""}</div>`;
+  return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...new Set([...scripts, "js/pack-receipt.js", ...(hasLink ? SALES_SCRIPTS : [])])], styles: [...new Set([...(selectOpen ? ["css/pack-select.css"] : []), ...(addressOpen ? ["css/pack-picker.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css", ...(hasLink ? SALES_STYLES : [])])] }), status);
 }
 
 /** The Home: the hero, the Announcements & promos panel (nothing when there are none) and the slots M3 fills. A member whose order
@@ -209,6 +212,33 @@ async function shopOrdersRead(d: Dash): Promise<ShopOrderRow[]> {
   return a.state === "ok" && a.status === 200 ? parseOrders(a.body) ?? [] : [];
 }
 
+/** The orders other buyers placed through the member's referral link (backend member/sales/, 10 to a page, newest first): the first LINK_PAGES pages, so at most 50 orders. A failed or refused read ends the list where it is. */
+async function linkOrdersRead(d: Dash): Promise<LinkOrder[]> {
+  if (!d.call.member_token) return [];
+  const rows: LinkOrder[] = [];
+  for (let page = 1; page <= LINK_PAGES; page++) {
+    const plan = planOf("GET", ["sales"], page > 1 ? { page: String(page) } : {});
+    if (!plan) break;
+    const a = await memberSales({ ...args(d), plan }, d.calls);
+    const got = a.state === "ok" && a.status === 200 ? parseLinkPage(a.body) : null;
+    if (!got) break;
+    rows.push(...got.rows);
+    if (!got.has_more) break;
+  }
+  return rows;
+}
+
+/** Each paid Affiliate Shop order's own read (its dates, courier and delivery address), by order id: the tracker steps need them. At most 20 reads; a failed read leaves that order's steps without dates. */
+async function shopDetailsRead(d: Dash, rows: ShopOrderRow[]): Promise<Record<string, ShopOrderDetail>> {
+  const out: Record<string, ShopOrderDetail> = {};
+  await Promise.all(rows.filter((r) => r.payment_state === "verified").slice(0, 20).map(async (r) => {
+    const a = await memberShop({ ...args(d), plan: { path: SHOP_ROUTES.order(r.id), payload: {}, multipart: false } }, d.calls);
+    const detail = a.state === "ok" && a.status === 200 ? parseOrder(a.body) : null;
+    if (detail) out[r.id] = detail;
+  }));
+  return out;
+}
+
 /** The registration of the member pack read, in the Home's shape; null while benefits are off or the read failed. */
 function registrationOf(p: Awaited<ReturnType<typeof memberPack>>): RegistrationInfo | null {
   const r = p.state === "ok" ? p.registration : null;
@@ -236,20 +266,23 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
   const s = await sessionP;
   if ("response" in s) return s.response;
   const affiliate = isAffiliate(s.member);
-  const [p, o, sales, shop, xmas] = await Promise.all([
+  const wantsLink = !affiliate && !isStoreOwner(s.member); // the owner's orders are in the Command Center
+  const [p, o, sales, shop, xmas, link, shopDetails] = await Promise.all([
     packP,
     // The Shipment line is the same member/orders card the app shows for this order; if that read fails the card keeps its plain text.
     affiliate ? null : memberOrders(args(d), d.calls),
     affiliate ? [] : saleOrdersRead(d), // the member's own 12.12 sale orders (SALE-1212-MY-PURCHASES): a failed or switched-off read only leaves them out
     shopP,
     affiliate ? [] : saleOrdersRead(d, CAMPAIGN_XMAS), // the member's own Christmas Wellness Gift Sale orders (ClickUp z8uq9mu87d): same rule
+    wantsLink ? linkOrdersRead(d) : [], // the orders from the member's referral link: cards of the same timeline
+    shopP.then((rows) => shopDetailsRead(d, rows)),
   ]);
   const hold = stepRedirect(s.member);
   if (hold) return hold;
   if (p.state === "refused" && p.status === 401) return signedOut(d);
   if (p.state === "unavailable") return neutralNotFound();
   /* An affiliate sees a rejected upgrade payment's card (member/pack/ answers it, and 403 otherwise); else only their Affiliate Shop orders. */
-  if (affiliate && !(p.state === "ok" && p.pack?.lock)) return affiliatePurchases(d, s.member, shop);
+  if (affiliate && !(p.state === "ok" && p.pack?.lock)) return affiliatePurchases(d, s.member, shop, shopDetails);
   if (p.state !== "ok") return tryAgain();
   /* The registration card's mobile check and the terms version are independent reads (the first only while the registration form is open,
      the second only while the terms tick shows, which is the popup's active version): asked together. */
@@ -265,13 +298,13 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
   let order: OrderCard | null = null;
   if (o && o.state === "refused" && o.status === 401) return signedOut(d);
   if (p.pack && p.pack.payment_status === "verified" && o && o.state === "ok") order = o.cards.find((c) => c.order_number === p.pack!.order_number) ?? null;
-  return render(d, s.member, p.pack, p.registration, mobile, over, status, terms, order, o && o.state === "ok" ? o.cards : null, sales, shop, xmas);
+  return render(d, s.member, p.pack, p.registration, mobile, over, status, terms, order, o && o.state === "ok" ? o.cards : null, sales, shop, xmas, link, shopDetails);
 }
 
-/** My Purchases for a legacy affiliate (ORDERS-MENU, z8uq9mwhfr): their Affiliate Shop orders on the same timeline as a member's, and nothing member-only (no pack, membership card, registration or receipts). */
-function affiliatePurchases(d: Dash, member: Member, shop: ShopOrderRow[]): Response {
+/** My Purchases for a legacy affiliate (ORDERS-MENU, z8uq9mwhfr): the same page as a member's (membership card, timeline) with their Affiliate Shop orders as cards, and nothing member-only (no pack, registration or receipts). */
+function affiliatePurchases(d: Dash, member: Member, shop: ShopOrderRow[], shopDetails: Record<string, ShopOrderDetail>): Response {
   const ch = chrome(d.site, d.now, d.member);
-  const timeline = purchasesTimeline({ cards: [], name: member.full_name, tier: "member", store: ch.store_name, noPurchaseLine: AFFILIATE_NO_PURCHASE_LINE, shop, affiliate: true });
+  const timeline = purchasesTimeline({ cards: [], name: member.full_name, tier: "member", store: ch.store_name, noPurchaseLine: AFFILIATE_NO_PURCHASE_LINE, shop, shopDetails, affiliate: true });
   const content = html`<div class="pd" id="pp-dash-purchases">${affiliatePurchasesHero()}${timeline}</div>`;
   return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [], styles: ["css/pack-purchases.css"] }));
 }

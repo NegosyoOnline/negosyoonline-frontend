@@ -4,12 +4,12 @@ import type { Dash } from "./dashboard-flow.ts";
 import { memberSales, planOf, queryOf } from "./member-sales.ts";
 import { redirect } from "./member.ts";
 import { PURCHASES_PATH } from "../views/sante/member.ts";
-import { LINK_ORDERS_ANCHOR } from "../views/sante/sales.ts";
+import { TIMELINE_ANCHOR } from "../views/sante/pack-purchases.ts";
 
-/** GET /dashboard/sales/: the member's orders from their link are now a section of My Purchases (ORDERS-MENU, z8uq9mwhfr): the old address redirects there, to the section. The owner's Orders
+/** GET /dashboard/sales/: the member's orders from their link are now cards of the My Purchases timeline (ORDERS-MENU, z8uq9mwhfr): the old address redirects there, to the timeline. The owner's Orders
     are in the Command Center. My Purchases does its own sign-in checks. */
 export async function salesPage(_d: Dash): Promise<Response> {
-  return redirect(`${PURCHASES_PATH}#${LINK_ORDERS_ANCHOR}`, 308);
+  return redirect(`${PURCHASES_PATH}#${TIMELINE_ANCHOR}`, 308);
 }
 
 const json = (body: unknown, status: number): Response =>

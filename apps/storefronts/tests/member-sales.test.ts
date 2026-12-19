@@ -1,6 +1,5 @@
-/* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's read-only Orders, the sales they closed. The page and its menu item for a non-owner (the owner is sent to
-   the store Orders), the proxy's allow-list (two reads, nothing else) and the contract calls (Django faked), and the screen script run in a stand-in browser: the table, the status
-   cards that filter the member's own list, the member's details in Show details, the empty state, and, besides the one Add shipping details write, not one control that changes anything. */
+/* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's orders from their link, the sales they closed. Since ORDERS-MENU-MYPURCHASES-LAYOUT (Coach Ed, 2026-12-20) they are cards of the My Purchases timeline, drawn on the server by the one purchase-card renderer:
+   the page, the proxy's allow-list (two reads, nothing else) and the contract calls (Django faked), and the small script run in a stand-in browser (the buyer's details when Details open, Add shipping details and Update). */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -9,6 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { PASS, memberSales, planOf } from "../src/lib/member-sales.ts";
+import { purchasesPage } from "../src/lib/dashboard-flow.ts";
 import { salesApi, salesPage } from "../src/lib/sales-flow.ts";
 import { makeDocument } from "./dom.mjs";
 import { SITE } from "./site.ts";
@@ -42,29 +42,176 @@ const OWNER = member({ sms_marketing: false, store_owner: true });
 const PLAIN = member({ sms_marketing: false, store_owner: false });
 const NOPACK: Reply = { status: 200, body: { pack: null, registration: null } };
 
-test("a member's Orders page: 200 with the frame, Orders active in both bars, the sales proxy, no inline script", async () => {
-  const f = fake({ "member/me": [PLAIN], "member/pack": [NOPACK] });
-  const res = await salesPage(dashOf(f, "http://www.santetest.com/dashboard/sales/"));
-  assert.equal(res.status, 200);
-  const page = await res.text();
-  assert.match(page, /<title>Orders \|/);
-  assert.match(page, /id="po-body"/);
-  assert.match(page, /data-owner-api="\/dashboard\/sales\/api"/);
-  assert.match(page, /js\/owner-dash\.js\?v=[0-9a-f]{8}/);
-  assert.match(page, /js\/member-sales\.js\?v=[0-9a-f]{8}/);
-  assert.doesNotMatch(page, /store-pack-orders\.js|store-registrations\.js|store-recovery\.js/); // none of the owner's controls
-  assert.doesNotMatch(page, /<script>[^<]/);
-  const active = [...page.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]);
-  assert.ok(active.includes("/dashboard/sales/"));
-  assert.deepEqual(f.calls.map((c) => c.path), ["member/me", "member/pack"]);
+
+const AFFILIATE = member({ sms_marketing: false, store_owner: false, affiliate: true });
+const ORDERS_PAGE_MARKUP = /ol-tiles|ol-tile\b|po-hero|ol-hero|so-hero|ol-search|ol-table|ol-pager|Your sales|Search order|po-head\b/;
+const sale = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, number: n, placed_at: "2026-12-04T02:00:00Z", member_name: `Member ${n}`, package: "regular", total: 148800, status: "review", needs_attention: false, state_version: 3, missing_address: false, ...over });
+const salesPageOf = (rows: Record<string, unknown>[], more = false): Reply => ({ status: 200, body: { rows, counts: {}, shipping_enabled: true, page: 1, has_more: more } });
+const OWN_PACK_ORDERS: Reply = { status: 200, body: { cards: [] } };
+const page = async (f: ReturnType<typeof fake>) => (await purchasesPage(dashOf(f, "http://www.santetest.com/dashboard/purchases/"))).text();
+const articles = (html: string) => html.match(/<article class="mp-event[^]*?<\/article>/g) ?? [];
+
+const LINK_ROWS = [
+  sale("o1", "SMP90090", { status: "ready", needs_attention: true, missing_address: true, placed_at: "2026-12-10T02:00:00Z" }),
+  sale("o2", "SMP90091", { status: "delivered", placed_at: "2026-12-08T02:00:00Z", package: "sale_a" }),
+  sale("o3", "SMP90092", { status: "review", placed_at: "2026-12-06T02:00:00Z" }),
+  sale("o4", "SMP90093", { status: "shipped", placed_at: "2026-12-05T02:00:00Z", needs_attention: false }),
+];
+const linkFake = () => fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf(LINK_ROWS)] });
+
+test("ORDERS-MENU-MYPURCHASES-LAYOUT: a member's link orders are mp-event cards with the tracker in the same right-hand timeline beside the membership card, not a separate section", async () => {
+  const body = await page(linkFake());
+  const grid = /<div class="mp-grid">([^]*?)<\/div>\s*<\/div>\s*<div class="sms-app/.exec(body);
+  assert.ok(grid, "the grid, then only the pop-up host after it");
+  const inGrid = grid![1];
+  assert.match(inGrid, /<aside class="mp-card" aria-label="Membership card">/);
+  assert.match(inGrid, /<div class="mp-card-kicker">Demo Store Membership<\/div>/, "the member card keeps its Membership eyebrow");
+  assert.match(inGrid, /<section class="mp-timeline" id="purchase-timeline"/);
+  const cards = articles(inGrid);
+  assert.equal(cards.length, 4, "each link order is a card of the one timeline");
+  for (const c of cards) { assert.match(c, /<ol class="mp-steps">|<p class="mp-note">/); assert.match(c, /<details class="mp-fold">/); assert.match(c, /<div class="mp-event-bot">/); assert.doesNotMatch(c, /data-mp-receipt|View receipt/); }
+  assert.doesNotMatch(body, /mp-link-orders|mp-link-list|id="po-body"|id="h-sales"|Orders from your link/);
+  assert.doesNotMatch(body, ORDERS_PAGE_MARKUP);
+  assert.equal(body.split("mp-year\">").length - 1, 1, "one 2026 group, newest card first");
+  assert.deepEqual(cards.map((c) => /id="order-(SMP\d+)"/.exec(c)![1]), ["SMP90090", "SMP90091", "SMP90092", "SMP90093"]);
+  /* the second line carries the buyer; the date and amount are the card's own */
+  assert.match(cards[0], /<div class="mp-event-mid">SMP90090 &middot; From your link &middot; Member SMP90090 &middot; Registration pending<\/div>/);
+  assert.match(cards[0], /<span class="mp-event-date">Dec 10, 2026<\/span>/);
+  assert.match(cards[0], /<span class="mp-amt">&#8369;1,488\.00<\/span>/);
+  assert.match(cards[1], /<b>Santé Membership Package, Upgrade Sale Package A ×1<\/b>/);
+  /* the steps: Order Placed with its date, then the ones the status reached (the backend sends no later date) */
+  assert.match(cards[1], /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Delivered<\/span><\/li>/);
+  assert.match(cards[1], /<span class="mp-step-lbl">Order Placed<\/span><span class="mp-step-date">Dec 8<\/span>/);
+  assert.match(cards[3], /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Shipped<\/span><\/li>/);
+  assert.match(cards[3], /mp-step is-current"><span class="mp-step-dot">4<\/span><span class="mp-step-lbl">Delivered/);
+  assert.match(cards[3], /<span class="mp-detail">Shipped<\/span>/);
+  assert.doesNotMatch(cards[2], /mp-steps/, "an order under review has no tracker, as an unpaid purchase has none");
+  assert.deepEqual(cards.map((c) => /mp-pill mp-pill-(\w+)">([^<]+)</.exec(c)!.slice(1).join(":")), ["warn:Needs attention", "ok:Paid", "warn:Under review", "ok:Paid"]);
+  assert.match(cards[0], /This order has no shipping details yet\. Open Details to add them\./);
+  /* the registration status is on the second line, never the pill */
+  assert.match(cards[0], /From your link &middot; Member SMP90090 &middot; Registration pending<\/div>/);
+  assert.match(cards[1], /Member SMP90091 &middot; <span class="mp-joined">Membership registered<\/span><\/div>/);
+  assert.match(cards[2], /Member SMP90092<\/div>/, "an order under review has no registration status");
 });
 
-test("the store owner is sent to the owner's Orders; signed out goes to the store home", async () => {
-  const f = fake({ "member/me": [OWNER] });
-  const res = await salesPage(dashOf(f, "http://www.santetest.com/dashboard/sales/"));
-  assert.equal(res.headers.get("location"), "/dashboard/store-orders/");
-  const out = await salesPage(dashOf(fake({}), "http://www.santetest.com/dashboard/sales/", ""));
-  assert.equal(out.headers.get("location"), "/");
+test("a shipped or delivered order with a pending registration keeps the Paid pill and says Registration pending on the second line; only an order with no shipping details wears Needs attention", async () => {
+  const rows = [sale("o1", "SMP1", { status: "shipped", needs_attention: true }), sale("o2", "SMP2", { status: "delivered", needs_attention: true, missing_address: true }), sale("o3", "SMP3", { status: "ready", needs_attention: true }), sale("o4", "SMP4", { status: "ready", missing_address: true }), sale("o5", "SMP5", { status: "rejected" }), sale("o6", "SMP6", { status: "returned" })];
+  const cards = articles(await page(fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf(rows)] })));
+  assert.deepEqual(cards.map((c) => /mp-pill mp-pill-(\w+)">([^<]+)</.exec(c)!.slice(1).join(":")), ["ok:Paid", "ok:Paid", "ok:Paid", "warn:Needs attention", "rej:Rejected", "rej:Returned"]);
+  assert.deepEqual(cards.map((c) => /Member SMP\d(.*)<\/div>/.exec(c)![1]), [" &middot; Registration pending", " &middot; Registration pending", " &middot; Registration pending", " &middot; <span class=\"mp-joined\">Membership registered</span>", "", ""]);
+});
+
+test("ORDERS-MENU-CARD-TOTALS: the membership card matches the timeline beside it: Purchases = the cards shown, Total Payment = the paid ones (link orders ready, shipped, delivered, returned)", async () => {
+  const body = await page(linkFake());
+  /* 4 cards; review is not paid: 3 x 1,488.00 */
+  assert.match(body, /<div class="mp-card-row"><span>Total Payment<\/span><b>&#8369;4,464\.00<\/b>/);
+  assert.match(body, /<div class="mp-card-row"><span>Purchases<\/span><b>4<\/b>/);
+  const allPaid = fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf([sale("a", "S1", { status: "ready" }), sale("b", "S2", { status: "shipped" }), sale("c", "S3", { status: "delivered" }), sale("d", "S4", { status: "returned" }), sale("e", "S5", { status: "rejected" })])] });
+  const p2 = await page(allPaid);
+  assert.match(p2, /<span>Total Payment<\/span><b>&#8369;5,952\.00<\/b>/);
+  assert.match(p2, /<span>Purchases<\/span><b>5<\/b>/);
+  assert.doesNotMatch(body, /<div class="mp-empty">/, "a member with no pack of their own but link orders sees the link orders, not the empty box");
+  const none = fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf([])] });
+  const empty = await page(none);
+  assert.match(empty, /<div class="mp-empty">/);
+  assert.doesNotMatch(empty, /member-sales\.js|pp-dash-sales/, "no link order: no pop-up script or host");
+});
+
+test("a link order's Details hold the actions: Add shipping details only with no address and not rejected, returned, shipped or delivered; Update until it ships; they stay on the proxy scripts", async () => {
+  const rows = [
+    sale("o1", "SMP90090", { status: "ready", needs_attention: true, missing_address: true, state_version: 7 }),
+    sale("o2", "SMP90091", { status: "ready", missing_address: false }),
+    sale("o3", "SMP90092", { status: "shipped", missing_address: true }),
+    sale("o4", "SMP90093", { status: "rejected", missing_address: true }),
+  ];
+  const body = await page(fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf(rows)] }));
+  const [a, b, c, d] = articles(body) as [string, string, string, string];
+  const fold = (x: string) => /<details class="mp-fold">([^]*?)<\/details>/.exec(x)![1];
+  assert.match(a, /data-sl-id="o1" data-sl-number="SMP90090" data-sl-state="7" data-sl-status="ready"/);
+  assert.match(fold(a), /<button type="button" class="mp-rcpt" id="ad-open-o1" data-sl-add>Add shipping details<\/button>/);
+  assert.match(fold(a), /id="ct-open-o1" data-sl-update/);
+  assert.doesNotMatch(fold(b), /Add shipping details/);
+  assert.match(fold(b), /data-sl-update/);
+  assert.doesNotMatch(fold(c), /Add shipping details|data-sl-update/);
+  assert.doesNotMatch(fold(d), /Add shipping details/);
+  assert.doesNotMatch(a.replace(fold(a), ""), /Add shipping details|data-sl-update/, "the actions are inside Details only");
+  assert.match(body, /data-owner-api="\/dashboard\/sales\/api"/);
+  assert.match(body, /js\/owner-dash\.js\?v=[0-9a-f]{8}/);
+  assert.match(body, /js\/member-sales\.js\?v=[0-9a-f]{8}/);
+  assert.ok(body.indexOf("js/owner-dash.js") < body.indexOf("js/member-sales.js"));
+  for (const f of ["js/pack-address.js", "js/order-address.js", "js/order-contact.js"]) assert.match(body, new RegExp(f.replace(".", "\\.")));
+  assert.match(body, /css\/pack-purchases\.css\?v=[0-9a-f]{8}/);
+  assert.doesNotMatch(body, /store-pack-orders\.js|store-registrations\.js|store-recovery\.js/);
+  assert.doesNotMatch(body, /<script>[^<]/);
+  assert.doesNotMatch(body, /<a [^>]*href="\/dashboard\/sales\/"/);
+  const ids = [...body.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, "no duplicate ids");
+});
+
+test("the server reads the link orders page by page (10 to a page) up to 5 pages, 50 orders, and stops when the server has no more", async () => {
+  const many = (from: number) => Array.from({ length: 10 }, (_, i) => sale(`o${from + i}`, `SMP${from + i}`, { placed_at: `2026-12-0${(i % 9) + 1}T02:00:00Z` }));
+  const f = fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [1, 11, 21, 31, 41, 51].map((n) => salesPageOf(many(n), true)) });
+  const body = await page(f);
+  const reads = f.calls.filter((c) => c.path === "member/sales");
+  assert.equal(reads.length, 5, "capped at five pages");
+  assert.deepEqual(reads.map((c) => c.body.page), [undefined, 2, 3, 4, 5]);
+  assert.equal(articles(body).length, 50);
+  const two = fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf(many(1), true), salesPageOf(many(11).slice(0, 3), false)] });
+  assert.equal(articles(await page(two)).length, 13);
+  assert.equal(two.calls.filter((c) => c.path === "member/sales").length, 2);
+  const failed = fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [{ status: 503, body: { error: { code: "x" } } }] });
+  const bare = await page(failed);
+  assert.equal(articles(bare).length, 0, "a failed read only leaves the link orders out");
+  assert.match(bare, /<aside class="mp-card"/);
+});
+
+test("a member who also has a pack order sees link orders and their own order in one timeline by date, the own order with its receipt", async () => {
+  const card = { order_number: "SMP00004", created_at: "2026-12-09T02:00:00Z", total_text: "1,488.00", payment_status: "verified", payment_label: "Credit / Debit Card / GCash / Maya", headline: "Santé Membership Package ×1", chip_class: "ok", chip_label: "Paid", steps: [{ state: "done", num: 1, label: "Order Placed", date: "2026-12-09T02:00:00Z" }, { state: "done", num: 2, label: "Payment Verified", date: "2026-12-09T03:00:00Z" }], item_lines: [{ qty: 1, name: "Santé Membership Package" }] };
+  const f = fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [{ status: 200, body: { cards: [card] } }], "member/sales": [salesPageOf(LINK_ROWS)] });
+  const body = await page(f);
+  assert.deepEqual(articles(body).map((c) => /id="order-(SMP\d+)"/.exec(c)![1]), ["SMP90090", "SMP00004", "SMP90091", "SMP90092", "SMP90093"]);
+  assert.equal((body.match(/data-mp-receipt="/g) ?? []).length, 1, "only the member's own paid order has View receipt");
+  assert.match(body, /<div class="mp-card-row"><span>Purchases<\/span><b>5<\/b>/);
+  assert.match(body, /<div class="mp-card-row"><span>Total Payment<\/span><b>&#8369;5,952\.00<\/b>/, "own 1,488.00 + three paid link orders");
+});
+
+test("Member since is the account's join date (member/account/ member_since) when it is sent, else the first paid pack order, else '-'; an affiliate's line carries the username", async () => {
+  const acct = (extra: Record<string, unknown> = {}): Reply => ({ status: 200, body: { member_since: "2026-10-02T03:00:00+00:00", referral_username: "lorna", ...extra } });
+  const a = await page(fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf(LINK_ROWS)], "member/account": [acct()] }));
+  assert.match(a, /<span>Member since<\/span><b>Oct 2, 2026<\/b>/);
+  const none = await page(linkFake());
+  assert.match(none, /<span>Member since<\/span><b>-<\/b>/);
+});
+
+test("the owner's My Purchases reads no link orders and has none; the owner's Command Center Orders markup is untouched", async () => {
+  const o = fake({ "member/me": [OWNER], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS] });
+  const body = await page(o);
+  assert.doesNotMatch(body, /member-sales\.js|data-sl-id|pp-dash-sales/);
+  assert.ok(!o.calls.some((c) => c.path === "member/sales"));
+  const owner = readFileSync(path.join(import.meta.dirname, "..", "src", "views", "sante", "owner.ts"), "utf8");
+  assert.match(owner, /view-pack-orders/);
+});
+
+test("the legacy affiliate's My Purchases has no link orders, no Orders page markup and no sales script", async () => {
+  const f = fake({ "member/me": [AFFILIATE], "member/pack": [{ status: 403, body: { error: { code: "affiliate_not_allowed", message: "No." } } }], "member/orders": [{ status: 403, body: { error: { code: "affiliate_not_allowed", message: "No." } } }] });
+  const res = await purchasesPage(dashOf(f, "http://www.santetest.com/dashboard/purchases/"));
+  assert.equal(res.status, 200);
+  const body = await res.text();
+  assert.match(body, /class="mp-page"/);
+  assert.match(body, /<div class="mp-grid">\s*<aside class="mp-card"/);
+  assert.doesNotMatch(body, ORDERS_PAGE_MARKUP);
+  assert.doesNotMatch(body, /orders-from-your-link|mp-link-orders|po-body|member-sales\.js|owner-dash\.js|pp-dash-sales|sales\/api/);
+  assert.ok(!f.calls.some((c) => c.path === "member/sales"), "an affiliate is never asked for member sales");
+});
+
+test("/dashboard/sales/ redirects to the My Purchases timeline (for everyone: My Purchases does the sign-in and owner checks)", async () => {
+  const f = fake({});
+  for (const token of [TOKEN, ""]) {
+    const res = await salesPage(dashOf(f, "http://www.santetest.com/dashboard/sales/", token));
+    assert.equal(res.status, 308);
+    assert.equal(res.headers.get("location"), "/dashboard/purchases/#purchase-timeline");
+  }
+  assert.deepEqual(f.calls, []);
 });
 
 test("the proxy's allow-list is two GET reads (sales, sales/<id>) and one POST write (sales/<id>/address)", () => {
@@ -93,21 +240,34 @@ test("the proxy posts {host, token, status, q, page} to member/sales/ and {host,
   assert.equal(down.state, "failed");
 });
 
-/* ---- the screen script ---- */
+
+/* ---- the screen script: the stand-in browser gets the cards the server draws (one article per link order) ---- */
 const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
 const tick = () => new Promise<void>((r) => setImmediate(r));
 const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
-type N = { parentNode: N | null; tagName: string; textContent: string; classList: { contains(c: string): boolean }; all(t?: (n: N) => boolean): N[]; fire(t: string, e?: object): void; appendChild(n: N): N; setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; value: string };
-type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: () => unknown[]; querySelector: (s: string) => N | null };
+type N = { parentNode: N | null; tagName: string; textContent: string; hidden: boolean; open?: boolean; classList: { contains(c: string): boolean }; all(t?: (n: N) => boolean): N[]; fire(t: string, e?: object): void; appendChild(n: N): N; setAttribute(k: string, v: string): void; getAttribute(k: string): string | null; value: string; querySelector(s: string): N | null };
+type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N | null; querySelectorAll: (s: string) => N[]; querySelector: (s: string) => N | null };
 
-const sale = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, number: n, placed_at: "2026-12-04T02:00:00Z", member_name: `Member ${n}`, package: "regular", total: 148800, status: "review", ...over });
-
-async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<string, number>; shipping?: boolean; more?: boolean; address?: { status: number; body: unknown }; contact?: { status: number; body: unknown } }) {
+async function openSales(o: { rows: Record<string, unknown>[]; address?: { status: number; body: unknown }; contact?: { status: number; body: unknown }; detailFails?: boolean }) {
   const doc = makeDocument() as unknown as Doc;
-  const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders so-sales"); app.setAttribute("data-owner-api", "/dashboard/sales/api"); doc.body.appendChild(app);
-  const vw = doc.createElement("div"); vw.setAttribute("id", "view-pack-orders"); app.appendChild(vw);
-  const body = doc.createElement("div"); body.setAttribute("id", "po-body"); vw.appendChild(body);
-  doc.querySelectorAll = () => [];
+  const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders so-sales"); app.setAttribute("id", "pp-dash-sales"); app.setAttribute("data-owner-api", "/dashboard/sales/api"); doc.body.appendChild(app);
+  const make = (tag: string, attrs: Record<string, string>, text?: string, parent?: N) => { const n = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text) n.textContent = text; if (parent) parent.appendChild(n); return n; };
+  const timeline = make("section", { class: "mp-timeline" }, "", doc.body);
+  /* what the server draws (src/views/sante/pack-purchases.ts linkEvent): the card, its pill, note, Details with the list, the loading note and the actions */
+  const cards = o.rows.map((r) => {
+    const status = String(r.status), attn = status === "ready" && (r.needs_attention === true || r.missing_address === true);
+    const a = make("article", { class: "mp-event", id: `order-${r.number}`, "data-sl-id": String(r.id), "data-sl-number": String(r.number), "data-sl-state": String(r.state_version ?? ""), "data-sl-status": status }, "", timeline);
+    make("span", { class: `mp-pill mp-pill-${attn ? "warn" : "ok"}` }, attn ? "Needs attention" : "Paid", a);
+    if (attn && r.missing_address === true) make("p", { class: "mp-note" }, "This order has no shipping details yet. Open Details to add them.", a);
+    const fold = make("details", { class: "mp-fold" }, "", a);
+    make("dl", { class: "mp-dl" }, "", fold);
+    const note = make("p", { class: "mp-note", "data-sl-load": "" }, "Loading", fold); note.hidden = true;
+    const acts = make("div", { class: "mp-event-bot mp-acts" }, "", fold);
+    if (r.missing_address === true && !["rejected", "returned", "shipped", "delivered"].includes(status)) make("button", { type: "button", class: "mp-rcpt", id: `ad-open-${r.id}`, "data-sl-add": "" }, "Add shipping details", acts);
+    if (!["shipped", "delivered", "returned"].includes(status)) make("button", { type: "button", class: "mp-rcpt", id: `ct-open-${r.id}`, "data-sl-update": "" }, "Update", acts);
+    return a;
+  });
+  doc.querySelectorAll = (sel: string) => (sel === "article[data-sl-id]" ? cards : []);
   doc.querySelector = (sel: string) => (sel === "[data-owner-api]" ? app : null);
   const calls: string[] = [];
   const fetch = (url: string, init: { method: string; body?: string }) => {
@@ -118,13 +278,9 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
       ans = o.contact ?? { status: 200, body: { email: "new@example.test", mobile: "09171234567", saved_message: "Saved. The member can sign in with the new email." } };
     } else if (init.method === "POST" && /^\/dashboard\/sales\/api\/sales\/[^/]+\/address\/$/.test(u.pathname)) {
       const id = u.pathname.split("/")[5], r = o.rows.find((x) => x.id === id);
-      if (!o.address && r) { r.missing_address = false; r.needs_attention = false; } /* the server's list now says the address is on file */
-      ans = o.address ?? { status: 200, body: { ...r, missing_address: false, needs_attention: false, state_version: 4, member: { name: "Joy" }, address: { line: "12 Mabini St", receiver_name: "Ana" } } };
-    } else if (u.pathname === "/dashboard/sales/api/sales/") {
-      const st = u.searchParams.get("status"), q = (u.searchParams.get("q") ?? "").toLowerCase();
-      const all = o.rows.filter((r) => (!st || r.status === st) && (!q || String(r.number).toLowerCase().includes(q))), page = Number(u.searchParams.get("page") ?? 1);
-      ans = { status: 200, body: { rows: all.slice((page - 1) * 10, page * 10), counts: o.counts ?? {}, shipping_enabled: o.shipping === true, page, has_more: o.more === true || all.length > page * 10 } };
-    } else if (/^\/dashboard\/sales\/api\/sales\/[^/]+\/$/.test(u.pathname)) {
+      if (!o.address && r) { r.missing_address = false; r.needs_attention = false; } /* the server's row now says the address is on file */
+      ans = o.address ?? { status: 200, body: { ...r, missing_address: false, needs_attention: false, state_version: 4, member: { name: "Joy", username: "joyd" }, address: { line: "12 Mabini St", receiver_name: "Ana" } } };
+    } else if (/^\/dashboard\/sales\/api\/sales\/[^/]+\/$/.test(u.pathname) && !o.detailFails) {
       const id = u.pathname.split("/")[5], r = o.rows.find((x) => x.id === id);
       if (r) ans = { status: 200, body: { ...r, member: { name: "Joy Dela Cruz", username: "joyd", mobile: "+639171112222", email: "joy@example.test", email_state: "pending", mobile_state: "verified", has_signed_in: false, city: "Pasig", province: "Metro Manila" }, address: r.missing_address === true ? { line: "", barangay: "", city: "", province: "", zip: "", landmark: "", receiver_name: "", receiver_mobile: "" } : { line: "12 Kalayaan St", barangay: "Brgy Kapitolyo", city: "Pasig", province: "Metro Manila", zip: "1603", landmark: "Blue gate", receiver_name: "Rey Receiver", receiver_mobile: "09171234567" } } };
     }
@@ -132,165 +288,78 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
   };
   const window: Record<string, unknown> = { addEventListener() {}, removeEventListener() {}, innerHeight: 800 };
   const context = vm.createContext({
-    window, document: doc, location: { search: "", pathname: "/dashboard/sales/", replace() {} }, console, URLSearchParams, Promise, Intl, Date, URL,
+    window, document: doc, location: { search: "", pathname: "/dashboard/purchases/", replace() {} }, console, URLSearchParams, Promise, Intl, Date, URL,
     Event: class { type: string; constructor(t: string) { this.type = t; } }, setTimeout, clearTimeout, requestAnimationFrame() {}, fetch, encodeURIComponent,
   });
   for (const f of ["sante-toast.js", "owner-dash.js", "order-address.js", "order-contact.js", "member-sales.js"]) vm.runInContext(readFileSync(path.join(PUBLIC, "js", f), "utf8"), context, { filename: f });
   await settle();
-  const $ = (id: string) => doc.getElementById(id)!;
-  const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));
-  const cell = (r: N, cls: string) => r.all((n) => n.classList.contains(cls))[0];
-  const tiles = () => $("po-body").all((n) => n.classList.contains("ol-tile"));
-  return { $, rows, cell, tiles, calls, settle, page: () => doc.body.textContent, body: () => doc.body as N };
+  const openFold = async (i: number) => { const fold = cards[i].querySelector(".mp-fold")!; fold.open = true; fold.fire("toggle"); await settle(); };
+  return { cards, calls, settle, openFold, page: () => doc.body.textContent, body: () => doc.body as N };
 }
+const pillOf = (a: N) => a.querySelector(".mp-pill")!;
+const btns = (n: N) => n.all((x) => x.tagName === "BUTTON").map((b) => b.textContent);
 
-test("the table: Order # | Member | Membership package | Total | Status | Show details, from the sales the member closed", async () => {
-  const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { package: "sale_a", status: "rejected" }), sale("o3", "SMP3", { package: "sale_b", status: "ready" })] });
-  const th = t.$("po-body").all((n) => n.classList.contains("ol-th"))[0];
-  assert.deepEqual(th.all((n) => n.tagName === "SPAN").map((n) => n.textContent), ["Order #", "Member", "Item", "Total", "Status", "Show details"]);
-  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-pkg").textContent), ["SMP · Regular", "SMP · Offer · Option A", "SMP · Offer · Option B"]);
-  assert.equal(t.cell(t.rows()[1], "c-pkg").getAttribute("title"), "Santé Membership Package, Upgrade Sale Package A");
-  assert.ok(!t.$("po-body").textContent.includes("Santé Membership Package"), "no package chip under the order number");
-  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-cus").textContent), ["Member SMP1", "Member SMP2", "Member SMP3"]);
-  assert.equal(t.cell(t.rows()[0], "c-tot").textContent, "₱1,488.00");
-  assert.deepEqual(t.rows().map((r) => t.cell(r, "c-sta").textContent), ["Under review", "Rejected", "Verified"]); // no shipping: ready is just Verified
-});
-
-test("the status cards filter the member's own list through the backend, click again clears, the chosen card is marked", async () => {
-  const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { status: "rejected" })], counts: { review: 1, needs_attention: 0, verified: 0, rejected_rts: 1 } });
-  assert.deepEqual(t.tiles().map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Verified", "Rejected / RTS"]);
-  assert.deepEqual(t.tiles().map((n) => n.all((x) => x.classList.contains("n"))[0].textContent), ["1", "0", "0", "1"]);
-  t.tiles()[0].fire("click"); await t.settle();
-  assert.ok(t.calls.some((c) => /status=review/.test(c)));
-  assert.deepEqual(t.rows().map((r) => t.cell(r, "ol-no").textContent), ["SMP1"]);
-  assert.ok(t.tiles()[0].classList.contains("active") && t.tiles()[0].getAttribute("aria-pressed") === "true");
-  t.tiles()[0].fire("click"); await t.settle();
-  assert.equal(t.rows().length, 2);
-  const five = await openSales({ rows: [sale("o1", "SMP1")], shipping: true });
-  assert.deepEqual(five.tiles().map((n) => n.all((x) => x.classList.contains("l"))[0].textContent), ["Under review", "Needs attention", "Ready to ship", "Shipped", "Delivered", "Rejected / RTS"]);
-  const ret = await openSales({ rows: [sale("o9", "SMP9", { status: "returned" })], shipping: true });
-  assert.equal(ret.rows()[0].all((n) => n.classList.contains("c-sta"))[0].textContent, "Returned");
-});
-
-test("Show details shows only the member's details the backend returns, and nothing here changes anything", async () => {
-  const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready" })], shipping: true });
-  const row = t.rows()[0];
-  const wrapOf = () => t.rows()[0].parentNode!;
-  const buttons = (n: N) => n.all((x) => x.tagName === "BUTTON").map((b) => b.textContent || b.getAttribute("aria-label"));
-  assert.deepEqual(buttons(wrapOf()), ["Show details"]);
-  t.cell(row, "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
-  const all = wrapOf();
-  const text = all.all((n) => n.classList.contains("mc-detail"))[0].textContent;
-  for (const v of ["Joy Dela Cruz", "joyd", "+639171112222", "joy@example.test", "Rey Receiver", "09171234567", "12 Kalayaan St, Brgy Kapitolyo, Pasig, Metro Manila, 1603", "Blue gate"]) assert.ok(text.includes(v), v);
+test("nothing is read until a card's Details open; then the buyer's contact and the whole delivery address the backend sends join the card's list, and nothing here changes anything", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready" }), sale("o2", "SMP2")] });
+  assert.equal(t.calls.length, 0, "closed cards read nothing");
+  await t.openFold(0);
+  assert.deepEqual(t.calls, ["GET /dashboard/sales/api/sales/o1/"]);
+  const fold = t.cards[0].querySelector(".mp-fold")!;
+  const text = fold.textContent;
+  for (const v of ["joyd", "+639171112222", "joy@example.test", "Rey Receiver", "09171234567", "12 Kalayaan St, Brgy Kapitolyo, Pasig, Metro Manila, 1603", "Blue gate"]) assert.ok(text.includes(v), v);
   assert.ok(!/[*•]/.test(text), "nothing masked");
-  assert.doesNotMatch(all.textContent, /Approve|Reject|Book to courier|Register|Help this member|Start registration|Mark delivered|Add shipment/);
-  assert.deepEqual(buttons(all), ["Hide details", "Update"], "the only write beside Add shipping details is the contact Update");
+  assert.equal((text.match(/\(not yet verified\)/g) ?? []).length, 1, "the pending email is marked");
+  assert.doesNotMatch(t.cards[0].textContent, /Approve|Reject\b|Book to courier|Register|Help this member|Start registration|Mark delivered|Add shipment/);
+  assert.deepEqual(btns(t.cards[0]), ["Update"]);
+  await t.openFold(0);
+  assert.equal(t.calls.length, 1, "opened again: the detail is not read twice");
+  await t.openFold(1);
+  assert.equal(t.calls.length, 2, "each card has its own Details");
   assert.ok(t.calls.every((c) => c.startsWith("GET ")), "only reads");
 });
 
-test("Show details opens one order at a time", async () => {
-  const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2")] });
-  t.cell(t.rows()[0], "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
-  assert.ok(t.rows()[0].parentNode!.classList.contains("is-open"));
-  assert.ok(!t.rows()[1].parentNode!.classList.contains("is-open"));
-  t.cell(t.rows()[1], "ol-act").all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
-  assert.ok(!t.rows()[0].parentNode!.classList.contains("is-open"), "the first one closed");
-  assert.ok(t.rows()[1].parentNode!.classList.contains("is-open"));
-  assert.equal(t.$("po-body").all((n) => n.classList.contains("mc-detail")).length, 1);
+test("a failed detail read says so inside Details and asks nothing else", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1")], detailFails: true });
+  await t.openFold(0);
+  const note = t.cards[0].querySelector("[data-sl-load]")!;
+  assert.equal(note.hidden, false);
+  assert.match(note.textContent, /could not load the buyer's details/);
 });
 
-test("no sales: the empty state says No sales yet.", async () => {
-  const t = await openSales({ rows: [] });
-  assert.match(t.$("po-body").textContent, /No sales yet\./);
-  assert.equal(t.rows().length, 0);
-});
-
-test("10 orders a page with the same pager as the owner's Orders: Next and Previous ask the server for the page, a filter or search goes back to page 1, the cards stay as the server counted", async () => {
-  const many = Array.from({ length: 23 }, (_, i) => sale(`o${i + 1}`, `SMP${String(i + 1).padStart(2, "0")}`, i % 2 ? { status: "rejected" } : {}));
-  const t = await openSales({ rows: many, counts: { review: 12, rejected: 11 } });
-  const nos = () => t.rows().map((r) => t.cell(r, "ol-no").textContent);
-  const pg = () => t.$("po-body").all((n) => n.classList.contains("ol-pg"))[0];
-  const pbtn = (label: string) => t.$("po-body").all((n) => n.classList.contains("ol-pager"))[0].all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
-  const off = (b: N) => (b as unknown as { disabled: boolean }).disabled;
-  assert.equal(t.rows().length, 10);
-  assert.equal(pg().textContent, "Page 1");
-  assert.ok(off(pbtn("Previous")) && !off(pbtn("Next")));
-  assert.ok(!t.$("po-body").all((n) => n.tagName === "BUTTON" && n.textContent === "Show more").length, "no Show more");
-  pbtn("Next").fire("click"); await t.settle();
-  assert.ok(t.calls.some((c) => /page=2/.test(c)));
-  assert.equal(pg().textContent, "Page 2");
-  assert.equal(nos()[0], "SMP11", "the page replaces the rows");
-  pbtn("Next").fire("click"); await t.settle();
-  assert.equal(t.rows().length, 3);
-  assert.ok(off(pbtn("Next")) && !off(pbtn("Previous")));
-  pbtn("Previous").fire("click"); await t.settle();
-  assert.equal(pg().textContent, "Page 2");
-  t.tiles()[0].fire("click"); await t.settle(); // a card: page 1 again
-  assert.ok(!t.$("po-body").all((n) => n.classList.contains("ol-pg")).length || pg().textContent === "Page 1");
-  assert.equal(t.tiles()[0].all((n) => n.classList.contains("n"))[0].textContent, "12", "the card counts are the server's, over all orders");
-  const few = await openSales({ rows: many.slice(0, 5) });
-  assert.equal(few.$("po-body").all((n) => n.classList.contains("ol-pager")).length, 0, "one page: no pager");
-});
-
-test("a long Member value wraps inside its column: the member's row is an ol-row whose c-cus cell gets the shared wrap from 900px up", async () => {
-  const t = await openSales({ rows: [sale("o1", "SMP1", { member_name: "rosa.dist.very.long.unbroken.address@example.test" })] });
-  const r = t.rows()[0];
-  assert.ok(r.classList.contains("ol-row"));
-  assert.equal(t.cell(r, "c-cus").textContent, "rosa.dist.very.long.unbroken.address@example.test");
-  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-orders.css"), "utf8");
-  assert.match(css, /@media \(min-width:900px\)\{\s*\.sms-app \.ol-row \.c-cus\{min-width:0;overflow-wrap:anywhere;word-break:break-word\}/);
-});
-
-test("the proxy posts the address body to member/sales/<id>/address/ and passes a 409 and a 422 on", async () => {
-  const f = fake({ "member/sales/o1/address": [{ status: 200, body: { id: "o1" } }, { status: 422, body: { error: { code: "invalid_address", message: "Check.", fields: { zip: ["Bad."] } } } }, { status: 409, body: { error: { code: "address_on_file", message: "On file." } } }] });
-  const mk = (b: unknown) => { const d = dashOf(f, "http://www.santetest.com/dashboard/sales/api/sales/o1/address/"); return { ...d, call: { ...d.call, request: new Request("http://www.santetest.com/dashboard/sales/api/sales/o1/address/", { method: "POST", body: JSON.stringify(b) }) } } as Dash; };
-  const body = { state_version: 3, receiver_name: "Ana", receiver_mobile: "09175550705", line: "1 A St", province: "Rizal", city: "Antipolo", barangay: "SR", landmark: "x", zip: "1870" };
-  assert.equal((await salesApi(mk(body), ["sales", "o1", "address"])).status, 200);
-  assert.deepEqual(f.calls[0].body, { ...body, host: "demo.negosyotest.com", token: TOKEN });
-  assert.equal((await salesApi(mk(body), ["sales", "o1", "address"])).status, 422);
-  assert.equal((await salesApi(mk(body), ["sales", "o1", "address"])).status, 409);
-  assert.equal((await salesApi(mk([1]), ["sales", "o1", "address"])).status, 400);
+test("the script draws no card, no Orders page markup and no list: it only fills a server-drawn card", () => {
+  const js = readFileSync(path.join(PUBLIC, "js", "member-sales.js"), "utf8");
+  for (const w of ["ol-tiles", "ol-tile", "ol-hero", "po-hero", "ol-search", "ol-table", "ol-pager", "so-hero", "Your sales", "STAGES", "Search orders", "mc-rowwrap", "mp-event\"", "mp-pill mp-pill-warn", "Show more", "orders-from-your-link", "po-body"]) assert.ok(!js.includes(w), w);
+  assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|document\.write/);
+  assert.match(js, /article\[data-sl-id\]/);
 });
 
 const GOODA: Record<string, string> = { receiver_name: "Ana Santos", receiver_mobile: "917 555 0705", province: "Rizal", city: "Antipolo", barangay: "San Roque", zip: "1870", line: "12 Mabini St, Unit 3B", landmark: "Near the barangay hall" };
 async function openAddr(extra: Record<string, unknown> = {}, address?: { status: number; body: unknown }) {
   const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready", needs_attention: true, missing_address: true, state_version: 3, ...extra })], address });
-  t.rows()[0].all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Show details")[0].fire("click"); await t.settle();
-  const open = t.$("po-body").all((n) => n.getAttribute("id") === "ad-open-o1")[0];
+  const open = t.body().all((n) => n.getAttribute("id") === "ad-open-o1")[0];
   return { t, open };
 }
 const fillA = (t: Awaited<ReturnType<typeof openSales>>, vals: Record<string, string>) => { for (const [k, v] of Object.entries(vals)) { const i = t.body().all((n) => n.getAttribute("id") === `ad-${k}-o1`)[0]; i.value = v; i.fire("input"); } };
 const saveBtn = (t: Awaited<ReturnType<typeof openSales>>) => t.body().all((n) => n.tagName === "BUTTON" && n.textContent === "Continue")[0];
 
-test("ORDERS-LOCAL-FEEDBACK-4: a paid order with no shipping details wears the Needs attention chip (the card's count), Ready to ship only when it can be booked, and it turns back once the address is added", async () => {
-  const rows = [sale("o1", "SMP1", { status: "ready", needs_attention: true, missing_address: true, state_version: 3 }), sale("o2", "SMP2", { status: "ready", needs_attention: false, missing_address: false }), sale("o3", "SMP3", { status: "ready", missing_address: true }), sale("o4", "SMP4", { status: "review", needs_attention: true }), sale("o5", "SMP5", { status: "shipped", needs_attention: false, missing_address: false })];
-  const five = await openSales({ rows, shipping: true });
-  assert.deepEqual(five.rows().map((r) => five.cell(r, "c-sta").textContent), ["Needs attention", "Ready to ship", "Needs attention", "Under review", "Shipped"]);
-  const three = await openSales({ rows: rows.slice(0, 2) });
-  assert.deepEqual(three.rows().map((r) => three.cell(r, "c-sta").textContent), ["Needs attention", "Verified"]);
+test("Add shipping details in the card's Details: opens the pop-up with the same form, saves with state_version, then the card stops needing it (pill, note and button), and the Details show the address", async () => {
   const { t, open } = await openAddr();
-  assert.equal(t.cell(t.rows()[0], "c-sta").textContent, "Needs attention");
-  open!.fire("click"); await t.settle();
-  fillA(t, GOODA); saveBtn(t).fire("click"); await t.settle();
-  assert.equal(t.cell(t.rows()[0], "c-sta").textContent, "Verified", "address added: the chip is no longer Needs attention");
-});
-
-test("Add shipping details on the Sales view: only when the order has no address; saves with state_version and the order stops needing it", async () => {
-  const none = await openSales({ rows: [sale("o1", "SMP1", { status: "ready", missing_address: false })] });
-  none.rows()[0].all((n) => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Show details")[0].fire("click"); await none.settle();
-  assert.ok(!none.$("po-body").textContent.includes("Add shipping details"));
-  const { t, open } = await openAddr();
-  assert.ok(open, "button is in the Delivery card");
+  assert.equal(pillOf(t.cards[0]).textContent, "Needs attention");
+  assert.ok(open.classList.contains("mp-rcpt"), "in the My Purchases action style");
+  assert.ok(t.cards[0].all((n) => n.getAttribute("id") === "ct-open-o1").length === 1, "the contact Update beside it");
   open.fire("click"); await t.settle();
   fillA(t, GOODA); saveBtn(t).fire("click"); await t.settle();
   const post = t.calls.filter((c) => c.startsWith("POST") && /address\/ /.test(c));
   assert.equal(post.length, 1);
   assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { state_version: 3, receiver_name: "Ana Santos", receiver_mobile: "09175550705", line: "12 Mabini St, Unit 3B", province: "Rizal", city: "Antipolo", barangay: "San Roque", landmark: "Near the barangay hall", zip: "1870" });
-  assert.ok(t.$("po-body").textContent.includes("Receiver name"), "the Delivery card now shows the address");
-  assert.ok(!t.page().includes("Save shipping details") && !saveBtn(t), "the pop-up closes after the save");
+  assert.equal(pillOf(t.cards[0]).textContent, "Paid", "address added: no longer Needs attention");
+  assert.ok(!/no shipping details yet/.test(t.cards[0].textContent), "the note is gone");
+  assert.ok(!t.cards[0].all((n) => n.getAttribute("id") === "ad-open-o1").length, "the Add button is gone");
+  assert.ok(t.cards[0].textContent.includes("12 Mabini St"), "the Details now show the address");
+  assert.ok(!saveBtn(t), "the pop-up closes after the save");
 });
 
-test("Add shipping details on the Sales view: client checks block the post; 422 marks fields; stale 409 says changed; other 409 shows the server's message", async () => {
+test("Add shipping details: client checks block the post; 422 marks fields; stale 409 says changed; other 409 shows the server's message", async () => {
   const a = await openAddr(); a.open.fire("click"); await a.t.settle();
   fillA(a.t, { ...GOODA, receiver_name: "", receiver_mobile: "817 555 0705", zip: "18A" }); saveBtn(a.t).fire("click"); await a.t.settle();
   assert.ok(!a.t.calls.some((c) => c.startsWith("POST")));
@@ -302,27 +371,18 @@ test("Add shipping details on the Sales view: client checks block the post; 422 
   ] as const) {
     const { t, open } = await openAddr({}, ans); open.fire("click"); await t.settle();
     fillA(t, GOODA); saveBtn(t).fire("click"); await t.settle();
-    const seen = t.page(); /* field errors stay in the form; a stale or other 409 is a toast (TOAST-MATCH-DASH) */
+    const seen = t.page();
     assert.ok(seen.includes(want), want);
     assert.ok(!seen.includes(notWant), notWant);
   }
 });
 
-test("the proxy lets one more write through: sales/<id>/contact with only new_email and new_mobile", () => {
-  assert.deepEqual(planOf("POST", ["sales", "o1", "contact"], {}, { new_email: "a@b.test", new_mobile: "09171234567", state_version: 3, evil: "x", new_mobile2: 1 }), { path: "sales/o1/contact", payload: { new_email: "a@b.test", new_mobile: "09171234567" } });
-  assert.equal(planOf("GET", ["sales", "o1", "contact"], {}), null);
-  assert.equal(planOf("POST", ["sales", "..", "contact"], {}, {}), null);
-});
-
-test("Sales Show details: the Member card shows the full Email with Update; the form posts only new_email and new_mobile, shows the saved message and reads the order again; field errors show inline; no help flow", async () => {
-  const t = await openSales({ rows: [sale("o1", "SMP1", { status: "verified" })] });
-  const open = () => t.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click");
-  open(); await t.settle();
-  const wrap = () => t.rows()[0].parentNode!;
-  const btn = (label: string) => wrap().all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
-  assert.ok(wrap().textContent.includes("joy@example.test"));
-  assert.equal((wrap().textContent.match(/\(not yet verified\)/g) ?? []).length, 1, "the pending email is marked");
-  assert.ok(!/Help this member|sign in/i.test(wrap().textContent));
+test("Update in the card's Details: the form posts only new_email and new_mobile, shows the saved message and reads the order again; field errors show inline; no help flow", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready" })] });
+  await t.openFold(0);
+  const btn = (label: string) => t.cards[0].all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
+  assert.ok(t.cards[0].textContent.includes("joy@example.test"));
+  assert.ok(!/Help this member|sign in/i.test(t.cards[0].textContent));
   btn("Update").fire("click"); await t.settle();
   const pop = () => t.body(), pbtn = (label: string) => pop().all((n) => n.tagName === "BUTTON" && n.textContent === label)[0];
   assert.match(pop().textContent, /New email/); assert.match(pop().textContent, /New mobile/);
@@ -337,37 +397,50 @@ test("Sales Show details: the Member card shows the full Email with Update; the 
   const post = t.calls.filter((c) => /^POST .*sales\/o1\/contact\/ /.test(c));
   assert.equal(post.length, 1, t.calls.join("\n"));
   assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { new_email: "new@example.test", new_mobile: "09171234567" });
-  assert.ok(t.$("po-body").textContent.length > 0);
   assert.ok(t.calls.filter((c) => /^GET .*sales\/o1\/$/.test(c)).length >= 2, "the order detail is read again");
   assert.ok(!pbtn("Continue"), "the pop-up closes");
 });
 
-test("Sales Update: 422 and 409 field messages show under the fields, and another 409 shows its message", async () => {
-  const bad = await openSales({ rows: [sale("o1", "SMP1", { status: "verified" })], contact: { status: 422, body: { code: "invalid", message: "Check.", fields: { new_email: "That email is already used by another member." } } } });
-  bad.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await bad.settle();
-  const w = () => bad.rows()[0].parentNode!;
-  w().all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await bad.settle();
+test("Update: 422 and 409 field messages show under the fields, and another 409 shows its message", async () => {
+  const bad = await openSales({ rows: [sale("o1", "SMP1", { status: "ready" })], contact: { status: 422, body: { code: "invalid", message: "Check.", fields: { new_email: "That email is already used by another member." } } } });
+  await bad.openFold(0);
+  bad.cards[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await bad.settle();
   const em = bad.body().all((n) => n.getAttribute("name") === "new_email")[0]; em.value = "x@example.test"; em.fire("input");
   bad.body().all((n) => n.tagName === "BUTTON" && n.textContent === "Continue")[0].fire("click"); await bad.settle();
   assert.match(bad.body().textContent, /already used by another member/);
-  const closed = await openSales({ rows: [sale("o1", "SMP1", { status: "verified" })], contact: { status: 409, body: { code: "member_closed", message: "This member's account is closed." } } });
-  closed.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await closed.settle();
-  const c = () => closed.rows()[0].parentNode!;
-  c().all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await closed.settle();
+  const closed = await openSales({ rows: [sale("o1", "SMP1", { status: "ready" })], contact: { status: 409, body: { code: "member_closed", message: "This member's account is closed." } } });
+  await closed.openFold(0);
+  closed.cards[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Update")[0].fire("click"); await closed.settle();
   const mo = closed.body().all((n) => n.getAttribute("name") === "new_mobile")[0]; mo.value = "9171234567"; mo.fire("input");
   closed.body().all((n) => n.tagName === "BUTTON" && n.textContent === "Continue")[0].fire("click"); await closed.settle();
   assert.match(closed.page(), /This member's account is closed\./);
 });
 
-test("Sales: Update is gone for a shipped order and follows the API flag when it is sent", async () => {
-  for (const over of [{ status: "shipped" }, { status: "delivered" }, { status: "verified", contact_update_allowed: false }]) {
-    const t = await openSales({ rows: [sale("o1", "SMP1", over)] });
-    t.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await t.settle();
-    const w = t.rows()[0].parentNode!;
-    assert.ok(w.textContent.includes("joy@example.test"), JSON.stringify(over));
-    assert.ok(!w.all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, JSON.stringify(over));
-  }
-  const on = await openSales({ rows: [sale("o1", "SMP1", { status: "shipped", contact_update_allowed: true })] });
-  on.rows()[0].all((n) => n.tagName === "BUTTON")[0].fire("click"); await on.settle();
-  assert.equal(on.rows()[0].parentNode!.all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, 1, "contact_update_allowed wins over the status");
+test("Update follows contact_update_allowed from the detail: gone when the backend says no, even before the order ships", async () => {
+  const t = await openSales({ rows: [sale("o1", "SMP1", { status: "ready", contact_update_allowed: false })] });
+  assert.equal(t.cards[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, 1, "the server draws it by status");
+  await t.openFold(0);
+  assert.ok(!t.cards[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length);
+  const on = await openSales({ rows: [sale("o1", "SMP1", { status: "ready", contact_update_allowed: true })] });
+  await on.openFold(0);
+  assert.equal(on.cards[0].all((n) => n.tagName === "BUTTON" && n.textContent === "Update").length, 1);
 });
+
+test("the proxy posts the address body to member/sales/<id>/address/ and passes a 409 and a 422 on", async () => {
+  const f = fake({ "member/sales/o1/address": [{ status: 200, body: { id: "o1" } }, { status: 422, body: { error: { code: "invalid_address", message: "Check.", fields: { zip: ["Bad."] } } } }, { status: 409, body: { error: { code: "address_on_file", message: "On file." } } }] });
+  const mk = (b: unknown) => { const d = dashOf(f, "http://www.santetest.com/dashboard/sales/api/sales/o1/address/"); return { ...d, call: { ...d.call, request: new Request("http://www.santetest.com/dashboard/sales/api/sales/o1/address/", { method: "POST", body: JSON.stringify(b) }) } } as Dash; };
+  const body = { state_version: 3, receiver_name: "Ana", receiver_mobile: "09175550705", line: "1 A St", province: "Rizal", city: "Antipolo", barangay: "SR", landmark: "x", zip: "1870" };
+  assert.equal((await salesApi(mk(body), ["sales", "o1", "address"])).status, 200);
+  assert.deepEqual(f.calls[0].body, { ...body, host: "demo.negosyotest.com", token: TOKEN });
+  assert.equal((await salesApi(mk(body), ["sales", "o1", "address"])).status, 422);
+  assert.equal((await salesApi(mk(body), ["sales", "o1", "address"])).status, 409);
+  assert.equal((await salesApi(mk([1]), ["sales", "o1", "address"])).status, 400);
+});
+
+
+test("the proxy lets one more write through: sales/<id>/contact with only new_email and new_mobile", () => {
+  assert.deepEqual(planOf("POST", ["sales", "o1", "contact"], {}, { new_email: "a@b.test", new_mobile: "09171234567", state_version: 3, evil: "x", new_mobile2: 1 }), { path: "sales/o1/contact", payload: { new_email: "a@b.test", new_mobile: "09171234567" } });
+  assert.equal(planOf("GET", ["sales", "o1", "contact"], {}), null);
+  assert.equal(planOf("POST", ["sales", "..", "contact"], {}, {}), null);
+});
+

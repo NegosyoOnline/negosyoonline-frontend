@@ -364,7 +364,8 @@ test("no delivery block, picker script or sheet while needs_address is false", a
   assert.match(body, /name="desired_username"/);
   assert.doesNotMatch(body, /Delivery details/);
   assert.doesNotMatch(body, /name="receiver_name"|name="landmark"|data-pp-pick-mount/);
-  assert.doesNotMatch(body, /js\/pack-address\.js|css\/pack-picker\.css/);
+  /* the registration form brings no picker of its own (the link-order pop-ups' pack-address.js only comes with a link order card) */
+  assert.doesNotMatch(body, /data-pp-pick-mount|Delivery details|pack-address\.js/);
 });
 
 test("the details post sends the delivery block with the new keys and a 09 mobile", async () => {

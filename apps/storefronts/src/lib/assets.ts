@@ -65,7 +65,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-shop-orders.css": "ad99690f", // this storefront's own file: the shop order card's photo, unit price and savings row
   "css/pack-focus.css": "ed3a124a", // this storefront's own file: Coach Ed's light-blue focus rule, over the TWCinc sheets
   "css/pack-member-bar.css": "ad95b4bf", // this storefront's own file: the member bar's boxed width, bell, name dropdown, notices panel and dark theme
-  "js/pack-member-bar.js": "1638e641", // this storefront's own file: the member bar's dropdowns (user, bell, Earn with Santé), theme switch and bell (loaded in the head)
+  "js/pack-member-bar.js": "e1eeecc9", // this storefront's own file: the member bar's dropdowns (user, bell, Earn with Santé), theme switch and bell (loaded in the head)
   "css/pack-member-home.css": "50ee9a51", // this storefront's own file: the Home (v3 redesign), My Membership, Help, the My Purchases list and the More menu
   "js/pack-member-home.js": "fcaf50cc", // this storefront's own file: the Home's Copy button for the tracking number
   "js/pack-phone.js": "8f9f894d",
@@ -82,7 +82,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-nav-toggle.js": "8178357d", // this storefront's own file: the menu button the TWCinc shell wrote as an inline script
   "css/pack-forms.css": "436cdf7b",
   "css/pack-select.css": "1a6e420f",
-  "css/pack-picker.css": "838b5b1d", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
+  "css/pack-picker.css": "a70e4796", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
   "img/bg-package.avif": "50416d1b",
   "img/bundle-1.webp": "72508fd0",
   "img/bundle-2.webp": "26805437",
@@ -99,7 +99,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-return.js": "b1cddd1e", // the return page polls the payment (ClickUp z8uq9mgkp1)
   "js/pack-checkout.js": "c384c267", // this storefront's own file: the checkout's inline scripts, moved out (the policy allows none)
   "css/pack-verify.css": "010f10a2",
-  "js/pack-address.js": "fb806365",
+  "js/pack-address.js": "3ee78ea9",
   "js/pack-username-lc.js": "7e44f05f", // lowercases the Santé username fields as typed (ClickUp z8uq9m92fv)
   "js/pack-details-gate.js": "548fddcf",
   "js/pack-terms-popup.js": "7484a35f", // this storefront's own file: the TWCinc terms popup framed the PDF; this one draws it with PDF.js
@@ -157,11 +157,11 @@ const VERSIONS: Record<string, string> = {
   "js/sms-settings.js": "8d1a6ef7", // this storefront's own file: the distributor's SMS Marketing Settings tab, their own phone card (ClickUp z8uq9mqqqe, DIST-OWN-PHONE)
   "css/pack-store-sms.css": "773ac9fa", // this storefront's own file: the room for the Partnership tab strip above Store SMS and its SMS Settings line (ClickUp z8uq9mpued, S4 of the sales menus)
   "css/pack-store-prospects.css": "03713754", // this storefront's own file: the ported dash Prospect List look (journey.css) under .sms-app (ClickUp z8uq9mpu7g, S5 of the sales menus)
-  "js/store-prospects.js": "6bb0ec83", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
+  "js/store-prospects.js": "858a2759", // ported from apps/dash journey.js: the owner's Prospect List (ClickUp z8uq9mpu7g)
   "js/store-prospects-boot.js": "30426bdc", // this storefront's own file: starts the Prospect List (ClickUp z8uq9mpu7g)
   "js/order-address.js": "b8e992be", // this storefront's own file: the Add shipping details form of the store Orders and the member's Sales, built on the address picker (ClickUp z8uq9mq7zw)
   "js/order-contact.js": "3d6b011b", // this storefront's own file: the Update form for an order's buyer email and mobile (ClickUp z8uq9mq7zw, ORDERS-LOCAL-FEEDBACK-5)
-  "js/member-sales.js": "a69722b1", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
+  "js/member-sales.js": "32e49e7f", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
   "js/store-settings-business.js": "3ced2001", // this storefront's own file: Command Center > Store Settings > Business, ported from the dash's business.js (ClickUp z8uq9m92fv, step 2d)
   "js/store-settings-payments.js": "faeea31d", // this storefront's own file: Command Center > Store Settings > Payments, ported from the dash's payments.js (ClickUp z8uq9m92fv, step 2d)
   "js/store-settings-sante.js": "e49156a6", // this storefront's own file: Command Center > Store Settings > Business, the Santé Username row, ported from the dash's sante.js (ClickUp z8uq9m92fv, step 2d)
@@ -247,14 +247,14 @@ const VERSIONS: Record<string, string> = {
   "css/pack-media.css": "4b7c0d27", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "1ceff7c8", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
   "css/pack-partnership.css": "fcda4c07", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
-  "js/pack-partnership.js": "31010c1c", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
+  "js/pack-partnership.js": "232b23da", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pic-base.css": "4f16140c", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/pic-shell.css": "6ffa6f83", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)
   "css/pic-catalog.css": "6d5c7c5e", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)
   "js/pic-catalog.js": "3415dd2d", // this storefront's own file: the catalog's sort dropdown submit and loading state (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/chat-widget.css": "dfbc96cc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
-  "css/pack-purchases.css": "fb1c219d", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
+  "css/pack-purchases.css": "37443822", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
   "css/pack-account.css": "d8caab32", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
   "js/pack-contact.js": "af962ae1", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
   "js/pack-account.js": "bca7aa31", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)
@@ -285,7 +285,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-pim-screens.js": "de10b261", // ported from apps/dash pim/pim-screens.js (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-wire.js": "a11f2de2", // ported from apps/dash pim/pim-wire.js (Command Center 2f, ClickUp z8uq9m92fv)
   "css/pack-store-overview.css": "be4b40cd", // this storefront's own file: the ported dash Overview look (ov-* rules) under .sms-app (ClickUp z8uq9m92fv, Command Center step 2e)
-  "js/store-overview.js": "d3ed4758", // ported from apps/dash dashboard.js: the owner's Overview in the Command Center (ClickUp z8uq9m92fv, step 2e)
+  "js/store-overview.js": "374198f5", // ported from apps/dash dashboard.js: the owner's Overview in the Command Center (ClickUp z8uq9m92fv, step 2e)
 };
 
 export const ASSET_BASE = "/assets/sante/";

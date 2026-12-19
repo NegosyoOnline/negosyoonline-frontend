@@ -1,6 +1,6 @@
 /* Ported to the Santé Dashboard (ClickUp z8uq9mpu7g, S5 of the sales menus) from apps/dash/public/assets/js/journey.js: the store owner's Prospect List, at
    /dashboard/partnership/store-prospects/. The call keeps the dash's own shape ("/sites/<id>/..."); window.NOOwner (owner-dash.js) drops the site part and
-   the proxy /dashboard/store/api/ passes it on (src/lib/member-owner.ts). The order links go to the store's own Orders page (/dashboard/store-orders/?order=).
+   the proxy /dashboard/store/api/ passes it on (src/lib/member-owner.ts). The order links go to the store's own Orders item of the Command Center (/dashboard/command-center/?order=...#orders).
    There is no menu to show or hide here (the dash's probe is gone). The dash header below still describes the screen. */
 /* Prospect List (ClickUp z8uq9meyqk and z8uq9mfw14; the address is /prospect-list/; /journey/ moves here (MOVED in dashboard.js)): the Santé owner's list of the
    people who visited the Membership Pack page, ordered, or messaged the site, newest activity first. Reads GET /sites/{id}/pack/journey/prospects/
@@ -60,7 +60,7 @@
     return o;
   }
   function stamp(iso) { var p = parts(iso); return p ? String(p.month || "").replace(/\.$/, "") + " " + p.day + ", " + p.year + ", " + p.hour + ":" + p.minute + " " + String(p.dayPeriod || "").toUpperCase().replace(/\./g, "") : ""; }
-  function orderLink(id) { return typeof id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(id) ? "/dashboard/store-orders/?order=" + encodeURIComponent(id) : "/dashboard/store-orders/"; }
+  function orderLink(id) { return typeof id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(id) ? "/dashboard/command-center/?order=" + encodeURIComponent(id) + "#orders" : "/dashboard/command-center/#orders"; }
   function peso(c) {
     if (typeof c !== "number" || !isFinite(c)) return "";
     var s = (Math.abs(c) / 100).toFixed(2).split("."), whole = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");

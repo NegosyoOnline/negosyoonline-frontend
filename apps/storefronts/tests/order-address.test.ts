@@ -7,7 +7,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { makeDocument } from "./dom.mjs";
 import { OWNER_SCRIPTS, OWNER_STYLES, storeOrdersContent } from "../src/views/sante/owner.ts";
-import { SALES_SCRIPTS, SALES_STYLES, salesContent } from "../src/views/sante/sales.ts";
+import { SALES_SCRIPTS, SALES_STYLES, salesHost } from "../src/views/sante/sales.ts";
 
 const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
 type N = { getAttribute(k: string): string | null; all(t?: (n: unknown) => boolean): N[]; value: string; fire(t: string): void; classList: { contains(c: string): boolean } };
@@ -54,7 +54,7 @@ test("without the picker script or the data files: the three text inputs and a t
 });
 
 test("the owner's Orders and the member's Sales load the picker: its sheet and script, the data files and the checkout ZIP route on the frame", () => {
-  for (const [styles, scripts, frame] of [[OWNER_STYLES, OWNER_SCRIPTS, String(storeOrdersContent())], [SALES_STYLES, SALES_SCRIPTS, String(salesContent())]] as const) {
+  for (const [styles, scripts, frame] of [[OWNER_STYLES, OWNER_SCRIPTS, String(storeOrdersContent())], [SALES_STYLES, SALES_SCRIPTS, String(salesHost())]] as const) {
     assert.ok(styles.includes("css/pack-picker.css"));
     assert.ok(scripts.indexOf("js/pack-address.js") >= 0 && scripts.indexOf("js/pack-address.js") < scripts.indexOf("js/order-address.js"));
     assert.match(frame, /data-ph-provinces="\/assets\/sante\/data\/provinces\.json\?v=[0-9a-f]{8}"/);

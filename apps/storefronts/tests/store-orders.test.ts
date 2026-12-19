@@ -9,7 +9,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import nextConfig from "../next.config.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
-import { ownerApi, storeOrdersPage } from "../src/lib/owner-flow.ts";
+import { commandCenterPage, ownerApi } from "../src/lib/owner-flow.ts";
 import { ownerQuery, planOf, type Plan } from "../src/lib/member-owner.ts";
 import { OWNER_SCRIPTS, OWNER_STYLES } from "../src/views/sante/owner.ts";
 import { SITE } from "./site.ts";
@@ -234,10 +234,10 @@ test("the Orders script has the Download J&T file button, wired to the proxy, wi
   assert.match(pack, /if \(!noChip\) add\(t, add\(h\("span", "mc-mpp"\), pill\(\)\)\)/);
 });
 
-test("the Orders page: one list with no tab bar, the dash's element ids, the styles and scripts in order, and no inline script", async () => {
+test("the Orders item of the Command Center (ORDERS-MENU): one list with no tab bar, the dash's element ids, the styles and scripts in order, and no inline script", async () => {
   const me = { status: 200, body: { member: { id: "m1", full_name: "Ana Santos", email: "a@example.test", mobile: "+639171234567", email_verified: true, mobile_verified: true, capabilities: { sms_marketing: false, store_owner: true } } } };
   const f = fake({ "member/me": [me], "member/owner/ping": [{ status: 200, body: { ok: true } }], "member/pack": [{ status: 200, body: { pack: null, registration: null } }] });
-  const res = await storeOrdersPage(dashOf(f, "http://www.santetest.com/dashboard/store-orders/?order=abc"));
+  const res = await commandCenterPage(dashOf(f, "http://www.santetest.com/dashboard/command-center/?order=abc"));
   assert.equal(res.status, 200);
   const page = await res.text();
   for (const id of ["view-pack-orders", "po-body", "po-dlg-slot"]) assert.match(page, new RegExp(`id="${id}"`), id);
@@ -250,7 +250,7 @@ test("the Orders page: one list with no tab bar, the dash's element ids, the sty
   assert.ok(OWNER_SCRIPTS.includes("js/store-shop-orders.js") && OWNER_SCRIPTS.indexOf("js/store-shop-orders.js") < OWNER_SCRIPTS.indexOf("js/store-boot.js"), "the shop rows module loads before the boot script (the table script reaches it only when it starts)");
   assert.ok(!OWNER_SCRIPTS.includes("js/store-shop-settings.js") && !page.includes("store-shop-settings"), "the Shop settings script is not on the Orders page");
   const scripts = [...page.matchAll(/<script src="\/assets\/sante\/(js\/[^"?]+)/g)].map((m) => m[1]);
-  assert.deepEqual(scripts.filter((s) => OWNER_SCRIPTS.includes(s)), OWNER_SCRIPTS);
+  assert.deepEqual(scripts.filter((s) => OWNER_SCRIPTS.includes(s)), OWNER_SCRIPTS.filter((s) => s !== "js/store-boot.js")); // the boot script is not loaded: pack-partnership.js starts the screen when the item opens
   assert.ok(!OWNER_SCRIPTS.includes("js/store-recovery.js") && !page.includes("store-recovery"), "Help this member sign in is gone");
   assert.ok(scripts.indexOf("js/store-registrations.js") < scripts.indexOf("js/store-pack-orders.js"));
   for (const css of OWNER_STYLES) assert.match(page, new RegExp(css.replace(".", "\\.") + "\\?v=[0-9a-f]{8}"));

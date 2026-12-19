@@ -22,7 +22,8 @@ var state="muted";
    Bunny's embed has no URL parameter that hides the timeline, so the guard is here, over the player.js API: `furthest` is the furthest second really played; a
    reading more than JUMP seconds past it (drag, click, arrow keys, J/L, double-tap, or a page script calling the player) is a jump: it is not counted and the
    player is put back at `furthest` with setCurrentTime. Going back is fine. The funnel player already asked the embed to hide the speed menu (showSpeed=false).
-   The moment the server answers `completed` (or on a later visit, when the attribute is not there) the guard is off and every control works. The server
+   Round 2 (ClickUp z8uq9mvk3u, Coach Ed 2026-12-19: no progress bar until completed): Bunny's bar is also cropped away and the iframe takes no input (js/funnel-player.js),
+   so this guard is the second line of defence. The moment the server answers `completed` (or on a later visit, when the attribute is not there) the guard is off and every control works. The server
    (apps/training/services.py) has its own wall-clock guard, so this is the friendly half, not the only one. */
 var JUMP=2,locked=box.getAttribute("data-fp-lock")==="1",furthest=0;
 
@@ -58,6 +59,9 @@ if(pct>best){best=Math.min(100,pct);flush();}
 function setText(el,t){if(el){el.textContent=t;}}
 function completed(d){
 locked=false;box.removeAttribute&&box.removeAttribute("data-fp-lock");
+/* round 2 (Coach Ed 2026-12-19): the funnel player cropped Bunny's control bar away and put its own play/mute/fullscreen row on top while the lesson was not completed.
+   Completed: it drops the crop, the shield and its row, the SAME frame keeps playing (no remount), and Bunny's own full bar (the timeline) shows at once. */
+if(box._fp&&box._fp.unlock){box._fp.unlock();}
 var row=document.querySelector(".tr-plist .tr-ls-cur");
 var was=!!(row&&row.classList.contains("tr-ls-done"));
 if(row){

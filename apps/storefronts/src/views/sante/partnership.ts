@@ -7,6 +7,7 @@
    message drawer, no commission or earnings; Academy (course cards go straight to the lesson, as _section_academy.html and progress.get_academy_overview do) and Media Library are this member's own Training and Media Library;
    the SMS Marketing entry shows only for a Distributor. Every server value goes through the `html` tag (escaped). */
 import { html, type Markup } from "../../lib/html.ts";
+import { PROMO_CTA } from "./affiliate-home.ts";
 import { EMPTY_HUB, REFERRAL_PAGES, STAGE_LABELS, rankState, referralLinkFor, sourceLabel, stageTone, type Hub, type Prospect, type Stage, type TeamMember } from "./partnership-config.ts";
 import type { Course } from "../../lib/training-api.ts";
 import type { MediaAsset, MediaList } from "../../lib/media-api.ts";
@@ -41,7 +42,7 @@ function ringStyle(p: number): string { return `--p:${Math.max(0, Math.min(100, 
 
 /* The hero is only the Rank Milestones rail (ClickUp z8uq9mq94d): the "Current rank" block went (the rank stays on the rail, "Your rank", and in Settings) and the referral link bar
    went to the Referral Links page. */
-function rankHero(rank: unknown): Markup {
+function rankHero(rank: unknown, upgradeHref = ""): Markup {
   const r = rankState(rank);
   return html`<section class="phq-card rank-hero" data-phq="rank">
   <div class="rank-div" role="separator" aria-label="Rank milestones"><span>Rank Milestones</span></div>
@@ -51,6 +52,7 @@ function rankHero(rank: unknown): Markup {
       <span class="rr-lbl">${t.label}</span>
       <span class="rr-you">${t.state === "current" ? "Your rank" : ""}</span>
     </div>`)}</div></div>
+  ${upgradeHref ? html`<div class="rank-upgrade" data-phq="rank-upgrade"><a class="rank-up-cta" href="${upgradeHref}" data-phq="rank-upgrade-cta">${PROMO_CTA}</a></div>` : ""}
 </section>`;
 }
 
@@ -206,11 +208,11 @@ function mediaSection(m: MediaData): Markup {
 
 /* Settings and Legacy Subscribers left this menu (Coach Ed, 2026-12-15, PARTNERSHIP-MENU): Settings is gone; Legacy Subscribers is in the Command Center (src/views/sante/command-center.ts). */
 
-export type PartnershipInput = { affiliate?: boolean; hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean; email?: boolean; ownerProspects?: Markup; ownerTeam?: Markup; ownTeam?: Markup };
+export type PartnershipInput = { affiliate?: boolean; upgradeHref?: string; hub: Hub; rank: unknown; academy: AcademyData; media: MediaData; sms: boolean; owner?: boolean; email?: boolean; ownerProspects?: Markup; ownerTeam?: Markup; ownTeam?: Markup };
 
 /** What the shell (hero and menu) needs from the member: the hub (referral link, Prospects and My Team counts), the rank, the Academy and Media Library counts.
     `storeList` and `storeTeam` are true when the Prospects / My Team body is the store-wide one (the owner), whose count the menu does not show. */
-export type Frame = { hub: Hub; rank: unknown; academy: { done: number; total: number }; media: number; sms: boolean; owner: boolean; email?: boolean; storeList?: boolean; storeTeam?: boolean; affiliate?: boolean };
+export type Frame = { hub: Hub; rank: unknown; academy: { done: number; total: number }; media: number; sms: boolean; owner: boolean; email?: boolean; storeList?: boolean; storeTeam?: boolean; affiliate?: boolean; upgradeHref?: string };
 /** A frame with nothing read yet (the store pages when a read fails, and the tests). */
 export const EMPTY_FRAME: Frame = { hub: EMPTY_HUB, rank: null, academy: { done: 0, total: 0 }, media: 0, sms: false, owner: true };
 export type StoreKey = "contacts" | "sms" | "inbox" | "email";
@@ -229,10 +231,13 @@ export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Mar
       : html`<button class="sec-tab${on ? " active" : ""}" type="button" role="tab" aria-selected="${on ? "true" : "false"}" data-phq-tab="${key}">${body(icon, label, count)}</button>`;
   };
   /* Referral Links: a page of this frame for everyone (Member, Distributor and the store owner); a link, like the SMS Marketing item. */
-  /* A legacy affiliate (AFFILIATE-MENU, Coach Ed 2026-12-20) learns the business in the Academy: it is the only item; every other item is hidden, as SMS Marketing is for a non-distributor. */
-  if (f.affiliate) return html`<div class="sec-tabs" aria-label="Partnership sections"${linked ? "" : html` role="tablist" aria-orientation="vertical" data-phq-tabs`}>
-    ${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}
+  /* A legacy affiliate (AFFILIATE-MENU-FIX-1, Coach Ed 2026-12-20) sees every item a member sees, so they know what they miss without the upgrade: all are disabled (no address, not focusable, no count) except Academy, which stays the default. */
+  if (f.affiliate) {
+    const off = (icon: string, label: string): Markup => html`<span class="sec-tab is-disabled" role="${linked ? "link" : "tab"}" aria-disabled="true" tabindex="-1" data-phq="locked-tab">${SVG(icon, 15)} <span class="sec-lbl">${label}</span> <span class="sec-lock" aria-hidden="true">${SVG(I.lock, 13)}</span></span>`;
+    return html`<div class="sec-tabs" aria-label="Partnership sections"${linked ? "" : html` role="tablist" aria-orientation="vertical" data-phq-tabs`}>
+    ${own("academy", I.cap, "Academy", `${f.academy.done}/${f.academy.total}`)}${off(I.link, "Referral Links")}${off(I.target, "Prospects")}${off(I.users, "Contacts")}${off(I.chat, "SMS Marketing")}${off(I.photo, "Media Library")}
   </div>`;
+  }
   const links = html`<a class="sec-tab${active === "referral-links" ? " active" : ""}" href="${REFERRAL_LINKS_PATH}"${active === "referral-links" ? html` aria-current="page"` : ""} data-phq="referral-links-tab">${body(I.link, "Referral Links", null)}</a>`;
   const sms = f.owner
     ? (active === "sms"
@@ -255,7 +260,7 @@ export function partnershipMenu(f: Frame, active: MenuKey, linked: boolean): Mar
 export function partnershipFrame(f: Frame, o: { page: string; active: MenuKey; linked: boolean; body: Markup }): Markup {
   /* Academy is the default item (Coach Ed, 2026-12-15); the owner's frame also says where Legacy Subscribers went (js/pack-partnership.js sends an old #legacy there) */
   return html`<div class="pd md-plain phq" data-md-page="${o.page}" data-phq-default="academy"${f.owner ? html` data-phq-cc="1"` : ""}>
-  ${f.affiliate ? "" : rankHero(f.rank)}
+  ${f.affiliate ? rankHero(null, f.upgradeHref ?? "") : rankHero(f.rank)}
   <div class="phq-cols">
     ${partnershipMenu(f, o.active, o.linked)}
     <div class="phq-body">${o.body}</div>
@@ -294,7 +299,7 @@ export function storeCard(icon: "users" | "chat" | "target" | "mail", title: str
 /** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing item. `rank` is the member's rank slug (anything else is no rank). */
 export function partnershipContent(v: PartnershipInput): Markup {
   const n = v.academy.state === "ok" ? academyCount(v.academy.courses) : { done: 0, total: 0 };
-  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, email: v.email === true, ...(v.affiliate ? { affiliate: true } : {}), storeList: v.ownerProspects !== undefined, storeTeam: v.ownerTeam !== undefined || v.ownTeam !== undefined };
+  const frame: Frame = { hub: v.hub, rank: v.rank, academy: n, media: v.media.state === "ok" ? v.media.total : 0, sms: v.sms, owner: v.owner === true, email: v.email === true, ...(v.affiliate ? { affiliate: true, upgradeHref: v.upgradeHref ?? "" } : {}), storeList: v.ownerProspects !== undefined, storeTeam: v.ownerTeam !== undefined || v.ownTeam !== undefined };
   return partnershipFrame(frame, {
     page: "partnership", active: "academy", linked: false,
     body: v.affiliate ? academySection(v.academy) : html`${prospectsSection(v.hub, v.ownerProspects)}${teamSection(v.hub, v.ownerTeam, v.ownTeam)}${academySection(v.academy)}${mediaSection(v.media)}`,

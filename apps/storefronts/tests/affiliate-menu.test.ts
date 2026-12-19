@@ -1,5 +1,5 @@
-/* AFFILIATE-MENU (Coach Ed, 2026-12-20, AFFILIATE-MENU-PRODUCTS-ACADEMY): a legacy affiliate opens Products (Product Information) and Partnership, which for them is Academy only;
-   every other member-only page still sends them Home. Owner, member and distributor menus are unchanged. */
+/* AFFILIATE-MENU (Coach Ed, 2026-12-20, AFFILIATE-MENU-PRODUCTS-ACADEMY; AFFILIATE-MENU-FIX-1): a legacy affiliate opens Products (Product Information, ordering in the Shop) and Partnership (the rank hero with an Upgrade call;
+   the full menu, every item but Academy disabled); every other member-only page still sends them Home. Owner, member and distributor menus are unchanged. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -14,6 +14,7 @@ import { referralLinksPage } from "../src/lib/referral-links-flow.ts";
 import { lessonPage } from "../src/lib/training-flow.ts";
 import { smsPage } from "../src/lib/sms-flow.ts";
 import { bottomItems, menuSections } from "../src/views/sante/member.ts";
+import { PROMO_HREF } from "../src/views/sante/affiliate-home.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex");
@@ -75,18 +76,57 @@ test("an affiliate reaches the product pages: the old articles, a product, and a
   assert.notEqual(mod.headers.get("location"), "/dashboard/?notice=not-allowed");
 });
 
-test("an affiliate's Partnership is Academy only: no Rank Milestones, Referral Links, Prospects, Contacts, Media Library or SMS; the hub and the Media Library are never asked", async () => {
+test("an affiliate's Partnership: the rank hero (no current step) with the Upgrade call under it, every menu item present, all disabled except Academy; the hub and the Media Library are never asked", async () => {
   const f = fake({ "member/me": [AFFILIATE()], "member/training/courses": [ok({ courses: [COURSE], resume: null })], "member/training/courses/crs_1": [ok(DETAIL)] });
   const r = await partnershipPage(dashOf(f, `${U}partnership/`));
   assert.equal(r.status, 200);
   const body = await r.text();
   assert.match(body, /data-phq-default="academy"/);
-  assert.match(body, /data-phq-tab="academy"/);
   assert.match(body, /How the business works/);
-  assert.equal((body.match(/data-phq-tab="/g) ?? []).length, 1, "Academy is the only item of the vertical menu");
-  for (const gone of [/Rank Milestones/, /Referral Links/, /data-phq-sec="prospects"/, /data-phq-sec="team"/, /data-phq-sec="media"/, /Media Library/, /SMS Marketing/, /data-phq="rank"/]) assert.doesNotMatch(body, gone);
-  assert.ok(!f.calls.includes("member/partnership") && !f.calls.includes("member/media"), `calls: ${f.calls.join(", ")}`);
+  assert.match(body, /Rank Milestones/);
+  assert.equal((body.match(/class="rr-step future"/g) ?? []).length, 8, "all eight steps are future: an affiliate has no rank");
+  assert.doesNotMatch(body, /aria-current="step"|Your rank<|class="rr-step current"/);
+  assert.ok(body.includes(`<a class="rank-up-cta" href="${PROMO_HREF}" data-phq="rank-upgrade-cta">Become a Santé member</a>`));
+  assert.ok(body.indexOf('data-phq="rank-upgrade"') > body.indexOf('data-rank="member"'), "the call sits under the Member step, inside the hero");
+  assert.ok(body.indexOf('data-phq="rank-upgrade"') < body.indexOf('</section>', body.indexOf('data-phq="rank"')), "inside the hero section");
+  assert.equal((body.match(/data-phq-tab="/g) ?? []).length, 1, "Academy is the only active item");
+  assert.match(body, /data-phq-tab="academy"/);
+  const off = [...body.matchAll(/<span class="sec-tab is-disabled"([^>]*)>.*?<span class="sec-lbl">([^<]+)<\/span>(.*?)<\/span><\/span>/g)];
+  assert.deepEqual(off.map((m) => m[2]), ["Referral Links", "Prospects", "Contacts", "SMS Marketing", "Media Library"]);
+  for (const m of off) {
+    assert.match(m[1], /aria-disabled="true"/);
+    assert.match(m[1], /tabindex="-1"/);
+    assert.doesNotMatch(m[1], /href=/);
+    assert.doesNotMatch(m[3], /sec-count/, "no count, so never a fake number");
+  }
+  assert.doesNotMatch(body, /href="\/dashboard\/partnership\/(referral-links|sms)\/"/);
+  for (const gone of [/data-phq-sec="prospects"/, /data-phq-sec="team"/, /data-phq-sec="media"/]) assert.doesNotMatch(body, gone);
   assert.deepEqual(f.calls.filter((c) => c.includes("partnership") || c.includes("media")), []);
+});
+
+test("the affiliate's Upgrade call goes to the Membership Pack, or to the Upgrade Sale while it is open", async () => {
+  const closed = await (await partnershipPage(dashOf(fake({ "member/me": [AFFILIATE()], "member/training/courses": [ok({ courses: [], resume: null })] }), `${U}partnership/`))).text();
+  assert.match(closed, new RegExp(`href="${PROMO_HREF}" data-phq="rank-upgrade-cta"`));
+});
+
+test("an affiliate's product page orders in the Shop: one same-tab Shop link, no Santé app buttons, no app note, no Santé shop link; a member's page is unchanged", async () => {
+  const product = { slug: "canister", name: "Sample canister", variant_label: "", packaging: "200g", tagline: "", short_description: "", category: { slug: "barley", name: "Barley" }, breadcrumbs: [], gallery: [], highlights: [], advantages: [], quick_facts: [],
+    order: { url: null, enabled: false, note: "" }, about: null, health: null, ingredients: null, usage: null, quality: null, research: null, faqs: [], distributor: null, downloads: [], related: [], store_articles: [], media_library: [],
+    partner_brand: false, info_only: false, shop_url: "https://partner.mysante.com/shop/premium/product/storefront-sphb02001" };
+  const page = async (who: Reply) => {
+    const d = dashOf(fake({ "member/me": [who], "member/pic/products/canister": [ok(product)] }), `${U}products/canister/`);
+    d.appUrl = { ios: "https://apps.apple.com/ph/app/x/id1", android: "https://play.google.com/store/apps/details?id=x" } as never;
+    return (await picDetailPage(d, "canister")).text();
+  };
+  const aff = await page(AFFILIATE());
+  assert.match(aff, /<a class="pic-order" href="\/dashboard\/shop\/">Order in the Shop<\/a>/);
+  assert.match(aff, /Order through your TWC Affiliate Shop\./);
+  assert.doesNotMatch(aff, /Mobile App|View on Santé shop|pic-shop|partner\.mysante\.com|target="_blank" rel="noopener">Order/);
+  const mem = await page(me({ membership_type: "member", capabilities: { sms_marketing: false, affiliate: false, store_owner: false } }));
+  assert.match(mem, /Order in the Santé Mobile App/);
+  assert.match(mem, /Orders are placed in the Santé Mobile App\./);
+  assert.match(mem, /View on Santé shop/);
+  assert.doesNotMatch(mem, /Order in the Shop|data-pic-affiliate-order/);
 });
 
 test("an affiliate's lesson opens inside the Academy-only frame", async () => {
@@ -95,8 +135,10 @@ test("an affiliate's lesson opens inside the Academy-only frame", async () => {
   const r = await lessonPage(dashOf(f, `${U}training/lesson/les_2/`), "les_2");
   assert.equal(r.status, 200);
   const body = await r.text();
-  assert.equal((body.match(/class="sec-tab[ "]/g) ?? []).length, 1);
-  assert.doesNotMatch(body, /Rank Milestones|Referral Links|Media Library/);
+  assert.equal((body.match(/class="sec-tab active"/g) ?? []).length, 1, "Academy is the one open item");
+  assert.equal((body.match(/class="sec-tab is-disabled"/g) ?? []).length, 5, "the other five are disabled");
+  assert.match(body, /Rank Milestones/);
+  assert.match(body, /data-phq="rank-upgrade-cta"/);
   assert.ok(!f.calls.includes("member/partnership") && !f.calls.includes("member/media"));
 });
 

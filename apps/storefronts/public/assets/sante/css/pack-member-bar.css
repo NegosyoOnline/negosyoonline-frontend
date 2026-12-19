@@ -531,6 +531,15 @@ html[data-theme="dark"] body.mem { --mbn-bg: #141c18; --mbn-line: #2C3A33; --mbn
 /* Corrections 4 (2026-11-19): up to 1024px (phones and tablets) a member page has no footer. Above 1024px it ends with the storefront's dark footer
    carrying only the copyright and the wellness lines, centred, with compact top and bottom padding (no business-details card). */
 .mfoot-desk { display: none; }
+/* PIC-PHONE-NOTICE (z8uq9mwhpa, 2026-12-20): on a phone or tablet (up to 1024px) only the wellness line shows, the same compact footer as the desktop one; the copyright stays hidden
+   and the page's own bottom padding (.e4-bn) keeps the line above the fixed bottom navigation. */
+@media (max-width: 1024px) {
+  .mfoot-desk { display: block; margin-top: auto; }
+  .mfoot-desk .footer { padding: 24px 16px; }
+  .mfoot-desk .footer-bottom { padding-top: 0; }
+  .mfoot-desk .footer-copyright { display: none; }
+  .mfoot-desk .footer-disclaimer { white-space: normal; }
+}
 @media (min-width: 1025px) {
   .mfoot-desk { display: block; margin-top: auto; }
   .mfoot-desk .footer { padding: 24px 190px; }  /* the side room keeps the lower-right chat button clear of the text */

@@ -1,5 +1,5 @@
 /* This storefront's own file, not one of the approved TWCinc files. The delivery address picker (ClickUp z8uq9mkmwb, ruling
-   ADDRESS-SHOPEE-PICKER): the one "Region, Province, City, Barangay" field, its tabbed panel and the ZIP beside it, drawn by
+   ADDRESS-SHOPEE-PICKER): the one "Province, City, Barangay" field, its tabbed panel and the ZIP beside it, drawn by
    js/pack-address.js on the Membership Pack onboarding address, the member Home address and the shop checkout. The interaction is
    Shopee's; the look is ours (the page's own fonts and colours, the light-blue focus rule, no red), light and dark. */
 .pp-pick, .pp-pick-zip {

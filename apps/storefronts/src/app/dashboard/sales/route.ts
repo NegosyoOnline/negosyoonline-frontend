@@ -1,4 +1,4 @@
-/* A signed-in member's Orders, /dashboard/sales/ (ORDERS-PAGE-REWORK R-F5, ClickUp z8uq9mq7zw): the sales they closed, read only. The store owner goes to their own Orders. */
+/* The old Orders address, /dashboard/sales/: it redirects to the "Orders from your link" section of My Purchases (ORDERS-MENU, z8uq9mwhfr; before that ORDERS-PAGE-REWORK R-F5, ClickUp z8uq9mq7zw). */
 import { dashGet } from "../../../lib/dashboard-route.ts";
 import { salesPage } from "../../../lib/sales-flow.ts";
 import { neutralNotFound } from "../../../views/neutral.ts";

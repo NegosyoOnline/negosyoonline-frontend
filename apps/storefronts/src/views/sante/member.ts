@@ -66,31 +66,25 @@ export const SECTIONS: readonly Section[] = [
 /* The store owner's Orders (ClickUp z8uq9mpr5g, S0 of the sales menus): after Products, only when the member's /me says capabilities.store_owner.
    It is not in SECTIONS, so the menu everyone else sees (and its HTML) is unchanged. */
 export const STORE_ORDERS_PATH = "/dashboard/store-orders/";
-const STORE_ORDERS: Section = { key: "store-orders", label: "Orders", path: STORE_ORDERS_PATH, built: true, menu: true };
 /* ORDERS-PAGE-REWORK R-F5 (z8uq9mq7zw): every other signed-in member gets an "Orders" item too, a read-only list of the sales they closed (/dashboard/sales/). */
 export const SALES_PATH = "/dashboard/sales/";
-const SALES_ORDERS: Section = { key: "sales", label: "Orders", path: SALES_PATH, built: true, menu: true };
-/* A legacy TWC affiliate (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP; Coach Ed, 2026-12-07) is not a member: the bar carries only Home, Shop and Orders (the affiliate's own
-   orders), and the name menu Account Settings and Logout. The two routes are the Shop team's (BILLING owns every /dashboard/shop/* page); the links stay even before that
+/* A legacy TWC affiliate (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP; Coach Ed, 2026-12-07) is not a member: the bar carries only Home and Shop, and the name menu My Purchases (their
+   Affiliate Shop orders, ORDERS-MENU 2026-12-19), Account Settings and Logout. The two routes are the Shop team's (BILLING owns every /dashboard/shop/* page); the links stay even before that
    branch is merged. Member-only pages send an affiliate back to Home (startGate in lib/dashboard-flow.ts), and the backend answers them 403 affiliate_not_allowed. */
 export const SHOP_PATH = "/dashboard/shop/";
 export const SHOP_ORDERS_PATH = "/dashboard/shop/orders/";
 const AFFILIATE_SECTIONS: Section[] = [
   { key: "home", label: "Home", path: "/dashboard/", built: true, menu: true },
   { key: "shop", label: "Shop", path: SHOP_PATH, built: true, menu: true },
-  { key: "shop-orders", label: "Orders", path: SHOP_ORDERS_PATH, built: true, menu: true },
 ];
 /* The Command Center (ClickUp z8uq9m92fv, Coach Ed 2026-12-15): the store owner's own main menu, last in the bar, only when /me says capabilities.store_owner. Like Orders it is not in SECTIONS. */
 export const COMMAND_CENTER_PATH = "/dashboard/command-center/";
 const COMMAND_CENTER: Section = { key: "command-center", label: "Command Center", path: COMMAND_CENTER_PATH, built: true, menu: true };
-/** The bar's sections: the built menu ones, with Orders after Products for the owner (the store's Orders) and for any other signed-in member (their closed sales), and the Command Center last for the owner; an affiliate has its own three. */
-export function menuSections(owner: boolean, sales = false, affiliate = false): Section[] {
+/** The bar's sections: the built menu ones and the Command Center last for the owner; an affiliate has its own two. No role has an Orders item (ORDERS-MENU, Coach Ed 2026-12-19): orders are in My Purchases (and, for the owner, the Command Center). */
+export function menuSections(owner: boolean, affiliate = false): Section[] {
   if (affiliate) return AFFILIATE_SECTIONS;
   const base = SECTIONS.filter((s) => s.built && s.menu);
-  if (!owner && !sales) return base;
-  const at = base.findIndex((s) => s.key === "products");
-  const withOrders = at < 0 ? base : [...base.slice(0, at + 1), owner ? STORE_ORDERS : SALES_ORDERS, ...base.slice(at + 1)];
-  return owner ? [...withOrders, COMMAND_CENTER] : withOrders;
+  return owner ? [...base, COMMAND_CENTER] : base;
 }
 
 /** The first page of the More / Earn with Santé menu: where "Explore ways to earn" leads. */
@@ -120,8 +114,6 @@ export type Chrome = {
   owner?: boolean;
   /** True for a legacy affiliate (the member's /me says capabilities.affiliate): a three-item menu (Home, Shop, Orders) and a short name menu. */
   affiliate?: boolean;
-  /** True for a signed-in member who is not the owner: the bar and the phone bar then carry Orders, their closed sales (read-only). */
-  sales?: boolean;
   /** Set only when the member has a profile photo: its cache-buster. The header then shows the photo (through AVATAR_PATH, never a storage URL) instead of the initials. */
   avatar_v?: string;
   /** Set only on the installable host (src/lib/pwa.ts): the member pages then carry the app's head tags and, signed in, the install UI. */
@@ -144,7 +136,7 @@ export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member,
   const year = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", year: "numeric" }).format(now));
   const raw = site.business.contact_mobile;
   return {
-    ...(isAffiliate(member) ? { affiliate: true } : isStoreOwner(member) ? { owner: true } : member ? { sales: true } : {}),
+    ...(isAffiliate(member) ? { affiliate: true } : isStoreOwner(member) ? { owner: true } : {}),
     ...(member?.has_avatar === true ? { avatar_v: member.avatar_v || "1" } : {}),
     ...(pwaMeta(site) ? { pwa: pwaMeta(site) } : {}),
     ...(site.member_site === true ? { brand: "twc" as const } : {}),
@@ -240,22 +232,16 @@ const BOTTOM_ALL: readonly { key: string; label: string; path: string; icon: str
   { key: "products", label: "Products", path: "/dashboard/products/", icon: NAV_ICONS.products },
   { key: "partnership", label: "Partnership", path: PARTNERSHIP_HOME, icon: NAV_ICONS.partnership },
 ];
-const BOTTOM_STORE_ORDERS = { key: "store-orders", label: "Orders", path: STORE_ORDERS_PATH, icon: NAV_ICONS.storeOrders };
 const BOTTOM_COMMAND_CENTER = { key: "command-center", label: "Command Center", path: COMMAND_CENTER_PATH, icon: NAV_ICONS.commandCenter };
 const BOTTOM_AFFILIATE = [
   BOTTOM_ALL[0],
   { key: "shop", label: "Shop", path: SHOP_PATH, icon: NAV_ICONS.products },
-  { key: "shop-orders", label: "Orders", path: SHOP_ORDERS_PATH, icon: NAV_ICONS.storeOrders },
 ];
-const BOTTOM_SALES = { key: "sales", label: "Orders", path: SALES_PATH, icon: NAV_ICONS.storeOrders };
-/** The bottom bar's items: 3, or 4 with Orders after Products (the owner's store Orders, or another member's closed sales), and for the owner a fifth, the Command Center. */
-export const bottomItems = (owner = false, sales = false, affiliate = false) => {
+/** The bottom bar's items: 3, and for the owner a fourth, the Command Center. No Orders item for any role (ORDERS-MENU). */
+export const bottomItems = (owner = false, affiliate = false) => {
   if (affiliate) return BOTTOM_AFFILIATE;
   const base = BOTTOM_ALL.filter((n) => SECTIONS.some((s) => s.key === n.key && s.built && s.menu));
-  if (!owner && !sales) return base;
-  const at = base.findIndex((n) => n.key === "products");
-  const withOrders = at < 0 ? base : [...base.slice(0, at + 1), owner ? BOTTOM_STORE_ORDERS : BOTTOM_SALES, ...base.slice(at + 1)];
-  return owner ? [...withOrders, BOTTOM_COMMAND_CENTER] : withOrders;
+  return owner ? [...base, BOTTOM_COMMAND_CENTER] : base;
 };
 export const BOTTOM_NAV = bottomItems();
 /** The pages behind More: the bottom bar's fifth destination is active on any of them. */
@@ -263,11 +249,11 @@ const MORE_KEYS = ["training", "media", "affiliate", "purchases", "account"];
 const here = (current: string, key: string): Markup => (current === key ? safe(' aria-current="page"') : html``);
 const sectionOf = (key: string): Section | undefined => SECTIONS.find((s) => s.key === key && s.built);
 
-function bottomNav(current: string, owner: boolean, sales = false, affiliate = false): Markup {
+function bottomNav(current: string, owner: boolean, affiliate = false): Markup {
   const more = MORE_KEYS.includes(current);
-  const five = bottomItems(owner, sales, affiliate).length >= 5; // the owner's bar: smaller labels so none clips (mbn-five)
+  const five = bottomItems(owner, affiliate).length >= 5; // a five-item bar would need smaller labels so none clips (mbn-five); no bar has five now
   return html`<nav class="mbn${five ? " mbn-five" : ""}" id="mbn" aria-label="Main">
-  <ul class="mbn-list">${bottomItems(owner, sales, affiliate).map((n) => html`<li><a class="mbn-item${current === n.key ? " is-active" : ""}" href="${n.path}"${here(current, n.key)}>${navIcon(n.icon)}<span class="mbn-label">${n.label}</span></a></li>`)}
+  <ul class="mbn-list">${bottomItems(owner, affiliate).map((n) => html`<li><a class="mbn-item${current === n.key ? " is-active" : ""}" href="${n.path}"${here(current, n.key)}>${navIcon(n.icon)}<span class="mbn-label">${n.label}</span></a></li>`)}
     ${EARN_MENU_ENABLED ? html`<li><button type="button" class="mbn-item mbn-more${more ? " is-active" : ""}" aria-haspopup="dialog" aria-expanded="false" aria-controls="mbn-sheet" data-mbn-more>${navIcon(NAV_ICONS.more)}<span class="mbn-label">${MORE_LABEL}</span></button></li>` : ""}
   </ul>
 </nav>`;
@@ -330,7 +316,7 @@ function userMenu(v: Chrome, name: string): Markup {
       <div class="pdn-pop pdn-user-pop" data-pdn-user-pop hidden>
         <div class="pdn-pop-profile"><span class="pdn-avatar pdn-avatar-lg" aria-hidden="true">${avatarFace(v, name)}</span><strong>${name}</strong></div>
         <div class="pdn-dd-list">
-          ${affiliate ? "" : link(PURCHASES_PATH, "My Purchases", '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>')}
+          ${link(PURCHASES_PATH, "My Purchases", '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>')}
           ${link("/dashboard/account/", "Account Settings", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}
           ${affiliate ? "" : link(HELP_PATH, "Help Center", '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5"/><path d="M12 17.5h.01"/>')}
         </div>
@@ -375,7 +361,7 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
     </div>
     ` : ""}
     ${signedIn ? html`
-    <ul class="pdn-links" id="pdnLinks">${menuSections(v.owner === true, v.sales === true, v.affiliate === true).map((s) => html`
+    <ul class="pdn-links" id="pdnLinks">${menuSections(v.owner === true, v.affiliate === true).map((s) => html`
       <li><a href="${s.path}"${s.key === current ? safe(' aria-current="page"') : ""}>${s.label}</a></li>`)}
       ${EARN_MENU_ENABLED ? earnMenu(current) : ""}
     </ul>
@@ -430,7 +416,7 @@ ${bar(v, args.member, args.current)}
 <script src="${asset("js/pack-nav-toggle.js")}"></script>
 ${signedIn ? html`<div class="shell"><main class="main">${args.current === "home" ? pwaCard(v.pwa) : ""}${args.content}</main></div>` : html`<main class="wrap">${args.content}</main>`}
 ${signedIn ? desktopFooter(v) : footer(v)}
-${signedIn ? html`${bottomNav(args.current, v.owner === true, v.sales === true, v.affiliate === true)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
+${signedIn ? html`${bottomNav(args.current, v.owner === true, v.affiliate === true)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
 ${signedIn ? pwaRoot(v.pwa) : ""}${signedIn ? pwaNotice(v.pwa) : ""}
 ${[...args.scripts, ...(signedIn ? pwaScripts(v.pwa) : [])].map((s) => html`<script src="${asset(s)}"></script>`)}
 </div>

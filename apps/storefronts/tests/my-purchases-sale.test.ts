@@ -71,7 +71,7 @@ test("the pill follows the sale row's payment state", () => {
 test("the membership card counts and totals paid sale orders only; Member since stays on the pack order", () => {
   const h = timeline([card()], [sale(), sale({ id: "o2", order_number: "S12-0002", payment_state: "awaiting_payment", total_centavos: 100000 })]);
   assert.match(h, /Total Payment<\/span><b>&#8369;6,672\.00/); // 1,488.00 + 5,184.00
-  assert.match(h, /Purchases<\/span><b>2</);
+  assert.match(h, /Purchases<\/span><b>3</); // the cards in the timeline (an unpaid one is counted, not totalled)
   assert.match(h, /Member since<\/span><b>Nov 17, 2026/);
 });
 
@@ -107,7 +107,7 @@ test("Affiliate Shop orders: same card, linked to /dashboard/shop/orders/<id>/, 
   assert.match(h, /Payment not completed/); assert.match(h, /Place a new order in the Affiliate Shop/);
   assert.ok(h.indexOf("S12-0001") < h.indexOf("AS-0002") && h.indexOf("AS-0002") < h.indexOf("AS-0001") && h.indexOf("AS-0001") < h.indexOf("SP-1001"));
   assert.match(h, /Total Payment<\/span><b>&#8369;9,172\.00/); // 1,488 + 5,184 + 2,500
-  assert.match(h, /Purchases<\/span><b>3</);
+  assert.match(h, /Purchases<\/span><b>4</);
   assert.equal(timeline([card()], [], []), timeline([card()]));
 });
 

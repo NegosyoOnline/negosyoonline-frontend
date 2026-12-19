@@ -1,23 +1,15 @@
-/* A signed-in member's Orders page and its proxy (ORDERS-PAGE-REWORK R-F5, ClickUp z8uq9mq7zw). Same rules as the other member pages (src/lib/sms-flow.ts): a dead session
-   clears the cookie and goes to the store home; a rejected order goes to My Purchases. The store owner has their own Orders and is sent there. */
-import { htmlResponse } from "./html.ts";
-import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
-import { isStoreOwner } from "./django.ts";
+/* A signed-in member's orders-from-their-link proxy (ORDERS-PAGE-REWORK R-F5, ClickUp z8uq9mq7zw) and the old /dashboard/sales/ address, which now redirects to My Purchases (ORDERS-MENU, z8uq9mwhfr).
+   Same rules as the other member pages (src/lib/sms-flow.ts): a dead session is a 401 the script turns into the store home. */
+import type { Dash } from "./dashboard-flow.ts";
 import { memberSales, planOf, queryOf } from "./member-sales.ts";
 import { redirect } from "./member.ts";
-import { chrome, memberDocument, STORE_ORDERS_PATH } from "../views/sante/member.ts";
-import { SALES_SCRIPTS, SALES_STYLES, salesContent } from "../views/sante/sales.ts";
+import { PURCHASES_PATH } from "../views/sante/member.ts";
+import { TIMELINE_ANCHOR } from "../views/sante/pack-purchases.ts";
 
-/** GET /dashboard/sales/: the member's closed sales, read only. The owner goes to the store Orders. */
-export async function salesPage(d: Dash): Promise<Response> {
-  const s = await session(d);
-  if ("response" in s) return s.response;
-  if (isStoreOwner(s.member)) return redirect(STORE_ORDERS_PATH);
-  const locked = await lockedHome(d);
-  if (locked) return locked;
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Orders", member: s.member.full_name, current: "sales", content: salesContent(), scripts: SALES_SCRIPTS, styles: SALES_STYLES,
-  }));
+/** GET /dashboard/sales/: the member's orders from their link are now cards of the My Purchases timeline (ORDERS-MENU, z8uq9mwhfr): the old address redirects there, to the timeline. The owner's Orders
+    are in the Command Center. My Purchases does its own sign-in checks. */
+export async function salesPage(_d: Dash): Promise<Response> {
+  return redirect(`${PURCHASES_PATH}#${TIMELINE_ANCHOR}`, 308);
 }
 
 const json = (body: unknown, status: number): Response =>

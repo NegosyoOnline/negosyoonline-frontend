@@ -1,6 +1,6 @@
 /* The delivery address picker (ClickUp z8uq9mkmwb): the server's markup (src/views/sante/address-picker.ts) and the picker's own
    logic (public/assets/sante/js/pack-address.js), which the script exposes as window.PPAddress. The script is run here with no page,
-   so only its pure parts (region mapping, the cascade model, restore, clear, the ZIP states) are tested; the panel itself is drawn
+   so only its pure parts (the province list, the cascade model, restore, clear, the ZIP states) are tested; the panel itself is drawn
    by the script and looked at in a browser. */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -31,38 +31,35 @@ const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
 const model = () => PP.createModel(PROVINCES, CITIES, BRGYS);
 const find = <T extends { name: string }>(list: T[], name: string): T => list.find((x) => x.name === name)!;
 
-/* ---- the region tab ---- */
+/* ---- the province tab (ADDRESS-NO-REGION: no Region step) ---- */
 
-test("five regions, each province in exactly one, from reg_code (Metro Manila 13; North Luzon 01 02 03 14; South Luzon 04 05 17; Visayas 06 07 08; Mindanao 09 10 11 12 15 16)", () => {
-  assert.deepEqual(plain(PP.REGIONS.map((r: any) => [r.name, r.codes])), [
-    ["Metro Manila", ["13"]], ["North Luzon", ["01", "02", "03", "14"]], ["South Luzon", ["04", "05", "17"]],
-    ["Visayas", ["06", "07", "08"]], ["Mindanao", ["09", "10", "11", "12", "15", "16"]],
-  ]);
-  for (const p of PROVINCES) assert.ok(PP.regionOf(p.reg_code), `${p.name} (${p.reg_code}) has a region`);
-  const total = PP.REGIONS.reduce((n: number, r: any) => n + PP.provincesOf(r, PROVINCES).length, 0);
-  assert.equal(total, PROVINCES.length);
-  const of = (name: string) => PP.regionOf(find(PROVINCES, name).reg_code).name;
-  assert.equal(of("METRO MANILA"), "Metro Manila");
-  assert.equal(of("PANGASINAN"), "North Luzon");
-  assert.equal(of("ABRA"), "North Luzon");
-  assert.equal(of("CAVITE"), "South Luzon");
-  assert.equal(of("PALAWAN"), "South Luzon");
-  assert.equal(of("CEBU"), "Visayas");
-  assert.equal(of("DAVAO DEL SUR"), "Mindanao");
-  assert.equal(of("SULU"), "Mindanao");
-  assert.equal(PP.regionOf("99"), null);
+test("the picker has no Region step: tabs are Province, City, Barangay, and the first tab is Province", () => {
+  const m = model();
+  assert.equal(m.nextTab(), "province");
+  assert.equal(m.reachable("province"), true);
+  assert.equal(m.reachable("city"), false);
+  assert.equal(PP.regionOf, undefined);
+  assert.equal(PP.REGIONS, undefined);
+  const js = readFileSync(path.join(SANTE, "js", "pack-address.js"), "utf8");
+  assert.match(js, /var LEVELS = \['province', 'city', 'barangay'\];/);
+  assert.match(js, /tab: 'province'/);
+  assert.doesNotMatch(js, /'region'/);
+});
+
+test("the Province list holds every province, sorted, with Metro Manila as one pickable entry and the non-NCR provinces beside it", () => {
+  const items = model().items("province");
+  assert.equal(items.length, PROVINCES.length);
+  const names = items.map((p: Prov) => p.name);
+  assert.deepEqual(names, [...names].sort());
+  for (const n of ["METRO MANILA", "CEBU", "DAVAO DEL SUR", "ABRA", "PALAWAN"]) assert.ok(names.includes(n), n);
+  assert.equal(PP.titleCase("METRO MANILA"), "Metro Manila");
 });
 
 /* ---- the cascade ---- */
 
 test("each pick advances to the next tab and narrows the next list; the posted values are the dataset's names and barangay_code", () => {
   const m = model();
-  assert.equal(m.items("region").length, 5);
-  assert.equal(m.nextTab(), "region");
-  assert.equal(m.reachable("province"), false);
-  const mindanao = m.items("region").find((r: any) => r.name === "Mindanao");
-  assert.deepEqual(plain(m.pick("region", mindanao)), { next: "province", reset: true });
-  assert.ok(m.items("province").length > 10 && m.items("province").every((p: Prov) => ["09", "10", "11", "12", "15", "16"].includes(p.reg_code)));
+  assert.equal(m.nextTab(), "province");
   const dds = find(PROVINCES, "DAVAO DEL SUR");
   assert.equal(m.pick("province", m.items("province").find((p: Prov) => p.name === dds.name)).next, "city");
   assert.ok(m.items("city").every((c: City) => c.prov_code === dds.prov_code));
@@ -75,10 +72,10 @@ test("each pick advances to the next tab and narrows the next list; the posted v
   assert.deepEqual(plain(m.values()), { province: "DAVAO DEL SUR", city: "DAVAO CITY", barangay: "CATALUNAN GRANDE", barangay_code: "DAVAO-DEL-SUR::DAVAO-CITY::CATALUNAN GRANDE" });
 });
 
-test("a region with one province (Metro Manila) picks it and goes straight to City; the path does not say it twice", () => {
+test("Metro Manila is picked like any province, goes on to City, posts METRO MANILA; the path does not say it twice", () => {
   const m = model();
-  const r = m.pick("region", m.items("region").find((x: any) => x.name === "Metro Manila"));
-  assert.equal(r.next, "city");
+  const r = m.pick("province", m.items("province").find((x: Prov) => x.name === "METRO MANILA"));
+  assert.deepEqual(plain(r), { next: "city", reset: true });
   assert.equal(m.values().province, "METRO MANILA");
   assert.equal(m.path(), "Metro Manila");
   const city = m.items("city")[0];
@@ -104,10 +101,8 @@ test("going back and picking the same item keeps what is below it; a different o
   assert.equal(m.pick("province", davao).reset, true);
   assert.equal(m.city, null);
   assert.equal(m.values().city, "");
-  const other = m.items("region").find((r: any) => r.name === "Visayas");
-  assert.equal(m.pick("region", other).reset, true);
-  assert.equal(m.prov, null);
-  assert.equal(m.path(), "", "a region alone is not shown in the field");
+  assert.equal(m.pick("province", m.items("province").find((p: Prov) => p.name === "CEBU")).reset, true);
+  assert.equal(m.path(), "Cebu");
 });
 
 test("clear resets the whole path and what the form posts", () => {
@@ -116,25 +111,23 @@ test("clear resets the whole path and what the form posts", () => {
   m.clear();
   assert.equal(m.path(), "");
   assert.deepEqual(plain(m.values()), { province: "", city: "", barangay: "", barangay_code: "" });
-  assert.equal(m.nextTab(), "region");
-  assert.equal(m.reachable("province"), false);
+  assert.equal(m.nextTab(), "province");
+  assert.equal(m.reachable("city"), false);
   assert.equal(m.complete(), false);
 });
 
 /* ---- re-render restore (the server draws the posted names back into the three inputs) ---- */
 
-test("restore finds the dataset's names, a hand-written name and the region; what it cannot find stays empty with what is above it kept", () => {
+test("restore finds the dataset's names, a hand-written name (NCR and non-NCR); what it cannot find stays empty with what is above it kept", () => {
   const m = model();
   const city = CITIES.find((c) => c.name === "QUEZON CITY");
   assert.ok(city);
   const brgy = BRGYS.find((b) => b.mun_code === city!.mun_code)!;
   m.restore({ province: "METRO MANILA", city: "QUEZON CITY", barangay: brgy.name });
   assert.equal(m.complete(), true);
-  assert.equal(m.region.name, "Metro Manila");
   assert.equal(m.values().barangay_code, brgy.brgy_code);
   m.restore({ province: "Camarines Sur", city: "Naga", barangay: "nothing like this" });
   assert.equal(m.prov.name, "CAMARINES SUR");
-  assert.equal(m.region.name, "South Luzon");
   assert.equal(m.city.name, "NAGA CITY");
   assert.equal(m.brgy, null);
   assert.equal(m.complete(), false);
@@ -228,9 +221,9 @@ test("ADDRESS-ZIP-POPUP-LEARN: the ZIP pop-up is an ARIA modal dialog, needs 4 d
 });
 
 test("the field shows Province, City, Barangay only (no region), Metro Manila says its own name, and a typed non-4-digit ZIP never survives a suggestion", () => {
-  assert.equal(PP.pathText({ name: "Mindanao" }, { name: "DAVAO DEL SUR" }, { name: "DAVAO CITY" }, { name: "AGDAO" }), "Davao Del Sur, Davao City, Agdao");
-  assert.equal(PP.pathText({ name: "Metro Manila" }, { name: "METRO MANILA" }, { name: "QUEZON CITY" }, { name: "BAGUMBAYAN" }), "Metro Manila, Quezon City, Bagumbayan");
-  assert.equal(PP.pathText({ name: "Visayas" }, null, null, null), "");
+  assert.equal(PP.pathText({ name: "DAVAO DEL SUR" }, { name: "DAVAO CITY" }, { name: "AGDAO" }), "Davao Del Sur, Davao City, Agdao");
+  assert.equal(PP.pathText({ name: "METRO MANILA" }, { name: "QUEZON CITY" }, { name: "BAGUMBAYAN" }), "Metro Manila, Quezon City, Bagumbayan");
+  assert.equal(PP.pathText(null, null, null), "");
 });
 
 test("ADDRESS-FORM-STANDARD: the ZIP input is hidden (a note and button stand in when there is no ZIP), the field is one ellipsised line, and no form draws a Country field", () => {

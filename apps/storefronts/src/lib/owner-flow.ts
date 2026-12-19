@@ -13,8 +13,11 @@ import { redirect } from "./member.ts";
 import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { ccModuleAssets, commandCenterContent } from "../views/sante/command-center.ts";
-import { chrome, memberDocument } from "../views/sante/member.ts";
-import { CONTACTS_STYLES, EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, LEGACY_SCRIPTS, LEGACY_STYLES, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeOrdersContent, storeSmsContent } from "../views/sante/owner.ts";
+import { chrome, COMMAND_CENTER_PATH, memberDocument } from "../views/sante/member.ts";
+import { CONTACTS_STYLES, EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, LEGACY_SCRIPTS, LEGACY_STYLES, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeSmsContent } from "../views/sante/owner.ts";
+
+/** The Orders item's scripts: the Orders page's own, without its boot script (store-boot.js started the screen at load; in the Command Center js/pack-partnership.js starts it when the item opens). */
+const ORDERS_SCRIPTS = OWNER_SCRIPTS.filter((s) => s !== "js/store-boot.js");
 
 /** The owner's name, or the answer that ends the request (a 404 for anyone who is not the verified owner). */
 async function gate(d: Dash): Promise<{ response: Response } | { name: string; member: Parameters<typeof isStoreOwner>[0] }> {
@@ -38,18 +41,15 @@ export async function commandCenterPage(d: Dash): Promise<Response> {
   const uniq = (l: string[]) => [...new Set(l)];
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
     title: "Command Center", member: g.name, current: "command-center", content: commandCenterContent(legacy),
-    scripts: uniq(["js/owner-dash.js", "js/phone-box.js", ...(legacy ? LEGACY_SCRIPTS : []), ...mods.scripts, PARTNERSHIP_SCRIPT]),
-    styles: uniq([PARTNERSHIP_STYLE, ...CONTACTS_STYLES, ...(legacy ? LEGACY_STYLES : []), ...mods.styles]),
+    scripts: uniq(["js/owner-dash.js", "js/phone-box.js", ...ORDERS_SCRIPTS, ...(legacy ? LEGACY_SCRIPTS : []), ...mods.scripts, PARTNERSHIP_SCRIPT]),
+    styles: uniq([PARTNERSHIP_STYLE, ...CONTACTS_STYLES, ...OWNER_STYLES, ...(legacy ? LEGACY_STYLES : []), ...mods.styles]),
   }));
 }
 
-/** GET /dashboard/store-orders/: the owner's Orders (Package, Product, Registrations); the screens are drawn by the ported scripts. */
+/** GET /dashboard/store-orders/ (and anything under it): the owner's Orders are now the Orders item of the Command Center (ORDERS-MENU, z8uq9mwhfr). The old address redirects there, keeping
+    the query (?filter=, ?order=, ?tab=) so old links, notifications and bookmarks still open the same list. The Command Center does its own sign-in and owner checks. */
 export async function storeOrdersPage(d: Dash): Promise<Response> {
-  const g = await gate(d);
-  if ("response" in g) return g.response;
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
-    title: "Orders", member: g.name, current: "store-orders", content: storeOrdersContent(), scripts: OWNER_SCRIPTS, styles: OWNER_STYLES,
-  }));
+  return redirect(`${COMMAND_CENTER_PATH}${new URL(d.call.request.url).search}#orders`, 308);
 }
 
 /** GET /dashboard/partnership/store-prospects/: the owner's Prospect List is now the Prospects tab of the Partnership page (one Prospects menu item, PARTNER-UI-UPDATE-1-FIX-1);

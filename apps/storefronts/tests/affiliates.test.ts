@@ -10,7 +10,6 @@ import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { accountPage } from "../src/lib/account-flow.ts";
 import { homePage, purchasesPage, resubmitPost } from "../src/lib/dashboard-flow.ts";
 import { picCatalogPage } from "../src/lib/pic-flow.ts";
-import { salesPage } from "../src/lib/sales-flow.ts";
 import { bottomItems, chrome, menuSections, memberDocument, SHOP_ORDERS_PATH, SHOP_PATH } from "../src/views/sante/member.ts";
 import { html } from "../src/lib/html.ts";
 import { exploreSection } from "../src/views/sante/member-home.ts";
@@ -42,29 +41,30 @@ const AFFILIATE = me({ membership_type: "affiliate", capabilities: { sms_marketi
 const PLAIN = me({ membership_type: "member", capabilities: { sms_marketing: false, affiliate: false, store_owner: false } });
 const hrefs = (page: string, scope = /<nav class="pdn"[^]*?<\/nav>/) => [...(scope.exec(page)?.[0] ?? "").matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
 
-test("an affiliate's menus: the bar and the phone bar carry Home, Shop and Orders only; no Products, Partnership, bell, My Purchases or Help; Account Settings and Logout stay", () => {
+test("an affiliate's menus: the bar and the phone bar carry Home and Shop only (no Orders); no Products, Partnership, bell or Help; My Purchases, Account Settings and Logout are in the name menu", () => {
   const view = chrome(SITE, new Date(), { capabilities: { affiliate: true }, membership_type: "affiliate" });
   assert.equal(view.affiliate, true);
-  assert.deepEqual(menuSections(false, false, true).map((s) => [s.label, s.path]), [["Home", "/dashboard/"], ["Shop", "/dashboard/shop/"], ["Orders", "/dashboard/shop/orders/"]]);
-  assert.deepEqual(bottomItems(false, false, true).map((s) => [s.label, s.path]), [["Home", "/dashboard/"], ["Shop", "/dashboard/shop/"], ["Orders", "/dashboard/shop/orders/"]]);
+  assert.deepEqual(menuSections(false, true).map((s) => [s.label, s.path]), [["Home", "/dashboard/"], ["Shop", "/dashboard/shop/"]]);
+  assert.deepEqual(bottomItems(false, true).map((s) => [s.label, s.path]), [["Home", "/dashboard/"], ["Shop", "/dashboard/shop/"]]);
   assert.equal(SHOP_PATH, "/dashboard/shop/");
   assert.equal(SHOP_ORDERS_PATH, "/dashboard/shop/orders/");
   const page = memberDocument(view, { title: "T", member: "Joy Lim", current: "home", content: html``, scripts: [] }).value;
   const bar = hrefs(page);
-  assert.ok(bar.includes("/dashboard/shop/") && bar.includes("/dashboard/shop/orders/") && bar.includes("/dashboard/account/"));
-  for (const gone of ["/dashboard/products/", "/dashboard/partnership/", "/dashboard/command-center/", "/dashboard/purchases/", "/dashboard/help/", "/dashboard/sales/", "/dashboard/store-orders/"]) assert.ok(!page.includes(`href="${gone}"`), gone);
+  assert.ok(bar.includes("/dashboard/shop/") && bar.includes("/dashboard/purchases/") && bar.includes("/dashboard/account/"));
+  assert.ok(!bar.includes("/dashboard/shop/orders/"));
+  for (const gone of ["/dashboard/products/", "/dashboard/partnership/", "/dashboard/command-center/", "/dashboard/help/", "/dashboard/sales/", "/dashboard/store-orders/", "/dashboard/shop/orders/"]) assert.ok(!page.includes(`href="${gone}"`), gone);
   assert.doesNotMatch(page, /data-pdn-bell/);
   assert.match(page, /Account Settings/);
   assert.match(page, /Logout/);
   assert.match(page, /action="\/dashboard\/sign-out\/"/);
   const bottom = hrefs(page, /<nav class="mbn"[^]*?<\/nav>/);
-  assert.deepEqual(bottom, ["/dashboard/", "/dashboard/shop/", "/dashboard/shop/orders/"]);
+  assert.deepEqual(bottom, ["/dashboard/", "/dashboard/shop/"]);
 });
 
 test("a member's and an owner's menus are unchanged by the affiliate branch", () => {
   assert.deepEqual(menuSections(false).map((s) => s.key), ["home", "products", "partnership"]);
-  assert.deepEqual(menuSections(true).map((s) => s.key), ["home", "products", "store-orders", "partnership", "command-center"]); // plus the owner's Command Center
-  assert.deepEqual(bottomItems(false, true).map((s) => s.key), ["home", "products", "sales", "partnership"]);
+  assert.deepEqual(menuSections(true).map((s) => s.key), ["home", "products", "partnership", "command-center"]); // plus the owner's Command Center; no Orders item for anyone
+  assert.deepEqual(bottomItems(false).map((s) => s.key), ["home", "products", "partnership"]);
   const page = memberDocument(chrome(SITE, new Date(), { capabilities: { affiliate: false } }), { title: "T", member: "Ana", current: "home", content: html``, scripts: [] }).value;
   assert.ok(page.includes('href="/dashboard/purchases/"') && page.includes('href="/dashboard/help/"'));
   assert.doesNotMatch(page, /dashboard\/shop\//);
@@ -101,11 +101,9 @@ test("a member's Home is unchanged by the affiliate redesign: its Discover links
   assert.doesNotMatch(m.value, /\/dashboard\/shop\//);
 });
 
-test("a member-only page sends an affiliate Home with one short line, not an error: Products, My Purchases, Orders (sales)", async () => {
+test("a member-only page sends an affiliate Home with one short line, not an error: Products", async () => {
   for (const [run, url] of [
     [(d: Dash) => picCatalogPage(d), "http://www.santetest.com/dashboard/products/"],
-    [(d: Dash) => purchasesPage(d), "http://www.santetest.com/dashboard/purchases/"],
-    [(d: Dash) => salesPage(d), "http://www.santetest.com/dashboard/sales/"],
   ] as const) {
     const r = await run(dashOf(fake({ "member/me": [AFFILIATE] }), url));
     assert.equal(r.status, 303, url);
@@ -187,14 +185,45 @@ test("an affiliate with a rejected upgrade order: Home goes to the rejected paym
   assert.doesNotMatch(body, /data-affiliate-upgrade/);
 });
 
-test("an affiliate with no order keeps the promo; My Purchases still sends them Home with the short line", async () => {
+test("an affiliate with no order keeps the promo; My Purchases opens for them (ORDERS-MENU-MYPURCHASES-LAYOUT) as the member's page: the membership card, the two-column grid, their Affiliate Shop orders as timeline cards with the tracker, and no member-only read", async () => {
   const f = fake({ "member/me": [AFFILIATE, AFFILIATE], "member/pack": [{ status: 200, body: { pack: null, registration: null } }, { status: 200, body: { pack: null, registration: null } }] });
   const page = await (await homePage(dashOf(f, "http://www.santetest.com/dashboard/"))).text();
   assert.match(page, /data-affiliate-upgrade/);
-  const p = await purchasesPage(dashOf(f, "http://www.santetest.com/dashboard/purchases/"));
-  assert.equal(p.headers.get("location"), "/dashboard/?notice=not-allowed");
-  const refused = await purchasesPage(dashOf(fake({ "member/me": [AFFILIATE] }), "http://www.santetest.com/dashboard/purchases/")); // member/pack answers 403
-  assert.equal(refused.headers.get("location"), "/dashboard/?notice=not-allowed");
+  const row = (id: string, n: string, over: Record<string, unknown>) => ({ id, order_number: n, created_at: "2026-12-05T02:00:00Z", status: "placed", payment_state: "awaiting_payment", subtotal_centavos: 129900, shipping_charged_centavos: 0, total_centavos: 129900, ...over });
+  const g = fake({
+    "member/me": [AFFILIATE], "member/pack": [{ status: 200, body: { pack: null, registration: null } }],
+    "member/account": [{ status: 200, body: { member_since: "2026-11-02T03:00:00+00:00", referral_username: "lorna" } }],
+    "member/shop/orders": [{ status: 200, body: { orders: [row("o1", "SH-1001", {}), row("o2", "SH-1002", { status: "delivered", payment_state: "verified", created_at: "2026-12-01T02:00:00Z", total_centavos: 250000 })] } }],
+    "member/shop/orders/o2": [{ status: 200, body: { ...row("o2", "SH-1002", { status: "delivered", payment_state: "verified", total_centavos: 250000 }), courier: "J&T", tracking_no: "JT123", shipped_on: "2026-12-03", delivered_on: "2026-12-06", receiver_name: "Lorna R", receiver_mobile: "09171234567", delivery_address: { line: "1 Mabini St", city: "Pasig" }, lines: [{ code: "A", name: "Herbal Tea", quantity: 2, srp_centavos: 125000, line_srp_total_centavos: 250000, line_charged_centavos: 250000 }] } }],
+  });
+  const p = await purchasesPage(dashOf(g, "http://www.santetest.com/dashboard/purchases/"));
+  assert.equal(p.status, 200);
+  const body = await p.text();
+  assert.match(body, /<h1>My Purchases<\/h1>/);
+  assert.match(body, /<div class="mp-grid">\s*<aside class="mp-card" aria-label="Membership card">/);
+  assert.match(body, /<div class="mp-card-kicker">Demo Store<\/div>/, "ORDERS-MENU-AFFILIATE-PASS: no MEMBERSHIP on the affiliate card");
+  assert.doesNotMatch(body, /mp-card-kicker">[^<]*Membership/);
+  assert.match(body, /<div class="mp-card-tier">Affiliate &middot; lorna<\/div>/);
+  assert.match(body, /<span>Member since<\/span><b>Nov 2, 2026<\/b>/);
+  assert.doesNotMatch(body, /mp-solo/);
+  assert.match(body, /<section class="mp-timeline" id="purchase-timeline"/);
+  assert.equal((body.match(/<article class="mp-event/g) ?? []).length, 2, "both shop orders are timeline cards");
+  assert.match(body, /Herbal Tea &times;2|Herbal Tea \u00d72|Herbal Tea ×2/);
+  assert.match(body, /<ol class="mp-steps">/);
+  assert.match(body, /mp-step is-done">[^]*?Shipped<\/span><span class="mp-step-date">Dec 3<\/span>/);
+  assert.match(body, /<span class="mp-step-lbl">Delivered<\/span><span class="mp-step-date">Dec 6<\/span>/);
+  assert.match(body, /<span class="mp-amt">&#8369;2,500\.00<\/span>/);
+  assert.match(body, /Delivered &middot; J&amp;T &middot; Tracking# JT123/);
+  assert.match(body, /<details class="mp-fold">[^]*?href="\/dashboard\/shop\/orders\/o2\/"[^]*?View order/);
+  assert.doesNotMatch(body, /data-mp-receipt|mp-receipts|pp-dash-sales|member-sales\.js|data-affiliate-upgrade/);
+  assert.match(body, /<div class="mp-card-row"><span>Total Payment<\/span><b>&#8369;2,500\.00<\/b>/);
+  assert.match(body, /<div class="mp-card-row"><span>Purchases<\/span><b>2<\/b>/); // the cards in the timeline: one paid, one awaiting payment
+  assert.deepEqual(g.calls.filter((c) => c !== "member/me").sort(), ["member/account", "member/pack", "member/shop/orders", "member/shop/orders/o2"], "no order cards, no sale lists, no member sales read");
+  const none = await purchasesPage(dashOf(fake({ "member/me": [AFFILIATE] }), "http://www.santetest.com/dashboard/purchases/")); // member/pack and shop/orders answer 403 here
+  assert.equal(none.status, 200);
+  const empty = await none.text();
+  assert.match(empty, /You have not placed an Affiliate Shop order yet\./);
+  assert.match(empty, /class="mp-card"/);
 });
 
 test("an affiliate's resubmit posts to member/pack/resubmit with their session and goes to My Purchases", async () => {

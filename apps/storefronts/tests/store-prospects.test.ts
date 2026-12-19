@@ -130,7 +130,7 @@ test("the ported script and sheet: the shim only, the store's own Orders link, n
   assert.match(js, /\/pack\/journey\/prospects\//);
   assert.match(js, /h\("h2", "jr-pr-title jr-sr", "Store Prospect List"\)/); // the heading is the card head of the Partnership frame; no second banner
   assert.doesNotMatch(js, /"jr-pr-title", "Prospects"|jr-pr-head|jr-pr-lead/);
-  assert.match(js, /"\/dashboard\/store-orders\/\?order=" \+ encodeURIComponent\(id\)/);
+  assert.match(js, /"\/dashboard\/command-center\/\?order=" \+ encodeURIComponent\(id\) \+ "#orders"/);
   assert.doesNotMatch(js, /"\/orders\/\?order="/);
   assert.match(readFileSync(path.join(PUBLIC, "js", "store-prospects-boot.js"), "utf8"), /NOStoreProspects[^]*show\(\)/);
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-prospects.css"), "utf8");

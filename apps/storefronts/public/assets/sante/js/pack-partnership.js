@@ -18,6 +18,15 @@
     else if (!on && legacyOn) { legacyOn = false; try { m.unmount(); } catch (e) { /* a module's own failure never breaks the page */ } }
   }
 
+  /* Orders (ORDERS-MENU, z8uq9mwhfr): the store owner's Orders screen, drawn by store-pack-orders.js into the item's own markup; it starts when the item opens and is stopped when another opens (its dialogs closed, its pictures freed) */
+  var ordersOn = false;
+  function orders(on) {
+    var m = window.NOPackOrders;
+    if (!m || !root.querySelector('[data-phq-sec="orders"]')) return;
+    if (on && !ordersOn) { ordersOn = true; try { m.show(); } catch (e) { ordersOn = false; } }
+    else if (!on && ordersOn) { ordersOn = false; try { m.hide(); } catch (e) { /* a module's own failure never breaks the page */ } }
+  }
+
   /* The Command Center's other items (steps 2b-2f): a section with data-cc-mount names a global module; it mounts into #phq-KEY-panel when the item opens and unmounts when another opens, like Legacy Subscribers above */
   var mounted = {};
   function ccMount(name) {
@@ -45,6 +54,7 @@
       t.setAttribute("aria-selected", on ? "true" : "false");
     });
     legacy(name === "legacy");
+    orders(name === "orders");
     ccMount(name);
   }
   root.querySelectorAll("button[data-phq-tab]").forEach(function (t) {

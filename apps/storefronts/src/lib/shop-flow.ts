@@ -9,7 +9,7 @@ import { htmlResponse } from "./html.ts";
 import { memberShop, planOf, SHOP_ROUTES } from "./member-shop.ts";
 import { parseOrder, parseOrders, parseProducts, parseRecipients } from "./shop-types.ts";
 import { neutralNotFound } from "../views/neutral.ts";
-import { chrome, memberDocument } from "../views/sante/member.ts";
+import { chrome, memberDocument, PURCHASES_PATH } from "../views/sante/member.ts";
 import { ORDERS_STYLES, SHOP_ORDERS_PATH, SHOP_SCRIPTS, SHOP_STYLES, orderContent, ordersContent, shopContent } from "../views/sante/shop.ts";
 
 export { isAffiliate };
@@ -58,16 +58,12 @@ export async function shopReturnPage(d: Dash): Promise<Response> {
   return redirect(/^[A-Za-z0-9_-]{1,64}$/.test(id) ? `${SHOP_ORDERS_PATH}${id}/` : SHOP_ORDERS_PATH);
 }
 
-/** GET /dashboard/shop/orders/: the affiliate's own orders. `?placed=<number>` is the note after a placed order (the number only, never trusted as data: shape-checked). */
+/** GET /dashboard/shop/orders/: the affiliate's order list is now My Purchases (ORDERS-MENU, z8uq9mwhfr), where their Affiliate Shop orders sit on the same timeline as a member's. The old address redirects there,
+    behind the same affiliate gate. */
 export async function shopOrdersPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
-  const r = await read(d, SHOP_ROUTES.orders);
-  if ("response" in r) return r.response;
-  const rows = parseOrders(r.body);
-  if (!rows) return tryAgain();
-  const placed = new URL(d.call.request.url).searchParams.get("placed") ?? "";
-  return doc(d, g, "My orders", ordersContent(rows, /^[A-Za-z0-9-]{1,24}$/.test(placed) && rows.some((x) => x.order_number === placed) ? placed : ""), [], ORDERS_STYLES);
+  return redirect(PURCHASES_PATH, 308);
 }
 
 /** GET /dashboard/shop/orders/<id>/: one of the affiliate's orders. */

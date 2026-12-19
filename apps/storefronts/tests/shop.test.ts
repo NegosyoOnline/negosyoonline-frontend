@@ -12,7 +12,7 @@ import { PASS, memberShop, planOf } from "../src/lib/member-shop.ts";
 import { payPane } from "../src/lib/shop-payment.ts";
 import { isAffiliate, shopApi, shopOrderPage, shopOrdersPage, shopPage } from "../src/lib/shop-flow.ts";
 import { parseOrder, parsePlaced, parseQuote } from "../src/lib/shop-types.ts";
-import { SHOP_SCRIPTS, SHOP_STYLES, priceMarkup } from "../src/views/sante/shop.ts";
+import { SHOP_SCRIPTS, SHOP_STYLES, ordersContent, priceMarkup } from "../src/views/sante/shop.ts";
 import { SITE } from "./site.ts";
 
 const secret = randomBytes(24).toString("hex");
@@ -158,20 +158,19 @@ test("priceMarkup strikes the SRP only below it", () => {
 const ROW = { id: "o1", order_number: "SO00007", status: "shipped", payment_status: "verified", payment_state: "verified", subtotal_centavos: 80000, shipping_charged_centavos: 15000, total_centavos: 95000, currency: "PHP", created_at: "2026-12-07T03:04:00Z" };
 const DETAIL = { ...ROW, returned: false, receiver_name: "Ana Santos", receiver_mobile: "+639171234567", delivery_address: { line: "1 Rizal St", barangay: "Poblacion", city: "Makati", province: "Metro Manila", zip: "1210", landmark: "Gate" }, courier: "J&T", tracking_no: "JT123", shipped_on: "2026-12-08", delivered_on: null, cancel_note: "", lines: [{ code: "C-p1", name: "Barley p1", quantity: 2, srp_centavos: 100000, line_srp_total_centavos: 200000, line_charged_centavos: 160000 }, { code: "C-p2", name: "Barley p2", quantity: 1, srp_centavos: 100000, line_srp_total_centavos: 100000, line_charged_centavos: 100000 }] };
 
-test("My orders lists the affiliate's own orders with status chips and links to the order", async () => {
-  const f = fake({ "member/me": [AFFILIATE], "member/shop/orders": [{ status: 200, body: { orders: [ROW, { ...ROW, id: "o2", order_number: "SO00006", status: "placed", payment_status: "awaiting_xendit", payment_state: "awaiting_payment" }] } }] });
-  const page = await (await shopOrdersPage(dashOf(f, `${url}orders/?placed=SO00006`))).text();
-  assert.match(page, /<title>My orders \|/);
-  assert.match(page, /href="\/dashboard\/shop\/orders\/o1\/"/);
-  assert.match(page, /SO00007/);
-  assert.match(page, /Awaiting payment/);
-  assert.match(page, /Shipped/);
-  assert.match(page, /₱950\.00/);
-  assert.match(page, /Order SO00006 is placed/); // the note after a placed order (only for a number in the list)
-  const none = await (await shopOrdersPage(dashOf(fake({ "member/me": [AFFILIATE], "member/shop/orders": [{ status: 200, body: { orders: [] } }] }), `${url}orders/?placed=<b>x`))).text();
-  assert.match(none, /not placed a Shop order yet/);
-  assert.doesNotMatch(none, /<b>x/);
+test("the Shop orders list is My Purchases now: /dashboard/shop/orders/ redirects there behind the affiliate gate; the old list view still draws status chips and links to the order", async () => {
+  const f = fake({ "member/me": [AFFILIATE] });
+  const res = await shopOrdersPage(dashOf(f, `${url}orders/?placed=SO00006`));
+  assert.equal(res.status, 308);
+  assert.equal(res.headers.get("location"), "/dashboard/purchases/");
+  assert.deepEqual(f.calls.map((c) => c.path), ["member/me"], "no order read: My Purchases reads them");
   assert.equal((await shopOrdersPage(dashOf(fake({ "member/me": [PLAIN] }), `${url}orders/`))).status, 404);
+  const rows = [parseOrder(ROW), parseOrder({ ...ROW, id: "o2", order_number: "SO00006", status: "placed", payment_status: "awaiting_xendit", payment_state: "awaiting_payment" })];
+  assert.ok(rows.every((r) => r !== null));
+  const page = ordersContent(rows as NonNullable<(typeof rows)[number]>[], "SO00006").value;
+  assert.match(page, /href="\/dashboard\/shop\/orders\/o1\/"/);
+  assert.match(page, /Awaiting payment/);
+  assert.match(page, /Order SO00006 is placed/);
 });
 
 test("an order shows its lines (the SRP struck through only when charged less), totals, courier and tracking", async () => {

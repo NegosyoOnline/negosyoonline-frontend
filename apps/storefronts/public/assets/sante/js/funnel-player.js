@@ -104,8 +104,8 @@ var b=function(name,label){var e=mk("button","fp-btn");e.type="button";e.setAttr
 var play=b("play","Play or pause"),mute=b("mute","Mute or unmute"),full=b("fs","Fullscreen");
 x.type="button";x.setAttribute("data-fp-ctl","exit");x.setAttribute("aria-label","Close fullscreen");x.innerHTML=IC.close;x.hidden=true;
 /* round 4 (Coach Ed 2026-12-19: Bunny's own paused overlay shows a red play button, the lesson library's colour): while the locked lesson is paused after the sound start, our own
-   big green play button (the funnel's, same icon) sits over the video on an opaque plate that covers Bunny's overlay and the caption above it. A click sends play. */
-big.type="button";big.setAttribute("data-fp-ctl","big");big.setAttribute("aria-label","Play video");big.innerHTML='<span class="fp-bigplate"></span>'+ICON;big.hidden=true;
+   big green play button (the funnel's, same icon, larger and opaque) sits over the video and covers Bunny's centre button. A click sends play. */
+big.type="button";big.setAttribute("data-fp-ctl","big");big.setAttribute("aria-label","Play video");big.innerHTML=ICON;big.hidden=true;
 big.addEventListener("click",function(){if(!bn||!ui){return;}bn.cmd("play");ui.playing=true;paint();});
 cls(box,"fp-lock",true);
 ui={big:big,stage:stage,shield:shield,row:row,exit:x,play:play,mute:mute,full:full,playing:false,muted:true,sound:false,css:false,saved:"",seen:false,last:-1,kicks:0};

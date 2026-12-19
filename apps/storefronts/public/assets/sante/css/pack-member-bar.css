@@ -278,11 +278,13 @@ a.tr-ls:hover { background: #F2F7F4; }
 .tr-player.fp-lock .fp-btn:hover, .tr-player.fp-lock .fp-exit:hover { background: #3f8934; }
 .tr-player.fp-lock .fp-btn[data-fp-ctl="fs"] { margin-left: auto; }
 .tr-player.fp-lock .fp-btn:focus-visible, .tr-player.fp-lock .fp-exit:focus-visible { outline: 2px solid #6C8CFF; outline-offset: 2px; }
-/* round 4: our green play over the video when it is paused after the sound start; the plate is opaque so Bunny's own (red) paused overlay and its caption do not show */
+/* round 4: our green play over the video when it is paused after the sound start. It is the funnel's green button, opaque and larger (112px, 96px on a phone) so it fully
+   covers Bunny's own (red) centre play button (about 80px) underneath. */
 .tr-player.fp-lock .fp-big { z-index: 3; }
 .tr-player.fp-lock .fp-big[hidden] { display: none; }
-.tr-player.fp-lock .fp-bigplate { position: absolute; left: 50%; top: 50%; width: min(240px, 90%); height: min(240px, 85%); transform: translate(-50%, -50%); border-radius: 9999px; background: #0B1210; }
-.tr-player.fp-lock .fp-big .pp-reel-icon { position: relative; }
+.tr-player.fp-lock .fp-big .pp-reel-icon { width: 112px; height: 112px; background: #499e3c; opacity: 1; }
+.tr-player.fp-lock .fp-big .pp-reel-tri { width: 3.5rem; height: 3.5rem; }
+@media (max-width: 480px) { .tr-player.fp-lock .fp-big .pp-reel-icon { width: 96px; height: 96px; } .tr-player.fp-lock .fp-big .pp-reel-tri { width: 3rem; height: 3rem; } }
 .tr-player.fp-lock .fp-exit { position: absolute; top: 10px; right: 10px; z-index: 5; }
 .tr-player.fp-lock .fp-exit[hidden] { display: none; }
 /* fullscreen: the box fills the screen, black, with the 16:9 stage centred so the crop still lines up with the video */

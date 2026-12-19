@@ -304,7 +304,7 @@ test("under the lock, a pause after the sound start shows our big green play; a 
   const t = setup({ lock: true });
   const big = t.boxKids.find((k) => k.className === "pp-reel-play fp-big")!;
   assert.equal(big.hidden, true, "hidden in the muted preview (the green restart button is the one)");
-  assert.match(big.innerHTML, /fp-bigplate[^]*pp-reel-icon[^]*pp-reel-tri/);
+  assert.match(big.innerHTML, /^<span class="pp-reel-icon">[^]*pp-reel-tri/);
   t.ready();
   t.btn.click!(); // the sound start
   assert.equal(big.hidden, true, "playing");
@@ -328,7 +328,7 @@ test("our big play is never shown before the sound start, and a lesson without t
   t.player("pause"); // paused in the muted preview
   assert.equal(t.boxKids.find((k) => k.className === "pp-reel-play fp-big")!.hidden, true);
   assert.equal(setup().boxKids.length, 0);
-  assert.match(readFileSync(path.join(PUBLIC, "css", "pack-member-bar.css"), "utf8"), /\.tr-player\.fp-lock \.fp-bigplate \{[^}]*background: #0B1210/);
+  assert.match(readFileSync(path.join(PUBLIC, "css", "pack-member-bar.css"), "utf8"), /\.fp-big \.pp-reel-icon \{ width: 112px; height: 112px; background: #499e3c; opacity: 1; \}/);
 });
 
 test("unlock() removes our big play too", () => {

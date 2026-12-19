@@ -74,7 +74,7 @@ test("ORDERS-MENU-MYPURCHASES-LAYOUT: a member's link orders are mp-event cards 
   assert.equal(body.split("mp-year\">").length - 1, 1, "one 2026 group, newest card first");
   assert.deepEqual(cards.map((c) => /id="order-(SMP\d+)"/.exec(c)![1]), ["SMP90090", "SMP90091", "SMP90092", "SMP90093"]);
   /* the second line carries the buyer; the date and amount are the card's own */
-  assert.match(cards[0], /<div class="mp-event-mid">SMP90090 &middot; From your link &middot; Member SMP90090<\/div>/);
+  assert.match(cards[0], /<div class="mp-event-mid">SMP90090 &middot; From your link &middot; Member SMP90090 &middot; Registration pending<\/div>/);
   assert.match(cards[0], /<span class="mp-event-date">Dec 10, 2026<\/span>/);
   assert.match(cards[0], /<span class="mp-amt">&#8369;1,488\.00<\/span>/);
   assert.match(cards[1], /<b>Santé Membership Package, Upgrade Sale Package A ×1<\/b>/);
@@ -87,6 +87,17 @@ test("ORDERS-MENU-MYPURCHASES-LAYOUT: a member's link orders are mp-event cards 
   assert.doesNotMatch(cards[2], /mp-steps/, "an order under review has no tracker, as an unpaid purchase has none");
   assert.deepEqual(cards.map((c) => /mp-pill mp-pill-(\w+)">([^<]+)</.exec(c)!.slice(1).join(":")), ["warn:Needs attention", "ok:Paid", "warn:Under review", "ok:Paid"]);
   assert.match(cards[0], /This order has no shipping details yet\. Open Details to add them\./);
+  /* the registration status is on the second line, never the pill */
+  assert.match(cards[0], /From your link &middot; Member SMP90090 &middot; Registration pending<\/div>/);
+  assert.match(cards[1], /Member SMP90091 &middot; <span class="mp-joined">Membership registered<\/span><\/div>/);
+  assert.match(cards[2], /Member SMP90092<\/div>/, "an order under review has no registration status");
+});
+
+test("a shipped or delivered order with a pending registration keeps the Paid pill and says Registration pending on the second line; only an order with no shipping details wears Needs attention", async () => {
+  const rows = [sale("o1", "SMP1", { status: "shipped", needs_attention: true }), sale("o2", "SMP2", { status: "delivered", needs_attention: true, missing_address: true }), sale("o3", "SMP3", { status: "ready", needs_attention: true }), sale("o4", "SMP4", { status: "ready", missing_address: true }), sale("o5", "SMP5", { status: "rejected" }), sale("o6", "SMP6", { status: "returned" })];
+  const cards = articles(await page(fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf(rows)] })));
+  assert.deepEqual(cards.map((c) => /mp-pill mp-pill-(\w+)">([^<]+)</.exec(c)!.slice(1).join(":")), ["ok:Paid", "ok:Paid", "ok:Paid", "warn:Needs attention", "rej:Rejected", "rej:Returned"]);
+  assert.deepEqual(cards.map((c) => /Member SMP\d(.*)<\/div>/.exec(c)![1]), [" &middot; Registration pending", " &middot; Registration pending", " &middot; Registration pending", " &middot; <span class=\"mp-joined\">Membership registered</span>", "", ""]);
 });
 
 test("the membership card keeps the member's OWN figures: link orders are not in Purchases or Total Payment", async () => {

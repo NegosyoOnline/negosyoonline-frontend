@@ -189,7 +189,8 @@ function linkEvent(r: LinkOrder): Markup {
   const known = Object.prototype.hasOwnProperty.call(LINK_ITEM, r.package) ? LINK_ITEM[r.package]! : null;
   const name = known ? known[0] : "Membership order";
   const verified = r.status === "ready" || r.status === "shipped" || r.status === "delivered";
-  const attn = (r.status === "ready" && (r.needs_attention || r.missing_address)) || ((r.status === "shipped" || r.status === "delivered") && r.needs_attention);
+  /* needs_attention on a paid order means the buyer's registration is pending (second line, not the pill); the pill warns only where the member has an action: an order with no shipping details that can still take them. */
+  const attn = r.status === "ready" && r.missing_address;
   const pill: Pill = attn ? { cls: "warn", label: "Needs attention" } : r.status === "rejected" ? { cls: "rej", label: "Rejected" } : r.status === "returned" ? { cls: "rej", label: "Returned" } : r.status === "review" ? { cls: "warn", label: "Under review" } : { cls: "ok", label: "Paid" };
   const c = blankCard();
   c.order_number = r.number;
@@ -202,14 +203,14 @@ function linkEvent(r: LinkOrder): Markup {
   c.steps = trackerSteps(r.placed_at, [verified, r.status === "shipped" || r.status === "delivered", r.status === "delivered"], ["", "", ""]);
   const body = r.status === "rejected" ? html`<div class="mp-reject"><div class="mp-reject-head">Not approved</div><p class="mp-reject-note">The payment for this order was not approved.</p></div>`
     : r.status === "review" ? html`<p class="mp-note">The store is checking this payment.</p>`
-    : attn && r.missing_address ? html`<p class="mp-note">${LINK_NOTE_NO_ADDRESS}</p>` : html``;
+    : attn ? html`<p class="mp-note">${LINK_NOTE_NO_ADDRESS}</p>` : html``;
   const canAdd = r.missing_address && r.status !== "rejected" && r.status !== "returned" && r.status !== "shipped" && r.status !== "delivered";
   const canUpdate = r.status !== "shipped" && r.status !== "delivered" && r.status !== "returned";
   /* The two actions live in Details; public/assets/sante/js/member-sales.js opens their pop-ups and loads the buyer's contact and delivery address into the list when Details opens. */
   const acts = canAdd || canUpdate ? html`<div class="mp-event-bot mp-acts">${canAdd ? html`<button type="button" class="mp-rcpt" id="ad-open-${r.id}" data-sl-add>Add shipping details</button>` : ""}${canUpdate ? html`<button type="button" class="mp-rcpt" id="ct-open-${r.id}" data-sl-update aria-label="Update the member's email or mobile number">Update</button>` : ""}</div>` : "";
   return event(c, undefined, {
     pill, paid: verified, receipt: false, body,
-    mid: html` &middot; ${r.member_name}`,
+    mid: html` &middot; ${r.member_name}${verified ? (r.needs_attention ? html` &middot; Registration pending` : html` &middot; <span class="mp-joined">Membership registered</span>`) : ""}`,
     attrs: safe(` data-sl-id="${escapeHtml(r.id)}" data-sl-number="${escapeHtml(r.number)}" data-sl-state="${escapeHtml(r.state_version ?? "")}" data-sl-status="${escapeHtml(r.status)}"`),
     rows: html`<div><dt>Buyer</dt><dd>${r.member_name || "Not given"}</dd></div>${known ? html`<div><dt>Package</dt><dd>${known[1]}</dd></div>` : ""}`,
     after: html`<p class="mp-note" data-sl-load hidden>Loading the buyer's contact and delivery address&hellip;</p><noscript><p class="mp-note">Turn on JavaScript to see the buyer's contact and delivery address.</p></noscript>${acts}`,

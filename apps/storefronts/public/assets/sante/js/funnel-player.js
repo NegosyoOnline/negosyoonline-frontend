@@ -98,13 +98,17 @@ var cls=function(el,c,on){if(!el||!el.classList){return;}if(on){el.classList.add
 /* The lock's controls (round 2). Only play/pause, mute/unmute and fullscreen; no time, no timeline, no speed, no settings, no links out. */
 var buildLock=function(){
 var mk=function(tag,c){var e=document.createElement(tag);e.className=c;return e;};
-var stage=mk("div","fp-stage"),shield=mk("div","fp-shield"),row=mk("div","fp-ctr"),x=mk("button","fp-exit");
+var stage=mk("div","fp-stage"),shield=mk("div","fp-shield"),row=mk("div","fp-ctr"),x=mk("button","fp-exit"),big=mk("button","pp-reel-play fp-big");
 shield.setAttribute("aria-hidden","true");
 var b=function(name,label){var e=mk("button","fp-btn");e.type="button";e.setAttribute("data-fp-ctl",name);e.setAttribute("aria-label",label);row.appendChild(e);return e;};
 var play=b("play","Play or pause"),mute=b("mute","Mute or unmute"),full=b("fs","Fullscreen");
 x.type="button";x.setAttribute("data-fp-ctl","exit");x.setAttribute("aria-label","Close fullscreen");x.innerHTML=IC.close;x.hidden=true;
+/* round 4 (Coach Ed 2026-12-19: Bunny's own paused overlay shows a red play button, the lesson library's colour): while the locked lesson is paused after the sound start, our own
+   big green play button (the funnel's, same icon, larger and opaque) sits over the video and covers Bunny's centre button. A click sends play. */
+big.type="button";big.setAttribute("data-fp-ctl","big");big.setAttribute("aria-label","Play video");big.innerHTML=ICON;big.hidden=true;
+big.addEventListener("click",function(){if(!bn||!ui){return;}bn.cmd("play");ui.playing=true;paint();});
 cls(box,"fp-lock",true);
-ui={stage:stage,shield:shield,row:row,exit:x,play:play,mute:mute,full:full,playing:false,muted:true,sound:false,css:false,saved:"",seen:false,last:-1,kicks:0};
+ui={big:big,stage:stage,shield:shield,row:row,exit:x,play:play,mute:mute,full:full,playing:false,muted:true,sound:false,css:false,saved:"",seen:false,last:-1,kicks:0};
 paint();
 play.addEventListener("click",function(){
 if(!bn){return;}
@@ -119,7 +123,7 @@ paint();
 });
 full.addEventListener("click",function(){toggleFs();});
 x.addEventListener("click",function(){if(ui.css){setCss(false);}else{leaveFs();}});
-box.appendChild(shield);box.appendChild(row);box.appendChild(x);
+box.appendChild(shield);box.appendChild(big);box.appendChild(row);box.appendChild(x);
 };
 var paint=function(){
 if(!ui){return;}
@@ -127,6 +131,7 @@ ui.play.innerHTML=ui.playing?IC.pause:IC.play;
 ui.mute.innerHTML=ui.muted?IC.mute:IC.vol;
 ui.full.innerHTML=IC.fs;
 ui.exit.hidden=!ui.css;
+ui.big.hidden=!(ui.sound&&!ui.playing); /* shown only when paused (or finished) after the sound start; before it the green restart button is the one */
 };
 var startSound=function(){withSound();};
 /* fullscreen: the box itself (crop and controls hold), else a fixed full-viewport fallback (iPhone Safari has no element fullscreen) */
@@ -225,7 +230,7 @@ if(ui.css){setCss(false);}
 if(fsEl()===box){leaveFs();}
 document.removeEventListener("fullscreenchange",onFsChange);document.removeEventListener("webkitfullscreenchange",onFsChange);
 document.removeEventListener("keydown",onKey);
-[ui.shield,ui.row,ui.exit].forEach(function(e){if(e.parentNode){e.parentNode.removeChild(e);}});
+[ui.shield,ui.row,ui.exit,ui.big].forEach(function(e){if(e.parentNode){e.parentNode.removeChild(e);}});
 if(fr){
 fr.style.cssText="border:0;position:absolute;top:0;left:0;height:100%;width:100%;";
 if(fr.removeAttribute){fr.removeAttribute("tabindex");}

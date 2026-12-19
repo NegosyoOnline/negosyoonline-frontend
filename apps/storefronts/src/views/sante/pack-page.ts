@@ -9,6 +9,7 @@ import { html, type Markup } from "../../lib/html.ts";
 import type { Pack, PackPackage, Site } from "../../lib/django.ts";
 import { cookieSettingsItem } from "../../lib/meta.ts";
 import { chrome, type Chrome } from "./member.ts";
+import { twcTabIcons } from "./pwa.ts";
 import { chatWidgetCss, chatWidgetScript } from "./chat-widget.ts";
 
 /** What every pack page reads: the site chrome plus the page's own values (TWCinc's template context). */
@@ -130,7 +131,7 @@ export function packDocument(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-${c.seo ?? html`<meta name="robots" content="noindex">`}
+${c.seo ?? html`<meta name="robots" content="noindex">`}${c.brand === "twc" && !c.seo?.value.includes('rel="icon"') ? twcTabIcons() : ""}
 <title>${args.title} | ${c.store_name}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

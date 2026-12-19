@@ -7,6 +7,7 @@ import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
 import { COOKIE_SETTINGS_LABEL, COOKIE_SETTINGS_PATH } from "../../lib/meta.ts";
 import type { TwcOffer } from "../../lib/twc.ts";
+import { TWC_BRAND } from "./brand.ts";
 import { chatWidgetCss, chatWidgetScript } from "../sante/chat-widget.ts";
 import type { HomeModel } from "../sante/model.ts";
 import { PAGE_LABEL, PAGE_PATH, PAGES, TWC_SEC, TWC_TIN, type TwcPage } from "./content.ts";
@@ -16,19 +17,11 @@ export const TWC_NAME = "Techno Wealth Creators";
 export const TWC_NOT_SANTE = "We are not Santé and not a Santé branch.";
 export const TWC_STANCE = `A team of independent Santé distributors. ${TWC_NOT_SANTE}`;
 export const WELLNESS_LINE = "Products are for general wellness support only. Not intended to diagnose, treat, cure, or prevent any disease. Results may vary.";
+export { TWC_BRAND };
 export const SIGN_IN_PATH = "/dashboard/sign-in/";
 
 /** A member-route link of the team pages: absolute on the member host when the page is served elsewhere (`v.member_base`), relative otherwise. */
 export const memberLink = (v: { member_base?: string }, path: string): string => `${v.member_base ?? ""}${path}`;
-
-/** The brand files the head tags and the share card use (src/lib/seo.ts SeoBrand). */
-export const TWC_BRAND = {
-  favicon: "img/twc-favicon-32.png",
-  touch: "img/twc-touch-180.png",
-  share: "img/twc-share-1200x630.jpg",
-  shareAlt: "Techno Wealth Creators logo",
-  logo: "img/twc-logo.webp",
-};
 
 /** "Join for <price>" as a button to the existing Membership Pack checkout, or nothing when the pack cannot be bought now. */
 export function joinButton(offer: TwcOffer | null, cls: string): Markup {

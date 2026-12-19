@@ -301,6 +301,7 @@ html[data-theme="dark"] .sms-app { --ov-green: #5FD3A2; --ov-amber: #F2C055; --o
 .sms-app .ov-sns-ul li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--card-line); }
 .sms-app .ov-sns-ul strong { color: var(--text); overflow-wrap: anywhere; }
 .sms-app .ov-sns-ul span { color: var(--text-2); overflow-wrap: anywhere; }
+.sms-app .ov-legacy-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--card-line); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--text-2); vertical-align: middle; }
 @media (max-width: 1199.98px) { .sms-app .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 599.98px) {
   .sms-app .ov-daily, .sms-app .ov-pipe-card { padding: 18px 16px; }

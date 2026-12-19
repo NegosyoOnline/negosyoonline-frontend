@@ -97,10 +97,15 @@
         }, function () { status.textContent = "We could not reach the server. Please check your connection and try again."; go.disabled = false; go.removeAttribute("aria-busy"); pick.value = ""; });
       });
     }
+    /* "N members matched · N legacy subscribers matched · N not found." matched_legacy is missing on an older API: read as 0 */
+    function snsCounts(data) {
+      var m = cnt(data.matched), l = cnt(data.matched_legacy), n = cnt(data.not_found);
+      return whole(m) + (m === 1 ? " member" : " members") + " matched · " + whole(l) + (l === 1 ? " legacy subscriber" : " legacy subscribers") + " matched · " + whole(n) + " not found.";
+    }
     function uploaded(dlg, data, label) {
       var b = dlg.body; b.textContent = "";
       b.appendChild(el("p", { "class": "ov-modal-note" }, "The " + (s(data.month_label) || label) + " list is saved."));
-      b.appendChild(el("p", { "class": "ov-modal-status" }, whole(data.matched) + " matched · " + whole(data.not_found) + " not found."));
+      b.appendChild(el("p", { "class": "ov-modal-status" }, snsCounts(data)));
       var pr = obj(data.products), prn = Array.isArray(pr.items) ? pr.items.length : num(pr.items), prm = (Array.isArray(pr.months) ? pr.months : []).filter(function (m) { return !!monthName(m); }).sort().pop();
       if (prn > 0 && prm) b.appendChild(el("p", { "class": "ov-modal-status" }, "Top products updated for " + monthName(prm)));
       var rows = Array.isArray(data.unmatched_rows) ? data.unmatched_rows.filter(function (n) { return num(n) !== null; }) : [];
@@ -129,7 +134,9 @@
         items.forEach(function (it) {
           it = obj(it);
           var li = el("li", {});
-          li.appendChild(el("strong", {}, s(it.name)));
+          var nm = el("strong", {}, s(it.name));
+          if (it.legacy === true) nm.appendChild(el("span", { "class": "ov-legacy-tag" }, "Legacy"));
+          li.appendChild(nm);
           if (s(it.username)) li.appendChild(el("span", {}, s(it.username)));
           ul.appendChild(li);
         });

@@ -22,6 +22,7 @@ test("a cell reads the row's progress for its course, a dash for a non-member", 
   assert.match(SRC, /fill\.style\.width = pct \+ "%"/);
   assert.match(SRC, /h\("span", "jr-pr-pct", pct \+ "%"\)/);
   assert.match(SRC, /p\.state === "completed" \? 100 : p\.state === "in_progress" \? Math\.max\(0, Math\.min\(100, Math\.floor\(num\(p\.percent\)\)\)\) : 0/);
+  assert.match(CSS, /td\.ct-c-course \.jr-pr-pct \{ font-weight: 700; color: var\(--text\); \}/); // bold navy percent, Contacts only
   for (const sel of ["jr-pr-video", "jr-pr-track", "jr-pr-fill", "jr-pr-pct"]) assert.match(CSS, new RegExp("\\.jr-root \\." + sel + " \\{"), sel);
   assert.match(SRC, /td\.className = "ct-none"; add\(td, h\("span", "jr-pr-none", "\\u2014"\)\)/);
 });

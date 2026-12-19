@@ -163,7 +163,7 @@ test("the lock crops Bunny's bar away: a frame two bar heights taller than the b
   assert.equal(t.stage().kids.length, 1);
   assert.equal(t.stage().kids[0] as unknown, f as unknown, "the frame sits in the stage");
   assert.equal(t.stage().className, "fp-stage");
-  assert.deepEqual(t.boxKids.map((k) => k.className), ["fp-stage", "fp-shield", "fp-ctr", "fp-exit"]);
+  assert.deepEqual(t.boxKids.map((k) => k.className), ["fp-stage", "fp-shield", "pp-reel-play fp-big", "fp-ctr", "fp-exit"]);
   assert.equal(t.boxKids[1].attrs["aria-hidden"], "true");
   assert.ok(t.classes.has("fp-lock"));
 });
@@ -296,4 +296,43 @@ test("the play icon is right from the start: a play, a moving timeupdate or getP
   assert.equal(icon(t), "play");
   t.player("getPaused", false); // a play that fired before the subscription is caught by the getPaused asked at ready
   assert.equal(icon(t), "pause");
+});
+
+/* ---- Round 4 (ClickUp z8uq9mwgph, Coach Ed 2026-12-19): our green play over Bunny's own (red) paused overlay ------------------------------ */
+
+test("under the lock, a pause after the sound start shows our big green play; a play hides it; a click sends play and hides it", () => {
+  const t = setup({ lock: true });
+  const big = t.boxKids.find((k) => k.className === "pp-reel-play fp-big")!;
+  assert.equal(big.hidden, true, "hidden in the muted preview (the green restart button is the one)");
+  assert.match(big.innerHTML, /^<span class="pp-reel-icon">[^]*pp-reel-tri/);
+  t.ready();
+  t.btn.click!(); // the sound start
+  assert.equal(big.hidden, true, "playing");
+  t.player("pause");
+  assert.equal(big.hidden, false, "paused after the sound start");
+  t.player("play");
+  assert.equal(big.hidden, true);
+  t.player("pause");
+  assert.equal(big.hidden, false);
+  const before = t.cmds().length;
+  big.on.click();
+  assert.deepEqual(t.cmds().slice(before), ["play"]);
+  assert.equal(big.hidden, true);
+  t.player("en" + "ded"); // finished: shown again; a click only plays (the watch script keeps its own guard)
+  assert.equal(big.hidden, false);
+});
+
+test("our big play is never shown before the sound start, and a lesson without the lock has none", () => {
+  const t = setup({ lock: true });
+  t.ready();
+  t.player("pause"); // paused in the muted preview
+  assert.equal(t.boxKids.find((k) => k.className === "pp-reel-play fp-big")!.hidden, true);
+  assert.equal(setup().boxKids.length, 0);
+  assert.match(readFileSync(path.join(PUBLIC, "css", "pack-member-bar.css"), "utf8"), /\.fp-big \.pp-reel-icon \{ width: 112px; height: 112px; background: #499e3c; opacity: 1; \}/);
+});
+
+test("unlock() removes our big play too", () => {
+  const t = setup({ lock: true });
+  t.handle.unlock();
+  assert.deepEqual(t.boxKids.map((k) => k.className), [""]);
 });

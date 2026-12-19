@@ -266,6 +266,25 @@ a.tr-ls:hover { background: #F2F7F4; }
 .tr-player { position: relative; aspect-ratio: 16 / 9; background: #0B1210; border-radius: 14px; overflow: hidden; }
 .tr-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .tr-player .pp-reel-play { z-index: 3; } /* the funnel's green play button (pack-focus.css .pp-reel-play) over the lesson video, js/funnel-player.js */
+/* ACADEMY-PLAYER-NO-SEEK round 2 (ClickUp z8uq9mvk3u, Coach Ed 2026-12-19): no progress bar until the lesson is completed. Bunny has no embed parameter for it, so while the box
+   carries .fp-lock (js/funnel-player.js, data-fp-lock="1") the iframe is two bar heights (--fp-b) taller than the 16:9 box and shifted up by one, so Bunny's bar falls in the cropped
+   bottom letterbox; the frame takes no input; our own row has play/pause, mute and fullscreen only. --fp-b is the bar height plus a margin; the same crop holds in fullscreen. */
+.tr-player.fp-lock { --fp-b: 96px; }
+.tr-player.fp-lock.fp-isfs { --fp-b: max(96px, 9vh); }
+.tr-player.fp-lock .fp-stage { position: absolute; inset: 0; overflow: hidden; }
+.tr-player.fp-lock .fp-shield { position: absolute; inset: 0; z-index: 2; background: transparent; }
+.tr-player.fp-lock .fp-ctr { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 6px; padding: 18px 10px 8px; background: linear-gradient(to top, rgba(0,0,0,.6), rgba(0,0,0,0)); }
+.tr-player.fp-lock .fp-btn, .tr-player.fp-lock .fp-exit { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 9999px; background: #499e3c; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tr-player.fp-lock .fp-btn:hover, .tr-player.fp-lock .fp-exit:hover { background: #3f8934; }
+.tr-player.fp-lock .fp-btn[data-fp-ctl="fs"] { margin-left: auto; }
+.tr-player.fp-lock .fp-btn:focus-visible, .tr-player.fp-lock .fp-exit:focus-visible { outline: 2px solid #6C8CFF; outline-offset: 2px; }
+.tr-player.fp-lock .fp-exit { position: absolute; top: 10px; right: 10px; z-index: 5; }
+.tr-player.fp-lock .fp-exit[hidden] { display: none; }
+/* fullscreen: the box fills the screen, black, with the 16:9 stage centred so the crop still lines up with the video */
+.tr-player.fp-lock.fp-isfs { background: #000; border-radius: 0; }
+.tr-player.fp-lock.fp-isfs .fp-stage { inset: auto; top: 50%; left: 50%; width: min(100vw, calc(100vh * 16 / 9)); width: min(100vw, calc(100dvh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; transform: translate(-50%, -50%); }
+@media (max-width: 480px) { .tr-player.fp-lock .fp-btn, .tr-player.fp-lock .fp-exit { width: 34px; height: 34px; } .tr-player.fp-lock .fp-ctr { padding: 14px 8px 6px; } }
+.tr-player.fp-lock.fp-cssfs { position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; aspect-ratio: auto; z-index: 2147483000; }
 .tr-player-msg { display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; color: var(--sante-green-on-dark,#d3ebdd); }
 .tr-player-msg p { margin: 0; color: inherit; }
 .tr-lmeta { padding: 16px 4px 0; }

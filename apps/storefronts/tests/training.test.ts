@@ -304,6 +304,10 @@ test("a completed Stream lesson has no lock on the player, so the full controls 
   assert.doesNotMatch(done, /data-fp-lock/);
   const open = await text(await lessonPage(dashOf(fake({ ...mkBase(), "member/training/lessons/lsn_2": [ok(LESSON({ video_url: null, completed: false, video: STREAM() }))] })), "lsn_2"));
   assert.match(open, /data-fp-lock="1"/);
+  // round 2 (Coach Ed 2026-12-19): the crop and our own controls are added by js/funnel-player.js only for data-fp-lock; the markup itself stays the plain box,
+  // so a completed lesson gets nothing of it and a not-completed one gets the lock attribute that switches it on
+  assert.doesNotMatch(done, /fp-stage|fp-shield|fp-ctr/);
+  assert.match(open.replace(/<noscript>[^]*?<\/noscript>/, ""), /data-fp-lock="1">\s*<button type="button" class="pp-reel-play"/);
 });
 
 test("a Stream lesson that is not ready, or whose embed is off the Stream host, shows no player and no watch script", async () => {
@@ -372,7 +376,7 @@ const WATCH_JS = readFileSync(path.join(import.meta.dirname, "..", "public", "as
 function mkBox(lock = false) {
   const on: Record<string, (e: { detail: unknown }) => void> = {};
   const attrs: Record<string, string> = { "data-fp-lock": lock ? "1" : "" };
-  return { querySelector: () => ({}), getAttribute: (k: string) => (k === "data-fp-lock" ? attrs[k] || null : "lsn_2"), removeAttribute: (k: string) => { delete attrs[k]; }, lockOn: () => !!attrs["data-fp-lock"], addEventListener: (n: string, f: (e: { detail: unknown }) => void) => { on[n] = f; }, fire: (n: string, detail: unknown = {}) => on[n]?.({ detail }) };
+  return { unlocked: 0, _fp: undefined as { unlock(): void } | undefined, querySelector: () => ({}), getAttribute: (k: string) => (k === "data-fp-lock" ? attrs[k] || null : "lsn_2"), removeAttribute: (k: string) => { delete attrs[k]; }, lockOn: () => !!attrs["data-fp-lock"], addEventListener: (n: string, f: (e: { detail: unknown }) => void) => { on[n] = f; }, fire: (n: string, detail: unknown = {}) => on[n]?.({ detail }) };
 }
 
 /** Runs the watch script against a fake Player.js and a fake fetch (`ok` decides whether the server takes a post, `answer` is what it says). */
@@ -498,12 +502,14 @@ test("a locked lesson ignores a muted-preview seek and starts clean from the res
 
 test("a real watch to the end still completes a locked lesson, and the lock is lifted live the moment completion is answered", async () => {
   const w = runWatch({ lock: true, answer: (p) => ({ percent: p, completed: p >= 90, next_unlocked: false, next_lesson_id: null }) });
+  w.box!._fp = { unlock: () => { w.box!.unlocked += 1; } };
   w.ready();
   w.sound();
   for (let p = 1; p <= 100; p += 1) await w.at(p);
   assert.deepEqual(w.seeks, []);
   assert.equal(w.posts.some((p) => p.percent >= 90), true);
   assert.equal(w.box!.lockOn(), false, "the lock attribute is gone once completed");
+  assert.equal(w.box!.unlocked, 1, "round 2: the funnel player is told to drop the crop, the shield and its own row (once), so Bunny's full bar shows");
   await w.at(20); // after completion the member may scrub anywhere
   await w.at(80);
   assert.deepEqual(w.seeks, []);

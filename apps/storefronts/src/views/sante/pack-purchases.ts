@@ -144,6 +144,8 @@ function personalEvent(r: ShopOrderRow, k: PersonalKind): Markup {
 }
 
 export type PurchasesArgs = { cards: OrderCard[] | null; name: string; tier: MembershipType; store: string; noPurchaseLine: string; sales?: ShopOrderRow[]; xmas?: ShopOrderRow[]; shop?: ShopOrderRow[];
+  /** A legacy affiliate (ORDERS-MENU, z8uq9mwhfr): no membership card and no pack receipts, only the timeline of their Affiliate Shop orders. */
+  affiliate?: boolean;
   /** The registration details form (ClickUp z8uq9mt5z9), drawn inside the purchase card of this order, whose fold then starts open. */
   registration?: { order_number: string; form: Markup | null; label: string; line: string; registered: boolean } };
 type Entry = { at: number; iso: string; view: Markup };
@@ -201,11 +203,11 @@ export function purchasesTimeline(a: PurchasesArgs): Markup {
     return html`${head}${e.view}`;
   });
   return html`<div class="mp-page" id="pp-dash-orders" data-mh-list="orders">
-  <div class="mp-grid">
-    ${card}
+  <div class="mp-grid${a.affiliate ? " mp-solo" : ""}">
+    ${a.affiliate ? "" : card}
     <section class="mp-timeline" aria-label="Purchase timeline">${entries.length ? rows : html`<div class="mp-empty">${a.cards.length === 0 ? a.noPurchaseLine : NO_PURCHASES_LINE}</div>`}</section>
   </div>
-  ${receiptsData(sorted.filter(isPaid), a)}
-  ${safe(receiptModal())}
+  ${a.affiliate ? "" : receiptsData(sorted.filter(isPaid), a)}
+  ${a.affiliate ? "" : safe(receiptModal())}
 </div>`;
 }

@@ -119,7 +119,7 @@ test("Needs action cards link to the owner pages: Orders with the To review, Reg
   await tick();
   const items = t.has("ov-need-item");
   assert.deepEqual(items.map((n) => n.tagName), ["A", "A", "A", "A"]);
-  assert.deepEqual(items.map((n) => n.getAttribute("href")), ["/dashboard/store-orders/?filter=review", "/dashboard/store-orders/?filter=needs_attention", "/dashboard/store-orders/?filter=ready", "/dashboard/partnership/store-inbox/?unread=1"]);
+  assert.deepEqual(items.map((n) => n.getAttribute("href")), ["/dashboard/command-center/?filter=review#orders", "/dashboard/command-center/?filter=needs_attention#orders", "/dashboard/command-center/?filter=ready#orders", "/dashboard/partnership/store-inbox/?unread=1"]);
 });
 
 test("the SNS tile: a count opens the list read with POST /overview/sns/list/; null reads Not uploaded with one Upload link", async () => {

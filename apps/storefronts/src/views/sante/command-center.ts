@@ -5,13 +5,15 @@ import { html, type Markup } from "../../lib/html.ts";
 import { asset } from "../../lib/assets.ts";
 import { I, SVG, cardHead } from "./partnership.ts";
 import { PIM_SCRIPTS, PIM_STYLES } from "./command-center-pim.ts";
+import { storeOrdersContent } from "./owner.ts";
 
 export { COMMAND_CENTER_PATH } from "./member.ts";
 export const COMING_SOON = "Coming soon in your Command Center.";
 
-/** The six items, in Coach Ed's order. Legacy Subscribers shows only for the one account the backend allows. */
+/** The seven items: Coach Ed's six in his order, and the store Orders (ORDERS-MENU, Coach Ed 2026-12-19: the Orders menu moved under the Command Center) after Overview. Legacy Subscribers shows only for the one account the backend allows. */
 export const COMMAND_CENTER_ITEMS = [
   { key: "overview", label: "Overview", icon: "target", sub: "Your store at a glance" },
+  { key: "orders", label: "Orders", icon: "orders", sub: "Your store's orders" },
   { key: "training", label: "Academy", icon: "cap", sub: "Your store's Academy" },
   { key: "media", label: "Media Library", icon: "photo", sub: "Your store's photos and videos" },
   { key: "product-information", label: "Product Information", icon: "sliders", sub: "Your store's product details" },
@@ -68,7 +70,14 @@ function legacySection(on: boolean): Markup {
   </section></div>`;
 }
 
-/** The Command Center page: the vertical menu (buttons that switch the body in place, like Partnership) and the six bodies. */
+/* Orders (ORDERS-MENU, z8uq9mwhfr): the store owner's Orders screen, unchanged (the same markup, scripts and calls as the old /dashboard/store-orders/ page); js/pack-partnership.js
+   calls NOPackOrders.show() when the item opens and .hide() when another opens. ?filter= and ?order= on the Command Center address still reach it (store-pack-orders.js reads location.search). */
+function ordersSection(on: boolean): Markup {
+  return html`<div id="phq-sec-orders" class="phq-sec" data-phq-sec="orders"${on ? "" : html` hidden`}>
+  <section class="phq-card phq-store">${storeOrdersContent()}</section></div>`;
+}
+
+/** The Command Center page: the vertical menu (buttons that switch the body in place, like Partnership) and the bodies. */
 export function commandCenterContent(legacy: boolean, modules: Partial<Record<CommandCenterKey, CcModule>> = CC_MODULES): Markup {
   const items = commandCenterItems(legacy);
   const first = commandCenterDefault(legacy);
@@ -77,7 +86,7 @@ export function commandCenterContent(legacy: boolean, modules: Partial<Record<Co
     <div class="sec-tabs" aria-label="Command Center sections" role="tablist" aria-orientation="vertical" data-phq-tabs>
       ${items.map((i) => html`<button class="sec-tab${i.key === first ? " active" : ""}" type="button" role="tab" aria-selected="${i.key === first ? "true" : "false"}" data-phq-tab="${i.key}">${SVG(I[i.icon], 15)} <span class="sec-lbl">${i.label}</span></button>`)}
     </div>
-    <div class="phq-body">${items.map((i) => (i.key === "legacy" ? legacySection(i.key === first) : modules[i.key] ? moduleSection(i.key, i.label, I[i.icon], i.sub, i.key === first, modules[i.key] as CcModule) : comingSoon(i.key, i.label, I[i.icon], i.sub, i.key === first)))}</div>
+    <div class="phq-body">${items.map((i) => (i.key === "legacy" ? legacySection(i.key === first) : i.key === "orders" ? ordersSection(i.key === first) : modules[i.key] ? moduleSection(i.key, i.label, I[i.icon], i.sub, i.key === first, modules[i.key] as CcModule) : comingSoon(i.key, i.label, I[i.icon], i.sub, i.key === first)))}</div>
   </div>
 </div>`;
 }

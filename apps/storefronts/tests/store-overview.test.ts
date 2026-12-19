@@ -122,7 +122,7 @@ test("needs-action cards are all links to the owner pages: Orders (To review, Re
   const t = draw();
   const need = has(t.body, "ov-need-item") as { tagName: string; getAttribute(k: string): string | null }[];
   assert.deepEqual(need.map((n) => n.tagName), ["A", "A", "A", "A"]);
-  assert.deepEqual(need.map((n) => n.getAttribute("href")), ["/dashboard/store-orders/?filter=review", "/dashboard/store-orders/?filter=needs_attention", "/dashboard/store-orders/?filter=ready", "/dashboard/partnership/store-inbox/?unread=1"]);
+  assert.deepEqual(need.map((n) => n.getAttribute("href")), ["/dashboard/command-center/?filter=review#orders", "/dashboard/command-center/?filter=needs_attention#orders", "/dashboard/command-center/?filter=ready#orders", "/dashboard/partnership/store-inbox/?unread=1"]);
 });
 
 test("the eyebrow is plain Overview (the page title's brand is never used); data.store.name adds the store, as text only", () => {

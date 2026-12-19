@@ -41,7 +41,7 @@ const NOT_FOUND: Reply = { status: 404, body: { error: { code: "not_found", mess
 const owner = (legacy: boolean) => ({ "member/me": [me({ store_owner: true, legacy_distributor: legacy })], "member/owner/ping": [OK], "member/pack": [NOPACK] });
 const SOON = 5 - Object.values(CC_MODULES).filter(Boolean).length; // the placeholders left: these tests hold whichever slots later steps fill
 const EMPTY_KEYS = Object.entries(CC_MODULES).filter(([, m]) => !m).map(([k]) => k);
-const LABELS = ["Overview", "Academy", "Media Library", "Product Information", "Legacy Subscribers", "Store Settings"];
+const LABELS = ["Overview", "Orders", "Academy", "Media Library", "Product Information", "Legacy Subscribers", "Store Settings"];
 const tabLabels = (h: string) => [...h.matchAll(/data-phq-tab="[a-z-]+">[^]*?<span class="sec-lbl">([^<]+)<\/span>/g)].map((m) => m[1]);
 
 test("a non-owner (a plain member, an older answer with no capabilities, a dead owner ping) gets the neutral 404 and nothing is drawn", async () => {
@@ -55,13 +55,13 @@ test("a non-owner (a plain member, an older answer with no capabilities, a dead 
   assert.deepEqual(plain.calls, ["member/me"]); // no owner-side call for a non-owner
 });
 
-test("the owner sees the page: the six items in Coach Ed's order, the Command Center current in both bars, no inline script", async () => {
+test("the owner sees the page: the items in order (Orders after Overview), the Command Center current in both bars, no inline script", async () => {
   const res = await commandCenterPage(dashOf(fake(owner(false))));
   assert.equal(res.status, 200);
   const h = await res.text();
   assert.match(h, /<title>Command Center \|/);
   assert.match(h, /data-md-page="command-center"/);
-  assert.deepEqual(tabLabels(h.slice(h.indexOf('aria-label="Command Center sections"'), h.indexOf("phq-body"))), ["Overview", "Academy", "Media Library", "Product Information", "Store Settings"]); // no Legacy for this account
+  assert.deepEqual(tabLabels(h.slice(h.indexOf('aria-label="Command Center sections"'), h.indexOf("phq-body"))), ["Overview", "Orders", "Academy", "Media Library", "Product Information", "Store Settings"]); // no Legacy for this account
   assert.match(h, /<a href="\/dashboard\/command-center\/" aria-current="page">Command Center<\/a>/);
   assert.match(h, /<a class="mbn-item is-active" href="\/dashboard\/command-center\/" aria-current="page">/);
   assert.doesNotMatch(h, /<a href="\/dashboard\/partnership\/" aria-current="page">/); // Partnership is not the current page
@@ -71,7 +71,7 @@ test("the owner sees the page: the six items in Coach Ed's order, the Command Ce
   assert.match(h, /js\/pack-partnership\.js\?v=[0-9a-f]{8}/);
 });
 
-test("the items and their order are fixed in one place: Overview, Academy, Media Library, Product Information, Legacy Subscribers, Store Settings", () => {
+test("the items and their order are fixed in one place: Overview, Orders, Academy, Media Library, Product Information, Legacy Subscribers, Store Settings", () => {
   assert.deepEqual(COMMAND_CENTER_ITEMS.map((i) => i.label), LABELS);
   assert.deepEqual(commandCenterItems(true).map((i) => i.label), LABELS);
   assert.deepEqual(commandCenterItems(false).map((i) => i.label), LABELS.filter((l) => l !== "Legacy Subscribers"));
@@ -92,7 +92,7 @@ test("Legacy Subscribers is in the Command Center for the allowed account only: 
   const at = (f: string) => on.indexOf(`/${f}?v=`);
   assert.ok(at("js/owner-dash.js") > -1 && at("js/owner-dash.js") < at("js/phone-box.js") && at("js/phone-box.js") < at("js/store-distributors.js") && at("js/store-distributors.js") < at("js/pack-partnership.js"));
   assert.equal((on.match(/data-phq="cc-soon">/g) ?? []).length, SOON);
-  assert.equal((on.match(/data-phq-sec="[a-z-]+"(?: data-cc-mount="\w+")? hidden>/g) ?? []).length, 5); // only the default item's body is open
+  assert.equal((on.match(/data-phq-sec="[a-z-]+"(?: data-cc-mount="\w+")? hidden>/g) ?? []).length, 6); // only the default item's body is open
   const off = await (await commandCenterPage(dashOf(fake(owner(false))))).text();
   assert.match(off, /data-phq-default="overview"/);
   assert.match(off, /class="sec-tab active" type="button" role="tab" aria-selected="true" data-phq-tab="overview"/);
@@ -112,9 +112,9 @@ test("the nav item: the owner's bars have it last, nobody else's do, and it is n
   assert.equal(COMMAND_CENTER_PATH, "/dashboard/command-center/");
   assert.equal(menuSections(true).at(-1)?.path, COMMAND_CENTER_PATH);
   assert.equal(bottomItems(true).at(-1)?.path, COMMAND_CENTER_PATH);
-  for (const [sales, affiliate] of [[false, false], [true, false], [false, true]] as const) {
-    assert.ok(!menuSections(false, sales, affiliate).some((s) => s.key === "command-center"));
-    assert.ok(!bottomItems(false, sales, affiliate).some((s) => s.key === "command-center"));
+  for (const affiliate of [false, true]) {
+    assert.ok(!menuSections(false, affiliate).some((s) => s.key === "command-center"));
+    assert.ok(!bottomItems(false, affiliate).some((s) => s.key === "command-center"));
   }
   assert.equal(SECTIONS.some((s) => s.key === "command-center"), false);
 });
@@ -131,7 +131,10 @@ test("drift: the route exists and serves only GET through the owner gate; the me
   assert.deepEqual(tabs, secs);
   assert.deepEqual(tabs, COMMAND_CENTER_ITEMS.map((i) => i.key));
   const js = readFileSync(path.join(root, "public", "assets", "sante", "js", "pack-partnership.js"), "utf8");
-  assert.match(js, /legacy\(name === "legacy"\)/); // the key the script mounts the Legacy screen on is the one drawn here
+  assert.match(js, /legacy\(name === "legacy"\)/);
+  assert.match(js, /orders\(name === "orders"\)/);
+  assert.match(js, /m\.show\(\)/);
+  assert.match(js, /m\.hide\(\)/); // the key the script mounts the Legacy screen on is the one drawn here
 });
 
 test("module slots: every non-legacy item has one (unregistered for now); a registered fake module draws its panel and data-cc-mount, the rest keep Coming soon", () => {
@@ -152,8 +155,9 @@ test("module slots: every non-legacy item has one (unregistered for now); a regi
 
 test("the page adds every registered module's scripts and sheets once, the owner shim first; pack-partnership.js mounts and unmounts a data-cc-mount section in try/catch and keeps Legacy as it was", () => {
   const flow = readFileSync(path.join(root, "src", "lib", "owner-flow.ts"), "utf8");
-  assert.match(flow, /uniq\(\["js\/owner-dash\.js", "js\/phone-box\.js", \.\.\.\(legacy \? LEGACY_SCRIPTS : \[\]\), \.\.\.mods\.scripts, PARTNERSHIP_SCRIPT\]\)/);
+  assert.match(flow, /uniq\(\["js\/owner-dash\.js", "js\/phone-box\.js", \.\.\.ORDERS_SCRIPTS, \.\.\.\(legacy \? LEGACY_SCRIPTS : \[\]\), \.\.\.mods\.scripts, PARTNERSHIP_SCRIPT\]\)/);
   assert.match(flow, /\.\.\.mods\.styles\]\)/);
+  assert.match(flow, /ORDERS_SCRIPTS = OWNER_SCRIPTS\.filter\(\(s\) => s !== "js\/store-boot\.js"\)/); // the Orders screen starts when its item opens, not at load
   const js = readFileSync(path.join(root, "public", "assets", "sante", "js", "pack-partnership.js"), "utf8");
   assert.match(js, /root\.querySelectorAll\("\[data-cc-mount\]"\)/);
   assert.match(js, /try \{ m\.mount\(panel, \{ D: window\.NOOwner \}\); \} catch \(e\) \{ mounted\[key\] = false; \}/);
@@ -161,6 +165,9 @@ test("the page adds every registered module's scripts and sheets once, the owner
   assert.match(js, /ccMount\(name\);/);
   assert.match(js, /m\.mount\(panel, \{ D: window\.NOOwner \}\)/);
   assert.match(js, /legacy\(name === "legacy"\)/);
+  assert.match(js, /orders\(name === "orders"\)/);
+  assert.match(js, /m\.show\(\)/);
+  assert.match(js, /m\.hide\(\)/);
 });
 
 test("the owner's five-item phone bar: every label on one line (nowrap, 12px, zero padding), columns weighted by label length with at least 44px each, tap height kept; the four-item bar is unchanged", () => {

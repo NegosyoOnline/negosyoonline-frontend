@@ -1,4 +1,4 @@
-/* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's Orders, the sales they closed, read only. The list and the detail come from the backend's
+/* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's orders from their link (since ORDERS-MENU, z8uq9mwhfr, a section of My Purchases), the sales they closed. The list and the detail come from the backend's
    POST member/sales/ and member/sales/{id}/ (apps/members/api_member_sales.py) through this storefront's proxy /dashboard/sales/api/ (window.NOOwner, owner-dash.js, reads
    the address from data-owner-api). Same table look and the same status cards as the owner's Orders; there is not one control that changes an order: no Approve, Reject, ship
    or register. The two writes are "Add shipping details" (ORDERS-ADD-SHIPPING-WHO, in Show details, for an order of theirs that has no delivery address) and the contact's Update (the member's email or mobile). Show details has the order, the member's details and the full delivery address the backend sends (all unmasked, ORDERS-DIST-FULL-DETAILS), nothing more. Every word from an answer reaches the page through textContent only. Plain ES5. */
@@ -276,6 +276,13 @@
     var root = byId("po-body"); if (!root) return;
     clear(root); root.removeAttribute("aria-busy");
     var ok = S.state === "ok";
+    /* ORDERS-MENU: this list is the "Orders from your link" section of My Purchases (server-rendered hidden). It opens once the list is read and has an order; a member with none never sees it (a filter or search that matches none keeps it open). */
+    var sec = byId("orders-from-your-link");
+    if (sec && ok) {
+      var none = !S.filter && !S.q && !S.rows.length, was = sec.hidden;
+      sec.hidden = none;
+      if (was && !none && location.hash === "#orders-from-your-link" && sec.scrollIntoView) { try { sec.scrollIntoView(); } catch (e) { /* the page just stays where it is */ } }
+    }
     root.appendChild(hero(ok));
     var pipe = h("div", "ol-tiles" + (S.shipping ? "" : " off"));
     stages().forEach(function (st) {

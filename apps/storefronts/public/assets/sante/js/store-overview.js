@@ -2,7 +2,7 @@
    Left out on purpose: the onboarding popup and setup flow, the trial strip, the referral card, routing, billing-only mode.
    Every word reaches the page through textContent only. Plain ES5, no inline script. */
 (function () {
-  var ORDERS = "/dashboard/store-orders/", INBOX = "/dashboard/partnership/store-inbox/"; /* the owner pages of this member dashboard; the Orders page opens the card named by ?filter=, the Inbox its unread view by ?unread=1 */
+  var ORDERS = "/dashboard/command-center/", INBOX = "/dashboard/partnership/store-inbox/"; /* the owner pages of this member dashboard; the Command Center's Orders item (#orders) opens the card named by ?filter=, the Inbox its unread view by ?unread=1 */
   var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
   function el(tag, attrs, text) {
@@ -411,9 +411,9 @@
   }
 
   var NEEDS = [
-    { key: "payments_to_review", label: "Payments to review", sub: "Verify receipt first", href: ORDERS + "?filter=review", tone: "amber" },
-    { key: "member_registrations", label: "Members registration", sub: "Registration still pending", href: ORDERS + "?filter=needs_attention", tone: "blue" },
-    { key: "ready_to_book", label: "Ready to book", sub: "Payment checks passed", href: ORDERS + "?filter=ready", tone: "blue" },
+    { key: "payments_to_review", label: "Payments to review", sub: "Verify receipt first", href: ORDERS + "?filter=review#orders", tone: "amber" },
+    { key: "member_registrations", label: "Members registration", sub: "Registration still pending", href: ORDERS + "?filter=needs_attention#orders", tone: "blue" },
+    { key: "ready_to_book", label: "Ready to book", sub: "Payment checks passed", href: ORDERS + "?filter=ready#orders", tone: "blue" },
     { key: "unread_messages", label: "Unread messages", sub: "Members are waiting for a reply", href: INBOX + "?unread=1", tone: "amber" }
   ];
   var cards = overviewCards(el, { needs: NEEDS, upload: true, uploadUrl: "", listRead: function () { return Promise.resolve(null); }, refresh: function () {} });

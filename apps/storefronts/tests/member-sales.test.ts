@@ -1,5 +1,4 @@
-/* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's read-only Orders, the sales they closed. The page and its menu item for a non-owner (the owner is sent to
-   the store Orders), the proxy's allow-list (two reads, nothing else) and the contract calls (Django faked), and the screen script run in a stand-in browser: the table, the status
+/* ORDERS-PAGE-REWORK R-F5 (ClickUp z8uq9mq7zw): a signed-in member's read-only Orders, the sales they closed. The page and its menu item for a non-owner (since ORDERS-MENU a section of My Purchases; the owner has none), the proxy's allow-list (two reads, nothing else) and the contract calls (Django faked), and the screen script run in a stand-in browser: the table, the status
    cards that filter the member's own list, the member's details in Show details, the empty state, and, besides the one Add shipping details write, not one control that changes anything. */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -9,6 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { PASS, memberSales, planOf } from "../src/lib/member-sales.ts";
+import { purchasesPage } from "../src/lib/dashboard-flow.ts";
 import { salesApi, salesPage } from "../src/lib/sales-flow.ts";
 import { makeDocument } from "./dom.mjs";
 import { SITE } from "./site.ts";
@@ -42,29 +42,38 @@ const OWNER = member({ sms_marketing: false, store_owner: true });
 const PLAIN = member({ sms_marketing: false, store_owner: false });
 const NOPACK: Reply = { status: 200, body: { pack: null, registration: null } };
 
-test("a member's Orders page: 200 with the frame, Orders active in both bars, the sales proxy, no inline script", async () => {
-  const f = fake({ "member/me": [PLAIN], "member/pack": [NOPACK] });
-  const res = await salesPage(dashOf(f, "http://www.santetest.com/dashboard/sales/"));
+test("a member's My Purchases carries the \"Orders from your link\" section below their purchases: hidden at first, the sales proxy, the scripts and sheets, no inline script, no Orders item in the bars", async () => {
+  const f = fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [{ status: 200, body: { orders: [] } }] });
+  const res = await purchasesPage(dashOf(f, "http://www.santetest.com/dashboard/purchases/"));
   assert.equal(res.status, 200);
   const page = await res.text();
-  assert.match(page, /<title>Orders \|/);
+  assert.match(page, /<title>My Purchases \|/);
+  assert.match(page, /<section class="mp-link-orders" id="orders-from-your-link"[^>]* hidden>/);
+  assert.match(page, /<h2 id="h-sales" tabindex="-1">Orders from your link<\/h2>/);
+  assert.ok(page.indexOf("Orders from your link") > page.indexOf('id="pp-dash-orders"'), "below the member's own purchases");
   assert.match(page, /id="po-body"/);
   assert.match(page, /data-owner-api="\/dashboard\/sales\/api"/);
   assert.match(page, /js\/owner-dash\.js\?v=[0-9a-f]{8}/);
   assert.match(page, /js\/member-sales\.js\?v=[0-9a-f]{8}/);
+  assert.ok(page.indexOf("js/owner-dash.js") < page.indexOf("js/member-sales.js"));
   assert.doesNotMatch(page, /store-pack-orders\.js|store-registrations\.js|store-recovery\.js/); // none of the owner's controls
   assert.doesNotMatch(page, /<script>[^<]/);
-  const active = [...page.matchAll(/<a [^>]*href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]);
-  assert.ok(active.includes("/dashboard/sales/"));
-  assert.deepEqual(f.calls.map((c) => c.path), ["member/me", "member/pack"]);
+  assert.doesNotMatch(page, /<a [^>]*href="\/dashboard\/sales\/"/);
+  const own = [...page.matchAll(/ id="(po-body|view-pack-orders|h-sales|pp-dash-sales)"/g)].map((m) => m[1]);
+  assert.equal(new Set(own).size, own.length, "no duplicate ids");
 });
 
-test("the store owner is sent to the owner's Orders; signed out goes to the store home", async () => {
-  const f = fake({ "member/me": [OWNER] });
-  const res = await salesPage(dashOf(f, "http://www.santetest.com/dashboard/sales/"));
-  assert.equal(res.headers.get("location"), "/dashboard/store-orders/");
-  const out = await salesPage(dashOf(fake({}), "http://www.santetest.com/dashboard/sales/", ""));
-  assert.equal(out.headers.get("location"), "/");
+test("/dashboard/sales/ redirects to the section of My Purchases (for everyone: My Purchases does the sign-in and owner checks); the owner has no such section", async () => {
+  const f = fake({});
+  for (const token of [TOKEN, ""]) {
+    const res = await salesPage(dashOf(f, "http://www.santetest.com/dashboard/sales/", token));
+    assert.equal(res.status, 308);
+    assert.equal(res.headers.get("location"), "/dashboard/purchases/#orders-from-your-link");
+  }
+  assert.deepEqual(f.calls, []);
+  const o = fake({ "member/me": [OWNER], "member/pack": [NOPACK], "member/orders": [{ status: 200, body: { orders: [] } }] });
+  const page = await (await purchasesPage(dashOf(o, "http://www.santetest.com/dashboard/purchases/"))).text();
+  assert.doesNotMatch(page, /orders-from-your-link|member-sales\.js/);
 });
 
 test("the proxy's allow-list is two GET reads (sales, sales/<id>) and one POST write (sales/<id>/address)", () => {
@@ -102,9 +111,11 @@ type Doc = { body: N; createElement(t: string): N; getElementById(id: string): N
 
 const sale = (id: string, n: string, over: Record<string, unknown> = {}) => ({ id, number: n, placed_at: "2026-12-04T02:00:00Z", member_name: `Member ${n}`, package: "regular", total: 148800, status: "review", ...over });
 
-async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<string, number>; shipping?: boolean; more?: boolean; address?: { status: number; body: unknown }; contact?: { status: number; body: unknown } }) {
+async function openSales(o: { section?: boolean; rows: Record<string, unknown>[]; counts?: Record<string, number>; shipping?: boolean; more?: boolean; address?: { status: number; body: unknown }; contact?: { status: number; body: unknown } }) {
   const doc = makeDocument() as unknown as Doc;
   const app = doc.createElement("div"); app.setAttribute("class", "sms-app so-orders so-sales"); app.setAttribute("data-owner-api", "/dashboard/sales/api"); doc.body.appendChild(app);
+  const section = doc.createElement("section"); section.setAttribute("id", "orders-from-your-link"); (section as unknown as { hidden: boolean }).hidden = true;
+  if (o.section) doc.body.appendChild(section);
   const vw = doc.createElement("div"); vw.setAttribute("id", "view-pack-orders"); app.appendChild(vw);
   const body = doc.createElement("div"); body.setAttribute("id", "po-body"); vw.appendChild(body);
   doc.querySelectorAll = () => [];
@@ -141,8 +152,16 @@ async function openSales(o: { rows: Record<string, unknown>[]; counts?: Record<s
   const rows = () => $("po-body").all((n) => n.classList.contains("ol-row"));
   const cell = (r: N, cls: string) => r.all((n) => n.classList.contains(cls))[0];
   const tiles = () => $("po-body").all((n) => n.classList.contains("ol-tile"));
-  return { $, rows, cell, tiles, calls, settle, page: () => doc.body.textContent, body: () => doc.body as N };
+  return { $, rows, cell, tiles, calls, settle, section: () => (section as unknown as { hidden: boolean }).hidden, page: () => doc.body.textContent, body: () => doc.body as N };
 }
+
+test("\"Orders from your link\" stays hidden for a member with no such orders, opens once there is one", async () => {
+  const none = await openSales({ section: true, rows: [] });
+  assert.equal(none.section(), true, "no orders: the section never shows");
+  const some = await openSales({ section: true, rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { status: "rejected" })] });
+  assert.equal(some.section(), false, "one order or more: the section shows");
+  assert.equal(some.rows().length, 2);
+});
 
 test("the table: Order # | Member | Membership package | Total | Status | Show details, from the sales the member closed", async () => {
   const t = await openSales({ rows: [sale("o1", "SMP1"), sale("o2", "SMP2", { package: "sale_a", status: "rejected" }), sale("o3", "SMP3", { package: "sale_b", status: "ready" })] });

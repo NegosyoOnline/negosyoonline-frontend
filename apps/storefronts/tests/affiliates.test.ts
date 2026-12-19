@@ -10,7 +10,6 @@ import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { accountPage } from "../src/lib/account-flow.ts";
 import { homePage, purchasesPage, resubmitPost } from "../src/lib/dashboard-flow.ts";
 import { picCatalogPage } from "../src/lib/pic-flow.ts";
-import { salesPage } from "../src/lib/sales-flow.ts";
 import { bottomItems, chrome, menuSections, memberDocument, SHOP_ORDERS_PATH, SHOP_PATH } from "../src/views/sante/member.ts";
 import { html } from "../src/lib/html.ts";
 import { exploreSection } from "../src/views/sante/member-home.ts";
@@ -42,29 +41,30 @@ const AFFILIATE = me({ membership_type: "affiliate", capabilities: { sms_marketi
 const PLAIN = me({ membership_type: "member", capabilities: { sms_marketing: false, affiliate: false, store_owner: false } });
 const hrefs = (page: string, scope = /<nav class="pdn"[^]*?<\/nav>/) => [...(scope.exec(page)?.[0] ?? "").matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]);
 
-test("an affiliate's menus: the bar and the phone bar carry Home, Shop and Orders only; no Products, Partnership, bell, My Purchases or Help; Account Settings and Logout stay", () => {
+test("an affiliate's menus: the bar and the phone bar carry Home and Shop only (no Orders); no Products, Partnership, bell or Help; My Purchases, Account Settings and Logout are in the name menu", () => {
   const view = chrome(SITE, new Date(), { capabilities: { affiliate: true }, membership_type: "affiliate" });
   assert.equal(view.affiliate, true);
-  assert.deepEqual(menuSections(false, false, true).map((s) => [s.label, s.path]), [["Home", "/dashboard/"], ["Shop", "/dashboard/shop/"], ["Orders", "/dashboard/shop/orders/"]]);
-  assert.deepEqual(bottomItems(false, false, true).map((s) => [s.label, s.path]), [["Home", "/dashboard/"], ["Shop", "/dashboard/shop/"], ["Orders", "/dashboard/shop/orders/"]]);
+  assert.deepEqual(menuSections(false, true).map((s) => [s.label, s.path]), [["Home", "/dashboard/"], ["Shop", "/dashboard/shop/"]]);
+  assert.deepEqual(bottomItems(false, true).map((s) => [s.label, s.path]), [["Home", "/dashboard/"], ["Shop", "/dashboard/shop/"]]);
   assert.equal(SHOP_PATH, "/dashboard/shop/");
   assert.equal(SHOP_ORDERS_PATH, "/dashboard/shop/orders/");
   const page = memberDocument(view, { title: "T", member: "Joy Lim", current: "home", content: html``, scripts: [] }).value;
   const bar = hrefs(page);
-  assert.ok(bar.includes("/dashboard/shop/") && bar.includes("/dashboard/shop/orders/") && bar.includes("/dashboard/account/"));
-  for (const gone of ["/dashboard/products/", "/dashboard/partnership/", "/dashboard/command-center/", "/dashboard/purchases/", "/dashboard/help/", "/dashboard/sales/", "/dashboard/store-orders/"]) assert.ok(!page.includes(`href="${gone}"`), gone);
+  assert.ok(bar.includes("/dashboard/shop/") && bar.includes("/dashboard/purchases/") && bar.includes("/dashboard/account/"));
+  assert.ok(!bar.includes("/dashboard/shop/orders/"));
+  for (const gone of ["/dashboard/products/", "/dashboard/partnership/", "/dashboard/command-center/", "/dashboard/help/", "/dashboard/sales/", "/dashboard/store-orders/", "/dashboard/shop/orders/"]) assert.ok(!page.includes(`href="${gone}"`), gone);
   assert.doesNotMatch(page, /data-pdn-bell/);
   assert.match(page, /Account Settings/);
   assert.match(page, /Logout/);
   assert.match(page, /action="\/dashboard\/sign-out\/"/);
   const bottom = hrefs(page, /<nav class="mbn"[^]*?<\/nav>/);
-  assert.deepEqual(bottom, ["/dashboard/", "/dashboard/shop/", "/dashboard/shop/orders/"]);
+  assert.deepEqual(bottom, ["/dashboard/", "/dashboard/shop/"]);
 });
 
 test("a member's and an owner's menus are unchanged by the affiliate branch", () => {
   assert.deepEqual(menuSections(false).map((s) => s.key), ["home", "products", "partnership"]);
-  assert.deepEqual(menuSections(true).map((s) => s.key), ["home", "products", "store-orders", "partnership", "command-center"]); // plus the owner's Command Center
-  assert.deepEqual(bottomItems(false, true).map((s) => s.key), ["home", "products", "sales", "partnership"]);
+  assert.deepEqual(menuSections(true).map((s) => s.key), ["home", "products", "partnership", "command-center"]); // plus the owner's Command Center; no Orders item for anyone
+  assert.deepEqual(bottomItems(false).map((s) => s.key), ["home", "products", "partnership"]);
   const page = memberDocument(chrome(SITE, new Date(), { capabilities: { affiliate: false } }), { title: "T", member: "Ana", current: "home", content: html``, scripts: [] }).value;
   assert.ok(page.includes('href="/dashboard/purchases/"') && page.includes('href="/dashboard/help/"'));
   assert.doesNotMatch(page, /dashboard\/shop\//);
@@ -101,11 +101,9 @@ test("a member's Home is unchanged by the affiliate redesign: its Discover links
   assert.doesNotMatch(m.value, /\/dashboard\/shop\//);
 });
 
-test("a member-only page sends an affiliate Home with one short line, not an error: Products, My Purchases, Orders (sales)", async () => {
+test("a member-only page sends an affiliate Home with one short line, not an error: Products", async () => {
   for (const [run, url] of [
     [(d: Dash) => picCatalogPage(d), "http://www.santetest.com/dashboard/products/"],
-    [(d: Dash) => purchasesPage(d), "http://www.santetest.com/dashboard/purchases/"],
-    [(d: Dash) => salesPage(d), "http://www.santetest.com/dashboard/sales/"],
   ] as const) {
     const r = await run(dashOf(fake({ "member/me": [AFFILIATE] }), url));
     assert.equal(r.status, 303, url);
@@ -187,14 +185,22 @@ test("an affiliate with a rejected upgrade order: Home goes to the rejected paym
   assert.doesNotMatch(body, /data-affiliate-upgrade/);
 });
 
-test("an affiliate with no order keeps the promo; My Purchases still sends them Home with the short line", async () => {
+test("an affiliate with no order keeps the promo; My Purchases opens for them (ORDERS-MENU) with only their Affiliate Shop orders, no membership card, and no member-only read", async () => {
   const f = fake({ "member/me": [AFFILIATE, AFFILIATE], "member/pack": [{ status: 200, body: { pack: null, registration: null } }, { status: 200, body: { pack: null, registration: null } }] });
   const page = await (await homePage(dashOf(f, "http://www.santetest.com/dashboard/"))).text();
   assert.match(page, /data-affiliate-upgrade/);
-  const p = await purchasesPage(dashOf(f, "http://www.santetest.com/dashboard/purchases/"));
-  assert.equal(p.headers.get("location"), "/dashboard/?notice=not-allowed");
-  const refused = await purchasesPage(dashOf(fake({ "member/me": [AFFILIATE] }), "http://www.santetest.com/dashboard/purchases/")); // member/pack answers 403
-  assert.equal(refused.headers.get("location"), "/dashboard/?notice=not-allowed");
+  const g = fake({ "member/me": [AFFILIATE], "member/pack": [{ status: 200, body: { pack: null, registration: null } }], "member/shop/orders": [{ status: 200, body: { orders: [{ id: "o1", order_number: "SH-1001", created_at: "2026-12-05T02:00:00Z", status: "placed", payment_state: "awaiting_payment", subtotal_centavos: 129900, shipping_charged_centavos: 0, total_centavos: 129900 }] } }] });
+  const p = await purchasesPage(dashOf(g, "http://www.santetest.com/dashboard/purchases/"));
+  assert.equal(p.status, 200);
+  const body = await p.text();
+  assert.match(body, /<h1>My Purchases<\/h1>/);
+  assert.match(body, /Affiliate Shop order/);
+  assert.match(body, /href="\/dashboard\/shop\/orders\/o1\/"/);
+  assert.doesNotMatch(body, /mp-card|Membership card|mp-receipts|pp-dash-sales|orders-from-your-link|data-affiliate-upgrade/);
+  assert.deepEqual(g.calls.filter((c) => c !== "member/me").sort(), ["member/pack", "member/shop/orders"], "no order cards, no sale lists, no member sales read");
+  const none = await purchasesPage(dashOf(fake({ "member/me": [AFFILIATE] }), "http://www.santetest.com/dashboard/purchases/")); // member/pack and shop/orders answer 403 here
+  assert.equal(none.status, 200);
+  assert.match(await none.text(), /You have not placed an Affiliate Shop order yet\./);
 });
 
 test("an affiliate's resubmit posts to member/pack/resubmit with their session and goes to My Purchases", async () => {

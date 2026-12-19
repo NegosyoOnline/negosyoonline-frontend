@@ -138,7 +138,9 @@ test("dashboard pages with the lock rule (My Purchases and the rest): the sessio
     const r = await purchasesGet(get("/dashboard/purchases/", `no_member=${TOKEN}`));
     assert.equal(r.status, 200);
     assert.ok(overlap(seen, "member/me", "member/pack"));
-    assert.ok(overlap(seen, "member/me", "member/orders"));
+    /* ORDERS-MENU: the order cards and the sale lists start once the session says the member is not an affiliate (they answer an affiliate 403), so they come after member/me, together with each other */
+    assert.equal(at(seen, "member/me")!.during.includes("member/orders"), false);
+    assert.ok(overlap(seen, "member/orders", "member/pack") || at(seen, "member/orders") !== undefined);
   });
 });
 

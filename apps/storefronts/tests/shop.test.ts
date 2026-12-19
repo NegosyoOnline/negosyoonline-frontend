@@ -87,10 +87,14 @@ test("the cart panel, the recipient, the Xendit payment note and the confirm mod
   const page = await (await shopPage(dashOf(f, url))).text();
   assert.match(page, /id="sh-lines"><div class="ob-cart-empty">Cart is empty\.<\/div>/);
   for (const id of ["sh-subtotal", "sh-shipping", "sh-total", "sh-ship-label", "sh-ship-hint", "sh-count"]) assert.match(page, new RegExp(`id="${id}"`));
-  for (const name of ["receiver_name", "receiver_mobile", "contact_email", "line", "landmark"]) assert.match(page, new RegExp(`name="${name}"`), name);
+  for (const name of ["receiver_name", "receiver_mobile", "receiver_email", "line", "landmark"]) assert.match(page, new RegExp(`name="${name}"`), name);
   assert.match(page, /name="province"[^>]*>/); // the shared address picker's posted names
   assert.match(page, /data-pp-address/);
-  assert.match(page, /value="ana@example\.test"/); // the email is filled in from the member
+  // the cart has no email field; the optional Email sits in the recipient form, directly below Mobile number, with no asterisk
+  assert.doesNotMatch(page, /Email for order updates|id="sh-email"|name="contact_email"|ana@example\.test/);
+  assert.match(page, /<label for="sh-rec-email">Email<\/label><input class="inp" id="sh-rec-email" name="receiver_email" type="email"/);
+  assert.ok(page.indexOf('id="sh-mobile"') < page.indexOf('id="sh-rec-email"') && page.indexOf('id="sh-rec-email"') < page.indexOf('name="province"'));
+  assert.ok(page.indexOf('id="sh-rec-form"') < page.indexOf('id="sh-rec-email"') && page.indexOf('id="sh-rec-email"') < page.indexOf('id="sh-new-recipient"'));
   assert.doesNotMatch(page, /value="Ana Santos"/); // the recipient form starts empty: a recipient is chosen or registered, as TWCinc
   assert.match(page, /Xendit/);
   assert.doesNotMatch(page, /name="proof"|reference_number|amount_sent|account_id|type="file"|Upload the Payment Receipt/);
@@ -308,6 +312,26 @@ test("the proxy carries Pay again and the saved recipients", async () => {
   assert.equal((await pay.json()).invoice_url, "https://checkout.xendit.co/web/n");
   const arch = await shopApi(dashOf(f, "http://www.santetest.com/dashboard/shop/api/recipients/r1/archive", { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } }), ["recipients", "r1", "archive"]);
   assert.equal(arch.status, 200);
+});
+
+test("the recipient's optional email: blank passes, a bad one is refused, a kept one reaches the order, and the script posts it as contact_email", () => {
+  const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "shop-order.js"), "utf8");
+  const store: Record<string, string> = {};
+  const localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
+  const window: Record<string, unknown> = { localStorage };
+  vm.runInNewContext(src, { window, document: { getElementById: () => null } });
+  const S = window.NOShop as { emailOk(t: string): boolean; emailFor(id: string): string; keepEmail(id: string, e: string): void };
+  for (const t of ["", "  ", "ana@example.com"]) assert.equal(S.emailOk(t), true, t);
+  for (const t of ["ana", "ana@", "ana@example", "a b@c.d"]) assert.equal(S.emailOk(t), false, t);
+  assert.equal(S.emailFor("r1"), ""); // a blank email: the order carries none, so updates go to the account email
+  S.keepEmail("r1", "lola@example.com");
+  assert.equal(S.emailFor("r1"), "lola@example.com");
+  assert.equal(S.emailFor("r2"), "");
+  S.keepEmail("r1", "");
+  assert.equal(S.emailFor("r1"), "");
+  assert.match(src, /fd\.append\("contact_email", emailFor\(saved\.id\)\)/);
+  assert.match(src, /errFor\("receiver_email", "Enter a valid email address\."\)/);
+  assert.doesNotMatch(src, /sh-email"/); // nothing in the cart reads an email, so a blank one never blocks Place order
 });
 
 test("the +63 box: any way of typing the number reads the same, and only a full mobile passes", () => {

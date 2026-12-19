@@ -14,7 +14,7 @@ test("the Groups column is gone and the headers follow the courses of the answer
   assert.match(SRC, /: \["Groups"\], \["Action"\]/); // no `courses` (the member page): Groups stays
 });
 
-test("a cell reads the row's progress for its course, a dash for a non-member", () => {
+test("a cell reads the row's progress for its course, an empty bar and 0% for a non-member", () => {
   assert.match(SRC, /c\.progress\[String\(k\.id\)\]/);
   // fix round 2: the same bar as the Prospects page, no chips
   for (const t of ["Completed", "Not started", "% watched"]) assert.ok(!SRC.includes(t), t);
@@ -24,7 +24,10 @@ test("a cell reads the row's progress for its course, a dash for a non-member", 
   assert.match(SRC, /p\.state === "completed" \? 100 : p\.state === "in_progress" \? Math\.max\(0, Math\.min\(100, Math\.floor\(num\(p\.percent\)\)\)\) : 0/);
   assert.match(CSS, /td\.ct-c-course \.jr-pr-pct \{ font-weight: 700; color: var\(--link\); \}/); // bold navy percent, Contacts only
   for (const sel of ["jr-pr-video", "jr-pr-track", "jr-pr-fill", "jr-pr-pct"]) assert.match(CSS, new RegExp("\\.jr-root \\." + sel + " \\{"), sel);
-  assert.match(SRC, /td\.className = "ct-none"; add\(td, h\("span", "jr-pr-none", "\\u2014"\)\)/);
+  // fix round 3: never a dash in a course cell, an empty bar and 0% instead
+  const cell = SRC.slice(SRC.indexOf("function courseCell"), SRC.indexOf("function rowOf"));
+  assert.ok(!cell.includes("jr-pr-none") && !cell.includes("ct-none") && !cell.includes("\\u2014"));
+  assert.match(cell, /var pct = !p \|\| typeof p !== "object" \? 0 : p\.state/);
 });
 
 test("group filtering and editing stay on the page", () => {

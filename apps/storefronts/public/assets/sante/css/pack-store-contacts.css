@@ -131,7 +131,7 @@
 .sms-app .jr-root .jr-pr-track { display: inline-block; width: 72px; height: 8px; border-radius: 999px; background: var(--chip-neutral-bg); overflow: hidden; }
 .sms-app .jr-root .jr-pr-fill { display: block; height: 100%; border-radius: 999px; background: var(--link); }
 .sms-app .jr-root .jr-pr-pct { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text-2); }
-.sms-app .jr-root .ct-tbl td.ct-c-course .jr-pr-pct { font-weight: 700; color: var(--text); } /* bold navy (the heading colour token), Contacts only */
+.sms-app .jr-root .ct-tbl td.ct-c-course .jr-pr-pct { font-weight: 700; color: var(--link); } /* bold navy (--link, the bar fill colour), Contacts only */
 /* ClickUp z8uq9mwdbu: with the course columns the Member column was squeezed to 2-3 letters a line (overflow-wrap: anywhere lets a cell shrink to nothing). A name now wraps by word: a minimum width on the column, and break-word only splits a single word longer than the column. */
 .sms-app .jr-root .ct-tbl .jr-pr-name { overflow-wrap: break-word; }
 @media (min-width: 641px) { .sms-app .jr-root .ct-tbl thead th:first-child, .sms-app .jr-root .ct-tbl td.jr-pr-c-who { min-width: 200px; } }

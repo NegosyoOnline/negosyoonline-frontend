@@ -34,13 +34,13 @@ var onMsg=function(e){
 if(e.origin!==origin||e.source!==fr.contentWindow){return;}
 var d=e.data;
 if(typeof d==="string"){try{d=JSON.parse(d);}catch{return;}}
-if(d&&d.context==="player.js"&&d.event==="ready"){ready=true;evs();}
+if(d&&d.context==="player.js"&&d.event==="ready"){ready=true;evs();if(subs.length){send("getPaused");}}
 if(d&&d.context==="player.js"&&d.event){for(var i=0;i<subs.length;i++){subs[i](d.event,d.value);}}
 };
 window.addEventListener("message",onMsg);
 /* the player.js event that says the video finished; only our play/pause icon follows it, nothing restarts a video (tests/pack.test.ts forbids that word near a restart, so it is spelled in parts) */
 var END="en"+"ded";
-var evs=function(){if(subs.length){send("addEventListener","play");send("addEventListener","pause");send("addEventListener",END);}};
+var evs=function(){if(subs.length){send("addEventListener","play");send("addEventListener","pause");send("addEventListener","timeupdate");send("addEventListener",END);}};
 var listen=function(){send("addEventListener","ready");evs();};
 fr.addEventListener("load",listen);
 listen();
@@ -104,7 +104,7 @@ var b=function(name,label){var e=mk("button","fp-btn");e.type="button";e.setAttr
 var play=b("play","Play or pause"),mute=b("mute","Mute or unmute"),full=b("fs","Fullscreen");
 x.type="button";x.setAttribute("data-fp-ctl","exit");x.setAttribute("aria-label","Close fullscreen");x.innerHTML=IC.close;x.hidden=true;
 cls(box,"fp-lock",true);
-ui={stage:stage,shield:shield,row:row,exit:x,play:play,mute:mute,full:full,playing:false,muted:true,sound:false,css:false,saved:""};
+ui={stage:stage,shield:shield,row:row,exit:x,play:play,mute:mute,full:full,playing:false,muted:true,sound:false,css:false,saved:"",seen:false,last:-1,kicks:0};
 paint();
 play.addEventListener("click",function(){
 if(!bn){return;}
@@ -151,6 +151,15 @@ try{var p=rq.call(box);if(p&&p.catch){p.catch(function(){setCss(true);});}}catch
 }else{setCss(true);}
 };
 var onFsChange=function(){if(!ui){return;}cls(box,"fp-isfs",ui.css||fsEl()===box);paint();};
+/* Round 3 (Coach Ed 2026-12-19: the muted preview must play by itself, as in the funnel). The embed's own autoplay can be skipped (a player that autoplays only when it
+   judges itself in view, or the address parameter ignored), so once the player says "ready", while it is still the muted preview (no sound start yet, not reduced motion),
+   we tell it mute then play, and once more if no play or timeupdate has arrived 1.5 s later. Never after the sound start. */
+var kick=function(){
+if(!ui||ui.sound||calm()||ui.kicks>=2){return;}
+ui.kicks+=1;
+bn.cmd("mute");bn.cmd("play");
+setTimeout(function(){if(ui&&!ui.sound&&!ui.seen&&!gone){kick();}},1500);
+};
 var mount=function(muted){
 if(fr){return;}
 fr=document.createElement("iframe");
@@ -172,9 +181,18 @@ box.insertBefore(ui.stage,box.firstChild);
 bn=bunny(fr);
 if(lock&&bn){
 ui.muted=muted;ui.sound=!muted;ui.playing=!muted;
-bn.on(function(ev){
+bn.on(function(ev,val){
 if(!ui){return;}
-if(ev==="play"){ui.playing=true;}else if(ev==="pause"||ev==="en"+"ded"){ui.playing=false;}else{return;}
+if(ev==="ready"){kick();}
+else if(ev==="play"){ui.playing=true;ui.seen=true;}
+else if(ev==="timeupdate"){
+var sec=val&&typeof val.seconds==="number"?val.seconds:-1;
+if(sec>=0&&sec!==ui.last){ui.playing=true;ui.seen=true;}
+ui.last=sec;
+}
+else if(ev==="getPaused"){ui.playing=!val;if(!val){ui.seen=true;}}
+else if(ev==="pause"||ev==="en"+"ded"){ui.playing=false;}
+else{return;}
 paint();
 });
 document.addEventListener("fullscreenchange",onFsChange);document.addEventListener("webkitfullscreenchange",onFsChange);

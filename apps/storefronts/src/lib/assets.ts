@@ -193,7 +193,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-visit.js": "88a1f790", // this storefront's own file: the landing page visitor ref and the video marks (ClickUp z8uq9mfw14)
   "js/lesson-watch.js": "f5096291", // this storefront's own file: the member lesson page's watch progress and live completion (ClickUp z8uq9mhbhd, CP-1 R2)
   "js/player.min.js": "48c4f991", // Player.js v0.0.11 (embedly, MIT), the copy TWCinc ships, self-hosted so script-src stays 'self'
-  "js/funnel-player.js": "a1c6ac50", // this storefront's own file: the funnel's video player (bunny(), muted autoplay + green play button) shared by the landing page, the Academy lesson player and the Command Center lesson preview (ClickUp z8uq9mvgjp)
+  "js/funnel-player.js": "92270e91", // this storefront's own file: the funnel's video player (bunny(), muted autoplay + green play button) shared by the landing page, the Academy lesson player and the Command Center lesson preview (ClickUp z8uq9mvgjp)
   "js/pack-landing.js": "8672e0a3", // this storefront's own file: the landing page's inline script, moved out (the policy allows none)
   "js/pack-policy-popup.js": "9d957133",
   "img/navbar-logo.webp": "c9c6702a",

@@ -781,6 +781,7 @@ test("corrections 4: no footer up to 1024px, the compact dark footer above it; t
   assert.match(css, /\.mfoot-desk \{ display: none; \}/);
   assert.match(css, /@media \(min-width: 1025px\) \{\s*\.mfoot-desk \{ display: block;[^}]*\}\s*\.mfoot-desk \.footer \{ padding: 24px 190px; \}/);
   assert.match(css, /\.mfoot-desk \.footer-bottom \{ padding-top: 0; \}/);
+  assert.match(css, /@media \(max-width: 1024px\) \{\s*\.mfoot-desk \{ display: block;[^}]*\}\s*\.mfoot-desk \.footer \{ padding: 24px 16px; \}[\s\S]*?\.mfoot-desk \.footer-copyright \{ display: none; \}[\s\S]*?\.mfoot-desk \.footer-disclaimer \{ white-space: normal; \}/); // phone and tablet: the wellness line only
   assert.doesNotMatch(css, /mfoot-inner/);
   assert.match(css, /\.e4-bn \{ padding-bottom: calc\(var\(--mbn-h\) \+ env\(safe-area-inset-bottom, 0px\)\); \}/); // the page still clears the fixed navigation
   assert.match(css, /body\.mem \.sw-launcher \{ bottom: calc\(var\(--mbn-h\) \+ var\(--mbn-gap\) \+ env\(safe-area-inset-bottom, 0px\)\); \}/);

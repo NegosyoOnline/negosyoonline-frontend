@@ -210,16 +210,24 @@ test("an affiliate with no order keeps the promo; My Purchases opens for them (O
   assert.match(body, /<section class="mp-timeline" id="purchase-timeline"/);
   assert.equal((body.match(/<article class="mp-event/g) ?? []).length, 2, "both shop orders are timeline cards");
   assert.match(body, /Herbal Tea &times;2|Herbal Tea \u00d72|Herbal Tea ×2/);
-  assert.match(body, /<ol class="mp-steps">/);
+  assert.match(body, /<ol class="mp-steps" aria-label="Order progress">/);
   assert.match(body, /mp-step is-done">[^]*?Shipped<\/span><span class="mp-step-date">Dec 3<\/span>/);
+  assert.match(body, /id="order-o2"/); assert.match(body, /id="order-o1"/); // the anchor Xendit's return and the old order page go to
+  assert.match(body, /<span class="mp-step-lbl">(?:For Booking|Booked)<\/span><\/li>/);
   assert.match(body, /<span class="mp-step-lbl">Delivered<\/span><span class="mp-step-date">Dec 6<\/span>/);
   assert.match(body, /<span class="mp-amt">&#8369;2,500\.00<\/span>/);
   assert.match(body, /Delivered &middot; J&amp;T &middot; Tracking# JT123/);
-  assert.match(body, /<details class="mp-fold">[^]*?href="\/dashboard\/shop\/orders\/o2\/"[^]*?View order/);
-  assert.doesNotMatch(body, /data-mp-receipt|mp-receipts|pp-dash-sales|member-sales\.js|data-affiliate-upgrade/);
+  assert.match(body, /<summary class="mp-fold-sum" aria-expanded="false">View Details<\/summary>/);
+  assert.match(body, /data-mp-receipt="SH-1002">View receipt<\/button>/); // the paid shop order has a receipt now, not a "View order" link to a page
+  assert.doesNotMatch(body, /data-mp-receipt="SH-1001"|View order|\/dashboard\/shop\/orders\/o2\//);
+  assert.match(body, /data-mp-poll="1" data-mp-status="awaiting_payment" data-mp-status-path="\/dashboard\/shop\/api\/orders\/o1"/); // the unpaid card refreshes itself
+  assert.match(body, /data-mp-pay="\/dashboard\/shop\/api\/orders\/o1\/pay">Continue to payment<\/button>/);
+  assert.match(body, /js\/pack-purchases\.js\?v=[0-9a-f]{8}/); assert.match(body, /js\/pack-receipt\.js\?v=[0-9a-f]{8}/);
+  assert.match(body, /"SH-1002":\{"number":"SH-1002"/); // the receipt data, for the shop order only
+  assert.doesNotMatch(body, /pp-dash-sales|member-sales\.js|data-affiliate-upgrade/);
   assert.match(body, /<div class="mp-card-row"><span>Total Payment<\/span><b>&#8369;2,500\.00<\/b>/);
   assert.match(body, /<div class="mp-card-row"><span>Purchases<\/span><b>2<\/b>/); // the cards in the timeline: one paid, one awaiting payment
-  assert.deepEqual(g.calls.filter((c) => c !== "member/me").sort(), ["member/account", "member/pack", "member/shop/orders", "member/shop/orders/o2"], "no order cards, no sale lists, no member sales read");
+  assert.deepEqual(g.calls.filter((c) => c !== "member/me").sort(), ["member/account", "member/pack", "member/shop/orders", "member/shop/orders/o1", "member/shop/orders/o2"], "no order cards, no sale lists, no member sales read");
   const none = await purchasesPage(dashOf(fake({ "member/me": [AFFILIATE] }), "http://www.santetest.com/dashboard/purchases/")); // member/pack and shop/orders answer 403 here
   assert.equal(none.status, 200);
   const empty = await none.text();

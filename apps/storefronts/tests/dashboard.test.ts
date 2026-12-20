@@ -85,7 +85,7 @@ test("a paid purchase's row follows the member/orders card: preparing, shipped, 
     const body = await (await purchasesPage(dashOf(f))).text();
     assert.match(body, want);
     assert.match(body, /data-mp-receipt="SP-1001"/);
-    assert.match(body, /<span class="mp-pill mp-pill-ok">Paid<\/span>/);
+    assert.doesNotMatch(body, /<span class="mp-pill mp-pill-ok">Paid<\/span>/); // MYPURCHASES-FIX-4: no green Paid pill
     if (not) assert.doesNotMatch(body, not);
     assert.doesNotMatch(body, /<section class="pk-card"/); // the timeline row replaces the payment card
   }

@@ -70,7 +70,7 @@ test("ORDERS-MENU-MYPURCHASES-LAYOUT: a member's link orders are mp-event cards 
   assert.match(inGrid, /<section class="mp-timeline" id="purchase-timeline"/);
   const cards = articles(inGrid);
   assert.equal(cards.length, 4, "each link order is a card of the one timeline");
-  for (const c of cards) { assert.match(c, /<ol class="mp-steps">|<p class="mp-note">/); assert.match(c, /<details class="mp-fold">/); assert.match(c, /<div class="mp-event-bot">/); assert.doesNotMatch(c, /data-mp-receipt|View receipt/); }
+  for (const c of cards) { assert.match(c, /<ol class="mp-steps" aria-label="Order progress">|<p class="mp-note">/); assert.match(c, /<details class="mp-fold">/); assert.match(c, /<div class="mp-event-bot">/); assert.doesNotMatch(c, /data-mp-receipt|View receipt/); }
   assert.doesNotMatch(body, /mp-link-orders|mp-link-list|id="po-body"|id="h-sales"|Orders from your link/);
   assert.doesNotMatch(body, ORDERS_PAGE_MARKUP);
   assert.equal(body.split("mp-year\">").length - 1, 1, "one 2026 group, newest card first");
@@ -83,22 +83,26 @@ test("ORDERS-MENU-MYPURCHASES-LAYOUT: a member's link orders are mp-event cards 
   /* the steps: Order Placed with its date, then the ones the status reached (the backend sends no later date) */
   assert.match(cards[1], /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Delivered<\/span><\/li>/);
   assert.match(cards[1], /<span class="mp-step-lbl">Order Placed<\/span><span class="mp-step-date">Dec 8<\/span>/);
-  assert.match(cards[3], /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Shipped<\/span><\/li>/);
-  assert.match(cards[3], /mp-step is-current"><span class="mp-step-dot">4<\/span><span class="mp-step-lbl">Delivered/);
+  assert.match(cards[3], /is-current" aria-current="step"><span class="mp-step-dot">4<\/span><span class="mp-step-lbl">Shipping<\/span>/); // shipped, not delivered: step 4 is current and reads Shipping (MYPURCHASES-FIX-3)
+  assert.match(cards[3], /mp-step is-todo"><span class="mp-step-dot">5<\/span><span class="mp-step-lbl">Delivered/);
+  /* MYPURCHASES-ORDER-CARDS: five steps; For Booking is current from payment verified until shipped, done together with Shipped, and has no date */
+  assert.deepEqual([...cards[3].matchAll(/<span class="mp-step-lbl">([^<]+)</g)].map((m) => m[1]), ["Order Placed", "Payment Verified", "Booked", "Shipping", "Delivered"]);
+  assert.match(cards[3], /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Booked<\/span><\/li>/);
+  assert.match(cards[0], /mp-step is-current" aria-current="step"><span class="mp-step-dot">3<\/span><span class="mp-step-lbl">For Booking/); // paid, waiting for the courier booking (here also needs attention)
   assert.match(cards[3], /<span class="mp-detail">Shipped<\/span>/);
   assert.doesNotMatch(cards[2], /mp-steps/, "an order under review has no tracker, as an unpaid purchase has none");
-  assert.deepEqual(cards.map((c) => /mp-pill mp-pill-(\w+)">([^<]+)</.exec(c)!.slice(1).join(":")), ["warn:Needs attention", "ok:Paid", "warn:Under review", "ok:Paid"]);
-  assert.match(cards[0], /This order has no shipping details yet\. Open Details to add them\./);
+  assert.deepEqual(cards.map((c) => /mp-pill mp-pill-(\w+)">([^<]+)</.exec(c)?.slice(1).join(":") ?? "none"), ["warn:Needs attention", "none", "warn:Under review", "none"]);
+  assert.match(cards[0], /This order has no shipping details yet\. Open View Details to add them\./);
   /* the registration status is on the second line, never the pill */
   assert.match(cards[0], /From your link &middot; Member SMP90090 &middot; Registration pending<\/div>/);
   assert.match(cards[1], /Member SMP90091 &middot; <span class="mp-joined">Membership registered<\/span><\/div>/);
   assert.match(cards[2], /Member SMP90092<\/div>/, "an order under review has no registration status");
 });
 
-test("a shipped or delivered order with a pending registration keeps the Paid pill and says Registration pending on the second line; only an order with no shipping details wears Needs attention", async () => {
+test("a shipped or delivered order with a pending registration shows no Paid pill and says Registration pending on the second line; only an order with no shipping details wears Needs attention", async () => {
   const rows = [sale("o1", "SMP1", { status: "shipped", needs_attention: true }), sale("o2", "SMP2", { status: "delivered", needs_attention: true, missing_address: true }), sale("o3", "SMP3", { status: "ready", needs_attention: true }), sale("o4", "SMP4", { status: "ready", missing_address: true }), sale("o5", "SMP5", { status: "rejected" }), sale("o6", "SMP6", { status: "returned" })];
   const cards = articles(await page(fake({ "member/me": [PLAIN], "member/pack": [NOPACK], "member/orders": [OWN_PACK_ORDERS], "member/sales": [salesPageOf(rows)] })));
-  assert.deepEqual(cards.map((c) => /mp-pill mp-pill-(\w+)">([^<]+)</.exec(c)!.slice(1).join(":")), ["ok:Paid", "ok:Paid", "ok:Paid", "warn:Needs attention", "rej:Rejected", "rej:Returned"]);
+  assert.deepEqual(cards.map((c) => /mp-pill mp-pill-(\w+)">([^<]+)</.exec(c)?.slice(1).join(":") ?? "none"), ["none", "none", "none", "warn:Needs attention", "rej:Rejected", "rej:Returned"]);
   assert.deepEqual(cards.map((c) => /Member SMP\d(.*)<\/div>/.exec(c)![1]), [" &middot; Registration pending", " &middot; Registration pending", " &middot; Registration pending", " &middot; <span class=\"mp-joined\">Membership registered</span>", "", ""]);
 });
 
@@ -258,8 +262,8 @@ async function openSales(o: { rows: Record<string, unknown>[]; address?: { statu
   const cards = o.rows.map((r) => {
     const status = String(r.status), attn = status === "ready" && (r.needs_attention === true || r.missing_address === true);
     const a = make("article", { class: "mp-event", id: `order-${r.number}`, "data-sl-id": String(r.id), "data-sl-number": String(r.number), "data-sl-state": String(r.state_version ?? ""), "data-sl-status": status }, "", timeline);
-    make("span", { class: `mp-pill mp-pill-${attn ? "warn" : "ok"}` }, attn ? "Needs attention" : "Paid", a);
-    if (attn && r.missing_address === true) make("p", { class: "mp-note" }, "This order has no shipping details yet. Open Details to add them.", a);
+    if (attn) make("span", { class: "mp-pill mp-pill-warn" }, "Needs attention", a);
+    if (attn && r.missing_address === true) make("p", { class: "mp-note" }, "This order has no shipping details yet. Open View Details to add them.", a);
     const fold = make("details", { class: "mp-fold" }, "", a);
     make("dl", { class: "mp-dl" }, "", fold);
     const note = make("p", { class: "mp-note", "data-sl-load": "" }, "Loading", fold); note.hidden = true;
@@ -353,7 +357,7 @@ test("Add shipping details in the card's Details: opens the pop-up with the same
   const post = t.calls.filter((c) => c.startsWith("POST") && /address\/ /.test(c));
   assert.equal(post.length, 1);
   assert.deepEqual(JSON.parse(post[0].replace(/^POST \S+ /, "")), { state_version: 3, receiver_name: "Ana Santos", receiver_mobile: "09175550705", line: "12 Mabini St, Unit 3B", province: "Rizal", city: "Antipolo", barangay: "San Roque", landmark: "Near the barangay hall", zip: "1870" });
-  assert.equal(pillOf(t.cards[0]).textContent, "Paid", "address added: no longer Needs attention");
+  assert.equal(t.cards[0].querySelector(".mp-pill"), null, "address added: no longer Needs attention, and a paid card has no pill");
   assert.ok(!/no shipping details yet/.test(t.cards[0].textContent), "the note is gone");
   assert.ok(!t.cards[0].all((n) => n.getAttribute("id") === "ad-open-o1").length, "the Add button is gone");
   assert.ok(t.cards[0].textContent.includes("12 Mabini St"), "the Details now show the address");

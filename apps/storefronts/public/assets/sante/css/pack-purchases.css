@@ -47,14 +47,20 @@ a.mp-rcpt { text-decoration: none; display: inline-block; }
 .mp-reject-head { font-size: 12px; font-weight: 800; letter-spacing: .02em; color: #a12b21; }
 .mp-reject-note { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
 
-/* shipment steps of a paid purchase */
-.mp-steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.mp-step { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; font-size: 11.5px; color: var(--mut); position: relative; }
-.mp-step-dot { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; border: 2px solid var(--line); background: #fff; color: var(--mut); }
+/* The order journey of a paid purchase (MYPURCHASES-ORDER-CARDS): Order Placed, Payment Verified, For Booking, Shipped, Delivered, joined by lines like the Partnership Rank Milestones rail (.rank-rail, .rr-step): a line runs back from each dot to the one before, filled where the step before is done and this one is done or current, muted
+   for the rest. Five equal columns, labels wrap, so it fits a 375px phone with no sideways scroll. */
+.mp-steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
+.mp-step { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; font-size: 11px; line-height: 1.25; color: var(--mut); position: relative; min-width: 0; padding: 0 2px; overflow-wrap: anywhere; }
+.mp-step::before { content: ""; position: absolute; top: 9.5px; right: 50%; width: 100%; height: 3px; border-radius: 2px; background: var(--line); z-index: 0; }
+.mp-step:first-child::before { display: none; }
+.mp-step.is-done + .mp-step.is-done::before, .mp-step.is-done + .mp-step.is-current::before { background: var(--g2); }
+.mp-step-dot { position: relative; z-index: 1; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; border: 2px solid var(--line); background: #fff; color: var(--mut); }
 .mp-step.is-done .mp-step-dot { background: var(--g2); border-color: var(--g2); color: #fff; }
-.mp-step.is-current .mp-step-dot { border-color: var(--g2); color: var(--g2); }
+.mp-step.is-current .mp-step-dot { border-color: var(--g2); color: var(--g2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--g2) 22%, transparent); }
 .mp-step.is-done .mp-step-lbl, .mp-step.is-current .mp-step-lbl { color: var(--g); font-weight: 700; }
-.mp-step-date { font-size: 10.5px; }
+.mp-step.is-todo .mp-step-lbl, .mp-step.is-todo .mp-step-date { opacity: .8; }
+.mp-step-date { font-size: 10px; }
+@media (max-width: 400px) { .mp-step { font-size: 10px; padding: 0; } .mp-step-date { font-size: 9.5px; } }
 
 /* the folded details (TWC's mp-fold) */
 .mp-fold { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
@@ -72,6 +78,11 @@ a.mp-rcpt { text-decoration: none; display: inline-block; }
 /* focus: none on click, a plain dark-green outline from the keyboard (never blue, never gold) */
 .mp-page button:focus, .mp-page summary:focus, .mp-page a:focus { outline: none; }
 .mp-page button:focus-visible, .mp-page summary:focus-visible, .mp-page a:focus-visible { outline: 2px solid var(--g); outline-offset: 2px; border-radius: 4px; }
+/* pack-purchases.js marks <html class="mp-pointer"> after a mouse or touch press (a key press clears it): the ring stays off even when a script returns the focus to the button that opened the receipt (Coach Ed, 2026-12-20: no border after a click) */
+html.mp-pointer .mp-page button:focus-visible, html.mp-pointer .mp-page summary:focus-visible, html.mp-pointer .mp-page a:focus-visible { outline: none; }
+.mp-rcpt, .mp-rcpt:focus, .mp-rcpt:active { border: 0; box-shadow: none; -webkit-tap-highlight-color: transparent; }
+.mp-event .err { margin: 6px 0 0; font-size: 12px; color: #B3261E; }
+.mp-srp { color: var(--mut); font-size: .92em; }
 
 html[data-theme="dark"] .mp-page { --tint: #22302A; --line: #2C3A33; --mut: #A9B8B0; --g: #8CC63F; --g2: #8CC63F; }
 html[data-theme="dark"] .mp-event, html[data-theme="dark"] .mp-empty { background: #17201B; }
@@ -116,3 +127,6 @@ html[data-theme="dark"] .mp-event-rej { background: rgba(240,104,92,.07); border
 .mp-reg .mp-dob-row .pk-select.is-open .pk-select-box { border-color: var(--pk-content-blue, #007A3D); }
 .mp-gift { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: #0a8a2a; }
 
+
+.mp-track { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.mp-track:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }

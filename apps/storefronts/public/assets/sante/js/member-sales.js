@@ -167,7 +167,7 @@
     fill(o, d);
     if (d.needs_attention !== true) {
       var p = o.el.querySelector(".mp-pill");
-      if (p && p.textContent === "Needs attention") setPill(o, "ok", "Paid");
+      if (p && p.textContent === "Needs attention" && p.parentNode) p.parentNode.removeChild(p); /* paid orders show no pill (MYPURCHASES-FIX-4) */
     }
     var n = o.el.querySelector(".mp-note");
     if (n && NO_ADDRESS_NOTE.test(n.textContent) && n.parentNode) n.parentNode.removeChild(n);

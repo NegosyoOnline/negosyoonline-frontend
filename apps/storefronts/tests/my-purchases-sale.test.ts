@@ -43,14 +43,16 @@ const sale = (over: Partial<ShopOrderRow> = {}): ShopOrderRow => ({
 });
 const timeline = (cards: OrderCard[] | null, sales?: ShopOrderRow[], shop?: ShopOrderRow[]) => String(purchasesTimeline({ cards, name: "Juan Dela Cruz", tier: "member", store: "Santé", noPurchaseLine: "No purchases yet.", sales, shop }));
 
-test("a sale order is a card in the same timeline, newest first with the pack orders, linked to its order page", () => {
+test("a sale order is a card in the same timeline, newest first with the pack orders, with View receipt and View Details (no separate order page)", () => {
   const h = timeline([card()], [sale()]);
   assert.match(h, /12\.12 Mega Sale order/);
   assert.match(h, /S12-0001/);
   assert.match(h, /&#8369;5,184\.00/);
-  assert.match(h, /class="mp-rcpt" href="\/dashboard\/sale-1212\/orders\/ord_1\/">View order<\/a>/);
+  assert.match(h, /id="order-ord_1"/);
+  assert.match(h, /data-mp-receipt="S12-0001">View receipt<\/button>/);
+  assert.doesNotMatch(h, /View order|\/dashboard\/sale-1212\/orders\//);
   assert.ok(h.indexOf("S12-0001") < h.indexOf("SP-1001"), "newest first across both kinds");
-  assert.match(h, /Preparing to ship/);
+  assert.match(h, /Preparing your order/);
   assert.equal((h.match(/class="mp-year"/g) ?? []).length, 1); // 2026 for both: one group
 });
 
@@ -65,7 +67,7 @@ test("the pill follows the sale row's payment state", () => {
   assert.deepEqual(salePillOf(sale({ payment_state: "expired" })), { cls: "mut", label: "Payment not completed" });
   assert.deepEqual(salePillOf(sale({ payment_state: "cancelled" })), { cls: "mut", label: "Cancelled" });
   const h = timeline([], [sale({ payment_state: "awaiting_payment", status: "placed" })]);
-  assert.match(h, /Waiting for payment/); assert.match(h, /once payment is completed/); assert.doesNotMatch(h, /Preparing to ship/);
+  assert.match(h, /Waiting for payment/); assert.match(h, /once payment is completed/); assert.doesNotMatch(h, /Preparing your order/);
 });
 
 test("the membership card counts and totals paid sale orders only; Member since stays on the pack order", () => {
@@ -100,10 +102,10 @@ test("My Purchases page: reads sale-1212/orders; a failed, switched-off or unrea
   }
 });
 
-test("Affiliate Shop orders: same card, linked to /dashboard/shop/orders/<id>/, sorted with the rest, paid ones counted", () => {
+test("Affiliate Shop orders: same card (View receipt, View Details, anchored at order-<id>), sorted with the rest, paid ones counted", () => {
   const shop = [sale({ id: "shp_1", order_number: "AS-0001", created_at: "2026-12-01T05:00:00Z", total_centavos: 250000 }), sale({ id: "shp_2", order_number: "AS-0002", payment_state: "expired", created_at: "2026-12-02T05:00:00Z" })];
   const h = timeline([card()], [sale()], shop);
-  assert.match(h, /Affiliate Shop order/); assert.match(h, /class="mp-rcpt" href="\/dashboard\/shop\/orders\/shp_1\/">View order<\/a>/);
+  assert.match(h, /Affiliate Shop order/); assert.match(h, /id="order-shp_1"/); assert.match(h, /data-mp-receipt="AS-0001">View receipt<\/button>/); assert.doesNotMatch(h, /View order/);
   assert.match(h, /Payment not completed/); assert.match(h, /Place a new order in the Affiliate Shop/);
   assert.ok(h.indexOf("S12-0001") < h.indexOf("AS-0002") && h.indexOf("AS-0002") < h.indexOf("AS-0001") && h.indexOf("AS-0001") < h.indexOf("SP-1001"));
   assert.match(h, /Total Payment<\/span><b>&#8369;9,172\.00/); // 1,488 + 5,184 + 2,500

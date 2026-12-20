@@ -1,4 +1,4 @@
-/* One of the affiliate's Shop orders, /dashboard/shop/orders/<id>/. Anyone who is not a legacy affiliate gets the neutral 404. */
+/* The old order page, /dashboard/shop/orders/<id>/: it redirects to the order's card in My Purchases (MYPURCHASES-ORDER-CARDS). Anyone who is not a legacy affiliate gets the neutral 404. */
 import { dashGet } from "../../../../../lib/dashboard-route.ts";
 import { shopOrderPage } from "../../../../../lib/shop-flow.ts";
 import { neutralNotFound } from "../../../../../views/neutral.ts";

@@ -300,7 +300,7 @@
   function placed(o) {
     cart = []; save(); quote = null; quoteKey = ""; render();
     view("placed"); set("[data-s12-placed-no]", String(o.order_number));
-    var target = typeof o.invoice_url === "string" && /^https:\/\//.test(o.invoice_url) ? o.invoice_url : (D.orders || "/dashboard/purchases/");
+    var target = typeof o.invoice_url === "string" && /^https:\/\//.test(o.invoice_url) ? o.invoice_url : "/dashboard/purchases/#order-" + encodeURIComponent(String(o.order_id)); /* My Purchases at the order's card (MYPURCHASES-ORDER-CARDS) */
     var a = q("[data-s12-placed-link]"); if (a) a.setAttribute("href", target);
     setTimeout(function () { window.location.assign(target); }, 700);
   }

@@ -36,7 +36,7 @@ const VERSIONS: Record<string, string> = {
   "img/sale-xmas/bundle-b.webp": "747ea677", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
   "img/sale-xmas/bundle-c.webp": "2e3de505", // Coach Ed's supplied Christmas Wellness Gift Sale art (ClickUp z8uq9mu87d), shown as is
   "img/12-12-mega-sale-hero-2000x667.webp": "24084386", // Coach Ed's supplied 2000x667 hero banner, 12.12 Mega Sale (ClickUp z8uq9mr0fk), shown as is
-  "js/sale-1212.js": "d46b23f1", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
+  "js/sale-1212.js": "c73c1ab9", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
   "css/sale-1212.css": "87ed82c5", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
   "css/sante-toast.css": "c5ec5754", // this storefront's own file: the one dashboard toast, a card at the top right (ClickUp z8uq9m92fv, TOAST-MATCH-DASH)
   "js/sante-toast.js": "1d48dd1e", // this storefront's own file: window.NOToast(title, sub, kind), the dash toast in Santé green
@@ -161,7 +161,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-prospects-boot.js": "30426bdc", // this storefront's own file: starts the Prospect List (ClickUp z8uq9mpu7g)
   "js/order-address.js": "b8e992be", // this storefront's own file: the Add shipping details form of the store Orders and the member's Sales, built on the address picker (ClickUp z8uq9mq7zw)
   "js/order-contact.js": "3d6b011b", // this storefront's own file: the Update form for an order's buyer email and mobile (ClickUp z8uq9mq7zw, ORDERS-LOCAL-FEEDBACK-5)
-  "js/member-sales.js": "32e49e7f", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
+  "js/member-sales.js": "04518290", // this storefront's own file: a member's read-only Orders, the sales they closed (ClickUp z8uq9mq7zw, R-F5)
   "js/store-settings-business.js": "3ced2001", // this storefront's own file: Command Center > Store Settings > Business, ported from the dash's business.js (ClickUp z8uq9m92fv, step 2d)
   "js/store-settings-payments.js": "faeea31d", // this storefront's own file: Command Center > Store Settings > Payments, ported from the dash's payments.js (ClickUp z8uq9m92fv, step 2d)
   "js/store-settings-sante.js": "e49156a6", // this storefront's own file: Command Center > Store Settings > Business, the Santé Username row, ported from the dash's sante.js (ClickUp z8uq9m92fv, step 2d)
@@ -254,15 +254,15 @@ const VERSIONS: Record<string, string> = {
   "js/pic-catalog.js": "3415dd2d", // this storefront's own file: the catalog's sort dropdown submit and loading state (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/chat-widget.css": "dfbc96cc", // this storefront's own file: the website chat launcher and panel (G3 PR3)
   "js/chat-widget.js": "149e34b6", // this storefront's own file: the website chat widget (G3 PR3; src/lib/chat-flow.ts)
-  "css/pack-purchases.css": "37443822", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
+  "css/pack-purchases.css": "41c6a35d", // this storefront's own file: My Purchases, the membership card and the purchase timeline (TWCinc purchases.css, Santé theme)
   "css/pack-account.css": "d8caab32", // this storefront's own file: the member Account Settings page (ClickUp z8uq9mpgyw)
   "js/pack-contact.js": "af962ae1", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
   "js/pack-account.js": "bca7aa31", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)
-  "css/pack-receipt.css": "95c4ea73", // this storefront's own file: the My Purchases receipt modal, after TWCinc purchases.css mp-rc (ClickUp z8uq9mpxgr)
-  "js/pack-receipt.js": "69a87f1d", // this storefront's own file: the My Purchases receipt modal script, after TWCinc purchases.js (ClickUp z8uq9mpxgr)
+  "css/pack-receipt.css": "fced60f2", // this storefront's own file: the My Purchases receipt modal, after TWCinc purchases.css mp-rc (ClickUp z8uq9mpxgr)
+  "js/pack-purchases.js": "511a06f5", // this storefront's own file: My Purchases (one View Details open, no ring after a click, Pay buttons, the unpaid orders' refresh; MYPURCHASES-ORDER-CARDS, ClickUp z8uq9mwhfr)
+  "js/pack-receipt.js": "ec29e8c9", // this storefront's own file: the My Purchases receipt modal script, after TWCinc purchases.js (ClickUp z8uq9mpxgr)
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)
-  "js/shop-return.js": "af2f28eb", // this storefront's own file: the Shop order page's payment state poll (after pack-return.js)
-  "js/shop-order.js": "a8ac75fd", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
+  "js/shop-order.js": "daddffa5", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)
   "css/shop.css": "b2e98ee2", // this storefront's own file: the Affiliate Shop and My orders (LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B)
   "css/store-pim.css": "35ebc158", // ported from apps/dash pim.css: the Product Information editor look (Command Center 2f, ClickUp z8uq9m92fv)
   "js/store-pim-api.js": "8ae2eceb", // ported from apps/dash pim/pim-api.js (Command Center 2f, ClickUp z8uq9m92fv)

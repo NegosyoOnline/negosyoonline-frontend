@@ -46,7 +46,7 @@ export async function shopPage(d: Dash): Promise<Response> {
   if (!parsed) return tryAgain();
   /* the saved recipients are a convenience: a failed read shows the page without the picker */
   const recipients = "body" in rcp ? parseRecipients(rcp.body) ?? [] : [];
-  const content = shopContent({ products: parsed.products, recipients, idempotency_key: randomBytes(18).toString("base64url"), name: g.member.full_name, mobile: g.member.mobile, email: g.member.email });
+  const content = shopContent({ products: parsed.products, recipients, idempotency_key: randomBytes(18).toString("base64url"), name: g.member.full_name, mobile: g.member.mobile });
   return doc(d, g, "Shop", content, SHOP_SCRIPTS, SHOP_STYLES);
 }
 

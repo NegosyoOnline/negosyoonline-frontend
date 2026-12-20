@@ -164,13 +164,13 @@ export function parseOrder(body: unknown): ShopOrderDetail | null {
   };
 }
 
-/** A saved recipient (TWCinc's recipient book): the affiliate's own, this site only. POST recipients/ -> {recipients}; recipients/add/ {name, mobile, address} -> the row; recipients/<id>/archive/ -> {archived}. */
-export type ShopRecipient = { id: string; name: string; mobile: string; address: { line: string; barangay: string; city: string; province: string; zip: string; landmark: string } };
+/** A saved recipient (TWCinc's recipient book): the affiliate's own, this site only. POST recipients/ -> {recipients}; recipients/add/ {name, mobile, email?, address} -> the row; recipients/<id>/archive/ -> {archived}. */
+export type ShopRecipient = { id: string; name: string; mobile: string; email: string; address: { line: string; barangay: string; city: string; province: string; zip: string; landmark: string } };
 
 export function parseRecipient(r: unknown): ShopRecipient | null {
   if (!rec(r) || typeof r.id !== "string" || typeof r.name !== "string" || !rec(r.address)) return null;
   const a = r.address;
-  return { id: r.id, name: r.name, mobile: str(r.mobile), address: { line: str(a.line), barangay: str(a.barangay), city: str(a.city), province: str(a.province), zip: str(a.zip), landmark: str(a.landmark) } };
+  return { id: r.id, name: r.name, mobile: str(r.mobile), email: str(r.email), address: { line: str(a.line), barangay: str(a.barangay), city: str(a.city), province: str(a.province), zip: str(a.zip), landmark: str(a.landmark) } };
 }
 
 export function parseRecipients(body: unknown): ShopRecipient[] | null {

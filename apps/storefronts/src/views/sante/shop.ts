@@ -51,11 +51,11 @@ export function productCard(p: ShopProduct): Markup {
 </div>`;
 }
 
-function field(id: string, label: string, name: string, extra: Markup = html``): Markup {
-  return html`<div class="fld"><label for="${id}">${label} *</label><input class="inp" id="${id}" name="${name}" ${extra}><p class="err" data-sh-err="${name}" hidden></p></div>`;
+function field(id: string, label: string, name: string, extra: Markup = html``, required = true): Markup {
+  return html`<div class="fld"><label for="${id}">${label}${required ? " *" : html` <span class="sh-muted">(optional)</span>`}</label><input class="inp" id="${id}" name="${name}" ${extra}><p class="err" data-sh-err="${name}" hidden></p></div>`;
 }
 
-export type ShopPageInput = { products: ShopProduct[]; recipients: ShopRecipient[]; idempotency_key: string; name: string; mobile: string; email: string };
+export type ShopPageInput = { products: ShopProduct[]; recipients: ShopRecipient[]; idempotency_key: string; name: string; mobile: string };
 
 /** A mobile as the +63 box shows it: the 10 digits after the +63 (the stored +639171234567 or 09171234567 both read 917 123 4567). */
 export function localMobile(raw: string): string {
@@ -118,6 +118,7 @@ export function shopContent(i: ShopPageInput): Markup {
         <div class="ob-fields">
           ${field("sh-name", "Receiver name", "receiver_name", html`maxlength="120" autocomplete="name"`)}
           <div class="fld"><label for="sh-mobile">Mobile number *</label><div class="sh-phone"><span class="sh-cc" aria-hidden="true">+63</span><input class="inp" id="sh-mobile" name="receiver_mobile" maxlength="14" inputmode="tel" autocomplete="tel-national" placeholder="9XX XXX XXXX"></div><p class="err" data-sh-err="receiver_mobile" hidden></p></div>
+          ${field("sh-rec-email", "Email", "receiver_email", html`type="email" maxlength="254" autocomplete="email"`, false)}
           ${addressPicker({ style: "ob", zipName: "zip", ids: { province: "sh-province", city: "sh-city", barangay: "sh-barangay", zip: "sh-zip" }, values: { province: "", city: "", barangay: "", zip: "" }, errors: {} })}
           ${field("sh-line", "Street name, Building, House no.", "line", html`maxlength="200" autocomplete="address-line1"`)}
           ${field("sh-landmark", "Landmark", "landmark", html`maxlength="200"`)}
@@ -126,7 +127,6 @@ export function shopContent(i: ShopPageInput): Markup {
       </form>
       <button type="button" class="ob-addrec" id="sh-new-recipient">+ Register new recipient</button>
       <button type="button" class="ob-cancel-recipient" id="sh-cancel-recipient" hidden>Cancel</button>
-      <div class="fld sh-email"><label for="sh-email">Email for order updates</label><input class="inp" id="sh-email" name="contact_email" type="email" maxlength="254" autocomplete="email" value="${i.email}"><p class="hint">We email you when your payment is confirmed and when your order ships.</p><p class="err" data-sh-err="contact_email" hidden></p></div>
     </div>
     <div class="ob-side-sec" id="sh-totals">
       <div class="totrow"><span>Subtotal</span><span class="v" id="sh-subtotal">&mdash;</span></div>

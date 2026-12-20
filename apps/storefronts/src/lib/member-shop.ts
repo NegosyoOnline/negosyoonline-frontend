@@ -44,6 +44,7 @@ export function planOf(method: string, segments: readonly string[], body: unknow
   if (method === "POST" && rest === "recipients") {
     const payload: Obj = {};
     for (const k of ["name", "mobile"]) if (typeof b[k] === "string") payload[k] = (b[k] as string).slice(0, 120);
+    if (typeof b.email === "string") payload.email = b.email.slice(0, 254);
     if (b.address && typeof b.address === "object" && !Array.isArray(b.address)) payload.address = b.address;
     return { path: SHOP_ROUTES.recipientAdd, payload, multipart: false };
   }

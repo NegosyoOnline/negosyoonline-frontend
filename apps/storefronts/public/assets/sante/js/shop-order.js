@@ -32,7 +32,10 @@
     return /^9\d{9}$/.test(d) ? "+63" + d : "";
   }
 
-  window.NOShop = { peso: peso, cartRows: cartRows, mobileOf: mobileOf };
+  /* The optional recipient email: "" is fine, anything else must look like an address. */
+  function emailOk(text) { var t = String(text || "").trim(); return !t || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t); }
+
+  window.NOShop = { peso: peso, cartRows: cartRows, mobileOf: mobileOf, emailOk: emailOk };
 
   var root = document.getElementById("pp-dash-shop");
   if (!root) return;
@@ -257,6 +260,7 @@
     if (!val("sh-name")) { errFor("receiver_name", "Enter the recipient's name."); bad++; }
     if (!mobileOf(val("sh-mobile"))) { errFor("receiver_mobile", "Enter a mobile number, for example 917 123 4567."); bad++; }
     var a = { province: val("sh-province"), city: val("sh-city"), barangay: val("sh-barangay"), zip: val("sh-zip") };
+    if (!emailOk(val("sh-rec-email"))) { errFor("receiver_email", "Enter a valid email address."); bad++; }
     if (!a.province || !a.city || !a.barangay) { formError("Choose your province, city and barangay."); bad++; }
     else if (!/^\d{4}$/.test(a.zip)) { formError("Enter the 4-digit ZIP code for this address."); bad++; }
     if (!val("sh-line")) { errFor("line", "Enter your street name, building or house number."); bad++; }
@@ -271,13 +275,13 @@
     if (busy) return;
     var a = checkForm(); if (!a) { focusFirst(); return; }
     busy = true; newBtn.disabled = true;
-    D.call("POST", "/recipients", { name: val("sh-name"), mobile: mobileOf(val("sh-mobile")), address: { line: val("sh-line"), barangay: a.barangay, city: a.city, province: a.province, zip: a.zip, landmark: val("sh-landmark") } }).then(function (r) {
+    D.call("POST", "/recipients", { name: val("sh-name"), mobile: mobileOf(val("sh-mobile")), email: val("sh-rec-email"), address: { line: val("sh-line"), barangay: a.barangay, city: a.city, province: a.province, zip: a.zip, landmark: val("sh-landmark") } }).then(function (r) {
       busy = false; newBtn.disabled = false;
       var d = r.data;
       if (!r.ok || !d || typeof d.id !== "string" || !d.address) { formError(problem(r, "We could not save this recipient. Please try again.")); return; }
-      var rec = { id: d.id, name: String(d.name || val("sh-name")), mobile: String(d.mobile || mobileOf(val("sh-mobile"))), address: d.address };
+      var rec = { id: d.id, name: String(d.name || val("sh-name")), mobile: String(d.mobile || mobileOf(val("sh-mobile"))), email: String(d.email || ""), address: d.address };
       recipients.push(rec); addOption(rec);
-      ["sh-name", "sh-mobile", "sh-line", "sh-landmark"].forEach(function (id) { var n = byId(id); if (n) n.value = ""; });
+      ["sh-name", "sh-mobile", "sh-rec-email", "sh-line", "sh-landmark"].forEach(function (id) { var n = byId(id); if (n) n.value = ""; });
       closeForm();
       sel.value = rec.id; if (sel.ibSync) sel.ibSync();
       pick(rec.id);
@@ -322,7 +326,7 @@
   Array.prototype.forEach.call(root.querySelectorAll("[data-sh-close]"), function (n) { n.addEventListener("click", function () { if (!busy) closeModal(); }); });
   Array.prototype.forEach.call(root.querySelectorAll(".ob-modal-backdrop"), function (b) { b.addEventListener("mousedown", function (e) { if (e.target === b && !busy) closeModal(); }); });
 
-  /* ---- Place order: the checks first (a recipient, the email), a fresh quote with the chosen address, then TWCinc's confirm dialog with the server's own figures ---- */
+  /* ---- Place order: the checks first (a recipient), a fresh quote with the chosen address, then TWCinc's confirm dialog with the server's own figures ---- */
   function openConfirm() {
     var box = clear(byId("sh-confirm-lines"));
     cartRows(quote, info).forEach(function (r) {
@@ -343,8 +347,6 @@
     var pe = byId("sh-place-err");
     if (!saved) { recErr.textContent = "Choose or register a recipient first."; show(recErr, true); focusFirst(); return; }
     if (!address()) { recErr.textContent = "This saved recipient has no complete address. Register a new recipient."; show(recErr, true); focusFirst(); return; }
-    var email = val("sh-email");
-    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { errFor("contact_email", "Enter a valid email address."); focusFirst(); return; }
     if (!chosenLines().length) { pe.textContent = "Your cart is empty."; show(pe, true); return; }
     var b = byId("sh-place"); b.disabled = true;
     requote().then(function (q) { b.disabled = false; setReview(!!q); if (q) openConfirm(); else focusFirst(); });
@@ -372,18 +374,14 @@
     fd.append("address", JSON.stringify(addressFull()));
     fd.append("receiver_name", saved.name);
     fd.append("receiver_mobile", mobileOf(saved.mobile));
-    fd.append("contact_email", val("sh-email"));
+    fd.append("recipient_id", saved.id); /* the server uses this recipient's saved email for the order updates; blank keeps the account email */
     return fd;
   }
 
-  /* The server's refusals: an email message goes under the email; any other field message shows in the dialog; a changed price reprices and says so. */
+  /* The server's refusals: any field message shows in the dialog; a changed price reprices and says so. */
   function refused(status, data) {
     var e = byId("sh-c-err"), fields = (data && data.fields) || {}, msgs = [], msg = (data && data.message) || "";
-    Object.keys(fields).forEach(function (k) {
-      if (k === "contact_email") { errFor(k, fields[k]); closeModal("sh-confirm"); focusFirst(); msgs.push(""); }
-      else msgs.push(fields[k]);
-    });
-    if (msgs.length && msgs.join("") === "") return;
+    Object.keys(fields).forEach(function (k) { msgs.push(fields[k]); });
     if (msgs.length) { e.textContent = msgs.join(" "); show(e, true); return; }
     if (status === 409) {
       e.textContent = msg || "Your order changed. Please review it and try again."; show(e, true);

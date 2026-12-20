@@ -56,7 +56,7 @@
 .phq .rank-up-cta:hover::after { transform: translateX(2px); }
 .phq .rank-up-cta:active { transform: translateY(0); box-shadow: 0 1px 2px rgba(0,0,0,.18), 0 4px 10px rgba(0,0,0,.2); }
 .phq .rank-up-cta:focus:not(:focus-visible) { outline: none; }
-.phq .rank-up-cta:focus-visible { outline: 3px solid #A9C6FF; outline-offset: 3px; }
+.phq .rank-up-cta:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .phq .rank-up-cta, .phq .rank-up-cta::after { transition: none; } .phq .rank-up-cta:hover, .phq .rank-up-cta:active { transform: none; } .phq .rank-up-cta:hover::after { transform: none; } }
 @media (max-width: 767px) { .phq .rank-upgrade { margin-top: 24px; } .phq .rank-up-cta { width: 100%; padding: 0 24px; } }
 .phq .sec-tab.active { color: var(--g); background: var(--tint); border-left-color: var(--g2); }

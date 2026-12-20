@@ -127,3 +127,6 @@ html[data-theme="dark"] .mp-event-rej { background: rgba(240,104,92,.07); border
 .mp-reg .mp-dob-row .pk-select.is-open .pk-select-box { border-color: var(--pk-content-blue, #007A3D); }
 .mp-gift { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: #0a8a2a; }
 
+
+.mp-track { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.mp-track:focus-visible { outline: 2px solid var(--pk-focus,#03572d); outline-offset: 2px; }

@@ -137,3 +137,30 @@ test("the owner's Command Center Orders is untouched: its views and sheets do no
   for (const f of ["../src/views/sante/command-center.ts", "../src/views/sante/command-center-pim.ts"]) assert.doesNotMatch(readFileSync(path.join(import.meta.dirname, f), "utf8"), /pack-purchases|journeySteps|pack-purchases\.js/);
   for (const f of ["css/pack-store-orders.css", "css/pack-orders.css"]) { try { assert.doesNotMatch(read(f), /mp-step|mp-fold|mp-pointer/); } catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; } }
 });
+
+/* MYPURCHASES-FIX-2 (Coach Ed, 2026-12-20): waiting-for-payment cards show the journey; View Details drops Subtotal and shows a J&T Courier row once a tracking number exists. */
+test("a waiting-for-payment card shows the five steps: Order Placed done with its date, Payment Verified current, the rest to do; Continue to payment stays", () => {
+  const h = page([pack({ payment_status: "awaiting_xendit", awaiting_payment: true, steps: steps("done", "current") })]);
+  assert.equal((h.match(/<li class="mp-step /g) ?? []).length, 5);
+  assert.match(h, /<li class="mp-step is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Order Placed<\/span><span class="mp-step-date">/);
+  assert.match(h, /is-current" aria-current="step"><span class="mp-step-dot">2<\/span><span class="mp-step-lbl">Payment Verified/);
+  assert.equal((h.match(/class="mp-step is-todo"/g) ?? []).length, 3);
+  const shop = { id: "o9", order_number: "SO9", status: "pending", payment_status: "awaiting_xendit", payment_state: "awaiting_payment", subtotal_centavos: 1000, shipping_charged_centavos: 0, total_centavos: 1000, created_at: "2026-12-07T03:04:00Z" };
+  const s = page([], { shop: [shop], affiliate: true });
+  assert.match(s, /is-current" aria-current="step"><span class="mp-step-dot">2<\/span><span class="mp-step-lbl">Payment Verified/);
+  assert.match(s, /Continue to payment/);
+  assert.doesNotMatch(s, />Subtotal</);
+});
+
+test("View Details: a Courier row \"<tracking> (J&T)\" linking to J&T in a new tab, only with a tracking number; no Subtotal row", () => {
+  const h = page([pack({ courier: "J&T", tracking: "JT123131131323123" })]);
+  assert.match(h, /<dt>Courier<\/dt><dd><a class="mp-track" href="https:\/\/www\.jtexpress\.ph\/track-and-trace" target="_blank" rel="noopener noreferrer">JT123131131323123 \(J&amp;T\)<\/a><\/dd>/);
+  assert.doesNotMatch(h, /<dt>Waybill/);
+  assert.doesNotMatch(page([pack()]), /<dt>Courier/);
+  const row = { id: "o2", order_number: "SO2", status: "shipped", payment_status: "verified", payment_state: "verified", subtotal_centavos: 1000, shipping_charged_centavos: 0, total_centavos: 1000, created_at: "2026-12-07T03:04:00Z" };
+  const detail = { lines: [], courier: "J&T", tracking_no: "JT99", shipped_on: null, delivered_on: null };
+  const s = page([], { shop: [row], affiliate: true, shopDetails: { o2: detail } });
+  assert.match(s, /<dt>Courier<\/dt><dd><a class="mp-track"[^>]*>JT99 \(J&amp;T\)<\/a>/);
+  assert.doesNotMatch(s, /<dt>Subtotal/);
+  assert.doesNotMatch(page([], { shop: [row], affiliate: true }), /<dt>Courier/);
+});

@@ -37,10 +37,10 @@ const shopTimeline = (courier: string): string => String(purchasesTimeline({
 
 test("the shop order card's View Details links a J&T tracking number, and leaves another courier plain", () => {
   const jnt = shopTimeline("J&T Express");
-  assert.ok(jnt.includes(`<a class="mh-track-link" href="${JNT_TRACK_URL}JT123456789" target="_blank" rel="noopener noreferrer">JT123456789</a>`));
+  assert.ok(jnt.includes(`<a class="mp-track" href="https://www.jtexpress.ph/track-and-trace" target="_blank" rel="noopener noreferrer">JT123456789 (J&amp;T)</a>`));
   const lbc = shopTimeline("LBC");
   assert.ok(!lbc.includes("jtexpress"));
-  assert.match(lbc, /<dd>LBC · JT123456789<\/dd>/);
+  assert.match(lbc, /<dd>JT123456789 \(LBC\)<\/dd>/);
 });
 
 const packCard = (courier: string): OrderCard => ({

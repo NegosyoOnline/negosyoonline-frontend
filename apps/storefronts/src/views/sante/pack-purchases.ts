@@ -7,7 +7,9 @@
    Dropped: every TWC ordering, balance top-up and reapply action (no ordering in our dashboard). The data is the member/orders card
    list the page already read; the receipt is drawn from the same card, so there is no new route and no new field. */
 import { escapeHtml, html, safe, type Markup } from "../../lib/html.ts";
-import { trackingText } from "../../lib/tracking-link.ts";
+/* MYPURCHASES-FIX-2 (Coach Ed, 2026-12-20): the View Details Courier row links to J&T's public tracking page. */
+import { isJnt } from "../../lib/tracking-link.ts";
+const JNT_TRACK_URL = "https://www.jtexpress.ph/track-and-trace";
 import type { OrderCard, OrderStep } from "../../lib/pack-api.ts";
 import type { MembershipType } from "../../lib/django.ts";
 import { PURCHASES_LIST_ERROR } from "./member-pages.ts";
@@ -127,7 +129,7 @@ function event(c: OrderCard, reg: PurchasesArgs["registration"] = undefined, o: 
     : c.under_review ? html`<p class="mp-note">We received your payment. The store is checking it, and your order starts processing once it is verified.</p>`
     : c.awaiting_payment ? html`<p class="mp-note">This purchase will start processing once payment is completed.</p>`
     : "";
-  const steps = paid && c.steps.length ? html`<ol class="mp-steps" aria-label="Order progress">${journeySteps(c.steps).map((s) => html`<li class="mp-step is-${s.state}"${s.state === "current" ? html` aria-current="step"` : ""}><span class="mp-step-dot">${s.state === "done" ? safe("&#10003;") : s.num}</span><span class="mp-step-lbl">${s.label}</span>${s.date && shortDate(s.date, false) ? html`<span class="mp-step-date">${shortDate(s.date, false)}</span>` : ""}</li>`)}</ol>` : "";
+  const steps = (paid || c.awaiting_payment || c.payment_status === "awaiting_xendit") && c.steps.length ? html`<ol class="mp-steps" aria-label="Order progress">${journeySteps(c.steps).map((s) => html`<li class="mp-step is-${s.state}"${s.state === "current" ? html` aria-current="step"` : ""}><span class="mp-step-dot">${s.state === "done" ? safe("&#10003;") : s.num}</span><span class="mp-step-lbl">${s.label}</span>${s.date && shortDate(s.date, false) ? html`<span class="mp-step-date">${shortDate(s.date, false)}</span>` : ""}</li>`)}</ol>` : "";
   const open = !!regForm;
   const detail = html`<details class="mp-fold"${open ? html` open` : ""}>
     <summary class="mp-fold-sum" aria-expanded="${open ? "true" : "false"}">View Details</summary>
@@ -135,7 +137,7 @@ function event(c: OrderCard, reg: PurchasesArgs["registration"] = undefined, o: 
       <div><dt>Item</dt><dd>${o.items ?? (c.item_lines.length ? c.item_lines.map((l) => html`<span class="mp-dd">&times;${l.qty} ${l.name}</span>`) : c.headline)}</dd></div>
       ${o.rows ?? ""}
       ${c.shipping_label ? html`<div><dt>Shipping fee</dt><dd>${c.shipping_label}</dd></div>` : ""}
-      ${c.courier || c.tracking ? html`<div><dt>Waybill</dt><dd>${c.courier}${c.courier && c.tracking ? " · " : ""}${trackingText(c.courier, c.tracking)}</dd></div>` : ""}
+      ${c.tracking ? html`<div><dt>Courier</dt><dd>${!c.courier || isJnt(c.courier) ? html`<a class="mp-track" href="${JNT_TRACK_URL}" target="_blank" rel="noopener noreferrer">${c.tracking} (J&amp;T)</a>` : html`${c.tracking} (${c.courier})`}</dd></div>` : ""}
       ${c.address ? html`<div><dt>Deliver to</dt><dd>${c.receiver_name}${c.receiver_mobile ? html` &middot; ${c.receiver_mobile}` : ""}<br>${c.address}</dd></div>` : ""}
       ${o.more ?? ""}
       ${m ? html`<div><dt>Membership</dt><dd><b>${!m.registered && reg ? reg.label || m.label : m.label}</b><br>${m.registered ? REGISTERED_LINE : reg && reg.line ? reg.line : m.line}${m.registered && m.sante_member_id ? html`<br>Member / Reference ID ${m.sante_member_id}` : ""}</dd></div>` : ""}
@@ -221,7 +223,7 @@ function personalEvent(r: ShopOrderRow, k: PersonalKind, d: ShopOrderDetail | nu
   return event(c, undefined, {
     pill: p, paid: verified, body, act, items, id: `order-${r.id}`,
     attrs: safe(` data-mp-order="${escapeHtml(r.id)}"${waiting ? ` data-mp-poll="1" data-mp-status="${escapeHtml(st)}" data-mp-status-path="${escapeHtml(`${k.api}/orders/${r.id}`)}"` : ""}`),
-    rows: html`${row("Placed", manilaWhen(r.created_at))}${row("Payment", html`${p.label} &middot; Xendit (${SHOP_PAYMENT.label})`)}${row("Subtotal", html`&#8369;${pesoText(r.subtotal_centavos)}`)}`,
+    rows: html`${row("Placed", manilaWhen(r.created_at))}${row("Payment", html`${p.label} &middot; Xendit (${SHOP_PAYMENT.label})`)}`,
     more: html`${row("Total", html`&#8369;${pesoText(r.total_centavos)}`)}${d?.shipped_on && dayOf(d.shipped_on) ? row("Shipped", dayOf(d.shipped_on)) : ""}${d?.delivered_on && dayOf(d.delivered_on) ? row("Delivered", dayOf(d.delivered_on)) : ""}`,
   });
 }

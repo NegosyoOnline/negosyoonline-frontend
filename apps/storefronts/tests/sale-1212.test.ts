@@ -347,7 +347,7 @@ test("My Purchases: a 12.12 order awaiting payment polls and offers Continue to 
   assert.match(waiting, /id="order-ord_1"/);
   assert.match(waiting, /data-mp-poll="1" data-mp-status="awaiting_payment" data-mp-status-path="\/dashboard\/sale-1212\/api\/orders\/ord_1"/);
   assert.match(waiting, /href="https:\/\/checkout\.xendit\.co\/web\/abc" rel="noopener">Continue to payment/);
-  assert.match(waiting, /Canister Duo Pack/); assert.doesNotMatch(waiting, /View receipt|mp-steps/);
+  assert.match(waiting, /Canister Duo Pack/); assert.doesNotMatch(waiting, /View receipt/); assert.match(waiting, /mp-steps/);
   const paid = timeline({ payment_state: "verified", status: "confirmed", invoice_url: "" });
   assert.match(paid, /data-mp-receipt="[^"]+">View receipt<\/button>/); assert.doesNotMatch(paid, /View order|data-mp-poll/);
   assert.match(paid, /is-done"[^>]*><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Payment Verified/);

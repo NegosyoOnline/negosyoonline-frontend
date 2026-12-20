@@ -133,7 +133,7 @@ test("My Purchases: an Affiliate Shop card awaiting payment polls and offers the
   const waiting = card({ payment_state: "awaiting_payment", status: "placed", invoice_url: "https://checkout.xendit.co/web/abc" });
   assert.match(waiting, /id="order-o1"[^>]*data-mp-poll="1" data-mp-status="awaiting_payment" data-mp-status-path="\/dashboard\/shop\/api\/orders\/o1"/);
   assert.match(waiting, /href="https:\/\/checkout\.xendit\.co\/web\/abc" rel="noopener">Continue to payment/);
-  assert.doesNotMatch(waiting, /View receipt|mp-steps/);
+  assert.doesNotMatch(waiting, /View receipt/); assert.match(waiting, /mp-steps/);
   const noInvoice = card({ payment_state: "awaiting_payment", status: "placed", invoice_url: "" });
   assert.match(noInvoice, /data-mp-pay="\/dashboard\/shop\/api\/orders\/o1\/pay">Continue to payment<\/button>/); // the server opens the invoice
   assert.doesNotMatch(card({ payment_state: "awaiting_payment", status: "placed", invoice_url: "https://evil.example/pay" }), /evil\.example/);
@@ -192,7 +192,7 @@ test("the old order page redirects to the order's card in My Purchases; the card
   assert.match(page, /1 Rizal St, Poblacion, Makati, Metro Manila, 1210/);
   assert.match(page, /J&amp;T/); assert.match(page, /JT123/);
   assert.match(page, /<dt>Shipped<\/dt><dd>8 Dec 2026<\/dd>/);
-  assert.match(page, /<dt>Subtotal<\/dt><dd>&#8369;800\.00<\/dd>/); assert.match(page, /<dt>Shipping fee<\/dt><dd>₱150\.00<\/dd>/); assert.match(page, /<dt>Total<\/dt><dd>&#8369;950\.00<\/dd>/);
+  assert.doesNotMatch(page, /<dt>Subtotal/); assert.match(page, /<dt>Shipping fee<\/dt><dd>₱150\.00<\/dd>/); assert.match(page, /<dt>Total<\/dt><dd>&#8369;950\.00<\/dd>/);
   assert.match(page, /<dt>Payment<\/dt><dd>Paid &middot; Xendit/);
   assert.match(page, /data-mp-receipt="SO00007">View receipt<\/button>/);
   assert.match(page, /"SO00007":\{"number":"SO00007"[^]*?"courier":"J&T"|"SO00007":\{"number":"SO00007"[^]*?"courier":"J\\u0026T"/);

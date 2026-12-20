@@ -35,18 +35,7 @@
   /* The optional recipient email: "" is fine, anything else must look like an address. */
   function emailOk(text) { var t = String(text || "").trim(); return !t || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t); }
 
-  /* The email typed in "Register new recipient" is kept with that recipient in this browser (the saved recipient has no email field on the server), keyed by the recipient's id.
-     It goes with the order as contact_email when that recipient is chosen; with none, the order's updates go to the account email, as before. */
-  var EMAILS_KEY = "no-shop-recipient-emails";
-  function emailBook() {
-    try { var b = JSON.parse(window.localStorage.getItem(EMAILS_KEY) || "{}"); return b && typeof b === "object" && !Array.isArray(b) ? b : {}; } catch (e) { return {}; }
-  }
-  function emailFor(id) { var v = emailBook()[id]; return typeof v === "string" ? v : ""; }
-  function keepEmail(id, email) {
-    try { var b = emailBook(); if (email) b[id] = email; else delete b[id]; window.localStorage.setItem(EMAILS_KEY, JSON.stringify(b)); } catch (e) { /* storage blocked: the email is not kept */ }
-  }
-
-  window.NOShop = { peso: peso, cartRows: cartRows, mobileOf: mobileOf, emailOk: emailOk, emailFor: emailFor, keepEmail: keepEmail };
+  window.NOShop = { peso: peso, cartRows: cartRows, mobileOf: mobileOf, emailOk: emailOk };
 
   var root = document.getElementById("pp-dash-shop");
   if (!root) return;
@@ -233,7 +222,6 @@
       busy = false; delGo.disabled = false;
       if (!r.ok) { e.textContent = problem(r, "We could not remove this recipient. Please try again."); e.hidden = false; return; }
       recipients = recipients.filter(function (x) { return x.id !== id; });
-      keepEmail(id, "");
       Array.prototype.slice.call(sel.children).forEach(function (o) { if (o.value === id) sel.removeChild(o); });
       sel.value = ""; if (sel.ibSync) sel.ibSync();
       pick("");
@@ -287,13 +275,12 @@
     if (busy) return;
     var a = checkForm(); if (!a) { focusFirst(); return; }
     busy = true; newBtn.disabled = true;
-    D.call("POST", "/recipients", { name: val("sh-name"), mobile: mobileOf(val("sh-mobile")), address: { line: val("sh-line"), barangay: a.barangay, city: a.city, province: a.province, zip: a.zip, landmark: val("sh-landmark") } }).then(function (r) {
+    D.call("POST", "/recipients", { name: val("sh-name"), mobile: mobileOf(val("sh-mobile")), email: val("sh-rec-email"), address: { line: val("sh-line"), barangay: a.barangay, city: a.city, province: a.province, zip: a.zip, landmark: val("sh-landmark") } }).then(function (r) {
       busy = false; newBtn.disabled = false;
       var d = r.data;
       if (!r.ok || !d || typeof d.id !== "string" || !d.address) { formError(problem(r, "We could not save this recipient. Please try again.")); return; }
-      var rec = { id: d.id, name: String(d.name || val("sh-name")), mobile: String(d.mobile || mobileOf(val("sh-mobile"))), address: d.address };
+      var rec = { id: d.id, name: String(d.name || val("sh-name")), mobile: String(d.mobile || mobileOf(val("sh-mobile"))), email: String(d.email || ""), address: d.address };
       recipients.push(rec); addOption(rec);
-      keepEmail(rec.id, val("sh-rec-email"));
       ["sh-name", "sh-mobile", "sh-rec-email", "sh-line", "sh-landmark"].forEach(function (id) { var n = byId(id); if (n) n.value = ""; });
       closeForm();
       sel.value = rec.id; if (sel.ibSync) sel.ibSync();
@@ -387,7 +374,7 @@
     fd.append("address", JSON.stringify(addressFull()));
     fd.append("receiver_name", saved.name);
     fd.append("receiver_mobile", mobileOf(saved.mobile));
-    fd.append("contact_email", emailFor(saved.id));
+    fd.append("recipient_id", saved.id); /* the server uses this recipient's saved email for the order updates; blank keeps the account email */
     return fd;
   }
 

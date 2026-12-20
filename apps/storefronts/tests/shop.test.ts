@@ -46,7 +46,7 @@ const PLAIN = member({ sms_marketing: false, store_owner: false });
 const product = (id: string, over: Record<string, unknown> = {}) => ({ id, code: `C-${id}`, name: `Barley ${id}`, category: "Barley", short_description: "", image_url: null, variant_label: "30 sachets", packaging: "Box", srp_centavos: 100000, price_centavos: 80000, shipping_ready: true, ...over });
 const PRODUCTS: Reply = { status: 200, body: { products: [product("p1"), product("p2", { price_centavos: 100000 }), product("p3", { shipping_ready: false })], discount_pct: 20, currency: "PHP" } };
 const url = "http://www.santetest.com/dashboard/shop/";
-const RECIPIENTS: Reply = { status: 200, body: { recipients: [{ id: "r1", name: "Lola Nena", mobile: "+639181234567", address: { line: "5 Mabini St", barangay: "Poblacion", city: "Makati", province: "Metro Manila", zip: "1210", landmark: "Blue gate" } }] } };
+const RECIPIENTS: Reply = { status: 200, body: { recipients: [{ id: "r1", name: "Lola Nena", mobile: "+639181234567", email: "lola@example.com", address: { line: "5 Mabini St", barangay: "Poblacion", city: "Makati", province: "Metro Manila", zip: "1210", landmark: "Blue gate" } }] } };
 const NO_RECIPIENTS: Reply = { status: 200, body: { recipients: [] } };
 
 test("the Shop page is for an affiliate only: a plain member and a store owner get the neutral 404, signed out goes home", async () => {
@@ -305,6 +305,7 @@ test("the proxy carries Pay again and the saved recipients", async () => {
   assert.equal(planOf("POST", ["orders", "place", "pay"]), null);
   assert.deepEqual(planOf("GET", ["recipients"]), { path: "shop/recipients", payload: {}, multipart: false });
   assert.deepEqual(planOf("POST", ["recipients"], { name: "Ana", mobile: "+639171234567", address: { city: "Makati" }, evil: 1 }), { path: "shop/recipients/add", payload: { name: "Ana", mobile: "+639171234567", address: { city: "Makati" } }, multipart: false });
+  assert.deepEqual(planOf("POST", ["recipients"], { name: "Ana", mobile: "+639171234567", email: "ana@example.com", address: {} })?.payload, { name: "Ana", mobile: "+639171234567", email: "ana@example.com", address: {} });
   assert.deepEqual(planOf("POST", ["recipients", "r1", "archive"]), { path: "shop/recipients/r1/archive", payload: {}, multipart: false });
   assert.equal(planOf("DELETE", ["recipients", "r1"]), null);
   const f = fake({ "member/shop/orders/o1/pay": [{ status: 200, body: { invoice_url: "https://checkout.xendit.co/web/n" } }], "member/shop/recipients/r1/archive": [{ status: 200, body: { archived: true } }] });
@@ -314,22 +315,17 @@ test("the proxy carries Pay again and the saved recipients", async () => {
   assert.equal(arch.status, 200);
 });
 
-test("the recipient's optional email: blank passes, a bad one is refused, a kept one reaches the order, and the script posts it as contact_email", () => {
+test("the recipient's optional email: blank passes, a bad one is refused, nothing is kept in the browser, and the server field is posted and read back", () => {
   const src = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "shop-order.js"), "utf8");
-  const store: Record<string, string> = {};
-  const localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
-  const window: Record<string, unknown> = { localStorage };
+  const window: Record<string, unknown> = {};
   vm.runInNewContext(src, { window, document: { getElementById: () => null } });
-  const S = window.NOShop as { emailOk(t: string): boolean; emailFor(id: string): string; keepEmail(id: string, e: string): void };
+  const S = window.NOShop as { emailOk(t: string): boolean };
   for (const t of ["", "  ", "ana@example.com"]) assert.equal(S.emailOk(t), true, t);
   for (const t of ["ana", "ana@", "ana@example", "a b@c.d"]) assert.equal(S.emailOk(t), false, t);
-  assert.equal(S.emailFor("r1"), ""); // a blank email: the order carries none, so updates go to the account email
-  S.keepEmail("r1", "lola@example.com");
-  assert.equal(S.emailFor("r1"), "lola@example.com");
-  assert.equal(S.emailFor("r2"), "");
-  S.keepEmail("r1", "");
-  assert.equal(S.emailFor("r1"), "");
-  assert.match(src, /fd\.append\("contact_email", emailFor\(saved\.id\)\)/);
+  assert.match(src, /email: val\("sh-rec-email"\)/); // the form sends it to the recipient API
+  assert.match(src, /email: String\(d\.email \|\| ""\)/); // and the saved row reads it back
+  assert.match(src, /fd\.append\("recipient_id", saved\.id\)/); // the order names the recipient; the server picks its email
+  assert.doesNotMatch(src, /localStorage|sessionStorage|contact_email/); // no email kept in the browser, none posted from it
   assert.match(src, /errFor\("receiver_email", "Enter a valid email address\."\)/);
   assert.doesNotMatch(src, /sh-email"/); // nothing in the cart reads an email, so a blank one never blocks Place order
 });

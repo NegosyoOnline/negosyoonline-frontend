@@ -101,14 +101,14 @@ type EventOpts = {
 };
 
 /** ORDERS-MENU MYPURCHASES-ORDER-CARDS (Coach Ed, 2026-12-20): every paid order card has the same five steps. "For Booking" is the existing derived stage (the owner's For booking: paid, waiting for the store to book the courier): it is the
-    current step from payment verified until the shipment is recorded, it turns done together with Shipped and has no date of its own. The backend's four steps (or any card's) are read by label, so a pack card and a shop card draw alike. */
+    current step from payment verified until the shipment is recorded, it turns done together with the shipment and has no date of its own. Step 4 reads "Shipping" while it is the current step (shipped, not yet delivered) and "Shipped" once delivered (MYPURCHASES-FIX-3); Delivered is done (a check) when the order is delivered. The backend's four steps (or any card's) are read by label, so a pack card and a shop card draw alike. */
 export const JOURNEY = ["Order Placed", "Payment Verified", "For Booking", "Shipped", "Delivered"] as const;
 export function journeySteps(src: OrderStep[]): OrderStep[] {
   const at = (label: string) => src.find((s) => s.label === label);
   const done = (label: string) => at(label)?.state === "done";
-  const flags = [true, done("Payment Verified"), done("Shipped"), done("Shipped"), done("Delivered")];
+  const flags = [true, done("Payment Verified"), done("Shipped"), done("Delivered"), done("Delivered")];
   const open = flags.indexOf(false);
-  return JOURNEY.map((label, i) => ({ state: flags[i] ? "done" : i === open ? "current" : "todo", num: i + 1, label, date: i === 2 || !flags[i] ? "" : at(label)?.date ?? "" }));
+  return JOURNEY.map((label, i) => ({ state: flags[i] ? "done" : i === open ? "current" : "todo", num: i + 1, label: i === 3 && !flags[i] && i === open ? "Shipping" : label, date: i === 2 ? "" : i === 3 ? (done("Shipped") ? at("Shipped")?.date ?? "" : "") : !flags[i] ? "" : at(label)?.date ?? "" }));
 }
 
 function event(c: OrderCard, reg: PurchasesArgs["registration"] = undefined, o: EventOpts = {}): Markup {

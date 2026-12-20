@@ -83,10 +83,10 @@ test("ORDERS-MENU-MYPURCHASES-LAYOUT: a member's link orders are mp-event cards 
   /* the steps: Order Placed with its date, then the ones the status reached (the backend sends no later date) */
   assert.match(cards[1], /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Delivered<\/span><\/li>/);
   assert.match(cards[1], /<span class="mp-step-lbl">Order Placed<\/span><span class="mp-step-date">Dec 8<\/span>/);
-  assert.match(cards[3], /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Shipped<\/span><\/li>/);
-  assert.match(cards[3], /mp-step is-current" aria-current="step"><span class="mp-step-dot">5<\/span><span class="mp-step-lbl">Delivered/);
+  assert.match(cards[3], /is-current" aria-current="step"><span class="mp-step-dot">4<\/span><span class="mp-step-lbl">Shipping<\/span>/); // shipped, not delivered: step 4 is current and reads Shipping (MYPURCHASES-FIX-3)
+  assert.match(cards[3], /mp-step is-todo"><span class="mp-step-dot">5<\/span><span class="mp-step-lbl">Delivered/);
   /* MYPURCHASES-ORDER-CARDS: five steps; For Booking is current from payment verified until shipped, done together with Shipped, and has no date */
-  assert.deepEqual([...cards[3].matchAll(/<span class="mp-step-lbl">([^<]+)</g)].map((m) => m[1]), ["Order Placed", "Payment Verified", "For Booking", "Shipped", "Delivered"]);
+  assert.deepEqual([...cards[3].matchAll(/<span class="mp-step-lbl">([^<]+)</g)].map((m) => m[1]), ["Order Placed", "Payment Verified", "For Booking", "Shipping", "Delivered"]);
   assert.match(cards[3], /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">For Booking<\/span><\/li>/);
   assert.match(cards[0], /mp-step is-current" aria-current="step"><span class="mp-step-dot">3<\/span><span class="mp-step-lbl">For Booking/); // paid, waiting for the courier booking (here also needs attention)
   assert.match(cards[3], /<span class="mp-detail">Shipped<\/span>/);

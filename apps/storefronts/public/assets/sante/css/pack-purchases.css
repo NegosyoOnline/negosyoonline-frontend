@@ -51,14 +51,14 @@ a.mp-rcpt { text-decoration: none; display: inline-block; }
    for the rest. Five equal columns, labels wrap, so it fits a 375px phone with no sideways scroll. */
 .mp-steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
 .mp-step { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; font-size: 11px; line-height: 1.25; color: var(--mut); position: relative; min-width: 0; padding: 0 2px; overflow-wrap: anywhere; }
-.mp-step::before { content: ""; position: absolute; top: 9.5px; right: 50%; width: 100%; height: 3px; border-radius: 2px; background: var(--line); }
+.mp-step::before { content: ""; position: absolute; top: 9.5px; right: 50%; width: 100%; height: 3px; border-radius: 2px; background: var(--line); z-index: 0; }
 .mp-step:first-child::before { display: none; }
 .mp-step.is-done + .mp-step.is-done::before, .mp-step.is-done + .mp-step.is-current::before { background: var(--g2); }
 .mp-step-dot { position: relative; z-index: 1; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; border: 2px solid var(--line); background: #fff; color: var(--mut); }
 .mp-step.is-done .mp-step-dot { background: var(--g2); border-color: var(--g2); color: #fff; }
 .mp-step.is-current .mp-step-dot { border-color: var(--g2); color: var(--g2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--g2) 22%, transparent); }
 .mp-step.is-done .mp-step-lbl, .mp-step.is-current .mp-step-lbl { color: var(--g); font-weight: 700; }
-.mp-step.is-todo { opacity: .8; }
+.mp-step.is-todo .mp-step-lbl, .mp-step.is-todo .mp-step-date { opacity: .8; }
 .mp-step-date { font-size: 10px; }
 @media (max-width: 400px) { .mp-step { font-size: 10px; padding: 0; } .mp-step-date { font-size: 9.5px; } }
 

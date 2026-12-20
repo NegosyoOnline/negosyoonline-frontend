@@ -17,11 +17,12 @@ const labelsAndStates = (s: OrderStep[]) => s.map((x) => `${x.label}:${x.state}`
 test("the journey has five steps; For Booking is the current step from payment verified until shipped, done with Shipped, and has no date", () => {
   assert.equal(labelsAndStates(journeySteps(steps("done", "current"))), "Order Placed:done | Payment Verified:current | For Booking:todo | Shipped:todo | Delivered:todo"); // unpaid shape: not shown, but never wrong
   assert.equal(labelsAndStates(journeySteps(steps("done", "done", "current"))), "Order Placed:done | Payment Verified:done | For Booking:current | Shipped:todo | Delivered:todo");
-  assert.equal(labelsAndStates(journeySteps(steps("done", "done", "done", "current"))), "Order Placed:done | Payment Verified:done | For Booking:done | Shipped:done | Delivered:current");
+  assert.equal(labelsAndStates(journeySteps(steps("done", "done", "done", "current"))), "Order Placed:done | Payment Verified:done | For Booking:done | Shipping:current | Delivered:todo");
   assert.equal(labelsAndStates(journeySteps(steps("done", "done", "done", "done"))), "Order Placed:done | Payment Verified:done | For Booking:done | Shipped:done | Delivered:done");
   const done = journeySteps(steps("done", "done", "done", "done"));
   assert.deepEqual(done.map((s) => s.num), [1, 2, 3, 4, 5]);
   assert.equal(done[2]!.date, ""); assert.equal(done[3]!.date, "2026-12-01"); // For Booking keeps no date of its own
+  assert.equal(journeySteps(steps("done", "done", "done", "current"))[3]!.date, "2026-12-01", "Shipping keeps the ship date");
   assert.equal(done[1]!.date, "2026-12-01");
 });
 
@@ -163,4 +164,25 @@ test("View Details: a Courier row \"<tracking> (J&T)\" linking to J&T in a new t
   assert.match(s, /<dt>Courier<\/dt><dd><a class="mp-track"[^>]*>JT99 \(J&amp;T\)<\/a>/);
   assert.doesNotMatch(s, /<dt>Subtotal/);
   assert.doesNotMatch(page([], { shop: [row], affiliate: true }), /<dt>Courier/);
+});
+
+/* MYPURCHASES-FIX-3 (Coach Ed, 2026-12-20): step 4 reads Shipping while current and Shipped once delivered; Delivered shows a check when delivered; no line through any circle. */
+test("step 4 reads Shipping while it is the current step and Shipped once delivered; step 5 is a check when delivered, never a numbered current circle", () => {
+  const shipping = page([pack({ steps: steps("done", "done", "done", "current") })]);
+  assert.match(shipping, /is-current" aria-current="step"><span class="mp-step-dot">4<\/span><span class="mp-step-lbl">Shipping<\/span>/);
+  assert.match(shipping, /is-todo"><span class="mp-step-dot">5<\/span><span class="mp-step-lbl">Delivered/);
+  assert.doesNotMatch(shipping, /mp-step-lbl">Shipped</);
+  const delivered = page([pack({ steps: steps("done", "done", "done", "done") })]);
+  assert.match(delivered, /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Shipped<\/span>/);
+  assert.match(delivered, /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Delivered<\/span>/);
+  assert.doesNotMatch(delivered, /mp-step-dot">5<|aria-current/);
+  assert.doesNotMatch(delivered, /mp-step-lbl">Shipping</);
+});
+
+test("the connecting line never shows through a circle: every state's circle is opaque and above the line, and no step is dimmed as a whole", () => {
+  const css = read("css/pack-purchases.css");
+  assert.match(css, /\.mp-step::before \{[^}]*z-index: 0;/);
+  assert.match(css, /\.mp-step-dot \{[^}]*position: relative; z-index: 1;[^}]*background: #fff;/);
+  assert.match(css, /\.mp-step\.is-done \.mp-step-dot \{ background: var\(--g2\)/);
+  assert.doesNotMatch(css, /\.mp-step\.is-todo \{[^}]*opacity/, "an opacity on the whole step makes it a stacking context that paints the next line over its circle");
 });

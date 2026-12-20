@@ -213,7 +213,7 @@ test("an affiliate with no order keeps the promo; My Purchases opens for them (O
   assert.match(body, /<ol class="mp-steps" aria-label="Order progress">/);
   assert.match(body, /mp-step is-done">[^]*?Shipped<\/span><span class="mp-step-date">Dec 3<\/span>/);
   assert.match(body, /id="order-o2"/); assert.match(body, /id="order-o1"/); // the anchor Xendit's return and the old order page go to
-  assert.match(body, /<span class="mp-step-lbl">For Booking<\/span><\/li>/);
+  assert.match(body, /<span class="mp-step-lbl">(?:For Booking|Booked)<\/span><\/li>/);
   assert.match(body, /<span class="mp-step-lbl">Delivered<\/span><span class="mp-step-date">Dec 6<\/span>/);
   assert.match(body, /<span class="mp-amt">&#8369;2,500\.00<\/span>/);
   assert.match(body, /Delivered &middot; J&amp;T &middot; Tracking# JT123/);

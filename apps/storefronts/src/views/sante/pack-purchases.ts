@@ -92,8 +92,10 @@ type EventOpts = {
   items?: Markup;
   /** Extra rows of the View Details list, before the shipping fee, waybill and address. */
   rows?: Markup;
-  /** Extra rows after the address (dates, a note). */
+  /** Extra rows after the address (a note). */
   more?: Markup;
+  /** MYPURCHASES-FIX-4 row slots: View Details reads Placed, Item, Shipping fee, Total, Payment, Courier, Deliver to, Shipped, Delivered. */
+  placed?: Markup; total?: Markup; payment?: Markup; shipped?: Markup; delivered?: Markup;
   /** Inside View Details, after the list (the actions). */
   after?: Markup;
   /** In the bottom row, before View receipt (Continue to payment, Pay again). */
@@ -102,13 +104,13 @@ type EventOpts = {
 
 /** ORDERS-MENU MYPURCHASES-ORDER-CARDS (Coach Ed, 2026-12-20): every paid order card has the same five steps. "For Booking" is the existing derived stage (the owner's For booking: paid, waiting for the store to book the courier): it is the
     current step from payment verified until the shipment is recorded, it turns done together with the shipment and has no date of its own. Step 4 reads "Shipping" while it is the current step (shipped, not yet delivered) and "Shipped" once delivered (MYPURCHASES-FIX-3); Delivered is done (a check) when the order is delivered. The backend's four steps (or any card's) are read by label, so a pack card and a shop card draw alike. */
-export const JOURNEY = ["Order Placed", "Payment Verified", "For Booking", "Shipped", "Delivered"] as const;
+export const JOURNEY = ["Order Placed", "Payment Verified", "Booked", "Shipped", "Delivered"] as const;
 export function journeySteps(src: OrderStep[]): OrderStep[] {
   const at = (label: string) => src.find((s) => s.label === label);
   const done = (label: string) => at(label)?.state === "done";
   const flags = [true, done("Payment Verified"), done("Shipped"), done("Delivered"), done("Delivered")];
   const open = flags.indexOf(false);
-  return JOURNEY.map((label, i) => ({ state: flags[i] ? "done" : i === open ? "current" : "todo", num: i + 1, label: i === 3 && !flags[i] && i === open ? "Shipping" : label, date: i === 2 ? "" : i === 3 ? (done("Shipped") ? at("Shipped")?.date ?? "" : "") : !flags[i] ? "" : at(label)?.date ?? "" }));
+  return JOURNEY.map((label, i) => ({ state: flags[i] ? "done" : i === open ? "current" : "todo", num: i + 1, label: !flags[i] && i === open && i === 2 ? "For Booking" : i === 2 ? "Booked" : i === 3 && !flags[i] && i === open ? "Shipping" : label, date: i === 2 ? "" : i === 3 ? (done("Shipped") ? at("Shipped")?.date ?? "" : "") : !flags[i] ? "" : at(label)?.date ?? "" }));
 }
 
 function event(c: OrderCard, reg: PurchasesArgs["registration"] = undefined, o: EventOpts = {}): Markup {
@@ -134,12 +136,14 @@ function event(c: OrderCard, reg: PurchasesArgs["registration"] = undefined, o: 
   const detail = html`<details class="mp-fold"${open ? html` open` : ""}>
     <summary class="mp-fold-sum" aria-expanded="${open ? "true" : "false"}">View Details</summary>
     <dl class="mp-dl">
+      ${o.placed ?? ""}
       <div><dt>Item</dt><dd>${o.items ?? (c.item_lines.length ? c.item_lines.map((l) => html`<span class="mp-dd">&times;${l.qty} ${l.name}</span>`) : c.headline)}</dd></div>
       ${o.rows ?? ""}
       ${c.shipping_label ? html`<div><dt>Shipping fee</dt><dd>${c.shipping_label}</dd></div>` : ""}
+      ${o.total ?? ""}${o.payment ?? ""}
       ${c.tracking ? html`<div><dt>Courier</dt><dd>${!c.courier || isJnt(c.courier) ? html`<a class="mp-track" href="${JNT_TRACK_URL}" target="_blank" rel="noopener noreferrer">${c.tracking} (J&amp;T)</a>` : html`${c.tracking} (${c.courier})`}</dd></div>` : ""}
       ${c.address ? html`<div><dt>Deliver to</dt><dd>${c.receiver_name}${c.receiver_mobile ? html` &middot; ${c.receiver_mobile}` : ""}<br>${c.address}</dd></div>` : ""}
-      ${o.more ?? ""}
+      ${o.shipped ?? ""}${o.delivered ?? ""}${o.more ?? ""}
       ${m ? html`<div><dt>Membership</dt><dd><b>${!m.registered && reg ? reg.label || m.label : m.label}</b><br>${m.registered ? REGISTERED_LINE : reg && reg.line ? reg.line : m.line}${m.registered && m.sante_member_id ? html`<br>Member / Reference ID ${m.sante_member_id}` : ""}</dd></div>` : ""}
     </dl>
     ${regForm ?? ""}${o.after ?? ""}
@@ -147,7 +151,7 @@ function event(c: OrderCard, reg: PurchasesArgs["registration"] = undefined, o: 
   return html`<article class="mp-event${cls}" id="${o.id ?? `order-${c.order_number}`}"${o.attrs ?? ""}>
   <div class="mp-event-top">
     <b>${c.headline}</b>
-    <span class="mp-pill mp-pill-${p.cls}">${p.label}</span>
+    ${p.label === "Paid" ? "" : html`<span class="mp-pill mp-pill-${p.cls}">${p.label}</span>`}
     <span class="mp-event-date">${shortDate(c.created_at)}</span>
   </div>
   <div class="mp-event-mid">${c.order_number} &middot; ${c.payment_label}${o.mid ?? ""}${m?.registered ? html` &middot; <span class="mp-joined">Membership registered</span>` : ""}</div>
@@ -223,8 +227,11 @@ function personalEvent(r: ShopOrderRow, k: PersonalKind, d: ShopOrderDetail | nu
   return event(c, undefined, {
     pill: p, paid: verified, body, act, items, id: `order-${r.id}`,
     attrs: safe(` data-mp-order="${escapeHtml(r.id)}"${waiting ? ` data-mp-poll="1" data-mp-status="${escapeHtml(st)}" data-mp-status-path="${escapeHtml(`${k.api}/orders/${r.id}`)}"` : ""}`),
-    rows: html`${row("Placed", manilaWhen(r.created_at))}${row("Payment", html`${p.label} &middot; Xendit (${SHOP_PAYMENT.label})`)}`,
-    more: html`${row("Total", html`&#8369;${pesoText(r.total_centavos)}`)}${d?.shipped_on && dayOf(d.shipped_on) ? row("Shipped", dayOf(d.shipped_on)) : ""}${d?.delivered_on && dayOf(d.delivered_on) ? row("Delivered", dayOf(d.delivered_on)) : ""}`,
+    placed: row("Placed", manilaWhen(r.created_at)),
+    total: row("Total", html`&#8369;${pesoText(r.total_centavos)}`),
+    payment: row("Payment", html`${p.label} &middot; Xendit (${SHOP_PAYMENT.label})`),
+    shipped: d?.shipped_on && dayOf(d.shipped_on) ? row("Shipped", dayOf(d.shipped_on)) : "",
+    delivered: d?.delivered_on && dayOf(d.delivered_on) ? row("Delivered", dayOf(d.delivered_on)) : "",
   });
 }
 

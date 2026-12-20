@@ -83,13 +83,17 @@
     root.appendChild(el("div", "mp-rc-rule"));
 
     var body = el("div", "mp-rc-body");
-    if (paid) body.appendChild(el("div", "mp-rc-stamp", "PAID"));
     var grid = el("div", "mp-rc-grid");
     if (has(r.received_from)) grid.appendChild(field("Received from", r.received_from));
     if (has(r.placed_at)) grid.appendChild(field("Date placed", when(r.placed_at)));
     if (has(r.method)) grid.appendChild(field("Payment method", r.method));
     var p = pill(r);
-    if (p) grid.appendChild(field("Status", p));
+    if (p) {
+      var sf = field("Status", p);
+      /* the PAID stamp sits in the Status field, beside the Paid pill, so it never covers another value (MYPURCHASES-FIX-4) */
+      if (paid) { sf.className += " mp-rc-field-stamped"; sf.appendChild(el("div", "mp-rc-stamp", "PAID")); }
+      grid.appendChild(sf);
+    } else if (paid) body.appendChild(el("div", "mp-rc-stamp", "PAID"));
     body.appendChild(grid);
 
     (r.items || []).forEach(function (it) {

@@ -15,10 +15,10 @@ const steps = (...states: string[]): OrderStep[] => ["Order Placed", "Payment Ve
 const labelsAndStates = (s: OrderStep[]) => s.map((x) => `${x.label}:${x.state}`).join(" | ");
 
 test("the journey has five steps; For Booking is the current step from payment verified until shipped, done with Shipped, and has no date", () => {
-  assert.equal(labelsAndStates(journeySteps(steps("done", "current"))), "Order Placed:done | Payment Verified:current | For Booking:todo | Shipped:todo | Delivered:todo"); // unpaid shape: not shown, but never wrong
+  assert.equal(labelsAndStates(journeySteps(steps("done", "current"))), "Order Placed:done | Payment Verified:current | Booked:todo | Shipped:todo | Delivered:todo"); // unpaid shape: not shown, but never wrong
   assert.equal(labelsAndStates(journeySteps(steps("done", "done", "current"))), "Order Placed:done | Payment Verified:done | For Booking:current | Shipped:todo | Delivered:todo");
-  assert.equal(labelsAndStates(journeySteps(steps("done", "done", "done", "current"))), "Order Placed:done | Payment Verified:done | For Booking:done | Shipping:current | Delivered:todo");
-  assert.equal(labelsAndStates(journeySteps(steps("done", "done", "done", "done"))), "Order Placed:done | Payment Verified:done | For Booking:done | Shipped:done | Delivered:done");
+  assert.equal(labelsAndStates(journeySteps(steps("done", "done", "done", "current"))), "Order Placed:done | Payment Verified:done | Booked:done | Shipping:current | Delivered:todo");
+  assert.equal(labelsAndStates(journeySteps(steps("done", "done", "done", "done"))), "Order Placed:done | Payment Verified:done | Booked:done | Shipped:done | Delivered:done");
   const done = journeySteps(steps("done", "done", "done", "done"));
   assert.deepEqual(done.map((s) => s.num), [1, 2, 3, 4, 5]);
   assert.equal(done[2]!.date, ""); assert.equal(done[3]!.date, "2026-12-01"); // For Booking keeps no date of its own
@@ -185,4 +185,40 @@ test("the connecting line never shows through a circle: every state's circle is 
   assert.match(css, /\.mp-step-dot \{[^}]*position: relative; z-index: 1;[^}]*background: #fff;/);
   assert.match(css, /\.mp-step\.is-done \.mp-step-dot \{ background: var\(--g2\)/);
   assert.doesNotMatch(css, /\.mp-step\.is-todo \{[^}]*opacity/, "an opacity on the whole step makes it a stacking context that paints the next line over its circle");
+});
+
+/* MYPURCHASES-FIX-4 (Coach Ed, 2026-12-20). */
+test("step 3 reads For Booking while it is the current step and Booked once completed", () => {
+  const cur = page([pack({ steps: steps("done", "done", "current") })]);
+  assert.match(cur, /is-current" aria-current="step"><span class="mp-step-dot">3<\/span><span class="mp-step-lbl">For Booking<\/span>/);
+  const booked = page([pack({ steps: steps("done", "done", "done", "current") })]);
+  assert.match(booked, /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Booked<\/span>/);
+  assert.doesNotMatch(booked, /mp-step-lbl">For Booking</);
+});
+
+test("a paid card has no green Paid pill; other status pills stay", () => {
+  const paid = page([pack()]);
+  assert.doesNotMatch(paid, /mp-pill mp-pill-ok">Paid</);
+  assert.match(paid, /data-mp-receipt="SP-1001">View receipt/);
+  assert.match(page([pack({ payment_status: "awaiting_xendit", awaiting_payment: true })]), /mp-pill mp-pill-warn">Waiting for payment</);
+  assert.match(page([pack({ payment_status: "pending_review", under_review: true })]), /mp-pill mp-pill-warn">Under review</);
+});
+
+test("View Details rows: Placed, Item, Shipping fee, Total, Payment, Courier, Deliver to, Shipped, Delivered", async () => {
+  const mod = await import("../src/views/sante/pack-purchases.ts");
+  const row = { id: "o9", order_number: "SO9", status: "delivered", payment_status: "verified", payment_state: "verified", subtotal_centavos: 1000, shipping_charged_centavos: 100, total_centavos: 1100, created_at: "2026-12-07T03:04:00Z", currency: "PHP" };
+  const det = { courier: "J&T", tracking_no: "JT123", delivery_address: "1 Main St", receiver_name: "Ana", receiver_mobile: "0917", shipped_on: "2026-12-08T03:00:00Z", delivered_on: "2026-12-09T03:00:00Z", lines: [] };
+  const h = String(mod.purchasesTimeline({ cards: [], name: "Juan", tier: "member", store: "Santé", noPurchaseLine: "x", shop: [row], shopDetails: { o9: det }, affiliate: true } as never));
+  const dts = [...h.matchAll(/<dt>([^<]+)<\/dt>/g)].map((m) => m[1]);
+  assert.deepEqual(dts, ["Placed", "Item", "Shipping fee", "Total", "Payment", "Courier", "Deliver to", "Shipped", "Delivered"]);
+  assert.deepEqual([...page([pack({ tracking: "JT1", courier: "J&T", address: "x" })]).matchAll(/<dt>([^<]+)<\/dt>/g)].map((m) => m[1]), ["Item", "Shipping fee", "Courier", "Deliver to"]);
+});
+
+test("the receipt's PAID stamp sits in the Status field, not over the Date placed value", () => {
+  const js = read("js/pack-receipt.js"), css = read("css/pack-receipt.css");
+  assert.match(js, /mp-rc-field-stamped[^]*appendChild\(el\("div", "mp-rc-stamp", "PAID"\)\)/);
+  assert.doesNotMatch(js, /body\.appendChild\(el\("div", "mp-rc-stamp", "PAID"\)\);\n\s*var grid/);
+  assert.match(css, /\.mp-rc-field-stamped \{ position: relative; \}/);
+  assert.match(css, /\.mp-rc-stamp \{ position: absolute; top: 50%; right: 6px;/);
+  assert.doesNotMatch(css, /\.mp-rc-stamp \{[^}]*top: 34px/);
 });

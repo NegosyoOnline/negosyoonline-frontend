@@ -52,7 +52,7 @@ export function productCard(p: ShopProduct): Markup {
 }
 
 function field(id: string, label: string, name: string, extra: Markup = html``, required = true): Markup {
-  return html`<div class="fld"><label for="${id}">${label}${required ? " *" : ""}</label><input class="inp" id="${id}" name="${name}" ${extra}><p class="err" data-sh-err="${name}" hidden></p></div>`;
+  return html`<div class="fld"><label for="${id}">${label}${required ? " *" : html` <span class="sh-muted">(optional)</span>`}</label><input class="inp" id="${id}" name="${name}" ${extra}><p class="err" data-sh-err="${name}" hidden></p></div>`;
 }
 
 export type ShopPageInput = { products: ShopProduct[]; recipients: ShopRecipient[]; idempotency_key: string; name: string; mobile: string };

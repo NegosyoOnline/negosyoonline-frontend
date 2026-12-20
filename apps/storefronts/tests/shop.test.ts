@@ -92,7 +92,7 @@ test("the cart panel, the recipient, the Xendit payment note and the confirm mod
   assert.match(page, /data-pp-address/);
   // the cart has no email field; the optional Email sits in the recipient form, directly below Mobile number, with no asterisk
   assert.doesNotMatch(page, /Email for order updates|id="sh-email"|name="contact_email"|ana@example\.test/);
-  assert.match(page, /<label for="sh-rec-email">Email<\/label><input class="inp" id="sh-rec-email" name="receiver_email" type="email"/);
+  assert.match(page, /<label for="sh-rec-email">Email <span class="sh-muted">\(optional\)<\/span><\/label><input class="inp" id="sh-rec-email" name="receiver_email" type="email"/);
   assert.ok(page.indexOf('id="sh-mobile"') < page.indexOf('id="sh-rec-email"') && page.indexOf('id="sh-rec-email"') < page.indexOf('name="province"'));
   assert.ok(page.indexOf('id="sh-rec-form"') < page.indexOf('id="sh-rec-email"') && page.indexOf('id="sh-rec-email"') < page.indexOf('id="sh-new-recipient"'));
   assert.doesNotMatch(page, /value="Ana Santos"/); // the recipient form starts empty: a recipient is chosen or registered, as TWCinc

@@ -6,11 +6,11 @@ import path from "node:path";
 import vm from "node:vm";
 import { randomBytes } from "node:crypto";
 import { CAMPAIGN_XMAS, cartTotals, parseGifts, parseState, saleApi, type SaleState } from "../src/lib/sale-1212.ts";
-import { VIEW_XMAS, giftText, saleOrderContent, saleSection, startDay } from "../src/views/sante/sale-1212.ts";
+import { VIEW_XMAS, giftText, saleSection, startDay } from "../src/views/sante/sale-1212.ts";
 import { saleOrderPage, saleReturnPage } from "../src/lib/sale-orders-flow.ts";
+import { purchasesTimeline } from "../src/views/sante/pack-purchases.ts";
 import { homePage, pickSale, purchasesPage } from "../src/lib/dashboard-flow.ts";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
-import { purchasesTimeline } from "../src/views/sante/pack-purchases.ts";
 import { parseOrder, type ShopOrderRow } from "../src/lib/shop-types.ts";
 import { SITE } from "./site.ts";
 
@@ -156,23 +156,26 @@ const DETAIL = {
   ],
 };
 
-test("order page: gift lines show as FREE <name> at 0, the order links use sale-xmas", async () => {
-  const f = fake({ "member/me": [ME], "sale-xmas/orders/ord_9": [{ status: 200, body: DETAIL }] });
-  const html = await (await saleOrderPage(dashOf(f, new Request("http://www.santetest.com/")), "ord_9", CAMPAIGN_XMAS)).text();
-  assert.equal(f.calls.at(-1)!.path, "sale-xmas/orders/ord_9");
-  assert.match(html, /<li class="sh-line"><span class="sh-line-n">Premium Gift Pack/);
-  assert.match(html, /<li class="sh-line sh-line-gift"><span class="sh-line-n">FREE Shaker<small> &times; 1<\/small><\/span><span class="sh-line-p"><\/span><span class="sh-line-t">₱0\.00<\/span>/);
-  assert.match(html, /<li class="sh-line sh-line-gift"><span class="sh-line-n">FREE Electric Mixer</); // a name without the word gets it
-  const waiting = saleOrderContent(parseOrder({ ...DETAIL, payment_state: "awaiting_payment", invoice_url: "https://checkout.xendit.co/web/x" })!, VIEW_XMAS).value;
-  assert.match(waiting, /href="\/dashboard\/sale-xmas\/orders\/ord_9\/">refresh this page/);
-  // the 12.12 page is unchanged for an ordinary line
-  assert.doesNotMatch(saleOrderContent(parseOrder({ ...DETAIL, lines: [DETAIL.lines[0]] })!).value, /sh-line-gift/);
+test("the old Christmas order page redirects to the order's card in My Purchases; the Xendit return too", async () => {
+  const f = fake({ "member/me": [ME] });
+  const res = await saleOrderPage(dashOf(f, new Request("http://www.santetest.com/")), "ord_9");
+  assert.equal(res.status, 308);
+  assert.equal(res.headers.get("location"), "/dashboard/purchases/#order-ord_9");
+  const to = (u: string) => saleReturnPage(dashOf(fake({}), new Request(u))).headers.get("location");
+  assert.equal(to("http://www.santetest.com/dashboard/sale-xmas/return/?order=ord_9"), "/dashboard/purchases/#order-ord_9");
+  assert.equal(to("http://www.santetest.com/dashboard/sale-xmas/return/?order=../x"), "/dashboard/purchases/");
 });
 
-test("the Xendit return goes to the Christmas order page", () => {
-  const to = (u: string) => saleReturnPage(dashOf(fake({}), new Request(u)), CAMPAIGN_XMAS).headers.get("location");
-  assert.equal(to("http://www.santetest.com/dashboard/sale-xmas/return/?order=ord_9"), "/dashboard/sale-xmas/orders/ord_9/");
-  assert.equal(to("http://www.santetest.com/dashboard/sale-xmas/return/?order=../x"), "/dashboard/purchases/");
+test("My Purchases: a Christmas order's View Details lists the gifts as FREE <name> at 0, and its receipt carries them", () => {
+  const d = parseOrder(DETAIL)!;
+  const row = { id: d.id, order_number: d.order_number, status: d.status, payment_status: d.payment_status, payment_state: d.payment_state, subtotal_centavos: d.subtotal_centavos, shipping_charged_centavos: 0, total_centavos: d.total_centavos, created_at: d.created_at };
+  const h = String(purchasesTimeline({ cards: [], name: "Juan", tier: "member", store: "Santé", noPurchaseLine: "x", xmas: [row], shopDetails: { [d.id]: d } }));
+  assert.match(h, /id="order-ord_9"/);
+  assert.match(h, /&times;1 Premium Gift Pack &middot; <s class="mp-srp">&#8369;5,600\.00<\/s> &#8369;2,240\.00/);
+  assert.match(h, /&times;1 FREE Shaker &middot; &#8369;0\.00/);
+  assert.match(h, /&times;1 FREE Electric Mixer/); // a name without the word gets it
+  assert.match(h, /data-mp-receipt="XM-0001">View receipt<\/button>/);
+  assert.match(h, /"name":"FREE Shaker","qty":1,"unit_price":"0\.00"/);
 });
 
 /* ---- the Home picks one block ---- */
@@ -211,8 +214,9 @@ const timeline = (sales?: ShopOrderRow[], xmas?: ShopOrderRow[], shop?: ShopOrde
 test("My Purchases: a Christmas order is a card linked to sale-xmas, with both campaigns and shop orders sorted together and paid ones counted", () => {
   const h = timeline([row()], [row({ id: "ord_9", order_number: "XM-0001", created_at: "2026-12-20T05:00:00Z", total_centavos: 224000 }), row({ id: "ord_8", order_number: "XM-0002", created_at: "2026-12-21T05:00:00Z", payment_state: "awaiting_payment", total_centavos: 118400 })], [row({ id: "shp_1", order_number: "AS-0001", created_at: "2026-12-01T05:00:00Z", total_centavos: 100000 })]);
   assert.match(h, /Christmas Wellness Gift Sale order/); assert.match(h, /12\.12 Mega Sale order/); assert.match(h, /Affiliate Shop order/);
-  assert.match(h, /class="mp-rcpt" href="\/dashboard\/sale-xmas\/orders\/ord_9\/">View order<\/a>/);
-  assert.match(h, /class="mp-rcpt" href="\/dashboard\/sale-1212\/orders\/ord_1\/">View order<\/a>/);
+  assert.match(h, /id="order-ord_9"[^>]*>[^]*?data-mp-receipt="XM-0001">View receipt<\/button>/); // anchored at its id; no separate order page
+  assert.match(h, /id="order-ord_1"/); assert.match(h, /data-mp-poll="1" data-mp-status="awaiting_payment" data-mp-status-path="\/dashboard\/sale-xmas\/api\/orders\/ord_8"/);
+  assert.doesNotMatch(h, /View order|\/orders\/ord_9\//);
   assert.equal((h.match(/Includes your FREE gifts\./g) ?? []).length, 2);
   assert.ok(h.indexOf("XM-0002") < h.indexOf("XM-0001") && h.indexOf("XM-0001") < h.indexOf("S12-0001") && h.indexOf("S12-0001") < h.indexOf("AS-0001"));
   assert.match(h, /Total Payment<\/span><b>&#8369;4,920\.00/); // 1,680 + 2,240 + 1,000; the order awaiting payment is not counted

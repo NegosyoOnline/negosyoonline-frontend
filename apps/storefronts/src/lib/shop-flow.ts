@@ -5,12 +5,12 @@ import { randomBytes } from "node:crypto";
 import { redirect } from "./member.ts";
 import { session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import { isAffiliate, type Member } from "./django.ts";
-import { htmlResponse } from "./html.ts";
+import { htmlResponse, type Markup } from "./html.ts";
 import { memberShop, planOf, SHOP_ROUTES } from "./member-shop.ts";
-import { parseOrder, parseOrders, parseProducts, parseRecipients } from "./shop-types.ts";
+import { parseProducts, parseRecipients } from "./shop-types.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { chrome, memberDocument, PURCHASES_PATH } from "../views/sante/member.ts";
-import { ORDERS_STYLES, SHOP_ORDERS_PATH, SHOP_SCRIPTS, SHOP_STYLES, orderContent, ordersContent, shopContent } from "../views/sante/shop.ts";
+import { SHOP_SCRIPTS, SHOP_STYLES, shopContent } from "../views/sante/shop.ts";
 
 export { isAffiliate };
 
@@ -23,7 +23,7 @@ async function gate(d: Dash): Promise<Gate> {
 }
 
 const args = (d: Dash) => ({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip });
-const doc = (d: Dash, g: { member: Member }, title: string, content: ReturnType<typeof ordersContent>, scripts: string[], styles: string[]) =>
+const doc = (d: Dash, g: { member: Member }, title: string, content: Markup, scripts: string[], styles: string[]) =>
   htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: g.member.full_name, current: "shop", content, scripts, styles }));
 
 /** Django's answer for a read: the body, or the response that ends the request (401 signed out, 404 neutral, anything else try again). */
@@ -50,12 +50,12 @@ export async function shopPage(d: Dash): Promise<Response> {
   return doc(d, g, "Shop", content, SHOP_SCRIPTS, SHOP_STYLES);
 }
 
-/** GET /dashboard/shop/return/?order=<id>: where Xendit sends the buyer back. It goes to the order page, behind the same gate. */
+/** GET /dashboard/shop/return/?order=<id>: where Xendit sends the buyer back. It goes to My Purchases at that order's card (MYPURCHASES-ORDER-CARDS: no thank-you page), behind the same gate. It does nothing else: the order's state is read there. */
 export async function shopReturnPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   const id = new URL(d.call.request.url).searchParams.get("order") ?? "";
-  return redirect(/^[A-Za-z0-9_-]{1,64}$/.test(id) ? `${SHOP_ORDERS_PATH}${id}/` : SHOP_ORDERS_PATH);
+  return redirect(/^[A-Za-z0-9_-]{1,64}$/.test(id) ? `${PURCHASES_PATH}#order-${id}` : PURCHASES_PATH);
 }
 
 /** GET /dashboard/shop/orders/: the affiliate's order list is now My Purchases (ORDERS-MENU, z8uq9mwhfr), where their Affiliate Shop orders sit on the same timeline as a member's. The old address redirects there,
@@ -66,16 +66,12 @@ export async function shopOrdersPage(d: Dash): Promise<Response> {
   return redirect(PURCHASES_PATH, 308);
 }
 
-/** GET /dashboard/shop/orders/<id>/: one of the affiliate's orders. */
+/** GET /dashboard/shop/orders/<id>/: the separate order page is gone (MYPURCHASES-ORDER-CARDS, Coach Ed, 2026-12-20): the order's details are the View Details of its card in My Purchases. The old address redirects to that card, behind the same affiliate gate. */
 export async function shopOrderPage(d: Dash, id: string): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return neutralNotFound();
-  const r = await read(d, SHOP_ROUTES.order(id));
-  if ("response" in r) return r.response;
-  const order = parseOrder(r.body);
-  if (!order) return tryAgain();
-  return doc(d, g, `Order ${order.order_number}`, orderContent(order), ["js/shop-return.js"], ORDERS_STYLES);
+  return redirect(`${PURCHASES_PATH}#order-${id}`, 308);
 }
 
 const json = (body: unknown, status: number): Response =>

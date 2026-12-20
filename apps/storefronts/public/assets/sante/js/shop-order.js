@@ -43,7 +43,7 @@
   var API = root.getAttribute("data-owner-api") || "/dashboard/shop/api";
   var IDEM = root.getAttribute("data-idem") || "";
   var MAXQ = parseInt(root.getAttribute("data-max-qty") || "99", 10);
-  var ORDERS = root.getAttribute("data-orders") || "/dashboard/shop/orders/";
+  var ORDERS = root.getAttribute("data-orders") || "/dashboard/purchases/#order-"; /* My Purchases at the order's card (MYPURCHASES-ORDER-CARDS): the separate order page is gone */
   var DOWN = "We could not reach the server. Please check your connection and try again.";
 
   var saved = null, recipients = [];
@@ -357,7 +357,7 @@
     closeModal("sh-confirm");
     show(byId("sh-form"), false);
     setText("sh-placed-no", order.order_number);
-    var orderPage = ORDERS + encodeURIComponent(order.order_id) + "/", target = typeof order.invoice_url === "string" && /^https:\/\//.test(order.invoice_url) ? order.invoice_url : orderPage;
+    var orderPage = ORDERS + encodeURIComponent(order.order_id), target = typeof order.invoice_url === "string" && /^https:\/\//.test(order.invoice_url) ? order.invoice_url : orderPage;
     var a = byId("sh-placed-link"); if (a) a.setAttribute("href", target);
     var p = byId("sh-placed"); p.hidden = false;
     var h = byId("sh-placed-h"); if (h) h.focus();

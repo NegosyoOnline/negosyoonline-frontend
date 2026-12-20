@@ -1,4 +1,4 @@
-/* One 12.12 order, /dashboard/sale-1212/orders/<id>/ (ClickUp z8uq9mr0fk). */
+/* The old 12.12 order page, /dashboard/sale-1212/orders/<id>/: it redirects to the order's card in My Purchases (MYPURCHASES-ORDER-CARDS). */
 import { dashGet } from "../../../../../lib/dashboard-route.ts";
 import { saleOrderPage } from "../../../../../lib/sale-orders-flow.ts";
 import { neutralNotFound } from "../../../../../views/neutral.ts";

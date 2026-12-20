@@ -110,6 +110,9 @@ const args = (d: Dash): Args => ({ host: d.call.host, visitor_ip: d.call.visitor
 type CardInfo = { since: string; username: string };
 type Over = { pack_errors?: PanelErrors; reg_errors?: PanelErrors; posted?: Record<string, string> };
 
+/** The page's own script (one View Details open at a time, no ring after a click, the unpaid orders' refresh and Pay buttons) and the receipt dialog's. */
+const PURCHASES_SCRIPTS = ["js/pack-purchases.js", "js/pack-receipt.js"];
+
 function render(
   d: Dash, member: Member, pack: MemberPack | null, reg: RegistrationCard | null, mobile: MobileCheck, over: Over, status = 200,
   terms: TermsVersion | null = null, order: OrderCard | null = null, all: OrderCard[] | null = [], sales: ShopOrderRow[] = [], shop: ShopOrderRow[] = [], xmas: ShopOrderRow[] = [], link: LinkOrder[] = [], shopDetails: Record<string, ShopOrderDetail> = {}, card: CardInfo = { since: "", username: "" },
@@ -128,7 +131,7 @@ function render(
   /* ORDERS-MENU (z8uq9mwhfr): a member's orders from their link are cards of the same timeline (ORDERS-MENU-MYPURCHASES-LAYOUT); their actions (Add shipping details, Update) need the pop-up script and host only when there is such a card. */
   const hasLink = link.length > 0;
   const content = html`<div class="pd" id="pp-dash-purchases">${purchasesHero()}${pack ? panels : all === null ? noPurchaseCard() : html``}${timeline}${hasLink ? salesHost() : ""}</div>`;
-  return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...new Set([...scripts, "js/pack-receipt.js", ...(hasLink ? SALES_SCRIPTS : [])])], styles: [...new Set([...(selectOpen ? ["css/pack-select.css"] : []), ...(addressOpen ? ["css/pack-picker.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css", ...(hasLink ? SALES_STYLES : [])])] }), status);
+  return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [...new Set([...scripts, ...PURCHASES_SCRIPTS, ...(hasLink ? SALES_SCRIPTS : [])])], styles: [...new Set([...(selectOpen ? ["css/pack-select.css"] : []), ...(addressOpen ? ["css/pack-picker.css"] : []), "css/pack-purchases.css", "css/pack-receipt.css", ...(hasLink ? SALES_STYLES : [])])] }), status);
 }
 
 /** The Home: the hero, the Announcements & promos panel (nothing when there are none) and the slots M3 fills. A member whose order
@@ -230,11 +233,23 @@ async function linkOrdersRead(d: Dash): Promise<LinkOrder[]> {
   return rows;
 }
 
-/** Each paid Affiliate Shop order's own read (its dates, courier and delivery address), by order id: the tracker steps need them. At most 20 reads; a failed read leaves that order's steps without dates. */
+/** Each Affiliate Shop order's own read (lines, dates, courier, delivery address, invoice), by order id: the card's View Details, receipt and tracker need them (an unpaid order needs its invoice and can_pay_again). At most 20 reads; a failed read leaves that card with what its row has. */
 async function shopDetailsRead(d: Dash, rows: ShopOrderRow[]): Promise<Record<string, ShopOrderDetail>> {
   const out: Record<string, ShopOrderDetail> = {};
-  await Promise.all(rows.filter((r) => r.payment_state === "verified").slice(0, 20).map(async (r) => {
+  await Promise.all(rows.slice(0, 20).map(async (r) => {
     const a = await memberShop({ ...args(d), plan: { path: SHOP_ROUTES.order(r.id), payload: {}, multipart: false } }, d.calls);
+    const detail = a.state === "ok" && a.status === 200 ? parseOrder(a.body) : null;
+    if (detail) out[r.id] = detail;
+  }));
+  return out;
+}
+
+/** The same for the member's 12.12 or Christmas sale orders, through the campaign's own orders/<id> read. */
+async function saleDetailsRead(d: Dash, rows: ShopOrderRow[], campaign: SaleCampaign): Promise<Record<string, ShopOrderDetail>> {
+  const out: Record<string, ShopOrderDetail> = {};
+  if (!d.call.member_token) return out;
+  await Promise.all(rows.slice(0, 20).map(async (r) => {
+    const a = await saleCall({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip, plan: { path: `orders/${r.id}`, payload: {}, multipart: false }, campaign }, d.calls);
     const detail = a.state === "ok" && a.status === 200 ? parseOrder(a.body) : null;
     if (detail) out[r.id] = detail;
   }));
@@ -269,15 +284,17 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
   if ("response" in s) return s.response;
   const affiliate = isAffiliate(s.member);
   const wantsLink = !affiliate && !isStoreOwner(s.member); // the owner's orders are in the Command Center
+  const salesP = affiliate ? Promise.resolve([] as ShopOrderRow[]) : saleOrdersRead(d); // the member's own 12.12 sale orders (SALE-1212-MY-PURCHASES): a failed or switched-off read only leaves them out
+  const xmasP = affiliate ? Promise.resolve([] as ShopOrderRow[]) : saleOrdersRead(d, CAMPAIGN_XMAS); // the member's own Christmas Wellness Gift Sale orders (ClickUp z8uq9mu87d): same rule
   const [p, o, sales, shop, xmas, link, shopDetails, acct] = await Promise.all([
     packP,
     // The Shipment line is the same member/orders card the app shows for this order; if that read fails the card keeps its plain text.
     affiliate ? null : memberOrders(args(d), d.calls),
-    affiliate ? [] : saleOrdersRead(d), // the member's own 12.12 sale orders (SALE-1212-MY-PURCHASES): a failed or switched-off read only leaves them out
+    salesP,
     shopP,
-    affiliate ? [] : saleOrdersRead(d, CAMPAIGN_XMAS), // the member's own Christmas Wellness Gift Sale orders (ClickUp z8uq9mu87d): same rule
+    xmasP,
     wantsLink ? linkOrdersRead(d) : [], // the orders from the member's referral link: cards of the same timeline
-    shopP.then((rows) => shopDetailsRead(d, rows)),
+    Promise.all([shopP.then((rows) => shopDetailsRead(d, rows)), salesP.then((rows) => saleDetailsRead(d, rows, CAMPAIGN_1212)), xmasP.then((rows) => saleDetailsRead(d, rows, CAMPAIGN_XMAS))]).then((parts) => Object.assign({}, ...parts) as Record<string, ShopOrderDetail>), // one map by order id: the three kinds never share an id
     memberAccount(args(d), d.calls), // the join date and username for the membership card (a failed read leaves them out)
   ]);
   const card = acct.state === "ok" ? { since: acct.member_since, username: acct.referral_username } : { since: "", username: "" };
@@ -310,7 +327,7 @@ function affiliatePurchases(d: Dash, member: Member, shop: ShopOrderRow[], shopD
   const ch = chrome(d.site, d.now, d.member);
   const timeline = purchasesTimeline({ cards: [], name: member.full_name, tier: "member", store: ch.store_name, noPurchaseLine: AFFILIATE_NO_PURCHASE_LINE, shop, shopDetails, affiliate: true, ...card });
   const content = html`<div class="pd" id="pp-dash-purchases">${affiliatePurchasesHero()}${timeline}</div>`;
-  return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: [], styles: ["css/pack-purchases.css"] }));
+  return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: PURCHASES_SCRIPTS, styles: ["css/pack-purchases.css", "css/pack-receipt.css"] }));
 }
 
 /** A page with no data of its own (Affiliate Hub, Orders): the signed-in member, the lock rule, the content. */

@@ -15,7 +15,7 @@ const steps = (...states: string[]): OrderStep[] => ["Order Placed", "Payment Ve
 const labelsAndStates = (s: OrderStep[]) => s.map((x) => `${x.label}:${x.state}`).join(" | ");
 
 test("the journey has five steps; For Booking is the current step from payment verified until shipped, done with Shipped, and has no date", () => {
-  assert.equal(labelsAndStates(journeySteps(steps("done", "current"))), "Order Placed:done | Payment Verified:current | Booked:todo | Shipped:todo | Delivered:todo"); // unpaid shape: not shown, but never wrong
+  assert.equal(labelsAndStates(journeySteps(steps("done", "current"))), "Order Placed:done | Payment Verified:current | For Booking:todo | Shipped:todo | Delivered:todo"); // unpaid shape: not shown, but never wrong
   assert.equal(labelsAndStates(journeySteps(steps("done", "done", "current"))), "Order Placed:done | Payment Verified:done | For Booking:current | Shipped:todo | Delivered:todo");
   assert.equal(labelsAndStates(journeySteps(steps("done", "done", "done", "current"))), "Order Placed:done | Payment Verified:done | Booked:done | Shipping:current | Delivered:todo");
   assert.equal(labelsAndStates(journeySteps(steps("done", "done", "done", "done"))), "Order Placed:done | Payment Verified:done | Booked:done | Shipped:done | Delivered:done");
@@ -188,12 +188,16 @@ test("the connecting line never shows through a circle: every state's circle is 
 });
 
 /* MYPURCHASES-FIX-4 (Coach Ed, 2026-12-20). */
-test("step 3 reads For Booking while it is the current step and Booked once completed", () => {
+test("step 3 reads For Booking while current or upcoming and Booked only once completed", () => {
   const cur = page([pack({ steps: steps("done", "done", "current") })]);
   assert.match(cur, /is-current" aria-current="step"><span class="mp-step-dot">3<\/span><span class="mp-step-lbl">For Booking<\/span>/);
   const booked = page([pack({ steps: steps("done", "done", "done", "current") })]);
   assert.match(booked, /is-done"><span class="mp-step-dot">&#10003;<\/span><span class="mp-step-lbl">Booked<\/span>/);
   assert.doesNotMatch(booked, /mp-step-lbl">For Booking</);
+  /* upcoming (waiting for payment) still reads For Booking, never Booked */
+  const upcoming = page([pack({ payment_status: "awaiting_xendit", awaiting_payment: true, steps: steps("done", "current") })]);
+  assert.match(upcoming, /is-todo"><span class="mp-step-dot">3<\/span><span class="mp-step-lbl">For Booking<\/span>/);
+  assert.doesNotMatch(upcoming, /mp-step-lbl">Booked</);
 });
 
 test("a paid card has no green Paid pill; other status pills stay", () => {

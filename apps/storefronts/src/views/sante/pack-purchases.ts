@@ -230,8 +230,8 @@ function personalEvent(r: ShopOrderRow, k: PersonalKind, d: ShopOrderDetail | nu
     placed: row("Placed", manilaWhen(r.created_at)),
     total: row("Total", html`&#8369;${pesoText(r.total_centavos)}`),
     payment: row("Payment", html`${p.label} &middot; Xendit (${SHOP_PAYMENT.label})`),
-    shipped: d?.shipped_on && dayOf(d.shipped_on) ? row("Shipped", dayOf(d.shipped_on)) : "",
-    delivered: d?.delivered_on && dayOf(d.delivered_on) ? row("Delivered", dayOf(d.delivered_on)) : "",
+    shipped: d?.shipped_on && dayOf(d.shipped_on) ? row("Shipped", dayOf(d.shipped_on)) : undefined,
+    delivered: d?.delivered_on && dayOf(d.delivered_on) ? row("Delivered", dayOf(d.delivered_on)) : undefined,
   });
 }
 

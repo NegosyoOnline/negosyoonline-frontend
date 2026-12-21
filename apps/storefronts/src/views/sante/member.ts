@@ -387,6 +387,8 @@ export function memberDocument(
   v: Chrome, args: { title: string; member: string | null; current: string; content: Markup; scripts: string[]; styles?: string[] },
 ): Markup {
   const signedIn = args.member !== null;
+  /* The popup is for the dashboard proper: the gate and step pages (confirm email, registration form, final username: current "") never carry it. */
+  const prompt = signedIn && args.current !== "" ? v.app_prompt : undefined;
   return html`<!doctype html>
 <html lang="en">
 <head>
@@ -413,7 +415,7 @@ ${v.brand === "twc" ? html`<link rel="stylesheet" href="${asset("css/member-twc.
 <link rel="stylesheet" href="${asset("css/pack-member-bar.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-home.css")}">
 ${signedIn ? html`<link rel="stylesheet" href="${asset("css/sante-toast.css")}">` : ""}
-${[...(args.styles ?? []), ...(signedIn ? pwaStyles(v.pwa) : []), ...(signedIn && v.app_prompt ? [APP_PROMPT_STYLE] : [])].map((s) => html`<link rel="stylesheet" href="${asset(s)}">`)}
+${[...(args.styles ?? []), ...(signedIn ? pwaStyles(v.pwa) : []), ...(prompt ? [APP_PROMPT_STYLE] : [])].map((s) => html`<link rel="stylesheet" href="${asset(s)}">`)}
 ${signedIn ? chatWidgetCss() : ""}
 ${signedIn ? html`<script src="${asset("js/pack-member-bar.js")}"></script><script src="${asset("js/sante-toast.js")}"></script>` : ""}
 </head>
@@ -425,8 +427,8 @@ ${signedIn ? html`<div class="shell"><main class="main">${args.current === "home
 ${signedIn ? desktopFooter(v) : footer(v)}
 ${signedIn ? html`${bottomNav(args.current, v.owner === true, v.affiliate === true)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
 ${signedIn ? pwaRoot(v.pwa) : ""}${signedIn ? pwaNotice(v.pwa) : ""}
-${signedIn && v.app_prompt ? appPromptMarkup(v.app_prompt) : ""}
-${[...args.scripts, ...(signedIn ? pwaScripts(v.pwa) : []), ...(signedIn && v.app_prompt ? [APP_PROMPT_SCRIPT] : [])].map((s) => html`<script src="${asset(s)}"></script>`)}
+${prompt ? appPromptMarkup(prompt) : ""}
+${[...args.scripts, ...(signedIn ? pwaScripts(v.pwa) : []), ...(prompt ? [APP_PROMPT_SCRIPT] : [])].map((s) => html`<script src="${asset(s)}"></script>`)}
 </div>
 ${signedIn ? chatWidgetScript(v.store_name) : ""}
 </body>

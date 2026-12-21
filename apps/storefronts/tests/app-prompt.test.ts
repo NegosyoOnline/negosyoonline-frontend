@@ -8,6 +8,8 @@ import { POST as confirmPost, GET as confirmGet } from "../src/app/dashboard/san
 import { appPromptFor, promptSession, santeAppConfirmPost } from "../src/lib/app-prompt.ts";
 import { homePage, type Dash } from "../src/lib/dashboard-flow.ts";
 import { memberSanteAppConfirm, wantsAppPrompt } from "../src/lib/django.ts";
+import { confirmEmailDocument } from "../src/views/sante/confirm-email.ts";
+import { usernameDocument } from "../src/views/sante/username.ts";
 import { chrome, homeDocument } from "../src/views/sante/member.ts";
 import { html } from "../src/lib/html.ts";
 import { installLinks, APP_PROMPT_TITLE, APP_PROMPT_LINE, APP_PROMPT_INSTALL, APP_PROMPT_HAVE } from "../src/views/sante/app-prompt.ts";
@@ -309,4 +311,18 @@ test("the stylesheet centres the popup at every width and is never a bottom shee
   assert.match(css, /\.ap-back \{[^}]*display: flex; align-items: center; justify-content: center;/);
   assert.doesNotMatch(css, /flex-end|0 0;|bottom:\s*0|sheet|translateY|@media/);
   assert.doesNotMatch(css, /#(?:b8860b|d4af37|c9a227|ffd700)/i); // no gold
+});
+
+test("the gate and step pages never draw the popup, even with sante_app_prompt true (confirm email, final username, registration form)", () => {
+  const d = dashOf(fake(() => new Response()));
+  d.member = member({ sante_app_prompt: true }) as Dash["member"];
+  const v = chrome(d.site, d.now, d.member, appPromptFor(d));
+  assert.ok(v.app_prompt, "the chrome does carry it; the gate documents ignore it");
+  const check = { email: "a***@x.test", verified: false, required: true, can_change: true, pending_email: "", code_sent: false, resend_in: 0, attempts_left: 5 };
+  const pages = [
+    confirmEmailDocument(v, { check, change: false, next: "", error_message: "", field_errors: {}, typed: "" } as never, "Juan").value,
+    usernameDocument(v, { value: "", error: "" } as never, "Juan").value,
+  ];
+  for (const page of pages) assert.doesNotMatch(page, /data-app-prompt|sante-app-prompt|Get the Santé Mobile App/);
+  assert.match(homeDocument(v, "Juan").value, /data-app-prompt/); // the dashboard proper still does
 });

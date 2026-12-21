@@ -2,7 +2,6 @@
    whether it may be changed (`can_change`) and what a change code is for (`pending_email`); this file reads that state, posts send and verify
    (member/email/send with an optional new_email, member/email/verify) and sends the member on to the page they were heading to.
    The page and its two posts are the only member pages the gate (session() in dashboard-flow.ts) lets through. */
-import { appPromptFor } from "./app-prompt.ts";
 import { htmlResponse } from "./html.ts";
 import { redirect } from "./member.ts";
 import { memberEmail, memberEmailSend, memberEmailVerify, type PackRefusal } from "./pack-api.ts";
@@ -36,7 +35,7 @@ async function page(d: Dash, name: string, over: Over): Promise<Response> {
   const m: ConfirmEmailModel = {
     check: e, change: !!over.change && e.can_change, next: over.next, error_message: over.error_message ?? "", field_errors: over.field_errors ?? {}, typed: over.typed ?? "",
   };
-  return htmlResponse(confirmEmailDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), m, name), over.status ?? 200);
+  return htmlResponse(confirmEmailDocument(chrome(d.site, d.now, d.member), m, name), over.status ?? 200);
 }
 
 export async function confirmEmailGet(d: Dash): Promise<Response> {

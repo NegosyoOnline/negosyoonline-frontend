@@ -1,7 +1,6 @@
 /* The "Your final Santé username" step, /dashboard/username/ (ClickUp z8uq9mq7x3, USERNAME-FINAL-AT-ONBOARDING). Django decides who needs it (/me says
    username_step), what a username may be and whether it is taken; this file reads the current handle for the prefill, posts the confirmation
    (member/me/username/confirm) and moves on. A member who does not need the step goes to the dashboard. The store owner is never held here. */
-import { appPromptFor } from "./app-prompt.ts";
 import { needsUsernameStep, memberUsernameConfirm } from "./django.ts";
 import { session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import { htmlResponse } from "./html.ts";
@@ -12,7 +11,7 @@ import { HOME_PATH, chrome } from "../views/sante/member.ts";
 import { usernameDocument } from "../views/sante/username.ts";
 
 const page = (d: Dash, name: string, value: string, error: string, status = 200): Response =>
-  htmlResponse(usernameDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { value, error }, name), status);
+  htmlResponse(usernameDocument(chrome(d.site, d.now, d.member), { value, error }, name), status);
 
 export async function usernameGet(d: Dash): Promise<Response> {
   const s = await session(d, { affiliateOk: true });

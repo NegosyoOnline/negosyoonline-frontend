@@ -6,7 +6,9 @@
    owner's own store. The pages of the dash (courses, a course, live) are screens of this one module: its links are handled here, never by the address bar,
    which the Command Center owns. Pictures are multipart posts through the same proxy. A lesson's video goes from the browser to Bunny Stream with the signed
    upload the API gives (tus.js), exactly as in the dash. Every status and string from the API reaches the page through textContent or D.el only.
-   The classes are te-* (the dash's te-*), so they never meet the member Academy sheet. Plain ES5. */
+   The classes are te-* (the dash's te-*), so they never meet the member Academy sheet. Plain ES5.
+   The course editor (Edit on a course) follows the TWCinc University catalog, adapted (ClickUp z8uq9mwy3v, ACADEMY-LIKE-TWC-CATALOG): from twcinc app/founder_hq/templates/founder_hq/_uni_catalog.html,
+   _uni_catalog_tree.html and _uni_modals.html, app/static/dashboard/headquarters/js/university.js and css/university.css. No access tier; only a course is archived. */
 (function () {
   var D = null, PANEL = null, QS = "";
   var token = 0, S = null, VIDEOS = {}; /* VIDEOS: lesson id -> the upload this page is running (phase, pct, error, abort, timer, paint, rowNote) */
@@ -202,7 +204,7 @@
     var mine = ++token, r = clear(root());
     if (S && S.sc) S.sc.stop();
     stopVideos();
-    S = { view: view, site: null, courses: [], live: [], course: null, tab: tabOf(), editing: "", confirm: "", adding: "", lesson: null };
+    S = { view: view, site: null, courses: [], live: [], course: null, tab: tabOf(), editing: "", confirm: "", adding: "", lesson: null, modal: null, ask: null, open: null, refocus: "" };
     r.setAttribute("aria-busy", "true");
     add(r, h("p", "te-meta", "Loading…"));
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -302,7 +304,6 @@
     if (S.view === "training") renderCourses(r);
     else if (S.view === "training-live") renderLive(r);
     else renderCourse(r);
-    fitTabs();
   }
 
   /* ---------- field helpers ---------- */
@@ -474,15 +475,65 @@
     });
   }
 
-  /* ---------- /training/course/?id=: the course editor ---------- */
+  /* ---------- /training/course/?id=: the course editor (TWCinc University catalog layout, ClickUp z8uq9mwy3v) ---------- */
+  /* Adapted from TWCinc founder_hq/_uni_catalog_tree.html, _uni_modals.html, headquarters/js/university.js and university.css: a navy header with the
+     course actions, collapsible module rows and numbered lesson rows, icon buttons (add lesson, edit, hide or show, delete), drag handles. There is no
+     access tier and no archive on a module or a lesson: only the course is archived. Edit, add and delete open centred popups. */
+
+  var ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    edit: '<path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z"/>',
+    hide: '<path d="M17.9 17.9A10.1 10.1 0 0112 20C5 20 1 12 1 12a18.5 18.5 0 015.1-5.9M9.9 4.2A10.1 10.1 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.2 3.2M1 1l22 22"/>',
+    show: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+    trash: '<path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>'
+  };
+  /* A fixed, built-in drawing (never API text), so it is set as markup. */
+  function icon(name) {
+    var s = h("span", "te-ico"); s.setAttribute("aria-hidden", "true");
+    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true" focusable="false">' + ICONS[name] + "</svg>";
+    return s;
+  }
+  function ibtn(name, label, fn, cls) {
+    var b = h("button", "te-ibtn" + (cls ? " " + cls : ""));
+    b.setAttribute("type", "button"); b.setAttribute("aria-label", label); b.setAttribute("title", label);
+    b.appendChild(icon(name));
+    if (fn) b.addEventListener("click", function () { fn(b); });
+    return b;
+  }
+  function pill(kind, text) { return h("span", "te-pill te-pill-" + kind, text); }
+  function lessonCount(c) { var n = 0; (c.modules || []).forEach(function (m) { n += (m.lessons || []).length; }); return n; }
+  function mergeRow(list, row) {
+    var out = [], found = false;
+    list.forEach(function (y) {
+      if (y.id !== row.id) { out.push(y); return; }
+      var z = {}, k; for (k in y) { if (Object.prototype.hasOwnProperty.call(y, k)) z[k] = y[k]; }
+      for (k in row) { if (Object.prototype.hasOwnProperty.call(row, k)) z[k] = row[k]; }
+      out.push(z); found = true;
+    });
+    if (!found) out.push(row);
+    return out;
+  }
+  /* `ids` with `dragId` taken out and put before (or after) `targetId`; null when nothing moves. */
+  function placed(ids, dragId, targetId, after) {
+    var from = ids.indexOf(dragId), to = ids.indexOf(targetId);
+    if (from < 0 || to < 0 || dragId === targetId) return null;
+    var out = ids.filter(function (x) { return x !== dragId; }), at = out.indexOf(targetId) + (after ? 1 : 0);
+    out.splice(at, 0, dragId);
+    return out.join("|") === ids.join("|") ? null : out;
+  }
 
   function renderCourse(r) {
     var c = S.course;
-    var back = link("← Your courses", href("/training/"), "te-back"); r.appendChild(back);
-    r.appendChild(courseCard(c));
-    r.appendChild(modulesCard(c));
-    if (S.modal === "module") r.appendChild(moduleModal(c));
-    lockPage(S.modal === "module");
+    if (!S.open) { S.open = {}; if (c.modules[0]) S.open[c.modules[0].id] = true; }
+    r.appendChild(link("← Your courses", href("/training/"), "te-back"));
+    var box = h("section", "te-ed"); box.setAttribute("aria-labelledby", "te-ed-h");
+    add(box, editorHead(c), editorBody(c));
+    r.appendChild(box);
+    var pop = S.ask ? askModal() : S.lesson ? lessonModal(c) : S.modal && S.modal.kind === "module" ? moduleModal(c) : S.modal && S.modal.kind === "course" ? courseModal(c) : null;
+    if (pop) r.appendChild(pop);
+    lockPage(!!pop);
+    if (S.refocus) { var g = byId(S.refocus); S.refocus = ""; if (g && g.focus) g.focus({ preventScroll: true }); }
   }
   /* A video the API says is still processing (the page was reloaded, or another tab uploaded it) is followed until it is ready. */
   function resumeVideos(mine) {
@@ -492,24 +543,220 @@
     }); });
     if (S.course.modules.some(function (m) { return (m.lessons || []).some(function (l) { return !!VIDEOS[l.id]; }); })) render();
   }
-  function courseCard(c) {
-    var st = courseChip(c), s = card("course", "Course details", st);
+  function editorHead(c) {
+    var head = h("div", "te-ed-head"), lead = h("div", "te-ed-lead"), t = h("h2", "te-ed-title", c.title);
+    t.setAttribute("id", "te-ed-h");
+    var mc = (c.modules || []).length, sub = h("div", "te-ed-sub");
+    add(sub, h("span", "te-ed-count", plural(mc, "module", "modules") + " · " + plural(lessonCount(c), "lesson", "lessons")),
+      c.archived_at ? pill("neutral", "Archived") : c.active ? pill("ok", "Visible") : pill("warn", "Hidden"));
+    add(lead, t, sub);
+    var acts = h("div", "te-ed-actions");
+    add(acts, btn("Edit course", "ghost", function () { S.modal = { kind: "course" }; render(); }));
+    if (!c.archived_at) add(acts, btn(c.active ? "Hide" : "Show", "ghost", function (b) { courseState(b, { active: !c.active }, c.active ? "The course is hidden from members." : "The course is shown to members."); }));
+    add(acts, c.archived_at ? btn("Unarchive", "ghost", function (b) { courseState(b, { archived: false }, "The course was restored. It is hidden until you show it."); })
+      : btn("Archive", "ghost", function (b) { courseState(b, { archived: true }, "The course was archived."); }));
+    var del = ibtn("trash", "Delete course", function () { askDeleteCourse(c); }, "te-ibtn-light");
+    add(acts, del);
+    return add(head, lead, acts);
+  }
+  function courseState(b, body, done) {
+    var mine = token; busy(b, true);
+    D.call("PATCH", base() + "courses/" + S.course.id + "/", body, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not change the course. Please try again."), "error"); return; }
+      keepCourse(res.data); render(); say(done); D.toast("Saved", done);
+    });
+  }
+  function editorBody(c) {
+    var body = h("div", "te-ed-body"), mods = c.modules;
+    if (!mods.length) {
+      var empty = h("div", "te-empty");
+      add(empty, h("p", "te-meta", "No modules yet. Add the first one to start building this course."), add(h("div", "te-actions"), addModuleButton("primary")));
+      return add(body, empty);
+    }
+    add(body, add(h("div", "te-ed-bar"), h("p", "te-lead", "Members go through the lessons in this order, and each lesson unlocks after the one before it. Drag the handles to reorder."), addModuleButton("primary")));
+    var tree = h("div", "te-tree"), ids = mods.map(function (m) { return m.id; });
+    mods.forEach(function (m, i) { tree.appendChild(moduleRow(m, i, ids)); });
+    return add(body, tree);
+  }
+  function addModuleButton(cls) { return btn("Add module", cls || "ghost", function () { S.modal = { kind: "module", id: "" }; render(); }); }
+
+  /* The drag handle: a real button (arrow keys move the row) and the grip the mouse drags. */
+  function grip(label, id, onKey) {
+    var g = h("button", "te-grip", "\u283F"); g.setAttribute("type", "button"); g.setAttribute("id", "te-grip-" + id);
+    g.setAttribute("aria-label", "Reorder " + label + ". Drag, or use the up and down arrow keys."); g.setAttribute("title", "Drag to reorder");
+    g.addEventListener("keydown", function (e) {
+      var k = e && e.key, dir = k === "ArrowUp" ? -1 : k === "ArrowDown" ? 1 : 0;
+      if (!dir) return;
+      if (e.preventDefault) e.preventDefault();
+      onKey(dir);
+    });
+    return g;
+  }
+  var DRAG = null; /* {kind, parent, id} while a row is dragged */
+  function dragRow(el, kind, parent, id, ids, apply) {
+    el.setAttribute("draggable", "true"); el.setAttribute("data-drag", kind);
+    el.addEventListener("dragstart", function (e) {
+      if (e.stopPropagation) e.stopPropagation();
+      DRAG = { kind: kind, parent: parent, id: id };
+      if (e.dataTransfer) { try { e.dataTransfer.setData("text/plain", id); e.dataTransfer.effectAllowed = "move"; } catch (x) { /* ignore */ } }
+      el.classList.add("te-dragging");
+    });
+    el.addEventListener("dragend", function () { DRAG = null; el.classList.remove("te-dragging"); clearMarks(); });
+    function side(e) { var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null; return !!r && e.clientY > r.top + r.height / 2; }
+    el.addEventListener("dragover", function (e) {
+      if (!DRAG || DRAG.kind !== kind || DRAG.parent !== parent || DRAG.id === id) return;
+      if (e.preventDefault) e.preventDefault();
+      if (e.stopPropagation) e.stopPropagation();
+      clearMarks(); el.classList.add(side(e) ? "te-drop-after" : "te-drop-before");
+    });
+    el.addEventListener("drop", function (e) {
+      if (!DRAG || DRAG.kind !== kind || DRAG.parent !== parent) return;
+      if (e.preventDefault) e.preventDefault();
+      if (e.stopPropagation) e.stopPropagation();
+      var next = placed(ids, DRAG.id, id, side(e)); DRAG = null; clearMarks();
+      if (next) apply(next, null);
+    });
+  }
+  function clearMarks() {
+    if (!PANEL || !PANEL.querySelectorAll) return;
+    Array.prototype.forEach.call(PANEL.querySelectorAll(".te-drop-before, .te-drop-after"), function (n) { n.classList.remove("te-drop-before"); n.classList.remove("te-drop-after"); });
+  }
+
+  function moduleRow(m, i, ids) {
+    var open = !!S.open[m.id], box = h("section", "te-cmod" + (open ? " te-cmod-open" : "") + (m.active ? "" : " te-cmod-off"));
+    box.setAttribute("data-module", m.id); box.setAttribute("aria-label", "Module: " + m.title);
+    var head = h("div", "te-cmod-head");
+    var tg = h("button", "te-cmod-toggle"); tg.setAttribute("type", "button"); tg.setAttribute("aria-expanded", open ? "true" : "false"); tg.setAttribute("id", "te-mt-" + m.id);
+    if (open) tg.setAttribute("aria-controls", "te-ml-" + m.id);
+    var chev = icon("chev"); chev.classList.add("te-chev");
+    var tx = h("span", "te-cmod-text"); add(tx, h("b", "te-cmod-title", m.title), h("small", "te-cmod-sub", plural(m.lessons.length, "lesson", "lessons")));
+    add(tg, chev, tx);
+    tg.addEventListener("click", function () { S.open[m.id] = !open; render(); });
+    var acts = h("span", "te-cmod-actions");
+    add(acts, ibtn("plus", "Add lesson to " + m.title, function () { S.open[m.id] = true; S.lesson = { module: m.id, id: "" }; render(); }),
+      ibtn("edit", "Edit " + m.title, function () { S.modal = { kind: "module", id: m.id }; render(); }),
+      ibtn(m.active ? "hide" : "show", (m.active ? "Hide " : "Show ") + m.title, function (b) { toggleModule(b, m); }),
+      ibtn("trash", "Delete " + m.title, function () { askDeleteModule(m); }, "te-ibtn-danger"));
+    add(head, grip(m.title, m.id, function (dir) { var next = moved(ids, ids, m.id, dir); if (next) { S.refocus = "te-grip-" + m.id; saveModuleOrder(next); } }), tg, m.active ? null : pill("warn", "Hidden"), acts);
+    box.appendChild(head);
+    dragRow(box, "module", "", m.id, ids, saveModuleOrder);
+    if (open) {
+      var ul = h("div", "te-clessons"); ul.setAttribute("id", "te-ml-" + m.id);
+      var lids = m.lessons.map(function (l) { return l.id; });
+      if (!m.lessons.length) ul.appendChild(h("div", "te-clesson te-clesson-empty", "No lessons in this module yet."));
+      m.lessons.forEach(function (l, j) { ul.appendChild(lessonRow(m, l, j, lids)); });
+      box.appendChild(ul);
+    }
+    return box;
+  }
+  function lessonRow(m, l, j, lids) {
+    var row = h("div", "te-clesson" + (l.active ? "" : " te-clesson-off")); row.setAttribute("data-lesson", l.id);
+    var vs = VIDEOS[l.id], busyNow = !!vs && (vs.phase === "uploading" || vs.phase === "processing");
+    var tx = h("span", "te-clesson-text"), bits = [l.duration || "", busyNow ? "" : needsVideo(l) ? "Video required" : hasVideo(l) ? "" : "No video"].filter(Boolean);
+    add(tx, h("span", "te-clesson-title", l.title));
+    if (bits.length || busyNow) {
+      var meta = h("small", "te-clesson-meta", bits.join(" · ") + (busyNow && bits.length ? " · " : ""));
+      if (busyNow) { var note = h("span", "te-vnote", videoLine(vs)); note.setAttribute("role", "status"); vs.rowNote = note; meta.appendChild(note); }
+      tx.appendChild(meta);
+    }
+    var acts = h("span", "te-clesson-actions");
+    add(acts, ibtn("edit", "Edit " + l.title, function () { S.lesson = { module: m.id, id: l.id }; render(); }),
+      ibtn(l.active ? "hide" : "show", (l.active ? "Hide " : "Show ") + l.title, function (b) { toggleLesson(b, m, l); }),
+      ibtn("trash", "Delete " + l.title, function () { askDeleteLesson(m, l); }, "te-ibtn-danger"));
+    add(row, grip(l.title, l.id, function (dir) { var next = moved(lids, lids, l.id, dir); if (next) { S.refocus = "te-grip-" + l.id; saveLessonOrder(m, next); } }),
+      h("span", "te-lnum", String(j + 1)), tx, l.active ? null : pill("warn", "Hidden"),
+      l.has_progress === true ? pill("warn", "Has learner progress") : null, acts);
+    dragRow(row, "lesson", m.id, l.id, lids, function (next) { saveLessonOrder(m, next); });
+    return row;
+  }
+  function saveModuleOrder(next) {
+    var mine = token;
+    D.call("POST", base() + "courses/" + S.course.id + "/modules/reorder/", { ids: next }, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { D.toast("That did not work", msgOf(res, "We could not move the module. Please try again."), "error"); return; }
+      var old = S.course.modules;
+      S.course.modules = res.data && Array.isArray(res.data.modules) ? res.data.modules : byIds(old, next);
+      S.course.modules.forEach(function (m) { if (!Array.isArray(m.lessons)) m.lessons = []; });
+      render(); say("Module moved.");
+    });
+  }
+  function saveLessonOrder(m, next) {
+    var mine = token;
+    D.call("POST", base() + "modules/" + m.id + "/lessons/reorder/", { ids: next }, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { D.toast("That did not work", msgOf(res, "We could not move the lesson. Please try again."), "error"); return; }
+      m.lessons = res.data && Array.isArray(res.data.lessons) ? res.data.lessons : byIds(m.lessons, next); render(); say("Lesson moved.");
+    });
+  }
+  function toggleModule(b, m) {
+    var mine = token; busy(b, true);
+    D.call("PATCH", base() + "modules/" + m.id + "/", { active: !m.active }, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not change the module. Please try again."), "error"); return; }
+      m.active = res.data && typeof res.data.active === "boolean" ? res.data.active : !m.active; render(); say(m.active ? "Module shown." : "Module hidden.");
+    });
+  }
+  function toggleLesson(b, m, l) {
+    var mine = token; busy(b, true);
+    D.call("PATCH", base() + "lessons/" + l.id + "/", { active: !l.active }, true).then(function (res) {
+      if (res.status === 401 || mine !== token || !S) return;
+      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not change the lesson. Please try again."), "error"); return; }
+      l.active = res.data && typeof res.data.active === "boolean" ? res.data.active : !l.active; render(); say(l.active ? "Lesson shown." : "Lesson hidden.");
+    });
+  }
+
+  /* ---------- popups: centred both ways at every width, the page behind locked, no autofocus ---------- */
+  function lockPage(on) {
+    var b = typeof document !== "undefined" ? document.body : null;
+    if (b && b.classList) { if (on) b.classList.add("te-lock"); else b.classList.remove("te-lock"); }
+  }
+  function dialog(titleText, close, wide) {
+    var back = h("div", "te-modal-back"), box = h("div", "te-modal" + (wide ? " te-modal-wide" : ""));
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "te-modal-h"); box.setAttribute("tabindex", "-1");
+    if (titleText) { var hd = h("h2", "te-h2", titleText); hd.setAttribute("id", "te-modal-h"); box.appendChild(hd); }
+    /* a click on the backdrop closes nothing: only the buttons (Escape stays) */
+    back.addEventListener("keydown", function (e) { if (e && e.key === "Escape") close(); });
+    back.appendChild(box);
+    return { back: back, box: box };
+  }
+  function closeModal() { S.modal = null; render(); }
+  function moduleModal(c) {
+    var m = null; c.modules.forEach(function (x) { if (x.id === S.modal.id) m = x; });
+    var d = dialog(m ? "Edit module" : "Add module", closeModal), title = input("", "text", "title", TITLE_MAX), f = { title: title };
+    if (m) title.value = m.title || "";
+    add(d.box, field("te-newmod", "Module title", title, m ? "" : "Example: Getting started."), add(h("div", "te-actions"), btn(m ? "Save module" : "Add module", "primary", function (b) {
+      var built = buildModule({ title: title.value });
+      if (built.errors) { showFields(f, built.errors); return; }
+      showFields(f, {});
+      var mine = token; busy(b, true);
+      D.call(m ? "PATCH" : "POST", m ? base() + "modules/" + m.id + "/" : base() + "courses/" + c.id + "/modules/", built.body, true).then(function (res) {
+        if (res.status === 401 || mine !== token || !S) return;
+        busy(b, false);
+        if (!res.ok) { if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, m ? "We could not save the module. Please try again." : "We could not add the module. Please try again."), "error"); return; }
+        if (m) { m.title = res.data.title; S.modal = null; render(); D.toast("Saved", "The module was updated."); say("Module saved."); return; }
+        var nm = res.data; if (!Array.isArray(nm.lessons)) nm.lessons = [];
+        S.course.modules = upsert(S.course.modules, nm); S.open[nm.id] = true; S.modal = null; render(); say("Module added.");
+      });
+    }), btn("Cancel", "ghost", closeModal)));
+    return d.back;
+  }
+  function courseModal(c) {
+    var d = dialog("Edit course", closeModal);
     var title = input("", "text", "title", TITLE_MAX); title.value = c.title || "";
     var desc = textarea("description", DESC_MAX, 4); desc.value = c.description || "";
-    var on = checkbox("te-active", "Show to members", c.active);
     var open = checkbox("te-always-open", "Always open (how-to videos)", c.always_open);
-    add(s, field("te-title", "Title", title), field("te-description", "Description", desc, "Optional. Plain text; line breaks are kept."), on.wrap, open.wrap, h("p", "te-meta", "Members can open it any time; lessons are not locked in order."));
-    if (c.archived_at) s.appendChild(h("p", "te-meta", "This course is archived. Restore it from the Archive tab to show it to members."));
-    var pic = pictureControls(s, "cover picture", c.image_url, "te-cover");
+    add(d.box, field("te-title", "Title", title), field("te-description", "Description", desc, "Optional. Plain text; line breaks are kept."), open.wrap, h("p", "te-meta", "Members can open it any time; lessons are not locked in order."));
+    var pic = pictureControls(d.box, "cover picture", c.image_url, "te-cover");
     var f = { title: title, description: desc, file: pic.file };
-    s.appendChild(add(h("div", "te-actions"), btn("Save course", "primary", function (b) {
-      var built = buildCourse({ title: title.value, description: desc.value, active: on.box.checked, always_open: open.box.checked });
+    d.box.appendChild(add(h("div", "te-actions"), btn("Save course", "primary", function (b) {
+      var built = buildCourse({ title: title.value, description: desc.value, active: c.active, always_open: open.box.checked });
       var chosen = pic.file.files && pic.file.files[0] ? pic.file.files[0] : null, errors = built.errors || {}, pe = pictureError(chosen);
       if (pe) errors.file = pe;
       if (built.errors || pe) { showFields(f, errors); return; }
       showFields(f, {});
       var mine = token, body = built.body; busy(b, true);
-      if (c.archived_at) delete body.active; /* switching it on would bring it back from the Archive; that is Restore's job */
+      delete body.active; /* Hide and Show in the header own the switch; saving the details never changes it */
       D.call("PATCH", base() + "courses/" + c.id + "/", body, true).then(function (res) {
         if (res.status === 401 || mine !== token || !S) return;
         if (!res.ok) {
@@ -521,13 +768,22 @@
         picture(base() + "courses/" + c.id + "/image/", chosen, pic.state.remove && !chosen, mine, function (final, failed) {
           busy(b, false);
           if (final) keepCourse(final);
-          render();
-          if (failed) { var box = byId("te-cover-file"); if (box) { markBad(box, failed); box.focus(); } D.toast("Saved, but the picture was not added", failed, "error"); return; }
-          D.toast("Saved", "The course was updated."); say("Course saved.");
+          if (failed) { S.modal = { kind: "course" }; render(); var box = byId("te-cover-file"); if (box) { markBad(box, failed); box.focus(); } D.toast("Saved, but the picture was not added", failed, "error"); return; }
+          S.modal = null; render(); D.toast("Saved", "The course was updated."); say("Course saved.");
         });
       });
-    })));
-    return s;
+    }), btn("Cancel", "ghost", closeModal)));
+    return d.back;
+  }
+  function lessonModal(c) {
+    var m = null, l = null;
+    c.modules.forEach(function (x) { if (x.id === S.lesson.module) { m = x; (x.lessons || []).forEach(function (y) { if (y.id === S.lesson.id) l = y; }); } });
+    if (!m) { S.lesson = null; return null; }
+    function close() { S.lesson = null; render(); }
+    var d = dialog("", close, true), form = lessonForm(m, l);
+    var hd = form.querySelector ? form.querySelector(".te-lesson-title") : null; if (hd) hd.setAttribute("id", "te-modal-h");
+    d.box.appendChild(form);
+    return d.back;
   }
   function moduleOf(c, lessonId) {
     var found = "";
@@ -537,215 +793,45 @@
   function keepCourse(row) { /* the course row has no modules; keep the tree */
     var modules = S.course.modules; S.course = row; S.course.modules = modules;
   }
-  /* The Modules and lessons card: one tab per module (in module order); only the open module's edit actions and lessons are drawn. */
-  function openModule(c) {
-    var mods = c.modules || [], pick = null;
-    mods.forEach(function (m) { if (S.modTab === m.id) pick = m; });
-    return pick || mods[0] || null;
+  /* The delete confirmation popup: names what goes, and says it cannot be undone. */
+  function ask(title, text, run) { S.ask = { title: title, text: text, run: run }; render(); }
+  function askModal() {
+    var a = S.ask;
+    function close() { S.ask = null; render(); }
+    var d = dialog(a.title, close);
+    add(d.box, h("p", "te-meta te-warn", a.text), add(h("div", "te-actions"), btn("Confirm delete", "danger", function (b) { a.run(b); }), btn("Cancel", "ghost", close)));
+    return d.back;
   }
-  var TAB_MAX = 18; /* a tab shows at most 18 characters of the module title, then an ellipsis; the full title is the hover text and the accessible name */
-  function tabLabel(title) {
-    var t = String(title == null ? "" : title);
-    return t.length > TAB_MAX ? t.slice(0, TAB_MAX).replace(/\s+$/, "") + "\u2026" : t;
-  }
-  function addModuleButton(cls) { return btn("Add module", cls || "ghost", function () { S.modal = "module"; S.confirm = ""; render(); }); } /* the empty state */
-  function modulesCard(c) {
-    var mods = c.modules, cur = openModule(c);
-    var cta = mods.length ? addModuleButton("primary") : null;
-    var s = card("modules", "Modules and lessons", null, cta);
-    if (cta) { cta.classList.add("te-head-cta"); s.firstChild.classList.add("te-head-has-cta"); } /* this card only: the button stays at the right end at every width */
-    if (!mods.length) {
-      var empty = h("div", "te-empty");
-      add(empty, h("p", "te-meta", "No modules yet. Add the first one to start building this course."), add(h("div", "te-actions"), addModuleButton("primary")));
-      s.appendChild(empty);
-      return s;
-    }
-    S.modTab = cur.id;
-    add(s, h("p", "te-lead", "Members go through the lessons in this order, and each lesson unlocks after the one before it."));
-    var row = h("div", "te-mtabrow"), list = h("div", "te-mtabs"); list.setAttribute("id", "te-mtabs"); list.setAttribute("role", "tablist"); list.setAttribute("aria-label", "Modules");
-    var ids = mods.map(function (m) { return m.id; });
-    mods.forEach(function (m) {
-      var on = m.id === cur.id, t = h("button", "te-mtab" + (on ? " te-mtab-on" : ""), tabLabel(m.title));
-      t.setAttribute("title", m.title); t.setAttribute("aria-label", m.title);
-      t.setAttribute("type", "button"); t.setAttribute("role", "tab"); t.setAttribute("id", "te-mtab-" + m.id);
-      t.setAttribute("aria-selected", on ? "true" : "false"); t.setAttribute("aria-controls", "te-mpanel"); t.setAttribute("tabindex", on ? "0" : "-1");
-      t.setAttribute("data-tab", m.id);
-      t.addEventListener("click", function () { pickModule(m.id, false); });
-      t.addEventListener("keydown", function (e) {
-        var k = e && e.key, at = ids.indexOf(m.id), to = -1;
-        if (k === "ArrowRight" || k === "ArrowDown") to = (at + 1) % ids.length;
-        else if (k === "ArrowLeft" || k === "ArrowUp") to = (at - 1 + ids.length) % ids.length;
-        else if (k === "Home") to = 0;
-        else if (k === "End") to = ids.length - 1;
-        if (to < 0) return;
-        if (e.preventDefault) e.preventDefault();
-        pickModule(ids[to], true);
-      });
-      list.appendChild(t);
-    });
-    var panel = h("div", "te-mpanel"); panel.setAttribute("role", "tabpanel"); panel.setAttribute("id", "te-mpanel"); panel.setAttribute("aria-labelledby", "te-mtab-" + cur.id);
-    panel.appendChild(moduleBlock(cur, ids.indexOf(cur.id), mods.length, ids));
-    /* the native scrollbar is hidden; two round chevrons (only while there is more to scroll that way) and a faded edge take its place */
-    var go = function (dir) { return function () { scrollTabs(list, dir); }; };
-    var lb = h("button", "te-mscroll te-mscroll-l", "\u2039"), rb = h("button", "te-mscroll te-mscroll-r", "\u203A");
-    lb.setAttribute("type", "button"); lb.setAttribute("aria-label", "Scroll tabs left"); lb.hidden = true; lb.addEventListener("click", go(-1));
-    rb.setAttribute("type", "button"); rb.setAttribute("aria-label", "Scroll tabs right"); rb.hidden = true; rb.addEventListener("click", go(1));
-    list.teL = lb; list.teR = rb; list.addEventListener("scroll", function () { syncTabArrows(list); });
-    return add(s, add(row, lb, list, rb), panel);
-  }
-  function scrollTabs(list, dir) {
-    var first = list.querySelector ? list.querySelector(".te-mtab") : null, step = Math.max(120, (first && first.offsetWidth) || 0) + 4;
-    if (list.scrollBy) list.scrollBy({ left: dir * step, behavior: "smooth" }); else list.scrollLeft = (list.scrollLeft || 0) + dir * step;
-  }
-  function syncTabArrows(list) {
-    var sl = list.scrollLeft || 0, cw = list.clientWidth || 0, sw = list.scrollWidth || 0;
-    var more_l = sl > 1, more_r = sl + cw < sw - 1, row = list.parentNode;
-    if (list.teL) list.teL.hidden = !more_l;
-    if (list.teR) list.teR.hidden = !more_r;
-    if (row && row.classList) { row.classList.toggle("te-fade-l", more_l); row.classList.toggle("te-fade-r", more_r); }
-  }
-  /* after every render: bring the open tab fully into view inside the row (the row only, never the page), then show the chevrons that are needed */
-  function fitTabs() {
-    var list = byId("te-mtabs"); if (!list) return;
-    var on = S && byId("te-mtab-" + S.modTab);
-    if (on && on.getBoundingClientRect && list.getBoundingClientRect) {
-      var a = on.getBoundingClientRect(), b = list.getBoundingClientRect(), pad = 48;
-      if (a.left < b.left + pad) list.scrollLeft += a.left - b.left - pad;
-      else if (a.right > b.right - pad) list.scrollLeft += a.right - b.right + pad;
-    }
-    syncTabArrows(list);
-  }
-  if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("resize", function () { if (S) fitTabs(); });
-  function pickModule(id, focusIt) {
-    if (S.modTab === id && !focusIt) return;
-    S.modTab = id; S.confirm = ""; render();
-    var sel = byId("te-mtab-" + id);
-    if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: "nearest", inline: "nearest" }); /* fully in view; the row scrolls, not the page */
-    if (focusIt) { var t = byId("te-mtab-" + id); if (t) t.focus({ preventScroll: true }); } /* the arrow keys move the focus with the tab; opening a tab by click moves nothing */
-  }
-  /* The Add module popup: centred both ways at every width, the page behind locked, no autofocus. */
-  function lockPage(on) {
-    var b = typeof document !== "undefined" ? document.body : null;
-    if (b && b.classList) { if (on) b.classList.add("te-lock"); else b.classList.remove("te-lock"); }
-  }
-  function moduleModal(c) {
-    var back = h("div", "te-modal-back"), box = h("div", "te-modal"), title = input("", "text", "title", TITLE_MAX), f = { title: title };
-    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "te-modal-h"); box.setAttribute("tabindex", "-1");
-    var hd = h("h2", "te-h2", "Add module"); hd.setAttribute("id", "te-modal-h");
-    function close() { S.modal = ""; render(); }
-    add(box, hd, field("te-newmod", "Module title", title, "Example: Getting started."), add(h("div", "te-actions"), btn("Add module", "primary", function (b) {
-      var built = buildModule({ title: title.value });
-      if (built.errors) { showFields(f, built.errors); return; }
-      showFields(f, {});
+  function askDeleteCourse(c) {
+    ask("Delete course", "This deletes the course, its " + plural(c.modules.length, "module", "modules") + " and " + plural(lessonCount(c), "lesson", "lessons") + ". It cannot be undone.", function (b) {
       var mine = token; busy(b, true);
-      D.call("POST", base() + "courses/" + c.id + "/modules/", built.body, true).then(function (res) {
+      D.call("DELETE", base() + "courses/" + c.id + "/", null, true).then(function (res) {
         if (res.status === 401 || mine !== token || !S) return;
-        busy(b, false);
-        if (!res.ok) { if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, "We could not add the module. Please try again."), "error"); return; }
-        var m = res.data; if (!Array.isArray(m.lessons)) m.lessons = [];
-        S.course.modules = upsert(S.course.modules, m); S.modTab = m.id; S.modal = ""; render(); say("Module added.");
+        if (!res.ok) { busy(b, false); S.ask = null; render(); D.toast("That did not work", msgOf(res, "We could not delete the course. Please try again."), "error"); return; }
+        D.toast("Deleted", "The course, its modules and lessons were deleted."); go(href("/training/"));
       });
-    }), btn("Cancel", "ghost", close)));
-    /* a click on the backdrop closes nothing: only Cancel or Add module (Escape stays) */
-    back.addEventListener("keydown", function (e) { if (e && e.key === "Escape") close(); });
-    back.appendChild(box);
-    return back;
+    });
   }
-  function moduleBlock(m, i, n, ids) {
-    var box = h("section", "te-module"); box.setAttribute("data-module", m.id); box.setAttribute("aria-label", "Module: " + m.title);
-    var title = input("", "text", "title", TITLE_MAX); title.value = m.title || ""; title.setAttribute("aria-label", "Module title");
-    var on = checkbox("te-mon-" + m.id, "On", m.active);
-    var f = { title: title };
-    var head = add(h("div", "te-mod-head"), add(h("div", "te-field te-mod-title"), title, title.trErr = h("p", "te-error")), on.wrap);
-    title.trErr.hidden = true; title.trErr.setAttribute("id", "te-mt-" + m.id + "-err");
-    var acts = h("div", "te-row-actions");
-    var up = btn("Up", "ghost", function (b) { reorderModule(b, m.id, -1, ids); }), dn = btn("Down", "ghost", function (b) { reorderModule(b, m.id, 1, ids); });
-    up.setAttribute("aria-label", "Move " + m.title + " up"); dn.setAttribute("aria-label", "Move " + m.title + " down");
-    up.disabled = i === 0; dn.disabled = i === n - 1;
-    add(acts, btn("Save module", "primary", function (b) {
-      var built = buildModule({ title: title.value, active: on.box.checked });
-      if (built.errors) { showFields(f, built.errors); return; }
-      showFields(f, {});
+  function askDeleteModule(m) {
+    ask("Delete module", "This deletes the module and its " + plural(m.lessons.length, "lesson", "lessons") + ". It cannot be undone.", function (b) {
       var mine = token; busy(b, true);
-      D.call("PATCH", base() + "modules/" + m.id + "/", built.body, true).then(function (res) {
+      D.call("DELETE", base() + "modules/" + m.id + "/", null, true).then(function (res) {
         if (res.status === 401 || mine !== token || !S) return;
-        busy(b, false);
-        if (!res.ok) { if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, "We could not save the module. Please try again."), "error"); return; }
-        m.title = res.data.title; m.active = res.data.active; render(); D.toast("Saved", "The module was updated."); say("Module saved.");
+        if (!res.ok) { busy(b, false); S.ask = null; render(); D.toast("That did not work", msgOf(res, "We could not delete the module. Please try again."), "error"); return; }
+        S.course.modules = S.course.modules.filter(function (x) { return x.id !== m.id; }); S.ask = null; render();
+        D.toast("Deleted", "The module and its lessons were deleted."); say("Module deleted.");
       });
-    }), up, dn, btn(S.confirm === m.id ? "Confirm delete" : "Delete module", "danger", function (b) { removeModule(b, m); }));
-    add(box, head, acts);
-    if (S.confirm === m.id) box.appendChild(h("p", "te-meta te-warn", "This deletes the module and its " + plural(m.lessons.length, "lesson", "lessons") + ". Press Confirm delete to continue."));
-    var ul = h("ul", "te-lessons"), lids = m.lessons.map(function (l) { return l.id; });
-    m.lessons.forEach(function (l, j) { ul.appendChild(lessonRow(m, l, j, m.lessons.length, lids)); });
-    if (!m.lessons.length) box.appendChild(h("p", "te-meta", "No lessons in this module yet."));
-    else box.appendChild(ul);
-    if (S.lesson && S.lesson.module === m.id && !S.lesson.id) box.appendChild(lessonForm(m, null));
-    else box.appendChild(add(h("div", "te-actions"), btn("Add lesson", "ghost", function () { S.lesson = { module: m.id, id: "" }; S.confirm = ""; render(); })));
-    return box;
-  }
-  function reorderModule(b, id, dir, ids) {
-    var next = moved(ids, ids, id, dir);
-    if (!next) return;
-    var mine = token; busy(b, true);
-    D.call("POST", base() + "courses/" + S.course.id + "/modules/reorder/", { ids: next }, true).then(function (res) {
-      if (res.status === 401 || mine !== token || !S) return;
-      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not move the module. Please try again."), "error"); return; }
-      S.course.modules = res.data && Array.isArray(res.data.modules) ? res.data.modules : byIds(S.course.modules, next);
-      S.course.modules.forEach(function (m) { if (!Array.isArray(m.lessons)) m.lessons = []; });
-      render(); say("Module moved.");
     });
   }
-  function removeModule(b, m) {
-    if (S.confirm !== m.id) { S.confirm = m.id; render(); return; }
-    var mine = token; busy(b, true);
-    D.call("DELETE", base() + "modules/" + m.id + "/", null, true).then(function (res) {
-      if (res.status === 401 || mine !== token || !S) return;
-      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not delete the module. Please try again."), "error"); return; }
-      var at = -1; S.course.modules.forEach(function (x, k) { if (x.id === m.id) at = k; });
-      S.course.modules = S.course.modules.filter(function (x) { return x.id !== m.id; });
-      var nb = S.course.modules[at] || S.course.modules[at - 1]; /* the next tab, else the previous one */
-      S.modTab = nb ? nb.id : ""; S.confirm = ""; render();
-      D.toast("Deleted", "The module and its lessons were deleted."); say("Module deleted.");
-    });
-  }
-
-  function lessonRow(m, l, j, n, lids) {
-    if (S.lesson && S.lesson.id === l.id) { var li0 = h("li", "te-lesson te-lesson-edit"); li0.appendChild(lessonForm(m, l)); return li0; }
-    var li = h("li", "te-lesson"); li.setAttribute("data-lesson", l.id);
-    var main = add(h("div", "te-row-main"), h("h4", "te-lesson-title", l.title));
-    var vs = VIDEOS[l.id], busyNow = !!vs && (vs.phase === "uploading" || vs.phase === "processing");
-    var bits = [l.duration || "", busyNow ? "" : needsVideo(l) ? "Video required" : hasVideo(l) ? "Video" : "No video"].filter(Boolean);
-    var meta = h("p", "te-meta", bits.join(" · ") + (busyNow && bits.length ? " · " : ""));
-    if (busyNow) { var note = h("span", "te-vnote", videoLine(vs)); note.setAttribute("role", "status"); vs.rowNote = note; meta.appendChild(note); }
-    if (!l.active) meta.appendChild(h("span", "chip chip-neutral te-off", "Off"));
-    main.appendChild(meta);
-    var acts = h("div", "te-row-actions");
-    var up = btn("Up", "ghost", function (b) { reorderLesson(b, m, l.id, -1, lids); }), dn = btn("Down", "ghost", function (b) { reorderLesson(b, m, l.id, 1, lids); });
-    up.setAttribute("aria-label", "Move " + l.title + " up"); dn.setAttribute("aria-label", "Move " + l.title + " down");
-    up.disabled = j === 0; dn.disabled = j === n - 1;
-    add(acts, btn("Edit", "ghost", function () { S.lesson = { module: m.id, id: l.id }; S.confirm = ""; render(); }), up, dn,
-      btn(S.confirm === l.id ? "Confirm delete" : "Delete", "danger", function (b) { removeLesson(b, m, l); }));
-    return add(li, main, acts);
-  }
-  function reorderLesson(b, m, id, dir, lids) {
-    var next = moved(lids, lids, id, dir);
-    if (!next) return;
-    var mine = token; busy(b, true);
-    D.call("POST", base() + "modules/" + m.id + "/lessons/reorder/", { ids: next }, true).then(function (res) {
-      if (res.status === 401 || mine !== token || !S) return;
-      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not move the lesson. Please try again."), "error"); return; }
-      m.lessons = res.data && Array.isArray(res.data.lessons) ? res.data.lessons : byIds(m.lessons, next); render(); say("Lesson moved.");
-    });
-  }
-  function removeLesson(b, m, l) {
-    if (S.confirm !== l.id) { S.confirm = l.id; render(); return; }
-    var mine = token; busy(b, true);
-    D.call("DELETE", base() + "lessons/" + l.id + "/", null, true).then(function (res) {
-      if (res.status === 401 || mine !== token || !S) return;
-      if (!res.ok) { busy(b, false); D.toast("That did not work", msgOf(res, "We could not delete the lesson. Please try again."), "error"); return; }
-      m.lessons = m.lessons.filter(function (x) { return x.id !== l.id; }); S.confirm = ""; render();
-      D.toast("Deleted", "The lesson was deleted."); say("Lesson deleted.");
+  function askDeleteLesson(m, l) {
+    ask("Delete lesson", "This deletes the lesson “" + l.title + "”. It cannot be undone.", function (b) {
+      var mine = token; busy(b, true);
+      D.call("DELETE", base() + "lessons/" + l.id + "/", null, true).then(function (res) {
+        if (res.status === 401 || mine !== token || !S) return;
+        if (!res.ok) { busy(b, false); S.ask = null; render(); D.toast("That did not work", msgOf(res, "We could not delete the lesson. Please try again."), "error"); return; }
+        m.lessons = m.lessons.filter(function (x) { return x.id !== l.id; }); S.ask = null; render();
+        D.toast("Deleted", "The lesson was deleted."); say("Lesson deleted.");
+      });
     });
   }
   /* ---------- lesson video: upload to Bunny Stream, wait until it is ready, preview ---------- */
@@ -882,7 +968,7 @@
         if (res.status === 401 || mine !== token || !S) return;
         if (!res.ok) { busy(b, false); if (!showFields(f, apiFields(res))) D.toast("That did not work", msgOf(res, "We could not save the lesson. Please try again."), "error"); return; }
         var saved = res.data, waiting = l ? null : vf.pending(); /* a video chosen before the lesson existed goes up now, and the form stays open to show it */
-        m.lessons = upsert(m.lessons, saved);
+        m.lessons = mergeRow(m.lessons, saved); /* keep fields the save answer may not carry (has_progress) */
         busy(b, false);
         if (waiting) { S.lesson = { module: m.id, id: saved.id }; render(); startUpload(saved.id, waiting, mine); D.toast("Saved", "The lesson was added."); say("Lesson saved."); return; }
         S.lesson = null; render(); D.toast("Saved", l ? "The lesson was updated." : "The lesson was added."); say("Lesson saved.");
@@ -976,7 +1062,7 @@
   }
   var UTIL = { toIso: toIso, toLocal: toLocal, whenText: whenText, pictureError: pictureError, videoOf: videoOf, hasVideo: hasVideo, needsVideo: needsVideo,
     buildCourse: buildCourse, buildModule: buildModule, buildLesson: buildLesson, buildLive: buildLive, moved: moved, upsert: upsert, courseChip: courseChip,
-    liveChip: liveChip, tabOf: tabOf, queryId: queryId, ID_RE: ID_RE };
+    liveChip: liveChip, tabOf: tabOf, queryId: queryId, ID_RE: ID_RE, placed: placed, mergeRow: mergeRow };
   window.NOStoreTraining = {
     mount: function (panel, ctx) {
       D = (ctx && ctx.D) || window.NOOwner; PANEL = panel; QS = ""; S = null;

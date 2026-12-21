@@ -19,7 +19,7 @@ import {
   TWC_HOME_CONFIRM_PATH, TWC_HOME_HAVE, TWC_HOME_INSTALL, TWC_HOME_LINE, TWC_HOME_PLACEHOLDER, TWC_HOME_TITLE, twcHomeMarkup,
 } from "../src/views/sante/twc-home-prompt.ts";
 import {
-  NOTICE_DONE, NOTICE_LINE, NOTICE_SANTE, NOTICE_SANTE_PATH, NOTICE_TITLE, NOTICE_TWC, NOTICE_TWC_PATH,
+  NOTICE_LINE, NOTICE_SANTE, NOTICE_TITLE, NOTICE_TWC,
 } from "../src/views/sante/install-notice.ts";
 import { SITE } from "./site.ts";
 
@@ -279,36 +279,38 @@ test("end to end through homePage: a phone gets the TWC popup (then Santé's onc
 
 /* --- the tablet / computer notice ------------------------------------------------------------------------------------- */
 
-const items = (page: string) => [...page.matchAll(/data-install-item="(\w+)" data-confirm-path="([^"]+)"/g)].map((m) => [m[1], m[2]]);
+const items = (page: string) => [...page.matchAll(/<li class="in-item">([^<]*)<\/li>/g)].map((m) => m[1]);
+const TWC_STEP = "Add TWC to your Home Screen", SANTE_STEP = "Install the Santé Mobile App";
 
-test("notice: wording is exact; title, one short line, each open item with its own I-already-did-this button", () => {
+test("notice: wording is exact; title, one short line, the open steps as plain numbered steps, and NO confirm button (TWC-HOME-FIX-3)", () => {
   assert.equal(NOTICE_TITLE, "Install TWC and the Santé app on your phone");
-  assert.equal(NOTICE_LINE, "Open this dashboard on your phone, then finish the steps below.");
-  assert.equal(NOTICE_TWC, "Add TWC to your Home Screen");
-  assert.equal(NOTICE_SANTE, "Install the Santé Mobile App");
-  assert.equal(NOTICE_DONE, "I already did this");
-  assert.equal(NOTICE_TWC_PATH, "/dashboard/twc-home/confirm/");
-  assert.equal(NOTICE_SANTE_PATH, "/dashboard/sante-app/confirm/");
+  assert.equal(NOTICE_LINE, "Open this dashboard on your phone and finish these steps there.");
+  assert.equal(NOTICE_TWC, TWC_STEP);
+  assert.equal(NOTICE_SANTE, SANTE_STEP);
   const page = pageFor({ twc_home_prompt: true, sante_app_prompt: true }, DESKTOP);
   assert.match(page, /<h2 id="in-title" class="in-title">Install TWC and the Santé app on your phone<\/h2>/);
-  assert.match(page, /<p id="in-line" class="in-line">Open this dashboard on your phone, then finish the steps below\.<\/p>/);
-  assert.match(page, /<span class="in-name">Add TWC to your Home Screen<\/span><button type="button" class="in-btn" data-install-done>I already did this<\/button>/);
-  assert.match(page, /<span class="in-name">Install the Santé Mobile App<\/span><button type="button" class="in-btn" data-install-done>I already did this<\/button>/);
+  assert.match(page, /<p id="in-line" class="in-line">Open this dashboard on your phone and finish these steps there\.<\/p>/);
+  assert.match(page, /<ol class="in-list"><li class="in-item">Add TWC to your Home Screen<\/li><li class="in-item">Install the Santé Mobile App<\/li><\/ol>/);
+  const notice = page.slice(page.indexOf("data-install-notice "), page.indexOf("js/install-notice.js"));
+  assert.doesNotMatch(notice, /I already did this|data-install-done|data-confirm-path|<button type="button" class="in-btn"|confirm\//); // nothing here can confirm
+  assert.equal((notice.match(/<button/g) ?? []).length, 1); // the X only
   assert.match(page, /role="dialog" aria-modal="true" aria-labelledby="in-title" aria-describedby="in-line"/);
   assert.match(page, /aria-label="Close" data-install-notice-close/);
-  assert.doesNotMatch(page.slice(page.indexOf("data-install-notice ")), /autofocus/);
+  assert.doesNotMatch(notice, /autofocus/);
   assert.match(page, /css\/install-notice\.css\?v=[0-9a-f]{8}/);
   assert.match(page, /js\/install-notice\.js\?v=[0-9a-f]{8}/);
   assert.ok(page.indexOf("data-install-notice ") < page.indexOf("js/install-notice.js"));
+  const js = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "install-notice.js"), "utf8").replace(/\/\*[^]*?\*\//g, "");
+  assert.doesNotMatch(js, /fetch|FormData|confirm/i);
 });
 
-test("notice: it lists only the items still open, each on its own flag (the TWC flag is irrelevant for the Santé item); none open, no notice", () => {
+test("notice: it lists only the steps still open, each on its own flag (the TWC flag is irrelevant for the Santé step); none open, no notice", () => {
   for (const ua of BIG) {
-    assert.deepEqual(items(pageFor({ twc_home_prompt: true, sante_app_prompt: true }, ua)), [["twc", "/dashboard/twc-home/confirm/"], ["sante", "/dashboard/sante-app/confirm/"]], ua);
-    assert.deepEqual(items(pageFor({ twc_home_prompt: true }, ua)), [["twc", "/dashboard/twc-home/confirm/"]], ua);
-    assert.deepEqual(items(pageFor({ twc_home_prompt: true, sante_app_prompt: false }, ua)), [["twc", "/dashboard/twc-home/confirm/"]], ua);
-    assert.deepEqual(items(pageFor({ twc_home_prompt: false, sante_app_prompt: true }, ua)), [["sante", "/dashboard/sante-app/confirm/"]], ua);
-    assert.deepEqual(items(pageFor({ sante_app_prompt: true }, ua)), [["sante", "/dashboard/sante-app/confirm/"]], ua);
+    assert.deepEqual(items(pageFor({ twc_home_prompt: true, sante_app_prompt: true }, ua)), [TWC_STEP, SANTE_STEP], ua);
+    assert.deepEqual(items(pageFor({ twc_home_prompt: true }, ua)), [TWC_STEP], ua);
+    assert.deepEqual(items(pageFor({ twc_home_prompt: true, sante_app_prompt: false }, ua)), [TWC_STEP], ua);
+    assert.deepEqual(items(pageFor({ twc_home_prompt: false, sante_app_prompt: true }, ua)), [SANTE_STEP], ua);
+    assert.deepEqual(items(pageFor({ sante_app_prompt: true }, ua)), [SANTE_STEP], ua);
     for (const m of [{}, { twc_home_prompt: false, sante_app_prompt: false }, { twc_home_prompt: "true" }, { sante_app_prompt: 1 }]) assert.ok(!hasNotice(pageFor(m, ua)), ua + JSON.stringify(m));
   }
 });
@@ -351,6 +353,9 @@ test("notice: every rule sits under .in-back, it is centred at every width, neve
   assert.doesNotMatch(css, /flex-end|bottom:\s*0|sheet|translateY|@media/);
   assert.doesNotMatch(css, /#(?:b8860b|d4af37|c9a227|ffd700)/i);
   assert.match(css, /var\(--pk-focus/);
+  assert.doesNotMatch(css, /in-btn|in-err/); // no button of its own
+  assert.match(css, /\.in-back \.in-item::before \{[^}]*counter\(in-step\)/); // numbered steps
+  assert.match(css, /\.in-item:only-child::before \{ display: none; \}/); // one step stands alone
 });
 
 test("the gate and step pages never draw it, even when flagged", () => {
@@ -597,35 +602,25 @@ test("the stylesheet centres the popup at every width, is never a bottom sheet, 
 
 /* --- the notice script, on a small stand-in for the page ---------------------------------------------------------------- */
 
-function noticeStage(opts: { stored?: string; fetchAnswer?: (path: string) => Promise<unknown>; storageBlocked?: boolean; only?: "twc" | "sante" } = {}) {
+function noticeStage(opts: { stored?: string; storageBlocked?: boolean } = {}) {
   type NEl = El & { focus?: (o?: unknown) => void };
   const mk = (attrs: Record<string, string> = {}): NEl => ({ hidden: false, textContent: "", attrs, listeners: {}, parentNode: null, classes: new Set() });
-  const root = mk({ "data-session": "SESSION1", "data-error": "We couldn't save that. Please try again." }); root.hidden = true;
+  const root = mk({ "data-session": "SESSION1" }); root.hidden = true;
   const parent = mk(); root.parentNode = parent;
-  const dlg = mk(), close = mk(), err = mk(); err.hidden = true;
-  const list = mk();
-  const mkItem = (key: string, p: string) => {
-    const item = mk({ "data-install-item": key, "data-confirm-path": p }); const btn = mk();
-    item.parentNode = list;
-    Object.assign(item, { querySelector: (sel: string) => (sel === "[data-install-done]" ? btn : null) });
-    return { item, btn };
-  };
-  const all = [mkItem("twc", "/dashboard/twc-home/confirm/"), mkItem("sante", "/dashboard/sante-app/confirm/")].filter((i) => !opts.only || i.item.attrs["data-install-item"] === opts.only);
+  const dlg = mk(), close = mk();
   const focus = { at: null as unknown };
   Object.assign(parent, { removeChild: (n: NEl) => { n.parentNode = null; (parent as unknown as { gone: unknown }).gone = n; } });
-  Object.assign(list, { removeChild: (n: NEl) => { n.parentNode = null; } });
-  Object.assign(dlg, { contains: (n: unknown) => n === dlg || n === close || all.some((i) => i.btn === n) });
-  for (const e of [dlg, close, ...all.map((i) => i.btn)]) Object.assign(e, { focus: () => { focus.at = e; } });
-  Object.assign(root, { querySelector: (sel: string) => ({ "[data-install-notice-dialog]": dlg, "[data-install-notice-close]": close, "[data-install-notice-error]": err }[sel] ?? null), querySelectorAll: (sel: string) => (sel === "[data-install-item]" ? all.map((i) => i.item) : []) });
-  Object.assign(dlg, { querySelectorAll: () => [close, ...all.filter((i) => i.item.parentNode).map((i) => i.btn)] });
-  for (const e of [root, close, err, dlg, ...all.flatMap((i) => [i.item, i.btn])]) Object.assign(e, {
+  Object.assign(dlg, { contains: (n: unknown) => n === dlg || n === close, querySelectorAll: () => [close] });
+  for (const e of [dlg, close]) Object.assign(e, { focus: () => { focus.at = e; } });
+  Object.assign(root, { querySelector: (sel: string) => ({ "[data-install-notice-dialog]": dlg, "[data-install-notice-close]": close }[sel] ?? null) });
+  for (const e of [root, close, dlg]) Object.assign(e, {
     addEventListener: (t: string, fn: (x: unknown) => void) => { (e.listeners[t] ||= []).push(fn); },
     getAttribute: (k: string) => e.attrs[k] ?? null,
   });
   const store: Record<string, string> = opts.stored ? { "no-install-notice-dismissed": opts.stored } : {};
   const storage = opts.storageBlocked ? { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } } : { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
   const keys: ((e: unknown) => void)[] = [];
-  const posts: string[] = [];
+  let fetched = 0;
   const document = {
     querySelector: (sel: string) => (sel === "[data-install-notice]" ? root : null),
     addEventListener: (t: string, fn: (e: unknown) => void) => { if (t === "keydown") keys.push(fn); },
@@ -633,63 +628,27 @@ function noticeStage(opts: { stored?: string; fetchAnswer?: (path: string) => Pr
     body: { classList: { add: (c: string) => root.classes.add(c), remove: (c: string) => root.classes.delete(c) } },
     get activeElement() { return focus.at; },
   };
-  const fetchFn = (p: string) => { posts.push(p); return (opts.fetchAnswer ?? (() => Promise.resolve({ status: 200, json: () => Promise.resolve({ ok: true }) })))(p); };
-  const loc = { to: "" };
-  const win = { localStorage: storage, sessionStorage: storage, location: { assign: (u: string) => { loc.to = u; } } };
-  vm.runInContext(readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "install-notice.js"), "utf8"), vm.createContext({ document, window: win, fetch: fetchFn, FormData: class { append() {} }, console }), { filename: "install-notice.js" });
-  const key = (k: string) => { const e = { key: k, prevented: false, preventDefault() { this.prevented = true; } }; keys.slice().forEach((fn) => fn(e)); return e; };
+  const win = { localStorage: storage, sessionStorage: storage };
+  vm.runInContext(readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "js", "install-notice.js"), "utf8"), vm.createContext({ document, window: win, fetch: () => { fetched++; return Promise.resolve(); }, console }), { filename: "install-notice.js" });
+  const key = (k: string, extra: Record<string, unknown> = {}) => { const e = { key: k, prevented: false, preventDefault() { this.prevented = true; }, ...extra }; keys.slice().forEach((fn) => fn(e)); return e; };
   const click = (el: NEl) => (el.listeners.click || []).forEach((fn) => fn({}));
-  return { root, parent, dlg, close, err, all, store, key, click, posts, focus, loc };
+  return { root, parent, dlg, close, store, key, click, focus, fetched: () => fetched };
 }
 
-test("notice script: it opens, locks the page scroll and focuses only the dialog", () => {
+test("notice script: it opens, locks the page scroll and focuses only the dialog; it never posts anything", () => {
   const s = noticeStage();
   assert.equal(s.root.hidden, false);
   assert.ok(s.root.classes.has("in-open"));
   assert.equal(s.focus.at, s.dlg);
-  assert.equal(s.posts.length, 0);
+  s.click(s.close);
+  assert.equal(s.fetched(), 0);
 });
 
-test("notice script: each button posts to ITS item's confirm route and removes that item only; the notice goes when the last one is confirmed", async () => {
-  const s = noticeStage();
-  s.click(s.all[0].btn); await tick(); await tick();
-  assert.deepEqual(s.posts, ["/dashboard/twc-home/confirm/"]);
-  assert.equal(s.all[0].item.parentNode, null);
-  assert.notEqual(s.all[1].item.parentNode, null);
-  assert.equal(s.root.hidden, false);
-  s.click(s.all[1].btn); await tick(); await tick();
-  assert.deepEqual(s.posts, ["/dashboard/twc-home/confirm/", "/dashboard/sante-app/confirm/"]);
-  assert.equal(s.root.hidden, true);
-  assert.equal((s.parent as unknown as { gone: unknown }).gone, s.root);
-  assert.ok(!s.root.classes.has("in-open"));
-  assert.equal(s.store["no-install-notice-dismissed"], undefined); // confirming is not the X
-  const one = noticeStage({ only: "sante" });
-  one.click(one.all[0].btn); await tick(); await tick();
-  assert.deepEqual(one.posts, ["/dashboard/sante-app/confirm/"]);
-  assert.equal(one.root.hidden, true);
-});
-
-test("notice script: on failure a short error shows, the item stays and its button works again; a 401 goes to the redirect", async () => {
-  const s = noticeStage({ fetchAnswer: () => Promise.resolve({ status: 503, json: () => Promise.resolve({ ok: false }) }) });
-  s.click(s.all[0].btn); await tick(); await tick();
-  assert.equal(s.root.hidden, false);
-  assert.equal(s.err.hidden, false);
-  assert.equal(s.err.textContent, "We couldn't save that. Please try again.");
-  assert.equal(s.all[0].btn.disabled, false);
-  assert.notEqual(s.all[0].item.parentNode, null);
-  const n = noticeStage({ fetchAnswer: () => Promise.reject(new Error("offline")) });
-  n.click(n.all[0].btn); await tick(); await tick();
-  assert.equal(n.err.hidden, false);
-  const u = noticeStage({ fetchAnswer: () => Promise.resolve({ status: 401, json: () => Promise.resolve({ ok: false, redirect: "/" }) }) });
-  u.click(u.all[0].btn); await tick(); await tick();
-  assert.equal(u.loc.to, "/");
-});
-
-test("notice script: the X and Esc hide it for this sign-in only (own key), without a post; a new sign-in shows it again; blocked storage still closes it", () => {
+test("notice script: the X and Esc hide it for this sign-in only (own key); a new sign-in shows it again; blocked storage still closes it", () => {
   const a = noticeStage(); a.click(a.close);
   assert.equal(a.root.hidden, true);
+  assert.ok(!a.root.classes.has("in-open"));
   assert.equal(a.store["no-install-notice-dismissed"], "SESSION1");
-  assert.equal(a.posts.length, 0);
   const b = noticeStage(); assert.equal(b.key("Escape").prevented, true);
   assert.equal(b.root.hidden, true);
   assert.equal(b.store["no-install-notice-dismissed"], "SESSION1");
@@ -699,10 +658,10 @@ test("notice script: the X and Esc hide it for this sign-in only (own key), with
   assert.equal(blocked.root.hidden, true);
 });
 
-test("notice script: Tab and Shift+Tab wrap inside the dialog", () => {
+test("notice script: Tab and Shift+Tab stay on the one control (the X)", () => {
   const s = noticeStage();
-  s.focus.at = s.all[1].btn;
-  const e = s.key("Tab");
-  assert.equal(e.prevented, true);
+  s.focus.at = s.close;
+  assert.equal(s.key("Tab").prevented, true);
   assert.equal(s.focus.at, s.close);
+  assert.equal(s.key("Tab", { shiftKey: true }).prevented, true);
 });

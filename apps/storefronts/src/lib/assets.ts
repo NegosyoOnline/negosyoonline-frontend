@@ -42,7 +42,7 @@ const VERSIONS: Record<string, string> = {
   "js/twc-home-prompt.js": "97cd3ccb", // this storefront's own file: its behaviour, Android "Install app" with the appinstalled confirm, the X for this visit, "I already added it" and the silent confirm from the Home Screen app (ClickUp z8uq9mwzz3)
   "css/install-notice.css": "1c3b21e3", // this storefront's own file: the "Install TWC and the Santé app on your phone" notice of a tablet or computer (ClickUp z8uq9mwzz3, TWC-HOME-FIX-2)
   "js/install-notice.js": "85f54218", // this storefront's own file: its behaviour, an "I already did this" button per item, the X for this visit (ClickUp z8uq9mwzz3, TWC-HOME-FIX-2)
-  "css/sante-app-prompt.css": "bd95afaa", // this storefront's own file: the "Get the Santé Mobile App" popup (ClickUp z8uq9mwyub)
+  "css/sante-app-prompt.css": "96965283", // this storefront's own file: the "Get the Santé Mobile App" popup (ClickUp z8uq9mwyub)
   "js/sante-app-prompt.js": "c1ad0664", // this storefront's own file: its behaviour, the X for this visit and "I already have the app" (ClickUp z8uq9mwyub)
   "css/sante-toast.css": "c5ec5754", // this storefront's own file: the one dashboard toast, a card at the top right (ClickUp z8uq9m92fv, TOAST-MATCH-DASH)
   "js/sante-toast.js": "1d48dd1e", // this storefront's own file: window.NOToast(title, sub, kind), the dash toast in Santé green
@@ -207,6 +207,7 @@ const VERSIONS: Record<string, string> = {
   "img/live4more-share-1200x630.jpg": "6bbeb550", // this storefront's own file: Coach Ed's own share image for the Live4More stores only (ClickUp z8uq9mhbcq, ruling 1100430000604741)
   "img/upgrade-sale-share-1200x630.jpg": "d3fda744", // this storefront's own file: Coach Ed's Upgrade Sale banner padded to 1.91:1 with its own edge colours, the share image of /funnel/upgrade-sale/ on every host (ClickUp z8uq9mpjx8)
   "img/sante-apple-touch-icon-180.png": "b7f52c18", // this storefront's own file: the apple-touch-icon, the Santé S on white
+  "img/sante-app-store-icon.png": "bd21c338", // this storefront's own file: the Santé Mobile App icon cropped from Coach Ed's App Store listing screenshot (corners transparent), on the Santé app popup's app card (ClickUp z8uq9mwzz3, TWC-HOME-FIX-7)
   "img/app-icon-192.png": "e3f71ce1", // this storefront's own file: the installable app icon 192, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
   "img/app-icon-512.png": "a2408237", // this storefront's own file: the installable app icon 512, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)
   "img/app-icon-maskable-512.png": "482e6e37", // this storefront's own file: the maskable app icon, art inside the 80% safe zone on white, made from the TWC team icon (ClickUp z8uq9mte70, TWCAKO-TEAM-SITE)

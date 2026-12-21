@@ -218,8 +218,8 @@ test("the Store Inbox page has no policy of its own: the default one, no blob:, 
   assert.equal(hits.length, 1);
   const csp = hits[0].headers.find((h) => h.key === "Content-Security-Policy")!.value;
   assert.match(csp, /script-src 'self'(;|$)/);
-  assert.match(csp, /connect-src 'self'(;|$)/);
-  assert.doesNotMatch(csp, /blob:|unsafe-eval|media-src|facebook/);
+  assert.match(csp, /connect-src 'self'( https:\/\/vz-aed02560-8db\.b-cdn\.net)?(;|$)/); // the TWC popup's own video (TWC-HOME-FIX-8)
+  assert.doesNotMatch(csp.replace("media-src 'self' blob:", ""), /blob:|unsafe-eval|media-src|facebook/);
 });
 
 test("the ported scripts: window.NOOwner only, no Django address, no stream, no native select, no HTML from words", () => {

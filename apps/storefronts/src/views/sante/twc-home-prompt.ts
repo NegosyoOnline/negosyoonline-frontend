@@ -10,8 +10,12 @@ export const TWC_HOME_TITLE = "Add TWC to your Home Screen";
 export const TWC_HOME_LINE = "Open the TWC Dashboard in one tap, like an app. Watch how, then tap the button below.";
 export const TWC_HOME_LINE_ANDROID = "Open the TWC Dashboard in one tap, like an app. Tap Install app below.";
 export const TWC_HOME_STEPS_ANDROID = "Tap the menu (⋮) at the top right, then Install app or Add to Home screen.";
-export const TWC_HOME_HINT_IOS26 = "Tap ••• then Share, then Add to Home Screen";
-export const TWC_HOME_HINT_IOS = "Tap Share, then Add to Home Screen";
+export const TWC_HOME_HINT_IOS = "Tap Share at the bottom, then Add to Home Screen. Don't see Share? Tap ☰ or ••• first.";
+export const TWC_HOME_PLAY = "Play video";
+export const TWC_HOME_PAUSE = "Pause video";
+export const TWC_HOME_MUTE = "Mute";
+export const TWC_HOME_UNMUTE = "Unmute";
+export const TWC_HOME_FULLSCREEN = "Full screen";
 export const TWC_HOME_HINT_OTHER = "Open this page in Safari, then tap Share, then Add to Home Screen";
 export const TWC_HOME_HAVE = "I already added it";
 export const TWC_HOME_INSTALL = "Install app";
@@ -22,23 +26,30 @@ export const TWC_HOME_VIDEO_TITLE = "How to add TWC to your Home Screen";
 export const TWC_HOME_CONFIRM_PATH = "/dashboard/twc-home/confirm/";
 export const TWC_HOME_STYLE = "css/twc-home-prompt.css";
 export const TWC_HOME_SCRIPT = "js/twc-home-prompt.js";
+export const TWC_HOME_HLS = "js/hls.min.js"; // hls.js 1.5.20 (pinned in package.json), served from this site; the popup script loads it only when it plays the stream
 
 /** `next` is true when the Santé app popup is due once this one is confirmed: the page then reloads after the confirm so that popup shows at once.
     `video` is the Bunny Stream embed address (src/lib/env.ts twcHomeVideoEmbed), "" for none: the 9:16 frame then holds the placeholder panel. */
-export type TwcHomePrompt = { session: string; device: "ios" | "android"; next: boolean; video?: string; hint?: IosHint };
+export type TwcHomePrompt = { session: string; device: "ios" | "android"; next: boolean; video?: string; hint?: IosHint; stream?: TwcStream };
+/** The how-to video as an HLS stream played by our own <video> + hls.js (iPhone's Bunny embed hides its Play control in the narrow column): the playlist, the poster, and the self-hosted hls.js address.
+    The Bunny embed (`video`) stays as the fallback when hls.js is unsupported or the stream fails. */
+export type TwcStream = { src: string; poster: string; hls: string };
 
-/** iPhone Share hint (TWC-HOME-IOS-SHARE-HINT, Coach Ed 2026-12-22). "ios26": Safari 26+ (its default Compact layout hides Share behind the ••• button at the bottom right of the address bar;
-    iOS 26 freezes "OS 18_6" in the UA, so the Safari "Version/NN" is read, never the OS). "ios": Safari 18 or older (Share is the centred icon of the bottom toolbar). "other": an iPhone
-    browser that is not Safari (Chrome, Firefox, Edge, Opera, in-app): no arrow, open it in Safari. null: not an iPhone (Android is untouched). */
-export type IosHint = "ios26" | "ios" | "other";
+/** iPhone Share hint (TWC-HOME-IOS-SHARE-HINT; TWC-HOME-FIX-8, Coach Ed 2026-12-22). ONE line for every iPhone Safari (Share is at the bottom, or behind the ☰ / ••• button, which differs by iOS version and
+    layout, so the line names both); "other": an iPhone browser that is not Safari (Chrome, Firefox, Edge, Opera, in-app): no arrow, open it in Safari. null: not an iPhone (Android is untouched). */
+export type IosHint = "ios" | "other";
 export function iosHint(ua: string): IosHint | null {
   if (!/iPhone|iPod/i.test(ua) || /Android/i.test(ua)) return null;
   if (/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo|FBAN|FBAV|Instagram|Line\/|MicroMessenger/i.test(ua) || !/Safari\//.test(ua)) return "other";
-  const v = /Version\/(\d+)/.exec(ua);
-  return v && Number(v[1]) >= 26 ? "ios26" : "ios";
+  return "ios";
 }
 
 const SHARE = html`<svg class="th-share" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>`;
+const PLAY = html`<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>`;
+const PAUSE = html`<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></svg>`;
+const SOUND = html`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>`;
+const MUTED = html`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
+const FULL = html`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>`;
 const ARROW = html`<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v16M5 13l7 7 7-7"/></svg>`;
 const X = html`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
@@ -46,8 +57,15 @@ const X = html`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" strok
 export function twcHomeMarkup(p: TwcHomePrompt): Markup {
   const android = p.device === "android";
   const hint = android ? null : (p.hint ?? "ios");
-  const hintLine = hint === "ios26" ? html`Tap <b>•••</b> then Share ${SHARE}, then Add to Home Screen` : hint === "other" ? html`${TWC_HOME_HINT_OTHER}` : html`Tap Share ${SHARE}, then Add to Home Screen`;
-  const frame = p.video
+  const hintLine = hint === "other" ? html`${TWC_HOME_HINT_OTHER}` : html`Tap Share ${SHARE} at the bottom, then Add to Home Screen. Don't see Share? Tap ☰ or ••• first.`;
+  const player = p.stream
+    ? html`<div class="th-player" data-twc-home-player data-src="${p.stream.src}" data-hls="${p.stream.hls}" data-fallback="${p.video ?? ""}">
+<video class="th-vid" playsinline preload="metadata" poster="${p.stream.poster}" aria-label="${TWC_HOME_VIDEO_TITLE}" data-twc-home-media></video>
+<button type="button" class="th-play" aria-label="${TWC_HOME_PLAY}" data-twc-home-bigplay>${PLAY}</button>
+<div class="th-bar"><button type="button" class="th-ctl" aria-label="${TWC_HOME_PLAY}" data-twc-home-pp data-play="${TWC_HOME_PLAY}" data-pause="${TWC_HOME_PAUSE}"><span class="th-i-play">${PLAY}</span><span class="th-i-pause">${PAUSE}</span></button><button type="button" class="th-ctl" aria-label="${TWC_HOME_MUTE}" data-twc-home-mute data-mute="${TWC_HOME_MUTE}" data-unmute="${TWC_HOME_UNMUTE}"><span class="th-i-sound">${SOUND}</span><span class="th-i-muted">${MUTED}</span></button><button type="button" class="th-ctl th-ctl-end" aria-label="${TWC_HOME_FULLSCREEN}" data-twc-home-full>${FULL}</button></div>
+</div>`
+    : null;
+  const frame = player ? player : p.video
     ? html`<iframe class="th-video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="${p.video}" allow="accelerometer;gyroscope;autoplay;encrypted-media;picture-in-picture;fullscreen;" allowfullscreen="true" title="${TWC_HOME_VIDEO_TITLE}" data-twc-home-video></iframe>`
     : html`<div class="th-ph" data-twc-home-placeholder>${TWC_HOME_PLACEHOLDER}</div>`;
   return html`<div class="th-back" data-twc-home data-session="${p.session}" data-device="${p.device}"${p.next ? " data-next" : ""}${hint ? html` data-ios-hint="${hint}"` : ""} data-confirm-path="${TWC_HOME_CONFIRM_PATH}" data-error="${TWC_HOME_ERROR}" hidden>
@@ -65,6 +83,6 @@ ${hint ? html`<p class="th-hint" data-twc-home-hint>${hintLine}</p>` : ""}
 </div>
 </div>
 </div>
-${hint && hint !== "other" ? html`<div class="th-arrow th-arrow-${hint === "ios26" ? "right" : "centre"}" aria-hidden="true" data-twc-home-arrow>${ARROW}</div>` : ""}
+${hint && hint !== "other" ? html`<div class="th-arrow th-arrow-centre" aria-hidden="true" data-twc-home-arrow>${ARROW}</div>` : ""}
 </div>`;
 }

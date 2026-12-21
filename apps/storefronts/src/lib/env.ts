@@ -60,6 +60,20 @@ export function mobileAppUrl(source: Record<string, string | undefined> = proces
    way STOREFRONT_API_BASE falls back to staging; production sets its own two values at its release. A value that is not a library number or a GUID counts as no video
    (the popup then keeps its 9:16 frame with the "How-to video coming soon" panel). */
 export const TWC_HOME_VIDEO_STAGING = { library: "825692", video: "fa9d9d63-c7f6-429d-9990-eee3dd58d17f" };
+/* TWC-HOME-FIX-8: the popup plays the same video as an HLS stream from the library's CDN pull zone (our own <video> + hls.js). STOREFRONT_TWC_HOME_VIDEO_CDN_HOST names that host; unset it falls back to the
+   STAGING pull zone, like the library and id above (production sets its own at its release). Not a plain host name (a scheme, path, port or wildcard) counts as no stream: the popup keeps the Bunny embed. */
+export const TWC_HOME_VIDEO_CDN_STAGING = "vz-aed02560-8db.b-cdn.net";
+export function twcHomeVideoCdnHost(source: Record<string, string | undefined> = process.env): string {
+  const host = (source.STOREFRONT_TWC_HOME_VIDEO_CDN_HOST || TWC_HOME_VIDEO_CDN_STAGING).trim().toLowerCase();
+  return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host) ? host : "";
+}
+/** The playlist and poster addresses, or null when the library, video or CDN host is not valid. */
+export function twcHomeVideoStream(source: Record<string, string | undefined> = process.env): { src: string; poster: string } | null {
+  const host = twcHomeVideoCdnHost(source);
+  const video = (source.STOREFRONT_TWC_HOME_VIDEO_ID || TWC_HOME_VIDEO_STAGING.video).trim().toLowerCase();
+  if (!host || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(video)) return null;
+  return { src: `https://${host}/${video}/playlist.m3u8`, poster: `https://${host}/${video}/thumbnail.jpg` };
+}
 export const BUNNY_EMBED_BASE = "https://iframe.mediadelivery.net/embed";
 
 export function twcHomeVideoEmbed(source: Record<string, string | undefined> = process.env): string {

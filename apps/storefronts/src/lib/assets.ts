@@ -38,7 +38,7 @@ const VERSIONS: Record<string, string> = {
   "img/12-12-mega-sale-hero-2000x667.webp": "24084386", // Coach Ed's supplied 2000x667 hero banner, 12.12 Mega Sale (ClickUp z8uq9mr0fk), shown as is
   "js/sale-1212.js": "c73c1ab9", // this storefront's own file: the 12.12 Mega Sale cart, countdown and checkout script (ClickUp z8uq9mr0fk)
   "css/sale-1212.css": "87ed82c5", // this storefront's own file: the 12.12 Mega Sale page (ClickUp z8uq9mr0fk)
-  "css/twc-home-prompt.css": "1eb28d0b", // this storefront's own file: the "Add TWC to your Home Screen" popup (ClickUp z8uq9mwzz3)
+  "css/twc-home-prompt.css": "38c546a3", // this storefront's own file: the "Add TWC to your Home Screen" popup (ClickUp z8uq9mwzz3)
   "js/twc-home-prompt.js": "5ad3aa54", // this storefront's own file: its behaviour, the iPhone/Android choice, the X for this visit, "I already added it" and the silent confirm from the Home Screen app (ClickUp z8uq9mwzz3)
   "css/sante-app-prompt.css": "4c5a8eb0", // this storefront's own file: the "Get the Santé Mobile App" popup (ClickUp z8uq9mwyub)
   "js/sante-app-prompt.js": "c1ad0664", // this storefront's own file: its behaviour, the X for this visit and "I already have the app" (ClickUp z8uq9mwyub)

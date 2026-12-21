@@ -5,7 +5,7 @@
 .th-back[hidden] { display: none; }
 body.th-open { overflow: hidden; }
 .th-dlg { position: relative; width: 100%; max-width: 560px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 18px 16px 16px; border-radius: 16px; background: #fff; color: #14201b; box-shadow: 0 18px 48px rgba(20, 32, 27, .32); outline: none; }
-.th-title { margin: 0 24px 6px 0; font-size: 18px; line-height: 1.25; font-weight: 800; color: inherit; }
+.th-title { margin: 0 32px 6px 0; font-size: 18px; line-height: 1.25; font-weight: 800; color: inherit; }
 .th-line { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: #3d4a44; }
 .th-body { display: flex; align-items: center; gap: 14px; }
 .th-stage { flex: 0 0 44%; min-width: 0; }

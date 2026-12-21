@@ -161,6 +161,12 @@ test("layout (TWC-HOME-VIDEO-LAYOUT): video left, title, line, choice and button
   assert.match(css, /\.th-stage \{[^}]*flex: 0 0 44%/);
   assert.match(css, /\.th-video, \.th-ph \{[^}]*aspect-ratio: 4 \/ 5;/);
   assert.doesNotMatch(css, /flex-wrap/);
+  // the title never sits under the X: the X's hit area reaches 8px + 36px = 44px from the popup's edge, 16px of which is the popup's padding, so the title clears 28px + a gap
+  const x = /\.th-x \{[^}]*top: 8px; right: 8px;[^}]*width: 36px;/.test(css);
+  const pad = Number(/\.th-dlg \{[^}]*padding: \d+px (\d+)px/.exec(css)?.[1]);
+  const clear = Number(/\.th-title \{[^}]*margin: 0 (\d+)px/.exec(css)?.[1]);
+  assert.ok(x && pad > 0);
+  assert.ok(clear >= 44 - pad + 4, `title right margin ${clear}px must clear the X`);
 });
 
 test("the X remembers a per-sign-in value, not the token, and not the Santé popup's value", () => {

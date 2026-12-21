@@ -157,14 +157,14 @@ test("layout (TWC-HOME-VIDEO-LAYOUT): video left, title, line, choice and button
   assert.ok(at("data-twc-home-panel") < at('class="th-side"')); // both video panels sit in the left column
   assert.ok(at('role="tablist"') < at("data-twc-home-have"));
   const css = readFileSync(CSS_PATH, "utf8").replace(/\/\*[^]*?\*\//g, "");
-  assert.match(css, /\.th-body \{[^}]*display: flex;/);
-  assert.match(css, /\.th-stage \{[^}]*flex: 0 0 44%/);
-  assert.match(css, /\.th-video, \.th-ph \{[^}]*aspect-ratio: 4 \/ 5;/);
+  assert.match(css, /\.th-back \.th-body \{[^}]*display: flex;/);
+  assert.match(css, /\.th-back \.th-stage \{[^}]*flex: 0 0 44%/);
+  assert.match(css, /\.th-back \.th-video, \.th-back \.th-ph \{[^}]*aspect-ratio: 4 \/ 5;/);
   assert.doesNotMatch(css, /flex-wrap/);
   // the title never sits under the X: the X's hit area reaches 8px + 36px = 44px from the popup's edge, 16px of which is the popup's padding, so the title clears 28px + a gap
-  const x = /\.th-x \{[^}]*top: 8px; right: 8px;[^}]*width: 36px;/.test(css);
-  const pad = Number(/\.th-dlg \{[^}]*padding: \d+px (\d+)px/.exec(css)?.[1]);
-  const clear = Number(/\.th-title \{[^}]*margin: 0 (\d+)px/.exec(css)?.[1]);
+  const x = /\.th-back \.th-x \{[^}]*top: 8px; right: 8px;[^}]*width: 36px;/.test(css);
+  const pad = Number(/\.th-back \.th-dlg \{[^}]*padding: \d+px (\d+)px/.exec(css)?.[1]);
+  const clear = Number(/\.th-back \.th-title \{[^}]*margin: 0 (\d+)px/.exec(css)?.[1]);
   assert.ok(x && pad > 0);
   assert.ok(clear >= 44 - pad + 4, `title right margin ${clear}px must clear the X`);
 });
@@ -417,6 +417,13 @@ test("script: opened from the Home Screen (standalone display mode or navigator.
   assert.equal(failed.root.hidden, true); // still no popup
   const dismissed = stage({ standalone: true, stored: "SESSION1" }); await tick(); await tick();
   assert.equal(dismissed.posts.length, 1); // installed means added, even after an X
+});
+
+test("every popup rule sits under .th-back, so the dashboard's element rules (.e4 h2, .e4 p, .e4 button) cannot override it", () => {
+  const css = readFileSync(CSS_PATH, "utf8").replace(/\/\*[^]*?\*\//g, "");
+  for (const rule of css.split("}").map((r) => r.split("{")[0].trim()).filter(Boolean)) {
+    for (const sel of rule.replace(/:is\([^)]*\)/g, ":is").split(",").map((x) => x.trim())) assert.match(sel, /^(?:html\[data-theme="dark"\] )?(?:\.th-back\b|body\.th-open)/, sel);
+  }
 });
 
 test("the stylesheet centres the popup at every width, is never a bottom sheet, and has no gold or blue focus glow", () => {

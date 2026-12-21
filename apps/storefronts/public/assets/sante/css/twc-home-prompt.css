@@ -40,3 +40,17 @@ html[data-theme="dark"] .th-back .th-ph { background: #22302a; color: #A9B8B0; b
 
 html[data-theme="dark"] .th-back .th-steps { background: #22302a; color: #E6EDE9; }
 html[data-theme="dark"] .th-back .th-link { color: #A9B8B0; }
+
+/* iPhone Share hint (TWC-HOME-IOS-SHARE-HINT, Coach Ed 2026-12-22): the how-to line under the title and one fixed arrow at the bottom of the screen, outside the card, pointing at Safari's Share
+   (bottom centre) or at the ••• button (bottom right, Safari 26 Compact layout). The arrow is decorative (aria-hidden); the line is real text. Bounces gently; still when the phone asks for less motion. */
+.th-back .th-stage { flex-basis: 42%; }
+.th-back .th-hint { margin: 0 0 12px; padding: 8px 10px; border-radius: 10px; background: #eef2f0; color: #14201b; font-size: 13px; line-height: 1.4; font-weight: 700; }
+.th-back .th-hint b { font-weight: 800; letter-spacing: .5px; }
+.th-back .th-hint .th-share { display: inline-block; vertical-align: -3px; }
+.th-back .th-arrow { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); z-index: 1; display: flex; width: 56px; height: 56px; align-items: center; justify-content: center; border-radius: 50%; background: #fff; color: var(--sante-green, #03572d); box-shadow: 0 4px 14px rgba(20, 32, 27, .35); pointer-events: none; animation: th-bounce 1.2s ease-in-out infinite; }
+.th-back .th-arrow-centre { left: 50%; margin-left: -28px; }
+.th-back .th-arrow-right { right: 14px; }
+@keyframes th-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .th-back .th-arrow { animation: none; } }
+html[data-theme="dark"] .th-back .th-hint { background: #22302a; color: #E6EDE9; }
+html[data-theme="dark"] .th-back .th-arrow { background: #17201B; color: #8BE0B8; box-shadow: 0 4px 14px rgba(0, 0, 0, .6), 0 0 0 1.5px #8BE0B8; }

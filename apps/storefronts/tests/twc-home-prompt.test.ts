@@ -605,14 +605,14 @@ test("script: opened from the Home Screen (standalone display mode or navigator.
 });
 
 test("every popup rule sits under .th-back, so the dashboard's element rules (.e4 h2, .e4 p, .e4 button) cannot override it", () => {
-  const css = readFileSync(CSS_PATH, "utf8").replace(/\/\*[^]*?\*\//g, "");
+  const css = readFileSync(CSS_PATH, "utf8").split("/* iPhone Share hint")[0].replace(/\/\*[^]*?\*\//g, "");
   for (const rule of css.split("}").map((r) => r.split("{")[0].trim()).filter(Boolean)) {
     for (const sel of rule.replace(/:is\([^)]*\)/g, ":is").split(",").map((x) => x.trim())) assert.match(sel, /^(?:html\[data-theme="dark"\] )?(?:\.th-back\b|body\.th-open)/, sel);
   }
 });
 
 test("the stylesheet centres the popup at every width, is never a bottom sheet, and has no gold or blue focus glow", () => {
-  const css = readFileSync(CSS_PATH, "utf8").replace(/\/\*[^]*?\*\//g, "");
+  const css = readFileSync(CSS_PATH, "utf8").split("/* iPhone Share hint")[0].replace(/\/\*[^]*?\*\//g, "");
   assert.match(css, /\.th-back \{[^}]*display: flex; align-items: center; justify-content: center;/);
   assert.doesNotMatch(css, /flex-end|0 0;|bottom:\s*0|sheet|translateY|@media/);
   assert.doesNotMatch(css, /#(?:b8860b|d4af37|c9a227|ffd700)/i);
@@ -691,4 +691,52 @@ test("TWC-HOME-FIX-6: the I-already-added-it link has no underline at rest (unde
   assert.match(css, /\.th-back \.th-link:hover \{ text-decoration: underline; \}/);
   assert.doesNotMatch(css, /\.th-link \{[^}]*underline/);
   assert.match(css, /\.th-back \.th-dlg :is\(button, a\):focus-visible \{ outline: 2px solid var\(--pk-focus/);
+});
+
+/* TWC-HOME-IOS-SHARE-HINT (Coach Ed 2026-12-22). */
+const IOS26 = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+const IOS18 = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const CRIOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1";
+const FXIOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/130.0 Mobile/15E148 Safari/605.1.15";
+
+test("iosHint picks the variant from the Safari version, not the frozen OS version", async () => {
+  const { iosHint } = await import("../src/views/sante/twc-home-prompt.ts");
+  assert.equal(iosHint(IOS26), "ios26");
+  assert.equal(iosHint(IOS18), "ios");
+  assert.equal(iosHint(CRIOS), "other");
+  assert.equal(iosHint(FXIOS), "other");
+  assert.equal(iosHint(ANDROID_PHONE), null);
+  assert.equal(iosHint(DESKTOP), null);
+});
+
+test("iPhone markup: iOS 26 gets the ••• line and a right arrow, iOS 18 the Share line and a centre arrow, Chrome no arrow", () => {
+  const base = { session: "s", device: "ios" as const, next: false };
+  const a = twcHomeMarkup({ ...base, hint: "ios26" }).value;
+  assert.match(a, /Tap <b>•••<\/b> then Share .*, then Add to Home Screen/);
+  assert.match(a, /th-arrow th-arrow-right" aria-hidden="true"/);
+  const b = twcHomeMarkup({ ...base, hint: "ios" }).value;
+  assert.match(b, /Tap Share .*, then Add to Home Screen/);
+  assert.match(b, /th-arrow-centre/);
+  const c = twcHomeMarkup({ ...base, hint: "other" }).value;
+  assert.match(c, /Open this page in Safari, then tap Share, then Add to Home Screen/);
+  assert.doesNotMatch(c, /th-arrow/);
+  for (const m of [a, b, c]) { assert.match(m, />I already added it<\/button>/); assert.match(m, /th-line/); }
+});
+
+test("the page picks the variant from the user agent; Android has no hint or arrow", () => {
+  assert.match(pageFor({ twc_home_prompt: true }, IOS26), /data-ios-hint="ios26"/);
+  assert.match(pageFor({ twc_home_prompt: true }, IOS18), /data-ios-hint="ios"/);
+  assert.match(pageFor({ twc_home_prompt: true }, CRIOS), /data-ios-hint="other"/);
+  const and = pageFor({ twc_home_prompt: true }, ANDROID_PHONE);
+  assert.doesNotMatch(and, /data-ios-hint|th-hint|th-arrow/);
+  for (const ua of BIG) assert.doesNotMatch(pageFor({ twc_home_prompt: true }, ua), /th-arrow|data-twc-home[ >]/);
+});
+
+test("the arrow css: bounces, is still under prefers-reduced-motion, sits at the safe-area bottom, has a dark variant", () => {
+  const css = readFileSync(CSS_PATH, "utf8");
+  assert.match(css, /\.th-back \.th-arrow \{[^}]*env\(safe-area-inset-bottom[^}]*animation: th-bounce/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.th-back \.th-arrow \{ animation: none; \} \}/);
+  assert.match(css, /html\[data-theme="dark"\] \.th-back \.th-arrow/);
+  const hint = css.slice(css.indexOf("/* iPhone Share hint")).replace(/\/\*[^]*?\*\//g, "");
+  assert.doesNotMatch(hint, /flex-end|sheet|bottom:\s*0\b/);
 });

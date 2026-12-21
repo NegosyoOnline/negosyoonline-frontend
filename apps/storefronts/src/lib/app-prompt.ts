@@ -9,6 +9,7 @@ import { memberSanteAppConfirm, memberTwcHomeConfirm, wantsAppPrompt, wantsTwcHo
 import { mobileAppsFor, twcHomeVideoEmbed } from "./env.ts";
 import { appLinks } from "../views/sante/app-links.ts";
 import { installLinks, type AppPrompt } from "../views/sante/app-prompt.ts";
+import { iosHint } from "../views/sante/twc-home-prompt.ts";
 import { signedOutPath } from "./member-host.ts";
 import { MEMBER, clearCookie } from "./cookies.ts";
 
@@ -41,7 +42,7 @@ export function appPromptFor(d: Dash): AppPrompt | undefined {
     session,
     sante,
     installs: sante ? installLinks(apps, ua) : [],
-    ...(twcFlag ? { twc: { session: promptSession(d.call.member_token, d.call.env.secret, "twc-home-prompt"), device: /Android/i.test(ua) ? ("android" as const) : ("ios" as const), next: santeFlag, video: twcHomeVideoEmbed() } } : {}),
+    ...(twcFlag ? { twc: { session: promptSession(d.call.member_token, d.call.env.secret, "twc-home-prompt"), device: /Android/i.test(ua) ? ("android" as const) : ("ios" as const), next: santeFlag, video: twcHomeVideoEmbed(), hint: iosHint(ua) ?? undefined } } : {}),
   };
 }
 

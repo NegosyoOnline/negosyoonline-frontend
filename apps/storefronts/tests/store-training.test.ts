@@ -397,3 +397,18 @@ test("no native select, no autofocus, no bottom-sheet CSS: every popup is centre
   assert.ok(!/\.te-(ibtn|grip|cmod-toggle):focus\s*\{[^}]*box-shadow/.test(css), "no ring after a click");
   assert.ok(!/(#[0-9a-f]{3,6}|blue|gold)[^;]*;[^}]*:focus-visible/i.test(css.match(/\.te-ibtn:focus-visible[^}]*\}/)?.[0] ?? ""));
 });
+
+test("ACADEMY-CATALOG-FIX-1: the colours of the editor are the reference's: lavender module rows, green Visible, amber Hidden and progress pills, navy icons that go red only on hover or keyboard focus", () => {
+  const css = readFileSync(path.join(PUBLIC, "css", "pack-store-training.css"), "utf8");
+  const tok = css.match(/\.te-root \.te-ed \{ (--te-tint[^}]*)\}/)?.[1] ?? "";
+  for (const v of ["--te-tint: #E8EAF6", "--te-navy: #1A237E", "--te-good: #1E8E5A", "--te-good-soft: #E3F5EC", "--te-watch: #B5760A", "--te-watch-soft: #FBF0D9", "--te-bad: #C0392B"]) assert.ok(tok.includes(v), v);
+  assert.match(css, /\.te-cmod-head \{[^}]*background: var\(--te-tint\)/, "the module row fill");
+  assert.match(css, /\.te-cmod \{[^}]*border: 1px solid var\(--te-tint\)[^}]*border-radius: 12px/);
+  assert.match(css, /\.te-clesson \{[^}]*border-top: 1px solid var\(--te-tint\)/);
+  assert.match(css, /\.te-pill-ok \{[^}]*var\(--te-good-soft\)[^}]*var\(--te-good\)/);
+  assert.match(css, /\.te-pill-warn \{[^}]*var\(--te-watch-soft\)[^}]*var\(--te-watch\)/);
+  assert.match(css, /\.te-ibtn \{[^}]*color: var\(--te-navy\)/, "icons are navy at rest");
+  assert.ok(!/\.te-ibtn-danger\s*(,[^{]*)?\{[^}]*color:/.test(css.replace(/\.te-ibtn-danger:(hover|focus-visible)[^{]*\{[^}]*\}/g, "")), "a delete button is not red at rest");
+  assert.match(css, /\.te-ibtn-danger:hover, \.te-root \.te-ibtn-danger:focus-visible \{[^}]*color: var\(--te-bad\)/);
+  assert.match(css, /\.te-ibtn-light \{[^}]*background: #fff[^}]*color: #1A237E/, "the header delete is white with a navy icon");
+});

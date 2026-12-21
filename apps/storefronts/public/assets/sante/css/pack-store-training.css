@@ -104,6 +104,8 @@ body.te-lock { overflow: hidden; }
 
 /* The course editor, the TWCinc University catalog layout (ClickUp z8uq9mwy3v): a dark brand-green header, collapsible module rows, numbered lesson rows.
    Santé tokens only; focus is the light border, never blue or gold, and only for the keyboard (no ring after a click). */
+.te-root .te-ed { --te-tint: #E8EAF6; --te-navy: #1A237E; --te-good: #1E8E5A; --te-good-soft: #E3F5EC; --te-watch: #B5760A; --te-watch-soft: #FBF0D9; --te-bad: #C0392B; }
+html[data-theme="dark"] .te-root .te-ed { --te-tint: #1C2145; --te-navy: #C5CAE9; --te-good: #34C77B; --te-good-soft: rgba(52, 199, 123, .14); --te-watch: #E0A93A; --te-watch-soft: rgba(224, 169, 58, .14); --te-bad: #F0685C; }
 .te-root .te-ed { margin: 0 0 16px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow); overflow: hidden; }
 .te-root .te-ed-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 18px 22px; background: var(--sante-green-dark); color: #fff; }
 .te-root .te-ed-lead { flex: 1 1 260px; min-width: 0; }
@@ -111,18 +113,18 @@ body.te-lock { overflow: hidden; }
 .te-root .te-ed-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .te-root .te-ed-count { font-size: 14px; color: rgba(255, 255, 255, .85); }
 .te-root .te-ed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.te-root .te-ed-actions .no-btn { min-height: 44px; background: #fff; border-color: #fff; color: var(--sante-green-dark); }
+.te-root .te-ed-actions .no-btn { min-height: 44px; background: #fff; border-color: #fff; color: #1A237E; }
 .te-root .te-ed-body { padding: 18px 22px 22px; }
 .te-root .te-ed-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 14px; }
 .te-root .te-ed-bar .te-lead { flex: 1 1 260px; margin: 0; }
 .te-root .te-ed-bar .no-btn { min-height: 44px; }
 .te-root .te-pill { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
-.te-root .te-pill-ok { background: var(--sante-green-tint); color: var(--sante-green-ink); }
-.te-root .te-pill-warn { background: var(--bl-chip-warn-bg); color: var(--bl-chip-warn); }
+.te-root .te-pill-ok { background: var(--te-good-soft); color: var(--te-good); }
+.te-root .te-pill-warn { background: var(--te-watch-soft); color: var(--te-watch); }
 .te-root .te-pill-neutral { background: var(--chip-neutral-bg, var(--card-line)); color: var(--chip-neutral, var(--text-2)); }
 .te-root .te-tree { display: flex; flex-direction: column; gap: 12px; }
-.te-root .te-cmod { border-radius: 14px; background: var(--card-line); overflow: hidden; }
-.te-root .te-cmod-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; }
+.te-root .te-cmod { border: 1px solid var(--te-tint); border-radius: 12px; overflow: hidden; }
+.te-root .te-cmod-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--te-tint); }
 .te-root .te-cmod-toggle { display: flex; flex: 1 1 0; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0; margin: 0; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .te-root .te-cmod-text { display: flex; flex-direction: column; min-width: 0; }
 .te-root .te-cmod-title { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
@@ -131,19 +133,19 @@ body.te-lock { overflow: hidden; }
 .te-root .te-cmod-open .te-chev { transform: rotate(90deg); }
 .te-root .te-cmod-actions, .te-root .te-clesson-actions { display: flex; flex: none; gap: 6px; }
 .te-root .te-cmod-off .te-cmod-title, .te-root .te-clesson-off .te-clesson-title { color: var(--meta); }
-.te-root .te-clessons { margin: 0; background: var(--card); border-top: 1px solid var(--card-line); }
-.te-root .te-clesson { display: flex; align-items: center; gap: 8px 10px; padding: 8px 14px 8px 28px; border-top: 1px solid var(--card-line); }
-.te-root .te-clesson:first-child { border-top: 0; }
+.te-root .te-clessons { margin: 0; background: var(--card); }
+.te-root .te-clesson { display: flex; align-items: center; gap: 8px 10px; padding: 8px 14px 8px 28px; border-top: 1px solid var(--te-tint); }
 .te-root .te-clesson-empty { color: var(--meta); font-size: 14px; padding-top: 14px; padding-bottom: 14px; }
 .te-root .te-clesson-text { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
 .te-root .te-clesson-title { font-size: 15px; color: var(--text); overflow-wrap: anywhere; }
 .te-root .te-clesson-meta { font-size: 13px; color: var(--meta); }
-.te-root .te-lnum { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 28px; height: 28px; border-radius: 8px; background: var(--sante-green-tint); color: var(--sante-green-ink); font-size: 13px; font-weight: 700; }
+.te-root .te-lnum { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 28px; height: 28px; border-radius: 8px; background: var(--te-tint); color: var(--te-navy); font-size: 13px; font-weight: 700; }
 .te-root .te-grip { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; min-height: 44px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--meta); font: inherit; font-size: 18px; line-height: 1; cursor: grab; touch-action: none; }
-.te-root .te-ibtn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; box-sizing: border-box; border: 1px solid var(--card-line); border-radius: 10px; background: var(--card); color: var(--sante-green-ink); cursor: pointer; }
+.te-root .te-ibtn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; box-sizing: border-box; border: 1px solid var(--card-line); border-radius: 10px; background: var(--card); color: var(--te-navy); cursor: pointer; }
 .te-root .te-ibtn:hover { border-color: var(--text-2); }
-.te-root .te-ibtn-danger, .te-root .te-ibtn-light.te-ibtn-danger { color: var(--err-h); }
-.te-root .te-ibtn-light { border-color: #fff; color: var(--err-h); }
+.te-root .te-ibtn-danger:hover { border-color: var(--te-bad); }
+.te-root .te-ibtn-danger:hover, .te-root .te-ibtn-danger:focus-visible { border-color: var(--te-bad); color: var(--te-bad); }
+.te-root .te-ibtn-light { border-color: #fff; background: #fff; color: #1A237E; }
 .te-root .te-ibtn[disabled] { opacity: .6; cursor: default; }
 .te-root .te-ico { display: inline-flex; }
 .te-root .te-dragging { opacity: .5; }
@@ -151,6 +153,7 @@ body.te-lock { overflow: hidden; }
 .te-root .te-drop-after { box-shadow: 0 3px 0 0 var(--sante-green); }
 .te-root .te-cmod-toggle:focus, .te-root .te-grip:focus, .te-root .te-ibtn:focus { outline: none; }
 .te-root .te-cmod-toggle:focus-visible, .te-root .te-grip:focus-visible, .te-root .te-ibtn:focus-visible { outline: none; border-color: var(--text-2); box-shadow: 0 0 0 1px var(--text-2); }
+.te-root .te-ibtn-danger:focus-visible { border-color: var(--te-bad); box-shadow: 0 0 0 1px var(--te-bad); }
 @media (max-width: 640px) {
   .te-root .te-ed-head { padding: 16px; }
   .te-root .te-ed-body { padding: 14px 12px 16px; }

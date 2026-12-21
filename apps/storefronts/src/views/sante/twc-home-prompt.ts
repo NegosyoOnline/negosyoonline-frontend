@@ -8,6 +8,8 @@ import { html, type Markup } from "../../lib/html.ts";
 
 export const TWC_HOME_TITLE = "Add TWC to your Home Screen";
 export const TWC_HOME_LINE = "Open the TWC Dashboard in one tap, like an app. Watch how, then tap the button below.";
+export const TWC_HOME_LINE_ANDROID = "Open the TWC Dashboard in one tap, like an app. Tap Install app below.";
+export const TWC_HOME_STEPS_ANDROID = "Tap the menu (⋮) at the top right, then Install app or Add to Home screen.";
 export const TWC_HOME_HAVE = "I already added it";
 export const TWC_HOME_INSTALL = "Install app";
 export const TWC_HOME_CLOSE = "Close";
@@ -37,9 +39,10 @@ export function twcHomeMarkup(p: TwcHomePrompt): Markup {
 <div class="th-stage"><div class="th-frame">${frame}</div></div>
 <div class="th-side">
 <h2 id="th-title" class="th-title">${TWC_HOME_TITLE}</h2>
-<p id="th-line" class="th-line">${TWC_HOME_LINE}</p>
+<p id="th-line" class="th-line">${android ? TWC_HOME_LINE_ANDROID : TWC_HOME_LINE}</p>${android ? html`
+<p class="th-steps" role="status" data-twc-home-steps hidden>${TWC_HOME_STEPS_ANDROID}</p>` : ""}
 <p class="th-err" role="alert" data-twc-home-error hidden></p>
-<div class="th-actions">${android ? html`<button type="button" class="th-btn th-btn-primary" data-twc-home-install hidden>${TWC_HOME_INSTALL}</button>` : ""}<button type="button" class="th-btn th-btn-primary" data-twc-home-have>${TWC_HOME_HAVE}</button></div>
+<div class="th-actions">${android ? html`<button type="button" class="th-btn th-btn-primary" data-twc-home-install>${TWC_HOME_INSTALL}</button><button type="button" class="th-link" data-twc-home-have>${TWC_HOME_HAVE}</button>` : html`<button type="button" class="th-btn th-btn-primary" data-twc-home-have>${TWC_HOME_HAVE}</button>`}</div>
 </div>
 </div>
 </div>

@@ -16,7 +16,7 @@ import { TWC_HOME_VIDEO_STAGING, twcHomeVideoEmbed } from "../src/lib/env.ts";
 import nextConfig from "../next.config.ts";
 import { createRequire } from "node:module";
 import {
-  TWC_HOME_CONFIRM_PATH, TWC_HOME_HAVE, TWC_HOME_INSTALL, TWC_HOME_LINE, TWC_HOME_PLACEHOLDER, TWC_HOME_TITLE, twcHomeMarkup,
+  TWC_HOME_CONFIRM_PATH, TWC_HOME_HAVE, TWC_HOME_INSTALL, TWC_HOME_LINE, TWC_HOME_LINE_ANDROID, TWC_HOME_PLACEHOLDER, TWC_HOME_STEPS_ANDROID, TWC_HOME_TITLE, twcHomeMarkup,
 } from "../src/views/sante/twc-home-prompt.ts";
 import {
   NOTICE_LINE, NOTICE_SANTE, NOTICE_TITLE, NOTICE_TWC,
@@ -126,17 +126,24 @@ test("phone only: the Santé app popup never shows on a tablet or computer, what
   }
 });
 
-test("the device is detected, there is no choice: Android phone gets Install app (hidden until the browser offers it) and I already added it; iPhone only I already added it", () => {
+test("the device is detected, there is no choice: any Android gets Install app as the MAIN button (always visible) with its own line, the steps hidden and a small I-already-added-it link; iPhone is unchanged", () => {
+  assert.equal(TWC_HOME_LINE_ANDROID, "Open the TWC Dashboard in one tap, like an app. Tap Install app below.");
+  assert.equal(TWC_HOME_STEPS_ANDROID, "Tap the menu (⋮) at the top right, then Install app or Add to Home screen.");
   for (const ua of [IPHONE, IPOD]) {
     const page = pageFor({ twc_home_prompt: true }, ua);
     assert.match(page, /data-device="ios"/, ua);
-    assert.doesNotMatch(page, /data-twc-home-install/, ua);
+    assert.doesNotMatch(page, /data-twc-home-install|data-twc-home-steps|th-link/, ua);
     assert.match(page, /<button type="button" class="th-btn th-btn-primary" data-twc-home-have>I already added it<\/button>/);
+    assert.match(page, /Open the TWC Dashboard in one tap, like an app\. Watch how, then tap the button below\./);
   }
-  const android = pageFor({ twc_home_prompt: true }, ANDROID_PHONE);
-  assert.match(android, /data-device="android"/);
-  assert.match(android, /<button type="button" class="th-btn th-btn-primary" data-twc-home-install hidden>Install app<\/button><button type="button" class="th-btn th-btn-primary" data-twc-home-have>I already added it<\/button>/);
-  assert.doesNotMatch(android, /iPhone<\/button>|Android<\/button>|data-twc-home-tab|data-twc-home-panel/); // the toggle is gone
+  for (const ua of [ANDROID_PHONE, ANDROID]) {
+    const android = pageFor({ twc_home_prompt: true }, ua);
+    assert.match(android, /data-device="android"/);
+    assert.match(android, /<button type="button" class="th-btn th-btn-primary" data-twc-home-install>Install app<\/button><button type="button" class="th-link" data-twc-home-have>I already added it<\/button>/);
+    assert.match(android, /<p id="th-line" class="th-line">Open the TWC Dashboard in one tap, like an app\. Tap Install app below\.<\/p>/);
+    assert.match(android, /<p class="th-steps" role="status" data-twc-home-steps hidden>Tap the menu \(⋮\) at the top right, then Install app or Add to Home screen\.<\/p>/);
+    assert.doesNotMatch(android, /Watch how|data-twc-home-install hidden|iPhone<\/button>|Android<\/button>|data-twc-home-tab|data-twc-home-panel/);
+  }
 });
 
 test("data-next is set only when the Santé popup is due after this one", () => {
@@ -380,14 +387,15 @@ function stage(opts: { stored?: string; standalone?: boolean; navStandalone?: bo
   const parent = mk(); root.parentNode = parent;
   const dlg = mk() as El & { focus(o?: unknown): void; contains(n: unknown): boolean };
   const close = mk(), have = mk({ class: "th-btn th-btn-primary" }), err = mk(); err.hidden = true;
-  const install = mk({ class: "th-btn th-btn-primary" }); install.hidden = true;
+  const install = mk({ class: "th-btn th-btn-primary" });
+  const steps = mk(); steps.hidden = true;
   const frame = Object.assign(mk(), { style: {} as Record<string, string> }); frame.parentNode = Object.assign(mk(), { clientWidth: opts.frameWidth ?? 137 });
   Object.assign(frame.parentNode, { removeChild: (n: El) => { n.parentNode = null; } });
   const focus = { at: null as unknown };
   dlg.contains = (n) => [dlg, close, have, install].includes(n as El);
   for (const e of [dlg, close, have, install]) Object.assign(e, { focus: () => { focus.at = e; } });
   Object.assign(parent, { removeChild: (n: El) => { n.parentNode = null; (parent as unknown as { gone: El }).gone = n; } });
-  const byAttr = (sel: string): El | null => ({ "[data-twc-home-dialog]": dlg, "[data-twc-home-close]": close, "[data-twc-home-have]": have, "[data-twc-home-error]": err, "[data-twc-home-install]": opts.android ? install : null, "[data-twc-home-video]": frame }[sel] ?? null);
+  const byAttr = (sel: string): El | null => ({ "[data-twc-home-dialog]": dlg, "[data-twc-home-close]": close, "[data-twc-home-have]": have, "[data-twc-home-error]": err, "[data-twc-home-install]": opts.android ? install : null, "[data-twc-home-steps]": opts.android ? steps : null, "[data-twc-home-video]": frame }[sel] ?? null);
   Object.assign(root, { querySelector: byAttr });
   for (const e of [root, close, have, err, dlg, install]) Object.assign(e, { addEventListener: (t: string, fn: (x: unknown) => void) => { (e.listeners[t] ||= []).push(fn); } });
   for (const e of [root, close, have, err, dlg, install]) Object.assign(e, {
@@ -421,7 +429,7 @@ function stage(opts: { stored?: string; standalone?: boolean; navStandalone?: bo
   const click = (el: El) => (el.listeners.click || []).forEach((fn) => fn({}));
   const emit = (t: string, e: Record<string, unknown> = {}) => { const ev = { preventDefault() { this.prevented = true; }, prevented: false, ...e }; (winListeners[t] || []).forEach((fn) => fn(ev)); return ev; };
   const cls = (e: El) => e.attrs.class;
-  return { root, parent, dlg, close, have, install, frame, err, store, key, click, posts, focus, loc, emit, cls, winListeners };
+  return { root, parent, dlg, close, have, install, steps, frame, err, store, key, click, posts, focus, loc, emit, cls, winListeners };
 }
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -439,34 +447,45 @@ test("script: iPhone: no Install app, no iPhone/Android choice; I already added 
   assert.equal(s.emit("beforeinstallprompt").prevented, false); // nothing listens: no install button to show
 });
 
-test("script: Android with an install offer: Install app shows and I already added it becomes secondary; tapping Install app runs the saved prompt once", async () => {
+test("script: Android with an install offer: Install app runs the saved prompt once; accepted confirms and closes; dismissed confirms nothing", async () => {
   const s = stage({ android: true });
-  assert.equal(s.install.hidden, true); // before the browser offers an install: hidden, and I already added it is primary (the fallback)
-  assert.equal(s.cls(s.have), "th-btn th-btn-primary");
+  assert.equal(s.steps.hidden, true);
   let prompted = 0;
   const e = s.emit("beforeinstallprompt", { prompt: () => { prompted++; }, userChoice: Promise.resolve({ outcome: "dismissed" }) });
   assert.equal(e.prevented, true); // the browser's own mini-bar is held back
-  assert.equal(s.install.hidden, false);
-  assert.equal(s.cls(s.have), "th-btn th-btn-quiet");
-  assert.equal(s.root.hidden, false);
   s.click(s.install);
   assert.equal(prompted, 1);
-  s.click(s.install); // the saved prompt is spent: a second tap does nothing
-  assert.equal(prompted, 1);
   await tick(); await tick();
-  assert.equal(s.install.hidden, true); // dismissed: back to the fallback, I already added it is primary again
-  assert.equal(s.cls(s.have), "th-btn th-btn-primary");
-  assert.equal(s.posts.length, 0); // choosing in the browser's dialog confirms nothing by itself
+  assert.equal(s.posts.length, 0); // dismissed in the browser's dialog: nothing saved
   assert.equal(s.root.hidden, false);
+  assert.equal(s.steps.hidden, true);
+  s.click(s.install); // the saved prompt is spent: now the steps show
+  assert.equal(prompted, 1);
+  assert.equal(s.steps.hidden, false);
+  const ok = stage({ android: true });
+  ok.emit("beforeinstallprompt", { prompt() {}, userChoice: Promise.resolve({ outcome: "accepted" }) });
+  ok.click(ok.install); await tick(); await tick();
+  assert.equal(ok.posts.length, 1);
+  assert.equal(ok.posts[0].path, "/dashboard/twc-home/confirm/");
+  assert.equal(ok.root.hidden, true);
+  const both = stage({ android: true, next: true });
+  both.emit("beforeinstallprompt", { prompt() {}, userChoice: Promise.resolve({ outcome: "accepted" }) });
+  both.click(both.install); both.emit("appinstalled"); await tick(); await tick();
+  assert.equal(both.posts.length, 1); // accepted + appinstalled is one post, not two
+  assert.equal(both.loc.reloads, 1); // the Santé popup follows
 });
 
-test("script: Android with no install offer (browser gives no prompt): Install app stays hidden, I already added it is the primary button and works", async () => {
+test("script: Android with no install offer (not fired, another browser, plain http): a tap on Install app shows the menu steps and posts nothing; the I-already-added-it link still confirms", async () => {
   const s = stage({ android: true });
-  assert.equal(s.install.hidden, true);
-  assert.equal(s.cls(s.have), "th-btn th-btn-primary");
+  assert.equal(s.steps.hidden, true);
+  s.click(s.install);
+  assert.equal(s.steps.hidden, false);
+  assert.equal(s.posts.length, 0);
+  assert.equal(s.root.hidden, false);
   s.click(s.have); await tick(); await tick();
   assert.equal(s.posts.length, 1);
   assert.equal(s.posts[0].path, "/dashboard/twc-home/confirm/");
+  assert.equal(s.root.hidden, true);
 });
 
 test("script: the browser's appinstalled event confirms by itself (same post as the button) and closes the popup; a failed save keeps the popup", async () => {

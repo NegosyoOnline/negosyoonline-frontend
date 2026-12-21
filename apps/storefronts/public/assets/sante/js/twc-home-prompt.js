@@ -1,8 +1,8 @@
 /* This storefront's own file (ClickUp z8uq9mwzz3, TWC-HOME-SCREEN-PROMPT; TWC-HOME-FIX-2): the behaviour of the "Add TWC to your Home Screen" popup (a phone only). No library, no inline script.
    - Opened from the Home Screen (standalone display mode): the member has already added it, so the page confirms silently (same post as the button) and shows no popup.
-   - One video, no iPhone / Android choice. Android: "Install app" is the browser's one-tap install (beforeinstallprompt, as the old install card did); it shows only while the browser
-     offers an install, and then "I already added it" is the secondary button. With no install offer (or after the offer is used) "I already added it" is the primary button.
-     The browser's appinstalled event confirms by itself (same post as the button) and closes the popup. iPhone has no web install API: "I already added it" only.
+   - One video, no iPhone / Android choice. Android (TWC-HOME-FIX-4): the main button is ALWAYS "Install app". With the browser's install offer (beforeinstallprompt, as the old install card did)
+     a tap runs the browser's install; an accepted answer or the appinstalled event confirms by itself (same post as the button) and closes the popup. With no offer (not fired yet,
+     another browser, plain http) a tap shows the menu steps inside the popup. "I already added it" is a small link under it and still confirms. iPhone has no web install API: "I already added it" only.
    - "I already added it": posts to this site's own /dashboard/twc-home/confirm/ (the server adds the member session); on success the popup is removed for good (and the page
      reloads when the Santé app popup is due next, data-next), on failure a short line shows and the popup stays.
    - The X and Esc: hide it for this signed-in visit only. The page carries data-session, a value that is new at every sign-in (an HMAC of the session, never the token);
@@ -43,7 +43,13 @@
   if (standalone()) { post(done, function () { if (root.parentNode) root.parentNode.removeChild(root); }); return; }
 
   /* Android: the browser says the app was installed (our button or its own menu): confirm and close. */
-  window.addEventListener("appinstalled", function () { post(done, function (a) { if (!root.hidden) fail(a); }); });
+  var saving = false;
+  function autoConfirm() {
+    if (saving) return;
+    saving = true;
+    post(done, function (a) { saving = false; if (!root.hidden) fail(a); });
+  }
+  window.addEventListener("appinstalled", autoConfirm);
 
   function read() {
     try { return window.localStorage.getItem(KEY) || ""; } catch (e) { /* storage blocked: fall through */ }
@@ -119,24 +125,18 @@
 
   /* ---- Android "Install app" ---- */
   var deferred = null;
-  function offer(on) {
-    if (!install) return;
-    install.hidden = !on;
-    if (have) have.setAttribute("class", "th-btn " + (on ? "th-btn-quiet" : "th-btn-primary"));
-  }
+  var steps = root.querySelector("[data-twc-home-steps]");
   if (install) {
     window.addEventListener("beforeinstallprompt", function (event) {
       event.preventDefault();
       deferred = event;
-      offer(true);
     });
     install.addEventListener("click", function () {
-      if (!deferred) return;
+      if (!deferred) { if (steps) steps.hidden = false; return; } // no browser install offer: say where the menu item is
       var prompt = deferred;
       deferred = null;
       prompt.prompt();
-      if (prompt.userChoice && prompt.userChoice.then) prompt.userChoice.then(function () { offer(false); }, function () { offer(false); });
-      else offer(false);
+      if (prompt.userChoice && prompt.userChoice.then) prompt.userChoice.then(function (r) { if (r && r.outcome === "accepted") autoConfirm(); }, function () {});
     });
   }
 

@@ -18,19 +18,13 @@ export function promptSession(token: string, secret: string, scope = "sante-app-
   return createHmac("sha256", secret).update(`${scope}|${token}`).digest("hex").slice(0, 24);
 }
 
-/** A phone (iPhone or Android): the TWC Home Screen popup is for phones only. iPad and desktop are not phones here. */
-export function isPhone(userAgent: string): boolean {
-  return /iPhone|iPod|Android/i.test(userAgent);
-}
-
-/** What a member page draws (TWC-HOME-SCREEN-PROMPT, z8uq9mwzz3, on top of SANTE-APP-INSTALL-PROMPT):
-    - the TWC Home Screen popup: a phone and the backend says `twc_home_prompt: true`;
-    - the Santé popup: the backend says `sante_app_prompt: true`, and on a phone only once the TWC one is confirmed (twc_home_prompt false) or the flag is absent.
-    Desktop never gets the TWC popup and its Santé popup is unchanged. */
+/** What a member page draws (TWC-HOME-SCREEN-PROMPT, z8uq9mwzz3, on top of SANTE-APP-INSTALL-PROMPT; TWC-HOME-FIX-1, Coach Ed 2026-12-21: every device):
+    - the TWC Home Screen popup: the backend says `twc_home_prompt: true`, on any device (computer, iPad, iPhone, Android);
+    - the Santé popup: the backend says `sante_app_prompt: true`, and only once the TWC one is confirmed (twc_home_prompt false) or the flag is absent (older backend). */
 export function appPromptFor(d: Dash): AppPrompt | undefined {
   if (!d.call.member_token) return undefined;
   const ua = d.call.request.headers.get("user-agent") ?? "";
-  const twc = isPhone(ua) && wantsTwcHomePrompt(d.member);
+  const twc = wantsTwcHomePrompt(d.member);
   const sante = wantsAppPrompt(d.member) && !twc;
   if (!twc && !sante) return undefined;
   const apps = appLinks(d.appUrl ?? mobileAppsFor(d.call.request));
@@ -38,7 +32,7 @@ export function appPromptFor(d: Dash): AppPrompt | undefined {
     session: promptSession(d.call.member_token, d.call.env.secret),
     sante,
     installs: sante ? installLinks(apps, ua) : [],
-    ...(twc ? { twc: { session: promptSession(d.call.member_token, d.call.env.secret, "twc-home-prompt"), device: /iPhone|iPod/i.test(ua) ? ("ios" as const) : ("android" as const), next: wantsAppPrompt(d.member) } } : {}),
+    ...(twc ? { twc: { session: promptSession(d.call.member_token, d.call.env.secret, "twc-home-prompt"), device: /Android/i.test(ua) ? ("android" as const) : ("ios" as const), next: wantsAppPrompt(d.member) } } : {}),
   };
 }
 

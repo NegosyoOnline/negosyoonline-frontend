@@ -1,4 +1,4 @@
-/* The "Add TWC to your Home Screen" popup (ClickUp z8uq9mwzz3, TWC-HOME-SCREEN-PROMPT, Coach Ed 2026-12-21). On a phone, every signed-in dashboard member sees it
+/* The "Add TWC to your Home Screen" popup (ClickUp z8uq9mwzz3, TWC-HOME-SCREEN-PROMPT, Coach Ed 2026-12-21). On any device, every signed-in dashboard member sees it
    until they confirm ("I already added it", saved by Django per member). It comes before the Santé app popup (src/lib/app-prompt.ts decides the order). The X hides it for this
    signed-in visit only. The how-to video (portrait 4:5, ruling TWC-HOME-VIDEO-LAYOUT) is on the left; on the right the title, line, iPhone / Android choice (one video each) and the button.
    Markup only: the behaviour is js/twc-home-prompt.js (no inline script), the look css/twc-home-prompt.css (centred at every width, never a bottom sheet). */

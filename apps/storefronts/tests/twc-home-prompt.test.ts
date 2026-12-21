@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { POST as confirmPost, GET as confirmGet } from "../src/app/dashboard/twc-home/confirm/route.ts";
-import { appPromptFor, isPhone, promptSession, twcHomeConfirmPost } from "../src/lib/app-prompt.ts";
+import { appPromptFor, promptSession, twcHomeConfirmPost } from "../src/lib/app-prompt.ts";
 import { homePage, type Dash } from "../src/lib/dashboard-flow.ts";
 import { memberTwcHomeConfirm, wantsTwcHomePrompt } from "../src/lib/django.ts";
 import { confirmEmailDocument } from "../src/views/sante/confirm-email.ts";
@@ -72,7 +72,7 @@ test("the popup is an accessible dialog: role, aria-modal, labelled, tablist, no
   assert.ok(page.indexOf("data-twc-home ") < page.indexOf("js/twc-home-prompt.js"));
 });
 
-test("the flag decides: true on a phone shows it; false and an absent or odd value show nothing", () => {
+test("the flag decides: true shows it; false and an absent or odd value show nothing", () => {
   assert.ok(hasTwc(pageFor({ twc_home_prompt: true }, IPHONE)));
   assert.ok(hasTwc(pageFor({ twc_home_prompt: true }, ANDROID)));
   for (const m of [{ twc_home_prompt: false }, {}, { twc_home_prompt: "true" }, { twc_home_prompt: 1 }]) assert.ok(!hasTwc(pageFor(m, IPHONE)), JSON.stringify(m));
@@ -81,14 +81,9 @@ test("the flag decides: true on a phone shows it; false and an absent or odd val
   assert.equal(wantsTwcHomePrompt({ twc_home_prompt: true }), true);
 });
 
-test("phone only: desktop and iPad never get the TWC popup", () => {
-  assert.equal(isPhone(IPHONE), true);
-  assert.equal(isPhone(ANDROID), true);
-  assert.equal(isPhone(DESKTOP), false);
-  assert.equal(isPhone(IPAD), false);
-  assert.equal(isPhone(""), false);
-  assert.ok(!hasTwc(pageFor({ twc_home_prompt: true }, DESKTOP)));
-  assert.ok(!hasTwc(pageFor({ twc_home_prompt: true }, IPAD)));
+test("every device: the TWC popup shows on computer, iPad, iPhone and Android when flagged (TWC-HOME-FIX-1)", () => {
+  for (const ua of [DESKTOP, IPAD, IPHONE, ANDROID, ""]) assert.ok(hasTwc(pageFor({ twc_home_prompt: true }, ua)), ua);
+  for (const ua of [DESKTOP, IPAD, IPHONE, ANDROID]) assert.ok(!hasTwc(pageFor({ twc_home_prompt: false }, ua)), ua);
 });
 
 test("audience: member, distributor and affiliate all get it when the backend flags them (the backend decides, the page just obeys)", () => {
@@ -96,8 +91,8 @@ test("audience: member, distributor and affiliate all get it when the backend fl
   assert.ok(!hasTwc(pageFor({ twc_home_prompt: false, membership_type: "affiliate" })));
 });
 
-test("order on a phone: the Santé popup waits while the TWC one is due; once confirmed (false) or the flag is absent it shows", () => {
-  for (const ua of [IPHONE, ANDROID]) {
+test("order, on every device: the Santé popup waits while the TWC one is due; once confirmed (false) or the flag is absent it shows", () => {
+  for (const ua of [DESKTOP, IPAD, IPHONE, ANDROID]) {
     const both = pageFor({ twc_home_prompt: true, sante_app_prompt: true }, ua);
     assert.ok(hasTwc(both) && !hasSante(both), "TWC first, Santé held back: " + ua);
     assert.doesNotMatch(both, /sante-app-prompt\.(css|js)/);
@@ -105,18 +100,12 @@ test("order on a phone: the Santé popup waits while the TWC one is due; once co
     assert.ok(!hasTwc(confirmed) && hasSante(confirmed), "TWC confirmed: " + ua);
     const absent = pageFor({ sante_app_prompt: true }, ua);
     assert.ok(!hasTwc(absent) && hasSante(absent), "flag absent: " + ua);
+    assert.ok(!hasSante(pageFor({ twc_home_prompt: true }, ua)), ua);
   }
 });
 
-test("desktop: the Santé popup is unchanged whatever the TWC flag says, and no TWC popup", () => {
-  for (const t of [{ twc_home_prompt: true }, { twc_home_prompt: false }, {}]) {
-    const page = pageFor({ ...t, sante_app_prompt: true }, DESKTOP);
-    assert.ok(hasSante(page) && !hasTwc(page), JSON.stringify(t));
-  }
-  assert.ok(!hasSante(pageFor({ twc_home_prompt: true }, DESKTOP)));
-});
-
-test("the device default follows the phone and the other choice is one tap away; the other panel starts hidden", () => {
+test("the device default is iPhone on iPhone, iPad and computer, Android on Android; the other choice is one tap away; the other panel starts hidden", () => {
+  for (const ua of [DESKTOP, IPAD, IPHONE]) assert.match(pageFor({ twc_home_prompt: true }, ua), /data-device="ios"/, ua);
   const ios = pageFor({ twc_home_prompt: true }, IPHONE);
   assert.match(ios, /data-device="ios"/);
   assert.match(ios, /id="th-tab-ios"[^>]*aria-selected="true" tabindex="0"/);
@@ -218,7 +207,7 @@ test("the confirm call is one POST of {host, token} to member/twc-home/confirm/ 
   assert.equal(typeof confirmPost, "function");
 });
 
-test("end to end through homePage: a flagged phone gets the TWC popup (not Santé's), a confirmed one gets Santé's, desktop keeps Santé's", async () => {
+test("end to end through homePage: a flagged member gets the TWC popup (not Santé's) on a phone and on a computer, a confirmed one gets Santé's", async () => {
   const run = async (extra: Record<string, unknown>, ua: string) => {
     const f = fake(() => new Response());
     const routes: Record<string, unknown> = { "member/me/": { member: member(extra) }, "member/pack/": { pack: null, registration: null }, "member/orders/": { cards: [] }, "member/notices/": { notices: [] } };
@@ -234,7 +223,9 @@ test("end to end through homePage: a flagged phone gets the TWC popup (not Sant�
   const second = await run({ twc_home_prompt: false, sante_app_prompt: true }, IPHONE);
   assert.ok(!hasTwc(second) && hasSante(second));
   const desktop = await run({ twc_home_prompt: true, sante_app_prompt: true }, DESKTOP);
-  assert.ok(!hasTwc(desktop) && hasSante(desktop));
+  assert.ok(hasTwc(desktop) && !hasSante(desktop));
+  const desktopDone = await run({ twc_home_prompt: false, sante_app_prompt: true }, DESKTOP);
+  assert.ok(!hasTwc(desktopDone) && hasSante(desktopDone));
 });
 
 test("the gate and step pages never draw it, even when flagged", () => {

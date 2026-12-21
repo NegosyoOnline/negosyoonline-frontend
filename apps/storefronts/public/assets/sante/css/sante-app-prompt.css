@@ -17,7 +17,8 @@ body.ap-open { overflow: hidden; }
 .ap-btn-primary:hover { background: var(--sante-green-hover, #02431f); }
 .ap-btn[disabled] { opacity: .6; cursor: default; }
 /* "I already have the app": a small muted text link under the main button, the same look as the TWC popup's "I already added it" (.th-link; TWC-HOME-FIX-5). */
-.ap-link { display: block; width: 100%; min-height: 36px; padding: 4px; border: 0; background: transparent; color: #3d4a44; font: inherit; font-size: 13px; font-weight: 600; text-align: center; text-decoration: underline; cursor: pointer; }
+.ap-link { display: block; width: 100%; min-height: 36px; padding: 4px; border: 0; background: transparent; color: #3d4a44; font: inherit; font-size: 13px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+.ap-link:hover { text-decoration: underline; } /* house text-link pattern: underline on hover only (pack-member-bar.css .pdn-link, pack-member-home.css .mh-link) */
 .ap-link[disabled] { opacity: .6; cursor: default; }
 .ap-dlg :is(button, a):focus-visible { outline: 2px solid var(--pk-focus, #03572d); outline-offset: 2px; }
 html[data-theme="dark"] .ap-dlg { background: #17201B; color: #E6EDE9; }

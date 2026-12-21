@@ -336,6 +336,7 @@ test("TWC-HOME-FIX-5: I already have the app is a small muted text link (a butto
     assert.doesNotMatch(page, /ap-btn-quiet/);
   }
   const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "sante-app-prompt.css"), "utf8");
-  assert.match(css, /\.ap-link \{[^}]*border: 0; background: transparent;[^}]*font-size: 13px;[^}]*text-decoration: underline;/);
+  assert.match(css, /\.ap-link \{[^}]*border: 0; background: transparent;[^}]*font-size: 13px;[^}]*text-decoration: none;/);
+  assert.match(css, /\.ap-link:hover \{ text-decoration: underline; \}/); // underline on hover only, the house text-link pattern
   assert.doesNotMatch(css, /ap-btn-quiet/);
 });

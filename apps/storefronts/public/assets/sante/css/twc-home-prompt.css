@@ -16,7 +16,8 @@ body.th-open { overflow: hidden; }
 .th-back .th-ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 8px; box-sizing: border-box; font-size: 12px; font-weight: 600; text-align: center; background: #eef2f0; color: #55645d; border: 1px dashed #c9d3ce; border-radius: 12px; }
 .th-back .th-steps { margin: 0 0 12px; padding: 8px 10px; border-radius: 10px; background: #eef2f0; color: #14201b; font-size: 13px; line-height: 1.4; font-weight: 600; }
 .th-back .th-steps[hidden] { display: none; }
-.th-back .th-link { display: block; width: 100%; min-height: 36px; padding: 4px; border: 0; background: transparent; color: #3d4a44; font: inherit; font-size: 13px; font-weight: 600; text-align: center; text-decoration: underline; cursor: pointer; }
+.th-back .th-link { display: block; width: 100%; min-height: 36px; padding: 4px; border: 0; background: transparent; color: #3d4a44; font: inherit; font-size: 13px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+.th-back .th-link:hover { text-decoration: underline; } /* house text-link pattern: underline on hover only (pack-member-bar.css .pdn-link, pack-member-home.css .mh-link) */
 .th-back .th-link[disabled] { opacity: .6; cursor: default; }
 .th-back .th-err { margin: 0 0 10px; padding: 7px 9px; border-radius: 8px; background: #fde8e6; color: #9b2c22; font-size: 12px; }
 .th-back .th-err[hidden] { display: none; }

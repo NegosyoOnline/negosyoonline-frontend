@@ -684,3 +684,11 @@ test("notice script: Tab and Shift+Tab stay on the one control (the X)", () => {
   assert.equal(s.focus.at, s.close);
   assert.equal(s.key("Tab", { shiftKey: true }).prevented, true);
 });
+
+test("TWC-HOME-FIX-6: the I-already-added-it link has no underline at rest (underline on hover only, the house text-link pattern), keeps its small muted look and the focus outline", () => {
+  const css = readFileSync(CSS_PATH, "utf8").replace(/\/\*[^]*?\*\//g, "");
+  assert.match(css, /\.th-back \.th-link \{[^}]*border: 0; background: transparent; color: #3d4a44; font: inherit; font-size: 13px; font-weight: 600;[^}]*text-decoration: none;/);
+  assert.match(css, /\.th-back \.th-link:hover \{ text-decoration: underline; \}/);
+  assert.doesNotMatch(css, /\.th-link \{[^}]*underline/);
+  assert.match(css, /\.th-back \.th-dlg :is\(button, a\):focus-visible \{ outline: 2px solid var\(--pk-focus/);
+});

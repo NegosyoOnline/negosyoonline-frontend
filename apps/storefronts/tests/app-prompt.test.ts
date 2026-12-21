@@ -22,7 +22,7 @@ const env = { apiBase: "http://api.test", secret, hostAliases: {} } as unknown a
 const TOKEN = "M".repeat(43);
 const APPS = { ios: "https://apps.apple.com/ph/app/sante/id1", android: "https://play.google.com/store/apps/details?id=ph.sante", fallback: "https://example.test/app" };
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)";
-const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8)";
+const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile";
 const DESKTOP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
 const NONE = { ios: "", android: "", fallback: "" };
 
@@ -50,7 +50,10 @@ test("the popup wording is exact, with the title, the line, the install button a
   const page = pageFor({ sante_app_prompt: true });
   assert.match(page, /<h2 id="ap-title" class="ap-title">Get the Santé Mobile App<\/h2>/);
   assert.match(page, /Your Santé orders are placed in the Santé Mobile App\. Install it on your phone so you&#x27;re ready to order\./);
-  assert.match(page, />Install the Santé app<\/a>/);
+  assert.match(page, /data-app-prompt-install>Get<\/a>/); // TWC-HOME-FIX-7: the app card's Get pill is the install action
+  assert.match(page, /<span class="ap-name">Sante Barley<\/span><span class="ap-sub">Sante Barley Fitness Products<\/span>/);
+  assert.match(page, /<img class="ap-icon" src="\/assets\/sante\/img\/sante-app-store-icon\.png\?v=[0-9a-f]{8}" width="60" height="60" alt="">/);
+  assert.doesNotMatch(page, /ap-btn-primary/);
   assert.match(page, />I already have the app<\/button>/);
 });
 
@@ -101,13 +104,14 @@ test("the install link follows the product page order button: iPhone, Android, d
 });
 
 test("the page draws the install button per device and no button when no link is set (no dead button); install marks nothing", () => {
-  assert.match(pageFor({ sante_app_prompt: true }, IPHONE), new RegExp(`href="${APPS.ios.replace(/[.?]/g, "\\$&")}" target="_blank" rel="noopener" data-app-prompt-install>Install the Santé app`));
-  const stores = { ...APPS, fallback: "" };
-  const desktop = pageFor({ sante_app_prompt: true }, DESKTOP, stores);
-  assert.match(desktop, />App Store<\/a>/);
-  assert.match(desktop, />Google Play<\/a>/);
-  const none = pageFor({ sante_app_prompt: true }, DESKTOP, NONE);
-  assert.doesNotMatch(none, /data-app-prompt-install/);
+  assert.match(pageFor({ sante_app_prompt: true }, IPHONE), new RegExp(`href="${APPS.ios.replace(/[.?]/g, "\\$&")}" target="_blank" rel="noopener" data-app-prompt-install>Get<`));
+  assert.match(pageFor({ sante_app_prompt: true }, ANDROID), new RegExp(`href="${APPS.android.replace(/[.?]/g, "\\$&")}" target="_blank" rel="noopener" data-app-prompt-install>Get<`));
+  // phone only (TWC-HOME-FIX-2, ClickUp z8uq9mwzz3): a computer gets the install notice, not this popup
+  const desktop = pageFor({ sante_app_prompt: true }, DESKTOP, { ...APPS, fallback: "" });
+  assert.doesNotMatch(desktop, /data-app-prompt|sante-app-prompt/);
+  assert.match(desktop, /data-install-notice/);
+  const none = pageFor({ sante_app_prompt: true }, IPHONE, NONE);
+  assert.doesNotMatch(none, /data-app-prompt-install|data-app-prompt-card|ap-get/); // no link, no dead Get and no card
   assert.match(none, /data-app-prompt-have/); // the I-already-have-it button stays
 });
 
@@ -325,4 +329,33 @@ test("the gate and step pages never draw the popup, even with sante_app_prompt t
   ];
   for (const page of pages) assert.doesNotMatch(page, /data-app-prompt|sante-app-prompt|Get the Santé Mobile App/);
   assert.match(homeDocument(v, "Juan").value, /data-app-prompt/); // the dashboard proper still does
+});
+
+test("TWC-HOME-FIX-5: I already have the app is a small muted text link (a button element, same wording and hook) under the main button, on iPhone and Android", () => {
+  for (const ua of [IPHONE, ANDROID]) {
+    const page = pageFor({ sante_app_prompt: true }, ua);
+    assert.match(page, /<button type="button" class="ap-link" data-app-prompt-have>I already have the app<\/button>/, ua);
+    assert.ok(page.indexOf("data-app-prompt-install") < page.indexOf("data-app-prompt-have"), ua);
+    assert.doesNotMatch(page, /ap-btn-quiet/);
+  }
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "sante-app-prompt.css"), "utf8");
+  assert.match(css, /\.ap-link \{[^}]*border: 0; background: transparent;[^}]*font-size: 13px;[^}]*text-decoration: none;/);
+  assert.match(css, /\.ap-link:hover \{ text-decoration: underline; \}/); // underline on hover only, the house text-link pattern
+  assert.doesNotMatch(css, /ap-btn-quiet/);
+});
+
+test("TWC-HOME-FIX-7: the app card sits between the line and the I-already-have-it link; no store link means no card; the icon is a square PNG with transparent corners", () => {
+  const page = pageFor({ sante_app_prompt: true }, IPHONE);
+  assert.ok(page.indexOf('id="ap-line"') < page.indexOf("data-app-prompt-card") && page.indexOf("data-app-prompt-card") < page.indexOf("data-app-prompt-have"));
+  const two = pageFor({ sante_app_prompt: true }, IPHONE, { ios: "", android: "", fallback: "" });
+  assert.doesNotMatch(two, /data-app-prompt-card/);
+  const png = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "img", "sante-app-store-icon.png"));
+  assert.equal(png.readUInt32BE(16), png.readUInt32BE(20)); // square
+  assert.ok(png.readUInt32BE(16) >= 256 && png.readUInt32BE(16) <= 350);
+  assert.equal(png[25], 6); // RGBA: corners are transparent
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "sante-app-prompt.css"), "utf8");
+  assert.match(css, /\.ap-get \{[^}]*border-radius: 999px;/);
+  assert.match(css, /\.ap-icon \{[^}]*width: 60px; height: 60px;/);
+  assert.match(css, /html\[data-theme="dark"\] \.ap-get/);
+  assert.match(css, /\.ap-dlg :is\(button, a\):focus-visible \{ outline: 2px solid var\(--pk-focus/);
 });

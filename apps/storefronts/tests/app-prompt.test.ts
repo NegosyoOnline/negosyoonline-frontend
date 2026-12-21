@@ -22,7 +22,7 @@ const env = { apiBase: "http://api.test", secret, hostAliases: {} } as unknown a
 const TOKEN = "M".repeat(43);
 const APPS = { ios: "https://apps.apple.com/ph/app/sante/id1", android: "https://play.google.com/store/apps/details?id=ph.sante", fallback: "https://example.test/app" };
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)";
-const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8)";
+const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile";
 const DESKTOP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
 const NONE = { ios: "", android: "", fallback: "" };
 
@@ -102,11 +102,12 @@ test("the install link follows the product page order button: iPhone, Android, d
 
 test("the page draws the install button per device and no button when no link is set (no dead button); install marks nothing", () => {
   assert.match(pageFor({ sante_app_prompt: true }, IPHONE), new RegExp(`href="${APPS.ios.replace(/[.?]/g, "\\$&")}" target="_blank" rel="noopener" data-app-prompt-install>Install the Santé app`));
-  const stores = { ...APPS, fallback: "" };
-  const desktop = pageFor({ sante_app_prompt: true }, DESKTOP, stores);
-  assert.match(desktop, />App Store<\/a>/);
-  assert.match(desktop, />Google Play<\/a>/);
-  const none = pageFor({ sante_app_prompt: true }, DESKTOP, NONE);
+  assert.match(pageFor({ sante_app_prompt: true }, ANDROID), new RegExp(`href="${APPS.android.replace(/[.?]/g, "\\$&")}" target="_blank" rel="noopener" data-app-prompt-install>Install the Santé app`));
+  // phone only (TWC-HOME-FIX-2, ClickUp z8uq9mwzz3): a computer gets the install notice, not this popup
+  const desktop = pageFor({ sante_app_prompt: true }, DESKTOP, { ...APPS, fallback: "" });
+  assert.doesNotMatch(desktop, /data-app-prompt|sante-app-prompt/);
+  assert.match(desktop, /data-install-notice/);
+  const none = pageFor({ sante_app_prompt: true }, IPHONE, NONE);
   assert.doesNotMatch(none, /data-app-prompt-install/);
   assert.match(none, /data-app-prompt-have/); // the I-already-have-it button stays
 });

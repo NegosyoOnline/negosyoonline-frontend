@@ -6,7 +6,7 @@
 import { createHmac } from "node:crypto";
 import type { Dash } from "./dashboard-flow.ts";
 import { memberSanteAppConfirm, memberTwcHomeConfirm, wantsAppPrompt, wantsTwcHomePrompt } from "./django.ts";
-import { mobileAppsFor } from "./env.ts";
+import { mobileAppsFor, twcHomeVideoEmbed } from "./env.ts";
 import { appLinks } from "../views/sante/app-links.ts";
 import { installLinks, type AppPrompt } from "../views/sante/app-prompt.ts";
 import { signedOutPath } from "./member-host.ts";
@@ -18,21 +18,30 @@ export function promptSession(token: string, secret: string, scope = "sante-app-
   return createHmac("sha256", secret).update(`${scope}|${token}`).digest("hex").slice(0, 24);
 }
 
-/** What a member page draws (TWC-HOME-SCREEN-PROMPT, z8uq9mwzz3, on top of SANTE-APP-INSTALL-PROMPT; TWC-HOME-FIX-1, Coach Ed 2026-12-21: every device):
-    - the TWC Home Screen popup: the backend says `twc_home_prompt: true`, on any device (computer, iPad, iPhone, Android);
-    - the Santé popup: the backend says `sante_app_prompt: true`, and only once the TWC one is confirmed (twc_home_prompt false) or the flag is absent (older backend). */
+/** A phone: an iPhone or iPod, or an Android phone (its user agent says Mobile; an Android tablet does not). An iPad, an Android tablet and a computer are not (TWC-HOME-FIX-2). */
+export function isPhone(userAgent: string): boolean {
+  return /iPhone|iPod/i.test(userAgent) || (/Android/i.test(userAgent) && /Mobile/i.test(userAgent));
+}
+
+/** What a member page draws (TWC-HOME-SCREEN-PROMPT, z8uq9mwzz3, on top of SANTE-APP-INSTALL-PROMPT; TWC-HOME-FIX-2, Coach Ed 2026-12-21):
+    - on a PHONE: the TWC Home Screen popup when the backend says `twc_home_prompt: true`; the Santé popup when it says `sante_app_prompt: true`, and only once the TWC one is
+      confirmed (twc_home_prompt false) or the flag is absent (older backend);
+    - on a TABLET or COMPUTER: no popup; one notice listing the items still open (TWC when twc_home_prompt, Santé when sante_app_prompt, each on its own flag). */
 export function appPromptFor(d: Dash): AppPrompt | undefined {
   if (!d.call.member_token) return undefined;
   const ua = d.call.request.headers.get("user-agent") ?? "";
-  const twc = wantsTwcHomePrompt(d.member);
-  const sante = wantsAppPrompt(d.member) && !twc;
-  if (!twc && !sante) return undefined;
+  const twcFlag = wantsTwcHomePrompt(d.member);
+  const santeFlag = wantsAppPrompt(d.member);
+  if (!twcFlag && !santeFlag) return undefined;
+  const session = promptSession(d.call.member_token, d.call.env.secret);
+  if (!isPhone(ua)) return { session, sante: false, installs: [], notice: { session: promptSession(d.call.member_token, d.call.env.secret, "install-notice"), twc: twcFlag, sante: santeFlag } };
+  const sante = santeFlag && !twcFlag;
   const apps = appLinks(d.appUrl ?? mobileAppsFor(d.call.request));
   return {
-    session: promptSession(d.call.member_token, d.call.env.secret),
+    session,
     sante,
     installs: sante ? installLinks(apps, ua) : [],
-    ...(twc ? { twc: { session: promptSession(d.call.member_token, d.call.env.secret, "twc-home-prompt"), device: /Android/i.test(ua) ? ("android" as const) : ("ios" as const), next: wantsAppPrompt(d.member) } } : {}),
+    ...(twcFlag ? { twc: { session: promptSession(d.call.member_token, d.call.env.secret, "twc-home-prompt"), device: /Android/i.test(ua) ? ("android" as const) : ("ios" as const), next: santeFlag, video: twcHomeVideoEmbed() } } : {}),
   };
 }
 

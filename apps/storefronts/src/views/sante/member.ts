@@ -14,6 +14,7 @@
 import { pwaMeta, type PwaMeta } from "../../lib/pwa.ts";
 import { APP_PROMPT_SCRIPT, APP_PROMPT_STYLE, appPromptMarkup, type AppPrompt } from "./app-prompt.ts";
 import { TWC_HOME_SCRIPT, TWC_HOME_STYLE, twcHomeMarkup } from "./twc-home-prompt.ts";
+import { NOTICE_SCRIPT, NOTICE_STYLE, installNoticeMarkup } from "./install-notice.ts";
 import { pwaHead, pwaInstallItem, twcIconHead, pwaNotice, pwaRoot, pwaScripts, pwaStyles } from "./pwa.ts";
 import { asset } from "../../lib/assets.ts";
 import { html, safe, type Markup } from "../../lib/html.ts";
@@ -125,7 +126,7 @@ export type Chrome = {
   pwa?: PwaMeta;
   /** "twc" on the member site (the site STOREFRONT_MEMBER_HOST names, found by its id: every host of it): the bar, title and colours carry the TWC brand instead of Santé's. */
   brand?: "twc";
-  /** Set only when the backend says this member should be asked to install the Santé Mobile App (sante_app_prompt) or to add TWC to the Home Screen (twc_home_prompt, phone): the signed-in pages then draw the popup(s) (ClickUp z8uq9mwyub, z8uq9mwzz3). */
+  /** Set only when the backend says this member should be asked to install the Santé Mobile App (sante_app_prompt) or to add TWC to the Home Screen (twc_home_prompt): the signed-in pages then draw the popup(s) on a phone and the install notice on a tablet or computer (ClickUp z8uq9mwyub, z8uq9mwzz3). */
   app_prompt?: AppPrompt;
   store_name: string;
   accent_color: string;
@@ -416,7 +417,7 @@ ${v.brand === "twc" ? html`<link rel="stylesheet" href="${asset("css/member-twc.
 <link rel="stylesheet" href="${asset("css/pack-member-bar.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-home.css")}">
 ${signedIn ? html`<link rel="stylesheet" href="${asset("css/sante-toast.css")}">` : ""}
-${[...(args.styles ?? []), ...(signedIn ? pwaStyles(v.pwa) : []), ...(prompt?.sante ? [APP_PROMPT_STYLE] : []), ...(prompt?.twc ? [TWC_HOME_STYLE] : [])].map((s) => html`<link rel="stylesheet" href="${asset(s)}">`)}
+${[...(args.styles ?? []), ...(signedIn ? pwaStyles(v.pwa) : []), ...(prompt?.sante ? [APP_PROMPT_STYLE] : []), ...(prompt?.twc ? [TWC_HOME_STYLE] : []), ...(prompt?.notice ? [NOTICE_STYLE] : [])].map((s) => html`<link rel="stylesheet" href="${asset(s)}">`)}
 ${signedIn ? chatWidgetCss() : ""}
 ${signedIn ? html`<script src="${asset("js/pack-member-bar.js")}"></script><script src="${asset("js/sante-toast.js")}"></script>` : ""}
 </head>
@@ -428,8 +429,8 @@ ${signedIn ? html`<div class="shell"><main class="main">${args.content}</main></
 ${signedIn ? desktopFooter(v) : footer(v)}
 ${signedIn ? html`${bottomNav(args.current, v.owner === true, v.affiliate === true)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
 ${signedIn ? pwaRoot(v.pwa) : ""}${signedIn ? pwaNotice(v.pwa) : ""}
-${prompt?.twc ? twcHomeMarkup(prompt.twc) : ""}${prompt?.sante ? appPromptMarkup(prompt) : ""}
-${[...args.scripts, ...(signedIn ? pwaScripts(v.pwa) : []), ...(prompt?.sante ? [APP_PROMPT_SCRIPT] : []), ...(prompt?.twc ? [TWC_HOME_SCRIPT] : [])].map((s) => html`<script src="${asset(s)}"></script>`)}
+${prompt?.twc ? twcHomeMarkup(prompt.twc) : ""}${prompt?.sante ? appPromptMarkup(prompt) : ""}${prompt?.notice ? installNoticeMarkup(prompt.notice) : ""}
+${[...args.scripts, ...(signedIn ? pwaScripts(v.pwa) : []), ...(prompt?.sante ? [APP_PROMPT_SCRIPT] : []), ...(prompt?.twc ? [TWC_HOME_SCRIPT] : []), ...(prompt?.notice ? [NOTICE_SCRIPT] : [])].map((s) => html`<script src="${asset(s)}"></script>`)}
 </div>
 ${signedIn ? chatWidgetScript(v.store_name) : ""}
 </body>

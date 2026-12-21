@@ -17,11 +17,13 @@ export type InstallLink = { href: string; label: string };
 /** What a member page needs to draw the popup: `session` is a per-sign-in value (not the token, see src/lib/app-prompt.ts) the X remembers, `installs` the install button(s). */
 export type AppPrompt = {
   session: string;
-  /** Draw the Santé app popup (false while the TWC Home Screen popup comes first on a phone). */
+  /** Draw the Santé app popup (a phone only, and false while the TWC Home Screen popup comes first). */
   sante: boolean;
   installs: InstallLink[];
-  /** Set when the TWC Home Screen popup (src/views/sante/twc-home-prompt.ts) is to be drawn: the X value of that popup and the device the video choice starts on. */
-  twc?: { session: string; device: "ios" | "android"; next: boolean };
+  /** Set when the TWC Home Screen popup (src/views/sante/twc-home-prompt.ts) is to be drawn (a phone only): the X value of that popup, the detected device, and the video's embed address. */
+  twc?: { session: string; device: "ios" | "android"; next: boolean; video: string };
+  /** Set on a tablet or computer while TWC or the Santé app is still unconfirmed: the one notice that sends the member to their phone (src/views/sante/install-notice.ts). Never set with `sante` or `twc`. */
+  notice?: { session: string; twc: boolean; sante: boolean };
 };
 
 /** The install button(s) for this device, from the same logic as the product page order button (deviceLinks): one link is "Install the Santé app";

@@ -1,6 +1,8 @@
-/* This storefront's own file (ClickUp z8uq9mwzz3, TWC-HOME-SCREEN-PROMPT): the behaviour of the "Add TWC to your Home Screen" popup. No library, no inline script.
+/* This storefront's own file (ClickUp z8uq9mwzz3, TWC-HOME-SCREEN-PROMPT; TWC-HOME-FIX-2): the behaviour of the "Add TWC to your Home Screen" popup (a phone only). No library, no inline script.
    - Opened from the Home Screen (standalone display mode): the member has already added it, so the page confirms silently (same post as the button) and shows no popup.
-   - The iPhone / Android choice switches the two video panels (the other video is paused); the device default comes from the page (data-device).
+   - One video, no iPhone / Android choice. Android: "Install app" is the browser's one-tap install (beforeinstallprompt, as the old install card did); it shows only while the browser
+     offers an install, and then "I already added it" is the secondary button. With no install offer (or after the offer is used) "I already added it" is the primary button.
+     The browser's appinstalled event confirms by itself (same post as the button) and closes the popup. iPhone has no web install API: "I already added it" only.
    - "I already added it": posts to this site's own /dashboard/twc-home/confirm/ (the server adds the member session); on success the popup is removed for good (and the page
      reloads when the Santé app popup is due next, data-next), on failure a short line shows and the popup stays.
    - The X and Esc: hide it for this signed-in visit only. The page carries data-session, a value that is new at every sign-in (an HMAC of the session, never the token);
@@ -40,6 +42,9 @@
   }
   if (standalone()) { post(done, function () { if (root.parentNode) root.parentNode.removeChild(root); }); return; }
 
+  /* Android: the browser says the app was installed (our button or its own menu): confirm and close. */
+  window.addEventListener("appinstalled", function () { post(done, function (a) { if (!root.hidden) fail(a); }); });
+
   function read() {
     try { return window.localStorage.getItem(KEY) || ""; } catch (e) { /* storage blocked: fall through */ }
     try { return window.sessionStorage.getItem(KEY) || ""; } catch (e2) { return memory; }
@@ -50,7 +55,25 @@
     try { window.sessionStorage.setItem(KEY, v); } catch (e2) { /* kept in memory for this page only */ }
   }
 
+  /* Bunny's embed player lays itself out at least 200px wide, so in a narrower frame it would be cut off at the right: draw the player at 200px (9:16) and scale it down to the frame. */
+  var MIN_PLAYER = 200;
+  function fit() {
+    var frame = root.querySelector("[data-twc-home-video]");
+    var box = frame && frame.parentNode;
+    if (!frame || !frame.style || !box || !box.clientWidth) return;
+    var w = box.clientWidth;
+    if (w >= MIN_PLAYER) { frame.style.width = ""; frame.style.height = ""; frame.style.transform = ""; return; }
+    frame.style.width = MIN_PLAYER + "px";
+    frame.style.height = (MIN_PLAYER * 16 / 9) + "px";
+    frame.style.transformOrigin = "0 0";
+    frame.style.transform = "scale(" + (w / MIN_PLAYER) + ")";
+  }
+  function stopVideo() {
+    var frame = root.querySelector("[data-twc-home-video]");
+    if (frame && frame.parentNode) frame.parentNode.removeChild(frame); // the embedded player stops with it
+  }
   function hide() {
+    stopVideo();
     document.removeEventListener("keydown", onKey, true);
     document.body.classList.remove("th-open");
     root.hidden = true;
@@ -58,7 +81,7 @@
   function dismiss() { write(session); hide(); }
 
   function focusables() {
-    var all = dlg.querySelectorAll("a[href], button:not([disabled]), video[controls]");
+    var all = dlg.querySelectorAll("a[href], button:not([disabled])");
     return Array.prototype.filter.call(all, function (n) {
       return !n.hidden && n.getAttribute("hidden") === null && !(n.closest && n.closest("[hidden]"));
     });
@@ -76,40 +99,9 @@
 
   if (session && read() === session) { root.parentNode.removeChild(root); return; }
 
-  /* ---- the iPhone / Android choice ---- */
-  var tabs = Array.prototype.slice.call(root.querySelectorAll("[data-twc-home-tab]"));
-  var panels = Array.prototype.slice.call(root.querySelectorAll("[data-twc-home-panel]"));
-  function choose(which, focus) {
-    tabs.forEach(function (t) {
-      var on = t.getAttribute("data-twc-home-tab") === which;
-      t.setAttribute("aria-selected", on ? "true" : "false");
-      t.setAttribute("tabindex", on ? "0" : "-1");
-      if (on && focus) t.focus();
-    });
-    panels.forEach(function (p) {
-      var on = p.getAttribute("data-twc-home-panel") === which;
-      p.hidden = !on;
-      if (!on) {
-        var v = p.querySelector("video");
-        if (v && v.pause) v.pause();
-      }
-    });
-  }
-  tabs.forEach(function (t, i) {
-    t.addEventListener("click", function () { choose(t.getAttribute("data-twc-home-tab"), false); });
-    t.addEventListener("keydown", function (ev) {
-      var to = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? i + 1 : ev.key === "ArrowLeft" || ev.key === "ArrowUp" ? i - 1 : -1;
-      if (to < 0) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      choose(tabs[(to + tabs.length) % tabs.length].getAttribute("data-twc-home-tab"), true);
-    });
-  });
-  var start = root.getAttribute("data-device");
-  if (start && tabs.length) choose(start, false);
-
   var close = root.querySelector("[data-twc-home-close]");
   var have = root.querySelector("[data-twc-home-have]");
+  var install = root.querySelector("[data-twc-home-install]");
   var err = root.querySelector("[data-twc-home-error]");
   if (close) close.addEventListener("click", dismiss);
 
@@ -125,8 +117,33 @@
     post(function () { document.removeEventListener("keydown", onKey, true); document.body.classList.remove("th-open"); done(); }, fail);
   });
 
+  /* ---- Android "Install app" ---- */
+  var deferred = null;
+  function offer(on) {
+    if (!install) return;
+    install.hidden = !on;
+    if (have) have.setAttribute("class", "th-btn " + (on ? "th-btn-quiet" : "th-btn-primary"));
+  }
+  if (install) {
+    window.addEventListener("beforeinstallprompt", function (event) {
+      event.preventDefault();
+      deferred = event;
+      offer(true);
+    });
+    install.addEventListener("click", function () {
+      if (!deferred) return;
+      var prompt = deferred;
+      deferred = null;
+      prompt.prompt();
+      if (prompt.userChoice && prompt.userChoice.then) prompt.userChoice.then(function () { offer(false); }, function () { offer(false); });
+      else offer(false);
+    });
+  }
+
   root.hidden = false;
   document.body.classList.add("th-open");
+  fit();
+  window.addEventListener("resize", fit);
   document.addEventListener("keydown", onKey, true);
   dlg.focus({ preventScroll: true });
 })();

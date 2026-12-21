@@ -498,11 +498,12 @@ test("the policy: the four Pixel pages widen script, img and connect by name; ev
     "/funnel/membership-pack/access/abc123", "/funnel/membership-pack/landing-page/", "/funnel/membership-pack/landing-page", "/funnel/membership-pack/visit/", "/funnel/membership-pack/onboarding/", "/funnel/membership-pack/completed",
     "/funnel/membership-pack/onboarding/verify/", "/funnel/membership-pack/onboarding/details/",
     "/funnel/membership-pack/onboarding/completed/", "/funnel/membership-pack/access/abc/", "/funnel/membership-pack/onboarding/address/x",
-    "/funnel/membership-pack/checkout/check", "/funnel/membership-pack/checkout/qr/5", "/dashboard/",
+    "/funnel/membership-pack/checkout/check", "/funnel/membership-pack/checkout/qr/5",
     "/checkout", "/cart", "/products/", "/contact/", "/privacy-policy/", "/portal/",
   ]) {
     assert.deepEqual(policyFor(path), [wide(strict)], path);
   }
+  assert.deepEqual(policyFor("/dashboard/"), [wide([...strict, "frame-src https://iframe.mediadelivery.net"])]); // the member pages frame Bunny's embed player for the TWC Home Screen how-to video (ClickUp z8uq9mwzz3)
   for (const rule of rules) {
     for (const h of rule.headers) {
       if (h.key !== "Content-Security-Policy") continue;

@@ -4,6 +4,7 @@
 
    The page's address is read from the member's own address route (POST member/address/read/): the saved address and whether a recovery
    hold locks it. It needs no catalog and no member price. The save is the checkout editor's call. */
+import { appPromptFor } from "./app-prompt.ts";
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { startGate, type Dash } from "./dashboard-flow.ts";
 import { htmlResponse } from "./html.ts";
@@ -26,7 +27,7 @@ function signedOut(d: Dash): Response {
 const NONE: AddressPage = { address: { ...EMPTY_ADDRESS }, field_errors: {}, error_message: "", saved: false, locked: false, unreadable: false };
 
 function page(d: Dash, name: string, p: AddressPage, status = 200): Response {
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: "Home address", member: name, current: "account", content: addressContent(p), scripts: SCRIPTS, styles: STYLES }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { title: "Home address", member: name, current: "account", content: addressContent(p), scripts: SCRIPTS, styles: STYLES }), status);
 }
 
 /** The saved address and whether it is locked. "unreadable" when the read fails (older backend, passing fault, dead session): the page then

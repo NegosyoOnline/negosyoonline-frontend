@@ -12,6 +12,7 @@
      "View all orders": those come with the dashboard slice (PK11);
    - "Text me the code" shows only when TEXT_ME_ENABLED is true, which waits for the member SMS slice (PK2b). */
 import { pwaMeta, type PwaMeta } from "../../lib/pwa.ts";
+import { APP_PROMPT_SCRIPT, APP_PROMPT_STYLE, appPromptMarkup, type AppPrompt } from "./app-prompt.ts";
 import { pwaCard, pwaHead, pwaInstallItem, twcIconHead, pwaNotice, pwaRoot, pwaScripts, pwaStyles } from "./pwa.ts";
 import { asset } from "../../lib/assets.ts";
 import { html, safe, type Markup } from "../../lib/html.ts";
@@ -123,6 +124,8 @@ export type Chrome = {
   pwa?: PwaMeta;
   /** "twc" on the member site (the site STOREFRONT_MEMBER_HOST names, found by its id: every host of it): the bar, title and colours carry the TWC brand instead of Santé's. */
   brand?: "twc";
+  /** Set only when the backend says this member should be asked to install the Santé Mobile App (sante_app_prompt): the signed-in pages then draw the popup (ClickUp z8uq9mwyub). */
+  app_prompt?: AppPrompt;
   store_name: string;
   accent_color: string;
   free_shipping_banner: boolean;
@@ -135,13 +138,14 @@ export type Chrome = {
   biz: { registered_name: string; dti_business_number: string; contact_email: string; contact_mobile: string; contact_mobile_raw: string; has_seal: boolean };
 };
 
-export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member, "capabilities" | "membership_type" | "has_avatar" | "avatar_v"> | null): Chrome {
+export function chrome(site: Site, now: Date = new Date(), member?: Pick<Member, "capabilities" | "membership_type" | "has_avatar" | "avatar_v"> | null, appPrompt?: AppPrompt): Chrome {
   const year = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", year: "numeric" }).format(now));
   const raw = site.business.contact_mobile;
   return {
     ...(isAffiliate(member) ? { affiliate: true } : isStoreOwner(member) ? { owner: true } : {}),
     ...(member?.has_avatar === true ? { avatar_v: member.avatar_v || "1" } : {}),
     ...(pwaMeta(site) ? { pwa: pwaMeta(site) } : {}),
+    ...(appPrompt ? { app_prompt: appPrompt } : {}),
     ...(site.member_site === true ? { brand: "twc" as const } : {}),
     store_name: site.member_site === true ? TWC_MEMBER_BRAND.name : site.display_name,
     accent_color: site.member_site === true ? TWC_MEMBER_BRAND.color : /^#[0-9a-fA-F]{3,8}$/.test(site.accent_color) ? site.accent_color : "",
@@ -383,6 +387,8 @@ export function memberDocument(
   v: Chrome, args: { title: string; member: string | null; current: string; content: Markup; scripts: string[]; styles?: string[] },
 ): Markup {
   const signedIn = args.member !== null;
+  /* The popup is for the dashboard proper: the gate and step pages (confirm email, registration form, final username: current "") never carry it. */
+  const prompt = signedIn && args.current !== "" ? v.app_prompt : undefined;
   return html`<!doctype html>
 <html lang="en">
 <head>
@@ -409,7 +415,7 @@ ${v.brand === "twc" ? html`<link rel="stylesheet" href="${asset("css/member-twc.
 <link rel="stylesheet" href="${asset("css/pack-member-bar.css")}">
 <link rel="stylesheet" href="${asset("css/pack-member-home.css")}">
 ${signedIn ? html`<link rel="stylesheet" href="${asset("css/sante-toast.css")}">` : ""}
-${[...(args.styles ?? []), ...(signedIn ? pwaStyles(v.pwa) : [])].map((s) => html`<link rel="stylesheet" href="${asset(s)}">`)}
+${[...(args.styles ?? []), ...(signedIn ? pwaStyles(v.pwa) : []), ...(prompt ? [APP_PROMPT_STYLE] : [])].map((s) => html`<link rel="stylesheet" href="${asset(s)}">`)}
 ${signedIn ? chatWidgetCss() : ""}
 ${signedIn ? html`<script src="${asset("js/pack-member-bar.js")}"></script><script src="${asset("js/sante-toast.js")}"></script>` : ""}
 </head>
@@ -421,7 +427,8 @@ ${signedIn ? html`<div class="shell"><main class="main">${args.current === "home
 ${signedIn ? desktopFooter(v) : footer(v)}
 ${signedIn ? html`${bottomNav(args.current, v.owner === true, v.affiliate === true)}${EARN_MENU_ENABLED ? moreSheet(v, args.current) : ""}` : ""}
 ${signedIn ? pwaRoot(v.pwa) : ""}${signedIn ? pwaNotice(v.pwa) : ""}
-${[...args.scripts, ...(signedIn ? pwaScripts(v.pwa) : [])].map((s) => html`<script src="${asset(s)}"></script>`)}
+${prompt ? appPromptMarkup(prompt) : ""}
+${[...args.scripts, ...(signedIn ? pwaScripts(v.pwa) : []), ...(prompt ? [APP_PROMPT_SCRIPT] : [])].map((s) => html`<script src="${asset(s)}"></script>`)}
 </div>
 ${signedIn ? chatWidgetScript(v.store_name) : ""}
 </body>

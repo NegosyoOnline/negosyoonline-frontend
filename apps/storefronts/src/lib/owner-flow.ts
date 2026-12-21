@@ -2,6 +2,7 @@
    (src/lib/sms-flow.ts): a dead session clears the cookie and goes to the store home; a rejected order goes to My Purchases.
    Anything that is not the verified owner gets the neutral 404, as if the route did not exist: a member whose /me does not say
    capabilities.store_owner, and an owner whose server-side ping (POST /storefront/v1/member/owner/ping/) is not ok. */
+import { appPromptFor } from "./app-prompt.ts";
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { canLegacyDistributor, isStoreOwner, memberOwnerPing } from "./django.ts";
@@ -39,7 +40,7 @@ export async function commandCenterPage(d: Dash): Promise<Response> {
   const legacy = canLegacyDistributor(g.member);
   const mods = ccModuleAssets(); // the screens of the other items, once each (the owner shim stays first)
   const uniq = (l: string[]) => [...new Set(l)];
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: "Command Center", member: g.name, current: "command-center", content: commandCenterContent(legacy),
     scripts: uniq(["js/owner-dash.js", "js/phone-box.js", ...ORDERS_SCRIPTS, ...(legacy ? LEGACY_SCRIPTS : []), ...mods.scripts, PARTNERSHIP_SCRIPT]),
     styles: uniq([PARTNERSHIP_STYLE, ...CONTACTS_STYLES, ...OWNER_STYLES, ...(legacy ? LEGACY_STYLES : []), ...mods.styles]),
@@ -66,7 +67,7 @@ export async function storeInboxPage(d: Dash): Promise<Response> {
   if (!STORE_INBOX_ENABLED) return neutralNotFound();
   const g = await gate(d);
   if ("response" in g) return g.response;
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: "Inbox", member: g.name, current: "partnership", content: storeInboxContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...INBOX_SCRIPTS], styles: INBOX_STYLES,
   }));
 }
@@ -77,7 +78,7 @@ export async function storeSmsPage(d: Dash): Promise<Response> {
   if (new URL(d.call.request.url).searchParams.get("tab") === "inbox") return redirect(`${STORE_INBOX_PATH}?tab=sms`, 308);
   const g = await gate(d);
   if ("response" in g) return g.response;
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: "SMS Marketing", member: g.name, current: "partnership", content: storeSmsContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...SMS_SCRIPTS], styles: SMS_STYLES,
   }));
 }
@@ -88,7 +89,7 @@ export async function storeEmailPage(d: Dash): Promise<Response> {
   const g = await gate(d);
   if ("response" in g) return g.response;
   const frame = await partnershipFrameData(d, g.member);
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: "Email Marketing", member: g.name, current: "partnership", content: storeEmailContent(frame), scripts: [PARTNERSHIP_SCRIPT, ...EMAIL_SCRIPTS], styles: EMAIL_STYLES,
   }));
 }

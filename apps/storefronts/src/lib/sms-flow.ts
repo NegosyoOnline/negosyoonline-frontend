@@ -2,6 +2,7 @@
    (src/lib/media-flow.ts): a dead session clears the cookie and goes to the store home; a rejected order goes to My Purchases;
    a member whose capabilities do not say sms_marketing goes to Home (the backend refuses them as well). The page scripts call
    POST/GET /dashboard/sms/api/<rest>, answered here by smsApi() through src/lib/member-sms.ts. */
+import { appPromptFor } from "./app-prompt.ts";
 import { htmlResponse } from "./html.ts";
 import { lockedHome, session, type Dash } from "./dashboard-flow.ts";
 import { canSmsMarketing, isStoreOwner } from "./django.ts";
@@ -34,7 +35,7 @@ export async function smsPage(d: Dash): Promise<Response> {
   if (q === "contacts") return redirect(`${PARTNERSHIP_PATH}#team`, 308); // the own contacts and groups moved into My Team (DIST-CONTACTS-IN-MY-TEAM)
   const tab: SmsTab = q === "bulk" || q === "schedule" || q === "settings" ? q : "";
   const content = partnershipFrame(await partnershipFrameData(d, g.member), { page: "partnership-sms", active: "sms", linked: true, body: storeCard("chat", "SMS Marketing", "Read replies, send Bulk SMS, schedule texts, and connect your own phone", smsContent(tab)) });
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: SMS_TITLES[tab], member: g.name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT, ...SMS_SCRIPTS], styles: SMS_PARTNERSHIP_STYLES,
   }));
 }

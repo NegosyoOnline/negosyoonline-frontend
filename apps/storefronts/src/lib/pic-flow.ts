@@ -2,6 +2,7 @@
    /dashboard/products/category/<slug>/ (state also in ?category=&q=&sort=). Same gates as src/lib/education-flow.ts: a dead session clears the
    cookie and goes to the store home; a member whose dashboard is locked (lockedHome: the pack order is rejected) is redirected to My Purchases before any catalog call; a 404 (unknown category, members off) is the neutral page;
    a read that fails shows the page frame with a "try again" card (503). Order links never appear here: orders go through the official site. */
+import { appPromptFor } from "./app-prompt.ts";
 import { startGate, signedOut, type Dash } from "./dashboard-flow.ts";
 import { picCatalog } from "./pic-api.ts";
 import { htmlResponse } from "./html.ts";
@@ -30,7 +31,7 @@ export async function picCatalogPage(d: Dash, pathCategory = ""): Promise<Respon
   if (locked) return locked;
   if (!query) return neutralNotFound();
   const document = (content: ReturnType<typeof errorContent>, status = 200): Response =>
-    htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: PIC_TITLE, member: s.member.full_name, current: "products", content, scripts: SCRIPTS, styles: STYLES }), status);
+    htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { title: PIC_TITLE, member: s.member.full_name, current: "products", content, scripts: SCRIPTS, styles: STYLES }), status);
   const r = await (read ?? readCatalog(d, query));
   if (r.state === "refused" && r.status === 401) return signedOut(d);
   if (r.state === "unavailable") return neutralNotFound();

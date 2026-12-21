@@ -6,7 +6,7 @@
    gives no allowed address). Owner text goes through the html helper (escaped); a long text is blocks, never HTML. */
 import { html, type Markup } from "../../lib/html.ts";
 import type { Detail, Download, Ingredient, NutritionRow, ResearchCard, Step, Topic, TextBlock, Video } from "../../lib/pic-detail-api.ts";
-import { NO_APP_LINKS, type AppLinks } from "./app-links.ts";
+import { NO_APP_LINKS, deviceLinks, type AppLinks } from "./app-links.ts";
 import { picIcon } from "./pic-detail-icons.ts";
 import { localMediaOrigin } from "../../lib/local-media.ts";
 import { safeImage } from "./format.ts";
@@ -260,11 +260,7 @@ function gallery(p: Detail): Markup {
     installed app (Play fallback); iPhone/iPad: the App Store link; anyone else: the single fallback link when set, else both store links. A platform
     link that is not set falls back to the single fallback, then to the store links; with no link at all only the helper line shows (no dead button). */
 export function orderLinks(apps: AppLinks, userAgent: string): { href: string; label: string }[] {
-  const one = (href: string) => (href ? [{ href, label: ORDER_LABEL }] : []);
-  if (/Android/i.test(userAgent) && apps.android) return one(apps.android);
-  if (/iPhone|iPad|iPod/i.test(userAgent) && apps.ios) return one(apps.ios);
-  if (apps.fallback) return one(apps.fallback);
-  return [...(apps.ios ? [{ href: apps.ios, label: `${ORDER_LABEL} (App Store)` }] : []), ...(apps.android ? [{ href: apps.android, label: `${ORDER_LABEL} (Google Play)` }] : [])];
+  return deviceLinks(apps, userAgent).map((l) => ({ href: l.href, label: l.store === "ios" ? `${ORDER_LABEL} (App Store)` : l.store === "android" ? `${ORDER_LABEL} (Google Play)` : ORDER_LABEL }));
 }
 
 export function affiliateOrderButton(): Markup {

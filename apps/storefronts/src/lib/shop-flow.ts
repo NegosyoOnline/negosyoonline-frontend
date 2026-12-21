@@ -1,6 +1,7 @@
 /* The Affiliate Shop pages and their proxy (ruling LEGACY-AFFILIATES-AND-AFFILIATE-SHOP part B). Same rules as the other member pages (src/lib/sales-flow.ts): a dead
    session clears the cookie and goes to the store home. The pages are for a legacy affiliate only: a member whose /me does not say capabilities.affiliate (SANTE adds it),
    and a store owner, get the neutral 404, as if the route did not exist. Django enforces the same on every shop route. */
+import { appPromptFor } from "./app-prompt.ts";
 import { randomBytes } from "node:crypto";
 import { redirect } from "./member.ts";
 import { session, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
@@ -24,7 +25,7 @@ async function gate(d: Dash): Promise<Gate> {
 
 const args = (d: Dash) => ({ host: d.call.host, token: d.call.member_token, visitor_ip: d.call.visitor_ip });
 const doc = (d: Dash, g: { member: Member }, title: string, content: Markup, scripts: string[], styles: string[]) =>
-  htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: g.member.full_name, current: "shop", content, scripts, styles }));
+  htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { title, member: g.member.full_name, current: "shop", content, scripts, styles }));
 
 /** Django's answer for a read: the body, or the response that ends the request (401 signed out, 404 neutral, anything else try again). */
 async function read(d: Dash, path: string): Promise<{ body: unknown } | { response: Response }> {

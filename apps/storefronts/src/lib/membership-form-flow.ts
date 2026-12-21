@@ -3,6 +3,7 @@
    (terms_required); this file reads the card, posts the details (member/registration/details) and sends the member on: to the Confirm your
    email step while their email is unverified, else the Home. The page and its post are the only member pages the form gate (session()
    in dashboard-flow.ts) lets through; the email gate does not hold them either, because the form comes first. */
+import { appPromptFor } from "./app-prompt.ts";
 import { needsRegistrationForm, fetchPack } from "./django.ts";
 import { htmlResponse } from "./html.ts";
 import { redirect } from "./member.ts";
@@ -34,7 +35,7 @@ async function page(d: Dash, member: Member, over: Over): Promise<Response> {
     const agreement = await fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log);
     terms = { version: agreement?.agreement?.id ?? null };
   }
-  return htmlResponse(membershipFormDocument(chrome(d.site, d.now, d.member), { reg, errors: over.errors ?? NO_ERRORS, posted: over.posted ?? {}, terms }, member.full_name), over.status ?? 200);
+  return htmlResponse(membershipFormDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { reg, errors: over.errors ?? NO_ERRORS, posted: over.posted ?? {}, terms }, member.full_name), over.status ?? 200);
 }
 
 export async function membershipFormGet(d: Dash): Promise<Response> {

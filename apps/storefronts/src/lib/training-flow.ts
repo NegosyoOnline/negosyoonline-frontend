@@ -2,6 +2,7 @@
    (app/university/views/course.py). Same rules as the Home and My Purchases (src/lib/dashboard-flow.ts): a dead session clears the
    cookie and goes to the store home; a rejected order goes to My Purchases; a 404 is the neutral page; a read that fails shows
    "try again". A locked lesson (409) is a plain message, never the lesson. */
+import { appPromptFor } from "./app-prompt.ts";
 import { htmlResponse } from "./html.ts";
 import { memberCourse, memberCourses, memberLesson, memberLessonWatch, memberLive } from "./training-api.ts";
 import { startGate, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
@@ -34,13 +35,13 @@ async function gate(d: Dash): Promise<{ name: string; member: Parameters<typeof 
 }
 
 function document(d: Dash, name: string, title: string, content: Markup, status = 200, scripts: string[] = []): Response {
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "partnership", content, scripts }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { title, member: name, current: "partnership", content, scripts }), status);
 }
 
 /** A lesson (or the locked message) inside the Partnership frame: the rank hero and the vertical menu stay, only the Academy card body is the lesson (PARTNER-UI-UPDATE-1-FIX-3 H8). */
 async function lessonDocument(d: Dash, member: Parameters<typeof partnershipFrameData>[1], name: string, title: string, lesson: Markup, status = 200, scripts: string[] = []): Promise<Response> {
   const content = partnershipFrame(await partnershipFrameData(d, member), { page: "partnership-lesson", active: "academy", linked: true, body: academyLessonCard(lesson) });
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT, ...scripts], styles: [PARTNERSHIP_STYLE] }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { title, member: name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT, ...scripts], styles: [PARTNERSHIP_STYLE] }), status);
 }
 
 /** What a failed read becomes: signed out, not found, or try again. */

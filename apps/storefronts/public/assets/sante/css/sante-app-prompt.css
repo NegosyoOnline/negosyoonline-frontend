@@ -1,0 +1,30 @@
+/* This storefront's own file (ClickUp z8uq9mwyub, SANTE-APP-INSTALL-PROMPT): the "Get the Santé Mobile App" popup of the signed-in Santé pages.
+   Centred, vertically and horizontally, at every width (MODAL-VERTICAL-CENTER): a fixed flex overlay that centres its card, 16px of room around it, the card
+   scrolls inside on a short screen. Never a bottom sheet. Focus is the dashboard's one non-gold outline (--pk-focus, pack-focus.css). */
+.ap-back { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20, 32, 27, .55); }
+.ap-back[hidden] { display: none; }
+body.ap-open { overflow: hidden; }
+.ap-dlg { position: relative; width: 100%; max-width: 440px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 28px 24px 22px; border-radius: 16px; background: #fff; color: #14201b; box-shadow: 0 18px 48px rgba(20, 32, 27, .32); outline: none; }
+.ap-title { margin: 0 36px 10px 0; font-size: 22px; line-height: 1.25; font-weight: 800; color: inherit; }
+.ap-line { margin: 0 0 18px; font-size: 15px; line-height: 1.55; color: #3d4a44; }
+.ap-err { margin: 0 0 14px; padding: 9px 12px; border-radius: 8px; background: #fde8e6; color: #9b2c22; font-size: 14px; }
+.ap-err[hidden] { display: none; }
+.ap-x { position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #55645d; cursor: pointer; }
+.ap-x:hover { background: #eef2f0; color: #14201b; }
+.ap-actions { display: flex; flex-direction: column; gap: 10px; }
+.ap-btn { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 46px; padding: 11px 16px; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.ap-btn-primary { border: 1px solid var(--sante-green, #03572d); background: var(--sante-green, #03572d); color: #fff; }
+.ap-btn-primary:hover { background: var(--sante-green-hover, #02431f); }
+.ap-btn-quiet { border: 1px solid #c9d3ce; background: #fff; color: #14201b; }
+.ap-btn-quiet:hover { background: #f3f6f4; }
+.ap-btn[disabled] { opacity: .6; cursor: default; }
+.ap-dlg :is(button, a):focus-visible { outline: 2px solid var(--pk-focus, #03572d); outline-offset: 2px; }
+html[data-theme="dark"] .ap-dlg { background: #17201B; color: #E6EDE9; }
+html[data-theme="dark"] .ap-line { color: #A9B8B0; }
+html[data-theme="dark"] .ap-err { background: #3A1D1A; color: #F8C9C4; }
+html[data-theme="dark"] .ap-x { color: #A9B8B0; }
+html[data-theme="dark"] .ap-x:hover { background: #22302a; color: #E6EDE9; }
+html[data-theme="dark"] .ap-btn-primary { background: #1f7a49; border-color: #1f7a49; color: #fff; }
+html[data-theme="dark"] .ap-btn-quiet { background: #17201B; border-color: #3A4A42; color: #E6EDE9; }
+html[data-theme="dark"] .ap-btn-quiet:hover { background: #22302a; }
+html[data-theme="dark"] .ap-dlg :is(button, a):focus-visible { outline-color: #8BE0B8; }

@@ -2,6 +2,7 @@
    Same rules as dashboard-flow.ts: the member session is this server's cookie passed as data; a 401 clears it and goes to the
    store home; a rejected order locks the dashboard to Home; a 404 is the neutral page.
    Contact & Security (z8uq9mpqx9) is three in-page modals: the browser posts each step to contactPost, which answers JSON. */
+import { appPromptFor } from "./app-prompt.ts";
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { startGate, type Dash } from "./dashboard-flow.ts";
 import { fetchPack } from "./django.ts";
@@ -63,7 +64,7 @@ export async function accountPage(d: Dash, over: AccountOver = {}, status = 200)
   const full: AccountOver = { ...over, saved: Object.hasOwn(SAVED_NOTICES, saved) && !over.open && !over.error ? saved : "" };
   const id = agreement?.agreement?.id;
   const content = accountContent(a, { termsHref: termsHref(id), termsVersion: typeof id === "number" ? id : null, membershipType: d.member ? membershipType(d.member) : undefined, over: full });
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: "Account Settings", member: g.name, current: "account", content, scripts: ACCOUNT_SCRIPTS, styles: ACCOUNT_STYLES }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { title: "Account Settings", member: g.name, current: "account", content, scripts: ACCOUNT_SCRIPTS, styles: ACCOUNT_STYLES }), status);
 }
 
 const saved = (key: string): Response => redirect(`${ACCOUNT_PATH}?saved=${key}`);

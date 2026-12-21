@@ -1,6 +1,7 @@
 /* The member Product education pages (backend apps/education). Same rules as the Training pages (src/lib/training-flow.ts): a dead
    session clears the cookie and goes to the store home; a rejected order goes to My Purchases; a 404 (a draft, another site's or a
    missing article) is the neutral page; a read that fails shows "try again". */
+import { appPromptFor } from "./app-prompt.ts";
 import { startGate, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import { memberArticle, memberArticles } from "./education-api.ts";
 import { mobileAppsFor } from "./env.ts";
@@ -23,7 +24,7 @@ async function gate(d: Dash): Promise<{ name: string } | { response: Response }>
 }
 
 function document(d: Dash, name: string, title: string, content: Markup): Response {
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "products", content, scripts: [], styles: STYLES }));
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { title, member: name, current: "products", content, scripts: [], styles: STYLES }));
 }
 
 function ended(d: Dash, r: Exclude<PackResult<unknown>, { state: "ok" }>): Response {

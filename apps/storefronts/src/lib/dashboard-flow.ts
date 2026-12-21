@@ -4,6 +4,7 @@
    gone: the cookie is cleared and the visitor goes to the store home, as the Home route has always done. While the order is
    rejected the dashboard shows My Purchases only (the lock, whose panels moved off the Home): every other member page, the Home
    included, goes to /dashboard/purchases/. Every refusal re-renders My Purchases with TWCinc's own words in the panel it came from. A 404 is the neutral page: the pack is off, or the host is not served. */
+import { appPromptFor } from "./app-prompt.ts";
 import { randomBytes } from "node:crypto";
 import { MEMBER, clearCookie } from "./cookies.ts";
 import { PROOF_TOO_LARGE } from "./checkout-flow.ts";
@@ -126,7 +127,7 @@ function render(
   const selectOpen = locked || (inline && !!reg?.details_form); // the house dropdown: the lock dialog's and the details form's date of birth
   const addressOpen = !!reg?.needs_address && reg.details_form; // the details form carries the delivery block (and its picker)
   const scripts = ["js/pack-dashboard.js", ...(reg?.details_form ? ["js/pack-username-lc.js"] : []), ...(selectOpen ? ["js/pack-select.js"] : []), ...(locked ? HOME_SCRIPTS : []), ...(terms && reg?.terms_required && reg.details_form ? [TERMS_SCRIPT] : []), ...((mobile.pending && !mobile.locked) || addressOpen ? ["js/phone-box.js"] : []), ...(addressOpen ? ["js/pack-address.js"] : [])]; // phone-box.js: the +63 box of the mobile check and of the delivery block; pack-address.js: the delivery block's picker
-  const ch = chrome(d.site, d.now, d.member);
+  const ch = chrome(d.site, d.now, d.member, appPromptFor(d));
   const timeline = purchasesTimeline({ cards: all, name: member.full_name, tier: membershipType(member) === "distributor" ? "distributor" : "member", store: ch.store_name, noPurchaseLine: NO_PURCHASE_LINE, sales, xmas, shop, shopDetails, link, ...card, registration: inline && pack && reg ? { order_number: pack.order_number, form: reg.details_form ? registrationInline(reg, mobile, over.reg_errors ?? NO_ERRORS, posted, terms) : null, label: reg.label, line: reg.line, registered: reg.status === "registered" } : undefined });
   /* ORDERS-MENU (z8uq9mwhfr): a member's orders from their link are cards of the same timeline (ORDERS-MENU-MYPURCHASES-LAYOUT); their actions (Add shipping details, Update) need the pop-up script and host only when there is such a card. */
   const hasLink = link.length > 0;
@@ -159,7 +160,7 @@ export async function homePage(d: Dash): Promise<Response> {
     const pack = await fetchPack(d.call.host, d.calls.env, d.calls.fetchImpl, d.calls.log);
     /* The 12.12 Membership Upgrade promo (ClickUp z8uq9mrcv8), at the very top: only inside its window by the server clock (or the dev preview), else nothing at all. */
     const up = upgradeVisible(d.now ?? new Date());
-    return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, affiliateHomeBody({
+    return htmlResponse(homeDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), s.member.full_name, affiliateHomeBody({
       saleOpen: pack !== null && saleOpen(pack), first_name: s.member.full_name.trim().split(/\s+/)[0] ?? "", notAllowed: url.searchParams.get("notice") === "not-allowed",
       upgradePromo: up ? upgradePromo(up.phase, up.now) : undefined,
     }), up ? UPGRADE_SCRIPTS : [], up ? UPGRADE_STYLES : []));
@@ -177,7 +178,7 @@ export async function homePage(d: Dash): Promise<Response> {
     registration: registrationOf(p),
     notices: html`${new URL(d.call.request.url).searchParams.get("email") === "verified" ? emailDoneNote() : ""}${new URL(d.call.request.url).searchParams.get("claimed") === "kept" ? keptNote() : ""}${n.state === "ok" ? noticesPanel(n.notices) : html``}`, // after claiming an affiliate invite as an existing member or distributor
   };
-  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member), s.member.full_name, homeBody(input, sale ? saleSection(sale.state, new Date(Date.parse(sale.state.server_now)), randomBytes(18).toString("base64url"), viewOf(sale.campaign)) : html``), [...(sale && sale.state.state !== "after" ? SALE_SCRIPTS : [])], sale && sale.state.state !== "after" ? SALE_STYLES : sale ? ["css/sale-1212.css"] : []));
+  return htmlResponse(homeDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), s.member.full_name, homeBody(input, sale ? saleSection(sale.state, new Date(Date.parse(sale.state.server_now)), randomBytes(18).toString("base64url"), viewOf(sale.campaign)) : html``), [...(sale && sale.state.state !== "after" ? SALE_SCRIPTS : [])], sale && sale.state.state !== "after" ? SALE_STYLES : sale ? ["css/sale-1212.css"] : []));
 }
 
 /** A campaign's sale state for this member, or null (the site is not enabled for it, the read failed, or the answer is not the contract's shape). */
@@ -324,7 +325,7 @@ export async function purchasesPage(d: Dash, over: Over = {}, status = 200): Pro
 
 /** My Purchases for a legacy affiliate (ORDERS-MENU, z8uq9mwhfr): the same page as a member's (membership card, timeline) with their Affiliate Shop orders as cards, and nothing member-only (no pack, registration or receipts). */
 function affiliatePurchases(d: Dash, member: Member, shop: ShopOrderRow[], shopDetails: Record<string, ShopOrderDetail>, card: CardInfo): Response {
-  const ch = chrome(d.site, d.now, d.member);
+  const ch = chrome(d.site, d.now, d.member, appPromptFor(d));
   const timeline = purchasesTimeline({ cards: [], name: member.full_name, tier: "member", store: ch.store_name, noPurchaseLine: AFFILIATE_NO_PURCHASE_LINE, shop, shopDetails, affiliate: true, ...card });
   const content = html`<div class="pd" id="pp-dash-purchases">${affiliatePurchasesHero()}${timeline}</div>`;
   return htmlResponse(memberDocument(ch, { title: "My Purchases", member: member.full_name, current: "purchases", content, scripts: PURCHASES_SCRIPTS, styles: ["css/pack-purchases.css", "css/pack-receipt.css"] }));
@@ -337,7 +338,7 @@ async function plainPage(d: Dash, key: string, title: string, content: (appUrl: 
   if ("response" in s) return s.response;
   const locked = await g.lock;
   if (locked) return locked;
-  const doc = memberDocument(chrome(d.site, d.now, d.member), { title, member: s.member.full_name, current: key, content: content(d.appUrl ?? mobileAppsFor(d.call.request)), scripts: [] });
+  const doc = memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { title, member: s.member.full_name, current: key, content: content(d.appUrl ?? mobileAppsFor(d.call.request)), scripts: [] });
   return htmlResponse(doc);
 }
 

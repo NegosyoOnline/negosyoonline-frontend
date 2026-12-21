@@ -25,3 +25,16 @@ export function appButtons(input: AppLinkInput | null | undefined, cls: string):
   if (a.ios || a.android) return html`${a.ios ? link(a.ios, "App Store") : ""}${a.android ? link(a.android, "Google Play") : ""}`;
   return a.fallback ? link(a.fallback, "Open the Santé Mobile App") : html``;
 }
+
+/** The link(s) to open for this device (ORDER-BUTTON-TO-MOBILE-APP, shared by the product page order button and the install prompt, z8uq9mwyub).
+    Android visitor: the Android link; iPhone/iPad: the iOS link; anyone else: the single fallback link when set, else both store links.
+    A platform link that is not set falls back to the single fallback, then to the store links. `store` is "device" for the link chosen for this device
+    or the fallback, and "ios"/"android" only in the last case, where the visitor picks a store. Nothing set: no link. */
+export type DeviceLink = { href: string; store: "device" | "ios" | "android" };
+export function deviceLinks(apps: AppLinks, userAgent: string): DeviceLink[] {
+  const one = (href: string): DeviceLink[] => (href ? [{ href, store: "device" }] : []);
+  if (/Android/i.test(userAgent) && apps.android) return one(apps.android);
+  if (/iPhone|iPad|iPod/i.test(userAgent) && apps.ios) return one(apps.ios);
+  if (apps.fallback) return one(apps.fallback);
+  return [...(apps.ios ? [{ href: apps.ios, store: "ios" as const }] : []), ...(apps.android ? [{ href: apps.android, store: "android" as const }] : [])];
+}

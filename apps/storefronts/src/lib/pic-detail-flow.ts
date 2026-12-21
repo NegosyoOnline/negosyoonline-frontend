@@ -3,6 +3,7 @@
    a dead session clears the cookie and goes to the store home; a rejected order goes to My Purchases; a 404 (a draft, another site's,
    a missing slug, or a topic whose relation is not published) is the neutral page; a 403 on a Distributor's Corner module is the
    "not available for your account" page (status 403); a read that fails shows "try again". Product pages keep Products active in the menu. */
+import { appPromptFor } from "./app-prompt.ts";
 import { startGate, signedOut, tryAgain, type Dash } from "./dashboard-flow.ts";
 import { htmlResponse, type Markup } from "./html.ts";
 import type { PackResult } from "./pack-api.ts";
@@ -28,7 +29,7 @@ async function gate(d: Dash): Promise<{ name: string } | { response: Response }>
 }
 
 function document(d: Dash, name: string, title: string, content: Markup, status = 200): Response {
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title, member: name, current: "products", content, scripts: PIC_SCRIPTS, styles: PIC_STYLES }), status);
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { title, member: name, current: "products", content, scripts: PIC_SCRIPTS, styles: PIC_STYLES }), status);
 }
 
 function ended(d: Dash, r: Exclude<PackResult<unknown>, { state: "ok" }>): Response {

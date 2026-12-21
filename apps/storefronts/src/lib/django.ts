@@ -395,6 +395,8 @@ export type Member = {
   avatar_v?: string;
   /** SIGNIN-FORM-BEFORE-EMAIL (ClickUp z8uq9mt9yx): true while the member has a paid Membership Pack order whose Santé registration form is not done; absent in an older answer (read as false). */
   registration_required?: boolean;
+  /** SANTE-APP-INSTALL-PROMPT (ClickUp z8uq9mwyub): true while this Santé member or distributor (not an affiliate, not the store owner) has not confirmed the Santé Mobile App; absent in an older API answer (read as false). */
+  sante_app_prompt?: boolean;
 };
 
 export type MembershipType = "member" | "distributor" | "affiliate";
@@ -412,6 +414,11 @@ export function isAffiliate(member: Pick<Member, "capabilities" | "membership_ty
 /** Whether this member is held at the required Santé form (/dashboard/membership-form/) before the email step: the backend's registration_required, never for an affiliate. */
 export function needsRegistrationForm(member: Pick<Member, "registration_required" | "capabilities" | "membership_type"> | null | undefined): boolean {
   return member?.registration_required === true && !isAffiliate(member);
+}
+
+/** Whether the install-the-app popup is for this member: only when the backend says so (`sante_app_prompt: true`); a missing or any other value is false. The backend decides the audience. */
+export function wantsAppPrompt(member: Pick<Member, "sante_app_prompt"> | null | undefined): boolean {
+  return member?.sante_app_prompt === true;
 }
 
 /** Whether the member may use SMS Marketing; false unless the backend says so. The backend enforces it too. */
@@ -651,6 +658,11 @@ export function memberUsernameConfirm(args: { host: string; token: string; usern
 /** The owner check (S0 of the sales menus): 200 {ok: true} only for the owner of this host's site; every other answer is the same 404 ("unavailable"). */
 export function memberOwnerPing(args: { host: string; token: string }, c: Calls) {
   return memberPost("owner/ping", args, (body) => (record(body) && body.ok === true ? {} : null), c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
+}
+
+/** POST sante-app/confirm/ {host, token} -> {member}: the member says they have the Santé Mobile App; the saved member comes back with sante_app_prompt false. 401 means not signed in. */
+export function memberSanteAppConfirm(args: { host: string; token: string }, c: Calls) {
+  return memberPost("sante-app/confirm", args, (body) => (record(body) && isMember(body.member) ? { member: body.member } : null), c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
 }
 
 export function memberSignOut(args: { host: string; token: string }, c: Calls) {

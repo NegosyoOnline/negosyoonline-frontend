@@ -3,6 +3,7 @@
    The referral link, Prospects and My Team come from member/partnership/ (ClickUp z8uq9mnv7f); when that read is none or fails (404, error, bad answer) they draw the
    empty states from EMPTY_HUB (src/views/sante/partnership-config.ts), never an error page. A failed Training or Media read only empties its own tab. The SMS Marketing tab shows when the member's /me answer says capabilities.sms_marketing is
    true (a Distributor); the field is read here from the member object, so it works before and after the claim branch adds it to the type. */
+import { appPromptFor } from "./app-prompt.ts";
 import { htmlResponse } from "./html.ts";
 import { startGate, signedOut, type Dash } from "./dashboard-flow.ts";
 import { memberMedia } from "./media-api.ts";
@@ -97,7 +98,7 @@ export async function partnershipPage(d: Dash): Promise<Response> {
     if (dead(courses)) return signedOut(d);
     const academy: AcademyData = courses.state === "ok" ? { state: "ok", courses: await withLessons(a, d, courses.courses) } : { state: "failed" };
     const content = partnershipContent({ affiliate: true, upgradeHref: pack !== null && saleOpen(pack) ? PROMO_SALE_HREF : PROMO_HREF, hub: EMPTY_HUB, rank: null, academy, media: { state: "failed" }, sms: false });
-    return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), { title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT], styles: [PARTNERSHIP_STYLE] }));
+    return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), { title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: [PARTNERSHIP_SCRIPT], styles: [PARTNERSHIP_STYLE] }));
   }
   /* the old My Team ?tab=legacy address: Legacy Subscribers now lives in the Command Center (store owner only); an account that has it goes there, else the plain page (nothing extra) */
   if (params.get("tab") === "legacy") return redirect(isStoreOwner(s.member) && canLegacyDistributor(s.member) ? `${COMMAND_CENTER_PATH}#legacy` : PARTNERSHIP_PATH, 308);
@@ -126,7 +127,7 @@ export async function partnershipPage(d: Dash): Promise<Response> {
   /* a distributor (not the owner): their own contacts, groups and CSV upload are the top of My Team, the referral sign-ups stay under them (DIST-CONTACTS-IN-MY-TEAM, ClickUp z8uq9mqqqe) */
   const ownContacts = !storeList && canSmsMarketing(s.member);
   const content = partnershipContent({ hub, rank: memberRank(s.member), academy, media: mediaData, sms: canSmsMarketing(s.member), owner, email: email && ping !== null && ping.state === "ok", ...(storeList ? { ownerProspects: storeProspectsScreen(d.site.display_name), ownerTeam: storeContactsScreen() } : ownContacts ? { ownTeam: storeContactsScreen(true) } : {}) });
-  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member), {
+  return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
     title: "Partnership", member: s.member.full_name, current: "partnership", content, scripts: storeList ? [...OWNER_SCRIPTS, ...SCRIPTS] : ownContacts ? [...CONTACTS_SCRIPTS, ...SCRIPTS] : SCRIPTS, styles: storeList ? [...STYLES, ...OWNER_STYLES] : ownContacts ? [...STYLES, ...OWNER_STYLES] : STYLES,
   }));
 }

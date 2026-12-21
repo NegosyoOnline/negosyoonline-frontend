@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { twcHomeVideoCdnHost } from "./src/lib/env.ts";
 import { localMediaOrigin, localStreamOrigin } from "./src/lib/local-media.ts";
 
 /* Storefront pages are finished HTML from route handlers (src/app), with the approved CSS,
@@ -16,14 +17,15 @@ const META_CONNECT = ["https://www.facebook.com", "https://connect.facebook.net"
    local preview can show photos from the local media stand-in. Unset, or any other value, adds nothing. */
 const LOCAL_MEDIA = localMediaOrigin();
 
-const policy = (frameSrc: string[] = [], meta = false, media = false, blob = false, connect: string[] = []) => [
+const policy = (frameSrc: string[] = [], meta = false, media = false, blob = false, connect: string[] = [], cdn = "") => [
   "default-src 'self'",
   `script-src 'self'${meta ? ` ${META_SCRIPT}` : ""}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src https://fonts.gstatic.com",
-  `img-src 'self' data:${blob ? " blob:" : ""}${meta ? ` ${META_IMG}` : ""} https://*.public.blob.vercel-storage.com${LOCAL_MEDIA ? ` ${LOCAL_MEDIA}` : ""}`, // product photos: the public media store (backend PUBLIC_MEDIA_BASE_URL)
+  `img-src 'self' data:${blob ? " blob:" : ""}${meta ? ` ${META_IMG}` : ""} https://*.public.blob.vercel-storage.com${LOCAL_MEDIA ? ` ${LOCAL_MEDIA}` : ""}${cdn ? ` https://${cdn}` : ""}`, // product photos: the public media store (backend PUBLIC_MEDIA_BASE_URL)
+  ...(cdn ? ["media-src 'self' blob:"] : []), // the TWC popup's own <video>: hls.js feeds it a blob: MediaSource
   ...(media ? [`media-src https://*.public.blob.vercel-storage.com${LOCAL_MEDIA ? ` ${LOCAL_MEDIA}` : ""}`] : []), // the Media Library's video preview, from the public media store only
-  `connect-src 'self'${meta ? ` ${META_CONNECT.join(" ")}` : ""}${connect.length ? ` ${connect.join(" ")}` : ""}`,
+  `connect-src 'self'${meta ? ` ${META_CONNECT.join(" ")}` : ""}${connect.length ? ` ${connect.join(" ")}` : ""}${cdn ? ` https://${cdn}` : ""}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -74,10 +76,10 @@ const commandCenterCsp = policy([
   "https://player.vimeo.com", "https://iframe.mediadelivery.net", ...(LOCAL_STREAM ? [LOCAL_STREAM] : []),
 ], false, false, true, ["https://vercel.com", "https://video.bunnycdn.com", ...(LOCAL_STREAM ? [LOCAL_STREAM] : [])]);
 
-/* The TWC Home Screen popup (ClickUp z8uq9mwzz3, TWC-HOME-FIX-2) shows its how-to video in Bunny Stream's embed player on the signed-in member pages, so the rest of /dashboard/ (every
+/* The TWC Home Screen popup (ClickUp z8uq9mwzz3, TWC-HOME-FIX-2) shows its how-to video in its own <video> with hls.js (playlist and poster from the video CDN host, STOREFRONT_TWC_HOME_VIDEO_CDN_HOST; connect-src, img-src and media-src 'self' blob: for it) and, as the fallback, in Bunny Stream's embed player on the signed-in member pages, so the rest of /dashboard/ (every
    path that has no policy of its own above) frames that one host, iframe.mediadelivery.net, and nothing else. The paths above already frame it or have their own policy. */
 const DASH_OWN = `(?:training/lesson/|(?:partnership|store-orders|command-center)/?$|products(?:/|$))`;
-const dashCsp = policy(["https://iframe.mediadelivery.net"]);
+const dashCsp = policy(["https://iframe.mediadelivery.net"], false, false, false, [], twcHomeVideoCdnHost());
 
 /* The other Pixel pages: the home page, the checkout page (not its /check, /qr/ or post-placement paths) and the onboarding address
    page (the Purchase fires there; no other onboarding path, no access link, no completed page). */

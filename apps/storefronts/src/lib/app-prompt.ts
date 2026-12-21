@@ -6,9 +6,11 @@
 import { createHmac } from "node:crypto";
 import type { Dash } from "./dashboard-flow.ts";
 import { memberSanteAppConfirm, memberTwcHomeConfirm, wantsAppPrompt, wantsTwcHomePrompt } from "./django.ts";
-import { mobileAppsFor, twcHomeVideoEmbed } from "./env.ts";
+import { mobileAppsFor, twcHomeVideoEmbed, twcHomeVideoStream } from "./env.ts";
 import { appLinks } from "../views/sante/app-links.ts";
 import { installLinks, type AppPrompt } from "../views/sante/app-prompt.ts";
+import { iosHint, TWC_HOME_HLS, type TwcStream } from "../views/sante/twc-home-prompt.ts";
+import { asset } from "./assets.ts";
 import { signedOutPath } from "./member-host.ts";
 import { MEMBER, clearCookie } from "./cookies.ts";
 
@@ -27,6 +29,12 @@ export function isPhone(userAgent: string): boolean {
     - on a PHONE: the TWC Home Screen popup when the backend says `twc_home_prompt: true`; the Santé popup when it says `sante_app_prompt: true`, and only once the TWC one is
       confirmed (twc_home_prompt false) or the flag is absent (older backend);
     - on a TABLET or COMPUTER: no popup; one notice listing the items still open (TWC when twc_home_prompt, Santé when sante_app_prompt, each on its own flag). */
+/** The how-to video as an HLS stream (our <video> + the self-hosted hls.js), or undefined when it is not configured: the Bunny embed then plays. */
+function twcStream(): TwcStream | undefined {
+  const s = twcHomeVideoStream();
+  return s ? { ...s, hls: asset(TWC_HOME_HLS) } : undefined;
+}
+
 export function appPromptFor(d: Dash): AppPrompt | undefined {
   if (!d.call.member_token) return undefined;
   const ua = d.call.request.headers.get("user-agent") ?? "";
@@ -41,7 +49,7 @@ export function appPromptFor(d: Dash): AppPrompt | undefined {
     session,
     sante,
     installs: sante ? installLinks(apps, ua) : [],
-    ...(twcFlag ? { twc: { session: promptSession(d.call.member_token, d.call.env.secret, "twc-home-prompt"), device: /Android/i.test(ua) ? ("android" as const) : ("ios" as const), next: santeFlag, video: twcHomeVideoEmbed() } } : {}),
+    ...(twcFlag ? { twc: { session: promptSession(d.call.member_token, d.call.env.secret, "twc-home-prompt"), device: /Android/i.test(ua) ? ("android" as const) : ("ios" as const), next: santeFlag, video: twcHomeVideoEmbed(), stream: twcStream(), hint: iosHint(ua) ?? undefined } } : {}),
   };
 }
 

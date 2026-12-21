@@ -23,6 +23,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
+    "hls.js": "1.5.20",
     "typescript": "^5"
   },
   "packageManager": "pnpm@11.25.0"

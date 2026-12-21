@@ -334,7 +334,7 @@ test("the QR crop library is the dash's Cropper.js, self-hosted: the same bytes,
     assert.match(hit[0], /script-src 'self'(;|$)/);
     assert.doesNotMatch(hit[0], /unsafe-eval|unsafe-inline'?[^;]*script|media-src/);
   }
-  assert.doesNotMatch(csp("/dashboard/")[0], /blob:/);
+  assert.doesNotMatch(csp("/dashboard/")[0].replace("media-src 'self' blob:", ""), /blob:/); // the TWC popup's own video (TWC-HOME-FIX-8)
 });
 
 test("Business: the Santé Username row takes the Site type row's place and its edit is ONE PATCH of {sponsor_id}; the Shop settings card sits in the grid and saves centavos", async () => {

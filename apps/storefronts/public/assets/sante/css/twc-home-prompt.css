@@ -40,3 +40,35 @@ html[data-theme="dark"] .th-back .th-ph { background: #22302a; color: #A9B8B0; b
 
 html[data-theme="dark"] .th-back .th-steps { background: #22302a; color: #E6EDE9; }
 html[data-theme="dark"] .th-back .th-link { color: #A9B8B0; }
+
+/* iPhone Share hint (TWC-HOME-IOS-SHARE-HINT, Coach Ed 2026-12-22): the how-to line under the title and one fixed arrow at the bottom of the screen, outside the card, pointing at Safari's Share
+   (bottom centre). The arrow is decorative (aria-hidden); the line is real text. Bounces gently; still when the phone asks for less motion. */
+.th-back .th-stage { flex-basis: 42%; }
+.th-back .th-hint { margin: 0 0 12px; padding: 8px 10px; border-radius: 10px; background: #eef2f0; color: #14201b; font-size: 13px; line-height: 1.4; font-weight: 700; }
+.th-back .th-hint b { font-weight: 800; letter-spacing: .5px; }
+.th-back .th-hint .th-share { display: inline-block; vertical-align: -3px; }
+.th-back .th-arrow { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); z-index: 1; display: flex; width: 56px; height: 56px; align-items: center; justify-content: center; border-radius: 50%; background: #fff; color: var(--sante-green, #03572d); box-shadow: 0 4px 14px rgba(20, 32, 27, .35); pointer-events: none; animation: th-bounce 1.2s ease-in-out infinite; }
+.th-back .th-arrow-centre { left: 50%; margin-left: -28px; }
+@keyframes th-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .th-back .th-arrow { animation: none; } }
+html[data-theme="dark"] .th-back .th-hint { background: #22302a; color: #E6EDE9; }
+html[data-theme="dark"] .th-back .th-arrow { background: #17201B; color: #8BE0B8; box-shadow: 0 4px 14px rgba(0, 0, 0, .6), 0 0 0 1.5px #8BE0B8; }
+
+/* The how-to video player (TWC-HOME-FIX-8): our own <video> (hls.js) with a big round play button in the middle and a bar of three buttons: play/pause, mute, full screen. No time, progress or settings. */
+.th-back .th-player { position: absolute; inset: 0; background: #0e1713; }
+.th-back .th-vid { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; background: #0e1713; }
+.th-back .th-play { position: absolute; top: 50%; left: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0 0 4px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .94); color: var(--sante-green, #03572d); box-shadow: 0 4px 16px rgba(0, 0, 0, .4); cursor: pointer; }
+.th-back .th-player[data-state="playing"] .th-play { display: none; }
+.th-back .th-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: linear-gradient(to top, rgba(0, 0, 0, .65), rgba(0, 0, 0, 0)); }
+.th-back .th-ctl { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; }
+.th-back .th-ctl-end { margin-left: auto; }
+.th-back .th-ctl:hover { background: rgba(255, 255, 255, .18); }
+.th-back .th-i-pause, .th-back .th-i-muted { display: none; }
+.th-back .th-player[data-state="playing"] .th-i-play { display: none; }
+.th-back .th-player[data-state="playing"] .th-i-pause { display: inline-flex; }
+.th-back .th-i-play, .th-back .th-i-sound { display: inline-flex; }
+.th-back [data-muted="1"] .th-i-sound { display: none; }
+.th-back [data-muted="1"] .th-i-muted { display: inline-flex; }
+.th-back .th-player :is(button):focus-visible { outline: 2px solid #8BE0B8; outline-offset: 2px; }
+html[data-theme="dark"] .th-back .th-play { background: #17201B; color: #8BE0B8; box-shadow: 0 4px 16px rgba(0, 0, 0, .6), 0 0 0 1.5px #8BE0B8; }
+@media (prefers-reduced-motion: reduce) { .th-back .th-ctl, .th-back .th-play { transition: none; } }

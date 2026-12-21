@@ -274,7 +274,7 @@ test("the Orders page has its own policy that adds blob: to img-src and nothing 
   for (const p of ["/dashboard/", "/dashboard/store-orders/x/", "/products/"]) {
     const hit = hits(p);
     assert.equal(hit.length, 1, p);
-    assert.doesNotMatch(hit[0].headers.find((h) => h.key === "Content-Security-Policy")!.value, /blob:/, p);
+    assert.doesNotMatch(hit[0].headers.find((h) => h.key === "Content-Security-Policy")!.value.replace("media-src 'self' blob:", ""), /blob:/, p);
   }
 });
 

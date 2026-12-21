@@ -159,11 +159,13 @@ test("the one video is Bunny Stream's embed player, from the library and video i
   assert.equal(twcHomeVideoEmbed({ STOREFRONT_TWC_HOME_VIDEO_ID: "../evil" }), "");
   assert.equal(twcHomeVideoEmbed({ STOREFRONT_TWC_HOME_VIDEO_LIBRARY: "12/../3" }), "");
   assert.equal(twcHomeVideoEmbed({ STOREFRONT_TWC_HOME_VIDEO_LIBRARY: "", STOREFRONT_TWC_HOME_VIDEO_ID: "" }), embed); // empty = unset
+  // TWC-HOME-FIX-8: the page plays the stream in its own <video> (hls.js); the Bunny embed address rides along as the script's fallback (it builds the one iframe only if the stream fails)
   const page = pageFor({ twc_home_prompt: true }, IPHONE);
-  assert.equal((page.match(/<iframe/g) ?? []).length, 1); // ONE video, not two
-  assert.match(page, /<iframe class="th-video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https:\/\/iframe\.mediadelivery\.net\/embed\/825692\/fa9d9d63-c7f6-429d-9990-eee3dd58d17f\?[^"]*" allow="[^"]*" allowfullscreen="true" title="How to add TWC to your Home Screen" data-twc-home-video>/);
-  assert.doesNotMatch(page, /<video|data-twc-home-placeholder/);
-  assert.match(pageFor({ twc_home_prompt: true }, ANDROID_PHONE), /<iframe class="th-video"/);
+  assert.equal((page.match(/<iframe/g) ?? []).length, 0);
+  assert.equal((page.match(/<video/g) ?? []).length, 1); // ONE video, not two
+  assert.match(page, /data-fallback="https:\/\/iframe\.mediadelivery\.net\/embed\/825692\/fa9d9d63-c7f6-429d-9990-eee3dd58d17f\?[^"]*"/);
+  assert.doesNotMatch(page, /data-twc-home-placeholder/);
+  assert.match(pageFor({ twc_home_prompt: true }, ANDROID_PHONE), /<video class="th-vid"/);
   assert.doesNotMatch(page.slice(page.indexOf("data-twc-home ")), /autoplay=true/);
   const none = twcHomeMarkup({ session: "S", device: "ios", next: false, video: "" }).value;
   assert.match(none, /<div class="th-frame"><div class="th-ph" data-twc-home-placeholder>How-to video coming soon<\/div><\/div>/);
@@ -180,7 +182,8 @@ test("the page's iframe policy: /dashboard/ pages frame iframe.mediadelivery.net
     assert.equal(hit.length, 1, p);
     assert.match(hit[0], /(^|; )frame-src https:\/\/iframe\.mediadelivery\.net(;|$)/, p);
     assert.match(hit[0], /script-src 'self'(;|$)/, p);
-    assert.doesNotMatch(hit[0], /youtube|vimeo|player\.mediadelivery|facebook|media-src|blob:|unsafe-eval|\*(;| |$)/, p);
+    assert.doesNotMatch(hit[0], /youtube|vimeo|player\.mediadelivery|facebook|unsafe-eval|\*(;| |$)/, p);
+    assert.doesNotMatch(hit[0].replace("media-src 'self' blob:", ""), /media-src|blob:/, p); // only the TWC popup's own video (TWC-HOME-FIX-8)
   }
   for (const p of ["/dashboard/training/lesson/5/", "/dashboard/partnership/", "/dashboard/store-orders/", "/dashboard/command-center/", "/dashboard/products/", "/dashboard/products/x/"]) assert.equal(policyFor(p).length, 1, p);
   for (const p of ["/", "/products/", "/about/", "/funnel/membership-pack/", "/portal/"]) {
@@ -605,14 +608,14 @@ test("script: opened from the Home Screen (standalone display mode or navigator.
 });
 
 test("every popup rule sits under .th-back, so the dashboard's element rules (.e4 h2, .e4 p, .e4 button) cannot override it", () => {
-  const css = readFileSync(CSS_PATH, "utf8").replace(/\/\*[^]*?\*\//g, "");
+  const css = readFileSync(CSS_PATH, "utf8").split("/* iPhone Share hint")[0].replace(/\/\*[^]*?\*\//g, "");
   for (const rule of css.split("}").map((r) => r.split("{")[0].trim()).filter(Boolean)) {
     for (const sel of rule.replace(/:is\([^)]*\)/g, ":is").split(",").map((x) => x.trim())) assert.match(sel, /^(?:html\[data-theme="dark"\] )?(?:\.th-back\b|body\.th-open)/, sel);
   }
 });
 
 test("the stylesheet centres the popup at every width, is never a bottom sheet, and has no gold or blue focus glow", () => {
-  const css = readFileSync(CSS_PATH, "utf8").replace(/\/\*[^]*?\*\//g, "");
+  const css = readFileSync(CSS_PATH, "utf8").split("/* iPhone Share hint")[0].replace(/\/\*[^]*?\*\//g, "");
   assert.match(css, /\.th-back \{[^}]*display: flex; align-items: center; justify-content: center;/);
   assert.doesNotMatch(css, /flex-end|0 0;|bottom:\s*0|sheet|translateY|@media/);
   assert.doesNotMatch(css, /#(?:b8860b|d4af37|c9a227|ffd700)/i);
@@ -691,4 +694,95 @@ test("TWC-HOME-FIX-6: the I-already-added-it link has no underline at rest (unde
   assert.match(css, /\.th-back \.th-link:hover \{ text-decoration: underline; \}/);
   assert.doesNotMatch(css, /\.th-link \{[^}]*underline/);
   assert.match(css, /\.th-back \.th-dlg :is\(button, a\):focus-visible \{ outline: 2px solid var\(--pk-focus/);
+});
+
+/* TWC-HOME-IOS-SHARE-HINT; TWC-HOME-FIX-8 (Coach Ed 2026-12-22). */
+const IOS26 = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+const IOS18 = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const CRIOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1";
+const FXIOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/130.0 Mobile/15E148 Safari/605.1.15";
+const HINT_LINE = "Tap Share at the bottom, then Add to Home Screen. Don't see Share? Tap ☰ or ••• first.";
+const text = (m: string) => m.replace(/<[^>]*>/g, "").replace(/\s+/g, " ");
+
+test("iosHint: every iPhone Safari is one variant (no version detection); other iPhone browsers are 'other'; Android and computers are null", async () => {
+  const { iosHint } = await import("../src/views/sante/twc-home-prompt.ts");
+  assert.equal(iosHint(IOS26), "ios");
+  assert.equal(iosHint(IOS18), "ios");
+  assert.equal(iosHint(CRIOS), "other");
+  assert.equal(iosHint(FXIOS), "other");
+  assert.equal(iosHint(ANDROID_PHONE), null);
+  assert.equal(iosHint(DESKTOP), null);
+});
+
+test("iPhone markup: ONE Share line and a bottom-centre arrow; Chrome gets the open-in-Safari line and no arrow", () => {
+  const base = { session: "s", device: "ios" as const, next: false };
+  const b = twcHomeMarkup({ ...base, hint: "ios" }).value;
+  assert.ok(text(b).includes(HINT_LINE));
+  assert.match(b, /th-arrow th-arrow-centre" aria-hidden="true"/);
+  assert.doesNotMatch(b, /th-arrow-right|•••<\/b>/);
+  const c = twcHomeMarkup({ ...base, hint: "other" }).value;
+  assert.match(c, /Open this page in Safari, then tap Share, then Add to Home Screen/);
+  assert.doesNotMatch(c, /th-arrow/);
+  for (const m of [b, c]) { assert.match(m, />I already added it<\/button>/); assert.match(m, /th-line/); }
+});
+
+test("the page picks the variant from the user agent; Android has no hint or arrow", () => {
+  assert.match(pageFor({ twc_home_prompt: true }, IOS26), /data-ios-hint="ios"/);
+  assert.match(pageFor({ twc_home_prompt: true }, IOS18), /data-ios-hint="ios"/);
+  assert.match(pageFor({ twc_home_prompt: true }, CRIOS), /data-ios-hint="other"/);
+  const and = pageFor({ twc_home_prompt: true }, ANDROID_PHONE);
+  assert.doesNotMatch(and, /data-ios-hint|th-hint|th-arrow/);
+  for (const ua of BIG) assert.doesNotMatch(pageFor({ twc_home_prompt: true }, ua), /th-arrow|data-twc-home[ >]/);
+});
+
+const STREAM = { src: "https://vz-x.b-cdn.net/fa9d9d63-c7f6-429d-9990-eee3dd58d17f/playlist.m3u8", poster: "https://vz-x.b-cdn.net/fa9d9d63-c7f6-429d-9990-eee3dd58d17f/thumbnail.jpg", hls: "/assets/sante/js/hls.min.js?v=abcd1234" };
+test("the player: a <video> with hls.js and no iframe when a stream is set; exactly play/pause, mute and full screen plus the centred play button; the iframe stays when there is no stream", () => {
+  const m = twcHomeMarkup({ session: "s", device: "ios", next: false, video: "https://iframe.mediadelivery.net/embed/1/x", stream: STREAM, hint: "ios" }).value;
+  assert.doesNotMatch(m, /<iframe/);
+  assert.match(m, /<video class="th-vid" playsinline preload="metadata" poster="https:\/\/vz-x\.b-cdn\.net\/[^"]+\/thumbnail\.jpg"/);
+  assert.match(m, /data-src="https:\/\/vz-x\.b-cdn\.net\/[^"]+\/playlist\.m3u8" data-hls="\/assets\/sante\/js\/hls\.min\.js\?v=abcd1234" data-fallback="https:\/\/iframe\.mediadelivery\.net\/embed\/1\/x"/);
+  assert.equal((m.match(/<button/g) ?? []).length, 1 + 1 + 3 + 1); // X, centred play, the three bar buttons, I already added it
+  assert.equal(m.slice(m.indexOf("data-twc-home-player")).match(/<button[^>]*data-twc-home-(\w+)/g)!.map((b) => /data-twc-home-(\w+)/.exec(b)![1]).join(), "bigplay,pp,mute,full,have");
+  for (const b of m.match(/<button[^>]*>/g)!) assert.match(b, /aria-label=|data-twc-home-have/);
+  assert.doesNotMatch(m, /<input|range|progress|settings|airplay|pip|controls/i);
+  const none = twcHomeMarkup({ session: "s", device: "android", next: false, video: "https://iframe.mediadelivery.net/embed/1/x" }).value;
+  assert.match(none, /<iframe class="th-video"/);
+  assert.doesNotMatch(none, /<video|data-twc-home-player/);
+});
+
+test("the stream address: CDN host from STOREFRONT_TWC_HOME_VIDEO_CDN_HOST with the staging fallback; a bad host or id is no stream", async () => {
+  const { twcHomeVideoStream, twcHomeVideoCdnHost, TWC_HOME_VIDEO_CDN_STAGING } = await import("../src/lib/env.ts");
+  assert.equal(TWC_HOME_VIDEO_CDN_STAGING, "vz-aed02560-8db.b-cdn.net");
+  assert.equal(twcHomeVideoCdnHost({}), TWC_HOME_VIDEO_CDN_STAGING);
+  assert.equal(twcHomeVideoCdnHost({ STOREFRONT_TWC_HOME_VIDEO_CDN_HOST: "vz-prod.b-cdn.net" }), "vz-prod.b-cdn.net");
+  for (const bad of ["https://x.b-cdn.net", "x.b-cdn.net/a", "x.b-cdn.net:3477", "*.b-cdn.net", "nohost", "a b.c"]) assert.equal(twcHomeVideoCdnHost({ STOREFRONT_TWC_HOME_VIDEO_CDN_HOST: bad }), "", bad);
+  assert.deepEqual(twcHomeVideoStream({}), { src: `https://${TWC_HOME_VIDEO_CDN_STAGING}/${TWC_HOME_VIDEO_STAGING.video}/playlist.m3u8`, poster: `https://${TWC_HOME_VIDEO_CDN_STAGING}/${TWC_HOME_VIDEO_STAGING.video}/thumbnail.jpg` });
+  assert.equal(twcHomeVideoStream({ STOREFRONT_TWC_HOME_VIDEO_ID: "../evil" }), null);
+  const iphone = pageFor({ twc_home_prompt: true }, IOS18);
+  assert.match(iphone, /<video class="th-vid"/);
+  assert.match(iphone, /data-hls="\/assets\/sante\/js\/hls\.min\.js\?v=[0-9a-f]{8}"/);
+});
+
+test("the CSP: /dashboard/ adds the video CDN host to connect-src and img-src and media-src 'self' blob:; script-src stays 'self'; other paths do not", async () => {
+  type Rule = { source: string; headers: { key: string; value: string }[] };
+  const { pathToRegexp } = createRequire(import.meta.url)("next/dist/compiled/path-to-regexp") as { pathToRegexp: (s: string) => RegExp };
+  const rules = (await nextConfig.headers!()) as Rule[];
+  const policyFor = (p: string) => rules.filter((r) => pathToRegexp(r.source).test(p)).map((r) => r.headers.find((h) => h.key === "Content-Security-Policy")!.value);
+  const [dash] = policyFor("/dashboard/");
+  assert.match(dash, /(^|; )connect-src 'self' https:\/\/vz-aed02560-8db\.b-cdn\.net(;|$)/);
+  assert.match(dash, /(^|; )img-src [^;]*https:\/\/vz-aed02560-8db\.b-cdn\.net/);
+  assert.match(dash, /(^|; )media-src 'self' blob:(;|$)/);
+  assert.match(dash, /(^|; )frame-src https:\/\/iframe\.mediadelivery\.net(;|$)/);
+  assert.match(dash, /script-src 'self'(;|$)/);
+  assert.doesNotMatch(dash, /unsafe-eval|\*(;| |$)/);
+  for (const p of ["/", "/products/", "/about/"]) assert.doesNotMatch(policyFor(p)[0], /b-cdn|media-src/, p);
+});
+
+test("the arrow css: bounces, is still under prefers-reduced-motion, sits at the safe-area bottom, has a dark variant", () => {
+  const css = readFileSync(CSS_PATH, "utf8");
+  assert.match(css, /\.th-back \.th-arrow \{[^}]*env\(safe-area-inset-bottom[^}]*animation: th-bounce/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.th-back \.th-arrow \{ animation: none; \} \}/);
+  assert.match(css, /html\[data-theme="dark"\] \.th-back \.th-arrow/);
+  const hint = css.slice(css.indexOf("/* iPhone Share hint")).replace(/\/\*[^]*?\*\//g, "");
+  assert.doesNotMatch(hint, /flex-end|sheet/);
 });

@@ -26,7 +26,7 @@ export type AppPrompt = {
   sante: boolean;
   installs: InstallLink[];
   /** Set when the TWC Home Screen popup (src/views/sante/twc-home-prompt.ts) is to be drawn (a phone only): the X value of that popup, the detected device, and the video's embed address. */
-  twc?: { session: string; device: "ios" | "android"; next: boolean; video: string };
+  twc?: { session: string; device: "ios" | "android"; next: boolean; video: string; hint?: "ios" | "other"; stream?: { src: string; poster: string; hls: string } };
   /** Set on a tablet or computer while TWC or the Santé app is still unconfirmed: the one notice that sends the member to their phone (src/views/sante/install-notice.ts). Never set with `sante` or `twc`. */
   notice?: { session: string; twc: boolean; sante: boolean };
 };

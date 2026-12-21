@@ -730,7 +730,8 @@ test("the product pages' policy frames exactly iframe.mediadelivery.net and noth
   for (const path of ["/dashboard/", "/dashboard/product/", "/dashboard/pic-files/1/download/", "/dashboard/productsx/", "/products/", "/dashboard/training/"]) {
     const hit = policyFor(path);
     assert.equal(hit.length, 1, path);
-    assert.doesNotMatch(hit[0], /frame-src/, path);
+    if (path.startsWith("/dashboard/")) assert.match(hit[0], /(^|; )frame-src https:\/\/iframe\.mediadelivery\.net(;|$)/, path); // the member pages' how-to video frame (ClickUp z8uq9mwzz3), the same one host
+    else assert.doesNotMatch(hit[0], /frame-src/, path);
   }
 });
 

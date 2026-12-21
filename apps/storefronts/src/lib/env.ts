@@ -55,6 +55,20 @@ export function mobileAppUrl(source: Record<string, string | undefined> = proces
   return httpsLink(source.STOREFRONT_MOBILE_APP_URL);
 }
 
+/* The TWC Home Screen how-to video (ClickUp z8uq9mwzz3, TWC-HOME-FIX-2): one Bunny Stream video for iPhone and Android, framed with Bunny's embed player.
+   STOREFRONT_TWC_HOME_VIDEO_LIBRARY (digits) and STOREFRONT_TWC_HOME_VIDEO_ID (the video's GUID) name it. Unset they fall back to the STAGING library's video, the same
+   way STOREFRONT_API_BASE falls back to staging; production sets its own two values at its release. A value that is not a library number or a GUID counts as no video
+   (the popup then keeps its 9:16 frame with the "How-to video coming soon" panel). */
+export const TWC_HOME_VIDEO_STAGING = { library: "825692", video: "fa9d9d63-c7f6-429d-9990-eee3dd58d17f" };
+export const BUNNY_EMBED_BASE = "https://iframe.mediadelivery.net/embed";
+
+export function twcHomeVideoEmbed(source: Record<string, string | undefined> = process.env): string {
+  const library = (source.STOREFRONT_TWC_HOME_VIDEO_LIBRARY || TWC_HOME_VIDEO_STAGING.library).trim();
+  const video = (source.STOREFRONT_TWC_HOME_VIDEO_ID || TWC_HOME_VIDEO_STAGING.video).trim().toLowerCase();
+  if (!/^[0-9]{1,12}$/.test(library) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(video)) return "";
+  return `${BUNNY_EMBED_BASE}/${library}/${video}?autoplay=false&loop=false&muted=false&preload=true&responsive=true&playsinline=true&disableIosPlayer=true`;
+}
+
 function httpsLink(value: string | undefined): string {
   const raw = (value || "").trim();
   try {

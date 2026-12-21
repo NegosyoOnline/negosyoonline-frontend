@@ -74,6 +74,11 @@ const commandCenterCsp = policy([
   "https://player.vimeo.com", "https://iframe.mediadelivery.net", ...(LOCAL_STREAM ? [LOCAL_STREAM] : []),
 ], false, false, true, ["https://vercel.com", "https://video.bunnycdn.com", ...(LOCAL_STREAM ? [LOCAL_STREAM] : [])]);
 
+/* The TWC Home Screen popup (ClickUp z8uq9mwzz3, TWC-HOME-FIX-2) shows its how-to video in Bunny Stream's embed player on the signed-in member pages, so the rest of /dashboard/ (every
+   path that has no policy of its own above) frames that one host, iframe.mediadelivery.net, and nothing else. The paths above already frame it or have their own policy. */
+const DASH_OWN = `(?:training/lesson/|(?:partnership|store-orders|command-center)/?$|products(?:/|$))`;
+const dashCsp = policy(["https://iframe.mediadelivery.net"]);
+
 /* The other Pixel pages: the home page, the checkout page (not its /check, /qr/ or post-placement paths) and the onboarding address
    page (the Purchase fires there; no other onboarding path, no access link, no completed page). */
 const CHECKOUT = "funnel/membership-pack/checkout";
@@ -104,9 +109,13 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        /* Every path but the Pixel pages (the empty path, the landing, checkout and onboarding address pages), the lesson player, the Media Library and the product pages. */
-        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$)(?!${COMMAND_CENTER}/?$)(?!${PRODUCTS}(?:/|$)).*)`,
+        /* Every path but the Pixel pages (the empty path, the landing, checkout and onboarding address pages), the lesson player, the Media Library, the product pages and /dashboard/ (dashCsp). */
+        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$)(?!${COMMAND_CENTER}/?$)(?!${PRODUCTS}(?:/|$))(?!dashboard(?:/|$)).*)`,
         headers: securityHeaders(csp),
+      },
+      {
+        source: `/:path(dashboard(?:/(?!${DASH_OWN}).*)?)`,
+        headers: securityHeaders(dashCsp),
       },
       {
         source: "/",

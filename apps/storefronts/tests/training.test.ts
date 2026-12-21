@@ -687,7 +687,7 @@ test("only the lesson player may frame the video hosts; every other path, the tr
   for (const path of ["/dashboard/training/", "/dashboard/training/crs_1/", "/dashboard/", "/dashboard/training/lesson/lsn_2/complete/x"]) {
     const hit = policyFor(path);
     assert.equal(hit.length, 1, path);
-    if (!path.includes("/lesson/")) assert.doesNotMatch(hit[0], /frame-src/, path);
+    if (!path.includes("/lesson/")) assert.doesNotMatch(hit[0], /youtube|vimeo/, path); // the member pages frame only iframe.mediadelivery.net (TWC Home Screen how-to video, ClickUp z8uq9mwzz3)
   }
 });
 

@@ -1,0 +1,23 @@
+/* This storefront's own file (ClickUp z8uq9mwzz3, TWC-HOME-FIX-2): the "Install TWC and the Santé app on your phone" notice that a tablet or computer shows in place of the two phone popups.
+   Centred, vertically and horizontally, at every width (MODAL-VERTICAL-CENTER): a fixed flex overlay that centres its card, 16px of room around it, the card scrolls inside on a short screen.
+   Never a bottom sheet. Every rule sits under .in-back so the dashboard's own element rules (.e4 h2, .e4 p, ...) cannot override it. Focus is the dashboard's one non-gold, non-glow outline (--pk-focus). */
+.in-back { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20, 32, 27, .55); }
+.in-back[hidden] { display: none; }
+body.in-open { overflow: hidden; }
+.in-back .in-dlg { position: relative; width: 100%; max-width: 440px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 22px 20px 20px; border-radius: 16px; background: #fff; color: #14201b; box-shadow: 0 18px 48px rgba(20, 32, 27, .32); outline: none; }
+.in-back .in-title { margin: 0 32px 6px 0; font-size: 19px; line-height: 1.25; font-weight: 800; color: inherit; }
+.in-back .in-line { margin: 0 0 14px; font-size: 14px; line-height: 1.45; color: #3d4a44; }
+.in-back .in-list { margin: 0; padding: 0; list-style: none; counter-reset: in-step; display: flex; flex-direction: column; gap: 10px; }
+.in-back .in-item { counter-increment: in-step; display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px; border: 1px solid #dfe6e2; border-radius: 12px; background: #f7f9f8; font-size: 15px; line-height: 1.3; font-weight: 700; color: inherit; }
+.in-back .in-item::before { content: counter(in-step); flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--sante-green, #03572d); color: #fff; font-size: 14px; font-weight: 800; }
+.in-back .in-item:only-child::before { display: none; } /* a single step stands alone, unnumbered */
+.in-back .in-x { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #55645d; cursor: pointer; }
+.in-back .in-x:hover { background: #eef2f0; color: #14201b; }
+.in-back .in-dlg :is(button, a):focus-visible { outline: 2px solid var(--pk-focus, #03572d); outline-offset: 2px; }
+html[data-theme="dark"] .in-back .in-dlg { background: #17201B; color: #E6EDE9; }
+html[data-theme="dark"] .in-back .in-line { color: #A9B8B0; }
+html[data-theme="dark"] .in-back .in-item { background: #1d2822; border-color: #3A4A42; }
+html[data-theme="dark"] .in-back .in-item::before { background: #1f7a49; }
+html[data-theme="dark"] .in-back .in-x { color: #A9B8B0; }
+html[data-theme="dark"] .in-back .in-x:hover { background: #22302a; color: #E6EDE9; }
+html[data-theme="dark"] .in-back .in-dlg :is(button, a):focus-visible { outline-color: #8BE0B8; }

@@ -16,7 +16,7 @@ import { GET as signInGet } from "../src/app/dashboard/sign-in/route.ts";
 import { resetSiteLookupCache } from "../src/lib/django.ts";
 import { LAUNCH_IMAGES, activeWorkerScript, killWorkerScript, manifestFor, onInstallHost, precacheList, workerScript, INSTALL_PROMPT_ENABLED } from "../src/lib/pwa.ts";
 import { chrome, homeDocument } from "../src/views/sante/member.ts";
-import { pwaCard, pwaHead, pwaInstallItem } from "../src/views/sante/pwa.ts";
+import { pwaHead, pwaInstallItem } from "../src/views/sante/pwa.ts";
 import { html } from "../src/lib/html.ts";
 import { FILLED, SITE } from "./site.ts";
 
@@ -238,27 +238,25 @@ test("dashboard pages: signed in on the installable site they carry the head tag
   assert.match(body, /<script src="\/assets\/sante\/js\/pwa\.js\?v=[0-9a-f]{8}">/);
   assert.match(body, /data-pwa-worker="\/dashboard\/sw\.js" data-pwa-scope="\/dashboard\/"/);
   assert.match(body, /data-pwa-update[^>]*>.*New version, tap to reload/);
-  assert.match(body, /data-pwa-card/); // the card sits on the dashboard home
+  assert.doesNotMatch(body, /data-pwa-card|pwa-card|Tap the Share button|Add to Home Screen/); // the old home card is gone (ClickUp z8uq9mwzz3)
   assert.match(body, /data-pwa-install-item/); // and the menu item in the name menu
   const off = page(SANTE);
   assert.doesNotMatch(off, /rel="manifest"|data-pwa|pwa\.(js|css)|theme-color|apple-mobile/);
 });
 
-test("dashboard pages: the root, notice, card and install item come before js/pwa.js, which runs at once", () => {
+test("dashboard pages: the root, notice and install item come before js/pwa.js, which runs at once", () => {
   const body = homeDocument(chrome({ ...SANTE, pwa: true }), "Juan", html`<p>hi</p>`).value;
   const script = body.indexOf("js/pwa.js");
   assert.ok(script > 0);
-  for (const marker of ["data-pwa-root", "data-pwa-update", "data-pwa-card", "data-pwa-install-item"]) {
+  for (const marker of ["data-pwa-root", "data-pwa-update", "data-pwa-install-item"]) {
     const at = body.indexOf(marker);
     assert.ok(at > 0 && at < script, marker + " must precede the pwa.js script tag");
   }
 });
 
-test("the install prompt flag hides the card and the menu item, and nothing else", () => {
+test("the install prompt flag hides the menu item, and nothing else", () => {
   assert.equal(INSTALL_PROMPT_ENABLED, true);
   const meta = { name: "TWC", color: "#02124e" };
-  assert.match(pwaCard(meta, true).value, /data-pwa-card/);
-  assert.equal(pwaCard(meta, false).value, "");
   assert.match(pwaInstallItem(meta, "a", true).value, /Install app/);
   assert.equal(pwaInstallItem(meta, "li", false).value, "");
   assert.match(pwaHead(meta).value, /rel="manifest"/); // A1 stays
@@ -409,7 +407,7 @@ test("kill switch: the worker takes over, clears its caches, unregisters itself 
 /* ---- the page script ---- */
 const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante");
 type Fake = { hidden: boolean; fire(t: string, e?: Record<string, unknown>): { prevented: boolean }; attrs: Record<string, string> };
-function page(opts: { ua?: string; standalone?: boolean; dismissed?: boolean; controller?: boolean } = {}) {
+function page(opts: { ua?: string; standalone?: boolean; controller?: boolean } = {}) {
   const document = makeDocument() as unknown as { body: { appendChild(n: unknown): void; querySelector(s: string): unknown }; createElement(t: string): Fake & { setAttribute(k: string, v: string): void }; querySelector?: (s: string) => unknown };
   document.querySelector = (s: string) => document.body.querySelector(s);
   const add = (attr: string, extra: Record<string, string> = {}, hidden = true) => {
@@ -422,12 +420,10 @@ function page(opts: { ua?: string; standalone?: boolean; dismissed?: boolean; co
   };
   add("data-pwa-root", { "data-pwa-worker": "/dashboard/sw.js", "data-pwa-scope": "/dashboard/" });
   const el = {
-    notice: add("data-pwa-update"), reload: add("data-pwa-reload", {}, false), card: add("data-pwa-card"), item: add("data-pwa-install-item"),
-    cardInstall: add("data-pwa-install-card"), dismiss: add("data-pwa-dismiss", {}, false),
-    android: add("data-pwa-text-android"), ios: add("data-pwa-text-ios"), inapp: add("data-pwa-text-inapp"),
+    notice: add("data-pwa-update"), reload: add("data-pwa-reload", {}, false), item: add("data-pwa-install-item"),
   };
   const win: Record<string, Array<(e: unknown) => void>> = {};
-  const store = new Map<string, string>(opts.dismissed ? [["sante-pwa-card-dismissed", "1"]] : []);
+  const store = new Map<string, string>();
   const reg: Record<string, unknown> = { waiting: null, installing: null, listeners: {} as Record<string, () => void>, addEventListener(t: string, fn: () => void) { (this.listeners as Record<string, () => void>)[t] = fn; } };
   const posted: unknown[] = [];
   const swListeners: Record<string, () => void> = {};
@@ -504,61 +500,37 @@ test("page script: the first install of a worker (no controller yet) shows no up
   assert.equal(p.el.notice.hidden, true);
 });
 
-test("page script: Android Chrome gets the install item and the card; Install runs the saved prompt; Not now is remembered", async () => {
+test("page script: Android Chrome gets the install item; tapping it runs the saved prompt and the item goes", async () => {
   const p = page();
   await tick();
-  assert.equal(p.el.card.hidden, true);
+  assert.equal(p.el.item.hidden, true);
   let prompted = 0;
   const event = p.emit("beforeinstallprompt", { prompt: () => { prompted++; }, userChoice: Promise.resolve({ outcome: "accepted" }) });
   assert.equal(event.prevented, true);
   assert.equal(p.el.item.hidden, false);
-  assert.equal(p.el.card.hidden, false);
-  assert.equal(p.el.cardInstall.hidden, false);
-  assert.equal(p.el.android.hidden, false);
-  assert.equal(p.el.ios.hidden, true);
   p.el.item.fire("click");
   assert.equal(prompted, 1);
   await tick();
-  assert.equal(p.el.card.hidden, true);
   assert.equal(p.el.item.hidden, true);
-
-  const q = page();
-  await tick();
-  q.emit("beforeinstallprompt", { prompt() {}, userChoice: Promise.resolve({}) });
-  q.el.dismiss.fire("click");
-  assert.equal(q.el.card.hidden, true);
-  assert.equal(q.store.get("sante-pwa-card-dismissed"), "1");
-  assert.equal(q.el.item.hidden, false); // the menu item stays
-  const again = page({ dismissed: true }); // next visit on the same device
-  again.emit("beforeinstallprompt", { prompt() {}, userChoice: Promise.resolve({}) });
-  assert.equal(again.el.card.hidden, true);
-  assert.equal(again.el.item.hidden, false);
 });
 
-test("page script: iPhone Safari gets the Share, Add to Home Screen steps; Facebook and Messenger get the open-in-browser note", () => {
-  const iphone = page({ ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605 Version/17.0 Mobile/15E148 Safari/604.1" });
-  assert.equal(iphone.el.card.hidden, false);
-  assert.equal(iphone.el.ios.hidden, false);
-  assert.equal(iphone.el.inapp.hidden, true);
-  assert.equal(iphone.el.cardInstall.hidden, true);
-  for (const ua of ["Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile [FB_IAB/FB4A;FBAV/450.0]", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 [FBAN/FBIOS;FBAV/450.0]", "Mozilla/5.0 (iPhone) Mobile/15E148 Messenger/450 FBAN/MessengerForiOS"]) {
+test("page script: the old install card is gone: iPhone and in-app browsers get no card and no stored dismissal", () => {
+  for (const ua of ["Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605 Version/17.0 Mobile/15E148 Safari/604.1", "Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile [FB_IAB/FB4A;FBAV/450.0]"]) {
     const p = page({ ua });
-    assert.equal(p.el.card.hidden, false, ua);
-    assert.equal(p.el.inapp.hidden, false, ua);
-    assert.equal(p.el.ios.hidden, true, ua);
+    assert.equal(p.el.item.hidden, true, ua);
+    assert.equal(p.store.size, 0, ua);
   }
+  assert.doesNotMatch(readFileSync(path.join(PUBLIC, "js/pwa.js"), "utf8"), /data-pwa-card|sante-pwa-card-dismissed|Add to Home Screen/);
+  assert.doesNotMatch(readFileSync(path.join(PUBLIC, "css/pwa.css"), "utf8"), /pwa-card/);
 });
 
-test("page script: installed (standalone) hides everything; a dismissed iPhone card stays hidden", async () => {
+test("page script: installed (standalone) hides everything", () => {
   const p = page({ standalone: true, ua: "Mozilla/5.0 (iPhone) Safari" });
-  assert.equal(p.el.card.hidden, true);
   p.emit("beforeinstallprompt", { prompt() {}, userChoice: Promise.resolve({}) });
   assert.equal(p.el.item.hidden, true);
-  assert.equal(page({ dismissed: true, ua: "Mozilla/5.0 (iPhone) Safari" }).el.card.hidden, true);
   const q = page();
   q.emit("beforeinstallprompt", { prompt() {}, userChoice: Promise.resolve({}) });
   q.emit("appinstalled");
-  assert.equal(q.el.card.hidden, true);
   assert.equal(q.el.item.hidden, true);
 });
 
@@ -567,10 +539,9 @@ test("manifest values come only from the request's site: no hostname in the gene
   assert.doesNotMatch(m, /https?:\/\/|\.com|\.test/);
 });
 
-test("the install card and offline page sheets use TWC navy and blue, never the Santé green", () => {
+test("the install item and offline page sheets use TWC blue, never the Santé green", () => {
   for (const file of ["css/pwa.css", "css/pwa-offline.css"]) {
     const css = readFileSync(path.join(import.meta.dirname, "../public/assets/sante", file), "utf8");
-    assert.match(css, /#02124e/, file);
     assert.match(css, /#0535d6/, file);
     assert.doesNotMatch(css, /0aa14a|10 161 74|sante-green|03572d|eaf7ee/, file);
   }

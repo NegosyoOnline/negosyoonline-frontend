@@ -1,0 +1,43 @@
+/* This storefront's own file (ClickUp z8uq9mwzz3, TWC-HOME-SCREEN-PROMPT): the "Add TWC to your Home Screen" popup of the signed-in dashboard pages, on a phone.
+   Centred, vertically and horizontally, at every width (MODAL-VERTICAL-CENTER): a fixed flex overlay that centres its card, 16px of room around it, the card
+   scrolls inside on a short screen. Never a bottom sheet. Focus is the dashboard's one non-gold, non-glow outline (--pk-focus, pack-focus.css). */
+.th-back { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20, 32, 27, .55); }
+.th-back[hidden] { display: none; }
+body.th-open { overflow: hidden; }
+.th-dlg { position: relative; width: 100%; max-width: 560px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 18px 16px 16px; border-radius: 16px; background: #fff; color: #14201b; box-shadow: 0 18px 48px rgba(20, 32, 27, .32); outline: none; }
+.th-title { margin: 0 24px 6px 0; font-size: 18px; line-height: 1.25; font-weight: 800; color: inherit; }
+.th-line { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: #3d4a44; }
+.th-body { display: flex; align-items: center; gap: 14px; }
+.th-stage { flex: 0 0 44%; min-width: 0; }
+.th-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.th-panel[hidden] { display: none; }
+.th-video, .th-ph { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 12px; background: #0e1713; object-fit: cover; }
+.th-ph { display: flex; align-items: center; justify-content: center; padding: 8px; box-sizing: border-box; font-size: 12px; font-weight: 600; text-align: center; background: #eef2f0; color: #55645d; border: 1px dashed #c9d3ce; }
+.th-tabs { display: flex; gap: 4px; padding: 3px; margin: 0 0 12px; border-radius: 12px; background: #eef2f0; }
+.th-tab { flex: 1; min-width: 0; min-height: 40px; padding: 6px 4px; border: 0; border-radius: 9px; background: transparent; color: #3d4a44; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.th-tab[aria-selected="true"] { background: #fff; color: #14201b; box-shadow: 0 1px 4px rgba(20, 32, 27, .18); }
+.th-err { margin: 0 0 10px; padding: 7px 9px; border-radius: 8px; background: #fde8e6; color: #9b2c22; font-size: 12px; }
+.th-err[hidden] { display: none; }
+.th-x { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #55645d; cursor: pointer; }
+.th-x:hover { background: #eef2f0; color: #14201b; }
+.th-actions { display: flex; flex-direction: column; gap: 10px; }
+.th-btn { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 46px; padding: 8px 10px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; }
+.th-btn-primary { border: 1px solid var(--sante-green, #03572d); background: var(--sante-green, #03572d); color: #fff; }
+.th-btn-primary:hover { background: var(--sante-green-hover, #02431f); }
+.th-btn-quiet { border: 1px solid #c9d3ce; background: #fff; color: #14201b; }
+.th-btn-quiet:hover { background: #f3f6f4; }
+.th-btn[disabled] { opacity: .6; cursor: default; }
+.th-dlg :is(button, a):focus-visible { outline: 2px solid var(--pk-focus, #03572d); outline-offset: 2px; }
+html[data-theme="dark"] .th-dlg { background: #17201B; color: #E6EDE9; }
+html[data-theme="dark"] .th-line { color: #A9B8B0; }
+html[data-theme="dark"] .th-err { background: #3A1D1A; color: #F8C9C4; }
+html[data-theme="dark"] .th-x { color: #A9B8B0; }
+html[data-theme="dark"] .th-x:hover { background: #22302a; color: #E6EDE9; }
+html[data-theme="dark"] .th-btn-primary { background: #1f7a49; border-color: #1f7a49; color: #fff; }
+html[data-theme="dark"] .th-btn-quiet { background: #17201B; border-color: #3A4A42; color: #E6EDE9; }
+html[data-theme="dark"] .th-btn-quiet:hover { background: #22302a; }
+html[data-theme="dark"] .th-dlg :is(button, a):focus-visible { outline-color: #8BE0B8; }
+html[data-theme="dark"] .th-ph { background: #22302a; color: #A9B8B0; border-color: #3A4A42; }
+html[data-theme="dark"] .th-tabs { background: #22302a; }
+html[data-theme="dark"] .th-tab { color: #A9B8B0; }
+html[data-theme="dark"] .th-tab[aria-selected="true"] { background: #17201B; color: #E6EDE9; }

@@ -1,5 +1,5 @@
 /* PWA-INSTALL (ClickUp z8uq9mte70): the page side of the installable app. `pwaHead` is the one helper the Santé home and the member pages call in their <head>;
-   `pwaInstallItem`, `pwaCard` and `pwaNotice` are the install UI of the dashboard. Every one of them draws nothing when the page is not on the installable host
+   `pwaInstallItem` and `pwaNotice` are the install UI of the dashboard (the old "Install TWC" home card is gone: the TWC Home Screen popup replaces it, ClickUp z8uq9mwzz3). Every one of them draws nothing when the page is not on the installable host
    (meta undefined), so funnels, checkout, custom domains and unknown hosts carry none of it. All addresses are relative: no hostname is written anywhere. */
 import { asset } from "../../lib/assets.ts";
 import { html, type Markup } from "../../lib/html.ts";
@@ -60,24 +60,6 @@ export function pwaInstallItem(meta: PwaMeta | undefined, tag: "a" | "li" = "a",
   if (!meta || !enabled) return html``;
   const button = html`<button type="button" class="pwa-item" data-pwa-install-item hidden>Install app</button>`;
   return tag === "li" ? html`<li class="pwa-item-li">${button}</li>` : button;
-}
-
-/** The dismissible card on the dashboard home: Android install, iPhone steps, or the in-app-browser note. The script shows exactly one of the three, or none. */
-export function pwaCard(meta: PwaMeta | undefined, enabled = INSTALL_PROMPT_ENABLED): Markup {
-  if (!meta || !enabled) return html``;
-  return html`<section class="pwa-card" data-pwa-card hidden aria-label="Install the app">
-  <img class="pwa-card-icon" src="${asset(ICON_192)}" alt="" width="48" height="48">
-  <div class="pwa-card-body">
-    <p class="pwa-card-title">Install ${meta.name}</p>
-    <p class="pwa-card-text" data-pwa-text-android hidden>Open your dashboard from your home screen, like an app.</p>
-    <p class="pwa-card-text" data-pwa-text-ios hidden>Tap the Share button, then tap Add to Home Screen.</p>
-    <p class="pwa-card-text" data-pwa-text-inapp hidden>Open this page in Chrome or Safari to install the app.</p>
-    <div class="pwa-card-actions">
-      <button type="button" class="pwa-btn" data-pwa-install-card hidden>Install app</button>
-      <button type="button" class="pwa-btn pwa-btn-quiet" data-pwa-dismiss>Not now</button>
-    </div>
-  </div>
-</section>`;
 }
 
 /** "New version, tap to reload", shown by the script when a new worker is waiting. */

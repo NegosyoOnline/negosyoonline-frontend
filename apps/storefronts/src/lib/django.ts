@@ -397,6 +397,8 @@ export type Member = {
   registration_required?: boolean;
   /** SANTE-APP-INSTALL-PROMPT (ClickUp z8uq9mwyub): true while this Santé member or distributor (not an affiliate, not the store owner) has not confirmed the Santé Mobile App; absent in an older API answer (read as false). */
   sante_app_prompt?: boolean;
+  /** TWC-HOME-SCREEN-PROMPT (ClickUp z8uq9mwzz3): true while this dashboard member has not confirmed adding the TWC Dashboard to the Home Screen; false once confirmed; absent in an older API answer (no TWC popup, and the Santé popup is not held back). */
+  twc_home_prompt?: boolean;
 };
 
 export type MembershipType = "member" | "distributor" | "affiliate";
@@ -419,6 +421,11 @@ export function needsRegistrationForm(member: Pick<Member, "registration_require
 /** Whether the install-the-app popup is for this member: only when the backend says so (`sante_app_prompt: true`); a missing or any other value is false. The backend decides the audience. */
 export function wantsAppPrompt(member: Pick<Member, "sante_app_prompt"> | null | undefined): boolean {
   return member?.sante_app_prompt === true;
+}
+
+/** Whether the TWC Home Screen popup is for this member: only when the backend says so (`twc_home_prompt: true`); false or absent is no popup. */
+export function wantsTwcHomePrompt(member: Pick<Member, "twc_home_prompt"> | null | undefined): boolean {
+  return member?.twc_home_prompt === true;
 }
 
 /** Whether the member may use SMS Marketing; false unless the backend says so. The backend enforces it too. */
@@ -663,6 +670,11 @@ export function memberOwnerPing(args: { host: string; token: string }, c: Calls)
 /** POST sante-app/confirm/ {host, token} -> {member}: the member says they have the Santé Mobile App; the saved member comes back with sante_app_prompt false. 401 means not signed in. */
 export function memberSanteAppConfirm(args: { host: string; token: string }, c: Calls) {
   return memberPost("sante-app/confirm", args, (body) => (record(body) && isMember(body.member) ? { member: body.member } : null), c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
+}
+
+/** POST twc-home/confirm/ {host, token} -> {member}: the member says they added the TWC Dashboard to the Home Screen; the saved member comes back with twc_home_prompt false. 401 means not signed in. */
+export function memberTwcHomeConfirm(args: { host: string; token: string }, c: Calls) {
+  return memberPost("twc-home/confirm", args, (body) => (record(body) && isMember(body.member) ? { member: body.member } : null), c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
 }
 
 export function memberSignOut(args: { host: string; token: string }, c: Calls) {

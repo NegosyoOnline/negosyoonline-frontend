@@ -15,7 +15,14 @@ export const APP_PROMPT_CONFIRM_PATH = "/dashboard/sante-app/confirm/";
 export type InstallLink = { href: string; label: string };
 
 /** What a member page needs to draw the popup: `session` is a per-sign-in value (not the token, see src/lib/app-prompt.ts) the X remembers, `installs` the install button(s). */
-export type AppPrompt = { session: string; installs: InstallLink[] };
+export type AppPrompt = {
+  session: string;
+  /** Draw the Santé app popup (false while the TWC Home Screen popup comes first on a phone). */
+  sante: boolean;
+  installs: InstallLink[];
+  /** Set when the TWC Home Screen popup (src/views/sante/twc-home-prompt.ts) is to be drawn: the X value of that popup and the device the video choice starts on. */
+  twc?: { session: string; device: "ios" | "android"; next: boolean };
+};
 
 /** The install button(s) for this device, from the same logic as the product page order button (deviceLinks): one link is "Install the Santé app";
     both store links (a desktop visitor with no fallback link) are "App Store" and "Google Play"; no link, no button. */

@@ -327,3 +327,15 @@ test("the gate and step pages never draw the popup, even with sante_app_prompt t
   for (const page of pages) assert.doesNotMatch(page, /data-app-prompt|sante-app-prompt|Get the Santé Mobile App/);
   assert.match(homeDocument(v, "Juan").value, /data-app-prompt/); // the dashboard proper still does
 });
+
+test("TWC-HOME-FIX-5: I already have the app is a small muted text link (a button element, same wording and hook) under the main button, on iPhone and Android", () => {
+  for (const ua of [IPHONE, ANDROID]) {
+    const page = pageFor({ sante_app_prompt: true }, ua);
+    assert.match(page, /<button type="button" class="ap-link" data-app-prompt-have>I already have the app<\/button>/, ua);
+    assert.ok(page.indexOf("data-app-prompt-install") < page.indexOf("data-app-prompt-have"), ua);
+    assert.doesNotMatch(page, /ap-btn-quiet/);
+  }
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "sante-app-prompt.css"), "utf8");
+  assert.match(css, /\.ap-link \{[^}]*border: 0; background: transparent;[^}]*font-size: 13px;[^}]*text-decoration: underline;/);
+  assert.doesNotMatch(css, /ap-btn-quiet/);
+});

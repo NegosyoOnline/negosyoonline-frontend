@@ -49,7 +49,7 @@ export function appPromptMarkup(p: AppPrompt): Markup {
 <p class="ap-err" role="alert" data-app-prompt-error hidden></p>
 <div class="ap-actions">
 ${p.installs.map((l) => html`<a class="ap-btn ap-btn-primary" href="${l.href}" target="_blank" rel="noopener" data-app-prompt-install>${l.label}</a>`)}
-<button type="button" class="ap-btn ap-btn-quiet" data-app-prompt-have>${APP_PROMPT_HAVE}</button>
+<button type="button" class="ap-link" data-app-prompt-have>${APP_PROMPT_HAVE}</button>
 </div>
 </div>
 </div>`;

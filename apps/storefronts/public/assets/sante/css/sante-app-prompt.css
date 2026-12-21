@@ -11,13 +11,14 @@ body.ap-open { overflow: hidden; }
 .ap-err[hidden] { display: none; }
 .ap-x { position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #55645d; cursor: pointer; }
 .ap-x:hover { background: #eef2f0; color: #14201b; }
-.ap-actions { display: flex; flex-direction: column; gap: 10px; }
+.ap-actions { display: flex; flex-direction: column; gap: 6px; }
 .ap-btn { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 46px; padding: 11px 16px; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .ap-btn-primary { border: 1px solid var(--sante-green, #03572d); background: var(--sante-green, #03572d); color: #fff; }
 .ap-btn-primary:hover { background: var(--sante-green-hover, #02431f); }
-.ap-btn-quiet { border: 1px solid #c9d3ce; background: #fff; color: #14201b; }
-.ap-btn-quiet:hover { background: #f3f6f4; }
 .ap-btn[disabled] { opacity: .6; cursor: default; }
+/* "I already have the app": a small muted text link under the main button, the same look as the TWC popup's "I already added it" (.th-link; TWC-HOME-FIX-5). */
+.ap-link { display: block; width: 100%; min-height: 36px; padding: 4px; border: 0; background: transparent; color: #3d4a44; font: inherit; font-size: 13px; font-weight: 600; text-align: center; text-decoration: underline; cursor: pointer; }
+.ap-link[disabled] { opacity: .6; cursor: default; }
 .ap-dlg :is(button, a):focus-visible { outline: 2px solid var(--pk-focus, #03572d); outline-offset: 2px; }
 html[data-theme="dark"] .ap-dlg { background: #17201B; color: #E6EDE9; }
 html[data-theme="dark"] .ap-line { color: #A9B8B0; }
@@ -25,6 +26,5 @@ html[data-theme="dark"] .ap-err { background: #3A1D1A; color: #F8C9C4; }
 html[data-theme="dark"] .ap-x { color: #A9B8B0; }
 html[data-theme="dark"] .ap-x:hover { background: #22302a; color: #E6EDE9; }
 html[data-theme="dark"] .ap-btn-primary { background: #1f7a49; border-color: #1f7a49; color: #fff; }
-html[data-theme="dark"] .ap-btn-quiet { background: #17201B; border-color: #3A4A42; color: #E6EDE9; }
-html[data-theme="dark"] .ap-btn-quiet:hover { background: #22302a; }
 html[data-theme="dark"] .ap-dlg :is(button, a):focus-visible { outline-color: #8BE0B8; }
+html[data-theme="dark"] .ap-link { color: #A9B8B0; }

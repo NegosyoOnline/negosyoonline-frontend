@@ -42,7 +42,7 @@ const VERSIONS: Record<string, string> = {
   "js/twc-home-prompt.js": "97cd3ccb", // this storefront's own file: its behaviour, Android "Install app" with the appinstalled confirm, the X for this visit, "I already added it" and the silent confirm from the Home Screen app (ClickUp z8uq9mwzz3)
   "css/install-notice.css": "1c3b21e3", // this storefront's own file: the "Install TWC and the Santé app on your phone" notice of a tablet or computer (ClickUp z8uq9mwzz3, TWC-HOME-FIX-2)
   "js/install-notice.js": "85f54218", // this storefront's own file: its behaviour, an "I already did this" button per item, the X for this visit (ClickUp z8uq9mwzz3, TWC-HOME-FIX-2)
-  "css/sante-app-prompt.css": "4c5a8eb0", // this storefront's own file: the "Get the Santé Mobile App" popup (ClickUp z8uq9mwyub)
+  "css/sante-app-prompt.css": "39b3268d", // this storefront's own file: the "Get the Santé Mobile App" popup (ClickUp z8uq9mwyub)
   "js/sante-app-prompt.js": "c1ad0664", // this storefront's own file: its behaviour, the X for this visit and "I already have the app" (ClickUp z8uq9mwyub)
   "css/sante-toast.css": "c5ec5754", // this storefront's own file: the one dashboard toast, a card at the top right (ClickUp z8uq9m92fv, TOAST-MATCH-DASH)
   "js/sante-toast.js": "1d48dd1e", // this storefront's own file: window.NOToast(title, sub, kind), the dash toast in Santé green

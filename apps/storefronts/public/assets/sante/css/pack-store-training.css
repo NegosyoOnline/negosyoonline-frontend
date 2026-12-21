@@ -59,18 +59,10 @@
 .te-root .te-off { margin-left: 8px; }
 .te-root .te-pic { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .te-root .te-pic-side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.te-root .te-module { margin: 0 0 16px; padding: 16px; border: 1px solid var(--card-line); border-radius: 12px; background: var(--card); }
-.te-root .te-mod-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; margin-bottom: 8px; }
-.te-root .te-mod-title { flex: 1 1 260px; min-width: 0; margin: 0; }
-.te-root .te-lessons { margin: 8px 0 4px; padding: 0 0 0 12px; list-style: none; border-left: 2px solid var(--card-line); }
-.te-root .te-lesson { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--card-line); }
-.te-root .te-lesson:first-child { border-top: 0; }
-.te-root .te-lesson-edit { display: block; }
 .te-root .te-lesson-title { margin: 0 0 2px; font-size: 16px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
 .te-root .te-form { margin: 8px 0; padding: 14px; border: 1px solid var(--card-line); border-radius: 12px; }
 .te-root .te-add { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--card-line); }
 @media (max-width: 640px) {
-  .te-root .te-module { padding: 12px; }
   .te-root .te-tab { flex: 1 1 auto; justify-content: center; }
 }
 /* the More sheet group that stays hidden until the Training probe answers */
@@ -96,29 +88,81 @@
 .te-root .te-vitem { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .te-root .te-vreq { color: var(--err-h); font-weight: 600; }
 
-/* Academy editor tabs and popup (ClickUp z8uq9mwc3p): one tab per module, one module open at a time. Brand green for the open tab, the light border for focus (K6), never blue. */
-.te-root .te-mtabrow { position: relative; display: flex; align-items: stretch; gap: 4px; max-width: 100%; margin: 0 0 14px; border-bottom: 1px solid var(--card-line); }
-.te-root .te-mtabs { display: flex; flex: 1 1 auto; flex-wrap: nowrap; gap: 4px; min-width: 0; padding: 2px 2px 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; scroll-padding-inline: 48px; }
-.te-root .te-mtabs::-webkit-scrollbar { display: none; }
+/* Academy popup (ClickUp z8uq9mwc3p): the light border for focus (K6), never blue. */
 /* round chevrons at each end, only while there is more to scroll that way; the row's edge fades behind them (ClickUp z8uq9mwc3p, fix round 3) */
-.te-root .te-mscroll { position: absolute; top: 6px; z-index: 2; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0 0 3px; box-sizing: border-box; border: 1px solid var(--card-line); border-radius: 50%; background: var(--card); color: var(--text); font: inherit; font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px -2px rgba(0, 0, 0, .35); }
-.te-root .te-mscroll[hidden] { display: none; }
-.te-root .te-mscroll-l { left: 2px; }
-.te-root .te-mscroll-r { right: 2px; }
-.te-root .te-mscroll:hover { border-color: var(--text-2); }
-.te-root .te-mscroll:focus, .te-root .te-mscroll:focus-visible { outline: none; border-color: var(--text-2); box-shadow: 0 0 0 1px var(--text-2); }
-.te-root .te-fade-l .te-mtabs { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 56px); mask-image: linear-gradient(to right, transparent 0, #000 56px); }
-.te-root .te-fade-r .te-mtabs { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 56px); mask-image: linear-gradient(to left, transparent 0, #000 56px); }
-.te-root .te-fade-l.te-fade-r .te-mtabs { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 56px, #000 calc(100% - 56px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 56px, #000 calc(100% - 56px), transparent 100%); }
-@media (max-width: 640px) { .te-root .te-mscroll { top: 4px; width: 40px; height: 40px; } }
-.te-root .te-mtab { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; line-height: 1.35; box-sizing: border-box; margin: 0; border: 1px solid transparent; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; background: transparent; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.te-root .te-mtab.te-mtab-on, .te-root .te-mtab[aria-selected="true"] { border-bottom-color: #499e3c; color: var(--text); }
-.te-root .te-mpanel { min-width: 0; }
 .te-root .te-empty { padding: 8px 0 0; }
 /* focus is a light border, never blue or the browser default */
-.te-root .te-mtab:focus, .te-root .te-mtab:focus-visible, .te-root .te-input:focus, .te-root .te-input:focus-visible, .te-root .te-tab:focus-visible, .te-root .te-back:focus-visible, .te-root .te-link:focus-visible, .te-root .no-btn:focus-visible, .te-root .te-modal:focus { outline: none; border-color: var(--text-2); box-shadow: 0 0 0 1px var(--text-2); }
 /* the Add module popup: centred both ways at every width, scrolls inside itself, the page behind locked */
 body.te-lock { overflow: hidden; }
 .te-root .te-modal-back { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(0, 0, 0, .55); }
 .te-root .te-modal { width: 100%; max-width: 480px; max-height: calc(100dvh - 32px); overflow-y: auto; box-sizing: border-box; padding: 22px 24px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); color: var(--text); box-shadow: var(--card-shadow); }
 @media (max-width: 640px) { .te-root .te-modal { padding: 18px 16px; } }
+
+@media (max-width: 640px) { .te-root .te-modal.te-modal-wide { padding: 18px 16px; } }
+.te-root .te-modal.te-modal-wide { max-width: 640px; }
+.te-root .te-modal .te-form { margin: 0; padding: 0; border: 0; }
+
+/* The course editor, the TWCinc University catalog layout (ClickUp z8uq9mwy3v): a dark brand-green header, collapsible module rows, numbered lesson rows.
+   Santé tokens only; focus is the light border, never blue or gold, and only for the keyboard (no ring after a click). */
+.te-root .te-ed { --te-tint: #E8EAF6; --te-navy: #1A237E; --te-good: #1E8E5A; --te-good-soft: #E3F5EC; --te-watch: #B5760A; --te-watch-soft: #FBF0D9; --te-bad: #C0392B; }
+html[data-theme="dark"] .te-root .te-ed { --te-tint: #1C2145; --te-navy: #C5CAE9; --te-good: #34C77B; --te-good-soft: rgba(52, 199, 123, .14); --te-watch: #E0A93A; --te-watch-soft: rgba(224, 169, 58, .14); --te-bad: #F0685C; }
+.te-root .te-ed { margin: 0 0 16px; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow); overflow: hidden; }
+.te-root .te-ed-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 18px 22px; background: var(--sante-green-dark); color: #fff; }
+.te-root .te-ed-lead { flex: 1 1 260px; min-width: 0; }
+.te-root .te-ed-title { margin: 0 0 6px; font-size: 22px; font-weight: 700; line-height: 1.25; color: #fff; overflow-wrap: anywhere; }
+.te-root .te-ed-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.te-root .te-ed-count { font-size: 14px; color: rgba(255, 255, 255, .85); }
+.te-root .te-ed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.te-root .te-ed-actions .no-btn { min-height: 44px; background: #fff; border-color: #fff; color: #1A237E; }
+.te-root .te-ed-body { padding: 18px 22px 22px; }
+.te-root .te-ed-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 14px; }
+.te-root .te-ed-bar .te-lead { flex: 1 1 260px; margin: 0; }
+.te-root .te-ed-bar .no-btn { min-height: 44px; }
+.te-root .te-pill { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.te-root .te-pill-ok { background: var(--te-good-soft); color: var(--te-good); }
+.te-root .te-pill-warn { background: var(--te-watch-soft); color: var(--te-watch); }
+.te-root .te-pill-neutral { background: var(--chip-neutral-bg, var(--card-line)); color: var(--chip-neutral, var(--text-2)); }
+.te-root .te-tree { display: flex; flex-direction: column; gap: 12px; }
+.te-root .te-cmod { border: 1px solid var(--te-tint); border-radius: 12px; overflow: hidden; }
+.te-root .te-cmod-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--te-tint); }
+.te-root .te-cmod-toggle { display: flex; flex: 1 1 0; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0; margin: 0; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.te-root .te-cmod-text { display: flex; flex-direction: column; min-width: 0; }
+.te-root .te-cmod-title { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.te-root .te-cmod-sub { font-size: 14px; color: var(--meta); }
+.te-root .te-chev { display: inline-flex; flex: none; transition: transform .15s; color: var(--text-2); }
+.te-root .te-cmod-open .te-chev { transform: rotate(90deg); }
+.te-root .te-cmod-actions, .te-root .te-clesson-actions { display: flex; flex: none; gap: 6px; }
+.te-root .te-cmod-off .te-cmod-title, .te-root .te-clesson-off .te-clesson-title { color: var(--meta); }
+.te-root .te-clessons { margin: 0; background: var(--card); }
+.te-root .te-clesson { display: flex; align-items: center; gap: 8px 10px; padding: 8px 14px 8px 28px; border-top: 1px solid var(--te-tint); }
+.te-root .te-clesson-empty { color: var(--meta); font-size: 14px; padding-top: 14px; padding-bottom: 14px; }
+.te-root .te-clesson-text { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
+.te-root .te-clesson-title { font-size: 15px; color: var(--text); overflow-wrap: anywhere; }
+.te-root .te-clesson-meta { font-size: 13px; color: var(--meta); }
+.te-root .te-lnum { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 28px; height: 28px; border-radius: 8px; background: var(--te-tint); color: var(--te-navy); font-size: 13px; font-weight: 700; }
+.te-root .te-grip { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; min-height: 44px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--meta); font: inherit; font-size: 18px; line-height: 1; cursor: grab; touch-action: none; }
+.te-root .te-ibtn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; box-sizing: border-box; border: 1px solid var(--card-line); border-radius: 10px; background: var(--card); color: var(--te-navy); cursor: pointer; }
+.te-root .te-ibtn:hover { border-color: var(--text-2); }
+.te-root .te-ibtn-danger:hover { border-color: var(--te-bad); }
+.te-root .te-ibtn-danger:hover, .te-root .te-ibtn-danger:focus-visible { border-color: var(--te-bad); color: var(--te-bad); }
+.te-root .te-ibtn-light { border-color: #fff; background: #fff; color: #1A237E; }
+.te-root .te-ibtn[disabled] { opacity: .6; cursor: default; }
+.te-root .te-ico { display: inline-flex; }
+.te-root .te-dragging { opacity: .5; }
+.te-root .te-drop-before { box-shadow: 0 -3px 0 0 var(--sante-green); }
+.te-root .te-drop-after { box-shadow: 0 3px 0 0 var(--sante-green); }
+.te-root .te-cmod-toggle:focus, .te-root .te-grip:focus, .te-root .te-ibtn:focus { outline: none; }
+.te-root .te-cmod-toggle:focus-visible, .te-root .te-grip:focus-visible, .te-root .te-ibtn:focus-visible { outline: none; border-color: var(--text-2); box-shadow: 0 0 0 1px var(--text-2); }
+.te-root .te-ibtn-danger:focus-visible { border-color: var(--te-bad); box-shadow: 0 0 0 1px var(--te-bad); }
+@media (max-width: 640px) {
+  .te-root .te-ed-head { padding: 16px; }
+  .te-root .te-ed-body { padding: 14px 12px 16px; }
+  .te-root .te-cmod-head { flex-wrap: wrap; padding: 10px; }
+  .te-root .te-cmod-toggle { flex-basis: calc(100% - 40px); }
+  .te-root .te-cmod-actions { margin-left: 34px; }
+  .te-root .te-clesson { flex-wrap: wrap; padding: 8px 10px; }
+  .te-root .te-clesson-text { flex-basis: calc(100% - 80px); }
+  .te-root .te-clesson-actions { margin-left: 74px; }
+  .te-root .te-ed-actions { width: 100%; }
+  .te-root .te-ed-actions .no-btn { flex: 1 1 auto; }
+}

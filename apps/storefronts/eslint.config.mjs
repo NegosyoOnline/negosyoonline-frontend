@@ -18,6 +18,8 @@ const eslintConfig = defineConfig([
     "public/assets/sante/js/player.min.js",
     // Cropper.js v1.6.2, vendored unchanged for the Command Center QR crop (ClickUp z8uq9m92fv, step 2d): not our code.
     "public/assets/sante/js/cropper.min.js",
+    // hls.js 1.5.20, vendored unchanged (dist/hls.min.js) for the TWC popup video (ClickUp z8uq9mwzz3, TWC-HOME-FIX-8): not our code.
+    "public/assets/sante/js/hls.min.js",
   ]),
 ]);
 

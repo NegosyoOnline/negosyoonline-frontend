@@ -75,6 +75,7 @@
     frame.style.transform = "scale(" + (w / MIN_PLAYER) + ")";
   }
   function stopVideo() {
+    stopPlayer();
     var frame = root.querySelector("[data-twc-home-video]");
     if (frame && frame.parentNode) frame.parentNode.removeChild(frame); // the embedded player stops with it
   }
@@ -140,8 +141,84 @@
     });
   }
 
+  /* ---- the how-to video: our own <video> + the self-hosted hls.js (TWC-HOME-FIX-8). Only a play button in the middle and a bar with play/pause, mute and full screen. If hls.js is not supported
+     (no MediaSource / ManagedMediaSource) or the stream fails, the Bunny embed (data-fallback) takes its place, as before. ---- */
+  var player = root.querySelector("[data-twc-home-player]");
+  var hlsInstance = null;
+  var media = null;
+  function stopPlayer() {
+    if (media && media.pause) { try { media.pause(); } catch (e) { /* already gone */ } }
+    if (hlsInstance) { try { hlsInstance.destroy(); } catch (e2) { /* already gone */ } hlsInstance = null; }
+  }
+  function showEmbed() {
+    var box = player && player.parentNode;
+    var src = player ? player.getAttribute("data-fallback") : "";
+    stopPlayer();
+    if (!box || !src) return;
+    box.removeChild(player);
+    var f = document.createElement("iframe");
+    f.className = "th-video";
+    f.setAttribute("loading", "lazy");
+    f.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+    f.setAttribute("src", src);
+    f.setAttribute("allow", "accelerometer;gyroscope;autoplay;encrypted-media;picture-in-picture;fullscreen;");
+    f.setAttribute("allowfullscreen", "true");
+    f.setAttribute("title", "How to add TWC to your Home Screen");
+    f.setAttribute("data-twc-home-video", "");
+    box.appendChild(f);
+    player = null;
+    fit();
+  }
+  function startPlayer() {
+    media = player.querySelector("video");
+    var big = player.querySelector("[data-twc-home-bigplay]");
+    var pp = player.querySelector("[data-twc-home-pp]");
+    var mute = player.querySelector("[data-twc-home-mute]");
+    var full = player.querySelector("[data-twc-home-full]");
+    if (!media || !media.addEventListener) { showEmbed(); return; }
+    function state() {
+      var playing = !media.paused && !media.ended;
+      player.setAttribute("data-state", playing ? "playing" : "paused");
+      if (pp) pp.setAttribute("aria-label", pp.getAttribute(playing ? "data-pause" : "data-play"));
+      if (mute) {
+        mute.setAttribute("aria-label", mute.getAttribute(media.muted ? "data-unmute" : "data-mute"));
+        mute.setAttribute("data-muted", media.muted ? "1" : "0");
+      }
+    }
+    function toggle() {
+      if (media.paused || media.ended) { var r = media.play(); if (r && r.catch) r.catch(function () { /* the browser refused: the button stays */ }); }
+      else media.pause();
+    }
+    ["play", "pause", "ended", "volumechange"].forEach(function (n) { media.addEventListener(n, state); });
+    media.addEventListener("click", toggle);
+    if (big) big.addEventListener("click", toggle);
+    if (pp) pp.addEventListener("click", toggle);
+    if (mute) mute.addEventListener("click", function () { media.muted = !media.muted; state(); });
+    if (full) full.addEventListener("click", function () {
+      if (media.webkitEnterFullscreen) { media.webkitEnterFullscreen(); return; } // iPhone: the system player
+      var el = player.requestFullscreen ? player : media;
+      if (el.requestFullscreen) { var r = el.requestFullscreen(); if (r && r.catch) r.catch(function () {}); }
+    });
+    state();
+    var script = document.createElement("script");
+    script.src = player.getAttribute("data-hls");
+    script.async = true;
+    script.onerror = showEmbed;
+    script.onload = function () {
+      var Hls = window.Hls;
+      if (!player || !Hls || !Hls.isSupported || !Hls.isSupported()) { showEmbed(); return; }
+      if (window.ManagedMediaSource) media.disableRemotePlayback = true;
+      hlsInstance = new Hls({ enableWorker: false });
+      hlsInstance.on(Hls.Events.ERROR, function (ev, data) { if (data && data.fatal) showEmbed(); });
+      hlsInstance.loadSource(player.getAttribute("data-src"));
+      hlsInstance.attachMedia(media);
+    };
+    document.head.appendChild(script);
+  }
+
   root.hidden = false;
   document.body.classList.add("th-open");
+  if (player) startPlayer();
   fit();
   window.addEventListener("resize", fit);
   document.addEventListener("keydown", onKey, true);

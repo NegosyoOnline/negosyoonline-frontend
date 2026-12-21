@@ -503,7 +503,9 @@ test("the policy: the four Pixel pages widen script, img and connect by name; ev
   ]) {
     assert.deepEqual(policyFor(path), [wide(strict)], path);
   }
-  assert.deepEqual(policyFor("/dashboard/"), [wide([...strict, "frame-src https://iframe.mediadelivery.net"])]); // the member pages frame Bunny's embed player for the TWC Home Screen how-to video (ClickUp z8uq9mwzz3)
+  const CDN = "https://vz-aed02560-8db.b-cdn.net"; // TWC-HOME-FIX-8: the popup's own <video> (hls.js) widens img-src, connect-src and media-src for the video CDN host
+  const withVideo = strict.flatMap((d) => d.startsWith("img-src") ? [`${d} ${CDN}`, "media-src 'self' blob:"] : d.startsWith("connect-src") ? [`${d} ${CDN}`] : [d]);
+  assert.deepEqual(policyFor("/dashboard/"), [wide([...withVideo, "frame-src https://iframe.mediadelivery.net"])]); // the member pages frame Bunny's embed player for the TWC Home Screen how-to video (ClickUp z8uq9mwzz3)
   for (const rule of rules) {
     for (const h of rule.headers) {
       if (h.key !== "Content-Security-Policy") continue;
@@ -564,7 +566,7 @@ test("local media (dev only): the CSP gains the one loopback origin only when it
     process.env.STOREFRONT_LOCAL_MEDIA_ORIGIN = "http://127.0.0.1:8141";
     const on = await imgSrc("on");
     assert.ok(on.length >= 4);
-    for (const d of on) assert.ok(d.endsWith("https://*.public.blob.vercel-storage.com http://127.0.0.1:8141"), d);
+    for (const d of on) assert.ok(d.replace(" https://vz-aed02560-8db.b-cdn.net", "").endsWith("https://*.public.blob.vercel-storage.com http://127.0.0.1:8141"), d);
     for (const [i, bad] of ["https://127.0.0.1:8141", "http://evil.test:8141", "http://127.0.0.1:8141/files", "*"].entries()) {
       process.env.STOREFRONT_LOCAL_MEDIA_ORIGIN = bad;
       for (const d of await imgSrc("bad" + i)) assert.ok(!d.includes(bad.replace(/^\*$/, "@@")) && !/127\.0\.0\.1|evil|\*(?!\.public)/.test(d.replace("https://*.public.blob.vercel-storage.com", "")), d);

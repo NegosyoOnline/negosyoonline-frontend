@@ -32,3 +32,17 @@ test("the Inbox list column is a bounded flex column whose list scrolls and whos
   assert.match(live, /#view-inbox \.ib-list \{[^}]*overflow-y: auto;[^}]*min-height: 0;/);
   assert.match(live, /#view-inbox \.ib-listbody > \* \{ flex: none; \}/); // the load-more row keeps its size under the scrolling list
 });
+
+/* QUICK-REPLY-SAVE-FIX (ClickUp z8uq9mxvyn): under 900px the quick reply popup was pinned to the top while a field had the focus. Pressing Save took the focus off
+   the field, the card went back to the middle from under the pointer, and the click was never made. Popups are centred at every width (MODAL-VERTICAL-CENTER). */
+test("the quick reply popup stays centred whether or not a field has the focus, and scrolls inside itself", () => {
+  const live = read("pack-sms.css").replace(/\/\*[^]*?\*\//g, "");
+  const rules = [...live.matchAll(/([^{}]*\.nq-(?:ov|card|body)\b[^{}]*)\{([^}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] }));
+  for (const r of rules) assert.doesNotMatch(r.sel, /:has\(|:focus-within/, `the popup must not move with the focus: ${r.sel}`);
+  assert.doesNotMatch(rules.map((r) => r.body).join(" "), /align-items: flex-start/);
+  assert.match(live, /#view-inbox \.nq-ov \{[^}]*align-items: center;[^}]*justify-content: center;/);
+  assert.match(live, /#view-inbox \.nq-card \{[^}]*max-height: 100%;/);
+  assert.match(live, /#view-inbox \.nq-body \{[^}]*min-height: 0;[^}]*overflow-y: auto;/);
+  /* above the page's header and phone bottom bar (.mbn 110, its sheet 130): centred on a short screen, neither may cover the popup's buttons */
+  assert.ok(Number(/#view-inbox \.nq-ov \{[^}]*z-index: (\d+);/.exec(live)?.[1]) > 130);
+});

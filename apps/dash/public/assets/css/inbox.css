@@ -740,6 +740,7 @@ body.dash-app .ib-combo-tag { flex: none; padding: 1px 8px; border-radius: 999px
 #view-inbox .nq-ask { font-size: 14px; font-weight: 600; }
 #view-inbox .nq-form { display: flex; flex-direction: column; gap: 8px; }
 #view-inbox .nq-form .pm-label, #view-inbox .nq-card .field-err { margin: 0; }
+#view-inbox .nq-card .field-err { font-size: 14px; font-weight: 600; color: var(--err-h); }
 #view-inbox .nq-count, #view-inbox .nq-hint, #view-inbox .nq-empty { margin: 0; color: var(--meta); font-size: 14px; }
 #view-inbox .nq-foot { display: flex; flex-wrap: wrap; gap: 8px; }
 #view-inbox .nq-btn:focus, #view-inbox .nq-ib:focus, #view-inbox .nq-card button:focus, #view-inbox .nq-input:focus, #view-inbox .nq-btn:focus-visible, #view-inbox .nq-ib:focus-visible, #view-inbox .nq-card button:focus-visible, #view-inbox .nq-input:focus-visible { outline: none; box-shadow: none; }

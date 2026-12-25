@@ -435,3 +435,13 @@ test("New SMS Add contact popup: one Close X, no Cancel, and the X closes it (PO
   x[0].fire("click");
   assert.equal(slot.all((n) => n.getAttribute("role") === "dialog").length, 0);
 });
+
+/* QUICK-REPLY-SAVE-FIX (ClickUp z8uq9mxvyn): Django answers a delete with 204 and no body; the proxy read that as "failed" (503), so a deleted quick reply stayed on the screen. */
+test("a distributor's quick reply delete: Django's 204 reaches the browser as a 204", async () => {
+  const f = fake({});
+  const d = dashOf(f, "http://demo.negosyotest.com/dashboard/sms/api/inquiries/sms/templates/sqr_1/", { method: "DELETE" });
+  d.calls = { ...d.calls, fetchImpl: () => Promise.resolve(new Response(null, { status: 204 })) };
+  const r = await smsApi(d, ["inquiries", "sms", "templates", "sqr_1"]);
+  assert.equal(r.status, 204);
+  assert.equal(await r.text(), "");
+});

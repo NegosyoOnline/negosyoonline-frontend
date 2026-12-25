@@ -610,7 +610,7 @@ html:not([data-theme="light"]) .sms-app .ib-ftip.is-below::after { border-bottom
 #view-inbox .nq-opt { display: flex; gap: 12px; align-items: baseline; flex: none; min-height: 40px; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
 #view-inbox .nq-opt:hover, #view-inbox .nq-opt.is-active { background: color-mix(in srgb, var(--link) 12%, transparent); }
 #view-inbox .nq-opt .nq-msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--meta); }
-#view-inbox .nq-ov { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(5,10,30,.55); }
+#view-inbox .nq-ov { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(5,10,30,.55); }
 #view-inbox .nq-card { display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: 100%; border: 1px solid var(--card-line); border-radius: 16px; background: var(--card); box-shadow: var(--card-shadow), 0 16px 48px rgba(0,0,0,.28); color: var(--text); text-align: left; }
 #view-inbox .nq-head { display: flex; align-items: center; gap: 8px; flex: none; padding: 14px 16px; border-bottom: 1px solid var(--card-line); }
 #view-inbox .nq-title { flex: 1; min-width: 0; margin: 0; font-size: 18px; line-height: 1.3; }
@@ -632,6 +632,7 @@ html:not([data-theme="light"]) .sms-app .ib-ftip.is-below::after { border-bottom
 #view-inbox .nq-ask { font-size: 14px; font-weight: 600; }
 #view-inbox .nq-form { display: flex; flex-direction: column; gap: 8px; }
 #view-inbox .nq-form .pm-label, #view-inbox .nq-card .field-err { margin: 0; }
+#view-inbox .nq-card .field-err { font-size: 14px; font-weight: 600; color: var(--err-h); }
 #view-inbox .nq-count, #view-inbox .nq-hint, #view-inbox .nq-empty { margin: 0; color: var(--meta); font-size: 14px; }
 #view-inbox .nq-foot { display: flex; flex-wrap: wrap; gap: 8px; }
 #view-inbox .nq-btn:focus, #view-inbox .nq-ib:focus, #view-inbox .nq-card button:focus, #view-inbox .nq-input:focus, #view-inbox .nq-btn:focus-visible, #view-inbox .nq-ib:focus-visible, #view-inbox .nq-card button:focus-visible, #view-inbox .nq-input:focus-visible { outline: none; box-shadow: none; }
@@ -724,10 +725,8 @@ html:not([data-theme="light"]) .sms-app .ib-ftip.is-below::after { border-bottom
   /* the owner's six filter buttons fit one row at 375 (they were clipped); a narrower phone wraps them instead of cutting the last one */
   #view-inbox .ib-lhead { padding-left: 8px; padding-right: 8px; }
   #view-inbox .ib-frow { flex-wrap: wrap; gap: 4px; max-width: 100%; }
-  /* the quick reply popup: while a field has the keyboard, the card sits at the top so its fields and buttons stay above the keyboard */
+  /* the quick reply popup: within the visible screen, centred whether or not a field has the focus (a rule that moved it on focus lost the click on Save) */
   #view-inbox .nq-ov { height: 100dvh; }
-  #view-inbox .nq-ov:has(input:focus, textarea:focus) { align-items: flex-start; padding-top: 64px; } /* 64px: under the 56px page header */
-  #view-inbox .nq-ov:has(input:focus, textarea:focus) .nq-card { max-height: min(100%, 400px); }
   /* the bottom bar does not float over the text box while it is being typed in (the keyboard has the room) */
   body.mem:has(.sms-app :is(textarea, input:not([type="checkbox"], [type="radio"])):focus) .mbn { display: none; }
 }

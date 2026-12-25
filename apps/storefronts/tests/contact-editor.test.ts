@@ -26,3 +26,15 @@ test("both storefront inboxes draw the full number and the contact button as the
   assert.equal(part(member), dash);
   for (const src of [owner, member]) assert.ok(src.includes('line("Mobile", d.person ? phoneText(d.mobile) : d.mobile)') && src.includes("mobile: headMobile(channel, t)"));
 });
+
+test("both storefront inboxes draw Main group and Groups under Mobile as the dash does (CONTACT-PANEL-GROUP, z8uq9mxvz6)", () => {
+  const part = (src: string) => src.slice(src.indexOf("function groupRows(person)"), src.indexOf("\n  }\n", src.indexOf("function groupRows(person)")));
+  const dash = part(read(path.join(DASH, "js", "inbox.js")));
+  assert.ok(dash.includes('"Main group"') && dash.includes('"Groups"'));
+  const call = 'line("Mobile", d.person ? phoneText(d.mobile) : d.mobile);\n    if (d.person && window.NOContactEditor) groupRows(d.person).forEach(function (r) { line(r[0], r[1]); });';
+  for (const f of ["store-inbox.js", "sms-inbox.js"]) {
+    const src = read(path.join(OWN, "js", f));
+    assert.equal(part(src), dash, f);
+    assert.ok(src.includes(call), f);
+  }
+});

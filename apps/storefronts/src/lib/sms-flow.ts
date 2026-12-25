@@ -46,7 +46,7 @@ export function smsMoved(tab: SmsTab): Response {
 }
 
 const json = (body: unknown, status: number): Response =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+  new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 const refusal = (status: number, code: string, message: string): Response => json({ error: { code, message } }, status);
 
 /** /dashboard/sms/api/<rest>: the page scripts' calls, passed to Django when the allow-list has them. The cookie is the session; the browser sees

@@ -191,6 +191,7 @@ export async function memberSms(a: SmsArgs, c: Calls & { env: Env }): Promise<Sm
     log(name === "TimeoutError" || name === "AbortError" ? "the API did not answer in time" : "the API could not be reached");
     return { state: "failed" };
   }
+  if (response.status === 204) return { state: "ok", status: 204, body: null }; // a quick reply delete: no body to read
   let body: unknown;
   try {
     body = await response.json();

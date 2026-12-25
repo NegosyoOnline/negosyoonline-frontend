@@ -846,10 +846,10 @@ test("the page and its two scripts: no inline handler, the combo is the house dr
   const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
   assert.match(css, /\.ib-combo-box:focus-within \{[^}]*border-color: var\(--link\)/);
   assert.doesNotMatch(css.slice(css.indexOf("G3 PR3")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/var\(--ov-gold\)/g, ""), /gold|#C9A646|#D9B93F/i); /* the Bulk SMS progress card borrows the Site readiness card edge (INBOX-FIX-7); focus borders stay light blue */
-  assert.match(HTML, /inbox\.js\?v=20261214qg5/);
+  assert.match(HTML, /inbox\.js\?v=20261223cpg/);
   assert.match(HTML, /inbox-sms\.js\?v=20261214qg5/);
   assert.match(HTML, /inbox-settings\.js\?v=20261124ml12/);
-  assert.match(HTML, /inbox\.css\?v=20261214qg3/);
+  assert.match(HTML, /inbox\.css\?v=20261223qr1/);
   assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/);
   assert.match(HTML, /inbox-comments\.js\?v=20261124ml1/);
 });
@@ -2745,7 +2745,7 @@ test("SMS-MENU: the nav item, the More sheet tile and the route are in index.htm
   assert.match(sheet, /<a class="sheet-tile" href="\/sms\/" data-sheet-close data-sms-nav hidden>/, "the phone bottom bar is full: SMS Marketing is in the More sheet");
   assert.ok(!/<nav class="tabs[\s\S]*?<\/nav>/.exec(HTML)[0].includes("/sms/"), "not in the bottom bar");
   assert.ok(read("dashboard.js").includes('"/sms/": { view: "inbox", page: "sms"'));
-  assert.match(HTML, /inbox\.js\?v=20261214qg5/); assert.match(HTML, /inbox-sms\.js\?v=20261214qg5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261214qg3/);
+  assert.match(HTML, /inbox\.js\?v=20261223cpg/); assert.match(HTML, /inbox-sms\.js\?v=20261214qg5/); assert.match(HTML, /inbox-bulk\.js\?v=20261128c1/); assert.match(HTML, /inbox\.css\?v=20261223qr1/);
 });
 
 test("the reply box says where the reply goes: Messenger, email, website chat, text, per thread", async () => {
@@ -3206,7 +3206,7 @@ test("INBOX-FIX-6 router: the old Inbox and SMS Gateway addresses redirect to th
   assert.ok(!/id="view-settings-(inbox|sms-gateway)"/.test(HTML));
   assert.ok(!/data-sms-gateway-nav|href="\/settings\/(inbox|sms-gateway)\/"/.test(HTML), "no Settings tab, More tile or link points at the old addresses");
   assert.match(HTML, /<div class="pm-root" id="ibs-sms-root" hidden><\/div>/); assert.match(HTML, /<div class="sg-root" id="sg-root" hidden><\/div>/); assert.match(HTML, /<div class="pm-root" id="ibs-root" hidden><\/div>/);
-  assert.match(HTML, /inbox\.js\?v=20261214qg5/); assert.match(HTML, /dashboard\.js\?v=20261220tp4/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
+  assert.match(HTML, /inbox\.js\?v=20261223cpg/); assert.match(HTML, /dashboard\.js\?v=20261220tp4/); assert.match(HTML, /sms-gateway-settings\.css\?v=20261201b44/);
   const css = cssText(), sg = fs.readFileSync(path.join(JS, "..", "css", "sms-gateway-settings.css"), "utf8");
   assert.ok(!/view-settings-(inbox|sms-gateway)/.test(css + sg), "the card styles follow the card to #ib-settings");
 });
@@ -3528,7 +3528,7 @@ test("SMS nav badge: the More-sheet SMS tile gets the same bubble and aria-label
   const css = fs.readFileSync(path.join(JS, "..", "css", "inbox.css"), "utf8");
   assert.match(css, /body\.dash-app \.sheet-tile \{ position: relative; \}/);
   assert.match(css, /body\.dash-app \.sheet-tile \.ib-nb \{ position: absolute; top: 6px; right: 6px;/);
-  assert.match(HTML, /inbox\.css\?v=20261214qg3/);
+  assert.match(HTML, /inbox\.css\?v=20261223qr1/);
 });
 
 /* ---- The Contact panel's full number and "Update contact" / "Save as contact" (CONTACT-PANEL-EDIT, z8uq9mtbwh) ---- */
@@ -3618,4 +3618,49 @@ test("contact panel: without contacts_available there is no button and the numbe
     assert.ok(panel.textContent.includes("0917 *** 4567"));
     assert.ok(!d.press(panel, "Update contact") && !d.press(panel, "Save as contact"));
   }
+});
+
+/* ---- MAIN GROUP and GROUPS in the Contact panel (CONTACT-PANEL-GROUP, z8uq9mxvz6) ---- */
+const panelRows = (d) => {
+  const kids = d.$("ib-cpane").all((n) => n.tagName === "DT" || n.tagName === "DD"), rows = [];
+  for (let i = 0; i < kids.length; i += 2) rows.push([kids[i].textContent, kids[i + 1].textContent]);
+  return rows;
+};
+const saved = (over = {}) => ({ contacts_available: true, contact_id: "c1", first_name: "Ana", last_name: "Reyes",
+  groups: [{ id: "g1", name: "VIP" }, { id: "g2", name: "Buyers" }], main_group: { kind: "distributor", kind_label: "Distributor", choice: "director" }, ...over });
+
+test("contact panel: a saved contact shows Main group and Groups directly under Mobile", async () => {
+  const d = await openText(textThread(saved()));
+  assert.deepEqual(panelRows(d), [["Mobile", "+63 917 123 4567"], ["Main group", "Distributor"], ["Groups", "VIP, Buyers"], ["Channel", "Text messages (SMS)"]]);
+});
+
+test("contact panel: the Main group is the server's label for each main group, Prospect for none, and None with no groups", async () => {
+  for (const label of ["Prospect", "Affiliate", "Member", "Distributor"]) {
+    const d = await openText(textThread(saved({ main_group: { kind: label.toLowerCase(), kind_label: label }, groups: [] })));
+    assert.deepEqual(panelRows(d).slice(1, 3), [["Main group", label], ["Groups", "None"]], label);
+  }
+  const none = await openText(textThread(saved({ main_group: { kind: "" }, groups: [] })));
+  assert.deepEqual(panelRows(none)[1], ["Main group", "Prospect"]);
+  const labelled = await openText(textThread(saved({ main_group: undefined, main_group_label: "Affiliate" }))); // a distributor's own answer
+  assert.deepEqual(panelRows(labelled)[1], ["Main group", "Affiliate"]);
+  const off = await openText(textThread(saved({ main_group: null }))); // the members screen is off: no main groups exist
+  assert.deepEqual(panelRows(off).map((r) => r[0]), ["Mobile", "Groups", "Channel"]);
+});
+
+test("contact panel: neither row for an unsaved number, or where the contacts are not the signed-in user's", async () => {
+  for (const contact of [saved({ contact_id: null }), saved({ contact_id: "" }), saved({ contacts_available: false }), undefined]) {
+    const d = await openText(textThread(contact));
+    assert.deepEqual(panelRows(d).map((r) => r[0]), ["Mobile", "Channel"]);
+  }
+});
+
+test("contact panel: the rows follow what was saved once the conversation is read again", async () => {
+  const d = await openText(textThread(saved({ contact_id: null })));
+  assert.equal(panelRows(d).length, 2);
+  await d.click(d.press(d.$("ib-cpane"), "Save as contact"));
+  const sheet = d.doc.body.all((n) => n.classList.contains("ce-sheet"))[0];
+  sheet.all((n) => n.tagName === "INPUT" && n.id.endsWith("-first_name"))[0].value = "Ana";
+  d.s.reading = textThread(saved({ main_group: { kind: "member", kind_label: "Member" }, groups: [{ id: "g1", name: "VIP" }] }));
+  await d.click(d.press(sheet, "Save contact"));
+  assert.deepEqual(panelRows(d).slice(1, 3), [["Main group", "Member"], ["Groups", "VIP"]]);
 });

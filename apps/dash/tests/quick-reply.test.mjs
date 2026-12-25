@@ -135,3 +135,11 @@ test("QUICK-REPLY-ICON-GOLD: the dash --ov-gold the bolt takes is a gold in both
   const golds = [...css.matchAll(/--ov-gold: (#[0-9A-Fa-f]{6})/g)].map((m) => m[1].toUpperCase());
   assert.deepEqual([...new Set(golds)].sort(), ["#D9A21B", "#F2C055"]);
 });
+
+/* QUICK-REPLY-SAVE-FIX (ClickUp z8uq9mxvyn): the server's refusal looked like ordinary text in the Santé popup. */
+test("a refusal in the popup is in the error color on both looks", () => {
+  for (const f of [["dash", "public", "assets", "css", "inbox.css"], ["storefronts", "public", "assets", "sante", "css", "pack-sms.css"]]) {
+    const css = fs.readFileSync(path.join(import.meta.dirname, "..", "..", ...f), "utf8");
+    assert.match(css, /#view-inbox \.nq-card \.field-err \{[^}]*color: var\(--err-h\);/, f.at(-1));
+  }
+});

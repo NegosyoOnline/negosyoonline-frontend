@@ -1705,6 +1705,14 @@
       });
     });
   }
+  /* MAIN GROUP and GROUPS (CONTACT-PANEL-GROUP, z8uq9mxvz6): only for a saved contact of the signed-in user. The main group is the Update
+     contact editor's: the API's kind label (a rank reads Distributor; none reads Prospect); no row while the API knows no main groups. */
+  function groupRows(person) {
+    if (!person || person.contact_id == null || person.contact_id === "") return [];
+    var mg = person.main_group, label = person.main_group_label || (mg ? mg.kind_label || "Prospect" : ""), rows = label ? [["Main group", label]] : [];
+    if (Array.isArray(person.groups)) rows.push(["Groups", person.groups.map(function (g) { return g.name; }).join(", ") || "None"]);
+    return rows;
+  }
   function drawContact() {
     var p = byId("ib-cpane"); if (!p || !S) return;
     clear(p);
@@ -1723,6 +1731,7 @@
     var dl = h("dl", "ib-cdl");
     function line(label, value) { if (value) add(dl, h("dt", "", label), h("dd", "", value)); }
     line("Email", d.email); line("Mobile", d.person ? phoneText(d.mobile) : d.mobile);
+    if (d.person && window.NOContactEditor) groupRows(d.person).forEach(function (r) { line(r[0], r[1]); });
     var ch = CHANNEL[d.channel]; line("Channel", ch ? ch.full || ch.label : "");
     add(p, head, who, dl.firstChild ? dl : null, d.person && window.NOContactEditor ? contactButton(d.person) : null);
   }

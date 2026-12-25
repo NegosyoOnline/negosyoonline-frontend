@@ -7,7 +7,7 @@
    .../css/storefront.css (sf-drawer rules), filled per Coach Ed's cart preview. After the sale ended the block is one compact "HAS ENDED" strip (the cleaner choice: no hero or prices that cannot be bought). */
 import { html, safe, type Markup } from "../../lib/html.ts";
 import { PURCHASES_PATH } from "./member.ts";
-import { CAMPAIGN_1212, CAMPAIGN_XMAS, MAX_QTY, countdownParts, countdownTarget, type SaleBundle, type SaleCampaign, type SaleComponent, type SaleGift, type SaleState } from "../../lib/sale-1212.ts";
+import { CAMPAIGN_1212, CAMPAIGN_XMAS, CAMPAIGN_YEAR_END, MAX_QTY, countdownParts, countdownTarget, type SaleBundle, type SaleCampaign, type SaleComponent, type SaleGift, type SaleState } from "../../lib/sale-1212.ts";
 import { asset } from "../../lib/assets.ts";
 import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
 
@@ -81,6 +81,9 @@ export const BUNDLE_PACKSHOTS: Record<string, { file: string; width: number; hei
   "XMAS-A": { file: "img/sale-xmas/bundle-a.webp", width: 1254, height: 1254 },
   "XMAS-B": { file: "img/sale-xmas/bundle-b.webp", width: 1254, height: 1254 },
   "XMAS-C": { file: "img/sale-xmas/bundle-c.webp", width: 1254, height: 1254 },
+  "YE-A": { file: "img/sale-year-end/bundle-a.webp", width: 1254, height: 1254 },
+  "YE-B": { file: "img/sale-year-end/bundle-b.webp", width: 1254, height: 1254 },
+  "YE-C": { file: "img/sale-year-end/bundle-c.webp", width: 1254, height: 1254 },
 };
 
 /** The first catalog photo of a component code across the bundles ("" when the catalog has none). */
@@ -113,6 +116,10 @@ export type CampaignView = {
   campaign: SaleCampaign; title: string; theme: string; hero: HeroImage; heroAlt: string; heroHeading: string;
   countDates: string; discountLabel: string; ctaBefore: string; ctaDuring: string; opensNote: string; bar: string; badge: boolean; cardHeader: boolean;
   trust: [string, string][]; finalTitle: string; finalLine: string; endedLine: string; storageKey: string; purchases: { headline: string; label: string; expired: string; note: string };
+  /** The compact strip after the end (ENDED_TEXT when unset). */
+  overText?: string;
+  /** Cards with a visible name, a quantity selector and a Buy Now button (Year-End, ClickUp z8uq9mykg1). */
+  buyNow?: boolean;
 };
 export const HERO_DESKTOP: HeroImage = { file: "img/12-12-mega-sale-hero-2000x667.webp", width: 2000, height: 667 };
 export const HERO_PHONE: HeroImage | null = null;
@@ -133,14 +140,31 @@ export const VIEW_XMAS: CampaignView = {
   finalTitle: "Give the Gift of Wellness!", finalLine: "December 16–25, 2026 Only · Until Supplies Last", endedLine: "The Christmas Wellness Gift Sale has ended.", storageKey: "no_salexmas_cart_v1",
   purchases: { headline: "Christmas Wellness Gift Sale order", label: "Christmas Wellness Gift Sale", expired: "The payment page expired before payment was made. Place a new order from the Christmas Wellness Gift Sale.", note: "Includes your FREE gifts." },
 };
+/** The Year-End Mega Clearance Sale (Coach Ed, YEAR-END-CLEARANCE-BUILD, 2026-12-26): 75% off, free shipping nationwide, prepaid only, no freebies; art is Coach Ed's supplied 2000x667 banner and the three 1254x1254 bundle images. */
+export const VIEW_YEAR_END: CampaignView = {
+  campaign: CAMPAIGN_YEAR_END, title: "Year-End Mega Clearance Sale", theme: " s12-yearend", hero: { file: "img/sale-year-end/hero-banner-2000x667.webp", width: 2000, height: 667 },
+  heroAlt: "Santé Year-End Mega Clearance, 75% OFF. Biggest discount, last sale of 2026.", heroHeading: "Year-End Mega Clearance Sale: 75% off Santé Barley bundles, December 26 to 31, 2026",
+  countDates: "December 26–31, 2026 Only", discountLabel: "Year-End Discount (75%)", ctaBefore: "VIEW PROMO BUNDLES", ctaDuring: "VIEW PROMO BUNDLES", opensNote: "Opens Dec 26, 12:00 AM", bar: "Shop Our Year-End Clearance Bundles", badge: true, cardHeader: false, buyNow: true,
+  trust: [["percent", "75% OFF Clearance Bundles"], ["truck", "Free Shipping Nationwide"], ["shield", "Secure Checkout"], ["users", "Exclusive for Members & Distributors"]],
+  finalTitle: "Year-End Mega Clearance Sale", finalLine: "December 26–31, 2026 Only · Until Supplies Last", endedLine: "Year-End Clearance Sale Has Ended.", overText: "Year-End Clearance Sale Has Ended.", storageKey: "no_saleyearend_cart_v1",
+  purchases: { headline: "Year-End Mega Clearance Sale order", label: "Year-End Mega Clearance Sale", expired: "The payment page expired before payment was made. Place a new order from the Year-End Mega Clearance Sale.", note: "" },
+};
 /** The view of a campaign (12.12 for anything unknown). */
-export const viewOf = (c: SaleCampaign): CampaignView => (c.key === "xmas" ? VIEW_XMAS : VIEW_1212);
+export const viewOf = (c: SaleCampaign): CampaignView => (c.key === "yearend" ? VIEW_YEAR_END : c.key === "xmas" ? VIEW_XMAS : VIEW_1212);
 
-function addButton(b: SaleBundle, s: SaleState): Markup {
+function addButton(b: SaleBundle, s: SaleState, buyNow = false): Markup {
   if (s.state === "before") return html`<button type="button" class="s12-add" disabled data-s12-add="${b.id}">${startDay(s.starts_at) ? `Available ${startDay(s.starts_at)}` : "Not open yet"}</button>`;
   if (b.sold_out) return html`<button type="button" class="s12-add" disabled data-s12-add="${b.id}">Sold Out</button>`;
   if (!s.eligible) return html`<button type="button" class="s12-add" disabled data-s12-add="${b.id}">Members and distributors only</button>`;
-  return html`<button type="button" class="s12-add" data-s12-add="${b.id}">${icon("cart", "s12-ico s12-ico-btn")}<span>Add to Cart</span></button>`;
+  return html`<button type="button" class="s12-add" data-s12-add="${b.id}">${icon("cart", "s12-ico s12-ico-btn")}<span>${buyNow ? "Buy Now" : "Add to Cart"}</span></button>`;
+}
+
+/** The card's quantity selector (Year-End): the page script reads it when Buy Now is pressed. Shown only where the button can be pressed. */
+function quantity(b: SaleBundle, s: SaleState): Markup {
+  if (s.state !== "during" || !s.eligible || b.sold_out) return html``;
+  return html`<div class="s12-pickrow"><span aria-hidden="true">Quantity</span><div class="s12-qty s12-pick" role="group" aria-label="Quantity of ${b.name}">
+      <button type="button" data-s12-pick="-1" aria-label="Decrease quantity of ${b.name}" disabled>−</button><b data-s12-pick-n="${b.id}" aria-live="polite">1</b><button type="button" data-s12-pick="1" aria-label="Increase quantity of ${b.name}">+</button>
+    </div></div>`;
 }
 
 /** The scalloped red badge shape, one SVG shared by the three cards (16 scallops, white outline). */
@@ -153,14 +177,16 @@ const BADGE = safe((() => {
 function card(b: SaleBundle, s: SaleState, v: CampaignView): Markup {
   const pct = b.retail_centavos > 0 ? Math.round((b.savings_centavos / b.retail_centavos) * 100) : 0;
   return html`<article class="s12-card${v.cardHeader ? "" : " s12-card-bare"}${b.sold_out ? " is-out" : ""}" data-s12-card="${b.id}" aria-labelledby="s12-n-${b.id}">
-  ${v.cardHeader ? html`<header class="s12-card-h"><span class="s12-label">${b.label}</span><h3 id="s12-n-${b.id}">${b.name}</h3></header>` : html`<h3 id="s12-n-${b.id}" class="s12-sr">${b.name}</h3>`}
+  ${v.cardHeader ? html`<header class="s12-card-h"><span class="s12-label">${b.label}</span><h3 id="s12-n-${b.id}">${b.name}</h3></header>` : v.buyNow ? html`` : html`<h3 id="s12-n-${b.id}" class="s12-sr">${b.name}</h3>`}
   <div class="s12-card-b">
     <div class="s12-pic-wrap">${composition(b)}${pct > 0 && v.badge ? html`<span class="s12-badge" role="img" aria-label="${String(pct)} percent off">${BADGE}<b>${String(pct)}%</b><i>OFF</i></span>` : ""}</div>
+    ${v.buyNow ? html`<h3 id="s12-n-${b.id}" class="s12-name">${b.name}</h3>` : ""}
     <p class="s12-desc">${b.description}</p>
     ${b.gifts.length ? html`<p class="s12-gift">${icon("gift", "s12-ico s12-ico-gift")}<span>${giftText(b.gifts)}</span></p>` : ""}
     <p class="s12-prices"><s aria-label="Retail value ${peso(b.retail_centavos)}">${peso(b.retail_centavos)}</s><strong>${peso(b.price_centavos)}</strong></p>
     <p class="s12-save">SAVE ${peso(b.savings_centavos)}</p>
-    ${addButton(b, s)}
+    ${v.buyNow ? quantity(b, s) : ""}
+    ${addButton(b, s, v.buyNow)}
   </div>
 </article>`;
 }
@@ -257,7 +283,7 @@ function drawer(idem: string, v: CampaignView): Markup {
 
 /** The block for the top of the member Home. `idem` is one idempotency key per page view (the order's submit_key). */
 export function saleSection(s: SaleState, now: Date, idem: string, v: CampaignView = VIEW_1212): Markup {
-  if (s.state === "after") return html`<section class="s12 s12-over${v.theme}" id="s12" aria-label="${v.title}"><p role="status">${ENDED_TEXT}</p></section>`;
+  if (s.state === "after") return html`<section class="s12 s12-over${v.theme}" id="s12" aria-label="${v.title}"><p role="status">${v.overText ?? ENDED_TEXT}</p></section>`;
   const data = { phase: s.state, starts_at: s.starts_at, ends_at: s.ends_at, server_now: s.server_now, eligible: s.eligible, reason: s.reason, bundles: s.bundles.map((b) => ({ ...b, packshot: Object.hasOwn(BUNDLE_PACKSHOTS, b.id) ? asset(BUNDLE_PACKSHOTS[b.id].file) : "" })), api: v.campaign.api, max: MAX_QTY, orders: v.campaign.ordersPath, key: v.storageKey, ended: v.endedLine };
   return html`<section class="s12${v.theme}" id="s12" aria-labelledby="s12-h">
 ${hero(v.hero, v === VIEW_1212 ? HERO_PHONE : null, { alt: v.heroAlt, heading: v.heroHeading, id: "s12-h" })}
@@ -274,7 +300,7 @@ ${countdown(s, now, v)}
   </div>
   <ul class="s12-trust">${v.trust.map(([i, t]) => html`<li>${icon(i, "s12-ico s12-ico-trust")}<span>${t}</span></li>`)}</ul>
   <div class="s12-final"><div class="s12-final-in">
-    <h3>${icon(v.theme ? "gift" : "cart", "s12-ico s12-ico-final")}<span>${v.finalTitle}</span></h3>
+    <h3>${icon(v.campaign.key === "xmas" ? "gift" : "cart", "s12-ico s12-ico-final")}<span>${v.finalTitle}</span></h3>
     <p>${v.finalLine}</p><p>Prepaid Only · Free Shipping Nationwide</p>
   </div></div>
 </div>

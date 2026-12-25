@@ -165,6 +165,7 @@
     ids.forEach(function (id) {
       var b = bundleOf(D.bundles, id); if (b) b.sold_out = true;
       var btn = q('[data-s12-add="' + id + '"]'); if (btn) { btn.disabled = true; btn.textContent = "Sold Out"; }
+      var out = q('[data-s12-pick-n="' + id + '"]'); if (out) qa("[data-s12-pick]", out.parentNode).forEach(function (p) { p.disabled = true; });
     });
   }
   function errOf(r) { var e = r && r.data && r.data.error; return e || {}; }
@@ -186,14 +187,26 @@
     return fetch(API + path, opts).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, ok: r.ok, data: d }; }); }).catch(function () { return { status: 0, ok: false, data: {} }; });
   }
 
-  /* ---- add to cart: one bundle, debounced against rapid clicks, never a redirect ---- */
+  /* ---- a card's quantity selector: 1..max, read when its button is pressed ---- */
+  function setPick(out, n) {
+    n = Math.max(1, Math.min(MAX, n));
+    out.textContent = String(n);
+    qa("[data-s12-pick]", out.parentNode).forEach(function (b) { b.disabled = b.getAttribute("data-s12-pick") === "-1" ? n <= 1 : n >= MAX; });
+  }
+  qa("[data-s12-pick]").forEach(function (btn) {
+    btn.addEventListener("click", function () { var out = q("[data-s12-pick-n]", btn.parentNode); if (out) setPick(out, Math.floor(Number(out.textContent)) + Number(btn.getAttribute("data-s12-pick"))); });
+  });
+
+  /* ---- add to cart: debounced against rapid clicks, never a redirect ---- */
   qa("[data-s12-add]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var id = btn.getAttribute("data-s12-add"), b = bundleOf(D.bundles, id);
       if (!canBuy || !b || b.sold_out || locked[id]) return;
       locked[id] = true; setTimeout(function () { locked[id] = false; }, 500);
-      setQty(id, qtyOf(id) + 1);
-      track("AddToCart", { content_type: "product", content_ids: [id], content_name: b.name, quantity: 1, value: b.price_centavos / 100, currency: "PHP" }, "atc");
+      var picked = q('[data-s12-pick-n="' + id + '"]'), n = picked ? Math.max(1, Math.min(MAX, Math.floor(Number(picked.textContent)) || 1)) : 1; /* a card with a quantity selector adds that many */
+      setQty(id, qtyOf(id) + n);
+      if (picked) setPick(picked, 1);
+      track("AddToCart", { content_type: "product", content_ids: [id], content_name: b.name, quantity: n, value: b.price_centavos * n / 100, currency: "PHP" }, "atc");
       openDrawer(); /* TWCinc's Sante merchant flow: every Add to Cart opens the slide-in basket at once, showing the line just added */
     });
   });

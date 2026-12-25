@@ -142,7 +142,7 @@ test("Add to Cart opens the cart slider (TWCinc flow) and there is no toast anyw
   const css = readFileSync(path.join(dir, "css/sale-1212.css"), "utf8");
   const out = saleSection(state(), new Date("2026-12-12T02:00:00Z"), "i").value;
   const handler = js.slice(js.indexOf('qa("[data-s12-add]")'), js.indexOf("the drawer: focus stays inside"));
-  assert.match(handler, /setQty\(id, qtyOf\(id\) \+ 1\);\s*track\("AddToCart"[^\n]*\n\s*openDrawer\(\);/);
+  assert.match(handler, /setQty\(id, qtyOf\(id\) \+ n\);[^]*?\s*track\("AddToCart"[^\n]*\n\s*openDrawer\(\);/);
   assert.doesNotMatch(handler, /Toast/);
   assert.doesNotMatch(out, /s12-toast/);
   assert.doesNotMatch(js, /toast|Toast/);

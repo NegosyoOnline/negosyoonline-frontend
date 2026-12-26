@@ -71,3 +71,18 @@ test("the read-only funnel by keyboard: Enter, Space and arrows open it, arrows 
   assert.equal(d.select.value, "");
   assert.deepEqual(d.rows.map((r: any) => r.hidden), [false, false]);
 });
+
+test("TWC dark mode: member-twc.css gives the Partnership screens a dark navy tint, light ink and a light blue --link, readable on the funnel box, the chips and the selected row", () => {
+  const css = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "sante", "css", "member-twc.css"), "utf8");
+  const block = css.match(/html\[data-theme="dark"\] body\.twc-brand \.phq \.sms-app \{([^}]*)\}/)?.[1] ?? "";
+  const token = (name: string) => block.match(new RegExp(`${name}: (#[0-9a-f]{6});`))?.[1] ?? "";
+  const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const tint = token("--sante-green-tint");
+  assert.ok(ratio("#e6ede9", tint) >= 4.5, "box and chip text (--text in dark) on the tint");
+  assert.ok(ratio(token("--sante-green-ink"), tint) >= 4.5);
+  assert.equal(token("--sante-highlight-bg"), tint);
+  assert.ok(ratio(token("--link"), "#17201b") >= 4.5, "--link on the dark card");
+  const on = css.match(/\.ct-seg-b\.is-on \{ background: (#[0-9a-f]{6}); color: #fff; \}/)?.[1] ?? "";
+  assert.ok(ratio("#ffffff", on) >= 4.5, "the selected chip");
+});

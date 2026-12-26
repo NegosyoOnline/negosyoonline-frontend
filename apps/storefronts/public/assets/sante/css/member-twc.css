@@ -42,3 +42,10 @@ body.twc-brand .phq .rr-step.done .rr-dot, html[data-theme="dark"] body.twc-bran
 body.twc-brand .phq .rr-step.current .rr-dot, html[data-theme="dark"] body.twc-brand .phq .rr-step.current .rr-dot { border-color: #e1c340; box-shadow: 0 0 0 4px rgb(225 195 64 / .4); }
 body.twc-brand .phq .rr-step.done + .rr-step.done::before, body.twc-brand .phq .rr-step.done + .rr-step.current::before { background: #e1c340; }
 body.twc-brand .phq .rr-you { color: #e1c340; }
+/* Dark mode, Partnership's ported dash screens only (PARTNERSHIP-DROPDOWN-SOP, ClickUp z8uq9mymqj). The tints and inks above are light values and the Santé dark tokens cannot reach past them, and the TWC navy
+   --sante-green is unreadable as --link on a dark card: the funnel box, its selected row and the stage chips take a dark navy tint with light ink. Scoped to .phq .sms-app, so the other TWC pages are unchanged. */
+html[data-theme="dark"] body.twc-brand .phq .sms-app {
+  --sante-green-tint: #1c2554; --sante-green-ink: #c5cae9; --sante-highlight-bg: #1c2554; --sante-highlight-ink: #c5cae9; --link: #9db4ff; --link-hover: #c5d3ff;
+}
+html[data-theme="dark"] body.twc-brand .phq .sms-app .jr-root .jr-pr-chip:hover { color: #c5d3ff; }
+html[data-theme="dark"] body.twc-brand .phq .sms-app .jr-root .jr-pr-chip.is-on, html[data-theme="dark"] body.twc-brand .phq .sms-app .jr-root .ct-seg-b.is-on { background: #3949ab; color: #fff; }

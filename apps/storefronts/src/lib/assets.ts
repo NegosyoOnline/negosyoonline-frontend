@@ -23,7 +23,7 @@ const VERSIONS: Record<string, string> = {
   "img/twc-founder-elijah.webp": "de7679df", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
   "img/twc-founder-jaymie.webp": "0400d656", // TWC Inc founder photo, from the TWC Inc site (ClickUp z8uq9mte7t)
   "img/twc-primary-logo.svg": "887a242b", // Coach Ed's primary logo, tagline and white background removed, cropped, original colours (ClickUp z8uq9mte7t, TWC-LAUNCH-PRIMARY-LOGO)
-  "css/member-twc.css": "05a2ebc2", // this storefront's own file: the TWC brand on the member sign-in and dashboard chrome (ClickUp z8uq9mte7t, round 2)
+  "css/member-twc.css": "99c8e645", // this storefront's own file: the TWC brand on the member sign-in and dashboard chrome (ClickUp z8uq9mte7t, round 2)
   "css/twc.css": "658bb296", // this storefront's own file: the TWC team site (ClickUp z8uq9mte7t)
   "img/sale-1212/bundle-c-canister-plus-4-sb10.webp": "7a135fae", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
   "img/sale-1212/bundle-b-8x-sb10.webp": "2d18b811", // Coach Ed's own composed bundle packshot, 12.12 Mega Sale (ClickUp z8uq9mr0fk), 3:2, shown as is
@@ -259,7 +259,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-media.css": "4b7c0d27", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "1ceff7c8", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
   "css/pack-partnership.css": "b0e1b1b1", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
-  "js/pack-partnership.js": "232b23da", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
+  "js/pack-partnership.js": "531a3151", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pic-base.css": "4f16140c", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/pic-shell.css": "6ffa6f83", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)
   "css/pic-catalog.css": "6d5c7c5e", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)

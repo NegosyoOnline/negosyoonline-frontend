@@ -49,3 +49,5 @@ html[data-theme="dark"] body.twc-brand .phq .sms-app {
 }
 html[data-theme="dark"] body.twc-brand .phq .sms-app .jr-root .jr-pr-chip:hover { color: #c5d3ff; }
 html[data-theme="dark"] body.twc-brand .phq .sms-app .jr-root .jr-pr-chip.is-on, html[data-theme="dark"] body.twc-brand .phq .sms-app .jr-root .ct-seg-b.is-on { background: #3949ab; color: #fff; }
+/* The count badges of the left Partnership menu: their dark ink is --sante-green-ink, navy on the TWC body. */
+html[data-theme="dark"] body.twc-brand .phq .sec-count { color: #c5cae9; }

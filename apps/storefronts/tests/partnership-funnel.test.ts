@@ -85,4 +85,6 @@ test("TWC dark mode: member-twc.css gives the Partnership screens a dark navy ti
   assert.ok(ratio(token("--link"), "#17201b") >= 4.5, "--link on the dark card");
   const on = css.match(/\.ct-seg-b\.is-on \{ background: (#[0-9a-f]{6}); color: #fff; \}/)?.[1] ?? "";
   assert.ok(ratio("#ffffff", on) >= 4.5, "the selected chip");
+  const badge = css.match(/html\[data-theme="dark"\] body\.twc-brand \.phq \.sec-count \{ color: (#[0-9a-f]{6}); \}/)?.[1] ?? "";
+  for (const bg of ["#22302a", "#17201b"]) assert.ok(ratio(badge, bg) >= 4.5, "the menu count badges, resting and on the open item");
 });

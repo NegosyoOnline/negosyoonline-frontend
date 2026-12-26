@@ -73,14 +73,15 @@
     window.addEventListener("hashchange", function () { show(location.hash.replace("#", "")); });
   } else toBody();
 
-  /* The house dropdown for the member's funnel filter: the same box and keys as the owner's list (owner-dash.js combo(), itself from dash products.js),
-     which this page does not load. The native select stays in the page, hidden, as the source of truth. Opening it selects nothing. textContent only. */
+  /* The house dropdown for the member's funnel filter: the same box as the owner's list (owner-dash.js combo(), itself from dash products.js), which this
+     page does not load. It is a filter with a real default over a short list, so it is read-only: no typing filter, no phone keyboard; it opens on a click,
+     Enter, Space or an arrow key. The native select stays in the page, hidden, as the source of truth. Opening it selects nothing. textContent only. */
   function mk(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function combo(select, label) {
     var wrap = mk("div", "ib-combo"), box = mk("div", "ib-combo-box"), panel = mk("div", "ib-combo-panel"), rows = [], active = -1;
     var input = mk("input", "ib-combo-input");
-    input.type = "text"; input.setAttribute("role", "combobox"); input.setAttribute("autocomplete", "off"); input.setAttribute("spellcheck", "false"); input.setAttribute("aria-label", label);
-    input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-expanded", "false"); input.setAttribute("aria-controls", select.id + "-list");
+    input.type = "text"; input.readOnly = true; input.setAttribute("inputmode", "none"); input.setAttribute("role", "combobox"); input.setAttribute("aria-label", label);
+    input.setAttribute("aria-expanded", "false"); input.setAttribute("aria-controls", select.id + "-list");
     panel.id = select.id + "-list"; panel.setAttribute("role", "listbox");
     select.parentNode.insertBefore(wrap, select);
     select.classList.add("ib-combo-native"); select.setAttribute("tabindex", "-1"); select.setAttribute("aria-hidden", "true");
@@ -99,16 +100,14 @@
       rows.forEach(function (r, n) { r.classList.toggle("is-active", n === i); });
       if (i >= 0) input.setAttribute("aria-activedescendant", rows[i].id); else input.removeAttribute("aria-activedescendant");
     }
-    function draw(q) {
+    function draw() {
       panel.textContent = ""; rows = [];
       opts().forEach(function (op) {
-        if (q && op.textContent.toLowerCase().indexOf(q) < 0) return;
         var on = op.value === select.value, row = mk("div", "ib-combo-opt" + (on ? " is-selected" : ""), op.textContent);
         row.id = select.id + "-opt-" + rows.length; row.setAttribute("role", "option"); row.setAttribute("aria-selected", String(on));
         row.addEventListener("click", function () { select.value = op.value; input.value = chosen(); select.dispatchEvent(new Event("change", { bubbles: true })); shut(); input.focus(); home(); });
         rows.push(row); panel.appendChild(row);
       });
-      if (!rows.length) panel.appendChild(mk("div", "ib-combo-opt is-disabled", "No matches"));
       mark(-1);
     }
     function place() {
@@ -123,7 +122,7 @@
     function show() {
       if (isOpen()) return;
       wrap.classList.add("is-open"); input.setAttribute("aria-expanded", "true");
-      draw(""); place();
+      draw(); place();
       window.addEventListener("resize", place); document.addEventListener("scroll", onScroll, true); document.addEventListener("click", onDoc);
     }
     function shut() {
@@ -133,12 +132,10 @@
     box.addEventListener("click", function () { show(); input.focus(); });
     select.addEventListener("change", function () { input.value = chosen(); home(); });
     input.addEventListener("blur", home);
-    input.addEventListener("input", function () { show(); draw(input.value.trim().toLowerCase()); });
     input.addEventListener("keydown", function (e) {
-      if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && input.value !== "" && input.value === chosen()) input.value = "";
       if (e.key === "Tab") { shut(); return; }
       if (e.key === "Escape" && isOpen()) { e.preventDefault(); e.stopPropagation(); shut(); return; }
-      if (e.key === "Enter") { e.preventDefault(); if (active >= 0) rows[active].click(); else show(); return; }
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (active >= 0) rows[active].click(); else if (isOpen()) shut(); else show(); return; }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
       if (!isOpen()) { show(); return; }
@@ -151,7 +148,7 @@
   /* search + chips (+ the funnel on Prospects): each table filters its own rows */
   ["prospects", "team"].forEach(function (key) {
     var body = root.querySelector("[data-phq-body='" + key + "']");
-    if (!body) return;
+    /* a list with no rows yet has no table body; its filters are still wired (the funnel must be the house dropdown, never the native menu) */
     var search = root.querySelector("[data-phq-search='" + key + "']");
     var chips = root.querySelector("[data-phq-chips='" + key + "']");
     var none = root.querySelector("[data-phq-none='" + key + "']");
@@ -161,7 +158,7 @@
     function apply() {
       var q = search ? search.value.trim().toLowerCase() : "";
       var shown = 0;
-      body.querySelectorAll("[data-phq-row]").forEach(function (r) {
+      if (body) body.querySelectorAll("[data-phq-row]").forEach(function (r) {
         var ok = (!chip || r.getAttribute(attr) === chip) && (!funnel || r.getAttribute("data-funnel") === funnel) && (!q || (r.getAttribute("data-text") || "").indexOf(q) !== -1);
         r.hidden = !ok;
         if (ok) shown += 1;

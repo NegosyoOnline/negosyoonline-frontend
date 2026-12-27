@@ -64,9 +64,9 @@ ${f.code ? html`<p class="pp-mb-error" role="alert">${f.code}</p>` : ""}
 <button class="btn" type="submit" data-pp-busy-label="Verifying&hellip;">Verify</button>
 </form>`}
 <div class="sc-alts"><p class="sc-alts-h">Didn&rsquo;t receive the OTP?</p><div class="sc-alts-row">
-<form method="post" action="${SIGN_IN_PATH}">
+<form method="post" action="${SIGN_IN_PATH}" data-pp-busy-msg="Sending OTP&hellip;">
 ${FLOW}
-<button class="btn ghost sc-alt" type="submit" name="action" value="resend"${m.resend_in ? html` disabled data-pp-count="${m.resend_in}"` : ""}><span>Send a new code<b data-pp-count-label>${m.resend_in ? ` (${m.resend_in}s)` : ""}</b></span></button>
+<button class="btn ghost sc-alt" type="submit" data-pp-busy-label="Sending OTP&hellip;" name="action" value="resend"${m.resend_in ? html` disabled data-pp-count="${m.resend_in}"` : ""}><span>Send a new code<b data-pp-count-label>${m.resend_in ? ` (${m.resend_in}s)` : ""}</b></span></button>
 </form>
 </div></div>
 <form method="post" action="${SIGN_IN_PATH}" class="sc-center sc-back">
@@ -108,10 +108,10 @@ ${f.code ? html`<p class="pp-mb-error" role="alert">${f.code}</p>` : ""}
 <button class="btn" type="submit" data-pp-busy-label="Verifying&hellip;">Verify</button>
 </form>`}
 <div class="sc-alts"><p class="sc-alts-h">Didn&rsquo;t receive the code?</p><div class="sc-alts-row">
-<form method="post" action="${SIGN_IN_PATH}">
+<form method="post" action="${SIGN_IN_PATH}" data-pp-busy-msg="Sending OTP&hellip;">
 ${FLOW}
 ${carry(m)}
-<button class="btn ghost sc-alt" type="submit" name="action" value="email_send"${m.resend_in ? html` disabled data-pp-count="${m.resend_in}"` : ""}><span>Send a new code<b data-pp-count-label>${m.resend_in ? ` (${m.resend_in}s)` : ""}</b></span></button>
+<button class="btn ghost sc-alt" type="submit" data-pp-busy-label="Sending OTP&hellip;" name="action" value="email_send"${m.resend_in ? html` disabled data-pp-count="${m.resend_in}"` : ""}><span>Send a new code<b data-pp-count-label>${m.resend_in ? ` (${m.resend_in}s)` : ""}</b></span></button>
 </form>
 </div></div>
 <form method="post" action="${SIGN_IN_PATH}" class="sc-center sc-back">

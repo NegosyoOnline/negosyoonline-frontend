@@ -11,6 +11,9 @@
 .sc-card .btn:hover { background: var(--sante-green-hover); border-color: var(--sante-green-hover); }
 .sc-card .btn.ghost { background: #fff; color: var(--sante-green-hover); }
 .sc-card .link-btn { color: var(--sante-green-hover); }
+/* OTP-BUTTON-BUSY: a sending button is disabled but must not look dead, unlike one that waits out its countdown (pack-dashboard-shell.css). */
+.sc-card .btn.ghost.sc-alt[aria-busy="true"]:disabled { border-color: currentColor; background: #fff; color: var(--sante-green-hover); cursor: progress; }
+html[data-theme="dark"] .sc-card .btn.ghost.sc-alt[aria-busy="true"]:disabled { background: var(--card); color: var(--sante-green-on-dark); }
 .sc-phone:focus-within { border-color: var(--sante-green); box-shadow: 0 0 0 3px rgb(10 161 74 / .2); }
 .sc-card .otp-box:focus { border-color: var(--sante-green); }
 .sc-card .otp-resend-btn { color: var(--sante-green-hover); }

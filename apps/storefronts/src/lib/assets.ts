@@ -66,7 +66,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-home.js": "db367a6b",
   "js/contact-form.js": "e1bebee9", // this storefront's own file, not one of the approved TWCinc files
   "css/sante-tokens.css": "0fcc908b", // this storefront's own file: the one Santé green (--sante-green and its hover, dark, tint, ink and highlight tokens), loaded first on every Santé document
-  "css/sante-overrides.css": "b2bd1f25", // this storefront's own file: the Santé green over the byte-identical TWCinc sheets, loaded after them
+  "css/sante-overrides.css": "983c1866", // this storefront's own file: the Santé green over the byte-identical TWCinc sheets, loaded after them
   "css/pack-landing.min.css": "e84ee767",
   "css/pack-footer.min.css": "717c64da",
   "css/pack-registration.css": "488877e1",
@@ -86,7 +86,7 @@ const VERSIONS: Record<string, string> = {
   "js/contact-editor.js": "27e47fc2", // the one contact editor, the same file as the dash's (ClickUp z8uq9mtbwh)
   "js/phone-box.js": "6c8d9e3e", // this storefront's own file: the +63 mobile box for forms a script builds (window.NOPhone) and for input[data-pp-phone] (ClickUp z8uq9mqb9a, MOBILE-INPUTS); pack-phone.js stays the TWCinc copy
   "js/pack-otp.js": "08e878d8",
-  "js/pack-busy.js": "cd6351f6",
+  "js/pack-busy.js": "a96789c9",
   "js/pack-code-timer.js": "b2ed15b7",
   "js/pack-dashboard.js": "582e7cca",
   "js/pack-lock.js": "ca426504", // this storefront's own file: the rejection dialog's script, inline in TWCinc

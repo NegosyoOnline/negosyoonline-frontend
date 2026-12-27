@@ -386,7 +386,7 @@ function bar(v: Chrome, member: string | null, current: string): Markup {
 /** A member page: the base document, with the Santé bar and footer around `content`. `member` is the signed-in
     member's name ("" when the name is empty), or null on a signed-out page (the sign-in page). */
 export function memberDocument(
-  v: Chrome, args: { title: string; member: string | null; current: string; content: Markup; scripts: string[]; styles?: string[] },
+  v: Chrome, args: { title: string; member: string | null; current: string; content: Markup; scripts: string[]; styles?: string[]; head?: Markup },
 ): Markup {
   const signedIn = args.member !== null;
   /* The popup is for the dashboard proper: the gate and step pages (confirm email, registration form, final username: current "") never carry it. */
@@ -396,7 +396,7 @@ export function memberDocument(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1${signedIn ? ", viewport-fit=cover" : ""}">
-<meta name="robots" content="noindex">
+<meta name="robots" content="noindex">${args.head ?? ""}
 ${pwaHead(v.pwa)}${v.brand === "twc" ? twcIconHead(v.pwa) : ""}
 <title>${args.title} | ${v.store_name}</title>
 <style>${safe(MEMBER_BASE_CSS)}</style>
@@ -600,13 +600,15 @@ ${fe ? html`<p class="err" id="contact-msg" role="alert">${fe}</p>` : ""}
 
 export const SIGN_IN_SCRIPTS = ["js/pack-otp.js", "js/pack-busy.js", "js/pack-code-timer.js"];
 
-export function signInDocument(v: Chrome, m: SignInModel): Markup {
+/** `head`: the link preview tags of the member site's sign-in page (src/lib/seo.ts). */
+export function signInDocument(v: Chrome, m: SignInModel, head?: Markup): Markup {
   const picker = m.step === "contact";
   return memberDocument(v, {
     title: m.next === "orders" ? "Track Your Orders" : "Member Login",
     member: null,
     current: "",
     content: signInBody(m),
+    head,
     scripts: picker ? [...SIGN_IN_SCRIPTS, "js/phone-box.js", "js/pack-select.js", "js/signin-country.js"] : SIGN_IN_SCRIPTS, // the country picker (the house dropdown) and the mobile box
     styles: picker ? ["css/pack-select.css", "css/signin-country.css"] : ["css/signin-country.css"], // the code and username steps too: the K6 focus look of the boxes
   });

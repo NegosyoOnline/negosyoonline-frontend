@@ -10,7 +10,7 @@ export async function GET(request: Request): Promise<Response> {
   const site = await siteFor(request);
   const host = servedHost(request);
   if (!site || !host) return neutralNotFound();
-  return new Response(robotsText(host), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  return new Response(robotsText(host, site.member_site === true), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
 export {

@@ -772,9 +772,10 @@ test("a store without the Messenger tab: no third tab, nothing enabled, not one 
   assert.ok(!t.s.calls.some((c) => /messenger/.test(c)));
 });
 
-test("the menu bubble and the tabs share one count: Messenger is read and added only after enable", async () => {
-  const urls: string[] = [];
-  const attrs: Record<string, string> = { "data-phq": "store-inbox-tab", "aria-current": "page" };
+/* pack-partnership.js's bubble part alone on one Partnership page: `inbox` is the Inbox page (aria-current, the 60 s re-read), `flag` the key in the unread answers */
+function bubblePage(inbox: boolean, flag: boolean) {
+  const urls: string[] = []; const timers = new Map<number, () => void>(); let next = 0;
+  const attrs: Record<string, string> = { "data-phq": "store-inbox-tab", ...(inbox ? { "aria-current": "page" } : {}) };
   let bubble: { textContent: string; hidden: boolean; className: string } | null = null;
   const anchor = {
     getAttribute: (k: string) => attrs[k] ?? null, setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: (k: string) => { delete attrs[k]; },
@@ -786,22 +787,57 @@ test("the menu bubble and the tabs share one count: Messenger is read and added 
   };
   const window: Record<string, unknown> = { addEventListener() {} };
   const context = vm.createContext({
-    window, document, location: { search: "", hash: "", pathname: "/" }, console, Promise, setTimeout: () => 0, clearTimeout() {}, CustomEvent: class {},
-    fetch: (url: string) => { urls.push(url); const n = /messenger/.test(url) ? 4 : /sms/.test(url) ? 1 : 2; return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ count: n }) }); },
+    window, document, location: { search: "", hash: "", pathname: "/" }, console, Promise, CustomEvent: class {},
+    setTimeout: (fn: () => void) => { timers.set(++next, fn); return next; }, clearTimeout: (id: number) => { timers.delete(id); },
+    fetch: (url: string) => { urls.push(url); const count = /messenger/.test(url) ? 4 : /sms/.test(url) ? 1 : 2; return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(flag ? { count, messenger_available: true } : { count }) }); },
   });
   const src = readFileSync(path.join(PUBLIC, "js", "pack-partnership.js"), "utf8");
   vm.runInContext(src.slice(src.indexOf("/* The unread count bubbles of the Partnership menu")), context);
+  const channels = () => urls.map((u) => u.split("channel=")[1]).sort();
+  return { urls, timers, channels, total: () => bubble!.textContent, api: () => window.NOPartnerUnread as { get(): Record<string, number>; enable(c: string): void; set(c: string, n: number): void } };
+}
+
+test("a non-Inbox page: the unread answers' messenger_available adds the Messenger count once; without the key the requests and total are as before", async () => {
+  const on = bubblePage(false, true);
   await settle();
-  const counts = window.NOPartnerUnread as { get(): Record<string, number>; enable(c: string): void; set(c: string, n: number): void };
-  assert.ok(!urls.some((u) => /messenger/.test(u)), "no extra request");
+  assert.deepEqual(on.channels(), ["email", "messenger", "sms"], "one read each");
+  assert.deepEqual({ ...on.api().get() }, { sms: 1, email: 2, messenger: 4 });
+  assert.equal(on.total(), "7");
+  assert.equal(on.timers.size, 0, "no polling off the Inbox page");
+  const off = bubblePage(false, false);
+  await settle();
+  assert.deepEqual(off.channels(), ["email", "sms"]);
+  assert.deepEqual({ ...off.api().get() }, { sms: 1, email: 2 });
+  assert.equal(off.total(), "3");
+});
+
+test("the Inbox page with both sources (the unread answer and the tab's own enable): one Messenger read, counted once, one timer", async () => {
+  const t = bubblePage(true, true);
+  t.api().enable("messenger"); /* the tab's enable before the first answers are in */
+  await settle();
+  t.api().enable("messenger"); await settle(); /* and again after them */
+  assert.deepEqual(t.channels(), ["email", "messenger", "sms"]);
+  assert.equal(t.total(), "7");
+  assert.equal(t.timers.size, 1);
+  t.urls.length = 0;
+  [...t.timers.values()][0](); await settle(); /* the 60 s re-read */
+  assert.deepEqual(t.channels(), ["email", "messenger", "sms"]);
+  assert.equal(t.total(), "7");
+});
+
+test("the menu bubble and the tabs share one count: Messenger is read and added only after enable", async () => {
+  const page = bubblePage(true, false);
+  await settle();
+  const counts = page.api();
+  assert.ok(!page.urls.some((u) => /messenger/.test(u)), "no extra request");
   assert.deepEqual({ ...counts.get() }, { sms: 1, email: 2 });
   counts.set("messenger", 9);
-  assert.equal(bubble!.textContent, "3");
+  assert.equal(page.total(), "3");
   counts.enable("messenger"); await settle();
   assert.deepEqual({ ...counts.get() }, { sms: 1, email: 2, messenger: 4 });
-  assert.equal(bubble!.textContent, "7");
+  assert.equal(page.total(), "7");
   counts.set("messenger", 0);
-  assert.equal(bubble!.textContent, "3");
+  assert.equal(page.total(), "3");
 });
 
 test("the card's subtitle names Messenger only where its tab is open; every other store keeps the page's own words", async () => {

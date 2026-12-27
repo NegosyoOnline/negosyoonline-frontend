@@ -206,7 +206,7 @@
      under Inbox. A refused read (the email count may answer 4xx until the backend has it, or the email switch is off) counts as 0; a failed one (offline, 5xx) keeps the last count.
    - A distributor's own SMS Marketing item (data-phq sms-tab) keeps its text count, read once from the member's own SMS proxy; the SMS page itself is skipped (its script draws and refreshes it).
    - window.NOPartnerUnread { get, set(channel, n), refresh } is the one place the counts live: the Inbox page (store-inbox.js, store-inbox-hub.js) reads and feeds it, so the menu bubble and
-     the platform tab bubbles always agree (Messenger joins the counts and the sum only after enable("messenger"), which the Inbox page calls where that tab is open); a change is announced as the "no-unread" event on the document. The same .sec-count badge as Academy and Media Library; no bubble at 0; 99+ above 99. */
+     the platform tab bubbles always agree (Messenger joins the counts and the sum only after enable("messenger"): called here when an unread answer says messenger_available, which the server sends only while Messenger is on, and by the Inbox page where that tab is open); a change is announced as the "no-unread" event on the document. The same .sec-count badge as Academy and Media Library; no bubble at 0; 99+ above 99. */
 (function () {
   function cap(n) { return n > 99 ? "99+" : String(n); }
   function paint(a, n, name) {
@@ -239,7 +239,7 @@
   /* the owner's Inbox item: texts plus emails */
   var inbox = pick('a[data-phq="store-inbox-tab"]', "store-inbox-tab");
   if (!inbox.length) return;
-  var counts = { sms: 0, email: 0 }, seq = 0, timer = null;
+  var counts = { sms: 0, email: 0 }, seq = 0, mseq = 0, timer = null; /* mseq: a newer Messenger number than a read still on its way */
   function all() { var o = { sms: counts.sms, email: counts.email }; if ("messenger" in counts) o.messenger = counts.messenger; return o; }
   function announce() {
     inbox.forEach(function (a) { paint(a, counts.sms + counts.email + (counts.messenger || 0), "Inbox"); });
@@ -249,13 +249,17 @@
   function read(channel) {
     return fetch("/dashboard/store/api/inquiries/unread/?channel=" + channel, { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) {
-        if (r.ok) return r.json().then(function (d) { return clean(d && d.count); }, function () { return null; });
+        if (r.ok) return r.json().then(function (d) {
+          if (d && d.messenger_available === true) window.NOPartnerUnread.enable("messenger");
+          return clean(d && d.count);
+        }, function () { return null; });
         return r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 429 ? 0 : null; /* refused: 0; anything else: keep the last count */
       })
       .catch(function () { return null; });
   }
   function refresh() {
     var mine = ++seq, names = Object.keys(counts);
+    if ("messenger" in counts) mseq++;
     return Promise.all(names.map(read)).then(function (r) {
       if (mine !== seq) return;
       names.forEach(function (name, i) { if (r[i] !== null) counts[name] = r[i]; });
@@ -274,11 +278,15 @@
     get: all,
     enable: function (channel) {
       if (channel !== "messenger" || "messenger" in counts) return;
-      counts.messenger = 0; refresh().then(arm, arm);
+      counts.messenger = 0;
+      /* only the Messenger count is read; the 60 s re-read (Inbox page) includes it from then on */
+      var mine = ++mseq;
+      read("messenger").then(function (n) { if (n === null || mine !== mseq) return; counts.messenger = n; announce(); });
     },
     set: function (channel, n) {
       if (!Object.prototype.hasOwnProperty.call(counts, channel)) return;
       seq++; /* a read still on its way is older than this */
+      if (channel === "messenger") mseq++;
       counts[channel] = clean(n); announce();
     },
     refresh: refresh

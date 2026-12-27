@@ -150,11 +150,15 @@ const UPDATED = "This bundle has been updated. Refresh the page to see the new b
 const NOTICE = "A bundle in your cart has been updated. Please add the new bundle to your cart.";
 const QUOTE_OK: Reply = { status: 200, body: { retail_total_centavos: 560000, discount_centavos: 420000, total_centavos: 140000, fingerprint: "fp_1" } };
 const REFUSED: Reply = { status: 409, body: { error: { code: "bundle_updated", message: UPDATED, fields: { bundles: ["YE-A6"] } } } };
-type Node = ReturnType<ReturnType<typeof makeDocument>["createElement"]>;
+type Node = {
+  hidden: boolean; disabled: boolean; value: string; textContent: string;
+  setAttribute(k: string, v: string): void; fire(type: string): void;
+  querySelector(sel: string): Node | null; querySelectorAll(sel: string): Node[];
+};
 
 /** The page script on a stand-in page: every element it asks for by selector is made once and kept. */
-function page(saved: Record<string, number> | null, replies: { quote?: Reply[]; place?: Reply[] } = {}) {
-  const doc = makeDocument();
+function page(saved: Partial<Record<string, number>> | null, replies: { quote?: Reply[]; place?: Reply[] } = {}) {
+  const doc = makeDocument() as unknown as { createElement(tag: string): Node };
   const found = new Map<string, Node>();
   const get = (sel: string): Node => {
     if (!found.has(sel)) {

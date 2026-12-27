@@ -50,6 +50,15 @@ function failedModel(over: Partial<SignInModel>): SignInModel {
   return signInModel({ ...over, error_code: "unavailable", error_message: TRY_AGAIN });
 }
 
+/** A good sign-in: the session goes in this host's own cookie and the browser is sent on. */
+function signedInAs(request: Request, token: string, to: string): Response {
+  const response = redirect(to);
+  setCookie(response, request, MEMBER, token, MEMBER_MAX_AGE);
+  clearCookie(response, request, MEMBER_PRE);
+  clearCookie(response, request, CHECKOUT);
+  return response;
+}
+
 export async function GET(request: Request): Promise<Response> {
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
@@ -117,11 +126,7 @@ export async function POST(request: Request): Promise<Response> {
       const { model, status } = refused(result, { step: "code", next: key, sent_to: carried, sent_via: via, email_after: emailOk });
       return page(request, site, model, status);
     }
-    const response = redirect(nextTarget(key));
-    setCookie(response, request, MEMBER, result.token, MEMBER_MAX_AGE);
-    clearCookie(response, request, MEMBER_PRE);
-    clearCookie(response, request, CHECKOUT);
-    return response;
+    return signedInAs(request, result.token, nextTarget(key));
   }
 
   if (action === "username") {
@@ -155,6 +160,10 @@ export async function POST(request: Request): Promise<Response> {
   else result = await memberSignInAcceptEmail(withBinding, c);
 
   if (result.state === "unavailable") return neutralNotFound();
+  /* Django answered the first request with a session: the same cookie as after a good code. With nowhere asked for, the Inbox. */
+  if (action === "request" && result.state === "ok" && "token" in result && typeof result.token === "string") {
+    return signedInAs(request, result.token, key ? nextTarget(key) : nextTarget("store-inbox"));
+  }
   let response: Response;
   if (result.state === "ok") {
     const answer: SignInAnswer = result;

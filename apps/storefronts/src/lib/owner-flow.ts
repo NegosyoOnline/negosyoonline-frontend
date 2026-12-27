@@ -14,7 +14,7 @@ import { redirect } from "./member.ts";
 import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { ccModuleAssets, commandCenterContent } from "../views/sante/command-center.ts";
-import { chrome, COMMAND_CENTER_PATH, memberDocument } from "../views/sante/member.ts";
+import { chrome, COMMAND_CENTER_PATH, memberDocument, SIGN_IN_PATH } from "../views/sante/member.ts";
 import { CONTACTS_STYLES, EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, LEGACY_SCRIPTS, LEGACY_STYLES, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeSmsContent } from "../views/sante/owner.ts";
 
 /** The Orders item's scripts: the Orders page's own, without its boot script (store-boot.js started the screen at load; in the Command Center js/pack-partnership.js starts it when the item opens). */
@@ -65,6 +65,8 @@ export const STORE_INBOX_ENABLED = true;
 /** GET /dashboard/partnership/store-inbox/: the owner's Inbox, a page of the Partnership frame: the platform tabs SMS | Email over the Inbox screen of store-inbox.js. */
 export async function storeInboxPage(d: Dash): Promise<Response> {
   if (!STORE_INBOX_ENABLED) return neutralNotFound();
+  /* The dash's Open Store Inbox link lands here: signed out, sign in first and come back. */
+  if (!d.call.member_token) return redirect(`${SIGN_IN_PATH}?next=store-inbox`);
   const g = await gate(d);
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {

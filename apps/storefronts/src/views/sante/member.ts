@@ -101,6 +101,7 @@ const NEXT_PATHS: Record<string, string> = {
   home: "/dashboard/", account: "/dashboard/account/",
   commission: "/dashboard/commission/", payout: "/dashboard/commission/payout/",
   withdraw: "/dashboard/commission/withdraw/", address: "/dashboard/address/",
+  "store-inbox": "/dashboard/partnership/store-inbox/", // the dash's Open Store Inbox link (lib/owner-flow.ts)
 };
 
 export function nextKey(value: string | null | undefined): string {
@@ -109,7 +110,7 @@ export function nextKey(value: string | null | undefined): string {
 
 export function nextTarget(key: string): string {
   const path = NEXT_PATHS[key];
-  const built = SECTIONS.some((s) => s.path === path && s.built);
+  const built = key === "store-inbox" || SECTIONS.some((s) => s.path === path && s.built);
   return path && built ? path : HOME_PATH;
 }
 

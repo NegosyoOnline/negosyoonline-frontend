@@ -445,6 +445,8 @@ export function canLegacyDistributor(member: Pick<Member, "capabilities"> | null
 
 /* `next` says what the page shows after a request: "code_sent" (missing means the same), "username" (an unclaimed legacy invite matched), "claimed" or "not_found" (LEGACY-CLAIM-VIA-SIGNIN). */
 export type SignInAnswer = { step: string; message: string; offer_email: boolean; next?: string; sent_to?: string };
+/** The first request's answer: the sign-in answer, or (no code step) a session token for this server's own cookie, never shown to the browser otherwise. */
+export type SignInRequestAnswer = SignInAnswer & { token?: string };
 
 /** What Django refused with: its status, error code and message, and the first message of each field. */
 export type MemberRefusal = { state: "refused"; status: number; code: string; message: string; fields: Record<string, string> };
@@ -555,7 +557,9 @@ function answer(body: unknown): SignInAnswer | null {
 type SignInStep = { host: string; visitor_ip: string; binding: string };
 
 export function memberSignInRequest(args: SignInStep & { contact: string }, c: Calls) {
-  return memberPost("signin/request", args, answer, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
+  const read = (body: unknown): SignInRequestAnswer | null =>
+    record(body) && typeof body.token === "string" && body.token ? { step: "", message: "", offer_email: false, token: body.token } : answer(body);
+  return memberPost("signin/request", args, read, c.env, c.fetchImpl ?? fetch, c.log ?? logMember);
 }
 
 /** The legacy claim's username step: the contact is the one the sign-in request stored (Django never takes it from the browser). `next` is "code_sent", or "username_mismatch", "claimed" or "no_email" (a message, nothing sent). */

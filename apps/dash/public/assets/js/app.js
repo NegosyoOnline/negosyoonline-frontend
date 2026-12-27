@@ -1,5 +1,6 @@
 /* Shared dashboard helpers: API client, page shell, formatting. No dependencies, no secrets.
-   The API's HttpOnly session cookie signs every call; nothing is stored in the browser but the theme.
+   The API's HttpOnly session cookie signs every call; nothing is stored in the browser but the theme and, for this tab only,
+   the page to return to after signing in.
    Every status, date and amount shown comes from the API; nothing is computed or assumed in the browser. */
 (function () {
   var cfg = window.NO_CONFIG || {};
@@ -11,8 +12,44 @@
     return n;
   }
 
+  /* The page to return to after signing in (ClickUp z8uq9myvdu): a path and site id held in this tab's sessionStorage, never
+     in an address. Every sign-in ends on the dash home, which takes the value once (dashboard.js). Only the pages in
+     NODash.RETURN_PAGES (dashboard.js) are kept, compared as exact strings, and the address is rebuilt from the list entry:
+     stored text is never used as one. */
+  var RETURN_KEY = "no_return", RETURN_MS = 15 * 60 * 1000, RETURN_MAX = 200;
+  var signedOut = false; /* the owner chose Sign out: a late 401 must not keep the page */
+  function returnPages() { return window.NODash.RETURN_PAGES || []; }
+
+  /* Keeps the current page, or clears the value when the page is not one to return to. */
+  function keepReturn() {
+    try {
+      sessionStorage.removeItem(RETURN_KEY);
+      if (signedOut || returnPages().indexOf(location.pathname) < 0) return;
+      var m = /[?&]site=([^&#]*)/.exec(location.search), v = { p: location.pathname, t: Date.now() };
+      if (m && SITE_ID_RE.test(m[1])) v.s = m[1];
+      sessionStorage.setItem(RETURN_KEY, JSON.stringify(v));
+    } catch (e) { /* storage blocked: sign-in ends on the home page */ }
+  }
+
+  /* The kept page as a dash address, or "". Single use: the value is removed before it is read. */
+  function takeReturn() {
+    var v;
+    try {
+      var raw = sessionStorage.getItem(RETURN_KEY);
+      if (raw === null) return "";
+      sessionStorage.removeItem(RETURN_KEY);
+      if (raw.length > RETURN_MAX) return "";
+      v = JSON.parse(raw);
+    } catch (e) { return ""; }
+    if (!v || typeof v.t !== "number") return "";
+    var pages = returnPages(), i = pages.indexOf(v.p), age = Date.now() - v.t;
+    if (i < 0 || !(age >= 0 && age <= RETURN_MS)) return "";
+    if (v.s === undefined) return pages[i];
+    return typeof v.s === "string" && SITE_ID_RE.test(v.s) ? pages[i] + "?site=" + v.s : "";
+  }
+
   /* There is no dash login page: a signed-out visitor goes to the home site, which opens its sign-in popup. */
-  function goSignIn() { location.replace((cfg.siteUrl || "") + "/?signin=1"); }
+  function goSignIn() { keepReturn(); location.replace((cfg.siteUrl || "") + "/?signin=1"); }
 
   /* The API answers errors as {error: {code, message, fields: {name: [messages]}}}. The screens read
      data.code, data.message and data.fields[name] as one string, so the shape is converted here, once. */
@@ -429,6 +466,8 @@
   }
 
   function signOut() {
+    signedOut = true;
+    keepReturn(); /* clears it */
     call("POST", "/auth/logout/", null, true).then(function () { location.replace(cfg.siteUrl || "/"); });
   }
 
@@ -504,5 +543,6 @@
   window.NODash = { call: call, send: send, el: el, date: date, nextPath: nextPath,
     flatten: flatten, accountView: accountView, initials: initials, sitesOf: sitesOf, siteFromQuery: siteFromQuery, SITE_ID_RE: SITE_ID_RE,
     setWorkspace: setWorkspace, shell: shell, requireAccount: requireAccount, errorSummary: errorSummary,
-    cfg: cfg, toast: toast, signOut: signOut, refreshAccount: refreshAccount };
+    cfg: cfg, toast: toast, signOut: signOut, refreshAccount: refreshAccount,
+    goSignIn: goSignIn, takeReturn: takeReturn };
 })();

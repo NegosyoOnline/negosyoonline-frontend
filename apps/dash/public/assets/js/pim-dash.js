@@ -15,14 +15,14 @@
    The API decides everything (who may draft, review and publish): this page follows its answers. Plain ES5. */
 (function () {
   var cfg = window.NO_CONFIG || {};
-  var V = "?v=20261207pic1";
+  var V = "?v=20261227ra";
   var SCRIPTS = ["pim-wire", "pim-api", "pim-fields", "pim-kit", "pim-controls", "pim-editor", "pim-lists", "pim-screens", "pim-groups", "pim-lib-schema", "pim-lib-screens",
     "pim-lib-thumbs", "pim-lib-media", "pim-lib-links", "pim-review", "pim-preview", "pim-app"];
   var site = "", live = false, token = 0, loaded = false, loading = null;
 
   /* ---- window.NOHq: the API calls ---- */
   var GONE = { ok: false, status: 0, code: "", message: "", fields: {}, data: {} };
-  function goSignIn() { location.replace((cfg.siteUrl || "") + "/?signin=1"); } /* as app.js: there is no dash sign-in page; the public site opens its popup */
+  function goSignIn() { window.NODash.goSignIn(); } /* app.js: the public site opens its sign-in popup, and the page is kept */
   function fieldsOf(e) {
     if (e && e.fields && typeof e.fields === "object") return e.fields;
     if (e && typeof e.field === "string" && e.field && typeof e.message === "string") { var o = {}; o[e.field] = e.message; return o; }

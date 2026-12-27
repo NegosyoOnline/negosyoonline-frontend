@@ -39,6 +39,15 @@
   /* An address that has moved: the address bar is rewritten to where its content now lives. Santé setup is a card on
      Business Settings (ClickUp z8uq9m92ez, Coach Ed's ruling of 2026-11-11), so an old link or bookmark still works. */
   var MOVED = { "/product-education/": "/product-information/", "/product-education/edit/": "/product-information/", "/settings/sante/": "/settings/business/", "/journey/": "/prospect-list/", "/settings/inbox/": "/inbox/settings/", "/settings/sms-gateway/": "/sms/settings/" }; /* the Inbox and SMS Gateway cards moved onto the Inbox and SMS Marketing pages (INBOX-FIX-6): the old links and bookmarks keep working, with their query */
+  /* The pages sign-in may return to (ClickUp z8uq9myvdu; app.js keeps and takes the value): exact addresses from ROUTES and the
+     product editor's sections. Not the home page, the course page (its ?id= is not kept), the preview, or a moved address. */
+  D.RETURN_PAGES = ["/orders/", "/account/", "/help/", "/settings/business/", "/settings/general/", "/settings/billing/", "/settings/payments/",
+    "/settings/meta-pixel/", "/settings/domain/", "/settings/notices/", "/inbox/", "/inbox/settings/", "/sms/", "/sms/bulk/", "/sms/schedule/", "/sms/settings/",
+    "/contacts/", "/training/", "/training/live/", "/media/", "/prospect-list/",
+    "/product-information/", "/product-information/families/", "/product-information/groups/", "/product-information/categories/", "/product-information/review/",
+    "/product-information/libraries/ingredients/", "/product-information/libraries/topics/", "/product-information/libraries/research/",
+    "/product-information/libraries/faqs/", "/product-information/libraries/distributor/", "/product-information/libraries/marketing/",
+    "/product-information/libraries/certifications/", "/product-information/libraries/media/", "/product-information/libraries/links/"];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   /* The product editor's sections (families, categories, the libraries, the review queue, the preview) are addresses under /product-information/;
      all of them are the one "pim" view, and pim-dash.js shows the section the address names. */
@@ -742,7 +751,9 @@
      site whose follow-up sites read fails (checkRemoved, D1), never draws the normal Overview: it draws the setup load-error state with "Try again" (Phase 7 B1, ClickUp z8uq9machp). On a
      retry the clicked button is about to be removed, so focus moves to the Overview h1, which stays in place
      (audit F8). */
-  function load(retry) {
+  /* back: the page asked for before signing in (app.js takeReturn), only on the first load of "/". It is opened only for a
+     finished setup; any other setup view, a reviewer's session (z8uq9myu18) or a failed sites read keeps the home page. */
+  function load(retry, back) {
     OB.reopen = false; /* Phase 3 N7: any load clears the return re-read; a redraw that still shows the strip sets it again */
     var body = $("ov-body");
     skeleton(body);
@@ -755,7 +766,13 @@
       renderReferral(true, null);
       var v = setupView(st);
       if (v === "error") return setupFailed(body); /* Phase 7 B1: an Account whose setup is unknown never sees the normal Overview */
-      loadReferral(st).then(function () { return overviewRead(st, callD); }).then(function (k) { if (k) lastDash.data.kpis = k; obRoute(v, st.data); });
+      var home = function () { loadReferral(st).then(function () { return overviewRead(st, callD); }).then(function (k) { if (k) lastDash.data.kpis = k; obRoute(v, st.data); }); };
+      if (!back || v !== "complete") return home();
+      D.call("GET", "/sites/", null, true).then(function (res) {
+        if (res.status === 401) return;
+        if (!res.ok || D.sitesOf(res).some(function (s) { return s && s.inbox_here === true; }) || currentPath() !== "/") return home(); /* the last: the owner already clicked elsewhere */
+        location.replace(back);
+      });
     });
   }
   /* B6, rule 6: the first of the account's sites whose billing state is "active", or null. `read(id)` answers a billing read; the sites are read in
@@ -1611,10 +1628,11 @@
        page would keep its heading over an empty body (ClickUp z8uq9me2uu). The two navigation listeners wait with
        them: a route() from a click before the first route would record the view as shown with its module missing. */
     var start = function () {
+      var back = location.pathname === "/" && D.takeReturn ? D.takeReturn() : ""; /* before route(), which turns an unknown address into "/" */
       route(true);
       window.addEventListener("popstate", function () { route(false); });
       document.addEventListener("click", onLinkClick);
-      load();
+      load(false, back);
       checkBillingOnly();
       if (window.NOOrdersMoved) window.NOOrdersMoved.probe(); /* shows the Orders menu only for an Account with no Santé site: Orders are in the Santé Dashboard (z8uq9mptz0) */
       if (window.NOInbox) window.NOInbox.probe(); /* shows the Inbox links only when the API says the inbox is open for this site */

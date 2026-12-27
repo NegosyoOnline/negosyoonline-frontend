@@ -93,12 +93,15 @@ test("while Apply runs: the dialog stays open on 'Updating 3 orders…', a spinn
   assert.match(t.text(), /don't close this page/);
   assert.ok(t.dialog().all((n) => n.classList.contains("po-spin")).length === 1, "spinner");
   assert.equal(t.dialog().getAttribute("aria-busy"), "true");
+  const outline = () => (t.dialog() as unknown as { style: { outline?: string } }).style.outline;
+  assert.equal(outline(), "none", "no ring round the whole dialog while it is the busy container");
   assert.equal(t.btn(t.dialog(), "Apply").disabled, true);
   assert.equal(t.btn(t.dialog(), "Cancel").disabled, true);
   assert.equal(t.dialog().querySelector(".po-x"), null, "no close button while it runs");
   release({ status: 200, body: { ...PREVIEW } }); await settle();
   assert.match(t.text(), /Delivery status applied/);
   assert.match(t.text(), /2 marked Delivered, 1 marked RTS/);
+  assert.equal(outline(), "", "removed with the busy state");
 });
 
 test("while Apply runs Escape is swallowed in the capture phase, so the dialog cannot be dismissed", async () => {

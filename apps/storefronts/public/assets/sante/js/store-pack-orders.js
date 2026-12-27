@@ -891,8 +891,9 @@
       var cancel = btn("Cancel", "no-btn-ghost"), apply = btn("Apply", "no-btn-primary"); cancel.disabled = true; apply.disabled = true; apply.setAttribute("aria-busy", "true");
       sx.dlg.setAttribute("aria-busy", "true"); sx.dlg.setAttribute("tabindex", "-1");
       add(sx.dlg, line, add(h("div", "po-actions"), cancel, apply));
+      sx.dlg.style.outline = "none"; /* focus moves here for screen readers, with no ring round the whole dialog; inline because the Command Center's .phq ring outranks the stylesheet's rule */
       if (sx.dlg.focus) sx.dlg.focus();
-      return function () { unlock(); sx.dlg.removeAttribute("aria-busy"); sx.dlg.removeAttribute("tabindex"); };
+      return function () { unlock(); sx.dlg.removeAttribute("aria-busy"); sx.dlg.removeAttribute("tabindex"); sx.dlg.style.outline = ""; };
     }
     function closeOnly(title, message, isErr) {
       sx.title(title, true);

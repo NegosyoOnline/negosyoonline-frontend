@@ -7,6 +7,7 @@
   var status = $("status");
   var validRef = "", email = "", cooldown = null, mode = "signup";
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var PHONE_RE = /^\+?[0-9(][0-9\s().-]{8,18}$/;  /* on sign-in the server decides about a number */
 
   function clearErrors() {
     status.textContent = "";
@@ -57,13 +58,15 @@
     this.parentNode.classList.toggle("is-valid", EMAIL_RE.test(this.value.trim()));
   });
 
-  function sendCode(btn, label, done) {
+  function sendCode(btn, label, done, phone) {
     btn.disabled = true; btn.textContent = "Sending...";
-    A.call("POST", "/auth/email-code/request/", { email: email }).then(function (res) {
+    /* A number may be answered with a session, so that request lets the API set its cookie. */
+    A.call("POST", "/auth/email-code/request/", { email: email }, false, phone).then(function (res) {
+      if (res.ok && res.data.signed_in) { location.assign(cfg.dashUrl + "/"); return; }  /* stays busy */
       btn.disabled = false; btn.textContent = label;
       if (res.ok) { clearErrors(); done(); return; }
       var f = res.data.fields || {};
-      if (f.email) { fieldError("email-err", f.email); emailInvalid(true); show("step1"); }
+      if (f.email) { fieldError("email-err", f.email); emailInvalid(true); show("step1"); if (phone) $("email").focus(); }
       else showBanner(res.status === 429 ? "Too many attempts. Please try again in a few minutes." : (res.data.message || "We could not send the code. Please try again."));
     });
   }
@@ -72,8 +75,9 @@
     e.preventDefault();
     clearErrors();
     email = $("email").value.trim();
-    if (!EMAIL_RE.test(email)) { fieldError("email-err", "Enter a valid email address."); emailInvalid(true); $("email").focus(); return; }
-    sendCode($("btn1"), "Continue", showCode);
+    var phone = mode === "signin" && PHONE_RE.test(email);
+    if (!phone && !EMAIL_RE.test(email)) { fieldError("email-err", "Enter a valid email address."); emailInvalid(true); $("email").focus(); return; }
+    sendCode($("btn1"), "Continue", showCode, phone);
   });
 
   /* ---------- step 2: the code ---------- */

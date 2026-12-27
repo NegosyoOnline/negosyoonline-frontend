@@ -66,7 +66,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-home.js": "db367a6b",
   "js/contact-form.js": "e1bebee9", // this storefront's own file, not one of the approved TWCinc files
   "css/sante-tokens.css": "0fcc908b", // this storefront's own file: the one Santé green (--sante-green and its hover, dark, tint, ink and highlight tokens), loaded first on every Santé document
-  "css/sante-overrides.css": "983c1866", // this storefront's own file: the Santé green over the byte-identical TWCinc sheets, loaded after them
+  "css/sante-overrides.css": "4c8b036c", // this storefront's own file: the Santé green over the byte-identical TWCinc sheets, loaded after them
   "css/pack-landing.min.css": "e84ee767",
   "css/pack-footer.min.css": "717c64da",
   "css/pack-registration.css": "488877e1",

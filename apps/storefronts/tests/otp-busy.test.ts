@@ -250,5 +250,8 @@ test("after an error the server draws the page again with a button that works an
 test("a sending ghost button does not look like one waiting out its countdown, in the light and the dark theme", () => {
   const css = readFileSync(path.join(ASSETS, "css", "sante-overrides.css"), "utf8");
   assert.match(css, /\n\.sc-card \.btn\.ghost\.sc-alt\[aria-busy="true"\]:disabled \{[^}]*cursor: progress/);
-  assert.match(css, /\nhtml\[data-theme="dark"\] \.sc-card \.btn\.ghost\.sc-alt\[aria-busy="true"\]:disabled \{[^}]*--sante-green-on-dark/);
+  /* Dark: one rule for the enabled button (hover included: it outranks the light hover background) and the sending one, never the countdown's disabled one. */
+  const dark = /\nhtml\[data-theme="dark"\] \.sc-card \.btn\.ghost\.sc-alt:enabled,\nhtml\[data-theme="dark"\] \.sc-card \.btn\.ghost\.sc-alt\[aria-busy="true"\]:disabled \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  for (const want of ["border-color: currentColor", "background: var(--card)", "color: var(--sante-green-on-dark)"]) assert.ok(dark.includes(want), want);
+  assert.doesNotMatch(css, /data-theme="dark"\][^,{]*\.sc-alt(:disabled|:hover)?\s*[,{]/);
 });

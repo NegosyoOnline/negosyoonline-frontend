@@ -17,7 +17,7 @@
   }
 
   /* Resolves {ok, status, data}. Network failure resolves {ok:false, status:0}.
-     `credentials` is passed by the email-code verify call, so the API host's session cookie is stored.
+     `credentials` is passed by the email-code request and verify calls, so the API host's session cookie is stored.
      The fourth argument is no longer used. */
   function call(method, path, body, auth, credentials) {
     var opts = { method: method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined };

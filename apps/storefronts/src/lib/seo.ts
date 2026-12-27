@@ -109,6 +109,38 @@ export function upgradeSaleShareHead(host: string, title: string): Markup {
 `;
 }
 
+/** The link preview of the TWC member site's dashboard (ClickUp z8uq9myu5g, ruling DASH-LINK-PREVIEW): share tags only, on the noindex
+    sign-in page. Fixed words, nothing about a member. og:url is that page's own address, not "/", which redirects back to it (a loop for
+    Meta's crawler). "" when the request has no plain host to build absolute addresses from. */
+const DASH_SHARE = {
+  path: "/dashboard/sign-in/",
+  title: "TWCako Dashboard",
+  description: "Log in using your registered mobile number.",
+  file: "img/twc-dashboard-share-1200x630.jpg",
+  alt: "TWCako Dashboard. Log in using your registered mobile number.",
+};
+export function dashShareHead(host: string, siteName: string): Markup {
+  if (!host) return html``;
+  const origin = `https://${host}`;
+  const image = `${origin}${asset(DASH_SHARE.file)}`;
+  return html`
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${siteName}">
+<meta property="og:title" content="${DASH_SHARE.title}">
+<meta property="og:description" content="${DASH_SHARE.description}">
+<meta property="og:url" content="${origin}${DASH_SHARE.path}">
+<meta property="og:image" content="${image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="${DASH_SHARE.alt}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${DASH_SHARE.title}">
+<meta name="twitter:description" content="${DASH_SHARE.description}">
+<meta name="twitter:image" content="${image}">
+<meta name="twitter:image:alt" content="${DASH_SHARE.alt}">`;
+}
+
 export function organizationLd(host: string, storeName: string, logoFile = "img/navbar-logo.webp"): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
@@ -136,12 +168,16 @@ export function productLd(host: string, pack: { price_centavos: number; currency
   };
 }
 
-export function robotsText(host: string): string {
+/** `linkPreview` (the TWC member site only, ClickUp z8uq9myu5g) adds a group that lets Messenger's crawler through the dashboard's two
+    redirects to the sign-in page's share tags. A crawler obeys only its most specific group, so that group repeats every Disallow. */
+export function robotsText(host: string, linkPreview = false): string {
+  const disallow = PRIVATE_PREFIXES.map((p) => `Disallow: ${p}`);
   return [
     "User-agent: *",
     "Allow: /",
-    ...PRIVATE_PREFIXES.map((p) => `Disallow: ${p}`),
+    ...disallow,
     "",
+    ...(linkPreview ? ["User-agent: facebookexternalhit", "Allow: /dashboard/$", "Allow: /dashboard/sign-in/", ...disallow, ""] : []),
     `Sitemap: https://${host}/sitemap.xml`,
     "",
   ].join("\n");

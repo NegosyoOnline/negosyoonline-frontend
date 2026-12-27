@@ -150,10 +150,10 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-training.css": "671b5068", // ported from apps/dash training.css (tr-* renamed te-*): the Training editor look (ClickUp z8uq9m92fv, 2b)
   "js/tus.js": "9d785e0c", // the same file as apps/dash tus.js: the TUS upload client for a lesson video (ClickUp z8uq9m92fv, 2b)
   "css/pack-store-inbox.css": "d1c9ee6b", // this storefront's own file: the room for the Partnership tab strip above the Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus)
-  "js/store-inbox.js": "634e800a", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f); + the "email" mode of Email Marketing (ClickUp z8uq9mrxen)
+  "js/store-inbox.js": "88fcf0b9", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f); + the "email" mode of Email Marketing (ClickUp z8uq9mrxen)
   "js/store-inbox-comments.js": "7d801c1f", // ported from apps/dash inbox-comments.js: the Facebook comment detail of the Store Inbox (ClickUp z8uq9mpu7f)
   "js/store-inbox-boot.js": "edd0ea1e", // this storefront's own file: starts the Inbox, through the platform tabs of store-inbox-hub.js (ClickUp z8uq9mpu7f, z8uq9mrxen)
-  "js/store-inbox-hub.js": "27b358cb", // this storefront's own file: the owner's Inbox, the platform tabs SMS | Email over store-inbox.js (ClickUp z8uq9mrxen, EMAIL-MARKETING-DECISIONS)
+  "js/store-inbox-hub.js": "0135b5b4", // this storefront's own file: the owner's Inbox, the platform tabs SMS | Email over store-inbox.js (ClickUp z8uq9mrxen, EMAIL-MARKETING-DECISIONS)
   "js/store-email-compose.js": "d42607a6", // this storefront's own file: the New email screen of the email Inbox (ClickUp z8uq9mrxen)
   "js/store-email-bulk.js": "0ae4bf47", // this storefront's own file: the Bulk tab of Email Marketing and the compose form it shares with Schedule (ClickUp z8uq9mrxen)
   "js/store-email-schedule.js": "c3c8e614", // this storefront's own file: the Schedule tab of Email Marketing (ClickUp z8uq9mrxen)
@@ -210,6 +210,7 @@ const VERSIONS: Record<string, string> = {
   "img/navbar-logo.webp": "c9c6702a",
   "img/sante-share-1200x630.jpg": "d576a824", // this storefront's own file: the share image (og:image, twitter:image) of the home and the landing page (ClickUp z8uq9mh8n9)
   "img/live4more-share-1200x630.jpg": "6bbeb550", // this storefront's own file: Coach Ed's own share image for the Live4More stores only (ClickUp z8uq9mhbcq, ruling 1100430000604741)
+  "img/twc-dashboard-share-1200x630.jpg": "cf64c542", // this storefront's own file: Coach Ed's own dashboard link preview image, scaled to 1200 wide with 1 edge row repeated above and below, the share image of the TWC member site's sign-in page (ClickUp z8uq9myu5g)
   "img/upgrade-sale-share-1200x630.jpg": "d3fda744", // this storefront's own file: Coach Ed's Upgrade Sale banner padded to 1.91:1 with its own edge colours, the share image of /funnel/upgrade-sale/ on every host (ClickUp z8uq9mpjx8)
   "img/sante-apple-touch-icon-180.png": "b7f52c18", // this storefront's own file: the apple-touch-icon, the Santé S on white
   "img/sante-app-store-icon.png": "bd21c338", // this storefront's own file: the Santé Mobile App icon cropped from Coach Ed's App Store listing screenshot (corners transparent), on the Santé app popup's app card (ClickUp z8uq9mwzz3, TWC-HOME-FIX-7)
@@ -259,7 +260,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-media.css": "4b7c0d27", // this storefront's own file: the member Media Library (filter rail, grid, drawer, preview popup)
   "js/pack-media.js": "1ceff7c8", // this storefront's own file: the Media Library's drawer, Copy caption, preview popup and in-place "Load 12 more"
   "css/pack-partnership.css": "b0e1b1b1", // this storefront's own file: Partner HQ (rank hero, tabs, tables, academy, media strip), after TWCinc partnership.css
-  "js/pack-partnership.js": "3bf6f98c", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
+  "js/pack-partnership.js": "531a3151", // this storefront's own file: Partner HQ tabs, table search and chips, Copy link, after TWCinc partnership.js
   "css/pic-base.css": "4f16140c", // this storefront's own file: the Product Information Center shared tokens, cards and focus (ClickUp z8uq9mq1uj, PIC FE-1)
   "css/pic-shell.css": "6ffa6f83", // this storefront's own file: the PIC-local copy of the Partnership shell (hero, menu, card head, filter row), scoped under .pic-ps (ClickUp z8uq9mq4uw, PIC FE-5)
   "css/pic-catalog.css": "6d5c7c5e", // this storefront's own file: the Product Information Center catalog page (ClickUp z8uq9mq1uj, PIC FE-1)

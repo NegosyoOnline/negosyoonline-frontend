@@ -206,7 +206,7 @@
      under Inbox. A refused read (the email count may answer 4xx until the backend has it, or the email switch is off) counts as 0; a failed one (offline, 5xx) keeps the last count.
    - A distributor's own SMS Marketing item (data-phq sms-tab) keeps its text count, read once from the member's own SMS proxy; the SMS page itself is skipped (its script draws and refreshes it).
    - window.NOPartnerUnread { get, set(channel, n), refresh } is the one place the counts live: the Inbox page (store-inbox.js, store-inbox-hub.js) reads and feeds it, so the menu bubble and
-     the platform tab bubbles always agree (Messenger joins the counts and the sum only after enable("messenger"), which the Inbox page calls where that tab is open); a change is announced as the "no-unread" event on the document. The same .sec-count badge as Academy and Media Library; no bubble at 0; 99+ above 99. */
+     the SMS | Email tab bubbles always agree; a change is announced as the "no-unread" event on the document. The same .sec-count badge as Academy and Media Library; no bubble at 0; 99+ above 99. */
 (function () {
   function cap(n) { return n > 99 ? "99+" : String(n); }
   function paint(a, n, name) {
@@ -240,10 +240,9 @@
   var inbox = pick('a[data-phq="store-inbox-tab"]', "store-inbox-tab");
   if (!inbox.length) return;
   var counts = { sms: 0, email: 0 }, seq = 0, timer = null;
-  function all() { var o = { sms: counts.sms, email: counts.email }; if ("messenger" in counts) o.messenger = counts.messenger; return o; }
   function announce() {
-    inbox.forEach(function (a) { paint(a, counts.sms + counts.email + (counts.messenger || 0), "Inbox"); });
-    try { if (typeof CustomEvent === "function" && document.dispatchEvent) document.dispatchEvent(new CustomEvent("no-unread", { detail: all() })); } catch (e) { /* a listener's own failure never breaks the menu */ }
+    inbox.forEach(function (a) { paint(a, counts.sms + counts.email, "Inbox"); });
+    try { if (typeof CustomEvent === "function" && document.dispatchEvent) document.dispatchEvent(new CustomEvent("no-unread", { detail: { sms: counts.sms, email: counts.email } })); } catch (e) { /* a listener's own failure never breaks the menu */ }
   }
   function clean(n) { return typeof n === "number" && isFinite(n) ? Math.max(0, Math.floor(n)) : 0; }
   function read(channel) {
@@ -255,10 +254,11 @@
       .catch(function () { return null; });
   }
   function refresh() {
-    var mine = ++seq, names = Object.keys(counts);
-    return Promise.all(names.map(read)).then(function (r) {
+    var mine = ++seq;
+    return Promise.all([read("sms"), read("email")]).then(function (r) {
       if (mine !== seq) return;
-      names.forEach(function (name, i) { if (r[i] !== null) counts[name] = r[i]; });
+      if (r[0] !== null) counts.sms = r[0];
+      if (r[1] !== null) counts.email = r[1];
       announce();
     });
   }
@@ -271,13 +271,9 @@
     timer = setTimeout(function () { timer = null; if (hidden()) return; refresh().then(arm, arm); }, 60000);
   }
   window.NOPartnerUnread = {
-    get: all,
-    enable: function (channel) {
-      if (channel !== "messenger" || "messenger" in counts) return;
-      counts.messenger = 0; refresh().then(arm, arm);
-    },
+    get: function () { return { sms: counts.sms, email: counts.email }; },
     set: function (channel, n) {
-      if (!Object.prototype.hasOwnProperty.call(counts, channel)) return;
+      if (channel !== "sms" && channel !== "email") return;
       seq++; /* a read still on its way is older than this */
       counts[channel] = clean(n); announce();
     },

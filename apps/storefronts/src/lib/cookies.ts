@@ -28,7 +28,7 @@ export const CART_MAX_AGE = 7 * 24 * 3600;
 export const ORDER_MAX_AGE = 2 * 3600;
 export const CHAT_MAX_AGE = 30 * 24 * 3600;
 
-const VALUE = /^(?:rv\.)?[A-Za-z0-9_-]{16,200}$/; // what Django accepts as a binding, and what the tokens look like ("rv." marks a limited member session)
+const VALUE = /^[A-Za-z0-9_-]{16,200}$/; // what Django accepts as a binding, and what the tokens look like
 
 /** True when the request came in over https. Vercel sets x-forwarded-proto; a local run has the plain url. */
 export function isSecure(request: Request): boolean {

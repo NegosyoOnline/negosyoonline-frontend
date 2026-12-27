@@ -12,10 +12,11 @@ import {
   type MemberRefusal, type SignInAnswer,
 } from "../../../lib/django.ts";
 import { postedForm } from "../../../lib/form.ts";
-import { htmlResponse } from "../../../lib/html.ts";
+import { htmlResponse, type Markup } from "../../../lib/html.ts";
 import { callFor, forbidden, maskEmail, postIsSameOrigin, redirect } from "../../../lib/member.ts";
 import { countryIso, e164Of } from "../../../views/sante/countries.ts";
 import { memberRedirect } from "../../../lib/member-host.ts";
+import { dashShareHead, servedHost } from "../../../lib/seo.ts";
 import { siteFor } from "../../../lib/site.ts";
 import { CLAIM_ACTIONS, claimStep } from "../../../lib/claim-flow.ts";
 import { claimDocument, claimModel } from "../../../views/sante/claim.ts";
@@ -31,7 +32,7 @@ const TRY_AGAIN = "Please try again shortly."; // TWCinc's own line for a servic
 const EXPIRED = "This code has expired. Request a new one.";
 
 type SiteOf = NonNullable<Awaited<ReturnType<typeof siteFor>>>;
-const page = async (_request: Request, site: SiteOf, model: SignInModel, status = 200): Promise<Response> => htmlResponse(signInDocument(chrome(site), model), status);
+const page = async (_request: Request, site: SiteOf, model: SignInModel, status = 200, head?: Markup): Promise<Response> => htmlResponse(signInDocument(chrome(site), model, head), status);
 
 /* LEGACY-CLAIM-VIA-SIGNIN: a legacy invite's claim code step is the claim code step, whose forms post back to this route with flow=claim (src/lib/claim-flow.ts). */
 const claimCodePage = (site: SiteOf, message: string): Response => htmlResponse(claimDocument(chrome(site), claimModel({ step: "code", message, resend_in: COUNTDOWN })));
@@ -50,21 +51,6 @@ function failedModel(over: Partial<SignInModel>): SignInModel {
   return signInModel({ ...over, error_code: "unavailable", error_message: TRY_AGAIN });
 }
 
-/** The page to go to after sign-in. "store-inbox" is taken only on the one test store (z8uq9myu18); elsewhere it is ignored, as before. */
-function wantedKey(site: { inbox_signin?: boolean }, value: string | null | undefined): string {
-  const key = nextKey(value);
-  return key === "store-inbox" && site.inbox_signin !== true ? "" : key;
-}
-
-/** A good sign-in: the session goes in this host's own cookie and the browser is sent on. */
-function signedInAs(request: Request, token: string, to: string): Response {
-  const response = redirect(to);
-  setCookie(response, request, MEMBER, token, MEMBER_MAX_AGE);
-  clearCookie(response, request, MEMBER_PRE);
-  clearCookie(response, request, CHECKOUT);
-  return response;
-}
-
 export async function GET(request: Request): Promise<Response> {
   const site = await siteFor(request);
   if (!site) return neutralNotFound();
@@ -75,8 +61,10 @@ export async function GET(request: Request): Promise<Response> {
   const me = await memberMe({ host: call.host, token: call.member_token }, { env: call.env });
   if (me.state === "ok") return redirect(HOME_PATH);
   if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
-  const key = wantedKey(site, new URL(request.url).searchParams.get("next"));
-  const response = await page(request, site, signInModel({ next: key }));
+  const key = nextKey(new URL(request.url).searchParams.get("next"));
+  /* Messenger's link preview, on the member site only and on this GET page only (ClickUp z8uq9myu5g). */
+  const share = site.member_site === true ? dashShareHead(servedHost(request), chrome(site).store_name) : undefined;
+  const response = await page(request, site, signInModel({ next: key }), 200, share);
   if (call.member_token) clearCookie(response, request, MEMBER); // a session Django no longer knows
   if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the number box
   return response;
@@ -101,7 +89,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!postIsSameOrigin(request)) return forbidden();
   const call = callFor(request);
   const posted = await postedForm(request);
-  const key = wantedKey(site, posted.get("next"));
+  const key = nextKey(posted.get("next"));
   const action = posted.get("action") ?? "request";
   const carried = action === "request" ? maskEmail(posted.get("contact") ?? "") : sentTo(posted);
   const country = countryIso(posted.get("country"));
@@ -132,7 +120,11 @@ export async function POST(request: Request): Promise<Response> {
       const { model, status } = refused(result, { step: "code", next: key, sent_to: carried, sent_via: via, email_after: emailOk });
       return page(request, site, model, status);
     }
-    return signedInAs(request, result.token, nextTarget(key));
+    const response = redirect(nextTarget(key));
+    setCookie(response, request, MEMBER, result.token, MEMBER_MAX_AGE);
+    clearCookie(response, request, MEMBER_PRE);
+    clearCookie(response, request, CHECKOUT);
+    return response;
   }
 
   if (action === "username") {
@@ -166,10 +158,6 @@ export async function POST(request: Request): Promise<Response> {
   else result = await memberSignInAcceptEmail(withBinding, c);
 
   if (result.state === "unavailable") return neutralNotFound();
-  /* Django answered the first request with a session: the same cookie as after a good code. With nowhere asked for, the Inbox. */
-  if (action === "request" && result.state === "ok" && "token" in result && typeof result.token === "string") {
-    return signedInAs(request, result.token, key ? nextTarget(key) : nextTarget("store-inbox"));
-  }
   let response: Response;
   if (result.state === "ok") {
     const answer: SignInAnswer = result;

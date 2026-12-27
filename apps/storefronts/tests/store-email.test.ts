@@ -10,7 +10,7 @@ import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { ownerApi, storeEmailPage, storeSmsPage } from "../src/lib/owner-flow.ts";
 import { planOf, type Plan } from "../src/lib/member-owner.ts";
-import { EMAIL_SCRIPTS, EMAIL_STYLES } from "../src/views/sante/owner.ts";
+import { EMAIL_SCRIPTS, EMAIL_STYLES, storeInboxContent } from "../src/views/sante/owner.ts";
 import { makeDocument } from "./dom.mjs";
 import { SITE } from "./site.ts";
 
@@ -392,10 +392,10 @@ function inboxApi(opts: { sms?: boolean; email?: boolean; messenger?: boolean; i
   };
   return s;
 }
-async function openInbox(search: string, opts: Parameters<typeof inboxApi>[0], pre: (w: Record<string, unknown>) => void = () => {}) {
+async function openInbox(search: string, opts: Parameters<typeof inboxApi>[0], pre: (w: Record<string, unknown>, doc: { querySelector: unknown }) => void = () => {}) {
   const s = inboxApi(opts);
   const b = browser(["h-inbox", "ss-tabs", "ib-root", "ib-live"], "sms-app so-inbox", search, s);
-  pre(b.window);
+  pre(b.window, b.doc);
   b.run(["owner-dash.js", "store-sms-text.js", "store-email-compose.js", "store-inbox.js", "store-inbox-hub.js", "store-inbox-boot.js"]);
   (b.window.NOStoreInboxHub as { show(t: string): void }).show(new URLSearchParams(search).get("tab") || "");
   await settle();
@@ -797,4 +797,18 @@ test("the menu bubble and the tabs share one count: Messenger is read and added 
   assert.equal(bubble!.textContent, "7");
   counts.set("messenger", 0);
   assert.equal(bubble!.textContent, "3");
+});
+
+test("the card's subtitle names Messenger only where its tab is open; every other store keeps the page's own words", async () => {
+  const OWN = "Texts and emails from your members, in one place";
+  assert.match(String(storeInboxContent()), new RegExp(`class="phq-card phq-store">[\\s\\S]*?<div class="card-sub">${OWN}</div>`), "the element the script looks for");
+  const subtitle = async (opts: { sms: boolean; email: boolean; messenger?: boolean }) => {
+    const node = { textContent: OWN };
+    await openInbox("", opts, (_w, doc) => { doc.querySelector = (sel: string) => (sel === ".phq-store .card-sub" ? node : null); });
+    return node.textContent;
+  };
+  assert.equal(await subtitle({ sms: false, email: false, messenger: true }), "Messenger messages from your customers, in one place");
+  assert.equal(await subtitle({ sms: true, email: false, messenger: true }), "Texts, emails and Messenger messages, in one place");
+  assert.equal(await subtitle({ sms: true, email: true, messenger: true }), "Texts, emails and Messenger messages, in one place");
+  for (const opts of [{ sms: true, email: true }, { sms: true, email: false }, { sms: false, email: true }, { sms: false, email: false }]) assert.equal(await subtitle(opts), OWN);
 });

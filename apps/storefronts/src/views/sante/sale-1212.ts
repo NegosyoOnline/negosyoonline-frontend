@@ -84,6 +84,9 @@ export const BUNDLE_PACKSHOTS: Record<string, { file: string; width: number; hei
   "YE-A": { file: "img/sale-year-end/bundle-a.webp", width: 1254, height: 1254 },
   "YE-B": { file: "img/sale-year-end/bundle-b.webp", width: 1254, height: 1254 },
   "YE-C": { file: "img/sale-year-end/bundle-c.webp", width: 1254, height: 1254 },
+  /* YEAR-END-BUNDLES-AB (ClickUp z8uq9mywgv): the changed bundles have new ids. YE-A and YE-B stay above, so the backend and the frontend can deploy or roll back in either order. */
+  "YE-A6": { file: "img/sale-year-end/bundle-a6.webp", width: 1254, height: 1254 },
+  "YE-B3": { file: "img/sale-year-end/bundle-b3.webp", width: 1254, height: 1254 },
 };
 
 /** The first catalog photo of a component code across the bundles ("" when the catalog has none). */

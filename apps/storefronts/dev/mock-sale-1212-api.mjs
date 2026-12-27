@@ -2,7 +2,7 @@
    not built and never deployed. It follows the BILLING Supervisor's API-CONTRACT.md: GET site/, POST sale-1212/{state,quote,orders/place,orders/<id>/pay}/.
    Usage:  MOCK_SECRET=<32+ characters> [PHASE=before|during|after] [XMAS_PHASE=before|during|after] [YE_PHASE=before|during|after] [PORT=8033] node dev/mock-sale-1212-api.mjs
    The Christmas Wellness Gift Sale (ClickUp z8uq9mu87d) is the same mock under sale-xmas/ (bundles XMAS-A/B/C with gifts, window Dec 16 to Dec 26, 2026 +08:00). Its phase is XMAS_PHASE (default "before") or at run time /__mock/set?xmas=before|during|after.
-   The Year-End Mega Clearance Sale (ClickUp z8uq9mykg1) is the same mock under sale-year-end/ (bundles YE-A/B/C, no gifts, window Dec 26, 2026 to Jan 1, 2027 +08:00). Its phase is YE_PHASE (default "during") or /__mock/set?ye=before|during|after.
+   The Year-End Mega Clearance Sale (ClickUp z8uq9mykg1) is the same mock under sale-year-end/ (bundles YE-A6/YE-B3/YE-C, no gifts; the replaced YE-A/YE-B get 409 bundle_updated, window Dec 26, 2026 to Jan 1, 2027 +08:00). Its phase is YE_PHASE (default "during") or /__mock/set?ye=before|during|after.
      To see it alone, as after Christmas: PHASE=after XMAS_PHASE=after YE_PHASE=during.
    All campaigns answer orders/ and orders/<id>/ (the last placed order, with GIFT- lines for xmas), so the return page and My Purchases can be looked at.
    The Home's reads (member/me, pack, orders, notices) are answered for any member cookie. Who is asking is the member cookie's value: none = signed out, starting "elig" = eligible, "aff" = affiliate, "nomember" = not a member (16+ characters, as the cookie reader needs).
@@ -40,10 +40,12 @@ const XBUNDLES = [
   { id: "XMAS-C", label: "BUNDLE C", name: "Christmas Combo Pack", description: "1 SB Canister + 2 Boxes of SB 10's", components: [{ ...CAN, qty: 1 }, { ...BOX, qty: 2 }], gifts: [GIFTS.mixer], retail_centavos: 428000, price_centavos: 171200, savings_centavos: 256800 },
 ];
 const YBUNDLES = [
-  { id: "YE-A", label: "Bundle A", name: "Barley 10's Stock-Up Pack", description: "4 Boxes of SB 10's", components: [{ ...BOX, qty: 4 }], gifts: [], retail_centavos: 296000, price_centavos: 74000, savings_centavos: 222000 },
-  { id: "YE-B", label: "Bundle B", name: "Barley Combo Pack", description: "1 SB Canister + 2 Boxes of SB 10's", components: [{ ...CAN, qty: 1 }, { ...BOX, qty: 2 }], gifts: [], retail_centavos: 428000, price_centavos: 107000, savings_centavos: 321000 },
+  { id: "YE-A6", label: "Bundle A", name: "Barley 10's Stock-Up Pack", description: "6 Boxes of SB 10's", components: [{ ...BOX, qty: 6 }], gifts: [], retail_centavos: 444000, price_centavos: 111000, savings_centavos: 333000 },
+  { id: "YE-B3", label: "Bundle B", name: "Barley Combo Pack", description: "1 SB Canister + 3 Boxes of SB 10's", components: [{ ...CAN, qty: 1 }, { ...BOX, qty: 3 }], gifts: [], retail_centavos: 502000, price_centavos: 125500, savings_centavos: 376500 },
   { id: "YE-C", label: "Bundle C", name: "Canister Duo Pack", description: "2 SB Canisters", components: [{ ...CAN, qty: 2 }], gifts: [], retail_centavos: 560000, price_centavos: 140000, savings_centavos: 420000 },
 ];
+/* Year-End bundles no longer sold (ClickUp z8uq9mywgv): not listed; quote and place refuse them. Old orders keep their lines. */
+const REPLACED = new Set(["YE-A", "YE-B"]);
 const json = (res, status, body) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
 const err = (res, status, code, message, extra = {}) => json(res, status, { error: { code, message, ...extra } });
 const who = (token) => (token.startsWith("elig") ? null : token.startsWith("aff") ? "affiliate" : token.startsWith("nomember") ? "not_member" : "signed_out");
@@ -92,18 +94,27 @@ http.createServer(async (req, res) => {
     });
   }
   if (route === `${slug}/orders` || route.startsWith(`${slug}/orders/ord_`)) {
+    /* Year-End has two orders: one of the new Bundle A and one placed before the change. */
+    const old = route.endsWith("/ord_ye0");
     const lines = ye
-      ? [{ code: "YE-A", name: "Barley 10's Stock-Up Pack", quantity: 1, srp_centavos: 296000, line_srp_total_centavos: 296000, line_charged_centavos: 74000 }]
+      ? [old ? { code: "YE-A", name: "Barley 10's Stock-Up Pack", quantity: 1, srp_centavos: 296000, line_srp_total_centavos: 296000, line_charged_centavos: 74000 }
+        : { code: "YE-A6", name: "Barley 10's Stock-Up Pack (6 Boxes of SB 10's)", quantity: 1, srp_centavos: 444000, line_srp_total_centavos: 444000, line_charged_centavos: 111000 }]
       : xmas
       ? [{ code: "XMAS-B", name: "Premium Gift Pack", quantity: 1, srp_centavos: 560000, line_srp_total_centavos: 560000, line_charged_centavos: 224000 }, { code: "GIFT-SHAKER", name: "FREE Shaker", quantity: 1, srp_centavos: 0, line_srp_total_centavos: 0, line_charged_centavos: 0 }, { code: "GIFT-MIXER", name: "FREE Electric Mixer", quantity: 1, srp_centavos: 0, line_srp_total_centavos: 0, line_charged_centavos: 0 }]
       : [{ code: "SALE1212-A", name: "Canister Duo Pack", quantity: 1, srp_centavos: 560000, line_srp_total_centavos: 560000, line_charged_centavos: 168000 }];
-    const total = ye ? 74000 : xmas ? 224000 : 168000;
-    const row = { id: orderId, order_number: orderNo, status: "confirmed", payment_status: "paid", payment_state: "verified", subtotal_centavos: total, shipping_charged_centavos: 0, total_centavos: total, created_at: ye ? "2026-12-26T02:00:00Z" : "2026-12-20T02:00:00Z" };
-    if (route === `${slug}/orders`) return json(res, 200, { orders: [row] });
+    const total = ye ? (old ? 74000 : 111000) : xmas ? 224000 : 168000;
+    const row = { id: old ? "ord_ye0" : orderId, order_number: old ? "YE-0000" : orderNo, status: "confirmed", payment_status: "paid", payment_state: "verified", subtotal_centavos: total, shipping_charged_centavos: 0, total_centavos: total, created_at: ye ? "2026-12-26T02:00:00Z" : "2026-12-20T02:00:00Z" };
+    if (route === `${slug}/orders`) return json(res, 200, { orders: ye ? [row, { ...row, id: "ord_ye0", order_number: "YE-0000", subtotal_centavos: 74000, total_centavos: 74000, created_at: "2026-12-26T01:00:00Z" }] : [row] });
     return json(res, 200, { ...row, receiver_name: "Juan Dela Cruz", receiver_mobile: "+639171234567", delivery_address: "1 Mabini St, Poblacion, Makati, Metro Manila, 1210", courier: "", tracking_no: "", shipped_on: "", delivered_on: "", cancel_note: "", invoice_url: "", can_pay_again: false, returned: false, lines });
   }
   if (ph !== "during") return err(res, 409, ph === "before" ? "sale_not_started" : "sale_ended", "The sale is not open.");
   if (reason !== null) return err(res, 403, "not_eligible", "This promotion is exclusive to eligible Santé members and distributors.", { reason });
+  if (route === `${slug}/quote` || route === `${slug}/orders/place`) {
+    let asked = body.lines || [];
+    if (typeof asked === "string") { try { asked = JSON.parse(asked); } catch { asked = []; } }
+    const gone = ye ? asked.filter((l) => REPLACED.has(l.id)).map((l) => l.id) : [];
+    if (gone.length) return err(res, 409, "bundle_updated", "This bundle has been updated. Refresh the page to see the new bundle.", { fields: { bundles: gone } });
+  }
   if (route === `${slug}/quote`) {
     const lines = body.lines || [];
     if (!lines.length) return err(res, 422, "empty_cart", "Your cart is empty.");

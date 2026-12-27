@@ -34,7 +34,7 @@ export function confirmEmailBody(m: ConfirmEmailModel): Markup {
   const spent = c.attempts_left < 1;
   const note = m.error_message && !fe.code && !fe.new_email ? html`<div class="note bad" role="alert">${m.error_message}</div>` : html``;
   const wait = c.code_sent && c.resend_in > 0;
-  const sendButton = (label: string) => html`<button class="btn ghost sc-alt" type="submit"${wait ? html` disabled data-pp-count="${c.resend_in}"` : ""}><span>${label}<b data-pp-count-label>${wait ? ` (${c.resend_in}s)` : ""}</b></span></button>`;
+  const sendButton = (label: string) => html`<button class="btn ghost sc-alt" type="submit" data-pp-busy-label="Sending OTP&hellip;"${wait ? html` disabled data-pp-count="${c.resend_in}"` : ""}><span>${label}<b data-pp-count-label>${wait ? ` (${c.resend_in}s)` : ""}</b></span></button>`;
   if (m.change) {
     return html`<div style="display:flex;justify-content:center"><div class="sc-card" id="email-confirm">
 ${ICON}
@@ -65,7 +65,7 @@ ${fe.code ? html`<p class="err" role="alert">${fe.code}</p>` : ""}
 <p class="hint" style="text-align:center">${spent ? "Too many attempts. Send a new code." : c.attempts_left === 1 ? "You have 1 attempt left." : `You have ${c.attempts_left} attempts left.`}</p>
 <button class="btn" type="submit" data-pp-busy-label="Verifying&hellip;"${spent ? html` disabled` : ""}>Confirm</button>
 </form>
-<form method="post" action="${EMAIL_SEND_PATH}" style="margin-top:12px">
+<form method="post" action="${EMAIL_SEND_PATH}" style="margin-top:12px" data-pp-busy-msg="Sending OTP&hellip;">
 ${nextField(m.next)}
 ${sendButton("Send a new code")}
 </form>` : html`

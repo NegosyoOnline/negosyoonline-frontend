@@ -531,7 +531,7 @@ test("the number typed is read as pack-phone.js reads it", () => {
 test("the copied TWCinc files are byte for byte the originals", () => {
   const twc = "/Users/edgeronilla/Dev/twcinc/app/negosyoonline_sante_pack/static/sante_pack";
   const here = path.join(import.meta.dirname, "..", "public", "assets", "sante");
-  for (const f of Object.keys(assetVersions()).filter((n) => /pack-(landing|footer|registration|dashboard|phone|otp|busy|code-timer)/.test(n))) {
+  for (const f of Object.keys(assetVersions()).filter((n) => /pack-(landing|footer|registration|dashboard|phone|otp|code-timer)/.test(n))) {  // js/pack-busy.js left TWCinc's copy with OTP-BUTTON-BUSY (tests/otp-busy.test.ts)
     let original: Buffer;
     try { original = readFileSync(path.join(twc, f)); } catch { continue; } // the TWCinc checkout is on Coach Ed's machine only
     assert.ok(readFileSync(path.join(here, f)).equals(original), f);

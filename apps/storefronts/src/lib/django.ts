@@ -36,6 +36,9 @@ export type Site = {
   custom_host: string;
   /* The store owner's Santé username ("" for none; an older backend sends no key). It only builds the Shop links (src/views/sante/partner-shop.ts). */
   owner_username: string;
+  /* Sent (true) only for the one configured test store while its number sign-in is on (z8uq9myu18): its signed-out store-inbox link goes to sign-in. No key anywhere else.
+     Used by this server only; never put it in a page. A change shows within SITE_FRESH_MS (longer only while the API is down, LAST_GOOD_TTL_MS). */
+  inbox_signin?: boolean;
   /* Not from the API: src/lib/site.ts sets it to true when this request is for the member host (STOREFRONT_MEMBER_HOST), the only place
      the installable app is offered (src/lib/pwa.ts, ClickUp z8uq9mte70). Absent everywhere else. */
   pwa?: boolean;
@@ -70,6 +73,7 @@ export function isSite(value: unknown): value is Omit<Site, "meta_pixel_id" | "c
     value.template === "sante" &&
     (value.meta_pixel_id === undefined || typeof value.meta_pixel_id === "string") &&
     (value.custom_host === undefined || typeof value.custom_host === "string") &&
+    (value.inbox_signin === undefined || typeof value.inbox_signin === "boolean") &&
     (value.owner_username === undefined || typeof value.owner_username === "string" || value.owner_username === null) &&
     has(
       value,

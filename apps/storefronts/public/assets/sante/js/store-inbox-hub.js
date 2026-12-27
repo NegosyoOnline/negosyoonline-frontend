@@ -1,15 +1,16 @@
-/* The store owner's Inbox page in the Santé Dashboard (ClickUp z8uq9mrxen, EMAIL-MARKETING-DECISIONS, Coach Ed 2026-12-11; Partnership > Inbox): ONE inbox with a tab per platform, SMS | Email,
-   with room for a third (Messenger comes later). Each tab is the Inbox screen of store-inbox.js in that platform's mode ("sms": texts only, "email": emails only), with its select and close many
-   and its instant hide. A tab shows only while its platform is open for the store: SMS when GET inquiries/channels/ says sms_available, Email when GET inquiries/email/status/ says available
-   (a 404 or anything else leaves the tab out). The tab is the address's ?tab= (sms or email); anything else is the first tab there is. The website chat and the Facebook comments of the old
+/* The store owner's Inbox page in the Santé Dashboard (ClickUp z8uq9mrxen, EMAIL-MARKETING-DECISIONS, Coach Ed 2026-12-11; Partnership > Inbox): ONE inbox with a tab per platform, SMS | Email | Messenger.
+   Each tab is the Inbox screen of store-inbox.js in that platform's mode ("sms": texts only, "email": emails only, "messenger": Facebook Messenger only), with its instant hide; SMS and Email also have
+   select and close many. A tab shows only while its platform is open for the store: SMS when GET inquiries/channels/ says sms_available, Email when GET inquiries/email/status/ says available
+   (a 404 or anything else leaves the tab out), Messenger when GET inquiries/channels/ says messenger_available (the server says it only for one test store, z8uq9myu18). The tab is the address's ?tab= (sms, email or messenger); anything else is the first tab there is.
+   The strip is drawn for two or more platforms, and also when Messenger is the only one. The website chat and the Facebook comments of the old
    Store Inbox stay in store-inbox.js and store-inbox-comments.js but are not reachable from this page. It asks window.NOOwner (owner-dash.js), so every call goes to this storefront's
    own proxy and never to Django. Plain ES5. Every word that came from the API reaches the page through textContent only. */
 (function () {
   var D = window.NOOwner;
   var SITE = "me"; /* the store's own site: the shim drops it from every path */
   var PATH = "/dashboard/partnership/store-inbox/";
-  /* The platforms, in tab order: [key, label]. A third (Messenger) is added here when it exists. */
-  var PLATFORMS = [["sms", "SMS"], ["email", "Email"]];
+  /* The platforms, in tab order: [key, label]. */
+  var PLATFORMS = [["sms", "SMS"], ["email", "Email"], ["messenger", "Messenger"]];
   var S = null;
 
   function byId(id) { return document.getElementById(id); }
@@ -43,7 +44,7 @@
     var host = byId("ss-tabs"); if (!host) return;
     clear(host); BTNS = [];
     var list = S.open;
-    if (list.length < 2) return; /* one platform: no tab strip, the screen is the page */
+    if (list.length < 2 && list[0] !== "messenger") return; /* SMS or Email alone: no tab strip, the screen is the page */
     var bar = h("div", "set-tabs ib-tabs"); bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "Inbox");
     var btns = []; BTNS = btns;
     list.forEach(function (key) {
@@ -91,8 +92,11 @@
       if (r[0].status === 401 || r[1].status === 401) return;
       var avail = {
         sms: !!(r[0].ok && r[0].data && r[0].data.sms_available === true),
-        email: !!(r[1].ok && r[1].data && r[1].data.available === true)
+        email: !!(r[1].ok && r[1].data && r[1].data.available === true),
+        messenger: !!(r[0].ok && r[0].data && r[0].data.messenger_available === true)
       };
+      /* only now is the Messenger count read and added to the menu bubble: a store without the tab makes no request for it */
+      if (avail.messenger && window.NOPartnerUnread && window.NOPartnerUnread.enable) window.NOPartnerUnread.enable("messenger");
       st.open = openList(avail);
       if (!st.open.length) { none(); return; }
       st.tab = normTab(st.tab, st.open);

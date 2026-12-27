@@ -62,11 +62,11 @@ export async function storeProspectsPage(_d: Dash): Promise<Response> {
 /** The Inbox is shown again (EMAIL-MARKETING-DECISIONS, Coach Ed 2026-12-11): set to false to hide the route (it then answers the neutral 404; its menu item is in views/sante/partnership.ts). */
 export const STORE_INBOX_ENABLED = true;
 
-/** GET /dashboard/partnership/store-inbox/: the owner's Inbox, a page of the Partnership frame: the platform tabs SMS | Email over the Inbox screen of store-inbox.js. */
+/** GET /dashboard/partnership/store-inbox/: the owner's Inbox, a page of the Partnership frame: the platform tabs SMS | Email | Messenger over the Inbox screen of store-inbox.js. */
 export async function storeInboxPage(d: Dash): Promise<Response> {
   if (!STORE_INBOX_ENABLED) return neutralNotFound();
-  /* The dash's Open Store Inbox link lands here: signed out, sign in first and come back. */
-  if (!d.call.member_token) return redirect(`${SIGN_IN_PATH}?next=store-inbox`);
+  /* The dash's Open Store Inbox link lands here: signed out, sign in first and come back. Only on the one test store (z8uq9myu18); every other store goes on to the gate as before. */
+  if (!d.call.member_token && d.site.inbox_signin === true) return redirect(`${SIGN_IN_PATH}?next=store-inbox`);
   const g = await gate(d);
   if ("response" in g) return g.response;
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {

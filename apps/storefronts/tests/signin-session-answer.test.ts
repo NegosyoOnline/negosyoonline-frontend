@@ -15,6 +15,7 @@ const env = { apiBase: "http://api.test", secret };
 const TOKEN = "rv." + "T".repeat(43);
 const HOST = "demo-store.negosyotest.com";
 const INBOX = "/dashboard/partnership/store-inbox/";
+const SITE = { ...FILLED, inbox_signin: true }; // the one test store
 
 async function withDjango(routes: Record<string, unknown>, run: () => Promise<void>): Promise<void> {
   const names = ["STOREFRONT_API_BASE", "STOREFRONT_SERVER_SECRET"];
@@ -23,7 +24,7 @@ async function withDjango(routes: Record<string, unknown>, run: () => Promise<vo
   process.env.STOREFRONT_SERVER_SECRET = secret;
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = String(input);
-    if (url.startsWith("http://api.test/storefront/v1/site/")) return Response.json(FILLED);
+    if (url.startsWith("http://api.test/storefront/v1/site/")) return Response.json(SITE);
     const route = url.replace("http://api.test/storefront/v1/member/", "").replace(/\/$/, "");
     return route in routes ? Response.json(routes[route]) : Response.json({ error: {} }, { status: 404 });
   }) as typeof fetch;

@@ -19,7 +19,9 @@
   var MODE = "inbox";
   /* EMAIL-MARKETING (ClickUp z8uq9mrxen): a third mode, "email" (Partnership > Email Marketing > Inbox: the stored email conversations only, channel=email). It runs as the SMS mode does
      (no channel tabs, no comments, select and close many) with its own gate, GET inquiries/email/status/ (available), its own unread count and a New email screen. */
-  function isMkt(mode) { return mode === "sms" || mode === "email"; }
+  /* A fourth mode, "messenger" (z8uq9myu18, the Inbox page's Messenger tab, only where the server says messenger_available): the stored Messenger conversations only (channel=messenger). It runs as the email
+     mode does (no channel tabs, no comments) with its own unread count, and with no New message and no select and close many. */
+  function isMkt(mode) { return mode === "sms" || mode === "email" || mode === "messenger"; }
   function emailAvail(st) { return !!st && st.available === true; }
 
   function byId(id) { return document.getElementById(id); }
@@ -171,8 +173,8 @@
   /* The Inbox has no Text (SMS) tab any more: texts live on the SMS Marketing page (SMS-MENU). */
   function tabsFor() { return TABS; }
   /* Which page a conversation belongs on. The server is asked with ?channel=sms or ?channel=nosms; this is the safety net for a server that ignores it. */
-  function chanParam(mode) { return mode === "sms" ? "sms" : mode === "email" ? "email" : "nosms"; }
-  function inMode(item, mode) { return mode === "sms" ? channelOf(item) === "sms" : mode === "email" ? channelOf(item) === "email" : channelOf(item) !== "sms"; }
+  function chanParam(mode) { return isMkt(mode) ? mode : "nosms"; }
+  function inMode(item, mode) { return isMkt(mode) ? channelOf(item) === mode : channelOf(item) !== "sms"; }
   function modeItems(items, mode) { return Array.isArray(items) ? items.filter(function (i) { return i && inMode(i, mode); }) : []; }
   /* Texts and emails are both read in the owner's one Inbox (EMAIL-MARKETING-DECISIONS), so every mode's page is "Inbox". */
   function pageName() { return "Inbox"; }
@@ -560,6 +562,10 @@
     n = Math.floor(n); NB.email = n;
     var p = PU(); if (p) p.set("email", n);
   }
+  function setMessengerBadge(n) {
+    if (typeof n !== "number" || !isFinite(n) || n < 0) return;
+    var p = PU(); if (p) p.set("messenger", Math.floor(n));
+  }
   function smsStop() { NB.sseq++; if (NB.st !== null) { clearTimeout(NB.st); NB.st = null; } }
   function smsOnNow() { return false; }
   function smsArm() { if (NB.st !== null) { clearTimeout(NB.st); NB.st = null; } } /* the 60 s read is pack-partnership.js's (window.NOPartnerUnread), the same for the menu and the tabs */
@@ -594,7 +600,8 @@
   /* On the SMS Marketing page its list's unread_total feeds the SMS count, under the same conditions as takeUnread. */
   function takeSmsUnread(data) {
     if (!S || !isMkt(S.mode) || S.q || S.status === "closed" || S.unread || !data || typeof data.unread_total !== "number") return;
-    if (S.mode === "email") setEmailBadge(Math.max(0, Math.floor(data.unread_total))); else setSmsBadge(Math.max(0, Math.floor(data.unread_total)));
+    var n = Math.max(0, Math.floor(data.unread_total));
+    if (S.mode === "email") setEmailBadge(n); else if (S.mode === "messenger") setMessengerBadge(n); else setSmsBadge(n);
   }
   function takeCmUnread(data) { if (data && typeof data.unread_total === "number") { NB.cm = Math.max(0, Math.floor(data.unread_total)); badgeSum(); } }
 
@@ -646,7 +653,7 @@
     return TABS; /* the channel tabs only: Inbox Settings stay on the dash */
   }
   function show(mode, tab) {
-    MODE = mode === "sms" ? "sms" : mode === "email" ? "email" : "inbox"; /* "sms": SMS Marketing > Inbox (texts only); "email": Email Marketing > Inbox (emails only); anything else the Store Inbox */
+    MODE = isMkt(mode) ? mode : "inbox"; /* "sms": SMS Marketing > Inbox (texts only); "email": Email Marketing > Inbox (emails only); anything else the Store Inbox */
     S = fresh(); S.mode = MODE; S.tab = normTab(MODE, tab); token++; tload++;
     if (!isMkt(MODE)) badgeStop();
     var hh = byId("h-inbox"); if (hh) hh.textContent = pageName(MODE);
@@ -817,7 +824,7 @@
   function reveal404(res) { if (res && res.status === 404) reveal(false); }
   /* The chat's pause and limit, for the two banners. A site without the stored channels answers 404: no banner, nothing wrong. */
   function loadChat(mine) {
-    if (S && S.mode === "email") return; /* the email page has no chat banners and no texting switch */
+    if (S && (S.mode === "email" || S.mode === "messenger")) return; /* email and Messenger have no chat banners and no texting switch */
     D.call("GET", base() + "channels/", null, true).then(function (res) {
       if (mine !== token || !S || res.status === 401) return;
       var was = smsAvail(S.chat);
@@ -900,7 +907,7 @@
       return;
     }
     if (!isStored(item)) return;
-    item.unread = false; if (!isMkt(S.mode)) { NB.cn = Math.max(0, NB.cn - 1); badgeSum(); } if (channelOf(item) === "sms") setSmsBadge(Math.max(0, unreadNow("sms") - 1)); if (S.mode === "email") setEmailBadge(Math.max(0, unreadNow("email") - 1)); drawList();
+    item.unread = false; if (!isMkt(S.mode)) { NB.cn = Math.max(0, NB.cn - 1); badgeSum(); } if (channelOf(item) === "sms") setSmsBadge(Math.max(0, unreadNow("sms") - 1)); if (S.mode === "email") setEmailBadge(Math.max(0, unreadNow("email") - 1)); if (S.mode === "messenger") setMessengerBadge(Math.max(0, unreadNow("messenger") - 1)); drawList();
     D.call("POST", base() + "conversations/" + encodeURIComponent(ref) + "/read/", null, true).then(unreadSync, unreadSync); /* the server's own count settles the bubbles */
   }
   function fetchThread(silent) {
@@ -1204,7 +1211,7 @@
     if (singlePane()) {
       var one = pane(pageName(S.mode), ""), pb = h("div", "ib-pane-head"); pb.appendChild(h("h2", "ib-h", "Conversations"));
       add(one, pb);
-      if (f.kind === "gone") one.appendChild(stateBox(S.mode === "sms" ? ICON.sms : S.mode === "email" ? ICON.mail : ICON.chat, isMkt(S.mode) ? (S.mode === "email" ? "Email" : "SMS") + " is not available yet" : "The inbox is not available yet", "It is not open for this site right now. Nothing is wrong with your account."));
+      if (f.kind === "gone") one.appendChild(stateBox(S.mode === "sms" ? ICON.sms : S.mode === "email" ? ICON.mail : ICON.chat, isMkt(S.mode) ? (S.mode === "email" ? "Email" : S.mode === "messenger" ? "Messenger" : "SMS") + " is not available yet" : "The inbox is not available yet", "It is not open for this site right now. Nothing is wrong with your account."));
       else one.appendChild(stateBox(ICON.warn, "The inbox is not open for you", f.message, null, true));
       wrap.appendChild(one); return;
     }
@@ -1264,6 +1271,7 @@
     syncTools();
     if (S.state === "loading") { body.appendChild(h("p", "pm-meta ib-loading", "Loading your conversations…")); return; }
     if (S.state === "empty" && S.mode === "email") { body.appendChild(stateBox(ICON.mail, "No emails yet", "When a customer emails your store, the conversation will show up here. Press Refresh to check again.")); return; }
+    if (S.state === "empty" && S.mode === "messenger") { body.appendChild(stateBox(ICON.chat, "No messages yet", "When a customer messages your Facebook Page, the conversation will show up here. Press Refresh to check again.")); return; }
     if (S.state === "empty" && S.mode === "sms") { body.appendChild(stateBox(ICON.sms, "No messages yet", "When a customer replies to your text, the conversation will show up here. Press Refresh to check again.")); return; }
     if (S.state === "empty") { body.appendChild(stateBox(ICON.chat, "No messages yet", "When a customer messages your Facebook Page, writes in your website chat or sends your contact form, the conversation will show up here. Press Refresh to check again.")); return; }
     if (S.state === "failed") {

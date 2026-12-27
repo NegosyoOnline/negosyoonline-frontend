@@ -50,6 +50,12 @@ function failedModel(over: Partial<SignInModel>): SignInModel {
   return signInModel({ ...over, error_code: "unavailable", error_message: TRY_AGAIN });
 }
 
+/** The page to go to after sign-in. "store-inbox" is taken only on the one test store (z8uq9myu18); elsewhere it is ignored, as before. */
+function wantedKey(site: { inbox_signin?: boolean }, value: string | null | undefined): string {
+  const key = nextKey(value);
+  return key === "store-inbox" && site.inbox_signin !== true ? "" : key;
+}
+
 /** A good sign-in: the session goes in this host's own cookie and the browser is sent on. */
 function signedInAs(request: Request, token: string, to: string): Response {
   const response = redirect(to);
@@ -69,7 +75,7 @@ export async function GET(request: Request): Promise<Response> {
   const me = await memberMe({ host: call.host, token: call.member_token }, { env: call.env });
   if (me.state === "ok") return redirect(HOME_PATH);
   if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
-  const key = nextKey(new URL(request.url).searchParams.get("next"));
+  const key = wantedKey(site, new URL(request.url).searchParams.get("next"));
   const response = await page(request, site, signInModel({ next: key }));
   if (call.member_token) clearCookie(response, request, MEMBER); // a session Django no longer knows
   if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the number box
@@ -95,7 +101,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!postIsSameOrigin(request)) return forbidden();
   const call = callFor(request);
   const posted = await postedForm(request);
-  const key = nextKey(posted.get("next"));
+  const key = wantedKey(site, posted.get("next"));
   const action = posted.get("action") ?? "request";
   const carried = action === "request" ? maskEmail(posted.get("contact") ?? "") : sentTo(posted);
   const country = countryIso(posted.get("country"));

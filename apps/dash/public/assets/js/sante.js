@@ -152,15 +152,17 @@
      The Product Information menu opens the product editor inside this dashboard (/product-information/, pim-dash.js and the pim/ scripts). It
      shows only for the Santé catalog owner: `catalog_owner` in this same GET /sites/{id}/sante/settings/ answer (BE is_catalog_writer). It stays
      hidden when the flag is false or missing, or a read fails. owner() reads the answer once (the page load asks for it; the route asks again
-     and gets the same answer) and resolves {site, owner}: site is the id of the first Santé site, owner true only for catalog_owner === true. */
+     and gets the same answer) and resolves {site, owner}: site is the id of the first Santé site, owner true only for catalog_owner === true.
+     signedOut marks a read answered 401 (call() is leaving for sign-in), so that is not taken as "not the owner". */
   var navAsk = null;
   function owner() {
     if (navAsk) return navAsk;
     navAsk = D.call("GET", "/sites/", null, true).then(function (res) {
+      if (res.status === 401) return { site: null, owner: false, signedOut: true };
       var sites = (res.ok ? D.sitesOf(res) : []).filter(isSante);
       if (!sites.length) return { site: null, owner: false };
       var id = D.siteFromQuery(sites.map(function (s) { return s.id; }), location.search);
-      return D.call("GET", "/sites/" + id + PATH, null, true).then(function (r) { return { site: id, owner: !!(r.ok && r.data && r.data.catalog_owner === true) }; });
+      return D.call("GET", "/sites/" + id + PATH, null, true).then(function (r) { return { site: id, owner: !!(r.ok && r.data && r.data.catalog_owner === true), signedOut: r.status === 401 }; });
     });
     return navAsk;
   }

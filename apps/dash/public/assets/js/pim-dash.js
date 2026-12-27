@@ -15,7 +15,7 @@
    The API decides everything (who may draft, review and publish): this page follows its answers. Plain ES5. */
 (function () {
   var cfg = window.NO_CONFIG || {};
-  var V = "?v=20261227ra";
+  var V = "?v=20261227rb";
   var SCRIPTS = ["pim-wire", "pim-api", "pim-fields", "pim-kit", "pim-controls", "pim-editor", "pim-lists", "pim-screens", "pim-groups", "pim-lib-schema", "pim-lib-screens",
     "pim-lib-thumbs", "pim-lib-media", "pim-lib-links", "pim-review", "pim-preview", "pim-app"];
   var site = "", live = false, token = 0, loaded = false, loading = null;
@@ -194,6 +194,7 @@
     if (root) root.hidden = true;
     (S && S.owner ? S.owner() : Promise.resolve({ site: null, owner: false })).then(function (who) {
       if (my !== token) return;
+      if (who.signedOut) { live = false; return; } /* leaving for sign-in: the address stays, so the kept page survives */
       if (!who.owner || !who.site) { live = false; bounce(); return; }
       site = who.site;
       if (root) root.hidden = false;

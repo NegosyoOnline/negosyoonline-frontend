@@ -34,7 +34,7 @@ function tab(broken = []) {
 }
 
 /* One page load of the dash at `at`, with app.js and dashboard.js. `api` overrides answers by path; a function there is awaited. */
-async function open(t, at = "/", { api = {}, noStorage = false, domainTab = false } = {}) {
+async function open(t, at = "/", { api = {}, noStorage = false, domainTab = false, sante = false } = {}) {
   const doc = makeDocument(), calls = [], replaced = [], listeners = {};
   const add = (parent, tag, attrs = {}) => { const n = doc.createElement(tag); for (const k of Object.keys(attrs)) n.setAttribute(k, attrs[k]); return parent.appendChild(n); };
   const main = add(doc.body, "main", { id: "main" });
@@ -59,7 +59,7 @@ async function open(t, at = "/", { api = {}, noStorage = false, domainTab = fals
   const context = vm.createContext({ window, document: doc, location, history, console, URLSearchParams, Promise, setTimeout, clearTimeout, Intl, fetch });
   if (noStorage) Object.defineProperty(context, "sessionStorage", { get() { throw new Error("blocked"); } });
   else context.sessionStorage = t.storage;
-  for (const f of ["app.js", "dashboard.js", "pim-dash.js"]) vm.runInContext(read(f), context, { filename: f });
+  for (const f of ["app.js", "dashboard.js", ...(sante ? ["business.js", "sante.js"] : []), "pim-dash.js"]) vm.runInContext(read(f), context, { filename: f });
   await settle();
   return { D: window.NODash, window, calls, replaced, location, doc,
     overview: () => doc.getElementById("ov-body").all((n) => n.classList.contains("ov-stack")).length > 0,
@@ -132,6 +132,24 @@ test("the list is fixed: exact addresses from ROUTES and the product editor's se
   for (const p of pages) assert.ok(pim.includes(p) || routes.includes(`"${p}": {`) || routes.includes(`ROUTES["${p}"]`), p);
   for (const p of pim) assert.ok(pages.includes(p), p);
   assert.equal(pages.includes("/"), false);
+});
+
+test("every other route is on the list: a new or dropped one fails here", async () => {
+  const pages = (await open(tab(), "/")).D.RETURN_PAGES;
+  const table = DASH.slice(DASH.indexOf("var ROUTES = {"), DASH.indexOf("var has = function"));
+  const { ROUTES, MOVED } = vm.runInNewContext(table.replace(/D\.RETURN_PAGES = \[[\s\S]*?\];/, "") + ";({ ROUTES: ROUTES, MOVED: MOVED })");
+  const sections = [...read("pim/pim-app.js").matchAll(/href: "(\/product-information\/[a-z/-]*)",/g)].map((m) => m[1])
+    .concat([...read("pim/pim-lib-schema.js").matchAll(/path: "([a-z]+)"/g)].map((m) => `/product-information/libraries/${m[1]}/`));
+  const excluded = {
+    "/": "the home page: where sign-in already ends",
+    "/training/course/": "its course is named by ?id=, which is not kept",
+    "/product-information/preview/": "opened from a variant's editor; alone it names nothing to show",
+    ...Object.fromEntries(Object.keys(MOVED).map((p) => [p, "moved address"])),
+  };
+  const every = [...new Set([...Object.keys(ROUTES), ...sections])];
+  assert.ok(sections.includes("/product-information/preview/"), "the sections were read");
+  for (const p of every) assert.equal(pages.includes(p), !(p in excluded), p + (p in excluded ? " is excluded: " + excluded[p] : " is not on the list"));
+  for (const p of Object.keys(excluded)) assert.equal(pages.includes(p), false, p);
 });
 
 test("stored text is refused unless it is exactly a listed page, a fresh time and a good site id", async () => {
@@ -254,12 +272,46 @@ test("a page that answers 401 again ends at sign-in, with no bounce", async () =
   assert.deepEqual(again.replaced, [SIGNIN], "one move, to sign-in; only a new sign-in opens the page again");
 });
 
-test("another account in the same tab gets its own store, not the saved one", async () => {
+test("a kept store that is not one of this account's stores keeps the home page", async () => {
   const t = tab();
-  await signedOut(t, "/settings/billing/?site=" + OTHER);
+  await signedOut(t, "/settings/billing/?site=" + OTHER); /* another account signs in next, in the same tab */
   const home = await open(t, "/");
+  assert.deepEqual([home.replaced, home.overview(), t.map.has(KEY)], [[], true, false]);
+  assert.equal(home.calls.some((c) => c.includes(OTHER)), false);
+  keep(t, "/settings/billing/", OTHER);
+  const none = await open(t, "/", { api: { "/sites/": json(200, { items: [], next_cursor: null }) } });
+  assert.deepEqual(none.replaced, []);
+});
+
+test("a kept page without a store still returns, for any account", async () => {
+  const t = tab();
+  keep(t, "/settings/billing/");
+  assert.deepEqual((await open(t, "/", { api: { "/sites/": json(200, { items: [], next_cursor: null }) } })).replaced, ["/settings/billing/"]);
+});
+
+test("a store that may be on a later page of the sites list is not dropped", async () => {
+  const t = tab();
+  keep(t, "/settings/billing/", OTHER);
+  const home = await open(t, "/", { api: { "/sites/": json(200, { items: [site()], next_cursor: MINE }) } });
   assert.deepEqual(home.replaced, ["/settings/billing/?site=" + OTHER]);
-  const page = await open(t, home.replaced[0], { domainTab: true });
-  assert.ok(page.calls.includes(`GET /sites/${MINE}/domain/`));
-  assert.equal(page.calls.some((c) => c.includes(OTHER)), false);
+});
+
+test("a session that ends during the catalog-owner check keeps Product Information for after sign-in", async () => {
+  for (const [name, api] of [["sites read", { "/sites/": E401 }], ["settings read", { [`/sites/${MINE}/sante/settings/`]: E401 }]]) {
+    const t = tab();
+    let late; /* a call still in flight, refused after the check's own 401 */
+    api["/account/setup/"] = () => new Promise((r) => { late = r; });
+    const p = await open(t, `/product-information/?site=${MINE}`, { sante: true, api });
+    assert.ok(p.calls.includes("GET " + Object.keys(api)[0]), name);
+    late(E401); await settle();
+    assert.ok(p.replaced.length && p.replaced.every((u) => u === SIGNIN), name);
+    assert.deepEqual([stored(t)?.p, stored(t)?.s], ["/product-information/", MINE], name);
+    assert.deepEqual((await open(t, "/")).replaced, [`/product-information/?site=${MINE}`], name);
+  }
+});
+
+test("a signed-in owner who is not the catalog owner still goes to the Overview", async () => {
+  const t = tab();
+  const p = await open(t, "/product-information/", { sante: true, api: { [`/sites/${MINE}/sante/settings/`]: json(200, { catalog_owner: false }) } });
+  assert.deepEqual([p.location.pathname, p.replaced, t.map.has(KEY)], ["/", [], false]);
 });

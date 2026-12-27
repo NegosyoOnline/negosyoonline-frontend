@@ -752,7 +752,8 @@
      retry the clicked button is about to be removed, so focus moves to the Overview h1, which stays in place
      (audit F8). */
   /* back: the page asked for before signing in (app.js takeReturn), only on the first load of "/". It is opened only for a
-     finished setup; any other setup view, a reviewer's session (z8uq9myu18) or a failed sites read keeps the home page. */
+     finished setup; any other setup view, a reviewer's session (z8uq9myu18), a failed sites read or a kept store that is not one of
+     this account's keeps the home page. A sites list with more pages (next_cursor) cannot say a store is not the account's. */
   function load(retry, back) {
     OB.reopen = false; /* Phase 3 N7: any load clears the return re-read; a redraw that still shows the strip sets it again */
     var body = $("ov-body");
@@ -770,7 +771,9 @@
       if (!back || v !== "complete") return home();
       D.call("GET", "/sites/", null, true).then(function (res) {
         if (res.status === 401) return;
-        if (!res.ok || D.sitesOf(res).some(function (s) { return s && s.inbox_here === true; }) || currentPath() !== "/") return home(); /* the last: the owner already clicked elsewhere */
+        var sites = D.sitesOf(res), named = /\?site=(.*)$/.exec(back);
+        var foreign = named && !(res.data && res.data.next_cursor) && !sites.some(function (s) { return s && s.id === named[1]; });
+        if (!res.ok || foreign || sites.some(function (s) { return s && s.inbox_here === true; }) || currentPath() !== "/") return home(); /* the last: the owner already clicked elsewhere */
         location.replace(back);
       });
     });

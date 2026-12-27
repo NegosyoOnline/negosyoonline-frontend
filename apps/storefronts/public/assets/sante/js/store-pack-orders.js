@@ -837,17 +837,23 @@
       });
     }).catch(function () { D.toast("That did not work", "We could not reach the server. Please check your connection and try again.", "error"); }).then(function () { b.disabled = false; });
   }
+  /* The preview (apply=false) answers the data or null, with a toast on failure. Apply (apply=true) never toasts: it answers {data} on success, {gone} on 401, {message} when the server said no
+     (a real answer, shown in the dialog), or {unsure: true} when no usable answer came back (timeout, dropped connection, gateway error): the update may still have run, so the caller re-reads the list (DELIVERY-STATUS-UPLOAD-UX, 2026-12-27). */
   function postStatus(f, apply) {
     var fd = new FormData(); fd.append("file", f, f.name); fd.append("apply", apply ? "true" : "false");
     return fetch(D.url("/jnt-status-upload/"), { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: fd }).then(function (r) {
-      if (r.status === 401) { location.replace("/"); return null; }
-      return r.json().catch(function () { return {}; }).then(function (data) {
-        if (r.ok && data && Array.isArray(data.delivered) && Array.isArray(data.returned)) return data;
-        var e = data && data.error;
-        D.toast("That did not work", e && typeof e.message === "string" && e.message ? e.message : "We could not read that file. Please try again.", "error");
+      if (r.status === 401) { location.replace("/"); return apply ? { gone: true } : null; }
+      return r.json().catch(function () { return null; }).then(function (data) {
+        if (r.ok && data && Array.isArray(data.delivered) && Array.isArray(data.returned)) return apply ? { data: data } : data;
+        var e = data && data.error, said = e && typeof e.message === "string" && e.message ? e.message : "";
+        if (apply) return r.status >= 500 || !data ? { unsure: true } : { message: said || "We could not apply that file. Please try again." };
+        D.toast("That did not work", said || "We could not read that file. Please try again.", "error");
         return null;
       });
-    }).catch(function () { D.toast("That did not work", "We could not reach the server. Please check your connection and try again.", "error"); return null; });
+    }).catch(function () {
+      if (apply) return { unsure: true };
+      D.toast("That did not work", "We could not check that file. Please try again.", "error"); return null;
+    });
   }
   function uploadStatus(b) {
     if (b.disabled) return;
@@ -862,8 +868,49 @@
     });
     document.body.appendChild(pick); pick.click();
   }
+  /* How many of the previewed orders have left Shipped, read from the freshly reloaded list (package and shop rows alike). */
+  function statusMoved(listed) {
+    var by = {}; all().forEach(function (o) { if (o.order_number) by[o.order_number] = o; });
+    var moved = 0; listed.forEach(function (x) { var o = x && by[x.order]; if (o && !inCard(o, "shipped")) moved++; });
+    return moved;
+  }
   function statusDialog(data, file, opener, applied) {
     var sx = shell(opener), n = { d: data.delivered.length, r: data.returned.length, u: Array.isArray(data.unchanged) ? data.unchanged.length : 0 }, skipped = Array.isArray(data.skipped) ? data.skipped : [];
+    var listed = data.delivered.concat(data.returned);
+    function lockKeys() { /* capture phase, before shell()'s own Escape handler: the dialog cannot be dismissed while Apply runs */
+      function keys(e) { if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); e.stopImmediatePropagation(); } }
+      document.addEventListener("keydown", keys, true);
+      return function () { document.removeEventListener("keydown", keys, true); };
+    }
+    function working(total) {
+      var unlock = lockKeys();
+      sx.title("Updating delivery status", true);
+      var head = sx.dlg.firstChild, x = head && head.querySelector(".po-x"); if (x) x.parentNode.removeChild(x); /* no close button while busy */
+      var line = h("p", "po-working", "Updating " + total + (total === 1 ? " order" : " orders") + "… Please don't close this page."), sp = h("span", "po-spin"); sp.setAttribute("aria-hidden", "true");
+      line.insertBefore(sp, line.firstChild); line.setAttribute("role", "status"); line.setAttribute("aria-live", "polite");
+      var cancel = btn("Cancel", "no-btn-ghost"), apply = btn("Apply", "no-btn-primary"); cancel.disabled = true; apply.disabled = true; apply.setAttribute("aria-busy", "true");
+      sx.dlg.setAttribute("aria-busy", "true"); sx.dlg.setAttribute("tabindex", "-1");
+      add(sx.dlg, line, add(h("div", "po-actions"), cancel, apply));
+      sx.dlg.style.outline = "none"; /* focus moves here for screen readers, with no ring round the whole dialog; inline because the Command Center's .phq ring outranks the stylesheet's rule */
+      if (sx.dlg.focus) sx.dlg.focus();
+      return function () { unlock(); sx.dlg.removeAttribute("aria-busy"); sx.dlg.removeAttribute("tabindex"); sx.dlg.style.outline = ""; };
+    }
+    function closeOnly(title, message, isErr) {
+      sx.title(title, true);
+      var p = h("p", isErr ? "po-error po-jnt-error" : "po-note-line", message); if (isErr) p.setAttribute("role", "alert");
+      var done = btn("Close", "no-btn-primary", function () { sx.close(true); reloadList(token, true); });
+      add(sx.dlg, p, add(h("div", "po-actions"), done));
+      if (done.focus) done.focus();
+    }
+    /* No usable answer (the 55 s limit, a dropped connection): never a "no connection" message. Reload the list and say what actually changed; if the list cannot be read either, say it may still be finishing. */
+    function unsure(total) {
+      return reloadList(token, true).then(function () { return true; }, function () { return false; }).then(function () {
+        var moved = statusMoved(listed);
+        if (moved >= total) return closeOnly("Delivery status applied", "All " + total + (total === 1 ? " order is" : " orders are") + " now updated. The list is up to date.", false);
+        if (moved > 0) return closeOnly("Delivery status partly applied", moved + " of " + total + " orders are updated so far. The rest may still be finishing. Reload in a moment, or apply the same file again: orders already updated stay as they are.", false);
+        closeOnly("The update may still be finishing", "We could not confirm the update yet, and none of the " + total + (total === 1 ? " order shows" : " orders show") + " as changed so far. It may still be finishing: reload the page in a moment. Applying the same file again is safe: orders already updated stay as they are.", false);
+      });
+    }
     function paint(applied2) {
       var busy = false;
       sx.title(applied2 ? "Delivery status applied" : "Check the delivery status file", true);
@@ -885,12 +932,18 @@
       }
       var cancel = btn("Cancel", "no-btn-ghost", function () { if (!busy) sx.close(true); });
       var apply = btn("Apply", "no-btn-primary", function () {
-        if (busy || apply.disabled) return; busy = true; apply.disabled = true; apply.setAttribute("aria-busy", "true");
+        if (busy || apply.disabled) return; busy = true;
+        var total = n.d + n.r, unlock = working(total);
         postStatus(file, true).then(function (res2) {
-          busy = false;
-          if (!res2) { apply.disabled = false; apply.removeAttribute("aria-busy"); return; }
-          data = res2; n = { d: res2.delivered.length, r: res2.returned.length, u: Array.isArray(res2.unchanged) ? res2.unchanged.length : 0 }; skipped = Array.isArray(res2.skipped) ? res2.skipped : [];
-          paint(true); reloadList(token, true);
+          busy = false; unlock();
+          if (res2.gone) { sx.close(false); return; }
+          if (res2.unsure) return unsure(total);
+          if (res2.message) { /* the server answered no: nothing was applied, so the preview comes back and Apply can be tried again */
+            clear(sx.dlg); paint(false); add(sx.dlg, (function () { var p = h("p", "po-error po-jnt-error", res2.message); p.setAttribute("role", "alert"); return p; })()); return;
+          }
+          var d2 = res2.data;
+          data = d2; n = { d: d2.delivered.length, r: d2.returned.length, u: Array.isArray(d2.unchanged) ? d2.unchanged.length : 0 }; skipped = Array.isArray(d2.skipped) ? d2.skipped : [];
+          clear(sx.dlg); paint(true); reloadList(token, true);
         });
       });
       if (!n.d && !n.r) { apply.disabled = true; add(sx.dlg, h("p", "po-sub", "There is nothing to apply. Fill in the New status column (Delivered or RTS) and upload the file again.")); }

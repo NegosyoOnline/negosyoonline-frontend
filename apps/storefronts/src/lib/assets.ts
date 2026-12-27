@@ -210,6 +210,7 @@ const VERSIONS: Record<string, string> = {
   "img/navbar-logo.webp": "c9c6702a",
   "img/sante-share-1200x630.jpg": "d576a824", // this storefront's own file: the share image (og:image, twitter:image) of the home and the landing page (ClickUp z8uq9mh8n9)
   "img/live4more-share-1200x630.jpg": "6bbeb550", // this storefront's own file: Coach Ed's own share image for the Live4More stores only (ClickUp z8uq9mhbcq, ruling 1100430000604741)
+  "img/twc-dashboard-share-1200x630.jpg": "cf64c542", // this storefront's own file: Coach Ed's own dashboard link preview image, scaled to 1200 wide with 1 edge row repeated above and below, the share image of the TWC member site's sign-in page (ClickUp z8uq9myu5g)
   "img/upgrade-sale-share-1200x630.jpg": "d3fda744", // this storefront's own file: Coach Ed's Upgrade Sale banner padded to 1.91:1 with its own edge colours, the share image of /funnel/upgrade-sale/ on every host (ClickUp z8uq9mpjx8)
   "img/sante-apple-touch-icon-180.png": "b7f52c18", // this storefront's own file: the apple-touch-icon, the Santé S on white
   "img/sante-app-store-icon.png": "bd21c338", // this storefront's own file: the Santé Mobile App icon cropped from Coach Ed's App Store listing screenshot (corners transparent), on the Santé app popup's app card (ClickUp z8uq9mwzz3, TWC-HOME-FIX-7)

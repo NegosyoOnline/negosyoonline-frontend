@@ -314,9 +314,9 @@
     email_failed: "The email could not be sent. Please try again shortly.",
     rate_limited: "Too many emails have been sent from this store. Please wait and try again.",
     window_closed: NOTE_WINDOW,
-    token_invalid: "Reconnect your Facebook Page in Settings > Inbox."
+    token_invalid: "The connection to your Facebook Page stopped working. Connect it again to receive and answer Messenger messages."
   };
-  /* A Facebook Messenger reply that did not go: the existing sentences (the 24-hour note, the Settings > Inbox reconnect line, and the
+  /* A Facebook Messenger reply that did not go: the existing sentences (the 24-hour note, the reconnect line, and the
      wording of inbox-settings.js and inbox-comments.js), never the email texts. Codes are the shared provider outcomes. */
   var M_DOWN = "Facebook did not answer. Try again.", M_LIMIT = "Facebook is limiting replies right now. Try again in a few minutes.";
   var M_FAIL = {
@@ -810,6 +810,11 @@
       done();
     });
   }
+  /* A Messenger reply refused because the connection is broken: the connection is read once more, so the notice and its button show above the list. Only the list is drawn again. */
+  function connRecheck(code) {
+    if (!S || S.mode !== "messenger" || !has(M_FAIL, code) || M_FAIL[code] !== FAIL.token_invalid) return;
+    connGate(token, function () { if (byId("ib-listbody")) drawList(); });
+  }
   function connLink() {
     if (!S.conn.url) return null;
     var a = h("a", "no-btn no-btn-primary", S.conn.label); a.setAttribute("href", S.conn.url);
@@ -1182,7 +1187,7 @@
         S.notice = res.status === 0
           ? "We could not confirm it was sent. Press Try again: it will not be sent twice."
           : bad === "window_closed" || bad === "token_invalid" ? failTextOf(bad, channelOf(S.thread || { ref: ref })) : msgOf(res, "The reply could not be sent.");
-        drawThread(true); return;
+        drawThread(true); connRecheck(bad); return;
       }
       S.key = null;
       var state = res.data && res.data.state;
@@ -1199,7 +1204,7 @@
       }
       if (state === "sent") { S.drafts[ref] = ""; S.notice = null; say("Reply sent."); }
       else if (state === "sending") { S.notice = "Your reply is still being sent. Refresh in a moment to see it."; }
-      else { S.notice = failTextOf(code, channelOf(S.thread || { ref: ref })); S.drafts[ref] = text; }
+      else { S.notice = failTextOf(code, channelOf(S.thread || { ref: ref })); S.drafts[ref] = text; connRecheck(code); }
       drawThread(true);
       fetchThread(true);
     });

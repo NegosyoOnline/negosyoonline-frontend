@@ -376,7 +376,7 @@ test("Setting: the server's field error is shown under the form; and a ready sen
 
 /* ---------- the Inbox: platform tabs and the email mode of store-inbox.js ---------- */
 
-function inboxApi(opts: { sms?: boolean; email?: boolean; messenger?: boolean; conn?: Record<string, unknown>; items?: unknown[]; thread?: unknown }) {
+function inboxApi(opts: { sms?: boolean; email?: boolean; messenger?: boolean; conn?: Record<string, unknown>; items?: unknown[]; thread?: unknown; reply?: () => Answer }) {
   const s: Script = {
     calls: [], bodies: [],
     answers(method, url, body) {
@@ -385,6 +385,7 @@ function inboxApi(opts: { sms?: boolean; email?: boolean; messenger?: boolean; c
       if (u === "inquiries/email/status/") return opts.email ? { status: 200, body: { available: true } } : NF;
       if (u === "inquiries/conversations/") return { status: 200, body: { items: opts.items ?? [], stored_next_cursor: null, unread_total: 2 } };
       if ((u === `inquiries/conversations/${EM}/` || u === `inquiries/conversations/${FM_REF}/`) && method === "GET") return { status: 200, body: opts.thread };
+      if (u.startsWith("inquiries/conversations/") && u.endsWith("/reply/") && opts.reply) return opts.reply();
       if (u === "inquiries/bulk-close/") return { status: 200, body: { closed: (body.refs as string[]).length, skipped: 0 } };
       if (u.startsWith("inquiries/conversations/") && u.endsWith("/read/")) return { status: 200, body: {} };
       return undefined;
@@ -944,4 +945,36 @@ test("an older Messenger read still on its way does not overwrite a newer count 
     held[0](9); await settle();
     assert.equal(page.api().get().messenger, newer === "set" ? 2 : 4, newer);
   }
+});
+
+/* a Messenger reply that the server refuses as `answer`, on a connection that reads as broken from then on */
+async function failedReply(answer: Answer) {
+  const conn: Record<string, unknown> = { messenger_connection: "active", messenger_connect_url: CONNECT };
+  const thread = { ...THREAD, ref: FM_REF, channel: "messenger", display_name: "Jose Reyes", messages: [] };
+  const t = await openInbox("?tab=messenger", { messenger: true, conn, items: [FM_ROW], thread, reply: () => { conn.messenger_connection = "invalid"; return answer; } });
+  t.root().all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item"))[0].fire("click"); await settle();
+  assert.equal(links(t.root()).length, 0);
+  const box = t.doc.getElementById("ib-rb")!;
+  box.value = "Yes, we have it"; box.fire("input");
+  const reads = () => t.s.calls.filter((c) => c.endsWith("inquiries/channels/")).length;
+  const before = reads();
+  t.root().all((n) => n.tagName === "BUTTON" && n.textContent === "Send")[0].fire("click"); await settle();
+  return { t, extra: reads() - before };
+}
+
+test("a reply refused for a broken connection: the reason in the approved words, the notice and its button above the list, the draft and the thread kept", async () => {
+  for (const answer of [{ status: 200, body: { state: "failed", error_code: "token_invalid" } }, { status: 409, body: { error: { code: "token_invalid", message: "x" } } }]) {
+    const { t, extra } = await failedReply(answer);
+    assert.equal(extra, 1, "one more read of the connection");
+    assert.ok(t.root().textContent.includes(`Your reply was not sent. ${NOTICE.invalid[0]} Your text is still in the box.`));
+    assert.doesNotMatch(t.root().textContent, /Settings > Inbox/);
+    assert.deepEqual(links(t.root()).map((a) => [a.textContent, a.getAttribute("href")]), [["Reconnect", CONNECT]]);
+    assert.equal(t.doc.getElementById("ib-rb")!.value, "Yes, we have it");
+  }
+});
+
+test("any other failed reply reads nothing more and shows no notice", async () => {
+  const { t, extra } = await failedReply({ status: 200, body: { state: "failed", error_code: "provider_down" } });
+  assert.equal(extra, 0);
+  assert.equal(links(t.root()).length, 0);
 });

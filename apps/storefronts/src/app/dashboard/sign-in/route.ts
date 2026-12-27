@@ -12,10 +12,11 @@ import {
   type MemberRefusal, type SignInAnswer,
 } from "../../../lib/django.ts";
 import { postedForm } from "../../../lib/form.ts";
-import { htmlResponse } from "../../../lib/html.ts";
+import { htmlResponse, type Markup } from "../../../lib/html.ts";
 import { callFor, forbidden, maskEmail, postIsSameOrigin, redirect } from "../../../lib/member.ts";
 import { countryIso, e164Of } from "../../../views/sante/countries.ts";
 import { memberRedirect } from "../../../lib/member-host.ts";
+import { dashShareHead, servedHost } from "../../../lib/seo.ts";
 import { siteFor } from "../../../lib/site.ts";
 import { CLAIM_ACTIONS, claimStep } from "../../../lib/claim-flow.ts";
 import { claimDocument, claimModel } from "../../../views/sante/claim.ts";
@@ -31,7 +32,7 @@ const TRY_AGAIN = "Please try again shortly."; // TWCinc's own line for a servic
 const EXPIRED = "This code has expired. Request a new one.";
 
 type SiteOf = NonNullable<Awaited<ReturnType<typeof siteFor>>>;
-const page = async (_request: Request, site: SiteOf, model: SignInModel, status = 200): Promise<Response> => htmlResponse(signInDocument(chrome(site), model), status);
+const page = async (_request: Request, site: SiteOf, model: SignInModel, status = 200, head?: Markup): Promise<Response> => htmlResponse(signInDocument(chrome(site), model, head), status);
 
 /* LEGACY-CLAIM-VIA-SIGNIN: a legacy invite's claim code step is the claim code step, whose forms post back to this route with flow=claim (src/lib/claim-flow.ts). */
 const claimCodePage = (site: SiteOf, message: string): Response => htmlResponse(claimDocument(chrome(site), claimModel({ step: "code", message, resend_in: COUNTDOWN })));
@@ -61,7 +62,9 @@ export async function GET(request: Request): Promise<Response> {
   if (me.state === "ok") return redirect(HOME_PATH);
   if (me.state === "unavailable" || me.state === "failed") return neutralNotFound();
   const key = nextKey(new URL(request.url).searchParams.get("next"));
-  const response = await page(request, site, signInModel({ next: key }));
+  /* Messenger's link preview, on the member site only and on this GET page only (ClickUp z8uq9myu5g). */
+  const share = site.member_site === true ? dashShareHead(servedHost(request), chrome(site).store_name) : undefined;
+  const response = await page(request, site, signInModel({ next: key }), 200, share);
   if (call.member_token) clearCookie(response, request, MEMBER); // a session Django no longer knows
   if (call.binding) clearCookie(response, request, MEMBER_PRE); // opening the page always starts at the number box
   return response;

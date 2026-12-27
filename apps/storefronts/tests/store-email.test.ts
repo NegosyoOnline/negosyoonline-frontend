@@ -381,10 +381,10 @@ function inboxApi(opts: { sms?: boolean; email?: boolean; messenger?: boolean; c
     calls: [], bodies: [],
     answers(method, url, body) {
       const u = url.replace(API, "");
-      if (u === "inquiries/channels/") { const m = opts.messenger ? { messenger_available: true, ...opts.conn } : { ...opts.conn }; return opts.sms ? { status: 200, body: { sms_available: true, sms_enabled: true, ...m } } : { status: 200, body: { sms_available: false, ...m } }; }
+      if (u === "inquiries/channels/") { if (opts.conn?.fail) return { status: 500, body: { error: {} } }; const m = opts.messenger ? { messenger_available: true, ...opts.conn } : { ...opts.conn }; return opts.sms ? { status: 200, body: { sms_available: true, sms_enabled: true, ...m } } : { status: 200, body: { sms_available: false, ...m } }; }
       if (u === "inquiries/email/status/") return opts.email ? { status: 200, body: { available: true } } : NF;
       if (u === "inquiries/conversations/") return { status: 200, body: { items: opts.items ?? [], stored_next_cursor: null, unread_total: 2 } };
-      if (u === `inquiries/conversations/${EM}/` && method === "GET") return { status: 200, body: opts.thread };
+      if ((u === `inquiries/conversations/${EM}/` || u === `inquiries/conversations/${FM_REF}/`) && method === "GET") return { status: 200, body: opts.thread };
       if (u === "inquiries/bulk-close/") return { status: 200, body: { closed: (body.refs as string[]).length, skipped: 0 } };
       if (u.startsWith("inquiries/conversations/") && u.endsWith("/read/")) return { status: 200, body: {} };
       return undefined;
@@ -773,7 +773,7 @@ test("a store without the Messenger tab: no third tab, nothing enabled, not one 
 });
 
 /* pack-partnership.js's bubble part alone on one Partnership page: `inbox` is the Inbox page (aria-current, the 60 s re-read), `flag` the key in the unread answers */
-function bubblePage(inbox: boolean, flag: boolean) {
+function bubblePage(inbox: boolean, flag: boolean, held?: ((count: number) => void)[]) {
   const urls: string[] = []; const timers = new Map<number, () => void>(); let next = 0;
   const attrs: Record<string, string> = { "data-phq": "store-inbox-tab", ...(inbox ? { "aria-current": "page" } : {}) };
   let bubble: { textContent: string; hidden: boolean; className: string } | null = null;
@@ -789,7 +789,7 @@ function bubblePage(inbox: boolean, flag: boolean) {
   const context = vm.createContext({
     window, document, location: { search: "", hash: "", pathname: "/" }, console, Promise, CustomEvent: class {},
     setTimeout: (fn: () => void) => { timers.set(++next, fn); return next; }, clearTimeout: (id: number) => { timers.delete(id); },
-    fetch: (url: string) => { urls.push(url); const count = /messenger/.test(url) ? 4 : /sms/.test(url) ? 1 : 2; return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(flag ? { count, messenger_available: true } : { count }) }); },
+    fetch: (url: string) => { urls.push(url); if (held && /messenger/.test(url) && !held.length) return new Promise((done) => held.push((n) => done({ ok: true, status: 200, json: () => Promise.resolve({ count: n }) }))); const count = /messenger/.test(url) ? 4 : /sms/.test(url) ? 1 : 2; return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(flag ? { count, messenger_available: true } : { count }) }); },
   });
   const src = readFileSync(path.join(PUBLIC, "js", "pack-partnership.js"), "utf8");
   vm.runInContext(src.slice(src.indexOf("/* The unread count bubbles of the Partnership menu")), context);
@@ -865,7 +865,7 @@ const openMessenger = (conn: Record<string, unknown> | undefined, items: unknown
 test("Messenger tab, not connected or stopped working: the dashboard's words, the button only with an http(s) address; above the list when there are rows", async () => {
   for (const state of ["unset", "invalid"] as const) {
     const [text, label] = NOTICE[state];
-    for (const url of [CONNECT, "http://dash.negosyotest.com:3000/inbox/settings/", undefined, "", "javascript:alert(1)", "//dash.negosyotest.com/", "/inbox/settings/", 5]) {
+    for (const url of [CONNECT, CONNECT + "?site=ab%20c-1&x=%2F", "http://dash.negosyotest.com:3000/inbox/settings/", undefined, "", "javascript:alert(1)", "//dash.negosyotest.com/", "/inbox/settings/", 5]) {
       const good = typeof url === "string" && url.startsWith("http");
       for (const items of [[], [FM_ROW]]) {
         const t = await openMessenger({ messenger_connection: state, ...(url === undefined ? {} : { messenger_connect_url: url }) }, items);
@@ -907,4 +907,41 @@ test("Refresh reads the connection again and clears the notice once the Page is 
   assert.equal(t.s.calls.filter((c) => c.endsWith("inquiries/channels/")).length, before + 1);
   assert.doesNotMatch(t.root().textContent, /Connect your Facebook Page/);
   assert.match(t.root().textContent, /No messages yet/);
+});
+
+test("a failed channels read keeps the last known notice; the next successful one changes it", async () => {
+  const conn: Record<string, unknown> = { messenger_connection: "invalid", messenger_connect_url: CONNECT };
+  const t = await openMessenger(conn);
+  const refresh = async () => { t.doc.getElementById("ib-refresh-btn")!.fire("click"); await settle(); };
+  conn.fail = true; await refresh();
+  assert.match(t.root().textContent, /stopped working/);
+  assert.deepEqual(links(t.root()).map((a) => a.getAttribute("href")), [CONNECT]);
+  conn.fail = false; conn.messenger_connection = "active"; await refresh();
+  assert.doesNotMatch(t.root().textContent, /stopped working/);
+  conn.fail = true; await refresh();
+  assert.doesNotMatch(t.root().textContent, /stopped working/, "a cleared notice stays cleared");
+});
+
+test("opening an unread Messenger conversation lowers the Messenger count at once", async () => {
+  const sets: string[] = [];
+  const thread = { ...THREAD, ref: FM_REF, channel: "messenger", display_name: "Jose Reyes" };
+  const t = await openInbox("?tab=messenger", { messenger: true, items: [FM_ROW], thread }, (w) => {
+    w.NOPartnerUnread = { get: () => ({ sms: 0, email: 0, messenger: 5 }), set: (c: string, n: number) => sets.push(`${c}=${n}`), enable() {}, refresh: () => Promise.resolve() };
+  });
+  sets.length = 0;
+  t.root().all((n) => n.tagName === "BUTTON" && n.classList.contains("ib-item"))[0].fire("click"); await settle();
+  assert.deepEqual(sets, ["messenger=4"]);
+});
+
+test("an older Messenger read still on its way does not overwrite a newer count (a set, or a re-read)", async () => {
+  for (const newer of ["set", "refresh"] as const) {
+    const held: ((count: number) => void)[] = [];
+    const page = bubblePage(false, false, held);
+    await settle();
+    page.api().enable("messenger"); /* its read waits */
+    if (newer === "set") page.api().set("messenger", 2);
+    else await (page.api() as unknown as { refresh(): Promise<void> }).refresh(); /* reads 4 */
+    held[0](9); await settle();
+    assert.equal(page.api().get().messenger, newer === "set" ? 2 : 4, newer);
+  }
 });

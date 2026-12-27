@@ -789,8 +789,8 @@
     }, mine);
   }
   /* The Messenger tab's connection notice (z8uq9myugw). GET .../channels/ is read with every load of the list (opening the tab, Refresh, Try again, a reload), so a Page
-     connected on the dashboard clears it. messenger_connection "unset" or "invalid" shows it, with the dashboard's own words; anything else, a missing key or a
-     failed read shows nothing. The button's address is the server's messenger_connect_url (sent only to a user who may connect), and only an http(s) one. */
+     connected on the dashboard clears it. messenger_connection "unset" or "invalid" shows it, with the dashboard's own words; anything else or a missing key
+     shows nothing. A failed read changes nothing: the last known answer stays. The button's address is the server's messenger_connect_url (sent only to a user who may connect), and only an http(s) one. */
   var CONN = {
     unset: ["Connect your Facebook Page to receive and answer Messenger messages in your Inbox.", "Connect Facebook Page"],
     invalid: ["The connection to your Facebook Page stopped working. Connect it again to receive and answer Messenger messages.", "Reconnect"]
@@ -801,10 +801,12 @@
     var url = data.messenger_connect_url;
     return { text: CONN[s][0], label: CONN[s][1], url: typeof url === "string" && /^https?:\/\/\S+$/i.test(url) ? url : "" };
   }
+  var connSeen = null; /* the last successful answer, kept across tab changes */
   function connGate(mine, done) {
     D.call("GET", base() + "channels/", null, true).then(function (res) {
       if (mine !== token || !S || res.status === 401) return;
-      S.conn = res.ok ? connOf(res.data) : null;
+      if (res.ok && res.data && typeof res.data === "object") connSeen = connOf(res.data);
+      S.conn = connSeen;
       done();
     });
   }

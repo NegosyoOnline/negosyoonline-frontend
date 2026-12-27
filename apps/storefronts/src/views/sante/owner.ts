@@ -62,7 +62,7 @@ export function storeContactsScreen(own = false): Markup {
 /* Store Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus): a tab of the Partnership page at /dashboard/partnership/store-inbox/, owner only. The screens are drawn by
    public/assets/sante/js/store-inbox.js and store-inbox-comments.js (ported from apps/dash inbox.js and inbox-comments.js), through the same shim and proxy; the page
    has the dash's ids (view-inbox, ib-root, ib-live). The sheets are the Inbox look the Store SMS page already carries (pack-sms.css) and a small one of its own. */
-/* EMAIL-MARKETING-DECISIONS (ClickUp z8uq9mrxen, Coach Ed 2026-12-11): this is now the owner's Inbox, Partnership > Inbox: ONE inbox with a tab per platform, SMS | Email (store-inbox-hub.js starts
+/* EMAIL-MARKETING-DECISIONS (ClickUp z8uq9mrxen, Coach Ed 2026-12-11): this is now the owner's Inbox, Partnership > Inbox: ONE inbox with a tab per platform, SMS | Email | Messenger (Messenger only where the server says messenger_available, z8uq9myugw) (store-inbox-hub.js starts
    store-inbox.js in its "sms" or "email" mode behind the tabs; each tab shows only while its platform is open). The old website chat and Facebook comments of this page stay in store-inbox.js and
    store-inbox-comments.js but this page no longer loads or reaches them. The sheets are the SMS Marketing page's (the Inbox look and the select-and-close bar) and the email sheet's. */
 export const INBOX_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css", "css/pack-sms.css", "css/pack-store-inbox.css", "css/pack-store-sms.css", "css/pack-store-email.css", "css/contact-editor.css"];

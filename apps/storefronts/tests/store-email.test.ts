@@ -10,7 +10,7 @@ import vm from "node:vm";
 import type { Dash } from "../src/lib/dashboard-flow.ts";
 import { ownerApi, storeEmailPage, storeSmsPage } from "../src/lib/owner-flow.ts";
 import { planOf, type Plan } from "../src/lib/member-owner.ts";
-import { EMAIL_SCRIPTS, EMAIL_STYLES } from "../src/views/sante/owner.ts";
+import { EMAIL_SCRIPTS, EMAIL_STYLES, storeInboxContent } from "../src/views/sante/owner.ts";
 import { makeDocument } from "./dom.mjs";
 import { SITE } from "./site.ts";
 
@@ -376,12 +376,12 @@ test("Setting: the server's field error is shown under the form; and a ready sen
 
 /* ---------- the Inbox: platform tabs and the email mode of store-inbox.js ---------- */
 
-function inboxApi(opts: { sms?: boolean; email?: boolean; items?: unknown[]; thread?: unknown }) {
+function inboxApi(opts: { sms?: boolean; email?: boolean; messenger?: boolean; items?: unknown[]; thread?: unknown }) {
   const s: Script = {
     calls: [], bodies: [],
     answers(method, url, body) {
       const u = url.replace(API, "");
-      if (u === "inquiries/channels/") return opts.sms ? { status: 200, body: { sms_available: true, sms_enabled: true } } : { status: 200, body: { sms_available: false } };
+      if (u === "inquiries/channels/") { const m = opts.messenger ? { messenger_available: true } : {}; return opts.sms ? { status: 200, body: { sms_available: true, sms_enabled: true, ...m } } : { status: 200, body: { sms_available: false, ...m } }; }
       if (u === "inquiries/email/status/") return opts.email ? { status: 200, body: { available: true } } : NF;
       if (u === "inquiries/conversations/") return { status: 200, body: { items: opts.items ?? [], stored_next_cursor: null, unread_total: 2 } };
       if (u === `inquiries/conversations/${EM}/` && method === "GET") return { status: 200, body: opts.thread };
@@ -392,10 +392,10 @@ function inboxApi(opts: { sms?: boolean; email?: boolean; items?: unknown[]; thr
   };
   return s;
 }
-async function openInbox(search: string, opts: Parameters<typeof inboxApi>[0], pre: (w: Record<string, unknown>) => void = () => {}) {
+async function openInbox(search: string, opts: Parameters<typeof inboxApi>[0], pre: (w: Record<string, unknown>, doc: { querySelector: unknown }) => void = () => {}) {
   const s = inboxApi(opts);
   const b = browser(["h-inbox", "ss-tabs", "ib-root", "ib-live"], "sms-app so-inbox", search, s);
-  pre(b.window);
+  pre(b.window, b.doc);
   b.run(["owner-dash.js", "store-sms-text.js", "store-email-compose.js", "store-inbox.js", "store-inbox-hub.js", "store-inbox-boot.js"]);
   (b.window.NOStoreInboxHub as { show(t: string): void }).show(new URLSearchParams(search).get("tab") || "");
   await settle();
@@ -725,4 +725,95 @@ test("the email thread head is two lines: the name, then the address and the sta
   const css = readFileSync(path.join(PUBLIC, "css", "pack-store-inbox.css"), "utf8");
   assert.match(css, /\.ib-chrow\.ib-chrow-em \{ flex-wrap: nowrap;/, "one row, the address gives way, the chip stays");
   assert.match(readFileSync(path.join(PUBLIC, "css", "pack-sms.css"), "utf8"), /\.ib-hmobile \{ min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;/);
+});
+
+/* ---------- the Messenger tab (z8uq9myugw): only where the channels answer says messenger_available ---------- */
+
+const FM_REF = "fm_bbbbbbbbbbbbbbbbbbbbbbbb";
+const FM_ROW = { ref: FM_REF, display_name: "Jose Reyes", snippet: "Hi po", updated_at: "2026-12-11T00:00:00Z", channel: "messenger", source: "stored", status: "open", unread: true };
+
+test("Messenger is the third tab, reads channel=messenger only, and offers no New message and no select and close many", async () => {
+  const sets: string[] = []; const enabled: string[] = [];
+  const t = await openInbox("?tab=messenger", { sms: true, email: true, messenger: true, items: [FM_ROW, { ...EMAIL_ROW }] }, (w) => {
+    w.NOPartnerUnread = { get: () => ({ sms: 0, email: 0, messenger: 1 }), set: (c: string, n: number) => sets.push(`${c}=${n}`), enable: (c: string) => enabled.push(c), refresh: () => Promise.resolve() };
+  });
+  assert.deepEqual(t.tabs().map((n) => n.textContent.replace(/[0-9]+$/, "")), ["SMS", "Email", "Messenger"]);
+  assert.equal(t.tabs()[2].getAttribute("aria-label"), "Messenger, 1 unread");
+  assert.deepEqual(enabled, ["messenger"]);
+  assert.ok(sets.includes("messenger=2"), "the list's unread_total");
+  const lists = t.s.calls.filter((c) => /conversations\/\?/.test(c));
+  assert.ok(lists.length && lists.every((c) => /channel=messenger/.test(c)));
+  assert.match(t.root().textContent, /Jose Reyes/);
+  for (const tab of ["sms", "email"]) { /* the other two tabs never list a Messenger row, even from a server that sends one */
+    const other = await openInbox(`?tab=${tab}`, { sms: true, email: true, messenger: true, items: [FM_ROW] });
+    assert.doesNotMatch(other.root().textContent, /Jose Reyes/, tab);
+    assert.ok(other.s.calls.filter((c) => /conversations\/\?/.test(c)).every((c) => c.includes(`channel=${tab}`)), tab);
+  }
+  assert.doesNotMatch(t.root().textContent, /Maria Santos/, "another channel's row is never shown");
+  assert.equal(t.doc.getElementById("ib-b-select"), null);
+  assert.equal(t.doc.getElementById("ib-newtext-btn"), null);
+  assert.equal(t.doc.getElementById("ib-newtext-phone"), null);
+  assert.ok(!t.s.calls.some((c) => /comments|sms\/status/.test(c)));
+});
+
+test("Messenger as the only platform still draws the strip with its one tab; SMS or Email alone stays without one", async () => {
+  const only = await openInbox("", { sms: false, email: false, messenger: true });
+  assert.deepEqual(only.tabs().map((n) => n.textContent), ["Messenger"]);
+  assert.match(only.root().textContent, /No messages yet/);
+  assert.equal((await openInbox("", { sms: true, email: false })).tabs().length, 0);
+  assert.equal((await openInbox("", { sms: false, email: true })).tabs().length, 0);
+});
+
+test("a store without the Messenger tab: no third tab, nothing enabled, not one request names messenger", async () => {
+  const enabled: string[] = [];
+  const t = await openInbox("?tab=messenger", { sms: true, email: true }, (w) => { w.NOPartnerUnread = { get: () => ({ sms: 0, email: 0 }), set() {}, enable: (c: string) => enabled.push(c), refresh: () => Promise.resolve() }; });
+  assert.deepEqual(t.tabs().map((n) => n.textContent), ["SMS", "Email"]);
+  assert.deepEqual(enabled, []);
+  assert.ok(!t.s.calls.some((c) => /messenger/.test(c)));
+});
+
+test("the menu bubble and the tabs share one count: Messenger is read and added only after enable", async () => {
+  const urls: string[] = [];
+  const attrs: Record<string, string> = { "data-phq": "store-inbox-tab", "aria-current": "page" };
+  let bubble: { textContent: string; hidden: boolean; className: string } | null = null;
+  const anchor = {
+    getAttribute: (k: string) => attrs[k] ?? null, setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: (k: string) => { delete attrs[k]; },
+    querySelector: () => bubble, appendChild: (n: unknown) => { if (n && typeof n === "object" && "className" in n) bubble = n as typeof bubble; },
+  };
+  const document = {
+    hidden: false, querySelectorAll: (sel: string) => (sel === 'a[data-phq="store-inbox-tab"]' ? [anchor] : []), querySelector: () => null, getElementById: () => null,
+    createElement: () => ({ textContent: "", hidden: false, className: "" }), createTextNode: () => "", addEventListener() {}, dispatchEvent() {},
+  };
+  const window: Record<string, unknown> = { addEventListener() {} };
+  const context = vm.createContext({
+    window, document, location: { search: "", hash: "", pathname: "/" }, console, Promise, setTimeout: () => 0, clearTimeout() {}, CustomEvent: class {},
+    fetch: (url: string) => { urls.push(url); const n = /messenger/.test(url) ? 4 : /sms/.test(url) ? 1 : 2; return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ count: n }) }); },
+  });
+  const src = readFileSync(path.join(PUBLIC, "js", "pack-partnership.js"), "utf8");
+  vm.runInContext(src.slice(src.indexOf("/* The unread count bubbles of the Partnership menu")), context);
+  await settle();
+  const counts = window.NOPartnerUnread as { get(): Record<string, number>; enable(c: string): void; set(c: string, n: number): void };
+  assert.ok(!urls.some((u) => /messenger/.test(u)), "no extra request");
+  assert.deepEqual({ ...counts.get() }, { sms: 1, email: 2 });
+  counts.set("messenger", 9);
+  assert.equal(bubble!.textContent, "3");
+  counts.enable("messenger"); await settle();
+  assert.deepEqual({ ...counts.get() }, { sms: 1, email: 2, messenger: 4 });
+  assert.equal(bubble!.textContent, "7");
+  counts.set("messenger", 0);
+  assert.equal(bubble!.textContent, "3");
+});
+
+test("the card's subtitle names Messenger only where its tab is open; every other store keeps the page's own words", async () => {
+  const OWN = "Texts and emails from your members, in one place";
+  assert.match(String(storeInboxContent()), new RegExp(`class="phq-card phq-store">[\\s\\S]*?<div class="card-sub">${OWN}</div>`), "the element the script looks for");
+  const subtitle = async (opts: { sms: boolean; email: boolean; messenger?: boolean }) => {
+    const node = { textContent: OWN };
+    await openInbox("", opts, (_w, doc) => { doc.querySelector = (sel: string) => (sel === ".phq-store .card-sub" ? node : null); });
+    return node.textContent;
+  };
+  assert.equal(await subtitle({ sms: false, email: false, messenger: true }), "Messenger messages from your customers, in one place");
+  assert.equal(await subtitle({ sms: true, email: false, messenger: true }), "Texts, emails and Messenger messages, in one place");
+  assert.equal(await subtitle({ sms: true, email: true, messenger: true }), "Texts, emails and Messenger messages, in one place");
+  for (const opts of [{ sms: true, email: true }, { sms: true, email: false }, { sms: false, email: true }, { sms: false, email: false }]) assert.equal(await subtitle(opts), OWN);
 });

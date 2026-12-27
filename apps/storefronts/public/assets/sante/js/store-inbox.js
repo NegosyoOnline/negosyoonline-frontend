@@ -784,8 +784,34 @@
          (same gate as the New SMS button had: sms_available), and no conversation is read. */
       if (S.mode === "sms" && S.chat === null) { smsGate(mine, function () { go(mine); }); return; }
       if (S.mode === "email" && !emailAvail(S.emailSt)) { emailGate(mine, function () { go(mine); }); return; }
+      if (S.mode === "messenger") { connGate(mine, function () { go(mine); }); return; }
       go(mine);
     }, mine);
+  }
+  /* The Messenger tab's connection notice (z8uq9myugw). GET .../channels/ is read with every load of the list (opening the tab, Refresh, Try again, a reload), so a Page
+     connected on the dashboard clears it. messenger_connection "unset" or "invalid" shows it, with the dashboard's own words; anything else, a missing key or a
+     failed read shows nothing. The button's address is the server's messenger_connect_url (sent only to a user who may connect), and only an http(s) one. */
+  var CONN = {
+    unset: ["Connect your Facebook Page to receive and answer Messenger messages in your Inbox.", "Connect Facebook Page"],
+    invalid: ["The connection to your Facebook Page stopped working. Connect it again to receive and answer Messenger messages.", "Reconnect"]
+  };
+  function connOf(data) {
+    var s = data ? data.messenger_connection : "";
+    if (s !== "unset" && s !== "invalid") return null;
+    var url = data.messenger_connect_url;
+    return { text: CONN[s][0], label: CONN[s][1], url: typeof url === "string" && /^https?:\/\/\S+$/i.test(url) ? url : "" };
+  }
+  function connGate(mine, done) {
+    D.call("GET", base() + "channels/", null, true).then(function (res) {
+      if (mine !== token || !S || res.status === 401) return;
+      S.conn = res.ok ? connOf(res.data) : null;
+      done();
+    });
+  }
+  function connLink() {
+    if (!S.conn.url) return null;
+    var a = h("a", "no-btn no-btn-primary", S.conn.label); a.setAttribute("href", S.conn.url);
+    return a;
   }
   /* Email Marketing: GET .../email/status/ comes first; {available:true} opens the page, a 404 or available false locks it like the 404 page. No conversation is read before. */
   function emailGate(mine, go) {
@@ -1271,6 +1297,7 @@
     syncTools();
     if (S.state === "loading") { body.appendChild(h("p", "pm-meta ib-loading", "Loading your conversations…")); return; }
     if (S.state === "empty" && S.mode === "email") { body.appendChild(stateBox(ICON.mail, "No emails yet", "When a customer emails your store, the conversation will show up here. Press Refresh to check again.")); return; }
+    if (S.state === "empty" && S.mode === "messenger" && S.conn) { var link = connLink(); body.appendChild(stateBox(ICON.chat, "Facebook Messenger", S.conn.text, link ? [link] : null)); return; }
     if (S.state === "empty" && S.mode === "messenger") { body.appendChild(stateBox(ICON.chat, "No messages yet", "When a customer messages your Facebook Page, the conversation will show up here. Press Refresh to check again.")); return; }
     if (S.state === "empty" && S.mode === "sms") { body.appendChild(stateBox(ICON.sms, "No messages yet", "When a customer replies to your text, the conversation will show up here. Press Refresh to check again.")); return; }
     if (S.state === "empty") { body.appendChild(stateBox(ICON.chat, "No messages yet", "When a customer messages your Facebook Page, writes in your website chat or sends your contact form, the conversation will show up here. Press Refresh to check again.")); return; }
@@ -1689,13 +1716,14 @@
       say(!next.q && next.status !== "closed" && !next.unread && !next.answered && next.filter === "all" ? "Conversations loaded." : S.items.length ? "Search results loaded." : "No conversations match.");
     });
   }
-  /* The banner above the list: at most one chat banner (the daily limit first, else a pause). */
+  /* The banner above the list: at most one chat banner (the daily limit first, else a pause); on the Messenger tab, the connection notice. */
   function bannerBox() {
     var rows = [], cb = chatBanner(S.chat, new Date());
     if (cb && cb.kind === "limit") rows.push(banner(BANNER_LIMIT[0], BANNER_LIMIT[1], null));
     else if (cb) {
       rows.push(banner("Website chat is paused until " + whenText(cb.until, new Date()) + ".", " Visitors see that chat is not available and are pointed to the contact form.", null)); /* resuming is a setting: it stays on the dash */
     }
+    if (S.mode === "messenger" && S.conn) rows.push(banner("", S.conn.text, connLink()));
     if (!rows.length) return null;
     var wrap = h("div", "ib-banners");
     rows.forEach(function (r) { wrap.appendChild(r); });

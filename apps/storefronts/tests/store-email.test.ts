@@ -376,12 +376,12 @@ test("Setting: the server's field error is shown under the form; and a ready sen
 
 /* ---------- the Inbox: platform tabs and the email mode of store-inbox.js ---------- */
 
-function inboxApi(opts: { sms?: boolean; email?: boolean; messenger?: boolean; items?: unknown[]; thread?: unknown }) {
+function inboxApi(opts: { sms?: boolean; email?: boolean; messenger?: boolean; conn?: Record<string, unknown>; items?: unknown[]; thread?: unknown }) {
   const s: Script = {
     calls: [], bodies: [],
     answers(method, url, body) {
       const u = url.replace(API, "");
-      if (u === "inquiries/channels/") { const m = opts.messenger ? { messenger_available: true } : {}; return opts.sms ? { status: 200, body: { sms_available: true, sms_enabled: true, ...m } } : { status: 200, body: { sms_available: false, ...m } }; }
+      if (u === "inquiries/channels/") { const m = opts.messenger ? { messenger_available: true, ...opts.conn } : { ...opts.conn }; return opts.sms ? { status: 200, body: { sms_available: true, sms_enabled: true, ...m } } : { status: 200, body: { sms_available: false, ...m } }; }
       if (u === "inquiries/email/status/") return opts.email ? { status: 200, body: { available: true } } : NF;
       if (u === "inquiries/conversations/") return { status: 200, body: { items: opts.items ?? [], stored_next_cursor: null, unread_total: 2 } };
       if (u === `inquiries/conversations/${EM}/` && method === "GET") return { status: 200, body: opts.thread };
@@ -852,4 +852,59 @@ test("the card's subtitle names Messenger only where its tab is open; every othe
   assert.equal(await subtitle({ sms: true, email: false, messenger: true }), "Texts, emails and Messenger messages, in one place");
   assert.equal(await subtitle({ sms: true, email: true, messenger: true }), "Texts, emails and Messenger messages, in one place");
   for (const opts of [{ sms: true, email: true }, { sms: true, email: false }, { sms: false, email: true }, { sms: false, email: false }]) assert.equal(await subtitle(opts), OWN);
+});
+
+const CONNECT = "https://dash.negosyotest.com/inbox/settings/";
+const NOTICE = {
+  unset: ["Connect your Facebook Page to receive and answer Messenger messages in your Inbox.", "Connect Facebook Page"],
+  invalid: ["The connection to your Facebook Page stopped working. Connect it again to receive and answer Messenger messages.", "Reconnect"],
+} as const;
+const links = (root: N) => root.all((n) => n.tagName === "A");
+const openMessenger = (conn: Record<string, unknown> | undefined, items: unknown[] = []) => openInbox("?tab=messenger", { sms: true, messenger: true, conn, items });
+
+test("Messenger tab, not connected or stopped working: the dashboard's words, the button only with an http(s) address; above the list when there are rows", async () => {
+  for (const state of ["unset", "invalid"] as const) {
+    const [text, label] = NOTICE[state];
+    for (const url of [CONNECT, "http://dash.negosyotest.com:3000/inbox/settings/", undefined, "", "javascript:alert(1)", "//dash.negosyotest.com/", "/inbox/settings/", 5]) {
+      const good = typeof url === "string" && url.startsWith("http");
+      for (const items of [[], [FM_ROW]]) {
+        const t = await openMessenger({ messenger_connection: state, ...(url === undefined ? {} : { messenger_connect_url: url }) }, items);
+        const why = `${state} ${String(url)} ${items.length}`;
+        assert.equal(t.root().textContent.split(text).length, 2, why + ": the words, once");
+        assert.deepEqual(links(t.root()).map((a) => [a.textContent, a.getAttribute("href")]), good ? [[label, url]] : [], why);
+        assert.doesNotMatch(t.root().textContent, /No messages yet/, why);
+        if (items.length) assert.match(t.root().textContent, new RegExp(`${state === "unset" ? "your Inbox" : "Messenger messages"}\\.[\\s\\S]*Jose Reyes`), why + ": above the list, the rows stay");
+      }
+    }
+  }
+});
+
+test("Messenger tab, active, no key or an unknown value, and the SMS tab: no notice, the page as before", async () => {
+  for (const conn of [{ messenger_connection: "active", messenger_connect_url: CONNECT }, {}, { messenger_connection: "other", messenger_connect_url: CONNECT }]) {
+    for (const items of [[], [FM_ROW]]) {
+      const t = await openMessenger(conn, items);
+      assert.equal(links(t.root()).length, 0);
+      assert.doesNotMatch(t.root().textContent, /Connect your Facebook Page|stopped working/);
+      assert.match(t.root().textContent, items.length ? /Jose Reyes/ : /No messages yet/);
+    }
+  }
+  const sms = await openInbox("?tab=sms", { sms: true, email: true, messenger: true, conn: { messenger_connection: "unset", messenger_connect_url: CONNECT } });
+  assert.doesNotMatch(sms.root().textContent, /Connect your Facebook Page/);
+  const email = await openInbox("?tab=email", { sms: true, email: true, messenger: true, conn: { messenger_connection: "invalid", messenger_connect_url: CONNECT } });
+  assert.doesNotMatch(email.root().textContent, /stopped working/);
+  const off = await openInbox("?tab=messenger", { sms: true, email: true, conn: { messenger_connection: "unset", messenger_connect_url: CONNECT } }); /* switch off: no tab, so never shown */
+  assert.doesNotMatch(off.root().textContent, /Connect your Facebook Page/);
+  assert.equal(links(off.root()).length, 0);
+});
+
+test("Refresh reads the connection again and clears the notice once the Page is connected", async () => {
+  const conn: Record<string, unknown> = { messenger_connection: "unset", messenger_connect_url: CONNECT };
+  const t = await openMessenger(conn);
+  assert.match(t.root().textContent, /Connect your Facebook Page/);
+  conn.messenger_connection = "active";
+  const before = t.s.calls.filter((c) => c.endsWith("inquiries/channels/")).length;
+  t.doc.getElementById("ib-refresh-btn")!.fire("click"); await settle();
+  assert.equal(t.s.calls.filter((c) => c.endsWith("inquiries/channels/")).length, before + 1);
+  assert.doesNotMatch(t.root().textContent, /Connect your Facebook Page/);
+  assert.match(t.root().textContent, /No messages yet/);
 });

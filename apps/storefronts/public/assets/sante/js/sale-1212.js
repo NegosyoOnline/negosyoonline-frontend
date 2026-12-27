@@ -38,6 +38,13 @@
     }
     return out;
   }
+  /* Whether the saved cart holds a bundle the server no longer lists (one was replaced, under a new id): it is dropped, never swapped, and the buyer is told. An empty list says nothing about any bundle. */
+  function lostLine(raw, bundles) {
+    var o = null;
+    try { o = JSON.parse(raw || "{}"); } catch (e) { o = null; }
+    if (!o || typeof o !== "object" || o instanceof Array || !bundles.length) return false;
+    return Object.keys(o).some(function (id) { return Math.floor(Number(o[id])) >= 1 && !bundleOf(bundles, id); });
+  }
   function giftText(gifts) {
     if (!Array.isArray(gifts) || !gifts.length) return "";
     return "FREE " + gifts.map(function (g) { return (g.qty > 1 ? g.qty + " x " : "") + g.name; }).join(" + ");
@@ -60,7 +67,13 @@
   var phase = D.phase, offset = Date.parse(D.server_now) - Date.now();
   var canBuy = phase === "during" && D.eligible;
   var cart = []; /* [{id, qty}] */
-  try { cart = readCart(window.localStorage.getItem(KEY), D.bundles, MAX); } catch (e) { cart = []; }
+  /* Two messages that outlive the quote's own clearing, until the buyer changes the cart: "updated" (a saved line was dropped) and "refused" (the server answered bundle_updated: no checkout). */
+  var updated = "", refused = "", said = "";
+  try {
+    var raw = window.localStorage.getItem(KEY);
+    cart = readCart(raw, D.bundles, MAX);
+    if (lostLine(raw, D.bundles)) updated = "A bundle in your cart has been updated. Please add the new bundle to your cart.";
+  } catch (e) { cart = []; }
   var quote = null, quoteKey = "", pending = false, seq = 0, timer = null, busy = false, drawerOpen = false, lastFocus = null, locked = {};
 
   function q(sel, root) { return (root || document).querySelector(sel); }
@@ -76,8 +89,9 @@
     cart = cart.filter(function (l) { return l.id !== id; });
     if (n) cart.push({ id: id, qty: n });
     cart.sort(function (a, b) { return D.bundles.indexOf(bundleOf(D.bundles, a.id)) - D.bundles.indexOf(bundleOf(D.bundles, b.id)); });
-    save(); invalidate(); render();
+    changed(); save(); invalidate(); render();
   }
+  function changed() { updated = ""; refused = ""; }
   function count() { return cart.reduce(function (n, l) { return n + l.qty; }, 0); }
   function cartKey() { return JSON.stringify(cart); }
 
@@ -151,14 +165,20 @@
     var save = q("[data-s12-save]"); save.textContent = !empty && f.discount > 0 ? "YOU SAVE " + peso(f.discount) + "!" : "";
     var blocked = !D.eligible;
     var needsQuote = D.eligible && phase === "during";
-    proceed.disabled = empty || phase !== "during" || blocked || (needsQuote && !(quote && quoteKey === cartKey() && quote.fingerprint)) || busy;
+    proceed.disabled = empty || !!refused || phase !== "during" || blocked || (needsQuote && !(quote && quoteKey === cartKey() && quote.fingerprint)) || busy;
     if (blocked && !empty) say("This promotion is exclusive to eligible Santé members and distributors.");
     else if (phase !== "during" && !empty) say(phase === "before" ? "The sale has not started yet." : (D.ended || "The 12.12 Mega Sale has ended."));
   }
-  function say(text) { if (!msg) return; msg.textContent = text || ""; msg.hidden = !text; }
+  function say(text) {
+    said = text || "";
+    if (!msg) return;
+    var all = [updated, refused, said].filter(Boolean).join(" "); msg.textContent = all; msg.hidden = !all;
+  }
+  /* 409 bundle_updated, from the quote or the placement: the server's words stay in the cart and nothing is asked again until the buyer changes it. Its bundles are not sold out. */
+  function refuse(e) { refused = e.message || "This bundle has been updated. Refresh the page to see the new bundle."; updated = ""; quote = null; quoteKey = ""; say(""); render(); }
 
   /* ---- the quote: the server's figures and the fingerprint the order is placed with ---- */
-  function invalidate() { quote = null; quoteKey = ""; say(""); if (timer) clearTimeout(timer); if (!cart.length || !D.eligible || phase !== "during") return; pending = true; var mine = ++seq; timer = setTimeout(function () { requote(mine); }, 250); }
+  function invalidate() { quote = null; quoteKey = ""; say(""); if (timer) clearTimeout(timer); if (refused || !cart.length || !D.eligible || phase !== "during") return; pending = true; var mine = ++seq; timer = setTimeout(function () { requote(mine); }, 250); }
   /* The server names the bundles that ran out (error.fields.bundles): they show Sold Out from now on, without a reload. */
   function markSoldOut(e) {
     var ids = e && e.fields && e.fields.bundles; if (!(ids instanceof Array)) return;
@@ -176,7 +196,9 @@
       pending = false;
       if (r.status === 401) { window.location.assign("/"); return null; }
       if (r.ok && r.data && typeof r.data.total_centavos === "number") { quote = r.data; quoteKey = key; say(""); render(); return quote; }
-      var e = errOf(r); markSoldOut(e);
+      var e = errOf(r);
+      if (e.code === "bundle_updated") { refuse(e); return null; }
+      markSoldOut(e);
       say(e.message || (e.code === "sold_out" ? "Some bundles are no longer available in the quantity you chose." : "We could not price your cart. Please try again.")); render();
       return null;
     });
@@ -228,7 +250,7 @@
     drawerOpen = false; drawer.classList.remove("open"); drawer.setAttribute("aria-hidden", "true"); scrim.hidden = true; document.documentElement.classList.remove("s12-lock"); render();
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
-  var clearBtn = q("[data-s12-clear]"); if (clearBtn) clearBtn.addEventListener("click", function () { cart = []; save(); invalidate(); render(); });
+  var clearBtn = q("[data-s12-clear]"); if (clearBtn) clearBtn.addEventListener("click", function () { cart = []; changed(); save(); invalidate(); render(); });
   qa("[data-s12-open]").forEach(function (b) { b.addEventListener("click", openDrawer); });
   qa("[data-s12-close]").forEach(function (b) { b.addEventListener("click", closeDrawer); });
   if (scrim) scrim.addEventListener("click", closeDrawer);
@@ -303,7 +325,9 @@
       if (r.status === 401) { save(); window.location.assign("/"); return; }
       var d = r.data || {};
       if (r.ok && d.order_id && d.order_number) { placed(d); return; }
-      var e = errOf(r), fields = e.fields || {}, shown = 0; markSoldOut(e);
+      var e = errOf(r), fields = e.fields || {}, shown = 0;
+      if (e.code === "bundle_updated") { view("cart"); refuse(e); return; }
+      markSoldOut(e);
       Object.keys(fields).forEach(function (k) { var v = fields[k]; errFor(k, v instanceof Array ? v.join(" ") : String(v)); shown++; });
       if (e.code === "prices_changed") { formError(e.message || "The prices changed. Please review your order and try again."); requote(); view("cart"); return; }
       if (e.code === "sold_out" || e.code === "sale_ended" || e.code === "not_eligible" || e.code === "sale_not_started") { say(e.message || "This order can no longer be placed."); view("cart"); invalidate(); return; }
@@ -319,5 +343,6 @@
   }
 
   render();
+  if (updated) { save(); say(""); } /* the cleaned cart is kept, so the notice does not come back on a later load */
   if (D.eligible && phase === "during" && cart.length) invalidate();
 })();

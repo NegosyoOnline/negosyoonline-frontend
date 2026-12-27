@@ -45,7 +45,7 @@ The API counts messages per visitor address, so `/contact/` passes one with the 
 
 ### Assets
 
-The 24 approved files are in `public/assets/sante/{css,js,img}`, byte for byte as in TWCinc. A page links them through `asset()` in `src/lib/assets.ts`, which adds `?v=<first 8 characters of the file's SHA-256>`. To change a file: replace it, run `shasum -a 256` on it, and put the first 8 characters on its line in `src/lib/assets.ts`. `tests/assets.test.ts` fails while the two disagree. `js/contact-form.js` is the one file there that is not from TWCinc: it is written for this storefront and linked the same way.
+The 24 approved files are in `public/assets/sante/{css,js,img}`, byte for byte as in TWCinc (except `js/pack-busy.js`, which now carries the clicked button's name and value and sends one busy form at a time). A page links them through `asset()` in `src/lib/assets.ts`, which adds `?v=<first 8 characters of the file's SHA-256>`. To change a file: replace it, run `shasum -a 256` on it, and put the first 8 characters on its line in `src/lib/assets.ts`. `tests/assets.test.ts` fails while the two disagree. `js/contact-form.js` is the one file there that is not from TWCinc: it is written for this storefront and linked the same way.
 
 ## Configuration
 

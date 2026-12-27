@@ -510,14 +510,14 @@ ${smsPaused ? html`<div class="note warn" role="alert"><b>${m.error_message}</b>
   : m.error_message && noFieldErrors ? html`<div class="note bad" role="alert">${m.error_message}</div>` : ""}
 ${m.offer_email ? html`
 <div class="note warn">We can email your code.</div>
-<form method="post" class="stack">
+<form method="post" class="stack" data-pp-busy-msg="Sending OTP&hellip;">
 ${nextField(m.next)}
-<button class="btn" type="submit" name="action" value="email">Email me a code</button>
+<button class="btn" type="submit" data-pp-busy-label="Sending OTP&hellip;" name="action" value="email">Email me a code</button>
 </form>` : expired ? html`
-<form method="post" class="stack">
+<form method="post" class="stack" data-pp-busy-msg="Sending OTP&hellip;">
 ${nextField(m.next)}
 ${sentField(m)}
-<button class="btn" type="submit" name="action" value="resend">Send a new code</button>
+<button class="btn" type="submit" data-pp-busy-label="Sending OTP&hellip;" name="action" value="resend">Send a new code</button>
 </form>` : html`
 ${!m.error_message ? whereSent(m) : ""}
 <form method="post" class="sc-otp" data-pp-otp data-pp-busy-msg="Verifying your code&hellip;" novalidate>
@@ -531,15 +531,15 @@ ${m.field_errors.code ? html`<p class="pp-mb-error" role="alert">${m.field_error
 </form>`}
 ${!m.offer_email && !expired ? html`
 <div class="sc-alts"><p class="sc-alts-h">Didn&rsquo;t receive the OTP?</p><div class="sc-alts-row">
-<form method="post">
+<form method="post" data-pp-busy-msg="Sending OTP&hellip;">
 ${nextField(m.next)}
 ${sentField(m)}
-<button class="btn ghost sc-alt" type="submit" name="action" value="resend"${m.email_in ? html` disabled data-pp-count="${m.email_in}"` : ""}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>${smsCode ? "Resend by SMS" : "Send a new code"}<b data-pp-count-label>${m.email_in ? ` (${m.email_in}s)` : ""}</b></span></button>
+<button class="btn ghost sc-alt" type="submit" data-pp-busy-label="Sending OTP&hellip;" name="action" value="resend"${m.email_in ? html` disabled data-pp-count="${m.email_in}"` : ""}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>${smsCode ? "Resend by SMS" : "Send a new code"}<b data-pp-count-label>${m.email_in ? ` (${m.email_in}s)` : ""}</b></span></button>
 </form>
-${m.email_after && !m.sent_via ? html`<form method="post">
+${m.email_after && !m.sent_via ? html`<form method="post" data-pp-busy-msg="Sending OTP&hellip;">
 ${nextField(m.next)}
 ${sentField(m)}
-<button class="btn ghost sc-alt" type="submit" name="action" value="email"${m.email_in ? html` disabled data-pp-count="${m.email_in}"` : ""}><span>Send to my email<b data-pp-count-label>${m.email_in ? ` (${m.email_in}s)` : ""}</b></span></button>
+<button class="btn ghost sc-alt" type="submit" data-pp-busy-label="Sending OTP&hellip;" name="action" value="email"${m.email_in ? html` disabled data-pp-count="${m.email_in}"` : ""}><span>Send to my email<b data-pp-count-label>${m.email_in ? ` (${m.email_in}s)` : ""}</b></span></button>
 </form>` : ""}
 </div></div>` : ""}
 ${!expired ? sentFoot(m) : ""}

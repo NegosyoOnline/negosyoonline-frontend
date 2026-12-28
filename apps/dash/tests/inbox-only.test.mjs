@@ -99,7 +99,7 @@ function makeClock() {
 }
 
 /* `flag` is /me/'s inbox_only; undefined leaves the key out. A reviewer (`flag === true`) is refused what the server refuses it. */
-async function boot(flag, url = "/", { setup = { state: "minimum_complete", first_site: { id: SITE, display_name: "Test Store" } }, loading = false, paused = false } = {}) {
+async function boot(flag, url = "/", { setup = { state: "minimum_complete", first_site: { id: SITE, display_name: "Test Store" } }, loading = false, paused = false, holdSites = false } = {}) {
   const reviewer = flag === true, calls = [], streams = [], clock = makeClock(), history = [], shown = [];
   const doc = makeDocument();
   extend(doc); parse(doc);
@@ -125,6 +125,7 @@ async function boot(flag, url = "/", { setup = { state: "minimum_complete", firs
   const fetch = (u, opts) => {
     const p = u.replace("http://api.test/v1", ""), bare = p.split("?")[0];
     calls.push(opts.method + " " + p);
+    if (holdSites && bare === "/sites/") return new Promise(() => {});
     const ok = Object.prototype.hasOwnProperty.call(answers, bare);
     const status = ok ? 200 : reviewer ? 403 : 404;
     return Promise.resolve({ ok, status, json: () => Promise.resolve(ok ? answers[bare] : { error: { code: "forbidden", message: "This sign-in cannot do that." } }) });
@@ -268,6 +269,11 @@ test("nothing the server refuses is asked for, and no live feed is opened, while
 test("the website-chat pause notice, whose button leads to a card this session does not have, is not shown", async () => {
   const t = await boot(true, "/inbox/");
   assert.doesNotMatch(t.$("ib-root").textContent, /Website chat is paused/);
+});
+
+test("while the store is still being read, the Inbox draws no channel tab this session does not have", async () => {
+  const t = await boot(true, "/settings/billing/", { holdSites: true });
+  assert.deepEqual(t.$("ib-root").all((n) => n.classList.contains("ib-tab")).map((b) => b.textContent), []);
 });
 
 test("before the page scripts have all run, the menus already offer nothing removed", async () => {

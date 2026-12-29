@@ -9,7 +9,7 @@ import vm from "node:vm";
 import nextConfig from "../next.config.ts";
 import type { ObFlow } from "../src/lib/onboarding-flow.ts";
 import { payGet, returnGet, returnPost, returnPostAllowed, returnStatus } from "../src/lib/pack-pay-flow.ts";
-import { messengerUrl, returnDocument } from "../src/views/sante/pack-pay.ts";
+import { facebookPageUrl, returnDocument } from "../src/views/sante/pack-pay.ts";
 import { packContext } from "../src/views/sante/pack-page.ts";
 import { checkoutPost, type Flow } from "../src/lib/checkout-flow.ts";
 import type { Pack } from "../src/lib/django.ts";
@@ -645,45 +645,98 @@ test("script: a paid answer without a box (old backend) shows success with the b
   assert.deepEqual(b.filled(), {});
 });
 
-/* ---- Message the store --------------------------------------------------------------------------------------------- */
+/* ---- Contact the store goes to the store's Facebook page (z8uq9n1hun, ruling CONTACT-BUTTON-TO-FACEBOOK) ----------- */
 
-test("messengerUrl: only a plain Page address on a Facebook host", () => {
-  for (const [link, name] of [["https://facebook.com/anas.store", "anas.store"], ["https://www.facebook.com/AnaStore-PH/", "AnaStore-PH"], ["https://m.facebook.com/123456789", "123456789"]]) {
-    assert.equal(messengerUrl(link), `https://m.me/${name}`, link);
-  }
-  const bad = ["", "facebook.com/anas", "http://facebook.com/anas", "https://fb.com/anas", "https://web.facebook.com/anas", "https://facebook.com.evil.test/anas", "https://evil.test/facebook.com/anas",
+const FB = "https://www.facebook.com/technowealthcreators";
+const OTHER_FB = "https://m.facebook.com/AnaStore-PH/";
+const toPage = (url: string) => `href="${url}" target="_blank" rel="noopener noreferrer">Contact the store</a>`;
+/** Every pane that says "Contact the store": the server's answer and the address that show it. */
+const CONTACT_PANES = [["paid", "paid", ""], ["waiting", "waiting", ""], ["failed", "waiting", "?r=failed"], ["expired", "expired", ""], ["unknown", "none", ""], ["mismatch", "mismatch", ""], ["not_accepted", "not_accepted", ""]] as const;
+/** The page's "Contact the store" links, as their attributes. */
+const contactLinks = (html: string) => [...html.matchAll(/<a ([^>]*)>Contact the store<\/a>/g)].map((m) => m[1].replace(/^class="btn ghost" /, ""));
+
+const BAD_LINKS = ["", "facebook.com/anas", "http://facebook.com/anas", "https://fb.com/anas", "https://web.facebook.com/anas", "https://facebook.com.evil.test/anas", "https://evil.test/facebook.com/anas",
     "https://user@facebook.com/anas", "https://facebook.com@evil.test/anas", "https://facebook.com:443/anas", "https://facebook.com/anas?ref=x", "https://facebook.com/anas#x", "https://facebook.com/",
     "https://facebook.com/anas//", "https://facebook.com/anas/about", "https://facebook.com/..", "https://facebook.com/.", "https://facebook.com/-", "https://facebook.com/ana_s", "https://facebook.com/ana%20s",
     "https://facebook.com/anas\n", " https://facebook.com/anas", "https://facebook.com/profile.php?id=1", "https://facebook.com/profile.php", "https://facebook.com/groups/1", "https://facebook.com/groups",
     "https://facebook.com/pages/Ana/1", "https://facebook.com/Pages", "https://facebook.com/people/Ana/1", "https://facebook.com/share/abc", "https://facebook.com/share", "https://facebook.com/sharer",
     "https://facebook.com/sharer.php", "https://facebook.com/story.php", "https://facebook.com/permalink.php", "https://facebook.com/watch", "https://facebook.com/events",
     ...["messages", "dialog", "business", "settings", "home", "ads", "policies", "policy", "notifications", "friends", "bookmarks", "legal", "privacy", "plugins", "tr", "l",
-      "about", "terms", "me", "recover", "checkpoint", "saved", "games", "Messages"].map((path) => `https://facebook.com/${path}`)];
-  for (const link of bad) assert.equal(messengerUrl(link), "", link);
+      "about", "terms", "me", "recover", "checkpoint", "saved", "games", "Messages"].map((path) => `https://facebook.com/${path}`),
+  "javascript:alert(1)", "javascript://facebook.com/anas", "https://www.facebook.com/anas/?ref=x", "https://facebook.com/anas/posts/1", "http://www.facebook.com/technowealthcreators"];
+
+test("facebookPageUrl: the saved address itself, only for a plain Page address on a Facebook host", () => {
+  for (const link of [FB, OTHER_FB, "https://facebook.com/anas.store", "https://www.facebook.com/123456789"]) assert.equal(facebookPageUrl(link), link);
+  for (const link of BAD_LINKS) assert.equal(facebookPageUrl(link), "", link);
 });
 
-test("Message the store: a new tab to m.me, else today's contact link or plain text", async () => {
-  const site = { ...SHOP, facebook_url: "https://www.facebook.com/anas.store" };
-  const paid = pane(await text(await returnGet(flow(one(status("paid")), { site }))), "paid");
-  assert.match(paid, /<a class="btn ghost" href="https:\/\/m\.me\/anas\.store" target="_blank" rel="noopener noreferrer"><svg [^>]*aria-hidden="true"[\s\S]*?<\/svg>Message the store<\/a>/);
-  assert.ok(!paid.includes("#store-contact"));
-  const profile = pane(await text(await returnGet(flow(one(status("paid")), { site: { ...SHOP, facebook_url: "https://facebook.com/profile.php?id=1" } }))), "paid");
-  assert.ok(profile.includes('href="#store-contact">Contact the store</a>') && !profile.includes("m.me") && !profile.includes("Message the store"));
-  const none = pane(await text(await returnGet(flow(one(status("paid")), { site: { ...SITE, facebook_url: "" } }))), "paid");
-  assert.ok(none.includes("Contact the store") && !none.includes("#store-contact") && !none.includes("m.me"));
-  const other = await text(await returnGet(flow(one(status("waiting")), { site })));
-  assert.ok(!pane(other, "waiting").includes("m.me") && pane(other, "waiting").includes('<a href="#store-contact">Contact the store</a>'), "other panes keep their contact line");
+test("Contact the store: every one of the seven panes links the saved Facebook page, in a new tab", async () => {
+  for (const [name, state, query] of CONTACT_PANES) {
+    const page = await retPage(state, { ...SHOP, facebook_url: FB }, `${BASE}return/${query}`);
+    assert.deepEqual(shown(page), [name]);
+    const body = pane(page, name);
+    assert.ok(body.includes(toPage(FB)), name);
+    assert.equal(contactLinks(body).length, 1, name);
+    assert.deepEqual([...new Set(contactLinks(page))], [`href="${FB}" target="_blank" rel="noopener noreferrer"`], `${name}: and in every hidden pane`);
+    assert.equal(contactLinks(page).length, 7, name);
+    assert.ok(!page.includes("m.me") && !page.includes("Message the store") && !page.includes("#store-contact"), name);
+  }
+});
+
+test("Contact the store: another store's page shows that store's address only", async () => {
+  const page = await retPage("paid", { ...SHOP, facebook_url: OTHER_FB });
+  assert.ok(pane(page, "paid").includes(toPage(OTHER_FB)));
+  assert.equal(contactLinks(page).length, 7);
+  assert.ok(!page.includes("technowealthcreators"));
+});
+
+test("Contact the store: a Facebook page counts with no email or mobile", async () => {
+  for (const [name, state, query] of CONTACT_PANES) {
+    const page = await retPage(state, { ...SITE, facebook_url: FB }, `${BASE}return/${query}`);
+    assert.ok(pane(page, name).includes(toPage(FB)), name);
+    assert.ok(!pane(page, name).includes("<p>Contact the store.</p>"), name);
+  }
+});
+
+test("Contact the store: a bad saved link is as no link: the footer jump, or words only", async () => {
+  for (const link of ["", ...BAD_LINKS]) {
+    const page = await retPage("paid", { ...SHOP, facebook_url: link });
+    assert.deepEqual([...new Set(contactLinks(page))], ['href="#store-contact"'], link);
+    assert.equal(contactLinks(page).length, 7, link);
+    const bare = await retPage("paid", { ...SITE, facebook_url: link });
+    assert.equal(contactLinks(bare).length, 0, link);
+    assert.ok(pane(bare, "paid").includes("<p>Contact the store.</p>") && pane(bare, "waiting").includes("no code? Contact the store."), link);
+  }
+});
+
+test("Contact the store: by reference, no order reference in the link, and no referrer leaves the page", async () => {
+  const page = await text(await returnGet(byRef(one(status("expired", { via: "ref" })), "", { site: { ...SHOP, facebook_url: FB } })));
+  assert.deepEqual([...new Set(contactLinks(page))], [`href="${FB}" target="_blank" rel="noopener noreferrer"`]);
+  assert.ok(pane(page, "expired").includes(toPage(FB)));
+  for (const link of contactLinks(page)) assert.ok(!link.includes(REF.slice(0, 20)) && link.includes("noreferrer"));
+  const rules = (await nextConfig.headers!()) as Rule[];
+  assert.ok(rules.some((r) => r.has && pathToRegexp(r.source).test(RETURN) && r.headers.some((h) => h.key === "Referrer-Policy" && h.value === "no-referrer")));
+});
+
+test("Contact the store: the pane the poll opens holds the right link", async () => {
+  const page = await retPage("waiting", { ...SHOP, facebook_url: FB });
+  assert.deepEqual(shown(page), ["waiting"]);
+  for (const state of ["paid", "expired", "mismatch", "not_accepted"]) {
+    const b = browser({}, "waiting");
+    b.tick({ state });
+    assert.deepEqual(b.shown(), [state]);
+    assert.ok(pane(page, b.shown()[0]).includes(toPage(FB)), state);
+  }
 });
 
 /* ---- the contact button on the failed, expired and checking panes (z8uq9n1hun) --------------------------------------- */
 
 const BUTTON_PANES = ["failed", "expired", "mismatch", "not_accepted"] as const;
-const FB = "https://www.facebook.com/anas.store";
 const OTHER_PANES = ["waiting", "unknown", "no_invoice"] as const;
 const paidHelp = (page: string) => pane(page, "paid").match(/<div class="pp-paid-help">\s*<p>[^<]*<\/p>\s*([\s\S]*?)\s*<\/div>\s*<\/div>\s*$/)![1];
 const retPage = async (state: string, site: typeof SITE, url = `${BASE}return/`) => text(await returnGet(flow(one(status(state)), { site, url })));
 const STORES = [
-  ["Messenger", { ...SHOP, facebook_url: FB }, /<a class="btn ghost" href="https:\/\/m\.me\/anas\.store" target="_blank" rel="noopener noreferrer"><svg [^>]*aria-hidden="true"[\s\S]*?<\/svg>Message the store<\/a>/],
+  ["Facebook", { ...SHOP, facebook_url: FB }, /<a class="btn ghost" href="https:\/\/www\.facebook\.com\/technowealthcreators" target="_blank" rel="noopener noreferrer">Contact the store<\/a>/],
   ["contacts only", { ...SHOP, facebook_url: "" }, /<a class="btn ghost" href="#store-contact">Contact the store<\/a>/],
 ] as const;
 
@@ -729,13 +782,13 @@ test("a waiting page already holds the button in the hidden panes the poll can o
   assert.deepEqual(shown(page), ["waiting"]);
   for (const name of BUTTON_PANES) {
     assert.match(page, new RegExp(`<div data-state="${name}" hidden>`), name);
-    assert.ok(pane(page, name).includes("https://m.me/anas.store"), name);
+    assert.ok(pane(page, name).includes(toPage(FB)), name);
   }
 });
 
 test("by reference: those panes carry the button too", async () => {
   const page = await text(await returnGet(byRef(one(status("expired", { via: "ref" })), "", { site: STORES[0][1] })));
-  for (const name of BUTTON_PANES) assert.ok(pane(page, name).includes("https://m.me/anas.store"), name);
+  for (const name of BUTTON_PANES) assert.ok(pane(page, name).includes(toPage(FB)), name);
 });
 
 test("the waiting, not found and not available panes get no button", async () => {
@@ -743,7 +796,7 @@ test("the waiting, not found and not available panes get no button", async () =>
     const page = await retPage("paid", site);
     for (const name of OTHER_PANES) {
       const body = pane(page, name);
-      assert.ok(!body.includes("pp-pay-help") && !body.includes("btn ghost") && !body.includes("m.me"), name);
+      assert.ok(!body.includes("pp-pay-help") && !body.includes("btn ghost"), name);
     }
   }
 });

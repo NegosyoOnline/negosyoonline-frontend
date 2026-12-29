@@ -9,7 +9,8 @@ import vm from "node:vm";
 import nextConfig from "../next.config.ts";
 import type { ObFlow } from "../src/lib/onboarding-flow.ts";
 import { payGet, returnGet, returnPost, returnPostAllowed, returnStatus } from "../src/lib/pack-pay-flow.ts";
-import { messengerUrl } from "../src/views/sante/pack-pay.ts";
+import { messengerUrl, returnDocument } from "../src/views/sante/pack-pay.ts";
+import { packContext } from "../src/views/sante/pack-page.ts";
 import { checkoutPost, type Flow } from "../src/lib/checkout-flow.ts";
 import type { Pack } from "../src/lib/django.ts";
 import { homePanels, type HomePanels } from "../src/views/sante/pack-member.ts";
@@ -438,10 +439,11 @@ function browser(attrs: Record<string, string>, start: string) {
     return { key, hidden: true, value, getAttribute: () => key, querySelector: () => value };
   });
   const box = { hidden: true, querySelectorAll: () => rows };
+  const note = { hidden: false };
   const panes = ["waiting", "paid", "failed", "expired", "mismatch", "not_accepted", "no_invoice", "unknown"].map((n) => ({ name: n, hidden: n !== start, getAttribute: () => n }));
   const link = { hidden: false };
   const all: Record<string, string> = { "data-status-path": `${RETURN}status/`, "data-onboarding-path": "/funnel/membership-pack/onboarding/", "data-return-path": RETURN, "data-poll": "1", "data-failed": "0", "data-reload": "0", ...attrs };
-  const root = { getAttribute: (n: string) => all[n] ?? null, querySelectorAll: () => panes, querySelector: (s: string) => (s === "[data-paid-box]" ? box : link) };
+  const root = { getAttribute: (n: string) => all[n] ?? null, querySelectorAll: () => panes, querySelector: (s: string) => (s === "[data-paid-box]" ? box : s === "[data-error]" ? note : link) };
   const sent: { method: string; url: string; body: string | null }[] = [];
   const queue: unknown[] = [];
   const delays: number[] = [];
@@ -466,7 +468,7 @@ function browser(attrs: Record<string, string>, start: string) {
     setTimeout: (fn: () => void, ms: number) => { delays.push(ms); timer = fn; return 1; }, clearTimeout: () => { timer = null; },
   });
   return {
-    sent, delays, moves, link, listeners, queue, document, box,
+    sent, delays, moves, link, listeners, queue, document, box, note,
     filled: () => Object.fromEntries(rows.filter((r) => !r.hidden).map((r) => [r.key, r.value.textContent])),
     shown: () => panes.filter((p) => !p.hidden).map((p) => p.name),
     tick(answer?: unknown) { if (timer && answer !== undefined) queue.push(answer); const fn = timer; timer = null; fn?.(); return !!fn; },
@@ -667,4 +669,25 @@ test("Message the store: a new tab to m.me, else today's contact link or plain t
   assert.ok(none.includes("Contact the store") && !none.includes("#store-contact") && !none.includes("m.me"));
   const other = await text(await returnGet(flow(one(status("waiting")), { site })));
   assert.ok(!pane(other, "waiting").includes("m.me") && pane(other, "waiting").includes('<a href="#store-contact">Contact the store</a>'), "other panes keep their contact line");
+});
+
+/* ---- the error note above the panes -------------------------------------------------------------------------------- */
+
+test("script: the poll turning to success hides the error note; every other state leaves it", () => {
+  for (const state of ["waiting", "expired", "mismatch", "not_accepted", "no_invoice"]) {
+    const b = browser({}, "waiting");
+    b.tick({ state });
+    assert.equal(b.note.hidden, false, state);
+  }
+  const b = browser({}, "waiting");
+  b.tick({ state: "paid" });
+  assert.equal(b.note.hidden, true);
+});
+
+test("the error note: on the server's other panes as before, never on a paid page", async () => {
+  const busy = await text(await returnPost(flow(one(refused("rate_limited", 429))), { action: "again" }));
+  assert.ok(busy.includes('<div class="note bad" role="alert" data-error>Please try again shortly.</div>'));
+  const model = { pane: "paid" as const, error_message: "Please try again shortly.", failed: false, ref: "", byRef: false, canPay: false, reload: false };
+  const page = returnDocument(packContext(SHOP, PACK, new Date("2026-12-29T00:00:00Z")), model).value;
+  assert.ok(!page.includes("Please try again shortly.") && !page.includes("data-error"));
 });

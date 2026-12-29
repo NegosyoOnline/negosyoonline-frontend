@@ -38,7 +38,7 @@ function read(b){
 var s=b.state;
 if(b.clean){done=true;window.location.replace(back);return;}
 if(s==="under_review"||s==="needs_attention"){done=true;window.location.href=onboarding;return;}
-if(s==="paid"){done=true;fill(b.paid);show("paid",b);if(reload){window.location.replace(back);}return;}
+if(s==="paid"){done=true;var note=root.querySelector("[data-error]");if(note){note.hidden=true;}fill(b.paid);show("paid",b);if(reload){window.location.replace(back);}return;}
 if(s==="mismatch"||s==="not_accepted"||s==="no_invoice"){done=true;show(s,b);return;}
 if(s==="expired"){show("expired",b);}
 if(s==="waiting"){show(failed?"failed":"waiting",b);}

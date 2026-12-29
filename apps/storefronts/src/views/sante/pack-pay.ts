@@ -167,7 +167,7 @@ export function returnDocument(c: PackCtx, m: ReturnModel): Markup {
     noPolicyPopup: !!m.ref || m.byRef,
     content: html`
 <div class="pp-co"><div class="pp-co-wrap"><div class="pp-narrow"><div class="card" id="pack-return" data-status-path="${RETURN_STATUS_PATH}" data-return-path="${RETURN_PATH}" data-onboarding-path="${ONBOARDING_PATH}" data-poll="${polls ? "1" : "0"}" data-failed="${m.failed ? "1" : "0"}" data-reload="${m.reload ? "1" : "0"}"${m.ref ? html` data-o="${m.ref}"` : ""}>
-${m.error_message ? html`<div class="note bad" role="alert">${m.error_message}</div>` : ""}
+${m.error_message && m.pane !== "paid" ? html`<div class="note bad" role="alert" data-error>${m.error_message}</div>` : ""}
 ${pane("waiting", html`
 <div class="spin" aria-hidden="true"></div>
 <h1>${WORDS.confirmingTitle}</h1>

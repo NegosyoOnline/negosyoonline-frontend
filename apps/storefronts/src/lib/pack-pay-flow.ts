@@ -7,8 +7,8 @@
    - "token": the cookie's own order. A "?o=" naming it is dropped at once (303 to the clean address), so the reference is
      never on the page that may carry the Meta Purchase.
    - "ref": the buyer has no cookie (another address or browser, or after 2 hours). The page shows the result only: no
-     pay link, no third-party script. A paid answer also carries the
-   order box (package, amount, order number, time paid), shown by cookie and by reference.
+     pay link, no third-party script. A paid answer also carries the order box (package, amount, order number, time paid),
+     shown by cookie and by reference.
    Nothing here ever redirects to the plain checkout; a checkout opens only on "Try again" after Django confirmed the old
    invoice is expired and unpaid. A bank-transfer answer with a cookie goes to the onboarding page as before. */
 import { CHECKOUT, clearCookie } from "./cookies.ts";

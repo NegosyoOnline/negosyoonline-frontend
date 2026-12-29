@@ -84,7 +84,7 @@ export type SmsPreview = { will_send: number; left_out: Record<string, number>; 
 export type SmsValues = { text: string; audience: string; batches: number[] };
 
 const smsBanner = (s: SmsStatus) => s.mode === "test"
-  ? html`<div class="alert test" role="status"><b>Test mode: nothing is sent.</b> Messages are recorded so you can check who would get them. ${s.reason}</div>`
+  ? html`<div class="alert test" role="status"><b>Test mode: nothing is sent.</b> Messages are recorded so you can check who would get them. Live sending is not available yet.</div>`
   : html`<div class="alert error" role="status">Live mode. ${s.reason}</div>`;
 
 const audienceText = (audience: string, batches: number[] | null | undefined) => audience === "batches" ? `Batches ${(batches ?? []).join(", ")}` : "All opted-in active members";

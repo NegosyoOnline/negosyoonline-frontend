@@ -296,3 +296,7 @@ dialog.popup{position:fixed;inset:0;margin:auto;border:0;border-radius:14px;padd
 .security{padding:12px 0;border-bottom:1px solid var(--line)}.security h3{font-size:13px}.security .subform{max-width:360px}.security .alert{margin:12px 0 0}
 /* A form taller than the window starts below the "Back to home" link. */
 @media(min-width:701px){.login-main{padding-top:84px;padding-bottom:84px}}
+/* Reject stands apart from the Approve buttons above it. */
+.record .actions+details{margin-top:24px}
+/* A phone's public header: the name and the login button keep a gap. */
+@media(max-width:700px){.public-nav .wrap{gap:16px}.public-nav .logo{gap:10px;min-width:0}.public-nav .logo img{width:54px;flex:none}.public-nav .logo small{font-size:10px;letter-spacing:.4px}.public-nav .links{flex:none}}

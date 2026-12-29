@@ -2,7 +2,7 @@
 import { html, type Markup } from "../../lib/html.ts";
 import { svg } from "./icons.ts";
 import type { Me } from "../../lib/fraternity/types.ts";
-import { avatar, BATCHES, dropdown, fieldError, heading, hidden, input, notices, page, passwordInput, shell, type Notice, LIMITS, PASSWORD_HINT } from "./layout.ts";
+import { avatar, breakable, BATCHES, dropdown, fieldError, heading, hidden, input, notices, page, passwordInput, shell, type Notice, LIMITS, PASSWORD_HINT } from "./layout.ts";
 
 /** Where a contact change stands: asking the current contact's code, typing the new value, or the new value's code.
     `confirm`: the same, unconfirmed mobile number is being confirmed. */
@@ -27,7 +27,7 @@ export type ProfileValues = Partial<Record<"first_name" | "last_name" | "batch" 
 
 export function accountPage(name: string, me: Me, o: { notice?: Notice; contact?: ContactStep; values?: ProfileValues; password?: Notice } = {}, status = 200): Response {
   const v = o.values ?? {};
-  const contact = (kind: "email" | "mobile", value: string, verified: boolean, label: string) => html`<div class="field"><span class="label-text">${label}</span><div class="contact-line"><span class="contact-value">${value || "Not added"}</span><button class="button secondary" type="submit" form="change-${kind}">Change</button></div><p class="hint">${value ? (verified ? "Verified." : kind === "mobile" ? "Not confirmed yet." : "Not yet verified.") : ""} ${kind === "email" ? "Any new email address is verified first." : "Used for account and opted-in announcements."}</p>${kind === "mobile" && value && !verified ? html`<button class="linkbutton" type="submit" form="confirm-mobile">Confirm this number</button>` : ""}</div>`;
+  const contact = (kind: "email" | "mobile", value: string, verified: boolean, label: string) => html`<div class="field"><span class="label-text">${label}</span><div class="contact-line"><span class="contact-value">${value ? breakable(value) : "Not added"}</span><button class="button secondary" type="submit" form="change-${kind}">Change</button></div><p class="hint">${value ? (verified ? "Verified." : kind === "mobile" ? "Not confirmed yet." : "Not yet verified.") : ""} ${kind === "email" ? "Any new email address is verified first." : "Used for account and opted-in announcements."}</p>${kind === "mobile" && value && !verified ? html`<button class="linkbutton" type="submit" form="confirm-mobile">Confirm this number</button>` : ""}</div>`;
   const pref = (key: "share_contact" | "sms_opt_in", title: string, text: string) => html`<div class="prefrow"><div><h3 id="${key}-title">${title}</h3><p>${text}</p></div><input type="checkbox" class="switch" name="${key}" value="1"${me[key] ? html` checked` : ""} aria-labelledby="${key}-title" data-autosubmit></div>`;
   const body = html`${heading("Account settings", "Manage your personal details, profile photo and communication preferences.")}${o.contact ? "" : notices(o.notice)}
 <div class="settings-grid"><aside class="panel settings-profile">${avatar(me, "gold big")}<h2>${me.full_name}</h2><div class="subtle small">Batch ${me.batch}</div><span class="chip">${svg("check", 14)}Verified member</span>

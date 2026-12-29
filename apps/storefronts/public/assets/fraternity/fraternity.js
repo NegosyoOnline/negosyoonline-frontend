@@ -280,6 +280,18 @@
     window.addEventListener("resize", function () { if (window.innerWidth > 700 && more.matches(":popover-open")) more.hidePopover(); });
   }
 
+  /* A phone's list filters: the search stays in view, the others fold behind "Filters". */
+  all("form[data-fold]").forEach(function (form) {
+    var button = form.querySelector(".filter-toggle");
+    if (!button) return;
+    button.hidden = false;
+    form.classList.add("folded");
+    button.addEventListener("click", function () {
+      var open = !form.classList.toggle("folded");
+      button.setAttribute("aria-expanded", String(open));
+    });
+  });
+
   all("select[data-combo]").forEach(combo);
   all("input[data-code]").forEach(codeBoxes);
   all("input[data-password]").forEach(reveal);

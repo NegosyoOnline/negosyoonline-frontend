@@ -43,6 +43,19 @@ export const empty = (title: string, text: string) => html`<div class="empty"><h
 
 export const icon = (name: IconName, gold = false) => html`<span class="icon${gold ? " gold" : ""}" aria-hidden="true">${svg(name)}</span>`;
 
+/** An email address that wraps, when it must, after the @ or before a dot, never inside a word such as "test". */
+export function breakable(value: string): Markup {
+  const [local, ...rest] = value.split("@");
+  if (!rest.length) return html`${value}`;
+  const parts = (text: string) => text.split(".").map((part, i) => html`${i ? html`<wbr>.` : ""}${part}`);
+  return html`${parts(local)}<wbr>@${parts(rest.join("@"))}`;
+}
+
+/** Beside a list's search button on a phone: opens the other filters and says how many are on. The page's script shows it; without
+    script every filter stays in view. */
+export const filterToggle = (on: number) =>
+  html`<button type="button" class="button secondary filter-toggle" aria-expanded="false" hidden>${svg("filters", 18)}Filters${on ? html` <span class="count">${on}</span><span class="sr-only"> on</span>` : ""}</button>`;
+
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return [parts[0], parts.length > 1 ? parts[parts.length - 1] : ""].map((p) => (p ? [...p][0].toUpperCase() : "")).join("");
@@ -99,7 +112,7 @@ export function pager(url: URL, page: number, pages: number, total: number): Mar
     q.set("page", String(n));
     return `?${q}`;
   };
-  return html`<nav class="pager" aria-label="Pages">${page > 1 ? html`<a class="button secondary" href="${to(page - 1)}">Previous</a>` : html`<span></span>`}<span class="small subtle">Page ${page} of ${pages} · ${total} in all</span>${page < pages ? html`<a class="button secondary" href="${to(page + 1)}">Next</a>` : html`<span></span>`}</nav>`;
+  return html`<nav class="pager" aria-label="Pages">${page > 1 ? html`<a class="button secondary" href="${to(page - 1)}">${svg("left", 16)}Previous</a>` : html`<span></span>`}<span class="small subtle">Page ${page} of ${pages} · ${total} in all</span>${page < pages ? html`<a class="button secondary" href="${to(page + 1)}">Next${svg("right", 16)}</a>` : html`<span></span>`}</nav>`;
 }
 
 const NAV = [

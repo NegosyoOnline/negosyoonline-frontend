@@ -185,15 +185,18 @@
     return neverSent(it) ? ["Not sent", "is-ended"] : ["Sent", "is-ended"];
   }
   function neverSent(it) { return it.state === "ended" && !!it.scheduled_at && !num(it.sent) && !num(it.failed) && !num(it.waiting); }
-  function counts(it) { return "Sent " + num(it.sent) + ", skipped " + num(it.skipped) + ", failed " + num(it.failed); }
+  /* the numbers have their own column; one that has not started, or never will, has none to show */
+  function counts(it) {
+    var td = h("td", "ib-bk-nums");
+    if (it.state !== "scheduled" && it.state !== "cancelled") { td.textContent = num(it.sent) + " / " + num(it.skipped) + " / " + num(it.failed); return td; }
+    return add(td, h("span", "", "-", { "aria-hidden": "true" }), h("span", "bl-sr", it.state === "scheduled" ? "None yet" : "None"));
+  }
   function why(it) {
     if (it.waiting_for_broadcast === true) return "Waiting for another broadcast to finish";
-    if (it.state === "finished") return counts(it);
-    if (it.state === "waiting" || it.state === "sending") return counts(it) + " so far";
-    if (it.state === "stopped") return "You stopped it part-way. " + counts(it) + ".";
+    if (it.state === "stopped") return "You stopped it part-way.";
     if (it.state !== "ended") return "";
     var reason = K.PIC_END[it.end_reason] || NOT_SENT[it.end_reason] || "Sending ended early.";
-    return neverSent(it) ? "Not sent. " + reason : reason + " " + counts(it) + ".";
+    return neverSent(it) ? "Not sent. " + reason : reason;
   }
   function keep(mk, node) { node.setAttribute("data-mk", mk); S.keys[mk] = node; return node; }
   function focusMk(mk) { if (S && S.keys[mk]) K.focusOn(S.keys[mk]); }
@@ -208,8 +211,8 @@
     if (!S.items.length) add(sec, h("p", "pm-meta", "Nothing is scheduled yet."));
     else {
       var box = h("div", "ib-bk-tbox"), tbl = h("table", "ib-bk-table ib-sc-table"), head = h("tr");
-      ["Date and time", "Audience", "Message", "Status", ""].forEach(function (t, i) {
-        var th = h("th", i === 4 ? "ib-bk-th-act" : "", t, { scope: "col" }); if (i === 4) add(th, h("span", "bl-sr", "Actions")); add(head, th);
+      ["Date and time", "Audience", "Sent / Skipped / Failed", "Message", "Status", ""].forEach(function (t, i) {
+        var th = h("th", i === 5 ? "ib-bk-th-act" : "", t, { scope: "col" }); if (i === 5) add(th, h("span", "bl-sr", "Actions")); add(head, th);
       });
       add(tbl, add(h("thead"), head));
       var tb = h("tbody");
@@ -221,8 +224,8 @@
           if (img) img.addEventListener("error", function () { if (S) picFailed(it, img); });
           add(msg, add(h("div", "cb-tn"), img, h("span", "", it.text || "Picture")));
         }
-        add(tr, h("td", "ib-bk-when", K.when(it.scheduled_at) + " (Manila)"), h("td", "ib-bk-aud", "Everyone with an open 24-hour window"), msg);
-        var state = chip(it), cell = h("td"); add(cell, h("span", "ib-bk-chip " + state[1], state[0]));
+        add(tr, h("td", "ib-bk-when", K.when(it.scheduled_at) + " (Manila)"), h("td", "ib-bk-aud", "Everyone with an open 24-hour window"), counts(it), msg);
+        var state = chip(it), cell = h("td", "cb-st"); add(cell, h("span", "ib-bk-chip " + state[1], state[0]));
         var words = why(it); if (words) add(cell, h("span", "ib-sc-why", words));
         if (num(it.partly)) add(cell, h("span", "ib-sc-why", K.partlyLine(it.partly)));
         if (it.state === "ended" && (it.end_reason === "page_disconnected" || it.end_reason === "page_invalid")) {

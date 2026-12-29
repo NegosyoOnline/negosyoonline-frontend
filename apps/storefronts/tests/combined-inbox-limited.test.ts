@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { page, tick } from "./combined-inbox-screen.mjs";
+import { listRoutes } from "./combined-inbox-list-fake.mjs";
 
 const SCRIPTS = ["owner-dash.js", "store-sms-text.js", "store-email-compose.js", "store-inbox.js", "store-inbox-screens.js", "store-inbox-messenger.js", "store-inbox-msg-kit.js",
   "store-inbox-reply.js", "store-inbox-broadcast.js", "store-sms-schedule.js", "store-inbox-schedule.js", "store-inbox-hub.js"];
@@ -23,10 +24,10 @@ const scheduled = (state: string, over: Record<string, unknown> = {}) => broadca
 async function open(routes: Record<string, unknown[]> = {}, screen = "") {
   const timers: { fn: () => void; ms: number; on: boolean }[] = [];
   const globals = { setTimeout: (fn: () => void, ms: number) => { timers.push({ fn, ms, on: true }); return timers.length; }, clearTimeout: (id: number) => { if (timers[id - 1]) timers[id - 1].on = false; } };
-  const p = page({ scripts: SCRIPTS, search: screen ? `?screen=${screen}` : "", globals, routes: {
+  const p = page({ scripts: SCRIPTS, search: screen ? `?screen=${screen}` : "", globals, routes: listRoutes({
     "GET inquiries/channels/": [{ body: { sms_available: true, sms_enabled: true, messenger_available: true, messenger_broadcast_available: true } }],
     "GET inquiries/email/status/": [{ status: 404 }], [`GET ${C}/`]: [listed(row("fm_1", "Ana Sample"))], "GET inquiries/unread/": [{ body: { count: 0 } }],
-    [`GET ${C}/fm_1/`]: [thread()], [`POST ${C}/fm_1/read/`]: [{ body: {} }], ...routes } });
+    [`GET ${C}/fm_1/`]: [thread()], [`POST ${C}/fm_1/read/`]: [{ body: {} }], ...routes }) });
   p.window.NOStoreInboxHub.show("");
   await tick();
   const all = (test: (n: any) => boolean): any[] => p.byId("ib-root").all(test);
@@ -46,6 +47,8 @@ async function open(routes: Record<string, unknown[]> = {}, screen = "") {
     assert.equal(gets(rest), before, `${rest} was asked again within a minute`);
     assert.ok(pending().some((v) => v >= 60000), `${rest}: nothing waits to try again: ${pending()}`);
   };
+  /* the Broadcast screen opens on its list; where nothing is running, New broadcast opens the form */
+  if (screen === "msg-bulk" && find("New broadcast")) await click("New broadcast");
   return { p, all, shown, find, click, wait, slow, pending, gets, posts };
 }
 
@@ -113,12 +116,14 @@ test("running broadcast: a 429 keeps the progress, Stop stays pressable and is s
 test("broadcast: a first load that gets a 429 says the server's words with Try again and loads later", async () => {
   const latest = { body: { broadcast: null, messenger_image_available: true } };
   const people = { body: { list_id: "l1", count: 1, max_text: 1999, people: [{ ref: "fm_1", display_name: "Ana Sample", seconds_left: 7200 }], messenger_image_available: true } };
-  for (const routes of [{ [`GET ${B}/latest/`]: [LIMIT, latest], [`GET ${B}/audience/`]: [people] }, { [`GET ${B}/latest/`]: [latest], [`GET ${B}/audience/`]: [LIMIT, people] }]) {
+  const cases: [Record<string, unknown[]>, string][] = [[{ [`GET ${B}/latest/`]: [LIMIT, latest], [`GET ${B}/audience/`]: [people] }, `${B}/`], [{ [`GET ${B}/latest/`]: [latest], [`GET ${B}/audience/`]: [LIMIT, people] }, `${B}/audience/`]];
+  for (const [routes, asked] of cases) {
     const t = await open(routes, "msg-bulk");
     assert.match(t.shown(), new RegExp(WORDS));
     assert.ok(t.find("Try again"));
-    await t.slow(`${B}/latest/`);
+    await t.slow(asked);
     await t.wait();
+    if (t.find("New broadcast")) await t.click("New broadcast"); /* the list was the limited one: the form opens from it */
     assert.match(t.shown(), /Ana Sample/);
   }
 });
@@ -134,7 +139,7 @@ test("schedule: a row's 429 keeps the rows and the list still moves on; a first 
   assert.match(t.shown(), /Sample a[\s\S]*Sending/);
   await t.slow(`${B}/a/`);
   await t.wait();
-  assert.match(t.shown(), /Sent 3, skipped 0, failed 0/);
+  assert.match(t.shown(), /3 \/ 0 \/ 0/);
 });
 
 test("schedule: a save followed by a limited list read keeps the rows", async () => {

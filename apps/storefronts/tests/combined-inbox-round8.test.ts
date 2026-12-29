@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { page, tick } from "./combined-inbox-screen.mjs";
+import { listRoutes } from "./combined-inbox-list-fake.mjs";
 const SCRIPTS = ["owner-dash.js","quick-reply.js","store-sms-text.js","store-email-compose.js","phone-box.js","contact-editor.js","store-inbox.js","store-sms-bulk.js","store-sms-schedule.js","store-sms.js","store-email-bulk.js","store-email-schedule.js","store-email.js","store-inbox-screens.js","store-inbox-marketing.js","store-inbox-messenger.js","store-inbox-msg-kit.js","store-inbox-reply.js","store-inbox-broadcast.js","store-inbox-schedule.js","store-inbox-hub.js"];
 const C="inquiries/conversations",M="inquiries/messenger",B=`${M}/broadcasts`,S=`${B}/scheduled`;
 const WORDS="Too many requests. Please wait and try again.";
@@ -17,10 +18,10 @@ async function open(routes:any={},search="",sms=true,email=false){
   const timers:any[]=[],toasts:string[]=[];const clock={ahead:0};
   class PageDate extends Date{static now(){return Date.now()+clock.ahead;}}
   const globals:any={Date:PageDate,setTimeout:(fn:any,ms:number)=>{timers.push({fn,ms,on:true});return timers.length;},clearTimeout:(i:number)=>{if(timers[i-1])timers[i-1].on=false;}};
-  const p:any=page({scripts:SCRIPTS,search,globals,routes:{
+  const p:any=page({scripts:SCRIPTS,search,globals,routes:listRoutes({
     "GET inquiries/channels/":[{body:{sms_available:sms,sms_enabled:sms,messenger_available:true,messenger_broadcast_available:true}}],
     "GET inquiries/email/status/":[email?{body:{available:true,sending_ready:true}}:{status:404}],[`GET ${C}/`]:[listed(row("fm_1"))],"GET inquiries/unread/":[{body:{count:0}}],
-    "GET sms-gateway/":[{status:404}],"GET contacts/status/":[{status:404}],"GET contacts/groups/":[{status:404}],"GET inquiries/sms/templates/":[{body:{items:[]}}],...routes}} as any);
+    "GET sms-gateway/":[{status:404}],"GET contacts/status/":[{status:404}],"GET contacts/groups/":[{status:404}],"GET inquiries/sms/templates/":[{body:{items:[]}}],...routes})} as any);
   p.window.NOToast=(a:string,b:string)=>toasts.push(a+"|"+b);
   const real=p.window.NOOwner.call;const holds:{re:RegExp;go:any[]}[]=[];
   p.window.NOOwner.call=(m:string,u:string,b:any)=>{const h=holds.find(x=>x.re.test(m+" "+u));if(!h)return real(m,u,b);const ans=real(m,u,b);return new Promise(d=>h.go.push(async()=>{d(await ans);await tick();}));};
@@ -34,6 +35,7 @@ async function open(routes:any={},search="",sms=true,email=false){
   const pass=async(times=1)=>{for(let i=0;i<times;i++){const due=timers.filter(t=>t.on&&t.ms>=3000&&t.ms<=60000);due.forEach(t=>{t.on=false;t.fn();});await tick();}};
   const gets=(r:string)=>p.calls.filter((c:any)=>c.method==="GET"&&c.rest.split("?")[0]===r).length;
   const posts=(r:string)=>p.calls.filter((c:any)=>c.method==="POST"&&c.rest===r);
+  if(search==="?screen=msg-bulk"&&find("New broadcast"))await click("New broadcast");
   return {p,clock,timers,toasts,hold,all,shown,find,click,type,pass,gets,posts};
 }
 const CHANGED_BC="We could not confirm that the first one was sent. If you send this changed one, some people may get both.";
@@ -44,9 +46,12 @@ const created=sc("b",{text:"Mine"});
 const count=(s:string,x:string)=>s.split(x).length-1;
 const errs=(t:any)=>t.all((n:any)=>n.classList.contains("field-err")&&!n.hidden).map((n:any)=>n.textContent).join("|");
 const ta=(t:any)=>t.all((n:any)=>n.tagName==="TEXTAREA")[0];
-const nav=async(t:any,s:string)=>{t.p.window.NOInboxScreens.open(s);await tick();};
+/* the Broadcast screen opens on its list; where nothing is running, New broadcast opens the form */
+const nav=async(t:any,s:string)=>{t.p.window.NOInboxScreens.open(s);await tick();const b=s==="msg-bulk"&&t.find("New broadcast");if(b){b.fire("click");await tick();}};
 const save=async(t:any,x:string)=>{await t.click("Schedule message");await t.type(x);await t.click("Schedule");};
-const send=async(t:any)=>{await t.click("Preview");await t.click("Send now");};
+/* after a refusal the screen is on the list: the form is opened again with New broadcast */
+const reopen=async(t:any)=>{const b=!ta(t)&&t.find("New broadcast");if(b){b.fire("click");await tick();}};
+const send=async(t:any)=>{await reopen(t);await t.click("Preview");await t.click("Send now");};
 const NONE={body:{broadcast:null,messenger_image_available:true}},RUN={status:409,body:{error:{code:"broadcast_running",message:"Running."}}};
 const REFUSED={status:400,body:{error:{code:"x",message:"REFUSED WORDS"}}};
 const R={id:"s1",state:"scheduled",text:"Old words",scheduled_at:"2099-01-01T00:00:00+00:00",size:3,audience:"all",subject:"Old subj"};
@@ -118,7 +123,7 @@ test("L4 broadcast answered 200 with a body that cannot be read: unconfirmed, sa
   assert.equal(errs(t),"We could not confirm that it was sent. If you press Send again, it will not go out twice.");await send(t);const k=reqs(t,`${B}/`);assert.equal(k[0],k[1]);
   await t.type("Offer!");assert.equal(errs(t),CHANGED_BC);});
 test("L4 broadcast: the screen left, the late 200 cannot be read: the text another one refused is still offered",async()=>{
-  const t=await open({[`GET ${B}/latest/`]:[NONE],[`GET ${B}/audience/`]:[aud()],[`POST ${B}/`]:[RUN,BROKEN],[`GET ${S}/`]:[slist()]},BP);await t.type("Offer");await send(t);await t.click("Preview");const h=t.hold(/POST .*broadcasts\/$/);await t.click("Send now");
+  const t=await open({[`GET ${B}/latest/`]:[NONE],[`GET ${B}/audience/`]:[aud()],[`POST ${B}/`]:[RUN,BROKEN],[`GET ${S}/`]:[slist()]},BP);await t.type("Offer");await send(t);await reopen(t);await t.click("Preview");const h=t.hold(/POST .*broadcasts\/$/);await t.click("Send now");
   await nav(t,"msg-schedule");await h.release();await nav(t,"msg-bulk");assert.equal(ta(t)?.value,"Offer");});
 test("L4 schedule answered 200 with a body that cannot be read: unconfirmed, same request_id again, a changed one warned",async()=>{
   const t=await open({[`GET ${S}/`]:[slist()],[`POST ${S}/`]:[BROKEN]},SP);await save(t,"Mine");

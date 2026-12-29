@@ -180,7 +180,7 @@ export function planOf(method: string, segments: readonly string[], query: Recor
    (contracts: backend API-CONTRACT-SCHEDULE-IMAGE.md and the Messenger settings routes); each becomes the owner's POST. `combined` marks them all: ownerApi
    answers them only for the member site while STOREFRONT_COMBINED_INBOX is on. The four picture uploads are multipart and are sent by ownerApi (PICTURE_ROUTES),
    never from the plan's payload. A fixed word is never read as an id. */
-const BID = "(?!(?:latest|audience|picture|scheduled|add|add-picture)(?:/|$))[A-Za-z0-9_-]{1,64}";
+const BID = "(?!(?:latest|audience|picture|scheduled|add|add-picture|list)(?:/|$))[A-Za-z0-9_-]{1,64}";
 export function messengerPlan(method: string, segments: readonly string[], query: Record<string, string>, body: unknown): Plan | null {
   const rest = segments.join("/");
   const b = obj(body);
@@ -196,16 +196,19 @@ export function messengerPlan(method: string, segments: readonly string[], query
   if (POST && rest === `${M}/connect`) return to(rest, b);
   if (GET && m(`${M}/images/${ID}`)) return to(rest, {}, { file: true, image: true });
   if (GET && (rest === `${B}/audience` || rest === `${B}/latest`)) return to(rest);
+  /* the browser reads a list at its own path; the owner's route for it is a POST .../list/ with the cursor and limit as fields */
+  const paged = (): Obj => {
+    const p: Obj = {};
+    if (query.cursor !== undefined) p.cursor = query.cursor;
+    if (/^[0-9]{1,3}$/.test(query.limit ?? "") && Number(query.limit) > 0) p.limit = Number(query.limit);
+    return p;
+  };
+  if (GET && rest === B) return to(`${B}/list`, paged());
   if (POST && rest === B) return to(rest, b);
   if (POST && rest === `${B}/picture`) return to(rest);
   if (GET && m(`${B}/${BID}`)) return to(rest);
   if (POST && m(`${B}/${BID}/stop`)) return to(rest);
-  if (GET && rest === S) {
-    const p: Obj = {};
-    if (query.cursor !== undefined) p.cursor = query.cursor;
-    if (/^[0-9]{1,3}$/.test(query.limit ?? "") && Number(query.limit) > 0) p.limit = Number(query.limit);
-    return to(S, p);
-  }
+  if (GET && rest === S) return to(S, paged());
   if (POST && rest === S) return to(`${S}/add`, b);
   if (POST && rest === `${S}/picture`) return to(`${S}/add-picture`);
   if (PATCH && m(`${S}/${BID}`)) return to(`${rest}/update`, b);

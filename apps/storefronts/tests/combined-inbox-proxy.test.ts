@@ -26,7 +26,7 @@ test("each new browser call is planned with the contract's owner path", () => {
   const rows: [string, string, string][] = [
     ["POST", `${M}/start`, `${M}/start`], ["POST", `${M}/finish`, `${M}/finish`], ["GET", `${M}/connection`, `${M}/connection`], ["GET", `${M}/pages`, `${M}/pages`],
     ["POST", `${M}/connect`, `${M}/connect`], ["POST", `${M}/disconnect`, `${M}/disconnect`],
-    ["GET", `${B}/audience`, `${B}/audience`], ["GET", `${B}/latest`, `${B}/latest`], ["POST", B, B], ["POST", `${B}/picture`, `${B}/picture`],
+    ["GET", `${B}/audience`, `${B}/audience`], ["GET", `${B}/latest`, `${B}/latest`], ["GET", B, `${B}/list`], ["POST", B, B], ["POST", `${B}/picture`, `${B}/picture`],
     ["GET", `${B}/${ID}`, `${B}/${ID}`], ["POST", `${B}/${ID}/stop`, `${B}/${ID}/stop`],
     ["GET", `${B}/scheduled`, `${B}/scheduled`], ["POST", `${B}/scheduled`, `${B}/scheduled/add`], ["POST", `${B}/scheduled/picture`, `${B}/scheduled/add-picture`],
     ["PATCH", `${B}/scheduled/${ID}`, `${B}/scheduled/${ID}/update`], ["POST", `${B}/scheduled/${ID}/picture`, `${B}/scheduled/${ID}/picture`],
@@ -42,7 +42,7 @@ test("each new browser call is planned with the contract's owner path", () => {
 });
 
 test("a fixed word is never read as a broadcast id, and nothing else gets through", () => {
-  for (const word of ["latest", "audience", "picture", "scheduled", "add", "add-picture"]) {
+  for (const word of ["latest", "audience", "picture", "scheduled", "add", "add-picture", "list"]) {
     assert.equal(plan("POST", `${B}/${word}/stop`), null, `${word}/stop`);
     assert.equal(plan("PATCH", `${B}/scheduled/${word}`), null, `scheduled/${word}`);
     assert.equal(plan("POST", `${B}/scheduled/${word}/cancel`), null, `scheduled/${word}/cancel`);

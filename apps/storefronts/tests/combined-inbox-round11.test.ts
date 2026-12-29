@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { page, tick } from "./combined-inbox-screen.mjs";
+import { listRoutes } from "./combined-inbox-list-fake.mjs";
 const SCRIPTS = ["owner-dash.js","quick-reply.js","store-sms-text.js","store-email-compose.js","phone-box.js","contact-editor.js","store-inbox.js","store-sms-bulk.js","store-sms-schedule.js","store-sms.js","store-email-bulk.js","store-email-schedule.js","store-email.js","store-inbox-screens.js","store-inbox-marketing.js","store-inbox-messenger.js","store-inbox-msg-kit.js","store-inbox-reply.js","store-inbox-broadcast.js","store-inbox-schedule.js","store-inbox-hub.js"];
 const M="inquiries/messenger",B=`${M}/broadcasts`,S=`${B}/scheduled`;
 const LIMIT={status:429,body:{error:{code:"rate_limited",message:"Too many requests."}}};
@@ -19,21 +20,24 @@ async function open(routes:any,search:string){
   const globals:any={setTimeout:(fn:any,ms:number)=>{timers.push({fn,ms,on:true});return timers.length;},clearTimeout:(i:number)=>{if(timers[i-1])timers[i-1].on=false;},
     FileReader:class{result="";onload:any=null;readAsDataURL(f:any){this.result="data:"+f.name;(this.onload||(()=>{}))({target:this});}addEventListener(t:string,f:any){if(t==="load")this.onload=f;}},
     URL:{createObjectURL:(f:any)=>"blob:"+f.name,revokeObjectURL(){}},Image:class{onload:any=null;set src(_v:string){setImmediate(()=>this.onload&&this.onload());}}};
-  const p:any=page({scripts:SCRIPTS,search,globals,routes:{
+  const p:any=page({scripts:SCRIPTS,search,globals,routes:listRoutes({
     "GET inquiries/channels/":[{body:{sms_available:true,sms_enabled:true,messenger_available:true,messenger_broadcast_available:true}}],"GET inquiries/email/status/":[{status:404}],
     "GET inquiries/conversations/":[{body:{items:[],stored_next_cursor:null,unread_total:0}}],"GET inquiries/unread/":[{body:{count:0}}],"GET sms-gateway/":[{status:404}],
-    "GET contacts/status/":[{status:404}],"GET contacts/groups/":[{status:404}],"GET inquiries/sms/templates/":[{body:{items:[]}}],...routes}} as any);
+    "GET contacts/status/":[{status:404}],"GET contacts/groups/":[{status:404}],"GET inquiries/sms/templates/":[{body:{items:[]}}],...routes})} as any);
   p.window.NOToast=()=>{};
   p.window.NOStoreInboxHub.show("");await tick();
   const all=(f:any):any[]=>p.byId("ib-root").all(f);
   const find=(l:string)=>all((n:any)=>n.tagName==="BUTTON"&&!n.hidden&&(n.getAttribute("aria-label")||n.textContent)===l)[0];
   const click=async(l:string)=>{const b=find(l);assert.ok(b&&!b.disabled,`button ${l} in: ${p.byId("ib-root").textContent}`);b.fire("click");await tick();};
   const ta=()=>all((n:any)=>n.tagName==="TEXTAREA")[0];
-  const type=async(v:string)=>{ta().value=v;ta().fire("input");await tick();};
-  const nav=async(s:string)=>{p.window.NOInboxScreens.open(s);await tick();};
+  const type=async(v:string)=>{if(!ta()&&find("New broadcast")){find("New broadcast").fire("click");await tick();}ta().value=v;ta().fire("input");await tick();};
+  /* the Broadcast screen opens on its list; where nothing is running, New broadcast opens the form */
+  const form=async()=>{const b=find("New broadcast");if(b){b.fire("click");await tick();}};
+  const nav=async(s:string)=>{p.window.NOInboxScreens.open(s);await tick();if(s==="msg-bulk")await form();};
+  if(search==="?screen=msg-bulk")await form();
   const pass=async()=>{timers.filter(t=>t.on&&t.ms>=3000&&t.ms<=60000).forEach(t=>{t.on=false;t.fn();});await tick();};
   const errs=()=>all((n:any)=>n.classList.contains("field-err")&&!n.hidden).map((n:any)=>n.textContent).join("|");
-  return {p,all,find,click,ta,type,nav,pass,errs};
+  return {p,all,find,click,ta,type,nav,form,pass,errs};
 }
 /* Broadcast: every send is held; `r[i].go(answer)` answers it. */
 async function broadcast(){
@@ -43,10 +47,11 @@ async function broadcast(){
   const held=(b:any)=>new Promise(d=>r.push({...b,go:async(a:any)=>{d(cook(a));await tick();}}));
   t.p.window.NOOwner.call=(m:string,u:string,b:any)=>m==="POST"&&/broadcasts\/$/.test(u)?held(b):real(m,u,b);
   kit.upload=(_u:string,f:any,file:any)=>held({...f,file:file.name});
-  const send=async()=>{await t.click("Preview");await t.click("Send now");};
+  /* after a refusal the screen is on the list: the form is opened again with New broadcast */
+  const send=async()=>{await t.form();await t.click("Preview");await t.click("Send now");};
   const leave=()=>t.nav("msg-schedule"),back=()=>t.nav("msg-bulk"),again=async()=>{await leave();await back();};
   const pic=async()=>{const i=t.all((x:any)=>x.tagName==="INPUT"&&x.getAttribute("type")==="file")[0];i.files=[new File(["x"],"p.png",{type:"image/png"})];i.fire("change");await tick();};
-  const box=()=>t.ta().value;
+  const box=()=>{const b=!t.ta()&&t.find("New broadcast");if(b)b.fire("click");return t.ta()?.value;};
   return {...t,r,send,leave,back,again,pic,box};
 }
 /* "A" refused and kept, then sent twice under one id (from two screens), then "B" sent from a third: r[1], r[2] and r[3]. */
@@ -72,6 +77,7 @@ test("P2 with several doubtful sends the warning stays while any one is open",as
   await t.type("C");await t.send();await t.r[3].go(E);await t.r[1].go(OK);await warnsNew(t,"C!",3);});
 test("P2 a doubtful send stays doubtful while a changed text holds its own request_id (refused, then pressed again)",async()=>{
   const t=await broadcast();await t.type("A");await t.send();await t.r[0].go("offline");await t.type("B");await t.send();await t.r[1].go(RUN);
+  await t.form(); /* the refusal shows the list: the warning is on the form */
   assert.match(t.errs(),WARN);});
 test("P2 a send answered as certainly not sent raises no warning",async()=>{
   const t=await broadcast();await t.type("A");await t.send();await t.r[0].go(RUN);await t.again();await t.type("B");assert.doesNotMatch(t.errs(),WARN);});

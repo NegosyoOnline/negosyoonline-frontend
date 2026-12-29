@@ -1,6 +1,7 @@
-/* Messenger Broadcast inside the Inbox card (ClickUp z8uq9n1kk7; SCOPE section 10): the member site's store owner only. One message, a picture, or both, to the
-   people whose 24-hour window is open: write, choose people, Preview, ONE Send, progress with Stop, results. The server sends; leaving this screen stops only the
-   asking. A retry of the same send carries the same request_id, so it cannot go out twice. Plain ES5. */
+/* Messenger Broadcast inside the Inbox card (ClickUp z8uq9n1kk7; SCOPE section 10): the member site's store owner only. It opens on the list of broadcasts, as
+   Bulk SMS does (INBOX-BROADCAST-LIST-FIRST), with the running one's progress and Stop above it and each row's results under View. New broadcast opens the form:
+   one message, a picture, or both, to the people whose 24-hour window is open: write, choose people, Preview, ONE Send. The server sends; leaving this screen
+   stops only the asking. A retry of the same send carries the same request_id, so it cannot go out twice. Plain ES5. */
 (function () {
   var K = window.NOInboxMsgKit;
   var h = K.h, add = K.add, btn = K.btn;
@@ -9,6 +10,7 @@
   var UNSURE = "We could not confirm that it was sent. If you press Send again, it will not go out twice.";
   var CHANGED = "We could not confirm that the first one was sent. If you send this changed one, some people may get both.";
   var FAILED = "We could not send it. Please try again.";
+  var DONE = "Your last broadcast is done. See how it went in the list below.";
   var ENDS = {
     page_disconnected: "Your Facebook Page was disconnected.", page_invalid: "Your Facebook Page was disconnected.", page_changed: "Your Facebook Page was changed.",
     empty_audience: "Nobody's 24-hour window was open at that time.", site_held: "This store was on hold.", billing_only: "This store was on hold.",
@@ -50,34 +52,100 @@
   function tick(p, on) { p.on = on; if (on) delete S.off[p.ref]; else S.off[p.ref] = true; if (S.seen) S.seen[p.ref] = true; }
 
   /* ---- reads ---- */
-  /* S.view: "loading" | "closed" | "down" | "blocked" | "empty" | "compose" | "results" */
-  function load() {
-    var mine = S;
-    stopPoll(); mine.view = "loading"; draw();
-    K.call("GET", BASE + "latest/").then(function (res) {
-      if (S !== mine || res.status === 401) return;
-      if (res.status === 404) { mine.view = "closed"; draw(); return; }
-      if (!res.ok || !res.data || res.data.broadcast === undefined) { mine.view = "down"; mine.why = res.status === 403 || res.status === 429 ? K.msgOf(res, "") : ""; draw(); if (res.status === 429) later(load); return; }
-      mine.canPic = res.data.messenger_image_available === true;
-      var b = res.data.broadcast;
-      if (active(b)) { showResults(b); return; }
-      mine.last = b || null;
-      loadPeople();
+  /* S.view: "loading" | "closed" | "down" | "list", and the form's "asking" | "blocked" | "nope" | "empty" | "compose".
+     S.b is the broadcast being watched: the waiting or sending one (its card), else a stopped one with a message still on its way. */
+  function good(x) { return !!x && typeof x.id === "string" && typeof x.state === "string"; }
+  /* a stopped one still counts the message that was already on its way when Stop was pressed */
+  function moving(b) { return active(b) || !!b && b.state === "stopped" && num(b.waiting) > 0; }
+  /* The form is never redrawn by what was read for the list. */
+  function redraw() { if (S.view === "list") draw(); }
+  function stopAgain() { if (S && S.again) clearTimeout(S.again); if (S) S.again = null; }
+  function loadList() {
+    var mine = S, run = ++mine.run, stops = mine.stops;
+    stopAgain(); mine.loadingMore = false;
+    K.call("GET", BASE).then(function (res) {
+      if (S !== mine || run !== mine.run || res.status === 401) return;
+      if (stops !== mine.stops) { loadList(); return; } /* asked before Stop was answered: older than what is shown */
+      if (res.status === 404) { stopPoll(); mine.view = "closed"; draw(); return; }
+      var d = res.data;
+      if (!res.ok || !d || !Array.isArray(d.items)) {
+        if (mine.loaded) { /* what is shown stays, and it is asked again */
+          if (res.status === 429) sayBusy(res);
+          mine.again = setTimeout(function () { if (S === mine) loadList(); }, res.status === 429 ? LIMITED : SLOW);
+          return;
+        }
+        mine.view = "down"; mine.why = res.status === 403 || res.status === 429 ? K.msgOf(res, "") : ""; draw();
+        if (res.status === 429) mine.again = setTimeout(function () { if (S === mine) loadList(); }, LIMITED);
+        return;
+      }
+      mine.loaded = true; mine.slowed = false; mine.canPic = d.messenger_image_available === true;
+      mine.items = d.items.filter(good); mine.next = typeof d.next_cursor === "string" && d.next_cursor ? d.next_cursor : null;
+      var was = mine.b, now = good(d.active) && active(d.active) ? d.active : null;
+      if (now) { mine.b = now; if (mine.note === DONE) mine.note = ""; }
+      else { if (active(was)) mine.note = DONE; mine.b = mine.items.filter(moving)[0] || null; }
+      if (mine.view === "loading" || mine.view === "down") mine.view = "list";
+      redraw();
+      if (mine.b) poll(POLL); else stopPoll();
     });
   }
-  function loadPeople() {
+  function more() {
+    var mine = S, run = mine.run;
+    mine.loadingMore = true; draw();
+    K.call("GET", BASE + "?cursor=" + encodeURIComponent(mine.next)).then(function (res) {
+      if (S !== mine || run !== mine.run || res.status === 401) return;
+      mine.loadingMore = false;
+      if (res.ok && res.data && Array.isArray(res.data.items)) {
+        var got = res.data.items.filter(good), seen = {};
+        got.forEach(function (x) { seen[x.id] = true; });
+        mine.items = mine.items.filter(function (x) { return !seen[x.id]; }).concat(got);
+        mine.next = typeof res.data.next_cursor === "string" && res.data.next_cursor ? res.data.next_cursor : null;
+      } else if (window.NOOwner.toast) window.NOOwner.toast("That did not work", K.msgOf(res, "We could not load more. Please try again."), "error");
+      redraw();
+    });
+  }
+  /* The row the server answered with goes into the list at once. */
+  function put(b) {
+    var had = false;
+    S.items = S.items.map(function (x) { if (x.id !== b.id) return x; had = true; return b; });
+    if (!had) S.items = [b].concat(S.items);
+    if (S.open && S.open.id === b.id) S.open.d = b;
+  }
+  /* View: the details of one broadcast, read when opened. A late answer for one that was closed is dropped. */
+  function toggle(b) {
+    S.open = S.open && S.open.id === b.id ? null : { id: b.id, d: null, why: "" };
+    draw();
+    if (S.open) readOpen(S.open);
+  }
+  function readOpen(o) {
     var mine = S;
-    mine.view = "loading"; draw();
+    K.call("GET", BASE + encodeURIComponent(o.id) + "/").then(function (res) {
+      if (S !== mine || mine.open !== o || res.status === 401) return;
+      if (res.ok && good(res.data)) { o.d = res.data; o.why = ""; }
+      else {
+        o.why = K.msgOf(res, "Please try again.");
+        if (res.status === 429) setTimeout(function () { if (S === mine && mine.open === o && !o.d) readOpen(o); }, LIMITED);
+      }
+      redraw();
+    });
+  }
+
+  /* ---- the form's people ---- */
+  function clearRetry() { if (S && S.retry) clearTimeout(S.retry); if (S) S.retry = null; }
+  function loadPeople() {
+    var mine = S, run = ++mine.formRun;
+    clearRetry(); mine.view = "asking"; draw();
     K.call("GET", BASE + "audience/").then(function (res) {
-      if (S !== mine || res.status === 401) return;
+      if (S !== mine || run !== mine.formRun || res.status === 401) return; /* asked by a form that was left */
       if (res.status === 404) { mine.view = "closed"; draw(); return; }
       var d = res.data;
       if (!res.ok || !d || !Array.isArray(d.people)) {
         var code = d && d.code;
-        mine.view = code === "page_not_connected" || res.status === 409 || res.status === 403 ? "blocked" : "down";
+        mine.view = code === "page_not_connected" || res.status === 409 || res.status === 403 ? "blocked" : "nope";
         mine.why = res.status === 409 || res.status === 403 || res.status === 429 ? K.msgOf(res, "") : "";
         mine.reconnect = code === "page_not_connected";
-        draw(); if (res.status === 429) later(loadPeople); return;
+        draw();
+        if (res.status === 429) mine.retry = setTimeout(function () { if (S === mine && run === mine.formRun && mine.view === "nope") loadPeople(); }, LIMITED);
+        return;
       }
       mine.listId = d.list_id;
       mine.max = typeof d.max_text === "number" && d.max_text > 0 ? d.max_text : K.TEXT;
@@ -92,47 +160,54 @@
       draw();
     });
   }
-  /* a stopped one still counts the message that was already on its way when Stop was pressed */
-  function moving(b) { return active(b) || num(b.waiting) > 0; }
-  function showResults(b) {
-    S.b = b; S.view = "results"; draw();
-    if (moving(b)) poll(POLL);
+  /* What was typed, the ticks, the request_id and the doubt stay with the screen, so the form shows them again. */
+  function openForm() {
+    S.note = ""; S.open = null; S.confirm = false;
+    loadPeople(); focusMk("bc-back");
   }
+  function toList() {
+    S.formRun++; clearRetry(); S.confirm = false; S.view = "list"; draw(); focusMk(active(S.b) ? "bc-stop" : "bc-new");
+    loadList(); /* one may have started meanwhile, or the send with no certain answer may be in it */
+  }
+
+  /* ---- the running one ---- */
   function stopPoll() { if (S && S.timer) clearTimeout(S.timer); if (S) S.timer = null; }
   function poll(ms) {
     var mine = S;
     stopPoll();
     mine.timer = setTimeout(function () {
-      if (S !== mine) return;
+      if (S !== mine || !mine.b) return;
       refresh(mine.b.id);
     }, ms);
   }
-  /* A read refused for the hourly limit: the screen says so and asks again by itself. */
-  function later(fn) {
-    var mine = S;
-    stopPoll();
-    mine.timer = setTimeout(function () { if (S === mine && mine.view === "down") fn(); }, LIMITED);
-  }
-  /* A poll refused for it: said once, what is shown stays, and the next ask is slower. */
-  function busyPoll(res) {
+  /* A read refused for the hourly limit: said once, what is shown stays. */
+  function sayBusy(res) {
     if (!S.slowed && window.NOOwner.toast) window.NOOwner.toast("That did not work", K.msgOf(res, "Please try again."), "error");
     S.slowed = true;
-    poll(LIMITED);
   }
   function refresh(id) {
     var mine = S, stops = mine.stops;
     K.call("GET", BASE + encodeURIComponent(id) + "/").then(function (res) {
       if (S !== mine || stops !== mine.stops) return; /* asked before Stop was answered: older than what is shown */
-      if (res.status === 401 || !mine.b || mine.b.id !== id || mine.view !== "results") return;
+      if (res.status === 401 || !mine.b || mine.b.id !== id) return;
       if (res.status === 404) return;
-      if (res.status === 429) { busyPoll(res); return; }
-      if (!res.ok || !res.data || typeof res.data.state !== "string") { poll(SLOW); return; }
-      mine.slowed = false;
-      var changed = JSON.stringify(res.data) !== JSON.stringify(mine.b);
-      mine.b = res.data; mine.stopping = false;
-      if (changed) draw();
-      if (moving(mine.b)) poll(POLL);
+      if (res.status === 429) { sayBusy(res); poll(LIMITED); return; }
+      if (!res.ok || !good(res.data)) { poll(SLOW); return; }
+      mine.slowed = false; mine.stopping = false;
+      var was = mine.b, b = res.data, changed = JSON.stringify(b) !== JSON.stringify(was);
+      if (active(b)) { mine.b = b; if (changed) redraw(); poll(POLL); return; }
+      put(b); mine.b = moving(b) ? b : null;
+      if (active(was)) { ended(); }
+      else if (changed) redraw();
+      if (mine.b) poll(POLL);
     });
+  }
+  /* The one that was sending is over: its card goes and the list is read again, which shows it. */
+  function ended() {
+    var had = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-mk");
+    S.note = DONE; redraw();
+    if (had === "bc-stop") focusMk("bc-new");
+    loadList();
   }
 
   /* ---- the send ---- */
@@ -165,6 +240,7 @@
         if (on.length < mine.people.length) { mine.seen = Object.create(null); mine.people.forEach(function (p) { mine.seen[p.ref] = true; }); }
       }
       if (S !== mine) { /* the screen was left while it was being sent: newer kept text is never taken out or written over */
+        if (gone && S) loadList(); /* it is in the list of the screen open now */
         if (gone) {
           if (KEPT && holds(KEPT, text, file)) KEPT = null;
           dropSent(text, file);
@@ -173,15 +249,23 @@
         return;
       }
       mine.sending = false;
-      if (gone) {
-        fresh(); K.say("Sending started."); showResults(res.data); focusMk("bc-stop"); return;
-      }
+      if (gone) { afterSend(res.data); return; }
       mine.err = unsure ? UNSURE : K.msgOf(res, FAILED);
-      if (code === "broadcast_running") { mine.note = mine.err; load(); return; } /* the running one is shown: its refusal goes with it */
+      if (code === "broadcast_running") { /* the list shows the running one, and why above it */
+        mine.note = mine.err; mine.err = ""; mine.view = "list"; draw(); loadList(); return;
+      }
       if (code === "list_expired" || code === "page_changed" || code === "empty_audience" || code === "page_not_connected") { loadPeople(); return; }
       if (code === "pictures_off") { mine.canPic = false; takePic(mine); dropKey(); }
       draw(); focusMk("bc-preview");
     });
+  }
+  /* An accepted send: an empty message and everybody ticked for the next one, and the list with this one's progress. */
+  function afterSend(b) {
+    fresh(); S.off = Object.create(null); K.say("Sending started.");
+    S.run++; stopAgain(); S.loadingMore = false; S.view = "list"; S.open = null; /* a list read still out was asked before this one existed */
+    if (active(b)) { S.b = b; draw(); focusMk("bc-stop"); poll(POLL); return; }
+    put(b); S.b = moving(b) ? b : null; ended(); focusMk("bc-new");
+    if (S.b) poll(POLL);
   }
   function fresh() { S.msg = ""; S.pic = null; S.lost = undefined; S.picErr = ""; S.key = null; S.doubt = newDoubt(); S.line = {}; S.err = ""; S.note = ""; S.unsent = false; S.seen = null; KEPT = null; }
   /* The page took the picture away (pictures were turned off): that is not the owner changing what was written. */
@@ -196,22 +280,21 @@
     S.people.forEach(function (p) { p.on = true; });
     if (S.view === "compose") draw();
   }
-  /* After one that was really sent: an empty message and everybody ticked. After a refusal because another was running: what was not sent is still there. */
-  function another() {
-    if (S.unsent) S.err = "";
-    else { fresh(); S.off = Object.create(null); }
-    S.last = S.b; loadPeople();
-  }
   function stopSending() {
     var mine = S, id = mine.b.id;
     mine.stopping = true; stopPoll(); draw();
     K.call("POST", BASE + encodeURIComponent(id) + "/stop/", {}).then(function (res) {
       if (S !== mine || res.status === 401) return;
       mine.stopping = false; mine.stops++;
-      if (res.ok && res.data && typeof res.data.state === "string") { showResults(res.data); focusMk("bc-new"); return; }
+      if (res.ok && good(res.data)) {
+        put(res.data); mine.b = moving(res.data) ? res.data : null;
+        if (!active(res.data)) { mine.note = DONE; redraw(); focusMk("bc-new"); loadList(); } else redraw();
+        if (mine.b) poll(POLL);
+        return;
+      }
       if (res.data && res.data.code === "not_running") { refresh(id); return; }
       if (window.NOOwner.toast) window.NOOwner.toast("That did not work", K.msgOf(res, "We could not stop it. Please try again."), "error");
-      draw(); poll(res.status === 429 ? LIMITED : POLL); focusMk("bc-stop");
+      redraw(); poll(res.status === 429 ? LIMITED : POLL); focusMk("bc-stop");
     });
   }
 
@@ -219,38 +302,35 @@
   function focusMk(mk) { if (S && S.keys[mk]) K.focusOn(S.keys[mk]); }
   function keep(mk, node) { node.setAttribute("data-mk", mk); S.keys[mk] = node; return node; }
   function open(screen) { window.NOInboxScreens.open(screen); }
-  function lastLine() {
-    var b = S.last;
-    if (!b) return null;
-    var p = h("p", "pm-meta", "Last broadcast: " + num(b.sent) + " sent, " + num(b.skipped) + " skipped, " + num(b.failed) + " failed. ");
-    var view = keep("bc-results", h("button", "cb-link", "View", { type: "button" }));
-    view.addEventListener("click", function () { S.b = b; S.view = "results"; draw(); focusMk("bc-new"); });
-    return add(p, view);
-  }
+  function backButton() { return keep("bc-back", btn("Back to list", "ghost", null, toList)); }
   function draw() {
     if (!S) return;
     var had = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-mk");
-    var scroll = S.list ? S.list.scrollTop : 0;
+    var scroll = S.scroller ? S.scroller.scrollTop : 0;
     var frame = K.screen(S.root, "Messenger broadcast"), body = frame.body;
     body.classList.add("cb-bc");
-    S.keys = {}; S.list = null; S.errLine = null; S.warnLine = null;
-    var c = K.card("Broadcast on Messenger", S.view === "results" ? CHIP[S.b.state] : null);
-    add(body, c);
-    if (S.view === "loading") { c.setAttribute("aria-busy", "true"); add(c, h("p", "", "Loading…")); }
-    else if (S.view === "closed") add(c, h("p", "", K.WORDS.closed));
-    else if (S.view === "down") add(c, h("p", "", S.why || "We could not load Messenger Broadcast. Nothing was sent."), keep("bc-retry", btn("Try again", "ghost", null, load)));
-    else if (S.view === "blocked") add(c, h("p", "", S.why || "Messenger Broadcast cannot send right now.", { role: "alert" }),
-      S.reconnect ? keep("bc-settings", btn("Open Messenger settings", "primary", null, function () { open("messenger-settings"); })) : null, lastLine());
-    else if (S.view === "empty") { add(c, lastLine(), h("h3", "cb-h3", "No one to send to right now"),
-      h("p", "", "You can broadcast to customers who messaged your Page in the last 24 hours. They will show here when they do.")); errLines(c); }
-    else if (S.view === "compose") compose(c, frame.pane);
-    else results(c);
-    if (S.list) S.list.scrollTop = scroll;
+    S.keys = {}; S.scroller = null; S.errLine = null; S.warnLine = null;
+    if (S.view === "list") listView(body);
+    else {
+      var form = S.view !== "loading" && S.view !== "down" && !(S.view === "closed" && !S.loaded);
+      var c = K.card(form ? "Broadcast on Messenger" : "Broadcasts on Messenger");
+      add(body, c);
+      if (S.view === "loading" || S.view === "asking") { c.setAttribute("aria-busy", "true"); add(c, h("p", "", "Loading…")); }
+      else if (S.view === "closed") add(c, h("p", "", K.WORDS.closed));
+      else if (S.view === "down" || S.view === "nope") add(c, h("p", "", S.why || "We could not load Messenger Broadcast. Nothing was sent."),
+        keep("bc-retry", btn("Try again", "ghost", null, S.view === "nope" ? loadPeople : function () { S.view = "loading"; draw(); loadList(); })));
+      else if (S.view === "blocked") add(c, h("p", "", S.why || "Messenger Broadcast cannot send right now.", { role: "alert" }),
+        S.reconnect ? keep("bc-settings", btn("Open Messenger settings", "primary", null, function () { open("messenger-settings"); })) : null);
+      else if (S.view === "empty") { add(c, h("h3", "cb-h3", "No one to send to right now"),
+        h("p", "", "You can broadcast to customers who messaged your Page in the last 24 hours. They will show here when they do.")); errLines(c); }
+      else compose(c, frame.pane);
+      if (form && S.view !== "compose" && S.view !== "closed") add(c, add(h("div", "cb-ft"), backButton()));
+    }
+    if (S.scroller) S.scroller.scrollTop = scroll;
     if (had && !S.confirm) focusMk(had);
   }
   function compose(c, pane) {
     c.classList.add("ib-bk-form");
-    add(c, lastLine());
     var count = h("span", "ib-count", "", { id: "cb-bc-c" });
     var f = h("div", "pm-field"); add(f, add(h("div", "cb-lab"), h("label", "pm-label", "Message", { "for": "cb-bc-t" }), count));
     /* no maxlength: a pasted text is never cut; the count says it is too long */
@@ -270,7 +350,7 @@
     var tickAll = keep("bc-all", h("button", "cb-link", all ? "Untick all" : "Select all", { type: "button" }));
     tickAll.addEventListener("click", function () { S.people.forEach(function (p) { tick(p, !all); }); dropKey(); draw(); focusMk("bc-all"); });
     add(c, add(h("div", "cb-who"), h("p", "", on + " of " + S.people.length + " people selected", { id: "cb-bc-n" }), tickAll), h("p", "pm-meta", "Customers who messaged your Page in the last 24 hours."));
-    var ul = S.list = h("ul", "cb-ppl");
+    var ul = S.scroller = h("ul", "cb-ppl");
     S.people.forEach(function (p, i) {
       var box = keep("bc-p" + i, h("input", "", null, { type: "checkbox" })); box.checked = p.on;
       box.addEventListener("change", function () { tick(p, box.checked); dropKey(); draw(); focusMk("bc-p" + i); });
@@ -288,13 +368,14 @@
     }
     ta.addEventListener("input", function () { S.msg = ta.value; dropKey(); sync(); });
     sync();
-    /* while the send is on its way the form cannot be changed (or left for the last results), so the answer belongs to what is on the screen */
+    var back = backButton();
+    /* while the send is on its way the form cannot be changed or left, so the answer belongs to what is on the screen */
     if (S.sending) {
-      [ta, pic.pick, pic.remove, tickAll, S.keys["bc-results"]].forEach(function (x) { if (x) x.disabled = true; });
+      [ta, pic.pick, pic.remove, tickAll, back].forEach(function (x) { if (x) x.disabled = true; });
       S.people.forEach(function (p, i) { S.keys["bc-p" + i].disabled = true; });
       keep("bc-wait", c).setAttribute("tabindex", "-1");
     }
-    add(c, add(h("div", "cb-ft"), h("p", "", "Sends as a Messenger message from your Page."), go));
+    add(c, add(h("div", "cb-ft"), h("p", "", "Sends as a Messenger message from your Page."), add(h("div", "cb-btns"), back, go)));
     if (S.confirm) {
       var scroll = h("div", "cb-dlgscroll", null, { tabindex: "-1", role: "group", "aria-label": "Preview" });
       add(scroll, K.asSent(S.pic && S.pic.url, S.msg));
@@ -317,44 +398,91 @@
     var never = b.scheduled_at && !num(b.sent) && !num(b.failed) && !num(b.waiting);
     return (never ? "Not sent. " : "") + why + " " + K.ppl(waiting) + " did not get it.";
   }
-  function results(c) {
-    if (!active(S.b)) S.note = "";
-    else if (S.note) add(c, K.note(S.note));
-    var b = S.b, on = active(b), waiting = on ? num(b.waiting) : num(b.not_sent), total = num(b.size), done = Math.max(0, total - (on ? waiting : 0));
+  /* The line, the bar while it sends, and the numbers. */
+  function numbers(c, b, bar) {
+    var on = active(b), waiting = on ? num(b.waiting) : num(b.not_sent), total = num(b.size), done = Math.max(0, total - (on ? waiting : 0));
     var lineP = h("p", "ib-bk-prog", null, { role: "status" }); add(lineP, h("strong", "", line(b, total, waiting))); add(c, lineP);
-    var bar = h("div", "ib-bk-bar2", null, { role: "progressbar", "aria-label": "Sending progress", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done) }), inner = h("span");
-    inner.style.width = (total ? done / total * 100 : 0) + "%"; add(bar, inner); add(c, bar);
+    if (bar) {
+      var track = h("div", "ib-bk-bar2", null, { role: "progressbar", "aria-label": "Sending progress", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done) }), inner = h("span");
+      inner.style.width = (total ? done / total * 100 : 0) + "%"; add(track, inner); add(c, track);
+    }
     var dl = h("dl", "cb-nums");
     [["Sent", num(b.sent)], ["Skipped", num(b.skipped)], ["Failed", num(b.failed)], [on ? "Waiting" : "Not sent", waiting]].forEach(function (r) { add(dl, add(h("div"), h("dt", "", r[0]), h("dd", "", String(r[1])))); });
     add(c, dl);
     if (num(b.partly)) add(c, h("p", "cb-partly", K.partlyLine(b.partly)));
+  }
+  function progress(b) {
+    var c = K.card("Sending now", CHIP[b.state]); c.classList.add("ib-bk-run");
+    numbers(c, b, true);
+    var stop = keep("bc-stop", btn("Stop sending", "ghost", null, stopSending)); stop.disabled = !!S.stopping;
+    add(c, add(h("div", "cb-ft"), h("p", "", "You can leave this page. Sending continues."), stop));
+    return c;
+  }
+  /* The results of one, under its row. */
+  function details(box, b) {
+    numbers(box, b, false);
     var bad = Array.isArray(b.problems) ? b.problems : [];
     if (bad.length) {
-      var list = S.list = h("ul", "cb-ppl");
+      var list = h("ul", "cb-ppl");
       bad.forEach(function (p) {
         var why = p.reason === "may_have_arrived" && b.image_id && !b.text ? "May have arrived." : WHY[p.reason] || "Not sent";
         add(list, add(h("li"), add(h("div", "cb-r"), h("span", "n", p.display_name || "Messenger customer"), h("span", "why", why))));
       });
-      add(c, h("h3", "cb-h3", "Skipped and failed"), list);
+      add(box, h("h3", "cb-h3", "Skipped and failed"), list);
     }
-    add(c, h("h3", "cb-h3", "Message"), K.asSent(b.image_id ? K.imageUrl(b.image_id) : "", b.text));
-    var ft = h("div", "cb-ft");
-    if (on) {
-      var stop = keep("bc-stop", btn("Stop sending", "ghost", null, stopSending)); stop.disabled = !!S.stopping;
-      add(ft, h("p", "", "You can leave this page. Sending continues."), stop);
-    } else if (b.state === "ended" && RECONNECT.indexOf(b.end_reason) >= 0) add(ft, keep("bc-reconnect", btn("Reconnect Page", "primary", null, function () { open("messenger-settings"); })));
-    else add(ft, keep("bc-new", btn("New broadcast", "primary", null, another)));
-    add(c, ft);
+    add(box, h("h3", "cb-h3", "Message"), K.asSent(b.image_id ? K.imageUrl(b.image_id) : "", b.text));
+    if (b.state === "ended" && RECONNECT.indexOf(b.end_reason) >= 0) add(box, add(h("div", "cb-ft"), keep("bc-reconnect", btn("Reconnect Page", "primary", null, function () { open("messenger-settings"); }))));
+  }
+  function messageCell(b) {
+    var td = h("td", "ib-bk-rtext", b.image_id ? null : b.text || "");
+    if (!b.image_id) return td;
+    var img = h("img", "", null, { src: K.imageUrl(b.image_id), alt: "" });
+    img.addEventListener("error", function () { if (img.parentNode) img.parentNode.removeChild(img); });
+    return add(td, add(h("div", "cb-tn"), img, h("span", "", b.text || "Picture")));
+  }
+  function listView(body) {
+    if (S.note) add(body, K.note(S.note));
+    var running = active(S.b) ? S.b : null;
+    if (running) add(body, progress(running));
+    var sec = h("section", "ib-bk-dc ib-bk-histsec");
+    var go = running ? null : keep("bc-new", btn("New broadcast", "primary", null, openForm));
+    add(sec, add(h("div", "ib-bk-dh"), h("h2", "", "Broadcasts on Messenger"), go)); add(body, sec);
+    var items = S.items.filter(function (x) { return !running || x.id !== running.id; }); /* the running one has its own card above */
+    if (!items.length) add(sec, h("p", "pm-meta", "No broadcasts yet."));
+    else {
+      var box = h("div", "ib-bk-tbox"), tbl = h("table", "ib-bk-table"), head = h("tr"), tb = h("tbody");
+      ["Date", "Audience", "Sent / Skipped / Failed", "Status", "Message", ""].forEach(function (t, i) {
+        var th = h("th", i === 5 ? "ib-bk-th-act" : "", t, { scope: "col" }); if (i === 5) add(th, h("span", "bl-sr", "Details")); add(head, th);
+      });
+      add(tbl, add(h("thead"), head));
+      items.forEach(function (b) {
+        var o = S.open && S.open.id === b.id ? S.open : null, tr = h("tr", "ib-bk-tr" + (o ? " is-open" : "")), state = CHIP[b.state] || CHIP.ended;
+        var view = keep("bc-view-" + b.id, btn(o ? "Hide" : "View", "ghost", null, function () { toggle(b); }));
+        view.classList.add("ib-bk-view"); view.setAttribute("aria-expanded", o ? "true" : "false");
+        add(tr, h("td", "ib-bk-when", K.when(b.scheduled_at || b.created_at)), h("td", "ib-bk-aud", K.ppl(num(b.size))),
+          h("td", "ib-bk-nums", num(b.sent) + " / " + num(b.skipped) + " / " + num(b.failed)), add(h("td"), h("span", "ib-bk-chip " + state[1], state[0])), messageCell(b), add(h("td", "ib-bk-act"), view));
+        add(tb, tr);
+        if (!o) return;
+        var td = h("td", "", null, { colspan: "6" }), dw = h("div", "ib-bk-dwrap"), det = h("div", "cb-det");
+        if (o.d) details(det, o.d);
+        else if (o.why) add(det, h("p", "pm-meta", o.why), keep("bc-again", btn("Try again", "ghost", null, function () { o.why = ""; draw(); readOpen(o); })));
+        else add(det, h("p", "pm-meta", "Loading…"));
+        add(tb, add(h("tr", "ib-bk-dr"), add(td, add(dw, det))));
+      });
+      add(tbl, tb); add(box, tbl); add(sec, box);
+    }
+    if (S.next) { var next = keep("bc-more", btn("Show more", "ghost", null, more)); next.disabled = S.loadingMore; add(sec, next); }
   }
 
   function show(root) {
-    S = { root: root, view: "loading", keys: {}, list: null, b: null, last: null, people: [], off: Object.create(null), listId: "", max: K.TEXT, canPic: false, msg: "", pic: null, picErr: "", picBusy: false,
-      key: null, doubt: newDoubt(), line: {}, err: "", warnLine: null, note: "", unsent: false, seen: null, why: "", reconnect: false, confirm: false, sending: false, stopping: false, stops: 0, errLine: null, timer: null };
+    S = { root: root, view: "loading", loaded: false, run: 0, formRun: 0, items: [], next: null, loadingMore: false, open: null, keys: {}, scroller: null, b: null, people: [], off: Object.create(null), listId: "",
+      max: K.TEXT, canPic: false, msg: "", pic: null, picErr: "", picBusy: false, key: null, doubt: newDoubt(), line: {}, err: "", warnLine: null, note: "", unsent: false, seen: null, why: "", reconnect: false,
+      confirm: false, sending: false, stopping: false, stops: 0, errLine: null, timer: null, again: null, retry: null, slowed: false };
     if (KEPT) { UNSENT.forEach(function (k) { S[k] = KEPT[k]; }); S.unsent = true; KEPT = null; }
     LATEST = S;
-    load();
+    draw(); loadList();
   }
-  function hide() { stopPoll(); if (S) keepUnsent(S); S = null; }
+  function hide() { stopPoll(); stopAgain(); clearRetry(); if (S) keepUnsent(S); S = null; }
 
   (window.NOInboxScreenList = window.NOInboxScreenList || {})["msg-bulk"] = { channel: "messenger", needs: "broadcast", look: "so-sms", show: show, hide: hide };
 })();

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COMBINED_INBOX_SCRIPTS, INBOX_SCRIPTS } from "../src/views/sante/owner.ts";
 import { page, tick } from "./combined-inbox-screen.mjs";
+import { listRoutes } from "./combined-inbox-list-fake.mjs";
 
 const SCRIPTS = ["owner-dash.js", "store-sms-text.js", "store-email-compose.js", "store-inbox.js", "store-sms-bulk.js", "store-sms-schedule.js", "store-sms.js", "store-email-bulk.js", "store-email-schedule.js",
   "store-email.js", "store-inbox-screens.js", "store-inbox-marketing.js", "store-inbox-messenger.js", "store-inbox-msg-kit.js", "store-inbox-broadcast.js", "store-inbox-schedule.js", "store-inbox-hub.js"];
@@ -42,7 +43,7 @@ async function open(o: Open = {}) {
   const pic = pictureGlobals(o.shrunk);
   const timers: { fn: () => void; ms: number; on: boolean }[] = [];
   const globals = { ...pic.globals, setTimeout: (fn: () => void, ms: number) => { timers.push({ fn, ms, on: true }); return timers.length; }, clearTimeout: (id: number) => { if (timers[id - 1]) timers[id - 1].on = false; } };
-  const p = page({ scripts: SCRIPTS, routes, search: o.search ?? "", globals });
+  const p = page({ scripts: SCRIPTS, routes: listRoutes(routes), search: o.search ?? "", globals });
   const make = (p.document as any).createElement;
   (p.document as any).createElement = (tag: string) => tag === "canvas" ? pic.canvas() : make(tag);
   p.window.NOStoreInboxHub.show("");
@@ -62,7 +63,9 @@ async function open(o: Open = {}) {
   return { p, pic, timers, wait, shown, byClass, find, click, type, attach, posts, gets, all };
 }
 const goto = (screen: string, routes: Record<string, unknown[]>, more: Open = {}) => open({ ...more, search: `?screen=${screen}`, routes: { ...routes } });
-const bulk = (routes: Record<string, unknown[]> = {}, more: Open = {}) => goto("msg-bulk", { [`GET ${B}/latest/`]: [latest()], [`GET ${B}/audience/`]: [audience()], ...routes }, more);
+const onList = (routes: Record<string, unknown[]> = {}, more: Open = {}) => goto("msg-bulk", { [`GET ${B}/latest/`]: [latest()], [`GET ${B}/audience/`]: [audience()], ...routes }, more);
+/* the screen opens on the list; where nothing is running, New broadcast opens the form */
+const bulk = async (routes: Record<string, unknown[]> = {}, more: Open = {}) => { const t = await onList(routes, more); if (t.find("New broadcast")) await t.click("New broadcast"); return t; };
 const picture = (type = "image/png", size = 100, name = "sample.png") => new File([new Uint8Array(size)], name, { type });
 
 test("the combined page loads the Messenger screens after the SMS schedule pieces and before the hub; the plain Inbox page loads none of them", () => {
@@ -85,7 +88,8 @@ test("Messenger is in the Broadcast and Schedule menus only when the server says
 });
 
 test("Broadcast: write, untick, Preview, and one Send press sends once to the ticked people", async () => {
-  const t = await bulk({ [`POST ${B}/`]: [{ status: 201, body: broadcast({ size: 2, sent: 0, state: "waiting" }) }], [`GET ${B}/ibc_1/`]: [{ body: broadcast({ size: 2, state: "finished", sent: 2, waiting: 0, finished_at: "2026-01-01T02:32:00+00:00" }) }] });
+  const over = broadcast({ size: 2, state: "finished", sent: 2, waiting: 0, finished_at: "2026-01-01T02:32:00+00:00" });
+  const t = await bulk({ [`GET ${B}/latest/`]: [latest(), latest(over)], [`POST ${B}/`]: [{ status: 201, body: broadcast({ size: 2, sent: 0, state: "waiting" }) }], [`GET ${B}/ibc_1/`]: [{ body: over }] });
   assert.match(t.shown(), /3 of 3 people selected/);
   assert.match(t.shown(), /Person 1/);
   assert.equal(t.find("Preview").disabled, true);
@@ -105,9 +109,10 @@ test("Broadcast: write, untick, Preview, and one Send press sends once to the ti
   assert.match(t.shown(), /0 of 2 done/);
   assert.match(t.shown(), /You can leave this page\. Sending continues\./);
   await t.wait();
-  assert.match(t.shown(), /Finished .*10:32 AM/);
+  assert.equal(listRows(t)[0][3], "Finished");
   await t.wait();
   assert.equal(t.gets(`${B}/ibc_1/`).length, 1, "a finished broadcast is not asked about again");
+  assert.match(await view(t), /Finished .*10:32 AM/);
 });
 
 test("Broadcast: Escape and Back close the preview and send nothing; a text over the limit is kept whole and cannot be sent", async () => {
@@ -144,35 +149,39 @@ test("Broadcast: leaving and coming back while it sends shows it again; leaving 
 });
 
 test("Broadcast: Stop sending, and a broadcast that had already ended", async () => {
-  const t = await bulk({ [`GET ${B}/latest/`]: [latest(broadcast())], [`POST ${B}/ibc_1/stop/`]: [{ body: broadcast({ state: "stopped", waiting: 0, not_sent: 2, stopped_at: "2026-01-01T02:05:00+00:00" }) }] });
+  const halted = broadcast({ state: "stopped", waiting: 0, not_sent: 2, stopped_at: "2026-01-01T02:05:00+00:00" });
+  const t = await bulk({ [`GET ${B}/latest/`]: [latest(broadcast()), latest(halted)], [`POST ${B}/ibc_1/stop/`]: [{ body: halted }], [`GET ${B}/ibc_1/`]: [{ body: halted }] });
   await t.click("Stop sending");
   assert.equal(t.posts(`${B}/ibc_1/stop/`).length, 1);
-  assert.match(t.shown(), /You stopped this broadcast\. 2 people did not get it\./);
-  assert.match(t.shown(), /Not sent/);
+  assert.equal(listRows(t)[0][3], "Stopped");
+  const under = await view(t);
+  assert.match(under, /You stopped this broadcast\. 2 people did not get it\./);
+  assert.match(under, /Not sent/);
   assert.ok(t.find("New broadcast"));
-  const late = await bulk({ [`GET ${B}/latest/`]: [latest(broadcast())], [`POST ${B}/ibc_1/stop/`]: [{ status: 409, body: { error: { code: "not_running", message: "That broadcast is not sending." } } }],
+  const late = await bulk({ [`GET ${B}/latest/`]: [latest(broadcast()), latest(broadcast({ state: "finished", sent: 3, waiting: 0 }))], [`POST ${B}/ibc_1/stop/`]: [{ status: 409, body: { error: { code: "not_running", message: "That broadcast is not sending." } } }],
     [`GET ${B}/ibc_1/`]: [{ body: broadcast({ state: "finished", sent: 3, waiting: 0, finished_at: "2026-01-01T02:05:00+00:00" }) }] });
   await late.click("Stop sending");
-  assert.match(late.shown(), /Finished/);
+  assert.equal(listRows(late)[0][3], "Finished");
   assert.equal(late.find("Stop sending"), undefined);
 });
 
-test("Broadcast results: the last one by View, its counts, the people skipped or failed with why, and the picture's words", async () => {
+test("Broadcast results: one from the list by View, its counts, the people skipped or failed with why, and the picture's words", async () => {
   const done = broadcast({ state: "finished", sent: 1, failed: 2, skipped: 1, size: 4, waiting: 0, image_id: "img_1", partly: 2, finished_at: "2026-01-01T02:00:00+00:00",
     problems: [{ ref: "fm_1", display_name: "<img src=x>", state: "skipped", reason: "window_closed" }, { ref: "fm_2", display_name: "Person 2", state: "failed", reason: "text_not_sent" },
       { ref: "fm_3", display_name: "Person 3", state: "failed", reason: "text_unknown" }] });
-  const t = await bulk({ [`GET ${B}/latest/`]: [latest(done)] });
-  assert.match(t.shown(), /Last broadcast: 1 sent, 1 skipped, 2 failed\./);
+  const t = await onList({ [`GET ${B}/latest/`]: [latest(done)], [`GET ${B}/ibc_1/`]: [{ body: done }] });
+  assert.equal(listRows(t)[0][2], "1 / 1 / 2");
   await t.click("View");
   for (const words of ["Skipped and failed", "<img src=x>", "24-hour window closed", "Picture sent. Message not sent.", "Picture sent. The message may have arrived.", "2 people got the picture but may not have the message."]) assert.ok(t.shown().includes(words), words);
-  assert.deepEqual(t.all((n) => n.tagName === "IMG").map((n) => n.getAttribute("src")), ["/dashboard/store/api/inquiries/messenger/images/img_1"], "names are text, the one picture is the stored one");
+  assert.deepEqual([...new Set(t.all((n) => n.tagName === "IMG").map((n) => n.getAttribute("src")))], ["/dashboard/store/api/inquiries/messenger/images/img_1"], "names are text, the one picture is the stored one");
   await t.click("New broadcast");
   assert.match(t.shown(), /3 of 3 people selected/);
 });
 
 test("Broadcast end reasons: the picture ones, a disconnected Page with Reconnect, and a scheduled one that sent nothing says Not sent once", async () => {
   const ended = async (over: Record<string, unknown>) => {
-    const t = await bulk({ [`GET ${B}/latest/`]: [latest(broadcast({ state: "ended", sent: 0, waiting: 0, not_sent: 3, ...over }))] });
+    const one = broadcast({ state: "ended", sent: 0, waiting: 0, not_sent: 3, ...over });
+    const t = await onList({ [`GET ${B}/latest/`]: [latest(one)], [`GET ${B}/ibc_1/`]: [{ body: one }] });
     await t.click("View");
     return t;
   };
@@ -197,6 +206,7 @@ test("Broadcast: nobody to send to, a Page not connected, a closed screen and a 
   assert.match(closed.shown(), /not open for this store/);
   const down = await bulk({ [`GET ${B}/latest/`]: ["offline" as any, latest()] });
   await down.click("Try again");
+  await down.click("New broadcast");
   assert.match(down.shown(), /3 of 3 people selected/);
 });
 
@@ -259,6 +269,9 @@ test("picture: a photo over 4 MB is shrunk in the browser first; one still too b
 const row = (id: string, over: Record<string, unknown> = {}) => broadcast({ id, state: "scheduled", text: `Sample ${id}`, size: 0, sent: 0, waiting: 0, scheduled_at: "2027-03-05T01:00:00+00:00", ...over });
 const sched = (routes: Record<string, unknown[]> = {}, more: Open = {}) => goto("msg-schedule", { [`GET ${S}/`]: [listOf([])], ...routes }, more);
 const rows = (t: Awaited<ReturnType<typeof open>>) => t.all((n) => n.tagName === "TR" && n.hasAttribute("data-sc")) as any[];
+/* the cells of a row of the Broadcast list: date, audience, numbers, status, message, View */
+const listRows = (t: Awaited<ReturnType<typeof open>>) => t.all((n) => n.tagName === "TR" && n.classList.contains("ib-bk-tr")).map((r: any) => r.all((n: any) => n.tagName === "TD").map((n: any) => n.textContent));
+const view = async (t: Awaited<ReturnType<typeof open>>) => { await t.click("View"); return t.byClass("ib-bk-dr")[0].textContent as string; };
 
 test("Schedule list: the server's order, the Messenger state words and every Not sent reason, added once", async () => {
   const ended = (id: string, end_reason: string, over: Record<string, unknown> = {}) => row(id, { state: "ended", end_reason, ...over });
@@ -269,11 +282,11 @@ test("Schedule list: the server's order, the Messenger state words and every Not
   const t = await sched({ [`GET ${S}/`]: [listOf(items)], [`GET ${B}/g/`]: [{ body: items[2] }], [`GET ${B}/w/`]: [{ body: items[1] }] });
   assert.deepEqual(rows(t).map((r) => r.getAttribute("data-sc")), items.map((i: any) => i.id));
   const text = (id: string) => rows(t).find((r) => r.getAttribute("data-sc") === id)!.textContent as string;
-  assert.match(text("s"), /Mar 5, 2027.*9:00.*\(Manila\)Everyone with an open 24-hour windowSample sScheduled/);
+  assert.match(text("s"), /Mar 5, 2027.*9:00.*\(Manila\)Everyone with an open 24-hour window-None yetSample sScheduled/);
   assert.match(text("w"), /Waiting for another broadcast to finish/);
-  assert.match(text("g"), /SendingSent 2, skipped 0, failed 0 so far/);
-  assert.match(text("f"), /SentSent 2, skipped 0, failed 1.*1 person got the picture but may not have the message\./);
-  assert.match(text("p"), /StoppedYou stopped it part-way\. Sent 2, skipped 0, failed 0\./);
+  assert.match(text("g"), /2 \/ 0 \/ 0Sample gSending$|2 \/ 0 \/ 0Sample gSendingStop$/);
+  assert.match(text("f"), /2 \/ 0 \/ 1Sample fSent1 person got the picture but may not have the message\./);
+  assert.match(text("p"), /2 \/ 0 \/ 0Sample pStoppedYou stopped it part-way\./);
   /* the word and look the Broadcast screen uses for the same thing */
   const badge = rows(t).find((r) => r.getAttribute("data-sc") === "p")!.all((n: any) => n.classList.contains("ib-bk-chip"))[0];
   assert.equal(badge.textContent, "Stopped");
@@ -284,7 +297,7 @@ test("Schedule list: the server's order, the Messenger state words and every Not
     ["r8", "Sending pictures is turned off."], ["r9", "Facebook did not accept the picture."], ["r10", "We could not open the picture."]];
   for (const [id, why] of reasons) { assert.ok(text(id).includes("Not sentNot sent. " + why), id + ": " + text(id)); assert.equal(text(id).split("Not sent. ").length, 2, id); }
   assert.ok(!text("x").includes("Not sent. "), "some went out, so no prefix");
-  assert.match(text("x"), /Sent 2, skipped 0, failed 0/);
+  assert.match(text("x"), /2 \/ 0 \/ 0Sample xSentYour Facebook Page was not connected\./);
 });
 
 test("Schedule list: the next page is added under, and a row seen twice keeps only the newest copy", async () => {
@@ -446,7 +459,7 @@ test("Broadcast: a tick put back, and Select all, are kept too", async () => {
 test("Broadcast: refused because one is already running, the server's words stay above the running one until it ends", async () => {
   const words = "A broadcast is still sending. Wait for it or stop it.";
   const t = await bulk({
-    [`GET ${B}/latest/`]: [latest(), latest(broadcast())], [`POST ${B}/`]: [refused(409, "broadcast_running", words)],
+    [`GET ${B}/latest/`]: [latest(), latest(broadcast()), latest(broadcast({ state: "finished", sent: 3, waiting: 0 }))], [`POST ${B}/`]: [refused(409, "broadcast_running", words)],
     [`GET ${B}/ibc_1/`]: [{ body: broadcast({ sent: 2, waiting: 1 }) }, { body: broadcast({ state: "finished", sent: 3, waiting: 0, finished_at: "2026-01-01T02:32:00+00:00" }) }],
   });
   await t.type("Sample offer");
@@ -474,18 +487,18 @@ test("Schedule: the refresh does not redraw under an open popup; the list catche
     assert.ok(t.byClass("ib-bk-dlg")[0] === popup, `${button}: the popup is the same one`);
     assert.ok(t.p.document.activeElement === yes, `${button}: focus stays on the button`);
     await t.click(keepLabel);
-    assert.match(t.shown(), /Sent 2, skipped 0, failed 0 so far/);
+    assert.match(t.shown(), /2 \/ 0 \/ 0/);
   }
 });
 
 test("Broadcast: stopped with one message still on its way, the screen keeps asking until it is counted", async () => {
   const stopped = { state: "stopped", sent: 0, not_sent: 2, stopped_at: "2026-01-01T02:05:00+00:00" };
-  const t = await bulk({ [`GET ${B}/latest/`]: [latest(broadcast())], [`POST ${B}/ibc_1/stop/`]: [{ body: broadcast({ ...stopped, waiting: 1 }) }],
+  const t = await bulk({ [`GET ${B}/latest/`]: [latest(broadcast()), latest(broadcast({ ...stopped, waiting: 1 }))], [`POST ${B}/ibc_1/stop/`]: [{ body: broadcast({ ...stopped, waiting: 1 }) }],
     [`GET ${B}/ibc_1/`]: [{ body: broadcast({ ...stopped, sent: 1, waiting: 0 }) }] });
   await t.click("Stop sending");
   await t.wait();
   assert.equal(t.gets(`${B}/ibc_1/`).length, 1);
-  assert.match(t.shown(), /Sent1/);
+  assert.equal(listRows(t)[0][2], "1 / 0 / 0");
   await t.wait();
   assert.equal(t.gets(`${B}/ibc_1/`).length, 1, "nothing left to count, so no more asking");
 });
@@ -499,7 +512,7 @@ test("F11: after a broadcast_running refusal, New broadcast keeps the unsent tex
   for (const [how, running] of [["ends", {}], ["is stopped", {}], ["ends", { scheduled_at: "2026-01-01T02:00:00+00:00" }], ["is stopped", { scheduled_at: "2026-01-01T02:00:00+00:00" }]] as const) {
     const label = `${how} ${JSON.stringify(running)}`;
     const t = await bulk({
-      [`GET ${B}/latest/`]: [latest(), latest(broadcast(running))], [`POST ${B}/picture/`]: [refused(409, "broadcast_running", "A broadcast is still sending."), { status: 201, body: broadcast({ id: "ibc_2", state: "waiting" }) }],
+      [`GET ${B}/latest/`]: [latest(), latest(broadcast(running)), latest(done(running))], [`POST ${B}/picture/`]: [refused(409, "broadcast_running", "A broadcast is still sending."), { status: 201, body: broadcast({ id: "ibc_2", state: "waiting" }) }],
       [`GET ${B}/ibc_1/`]: [{ body: done(running) }], [`POST ${B}/ibc_1/stop/`]: [{ body: broadcast({ ...running, state: "stopped", waiting: 0, not_sent: 2 }) }], [`GET ${B}/audience/`]: [audience()],
     });
     await tick1(t, 1, false);
@@ -532,14 +545,15 @@ test("F15: New broadcast after one that was really sent (finished, stopped or en
   }
 });
 
-test("F15: by the last broadcast's View too, everybody is ticked again; a kept refusal ends with the next real send", async () => {
-  const t = await bulk({ [`GET ${B}/latest/`]: [latest(done())], [`GET ${B}/audience/`]: [audience()] });
+test("L5: viewing one on the list changes no ticks; a kept refusal ends with the next real send", async () => {
+  const t = await bulk({ [`GET ${B}/latest/`]: [latest(done())], [`GET ${B}/audience/`]: [audience()], [`GET ${B}/ibc_1/`]: [{ body: done() }] });
   await tick1(t, 1, false);
+  await t.click("Back to list");
   await t.click("View");
   await t.click("New broadcast");
-  assert.match(t.shown(), /3 of 3 people selected/);
+  assert.match(t.shown(), /2 of 3 people selected/);
   const u = await bulk({
-    [`GET ${B}/latest/`]: [latest(), latest(broadcast())], [`POST ${B}/`]: [refused(409, "broadcast_running", "Still sending."), { status: 201, body: broadcast({ id: "ibc_2", state: "waiting" }) }],
+    [`GET ${B}/latest/`]: [latest(), latest(broadcast()), latest(done())], [`POST ${B}/`]: [refused(409, "broadcast_running", "Still sending."), { status: 201, body: broadcast({ id: "ibc_2", state: "waiting" }) }],
     [`GET ${B}/ibc_1/`]: [{ body: done() }], [`GET ${B}/ibc_2/`]: [{ body: done({ id: "ibc_2" }) }], [`GET ${B}/audience/`]: [audience()],
   });
   await tick1(u, 1, false);
@@ -606,7 +620,7 @@ test("F17: the cancel and the Stop popup are each marked for their one-line butt
 });
 
 /* ---- contract 3, R2 and R4 ---- */
-const running = () => ({ [`GET ${B}/latest/`]: [latest(), latest(broadcast())], [`POST ${B}/picture/`]: [refused(409, "broadcast_running", "Running.")], [`POST ${B}/`]: [refused(409, "broadcast_running", "Running.")], [`GET ${B}/ibc_1/`]: [{ body: done() }] });
+const running = () => ({ [`GET ${B}/latest/`]: [latest(), latest(broadcast()), latest(done())], [`POST ${B}/picture/`]: [refused(409, "broadcast_running", "Running.")], [`POST ${B}/`]: [refused(409, "broadcast_running", "Running.")], [`GET ${B}/ibc_1/`]: [{ body: done() }] });
 const leaveAndBack = async (t: Awaited<ReturnType<typeof open>>) => {
   t.p.window.NOInboxScreens.open("msg-schedule"); await tick();
   t.p.window.NOInboxScreens.open("msg-bulk"); await tick(); await t.wait();

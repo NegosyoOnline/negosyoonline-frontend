@@ -125,8 +125,10 @@ html[data-theme="dark"] .cb-ppl .t.soon{color:#f2d99b}
 #view-inbox .cb-sc .ib-bk-rtext{max-width:220px}
 #view-inbox .cb-sc .ib-sc-why .no-btn{margin-top:6px;min-height:44px}
 @media (max-width:899px){
-  #view-inbox .cb-sc .ib-bk-table tr.ib-bk-tr{grid-template-columns:minmax(0,1fr);grid-template-areas:"when" "chip" "aud" "msg" "act"}
-  #view-inbox .cb-sc .ib-bk-table tr.ib-bk-tr td:nth-child(4){justify-self:start}
+  #view-inbox .cb-sc .ib-bk-table tr.ib-bk-tr{grid-template-columns:minmax(0,1fr);grid-template-areas:"when" "chip" "aud" "nums" "msg" "act"}
+  /* the numbers column moved the status to the fifth cell; the shared phone layout puts the fourth at the top right */
+  #view-inbox .cb-sc .ib-bk-table tr.ib-bk-tr td.cb-st{grid-area:chip;justify-self:start}
+  #view-inbox .cb-sc .ib-bk-table tr.ib-bk-tr td.ib-bk-rtext{justify-self:start}
   #view-inbox .cb-sc .ib-bk-table tr.ib-bk-tr td.ib-bk-act{justify-self:end;width:auto}
   .cb-ppl .cb-r{flex-wrap:wrap;gap:0 12px}
   .cb-ppl .cb-r .why{max-width:none;flex:1 1 100%;text-align:left}
@@ -187,3 +189,11 @@ html[data-theme="dark"] .sms-app .ss-dialog .no-btn.pm-danger { color: #ffb4ab; 
   .sms-app #view-inbox .ib-sc-when .ib-combo-box{padding:0 26px 0 10px}
   .sms-app #view-inbox .ib-sc-when .ib-combo-caret{right:10px}
 }
+/* the Broadcast list and the Schedule list's numbers: the shared table's ::before names the SMS numbers */
+@media (width < 700px){#view-inbox :is(.cb-bc,.cb-sc) .ib-bk-table tr.ib-bk-tr td.ib-bk-nums::before{content:"Sent / Skipped / Failed: "}}
+.cb-btns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-left:auto}
+.cb-btns .no-btn{min-height:44px}
+@media (max-width:599px){.cb-btns{flex:1 1 100%}.cb-btns .no-btn{flex:1 1 0}}
+#view-inbox .cb-det{display:flex;flex-direction:column;gap:12px;box-sizing:border-box;min-width:0;padding:14px;white-space:normal;text-align:left}
+#view-inbox .cb-bc .ib-bk-rtext{max-width:220px}
+#view-inbox .cb-bc .cb-tn img+span,#view-inbox .cb-bc .cb-tn span{white-space:nowrap}

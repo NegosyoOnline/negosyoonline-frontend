@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { page, tick } from "./combined-inbox-screen.mjs";
+import { listRoutes } from "./combined-inbox-list-fake.mjs";
 const SCRIPTS = ["owner-dash.js","quick-reply.js","store-sms-text.js","store-email-compose.js","phone-box.js","contact-editor.js","store-inbox.js","store-sms-bulk.js","store-sms-schedule.js","store-sms.js","store-email-bulk.js","store-email-schedule.js","store-email.js","store-inbox-screens.js","store-inbox-marketing.js","store-inbox-messenger.js","store-inbox-msg-kit.js","store-inbox-reply.js","store-inbox-broadcast.js","store-inbox-schedule.js","store-inbox-hub.js"];
 const C="inquiries/conversations",M="inquiries/messenger",B=`${M}/broadcasts`,S=`${B}/scheduled`;
 const WORDS="Too many requests. Please wait and try again.";
@@ -19,10 +20,10 @@ class PageDate extends Date{constructor(...x:any[]){super(...(x.length?x:[NOW]) 
 async function open(routes:any={},search="",sms=true,email=false){
   const timers:any[]=[],toasts:string[]=[];const held:Record<string,any[]>={};
   const globals:any={Date:PageDate,setTimeout:(fn:any,ms:number)=>{timers.push({fn,ms,on:true});return timers.length;},clearTimeout:(i:number)=>{if(timers[i-1])timers[i-1].on=false;}};
-  const p:any=page({scripts:SCRIPTS,search,globals,routes:{
+  const p:any=page({scripts:SCRIPTS,search,globals,routes:listRoutes({
     "GET inquiries/channels/":[{body:{sms_available:sms,sms_enabled:sms,messenger_available:true,messenger_broadcast_available:true}}],
     "GET inquiries/email/status/":[email?{body:{available:true,sending_ready:true}}:{status:404}],[`GET ${C}/`]:[listed(row("fm_1"))],"GET inquiries/unread/":[{body:{count:0}}],
-    "GET sms-gateway/":[{status:404}],"GET contacts/status/":[{status:404}],"GET contacts/groups/":[{status:404}],"GET inquiries/sms/templates/":[{body:{items:[]}}],...routes}} as any);
+    "GET sms-gateway/":[{status:404}],"GET contacts/status/":[{status:404}],"GET contacts/groups/":[{status:404}],"GET inquiries/sms/templates/":[{body:{items:[]}}],...routes})} as any);
   p.window.NOToast=(a:string,b:string)=>toasts.push(a+"|"+b);
   const real=p.window.NOOwner.call;const holds:{re:RegExp;go:any[]}[]=[];
   p.window.NOOwner.call=(m:string,u:string,b:any)=>{const h=holds.find(x=>x.re.test(m+" "+u));if(!h)return real(m,u,b);const ans=real(m,u,b);return new Promise(d=>h.go.push(async()=>{d(await ans);await tick();}));};
@@ -36,6 +37,7 @@ async function open(routes:any={},search="",sms=true,email=false){
   const pass=async(times=1)=>{for(let i=0;i<times;i++){const due=timers.filter(t=>t.on&&t.ms>=3000&&t.ms<=60000);due.forEach(t=>{t.on=false;t.fn();});await tick();}};
   const gets=(r:string)=>p.calls.filter((c:any)=>c.method==="GET"&&c.rest.split("?")[0]===r).length;
   const posts=(r:string)=>p.calls.filter((c:any)=>c.method==="POST"&&c.rest===r);
+  if(search==="?screen=msg-bulk"&&find("New broadcast"))await click("New broadcast");
   return {p,timers,toasts,hold,all,shown,find,click,type,pass,gets,posts};
 }
 const CHANGED_BC="We could not confirm that the first one was sent. If you send this changed one, some people may get both.";
@@ -76,12 +78,12 @@ test("B1b schedule: the same with the text changed",async()=>{
 test("B2 F15: refused once, sent on the 2nd try while the owner left and came back mid-send: New broadcast starts empty",async()=>{
   const none={body:{broadcast:null,messenger_image_available:true}},fin={body:{broadcast:bc({state:"finished",sent:3,waiting:0}),messenger_image_available:true}};
   const t=await open({[`GET ${B}/latest/`]:[none,none,fin],[`GET ${B}/audience/`]:[aud()],[`POST ${B}/`]:[{status:409,body:{error:{code:"broadcast_running",message:"Running."}}},{body:bc({id:"ibc_2"})}],[`GET ${S}/`]:[slist()]},"?screen=msg-bulk");
-  await t.type("Offer");await t.click("Preview");await t.click("Send now");await t.click("Preview");const h=t.hold(/POST .*broadcasts\/$/);await t.click("Send now");
+  await t.type("Offer");await t.click("Preview");await t.click("Send now");await t.click("New broadcast");await t.click("Preview");const h=t.hold(/POST .*broadcasts\/$/);await t.click("Send now");
   t.p.window.NOInboxScreens.open("msg-schedule");await tick();t.p.window.NOInboxScreens.open("msg-bulk");await tick();await h.release();
   const text=t.all((n:any)=>n.tagName==="TEXTAREA")[0]?.value;assert.ok(!text,"the text that was sent is offered again: "+text);});
 test("B3 Stop answered; an older progress read lands after it: still Stopped",async()=>{
-  const t=await open({[`GET ${B}/latest/`]:[{body:{broadcast:bc(),messenger_image_available:true}}],[`GET ${B}/ibc_1/`]:[{body:bc({sent:2,waiting:1})},LIMIT],[`POST ${B}/ibc_1/stop/`]:[{body:bc({state:"stopped",waiting:0,not_sent:2})}]},"?screen=msg-bulk");
-  const h=t.hold(/GET .*ibc_1/);await t.pass();await t.click("Stop sending");assert.match(t.shown(),/Stopped/);await h.release();assert.match(t.shown(),/You stopped this broadcast/);});
+  const t=await open({[`GET ${B}/latest/`]:[{body:{broadcast:bc(),messenger_image_available:true}},{body:{broadcast:bc({state:"stopped",waiting:0,not_sent:2}),messenger_image_available:true}}],[`GET ${B}/ibc_1/`]:[{body:bc({sent:2,waiting:1})},LIMIT],[`POST ${B}/ibc_1/stop/`]:[{body:bc({state:"stopped",waiting:0,not_sent:2})}]},"?screen=msg-bulk");
+  const h=t.hold(/GET .*ibc_1/);await t.pass();await t.click("Stop sending");assert.match(t.shown(),/Stopped/);await h.release();assert.match(t.shown(),/Stopped/);assert.ok(!t.find("Stop sending"),t.shown());assert.doesNotMatch(t.shown(),/Sending now/);});
 /* ---- 429 ---- */
 for(const [name,search,route,sms,email] of [["SMS list","?tab=sms","GET inquiries/channels/",true,true],["Email list","?tab=email","GET inquiries/email/status/",true,true]] as any)
  test(`C1 ${name}: the gate read (2nd read) is limited: words, and it recovers by itself`,async()=>{

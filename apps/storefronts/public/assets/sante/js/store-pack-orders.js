@@ -377,9 +377,22 @@
     var ob = btn("Update", "no-btn-ghost", function (x) { contactDialog(o.id, x); });
     ob.setAttribute("id", "ct-open-" + where + "-" + o.id); ob.setAttribute("aria-label", "Update the member's email or mobile number"); return ob;
   }
+  /* Sponsor and Source of the order (PACK-ORDER-SHOW-SPONSOR, ClickUp z8uq9n1fh5), worded as the registration card words them, so the store can tell the sponsor about a payment.
+     An API that sends neither field gets no rows. */
+  function sponsorFacts(d) {
+    var rows = [], sp = d.sponsor, src = d.source && d.source.label;
+    if (sp !== undefined) {
+      var who = sp ? [sp.username, sp.name].filter(function (v) { return typeof v === "string" && v.trim(); }).join(" - ") : "";
+      rows.push(["Sponsor", who || "No distributor on record"]);
+      if (sp && sp.mobile) rows.push(["Sponsor mobile", sp.mobile]);
+      if (sp && sp.email) rows.push(["Sponsor email", sp.email]);
+    }
+    if (typeof src === "string" && src) rows.push(["Source", src]);
+    return rows.length ? facts(rows) : null;
+  }
   function contactBlock(o, d, where, noBtn) {
     var wrap = h("div", "po-contact");
-    add(wrap, contactFacts(o, d));
+    add(wrap, contactFacts(o, d), sponsorFacts(d));
     if (noBtn || !hasMember(d) || !OC() || !canUpdateContact(o, d)) return wrap;
     return add(wrap, add(h("div", "po-actions"), contactOpenBtn(o, where)));
   }

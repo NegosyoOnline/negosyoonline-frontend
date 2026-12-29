@@ -274,7 +274,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-contact.js": "af962ae1", // this storefront's own file: the Contact & Security flow of Account Settings, testable without a browser (ClickUp z8uq9mpqx9)
   "js/pack-account.js": "bca7aa31", // this storefront's own file: the Account Settings modals and photo crop (ClickUp z8uq9mpgyw)
   "css/pack-receipt.css": "fced60f2", // this storefront's own file: the My Purchases receipt modal, after TWCinc purchases.css mp-rc (ClickUp z8uq9mpxgr)
-  "js/pack-purchases.js": "511a06f5", // this storefront's own file: My Purchases (one View Details open, no ring after a click, Pay buttons, the unpaid orders' refresh; MYPURCHASES-ORDER-CARDS, ClickUp z8uq9mwhfr)
+  "js/pack-purchases.js": "011b497c", // this storefront's own file: My Purchases (one View Details open, no ring after a click, Pay buttons, the unpaid orders' refresh; MYPURCHASES-ORDER-CARDS, ClickUp z8uq9mwhfr)
   "js/pack-receipt.js": "ec29e8c9", // this storefront's own file: the My Purchases receipt modal script, after TWCinc purchases.js (ClickUp z8uq9mpxgr)
   "js/meta-pixel.js": "1f1c4d5c", // this storefront's own file: the tracking notice and the Meta Pixel (home, landing, checkout; src/lib/meta.ts)
   "js/shop-order.js": "daddffa5", // this storefront's own file: the Affiliate Shop one-page order builder (after TWCinc commerce.js)

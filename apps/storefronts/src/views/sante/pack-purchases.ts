@@ -190,7 +190,7 @@ const lineName = (l: ShopOrderDetail["lines"][number]): string => (isGift(l) ? g
 const row = (label: string, v: Markup | string): Markup => html`<div><dt>${label}</dt><dd>${v}</dd></div>`;
 
 /** A sale (12.12, Christmas, Year-End) or Affiliate Shop order as a card of the timeline, drawn by event(): its tracker, a View receipt once paid, and every detail the old order page showed in View Details (ORDERS-MENU MYPURCHASES-ORDER-CARDS).
-    `d` is the order's own read (lines, dates, courier, address, invoice), null when that read failed: the card then shows what the row has. An order awaiting payment polls its state and offers Continue to payment; an expired one offers Pay again when the server allows it. */
+    `d` is the order's own read (lines, dates, courier, address, invoice), null when that read failed: the card then shows what the row has. An order awaiting payment polls its state (a sale order by POST, data-mp-status-post, because the sale proxies take POST only; a Shop order by GET) and offers Continue to payment; an expired one offers Pay again when the server allows it. */
 function personalEvent(r: ShopOrderRow, k: PersonalKind, d: ShopOrderDetail | null): Markup {
   const returned = r.status === "returned" || !!d?.returned;
   const p: Pill = returned ? { cls: "rej", label: "Returned" } : salePillOf(r);
@@ -228,7 +228,7 @@ function personalEvent(r: ShopOrderRow, k: PersonalKind, d: ShopOrderDetail | nu
   const items = html`${lines.length ? lines.map((l) => html`<span class="mp-dd">&times;${l.quantity} ${lineName(l)}${isGift(l) ? html` &middot; &#8369;0.00` : html` &middot; ${l.line_charged_centavos < l.line_srp_total_centavos ? html`<s class="mp-srp">&#8369;${pesoText(l.line_srp_total_centavos)}</s> ` : ""}&#8369;${pesoText(l.line_charged_centavos)}`}</span>`) : c.headline}`;
   return event(c, undefined, {
     pill: p, paid: verified, body, act, items, id: `order-${r.id}`,
-    attrs: safe(` data-mp-order="${escapeHtml(r.id)}"${waiting ? ` data-mp-poll="1" data-mp-status="${escapeHtml(st)}" data-mp-status-path="${escapeHtml(`${k.api}/orders/${r.id}`)}"` : ""}`),
+    attrs: safe(` data-mp-order="${escapeHtml(r.id)}"${waiting ? ` data-mp-poll="1" data-mp-status="${escapeHtml(st)}" data-mp-status-path="${escapeHtml(`${k.api}/orders/${r.id}`)}"${k.sale ? ` data-mp-status-post="1"` : ""}` : ""}`),
     placed: row("Placed", manilaWhen(r.created_at)),
     total: row("Total", html`&#8369;${pesoText(r.total_centavos)}`),
     payment: row("Payment", html`${p.label} &middot; Xendit (${SHOP_PAYMENT.label})`),

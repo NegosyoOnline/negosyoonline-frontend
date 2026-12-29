@@ -1,5 +1,5 @@
 /* The sale page script's calls, /dashboard/sale-1212/api/<path>: a same-origin proxy to Django's /storefront/v1/sale-1212/ (src/lib/sale-1212.ts planOf is the allow-list: state, quote,
-   orders/place, orders/<id>/pay). A post from another site, or from nowhere, is refused before anything is read. */
+   orders, orders/<id>, orders/place, orders/<id>/pay; POST only, so My Purchases reads an unpaid order by POST too). A post from another site, or from nowhere, is refused before anything is read. */
 import { dashFor } from "../../../../../lib/dashboard-route.ts";
 import { forbidden, postIsSameOrigin } from "../../../../../lib/member.ts";
 import { saleApi } from "../../../../../lib/sale-1212.ts";

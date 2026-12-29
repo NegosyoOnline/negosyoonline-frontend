@@ -398,3 +398,33 @@ summary .ic{color:var(--green)}
 input.switch:checked{background-clip:padding-box}
 }
 .events-card p{overflow-wrap:anywhere}
+
+/* Admin: records, filters, lists, files and the SMS batches. */
+.facts{display:flex;flex-wrap:wrap;gap:0 16px;margin-top:2px}.facts span{min-width:0;overflow-wrap:anywhere}
+.record .facts+.facts{margin-top:0}
+.record-head>div:first-child{min-width:0;flex:1 1 220px}.record p,.panel .body{overflow-wrap:anywhere}
+.when-folded{display:none}
+.panel>h2+form,.panel>h2+.body,.panel>h2+blockquote{margin-top:14px}
+.panel>h2+.small{margin-top:6px}
+.welcome>form{flex:none}
+.lines li>span{min-width:0}
+.lines.audit li span:nth-child(3){order:-1;flex:1 0 100%}
+.batchgrid{grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px}.batchgrid .check{justify-content:center;gap:6px;border:1px solid var(--line);border-radius:8px;min-height:40px;font-weight:600;font-variant-numeric:tabular-nums}.batchgrid .check:has(input:checked){background:var(--greenwash);border-color:var(--green)}.batchgrid .check:has(input:focus-visible){outline:2px solid var(--green);outline-offset:1px}
+.check input{width:17px;height:17px;margin:0;flex:none}
+.file-pick{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:44px;min-width:0}.file-pick input:focus-visible+label{outline:2px solid var(--green);outline-offset:2px}.file-name{font-size:13px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.field .file-pick label{margin:0;color:var(--ink);font-size:14px}
+input[type=datetime-local]{-webkit-appearance:none;appearance:none}
+@media(max-width:700px){
+.tabs{flex-wrap:wrap;overflow:visible}.tab{flex:1 1 auto}
+.record-head{flex-wrap:nowrap}.record-head>div:first-child{flex:1 1 0}.record-head>.chips{flex:none;flex-direction:column;align-items:flex-end}
+.filters.folded .when-open{display:none}.filters.folded .when-folded{display:inline}
+.metrics.admin .metric{display:block}
+.lines.named li span:first-child{flex:1 0 100%}
+.record .actions>form{flex:1 1 auto}.record .actions .button{width:100%}
+.inline-form .field{flex:1 0 100%}.inline-form>.button{width:100%}
+.batchgrid{grid-template-columns:repeat(5,1fr)}.batchgrid .check{min-height:44px}
+}
+.file-pick{position:relative}.field .file-pick input{width:1px;height:1px;min-height:0;padding:0;border:0;left:0;bottom:0}
+.field label.check{display:flex;margin:0}
+.radios label.check{min-height:36px}
+@media(max-width:700px){.radios label.check{min-height:44px}}

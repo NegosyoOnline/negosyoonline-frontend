@@ -51,6 +51,9 @@ export function breakable(value: string): Markup {
   return html`${parts(local)}<wbr>@${parts(rest.join("@"))}`;
 }
 
+/** The short facts under a record's name, each kept whole and wrapping as one. */
+export const facts = (...items: (Markup | string | false | null | undefined)[]) => html`<p class="small subtle facts">${items.filter(Boolean).map((item) => html`<span>${item}</span>`)}</p>`;
+
 /** Beside a list's search button on a phone: opens the other filters and says how many are on. The page's script shows it; without
     script every filter stays in view. */
 export const filterToggle = (on: number) =>

@@ -24,9 +24,9 @@ ${input({ id: `title-${id || "new"}`, name: "title", label: "Title", value: v.ti
 ${textarea({ id: `body-${id || "new"}`, name: "body", label: "Announcement", value: v.body, rows: 5, max: LIMITS.announcement, required: true, notice })}<button class="button" type="submit">${label}</button></form>`;
   const editing = o.values?.id ?? "";
   const row = (x: Announcement) => html`<article class="panel record"><div class="record-head"><div><h2>${x.title}</h2><p class="small subtle">${[x.author_name, when(x.published_at)].filter(Boolean).join(" · ")}</p></div><div class="chips">${stateChip(x.state)}</div></div><p class="body">${x.body}</p>
-<details${editing === x.id ? html` open` : ""}><summary>Edit</summary>${form(x.id, editing === x.id ? o.values! : x, editing === x.id ? o.notice : undefined, "Save changes")}</details>${stateButtons(target, x.id, x.state, ["published", "draft", "archived"], x.title)}</article>`;
+<details${editing === x.id ? html` open` : ""}><summary>${svg("edit", 16)}Edit</summary>${form(x.id, editing === x.id ? o.values! : x, editing === x.id ? o.notice : undefined, "Save changes")}</details>${stateButtons(target, x.id, x.state, ["published", "draft", "archived"], x.title)}</article>`;
   const fresh = o.values && !editing;
-  return adminFrame(a, "announcements", "Announcements", "A new announcement is a draft until you publish it.", html`<section class="panel"><details${fresh ? html` open` : ""}><summary>New announcement</summary>${form("", fresh ? o.values! : {}, fresh ? o.notice : undefined, "Save draft")}</details></section>
+  return adminFrame(a, "announcements", "Announcements", "A new announcement is a draft until you publish it.", html`<section class="panel"><details${fresh ? html` open` : ""}><summary>${svg("plus", 16)}New announcement</summary>${form("", fresh ? o.values! : {}, fresh ? o.notice : undefined, "Save draft")}</details></section>
 ${stateFilter("/admin/announcements", state, ["draft", "published", "archived"])}<div class="stack">${list.items.length ? list.items.map(row) : html`<section class="panel">${empty("No announcements", "Write one above.")}</section>`}</div>${pager(a.url, list.page, list.pages, list.total)}`, o.notice, status);
 }
 
@@ -40,9 +40,9 @@ ${textarea({ id: `description-${id || "new"}`, name: "description", label: "Desc
   const editing = o.values?.id ?? "";
   const row = (e: EventItem) => html`<article class="panel record"><div class="record-head"><div><h2>${e.title}</h2><p class="small subtle">${when(e.starts_at)}${e.location ? ` · ${e.location}` : ""}</p><p class="small subtle">${e.counts.going} going · ${e.counts.maybe} maybe · ${e.counts.not_going} not going</p></div><div class="chips">${stateChip(e.state)}</div></div><p class="body">${e.description}</p>
 <p><a class="textlink small" href="/admin/events/rsvps?id=${encodeURIComponent(e.id)}">See attendance${svg("arrow", 16)}</a></p>
-<details${editing === e.id ? html` open` : ""}><summary>Edit</summary>${form(e.id, editing === e.id ? o.values! : { title: e.title, starts_at: localValue(e.starts_at), ends_at: localValue(e.ends_at), location: e.location, description: e.description }, editing === e.id ? o.notice : undefined, "Save changes")}</details>${stateButtons(target, e.id, e.state, ["published", "cancelled", "draft", "archived"], e.title)}</article>`;
+<details${editing === e.id ? html` open` : ""}><summary>${svg("edit", 16)}Edit</summary>${form(e.id, editing === e.id ? o.values! : { title: e.title, starts_at: localValue(e.starts_at), ends_at: localValue(e.ends_at), location: e.location, description: e.description }, editing === e.id ? o.notice : undefined, "Save changes")}</details>${stateButtons(target, e.id, e.state, ["published", "cancelled", "draft", "archived"], e.title)}</article>`;
   const fresh = o.values && !editing;
-  return adminFrame(a, "events", "Events", "A new event is a draft until you publish it.", html`<section class="panel"><details${fresh ? html` open` : ""}><summary>New event</summary>${form("", fresh ? o.values! : {}, fresh ? o.notice : undefined, "Save draft")}</details></section>
+  return adminFrame(a, "events", "Events", "A new event is a draft until you publish it.", html`<section class="panel"><details${fresh ? html` open` : ""}><summary>${svg("plus", 16)}New event</summary>${form("", fresh ? o.values! : {}, fresh ? o.notice : undefined, "Save draft")}</details></section>
 ${stateFilter("/admin/events", state, ["draft", "published", "cancelled", "archived"])}<div class="stack">${list.items.length ? list.items.map(row) : html`<section class="panel">${empty("No events", "Create one above.")}</section>`}</div>${pager(a.url, list.page, list.pages, list.total)}`, o.notice, status);
 }
 
@@ -52,8 +52,7 @@ const ANSWERS = [{ value: "going", label: "Going" }, { value: "maybe", label: "M
 export function rsvpsPage(a: Admin, id: string, answer: string, list: Page<Rsvp>, notice?: Notice): Response {
   return adminFrame(a, "events", "Attendance", "Members' answers to this event.", html`<p><a class="textlink small" href="/admin/events">${svg("left", 16)}Back to events</a></p>
 <section class="panel"><form method="get" action="/admin/events/rsvps" class="filters">${hidden("id", id)}<div class="field"><label for="answer">Answer</label>${dropdown({ id: "answer", name: "answer", label: "Answer", options: ANSWERS, value: answer, placeholder: "All answers", filter: false })}</div><div class="filter-actions"><button class="button" type="submit">Filter</button></div></form>
-<form method="post" action="/admin/events/export">${hidden("action", "export")}${hidden("id", id)}<button class="button secondary" type="submit" data-download>Export attendance (CSV)</button></form>
-${list.items.length ? html`<ul class="lines">${list.items.map((r) => html`<li><span><b>${r.name}</b></span><span>Batch ${r.batch}</span><span>${ANSWERS.find((x) => x.value === r.answer)?.label ?? r.answer}</span><span class="subtle">${when(r.at)}</span></li>`)}</ul>` : empty("No answers yet", "Answers from members appear here.")}${pager(a.url, list.page, list.pages, list.total)}</section>`, notice);
+${list.items.length ? html`<ul class="lines named">${list.items.map((r) => html`<li><span><b>${r.name}</b></span><span>Batch ${r.batch}</span><span>${ANSWERS.find((x) => x.value === r.answer)?.label ?? r.answer}</span><span class="subtle">${when(r.at)}</span></li>`)}</ul>` : empty("No answers yet", "Answers from members appear here.")}${pager(a.url, list.page, list.pages, list.total)}</section>`, notice, 200, html`<form method="post" action="/admin/events/export">${hidden("action", "export")}${hidden("id", id)}<button class="button secondary" type="submit" data-download>${svg("download", 18)}Export attendance (CSV)</button></form>`);
 }
 
 const KINDS = [{ value: "text", label: "Text" }, { value: "photo", label: "Photo" }, { value: "document", label: "Document (PDF)" }];
@@ -65,12 +64,12 @@ ${input({ id: `title-${id || "new"}`, name: "title", label: "Title", value: v.ti
 ${textarea({ id: `body-${id || "new"}`, name: "body", label: "Text", value: v.body, rows: 5, max: LIMITS.heritage, notice })}
 ${id && v.kind === "text" ? "" : html`<div class="field"><label for="file-${id || "new"}">File: JPEG, PNG, WebP or PDF, up to 4 MB${id ? " (leave empty to keep the current one)" : ""}</label><input id="file-${id || "new"}" name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" data-max="4194304">${fieldError(notice, "file")}</div>`}<button class="button" type="submit">${label}</button></form>`;
   const editing = o.values?.id ?? "";
-  const move = (id: string, direction: "up" | "down", label: string) => html`<form method="post" action="${target}">${hidden("action", "move")}${hidden("id", id)}${hidden("direction", direction)}<button class="button secondary" type="submit">${label}</button></form>`;
+  const move = (id: string, direction: "up" | "down", label: string) => html`<form method="post" action="${target}">${hidden("action", "move")}${hidden("id", id)}${hidden("direction", direction)}<button class="button secondary" type="submit">${svg(direction, 16)}${label}</button></form>`;
   const row = (h: HeritageItem) => html`<article class="panel record"><div class="record-head"><div><h2>${h.title}</h2><p class="small subtle">${h.kind}${h.has_file ? " · has a file" : ""}</p></div><div class="chips">${stateChip(h.state)}</div></div>${h.body ? html`<p class="body">${h.body}</p>` : ""}
-<details${editing === h.id ? html` open` : ""}><summary>Edit</summary>${form(h.id, editing === h.id ? { ...o.values!, kind: h.kind } : { kind: h.kind, title: h.title, body: h.body }, editing === h.id ? o.notice : undefined, "Save changes")}</details>
+<details${editing === h.id ? html` open` : ""}><summary>${svg("edit", 16)}Edit</summary>${form(h.id, editing === h.id ? { ...o.values!, kind: h.kind } : { kind: h.kind, title: h.title, body: h.body }, editing === h.id ? o.notice : undefined, "Save changes")}</details>
 <div class="actions">${move(h.id, "up", "Move up")}${move(h.id, "down", "Move down")}</div>${stateButtons(target, h.id, h.state, ["published", "draft", "archived"], h.title)}</article>`;
   const fresh = o.values && !editing;
-  return adminFrame(a, "heritage", "Heritage", "Add only approved material. A new item is a draft until you publish it.", html`<section class="panel"><details${fresh ? html` open` : ""}><summary>New item</summary>${form("", fresh ? o.values! : {}, fresh ? o.notice : undefined, "Save draft")}</details></section>
+  return adminFrame(a, "heritage", "Heritage", "Add only approved material. A new item is a draft until you publish it.", html`<section class="panel"><details${fresh ? html` open` : ""}><summary>${svg("plus", 16)}New item</summary>${form("", fresh ? o.values! : {}, fresh ? o.notice : undefined, "Save draft")}</details></section>
 <div class="stack">${items.length ? items.map(row) : html`<section class="panel">${empty("Nothing here yet", "Approved history, photos and documents can be added above.")}</section>`}</div>`, o.notice, status);
 }
 
@@ -104,7 +103,7 @@ ${p.will_send > 0 ? html`<form method="post" action="/admin/sms" data-confirm="$
 <section class="panel"><h2>Compose</h2><form method="post" action="/admin/sms">${hidden("action", "preview")}
 ${textarea({ id: "text", name: "text", label: "Message", value: v.text, rows: 3, max: LIMITS.sms, required: true, hint: "Up to 160 characters, no links.", notice: o.notice })}
 <fieldset class="field radios"><legend>Send to</legend><label class="check"><input type="radio" name="audience" value="all"${v.audience !== "batches" ? html` checked` : ""}> All opted-in active members</label><label class="check"><input type="radio" name="audience" value="batches"${v.audience === "batches" ? html` checked` : ""}> Selected batches</label></fieldset>
-<fieldset class="field"><legend>Batches (used with “Selected batches”)</legend><div class="batchgrid">${Array.from({ length: 35 }, (_, i) => i + 1).map((n) => html`<label class="check"><input type="checkbox" name="batches" value="${n}"${v.batches.includes(n) ? html` checked` : ""}> ${n}</label>`)}</div>${fieldError(o.notice, "batches")}</fieldset>
+<fieldset class="field" data-when-batches><legend>Batches (used with “Selected batches”)</legend><div class="batchgrid">${Array.from({ length: 35 }, (_, i) => i + 1).map((n) => html`<label class="check"><input type="checkbox" name="batches" value="${n}"${v.batches.includes(n) ? html` checked` : ""}> ${n}</label>`)}</div>${fieldError(o.notice, "batches")}</fieldset>
 <button class="button" type="submit">Preview recipients</button></form></section>`, o.notice, code);
 }
 
@@ -119,5 +118,5 @@ export type Recipient = { name: string; number?: string; masked?: string; masked
 export function campaignPage(a: Admin, c: Campaign, list: Page<Recipient>, notice?: Notice): Response {
   return adminFrame(a, "sms", "Recipients", "Who this message was addressed to.", html`<p><a class="textlink small" href="/admin/sms/history">${svg("left", 16)}Back to history</a></p>
 <section class="panel"><blockquote class="sms">${c.text}</blockquote><p class="small subtle">${[when(c.created_at), c.mode === "test" ? "Test, not sent" : "", counts(c)].filter(Boolean).join(" · ")}</p>
-${list.items.length ? html`<ul class="lines">${list.items.map((r) => html`<li><span><b>${r.name}</b></span><span>${r.number ?? r.masked ?? r.masked_number ?? ""}</span><span>${reason(r.state)}</span><span class="subtle">${r.reason ? reason(r.reason) : ""}</span></li>`)}</ul>` : empty("No recipients", "This message had no recipients.")}${pager(a.url, list.page, list.pages, list.total)}</section>`, notice);
+${list.items.length ? html`<ul class="lines named">${list.items.map((r) => html`<li><span><b>${r.name}</b></span><span>${r.number ?? r.masked ?? r.masked_number ?? ""}</span><span>${reason(r.state)}</span><span class="subtle">${r.reason ? reason(r.reason) : ""}</span></li>`)}</ul>` : empty("No recipients", "This message had no recipients.")}${pager(a.url, list.page, list.pages, list.total)}</section>`, notice);
 }

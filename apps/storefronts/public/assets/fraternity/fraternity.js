@@ -292,6 +292,30 @@
     });
   });
 
+  /* SMS: the 35 batches are shown only for "Selected batches". */
+  all("fieldset[data-when-batches]").forEach(function (group) {
+    var form = group.closest("form");
+    function set() { var chosen = form.querySelector('input[name="audience"]:checked'); group.hidden = !chosen || chosen.value !== "batches"; }
+    form.addEventListener("change", function (e) { if (e.target.name === "audience") set(); });
+    set();
+  });
+
+  /* A file box as a button with the chosen file's name. */
+  all('input[type="file"]:not([data-photo])').forEach(function (input) {
+    var wrap = el("div", { class: "file-pick" });
+    var label = el("label", { class: "button secondary", for: input.id });
+    var name = el("span", { class: "file-name", "aria-live": "polite" });
+    label.textContent = "Choose file";
+    function show() { name.textContent = input.files && input.files[0] ? input.files[0].name : "No file chosen"; }
+    input.parentNode.insertBefore(wrap, input);
+    input.classList.add("sr-only");
+    wrap.appendChild(input);
+    wrap.appendChild(label);
+    wrap.appendChild(name);
+    input.addEventListener("change", function () { setTimeout(show, 0); });
+    show();
+  });
+
   all("select[data-combo]").forEach(combo);
   all("input[data-code]").forEach(codeBoxes);
   all("input[data-password]").forEach(reveal);

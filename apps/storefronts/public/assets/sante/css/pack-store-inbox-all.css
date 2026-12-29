@@ -197,3 +197,12 @@ html[data-theme="dark"] .sms-app .ss-dialog .no-btn.pm-danger { color: #ffb4ab; 
 #view-inbox .cb-det{display:flex;flex-direction:column;gap:12px;box-sizing:border-box;min-width:0;padding:14px;white-space:normal;text-align:left}
 #view-inbox .cb-bc .ib-bk-rtext{max-width:220px}
 #view-inbox .cb-bc .cb-tn img+span,#view-inbox .cb-bc .cb-tn span{white-space:nowrap}
+/* the two Messenger tables fit their column: nothing to scroll sideways for View, Edit or Cancel */
+@media (width >= 700px){
+#view-inbox :is(.cb-bc,.cb-sc) .ib-bk-table{min-width:0}
+#view-inbox :is(.cb-bc,.cb-sc) .ib-bk-table th{white-space:normal;padding-left:8px;padding-right:8px}
+#view-inbox :is(.cb-bc,.cb-sc) .ib-bk-table tr.ib-bk-tr td{padding-left:8px;padding-right:8px}
+#view-inbox .cb-bc .ib-bk-table td.ib-bk-when{white-space:normal;min-width:96px}
+#view-inbox :is(.cb-bc,.cb-sc) .ib-bk-table tr.ib-bk-tr td.ib-bk-rtext{width:22%;max-width:0}
+#view-inbox .cb-sc .ib-sc-acts{flex-wrap:wrap}
+}

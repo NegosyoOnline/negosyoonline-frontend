@@ -138,3 +138,34 @@ for(const [n,bad] of [["500",{status:500,body:{}}],["429",LIMIT]] as any){
 }
 test("L5 a save that was refused, Back to list: no new read",async()=>{
   const t=await open({[`GET ${S}/`]:[slist(sc("a"))],[`POST ${S}/`]:[REFUSED]},SP);await save(t,"Mine");await t.click("Back to list");assert.equal(t.gets(`${S}/`),1);});
+/* ---- round 9, M1: a text whose request_id was answered as gone is never offered again ---- */
+const SENT={body:bc()},BC_LIST={[`GET ${B}/latest/`]:[NONE],[`GET ${B}/audience/`]:[aud()],[`GET ${S}/`]:[slist()],[`GET ${B}/ibc_1/`]:[{body:bc({state:"finished",waiting:0})}]};
+/* "Offer A" is refused and kept, sent again, and sent a third time (the same request_id) from a new screen while the second is still out */
+const twoOut=async()=>{
+  const t=await open({...BC_LIST,[`POST ${B}/`]:[RUN]},BP);
+  const real=t.p.window.NOOwner.call,out:any[]=[];let holding=false;
+  t.p.window.NOOwner.call=(m:string,u:string,b:any)=>{if(!holding||m!=="POST"||!/broadcasts\/$/.test(u))return real(m,u,b);const routes=out.length;void routes;return new Promise(d=>out.push({id:b.request_id,go:async(a:any)=>{d(a==="offline"?{ok:false,status:0,data:{}}:{ok:(a.status??200)<300,status:a.status??200,data:a.body?.error??a.body});await tick();}}));};
+  await t.type("Offer A");await send(t);holding=true;await send(t);await nav(t,"msg-schedule");await nav(t,"msg-bulk");await send(t);assert.equal(out[0].id,out[1].id);
+  return {t,first:out[0],later:out[1]};};
+for(const [n,answer] of [["a refusal (another running)",RUN],["a 429",LIMIT],["a 500",{status:500,body:{}}],["no answer","offline"],["an unreadable 200",{body:{}}]] as any)
+for(const stays of [true,false])
+test(`M1 the later send accepted ${stays?"while its screen is open":"after its screen was left"}, then ${n} for the earlier one: not offered again`,async()=>{
+  const {t,first,later}=await twoOut();
+  if(stays){await later.go(SENT);await nav(t,"msg-schedule");}else{await nav(t,"msg-schedule");await later.go(SENT);}
+  await first.go(answer);await nav(t,"msg-bulk");assert.equal(ta(t)?.value,"",t.shown());});
+test("M1 the refusal first, then the acceptance of the same request_id: not offered again",async()=>{
+  const {t,first,later}=await twoOut();await nav(t,"msg-schedule");await first.go(RUN);await later.go(SENT);await nav(t,"msg-bulk");assert.equal(ta(t)?.value,"");});
+/* ---- M2: the read after an unconfirmed save fails while rows are shown ---- */
+const LOAD_WORDS="We could not load your scheduled messages.";
+for(const [n,bad,words] of [["500",{status:500,body:{}},LOAD_WORDS],["429",LIMIT,WORDS],["403",{status:403,body:{error:{code:"x",message:"NOT YOU"}}},"NOT YOU"],["an unreadable body",{body:{}},LOAD_WORDS],["no network","offline",""]] as any)
+test(`M2 Back to list after an unconfirmed save, the read ${n}: told once, not again by the re-reads`,async()=>{
+  const t=await open({[`GET ${S}/`]:[slist(sc("a"),sc("m",{state:"sending"})),bad],[`GET ${B}/m/`]:[LIMIT],[`POST ${S}/`]:["offline"]},SP);await save(t,"Mine");await t.click("Back to list");
+  assert.equal(TOLD(t),1,t.toasts.join());assert.ok(t.toasts[0].includes(words),t.toasts.join());assert.match(t.shown(),/Sample a/);await t.pass(4);assert.equal(TOLD(t),1,t.toasts.join());});
+test("M2 a confirmed save whose list read fails: no toast",async()=>{
+  const t=await open({[`GET ${S}/`]:[slist(sc("a")),{status:500,body:{}}],[`POST ${S}/`]:[{body:created}]},SP);await save(t,"Mine");assert.equal(TOLD(t),0,t.toasts.join());});
+/* ---- M3 ---- */
+for(const [n,read] of [["good",{body:{items:[sc("a")],next_cursor:"c2",max_text:1999,messenger_image_available:true}}],["failed",{status:500,body:{}}]] as any)
+test(`M3 a Load more still out when the list is read again (${n}): Load more is not left disabled`,async()=>{
+  const first={body:{items:[sc("a")],next_cursor:"c2",max_text:1999,messenger_image_available:true}};
+  const t=await open({[`GET ${S}/`]:[first,first,read],[`POST ${S}/`]:["offline"]},SP);const h=t.hold(/cursor/);await t.click("Load more");await save(t,"Mine");await t.click("Back to list");await h.release();
+  assert.ok(t.find("Load more")&&!t.find("Load more").disabled,t.shown());});

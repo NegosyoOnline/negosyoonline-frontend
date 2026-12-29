@@ -26,6 +26,7 @@
   var S = null;
   /* What a refusal left unsent (another broadcast was running): kept for as long as the page is open, which is one store's. */
   var UNSENT = ["msg", "pic", "off", "seen", "key", "doubt", "line"], KEPT = null, LATEST = null; /* LATEST: the screen opened last */
+  var GONE = Object.create(null); /* request_ids certainly answered as gone: what went under one is never kept or offered again */
   /* `doubt` says whether an earlier send may have gone out: `open` of them are still on their way, `unsure` once one got no certain answer. It travels with
      the unsent text (and with `line`, which tells a screen holding that text from another one), until a send is certainly answered as gone or the owner starts
      a new empty message. */
@@ -38,7 +39,7 @@
     [[S.errLine, S.err], [S.warnLine, !S.key && (S.doubt.unsure || S.doubt.open > 0) ? CHANGED : ""]].forEach(function (x) { x[0].textContent = x[1]; x[0].hidden = !x[1]; });
   }
   function errLines(c) { add(c, S.errLine = h("p", "field-err", "", { role: "alert" }), S.warnLine = h("p", "field-err", "", { role: "alert" })); showErr(); }
-  function keepUnsent(s) { if (!s.unsent) return; KEPT = {}; UNSENT.forEach(function (k) { KEPT[k] = s[k]; }); }
+  function keepUnsent(s) { if (!s.unsent || GONE[s.key]) return; KEPT = {}; UNSENT.forEach(function (k) { KEPT[k] = s[k]; }); }
 
   function active(b) { return !!b && (b.state === "waiting" || b.state === "sending"); }
   function num(v) { return typeof v === "number" && v > 0 ? v : 0; }
@@ -138,7 +139,7 @@
     var mine = S, on = chosen(), off = mine.people.filter(function (p) { return !p.on; });
     var refs = function (list) { return list.map(function (p) { return p.ref; }); };
     var text = mine.msg.trim(), pic = mine.pic, doubt = mine.doubt;
-    mine.confirm = false; mine.sending = true; mine.err = ""; mine.key = mine.key || K.newKey(); doubt.open++;
+    mine.confirm = false; mine.sending = true; mine.err = ""; var key = mine.key = mine.key || K.newKey(); doubt.open++;
     draw(); focusMk("bc-wait");
     var which = off.length <= on.length ? "all_except" : "only", list = refs(which === "all_except" ? off : on), request;
     if (pic) {
@@ -155,7 +156,8 @@
       var code = res.data && res.data.code, gone = res.ok && res.data && typeof res.data.id === "string";
       var unsure = res.status === 0 || res.ok && !gone || res.status >= 500 && code !== "pictures_unavailable"; /* a 200 that cannot be read says nothing */
       doubt.open--;
-      if (gone) doubt.unsure = false; else if (unsure) doubt.unsure = true;
+      if (gone) { GONE[key] = true; if (KEPT && KEPT.key === key) KEPT = null; }
+      if (GONE[key]) doubt.unsure = false; else if (unsure) doubt.unsure = true;
       if (code === "broadcast_running") {
         mine.unsent = true;
         if (on.length < mine.people.length) { mine.seen = Object.create(null); mine.people.forEach(function (p) { mine.seen[p.ref] = true; }); }

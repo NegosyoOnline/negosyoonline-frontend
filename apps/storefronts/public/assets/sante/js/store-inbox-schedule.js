@@ -34,10 +34,10 @@
 
   /* ---- reads ---- */
   /* S.view: "loading" | "closed" | "down" | "list" | "form" */
-  function load(then) {
+  function load(then, tell) {
     var mine = S, run = ++mine.run, had = mine.items, next = mine.next;
     stopPoll(); stopAgain();
-    mine.view = "loading"; mine.items = []; mine.next = null; draw();
+    mine.view = "loading"; mine.items = []; mine.next = null; mine.loadingMore = false; draw(); /* a Load more still out is dropped with the old run */
     K.call("GET", BASE).then(function (res) {
       if (S !== mine || run !== mine.run || res.status === 401) return;
       if (res.status === 404) { mine.view = "closed"; draw(); return; }
@@ -45,6 +45,8 @@
       /* rows were up, so this read follows a save that was answered: whatever fails, they stay with the note, and the list is asked again later.
          A read limit here says nothing about that save: no toast for it, nor for the next quiet re-read (S.hush). */
       if (bad && had.length) {
+        /* after a save with no certain answer the rows shown may be missing it: said once, and the quiet re-reads do not repeat it */
+        if (tell && window.NOOwner.toast) { window.NOOwner.toast("That did not work", K.msgOf(res, "We could not load your scheduled messages."), "error"); mine.slowed = true; }
         again(then);
         mine.view = "list"; mine.items = had; mine.next = next; mine.hush = res.status === 429; draw(); if (then) then(); poll(LIMITED); return;
       }
@@ -341,7 +343,7 @@
     add(wrap, S.errLine = h("p", "field-err", "", { role: "alert" }), S.warnLine = h("p", "field-err", "", { role: "alert" })); showErr();
     var go = keep("sc-go", btn(S.saving ? "Saving…" : S.edit ? "Save changes" : "Schedule", "primary", null, save));
     /* after a first save with no certain answer the list is read again, so it can be checked */
-    var back = keep("sc-back", btn("Back to list", "ghost", null, function () { toList(""); if (S.unconfirmed) load(function () { focusMk("sc-new"); }); }));
+    var back = keep("sc-back", btn("Back to list", "ghost", null, function () { toList(""); if (S.unconfirmed) load(function () { focusMk("sc-new"); }, true); }));
     add(wrap, add(h("div", "ib-bk-actions"), add(h("div", "ib-bk-btns"), back, go)));
     function sync() {
       var n = K.length(S.msg), over = K.length(S.msg.trim()) > S.max;

@@ -287,3 +287,25 @@ test("an answer that comes after another conversation was opened still lands on 
   await t.goto("fm_1");
   assert.match(t.shown(), /For Ana[\s\S]*May have arrived/);
 });
+
+/* Found in the browser against the real backend: a reply refused for the 24-hour window is stored as state "blocked_window". */
+test("a reply blocked for the 24-hour window says so on its bubble and offers no Try again", async () => {
+  const at = "2026-01-01T03:00:00+00:00";
+  const failed = outbound(2, "", "failed", { attachments: ["image"], image_id: "imi_1", at });
+  const t = await open({ thread: [thread(), thread({ messages: [inbound(1, "Hi, I saw your post."), failed], replies: [{ state: "blocked_window", error_code: "window_closed", created_at: at }] })],
+    routes: { [UP]: [answer("blocked_window", "window_closed")] } });
+  await t.attach();
+  await t.click("Send picture");
+  assert.match(t.shown(), /Failed: You can reply within 24 hours/);
+  assert.doesNotMatch(t.shown(), /Facebook did not answer/);
+  assert.equal(t.find("Try again"), undefined);
+});
+
+test("beside the Try again button the reason does not say 'Try again.' a second time", async () => {
+  const t = await open({ routes: { [UP]: [answer("failed", "bad_response")] } });
+  await t.attach();
+  await t.click("Send picture");
+  assert.ok(t.find("Try again"));
+  const chips = t.byClass("chip").map((n) => n.textContent).filter((v) => v.startsWith("Failed"));
+  assert.deepEqual(chips, ["Failed: Facebook did not answer."]);
+});

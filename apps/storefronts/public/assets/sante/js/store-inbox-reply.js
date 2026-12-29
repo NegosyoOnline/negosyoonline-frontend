@@ -34,7 +34,7 @@
     (t.messages || []).forEach(function (m) {
       if (m.direction !== "out" || m.delivery_state !== "failed") return;
       (t.replies || []).forEach(function (r, i) {
-        if (!r || (r.state !== "failed" && r.state !== "blocked_rate")) return;
+        if (!r || (r.state !== "failed" && r.state !== "blocked_rate" && r.state !== "blocked_window")) return;
         var gap = Math.abs(Date.parse(r.created_at) - Date.parse(m.at));
         if (gap <= 60000) pairs.push({ gap: gap, id: m.id, i: i, code: r.error_code });
       });
@@ -68,6 +68,8 @@
     return rows;
   }
   function chip(tone, words) { return h("span", "chip chip-" + tone + " ib-mini ib-long", words); }
+  /* "Failed: why". Beside the Try again button the reason does not repeat "Try again.". */
+  function failed(why, button) { var w = button ? String(why || "").replace(/\s*Try again\.$/, "") : why; return "Failed" + (w ? ": " + w : ""); }
   /* The bubble's state chip and, for a picture that certainly failed, its Try again. */
   function mark(row, at, chipNode, again) {
     var meta = null;
@@ -110,8 +112,8 @@
       if (!sure && state === "maybe") node = chip(CHIPS.maybe[0], CHIPS.maybe[1]);
       else if (m.delivery_state === "failed" && why[m.id] === "provider_down") node = chip(CHIPS.maybe[0], CHIPS.maybe[1]);
       else if (m.delivery_state === "failed") {
-        if (why[m.id]) node = chip("danger", "Failed: " + C.failText(why[m.id]));
         if (state === "failed") again = retryButton(C, ref, t, e);
+        if (why[m.id]) node = chip("danger", failed(C.failText(why[m.id]), !!again));
       } else if (!sure && state === "sending") node = chip(CHIPS.sending[0], CHIPS.sending[1]);
       if (node || again) mark(d.row, "", node, again);
     });
@@ -120,7 +122,8 @@
       var row = h("div", "ib-msg ib-msg-out"), bub = h("p", "ib-bub", e.file ? null : e.text);
       if (e.file) picture(C, e.url, "Picture you sent", bub);
       add(row, bub);
-      mark(row, C.clock(new Date(e.at)), e.state === "failed" ? chip("danger", "Failed" + (e.why ? ": " + e.why : "")) : chip(CHIPS[e.state][0], CHIPS[e.state][1]), e.state === "failed" ? retryButton(C, ref, t, e) : null);
+      var again = e.state === "failed" ? retryButton(C, ref, t, e) : null;
+      mark(row, C.clock(new Date(e.at)), e.state === "failed" ? chip("danger", failed(e.why, !!again)) : chip(CHIPS[e.state][0], CHIPS[e.state][1]), again);
       add(msgs, row);
     });
   }
@@ -161,6 +164,7 @@
           if (free) { C.setDraft(ref, entry.text); drop(ref, entry); }
           notes[ref] = { why: r.why, kept: free };
         }
+        if (r.code === "window_closed") entry.noRetry = true; /* the same picture would be refused again */
         if (r.code === "pictures_off") { entry.noRetry = true; var t = C.thread(); if (t && mine) t.messenger_image_available = false; }
         if (r.code === "closed") { entry.noRetry = true; C.closed(ref); }
         C.say(entry.file ? "The picture was not sent." : "Your reply was not sent.");

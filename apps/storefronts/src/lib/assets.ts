@@ -8,13 +8,13 @@
 
 const VERSIONS: Record<string, string> = {
   "js/store-inbox-msg-kit.js": "d1b47611", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "js/store-inbox-reply.js": "9a839f08", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-reply.js": "3be09f93", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-broadcast.js": "1ef7f352", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-schedule.js": "a238e3a6", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-marketing.js": "bdc05a81", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-messenger.js": "16ae497f", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-screens.js": "ccb7536b", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "css/pack-store-inbox-all.css": "f3749893", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "css/pack-store-inbox-all.css": "2bb2b658", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-ticket.js": "7f72dbfc", // the combined Inbox (ClickUp z8uq9n1kk7)
   "img/twc-share-1200x630.jpg": "a7230a87", // TWC share image (ClickUp z8uq9mte7t)
   "img/twc-touch-180.png": "e039027f", // TWC touch icon (ClickUp z8uq9mte7t)

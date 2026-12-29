@@ -25,8 +25,9 @@
 .sms-app #view-inbox .ib-frow{justify-content:center}
 /* phone: the row may use the 2px focus-ring margin on both sides, which lets six 44px buttons fit at 375 */
 @media (max-width:899px){ .sms-app #view-inbox .ib-frow{max-width:calc(100% + 4px)} }
-/* narrower phones: two even rows, not five and one */
-@media (max-width:374px){ .sms-app #view-inbox .ib-frow{max-width:144px} }
+/* too little room for six (a narrower phone, or a scrollbar taking 15px): two even rows, not five and one. By the row's own room, not the screen width. */
+@media (max-width:899px){ .sms-app #view-inbox .ib-fbar{container-type:inline-size} }
+@container (max-width:279px){ .sms-app #view-inbox .ib-frow{max-width:144px} }
 /* the card header: title on the left, three icon buttons on the right, always on one line */
 .phq .fn-head.cb-head{flex-wrap:nowrap;gap:8px}
 .cb-head .card-title-wrap{flex:1 1 auto}
@@ -159,7 +160,8 @@ html[data-theme="dark"] .sms-app .ss-dialog .no-btn.pm-danger { color: #ffb4ab; 
 .sms-app .cb-only[hidden] { display: none; }
 .sms-app .cb-only .ib-selbtn { flex: none; }
 .sms-app .cb-menu { display: inline-block; position: relative; }
-.sms-app .cb-menu .ib-combo-panel { display: block; min-width: 180px; left: 50%; right: auto; transform: translateX(-50%); }
+.sms-app .cb-menu .ib-combo-panel { display: block; min-width: 180px; }
+.sms-app .cb-menu:not(.cb-hmenu) .ib-combo-panel { position: absolute; top: calc(100% + 6px); left: 50%; right: auto; transform: translateX(-50%); }
 .sms-app .cb-menu .ib-combo-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .sms-app .cb-menu .ib-combo-opt:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
 .sms-app .cb-menu svg { width: 18px; height: 18px; flex: none; }

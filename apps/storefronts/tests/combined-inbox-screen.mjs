@@ -8,10 +8,10 @@ import { makeDocument } from "./dom.mjs";
 const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante", "js");
 export const tick = async () => { for (let i = 0; i < 25; i++) await new Promise((r) => setImmediate(r)); };
 
-export function page({ scripts, routes = {}, search = "", hash = "", extra = {}, globals = {} }) {
+export function page({ scripts, routes = {}, search = "", hash = "", extra = {}, globals = {}, combined = true }) {
   const document = makeDocument();
   const el = (tag, attrs, parent) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent.appendChild(n); return n; };
-  const app = el("div", { id: "pp-dash-store-inbox", class: "sms-app so-inbox", "data-combined": "1" }, document.body);
+  const app = el("div", { id: "pp-dash-store-inbox", class: "sms-app so-inbox", ...(combined ? { "data-combined": "1" } : {}) }, document.body);
   const view = el("section", { id: "view-inbox" }, app);
   el("div", { id: "ib-root" }, view);
   el("p", { id: "ib-live" }, view);

@@ -501,7 +501,7 @@
 
   /* ---------- the unread badge on the Inbox nav links (INBOX-UI U5) ----------
      Inbox reads carry unread_total; on every other view GET .../inquiries/unread/ is read every 60 s while the tab is visible. */
-  var NB = { sante: false, site: null, t: null, n: 0, seq: 0, cn: 0, cm: 0, cmOff: false, sms: 0, sOn: false, st: null, sseq: 0 }; /* cn: unread conversations, cm: unread comments; the badge is their sum */
+  var NB = { sante: false, here: false, site: null, t: null, n: 0, seq: 0, cn: 0, cm: 0, cmOff: false, sms: 0, sOn: false, st: null, sseq: 0 }; /* cn: unread conversations, cm: unread comments; the badge is their sum */
   function badgeFree() { return !S || S.mode === "sms"; } /* the SMS Marketing page does not carry the Inbox's own list, so the Inbox count keeps being read there */
   function setBadge(n) {
     if (typeof n !== "number" || !isFinite(n) || n < 0) return;
@@ -591,6 +591,7 @@
   }
   /* The SMS Marketing links show only while the Inbox is open AND the API says sms_available (the same gate the New SMS button had). */
   function revealSms(on) {
+    on = on && !NB.here; /* no texts for a reviewer's session */
     Array.prototype.forEach.call(document.querySelectorAll("[data-sms-nav]"), function (n) { n.hidden = !on || NB.sante; }); /* a Santé site's SMS Marketing is in the Santé Dashboard (z8uq9mpued): the menu stays hidden */
     NB.sOn = !!on; if (!on) smsStop();
   }
@@ -599,6 +600,15 @@
     var site = sites.filter(function (s) { return s && s.id === id; })[0];
     return M && M.isSante(site) ? site : null;
   }
+  /* A reviewer's session (z8uq9myu18): GET /sites/ marks its store `inbox_here: true`, and only then is that store's Inbox worked here, Messenger only.
+     The server decides, narrows the list to Messenger and refuses the rest; comments, texts and the other channel tabs are not asked for or drawn. */
+  function takeSite(sites, id) {
+    var mine = sites.filter(function (s) { return s && s.id === id; })[0], sante = santeOf(sites, id);
+    NB.here = !!mine && mine.inbox_here === true;
+    if (NB.here) NB.cmOff = true;
+    NB.sante = !!sante && !NB.here;
+    return sante;
+  }
   function withSite(then, mine) {
     if (S.site) { then(); return; }
     D.call("GET", "/sites/", null, true).then(function (res) {
@@ -606,7 +616,7 @@
       var sites = res.ok ? D.sitesOf(res) : [];
       if (!sites.length) { S.state = "failed"; S.fail = { kind: res.ok ? "gone" : "down" }; redraw(); return; }
       S.site = D.siteFromQuery(sites.map(function (s) { return s.id; })); NB.site = NB.site || S.site;
-      S.sante = santeOf(sites, S.site); NB.sante = !!S.sante;
+      var sante = takeSite(sites, S.site); S.sante = NB.here && S.mode !== "sms" ? null : sante; /* SMS Marketing keeps its card */
       then();
     });
   }
@@ -618,7 +628,7 @@
       var sites = res.ok ? D.sitesOf(res) : [];
       if (!sites.length) return;
       var site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
-      NB.sante = !!santeOf(sites, site);
+      takeSite(sites, site);
       D.call("GET", "/sites/" + site + "/inquiries/channels/", null, true).then(function (r) { if (r.ok) { reveal(true); revealSms(!!SMS && SMS.util.available(r.data)); NB.site = site; badgeRead(); smsRead(); } });
     });
   }
@@ -812,7 +822,7 @@
   /* "Text many members": GET .../sms/bulk/status/ once, only after sms_available is true. S.bulk is the status (available:true) or false;
      a 404 or any error leaves the button hidden. */
   function probeBulk(mine) {
-    if (!BULK || !S || S.bulk !== undefined || S.bulkAsked || !SMS || !SMS.util.available(S.chat)) return;
+    if (!BULK || !S || NB.here || S.bulk !== undefined || S.bulkAsked || !SMS || !SMS.util.available(S.chat)) return;
     var st = S; st.bulkAsked = true;
     BULK.probe(D, st.site).then(function (r) {
       if (mine !== token || S !== st) return;
@@ -1029,7 +1039,7 @@
     if (L.deb !== null) { clearTimeout(L.deb); L.deb = null; }
   }
   function streamOpen() {
-    if (L.es || L.retry !== null || L.noRetry || !pollOn() || !S.site || typeof EventSource === "undefined") return;
+    if (NB.here || L.es || L.retry !== null || L.noRetry || !pollOn() || !S.site || typeof EventSource === "undefined") return;
     var es;
     try { es = new EventSource(D.cfg.apiBase + base() + "stream/", { withCredentials: true }); } catch (e) { return; }
     L.es = es; L.live = false;
@@ -1339,10 +1349,11 @@
     return pageTabs(S.mode).filter(function (t) {
       if (t[0] === "schedule" && !SCHED) return false;
       if (S.sante && t[0] !== "settings") return false; /* a Santé site: Settings is the only tab left here */
+      if (NB.here && S.mode !== "sms" && t[0] !== "messenger" && t[0] !== "settings") return false;
       return (t[0] !== "bulk" && t[0] !== "schedule") || (!!BULK && (S.bulk ? S.bulk.available === true : S.tab === t[0] && S.bulk === undefined));
     });
   }
-  function tabOn(k) { return S.mode === "sms" ? k === (S.tab === "" ? "inbox" : S.tab) : S.tab === "settings" ? k === "settings" : k === S.filter; }
+  function tabOn(k) { return S.mode === "sms" ? k === (S.tab === "" ? "inbox" : S.tab) : S.tab === "settings" ? k === "settings" : k === (NB.here ? "messenger" : S.filter); }
   function tabBar() {
     var bar = h("div", "set-tabs ib-tabs"); bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", S.mode === "sms" ? "SMS Marketing" : "Channel");
     var tabs = [];
@@ -1354,7 +1365,7 @@
         if (S.mode === "sms") { goTab(t[0]); return; }
         if (k === "settings") { goTab("settings"); return; }
         if (S.tab !== "") goTab("");
-        setChannel(k);
+        if (!NB.here) setChannel(k); /* the one tab of a reviewer's session: the server already lists Messenger only */
       });
       b.addEventListener("keydown", function (e) {
         var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0, i = tabs.indexOf(b);
@@ -1614,7 +1625,7 @@
   }
   /* The banner above the list: at most one chat banner (the daily limit first, else a pause). */
   function bannerBox() {
-    var rows = [], cb = chatBanner(S.chat, new Date());
+    var rows = [], cb = NB.here ? null : chatBanner(S.chat, new Date()); /* a reviewer's session has no website chat card to send them to */
     if (cb && cb.kind === "limit") rows.push(banner(BANNER_LIMIT[0], BANNER_LIMIT[1], null));
     else if (cb) {
       var link = h("a", "no-btn no-btn-ghost", "Resume or change in Settings"); link.setAttribute("href", "/inbox/settings/");

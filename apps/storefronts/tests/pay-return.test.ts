@@ -124,6 +124,8 @@ test("the agreed words, on their own panes", async () => {
   const review = pane(page, "mismatch");
   assert.ok(review.includes("<h1>We received your payment and are checking it</h1>") && review.includes("Please do not pay again. If you have questions, contact the store."));
   assert.ok(!review.includes("Log in"), "no login on this pane");
+  const besideContact = review.replace(/<div class="pp-pay-help">[\s\S]*?<\/div>/, "");
+  for (const tag of ["<a ", "<form", "<button"]) assert.ok(!besideContact.includes(tag), `only the contact button on this pane: ${tag}`);
   assert.ok(pane(page, "not_accepted").includes("This payment was not accepted. Please contact the store."));
   assert.ok(pane(page, "no_invoice").includes("Payment is not available right now.") && pane(page, "no_invoice").includes("Your order is saved. Try again in a moment."));
 });

@@ -13,6 +13,9 @@
   var BULK = null; /* no "Bulk SMS" button */
   var TZ = "Asia/Manila", MAX = 2000;
   var token = 0, tload = 0, closeEditor = null;
+  /* Combined page: the three reads of a conversation can overtake each other; one asked before an answer already landed is older, and dropped. */
+  var asked = 0, landed = 0;
+  function overtaken(n) { return !!COMB && n < landed; }
   var S = null; /* the screen's state; null while the page is not open */
   /* One module, two pages (Coach Ed 2026-11-24, SMS-MENU): "inbox" (/inbox/: website chat, email, FB Messenger, FB Comments) and "sms" (/sms/, "SMS Marketing":
      New SMS, Bulk SMS and the text conversations). The mode is set by show(mode); it picks the channel param, the client-side safety filter and the toolbar. */
@@ -903,12 +906,17 @@
     var a = h("a", "no-btn no-btn-primary", S.conn.label); a.setAttribute("href", S.conn.url);
     return a;
   }
+  /* A gate read refused for the hourly limit (combined page): asked again later, like the list itself. */
+  function gateAgain(res, mine) {
+    var st = S;
+    if (limited(res)) setTimeout(function () { if (S === st && mine === token) load(true); }, LIMITED);
+  }
   /* Email Marketing: GET .../email/status/ comes first; {available:true} opens the page, a 404 or available false locks it like the 404 page. No conversation is read before. */
   function emailGate(mine, go) {
     D.call("GET", base() + "email/status/", null, true).then(function (res) {
       if (mine !== token || !S || res.status === 401) return;
       if (res.status === 404) { S.emailSt = null; S.state = "failed"; S.fail = { kind: "gone" }; redraw(); return; }
-      if (!res.ok || !res.data || typeof res.data !== "object") { S.state = "failed"; S.fail = failure(res); redraw(); return; }
+      if (!res.ok || !res.data || typeof res.data !== "object") { S.state = "failed"; S.fail = failure(res); redraw(); gateAgain(res, mine); return; }
       S.emailSt = res.data;
       if (!emailAvail(S.emailSt)) { S.state = "failed"; S.fail = { kind: "gone" }; redraw(); return; }
       go();
@@ -917,7 +925,7 @@
   function smsGate(mine, go) {
     D.call("GET", base() + "channels/", null, true).then(function (res) {
       if (mine !== token || !S || res.status === 401) return;
-      if (!res.ok || !res.data || typeof res.data !== "object") { reveal404(res); S.state = "failed"; S.fail = failure(res); redraw(); return; }
+      if (!res.ok || !res.data || typeof res.data !== "object") { reveal404(res); S.state = "failed"; S.fail = failure(res); redraw(); gateAgain(res, mine); return; }
       S.chat = res.data; S.chatFresh = true;
       if (!smsAvail(S.chat)) { revealSms(false); S.state = "failed"; S.fail = { kind: "gone" }; redraw(); return; }
       revealSms(true);
@@ -928,10 +936,15 @@
     readFirst(sourcesFor(S.filter, S.status, MODE)).then(function (r) {
       if (mine !== token || !S || r.unauth) return;
       S.switching = false;
+      var before = S.before; S.before = null;
       if (!r.ok) {
         if (limited(r.fail)) {
           var st = S;
           setTimeout(function () { if (S === st && mine === token) load(true); }, LIMITED);
+          if (before && before.token === mine) { /* Refresh: the rows and the filters they were read with */
+            Object.keys(before.rows).forEach(function (k) { S[k] = before.rows[k]; });
+            rebuild(); S.state = "ready"; S.fail = null; var th = byId("ib-tools-host"); if (th) th.removeAttribute("data-mode"); drawBody(); syncTabs();
+          }
           if (S.state === "ready" && S.items.length) { D.toast("That did not work", msgOf(r.fail, "Please try again."), "error"); return; }
         }
         reveal404(r.fail); S.state = "failed"; S.fail = failure(r.fail); redraw(); return;
@@ -1040,9 +1053,10 @@
     D.call("POST", base() + "conversations/" + encodeURIComponent(ref) + "/read/", null, true).then(unreadSync, unreadSync); /* the server's own count settles the bubbles */
   }
   function fetchThread(silent) {
-    var mine = ++tload, ref = S.sel;
+    var mine = ++tload, ref = S.sel, n = ++asked;
     D.call("GET", base() + "conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
-      if (mine !== tload || !S || res.status === 401) return;
+      if (mine !== tload || !S || res.status === 401 || overtaken(n)) return;
+      if (res.ok) landed = n;
       if (!res.ok) {
         if (silent && S.thread) { D.toast("That did not work", msgOf(res, "We could not refresh this conversation."), "error"); return; }
         S.tstate = "failed"; S.tfail = failure(res); drawThread();
@@ -1113,10 +1127,11 @@
   /* The open conversation. Returns false when there is nothing to read. */
   function pollThread(done) {
     if (!S.sel || S.tstate !== "ready" || !S.thread || S.sending) return false;
-    var st = S, ref = S.sel, seq = tload;
+    var st = S, ref = S.sel, seq = tload, n = ++asked;
     D.call("GET", base() + "conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
-      if (S !== st || seq !== tload || S.sel !== ref || res.status === 401) { done("skip"); return; }
+      if (S !== st || seq !== tload || S.sel !== ref || res.status === 401 || overtaken(n)) { done("skip"); return; }
       if (!res.ok) { done(limited(res) ? res : "fail"); return; }
+      landed = n;
       var sig = sigOf(res.data);
       if (sig !== S.tsig) {
         S.thread = res.data; S.tfail = null; S.tsig = sig;
@@ -1236,6 +1251,9 @@
   function refreshAll(b) {
     busy(b, true);
     var st = S;
+    /* Combined page: what is shown now comes back if the read limit refuses the new read. */
+    if (COMB && st.state === "ready" && st.items.length) st.before = { rows: { pool: st.pool, stNext: st.stNext, cmNext: st.cmNext, ex: st.ex, q: st.q, qText: st.qText, sOpen: st.sOpen,
+      status: st.status, unread: st.unread, answered: st.answered, filter: st.filter } };
     st.pick = null; /* SMS-BULK-CLOSE (ClickUp z8uq9mrkhp): Refresh leaves select mode */
     if (st.qTimer !== null) { clearTimeout(st.qTimer); st.qTimer = null; }
     closeCompose();
@@ -1243,7 +1261,9 @@
     st.q = ""; st.qText = ""; st.sOpen = false; st.status = cycleDefault("status"); st.unread = cycleDefault("unread"); st.answered = cycleDefault("answered"); st.filter = "all"; st.listTop = 0;
     resetPane();
     var th = byId("ib-tools-host"); if (th) th.removeAttribute("data-mode"); /* the filter row is built again, with the search closed */
+    if (st.state !== "ready" && st.state !== "loading") st.before = null; /* a failed screen has nothing to put back */
     load(false);
+    if (st.before) st.before.token = token; /* only for the read this Refresh asked */
     syncTabs();
     setTimeout(function () { busy(b, false); }, 600);
   }
@@ -1332,10 +1352,11 @@
     },
     /* the conversation is read again without taking the box, its text or the focus away */
     reload: function (ref) {
-      var st = S, seq = tload;
+      var st = S, seq = tload, n = ++asked;
       if (!st || st.sel !== ref) return;
       D.call("GET", base() + "conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
-        if (S !== st || seq !== tload || S.sel !== ref || !res.ok) return;
+        if (S !== st || seq !== tload || S.sel !== ref || !res.ok || overtaken(n)) return;
+        landed = n;
         S.thread = res.data; S.tstate = "ready"; S.tfail = null; S.tsig = sigOf(res.data);
         drawThread(false, true);
       });

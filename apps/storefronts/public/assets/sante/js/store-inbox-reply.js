@@ -120,7 +120,7 @@
         again = retryButton(C, ref, t, e);
         node = chip("danger", failed(why[m.id] ? C.failText(why[m.id]) : e.why, !!again));
       } else if (m.delivery_state === "failed") {
-        if (why[m.id]) node = chip("danger", failed(C.failText(why[m.id])));
+        node = chip("danger", failed(why[m.id] ? C.failText(why[m.id]) : "")); /* no known reason: none is made up */
       } else if (!sure && state === "sending") node = chip(CHIPS.sending[0], CHIPS.sending[1]);
       if (node || again) mark(d.row, "", node, again);
     });

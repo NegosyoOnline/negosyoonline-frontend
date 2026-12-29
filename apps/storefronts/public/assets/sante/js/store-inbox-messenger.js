@@ -39,15 +39,19 @@
   function call(method, path, body) { return D.call(method, BASE + path, body || null); }
   var UNSET = { status: "unset", page_name: null, page_id: null };
 
+  /* The read limit: one wait at a time, however often Try again is pressed. */
+  function stopWait() { if (S && S.wait) clearTimeout(S.wait); if (S) S.wait = null; }
+  function later(fn) { var mine = S; stopWait(); mine.wait = setTimeout(function () { mine.wait = null; if (S === mine) fn(); }, 60000); }
   /* S.view: "loading" | "closed" (not open for this store) | "down" (could not load) | "card" */
   function load() {
     var mine = S;
+    stopWait();
     mine.view = "loading"; draw();
     call("GET", "connection/").then(function (res) {
       if (S !== mine || res.status === 401) return;
       if (res.status === 404) { mine.view = "closed"; draw(); return; }
       if (!res.ok || !res.data || typeof res.data.status !== "string") { mine.view = "down"; mine.why = res.status === 403 || res.status === 429 ? msgOf(res, "") : ""; draw();
-        if (res.status === 429) setTimeout(function () { if (S === mine && mine.view === "down") load(); }, 60000); /* the read limit: asked again later */
+        if (res.status === 429) later(function () { if (mine.view === "down") load(); }); /* the read limit: asked again later */
         return; }
       mine.conn = res.data; mine.view = "card";
       if (mine.items) { draw(); return; }
@@ -59,8 +63,9 @@
     var mine = S;
     call("GET", "pages/").then(function (res) {
       if (S !== mine || res.status === 401) return;
+      mine.limit = ""; /* the limit's own words stay only until the list has answered */
       if (res.data && res.data.code === "pick_expired") mine.err = MSG_ERR.pick_expired;
-      else if (res.status === 429) { mine.err = msgOf(res, "We could not load your Facebook Pages. Please try again."); setTimeout(function () { if (S === mine && !mine.items) loadPages(); }, 60000); }
+      else if (res.status === 429) { mine.limit = msgOf(res, "We could not load your Facebook Pages. Please try again."); later(function () { if (!mine.items) loadPages(); }); }
       else if (!res.ok || !res.data || !Array.isArray(res.data.items)) mine.err = "We could not load your Facebook Pages. Please try again.";
       else mine.items = pagesOf(res.data.items);
       draw();
@@ -157,8 +162,8 @@
     if (S.asking) ask(root);
   }
   function errLine() {
-    if (!S.err) return null;
-    var p = h("p", "ss-error", S.err); p.setAttribute("role", "alert");
+    if (!S.err && !S.limit) return null;
+    var p = h("p", "ss-error", S.err || S.limit); p.setAttribute("role", "alert");
     return p;
   }
   function pickerPart(c, pages) {
@@ -194,12 +199,12 @@
   }
 
   function show(root, ret) {
-    S = { root: root, view: "loading", conn: null, items: null, pickId: "", err: "", why: "", asking: false, primary: null, combo: null };
+    S = { root: root, view: "loading", conn: null, items: null, pickId: "", err: "", limit: "", wait: null, why: "", asking: false, primary: null, combo: null };
     if (ret && typeof ret.ticket === "string" && ret.ticket) { finish(ret.ticket); return; }
     if (ret && typeof ret.error === "string") S.err = errText(ret.error);
     load();
   }
-  function hide() { S = null; }
+  function hide() { stopWait(); S = null; }
 
   (window.NOInboxScreenList = window.NOInboxScreenList || {})["messenger-settings"] = { channel: "messenger", look: "so-sms", show: show, hide: hide };
 })();

@@ -27,6 +27,9 @@
   function active(b) { return !!b && (b.state === "waiting" || b.state === "sending"); }
   function num(v) { return typeof v === "number" && v > 0 ? v : 0; }
 
+  /* Who the owner unticked is kept by ref for as long as this screen is open, so reading the list again never ticks them back. A new person comes ticked. */
+  function tick(p, on) { p.on = on; if (on) delete S.off[p.ref]; else S.off[p.ref] = true; }
+
   /* ---- reads ---- */
   /* S.view: "loading" | "closed" | "down" | "blocked" | "empty" | "compose" | "results" */
   function load() {
@@ -62,7 +65,7 @@
       mine.canPic = d.messenger_image_available === true;
       if (!mine.canPic) mine.pic = null;
       mine.people = d.people.filter(function (p) { return p && typeof p.ref === "string"; }).map(function (p) {
-        return { ref: p.ref, name: p.display_name || "Messenger customer", minutes: Math.floor(num(p.seconds_left) / 60), on: true };
+        return { ref: p.ref, name: p.display_name || "Messenger customer", minutes: Math.floor(num(p.seconds_left) / 60), on: !mine.off[p.ref] };
       });
       mine.view = mine.people.length ? "compose" : "empty";
       draw();
@@ -120,13 +123,13 @@
       }
       var code = res.data && res.data.code;
       mine.err = res.status === 0 || res.status >= 500 && code !== "pictures_unavailable" ? UNSURE : K.msgOf(res, FAILED);
-      if (code === "broadcast_running") { load(); return; }
+      if (code === "broadcast_running") { mine.note = mine.err; load(); return; } /* the running one is shown: its refusal goes with it */
       if (code === "list_expired" || code === "page_changed" || code === "empty_audience" || code === "page_not_connected") { loadPeople(); return; }
       if (code === "pictures_off") { mine.canPic = false; mine.pic = null; mine.key = null; }
       draw(); focusMk("bc-preview");
     });
   }
-  function fresh() { S.msg = ""; S.pic = null; S.picErr = ""; S.key = null; S.err = ""; }
+  function fresh() { S.msg = ""; S.pic = null; S.picErr = ""; S.key = null; S.err = ""; S.note = ""; }
   function stopSending() {
     var mine = S, id = mine.b.id;
     mine.stopping = true; stopPoll(); draw();
@@ -192,12 +195,12 @@
     if (pic.remove) S.keys["pic-remove"] = pic.remove;
     var on = chosen().length, all = on === S.people.length;
     var tickAll = keep("bc-all", h("button", "cb-link", all ? "Untick all" : "Select all", { type: "button" }));
-    tickAll.addEventListener("click", function () { S.people.forEach(function (p) { p.on = !all; }); S.key = null; draw(); focusMk("bc-all"); });
+    tickAll.addEventListener("click", function () { S.people.forEach(function (p) { tick(p, !all); }); S.key = null; draw(); focusMk("bc-all"); });
     add(c, add(h("div", "cb-who"), h("p", "", on + " of " + S.people.length + " people selected", { id: "cb-bc-n" }), tickAll), h("p", "pm-meta", "Customers who messaged your Page in the last 24 hours."));
     var ul = S.list = h("ul", "cb-ppl");
     S.people.forEach(function (p, i) {
       var box = keep("bc-p" + i, h("input", "", null, { type: "checkbox" })); box.checked = p.on;
-      box.addEventListener("change", function () { p.on = box.checked; S.key = null; draw(); focusMk("bc-p" + i); });
+      box.addEventListener("change", function () { tick(p, box.checked); S.key = null; draw(); focusMk("bc-p" + i); });
       var soon = p.minutes < 60;
       var left = soon ? "Closes soon: " + p.minutes + " min left" : Math.floor(p.minutes / 60) + " hr left";
       add(ul, add(h("li"), add(h("label"), box, h("span", "n", p.name), h("span", "t" + (soon ? " soon" : ""), left))));
@@ -236,6 +239,8 @@
     return (never ? "Not sent. " : "") + why + " " + K.ppl(waiting) + " did not get it.";
   }
   function results(c) {
+    if (!active(S.b)) S.note = "";
+    else if (S.note) add(c, K.note(S.note));
     var b = S.b, on = active(b), waiting = on ? num(b.waiting) : num(b.not_sent), total = num(b.size), done = Math.max(0, total - (on ? waiting : 0));
     var lineP = h("p", "ib-bk-prog", null, { role: "status" }); add(lineP, h("strong", "", line(b, total, waiting))); add(c, lineP);
     var bar = h("div", "ib-bk-bar2", null, { role: "progressbar", "aria-label": "Sending progress", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done) }), inner = h("span");
@@ -264,8 +269,8 @@
   }
 
   function show(root) {
-    S = { root: root, view: "loading", keys: {}, list: null, b: null, last: null, people: [], listId: "", max: K.TEXT, canPic: false, msg: "", pic: null, picErr: "", picBusy: false,
-      key: null, err: "", why: "", reconnect: false, confirm: false, sending: false, stopping: false, timer: null };
+    S = { root: root, view: "loading", keys: {}, list: null, b: null, last: null, people: [], off: Object.create(null), listId: "", max: K.TEXT, canPic: false, msg: "", pic: null, picErr: "", picBusy: false,
+      key: null, err: "", note: "", why: "", reconnect: false, confirm: false, sending: false, stopping: false, timer: null };
     load();
   }
   function hide() { stopPoll(); S = null; }

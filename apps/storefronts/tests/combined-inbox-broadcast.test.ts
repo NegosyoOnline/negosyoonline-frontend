@@ -398,3 +398,78 @@ test("Schedule: a cancelled message says so; twenty scheduled is the limit", asy
   assert.match(full.shown(), /You can have at most 20 scheduled messages\. Cancel one first\./);
   assert.equal(full.find("Back to list"), undefined);
 });
+
+const ticks = (t: Awaited<ReturnType<typeof open>>) => t.all((n) => n.getAttribute("type") === "checkbox") as any[];
+const tick1 = async (t: Awaited<ReturnType<typeof open>>, i: number, on: boolean) => { const b = ticks(t)[i]; b.checked = on; b.fire("change"); await tick(); };
+const refused = (status: number, code: string, message: string) => ({ status, body: { error: { code, message } } });
+const send = async (t: Awaited<ReturnType<typeof open>>) => { await t.click("Preview"); await t.click("Send now"); };
+
+test("Broadcast: people the owner unticked stay unticked when the list is read again; new people come ticked", async () => {
+  for (const [status, code] of [[410, "list_expired"], [409, "page_changed"]] as const) {
+    const t = await bulk({
+      [`GET ${B}/audience/`]: [audience(), audience([person(1), person(3), person(4)]), audience([person(1), person(2), person(3), person(4), person(5)], { list_id: "list0003" })],
+      [`POST ${B}/`]: [refused(status, code, "Open the list again."), refused(status, code, "Open the list again."), { status: 201, body: broadcast({ state: "waiting" }) }],
+    });
+    await tick1(t, 1, false);
+    await t.type("Sample offer");
+    await send(t);
+    assert.match(t.shown(), /3 of 3 people selected/, `${code}: 1, 3 and the new 4`);
+    await send(t);
+    assert.match(t.shown(), /4 of 5 people selected/, `${code}: 2 is back and still unticked`);
+    assert.equal(ticks(t)[1].checked, false);
+    await send(t);
+    assert.deepEqual((t.posts(`${B}/`).at(-1)!.body as any).all_except, ["fm_2"]);
+  }
+});
+
+test("Broadcast: a tick put back, and Select all, are kept too", async () => {
+  const t = await bulk({ [`GET ${B}/audience/`]: [audience()], [`POST ${B}/`]: [refused(410, "list_expired", "Open the list again.")] });
+  await tick1(t, 0, false);
+  await tick1(t, 0, true);
+  await t.type("Sample offer");
+  await send(t);
+  assert.match(t.shown(), /3 of 3 people selected/);
+  await t.click("Untick all");
+  await t.click("Select all");
+  await send(t);
+  assert.match(t.shown(), /3 of 3 people selected/);
+  await t.click("Untick all");
+  await tick1(t, 0, true);
+  await send(t);
+  assert.match(t.shown(), /1 of 3 people selected/);
+});
+
+test("Broadcast: refused because one is already running, the server's words stay above the running one until it ends", async () => {
+  const words = "A broadcast is still sending. Wait for it or stop it.";
+  const t = await bulk({
+    [`GET ${B}/latest/`]: [latest(), latest(broadcast())], [`POST ${B}/`]: [refused(409, "broadcast_running", words)],
+    [`GET ${B}/ibc_1/`]: [{ body: broadcast({ sent: 2, waiting: 1 }) }, { body: broadcast({ state: "finished", sent: 3, waiting: 0, finished_at: "2026-01-01T02:32:00+00:00" }) }],
+  });
+  await t.type("Sample offer");
+  await send(t);
+  assert.match(t.shown(), /1 of 3 done/);
+  assert.ok(t.shown().includes(words), t.shown());
+  await t.wait();
+  assert.ok(t.shown().includes(words), "still there on the next refresh");
+  await t.wait();
+  assert.match(t.shown(), /Finished/);
+  assert.ok(!t.shown().includes(words), "gone once nothing is running");
+});
+
+test("Schedule: the refresh does not redraw under an open popup; the list catches up when it closes", async () => {
+  for (const [state, button, keepLabel] of [["scheduled", "Cancel", "Keep it"], ["sending", "Stop", "Keep sending"]] as const) {
+    const running = row("ibc_9", { state: "sending", size: 3, sent: 1, waiting: 2 });
+    const items = state === "sending" ? [running] : [running, row("ibc_1")];
+    const t = await sched({ [`GET ${S}/`]: [listOf(items)], [`GET ${B}/ibc_9/`]: [{ body: { ...running, sent: 2, waiting: 1 } }] });
+    await t.click(button === "Cancel" ? "Cancel" : "Stop");
+    const popup = t.byClass("ib-bk-dlg")[0];
+    const yes = popup.all((n: any) => n.tagName === "BUTTON")[1];
+    yes.focus();
+    await t.wait();
+    assert.equal(t.gets(`${B}/ibc_9/`).length, 1, "it still asks");
+    assert.ok(t.byClass("ib-bk-dlg")[0] === popup, `${button}: the popup is the same one`);
+    assert.ok(t.p.document.activeElement === yes, `${button}: focus stays on the button`);
+    await t.click(keepLabel);
+    assert.match(t.shown(), /Sent 2, skipped 0, failed 0 so far/);
+  }
+});

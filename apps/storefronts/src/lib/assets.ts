@@ -8,8 +8,8 @@
 
 const VERSIONS: Record<string, string> = {
   "js/store-inbox-msg-kit.js": "d5495927", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "js/store-inbox-broadcast.js": "8ae2be63", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "js/store-inbox-schedule.js": "6986a13c", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-broadcast.js": "1ef7f352", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-schedule.js": "a238e3a6", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-marketing.js": "bdc05a81", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-messenger.js": "16ae497f", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-screens.js": "781260ab", // the combined Inbox (ClickUp z8uq9n1kk7)

@@ -62,7 +62,7 @@
       mine.loadingMore = false;
       if (res.ok && res.data && Array.isArray(res.data.items)) take(res.data);
       else if (window.NOOwner.toast) window.NOOwner.toast("That did not work", K.msgOf(res, "We could not load more. Please try again."), "error");
-      if (mine.view === "list") draw();
+      redraw();
       poll();
     });
   }
@@ -75,10 +75,12 @@
       var old = mine.items.filter(function (x) { return x.id === id; })[0];
       var changed = JSON.stringify(old) !== JSON.stringify(res.data);
       replace(res.data);
-      if (changed && mine.view === "list") draw();
+      if (changed) redraw();
       return true;
     });
   }
+  /* What answers later draws the list only while no popup is open (a redraw would take the focus off its buttons). Closing the popup draws it all. */
+  function redraw() { if (S.view !== "list" || S.confirm) return false; draw(); return true; }
   function stopPoll() { if (S && S.timer) clearTimeout(S.timer); if (S) S.timer = null; }
   function poll(ms) {
     var mine = S;
@@ -178,11 +180,11 @@
       if (res.ok && good(res.data)) {
         replace(res.data);
         mine.note = cancel ? "The scheduled message was cancelled." : "Stopped. " + num(res.data.sent) + " had been sent.";
-        if (mine.view === "list") { draw(); focusMk("sc-new"); }
+        if (redraw()) focusMk("sc-new");
         poll(); return;
       }
       mine.note = K.msgOf(res, cancel ? "We could not cancel it. Please try again." : "We could not stop it. Please try again.");
-      draw(); focusMk("sc-new");
+      if (redraw()) focusMk("sc-new");
       refresh(id).then(function () { if (S === mine) poll(); });
     });
   }

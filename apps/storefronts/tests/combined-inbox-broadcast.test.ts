@@ -599,3 +599,72 @@ test("F17: only the cancel popup is marked, and its buttons stay on one line", a
   await t.click("Stop");
   assert.ok(!t.byClass("ib-bk-dlg")[0].classList.contains("cb-cancel"));
 });
+
+/* ---- contract 3, R2 and R4 ---- */
+const running = () => ({ [`GET ${B}/latest/`]: [latest(), latest(broadcast())], [`POST ${B}/picture/`]: [refused(409, "broadcast_running", "Running.")], [`POST ${B}/`]: [refused(409, "broadcast_running", "Running.")], [`GET ${B}/ibc_1/`]: [{ body: done() }] });
+const leaveAndBack = async (t: Awaited<ReturnType<typeof open>>) => {
+  t.p.window.NOInboxScreens.open("msg-schedule"); await tick();
+  t.p.window.NOInboxScreens.open("msg-bulk"); await tick(); await t.wait();
+};
+
+test("B1: after broadcast_running the unsent text, picture and ticks survive leaving the screen", async () => {
+  const t = await bulk({ ...running(), [`GET ${B}/audience/`]: [audience()] });
+  await tick1(t, 1, false); await t.type("Offer"); await t.attach(picture()); await send(t);
+  await leaveAndBack(t);
+  await t.click("New broadcast");
+  assert.equal(text(t), "Offer");
+  assert.ok(t.find("Remove"), "the picture is still attached");
+  assert.match(t.shown(), /2 of 3 people selected/);
+});
+
+test("B1: the same after the whole Inbox is left and opened again, and when the refusal answers after leaving", async () => {
+  for (const late of [false, true]) {
+    const t = await bulk({ ...running(), [`GET ${B}/audience/`]: [audience()] });
+    const real = t.p.window.NOOwner.call;
+    let release = () => {};
+    if (late) t.p.window.NOOwner.call = (m: string, p: string, b: unknown) => m === "POST" ? new Promise((ok) => { release = () => real(m, p, b).then(ok); }) : real(m, p, b);
+    await t.type("Offer"); await send(t);
+    t.p.window.NOStoreInboxHub.hide(); release(); await tick();
+    t.p.window.NOStoreInboxHub.show(""); await tick();
+    t.p.window.NOInboxScreens.open("msg-bulk"); await tick(); await t.wait();
+    await t.click("New broadcast");
+    assert.equal(text(t), "Offer", String(late));
+  }
+});
+
+test("B2: only some ticked: people who wrote meanwhile come unticked; everybody ticked: they come ticked", async () => {
+  const more = [person(1), person(2), person(3), person(4), person(5)];
+  for (const some of [true, false]) {
+    const t = await bulk({ ...running(), [`GET ${B}/audience/`]: [audience(), audience(more)] });
+    if (some) { await t.click("Untick all"); await tick1(t, 0, true); }
+    await t.type("Offer"); await send(t); await t.wait(); await t.click("New broadcast");
+    assert.match(t.shown(), some ? /1 of 5 people selected/ : /5 of 5 people selected/);
+    if (!some) continue;
+    await tick1(t, 3, true);
+    await leaveAndBack(t);
+    await t.click("New broadcast");
+    assert.match(t.shown(), /2 of 5 people selected/, "a tick made afterwards stays");
+  }
+});
+
+test("R4: a really sent broadcast still starts fresh, also after leaving the screen", async () => {
+  const t = await bulk({ ...running(), [`POST ${B}/`]: [refused(409, "broadcast_running", "Running."), { body: done() }], [`GET ${B}/audience/`]: [audience()] });
+  await tick1(t, 1, false); await t.type("Offer"); await send(t); await t.wait(); await t.click("New broadcast");
+  await send(t); await leaveAndBack(t);
+  if (t.find("New broadcast")) await t.click("New broadcast");
+  assert.equal(text(t), "");
+  assert.match(t.shown(), /3 of 3 people selected/);
+});
+
+test("C1: a list read started before a cancel is dropped, so the cancelled row stays cancelled", async () => {
+  const items = [row("a", { image_id: "i1" }), row("b")];
+  const t = await sched({ [`GET ${S}/`]: [listOf(items)], [`POST ${S}/b/cancel/`]: [{ body: row("b", { state: "cancelled" }) }] });
+  const real = t.p.window.NOOwner.call;
+  let release = () => {};
+  t.p.window.NOOwner.call = (m: string, p: string, b: unknown) => m === "GET" && /scheduled\/$/.test(p) ? new Promise((ok) => { release = () => real(m, p, b).then(ok); }) : real(m, p, b);
+  await fail(pics(t)[0]);
+  t.all((n) => n.tagName === "BUTTON" && n.textContent === "Cancel")[1].fire("click"); await tick();
+  await t.click("Yes, cancel it");
+  release(); await tick();
+  assert.match(rows(t)[1].textContent, /Cancelled/);
+});

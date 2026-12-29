@@ -70,7 +70,7 @@
   /* A row's picture would not load: another window may have replaced it. The list is read once more, so the row shows what it holds now; a picture that still
      fails is left out. Each picture asks once, and a screen asks at most REREADS times, so it cannot loop. */
   function picFailed(it, img) {
-    var mine = S, run = mine.run;
+    var mine = S, run = mine.run, acted = mine.acted;
     if (mine.tried[it.image_id] || mine.rereads >= REREADS) { mine.broken[it.image_id] = true; if (img.parentNode) img.parentNode.removeChild(img); return; }
     mine.tried[it.image_id] = true;
     if (mine.rereading) return; /* the read on its way answers for this one too */
@@ -78,15 +78,16 @@
     K.call("GET", BASE).then(function (res) {
       if (S !== mine) return;
       mine.rereading = false;
-      if (run !== mine.run || res.status === 401) return;
+      if (run !== mine.run || acted !== mine.acted || res.status === 401) return; /* read before a cancel or a stop: it is older than the rows */
       if (res.ok && res.data && Array.isArray(res.data.items)) res.data.items.filter(good).forEach(replace); /* in place: the pages already loaded stay */
       redraw();
     });
   }
   /* One broadcast read again (its own route, not the list, so the pages already loaded stay). */
   function refresh(id) {
-    var mine = S, run = mine.run;
+    var mine = S, run = mine.run, acted = mine.acted;
     return K.call("GET", "broadcasts/" + encodeURIComponent(id) + "/").then(function (res) {
+      if (S === mine && acted !== mine.acted) return true; /* asked before a cancel or a stop: dropped */
       if (S !== mine || run !== mine.run || !res.ok || !good(res.data)) return false;
       var old = mine.items.filter(function (x) { return x.id === id; })[0];
       var changed = JSON.stringify(old) !== JSON.stringify(res.data);
@@ -193,11 +194,11 @@
   /* Cancel (before it starts) or Stop (after). The one that lost the race says so, and the row is read again. */
   function end(q) {
     var mine = S, run = mine.run, id = q.item.id, cancel = q.type === "cancel";
-    mine.confirm = null; mine.busy = id; mine.note = ""; draw();
+    mine.confirm = null; mine.busy = id; mine.note = ""; mine.acted++; draw();
     var path = cancel ? BASE + encodeURIComponent(id) + "/cancel/" : "broadcasts/" + encodeURIComponent(id) + "/stop/";
     K.call("POST", path, {}).then(function (res) {
       if (S !== mine || run !== mine.run || res.status === 401) return;
-      mine.busy = "";
+      mine.busy = ""; mine.acted++; /* also what was asked while this was on its way */
       if (res.ok && good(res.data)) {
         replace(res.data);
         mine.note = cancel ? "The scheduled message was cancelled." : "Stopped. " + num(res.data.sent) + " had been sent.";
@@ -355,7 +356,7 @@
   }
 
   function show(root) {
-    S = { root: root, view: "loading", run: 0, turn: 0, items: [], next: null, loadingMore: false, canPic: false, max: K.TEXT, keys: {}, note: "", why: "", confirm: null, busy: "",
+    S = { root: root, view: "loading", run: 0, acted: 0, turn: 0, items: [], next: null, loadingMore: false, canPic: false, max: K.TEXT, keys: {}, note: "", why: "", confirm: null, busy: "",
       tried: Object.create(null), broken: Object.create(null), rereads: 0, rereading: false, edit: null, msg: "", pic: null, picErr: "", picBusy: false, date: "", time: "", origDate: "", origTime: "", key: null, err: "", saving: false, timer: null };
     load();
   }

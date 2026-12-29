@@ -23,12 +23,15 @@
   };
   var CHIP = { waiting: ["Sending", "is-sending"], sending: ["Sending", "is-sending"], finished: ["Finished", "is-finished"], stopped: ["Stopped", "is-stopped"], ended: ["Ended", "is-ended"] };
   var S = null;
+  /* What a refusal left unsent (another broadcast was running): kept for as long as the page is open, which is one store's. */
+  var UNSENT = ["msg", "pic", "off", "seen", "key"], KEPT = null;
+  function keepUnsent(s) { if (!s.unsent) return; KEPT = {}; UNSENT.forEach(function (k) { KEPT[k] = s[k]; }); }
 
   function active(b) { return !!b && (b.state === "waiting" || b.state === "sending"); }
   function num(v) { return typeof v === "number" && v > 0 ? v : 0; }
 
   /* Who the owner unticked is kept by ref for as long as this screen is open, so reading the list again never ticks them back. A new person comes ticked. */
-  function tick(p, on) { p.on = on; if (on) delete S.off[p.ref]; else S.off[p.ref] = true; }
+  function tick(p, on) { p.on = on; if (on) delete S.off[p.ref]; else S.off[p.ref] = true; if (S.seen) S.seen[p.ref] = true; }
 
   /* ---- reads ---- */
   /* S.view: "loading" | "closed" | "down" | "blocked" | "empty" | "compose" | "results" */
@@ -65,6 +68,8 @@
       mine.canPic = d.messenger_image_available === true;
       if (!mine.canPic) mine.pic = null;
       mine.people = d.people.filter(function (p) { return p && typeof p.ref === "string"; }).map(function (p) {
+        /* only some were ticked for what was not sent: somebody new comes unticked */
+        if (mine.seen && !mine.seen[p.ref]) { mine.seen[p.ref] = true; mine.off[p.ref] = true; }
         return { ref: p.ref, name: p.display_name || "Messenger customer", minutes: Math.floor(num(p.seconds_left) / 60), on: !mine.off[p.ref] };
       });
       mine.view = mine.people.length ? "compose" : "empty";
@@ -118,20 +123,28 @@
       request = K.call("POST", BASE, body);
     }
     request.then(function (res) {
-      if (S !== mine || res.status === 401) return;
+      if (res.status === 401) return;
+      var code = res.data && res.data.code;
+      if (code === "broadcast_running") {
+        mine.unsent = true;
+        if (on.length < mine.people.length) { mine.seen = Object.create(null); mine.people.forEach(function (p) { mine.seen[p.ref] = true; }); }
+      }
+      if (S !== mine) { /* the screen was left while it was being sent */
+        if (res.ok) KEPT = null; else keepUnsent(mine);
+        return;
+      }
       mine.sending = false;
       if (res.ok && res.data && typeof res.data.id === "string") {
         fresh(); K.say("Sending started."); showResults(res.data); focusMk("bc-stop"); return;
       }
-      var code = res.data && res.data.code;
       mine.err = res.status === 0 || res.status >= 500 && code !== "pictures_unavailable" ? UNSURE : K.msgOf(res, FAILED);
-      if (code === "broadcast_running") { mine.note = mine.err; mine.unsent = true; load(); return; } /* the running one is shown: its refusal goes with it */
+      if (code === "broadcast_running") { mine.note = mine.err; load(); return; } /* the running one is shown: its refusal goes with it */
       if (code === "list_expired" || code === "page_changed" || code === "empty_audience" || code === "page_not_connected") { loadPeople(); return; }
       if (code === "pictures_off") { mine.canPic = false; mine.pic = null; mine.key = null; }
       draw(); focusMk("bc-preview");
     });
   }
-  function fresh() { S.msg = ""; S.pic = null; S.picErr = ""; S.key = null; S.err = ""; S.note = ""; S.unsent = false; }
+  function fresh() { S.msg = ""; S.pic = null; S.picErr = ""; S.key = null; S.err = ""; S.note = ""; S.unsent = false; S.seen = null; KEPT = null; }
   /* After one that was really sent: an empty message and everybody ticked. After a refusal because another was running: what was not sent is still there. */
   function another() {
     if (S.unsent) S.err = "";
@@ -278,10 +291,11 @@
 
   function show(root) {
     S = { root: root, view: "loading", keys: {}, list: null, b: null, last: null, people: [], off: Object.create(null), listId: "", max: K.TEXT, canPic: false, msg: "", pic: null, picErr: "", picBusy: false,
-      key: null, err: "", note: "", unsent: false, why: "", reconnect: false, confirm: false, sending: false, stopping: false, timer: null };
+      key: null, err: "", note: "", unsent: false, seen: null, why: "", reconnect: false, confirm: false, sending: false, stopping: false, timer: null };
+    if (KEPT) { UNSENT.forEach(function (k) { S[k] = KEPT[k]; }); S.unsent = true; KEPT = null; }
     load();
   }
-  function hide() { stopPoll(); S = null; }
+  function hide() { stopPoll(); if (S) keepUnsent(S); S = null; }
 
   (window.NOInboxScreenList = window.NOInboxScreenList || {})["msg-bulk"] = { channel: "messenger", needs: "broadcast", look: "so-sms", show: show, hide: hide };
 })();

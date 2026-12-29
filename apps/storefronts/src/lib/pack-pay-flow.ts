@@ -79,7 +79,9 @@ export async function returnGet(f: ObFlow): Promise<Response | null> {
   if (r.kind === "none") return null;
   const shown = { failed: a.failed, ref: a.ref };
   if (r.kind === "unknown") return page(f, { pane: "unknown", ...shown, byRef: a.has });
-  if (r.kind === "busy") return page(f, { pane: "waiting", ...shown, byRef: a.has }); // the page polls; the API may be back by then
+  const canReload = () => hasPixel(f.site) && consentGiven(f.request); // only a page that may send the Purchase reloads once paid
+  /* The page polls; the API may be back by then. */
+  if (r.kind === "busy") return page(f, { pane: "waiting", ...shown, byRef: a.has, reload: !a.has && !!f.token && canReload() });
   if (!r.byRef) {
     if (a.has) return redirect(RETURN_PATH + (a.failed ? "?r=failed" : ""));
     if (BANK.includes(r.state)) return redirect(ONBOARDING_PATH);
@@ -90,7 +92,7 @@ export async function returnGet(f: ObFlow): Promise<Response | null> {
   const tracking = r.state === "paid"
     ? await onboardingPurchase({ request: f.request, site: f.site, host: f.host, token: f.token, visitorIp: f.visitor_ip, env: f.calls.env, fetchImpl: f.calls.fetchImpl, log: f.calls.log })
     : undefined;
-  const reload = r.state !== "paid" && hasPixel(f.site) && consentGiven(f.request);
+  const reload = r.state !== "paid" && canReload();
   return page(f, { ...model, reload }, 200, tracking);
 }
 
@@ -116,6 +118,13 @@ export async function returnPost(f: ObFlow, text: Record<string, string>): Promi
   if (r.kind === "unknown") return again ? page(f, { pane: "unknown", ...by }) : redirect(back);
   if (r.kind === "busy") return page(f, { pane: again ? "waiting" : "no_invoice", error_message: TRY_SHORTLY, ...by }, r.status);
   if (again && r.state === "expired" && r.retry_ok) {
+    /* By reference, the cookie holds another order, which may be paid or waiting: ask about it before it is dropped. */
+    if (r.byRef && f.token) {
+      const own = await read(f, "", { recheck: true });
+      if (own.kind === "busy" || own.kind === "none") return page(f, { pane: "waiting", error_message: TRY_SHORTLY, ...by }, own.kind === "busy" ? own.status : 200);
+      const finished = own.kind === "unknown" || own.state === "none" || (own.state === "expired" && own.retry_ok);
+      if (!finished) return redirect(RETURN_PATH);
+    }
     const response = redirect(r.package && r.package !== "regular" ? packageHref(r.package) : CHECKOUT_PATH);
     if (f.token) clearCookie(response, f.request, CHECKOUT); // the old token has placed its order: the new checkout needs a new one
     return response;

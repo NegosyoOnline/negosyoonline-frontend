@@ -244,6 +244,58 @@ test("Try again never opens a checkout on an unconfirmed answer", async () => {
   assert.equal((await returnPost(flow(one(refused("checkout_expired"))), { action: "retry" }))?.headers.get("location"), RETURN);
 });
 
+/* The answer came by reference and the browser also holds the checkout cookie of ANOTHER order. */
+const REFERENCED = status("expired", { via: "ref", package: "sale_a", retry_ok: true });
+const againWithCookie = async (own: Reply) => {
+  const f = fake({ "checkout/payment-status": [REFERENCED, own] });
+  const r = await returnPost(byRef(f, "", { token: TOKEN }), { action: "again" });
+  assert.equal(f.calls.length, 2);
+  assert.deepEqual(f.calls[1].body, { host: "www.santetest.com", visitor_ip: "203.0.113.9", token: TOKEN, recheck: true }, "the cookie's own order, no reference");
+  return r!;
+};
+
+test("Try again by reference with another order's cookie: a finished or unknown cookie order opens the checkout and drops it", async () => {
+  for (const own of [refused("checkout_expired"), status("none"), status("expired", { retry_ok: true, package: "sale_b" })]) {
+    const r = await againWithCookie(own);
+    assert.equal(r.status, 303);
+    assert.equal(r.headers.get("location"), "/funnel/membership-pack/checkout/?package=sale_a", "the referenced order's package");
+    assert.match(r.headers.get("set-cookie") ?? "", /no_checkout=;.*Max-Age=0/);
+  }
+});
+
+test("Try again by reference with another order's cookie: any other cookie order is shown at the clean address and kept", async () => {
+  /* "closed" is not a state of its own to this server: it arrives as expired without retry_ok, or as not_accepted. */
+  for (const state of ["paid", "waiting", "no_invoice", "under_review", "needs_attention", "mismatch", "not_accepted", "expired"]) {
+    const r = await againWithCookie(status(state));
+    assert.equal(r.status, 303, state);
+    assert.equal(r.headers.get("location"), RETURN, state);
+    assert.equal(r.headers.get("set-cookie"), null, state);
+  }
+});
+
+test("Try again by reference: the cookie's order cannot be read: the waiting pane, no checkout, the cookie kept", async () => {
+  for (const [own, code] of [[{ status: 500, body: {} }, 200], [refused("rate_limited", 429), 429], [{ status: 404, body: {} }, 200]] as const) {
+    const r = await againWithCookie(own);
+    assert.equal(r.status, code);
+    assert.equal(r.headers.get("location"), null);
+    assert.equal(r.headers.get("set-cookie"), null);
+    const page = await text(r);
+    assert.deepEqual(shown(page), ["waiting"]);
+    assert.ok(page.includes("Please try again shortly."));
+    assert.ok(!page.includes('href="/funnel/membership-pack/checkout/"') && !page.includes("checkout/?package="));
+  }
+});
+
+test("Try again by reference: the cookie's order is not read before the referenced one is expired with retry_ok", async () => {
+  for (const reply of [status("expired", { via: "ref" }), status("paid", { via: "ref", retry_ok: true })]) {
+    const f = one(reply);
+    const r = await returnPost(byRef(f, "", { token: TOKEN }), { action: "again" });
+    assert.equal(r?.headers.get("location"), null);
+    assert.equal(r?.headers.get("set-cookie"), null);
+    assert.equal(f.calls.length, 1);
+  }
+});
+
 test("a form posted from the reference page (Origin null under no-referrer) is taken; another site's is not", () => {
   const req = (headers: Record<string, string>, o = `?o=${encodeURIComponent(REF)}`) => new Request(`${BASE}return/${o}`, { method: "POST", headers: { host: "www.santetest.com", ...headers } });
   assert.equal(returnPostAllowed(req({ origin: "null", "sec-fetch-site": "same-origin" })), true);
@@ -302,6 +354,17 @@ test("a page that can send a Purchase reloads once paid; others only switch", as
   assert.ok((await text(await returnGet(flow(one(status("waiting")), { cookie: ACCEPT })))).includes('data-reload="1"'));
   assert.ok((await text(await returnGet(flow(one(status("waiting")))))).includes('data-reload="0"'));
   assert.ok((await text(await returnGet(byRef(one(status("waiting", { via: "ref" })), "", { cookie: ACCEPT })))).includes('data-reload="0"'));
+});
+
+test("busy on the first load: only a page that can send a Purchase reloads once paid", async () => {
+  const busy = () => one({ status: 500, body: {} });
+  const page = async (o: ObFlow) => { const p = await text(await returnGet(o)); assert.deepEqual(shown(p), ["waiting"]); return p; };
+  assert.ok((await page(flow(busy(), { cookie: ACCEPT }))).includes('data-reload="1"'));
+  for (const o of [flow(busy()), flow(busy(), { cookie: ACCEPT, site: SITE }), flow(busy(), { token: "", cookie: ACCEPT, url: `${BASE}return/?o=${encodeURIComponent(REF)}` }),
+    byRef(busy(), "", { cookie: ACCEPT }), flow(busy(), { cookie: ACCEPT, url: `${BASE}return/?o=${encodeURIComponent(REF)}` }),
+    flow(busy(), { cookie: ACCEPT, url: `${BASE}return/?o=bad` })]) {
+    assert.ok((await page(o)).includes('data-reload="0"'));
+  }
 });
 
 /* ---- headers ------------------------------------------------------------------------------------------------------- */

@@ -294,3 +294,5 @@ dialog.popup{position:fixed;inset:0;margin:auto;border:0;border-radius:14px;padd
 /* Password boxes and the account's security block. */
 .input-wrap input{padding-right:68px!important}.input-wrap .eye{right:5px;top:6px;min-height:32px;padding:0 8px;background:none;font-weight:700;border-radius:6px}
 .security{padding:12px 0;border-bottom:1px solid var(--line)}.security h3{font-size:13px}.security .subform{max-width:360px}.security .alert{margin:12px 0 0}
+/* A form taller than the window starts below the "Back to home" link. */
+@media(min-width:701px){.login-main{padding-top:84px;padding-bottom:84px}}

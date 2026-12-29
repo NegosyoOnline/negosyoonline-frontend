@@ -88,6 +88,18 @@
       if (currentPath() !== BILLING_PATH) route(false); /* lands on Billing; route() redirects while billingOnly */
     });
   }
+  /* A reviewer's session (z8uq9myu18): GET /me/ says `inbox_only: true`, and the server refuses this session everything but the Inbox
+     (apps/accounts/reviewer.py). Only these addresses and the links to them are offered; every other one, a page added later too, goes to
+     the Inbox. The server does the refusing; this only keeps the dashboard from offering what would fail. */
+  var inboxOnly = false, INBOX_PATH = "/inbox/", INBOX_ONLY = { "/": true, "/inbox/": true, "/inbox/settings/": true };
+  function applyInboxOnly() {
+    eachNode("#side a[href], #tabs a[href], #more-sheet a[href], .acct-menu a[data-menu-link]", function (n) { if (!has(INBOX_ONLY, n.getAttribute("href"))) n.hidden = true; });
+    eachNode("#side .side-nav > .side-sep-nav, #more-sheet .sheet-label, #more-sheet .sheet-grid, .qs", function (n) { n.hidden = true; });
+    eachNode(".acct-menu .menu-actions", function (n) { var d = n.previousElementSibling; if (d && /\bmenu-div\b/.test(d.className || "")) d.hidden = true; });
+    var more = $("tab-more"); if (more) more.hidden = true; /* its sheet would hold nothing but Close */
+    var tabs = $("tabs"); if (tabs && tabs.style) tabs.style.gridTemplateColumns = "repeat(2, 1fr)";
+    for (var i = DNEEDS.length - 1; i >= 0; i--) if (!has(INBOX_ONLY, DNEEDS[i].href)) DNEEDS.splice(i, 1); /* the Overview's Orders cards */
+  }
   var shownView = null, shownIb = "";
   function route(initial) {
     var p = currentPath();
@@ -96,6 +108,11 @@
       if (typeof history !== "undefined" && history.replaceState) { try { history.replaceState(null, "", "/contacts/" + (location.search ? location.search + "&" : "?") + "tab=legacy"); } catch (e) { /* ignore */ } }
     }
     if (has(MOVED, p)) p = MOVED[p]; /* the replaceState below puts the new address, with its query string, in the bar */
+    if (inboxOnly && !has(INBOX_ONLY, p)) { /* lands on the Inbox, keeping only a well-formed ?site= */
+      p = INBOX_PATH;
+      var keptSite = /[?&](site=site_[0-9a-z]{20})(?=&|$)/.exec(location.search);
+      if (typeof history !== "undefined" && history.replaceState) { try { history.replaceState(null, "", INBOX_PATH + (keptSite ? "?" + keptSite[1] : "")); } catch (e) { /* ignore */ } }
+    }
     if (billingOnly && p !== BILLING_PATH) { p = BILLING_PATH; if (typeof history !== "undefined" && history.replaceState) { try { history.replaceState(null, "", BILLING_PATH); } catch (e) { /* ignore */ } } } /* any other address lands on Billing */
     var isKnown = known(p);
     var r = isKnown ? routeOf(p) : ROUTES["/"];
@@ -755,6 +772,7 @@
       renderReferral(true, null);
       var v = setupView(st);
       if (v === "error") return setupFailed(body); /* Phase 7 B1: an Account whose setup is unknown never sees the normal Overview */
+      if (inboxOnly) return toToday(false); /* no referral or figures read, and no setup popup: the server refuses all of them */
       loadReferral(st).then(function () { return overviewRead(st, callD); }).then(function (k) { if (k) lastDash.data.kpis = k; obRoute(v, st.data); });
     });
   }
@@ -916,7 +934,7 @@
   var SETUP_LABELS = [["business_name", "business name"], ["site_name", "site name"], ["public_contact", "store email and mobile"]];
   function setupNote(setup) {
     var s = setup && typeof setup === "object" ? setup : null;
-    if (!s || s.state !== "in_progress" || !s.minimum_completed_at || !Array.isArray(s.missing)) return null;
+    if (inboxOnly || !s || s.state !== "in_progress" || !s.minimum_completed_at || !Array.isArray(s.missing)) return null; /* its link is Business Settings */
     var labels = SETUP_LABELS.filter(function (l) { return s.missing.indexOf(l[0]) >= 0; }).map(function (l) { return l[1]; });
     if (!labels.length) return null;
     var box = D.el("section", { "class": "ov-trial ov-setup", "aria-labelledby": "h-setup-note" });
@@ -1602,6 +1620,8 @@
 
   D.requireAccount("dashboard").then(function (account) {
     account0 = account || {};
+    inboxOnly = account0.inbox_only === true;
+    if (inboxOnly) applyInboxOnly(); /* at once, not in start(): no removed link is ever painted */
     $("h-overview").textContent = greeting(account0);
     renderAccountPanel(account);
     renderReferral(false);
@@ -1615,6 +1635,11 @@
       window.addEventListener("popstate", function () { route(false); });
       document.addEventListener("click", onLinkClick);
       load();
+      if (inboxOnly) { /* only the two probes whose reads this session has */
+        if (window.NOInbox) window.NOInbox.probe();
+        if (window.NOPaused) window.NOPaused.probe();
+        return;
+      }
       checkBillingOnly();
       if (window.NOOrdersMoved) window.NOOrdersMoved.probe(); /* shows the Orders menu only for an Account with no Santé site: Orders are in the Santé Dashboard (z8uq9mptz0) */
       if (window.NOInbox) window.NOInbox.probe(); /* shows the Inbox links only when the API says the inbox is open for this site */

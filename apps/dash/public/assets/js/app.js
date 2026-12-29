@@ -63,8 +63,10 @@
   function accountView(data) {
     var a = (data && data.account) || {};
     var parts = String(a.name || "").trim().split(/\s+/).filter(Boolean);
-    return { id: a.id, email: a.email || "", email_verified: a.email_verified === true, created_at: a.created_at,
+    var view = { id: a.id, email: a.email || "", email_verified: a.email_verified === true, created_at: a.created_at,
       name: parts.join(" "), first_name: parts[0] || "", last_name: parts.slice(1).join(" ") };
+    if (data && data.inbox_only === true) view.inbox_only = true; /* a reviewer's session (z8uq9myu18): dashboard.js offers only the Inbox pages */
+    return view;
   }
 
   /* GET /sites/ answers {items: [...], next_cursor}. One page is enough: an account has one site in the MVP

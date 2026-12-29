@@ -108,6 +108,8 @@
       if (!res.ok) { failedPanel(); return; }
       if (!sites.length) { unavailable(); return; }
       S.site = D.siteFromQuery(sites.map(function (s) { return s.id; }));
+      /* A reviewer's session (z8uq9myu18): the Messenger card only; the server refuses the other settings. */
+      S.here = sites.some(function (s) { return s && s.id === S.site && s.inbox_here === true; });
       read(mine);
     });
   }
@@ -132,7 +134,7 @@
       if (!res.ok || !res.data || typeof res.data !== "object") { S.msg = { down: true, pages: null }; render(); return; }
       S.msg = { conn: res.data, pages: null };
       if (S.back.error) S.err = msgErrText(S.back.error);
-      loadComments(mine, function () {
+      (S.here ? function (m, next) { next(); } : loadComments)(mine, function () {
         /* The comment auto-replies editor (inbox-rules.js) draws itself into one box that stays in the page across renders; it hides itself on a 404. */
         if (S.cm && window.NOCommentRules && !S.rulesBox) {
           S.rulesBox = h("div", ""); S.rulesBox.setAttribute("id", "ibs-rules");
@@ -181,6 +183,7 @@
   function render() {
     var root = clear(byId(rootId())); root.removeAttribute("aria-busy");
     if (ONLY) { add(root, smsCard()); return; }
+    if (S.here) { add(root, messengerCard()); return; }
     add(root, channelsCard(), messengerCard(), S.rulesBox, emailCard());
   }
 

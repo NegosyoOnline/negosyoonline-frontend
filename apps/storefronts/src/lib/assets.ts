@@ -93,7 +93,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-dashboard.js": "582e7cca",
   "js/pack-lock.js": "ca426504", // this storefront's own file: the rejection dialog's script, inline in TWCinc
   "js/pack-nav-toggle.js": "8178357d", // this storefront's own file: the menu button the TWCinc shell wrote as an inline script
-  "css/pack-forms.css": "436cdf7b",
+  "css/pack-forms.css": "d854b138",
   "css/pack-select.css": "1a6e420f",
   "css/pack-picker.css": "a70e4796", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
   "img/bg-package.avif": "50416d1b",
@@ -109,7 +109,7 @@ const VERSIONS: Record<string, string> = {
   "img/sante-logo-white.webp": "095eff6a",
   "js/pack-select.js": "31a2768f",
   "js/pack-pay.js": "90cd387b", // the pay page opens the Xendit invoice (ClickUp z8uq9mgkp1)
-  "js/pack-return.js": "2a8c7c88", // the return page polls the payment (ClickUp z8uq9mgkp1, z8uq9n1fhm)
+  "js/pack-return.js": "71e097b2", // the return page polls the payment (ClickUp z8uq9mgkp1, z8uq9n1fhm)
   "js/pack-checkout.js": "c384c267", // this storefront's own file: the checkout's inline scripts, moved out (the policy allows none)
   "css/pack-verify.css": "010f10a2",
   "js/pack-address.js": "3ee78ea9",

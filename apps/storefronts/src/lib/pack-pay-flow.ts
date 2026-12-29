@@ -7,18 +7,19 @@
    - "token": the cookie's own order. A "?o=" naming it is dropped at once (303 to the clean address), so the reference is
      never on the page that may carry the Meta Purchase.
    - "ref": the buyer has no cookie (another address or browser, or after 2 hours). The page shows the result only: no
-     price, order number or pay link, no third-party script.
+     pay link, no third-party script. A paid answer also carries the
+   order box (package, amount, order number, time paid), shown by cookie and by reference.
    Nothing here ever redirects to the plain checkout; a checkout opens only on "Try again" after Django confirmed the old
    invoice is expired and unpaid. A bank-transfer answer with a cookie goes to the onboarding page as before. */
 import { CHECKOUT, clearCookie } from "./cookies.ts";
 import { htmlResponse, type Markup } from "./html.ts";
 import { postIsSameOrigin, redirect } from "./member.ts";
 import { consentGiven, hasPixel, onboardingPurchase } from "./meta.ts";
-import { checkoutPaymentStatus, type PayState } from "./pack-api.ts";
+import { checkoutPaymentStatus, type PaidInfo, type PayState } from "./pack-api.ts";
 import type { ObFlow } from "./onboarding-flow.ts";
 import { CHECKOUT_PATH, packContext } from "../views/sante/pack-page.ts";
 import { ONBOARDING_PATH } from "../views/sante/pack-onboarding.ts";
-import { PAY_PATH, RETURN_PATH, paneFor, payDocument, returnDocument, type ReturnModel } from "../views/sante/pack-pay.ts";
+import { PAY_PATH, RETURN_PATH, messengerUrl, paidBox, paneFor, payDocument, returnDocument, type ReturnModel } from "../views/sante/pack-pay.ts";
 import { packageHref } from "../views/sante/upgrade-sale.ts";
 
 const TRY_SHORTLY = "Please try again shortly.";
@@ -40,7 +41,7 @@ function asked(request: Request): Asked {
   return { has: q.has("o"), ref: referenceOf(q.get("o")), failed: q.get("r") === "failed" };
 }
 
-type Answer = { kind: "ok"; state: PayState; pay_url: string; package: string; byRef: boolean; retry_ok: boolean };
+type Answer = { kind: "ok"; state: PayState; pay_url: string; package: string; byRef: boolean; retry_ok: boolean; paid: PaidInfo | null };
 type Read = Answer | { kind: "unknown" } | { kind: "busy"; status: number } | { kind: "none" };
 
 async function read(f: ObFlow, ref: string, ask: { retry?: boolean; recheck?: boolean } = {}): Promise<Read> {
@@ -49,7 +50,7 @@ async function read(f: ObFlow, ref: string, ask: { retry?: boolean; recheck?: bo
   if (answer.state === "ok") {
     /* An older API sends no `via` and ignores the reference: with one asked, it must not count as the cookie's own order. */
     const via = answer.via || (ref ? "ref" : "token");
-    return { kind: "ok", state: answer.payment_status, pay_url: answer.pay_url, package: answer.package, byRef: via !== "token", retry_ok: answer.retry_ok };
+    return { kind: "ok", state: answer.payment_status, pay_url: answer.pay_url, package: answer.package, byRef: via !== "token", retry_ok: answer.retry_ok, paid: answer.paid };
   }
   if (answer.state === "unavailable") return { kind: "none" };
   if (answer.state === "refused") return answer.code === "checkout_expired" ? { kind: "unknown" } : { kind: "busy", status: answer.status === 429 ? 429 : 200 };
@@ -57,7 +58,7 @@ async function read(f: ObFlow, ref: string, ask: { retry?: boolean; recheck?: bo
 }
 
 function page(f: ObFlow, m: Partial<ReturnModel> & Pick<ReturnModel, "pane">, status = 200, tracking?: Markup): Response {
-  const model: ReturnModel = { error_message: "", failed: false, ref: "", byRef: false, canPay: false, reload: false, ...m };
+  const model: ReturnModel = { error_message: "", failed: false, ref: "", byRef: false, canPay: false, reload: false, paid: null, messenger_url: messengerUrl(f.site.facebook_url), ...m };
   return htmlResponse(returnDocument({ ...packContext(f.site, f.pack, f.now), tracking }, model), status);
 }
 
@@ -86,7 +87,7 @@ export async function returnGet(f: ObFlow): Promise<Response | null> {
     if (a.has) return redirect(RETURN_PATH + (a.failed ? "?r=failed" : ""));
     if (BANK.includes(r.state)) return redirect(ONBOARDING_PATH);
   }
-  const model = { pane: paneFor(r.state, a.failed), failed: a.failed, ref: r.byRef ? a.ref : "", byRef: r.byRef, canPay: !!r.pay_url };
+  const model = { pane: paneFor(r.state, a.failed), failed: a.failed, ref: r.byRef ? a.ref : "", byRef: r.byRef, canPay: !!r.pay_url, paid: r.paid ? paidBox(r.paid) : null };
   if (r.byRef) return page(f, model);
   /* The Purchase: the cookie's own paid order only, at this clean address; Django answers "first" once per order. */
   const tracking = r.state === "paid"
@@ -135,14 +136,15 @@ export async function returnPost(f: ObFlow, text: Record<string, string>): Promi
     if (!(again && r.state === "expired")) return redirect(RETURN_PATH);
   }
   return page(f, {
-    pane: paneFor(r.state), ref: r.byRef ? a.ref : "", byRef: r.byRef, canPay: !!r.pay_url,
+    pane: paneFor(r.state), ref: r.byRef ? a.ref : "", byRef: r.byRef, canPay: !!r.pay_url, paid: r.paid ? paidBox(r.paid) : null,
     error_message: again && r.state === "expired" ? TRY_SHORTLY : "",
   });
 }
 
 /** return/status/: what js/pack-return.js polls. GET asks with the cookie; POST also carries the reference, in its body.
     No answer from the API is a 503 without a state, and the page keeps waiting. `clean` tells a reference page that the
-    cookie is this order's after all, so it can go to the clean address. */
+    cookie is this order's after all, so it can go to the clean address. `paid` is the order box's display strings, on a paid
+    answer only. */
 export async function returnStatus(f: ObFlow, posted?: string): Promise<Response> {
   const headers = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
   const ref = referenceOf(posted);
@@ -152,5 +154,5 @@ export async function returnStatus(f: ObFlow, posted?: string): Promise<Response
   if (r.kind === "none") return Response.json({}, { status: 404, headers });
   if (r.kind === "busy") return Response.json({}, { status: 503, headers });
   const state = r.byRef && BANK.includes(r.state) ? "mismatch" : r.state;
-  return Response.json({ state, pay_url: state === "waiting" && !r.byRef ? r.pay_url : "", ...(ref && !r.byRef ? { clean: true } : {}) }, { headers });
+  return Response.json({ state, pay_url: state === "waiting" && !r.byRef ? r.pay_url : "", ...(r.paid ? { paid: paidBox(r.paid) } : {}), ...(ref && !r.byRef ? { clean: true } : {}) }, { headers });
 }

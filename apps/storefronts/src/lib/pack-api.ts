@@ -233,6 +233,22 @@ export function xenditPayUrl(raw: unknown): string {
   }
 }
 
+/** What a paid order bought, for the success page. Null unless the three values that are always known are right; `paid_at`
+    is "" when missing or not an ISO time with a zone, and only its row is left out. */
+export type PaidInfo = { package_name: string; amount_centavos: number; order_number: string; paid_at: string };
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
+
+function paidInfo(value: unknown): PaidInfo | null {
+  if (!record(value)) return null;
+  const { package_name: name, amount_centavos: amount, order_number: order, paid_at: at } = value;
+  if (typeof name !== "string" || !name.trim() || name.length > 200) return null;
+  if (typeof order !== "string" || !order.trim() || order.length > 64) return null;
+  if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0) return null;
+  const paidAt = typeof at === "string" && ISO_TIME.test(at) && !Number.isNaN(Date.parse(at)) ? at : "";
+  return { package_name: name.trim(), amount_centavos: amount, order_number: order.trim(), paid_at: paidAt };
+}
+
 /** `retry` asks for a new invoice when the answer was no_invoice (the API allows 5 an hour). `order_ref` is the signed
     reference of the return address; `recheck` makes the API read the invoice at Xendit, and only then can `retry_ok`
     be true (confirmed expired and unpaid). `via`, `package` and `retry_ok` are "" or false from an older API. */
@@ -246,6 +262,7 @@ export function checkoutPaymentStatus(args: Base & { token: string; order_ref?: 
         via: b.via === "token" || b.via === "ref" ? b.via : "",
         package: typeof b.package === "string" && /^[a-z0-9_]{1,32}$/.test(b.package) ? b.package : "",
         retry_ok: b.retry_ok === true,
+        paid: b.payment_status === "paid" ? paidInfo(b.paid) : null,
       } : null),
     c,
   );

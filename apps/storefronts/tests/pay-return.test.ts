@@ -9,6 +9,7 @@ import vm from "node:vm";
 import nextConfig from "../next.config.ts";
 import type { ObFlow } from "../src/lib/onboarding-flow.ts";
 import { payGet, returnGet, returnPost, returnPostAllowed, returnStatus } from "../src/lib/pack-pay-flow.ts";
+import { messengerUrl } from "../src/views/sante/pack-pay.ts";
 import { checkoutPost, type Flow } from "../src/lib/checkout-flow.ts";
 import type { Pack } from "../src/lib/django.ts";
 import { homePanels, type HomePanels } from "../src/views/sante/pack-member.ts";
@@ -101,9 +102,13 @@ test("matrix: every package and state, by cookie and by reference, never redirec
 test("the agreed words, on their own panes", async () => {
   const page = await text(await returnGet(flow(one(status("paid")))));
   const paid = pane(page, "paid");
-  for (const words of ["<h1>Payment successful</h1>", "Do not pay again", "Next, log in to add your delivery address and your Santé membership details.",
-    "Use the mobile number you entered at checkout. We will text you a code.", "Wrong mobile number at checkout, or no code?", '<a href="#store-contact">Contact the store</a>']) assert.ok(paid.includes(words), words);
+  for (const words of ["<h1>Payment successful</h1>", "Thank you! We&#x27;ve received your payment.", "Next steps", "Payment received", "Add your delivery address and membership details",
+    "Use the mobile number you entered at checkout. We&#x27;ll text you a code.", "Wrong mobile number or no code?", '<a class="btn ghost" href="#store-contact">Contact the store</a>']) assert.ok(paid.includes(words), words);
+  assert.ok(!/do not pay again/i.test(paid) && !paid.includes("Sant\u00E9"), "no warning, no accent on this pane");
   assert.match(paid, /<a class="btn" href="\/dashboard\/sign-in\/">Log in to your dashboard<\/a>/);
+  assert.match(paid, /<li class="done">[\s\S]*?Payment received[\s\S]*?\(done\)/);
+  assert.match(paid, /<li class="now" aria-current="step">[\s\S]*?Log in to your dashboard[\s\S]*?\(current step\)/);
+  assert.match(paid, /membership details[\s\S]*?\(to do\)/);
   assert.ok(page.includes('id="store-contact"'), "the anchor is in the footer");
   const waiting = pane(page, "waiting");
   for (const words of ["We are confirming your payment. Please do not pay again.", "You can log in once your payment is confirmed. This page updates by itself.", "Log in to your dashboard", "Contact the store"]) assert.ok(waiting.includes(words), words);
@@ -427,10 +432,16 @@ test("member Home: Try again on an unpaid order keeps its package", () => {
 const SCRIPT = readFileSync(new URL("../public/assets/sante/js/pack-return.js", import.meta.url), "utf8");
 
 function browser(attrs: Record<string, string>, start: string) {
+  /* The order box's skeleton. Setting innerHTML fails the test: values go in as text only. */
+  const rows = ["package", "amount", "order", "when"].map((key) => {
+    const value = { textContent: "", set innerHTML(_: string) { throw new Error("innerHTML"); } };
+    return { key, hidden: true, value, getAttribute: () => key, querySelector: () => value };
+  });
+  const box = { hidden: true, querySelectorAll: () => rows };
   const panes = ["waiting", "paid", "failed", "expired", "mismatch", "not_accepted", "no_invoice", "unknown"].map((n) => ({ name: n, hidden: n !== start, getAttribute: () => n }));
   const link = { hidden: false };
   const all: Record<string, string> = { "data-status-path": `${RETURN}status/`, "data-onboarding-path": "/funnel/membership-pack/onboarding/", "data-return-path": RETURN, "data-poll": "1", "data-failed": "0", "data-reload": "0", ...attrs };
-  const root = { getAttribute: (n: string) => all[n] ?? null, querySelectorAll: () => panes, querySelector: () => link };
+  const root = { getAttribute: (n: string) => all[n] ?? null, querySelectorAll: () => panes, querySelector: (s: string) => (s === "[data-paid-box]" ? box : link) };
   const sent: { method: string; url: string; body: string | null }[] = [];
   const queue: unknown[] = [];
   const delays: number[] = [];
@@ -455,7 +466,8 @@ function browser(attrs: Record<string, string>, start: string) {
     setTimeout: (fn: () => void, ms: number) => { delays.push(ms); timer = fn; return 1; }, clearTimeout: () => { timer = null; },
   });
   return {
-    sent, delays, moves, link, listeners, queue, document,
+    sent, delays, moves, link, listeners, queue, document, box,
+    filled: () => Object.fromEntries(rows.filter((r) => !r.hidden).map((r) => [r.key, r.value.textContent])),
     shown: () => panes.filter((p) => !p.hidden).map((p) => p.name),
     tick(answer?: unknown) { if (timer && answer !== undefined) queue.push(answer); const fn = timer; timer = null; fn?.(); return !!fn; },
   };
@@ -514,4 +526,145 @@ test("script: a bank state goes to onboarding, as before", () => {
   const b = browser({}, "waiting");
   b.tick({ state: "under_review" });
   assert.deepEqual(b.moves, ["/funnel/membership-pack/onboarding/"]);
+});
+
+/* ---- the order box of the success page (PROMO-SUCCESS-PAGE-REDESIGN) ----------------------------------------------- */
+
+const ORDER = "PK-20261229-0042";
+const paidInfo = (o: Record<string, unknown> = {}) => ({ package_name: "Package A \u00B7 3 Boxes Sant\u00E9 Barley 10's", amount_centavos: 138800, order_number: ORDER, paid_at: "2026-12-29T07:45:10.123456+00:00", ...o });
+const withPaid = (state: string, paid: unknown, x: Extra = {}): Reply => {
+  const reply = status(state, x);
+  (reply.body as Record<string, unknown>).paid = paid;
+  return reply;
+};
+const PACKS = [
+  ["regular", "Sant\u00E9 Membership Package \u00B7 2 Boxes With Stevia, 20 Sachets", 148800, "Sante Membership Package \u00B7 2 Boxes With Stevia, 20 Sachets", "\u20B11,488.00"],
+  ["sale_a", "Package A \u00B7 3 Boxes Sant\u00E9 Barley 10's", 138800, "Package A \u00B7 3 Boxes Sante Barley 10&#x27;s", "\u20B11,388.00"],
+  ["sale_b", "Package B \u00B7 1 Canister with Stevia", 168800, "Package B \u00B7 1 Canister with Stevia", "\u20B11,688.00"],
+] as const;
+/** The box's rows as the page shows them: label and value. */
+const boxRows = (page: string) => Object.fromEntries([...pane(page, "paid").matchAll(/<div data-paid-row="[a-z]+"><dt>([^<]*)<\/dt><dd>([^<]*)<\/dd><\/div>/g)].map((m) => [m[1], m[2]]));
+const pages = (reply: Reply, via: "token" | "ref", o: Parameters<typeof flow>[1] = {}) => returnGet(via === "ref" ? byRef(one(reply), "", o) : flow(one(reply), o));
+
+test("box: every package, by cookie and by reference, four rows from the server's answer", async () => {
+  for (const [pkg, name, centavos, shownName, amount] of PACKS) {
+    for (const via of ["token", "ref"] as const) {
+      const page = await text(await pages(withPaid("paid", paidInfo({ package_name: name, amount_centavos: centavos }), { via, package: pkg }), via));
+      assert.deepEqual(boxRows(page), { Package: shownName, "Amount paid": amount, "Order no.": ORDER, "Date and time paid": "December 29, 2026, 3:45 PM" }, `${pkg} ${via}`);
+      assert.ok(!pane(page, "paid").includes(" hidden"), `${pkg} ${via}: nothing hidden on a filled box`);
+    }
+  }
+});
+
+test("box: nothing from the address or a cookie", async () => {
+  const page = await text(await returnGet(flow(one(status("paid")), { url: `${BASE}return/?amount=1&order_number=PK-EVIL&package_name=Evil`, cookie: "paid=PK-EVIL" })));
+  assert.ok(!page.includes("PK-EVIL") && !page.includes("Evil") && !page.includes("data-paid-box"));
+});
+
+test("box: an old backend or a malformed answer gives no box at all, never empty rows", async () => {
+  const bad = [undefined, null, "x", 5, [], {}, paidInfo({ package_name: "" }), paidInfo({ package_name: 7 }), paidInfo({ amount_centavos: "138800" }),
+    paidInfo({ amount_centavos: 1.5 }), paidInfo({ amount_centavos: -1 }), paidInfo({ order_number: null }), paidInfo({ order_number: "  " })];
+  for (const paid of bad) {
+    for (const via of ["token", "ref"] as const) {
+      const page = await text(await pages(withPaid("paid", paid, { via }), via));
+      assert.deepEqual(shown(page), ["paid"], JSON.stringify(paid));
+      assert.ok(!page.includes("data-paid") && !page.includes("Order no.") && !page.includes("Amount paid"), JSON.stringify(paid));
+    }
+    const json = await (await returnStatus(flow(one(withPaid("paid", paid))))).json();
+    assert.deepEqual(json, { state: "paid", pay_url: "" }, JSON.stringify(paid));
+  }
+});
+
+test("box: a missing or invalid paid_at leaves out only that row", async () => {
+  for (const paid_at of [null, undefined, "", "yesterday", "2026-12-29", "2026-13-45T99:00:00Z", 1798530000]) {
+    const page = await text(await returnGet(flow(one(withPaid("paid", paidInfo({ paid_at }))))));
+    assert.deepEqual(Object.keys(boxRows(page)), ["Package", "Amount paid", "Order no."], String(paid_at));
+    assert.ok(!page.includes("Date and time paid"), String(paid_at));
+    const json = await (await returnStatus(flow(one(withPaid("paid", paidInfo({ paid_at })))))).json() as { paid: { when: string; order: string } };
+    assert.equal(json.paid.when, "", String(paid_at));
+    assert.equal(json.paid.order, ORDER);
+  }
+});
+
+test("box: no value of it on any state that is not paid, even hidden or if the server sends one; the old words stay", async () => {
+  const values = [ORDER, "1,388", "Barley", "December 29", "3:45"];
+  for (const state of Object.keys(WANT).filter((s) => s !== "paid")) {
+    for (const via of ["token", "ref"] as const) {
+      const page = await text(await pages(withPaid(state, paidInfo(), { via }), via));
+      for (const value of values) assert.ok(!page.includes(value), `${state} ${via} ${value}`);
+      const json = JSON.stringify(await (await returnStatus(flow(one(withPaid(state, paidInfo(), { via }))), via === "ref" ? REF : undefined)).json());
+      assert.ok(!json.includes("paid\":{"), `${state} ${via}`);
+      for (const value of values) assert.ok(!json.includes(value), `${state} ${via} ${value}`);
+      /* The skeleton the poll fills is empty and hidden. */
+      assert.match(pane(page, "paid"), /data-paid-box hidden>/);
+      assert.deepEqual(Object.values(boxRows(page)), []);
+      assert.ok(!pane(page, "paid").includes("<dd></dd></div>") || pane(page, "paid").includes('data-paid-row="package" hidden'));
+    }
+  }
+});
+
+test("status answer: paid carries the same display strings as the page, by cookie and by reference", async () => {
+  const want = { package: "Package A \u00B7 3 Boxes Sante Barley 10's", amount: "\u20B11,388.00", order: ORDER, when: "December 29, 2026, 3:45 PM" };
+  assert.deepEqual(await (await returnStatus(flow(one(withPaid("paid", paidInfo()))))).json(), { state: "paid", pay_url: "", paid: want });
+  assert.deepEqual(await (await returnStatus(flow(one(withPaid("paid", paidInfo(), { via: "ref" })), { token: "" }), REF)).json(), { state: "paid", pay_url: "", paid: want });
+  assert.deepEqual(await (await returnStatus(flow(one(withPaid("paid", paidInfo()))), REF)).json(), { state: "paid", pay_url: "", paid: want, clean: true });
+});
+
+test("box: values are escaped", async () => {
+  const page = await text(await returnGet(flow(one(withPaid("paid", paidInfo({ package_name: '<img src=x onerror="a()">', order_number: "<script>b</script>" }))))));
+  assert.ok(!page.includes("<img src=x") && !page.includes("<script>b"));
+  assert.ok(page.includes("&lt;img src=x onerror=&quot;a()&quot;&gt;") && page.includes("&lt;script&gt;b&lt;/script&gt;"));
+});
+
+test("box: its values are in no Meta event", async () => {
+  const f = fake({ "checkout/payment-status": [withPaid("paid", paidInfo())], "meta/purchase": [PURCHASE] });
+  const page = await text(await returnGet(flow(f, { cookie: ACCEPT })));
+  const meta = page.match(/<script type="application\/json" id="no-meta">(.*?)<\/script>/)![1];
+  for (const value of [ORDER, "Barley", "December"]) assert.ok(!meta.includes(value) && !JSON.stringify(f.calls[1].body).includes(value), value);
+});
+
+test("script: waiting to paid fills the box as text and hides a row without a value", () => {
+  const b = browser({}, "waiting");
+  b.tick({ state: "waiting", pay_url: INVOICE });
+  assert.equal(b.box.hidden, true);
+  b.tick({ state: "paid", paid: { package: "<b>P</b>", amount: "\u20B11,388.00", order: ORDER, when: "" } });
+  assert.deepEqual(b.shown(), ["paid"]);
+  assert.equal(b.box.hidden, false);
+  assert.deepEqual(b.filled(), { package: "<b>P</b>", amount: "\u20B11,388.00", order: ORDER });
+});
+
+test("script: a paid answer without a box (old backend) shows success with the box hidden", () => {
+  const b = browser({}, "waiting");
+  b.tick({ state: "paid" });
+  assert.deepEqual(b.shown(), ["paid"]);
+  assert.equal(b.box.hidden, true);
+  assert.deepEqual(b.filled(), {});
+});
+
+/* ---- Message the store --------------------------------------------------------------------------------------------- */
+
+test("messengerUrl: only a plain Page address on a Facebook host", () => {
+  for (const [link, name] of [["https://facebook.com/anas.store", "anas.store"], ["https://www.facebook.com/AnaStore-PH/", "AnaStore-PH"], ["https://m.facebook.com/123456789", "123456789"]]) {
+    assert.equal(messengerUrl(link), `https://m.me/${name}`, link);
+  }
+  const bad = ["", "facebook.com/anas", "http://facebook.com/anas", "https://fb.com/anas", "https://web.facebook.com/anas", "https://facebook.com.evil.test/anas", "https://evil.test/facebook.com/anas",
+    "https://user@facebook.com/anas", "https://facebook.com@evil.test/anas", "https://facebook.com:443/anas", "https://facebook.com/anas?ref=x", "https://facebook.com/anas#x", "https://facebook.com/",
+    "https://facebook.com/anas//", "https://facebook.com/anas/about", "https://facebook.com/..", "https://facebook.com/.", "https://facebook.com/-", "https://facebook.com/ana_s", "https://facebook.com/ana%20s",
+    "https://facebook.com/anas\n", " https://facebook.com/anas", "https://facebook.com/profile.php?id=1", "https://facebook.com/profile.php", "https://facebook.com/groups/1", "https://facebook.com/groups",
+    "https://facebook.com/pages/Ana/1", "https://facebook.com/Pages", "https://facebook.com/people/Ana/1", "https://facebook.com/share/abc", "https://facebook.com/share", "https://facebook.com/sharer",
+    "https://facebook.com/sharer.php", "https://facebook.com/story.php", "https://facebook.com/permalink.php", "https://facebook.com/watch", "https://facebook.com/events"];
+  for (const link of bad) assert.equal(messengerUrl(link), "", link);
+});
+
+test("Message the store: a new tab to m.me, else today's contact link or plain text", async () => {
+  const site = { ...SHOP, facebook_url: "https://www.facebook.com/anas.store" };
+  const paid = pane(await text(await returnGet(flow(one(status("paid")), { site }))), "paid");
+  assert.match(paid, /<a class="btn ghost" href="https:\/\/m\.me\/anas\.store" target="_blank" rel="noopener noreferrer"><svg [^>]*aria-hidden="true"[\s\S]*?<\/svg>Message the store<\/a>/);
+  assert.ok(!paid.includes("#store-contact"));
+  const profile = pane(await text(await returnGet(flow(one(status("paid")), { site: { ...SHOP, facebook_url: "https://facebook.com/profile.php?id=1" } }))), "paid");
+  assert.ok(profile.includes('href="#store-contact">Contact the store</a>') && !profile.includes("m.me") && !profile.includes("Message the store"));
+  const none = pane(await text(await returnGet(flow(one(status("paid")), { site: { ...SITE, facebook_url: "" } }))), "paid");
+  assert.ok(none.includes("Contact the store") && !none.includes("#store-contact") && !none.includes("m.me"));
+  const other = await text(await returnGet(flow(one(status("waiting")), { site })));
+  assert.ok(!pane(other, "waiting").includes("m.me") && pane(other, "waiting").includes('<a href="#store-contact">Contact the store</a>'), "other panes keep their contact line");
 });

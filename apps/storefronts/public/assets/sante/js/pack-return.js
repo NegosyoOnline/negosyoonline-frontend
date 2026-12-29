@@ -15,6 +15,20 @@ for(var i=0;i<panes.length;i++){panes[i].hidden=panes[i].getAttribute("data-stat
 var c=root.querySelector("[data-continue]");
 if(c){c.hidden=!(body&&body.pay_url);}
 }
+/* The order box, from the paid answer's own strings, as text. A row without a value stays hidden. */
+function fill(paid){
+var box=root.querySelector("[data-paid-box]");
+if(!box){return;}
+var rows=box.querySelectorAll("[data-paid-row]"),any=false;
+for(var i=0;i<rows.length;i++){
+var v=paid&&paid[rows[i].getAttribute("data-paid-row")];
+v=typeof v==="string"?v:"";
+rows[i].querySelector("dd").textContent=v;
+rows[i].hidden=!v;
+if(v){any=true;}
+}
+box.hidden=!any;
+}
 function next(){
 if(done||tries>=40){return;}
 clearTimeout(timer);
@@ -24,7 +38,7 @@ function read(b){
 var s=b.state;
 if(b.clean){done=true;window.location.replace(back);return;}
 if(s==="under_review"||s==="needs_attention"){done=true;window.location.href=onboarding;return;}
-if(s==="paid"){done=true;show("paid",b);if(reload){window.location.replace(back);}return;}
+if(s==="paid"){done=true;fill(b.paid);show("paid",b);if(reload){window.location.replace(back);}return;}
 if(s==="mismatch"||s==="not_accepted"||s==="no_invoice"){done=true;show(s,b);return;}
 if(s==="expired"){show("expired",b);}
 if(s==="waiting"){show(failed?"failed":"waiting",b);}

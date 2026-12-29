@@ -32,7 +32,7 @@
   var menu = null; /* the open header menu: {wrap, button, panel} */
 
   function inside(node, box) { while (node) { if (node === box) return true; node = node.parentNode; } return false; }
-  function popupOpen() { return !!menu || !!(document.querySelector && document.querySelector(".ss-overlay, .cb-ov")); }
+  function popupOpen() { return !!menu || !!(document.querySelector && document.querySelector(".ss-overlay, .cb-ov, .ib-bk-dlg")); }
   function place() {
     if (!menu || !menu.button.getBoundingClientRect) return;
     var r = menu.button.getBoundingClientRect(), p = menu.panel, width = Math.max(200, r.width);

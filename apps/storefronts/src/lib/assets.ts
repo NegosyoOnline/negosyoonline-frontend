@@ -7,10 +7,13 @@
    Only files a page links by name are listed. Images the stylesheets load (../img/...) are not. */
 
 const VERSIONS: Record<string, string> = {
+  "js/store-inbox-msg-kit.js": "d5495927", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-broadcast.js": "8ae2be63", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-schedule.js": "6986a13c", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-marketing.js": "bdc05a81", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-messenger.js": "16ae497f", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "js/store-inbox-screens.js": "cbad66f2", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "css/pack-store-inbox-all.css": "e0a1e47f", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-screens.js": "781260ab", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "css/pack-store-inbox-all.css": "f3749893", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-ticket.js": "574c56c6", // the combined Inbox (ClickUp z8uq9n1kk7)
   "img/twc-share-1200x630.jpg": "a7230a87", // TWC share image (ClickUp z8uq9mte7t)
   "img/twc-touch-180.png": "e039027f", // TWC touch icon (ClickUp z8uq9mte7t)

@@ -8,7 +8,7 @@ import { makeDocument } from "./dom.mjs";
 const PUBLIC = path.join(import.meta.dirname, "..", "public", "assets", "sante", "js");
 export const tick = async () => { for (let i = 0; i < 25; i++) await new Promise((r) => setImmediate(r)); };
 
-export function page({ scripts, routes = {}, search = "", hash = "", extra = {} }) {
+export function page({ scripts, routes = {}, search = "", hash = "", extra = {}, globals = {} }) {
   const document = makeDocument();
   const el = (tag, attrs, parent) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent.appendChild(n); return n; };
   const app = el("div", { id: "pp-dash-store-inbox", class: "sms-app so-inbox", "data-combined": "1" }, document.body);
@@ -38,6 +38,7 @@ export function page({ scripts, routes = {}, search = "", hash = "", extra = {} 
     window, document, location, history, fetch, localStorage: storage, sessionStorage: storage, console: { log, warn: log, error: log, info: log },
     setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return t; }, clearTimeout, setInterval: (fn, ms) => { const t = setInterval(fn, ms); t.unref(); return t; }, clearInterval, URLSearchParams, Promise, Intl,
     CustomEvent: class { constructor(type) { this.type = type; } }, Event: class { constructor(type) { this.type = type; } },
+    FormData, File, ...globals,
   });
   document.dispatchEvent = (e) => { document.fire(e.type); return true; };
   window.document = document;

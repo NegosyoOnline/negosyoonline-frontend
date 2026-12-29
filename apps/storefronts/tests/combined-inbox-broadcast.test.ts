@@ -591,13 +591,14 @@ test("F16: however often the server names another missing picture, the reading s
   assert.equal(pics(t).length, 0);
 });
 
-test("F17: only the cancel popup is marked, and its buttons stay on one line", async () => {
+test("F17: the cancel and the Stop popup are each marked for their one-line buttons", async () => {
   const t = await sched({ [`GET ${S}/`]: [listOf([row("a"), row("b", { state: "sending", size: 3, sent: 1, waiting: 2 })])], [`GET ${B}/b/`]: [{ body: row("b", { state: "sending", size: 3, sent: 1, waiting: 2 }) }] });
   await t.click("Cancel");
   assert.ok(t.byClass("ib-bk-dlg")[0].classList.contains("cb-cancel"));
   await t.click("Keep it");
   await t.click("Stop");
   assert.ok(!t.byClass("ib-bk-dlg")[0].classList.contains("cb-cancel"));
+  assert.ok(t.byClass("ib-bk-dlg")[0].classList.contains("cb-stop"));
 });
 
 /* ---- contract 3, R2 and R4 ---- */

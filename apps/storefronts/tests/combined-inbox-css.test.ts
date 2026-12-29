@@ -35,8 +35,8 @@ test("with the Contact panel open, 1100 to 1399 wide, the conversation head is t
   assert.match(block(1100, 1259), new RegExp(head + String.raw` \.ib-av\{display:none\}`));
 });
 
-test("the cancel popup's buttons never wrap on a phone", () => {
-  assert.match(CSS, /@media \(width < 480px\)\{#view-inbox \.ib-bk-dlg\.cb-cancel \.ib-bk-dlg-btns \.no-btn\{padding-left:8px;padding-right:8px;white-space:nowrap\}/);
+test("the cancel and the Stop popups' buttons never wrap on a phone", () => {
+  assert.match(CSS, /@media \(width < 480px\)\{#view-inbox \.ib-bk-dlg:is\(\.cb-cancel,\.cb-stop\) \.ib-bk-dlg-btns \.no-btn\{padding-left:8px;padding-right:8px;white-space:nowrap\}/);
 });
 
 /* 360 wide with a 15px scrollbar left 175px for the date; the longest label the list can offer, "Tomorrow, Mon, May 10", is 182px at 16px Open Sans. The box's side padding (48px) gives up 12px. */

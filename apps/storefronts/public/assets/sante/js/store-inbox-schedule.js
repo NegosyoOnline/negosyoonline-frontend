@@ -250,7 +250,7 @@
     var asked = K.popup(pane, cancel ? "Cancel the message scheduled for " + K.when(q.item.scheduled_at) + "?" : "Stop sending this message?",
       cancel ? [] : [h("p", "ib-bk-dlg-t", "People it has not reached yet will not get it.")], cancel ? "Keep it" : "Keep sending", cancel ? "Yes, cancel it" : "Stop sending",
       function () { S.confirm = null; draw(); focusMk(opener); }, function () { end(q); });
-    if (cancel) asked.yes.parentNode.parentNode.parentNode.classList.add("cb-cancel");
+    asked.yes.parentNode.parentNode.parentNode.classList.add(cancel ? "cb-cancel" : "cb-stop");
   }
   /* Cancel (before it starts) or Stop (after). The one that lost the race says so, and the row is read again. */
   function end(q) {

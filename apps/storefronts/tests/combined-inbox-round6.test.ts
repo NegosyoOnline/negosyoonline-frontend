@@ -117,7 +117,7 @@ test("D3 an old failed message with no known code: not told to 'Try again' as if
   const th={body:{ref:"fm_1",channel:"messenger",display_name:"Ana",status:"open",unread:false,reply:{open:true,reason:""},reply_window:{open:true,closes_at:"2099-01-01T00:00:00+00:00"},messages:[{id:"1",direction:"out",text:"Hey",at:"2026-01-01T02:00:00+00:00",attachments:[],delivery_state:"failed",error_code:null,reply_key:"rabcdefgh"}],replies:[]}};
   const t=await open({[`GET ${C}/fm_1/`]:[th]});t.all((n:any)=>n.getAttribute("data-ref")==="fm_1")[0].fire("click");await tick();const c=t.all((n:any)=>n.classList.contains("ib-msg-out"))[0].textContent;assert.doesNotMatch(c,/Try again/);assert.match(c,/Failed(?!:)/);});
 test("E1 an older conversation read lands after the newer one: the sent message stays on the page",async()=>{
-  const m=(o:any)=>({attachments:[],delivery_state:"",reply_key:null,...o});let key="";const base={ref:"fm_1",channel:"messenger",display_name:"Ana",status:"open",unread:false,reply:{open:true,reason:""},reply_window:{open:true,closes_at:"2099-01-01T00:00:00+00:00"},replies:[]};
+  const m=(o:any)=>({attachments:[],delivery_state:"",reply_key:null,...o});const base={ref:"fm_1",channel:"messenger",display_name:"Ana",status:"open",unread:false,reply:{open:true,reason:""},reply_window:{open:true,closes_at:"2099-01-01T00:00:00+00:00"},replies:[]};
   const hi=m({id:"1",direction:"in",text:"Hi",at:"2026-01-01T02:00:00+00:00"}),hi0=m({id:"0",direction:"in",text:"Earlier",at:"2026-01-01T01:00:00+00:00"});
   const mine=m({id:"2",direction:"out",text:"My answer",at:"2026-01-01T02:01:00+00:00",delivery_state:"sent"});const newer={body:{...base,messages:[hi,mine]}};
   const t=await open({[`GET ${C}/fm_1/`]:[{body:{...base,messages:[hi]}},{body:{...base,messages:[hi0,hi]}},newer],[`POST ${C}/fm_1/reply/`]:[{body:{state:"sent",error_code:"",message_id:"2",created_at:"2026-01-01T02:01:00+00:00"}}]});
@@ -125,3 +125,28 @@ test("E1 an older conversation read lands after the newer one: the sent message 
   const h=t.hold(/GET .*fm_1\//);await t.pass();/* the poll's read, asked before the send */ await t.type("My answer");
   const old=t.hold(/never/);await old.release();const only=h;const real=only.n();assert.equal(real,1);
   /* the later reads are not held */ h.re=/^$/ as any;await t.click("Send");assert.match(t.shown(),/My answer/);await h.release();const b=t.all((n:any)=>n.classList.contains("ib-msg-out")).map((n:any)=>n.textContent);assert.ok(b.some((x:string)=>x.includes("My answer")),JSON.stringify(b));});
+/* ---- the builder's own cases ---- */
+test("G1 broadcast: the text changed while the send is on its way, then no certain answer: no promise", async () => {
+  const t = await open({ [`GET ${B}/latest/`]: [{ body: { broadcast: null, messenger_image_available: true } }], [`GET ${B}/audience/`]: [aud()], [`POST ${B}/`]: ["offline"] }, "?screen=msg-bulk");
+  await t.type("Offer"); await t.click("Preview"); const h = t.hold(/POST .*broadcasts\/$/); await t.click("Send now"); await t.type("Another offer"); await h.release();
+  assert.ok(t.shown().includes(CHANGED_BC), t.shown()); assert.doesNotMatch(t.shown(), /will not go out twice/);
+});
+test("G1 schedule: the date or time changed after no certain answer changes the words; an unchanged second press keeps the key and the words", async () => {
+  const t = await open({ [`GET ${S}/`]: [slist()], [`POST ${S}/`]: ["offline"] }, "?screen=msg-schedule");
+  await t.click("Schedule message"); await t.type("Mine"); await t.click("Schedule"); await t.click("Schedule");
+  assert.equal(t.posts(`${S}/`)[0].body.request_id, t.posts(`${S}/`)[1].body.request_id);
+  assert.match(t.shown(), /will not be saved twice/);
+  const time = t.all((n: any) => n.tagName === "SELECT")[1]; time.value = time.children[1].value; time.fire("change"); await tick();
+  assert.ok(t.shown().includes(CHANGED_SC), t.shown()); assert.doesNotMatch(t.shown(), /saved twice/);
+});
+test("G8 Refresh during the limit puts back the rows with the filters they were read with, and reads again a minute later", async () => {
+  const t = await open({ [`GET ${C}/`]: [listed(row("fm_1")), LIMIT, listed(row("fm_1"), row("fm_2"))] });
+  t.all((n: any) => n.tagName === "BUTTON" && /refresh/i.test(n.getAttribute("aria-label") || n.textContent))[0].fire("click"); await tick();
+  assert.match(t.shown(), /Name fm_1/); assert.doesNotMatch(t.shown(), /Name fm_2/);
+  await t.pass(); assert.match(t.shown(), /Name fm_2/);
+});
+test("G4 SMS settings: the phone card keeps what it shows when Refresh gets a 429, and asks again", async () => {
+  const phone = { body: { server_address: "https://api.example.test", device: null, step_up: { channels: [] } } };
+  const t = await open({ "GET sms-gateway/": [phone, LIMIT, phone] }, "?screen=sms-settings");
+  await t.click("Refresh"); assert.match(t.shown(), /Pair my phone/); const n = t.gets("sms-gateway/"); await t.pass(); assert.equal(t.gets("sms-gateway/"), n + 1);
+});

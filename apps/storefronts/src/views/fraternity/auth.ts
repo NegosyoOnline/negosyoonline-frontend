@@ -6,12 +6,16 @@ function frame(name: string, title: string, box: Markup, status = 200): Response
   return page(`${title} · ${name}`, html`<div class="login-layout"><section class="login-left">${brand(name, "/")}<div class="copy"><div class="label">Members only · Across generations</div><p class="headline">Welcome<br>back to the <span>brotherhood.</span></p><p>Reconnect with the people who shaped your journey. Stay part of our fraternity, no matter where you are.</p><div class="rule"></div></div><div class="bottom">GOD FIRST &nbsp; · &nbsp; A lifelong bond</div></section><main class="login-main"><a class="back" href="/">‹ Back to home</a><div class="login-box">${box}<div class="bottomline">Private portal for verified members only.</div></div></main></div>`, status);
 }
 
+/* The same words for everyone, so they say nothing about whether a number is known. */
+const noText = html`<p class="small subtle">No text message? A mobile number that is not confirmed yet gets no code. You can use your email address instead.</p>`;
+
 const help = html`<div class="helpbox">${icon("◎")}<div><b>First time here?</b><p>Already a fraternity member? Claim your existing account and get verified by an administrator.</p><a class="textlink small" href="/claim">Claim my account</a></div></div>`;
 
 export function signInPage(name: string, o: { contact?: string; keep?: boolean; notice?: Notice } = {}, status = 200): Response {
   return frame(name, "Member login", html`<h1>Member login</h1><p class="subtle">Sign in with your registered email or mobile number.</p>${notices(o.notice)}
 <form method="post" action="/login">${hidden("action", "request")}
 ${input({ id: "contact", name: "contact", label: "Email or mobile number", value: o.contact, required: true, max: LIMITS.email, autocomplete: "username", placeholder: "Enter your email or mobile", notice: o.notice })}
+${noText}
 <div class="row remember"><label class="check"><input type="checkbox" name="keep" value="1"${o.keep ? html` checked` : ""}> Keep me signed in</label></div>
 <button class="button full" type="submit">Sign in</button></form>${help}`, status);
 }
@@ -27,7 +31,7 @@ const resend = (action: string, seconds: number, extra: Markup) => html`<form me
 
 export function signInCodePage(name: string, o: { message: string; keep: boolean; wait: number; notice?: Notice }, status = 200): Response {
   const extra = html`${hidden("keep", o.keep ? "1" : "")}${hidden("message", o.message)}${hidden("wait", o.wait)}`;
-  return frame(name, "Enter your code", html`<h1>Enter your code</h1><p class="subtle">${o.message}</p>${notices(o.notice)}${codeForm("/login", extra, "Sign in", o.notice)}
+  return frame(name, "Enter your code", html`<h1>Enter your code</h1><p class="subtle">${o.message}</p>${noText}${notices(o.notice)}${codeForm("/login", extra, "Sign in", o.notice)}
 ${resend("/login", o.wait, html`${hidden("keep", o.keep ? "1" : "")}${hidden("message", o.message)}`)}<p class="after"><a class="textlink small" href="/login">Use another email or mobile number</a></p>`, status);
 }
 

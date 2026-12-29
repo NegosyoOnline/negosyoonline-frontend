@@ -120,7 +120,8 @@ export async function accountPost(ctx: Ctx, form: FormData): Promise<Response> {
   const masked = field(form, "masked").slice(0, 120);
   const wait = whole(field(form, "wait")) ?? 0;
   const value = field(form, "value").slice(0, 254);
-  const contact = (step: ContactStep["step"], o: Partial<ContactStep> = {}): ContactStep => ({ kind, step, masked, wait, value, ...o });
+  const confirm = kind === "mobile" && field(form, "confirm") === "1";
+  const contact = (step: ContactStep["step"], o: Partial<ContactStep> = {}): ContactStep => ({ kind, step, masked, wait, value, confirm, ...o });
   const failed = (step: ContactStep["step"], outcome: { notice: Notice; status: number }) => show({ contact: contact(step, { notice: outcome.notice }) }, outcome.status);
 
   if (action === "gate-send") {

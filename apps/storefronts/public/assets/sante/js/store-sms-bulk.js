@@ -544,7 +544,8 @@
         if (!res.ok) { toast(refusal(res, "We could not stop it. Please try again."), "", "error"); /* not_running: it ended on its own; read again */ if (res.status === 409) { st.aud = null; readStatus(); return; } draw(); return; }
         ui.say("Sending stopped.");
         st.note = "Sending was stopped. Texts already with your phone may still go out."; st.aud = null;
-        st.status.active_batch = null; readStatus(); loadHistory(null, true);
+        st.status.active_batch = null; answered(Object.assign({}, b, { state: "stopped" }, res.data && res.data.id ? res.data : null)); if (lim) draw();
+        readStatus(); loadHistory(null, true);
       });
     }
 
@@ -724,7 +725,13 @@
         }
         var n = num(b.continue_count);
         toast("Sending continued.", n > 0 ? plural(n, "text goes", "texts go") + " out from your phone." : "Your texts go out from your phone."); ui.say("Sending continued.");
-        st.aud = null; refreshAll();
+        st.aud = null;
+        if (lim) {
+          var on = Object.assign({}, b, { state: "waiting" }, res.data && res.data.id ? res.data : null, { can_continue: false });
+          answered(on); if (active(on)) { st.status.active_batch = on; schedulePoll(); }
+          draw();
+        }
+        refreshAll();
       });
     }
     function refreshAll() {
@@ -762,27 +769,33 @@
           toast(refusal(res, "The batch could not be started."), "", "error"); draw(); return;
         }
         st.key = null; st.text = ""; st.preview = null; st.prevErr = ""; st.testNote = ""; st.note = ""; st.aud = null;
-        st.status.active_batch = res.data; st.view = "main";
+        st.status.active_batch = res.data; st.view = "main"; answered(res.data);
         toast("Sending started.", "Your texts go out from your phone."); ui.say("Sending started.");
         draw(); schedulePoll(); loadHistory(null, true);
       });
     }
 
     /* ----- history: the table and the details that open under a row ----- */
+    /* Combined page only: the batch just sent, stopped or continued is shown in its new state at once, also when the reads that follow are refused. */
+    function answered(row) {
+      if (!lim) return;
+      lim.hush();
+      if (row && row.id) st.hist.items = lim.put(st.hist.items, row, function () { return true; });
+    }
     function loadHistory(cursor, reset) {
       var shown = st.hist;
-      if (reset) st.hist = { items: [], next: null, loading: true, failed: false };
+      /* combined page: the rows shown (with what was just answered) stay while the history is read again */
+      if (reset) st.hist = { items: lim ? shown.items : [], next: lim ? shown.next : null, loading: true, failed: false };
       var h0 = st.hist; h0.loading = true; h0.failed = false;
       D.call("GET", b0 + "batches/?limit=20" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), null, true).then(function (res) {
         if (!aliveRes(res) || st.hist !== h0) return;
         if (res.status === 404) { gone(); return; }
         h0.loading = false;
         if (lim && lim.hit(res)) {
-          if (reset) { h0.items = shown.items; h0.next = shown.next; }
-          h0.failed = true; h0.why = lim.words(res); if (h0.items.length) lim.say(res);
+          h0.failed = true; h0.why = lim.words(res); h0.reread = reset; if (h0.items.length) lim.say(res);
           lim.later("history", function () { if (!st.dead && st.hist === h0) loadHistory(cursor, reset); });
-        } else if (!res.ok || !res.data) h0.failed = true;
-        else { if (lim) lim.ok("history"); h0.items = h0.items.concat(Array.isArray(res.data.items) ? res.data.items : []); h0.next = res.data.next_cursor || null; }
+        } else if (!res.ok || !res.data) { h0.failed = true; if (reset) { h0.items = []; h0.next = null; } }
+        else { if (lim) lim.ok("history"); var got = Array.isArray(res.data.items) ? res.data.items : []; h0.items = reset ? got : h0.items.concat(got); h0.next = res.data.next_cursor || null; }
         if (st.view === "main") draw();
       });
     }
@@ -817,7 +830,7 @@
       });
       tbl.appendChild(tb); box.appendChild(tbl); card.appendChild(box);
       if (hs.next) card.appendChild(ui.btn("Show more", "ghost", function (x) { ui.busy(x, true); loadHistory(hs.next, false); }));
-      else if (hs.failed) card.appendChild(h("p", "pm-meta", "We could not load more."));
+      else if (hs.failed && !hs.reread) card.appendChild(h("p", "pm-meta", "We could not load more.")); /* a refused re-read of the rows shown asked for no more */
     }
     function toggle(b) {
       /* One batch open at a time (round 10): opening another discards the previous detail (a late load of it finds st.open changed and does nothing); Hide closes. */

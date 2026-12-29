@@ -12,7 +12,7 @@
 
   function screen(host, ui) {
     var D = ui.D, h = ui.h, add = ui.add, b0 = base(ui.site), NB = root.NOStoreEmailBulk;
-    var st = { view: "list", items: [], next: null, loading: true, failed: false, dead: false, confirm: null, note: "", form: null };
+    var st = { view: "list", items: [], next: null, loading: true, failed: false, dead: false, confirm: null, note: "", form: null, acted: 0 };
     var lim = root.NOInboxLimit && root.NOInboxLimit.keeper(); /* the combined page's read limit; null for every other store */
     function stop() { st.dead = true; if (lim) lim.stop(); if (st.form) { st.form.stop(); st.form = null; } }
     function aliveRes(res) { return !st.dead && !(res && res.status === 401); }
@@ -21,10 +21,10 @@
     /* The list holds scheduled and past batches together, so read pages (100 at a time) and follow next_cursor until it ends or 20 scheduled emails are found (the most a store can have). */
     function load(cursor, reset) {
       if (reset) { st.loading = true; st.failed = false; }
-      var found = [], pages = 0;
+      var found = [], pages = 0, acted = st.acted;
       function page(cur) {
         D.call("GET", b0 + (cur ? "?limit=100&cursor=" + encodeURIComponent(cur) : "?limit=100"), null, true).then(function (res) {
-          if (!aliveRes(res)) return;
+          if (!aliveRes(res) || acted !== st.acted) return; /* asked before a change was answered: older than what is shown */
           if (res.status === 404) { stop(); ui.gone(); return; }
           if (lim && lim.hit(res)) {
             st.loading = false; st.failed = true; st.why = lim.words(res); if (st.items.length) lim.say(res);
@@ -45,6 +45,15 @@
         });
       }
       page(cursor || null);
+    }
+    /* Combined page only: what was just answered shows at once, also when the list cannot be read. `row` null: it is no longer scheduled. */
+    function answered(id, row) {
+      if (!lim) return;
+      lim.hush(); st.acted++;
+      var old = st.items.filter(function (x) { return x.id === id; })[0];
+      if (!row || (row.state && row.state !== "scheduled")) { st.items = st.items.filter(function (x) { return x.id !== id; }); return; }
+      var next = Object.assign({ state: "scheduled" }, old || {}, row);
+      if (next.id) st.items = lim.put(st.items, next, function (x) { return String(x.scheduled_at || "") > String(next.scheduled_at || ""); });
     }
     function draw() {
       if (st.dead || st.view !== "list") return;
@@ -109,6 +118,7 @@
         if (res.ok || (res.status === 409 && (BU.codeOf(res) === "already_started" || BU.codeOf(res) === "not_running"))) {
           st.note = res.ok ? "" : BU.refusal(res, BU.FALLBACK.already_started);
           if (res.ok) { toast("The scheduled email was cancelled."); ui.say("Scheduled email cancelled."); }
+          answered(b.id, null);
           load(null, true); draw(); return;
         }
         toast(BU.refusal(res, "We could not cancel it. Please try again."), "", "error");
@@ -133,7 +143,10 @@
       var body = h("div", "ib-bk ib-bk-page"); host.appendChild(body);
       st.form = NB.composer(body, ui, { schedule: true, edit: edit,
         cancel: function () { st.form = null; st.view = "list"; draw(); },
-        done: function () { st.form = null; st.view = "list"; st.note = ""; load(null, true); draw(); } });
+        done: function (b) {
+          st.form = null; st.view = "list"; st.note = "";
+          if (b) answered(b.id, b); else if (edit) answered(edit.id, null); /* none back: it had already started */
+          load(null, true); draw(); } });
     }
     draw(); load(null, true);
     return { stop: stop };

@@ -462,15 +462,16 @@
   /* ---------- the Bulk tab ---------- */
   function screen(host, ui) {
     var D = ui.D, h = ui.h, add = ui.add, b0 = base(ui.site);
-    var st = { view: "main", items: [], next: null, loading: true, failed: false, dead: false, poll: null, note: "", form: null };
+    var st = { view: "main", items: [], next: null, loading: true, failed: false, dead: false, poll: null, note: "", form: null, acted: 0 };
     var lim = root.NOInboxLimit && root.NOInboxLimit.keeper(); /* the combined page's read limit; null for every other store */
     function stop() { st.dead = true; if (lim) lim.stop(); if (st.poll) { clearTimeout(st.poll); st.poll = null; } if (st.form) { st.form.stop(); st.form = null; } }
     function aliveRes(res) { return !st.dead && !(res && res.status === 401); }
     function blocked() { var s = ui.sender ? ui.sender() : null; return !!s && s.ready === false; }
     function load(cursor, reset) {
       if (reset) { st.loading = true; st.failed = false; }
+      var acted = st.acted;
       D.call("GET", b0 + (cursor ? "?cursor=" + encodeURIComponent(cursor) : "?limit=20"), null, true).then(function (res) {
-        if (!aliveRes(res)) return;
+        if (!aliveRes(res) || acted !== st.acted) return; /* asked before a send was answered: older than what is shown */
         if (res.status === 404) { stop(); ui.gone(); return; }
         st.loading = false;
         if (lim && lim.hit(res)) { /* what is shown stays; this read replaces the 5 s one until it answers */
@@ -566,7 +567,10 @@
       var body = h("div", "ib-bk ib-bk-page"); host.appendChild(body);
       st.form = composer(body, ui, { schedule: false, edit: null,
         cancel: function () { st.form = null; st.view = "main"; draw(); arm(); },
-        done: function (b) { st.form = null; st.view = "main"; st.note = ""; load(null, true); draw(); } });
+        done: function (b) {
+          st.form = null; st.view = "main"; st.note = "";
+          if (lim && b) { lim.hush(); st.acted++; if (b.id) st.items = lim.put(st.items, b, function () { return true; }); } /* combined page: it shows at once */
+          load(null, true); draw(); } });
     }
     draw(); load(null, true);
     return { stop: stop };

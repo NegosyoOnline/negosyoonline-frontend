@@ -193,13 +193,24 @@
   var LIMITED = 60000;
   function combined() { var a = app(); return !!a && a.getAttribute("data-combined") === "1"; }
   function keeper() {
-    var waits = {}, said = false;
+    var waits = {}, said = false, hushed = 0;
     function words(res) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : "Please try again."; }
     function clearWait(name) { if (waits[name]) clearTimeout(waits[name]); delete waits[name]; }
     return {
       WAIT: LIMITED, words: words,
       hit: function (res) { return !!res && res.status === 429 && combined(); },
-      say: function (res) { if (!said && D.toast) D.toast("That did not work", words(res), "error"); said = true; },
+      say: function (res) { if (!said && Date.now() >= hushed && D.toast) D.toast("That did not work", words(res), "error"); said = true; },
+      /* something the owner did was just answered as done: a limited read that follows says nothing, so it does not read as "it failed" */
+      hush: function () { hushed = Date.now() + LIMITED; },
+      /* the answered row in its place in the rows shown; a new one goes before the first row `before` picks, else last */
+      put: function (items, row, before) {
+        var out = items.slice(), at = -1, i;
+        for (i = 0; i < out.length; i++) if (out[i].id === row.id) at = i;
+        if (at >= 0) { out[at] = row; return out; }
+        for (i = 0; i < out.length && !(before && before(out[i])); i++);
+        out.splice(i, 0, row);
+        return out;
+      },
       later: function (name, fn) { clearWait(name); waits[name] = setTimeout(function () { delete waits[name]; fn(); }, LIMITED); },
       ok: function (name) { clearWait(name); for (var k in waits) return; said = false; },
       stop: function () { for (var k in waits) clearWait(k); }

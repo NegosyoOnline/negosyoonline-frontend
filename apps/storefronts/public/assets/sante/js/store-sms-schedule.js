@@ -258,20 +258,27 @@
     /* ----- the list ----- */
     function loadList(cursor, reset) {
       var shown = st.hist;
-      if (reset) st.hist = { items: [], next: null, loading: true, failed: false };
+      /* combined page: the rows shown (with what was just answered) stay while the list is read again */
+      if (reset) st.hist = { items: lim ? shown.items : [], next: lim ? shown.next : null, loading: true, failed: false };
       var h0 = st.hist; h0.loading = true; h0.failed = false;
       D.call("GET", b0 + "scheduled/?limit=20" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), null, true).then(function (res) {
         if (!aliveRes(res) || st.hist !== h0) return;
         if (res.status === 404) { gone(); return; }
         h0.loading = false;
         if (lim && lim.hit(res)) {
-          if (reset) { h0.items = shown.items; h0.next = shown.next; }
           h0.failed = true; h0.why = lim.words(res); if (h0.items.length) lim.say(res);
           lim.later("list", function () { if (!st.dead && st.hist === h0) loadList(cursor, reset); });
-        } else if (!res.ok || !res.data) h0.failed = true;
-        else { if (lim) lim.ok("list"); h0.items = h0.items.concat(Array.isArray(res.data.items) ? res.data.items : []); h0.next = res.data.next_cursor || null; }
+        } else if (!res.ok || !res.data) { h0.failed = true; if (reset) { h0.items = []; h0.next = null; } }
+        else { if (lim) lim.ok("list"); var got = Array.isArray(res.data.items) ? res.data.items : []; h0.items = reset ? got : h0.items.concat(got); h0.next = res.data.next_cursor || null; }
         if (st.view === "list") draw();
       });
+    }
+    /* Combined page only: the answered row is in the list at once, also when the read that follows is refused for the hourly limit. */
+    function answered(old, res, sent) {
+      if (!lim) return;
+      lim.hush();
+      var row = Object.assign({}, old || {}, sent, res.data && (res.data.batch || res.data));
+      if (row.id) st.hist.items = lim.put(st.hist.items, row, function (x) { return String(x.scheduled_at || "") > String(row.scheduled_at || ""); });
     }
     function drawList(body) {
       if (st.note) { var n = h("p", "ib-note ib-note-info"); n.setAttribute("role", "status"); n.appendChild(ui.icon("M4 5h16v11H9l-5 4z")); n.appendChild(h("span", "", st.note)); body.appendChild(n); }
@@ -331,6 +338,7 @@
           draw(); return;
         }
         st.confirm = null; st.note = "The scheduled text was cancelled."; ui.say("Scheduled text cancelled.");
+        answered(b, res, { state: "cancelled" });
         loadList(null, true); draw();
       });
     }
@@ -546,6 +554,8 @@
         if (res.status === 404) { if (editing) { st.view = "list"; st.note = "That scheduled text is no longer there."; loadList(null, true); draw(); return; } gone(); return; }
         if (!res.ok) { failed(res, x); return; }
         st.view = "list"; st.key = null; st.note = "";
+        var sent = { text: body.text, state: "scheduled" }; if (body.scheduled_at) sent.scheduled_at = body.scheduled_at;
+        answered(editing, res, sent);
         toast(editing ? "Your changes were saved." : "Scheduled for " + when(body.scheduled_at) + " (Manila time).");
         ui.say(editing ? "Changes saved." : "Text scheduled.");
         loadList(null, true); draw();

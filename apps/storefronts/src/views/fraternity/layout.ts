@@ -1,0 +1,153 @@
+/* The fraternity portal's own page frame, after the approved mockup (ClickUp z8uq9n1f7z). Nothing here is shared with the store's
+   pages: no store brand, icon, manifest, pixel, chat or install prompt. */
+import { html, htmlResponse, type Markup } from "../../lib/html.ts";
+import { fraternityAsset } from "../../lib/fraternity/assets.ts";
+import type { Me } from "../../lib/fraternity/types.ts";
+
+export type Notice = { error?: string; ok?: string; fields?: Record<string, string> };
+
+export function page(title: string, body: Markup, status = 200, bodyClass = ""): Response {
+  const document = html`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121411">
+<title>${title}</title>
+<link rel="icon" type="image/webp" href="${fraternityAsset("emblem.webp")}">
+<link rel="stylesheet" href="${fraternityAsset("fraternity.css")}">
+<script src="${fraternityAsset("fraternity.js")}" defer></script>
+</head>
+<body class="${bodyClass}">
+${body}
+</body>
+</html>
+`;
+  return htmlResponse(document, status);
+}
+
+export const crest = () => html`<img src="${fraternityAsset("emblem.webp")}" alt="Fraternity emblem" width="1868" height="842">`;
+
+export const brand = (name: string, href: string) => html`<a class="logo" href="${href}">${crest()}<span class="logo-text"><strong>${name}</strong><small>Members &amp; alumni</small></span></a>`;
+
+export function notices(notice: Notice | undefined): Markup {
+  return html`${notice?.error ? html`<div class="alert error" role="alert">${notice.error}</div>` : ""}${notice?.ok ? html`<div class="alert ok" role="status">${notice.ok}</div>` : ""}`;
+}
+
+export const fieldError = (notice: Notice | undefined, name: string) =>
+  notice?.fields?.[name] ? html`<p class="field-error" id="${name}-error">${notice.fields[name]}</p>` : "";
+
+export const empty = (title: string, text: string) => html`<div class="empty"><h3>${title}</h3><p>${text}</p></div>`;
+
+export const icon = (symbol: string, gold = false) => html`<span class="icon${gold ? " gold" : ""}" aria-hidden="true">${symbol}</span>`;
+
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return [parts[0], parts.length > 1 ? parts[parts.length - 1] : ""].map((p) => (p ? [...p][0].toUpperCase() : "")).join("");
+}
+
+export function avatar(person: { id: string; full_name: string; has_photo: boolean }, extra = ""): Markup {
+  return person.has_photo
+    ? html`<img class="avatar ${extra}" src="/members/photo/${encodeURIComponent(person.id)}" alt="">`
+    : html`<span class="avatar ${extra}" aria-hidden="true">${initials(person.full_name)}</span>`;
+}
+
+export type Option = { value: string; label: string };
+
+/** A select the page's script turns into the house dropdown (a box, a panel below it, type to filter). Without script it stays a plain
+    select, so the form still works. `placeholder` adds a first, empty choice; `filter` false keeps a short list read-only. */
+export function dropdown(o: { id: string; name: string; label: string; options: Option[]; value?: string; placeholder?: string; filter?: boolean; required?: boolean; submit?: boolean }): Markup {
+  return html`<select id="${o.id}" name="${o.name}" data-combo data-label="${o.label}"${o.filter === false ? html` data-nofilter` : ""}${o.required ? html` required` : ""}${o.submit ? html` data-autosubmit` : ""}>
+${o.placeholder !== undefined ? html`<option value="">${o.placeholder}</option>` : ""}${o.options.map((opt) => html`<option value="${opt.value}"${opt.value === (o.value ?? "") ? html` selected` : ""}>${opt.label}</option>`)}
+</select>`;
+}
+
+export const BATCHES: Option[] = Array.from({ length: 35 }, (_, i) => ({ value: String(i + 1), label: `Batch ${i + 1}` }));
+
+export function input(o: { id: string; name: string; label: string; value?: string; type?: string; required?: boolean; max?: number; hint?: string; autocomplete?: string; placeholder?: string; notice?: Notice; readonly?: boolean; inputmode?: string; accept?: string }): Markup {
+  const error = o.notice?.fields?.[o.name];
+  return html`<div class="field"><label for="${o.id}">${o.label}</label><input id="${o.id}" name="${o.name}" type="${o.type ?? "text"}" value="${o.value ?? ""}"${o.required ? html` required` : ""}${o.readonly ? html` readonly` : ""}${o.max ? html` maxlength="${o.max}"` : ""}${o.autocomplete ? html` autocomplete="${o.autocomplete}"` : ""}${o.placeholder ? html` placeholder="${o.placeholder}"` : ""}${o.inputmode ? html` inputmode="${o.inputmode}"` : ""}${o.accept ? html` accept="${o.accept}"` : ""}${error ? html` aria-invalid="true" aria-describedby="${o.name}-error"` : ""}>${o.hint ? html`<p class="hint">${o.hint}</p>` : ""}${fieldError(o.notice, o.name)}</div>`;
+}
+
+export function textarea(o: { id: string; name: string; label: string; value?: string; rows?: number; max?: number; required?: boolean; hint?: string; notice?: Notice }): Markup {
+  return html`<div class="field"><label for="${o.id}">${o.label}</label><textarea id="${o.id}" name="${o.name}" rows="${o.rows ?? 4}"${o.max ? html` maxlength="${o.max}"` : ""}${o.required ? html` required` : ""}>${o.value ?? ""}</textarea>${o.hint ? html`<p class="hint">${o.hint}</p>` : ""}${fieldError(o.notice, o.name)}</div>`;
+}
+
+export const hidden = (name: string, value: string | number) => html`<input type="hidden" name="${name}" value="${value}">`;
+
+/** Previous and next links that keep the page's own filters. */
+export function pager(url: URL, page: number, pages: number, total: number): Markup {
+  if (pages <= 1) return html``;
+  const to = (n: number) => {
+    const q = new URLSearchParams(url.search);
+    q.delete("done");
+    q.set("page", String(n));
+    return `?${q}`;
+  };
+  return html`<nav class="pager" aria-label="Pages">${page > 1 ? html`<a class="button secondary" href="${to(page - 1)}">Previous</a>` : html`<span></span>`}<span class="small subtle">Page ${page} of ${pages} · ${total} in all</span>${page < pages ? html`<a class="button secondary" href="${to(page + 1)}">Next</a>` : html`<span></span>`}</nav>`;
+}
+
+const NAV = [
+  { path: "dashboard", symbol: "▦", name: "Dashboard" },
+  { path: "members", symbol: "◎", name: "Members" },
+  { path: "events", symbol: "▣", name: "Events" },
+  { path: "announcements", symbol: "☷", name: "Announcements" },
+  { path: "heritage", symbol: "◇", name: "Our Heritage" },
+  { path: "account", symbol: "⚙", name: "Account Settings" },
+] as const;
+
+export function shell(o: { name: string; me: Me; current: string; crumb: string; body: Markup }): Markup {
+  const item = (path: string, symbol: string, label: string) =>
+    html`<a class="nav-item${o.current === path ? " active" : ""}" href="/${path}"${o.current === path ? html` aria-current="page"` : ""}><span class="nav-icon" aria-hidden="true">${symbol}</span>${label}</a>`;
+  return html`<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+<aside class="sidebar">${brand(o.name, "/dashboard")}
+<nav aria-label="Member portal"><div class="nav-label">Member portal</div>${NAV.map((n) => item(n.path, n.symbol, n.name))}${o.me.role === "admin" ? item("admin", "★", "Admin") : ""}</nav>
+<div class="sidebar-bottom"><form method="post" action="/signout"><button class="nav-item plain" type="submit"><span class="nav-icon" aria-hidden="true">↪</span>Sign out</button></form>
+<div class="person">${avatar({ id: o.me.id, full_name: o.me.full_name, has_photo: o.me.has_photo }, "small")}<div><strong>${o.me.full_name}</strong><span>Batch ${o.me.batch}</span></div></div></div>
+</aside>
+<div class="main-area">
+<header class="topbar"><div class="crumb">Member Portal &nbsp;/&nbsp; <b>${o.crumb}</b></div><div class="topright"><a class="search-bar" href="/members">⌕ &nbsp; Find a member</a><a class="bell" href="/announcements" aria-label="Announcements">🔔</a><a href="/account" aria-label="Account Settings">${avatar({ id: o.me.id, full_name: o.me.full_name, has_photo: o.me.has_photo }, "small")}</a></div></header>
+<main class="content" id="main">${o.body}</main>
+</div>
+</div>`;
+}
+
+export const heading = (title: string, text: string, action?: Markup) =>
+  html`<div class="welcome"><div><h1>${title}</h1><p>${text}</p></div>${action ?? ""}</div>`;
+
+export const publicFooter = () => html`<footer class="footer"><div class="wrap"><span>© Broadsword Clan</span><a href="/privacy-policy">Privacy Policy</a></div></footer>`;
+
+/** The fraternity's own 404, and the two answers when something is wrong. */
+export function notFound(name: string): Response {
+  return page(`Page not found · ${name}`, html`<main class="message">${brand(name, "/")}<h1>Page not found</h1><p>The page you asked for is not here.</p><a class="button" href="/">Go to the home page</a></main>`, 404, "dark");
+}
+
+export function unavailable(name: string, retry: string): Response {
+  const response = page(`${name}`, html`<main class="message">${brand(name, "/")}<h1>We could not load this page</h1><p>Please try again in a minute.</p><a class="button" href="${retry}">Try again</a></main>`, 503, "dark");
+  response.headers.set("Retry-After", "60");
+  return response;
+}
+
+export function forbidden(name: string): Response {
+  return page(`Not allowed · ${name}`, html`<main class="message">${brand(name, "/")}<h1>That request was not allowed</h1><p>Open the page again and try once more.</p><a class="button" href="/">Go to the home page</a></main>`, 403, "dark");
+}
+
+const MANILA = "Asia/Manila";
+
+export function when(iso: string | null | undefined, withTime = true): string {
+  const date = iso ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-PH", { timeZone: MANILA, dateStyle: "medium", ...(withTime ? { timeStyle: "short" } : {}) }).format(date);
+}
+
+/** An ISO instant as the value of a datetime-local box, in Manila time. */
+export function localValue(iso: string | null | undefined): string {
+  const date = iso ? new Date(iso) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 16);
+}
+
+/** The value of a datetime-local box, which the page says is Manila time, as ISO 8601; "" stays undefined. */
+export const manilaIso = (value: string) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00+08:00` : value || undefined);

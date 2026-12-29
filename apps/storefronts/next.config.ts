@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { twcHomeVideoCdnHost } from "./src/lib/env.ts";
 import { localMediaOrigin, localStreamOrigin } from "./src/lib/local-media.ts";
+import { fraternityHeaders, fraternityHosts, fraternityRewrites } from "./src/lib/fraternity/hosts.ts";
 
 /* Storefront pages are finished HTML from route handlers (src/app), with the approved CSS,
    JS and images served from /public. No page carries an inline script, so script-src stays
@@ -106,7 +107,8 @@ const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   /* No page uses the image optimizer, so its address answers the neutral 404 as well. */
   async rewrites() {
-    return { beforeFiles: [{ source: "/_next/image", destination: "/_next/no-such-page" }], afterFiles: [], fallback: [] };
+    /* A fraternity host (STOREFRONT_FRATERNITY_HOSTS) is served by its own internal tree (ClickUp z8uq9n1f7z); no other host matches. */
+    return { beforeFiles: [{ source: "/_next/image", destination: "/_next/no-such-page" }, ...fraternityRewrites(fraternityHosts())], afterFiles: [], fallback: [] };
   },
   async headers() {
     return [
@@ -167,6 +169,7 @@ const nextConfig: NextConfig = {
         source: "/assets/(.*)",
         headers: [{ key: "Cache-Control", value: "public, max-age=3600, must-revalidate" }],
       },
+      ...fraternityHeaders(fraternityHosts()),
     ];
   },
 };

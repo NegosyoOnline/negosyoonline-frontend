@@ -87,13 +87,21 @@ export async function roster(ctx: Ctx, me: Me, form: FormData | null): Promise<R
   return redirect("/admin/roster");
 }
 
+const CLAIM_GONE = "This claim was changed or already decided. Please check the list again.";
+
+/* A claim the claimant replaced has a new id, so a decision from an older screen finds nothing: say that on the list. */
+const onClaim = async (result: Promise<Result<unknown>>): Promise<Result<unknown>> => {
+  const answer = await result;
+  return answer.state === "notfound" ? { state: "refused", status: 404, code: "not_found", message: CLAIM_GONE, fields: {} } : answer;
+};
+
 export async function claims(ctx: Ctx, me: Me, form: FormData | null): Promise<Response> {
   const state = oneOf(query(ctx, "state"), ["approved", "rejected"]) || "pending";
   const view = async (notice?: Notice, status = 200) => people.claimsPage(admin(ctx, me), state, read(ctx, await list<people.Claim>(ctx, "admin/claims/", { state: state === "pending" ? undefined : state })), notice, status);
   if (!form) return view(doneNotice(ctx));
   const id = field(form, "id");
-  if (field(form, "action") === "approve") return act(ctx, call("admin/claims/approve/", { ...auth(ctx), id, roster_id: field(form, "roster_id") || undefined }, ["member"]), "approved", view);
-  if (field(form, "action") === "reject") return act(ctx, call("admin/claims/reject/", { ...auth(ctx), id, reason: field(form, "reason") }, ["claim"]), "rejected", view);
+  if (field(form, "action") === "approve") return act(ctx, onClaim(call("admin/claims/approve/", { ...auth(ctx), id, roster_id: field(form, "roster_id") || undefined }, ["member"])), "approved", view);
+  if (field(form, "action") === "reject") return act(ctx, onClaim(call("admin/claims/reject/", { ...auth(ctx), id, reason: field(form, "reason") }, ["claim"])), "rejected", view);
   return redirect("/admin/claims");
 }
 

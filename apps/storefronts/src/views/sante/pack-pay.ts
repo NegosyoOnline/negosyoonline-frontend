@@ -161,9 +161,13 @@ export function returnDocument(c: PackCtx, m: ReturnModel): Markup {
     if (m.pane === "paid" && !value) return "";
     return html`<div data-paid-row="${key}"${value ? "" : html` hidden`}><dt>${label}</dt><dd>${value}</dd></div>`;
   })}</dl>` : "";
-  const help = m.messenger_url
+  const contact = m.messenger_url
     ? html`<a class="btn ghost" href="${m.messenger_url}" target="_blank" rel="noopener noreferrer">${MESSENGER}${WORDS.message}</a>`
-    : hasContact ? html`<a class="btn ghost" href="#store-contact">${WORDS.contact}</a>` : html`<p>${WORDS.contact}.</p>`;
+    : hasContact ? html`<a class="btn ghost" href="#store-contact">${WORDS.contact}</a>` : "";
+  const help = contact || html`<p>${WORDS.contact}.</p>`;
+  /* The panes that already say "contact the store" in words: the same button below them, or nothing (z8uq9n1hun). */
+  const contactBelow = contact ? html`
+<div class="pp-pay-help">${contact}</div>` : "";
   return packDocument(c, {
     title: "Your payment",
     noPolicyPopup: !!m.ref || m.byRef,
@@ -197,20 +201,20 @@ ${help}
 </div>`)}${pane("failed", html`
 <h1>${WORDS.failedTitle}</h1>
 <p>${WORDS.failedLine}</p>
-${m.byRef ? "" : html`<a class="btn" data-continue href="${PAY_PATH}"${m.canPay ? "" : html` hidden`}>${WORDS.continuePay}</a>`}`)}${pane("expired", html`
+${m.byRef ? "" : html`<a class="btn" data-continue href="${PAY_PATH}"${m.canPay ? "" : html` hidden`}>${WORDS.continuePay}</a>`}${contactBelow}`)}${pane("expired", html`
 <h1>${WORDS.expiredTitle}</h1>
 <p>${WORDS.expiredLine}</p>
-${form("again", WORDS.again)}`)}${pane("unknown", html`
+${form("again", WORDS.again)}${contactBelow}`)}${pane("unknown", html`
 <h1>${WORDS.unknownTitle}</h1>
 <p>${WORDS.unknownLine}</p>
 ${login}
 ${trouble}`)}${pane("mismatch", html`
 <h1>${WORDS.reviewTitle}</h1>
-<p>${WORDS.reviewLine}</p>`)}${pane("no_invoice", html`
+<p>${WORDS.reviewLine}</p>${contactBelow}`)}${pane("no_invoice", html`
 <div class="note bad" role="alert">${MSG_NOT_AVAILABLE_NOW}</div>
 <p>Your order is saved. Try again in a moment.</p>
 ${m.byRef ? "" : form("retry", "Try again")}`)}${pane("not_accepted", html`
-<p>This payment was not accepted. Please contact the store.</p>`)}</div></div></div></div>
+<p>This payment was not accepted. Please contact the store.</p>${contactBelow}`)}</div></div></div></div>
 `,
     scripts: ["js/pack-return.js"],
   });

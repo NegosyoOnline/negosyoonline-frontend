@@ -145,9 +145,9 @@
 
   /* ---- the picture ---- */
   /* A message as it goes out: the picture first, then the text. */
-  function asSent(url, text) {
+  function asSent(url, text, made) {
     var box = h("div", "cb-sent");
-    if (url) add(box, add(h("p", "ib-bub cb-pic"), h("img", "", null, { src: url, alt: "Picture to send" })));
+    if (url) { var img = h("img", "", null, { src: url, alt: "Picture to send" }); add(box, add(h("p", "ib-bub cb-pic"), img)); if (made) made(img); }
     if (String(text || "").trim()) add(box, h("p", "ib-bub cb-msgbub", text));
     return box;
   }

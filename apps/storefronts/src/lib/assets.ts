@@ -7,9 +7,9 @@
    Only files a page links by name are listed. Images the stylesheets load (../img/...) are not. */
 
 const VERSIONS: Record<string, string> = {
-  "js/store-inbox-msg-kit.js": "2bff9cca", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-msg-kit.js": "d112cb4b", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-reply.js": "4f173a26", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "js/store-inbox-broadcast.js": "420b1690", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-broadcast.js": "068a2036", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-schedule.js": "9b1b3772", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-marketing.js": "bdc05a81", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-messenger.js": "0bc4a07d", // the combined Inbox (ClickUp z8uq9n1kk7)

@@ -53,20 +53,53 @@
 
   /* ---- reads ---- */
   /* S.view: "loading" | "closed" | "down" | "list", and the form's "asking" | "blocked" | "nope" | "empty" | "compose".
-     S.b is the broadcast being watched: the waiting or sending one (its card), else a stopped one with a message still on its way. */
+     S.b is the broadcast being watched: the waiting or sending one (its card), else one that is over with a message still on its way. */
   function good(x) { return !!x && typeof x.id === "string" && typeof x.state === "string"; }
-  /* a stopped one still counts the message that was already on its way when Stop was pressed */
-  function moving(b) { return active(b) || !!b && b.state === "stopped" && num(b.waiting) > 0; }
+  /* one that is over (stopped, ended or finished) still counts a message that is on its way: read until that is settled */
+  function moving(b) { return active(b) || !!b && num(b.waiting) > 0; }
   /* The form is never redrawn by what was read for the list. */
   function redraw() { if (S.view === "list") draw(); }
   function stopAgain() { if (S && S.again) clearTimeout(S.again); if (S) S.again = null; }
+  /* The row and the open details of one broadcast say the same. These are what both show. */
+  var SHOWN = ["state", "end_reason", "size", "sent", "skipped", "failed", "waiting", "not_sent", "partly"];
+  /* A list read brought other numbers for the open one: they go into the details at once, and the details are read again for the names (that also
+     drops a details answer still out, which is older). */
+  function followRow(rows) {
+    var o = S.open;
+    var r = o && rows.filter(function (x) { return x.id === o.id; })[0];
+    if (!r || o.d && SHOWN.every(function (k) { return o.d[k] === r[k]; })) return;
+    if (o.d) {
+      var d = {};
+      [o.d, r].forEach(function (x) { Object.keys(x).forEach(function (k) { d[k] = x[k]; }); });
+      o.d = d; o.stale = true;
+    }
+    readOpen(o);
+  }
+  /* The first page read again. Rows loaded by Show more stay under it, and Show more goes on from where it was, as long as the page's last row is one of
+     those loaded: else there could be rows missing between them, and only the page is kept. */
+  function takeFirst(page, next) {
+    var older = [];
+    if (S.paged && next && page.length) {
+      var ids = {}, at = -1, last = page[page.length - 1].id;
+      page.forEach(function (x) { ids[x.id] = true; });
+      S.items.forEach(function (x, i) { if (x.id === last) at = i; });
+      if (at >= 0) older = S.items.slice(at + 1).filter(function (x) { return !ids[x.id]; });
+    }
+    S.items = page.concat(older);
+    if (!older.length) S.next = next;
+  }
   function loadList() {
     var mine = S, run = ++mine.run, stops = mine.stops;
-    stopAgain(); mine.loadingMore = false;
+    stopAgain();
     K.call("GET", BASE).then(function (res) {
       if (S !== mine || run !== mine.run || res.status === 401) return;
       if (stops !== mine.stops) { loadList(); return; } /* asked before Stop was answered: older than what is shown */
-      if (res.status === 404) { stopPoll(); mine.view = "closed"; draw(); return; }
+      if (res.status === 404) {
+        stopPoll();
+        /* an open form is not taken away: the closed words show when the owner goes back */
+        if (mine.view !== "list" && mine.view !== "loading" && mine.view !== "down" && mine.view !== "closed") { mine.off404 = true; return; }
+        mine.view = "closed"; draw(); return;
+      }
       var d = res.data;
       if (!res.ok || !d || !Array.isArray(d.items)) {
         if (mine.loaded) { /* what is shown stays, and it is asked again */
@@ -78,29 +111,42 @@
         if (res.status === 429) mine.again = setTimeout(function () { if (S === mine) loadList(); }, LIMITED);
         return;
       }
-      mine.loaded = true; mine.slowed = false; mine.canPic = d.messenger_image_available === true;
-      mine.items = d.items.filter(good); mine.next = typeof d.next_cursor === "string" && d.next_cursor ? d.next_cursor : null;
+      mine.loaded = true; mine.slowed = mine.off404 = false; mine.canPic = d.messenger_image_available === true;
+      if (mine.unread !== null && run > mine.unread) mine.unread = null; /* asked after the send with no certain answer: it has been looked for */
+      var page = d.items.filter(good);
+      takeFirst(page, typeof d.next_cursor === "string" && d.next_cursor ? d.next_cursor : null);
+      followRow(page);
       var was = mine.b, now = good(d.active) && active(d.active) ? d.active : null;
       if (now) { mine.b = now; if (mine.note === DONE) mine.note = ""; }
-      else { if (active(was)) mine.note = DONE; mine.b = mine.items.filter(moving)[0] || null; }
+      else { if (active(was) && was.id !== mine.vanished) mine.note = DONE; mine.b = mine.items.filter(moving)[0] || null; }
       if (mine.view === "loading" || mine.view === "down") mine.view = "list";
       redraw();
       if (mine.b) poll(POLL); else stopPoll();
     });
   }
   function more() {
-    var mine = S, run = mine.run;
+    var mine = S, from = mine.next;
+    var pressed = focused() === "bc-more";
     mine.loadingMore = true; draw();
-    K.call("GET", BASE + "?cursor=" + encodeURIComponent(mine.next)).then(function (res) {
-      if (S !== mine || run !== mine.run || res.status === 401) return;
+    K.call("GET", BASE + "?cursor=" + encodeURIComponent(from)).then(function (res) {
+      if (S !== mine || res.status === 401) return;
       mine.loadingMore = false;
+      var first = null;
+      if (mine.next !== from) { redraw(); return; } /* the list was read again meanwhile and goes on from somewhere else */
       if (res.ok && res.data && Array.isArray(res.data.items)) {
-        var got = res.data.items.filter(good), seen = {};
+        var got = res.data.items.filter(good), seen = {}, had = {};
+        mine.items.forEach(function (x) { had[x.id] = true; });
         got.forEach(function (x) { seen[x.id] = true; });
+        first = got.filter(function (x) { return !had[x.id]; })[0];
         mine.items = mine.items.filter(function (x) { return !seen[x.id]; }).concat(got);
         mine.next = typeof res.data.next_cursor === "string" && res.data.next_cursor ? res.data.next_cursor : null;
+        mine.paged = true;
+        K.say("More broadcasts loaded.");
       } else if (window.NOOwner.toast) window.NOOwner.toast("That did not work", K.msgOf(res, "We could not load more. Please try again."), "error");
+      var el = document.activeElement, lost = !el || el === document.body || focused() === "bc-more";
       redraw();
+      /* pressed by keyboard: the button was off while it loaded, so the focus is given back, or to the first of the new rows when the button is gone */
+      if (pressed && lost && mine.view === "list") focusMk(mine.keys["bc-more"] ? "bc-more" : first ? "bc-view-" + first.id : "");
     });
   }
   /* The row the server answered with goes into the list at once. */
@@ -108,22 +154,27 @@
     var had = false;
     S.items = S.items.map(function (x) { if (x.id !== b.id) return x; had = true; return b; });
     if (!had) S.items = [b].concat(S.items);
-    if (S.open && S.open.id === b.id) S.open.d = b;
+    if (S.open && S.open.id === b.id) { S.open.d = b; S.open.ask++; S.open.stale = false; }
   }
-  /* View: the details of one broadcast, read when opened. A late answer for one that was closed is dropped. */
+  /* View: the details of one broadcast, read when opened. A late answer for one that was closed is dropped, as is one asked before a newer read. */
   function toggle(b) {
-    S.open = S.open && S.open.id === b.id ? null : { id: b.id, d: null, why: "" };
+    stopRetry(S.open);
+    S.open = S.open && S.open.id === b.id ? null : { id: b.id, d: null, why: "", ask: 0, retry: null, stale: false };
     draw();
     if (S.open) readOpen(S.open);
   }
+  function stopRetry(o) { if (o && o.retry) clearTimeout(o.retry); if (o) o.retry = null; }
   function readOpen(o) {
-    var mine = S;
+    var mine = S, ask = ++o.ask;
+    stopRetry(o);
     K.call("GET", BASE + encodeURIComponent(o.id) + "/").then(function (res) {
-      if (S !== mine || mine.open !== o || res.status === 401) return;
-      if (res.ok && good(res.data)) { o.d = res.data; o.why = ""; }
-      else {
+      if (S !== mine || mine.open !== o || ask !== o.ask || res.status === 401) return;
+      if (res.ok && good(res.data)) {
+        o.d = res.data; o.why = ""; o.stale = false;
+        mine.items = mine.items.map(function (x) { return x.id === o.id ? o.d : x; }); /* the row takes the same numbers and state */
+      } else {
         o.why = K.msgOf(res, "Please try again.");
-        if (res.status === 429) setTimeout(function () { if (S === mine && mine.open === o && !o.d) readOpen(o); }, LIMITED);
+        if (res.status === 429) { stopRetry(o); o.retry = setTimeout(function () { if (S === mine && mine.open === o && (!o.d || o.stale)) readOpen(o); }, LIMITED); }
       }
       redraw();
     });
@@ -147,7 +198,7 @@
         if (res.status === 429) mine.retry = setTimeout(function () { if (S === mine && run === mine.formRun && mine.view === "nope") loadPeople(); }, LIMITED);
         return;
       }
-      mine.listId = d.list_id;
+      mine.listId = d.list_id; mine.off404 = false;
       mine.max = typeof d.max_text === "number" && d.max_text > 0 ? d.max_text : K.TEXT;
       mine.canPic = d.messenger_image_available === true;
       if (!mine.canPic) takePic(mine);
@@ -166,7 +217,9 @@
     loadPeople(); K.showTitle(S.keys["bc-title"]);
   }
   function toList() {
-    S.formRun++; clearRetry(); S.confirm = false; S.view = "list"; draw(); focusMk(active(S.b) ? "bc-stop" : "bc-new");
+    S.formRun++; clearRetry(); S.confirm = false;
+    if (S.off404) { S.view = "closed"; draw(); return; }
+    S.view = "list"; draw(); focusMk(active(S.b) ? "bc-stop" : "bc-new");
     loadList(); /* one may have started meanwhile, or the send with no certain answer may be in it */
   }
 
@@ -190,7 +243,7 @@
     K.call("GET", BASE + encodeURIComponent(id) + "/").then(function (res) {
       if (S !== mine || stops !== mine.stops) return; /* asked before Stop was answered: older than what is shown */
       if (res.status === 401 || !mine.b || mine.b.id !== id) return;
-      if (res.status === 404) return;
+      if (res.status === 404) { mine.vanished = id; loadList(); return; } /* not there any more: the list says what there is */
       if (res.status === 429) { sayBusy(res); poll(LIMITED); return; }
       if (!res.ok || !good(res.data)) { poll(SLOW); return; }
       mine.slowed = false; mine.stopping = false;
@@ -250,6 +303,7 @@
       }
       mine.sending = false;
       if (gone) { afterSend(res.data); return; }
+      if (unsure) mine.unread = mine.run; /* only a list read asked from now on can show whether it went */
       mine.err = unsure ? UNSURE : K.msgOf(res, FAILED);
       if (code === "broadcast_running") { /* the list shows the running one, and why above it */
         mine.note = mine.err; mine.err = ""; mine.view = "list"; draw(); loadList(); return;
@@ -267,7 +321,7 @@
     put(b); S.b = moving(b) ? b : null; ended(); focusMk("bc-new");
     if (S.b) poll(POLL);
   }
-  function fresh() { S.msg = ""; S.pic = null; S.lost = undefined; S.picErr = ""; S.key = null; S.doubt = newDoubt(); S.line = {}; S.err = ""; S.note = ""; S.unsent = false; S.seen = null; KEPT = null; }
+  function fresh() { S.msg = ""; S.pic = null; S.lost = undefined; S.picErr = ""; S.key = null; S.doubt = newDoubt(); S.line = {}; S.err = ""; S.note = ""; S.unsent = false; S.seen = null; S.unread = null; S.off404 = false; KEPT = null; }
   /* The page took the picture away (pictures were turned off): that is not the owner changing what was written. */
   function takePic(s) { if (s.pic) { s.lost = s.pic.file; s.pic = null; } }
   /* `s` still holds what went: the same words and the same picture, or none because the page took it away. */
@@ -299,6 +353,7 @@
   }
 
   /* ---- drawing ---- */
+  function focused() { var el = document.activeElement; return el && el.getAttribute ? el.getAttribute("data-mk") : null; }
   function focusMk(mk) { if (S && S.keys[mk]) K.focusOn(S.keys[mk]); }
   function keep(mk, node) { node.setAttribute("data-mk", mk); S.keys[mk] = node; return node; }
   function open(screen) { window.NOInboxScreens.open(screen); }
@@ -314,6 +369,7 @@
     else {
       var form = S.view !== "loading" && S.view !== "down" && !(S.view === "closed" && !S.loaded);
       var c = K.card(form ? "Broadcast on Messenger" : "Broadcasts on Messenger");
+      if (S.view === "closed") unreadLine(body);
       add(body, c);
       if (form) keep("bc-title", K.title(c));
       if (S.view === "loading" || S.view === "asking") { c.setAttribute("aria-busy", "true"); add(c, h("p", "", "Loading…")); }
@@ -431,17 +487,26 @@
       });
       add(box, h("h3", "cb-h3", "Skipped and failed"), list);
     }
-    add(box, h("h3", "cb-h3", "Message"), K.asSent(b.image_id ? K.imageUrl(b.image_id) : "", b.text));
+    add(box, h("h3", "cb-h3", "Message"), K.asSent(picSrc(b), b.text, function (img) { watchPic(b, img); }));
     if (b.state === "ended" && RECONNECT.indexOf(b.end_reason) >= 0) add(box, add(h("div", "cb-ft"), keep("bc-reconnect", btn("Reconnect Page", "primary", null, function () { open("messenger-settings"); }))));
+  }
+  /* A picture that did not load is not asked for again on this screen. */
+  function picSrc(b) { return b.image_id && !S.broken[b.image_id] ? K.imageUrl(b.image_id) : ""; }
+  function watchPic(b, img) {
+    var mine = S;
+    if (img) img.addEventListener("error", function () { mine.broken[b.image_id] = true; if (img.parentNode) img.parentNode.removeChild(img); });
   }
   function messageCell(b) {
     var td = h("td", "ib-bk-rtext", b.image_id ? null : b.text || "");
     if (!b.image_id) return td;
-    var img = h("img", "", null, { src: K.imageUrl(b.image_id), alt: "" });
-    img.addEventListener("error", function () { if (img.parentNode) img.parentNode.removeChild(img); });
+    var img = picSrc(b) ? h("img", "", null, { src: picSrc(b), alt: "" }) : null;
+    watchPic(b, img);
     return add(td, add(h("div", "cb-tn"), img, h("span", "", b.text || "Picture")));
   }
+  /* After a send with no certain answer, and until the list has been read since: the list may not show it yet, so it says so. */
+  function unreadLine(body) { if (S.unread !== null) add(body, K.note(doubtful(S.doubt, S.key) ? CHANGED : UNSURE)); }
   function listView(body) {
+    unreadLine(body);
     if (S.note) add(body, K.note(S.note));
     var running = active(S.b) ? S.b : null;
     if (running) add(body, progress(running));
@@ -476,14 +541,14 @@
   }
 
   function show(root) {
-    S = { root: root, view: "loading", loaded: false, run: 0, formRun: 0, items: [], next: null, loadingMore: false, open: null, keys: {}, scroller: null, b: null, people: [], off: Object.create(null), listId: "",
+    S = { root: root, view: "loading", loaded: false, run: 0, formRun: 0, items: [], next: null, paged: false, loadingMore: false, open: null, keys: {}, scroller: null, b: null, people: [], off: Object.create(null), listId: "",
       max: K.TEXT, canPic: false, msg: "", pic: null, picErr: "", picBusy: false, key: null, doubt: newDoubt(), line: {}, err: "", warnLine: null, note: "", unsent: false, seen: null, why: "", reconnect: false,
-      confirm: false, sending: false, stopping: false, stops: 0, errLine: null, timer: null, again: null, retry: null, slowed: false };
+      confirm: false, sending: false, stopping: false, stops: 0, errLine: null, timer: null, again: null, retry: null, slowed: false, unread: null, off404: false, vanished: "", broken: Object.create(null) };
     if (KEPT) { UNSENT.forEach(function (k) { S[k] = KEPT[k]; }); S.unsent = true; KEPT = null; }
     LATEST = S;
     draw(); loadList();
   }
-  function hide() { stopPoll(); stopAgain(); clearRetry(); if (S) keepUnsent(S); S = null; }
+  function hide() { stopPoll(); stopAgain(); clearRetry(); if (S) { stopRetry(S.open); keepUnsent(S); } S = null; }
 
   (window.NOInboxScreenList = window.NOInboxScreenList || {})["msg-bulk"] = { channel: "messenger", needs: "broadcast", look: "so-sms", show: show, hide: hide };
 })();

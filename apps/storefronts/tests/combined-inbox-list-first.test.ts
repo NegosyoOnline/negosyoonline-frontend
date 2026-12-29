@@ -425,3 +425,209 @@ test("C2 one that ended early after sending, and one that was not scheduled, sta
   await t.click("View");
   assert.equal(t.cls("ib-bk-prog")[0].textContent, "Your Facebook Page was disconnected. 1 person did not get it.");
 });
+
+/* ---- round 12d: the findings of the independent read ---- */
+const CHANGED = "We could not confirm that the first one was sent. If you send this changed one, some people may get both.";
+const BUSY = { status: 500 };
+const more = (items: unknown[], cursor: string | null, over: Record<string, unknown> = {}) => list(items, { next_cursor: cursor, ...over });
+const ids = (t: any) => t.rows().map((r: any) => cells(r)[4]);
+/* New broadcast, one send that gets no certain answer, Back to list */
+async function lostSend(reads: unknown[], edit = false, routes: Record<string, unknown[]> = {}) {
+  const t = await open({ [LIST]: [list(), ...reads], [`POST ${B}/`]: ["offline"], ...routes });
+  await t.click("New broadcast");
+  await t.type("Hello");
+  await t.send();
+  assert.match(t.shown(), /We could not confirm that it was sent/);
+  if (edit) await t.type("Hello again");
+  await t.click("Back to list");
+  return t;
+}
+
+for (const [name, fail] of [["500", BUSY], ["no network", "offline"], ["429", LIMIT]] as const)
+  test(`D1 after a send with no certain answer, Back to list is not silent when the list read fails (${name}); the line goes with the next good read`, async () => {
+    const t = await lostSend([fail, fail, list([old("a")])]);
+    assert.ok(t.shown().includes(UNSURE), t.shown());
+    await t.wait();
+    assert.ok(t.shown().includes(UNSURE), "still not read");
+    await t.wait();
+    assert.ok(!t.shown().includes(UNSURE), t.shown());
+    assert.match(t.shown(), /Old a/);
+  });
+
+test("D1 also when the hourly limit was already announced", async () => {
+  const over = { state: "stopped", sent: 1, waiting: 1, not_sent: 1 };
+  const t = await open({ [LIST]: [list([row(over)]), LIMIT], [ONE("ibc_1")]: [LIMIT], [`POST ${B}/`]: ["offline"] });
+  await t.wait();
+  assert.equal(t.toasts.length, 1);
+  await t.click("New broadcast");
+  await t.type("Hello");
+  await t.send();
+  await t.click("Back to list");
+  assert.equal(t.toasts.length, 1, "no second toast");
+  assert.ok(t.shown().includes(UNSURE), t.shown());
+});
+
+test("D1 a changed message after it gets the CHANGED words, and a read asked before the answer does not take the line away", async () => {
+  const changed = await lostSend([BUSY], true);
+  assert.ok(changed.shown().includes(CHANGED), changed.shown());
+  assert.ok(!changed.shown().includes(UNSURE));
+  const t = await open({ [LIST]: [list(), list(), BUSY], [`POST ${B}/`]: ["offline"] });
+  await t.click("New broadcast");
+  const h = t.hold(/GET .*broadcasts\/$/);
+  await t.click("Back to list");
+  h.stop();
+  await t.click("New broadcast");
+  await t.type("Hello");
+  await t.send();
+  await h.release(); /* asked before the send */
+  await t.click("Back to list");
+  assert.ok(t.shown().includes(UNSURE), t.shown());
+});
+
+test("D2 a picture that did not load is not asked for again on a later redraw, in the list and in the details", async () => {
+  const pic = { image_id: "img_1", text: "Sale" };
+  const t = await open({ [LIST]: [list([old("a", pic)])], [ONE("a")]: [{ body: bc({ id: "a", state: "finished", waiting: 0, ...pic }) }] });
+  const imgs = () => t.all((n: any) => n.tagName === "IMG");
+  await t.click("View");
+  assert.equal(imgs().length, 2);
+  imgs()[1].fire("error"); /* the one in the details */
+  await t.click("Hide");
+  assert.equal(imgs().length, 0);
+  await t.click("View");
+  assert.equal(imgs().length, 0);
+  assert.match(t.shown(), /Sale/);
+  const u = await open({ [LIST]: [list([old("a", pic)])] });
+  u.all((n: any) => n.tagName === "IMG")[0].fire("error");
+  await u.click("New broadcast");
+  await u.click("Back to list");
+  assert.equal(u.all((n: any) => n.tagName === "IMG").length, 0);
+});
+
+test("D3 a late list 404 does not take the form or its text away; the closed words show on the way back", async () => {
+  const t = await open({ [LIST]: [list(), { status: 404 }], [`POST ${B}/`]: ["offline"] });
+  await t.click("New broadcast");
+  const h = t.hold(/GET .*broadcasts\/$/);
+  await t.click("Back to list");
+  h.stop();
+  await t.click("New broadcast");
+  await t.type("Hello");
+  const s = t.hold(/POST/);
+  await t.send();
+  await h.release();
+  assert.equal(t.text(), "Hello", t.shown());
+  await s.release();
+  assert.equal(t.text(), "Hello", t.shown());
+  assert.ok(t.shown().includes(UNSURE), t.shown());
+  await t.click("Back to list");
+  assert.equal(t.text(), undefined);
+  assert.equal(t.find("New broadcast"), undefined);
+  assert.match(t.shown(), /It is not open for this store right now/);
+  assert.ok(t.shown().includes(UNSURE), "not silent there either");
+});
+
+for (const state of ["ended", "finished", "stopped"])
+  test(`D4 one that is over (${state}) with a message still on its way is read until it is settled`, async () => {
+    const over = { state, end_reason: state === "ended" ? "stalled" : "", sent: 1, waiting: 1, not_sent: 1 };
+    const t = await open({ [LIST]: [list([row(over)])], [ONE("ibc_1")]: [{ body: bc({ ...over, sent: 2, waiting: 0 }) }] });
+    await t.wait();
+    assert.match(cells(t.rows()[0])[2], /^2 /);
+    await t.wait();
+    assert.equal(t.gets(`${B}/ibc_1/`).length, 1);
+  });
+
+test("D5 the details read gives the row the same numbers and state", async () => {
+  const t = await open({ [LIST]: [list([old("a", { state: "ended", sent: 0, size: 3, end_reason: "stalled", not_sent: 3 })])], [ONE("a")]: [{ body: bc({ id: "a", state: "stopped", sent: 1, waiting: 0, not_sent: 2 }) }] });
+  await t.click("View");
+  assert.match(cells(t.rows()[0])[2], /^1 /);
+  assert.equal(cells(t.rows()[0])[3], "Stopped");
+});
+
+test("D5 a list read brings newer numbers: the open details follow, and an older details answer does not take them back", async () => {
+  const r = (sent: number) => ({ state: "finished", sent, size: 3, waiting: 0 });
+  const t = await open({ [LIST]: [running({}, [old("a", r(1))]), list([row({ state: "finished", sent: 3, waiting: 0 }), old("a", r(2))])],
+    [ONE("ibc_1")]: [{ body: bc({ state: "finished", sent: 3, waiting: 0 }) }], [ONE("a")]: [{ body: bc({ id: "a", text: "Old a", ...r(1) }) }, { body: bc({ id: "a", text: "Old a", ...r(2) }) }] });
+  const h = t.hold(/GET .*broadcasts\/a\/$/);
+  await t.click("View");
+  h.stop();
+  await t.wait(); /* the running one ends and the list is read */
+  await h.release();
+  const at = ids(t).indexOf("Old a");
+  assert.ok(at >= 0, t.shown());
+  assert.match(cells(t.rows()[at])[2], /^2 /);
+  assert.match(t.cls("cb-det")[0].textContent, /Sent2/);
+});
+
+for (const how of ["ends", "is stopped"])
+  test(`D6 the running one ${how}: rows from Show more and the open details stay, no row twice, and Show more goes on`, async () => {
+    const done = how === "ends" ? { state: "finished", sent: 3, waiting: 0 } : { state: "stopped", waiting: 0, not_sent: 2 };
+    const t = await open({ [LIST]: [more([row(), old("a")], "c1", { active: bc() }), more([old("b")], "c2"), more([row(done), old("a")], "c1x"), more([old("c")], null)],
+      [ONE("ibc_1")]: [{ body: bc(done) }], [ONE("b")]: [{ body: bc({ id: "b", state: "finished", sent: 26, size: 26, waiting: 0, text: "Old b" }) }], [`POST ${B}/ibc_1/stop/`]: [{ body: bc(done) }] });
+    await t.click("Show more");
+    t.rows()[1].all((n: any) => n.tagName === "BUTTON")[0].fire("click");
+    await tick();
+    if (how === "ends") await t.wait(); else await t.click("Stop sending");
+    assert.deepEqual(ids(t), ["Sample offer", "Old a", "Old b"]);
+    assert.equal(t.cls("cb-det").length, 1);
+    await t.click("Show more");
+    assert.match(t.p.calls.filter((c: any) => c.rest.includes("cursor=")).at(-1).rest, /cursor=c2$/);
+    assert.deepEqual(ids(t), ["Sample offer", "Old a", "Old b", "Old c"]);
+  });
+
+test("D6 when the new first page does not meet the rows loaded, they are dropped and Show more goes on from that page", async () => {
+  const t = await open({ [LIST]: [more([old("a")], "c1", { active: bc() }), more([old("b")], "c2"), more([old("x"), old("y")], "n1"), more([old("z")], null)], [ONE("ibc_1")]: [{ body: bc({ state: "finished", waiting: 0 }) }] });
+  await t.click("Show more");
+  await t.wait();
+  assert.deepEqual(ids(t), ["Old x", "Old y"]);
+  await t.click("Show more");
+  assert.match(t.p.calls.at(-1).rest, /cursor=n1$/);
+});
+
+test("D7 the focus stays on Show more, then goes to the first new row's View, and more is announced", async () => {
+  const t = await open({ [LIST]: [more([old("a")], "c1"), more([old("b")], "c2"), more([old("c"), old("d")], null)] });
+  const press = async () => {
+    const h = t.hold(/cursor=/);
+    t.find("Show more").focus();
+    await t.click("Show more");
+    t.p.document.activeElement = null; /* a browser takes the focus from a disabled button */
+    await h.release();
+  };
+  await press();
+  assert.equal(focused(t), t.find("Show more"));
+  assert.equal(t.p.byId("ib-live").textContent, "More broadcasts loaded.");
+  await press();
+  assert.equal(t.find("Show more"), undefined);
+  assert.equal(focused(t), t.rows()[2].all((n: any) => n.tagName === "BUTTON")[0]);
+});
+
+test("D8 at most one retry waits for the open details", async () => {
+  const t = await open({ [LIST]: [list([old("a")])], [ONE("a")]: [LIMIT] });
+  const waiting = () => t.timers.filter((x) => x.on && x.ms === 60000).length;
+  await t.click("View");
+  for (let i = 0; i < 3; i++) await t.click("Try again");
+  assert.equal(waiting(), 1);
+  await t.click("Hide");
+  assert.equal(waiting(), 0);
+});
+
+test("D9 a list read asked before the send does not take away the card of the one just started", async () => {
+  const t = await open({ [LIST]: [list()], [`POST ${B}/`]: [{ body: bc() }] });
+  await t.click("New broadcast");
+  const h = t.hold(/GET .*broadcasts\/$/);
+  await t.click("Back to list");
+  h.stop();
+  await t.click("New broadcast");
+  await t.type("Hello");
+  await t.send();
+  await h.release();
+  assert.ok(t.card(), t.shown());
+  assert.ok(!t.shown().includes(DONE));
+});
+
+test("D10 a progress read that answers 404 does not leave the card stuck: the list is read again", async () => {
+  const t = await open({ [LIST]: [running(), BUSY, list([old("a")])], [ONE("ibc_1")]: [{ status: 404 }] });
+  await t.wait();
+  await t.wait();
+  assert.equal(t.card(), undefined, t.shown());
+  assert.ok(!t.shown().includes(DONE));
+  assert.match(t.shown(), /Old a/);
+});

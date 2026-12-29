@@ -370,7 +370,7 @@ export async function memberOwner(a: OwnerArgs, c: Calls & { env: Env }): Promis
     log("STOREFRONT_SERVER_SECRET is not set");
     return { state: "failed" };
   }
-  const payload = { ...a.plan.payload, host: a.host, token: a.token, ...(a.visitor_ip ? { visitor_ip: a.visitor_ip } : {}) };
+  const payload = { ...a.plan.payload, host: a.host, token: a.token, visitor_ip: a.visitor_ip || undefined }; // always the server's: JSON drops undefined, so a browser-sent one never goes on
   let response: Response;
   try {
     response = await (c.fetchImpl ?? fetch)(`${c.env.apiBase}/storefront/v1/member/owner/${a.plan.path}/`, {

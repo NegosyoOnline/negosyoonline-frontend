@@ -12,14 +12,15 @@
   var BOLT = "M13 2L4 14h6l-1 8 9-12h-6z";
   var SURE = ["sent", "delivered", "seen"];
   var CHIPS = { sending: ["neutral", "Sending"], sent: ["ok", "Sent"], maybe: ["warn", "May have arrived"] };
-  /* By conversation, for as long as the page is open: the chosen picture, what was sent and is not yet confirmed by the thread, why a text did not go. */
-  var pics = {}, out = {}, notes = {}, busy = {};
+  /* By conversation, for as long as the page is open: the chosen picture, every press in order (`gone` once the thread or the box has it), the rows no press may
+     take any more, why a text did not go. */
+  var pics = {}, out = {}, spoken = {}, notes = {}, busy = {};
   var keys = {}; /* the buttons of the box on screen, by name, to put the focus back after a redraw */
 
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function holder(ref) { return has(pics, ref) ? pics[ref] : (pics[ref] = { pic: null, picErr: "", picBusy: false }); }
   function list(ref) { return has(out, ref) ? out[ref] : (out[ref] = []); }
-  function drop(ref, entry) { out[ref] = list(ref).filter(function (e) { return e !== entry; }); }
+  function taken(ref) { return has(spoken, ref) ? spoken[ref] : (spoken[ref] = {}); }
   function focusKey(mk) { var n = keys[mk]; if (n && !n.disabled) K.focusOn(n); }
   function redraw(C) {
     var had = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-mk");
@@ -41,31 +42,62 @@
     });
     pairs.sort(function (a, b) { return a.gap - b.gap; });
     pairs.forEach(function (p) { if (!used[p.i] && !has(found, p.id)) { used[p.i] = true; found[p.id] = p.code; } });
+    /* the message's own code, where the server sends one, wins */
+    (t.messages || []).forEach(function (m) { if (m.direction === "out" && m.delivery_state === "failed" && typeof m.error_code === "string" && m.error_code) found[m.id] = m.error_code; });
     return found;
   }
-  /* Each thing sent is matched with the message the thread now holds for it. Returns {message id: entry}; entries the thread settles are dropped. */
-  function match(t, ref, why) {
-    var byId = {}, claimed = {};
-    var messages = (t.messages || []).slice().sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
-    messages.forEach(function (m) { byId[m.id] = m; });
-    list(ref).forEach(function (e) { if (e.row !== null) claimed[e.row] = true; });
-    list(ref).slice().forEach(function (e) {
-      if (e.row === null) messages.some(function (m) {
-        if (m.direction !== "out" || e.before[m.id] || claimed[m.id] || (e.file ? !m.image_id : !!m.image_id || m.text !== e.text)) return false;
-        e.row = m.id; claimed[m.id] = true; return true;
+  /* No certain answer yet: still going, or it may have arrived. */
+  function unsure(e) { return !e.answered || e.state === "maybe"; }
+  /* Could this row be the one this press stored, going by what was answered? */
+  function couldOwn(e, m, why) {
+    if (unsure(e)) return true;
+    if (e.state === "failed") return m.delivery_state === "failed" && why[m.id] !== "provider_down";
+    return SURE.indexOf(m.delivery_state) >= 0 || (e.state === "sending" && !m.delivery_state);
+  }
+  function looksLike(e, m) { return e.file ? !!m.image_id : !m.image_id && m.text === e.text; }
+  /* A row for a press with no `message_id`: the newest it could own, never one that a later press of the same kind may have made (not there when that one was
+     pressed, and that one has no row of its own yet). */
+  function rowFor(log, i, rows, claimed, why) {
+    var e = log[i];
+    for (var r = rows.length - 1; r >= 0; r--) {
+      var m = rows[r];
+      if (claimed[m.id] || e.before[m.id] || !looksLike(e, m) || !couldOwn(e, m, why)) continue;
+      var later = log.slice(i + 1).some(function (l) {
+        return l.row === null && l.mid !== null && !l.before[m.id] && (l.file ? !!e.file : !e.file && l.text === e.text) && couldOwn(l, m, why);
       });
-      var m = e.row === null ? null : byId[e.row];
-      if (!m) return;
-      var sure = SURE.indexOf(m.delivery_state) >= 0;
-      if (m.delivery_state === "failed" && e.state === "maybe" && why[m.id] && why[m.id] !== "provider_down") e.state = "failed"; /* the server knows now that it did not go */
-      if (sure || (!e.file && m.delivery_state === "failed" && e.state === "failed")) {
-        list(ref).forEach(function (other) { other.before[m.id] = true; }); /* this message is spoken for */
-        drop(ref, e);
+      if (!later) return m;
+    }
+    return null;
+  }
+  /* Each thing sent is matched with the message the thread now holds for it: by the answer's `message_id`, else certain answers first, then the rest, the latest
+     press first. Returns {message id: entry}; entries the thread settles are marked gone. */
+  function match(t, ref, why) {
+    var byId = {}, claimed = {}, log = list(ref);
+    var rows = (t.messages || []).filter(function (m) { return m.direction === "out"; }).sort(function (a, b) { return Date.parse(a.at) - Date.parse(b.at); });
+    rows.forEach(function (m) { byId[m.id] = m; });
+    Object.keys(taken(ref)).forEach(function (id) { claimed[id] = true; });
+    log.forEach(function (e) {
+      if (e.mid !== undefined) e.row = e.mid;
+      else if (!e.gone) e.row = null; /* a guess is made anew on every read; one the thread has settled stays */
+      if (e.row !== null) claimed[e.row] = true;
+    });
+    [false, true].forEach(function (guess) {
+      for (var i = log.length - 1; i >= 0; i--) {
+        var e = log[i];
+        if (e.row !== null || e.mid !== undefined || unsure(e) !== guess) continue;
+        var m = rowFor(log, i, rows, claimed, why);
+        if (m) { e.row = m.id; claimed[m.id] = true; }
       }
     });
-    var rows = {};
-    list(ref).forEach(function (e) { if (e.row !== null && byId[e.row]) rows[e.row] = e; });
-    return rows;
+    var found = {};
+    log.forEach(function (e) {
+      var m = e.gone || e.row === null ? null : byId[e.row];
+      if (!m) return;
+      if (m.delivery_state === "failed" && e.state === "maybe" && why[m.id] && why[m.id] !== "provider_down") e.state = "failed"; /* the server knows now that it did not go */
+      if (SURE.indexOf(m.delivery_state) >= 0 || (!e.file && m.delivery_state === "failed" && e.state === "failed")) e.gone = true;
+      else found[m.id] = e;
+    });
+    return found;
   }
   function chip(tone, words) { return h("span", "chip chip-" + tone + " ib-mini ib-long", words); }
   /* "Failed: why". Beside the Try again button the reason does not repeat "Try again.". */
@@ -86,7 +118,10 @@
     var b = h("button", "cb-retry", "Try again", { type: "button" });
     b.addEventListener("click", function () {
       if (busy[ref]) return;
-      entry.state = "sending"; entry.row = null; entry.why = ""; entry.before = seen(t); entry.at = new Date().toISOString();
+      /* it is now the latest press; the row of the failed try is left to the thread */
+      if (entry.row !== null) taken(ref)[entry.row] = true;
+      var log = list(ref); log.splice(log.indexOf(entry), 1); log.push(entry);
+      entry.state = "sending"; entry.answered = false; entry.mid = undefined; entry.row = null; entry.why = ""; entry.before = seen(t); entry.at = new Date().toISOString();
       busy[ref] = true; C.pressed();
       post(C, ref, entry);
     });
@@ -118,7 +153,7 @@
       if (node || again) mark(d.row, "", node, again);
     });
     list(ref).forEach(function (e) {
-      if (e.row !== null && drawn[e.row]) return;
+      if (e.gone || (e.row !== null && drawn[e.row])) return;
       var row = h("div", "ib-msg ib-msg-out"), bub = h("p", "ib-bub", e.file ? null : e.text);
       if (e.file) picture(C, e.url, "Picture you sent", bub);
       add(row, bub);
@@ -130,12 +165,12 @@
 
   /* ---- sending ---- */
   function seen(t) { var ids = {}; ((t && t.messages) || []).forEach(function (m) { ids[m.id] = true; }); return ids; }
-  /* What an answer means: "sent", "sending", "maybe" (no certain answer: it may have arrived) or "failed" with why. The proxy's own 503 is code "unavailable";
-     the server's other 503 on these routes (pictures_unavailable, before anything is sent) carries its own code and is a failure. */
+  /* What an answer means: "sent", "sending", "maybe" (no certain answer: it may have arrived) or "failed" with why. Every 5xx is "maybe", whatever its code,
+     but pictures_unavailable, which the server answers before anything is sent. */
   function outcome(C, res) {
     var d = res.data || {}, code = typeof d.code === "string" ? d.code : "";
     if (!res.ok) {
-      if (res.status === 0 || (res.status >= 500 && (!code || code === "unavailable"))) return { state: "maybe" };
+      if (res.status === 0 || (res.status >= 500 && code !== "pictures_unavailable")) return { state: "maybe" };
       return { state: "failed", code: code, why: code === "window_closed" || code === "token_invalid" ? C.failText(code) : typeof d.message === "string" && d.message ? d.message : "" };
     }
     if (d.state === "sent" || d.state === "sending") return { state: d.state };
@@ -152,17 +187,22 @@
       busy[ref] = false;
       if (res.status === 401) return;
       var r = outcome(C, res), mine = C.current() === ref;
-      entry.state = r.state; entry.why = r.why || "";
+      entry.state = r.state; entry.why = r.why || ""; entry.answered = true;
+      /* the row the server stored for it: its id, or null for none. A refusal stored nothing. */
+      var id = res.ok && res.data ? res.data.message_id : undefined;
+      if (id === null || typeof id === "string" || typeof id === "number") entry.mid = id;
+      else if (!res.ok && r.state === "failed") entry.mid = null;
       if (r.state === "sent" || r.state === "sending") {
         C.answered(ref, entry.file ? C.photo() : entry.text);
         C.say(entry.state === "sent" ? "Reply sent." : "Your reply is still being sent.");
       } else if (r.state === "maybe") C.say("May have arrived.");
       else {
         if (!entry.file) {
-          /* back into the box, never over words typed meanwhile: then the bubble keeps them */
-          var free = !C.draft(ref);
-          if (free) { C.setDraft(ref, entry.text); drop(ref, entry); }
-          notes[ref] = { why: r.why, kept: free };
+          /* back into the box, never over words typed meanwhile, and only if the box really took it (the owner may be on another screen): else the bubble keeps it */
+          var kept = false;
+          if (!C.draft(ref)) { C.setDraft(ref, entry.text); kept = C.draft(ref) === entry.text; }
+          if (kept) entry.gone = true;
+          notes[ref] = { why: r.why, kept: kept };
         }
         if (r.code === "window_closed") entry.noRetry = true; /* the same picture would be refused again */
         if (r.code === "pictures_off") { entry.noRetry = true; var t = C.thread(); if (t && mine) t.messenger_image_available = false; }
@@ -233,8 +273,8 @@
       go.disabled = !!busy[ref] || !!pic.picBusy || (!pic.pic && (!ta.value.trim() || over));
     }
     function press() {
-      if (go.disabled || C.current() !== ref) return;
-      var entry = { state: "sending", why: "", row: null, noRetry: false, before: seen(C.thread()), at: new Date().toISOString(), file: null, url: "", text: "" };
+      if (go.disabled || busy[ref] || C.current() !== ref) return;
+      var entry = { state: "sending", answered: false, gone: false, mid: undefined, why: "", row: null, noRetry: false, before: seen(C.thread()), at: new Date().toISOString(), file: null, url: "", text: "" };
       if (pic.pic) { entry.file = pic.pic.file; entry.url = pic.pic.url; pic.pic = null; pic.picErr = ""; }
       else { entry.text = ta.value.trim(); C.setDraft(ref, ""); }
       delete notes[ref];

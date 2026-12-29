@@ -309,3 +309,156 @@ test("beside the Try again button the reason does not say 'Try again.' a second 
   const chips = t.byClass("chip").map((n) => n.textContent).filter((v) => v.startsWith("Failed"));
   assert.deepEqual(chips, ["Failed: Facebook did not answer."]);
 });
+
+/* ---- fix round 5: "never sent twice, uncertain is not failed" ---- */
+
+/* The POST of one kind waits until `release()`. */
+function hold(t: Awaited<ReturnType<typeof open>>, path = /\/reply\/$/) {
+  const real = t.p.window.NOOwner.call, held: (() => void)[] = [];
+  t.p.window.NOOwner.call = (m: string, p: string, body: unknown) => m === "POST" && path.test(p) ? new Promise((done) => { held.push(() => real(m, p, body).then(done)); }) : real(m, p, body);
+  return { release: async () => { held.splice(0).forEach((fn) => fn()); await tick(); }, count: () => held.length };
+}
+
+test("M1: a 5xx with any code but pictures_unavailable is May have arrived, for a picture and for a text", async () => {
+  for (const reply of [refusal(504, "gateway_timeout", "The server took too long."), refusal(500, "server_error", "Something went wrong."), refusal(502, "bad_gateway", "Bad gateway.")]) {
+    for (const what of ["picture", "text"]) {
+      const t = await open({ routes: { [what === "picture" ? UP : TX]: [reply] } });
+      if (what === "picture") await t.attach(); else await t.type("Sample text");
+      await t.click(what === "picture" ? "Send picture" : "Send");
+      const label = `${what} ${JSON.stringify(reply)}`;
+      assert.match(t.shown(), /May have arrived/, label);
+      assert.ok(!/Failed/.test(t.shown()), label);
+      assert.equal(t.find("Try again"), undefined, label);
+      assert.equal(t.box().value, "", label);
+    }
+  }
+});
+
+const at = (s: number) => `2026-01-01T03:00:${String(s).padStart(2, "0")}+00:00`;
+/* The server's rows for an unanswered first press (A: failed, provider_down) and a later one (B). `known` adds the round 5 fields. */
+function ab(kind: "picture" | "text", bState: "sent" | "failed", known: boolean) {
+  const pic = (id: string) => kind === "picture" ? { attachments: ["image"], image_id: id } : {};
+  const words = kind === "picture" ? "" : "Same words";
+  const a = outbound(2, words, "failed", { ...pic("imi_a"), at: at(10), ...(known ? { error_code: "provider_down" } : {}) });
+  const b = outbound(3, words, bState, { ...pic("imi_b"), at: at(20), ...(known ? { error_code: bState === "failed" ? "forbidden_page" : null } : {}) });
+  const replies = [{ state: "failed", error_code: "provider_down", created_at: at(10) }, ...(bState === "failed" ? [{ state: "failed", error_code: "forbidden_page", created_at: at(20) }] : [])];
+  const answered = { body: { state: bState, error_code: bState === "failed" ? "forbidden_page" : "", created_at: at(20), ...(known ? { message_id: 3 } : {}) } };
+  return { a, b, replies, answered };
+}
+
+test("M2: an unanswered first send stays May have arrived when a later one succeeds or fails, and the later one is drawn once", async () => {
+  for (const kind of ["picture", "text"] as const) {
+    for (const bState of ["sent", "failed"] as const) {
+      for (const known of [false, true]) {
+        /* loaded: has the thread A's row already when B is pressed? */
+        for (const loaded of [false, true]) {
+          const label = `${kind} then ${bState}, new fields ${known}, A's row loaded before B ${loaded}`;
+          const { a, b, replies, answered } = ab(kind, bState, known);
+          const onlyA = thread({ messages: [inbound(1, "Hi"), a], replies: replies.slice(0, 1) });
+          const t = await open({ thread: [thread(), loaded ? onlyA : thread(), thread({ messages: [inbound(1, "Hi"), a, b], replies })], routes: { [kind === "picture" ? UP : TX]: ["offline", answered] } });
+          const press = async (name: string) => {
+            if (kind === "picture") await t.attach(PIC(name)); else await t.type("Same words");
+            await t.click(kind === "picture" ? "Send picture" : "Send");
+          };
+          await press("a.png");
+          await press("b.png");
+          const chips = () => t.bubbles().map((n) => n.textContent as string);
+          const check = (when: string) => {
+            assert.equal(t.bubbles().length, 3, `${label} ${when}: ${chips().join(" | ")}`);
+            assert.match(chips()[1], /May have arrived/, `${label} ${when}`);
+            assert.ok(!/Failed|Try again/.test(chips()[1]), `${label} ${when}: ${chips()[1]}`);
+            if (bState === "sent") assert.ok(!/May have arrived|Failed/.test(chips()[2]), `${label} ${when}: ${chips()[2]}`);
+            else assert.match(chips()[2], /Failed: Messenger needs all the permissions/, `${label} ${when}`);
+            if (kind === "picture") assert.equal(t.all((n) => n.tagName === "IMG" && String(n.getAttribute("src")).endsWith("imi_b")).length, 1, `${label} ${when}`);
+          };
+          check("at once");
+          await t.goto("fm_2").catch(() => {});
+          await t.goto("fm_1");
+          check("opened again");
+        }
+      }
+    }
+  }
+});
+
+test("M2: a message_id binds the answer to its own row, and no other bubble takes it", async () => {
+  /* A is unanswered and was never stored; B is stored under the id the answer names, and the thread shows it late */
+  const b = outbound(3, "Same words", "sent", { at: at(20) });
+  const t = await open({ thread: [thread(), thread(), thread(), thread({ messages: [inbound(1, "Hi"), b] })],
+    routes: { [TX]: ["offline", { body: { state: "sent", error_code: "", created_at: at(20), message_id: 3 } }] } });
+  await t.type("Same words"); await t.click("Send");
+  await t.type("Same words"); await t.click("Send");
+  await t.goto("fm_2").catch(() => {});
+  await t.goto("fm_1");
+  const bubbles = t.bubbles().map((n) => n.textContent as string);
+  assert.equal(bubbles.length, 3, bubbles.join(" | "));
+  assert.equal(bubbles.filter((v) => /May have arrived/.test(v)).length, 1, bubbles.join(" | "));
+});
+
+test("M2: a message_id of null stored nothing, so no row is taken for it", async () => {
+  const other = outbound(3, "Sample text", "sent", { at: at(20) });
+  const t = await open({ thread: [thread(), thread({ messages: [inbound(1, "Hi"), other] })], routes: { [TX]: [{ body: { state: "sending", error_code: "", created_at: at(20), message_id: null } }] } });
+  await t.type("Sample text"); await t.click("Send");
+  assert.equal(t.bubbles().length, 3);
+});
+
+test("L1: a text that fails while the owner is on another screen is kept on its bubble", async () => {
+  const t = await open({ routes: { [TX]: [refusal(429, "rate_limited", "Too many attempts. Please wait and try again.")] } });
+  const held = hold(t);
+  await t.type("Sample text");
+  await t.click("Send");
+  t.p.window.NOStoreInboxHub.hide();
+  await held.release();
+  t.p.window.NOStoreInboxHub.show("");
+  await tick();
+  await t.goto("fm_1");
+  assert.match(t.shown(), /Sample text/);
+  assert.match(t.shown(), /Failed/);
+  assert.match(t.reply().textContent, /Your reply was not sent\./);
+  assert.ok(!t.reply().textContent.includes("Your text is still in the box."), t.reply().textContent);
+});
+
+test("L2: the message's own error_code wins over the matched reply record", async () => {
+  const failed = outbound(2, "Sample text", "failed", { error_code: "forbidden_page" });
+  const unsure = outbound(3, "Other text", "failed", { error_code: "provider_down" });
+  const t = await open({ thread: [thread({ messages: [inbound(1, "Hi"), failed, unsure],
+    replies: [{ state: "failed", error_code: "bad_response", created_at: failed.at }, { state: "failed", error_code: "bad_response", created_at: unsure.at }] })] });
+  const bubbles = t.bubbles().map((n) => n.textContent as string);
+  assert.match(bubbles[1], /Failed: Messenger needs all the permissions/);
+  assert.match(bubbles[2], /May have arrived/);
+});
+
+test("N1: a second press while the first is still going sends nothing", async () => {
+  const t = await open({ routes: { [TX]: [answer("sent")] } });
+  const held = hold(t);
+  await t.type("Sample text");
+  const old = t.box();
+  old.fire("keydown", { key: "Enter" });
+  old.value = "Sample text";
+  old.fire("keydown", { key: "Enter" });
+  await tick();
+  assert.equal(held.count(), 1);
+});
+
+test("M2: an unanswered first send that was never stored does not take the later send's row", async () => {
+  for (const kind of ["picture", "text"] as const) {
+    for (const bState of ["sent", "failed"] as const) {
+      for (const known of [false, true]) {
+        const label = `${kind} then ${bState}, new fields ${known}`;
+        const { b, replies, answered } = ab(kind, bState, known);
+        const t = await open({ thread: [thread(), thread(), thread({ messages: [inbound(1, "Hi"), b], replies: replies.slice(1) })], routes: { [kind === "picture" ? UP : TX]: ["offline", answered] } });
+        for (const name of ["a.png", "b.png"]) {
+          if (kind === "picture") await t.attach(PIC(name)); else await t.type("Same words");
+          await t.click(kind === "picture" ? "Send picture" : "Send");
+        }
+        await t.goto("fm_2").catch(() => {});
+        await t.goto("fm_1");
+        const bubbles = t.bubbles().map((n) => n.textContent as string);
+        assert.equal(bubbles.length, 3, `${label}: ${bubbles.join(" | ")}`);
+        const unsure = bubbles.filter((v) => /May have arrived/.test(v));
+        assert.equal(unsure.length, 1, `${label}: ${bubbles.join(" | ")}`);
+        assert.ok(!/Failed|Try again/.test(unsure[0]), label);
+      }
+    }
+  }
+});

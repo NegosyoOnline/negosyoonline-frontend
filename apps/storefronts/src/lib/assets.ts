@@ -7,7 +7,8 @@
    Only files a page links by name are listed. Images the stylesheets load (../img/...) are not. */
 
 const VERSIONS: Record<string, string> = {
-  "js/store-inbox-msg-kit.js": "d5495927", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-msg-kit.js": "d1b47611", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "js/store-inbox-reply.js": "9a839f08", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-broadcast.js": "1ef7f352", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-schedule.js": "a238e3a6", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-marketing.js": "bdc05a81", // the combined Inbox (ClickUp z8uq9n1kk7)
@@ -160,7 +161,7 @@ const VERSIONS: Record<string, string> = {
   "css/pack-store-training.css": "671b5068", // ported from apps/dash training.css (tr-* renamed te-*): the Training editor look (ClickUp z8uq9m92fv, 2b)
   "js/tus.js": "9d785e0c", // the same file as apps/dash tus.js: the TUS upload client for a lesson video (ClickUp z8uq9m92fv, 2b)
   "css/pack-store-inbox.css": "d1c9ee6b", // this storefront's own file: the room for the Partnership tab strip above the Inbox (ClickUp z8uq9mpu7f, S3 of the sales menus)
-  "js/store-inbox.js": "18ef64ff", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f); + the "email" mode of Email Marketing (ClickUp z8uq9mrxen) and the "messenger" mode (ClickUp z8uq9myugw)
+  "js/store-inbox.js": "f6a531ee", // ported from apps/dash inbox.js: the store owner's Store Inbox (ClickUp z8uq9mpu7f); + the "email" mode of Email Marketing (ClickUp z8uq9mrxen) and the "messenger" mode (ClickUp z8uq9myugw)
   "js/store-inbox-comments.js": "7d801c1f", // ported from apps/dash inbox-comments.js: the Facebook comment detail of the Store Inbox (ClickUp z8uq9mpu7f)
   "js/store-inbox-boot.js": "b18ac509", // this storefront's own file: starts the Inbox, through the platform tabs of store-inbox-hub.js (ClickUp z8uq9mpu7f, z8uq9mrxen)
   "js/store-inbox-hub.js": "dc1d27c5", // this storefront's own file: the owner's Inbox, the platform tabs SMS | Email | Messenger over store-inbox.js (ClickUp z8uq9mrxen, EMAIL-MARKETING-DECISIONS, z8uq9myugw)

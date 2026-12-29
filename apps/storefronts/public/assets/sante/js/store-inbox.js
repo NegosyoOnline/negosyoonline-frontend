@@ -1295,6 +1295,36 @@
     });
   }
 
+  /* What the combined Inbox's Messenger reply box (js/store-inbox-reply.js) asks of this page. Every answer is taken for the conversation it was sent on. */
+  var replyHooks = {
+    base: base, icon: function (name) { return icon(ICON[name]); }, note: NOTE_WINDOW, coarse: coarse, say: say, clock: clock, photo: function () { return bubbleText({ attachments: ["image"] }); },
+    failText: function (code) { return failTextOf(code, "messenger"); },
+    current: function () { return S ? S.sel : null; },
+    thread: function () { return S ? S.thread : null; },
+    draft: function (ref) { return S && has(S.drafts, ref) ? S.drafts[ref] : ""; },
+    setDraft: function (ref, v) { if (S) S.drafts[ref] = v; },
+    redraw: function () { if (S && S.sel) drawThread(false, true); },
+    pressed: function () { if (S && S.sel) drawThread(!coarse()); },
+    answered: function (ref, text) { if (S) markAnswered(ref, text); },
+    recheck: function (code) { if (S) connRecheck(code); },
+    closed: function (ref) {
+      if (!S) return;
+      S.items.forEach(function (i) { if (i.ref === ref) i.status = "closed"; });
+      if (S.thread && S.thread.ref === ref) { S.thread.status = "closed"; S.thread.reply = { open: false, reason: "closed" }; }
+      drawList();
+    },
+    /* the conversation is read again without taking the box, its text or the focus away */
+    reload: function (ref) {
+      var st = S, seq = tload;
+      if (!st || st.sel !== ref) return;
+      D.call("GET", base() + "conversations/" + encodeURIComponent(ref) + "/", null, true).then(function (res) {
+        if (S !== st || seq !== tload || S.sel !== ref || !res.ok) return;
+        S.thread = res.data; S.tstate = "ready"; S.tfail = null; S.tsig = sigOf(res.data);
+        drawThread(false, true);
+      });
+    }
+  };
+
   /* ---------- draw ---------- */
 
   function draw() {
@@ -2272,9 +2302,10 @@
     var ord = ordered(Array.isArray(t.messages) ? t.messages : []), seenMsg = null;
     ord.forEach(function (m) { if (m.direction === "out" && m.delivery_state === "seen") seenMsg = m; });
     var list = ord.map(function (m) {
-      return { out: m.direction === "out", text: bubbleText(m), subject: channel === "email" && typeof m.subject === "string" ? m.subject.trim().slice(0, 300) : "", at: m.at, chip: chipFor(channel, m, codes[m.id], m === seenMsg), tag: channel === "email" && m.direction === "in" && /^Subject: /.test(m.text || "") ? "Contact form" : "" };
+      return { id: m.id, out: m.direction === "out", text: bubbleText(m), subject: channel === "email" && typeof m.subject === "string" ? m.subject.trim().slice(0, 300) : "", at: m.at, chip: chipFor(channel, m, codes[m.id], m === seenMsg), tag: channel === "email" && m.direction === "in" && /^Subject: /.test(m.text || "") ? "Contact form" : "" };
     });
-    var lastDay = "";
+    var lastDay = "", drawn = {};
+    var mr = COMB && channel === "messenger" ? window.NOMessengerReply : null; /* combined Inbox: pictures, states and the reply box of a Messenger conversation */
     list.forEach(function (m, idx) {
       var d = validDate(m.at), key = d ? dayKey(d) : "";
       if (key && key !== lastDay) { lastDay = key; msgs.appendChild(h("div", "ib-day", dayLabel(m.at, now))); }
@@ -2289,8 +2320,10 @@
       bub.appendChild(document.createTextNode(m.text));
       add(row, bub, same && !m.tag && !m.chip ? null : meta);
       msgs.appendChild(row);
+      drawn[m.id] = { row: row, bub: bub };
     });
-    if (!list.length) msgs.appendChild(h("p", "pm-meta", "No messages to show."));
+    if (mr) mr.thread(replyHooks, msgs, drawn, t);
+    if (!msgs.childNodes.length) msgs.appendChild(h("p", "pm-meta", "No messages to show."));
     p.appendChild(msgs);
     var smsInfo = channel === "sms" && SMS ? smsInfoOf(t) : null;
     p.appendChild(replyBox(name, !closed && !(smsInfo && smsInfo.off), focusBox, windowClosed(channel, t), channel === "messenger" ? windowNotice(t, now) : "", smsInfo, channel));
@@ -2335,6 +2368,7 @@
     return n;
   }
   function replyBox(name, open, focusBox, windowOff, winNote, sms, channel) {
+    if (open && COMB && channel === "messenger" && window.NOMessengerReply) return window.NOMessengerReply.box(replyHooks, { name: name, thread: S.thread, windowOff: windowOff, winNote: winNote, focusBox: focusBox });
     var MAXL = sms && sms.max ? sms.max : MAX; /* a text's room is the server's max_length (SMS.util), no prefix */
     var wrap = h("div", "ib-reply" + (open ? "" : " is-closed"));
     var lab = h("label", "pm-label sr-only", open ? "Reply to " + name : "Reply"); lab.setAttribute("for", "ib-rb");

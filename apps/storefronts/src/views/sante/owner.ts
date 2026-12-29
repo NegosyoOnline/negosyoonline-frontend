@@ -75,7 +75,7 @@ export const INBOX_SCRIPTS = ["js/owner-dash.js", "js/quick-reply.js", "js/store
 export const COMBINED_INBOX_STYLES = [...INBOX_STYLES, "css/pack-store-inbox-all.css"];
 export const COMBINED_INBOX_SCRIPTS = [...INBOX_SCRIPTS.slice(0, INBOX_SCRIPTS.indexOf("js/store-inbox-hub.js")), "js/store-sms-bulk.js", "js/store-sms-schedule.js", "js/store-sms.js", "js/store-email-bulk.js",
   "js/store-email-schedule.js", "js/store-email.js", "js/store-inbox-screens.js", "js/store-inbox-marketing.js", "js/store-inbox-messenger.js",
-  "js/store-inbox-msg-kit.js", "js/store-inbox-broadcast.js", "js/store-inbox-schedule.js",
+  "js/store-inbox-msg-kit.js", "js/store-inbox-reply.js", "js/store-inbox-broadcast.js", "js/store-inbox-schedule.js",
   ...INBOX_SCRIPTS.slice(INBOX_SCRIPTS.indexOf("js/store-inbox-hub.js"))];
 
 export function storeInboxContent(frame: Frame = EMPTY_FRAME, combined = false): Markup {

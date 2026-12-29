@@ -55,12 +55,12 @@
   }
   function imageUrl(id) { return PROXY + "images/" + encodeURIComponent(id); }
   function call(method, path, body) { return D.call(method, BASE + path, body || null); }
-  /* A picture and its fields, as multipart. Answers like D.call: {ok, status, data}. */
+  /* A picture and its fields, as multipart, to a route under the Messenger ones (or, starting "/", to that address). Answers like D.call: {ok, status, data}. */
   function upload(path, fields, file) {
     var form = new FormData();
     form.append("image", file, file.name);
     Object.keys(fields).forEach(function (k) { if (fields[k] !== undefined) form.append(k, fields[k]); });
-    return fetch(PROXY + path, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: form }).then(function (r) {
+    return fetch(path.charAt(0) === "/" ? path : PROXY + path, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" }, body: form }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) {
         if (r.status === 401) location.replace("/");
         var e = data && data.error;
@@ -158,8 +158,8 @@
     });
   }
   /* The one picture control: the chosen picture with Remove, the too-large and wrong-type words, and (when `canPick`) the button with its file input.
-     `removed()` follows Remove; `done(what)` follows a choice. Returns {pick, remove} for the focus. */
-  function picture(host, holder, canPick, done, removed) {
+     `removed()` follows Remove; `done(what)` follows a choice. With `foot` (the reply box) the button goes there, without the hint row. Returns {pick, remove} for the focus. */
+  function picture(host, holder, canPick, done, removed, foot) {
     var out = { pick: null, remove: null };
     if (holder.pic) {
       var att = h("div", "cb-att");
@@ -179,7 +179,9 @@
     input.hidden = true;
     pick.addEventListener("click", function () { input.value = ""; if (input.click) input.click(); });
     input.addEventListener("change", function () { var f = input.files && input.files[0]; if (f) choose(holder, f, done); });
-    add(host, add(h("div", "cb-picrow"), pick, holder.pic ? null : h("span", "", holder.picBusy ? "Getting the picture ready…" : WORDS.hint)), input);
+    if (foot) add(foot, pick);
+    else add(host, add(h("div", "cb-picrow"), pick, holder.pic ? null : h("span", "", holder.picBusy ? "Getting the picture ready…" : WORDS.hint)));
+    add(host, input);
     return out;
   }
 

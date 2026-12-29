@@ -180,7 +180,7 @@
     if (it.state === "scheduled") return ["Scheduled", "is-waiting"];
     if (it.state === "waiting" || it.state === "sending") return ["Sending", "is-sending"];
     if (it.state === "finished") return ["Sent", "is-finished"];
-    if (it.state === "stopped") return ["Sent", "is-stopped"];
+    if (it.state === "stopped") return ["Stopped", "is-stopped"];
     if (it.state === "cancelled") return ["Cancelled", "is-stopped"];
     return neverSent(it) ? ["Not sent", "is-ended"] : ["Sent", "is-ended"];
   }

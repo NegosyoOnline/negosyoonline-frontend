@@ -273,7 +273,11 @@ test("Schedule list: the server's order, the Messenger state words and every Not
   assert.match(text("w"), /Waiting for another broadcast to finish/);
   assert.match(text("g"), /SendingSent 2, skipped 0, failed 0 so far/);
   assert.match(text("f"), /SentSent 2, skipped 0, failed 1.*1 person got the picture but may not have the message\./);
-  assert.match(text("p"), /SentYou stopped it part-way\. Sent 2, skipped 0, failed 0\./);
+  assert.match(text("p"), /StoppedYou stopped it part-way\. Sent 2, skipped 0, failed 0\./);
+  /* the word and look the Broadcast screen uses for the same thing */
+  const badge = rows(t).find((r) => r.getAttribute("data-sc") === "p")!.all((n: any) => n.classList.contains("ib-bk-chip"))[0];
+  assert.equal(badge.textContent, "Stopped");
+  assert.ok(badge.classList.contains("is-stopped"));
   assert.match(text("c"), /Cancelled/);
   const reasons: [string, string][] = [["r1", "Nobody's 24-hour window was open at that time."], ["r2", "Your Facebook Page was not connected."], ["r3", "Your Facebook Page was changed after you scheduled this."],
     ["r4", "The scheduled time was missed."], ["r5", "Another broadcast was still sending."], ["r6", "This store was on hold."], ["r7", "Messenger Broadcast was not available at that time."],

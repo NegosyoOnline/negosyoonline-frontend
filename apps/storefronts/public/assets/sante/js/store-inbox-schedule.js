@@ -42,14 +42,15 @@
       if (S !== mine || run !== mine.run || res.status === 401) return;
       if (res.status === 404) { mine.view = "closed"; draw(); return; }
       var bad = !res.ok || !res.data || !Array.isArray(res.data.items);
-      /* rows were up, so this read follows a save that was answered: whatever fails, they stay with the note, and the list is asked again later */
+      /* rows were up, so this read follows a save that was answered: whatever fails, they stay with the note, and the list is asked again later.
+         A read limit here says nothing about that save: no toast for it, nor for the next quiet re-read (S.hush). */
       if (bad && had.length) {
         again(then);
-        mine.view = "list"; mine.items = had; mine.next = next; if (res.status === 429) busyToast(res); draw(); if (then) then(); poll(LIMITED); return;
+        mine.view = "list"; mine.items = had; mine.next = next; mine.hush = res.status === 429; draw(); if (then) then(); poll(LIMITED); return;
       }
       if (res.status === 429) { again(then); mine.view = "down"; mine.why = K.msgOf(res, ""); draw(); return; }
       if (bad) { mine.view = "down"; mine.why = res.status === 403 || res.status === 409 ? K.msgOf(res, "") : ""; draw(); return; }
-      mine.view = "list"; mine.slowed = false; mine.items = []; take(res.data); draw();
+      mine.view = "list"; mine.slowed = mine.hush = false; mine.items = []; take(res.data); draw();
       if (then) then();
       poll();
     });
@@ -68,13 +69,14 @@
         if (res.status === 404) { mine.view = "closed"; draw(); return; }
         if (acted !== mine.acted) { again(then); return; }
         if (!res.ok || !res.data || !Array.isArray(res.data.items)) {
+          if (mine.view === "form" || !mine.items.some(moving)) mine.hush = false; /* no row is read by itself now: this was the next re-read */
           if (mine.view !== "down") { again(then); return; } /* rows or a form are up: they stay */
           mine.why = res.status === 403 || res.status === 409 || res.status === 429 ? K.msgOf(res, "") : ""; draw();
           if (res.status === 429) again(then);
           return;
         }
         var was = mine.view;
-        mine.slowed = false;
+        mine.slowed = mine.hush = false;
         /* a row known to be over does not come back to life */
         var over = mine.items.filter(ended);
         mine.items = []; take(res.data);
@@ -139,8 +141,11 @@
     var mine = S, run = mine.run, acted = mine.acted;
     return K.call("GET", "broadcasts/" + encodeURIComponent(id) + "/").then(function (res) {
       if (S === mine && acted !== mine.acted) return true; /* asked before a cancel or a stop: dropped */
-      if (S === mine && run === mine.run && res.status === 429) { busyToast(res); return LIMITED; }
-      if (S !== mine || run !== mine.run || !res.ok || !good(res.data)) return false;
+      if (S !== mine || run !== mine.run) return false;
+      var hush = mine.hush;
+      mine.hush = false;
+      if (res.status === 429) { if (!hush) busyToast(res); return LIMITED; }
+      if (!res.ok || !good(res.data)) return false;
       mine.slowed = false;
       var old = mine.items.filter(function (x) { return x.id === id; })[0];
       var changed = JSON.stringify(old) !== JSON.stringify(res.data);
@@ -247,7 +252,7 @@
   /* Cancel (before it starts) or Stop (after). The one that lost the race says so, and the row is read again. */
   function end(q) {
     var mine = S, run = mine.run, id = q.item.id, cancel = q.type === "cancel";
-    mine.confirm = null; mine.busy = id; mine.note = ""; mine.acted++; draw();
+    mine.confirm = null; mine.busy = id; mine.note = ""; mine.hush = false; mine.acted++; draw();
     var path = cancel ? BASE + encodeURIComponent(id) + "/cancel/" : "broadcasts/" + encodeURIComponent(id) + "/stop/";
     K.call("POST", path, {}).then(function (res) {
       if (S !== mine || run !== mine.run || res.status === 401) return;
@@ -429,7 +434,7 @@
 
   function show(root) {
     S = { root: root, view: "loading", run: 0, acted: 0, turn: 0, items: [], next: null, loadingMore: false, canPic: false, max: K.TEXT, keys: {}, note: "", why: "", confirm: null, busy: "",
-      tried: Object.create(null), broken: Object.create(null), rereads: 0, rereading: false, edit: null, msg: "", pic: null, picErr: "", picBusy: false, date: "", time: "", origDate: "", origTime: "", key: null, unconfirmed: false, err: "", errLine: null, warnLine: null, saving: false, timer: null, later: null };
+      hush: false, tried: Object.create(null), broken: Object.create(null), rereads: 0, rereading: false, edit: null, msg: "", pic: null, picErr: "", picBusy: false, date: "", time: "", origDate: "", origTime: "", key: null, unconfirmed: false, err: "", errLine: null, warnLine: null, saving: false, timer: null, later: null };
     load();
   }
   function hide() { stopPoll(); stopAgain(); S = null; }

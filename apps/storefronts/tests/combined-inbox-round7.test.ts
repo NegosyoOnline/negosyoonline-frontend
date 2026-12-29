@@ -61,6 +61,19 @@ test("K1 an edit saved and the list read fails: the new words stay",async()=>{
 test("K1 already started and the list read fails: the row and the server's words stay",async()=>{
   const t=await open({[`GET ${S}/`]:[slist(sc("a")),"offline"],[`PATCH ${S}/a/`]:[{status:409,body:{error:{code:"already_started",message:"It has started."}}}]},SP);
   await t.click("Edit");await t.type("NEW");await t.click("Save changes");assert.match(t.shown(),/It has started\./);assert.match(t.shown(),/Sample a/);assert.doesNotMatch(t.shown(),/Nothing was changed/);});
+/* a sending row is asked for by itself, so its limited re-read is the one that can toast */
+const run=sc("m",{state:"sending"});
+const BUSY=(t:any)=>t.toasts.filter((x:string)=>DIDNOT.test(x)).length;
+const started={status:409,body:{error:{code:"already_started",message:"It has started."}}};
+const edit=async(t:any)=>{await t.click("Edit");await t.type("NEW");await t.click("Save changes");};
+for(const [n,extra,go] of [["saved",{[`POST ${S}/`]:[{body:created}]},(t:any)=>save(t,"Mine")],["edited",{[`PATCH ${S}/a/`]:[{body:sc("a",{text:"NEW"})}]},edit],["already started",{[`PATCH ${S}/a/`]:[started]},edit]] as any){
+ test(`K1 ${n}, the list read and the next re-read limited: no toast; a later limited read toasts once`,async()=>{
+  const t=await open({[`GET ${S}/`]:[slist(run,sc("a")),LIMIT],[`GET ${B}/m/`]:[LIMIT],...extra},SP);await go(t);assert.equal(BUSY(t),0,t.toasts.join());
+  const k=t.gets(`${B}/m/`);await t.pass();assert.equal(t.gets(`${B}/m/`),k+1);assert.equal(BUSY(t),0,t.toasts.join());assert.match(t.shown(),/Sample m/);
+  await t.pass();assert.equal(BUSY(t),1,t.toasts.join());await t.pass();assert.equal(BUSY(t),1);});
+}
+test("K1 a limited read with no answered action before it toasts as before",async()=>{
+  const t=await open({[`GET ${S}/`]:[slist(run)],[`GET ${B}/m/`]:[LIMIT]},SP);await t.pass();assert.equal(BUSY(t),1,t.toasts.join());await t.pass();assert.equal(BUSY(t),1);});
 /* ---- K2 ---- */
 const R={id:"s1",state:"scheduled",text:"Old words",scheduled_at:"2099-01-01T00:00:00+00:00",size:3,audience:"all",subject:"Old subj"};
 const act=(o:any={})=>({id:"b1",state:"sending",size:9,sent:1,failed:0,not_sent:0,left_out:0,text:"T",subject:"Subj",created_at:"2026-01-01T02:00:00Z",...o});

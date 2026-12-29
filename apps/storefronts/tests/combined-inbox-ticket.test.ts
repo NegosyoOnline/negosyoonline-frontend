@@ -134,3 +134,19 @@ test("the ticket script is the page's first script, only for the combined Inbox"
     });
   }
 });
+
+test("the combined page has its sheet and screen scripts and no tab row; off, or another store, the page has none of them", async () => {
+  const render = (vars: Record<string, string | undefined>, site: typeof SITE) => withEnv({ STOREFRONT_MEMBER_HOST: undefined, ...vars }, async () =>
+    (await storeInboxPage(dashOf(fake(OWNER_REPLIES()), "http://www.santetest.com" + INBOX, {}, site))).text());
+  const on = await render(ON, TWC);
+  for (const file of ["css/pack-store-inbox-all.css", "js/store-inbox-screens.js", "js/store-inbox-messenger.js"]) assert.ok(on.includes(asset(file)), file);
+  assert.ok(on.indexOf(asset("js/store-inbox-messenger.js")) < on.indexOf(asset("js/store-inbox-boot.js")));
+  assert.match(on, /data-combined="1"/);
+  assert.match(on, /<div class="cb-tools sms-app" id="cb-tools"><\/div>/);
+  assert.doesNotMatch(on, /id="ss-tabs"/);
+  for (const [vars, site] of [[OFF, TWC], [ON, SITE]] as const) {
+    const page = await render(vars, site);
+    assert.doesNotMatch(page, /store-inbox-all|store-inbox-screens|store-inbox-messenger|data-combined|cb-tools|cb-head/);
+    assert.match(page, /<div id="ss-tabs"><\/div>\n  <div id="ib-root">/);
+  }
+});

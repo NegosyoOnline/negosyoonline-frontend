@@ -65,8 +65,8 @@ function avColor(name: string): string {
 }
 const who = (name: string, sub: string): Markup => html`<div class="phq-who"><span class="who-av" style="background:${avColor(name)}" aria-hidden="true">${initials(name)}</span><span><span class="who-n">${name}</span>${sub ? html`<span class="who-s">${sub}</span>` : ""}</span></div>`;
 
-export function cardHead(icon: string, title: string, sub: string): Markup {
-  return html`<div class="fn-head"><div class="card-title-wrap"><span class="card-chip">${SVG(icon, 15)}</span><div><div class="card-title">${title}</div><div class="card-sub">${sub}</div></div></div></div>`;
+export function cardHead(icon: string, title: string, sub: string, tools?: Markup): Markup {
+  return html`<div class="fn-head${tools ? " cb-head" : ""}"><div class="card-title-wrap"><span class="card-chip">${SVG(icon, 15)}</span><div><div class="card-title">${title}</div><div class="card-sub">${sub}</div></div></div>${tools ?? ""}</div>`;
 }
 
 /* The Prospects body, in the Store Prospect List design (the jr-* look of css/pack-store-prospects.css): search in the card head (right), the stage filter, the table with the funnel line under each name.
@@ -292,8 +292,8 @@ export function academyLessonCard(lesson: Markup): Markup {
 }
 
 /** A store screen's card: the Partnership card head (title and one line) over the screen, which keeps its own ids. */
-export function storeCard(icon: "users" | "chat" | "target" | "mail", title: string, sub: string, screen: Markup): Markup {
-  return html`<section class="phq-card phq-store">${cardHead(I[icon], title, sub)}${screen}</section>`;
+export function storeCard(icon: "users" | "chat" | "target" | "mail", title: string, sub: string, screen: Markup, tools?: Markup): Markup {
+  return html`<section class="phq-card phq-store">${cardHead(I[icon], title, sub, tools)}${screen}</section>`;
 }
 
 /** /dashboard/partnership/. `sms` (a Distributor, capabilities.sms_marketing) adds the SMS Marketing item. `rank` is the member's rank slug (anything else is no rank). */

@@ -1,0 +1,156 @@
+/* The combined Inbox of the member site's store owner (ClickUp z8uq9n1kk7), from the approved v4 design (docs: twcako-combined-inbox/mockup.src.html). Loaded only for
+   that view (storeInboxPage in src/lib/owner-flow.ts): the channel button and line, the three header icons, the screens inside the card, Messenger settings,
+   Broadcast, Schedule and the Messenger reply box's picture and quick replies. Everything else is the sheets the Inbox already loads. */
+/* The small extra CSS the combined list needs; everything else is the real TWCako sheets */
+.cb-menu.ib-combo{display:inline-block;width:auto}
+.cb-menu .ib-combo-panel{min-width:200px}
+.cb-menu button.ib-combo-opt{width:100%;border:0;background:transparent;font:inherit;font-size:15px;justify-content:flex-start;gap:10px;text-align:left}
+.cb-menu button.ib-combo-opt:hover{background:color-mix(in srgb,var(--link) 12%,transparent)}
+.cb-menu button svg{width:18px;height:18px;flex:none}
+.cb-only{margin:0;padding:8px 14px;font-size:13px;font-weight:700;color:var(--link);border-bottom:1px solid var(--card-line)}
+.sms-app #view-inbox .ib-fbtn.cb-on{background:color-mix(in srgb,var(--link) 16%,transparent);color:var(--link)}
+.cb-ov{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:16px;background:rgba(5,10,30,.6)}
+.cb-box{width:min(360px,100%);box-sizing:border-box;max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border-radius:14px;border:1px solid var(--card-line,#d5ddd8);background:var(--card,#fff);color:var(--text,#14201b)}
+.cb-box h2{margin:0 0 6px;font-size:18px}.cb-box p{margin:0 0 16px;color:var(--text-2,#4b5a53)}.cb-box .no-btn{width:100%;justify-content:center}
+@media (max-width:899px){
+  .sms-app #view-inbox .ib-tools-host .cb-menu{display:block;width:100%}
+  .cb-menu > .no-btn,.cb-phone > .no-btn{width:100%;justify-content:center}
+}
+/* desktop: the tools host holds only the phone button, so it takes no room; six filter buttons need more than the sheet's 300px */
+@media (min-width:900px){ #view-inbox .ib-tools-host{display:none} .sms-app #view-inbox .ib-frow{max-width:none} }
+/* without a tab row, the space above the list matches the space at its sides */
+#view-inbox{padding-top:6px}
+/* the icon row is centred: the same space left and right, on one line or wrapped (the sheet pushes it to the right) */
+.sms-app #view-inbox .ib-fbar{justify-content:center}
+.sms-app #view-inbox .ib-frow{justify-content:center}
+/* phone: the row may use the 2px focus-ring margin on both sides, which lets six 44px buttons fit at 375 */
+@media (max-width:899px){ .sms-app #view-inbox .ib-frow{max-width:calc(100% + 4px)} }
+/* narrower phones: two even rows, not five and one */
+@media (max-width:374px){ .sms-app #view-inbox .ib-frow{max-width:144px} }
+/* the card header: title on the left, three icon buttons on the right, always on one line */
+.phq .fn-head.cb-head{flex-wrap:nowrap;gap:8px}
+.cb-head .card-title-wrap{flex:1 1 auto}
+.cb-head .card-title-wrap>div{min-width:0}
+.phq .cb-head .cb-tools{display:flex;flex:none;gap:4px;margin:0;padding:0;min-height:0;background:none}
+.cb-tools .cb-hmenu{display:inline-block;width:auto;position:relative}
+.cb-tools .cb-hbtn{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:9px;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
+.cb-tools .cb-hbtn svg{width:22px;height:22px}
+.cb-tools .cb-hbtn:hover,.cb-tools .cb-hbtn[aria-expanded=true]{background:rgba(255,255,255,.28)}
+.cb-tools .cb-hbtn[aria-current=true]{background:#fff;color:#1a237e;box-shadow:inset 0 3px 6px rgba(0,0,0,.28)}
+.phq .cb-head .cb-tools.sms-app button.cb-hbtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.cb-hmenu .ib-combo-panel{text-align:left}
+/* phone: the decorative title icon gives its room to the subtitle, so it wraps to fewer lines */
+@media (max-width:599px){ .cb-head .card-chip{display:none} .phq .fn-head.cb-head{padding-left:12px;padding-right:12px} .phq .cb-head .cb-tools{gap:2px} }
+/* phone: with a conversation open the card header stays on screen, so the area under it gives up the header's height */
+@media (max-width:899px){ .sms-app.so-inbox.ib-fixed.ib-thread #ib-root{height:max(380px,calc(100dvh - var(--ib-head,56px) - var(--cb-headh,90px) - var(--mbn-h,68px) - env(safe-area-inset-bottom,0px) - 16px))} }
+/* Messenger settings: the SMS Settings screen's own cards; only the parts that screen has no class for */
+.cb-msgr .ss-lead{margin-bottom:12px}
+.cb-msgr .no-btn{min-height:44px}
+.cb-msgr .cb-pick{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.cb-msgr .cb-pick>div{flex:1 1 220px;max-width:360px;min-width:0}
+.cb-msgr .cb-pick .ib-combo{width:100%}
+/* a marketing screen inside the Inbox card */
+.cb-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0 0 6px;padding:0 6px 0 0;border:0;background:none;color:var(--link);font:inherit;font-weight:700;cursor:pointer}
+.cb-back svg{width:18px;height:18px}
+.cb-back:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+/* v4: the three header icons' tooltips are light with dark text (the filter icons' tooltips stay as the sheet draws them) */
+html .sms-app .ib-ftip[id^="cb-h-"]{background:#fff;color:#0e1530;box-shadow:0 0 0 1px #c3c9e0,0 6px 18px rgba(0,0,0,.4)}
+html .sms-app .ib-ftip[id^="cb-h-"].is-above::after{border-top-color:#fff}
+html .sms-app .ib-ftip[id^="cb-h-"].is-below::after{border-bottom-color:#fff}
+/* v4: the Messenger schedule list fits the card: long date and audience cells may wrap */
+#view-inbox .cb-sc .ib-sc-table td.ib-bk-when,#view-inbox .cb-sc .ib-sc-table td.ib-bk-aud{white-space:normal}
+#view-inbox .cb-sc .ib-sc-form .ib-note{width:100%;max-width:none;box-sizing:border-box;margin:0}
+#view-inbox .cb-sc .ib-sc-why .no-btn{white-space:nowrap;padding-left:5px;padding-right:5px}
+/* v4: the Messenger reply box: picture button, chosen picture, sent picture, states */
+#view-inbox .ib-rfoot{flex-wrap:wrap;row-gap:8px}
+#view-inbox .cb-picrow .cb-imgbtn,#view-inbox .ib-rfoot .cb-imgbtn{margin-left:auto;flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:1px solid var(--bl-select-line);border-radius:8px;background:transparent;color:var(--text-2);cursor:pointer}
+#view-inbox .cb-picrow .cb-imgbtn{margin-left:0}
+#view-inbox .cb-picrow .cb-imgbtn:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+#view-inbox .ib-rfoot .cb-imgbtn:disabled{opacity:.45;cursor:not-allowed}
+#view-inbox .cb-imgbtn svg{width:20px;height:20px}
+#view-inbox .ib-rfoot .cb-imgbtn ~ .nq-btn{margin-left:0;width:44px;height:44px;padding:0}
+#view-inbox .ib-rfoot .cb-imgbtn:focus-visible,#view-inbox .nq-btn:focus-visible,#view-inbox .cb-x:focus-visible,#view-inbox .cb-retry:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+#view-inbox .nq-btn:disabled{opacity:.45;cursor:not-allowed}
+/* narrow phones: the counter takes its own line, so picture, quick replies and Send stay on one row */
+@media (max-width:599px){#view-inbox .cb-mfoot .ib-count{flex:1 1 100%}#view-inbox .cb-mfoot .cb-imgbtn{margin-left:0}#view-inbox .cb-mfoot{justify-content:flex-start;column-gap:8px}#view-inbox .cb-mfoot .no-btn{margin-left:auto;min-width:0;padding-left:12px;padding-right:12px;white-space:nowrap}}
+.cb-att{display:flex;align-items:center;gap:10px;min-width:0}
+.cb-att img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--card-line);flex:none}
+.cb-att span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+#view-inbox .cb-att .no-btn{flex:none;min-height:44px}
+.cb-next{margin:0;font-size:13px;color:var(--meta)}
+/* phones: a chosen picture must leave room for the conversation's name above, so the box gets shorter */
+@media (max-width:599px){.cb-att img{width:44px;height:44px}#view-inbox .ib-reply .cb-att ~ .ib-ta{min-height:44px;height:44px}.cb-next{font-size:12px;line-height:1.3}
+  #view-inbox .ib-reply .cb-att ~ .cb-mfoot .ib-count:not(.cb-over){display:none}
+  #view-inbox .ib-threadpane:has(.cb-att) .ib-msgs{min-height:0;padding-top:0;padding-bottom:0}}
+@media (max-width:359px){#view-inbox .ib-reply .cb-att .no-btn{width:44px;min-width:0;padding:0;font-size:0}#view-inbox .ib-reply .cb-att .no-btn::after{content:"\00d7";font-size:24px}
+  #view-inbox .cb-att ~ .cb-mfoot{column-gap:6px;row-gap:0}#view-inbox .cb-att ~ .cb-mfoot .no-btn{font-size:13px;padding-left:8px;padding-right:8px}#view-inbox .ib-reply .cb-att ~ .cb-mfoot .nq-btn,#view-inbox .ib-reply .cb-att ~ .cb-mfoot .cb-imgbtn{width:40px}}
+#view-inbox .ib-count.cb-over{color:var(--error,#b3261e);font-weight:700}
+html[data-theme="dark"] #view-inbox .ib-count.cb-over{color:#ffb4ab}
+#view-inbox .ib-bub.cb-pic{padding:4px;line-height:0}
+.cb-pic img{display:block;width:min(220px,52vw);height:auto;border-radius:14px}
+#view-inbox .cb-bad{background:#fde7e5;color:#8c1d18}
+html[data-theme="dark"] #view-inbox .cb-bad{background:#4a1d1b;color:#ffb4ab}
+#view-inbox .cb-retry{min-height:44px;padding:0 8px;border:0;background:none;color:var(--link);font:inherit;font-size:13px;font-weight:700;text-decoration:underline;cursor:pointer}
+/* v4: Messenger broadcast and schedule, on the SMS screens' own classes */
+.cb-bc textarea{min-height:112px}
+.cb-lab{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.cb-who{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+.cb-who p{margin:0;font-weight:700}
+#view-inbox .cb-link{min-height:44px;padding:0 4px;border:0;background:none;color:var(--link);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.cb-ppl{list-style:none;margin:0;padding:0;border:1px solid var(--card-line);border-radius:12px;max-height:min(384px,48vh);overflow:auto}
+.cb-ppl li+li{border-top:1px solid var(--card-line)}
+.cb-ppl label,.cb-ppl .cb-r{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 14px;margin:0}
+.cb-ppl label{cursor:pointer}
+.cb-ppl input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--primary)}
+.cb-ppl .n{flex:1 1 auto;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb-ppl .t{font-size:14px;color:var(--meta);white-space:nowrap}
+.cb-ppl .t.soon{color:#7a5200;font-weight:700}
+html[data-theme="dark"] .cb-ppl .t.soon{color:#f2d99b}
+/* phones: a "Closes soon" warning goes under the name, so the name is never cut */
+@media (max-width:599px){.cb-ppl label{flex-wrap:wrap;gap:0 12px}.cb-ppl .t.soon{flex:1 1 100%;box-sizing:border-box;padding-left:32px;white-space:normal}}
+/* the narrowest phones: every time left goes under the name */
+@media (max-width:359px){.cb-ppl label{flex-wrap:wrap;gap:0 12px}.cb-ppl .n{flex:1 1 calc(100% - 32px)}.cb-ppl .t{flex:1 1 100%;box-sizing:border-box;padding-left:32px;white-space:normal}}
+.cb-ppl .why{font-size:14px;color:var(--text-2);text-align:right;max-width:60%}
+.cb-ft{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px}
+#view-inbox .cb-ft p{margin:0;font-size:14px;color:var(--text-2)}
+#view-inbox .cb-ft .no-btn{margin-left:auto;min-height:44px}
+.cb-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
+.cb-nums div{border:1px solid var(--card-line);border-radius:12px;padding:10px 12px}
+.cb-nums dt{font-size:14px;color:var(--text-2);font-weight:400}
+.cb-nums dd{margin:0;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+#view-inbox .cb-msgbub{margin:0 0 0 auto;width:fit-content;max-width:100%;background:var(--primary);color:#fff;border-bottom-right-radius:4px}
+#view-inbox .cb-h3{margin:0;font-size:15px}
+#view-inbox .cb-sc td.ib-bk-aud{white-space:normal;min-width:150px}
+#view-inbox .cb-sc .ib-bk-rtext{max-width:220px}
+#view-inbox .cb-sc .ib-sc-why .no-btn{margin-top:6px;min-height:44px}
+@media (max-width:899px){
+  #view-inbox .cb-sc .ib-bk-table tr.ib-bk-tr{grid-template-columns:minmax(0,1fr);grid-template-areas:"when" "chip" "aud" "msg" "act"}
+  #view-inbox .cb-sc .ib-bk-table tr.ib-bk-tr td:nth-child(4){justify-self:start}
+  #view-inbox .cb-sc .ib-bk-table tr.ib-bk-tr td.ib-bk-act{justify-self:end;width:auto}
+  .cb-ppl .cb-r{flex-wrap:wrap;gap:0 12px}
+  .cb-ppl .cb-r .why{max-width:none;flex:1 1 100%;text-align:left}
+}
+@media (max-width:599px){.cb-nums{grid-template-columns:repeat(2,minmax(0,1fr))}#view-inbox .cb-ft .no-btn{flex:1 1 100%}#view-inbox .cb-sc td.ib-bk-rtext{white-space:normal}}
+/* v4b: pictures in Messenger Broadcast and Schedule */
+.cb-picrow{display:flex;align-items:center;gap:10px;min-width:0}
+.cb-picrow span{font-size:14px;color:var(--meta)}
+.cb-sent{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0}
+.cb-sent .ib-bub{max-width:100%;box-sizing:border-box}
+#view-inbox .cb-sent .cb-pic img{width:auto;height:auto;max-width:min(220px,52vw);max-height:260px}
+#view-inbox .ib-bk-dlg .cb-sent .cb-pic img{max-height:22vh}
+#view-inbox .ib-bk-dlg .cb-lead:not(:nth-last-child(2)){margin-bottom:4px}
+.cb-dlgscroll{max-height:40vh;overflow:auto;margin:0 0 16px}
+.cb-dlgscroll:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+#view-inbox .cb-partly{margin:0;font-weight:600}
+.cb-tn{display:flex;align-items:center;gap:8px;min-width:0}
+.cb-tn img{width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid var(--card-line);flex:none}
+.cb-tn span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* narrowest phones: Remove goes under the file name in Broadcast and Schedule, so the name shows */
+@media (max-width:359px){#view-inbox .ib-bk .cb-att{flex-wrap:wrap}#view-inbox .ib-bk .cb-att span{flex:1 1 calc(100% - 54px)}}
+/* the channel badge: a little larger so the new shapes read */
+#view-inbox .ib-cdot svg{width:13px;height:13px}
+/* popups: the house popup is centred at every width; its focus ring and the back arrow are the light blue (--link), never the green of the sheets (SCOPE.md) */
+.sms-app .ss-overlay .ss-dialog .no-btn:focus-visible, .sms-app #view-inbox .ib-bk-dlg .no-btn:focus-visible, .sms-app .ss-card .no-btn:focus-visible { box-shadow: none; outline: 2px solid var(--link); outline-offset: 2px; }
+.sms-app #view-inbox .ss-overlay { z-index: 200; }
+.sms-app .ss-dialog .no-btn.pm-danger { color: var(--error, #b3261e); }
+html[data-theme="dark"] .sms-app .ss-dialog .no-btn.pm-danger { color: #ffb4ab; }

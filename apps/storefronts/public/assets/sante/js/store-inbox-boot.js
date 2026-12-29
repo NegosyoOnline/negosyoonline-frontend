@@ -10,7 +10,7 @@
     window.NOStoreInboxHub.show(tab);
   } else if (inbox && window.NOStoreInbox) window.NOStoreInbox.show("inbox", "");
 
-  var app = document.querySelector(".sms-app");
+  var app = document.getElementById("pp-dash-store-inbox") || document.querySelector(".sms-app");
   if (!app) return;
   var timer = 0;
   function reveal(el) {

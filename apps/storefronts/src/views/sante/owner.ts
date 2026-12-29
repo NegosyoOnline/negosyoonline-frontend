@@ -69,16 +69,24 @@ export const INBOX_STYLES = ["css/pack-partnership.css", "css/pack-sms-base.css"
 /** The load order matters: the shim first, the SMS and email pieces before the Inbox that reads them, the hub that starts it after it, the boot script last. */
 export const INBOX_SCRIPTS = ["js/owner-dash.js", "js/quick-reply.js", "js/store-sms-text.js", "js/store-email-compose.js", "js/phone-box.js", "js/contact-editor.js", "js/store-inbox.js", "js/store-inbox-hub.js", "js/store-inbox-boot.js"];
 
-export function storeInboxContent(frame: Frame = EMPTY_FRAME): Markup {
-  return partnershipFrame(frame, { page: "store-inbox", active: "inbox", linked: true, body: storeCard("chat", "Inbox", "Texts and emails from your members, in one place", html`<div class="sms-app so-inbox" id="pp-dash-store-inbox" data-owner-page="inbox">
+/* The combined Inbox (ClickUp z8uq9n1kk7): the member site's store owner, only while STOREFRONT_COMBINED_INBOX is on (decided in src/lib/owner-flow.ts). The same
+   Inbox page with no tab row: one channel button, three header icons (drawn into #cb-tools by js/store-inbox-screens.js) and the SMS, Email Marketing and Messenger
+   screens inside the card. The order matters as above: the screens' pieces before the screens, the list of screens before the hub, the boot script last. */
+export const COMBINED_INBOX_STYLES = [...INBOX_STYLES, "css/pack-store-inbox-all.css"];
+export const COMBINED_INBOX_SCRIPTS = [...INBOX_SCRIPTS.slice(0, INBOX_SCRIPTS.indexOf("js/store-inbox-hub.js")), "js/store-inbox-screens.js", "js/store-inbox-messenger.js",
+  ...INBOX_SCRIPTS.slice(INBOX_SCRIPTS.indexOf("js/store-inbox-hub.js"))];
+
+export function storeInboxContent(frame: Frame = EMPTY_FRAME, combined = false): Markup {
+  const tools = combined ? html`<div class="cb-tools sms-app" id="cb-tools"></div>` : undefined;
+  return partnershipFrame(frame, { page: "store-inbox", active: "inbox", linked: true, body: storeCard("chat", "Inbox", "Texts and emails from your members, in one place", html`<div class="sms-app so-inbox" id="pp-dash-store-inbox" data-owner-page="inbox"${combined ? html` data-combined="1"` : ""}>
 <section class="view" id="view-inbox" aria-labelledby="h-inbox">
   <h1 class="bl-sr" id="h-inbox" tabindex="-1">Inbox</h1>
-  <div id="ss-tabs"></div>
-  <div id="ib-root"><p class="sms-boot">Loading…</p></div>
+  ${combined ? "" : html`<div id="ss-tabs"></div>
+  `}<div id="ib-root"><p class="sms-boot">Loading…</p></div>
   <div class="bl-sr" id="ib-live" aria-live="polite"></div>
 </section>
 <noscript><p class="sms-boot">Inbox needs JavaScript. Please turn it on to use this page.</p></noscript>
-</div>`) });
+</div>`, tools) });
 }
 
 /* SMS Marketing (ClickUp z8uq9mpued S4; PARTNER-UI-UPDATE-1-FIX-2 G4): a tab of the Partnership page at /dashboard/partnership/store-sms/, owner only, with the layout and functions of the dash's SMS Marketing.

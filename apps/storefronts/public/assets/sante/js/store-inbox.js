@@ -29,7 +29,7 @@
      the store's sms_available on GET inquiries/channels. There is no New SMS or text-chip module here: a text is read and answered like any conversation (reply route). */
   function smsAvail(ch) { return !!ch && ch.sms_available === true; }
   /* The page root (.sms-app): the classes that were on the dash body, the tooltips and the toasts live here, inside the member page. */
-  function APP() { return document.querySelector(".sms-app") || document.body; }
+  function APP() { return byId("pp-dash-store-inbox") || document.querySelector(".sms-app") || document.body; } /* by id first: the combined Inbox's header icons wear .sms-app too */
   function h(tag, cls, text) { return D.el(tag, cls ? { "class": cls } : {}, text); }
   function add(parent) { for (var i = 1; i < arguments.length; i++) { if (arguments[i]) parent.appendChild(arguments[i]); } return parent; }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }

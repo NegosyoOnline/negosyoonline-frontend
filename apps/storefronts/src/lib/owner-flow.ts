@@ -17,7 +17,7 @@ import { PARTNERSHIP_PATH } from "../views/sante/partnership.ts";
 import { neutralNotFound } from "../views/neutral.ts";
 import { ccModuleAssets, commandCenterContent } from "../views/sante/command-center.ts";
 import { chrome, COMMAND_CENTER_PATH, memberDocument } from "../views/sante/member.ts";
-import { CONTACTS_STYLES, EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, LEGACY_SCRIPTS, LEGACY_STYLES, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeSmsContent } from "../views/sante/owner.ts";
+import { COMBINED_INBOX_SCRIPTS, COMBINED_INBOX_STYLES, CONTACTS_STYLES, EMAIL_SCRIPTS, EMAIL_STYLES, INBOX_SCRIPTS, INBOX_STYLES, OWNER_SCRIPTS, LEGACY_SCRIPTS, LEGACY_STYLES, OWNER_STYLES, SMS_SCRIPTS, SMS_STYLES, STORE_INBOX_PATH, storeEmailContent, storeInboxContent, storeSmsContent } from "../views/sante/owner.ts";
 
 /** The Orders item's scripts: the Orders page's own, without its boot script (store-boot.js started the screen at load; in the Command Center js/pack-partnership.js starts it when the item opens). */
 const ORDERS_SCRIPTS = OWNER_SCRIPTS.filter((s) => s !== "js/store-boot.js");
@@ -73,9 +73,10 @@ export async function storeInboxPage(d: Dash): Promise<Response> {
   if (!STORE_INBOX_ENABLED) return neutralNotFound();
   const g = await gate(d);
   if ("response" in g) return g.response;
+  const combined = combinedInbox(d);
   return htmlResponse(memberDocument(chrome(d.site, d.now, d.member, appPromptFor(d)), {
-    title: "Inbox", member: g.name, current: "partnership", content: storeInboxContent(await partnershipFrameData(d, g.member)), scripts: [PARTNERSHIP_SCRIPT, ...INBOX_SCRIPTS], styles: INBOX_STYLES,
-    ...(combinedInbox(d) ? { head: html`<script src="${asset("js/store-inbox-ticket.js")}"></script>` } : {}),
+    title: "Inbox", member: g.name, current: "partnership", content: storeInboxContent(await partnershipFrameData(d, g.member), combined), scripts: [PARTNERSHIP_SCRIPT, ...(combined ? COMBINED_INBOX_SCRIPTS : INBOX_SCRIPTS)], styles: combined ? COMBINED_INBOX_STYLES : INBOX_STYLES,
+    ...(combined ? { head: html`<script src="${asset("js/store-inbox-ticket.js")}"></script>` } : {}),
   }));
 }
 

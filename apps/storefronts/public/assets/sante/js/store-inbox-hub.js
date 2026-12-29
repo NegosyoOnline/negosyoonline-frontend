@@ -70,6 +70,8 @@
     if (push) { try { history.replaceState(null, "", tabPath(next)); } catch (e) { /* the address stays */ } }
     drawAll(); say(labelOf(next) + ".");
   }
+  /* The combined Inbox (ClickUp z8uq9n1kk7): the server marks the page; the tab row is not drawn and js/store-inbox-screens.js takes over. */
+  function combined() { var a = byId("pp-dash-store-inbox"); return !!a && a.getAttribute("data-combined") === "1" && !!window.NOInboxScreens; }
   function drawAll() {
     if (!S) return;
     var root = byId("ib-root"); if (!root) return;
@@ -107,10 +109,14 @@
       subtitle(st.open);
       if (!st.open.length) { none(); return; }
       st.tab = normTab(st.tab, st.open);
+      if (combined()) {
+        window.NOInboxScreens.start({ open: st.open, broadcast: !!(r[0].ok && r[0].data && r[0].data.messenger_broadcast_available === true), showList: drawAll });
+        return;
+      }
       drawAll();
     }, function () { if (S === st) none(); });
   }
-  function hide() { if (window.NOStoreInbox) window.NOStoreInbox.hide(); S = null; var th = byId("ss-tabs"); if (th) clear(th); }
+  function hide() { if (window.NOInboxScreens) window.NOInboxScreens.stop(); if (window.NOStoreInbox) window.NOStoreInbox.hide(); S = null; var th = byId("ss-tabs"); if (th) clear(th); }
 
   window.NOStoreInboxHub = { show: show, hide: hide, setTab: function (t) { setTab(t, false); }, util: { countOf: countOf, normTab: normTab, tabPath: tabPath, openList: openList, PLATFORMS: PLATFORMS } };
 })();

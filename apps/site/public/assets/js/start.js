@@ -59,7 +59,9 @@
 
   function sendCode(btn, label, done) {
     btn.disabled = true; btn.textContent = "Sending...";
-    A.call("POST", "/auth/email-code/request/", { email: email }).then(function (res) {
+    /* The answer may be a session, so the request lets the API set its cookie. */
+    A.call("POST", "/auth/email-code/request/", { email: email }, false, true).then(function (res) {
+      if (res.ok && res.data.signed_in) { location.assign(cfg.dashUrl + "/"); return; }  /* stays busy */
       btn.disabled = false; btn.textContent = label;
       if (res.ok) { clearErrors(); done(); return; }
       var f = res.data.fields || {};

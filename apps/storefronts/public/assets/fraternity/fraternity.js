@@ -321,4 +321,9 @@
   all("select[data-combo]").forEach(combo);
   all("input[data-code]").forEach(codeBoxes);
   all("input[data-password]").forEach(reveal);
+  /* The sliding row of admin sections starts where the open one can be seen. */
+  all('.tabs[aria-label="Admin"] .active').forEach(function (tab) {
+    var row = tab.parentNode;
+    row.scrollLeft += tab.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - tab.offsetWidth) / 2;
+  });
 })();

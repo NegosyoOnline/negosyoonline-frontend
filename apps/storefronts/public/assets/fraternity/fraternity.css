@@ -443,7 +443,7 @@ html{-webkit-tap-highlight-color:rgba(38,120,77,.14)}
 @media(max-width:700px){.listrow{position:relative}.listrow>.chip{position:absolute;top:12px;right:0;margin:0}.listrow .who h3,.listrow .who h3+p{padding-right:78px}.listrow .who p:has(a){display:inline-block;margin-right:20px;vertical-align:top}}
 
 /* One height for text boxes, dropdowns and buttons. */
-.button,summary{min-height:48px}summary{font-size:14px}
+.button,summary{min-height:48px}.button{padding-top:12px;padding-bottom:12px}summary{font-size:14px}
 .field input:not([type=checkbox],[type=radio],[type=file]),.field select,.combo-box{height:48px}.field .combo-box input,.combo-chevron{height:46px}
 .field .codeboxes input,.codeboxes input{height:52px!important}
 .input-wrap .eye{top:4px}@media(max-width:700px){.input-wrap .eye{top:2px}}
@@ -466,3 +466,12 @@ html{-webkit-tap-highlight-color:rgba(38,120,77,.14)}
 .content>p>a{display:flex;width:fit-content}.actions>details[open]{padding-bottom:16px;margin-bottom:8px;border-bottom:1px solid var(--line)}
 @media(max-width:700px){.panel-header+.listrow>.chip{top:0}.listrow:last-child .who>p:last-child>a{margin-bottom:-12px}}
 .actions>details[open]:last-child{border-bottom:0;padding-bottom:0;margin-bottom:0}
+@media(max-width:700px){
+/* A record with three buttons keeps them on one row. */
+.record .actions:has(>:nth-child(3):last-child){gap:6px}.record .actions:has(>:nth-child(3):last-child) .button{padding-left:10px;padding-right:10px;white-space:nowrap}.record .actions:has(>:nth-child(3):last-child)>details:not([open])>summary{padding-left:10px;padding-right:10px;gap:6px}.record .actions:has(>:nth-child(3):last-child)>details:not([open])>summary::after{margin-left:2px}
+/* The admin sections in one row that slides, as the Settings menu of the TWCako dashboard does. */
+.tabs[aria-label="Admin"]{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:4px;padding:0;border-bottom:1px solid var(--line)}
+.tabs[aria-label="Admin"] .tab{flex:0 0 auto;padding:12px 16px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);font-size:14px;font-weight:600}
+.tabs[aria-label="Admin"] .tab.active{color:var(--ink);border-bottom-color:var(--green)}
+.tabs[aria-label="Admin"] .tab:focus-visible{outline-offset:-2px}
+}

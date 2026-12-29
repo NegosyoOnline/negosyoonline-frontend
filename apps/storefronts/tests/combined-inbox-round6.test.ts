@@ -13,9 +13,12 @@ const bc=(o:any={})=>({id:"ibc_1",state:"sending",end_reason:"",text:"Offer",siz
 const sc=(id:string,o:any={})=>bc({id,state:"scheduled",text:"Sample "+id,size:0,sent:0,waiting:0,scheduled_at:"2099-01-01T00:00:00+00:00",...o});
 const slist=(...items:any[])=>({body:{items,next_cursor:null,max_text:1999,messenger_image_available:true}});
 const aud=(n=3)=>({body:{list_id:"l1",count:n,max_text:1999,messenger_image_available:true,people:Array.from({length:n},(_,i)=>({ref:"fm_"+(i+1),display_name:"P"+(i+1),seconds_left:9000}))}});
+/* The page's clock stands at 10:00 in Manila: the Schedule form offers only the times still ahead, so late in the evening there is no second one to pick. */
+const NOW=Date.parse("2026-12-30T10:00:00+08:00");
+class PageDate extends Date{constructor(...x:any[]){super(...(x.length?x:[NOW]) as [number]);}static now(){return NOW;}}
 async function open(routes:any={},search="",sms=true,email=false){
   const timers:any[]=[],toasts:string[]=[];const held:Record<string,any[]>={};
-  const globals:any={setTimeout:(fn:any,ms:number)=>{timers.push({fn,ms,on:true});return timers.length;},clearTimeout:(i:number)=>{if(timers[i-1])timers[i-1].on=false;}};
+  const globals:any={Date:PageDate,setTimeout:(fn:any,ms:number)=>{timers.push({fn,ms,on:true});return timers.length;},clearTimeout:(i:number)=>{if(timers[i-1])timers[i-1].on=false;}};
   const p:any=page({scripts:SCRIPTS,search,globals,routes:{
     "GET inquiries/channels/":[{body:{sms_available:sms,sms_enabled:sms,messenger_available:true,messenger_broadcast_available:true}}],
     "GET inquiries/email/status/":[email?{body:{available:true,sending_ready:true}}:{status:404}],[`GET ${C}/`]:[listed(row("fm_1"))],"GET inquiries/unread/":[{body:{count:0}}],

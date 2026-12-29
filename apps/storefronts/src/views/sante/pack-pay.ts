@@ -32,7 +32,6 @@ export const WORDS = {
   paidStep3: "Add your delivery address and membership details",
   paidHint: "Use the mobile number you entered at checkout. We'll text you a code.",
   paidTrouble: "Wrong mobile number or no code?",
-  message: "Message the store",
   login: "Log in to your dashboard",
   confirmingTitle: "Confirming your payment",
   confirmingLine: "We are confirming your payment. Please do not pay again.",
@@ -69,19 +68,19 @@ export function paneFor(state: PayState, failed = false): ReturnPane {
   }
 }
 
-/** The store's Messenger link, "" unless its Facebook link is a plain Page address: https, one of the hosts the backend
-    accepts, one path segment that is not one of Facebook's own paths, and nothing else. */
+/** The store's saved Facebook address as it is, "" unless it is a plain Page address: https, one of the hosts the backend
+    accepts, one path segment that is not one of Facebook's own paths, and nothing else (ruling CONTACT-BUTTON-TO-FACEBOOK). */
 const FACEBOOK_PAGE = /^https:\/\/(?:www\.|m\.)?facebook\.com\/([A-Za-z0-9.-]+)\/?$/;
 const NOT_A_PAGE = new Set(["groups", "pages", "people", "profile", "share", "sharer", "watch", "events", "marketplace", "gaming",
   "reel", "reels", "stories", "story", "photo", "photos", "videos", "posts", "permalink", "hashtag", "search", "help", "login", "pg", "p",
   "messages", "dialog", "business", "settings", "home", "ads", "policies", "policy", "notifications", "friends", "bookmarks", "legal", "privacy", "plugins", "tr", "l",
   "about", "terms", "me", "recover", "checkpoint", "saved", "games"]);
 
-export function messengerUrl(facebookUrl: string): string {
+export function facebookPageUrl(facebookUrl: string): string {
   const name = FACEBOOK_PAGE.exec(facebookUrl)?.[1] ?? "";
   const low = name.toLowerCase();
   if (!/[a-z0-9]/.test(low) || low.endsWith(".php") || NOT_A_PAGE.has(low)) return "";
-  return `https://m.me/${name}`;
+  return facebookUrl;
 }
 
 /** The order box's four values as they are shown; the page and the status answer both use it. "when" is "" with no time. */
@@ -108,7 +107,6 @@ export function paidBox(paid: PaidInfo): PaidBox {
 const PAID_ROWS: readonly [keyof PaidBox, string][] = [["package", "Package"], ["amount", "Amount paid"], ["order", "Order no."], ["when", "Date and time paid"]];
 
 const CHECK = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 5 5 9-10"/></svg>`;
-const MESSENGER = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0866ff" d="M12 2C6.4 2 2 6.1 2 11.6c0 2.9 1.2 5.4 3.1 7.1.2.1.3.4.3.6l.1 1.8c0 .6.6.9 1.1.7l2-.9c.2-.1.4-.1.5 0 .9.3 1.9.4 2.9.4 5.6 0 10-4.1 10-9.7S17.6 2 12 2z"/><path fill="#fff" d="m6 14.5 2.9-4.7c.5-.7 1.5-.9 2.2-.4l2.3 1.7c.2.2.5.2.7 0l3.1-2.4c.4-.3 1 .2.7.6L15 14c-.5.7-1.5.9-2.2.4l-2.3-1.7c-.2-.2-.5-.2-.7 0l-3.1 2.4c-.4.3-1-.2-.7-.6z"/></svg>`;
 
 export function payDocument(c: PackCtx, payUrl: string): Markup {
   return packDocument(c, {
@@ -141,8 +139,8 @@ export type ReturnModel = {
   reload: boolean;
   /** The order box, only for a paid answer that carries it. */
   paid?: PaidBox | null;
-  /** "" when the store's Facebook link is not a Page address. */
-  messenger_url?: string;
+  /** The store's saved Facebook address, "" when it is not a Page address. */
+  facebook_url?: string;
 };
 
 export function returnDocument(c: PackCtx, m: ReturnModel): Markup {
@@ -153,7 +151,10 @@ export function returnDocument(c: PackCtx, m: ReturnModel): Markup {
   const form = (action: string, label: string): Markup => html`<form method="post" action="${RETURN_PATH}${query}"><input type="hidden" name="action" value="${action}"><button class="btn" type="submit">${label}</button></form>`;
   const login = html`<a class="btn" href="${SIGN_IN_PATH}">${WORDS.login}</a>`;
   const hasContact = !!(c.biz.contact_email || c.biz.contact_mobile);
-  const trouble = html`<p><small>${WORDS.trouble} ${hasContact ? html`<a href="#store-contact">${WORDS.contact}</a>` : WORDS.contact}.</small></p>`;
+  /* Where every "Contact the store" of this page goes: the store's Facebook page in a new tab, else its contacts in the
+     footer, else nowhere (the words only). */
+  const to = m.facebook_url ? html`href="${m.facebook_url}" target="_blank" rel="noopener noreferrer"` : hasContact ? html`href="#store-contact"` : null;
+  const trouble = html`<p><small>${WORDS.trouble} ${to ? html`<a ${to}>${WORDS.contact}</a>` : WORDS.contact}.</small></p>`;
   const polls = m.pane === "waiting" || m.pane === "failed" || m.pane === "expired";
   /* A paid page with no box has no box markup. A page that is not paid holds an empty, hidden one for the poll to fill. */
   const box = m.pane !== "paid" || m.paid ? html`<dl class="pp-paid-box" data-paid-box${m.paid ? "" : html` hidden`}>${PAID_ROWS.map(([key, label]) => {
@@ -161,9 +162,7 @@ export function returnDocument(c: PackCtx, m: ReturnModel): Markup {
     if (m.pane === "paid" && !value) return "";
     return html`<div data-paid-row="${key}"${value ? "" : html` hidden`}><dt>${label}</dt><dd>${value}</dd></div>`;
   })}</dl>` : "";
-  const contact = m.messenger_url
-    ? html`<a class="btn ghost" href="${m.messenger_url}" target="_blank" rel="noopener noreferrer">${MESSENGER}${WORDS.message}</a>`
-    : hasContact ? html`<a class="btn ghost" href="#store-contact">${WORDS.contact}</a>` : "";
+  const contact = to ? html`<a class="btn ghost" ${to}>${WORDS.contact}</a>` : "";
   const help = contact || html`<p>${WORDS.contact}.</p>`;
   /* The panes that already say "contact the store" in words: the same button below them, or nothing (z8uq9n1hun). */
   const contactBelow = contact ? html`

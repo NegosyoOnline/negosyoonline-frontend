@@ -19,7 +19,7 @@ import { checkoutPaymentStatus, type PaidInfo, type PayState } from "./pack-api.
 import type { ObFlow } from "./onboarding-flow.ts";
 import { CHECKOUT_PATH, packContext } from "../views/sante/pack-page.ts";
 import { ONBOARDING_PATH } from "../views/sante/pack-onboarding.ts";
-import { PAY_PATH, RETURN_PATH, messengerUrl, paidBox, paneFor, payDocument, returnDocument, type ReturnModel } from "../views/sante/pack-pay.ts";
+import { PAY_PATH, RETURN_PATH, facebookPageUrl, paidBox, paneFor, payDocument, returnDocument, type ReturnModel } from "../views/sante/pack-pay.ts";
 import { packageHref } from "../views/sante/upgrade-sale.ts";
 
 const TRY_SHORTLY = "Please try again shortly.";
@@ -58,7 +58,7 @@ async function read(f: ObFlow, ref: string, ask: { retry?: boolean; recheck?: bo
 }
 
 function page(f: ObFlow, m: Partial<ReturnModel> & Pick<ReturnModel, "pane">, status = 200, tracking?: Markup): Response {
-  const model: ReturnModel = { error_message: "", failed: false, ref: "", byRef: false, canPay: false, reload: false, paid: null, messenger_url: messengerUrl(f.site.facebook_url), ...m };
+  const model: ReturnModel = { error_message: "", failed: false, ref: "", byRef: false, canPay: false, reload: false, paid: null, facebook_url: facebookPageUrl(f.site.facebook_url), ...m };
   return htmlResponse(returnDocument({ ...packContext(f.site, f.pack, f.now), tracking }, model), status);
 }
 

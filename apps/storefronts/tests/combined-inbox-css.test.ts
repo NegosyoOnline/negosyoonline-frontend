@@ -38,3 +38,10 @@ test("with the Contact panel open, 1100 to 1399 wide, the conversation head is t
 test("the cancel popup's buttons never wrap on a phone", () => {
   assert.match(CSS, /@media \(width < 480px\)\{#view-inbox \.ib-bk-dlg\.cb-cancel \.ib-bk-dlg-btns \.no-btn\{padding-left:8px;padding-right:8px;white-space:nowrap\}/);
 });
+
+/* 360 wide with a 15px scrollbar left 175px for the date; the longest label the list can offer, "Tomorrow, Mon, May 10", is 182px at 16px Open Sans. The box's side padding (48px) gives up 12px. */
+test("on a phone the schedule forms' Date and Time boxes give their side padding to the text, so the whole date shows", () => {
+  const narrow = [...CSS.matchAll(/@media \(width < 600px\)\{([\s\S]*?)\n\}/g)].map((m) => m[1]).join("");
+  assert.match(narrow, /\.sms-app #view-inbox \.ib-sc-when \.ib-combo-box\{padding:0 26px 0 10px\}/);
+  assert.match(narrow, /\.sms-app #view-inbox \.ib-sc-when \.ib-combo-caret\{right:10px\}/);
+});

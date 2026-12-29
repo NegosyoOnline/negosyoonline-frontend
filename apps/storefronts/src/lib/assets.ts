@@ -14,7 +14,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-inbox-marketing.js": "bdc05a81", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-messenger.js": "0bc4a07d", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-screens.js": "afca5edb", // the combined Inbox (ClickUp z8uq9n1kk7)
-  "css/pack-store-inbox-all.css": "e9638416", // the combined Inbox (ClickUp z8uq9n1kk7)
+  "css/pack-store-inbox-all.css": "d5b1261a", // the combined Inbox (ClickUp z8uq9n1kk7)
   "js/store-inbox-ticket.js": "7f72dbfc", // the combined Inbox (ClickUp z8uq9n1kk7)
   "img/twc-share-1200x630.jpg": "a7230a87", // TWC share image (ClickUp z8uq9mte7t)
   "img/twc-touch-180.png": "e039027f", // TWC touch icon (ClickUp z8uq9mte7t)

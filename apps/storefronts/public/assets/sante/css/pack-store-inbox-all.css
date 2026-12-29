@@ -182,3 +182,8 @@ html[data-theme="dark"] .sms-app .ss-dialog .no-btn.pm-danger { color: #ffb4ab; 
 @media (width < 480px){#view-inbox .ib-bk-dlg.cb-cancel .ib-bk-dlg-btns .no-btn{padding-left:8px;padding-right:8px;white-space:nowrap}}
 /* while a Messenger save or send is on its way the form cannot be changed, and the focus rests on its card, which is not a control */
 #view-inbox [data-mk$="-wait"]:focus,#view-inbox [data-mk$="-wait"]:focus-visible{outline:none}
+/* phone: the schedule forms' Date and Time boxes give side padding to the text, so the longest date ("Tomorrow, Mon, May 10") shows whole at 360 wide, also with a scrollbar */
+@media (width < 600px){
+  .sms-app #view-inbox .ib-sc-when .ib-combo-box{padding:0 26px 0 10px}
+  .sms-app #view-inbox .ib-sc-when .ib-combo-caret{right:10px}
+}

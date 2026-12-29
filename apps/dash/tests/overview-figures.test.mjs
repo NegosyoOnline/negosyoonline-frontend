@@ -40,7 +40,7 @@ test("wiring: load() reads the overview after the setup read, stores it on lastD
   assert.match(DASH, /lastDash\.data\.kpis = /);
   assert.match(DASH, /var k = obj\(data\.kpis\)/);
   assert.match(DASH, /call\("GET", "\/sites\/" \+ encodeURIComponent\(first\.id\) \+ "\/overview\/", null, true\)/);
-  assert.match(HTML, /dashboard\.js\?v=20261227rb/);
+  assert.match(HTML, /dashboard\.js\?v=20261229rt/);
 });
 
 /* ---- the v2 cards (ClickUp z8uq9muqnv, H69-FIX-1): KPI tiles, Needs action, Order pipeline, Daily sales, per-funnel Traffic ---- */

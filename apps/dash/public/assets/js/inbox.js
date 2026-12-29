@@ -1039,7 +1039,7 @@
     if (L.deb !== null) { clearTimeout(L.deb); L.deb = null; }
   }
   function streamOpen() {
-    if (L.es || L.retry !== null || L.noRetry || !pollOn() || !S.site || typeof EventSource === "undefined") return;
+    if (NB.here || L.es || L.retry !== null || L.noRetry || !pollOn() || !S.site || typeof EventSource === "undefined") return;
     var es;
     try { es = new EventSource(D.cfg.apiBase + base() + "stream/", { withCredentials: true }); } catch (e) { return; }
     L.es = es; L.live = false;
@@ -1625,7 +1625,7 @@
   }
   /* The banner above the list: at most one chat banner (the daily limit first, else a pause). */
   function bannerBox() {
-    var rows = [], cb = chatBanner(S.chat, new Date());
+    var rows = [], cb = NB.here ? null : chatBanner(S.chat, new Date()); /* a reviewer's session has no website chat card to send them to */
     if (cb && cb.kind === "limit") rows.push(banner(BANNER_LIMIT[0], BANNER_LIMIT[1], null));
     else if (cb) {
       var link = h("a", "no-btn no-btn-ghost", "Resume or change in Settings"); link.setAttribute("href", "/inbox/settings/");

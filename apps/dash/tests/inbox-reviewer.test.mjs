@@ -96,12 +96,10 @@ test("inbox_here true: the Inbox with Messenger only, no card, the menu item sho
   assert.deepEqual(t.calls.filter((c) => REFUSED.test(c)), []);
 });
 
-test("the refused live stream leaves polling running and no error on the page", async () => {
+test("no live stream is opened, the server refuses it; polling reads Messenger and no error shows", async () => {
   const t = boot(true);
   await t.open();
-  assert.equal(t.streams.length, 1);
-  t.streams[0].refuse();
-  await settle();
+  assert.equal(t.streams.length, 0);
   const before = t.calls.filter((c) => c.startsWith(`GET ${BASE}conversations/?channel=nosms`)).length;
   await t.clock.advance(15000);
   assert.ok(t.calls.filter((c) => c.startsWith(`GET ${BASE}conversations/?channel=nosms`)).length > before);
@@ -120,7 +118,7 @@ test("a reply goes through conversations/<ref>/reply/, with the 24-hour notice",
   await settle();
   assert.ok(t.calls.includes(`POST ${BASE}conversations/${REF}/reply/`));
   assert.equal(t.bodies[0].text, "Hello");
-  assert.deepEqual(t.calls.filter((c) => REFUSED.test(c) && !c.includes("stream")), []);
+  assert.deepEqual(t.calls.filter((c) => REFUSED.test(c)), []);
 });
 
 test("Inbox Settings for that session is the Messenger card alone", async () => {
@@ -130,7 +128,7 @@ test("Inbox Settings for that session is the Messenger card alone", async () => 
   assert.match(text, /Facebook Messenger/);
   assert.match(text, /Test Page/);
   assert.doesNotMatch(text, /Inbox channels|Website chat|Email|cannot do that/);
-  assert.deepEqual(t.calls.filter((c) => REFUSED.test(c) && !c.includes("stream")), []);
+  assert.deepEqual(t.calls.filter((c) => REFUSED.test(c)), []);
 });
 
 test("the key absent, false or not exactly true: the card, as today, and nothing is read", async () => {

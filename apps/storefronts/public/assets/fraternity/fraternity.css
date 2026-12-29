@@ -465,3 +465,4 @@ html{-webkit-tap-highlight-color:rgba(38,120,77,.14)}
 }
 .content>p>a{display:flex;width:fit-content}.actions>details[open]{padding-bottom:16px;margin-bottom:8px;border-bottom:1px solid var(--line)}
 @media(max-width:700px){.panel-header+.listrow>.chip{top:0}.listrow:last-child .who>p:last-child>a{margin-bottom:-12px}}
+.actions>details[open]:last-child{border-bottom:0;padding-bottom:0;margin-bottom:0}

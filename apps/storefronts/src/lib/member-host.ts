@@ -94,11 +94,17 @@ export function signedOutPath(request: Request): string {
 
 const STORE_INBOX = /^\/dashboard\/partnership\/store-inbox(\/|$)/;
 
-/** The Location of a signed-out redirect (session(), signedOut() and homePage() in dashboard-flow.ts). From the store Inbox it ends in "#", an EMPTY
-    fragment: Facebook's return brings a one-use ticket in that page's fragment, a browser carries a fragment across a redirect that has none, and the page
-    the visitor lands on may run a store's own tracking script (ClickUp z8uq9n1kk7). Every store and whatever the switches say. */
+/** `location` as a redirect away from the page of this request. From the store Inbox it ends in "#", an EMPTY fragment: Facebook's return brings a one-use
+    ticket in that page's fragment, a browser carries a fragment across a redirect that has none, and the page the visitor lands on may run a store's own
+    tracking script (ClickUp z8uq9n1kk7). Every store and whatever the switches say. For every redirect that leaves the Inbox, signed out or not; never for
+    the one to the member host (memberRedirect), which leads back to the Inbox and must keep the ticket. */
+export function awayLocation(request: Request, location: string): string {
+  return `${location}${STORE_INBOX.test(new URL(request.url).pathname) ? "#" : ""}`;
+}
+
+/** The Location of a signed-out redirect (session(), signedOut() and homePage() in dashboard-flow.ts). */
 export function signedOutLocation(request: Request): string {
-  return `${signedOutPath(request)}${STORE_INBOX.test(new URL(request.url).pathname) ? "#" : ""}`;
+  return awayLocation(request, signedOutPath(request));
 }
 
 /** The member host's own "/" : a permanent redirect to the dashboard home. null on any other host, for any other site, and when no member host is set. */

@@ -186,12 +186,6 @@
     S.showList(); changed();
   }
   function stop() { leave(); S = null; drawTools(); }
-  if (document.addEventListener) document.addEventListener("no-messenger-return", function () {
-    if (!S || !list["messenger-settings"]) return;
-    var ret = window.NOMessengerReturn ? window.NOMessengerReturn.take() : null;
-    if (!ret) return;
-    leave(); enter("messenger-settings", ret);
-  });
 
   window.NOInboxScreens = { start: start, stop: stop, open: open, close: close, allowed: allowed, current: function () { return S ? S.key : ""; } };
 })();

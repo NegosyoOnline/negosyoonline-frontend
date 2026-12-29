@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { homePage, session } from "../src/lib/dashboard-flow.ts";
+import { homePage, lockedHome, session } from "../src/lib/dashboard-flow.ts";
 import { storeInboxPage } from "../src/lib/owner-flow.ts";
 import { memberRedirect, resetMemberHostMemo, signedOutLocation } from "../src/lib/member-host.ts";
 import { asset } from "../src/lib/assets.ts";
@@ -102,15 +102,23 @@ test("the page takes the ticket or error from the fragment, removes it, keeps it
   assert.deepEqual(e.replaced, [INBOX]);
 });
 
-test("a ticket added to an already open page is taken and removed too, and the screen is told", () => {
-  const t = run(PAGE);
-  assert.equal(t.take(), null);
-  assert.deepEqual(t.replaced, []);
-  t.address.hash = "#messenger_ticket=later";
+test("a fragment added to an already open page is removed at once, and nothing is held or announced", () => {
+  for (const hash of ["#messenger_ticket=later", "#messenger_error=cancelled"]) {
+    const t = run(PAGE);
+    t.address.hash = hash;
+    t.listeners.hashchange.forEach((fn) => fn());
+    assert.deepEqual(t.replaced, [INBOX], hash);
+    assert.deepEqual(t.events, [], hash);
+    assert.equal(t.take(), null, hash);
+    assert.deepEqual(t.touched, []);
+  }
+});
+
+test("a later hashchange does not throw away the return of the page load", () => {
+  const t = run(`${PAGE}#messenger_ticket=first`);
+  t.address.hash = "#messenger_ticket=second";
   t.listeners.hashchange.forEach((fn) => fn());
-  assert.deepEqual(t.replaced, [INBOX]);
-  assert.deepEqual(t.events, ["no-messenger-return"]);
-  assert.equal(JSON.stringify(t.take()), JSON.stringify({ ticket: "later" }));
+  assert.equal(JSON.stringify(t.take()), JSON.stringify({ ticket: "first" }));
 });
 
 test("other fragments are left alone", () => {
@@ -149,4 +157,37 @@ test("the combined page has its sheet and screen scripts and no tab row; off, or
     assert.doesNotMatch(page, /store-inbox-all|store-inbox-screens|store-inbox-messenger|data-combined|cb-tools|cb-head/);
     assert.match(page, /<div id="ss-tabs"><\/div>\n  <div id="ib-root">/);
   }
+});
+
+/* F9: a signed-in visitor sent away from the store inbox must not carry the ticket along. */
+const who = (over: Record<string, unknown> = {}) => ({ status: 200, body: { member: { ...member(true).body.member, ...over } } });
+const AWAY: [string, () => Record<string, { status: number; body: unknown }[]>, string][] = [
+  ["an affiliate goes Home", () => ({ "member/me": [who({ membership_type: "affiliate" })] }), "/dashboard/?notice=not-allowed"],
+  ["the required form", () => ({ "member/me": [who({ registration_required: true })] }), "/dashboard/membership-form/"],
+  ["an unconfirmed email", () => ({ "member/me": [who({ email_verified: false })], "member/email": [{ status: 200, body: { email: "a@example.test", verified: false, required: true } }] }),
+    `/dashboard/confirm-email/?next=${encodeURIComponent(INBOX)}`],
+  ["a locked account", () => ({ ...OWNER_REPLIES(), "member/pack": [{ status: 200, body: { pack: { order_number: "SP-1", payment_status: "rejected", lock: { accounts: [] } }, registration: null } }] }), "/dashboard/purchases/"],
+];
+
+test("every other redirect away from the store inbox ends in an empty fragment too", async () => {
+  await withEnv({ STOREFRONT_MEMBER_HOST: undefined, ...ON }, async () => {
+    for (const [name, replies, to] of AWAY) {
+      const res = await storeInboxPage(dashOf(fake(replies()), "http://www.santetest.com" + INBOX, {}, TWC));
+      assert.equal(res.headers.get("location"), `${to}#`, name);
+    }
+  });
+});
+
+test("the same redirects from another page stay exactly as they were", async () => {
+  await withEnv({ STOREFRONT_MEMBER_HOST: undefined, ...ON }, async () => {
+    const url = "http://www.santetest.com/dashboard/purchases/";
+    for (const [name, replies, to] of AWAY.slice(0, 2)) {
+      const s = await session(dashOf(fake(replies()), url, {}, TWC));
+      assert.equal("response" in s && s.response.headers.get("location"), to, name);
+    }
+    const s = await session(dashOf(fake(AWAY[2][1]()), url, {}, TWC));
+    assert.equal("response" in s && s.response.headers.get("location"), `/dashboard/confirm-email/?next=${encodeURIComponent("/dashboard/purchases/")}`);
+    const locked = await lockedHome(dashOf(fake(AWAY[3][1]()), url, {}, TWC));
+    assert.equal(locked?.headers.get("location"), "/dashboard/purchases/");
+  });
 });

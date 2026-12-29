@@ -102,7 +102,11 @@
     if (open.length > 1 && wanted && st.tab !== wanted) address(st.tab);
     window.NOInboxScreens.start({
       open: st.open, broadcast: !!(channels.ok && channels.data && channels.data.messenger_broadcast_available === true),
-      showList: function () { if (S !== st || !window.NOStoreInbox) return; window.NOStoreInbox.show(st.tab, "", list); }
+      showList: function () {
+        if (S !== st || !window.NOStoreInbox) return;
+        if (!st.open.length) { none(); return; }
+        window.NOStoreInbox.show(st.tab, "", list);
+      }
     });
   }
   function none() {
@@ -133,7 +137,8 @@
       if (avail.messenger && window.NOPartnerUnread && window.NOPartnerUnread.enable) window.NOPartnerUnread.enable("messenger");
       st.open = openList(avail);
       subtitle(st.open);
-      if (!st.open.length) { none(); return; }
+      /* a pending Facebook return is still read on the combined page: Messenger settings answer for themselves */
+      if (!st.open.length && !(combined() && window.NOMessengerReturn && window.NOMessengerReturn.pending())) { none(); return; }
       st.tab = normTab(st.tab, st.open);
       if (combined()) { startCombined(st, r[0]); return; }
       drawAll();

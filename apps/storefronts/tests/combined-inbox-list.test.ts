@@ -188,3 +188,26 @@ test("a list the account may not read keeps the button and shows the server's wo
   still(p, "Messenger only");
   assert.deepEqual(rows(p), ["fm_1"]);
 });
+
+/* F10: a Facebook return is not lost when both channel reads fail. */
+const bothFail = () => ({ "GET inquiries/channels/": ["offline"], "GET inquiries/email/status/": [{ status: 503 }], "GET inquiries/messenger/connection/": [{ body: { status: "unset" } }] }) as Record<string, unknown[]>;
+async function returned(hash: string) {
+  const p = page({ scripts: ["store-inbox-ticket.js", ...SCRIPTS], routes: bothFail(), hash });
+  p.window.NOStoreInboxHub.show("");
+  await tick();
+  return p;
+}
+
+test("a Facebook return opens Messenger settings even when both channel reads fail", async () => {
+  const p = await returned("#messenger_error=cancelled");
+  assert.match(p.text(), /The Facebook connection was cancelled/);
+  assert.doesNotMatch(p.text(), /The Inbox is not available yet/);
+  await p.press("Back to Inbox");
+  assert.match(p.text(), /The Inbox is not available yet/);
+});
+
+test("without a pending return the answer is as before when both channel reads fail", async () => {
+  const p = await returned("");
+  assert.match(p.text(), /The Inbox is not available yet/);
+  assert.equal(p.calls.length, 2);
+});

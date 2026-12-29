@@ -132,9 +132,13 @@ test("a screen of a channel that is not open, or an unknown one, is the list; Ba
   assert.equal(p.location.search, "");
 });
 
-test("a return that arrives on the open page (hashchange) opens Messenger settings", async () => {
-  const p = await open({ [`GET ${M}/connection/`]: [conn("unset")] }, { search: "", open: ["sms", "messenger"] });
+test("a fragment change on the open page (another site can cause one) opens nothing and posts nothing", async () => {
+  const p = await open({}, { search: "", open: ["sms", "messenger"] });
   assert.equal(p.shown.length, 1);
   await p.hashchange("#messenger_error=cancelled");
-  assert.match(p.text(), /The Facebook connection was cancelled/);
+  await p.hashchange("#messenger_ticket=abc");
+  assert.equal(p.calls.length, 0);
+  assert.equal(p.shown.length, 1);
+  assert.doesNotMatch(p.text(), /Facebook connection was cancelled/);
+  assert.equal(p.location.hash, "");
 });

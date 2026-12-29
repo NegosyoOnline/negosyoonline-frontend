@@ -99,7 +99,7 @@ function makeClock() {
 }
 
 /* `flag` is /me/'s inbox_only; undefined leaves the key out. A reviewer (`flag === true`) is refused what the server refuses it. */
-async function boot(flag, url = "/", { setup = { state: "minimum_complete", first_site: { id: SITE, display_name: "Test Store" } }, loading = false, paused = false, holdSites = false, kept } = {}) {
+async function boot(flag, url = "/", { setup = { state: "minimum_complete", first_site: { id: SITE, display_name: "Test Store" } }, loading = false, paused = false, holdSites = false, kept, tab, marked = true } = {}) {
   const reviewer = flag === true, calls = [], streams = [], clock = makeClock(), history = [], shown = [];
   const doc = makeDocument();
   extend(doc); parse(doc);
@@ -109,7 +109,7 @@ async function boot(flag, url = "/", { setup = { state: "minimum_complete", firs
   setUrl(url);
   const on = {};
   const hist = { pushState(a, b, u) { setUrl(u); history.push(u); }, replaceState(a, b, u) { setUrl(u); history.push(u); } };
-  const site = { id: SITE, template: "sante", display_name: "Test Store", host: "store.negosyotest.com", held: paused, ...(reviewer ? { inbox_here: true } : {}) };
+  const site = { id: SITE, template: "sante", display_name: "Test Store", host: "store.negosyotest.com", held: paused, ...(reviewer && marked ? { inbox_here: true } : {}) };
   const at = new Date().toISOString();
   const row = { ref: REF, display_name: "Maria Santos", snippet: "Hi po", updated_at: at, channel: "messenger", status: "open", unread: true };
   const me = { account: { id: "acc_1", email: "owner@example.test", name: "Test Owner", email_verified: true }, ...(flag === undefined ? {} : { inbox_only: flag }) };
@@ -136,7 +136,7 @@ async function boot(flag, url = "/", { setup = { state: "minimum_complete", firs
     addEventListener(t, f) { (on[t] = on[t] || []).push(f); }, removeEventListener(t, f) { on[t] = (on[t] || []).filter((x) => x !== f); } };
   const store = { getItem: () => null, setItem() {}, removeItem() {} };
   /* `kept` is the page asked for before signing in (ClickUp z8uq9myvdu), as app.js left it in this tab. */
-  const tabMap = new Map(kept ? [["no_return", JSON.stringify({ t: Date.now(), ...kept })]] : []);
+  const tabMap = tab || new Map(kept ? [["no_return", JSON.stringify({ t: Date.now(), ...kept })]] : []);
   const tabStore = { getItem: (k) => (tabMap.has(k) ? tabMap.get(k) : null), setItem(k, v) { tabMap.set(k, String(v)); }, removeItem(k) { tabMap.delete(k); } };
   const context = vm.createContext({ window, document: doc, location, history: hist, fetch, EventSource, Event: class { constructor(type) { this.type = type; } }, navigator: {}, console, URLSearchParams, URL, Promise, Intl, Uint8Array, Date, FormData,
     setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, localStorage: store, sessionStorage: tabStore, requestAnimationFrame() {} });
@@ -306,41 +306,45 @@ test("every other session is as before: the field absent, false or not a boolean
   assert.equal(t.$("tab-more").hidden, false);
 });
 
-/* ---- return after sign-in (ClickUp z8uq9myvdu) for a reviewer's session ---- */
-test("a reviewer's session goes back to the Inbox page asked for before signing in, with its store", async () => {
-  for (const [p, s, url] of [["/inbox/settings/", SITE, `/inbox/settings/?site=${SITE}`], ["/inbox/", undefined, "/inbox/"]]) {
-    const home = await boot(true, "/", { kept: { p, s } });
-    assert.equal(home.location.replaced, url);
-    assert.equal(home.tabMap.size, 0, "single use");
-    assert.deepEqual(home.views(), ["view-overview"], url);
-    assert.deepEqual(refused(home.calls), [], url);
-    const back = await boot(true, url);
-    assert.equal(back.here(), url);
-    assert.deepEqual(back.views(), ["view-inbox"], url);
-    assert.deepEqual(refused(back.calls), [], url);
+/* ---- return after sign-in (ClickUp z8uq9myvdu): a reviewer's session never follows a kept page (acceptance 5: its login is as before) ---- */
+/* Lands on the Overview with the value taken, and asks for exactly what it asks for with nothing kept: no read for the return. */
+async function staysHome(kept, options = {}) {
+  const plain = await boot(true, "/", options), t = await boot(true, "/", { ...options, kept }), name = JSON.stringify([kept, options]);
+  await plain.clock.advance(70000);
+  await t.clock.advance(70000);
+  assert.equal(t.location.replaced, null, name);
+  assert.equal(t.tabMap.size, 0, name);
+  assert.equal(t.here(), "/", name);
+  assert.deepEqual(t.views(), ["view-overview"], name);
+  assert.deepEqual(t.shown, [], name);
+  assert.deepEqual(t.calls, plain.calls, name);
+  if (options.marked !== false) assert.deepEqual(refused(t.calls), [], name); /* unmarked, which the server never sends, only shows the rule rests on inbox_only */
+  for (const href of inApp(t.offered(NAV))) assert.ok(KEPT.includes(href), name + " offers " + href);
+  return t;
+}
+const OTHER = "site_bbbbbbbbbbbbbbbbbbbb";
+
+test("a reviewer's session lands on the Overview though an Inbox page was kept, and no later session in the tab can follow it", async () => {
+  for (const kept of [{ p: "/inbox/settings/", s: SITE }, { p: "/inbox/" }]) {
+    for (const marked of [true, false]) {
+      const t = await staysHome(kept, { marked });
+      const next = await boot(undefined, "/", { tab: t.tabMap });
+      assert.equal(next.location.replaced, null, JSON.stringify(kept));
+      assert.deepEqual(next.views(), ["view-overview"]);
+    }
   }
 });
 
-test("a reviewer's session stays home for a kept page it is not offered, or a store that is not its own: nothing opened, nothing refused", async () => {
-  const other = "site_bbbbbbbbbbbbbbbbbbbb";
-  const cases = REMOVED.filter((p) => p !== "/no-such-page/").map((p) => ({ p })).concat([{ p: "/inbox/settings/", s: other }, { p: "/inbox/", s: other }]);
+test("a reviewer's session lands on the Overview for a kept page it is not offered, or a store that is not its own", async () => {
+  const cases = REMOVED.filter((p) => p !== "/no-such-page/").map((p) => ({ p })).concat([{ p: "/inbox/settings/", s: OTHER }, { p: "/inbox/", s: OTHER }]);
   for (const kept of cases) {
-    const t = await boot(true, "/", { kept }), name = JSON.stringify(kept);
-    await t.clock.advance(70000);
-    assert.equal(t.location.replaced, null, name);
-    assert.equal(t.tabMap.size, 0, name);
-    assert.equal(t.here(), "/", name);
-    assert.deepEqual(t.views(), ["view-overview"], name);
-    assert.deepEqual(t.shown, [], name);
-    assert.deepEqual(refused(t.calls), [], name);
-    assert.ok(!t.calls.some((c) => c.includes(other)), name);
-    for (const href of inApp(t.offered(NAV))) assert.ok(KEPT.includes(href), name + " offers " + href);
+    const t = await staysHome(kept);
+    assert.ok(!t.calls.some((c) => c.includes(OTHER)), JSON.stringify(kept));
   }
+  await staysHome({ p: "/settings/billing/" }, { marked: false });
 });
 
-test("a reviewer's session with an unfinished setup stays home though an Inbox page was kept", async () => {
-  const t = await boot(true, "/", { kept: { p: "/inbox/" }, setup: { state: "not_started", can_create_site: true } });
-  assert.equal(t.location.replaced, null);
+test("a reviewer's session with an unfinished setup stays on the Overview, with no popup", async () => {
+  const t = await staysHome({ p: "/inbox/" }, { setup: { state: "not_started", can_create_site: true } });
   assert.equal(t.$("ob-dlg-root"), null);
-  assert.deepEqual(refused(t.calls), []);
 });

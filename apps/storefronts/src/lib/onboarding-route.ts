@@ -29,10 +29,11 @@ export async function obGet(request: Request, run: (f: ObFlow) => Promise<Respon
 /** A step route: POST only, from this host, with the posted fields read as text. */
 export async function obPost(
   request: Request, run: (f: ObFlow, text: Record<string, string>) => Promise<Response | null>,
+  allowed: (request: Request) => boolean = postIsSameOrigin,
 ): Promise<Response> {
   const f = await obFlowFor(request);
   if (!f) return neutralNotFound();
-  if (!postIsSameOrigin(request)) return forbidden();
+  if (!allowed(request)) return forbidden();
   let form: FormData;
   try {
     form = await request.formData();

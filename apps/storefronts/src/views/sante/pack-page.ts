@@ -83,7 +83,7 @@ export function footer(c: PackCtx): Markup {
       <ul class="footer-reg-list">
         ${(c.biz.registered_name) ? html`<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V6l8-3 8 3v15M9 21v-5h6v5M8 9h2M14 9h2M8 12.5h2M14 12.5h2"/></svg><div><span>Registered business</span>${c.biz.registered_name}</div></li>` : ""}
         ${(c.biz.dti_business_number) ? html`<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 21h18M3 9h18"/></svg><div><span>DTI registration no.</span>${c.biz.dti_business_number}</div></li>` : ""}
-        ${(c.biz.contact_email || c.biz.contact_mobile) ? html`<li class="footer-reg-contact"><div>
+        ${(c.biz.contact_email || c.biz.contact_mobile) ? html`<li class="footer-reg-contact" id="store-contact"><div>
           ${(c.biz.contact_email) ? html`<a href="mailto:${c.biz.contact_email}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg>${c.biz.contact_email}</a>` : ""}
           ${(c.biz.contact_mobile) ? html`<a href="tel:${c.biz.contact_mobile_raw}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>${c.biz.contact_mobile}</a>` : ""}
         </div></li>` : ""}

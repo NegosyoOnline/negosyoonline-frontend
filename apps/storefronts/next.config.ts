@@ -87,6 +87,10 @@ const CHECKOUT = "funnel/membership-pack/checkout";
 const VERIFY = "funnel/membership-pack/onboarding/address"; // the first page after payment: the Purchase fires on its GET
 const UPGRADE = "funnel/upgrade-sale"; // the Upgrade Sale page (ClickUp z8uq9mnkt3): the Pixel, like the landing page, but no frames
 const metaCsp = policy([], true);
+/* The return page of a Xendit order (ClickUp z8uq9n1fhm): the Purchase fires there for the cookie's own paid order, so it has
+   the Pixel policy (that exact path, not status/). With the signed order reference in the address ("?o=") it also sends no
+   referrer at all; a later rule wins for the same header, so this value is the only one. */
+const PAY_RETURN = `${CHECKOUT}/return`;
 
 /* The same security headers on every page; only the policy differs. No includeSubDomains or preload until the domain
    inventory is settled. */
@@ -111,8 +115,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        /* Every path but the Pixel pages (the empty path, the landing, checkout and onboarding address pages), the lesson player, the Media Library, the product pages and /dashboard/ (dashCsp). */
-        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$)(?!${COMMAND_CENTER}/?$)(?!${PRODUCTS}(?:/|$))(?!dashboard(?:/|$)).*)`,
+        /* Every path but the Pixel pages (the empty path, the landing, checkout, payment return and onboarding address pages), the lesson player, the Media Library, the product pages and /dashboard/ (dashCsp). */
+        source: `/:path((?!(?:(?:${LANDING}|${CHECKOUT}|${PAY_RETURN}|${VERIFY}|${UPGRADE})/?)?$)(?!${LESSON})(?!${MEDIA}/?$)(?!${STORE_ORDERS}/?$)(?!${COMMAND_CENTER}/?$)(?!${PRODUCTS}(?:/|$))(?!dashboard(?:/|$)).*)`,
         headers: securityHeaders(csp),
       },
       {
@@ -126,6 +130,15 @@ const nextConfig: NextConfig = {
       {
         source: `/${CHECKOUT}{/}?`,
         headers: securityHeaders(metaCsp),
+      },
+      {
+        source: `/${PAY_RETURN}{/}?`,
+        headers: securityHeaders(metaCsp),
+      },
+      {
+        source: `/${PAY_RETURN}{/}?`,
+        has: [{ type: "query" as const, key: "o" }],
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
       {
         source: `/${VERIFY}{/}?`,

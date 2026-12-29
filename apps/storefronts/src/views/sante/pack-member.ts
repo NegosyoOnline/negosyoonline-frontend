@@ -10,6 +10,7 @@
    - the dialog's script and the date field's showPicker handler are the external js/pack-lock.js (the policy allows no inline script);
    - the details form is TWCinc's own: one date field, the two usernames and, while the member has no address, the
      delivery address block (the backend's member/registration/details takes date_of_birth and delivery_address). */
+import { packageHref } from "./upgrade-sale.ts";
 import { html, safe, type Markup } from "../../lib/html.ts";
 import type { MemberPack, MobileCheck, OrderCard, RegistrationCard } from "../../lib/pack-api.ts";
 import { ZIP_PATH, addressPicker, pickerData } from "./address-picker.ts";
@@ -264,7 +265,7 @@ ${p.pay_url ? html`
     return html`<p style="margin-top:12px">This payment was not accepted. Please contact the store.</p>`;
   }
   return html`<p style="margin-top:12px">This order was not paid. Start a new order to turn on your membership benefits.</p>
-<a class="btn inline" href="${CHECKOUT_PATH}">Try again</a>`;
+<a class="btn inline" href="${p.package === "sale_a" || p.package === "sale_b" ? packageHref(p.package) : CHECKOUT_PATH}">Try again</a>`;
 }
 
 function packCard(p: MemberPack, card: OrderCard | null = null): Markup {

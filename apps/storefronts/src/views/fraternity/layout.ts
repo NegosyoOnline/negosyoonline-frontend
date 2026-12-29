@@ -133,6 +133,10 @@ export function unavailable(name: string, retry: string): Response {
   return response;
 }
 
+export function tooLarge(name: string, back: string): Response {
+  return page(`Too large · ${name}`, html`<main class="message">${brand(name, "/")}<h1>That is too large to send</h1><p>The limit is 4 MB for a photo or file, and 2 MB for a CSV file. Please choose a smaller one and try again.</p><a class="button" href="${back}">Go back</a></main>`, 413, "dark");
+}
+
 export function forbidden(name: string): Response {
   return page(`Not allowed · ${name}`, html`<main class="message">${brand(name, "/")}<h1>That request was not allowed</h1><p>Open the page again and try once more.</p><a class="button" href="/">Go to the home page</a></main>`, 403, "dark");
 }

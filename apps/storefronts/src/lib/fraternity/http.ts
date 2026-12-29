@@ -60,14 +60,38 @@ export const clearBinding = (response: Response, request: Request) => clearCooki
 export const MAX_BODY = 4_500_000;
 export const MAX_FILE = 4 * 1024 * 1024;
 
-/** The posted form (urlencoded or multipart), or null when it is too large or not a form. */
-export async function postedForm(request: Request): Promise<FormData | null> {
+/** The body, read piece by piece; "too_large" as soon as it passes the limit, so no more of it is taken into memory. */
+async function limitedBody(request: Request): Promise<Uint8Array<ArrayBuffer> | "too_large"> {
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) return "too_large";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY) {
+      reader.cancel().catch(() => {});
+      return "too_large";
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return bytes;
+}
+
+/** The posted form (urlencoded or multipart), "too_large" past the limit, or null when it is not a form. */
+export async function postedForm(request: Request): Promise<FormData | "too_large" | null> {
   const type = request.headers.get("content-type") ?? "";
   if (!/^(application\/x-www-form-urlencoded|multipart\/form-data)/i.test(type)) return null;
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) return null;
   try {
-    const bytes = await request.arrayBuffer();
-    if (bytes.byteLength > MAX_BODY) return null;
+    const bytes = await limitedBody(request);
+    if (bytes === "too_large") return bytes;
     return await new Response(bytes, { headers: { "Content-Type": type } }).formData();
   } catch {
     return null;

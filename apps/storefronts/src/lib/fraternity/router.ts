@@ -1,7 +1,7 @@
 /* Every request on a fraternity host lands here (next.config.ts rewrites it to src/app/fraternity-site). Order: the host must
    be a fraternity host and the API must serve a fraternity there, else the neutral 404; a POST must come from this host; a
    private page needs a session; an admin page needs the admin role, else the fraternity's own 404. */
-import { forbidden, notFound, unavailable } from "../../views/fraternity/layout.ts";
+import { forbidden, notFound, tooLarge, unavailable } from "../../views/fraternity/layout.ts";
 import { homePage, privacyPage } from "../../views/fraternity/public.ts";
 import { neutralNotFound } from "../../views/neutral.ts";
 import { fraternityAsset } from "./assets.ts";
@@ -9,7 +9,7 @@ import * as adminFlow from "./admin-flow.ts";
 import { call } from "./api.ts";
 import { claimGet, claimPost, signInGet, signInPost, signOutPost } from "./auth-flow.ts";
 import { Stop } from "./flow.ts";
-import { baseCall, isFraternityHost, postedForm, readBinding, readToken, redirect, type Ctx } from "./http.ts";
+import { baseCall, isFraternityHost, postedForm, readBinding, readToken, redirect, toLogin, type Ctx } from "./http.ts";
 import * as member from "./member-flow.ts";
 import { sameOriginPost } from "../cookies.ts";
 
@@ -55,6 +55,9 @@ const ADMIN: Record<string, AdminPage> = {
   "admin/audit": { get: adminFlow.audit },
 };
 
+/* Posts that need a session: with no session token, the body is not read at all. Every admin page is one too. */
+const SIGNED_IN = new Set(["signout", "events", "account"]);
+
 const FILE = /^(members\/photo|heritage\/file)\/([A-Za-z0-9_-]{1,64})$/;
 
 async function dispatch(ctx: Ctx): Promise<Response> {
@@ -69,18 +72,24 @@ async function dispatch(ctx: Ctx): Promise<Response> {
   const page = Object.hasOwn(PAGES, ctx.path) ? PAGES[ctx.path] : undefined;
   if (!admin && !page) return notFound(name);
 
+  if (posting && !(admin ?? page)!.post) return notFound(name);
+  if (posting && !ctx.token && (admin || SIGNED_IN.has(ctx.path))) return ctx.path === "signout" ? signOutPost(ctx) : toLogin(ctx);
+
+  /* The role is checked before an admin post's body is read. */
+  const me = admin ? await member.meOf(ctx) : null;
+  if (admin && me?.role !== "admin") return notFound(name);
+
   let form: FormData | null = null;
   if (posting) {
-    if (!(admin ?? page)!.post) return notFound(name);
-    form = await postedForm(ctx.request);
-    if (!form) return notFound(name);
+    const posted = await postedForm(ctx.request);
+    if (posted === "too_large") return tooLarge(name, `/${ctx.path}`);
+    if (!posted) return notFound(name);
+    form = posted;
   }
 
   if (admin) {
-    const me = await member.meOf(ctx);
-    if (me.role !== "admin") return notFound(name);
-    if (form) return admin.post!(ctx, me, form);
-    return admin.get ? admin.get(ctx, me) : notFound(name);
+    if (form) return admin.post!(ctx, me!, form);
+    return admin.get ? admin.get(ctx, me!) : notFound(name);
   }
   if (form) return page!.post!(ctx, form);
   return page!.get ? page!.get(ctx) : notFound(name);

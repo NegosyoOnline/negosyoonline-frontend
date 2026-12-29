@@ -25,11 +25,14 @@ test("the header menu options show the light blue (--link) keyboard ring, strong
   assert.match(CSS, /\.phq \.cb-head \.cb-tools\.sms-app button\.ib-combo-opt:focus-visible\{outline:2px solid var\(--link\);outline-offset:-2px\}/);
 });
 
-test("with the Contact panel open on a narrow desktop, the conversation head's chips wrap under each other instead of running under the buttons", () => {
-  const block = CSS.match(/@media \(min-width:1260px\) and \(max-width:1399px\)\{([\s\S]*?)\n\}/)?.[1] ?? "";
+test("with the Contact panel open, 1100 to 1399 wide, the conversation head is the name alone on one line; to 1259 the avatar goes too", () => {
   const head = String.raw`\.sms-app #view-inbox \.ib-split:not\(\.ib-cp-off\) \.ib-thead:not\(\.ib-thead-new\)`;
-  assert.match(block, new RegExp(head + String.raw` \.ib-chrow:not\(\.ib-chrow-em\)\{flex-wrap:wrap;row-gap:1px\}`));
-  assert.match(block, new RegExp(head + String.raw` \.ib-tname h2\{[^}]*text-overflow:ellipsis`));
+  const block = (from: number, to: number) => CSS.match(new RegExp(String.raw`@media \(min-width:${from}px\) and \(max-width:${to}px\)\{([\s\S]*?)\n\}`))?.[1] ?? "";
+  const wide = block(1100, 1399);
+  assert.match(wide, new RegExp(head + String.raw` \.ib-chrow\{display:none\}`));
+  assert.match(wide, new RegExp(head + String.raw` \.ib-tname h2\{[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis\}`));
+  assert.doesNotMatch(wide, /padding|flex-wrap|ib-av/);
+  assert.match(block(1100, 1259), new RegExp(head + String.raw` \.ib-av\{display:none\}`));
 });
 
 test("the cancel popup's buttons never wrap on a phone", () => {

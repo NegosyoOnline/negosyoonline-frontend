@@ -93,7 +93,7 @@ const VERSIONS: Record<string, string> = {
   "js/pack-dashboard.js": "582e7cca",
   "js/pack-lock.js": "ca426504", // this storefront's own file: the rejection dialog's script, inline in TWCinc
   "js/pack-nav-toggle.js": "8178357d", // this storefront's own file: the menu button the TWCinc shell wrote as an inline script
-  "css/pack-forms.css": "436cdf7b",
+  "css/pack-forms.css": "d854b138",
   "css/pack-select.css": "1a6e420f",
   "css/pack-picker.css": "a70e4796", // this storefront's own file: the delivery address picker's field, tabbed panel and ZIP (ClickUp z8uq9mkmwb)
   "img/bg-package.avif": "50416d1b",
@@ -109,7 +109,7 @@ const VERSIONS: Record<string, string> = {
   "img/sante-logo-white.webp": "095eff6a",
   "js/pack-select.js": "31a2768f",
   "js/pack-pay.js": "90cd387b", // the pay page opens the Xendit invoice (ClickUp z8uq9mgkp1)
-  "js/pack-return.js": "b1cddd1e", // the return page polls the payment (ClickUp z8uq9mgkp1)
+  "js/pack-return.js": "6f280557", // the return page polls the payment (ClickUp z8uq9mgkp1, z8uq9n1fhm)
   "js/pack-checkout.js": "c384c267", // this storefront's own file: the checkout's inline scripts, moved out (the policy allows none)
   "css/pack-verify.css": "010f10a2",
   "js/pack-address.js": "3ee78ea9",
@@ -139,7 +139,7 @@ const VERSIONS: Record<string, string> = {
   "js/store-media.js": "ce1ada92", // ported from apps/dash media.js: window.NOStoreMedia, the Command Center Media Library (ClickUp z8uq9m92fv, step 2c)
   "js/store-boot.js": "70fcebfd", // this storefront's own file: the Orders page start (ClickUp z8uq9mptz0)
   "js/store-payment-problems.js": "1e95552b", // this storefront's own file: the owner's Payment problems notice and panel on the Orders page (ClickUp z8uq9mqbda)
-  "js/store-pack-orders.js": "3e7322fb", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
+  "js/store-pack-orders.js": "043ccaf4", // ported from apps/dash pack-orders.js: the owner's Package Orders (ClickUp z8uq9mptz0)
   "js/store-shop-orders.js": "6425c1d1", // ported from apps/dash shop-orders.js: the owner's Product Orders (ClickUp z8uq9mptz0)
   "css/pack-store-contacts.css": "0075420e", // this storefront's own file: the ported dash Contacts look (contacts.css) under .sms-app, for the store owner's Store Contacts (ClickUp z8uq9mpu7e, S2 of the sales menus)
   "js/store-contacts.js": "2e767299", // ported from apps/dash contacts.js: the store owner's Store Contacts (ClickUp z8uq9mpu7e)

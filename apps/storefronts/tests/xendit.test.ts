@@ -144,37 +144,37 @@ test("local preview: the fake Xendit origin is accepted in dev only, for its inv
   }
 });
 
-test("pay page: opens the invoice from this host; no cookie starts over; paid and bank orders go to onboarding", async () => {
+test("pay page: opens the invoice from this host; without one it goes to the return page, bank orders to onboarding", async () => {
   const r = await payGet(obOf(fake({ "checkout/payment-status": [status("waiting", INVOICE)] })));
   const page = await r!.text();
   assert.ok(page.includes(`data-pay-url="${INVOICE}"`) && page.includes('href="' + INVOICE + '"') && page.includes("Continue to payment"));
   assert.ok(!page.includes("<script>") && page.includes("pack-pay.js"));
   const none = fake({});
-  assert.equal((await payGet(obOf(none, { token: "" })))?.headers.get("location"), "/funnel/membership-pack/checkout/");
+  assert.equal((await payGet(obOf(none, { token: "" })))?.headers.get("location"), "/funnel/membership-pack/checkout/return/");
   assert.equal(none.calls.length, 0);
-  for (const s of ["paid", "under_review", "needs_attention"]) {
+  for (const s of ["under_review", "needs_attention"]) {
     assert.equal((await payGet(obOf(fake({ "checkout/payment-status": [status(s)] }))))?.headers.get("location"), "/funnel/membership-pack/onboarding/", s);
   }
-  assert.equal((await payGet(obOf(fake({ "checkout/payment-status": [status("waiting", null)] }))))?.headers.get("location"), "/funnel/membership-pack/checkout/return/");
-  assert.equal((await payGet(obOf(fake({ "checkout/payment-status": [err(409, "checkout_expired", "x")] }))))?.headers.get("location"), "/funnel/membership-pack/checkout/");
+  for (const reply of [status("paid"), status("waiting", null), err(409, "checkout_expired", "x")]) {
+    assert.equal((await payGet(obOf(fake({ "checkout/payment-status": [reply] }))))?.headers.get("location"), "/funnel/membership-pack/checkout/return/");
+  }
 });
 
-test("return page: waiting polls; expired and mismatch show their words; mismatch takes the amount from the pack", async () => {
-  const wait = await (await returnGet(obOf(fake({ "checkout/payment-status": [status("waiting", INVOICE)] }))))!.text();
-  assert.ok(wait.includes('data-poll="1"') && wait.includes("Confirming your payment") && wait.includes("This page updates by itself. Please keep it open."));
-  assert.ok(wait.includes("We will email you when Xendit confirms it. You can close this page.") && !wait.includes("text and email"));
-  const expired = await (await returnGet(obOf(fake({ "checkout/payment-status": [status("expired")] }))))!.text();
-  assert.ok(expired.includes('data-poll="0"') && expired.includes('<div data-state="expired">') && expired.includes("Your payment was not completed"));
-  assert.ok(expired.includes('href="/funnel/membership-pack/checkout/">Try again'));
-  const mismatch = await (await returnGet(obOf(fake({ "checkout/payment-status": [status("mismatch")] }))))!.text();
-  assert.ok(mismatch.includes('<div data-state="mismatch">') && mismatch.includes("The payment we received does not match ₱1,488.00. The store is checking it and will contact you."));
-  const closed = await (await returnGet(obOf(fake({ "checkout/payment-status": [status("not_accepted")] }))))!.text();
+test("return page: each state opens its own pane; no amount on any of them", async () => {
+  const of = async (s: string) => await (await returnGet(obOf(fake({ "checkout/payment-status": [status(s, s === "waiting" ? INVOICE : null)] }))))!.text();
+  const wait = await of("waiting");
+  assert.ok(wait.includes('data-poll="1"') && wait.includes('<div data-state="waiting">') && wait.includes("We are confirming your payment. Please do not pay again."));
+  const expired = await of("expired");
+  assert.ok(expired.includes('data-poll="1"') && expired.includes('<div data-state="expired">') && expired.includes("Your payment was not completed"));
+  assert.ok(expired.includes('name="action" value="again"'));
+  const mismatch = await of("mismatch");
+  assert.ok(mismatch.includes('<div data-state="mismatch">') && mismatch.includes("We received your payment and are checking it") && !mismatch.includes("\u20B1"));
+  const closed = await of("not_accepted");
   assert.ok(closed.includes('data-poll="0"') && closed.includes('<div data-state="not_accepted">') && closed.includes("This payment was not accepted. Please contact the store."));
-  const none = await (await returnGet(obOf(fake({ "checkout/payment-status": [status("none")] }))))!.text();
-  assert.ok(none.includes('<div data-state="expired">'));
-  const noInvoice = await (await returnGet(obOf(fake({ "checkout/payment-status": [status("no_invoice")] }))))!.text();
+  assert.ok((await of("none")).includes('<div data-state="unknown">'));
+  const noInvoice = await of("no_invoice");
   assert.ok(noInvoice.includes('<div data-state="no_invoice">') && noInvoice.includes("Payment is not available right now.") && noInvoice.includes('name="action" value="retry"'));
-  assert.equal((await returnGet(obOf(fake({ "checkout/payment-status": [status("paid")] }))))?.headers.get("location"), "/funnel/membership-pack/onboarding/");
+  assert.ok((await of("paid")).includes('<div data-state="paid">'));
 });
 
 test("return page: Try again asks for a new invoice once (retry true); a 429 stays on the page", async () => {

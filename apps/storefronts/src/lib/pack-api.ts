@@ -233,13 +233,37 @@ export function xenditPayUrl(raw: unknown): string {
   }
 }
 
-/** `retry` asks for a new invoice when the answer was no_invoice (the API allows 5 an hour). */
-export function checkoutPaymentStatus(args: Base & { token: string; retry?: boolean }, c: Calls) {
+/** What a paid order bought, for the success page. Null unless the three values that are always known are right; `paid_at`
+    is "" when missing or not an ISO time with a zone, and only its row is left out. */
+export type PaidInfo = { package_name: string; amount_centavos: number; order_number: string; paid_at: string };
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
+
+function paidInfo(value: unknown): PaidInfo | null {
+  if (!record(value)) return null;
+  const { package_name: name, amount_centavos: amount, order_number: order, paid_at: at } = value;
+  if (typeof name !== "string" || !name.trim() || name.length > 200) return null;
+  if (typeof order !== "string" || !order.trim() || order.length > 64) return null;
+  if (typeof amount !== "number" || !Number.isSafeInteger(amount) || amount <= 0) return null;
+  const paidAt = typeof at === "string" && ISO_TIME.test(at) && !Number.isNaN(Date.parse(at)) ? at : "";
+  return { package_name: name.trim(), amount_centavos: amount, order_number: order.trim(), paid_at: paidAt };
+}
+
+/** `retry` asks for a new invoice when the answer was no_invoice (the API allows 5 an hour). `order_ref` is the signed
+    reference of the return address; `recheck` makes the API read the invoice at Xendit, and only then can `retry_ok`
+    be true (confirmed expired and unpaid). `via`, `package` and `retry_ok` are "" or false from an older API. */
+export function checkoutPaymentStatus(args: Base & { token: string; order_ref?: string; retry?: boolean; recheck?: boolean }, c: Calls) {
   return packPost(
     "checkout/payment-status",
     args,
     (b) => (record(b) && typeof b.payment_status === "string" && PAY_STATES.includes(b.payment_status)
-      ? { payment_status: b.payment_status as PayState, pay_url: xenditPayUrl(b.pay_url) } : null),
+      ? {
+        payment_status: b.payment_status as PayState, pay_url: xenditPayUrl(b.pay_url),
+        via: b.via === "token" || b.via === "ref" ? b.via : "",
+        package: typeof b.package === "string" && /^[a-z0-9_]{1,32}$/.test(b.package) ? b.package : "",
+        retry_ok: b.retry_ok === true,
+        paid: b.payment_status === "paid" ? paidInfo(b.paid) : null,
+      } : null),
     c,
   );
 }
@@ -467,6 +491,8 @@ export type MemberPack = {
   benefits_off: boolean;
   /** An awaiting_xendit order's invoice address (Xendit's own https address), "" when there is none yet. */
   pay_url: string;
+  /** The order's own package ("regular", "sale_a", "sale_b"); "" or absent from an older API. */
+  package?: string;
   lock: { reason_label: string; other_text: string; resubmitted: boolean; accounts: LockAccount[] } | null;
   proofs: PackProof[];
 };
@@ -514,7 +540,7 @@ function parsePack(v: unknown): MemberPack | null {
   const proofs = Array.isArray(v.proofs) ? v.proofs.flatMap((p) => { const x = parseProof(p); return x ? [x] : []; }) : [];
   return {
     order_number: v.order_number, payment_status: status as MemberPack["payment_status"], payment_label: str(v.payment_label),
-    method_label: str(v.method_label) || str(v.payment_method_label), pay_url: xenditPayUrl(v.pay_url),
+    method_label: str(v.method_label) || str(v.payment_method_label), pay_url: xenditPayUrl(v.pay_url), package: str(v.package),
     price_centavos: num(v.price_centavos, 0), tone: str(v.tone), benefits_off: v.benefits_off === true, lock, proofs,
   };
 }

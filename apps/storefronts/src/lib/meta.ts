@@ -383,7 +383,9 @@ export async function sendEvents(
   }
 }
 
-/* ---- Purchase on the onboarding address page (ClickUp z8uq9mfh12) ---------------------------------------------------- */
+/* ---- Purchase (ClickUp z8uq9mfh12): the onboarding address page, and the Xendit payment return page (z8uq9n1fhm) --------------
+   The return page calls it only for the checkout cookie's own paid order at its clean address (src/lib/pack-pay-flow.ts), never
+   by the signed reference. Both call Django, which answers "first" once per order. */
 
 const PURCHASE_ID = /^pur_[A-Za-z0-9_-]{1,60}$/; // backend events.ORDER_EVENTS["Purchase"] + "_" + the order's public id
 const CURRENCY = /^[A-Z]{3}$/;

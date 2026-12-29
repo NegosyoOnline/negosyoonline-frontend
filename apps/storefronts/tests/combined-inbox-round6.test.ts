@@ -82,7 +82,7 @@ test("B2 F15: refused once, sent on the 2nd try while the owner left and came ba
   t.p.window.NOInboxScreens.open("msg-schedule");await tick();t.p.window.NOInboxScreens.open("msg-bulk");await tick();await h.release();
   const text=t.all((n:any)=>n.tagName==="TEXTAREA")[0]?.value;assert.ok(!text,"the text that was sent is offered again: "+text);});
 test("B3 Stop answered; an older progress read lands after it: still Stopped",async()=>{
-  const t=await open({[`GET ${B}/latest/`]:[{body:{broadcast:bc(),messenger_image_available:true}},{body:{broadcast:bc({state:"stopped",waiting:0,not_sent:2}),messenger_image_available:true}}],[`GET ${B}/ibc_1/`]:[{body:bc({sent:2,waiting:1})},LIMIT],[`POST ${B}/ibc_1/stop/`]:[{body:bc({state:"stopped",waiting:0,not_sent:2})}]},"?screen=msg-bulk");
+  const t=await open({[`GET ${B}/latest/`]:[{body:{broadcast:bc(),messenger_image_available:true}},{body:{broadcast:bc({state:"stopped",waiting:1,not_sent:2}),messenger_image_available:true}}],[`GET ${B}/ibc_1/`]:[{body:bc({sent:2,waiting:1})},LIMIT],[`POST ${B}/ibc_1/stop/`]:[{body:bc({state:"stopped",waiting:1,not_sent:2})}]},"?screen=msg-bulk");
   const h=t.hold(/GET .*ibc_1/);await t.pass();await t.click("Stop sending");assert.match(t.shown(),/Stopped/);await h.release();assert.match(t.shown(),/Stopped/);assert.ok(!t.find("Stop sending"),t.shown());assert.doesNotMatch(t.shown(),/Sending now/);});
 /* ---- 429 ---- */
 for(const [name,search,route,sms,email] of [["SMS list","?tab=sms","GET inquiries/channels/",true,true],["Email list","?tab=email","GET inquiries/email/status/",true,true]] as any)

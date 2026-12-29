@@ -677,9 +677,9 @@ test("Message the store: a new tab to m.me, else today's contact link or plain t
 
 /* ---- the contact button on the failed, expired and checking panes (z8uq9n1hun) --------------------------------------- */
 
-const BUTTON_PANES = ["failed", "expired", "mismatch"] as const;
+const BUTTON_PANES = ["failed", "expired", "mismatch", "not_accepted"] as const;
 const FB = "https://www.facebook.com/anas.store";
-const OTHER_PANES = ["waiting", "unknown", "no_invoice", "not_accepted"] as const;
+const OTHER_PANES = ["waiting", "unknown", "no_invoice"] as const;
 const paidHelp = (page: string) => pane(page, "paid").match(/<div class="pp-paid-help">\s*<p>[^<]*<\/p>\s*([\s\S]*?)\s*<\/div>\s*<\/div>\s*$/)![1];
 const retPage = async (state: string, site: typeof SITE, url = `${BASE}return/`) => text(await returnGet(flow(one(status(state)), { site, url })));
 const STORES = [
@@ -688,7 +688,7 @@ const STORES = [
 ] as const;
 
 for (const [label, site, button] of STORES) {
-  test(`${label}: failed, expired and checking carry the success page's button, under the main one`, async () => {
+  test(`${label}: failed, expired, checking and not accepted carry the success page's button, under the main one`, async () => {
     const page = await retPage("paid", site);
     for (const name of BUTTON_PANES) {
       const body = pane(page, name);
@@ -714,7 +714,7 @@ test("neither Facebook nor contacts: no button, no wrapper, no repeated sentence
   assert.equal(paidHelp(page), "<p>Contact the store.</p>");
 });
 
-test("the button leaves every existing word of the three panes as it was", async () => {
+test("the button leaves every existing word of those panes as it was", async () => {
   const bare = await retPage("paid", { ...SITE, facebook_url: "" });
   for (const [, site] of STORES) {
     const page = await retPage("paid", site);
@@ -733,18 +733,25 @@ test("a waiting page already holds the button in the hidden panes the poll can o
   }
 });
 
-test("by reference: the three panes carry the button too", async () => {
+test("by reference: those panes carry the button too", async () => {
   const page = await text(await returnGet(byRef(one(status("expired", { via: "ref" })), "", { site: STORES[0][1] })));
   for (const name of BUTTON_PANES) assert.ok(pane(page, name).includes("https://m.me/anas.store"), name);
 });
 
-test("the waiting, not found, not available and not accepted panes get no button", async () => {
+test("the waiting, not found and not available panes get no button", async () => {
   for (const [, site] of STORES) {
     const page = await retPage("paid", site);
     for (const name of OTHER_PANES) {
       const body = pane(page, name);
       assert.ok(!body.includes("pp-pay-help") && !body.includes("btn ghost") && !body.includes("m.me"), name);
     }
+  }
+});
+
+test("the not accepted pane holds no link, form or button beside the contact button", async () => {
+  for (const [, site] of STORES) {
+    const beside = pane(await retPage("not_accepted", site), "not_accepted").replace(/<div class="pp-pay-help">[\s\S]*?<\/div>/, "");
+    for (const tag of ["<a ", "<form", "<button"]) assert.ok(!beside.includes(tag), tag);
   }
 });
 

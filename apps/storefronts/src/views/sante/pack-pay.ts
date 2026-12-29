@@ -214,7 +214,7 @@ ${trouble}`)}${pane("mismatch", html`
 <div class="note bad" role="alert">${MSG_NOT_AVAILABLE_NOW}</div>
 <p>Your order is saved. Try again in a moment.</p>
 ${m.byRef ? "" : form("retry", "Try again")}`)}${pane("not_accepted", html`
-<p>This payment was not accepted. Please contact the store.</p>`)}</div></div></div></div>
+<p>This payment was not accepted. Please contact the store.</p>${contactBelow}`)}</div></div></div></div>
 `,
     scripts: ["js/pack-return.js"],
   });

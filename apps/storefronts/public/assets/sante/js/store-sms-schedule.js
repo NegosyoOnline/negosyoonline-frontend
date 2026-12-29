@@ -128,8 +128,9 @@
       csrun: 0, ctimer: null, stimer: null, aud: null, audLoading: false, arun: 0, text: "", preview: null, prevErr: "", prun: 0, timer: null, date: "", time: "", slotErr: "",
       key: null, errField: "", origDate: "", origTime: "", saving: false, testing: false, testNote: "", err: "", note: "", confirm: null, dead: false,
       hist: { items: [], next: null, loading: false, failed: false } };
+    var lim = root.NOInboxLimit && root.NOInboxLimit.keeper(); /* the combined page's read limit; null for every other store */
 
-    function stop() { st.dead = true; if (st.timer) clearTimeout(st.timer); if (st.ctimer) clearTimeout(st.ctimer); if (st.stimer) clearTimeout(st.stimer); st.timer = st.ctimer = st.stimer = null; }
+    function stop() { st.dead = true; if (lim) lim.stop(); if (st.timer) clearTimeout(st.timer); if (st.ctimer) clearTimeout(st.ctimer); if (st.stimer) clearTimeout(st.stimer); st.timer = st.ctimer = st.stimer = null; }
     function gone() { stop(); ui.gone(); }
     function aliveRes(res) { return !st.dead && !(res && res.status === 401); }
     function el(id) { return document.getElementById(id); }
@@ -141,7 +142,8 @@
       D.call("GET", b0 + "status/", null, true).then(function (res) {
         if (!aliveRes(res)) return;
         if (res.status === 404) { gone(); return; }
-        if (res.ok && res.data && res.data.available === true) { st.status = res.data; if (st.view === "form") draw(); }
+        if (lim && lim.hit(res)) { lim.say(res); lim.later("status", function () { if (!st.dead && !st.status) readStatus(); }); return; }
+        if (res.ok && res.data && res.data.available === true) { if (lim) lim.ok("status"); st.status = res.data; if (st.view === "form") draw(); }
       });
     }
     function readContacts() {
@@ -255,14 +257,19 @@
 
     /* ----- the list ----- */
     function loadList(cursor, reset) {
+      var shown = st.hist;
       if (reset) st.hist = { items: [], next: null, loading: true, failed: false };
       var h0 = st.hist; h0.loading = true; h0.failed = false;
       D.call("GET", b0 + "scheduled/?limit=20" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), null, true).then(function (res) {
         if (!aliveRes(res) || st.hist !== h0) return;
         if (res.status === 404) { gone(); return; }
         h0.loading = false;
-        if (!res.ok || !res.data) h0.failed = true;
-        else { h0.items = h0.items.concat(Array.isArray(res.data.items) ? res.data.items : []); h0.next = res.data.next_cursor || null; }
+        if (lim && lim.hit(res)) {
+          if (reset) { h0.items = shown.items; h0.next = shown.next; }
+          h0.failed = true; h0.why = lim.words(res); if (h0.items.length) lim.say(res);
+          lim.later("list", function () { if (!st.dead && st.hist === h0) loadList(cursor, reset); });
+        } else if (!res.ok || !res.data) h0.failed = true;
+        else { if (lim) lim.ok("list"); h0.items = h0.items.concat(Array.isArray(res.data.items) ? res.data.items : []); h0.next = res.data.next_cursor || null; }
         if (st.view === "list") draw();
       });
     }
@@ -274,7 +281,7 @@
       sec.appendChild(add(h("div", "ib-bk-dh"), ht, go));
       body.appendChild(sec);
       var hs = st.hist, items = hs.items;
-      if (hs.failed && !items.length) { sec.appendChild(h("p", "pm-meta", "We could not load your scheduled texts just now.")); sec.appendChild(ui.btn("Try again", "primary", function () { loadList(null, true); draw(); })); return; }
+      if (hs.failed && !items.length) { sec.appendChild(h("p", "pm-meta", hs.why || "We could not load your scheduled texts just now.")); sec.appendChild(ui.btn("Try again", "primary", function () { loadList(null, true); draw(); })); return; }
       if (hs.loading && !items.length) { sec.appendChild(h("p", "pm-meta ib-loading", "Loading…")); return; }
       if (!items.length) { sec.appendChild(h("p", "pm-meta", "Nothing is scheduled yet.")); return; }
       var box = h("div", "ib-bk-tbox"), tbl = h("table", "ib-bk-table ib-sc-table"), head = h("tr", "");
@@ -365,6 +372,7 @@
       ui.busy(x, true);
       D.call("GET", b0 + "scheduled/" + encodeURIComponent(b.id) + "/", null, true).then(function (res) {
         if (!aliveRes(res)) return;
+        if (lim && lim.hit(res)) { ui.busy(x, false); toast(lim.words(res), "", "error"); return; } /* never a form over half of what was saved */
         if (res.status === 404) { /* gone from the server: show the list again, not a dead form */ st.note = "That scheduled text is no longer there."; loadList(null, true); draw(); return; }
         if (res.ok && res.data && res.data.state && res.data.state !== "scheduled") { st.note = FALLBACK.already_started; loadList(null, true); draw(); return; }
         openForm(b, res.ok && res.data ? Object.assign({}, b, res.data) : null);

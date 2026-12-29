@@ -463,7 +463,8 @@
   function screen(host, ui) {
     var D = ui.D, h = ui.h, add = ui.add, b0 = base(ui.site);
     var st = { view: "main", items: [], next: null, loading: true, failed: false, dead: false, poll: null, note: "", form: null };
-    function stop() { st.dead = true; if (st.poll) { clearTimeout(st.poll); st.poll = null; } if (st.form) { st.form.stop(); st.form = null; } }
+    var lim = root.NOInboxLimit && root.NOInboxLimit.keeper(); /* the combined page's read limit; null for every other store */
+    function stop() { st.dead = true; if (lim) lim.stop(); if (st.poll) { clearTimeout(st.poll); st.poll = null; } if (st.form) { st.form.stop(); st.form = null; } }
     function aliveRes(res) { return !st.dead && !(res && res.status === 401); }
     function blocked() { var s = ui.sender ? ui.sender() : null; return !!s && s.ready === false; }
     function load(cursor, reset) {
@@ -472,8 +473,16 @@
         if (!aliveRes(res)) return;
         if (res.status === 404) { stop(); ui.gone(); return; }
         st.loading = false;
+        if (lim && lim.hit(res)) { /* what is shown stays; this read replaces the 5 s one until it answers */
+          if (st.poll) { clearTimeout(st.poll); st.poll = null; }
+          st.failed = true; st.why = lim.words(res); if (st.items.length) lim.say(res);
+          lim.later("list", function () { if (!st.dead) load(cursor, reset); });
+          if (st.view === "main") draw();
+          return;
+        }
         if (!res.ok) { st.failed = true; if (st.view === "main") draw(); return; }
-        st.failed = false;
+        if (lim) lim.ok("list");
+        st.failed = false; st.why = "";
         var got = itemsOf(res.data).filter(function (b) { return b.state !== "scheduled"; });
         st.items = cursor ? st.items.concat(got) : got;
         st.next = res.data && typeof res.data.next === "string" && res.data.next ? res.data.next : res.data && typeof res.data.next_cursor === "string" && res.data.next_cursor ? res.data.next_cursor : null;
@@ -530,7 +539,7 @@
     }
     function history(card, hideId) {
       var items = st.items.filter(function (b) { return !hideId || b.id !== hideId; });
-      if (st.failed && !st.items.length) { card.appendChild(h("p", "pm-meta", "We could not load your emails just now.")); card.appendChild(ui.btn("Try again", "primary", function () { load(null, true); draw(); })); return; }
+      if (st.failed && !st.items.length) { card.appendChild(h("p", "pm-meta", st.why || "We could not load your emails just now.")); card.appendChild(ui.btn("Try again", "primary", function () { load(null, true); draw(); })); return; }
       if (st.loading && !st.items.length) { card.appendChild(h("p", "pm-meta ib-loading", "Loading…")); return; }
       if (!items.length) { card.appendChild(h("p", "pm-meta", "No bulk emails yet.")); return; }
       var box = h("div", "ib-bk-tbox"), tbl = h("table", "ib-bk-table"), head = h("tr", "");

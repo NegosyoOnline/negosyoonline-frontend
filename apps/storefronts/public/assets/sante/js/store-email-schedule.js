@@ -13,7 +13,8 @@
   function screen(host, ui) {
     var D = ui.D, h = ui.h, add = ui.add, b0 = base(ui.site), NB = root.NOStoreEmailBulk;
     var st = { view: "list", items: [], next: null, loading: true, failed: false, dead: false, confirm: null, note: "", form: null };
-    function stop() { st.dead = true; if (st.form) { st.form.stop(); st.form = null; } }
+    var lim = root.NOInboxLimit && root.NOInboxLimit.keeper(); /* the combined page's read limit; null for every other store */
+    function stop() { st.dead = true; if (lim) lim.stop(); if (st.form) { st.form.stop(); st.form = null; } }
     function aliveRes(res) { return !st.dead && !(res && res.status === 401); }
     function toast(title, sub, kind) { if (D.toast) D.toast(title, sub || "", kind); }
     function blocked() { var s = ui.sender ? ui.sender() : null; return !!s && s.ready === false; }
@@ -25,7 +26,15 @@
         D.call("GET", b0 + (cur ? "?limit=100&cursor=" + encodeURIComponent(cur) : "?limit=100"), null, true).then(function (res) {
           if (!aliveRes(res)) return;
           if (res.status === 404) { stop(); ui.gone(); return; }
+          if (lim && lim.hit(res)) {
+            st.loading = false; st.failed = true; st.why = lim.words(res); if (st.items.length) lim.say(res);
+            lim.later("list", function () { if (!st.dead) load(null, true); });
+            if (st.view === "list") draw();
+            return;
+          }
           if (!res.ok) { st.loading = false; st.failed = true; if (st.view === "list") draw(); return; }
+          if (lim) lim.ok("list");
+          st.why = "";
           pages++;
           found = found.concat(BU.itemsOf(res.data).filter(function (b) { return b.state === "scheduled"; }));
           var nx = res.data && typeof res.data.next === "string" && res.data.next ? res.data.next : res.data && typeof res.data.next_cursor === "string" && res.data.next_cursor ? res.data.next_cursor : null;
@@ -52,7 +61,7 @@
       var go = ui.btn("Schedule email", "primary", function () { openForm(null); }); go.setAttribute("id", "ib-em-newsched"); if (blocked()) go.disabled = true;
       sec.appendChild(add(h("div", "ib-bk-dh"), t, go));
       body.appendChild(sec);
-      if (st.failed && !st.items.length) { sec.appendChild(h("p", "pm-meta", "We could not load your scheduled emails just now.")); sec.appendChild(ui.btn("Try again", "primary", function () { load(null, true); draw(); })); return; }
+      if (st.failed && !st.items.length) { sec.appendChild(h("p", "pm-meta", st.why || "We could not load your scheduled emails just now.")); sec.appendChild(ui.btn("Try again", "primary", function () { load(null, true); draw(); })); return; }
       if (st.loading && !st.items.length) { sec.appendChild(h("p", "pm-meta ib-loading", "Loading…")); return; }
       if (!st.items.length) { sec.appendChild(h("p", "pm-meta", "Nothing is scheduled.")); }
       else {
@@ -110,6 +119,7 @@
       D.call("GET", b0 + encodeURIComponent(b.id) + "/", null, true).then(function (res) {
         if (!aliveRes(res)) return;
         ui.busy(x, false);
+        if (lim && lim.hit(res)) { toast(lim.words(res), "", "error"); return; } /* never a form without the saved message */
         if (res.status === 404) { st.note = "That scheduled email is no longer there."; load(null, true); draw(); return; }
         var d = res.ok && res.data ? BU.batchOf(res.data) : null;
         if (!d || typeof d !== "object") { openForm(b); return; }

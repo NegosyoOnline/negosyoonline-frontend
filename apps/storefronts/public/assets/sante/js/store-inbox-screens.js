@@ -187,5 +187,25 @@
   }
   function stop() { leave(); S = null; drawTools(); }
 
+  /* ---- the server's hourly read limit (429), for the SMS and Email screens. Their files serve every store; this one only the combined page, which the server
+     marks: without it they behave as they always did. One keeper per screen: what is shown stays, the server's words are said once, and each read that was
+     refused waits a minute. */
+  var LIMITED = 60000;
+  function combined() { var a = app(); return !!a && a.getAttribute("data-combined") === "1"; }
+  function keeper() {
+    var waits = {}, said = false;
+    function words(res) { var m = res && res.data && res.data.message; return typeof m === "string" && m ? m : "Please try again."; }
+    function clearWait(name) { if (waits[name]) clearTimeout(waits[name]); delete waits[name]; }
+    return {
+      WAIT: LIMITED, words: words,
+      hit: function (res) { return !!res && res.status === 429 && combined(); },
+      say: function (res) { if (!said && D.toast) D.toast("That did not work", words(res), "error"); said = true; },
+      later: function (name, fn) { clearWait(name); waits[name] = setTimeout(function () { delete waits[name]; fn(); }, LIMITED); },
+      ok: function (name) { clearWait(name); for (var k in waits) return; said = false; },
+      stop: function () { for (var k in waits) clearWait(k); }
+    };
+  }
+
+  window.NOInboxLimit = { keeper: function () { return combined() ? keeper() : null; } };
   window.NOInboxScreens = { start: start, stop: stop, open: open, close: close, allowed: allowed, current: function () { return S ? S.key : ""; } };
 })();

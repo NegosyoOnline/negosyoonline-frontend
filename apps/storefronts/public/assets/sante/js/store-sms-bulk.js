@@ -237,8 +237,10 @@
 
   /* The button shows only when this answers a status with available:true. D.call: the host app's fetch. Resolves the status object, or null
      on a 404 (feature off), any error or a status that does not say available. */
-  function probe(D, site) {
+  /* isLimited (the combined page only): a read refused for the hourly limit resolves {limited: its answer} instead of "not there". */
+  function probe(D, site, isLimited) {
     return D.call("GET", base(site) + "status/", null, true).then(function (res) {
+      if (isLimited && isLimited(res)) return { limited: res };
       return res && res.ok && available(res.data) ? res.data : null;
     }, function () { return null; });
   }
@@ -256,8 +258,9 @@
     var st = { view: "loading", status: null, audience: "all", needPick: true, pickG: [], pickC: [], groups: null, found: [], q: "", dlg: false, csrun: 0, ctimer: null, searching: false, searchErr: false, contactsOn: false, aud: null, audLoading: false, text: "", preview: null, prevErr: "",
       key: null, sure: false, sending: false, testing: false, testNote: "", err: "", note: "", timer: null, poll: null,
       hist: { items: [], next: null, loading: false, failed: false }, open: {}, cont: {}, dead: false, arun: 0, prun: 0 };
+    var lim = root.NOInboxLimit && root.NOInboxLimit.keeper(); /* the combined page's read limit; null for every other store */
 
-    function stop() { st.dead = true; closeDialog(false); if (st.timer) clearTimeout(st.timer); if (st.poll) clearTimeout(st.poll); if (st.ctimer) clearTimeout(st.ctimer); st.timer = st.poll = st.ctimer = null; }
+    function stop() { st.dead = true; if (lim) lim.stop(); closeDialog(false); if (st.timer) clearTimeout(st.timer); if (st.poll) clearTimeout(st.poll); if (st.ctimer) clearTimeout(st.ctimer); st.timer = st.poll = st.ctimer = null; }
     function gone() { stop(); ui.gone(); }
     function aliveRes(res) { return !st.dead && !(res && res.status === 401); }
     /* Results and server errors show as the dash toast (an error style for errors), never as a line under the buttons. */
@@ -268,16 +271,22 @@
       D.call("GET", b0 + "status/", null, true).then(function (res) {
         if (!aliveRes(res)) return;
         if (res.status === 404) { gone(); return; }
-        if (!res.ok || !res.data || typeof res.data !== "object" || res.data.available !== true) { if (st.view === "loading") st.view = "failed"; draw(); return; }
+        if (lim && lim.hit(res)) {
+          lim.later("status", function () { if (!st.dead) readStatus(then); });
+          if (st.view === "loading" || st.view === "limited") { st.view = "limited"; st.why = lim.words(res); draw(); } else lim.say(res);
+          return;
+        }
+        if (!res.ok || !res.data || typeof res.data !== "object" || res.data.available !== true) { if (st.view === "loading" || st.view === "limited") st.view = "failed"; draw(); return; }
+        if (lim) lim.ok("status");
         st.status = res.data;
-        if (st.view === "loading" || st.view === "failed") st.view = "main";
+        if (st.view === "loading" || st.view === "failed" || st.view === "limited") st.view = "main";
         if (then) then(); else draw();
         schedulePoll();
         if (st.view === "form" && !active(st.status.active_batch) && !blockedText(st.status) && !st.aud && !st.audLoading) readAudience();
       });
     }
     /* While a batch is active the status is read again every 5 seconds (the progress card); the Refresh button reads it at once. */
-    function schedulePoll() {
+    function schedulePoll(ms) {
       if (st.poll) { clearTimeout(st.poll); st.poll = null; }
       if (st.dead || !st.status || !active(st.status.active_batch)) return;
       st.poll = setTimeout(function () {
@@ -286,14 +295,16 @@
         D.call("GET", b0 + "status/", null, true).then(function (res) {
           if (!aliveRes(res)) return;
           if (res.status === 404) { gone(); return; }
+          if (lim && lim.hit(res)) { lim.say(res); schedulePoll(lim.WAIT); return; }
           if (res.ok && res.data && res.data.available === true) {
+            if (lim) lim.ok("status");
             st.status = res.data;
             if (was && !active(res.data.active_batch)) { st.note = "Your last batch is done. See how it went in the history below."; st.aud = null; loadHistory(null, true); }
             if (st.view === "main" || st.view === "form") draw();
           }
           schedulePoll();
         });
-      }, 5000);
+      }, ms || 5000);
     }
     function picked() { return st.pickG.length + st.pickC.length > 0; }
     /* The audience body: all, or the chosen groups and contacts (ids only). */
@@ -457,6 +468,11 @@
       ui.clear(host); host.classList.remove("is-hide-phone"); host.setAttribute("aria-label", "Bulk SMS");
       var body = h("div", "ib-bk ib-bk-page"); body.setAttribute("tabindex", "-1"); host.appendChild(body);
       if (st.view === "loading") { body.appendChild(h("p", "pm-meta ib-loading", "Opening…")); return; }
+      if (st.view === "limited") {
+        body.appendChild(h("p", "pm-meta", st.why));
+        body.appendChild(ui.btn("Try again", "primary", function (b) { ui.busy(b, true); st.view = "loading"; readStatus(); }));
+        return;
+      }
       if (st.view === "failed") {
         body.appendChild(h("p", "pm-meta", "We could not open this screen just now. Nothing was sent."));
         body.appendChild(ui.btn("Try again", "primary", function (b) { ui.busy(b, true); st.view = "loading"; readStatus(); }));
@@ -517,6 +533,7 @@
           loadHistory(null, true); draw(); schedulePoll(); return;
         }
         ui.busy(x, false);
+        if (lim && lim.hit(res)) { lim.say(res); schedulePoll(lim.WAIT); }
       });
     }
     function stopBatch(b, x) {
@@ -753,21 +770,26 @@
 
     /* ----- history: the table and the details that open under a row ----- */
     function loadHistory(cursor, reset) {
+      var shown = st.hist;
       if (reset) st.hist = { items: [], next: null, loading: true, failed: false };
       var h0 = st.hist; h0.loading = true; h0.failed = false;
       D.call("GET", b0 + "batches/?limit=20" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), null, true).then(function (res) {
         if (!aliveRes(res) || st.hist !== h0) return;
         if (res.status === 404) { gone(); return; }
         h0.loading = false;
-        if (!res.ok || !res.data) h0.failed = true;
-        else { h0.items = h0.items.concat(Array.isArray(res.data.items) ? res.data.items : []); h0.next = res.data.next_cursor || null; }
+        if (lim && lim.hit(res)) {
+          if (reset) { h0.items = shown.items; h0.next = shown.next; }
+          h0.failed = true; h0.why = lim.words(res); if (h0.items.length) lim.say(res);
+          lim.later("history", function () { if (!st.dead && st.hist === h0) loadHistory(cursor, reset); });
+        } else if (!res.ok || !res.data) h0.failed = true;
+        else { if (lim) lim.ok("history"); h0.items = h0.items.concat(Array.isArray(res.data.items) ? res.data.items : []); h0.next = res.data.next_cursor || null; }
         if (st.view === "main") draw();
       });
     }
     function drawHistory(card, hideId) {
       var hs = st.hist;
       var items = hs.items.filter(function (b) { return !hideId || b.id !== hideId; }); /* the running batch has its own card above */
-      if (hs.failed && !hs.items.length) { card.appendChild(h("p", "pm-meta", "We could not load your batches just now.")); card.appendChild(ui.btn("Try again", "primary", function () { loadHistory(null, true); draw(); })); return; }
+      if (hs.failed && !hs.items.length) { card.appendChild(h("p", "pm-meta", hs.why || "We could not load your batches just now.")); card.appendChild(ui.btn("Try again", "primary", function () { loadHistory(null, true); draw(); })); return; }
       if (hs.loading && !hs.items.length) { card.appendChild(h("p", "pm-meta ib-loading", "Loading…")); return; }
       if (!items.length) { card.appendChild(h("p", "pm-meta", "No batches yet.")); return; }
       var box = h("div", "ib-bk-tbox"), tbl = h("table", "ib-bk-table");
@@ -811,8 +833,11 @@
         if (!aliveRes(res) || st.open[id] !== d0) return;
         if (res.status === 404) { gone(); return; }
         d0.loading = false;
-        if (!res.ok || !res.data) d0.failed = true;
-        else { d0.batch = res.data; d0.results = d0.results.concat(Array.isArray(res.data.results) ? res.data.results : []); d0.next = res.data.next || null; }
+        if (lim && lim.hit(res)) {
+          d0.failed = true; d0.why = lim.words(res); if (d0.results.length) lim.say(res);
+          lim.later("detail", function () { if (!st.dead && st.open[id] === d0) loadDetail(id, cursor); });
+        } else if (!res.ok || !res.data) d0.failed = true;
+        else { if (lim) lim.ok("detail"); d0.failed = false; d0.why = ""; d0.batch = res.data; d0.results = d0.results.concat(Array.isArray(res.data.results) ? res.data.results : []); d0.next = res.data.next || null; }
         if (st.view === "main") draw();
       });
     }
@@ -827,7 +852,7 @@
       if (canContinue(b)) { var cb = continueButton(b); cb.setAttribute("id", "ib-bk-dcont-" + b.id); cb.classList.add("ib-bk-dcont"); box.appendChild(cb); }
       else if (blockedContinue(b)) { var bd = blockedContinueBox(b, "", "ib-bk-dcont-off-" + b.id); bd[0].classList.add("ib-bk-dcont"); box.appendChild(bd[0]); box.appendChild(bd[1]); }
       td.appendChild(box);
-      if (d0.failed && !d0.results.length) { td.appendChild(h("p", "pm-meta", "We could not load the recipients just now.")); td.appendChild(ui.btn("Try again", "ghost", function () { loadDetail(b.id, null); draw(); })); return; }
+      if (d0.failed && !d0.results.length) { td.appendChild(h("p", "pm-meta", d0.why || "We could not load the recipients just now.")); td.appendChild(ui.btn("Try again", "ghost", function () { loadDetail(b.id, null); draw(); })); return; }
       if (d0.loading && !d0.results.length) { td.appendChild(h("p", "pm-meta ib-loading", "Loading…")); return; }
       var ul = h("ul", "ib-bk-rec");
       d0.results.forEach(function (r) {

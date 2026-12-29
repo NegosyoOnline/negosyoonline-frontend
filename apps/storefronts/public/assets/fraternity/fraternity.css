@@ -294,8 +294,8 @@ dialog.popup{position:fixed;inset:0;margin:auto;border:0;border-radius:14px;padd
 .security{padding:12px 0;border-bottom:1px solid var(--line)}.security h3{font-size:13px}.security .subform{max-width:360px}.security .alert{margin:12px 0 0}
 /* A form taller than the window starts below the "Back to home" link. */
 @media(min-width:701px){.login-main{padding-top:84px;padding-bottom:84px}}
-/* Reject stands apart from the Approve buttons above it. */
-.record .actions+details{margin-top:24px}
+/* A record's button stands clear of the line above it; closed, it shares the row of the other buttons. */
+.record>details{margin-top:12px}.actions>details{margin:0;min-width:0}.actions>details[open]{flex:1 0 100%}
 /* A phone's public header: the name and the login button keep a gap. */
 @media(max-width:700px){.public-nav .wrap{gap:12px;padding:0 14px}.public-nav .logo{gap:8px;min-width:0;min-height:44px}.public-nav .logo img{width:50px;flex:none}.public-nav .logo strong{font-size:13px;letter-spacing:.2px;line-height:1.3}.public-nav .logo small{font-size:12px;letter-spacing:0;line-height:1.3}.public-nav .links{flex:none}.public-nav .links .button{padding-left:13px;padding-right:13px}
 .hero-buttons{flex-direction:column;align-items:stretch}.message .logo{min-height:44px}}
@@ -416,13 +416,12 @@ input.switch:checked{background-clip:padding-box}
 .field .file-pick label{margin:0;color:var(--ink);font-size:14px}
 input[type=datetime-local]{-webkit-appearance:none;appearance:none}
 @media(max-width:700px){
-.tabs{flex-wrap:wrap;overflow:visible}.tab{flex:1 1 auto}
+.tabs{flex-wrap:wrap;overflow:visible}
 .record-head{flex-wrap:nowrap}.record-head>div:first-child{flex:1 1 0}.record-head>.chips{flex:none;flex-direction:column;align-items:flex-end}
 .filters.folded .when-open{display:none}.filters.folded .when-folded{display:inline}
 .metrics.admin .metric{display:block}
 .lines.named li span:first-child{flex:1 0 100%}
-.record .actions>form{flex:1 1 auto}.record .actions .button{width:100%}
-.inline-form .field{flex:1 0 100%}.inline-form>.button{width:100%}
+.inline-form .field{flex:1 0 100%}
 .batchgrid{grid-template-columns:repeat(5,1fr)}.batchgrid .check{min-height:44px}
 }
 .file-pick{position:relative}.field .file-pick input{width:1px;height:1px;min-height:0;padding:0;border:0;left:0;bottom:0}
@@ -434,7 +433,7 @@ input[type=datetime-local]{-webkit-appearance:none;appearance:none}
 .main-area{background:var(--bg)}
 @media(min-width:981px){.sidebar .logo{margin:0 0 32px;gap:9px}.sidebar .logo img{width:52px}.sidebar .logo strong{font-size:12.5px;letter-spacing:0;white-space:nowrap}}
 .sidebar-bottom strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-@media(min-width:701px){.inline-form .field:has(.file-pick){flex:0 1 auto}.panel>form.filters:last-child{margin-bottom:-19px}}
+@media(min-width:701px){.inline-form .field:has(.file-pick){flex:0 1 auto}}
 .tabs{flex-wrap:wrap;overflow:visible}.hero-buttons{flex-wrap:wrap}.hero-buttons .button{white-space:nowrap}
 /* A tablet in portrait: the side menu stays, the two columns become one. */
 @media(min-width:701px) and (max-width:860px){.dashboard-grid,.settings-grid{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.metric.link-card{grid-column:1/-1;order:1}.metrics.admin{grid-template-columns:repeat(3,1fr)}}
@@ -442,3 +441,27 @@ input[type=datetime-local]{-webkit-appearance:none;appearance:none}
 @media(max-width:700px){.tabs{gap:5px;margin-bottom:14px}.tab{padding:8px 10px;font-size:12px;text-align:center;justify-content:center}}
 html{-webkit-tap-highlight-color:rgba(38,120,77,.14)}
 @media(max-width:700px){.listrow{position:relative}.listrow>.chip{position:absolute;top:12px;right:0;margin:0}.listrow .who h3,.listrow .who h3+p{padding-right:78px}.listrow .who p:has(a){display:inline-block;margin-right:20px;vertical-align:top}}
+
+/* One height for text boxes, dropdowns and buttons. */
+.button,summary{min-height:48px}summary{font-size:14px}
+.field input:not([type=checkbox],[type=radio],[type=file]),.field select,.combo-box{height:48px}.field .combo-box input,.combo-chevron{height:46px}
+.field .codeboxes input,.codeboxes input{height:52px!important}
+.input-wrap .eye{top:4px}@media(max-width:700px){.input-wrap .eye{top:2px}}
+.actions>details:not([open])>summary{display:flex}
+/* A contact box: the value, then Change, on one line; a long email wraps inside its own room. */
+.field:has(>.contact-line){grid-column:1/-1}.contact-line{flex-wrap:nowrap;min-height:48px}.contact-value{flex:1 1 0}.contact-line .button{flex:none;min-height:40px}
+/* The same room on every side of a card: no extra under a filter row, above a first row or under a last one. */
+.filters{margin:0;gap:12px 14px}.filters:not(:last-child){margin-bottom:12px}.filters .field,.filter-actions{margin:0}
+.lines li:last-child{border-bottom:0}.lines:first-child{margin-top:0}.lines:first-child li:first-child{padding-top:0}.lines:last-child{margin-bottom:0}.lines:last-child li:last-child{padding-bottom:0}
+.announcement:first-child,.panel-header+.announcement,.panel-header+.listrow{padding-top:0}
+.content>p{margin:0 0 16px}.panel>p+form,.panel>.body+p{margin-top:12px}
+.record>details>.subform~.subform{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}
+.lines.audit b{display:inline-block}.lines.audit b::first-letter{text-transform:uppercase}
+@media(max-width:700px){
+.filters .field,.filter-actions{margin:0}.filter-actions .button:only-child{flex:0 0 auto}
+.record .facts{flex-direction:column}
+.contact-line{padding:1px 1px 1px 13px}.contact-line .button{min-height:44px}
+.panel-header a{margin:-10px 0}.profile-quick{padding-bottom:5px}.record>p:last-child>.textlink{margin-bottom:-12px}
+}
+.content>p>a{display:flex;width:fit-content}.actions>details[open]{padding-bottom:16px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+@media(max-width:700px){.panel-header+.listrow>.chip{top:0}.listrow:last-child .who>p:last-child>a{margin-bottom:-12px}}

@@ -9,8 +9,8 @@ export type Values = Record<string, string>;
 
 const STATE_LABEL: Record<string, string> = { published: "Publish", draft: "Back to draft", archived: "Archive", cancelled: "Cancel event" };
 
-function stateButtons(target: string, id: string, current: string, states: string[], what: string): Markup {
-  return html`<div class="actions">${states.filter((s) => s !== current).map((s) => html`<form method="post" action="${target}" data-confirm="${STATE_LABEL[s]}: ${what}?">${hidden("action", "state")}${hidden("id", id)}${hidden("state", s)}<button class="button ${s === "published" ? "green" : "secondary"}" type="submit">${STATE_LABEL[s]}</button></form>`)}</div>`;
+function stateButtons(target: string, id: string, current: string, states: string[], what: string, lead?: Markup): Markup {
+  return html`<div class="actions">${lead ?? ""}${states.filter((s) => s !== current).map((s) => html`<form method="post" action="${target}" data-confirm="${STATE_LABEL[s]}: ${what}?">${hidden("action", "state")}${hidden("id", id)}${hidden("state", s)}<button class="button ${s === "published" ? "green" : "secondary"}" type="submit">${STATE_LABEL[s]}</button></form>`)}</div>`;
 }
 
 function stateFilter(path: string, current: string, states: string[]): Markup {
@@ -24,7 +24,7 @@ ${input({ id: `title-${id || "new"}`, name: "title", label: "Title", value: v.ti
 ${textarea({ id: `body-${id || "new"}`, name: "body", label: "Announcement", value: v.body, rows: 5, max: LIMITS.announcement, required: true, notice })}<button class="button" type="submit">${label}</button></form>`;
   const editing = o.values?.id ?? "";
   const row = (x: Announcement) => html`<article class="panel record"><div class="record-head"><div><h2>${x.title}</h2><p class="small subtle">${[x.author_name, when(x.published_at)].filter(Boolean).join(" · ")}</p></div><div class="chips">${stateChip(x.state)}</div></div><p class="body">${x.body}</p>
-<details${editing === x.id ? html` open` : ""}><summary>${svg("edit", 16)}Edit</summary>${form(x.id, editing === x.id ? o.values! : x, editing === x.id ? o.notice : undefined, "Save changes")}</details>${stateButtons(target, x.id, x.state, ["published", "draft", "archived"], x.title)}</article>`;
+${stateButtons(target, x.id, x.state, ["published", "draft", "archived"], x.title, html`<details${editing === x.id ? html` open` : ""}><summary>${svg("edit", 16)}Edit</summary>${form(x.id, editing === x.id ? o.values! : x, editing === x.id ? o.notice : undefined, "Save changes")}</details>`)}</article>`;
   const fresh = o.values && !editing;
   return adminFrame(a, "announcements", "Announcements", "A new announcement is a draft until you publish it.", html`<section class="panel"><details${fresh ? html` open` : ""}><summary>${svg("plus", 16)}New announcement</summary>${form("", fresh ? o.values! : {}, fresh ? o.notice : undefined, "Save draft")}</details></section>
 ${stateFilter("/admin/announcements", state, ["draft", "published", "archived"])}<div class="stack">${list.items.length ? list.items.map(row) : html`<section class="panel">${empty("No announcements", "Write one above.")}</section>`}</div>${pager(a.url, list.page, list.pages, list.total)}`, o.notice, status);
@@ -40,7 +40,7 @@ ${textarea({ id: `description-${id || "new"}`, name: "description", label: "Desc
   const editing = o.values?.id ?? "";
   const row = (e: EventItem) => html`<article class="panel record"><div class="record-head"><div><h2>${e.title}</h2><p class="small subtle">${when(e.starts_at)}${e.location ? ` · ${e.location}` : ""}</p><p class="small subtle">${e.counts.going} going · ${e.counts.maybe} maybe · ${e.counts.not_going} not going</p></div><div class="chips">${stateChip(e.state)}</div></div><p class="body">${e.description}</p>
 <p><a class="textlink small" href="/admin/events/rsvps?id=${encodeURIComponent(e.id)}">See attendance${svg("arrow", 16)}</a></p>
-<details${editing === e.id ? html` open` : ""}><summary>${svg("edit", 16)}Edit</summary>${form(e.id, editing === e.id ? o.values! : { title: e.title, starts_at: localValue(e.starts_at), ends_at: localValue(e.ends_at), location: e.location, description: e.description }, editing === e.id ? o.notice : undefined, "Save changes")}</details>${stateButtons(target, e.id, e.state, ["published", "cancelled", "draft", "archived"], e.title)}</article>`;
+${stateButtons(target, e.id, e.state, ["published", "cancelled", "draft", "archived"], e.title, html`<details${editing === e.id ? html` open` : ""}><summary>${svg("edit", 16)}Edit</summary>${form(e.id, editing === e.id ? o.values! : { title: e.title, starts_at: localValue(e.starts_at), ends_at: localValue(e.ends_at), location: e.location, description: e.description }, editing === e.id ? o.notice : undefined, "Save changes")}</details>`)}</article>`;
   const fresh = o.values && !editing;
   return adminFrame(a, "events", "Events", "A new event is a draft until you publish it.", html`<section class="panel"><details${fresh ? html` open` : ""}><summary>${svg("plus", 16)}New event</summary>${form("", fresh ? o.values! : {}, fresh ? o.notice : undefined, "Save draft")}</details></section>
 ${stateFilter("/admin/events", state, ["draft", "published", "cancelled", "archived"])}<div class="stack">${list.items.length ? list.items.map(row) : html`<section class="panel">${empty("No events", "Create one above.")}</section>`}</div>${pager(a.url, list.page, list.pages, list.total)}`, o.notice, status);
@@ -66,8 +66,7 @@ ${id && v.kind === "text" ? "" : html`<div class="field"><label for="file-${id |
   const editing = o.values?.id ?? "";
   const move = (id: string, direction: "up" | "down", label: string) => html`<form method="post" action="${target}">${hidden("action", "move")}${hidden("id", id)}${hidden("direction", direction)}<button class="button secondary" type="submit">${svg(direction, 16)}${label}</button></form>`;
   const row = (h: HeritageItem) => html`<article class="panel record"><div class="record-head"><div><h2>${h.title}</h2><p class="small subtle">${h.kind}${h.has_file ? " · has a file" : ""}</p></div><div class="chips">${stateChip(h.state)}</div></div>${h.body ? html`<p class="body">${h.body}</p>` : ""}
-<details${editing === h.id ? html` open` : ""}><summary>${svg("edit", 16)}Edit</summary>${form(h.id, editing === h.id ? { ...o.values!, kind: h.kind } : { kind: h.kind, title: h.title, body: h.body }, editing === h.id ? o.notice : undefined, "Save changes")}</details>
-<div class="actions">${move(h.id, "up", "Move up")}${move(h.id, "down", "Move down")}</div>${stateButtons(target, h.id, h.state, ["published", "draft", "archived"], h.title)}</article>`;
+<div class="actions"><details${editing === h.id ? html` open` : ""}><summary>${svg("edit", 16)}Edit</summary>${form(h.id, editing === h.id ? { ...o.values!, kind: h.kind } : { kind: h.kind, title: h.title, body: h.body }, editing === h.id ? o.notice : undefined, "Save changes")}</details>${move(h.id, "up", "Move up")}${move(h.id, "down", "Move down")}</div>${stateButtons(target, h.id, h.state, ["published", "draft", "archived"], h.title)}</article>`;
   const fresh = o.values && !editing;
   return adminFrame(a, "heritage", "Heritage", "Add only approved material. A new item is a draft until you publish it.", html`<section class="panel"><details${fresh ? html` open` : ""}><summary>${svg("plus", 16)}New item</summary>${form("", fresh ? o.values! : {}, fresh ? o.notice : undefined, "Save draft")}</details></section>
 <div class="stack">${items.length ? items.map(row) : html`<section class="panel">${empty("Nothing here yet", "Approved history, photos and documents can be added above.")}</section>`}</div>`, o.notice, status);

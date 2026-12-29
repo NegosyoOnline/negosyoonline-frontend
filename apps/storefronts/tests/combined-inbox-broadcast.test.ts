@@ -473,3 +473,15 @@ test("Schedule: the refresh does not redraw under an open popup; the list catche
     assert.match(t.shown(), /Sent 2, skipped 0, failed 0 so far/);
   }
 });
+
+test("Broadcast: stopped with one message still on its way, the screen keeps asking until it is counted", async () => {
+  const stopped = { state: "stopped", sent: 0, not_sent: 2, stopped_at: "2026-01-01T02:05:00+00:00" };
+  const t = await bulk({ [`GET ${B}/latest/`]: [latest(broadcast())], [`POST ${B}/ibc_1/stop/`]: [{ body: broadcast({ ...stopped, waiting: 1 }) }],
+    [`GET ${B}/ibc_1/`]: [{ body: broadcast({ ...stopped, sent: 1, waiting: 0 }) }] });
+  await t.click("Stop sending");
+  await t.wait();
+  assert.equal(t.gets(`${B}/ibc_1/`).length, 1);
+  assert.match(t.shown(), /Sent1/);
+  await t.wait();
+  assert.equal(t.gets(`${B}/ibc_1/`).length, 1, "nothing left to count, so no more asking");
+});

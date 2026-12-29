@@ -71,9 +71,11 @@
       draw();
     });
   }
+  /* a stopped one still counts the message that was already on its way when Stop was pressed */
+  function moving(b) { return active(b) || num(b.waiting) > 0; }
   function showResults(b) {
     S.b = b; S.view = "results"; draw();
-    if (active(b)) poll(POLL);
+    if (moving(b)) poll(POLL);
   }
   function stopPoll() { if (S && S.timer) clearTimeout(S.timer); if (S) S.timer = null; }
   function poll(ms) {
@@ -93,7 +95,7 @@
       var changed = JSON.stringify(res.data) !== JSON.stringify(mine.b);
       mine.b = res.data; mine.stopping = false;
       if (changed) draw();
-      if (active(mine.b)) poll(POLL);
+      if (moving(mine.b)) poll(POLL);
     });
   }
 

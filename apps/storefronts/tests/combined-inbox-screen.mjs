@@ -32,14 +32,16 @@ export function page({ scripts, routes = {}, search = "", hash = "", extra = {} 
   };
   const storage = { setItem: (k, v) => stored.push([k, v]), getItem: () => null, removeItem() {} };
   const log = (...a) => logged.push(a);
+  /** @type {any} */
   const window = { addEventListener: (t, fn) => { (windowListeners[t] = windowListeners[t] || []).push(fn); }, location, history, localStorage: storage, sessionStorage: storage, ...extra };
   const context = vm.createContext({
     window, document, location, history, fetch, localStorage: storage, sessionStorage: storage, console: { log, warn: log, error: log, info: log },
-    setTimeout, clearTimeout, setInterval, clearInterval, URLSearchParams, Promise, Intl,
+    setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return t; }, clearTimeout, setInterval: (fn, ms) => { const t = setInterval(fn, ms); t.unref(); return t; }, clearInterval, URLSearchParams, Promise, Intl,
     CustomEvent: class { constructor(type) { this.type = type; } }, Event: class { constructor(type) { this.type = type; } },
   });
   document.dispatchEvent = (e) => { document.fire(e.type); return true; };
   window.document = document;
+  document.querySelector = () => null;
   for (const f of scripts) vm.runInContext(readFileSync(path.join(PUBLIC, f), "utf8"), context, { filename: f });
   const byId = (id) => document.getElementById(id);
   const text = () => byId("view-inbox").textContent;

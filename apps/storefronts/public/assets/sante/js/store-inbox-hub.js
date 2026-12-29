@@ -79,6 +79,27 @@
     drawTabs();
     if (window.NOStoreInbox) window.NOStoreInbox.show(S.tab, "");
   }
+  /* The combined list: every open channel on All, one button to cycle them. ?tab=sms|email|messenger opens that channel (old links); anything else All. */
+  var CYCLE = ["sms", "messenger", "email"];
+  function listTab(tab, open) { return open.length < 2 ? open[0] : open.indexOf(tab) >= 0 ? tab : "all"; }
+  function address(tab) {
+    try {
+      var q = new URLSearchParams(location.search || "");
+      if (tab === "all") q.delete("tab"); else q.set("tab", tab);
+      var s = q.toString();
+      history.replaceState(null, "", PATH + (s ? "?" + s : ""));
+    } catch (e) { /* the address stays */ }
+  }
+  function startCombined(st, channels) {
+    var open = CYCLE.filter(function (k) { return st.open.indexOf(k) >= 0; });
+    var wanted = st.wanted, list = { channels: open, onChannel: function (next) { if (S !== st) return; st.tab = next; address(next); window.NOStoreInbox.setMode(next); } };
+    st.tab = listTab(wanted, open);
+    if (open.length > 1 && wanted && st.tab !== wanted) address(st.tab);
+    window.NOInboxScreens.start({
+      open: st.open, broadcast: !!(channels.ok && channels.data && channels.data.messenger_broadcast_available === true),
+      showList: function () { if (S !== st || !window.NOStoreInbox) return; window.NOStoreInbox.show(st.tab, "", list); }
+    });
+  }
   function none() {
     var root = byId("ib-root"); if (!root) return;
     clear(root);
@@ -93,7 +114,7 @@
     if (p) p.textContent = open.length > 1 ? "Texts, emails and Messenger messages, in one place" : "Messenger messages from your customers, in one place";
   }
   function show(tab) {
-    S = { tab: tab, open: null };
+    S = { tab: tab, wanted: tab, open: null };
     var st = S;
     Promise.all([D.call("GET", "/sites/" + SITE + "/inquiries/channels/", null, true), D.call("GET", "/sites/" + SITE + "/inquiries/email/status/", null, true)]).then(function (r) {
       if (S !== st) return;
@@ -109,10 +130,7 @@
       subtitle(st.open);
       if (!st.open.length) { none(); return; }
       st.tab = normTab(st.tab, st.open);
-      if (combined()) {
-        window.NOInboxScreens.start({ open: st.open, broadcast: !!(r[0].ok && r[0].data && r[0].data.messenger_broadcast_available === true), showList: drawAll });
-        return;
-      }
+      if (combined()) { startCombined(st, r[0]); return; }
       drawAll();
     }, function () { if (S === st) none(); });
   }

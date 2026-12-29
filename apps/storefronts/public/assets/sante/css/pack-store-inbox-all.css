@@ -154,3 +154,12 @@ html[data-theme="dark"] .cb-ppl .t.soon{color:#f2d99b}
 .sms-app #view-inbox .ss-overlay { z-index: 200; }
 .sms-app .ss-dialog .no-btn.pm-danger { color: var(--error, #b3261e); }
 html[data-theme="dark"] .sms-app .ss-dialog .no-btn.pm-danger { color: #ffb4ab; }
+/* the line under the filter row, with Select at its right end under SMS only and Email only */
+.sms-app .cb-only { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; box-sizing: border-box; }
+.sms-app .cb-only[hidden] { display: none; }
+.sms-app .cb-only .ib-selbtn { flex: none; }
+.sms-app .cb-menu { display: inline-block; position: relative; }
+.sms-app .cb-menu .ib-combo-panel { display: block; min-width: 180px; left: 50%; right: auto; transform: translateX(-50%); }
+.sms-app .cb-menu .ib-combo-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.sms-app .cb-menu .ib-combo-opt:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+.sms-app .cb-menu svg { width: 18px; height: 18px; flex: none; }

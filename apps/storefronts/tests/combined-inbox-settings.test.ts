@@ -18,7 +18,7 @@ async function open(routes: Record<string, unknown[]>, o: { search?: string; has
 
 test("not connected: the chip, the words and Connect; start/ answers a Facebook address and only that is opened", async () => {
   const p = await open({ [`GET ${M}/connection/`]: [conn("unset")], [`POST ${M}/start/`]: [{ body: { url: "https://www.facebook.com/dialog/oauth?x=1" } }] });
-  assert.match(p.text(), /Back to Inbox.*Facebook Messenger.*Not connected.*Connect your Facebook Page to receive and answer Messenger messages in your Inbox\./s);
+  assert.match(p.text(), /Back to Inbox[\s\S]*Facebook Messenger[\s\S]*Not connected[\s\S]*Connect your Facebook Page to receive and answer Messenger messages in your Inbox\./);
   await p.press("Connect Facebook Page");
   assert.deepEqual(p.opened, ["https://www.facebook.com/dialog/oauth?x=1"]);
 });
@@ -83,7 +83,7 @@ test("pick a Page: the house dropdown, Connect waits for a choice, then the conn
   assert.equal(p.button("Connect").disabled, false);
   await p.press("Connect");
   assert.deepEqual(p.calls.at(-1), { method: "POST", rest: `${M}/connect/`, body: { page_id: "101" } });
-  assert.match(p.text(), /Connected.*Connected Page: Sample <b>Page<\/b>Messages sent to this Page show in your Inbox as Facebook Messenger\./s);
+  assert.match(p.text(), /Connected[\s\S]*Connected Page: Sample <b>Page<\/b>Messages sent to this Page show in your Inbox as Facebook Messenger\./);
 });
 
 test("Disconnect asks in a centred popup, focus on Keep connected; Esc and the backdrop keep it; Disconnect sends one POST", async () => {
@@ -93,9 +93,9 @@ test("Disconnect asks in a centred popup, focus on Keep connected; Esc and the b
   assert.equal(dialog().getAttribute("role"), "dialog");
   assert.equal(dialog().getAttribute("aria-modal"), "true");
   assert.match(dialog().textContent, /Disconnect this Page\?New Messenger messages will stop arriving in your Inbox\. Your past conversations stay\./);
-  assert.equal(p.document.activeElement.textContent, "Keep connected");
+  assert.equal((p.document.activeElement as unknown as { textContent: string }).textContent, "Keep connected");
   dialog().fire("keydown", { key: "Tab", preventDefault() {} });
-  assert.equal(p.document.activeElement.textContent, "Disconnect");
+  assert.equal((p.document.activeElement as unknown as { textContent: string }).textContent, "Disconnect");
   dialog().fire("keydown", { key: "Escape", preventDefault() {}, stopPropagation() {} });
   assert.equal(dialog(), null);
   assert.equal(p.calls.filter((c) => c.method === "POST").length, 0);
@@ -103,14 +103,14 @@ test("Disconnect asks in a centred popup, focus on Keep connected; Esc and the b
   dialog().all((n: { textContent: string; tagName: string }) => n.tagName === "BUTTON" && n.textContent === "Disconnect")[0].fire("click");
   await tick();
   assert.deepEqual(p.calls.filter((c) => c.method === "POST").map((c) => c.rest), [`${M}/disconnect/`]);
-  assert.match(p.text(), /Not connected.*Connect Facebook Page/s);
+  assert.match(p.text(), /Not connected[\s\S]*Connect Facebook Page/);
 });
 
 test("a stopped connection says Needs reconnecting with Reconnect; a 404 says it is not open here; a failed read offers Try again", async () => {
   const bad = await open({ [`GET ${M}/connection/`]: [conn("invalid", { page_name: "Sample Page" })] });
-  assert.match(bad.text(), /Needs reconnecting.*The connection to Sample Page stopped working\. Connect it again to receive and answer Messenger messages\.Reconnect/s);
+  assert.match(bad.text(), /Needs reconnecting[\s\S]*The connection to Sample Page stopped working\. Connect it again to receive and answer Messenger messages\.Reconnect/);
   const closed = await open({ [`GET ${M}/connection/`]: [{ status: 404 }] });
-  assert.match(closed.text(), /Facebook Messenger.*not open for this store/s);
+  assert.match(closed.text(), /Facebook Messenger[\s\S]*not open for this store/);
   const down = await open({ [`GET ${M}/connection/`]: ["offline", conn("unset")] });
   await down.press("Try again");
   assert.match(down.text(), /Connect Facebook Page/);

@@ -28,6 +28,8 @@ All four deploy from the frontend repository's `production` branch. The `product
 
 Storefronts need no media variable: the CSP and the product-photo check already accept any `https://*.public.blob.vercel-storage.com` store.
 
+`STOREFRONT_FRATERNITY_HOSTS` (storefronts, optional): comma-separated host names that serve the fraternity portal. It is read when the app is built (the rewrites and header rules) and again on each request, so a new or changed host needs a redeploy. Unset means no fraternity host; hosts not listed are unaffected.
+
 ## Never set in production
 
 - `STOREFRONT_HOST_ALIASES` (local use only)

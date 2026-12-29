@@ -654,7 +654,9 @@ test("messengerUrl: only a plain Page address on a Facebook host", () => {
     "https://facebook.com/anas//", "https://facebook.com/anas/about", "https://facebook.com/..", "https://facebook.com/.", "https://facebook.com/-", "https://facebook.com/ana_s", "https://facebook.com/ana%20s",
     "https://facebook.com/anas\n", " https://facebook.com/anas", "https://facebook.com/profile.php?id=1", "https://facebook.com/profile.php", "https://facebook.com/groups/1", "https://facebook.com/groups",
     "https://facebook.com/pages/Ana/1", "https://facebook.com/Pages", "https://facebook.com/people/Ana/1", "https://facebook.com/share/abc", "https://facebook.com/share", "https://facebook.com/sharer",
-    "https://facebook.com/sharer.php", "https://facebook.com/story.php", "https://facebook.com/permalink.php", "https://facebook.com/watch", "https://facebook.com/events"];
+    "https://facebook.com/sharer.php", "https://facebook.com/story.php", "https://facebook.com/permalink.php", "https://facebook.com/watch", "https://facebook.com/events",
+    ...["messages", "dialog", "business", "settings", "home", "ads", "policies", "policy", "notifications", "friends", "bookmarks", "legal", "privacy", "plugins", "tr", "l",
+      "about", "terms", "me", "recover", "checkpoint", "saved", "games", "Messages"].map((path) => `https://facebook.com/${path}`)];
   for (const link of bad) assert.equal(messengerUrl(link), "", link);
 });
 

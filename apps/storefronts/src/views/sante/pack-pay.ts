@@ -73,7 +73,9 @@ export function paneFor(state: PayState, failed = false): ReturnPane {
     accepts, one path segment that is not one of Facebook's own paths, and nothing else. */
 const FACEBOOK_PAGE = /^https:\/\/(?:www\.|m\.)?facebook\.com\/([A-Za-z0-9.-]+)\/?$/;
 const NOT_A_PAGE = new Set(["groups", "pages", "people", "profile", "share", "sharer", "watch", "events", "marketplace", "gaming",
-  "reel", "reels", "stories", "story", "photo", "photos", "videos", "posts", "permalink", "hashtag", "search", "help", "login", "pg", "p"]);
+  "reel", "reels", "stories", "story", "photo", "photos", "videos", "posts", "permalink", "hashtag", "search", "help", "login", "pg", "p",
+  "messages", "dialog", "business", "settings", "home", "ads", "policies", "policy", "notifications", "friends", "bookmarks", "legal", "privacy", "plugins", "tr", "l",
+  "about", "terms", "me", "recover", "checkpoint", "saved", "games"]);
 
 export function messengerUrl(facebookUrl: string): string {
   const name = FACEBOOK_PAGE.exec(facebookUrl)?.[1] ?? "";

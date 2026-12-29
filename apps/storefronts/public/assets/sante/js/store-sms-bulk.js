@@ -530,10 +530,10 @@
         if (res.ok && res.data && res.data.available === true) {
           st.status = res.data;
           if (was && !active(res.data.active_batch)) { st.note = "Your last batch is done. See how it went in the history below."; st.aud = null; }
-          loadHistory(null, true); draw(); schedulePoll(); return;
+          loadHistory(null, true, true); draw(); schedulePoll(); return;
         }
         ui.busy(x, false);
-        if (lim && lim.hit(res)) { lim.say(res); schedulePoll(lim.WAIT); }
+        if (lim && lim.hit(res)) { lim.say(res, true); schedulePoll(lim.WAIT); }
       });
     }
     function stopBatch(b, x) {
@@ -782,7 +782,7 @@
       lim.hush();
       if (row && row.id) st.hist.items = lim.put(st.hist.items, row, function () { return true; });
     }
-    function loadHistory(cursor, reset) {
+    function loadHistory(cursor, reset, pressed) {
       var shown = st.hist;
       /* combined page: the rows shown (with what was just answered) stay while the history is read again */
       if (reset) st.hist = { items: lim ? shown.items : [], next: lim ? shown.next : null, loading: true, failed: false };
@@ -792,10 +792,10 @@
         if (res.status === 404) { gone(); return; }
         h0.loading = false;
         if (lim && lim.hit(res)) {
-          h0.failed = true; h0.why = lim.words(res); h0.reread = reset; if (h0.items.length) lim.say(res);
+          h0.failed = true; h0.why = lim.words(res); h0.reread = reset; if (h0.items.length) lim.say(res, pressed);
           lim.later("history", function () { if (!st.dead && st.hist === h0) loadHistory(cursor, reset); });
-        } else if (!res.ok || !res.data) { h0.failed = true; if (reset) { h0.items = []; h0.next = null; } }
-        else { if (lim) lim.ok("history"); var got = Array.isArray(res.data.items) ? res.data.items : []; h0.items = reset ? got : h0.items.concat(got); h0.next = res.data.next_cursor || null; }
+        } else if (!res.ok || !res.data) { h0.failed = true; if (lim && reset) { h0.items = []; h0.next = null; } }
+        else { if (lim) lim.ok("history"); var got = Array.isArray(res.data.items) ? res.data.items : []; h0.items = lim && reset ? got : h0.items.concat(got); h0.next = res.data.next_cursor || null; }
         if (st.view === "main") draw();
       });
     }
@@ -829,7 +829,7 @@
         }
       });
       tbl.appendChild(tb); box.appendChild(tbl); card.appendChild(box);
-      if (hs.next) card.appendChild(ui.btn("Show more", "ghost", function (x) { ui.busy(x, true); loadHistory(hs.next, false); }));
+      if (hs.next) card.appendChild(ui.btn("Show more", "ghost", function (x) { ui.busy(x, true); loadHistory(hs.next, false, true); }));
       else if (hs.failed && !hs.reread) card.appendChild(h("p", "pm-meta", "We could not load more.")); /* a refused re-read of the rows shown asked for no more */
     }
     function toggle(b) {
@@ -839,7 +839,7 @@
       st.open[b.id] = { batch: b, results: [], next: null, loading: true, failed: false };
       draw(); loadDetail(b.id, null);
     }
-    function loadDetail(id, cursor) {
+    function loadDetail(id, cursor, pressed) {
       var d0 = st.open[id]; if (!d0) return;
       d0.loading = true; d0.failed = false;
       D.call("GET", b0 + "batches/" + encodeURIComponent(id) + "/?limit=" + PAGE + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""), null, true).then(function (res) {
@@ -847,7 +847,7 @@
         if (res.status === 404) { gone(); return; }
         d0.loading = false;
         if (lim && lim.hit(res)) {
-          d0.failed = true; d0.why = lim.words(res); if (d0.results.length) lim.say(res);
+          d0.failed = true; d0.why = lim.words(res); if (d0.results.length) lim.say(res, pressed);
           lim.later("detail", function () { if (!st.dead && st.open[id] === d0) loadDetail(id, cursor); });
         } else if (!res.ok || !res.data) d0.failed = true;
         else { if (lim) lim.ok("detail"); d0.failed = false; d0.why = ""; d0.batch = res.data; d0.results = d0.results.concat(Array.isArray(res.data.results) ? res.data.results : []); d0.next = res.data.next || null; }
@@ -876,7 +876,7 @@
         add(li, l, s); ul.appendChild(li);
       });
       td.appendChild(ul);
-      if (d0.next) { var more = ui.btn("View more", "ghost", function (x) { ui.busy(x, true); loadDetail(b.id, d0.next); }); more.classList.add("ib-bk-more"); td.appendChild(more); }
+      if (d0.next) { var more = ui.btn("View more", "ghost", function (x) { ui.busy(x, true); loadDetail(b.id, d0.next, true); }); more.classList.add("ib-bk-more"); td.appendChild(more); }
     }
 
     readContacts(); loadHistory(null, true); readStatus(); /* the Bulk SMS tab: the status (a running batch's card) and the history table */

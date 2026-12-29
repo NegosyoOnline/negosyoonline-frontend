@@ -153,19 +153,19 @@
     request.then(function (res) {
       if (res.status === 401) return;
       var code = res.data && res.data.code, gone = res.ok && res.data && typeof res.data.id === "string";
-      var unsure = res.status === 0 || res.status >= 500 && code !== "pictures_unavailable";
+      var unsure = res.status === 0 || res.ok && !gone || res.status >= 500 && code !== "pictures_unavailable"; /* a 200 that cannot be read says nothing */
       doubt.open--;
       if (gone) doubt.unsure = false; else if (unsure) doubt.unsure = true;
       if (code === "broadcast_running") {
         mine.unsent = true;
         if (on.length < mine.people.length) { mine.seen = Object.create(null); mine.people.forEach(function (p) { mine.seen[p.ref] = true; }); }
       }
-      if (S !== mine) { /* the screen was left while it was being sent: what was typed since is newer, and is never taken out or written over */
+      if (S !== mine) { /* the screen was left while it was being sent: newer kept text is never taken out or written over */
         var file = pic ? pic.file : undefined;
-        if (res.ok) {
+        if (gone) {
           if (KEPT && KEPT.msg.trim() === text && (KEPT.pic ? KEPT.pic.file : undefined) === file) KEPT = null;
           dropSent(text, file);
-        } else if (LATEST === mine || !KEPT && LATEST.line !== mine.line && !LATEST.msg.trim() && !LATEST.pic) keepUnsent(mine);
+        } else if (LATEST === mine || !KEPT && !(S && S.unsent)) keepUnsent(mine); /* unless newer text is kept, or the open screen will keep its own */
         if (S && S.doubt === doubt) showErr();
         return;
       }

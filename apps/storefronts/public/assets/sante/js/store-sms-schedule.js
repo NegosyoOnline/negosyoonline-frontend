@@ -256,7 +256,7 @@
     }
 
     /* ----- the list ----- */
-    function loadList(cursor, reset) {
+    function loadList(cursor, reset, pressed) {
       var shown = st.hist;
       /* combined page: the rows shown (with what was just answered) stay while the list is read again */
       if (reset) st.hist = { items: lim ? shown.items : [], next: lim ? shown.next : null, loading: true, failed: false };
@@ -266,10 +266,10 @@
         if (res.status === 404) { gone(); return; }
         h0.loading = false;
         if (lim && lim.hit(res)) {
-          h0.failed = true; h0.why = lim.words(res); if (h0.items.length) lim.say(res);
+          h0.failed = true; h0.why = lim.words(res); if (h0.items.length) lim.say(res, pressed);
           lim.later("list", function () { if (!st.dead && st.hist === h0) loadList(cursor, reset); });
-        } else if (!res.ok || !res.data) { h0.failed = true; if (reset) { h0.items = []; h0.next = null; } }
-        else { if (lim) lim.ok("list"); var got = Array.isArray(res.data.items) ? res.data.items : []; h0.items = reset ? got : h0.items.concat(got); h0.next = res.data.next_cursor || null; }
+        } else if (!res.ok || !res.data) { h0.failed = true; if (lim && reset) { h0.items = []; h0.next = null; } }
+        else { if (lim) lim.ok("list"); var got = Array.isArray(res.data.items) ? res.data.items : []; h0.items = lim && reset ? got : h0.items.concat(got); h0.next = res.data.next_cursor || null; }
         if (st.view === "list") draw();
       });
     }
@@ -312,7 +312,7 @@
         tr.appendChild(ac); tb.appendChild(tr);
       });
       tbl.appendChild(tb); box.appendChild(tbl); sec.appendChild(box);
-      if (hs.next) sec.appendChild(ui.btn("Show more", "ghost", function (x) { ui.busy(x, true); loadList(hs.next, false); }));
+      if (hs.next) sec.appendChild(ui.btn("Show more", "ghost", function (x) { ui.busy(x, true); loadList(hs.next, false, true); }));
     }
     /* Cancel asks once in a small dialog. */
     function drawConfirm() {

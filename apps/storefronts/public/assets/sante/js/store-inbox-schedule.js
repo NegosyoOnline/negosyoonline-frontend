@@ -340,7 +340,8 @@
     add(wrap, h("p", "ib-bk-will ib-fn-hint", TIME_HINT));
     add(wrap, S.errLine = h("p", "field-err", "", { role: "alert" }), S.warnLine = h("p", "field-err", "", { role: "alert" })); showErr();
     var go = keep("sc-go", btn(S.saving ? "Saving…" : S.edit ? "Save changes" : "Schedule", "primary", null, save));
-    var back = keep("sc-back", btn("Back to list", "ghost", null, function () { toList(""); }));
+    /* after a first save with no certain answer the list is read again, so it can be checked */
+    var back = keep("sc-back", btn("Back to list", "ghost", null, function () { toList(""); if (S.unconfirmed) load(function () { focusMk("sc-new"); }); }));
     add(wrap, add(h("div", "ib-bk-actions"), add(h("div", "ib-bk-btns"), back, go)));
     function sync() {
       var n = K.length(S.msg), over = K.length(S.msg.trim()) > S.max;
@@ -407,7 +408,7 @@
         return;
       }
       if (code === "already_started") { mine.note = K.msgOf(res, ""); mine.edit = null; mine.pic = null; load(function () { focusMk("sc-new"); }); return; }
-      var unsure = res.status === 0 || res.status >= 500 && code !== "pictures_unavailable";
+      var unsure = res.status === 0 || res.ok || res.status >= 500 && code !== "pictures_unavailable"; /* a 200 that cannot be read says nothing */
       if (unsure && !it) mine.unconfirmed = true;
       mine.err = unsure ? it ? "We could not reach the server. Please try again." : UNSURE : K.msgOf(res, FAILED);
       if (code === "pictures_off") { mine.canPic = false; if (mine.pic && !mine.pic.saved) mine.pic = null; dropKey(); }
@@ -427,7 +428,7 @@
       var c = K.card("Scheduled Messenger messages"); add(body, c);
       if (S.view === "loading") { c.setAttribute("aria-busy", "true"); add(c, h("p", "", "Loading…")); }
       else if (S.view === "closed") add(c, h("p", "", K.WORDS.closed));
-      else add(c, h("p", "", S.why || "We could not load your scheduled messages. Nothing was changed."), keep("sc-retry", btn("Try again", "ghost", null, function () { load(); })));
+      else add(c, h("p", "", S.why || "We could not load your scheduled messages." + (S.unconfirmed ? "" : " Nothing was changed.")), keep("sc-retry", btn("Try again", "ghost", null, function () { load(); })));
     }
     if (had && !S.confirm) focusMk(had);
   }

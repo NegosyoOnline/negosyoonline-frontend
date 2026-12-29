@@ -199,7 +199,9 @@
     return {
       WAIT: LIMITED, words: words,
       hit: function (res) { return !!res && res.status === 429 && combined(); },
-      say: function (res) { if (!said && Date.now() >= hushed && D.toast) D.toast("That did not work", words(res), "error"); said = true; },
+      /* `pressed`: the owner asked for this read (Show more, Refresh), so a refusal is always said. The page's own read right after an answered action says
+         nothing, and does not count as said. */
+      say: function (res, pressed) { if (!pressed && (said || Date.now() < hushed)) return; if (D.toast) D.toast("That did not work", words(res), "error"); said = true; },
       /* something the owner did was just answered as done: a limited read that follows says nothing, so it does not read as "it failed" */
       hush: function () { hushed = Date.now() + LIMITED; },
       /* the answered row in its place in the rows shown; a new one goes before the first row `before` picks, else last */

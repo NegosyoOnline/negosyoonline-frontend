@@ -467,7 +467,7 @@
     function stop() { st.dead = true; if (lim) lim.stop(); if (st.poll) { clearTimeout(st.poll); st.poll = null; } if (st.form) { st.form.stop(); st.form = null; } }
     function aliveRes(res) { return !st.dead && !(res && res.status === 401); }
     function blocked() { var s = ui.sender ? ui.sender() : null; return !!s && s.ready === false; }
-    function load(cursor, reset) {
+    function load(cursor, reset, pressed) {
       if (reset) { st.loading = true; st.failed = false; }
       var acted = st.acted;
       D.call("GET", b0 + (cursor ? "?cursor=" + encodeURIComponent(cursor) : "?limit=20"), null, true).then(function (res) {
@@ -476,7 +476,7 @@
         st.loading = false;
         if (lim && lim.hit(res)) { /* what is shown stays; this read replaces the 5 s one until it answers */
           if (st.poll) { clearTimeout(st.poll); st.poll = null; }
-          st.failed = true; st.why = lim.words(res); if (st.items.length) lim.say(res);
+          st.failed = true; st.why = lim.words(res); if (st.items.length) lim.say(res, pressed);
           lim.later("list", function () { if (!st.dead) load(cursor, reset); });
           if (st.view === "main") draw();
           return;
@@ -534,7 +534,7 @@
       var pr = h("p", "ib-bk-prog"); pr.appendChild(h("strong", "ib-bk-sentl", "Sent " + num(b.sent) + " of " + total));
       pr.appendChild(h("span", "ib-bk-est", "Failed " + num(b.failed) + ". Left out " + leftN(b.left_out) + "."));
       card.appendChild(pr);
-      var rf = ui.btn("Refresh", "ghost", function (x) { ui.busy(x, true); load(null, false); }, "M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"); rf.setAttribute("id", "ib-em-refresh");
+      var rf = ui.btn("Refresh", "ghost", function (x) { ui.busy(x, true); load(null, false, true); }, "M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"); rf.setAttribute("id", "ib-em-refresh");
       card.appendChild(add(h("div", "ib-bk-foot"), rf));
       return card;
     }
@@ -559,7 +559,7 @@
         tb.appendChild(tr);
       });
       tbl.appendChild(tb); box.appendChild(tbl); card.appendChild(box);
-      if (st.next) card.appendChild(ui.btn("Show more", "ghost", function (x) { ui.busy(x, true); load(st.next, false); }));
+      if (st.next) card.appendChild(ui.btn("Show more", "ghost", function (x) { ui.busy(x, true); load(st.next, false, true); }));
     }
     function openForm() {
       if (st.poll) { clearTimeout(st.poll); st.poll = null; }

@@ -17,6 +17,12 @@ export async function signInGet(ctx: Ctx): Promise<Response> {
   if (ctx.token) {
     const me = await call("me/", auth(ctx), ["me"]);
     if (me.state === "ok") return redirect("/dashboard");
+    /* A session the API says is over is dropped here too, so it is not asked about again. */
+    if (me.state === "refused" && me.status === 401) {
+      const response = signInPage(ctx.site.display_name);
+      clearSession(response, ctx.request);
+      return response;
+    }
   }
   return signInPage(ctx.site.display_name);
 }
@@ -66,7 +72,13 @@ export async function signInPost(ctx: Ctx, form: FormData): Promise<Response> {
 }
 
 export async function signOutPost(ctx: Ctx): Promise<Response> {
-  if (ctx.token) await call("signout/", auth(ctx));
+  /* The cookie is cleared whatever the API says; an answer that is not ok is logged and the end of the session is asked once more. */
+  for (let attempt = 1; ctx.token && attempt <= 2; attempt++) {
+    const result = await call("signout/", auth(ctx));
+    if (result.state === "ok") break;
+    const answer = result.state === "refused" ? `${result.status}` : result.state;
+    console.error(`fraternity: sign-out was not confirmed by the API (attempt ${attempt} of 2: ${answer})`);
+  }
   const response = redirect("/login");
   clearSession(response, ctx.request);
   return response;

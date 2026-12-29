@@ -27,9 +27,10 @@ const PUBLIC_PAGES = ["", "login", "claim", "privacy-policy"];
 type Sent = { route: string; body: Record<string, unknown> };
 type Answer = { status: number; body?: unknown; bytes?: Uint8Array; type?: string };
 type Override = (route: string, body: Record<string, unknown>) => Answer | undefined;
+type Stub = (route: string, body: Record<string, unknown>) => Answer;
 
 /* Runs with the fraternity host configured and the API stood in; returns what was sent to the API. */
-async function withApi<T>(run: (sent: Sent[]) => Promise<T>, o: { override?: Override; empty?: boolean; hosts?: string } = {}): Promise<T> {
+async function withApi<T>(run: (sent: Sent[]) => Promise<T>, o: { override?: Override; empty?: boolean; hosts?: string; logs?: string[] } = {}): Promise<T> {
   const names = ["STOREFRONT_API_BASE", "STOREFRONT_SERVER_SECRET", "STOREFRONT_HOST_ALIASES", "STOREFRONT_FRATERNITY_HOSTS", "VERCEL"];
   const before = { fetch: globalThis.fetch, error: console.error, env: names.map((n) => process.env[n]) };
   const stub = createStub({ empty: o.empty });
@@ -46,7 +47,7 @@ async function withApi<T>(run: (sent: Sent[]) => Promise<T>, o: { override?: Ove
     if (a.bytes) return new Response(new Uint8Array(a.bytes), { status: a.status, headers: { "Content-Type": a.type ?? "" } });
     return Response.json(a.body, { status: a.status });
   }) as typeof fetch;
-  console.error = () => {};
+  console.error = (...args: unknown[]) => { o.logs?.push(args.map(String).join(" ")); };
   Object.assign(process.env, { STOREFRONT_API_BASE: "http://api.test", STOREFRONT_SERVER_SECRET: secret, STOREFRONT_HOST_ALIASES: "", STOREFRONT_FRATERNITY_HOSTS: o.hosts ?? HOST, VERCEL: "" });
   try {
     return await run(sent);
@@ -548,4 +549,255 @@ test("the fraternity's asset versions match the files, and the emblem is the sup
   const emblem = readFileSync(path.join(import.meta.dirname, "..", "public", "assets", "fraternity", "emblem.webp"));
   assert.equal(createHash("sha256").update(emblem).digest("hex").slice(0, 8), FRATERNITY_ASSETS["emblem.webp"]);
   assert.equal(emblem.length, 147370);
+});
+
+/* --- review C: the reviewer's probes, and the fixes it and the changed claim rule asked for (z8uq9n1f7z) ---- */
+
+const HOSTILE = `x"'><img src=x onerror=alert(1)></textarea></title><script>alert(1)</script>`;
+const KEEP = new Set(["role", "step", "token", "kind", "starts_at", "ends_at", "created_at", "published_at", "at"]);
+function taint(v: unknown, key = ""): unknown {
+  if (Array.isArray(v)) return v.map((x) => taint(x, key));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, taint(x, k)]));
+  return typeof v === "string" && !KEEP.has(key) ? HOSTILE : v;
+}
+const noInjection = (text: string, page: string) => assert.ok(!text.includes("<img src=x") && !text.includes("<script>alert") && !text.includes(`"'>`), page);
+const refusal = (status: number, message = "m", code = "x"): Answer => ({ status, body: { error: { code, message } } });
+
+/* A posted body of 100 MB in 1 MB pieces with no Content-Length; `pulled` is how much of it was asked for. */
+async function postHuge(page: string, token = "") {
+  let pulled = 0;
+  const chunk = new Uint8Array(1_000_000);
+  const body = new ReadableStream({ pull(c) { if (pulled >= 100_000_000) c.close(); else { pulled += chunk.byteLength; c.enqueue(chunk); } } });
+  const headers: Record<string, string> = { host: HOST, origin: `https://${HOST}`, "content-type": "multipart/form-data; boundary=x" };
+  if (token) headers.cookie = `__Host-no_member=${token}`;
+  const response = await route.GET(new Request(`https://${HOST}/${page}`, { method: "POST", headers, body, duplex: "half" } as RequestInit), { params: Promise.resolve({ path: page.split("/") }) });
+  return { status: response.status, headers: response.headers, text: await response.text(), pulled };
+}
+
+test("every string of every API answer is escaped, on every page", async () => {
+  const stub = createStub() as Stub;
+  const heritage = { items: ["text", "photo", "document"].map((kind, i) => ({ id: `h${i}`, kind, title: "t", body: "b", position: i, state: "published", has_file: true, content_type: "x", size: 1 })) };
+  const override: Override = (name, body) => {
+    const a = name === "heritage" || name === "admin/heritage" ? { status: 200, body: heritage } : stub(name, body);
+    return a.bytes ? a : { ...a, body: taint(a.body) };
+  };
+  await withApi(async () => {
+    for (const page of [...PUBLIC_PAGES, ...MEMBER_PAGES, "events?when=past", ...ADMIN_PAGES]) {
+      if (page === "login") continue;
+      const res = await ask(page, { token: ADMIN });
+      assert.equal(res.status, 200, page);
+      noInjection(res.text, page);
+      assert.equal((res.text.match(/<script/g) ?? []).length, 1, page);
+      assert.ok(!/ (on\w+|style)="/.test(res.text), page);
+    }
+  }, { override });
+});
+
+test("a member's link is a link only when it is http(s)", async () => {
+  for (const [link, ok] of [["javascript:alert(1)", false], [" javascript:alert(1)", false], ["java\nscript:alert(1)", false], ["data:text/html,x", false], ["//evil.test", false], ["javascript:alert(1)//https://x", false], ["\nhttps://x", false], ["https://x.test/\"onmouseover=\"a", true]] as const) {
+    await withApi(async () => {
+      const { text } = await ask("members", { token: MEMBER });
+      assert.equal(text.includes("Professional link"), ok, link);
+      assert.ok(!/href="\s*(javascript|data)/i.test(text), link);
+      assert.ok(!text.includes(`"onmouseover="`), link);
+    }, { override: (name) => (name === "members" ? { status: 200, body: { items: [{ id: "p", full_name: "N", batch: 1, city: "", profession: "", business: "", link, has_photo: false }], page: 1, pages: 1, total: 1 } } : undefined) });
+  }
+});
+
+test("posted values come back escaped", async () => {
+  await withApi(async () => {
+    for (const [page, form] of [["login", { action: "request", contact: HOSTILE }], ["claim", { action: "start", first_name: HOSTILE, last_name: HOSTILE, email: HOSTILE, mobile: HOSTILE, note: HOSTILE, batch: "99" }], ["account", { action: "gate-verify", kind: HOSTILE, masked: HOSTILE, value: HOSTILE, code: "1" }], ["admin/sms", { action: "preview", text: HOSTILE }]] as [string, Record<string, string>][]) {
+      noInjection((await ask(page, { token: ADMIN, form })).text, page);
+    }
+  });
+});
+
+test("no token, secret or backend address reaches a page or a log when the API fails", async () => {
+  const stub = createStub() as Stub;
+  for (const status of [400, 403, 429, 500, 502]) {
+    const logs: string[] = [];
+    await withApi(async () => {
+      for (const page of [...PUBLIC_PAGES, ...MEMBER_PAGES, ...ADMIN_PAGES, "members/photo/p_one", "heritage/file/h1"]) {
+        const res = await ask(page, { token: ADMIN });
+        for (const bad of [ADMIN, secret, "api.test"]) assert.ok(!res.text.includes(bad), page);
+      }
+    }, { logs, override: (name, body) => (name === "site" || name === "me" ? stub(name, body) : { status, body: { error: { code: "x", message: "m" }, trace: "http://api.test/secret-key" } }) });
+    assert.doesNotMatch(logs.join("\n"), new RegExp(`${ADMIN}|${secret}|api\\.test|p_one`));
+  }
+});
+
+test("files: only allowlisted types pass, no backend header passes, the disposition is fixed", async () => {
+  for (const [type, page, want] of [["text/html", "members/photo/a", 503], ["image/svg+xml", "members/photo/a", 503], ["application/pdf", "members/photo/a", 503], ["image/svg+xml", "heritage/file/a", 503], ["application/pdf", "heritage/file/a", 200], ["image/png; charset=x", "members/photo/a", 200], ["", "heritage/file/a", 503]] as const) {
+    await withApi(async () => {
+      const res = await ask(page, { token: MEMBER });
+      assert.equal(res.status, want, type);
+      assert.equal(res.cookies.length, 0);
+      if (want !== 200) return;
+      assert.equal(res.headers.get("cache-control"), "private, no-store");
+      assert.equal(res.headers.get("content-disposition"), type === "application/pdf" ? 'attachment; filename="document.pdf"' : null);
+    }, { override: (name) => (/photo$|file$/.test(name) ? { status: 200, bytes: new Uint8Array([1]), type } : undefined) });
+  }
+});
+
+test("a crafted file name or field cannot add or replace a field sent to the API", async () => {
+  await withApi(async (sent) => {
+    await ask("account", { token: MEMBER, multipart: true, form: { action: "photo", token: "evil", host: "evil", file: new File(["x"], 'a"\r\nX: y\r\n\r\nz.png', { type: "image/png" }) } });
+    const photo = sent.find((s) => s.route === "me/photo")!;
+    assert.deepEqual(Object.keys(photo.body).sort(), ["file", "host", "token", "visitor_ip"]);
+    assert.deepEqual([photo.body.token, photo.body.host], [MEMBER, HOST]);
+  });
+});
+
+test("an answer without a usable role never opens an admin page", async () => {
+  for (const me of [null, {}, { role: "Admin" }, { role: ["admin"] }]) {
+    await withApi(async (sent) => {
+      let status = 0;
+      try { status = (await ask("admin/members", { token: MEMBER })).status; } catch { status = 500; }
+      assert.notEqual(status, 200);
+      assert.ok(!sent.some((s) => s.route.startsWith("admin/")));
+    }, { override: (name) => (name === "me" ? { status: 200, body: { me } } : undefined) });
+  }
+});
+
+test("a body over the limit is 413 with a page that names the limit, never Page not found", async () => {
+  await withApi(async (sent) => {
+    for (const [page, token] of [["account", MEMBER], ["admin/roster", ADMIN], ["admin/heritage", ADMIN], ["login", ""], ["claim", ""]] as const) {
+      const res = await postHuge(page, token);
+      assert.equal(res.status, 413, page);
+      assert.match(res.text, /too large/i, page);
+      assert.match(res.text, /4 MB/, page);
+      assert.doesNotMatch(res.text, /Page not found/, page);
+      assert.ok(res.text.includes(`href="/${page}"`), page);
+      assert.ok(res.pulled <= 7_000_000, `${page} pulled ${res.pulled}`);
+    }
+    const declared = await ask("account", { token: MEMBER, multipart: true, form: { action: "photo", file: new File([new Uint8Array(4_700_000)], "a.png", { type: "image/png" }) } });
+    assert.equal(declared.status, 413);
+    assert.ok(!sent.some((s) => s.route === "me/photo"));
+  });
+});
+
+test("a signed-in page is not read for a visitor with no session, nor an admin page for a member", async () => {
+  await withApi(async (sent) => {
+    for (const page of ["account", "events", "admin/roster", "admin/members", "signout"]) {
+      const res = await postHuge(page);
+      assert.equal(res.status, 303, page);
+      assert.equal(res.headers.get("location"), "/login", page);
+      assert.ok(res.pulled <= 1_000_000, `${page} pulled ${res.pulled}`);
+    }
+    assert.ok(sent.every((s) => s.route === "site"));
+    const member = await postHuge("admin/roster", MEMBER);
+    assert.equal(member.status, 404);
+    assert.ok(member.pulled <= 1_000_000);
+  });
+});
+
+test("sign-out: an answer that is not ok is logged, tried once more, and the cookie is cleared all the same", async () => {
+  for (const answer of [refusal(500), refusal(429), refusal(404), refusal(401)]) {
+    const logs: string[] = [];
+    await withApi(async (sent) => {
+      const res = await ask("signout", { token: MEMBER, form: {} });
+      assert.equal(res.headers.get("location"), "/login");
+      assert.ok(res.cookies.some((c) => c.startsWith("__Host-no_member=;")));
+      assert.equal(sent.filter((s) => s.route === "signout").length, 2);
+    }, { logs, override: (name) => (name === "signout" ? answer : undefined) });
+    assert.equal(logs.filter((l) => l.includes("sign-out")).length, 2, String(answer.status));
+    assert.doesNotMatch(logs.join("\n"), new RegExp(`${MEMBER}|${secret}|api\\.test|@`));
+  }
+  let tries = 0;
+  const logs: string[] = [];
+  await withApi(async () => {
+    await ask("signout", { token: MEMBER, form: {} });
+    assert.equal(tries, 2);
+  }, { logs, override: (name) => (name === "signout" && ++tries === 1 ? refusal(429) : undefined) });
+  assert.equal(logs.filter((l) => l.includes("sign-out")).length, 1);
+});
+
+test("/login drops a session the API says is dead, and keeps one it could not check", async () => {
+  for (const [status, cleared] of [[401, true], [500, false], [429, false]] as const) {
+    await withApi(async () => {
+      const res = await ask("login", { token: MEMBER });
+      assert.equal(res.status, 200);
+      assert.equal(res.cookies.some((c) => /^__Host-no_member=; .*Max-Age=0/.test(c)), cleared, String(status));
+    }, { override: (name) => (name === "me" ? refusal(status) : undefined) });
+  }
+});
+
+test("a claim that changed or is gone: the admin stays on the claims list with a plain notice", async () => {
+  for (const [action, name] of [["approve", "admin/claims/approve"], ["reject", "admin/claims/reject"]] as const) {
+    for (const [answer, message] of [[refusal(404, "Not found.", "not_found"), "This claim was changed or already decided. Please check the list again."], [refusal(409, "This request was already decided.", "already_decided"), "This request was already decided."]] as const) {
+      await withApi(async () => {
+        const res = await ask("admin/claims", { token: ADMIN, form: { action, id: "c_old", reason: "r" } });
+        assert.equal(res.status, answer.status);
+        assert.ok(res.text.includes(message), `${action} ${answer.status}`);
+        assert.match(res.text, /aria-label="Claim state"/);
+        assert.match(res.text, /Casey Sample/);
+        assert.doesNotMatch(res.text, /Page not found/);
+      }, { override: (route) => (route === name ? answer : undefined) });
+    }
+  }
+});
+
+test("the login page says, before and after a code is asked, that email works when a mobile is not confirmed", async () => {
+  const NOTE = "No text message? A mobile number that is not confirmed yet gets no code. You can use your email address instead.";
+  await withApi(async () => {
+    assert.ok((await ask("login")).text.includes(NOTE));
+    for (const contact of ["0917 000 0001", "someone@example.test"]) assert.ok((await ask("login", { form: { action: "request", contact } })).text.includes(NOTE), contact);
+    assert.ok((await ask("login", { binding: "b".repeat(20), form: { action: "verify", code: "000000" } })).text.includes(NOTE));
+    assert.ok((await ask("login", { binding: "b".repeat(20), form: { action: "resend" } })).text.includes(NOTE));
+  });
+});
+
+test("account: an unconfirmed mobile shows as not confirmed, and that same number can be confirmed", async () => {
+  const stub = createStub() as Stub;
+  const unconfirmed: Override = (name, body) => {
+    if (name !== "me") return undefined;
+    const a = stub(name, body) as { status: number; body: { me: Record<string, unknown> } };
+    return { status: 200, body: { me: { ...a.body.me, mobile_verified: false } } };
+  };
+  await withApi(async (sent) => {
+    const page = (await ask("account", { token: MEMBER })).text;
+    assert.match(page, /Not confirmed yet/);
+    assert.match(page, />Confirm this number</);
+    assert.match(page, /id="confirm-mobile"[^>]*>(<input[^>]*>)*<input type="hidden" name="confirm" value="1">/);
+
+    const gate = (await ask("account", { token: MEMBER, form: { action: "gate-send", kind: "mobile", confirm: "1" } })).text;
+    assert.match(gate, /Confirm mobile number/);
+    assert.match(gate, /name="confirm" value="1"/);
+    const value = (await ask("account", { token: MEMBER, form: { action: "gate-verify", kind: "mobile", confirm: "1", code: "123456" } })).text;
+    assert.match(value, /name="value"[^>]*value="\+639170000001"/);
+    const code = (await ask("account", { token: MEMBER, form: { action: "new-send", kind: "mobile", confirm: "1", value: "+639170000001" } })).text;
+    assert.equal(sent.at(-1)!.body.value, "+639170000001");
+    assert.match(code, />Confirm number</);
+    assert.equal((await ask("account", { token: MEMBER, form: { action: "new-verify", kind: "mobile", confirm: "1", code: "123456" } })).headers.get("location"), "/account?done=contact");
+
+    /* A plain change still starts with an empty box. */
+    const change = (await ask("account", { token: MEMBER, form: { action: "gate-verify", kind: "mobile", code: "123456" } })).text;
+    assert.match(change, /New mobile number/);
+    assert.doesNotMatch(/<input[^>]*name="value"[^>]*>/.exec(change)![0], /\+639170000001/);
+  }, { override: unconfirmed });
+  await withApi(async () => {
+    const page = (await ask("account", { token: MEMBER })).text;
+    assert.doesNotMatch(page, /Confirm this number|Not confirmed yet/);
+  });
+});
+
+test("visitor_ip: every signed-out call sends Vercel's own header on Vercel, and nothing a visitor can type", async () => {
+  const forged = { "x-forwarded-for": "203.0.113.9", "x-real-ip": "203.0.113.9", forwarded: "for=203.0.113.9" };
+  for (const [vercel, header, want] of [["1", "198.51.100.7", "198.51.100.7"], ["1", "", ""], ["", "198.51.100.7", ""]] as const) {
+    await withApi(async (sent) => {
+      process.env.VERCEL = vercel;
+      const post = async (page: string, form: Record<string, string>) => {
+        const headers: Record<string, string> = { host: HOST, origin: `https://${HOST}`, cookie: `__Host-no_member_pre=${"b".repeat(20)}`, ...forged, ...(header ? { "x-vercel-forwarded-for": header } : {}) };
+        await route.GET(new Request(`https://${HOST}/${page}`, { method: "POST", headers, body: new URLSearchParams(form) }), { params: Promise.resolve({ path: [page] }) });
+      };
+      await post("login", { action: "request", contact: "a@example.test" });
+      await post("login", { action: "resend" });
+      await post("login", { action: "verify", code: "123456" });
+      await post("claim", { action: "start", batch: "7" });
+      await post("claim", { action: "resend" });
+      await post("claim", { action: "verify", code: "123456" });
+      assert.deepEqual([...new Set(sent.map((s) => s.route))].sort(), ["claim/finish", "claim/resend", "claim/start", "signin/request", "signin/resend", "signin/verify", "site"]);
+      for (const s of sent) assert.equal(s.body.visitor_ip, want, `${s.route} VERCEL=${vercel}`);
+    });
+  }
 });

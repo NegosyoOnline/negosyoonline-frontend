@@ -115,7 +115,7 @@ test("anything else is not on the allow-list: texts, settings, rules, the stream
   const refused: [string, string][] = [
     ["POST", "inquiries/unread"], ["GET", "inquiries/comments/status"], ["POST", "inquiries/sms/status"], ["GET", "inquiries/sms/compose"], ["POST", "members"], ["GET", "members/m_1"], ["GET", "inquiries/sms/gateway"], ["POST", "sms-gateway"], ["POST", "sms-gateway/x"],
     ["GET", "inquiries/stream"], ["PUT", "inquiries/channels"], ["POST", "inquiries/channels"], ["PATCH", "inquiries/channels/update"], ["DELETE", "inquiries/channels"], ["GET", "inquiries/connection"], ["POST", "inquiries/connection/test"],
-    ["GET", "inquiries/messenger/connection"], ["POST", "inquiries/messenger/connect"], ["GET", "inquiries/comment-rules"], ["PUT", "inquiries/comment-rules/automation"],
+    ["POST", "inquiries/messenger/connection"], ["GET", "inquiries/messenger/connect"], ["GET", "inquiries/comment-rules"], ["PUT", "inquiries/comment-rules/automation"],
     ["GET", "inquiries/sms/bulk"], ["POST", "inquiries/sms/bulk/batches/create"],
     ["POST", "inquiries/conversations"], ["DELETE", `inquiries/conversations/${WC}`], ["PATCH", `inquiries/conversations/${WC}/reply`], ["GET", `inquiries/conversations/${WC}/reply`],
     ["POST", `inquiries/conversations/${WC}/delete`], ["POST", `inquiries/conversations/${WC}/reply/x`], ["POST", `inquiries/comments/${CM}/delete`], ["GET", `inquiries/comments/${CM}/hide`],
